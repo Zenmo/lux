@@ -1,0 +1,78 @@
+LUX Energy Twin v2
+===
+
+Energy system simulation tool.
+
+Website: [lux.energy](https://lux.energy)
+
+Documentation: [docs.lux.energy](https://docs.lux.energy)
+
+Project structure
+---
+
+- [frontend](./frontend): Vite + Svelte based SPA
+- [backend](./backend): Gradle project
+    - [anylogicstub](./backend/anylogicstub): Cleanroom implementation of some AnyLogic functionality. This is a holdover of LUX v1.
+    - [shared](./backend/shared): Kotlin dataclasses to share between the Java backend and JavaScript frontend.
+    - [merged](./backend/merged): Java components which have yet to be split up:
+        - Engine: core of the simulation which does the calcuations
+        - Loader: logic to load different data sources into the simulation model
+        - API Server
+        - Data and bootstrap code specific to the Neighborhood and Business park model
+
+Run locally
+---
+
+### Prerequisites
+
+- Java 17 or higher
+    - This is just to run Gradle. Gradle will download the required OpenJDK versions.
+- Node.js and NPM
+
+#### Windows Instructions
+
+You can install the prequisites on Windows using winget:
+
+```
+winget install Node.js
+winget install Microsoft.OpenJDK.25
+```
+
+Open a new terminal after installation.
+
+Allow script execution if necessary:
+
+```
+Set-ExecutionPolicy -ExecutionPolicy Unrestricted
+```
+
+### Start backend
+
+Linux / Mac OS:
+
+```bash
+cd backend
+./gradlew :merged:runCatalogServer
+```
+
+Windows:
+
+```bat
+cd backend
+gradlew.bat :merged:runCatalogServer
+```
+
+### Start frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Navigate to [http://localhost:5175/](http://localhost:5175/)
+
+Run containerized
+---
+
+(todo)

@@ -45,7 +45,7 @@ tasks.register<JavaExec>("runWoonwijkScenarios") {
 
 tasks.register<JavaExec>("runCatalogServer") {
     group = "application"
-    mainClass.set("energy.lux.server.CatalogServer")
+    mainClass.set("energy.lux.app.RunCatalogServer")
     classpath = sourceSets["main"].runtimeClasspath
     standardInput = System.`in`
 }
