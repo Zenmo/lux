@@ -40,7 +40,7 @@ winget install Microsoft.OpenJDK.25
 
 Open a new terminal after installation.
 
-Allow script execution if necessary:
+Allow script execution if you have never run scripts before. Run as admin:
 
 ```
 Set-ExecutionPolicy -ExecutionPolicy Unrestricted
@@ -64,9 +64,11 @@ cd backend
 
 ### Start frontend
 
+Keep the backend process running and open a new terminal:
+
 ```bash
 cd frontend
-npm install
+npm install --include=dev
 npm run dev
 ```
 
