@@ -24,3 +24,28 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 }
+
+tasks.register<JavaExec>("runBusinessparkElectricity") {
+    group = "application"
+    mainClass.set("energy.lux.app.RunBusinessparkElectricity")
+    classpath = sourceSets["main"].runtimeClasspath
+}
+
+tasks.register<JavaExec>("runResidentialElectricity") {
+    group = "application"
+    mainClass.set("energy.lux.app.RunResidentialElectricity")
+    classpath = sourceSets["main"].runtimeClasspath
+}
+
+tasks.register<JavaExec>("runWoonwijkScenarios") {
+    group = "application"
+    mainClass.set("energy.lux.app.RunWoonwijkScenarios")
+    classpath = sourceSets["main"].runtimeClasspath
+}
+
+tasks.register<JavaExec>("runCatalogServer") {
+    group = "application"
+    mainClass.set("energy.lux.server.CatalogServer")
+    classpath = sourceSets["main"].runtimeClasspath
+    standardInput = System.`in`
+}
