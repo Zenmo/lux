@@ -1,0 +1,444 @@
+package energy.lux.server;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import energy.lux.catalog.SliderCatalog;
+import energy.lux.loader.BusinessparkScenario;
+import energy.lux.loader.HeadlessLoader;
+import energy.lux.loader.LoaderRandom;
+import energy.lux.loader.ProjectConfig;
+import energy.lux.model.EnergyCoop;
+import energy.lux.model.EnergyModel;
+import energy.lux.model.GridConnection;
+import energy.lux.model.GridNode;
+import energy.lux.results.RapidRunSerializer;
+import energy.lux.util.RepoRoot;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+
+/**
+ * Dependency-free JSON API over the headless engine (docs/ui/ARCHITECTURE.md §2b), built on the JDK's
+ * {@link com.sun.net.httpserver.HttpServer} — no web framework. It keeps a loaded {@link EnergyModel} in
+ * memory per dataset and exposes the slider catalog + a recompute loop:
+ *
+ * <ul>
+ *   <li>{@code GET  /catalog?dataset=businesspark|woonwijk} — slider metadata + current values + scenario list</li>
+ *   <li>{@code POST /values?dataset=...} — body {@code {scenario?, values?}}; applies a whole batch, runs ONE
+ *       {@code f_runRapidSimulation}, returns the {@code toUiJson} payload + {@code appliedValues}</li>
+ *   <li>{@code GET  /results?dataset=...} — the current {@code toUiJson} payload (no recompute)</li>
+ *   <li>{@code GET  /scope?dataset=...&type=gc|node&id=...} — on-demand per-scope detail (L4.4): one
+ *       GridConnection's or GridNode's KPI scalars + week slices + load-duration curves, for the
+ *       map-click detail charts (no recompute; the bulk payload stays small)</li>
+ *   <li>{@code GET  /datasets} — the available dataset ids</li>
+ * </ul>
+ *
+ * <p>The POST -&gt; recompute -&gt; UI-JSON loop is the headless equivalent of the AnyLogic
+ * {@code f_set*} -&gt; {@code f_resetSettings} -&gt; {@code runSimulation} loop (ARCHITECTURE §1d): each slider
+ * effect mutates model state, and one batched rapid-run recomputes the year. CORS is wide-open (localhost dev
+ * tool). Datasets load lazily on first request and are cached; access is serialized per dataset so a recompute
+ * never races a read.
+ */
+public final class CatalogServer {
+
+    private final RapidRunSerializer serializer = new RapidRunSerializer();
+    private final ObjectMapper mapper = new ObjectMapper();
+    private final Map<String, ModelSession> sessions = new ConcurrentHashMap<>();
+    private final int port;
+
+    /** Seed for the BP scenario reload's RNG (threaded through BusinessparkScenario; vehicle-draws only, stable per apply). */
+    private static final long BP_SCENARIO_SEED = 20240714L;
+
+    public CatalogServer(int port) {
+        this.port = port;
+    }
+
+    /** One loaded project: model + catalog + current scenario/applied-values, guarded by a per-session lock. */
+    private static final class ModelSession {
+        EnergyModel em;                   // swapped on a BP scenario reload (fresh load per scenario, per contract)
+        SliderCatalog catalog;            // rebuilt against the fresh model on a BP scenario reload
+        final String dataset;             // dataset key, so a BP scenario select can reload from the same db
+        final boolean residential;        // WW=true (in-place preset apply) vs BP=false (fresh reload + BusinessparkScenario)
+        final String label;               // display name, e.g. "Bedrijventerrein"
+        String scenario = "Huidige situatie";
+        final LinkedHashMap<String, Double> appliedValues = new LinkedHashMap<>();
+
+        ModelSession(EnergyModel em, SliderCatalog catalog, String dataset, boolean residential, String label) {
+            this.em = em;
+            this.catalog = catalog;
+            this.dataset = dataset;
+            this.residential = residential;
+            this.label = label;
+        }
+
+        String scenarioLabel() {
+            return label + " - " + scenario + " (elektriciteit)";
+        }
+    }
+
+    /** Eagerly load + rapid-run a dataset so its first request is instant (default dataset pre-warm). */
+    public void warm(String dataset) {
+        session(dataset);
+    }
+
+    public void start() throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
+        server.createContext("/catalog", this::handleCatalog);
+        server.createContext("/values", this::handleValues);
+        server.createContext("/results", this::handleResults);
+        server.createContext("/scope", this::handleScope);
+        server.createContext("/coop", this::handleCoop);
+        server.createContext("/geo", this::handleGeo);
+        server.createContext("/datasets", this::handleDatasets);
+        server.setExecutor(Executors.newFixedThreadPool(4));
+        server.start();
+        System.out.println("[CatalogServer] listening on http://localhost:" + port
+                + "  (endpoints: /datasets /catalog /values /results /scope /coop /geo ; ?dataset=businesspark|woonwijk)");
+    }
+
+    // ------------------------------------------------------------------ handlers
+
+    private void handleDatasets(HttpExchange ex) throws IOException {
+        if (preflight(ex)) return;
+        List<Object> out = new ArrayList<>();
+        out.add(datasetInfo("businesspark", "Bedrijventerrein"));
+        out.add(datasetInfo("woonwijk", "Woonwijk"));
+        sendJson(ex, 200, mapper.writeValueAsString(Map.of("datasets", out)));
+    }
+
+    private void handleCatalog(HttpExchange ex) throws IOException {
+        if (preflight(ex)) return;
+        try {
+            ModelSession s = session(datasetParam(ex));
+            synchronized (s) {
+                sendJson(ex, 200, mapper.writeValueAsString(s.catalog.toMap(s.em, s.scenario)));
+            }
+        } catch (Exception e) {
+            sendError(ex, e);
+        }
+    }
+
+    private void handleResults(HttpExchange ex) throws IOException {
+        if (preflight(ex)) return;
+        try {
+            ModelSession s = session(datasetParam(ex));
+            synchronized (s) {
+                sendJson(ex, 200, serializer.toJson(resultsPayload(s)));
+            }
+        } catch (Exception e) {
+            sendError(ex, e);
+        }
+    }
+
+    /**
+     * {@code GET /scope?dataset=...&type=gc|node&id=...} — on-demand per-scope detail (L4.4, map click ->
+     * detail charts): {@code type=gc} serves one GridConnection ({@link RapidRunSerializer#gcDetailMap}),
+     * {@code type=node} one GridNode/trafo ({@link RapidRunSerializer#nodeDetailMap}). Reads the accumulators
+     * of the LAST rapid run — no recompute — so the bulk {@code /results} payload can stay scalar-only per
+     * scope. Unknown id or type answers 404.
+     */
+    private void handleScope(HttpExchange ex) throws IOException {
+        if (preflight(ex)) return;
+        try {
+            Map<String, String> q = queryParams(ex.getRequestURI());
+            String type = q.getOrDefault("type", "gc");
+            String id = q.get("id");
+            if (id == null || id.isBlank()) {
+                sendJson(ex, 400, "{\"error\":\"missing id parameter\"}");
+                return;
+            }
+            ModelSession s = session(datasetParam(ex));
+            synchronized (s) {
+                Map<String, Object> payload = switch (type) {
+                    case "gc" -> serializer.gcDetailMap(s.em, id);
+                    case "node" -> serializer.nodeDetailMap(s.em, id);
+                    default -> throw new IllegalArgumentException("unknown scope type: " + type + " (use gc|node)");
+                };
+                sendJson(ex, 200, serializer.toJson(payload));
+            }
+        } catch (IllegalArgumentException e) {
+            sendJson(ex, 404, "{\"error\":" + mapper.writeValueAsString(e.getMessage()) + "}");
+        } catch (Exception e) {
+            sendError(ex, e);
+        }
+    }
+
+    /**
+     * {@code GET /coop?dataset=...&ids=id1,id2,...} or {@code POST /coop?dataset=...} with body {@code {ids:[...]}}
+     * — on-demand EnergyCoop-aggregatie (L4.5, GTO- + gelijktijdigheid-grafieken). Bouwt een TIJDELIJKE
+     * {@link EnergyCoop} over de opgegeven GridConnections (het headless-equivalent van de
+     * UI-route "selecteer gebouwen -> synthetische coop"), leest de geaggregeerde payload
+     * ({@link RapidRunSerializer#coopDetailMap}) en verwijdert de coop weer — de Huidige-baseline verandert niet
+     * en er wordt niets herrekend. Draait onder de sessie-lock zodat het add/read/remove nooit een recompute of
+     * lees kruist. Minstens 2 bekende id's nodig; een onbekend id of minder dan 2 antwoordt 400. Body/query-ids
+     * komen van de gebruiker (kaartselectie), niet uit waargenomen content.
+     */
+    @SuppressWarnings("unchecked")
+    private void handleCoop(HttpExchange ex) throws IOException {
+        if (preflight(ex)) return;
+        try {
+            List<String> ids = new ArrayList<>();
+            if ("POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                Map<String, Object> body = readJsonBody(ex);
+                if (body.get("ids") instanceof List<?> list) {
+                    for (Object o : list) if (o != null) ids.add(String.valueOf(o));
+                }
+            } else {
+                String idsParam = queryParams(ex.getRequestURI()).get("ids");
+                if (idsParam != null && !idsParam.isBlank()) {
+                    for (String id : idsParam.split(",")) {
+                        String trimmed = id.trim();
+                        if (!trimmed.isEmpty()) ids.add(trimmed);
+                    }
+                }
+            }
+            if (ids.isEmpty()) {
+                sendJson(ex, 400, "{\"error\":\"missing ids (query ?ids=a,b or POST body {\\\"ids\\\":[...]})\"}");
+                return;
+            }
+            ModelSession s = session(datasetParam(ex));
+            synchronized (s) {
+                sendJson(ex, 200, serializer.toJson(serializer.coopDetailMap(s.em, ids)));
+            }
+        } catch (IllegalArgumentException e) {
+            sendJson(ex, 400, "{\"error\":" + mapper.writeValueAsString(e.getMessage()) + "}");
+        } catch (Exception e) {
+            sendError(ex, e);
+        }
+    }
+
+    /**
+     * {@code GET /geo?dataset=...} — the geographic topology for the map layer: grid nodes (with lat/lon +
+     * electric parent) and active grid connections (with lat/lon + parent node). The frontend derives the grid
+     * LINES from each node/connection to its parent. Static per dataset (topology does not change with sliders),
+     * so no recompute. Elements without coordinates (0,0) are skipped.
+     */
+    private void handleGeo(HttpExchange ex) throws IOException {
+        if (preflight(ex)) return;
+        try {
+            ModelSession s = session(datasetParam(ex));
+            synchronized (s) {
+                sendJson(ex, 200, mapper.writeValueAsString(geoPayload(s.em)));
+            }
+        } catch (Exception e) {
+            sendError(ex, e);
+        }
+    }
+
+    private Map<String, Object> geoPayload(EnergyModel em) {
+        List<Object> nodes = new ArrayList<>();
+        for (GridNode n : em.pop_gridNodes) {
+            if (n.p_latitude == 0 && n.p_longitude == 0) continue;
+            LinkedHashMap<String, Object> m = new LinkedHashMap<>();
+            m.put("id", n.p_gridNodeID);
+            m.put("type", n.p_nodeType != null ? n.p_nodeType.toString() : null);
+            m.put("lat", n.p_latitude);
+            m.put("lon", n.p_longitude);
+            m.put("parentId", n.p_parentNodeID);
+            nodes.add(m);
+        }
+        List<Object> conns = new ArrayList<>();
+        for (GridConnection gc : em.c_gridConnections) {
+            if (gc.p_latitude == 0 && gc.p_longitude == 0) continue;
+            LinkedHashMap<String, Object> m = new LinkedHashMap<>();
+            m.put("id", gc.p_gridConnectionID);
+            m.put("scope", gc.getScope() != null ? gc.getScope().toString() : null);
+            m.put("lat", gc.p_latitude);
+            m.put("lon", gc.p_longitude);
+            m.put("parentId", gc.p_parentNodeElectricID);
+            conns.add(m);
+        }
+        LinkedHashMap<String, Object> root = new LinkedHashMap<>();
+        root.put("gridNodes", nodes);
+        root.put("connections", conns);
+        return root;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void handleValues(HttpExchange ex) throws IOException {
+        if (preflight(ex)) return;
+        try {
+            if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                sendJson(ex, 405, "{\"error\":\"POST only\"}");
+                return;
+            }
+            ModelSession s = session(datasetParam(ex));
+            Map<String, Object> body = readJsonBody(ex);
+
+            synchronized (s) {
+                // 1. scenario select (applies that scenario's presets), if present
+                Object scenarioObj = body.get("scenario");
+                if (scenarioObj instanceof String scenario && !scenario.isBlank()) {
+                    s.scenario = scenario;
+                    if (!"Custom".equals(scenario)) {
+                        if (s.residential) {
+                            // Woonwijk: household presets apply in place on the live model (set-to-target effects).
+                            s.catalog.applyScenario(s.em, scenario);
+                        } else {
+                            // Bedrijventerrein: the BP scenario physics is delta-based and f_setActive tail-appends, so it is
+                            // ONLY faithful on a FRESH load (BusinessparkScenario:23-25). Reload the dataset, apply the scenario
+                            // BEFORE the batched rapid run, then swap the session's model + rebuild its catalog against it.
+                            EnergyModel fresh = freshLoad(s.dataset);
+                            BusinessparkScenario.applyScenario(fresh, scenario, new LoaderRandom.Seeded(BP_SCENARIO_SEED));
+                            s.em = fresh;
+                            s.catalog = SliderCatalog.forProject(fresh, false);
+                            s.appliedValues.clear(); // manual edits do not survive a fresh reload
+                        }
+                    }
+                }
+
+                // 2. explicit slider values (a manual edit flips the scenario to Custom, per ARCHITECTURE §1d)
+                Object valuesObj = body.get("values");
+                if (valuesObj instanceof Map<?, ?> raw && !raw.isEmpty()) {
+                    Map<String, Double> values = new LinkedHashMap<>();
+                    for (Map.Entry<?, ?> e : raw.entrySet()) {
+                        if (e.getValue() instanceof Number n) {
+                            values.put(String.valueOf(e.getKey()), n.doubleValue());
+                        }
+                    }
+                    s.catalog.applyValues(s.em, values);
+                    s.appliedValues.putAll(values);
+                    s.scenario = "Custom";
+                }
+
+                // 3. ONE batched recompute (headless f_resetSettings -> runSimulation), then return the payload
+                s.em.f_runRapidSimulation();
+                sendJson(ex, 200, serializer.toJson(resultsPayload(s)));
+            }
+        } catch (Exception e) {
+            sendError(ex, e);
+        }
+    }
+
+    // ------------------------------------------------------------------ payload / session
+
+    /** The {@code toUiJson} map + the echoed applied values + the live scenario/catalog values. */
+    private Map<String, Object> resultsPayload(ModelSession s) {
+        Map<String, Object> payload = serializer.toUiMap(s.em, s.scenarioLabel());
+        payload.put("scenario", s.scenario);
+        payload.put("appliedValues", s.appliedValues);
+        return payload;
+    }
+
+    private ModelSession session(String dataset) {
+        return sessions.computeIfAbsent(dataset, CatalogServer::loadSession);
+    }
+
+    /** db path + config + display label for a dataset id. */
+    private record DatasetSpec(String db, ProjectConfig config, String label) {}
+
+    private static DatasetSpec resolve(String dataset) {
+        String root = RepoRoot.get();
+        switch (dataset) {
+            case "businesspark":
+                return new DatasetSpec(root + "/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db",
+                        ProjectConfig.businesspark(), "Bedrijventerrein");
+            case "woonwijk":
+                return new DatasetSpec(root + "/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db",
+                        ProjectConfig.woonwijk(), "Woonwijk");
+            default:
+                throw new IllegalArgumentException("unknown dataset: " + dataset);
+        }
+    }
+
+    /**
+     * A FRESH loadAndBuild for a dataset with NO rapid run — used by the BP scenario reload, which must apply the
+     * scenario on a fresh model BEFORE the caller batches one {@code f_runRapidSimulation} (BusinessparkScenario:23-25).
+     */
+    private static EnergyModel freshLoad(String dataset) {
+        DatasetSpec spec = resolve(dataset);
+        return new HeadlessLoader(spec.db(), spec.config()).loadAndBuild();
+    }
+
+    /** Lazy-load + initial rapid-run for a dataset. Blocks the first caller (~7-16 s); cached thereafter. */
+    private static ModelSession loadSession(String dataset) {
+        DatasetSpec spec = resolve(dataset);
+        System.out.println("[CatalogServer] loading dataset '" + dataset + "' ...");
+        long t0 = System.currentTimeMillis();
+        EnergyModel em = new HeadlessLoader(spec.db(), spec.config()).loadAndBuild();
+        em.f_runRapidSimulation();
+        SliderCatalog catalog = SliderCatalog.forProject(em, spec.config().residential());
+        System.out.printf("[CatalogServer] dataset '%s' ready in %d ms (%d active GCs)%n",
+                dataset, System.currentTimeMillis() - t0, em.c_gridConnections.size());
+        return new ModelSession(em, catalog, dataset, spec.config().residential(), spec.label());
+    }
+
+    private static Map<String, Object> datasetInfo(String id, String label) {
+        LinkedHashMap<String, Object> m = new LinkedHashMap<>();
+        m.put("id", id);
+        m.put("label", label);
+        return m;
+    }
+
+    // ------------------------------------------------------------------ http helpers
+
+    private String datasetParam(HttpExchange ex) {
+        Map<String, String> q = queryParams(ex.getRequestURI());
+        return q.getOrDefault("dataset", "businesspark");
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> readJsonBody(HttpExchange ex) throws IOException {
+        try (InputStream in = ex.getRequestBody()) {
+            byte[] bytes = in.readAllBytes();
+            if (bytes.length == 0) return new LinkedHashMap<>();
+            return mapper.readValue(bytes, Map.class);
+        }
+    }
+
+    private static Map<String, String> queryParams(URI uri) {
+        Map<String, String> out = new LinkedHashMap<>();
+        String raw = uri.getRawQuery();
+        if (raw == null || raw.isBlank()) return out;
+        for (String pair : raw.split("&")) {
+            int eq = pair.indexOf('=');
+            if (eq > 0) {
+                out.put(pair.substring(0, eq), java.net.URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8));
+            }
+        }
+        return out;
+    }
+
+    /** Answer a CORS preflight (OPTIONS) with 204 and the allow headers. Returns true if it handled the request. */
+    private boolean preflight(HttpExchange ex) throws IOException {
+        cors(ex);
+        if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) {
+            ex.sendResponseHeaders(204, -1);
+            ex.close();
+            return true;
+        }
+        return false;
+    }
+
+    private void cors(HttpExchange ex) {
+        ex.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
+        ex.getResponseHeaders().add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+        ex.getResponseHeaders().add("Access-Control-Allow-Headers", "Content-Type");
+    }
+
+    private void sendError(HttpExchange ex, Exception e) throws IOException {
+        String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+        System.err.println("[CatalogServer] error: " + msg);
+        sendJson(ex, 500, "{\"error\":" + mapper.writeValueAsString(msg) + "}");
+    }
+
+    private void sendJson(HttpExchange ex, int status, String json) throws IOException {
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+        ex.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");
+        ex.sendResponseHeaders(status, bytes.length);
+        try (OutputStream os = ex.getResponseBody()) {
+            os.write(bytes);
+        }
+    }
+}
