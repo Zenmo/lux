@@ -1,0 +1,59 @@
+// Client for the headless-engine slider-catalog JSON API (spike/.../server/CatalogServer, docs/ui/ARCHITECTURE.md §2b).
+// When the engine server is running (powershell spike/tools/run_server.ps1) the app is LIVE: sliders drive
+// POST /values -> recompute -> updated KPIs/charts. When it is not reachable, App.svelte falls back to the
+// static frontend/public/data/*.json snapshots (read-only, no sliders).
+
+const API_BASE = (import.meta.env?.VITE_ENGINE_API ?? 'http://localhost:8080').replace(/\/$/, '')
+
+async function json(url, opts) {
+  const r = await fetch(url, opts)
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`)
+  return r.json()
+}
+
+/** Slider metadata + current values + scenario list for a dataset. Throws if the server is unreachable. */
+export function getCatalog(dataset) {
+  return json(`${API_BASE}/catalog?dataset=${encodeURIComponent(dataset)}`)
+}
+
+/** Current toUiJson payload (KPIs + series + per-GC) without recomputing. */
+export function getResults(dataset) {
+  return json(`${API_BASE}/results?dataset=${encodeURIComponent(dataset)}`)
+}
+
+/** Geographic topology for the map layer: grid nodes (lat/lon + parent) + connections (lat/lon). Static per dataset. */
+export function getGeo(dataset) {
+  return json(`${API_BASE}/geo?dataset=${encodeURIComponent(dataset)}`)
+}
+
+/**
+ * Apply slider values and/or a scenario, recompute once, and return the fresh toUiJson payload
+ * (with `scenario` + `appliedValues`). `body` is `{ scenario?, values? }`.
+ */
+export function postValues(dataset, body) {
+  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+/**
+ * On-demand per-scope detail (L4.4): one GridConnection (`type: 'gc'`) or GridNode (`type: 'node'`) with its
+ * KPIs, week-slices, duurkrommes en (L5.3) het per-GC kostenblok. Throws 404 for an unknown id.
+ */
+export function getScope(dataset, type, id) {
+  return json(`${API_BASE}/scope?dataset=${encodeURIComponent(dataset)}&type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`)
+}
+
+/** Probe whether the engine server is up (used to decide live vs. static-fallback mode). */
+export async function isLive() {
+  try {
+    await json(`${API_BASE}/datasets`)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export { API_BASE }

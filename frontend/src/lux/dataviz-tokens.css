@@ -1,0 +1,17 @@
+/* dataviz-tokens.css — GEGENEREERD uit styleguide/lux-dataviz.json (de missing lib/css/charts.css).
+ * Datakleuren, GEEN UI-tokens: buiten @theme houden. Feed <ChartPanel> per key.
+ * Regel (DESIGN.md/dataviz $regels): kleur nooit de enige drager -> series verschillen ook in VORM/dikte/dash. */
+.lux-root, [data-theme] {
+  --dv-base: #8b8983;        /* basisbelasting */
+  --dv-hp: #0077bb;          /* warmtepomp */
+  --dv-ev: #33bbee;          /* ev */
+  --dv-pv: #fcc200;          /* pv-opwek */
+  --dv-batt: #009988;        /* batterij */
+  --dv-net: var(--lux-text);   /* netto -> themakleur, flipt met light/dark */
+  --dv-cap: #cc3311;           /* capaciteitsgrens: rode streepjeslijn + "x kVA"-label rechts */
+  /* categorisch (Tol Vibrant, kleurenblind-veilig) — vaste volgorde, niet overslaan */
+  --dv-cat-1: #009988; --dv-cat-2: #0077bb; --dv-cat-3: #33bbee; --dv-cat-4: #ee7733;
+  --dv-cat-5: #cc3311; --dv-cat-6: #ee3377; --dv-cat-7: #bbbbbb;
+  /* tariefvormen — NIET in lux-dataviz.json benoemd (afgeleid v/d categorische); TE BEVESTIGEN met Auke */
+  --dv-tarief-vast: #0077bb; --dv-tarief-dyn: #ee7733; --dv-tarief-cap: #009988; --dv-tarief-congestie: #cc3311;
+}

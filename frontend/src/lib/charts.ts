@@ -1,0 +1,995 @@
+// ECharts option builders from the toUiJson payload, themed with LUX dataviz tokens + DESIGN.md §8 rules:
+// grid = --lux-border, axis labels = --lux-text-faint (12px), series colours from dataviz, series differ in
+// SHAPE (solid vs dashed) not colour alone, capacity = red dashed line + right-edge label.
+//
+// The builders return ECharts option objects; ChartPanel consumes them via `build: () => option` and reuses the
+// instance (setOption), so switching a chart's mode just re-runs the builder. Return type is left as the
+// inferred option literal (assignable to ChartPanel's `() => any`); the JS↔TS boundary import of `cssVar` from
+// format.js is fine under moduleResolution:bundler.
+import { cssVar } from './format.js'
+
+// ---- payload shapes (subset of the toUiMap contract we plot) --------------------------------------------------
+export interface WeekSlice {
+  production_kW?: number[] | null
+  consumption_kW?: number[] | null
+}
+interface YearBalanceData {
+  yearBalance_kW?: number[] | null
+}
+export interface SankeyData {
+  selfConsumed_MWh?: number | null
+  importElectricity_MWh?: number | null
+  importMethane_MWh?: number | null
+  importPetroleum_MWh?: number | null
+  importHeat_MWh?: number | null
+  importHydrogen_MWh?: number | null
+  exportElectricity_MWh?: number | null
+  exportHydrogen_MWh?: number | null
+}
+/** One load-duration curve: sorted kW samples + the hour extent (AnyLogic x-axis) they span. */
+export interface DurationCurve {
+  kW?: number[] | null
+  hours?: number
+}
+export interface NetLoadData {
+  total?: DurationCurve
+  summer?: DurationCurve
+  winter?: DurationCurve
+  daytime?: DurationCurve
+  nighttime?: DurationCurve
+  weekday?: DurationCurve
+  weekend?: DurationCurve
+  contractedDeliveryCapacity_kW?: number | null
+  contractedFeedinCapacity_kW?: number | null
+  deliveryCapacityKnown?: boolean
+  feedinCapacityKnown?: boolean
+  peakDelivery_kW?: number | null
+  peakFeedin_kW?: number | null
+}
+export type NetLoadMode = 'jaar' | 'seizoen' | 'dagnacht' | 'week'
+/** ChartBatteries: één weekslice uit de serializer (piekweek bij storeTotalAssetFlows, anders vaste week). */
+export interface BatteryWeek {
+  label?: string | null
+  weekStart_h?: number | null
+  soc_fr?: number[] | null
+  balance_kW?: number[] | null
+  deliveryCapacity_kW?: number[] | null
+  feedinCapacity_kW?: number[] | null
+}
+export interface BatteriesData {
+  capacity_MWh?: number | null
+  socYear_fr?: number[] | null
+  socResolution_h?: number | null
+  cyclesTotal?: number | null
+  cyclesSummerWeek?: number | null
+  cyclesWinterWeek?: number | null
+  lifetime_yr?: number | null
+  summerWeek?: BatteryWeek | null
+  winterWeek?: BatteryWeek | null
+}
+/** Periode-keuze van ChartBatteries (radio_period case 3/1/2; "live" bestaat headless niet). */
+export type BatteryMode = 'jaar' | 'winter' | 'zomer'
+/** ChartCO2: één drager uit het co2-serializerblok (maandreeks + jaartotaal, in kg). */
+export interface Co2Carrier {
+  carrier?: string
+  monthly_kg?: number[] | null
+  total_kg?: number | null
+}
+export interface Co2Data {
+  carriers?: Co2Carrier[] | null
+}
+/** Drager-selectie van ChartCO2 (cb_energyCarrierSelection): een enum-naam of p_totalName = 'Totaal'. */
+export type Co2Selection = string
+// ---- L5.3: kosten-payloadvormen (serializer modelCostsOf/gcCostsOf) ---------------------------------------------
+/** ChartEnergyCosts: één drager uit het energy-kostenblok (maandreeksen + jaartotalen, in euro's). */
+export interface EnergyCostCarrier {
+  carrier?: string
+  monthlyImport_eur?: number[] | null
+  monthlyExport_eur?: number[] | null
+  totalImport_eur?: number | null
+  totalExport_eur?: number | null
+}
+export interface EnergyCostsData {
+  carriers?: EnergyCostCarrier[] | null
+}
+/** ChartCAPEXAndOPEX: één actief asset-type met catalogus-levensduur en jaarlijkse CAPEX/OPEX. */
+export interface CapexOpexAsset {
+  asset?: string
+  count?: number | null
+  capacity_kW?: number | null
+  lifetime_yr?: number | null
+  capex_eurpyr?: number | null
+  opex_eurpyr?: number | null
+}
+export interface CapexOpexData {
+  assets?: CapexOpexAsset[] | null
+}
+/** ChartConnectionCosts: de vier jaarcomponenten + de maandopbouw van de stapelstaafjes. */
+export interface ConnectionCostsData {
+  physical_eurpyr?: number | null
+  contract_eurpyr?: number | null
+  transport_eur?: number | null
+  peak_eur?: number | null
+  total_eur?: number | null
+  monthlyPhysical_eur?: number | null
+  monthlyContract_eur?: number | null
+  monthlyTransport_eur?: number[] | null
+  monthlyPeak_eur?: number[] | null
+}
+/** ChartTotalCosts: de drie jaarposten + som. */
+export interface TotalCostsData {
+  energy_eurpyr?: number | null
+  connection_eurpyr?: number | null
+  capexOpex_eurpyr?: number | null
+  total_eurpyr?: number | null
+}
+/** Het kostenblok: model-scope (energy+capexOpex) of per-GC (ook connection+total). */
+export interface CostsData {
+  tariffsAvailable?: boolean
+  energy?: EnergyCostsData | null
+  capexOpex?: CapexOpexData | null
+  connection?: ConnectionCostsData | null
+  total?: TotalCostsData | null
+}
+
+function axisBase() {
+  const border = cssVar('--lux-border')
+  const faint = cssVar('--lux-text-faint')
+  return {
+    axisLine: { lineStyle: { color: border } },
+    axisTick: { show: false },
+    axisLabel: { color: faint, fontSize: 12 },
+    splitLine: { lineStyle: { color: border, opacity: 0.6 } },
+  }
+}
+function tooltipBase() {
+  return {
+    trigger: 'axis',
+    backgroundColor: cssVar('--lux-overlay'),
+    borderColor: cssVar('--lux-border-strong'),
+    textStyle: { color: cssVar('--lux-text'), fontSize: 12 },
+    axisPointer: { type: 'line', lineStyle: { color: cssVar('--lux-border-strong') } },
+  }
+}
+const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
+
+// Net electricity balance over the year. Green below 0 = teruglevering, red above 0 = afname (also stated in
+// axis + tooltip so it is not colour-only). 35040 pts → lttb sampling + large mode.
+export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData) {
+  // Downsample 35040 quarter-hourly points to ~2920 (one per 3h bucket = the largest-|magnitude| value, so the
+  // sign extreme the green/red visualMap keys on is preserved). x-ordered; keeps the option small + fast.
+  const src = data.yearBalance_kW || []
+  const bucket = 12 // 12 × 0.25h = 3h
+  const pairs: Array<[number, number]> = []
+  for (let i = 0; i < src.length; i += bucket) {
+    let peak = 0, seen = false
+    for (let j = i; j < Math.min(i + bucket, src.length); j++) {
+      const v = src[j]
+      if (!seen || Math.abs(v) > Math.abs(peak)) { peak = v; seen = true }
+    }
+    if (seen) pairs.push([i * 0.25, peak])
+  }
+  const green = cssVar('--dv-batt') // #009988 teal/green (Tol Vibrant, colourblind-safe)
+  const red = cssVar('--dv-cap')    // #cc3311
+  // Gecontracteerde-capaciteit-envelop (zelfde bron/stijl als ChartNetbelasting): +afname / -teruglevering,
+  // gestreept = geschat. Betekenis via SHAPE (streeplijn) + label, niet kleur alleen.
+  const c = caps || {}
+  const del = c.contractedDeliveryCapacity_kW, feed = c.contractedFeedinCapacity_kW
+  const delKnown = c.deliveryCapacityKnown ?? false, feedKnown = c.feedinCapacityKnown ?? false
+  const capData: Array<Record<string, unknown>> = []
+  if (del != null && isFinite(del) && del > 0) {
+    capData.push({ yAxis: del, lineStyle: { color: red, type: delKnown ? 'solid' : 'dashed', width: delKnown ? 1.2 : 1 },
+      label: { formatter: `${delKnown ? '' : 'geschat '}cap afname ${Math.round(del)} kW`, color: red, position: 'insideStartTop', fontSize: 10 } })
+  }
+  if (feed != null && isFinite(feed) && feed > 0) {
+    capData.push({ yAxis: -feed, lineStyle: { color: red, type: feedKnown ? 'solid' : 'dashed', width: feedKnown ? 1.2 : 1 },
+      label: { formatter: `${feedKnown ? '' : 'geschat '}cap teruglev. ${Math.round(feed)} kW`, color: red, position: 'insideStartBottom', fontSize: 10 } })
+  }
+  const capMarkLine = capData.length ? { symbol: 'none', silent: true, data: capData } : undefined
+  return {
+    animation: false,
+    grid: { left: 60, right: 16, top: 12, bottom: 46 },
+    // Sleepbare periode-selector (geen wheel-zoom -> kaapt de pagina-scroll niet); binnen-drag pant wanneer ingezoomd.
+    dataZoom: [
+      {
+        type: 'slider', xAxisIndex: 0, height: 14, bottom: 6,
+        borderColor: cssVar('--lux-border'), backgroundColor: 'transparent',
+        fillerColor: green + '22',
+        dataBackground: { lineStyle: { color: cssVar('--lux-border'), width: 0.5 }, areaStyle: { color: cssVar('--lux-surface-2') } },
+        selectedDataBackground: { lineStyle: { color: green, width: 0.5 }, areaStyle: { color: green + '33' } },
+        handleStyle: { color: cssVar('--lux-surface'), borderColor: cssVar('--lux-accent') },
+        moveHandleStyle: { color: cssVar('--lux-accent') },
+        textStyle: { color: cssVar('--lux-text-faint'), fontSize: 10 },
+        labelFormatter: (v: number) => MONTHS[Math.round(v / 730) % 12] || '',
+      },
+      { type: 'inside', xAxisIndex: 0, zoomOnMouseWheel: false, moveOnMouseWheel: false, moveOnMouseMove: true },
+    ],
+    tooltip: {
+      ...tooltipBase(),
+      valueFormatter: (v: number) => `${Math.round(v)} kW`,
+      formatter: (ps: Array<{ value: [number, number] }>) => {
+        const p = ps[0]; const h = p.value[0]; const kW = p.value[1]
+        const dir = kW < 0 ? 'teruglevering' : 'afname'
+        const day = Math.floor(h / 24) + 1
+        return `dag ${day}, ${String(Math.floor(h % 24)).padStart(2, '0')}:00<br/>${Math.round(kW)} kW (${dir})`
+      },
+    },
+    xAxis: {
+      type: 'value', min: 0, max: 8760, interval: 730,
+      ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (h: number) => MONTHS[Math.round(h / 730) % 12] || '' },
+    },
+    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    series: [
+      // Two clamped area series instead of a visualMap (which crashes on a line): below-zero = teruglevering
+      // (green), above-zero = afname (red). Meaning is carried by position (above/below zero) + tooltip text +
+      // caption, not colour alone (DESIGN.md §0.3).
+      {
+        name: 'teruglevering', type: 'line', showSymbol: false, sampling: 'lttb',
+        data: pairs.map(([x, y]) => [x, Math.min(y, 0)]),
+        lineStyle: { width: 0.6, color: green }, areaStyle: { color: green, opacity: 0.55 },
+        markLine: { symbol: 'none', silent: true, lineStyle: { color: cssVar('--lux-border-strong'), width: 1 }, data: [{ yAxis: 0 }], label: { show: false } },
+      },
+      {
+        name: 'afname', type: 'line', showSymbol: false, sampling: 'lttb',
+        data: pairs.map(([x, y]) => [x, Math.max(y, 0)]),
+        lineStyle: { width: 0.6, color: red }, areaStyle: { color: red, opacity: 0.5 },
+        ...(capMarkLine ? { markLine: capMarkLine } : {}),
+      },
+    ],
+  }
+}
+
+// Typical-week production vs consumption (672 pts). Series differ by SHAPE: production solid, consumption dashed.
+export function weekOption(week: WeekSlice | undefined | null) {
+  const prod = (week?.production_kW || []).map((v, i) => [i * 0.25, v])
+  const cons = (week?.consumption_kW || []).map((v, i) => [i * 0.25, v])
+  const days = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
+  return {
+    animation: false,
+    grid: { left: 56, right: 16, top: 16, bottom: 26 },
+    legend: { show: false },
+    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
+    xAxis: {
+      type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (h: number) => days[Math.round(h / 24) % 7] || '' },
+    },
+    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    series: [
+      { name: 'productie', type: 'line', data: prod, showSymbol: false, lineStyle: { width: 1.8, color: cssVar('--dv-cat-1') } },
+      { name: 'verbruik', type: 'line', data: cons, showSymbol: false, lineStyle: { width: 1.8, color: cssVar('--dv-cat-4'), type: 'dashed' } },
+    ],
+  }
+}
+
+// ChartSankey — the whole-area energy flow diagram. Faithful port of ChartSankey/Functions.java f_addFlows: an
+// edge is drawn only when its MWh value exceeds AnyLogic's 0.001 threshold; nodes appear only if an edge touches
+// them. Values are exact engine getters (self-consumption + per-carrier grid import/export). Colours use LUX
+// dataviz tokens (the frontend's own palette) rather than the old AnyLogic colours; the flow VALUES are faithful.
+const SANKEY_NODE = {
+  'eigen opwek': '--dv-pv',
+  verbruik: '--dv-base',
+  'import stroom': '--dv-cat-2',
+  'import gas': '--dv-cat-4',
+  'import brandstof': '--dv-cat-7',
+  'import warmtenet': '--dv-cap',
+  'import waterstof': '--dv-cat-3',
+  'export stroom': '--dv-cat-1',
+  'export waterstof': '--dv-cat-3',
+} as const
+
+export function sankeyOption(s: SankeyData | undefined | null) {
+  const d = s || {}
+  const EPS = 0.001 // AnyLogic threshold: only draw a flow above 0.001 MWh
+  // [source, target, value] in the AnyLogic f_addFlows order.
+  const candidates: Array<[keyof typeof SANKEY_NODE, keyof typeof SANKEY_NODE, number]> = [
+    ['eigen opwek', 'verbruik', d.selfConsumed_MWh ?? 0],
+    ['import stroom', 'verbruik', d.importElectricity_MWh ?? 0],
+    ['import gas', 'verbruik', d.importMethane_MWh ?? 0],
+    ['import brandstof', 'verbruik', d.importPetroleum_MWh ?? 0],
+    ['import warmtenet', 'verbruik', d.importHeat_MWh ?? 0],
+    ['import waterstof', 'verbruik', d.importHydrogen_MWh ?? 0],
+    ['eigen opwek', 'export stroom', d.exportElectricity_MWh ?? 0],
+    ['eigen opwek', 'export waterstof', d.exportHydrogen_MWh ?? 0],
+  ]
+  const links = candidates
+    .filter(([, , v]) => v > EPS)
+    .map(([source, target, v]) => ({ source, target, value: v }))
+  const used = new Set<string>()
+  for (const l of links) { used.add(l.source); used.add(l.target) }
+  const data = [...used].map((name) => ({
+    name,
+    itemStyle: { color: cssVar(SANKEY_NODE[name as keyof typeof SANKEY_NODE]) },
+  }))
+  return {
+    animation: false,
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: cssVar('--lux-overlay'),
+      borderColor: cssVar('--lux-border-strong'),
+      textStyle: { color: cssVar('--lux-text'), fontSize: 12 },
+      formatter: (p: { dataType?: string; name?: string; value?: number; data?: { source?: string; target?: string } }) =>
+        p.dataType === 'edge'
+          ? `${p.data?.source} → ${p.data?.target}<br/>${Math.round(p.value ?? 0).toLocaleString('nl-NL')} MWh`
+          : `${p.name}`,
+    },
+    series: [
+      {
+        type: 'sankey', left: 8, right: 8, top: 12, bottom: 12,
+        nodeWidth: 14, nodeGap: 12, draggable: false,
+        emphasis: { focus: 'adjacency' },
+        label: { color: cssVar('--lux-text'), fontSize: 12 },
+        lineStyle: { color: 'source', opacity: 0.4, curveness: 0.5 },
+        data,
+        links,
+      },
+    ],
+  }
+}
+
+// ChartNetbelasting — net-load duration curves (belastingduurkrommes). Faithful port of ChartNetbelasting/
+// Functions.java f_addDataToPlots: the ELECTRICITY balance sorted from peak delivery (+kW, left) down to peak
+// feed-in (-kW, right). `mode` selects the AnyLogic sub-plot (jaar / zomer+winter / dag+nacht / weekdag+weekend).
+// The curves are already engine-sorted + downsampled in the serializer; x is the duration as a % of the period.
+// Contracted-capacity envelope: +delivery / -feed-in reference lines, dashed+faint when the capacity is estimated
+// (AnyLogic: "Geschatte ..." vs "Gecontracteerde ..."), matching the known/estimated styling of the original.
+function durationSeries(name: string, curve: DurationCurve | null | undefined, color: string, dashed = false) {
+  const arr = curve?.kW || []
+  const hours = curve?.hours || 0
+  const n = arr.length
+  // x = the point's position on the AnyLogic hour-axis; the samples are uniformly index-sampled, so map the
+  // downsampled index back onto [0, hours]. Different-length sub-curves (weekday vs weekend) thus keep their
+  // true relative widths instead of both being stretched to full width.
+  return {
+    name, type: 'line', showSymbol: false, sampling: 'lttb',
+    data: arr.map((y, i) => [n > 1 ? (i / (n - 1)) * hours : 0, y]),
+    lineStyle: { width: 1.6, color, type: dashed ? 'dashed' : 'solid' },
+  }
+}
+
+export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadMode = 'jaar') {
+  const d = nl || {}
+  const netColor = cssVar('--dv-net')
+  const blue = cssVar('--dv-cat-2')
+  const green = cssVar('--dv-cat-1')
+  const cap = cssVar('--dv-cap')
+
+  // AnyLogic ChartNetbelasting colours the first plotted curve blue, the second green (setColor 0/1).
+  let series: ReturnType<typeof durationSeries>[]
+  if (mode === 'seizoen') {
+    series = [
+      durationSeries('week laagste afname', d.summer, blue),
+      durationSeries('week hoogste afname', d.winter, green),
+    ]
+  } else if (mode === 'dagnacht') {
+    series = [
+      durationSeries('overdag', d.daytime, blue),
+      durationSeries("'s nachts", d.nighttime, green),
+    ]
+  } else if (mode === 'week') {
+    series = [
+      durationSeries('weekdagen', d.weekday, blue),
+      durationSeries('weekenddagen', d.weekend, green),
+    ]
+  } else {
+    series = [durationSeries('belasting jaar', d.total, netColor)]
+  }
+
+  // Contracted-capacity envelope as flat markLines on the first series (only when a finite capacity exists).
+  const del = d.contractedDeliveryCapacity_kW
+  const feed = d.contractedFeedinCapacity_kW
+  const delKnown = d.deliveryCapacityKnown ?? false
+  const feedKnown = d.feedinCapacityKnown ?? false
+  const capLines: Array<Record<string, unknown>> = []
+  if (del != null && isFinite(del) && del > 0) {
+    capLines.push({
+      yAxis: del,
+      lineStyle: { color: cap, type: delKnown ? 'solid' : 'dashed', width: delKnown ? 1.5 : 1 },
+      label: { formatter: `${delKnown ? '' : 'geschat '}afname ${Math.round(del)} kW`, color: cap, position: 'insideEndTop', fontSize: 11 },
+    })
+  }
+  if (feed != null && isFinite(feed) && feed > 0) {
+    capLines.push({
+      yAxis: -feed,
+      lineStyle: { color: cap, type: feedKnown ? 'solid' : 'dashed', width: feedKnown ? 1.5 : 1 },
+      label: { formatter: `${feedKnown ? '' : 'geschat '}teruglev. ${Math.round(feed)} kW`, color: cap, position: 'insideEndBottom', fontSize: 11 },
+    })
+  }
+  if (capLines.length && series.length) {
+    ;(series[0] as Record<string, unknown>).markLine = { symbol: 'none', silent: true, data: capLines }
+  }
+
+  return {
+    animation: false,
+    grid: { left: 64, right: 16, top: 16, bottom: 30 },
+    legend: mode === 'jaar' ? { show: false } : { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    tooltip: {
+      ...tooltipBase(),
+      formatter: (ps: Array<{ seriesName: string; value: [number, number] }>) =>
+        ps.map((p) => `${p.seriesName}: ${Math.round(p.value[1])} kW`).join('<br/>') +
+        `<br/><span style="opacity:.6">${uur(ps[0].value[0])} onder deze belasting</span>`,
+    },
+    xAxis: {
+      type: 'value', min: 0, name: 'duur', nameLocation: 'middle', nameGap: 22,
+      nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 }, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => uur(v) },
+    },
+    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    series,
+  }
+}
+
+// Compact hour label for the duration axis: "6.3k u" above a thousand, else "512 u".
+function uur(h: number): string {
+  return h >= 1000 ? `${(h / 1000).toFixed(1)}k u` : `${Math.round(h)} u`
+}
+
+// ---- ChartBatteries (L5.1) ------------------------------------------------------------------------------------
+
+// Batterij-SOC. Jaar = de daggemiddelde/kwartier-SOC-reeks uit getBatteriesSOCts_fr (f_addSOC_total r.4-7);
+// zomer/winter = de piekweek-slice (f_addSOC_Week r.20-49: zomer rond de hoogste invoeding, winter rond de
+// hoogste afname). Y = SOC-fractie 0..1, als % gelabeld. Kleur --dv-batt (origineel:
+// uI_Results.v_electricityBaseloadDemandColor — LUX-palet i.p.v. de AnyLogic-kleur; de WAARDEN zijn faithful).
+export function batterySocOption(b: BatteriesData | undefined | null, mode: BatteryMode = 'jaar') {
+  const d = b || {}
+  const batt = cssVar('--dv-batt')
+  let pairs: Array<[number, number]>
+  let xMax: number
+  let interval: number
+  let xFormatter: (h: number) => string
+  if (mode === 'jaar') {
+    const res = d.socResolution_h || 0.25
+    const src = d.socYear_fr || []
+    // 35.040 kwartierpunten -> per 3-uur-bucket het min- ÉN maxpunt behouden (SOC-excursies mogen niet
+    // wegmiddelen; zelfde payload-motief als de 3h-bucketing van de jaarbalans-grafiek hierboven).
+    const bucket = Math.max(1, Math.round(3 / res))
+    pairs = []
+    for (let i = 0; i < src.length; i += bucket) {
+      let lo = i, hi = i
+      for (let j = i; j < Math.min(i + bucket, src.length); j++) {
+        if (src[j] < src[lo]) lo = j
+        if (src[j] > src[hi]) hi = j
+      }
+      const first = Math.min(lo, hi), second = Math.max(lo, hi)
+      pairs.push([first * res, src[first]])
+      if (second !== first) pairs.push([second * res, src[second]])
+    }
+    xMax = 8760; interval = 730
+    xFormatter = (h) => MONTHS[Math.round(h / 730) % 12] || ''
+  } else {
+    const week = mode === 'zomer' ? d.summerWeek : d.winterWeek
+    const soc = week?.soc_fr || []
+    // x-stap uit de reekslengte: de slice is door de getPeakWeekStart_h-clamp (J_RapidRunData r.760-763)
+    // altijd exact 7*24 h, dus 168/lengte = de echte signaalresolutie (0,25 h bij kwartierdata).
+    const wres = soc.length ? 168 / soc.length : 0.25
+    pairs = soc.map((v, i) => [i * wres, v])
+    xMax = 168; interval = 24
+    xFormatter = (h) => (h >= 168 ? '' : `d${Math.round(h / 24) + 1}`)
+  }
+  return {
+    animation: false,
+    grid: { left: 52, right: 16, top: 14, bottom: 26 },
+    tooltip: {
+      ...tooltipBase(),
+      formatter: (ps: Array<{ value: [number, number] }>) => {
+        const p = ps[0]
+        return `${uur(p.value[0])}: SOC ${Math.round(p.value[1] * 100)}%`
+      },
+    },
+    xAxis: {
+      type: 'value', min: 0, max: xMax, interval, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: xFormatter },
+    },
+    yAxis: {
+      type: 'value', min: 0, max: 1, name: 'SOC', nameTextStyle: { color: cssVar('--lux-text-faint') },
+      ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => `${Math.round(v * 100)}%` },
+    },
+    series: [
+      {
+        name: 'Batterij SOC', type: 'line', showSymbol: false, sampling: 'lttb',
+        data: pairs,
+        lineStyle: { width: 1.4, color: batt }, areaStyle: { color: batt, opacity: 0.25 },
+      },
+    ],
+  }
+}
+
+// "Netto belasting net" in de batterij-piekweek (f_addElectricityGridLoad_Week r.266-366): netto vermogen
+// (origineel lijndikte 4.0) + de leverings-/terugleveringscapaciteits-envelop (dikte 1). Labels verbatim
+// r.268-280: "Piek leveringscapaciteit" wanneer gecontracteerd bekend, anders "Geschatte piek ...capaciteit";
+// het origineel wisselt daarvoor van kleur (known/estimated) — hier gestreept = geschat, zoals de andere kaarten.
+export function batteryWeekLoadOption(week: BatteryWeek | undefined | null, caps?: NetLoadData) {
+  const w = week || {}
+  const net = cssVar('--dv-net')
+  const cap = cssVar('--dv-cap')
+  const delKnown = caps?.deliveryCapacityKnown ?? false
+  const feedKnown = caps?.feedinCapacityKnown ?? false
+  const delLabel = delKnown ? 'Piek leveringscapaciteit' : 'Geschatte piek leveringscapaciteit'
+  const feedLabel = feedKnown ? 'Piek terugleveringscapaciteit' : 'Geschatte piek terugleveringscapaciteit'
+  // x-stap per reeks uit de lengte (slices/weekaccumulatoren beslaan altijd exact 168 h — zie batterySocOption).
+  const toXY = (arr: number[] | null | undefined) => {
+    const a = arr || []
+    const res = a.length ? 168 / a.length : 0.25
+    return a.map((v, i) => [i * res, v] as [number, number])
+  }
+  return {
+    animation: false,
+    grid: { left: 60, right: 16, top: 26, bottom: 26 },
+    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
+    xAxis: {
+      type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (h: number) => (h >= 168 ? '' : `d${Math.round(h / 24) + 1}`) },
+    },
+    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    // Reeks-volgorde als het origineel (r.315-321): eerst de envelop, dan het (dikkere) netto vermogen.
+    series: [
+      { name: delLabel, type: 'line', showSymbol: false, data: toXY(w.deliveryCapacity_kW),
+        lineStyle: { width: 1, color: cap, type: delKnown ? 'solid' : 'dashed' } },
+      { name: feedLabel, type: 'line', showSymbol: false, data: toXY(w.feedinCapacity_kW),
+        lineStyle: { width: 1, color: cap, type: feedKnown ? 'solid' : 'dashed' } },
+      { name: 'Netto vermogen', type: 'line', showSymbol: false, sampling: 'lttb', data: toXY(w.balance_kW),
+        lineStyle: { width: 2.2, color: net } },
+    ],
+  }
+}
+
+// ---- ChartCO2 (L5.2) --------------------------------------------------------------------------------------------
+
+// f_getECName (UI_Results/Functions.java r.289-306) — de NL-dragernamen, verbatim.
+export const EC_NAME: Readonly<Record<string, string>> = {
+  ELECTRICITY: 'Elektriciteit',
+  HEAT: 'Warmte',
+  METHANE: 'Gas',
+  PETROLEUM_FUEL: 'Diesel & Benzine',
+  HYDROGEN: 'Waterstof',
+  IRON_POWDER: 'IJzerpoeder',
+}
+
+// Dragerkleuren: LUX-tokens, per drager DEZELFDE toewijzing als de sankey-importknopen (consistentie binnen het
+// panel). Origineel: uI_Results.cm_consumptionColors (lightGreen/peru/(212,186,157)/(132,132,132)/dodgerBlue/
+// (170,39,4)) — kleuren zijn LUX-palet, de WAARDEN zijn faithful. IRON_POWDER zit niet in de sankey -> --dv-cat-6.
+const CO2_CARRIER_COLOR: Readonly<Record<string, string>> = {
+  ELECTRICITY: '--dv-cat-2',
+  METHANE: '--dv-cat-4',
+  PETROLEUM_FUEL: '--dv-cat-7',
+  HEAT: '--dv-cap',
+  HYDROGEN: '--dv-cat-3',
+  IRON_POWDER: '--dv-cat-6',
+}
+
+// c_monthsOfTheYear (ChartCO2/Variables.xml) — verbatim, incl. "Mar" (niet "mrt").
+const CO2_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dec']
+
+/** Maandreeks (kg) voor de selectie: één drager, of 'Totaal' = de elementgewijze som (f_setChartCO2Values r.216-218). */
+export function co2MonthlyKg(co2: Co2Data | undefined | null, selected: Co2Selection): number[] {
+  const carriers = co2?.carriers || []
+  const sum = new Array<number>(12).fill(0)
+  for (const c of carriers) {
+    if (selected !== 'Totaal' && c.carrier !== selected) continue
+    const m = c.monthly_kg || []
+    for (let i = 0; i < 12; i++) sum[i] += m[i] ?? 0
+  }
+  return sum
+}
+
+/** Jaartotaal (kg) voor de selectie — de KPI-input van f_setYearlyKPIs (r.222: sumArray over de maanden). */
+export function co2TotalKg(co2: Co2Data | undefined | null, selected: Co2Selection): number {
+  return co2MonthlyKg(co2, selected).reduce((a, b) => a + b, 0)
+}
+
+// Maandelijkse CO2-uitstoot, faithful f_setMonthlyChart (ChartCO2/Functions.java r.65-84): waarden in ton
+// (kg/1000, r.74), vaste y-schaal 0..max*1,2 (r.81-82), maandlabels c_monthsOfTheYear. Eén staafkleur voor
+// alle maanden én alle drager-selecties — zo doet het origineel het ook (r.75: altijd v_electricityDemandColor,
+// lightGreen); hier --dv-cat-1 uit het LUX-palet.
+export function co2MonthlyOption(co2: Co2Data | undefined | null, selected: Co2Selection) {
+  const ton = co2MonthlyKg(co2, selected).map((kg) => kg / 1000)
+  const maxTon = Math.max(...ton, 0) * 1.2 // r.81-82: setFixedScale(0, max*1.2)
+  const bar = cssVar('--dv-cat-1')
+  return {
+    animation: false,
+    grid: { left: 56, right: 16, top: 14, bottom: 26 },
+    tooltip: {
+      ...tooltipBase(),
+      valueFormatter: (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 1 })} ton`,
+    },
+    xAxis: { type: 'category', data: CO2_MONTHS, ...axisBase(), splitLine: { show: false } },
+    yAxis: {
+      type: 'value', min: 0, max: maxTon > 0 ? maxTon : 1, name: 'ton CO₂',
+      nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12,
+        formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 1 }) },
+    },
+    series: [
+      { name: 'CO₂-uitstoot', type: 'bar', data: ton, itemStyle: { color: bar }, barMaxWidth: 26 },
+    ],
+  }
+}
+
+// Totaalverdeling per drager, faithful f_setPieChart (r.328-346): per drager het jaartotaal in ton
+// (sumArray/1000, r.332) met de dragernaam (f_getECName). Alleen zichtbaar bij selectie 'Totaal', zoals het
+// origineel (button_selectedSupportChart: VisibleCode v_selectedEnergyCarrier == p_totalName). De
+// custom-CO2-toevoegingen (r.336-342) bestaan headless niet (map altijd leeg — geen aanroeper in de demo's).
+export function co2PieOption(co2: Co2Data | undefined | null) {
+  const carriers = co2?.carriers || []
+  const data = carriers.map((c) => ({
+    name: EC_NAME[c.carrier ?? ''] ?? c.carrier ?? '?',
+    value: ((c.total_kg ?? 0) / 1000),
+    itemStyle: { color: cssVar(CO2_CARRIER_COLOR[c.carrier ?? ''] ?? '--dv-base') },
+  }))
+  return {
+    animation: false,
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: cssVar('--lux-overlay'),
+      borderColor: cssVar('--lux-border-strong'),
+      textStyle: { color: cssVar('--lux-text'), fontSize: 12 },
+      formatter: (p: { name?: string; value?: number; percent?: number }) =>
+        `${p.name}: ${(p.value ?? 0).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} ton (${p.percent ?? 0}%)`,
+    },
+    series: [
+      {
+        type: 'pie', radius: ['38%', '72%'], center: ['50%', '52%'],
+        label: { color: cssVar('--lux-text'), fontSize: 12,
+          formatter: (p: { name?: string; percent?: number }) => `${p.name} ${p.percent ?? 0}%` },
+        labelLine: { lineStyle: { color: cssVar('--lux-border-strong') } },
+        itemStyle: { borderColor: cssVar('--lux-surface'), borderWidth: 1.5 },
+        data,
+      },
+    ],
+  }
+}
+
+// ---- L5.3: de 4 kosten-charts ----------------------------------------------------------------------------------
+
+// f_getAssetName (UI_Results/Functions.java r.1024-1059) — de NL-assetnamen, verbatim (incl. de spelling
+// "Elektrische autos" en "Electrolyser" van het origineel).
+export const ASSET_NAME: Readonly<Record<string, string>> = {
+  STORAGE_ELECTRIC: 'Batterij',
+  PHOTOVOLTAIC: 'PV',
+  HEAT_PUMP_AIR: 'Warmtepomp',
+  PHOTOTHERMAL: 'PT-Panelen',
+  WINDMILL: 'Windturbine',
+  ELECTROLYSER: 'Electrolyser',
+  HYDROGEN_STORAGE: 'Waterstof tank',
+  FUEL_CELL: 'Fuelcell',
+  DIESEL_GENERATOR: 'Diesel generator',
+  METHANE_GENERATOR: 'Gas generator',
+  GAS_BURNER: 'Gasbrander',
+  ELECTRIC_VEHICLE: 'Elektrische autos',
+  ELECTRIC_VAN: 'Elektrische busjes',
+  ELECTRIC_TRUCK: 'Elektrische trucks',
+  HYDROGEN_TRUCK: 'Waterstof trucks',
+}
+
+/**
+ * Maandreeksen (euro) voor de EC-selectie: één drager of 'Totaal' = elementgewijze som over de dragers —
+ * exact f_setChartEnergyCostsValues r.325-331 (som per EC, daarna netto = import − export per maand).
+ */
+export function energyCostsMonthly(costs: EnergyCostsData | undefined | null, selected: string):
+  { imp: number[]; exp: number[]; net: number[] } {
+  const imp = new Array<number>(12).fill(0)
+  const exp = new Array<number>(12).fill(0)
+  for (const c of costs?.carriers || []) {
+    if (selected !== 'Totaal' && c.carrier !== selected) continue
+    const mi = c.monthlyImport_eur || [], me = c.monthlyExport_eur || []
+    for (let i = 0; i < 12; i++) { imp[i] += mi[i] ?? 0; exp[i] += me[i] ?? 0 }
+  }
+  return { imp, exp, net: imp.map((v, i) => v - exp[i]) }
+}
+
+/** Jaartotalen (euro) voor de selectie — de KPI-input van f_setYearlyKPIs (r.333-335: sumArray per reeks). */
+export function energyCostsTotals(costs: EnergyCostsData | undefined | null, selected: string):
+  { imp: number; exp: number; net: number } {
+  const m = energyCostsMonthly(costs, selected)
+  const sum = (a: number[]) => a.reduce((x, y) => x + y, 0)
+  return { imp: sum(m.imp), exp: sum(m.exp), net: sum(m.net) }
+}
+
+// Maandelijkse energiekosten, faithful f_setMonthlyChart (ChartEnergyCosts r.121-158): importkosten- en
+// exportopbrengst-staafjes (afgerond op 2 decimalen, r.130/135) met vaste schaal 0..max*1,2+1 (r.149-152) en
+// de netto-kostenlijn op een symmetrische as −max..max (r.153, plot_netEnergyCostsMonthly). Kleuren: import =
+// v_electricityDemandColor (lightGreen) → --dv-cat-1; export = v_electricitySupplyColor (yellow) → --dv-pv;
+// netto = v_netECCostColor (black) → --dv-net (flipt met het thema). LUX-palet, waarden faithful.
+export function energyCostsOption(costs: EnergyCostsData | undefined | null, selected: string) {
+  const m = energyCostsMonthly(costs, selected)
+  const r2 = (v: number) => Math.round(v * 100) / 100 // roundToDecimal(x, 2), r.124/130/135/139
+  const imp = m.imp.map(r2), exp = m.exp.map(r2), net = m.net.map(r2)
+  let maxChart = 0
+  for (let i = 0; i < 12; i++) maxChart = Math.max(maxChart, m.imp[i], m.exp[i]) // r.142
+  maxChart = maxChart * 1.2 + 1 // r.149-150 (+1 tegen [0 0]-asfouten bij een inactieve drager)
+  const impColor = cssVar('--dv-cat-1')
+  const expColor = cssVar('--dv-pv')
+  const netColor = cssVar('--dv-net')
+  const eur = (v: number) => `€ ${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })}`
+  return {
+    animation: false,
+    grid: { left: 64, right: 64, top: 26, bottom: 26 },
+    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => eur(v) },
+    xAxis: { type: 'category', data: MONTHS, ...axisBase(), splitLine: { show: false } },
+    yAxis: [
+      { // staafjes-as: vaste schaal 0..max*1,2+1 (r.151-152)
+        type: 'value', min: 0, max: maxChart, name: '€', nameTextStyle: { color: cssVar('--lux-text-faint') },
+        ...axisBase(),
+        axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+      },
+      { // netto-lijn-as: symmetrisch −max..max (r.153, setFixedVerticalScale)
+        type: 'value', min: -maxChart, max: maxChart, name: '€ netto', nameTextStyle: { color: cssVar('--lux-text-faint') },
+        ...axisBase(), splitLine: { show: false },
+        axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+      },
+    ],
+    series: [
+      { name: 'Importkosten', type: 'bar', data: imp, itemStyle: { color: impColor }, barMaxWidth: 16 },
+      { name: 'Exportopbrengst', type: 'bar', data: exp, itemStyle: { color: expColor }, barMaxWidth: 16 },
+      { name: 'Netto energiekosten', type: 'line', yAxisIndex: 1, data: net, showSymbol: true, symbolSize: 5,
+        lineStyle: { width: 2, color: netColor }, itemStyle: { color: netColor } }, // r.146: lineWidth 2, POINT_CIRCLE
+    ],
+  }
+}
+
+/**
+ * KPI's van ChartCAPEXAndOPEX voor een asset-selectie of 'Totaal', faithful f_setChartCAPEXAndOPEXValues
+ * r.144-197 + f_setYearlyKPIs r.209-212: per asset de catalogus-levensduur; bij 'Totaal' een VASTE levensduur
+ * van 20 jaar (r.191-193, zodat alle totalen over dezelfde periode gaan — bewuste keuze van het origineel);
+ * lifetime-totalen = jaarbedrag × levensduur.
+ */
+export function capexOpexKpis(costs: CapexOpexData | undefined | null, selected: string): {
+  lifetime_yr: number; capex_eurpyr: number; opex_eurpyr: number
+  capexTotal_eur: number; opexTotal_eur: number; combined_eurpyr: number; combinedTotal_eur: number
+} {
+  let lifetime = 0, capex = 0, opex = 0
+  for (const a of costs?.assets || []) {
+    if (selected !== 'Totaal' && a.asset !== selected) continue
+    if ((a.count ?? 0) > 0) { // r.166-170: alleen assets met aantal > 0 tellen mee / zetten de levensduur
+      lifetime = a.lifetime_yr ?? 0
+      capex += a.capex_eurpyr ?? 0
+      opex += a.opex_eurpyr ?? 0
+    }
+  }
+  if (selected === 'Totaal') lifetime = 20 // r.192-193
+  return {
+    lifetime_yr: lifetime, capex_eurpyr: capex, opex_eurpyr: opex,
+    capexTotal_eur: capex * lifetime, opexTotal_eur: opex * lifetime,
+    combined_eurpyr: capex + opex, combinedTotal_eur: (capex + opex) * lifetime,
+  }
+}
+
+// Maandelijkse aansluitkosten, faithful f_setMonthlyChart (ChartConnectionCosts r.168-228): 12 stapelstaafjes
+// met vier componenten — fysiek en contract als jaarbedrag/12 (r.176-177), transport en piek per maand
+// (r.183-186) — en vaste schaal 0..max*1,2 (r.221). Serienamen verbatim r.194-209. Kleuren origineel
+// purple/red/orange/green → LUX: --dv-cat-6 (magenta), --dv-cap (rood), --dv-cat-4 (oranje), --dv-cat-1
+// (groen); waarden faithful.
+export function connectionCostsOption(conn: ConnectionCostsData | undefined | null) {
+  const c = conn || {}
+  const phys = new Array<number>(12).fill(c.monthlyPhysical_eur ?? 0)
+  const contract = new Array<number>(12).fill(c.monthlyContract_eur ?? 0)
+  const transport = Array.from({ length: 12 }, (_, i) => c.monthlyTransport_eur?.[i] ?? 0)
+  const peak = Array.from({ length: 12 }, (_, i) => c.monthlyPeak_eur?.[i] ?? 0)
+  let maxChart = 0
+  for (let i = 0; i < 12; i++) maxChart = Math.max(maxChart, phys[i] + contract[i] + transport[i] + peak[i]) // r.212-217
+  maxChart *= 1.2 // r.221
+  const eur = (v: number) => `€ ${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })}`
+  const bar = (name: string, data: number[], token: string) => ({
+    name, type: 'bar', stack: 'kosten', data: data.map((v) => Math.round(v * 100) / 100),
+    itemStyle: { color: cssVar(token) }, barMaxWidth: 22,
+  })
+  return {
+    animation: false,
+    grid: { left: 64, right: 16, top: 44, bottom: 26 },
+    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => eur(v) },
+    xAxis: { type: 'category', data: MONTHS, ...axisBase(), splitLine: { show: false } },
+    yAxis: {
+      type: 'value', min: 0, max: maxChart > 0 ? maxChart : 1, name: '€',
+      nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+    },
+    series: [ // stapel-volgorde verbatim r.191-209
+      bar('Fysieke aansluitings kosten', phys, '--dv-cat-6'),
+      bar('Vaste contract kosten', contract, '--dv-cap'),
+      bar('Transport kosten', transport, '--dv-cat-4'),
+      bar('Maandelijkse piek kosten', peak, '--dv-cat-1'),
+    ],
+  }
+}
+
+// Totale-kostenverdeling, faithful f_setPieChart (ChartTotalCosts r.68-76): de drie jaarposten als pie, waarden
+// roundToInt (r.72), labels + "[€/yr]" verbatim r.73. Kleuren origineel mediumSeaGreen/deepPink/darkOrange
+// (map_catagoryToColor, Variables.xml r.20-24) → LUX: --dv-cat-1 / --dv-cat-6 / --dv-cat-4; waarden faithful.
+export function totalCostsOption(total: TotalCostsData | undefined | null) {
+  const t = total || {}
+  const slices: Array<[string, number | null | undefined, string]> = [
+    ['Energiekosten', t.energy_eurpyr, '--dv-cat-1'],
+    ['Netaansluitingskosten', t.connection_eurpyr, '--dv-cat-6'],
+    ['CAPEX & OPEX', t.capexOpex_eurpyr, '--dv-cat-4'],
+  ]
+  const data = slices.map(([name, v, token]) => ({
+    name, value: Math.round(v ?? 0), itemStyle: { color: cssVar(token) },
+  }))
+  return {
+    animation: false,
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: cssVar('--lux-overlay'),
+      borderColor: cssVar('--lux-border-strong'),
+      textStyle: { color: cssVar('--lux-text'), fontSize: 12 },
+      formatter: (p: { name?: string; value?: number; percent?: number }) =>
+        `${p.name}: € ${(p.value ?? 0).toLocaleString('nl-NL')} /jaar (${p.percent ?? 0}%)`,
+    },
+    series: [
+      {
+        type: 'pie', radius: ['38%', '72%'], center: ['50%', '52%'],
+        label: { color: cssVar('--lux-text'), fontSize: 12,
+          formatter: (p: { name?: string; percent?: number }) => `${p.name} ${p.percent ?? 0}%` },
+        labelLine: { lineStyle: { color: cssVar('--lux-border-strong') } },
+        itemStyle: { borderColor: cssVar('--lux-surface'), borderWidth: 1.5 },
+        data,
+      },
+    ],
+  }
+}
+
+// Batterijcapaciteit-weergave, verbatim f_addBatteryCapacity (ChartBatteries r.211-252): eenheid-schaling
+// kWh (<1 MWh) / MWh / GWh (>1000 MWh), daarna afronding: >100 -> geheel, >10 -> 1 decimaal, anders 2 decimalen.
+export function batteryCapacityText(cap_MWh: number | null | undefined): { value: string; unit: string } {
+  let v = cap_MWh ?? 0
+  let unit = 'MWh'
+  if (v < 1) { unit = 'kWh'; v = v * 1000 }
+  else if (v < 1000) { unit = 'MWh' }
+  else if (v > 1000) { unit = 'GWh'; v = v / 1000 }
+  v = Math.max(0, v)
+  const value = v > 100 ? String(Math.round(v)) : v > 10 ? v.toFixed(1).replace('.', ',') : v.toFixed(2).replace('.', ',')
+  return { value, unit }
+}
+
+// ---- L5.5 maandweergave (ChartBalans) ---------------------------------------------------------------------------
+
+// Maandelijkse netto-elektriciteitsbalans, faithful f_setMonthlyCharts (ChartBalans/Functions.java r.1158-1207):
+// de bestaande jaar-balansreeks (yearBalance_kW, 35.040 kwartierpunten) wordt CLIENT-SIDE naar 12 maandbuckets
+// geaggregeerd — teruglevering (balans < 0) en afname (balans >= 0) apart, in kWh (r.1189-1194), /1000 -> MWh
+// (r.1202/1205). De dagen-per-maand-tabel + de DODE schrikkeljaar-conditie (r.1176-1179: `%100!=0 && %400==0`
+// kan nooit beide waar zijn -> februari blijft altijd 28) zijn bug-compat overgenomen; steps-per-maand =
+// roundToInt(dagen*24/resolutie) (r.1187). Kleuren: teruglevering --dv-batt (groen), afname --dv-cap (rood),
+// zoals de jaarbalans-envelop; betekenis via positie/legenda, niet kleur alleen.
+const BALANS_MONTHS = ['Jan', 'Feb', 'Mrt', 'Apr', 'Mei', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dec']
+export function monthlyBalanceBuckets(yearBalance_kW: number[] | null | undefined, timeStep_h: number):
+  { export_MWh: number[]; import_MWh: number[] } {
+  const bal = yearBalance_kW || []
+  const res = timeStep_h > 0 ? timeStep_h : 0.25
+  // r.1176: vaste dagen-per-maand; de schrikkeljaar-tak (r.1177-1179) vuurt nooit -> hier weggelaten, feb = 28.
+  const daysPerMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  const exp = new Array<number>(12).fill(0)
+  const imp = new Array<number>(12).fill(0)
+  let stepsInPreviousMonths = 0
+  for (let i = 0; i < 12; i++) {
+    const stepsInThisMonth = Math.round((daysPerMonth[i] * 24) / res) // roundToInt, r.1187
+    for (let j = stepsInPreviousMonths; j < stepsInPreviousMonths + stepsInThisMonth; j++) {
+      const v = bal[j]
+      if (v == null) continue // array-guard (het origineel loopt exact tot 35.040; defensief bij deelruns)
+      if (v < 0) exp[i] += -v * res // r.1189-1190 (kWh)
+      else imp[i] += v * res         // r.1192-1193
+    }
+    stepsInPreviousMonths += stepsInThisMonth
+  }
+  return { export_MWh: exp.map((v) => v / 1000), import_MWh: imp.map((v) => v / 1000) } // r.1202/1205
+}
+
+export function monthlyBalanceOption(yearBalance_kW: number[] | null | undefined, timeStep_h: number) {
+  const m = monthlyBalanceBuckets(yearBalance_kW, timeStep_h)
+  const green = cssVar('--dv-batt')
+  const red = cssVar('--dv-cap')
+  const mwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
+  return {
+    animation: false,
+    grid: { left: 60, right: 16, top: 28, bottom: 26 },
+    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => mwh(v) },
+    xAxis: { type: 'category', data: BALANS_MONTHS, ...axisBase(), splitLine: { show: false } },
+    yAxis: {
+      type: 'value', min: 0, name: 'MWh', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+    },
+    series: [
+      { name: 'teruglevering', type: 'bar', data: m.export_MWh, itemStyle: { color: green }, barMaxWidth: 18 },
+      { name: 'afname', type: 'bar', data: m.import_MWh, itemStyle: { color: red }, barMaxWidth: 18 },
+    ],
+  }
+}
+
+// ---- L5.5 apparaten-uitsplitsing (ChartProfielen) ---------------------------------------------------------------
+
+/** Eén asset-flow uit het serializer-blok: de faithful enum-naam + het jaartotaal (MWh). */
+export interface AssetFlow {
+  category?: string
+  integral_MWh?: number | null
+}
+
+// lm_assetFlowLabels (UI_Results/AOC.UI_Results.xml r.27-43) — de NL-apparaatlabels, VERBATIM.
+export const ASSET_FLOW_LABEL: Readonly<Record<string, string>> = {
+  fixedConsumptionElectric_kW: 'Elektr. behoefte basis',
+  batteriesChargingPower_kW: 'Opladen batterijen',
+  batteriesDischargingPower_kW: 'Ontladen batterijen',
+  CHPProductionElectric_kW: 'Elektr. opwek WKK',
+  districtHeatDelivery_kW: 'Warmte uit warmtenet',
+  electricHobConsumption_kW: 'Elektrisch koken',
+  electrolyserElectricityConsumption_kW: 'Elektr. behoefte elektrolysers',
+  evChargingPower_kW: 'Opladen EVs',
+  heatPumpElectricityConsumption_kW: 'Elektr. behoefte warmte',
+  ptProductionHeat_kW: 'Warmte zonnecollectoren',
+  pvProductionElectric_kW: 'Opwek zonne-energie',
+  V2GPower_kW: 'Vehicle to Grid',
+  windProductionElectric_kW: 'Opwek wind',
+  airConditionersElectricPower_kW: "Elektr. behoefte Airco's",
+  dieselGeneratorProductionElectric_kW: 'Elektr. opwek diesel gen.',
+  methaneGeneratorProductionElectric_kW: 'Elektr. opwek gas gen.',
+  hydrogenFuelCellProductionElectric_kW: 'Elektr. opwek H2 fuelcell',
+}
+
+// v_electricAssetFlows (UI_Results/AOC.UI_Results.xml r.74-89) — de elektrische stromen; ChartProfielen
+// f_addElectricityFlows_Year (r.49-57) tekent alléén deze categorieën in de elektriciteits-uitsplitsing.
+const ASSET_FLOW_ELECTRIC: ReadonlySet<string> = new Set([
+  'fixedConsumptionElectric_kW', 'batteriesChargingPower_kW', 'batteriesDischargingPower_kW',
+  'CHPProductionElectric_kW', 'electricHobConsumption_kW', 'electrolyserElectricityConsumption_kW',
+  'evChargingPower_kW', 'heatPumpElectricityConsumption_kW', 'pvProductionElectric_kW', 'V2GPower_kW',
+  'windProductionElectric_kW', 'airConditionersElectricPower_kW', 'hydrogenFuelCellProductionElectric_kW',
+  'dieselGeneratorProductionElectric_kW', 'methaneGeneratorProductionElectric_kW',
+])
+
+// v_consumptionAssetFlows (UI_Results/AOC.UI_Results.xml r.64-72) — de verbruiks-stromen; f_addElectricityFlows_Year
+// r.51-55 stuurt deze naar de vraag-grafiek en de rest (opwek/teruglevering) naar de aanbod-grafiek.
+const ASSET_FLOW_CONSUMPTION: ReadonlySet<string> = new Set([
+  'fixedConsumptionElectric_kW', 'batteriesChargingPower_kW', 'districtHeatDelivery_kW',
+  'electricHobConsumption_kW', 'electrolyserElectricityConsumption_kW', 'evChargingPower_kW',
+  'heatPumpElectricityConsumption_kW', 'airConditionersElectricPower_kW',
+])
+
+/** Zijn er elektrische asset-flows om uit te splitsen? (lege staat = geen apparaat-detail). */
+export function hasAssetFlows(flows: AssetFlow[] | null | undefined): boolean {
+  return (flows || []).some((f) => f.category && ASSET_FLOW_ELECTRIC.has(f.category))
+}
+
+// Apparaten-uitsplitsing: horizontale staven van het jaartotaal (MWh) per actief ELEKTRISCH apparaat, gesplitst
+// in verbruik (v_consumptionAssetFlows) en opwek/teruglevering — faithful ChartProfielen f_addElectricityFlows_Year
+// (r.49-57). Categorie-volgorde = de enum-/serializer-volgorde (activeAssetFlows is een EnumSet -> ordinal). Twee
+// series geven een nette legenda; kleuren uit het LUX-palet (--dv-cat-4 verbruik, --dv-pv opwek) i.p.v. de
+// AnyLogic cm_assetFlowColors — de WAARDEN (jaarintegralen) zijn faithful.
+export function assetFlowsOption(flows: AssetFlow[] | null | undefined) {
+  const electric = (flows || []).filter((f) => f.category && ASSET_FLOW_ELECTRIC.has(f.category))
+  const cats = electric.map((f) => f.category as string)
+  const labels = cats.map((c) => ASSET_FLOW_LABEL[c] ?? c)
+  const consumeColor = cssVar('--dv-cat-4')
+  const supplyColor = cssVar('--dv-pv')
+  // yAxis category: staven van boven naar beneden in serializer-volgorde -> array omdraaien (ECharts tekent
+  // de eerste categorie onderaan).
+  const idx = cats.map((_, i) => i).reverse()
+  const yLabels = idx.map((i) => labels[i])
+  const consumeData = idx.map((i) => (ASSET_FLOW_CONSUMPTION.has(cats[i]) ? Math.abs(electric[i].integral_MWh ?? 0) : null))
+  const supplyData = idx.map((i) => (ASSET_FLOW_CONSUMPTION.has(cats[i]) ? null : Math.abs(electric[i].integral_MWh ?? 0)))
+  const mwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
+  return {
+    animation: false,
+    grid: { left: 8, right: 20, top: 28, bottom: 24, containLabel: true },
+    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    tooltip: {
+      ...tooltipBase(),
+      formatter: (ps: Array<{ seriesName: string; value: number | null; axisValue: string }>) => {
+        const p = ps.find((q) => q.value != null)
+        return p ? `${p.axisValue}<br/>${p.seriesName}: ${mwh(p.value as number)}` : ''
+      },
+    },
+    xAxis: {
+      type: 'value', min: 0, name: 'MWh/jaar', nameLocation: 'middle', nameGap: 26,
+      nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 }, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+    },
+    yAxis: { type: 'category', data: yLabels, ...axisBase(), splitLine: { show: false },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12 } },
+    series: [
+      { name: 'verbruik', type: 'bar', data: consumeData, itemStyle: { color: consumeColor }, barMaxWidth: 16 },
+      { name: 'opwek/teruglevering', type: 'bar', data: supplyData, itemStyle: { color: supplyColor }, barMaxWidth: 16 },
+    ],
+  }
+}

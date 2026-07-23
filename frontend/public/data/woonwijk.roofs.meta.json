@@ -1,0 +1,16 @@
+{
+  "anchor_lnglat": [
+    4.70520644,
+    52.51436162
+  ],
+  "z_min": -0.5,
+  "sink_m": 0.5,
+  "panden": 654,
+  "driehoeken": 49005,
+  "source": {
+    "name": "3DBAG OGC-Features-API (LoD2.2 Solid)",
+    "url": "https://api.3dbag.nl/collections/pand/items",
+    "license": "CC BY 4.0 (TU Delft / 3DGI)",
+    "kind": "gereconstrueerd (3DBAG uit AHN)"
+  }
+}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nl" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#131312" />
+    <title>LUX energy twin</title>
+    <meta name="description" content="LUX energy twin — een AnyLogic-vrije energie-twin die productie, verbruik, import/export en netbelasting per gebied doorrekent." />
+    <meta property="og:title" content="LUX energy twin" />
+    <meta property="og:description" content="Interactieve energie-twin: schuif aan zon, wind, batterijen en vraag, en zie het jaar live herrekenen." />
+    <meta property="og:type" content="website" />
+    <script>
+      /* Render-fallback (faithful port uit de flex-lab netdata-viewer): in een VERBORGEN tab
+         (headless preview / achtergrond-tab) bevriest de browser requestAnimationFrame, waardoor
+         MapLibre's eerste render — en dus het 'load'-event — nooit komt. Val dan terug op setTimeout
+         zodat de kaart tóch initialiseert. In een normale, zichtbare tab draait dit niet (no-op). */
+      (function () {
+        if (typeof document !== 'undefined' && document.hidden) {
+          window.requestAnimationFrame = function (cb) { return setTimeout(function () { cb(performance.now()); }, 16); };
+          window.cancelAnimationFrame = function (id) { clearTimeout(id); };
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,25 @@
+// Theme state (LUX: data-theme="dark|light" on <html>). DESIGN.md §0.2: every screen works in both.
+// Reactive across modules via an exported $state object.
+export const themeState = $state({ current: 'dark' })
+
+const KEY = 'lux-theme'
+
+export function initTheme() {
+  let initial = 'dark'
+  try {
+    const saved = localStorage.getItem(KEY)
+    if (saved === 'dark' || saved === 'light') initial = saved
+    else if (window.matchMedia?.('(prefers-color-scheme: light)').matches) initial = 'light'
+  } catch { /* ignore */ }
+  apply(initial)
+}
+
+export function toggleTheme() {
+  apply(themeState.current === 'dark' ? 'light' : 'dark')
+}
+
+function apply(t) {
+  themeState.current = t
+  document.documentElement.setAttribute('data-theme', t)
+  try { localStorage.setItem(KEY, t) } catch { /* ignore */ }
+}
