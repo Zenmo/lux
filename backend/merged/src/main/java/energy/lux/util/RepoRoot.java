@@ -13,8 +13,8 @@ import java.nio.file.Path;
  * <ol>
  *   <li>system property {@code lux.repo.root} (pass {@code -Dlux.repo.root=...})</li>
  *   <li>environment variable {@code LUX_REPO_ROOT}</li>
- *   <li>walk up from this class's code-source location (e.g. {@code <repo>/spike/out/compat})
- *       until a directory containing a {@code spike} subdirectory is found</li>
+ *   <li>walk up from this class's code-source location
+ *       until a directory containing a {@code backend} subdirectory is found</li>
  *   <li>the historical hardcoded default {@code C:/dev/lux-refactor}</li>
  * </ol>
  *
@@ -34,7 +34,7 @@ public final class RepoRoot {
             Path loc = Path.of(RepoRoot.class.getProtectionDomain().getCodeSource().getLocation().toURI());
             Path dir = Files.isDirectory(loc) ? loc : loc.getParent();   // class dir, or the jar's folder
             for (Path q = dir; q != null; q = q.getParent()) {
-                if (Files.isDirectory(q.resolve("spike"))) return norm(q.toString());
+                if (Files.isDirectory(q.resolve("backend"))) return norm(q.toString());
             }
         } catch (URISyntaxException | RuntimeException e) {
             // no resolvable code source (e.g. exotic classloader) -> historical default below

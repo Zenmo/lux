@@ -314,7 +314,7 @@ public final class ParityHarness {
     public static void main(String[] args) throws Exception {
         String repoRoot = RepoRoot.get();
         String db = args.length > 0 ? args[0]
-                : repoRoot + "/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db";
+                : repoRoot + "/backend/merged/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db";
         // optional: golden/<scenario>.json. "-"/""/"NONE" mean "no golden" (a sentinel the runner passes so the
         // trailing project/outDir args keep their positions regardless of PowerShell's empty-arg handling).
         String goldenArg = args.length > 1 ? args[1].trim() : "";

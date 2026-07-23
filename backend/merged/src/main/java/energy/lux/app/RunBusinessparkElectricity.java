@@ -18,7 +18,7 @@ public final class RunBusinessparkElectricity {
     public static void main(String[] args) throws Exception {
         String repoRoot = RepoRoot.get();
         String db = args.length > 0 ? args[0]
-                : repoRoot + "/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db";
+                : repoRoot + "/backend/merged/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db";
         String out = args.length > 1 ? args[1]
                 : repoRoot + "/spike/out/businesspark_huidige_electricity.json";
 
@@ -31,7 +31,9 @@ public final class RunBusinessparkElectricity {
 
         RapidRunSerializer serializer = new RapidRunSerializer();
         String full = serializer.toJson(em, true);   // with per-scope 35040-sample balance series
-        Files.writeString(Path.of(out), full);
+        Path outPath = Path.of(out);
+        Files.createDirectories(outPath.getParent());
+        Files.writeString(outPath, full);
 
         // Compact UI payload for the web dashboard (KPIs + year/week series + per-GC summary) — the JSON-API
         // boundary the frontend consumes, proving the headless engine -> JSON -> web-UI pipeline works AnyLogic-free.

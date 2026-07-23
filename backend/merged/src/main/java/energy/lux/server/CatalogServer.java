@@ -342,10 +342,10 @@ public final class CatalogServer {
         String root = RepoRoot.get();
         switch (dataset) {
             case "businesspark":
-                return new DatasetSpec(root + "/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db",
+                return new DatasetSpec(root + "/backend/merged/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db",
                         ProjectConfig.businesspark(), "Bedrijventerrein");
             case "woonwijk":
-                return new DatasetSpec(root + "/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db",
+                return new DatasetSpec(root + "/backend/merged/data/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db",
                         ProjectConfig.woonwijk(), "Woonwijk");
             default:
                 throw new IllegalArgumentException("unknown dataset: " + dataset);

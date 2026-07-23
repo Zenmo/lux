@@ -26,7 +26,7 @@ public final class RunResidentialElectricity {
     public static void main(String[] args) throws Exception {
         String repoRoot = RepoRoot.get();
         String db = args.length > 0 ? args[0]
-                : repoRoot + "/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db";
+                : repoRoot + "/backend/merged/data/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db";
         String out = args.length > 1 ? args[1]
                 : repoRoot + "/spike/out/woonwijk_huidige_electricity.json";
 
@@ -39,7 +39,9 @@ public final class RunResidentialElectricity {
 
         RapidRunSerializer serializer = new RapidRunSerializer();
         String full = serializer.toJson(em, true);   // with per-scope 35040-sample balance series
-        Files.writeString(Path.of(out), full);
+        Path outPath = Path.of(out);
+        Files.createDirectories(outPath.getParent());
+        Files.writeString(outPath, full);
 
         // Compact UI payload for the web dashboard (see RunBusinessparkElectricity).
         Path uiOut = Path.of(repoRoot + "/spike/ui/data/woonwijk.json");
