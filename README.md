@@ -59,7 +59,7 @@ Windows:
 
 ```bat
 cd backend
-gradlew.bat :merged:runCatalogServer
+.\gradlew.bat :merged:runCatalogServer
 ```
 
 ### Start frontend
