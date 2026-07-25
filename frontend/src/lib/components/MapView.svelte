@@ -12,7 +12,7 @@
   import 'maplibre-gl/dist/maplibre-gl.css'
   import { showRoofs as roofsShow, hideRoofs as roofsHide } from '../map/roofs.js'
 
-  let { geo = null, buildings = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null } = $props()
+  let { geo = null, buildings = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
 
   let container
   let map = null
@@ -93,7 +93,7 @@
 
   // Overlay-lagen van onder naar boven; de ondergrond wordt ONDER de eerste hiervan ingevoegd (net als flex-lab:
   // alleen de 'base'-raster verwisselen, nooit map.setStyle — dat zou alle GeoJSON-lagen wissen).
-  const OVERLAY_ORDER = ['houses-fill', 'houses-line', 'houses-ext', 'conns-fallback', 'grid-nodes']
+  const OVERLAY_ORDER = ['houses-fill', 'houses-ovl-hatch', 'houses-line', 'houses-sel', 'houses-ext', 'conns-fallback', 'sel-gc', 'grid-nodes']
   const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
 
   // Minimale inline-stijl: een egale LUX-achtergrond zodat 'load' METEEN valt (los van netwerk); de raster-
@@ -116,15 +116,20 @@
   // ratio = engine-BEREKENDE belasting (grootste piek / capaciteit) uit de bulk-/results-gridNodes-scalars
   // (L4.4); null zonder capaciteit of doorrekening — de knelpunt-modus kleurt er de modelknopen mee.
   function nodeFC(g) {
+    const nodeRanks = overlayPaint?.nodeRanks ?? null
     return {
       type: 'FeatureCollection',
-      features: (g?.gridNodes ?? []).map((n) => ({
-        type: 'Feature', geometry: { type: 'Point', coordinates: [n.lon, n.lat] },
-        properties: { id: n.id, type: n.type ?? '', ratio: nodeLoads?.[n.id] ?? null },
-      })),
+      features: (g?.gridNodes ?? []).map((n) => {
+        const props = { id: n.id, type: n.type ?? '', ratio: nodeLoads?.[n.id] ?? null }
+        const rank = nodeRanks?.[n.id]
+        if (rank) props.ovl = rank
+        return { type: 'Feature', geometry: { type: 'Point', coordinates: [n.lon, n.lat] }, properties: props }
+      }),
     }
   }
   // Aansluitingen die GEEN voetafdruk kregen (synthetisch id, of pand niet gevonden) blijven een stip.
+  // Ze krijgen dezelfde kaartlaag-rang als de panden — anders zou een kaartlaag ze stilzwijgend weglaten,
+  // en juist daar zit in dit gebied de PV (de opwek hangt aan aansluitingen zonder BAG-pand).
   function fallbackFC(g, b) {
     const covered = new Set()
     for (const f of b?.features ?? []) {
@@ -132,16 +137,147 @@
       if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
       for (const id of ids ?? []) covered.add(id)
     }
+    const connRanks = overlayActive() ? (overlayPaint.connRanks ?? {}) : {}
     return {
       type: 'FeatureCollection',
-      features: (g?.connections ?? []).filter((c) => !covered.has(c.id)).map((c) => ({
+      features: (g?.connections ?? []).filter((c) => !covered.has(c.id)).map((c) => {
+        const props = { id: c.id }
+        const rank = connRanks[c.id]
+        if (rank) props.ovl = rank
+        return { type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon, c.lat] }, properties: props }
+      }),
+    }
+  }
+  const netFC = (n) => n && n.type === 'FeatureCollection' ? n : { type: 'FeatureCollection', features: [] }
+
+  // ── Kaartlagen van de remake (OL_MapOverlayTypes, G4-②) ────────────────────────────────────────────────
+  // App levert `overlayPaint` = { id, ranks:{pandid->rang}, colors:{rang->kleur}, widths:{rang->lijndikte},
+  // nodeRanks?:{nodeId->rang} }. De rang is 1..n uit lib/overlays.ts; ontbrekende rang = 'onbekend' (nooit
+  // stilzwijgend rang 1). Elke rang draagt DRIE cues: kleur, een arceerpatroon en de omtrekdikte — de
+  // kleurenblind-regel uit DESIGN.md (betekenis nooit alleen via kleur).
+  const HATCH_KINDS = ['solid', 'vertical', 'horizontal', 'diagonal', 'cross']
+  const hatchOf = (rank) => HATCH_KINDS[(rank - 1) % HATCH_KINDS.length]
+  const overlayActive = () => !!overlayPaint && overlayPaint.id && overlayPaint.id !== 'DEFAULT'
+
+  // Voegt de rang + het patroon als feature-property toe; MapLibre kan feature-state niet in layout-props
+  // gebruiken, dus de eigenschap gaat mee in de data (162 resp. 658 features — verwaarloosbaar).
+  function buildingsFC(b) {
+    const fc = b && b.type === 'FeatureCollection' ? b : { type: 'FeatureCollection', features: [] }
+    if (!overlayActive()) return fc
+    const ranks = overlayPaint.ranks ?? {}
+    return {
+      type: 'FeatureCollection',
+      features: fc.features.map((f) => {
+        const rank = ranks[f.properties?.pandid]
+        if (!rank) return f
+        return { ...f, properties: { ...f.properties, ovl: rank, hatch: hatchOf(rank) } }
+      }),
+    }
+  }
+
+  // Arceer-tegels (8x8) als kaart-afbeeldingen; MapLibre herhaalt ze zelf over het vlak.
+  // NB: addImage accepteert GEEN canvas-element (dat gooit "mismatched image size") — het moet ImageData zijn.
+  function hatchImage(kind) {
+    const s = 8
+    const c = document.createElement('canvas')
+    c.width = s; c.height = s
+    const g = c.getContext('2d')
+    g.clearRect(0, 0, s, s)
+    g.strokeStyle = 'rgba(12,16,22,0.62)'
+    g.lineWidth = 1.4
+    g.beginPath()
+    if (kind === 'vertical') { g.moveTo(2, -1); g.lineTo(2, s + 1); g.moveTo(6, -1); g.lineTo(6, s + 1) }
+    else if (kind === 'horizontal') { g.moveTo(-1, 2); g.lineTo(s + 1, 2); g.moveTo(-1, 6); g.lineTo(s + 1, 6) }
+    else if (kind === 'diagonal') { g.moveTo(-2, s + 2); g.lineTo(s + 2, -2); g.moveTo(-2, 2); g.lineTo(2, -2); g.moveTo(s - 2, s + 2); g.lineTo(s + 2, s - 2) }
+    else if (kind === 'cross') { g.moveTo(2, -1); g.lineTo(2, s + 1); g.moveTo(6, -1); g.lineTo(6, s + 1); g.moveTo(-1, 2); g.lineTo(s + 1, 2); g.moveTo(-1, 6); g.lineTo(s + 1, 6) }
+    g.stroke()
+    return g.getImageData(0, 0, s, s)
+  }
+  function addHatchImages() {
+    for (const kind of HATCH_KINDS) {
+      const id = `lux-hatch-${kind}`
+      if (kind === 'solid' || map.hasImage(id)) continue
+      try { map.addImage(id, hatchImage(kind), { pixelRatio: 1 }) } catch (e) { console.warn('hatch image failed', kind, e) }
+    }
+  }
+  // ['match', ['get','ovl'], 1, kleur1, ...] met een expliciete 'onbekend'-kleur als fallback.
+  const OVERLAY_UNKNOWN = '#6b7280'
+  function ovlMatch(table, fallback) {
+    const expr = ['match', ['get', 'ovl']]
+    for (const [rank, val] of Object.entries(table ?? {})) expr.push(Number(rank), val)
+    if (expr.length === 2) return fallback // geen rangen -> geen data-gestuurde expressie
+    expr.push(fallback)
+    return expr
+  }
+  function applyOverlay() {
+    if (!map || !loaded) return
+    // Debug-handle naast window.__zeroMap: G5 kan de kaartlaag-staat zo uitlezen zonder screenshot
+    // (WebGL-screenshots bevriezen — DOM/queryRenderedFeatures is de betrouwbare route).
+    if (typeof window !== 'undefined') window.__zeroOverlay = overlayPaint
+    const on = overlayActive()
+    const colors = on ? overlayPaint.colors : null
+    const widths = on ? overlayPaint.widths : null
+    if (map.getLayer('houses-fill')) {
+      map.setPaintProperty('houses-fill', 'fill-color', on ? ovlMatch(colors, OVERLAY_UNKNOWN) : tok('--lux-accent-fill', '#007e84'))
+      map.setPaintProperty('houses-fill', 'fill-opacity', on
+        ? ['interpolate', ['linear'], ['zoom'], 13, 0.5, 16, 0.62, 19, 0.68]
+        : ['interpolate', ['linear'], ['zoom'], 13, 0.45, 16, 0.62, 19, 0.7])
+    }
+    if (map.getLayer('houses-line')) {
+      map.setPaintProperty('houses-line', 'line-color', on ? ovlMatch(colors, OVERLAY_UNKNOWN) : tok('--lux-accent-strong', '#6cc5c9'))
+      map.setPaintProperty('houses-line', 'line-width', on ? ovlMatch(widths, 0.6) : 0.6)
+      map.setPaintProperty('houses-line', 'line-opacity', on ? 0.95 : 0.8)
+    }
+    if (map.getLayer('houses-ext')) {
+      map.setPaintProperty('houses-ext', 'fill-extrusion-color', on ? ovlMatch(colors, OVERLAY_UNKNOWN) : tok('--lux-accent-fill', '#007e84'))
+    }
+    const is3d = viewDim === '3d' || viewDim === '3dplus'
+    if (map.getLayer('houses-ovl-hatch')) {
+      map.setLayoutProperty('houses-ovl-hatch', 'visibility', on && !is3d ? 'visible' : 'none')
+    }
+    // Trafoknopen kleuren mee bij CONGESTION / GRID_NEIGHBOURS (het origineel kleurt gridnodes daar ook).
+    if (map.getLayer('grid-nodes')) {
+      const nodeOn = on && overlayPaint.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
+      map.setPaintProperty('grid-nodes', 'circle-color',
+        nodeOn ? ovlMatch(colors, OVERLAY_UNKNOWN) : (knelpunt ? gnKnelColor() : gnTypeColor()))
+    }
+    // Aansluitingen zonder voetafdruk: kleur mee, en groeien met de rang (tweede, niet-kleur-cue).
+    if (map.getLayer('conns-fallback')) {
+      map.setPaintProperty('conns-fallback', 'circle-color', on ? ovlMatch(colors, tok('--lux-text-muted', '#8a8a8a')) : tok('--lux-text-muted', '#8a8a8a'))
+      map.setPaintProperty('conns-fallback', 'circle-radius', on
+        ? ['interpolate', ['linear'], ['zoom'], 12, ['*', 1.4, ovlMatch(widths, 1)], 16, ['*', 2.4, ovlMatch(widths, 1)]]
+        : ['interpolate', ['linear'], ['zoom'], 12, 1.5, 16, 3.5])
+      map.setPaintProperty('conns-fallback', 'circle-opacity', on ? 0.9 : 0.65)
+    }
+    map.getSource('houses')?.setData(buildingsFC(buildings))
+    map.getSource('conns-fallback')?.setData(fallbackFC(geo, buildings))
+    map.getSource('grid-nodes')?.setData(nodeFC(geo))
+  }
+
+  // ── Selectie op de kaart (de remake tint het aangeklikte pand + de mede-gevoede panden) ────────────────
+  // selection = { pandid, gcIds:[...], activeGcId }. Het pand krijgt een dikke accent-omtrek (dus niet enkel
+  // een kleurverschil), de aansluitingen van het pand een ring, en de ACTIEVE aansluiting een dikkere ring.
+  function selGcFC() {
+    const ids = new Set(selection?.gcIds ?? [])
+    if (!ids.size) return { type: 'FeatureCollection', features: [] }
+    const active = selection?.activeGcId ?? null
+    return {
+      type: 'FeatureCollection',
+      features: (geo?.connections ?? []).filter((c) => ids.has(c.id)).map((c) => ({
         type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
-        properties: { id: c.id },
+        properties: { id: c.id, active: c.id === active ? 1 : 0 },
       })),
     }
   }
-  const buildingsFC = (b) => b && b.type === 'FeatureCollection' ? b : { type: 'FeatureCollection', features: [] }
-  const netFC = (n) => n && n.type === 'FeatureCollection' ? n : { type: 'FeatureCollection', features: [] }
+  function applySelection() {
+    if (!map || !loaded) return
+    const pand = selection?.pandid ?? null
+    if (map.getLayer('houses-sel')) {
+      map.setFilter('houses-sel', ['in', ['get', 'pandid'], ['literal', pand ? [String(pand)] : []]])
+      map.setPaintProperty('houses-sel', 'line-color', tok('--lux-accent-strong', '#6cc5c9'))
+    }
+    map.getSource('sel-gc')?.setData(selGcFC())
+  }
 
   // ── Net-lagen (elektriciteitsnet): lijnen per spanningsklasse (kleur+dikte+dash) + stations per type.
   //    Dash kan MapLibre niet data-gestuurd -> aparte lijnlagen per spanning-tier (LV/MS solid, HV/EHV dash). ──
@@ -199,8 +335,10 @@
       // Knelpunt-modus: iets grotere trafo-rondjes + rand, zodat de belasting-kleur opvalt.
       map.setPaintProperty('net-stations', 'circle-stroke-width', knelpunt ? 1.4 : 1)
     }
-    // Ook de model-trafoknopen kleuren mee (engine-berekende ratio uit de gridNodes-scalars).
-    if (map.getLayer('grid-nodes')) map.setPaintProperty('grid-nodes', 'circle-color', knelpunt ? gnKnelColor() : gnTypeColor())
+    // Ook de model-trafoknopen kleuren mee (engine-berekende ratio uit de gridNodes-scalars) — tenzij een
+    // kaartlaag de knopen al kleurt (CONGESTION / GRID_NEIGHBOURS); die wint, anders vechten twee schalen.
+    const nodeOverlay = overlayActive() && overlayPaint?.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
+    if (map.getLayer('grid-nodes') && !nodeOverlay) map.setPaintProperty('grid-nodes', 'circle-color', knelpunt ? gnKnelColor() : gnTypeColor())
   }
   function applyNetVisibility() {
     if (!map) return
@@ -393,8 +531,9 @@
       e.originalEvent._netHit = true // markeer: achtergrond-klik hieronder niet laten wissen
       selectStation(f.properties)
     })
-    // Klik op de lege kaart (niet op een feature) wist de lees-uit.
-    map.on('click', (e) => { if (!e.originalEvent._netHit) clearSelection() })
+    // Klik op de lege kaart (niet op een feature) wist de lees-uit — het equivalent van de fallback
+    // f_selectEnergyModel() aan het eind van f_selectGISRegion: geen object geraakt => terug naar het gebied.
+    map.on('click', (e) => { if (!e.originalEvent._netHit) { clearSelection(); onbackground?.() } })
   }
 
   function fitTo(g) {
@@ -405,11 +544,12 @@
     map.fitBounds(bnds, { padding: 80, duration: 0, maxZoom: 17 })
   }
 
-  const firstConnId = (props) => {
+  const connIdsOf = (props) => {
     let ids = props?.conn_ids
     if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
-    return (ids ?? [])[0] ?? null
+    return ids ?? []
   }
+  const firstConnId = (props) => connIdsOf(props)[0] ?? null
 
   function addLayersOnce() {
     if (map.getSource('houses')) return
@@ -425,9 +565,28 @@
         'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.45, 16, 0.62, 19, 0.7],
       },
     })
+    // Arceerlaag boven de vulling: het patroon (niet de kleur) codeert de klasse mee — kleurenblind-regel.
+    addHatchImages()
+    map.addLayer({
+      id: 'houses-ovl-hatch', type: 'fill', source: 'houses',
+      filter: ['all', ['has', 'hatch'], ['!=', ['get', 'hatch'], 'solid']],
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-pattern': ['match', ['get', 'hatch'],
+          'vertical', 'lux-hatch-vertical', 'horizontal', 'lux-hatch-horizontal',
+          'diagonal', 'lux-hatch-diagonal', 'cross', 'lux-hatch-cross', 'lux-hatch-vertical'],
+        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.55, 17, 0.85],
+      },
+    })
     map.addLayer({
       id: 'houses-line', type: 'line', source: 'houses',
       paint: { 'line-color': tok('--lux-accent-strong', '#6cc5c9'), 'line-width': 0.6, 'line-opacity': 0.8 },
+    })
+    // Selectie-omtrek van het aangeklikte pand (dik + accent; vorm-cue, niet alleen kleur).
+    map.addLayer({
+      id: 'houses-sel', type: 'line', source: 'houses',
+      filter: ['in', ['get', 'pandid'], ['literal', []]],
+      paint: { 'line-color': tok('--lux-accent-strong', '#6cc5c9'), 'line-width': 3, 'line-opacity': 1 },
     })
     // 3D-extrusie op 3DBAG-hoogte (verborgen tot 3D/3D+). filter ['has','h'] = alleen panden met hoogte.
     map.addLayer({
@@ -444,6 +603,17 @@
       paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 1.5, 16, 3.5],
         'circle-color': tok('--lux-text-muted', '#8a8a8a'), 'circle-opacity': 0.65,
+      },
+    })
+    // Aansluitingen van het GESELECTEERDE pand: ring per adres, dikkere ring voor het actieve adres.
+    map.addSource('sel-gc', { type: 'geojson', data: selGcFC() })
+    map.addLayer({
+      id: 'sel-gc', type: 'circle', source: 'sel-gc',
+      paint: {
+        'circle-radius': ['case', ['==', ['get', 'active'], 1], 8, 5],
+        'circle-color': 'rgba(0,0,0,0)',
+        'circle-stroke-width': ['case', ['==', ['get', 'active'], 1], 3, 1.6],
+        'circle-stroke-color': tok('--lux-accent-strong', '#6cc5c9'),
       },
     })
     // Trafo's blijven punten (bovenop): HVMV groter/accent-strong, rest accent-fill (knelpunt-modus kleurt om).
@@ -464,7 +634,19 @@
     // met data, en een klik opent de detailkaart van die aansluiting. (Auke, 2026-07-11)
     const pointer = () => { map.getCanvas().style.cursor = 'pointer' }
     const clear = () => { map.getCanvas().style.cursor = '' }
-    const clickHouse = (e) => { const id = firstConnId(e.features?.[0]?.properties); if (id) onselect?.(id) }
+    // Pand-klik = het enige ingangspunt van de remake-klikketen (f_clickOnMap -> f_selectGISRegion ->
+    // f_selectBuilding). Één aansluiting => direct selecteren; MEER dan één => de adres-keuze van §8.
+    // De hit-test blijft van MapLibre; MapView beslist niets over de selectie zelf.
+    const clickHouse = (e) => {
+      const f = e.features?.[0]
+      if (!f) return
+      e.originalEvent._netHit = true
+      const ids = connIdsOf(f.properties).map(String)
+      const pandid = String(f.properties?.pandid ?? '')
+      if (onbuilding) { onbuilding({ pandid, connIds: ids, lngLat: { lng: e.lngLat.lng, lat: e.lngLat.lat } }); return }
+      const id = ids[0] ?? null
+      if (id) onselect?.(id)
+    }
     for (const lyr of ['houses-fill', 'houses-ext']) {
       map.on('mouseenter', lyr, pointer)
       map.on('mouseleave', lyr, clear)
@@ -509,6 +691,9 @@
 
     if (map.getLayer('houses-fill')) map.setLayoutProperty('houses-fill', 'visibility', is3d ? 'none' : 'visible')
     if (map.getLayer('houses-line')) map.setLayoutProperty('houses-line', 'visibility', is3d ? 'none' : 'visible')
+    // De arceerlaag hoort bij de 2D-vulling; in 3D draagt de extrusie de kaartlaagkleur.
+    if (map.getLayer('houses-ovl-hatch')) map.setLayoutProperty('houses-ovl-hatch', 'visibility', !is3d && overlayActive() ? 'visible' : 'none')
+    if (map.getLayer('houses-sel')) map.setLayoutProperty('houses-sel', 'visibility', is3d ? 'none' : 'visible')
     if (map.getLayer('houses-ext')) {
       map.setLayoutProperty('houses-ext', 'visibility', is3d ? 'visible' : 'none')
       map.setPaintProperty('houses-ext', 'fill-extrusion-opacity', roofsShown ? 0 : 0.9)
@@ -521,14 +706,12 @@
 
   function retokenize() {
     if (!map) return
-    if (map.getLayer('houses-fill')) map.setPaintProperty('houses-fill', 'fill-color', tok('--lux-accent-fill', '#007e84'))
-    if (map.getLayer('houses-line')) map.setPaintProperty('houses-line', 'line-color', tok('--lux-accent-strong', '#6cc5c9'))
-    if (map.getLayer('houses-ext')) map.setPaintProperty('houses-ext', 'fill-extrusion-color', tok('--lux-accent-fill', '#007e84'))
     if (map.getLayer('conns-fallback')) map.setPaintProperty('conns-fallback', 'circle-color', tok('--lux-text-muted', '#8a8a8a'))
-    if (map.getLayer('grid-nodes')) {
-      map.setPaintProperty('grid-nodes', 'circle-color', knelpunt ? gnKnelColor() : gnTypeColor())
-      map.setPaintProperty('grid-nodes', 'circle-stroke-color', tok('--lux-surface', '#fff'))
-    }
+    if (map.getLayer('grid-nodes')) map.setPaintProperty('grid-nodes', 'circle-stroke-color', tok('--lux-surface', '#fff'))
+    // De pand- en knoopkleuren zitten in applyOverlay: die kiest tussen de LUX-tokens (DEFAULT) en de
+    // kaartlaag-schaal, zodat een thema-wissel een actieve kaartlaag niet overschrijft.
+    applyOverlay()
+    applySelection()
   }
 
   onMount(() => {
@@ -549,6 +732,8 @@
       if (feeders) addFeederLayers()
       if (net) addNetLayers()
       if (chargers) addChargerLayers()
+      applyOverlay()
+      applySelection()
       if (viewDim !== '2d') setViewDim(viewDim)
     })
     const ro = new ResizeObserver(() => map?.resize())
@@ -603,6 +788,10 @@
   $effect(() => { const k = knelpunt; if (map && loaded) applyKnelpunt() }) // eslint-disable-line no-unused-vars
   // Belasting-ratio's verversen mee met elke doorrekening (nodeLoads is afgeleid van de /results-payload).
   $effect(() => { const l = nodeLoads; if (map && loaded && geo) map.getSource('grid-nodes')?.setData(nodeFC(geo)) }) // eslint-disable-line no-unused-vars
+  // Kaartlaag-keuze (OL_MapOverlayTypes): kleur + patroon + omtrekdikte in één keer opnieuw zetten.
+  $effect(() => { const o = overlayPaint; if (map && loaded) applyOverlay() }) // eslint-disable-line no-unused-vars
+  // Selectie (pand + zijn aansluitingen + het actieve adres).
+  $effect(() => { const s = selection, g = geo; if (map && loaded) applySelection() }) // eslint-disable-line no-unused-vars
 </script>
 
 <div class="map" bind:this={container}></div>

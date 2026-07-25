@@ -46,6 +46,21 @@ export function getScope(dataset, type, id) {
   return json(`${API_BASE}/scope?dataset=${encodeURIComponent(dataset)}&type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`)
 }
 
+/**
+ * On-demand aggregation over several GridConnections (CatalogServer.handleCoop): the headless equivalent of the
+ * remake's "index 0 = the building total", which builds a TEMPORARY EnergyCoop over every connection contained
+ * in the clicked building (REMAKE_SPEC - Zero_Interface shell.md §8). The engine adds the coop, reads its
+ * aggregated payload and removes it again — nothing is recomputed and the baseline does not move, so the peak
+ * that comes back is the real COLLECTIVE peak, not a sum of individual peaks. Needs at least 2 known ids.
+ */
+export function getCoop(dataset, ids) {
+  return json(`${API_BASE}/coop?dataset=${encodeURIComponent(dataset)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
+}
+
 /** Probe whether the engine server is up (used to decide live vs. static-fallback mode). */
 export async function isLive() {
   try {
