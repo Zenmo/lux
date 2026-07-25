@@ -58,14 +58,59 @@ cssclasses:
 | 11:51 | **Answered the risky question "did the modelers change the engine after we copied it?"** — if they had, our verified copy would already be stale. | Their engine is **16 commits / 7 files ahead**. Of those: 1 genuine gap (the fuel vehicles), 1 hazard flagged by name (the mid-list insert), the rest irrelevant. Trap caught: a naive comparison claims **269 of 270 files changed**; the real number is **7** (the rest is Windows vs Unix line endings) | on main |
 | 11:30 | **Restored the missing survey data file** (three files, in fact — the first alone made the model crash) so both demo neighbourhoods load fully again. | 13 surveys load, no crash; the two headline totals of the business-park demo reproduce **digit-for-digit** against the old repo | pre-GO |
 
-## What is queued (and roughly when)
+## Everything that still has to happen (with estimated AI Time)
 
-| When | What, in plain words | Waits on |
+**How to read the two estimate columns.** *Plan AT* is what the marathon plan estimated this morning, before anything was measured. *Now AT* is the same item re-estimated against **today's measured throughput** — because the plan turned out to be pessimistic by a factor of roughly **5 to 8**:
+
+| Block | Plan's estimate | What it actually took | Factor |
+|---|---|---|---|
+| The safety net + cloud referee (4 units) | 2–3 h | **1 h 20** (12:08 → 12:49) | ~2× |
+| Engine check + delta maps + 5 specs | 6–9 h | **48 min** (all on `main` by 12:18) | ~8× |
+| The whole behaviour layer (8 units) | 6–10 h | **1 h 05** (12:25 → 13:30) | ~6–9× |
+| Screens 1 and 2 | 3–5 h each | **1 h 55 for both** | ~4× |
+
+*Now AT* therefore divides the plan by 5 — deliberately the conservative end of what was measured. **Two honest caveats**: this is an extrapolation from 2 h 20 of data, not a law; and three items below have no measured precedent (the formatter's full run, the loader split's bit-proof, Sunday's packaging), so their numbers are the least trustworthy in the table. AT is machine time — it says nothing about *your* time (HT), which is listed separately where it exists.
+
+| # | What still has to happen, in plain words | Plan AT | **Now AT** | Your time (HT) | When | Gated on |
+|---|---|---|---|---|---|---|
+| 1 | **Screen 3 — filter and group connections** (running) | 3–5 h | **40–60 min** | — | this afternoon | nothing |
+| 2 | **Screen 4 — CompanyUI**, the single-company view (running) | 3–6 h | **45–75 min** | — | this afternoon | nothing |
+| 3 | **The one-command start script**, then a cold start on the laptop (running) | 1–2 h | **20–30 min** | — | this afternoon | the laptop being set up (done — it works) |
+| 4 | **AVGC sources + the 102 missing comments** on three agent files (running) | 2–4 h | **30–45 min** | — | this afternoon | nothing |
+| 5 | **The comment tail** — 16 comments on the two files the behaviour layer had locked (running) | ~1 h | **15 min** | — | this afternoon | released at 13:30 |
+| 6 | **The formatter's second commit** — the judgement calls, separated from the machine-only first commit (running) | 2–4 h | **30–45 min** | Erik reviews Monday, async | this afternoon | commit 1 (done, 0,8 s) |
+| 7 | **Screen 5 — the hub configurator**, the last of the five and the one with the weakest engine support underneath | 3–6 h | **45–90 min** | — | evening | screen 4 landing |
+| 8 | **Track F — the loader split**, prepared bit-proven and handed to Ate as an **open PR**: the one thing this weekend deliberately *not* self-merged | 4–7 h | **60–90 min** | Ate merges it, or doesn't — his call | evening | the comment work releasing the loader files |
+| 9 | **The formatter's full run** over the AnyLogic-derived code, in an exclusive slot with the alarm as referee | 3–5 h | **1–2 h** | — | tonight | a green 10-file trial |
+| 10 | **Two no-regret items from the Kotlin research**: a type check in the build (today nothing verifies the ~193 hand-copied text keys) and switching the shared module to its small production build (1,45 MB → 54 KB) | ~1 h 15 | **20–30 min** | — | tonight | nothing |
+| 11 | **The five keep-or-fix dossiers** — each a real choice on the current code, with my recommendation pre-marked | 1 h | **30 min** | 30–60 min: your pre-selects (**A-04**) | Sunday | — |
+| 12 | **The port completeness register** — the honest list of everything still missing, each line marked done / partial / missing with evidence | 1–2 h | **30–45 min** | — | Sunday | — |
+| 13 | **The "recreating the project file" design note** (issues #3 + #7): the Excel path and the project template, as a design with numbers rather than a promise | part of Monday | **30 min** | — | Sunday | — |
+| 14 | **Monday's packaging**: the numbers-first summary, the AT/HT split, coverage stated honestly, the remake credited to Bas & Kofi by name | 2–3 h | **45–60 min** | 30 min reading it | Sunday | everything above |
+| 15 | **A-16 — bilingual interface**: fill the English column (83+ labels and growing), add a language switch, re-check every screen | stretch goal, unestimated | **1–2 h** | your translation check, no coding | after the screens | screens 3–5 done |
+| 16 | **A-17 — the actual redesign** so the screens don't just work the same but *look* the same | not in the plan | **2–4 h** *(least certain number here)* | a font-licence call is yours; then taste | after the screens | reference screenshots + the font decision |
+| 17 | **The reference screenshots** of the AnyLogic remake — without them, "looks the same" has nothing to be measured against | 30 min (A-01 step 10) | **30 min** | opening AnyLogic yourself | whenever | AnyLogic opening the remake model |
+| | **Total still to do this weekend** | **~28–48 h** | **~9–15 h AT** | **~2 h, all batched** | | |
+
+**What that means in wall-clock**: with 4–6 sessions running in parallel, 9–15 h of AT is roughly **3–5 h of calendar** — Saturday evening plus a Sunday morning, with the unattended block absorbing item 9 while nobody watches.
+
+### Explicitly *not* this weekend (the week-after list, with counts)
+
+Stated so nothing looks finished that isn't. These are the contents of the [[Port completeness register]] being written Sunday.
+
+| What is still missing | Measured size | Rough AT once started |
 |---|---|---|
-| this afternoon | **Screens 3 and 4**, the **one-command start**, the **AVGC sources** and the **comment tail** — all five running now · the **formatter trial PR** (commit 2: the judgement calls, after the machine-only commit 1) | nothing; all running |
-| late afternoon / evening | **Screen 5 — the hub configurator**, the last of the five and the one with the weakest engine support underneath · **Track F**: the loader split, prepared bit-proven and handed to Ate as an **open PR** — the one thing this weekend deliberately *not* self-merged | screen 4 landing; the comment work releasing the loader files |
-| tonight, quiet window | **The formatter's full run** in an exclusive slot, alarm as referee. **Nothing merges on red.** Sunday opens with me reading the night's results | the 10-file trial being green |
-| Sunday | The **keep-or-fix dossiers** for your pre-selects — now five, the newest being that one shared random-number generator gives a **0,35 % order-dependent difference** (a design choice, not a bug) · the **[[Port completeness register]]** · the Kotlin decision · **A-16 bilingual** · Monday packaging | your **A-04** and **A-16** cards, ~1 h |
+| **UI controls not yet ported** | **162 of 213** (51 ported before this weekend; the new screens are the redesign on top of that baseline, not the closing of this gap) | 15–30 h |
+| **Sliders missing from the catalog** | **9 of 38** (company heat-pump, hybrid, gas burner, e-boiler, district heating, custom heating, company charge spread, household HT + LT district heating) | 2–4 h |
+| **Loader functions never ported** | **~37 across 7 subsystems** | 8–15 h |
+| **Engine modules that block financial charts** | **6** (tariffs, taxes, CAPEX/OPEX, CO₂ factors, EnergyCoop) — they block the money variants of otherwise working charts | 10–20 h |
+| **Chart types wired to nothing yet** | **3 of 16** (gespreksleidraad, gelijktijdigheid, gto) | 2–4 h |
+| **Comments on agents that were never really ported** | **208**, plus **13** originals with no counterpart in lux2 at all | follows the porting, not separable |
+| **Reference numbers (goldens) for future scenarios** | **3** business-park future scenarios have none | 2–3 h |
+| **Sessions, log-in, deployment** | nothing exists today | unknown — needs a design decision first |
+| **The Excel input path** | **0 lines** today; the working path is the database file | 4–8 h, and it is numbers-sensitive |
+| **Project modularity** | **~50 scenario names hardcoded across 17 files** | 6–10 h, and it depends on Erik's #1 |
+| **The API skeleton (#8)** | waits on Erik's own description (#2) | follows his shape |
 
 ## How to read this note
 
