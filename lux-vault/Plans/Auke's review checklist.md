@@ -2,6 +2,8 @@
 
 *Your adversarial pass over [[Strategy - LUX v2]] and [[Marathon 25-26 July and week plan]]. These ten are the decisions that are genuinely yours — where your answer changes what gets built. Everything not listed here I treat as mine to decide under the mandate. Type after **Answer:** or say it in chat; I process, then run round 2 (Fable adversarial) and round 3 (Opus executability) before anything executes.*
 
+**Defaults-at-GO (so nothing waits on you)**: every question carries a recommendation, and **any question you leave unanswered at GO resolves to its recommendation**. This review is veto-style — read, strike what's wrong, ignore the rest. Ten answers are welcome; zero answers also work.
+
 **How to attack this plan**: for each item, ask "what breaks, and who is upset, if the recommendation is wrong?" — that's the test I applied to order them.
 
 ## The decisions
@@ -32,3 +34,4 @@
 - The **team reading** in [[Strategy - LUX v2]] ("The people, because they are the strategy") — I wrote it from the docs; you know the humans. Correct anything that's off, it steers tone all weekend.
 - The **estimates table** — if Saturday's AT budget looks wrong against what you've seen the accounts actually deliver, say so; the descope rule (≥2× → cut, not push) depends on honest baselines.
 - The claim **"lux2 runs without the survey fixture"** (Phase 0.1) — one line in today's backend log; if you know Erik dropped surveys deliberately, that changes 0.1 from "fix" to "ask Erik Monday".
+- **The new-GUI reading** (plan §"The new GUI — what it actually is"): I understand #14 as *new AnyLogic interface code that was never ported* — 95+34 commits on the remake branches, superseding the old UI the port was built from, delta measured as interface-layer-only, engine claim to be verified mechanically (G0). If any part of that reading is wrong — say the remake also changed loader behavior you know about, or the old UI stays alive alongside — that correction reshapes Track G more than any Q1–Q10 answer.
