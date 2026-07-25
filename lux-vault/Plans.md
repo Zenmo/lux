@@ -4,6 +4,7 @@
 
 | Plan | What it covers | Status |
 |---|---|---|
+| [[Phase 2 handoff - Sunday + Monday]] | **The brief for the next thread**: day-1 closing numbers, the phase-2 mission with acceptance, non-negotiables, toolchain | **ACTIVE — open the next thread from this** |
 | [[LIVE - marathon progress board]] | **The follow-along screen**: what every session is doing right now in plain language, what landed today with the number that proves it, what is queued, and whether anything is stuck | **LIVE — refreshed as things land** |
 | [[Strategy - LUX v2]] | What v2 is for, where it stands (measured), the iron rules, architecture direction, what carries over from lux-refactor, the team (section in Auke's voice) | signed off; v3 edits in |
 | [[Marathon 25-26 July and week plan]] | **v4**: all three rounds folded; anchors measured green; Track K, Track G pipeline, cleanup tracks, 14-issue dispositions | **RUNNING — GO Sat 26 Jul 11:30** |

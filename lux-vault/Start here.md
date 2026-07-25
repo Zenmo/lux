@@ -12,6 +12,8 @@
 
 ## Where we stand (25 July 2026)
 
+- **Day 1 of the marathon is CLOSED; phase 2 (Sunday + Monday) starts from [[Phase 2 handoff - Sunday + Monday]]** — open the next thread from that brief. Day-1 headline: 122 commits, 24 PRs merged, all five remake screens live, tests 12→24, anchors bit-exact throughout, 0 reverts; PR #39 open for Ate; Track C's formatter full run self-merging in the background.
+
 - **Parity of the migration: formally signed off and closed** (25 July — Auke signed, Ate concurred on first look; [[Decision archive]], L9.2 entry). Any future parity topic is a **new issue about the new code** only.
 - **Marathon day 1 status (afternoon)**: the regression net is **live** (PR #15: 11 tests, 4 bit-exact anchors, proven red-proofs; PR #16: fast anchor mode) and the **first remake screen is MERGED** (PR #17: 3-mode header, 6-slot chart pool, browser-verified against the live engine, 39/39 labels through the new i18n table). G0–G2 + K1 all delivered and verified — 4 delta maps, 5 verified specs, the Kotlin research (recommendation on your A-04 card). Now running: G3 backend deltas, G4-② map interactions, Phase-0 remainder → then Tracks A + C. Your open cards: **A-01** (optional accelerator) and **A-04** (Sunday pre-selects + Track K) — see [[Auke's board]].
 - **The engine no longer depends on build order** (25 July, your call): the compat stub's shared random stream restarts at every model load, so the same model gives the same numbers however long a server has been up. Gate: 12 tests green in 2m15s, including a new one that builds three models in a single JVM. One-word rollback. Remaining, for Monday: draws made *after* a load (slider effects) and the cross-thread sharing. See [[Log]].
