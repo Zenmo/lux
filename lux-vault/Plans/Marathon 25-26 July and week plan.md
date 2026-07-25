@@ -1,6 +1,6 @@
-# Marathon 26–27 July + week plan
+# Marathon 25–26 July + week plan
 
-*Status: **v4 — GO, Saturday 26 July 11:30.** All three review rounds complete: round 1 (Auke, all eleven answers), round 2 (4 auditors, 52 findings folded), round 3 (Opus executor — pre-executed Phase 0, nine fixes folded below). GO declared on Auke's board note: "IT IS WEEKEND… NO WAITING ON ANYONE UNTIL WE PRESENT THE RESULTS ON MONDAY." Marathon days shift with it: Sat 26 = day 1, Sun 27 = day 2. Strategy: [[Strategy - LUX v2]]*
+*Status: **v4 — GO, Saturday 25 July 11:30.** All three review rounds complete: round 1 (Auke, all eleven answers), round 2 (4 auditors, 52 findings folded), round 3 (Opus executor — pre-executed Phase 0, nine fixes folded below). GO declared on Auke's board note: "IT IS WEEKEND… NO WAITING ON ANYONE UNTIL WE PRESENT THE RESULTS ON MONDAY." Project clock per Auke: today Sat 25 Jul = day 1, Sun 26 Jul = day 2. Strategy: [[Strategy - LUX v2]]*
 
 ## Two assumed readings (confirmed — Auke ticked both, 25 Jul)
 

@@ -25,6 +25,8 @@ Answering a choice happens on the active worksheet the board card links to (type
 
 **Everything Auke has to do — decide, answer, veto, perform — lives as a card on [[Auke's board]] and nowhere else.** No other note carries "waiting on Auke" / "what's waiting on you" prose; at most a one-line pointer to the board. Worksheets ([[Decision archive]], review checklists) keep their content and Answer-fields, but only the board *tracks* them. When a session creates something Auke must act on: one card on the board (with a link to the worksheet) + one sentence in chat — nothing else.
 
+**Card IDs (Auke, 25 Jul):** every card starts with a stable ID (`A-01 ·`, `A-02 ·`, …; next free number, never reused, kept when a card moves or is reworded). Chat and notes refer to cards **by ID plus the exact title words** — never by paraphrase, so Auke can grep them.
+
 ## What every Claude session does
 
 1. **At the start of a turn**: read [[Auke's board]], [[Task board]] and [[Decision archive]]; process moved cards and typed-in answers first.
