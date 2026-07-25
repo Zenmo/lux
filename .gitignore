@@ -19,7 +19,12 @@ captures
 node_modules/
 
 # Documentation vault: attachments (images, screenshots) stay on disk, out of git
-lux-vault/assets/
+# — except assets/remake/: the UI-remake reference screenshots must reach machine 2
+lux-vault/assets/*
+!lux-vault/assets/remake/
+
+# Engine run artifacts (ui json, fixtures stay local; see marathon plan Phase 0)
+spike/
 # Obsidian per-machine UI state (the shared app/appearance/core-plugins config is committed)
 lux-vault/.obsidian/workspace*
 lux-vault/.obsidian/cache/

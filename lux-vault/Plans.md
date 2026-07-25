@@ -5,7 +5,7 @@
 | Plan | What it covers | Status |
 |---|---|---|
 | [[Strategy - LUX v2]] | What v2 is for, where it stands (measured), the iron rules, architecture direction, what carries over from lux-refactor, the team (section in Auke's voice) | signed off; v3 edits in |
-| [[Marathon 25-26 July and week plan]] | **v3**: Track K (Kotlin), Track G pipeline, cleanup tracks, capacity computed, gate tiering, 14-issue dispositions, three review rounds | **round 3 running** |
+| [[Marathon 25-26 July and week plan]] | **v4**: all three rounds folded; anchors measured green; Track K, Track G pipeline, cleanup tracks, 14-issue dispositions | **RUNNING — GO Sat 26 Jul 11:30** |
 | [[Auke's review checklist]] | Round-1 worksheet — all eleven questions (Q0–Q10) answered 25 Jul, folded into plan v3 | done (record) |
 
 ## How a plan works here

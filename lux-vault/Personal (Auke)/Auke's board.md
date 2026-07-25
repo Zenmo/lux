@@ -10,9 +10,7 @@ kanban-plugin: board
 
 ## Do
 
-- [ ] **Before GO: 3-sentence heads-up to Erik and Ate, in your words** — weekend AI sprint, PRs self-merged for speed but every unit reviewable, their named issues untouched, Monday brings the numbers-first summary and the new code for Ate's review. ~5 min; this is the insurance the last sprint lacked.
-	Auke: WAKE UP! IT IS WEEKEND! THEY ARE GONE AND WE ARE OFF TO THE RACES! NO WAITING ON ANYONE UNTILL WE ARE DONE AND PRESENT THE RESULTS ON MONDAY. UNDERSTAND?
-- [ ] **At GO, one batched hands-on block (~1 h)**: machine-2 login + backup-account login on machine 2 + remake capture session (run `Demo_Bedrijventerrein@UI_remake` in AnyLogic once, screenshot every screen/tab/chart on the G4 list into `assets\`).
+- [ ] **Optional accelerator block (~1 h, whenever you surface — nothing gates on it)**: machine-2 login + backup-account login on machine 2 + remake capture session (all three remake clones linked as AnyLogic libraries; screenshot every screen/tab/chart on the G4 list into `lux-vault\assets\remake\`; **abort after 30 min if the model won't open** — G5 falls back to spec honestly).
 - [ ] **Tell Erik and the team about the vault** — [[About this vault]] is written for them; can ride along in the heads-up message.
 - [ ] **During the marathon: batched taste-checks** — post-merge, whenever it suits you; reactions become fix tickets, they block nothing.
 - [ ] **Sunday: dossier pre-selects + Track K decision point** (~1 h) — pre-mark your preferred options on the 4 deviation dossiers (keep-vs-fix on the current code), and take the Kotlin-middleware decision (default if you skip it: defer to Monday with Erik).
@@ -27,6 +25,7 @@ kanban-plugin: board
 
 ## Done
 
+- [x] **UNDERSTOOD — GO. Saturday 26 July, 11:30.** Your words, acknowledged: it is weekend, the team is gone, we are off to the races; **no waiting on anyone until we present the results Monday.** The heads-up is cancelled (nobody to warn until Monday — the summary carries it all); the marathon is running as of now: Phase 0 fixes landed and BP anchors re-confirmed exact at GO, first executor sessions launched. Everything lands as reviewable PRs for Monday.
 - [x] **Parity sign-off closed and buried** (25 Jul) — L9.2 formally signed off by you, Ate concurring on first look; recorded in [[Decision archive]]; his deeper review = new iteration on the weekend's new code, its own issue.
 - [x] **Two assumed readings confirmed** (25 Jul, ticked by you) — Q3: sessions self-merge, you merge nothing; Q8: formatter targets AnyLogic-derived ported code only. Both stand at GO.
 - [x] **"Recreating the project file" reading confirmed** (25 Jul, ticked by you) — issues #3 + #7, served by the Monday design note.
