@@ -2,6 +2,15 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 — MILESTONE: all five remake screens merged (issue #14's list, day 1)
+
+- **① shell** (PR #17): 3-mode header, 6-slot chart pool, i18n word list. **② map** (PR #25): click flows, multi-GC picker with engine-collective accumulation, 5/8 overlays honest. **③ filter/groups** (PR #37): 10 attested filter values (5 live, 5 blocked-honest with the missing field named), collective ≠ sum proven (1.164,9 vs 1.233,6 kW). **④ CompanyUI** (PR #38): the server's first GC-addressed write (`/company`), 13/43 controls live + 30 disabled-honest (all 43 served as data, pinned test), per-GC physics verified live. **⑤ hub configurator** (PR #40): 13/14 controls, capacity-sharing exposed as `GET/POST /capacity-sharing` (validate-first, verbatim engine refusals as 400/422), 5/7 UI modes.
+- **Cumulative instruments**: backend tests 12 → **24**, all green, anchors bit-exact on every one of ~25 merges today; labels through the word list **238** rows (bilingual seam intact); 0 reverts, 0 red merges.
+- **Also closed today**: Track A entirely (comment story final, issue #11 done: 74/74 URLs + 95/95 descriptions restored), issue #6 (`start-lux.bat`, the demo vehicle), Track C trial + template (full run tonight), Erik's own `anylogic-compiler` validated against the port (token-identical spot check).
+- **In flight**: Track F (loader split, open PR for Ate). **Demo note for Monday**: capacity-sharing totals only move when a connection is capacity-bound — pick one whose battery clips (⑤'s log names the mechanism).
+- **How checked**: every claim above is a merged PR with CI green on main; numbers quoted from the session logs in `Log-sessions\`.
+
+
 ## 2026-07-25 — Engine RNG reset per model load: results no longer depend on build order
 
 - **What Auke asked for** (in so many words): fix the phase-0 order-dependence, and make it rollable back by flipping/commenting one thing. Done both ways: `Agent.RESET_RNG_PER_MODEL_LOAD` is one word in one file, and the single call site in `HeadlessLoader.loadAndBuild()` carries the pre-fix line as a comment beside it. Rolling back restores the old behaviour exactly.
