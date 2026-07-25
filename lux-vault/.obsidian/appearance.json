@@ -1,4 +1,6 @@
 {
   "cssTheme": "AnuPpuccin",
-  "enabledCssSnippets": []
+  "enabledCssSnippets": [
+    "wide-tables"
+  ]
 }
