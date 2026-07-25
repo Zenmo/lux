@@ -1,0 +1,46 @@
+# The UI-string loop, gated (unit A-19-B; option B of the plan
+# `lux-vault/Plans/Research - UI text management (NL-EN).md`).
+#
+# The 261-row Dutch/English table of the interface lives in `frontend/src/lib/i18n/labels.ts` and is
+# mirrored into two places a human reads: `frontend/src/lib/i18n/TRANSLATIONS.md` for the team, and
+# `lux-vault/Plans/Worksheet - UI terms NL-EN.md` in the Obsidian vault, which is Auke's editing
+# surface. Until this job existed, nothing stopped the three from drifting apart, and PR #42's claim
+# that the Dutch column never moved was held up by care alone.
+#
+# Four checks, in the order they catch things:
+#   1+2  regenerate both mirrors from the master and fail on `git diff --exit-code` - a hand-edited
+#        mirror, a lost row or a stale sheet is red, and the fix is one command.
+#   3    every one of the 261 Dutch texts still hashes to what `tools/i18n/nl-freeze.json` froze.
+#   4    every key the code reads exists in the table, and no NEW row is dead (36 already are; they
+#        are listed in `tools/i18n/known-orphans.json` with a reason each, so a 37th is red).
+#   5    the vault sheet still imports cleanly - a dry run that writes nothing.
+#
+# WHY ITS OWN FILE, not a job inside ci.yml: this is plain `node`, no Java, no Gradle, no
+# `npm install`; every script runs in about 0.13 s, so the whole job is checkout + node. Keeping it
+# out of ci.yml also kept this unit's branch (forked from PR #42's head) free of a guaranteed merge
+# conflict: main's ci.yml had already moved 68 lines ahead of that fork.
+name: ui-strings
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ui-strings:
+    name: UI strings (mirror drift, frozen Dutch, key parity)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Regenerate both mirrors from labels.ts
+        run: node tools/i18n/generate-i18n-docs.mjs
+      - name: No drift - the committed mirrors ARE what the generator produces
+        run: git diff --exit-code
+      - name: The Dutch column is byte-identical to the frozen manifest (PR #42's parity claim)
+        run: node tools/i18n/freeze-nl.mjs --check
+      - name: Every t()/tf() key exists, and no NEW row is dead
+        run: node tools/i18n/check-key-parity.mjs
+      - name: The vault worksheet still imports cleanly (dry run, writes nothing)
+        run: node tools/i18n/import-worksheet.mjs

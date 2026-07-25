@@ -453,12 +453,7 @@ export const LABELS = {
   /** lux2 — heading of the overflow row: charts that do not fit the original's six header buttons */
   'results.overflow.title': { nl: 'Past niet in de zes knoppen van het origineel', en: 'Does not fit the six buttons of the original' },
   /** lux2 — why the overflow row exists, stated on screen instead of dropped into the console */
-  'results.overflow.note': {
-    nl: 'Het origineel heeft precies zes grafiekknoppen per soort en laat alles daarboven vallen. Die zes '
-      + 'staan hierboven; wat er niet in past staat hier, zodat geen enkele grafiek onbereikbaar is.',
-    en: 'The original has exactly six chart buttons per kind and drops everything beyond them. Those six are '
-      + 'above; what does not fit is here, so no chart is unreachable.',
-  },
+  'results.overflow.note': { nl: 'Het origineel heeft precies zes grafiekknoppen per soort en laat alles daarboven vallen. Die zes staan hierboven; wat er niet in past staat hier, zodat geen enkele grafiek onbereikbaar is.', en: 'The original has exactly six chart buttons per kind and drops everything beyond them. Those six are above; what does not fit is here, so no chart is unreachable.' },
   /** lux2 — the blocked-chart card's heading (the gr_chartBlocker analogue, now reachable) */
   'results.blocked.title': { nl: 'Deze grafiek heeft nog geen data', en: 'This chart has no data yet' },
   /** remake — map_chartTypeToName, the companies variant of the gespreksleidraad */
@@ -474,12 +469,7 @@ export const LABELS = {
   /** lux2 — the DEMO-DATA badge text (decision A1). Text, never colour alone. */
   'badge.demoData': { nl: 'DEMO DATA', en: 'DEMO DATA' },
   /** lux2 — what the badge means, shown as its tooltip/aside */
-  'badge.demoData.explain': {
-    nl: 'Deze weergave staat niet op echte engine-uitvoer maar op een gedeclareerde voorbeeldvulling. '
-      + 'Waar de cijfers vandaan komen staat in de legenda.',
-    en: 'This view does not rest on real engine output but on a declared example fill. Where the numbers come '
-      + 'from is stated in the legend.',
-  },
+  'badge.demoData.explain': { nl: 'Deze weergave staat niet op echte engine-uitvoer maar op een gedeclareerde voorbeeldvulling. Waar de cijfers vandaan komen staat in de legenda.', en: 'This view does not rest on real engine output but on a declared example fill. Where the numbers come from is stated in the legend.' },
 
   // --- Selection filters that went live (F3) -----------------------------------------------------------------
   'filter.neighbourhood.pick': { nl: 'Kies een buurt', en: 'Pick a neighbourhood' },
@@ -490,52 +480,14 @@ export const LABELS = {
   // create a conflict for a merge that has to be clean. The overlay/filter registries point at the keys below;
   // the old rows go when #42 has landed. Rule 3 of the plan says a stale reason on screen is a bug — these six
   // said "the backend does not serve this field" about fields the backend now serves.
-  'map.overlay.energyLabel.note2': {
-    nl: 'Energielabel per pand, uit p_energyLabel (A t/m G) — het veld dat de loader uit het projectbestand '
-      + 'vult. Panden zonder label krijgen hun eigen klasse "onbekend", nooit die van een gelabeld pand.',
-    en: 'Energy label per building, from p_energyLabel (A to G) — the field the loader fills from the project '
-      + 'file. Buildings without a label get their own class "unknown", never that of a labelled building.',
-  },
-  'map.overlay.parkingType.note2': {
-    nl: 'Eigen oprit of openbaar parkeren, uit p_eigenOprit per woning — hetzelfde veld waar de laadslider voor '
-      + 'privé-parkeren al op draait. Alles wat geen woning is, krijgt de derde, zichtbare klasse.',
-    en: 'Own driveway or public parking, from p_eigenOprit per home — the same field the charging slider for '
-      + 'private parking already runs on. Anything that is not a home gets the third, visible class.',
-  },
-  'map.overlay.custom.note2': {
-    nl: 'Lege haak voor projectspecifieke kleuring ("OVERSCHRIJF DIT VELD" in de bron). Hier gevuld met het '
-      + 'bouwjaar uit de gebouwgegevens van dit project, als voorbeeld van wat een project erin kan zetten — '
-      + 'daarom draagt hij het label DEMO DATA.',
-    en: 'An empty hook for project-specific colouring ("OVERWRITE THIS FIELD" in the source). Filled here with '
-      + 'the year built from this project\'s building data, as an example of what a project can put in it — '
-      + 'which is why it carries the DEMO DATA label.',
-  },
-  'filter.option.detailed.note2': {
-    nl: 'Aansluitingen waarvan de eigenaar enquêtegegevens heeft ingevuld (p_owner.p_detailedCompany).',
-    en: 'Grid connections whose owner filled in survey data (p_owner.p_detailedCompany).',
-  },
-  'filter.option.nonDetailed.note2': {
-    nl: 'De keerzijde: alles waarvan de eigenaar géén enquêtegegevens heeft, of geen eigenaarsrecord.',
-    en: 'The flip side: everything whose owner has no survey data, or no owner record at all.',
-  },
-  'filter.option.hasTransport.note2': {
-    nl: 'Aansluitingen die minstens één voertuig bezitten (c_vehicleAssets), geteld door de engine zelf.',
-    en: 'Grid connections that own at least one vehicle (c_vehicleAssets), counted by the engine itself.',
-  },
-  'filter.option.hasEv.note2': {
-    nl: 'Aansluitingen met minstens één elektrisch voertuig (c_electricVehicles). Let op: de bron telt hier '
-      + 'alleen echte EV-assets, dus een EV die in een kwartierprofiel is verwerkt telt niet mee — een bekende '
-      + 'eigenschap van het origineel, bewust overgenomen.',
-    en: 'Grid connections with at least one electric vehicle (c_electricVehicles). Note: the source counts only '
-      + 'real EV assets here, so an EV already worked into a quarter-hour profile does not count — a known '
-      + 'property of the original, deliberately carried over.',
-  },
-  'filter.option.neighbourhood.note2': {
-    nl: 'De buurten uit het projectbestand zelf. Welke aansluiting in welke buurt valt, wordt op coördinaat '
-      + 'bepaald: AnyLogic gebruikt daar zijn eigen GIS-laag voor, die er zonder AnyLogic niet is.',
-    en: 'The neighbourhoods from the project file itself. Which grid connection falls in which neighbourhood is '
-      + 'decided on coordinates: AnyLogic uses its own GIS layer for that, which is not there without AnyLogic.',
-  },
+  'map.overlay.energyLabel.note2': { nl: 'Energielabel per pand, uit p_energyLabel (A t/m G) — het veld dat de loader uit het projectbestand vult. Panden zonder label krijgen hun eigen klasse "onbekend", nooit die van een gelabeld pand.', en: 'Energy label per building, from p_energyLabel (A to G) — the field the loader fills from the project file. Buildings without a label get their own class "unknown", never that of a labelled building.' },
+  'map.overlay.parkingType.note2': { nl: 'Eigen oprit of openbaar parkeren, uit p_eigenOprit per woning — hetzelfde veld waar de laadslider voor privé-parkeren al op draait. Alles wat geen woning is, krijgt de derde, zichtbare klasse.', en: 'Own driveway or public parking, from p_eigenOprit per home — the same field the charging slider for private parking already runs on. Anything that is not a home gets the third, visible class.' },
+  'map.overlay.custom.note2': { nl: 'Lege haak voor projectspecifieke kleuring ("OVERSCHRIJF DIT VELD" in de bron). Hier gevuld met het bouwjaar uit de gebouwgegevens van dit project, als voorbeeld van wat een project erin kan zetten — daarom draagt hij het label DEMO DATA.', en: 'An empty hook for project-specific colouring ("OVERWRITE THIS FIELD" in the source). Filled here with the year built from this project\'s building data, as an example of what a project can put in it — which is why it carries the DEMO DATA label.' },
+  'filter.option.detailed.note2': { nl: 'Aansluitingen waarvan de eigenaar enquêtegegevens heeft ingevuld (p_owner.p_detailedCompany).', en: 'Grid connections whose owner filled in survey data (p_owner.p_detailedCompany).' },
+  'filter.option.nonDetailed.note2': { nl: 'De keerzijde: alles waarvan de eigenaar géén enquêtegegevens heeft, of geen eigenaarsrecord.', en: 'The flip side: everything whose owner has no survey data, or no owner record at all.' },
+  'filter.option.hasTransport.note2': { nl: 'Aansluitingen die minstens één voertuig bezitten (c_vehicleAssets), geteld door de engine zelf.', en: 'Grid connections that own at least one vehicle (c_vehicleAssets), counted by the engine itself.' },
+  'filter.option.hasEv.note2': { nl: 'Aansluitingen met minstens één elektrisch voertuig (c_electricVehicles). Let op: de bron telt hier alleen echte EV-assets, dus een EV die in een kwartierprofiel is verwerkt telt niet mee — een bekende eigenschap van het origineel, bewust overgenomen.', en: 'Grid connections with at least one electric vehicle (c_electricVehicles). Note: the source counts only real EV assets here, so an EV already worked into a quarter-hour profile does not count — a known property of the original, deliberately carried over.' },
+  'filter.option.neighbourhood.note2': { nl: 'De buurten uit het projectbestand zelf. Welke aansluiting in welke buurt valt, wordt op coördinaat bepaald: AnyLogic gebruikt daar zijn eigen GIS-laag voor, die er zonder AnyLogic niet is.', en: 'The neighbourhoods from the project file itself. Which grid connection falls in which neighbourhood is decided on coordinates: AnyLogic uses its own GIS layer for that, which is not there without AnyLogic.' },
 } as const satisfies Record<string, LabelRow>
 
 export type LabelKey = keyof typeof LABELS

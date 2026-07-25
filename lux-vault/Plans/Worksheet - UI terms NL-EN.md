@@ -4,6 +4,8 @@
 
 **Generated from** `frontend/src/lib/i18n/labels.ts` on branch `a16/bilingual`, commit `53a4278` ([PR #42](https://github.com/Zenmo/lux2/pull/42)) — **238 rows**. It is regenerated with a fresh stamp after every ingest; if the stamp above is old, ask a session to refresh the sheet before editing.
 
+**The table at the bottom is machine-generated** by `tools/i18n/generate-i18n-docs.mjs` (everything above the table is prose it never touches). Type over its cells freely — that is what the sheet is for — but the rows, their order and their section headers come from the code table, and the next regeneration restores them. Since A-19-B the loop is checked by machine, not by care: see *How a change becomes production* below.
+
 ## How to use it
 
 1. **Type over any cell you want changed.** No marking needed — the ingest step diffs your sheet against the stamped original, so only cells you touched move. (English edits land directly; Dutch edits are guarded — see the freeze rule below.)
@@ -14,14 +16,15 @@
 
 The master is the code table `frontend/src/lib/i18n/labels.ts` — this sheet is its editing surface, and `frontend/src/lib/i18n/TRANSLATIONS.md` is its in-repo mirror for the team. An Obsidian edit reaches the running app only through this workflow, performed by a session on "ingest the term sheet":
 
-1. Regenerate the table from `labels.ts` at the stamped commit and **diff it against this sheet** — the touched cells are the work order.
-2. **Apply** each change to `labels.ts` at the same key.
-3. **Shape-check** every changed row: same `{placeholders}`, same leading/trailing spaces (`␣`), ellipsis `…` in both or neither, no empty cell.
-4. **Build and look**: `npm run check` + `npm run build` green, then the switched UI inspected on the affected screens.
-5. **Regenerate** `TRANSLATIONS.md` and this sheet, fresh stamp, so the three copies cannot drift.
-6. **Commit** as its own unit (numbers first: *n* rows changed, checks green).
+1. **Read the sheet and check every edit**: `node tools/i18n/import-worksheet.mjs` — a dry run that lists which English cells you changed and refuses the whole import if any row fails a check (placeholders, `␣` edge spaces, line breaks, ellipsis, double spaces, invisible non-breaking spaces, edited Dutch). All-or-nothing on purpose: a half-applied sheet is worse than none.
+2. **Apply** it with the same command plus `--write`.
+3. **Build and look**: `npm run check` + `npm run build` green, then the switched UI inspected on the affected screens.
+4. **Regenerate** the mirrors: `node tools/i18n/generate-i18n-docs.mjs` rewrites `TRANSLATIONS.md` and the table below from the code table, so the three copies cannot drift. Give the stamp above a fresh commit by hand.
+5. **Commit** as its own unit (numbers first: *n* rows changed, checks green).
 
-**The freeze rule — Dutch edits are never applied silently.** In sections marked *remake*, the Dutch is verbatim AnyLogic source text; changing it would silently break the parity claim. A Dutch edit there becomes a question-card on [[Auke's board]], not a change. Dutch in sections marked *lux2* (wording this frontend invented) may simply be edited.
+Nothing here is on trust any more: CI regenerates the mirrors on every push and goes red on the smallest drift, checks the Dutch column against a list of fingerprints (`tools/i18n/nl-freeze.json`), and checks that every text the code asks for exists and every row in the table is actually used somewhere.
+
+**The freeze rule — Dutch edits are never applied silently.** In sections marked *remake*, the Dutch is verbatim AnyLogic source text; changing it would silently break the parity claim. A Dutch edit there becomes a question-card on [[Auke's board]], not a change — and now it is the importer that refuses it, not a session's memory. Dutch in sections marked *lux2* (wording this frontend invented) may be changed, but it takes a deliberate second step (`node tools/i18n/freeze-nl.mjs --write`) in its own commit.
 
 ## Reading the table
 
@@ -305,3 +308,30 @@ Three instruments, weakest to strongest:
 | | **Coverage-strook: wat wel en niet werkt, op het scherm zelf** | | |
 | 237 | `ehub.coverage` | {live} van {total} bedieningen live · {blocked} uitgeschakeld met reden | {live} of {total} controls live · {blocked} disabled with a reason |
 | 238 | `ehub.blocked.header` | Nog niet beschikbaar | Not available yet |
+| | **Chart honesty layer (F1)** | | |
+| 239 | `results.mode.availableCount` | {n} van {total} met data | {n} of {total} with data |
+| 240 | `results.overflow.title` | Past niet in de zes knoppen van het origineel | Does not fit the six buttons of the original |
+| 241 | `results.overflow.note` | Het origineel heeft precies zes grafiekknoppen per soort en laat alles daarboven vallen. Die zes staan hierboven; wat er niet in past staat hier, zodat geen enkele grafiek onbereikbaar is. | The original has exactly six chart buttons per kind and drops everything beyond them. Those six are above; what does not fit is here, so no chart is unreachable. |
+| 242 | `results.blocked.title` | Deze grafiek heeft nog geen data | This chart has no data yet |
+| 243 | `results.chart.gespreksleidraadBedrijven` | Leidraad bedrijven | Guide companies |
+| | **Map overlays that went live (F2)** | | |
+| 244 | `map.overlay.energyLabel.legend` | Energielabel | Energy label |
+| 245 | `map.overlay.parkingType.legend` | Parkeertype | Parking type |
+| 246 | `map.overlay.parkingType.own` | eigen oprit | own driveway |
+| 247 | `map.overlay.parkingType.public` | openbaar parkeren | public parking |
+| 248 | `map.overlay.parkingType.unknown` | geen woning / onbekend | not a home / unknown |
+| 249 | `map.overlay.custom.legend` | Bouwjaar (voorbeeldvulling) | Year built (example fill) |
+| 250 | `badge.demoData` | DEMO DATA | DEMO DATA |
+| 251 | `badge.demoData.explain` | Deze weergave staat niet op echte engine-uitvoer maar op een gedeclareerde voorbeeldvulling. Waar de cijfers vandaan komen staat in de legenda. | This view does not rest on real engine output but on a declared example fill. Where the numbers come from is stated in the legend. |
+| | **Selection filters that went live (F3)** | | |
+| 252 | `filter.neighbourhood.pick` | Kies een buurt | Pick a neighbourhood |
+| 253 | `filter.neighbourhood.membership` | Grens uit het projectbestand; toewijzing per coördinaat. | Boundary from the project file; membership decided per coordinate. |
+| | **Reasons that stopped being true (B1 landed the fields)** | | |
+| 254 | `map.overlay.energyLabel.note2` | Energielabel per pand, uit p_energyLabel (A t/m G) — het veld dat de loader uit het projectbestand vult. Panden zonder label krijgen hun eigen klasse "onbekend", nooit die van een gelabeld pand. | Energy label per building, from p_energyLabel (A to G) — the field the loader fills from the project file. Buildings without a label get their own class "unknown", never that of a labelled building. |
+| 255 | `map.overlay.parkingType.note2` | Eigen oprit of openbaar parkeren, uit p_eigenOprit per woning — hetzelfde veld waar de laadslider voor privé-parkeren al op draait. Alles wat geen woning is, krijgt de derde, zichtbare klasse. | Own driveway or public parking, from p_eigenOprit per home — the same field the charging slider for private parking already runs on. Anything that is not a home gets the third, visible class. |
+| 256 | `map.overlay.custom.note2` | Lege haak voor projectspecifieke kleuring ("OVERSCHRIJF DIT VELD" in de bron). Hier gevuld met het bouwjaar uit de gebouwgegevens van dit project, als voorbeeld van wat een project erin kan zetten — daarom draagt hij het label DEMO DATA. | An empty hook for project-specific colouring ("OVERWRITE THIS FIELD" in the source). Filled here with the year built from this project's building data, as an example of what a project can put in it — which is why it carries the DEMO DATA label. |
+| 257 | `filter.option.detailed.note2` | Aansluitingen waarvan de eigenaar enquêtegegevens heeft ingevuld (p_owner.p_detailedCompany). | Grid connections whose owner filled in survey data (p_owner.p_detailedCompany). |
+| 258 | `filter.option.nonDetailed.note2` | De keerzijde: alles waarvan de eigenaar géén enquêtegegevens heeft, of geen eigenaarsrecord. | The flip side: everything whose owner has no survey data, or no owner record at all. |
+| 259 | `filter.option.hasTransport.note2` | Aansluitingen die minstens één voertuig bezitten (c_vehicleAssets), geteld door de engine zelf. | Grid connections that own at least one vehicle (c_vehicleAssets), counted by the engine itself. |
+| 260 | `filter.option.hasEv.note2` | Aansluitingen met minstens één elektrisch voertuig (c_electricVehicles). Let op: de bron telt hier alleen echte EV-assets, dus een EV die in een kwartierprofiel is verwerkt telt niet mee — een bekende eigenschap van het origineel, bewust overgenomen. | Grid connections with at least one electric vehicle (c_electricVehicles). Note: the source counts only real EV assets here, so an EV already worked into a quarter-hour profile does not count — a known property of the original, deliberately carried over. |
+| 261 | `filter.option.neighbourhood.note2` | De buurten uit het projectbestand zelf. Welke aansluiting in welke buurt valt, wordt op coördinaat bepaald: AnyLogic gebruikt daar zijn eigen GIS-laag voor, die er zonder AnyLogic niet is. | The neighbourhoods from the project file itself. Which grid connection falls in which neighbourhood is decided on coordinates: AnyLogic uses its own GIS layer for that, which is not there without AnyLogic. |
