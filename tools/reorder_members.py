@@ -39,6 +39,19 @@ Usage
 -----
   python tools/reorder_members.py --apply  @tools/format-targets.txt
   python tools/reorder_members.py --dry-run FILE [FILE ...]
+  python tools/reorder_members.py --self-test          red/green, from the tool itself
+
+Comments are skipped on the RAW text, never on the masked text
+--------------------------------------------------------------
+mask() blanks every comment to spaces, so a probe like `mbody[i:i+2] == "//"` is a branch that can
+never be taken. Until wave 2 unit U3 both comment-skips in this file were written that way, and the
+consequence was not cosmetic: the modifier run of any member preceded by a comment was read starting
+at the comment, came back empty, and the member scored package-private and non-static. That produced
+the four interface refusals wave 1 hit (all methods `;`-terminated, so all named '?', half of them
+behind a comment and therefore reading package-private while the rest read public -> M3), one
+member pair placed in the wrong bucket in GCHouse.java, a closing comment classified as a phantom
+instance field, and a silently missed initializer-block freeze. _is_comment_start() now requires the
+RAW text to carry the marker AND the mask to be blank there, so a `//` inside a string stays code.
 """
 
 import argparse
@@ -167,13 +180,8 @@ def split_members(body, mbody, type_name):
             i += 1
             continue
         # comments / annotations belong to what follows: just advance over them
-        if mbody[i:i + 2] in ("//", "/*"):
-            if mbody[i:i + 2] == "//":
-                while i < n and body[i] != "\n":
-                    i += 1
-            else:
-                j = mbody.find("*/", i)
-                i = n if j < 0 else j + 2
+        if _is_comment_start(body, mbody, i):
+            i = _comment_end(body, i, n)
             continue
         if body[i] == "@":
             i += 1
@@ -202,8 +210,7 @@ def split_members(body, mbody, type_name):
             if mt and mt.group(1) in MODIFIERS:
                 mods.add(mt.group(1))
                 j += mt.end()
-                while j < n and (mbody[j].isspace() or mbody[j:j + 2] in ("//", "/*")):
-                    j = _skip_ws_comments(body, mbody, j, n)
+                j = _skip_ws_comments(body, mbody, j, n)
                 continue
             break
 
@@ -234,23 +241,50 @@ def split_members(body, mbody, type_name):
 
     if pending_start < n:                                   # trailing whitespace/comments
         tail = body[pending_start:]
-        if tail.strip():
+        # A closing comment is layout, not a member. The MASK decides: if nothing but whitespace is
+        # left once comments are blanked, the text is a `tail`, which reorder_source pins at the end
+        # of the body and never moves. Anything else really is an unattached code fragment - orphan,
+        # and the file is refused. (Before the :170 fix this branch was unreachable for comments:
+        # a closing comment was swallowed by the declaration scanner and became a phantom
+        # package-private instance field named '?', which the sort was then free to hoist into the
+        # field region. Measured on Actor.java, old tool: `// ---- Functions ----` classified
+        # kind=field, and the file came back REORDERED.)
+        if mbody[pending_start:].strip():
             members.append(Member(tail, "orphan", "", "package", False))
         else:
             members.append(Member(tail, "tail", "", "package", False))
     return members
 
 
+def _is_comment_start(body, mbody, i):
+    """True when a real comment begins at `i`.
+
+    Both halves are load-bearing. The RAW text has to carry the marker, because mask() blanks every
+    comment to spaces - so `mbody[i:i+2]` can never itself be `//` or `/*`, and a probe against the
+    masked text is a branch that can never be taken. The MASKED text has to be blank there, because
+    a `//` inside a string literal is code, not a comment (comment_verifier's own self-test carries
+    that trap: "http://example.com/a//b").
+    """
+    return body[i:i + 2] in ("//", "/*") and mbody[i:i + 2] == "  "
+
+
+def _comment_end(body, i, n):
+    """Index just past the comment that starts at `i`. Searched in the RAW text: mask() blanks the
+    closing `*/` as well, so `mbody.find("*/")` would run off the end of the file."""
+    if body[i + 1] == "/":
+        while i < n and body[i] != "\n":
+            i += 1
+        return i
+    j = body.find("*/", i + 2)
+    return n if j < 0 else j + 2
+
+
 def _skip_ws_comments(body, mbody, i, n):
     while i < n:
         if body[i].isspace():
             i += 1
-        elif mbody[i:i + 2] == "//":
-            while i < n and body[i] != "\n":
-                i += 1
-        elif mbody[i:i + 2] == "/*":
-            j = mbody.find("*/", i)
-            i = n if j < 0 else j + 2
+        elif _is_comment_start(body, mbody, i):
+            i = _comment_end(body, i, n)
         else:
             break
     return i
@@ -377,10 +411,15 @@ def reorder_source(src, path):
         lead = min(leading_blank_lines(text), 1)
         sep = "\n" * (lead + 1) if n else "\n" * max(lead + 1, 1)
         pieces.append(sep + text.strip())
-    new_body = "".join(pieces) + "\n"
+    # Whatever trailed the last member (blank lines, and any closing comment) stays trailing.
+    closing = "".join(x.text for x in tail).strip()
+    new_body = "".join(pieces) + ("\n\n" + closing + "\n" if closing else "\n")
     new_src = src[:o + 1] + new_body + src[c:]
 
-    if sorted(x.text.strip() for x in real) != sorted(p.strip() for p in pieces):
+    # Safety net over EVERY member, tail included - a dropped closing comment would otherwise be
+    # invisible to order_check and to comment_verifier, both of which compare tokens only.
+    if (sorted(t for t in (x.text.strip() for x in members) if t)
+            != sorted(t for t in (p.strip() for p in pieces + [closing]) if t)):
         return src, "member multiset changed - refusing"
     return new_src, ""
 
@@ -389,6 +428,125 @@ def leading_blank_lines(text):
     """How many blank lines the member had above it (0 or more)."""
     m = re.match(r"[ \t]*\r?\n((?:[ \t]*\r?\n)*)", text)
     return 0 if not m else m.group(1).count("\n")
+
+
+# ------------------------------------------------------------------------------------- self-test
+
+_ST_INTERFACE = '''package energy.lux.model;
+
+public interface I_Demo {
+
+  // The maximal capacity for the vehicle
+  public double getCapacity_kW();
+
+  public double getCurrentSOC_kWh();
+
+  // The remaining energy needed before the leave time
+  public double getRemainingChargeDemand_kWh();
+
+  public J_FlowPacket f_updateAllFlows(double powerFraction_fr, J_TimeVariables t);
+}
+'''
+
+_ST_COMMENTED_PRIVATE = '''package energy.lux.model;
+
+public class Demo {
+
+  private double rate_r = 0.25;
+
+  /* the url is "http://x//y" */
+  private void helper() {}
+
+  void packagePrivate() {}
+
+  public void api() {}
+}
+'''
+
+_ST_TRAILING_COMMENT = '''package energy.lux.model;
+
+public class Demo {
+
+  public void api() {}
+
+  private double rate_r = 0.25;
+
+  // ---- Functions ----
+}
+'''
+
+_ST_COMMENTED_INIT_BLOCK = '''package energy.lux.model;
+
+public class Demo {
+
+  private static double rate_r;
+
+  // set the table up before anything else runs
+  static {
+    rate_r = 0.25;
+  }
+
+  public void api() {}
+}
+'''
+
+_ST_MID_MODIFIER_COMMENT = '''package energy.lux.model;
+
+public class Demo {
+
+  private /* still private */ static void helper() {}
+
+  public void api() {}
+}
+'''
+
+
+def _self_test():
+    """Red/green from the tool itself, so the proof is repeatable instead of a claim in a log.
+
+    Every case below is a member preceded by, or interrupted by, a comment. Until this was fixed
+    the comment-skip branch in split_members probed the MASKED text for `//` or `/*` - and mask()
+    has already blanked every comment to spaces, so the branch could never be taken. The modifier
+    run of a commented member was therefore read starting AT the comment, came back empty, and the
+    member scored package-private and non-static. Run against the pre-fix tool, cases 1-4 FAIL and
+    case 5 does not return at all.
+    """
+    cases = [
+        # (label, source, expected note, extra assertion on the reordered text)
+        ("interface: ';'-terminated methods behind comments (the U3 refusal)",
+         _ST_INTERFACE, "already in template order", None),
+        ("class: commented private method stays private, below package-private",
+         _ST_COMMENTED_PRIVATE, "",
+         lambda s: (s.index("packagePrivate") < s.index("helper"),
+                    "helper() must sort BELOW packagePrivate(), not beside it")),
+        ("class: closing comment stays closing and is never dropped",
+         _ST_TRAILING_COMMENT, "",
+         lambda s: ("---- Functions ----" in s and s.index("api") < s.index("---- Functions ----"),
+                    "the closing comment must survive and stay last, not be hoisted into the fields")),
+        ("class: commented initializer block still freezes the field region (F2)",
+         _ST_COMMENTED_INIT_BLOCK,
+         "type has an initializer block - field region frozen (template M1 row 4)", None),
+        ("class: a comment BETWEEN modifiers is skipped (pre-fix: never returns)",
+         _ST_MID_MODIFIER_COMMENT, "",
+         lambda s: (s.index("api") < s.index("helper"),
+                    "api() must sort above the private helper()")),
+    ]
+
+    failures = 0
+    for label, src, expected, check in cases:
+        new, note = reorder_source(src, "SelfTest.java")
+        if note != expected:
+            ok, why = False, "got note %r, expected %r" % (note, expected)
+        elif expected:
+            ok, why = (new == src), "a refusal must leave the source byte-identical"
+        elif check:
+            ok, why = check(new)
+        else:
+            ok, why = True, ""
+        failures += 0 if ok else 1
+        print("%-4s %s%s" % ("ok" if ok else "FAIL", label, "" if ok else "\n       <- " + why))
+    print("\nself-test: %d case(s), %d failure(s)" % (len(cases), failures))
+    return 1 if failures else 0
 
 
 # ------------------------------------------------------------------------------------ cli
@@ -407,6 +565,9 @@ def expand(args):
 
 
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if "--self-test" in argv:
+        return _self_test()
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("files", nargs="+", help="java files, or @listfile")
     p.add_argument("--apply", action="store_true")
