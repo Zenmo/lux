@@ -24,24 +24,32 @@
 - **The Monday summary's raw material** — [[Monday debrief - input for Fable]]. Every number with its link; the framing decisions listed but deliberately not made.
 - **Commit gates (A-18)** — Auke said "implement them all"; done, each proved red and green.
 
-## 2. What was still running when this brief was written
+## 2. Where things actually stand — settled 25 Jul ~17:10, nothing is running
 
-These were started by the phase-2 Opus thread. **If that thread's window closed, the unfinished ones died with it** — nothing merged is ever lost, only work-in-progress. Check each before assuming:
+The phase-2 Opus thread launched nine helpers. **Six finished and merged. Three were stopped by Auke before they produced a file.** Nothing is in flight; the table below is the true state.
 
-| Job | How to check whether it landed | If it did not land |
+| Job | State | What is left |
 |---|---|---|
-| **[[Port completeness register]]** — the honest done/partial/missing inventory | open the note; a stub means it did not finish | re-run it: one doc agent, sources listed in §3 item 1 |
-| **Issue #14 coverage census** | does `Plans\Issue 14 coverage census.md` exist? | re-run it: one doc agent |
-| **`svelte-check` in the automatic checks** — [PR #43](https://github.com/Zenmo/lux2/pull/43) | `gh pr view 43` | if open and green, merge it; if red, fix on its branch |
-| **Smaller shared-code bundle** — [PR #44](https://github.com/Zenmo/lux2/pull/44), 1,450,551 → 53,727 bytes | `gh pr view 44` | same |
-| **`GROUP_ORDER` reversal** | look for a branch `fix/group-order-reversal` | re-run it — **and keep its safety rule**: establish whether that order is display-only or physics-adjacent *before* changing it; "not safe to flip, here is the evidence" is a successful outcome |
+| Four deviation dossiers | **merged** | Auke types one letter per dossier (card A-04) |
+| #3/#7 design note | **merged** | nothing |
+| Track C verification | **merged** | nothing |
+| `svelte-check` as a third CI job — [PR #43](https://github.com/Zenmo/lux2/pull/43) | **merged** | nothing |
+| Shared-code bundle 1,450,551 → 53,727 bytes — [PR #44](https://github.com/Zenmo/lux2/pull/44) | **merged** | nothing |
+| `GROUP_ORDER` reversal — [PR #45](https://github.com/Zenmo/lux2/pull/45) | **merged**, proved display-only first | nothing |
+| **[[Port completeness register]]** | **cancelled** — still the 16-line stub | rebuild it (§3 item 1), ~15 min with one doc agent |
+| **Issue #14 coverage census** | **cancelled** — `Plans\Issue 14 coverage census.md` does not exist | rebuild it (§3 item 1), ~10 min with one doc agent |
+| **A-16 bilingual — [PR #42](https://github.com/Zenmo/lux2/pull/42)** | **open, green on both Java jobs, mergeable, not merged** — its agent was stopped | see the paragraph below |
+
+**PR #42 is the one live decision.** 238 of 238 label rows translated, all 238 Dutch strings byte-identical, NL/EN switch in the header. It was pushed **before** the `svelte-check` job existed, so CI has never type-checked it, and `main` has since moved three merges ahead — one of which ([#45](https://github.com/Zenmo/lux2/pull/45)) touches `ControlPanel.svelte`, so expect a small rebase conflict. The phase-2 thread deliberately did **not** merge it: Auke stopped that work, and merging cancelled work would be overriding him. To finish it: rebase on `origin/main`, run `npm run check` in `frontend\` (baseline 0 errors / 1 warning at `ControlPanel.svelte:21`), push, merge on green. Auke's translation check is a review step afterwards, not a merge gate.
+
+**Left behind in the repo by the stopped work**, harmless but worth knowing: the branch `a16/bilingual` and its worktree under `.claude\worktrees\` still exist. Nothing else is stranded.
 
 ## 3. The list Fable conducts, in the order I would do it
 
 Each line: **what it is · who owns it · what "done" looks like.**
 
 1. **Finish the two measurement notes** ([[Port completeness register]] and the #14 coverage census) — *Fable hires one doc agent each* · done = every line carries `done` / `partial` / `missing` plus a link to the evidence, and the coverage line states a range rather than a false point estimate if the evidence only supports a range. **These two gate the Monday summary**, because the summary quotes them.
-2. **Land the three small code jobs** (#43, #44, GROUP_ORDER) — *Opus sessions, one each, isolated copies* · done = merged with the automatic checks green, or an evidenced "not safe, here is why".
+2. **Decide and finish [PR #42](https://github.com/Zenmo/lux2/pull/42)** (the bilingual interface) — *one Opus session, in an isolated copy* · done = rebased on current `main`, all three CI jobs green, merged — or an explicit decision from Auke to park it. It is the only unfinished piece of code from the weekend. The other three small jobs (#43, #44, #45) are all merged.
 3. **Write the Monday summary** — *Fable writes it personally* · done = it says the four delicate things (§6 of [[Monday debrief - input for Fable]]) and claims nothing bigger than the evidence. This is judgement work; do not delegate it to a builder.
 4. **Implement whatever Auke picks on A-04** — *Opus sessions* · done = the chosen option built and merged, or explicitly logged as "chosen but deferred". Two of the four choices are real code work: the thread-local random stream, and extending the validate-first guard to the slider endpoint.
 5. **File the two upstream issues** on `zero_engine` (dossier iv's recommendation, if Auke picks 1B/2B) — *Fable writes the text, Auke or Fable files them* · done = two issue links in the vault. **Note: that is someone else's repository.** Filing an issue there is outward-facing, so ask Auke before posting.
