@@ -15,11 +15,14 @@ kanban-plugin: board
 - [ ] **A-03 · Batched taste-checks during the marathon** — post-merge, whenever it suits you; reactions become fix tickets, they block nothing.
 - [ ] **A-04 · Sunday: dossier pre-selects + Track K decision point** (~1 h) — pre-mark your preferred options on the 4 deviation dossiers (keep-vs-fix on the current code), and take the Kotlin-middleware decision. **The research is in: [[Kotlin middleware - Track K research]]** — recommendation: *split it* — the KMP typed-DTO contract half is sound (Zenmo already runs the pattern in production in lux-data-portal, 302/394 commits by Erik; 8–16 h AT), the state/service half is Erik's #2 design; **do neither this weekend** (default if you skip: the note goes to Erik Monday).
 - [ ] **A-05 · Monday: weekend debrief with Erik + Ate** — weekend summary + deviation dossiers with your pre-selects; self-merge presented as your decision for their ratification; Ate starts his review of the weekend's new code (a new iteration, its own issue).
+- [ ] **A-16 · Sunday: ask Claude to take all the steps needed to make the interface bilingual, including checking the translation myself** (your words, 25 Jul — noted as your call, not a Claude decision). *State of the seam, measured today: screen 1 puts **39 of 39** visible labels through the word list (`frontend\src\lib\i18n\labels.ts`) with the English column deliberately left empty, and every later screen inherits the same rule. So "bilingual" is: fill one column, add a language switch, re-check the screens — not a rebuild. Your translation check is the last step and needs no coding.*
+
 
 ## Waiting on others
 
 - [ ] **A-06 · Erik's API implementation description** ([#2](https://github.com/Zenmo/lux2/issues/2)) — he writes it and hands it to you; then we react (#8 follows its shape).
 - [ ] **A-07 · Your assigned issues** [#14](https://github.com/Zenmo/lux2/issues/14) · [#12](https://github.com/Zenmo/lux2/issues/12) · [#8](https://github.com/Zenmo/lux2/issues/8) — delegated to the marathon (Tracks G, A/C, and the #2 follow-up); your part is Monday's review of the results.
+
 
 ## Done
 
