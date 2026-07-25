@@ -4,9 +4,9 @@
 
 **What you end up with**: the laptop can clone, build, run and demo LUX v2, edit the vault in Obsidian with the board rendering, and run Claude Code sessions on the backup account.
 
-**Time**: ~45–60 min, of which most is downloading. Nothing here needs machine 1 to be on — everything comes off GitHub.
+**Time**: ~45–60 min on a bare machine, of which most is downloading — much less if the laptop already has most of it. **Start with step 1a: it tells you what is already there, so you install only what is missing.** Nothing here needs machine 1 to be on — everything comes off GitHub.
 
-**Order matters** for steps 1–7. Steps 8–10 are independent of each other.
+**Order matters** for steps 1a–7. Steps 8–10 are independent of each other.
 
 ---
 
@@ -16,46 +16,119 @@
 |---|---|---|
 | Free disk | `Get-PSDrive C` | **~10 GB** (repo 0.7 GB + Gradle cache 0.9 GB + JDK/Node + headroom) |
 | RAM | Task Manager → Performance | An anchor run takes **6 GB heap**. Under 16 GB total: run **one** anchor-gated session at a time, never two. |
-| Admin rights | needed twice (steps 1 and 2) | yes |
+| Admin rights | needed twice (steps 1b and 2) — and only if something is actually missing | yes |
 | Phone/2FA | for the GitHub and Claude logins | yes |
 
 ---
 
-## Step 1 — Install the tools (PowerShell **as administrator**)
+## Step 1a — First: what do you already have?
+
+**Rule: install nothing that is already there.** `winget install` on a package that exists turns into an *upgrade* — which is exactly what you don't want mid-marathon (a Node or JDK bump changes the machine under the running work). Run the inventory, then install only the `MISSING` rows.
+
+1. Windows key → type `powershell` → Enter (a **normal** window, no admin needed).
+2. Type `notepad $HOME\check-lux.ps1` → Enter → **Yes** to create it.
+3. Paste this in, save (Ctrl+S), close Notepad:
+
+```powershell
+$rows = @()
+$cli = @(
+  @{N='Git';         C='git';    A='--version'},
+  @{N='GitHub CLI';  C='gh';     A='--version'},
+  @{N='Node.js';     C='node';   A='-v'},
+  @{N='npm';         C='npm';    A='-v'},
+  @{N='Java (JDK)';  C='java';   A='-version'},
+  @{N='Claude Code'; C='claude'; A='--version'}
+)
+foreach ($t in $cli) {
+  if (Get-Command $t.C -ErrorAction SilentlyContinue) {
+    $v = (& $t.C $t.A 2>&1 | ForEach-Object { $_.ToString() } | Select-Object -First 1)
+    $rows += [pscustomobject]@{ Tool=$t.N; Status='OK'; Detail=$v.Trim() }
+  } else {
+    $rows += [pscustomobject]@{ Tool=$t.N; Status='MISSING'; Detail='not on PATH' }
+  }
+}
+$installed = winget list 2>$null | Out-String
+foreach ($a in @(@{N='Obsidian';Id='Obsidian.Obsidian'}, @{N='Claude (desktop)';Id='Anthropic.Claude'})) {
+  $rows += [pscustomobject]@{ Tool=$a.N; Status=$(if ($installed -match [regex]::Escape($a.Id)) {'OK'} else {'MISSING'}); Detail=$a.Id }
+}
+$rows += [pscustomobject]@{ Tool='Script execution'; Status=$(if ((Get-ExecutionPolicy) -in 'RemoteSigned','Unrestricted','Bypass') {'OK'} else {'FIX'}); Detail=(Get-ExecutionPolicy) }
+$gh = (gh auth status 2>&1 | Out-String)
+$rows += [pscustomobject]@{ Tool='GitHub login'; Status=$(if ($gh -match 'Logged in') {'OK'} else {'MISSING'}); Detail=(($gh -split "`n" | Where-Object {$_ -match 'Logged in|not logged'} | Select-Object -First 1) -replace '\s+',' ').Trim() }
+$rows += [pscustomobject]@{ Tool='Git identity'; Status=$(if (git config --global user.email) {'OK'} else {'MISSING'}); Detail="$(git config --global user.name) <$(git config --global user.email)>" }
+$rows += [pscustomobject]@{ Tool='Repo C:\dev\lux2'; Status=$(if (Test-Path C:\dev\lux2\README.md) {'OK'} else {'MISSING'}); Detail=$(if (Test-Path C:\dev\lux2\.git) { (git -C C:\dev\lux2 log --oneline -1) } else { 'not cloned' }) }
+$fx = 'C:\dev\lux2\spike\fixtures\survey_fixture_businesspark.json'
+if (Test-Path $fx) {
+  $h = (Get-FileHash $fx -Algorithm SHA256).Hash.ToLower()
+  $ok = $h -eq 'c23cfb5ce1109a47991f3f64bab3bcdfd06c4191111efffe2aa2d7978914165e'
+  $rows += [pscustomobject]@{ Tool='Survey fixture'; Status=$(if ($ok) {'OK'} else {'BAD HASH'}); Detail="$((Get-Item $fx).Length) B" }
+} else {
+  $rows += [pscustomobject]@{ Tool='Survey fixture'; Status='MISSING'; Detail='step 5' }
+}
+$rows | Format-Table -AutoSize
+```
+
+4. Run it:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File $HOME\check-lux.ps1
+```
+
+**How to read it** — a table of 13 rows. Machine 1 answers `OK` on all of them; the laptop tells you exactly which steps you still need:
+
+| Row | If `MISSING` / `FIX` | Also note |
+|---|---|---|
+| Git · GitHub CLI · Node.js · npm · Java (JDK) · Claude Code · Obsidian · Claude (desktop) | install it in **step 1b** | `npm` `MISSING` while Node is `OK` = just a stale terminal |
+| Script execution (`FIX`) | do **step 2** | `RemoteSigned`, `Unrestricted` or `Bypass` all count as OK |
+| GitHub login | do **step 3** | shows which account you are logged in as |
+| Git identity | do **step 3** | should read `Auke Hoekstra <auke@aukehoekstra.nl>` |
+| Repo `C:\dev\lux2` | do **step 4** | otherwise shows the newest commit you have |
+| Survey fixture | do **step 5** | `BAD HASH` = redo step 5 in Git Bash |
+
+Re-run this script whenever you want; it changes nothing.
+
+*(Nothing to do with Claude Code: the script only reads. It runs before step 2 because of the `-ExecutionPolicy Bypass` in the command.)*
+
+---
+
+## Step 1b — Install only the `MISSING` ones (PowerShell **as administrator**)
 
 1. Press **Windows key**, type `powershell`.
 2. Right-click **Windows PowerShell** → **Run as administrator** → **Yes**.
-3. Paste these six lines, one at a time, pressing Enter after each. Each ends with `Successfully installed`.
+3. Run only the lines for tools the inventory called `MISSING`, one at a time. Each ends with `Successfully installed`.
 
 ```powershell
-winget install Git.Git
+winget install --exact --id Git.Git --source winget
 ```
 
 ```powershell
-winget install GitHub.cli
+winget install --exact --id GitHub.cli --source winget
 ```
 
 ```powershell
-winget install OpenJS.NodeJS
+winget install --exact --id OpenJS.NodeJS --source winget
 ```
 
 ```powershell
-winget install Microsoft.OpenJDK.25
+winget install --exact --id Microsoft.OpenJDK.25 --source winget
 ```
 
 ```powershell
-winget install Obsidian.Obsidian
+winget install --exact --id Obsidian.Obsidian --source winget
 ```
 
 ```powershell
-winget install Anthropic.Claude
+winget install --exact --id Anthropic.Claude --source winget
 ```
 
-Optional, if you also want Claude Code in a plain terminal (machine 1 has it):
+Optional, only if you also want Claude Code in a plain terminal:
 
 ```powershell
-winget install Anthropic.ClaudeCode
+winget install --exact --id Anthropic.ClaudeCode --source winget
 ```
+
+**winget messages you can ignore.** If a tool is already there, winget will say something along the lines of *"Found an existing package already installed"* and then either upgrade it or report that there is no applicable upgrade — both are harmless, but it is not what you want on a working machine, which is why step 1a comes first. Two more that mean "already fine, leave it": *"No newer package versions are available"*, and a complaint that the **install technology differs** (the tool was installed outside winget — Git installed by GitHub Desktop, Node by an .msi). In all these cases: **stop, don't force it.** The only verdict that counts is the inventory row, and if that says `OK` with a sane version, you are done with that tool.
+
+*Exact wording varies per winget version — unverified on your laptop; the rule "trust the inventory row, not the winget sentence" does not.*
 
 4. **Close this window.** The PATH only updates in *new* terminals — skipping this is the number-one cause of "java is not recognized" in step 6.
 
@@ -293,7 +366,7 @@ The capture session needs AnyLogic **plus a licence**. Machine 1 has AnyLogic Pr
 
 | # | Done when | Check |
 |---|---|---|
-| 1 | Tools installed | `git --version; gh --version; node -v; java -version` all answer |
+| 1 | Tools installed | the step-1a inventory shows no `MISSING` in the first eight rows |
 | 2 | Scripts allowed | `Get-ExecutionPolicy -Scope LocalMachine` → `RemoteSigned` |
 | 3 | GitHub logged in | `gh auth status` → logged in, `repo` scope |
 | 4 | Repo cloned | `C:\dev\lux2\README.md` exists |
@@ -310,6 +383,8 @@ The capture session needs AnyLogic **plus a licence**. Machine 1 has AnyLogic Pr
 
 | Symptom | Cause | Fix |
 |---|---|---|
+| `winget install` fails or refuses | the tool is already installed (possibly outside winget) | check the step-1a row: `OK` → skip it, you need nothing. Never force a reinstall of something that works |
+| `winget` itself not recognized | App Installer missing (rare on Win10/11) | install **App Installer** from the Microsoft Store, or download the tools from their own sites |
 | `'java' is not recognized` | old terminal, stale PATH | close every terminal, open a new one |
 | `npm : cannot be loaded because running scripts is disabled` | step 2 skipped | redo step 2 as administrator |
 | `gh repo clone` → 404 | not logged in, or no access to the Zenmo org | `gh auth status`; if fine, the org has to grant access |
