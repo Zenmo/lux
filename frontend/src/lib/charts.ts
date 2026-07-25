@@ -926,6 +926,13 @@ export const ASSET_FLOW_LABEL: Readonly<Record<string, string>> = {
   dieselGeneratorProductionElectric_kW: 'Elektr. opwek diesel gen.',
   methaneGeneratorProductionElectric_kW: 'Elektr. opwek gas gen.',
   hydrogenFuelCellProductionElectric_kW: 'Elektr. opwek H2 fuelcell',
+  // GERECONSTRUEERD: de twee categorieën die zero_engine@6b95330 (PR #309) aan OL_AssetFlowCategories
+  // toevoegde hebben in de UI-remake NOG GEEN label — lm_assetFlowLabels (UI_Results/AOC.UI_Results.xml
+  // r.27-43) en cm_assetFlowColors (r.45-62) stoppen bij hydrogenFuelCellProductionElectric_kW. Deze twee
+  // NL-teksten zijn dus niet team-authored maar in de stijl van de bestaande labels gereconstrueerd, zodat
+  // de reeks een naam heeft zodra hij verschijnt in plaats van de kale enum-naam.
+  hydrogenForTransport_kW: 'Waterstof voor transport',
+  petroleumFuelForTransport_kW: 'Brandstof voor transport',
 }
 
 // v_electricAssetFlows (UI_Results/AOC.UI_Results.xml r.74-89) — de elektrische stromen; ChartProfielen
