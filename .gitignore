@@ -33,3 +33,9 @@ spike/*
 lux-vault/.obsidian/workspace*
 lux-vault/.obsidian/cache/
 .claude/worktrees/
+
+# Track C formatter: the pinned google-java-format jar (3.6 MB) and the pre/post snapshots the
+# pipeline takes are downloaded/derived, never committed. tools/format_pipeline.py re-fetches the
+# jar from Maven Central and verifies its sha256.
+tools/.cache/
+tools/__pycache__/

@@ -379,6 +379,15 @@ Both are wrapped by `tools/format_pipeline.py`, which also snapshots pre/post fo
 
 **The comment verifier's gate mode does not apply here** and is deliberately not run: it requires token-identical streams before and after, which member reordering breaks by design. `order_check.py` is its counterpart for layout work — same philosophy (total, no whitelist, self-tested), different invariant.
 
+**The price of that, measured on the trial and stated rather than discovered later.** Because reordering breaks token-stream identity, a formatted file also stops matching its `_alp` original under the verifier's **provenance** mode. Re-run after the 10-file trial:
+
+```
+identical           : 118 -> 108
+really different    :   2 ->  12      (the 12 = J_AVGC_data, J_EAFuelVehicle, and the 10 trial files)
+```
+
+Nothing is broken by this — the ownership map already makes the Track A and Track C sets disjoint, and Track A's **gate** mode (a file self-diffed before and after its own edit) is untouched. But after the full run, ~138 files can no longer be diffed against the AnyLogic export by that tool. Two mitigations, neither done yet: (a) source a file's comments **before** formatting it, which A-xor-C exclusivity already enforces; (b) give `order_check.py` a `--provenance` mode — it already compares per-method bodies keyed by name+arity, so it is member-order-insensitive by construction and would be the natural home for the check.
+
 ---
 
 ## 12. Citations
