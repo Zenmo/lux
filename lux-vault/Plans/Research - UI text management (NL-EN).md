@@ -105,6 +105,4 @@ The app shows Dutch or English; every English word lives in one list you edit in
 
 "BCDE" = the recommended path. Nothing typed = nothing extra; today's setup stays.
 
-**Answer:**
-
-*(type letters here — any combination; or move card A-19 on your board)*
+**Answer:** **BCDE** (Auke, 25 Jul 2026, in chat: "I choose BCDE" — execution explicitly approved, no further asks). Execution: **B** and **C** launched 25 Jul as units A-19-B and A-19-C, branched from PR #42's head (main lacks the filled EN column and the switch); their PRs land when #42 merges. **D** queued as its own unit after #42 merges ([[Task board]]). **E** on Monday's debrief agenda (card A-05, issue #2).
