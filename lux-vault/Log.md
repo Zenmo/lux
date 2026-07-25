@@ -2,6 +2,15 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 17:45 — Commit gates live: four instruments that check the commit instead of the open files (A-18)
+
+- **Why**: PR #39 went out red because the commit lacked a file the working tree had — the session's gate measured its desk, GitHub compiled the box. Whose error, spelled out: a **Claude session's** (all 7 split commits are `Auke Hoekstra` + `Co-Authored-By: Claude Fable 5`; repo-wide 146 Auke / 7 Erik / **0 Ate** — Ate wrote issue #10 and is the PR's addressee, he touched no code).
+- **Landed** (measured on `1f8ca9e` and PR #39's two chains): `.githooks\post-commit` — leftover-source warning, ~0.1 s, advisory (git ignores a post-commit exit code); `tools\gate-commit.sh` — compiles the committed tree in a throwaway worktree, **3 s green** on `main`, **6 s red** on `e1cd085` with the same 4 `cannot find symbol` errors CI found; `tools\gate-chain.sh` — compiles after every commit, **stops exactly at `676cc5c` (split 4/7)** on the red chain (9 commits, 10 s) and **8/8 green in 19 s** on the fixed chain; `tools\wait-for-ci.sh` — **GREEN on `f6a6f524`** for PR #39 (compile + fast tests 3 m 11 s, anchors 7 m 22 s). Plus a narrow `.gitattributes` (LF for `*.sh` and `.githooks\*`; **no `* text=auto`**).
+- **Hook behaviour checked three ways**: fires on the incident's shape (two `.java` edited, one committed → names the other); silent on a docs-only commit with a doc left behind; silent on a `.java` commit with only a `.md` left behind.
+- **Side finding**: [PR #39](https://github.com/Zenmo/lux2/pull/39) is now green on both jobs — genuinely ready for Ate.
+- **Running sessions protected as instructed**: post-commit only (never blocks), compile-only gates (no anchors → no 6 GB heap, no RAM-mutex contention), all verification in throwaway `.claude\worktrees\` copies since removed, nothing outside `main` written, and the new rules apply only to units started after 17:45 — nothing in flight restarts.
+
+
 ## 2026-07-25 — C COMPLETE: formatter full run merged (PR #41). Day-1 code work is CLOSED; the exclusive slot is free.
 
 - **138/138 targeted files formatted** (128 changed; the 10 trial files re-processed to zero diff — the pipeline has a fixed point). On merged main: tabs **0** (was 5,924 lines), trailing whitespace **0** (was 2,088), over-100-col **80** (was 1,343 — all unbreakable literals/comments), mixed-indent files **0** (was 104).

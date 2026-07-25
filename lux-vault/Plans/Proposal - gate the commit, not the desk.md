@@ -1,6 +1,6 @@
 # Proposal — gate the commit, not the desk
 
-*Status: **waiting on Auke**. Nothing here is implemented. Written after the first red of the marathon ([PR #39](https://github.com/Zenmo/lux2/pull/39), 25 Jul 15:15–15:36), in answer to Auke's question: "do you expect this will happen more often?"*
+*Status: **IMPLEMENTED 25 Jul 17:45** — Auke's go-ahead was "implement them all, but make sure not to frustrate running sessions". All six landed; what was built and what it measures is in the last section. Written after the first red of the marathon ([PR #39](https://github.com/Zenmo/lux2/pull/39), 25 Jul 15:15–15:36), in answer to Auke's question: "do you expect this will happen more often?"*
 
 ## The incident in four numbers
 
@@ -71,6 +71,26 @@ All timings measured today on this machine (warm Gradle daemon) or read from the
 
 **Counter-argument, stated honestly:** all of this fixes a failure that the existing nets already caught in 92 seconds, with zero damage to `main`. A reasonable reading is "the system worked, change nothing". The case for acting anyway is narrow and specific — the one artifact that goes to a teammate is the one the current process protects least, because the session's own gate and the session's own hand-off are the same step.
 
-## Not implemented
+## Implemented — what was built, and what it measured
 
-Per [[Workflow]] — a proposal is not permission. Nothing in `.github\`, `CLAUDE.md` or [[Workflow]] has been changed. On a go-ahead the steps become cards on the [[Task board]].
+Go-ahead 25 Jul ~17:40, with one condition: **do not frustrate the running sessions** (phase-2 orchestrator, Track C wrapping up). How that condition was honoured is the last table.
+
+| Cure | Landed as | Red/green proof, measured 25 Jul |
+|---|---|---|
+| **C1** leftover warning | `C:\dev\lux2\.githooks\post-commit` + `git config core.hooksPath` (local, not committed — each clone opts in) | **Fires** on the incident's shape: two tracked `.java` edited, one committed → names the other. **Silent** on a docs-only commit with another doc left behind, and on a `.java` commit with only a `.md` left behind. Cost ~0.1 s; git ignores a post-commit exit code, so it cannot block anything |
+| **C2** gate the commit | `C:\dev\lux2\tools\gate-commit.sh` | **RED on `e1cd085` in 6 s**, reproducing all four `cannot find symbol` errors CI found. **GREEN on `main` (`1f8ca9e`) in 3 s** |
+| **C3** gate every commit | `C:\dev\lux2\tools\gate-chain.sh` | **RED on the original chain: stops exactly at `676cc5c` (split 4/7)**, 9 commits in 10 s — the tool names the breaking commit by itself. **GREEN 8/8 in 19 s** on the fixed chain |
+| **C4/C5** done = green on the pushed head | `C:\dev\lux2\tools\wait-for-ci.sh` + the rule in [[Workflow]] | Run against PR #39: **GREEN on `f6a6f5247c6cc28e3b7933226d2ca213f9eaec79`** — compile + fast tests **3 m 11 s**, anchors **7 m 22 s**. (Side finding: PR #39 is now genuinely green and ready for Ate) |
+| **C6** numbers name their commit | Rule in [[Workflow]]; `wait-for-ci.sh` prints the sha it verified, so the sentence writes itself | This note and this table follow it |
+
+Also landed: `C:\dev\lux2\.gitattributes` — `*.sh` and `.githooks\*` pinned to LF, because `core.autocrlf` is `true` here and a CRLF script dies with `/bin/sh^M: bad interpreter`. Deliberately narrow: **no `* text=auto`**, which would renormalize the whole tree under running sessions' feet.
+
+**How the running sessions were kept out of it** — the condition Auke set:
+
+| Risk | What was done instead |
+|---|---|
+| A hook that blocks or breaks other sessions' commits | Only a **post-commit** hook, whose exit code git ignores by construction. No `pre-commit`, no `pre-push`. Tested from a throwaway worktree, never from a session's worktree |
+| Line-ending churn across the tree | `.gitattributes` limited to two patterns matching **only files that did not exist before**; zero existing files renormalized |
+| Build contention (RAM mutex: 6 GB heap, ≤2 anchor-gated sessions) | Every gate is **compile-only** — no tests, no anchors. Measured 3–19 s. Verification ran in throwaway worktrees under `.claude\worktrees\` (gitignored), all removed afterwards |
+| Touching branches or worktrees in use | Nothing outside `main` was written. PR #39's branch, the `a16-bilingual` worktree and the G4-5 worktree were read only. `gate-chain` rebases a **detached copy**, never the branch |
+| Rules invalidating work in flight | [[Workflow]] states the rules apply to units started after 25 Jul 17:45; nothing in flight restarts or is re-gated |

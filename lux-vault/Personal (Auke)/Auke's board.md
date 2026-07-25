@@ -6,8 +6,6 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
-- [ ] **A-18 · Go or veto: tighten how a commit is checked before it leaves** — proposal in [[Proposal - gate the commit, not the desk]]. *Why it exists: today's only red ([PR #39](https://github.com/Zenmo/lux2/pull/39), the one handed to Ate) was checked against the session's working files and shipped as a commit that was missing one of them. CI said so 92 seconds later; `main` was never touched. Six candidate cures are priced with measured numbers; my recommendation is the cheap three (leftover-file warning ~0.1 s, a green check before a teammate-facing PR is called done ~3–6 min once, and every reported number naming the commit it came from — 0 s). Nothing implemented; a veto costs nothing, since the existing nets did catch it.*
-
 
 ## Do
 
@@ -31,6 +29,7 @@ kanban-plugin: board
 
 ## Done
 
+- [x] **A-18 · Tighten how a commit is checked before it leaves — you said "implement them all", done 25 Jul 17:45.** All six cures live, each red/green proved: `tools\gate-commit.sh` (**3 s** green on `main`, **6 s** red on the broken commit, same 4 errors CI found), `tools\gate-chain.sh` (**names the breaking commit itself**: 4/7, 9 commits in 10 s; 8/8 green in 19 s on the fixed chain), `tools\wait-for-ci.sh` (PR #39 **green on `f6a6f524`**: compile 3 m 11 s, anchors 7 m 22 s), `.githooks\post-commit` (leftover warning, ~0.1 s, cannot block a commit), plus the "done means green" and "every number names its sha" rules in [[Workflow]]. Running sessions untouched as you asked — compile-only gates, throwaway worktrees, nothing outside `main` written, rules apply only to units started after 17:45. Whose error it was, on the record: a **Claude session's** (0 of 153 commits in this repo are Ate's). Detail: [[Proposal - gate the commit, not the desk]]. **Side finding: PR #39 is now green on both jobs — ready for Ate.**
 - [x] **A-08 · UNDERSTOOD — GO. Saturday 25 July, 11:30.** Your words, acknowledged: it is weekend, the team is gone, we are off to the races; **no waiting on anyone until we present the results Monday.** The heads-up is cancelled; the marathon is running: Phase 0 fixes landed, BP anchors re-confirmed exact at GO, first executor sessions launched. Everything lands as reviewable PRs for Monday.
 - [x] **A-09 · Parity sign-off closed and buried** (25 Jul) — L9.2 formally signed off by you, Ate concurring on first look; recorded in [[Decision archive]]; his deeper review = new iteration on the weekend's new code, its own issue.
 - [x] **A-10 · Two assumed readings confirmed** (25 Jul, ticked by you) — Q3: sessions self-merge, you merge nothing; Q8: formatter targets AnyLogic-derived ported code only. Both stand.

@@ -20,6 +20,8 @@
 
 ## Done today (marathon day 1)
 
+- **Commit gates live (A-18, 17:45)** — four instruments so a session proves the *commit* instead of its open files, after PR #39 shipped a commit that was missing a file the working tree had. `tools\gate-commit.sh` (3 s green / 6 s red), `tools\gate-chain.sh` (names the breaking commit: 4/7), `tools\wait-for-ci.sh` (green on the pushed head before a teammate is told), `.githooks\post-commit` (leftover warning, advisory). Rules in [[Workflow]]; reasoning and costs in [[Proposal - gate the commit, not the desk]].
+
 - **Order-dependence fixed at the source (Auke's call, 25 Jul): the engine RNG restarts at every model load.** The compat `Agent`'s one process-wide `Random(20240101L)` is reset in `HeadlessLoader.loadAndBuild()`, so the same model gives the same numbers whatever ran before it — BUSINESSPARK built *after* a WOONWIJK load now returns the anchor 47786.55129723124 instead of 47954.4487810076. One-word rollback (`Agent.RESET_RNG_PER_MODEL_LOAD = false`), proven by a new gate test that builds three models in one JVM, and red-proofed. See [[Log]]. **Still for the Monday dossier**: draws made *after* a load (slider effects) and cross-thread sharing — the reset does not cover those.
 - **Regression net live** — PR #15 (11 tests, 4 bit-exact anchors, red-proofs) + PR #16 (`--anchors-only`).
 - **G4-① main shell MERGED** — PR #17, CI green; 39/39 labels through the i18n table.
