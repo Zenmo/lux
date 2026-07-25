@@ -2,6 +2,14 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — A-19 C delivered: KEY mode on the switch + 35 self-annotating screenshots (PR #53, waits on #42)
+
+- **What**: Auke's "BCDE" letter C built as [PR #53](https://github.com/Zenmo/lux2/pull/53) (open by design, base = PR #42's branch, commit `3dc797f`): the language switch gains a third position **NL · EN · KEY** — in KEY mode every word-list text shows its row name, so a picture of the screen tells which button belongs to which worksheet row. 3 files, +35/−9 lines (6 functional), frontend-only; plus **35 screenshots** of the whole app in KEY mode, both datasets, into `lux-vault\assets\ui-keys\` (25.1 MB, outside git) — described in [[UI key screenshots]].
+- **How checked**: svelte-check on the *committed* tree in a throwaway worktree: 163 files, **0 errors** (1 pre-existing warning elsewhere), 17.0 s; CI green on the pushed head `3dc797f` (compile 2 m 52 s, anchors bit-exact 7 m 13 s); KEY position verified live (`aria-pressed`, `localStorage`, `document.documentElement.lang` stays `nl`); selected state is check mark + ring + bold — never colour alone.
+- **Capture path**: the browser pane again refused to composite (same 5 s timeout as the GUI tour) — the pass fell back to **headless Playwright driving installed Chrome**, which removes the "pane must be visible" dependency for good. Deviation, named: vite ran via Bash on port 5176 because the preview tool structurally serves the primary checkout, not the branch under test; server stopped, ports verified clear.
+- **Honest gap**: 5 chart rows render on no screen on this branch (`MAX_CHART_SLOTS = 6` drops the tail) — recapture after #42 merges.
+- **Board**: A-19 C row → delivered-pending-#42; both A-19 worktrees removed; branches live on origin under their open PRs.
+
 ## 2026-07-26 — A-19 B delivered: the translation loop is machine-checked (PR #50, waits on #42)
 
 - **What**: Auke's "BCDE" letter B built as [PR #50](https://github.com/Zenmo/lux2/pull/50) (open by design, base = PR #42's branch `a16/bilingual`, commit `1a3da35`): a generator that rebuilds the worksheet + TRANSLATIONS.md mirror from `labels.ts`, a validating importer (placeholder/edge-space/newline/ellipsis/double-space/NBSP checks, en=nl warns), a frozen-Dutch hash manifest (238 sha256s — an import can never change a Dutch text unnoticed), a key-parity check, and CI job `ui-strings` running all of it. 9 files, 1,442 lines, **0 lines under `frontend/src` changed**.
