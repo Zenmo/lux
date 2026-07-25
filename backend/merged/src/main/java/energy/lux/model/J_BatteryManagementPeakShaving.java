@@ -19,6 +19,12 @@ import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
     creatorVisibility = Visibility.NONE)
 public class J_BatteryManagementPeakShaving implements I_BatteryManagement {
 
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
+
   private GridConnection gc;
   private J_TimeParameters timeParameters;
   private Agent target = gc;
@@ -29,12 +35,6 @@ public class J_BatteryManagementPeakShaving implements I_BatteryManagement {
   // If there are no other influences such as vehicles or production the battery will aim
   // for this SOC_fr
   private double feedbackGain_fr = 1.5;
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 
   // This parameter determines how strongly to aim for the SOC setpoint
 
@@ -138,6 +138,16 @@ public class J_BatteryManagementPeakShaving implements I_BatteryManagement {
     }
   }
 
+  // Get parentagent
+  public Agent getParentAgent() {
+    return this.gc;
+  }
+
+  // Store and reset states
+  public void storeStatesAndReset() {
+    // Nothing to store and reset
+  }
+
   // TODO: Make an interface with at least these 3 functions and make the agents implement it.
   private double getDeliveryCapacity_kW() {
     switch (targetType) {
@@ -152,16 +162,6 @@ public class J_BatteryManagementPeakShaving implements I_BatteryManagement {
             "Was not able to find the delivery capacity of the target of the battery in GridConnection: "
                 + gc.p_gridConnectionID);
     }
-  }
-
-  // Get parentagent
-  public Agent getParentAgent() {
-    return this.gc;
-  }
-
-  // Store and reset states
-  public void storeStatesAndReset() {
-    // Nothing to store and reset
   }
 
   private double getFeedinCapacity_kW() {

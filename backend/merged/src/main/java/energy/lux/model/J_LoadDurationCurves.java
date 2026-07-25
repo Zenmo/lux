@@ -11,6 +11,13 @@ import java.util.*;
 
 /** J_LoadDurationCurves */
 public class J_LoadDurationCurves implements Serializable {
+
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
+
   private boolean firstRun = true;
 
   public int arraySize;
@@ -42,12 +49,6 @@ public class J_LoadDurationCurves implements Serializable {
   // = new DataSet(roundToInt(arraySize/7.0*2)+100);
 
   public DataSet ds_previousLoadDurationCurveTotal_kW;
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 
   /** Default constructor */
   public J_LoadDurationCurves() {}

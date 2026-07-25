@@ -20,83 +20,23 @@ import java.util.*;
 public interface I_EnergyManagement extends I_StoreStatesAndReset {
 
   // Must be implemented by the class (the class should contain these Lists and Map!!)
-  public List<Class<? extends I_AssetManagement>>
-      getInternalAssetManagements(); // Inherent asset management that the EMS handles itself
+  public List<Class<? extends I_AssetManagement>> getInternalAssetManagements();
 
-  public List<Class<? extends I_AssetManagement>>
-      getSupportedExternalAssetManagements(); // Supported submanagements that can support the EMS
+  // Inherent asset management that the EMS handles itself
+
+  public List<Class<? extends I_AssetManagement>> getSupportedExternalAssetManagements();
+
+  // Supported submanagements that can support the EMS
 
   // code
 
   public Map<Class<? extends I_AssetManagement>, I_AssetManagement>
-      getActiveExternalAssetManagements(); // Submanagements that actively support the EMS code
+      getActiveExternalAssetManagements();
+
+  // Submanagements that actively support the EMS code
 
   // Manage EMS (Called by GC)
   public void manageFlexAssets(J_TimeVariables timeVariables);
-
-  // Set sub managements
-  default void setExternalAssetManagement(I_AssetManagement assetManagementInstance) {
-
-    if (assetManagementInstance == null) {
-      throw new RuntimeException(
-          "Can't call setExternalAssetManagement() with input 'null'. -> If you are trying to remove something, use removeExternalAssetManagement() instead.");
-    }
-
-    // Get the assetmanagement class
-    Class<?> assetManagementClass = assetManagementInstance.getClass();
-
-    // Check if setAssetManagement is actually supported by this EnergyManagement class
-    if (getSupportedExternalAssetManagements().stream()
-        .noneMatch(supported -> supported.isAssignableFrom(assetManagementClass))) {
-      throw new RuntimeException(
-          "Trying to set an unsupported sub asset management type for an EMS.");
-    }
-
-    // Set assetManagementInstance as value of the assetManagementInterfaceType key.
-    getActiveExternalAssetManagements()
-        .put(assetManagementInstance.getAssetManagementInterfaceType(), assetManagementInstance);
-
-    // Recheck configuration
-    setChecked(false);
-  }
-
-  default void removeExternalAssetManagement(
-      Class<? extends I_AssetManagement> assetManagementType) {
-    if (assetManagementType.cast(getActiveExternalAssetManagements().get(assetManagementType))
-        != null) {
-      getActiveExternalAssetManagements().remove(assetManagementType);
-
-      // Recheck configuration
-      setChecked(false);
-    }
-  }
-
-  // Get assetManagements (return null if not present)
-  default <T extends I_AssetManagement> T getExternalAssetManagement(
-      Class<T>
-          assetManagementType) { // Inputs can be I_HeatingManagement, I_ChargingManagement, etc.
-    // Check if getAssetManagement is actually supported by this EnergyManagement class if not ->
-    // return null automatically.
-    if (getSupportedExternalAssetManagements().stream()
-        .noneMatch(supported -> assetManagementType.isAssignableFrom(supported))) {
-      return null;
-    }
-    return assetManagementType.cast(getActiveExternalAssetManagements().get(assetManagementType));
-  }
-
-  // Check of certain AssetManagement is present in the EMS (Inherent or through external
-  // management)
-  default <T> boolean isAssetManagementActive(Class<T> assetManagementType) {
-    return getInternalAssetManagements().contains(assetManagementType)
-        || getActiveExternalAssetManagements().get(assetManagementType) != null;
-  }
-
-  // Check of certain Assets can potentially be managed by the EMS (Internal or through potentially
-  // externalmanagement)
-  default <T> boolean isAssetManagementSupported(Class<T> assetManagementType) {
-    return getInternalAssetManagements().contains(assetManagementType)
-        || getSupportedExternalAssetManagements().contains(assetManagementType);
-  }
 
   //// Checks
   // Check configuration: Should be called whenever a management or asset has been
@@ -198,9 +138,9 @@ public interface I_EnergyManagement extends I_StoreStatesAndReset {
   public void checkConfigurationEMSSpecific(List<J_EAFlex> flexAssetsGCList);
 
   // Boolean setting
-  public void setChecked(
-      boolean
-          checked); // Set boolean to false so class doesn't check itself at start of next timestep.
+  public void setChecked(boolean checked);
+
+  // Set boolean to false so class doesn't check itself at start of next timestep.
 
   //// Specific Management calls
   // Specific management activation
@@ -212,4 +152,68 @@ public interface I_EnergyManagement extends I_StoreStatesAndReset {
   public OL_GridConnectionHeatingType getCurrentHeatingType();
 
   public OL_ChargingAttitude getCurrentChargingType();
+
+  // Set sub managements
+  default void setExternalAssetManagement(I_AssetManagement assetManagementInstance) {
+
+    if (assetManagementInstance == null) {
+      throw new RuntimeException(
+          "Can't call setExternalAssetManagement() with input 'null'. -> If you are trying to remove something, use removeExternalAssetManagement() instead.");
+    }
+
+    // Get the assetmanagement class
+    Class<?> assetManagementClass = assetManagementInstance.getClass();
+
+    // Check if setAssetManagement is actually supported by this EnergyManagement class
+    if (getSupportedExternalAssetManagements().stream()
+        .noneMatch(supported -> supported.isAssignableFrom(assetManagementClass))) {
+      throw new RuntimeException(
+          "Trying to set an unsupported sub asset management type for an EMS.");
+    }
+
+    // Set assetManagementInstance as value of the assetManagementInterfaceType key.
+    getActiveExternalAssetManagements()
+        .put(assetManagementInstance.getAssetManagementInterfaceType(), assetManagementInstance);
+
+    // Recheck configuration
+    setChecked(false);
+  }
+
+  default void removeExternalAssetManagement(
+      Class<? extends I_AssetManagement> assetManagementType) {
+    if (assetManagementType.cast(getActiveExternalAssetManagements().get(assetManagementType))
+        != null) {
+      getActiveExternalAssetManagements().remove(assetManagementType);
+
+      // Recheck configuration
+      setChecked(false);
+    }
+  }
+
+  // Get assetManagements (return null if not present)
+  default <T extends I_AssetManagement> T getExternalAssetManagement(
+      Class<T>
+          assetManagementType) { // Inputs can be I_HeatingManagement, I_ChargingManagement, etc.
+    // Check if getAssetManagement is actually supported by this EnergyManagement class if not ->
+    // return null automatically.
+    if (getSupportedExternalAssetManagements().stream()
+        .noneMatch(supported -> assetManagementType.isAssignableFrom(supported))) {
+      return null;
+    }
+    return assetManagementType.cast(getActiveExternalAssetManagements().get(assetManagementType));
+  }
+
+  // Check of certain AssetManagement is present in the EMS (Inherent or through external
+  // management)
+  default <T> boolean isAssetManagementActive(Class<T> assetManagementType) {
+    return getInternalAssetManagements().contains(assetManagementType)
+        || getActiveExternalAssetManagements().get(assetManagementType) != null;
+  }
+
+  // Check of certain Assets can potentially be managed by the EMS (Internal or through potentially
+  // externalmanagement)
+  default <T> boolean isAssetManagementSupported(Class<T> assetManagementType) {
+    return getInternalAssetManagements().contains(assetManagementType)
+        || getSupportedExternalAssetManagements().contains(assetManagementType);
+  }
 }

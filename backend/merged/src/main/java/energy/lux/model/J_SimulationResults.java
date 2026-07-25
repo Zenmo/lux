@@ -12,6 +12,12 @@ import java.util.*;
 /** J_SimulationResults */
 public class J_SimulationResults implements Serializable {
 
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
+
   public double HSMSPeakLoadElectricity_kW;
   public double MSLSPeakLoadElectricity_kW;
   public double cumulativeCapacityHS;
@@ -51,12 +57,6 @@ public class J_SimulationResults implements Serializable {
   public double TotalEnergyProduced_MWh;
   public double TotalEnergyCurtailed_MWh;
   public double shareElectricvehiclesInHouseholds;
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 
   /** Default constructor */
   public J_SimulationResults() {}

@@ -15,6 +15,13 @@ import java.util.EnumSet;
 // import java.util.EnumMap;
 @JsonIgnoreType
 public class J_DataSetMap<E extends Enum<E>> implements Serializable {
+
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
+
   private DataSet[] datasetArray;
   // = new DataSet[OL_EnergyCarriers.values().length]; // Use array with size of
   // all possible energyCarriers; more than strictly needed but memory footprint
@@ -22,12 +29,6 @@ public class J_DataSetMap<E extends Enum<E>> implements Serializable {
   // private EnumSet<OL_EnergyCarriers> enumSet = EnumSet.noneOf(OL_EnergyCarriers.class);
   private final EnumSet<E> enumSet;
   private final Class<E> enumClass;
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 
   /** Default constructor */
   public J_DataSetMap(Class<E> enumClass) {

@@ -282,20 +282,6 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
         + getLeaveTime_h();
   }
 
-  protected void setV2GActive(
-      boolean activateV2G) { // Should only be called by the chargingManagement class or
-    // J_EAChargingSession during initialization itself. (No such thing as
-    // friend class in java, so only can put on protected).
-    this.V2GActive = activateV2G;
-    if ((!this.overrideV2GCapability
-            || (this.overrideV2GCapability && this.V2GCapabilityProbablityOverride > 0))
-        && activateV2G) {
-      this.assetFlowCategory = OL_AssetFlowCategories.V2GPower_kW;
-    } else {
-      this.assetFlowCategory = OL_AssetFlowCategories.evChargingPower_kW;
-    }
-  }
-
   // Get current ChargingRequest (interface) information
   public double getLeaveTime_h() {
     return this.currentChargingSessionData.getLeaveTime_h();
@@ -348,6 +334,20 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
     if (this.currentChargingSessionData != null
         && this.currentChargingSessionData.getStartTime_h() == t_h) {
       chargePointRegistration.registerChargingRequest(this);
+    }
+  }
+
+  protected void setV2GActive(
+      boolean activateV2G) { // Should only be called by the chargingManagement class or
+    // J_EAChargingSession during initialization itself. (No such thing as
+    // friend class in java, so only can put on protected).
+    this.V2GActive = activateV2G;
+    if ((!this.overrideV2GCapability
+            || (this.overrideV2GCapability && this.V2GCapabilityProbablityOverride > 0))
+        && activateV2G) {
+      this.assetFlowCategory = OL_AssetFlowCategories.V2GPower_kW;
+    } else {
+      this.assetFlowCategory = OL_AssetFlowCategories.evChargingPower_kW;
     }
   }
 }

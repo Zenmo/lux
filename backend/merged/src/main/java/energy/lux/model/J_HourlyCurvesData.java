@@ -12,6 +12,12 @@ import java.util.*;
 /** J_HourlyCurvesData */
 public class J_HourlyCurvesData implements Serializable {
 
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
+
   public double checkSumHourlyElectricityImport_MWh;
   public double checkSumHourlyElectricityExport_MWh;
   public Map<Integer, Double> SystemHourlyElectricityImport_MWh =
@@ -24,12 +30,6 @@ public class J_HourlyCurvesData implements Serializable {
       new LinkedHashMap<Integer, Double>();
   public Map<Integer, Double> totalBatteryHourlyChargingProfile_kWh =
       new LinkedHashMap<Integer, Double>();
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 
   /** Default constructor */
   public J_HourlyCurvesData() {}

@@ -14,6 +14,12 @@ import java.io.*;
 @JsonIgnoreType
 public class ZeroTimeSeries implements Serializable {
 
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
+
   private double[] timeSeries;
   private double duration_h;
   private double signalResolution_h = 0.25;
@@ -25,12 +31,6 @@ public class ZeroTimeSeries implements Serializable {
 
   private int numStepsAdded = 0;
   private int numStepsAddedThisEntry = 0;
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 
   // Used when signal resolution is different from the timestep
 

@@ -18,13 +18,13 @@ import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
     creatorVisibility = Visibility.NONE)
 public class J_AggregatorBatteryManagementOff implements I_AggregatorBatteryManagement {
 
-  EnergyCoop energyCoop;
-
   /**
    * This number is here for model snapshot storing purpose<br>
    * It needs to be changed when this class gets changed
    */
   private static final long serialVersionUID = 1L;
+
+  EnergyCoop energyCoop;
 
   /** Default constructor */
   public J_AggregatorBatteryManagementOff() {}
