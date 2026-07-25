@@ -2,6 +2,12 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 — Chat tone rules sharpened in the agreement
+
+- **What**: on Auke's instruction ("put this in claude.md"), the **In chat, tone** paragraph in [[Workflow]] became five explicit rules: no opening compliment, no closing question to drive engagement, facts before opinions, no narrative pushing (objective and nuanced — including the counter-evidence), minimise sycophancy.
+- **Where it landed**: `lux-vault\Workflow.md`, section *Style* — not in `CLAUDE.md` itself, which is only the four-line loading hook for this note (that split is stated at the bottom of [[Workflow]]). Effect is identical: `Workflow.md` is loaded into every session via `CLAUDE.md`.
+- **How checked**: three of the five rules were already there in one sentence; the two additions are "no narrative pushing" and "minimise sycophancy" as separate rules. No code touched.
+
 ## 2026-07-25 — Plan v2: new-GUI integration made explicit; critical-path audit added to rounds 2–3
 
 - **What**: on Auke's correction that the UI-remake is *new AnyLogic code never ported* (superseding the old GUI the port derives from), the marathon plan was rewritten: Track G is now an explicit 6-stage pipeline (G0 engine-claim verification → G1 delta maps → G2 remake specs → G3 backend delta port → G4 frontend per screen → G5 per-screen verification), running in parallel with all other tracks from minute one, with only G0 (¼ h) as a serial gate.
