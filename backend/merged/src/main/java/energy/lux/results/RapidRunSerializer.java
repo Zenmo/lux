@@ -1236,6 +1236,23 @@ public final class RapidRunSerializer {
         putD(m, "individualSelfConsumption_fr", em.v_individualSelfConsumption_fr);
         putD(m, "collectiveSelfConsumption_fr", em.v_collectiveSelfConsumption_fr);
         putD(m, "individualSelfSufficiency_fr", em.v_individualSelfSufficiency_fr);
+        // --- G3-U0: the MODEL-SCOPE self-sufficiency/self-consumption pair. APPENDED at the end; no existing
+        // key is moved, renamed or removed. These are the two numbers the engine itself prints
+        // (EnergyModel:1289 "Energy selfconsumption" and EnergyModel:1300 "Energy selfsufficiency (via import
+        // calc)") and they are what the AnyLogic KPI card "Zelfvoorzienendheid" showed
+        // (zero_results_UI ChartKPISummary/Functions.java f_setKPIs r.42:
+        //     KPIselfsufficiency_pct = getTotalEnergySelfConsumed_MWh() / getTotalEnergyConsumed_MWh() * 100).
+        // UI TAIL STRIPPED AND DECLARED: r.44-83 of that function (DecimalFormat("0.0"), the MWh->GWh switch,
+        // every t_*.setText, the previous-run arrows/colours) is presentation and stays frontend-side; only the
+        // ratio is served here, RAW (serializer convention).
+        // Definition note: the chart divides the J_RapidRunData getter max(0, consumed - import) by consumed,
+        // while v_modelSelfSufficiency_fr divides consumed - (import + max(0, -deltaStored)) by consumed
+        // (EnergyModel:1277/1297). The two differ ONLY by the max(0, -deltaStored) term and are bit-identical
+        // whenever stored energy did not decrease. MEASURED 2026-07-25 on BUSINESSPARK "Huidige situatie":
+        // both 0.303996178929886 (deltaStored = +0.1458 MWh, so the term is 0).
+        putD(m, "totalEnergySelfConsumed_MWh", em.v_totalEnergySelfConsumed_MWh);
+        putD(m, "modelSelfConsumption_fr", em.v_modelSelfConsumption_fr);
+        putD(m, "modelSelfSufficiency_fr", em.v_modelSelfSufficiency_fr);
         return m;
     }
 

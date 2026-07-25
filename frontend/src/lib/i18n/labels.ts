@@ -84,6 +84,9 @@ export const LABELS = {
   'results.kpi.export': { nl: 'Export', en: '' },
   'results.kpi.selfConsumption': { nl: 'Zelfconsumptie', en: '' },
   'results.kpi.selfSufficiency': { nl: 'Zelfvoorziening', en: '' },
+  /** G3-U0: this tile is all-carrier (ChartKPISummary f_setKPIs r.42) while Productie/Verbruik above it are
+   *  electricity-only — the scope difference is stated on the tile until the Verbruik dossier's A-D choice lands. */
+  'results.kpi.selfSufficiencyContext': { nl: 'over alle energiedragers', en: '' },
   'results.kpi.balanceClosure': { nl: 'Balanssluiting', en: '' },
   'results.kpi.balanceClosureContext': { nl: 'import + productie − (export + verbruik + Δopslag)', en: '' },
 
