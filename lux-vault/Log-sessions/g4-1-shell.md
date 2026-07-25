@@ -62,6 +62,19 @@ check and the map click were driven at DOM/maplibre level after the pane's input
   existing LUX fonts (HOLONline / HOLONblock) already in `frontend\src\lux\fonts\`.
 - Mode icons are inline SVG (lightning / euro / leaf), not the remake's PNGs.
 
+**Cross-check against [[REMAKE_SPEC - UI_Results header + charts]] §10** (the G2 spec landed on main while
+this screen was being built; rebased onto it before merging):
+
+| Criterion | Status |
+|---|---|
+| 1 — 1–3 mode buttons, order Energie → Financieel → Duurzaamheid, button iff list non-empty | met (`activeModes()`) |
+| 2 — ≤6 chart buttons per mode, `map_chartTypeToName` labels, settings ADD-ORDER, Profielen first in Energie | met; **wrong-mode chart drops with the original's message instead of erroring at init** (a throw would blank the page) |
+| 3 — init on Energie + Profielen, selected/disabled styling | selection + init met; styling uses LUX tokens (accent fill + check mark + ring) instead of the remake's white-fill/black-text literals, per this session's LUX-token + no-color-alone constraint |
+| 4 — header sentence + ≤40-char object text | met |
+| 5, 6 — Netbelasting/Profielen 12×24 heatmaps | not in this unit |
+| 7 — `enablePublicVersion` / live-plots-only | not in this unit |
+| 8 — KPI summary as tile dashboard without a mode home | met as the always-on KPI strip |
+
 **Coverage vs the remake header (#14 style):** present = 3-mode header, 6-slot chart pool with per-mode
 re-labelling, add-order rules, PROFILES-first, trim-to-6 with trace, header sentence + selected-object rules,
 CustomButton states, large single-chart area, KPI tiles, page indicator. Absent = mode-button PNG icons,
