@@ -17,8 +17,34 @@ files. Census backlog at launch: **EnergyModel 12, GridConnection 4**. Sources:
 | `comment_verifier.py --self-test` | 7 cases, **0 failures** |
 | `backend\gradlew.bat :merged:test` | **12 tests, 0 failures**, BUILD SUCCESSFUL 2m 49s |
 | code tokens changed | **0** |
+| `comment_census.py --attribute`, **restorable** total (all 17 agents) | 2 → **1** |
+| `--attribute` `onPorted`, EnergyModel / GridConnection | 1 → **0** / 0 → **0** |
 
 The two numbers that do not go to zero are the finding, and the rest of this note is about them.
+
+## Independently confirmed by Track A-2's attribution census
+
+Track A-2 (PR #36, [[track-a2]]) added `--attribute` to the census: it splits MISS into *comments lost
+from a ported function* (restorable, Track A work) and *comments belonging to a function with no lux2
+twin* (register work). Run against these two agents it reproduces this session's hand-computed finding
+exactly, and collapses the whole five-agent backlog from 118 to **2 restorable**:
+
+```
+                        MISS  onPorted  onAbsentFn | functions with no lux2 twin
+before   EnergyModel      12         1          11 | f_initializeEngineAfterLoad, f_initializeTimeDates
+               restorable, in f_performEnergyBalanceCheck: 1
+         GridConnection    4         0           4 | f_getFlexAssetForecast, f_getFlexAssetForecast_Electricity
+         restorable (comment abridgement in a ported function) : 2
+
+after    EnergyModel      11         0          11 | (same)
+         GridConnection    4         0           4 | (same)
+         restorable (comment abridgement in a ported function) : 1
+```
+
+**The one remaining restorable comment in the whole repo is not in these two files.** It is
+`UI_EnergyAsset`, `AdditionalClassCode.java:1` — a commented-out `@Override public String toString()`
+block. Named here and left alone, as scoped. (`UI_EnergyAsset` is a 4%-tok% stub, so it is a thin
+candidate even where it sits.)
 
 ## The premise held for 1 of the 16, and that is the finding
 
@@ -98,11 +124,21 @@ three functions they lost. A file can be over 100% and still be missing a functi
 **Per-function granularity is what separates the two cases**, and it is what this session had to compute
 by hand. Suggested — not done, out of scope — as a `--by-function` column on the census.
 
+## Counts for the Port completeness register to cite
+
+| agent | comments on absent functions | the absent functions |
+|---|---|---|
+| EnergyModel | **11** | `f_initializeEngineAfterLoad` (7), `f_initializeTimeDates` (4) |
+| GridConnection | **4** | `f_getFlexAssetForecast`, `f_getFlexAssetForecast_Electricity` (4) |
+| **total, these two agents** | **15** | 4 functions, 0 grep hits anywhere in the repo |
+
 ## Status
 
 - Phase 3: **closed.** 17 comments restored, 2 files, 0 code tokens changed, 12 tests green.
 - Remaining census MISS on these two agents — EnergyModel 11, GridConnection 4 — is **reclassified as
   port-completeness work** and entered in [[Port completeness register]]. It should not be re-raised as
-  comment work.
+  comment work. `--attribute` `onPorted` is **0** for both, which is the machine-checkable form of that.
+- The last restorable comment repo-wide sits in `UI_EnergyAsset` (`AdditionalClassCode.java:1`) —
+  not this session's scope.
 - Untouched, as scoped: everything phase 2 owns (EnergyCoop, GCNeighborhood, ConnectionOwner,
   `J_AVGC_data`) — phase 2 had not logged `track-a2.md` when this session ran.
