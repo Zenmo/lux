@@ -47,7 +47,8 @@ Committing **and merging** are a standing mandate here, never something to ask A
 
 - **A commit is the default end of a unit of work.** Finish something, commit it yourself, right away. With parallel sessions this is not hygiene but a safety requirement: prompt commits and merges are how other sessions see the way is clear. **Never let a commit or merge hang** — that is how traffic jams start that jeopardize the code and the session.
 - **Merge and clean up belong to the work.** A session is finished when its branch is merged, deleted, and any worktree removed — not before.
-- **Surgical: only what you wrote this session, files by name** (`git add path/name`) — never `git add -A`.
+- **Surgical for code: only what you wrote this session, files by name** (`git add path/name`) — never `git add -A`.
+- **The vault is a working document — commit it freely, Auke's edits included** (Auke, 25 Jul). Both of us change vault notes at liberty; Claude commits any vault change (his own, Auke's renames, theme, config) without asking. The contrast: *public-facing* artifacts (like the p2p book text, or shipped UI) stay permission-gated; the vault never is.
 - **Only when it is not red.** If the change touches compilable code, build it first; red → don't commit, and say in plain language what is red. Pure docs/notes/config: commit straight away.
 - **Message**: numbers-first English that a non-coder can audit.
 - This repo is shared with Erik and Ate, so keep vault commits and code commits separable and obvious.

@@ -2,6 +2,11 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 — Rule: the vault is a working document, commit it freely
+
+- **What**: Auke granted standing permission to commit *any* vault change — his own edits included (renames, theme, config). Rationale in his words: the p2p book text was like public-facing UI code (no changes without permission), but the vault is a working document where both of us edit and commit at liberty. Added to [[Workflow]] §Committing; the surgical-add rule now applies to *code* specifically.
+- **How checked**: one section edited, this log line, nothing else touched.
+
 ## 2026-07-25 — Single-cockpit sharpened: worksheets de-checkboxed, Choices emptied
 
 - **What**: Auke's screenshot showed two leftovers competing with [[Auke's board]]: the review checklist and Choices and questions both *looked* like task lists (checkbox syntax, open items). Fixed: [[Auke's review checklist]] converted from `- [ ]` checkboxes to plain question paragraphs (10 questions, 10 Answer-fields, 0 checkboxes — function unchanged); [[Decision archive]] rewritten as a **decision archive** with explicitly nothing open in it (B/C/E folded into the round-1 card — B and E close with the strategy sign-off, C became Q7; A and D archived under *Decided*). [[Workflow]] table row updated; the round-1 board card now says it closes B/C/E too.
