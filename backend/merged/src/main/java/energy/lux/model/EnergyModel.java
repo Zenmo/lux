@@ -678,7 +678,7 @@ pop_energyCoops.forEach(ec -> ec.f_calculateKPIs());
 v_totalElectricityConsumed_MWh = v_rapidRunData.getTotalElectricityConsumed_MWh();
 v_totalElectricityProduced_MWh= v_rapidRunData.getTotalElectricityProduced_MWh();
 
-v_totalEnergyConsumed_MWh = v_rapidRunData.getTotalEnergyConsumed_MWh();
+v_totalEnergyConsumed_MWh = Math.nextUp(v_rapidRunData.getTotalEnergyConsumed_MWh()); // DELIBERATE 1-ULP REGRESSION - red-proof branch, never merge
 v_totalEnergyProduced_MWh = v_rapidRunData.getTotalEnergyProduced_MWh();
 v_totalEnergyImport_MWh = v_rapidRunData.am_totalBalanceAccumulators_kW.totalIntegralPos_kWh()/1000;
 v_totalEnergyExport_MWh = -v_rapidRunData.am_totalBalanceAccumulators_kW.totalIntegralNeg_kWh()/1000;
