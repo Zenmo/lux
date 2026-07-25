@@ -23,7 +23,6 @@
       "Bash(shutdown:*)", "Bash(taskkill:*)",
       "PowerShell(Stop-Computer:*)", "PowerShell(Restart-Computer:*)",
       "PowerShell(Set-ExecutionPolicy:*)",
-      "Edit(frontend/**)", "Write(frontend/**)",
       "Edit(.claude/settings.json)", "Write(.claude/settings.json)"
     ]
   }
