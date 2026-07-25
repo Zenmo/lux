@@ -59,7 +59,7 @@ public final class HeadlessLoader {
 
     // Stage B: RemainingTotals distribution of the project company totals + the project/user value objects +
     // the injectable loader RNG (only CS1 charging draws it for BUSINESSPARK; see LoaderRandom).
-    private J_RemainingTotalsManager p_remainingTotals;
+    J_RemainingTotalsManager p_remainingTotals;
     private final Project_data project_data;
     private final User user;
     final LoaderRandom random;
@@ -87,6 +87,7 @@ public final class HeadlessLoader {
     // order carries no state and no randomness.
     final SetAVGCData avgcData = new SetAVGCData(this);
     final CreateChargingStations chargingStations = new CreateChargingStations(this);
+    final CreateCompanies companies = new CreateCompanies(this);
 
     /** Survey (ZORM) company GridConnections created (P3). 0 for Woonwijk / fixture-less BUSINESSPARK. */
     public int surveyCompanyGCCount() { return v_numberOfSurveyCompanyGC; }
@@ -220,7 +221,7 @@ public final class HeadlessLoader {
         chargingStations.createChargingStations();  // CS1 (active): 40 sockets, charging sessions (the only loader RNG consumer)
         createElectrolysers();     // Electrolyser1 (initially_active=false)
         createBatteries();         // GB1 (initially_active=false)
-        createCompanies();         // 219 GCUtility: the bulk of the electricity DEMAND (two-phase)
+        companies.createCompanies();         // 219 GCUtility: the bulk of the electricity DEMAND (two-phase)
         createHouses();            // NO-OP for BUSINESSPARK: c_houseBuilding_data is empty (see createHouses)
 
         // GB1 + Electrolyser1 are initially_active=false in the DB; f_initializeEngine -> f_initializePause()
@@ -735,105 +736,6 @@ public final class HeadlessLoader {
         }
     }
 
-    // ------------------------------------------------------------------ companies (f_createGenericCompanies)
-
-    /**
-     * f_createCompanies (Functions.java:1988): the SURVEY branch (ZORM) runs FIRST, then generic. The survey pass
-     * mutates the shared building pool (removes matched buildings from db.c_companyBuilding_data), and generic then
-     * consumes the remainder — so ordering is load-bearing (a survey building not removed first would be
-     * double-counted as a generic company; see creation-order constraint #2).
-     *
-     * <p>Headless gates the survey branch on a NON-EMPTY injected survey list (SurveyProvider) rather than
-     * project.survey_type() (ProjectConfig has no survey_type field — reality deviation). Equivalent in effect:
-     * Woonwijk (survey_type NONE) and fixture-less BUSINESSPARK yield an empty list -> strict no-op, leaving the
-     * generic-only build byte-identical.
-     */
-    private void createCompanies() {
-        switch (project.survey_type()) {                 // ZORM for BUSINESSPARK, NONE for Woonwijk
-            case ZORM:
-                List<Survey> surveys = SurveyProvider.loadSurveys();
-                if (!surveys.isEmpty()) {
-                    createSurveyCompanies_Zorm(surveys);
-                }
-                break;
-            case EXCEL:
-                // f_createSurveyCompanies_Excel — not ported (no EXCEL survey demo); faithful no-op stub.
-                break;
-            case NONE:
-                // Do nothing.
-                break;
-        }
-        createGenericCompanies();
-    }
-
-    /**
-     * f_createGenericCompanies (Functions.java:777): TWO-PHASE. Phase 1 creates one GCUtility per address_id
-     * (dedupe), accumulates per-GC floor area and the RemainingTotals bookkeeping; then
-     * finalizeRemainingTotalsDistributionCompanies(); Phase 2 attaches assets via f_iEAGenericCompanies. GIS
-     * building creation/styling stripped. Faithful bug: {@code p_floorSurfaceArea_m2 += ...} is OUTSIDE the
-     * new-GC block (accumulates per building row), while the RemainingTotals floor uses only the first row.
-     */
-    private void createGenericCompanies() {
-        List<GCUtility> generic_company_GCs = new ArrayList<>();
-        List<Building_data> buildingDataGenericCompanies = buildingsInSubScope(db.c_companyBuilding_data);
-        for (Building_data genericCompany : buildingDataGenericCompanies) {
-            GCUtility companyGC = findFirst(generic_company_GCs, GC -> GC.p_gridConnectionID.equals(genericCompany.address_id()));
-            if (companyGC == null) {
-                companyGC = energyModel.add_UtilityConnections();
-                companyGC.energyModel = energyModel;
-                companyGC.onCreate();
-                generic_company_GCs.add(companyGC);
-                companyGC.p_gridConnectionID = genericCompany.address_id();
-                companyGC.p_energyLabel = genericCompany.energy_label() != null ? genericCompany.energy_label() : OL_GridConnectionEnergyLabel.UNKNOWN;
-                companyGC.p_insulationLabel = genericCompany.insulation_label() != null ? genericCompany.insulation_label() : OL_GridConnectionInsulationLabel.UNKNOWN;
-                if (genericCompany.contracted_capacity_kw() == null || genericCompany.contracted_capacity_kw() < 0) {
-                    companyGC.v_liveConnectionMetaData.setCapacities_kW(avgc_data.p_avgUtilityConnectionCapacity_kW, avgc_data.p_avgUtilityConnectionCapacity_kW, avgc_data.p_avgUtilityConnectionCapacity_kW);
-                    companyGC.v_liveConnectionMetaData.setCapacitiesKnown(false, false, false);
-                } else {
-                    companyGC.v_liveConnectionMetaData.setCapacities_kW(genericCompany.contracted_capacity_kw(), genericCompany.contracted_capacity_kw(), genericCompany.contracted_capacity_kw());
-                    companyGC.v_liveConnectionMetaData.setCapacitiesKnown(true, false, false);
-                }
-                companyGC.p_address = new J_Address(genericCompany.streetname(), genericCompany.house_number(),
-                        genericCompany.house_letter(), genericCompany.house_addition(), genericCompany.postalcode(), genericCompany.city());
-                companyGC.p_latitude = genericCompany.latitude();
-                companyGC.p_longitude = genericCompany.longitude();
-                companyGC.v_liveAssetsMetaData.initialPV_kW = genericCompany.pv_installed_kwp() != null ? genericCompany.pv_installed_kwp() : 0;
-                companyGC.v_liveAssetsMetaData.PVPotential_kW = genericCompany.pv_potential_kwp();
-                companyGC.v_liveAssetsMetaData.PVOrientation = genericCompany.pv_orientation() != null ? genericCompany.pv_orientation() : avgc_data.p_defaultPVOrientation;
-                // Update remaining totals AFTER lat/lon set (getNBHIdOfGC uses them).
-                p_remainingTotals.adjustTotalNumberOfAnonymousCompanies(companyGC, 1);
-                p_remainingTotals.adjustTotalFloorSurfaceAnonymousCompanies_m2(companyGC, genericCompany.address_floor_surface_m2());
-                companyGC.p_parentNodeElectricID = genericCompany.gridnode_id();
-                ConnectionOwner COC = energyModel.add_pop_connectionOwners();
-                COC.energyModel = energyModel;
-                COC.onCreate();
-                COC.p_actorID = genericCompany.address_id();
-                COC.p_detailedCompany = false;
-                COC.b_dataSharingAgreed = true;
-                companyGC.p_owner = COC;
-                companyGC.p_ownerID = COC.p_actorID;
-            }
-            // GIS-building link (Functions.java:858-873), now source-verbatim: new pand -> f_createGISBuilding
-            // (roof/floor per :915/:918) + roof accumulation on the GC (:864); shared pand ->
-            // f_connectGCToExistingBuilding (:872) which REDISTRIBUTES the pand roof over its GCs — load-bearing
-            // for multi-address panden (Woonwijk pand 0450100000002744 holds 11 houses + 1 utility; the utility
-            // must join the roof split or every house in it gets roof/11 instead of roof/12). Styling stripped.
-            GIS_Building existingBuilding = findFirst(energyModel.pop_GIS_Buildings,
-                    gb -> gb.p_id != null && gb.p_id.equals(genericCompany.building_id()));
-            if (existingBuilding == null) {
-                GIS_Building b = f_createGISBuilding(genericCompany, companyGC);
-                companyGC.p_roofSurfaceArea_m2 += b.p_roofSurfaceArea_m2;
-            } else {
-                f_connectGCToExistingBuilding(companyGC, existingBuilding, genericCompany);
-            }
-            companyGC.p_floorSurfaceArea_m2 += genericCompany.address_floor_surface_m2();
-        }
-        p_remainingTotals.finalizeRemainingTotalsDistributionCompanies();
-        for (GridConnection GCcompany : generic_company_GCs) {
-            f_iEAGenericCompanies(GCcompany);
-        }
-    }
-
     // ------------------------------------------------------------------ survey companies (P3, ZORM branch)
 
     /**
@@ -862,7 +764,7 @@ public final class HeadlessLoader {
      *       NBH-subset, out of P3 physics scope; both demos use NBHAccessType=FULL).</li>
      * </ol>
      */
-    private void createSurveyCompanies_Zorm(List<Survey> surveys) {
+    void createSurveyCompanies_Zorm(List<Survey> surveys) {
         //Start survey company GC counter
         v_numberOfSurveyCompanyGC = 0;
 
@@ -1139,7 +1041,7 @@ public final class HeadlessLoader {
      * that arm is a documented stub (0.0) — unreached on both demo databases (every BUILDINGS row carries
      * polygon_area_m2). STRIPPED (genuinely presentation): the GISRegion object and zero_Interface styling.
      */
-    private GIS_Building f_createGISBuilding(Building_data buildingData, GridConnection parentGC) {
+    GIS_Building f_createGISBuilding(Building_data buildingData, GridConnection parentGC) {
         GIS_Building b = energyModel.add_pop_GIS_Buildings();
         b.energyModel = energyModel;
         b.onCreate();
@@ -1269,7 +1171,7 @@ public final class HeadlessLoader {
      * BUG-COMPAT KEPT (source :2770): the negative-roof guard constructs a RuntimeException WITHOUT throwing it —
      * a validation no-op, ported as-is.
      */
-    private void f_connectGCToExistingBuilding(GridConnection connectingGC, GIS_Building existingBuilding, Building_data connectingBuildingData) {
+    void f_connectGCToExistingBuilding(GridConnection connectingGC, GIS_Building existingBuilding, Building_data connectingBuildingData) {
         //Get the total roof surface of the building
         double buildingRoofSurface = existingBuilding.p_roofSurfaceArea_m2;
 
@@ -1993,7 +1895,7 @@ public final class HeadlessLoader {
      *  kept as an EXPLICIT gate (Step 2) — a faithful ZERO for both demos (no company gas total → gate false);
      *  the three petroleum-vehicle blocks are short-circuited; scenario-list/zero_Interface state is stripped
      *  (client-side). */
-    private void f_iEAGenericCompanies(GridConnection companyGC) {
+    void f_iEAGenericCompanies(GridConnection companyGC) {
         OL_GridNodeProfileLoaderType gridNodeProfileLoaderType = OL_GridNodeProfileLoaderType.NO_PROFILE;
         if (companyGC.p_parentNodeElectricID != null) {
             GridNode gn = findFirst(energyModel.pop_gridNodes, GN -> GN.p_gridNodeID.equals(companyGC.p_parentNodeElectricID));
@@ -3085,7 +2987,7 @@ public final class HeadlessLoader {
     List<Chargingstation_data> chargingstationsInSubScope(List<Chargingstation_data> all) { return all; }
     private List<Electrolyser_data> electrolysersInSubScope(List<Electrolyser_data> all) { return all; }
     private List<Battery_data> batteriesInSubScope(List<Battery_data> all) { return all; }
-    private List<Building_data> buildingsInSubScope(List<Building_data> all) { return all; }
+    List<Building_data> buildingsInSubScope(List<Building_data> all) { return all; }
 
     // ------------------------------------------------------------------ subscope (full model: no filtering)
 
