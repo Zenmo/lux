@@ -66,10 +66,11 @@ TABSTOP = 4
 
 # The treated set is not typed here either: it is the committed target lists the pipeline runs on.
 BUCKETS = [
-    ("formatted-138", "tools/format-targets-fullrun.txt", "treated (wave 1, PR #41)"),
-    ("agents-26", "tools/format-targets-agents-stage1.txt", "treated (wave 2, U2, PR #48)"),
+    ("formatted-set", "tools/format-targets-fullrun.txt", "treated: wave 1 PR #41, + the 3 carve-outs from U4 PR #55"),
+    ("agents-set", "tools/format-targets-agents-stage1.txt", "treated: wave 2 U2, PR #48"),
 ]
-# Not treated - listed so their absence from the total is explicit rather than silent.
+# The 3 carve-outs joined the full-run list with U4 (PR #55) and are now part of formatted-set;
+# they stay here so --untreated can still show them on their own. The loader trio is still held.
 CARVE_OUTS = ["backend/merged/src/main/java/energy/lux/model/J_AVGC_data.java",
               "backend/merged/src/main/java/energy/lux/model/J_AssetsMetaData.java",
               "backend/merged/src/main/java/energy/lux/model/J_EAFuelVehicle.java"]
@@ -405,10 +406,11 @@ def main(argv=None):
 
     sets = [(name, read_targets(lst), why) for name, lst, why in BUCKETS]
     if a.untreated:
-        sets.append(("carve-outs-3", CARVE_OUTS, "NOT treated - pending U4"))
+        sets.append(("carve-outs-3", CARVE_OUTS,
+                     "inside formatted-set since U4 (PR #55) - shown again for the before/after"))
         sets.append(("held-loader-3", HELD, "NOT treated - held for PR #39, U5"))
 
-    allrows, bad = [], 0
+    allrows, bad, ntreated = [], 0, 0
     print("# over-long census - limit %d columns, tab = %d, characters not bytes" % (LIMIT, TABSTOP))
     print("# rev %s" % sha)
     hdr = ("| bucket | files | lines | > %d | overflow is code | is string | is comment "
@@ -426,6 +428,7 @@ def main(argv=None):
         c = summarise(rows)
         if name.startswith(("formatted", "agents")):
             allrows += rows
+            ntreated += len(files)
         if a.md:
             print("| `%s` | %d | %s | **%d** | %d | %d | %d | **%d** |"
                   % (name, len(files), "{:,}".format(nl), len(rows),
@@ -436,11 +439,11 @@ def main(argv=None):
                      c["floor_over"], why))
     c = summarise(allrows)
     if a.md:
-        print("| **treated total** | **164** | | **%d** | **%d** | **%d** | **%d** | **%d** |"
-              % (len(allrows), c["code"], c["string"], c["comment"], c["floor_over"]))
+        print("| **treated total** | **%d** | | **%d** | **%d** | **%d** | **%d** | **%d** |"
+              % (ntreated, len(allrows), c["code"], c["string"], c["comment"], c["floor_over"]))
     else:
         print("%-16s %6d %7s %6d %8d %9d %6d %8d   the set U6 must account for"
-              % ("TREATED TOTAL", 164, "-", len(allrows), c["code"], c["string"], c["comment"],
+              % ("TREATED TOTAL", ntreated, "-", len(allrows), c["code"], c["string"], c["comment"],
                  c["floor_over"]))
         print()
         print("%-9s %6s %10s %8s   the two ways a line is accounted for"
