@@ -6,6 +6,12 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
+- [ ] **A-28 · A lock you set last night blocks the "C" you approved — when do you open it?** — Plain words: at 22:45 you committed a safety rule for the overnight run (`cf7bb81`): *Claude may not change any file in the frontend folder, and may not change the rule file itself.* Unit C of your "BCDE" changes exactly three frontend files, so the builder stopped at the fence and changed nothing — correctly. Only your hands can open this lock, and the same lock will later block unit D too. **Q: when do you remove it?**
+	- **A** — now (~1 min): open `.claude\settings.json`, delete the line `"Edit(frontend/**)", "Write(frontend/**)",`, save, tell me — I commit it and rerun C. Safe while the overnight run continues: that run touches no frontend files. *(Recommended.)*
+	- **B** — after the overnight run finishes (morning). C and later D simply wait; nothing else is affected.
+	- **C** — keep the frontend frozen on purpose; C is shelved and D stays queued until you say otherwise.
+	- *Nothing typed = B (it happens at the first moment you edit the file). Separate heads-up, no decision needed: when C's picture pass runs, the browser pane must stay visible on your screen for ~5 min (measured: hidden pane = no screenshots) — I'll say when.*
+
 ## Do
 
 - [ ] **A-27 · Take screenshots of the original app on your laptop (~45 min, whenever it suits)** — the redesign runs without them, but the final "does it really look the same?" check is only as strong as the pictures. The fast recipe:
