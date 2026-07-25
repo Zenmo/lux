@@ -63,3 +63,4 @@ Not claimed and deliberately avoided: `OL_*.java` (frozen enum literal order), `
 - `OL_*` enums (frozen floor F1), `J_AVGC_data`, `J_AssetsMetaData`, `J_EAFuelVehicle`, port scaffolding, stubs, `zeroPackage`, tests.
 
 **The pipeline is idempotent** — the 10 trial files re-processed to zero diff — so it can go into CI as a *check* (`--dry-run` + `--set-exit-if-changed`) rather than ever being re-run as a migration. Not wired up; a suggestion, not a claim.
+- 16:1x — C COMPLETE (PR #41, 138/138, anchors bit-exact, 14 min). Exclusive slot RELEASED; backend-code merges unblocked for phase 2. Day-1 host thread signs off — heartbeat stopped; this session is done.

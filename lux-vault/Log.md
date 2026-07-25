@@ -2,6 +2,14 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 — C COMPLETE: formatter full run merged (PR #41). Day-1 code work is CLOSED; the exclusive slot is free.
+
+- **138/138 targeted files formatted** (128 changed; the 10 trial files re-processed to zero diff — the pipeline has a fixed point). On merged main: tabs **0** (was 5,924 lines), trailing whitespace **0** (was 2,088), over-100-col **80** (was 1,343 — all unbreakable literals/comments), mixed-indent files **0** (was 104).
+- **Gates**: order_check 138/138 GREEN per batch AND end-to-end vs the pre-run baseline; `:merged:test` 24 tests green three times; anchors bit-exact every run; CI both jobs pass on PR #41. Wall time **14 min** vs the 45–60 min projection (94% of cost = the test gate).
+- **Leftovers, stated**: 3 loader files deferred until Ate merges #39 (rule in `tools/list_targets.py` HELD_DIRS, not a promise); 26 Agent classes = a deliberate second pass (no `_alp` twin, reflection, and they hold the collection-creation order that once cost 1,296 MWh); a conservative overload-rule refusal on some interfaces (two-line fix, deliberately not made mid-run).
+- **This line is the phase-2 signal**: backend-code merges are now unblocked (handoff brief §2b). The day-1 host thread stops here.
+
+
 ## 2026-07-25 — MILESTONE: all five remake screens merged (issue #14's list, day 1)
 
 - **① shell** (PR #17): 3-mode header, 6-slot chart pool, i18n word list. **② map** (PR #25): click flows, multi-GC picker with engine-collective accumulation, 5/8 overlays honest. **③ filter/groups** (PR #37): 10 attested filter values (5 live, 5 blocked-honest with the missing field named), collective ≠ sum proven (1.164,9 vs 1.233,6 kW). **④ CompanyUI** (PR #38): the server's first GC-addressed write (`/company`), 13/43 controls live + 30 disabled-honest (all 43 served as data, pinned test), per-GC physics verified live. **⑤ hub configurator** (PR #40): 13/14 controls, capacity-sharing exposed as `GET/POST /capacity-sharing` (validate-first, verbatim engine refusals as 400/422), 5/7 UI modes.
