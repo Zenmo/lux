@@ -10,12 +10,12 @@ kanban-plugin: board
 
 ## Do
 
-- [ ] **A-01 · Optional accelerator block** (~1 h, whenever you surface — nothing gates on it) — **install guide ready: [[Machine 2 setup]]** (click by click; steps 1–9 ≈ 45–60 min, mostly downloads; step 10 is the optional AnyLogic part). Contents: machine-2 login + backup-account login on machine 2 + remake capture session (all three remake clones linked as AnyLogic libraries; screenshot every screen/tab/chart on the G4 list into `lux-vault\assets\remake\`; **abort after 30 min if the model won't open** — G5 falls back to spec honestly).
-- [ ] **A-02 · Tell the team about the vault** — [[About this vault]] is written for them; rides along in Monday's presentation.
+- [ ] **A-17 · As soon as Claude thinks he is done with the screens: start actually redesigning them** (possibly with the help of Claude design) so they do not just have the same functionality but look the same (using the same fonts etc.) — your words, 25 Jul. *Two measured starting points: (1) screen 1 deliberately ships **LUX fonts instead of the remake's embedded fonts** — a rights question, declared as a deviation in [PR #17](https://github.com/Zenmo/lux2/pull/17), so "the same fonts" is a licence decision before it is a design one; (2) there are **no reference screenshots** of the AnyLogic remake yet (A-01's capture step), so "look the same" currently has no picture to be measured against — worth capturing before the redesign starts.*
+- [ ] **A-16 · As soon as Claude thinks he is done with the screens: ask Claude to take all the steps needed to make the interface bilingual, including checking the translation myself** (your words, 25 Jul — noted as your call, not a Claude decision). *State of the seam, measured today: screen 1 puts **39 of 39** visible labels through the word list (`frontend\src\lib\i18n\labels.ts`) with the English column deliberately left empty, and every later screen inherits the same rule. So "bilingual" is: fill one column, add a language switch, re-check the screens — not a rebuild. Your translation check is the last step and needs no coding.*
 - [ ] **A-03 · Batched taste-checks during the marathon** — post-merge, whenever it suits you; reactions become fix tickets, they block nothing.
+- [ ] **A-02 · Tell the team about the vault** — [[About this vault]] is written for them; rides along in Monday's presentation.
 - [ ] **A-04 · Sunday: dossier pre-selects + Track K decision point** (~1 h) — pre-mark your preferred options on the 4 deviation dossiers (keep-vs-fix on the current code), and take the Kotlin-middleware decision. **The research is in: [[Kotlin middleware - Track K research]]** — recommendation: *split it* — the KMP typed-DTO contract half is sound (Zenmo already runs the pattern in production in lux-data-portal, 302/394 commits by Erik; 8–16 h AT), the state/service half is Erik's #2 design; **do neither this weekend** (default if you skip: the note goes to Erik Monday).
 - [ ] **A-05 · Monday: weekend debrief with Erik + Ate** — weekend summary + deviation dossiers with your pre-selects; self-merge presented as your decision for their ratification; Ate starts his review of the weekend's new code (a new iteration, its own issue).
-- [ ] **A-16 · Sunday: ask Claude to take all the steps needed to make the interface bilingual, including checking the translation myself** (your words, 25 Jul — noted as your call, not a Claude decision). *State of the seam, measured today: screen 1 puts **39 of 39** visible labels through the word list (`frontend\src\lib\i18n\labels.ts`) with the English column deliberately left empty, and every later screen inherits the same rule. So "bilingual" is: fill one column, add a language switch, re-check the screens — not a rebuild. Your translation check is the last step and needs no coding.*
 
 
 ## Waiting on others
@@ -33,6 +33,8 @@ kanban-plugin: board
 - [x] **A-12 · Marathon round 1 done** (25 Jul) — all eleven questions answered; team section of [[Strategy - LUX v2]] rewritten by you and absorbed. Closes archive items B/C/E.
 - [x] **A-13 · [[Workflow]] signed off** (25 Jul) — commit-and-merge mandate, questions-are-not-permissions, single-cockpit board.
 - [x] **A-14 · Question A answered** (25 Jul) — vault stays in the repo, team gets told, personal area demarcated.
+- [x] **A-01 · Optional accelerator block** (~1 h, whenever you surface — nothing gates on it) — **install guide ready: [[Machine 2 setup]]** (click by click; steps 1–9 ≈ 45–60 min, mostly downloads; step 10 is the optional AnyLogic part). Contents: machine-2 login + backup-account login on machine 2 + remake capture session (all three remake clones linked as AnyLogic libraries; screenshot every screen/tab/chart on the G4 list into `lux-vault\assets\remake\`; **abort after 30 min if the model won't open** — G5 falls back to spec honestly).
+	Auke: it works like a charm.
 - [x] **A-15 · Board set up as the single cockpit** (25 Jul) — everything you have to do lives here and nowhere else.
 
 
@@ -40,6 +42,6 @@ kanban-plugin: board
 
 %% kanban:settings
 ```
-{"kanban-plugin":"board","show-checkboxes":true}
+{"kanban-plugin":"board","show-checkboxes":true,"lane-width":400,"full-list-lane-width":true}
 ```
 %%
