@@ -84,6 +84,35 @@ export function postCompany(dataset, id, values) {
   })
 }
 
+/**
+ * G4-⑤ — the hub configurator's control metadata + contract state (CatalogServer.handleCapacitySharing):
+ * the 8 live `gr_nfatoSettings` controls with the source's own ranges, the contracts this session created, and
+ * the per-connection capacity picture (own capacity vs. what the contract added).
+ */
+export function getCapacitySharing(dataset) {
+  return json(`${API_BASE}/capacity-sharing?dataset=${encodeURIComponent(dataset)}`)
+}
+
+/**
+ * The hub configurator's ONE mutating call — `{action:'create', …}` runs the ported wizard
+ * (`f_constructCapacitySharingArrays` → `f_checkCapacitySharingContract` → `f_setCapacitySharingContract`) and
+ * one rapid run; `{action:'clear'}` removes every contract. Unlike POST /coop this LEAVES STATE BEHIND: a
+ * contract is real capacity on both connections until it is cleared.
+ *
+ * The engine's refusals travel back as JSON with their verbatim message, so a 400/422 is not an exception here:
+ * it resolves to `{ok:false, status, kind, error}` and the caller shows the engine's own sentence.
+ */
+export async function postCapacitySharing(dataset, body) {
+  const r = await fetch(`${API_BASE}/capacity-sharing?dataset=${encodeURIComponent(dataset)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const payload = await r.json().catch(() => ({}))
+  if (!r.ok) return { ok: false, status: r.status, kind: payload.kind ?? 'unknown', error: payload.error ?? `${r.status} ${r.statusText}` }
+  return { ok: true, ...payload }
+}
+
 /** Probe whether the engine server is up (used to decide live vs. static-fallback mode). */
 export async function isLive() {
   try {

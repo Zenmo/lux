@@ -302,6 +302,133 @@ export const LABELS = {
   'company.inactive': { nl: 'Deze aansluiting is niet actief in dit scenario — er zijn geen resultaten.', en: '' },
   /** lux2 — the server refused the batch (e.g. a contract above the physical capacity) */
   'company.rejected': { nl: 'De engine heeft deze waarde geweigerd', en: '' },
+
+  // --- Grouped results with a hub origin (the same 'coop' scope, a different heading) -----------------------
+  'scope.hub.title': { nl: 'Energiehub (deelnemers)', en: '' },
+  'scope.contract.title': { nl: 'Capaciteitsdeling (twee aansluitingen)', en: '' },
+
+  // --- G4-⑤ Energy-hub configurator (remake: tabEHub gr_hubSliders + gr_nfatoSettings, UI_EnergyHub) --------
+  // Rows marked "remake" are VERBATIM from `_alp/Agents/tabEHub/Levels/Level.level.xml` and
+  // `Agents/UI_EnergyHub/…`, as `REMAKE_SPEC - tabMobility + tabEHub.md` recorded them per control.
+  // NOTE: this screen's error strings are ENGLISH IN THE SOURCE — they are the texts of
+  // `f_checkCapacitySharingContract`'s IllegalStateException and of `f_setErrorScreen`. They are shown exactly
+  // as the engine speaks them, under a Dutch line that explains what happened. Both live in this table.
+  /** remake — txt_EHub, verbatim hoofdletters */
+  'ehub.panel.title': { nl: 'ENERGY HUB', en: '' },
+  'ehub.panel.open': { nl: 'Energiehub', en: '' },
+  'ehub.panel.close': { nl: 'Energiehub-paneel sluiten', en: '' },
+  /** remake — button_startEHub, hoofdtekst + subtekst */
+  'ehub.start.title': { nl: 'Start een energiehub', en: '' },
+  'ehub.start.subtitle': { nl: "Groepeer bedrijven, verken GTO's en collectieve assets", en: '' },
+  /** remake — gr_scenarioLoadingButton, hoofdtekst + subtekst */
+  'ehub.loadScenario.title': { nl: 'Scenario laden', en: '' },
+  'ehub.loadScenario.subtitle': { nl: 'Laad een opgeslagen scenario in', en: '' },
+  /** remake — de bron toont exact deze melding als er geen saves zijn; hier is dat de permanente reden */
+  'ehub.loadScenario.note': { nl: "Er zijn nog geen scenario's opgeslagen. Opslaan en laden loopt in het origineel via AnyLogic-gebruikersbestanden (f_saveScenario / f_initializeUserSavedScenarios); die laag is niet geport, dus de knop kan niets laden.", en: '' },
+  /** remake — txt_capacitySharing + im_capacitySharing */
+  'ehub.capacitySharing.header': { nl: 'Capaciteitsdeling', en: '' },
+  /** remake — txt_shareCapacity in gr_ATObutton */
+  'ehub.capacitySharing.subtitle': { nl: 'Deel netcapaciteit tussen bedrijven', en: '' },
+  /** remake — gr_energieHubButton */
+  'ehub.addNfato': { nl: 'Voeg non-firm ATO toe', en: '' },
+  /** remake — gr_removeCapacitySharingContracts */
+  'ehub.removeAll': { nl: 'Verwijder alles', en: '' },
+
+  // Selectiemodus (EHUBSELECTION) en het hub-dashboard (EHUB)
+  /** remake — f_setForcedClickScreenTitleText bij het starten van een hub-configuratie */
+  'ehub.title.selection': { nl: 'ENERGIEHUB SAMENSTELLEN', en: '' },
+  'ehub.selection.prompt': { nl: 'Klik de gebouwen aan die in de energiehub komen.', en: '' },
+  'ehub.selection.count': { nl: '{n} aansluitingen in de hub', en: '' },
+  'ehub.selection.finalize': { nl: 'Energiehub voltooien', en: '' },
+  /** remake — f_cancelEnergyHubConfiguration */
+  'ehub.selection.cancel': { nl: 'Annuleer configuratie', en: '' },
+  'ehub.selection.needTwo': { nl: 'Een energiehub vraagt minstens twee aansluitingen.', en: '' },
+  /** remake — txt_energyHubTitle (spatie toegevoegd t.o.v. de oude 'EnergyHub Configurator') */
+  'ehub.dashboard.title': { nl: 'Energy Hub Configurator', en: '' },
+  'ehub.dashboard.members': { nl: 'Deelnemers', en: '' },
+  /** remake — t_energyHubMemberOthers, "+ N anderen" */
+  'ehub.dashboard.others': { nl: '+ {n} anderen', en: '' },
+  /** remake — gr_button_reconfigureEhub */
+  'ehub.dashboard.reconfigure': { nl: 'Herconfigureer de energiehub', en: '' },
+  /** remake — gr_buttonExit */
+  'ehub.dashboard.exit': { nl: 'Terug naar Hoofdscherm', en: '' },
+  'ehub.dashboard.collective': { nl: 'De resultaten rechts zijn de COLLECTIEVE waarden van de engine over deze deelnemers, niet de som van de losse pieken.', en: '' },
+  /** remake — gr_saveAndLoadScenarios (opslaan/laden-paneel) */
+  'ehub.dashboard.saveLoad': { nl: 'Bewaar een scenario', en: '' },
+  'ehub.dashboard.saveLoad.note': { nl: 'Scenario’s opslaan en laden hangt aan AnyLogic-gebruikersbestanden; niet geport, dus uitgeschakeld.', en: '' },
+
+  // gr_nfatoSettings — de capaciteitsdeling-modal
+  'ehub.nfato.title': { nl: 'Capaciteitsdeling instellen', en: '' },
+  /** remake — t_capacitySharingRecievingGC, begintekst */
+  'ehub.nfato.pickReceiving': { nl: 'Klik het bedrijf dat capaciteit gaat ontvangen', en: '' },
+  /** remake — dezelfde zin zoals f_resetCapacitySharingSettings hem terugschrijft (inconsistentie van de bron) */
+  'ehub.nfato.pickReceivingReset': { nl: 'Klik op een gebouw dat capaciteit gaat ontvangen', en: '' },
+  /** remake — t_capacitySharingSendingGC, prompt na de eerste keuze */
+  'ehub.nfato.pickSending': { nl: 'Klik op een gebouw dat zijn capaciteit gaat afstaan', en: '' },
+  /** remake — t_capacitySharingRecievingGC na de keuze: "… zal ontvangen" */
+  'ehub.nfato.receivingChosen': { nl: '{id} zal ontvangen', en: '' },
+  /** remake — t_capacitySharingSendingGC na de keuze: "… zal leveren" */
+  'ehub.nfato.sendingChosen': { nl: '{id} zal leveren', en: '' },
+  'ehub.nfato.receivingLabel': { nl: 'Ontvangende aansluiting', en: '' },
+  'ehub.nfato.sendingLabel': { nl: 'Leverende aansluiting', en: '' },
+  'ehub.nfato.pickOnMap': { nl: 'Klik op de kaart, of kies hieronder', en: '' },
+  'ehub.nfato.dropdownPlaceholder': { nl: '— kies een aansluiting —', en: '' },
+  /** remake — cb_capacitySharingWeekendDistinction LabelText (hoofdletter is nieuw in de remake) */
+  'ehub.nfato.weekendDistinction': { nl: 'Verschil week & weekend', en: '' },
+  /** remake — rb_capacitySharingDeliveryOrFeedin, kop + de drie Nederlandse opties */
+  'ehub.nfato.direction': { nl: 'Richting', en: '' },
+  'ehub.nfato.direction.afname': { nl: 'Afname', en: '' },
+  'ehub.nfato.direction.teruglevering': { nl: 'Teruglevering', en: '' },
+  'ehub.nfato.direction.beide': { nl: 'Beide', en: '' },
+  /** remake — sl_capacitySharingWeek(end)StartTime */
+  'ehub.nfato.startTime': { nl: 'Start tijd (uur)', en: '' },
+  /** remake — sl_capacitySharingWeek(end)EndTime */
+  'ehub.nfato.endTime': { nl: 'Eind tijd (uur)', en: '' },
+  /** remake — sl_capacitySharingWeek(end)Capacity */
+  'ehub.nfato.capacity': { nl: 'Capaciteit (kW)', en: '' },
+  /** remake — txt_capacitySharingWeek / txt_capacitySharingWeekend, de kolomkoppen */
+  'ehub.nfato.columnWeek': { nl: 'Week', en: '' },
+  'ehub.nfato.columnWeekend': { nl: 'Weekend', en: '' },
+  /** remake — button_confirmCapacitySharingContract */
+  'ehub.nfato.confirm': { nl: 'Voltooi capaciteitsdeling contract', en: '' },
+  /** remake — button_cancelCapacitySharging (de 'Sharging'-typo zit in de id, niet in de tekst) */
+  'ehub.nfato.cancel': { nl: 'Annuleer', en: '' },
+  'ehub.nfato.window': { nl: 'Van {start}:00 tot {end}:00 · {cap} kW', en: '' },
+  'ehub.nfato.nightWrap': { nl: "Starttijd na eindtijd betekent 's nachts delen — dat is precies wat de engine doet.", en: '' },
+
+  // Contracten en de stromen die eruit komen
+  'ehub.contracts.header': { nl: 'Contractuele capaciteitsdeling', en: '' },
+  'ehub.contracts.none': { nl: 'Nog geen capaciteitsdeling.', en: '' },
+  'ehub.contracts.row': { nl: '{sending} → {receiving}', en: '' },
+  'ehub.contracts.mode': { nl: 'Richting: {mode}', en: '' },
+  'ehub.flows.header': { nl: 'Gemeten capaciteit na het contract', en: '' },
+  'ehub.flows.receiving': { nl: 'Ontvangt', en: '' },
+  'ehub.flows.sending': { nl: 'Levert', en: '' },
+  'ehub.flows.own': { nl: 'Eigen aansluitcapaciteit', en: '' },
+  'ehub.flows.now': { nl: 'Nu contractueel', en: '' },
+  'ehub.flows.shared': { nl: 'Waarvan gedeeld (dit uur)', en: '' },
+  'ehub.flows.profile': { nl: 'Gedeeld per uur (week)', en: '' },
+  'ehub.flows.peak': { nl: 'Piek gedeeld', en: '' },
+  'ehub.flows.note': { nl: 'De engine telt de gedeelde capaciteit bij getContractedDeliveryCapacity_kW op; het verschil hieronder is precies wat het contract verplaatst.', en: '' },
+  'ehub.flows.viewCollective': { nl: 'Bekijk de twee samen', en: '' },
+
+  // Foutmeldingen — Nederlandse uitleg + de verbatim zin van de engine erachter
+  /** de bron gooit hier IllegalStateException; deze regel legt hem uit, ehub.error.engine toont hem letterlijk */
+  'ehub.error.needTwo': { nl: 'Kies eerst twee verschillende aansluitingen: één die ontvangt en één die levert.', en: '' },
+  'ehub.error.sameGc': { nl: 'Ontvangende en leverende aansluiting mogen niet dezelfde zijn.', en: '' },
+  'ehub.error.weekWindow': { nl: 'Start- en eindtijd van de week zijn gelijk, dus er is geen venster om in te delen. In het origineel gebeurt er dan niets en staat de reden alleen in de console.', en: '' },
+  'ehub.error.weekendWindow': { nl: 'Start- en eindtijd van het weekend zijn gelijk, dus er is geen weekendvenster.', en: '' },
+  'ehub.error.weekendHidden': { nl: 'De weekendtijden zijn aan elkaar gelijk. Het origineel controleert ze ook als de weekendkolom verborgen is — vink "Verschil week & weekend" aan om ze te corrigeren.', en: '' },
+  'ehub.error.capacity': { nl: 'De leverende aansluiting heeft niet genoeg capaciteit voor dit contract.', en: '' },
+  /** kop boven de letterlijke engine-zin (die in de bron Engels is) */
+  'ehub.error.engine': { nl: 'De engine zegt letterlijk:', en: '' },
+  'ehub.error.dismiss': { nl: 'Melding sluiten', en: '' },
+  'ehub.error.offline': { nl: 'De engine-server draait niet, dus capaciteitsdeling kan niet rekenen.', en: '' },
+  'ehub.error.request': { nl: 'De engine gaf een fout terug.', en: '' },
+
+  // Coverage-strook: wat wel en niet werkt, op het scherm zelf
+  'ehub.coverage': { nl: '{live} van {total} bedieningen live · {blocked} uitgeschakeld met reden', en: '' },
+  'ehub.blocked.header': { nl: 'Nog niet beschikbaar', en: '' },
 } as const satisfies Record<string, LabelRow>
 
 export type LabelKey = keyof typeof LABELS

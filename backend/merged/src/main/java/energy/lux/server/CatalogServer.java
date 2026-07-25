@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import energy.lux.catalog.CompanyCatalog;
+import energy.lux.catalog.CapacitySharingCatalog;
+import energy.lux.catalog.CapacitySharingEffects;
 import energy.lux.catalog.SliderCatalog;
 import energy.lux.loader.BusinessparkScenario;
 import energy.lux.loader.HeadlessLoader;
@@ -43,6 +45,8 @@ import java.util.concurrent.Executors;
  *   <li>{@code GET  /scope?dataset=...&type=gc|node&id=...} — on-demand per-scope detail (L4.4): one
  *       GridConnection's or GridNode's KPI scalars + week slices + load-duration curves, for the
  *       map-click detail charts (no recompute; the bulk payload stays small)</li>
+ *   <li>{@code GET/POST /capacity-sharing?dataset=...} — the hub configurator's control metadata + contract
+ *       state (GET) and its one mutating action, create/clear a capacity-sharing contract (POST)</li>
  *   <li>{@code GET  /datasets} — the available dataset ids</li>
  * </ul>
  *
@@ -77,6 +81,8 @@ public final class CatalogServer {
         final LinkedHashMap<String, Double> appliedValues = new LinkedHashMap<>();
         /** G4-4: per-connection loaded-value snapshots that anchor the company sliders' ranges (see /company). */
         final LinkedHashMap<String, CompanyCatalog.Baseline> companyBaselines = new LinkedHashMap<>();
+        /** Capacity-sharing contracts created through /capacity-sharing, newest last (the engine keeps no list). */
+        final List<Map<String, Object>> capacitySharingContracts = new ArrayList<>();
 
         ModelSession(EnergyModel em, SliderCatalog catalog, String dataset, boolean residential, String label) {
             this.em = em;
@@ -105,11 +111,13 @@ public final class CatalogServer {
         server.createContext("/coop", this::handleCoop);
         server.createContext("/geo", this::handleGeo);
         server.createContext("/company", this::handleCompany);
+        server.createContext("/capacity-sharing", this::handleCapacitySharing);
         server.createContext("/datasets", this::handleDatasets);
         server.setExecutor(Executors.newFixedThreadPool(4));
         server.start();
         System.out.println("[CatalogServer] listening on http://localhost:" + port
-                + "  (endpoints: /datasets /catalog /values /results /scope /coop /geo /company ; ?dataset=businesspark|woonwijk)");
+                + "  (endpoints: /datasets /catalog /values /results /scope /coop /geo /company /capacity-sharing"
+                + " ; ?dataset=businesspark|woonwijk)");
     }
 
     // ------------------------------------------------------------------ handlers
@@ -307,6 +315,149 @@ public final class CatalogServer {
     }
 
     /**
+     * {@code GET  /capacity-sharing?dataset=...} — the 8 live {@code gr_nfatoSettings} controls as data
+     * ({@link CapacitySharingCatalog#controls()}) plus the contracts this session created and the engine's own
+     * "any contract at all?" flag.
+     * <br>{@code POST /capacity-sharing?dataset=...} — the hub configurator's ONE mutating action, the headless
+     * equivalent of {@code button_confirmCapacitySharingContract} / {@code gr_removeCapacitySharingContracts}:
+     *
+     * <ul>
+     *   <li>{@code {action:"create", receivingId, sendingId, deliveryOrFeedin, weekStart_h, weekEnd_h,
+     *       weekCapacity_kW, weekendDistinction, weekendStart_h, weekendEnd_h, weekendCapacity_kW}} — runs the
+     *       ported wizard verbatim ({@link CapacitySharingEffects#constructCapacitySharingArrays} →
+     *       {@code checkCapacitySharingContract} → {@code setCapacitySharingContract}), then ONE
+     *       {@code f_runRapidSimulation}, then returns the fresh payload.</li>
+     *   <li>{@code {action:"clear"}} — {@link CapacitySharingEffects#removeAllCapacitySharingContracts} + one
+     *       recompute.</li>
+     * </ul>
+     *
+     * <p><b>The validation minefield, made answerable instead of fatal.</b> The source's own idiom is mixed:
+     * {@code f_checkCapacitySharingContract} THROWS {@code IllegalStateException} when the two GCs are null or
+     * identical, but shows an error screen when the capacity does not fit. Both are preserved — the throw is
+     * caught here and returned as {@code 400 {"error": <verbatim message>, "kind":"guard"}}, the check failure as
+     * {@code 422 {"error": <verbatim message>, "kind":"capacity"}}. Nothing is reworded: the frontend shows the
+     * engine's own sentence. Callers that never pick two buildings therefore get a friendly refusal, not a 500.
+     *
+     * <p><b>This mutation is not undone.</b> Unlike {@code /coop} (add-read-remove), a contract is real state on
+     * both connections and it stays until {@code action:"clear"}. That is the source's behaviour too, including
+     * the remake's flagged regression that a global reset no longer clears contracts (spec §Behavioral changes 1).
+     *
+     * <p><b>PROVISIONAL</b>, like {@code /geo}: the shape moves under Erik's API design (issue #2) and to the
+     * middle layer when Track K lands. Additive — no existing endpoint changed.
+     */
+    @SuppressWarnings("unchecked")
+    private void handleCapacitySharing(HttpExchange ex) throws IOException {
+        if (preflight(ex)) return;
+        try {
+            ModelSession s = session(datasetParam(ex));
+            if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                synchronized (s) {
+                    sendJson(ex, 200, mapper.writeValueAsString(capacitySharingState(s)));
+                }
+                return;
+            }
+            Map<String, Object> body = readJsonBody(ex);
+            String action = body.get("action") instanceof String a ? a : "create";
+            synchronized (s) {
+                if ("clear".equals(action)) {
+                    CapacitySharingEffects.removeAllCapacitySharingContracts(s.em);
+                    s.capacitySharingContracts.clear();
+                    // Both ActionCodes end in f_setScenarioToCustom; the server marks the same thing the manual
+                    // slider path marks (handleValues step 2) — the model no longer matches the named scenario.
+                    s.scenario = "Custom";
+                    s.em.f_runRapidSimulation();
+                    Map<String, Object> out = new LinkedHashMap<>(capacitySharingState(s));
+                    out.put("results", resultsPayload(s));
+                    sendJson(ex, 200, serializer.toJson(out));
+                    return;
+                }
+                if (!"create".equals(action)) {
+                    sendJson(ex, 400, "{\"error\":\"unknown action: " + action + " (use create|clear)\"}");
+                    return;
+                }
+
+                GridConnection receiving = CapacitySharingCatalog.requireGc(s.em, str(body.get("receivingId")));
+                GridConnection sending = CapacitySharingCatalog.requireGc(s.em, str(body.get("sendingId")));
+                int mode = (int) num(body.get("deliveryOrFeedin"), CapacitySharingEffects.BOTH);
+                boolean weekendDistinction = Boolean.TRUE.equals(body.get("weekendDistinction"));
+                // The source truncates the raw slider values with (int); the same cast happens here.
+                int weekStart = (int) num(body.get("weekStart_h"), 8);
+                int weekEnd = (int) num(body.get("weekEnd_h"), 20);
+                int weekCap = (int) num(body.get("weekCapacity_kW"), 100);
+                int weekendStart = (int) num(body.get("weekendStart_h"), 8);
+                int weekendEnd = (int) num(body.get("weekendEnd_h"), 20);
+                int weekendCap = (int) num(body.get("weekendCapacity_kW"), 100);
+
+                double[][] arrays = CapacitySharingEffects.constructCapacitySharingArrays(
+                        weekStart, weekEnd, weekCap, weekendDistinction, weekendStart, weekendEnd, weekendCap);
+                CapacitySharingEffects.CheckResult check = CapacitySharingEffects.checkCapacitySharingContract(
+                        receiving, sending, mode, arrays[0], arrays[1]);
+                if (!check.ok()) {
+                    sendJson(ex, 422, "{\"kind\":\"capacity\",\"error\":"
+                            + mapper.writeValueAsString(check.message()) + "}");
+                    return;
+                }
+                CapacitySharingEffects.setCapacitySharingContract(s.em, receiving, sending, mode, arrays[0], arrays[1]);
+
+                LinkedHashMap<String, Object> contract = new LinkedHashMap<>();
+                contract.put("receivingId", receiving.p_gridConnectionID);
+                contract.put("sendingId", sending.p_gridConnectionID);
+                contract.put("deliveryOrFeedin", mode);
+                contract.put("mode", CapacitySharingEffects.DELIVERY_OR_FEEDIN_OPTIONS.get(mode));
+                contract.put("weekendDistinction", weekendDistinction);
+                contract.put("weekCapacities_kW", arrays[0]);
+                contract.put("weekendCapacities_kW", arrays[1]);
+                s.capacitySharingContracts.add(contract);
+                s.scenario = "Custom"; // f_setScenarioToCustom, same convention as the manual slider path
+
+                s.em.f_runRapidSimulation();
+
+                Map<String, Object> out = new LinkedHashMap<>(capacitySharingState(s));
+                out.put("contract", contract);
+                out.put("results", resultsPayload(s));
+                sendJson(ex, 200, serializer.toJson(out));
+            }
+        } catch (IllegalStateException e) {
+            // The source's OWN guard (r.76-78): null or identical GCs. Verbatim message, friendly status.
+            sendJson(ex, 400, "{\"kind\":\"guard\",\"error\":" + mapper.writeValueAsString(e.getMessage()) + "}");
+        } catch (IllegalArgumentException e) {
+            sendJson(ex, 400, "{\"kind\":\"input\",\"error\":" + mapper.writeValueAsString(e.getMessage()) + "}");
+        } catch (Exception e) {
+            sendError(ex, e);
+        }
+    }
+
+    /** Control metadata + the contracts this session created + the engine's own has-any-contract flag. */
+    private Map<String, Object> capacitySharingState(ModelSession s) {
+        LinkedHashMap<String, Object> out = new LinkedHashMap<>();
+        out.put("controls", CapacitySharingCatalog.controls());
+        out.put("receivingPrompt", CapacitySharingEffects.RECEIVING_GC_PROMPT);
+        out.put("contracts", new ArrayList<>(s.capacitySharingContracts));
+        // Engine-derived, not session-derived — deliberately better than the remake, which shows/hides the
+        // "Verwijder alles" chip from a session flag and so hides it after a reload even when contracts exist.
+        out.put("hasContracts", CapacitySharingEffects.hasAnyCapacitySharingContract(s.em));
+        List<Object> parties = new ArrayList<>();
+        for (Map<String, Object> c : s.capacitySharingContracts) {
+            LinkedHashMap<String, Object> pair = new LinkedHashMap<>();
+            pair.put("receiving", CapacitySharingCatalog.capacityPicture(
+                    CapacitySharingCatalog.requireGc(s.em, String.valueOf(c.get("receivingId")))));
+            pair.put("sending", CapacitySharingCatalog.capacityPicture(
+                    CapacitySharingCatalog.requireGc(s.em, String.valueOf(c.get("sendingId")))));
+            parties.add(pair);
+        }
+        out.put("flows", parties);
+        return out;
+    }
+
+    private static String str(Object o) {
+        return o == null ? null : String.valueOf(o);
+    }
+
+    private static double num(Object o, double fallback) {
+        return o instanceof Number n ? n.doubleValue() : fallback;
+    }
+
+    /**
      * {@code GET /geo?dataset=...} — the geographic topology for the map layer: grid nodes (with lat/lon +
      * electric parent), active grid connections (with lat/lon + parent node), and — since G3-U5 — the
      * ENGINE-PROVIDED building outlines with the grid-connection ids they contain. The frontend derives the grid
@@ -438,6 +589,10 @@ public final class CatalogServer {
                             s.catalog = SliderCatalog.forProject(fresh, false);
                             s.appliedValues.clear(); // manual edits do not survive a fresh reload
                             s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
+                            // …and neither do capacity-sharing contracts: they lived on the OLD model's
+                            // connections, which this fresh load just replaced. Dropping the list keeps
+                            // /capacity-sharing honest instead of listing contracts nothing carries any more.
+                            s.capacitySharingContracts.clear();
                         }
                     }
                 }
