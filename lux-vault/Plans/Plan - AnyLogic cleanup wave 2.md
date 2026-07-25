@@ -209,18 +209,17 @@ Checked against the actual scopes: [[Prompt 1 - plan the GUI proven complete (du
 
 *Assessment (opinion, marked as such): executing wave 2 does not need to wait for plans 1 or 3, nor they for it — run wave 2's anchor lane beside their frontend lanes; the only ordering rules worth keeping are the two written into U1 and U7.*
 
-## 10. Running wave 2 on the laptop (machine 2) — added 25 Jul late evening, on Auke's question
+## 10. Should this job run on the laptop? (corrected 25 Jul late evening)
 
-**The facts, from [[Machine 2 setup]] (steps 1–9 done — A-01 ticked "works like a charm"):**
+*This replaces an earlier version of this section that used the weekend's 45-minute worker-loss incident as a laptop risk. That was wrong: the incident was a **process restart on the desktop** (marathon plan, Sat ~14:20) and had nothing to do with a laptop or with sleep. The misattribution was Fable's.*
 
-- The laptop is certified for exactly this class of work: *"What machine 2 may run: repo-self-sufficient tracks. Anchor-gated sessions are allowed but **≤ 1 at a time** on a 16 GB machine (6 GB heap each). Coordination between the machines runs over `origin` — no shared filesystem."* Wave 2's schedule (§5) already runs its anchor units **serially in one lane** — so the laptop's ≤ 1 rule costs the plan nothing.
-- **U0–U8 and U11 are repo-self-sufficient**: CI proves a fresh clone is enough (fixture and demo databases committed), and the formatter jar auto-downloads with a pinned sha256. That is ~85% of the plan's AT.
-- **Two units are machine-1-bound and stay there**: U9 needs the 891 jars of AnyLogic Professional 8.9.6, which is installed and licensed on machine 1 only (the guide itself: AnyLogic work is *"normally done on machine 1"*; a laptop install needs its own licence seat). U10's red/green test data is the `_alp\Classes` export in machine 1's full `lux-refactor` tree — the laptop got only the 3.2 MB survey fixture, not the export. Both units are **anchor-free**, so keeping them on machine 1 does not contend with plans 1/3 either.
-- **The net effect on §9**: the anchor-lane contention — the only real interference with plan 1 — **drops to ~zero**, because the RAM mutex is per machine. Machine 1 keeps both its anchor lanes for plan 1's backend units, plus Auke's own PR #42 work and plan 3's frontend lanes.
+**The simple picture.** The laptop is a second pair of hands, and it is about **30% slower than the desktop** (Auke, 25 Jul). So the job itself gets *slower* there — the anchor lane of ~2.5–3.5 h becomes ~3–4.5 h — but every hour it runs on the laptop is an hour the desktop is free for other work.
 
-**Two honest caveats:**
+**So the whole answer hangs on one question: would the desktop otherwise be busy?**
 
-1. **No anchor run has ever been timed on the laptop.** Machine 1 measures 95 s–4 m 31 s; the laptop's number does not exist. First act of a laptop execution: run `backend\gradlew.bat :merged:test` once and write the minutes down. U2–U6 contain roughly 6–8 anchor runs; if the laptop is 2× slower, that pads wall time by ~30–40 min — lead time, not AT, and CI (7 m 22 s, cloud) stays the referee either way.
-2. **A dozing laptop kills sessions mid-run** — the weekend already paid ~45 min once when a restart killed six workers. Plugged in, sleep off, for the duration of the anchor lane.
+- **Desktop busy** (plans 1/3 executing there, or Auke using it himself) → **yes, outsource**: the job costs ~1 h more on the clock, and buys ~2.5–3.5 h of freed desktop time.
+- **Desktop idle** → **no**: outsourcing then only makes the job ~1 h slower, for nothing.
 
-*Assessment (opinion): yes — outsource U0–U8 + U11 to the laptop and keep U9 + U10 on machine 1 (~2–3.5 h, anchor-free). It is the cleanest resolution of §9's one real contention, the trust story is unchanged (gates travel with the repo, CI referees, coordination over `origin`), and the two preconditions are one timed anchor run and a power cable.*
+**Two units cannot move either way**: U9 needs the AnyLogic 8.9.6 install + licence that exists only on machine 1, and U10's `_alp` test files are only in machine 1's `lux-refactor` tree (the laptop got just the 3.2 MB fixture). Both are anchor-free and small (~2–3.5 h together), so they sit on the desktop without being in anyone's way.
+
+**Practical, if outsourced**: laptop plugged in with sleep off while it works (a sleeping machine pauses its sessions — a general property, no incident behind it), one anchor-gated session at a time on its 16 GB ([[Machine 2 setup]] step 9), and the first anchor run there gets timed and written down — the 30% is the machine's overall speed, not a measured anchor number.
