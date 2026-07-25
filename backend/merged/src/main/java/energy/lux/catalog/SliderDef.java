@@ -28,7 +28,8 @@ public record SliderDef(
         LinkedHashMap<String, Double> presets,
         Reader reader,
         Effect effect,
-        List<String> options   // non-null alleen voor kind==ENUM: de geordende, selecteerbare optielabels
+        List<String> options,  // non-null alleen voor kind==ENUM: de geordende, selecteerbare optielabels
+        RangeReader range      // non-null wanneer min/max uit LIVE modelstaat komen (remake setRange-sliders)
 ) {
     /**
      * Convenience-constructor voor niet-ENUM sliders (geen optielijst). Houdt alle bestaande 13-arg call-sites
@@ -37,7 +38,30 @@ public record SliderDef(
     public SliderDef(String id, String label, String group, double min, double max, double step,
                      double defaultValue, String unit, SliderKind kind, String boundGcId,
                      LinkedHashMap<String, Double> presets, Reader reader, Effect effect) {
-        this(id, label, group, min, max, step, defaultValue, unit, kind, boundGcId, presets, reader, effect, null);
+        this(id, label, group, min, max, step, defaultValue, unit, kind, boundGcId, presets, reader, effect, null, null);
+    }
+
+    /** ENUM-defs: vaste min/max (0..n-1) + de optielabels. */
+    public SliderDef(String id, String label, String group, double min, double max, double step,
+                     double defaultValue, String unit, SliderKind kind, String boundGcId,
+                     LinkedHashMap<String, Double> presets, Reader reader, Effect effect,
+                     List<String> options) {
+        this(id, label, group, min, max, step, defaultValue, unit, kind, boundGcId, presets, reader, effect, options, null);
+    }
+
+    /**
+     * G3-U3: sliders waarvan het BEREIK uit de live modelstaat komt. Het remake-origineel doet dit met
+     * {@code sl_*.setRange(min, max)} in {@code f_updateElectricitySliders_collective} (tabElectricity/
+     * Functions.java r.642-720): de drie collectieve sliders krijgen als ondergrens de NIET-verstelbare
+     * (reeds geïnstalleerde) opwek/opslag en tonen daarboven 50 ha / 20 MW / 20 MWh speelruimte. De declaratieve
+     * {@code min}/{@code max} van deze record blijven de fallback (en de bron van waarheid voor alle andere
+     * sliders); is {@code range} gezet, dan wint die in {@link #toMap}. Additief: geen bestaande call-site wijzigt.
+     * <p>Deze uitbreiding hoort in de middenlaag zodra Erik's ontwerp landt (Track K, staande G3-randvoorwaarde).
+     */
+    @FunctionalInterface
+    public interface RangeReader {
+        /** @return {@code {min, max}} berekend uit live modelstaat. */
+        double[] read(EnergyModel em);
     }
 
     /** Reads the slider's current value out of live {@link EnergyModel} state (e.g. slider-GC capacity -> ha). */
@@ -58,8 +82,9 @@ public record SliderDef(
         m.put("id", id);
         m.put("label", label);
         m.put("group", group);
-        m.put("min", min);
-        m.put("max", max);
+        double[] r = range != null ? range.read(em) : null;   // G3-U3: live setRange, else the declared bounds
+        m.put("min", r != null ? r[0] : min);
+        m.put("max", r != null ? r[1] : max);
         m.put("step", step);
         m.put("unit", unit);
         m.put("kind", kind.toString());
