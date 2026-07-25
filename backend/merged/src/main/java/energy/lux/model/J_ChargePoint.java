@@ -161,15 +161,6 @@ public class J_ChargePoint implements I_ChargePointRegistration {
         + this.currentActiveChargingRequests.size();
   }
 
-  protected void
-      performCheck() { // This call will check if all chargingrequest have been charged in a
-    // timestep.
-    boolean check = true;
-    if (!check) {
-      throw new RuntimeException("Not all active charging requests where charged.");
-    }
-  }
-
   // Charge chargingRequest trough socket
   public void charge(
       I_ChargingRequest chargingRequest,
@@ -201,6 +192,15 @@ public class J_ChargePoint implements I_ChargePointRegistration {
   // V1G and V2G capabilities setters/getters
   public void setV1GCapability(boolean V1GCapable) {
     this.V1GCapable = V1GCapable;
+  }
+
+  protected void
+      performCheck() { // This call will check if all chargingrequest have been charged in a
+    // timestep.
+    boolean check = true;
+    if (!check) {
+      throw new RuntimeException("Not all active charging requests where charged.");
+    }
   }
 
   private double getSocketChargingCapacity_kW(I_ChargingRequest chargingRequest) {

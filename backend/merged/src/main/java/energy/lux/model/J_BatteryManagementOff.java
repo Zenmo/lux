@@ -18,14 +18,14 @@ import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
     creatorVisibility = Visibility.NONE)
 public class J_BatteryManagementOff implements I_BatteryManagement {
 
-  GridConnection gc;
-  private J_TimeParameters timeParameters;
-
   /**
    * This number is here for model snapshot storing purpose<br>
    * It needs to be changed when this class gets changed
    */
   private static final long serialVersionUID = 1L;
+
+  GridConnection gc;
+  private J_TimeParameters timeParameters;
 
   /** Default constructor */
   public J_BatteryManagementOff() {}

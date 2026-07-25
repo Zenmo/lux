@@ -181,10 +181,6 @@ public class J_EAStorage extends J_EAFlex {
         + "\n";
   }
 
-  protected void updateStateOfCharge(double deltaEnergy_kWh) {
-    stateOfCharge_fr += deltaEnergy_kWh / storageCapacity_kWh;
-  }
-
   // Setters
   public void setRoundTripEfficiency_r(double roundTripEfficiency_r) {
     if (roundTripEfficiency_r < 0 || roundTripEfficiency_r > 1) {
@@ -202,5 +198,9 @@ public class J_EAStorage extends J_EAFlex {
   // Getters
   public double getCurrentStateOfCharge_fr() {
     return this.stateOfCharge_fr;
+  }
+
+  protected void updateStateOfCharge(double deltaEnergy_kWh) {
+    stateOfCharge_fr += deltaEnergy_kWh / storageCapacity_kWh;
   }
 }

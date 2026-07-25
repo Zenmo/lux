@@ -11,6 +11,12 @@ import java.io.*;
 /** J_AssetFlows */
 public class J_AssetFlows implements Serializable {
 
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
+
   // Further Subdivision of asset types within energy carriers
   public double fixedConsumptionElectric_kW;
   public double heatPumpElectricityConsumption_kW;
@@ -26,12 +32,6 @@ public class J_AssetFlows implements Serializable {
   public double currentBatteriesProduction_kW;
   public double currentV2GProduction_kW;
   public double currentStoredEnergyBatteries_MWh;
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 
   /** Default constructor */
   public J_AssetFlows() {}

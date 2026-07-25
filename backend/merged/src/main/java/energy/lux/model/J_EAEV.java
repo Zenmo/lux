@@ -356,19 +356,6 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         + roundToDecimal(charged_kWh, 2);
   }
 
-  protected void setV2GActive(
-      boolean
-          activateV2G) { // Should only be called by the chargingManagement class or J_EAEV during
-    // initialization itself. (No such thing as friend class in java, so only
-    // can put on protected).
-    this.V2GActive = activateV2G;
-    if (this.V2GCapable && activateV2G) {
-      this.assetFlowCategory = OL_AssetFlowCategories.V2GPower_kW;
-    } else {
-      this.assetFlowCategory = OL_AssetFlowCategories.evChargingPower_kW;
-    }
-  }
-
   // Methods from I_Vehicle
   public void setVehicleScaling(double vehicleScaling) {
     this.vehicleScaling = vehicleScaling;
@@ -388,6 +375,19 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
   public void setV2GCapable(boolean isV2GCapable) {
     this.V2GCapable = isV2GCapable;
     setV2GActive(getV2GActive());
+  }
+
+  protected void setV2GActive(
+      boolean
+          activateV2G) { // Should only be called by the chargingManagement class or J_EAEV during
+    // initialization itself. (No such thing as friend class in java, so only
+    // can put on protected).
+    this.V2GActive = activateV2G;
+    if (this.V2GCapable && activateV2G) {
+      this.assetFlowCategory = OL_AssetFlowCategories.V2GPower_kW;
+    } else {
+      this.assetFlowCategory = OL_AssetFlowCategories.evChargingPower_kW;
+    }
   }
 
   // Temporary, till OL_EnergyAssetType is removed!!!!

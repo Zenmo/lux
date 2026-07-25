@@ -11,6 +11,12 @@ import java.io.*;
 /** J_ExperimentSettingsData */
 public class J_ExperimentSettingsData implements Serializable {
 
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
+
   public String timeStep_h = "";
   public String timeStepsElapsed = "";
   public String modelHoursElapsed_h = "";
@@ -25,12 +31,6 @@ public class J_ExperimentSettingsData implements Serializable {
   public String nGridOperators = "";
   public String nNationalEnergyMarket = "";
   public double shareElectricvehiclesInHouseholds = 0.0;
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 
   /** Default constructor */
   public J_ExperimentSettingsData() {}

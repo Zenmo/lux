@@ -15,16 +15,16 @@ import java.util.EnumSet;
 @JsonIgnoreType
 public class J_ValueMap<E extends Enum<E>> implements Serializable {
 
-  //
-  private final EnumSet<E> enumSet;
-  // private final Class<E> enumClass;
-  private double[] valuesArray;
-
   /**
    * This number is here for model snapshot storing purpose<br>
    * It needs to be changed when this class gets changed
    */
   private static final long serialVersionUID = 1L;
+
+  //
+  private final EnumSet<E> enumSet;
+  // private final Class<E> enumClass;
+  private double[] valuesArray;
 
   // = new double[OL_AssetFlowCategories.values().length]; // Use array with size
   // of all possible energyCarriers; more than strictly needed but memory footprint

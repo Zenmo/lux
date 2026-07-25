@@ -15,16 +15,16 @@ import java.util.EnumSet;
 @JsonIgnoreType
 public class J_FlowsMap implements Serializable {
 
-  private double[] valuesArray = new double[OL_EnergyCarriers.values().length];
-  // Use array with size of all possible energyCarriers; more than strictly
-  // needed but memory footprint is negligable anyway.;
-  private EnumSet<OL_EnergyCarriers> energyCarrierList = EnumSet.noneOf(OL_EnergyCarriers.class);
-
   /**
    * This number is here for model snapshot storing purpose<br>
    * It needs to be changed when this class gets changed
    */
   private static final long serialVersionUID = 1L;
+
+  private double[] valuesArray = new double[OL_EnergyCarriers.values().length];
+  // Use array with size of all possible energyCarriers; more than strictly
+  // needed but memory footprint is negligable anyway.;
+  private EnumSet<OL_EnergyCarriers> energyCarrierList = EnumSet.noneOf(OL_EnergyCarriers.class);
 
   /** Default constructor */
   public J_FlowsMap() {}

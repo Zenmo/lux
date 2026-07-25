@@ -1109,7 +1109,7 @@ public class GridConnection extends Agent implements I_AssetOwner {
         || assetType
             == OL_EnergyAssetType
                 .HYDROGEN_VAN) { // No mobility pattern for business vans available yet!! Falling
-                                 // back to truck mobility pattern
+      // back to truck mobility pattern
       int rowIndex = uniform_discr(1, 7); // Truck trip CSV (used for vans) has 7 valid rows.
       tripTracker =
           new J_ActivityTrackerTrips(
@@ -1128,7 +1128,7 @@ public class GridConnection extends Agent implements I_AssetOwner {
           || rowIndex == 42
           || rowIndex
               == 150) { // 28, 42, 150, 445, 457, 483, 540, 563 all impossible triptrackers for
-                        // vehicles with 116 kWh and 0.16 kWhpkm
+        // vehicles with 116 kWh and 0.16 kWhpkm
         rowIndex = uniform_discr(0, 200);
       }
       tripTracker =
@@ -1348,7 +1348,7 @@ public class GridConnection extends Agent implements I_AssetOwner {
             instanceof
             J_EAEV
                 ev) { // J_EAEV that already has triptracker, but still needs to prepare next trip
-                      // to determine chargedeadline.
+      // to determine chargedeadline.
       tripTracker.prepareNextActivity(energyModel.p_timeVariables, p_chargePoint);
     }
     c_tripTrackers.add(tripTracker);

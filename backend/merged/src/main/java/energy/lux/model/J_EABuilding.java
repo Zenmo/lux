@@ -254,12 +254,6 @@ public class J_EABuilding extends J_EAStorageHeat {
         + this.heatCapacity_JpK;
   }
 
-  @Override
-  protected void updateStateOfCharge(double deltaEnergy_kWh) {
-    double tempDelta_degC = deltaEnergy_kWh / (this.heatCapacity_JpK / 3.6E6);
-    this.temperature_degC += tempDelta_degC;
-  }
-
   // Methods for Optional Heat Buffer
   // Interior heat buffer may represent the radiator or floor heating. Typical delay is 0.5 or 3
   // hours respectively.
@@ -277,6 +271,12 @@ public class J_EABuilding extends J_EAStorageHeat {
     this.exteriorReleaseSchedule_kWh =
         new double[(int) (delayTime_h / this.timeParameters.getTimeStep_h())];
     this.exteriorReleaseScheduleIndex = 0;
+  }
+
+  @Override
+  protected void updateStateOfCharge(double deltaEnergy_kWh) {
+    double tempDelta_degC = deltaEnergy_kWh / (this.heatCapacity_JpK / 3.6E6);
+    this.temperature_degC += tempDelta_degC;
   }
 
   private double getInteriorHeatRelease(double heatAbsorbed_kWh) {

@@ -269,16 +269,16 @@ public class J_EAStorageHeat extends J_EAStorage {
     ambientTemperature_degC = currentAmbientTemperature_degC;
   }
 
+  // @Override
+  public double getCurrentTemperature() {
+    return temperature_degC;
+  }
+
   @Override
   protected void updateStateOfCharge(double deltaEnergy_kWh) {
     double tempDelta_degC = deltaEnergy_kWh / (heatCapacity_JpK / 3.6E6);
     this.temperature_degC += tempDelta_degC;
     stateOfCharge_fr =
         (temperature_degC - minTemperature_degC) / (maxTemperature_degC - minTemperature_degC);
-  }
-
-  // @Override
-  public double getCurrentTemperature() {
-    return temperature_degC;
   }
 }

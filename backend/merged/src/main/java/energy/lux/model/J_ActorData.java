@@ -11,6 +11,18 @@ import java.io.*;
 /** J_ActorData */
 public class J_ActorData implements Serializable {
 
+  /*
+  public ArrayList returnData() {
+  	ArrayList data = new ArrayList({actorID, actorType, parentActorID, energySupplier, ownedGridConnection.toString(), energySupplierDistrictHeat.toString(), electricityVolume_kWh, heatVolume_kWh, methaneVolume_kWh, hydrogenVolume_kWh, balanceElectricity_eur, balanceHeat_eur, balanceMethane_eur, balanceHydrogen_eur});
+  	return data;
+
+  }*/
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
+
   public String actorID;
   public String group;
   public String gridOperator;
@@ -36,18 +48,6 @@ public class J_ActorData implements Serializable {
   public String taxContractScope;
   public boolean b_methaneUsedWithoutContracts;
   public boolean b_hydrogenUsedWithoutContracts;
-
-  /*
-  public ArrayList returnData() {
-  	ArrayList data = new ArrayList({actorID, actorType, parentActorID, energySupplier, ownedGridConnection.toString(), energySupplierDistrictHeat.toString(), electricityVolume_kWh, heatVolume_kWh, methaneVolume_kWh, hydrogenVolume_kWh, balanceElectricity_eur, balanceHeat_eur, balanceMethane_eur, balanceHydrogen_eur});
-  	return data;
-
-  }*/
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 
   /** Default constructor */
   public J_ActorData() {}

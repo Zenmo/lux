@@ -713,7 +713,7 @@ public class EnergyModel extends Agent {
 
     for (GridConnection gc :
         c_gridConnections) { // Can't do this in parallel due to different threads writing to the
-                             // same values!
+      // same values!
 
       fm_currentBalanceFlows_kW.addFlows(gc.fm_currentBalanceFlows_kW);
       fm_currentProductionFlows_kW.addFlows(gc.fm_currentProductionFlows_kW);
@@ -1071,7 +1071,7 @@ public class EnergyModel extends Agent {
               p ->
                   p.p_gridNodeID.equals(
                       GN.p_parentNodeID)); // Works as long as p_gridNodeID is not null.
-                                           // p_parentNodeID can be null no problemo.
+      // p_parentNodeID can be null no problemo.
       // if (GN.p_parentNodeID == null) {
       if (parentNode == null) {
         f_gridNodeRecursiveAdd(GN);
@@ -1117,7 +1117,7 @@ public class EnergyModel extends Agent {
     copyOfGridConnectionList.removeAll(
         Arrays.asList(
             pop_gridConnections)); // Remove all default gridconnections (no flex control, only used
-                                   // for gridnode profile)
+    // for gridnode profile)
     return copyOfGridConnectionList;
   }
 
@@ -1665,19 +1665,18 @@ public class EnergyModel extends Agent {
     v_totalDeltaStoredEnergy_MWh =
         v_batteryStoredEnergyDeltaSinceStart_MWh
             + deltaThermalEnergySinceStart_MWh; // Positive number means more energy stored at the
-                                                // end of the simulation.
+    // end of the simulation.
 
     // Total selfconsumption, selfsufficiency
     v_totalEnergySelfConsumed_MWh =
         v_totalEnergyConsumed_MWh
             - (v_totalEnergyImport_MWh
                 + max(
-                    0,
-                    -v_totalDeltaStoredEnergy_MWh)); // Putting positive delta-stored energy here
-                                                     // assumes this energy was imported as opposed
-                                                     // to self-produced. Putting negative
-                                                     // delta-stored energy here assumes this energy
-                                                     // was self-consumed, as opposed to exported.
+                    0, -v_totalDeltaStoredEnergy_MWh)); // Putting positive delta-stored energy here
+    // assumes this energy was imported as opposed
+    // to self-produced. Putting negative
+    // delta-stored energy here assumes this energy
+    // was self-consumed, as opposed to exported.
     // v_totalSelfConsumedEnergy_MWh = totalEnergyUsed_MWh - (v_totalImportedEnergy_MWh +
     // max(0,-v_totalDeltaStoredEnergy_MWh)); // Putting positive delta-stored energy here assumes
     // this energy was imported as opposed to self-produced. Putting negative delta-stored energy
@@ -1709,8 +1708,8 @@ public class EnergyModel extends Agent {
     v_modelSelfSufficiency_fr =
         v_totalEnergySelfConsumed_MWh
             / v_totalEnergyConsumed_MWh; // Calculation based on (total_consumption - total_import)
-                                         // / total_consumption. Positive delta-stored energy is
-                                         // contained in v_totalSelfConsumedEnergy_MWh.
+    // / total_consumption. Positive delta-stored energy is
+    // contained in v_totalSelfConsumedEnergy_MWh.
     // v_modelSelfSufficiency_fr = v_totalSelfConsumedEnergy_MWh / totalEnergyUsed_MWh; //
     // Calculation based on (total_consumption - total_import) / total_consumption. Positive
     // delta-stored energy is contained in v_totalSelfConsumedEnergy_MWh.
@@ -1940,7 +1939,7 @@ public class EnergyModel extends Agent {
     copyOfGridConnectionList.removeAll(
         Arrays.asList(
             pop_gridConnections)); // Remove all default gridconnections (no flex control, only used
-                                   // for gridnode profile)
+    // for gridnode profile)
 
     return copyOfGridConnectionList;
   }

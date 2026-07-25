@@ -20,6 +20,12 @@ import java.util.*;
     creatorVisibility = Visibility.NONE)
 public class J_BatteryManagementPeakShavingForecast implements I_BatteryManagement {
 
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
+
   private double[] batteryChargingSchedule_kW = new double[96];
   private GridConnection parentGC;
   private Agent target = parentGC;
@@ -31,12 +37,6 @@ public class J_BatteryManagementPeakShavingForecast implements I_BatteryManageme
 
   // Stored
   private double[] storedBatteryChargingSchedule_kW;
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 
   public J_BatteryManagementPeakShavingForecast() {}
 
@@ -131,6 +131,17 @@ public class J_BatteryManagementPeakShavingForecast implements I_BatteryManageme
         + c_targetGridConnections;
   }
 
+  // Get parentagent
+  public Agent getParentAgent() {
+    return this.parentGC;
+  }
+
+  // Store and reset states
+  public void storeStatesAndReset() {
+    this.storedBatteryChargingSchedule_kW = batteryChargingSchedule_kW;
+    this.batteryChargingSchedule_kW = new double[batteryChargingSchedule_kW.length];
+  }
+
   /*
    * This method creates a 24 hour electricity load forecast based on all fixed profiles, including possible heating demand
    */
@@ -201,17 +212,6 @@ public class J_BatteryManagementPeakShavingForecast implements I_BatteryManageme
       }
     }
     return nettoBalanceTotal_kW;
-  }
-
-  // Get parentagent
-  public Agent getParentAgent() {
-    return this.parentGC;
-  }
-
-  // Store and reset states
-  public void storeStatesAndReset() {
-    this.storedBatteryChargingSchedule_kW = batteryChargingSchedule_kW;
-    this.batteryChargingSchedule_kW = new double[batteryChargingSchedule_kW.length];
   }
 
   private double[] calculateBatteryChargingSchedule(J_TimeVariables timeVariables) {

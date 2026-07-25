@@ -17,18 +17,18 @@ import java.util.EnumSet;
 @JsonIgnoreType
 public class J_AssetFlowsAccumulatorMap implements Serializable {
 
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
+
   private ZeroAccumulator[] accumulatorArray =
       new ZeroAccumulator[OL_AssetFlowCategories.values().length];
   // Use array with size of all possible energyCarriers; more than strictly
   // needed but memory footprint is negligable anyway.;
   private EnumSet<OL_AssetFlowCategories> assetFlowsList =
       EnumSet.noneOf(OL_AssetFlowCategories.class);
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 
   /** Default constructor */
   public J_AssetFlowsAccumulatorMap() {

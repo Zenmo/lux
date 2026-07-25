@@ -32,9 +32,8 @@ public class GridNode extends Agent {
   public double v_lowPassFactor_fr =
       min(
           1,
-          0.8
-              * 0.25) // min(1, 0.8 * energyModel.p_timeStep_h), is there an initialisation function
-                      // for GridNode?
+          0.8 * 0.25) // min(1, 0.8 * energyModel.p_timeStep_h), is there an initialisation function
+      // for GridNode?
       ;
   public double v_peakLoadFilteredElectricity_kW = 0;
   public double v_timeOfPeakLoadFiltered_h;
@@ -44,11 +43,8 @@ public class GridNode extends Agent {
   public double v_currentCongestionPrice_eurpkWh;
   public double v_filteredLoadCongestionPricing_kW;
   public double v_lowPassFactorCongestionPricing_fr =
-      min(
-          1,
-          0.25
-              * 0.25) // min(1, 0.25 * energyModel.p_timeStep_h), is there an initialisation
-                      // function for GridNode?
+      min(1, 0.25 * 0.25) // min(1, 0.25 * energyModel.p_timeStep_h), is there an initialisation
+      // function for GridNode?
       ;
   public double v_totalTimeOverloaded_h = 0;
   public double v_annualExcessImport_MWh = 0;
@@ -344,9 +340,8 @@ public class GridNode extends Agent {
           v_totalTimeOverloaded_h += timeParameters.getTimeStep_h();
         }
         if (abs(v_currentLoadElectricityLowPassed_kW)
-            > abs(
-                v_peakLoadFilteredElectricity_kW)) { // store maximum absolute load, but retain
-                                                     // sign!
+            > abs(v_peakLoadFilteredElectricity_kW)) { // store maximum absolute load, but retain
+          // sign!
           v_peakLoadFilteredElectricity_kW = (v_currentLoadElectricityLowPassed_kW);
           v_timeOfPeakLoadFiltered_h = timeVariables.getT_h();
         }

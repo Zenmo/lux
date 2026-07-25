@@ -13,6 +13,13 @@ import java.util.Arrays;
 /** ZeroAccumulator */
 @JsonIgnoreType
 public class ZeroAccumulator {
+
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
+
   public boolean hasTimeSeries = false;
   private double[] timeSeries;
   private double duration_h;
@@ -29,12 +36,6 @@ public class ZeroAccumulator {
 
   private int numStepsAdded = 0;
   private int numStepsAddedThisEntry = 0;
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 
   // Used when signal resolution is different from the timestep
 

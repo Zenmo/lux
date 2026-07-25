@@ -78,40 +78,6 @@ public class J_ChargingManagementPriceScheduled implements I_ChargingManagement 
     return "Active charging type: " + this.activeChargingType;
   }
 
-  // Stored
-  // The "Simple Wrapper" defined inside
-  private static class ActiveSession {
-    public final I_ChargingRequest chargingRequest;
-    public double[] chargeProfile_kW;
-    // public double startTime_h;
-    public boolean isFinished = false;
-    private int currentIdx = 0;
-
-    // private double endTime_h;
-
-    public ActiveSession(I_ChargingRequest chargingRequest, double[] chargeProfile_kW) {
-      this.chargingRequest = chargingRequest;
-      this.chargeProfile_kW = chargeProfile_kW;
-      // this.startTime_h = startTime_h;
-    }
-
-    public void charge(
-        J_ChargePoint chargePoint, GridConnection gc, J_TimeVariables timeVariables) {
-      chargePoint.charge(
-          this.chargingRequest, this.chargeProfile_kW[currentIdx], timeVariables, gc);
-      currentIdx++;
-      if (this.chargeProfile_kW.length == currentIdx) {
-        this.isFinished = true;
-      }
-    }
-
-    /*public void checkIfFinished() {
-    	if (currentIdx < chargeProfile_kW.length) {
-    		traceln("Warning!! Charge sesssion aborted too early! Missing %s timesteps!", chargeProfile_kW.length-currentIdx);
-    	}
-    }*/
-  }
-
   /**
    * This charging strategy creates a charging schedule that is quasi-cost-optimal, and allows the
    * inclusion of a market feedback mechanism to reduce excessive charging spikes during minimum
@@ -234,5 +200,39 @@ public class J_ChargingManagementPriceScheduled implements I_ChargingManagement 
     // copy, just a pointer to the same list!
     activeSessions = new ArrayList<>();
     // traceln("active session reset!");
+  }
+
+  // Stored
+  // The "Simple Wrapper" defined inside
+  private static class ActiveSession {
+    public final I_ChargingRequest chargingRequest;
+    public double[] chargeProfile_kW;
+    // public double startTime_h;
+    public boolean isFinished = false;
+    private int currentIdx = 0;
+
+    // private double endTime_h;
+
+    public ActiveSession(I_ChargingRequest chargingRequest, double[] chargeProfile_kW) {
+      this.chargingRequest = chargingRequest;
+      this.chargeProfile_kW = chargeProfile_kW;
+      // this.startTime_h = startTime_h;
+    }
+
+    public void charge(
+        J_ChargePoint chargePoint, GridConnection gc, J_TimeVariables timeVariables) {
+      chargePoint.charge(
+          this.chargingRequest, this.chargeProfile_kW[currentIdx], timeVariables, gc);
+      currentIdx++;
+      if (this.chargeProfile_kW.length == currentIdx) {
+        this.isFinished = true;
+      }
+    }
+
+    /*public void checkIfFinished() {
+    	if (currentIdx < chargeProfile_kW.length) {
+    		traceln("Warning!! Charge sesssion aborted too early! Missing %s timesteps!", chargeProfile_kW.length-currentIdx);
+    	}
+    }*/
   }
 }
