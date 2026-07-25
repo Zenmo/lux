@@ -94,6 +94,17 @@ And the duplicate-button worry specifically: **already solved by construction** 
 
 **My recommendation (opinion, not a decision):** B and C as the next small units — they make the loop trustworthy and answer your which-button question permanently, for roughly an afternoon of AT. D as its own reviewable unit (or a few, per file) after PR #42 merges, so the 238 reviewed rows aren't mixed with 345 new ones. E goes to Erik in Monday's debrief alongside the Track K note. A TMS and any Kotlin/KMP string-ownership: no.
 
+## 7. The question, in plain words
+
+The app shows Dutch or English; every English word lives in one list you edit in Obsidian. That works today and stays, whatever you answer. **Which extras do you want built? (any letters)**
+
+- **B** — machine checks on the word list, so a typo or a lost row turns red automatically instead of depending on a careful human (~2–4 h machine time) — *recommended*
+- **C** — "which button is this?" pictures: a hidden mode shows every text's row-name on the real screen, one screenshot per screen (~1–2 h) — *recommended*
+- **D** — put the ≥ 345 texts still outside the list (mostly chart interiors) into it, so English mode stops being half-Dutch (~4–8 h, after PR #42 merges) — *recommended*
+- **E** — ask Erik on Monday to make the server send code-names instead of Dutch words, so those become translatable too (a conversation, not code) — *recommended*
+
+"BCDE" = the recommended path. Nothing typed = nothing extra; today's setup stays.
+
 **Answer:**
 
 *(type letters here — any combination; or move card A-19 on your board)*

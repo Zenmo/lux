@@ -27,6 +27,8 @@ Answering a choice happens on the active worksheet the board card links to (type
 
 **Card IDs (Auke, 25 Jul):** every card starts with a stable ID (`A-01 ·`, `A-02 ·`, …; next free number, never reused, kept when a card moves or is reworded). Chat and notes refer to cards **by ID plus the exact title words** — never by paraphrase, so Auke can grep them.
 
+**A decision ask is a question, in children's language (Auke, 25 Jul):** every card in the Decide lane is written jargon-free and contains (1) an explicit question ending in a question mark, (2) lettered options, each one line with its cost and a marked recommendation, and (3) what happens if Auke answers nothing. A list of facts implying "say go" is not a decision ask — Auke's words: *"the worst way I've ever been asked for a decision."* Few words; the goal is that the issue disappears, never to be talked about again.
+
 ## What every Claude session does
 
 1. **At the start of a turn**: read [[Auke's board]], [[Task board]] and [[Decision archive]]; process moved cards and typed-in answers first.
