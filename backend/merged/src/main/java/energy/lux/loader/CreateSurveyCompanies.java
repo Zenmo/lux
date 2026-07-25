@@ -692,7 +692,7 @@ final class CreateSurveyCompanies {
             double maxChargingPower_kW = loader.avgc_data.p_avgEVMaxChargePowerCar_kW;
 
             for (int i = 0; i < nbPetroleumFuelCarsComute; i++) {
-                loader.f_addPetroleumFuelVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, 0);
+                loader.houses.f_addPetroleumFuelVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, 0);
             }
 
             // check if charge power is filled in (getPowerPerChargePointKw() is java.lang.Float -> unbox to double)
@@ -740,7 +740,7 @@ final class CreateSurveyCompanies {
                 }
 
                 for (int i = 0; i < nbPetroleumFuelCars; i++) {
-                    loader.f_addPetroleumFuelVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, annualTravelDistance_km);
+                    loader.houses.f_addPetroleumFuelVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, annualTravelDistance_km);
                 }
 
                 if (nbEVCars > 0 && transport.getCars().getPowerPerChargePointKw() != null) {
@@ -785,7 +785,7 @@ final class CreateSurveyCompanies {
                 }
 
                 for (int i = 0; i < nbPetroleumFuelVans; i++) {
-                    loader.f_addPetroleumFuelVehicle(companyGC, OL_VehicleType.VAN, isDefaultVehicle, annualTravelDistance_km);
+                    loader.houses.f_addPetroleumFuelVehicle(companyGC, OL_VehicleType.VAN, isDefaultVehicle, annualTravelDistance_km);
                 }
 
                 // FAITHFUL ASYMMETRY: vans guard on '< 0' (strictly negative), NOT '<= 0' like cars/trucks.
@@ -831,7 +831,7 @@ final class CreateSurveyCompanies {
                 }
 
                 for (int i = 0; i < nbPetroleumFuelTrucks; i++) {
-                    loader.f_addPetroleumFuelVehicle(companyGC, OL_VehicleType.TRUCK, isDefaultVehicle, annualTravelDistance_km);
+                    loader.houses.f_addPetroleumFuelVehicle(companyGC, OL_VehicleType.TRUCK, isDefaultVehicle, annualTravelDistance_km);
                 }
 
                 if (nbEVTrucks > 0 && transport.getTrucks().getPowerPerChargePointKw() != null) {
