@@ -4,6 +4,8 @@ import energy.lux.model.EnergyModel;
 import energy.lux.model.GridConnection;
 import energy.lux.model.J_CapacitySharingContract;
 
+import java.util.List;
+
 import static com.anylogic.engine.UtilitiesArray.max;
 
 /**
@@ -51,6 +53,27 @@ public final class CapacitySharingEffects {
     public static final int DELIVERY = 0;
     public static final int FEED_IN = 1;
     public static final int BOTH = 2;
+
+    /**
+     * G3-U3b — the UI-remake's ONLY data-carrying tabEHub delta: {@code rb_capacitySharingDeliveryOrFeedin}'s
+     * option texts were translated to Dutch ("Delivery" / "Feed in" / "Both" -> "Afname" / "Teruglevering" /
+     * "Beide"). Indices and the default (2 = BOTH) are UNCHANGED — the constants above and
+     * {@code CapacitySharingTest.radioIndicesMatchTheSource()} still hold. Exposed here in radio order so the
+     * frontend can render the control from data when capacity sharing gets a UI; it has none today.
+     * Moves to the middle layer when the design lands (Track K).
+     */
+    public static final List<String> DELIVERY_OR_FEEDIN_OPTIONS = List.of("Afname", "Teruglevering", "Beide");
+
+    /** {@code cb_capacitySharingWeekendDistinction} label — remake capitalised it (was "verschil week & weekend"). */
+    public static final String WEEKEND_DISTINCTION_LABEL = "Verschil week & weekend";
+
+    /**
+     * {@code t_capacitySharingRecievingGC}'s initial text in the remake. FLAGGED, NOT FIXED: the source's own
+     * reset function still writes the OLD sentence ("Klik op een gebouw dat capaciteit gaat ontvangen"), so
+     * after the first reset the panel shows different wording than on entry. Bug-compatible per the
+     * faithfulness rule; see REMAKE_SPEC - tabMobility + tabEHub, gr_nfatoSettings.
+     */
+    public static final String RECEIVING_GC_PROMPT = "Klik het bedrijf dat capaciteit gaat ontvangen";
 
     /**
      * Outcome of {@link #checkCapacitySharingContract}. GERECONSTRUEERD: the source calls
