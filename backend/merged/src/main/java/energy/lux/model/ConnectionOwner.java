@@ -46,6 +46,20 @@ public class ConnectionOwner extends Actor {
   public ArrayList<GridConnection> c_ownedGridConnections = new ArrayList<>();
   public ArrayList<GIS_Building> c_ownedBuildings = new ArrayList<>();
 
+  public void f_resetStates() {
+    // Reset energytotals
+    // v_totalElectricityUsed_kWh = v_totalHeatUsed_kWh = v_totalMethaneUsed_kWh =
+    // v_totalHydrogenUsed_kWh = v_totalPetroleumFuelUsed_kWh = 0;
+    // Reset finances
+    // v_balanceElectricity_eur = v_balanceElectricityDelivery_eur =
+    // v_balanceElectricityTransport_eur = v_balanceElectricityTax_eur = 0;
+
+  }
+
+  public ArrayList<GridConnection> f_getOwnedGridConnections() {
+    return this.c_ownedGridConnections;
+  }
+
   // ---- AdditionalClassCode ----
   @Override
   public void onCreate() {
@@ -479,11 +493,10 @@ public class ConnectionOwner extends Actor {
 
       price_eurpkWh +=
           v_contractTax.deliveryTax_eurpkWh
-              + v_contractTax
-                  .proportionalTax_pct; // * (v_contractTax.deliveryTax_eurpkWh +
-                                        // v_currentNodalPrice_eurpkWh +
-                                        // v_contractDelivery.deliveryPrice_eurpkWh +
-                                        // v_electricityVariablePrice_eurpkWh)
+              + v_contractTax.proportionalTax_pct; // * (v_contractTax.deliveryTax_eurpkWh +
+      // v_currentNodalPrice_eurpkWh +
+      // v_contractDelivery.deliveryPrice_eurpkWh +
+      // v_electricityVariablePrice_eurpkWh)
       price_eurpkWh = price_eurpkWh * (1 + 0.01 * v_contractTax.proportionalTax_pct);
     } else {
       // Delivery
@@ -513,11 +526,10 @@ public class ConnectionOwner extends Actor {
       }*/
       price_eurpkWh +=
           v_contractTax.feedinTax_eurpkWh
-              + v_contractTax
-                  .proportionalTax_pct; // * (v_contractTax.deliveryTax_eurpkWh +
-                                        // v_currentNodalPrice_eurpkWh +
-                                        // v_contractDelivery.deliveryPrice_eurpkWh +
-                                        // v_electricityVariablePrice_eurpkWh)
+              + v_contractTax.proportionalTax_pct; // * (v_contractTax.deliveryTax_eurpkWh +
+      // v_currentNodalPrice_eurpkWh +
+      // v_contractDelivery.deliveryPrice_eurpkWh +
+      // v_electricityVariablePrice_eurpkWh)
       price_eurpkWh = price_eurpkWh * (1 + 0.01 * v_contractTax.proportionalTax_pct);
     }
     // traceln(price_eurpkWh);
@@ -527,7 +539,7 @@ public class ConnectionOwner extends Actor {
   double f_getAvailablePowerAtPrice(double currentPowerDrawn_kW) {
     double
         availablePower_kW; // , availablePowerDelivery, availablePowerTransport, availablePowerTax =
-                           // 0;
+    // 0;
 
     /*if( currentPowerDrawn_kW >= 0 ){
     	// Check if one of the pricebands is at a 'breakpoint'
@@ -576,7 +588,7 @@ public class ConnectionOwner extends Actor {
     if (currentPowerDrawn_kW >= 0) { // Only check if current power is positive or negative
       availablePower_kW =
           1e10; // 'Infinite', in this case 10 TW. Something else should be the limiting factor on
-                // power.
+      // power.
     } else {
       availablePower_kW = -currentPowerDrawn_kW;
     }
@@ -643,23 +655,9 @@ public class ConnectionOwner extends Actor {
     return v_hydrogenPrice_eurpkWh;
   }
 
-  public void f_resetStates() {
-    // Reset energytotals
-    // v_totalElectricityUsed_kWh = v_totalHeatUsed_kWh = v_totalMethaneUsed_kWh =
-    // v_totalHydrogenUsed_kWh = v_totalPetroleumFuelUsed_kWh = 0;
-    // Reset finances
-    // v_balanceElectricity_eur = v_balanceElectricityDelivery_eur =
-    // v_balanceElectricityTransport_eur = v_balanceElectricityTax_eur = 0;
-
-  }
-
   void f_initialize() {
     // What happens if this function is triggered multiple times per connectionOwner?
     f_setContractValues();
     f_connectToParentActor();
-  }
-
-  public ArrayList<GridConnection> f_getOwnedGridConnections() {
-    return this.c_ownedGridConnections;
   }
 }

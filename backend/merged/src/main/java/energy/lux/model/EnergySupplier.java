@@ -41,13 +41,6 @@ public class EnergySupplier extends Actor {
   public double p_fixedFeedinTariff_eurpkWh;
   public boolean p_salderenActive;
 
-  // ---- AdditionalClassCode ----
-
-  // ---- Functions ----
-  public void f_connectToChild(Agent ConnectingChildNode) {
-    subConnections.connectTo(ConnectingChildNode);
-  }
-
   public double f_doEnergyTransaction(double transactionVolume_kWh, OL_ContractType contractType) {
     double transactionCostClient_eur = 0;
     double transactionCostNat_eur = 0;
@@ -102,5 +95,12 @@ public class EnergySupplier extends Actor {
     v_totalElectricitySoldToNat_kWh -= min(0, v_currentNettElectricityVolume_kWh);
     v_currentBalanceNat_eur -=
         v_currentNettElectricityVolume_kWh * v_currentVariableElectricityPrice_eurpkWh;
+  }
+
+  // ---- AdditionalClassCode ----
+
+  // ---- Functions ----
+  public void f_connectToChild(Agent ConnectingChildNode) {
+    subConnections.connectTo(ConnectingChildNode);
   }
 }

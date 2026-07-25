@@ -18,19 +18,6 @@ public class GCHouse extends GridConnection {
   public OL_HouseholdCookingMethod p_cookingMethod;
   public J_PBLParameters p_PBLParameters;
 
-  // ---- AdditionalClassCode ----
-  @Override
-  public void f_operateFlexAssets(J_TimeVariables timeVariables) {
-    f_operateFlexAssets_overwrite(timeVariables);
-  }
-
-  // ---- Functions ----
-  public void f_operateFlexAssets_overwrite(J_TimeVariables timeVariables) {
-    f_manageCookingTracker(timeVariables);
-    // f_manageAirco(timeVariables);
-    super.f_operateFlexAssets(timeVariables);
-  }
-
   protected void f_manageCookingTracker(J_TimeVariables timeVariables) {
     // Add heat from cooking assets to house
     if (p_cookingTracker != null) { // check for presence of cooking asset
@@ -44,5 +31,18 @@ public class GCHouse extends GridConnection {
       	p_BuildingThermalAsset.v_powerFraction_fr += residualHeatGasPit_kW / p_BuildingThermalAsset.getCapacityHeat_kW(); // Does this work out correctly with new heatingManagement structure??
       }*/
     }
+  }
+
+  // ---- AdditionalClassCode ----
+  @Override
+  public void f_operateFlexAssets(J_TimeVariables timeVariables) {
+    f_operateFlexAssets_overwrite(timeVariables);
+  }
+
+  // ---- Functions ----
+  public void f_operateFlexAssets_overwrite(J_TimeVariables timeVariables) {
+    f_manageCookingTracker(timeVariables);
+    // f_manageAirco(timeVariables);
+    super.f_operateFlexAssets(timeVariables);
   }
 }

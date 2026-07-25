@@ -37,26 +37,6 @@ public class GridOperator extends Actor {
   public ArrayList<GridNode> c_congestedGNConsumption = new ArrayList<>();
   public ArrayList<GridNode> c_heatGridNodes = new ArrayList<>();
 
-  // ---- AdditionalClassCode ----
-  @Override
-  public void onCreate() {
-    super.onCreate();
-
-    energyModel.c_actors.add(this);
-  }
-
-  // ---- Functions ----
-  public void f_connectToChild(GridNode ConnectingChildNode, OL_EnergyCarriers energyType) {
-    if (energyType == OL_EnergyCarriers.ELECTRICITY) {
-      c_electricityGridNodes.add(ConnectingChildNode);
-    } else if (energyType == OL_EnergyCarriers.HEAT) {
-      c_heatGridNodes.add(ConnectingChildNode);
-    } else {
-      traceln(
-          "f_connectToChild vanuit GridOperator voegt een type Node toe wat geen ELECTRICITY gridNOde is");
-    }
-  }
-
   public void f_updateCongestionTariff() {
     for (GridNode n : c_electricityGridNodes) {
       double currentLoad_kW = n.v_filteredLoadCongestionPricing_kW;
@@ -93,6 +73,26 @@ public class GridOperator extends Actor {
           }
         }
       }
+    }
+  }
+
+  // ---- AdditionalClassCode ----
+  @Override
+  public void onCreate() {
+    super.onCreate();
+
+    energyModel.c_actors.add(this);
+  }
+
+  // ---- Functions ----
+  public void f_connectToChild(GridNode ConnectingChildNode, OL_EnergyCarriers energyType) {
+    if (energyType == OL_EnergyCarriers.ELECTRICITY) {
+      c_electricityGridNodes.add(ConnectingChildNode);
+    } else if (energyType == OL_EnergyCarriers.HEAT) {
+      c_heatGridNodes.add(ConnectingChildNode);
+    } else {
+      traceln(
+          "f_connectToChild vanuit GridOperator voegt een type Node toe wat geen ELECTRICITY gridNOde is");
     }
   }
 }
