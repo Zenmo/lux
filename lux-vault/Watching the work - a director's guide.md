@@ -13,6 +13,14 @@
 | 5 | **The session diaries** — each worker session's own raw log | Obsidian, `Log-sessions\` | when that session writes | what a session actually tried, including the dead ends it abandoned | a comparable view across sessions; they are diaries, not reports |
 | 6 | **The running app** — the actual thing | `localhost:5175` (frontend) with `localhost:8080` (engine) behind it | live | whether it *works and feels right* — the only window that can answer that | whether the numbers behind the screen are correct; a screen can look perfect and lie |
 
+**One trap, learned the hard way (25 Jul, 13:22).** GitHub's list pages are paginated by URL. Click "Older" once and the address gains a `?before=<commit-sha>` (or `?page=`) parameter, which **pins that tab to a slice of history forever** — refreshing re-fetches the same slice, so the newest entry just keeps getting older and the work looks stopped. It cost half an hour of "why has nothing been pushed?" before the URL was read. Bookmark the bare addresses, with no query string:
+
+- `https://github.com/Zenmo/lux2/commits/main` — the ledger
+- `https://github.com/Zenmo/lux2/pulls` — the queue (an **empty** list is good news: nothing waiting)
+- `https://github.com/Zenmo/lux2/actions` — the referee
+
+**On authorship**: every commit reads "AukeHoekstra authored" or "AukeHoekstra and claude committed", because the sessions commit under Auke's git identity with Claude as co-author. The `Verified` badge is the signature on the machine's commits — neither is a claim about who typed what. What the AI's hand actually did is visible in the PR diffs, and in Track C's case deliberately isolated into its own commit.
+
 **The over-the-shoulder view.** There is a seventh, less structured one: you can open any worker session in Claude Code and read its live transcript — literally watch it think, run a command, get a number, decide. It is the most direct and the least summarised; useful when you distrust something specific, exhausting as a habit.
 
 ## Why the work happens in this order
