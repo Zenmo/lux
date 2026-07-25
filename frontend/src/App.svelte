@@ -197,8 +197,11 @@
     if (mapOverlay !== 'DEFAULT' && !ok) mapOverlay = 'DEFAULT'
   })
 
-  // Pand -> zijn aansluitingen (uit de statische BAG-koppeling; TODO(G3-U5): vervangen door de engine-polygonen
-  // met GC-ids zodra /geo v2 die serveert — dan vervalt deze afleiding uit de geojson).
+  // Pand -> zijn aansluitingen. TODO(G3-U5): dit is de STATISCHE BAG-koppeling uit `data/<ds>.buildings.geojson`;
+  // vervang hem door de engine-polygonen met GC-ids zodra /geo v2 die serveert, en deze hele afleiding vervalt.
+  // Gemeten gat op 2026-07-25 (bedrijventerrein): de geojson kent 219 conn_ids, waarvan er 208 een engine-
+  // aansluiting zijn; de engine heeft 225 aansluitingen, waarvan de numerieke ids (o.a. álle PV-opwek) geen
+  // BAG-voetafdruk hebben. Daarom kleuren de kaartlagen ook de losse aansluitings-stippen (connRanks).
   const pandConns = $derived.by(() => {
     const m = new Map()
     for (const f of buildings?.features ?? []) {
@@ -253,9 +256,10 @@
   // Alle drempels en kleuren komen uit lib/overlays.ts; hier gebeurt alleen het optellen per pand.
   const overlayPaint = $derived.by(() => {
     const id = mapOverlay
-    if (id === 'DEFAULT') return { id, ranks: {}, colors: {}, widths: {}, nodeRanks: {} }
+    if (id === 'DEFAULT') return { id, ranks: {}, colors: {}, widths: {}, nodeRanks: {}, connRanks: {} }
     const pt = projectTypeOf(dataset)
-    const ranks = {}, colors = {}, widths = {}, nodeRanks = {}
+    // ranks = per BAG-pand, connRanks = per aansluiting zonder pand (stip), nodeRanks = per trafoknoop.
+    const ranks = {}, colors = {}, widths = {}, nodeRanks = {}, connRanks = {}
 
     if (id === 'GRID_NEIGHBOURS') {
       const rankByLoop = new Map()
@@ -266,6 +270,10 @@
         ranks[pandid] = rankByLoop.get(loop)
       }
       for (const [loop, rank] of rankByLoop) { colors[rank] = loopColor(rank - 1); widths[rank] = 1.6; nodeRanks[loop] = rank }
+      for (const c of geo?.connections ?? []) {
+        const loop = loopOf(c.id)
+        if (loop && rankByLoop.has(loop)) connRanks[c.id] = rankByLoop.get(loop)
+      }
       // ook de tussenliggende knopen kleuren naar hun lus, zodat de keten zichtbaar is
       for (const n of geo?.gridNodes ?? []) {
         if (nodeRanks[n.id]) continue
@@ -275,7 +283,7 @@
           cur = cur.parentId ? nodeById.get(cur.parentId) : null
         }
       }
-      return { id, ranks, colors, widths, nodeRanks }
+      return { id, ranks, colors, widths, nodeRanks, connRanks }
     }
 
     const buckets = bucketsFor(id, pt)
@@ -297,7 +305,11 @@
         const b = bucketOf(worst, buckets)
         if (b) ranks[pandid] = b.rank
       }
-      return { id, ranks, colors, widths, nodeRanks }
+      for (const [gcId, nodeId] of connParent) {
+        const r = nodeRanks[nodeId]
+        if (r) connRanks[gcId] = r
+      }
+      return { id, ranks, colors, widths, nodeRanks, connRanks }
     }
 
     // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: pand = som van de jaartotalen van zijn aansluitingen.
@@ -314,7 +326,15 @@
       const b = bucketOf(toKWh ? sum * 1000 : sum, buckets)
       if (b) ranks[pandid] = b.rank
     }
-    return { id, ranks, colors, widths, nodeRanks }
+    // Aansluitingen zonder BAG-pand krijgen hun eigen waarde — in dit gebied hangt daar juist de PV aan.
+    for (const c of geo?.connections ?? []) {
+      const row = gcRows.get(c.id)
+      if (!row) continue
+      const v = row[field] ?? 0
+      const b = bucketOf(toKWh ? v * 1000 : v, buckets)
+      if (b) connRanks[c.id] = b.rank
+    }
+    return { id, ranks, colors, widths, nodeRanks, connRanks }
   })
 
   // Legenda-rijen voor GRID_NEIGHBOURS: één rij per lus, met hoeveel panden erin zitten.

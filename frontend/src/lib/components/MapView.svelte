@@ -128,6 +128,8 @@
     }
   }
   // Aansluitingen die GEEN voetafdruk kregen (synthetisch id, of pand niet gevonden) blijven een stip.
+  // Ze krijgen dezelfde kaartlaag-rang als de panden — anders zou een kaartlaag ze stilzwijgend weglaten,
+  // en juist daar zit in dit gebied de PV (de opwek hangt aan aansluitingen zonder BAG-pand).
   function fallbackFC(g, b) {
     const covered = new Set()
     for (const f of b?.features ?? []) {
@@ -135,12 +137,15 @@
       if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
       for (const id of ids ?? []) covered.add(id)
     }
+    const connRanks = overlayActive() ? (overlayPaint.connRanks ?? {}) : {}
     return {
       type: 'FeatureCollection',
-      features: (g?.connections ?? []).filter((c) => !covered.has(c.id)).map((c) => ({
-        type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
-        properties: { id: c.id },
-      })),
+      features: (g?.connections ?? []).filter((c) => !covered.has(c.id)).map((c) => {
+        const props = { id: c.id }
+        const rank = connRanks[c.id]
+        if (rank) props.ovl = rank
+        return { type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon, c.lat] }, properties: props }
+      }),
     }
   }
   const netFC = (n) => n && n.type === 'FeatureCollection' ? n : { type: 'FeatureCollection', features: [] }
@@ -171,7 +176,8 @@
   }
 
   // Arceer-tegels (8x8) als kaart-afbeeldingen; MapLibre herhaalt ze zelf over het vlak.
-  function hatchCanvas(kind) {
+  // NB: addImage accepteert GEEN canvas-element (dat gooit "mismatched image size") — het moet ImageData zijn.
+  function hatchImage(kind) {
     const s = 8
     const c = document.createElement('canvas')
     c.width = s; c.height = s
@@ -185,13 +191,13 @@
     else if (kind === 'diagonal') { g.moveTo(-2, s + 2); g.lineTo(s + 2, -2); g.moveTo(-2, 2); g.lineTo(2, -2); g.moveTo(s - 2, s + 2); g.lineTo(s + 2, s - 2) }
     else if (kind === 'cross') { g.moveTo(2, -1); g.lineTo(2, s + 1); g.moveTo(6, -1); g.lineTo(6, s + 1); g.moveTo(-1, 2); g.lineTo(s + 1, 2); g.moveTo(-1, 6); g.lineTo(s + 1, 6) }
     g.stroke()
-    return c
+    return g.getImageData(0, 0, s, s)
   }
   function addHatchImages() {
     for (const kind of HATCH_KINDS) {
       const id = `lux-hatch-${kind}`
       if (kind === 'solid' || map.hasImage(id)) continue
-      map.addImage(id, hatchCanvas(kind), { pixelRatio: 1 })
+      try { map.addImage(id, hatchImage(kind), { pixelRatio: 1 }) } catch (e) { console.warn('hatch image failed', kind, e) }
     }
   }
   // ['match', ['get','ovl'], 1, kleur1, ...] met een expliciete 'onbekend'-kleur als fallback.
@@ -205,6 +211,9 @@
   }
   function applyOverlay() {
     if (!map || !loaded) return
+    // Debug-handle naast window.__zeroMap: G5 kan de kaartlaag-staat zo uitlezen zonder screenshot
+    // (WebGL-screenshots bevriezen — DOM/queryRenderedFeatures is de betrouwbare route).
+    if (typeof window !== 'undefined') window.__zeroOverlay = overlayPaint
     const on = overlayActive()
     const colors = on ? overlayPaint.colors : null
     const widths = on ? overlayPaint.widths : null
@@ -232,7 +241,16 @@
       map.setPaintProperty('grid-nodes', 'circle-color',
         nodeOn ? ovlMatch(colors, OVERLAY_UNKNOWN) : (knelpunt ? gnKnelColor() : gnTypeColor()))
     }
+    // Aansluitingen zonder voetafdruk: kleur mee, en groeien met de rang (tweede, niet-kleur-cue).
+    if (map.getLayer('conns-fallback')) {
+      map.setPaintProperty('conns-fallback', 'circle-color', on ? ovlMatch(colors, tok('--lux-text-muted', '#8a8a8a')) : tok('--lux-text-muted', '#8a8a8a'))
+      map.setPaintProperty('conns-fallback', 'circle-radius', on
+        ? ['interpolate', ['linear'], ['zoom'], 12, ['*', 1.4, ovlMatch(widths, 1)], 16, ['*', 2.4, ovlMatch(widths, 1)]]
+        : ['interpolate', ['linear'], ['zoom'], 12, 1.5, 16, 3.5])
+      map.setPaintProperty('conns-fallback', 'circle-opacity', on ? 0.9 : 0.65)
+    }
     map.getSource('houses')?.setData(buildingsFC(buildings))
+    map.getSource('conns-fallback')?.setData(fallbackFC(geo, buildings))
     map.getSource('grid-nodes')?.setData(nodeFC(geo))
   }
 
