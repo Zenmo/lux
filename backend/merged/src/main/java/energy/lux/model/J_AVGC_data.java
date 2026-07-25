@@ -251,12 +251,12 @@ public class J_AVGC_data {
    * Parameter used to estimate the total solar production in a year in a function like:
    * p_avgFullLoadHoursPV_hr * kWp_of_PV_panels = XXX kWh pv production in a year.
    */
-  public double
-      p_avgFullLoadHoursPV_hr; // survey-only: PV full-load hours; read by
-                               // f_getPreprocessedElectricityConsumptionTotal (feedin present,
-                               // production null, pvPower>0). UNPOPULATED in the headless
-                               // demand-relevant subset (stays 0.0) -> MUST be wired in
-                               // f_setAVGC_data before survey-company parity.
+  public double p_avgFullLoadHoursPV_hr; // survey-only: PV full-load hours; read by
+
+  // f_getPreprocessedElectricityConsumptionTotal (feedin present,
+  // production null, pvPower>0). UNPOPULATED in the headless
+  // demand-relevant subset (stays 0.0) -> MUST be wired in
+  // f_setAVGC_data before survey-company parity.
 
   /** value for the ratio of the avg Usable Roof Area For PV fr */
   public double p_avgRatioRoofPotentialPV;
