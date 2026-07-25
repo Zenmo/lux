@@ -6,7 +6,6 @@
 
 - **Accessibility requirement, standing (Auke, 25 Jul): the interface must be readable without colour vision.** Auke is colourblind and reported that the board's green "running" and red "failed" dots were indistinguishable. Rule for every screen and every note: **colour never carries meaning alone** — pair it with shape, an icon or a label (status shapes: circle / diamond / triangle / **square** = red; selected state = accent **plus** check mark **plus** ring; chart series get markers or direct labels, not colour-only). Add a colour-blind pass to each screen's done-when, next to the i18n-lint.
 
-- **Engine finding (Phase-0, for Monday's dossiers): static shared `Random(20240101L)` in the compat `Agent`** — never reset, so execution order shifts BP consumed by 0.35% (three measured values in `Log-sessions\phase0.md`). Gate immunized with `forkEvery=1`; **a long-running CatalogServer that reloads models inherits the drift** — a product-behavior question for the team, not a weekend fix.
 - **K1 no-regret items** (from [[Kotlin middleware - Track K research]], independent of the Track K decision): (1) `svelte-check` in CI (~1 h — without it no typed contract is enforced; today `api.js` returns `Promise<any>` and ~193 hand-copied string literals are verified by nothing); (2) switch the root npm workspace from `:shared`'s development dist (1.45 MB) to production (54 KB); (3) Monday summary states `:shared` is a 45-line template, honestly.
 
 - **`:shared` question** — now part of Track K in the plan: the Kotlin-Multiplatform module is likely Erik's intended middleware skeleton; the K1 research note settles fill-vs-drop.
@@ -21,6 +20,7 @@
 
 ## Done today (marathon day 1)
 
+- **Order-dependence fixed at the source (Auke's call, 25 Jul): the engine RNG restarts at every model load.** The compat `Agent`'s one process-wide `Random(20240101L)` is reset in `HeadlessLoader.loadAndBuild()`, so the same model gives the same numbers whatever ran before it — BUSINESSPARK built *after* a WOONWIJK load now returns the anchor 47786.55129723124 instead of 47954.4487810076. One-word rollback (`Agent.RESET_RNG_PER_MODEL_LOAD = false`), proven by a new gate test that builds three models in one JVM, and red-proofed. See [[Log]]. **Still for the Monday dossier**: draws made *after* a load (slider effects) and cross-thread sharing — the reset does not cover those.
 - **Regression net live** — PR #15 (11 tests, 4 bit-exact anchors, red-proofs) + PR #16 (`--anchors-only`).
 - **G4-① main shell MERGED** — PR #17, CI green; 39/39 labels through the i18n table.
 - **G0/G1/G2/K1 all delivered and verified** — 4 delta maps + 5 verified specs + the Kotlin research note. See [[Log]].

@@ -15,7 +15,49 @@ public class Agent {
      * (charger-profile / DHW / pattern-row assignment) must be replayed from a pinned-randomness manifest
      * for golden-master parity; the fixed seed here only makes runs self-consistent, not AnyLogic-equal.
      */
-    private static final java.util.Random RNG = new java.util.Random(20240101L);
+    private static final long RNG_SEED = 20240101L;
+    private static final java.util.Random RNG = new java.util.Random(RNG_SEED);
+
+    /**
+     * <b>THE ROLLBACK SWITCH (2026-07-25, Auke's call).</b> {@code true} = every model load restarts this
+     * stream at {@link #RNG_SEED}; {@code false} = the pre-2026-07-25 behaviour, one stream that runs on
+     * across loads for the life of the process.
+     *
+     * <p><b>Why it was flipped on.</b> This is ONE process-wide stream and it was never reset, so the numbers
+     * a model got depended on what had been built before it in the same JVM. Measured 2026-07-25, BUSINESSPARK
+     * {@code consumed_MWh}, same code / data / machine: <b>47786.55129723124</b> as the first model in a fresh
+     * JVM, <b>47665.876366483215</b> after one earlier BUSINESSPARK build, <b>47954.4487810076</b> after one
+     * earlier WOONWIJK build — a 0.35 % spread from execution order alone (WOONWIJK energy assets moved 4429 →
+     * 4430 the same way). Harmless for a one-shot CLI, not harmless for {@code CatalogServer}, which stays up
+     * and loads dataset after dataset: the same customer asking for the same scenario could get a different
+     * answer depending on the server's uptime, with no bug to point at. Reproducibility, not accuracy, is what
+     * the reset buys — 0.35 % is small next to the model's own uncertainty.
+     *
+     * <p><b>To roll back, either</b> (a) flip this one word to {@code false} — {@link #resetRandomStream()}
+     * then becomes a no-op and nothing else in the codebase changes, or (b) comment out the single
+     * {@code Agent.resetRandomStream()} call at the top of {@code HeadlessLoader.loadAndBuild()}, where the
+     * pre-2026-07-25 line is preserved as a comment. Either restores the old behaviour exactly.
+     *
+     * <p><b>What it does NOT fix</b> (deliberately out of scope, still on the Monday dossier): draws made
+     * AFTER a load, by slider effects that add hobs/vehicles to an already-built model, still continue the
+     * stream — so within one session a different ORDER of slider moves still lands on different draws. And the
+     * stream is still shared across threads, so two model loads running concurrently in one process interleave
+     * their draws; today's loads are serialized ({@code CatalogServer} loads under a per-dataset lock), so this
+     * is a latent constraint, not an observed one. Neither is AnyLogic parity: the seed makes us
+     * self-consistent, not AnyLogic-equal — that still needs the pinned-randomness manifest (FABLE §6).
+     */
+    public static final boolean RESET_RNG_PER_MODEL_LOAD = true;
+
+    /**
+     * Restart the process-wide engine stream at its pinned seed, so this model load draws the same numbers a
+     * first-in-a-fresh-JVM load would. Called once at the top of {@code HeadlessLoader.loadAndBuild()}.
+     * {@code Random.setSeed(s)} puts the generator in exactly the state {@code new Random(s)} would.
+     * No-op when {@link #RESET_RNG_PER_MODEL_LOAD} is {@code false}.
+     */
+    public static void resetRandomStream() {
+        if (!RESET_RNG_PER_MODEL_LOAD) return; // rollback path: leave the stream where the previous load left it
+        RNG.setSeed(RNG_SEED);
+    }
 
     public Agent() {}
     public void onCreate() {}

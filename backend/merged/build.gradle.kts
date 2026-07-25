@@ -28,12 +28,16 @@ tasks.test {
     // document, but the heap stays at the CLI's floor so a test that DOES build it cannot fail on memory.
     // RAM is the merge mutex, not time: at 6 GB per run, at most 2 anchor-gated sessions run concurrently.
     maxHeapSize = "6g"
-    // ONE JVM PER TEST CLASS. The AnyLogic-compat stub holds one process-wide random stream
-    // (com.anylogic.engine.Agent.RNG = new Random(20240101L), never reset), which the loader's discrete draws
-    // consume, so a second model built in the same JVM lands on different totals. Measured 2026-07-25 on
-    // BUSINESSPARK consumed_MWh: 47786.55129723124 fresh, 47665.876366483215 after an earlier BUSINESSPARK
-    // build, 47954.4487810076 after an earlier WOONWIJK build. Forking per class costs ~1 s each and makes
-    // the gate measure the engine instead of the test order.
+    // ONE JVM PER TEST CLASS. Originally forced by the process-wide random stream in the AnyLogic-compat stub
+    // (com.anylogic.engine.Agent.RNG = new Random(20240101L), never reset): a second model built in the same
+    // JVM continued that stream and landed on different totals — measured 2026-07-25 on BUSINESSPARK
+    // consumed_MWh: 47786.55129723124 fresh, 47665.876366483215 after an earlier BUSINESSPARK build,
+    // 47954.4487810076 after an earlier WOONWIJK build. Since 2026-07-25 that stream is reset at every model
+    // load (Agent.resetRandomStream(), called from HeadlessLoader.loadAndBuild; proof:
+    // energy.lux.parity.RngResetOrderIndependenceTest builds BP+WW+BP in ONE JVM, all three on their anchors),
+    // so this is no longer load-bearing for correctness. It stays for two reasons that still hold: heap
+    // isolation between classes, and defence in depth if the reset is ever rolled back
+    // (Agent.RESET_RNG_PER_MODEL_LOAD = false). Costs ~1 s per class.
     setForkEvery(1)
     // The gate must MEASURE, not remember. The demo databases (backend/merged/data) and the survey fixture
     // (spike/fixtures) are NOT declared inputs of this task, so an UP-TO-DATE or FROM-CACHE result could
