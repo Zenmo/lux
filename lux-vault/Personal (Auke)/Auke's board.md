@@ -10,6 +10,8 @@ kanban-plugin: board
 
 ## Do
 
+- [ ] **A-30 · GitHub stopped running our safety checks — a payment failed (~5 min, and all merging waits on it)** — Since tonight ~00:58 every automatic check fails after 3 seconds with GitHub's own message: *"The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings."* Measured: the last 8 runs in a row, the four redesign units and the overnight cleanup among them. Nothing is wrong with the code — GitHub refuses to start the check machines until the payment works. **Q: can you fix the payment so the checks run again?** On github.com: organisation **Zenmo** → Settings → **Billing & plans** → fix the failed payment or raise the spending limit. The "merge only on green" rule is holding correctly, so finished work queues instead of merging (E5's [PR #58](https://github.com/Zenmo/lux2/pull/58) first, E2/E3/E4 behind it) — one payment click releases the whole queue. Only an organisation owner can do this; no Claude session can or may touch billing.
+
 - [ ] **A-27 · Take screenshots of the original app on your laptop (~45 min, whenever it suits)** — the redesign runs without them, but the final "does it really look the same?" check is only as strong as the pictures. The fast recipe:
 	1. On the laptop: open AnyLogic → open the remake model ([[Machine 2 setup]] step 10 — the clones are already linked) → press Run.
 	2. Walk the app in one fixed loop. At every screen, tab and popup press **Win+PrtScn** — it saves straight to `Pictures\Screenshots`, no clicking, on to the next.
