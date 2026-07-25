@@ -245,3 +245,31 @@ balance closure = 1.4552e-11 MWh (tol 1e-09)
 ```
 
 CI wall clock for the old single job: 3 m 41 s – 3 m 52 s across three runs (PRs 15, 16, 18).
+
+### CI red-proof (plan 0.3b done-when), observed and closed unmerged
+
+Throwaway PR **[#21](https://github.com/Zenmo/lux2/pull/21)** (branch `redproof/anchor-ci-1ulp-do-not-merge`, based on the unit-4 branch so it exercised the new two-job workflow) carried one change: `Math.nextUp` on `v_totalEnergyConsumed_MWh`. Result on GitHub Actions:
+
+| job | verdict | wall clock |
+|---|---|---|
+| `compile + fast tests` | **pass** | 1 m 34 s |
+| `anchors (BUSINESSPARK + WOONWIJK, bit-exact + balance)` | **fail** | 3 m 38 s |
+
+```
+RunTest > businessparkLoadsRunsAndHitsItsAnchors() FAILED
+    AssertionFailedError: BUSINESSPARK consumed anchor (bit-exact)
+        ==> expected: <47786.55129723124> but was: <47786.55129723125>
+BusinessparkAnchorTest > anchorsAreBitIdenticalAndBalanceCloses() FAILED
+    AssertionFailedError: BUSINESSPARK consumed anchor (bit-exact)
+        ==> expected: <47786.55129723124> but was: <47786.55129723125>
+WoonwijkAnchorTest > anchorsAreBitIdenticalAndBalanceCloses() FAILED
+    AssertionFailedError: WOONWIJK consumed anchor (bit-exact)
+        ==> expected: <16923.768896245> but was: <16923.768896245005>
+11 tests completed, 3 failed — BUILD FAILED in 3m 21s
+```
+
+Note the asymmetry: the fast job passed on code carrying a physics regression. That is precisely what the anchors job is for, and why the fast job must never be mistaken for the gate.
+
+PR #21 closed unmerged, branch deleted locally and on origin.
+
+The green side of the same workflow, on PR [#20](https://github.com/Zenmo/lux2/pull/20): `compile + fast tests` 1 m 45 s, `anchors` 4 m 37 s, both green.
