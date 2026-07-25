@@ -141,3 +141,75 @@ Anchors, all four runs, bit-identical: BP 47786.55129723124 / 37983.879497671085
 - Passing a golden master together with `--anchors-only` prints a warning that the diff is skipped, rather than silently reporting a pass that diffed nothing.
 
 Nothing outside `energy.lux.parity.ParityHarness` changed; `energy.lux.model` untouched. `:merged:test` green after the change (11 tests, 1 min 24 s).
+
+---
+
+## Unit 3 — comment verifier, two modes (plan 0.6)
+
+**Result: green. Provenance batch reproduces the plan's expected split exactly — 119 identical / 18 qualifier-rule-only / 1 declared difference. Both modes red-check from a built-in self-test.**
+
+Tool: `C:\dev\lux2\tools\comment_verifier.py` (Python 3, standard library only, no dependencies).
+
+### Gate mode — the merge invariant
+
+```
+python tools/comment_verifier.py gate <before.java> <after.java>
+```
+
+Strips comments with a real Java lexer, tokenizes, requires the token streams to be identical. No whitelist, no declared rules. Comment stripping is lexical, not textual: `//` and `/*` inside a string literal, a character literal or a triple-quoted text block stay part of the code, and an escaped quote does not end a string. This is the only mode that covers the 26 agent classes that cannot be compared to `_alp` by construction.
+
+### Provenance mode — for sourcing comment text
+
+```
+python tools/comment_verifier.py provenance <_alp original> <lux2 file>
+python tools/comment_verifier.py provenance --batch [--known-different Class.X.java] <alp dir> <lux2 dir>
+```
+
+Same comparison plus two relaxations, both declared and both reported rather than silently applied:
+1. `package` and `import` statements dropped from **both** sides;
+2. the `zero_engine.`-qualifier rule — the original may write `zero_engine.Foo` where lux2 writes `Foo`.
+
+A pair that needed the qualifier rule is reported as `QUALIFIER_ONLY`, never as "identical".
+
+### Batch acceptance run — measured
+
+```
+python tools/comment_verifier.py provenance --batch --known-different Class.J_AVGC_data.java \
+    C:/dev/lux-refactor/zero_engine-main/zero_engine-main/_alp/Classes \
+    backend/merged/src/main/java/energy/lux/model
+
+pairs compared      : 138   (of 151 Class.*.java, 13 without a lux2 twin)
+identical           : 119
+qualifier-rule only : 18
+really different    : 0
+declared different  : 1   (--known-different: Class.J_AVGC_data.java)
+```
+
+That is the plan's expected split, on the nose: **119 / 18 / 1**. The 18 qualifier-rule files each need it exactly once: `J_ActivityTrackerCooking`, `J_ConnectionContract`, `J_DeliveryContract`, `J_EAAirco`, `J_EABuilding`, `J_EAChargingSession`, `J_EAConversion`, `J_EAConversionElectrolyser`, `J_EAConversionGasBurner`, `J_EAConversionGasCHP`, `J_EAConversionHeatDeliverySet`, `J_EAConversionHeatPump`, `J_EAConversionHydrogenBurner`, `J_EAProduction`, `J_EAStorageGas`, `J_EAStorageHeat`, `J_TaxContract`, `J_TransportContract`.
+
+The one real difference, printed in full even though it is allow-listed:
+
+```
+Class.J_AVGC_data.java
+  token 162: original 'p_avgRatioRoofPotentialPV' vs lux2 'p_avgFullLoadHoursPV_hr'
+    (context original: p_avgAnnualProductionPV_kWhpWp ; public double p_avgRatioRoofPotentialPV ; public double
+     | lux2:           p_avgAnnualProductionPV_kWhpWp ; public double p_avgFullLoadHoursPV_hr    ; public double)
+```
+
+— the two reconstructed fields the plan already names. An allow-list here excuses a difference from the exit code; it never hides it. Naming a file that turns out not to differ produces a complaint, so the list cannot rot silently.
+
+### Red-check, both modes, repeatable
+
+`python tools/comment_verifier.py --self-test` — 7 cases, 0 failures:
+
+```
+ok   gate: comments-only edit                      expected IDENTICAL       got IDENTICAL
+ok   gate: one changed token (double->float)       expected DIFFERENT       got DIFFERENT
+ok   gate: one changed literal (0.25->0.26)        expected DIFFERENT       got DIFFERENT
+ok   gate: // inside a string literal is code      expected DIFFERENT       got DIFFERENT
+ok   provenance: package/import differ only        expected IDENTICAL       got IDENTICAL
+ok   provenance: zero_engine. qualifier rule       expected QUALIFIER_ONLY  got QUALIFIER_ONLY
+ok   provenance: one changed token                 expected DIFFERENT       got DIFFERENT
+```
+
+Also checked by hand against real files: `Class.J_EAProfile.java` vs its lux2 twin passes provenance; the same twin with one `double` changed to `float` fails both modes (`token 99` / `token 13`); the same twin with two comments added and one removed passes gate.
