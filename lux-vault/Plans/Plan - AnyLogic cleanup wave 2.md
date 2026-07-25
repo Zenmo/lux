@@ -77,7 +77,7 @@ Re-measure at tab = 4 what §2 measured raw; count javadoc-bearing vs bare publi
 
 ### U1 — The fixed-point CI check (the cleanup can never rot)
 
-A fourth CI job next to `build` / `anchors` / `svelte-check` in [.github/workflows/ci.yml](../../.github/workflows/ci.yml): re-run the pipeline (`format_pipeline.py` stage 1 + stage 2) over the committed target lists and **require a clean git tree** — zero diff, or red. Feasible on a fresh runner: the gjf jar is not committed but downloaded on first use and verified against a pinned sha256 ([tools/format_pipeline.py:55-80](../../tools/format_pipeline.py)); the job needs temurin 25 (already the CI standard here) + python3 (present on ubuntu-latest). Measured tool cost is 6.6 s over 138 files, so job runtime is dominated by checkout + JDK setup (~2–3 min).
+A fourth CI job next to `build` / `anchors` / `svelte-check` in [.github/workflows/ci.yml](../../.github/workflows/ci.yml): re-run the pipeline (`format_pipeline.py` stage 1 + stage 2) over the committed target lists and **require a clean git tree** — zero diff, or red. Feasible on a fresh runner: the gjf jar is not committed but downloaded on first use and verified against a pinned sha256 ([tools/format_pipeline.py:55-80](../../tools/format_pipeline.py)); the job needs temurin 25 (already the CI standard here) + python3 (present on ubuntu-latest). Measured tool cost is 6.6 s over 138 files, so job runtime is dominated by checkout + JDK setup (~2–3 min). The job is **path-filtered** to `backend/**`, `tools/**` and its own workflow file, so frontend PRs — plans 1 and 3's ground — never pay for it (§9).
 **Standing rule this unit creates**: any PR that changes the pipeline tools or the target lists must contain the re-run output in the same PR, or this job goes red — that is the job working, not a nuisance; U3–U5 below are written to obey it.
 **Gate**: red-proof (push a deliberate tab on a branch, watch the job fail, revert) + green on `main`. **Done when**: both colours shown, sha named. **AT ≈ 45–75 min** incl. two CI rounds.
 
@@ -116,6 +116,7 @@ The 80 survivors in the formatted set are expected to be almost entirely lines t
 ### U7 — Javadoc on the scaffolding (W-B, option B2)
 
 Class- and package-level javadoc on bucket B (27 files / 11,445 lines — `HeadlessLoader`, `SliderCatalog`, `SliderEffects`, `RapidRunSerializer`, `CatalogServer`, …), **information-bearing only, never boilerplate**, each marked as port documentation so no one mistakes it for AnyLogic-era text. Ported model code gets **no** AI javadoc under any option except B3 — template Rule C's reasoning (an AI-written javadoc on a modeler's file is indistinguishable from a modeler's, and that ambiguity is worse than a missing comment) is respected, and Erik's caveat is about *reformatting* Claude's code, which this is not. This is the one unit that is judgement work end to end → its own PR, flagged for Erik's async read.
+**Sequencing note (§9)**: if plan 1's execution chooses to serve its dummy data through these same catalog/server files, U7 runs *after* those units land, or skips the claimed files — comment-only diffs rebase trivially, but the ordering avoids even that.
 **Gate**: compile + anchors (comments can't move numbers, but the gate is cheap) + CI. **AT ≈ 2–3 h.**
 
 ### U8 — Dead code: list now, delete after ratification (W-C, option C1)
@@ -186,3 +187,24 @@ Fable assembles the paste-ready before/after table: wave-1 numbers (from §2, al
 - **Anchors are blind to unexecuted paths** — which is exactly why `order_check` runs on every unit and why the reflective 5 get no member moves at all.
 - **`J_AssetsMetaData`'s "claimed elsewhere"** may still be live; U0 checks before U4 touches it — if the claim stands, the file stays out and the plan says so rather than colliding.
 - **CI round trips dominate wall time** (compile 3 m 11 s, anchors 7 m 22 s measured); the schedule in §5 already prices them in; no unit is "done" before its pushed head is green.
+
+## 9. Interference with plans 1 and 3 (added 25 Jul late evening, on Auke's question)
+
+Checked against the actual scopes: [[Prompt 1 - plan the GUI proven complete (dummy data declared)]] (plan note not yet written), and [[Plan - visual redesign of the five screens]] (exists; its own §hands-off states "frontend-only plan; anything needing backend goes to Prompt 4's list").
+
+**File overlap is zero by construction, except two named seams.** Wave 2 writes backend Java, `tools\`, `ci.yml` and vault notes — it touches **no frontend file at all**, so `labels.ts`, `ControlPanel.svelte`, every plan-3 unit, and Auke's own [PR #42](https://github.com/Zenmo/lux2/pull/42) are physically out of reach. Conversely, no plan-1/3 unit edits the 26 agent files U2 rewrites (plan 1 explicitly defers the 6 unported engine modules to Prompt 4). The two seams:
+
+1. **`.github\workflows\ci.yml`** — U1 adds a job there; plan 3 measured the existing jobs but changes nothing in them; plan 1 has no stated CI change. Worst case: one trivial single-file merge.
+2. **Bucket B catalog/server files** — only exists if plan 1 chooses to serve dummy data server-side *and* W-B = B2 puts javadoc in the same files. Mitigation is written into U7: it runs after plan-1's backend units, or skips claimed files. If W-B = B1 or the dummy data is frontend-committed, the seam vanishes.
+
+**The real interference is shared budgets, and it is small:**
+
+- **Anchor lanes** (standing rule: ≤ 2 concurrent anchor-gated runs): wave 2 occupies one lane ≈ 2.5–3.5 h. Plan 3 needs zero anchor runs; plan 1 needs them only for backend-touching units. On a shared execution day the worst case is queuing — **≈ 1–2 h extra lead time, no extra AT**.
+- **CI minutes per PR**: the U1 job is path-filtered away from frontend PRs (see U1), so plans 1/3 pay nothing for it; their PRs already carry the ~6.5 min anchors job either way (plan 3's own measurement, run 30162706431).
+- **Merge traffic on `main`**: disjoint files make rebases mechanical; the prompt-commit mandate exists for exactly this.
+
+**One hazard deliberately handed to Prompt 4, not plans 1/3**: U2's large-diff rewrite of the agent files makes *future upstream `zero_engine` ports* into those files rebase across a formatting boundary — sequence such ports before U2 or check them across it with U10's provenance mode. That is master-list ground; neither plan 1 nor plan 3 ports engine modules.
+
+**Monday is complementary, not competing**: wave 2 gives Erik backend diffs to read; plans 1/3 give the demo something to show. Whether dummy data may appear in the demo is plan 1's lettered question and is unaffected by anything here.
+
+*Assessment (opinion, marked as such): executing wave 2 does not need to wait for plans 1 or 3, nor they for it — run wave 2's anchor lane beside their frontend lanes; the only ordering rules worth keeping are the two written into U1 and U7.*
