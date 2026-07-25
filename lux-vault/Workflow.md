@@ -27,9 +27,7 @@ Answering a choice happens on the active worksheet the board card links to (type
 
 **Card IDs (Auke, 25 Jul):** every card starts with a stable ID (`A-01 ·`, `A-02 ·`, …; next free number, never reused, kept when a card moves or is reworded). Chat and notes refer to cards **by ID plus the exact title words** — never by paraphrase, so Auke can grep them.
 
-**Decision cards are questions (Auke, 25 Jul):** anything that asks Auke to decide — card or chat — states, in plain language without jargon, an explicit question (with a question mark) plus lettered options and a marked recommendation. Never a list of facts that implies "say go" — Auke's words: *"the worst way I've ever been asked for a decision."* Short context on the card (≤2 sentences), details behind the link, few words: the goal is to make the issue disappear, never to be talked about again.
-
-**A decision ask is a question, in children's language (Auke, 25 Jul):** every card in the Decide lane is written jargon-free and contains (1) an explicit question ending in a question mark, (2) lettered options, each one line with its cost and a marked recommendation, and (3) what happens if Auke answers nothing. A list of facts implying "say go" is not a decision ask — Auke's words: *"the worst way I've ever been asked for a decision."* Few words; the goal is that the issue disappears, never to be talked about again.
+**A decision ask is a question, in children's language (Auke, 25 Jul):** anything that asks Auke to decide — card or chat — is written jargon-free and contains (1) ≤2 sentences of plain context with details behind a link, (2) an explicit question ending in a question mark, (3) lettered options, each one line with its cost and a marked recommendation, and (4) what happens if Auke answers nothing. A list of facts implying "say go" is not a decision ask — Auke's words: *"the worst way I've ever been asked for a decision."* Few words; the goal is that the issue disappears, never to be talked about again. *(Two sessions wrote this rule independently the same night; merged 26 Jul.)*
 
 ## What every Claude session does
 

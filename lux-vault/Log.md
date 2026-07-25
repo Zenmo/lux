@@ -16,6 +16,13 @@
 - **Collision check**: wave-2 edits engine/loader code and owns the build; E0 writes 1 vault note and reads frontend only, extraction writes only scratchpad — no shared files, no build use.
 - **How checked**: answer verbatim in chat; font facts measured on the working tree this turn — 2 `@font-face` rules load (`lux-tokens.css:12-21`), `--lux-font-body` names Mulish with no file behind it, so body text falls back to Segoe UI.
 
+## 2026-07-26 night — Contract inventory delivered: the first A-21 go-lane unit is in
+
+- **What**: [[Contract inventory - the 9 API endpoints]] — the Arc E flagship groundwork for Erik's [#2](https://github.com/Zenmo/lux2/issues/2). All 9 endpoints' request/response key trees: **245 distinct key names, 1,093 key paths** (`/capacity-sharing` 224 · `/company` 216 · `/scope` 170 · `/values` 165 · `/results` 165 · `/coop` 73 · `/catalog` 45 · `/geo` 32 · `/datasets` 3; the results payload is served by four calls = 661 of the 1,093), each with Java-side type, nullability and the consuming frontend file:line. Delivered `708ca20`, pushed.
+- **Notable, descriptive only (no recommendations — Erik's design ground)**: 59 key paths no frontend file reads, including the whole `/catalog` `settings` block (the frontend re-derives the same fallback locally) and all three `/datasets` keys (probed, body discarded); three error shapes over six status codes; `scenario` written twice with different values into the same map; two null conventions side by side; nine keys absent-rather-than-null.
+- **How checked**: measured on `bc04574` from committed source only (no server started — wave-2 owns the build); afterwards verified no commit up to HEAD touched the measured packages, so the numbers describe the current tree. The review's "~248 keys" came from a different counting procedure; the note states its own rule instead of claiming to reproduce it.
+- **Still running**: A1 (register + #14 census rebuild). Boards updated: [[Task board]] go-row, [[Delivered]] two rows.
+
 ## 2026-07-25 23:50 — A-21 answered "A — of course": the inspection's safe lanes are GO, first two units launched
 
 - **What**: Auke answered card A-21 with A (all safe chores). Processed: card → Done, review-note status → sitting-1 GO, go-scope + tonight's sequencing on [[Task board]], new card **A-26** (goldens backup — Auke's hands; the review's highest preservation risk), [[Start here]] refreshed.
