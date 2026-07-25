@@ -5,6 +5,7 @@
   import ControlPanel from './lib/components/ControlPanel.svelte'
   import ResultsPanel from './lib/components/ResultsPanel.svelte'
   import ScopePanel from './lib/components/ScopePanel.svelte'
+  import CompanyPanel from './lib/components/CompanyPanel.svelte'
   import MapView from './lib/components/MapView.svelte'
   import MapOverlayStrip from './lib/components/MapOverlayStrip.svelte'
   import GcPicker from './lib/components/GcPicker.svelte'
@@ -19,6 +20,7 @@
   import { bucketsFor, bucketOf, loopColor, overlayDef, projectTypeOf, loadedOverlays } from './lib/overlays'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './lib/uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './lib/filters'
+  import { isCompanyGc } from './lib/company'
 
   const datasets = [
     { value: 'businesspark', label: 'Bedrijventerrein' },
@@ -118,6 +120,21 @@
   function onMapSelectNode(id) {
     if (live) scopeSel = { type: 'node', id }
   }
+
+  // ── G4-④ Bedrijfsscherm (UI_company): "selecteer een aansluiting" ────────────────────────────────────────
+  // Het rechterpaneel toont voor een BEDRIJFSaansluiting (GCUtility, type-sleutel sinds G3-U6) een tweede
+  // aanzicht: het per-bedrijf scherm met zijn eigen knoppen. Additief — de bestaande scope-keten verandert niet,
+  // er komt alleen een keuze bij, en alleen waar de engine er een bedrijf ziet.
+  let rightView = $state('scope') // 'scope' | 'company'
+  const selectedGcType = $derived(
+    scopeSel?.type === 'gc' ? (data?.gridConnections ?? []).find((g) => g.id === scopeSel.id)?.type ?? null : null,
+  )
+  const companyAvailable = $derived(live && isCompanyGc(selectedGcType))
+  // Een andere selectie valt terug op het scope-aanzicht: het bedrijfsscherm hoort bij één aansluiting.
+  $effect(() => {
+    void scopeSel
+    if (!companyAvailable && rightView === 'company') rightView = 'scope'
+  })
 
   // ── G4-② Kaartinteracties: OL_UIMode + de multi-GC pand-klik (spec §7 en §8) ────────────────────────────
   // Elke kaartklik gaat door dispatchMapClick — de registry-versie van f_clickOnMap. DEFAULT is de enige modus
@@ -1022,9 +1039,27 @@
     <!-- Right panel: gebiedsresultaten, of (L5.4) het per-scope-detailpaneel na een kaartklik op pand/trafo -->
     <div class="panel-dock panel-right lux-scroll pointer-events-auto w-full">
       {#if live && scopeSel}
-        <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
-                    onback={() => (scopeSel = null)}
-                    onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
+        {#if companyAvailable}
+          <!-- Aanzichtkeuze, alleen bij een bedrijfsaansluiting: de aansluiting zelf, of het bedrijfsscherm. -->
+          <div class="mb-3 flex gap-1" role="tablist" aria-label="Aanzicht van deze aansluiting" data-testid="company-view-switch">
+            <button role="tab" aria-selected={rightView === 'scope'}
+                    class="lux-btn lux-btn--sm {rightView === 'scope' ? 'lux-btn--primary' : 'lux-btn--ghost'}"
+                    onclick={() => (rightView = 'scope')}>Aansluiting</button>
+            <button role="tab" aria-selected={rightView === 'company'}
+                    class="lux-btn lux-btn--sm {rightView === 'company' ? 'lux-btn--primary' : 'lux-btn--ghost'}"
+                    onclick={() => (rightView = 'company')}>Bedrijfsscherm</button>
+          </div>
+        {/if}
+        {#if companyAvailable && rightView === 'company'}
+          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {busy}
+                        onback={() => { rightView = 'scope'; scopeSel = null }}
+                        onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
+                        onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
+        {:else}
+          <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
+                      onback={() => (scopeSel = null)}
+                      onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
+        {/if}
       {:else}
         <ResultsPanel {data} {busy} {dataset} {live} highlightId={selectedGcId} {baseline} />
       {/if}

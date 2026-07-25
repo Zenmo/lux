@@ -271,6 +271,37 @@ export const LABELS = {
   'filter.selection.empty': { nl: 'Nog geen aansluitingen geselecteerd.', en: '' },
   'filter.selection.more': { nl: '+{n} meer', en: '' },
   'filter.selection.single': { nl: 'Eén aansluiting — de groepsresultaten vragen er minstens twee.', en: '' },
+  // --- G4-④ Bedrijfsscherm (remake: UI_company) -----------------------------------------------------------
+  // The control LABELS are NOT here: they come from the server's /company catalogue, verbatim from the
+  // AnyLogic Level XML (txt_GCCapacity "Contr. capaciteit (af.)" etc.). Only this screen's own chrome is.
+  /** remake — the screen's title; "Bedrijf" is the UI_company subject */
+  'company.title': { nl: 'Bedrijfsaansluiting', en: '' },
+  /** remake — text9 above cb_selectGC, verbatim */
+  'company.selectConnection': { nl: 'Geselecteerde Aansluiting:', en: '' },
+  /** remake — button_returnToMainUI LabelText, verbatim */
+  'company.back': { nl: 'Terug naar hoofdscherm', en: '' },
+  /** lux2 — the screen is only offered for company (GCUtility) connections */
+  'company.notACompany': { nl: 'Dit is geen bedrijfsaansluiting — het bedrijfsscherm geldt alleen voor bedrijven.', en: '' },
+  /** lux2 — the honest coverage sentence, shown on the screen itself and not only in the PR */
+  'company.coverage': { nl: '{live} van {total} knoppen van dit scherm werken; {blocked} staan uit met reden.', en: '' },
+  /** lux2 — heading above the disabled controls */
+  'company.blockedHeading': { nl: 'Nog niet beschikbaar', en: '' },
+  /** lux2 — the audit toggle that reveals the source function behind every control */
+  'company.showSources': { nl: 'Toon bronfuncties', en: '' },
+  /** lux2 — recompute is running after a company edit */
+  'company.recomputing': { nl: 'jaar wordt herrekend…', en: '' },
+  /** remake — t_simulateYearToCalculateCostsSmall, verbatim */
+  'company.simulateYear': { nl: "Simuleer jaar voor KPI's", en: '' },
+  /** lux2 — the connection's own numbers, after the engine recomputed */
+  'company.resultsHeading': { nl: 'Resultaten van deze aansluiting', en: '' },
+  /** remake — text1/2/3 of gr_TableConnectionCapacity, verbatim */
+  'company.capacity.physical': { nl: 'Fysieke capaciteit', en: '' },
+  'company.capacity.delivery': { nl: 'Contract capaciteit afname', en: '' },
+  'company.capacity.feedin': { nl: 'Contract capaciteit teruglevering', en: '' },
+  /** lux2 — the connection is paused in this scenario */
+  'company.inactive': { nl: 'Deze aansluiting is niet actief in dit scenario — er zijn geen resultaten.', en: '' },
+  /** lux2 — the server refused the batch (e.g. a contract above the physical capacity) */
+  'company.rejected': { nl: 'De engine heeft deze waarde geweigerd', en: '' },
 } as const satisfies Record<string, LabelRow>
 
 export type LabelKey = keyof typeof LABELS
