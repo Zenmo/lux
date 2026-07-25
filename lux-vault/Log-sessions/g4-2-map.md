@@ -11,7 +11,7 @@ Frontend only — no backend file touched, so the gate is `npm run build` + svel
 | Overlays implemented | **5 of 8** (DEFAULT, ELECTRICITY_CONSUMPTION, PV_PRODUCTION, GRID_NEIGHBOURS, CONGESTION) |
 | Overlays blocked-honest | 3 (ENERGY_LABEL, PARKING_TYPE, CUSTOM) — shown, disabled, with the reason on screen |
 | UI modes | 7 declared, **1 implemented** (DEFAULT); 6 registered with owner + note, no literal branching |
-| Labels through the table | **43 new**, 82 rows total (was 39) — zero hardcoded UI strings added |
+| Labels through the table | **43 new**, 83 rows total after rebasing on G3-U0 — zero hardcoded UI strings added |
 | Build | exit 0, **7.1 s** vite + svelte-check **0 errors / 1 warning** (the known `ControlPanel.svelte:21`) |
 | Multi-GC buildings in the data | businesspark 12–13 of 162 (max 21 addresses), woonwijk 10 of 658 (max 12) |
 
