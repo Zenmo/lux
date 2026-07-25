@@ -12,7 +12,9 @@
 
 ## Where we stand (25 July 2026)
 
-- **Day 1 of the marathon is CLOSED; phase 2 (Sunday + Monday) starts from [[Phase 2 handoff - Sunday + Monday]]** — open the next thread from that brief. Day-1 headline: 122 commits, 24 PRs merged, all five remake screens live, tests 12→24, anchors bit-exact throughout, 0 reverts; PR #39 open for Ate; Track C's formatter full run self-merging in the background.
+- **Phase 2 is RUNNING** (from [[Phase 2 handoff - Sunday + Monday]]). Day-1 headline: 122 commits, 24 PRs merged, all five remake screens live, tests 12→24, anchors bit-exact throughout, 0 reverts.
+- **Track C is CLOSED and independently verified** ([PR #41](https://github.com/Zenmo/lux2/pull/41)): 138 files reformatted, `order_check` **210/210 pass** across the whole run, CI green on `main` after the merge (3m16s + 5m40s), and the 15 deliberately held-back files still intact — so **PR #39 stays clean for Ate**. The backend merge hold from the handoff brief is discharged; the only code in flight is Ate's #39.
+- **The four deviation dossiers are written and waiting for one letter each** — card **A-04** on [[Auke's board]] links all four with their options. Every one of them concludes that *no engine number moves under any option*.
 
 - **Parity of the migration: formally signed off and closed** (25 July — Auke signed, Ate concurred on first look; [[Decision archive]], L9.2 entry). Any future parity topic is a **new issue about the new code** only.
 - **Marathon day 1 status (afternoon)**: the regression net is **live** (PR #15: 11 tests, 4 bit-exact anchors, proven red-proofs; PR #16: fast anchor mode) and the **first remake screen is MERGED** (PR #17: 3-mode header, 6-slot chart pool, browser-verified against the live engine, 39/39 labels through the new i18n table). G0–G2 + K1 all delivered and verified — 4 delta maps, 5 verified specs, the Kotlin research (recommendation on your A-04 card). Now running: G3 backend deltas, G4-② map interactions, Phase-0 remainder → then Tracks A + C. Your open cards: **A-01** (optional accelerator) and **A-04** (Sunday pre-selects + Track K) — see [[Auke's board]].
