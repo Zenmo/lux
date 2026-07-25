@@ -2,6 +2,13 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — F2 extraction done: the remake embeds no fonts; the real *2 pair sits in Zenmo's own house-style package
+
+- **What**: 3 of 3 remake repos cloned read-only (shas in [[Plan - visual redesign of the five screens]] §11); 349 files, **0 font binaries** — the AnyLogic model names `HOLONline2` (~828 refs) and `HolonBLOCK2` (68) and expects them installed. A full C:-drive scan found the only `*2` binaries in `C:\dev\flex-lab\docs\zenmo huisstijl\HOLON lettertypes\`: `HolonBLOCK2CAPS.otf` 23,904 B, `HOLONline2.otf` 43,512 B.
+- **Measured verdict**: different outlines from the shipped v1 pair (SHA-256s differ; the shipped files are byte-identical to that folder's v1 copies — same lineage), identical character coverage (150/150, 168/168) — drop-in safe.
+- **Named deviation for E1**: the model's 68 `HolonBLOCK2` refs have no matching file anywhere; Zenmo's own 2026 template embeds exactly `HolonBLOCK2CAPS` + `HOLONline2` + `Muli`, so E1 ships `HolonBLOCK2CAPS` as display and declares it in the PR.
+- **How checked**: extension census over the clones, jar unzip + listing, byte sizes + SHA-256 both pairs, coverage/glyph/upem comparison; nothing in `C:\dev\lux2` written, no gradle, no npm. E1 waits on E0 (running) and the frontend unlock (card A-28).
+
 ## 2026-07-26 — A-20 answered "F2, R2+R3, Go go go": the five-screens redesign is running
 
 - **What**: Auke answered the redesign plan in chat: **F2** (ship the remake's own embedded fonts `HolonBLOCK2` + `HOLONline2` — his rights ruling: "these are our (Zenmo's) fonts, designed for us and bought by us"; Mulish drops out of the token set), **R2** (REMAKE_SPEC notes + remake re-clone on demand as reference), **R3** (his screenshot pass → new card **A-27**), **go**. Recorded in [[Plan - visual redesign of the five screens]] §11; card A-20 → Done; [[Start here]] and [[Plans]] refreshed.
