@@ -61,6 +61,8 @@ Committing **and merging** are a standing mandate here, never something to ask A
 
 The last message of a thread therefore states, in plain words: **(1)** is everything committed, **(2)** was anything merged (or is a PR still open, and whose it is), **(3)** is any branch or worktree still standing, **(4)** is the thread clean and ready to be archived. If something is *not* committed, *not* merged or *not* finished, say so in the same sentence and name it — an honest "not clean, because X" is the point of the rule. Never end a thread silent on this.
 
+**The sign-off ends with the sweep verdict** *(added 25 Jul, on Auke's ask)*: the closing message's last line is either "no debris — sweep not needed" or the prod **run `bash tools/sweep.sh`**. The sweep kills stray vite dev servers, removes orphaned worktree folders, safe-deletes branches merged into `main`, and prints a number per step; it never force-deletes (squash-merged leftovers become advisories with the exact hand command). Auke runs it — Claude's permission gate blocks the kill step, and that gate is deliberate, so the prod is the mechanism, not a workaround. Details in [[Delivered]].
+
 ### Gate the commit, not the desk *(added 25 Jul, after [PR #39](https://github.com/Zenmo/lux2/pull/39))*
 
 A gate run against your open files proves nothing about what you pushed. PR #39 — the one PR handed to a teammate — went out red because the commit was missing a file the working tree had; every number in its body was true of a state that was never pushed. Five rules, each measured on this machine, none of which can block a commit:

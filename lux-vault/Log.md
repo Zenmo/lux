@@ -2,6 +2,12 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 evening — End-of-day janitor delivered: `tools\sweep.sh` + the prod written into the agreement
+
+- **What**: on Auke's go ("write a little script… and prod me"), built `C:\dev\lux2\tools\sweep.sh` — one command (`bash tools/sweep.sh`, chat Run button or any terminal) that kills stray vite dev servers, removes worktree folders git no longer registers, safe-deletes local branches merged into `main`, prunes remote refs, and prints a number per step. It never force-deletes: squash-merged leftovers (upstream gone) become advisories naming the exact hand command. The prod is now a [[Workflow]] rule: every thread's sign-off ends with "no debris" or "run the sweep" — the reminder lives in the file every session auto-loads, not in any one session's memory.
+- **Measured on this machine, 25 Jul**: clean-repo run all zeros, exit 0, both open-PR worktrees and branches untouched; self-test removed a planted dummy folder and a planted merged dummy branch, live worktrees again untouched. **Unverified, said so**: the kill step against live targets (the identical PowerShell query killed 12 processes from Auke's console earlier this evening; the script path just hasn't met a live server yet) and the advisory path (needs a real squash-merged leftover to appear).
+- **Board**: no card — the prod replaces one.
+
 ## 2026-07-25 evening — Machine 2 (laptop) runs the full stack: nothing was installed, the tools were already there
 
 - **What**: on Auke's instruction ("get you up and running the same way as the desktop"), the laptop was brought to a running LUX stack. **Nothing was installed and no machine setting was changed** — the inventory that said `java MISSING` / `gh MISSING` was wrong about the machine and right about the session: OpenJDK **25.0.3** sits at `C:\Program Files\Microsoft\jdk-25.0.3.9-hotspot` (already on the *machine* PATH, `JAVA_HOME` already set) and GitHub CLI **2.96.0** at `C:\Program Files\GitHub CLI\gh.exe`. The Claude Code process was started before those installs and inherited a stale environment block, so its child shells could not see them. Fix for a session: prepend the two `bin` paths per command, or restart Claude Code.
