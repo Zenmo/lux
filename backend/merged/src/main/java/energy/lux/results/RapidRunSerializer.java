@@ -24,6 +24,8 @@ import static com.anylogic.engine.Utilities.roundToInt;
  *
  * <p>Values are emitted RAW (unrounded) from {@code getTimeSeries_kW()} — the bit-identical parity target;
  * the 3-decimal {@code getDataSet()} path is deliberately not used here.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class RapidRunSerializer {
 

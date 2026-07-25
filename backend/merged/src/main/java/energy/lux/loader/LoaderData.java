@@ -13,6 +13,8 @@ import java.util.List;
  * {@code capacity_kw()}), so no Lombok dependency is needed. Field NAMES, TYPES and ORDER mirror the
  * source DTOs verbatim (Double/Integer = nullable columns; double/int/boolean = non-null). Column→field
  * mapping and which fields the DB actually populates live in {@link ZeroDatabase}.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 final class LoaderData {
     private LoaderData() {}

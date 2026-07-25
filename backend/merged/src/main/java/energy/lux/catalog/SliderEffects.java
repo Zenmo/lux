@@ -33,6 +33,8 @@ import static java.lang.Math.min;
  * {@code b_runningMainInterfaceScenarios} batch-guard in the source (ARCHITECTURE §3).
  *
  * <p>Governance: this is engine physics — faithful, bug-for-bug, not autonomously "improved" (CLAUDE.md).
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class SliderEffects {
 

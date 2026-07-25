@@ -61,6 +61,8 @@ import java.util.concurrent.Executors;
  * effect mutates model state, and one batched rapid-run recomputes the year. CORS is wide-open (localhost dev
  * tool). Datasets load lazily on first request and are cached; access is serialized per dataset so a recompute
  * never races a read.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class CatalogServer {
 

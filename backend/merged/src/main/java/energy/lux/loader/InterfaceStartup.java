@@ -29,6 +29,8 @@ import java.util.List;
  *
  * <p>BUSINESSPARK safety: CS1 is the only charger (shuffle of size 1 = 0 draws), there are no houses (both
  * parking lists stay empty, 0 draws), and no car is ever mapped/removed — the BP anchors stay bit-identical.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class InterfaceStartup {
 

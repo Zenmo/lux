@@ -44,6 +44,8 @@ import static com.anylogic.engine.UtilitiesArray.max;
  * </ul>
  *
  * <p>Governance: engine physics — faithful, bug-for-bug, not autonomously "improved" (CLAUDE.md).
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class CapacitySharingEffects {
 

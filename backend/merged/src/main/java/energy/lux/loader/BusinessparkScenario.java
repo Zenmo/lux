@@ -28,6 +28,8 @@ import static java.lang.Math.ceil;
  * (GB1 / Electrolyser1) toggle. All three non-Huidige scenarios push the SAME Future map; they diverge only in
  * the named-asset matrix (+ the Waterstof truck loop). MILESTONE A: the per-company vehicle layer and the
  * Waterstof truck loop are STUBBED — the live delta is PV additions + GB1 activation (Buurtbatterij).
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class BusinessparkScenario {
 

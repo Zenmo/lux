@@ -21,6 +21,8 @@ import java.nio.file.Path;
  * charging-station sessions (need the CHARGERPROFILES table). Woonwijk's windfarm + batteries are
  * {@code initially_active=false} in "Huidige situatie" (paused at init), so production is ~0 and the run is a
  * pure-import residential baseline.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class RunResidentialElectricity {
     public static void main(String[] args) throws Exception {

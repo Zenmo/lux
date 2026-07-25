@@ -24,6 +24,8 @@ package energy.lux.loader;
  * trip-tracker uniform_discr/vehicle) and houses are absent. That petroleum RNG divergence is mean-preserving
  * (BUSINESSPARK +89.15 MWh = +0.46% of 19531, sign-varying per GC, ~1/sqrt(N)) - verbatim-faithful, bit-parity
  * needs the G0.3 manifest. Prior "companies fully deterministic" claim was stale.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public interface LoaderRandom {
 

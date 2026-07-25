@@ -27,6 +27,8 @@ import java.util.Map;
  * </ul>
  *
  * <p>Moves to the middle layer when Erik's design lands (Track K, standing G3 constraint).
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class InfoTexts {
 

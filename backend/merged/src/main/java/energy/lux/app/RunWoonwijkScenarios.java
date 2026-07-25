@@ -34,6 +34,8 @@ import java.util.Locale;
  * private-EV conversion draw from a seeded {@link LoaderRandom}, and trip-tracker/shuffle
  * draws use the seeded compat-Agent stream: COUNTS are aggregate-faithful but WHICH houses/cars is not
  * AnyLogic-bit-identical. (3) 2030-goldens exist since 07-14 — real parity runs via run_parity.ps1 -Golden.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class RunWoonwijkScenarios {
 

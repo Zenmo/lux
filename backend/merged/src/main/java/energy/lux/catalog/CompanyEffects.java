@@ -41,6 +41,8 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
  *
  * <p><b>Provisional (Track K standing constraint).</b> Additive only — nothing existing changes shape. This
  * whole layer moves to the middle layer when Erik's API design (issue #2) lands.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class CompanyEffects {
 

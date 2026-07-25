@@ -43,6 +43,8 @@ import java.util.Map;
  *
  * <p><b>Provisional (Track K standing constraint).</b> Additive; moves to the middle layer when Erik's API
  * design (issue #2) lands.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class CompanyCatalog {
 
