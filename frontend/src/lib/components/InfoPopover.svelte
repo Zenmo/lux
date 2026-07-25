@@ -2,6 +2,10 @@
   // ⓘ-knop + popover met 3 niveaus (wat / zo lees je het / herkomst). Position: fixed + met JS berekende
   // coördinaten, zodat de popover NIET geclipt wordt door de overflow-scroll van het resultatenpaneel.
   // Toegankelijk: knop met aria-expanded, popover met role="dialog"; sluit op Escape, buiten-klik, scroll/resize.
+  // E2 focus repair: the three `focus-visible:outline-none` overrides are gone. Two of them replaced the
+  // token ring (2px --lux-focus, 4.19:1 or better) with `ring-accent/50`, which the E0 audit measured at
+  // 2.22-2.60:1 — below the WCAG 1.4.11 non-text minimum of 3:1. The third removed it with nothing in its
+  // place. Letting lux-tokens.css:229 stand is the compliant indicator and needs no per-component rule.
   import { tick } from 'svelte'
   import type { ChartInfo } from '../chartInfo.js'
 
@@ -60,7 +64,7 @@
   onclick={toggle}
   aria-expanded={open}
   aria-label={`Uitleg: ${title}`}
-  class="grid h-5 w-5 place-items-center rounded-full border border-border text-faint transition hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {open ? 'border-accent text-accent' : ''}">
+  class="grid h-5 w-5 place-items-center rounded-full border border-border text-faint transition hover:border-accent hover:text-accent {open ? 'border-accent text-accent' : ''}">
   <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
     <line x1="12" y1="11" x2="12" y2="16" /><circle cx="12" cy="7.5" r="0.6" fill="currentColor" stroke="none" />
   </svg>
@@ -73,23 +77,23 @@
     aria-label={`Uitleg ${title}`}
     tabindex="-1"
     style="top:{top}px; left:{left}px"
-    class="lux-scroll fixed z-50 max-h-[70vh] w-[300px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-border-strong bg-overlay p-4 shadow-lg focus-visible:outline-none">
+    class="lux-scroll fixed z-50 max-h-[70vh] w-[300px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-border-strong bg-overlay p-4 shadow-lg">
     <div class="mb-2 flex items-start justify-between gap-2">
       <h4 class="font-heading text-sm font-semibold text-text">{title}</h4>
-      <button type="button" onclick={() => close()} aria-label="Sluiten" class="-mr-1 -mt-1 grid h-6 w-6 place-items-center rounded text-faint hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
+      <button type="button" onclick={() => close()} aria-label="Sluiten" class="-mr-1 -mt-1 grid h-6 w-6 place-items-center rounded text-faint hover:text-text">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
     </div>
     {#if info.what}<p class="text-sm text-text">{info.what}</p>{/if}
     {#if info.read}
       <div class="mt-3">
-        <div class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-accent">Zo lees je het</div>
+        <div class="mb-1 text-xs font-semibold uppercase tracking-wide text-accent">Zo lees je het</div>
         <p class="text-xs text-muted">{info.read}</p>
       </div>
     {/if}
     {#if info.source}
       <div class="mt-3 border-t border-border pt-2">
-        <div class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">Herkomst &amp; getrouwheid</div>
+        <div class="mb-1 text-xs font-semibold uppercase tracking-wide text-faint">Herkomst &amp; getrouwheid</div>
         <p class="text-xs text-faint">{info.source}</p>
       </div>
     {/if}

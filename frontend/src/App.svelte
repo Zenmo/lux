@@ -1172,7 +1172,7 @@
 
 <!-- Kaartlaag geweigerd (verbatim melding van f_setMapOverlay; de kaart valt terug op Standaard). -->
 {#if overlayBlocked}
-  <div class="pointer-events-auto fixed left-1/2 top-[72px] z-40 w-[min(460px,92vw)] -translate-x-1/2 lux-panel p-3 text-xs" role="alert" data-testid="overlay-blocked">
+  <div class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-40 w-[min(460px,92vw)] -translate-x-1/2 lux-panel p-3 text-xs" role="alert" data-testid="overlay-blocked">
     <div class="flex items-start justify-between gap-2">
       <span class="text-text">{overlayBlocked}</span>
       <button type="button" onclick={() => (overlayBlocked = null)} aria-label={t('map.building.close')}
@@ -1182,8 +1182,14 @@
 {/if}
 
 <!-- gr_filterInterface (§6) + de FILTERMODUS-titel van f_setForcedClickScreenTitleText. -->
+<!-- E2, measured in the remake's own Level.level.xml (Zero_Interface, read-only clone): the mode title
+     txt_forcedClickTitle is one of only 7 shapes on the whole shell set in the DISPLAY face HolonBLOCK2,
+     and at 28 pt it is the largest text there. LUX2 had it at 12 px in the heading face — the smallest
+     step on the scale. Now display face, --lux-text-lg. Named deviation: the remake's 28 pt is an
+     AnyLogic canvas point size and its pixel equivalent is unmeasurable without a screenshot of the
+     running model (card A-27), so the step is taken on the LUX scale, not converted. -->
 {#if filterOpen && data}
-  <div class="pointer-events-none fixed left-1/2 top-[72px] z-40 -translate-x-1/2 rounded-full border border-accent bg-accent/10 px-3 py-1 font-heading text-xs font-bold tracking-wide text-accent"
+  <div class="pointer-events-none fixed left-1/2 top-[var(--lux-header-offset)] z-40 -translate-x-1/2 rounded-full border border-accent bg-accent/10 px-4 py-1.5 font-display text-lg tracking-wide text-accent"
        data-testid="filter-mode-title">{t('filter.title.mode')}</div>
   <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds} {regions}
                ontoggleregion={(id) => { filterRegions = filterRegions.includes(id)
@@ -1201,7 +1207,8 @@
      paneel (HUB), zoals de bron ze met f_setTab wisselt op dezelfde XCode/YCode-plek. -->
 {#if ehubState.open && data}
   {#if ehubState.phase === 'SELECTING'}
-    <div class="pointer-events-none fixed left-1/2 top-[72px] z-40 -translate-x-1/2 rounded-full border border-accent bg-accent/10 px-3 py-1 font-heading text-xs font-bold tracking-wide text-accent"
+    <!-- Same pattern as the filter mode title: the remake's text13 "EHUB SELECTIE" banner is HolonBLOCK2 20 pt. -->
+    <div class="pointer-events-none fixed left-1/2 top-[var(--lux-header-offset)] z-40 -translate-x-1/2 rounded-full border border-accent bg-accent/10 px-4 py-1.5 font-display text-lg tracking-wide text-accent"
          data-testid="ehub-mode-title">{t('ehub.title.selection')}</div>
   {/if}
   <EHubPanel onclose={toggleEHubPanel}
@@ -1221,7 +1228,7 @@
 
 <!-- Multi-GC pandklik: de adres-keuze van §8 (index 0 = pandtotaal). -->
 {#if showPicker}
-  <div class="pointer-events-auto fixed left-1/2 top-[72px] z-30 w-[min(340px,92vw)] -translate-x-1/2">
+  <div class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2">
     <GcPicker pandid={buildingSel.pandid}
               entries={buildingSel.connIds.map((id) => ({ id, known: gcIds.has(id) }))}
               index={buildingSel.index}
@@ -1233,18 +1240,18 @@
 <!-- Kaart-detail (mini-kaart): bij klik op een aansluiting ZONDER live detailpaneel (statische modus, of
      detailpaneel gesloten). In live-modus neemt het per-scope-detailpaneel rechts het over (L5.4). -->
 {#if selectedGc && !(live && scopeSel) && !showPicker}
-  <div class="pointer-events-auto fixed left-1/2 top-[72px] z-30 w-[min(360px,92vw)] -translate-x-1/2 lux-panel p-4">
+  <div class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(360px,92vw)] -translate-x-1/2 lux-panel p-4">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
         <div class="text-xs text-faint">Aansluiting</div>
         <div class="break-all font-heading text-sm font-semibold">{selectedGc.id}</div>
       </div>
       <button type="button" onclick={() => (selectedGcId = null)} aria-label="Sluiten"
-              class="-mr-1 -mt-1 grid h-6 w-6 shrink-0 place-items-center rounded text-faint hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
+              class="-mr-1 -mt-1 grid h-6 w-6 shrink-0 place-items-center rounded text-faint hover:text-text">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
+    <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
       <div><div class="text-xs text-faint">Productie</div><div class="tabular-nums">{fmtMWh(selectedGc.produced_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
       <div><div class="text-xs text-faint">Verbruik</div><div class="tabular-nums">{fmtMWh(selectedGc.consumed_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
       <div><div class="text-xs text-faint">Import</div><div class="tabular-nums">{fmtMWh(selectedGc.import_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
@@ -1264,7 +1271,7 @@
 
 <main aria-busy={loading || busy} class="pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0">
   {#if error}
-    <div class="pointer-events-auto mx-auto mt-4 w-[min(560px,92vw)] lux-panel p-4 text-danger-fg lg:absolute lg:left-1/2 lg:top-[76px] lg:mt-0 lg:-translate-x-1/2">
+    <div class="pointer-events-auto mx-auto mt-4 w-[min(560px,92vw)] lux-panel p-4 text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2">
       Kon dataset <code>{dataset}</code> niet laden ({error}). Start de engine-server met
       <code>powershell spike/tools/run_server.ps1</code>, of genereer de statische data met
       <code>run_loader.ps1</code> / <code>run_woonwijk.ps1</code>.
@@ -1274,7 +1281,7 @@
     <div class="panel-dock panel-left lux-scroll pointer-events-auto w-full">
       <section class="lux-panel p-4">
         <Skeleton h="1.25rem" w="55%" />
-        <div class="mt-5 space-y-5">
+        <div class="mt-6 space-y-6">
           {#each Array(4) as _, i (i)}
             <div class="space-y-2">
               <Skeleton h="0.7rem" w="45%" />
@@ -1300,7 +1307,7 @@
         <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
       </div>
     </div>
-    <div class="pointer-events-none absolute left-1/2 top-[72px] z-10 -translate-x-1/2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs text-muted backdrop-blur">
+    <div class="pointer-events-none absolute left-1/2 top-[var(--lux-header-offset)] z-10 -translate-x-1/2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs text-muted backdrop-blur">
       Laden…{#if live} <span class="text-faint">de engine rekent de dataset door</span>{/if}
     </div>
   {:else if data}
@@ -1372,13 +1379,15 @@
   @media (min-width: 1024px) {
     .panel-dock {
       position: absolute;
-      top: 64px;
-      bottom: 12px;
+      /* was 64px. One number for "sits below the header" now: --lux-header-offset (72px), the token E1
+         added after the E0 audit found four values (64 / 72 / 76 / top-16) for this one relationship. */
+      top: var(--lux-header-offset);
+      bottom: var(--lux-space-3);
       max-width: calc(100vw - 24px);
       overflow-y: auto;
     }
-    .panel-dock.panel-left { left: 12px; width: 336px; padding-right: 4px; }
-    .panel-dock.panel-right { right: 12px; width: 440px; padding-left: 4px; }
+    .panel-dock.panel-left { left: var(--lux-space-3); width: 336px; padding-right: var(--lux-space-1); }
+    .panel-dock.panel-right { right: var(--lux-space-3); width: 440px; padding-left: var(--lux-space-1); }
   }
   /* Grote grafiek-zone (remake): op brede schermen krijgt het resultatenpaneel meer breedte, zodat de gekozen
      grafiek het ruime canvas van de remake benadert. Additief — de kaart-layout eronder verandert niet. */
