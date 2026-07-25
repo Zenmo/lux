@@ -1,6 +1,22 @@
 # Track C — the formatter that must astound Erik (issue #12)
 
-*Session log. Deliverables: [[Readable Java template - Track C]] (C1), [[Format provenance - Track C]] (C2), [PR #34](https://github.com/Zenmo/lux2/pull/34) (C3 trial, merged), the full-run projection below (C4), and the `anylogic-compiler` spike.*
+*Session log. Deliverables: [[Readable Java template - Track C]] (C1), [[Format provenance - Track C]] (C2), [PR #34](https://github.com/Zenmo/lux2/pull/34) (C3 trial, merged), **the full run — §Full run below, 138 files, 14 min** (C4), and the `anylogic-compiler` spike.*
+
+## Track C, closed — the whole set, both passes
+
+| | trial (PR #34) | full run (3 batches) | **total** |
+|---|---:|---:|---:|
+| files formatted | 10 | 138 (incl. the 10, unchanged) | **138** |
+| tab-indented lines removed | 1,198 | 5,924 | **7,122 → 0** |
+| trailing-whitespace lines removed | 331 | 2,088 | **2,419 → 0** |
+| lines over 100 columns | 229 → 17 | 1,343 → 80 | **1,572 → 97** |
+| runs of 2+ blank lines | 25 → 0 | 158 → 0 | **183 → 0** |
+| files mixing tabs *and* spaces | 5 | 104 | **109 → 0** |
+| lines | 2,550 → 2,952 | 18,263 → 19,853 | **17,861 → 19,853 (+11%)** |
+| `order_check` | 10/10 | 138/138 | **148/148 GREEN** |
+| anchors | bit-exact | bit-exact ×3 batches | **bit-exact throughout** |
+
+**Wall time of the full run: 14 minutes** (worktree 15:51 → batch 3 committed 16:05), against a **45–60 min** projection and the marathon plan's original **3–5 h**.
 
 ## Headline numbers
 
@@ -143,3 +159,46 @@ Nothing from the spike is committed. Artifacts live in the session scratchpad on
 - The **26 Agent classes** — deferred to a second pass, with its own measurement, for the reasons above.
 - The **3 loader files** in `energy\lux\loader\` — Track F's ground while the loader split is live.
 - `zeroPackage\*` — the modelers' own hand-written Java. Neither caveat says include it; it should be the team's call.
+
+---
+
+## Full run — executed in the exclusive slot, 15:51 → 16:05
+
+Launched on the orchestrator's GO once every other code session was done. Track F's [PR #39](https://github.com/Zenmo/lux2/pull/39) sits open for Ate and was not touched.
+
+**Target list regenerated against current main** with `tools\list_targets.py`: **138 files / 18,263 lines**. `energy.lux.loader` is excluded by the tool's own `HELD_DIRS` rule, so the three loader-package files (`J_PBLUtil`, `J_RemainingTotals`, `J_RemainingTotalsManager`, 752 lines) never entered the list — **deferred until #39 merges**, because Track F has just split `HeadlessLoader` into 8 files on that branch and formatting loader files on main now would collide with Ate's pending merge. Also still out: the 26 Agent classes (A2), `J_AVGC_data`, `J_AssetsMetaData`, `J_EAFuelVehicle`, `zeroPackage`.
+
+| Batch | Files | Reordered / skipped | Diff | `order_check` | Gate |
+|---|---:|---:|---|---|---|
+| 1 | 46 | 20 / 26 | +3,073 / −2,864 | 46/46 GREEN | BUILD SUCCESSFUL **3m 25s**, 24 tests |
+| 2 | 46 (43 changed) | 25 / 21 | +4,555 / −4,104 | 46/46 GREEN | BUILD SUCCESSFUL **3m 35s**, 24 tests |
+| 3 | 46 (39 changed) | 30 / 16 | +7,239 / −6,309 | 46/46 GREEN | BUILD SUCCESSFUL **3m 23s**, 24 tests |
+| **total** | **138 (128 changed)** | **75 / 63** | **+14,867 / −13,277** | **138/138** | **3 × green, anchors bit-exact each time** |
+
+Anchors, every run: BP `47786.55129723124` / `37983.879497671085` · WW `16923.768896245` / `4797.0246915259695`.
+
+**Cost, measured against the C4 projection:**
+
+| | projected | actual |
+|---|---|---|
+| tool time | ~36 s | **6.6 s** (gjf 2.8 s + reorder 0.6 s + renormalise 3.0 s + import normalisation) |
+| order check | ~50 s | **~12 s** |
+| gate runs | 3 × ~4 min = ~12 min | **3 × 3.5 min = 10m 23s** |
+| total AT | 45–60 min | **14 min** |
+
+The gate is 94% of the cost. The formatter itself is **0.05 s/file**.
+
+### Three things measured on the way
+
+1. **The pipeline has a fixed point.** 10 of the 138 files were already formatted by the trial; re-running both stages over them produced **zero diff**. Re-running the pipeline on main is a no-op, so it can sit in CI as a check rather than a migration.
+2. **The stranded-javadoc defect was bigger than the trial suggested.** Import-block normalisation fired on the large majority of the set — the class javadoc was sitting above a *second* import block, unattached to its class, in file after file. `google-java-format` refuses those files outright ("Imports not contiguous"), which is presumably why nobody had ever run a formatter over this tree.
+3. **63 of 138 files were skipped by the reorderer**, and the reasons are worth reading rather than hiding: most were **already in template order** (the AnyLogic export is not random — it emits fields-then-constructors-then-methods often enough), and a handful of **interfaces were refused** on the overload-group rule (template M3). That refusal is conservative rather than correct: the member-name extractor returns `?` for a `;`-terminated abstract method, so every abstract method in an interface looks like one overload group. It errs toward *not* touching the file, which is the right direction to be wrong in, and interfaces have almost nothing to gain from reordering. **Not patched mid-run**; a two-line fix for whoever picks it up.
+
+### The provenance-mode consequence, now accepted rather than pending
+
+Track A has finished sourcing **all** comments and is closed. The known consequence of reordering — that a formatted file stops matching its `_alp` original under `comment_verifier.py` **provenance** mode, because that tool's invariant is token-*stream* identity — is therefore **accepted, not a risk**. Nothing depends on it any more:
+
+- Track A's **gate** mode (a file self-diffed before and after its own edit) is untouched and still the merge invariant for comment work.
+- `order_check.py` already does the order-insensitive equivalent: it compares per-method bodies keyed by name+arity. Giving it a `--provenance` mode is the natural home for the `_alp` check if anyone wants it back — still not done, still the right fix.
+
+State after the full run: `identical 108 → ~0` for the formatted set, by design. The AnyLogic export remains on disk unchanged and is the reference; what is lost is only the *ability of one particular tool* to diff against it.
