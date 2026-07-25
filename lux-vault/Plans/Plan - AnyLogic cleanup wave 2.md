@@ -208,3 +208,19 @@ Checked against the actual scopes: [[Prompt 1 - plan the GUI proven complete (du
 **Monday is complementary, not competing**: wave 2 gives Erik backend diffs to read; plans 1/3 give the demo something to show. Whether dummy data may appear in the demo is plan 1's lettered question and is unaffected by anything here.
 
 *Assessment (opinion, marked as such): executing wave 2 does not need to wait for plans 1 or 3, nor they for it — run wave 2's anchor lane beside their frontend lanes; the only ordering rules worth keeping are the two written into U1 and U7.*
+
+## 10. Running wave 2 on the laptop (machine 2) — added 25 Jul late evening, on Auke's question
+
+**The facts, from [[Machine 2 setup]] (steps 1–9 done — A-01 ticked "works like a charm"):**
+
+- The laptop is certified for exactly this class of work: *"What machine 2 may run: repo-self-sufficient tracks. Anchor-gated sessions are allowed but **≤ 1 at a time** on a 16 GB machine (6 GB heap each). Coordination between the machines runs over `origin` — no shared filesystem."* Wave 2's schedule (§5) already runs its anchor units **serially in one lane** — so the laptop's ≤ 1 rule costs the plan nothing.
+- **U0–U8 and U11 are repo-self-sufficient**: CI proves a fresh clone is enough (fixture and demo databases committed), and the formatter jar auto-downloads with a pinned sha256. That is ~85% of the plan's AT.
+- **Two units are machine-1-bound and stay there**: U9 needs the 891 jars of AnyLogic Professional 8.9.6, which is installed and licensed on machine 1 only (the guide itself: AnyLogic work is *"normally done on machine 1"*; a laptop install needs its own licence seat). U10's red/green test data is the `_alp\Classes` export in machine 1's full `lux-refactor` tree — the laptop got only the 3.2 MB survey fixture, not the export. Both units are **anchor-free**, so keeping them on machine 1 does not contend with plans 1/3 either.
+- **The net effect on §9**: the anchor-lane contention — the only real interference with plan 1 — **drops to ~zero**, because the RAM mutex is per machine. Machine 1 keeps both its anchor lanes for plan 1's backend units, plus Auke's own PR #42 work and plan 3's frontend lanes.
+
+**Two honest caveats:**
+
+1. **No anchor run has ever been timed on the laptop.** Machine 1 measures 95 s–4 m 31 s; the laptop's number does not exist. First act of a laptop execution: run `backend\gradlew.bat :merged:test` once and write the minutes down. U2–U6 contain roughly 6–8 anchor runs; if the laptop is 2× slower, that pads wall time by ~30–40 min — lead time, not AT, and CI (7 m 22 s, cloud) stays the referee either way.
+2. **A dozing laptop kills sessions mid-run** — the weekend already paid ~45 min once when a restart killed six workers. Plugged in, sleep off, for the duration of the anchor lane.
+
+*Assessment (opinion): yes — outsource U0–U8 + U11 to the laptop and keep U9 + U10 on machine 1 (~2–3.5 h, anchor-free). It is the cleanest resolution of §9's one real contention, the trust story is unchanged (gates travel with the repo, CI referees, coordination over `origin`), and the two preconditions are one timed anchor run and a power cable.*
