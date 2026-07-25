@@ -11,6 +11,7 @@ Project structure
 ---
 
 - [frontend](./frontend): Vite + Svelte based SPA
+- [lux-vault](./lux-vault): Documentation vault (plain markdown, best viewed in [Obsidian](https://obsidian.md)). Home for plans, logs and AI-produced docs — see [About this vault](./lux-vault/About%20this%20vault.md) for what it is and why. Can be relocated or removed if the team prefers; nothing in the codebase depends on it.
 - [backend](./backend): Gradle project
     - [anylogicstub](./backend/anylogicstub): Cleanroom implementation of some AnyLogic functionality. This is a holdover of LUX v1.
     - [shared](./backend/shared): Kotlin dataclasses to share between the Java backend and JavaScript frontend.

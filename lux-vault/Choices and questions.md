@@ -4,17 +4,14 @@ Everything that needs a decision from Auke. Answers may go straight into this no
 
 ## Open
 
-- [ ] **A. Where does the vault live?** It now sits in the shared repo as `lux-vault\`, which means Erik sees it (and the `CLAUDE.md` hook) on his next pull. Alternatives: keep it on disk but git-ignored, or give it its own repo. *Recommendation: keep it in the repo — the whole point is that plans and code move together — but say so to Erik rather than let him find it.*
+- [ ] **B. What is v2 for?** Being answered by the strategy note (in the making, 25 Jul, from the `lux-refactor` docs study + the GitHub issues). Sign off the strategy note and this closes.
 	- Answer: 
-- [ ] **B. What is v2 for?** What does this rebuild have to do that `C:\dev\lux-refactor` didn't? Everything downstream (scope, plans, what counts as done) hangs off this one answer.
+- [ ] **C. UI language.** The project language is English, but the frontend's visible strings and code comments are Dutch (`Bedrijventerrein`, `Woonwijk`, comments in `App.svelte`). Leave as is, translate, or make it properly multilingual? *Note: issue #14 asks for a port of the Dutch AnyLogic UI-remake, so the answer decides what the ported UI says on screen.*
 	- Answer: 
-- [ ] **C. UI language.** The project language is English, but the frontend's visible strings and code comments are Dutch (`Bedrijventerrein`, `Woonwijk`, comments in `App.svelte`). Leave as is, translate, or make it properly multilingual?
-	- Answer: 
-- [ ] **D. Division of labour with Erik.** All seven commits so far are his. Which parts may I change autonomously, which are review-only, and do I work on `main` or on branches? *In `lux-refactor` the rule was: new repos = wide autonomy, engine = review-based.*
-	- Answer: 
-- [ ] **E. What carries over from `lux-refactor`?** That repo holds a constitution, a `docs\` tree, a golden master and a parity harness. Reuse, migrate, or leave it as an archive to consult? *For now I carried over exactly two rules into [[Workflow]]: commit discipline and the AT/HT/lead-time notation.*
+- [ ] **E. What carries over from `lux-refactor`?** Being answered by the docs study (25 Jul); the strategy note will name what carries over and what stays archive. Sign off there and this closes.
 	- Answer: 
 
 ## Answered
 
-*(nothing yet)*
+- [x] **A. Where does the vault live?** — **Answered 25 July: in the repo.** Explain to the team what it is and that it can be removed if they don't like it; Auke finds it a good way to keep track of Claude and structure the interaction, and Naud uses something similar with Claude projects. The vault is where everybody finds documentation (esp. Claude-produced markdown). Personal planning is demarcated in `Personal (Auke)\` — in git so it works on the laptop too, clearly marked as Auke-only, team-relevant items graduate to GitHub issues. Done: [[About this vault]] written for the team, personal area created, README section added, telling-Erik is on Auke's to-do.
+- [x] **D. Division of labour / mandate.** — **Answered 25 July by Auke's mandate statement**: once a plan has cleared its review rounds, Claude has full mandate to execute it without per-step approval; Auke is only interrupted for genuinely meaningful decisions. Committing and merging are never such decisions — prompt commit + merge is a standing instruction (see [[Workflow]]). Work happens on branches with immediate merges, so parallel sessions see the way is clear.

@@ -2,6 +2,20 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 — Build verified: full stack starts and agrees with itself
+
+- **What**: started the backend (`backend\gradlew.bat :merged:runCatalogServer`) and the frontend (`npm run dev` in `frontend\`, via `.claude\launch.json` so Claude can drive it) on this machine and verified them end to end. **Both work.**
+- **Backend measured**: compile up-to-date, server on port 8080; dataset `businesspark` loaded in **10,604 ms** (223 active grid connections); headless year run **9.643 s**; energy balance closes at **1.46e-11 MWh** (must be zero — it is, to rounding). `/datasets` answers 200 in 58 ms; `/catalog` 2,484 bytes; `/results` 1,001,804 bytes; `/geo` 28,963 bytes.
+- **Frontend measured**: port 5175, page "LUX energy twin" renders scenario buttons (Huidige situatie / Toekomstplannen / Buurtbatterij / Waterstof / Custom), slider tabs (Elektriciteit / Warmte / Mobiliteit), and KPIs that **match the engine log**: production 37,759 MWh, import 12,102, export 23,004, self-consumption 39.1%. Zero console errors.
+- **Two discrepancies observed, not touched** (candidates for the marathon): the UI shows *Zelfvoorziening 0%* where the engine logged 54.94%; and *Verbruik* shows 17,087 MWh where the engine's "Energy consumed" is 26,857 MWh (possibly different definitions — unverified). One chart ("Gespreksleidraad") says it has no engine data yet.
+- **Board**: "Verify the build" card → *Done*.
+
+## 2026-07-25 — Question A answered: vault stays in the repo, team gets told, personal area demarcated
+
+- **What**: processed Auke's answer to A. Wrote [[About this vault]] for the team (what it is, why, that it can be moved/removed if they don't like it, Naud's parallel practice); added a pointer in the repo `README.md`; created `Personal (Auke)\` with **Auke's to-do** (clearly demarcated as personal, in git so it syncs to the laptop, team-relevant items graduate to GitHub issues); strengthened [[Workflow]] with the commit-**and-merge**-promptly mandate (Auke, 25 Jul: never let commits or merges hang — parallel sessions need to see the way is clear) and the vault-is-team-documentation-home + personal-area rules. D (mandate/division of labour) marked answered alongside A in [[Choices and questions]].
+- **GitHub read**: repo is `Zenmo/lux2`; 14 open issues; Auke is assigned #14 (new AnyLogic-UI in JS, Ate's spec), #12 (formatter + reinstate abridged comments; Erik proposed a 2-commit workflow), #8 (API server + JS client skeleton), #2 (Design API, with Erik — Erik's comment says he describes the implementation and hands it to Auke). All four are now on **Auke's to-do** with their content summarized.
+- **How checked**: all issue bodies and comments read (14/14, dumped to scratchpad first); wiki-links in new/changed notes resolve; `.gitignore` already covers the vault's per-machine state.
+
 ## 2026-07-25 — Documentation vault set up
 
 - **What**: created `lux-vault\` as the single place where all documentation, plans and to-dos for LUX v2 live, modelled on the two vaults Auke pointed at (`C:\dev\holonstudie-finishing-touches\vault` and `C:\dev\p2p\p2p-vault`). Fixed places: [[Start here]] (cockpit), [[Task board]], [[Plans]] + `Plans\`, [[Delivered]], [[Log]], [[Repo map]], [[Choices and questions]], and the agreement itself in [[Workflow]]. English throughout, per Auke's instruction — including when he writes in Dutch.

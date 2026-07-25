@@ -34,15 +34,24 @@ Answering a choice may go in the note itself (type after **Answer:**) or just in
 
 On "come up with a plan", "make a proposal", "give advice", "propose a text" or the like, Claude explicitly does **not** have permission to carry anything out. Then only a proposal note appears in the vault plus a card in *Waiting on Auke* — nothing else changes (no files edited, nothing carried through). Execution only after Auke's explicit go-ahead. When in doubt between an instruction and a question: treat it as a question.
 
-## Committing
+## Committing and merging — prompt, always, without asking
 
-Committing is a standing instruction here, not something to ask about. This overrules the general "commit only when the user asks" rule.
+Committing **and merging** are a standing mandate here, never something to ask Auke about. This overrules the general "commit only when the user asks" rule. Auke's words (25 Jul): *"deciding to commit and merge while it is just you working on the code is not a meaningful decision for me… the risk of slowing us down is much greater than the risk of going ahead."*
 
-- **A commit is the default end of a unit of work.** Finish something, commit it yourself, right away.
+- **A commit is the default end of a unit of work.** Finish something, commit it yourself, right away. With parallel sessions this is not hygiene but a safety requirement: prompt commits and merges are how other sessions see the way is clear. **Never let a commit or merge hang** — that is how traffic jams start that jeopardize the code and the session.
+- **Merge and clean up belong to the work.** A session is finished when its branch is merged, deleted, and any worktree removed — not before.
 - **Surgical: only what you wrote this session, files by name** (`git add path/name`) — never `git add -A`.
 - **Only when it is not red.** If the change touches compilable code, build it first; red → don't commit, and say in plain language what is red. Pure docs/notes/config: commit straight away.
 - **Message**: numbers-first English that a non-coder can audit.
-- This repo is shared (all commits so far are Erik's — see [[Repo map]]), so keep vault commits and code commits separable and obvious.
+- This repo is shared with Erik and Ate, so keep vault commits and code commits separable and obvious.
+
+## The vault is the team's documentation home
+
+Everything Claude produces in markdown that is worth keeping lands in this vault — that is where the team can find it (see [[About this vault]], written for them). **GitHub issues are the team's system of record**: anything that matters to the team graduates from the vault to an issue or to project output, and the vault note links to it.
+
+## Personal area
+
+`Personal (Auke)\` is Auke's own planning space, committed only so it syncs between his machines. It is clearly demarcated as personal: not team process, binds nobody, and its team-relevant items graduate to GitHub issues. Claude maintains **Auke's to-do** in it (e.g. issues assigned to him) but treats its content as Auke's voice, not the team's. Everything in the vault is readable by the whole team — nothing confidential goes in it, personal area included; truly private notes belong outside this repo.
 
 ## Judgement by instruments, not by code
 

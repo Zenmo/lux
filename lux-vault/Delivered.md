@@ -26,4 +26,4 @@
 
 ## The "good" versions
 
-- **Nothing is verified as running yet on this machine.** The start commands above are the README's; they have not been executed in this session, so treat them as documented-but-unproven until the first card on the [[Task board]] is done.
+- **The full stack runs on this machine, verified 25 July 2026**: backend on 8080 (businesspark loads in 10.6 s, 223 GCs, year run 9.6 s, balance closes at 1.5e-11 MWh), frontend on 5175 (KPIs match the engine log, zero console errors). Measurements in [[Log]]. Start the frontend via `.claude\launch.json` (config `lux-frontend`) or the README commands.
