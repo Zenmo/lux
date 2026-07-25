@@ -109,3 +109,35 @@ Both injections reverted; `git status` on `energy/lux/model/` clean; the green r
 
 - BUSINESSPARK `"Huidige situatie"` really is an **idempotent no-op**: the raw loader path (`RunTest`) and the scenario path (`BusinessparkAnchorTest`) both land on 47786.55129723124 / 37983.879497671085, bit for bit.
 - The balance headroom quoted in the plan is confirmed on the nose: **−7.276e-11 MWh** worst case against a 1e-9 tolerance, 13.7×.
+
+---
+
+## Unit 2 — `--anchors-only` on ParityHarness (plan 0.2 tail)
+
+**Result: green, anchors bit-identical with and without the flag on both projects. The flag buys memory, not time — the plan's "~20 s" expectation does not survive measurement.**
+
+Usage: the flag may sit anywhere among the arguments.
+
+```
+java -Xmx3g -cp <cp> energy.lux.parity.ParityHarness <db> - <project> <outDir> "Huidige situatie" --anchors-only
+```
+
+### Measured, 2026-07-25, JDK 25, one run each
+
+| run | wall clock | heap | artifact written |
+|---|---|---|---|
+| BUSINESSPARK full | 15.1 s | — | 158 280 629 B |
+| BUSINESSPARK `--anchors-only` | 13.4 s | fits `-Xmx3g`, 0.52 GB in use | none |
+| WOONWIJK full | 46.3 s | **6 GB; OOM at 4 GB** (`ParityHarness.java:516`, after 48.4 s) | 524 356 944 B |
+| WOONWIJK `--anchors-only` | 41.6 s | fits `-Xmx2g`, 1.84 GB in use (even `-Xmx1500m` passes, 50.3 s — GC-bound) | none |
+
+Anchors, all four runs, bit-identical: BP 47786.55129723124 / 37983.879497671085 · WW 16923.768896245 / 4797.0246915259695. The full-run values were read back out of the written parity document, not off the console, so the flag is verified against the artifact it skips.
+
+### What this does and does not change
+
+- **Time: 61.4 s → 55.0 s for both projects, about 10 %.** The plan predicted ~20 s. That was wrong: the cost is the model build plus the simulated year, not the document. Anyone planning around a 20-second gate should replan around ~55 s.
+- **Memory: 6 GB → 2 GB.** This is the real win and it is the one the plan actually needs — the RAM mutex was 6 GB × sessions against 18.7 GB free, so 2 concurrent anchor-gated sessions. At a 2 GB floor that is 4+, as intended.
+- **No `spike/` output.** The flag writes nothing, so a gate run no longer touches the ignored artifact tree.
+- Passing a golden master together with `--anchors-only` prints a warning that the diff is skipped, rather than silently reporting a pass that diffed nothing.
+
+Nothing outside `energy.lux.parity.ParityHarness` changed; `energy.lux.model` untouched. `:merged:test` green after the change (11 tests, 1 min 24 s).

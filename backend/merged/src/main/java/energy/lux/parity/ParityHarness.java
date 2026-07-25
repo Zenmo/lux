@@ -40,6 +40,25 @@ import java.util.stream.Collectors;
  * silently skipped every scope and made the self-diff a hollow PASS. Keeping the parity document here also
  * decouples parity from the (UI-session-owned) serializer.
  *
+ * <p><b>{@code --anchors-only}.</b> For the merge gate the only outputs that matter are the totals and the
+ * balance closure; the ~500 MB parity document is what makes a run expensive in MEMORY. The flag prints the
+ * totals and stops — same loader, same scenario apply, same {@code f_runRapidSimulation}, so the numbers are
+ * bit-identical to a full run (verified on both projects). Measured 2026-07-25, JDK 25, one run each:
+ *
+ * <table>
+ *   <caption>full run vs --anchors-only, scenario "Huidige situatie"</caption>
+ *   <tr><th></th><th>wall clock</th><th>heap floor</th><th>artifact written</th></tr>
+ *   <tr><td>BUSINESSPARK, full</td><td>15.1 s</td><td>—</td><td>158 280 629 B</td></tr>
+ *   <tr><td>BUSINESSPARK, --anchors-only</td><td>13.4 s</td><td>fits 3 GB (0.52 GB in use)</td><td>none</td></tr>
+ *   <tr><td>WOONWIJK, full</td><td>46.3 s</td><td>6 GB — OOM at 4 GB</td><td>524 356 944 B</td></tr>
+ *   <tr><td>WOONWIJK, --anchors-only</td><td>41.6 s</td><td>fits 2 GB (1.84 GB in use)</td><td>none</td></tr>
+ * </table>
+ *
+ * <p><b>Read that honestly: the flag buys memory, not time.</b> Both projects together go 61.4 s → 55.0 s,
+ * about 10 % — the cost is the model build and the simulated year, not the document. What does change is the
+ * heap floor: 6 GB → 2 GB, which is what lifts the marathon's RAM mutex from 2 concurrent anchor-gated
+ * sessions to 4+. The flag also writes nothing at all, so a gate run no longer touches {@code spike/}.
+ *
  * <p>The golden master and the pinned-randomness manifest do not exist until Gate G0.3; until then {@code main}
  * runs a self-diff (headless vs its own document) that now walks the REAL config + result scopes (see the
  * coverage counters in the report summary — a 0 there flags a hollow pass). Serial mode only (parity requires
@@ -387,6 +406,22 @@ public final class ParityHarness {
     // ------------------------------------------------------------------ CLI
 
     public static void main(String[] args) throws Exception {
+        // --anchors-only: print the anchor totals + the balance closure and STOP, skipping the headless
+        // parity document (buildHeadlessDoc + the pretty-printed write, ~500 MB of JSON for a full year of
+        // per-GC series). Nothing else changes: same loader, same scenario apply, same run — so the totals
+        // are the same numbers, they just cost a fraction of the heap and the time. Measured 2026-07-25 —
+        // see the flag's effect table in the class javadoc. The flag may sit anywhere among the arguments;
+        // it is peeled off here so the positional arguments below keep their meaning.
+        boolean anchorsOnly = false;
+        {
+            List<String> positional = new ArrayList<>();
+            for (String a : args) {
+                if (a.equals("--anchors-only")) anchorsOnly = true;
+                else positional.add(a);
+            }
+            args = positional.toArray(new String[0]);
+        }
+
         String repoRoot = RepoRoot.get();
         String db = args.length > 0 ? args[0]
                 : repoRoot + "/backend/merged/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db";
@@ -447,6 +482,32 @@ public final class ParityHarness {
         String scenario = normalizeScenario(goldenScenario != null ? goldenScenario : scenarioArg);
 
         EnergyModel em = buildAndRun(db, config, isResidential, scenario, poolOverride);
+
+        if (anchorsOnly) {
+            if (golden != null) {
+                System.out.println("WARNING: a golden master was supplied but --anchors-only skips the diff. "
+                        + "Only the totals and the balance closure below are checked.");
+            }
+            System.out.println("=== ANCHORS ONLY (parity document NOT built) ===");
+            System.out.println("project: " + project + "   scenario applied: " + scenario
+                    + (goldenScenario != null ? " (from golden inputs.scenario)" : " (from CLI arg / default)"));
+            System.out.println("gridConnections = " + em.c_gridConnections.size()
+                    + "   energyAssets = " + em.c_energyAssets.size());
+            System.out.println("totalEnergyConsumed_MWh    = " + em.v_totalEnergyConsumed_MWh);
+            System.out.println("totalEnergyProduced_MWh    = " + em.v_totalEnergyProduced_MWh);
+            System.out.println("totalEnergyImport_MWh      = " + em.v_totalEnergyImport_MWh);
+            System.out.println("totalEnergyExport_MWh      = " + em.v_totalEnergyExport_MWh);
+            System.out.println("totalDeltaStoredEnergy_MWh = " + em.v_totalDeltaStoredEnergy_MWh);
+            String balance = harness.checkBalanceIntegrity(em);
+            System.out.println("balance: " + balance);
+            System.out.printf("heap in use at exit: %.2f GB (max %.2f GB)%n",
+                    (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1073741824.0,
+                    Runtime.getRuntime().maxMemory() / 1073741824.0);
+            boolean anchorsPass = balance.startsWith("OK");
+            System.out.println(anchorsPass ? "PARITY: PASS (anchors only)" : "PARITY: FAIL (anchors only)");
+            if (!anchorsPass) System.exit(1);
+            return;
+        }
 
         ObjectNode headless = harness.buildHeadlessDoc(em);
 
