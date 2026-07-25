@@ -12,6 +12,8 @@
 
 ## Where we stand (25 July 2026)
 
+- **The architecture review is in** (25 Jul evening): [[Architecture review - LUX v2 forward plan]] — 30 agents, 164 judged findings. Headlines: the port is further along than the boards said (week-after backlog re-measured **~18–32 h**, not ~31–61 h — 4 of the "6 blocked modules" already render), the untyped API seam is the real structural debt (+150 % in one weekend, Erik's #2 decides), and the woonwijk dataset holds **address-level personal data**, making auth a compliance gate before any shared URL. Everything waits on card **A-21** ([[Auke's board]]): one go-word now, one ~60–90 min letters-sitting later.
+
 - **Phase 2 is RUNNING** (from [[Phase 2 handoff - Sunday + Monday]]). Day-1 headline: 122 commits, 24 PRs merged, all five remake screens live, tests 12→24, anchors bit-exact throughout, 0 reverts.
 - **Track C is CLOSED and independently verified** ([PR #41](https://github.com/Zenmo/lux2/pull/41)): 138 files reformatted, `order_check` **210/210 pass** across the whole run, CI green on `main` after the merge (3m16s + 5m40s), and the 15 deliberately held-back files still intact — so **PR #39 stays clean for Ate**. The backend merge hold from the handoff brief is discharged; the only code in flight is Ate's #39.
 - **The four deviation dossiers are written and waiting for one letter each** — card **A-04** on [[Auke's board]] links all four with their options. Every one of them concludes that *no engine number moves under any option*.
