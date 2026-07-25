@@ -172,6 +172,105 @@ export const LABELS = {
   'scope.coop.title': { nl: 'Pand (alle aansluitingen)', en: '' },
   'scope.coop.members': { nl: '{n} aansluitingen samengeteld door de engine', en: '' },
   'scope.coop.peakNote': { nl: 'De piek is de collectieve piek van de engine, niet de som van de losse pieken.', en: '' },
+
+  // --- GC filter / group select (remake: gr_filterInterface, spec §6; OL_FilterOptionsGC) -------------------
+  // The ten option names are VERBATIM from `Zero_Interface/Variables.xml` → `map_filterOptionUINames`
+  // (r.2668-2679); the panel/button texts from `Levels/Level.level.xml` and the `f_*` bodies that write them.
+  /** remake — gr_filterInterface header */
+  'filter.panel.title': { nl: 'MAAK EEN SELECTIE VAN GEBOUWEN', en: '' },
+  /** remake — sub-header above cb_filterOptions */
+  'filter.panel.optionsHeader': { nl: 'Filteropties', en: '' },
+  /** remake — the header above t_activeFilters (the old build's TextCode read "Actieve filters:") */
+  'filter.panel.activeHeader': { nl: 'Active filters', en: '' },
+  /** old build — txt_activeFilters TextCode, empty branch (kept: the remake header is static, this line is not) */
+  'filter.panel.noneActive': { nl: 'Geen Actieve Filters.', en: '' },
+  /** remake — cb_filterOptions placeholder at index 0; the combo snaps back to it after every pick */
+  'filter.panel.placeholder': { nl: '-', en: '' },
+  'filter.panel.open': { nl: 'Filters', en: '' },
+  'filter.panel.close': { nl: 'Filterpaneel sluiten', en: '' },
+  'filter.panel.matchCount': { nl: '{n} aansluitingen in de selectie', en: '' },
+  'filter.panel.census': { nl: '{n} aansluitingen', en: '' },
+  'filter.panel.blockedHeader': { nl: 'Nog niet beschikbaar', en: '' },
+  'filter.panel.extraHeader': { nl: 'Op gemeten waarden (lux2)', en: '' },
+  /** remake — button_clearFilters caption (sibling text7) */
+  'filter.button.clearAll': { nl: 'Verwijder alle filters', en: '' },
+  /** remake — button_manualFilterSelection design-time label */
+  'filter.button.manual': { nl: 'Handmatige selectie', en: '' },
+  /** remake — button_manualFilterSelection runtime LabelCode while manual mode is on */
+  'filter.button.manualDone': { nl: 'Selectie voltooien', en: '' },
+  /** remake — button_removeManualSelection */
+  'filter.button.clearManual': { nl: 'Wis handmatige selectie', en: '' },
+  /** remake — f_setForcedClickScreenTitleText on entering FILTER mode, verbatim uppercase */
+  'filter.title.mode': { nl: 'FILTERMODUS', en: '' },
+  /** remake — txt_filterOverlayBlockExplanation (source embeds a literal "\n"; CSS wraps, so it is dropped) */
+  'filter.overlay.blockExplanation': { nl: 'In filtermodus kun je geen scenario instelling aanpassen', en: '' },
+  /** remake — f_applyFilter forced-click prompt, GRIDTOPOLOGY_SELECTEDLOOP with no loop picked */
+  'filter.prompt.loop': { nl: 'Selecteer een lus', en: '' },
+  /** remake — same, SELECTED_NEIGHBORHOOD */
+  'filter.prompt.neighbourhood': { nl: 'Selecteer een buurt', en: '' },
+  /** remake — button_manualFilterSelection turns the forced-click message on with this text */
+  'filter.prompt.manual': { nl: '(De)Selecteer gebouwen', en: '' },
+  /** remake — f_applyFilter error screen when a non-interactive filter returns zero */
+  'filter.error.noResults': { nl: 'Geselecteerde filter geeft geen resultaten. De filter is gedeactiveerd.', en: '' },
+  /** remake — t_selectedGridLoop TextCode, three branches, verbatim */
+  'filter.status.loopOne': { nl: 'Geselecteerde lus: {id}', en: '' },
+  'filter.status.loopMany': { nl: 'Meerdere lussen geselecteerd.', en: '' },
+  'filter.status.loopNone': { nl: 'Geen lus geselecteerd.', en: '' },
+  /** remake — t_selectedNBh TextCode, the buurt equivalents, verbatim */
+  'filter.status.nbhOne': { nl: 'Geselecteerde buurt: {id}', en: '' },
+  'filter.status.nbhMany': { nl: 'Meerdere buurten geselecteerd.', en: '' },
+  'filter.status.nbhNone': { nl: 'Geen buurt geselecteerd.', en: '' },
+  'filter.status.manualCount': { nl: '{sel} handmatig toegevoegd · {des} afgevinkt', en: '' },
+
+  // --- Filter option names (remake: map_filterOptionUINames, verbatim) --------------------------------------
+  /** remake — OL_FilterOptionsGC.HOUSES */
+  'filter.option.houses': { nl: 'Woonhuizen', en: '' },
+  'filter.option.houses.note': { nl: 'Het GC-type uit de engine (GCHouse) — sinds G3-U6 staat het in /results, dus dit is de test van het origineel zelf, geen benadering.', en: '' },
+  /** remake — OL_FilterOptionsGC.COMPANIES */
+  'filter.option.companies': { nl: 'Bedrijfspanden', en: '' },
+  'filter.option.companies.note': { nl: 'Het GC-type uit de engine (GCUtility), rechtstreeks uit /results.', en: '' },
+  /** remake — OL_FilterOptionsGC.DETAILED */
+  'filter.option.detailed': { nl: 'Met bekende data', en: '' },
+  'filter.option.detailed.note': { nl: 'De engine kent p_owner.p_detailedCompany, maar /results serveert geen eigenaar. Uitgeschakeld tot de backend het meestuurt.', en: '' },
+  /** remake — OL_FilterOptionsGC.NONDETAILED */
+  'filter.option.nonDetailed': { nl: 'Met geschatte data', en: '' },
+  'filter.option.nonDetailed.note': { nl: 'De keerzijde van "Met bekende data" — zelfde ontbrekende veld, zelfde blokkade.', en: '' },
+  /** remake — OL_FilterOptionsGC.HAS_PV */
+  'filter.option.hasPv': { nl: 'Met zonnepanelen', en: '' },
+  'filter.option.hasPv.note': { nl: 'AFGELEID: de engine test op een actieve PV-assetstroom; hier op jaaropwek > 0. De tweede helft van de test — de slider-zonneparken buiten de selectie houden — is wél exact: isSliderGC en het ontbreken van een GIS-object komen sinds G3-U6/U5 uit de engine.', en: '' },
+  /** remake — OL_FilterOptionsGC.HAS_TRANSPORT */
+  'filter.option.hasTransport': { nl: 'Met voertuigen', en: '' },
+  'filter.option.hasTransport.note': { nl: 'De engine kent c_vehicleAssets per aansluiting, maar /results serveert geen assetlijst. Per aansluiting op te vragen via /scope — 225 losse calls, dus niet als bulkfilter.', en: '' },
+  /** remake — OL_FilterOptionsGC.HAS_EV */
+  'filter.option.hasEv': { nl: 'Met EV', en: '' },
+  'filter.option.hasEv.note': { nl: 'Idem via c_electricVehicles. In het origineel bovendien onvolledig (ghost-EVs vallen erbuiten) — een bekende beperking, geen bug van deze port.', en: '' },
+  /** remake — OL_FilterOptionsGC.GRIDTOPOLOGY_SELECTEDLOOP */
+  'filter.option.gridLoop': { nl: "In de aangewezen 'lus'", en: '' },
+  'filter.option.gridLoop.note': { nl: 'Klik een pand op de kaart: de ouderketen tot het MS-station bepaalt de lus, en alle aansluitingen op die lus komen in de selectie.', en: '' },
+  /** remake — OL_FilterOptionsGC.SELECTED_NEIGHBORHOOD */
+  'filter.option.neighbourhood': { nl: "In de aangewezen 'buurt'", en: '' },
+  'filter.option.neighbourhood.note': { nl: 'Vergt de REGION-GIS-objecten (buurten) van het model; /geo v2 serveert knopen, aansluitingen en gebouwen — geen regio\'s. Uitgeschakeld tot de backend ze meestuurt.', en: '' },
+  /** remake — OL_FilterOptionsGC.MANUAL_SELECTION */
+  'filter.option.manual': { nl: 'Handmatige selectie', en: '' },
+  'filter.option.manual.note': { nl: 'Klik panden aan en uit op de kaart; werkt aftrekkend bovenop de andere filters.', en: '' },
+  /** lux2 — no remake counterpart; expanded per GC-class the dataset contains (G3-U6 `/results.type`) */
+  'filter.option.gcType': { nl: 'Type aansluiting', en: '' },
+  'filter.option.gcType.note': { nl: 'lux2-eigen: de engine meldt per aansluiting zijn klasse. De remake-enum kent alleen woonhuis en bedrijfspand; deze regel opent de overige klassen die dit gebied echt bevat.', en: '' },
+  /** lux2 — no remake counterpart; driven by the scalars /results does serve per connection */
+  'filter.option.consumptionAbove': { nl: 'Verbruik boven…', en: '' },
+  'filter.option.consumptionAbove.note': { nl: 'lux2-eigen: jaarverbruik van de aansluiting boven de ingestelde drempel.', en: '' },
+  'filter.option.peakAbove': { nl: 'Piek afname boven…', en: '' },
+  'filter.option.peakAbove.note': { nl: 'lux2-eigen: piekafname van de aansluiting boven de ingestelde drempel.', en: '' },
+  'filter.option.netExporter': { nl: 'Netto teruglevering', en: '' },
+  'filter.option.netExporter.note': { nl: 'lux2-eigen: aansluitingen die over het jaar meer teruggeven dan afnemen.', en: '' },
+
+  // --- Grouped results (the ad-hoc coop f_applyFilter builds over a selection of >1 connections) ------------
+  'scope.selection.title': { nl: 'Selectie (groep aansluitingen)', en: '' },
+  'results.scope.selectionPrefix': { nl: 'selectie : ', en: '' },
+  'filter.selection.header': { nl: 'Selectie', en: '' },
+  'filter.selection.empty': { nl: 'Nog geen aansluitingen geselecteerd.', en: '' },
+  'filter.selection.more': { nl: '+{n} meer', en: '' },
+  'filter.selection.single': { nl: 'Eén aansluiting — de groepsresultaten vragen er minstens twee.', en: '' },
 } as const satisfies Record<string, LabelRow>
 
 export type LabelKey = keyof typeof LABELS

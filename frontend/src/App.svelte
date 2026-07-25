@@ -8,15 +8,17 @@
   import MapView from './lib/components/MapView.svelte'
   import MapOverlayStrip from './lib/components/MapOverlayStrip.svelte'
   import GcPicker from './lib/components/GcPicker.svelte'
+  import FilterPanel from './lib/components/FilterPanel.svelte'
   import Skeleton from './lib/components/Skeleton.svelte'
   import Onboarding from './lib/components/Onboarding.svelte'
   import Logo from './lib/components/Logo.svelte'
   import { fmtMWh, fmt1 } from './lib/format.js'
   import { getCatalog, getResults, postValues, getGeo } from './lib/api.js'
   import { themeState } from './lib/theme.svelte.js'
-  import { t } from './lib/i18n/labels'
+  import { t, tf } from './lib/i18n/labels'
   import { bucketsFor, bucketOf, loopColor, overlayDef, projectTypeOf, loadedOverlays } from './lib/overlays'
-  import { registerMapClickHandler, dispatchMapClick, uiModeState } from './lib/uimode.svelte'
+  import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './lib/uimode.svelte'
+  import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './lib/filters'
 
   const datasets = [
     { value: 'businesspark', label: 'Bedrijventerrein' },
@@ -352,9 +354,167 @@
       .map(([rank, count]) => ({ rank, color: loopColor(rank - 1), nodeId: nodeByRank.get(rank) ?? '—', count }))
   })
 
-  const mapSelection = $derived(buildingSel
-    ? { pandid: buildingSel.pandid, gcIds: buildingSel.knownIds, activeGcId: buildingSel.index > 0 ? (buildingSel.connIds[buildingSel.index - 1] ?? null) : null }
-    : { pandid: null, gcIds: [], activeGcId: null })
+  // ── G4-③ FILTER-modus: de GC-filter / groepsselectie (spec §6, OL_FilterOptionsGC) ─────────────────────
+  // Alle regels zitten in lib/filters.ts; hier alleen de STAAT die het origineel in Zero_Interface aanhoudt:
+  // v_filterButton (paneel open + modus), c_selectedFilterOptions, b_inManualFilterSelectionMode,
+  // c_filterSelectedGridLoops en de twee handmatige collecties.
+  let filterOpen = $state(false)
+  let activeFilters = $state([])       // c_selectedFilterOptions (met arg/threshold per rij)
+  let manualMode = $state(false)       // b_inManualFilterSelectionMode
+  let filterLoops = $state([])         // c_filterSelectedGridLoops
+  let manualSelected = $state([])      // c_manualFilterSelectedGC
+  let manualDeselected = $state([])    // c_manualFilterDeselectedGC
+  let filterError = $state(null)       // de verbatim "filter geeft geen resultaten"-melding
+
+  // G3-U5: de pand→aansluiting-koppeling komt nu van de ENGINE (`/geo.buildings[].gridConnectionIds` =
+  // c_containedGridConnections), niet meer uit een statisch bestand. Gemeten op 25 juli: 219/219 (bedrijven-
+  // terrein) en 711/711 (woonwijk) gekoppelde ids zijn echte engine-aansluitingen — de statische BAG-koppeling
+  // haalde 208 van 219. De kaart tekent nog de statische voetafdrukken; de FILTER rekent op de engine.
+  const engineBuildingOf = $derived.by(() => {
+    const m = new Map()
+    for (const b of geo?.buildings ?? []) for (const id of b.gridConnectionIds ?? []) m.set(String(id), String(b.id))
+    return m
+  })
+  const engineBuildingConns = $derived.by(() => {
+    const m = new Map()
+    for (const b of geo?.buildings ?? []) m.set(String(b.id), (b.gridConnectionIds ?? []).map(String))
+    return m
+  })
+  const geoIds = $derived(new Set((geo?.connections ?? []).map((c) => String(c.id))))
+  const gcFacts = $derived(buildFacts({
+    rows: data?.gridConnections ?? [], buildingOf: engineBuildingOf, loopOf, geoIds,
+  }))
+  const loopIds = $derived(new Set(gcFacts.map((f) => f.loopId).filter(Boolean)))
+  const presence = $derived(presenceOf(gcFacts, loopIds))
+  const filterMenuRows = $derived(filterMenu(presence))
+  const pickers = $derived({ loops: filterLoops, manualSelected, manualDeselected })
+  const filterResult = $derived(applyFilters(gcFacts, activeFilters, pickers))
+  const selectionIds = $derived(filterResult.ids)
+  const filterPrompt = $derived(filterResult.promptKey ? t(filterResult.promptKey) : null)
+  /** Waar de groepsresultaten naar heten: de actieve filters, in de volgorde waarin ze aan gingen. */
+  const filterSummary = $derived(activeFilters.map((a) => (a.arg ? `${t(filterDef(a.id).labelKey)}: ${a.arg}` : t(filterDef(a.id).labelKey))).join(' + '))
+
+  /**
+   * f_applyFilter's revert rule: a filter that is not allowed to return zero and does is NOT applied — the
+   * user gets the verbatim error instead of an empty screen. `allowZero` is the one stated deviation: while
+   * dragging a lux2 threshold every keystroke would otherwise revert the row, so there the zero stands and only
+   * the message appears.
+   */
+  function commitFilters(next, allowZero = false) {
+    const res = applyFilters(gcFacts, next, { loops: filterLoops, manualSelected, manualDeselected })
+    if (res.revertedKey && !allowZero) { filterError = t('filter.error.noResults'); return false }
+    filterError = res.ids.length === 0 && res.revertedKey ? t('filter.error.noResults') : null
+    activeFilters = next
+    return true
+  }
+  // f_setFilter: picking any non-manual filter first clicks button_removeManualSelection.
+  function pickFilter(id, arg) {
+    const key = arg ? `${id}:${arg}` : id
+    if (activeFilters.some((a) => activeKey(a) === key)) return
+    const def = filterDef(id)
+    const base = id === 'MANUAL_SELECTION' ? [...activeFilters] : activeFilters.filter((a) => a.id !== 'MANUAL_SELECTION')
+    commitFilters([...base, { id, arg, threshold: def.threshold?.initial }])
+  }
+  // f_removeFilter: drop one, re-apply the rest from scratch (that is what applyFilters always does).
+  function removeFilter(key) {
+    const next = activeFilters.filter((a) => activeKey(a) !== key)
+    if (next.length === 0) { clearAllFilters(); return }
+    commitFilters(next, true)
+  }
+  // button_clearFilters: clears grid-loop/manual collections, un-sets MANUAL_SELECTION, f_removeAllFilters.
+  function clearAllFilters() {
+    activeFilters = []; filterLoops = []; manualSelected = []; manualDeselected = []
+    manualMode = false; filterError = null
+    if (scopeSel?.kind === 'selection') { scopeSel = null; selectedGcId = null }
+  }
+  function setThreshold(key, value) {
+    commitFilters(activeFilters.map((a) => (activeKey(a) === key ? { ...a, threshold: value } : a)), true)
+  }
+  // button_manualFilterSelection: toggles the mode and sets the MANUAL_SELECTION filter (which may return zero).
+  function toggleManualMode() {
+    manualMode = !manualMode
+    if (manualMode && !activeFilters.some((a) => a.id === 'MANUAL_SELECTION')) {
+      commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
+    }
+  }
+  // button_removeManualSelection: clears both collections and un-sets the filter.
+  function clearManualSelection() {
+    manualSelected = []; manualDeselected = []; manualMode = false; filterError = null
+    const next = activeFilters.filter((a) => a.id !== 'MANUAL_SELECTION')
+    if (next.length === 0) clearAllFilters()
+    else commitFilters(next, true)
+  }
+
+  /** Which connections a click hit — the engine's own building membership wins over the static footprint list. */
+  function clickedConnIds(p) {
+    if (p.building) {
+      const fromEngine = engineBuildingConns.get(String(p.building.pandid))
+      return fromEngine?.length ? fromEngine : (p.building.connIds ?? []).map(String)
+    }
+    if (p.gcId) return [String(p.gcId)]
+    return []
+  }
+  // f_selectManualFilteredGC: one click toggles ALL connections of the clicked object; already-selected =>
+  // deselect (they land in c_manualFilterDeselectedGC, which works subtractively on top of the other filters).
+  function toggleManualIds(ids) {
+    const sel = new Set(selectionIds)
+    const wasSelected = ids.some((id) => sel.has(id))
+    const s = new Set(manualSelected), d = new Set(manualDeselected)
+    for (const id of ids) { s.delete(id); d.delete(id) }
+    for (const id of ids) (wasSelected ? d : s).add(id)
+    manualSelected = [...s]; manualDeselected = [...d]
+    if (!activeFilters.some((a) => a.id === 'MANUAL_SELECTION')) {
+      commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
+    }
+  }
+  // f_selectGridLoop: walk the clicked building's parent chain to the loop node and toggle it.
+  function toggleLoopOfIds(ids) {
+    const loop = ids.map((id) => loopOf(id)).find(Boolean)
+    if (!loop) return
+    const s = new Set(filterLoops)
+    if (s.has(loop)) s.delete(loop); else s.add(loop)
+    filterLoops = [...s]
+  }
+
+  // The mode's map-click case (spec §7.1, FILTER shares its body with EHUBSELECTION): manual picker first,
+  // then the loop picker; every other filter is panel-only and a click does nothing.
+  registerMapClickHandler('FILTER', (p) => {
+    const ids = clickedConnIds(p)
+    if (!ids.length) return
+    if (manualMode) { toggleManualIds(ids); return }
+    if (activeFilters.some((a) => a.id === 'GRIDTOPOLOGY_SELECTEDLOOP')) toggleLoopOfIds(ids)
+  })
+
+  // v_filterButton: selected => panel visible + v_currentUIMode = FILTER; deselected => back to DEFAULT.
+  function toggleFilterPanel() {
+    filterOpen = !filterOpen
+    if (filterOpen) { clearMapSelection(); setUiMode('FILTER') } else { setUiMode('DEFAULT'); clearAllFilters() }
+  }
+
+  // f_applyFilter's tail: >1 connection => an ad-hoc EnergyCoop over the selection (the engine's COLLECTIVE
+  // aggregation via POST /coop, not a sum of peaks); exactly 1 => that single connection; 0 => the area.
+  $effect(() => {
+    if (!filterOpen || !live) return
+    const ids = selectionIds
+    const label = filterSummary
+    if (ids.length > 1) { selectedGcId = null; scopeSel = { type: 'coop', id: label, ids, kind: 'selection' } }
+    else if (ids.length === 1) { selectedGcId = ids[0]; scopeSel = { type: 'gc', id: ids[0] } }
+    else if (scopeSel?.kind === 'selection') { selectedGcId = null; scopeSel = null }
+  })
+
+  /** The panden the current filter selection covers — the map outlines all of them, not just one. */
+  const selectedPandIds = $derived.by(() => {
+    if (!filterOpen || selectionIds.length === 0) return []
+    const s = new Set()
+    for (const id of selectionIds) { const b = engineBuildingOf.get(id); if (b) s.add(b) }
+    return [...s]
+  })
+
+  const mapSelection = $derived(filterOpen && selectionIds.length
+    ? { pandid: null, pandids: selectedPandIds, gcIds: selectionIds, activeGcId: null }
+    : buildingSel
+      ? { pandid: buildingSel.pandid, pandids: [String(buildingSel.pandid)], gcIds: buildingSel.knownIds, activeGcId: buildingSel.index > 0 ? (buildingSel.connIds[buildingSel.index - 1] ?? null) : null }
+      : { pandid: null, pandids: [], gcIds: [], activeGcId: null })
   // Trafo-belasting voor de kaartkleuring, uit de bulk-/results-scalars (L4.4 gridNodes, 11 scalars per knoop):
   // grootste piek (afname of |teruglevering|) / capaciteit; null zonder capaciteit of doorrekening.
   const nodeLoads = $derived.by(() => {
@@ -403,6 +563,15 @@
     error = null
     selectedGcId = null
     scopeSel = null
+    // A dataset switch is a MODEL RELOAD in the original, so every filter collection resets with it. Without
+    // this, loop ids and manual picks from the previous project survive, match nothing, and the next filter is
+    // rejected by f_applyFilter's zero rule — measured on 25 July switching bedrijventerrein → woonwijk.
+    activeFilters = []
+    filterLoops = []
+    manualSelected = []
+    manualDeselected = []
+    manualMode = false
+    filterError = null
     geo = null
     buildings = null
     net = null
@@ -631,6 +800,18 @@
       </div>
     {/if}
   </div>
+  <!-- v_filterButton (gr_additionalOptionsButtons): opent gr_filterInterface en zet v_currentUIMode op FILTER. -->
+  <button
+    type="button"
+    onclick={toggleFilterPanel}
+    aria-pressed={filterOpen}
+    data-testid="filter-button"
+    title={t('filter.panel.title')}
+    class="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {filterOpen ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/></svg>
+    {t('filter.panel.open')}
+    {#if filterOpen && selectionIds.length}<span class="rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">{selectionIds.length}</span>{/if}
+  </button>
   <!-- Legenda-popover: uitklapbaar naast 'Lagen', zelfde stijl. Toont alleen de symbolen van de actieve lagen. -->
   <div class="relative">
     <button
@@ -721,6 +902,19 @@
   </div>
 {/if}
 
+<!-- gr_filterInterface (§6) + de FILTERMODUS-titel van f_setForcedClickScreenTitleText. -->
+{#if filterOpen && data}
+  <div class="pointer-events-none fixed left-1/2 top-[72px] z-40 -translate-x-1/2 rounded-full border border-accent bg-accent/10 px-3 py-1 font-heading text-xs font-bold tracking-wide text-accent"
+       data-testid="filter-mode-title">{t('filter.title.mode')}</div>
+  <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds}
+               typeCensus={presence.types} total={gcFacts.length}
+               errorText={filterError} promptText={filterPrompt}
+               onpick={pickFilter} onremove={removeFilter} onclearall={clearAllFilters}
+               ontogglemanual={toggleManualMode} onclearmanual={clearManualSelection}
+               onthreshold={setThreshold} onclose={toggleFilterPanel}
+               onpickgc={(id) => { selectedGcId = id; if (live) scopeSel = { type: 'gc', id } }} />
+{/if}
+
 <!-- Multi-GC pandklik: de adres-keuze van §8 (index 0 = pandtotaal). -->
 {#if showPicker}
   <div class="pointer-events-auto fixed left-1/2 top-[72px] z-30 w-[min(340px,92vw)] -translate-x-1/2">
@@ -807,7 +1001,14 @@
     </div>
   {:else if data}
     <!-- Left panel: interactive controls (floats over the map from lg up, stacks on narrow screens) -->
-    <div class="panel-dock panel-left lux-scroll pointer-events-auto w-full">
+    <div class="panel-dock panel-left lux-scroll pointer-events-auto relative w-full">
+      <!-- gr_filterOverlay (§6): in FILTER-modus slikken rect_filterModusSettingClickBlocker /
+           ...SettingBlocker de kliks op het slider-gebied, met de verbatim uitleg erbij. -->
+      {#if filterOpen}
+        <div class="filter-blocker" data-testid="filter-blocker" aria-hidden="true">
+          <p>{t('filter.overlay.blockExplanation')}</p>
+        </div>
+      {/if}
       {#if live && catalog}
         <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} onscenario={onScenarioPick} {busy} />
       {:else}
@@ -860,6 +1061,27 @@
      grafiek het ruime canvas van de remake benadert. Additief — de kaart-layout eronder verandert niet. */
   @media (min-width: 1600px) {
     .panel-dock.panel-right { width: 560px; }
+  }
+
+  /* gr_filterOverlay: de klik-blokkade over het scenario/slider-gebied tijdens FILTER-modus. */
+  .filter-blocker {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    padding: var(--lux-space-4);
+    border-radius: var(--lux-radius-md);
+    background: color-mix(in srgb, var(--lux-surface) 78%, transparent);
+    backdrop-filter: blur(2px);
+  }
+  .filter-blocker p {
+    max-width: 15rem;
+    text-align: center;
+    font-size: var(--lux-text-xs);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--lux-text-muted);
   }
 
   /* Legenda-symbolen (spiegelt MapView): kleine lijn-/punt-/vlak-swatches in de Legenda-popover. */

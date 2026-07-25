@@ -1,0 +1,311 @@
+<script lang="ts">
+  // The remake's `gr_filterInterface` (REMAKE_SPEC - Zero_Interface shell.md §6): the panel that BUILDS a
+  // selection of grid connections — by option, by grid loop picked on the map, or by clicking buildings on and
+  // off — and hands that selection to the results panel as one group.
+  //
+  // Structure and every string are the source's: header `MAAK EEN SELECTIE VAN GEBOUWEN`, sub `Filteropties`,
+  // the `-` placeholder combo that snaps back after each pick (`cb_filterOptions`), the `Active filters` list
+  // (`t_activeFilters`), the loop status line (`t_selectedGridLoop` TextCode, three verbatim branches),
+  // `Verwijder alle filters` (`button_clearFilters`), `Handmatige selectie` ↔ `Selectie voltooien`
+  // (`button_manualFilterSelection`'s runtime LabelCode) and `Wis handmatige selectie`
+  // (`button_removeManualSelection`).
+  //
+  // WHAT IS DATA AND WHAT IS MARKUP: the option list comes from lib/filters.ts (`filterMenu`, the port of
+  // `f_setFilterComboBoxOptions`' add-order + presence gates). This component renders whatever it is given and
+  // knows no filter id — issue #5's registry-driven constraint. Blocked rows are shown DISABLED with their
+  // reason instead of being hidden, the same honesty deviation MapOverlayStrip makes.
+  import { t, tf } from '../i18n/labels'
+  import type { ActiveFilter, FilterId, FilterMenuRow, PickerState } from '../filters'
+  import { activeKey, filterDef } from '../filters'
+
+  let { menu = [] as readonly FilterMenuRow[], active = [] as readonly ActiveFilter[],
+    pickers, manualMode = false, selectionIds = [] as readonly string[],
+    typeCensus = [] as readonly (readonly [string, number])[], total = 0,
+    errorText = null as string | null, promptText = null as string | null,
+    onpick, onremove, onclearall, ontogglemanual, onclearmanual, onthreshold, onclose, onpickgc }: {
+    menu?: readonly FilterMenuRow[]
+    /** `c_selectedFilterOptions`, in the order they were switched on */
+    active?: readonly ActiveFilter[]
+    /** `c_filterSelectedGridLoops` + the two manual collections */
+    pickers: PickerState
+    /** `b_inManualFilterSelectionMode` */
+    manualMode?: boolean
+    /** `c_selectedGridConnections` */
+    selectionIds?: readonly string[]
+    /** every GC class the engine reports for this dataset, with its count — measured, not assumed */
+    typeCensus?: readonly (readonly [string, number])[]
+    /** how many connections the engine serves in total */
+    total?: number
+    /** the verbatim "filter gives no results" error, after a revert */
+    errorText?: string | null
+    /** the verbatim forced-click prompt of an interactive filter with an empty picker set */
+    promptText?: string | null
+    onpick?: (id: FilterId, arg?: string) => void
+    onremove?: (key: string) => void
+    onclearall?: () => void
+    ontogglemanual?: () => void
+    onclearmanual?: () => void
+    onthreshold?: (key: string, value: number) => void
+    onclose?: () => void
+    onpickgc?: (id: string) => void
+  } = $props()
+
+  const activeKeys = $derived(new Set(active.map(activeKey)))
+  const keyOfRow = (r: FilterMenuRow): string => (r.arg ? `${r.def.id}:${r.arg}` : r.def.id)
+  /** Menu entries carry the class name for the expanded GC_TYPE rows; everything else is just the label. */
+  const rowLabel = (r: FilterMenuRow): string => (r.arg ? `${r.arg} (${r.count ?? 0})` : t(r.def.labelKey))
+  const chipLabel = (a: ActiveFilter): string =>
+    a.arg ? `${t(filterDef(a.id).labelKey)}: ${a.arg}` : t(filterDef(a.id).labelKey)
+
+  /** cb_filterOptions is a plain select whose value is always reset to the placeholder (`setValueIndex(0,false)`). */
+  let comboValue = $state('')
+  function onCombo(e: Event) {
+    const el = e.currentTarget as HTMLSelectElement
+    const raw = el.value
+    el.value = '' // snap back to `-`, exactly like the source
+    comboValue = ''
+    if (!raw) return
+    const i = raw.indexOf(':')
+    if (i < 0) onpick?.(raw as FilterId)
+    else onpick?.(raw.slice(0, i) as FilterId, raw.slice(i + 1))
+  }
+
+  const remakeRows = $derived(menu.filter((r) => r.def.origin === 'remake'))
+  const luxRows = $derived(menu.filter((r) => r.def.origin === 'lux2'))
+  const blockedRows = $derived(menu.filter((r) => r.disabledReason === 'blocked'))
+
+  /** t_selectedGridLoop's TextCode, all three branches. */
+  const loopStatus = $derived(
+    pickers.loops.length === 1 ? tf('filter.status.loopOne', { id: pickers.loops[0] })
+      : pickers.loops.length > 1 ? t('filter.status.loopMany')
+        : t('filter.status.loopNone'),
+  )
+  const SHOWN_CHIPS = 12
+</script>
+
+<aside class="fp pointer-events-auto" data-testid="filter-panel"
+       data-active-filters={active.map(activeKey).join(',')}
+       data-selection-count={selectionIds.length}
+       data-manual-mode={manualMode}>
+  <div class="fp__head">
+    <h2 class="fp__title">{t('filter.panel.title')}</h2>
+    <button type="button" class="fp__x" aria-label={t('filter.panel.close')} title={t('filter.panel.close')}
+            data-testid="filter-close" onclick={() => onclose?.()}>✕</button>
+  </div>
+
+  <!-- The census the options are built from: the engine's own GC classes, counted. Data, not assumption. -->
+  {#if typeCensus.length}
+    <p class="fp__hint" data-testid="filter-type-census">
+      {tf('filter.panel.census', { n: total })} · {typeCensus.map(([k, n]) => `${n}× ${k}`).join(' · ')}
+    </p>
+  {/if}
+
+  <!-- cb_filterOptions: placeholder `-` at index 0, dynamic items, snap-back after every pick. -->
+  <p class="fp__sub">{t('filter.panel.optionsHeader')}</p>
+  <select class="fp__combo" data-testid="filter-combo" bind:value={comboValue} onchange={onCombo}
+          aria-label={t('filter.panel.optionsHeader')}>
+    <option value="">{t('filter.panel.placeholder')}</option>
+    {#each remakeRows as r (keyOfRow(r))}
+      <option value={keyOfRow(r)} disabled={!r.enabled || activeKeys.has(keyOfRow(r))}
+              data-source={r.def.dataSource}>{rowLabel(r)}{r.enabled ? '' : ' — ✕'}</option>
+    {/each}
+    {#if luxRows.length}
+      <optgroup label={t('filter.panel.extraHeader')}>
+        {#each luxRows as r (keyOfRow(r))}
+          <option value={keyOfRow(r)} disabled={!r.enabled || activeKeys.has(keyOfRow(r))}
+                  data-source={r.def.dataSource}>{rowLabel(r)}</option>
+        {/each}
+      </optgroup>
+    {/if}
+  </select>
+
+  <!-- button_manualFilterSelection + button_removeManualSelection (§2.1 rows 14-15). -->
+  <div class="fp__row">
+    <button type="button" class="fp__btn" class:fp__btn--on={manualMode} data-testid="filter-manual-toggle"
+            aria-pressed={manualMode} onclick={() => ontogglemanual?.()}>
+      {manualMode ? t('filter.button.manualDone') : t('filter.button.manual')}
+    </button>
+    <button type="button" class="fp__btn fp__btn--ghost" data-testid="filter-manual-clear"
+            disabled={pickers.manualSelected.length === 0 && pickers.manualDeselected.length === 0}
+            onclick={() => onclearmanual?.()}>{t('filter.button.clearManual')}</button>
+  </div>
+  {#if manualMode}
+    <p class="fp__prompt" data-testid="filter-manual-hint">{t('filter.prompt.manual')}</p>
+  {/if}
+  {#if pickers.manualSelected.length || pickers.manualDeselected.length}
+    <p class="fp__hint" data-testid="filter-manual-counts">
+      {tf('filter.status.manualCount', { sel: pickers.manualSelected.length, des: pickers.manualDeselected.length })}
+    </p>
+  {/if}
+
+  <!-- t_activeFilters: one row per active filter, each removable (f_removeFilter re-applies the rest). -->
+  <p class="fp__sub">{active.length ? t('filter.panel.activeHeader') : t('filter.panel.noneActive')}</p>
+  {#if active.length}
+    <ul class="fp__chips" data-testid="filter-active-list">
+      {#each active as a (activeKey(a))}
+        {@const def = filterDef(a.id)}
+        <li class="fp__chip" data-filter-key={activeKey(a)} data-source={def.dataSource}>
+          <span class="fp__chip-label" title={t(def.noteKey)}>{chipLabel(a)}</span>
+          {#if def.threshold}
+            <input class="fp__num" type="number" data-testid="filter-threshold" data-filter-key={activeKey(a)}
+                   min={def.threshold.min} step={def.threshold.step} value={a.threshold ?? def.threshold.initial}
+                   aria-label={`${t(def.labelKey)} (${def.threshold.unit})`}
+                   oninput={(e) => onthreshold?.(activeKey(a), Number((e.currentTarget as HTMLInputElement).value))} />
+            <span class="fp__unit">{def.threshold.unit}</span>
+          {/if}
+          {#if def.dataSource === 'derived'}<span class="fp__tag" title={t(def.noteKey)}>afgeleid</span>{/if}
+          <button type="button" class="fp__chip-x" data-testid="filter-remove" data-filter-key={activeKey(a)}
+                  aria-label={`${chipLabel(a)} — ${t('map.building.close')}`}
+                  onclick={() => onremove?.(activeKey(a))}>✕</button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
+  <!-- t_selectedGridLoop: only visible while the loop filter is active, three verbatim branches. -->
+  {#if activeKeys.has('GRIDTOPOLOGY_SELECTEDLOOP')}
+    <p class="fp__hint" data-testid="filter-loop-status">{loopStatus}</p>
+  {/if}
+  {#if promptText}
+    <p class="fp__prompt" data-testid="filter-prompt">{promptText}</p>
+  {/if}
+  {#if errorText}
+    <p class="fp__error" role="alert" data-testid="filter-error">{errorText}</p>
+  {/if}
+
+  <!-- button_clearFilters -->
+  <button type="button" class="fp__btn fp__btn--wide" data-testid="filter-clear-all"
+          disabled={active.length === 0} onclick={() => onclearall?.()}>{t('filter.button.clearAll')}</button>
+
+  <!-- The resulting selection, as chips. >1 connection means the results panel shows the engine's coop. -->
+  <div class="fp__sel">
+    <p class="fp__sub">
+      {t('filter.selection.header')}
+      <span class="fp__count" data-testid="filter-selection-count">{selectionIds.length}</span>
+    </p>
+    {#if selectionIds.length === 0}
+      <p class="fp__hint">{t('filter.selection.empty')}</p>
+    {:else}
+      <p class="fp__hint">{tf('filter.panel.matchCount', { n: selectionIds.length })}</p>
+      {#if selectionIds.length === 1}<p class="fp__hint">{t('filter.selection.single')}</p>{/if}
+      <ul class="fp__chips" data-testid="filter-selection-chips">
+        {#each selectionIds.slice(0, SHOWN_CHIPS) as id (id)}
+          <li class="fp__chip fp__chip--gc" data-gc-id={id}>
+            <button type="button" class="fp__chip-label fp__chip-btn" onclick={() => onpickgc?.(id)}>{id}</button>
+          </li>
+        {/each}
+        {#if selectionIds.length > SHOWN_CHIPS}
+          <li class="fp__chip fp__chip--more">{tf('filter.selection.more', { n: selectionIds.length - SHOWN_CHIPS })}</li>
+        {/if}
+      </ul>
+    {/if}
+  </div>
+
+  <!-- Blocked-honest: every option the engine cannot serve yet, named, with the missing field. -->
+  {#if blockedRows.length}
+    <details class="fp__blocked" data-testid="filter-blocked">
+      <summary>{t('filter.panel.blockedHeader')} ({blockedRows.length})</summary>
+      {#each blockedRows as r (keyOfRow(r))}
+        <p class="fp__blocked-row" data-filter-id={r.def.id}>
+          <b>{t(r.def.labelKey)}</b> — <span data-testid="filter-blocked-note">{t(r.def.noteKey)}</span>
+        </p>
+      {/each}
+    </details>
+  {/if}
+</aside>
+
+<style>
+  .fp {
+    position: fixed;
+    left: 12px;
+    top: 76px;
+    z-index: 26;
+    width: 300px;
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: var(--lux-space-3);
+    border: 1px solid var(--lux-border);
+    border-radius: var(--lux-radius-md);
+    background: color-mix(in srgb, var(--lux-surface) 95%, transparent);
+    backdrop-filter: blur(8px);
+  }
+  /* Clear of the docked left panel (336 px + 12 px gutter), like the overlay strip. */
+  @media (min-width: 1024px) { .fp { left: 360px; } }
+
+  .fp__head { display: flex; align-items: center; gap: var(--lux-space-2); }
+  .fp__title {
+    flex: 1; font-family: var(--lux-font-heading); font-size: 11px; font-weight: 800;
+    letter-spacing: 0.06em; color: var(--lux-text);
+  }
+  .fp__x { border: 0; background: transparent; color: var(--lux-text-faint); cursor: pointer; font-size: 12px; }
+  .fp__x:hover { color: var(--lux-text); }
+
+  .fp__sub {
+    display: flex; align-items: center; gap: 6px;
+    margin-top: 2px; font-family: var(--lux-font-heading); font-size: 10px; font-weight: 700;
+    letter-spacing: 0.05em; color: var(--lux-text-faint);
+  }
+  .fp__count {
+    display: inline-grid; place-items: center; min-width: 18px; height: 16px; padding: 0 4px;
+    border-radius: 999px; background: var(--lux-accent-fill); color: #fff; font-size: 10px; font-weight: 800;
+  }
+
+  .fp__combo {
+    width: 100%; padding: 5px 7px;
+    border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
+    background: var(--lux-surface-2); color: var(--lux-text); font-size: var(--lux-text-xs);
+  }
+  .fp__combo:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 1px; }
+
+  .fp__row { display: flex; gap: 4px; }
+  .fp__btn {
+    flex: 1; padding: 5px 8px;
+    border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
+    background: var(--lux-surface-2); color: var(--lux-text-muted);
+    font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .fp__btn:hover:not(:disabled) { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
+  .fp__btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .fp__btn:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
+  .fp__btn--on { background: var(--lux-accent-fill); border-color: var(--lux-accent-fill); color: #fff; font-weight: 800; }
+  .fp__btn--ghost { background: transparent; }
+  .fp__btn--wide { width: 100%; }
+
+  .fp__chips { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+  .fp__chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 4px 2px 7px;
+    border: 1px solid var(--lux-accent-border); border-radius: 999px;
+    background: color-mix(in srgb, var(--lux-accent-fill) 12%, transparent);
+    font-size: 11px; color: var(--lux-text);
+  }
+  .fp__chip--gc { border-color: var(--lux-border); background: var(--lux-surface-2); padding: 2px 7px; }
+  .fp__chip--more { border-style: dashed; color: var(--lux-text-faint); padding: 2px 7px; }
+  .fp__chip-label { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fp__chip-btn { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+  .fp__chip-btn:hover { color: var(--lux-accent-strong); text-decoration: underline; }
+  .fp__chip-x { border: 0; background: transparent; color: var(--lux-text-faint); cursor: pointer; font-size: 10px; line-height: 1; padding: 2px; }
+  .fp__chip-x:hover { color: var(--lux-danger-fg, #dc2626); }
+  .fp__tag {
+    padding: 0 4px; border-radius: 3px; background: var(--lux-surface-2);
+    font-size: 9px; font-weight: 700; letter-spacing: 0.03em; color: var(--lux-text-faint);
+  }
+  .fp__num {
+    width: 62px; padding: 1px 4px; border: 1px solid var(--lux-border); border-radius: 3px;
+    background: var(--lux-surface); color: var(--lux-text); font-size: 11px; font-variant-numeric: tabular-nums;
+  }
+  .fp__unit { font-size: 10px; color: var(--lux-text-faint); }
+
+  .fp__hint { font-size: 10px; line-height: 1.35; color: var(--lux-text-faint); }
+  .fp__prompt { font-size: 11px; font-weight: 700; color: var(--lux-accent-strong); }
+  .fp__error { font-size: 10px; line-height: 1.35; color: var(--lux-danger-fg, #dc2626); }
+
+  .fp__sel { border-top: 1px solid var(--lux-border); padding-top: 6px; }
+
+  .fp__blocked { border-top: 1px solid var(--lux-border); padding-top: 6px; font-size: 10px; color: var(--lux-text-faint); }
+  .fp__blocked > summary { cursor: pointer; font-weight: 700; color: var(--lux-text-muted); }
+  .fp__blocked-row { margin-top: 4px; line-height: 1.35; }
+</style>

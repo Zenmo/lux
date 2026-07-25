@@ -271,9 +271,13 @@
   }
   function applySelection() {
     if (!map || !loaded) return
-    const pand = selection?.pandid ?? null
+    // G4-③: een FILTER-selectie omvat MEERDERE panden, dus de omtrek-laag krijgt een lijst i.p.v. één id.
+    // `pandid` blijft werken (G4-②'s pandklik) en telt gewoon als lijst van één.
+    const pands = selection?.pandids?.length
+      ? selection.pandids.map(String)
+      : (selection?.pandid ? [String(selection.pandid)] : [])
     if (map.getLayer('houses-sel')) {
-      map.setFilter('houses-sel', ['in', ['get', 'pandid'], ['literal', pand ? [String(pand)] : []]])
+      map.setFilter('houses-sel', ['in', ['get', 'pandid'], ['literal', pands]])
       map.setPaintProperty('houses-sel', 'line-color', tok('--lux-accent-strong', '#6cc5c9'))
     }
     map.getSource('sel-gc')?.setData(selGcFC())

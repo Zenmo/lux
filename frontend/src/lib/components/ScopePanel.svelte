@@ -19,7 +19,15 @@
 
   // G4-②: a third scope — 'coop' = the BUILDING TOTAL of a multi-connection building (spec §8, index 0).
   // `id` is then the BAG pand id (display only) and `ids` are the connections the engine aggregates.
-  export interface ScopeSel { type: 'gc' | 'node' | 'coop'; id: string; ids?: readonly string[] }
+  // G4-③: the same 'coop' scope carries a FILTER SELECTION (`kind: 'selection'`), which is what f_applyFilter
+  // does too — `c_selectedGridConnections.size() > 1` ⇒ `f_addEnergyCoop(...)` ⇒ `f_updateResultsUI(coop)`.
+  // One scope, two origins; only the heading differs.
+  export interface ScopeSel {
+    type: 'gc' | 'node' | 'coop'
+    id: string
+    ids?: readonly string[]
+    kind?: 'building' | 'selection'
+  }
 
   // ---- /scope-payloadvormen (subset die we tonen; contract = RapidRunSerializer) --------------------------------
   interface GcKpis {
@@ -160,7 +168,7 @@
     </button>
     <div class="mt-2 flex flex-wrap items-baseline justify-between gap-2">
       <div class="min-w-0">
-        <div class="text-xs text-faint">{scope.type === 'gc' ? 'Aansluiting' : scope.type === 'coop' ? t('scope.coop.title') : (NODE_TYPE_NL[node?.type ?? ''] ?? 'Trafo/station')}</div>
+        <div class="text-xs text-faint" data-testid="scope-kicker">{scope.type === 'gc' ? 'Aansluiting' : scope.type === 'coop' ? (scope.kind === 'selection' ? t('scope.selection.title') : t('scope.coop.title')) : (NODE_TYPE_NL[node?.type ?? ''] ?? 'Trafo/station')}</div>
         <h2 class="break-all font-heading text-lg font-semibold">{scope.id}</h2>
       </div>
       {#if busy}<span class="text-xs text-accent">herrekenen…</span>{/if}
