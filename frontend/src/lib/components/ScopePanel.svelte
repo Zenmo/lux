@@ -180,21 +180,21 @@
     <div class="mt-2 flex flex-wrap items-baseline justify-between gap-2">
       <div class="min-w-0">
         <div class="text-xs text-faint" data-testid="scope-kicker">{scope.type === 'gc' ? 'Aansluiting' : scope.type === 'coop' ? t(COOP_KIND_LABEL[scope.kind ?? 'building']) : (NODE_TYPE_NL[node?.type ?? ''] ?? 'Trafo/station')}</div>
-        <h2 class="break-all font-heading text-lg font-semibold">{scope.id}</h2>
+        <h2 class="lux-panel-title break-all">{scope.id}</h2>
       </div>
       {#if busy}<span class="text-xs text-accent">herrekenen…</span>{/if}
     </div>
     {#if gc?.parentId}
       <p class="mt-1 text-xs text-muted">
         Achter
-        <button type="button" class="text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        <button type="button" class="text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid"
                 onclick={() => onpick?.({ type: 'node', id: gc?.parentId ?? '' })}
                 title="Toon de resultaten van deze trafo">{gc.parentId}</button>
       </p>
     {:else if node?.parentId}
       <p class="mt-1 text-xs text-muted">
         Voedt door naar
-        <button type="button" class="text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        <button type="button" class="text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid"
                 onclick={() => onpick?.({ type: 'node', id: node?.parentId ?? '' })}
                 title="Toon de resultaten van het bovenliggende station">{node.parentId}</button>
       </p>
@@ -258,7 +258,7 @@
           {/each}
         </div>
       </div>
-      <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0" class="focus-visible:outline-none">
+      <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0">
         <ChartPanel build={() => netLoadOption(gc?.netLoad, netMode)} height={200} label={`netbelasting ${scope.id} ${netMode}`} />
       </div>
     </Panel>
@@ -342,7 +342,7 @@
             {/each}
           </div>
         </div>
-        <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0" class="focus-visible:outline-none">
+        <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0">
           <ChartPanel build={() => netLoadOption(coop?.netLoad ?? null, netMode)} height={200} label={`netbelasting pand ${scope.id} ${netMode}`} />
         </div>
       </Panel>
@@ -397,7 +397,7 @@
             {/each}
           </div>
         </div>
-        <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0" class="focus-visible:outline-none">
+        <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0">
           <ChartPanel build={() => netLoadOption(nodeNetLoad, netMode)} height={200} label={`netbelasting ${scope.id} ${netMode}`} />
         </div>
       </Panel>

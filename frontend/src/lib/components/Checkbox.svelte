@@ -37,7 +37,10 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--lux-space-3);
-    min-height: 24px; /* >=24px hit target (DESIGN.md §0.8) */
+    /* 30 px = the remake's native CheckBox height, measured in the remake clone's Levels XML
+       (`if-remake\_alp\Agents\tab*\Levels\Level.level.xml`: every <Control Type="CheckBox"> is Height=30).
+       Also clears the >=24px hit target (DESIGN.md §0.8). */
+    min-height: 30px;
   }
   .check.disabled { opacity: 0.5; }
 

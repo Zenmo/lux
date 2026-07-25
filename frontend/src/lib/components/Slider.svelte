@@ -40,7 +40,14 @@
 </div>
 
 <style>
-  .slider { display: flex; flex-direction: column; gap: var(--lux-space-2); }
+  /* Geometry from the remake, not from taste (E4). Measured in the remake clone's Levels XML
+     (`if-remake\_alp\Agents\tab*\Levels\Level.level.xml`, <Control Type="Slider"><BasicProperties …>):
+     tabElectricity 14x 360x30 + 1x 355x30, tabHeating 13x 360x30, tabMobility 12x 360x30 + 1x 355x30.
+     So the slider itself is 360 px wide and 30 px tall; the value read-out is a separate right-aligned
+     Text at x=380 (spec tabElectricity §"Value readouts moved from x=245 to x=380"), which makes the
+     whole row ~400 px. Both numbers are capped, not fixed: in the 336 px left dock the row is narrower
+     than 400 and simply stays 100 %, in the 440/560 px right dock the cap is what stops it stretching. */
+  .slider { display: flex; flex-direction: column; gap: var(--lux-space-2); max-width: 400px; }
   .slider.disabled { opacity: 0.5; }
 
   .head {
@@ -63,7 +70,7 @@
     white-space: nowrap;
   }
   .unit {
-    margin-left: 3px;
+    margin-left: var(--lux-space-1);
     font-family: var(--lux-font-body);
     font-size: var(--lux-text-xs);
     color: var(--lux-text-muted);
@@ -74,7 +81,8 @@
     -webkit-appearance: none;
     appearance: none;
     width: 100%;
-    height: 24px;              /* >=24px hit target (DESIGN.md §0.8) */
+    max-width: 360px;          /* the remake's slider width (see .slider above) */
+    height: 30px;              /* the remake's native-control height; also >=24px hit target (DESIGN.md §0.8) */
     margin: 0;
     background: transparent;
     cursor: pointer;
