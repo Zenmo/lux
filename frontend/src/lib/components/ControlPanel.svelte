@@ -1,6 +1,6 @@
 <script>
   // Renders the slider catalog with the REAL AnyLogic layout: a scenario selector, a tab strip (Elektriciteit /
-  // Mobiliteit / …), and within the active tab one Panel per source group (Collectief / Bedrijven / Woningen).
+  // Mobiliteit / …), and within the active tab one Panel per source group (Huizen / Bedrijven / Collectief).
   // The tab→group→slider structure comes straight from GET /catalog (recovered from the tab-agents' presentation
   // XML), so the grouping + tab coherence matches the source instead of a flat ad-hoc list. Fully data-driven.
   import Panel from './Panel.svelte'
