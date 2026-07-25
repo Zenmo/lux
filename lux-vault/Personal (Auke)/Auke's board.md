@@ -16,10 +16,12 @@ kanban-plugin: board
 - [ ] **A-04 · Sunday: dossier pre-selects + Track K decision point** (~1 h) — pre-mark your preferred options on the 4 deviation dossiers (keep-vs-fix on the current code), and take the Kotlin-middleware decision. **The research is in: [[Kotlin middleware - Track K research]]** — recommendation: *split it* — the KMP typed-DTO contract half is sound (Zenmo already runs the pattern in production in lux-data-portal, 302/394 commits by Erik; 8–16 h AT), the state/service half is Erik's #2 design; **do neither this weekend** (default if you skip: the note goes to Erik Monday).
 - [ ] **A-05 · Monday: weekend debrief with Erik + Ate** — weekend summary + deviation dossiers with your pre-selects; self-merge presented as your decision for their ratification; Ate starts his review of the weekend's new code (a new iteration, its own issue).
 
+
 ## Waiting on others
 
 - [ ] **A-06 · Erik's API implementation description** ([#2](https://github.com/Zenmo/lux2/issues/2)) — he writes it and hands it to you; then we react (#8 follows its shape).
 - [ ] **A-07 · Your assigned issues** [#14](https://github.com/Zenmo/lux2/issues/14) · [#12](https://github.com/Zenmo/lux2/issues/12) · [#8](https://github.com/Zenmo/lux2/issues/8) — delegated to the marathon (Tracks G, A/C, and the #2 follow-up); your part is Monday's review of the results.
+
 
 ## Done
 
@@ -37,6 +39,6 @@ kanban-plugin: board
 
 %% kanban:settings
 ```
-{"kanban-plugin":"board","show-checkboxes":true}
+{"kanban-plugin":"board","show-checkboxes":true,"lane-width":400}
 ```
 %%
