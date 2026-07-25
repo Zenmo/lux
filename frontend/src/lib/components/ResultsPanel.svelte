@@ -294,7 +294,7 @@
   const isFullYear = $derived((data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760)
 </script>
 
-<div class="flex h-full flex-col gap-3">
+<div class="lux-results flex h-full flex-col gap-3">
   <!-- Remake header (gr_resultsUIHeader): the sentence, then the mode buttons, then the 6 chart slots.
        Both rows are generated from lib/results.ts — no chart is named in this markup. -->
   <div class="lux-panel px-4 py-3">
@@ -391,7 +391,7 @@
   </div>
 
   <!-- Large graph area: exactly ONE chart, the selected slot -->
-  <div id="results-tabpanel" role="tabpanel" aria-labelledby={`chart-slot-${slot}`} tabindex="0" class="flex flex-col gap-3 focus-visible:outline-none">
+  <div id="results-tabpanel" role="tabpanel" aria-labelledby={`chart-slot-${slot}`} tabindex="0" class="flex flex-col gap-3">
   {#if chart}
     {#if chart.available}
       <Panel title={chart.title}>
@@ -403,10 +403,10 @@
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p class="text-xs text-faint">
               {#if balansMode === 'jaar'}
-                Per kwartier (35.040 stappen). <span style="color:var(--dv-batt)">Onder nul = teruglevering</span> ·
-                <span style="color:var(--dv-cap)">boven nul = afname</span>.
+                Per kwartier (35.040 stappen). <span class="dv-key dv-key--batt">Onder nul = teruglevering</span> ·
+                <span class="dv-key dv-key--cap">boven nul = afname</span>.
               {:else}
-                Per maand (MWh): <span style="color:var(--dv-batt)">teruglevering</span> vs. <span style="color:var(--dv-cap)">afname</span>.
+                Per maand (MWh): <span class="dv-key dv-key--batt dv-key--h1">teruglevering</span> vs. <span class="dv-key dv-key--cap dv-key--h2">afname</span>.
               {/if}
             </p>
             <div class="flex items-center gap-2">
@@ -435,7 +435,7 @@
               </button>
             </div>
           </div>
-          <div id="balans-panel" role="tabpanel" aria-labelledby={`balans-tab-${balansMode}`} tabindex="0" class="focus-visible:outline-none">
+          <div id="balans-panel" role="tabpanel" aria-labelledby={`balans-tab-${balansMode}`} tabindex="0">
             {#if balansMode === 'jaar'}
               <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={H.main} label="jaarbalans" />
             {:else}
@@ -464,7 +464,7 @@
               </div>
             </div>
           {:else}
-            <p class="mb-2 text-xs text-faint">Jaartotaal per apparaat (MWh): <span style="color:var(--dv-cat-4)">verbruik</span> en <span style="color:var(--dv-pv)">opwek/teruglevering</span>, uitgesplitst uit de elektriciteitsstromen.</p>
+            <p class="mb-2 text-xs text-faint">Jaartotaal per apparaat (MWh): <span class="dv-key dv-key--cat4 dv-key--h1">verbruik</span> en <span class="dv-key dv-key--pv dv-key--h2">opwek/teruglevering</span>, uitgesplitst uit de elektriciteitsstromen.</p>
             <ChartPanel build={() => assetFlowsOption(data.assetFlows)} height={H.main} label="apparaten" />
           {/if}
         {:else if chart.id === 'aansluitingen'}
@@ -472,12 +472,15 @@
           <div class="mb-2 flex flex-wrap items-center gap-2">
             <label class="relative flex-1 min-w-[160px]">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+              <!-- E5 focus repair (audit §7 row 7): focus was signalled by the border turning accent and
+                   nothing else — a meaning a colourblind user cannot read. outline-none is gone, so the token
+                   ring (2px --lux-focus, 4.19:1 worst case) is back; the accent border stays as reinforcement. -->
               <input
                 type="search"
                 bind:value={gcFilter}
                 placeholder="Filter op naam of type…"
                 aria-label="Filter aansluitingen"
-                class="w-full rounded-md border border-border bg-surface py-1.5 pl-8 pr-2 text-sm text-text placeholder:text-faint focus-visible:border-accent focus-visible:outline-none" />
+                class="w-full rounded-md border border-border bg-surface py-1.5 pl-8 pr-2 text-sm text-text placeholder:text-faint focus-visible:border-accent" />
             </label>
             <span class="text-xs text-faint tabular-nums">{gcRows.length === totalGc ? totalGc : `${gcRows.length}/${totalGc}`}</span>
             <button
@@ -495,10 +498,13 @@
                 <tr>
                   {#each [['id', 'Aansluiting', 'left'], ['produced_MWh', 'Geprod.', 'right'], ['consumed_MWh', 'Verbruik', 'right'], ['import_MWh', 'Import', 'right'], ['export_MWh', 'Export', 'right']] as [key, label, align] (key)}
                     <th aria-sort={gcAriaSort(key)} class="sticky top-0 border-b border-border bg-surface p-0 font-semibold text-faint">
+                      <!-- E5 focus repair (audit §7 row 8): focus was signalled by the label text changing
+                           colour and nothing else. outline-none is gone, so the token ring is back; the
+                           colour change stays as reinforcement, and the sort arrow already carries direction. -->
                       <button
                         type="button"
                         onclick={() => gcSort(key)}
-                        class="flex w-full items-center gap-0.5 px-3 py-2 hover:text-text focus-visible:text-text focus-visible:outline-none {align === 'right' ? 'justify-end' : 'justify-start'}">
+                        class="flex w-full items-center gap-0.5 px-3 py-2 hover:text-text focus-visible:text-text {align === 'right' ? 'justify-end' : 'justify-start'}">
                         {label}<span class="text-accent">{gcArrow(key)}</span>
                       </button>
                     </th>
@@ -522,8 +528,8 @@
           </div>
         {:else if chart.id === 'sankey'}
           <p class="mb-2 text-xs text-faint">
-            Jaarstromen (MWh): <span style="color:var(--dv-pv)">eigen opwek</span> → verbruik (zelfconsumptie),
-            import per drager → verbruik, en <span style="color:var(--dv-cat-1)">export</span>.
+            Jaarstromen (MWh): <span class="dv-key dv-key--pv">eigen opwek</span> → verbruik (zelfconsumptie),
+            import per drager → verbruik, en <span class="dv-key dv-key--cat1">export</span>.
           </p>
           <ChartPanel build={() => sankeyOption(data.sankey)} height={H.main} label="sankey" />
         {:else if chart.id === 'netbelasting'}
@@ -541,7 +547,7 @@
               {/each}
             </div>
           </div>
-          <div id="netload-panel" role="tabpanel" aria-labelledby={`net-tab-${netMode}`} tabindex="0" class="focus-visible:outline-none">
+          <div id="netload-panel" role="tabpanel" aria-labelledby={`net-tab-${netMode}`} tabindex="0">
             {#if netMode === 'jaar'}
               <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2" class:opacity-60={busy}>
                 <KpiCard label="Piek afname" value={fmt1(data.netLoad?.peakDelivery_kW)} unit="kW" />
@@ -588,7 +594,7 @@
                 {/each}
               </div>
             </div>
-            <div id="batteries-panel" role="tabpanel" aria-labelledby={`bat-tab-${batMode}`} tabindex="0" class="focus-visible:outline-none">
+            <div id="batteries-panel" role="tabpanel" aria-labelledby={`bat-tab-${batMode}`} tabindex="0">
               <ChartPanel build={() => batterySocOption(data.batteries, batMode)} height={H.sub} label={`batterij-soc ${batMode}`} />
               {#if batMode !== 'jaar'}
                 <p class="mb-1 mt-2 text-xs text-faint">Netto belasting net in dezelfde week, met de capaciteitsgrens (gestreept = geschat).</p>
@@ -633,7 +639,7 @@
                 </button>
               {/if}
             </div>
-            <div id="co2-panel" role="tabpanel" aria-labelledby={`co2-tab-${co2Effective}`} tabindex="0" class="focus-visible:outline-none">
+            <div id="co2-panel" role="tabpanel" aria-labelledby={`co2-tab-${co2Effective}`} tabindex="0">
               {#if showMonthly}
                 <p class="mb-1 text-xs text-faint">CO₂-uitstoot per maand (ton), door energie-import{co2Effective === 'Totaal' ? ' van alle dragers' : ''}.</p>
                 <ChartPanel build={() => co2MonthlyOption(data.co2, co2Effective)} height={H.main} label={`co2 per maand ${co2Effective}`} />
@@ -668,7 +674,7 @@
                   onclick={() => (ecSel = opt)}>{opt === 'Totaal' ? 'Totaal' : (EC_NAME[opt] ?? opt)}</button>
               {/each}
             </div>
-            <div id="energycosts-panel" role="tabpanel" aria-labelledby={`ec-tab-${ecEffective}`} tabindex="0" class="focus-visible:outline-none">
+            <div id="energycosts-panel" role="tabpanel" aria-labelledby={`ec-tab-${ecEffective}`} tabindex="0">
               {#if fullYear}
                 <!-- f_setChartEnergyCostsValues r.381: maandgrafiek alleen bij een run van >= 8760 uur -->
                 <p class="mb-1 text-xs text-faint">Per maand: importkosten en exportopbrengst (staafjes, linkeras) en de netto energiekosten (lijn, rechteras).</p>
@@ -698,7 +704,7 @@
             <!-- f_setYearlyKPIs (ChartCAPEXAndOPEX r.204-221): levensduur + CAPEX/OPEX per jaar en over de levensduur;
                  bij 'Totaal' is de levensduur vast 20 jaar (r.191-197, bewuste keuze origineel) -->
             <div id="capexopex-panel" role="tabpanel" aria-labelledby={`asset-tab-${assetEffective}`} tabindex="0"
-                 class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2 focus-visible:outline-none" class:opacity-60={busy}>
+                 class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={busy}>
               <KpiCard label="Geschatte levensduur" value={fmt2f(co.lifetime_yr)} unit="jaar"
                        context={assetEffective === 'Totaal' ? 'vast 20 jaar voor het totaal' : 'catalogus per asset-type'} />
               <KpiCard label="CAPEX" value={fmtEur(co.capex_eurpyr)} unit="/jaar" context={`${fmtEur(co.capexTotal_eur)} over de levensduur`} />
@@ -811,3 +817,55 @@
   {/if}
   </div>
 </div>
+
+<style>
+  /* ============================================================================================
+     E5 — results + charts skin. Tokens only; lux-tokens.css / lux-components.css / dataviz-tokens.css
+     are frozen after E1 and none of them is touched from here.
+     ============================================================================================ */
+
+  /* The remake's chart-title signature (REMAKE_SPEC - UI_Results header + charts §5: "each chart gets a
+     HolonBLOCK2 all-caps title + divider line", e.g. txt_netbelasting = NETBELASTING). Panel.svelte draws
+     the title and .lux-panel-head already carries the divider (border-bottom, 1px --lux-border), so the one
+     thing missing was the display face. Scoped to .lux-results, so only the chart panels on this screen
+     change — the same .lux-panel-title on the map and company screens stays as it is.
+     NOTE, measured: HolonBLOCK2CAPS covers 150 codepoints and has no U+2082, so the subscript 2 of
+     "CO₂-uitstoot" falls back per glyph (it already does in HOLONline2 body text — 168 codepoints, also no
+     U+2082). Listed for sitting 2, not fixable from inside this unit. */
+  .lux-results :global(.lux-panel-title) {
+    font-family: var(--lux-font-display);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  /* The prose that keys a chart series. These eight spans set their --dv-* colour in an inline style
+     attribute (E0 audit §2.6): the token was already right, the inline attribute was the defect. Now classes
+     — and each one also
+     carries a SWATCH, hatched at the same angle as that series' ECharts decal where the series has one
+     (charts.ts DECAL[0] = 45°, DECAL[1] = 135°). So the word is tied to its bar by SHAPE; colour is
+     reinforcement, never the carrier (Auke is colourblind, DESIGN.md §0.3). */
+  .dv-key { font-weight: 600; }
+  .dv-key::before {
+    content: '';
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: var(--lux-space-1);
+    vertical-align: -1px;
+    border-radius: 2px;
+    background-color: currentColor;
+  }
+  /* The stripe is the panel surface, so the chip reads as a cut-out in both themes and no colour literal
+     is introduced. Angle, not ink, is what has to match the bar. */
+  .dv-key--h1::before {
+    background-image: repeating-linear-gradient(45deg, var(--lux-surface) 0 1.5px, transparent 1.5px 4px);
+  }
+  .dv-key--h2::before {
+    background-image: repeating-linear-gradient(-45deg, var(--lux-surface) 0 1.5px, transparent 1.5px 4px);
+  }
+  .dv-key--batt { color: var(--dv-batt); }
+  .dv-key--cap  { color: var(--dv-cap); }
+  .dv-key--cat1 { color: var(--dv-cat-1); }
+  .dv-key--cat4 { color: var(--dv-cat-4); }
+  .dv-key--pv   { color: var(--dv-pv); }
+</style>
