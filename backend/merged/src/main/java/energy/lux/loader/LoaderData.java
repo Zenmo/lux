@@ -1,7 +1,6 @@
 package energy.lux.loader;
 
 import energy.lux.model.*;
-import energy.lux.model.*;
 
 import java.util.List;
 

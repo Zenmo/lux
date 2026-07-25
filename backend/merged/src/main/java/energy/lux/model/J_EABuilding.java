@@ -298,22 +298,4 @@ public class J_EABuilding extends J_EAStorageHeat {
 
     return heatReleased_kWh;
   }
-
-  private double getExteriorHeatRelease(double heatAbsorbed_kWh) {
-    // Distribute the added energy evenly over the release schedule
-    for (int x = 0; x < this.exteriorReleaseSchedule_kWh.length; x++) {
-      this.exteriorReleaseSchedule_kWh[x] +=
-          heatAbsorbed_kWh / this.exteriorReleaseSchedule_kWh.length;
-    }
-    // Store the current value
-    double heatReleased_kWh = this.exteriorReleaseSchedule_kWh[this.exteriorReleaseScheduleIndex];
-    // Reset the current value
-    this.exteriorReleaseSchedule_kWh[this.exteriorReleaseScheduleIndex] = 0;
-    // Shift over the index
-    this.exteriorReleaseScheduleIndex++;
-    this.exteriorReleaseScheduleIndex =
-        this.exteriorReleaseScheduleIndex % this.exteriorReleaseSchedule_kWh.length;
-
-    return heatReleased_kWh;
-  }
 }

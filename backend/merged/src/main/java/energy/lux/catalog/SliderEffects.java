@@ -3,7 +3,6 @@ package energy.lux.catalog;
 import com.anylogic.engine.Pair;
 import energy.lux.loader.LoaderRandom;
 import energy.lux.model.*;
-import energy.lux.model.*;
 
 import java.util.ArrayList;
 import java.util.List;

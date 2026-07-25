@@ -117,10 +117,6 @@ public class J_EAPetroleumFuelTractor extends J_EAProfile {
     return 5 * (workDayEnd_h - workDayStart_h);
   }
 
-  private int workTimeStepsPerWeek() {
-    return roundToInt(workHoursPerWeek() / this.timeParameters.getTimeStep_h());
-  }
-
   private double currentPower_kW(double currentStep_h) {
     int week = (int) Math.round(currentStep_h / (7 * 24));
     if (week == 52) {

@@ -8,7 +8,6 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
 import java.util.*;
 
-import org.apache.commons.lang3.tuple.Triple;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import static energy.lux.model.OL_DeliveryContractType.*;

@@ -9,8 +9,6 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 import java.util.*;
 import java.lang.reflect.*;
 import java.awt.Color;
-import org.apache.commons.lang3.tuple.Triple;
-import com.fasterxml.jackson.databind.JsonNode;
 
 public class GIS_Object extends Agent {
 

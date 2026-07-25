@@ -11,7 +11,6 @@ import java.util.stream.Collectors;
 import java.lang.reflect.*;
 
 import org.apache.commons.lang3.tuple.Triple;
-import com.fasterxml.jackson.databind.JsonNode;
 
 public class EnergyModel extends Agent {
 

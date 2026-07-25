@@ -6,9 +6,6 @@ import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 
-import org.apache.commons.lang3.tuple.Triple;
-import com.fasterxml.jackson.databind.JsonNode;
-
 public class GCEnergyProduction extends GridConnection {
 
   // PHASE2 port-gap fix (systemic extractor bug): the extractor re-emitted the container-link

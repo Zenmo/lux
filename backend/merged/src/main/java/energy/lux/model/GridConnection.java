@@ -10,7 +10,6 @@ import java.util.*;
 import java.lang.reflect.*;
 
 import org.apache.commons.lang3.tuple.Triple;
-import com.fasterxml.jackson.databind.JsonNode;
 
 public class GridConnection extends Agent implements I_AssetOwner {
   // PHASE2 port-gap fix (recon: asset-helpers): AnyLogic's AOC.GridConnection.xml declares the
