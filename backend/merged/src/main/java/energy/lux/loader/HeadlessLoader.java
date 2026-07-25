@@ -133,6 +133,22 @@ public final class HeadlessLoader {
 
     /** Mirrors f_startUpLoader_default up to (not including) the rapid run. Returns the initialized model. */
     public EnergyModel loadAndBuild() {
+        // --- RNG reset per model load (2026-07-25) -------------------------------------------------------
+        // The compat stub's engine RNG (com.anylogic.engine.Agent) is ONE process-wide stream that used to run
+        // on across model loads, so a model built second in a JVM got different draws — and different totals —
+        // than the same model built first. Measured before this line, BUSINESSPARK consumed_MWh: 47786.55129723124
+        // first in a fresh JVM / 47665.876366483215 after an earlier BUSINESSPARK build / 47954.4487810076 after
+        // an earlier WOONWIJK build (0.35 % from execution order alone). Resetting HERE — the single choke point
+        // every model build goes through — makes every load start from the pinned seed, so load N reproduces
+        // load 1 bit for bit. Proof: energy.lux.parity.RngResetOrderIndependenceTest builds BP, WW, BP in ONE
+        // JVM and all three hit their anchors. The loader-side RNG (this.random, a LoaderRandom.Seeded) was
+        // already fresh per loader and needs nothing.
+        //
+        // ROLLBACK (either one, both exact): flip Agent.RESET_RNG_PER_MODEL_LOAD to false, or comment out the
+        // next line and uncomment the one below it — that IS the pre-2026-07-25 code.
+        com.anylogic.engine.Agent.resetRandomStream();
+        // (pre-2026-07-25: no reset — the stream continued where the previous load in this JVM left it)
+
         // --- model + time + generic config ---
         energyModel.onCreate();
         double[] monthStartHours = (project.startYear() % 4 == 0)

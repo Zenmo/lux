@@ -9,13 +9,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The two things every anchor test asserts: the totals bit-identically, and the energy balance closed.
  *
  * <p><b>Why each anchor test is its own class.</b> The AnyLogic-compat stub holds ONE process-wide random
- * stream ({@code com.anylogic.engine.Agent.RNG}, {@code new Random(20240101L)}, never reset). The loader's
- * discrete draws (charger-profile / DHW / pattern-row assignment) consume from it, so a SECOND model built in
- * the same JVM continues the stream where the first left off and lands on different numbers. Measured
- * 2026-07-25 on BUSINESSPARK consumed_MWh: 47786.55129723124 in a fresh JVM, 47665.876366483215 after one
- * earlier BUSINESSPARK build, 47954.4487810076 after one earlier WOONWIJK build — a 0.35 % spread from
- * execution order alone. One test class per model + {@code forkEvery = 1} in {@code merged/build.gradle.kts}
- * gives every anchor its own JVM, so the gate measures the engine and not the test order.
+ * stream ({@code com.anylogic.engine.Agent.RNG}, {@code new Random(20240101L)}). It used never to be reset, so
+ * a SECOND model built in the same JVM continued the stream where the first left off and landed on different
+ * numbers: measured 2026-07-25 on BUSINESSPARK consumed_MWh, 47786.55129723124 in a fresh JVM,
+ * 47665.876366483215 after one earlier BUSINESSPARK build, 47954.4487810076 after one earlier WOONWIJK build —
+ * a 0.35 % spread from execution order alone. Since 2026-07-25 every model load restarts that stream at its
+ * seed ({@code Agent.resetRandomStream()} at the top of {@code HeadlessLoader.loadAndBuild}), so build order no
+ * longer moves any number; {@link energy.lux.parity.RngResetOrderIndependenceTest} builds three models in one
+ * JVM to prove it. One class per model + {@code forkEvery = 1} stays as heap isolation and as a second line of
+ * defence should the reset be rolled back ({@code Agent.RESET_RNG_PER_MODEL_LOAD = false}).
  */
 public final class AnchorCheck {
 

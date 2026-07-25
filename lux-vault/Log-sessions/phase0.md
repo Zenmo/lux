@@ -59,6 +59,7 @@ Measured, BUSINESSPARK `consumed_MWh`, same code, same data, same machine:
 | after one earlier WOONWIJK build | 47954.4487810076 | +167.897 MWh |
 
 That is a **0.35 % spread from execution order alone**, and it is not a test artifact: any process that builds a second model — `CatalogServer` reloading, a batch of scenarios in one JVM — inherits it. The stub's own comment already flags the seed as parity-incomplete; what it does not say is that it is not even *self*-consistent across two loads. **Not fixed here** (engine/stub ground, and the fix is a behaviour choice), flagged for a separate unit.
+> **Fixed later the same day** (25 Jul, on Auke's instruction — see [[Log]]): the stream is now restarted at its seed at the top of `HeadlessLoader.loadAndBuild()`, with a one-word rollback (`Agent.RESET_RNG_PER_MODEL_LOAD`). The three rows above are exactly what the new gate test `energy.lux.parity.RngResetOrderIndependenceTest` now collapses onto the anchor. The numbers in this entry stay as measured — they are the record of the pre-fix engine.
 
 Gate consequence, applied: `forkEvery = 1` in `merged/build.gradle.kts` (one JVM per test class) and one anchor test class per project. With that, all four anchors reproduce bit-exact.
 
