@@ -2,6 +2,9 @@
 
 *Status: **v4 — GO, Saturday 25 July 11:30.** All three review rounds complete: round 1 (Auke, all eleven answers), round 2 (4 auditors, 52 findings folded), round 3 (Opus executor — pre-executed Phase 0, nine fixes folded below). GO declared on Auke's board note: "IT IS WEEKEND… NO WAITING ON ANYONE UNTIL WE PRESENT THE RESULTS ON MONDAY." Project clock per Auke: today Sat 25 Jul = day 1, Sun 26 Jul = day 2. Strategy: [[Strategy - LUX v2]]*
 
+<!-- AUTOBEAT:BEGIN — machine-written by tools/board.sh; edit anything outside these markers, never inside -->
+<!-- AUTOBEAT:END -->
+
 ## Two assumed readings (confirmed — Auke ticked both, 25 Jul)
 
 1. **Q3 merge clicks**: sessions open a PR per unit **and click merge themselves immediately**; Auke merges nothing all weekend.
