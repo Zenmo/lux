@@ -19,6 +19,7 @@
 | Model input data | `C:\dev\lux2\backend\merged\data\` | `Demo_Bedrijventerrein-main\` and `Demo_Woonwijk-main\`, each with its own README. |
 | Map data | `C:\dev\lux2\frontend\public\data\` | GeoJSON per dataset (buildings, chargers, congestion, feeders, net, outages) plus `*.roofs.glb` 3D roof meshes. |
 | Human entry point | `C:\dev\lux2\README.md` | Prerequisites and start instructions. "Run containerized" is still `(todo)`. |
+| Machine-2 install guide | `C:\dev\lux2\lux-vault\Machine 2 setup.md` | [[Machine 2 setup]] — click-by-click for a fresh Windows machine: winget lines, GitHub + Claude logins, clone, the gitignored survey fixture (sha256-checked), backend/frontend verification, Obsidian vault, optional AnyLogic. |
 
 ## Neighbours (not part of this repo)
 

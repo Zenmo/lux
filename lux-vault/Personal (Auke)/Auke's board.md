@@ -10,7 +10,7 @@ kanban-plugin: board
 
 ## Do
 
-- [ ] **A-01 · Optional accelerator block** (~1 h, whenever you surface — nothing gates on it): machine-2 login + backup-account login on machine 2 + remake capture session (all three remake clones linked as AnyLogic libraries; screenshot every screen/tab/chart on the G4 list into `lux-vault\assets\remake\`; **abort after 30 min if the model won't open** — G5 falls back to spec honestly).
+- [ ] **A-01 · Optional accelerator block** (~1 h, whenever you surface — nothing gates on it) — **install guide ready: [[Machine 2 setup]]** (click by click; steps 1–9 ≈ 45–60 min, mostly downloads; step 10 is the optional AnyLogic part). Contents: machine-2 login + backup-account login on machine 2 + remake capture session (all three remake clones linked as AnyLogic libraries; screenshot every screen/tab/chart on the G4 list into `lux-vault\assets\remake\`; **abort after 30 min if the model won't open** — G5 falls back to spec honestly).
 - [ ] **A-02 · Tell the team about the vault** — [[About this vault]] is written for them; rides along in Monday's presentation.
 - [ ] **A-03 · Batched taste-checks during the marathon** — post-merge, whenever it suits you; reactions become fix tickets, they block nothing.
 - [ ] **A-04 · Sunday: dossier pre-selects + Track K decision point** (~1 h) — pre-mark your preferred options on the 4 deviation dossiers (keep-vs-fix on the current code), and take the Kotlin-middleware decision (default if you skip it: defer to Monday with Erik).
