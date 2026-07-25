@@ -38,13 +38,19 @@ public class Agent {
      * {@code Agent.resetRandomStream()} call at the top of {@code HeadlessLoader.loadAndBuild()}, where the
      * pre-2026-07-25 line is preserved as a comment. Either restores the old behaviour exactly.
      *
-     * <p><b>What it does NOT fix</b> (deliberately out of scope, still on the Monday dossier): draws made
-     * AFTER a load, by slider effects that add hobs/vehicles to an already-built model, still continue the
-     * stream — so within one session a different ORDER of slider moves still lands on different draws. And the
-     * stream is still shared across threads, so two model loads running concurrently in one process interleave
-     * their draws; today's loads are serialized ({@code CatalogServer} loads under a per-dataset lock), so this
-     * is a latent constraint, not an observed one. Neither is AnyLogic parity: the seed makes us
-     * self-consistent, not AnyLogic-equal — that still needs the pinned-randomness manifest (FABLE §6).
+     * <p><b>What it does NOT fix</b> (deliberately out of scope, still on the Monday dossier — the full call-site
+     * census is in {@code lux-vault\Plans\Dossier - post-load RNG stream sharing.md}). <b>Corrected 25 Jul,
+     * after that census:</b> this note first said post-load slider effects that add hobs or vehicles keep
+     * consuming the stream. Measured, that is not what the code does — no hob is ever constructed
+     * ({@code new J_EAConversionHob} occurs nowhere in {@code backend\merged\src\main\java}), and the only
+     * post-load vehicle creators sit in the Bedrijventerrein scenario path, which does a fresh load — and
+     * therefore a reset — immediately before applying. What IS path-dependent after a load is the catalog
+     * layer's own three seeded slider streams, which are separate objects, not this one, and whose
+     * non-reversibility is documented as faithful to AnyLogic. The one live exposure left here is <b>thread
+     * sharing</b>: this is a single static stream, and {@code CatalogServer} serializes per DATASET, so two
+     * datasets served at once would interleave their draws. Read from the code, never measured. And none of
+     * this is AnyLogic parity: the seed makes us self-consistent, not AnyLogic-equal — that still needs the
+     * pinned-randomness manifest (FABLE §6).
      */
     public static final boolean RESET_RNG_PER_MODEL_LOAD = true;
 

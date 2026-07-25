@@ -31,6 +31,7 @@
 | AVGC sources restored | **74/74 URLs + 95/95 descriptions** (issue #11 closed) | [PR #32](https://github.com/Zenmo/lux2/pull/32) |
 | Comments lost in the ported Classes | **0** | [PR #35](https://github.com/Zenmo/lux2/pull/35) / [#36](https://github.com/Zenmo/lux2/pull/36), census tool `tools\comment_census.py --attribute` |
 | One-command start | `start-lux.bat`, 9 prereq checks, cold start **42 s** | [PR #33](https://github.com/Zenmo/lux2/pull/33), issue #6 closed |
+| Engine result spread from build order alone | **0.35 % → 0** | RNG reset per model load, §5b below |
 
 **The four anchors, bit-exact on every code merge**: BUSINESSPARK consumed `47786.55129723124` / produced `37983.879497671085`; WOONWIJK `16923.768896245` / `4797.0246915259695`. Energy balance closes at ~1.5e-11 MWh against a 1e-9 sentinel. CI = two jobs (compile + fast tests ~3 min; anchors ~5–7 min), **both proven able to go red** — that proof matters more than the green.
 
@@ -63,6 +64,20 @@ Two very different kinds of work landed this weekend and calling them both "port
 - **Four deviation dossiers**, each with Auke's pre-select: [[Dossier - post-load RNG stream sharing]] · [[Dossier - Verbruik KPI scope-mix]] · [[Dossier - setCapacities_kW writes before validate]] · [[Dossier - getTotalProduction_kWh guard + inert asset-flow categories]]. **Every one of them concludes that no engine number moves under any option** — they are governance calls, not physics. That single sentence is the most reassuring thing in the whole package; lead the dossier section with it.
 - **[[Design note - recreating the project file (issues 3 + 7)]]** — a conversation piece, no code, ending in questions for Erik rather than a recommendation.
 - **A-16 bilingual** — in flight as this note is written; Auke checks the translations himself, which is the stated last step.
+
+## 5b. The RNG order-dependence — write it out, do not just link the dossier
+
+*Auke's instruction, 25 Jul: this one gets described in the handover, because it is the kind of thing a customer can hit and he is the one who has to explain it. Three parts, all measured; the options live in [[Dossier - post-load RNG stream sharing]].*
+
+**What it was.** The AnyLogic-compat stub held **one random-number stream for the whole running process** — `Random(20240101L)`, created once and never restarted. The loader makes thousands of small random choices while building a model (which charging profile a vehicle gets, which load-pattern row a building gets), and each choice takes the next number off that stream. So a model loaded *second* in a process picked up where the first one stopped and made different choices, and got a different answer. Measured on BUSINESSPARK `consumed_MWh`, same code, same data, same machine: **47786.55129723124** as the first model in a fresh process · **47665.876366483215** after an earlier BUSINESSPARK load · **47954.4487810076** after an earlier WOONWIJK load — a **0.35 % spread from execution order alone**. WOONWIJK gained and lost a whole energy asset the same way (4429 ↔ 4430).
+
+**Why it mattered.** 0.35 % is small next to the model's own uncertainty — nobody was making a wrong decision because of it. The problem was **reproducibility**: `CatalogServer` stays up and loads dataset after dataset, so the same customer asking for the same scenario could get a different number depending on how long the server had been running and what had been asked before. No bug to point at, no way to reproduce the customer's screenshot. That is the failure this fix was bought to prevent.
+
+**What we did.** The stream now restarts at its fixed starting number at the beginning of every model load, at the single point every model build passes through. Every load therefore behaves like the first load in a fresh process. Gate `:merged:test` green; the new test `RngResetOrderIndependenceTest` builds **three models in ONE process** (BP, WW, BP) and all three land on their anchors bit-exact. **Red-proofed and reverted**: with the fix switched off, build 2 dropped back to `16909.606163049913` against the WOONWIJK anchor `16923.768896245` (−0.084 %) with 4430 assets — the pre-fix number reproduced on demand. **Rollback is one word** (`Agent.RESET_RNG_PER_MODEL_LOAD`), deliberately, because changing what numbers come out is a product decision the team may want to take differently.
+
+**What is still open.** It is still *one* stream shared by every thread, and the server serializes per dataset, not globally — so two datasets served at the same time would interleave their draws. Read from the code, **never measured**; the dossier's recommended option (one stream per thread) closes it without changing any number. And this is reproducibility, **not** AnyLogic parity — see §9.
+
+**One correction to carry**: the first write-up of this fix (in the code comment and in [[Log]]) also said post-load slider effects kept consuming the stream. A call-site census showed that does not hold — both have been corrected. Worth a sentence in the summary only if the dossier is discussed; worth knowing either way, because it is the sort of thing Ate will check.
 
 ## 6. The four things that must be said, and why each is delicate
 
@@ -98,7 +113,7 @@ Two very different kinds of work landed this weekend and calling them both "port
 
 - **Not "the port is finished."** See [[Port completeness register]].
 - **Not "parity with AnyLogic."** The anchors make us **self-consistent**, not AnyLogic-equal. The seed fix removed build-order dependence; it did not establish AnyLogic equality, which still needs a pinned-randomness manifest.
-- **Not "the RNG problem is solved."** Half of it is. The remaining live exposure — two datasets sharing one static stream — is dossier (i), and the vault's *own* previous claim about slider-added hobs turned out not to hold, which the dossier corrects.
+- **Not "the RNG problem is solved."** The build-order half is, measured (§5b). The remaining live exposure — two datasets sharing one static stream — is dossier (i) and has never been measured. The vault's *own* previous claim about slider-added hobs turned out not to hold; the dossier, the code comment and [[Log]] are all corrected.
 - **Not human-time equivalents for AI work.** No "this would have taken a team months".
 - **Not "213 controls ported."** See §6.2.
 - **Nothing that contradicts a merged PR.** That is the acceptance criterion for the whole package: if a sentence in the summary and a PR body disagree, the PR wins and the sentence goes.
