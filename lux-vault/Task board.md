@@ -4,6 +4,7 @@
 
 ## To do
 
+- **Engine finding (Phase-0, for Monday's dossiers): static shared `Random(20240101L)` in the compat `Agent`** — never reset, so execution order shifts BP consumed by 0.35% (three measured values in `Log-sessions\phase0.md`). Gate immunized with `forkEvery=1`; **a long-running CatalogServer that reloads models inherits the drift** — a product-behavior question for the team, not a weekend fix.
 - **K1 no-regret items** (from [[Kotlin middleware - Track K research]], independent of the Track K decision): (1) `svelte-check` in CI (~1 h — without it no typed contract is enforced; today `api.js` returns `Promise<any>` and ~193 hand-copied string literals are verified by nothing); (2) switch the root npm workspace from `:shared`'s development dist (1.45 MB) to production (54 KB); (3) Monday summary states `:shared` is a 45-line template, honestly.
 
 - **`:shared` question** — now part of Track K in the plan: the Kotlin-Multiplatform module is likely Erik's intended middleware skeleton; the K1 research note settles fill-vs-drop.
