@@ -11,9 +11,9 @@
 
 Your answer: it meant *everything Fable identified as still needed after phase 1 (engine port + golden parity)* — the acknowledgement that identical calculations were only step one. So the marathon covers the concrete cleanup phases (build/CI foundation → mechanical cleanup under the net → behavior choices prepared), **and Sunday produces the [[Port completeness register]]**: the thorough list you asked for of everything still missing before the port counts as complete — synthesized from the measured gaps (the ~37 unported loader functions in 7 subsystems, 6 blocked engine modules, 162 unported controls, missing goldens, sessions/auth, Excel path, project modularity), each line marked done/partial/missing with evidence. ~1–2 h AT, non-blocking, doubles as the backbone for the 14-issue disposition table below.
 
-## Parity: informally signed off (Q2, answered)
+## Parity: closed (Q2 answered; formally signed off 25 July)
 
-You blessed the governance reordering: **parity is informally signed off by you; cleanup is unblocked.** The 4-deviation dossiers still get written (Sunday, ~1 h) — Monday Erik and Ate hear the informal sign-off *as your decision presented for their ratification*, with the dossiers on the table. Your "see if I can help with behavioral issues": Sunday you can pre-select recommended options **on the dossiers**; no behavior fix merges this weekend — Phase-4 execution stays a team decision Monday.
+**Parity of the migration is formally signed off and closed** — by Auke, 25 July, with Ate concurring on first look; recorded in [[Decision archive]] (L9.2 entry). Cleanup stays unblocked. Ate's deeper look is a **new iteration on the weekend's new code**, starting Monday as its own issue — it does not reopen the closed one. The 4 **deviation dossiers** still get written (Sunday, ~1 h) as forward-looking keep-vs-fix choices on the current code, with your pre-selects; no behavior fix merges this weekend — behavior choices are taken with the team from Monday.
 
 ## Track K — the Kotlin middleware question (Q0, new; the weekend's most important research)
 
@@ -45,7 +45,7 @@ Erik's design: a **Kotlin middle layer** between the Java engine and the Svelte/
 
 ## Phase 0 — restructured (blocks first *merges*, not starts)
 
-**0.0 — Heads-up to Erik and Ate (you, ~5 min, before GO, your own words):** *"I'm running a weekend AI sprint on lux2; PRs self-merged for speed but every unit is a reviewable PR; your named issues (#9, #4, #13, #2) are untouched; Monday you get a numbers-first summary and the parity conversation."* The predecessor's retrospective says the unannounced sprint is what invited the verdict — this 5-minute message insures the weekend. It also names Svelte (because everything existing is Svelte 5; the frontend is the cheapest layer to swap; Ate's open question to Erik in #14 is acknowledged, and Track K is where Erik's architectural say lands).
+**0.0 — Heads-up to Erik and Ate (you, ~5 min, before GO, your own words):** *"I'm running a weekend AI sprint on lux2; PRs self-merged for speed but every unit is a reviewable PR; your named issues (#9, #4, #13, #2) are untouched; Monday you get a numbers-first summary and the new code for review."* The predecessor's retrospective says the unannounced sprint is what invited the verdict — this 5-minute message insures the weekend. It also names Svelte (because everything existing is Svelte 5; the frontend is the cheapest layer to swap; Ate's open question to Erik in #14 is acknowledged, and Track K is where Erik's architectural say lands).
 
 **0.5 → minute zero (your one batched hands-on block, ~1 h):** machine-2 login **plus backup-account login on machine 2** (one account per machine — no mid-weekend identity juggling; if account 1 throttles, machine-2 sessions already run on account 2; a throttle on either simply shifts new sessions to the other machine, no Auke touchpoint needed) **plus the remake capture session**: run `Demo_Bedrijventerrein@UI_remake` in AnyLogic once, one screenshot per screen/tab/chart-type on the G4 priority list, into `assets\` (~45 min). All while you're at the keyboard anyway.
 
@@ -88,7 +88,7 @@ Erik's design: a **Kotlin middle layer** between the Java engine and the Svelte/
 |---|---|
 | #1 module split (Erik) | Proposal note only — his design call |
 | #2 API design (Erik+you) | Wait for Erik's description; G3's `/geo` + GC-type exposure marked provisional under it |
-| #3 Excel ingest (Erik) | **Deferred, stated reason**: db.script path works and is parity-sensitive; a design note (Erik's `ExcelProfileReader` example + fixture-vs-script bit-proof plan) ships Monday as part of the "recreating the project file" answer |
+| #3 Excel ingest (Erik) | **Deferred, stated reason**: db.script path works and swapping it is numbers-sensitive; a design note (Erik's `ExcelProfileReader` example + fixture-vs-script bit-proof plan) ships Monday as part of the "recreating the project file" answer |
 | #4 Lombok (Ate) | Hands off; proposal note at most |
 | #5 pluggable frontend (Erik) | Layout design deferred; **weekend constraint honored**: screens registry-driven, nothing hardcoded against it |
 | #6 easy run (Erik) | **In scope** — the Monday demo vehicle |
@@ -118,7 +118,7 @@ Erik's design: a **Kotlin middle layer** between the Java engine and the Svelte/
 | Track C template + trial + full run | 5–9 h | Erik async Monday |
 | Track F loader-split PR + 3 proposal notes | 4–7 h | 0 |
 | #6 run script | 1–2 h | 0 |
-| Parity dossiers + your pre-selects | 1 h | 30–60 min Sunday |
+| Deviation dossiers (keep-vs-fix) + your pre-selects | 1 h | 30–60 min Sunday |
 | [[Port completeness register]] (Q1) | 1–2 h | 0 |
 | Monday packaging + summary | 2–3 h | 30 min |
 | **Total** | **~47–74 h AT** vs ~80–110 h capacity | **~4–6 h, all batched** |
@@ -142,7 +142,7 @@ Bilingual stretch goal: only from slack after screens ①–③. Descope rule st
 
 ## Monday and the week
 
-Monday: numbers-first summary (AT/HT split; faithful-vs-reconstructed; **both process deviations — self-merge and informal parity sign-off — named as your decisions, presented for Erik/Ate's ratification**; #14 coverage X/213; Svelte rationale with Ate's question acknowledged; the remake credited to Bas & Kofi by name); parity conversation with the dossiers + your pre-selects; the #3/#7 "recreating the project file" design note; Track K note to Erik (or the implemented layer, if Sunday decided); the open #10 PR handed to Ate. **Week spine independent of Erik**: remaining G4 screens toward the #14 acceptance list, top items of the [[Port completeness register]], #6 hardening, the Q4 proposal notes ready for your personal messages. If Erik's #2 description lands: #8 skeleton follows it. Wednesday checkpoint: measure against this table; descope by rule, not mood.
+Monday: numbers-first summary (AT/HT split; faithful-vs-reconstructed; **the self-merge process deviation named as your decision, presented for Erik/Ate's ratification**; #14 coverage X/213; Svelte rationale with Ate's question acknowledged; the remake credited to Bas & Kofi by name); **the start of Ate's review of the weekend's new code — a new iteration, its own issue — with the deviation dossiers + your pre-selects on the table**; the #3/#7 "recreating the project file" design note; Track K note to Erik (or the implemented layer, if Sunday decided); the open #10 PR handed to Ate. **Week spine independent of Erik**: remaining G4 screens toward the #14 acceptance list, top items of the [[Port completeness register]], #6 hardening, the Q4 proposal notes ready for your personal messages. If Erik's #2 description lands: #8 skeleton follows it. Wednesday checkpoint: measure against this table; descope by rule, not mood.
 
 ## Round 3 (running next)
 

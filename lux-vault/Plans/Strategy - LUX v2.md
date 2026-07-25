@@ -11,12 +11,11 @@ Success, concretely: the team develops in this repo without AnyLogic, projects b
 
 **Done and verified:**
 - Engine ported verbatim: 26/26 agents, 138/151 classes (13 missing are provably dead source), ~99.8–99.9% character-identical where measured. In lux2: 243 Java files, 210 of them `model`.
-- Parity: 8 golden masters (2.51 GB, SHA-manifested, in `C:\dev\lux-refactor\golden\`), 7/7 scenarios run headless, residual diffs −0.18%…−0.31% quantitatively attributed to RNG stream order (reseed spread ~185 MWh ≫ gap ~35 MWh, decision B5). Balance closes < 1e-10 everywhere.
+- Parity: 8 golden masters (2.51 GB, SHA-manifested, in `C:\dev\lux-refactor\golden\`), 7/7 scenarios run headless, residual diffs −0.18%…−0.31% quantitatively attributed to RNG stream order (reseed spread ~185 MWh ≫ gap ~35 MWh, decision B5). Balance closes < 1e-10 everywhere. **Formally signed off by Auke 25 July, Ate concurring on first look — closed ([[Decision archive]], L9.2 entry).**
 - lux2 runs end to end on this machine (verified today: backend 8080, 223 GCs, balance 1.46e-11 MWh; frontend 5175, KPIs match engine, 0 console errors).
 - A working data-driven web UI exists in lux-refactor: 51 of 213 AnyLogic controls, 13/16 charts, entirely catalog-driven (a new slider = one catalog row, zero frontend code).
 
 **Not done — the honest gap list:**
-- **Formal parity sign-off (L9.2) was still open in the 23-July docs.** Team support for cleanup arrived before the signature did. This ordering must be made explicit, not assumed away (→ checklist Q2).
 - **The comments Claude removed**: quantified as 74 URLs + 95 descriptions from AVGC `Variables.xml` at 0 in the port, plus abridged narrative comments across the ported files. Ate's claim was confirmed by the port's own audit. Issues [#12](https://github.com/Zenmo/lux2/issues/12)/[#11](https://github.com/Zenmo/lux2/issues/11).
 - **lux2 has no regression net.** The 4 bit-anchors, balance sentinel, parity harness and 5 gate tests live in lux-refactor's PowerShell world; lux2's Gradle build has none of them. Today's backend numbers differ from the lux-refactor anchors partly because **lux2 looks for the survey fixture at `C:\dev\lux2\spike\fixtures\` — a path that doesn't exist here — and silently skips the survey branch** ("0 surveys" in today's log). Cleanup without first porting the net is flying blind.
 - The UI gap: 162 of 213 old controls unported — and #14 is not about the old UI but the team's **new remake** (branches `main_UI-remake` / `UI_remake`, verified reachable today), which nobody has spec-extracted yet.

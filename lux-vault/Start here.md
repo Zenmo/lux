@@ -10,6 +10,7 @@
 
 ## Where we stand (25 July 2026)
 
+- **Parity of the migration: formally signed off and closed** (25 July — Auke signed, Ate concurred on first look; [[Decision archive]], L9.2 entry). Any future parity topic is a **new issue about the new code** only.
 - **Rounds 1 and 2 are done; round 3 (Opus executability) is running — then GO.** Round 1: you answered all eleven checklist questions (including the new Q0 on Erik's Kotlin middleware) and signed off strategy + Workflow. Round 2: four adversarial auditors produced 52 findings; all blockers/majors are folded into **plan v3** — Track K (Kotlin research, Sunday decision, default = with Erik Monday), capacity computed (~80–110 h across 2 machines vs ~47–74 h load), tiered merge gates, the anchor-continuity STOP rule, a 14-issue disposition table (nothing silently missing), and Track C rewritten around your "astound Erik" formatter instruction with a frozen physics floor.
 - The Track G pipeline handles the new-GUI integration explicitly (remake = 95+34 never-ported commits, interface-layer only, engine claim mechanically verified at G0).
 - **The build runs, verified end to end today**: backend 8080 (223 GCs, balance 1.46e-11 MWh, year run 9.6 s), frontend 5175 (KPIs match engine, 0 console errors). Two findings: lux2 silently skips the survey fixture (old-repo path — marathon Phase 0.1), and two KPI discrepancies (checklist Q10).
