@@ -16,20 +16,38 @@ import org.apache.commons.lang3.tuple.Triple;
 public class J_AVGC_Economic_data {
 
 	//Energy costs
+	/** data_Generic\Sources\EnergyCarrierPrices */
 	private Map<OL_EnergyCarriers, Double> map_avgCostOfEnergyCarrier_eurpkWh;
 	private Map<OL_EnergyCarriers, Double> map_energyTaxesECImport_eurpkWh;
+	/** Source: https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/overige_belastingen/belastingen_op_milieugrondslag/energiebelasting/?utm_source=chatgpt.com */
 	private Map<OL_EnergyCarriers, Map<OL_EnergyTaxesBracket, Double>> map_bracketDependentEnergyTaxesECImport_eurpkWh;
+	/**
+	 * Numbers are excluding VAT!
+	 * Full subtraction of energy taxes are including VAT!
+	 *
+	 * -https://www.engie.nl/klantenservice/overheidsheffingen/vermindering-energiebelasting
+	 * -https://www.rijksoverheid.nl/onderwerpen/energie-thuis/vraag-en-antwoord/opbouw-energierekening
+	 *
+	 * Definition: In the Netherlands each year every GridConnection that is considered a 'Verblijfsobject' (All houses, most companies) get a fixed reduction in energy costs.
+	 */
 	private double reductionInEnergyTaxes_eurpyr;
+	/** https://www.rijksoverheid.nl/onderwerpen/belasting-betalen/vraag-en-antwoord/betaal-ik-btw-over-mijn-energiebelasting */
 	private double VAT_energy_fr;
 
 	
 	//CAPEX & OPEX
+	/** data_Generic\Sources\CAPEX_OPEX_LifeTime/capex_references */
 	private Map<OL_EnergyAssetType, Double> map_avgAssetBaseCAPEX_eur;
+	/** data_Generic\Sources\CAPEX_OPEX_LifeTime/capex_references */
 	private Map<OL_EnergyAssetType, Double> map_avgAssetSizeDependentCAPEX_eurpkW;
+	/** data_Generic\Sources\CAPEX_OPEX_LifeTime/capex_references */
 	private Map<OL_EnergyAssetType, Double> map_avgAssetBaseOPEX_eurpyr;
+	/** data_Generic\Sources\CAPEX_OPEX_LifeTime/opex_references */
 	private Map<OL_EnergyAssetType, Double> map_avgAssetSizeDependentOPEX_eurpkWpyr;
+	/** data_Generic\Sources\CAPEX_OPEX_LifeTime/asset_lifetime_references */
 	private Map<OL_EnergyAssetType, Double> map_avgAssetLifeTime_yr;
 
+	/** https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/tarieven_en_vrijstellingen */
 	private double VAT_CAPEXAndOPEX_fr;
 	
 	//Connection costs

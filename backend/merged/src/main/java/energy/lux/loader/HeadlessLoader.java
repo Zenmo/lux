@@ -49,6 +49,7 @@ public final class HeadlessLoader {
     public final EnergyModel energyModel = new EnergyModel();
     private final String dbBasePath;
     private final ProjectConfig project;
+    /** Hour of year per month (not leap year) --> Houdt dit rekening met zomer/winter tijd? */
     private static final double[] MONTH_START_HOURS_NON_LEAP =
             {0, 744, 1416, 2160, 2880, 3624, 4344, 5088, 5832, 6552, 7296, 8016, 8760};
 
@@ -151,6 +152,11 @@ public final class HeadlessLoader {
 
         // --- model + time + generic config ---
         energyModel.onCreate();
+        // Map that contains data, with key per year, and value a pair where pair.getFirst() ==
+        // summertimeStartHour and pair.getSecond() == winterTimeStartHour.
+        // (original comment on AVGC_data.map_yearlySummerWinterTimeStartHour; the daylight-saving correction it
+        //  fed - Zero_Loader Functions.java:4552 - is not ported, the headless run takes its window straight
+        //  from ProjectConfig.runStartTime_h/runEndTime_h.)
         double[] monthStartHours = (project.startYear() % 4 == 0)
                 ? leapYearMonthStartHours() : MONTH_START_HOURS_NON_LEAP;
         energyModel.p_timeParameters = new J_TimeParameters(
@@ -502,6 +508,9 @@ public final class HeadlessLoader {
         avgc_data.p_avgHouseElectricityConsumption_kWh_yr = 2479.0;     // house base-load mean (Woonwijk)
         avgc_data.p_maxAvgHouseElectricityConsumptionOffset_kWhpa = 1000.0;
         avgc_data.p_avgNrOfCarsPerHouse = 1.1;
+        // share of EVs in the netherlands. --> 5% (feb 2024).
+        //
+        // https://www.rvo.nl/onderwerpen/elektrisch-vervoer/stand-van-zaken
         avgc_data.p_ratioEVHousePersonalCars = 0.05;                    // = agent p_shareOfElectricVehicleOwnership
         avgc_data.p_avgAnnualTravelDistanceSecondVSFirstCar_fr = 0.6;
         avgc_data.p_avgRatioRoofPotentialPV = 0.5;
@@ -588,7 +597,9 @@ public final class HeadlessLoader {
     }
 
     /**
-     * AVGC_data.map_gridOperatorTarrifs (Variables.xml AVGC:3309-3326; the double-r typo is verbatim source).
+     * See gridoperator tarrif classes for the sources!
+     *
+     * <p>AVGC_data.map_gridOperatorTarrifs (Variables.xml AVGC:3309-3326; the double-r typo is verbatim source).
      * Only ENEXIS is live in the original: the LIANDER/STEDIN entries are commented out in the source CDATA
      * (kept below as the same comment), and their tariff classes (Class.J_GridOperatorTariffsLiander_2025 /
      * ...Stedin_2025.java, 14-line constructor+toString shells that do NOT implement the 4 interface methods)
@@ -3478,6 +3489,11 @@ public final class HeadlessLoader {
         solarAbsorptionFactor_m2 = floorArea_m2 * avgc_data.p_solarAbsorptionFloorSurfaceScalingFactor_fr;
 
         // Determine the heat capacity of the building based on a cooldown period
+        // Cooldown timescale as approximately 'measured' on an energy label A, free-standing, wooden house.
+        // Modern, terraced and stone houses might have longer cooldown timescale. (meaning it can more
+        // effectively buffer heat)
+        // (original comment on AVGC_data.p_buildingDefaultCooldownTimescale_hr, an agent parameter no AnyLogic
+        //  code ever reads - map_insulationLabel_cooldownPeriod_hr below is what the model actually uses.)
         switch (parentGC.p_insulationLabel) {
             case NONE:
             case UNKNOWN:
@@ -3697,6 +3713,8 @@ public final class HeadlessLoader {
         return a;
     }
 
+    /** Hour of year per month (leap year) --> Houdt dit rekening met zomer/winter tijd? */
+    // (AVGC_data.monthStartHours_leapYear; a method here because the port needs no mutable array field.)
     private static double[] leapYearMonthStartHours() {
         return new double[]{0, 744, 1440, 2184, 2904, 3648, 4368, 5112, 5856, 6576, 7320, 8040, 8784};
     }
