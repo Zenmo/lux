@@ -62,7 +62,7 @@ final class CreateCompanies {
             case ZORM:
                 List<Survey> surveys = SurveyProvider.loadSurveys();
                 if (!surveys.isEmpty()) {
-                    loader.createSurveyCompanies_Zorm(surveys);
+                    loader.surveyCompanies.createSurveyCompanies_Zorm(surveys);
                 }
                 break;
             case EXCEL:
@@ -130,16 +130,16 @@ final class CreateCompanies {
             GIS_Building existingBuilding = findFirst(loader.energyModel.pop_GIS_Buildings,
                     gb -> gb.p_id != null && gb.p_id.equals(genericCompany.building_id()));
             if (existingBuilding == null) {
-                GIS_Building b = loader.f_createGISBuilding(genericCompany, companyGC);
+                GIS_Building b = loader.surveyCompanies.f_createGISBuilding(genericCompany, companyGC);
                 companyGC.p_roofSurfaceArea_m2 += b.p_roofSurfaceArea_m2;
             } else {
-                loader.f_connectGCToExistingBuilding(companyGC, existingBuilding, genericCompany);
+                loader.surveyCompanies.f_connectGCToExistingBuilding(companyGC, existingBuilding, genericCompany);
             }
             companyGC.p_floorSurfaceArea_m2 += genericCompany.address_floor_surface_m2();
         }
         loader.p_remainingTotals.finalizeRemainingTotalsDistributionCompanies();
         for (GridConnection GCcompany : generic_company_GCs) {
-            loader.f_iEAGenericCompanies(GCcompany);
+            loader.surveyCompanies.f_iEAGenericCompanies(GCcompany);
         }
     }
 }
