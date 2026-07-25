@@ -2,6 +2,13 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 late — Visual-redesign plan written (Prompt 3 fulfilled in-session, nothing executed)
+
+- **[[Plan - visual redesign of the five screens]] delivered**; Auke's part is card **A-20** (two letters + go, then one closing taste pass — his feedback deliberately concentrated in 2 sittings, ~1–1.5 h HT total). Estimates, marked unverified: **AT 9–14 h ≈ one focused day** of execution across units E0–E8; header/ControlPanel unit parked behind Auke's PR #42.
+- **Measured on `317c645` while planning**: 104 hardcoded hex across 10 of 24 components (MapView 53, App 22, Onboarding 15) and 49 inline `style="` across 9, against a token layer whose own rule (`lux-tokens.css:5`) forbids exactly that; the HOLON fonts ship and build in (`frontend\src\lux\fonts\` + hashed dist copies), but **`--lux-font-body` names Mulish and nothing ever loads it** (`lux-tokens.css:30`; no @font-face, no file, no link in `index.html`) — all body text renders Segoe UI fallback today.
+- **Two Prompt-3 facts corrected by measurement**: its reference path `C:\dev\lux-refactor\zero_Interface-Loader-main\_alp\` does not exist (repo-wide `*.alp` glob finds exactly 2 files, both demo models; the remake clones lived in a closed session's scratchpad) — the five REMAKE_SPEC notes are the surviving extraction and already name the remake fonts (`HOLONline2`/`HolonBLOCK2`, embedded across all 18 agents) plus control geometry; and "LUX fonts instead of remake fonts" understates the real gap (the missing font is the body font, not the brand set). Prompt 3 carries a FULFILLED banner so nobody pastes it into a fresh session and duplicates the work.
+- Checked by: read-only measurement only (grep counts sum to their totals: 104 = 53+22+15+4+4+2+1+1+1+1; 49 = 25+6+5+4+3+3+1+1+1); 0 code files touched; the one modified non-vault file in the tree (`package-lock.json`, pre-existing) left uncommitted.
+
 ## 2026-07-25 — Term worksheet in the vault + the UI-text research that resizes the bilingual job
 
 - **[[Worksheet - UI terms NL-EN]] is live**: all **238** NL-EN rows from PR #42 (`labels.ts` @ `53a4278`) side by side in Obsidian, grouped per screen, editable by typing over a cell; the ingest workflow (diff against the stamp → `labels.ts` → shape-check → build → regenerate mirrors) and the frozen-Dutch rule stated on the sheet itself. Checked: 238/238 rows present after assembly (one clipped header row found and fixed). Card A-16 points at it — it is the vehicle for Auke's PR #42 translation check.

@@ -2,6 +2,8 @@
 
 *Written 25 Jul evening by Fable on Auke's instruction. Paste this whole note into a fresh Opus session as its first message. It is one of four parallel plan-making prompts (Prompts 1–4 in `Plans\`), one per priority Auke set.*
 
+> **STATUS 25 Jul late evening: FULFILLED — do not paste this into a session.** Auke had the Fable session make the plan directly; it exists at [[Plan - visual redesign of the five screens]] with the measured baseline folded in. The letters and the go live on card **A-20**. Two of this prompt's stated facts were corrected by measurement: the `_alp\` reference path does not exist on this machine (the five REMAKE_SPEC notes are the surviving extraction, and they already name the remake fonts), and the LUX fonts do ship — the real gap is that the body font (Mulish) is declared but never loaded.
+
 ---
 
 ## Mission — a PLAN, not the work

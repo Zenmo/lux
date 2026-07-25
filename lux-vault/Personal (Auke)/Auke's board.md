@@ -6,6 +6,8 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
+- [ ] **A-20 · Two letters and a go: the visual-redesign plan is ready** — [[Plan - visual redesign of the five screens]] (Prompt 3's deliverable, measured baseline included). Read its §1–§4 (~20–30 min) and type three answers in the note: **F** (fonts — recommended F1: keep the LUX set and actually load the body font, which today silently falls back to Segoe UI) · **R** (reference — recommended R2: specs + re-clone on demand; R3 adds ~45 min of your screenshots on machine 2, upgrades the taste pass, blocks nothing) · **go** on the unit list. After that nobody asks you anything until the closing taste pass (~30–45 min, your only other touch). Est. 9–14 h AT ≈ one focused day; the header/ControlPanel unit waits for your PR #42 regardless.
+
 - [ ] **A-19 · Decide how UI text is managed from here** — the worksheet + manual ingest is live regardless; this decides the hardening. Read [[Research - UI text management (NL-EN)]] §6 and pick letters (any combination): **B** committed generator + validating importer + CI drift guard · **C** key-display mode on the language switch + self-annotating screenshot pass (your "picture of the screen", the cheap way) · **D** move the **≥ 345** measured hardcoded strings into the table so EN mode stops being chrome-only · **E** stable codes for server-sent vocabulary — an API-shape talk with Erik (issue #2), includes defusing `App.svelte:741` comparing against the literal string `'Huidige situatie'`. *Recommended: B + C as next small units, D as its own reviewable unit after PR #42 merges, E to Erik Monday. TMS and Kotlin/KMP string ownership: no.* Type after **Answer:** at the bottom of the note, or move this card. Nothing is built until you pick.
 
 ## Do

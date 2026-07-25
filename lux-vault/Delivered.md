@@ -23,6 +23,7 @@
 | Machine-2 install guide | `C:\dev\lux2\lux-vault\Machine 2 setup.md` | [[Machine 2 setup]] — click-by-click for a fresh Windows machine: winget lines, GitHub + Claude logins, clone, the gitignored survey fixture (sha256-checked), backend/frontend verification, Obsidian vault, optional AnyLogic. |
 | UI term worksheet (NL-EN) | `C:\dev\lux2\lux-vault\Plans\Worksheet - UI terms NL-EN.md` | [[Worksheet - UI terms NL-EN]] — all 238 rows from PR #42 (`labels.ts` @ `53a4278`), editable by typing over a cell; ingest workflow + frozen-Dutch rule at the top. Master stays `C:\dev\lux2\frontend\src\lib\i18n\labels.ts`. |
 | UI text management research | `C:\dev\lux2\lux-vault\Plans\Research - UI text management (NL-EN).md` | [[Research - UI text management (NL-EN)]] — industry practice (translator context, formats, client-vs-server, Kotlin/KMP verdict), the measured ≥345-string gap, options A–E for card A-19. |
+| Visual-redesign plan (Prompt 3 deliverable) | `C:\dev\lux2\lux-vault\Plans\Plan - visual redesign of the five screens.md` | Measured baseline on `317c645` (104 hex / 49 inline styles / Mulish body font never loads), font letter F, reference letter R, units E0–E8 with per-unit gates, AT 9–14 h est. Waiting on card A-20. |
 
 ## Neighbours (not part of this repo)
 
