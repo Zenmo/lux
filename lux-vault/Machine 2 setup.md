@@ -72,7 +72,14 @@ That is all the typing there is — the session then has the fixture command, th
 
 So the realistic split: the session reports what is missing, you run the handful of winget lines and the GitHub login, and it does clone + fixture + build + verification. Steps 1a–7 below are the manual fallback for when you would rather not have a session drive it.
 
-*Unverified on the laptop — written from machine 1. If the session reports something different from what stands here, believe the session.*
+*Written from machine 1. If the session reports something different from what stands here, believe the session.*
+
+> **Run on the laptop, 25 July evening — and the headline is that steps 1b and 5 were not needed at all.**
+> The laptop already had OpenJDK **25.0.3** (`C:\Program Files\Microsoft\jdk-25.0.3.9-hotspot`, on the machine PATH with `JAVA_HOME` set), GitHub CLI **2.96.0**, Node v24.18.0, npm 11.16.0, the repo, and the survey fixture byte-exact. **Nothing was installed; no machine setting was changed.**
+>
+> **The one trap worth knowing**: a Claude Code session started *before* a winget install keeps the old environment, so its shells report `java`/`gh` as `MISSING` while a fresh terminal finds them. The inventory in step 1a is then wrong about the machine and right about the session. Check `C:\Program Files\Microsoft\` and `C:\Program Files\GitHub CLI\` on disk before believing a `MISSING` row, and **restart Claude Code rather than installing anything twice**.
+>
+> Measured after that: `:merged:classes` **BUILD SUCCESSFUL in 19 s** · engine ready in **13,314 ms**, **225 active GCs**, balance **−7.28e-11 MWh** · UI on 5175, **0 console errors**, KPIs agreeing with the engine to the digit. Step 6's machine-1 figures (223 GCs, 1.46e-11) therefore do **not** reproduce exactly — 28 PRs landed in between, so the difference is expected but **unexplained, not investigated**. Still open on the laptop: `gh auth login` and the step-2 execution policy (card **A-22**).
 
 ---
 
