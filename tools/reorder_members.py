@@ -166,13 +166,23 @@ def split_members(body, mbody, type_name):
         if mbody[i] == ";":
             i += 1
             continue
-        # comments / annotations belong to what follows: just advance over them
-        if mbody[i:i + 2] in ("//", "/*"):
-            if mbody[i:i + 2] == "//":
+        # Comments / annotations belong to what follows: just advance over them.
+        #
+        # Test `body`, NOT `mbody`: mask() blanks every comment to spaces (keeping newlines), so
+        # mbody can never contain "//" or "/*" here - this branch was dead. The damage was not a
+        # missed comment but a missed MODIFIER: with the branch dead, `decl_start` landed inside
+        # the blanked comment, the modifier scan below matched no \w, and so every member preceded
+        # by a comment was recorded as package-private and non-static.
+        # Measured before this fix (sha bd0f63a): the 4 interfaces I_ChargingRequest,
+        # I_EnergyManagement, I_HeatingAsset and I_ProfileAsset refused with a spurious
+        # "overload group '?' spans visibilities (M3)" - their commented `public` methods ranked 5
+        # (package) while their uncommented ones ranked 3 (public).
+        if body[i:i + 2] in ("//", "/*"):
+            if body[i:i + 2] == "//":
                 while i < n and body[i] != "\n":
                     i += 1
             else:
-                j = mbody.find("*/", i)
+                j = body.find("*/", i)
                 i = n if j < 0 else j + 2
             continue
         if body[i] == "@":
@@ -301,7 +311,18 @@ def _decl_end(body, m, j, n, type_name):
         elif pd == 0 and ad == 0 and ch == "=" and first_paren is None:
             return _stmt_end(m, i, n), "field", _field_names(m, j, i)
         elif pd == 0 and ad == 0 and ch == ";":
-            return i + 1, ("method" if first_paren is not None else "field"), _field_names(m, j, i)
+            if first_paren is not None:
+                # A `;`-terminated declaration with a parameter list is an abstract / interface
+                # method. Its name is the identifier immediately before the first `(` - the same
+                # rule the `{`-bodied branch below uses. _field_names() cannot serve here: it looks
+                # for a word followed by `=`, `;` or `,`, so `double getLeaveTime_h()` yields
+                # nothing ("?") and a signature that happens to contain a comma yields a PARAMETER
+                # name instead (measured: `powerFraction_fr`, `forecastStartTime_h`). Both are
+                # wrong in the same way - overload grouping keys on this name, so every abstract
+                # method collapsed into one group called "?".
+                nm = re.search(r"(\w+)\s*\($", m[j:first_paren + 1])
+                return i + 1, "method", (nm.group(1) if nm else "?")
+            return i + 1, "field", _field_names(m, j, i)
         elif pd == 0 and ad == 0 and ch == "{":
             nm = re.search(r"(\w+)\s*\($", m[j:first_paren + 1]) if first_paren else None
             name = nm.group(1) if nm else "?"
@@ -391,6 +412,85 @@ def leading_blank_lines(text):
     return 0 if not m else m.group(1).count("\n")
 
 
+# ------------------------------------------------------------------------------- self-test
+
+# Every case below is a red-check: each one FAILS on the tool as it stood before the wave-2 fix,
+# so the suite cannot pass by accident. Run: python tools/reorder_members.py --self-test
+_T_INTERFACE = '''package p;
+
+public interface I_Sample {
+
+  // a leading comment must not hide the modifiers of what follows
+  public double getVehicleChargingCapacity_kW();
+
+  public double getCurrentSOC_kWh();
+
+  // a signature containing a comma must not yield a PARAMETER name
+  public J_FlowPacket f_updateAllFlows(double powerFraction_fr, J_TimeVariables timeVariables);
+}
+'''
+
+_T_STATIC = '''package p;
+
+public class Sample {
+
+  // a comment above a static field must not make it look like an instance field
+  public static final double EPS = 1e-9;
+
+  private double rate_r = 0.25;
+}
+'''
+
+
+def _members_of(src):
+    m = mask(src)
+    o, c = top_level_body(src, m)
+    nm = re.search(r"\b(?:class|interface|record)\s+(\w+)", m[:o])
+    return split_members(src[o + 1:c], m[o + 1:c], nm.group(1) if nm else "Sample")
+
+
+def _self_test():
+    failures = []
+
+    def check(label, got, want):
+        ok = got == want
+        print("  %-62s %s" % (label, "ok" if ok else "FAIL got=%r want=%r" % (got, want)))
+        if not ok:
+            failures.append(label)
+
+    print("interface: a leading comment must not swallow the modifiers")
+    mem = [x for x in _members_of(_T_INTERFACE) if x.kind != "tail"]
+    check("3 members found", len(mem), 3)
+    check("commented method is public, not package", mem[0].visibility, "public")
+    check("uncommented method is public", mem[1].visibility, "public")
+    check("commented method with comma-signature is public", mem[2].visibility, "public")
+
+    print("interface: `;`-terminated methods carry their own name, not '?'")
+    check("name of member 1", mem[0].name, "getVehicleChargingCapacity_kW")
+    check("name of member 2", mem[1].name, "getCurrentSOC_kWh")
+    check("comma-signature yields the METHOD name, not a parameter", mem[2].name, "f_updateAllFlows")
+
+    print("interface: distinct names must not collapse into one overload group")
+    check("distinct method names", len({x.name for x in mem}), 3)
+    _new, note = reorder_source(_T_INTERFACE, "I_Sample.java")
+    check("no spurious M3 refusal", "M3" in note, False)
+
+    print("class: a comment above a static field must not hide `static`")
+    cm = [x for x in _members_of(_T_STATIC) if x.kind != "tail"]
+    check("commented field is static", cm[0].static, True)
+    check("uncommented field is not static", cm[1].static, False)
+
+    print("every member's text still concatenates back to the original body")
+    for label, src in (("interface", _T_INTERFACE), ("class", _T_STATIC)):
+        m = mask(src)
+        o, c = top_level_body(src, m)
+        check("%s round-trips" % label,
+              "".join(x.text for x in _members_of(src)), src[o + 1:c])
+
+    print("\n%d checks failed" % len(failures))
+    return 1 if failures else 0
+
+
 # ------------------------------------------------------------------------------------ cli
 
 def expand(args):
@@ -408,10 +508,15 @@ def expand(args):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("files", nargs="+", help="java files, or @listfile")
+    p.add_argument("files", nargs="*", help="java files, or @listfile")
     p.add_argument("--apply", action="store_true")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--self-test", action="store_true", help="red-check, from the tool itself")
     a = p.parse_args(argv)
+    if a.self_test:
+        return _self_test()
+    if not a.files:
+        p.error("give files, or --self-test")
     if not (a.apply or a.dry_run):
         p.error("pass --apply or --dry-run")
 
