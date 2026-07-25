@@ -26,20 +26,28 @@ public class J_LoadDurationCurves implements Serializable {
   // area.v_dataNetbelastingDuurkrommeYearVorige_kW = new
   // DataSet(roundToInt(365*24/energyModel.p_timeStep_h));
 
-  public DataSet
-      ds_loadDurationCurveSummer_kW; // = new DataSet(roundToInt(7*24/energyModel.p_timeStep_h));
-  public DataSet
-      ds_loadDurationCurveWinter_kW; // = new DataSet(roundToInt(7*24/energyModel.p_timeStep_h));
-  public DataSet
-      ds_loadDurationCurveDaytime_kW; // = new
-                                      // DataSet(roundToInt((energyModel.p_runEndTime_h-energyModel.p_runStartTime_h)/2/energyModel.p_timeStep_h));
-  public DataSet
-      ds_loadDurationCurveNighttime_kW; // = new
-                                        // DataSet(roundToInt((energyModel.p_runEndTime_h-energyModel.p_runStartTime_h)/2/energyModel.p_timeStep_h));
-  public DataSet ds_loadDurationCurveWeekday_kW; // = new DataSet(roundToInt(arraySize/7.0*5)+100);
-  public DataSet ds_loadDurationCurveWeekend_kW; // = new DataSet(roundToInt(arraySize/7.0*2)+100);
+  public DataSet ds_loadDurationCurveSummer_kW;
+  // = new DataSet(roundToInt(7*24/energyModel.p_timeStep_h));
+  public DataSet ds_loadDurationCurveWinter_kW;
+  // = new DataSet(roundToInt(7*24/energyModel.p_timeStep_h));
+  public DataSet ds_loadDurationCurveDaytime_kW;
+  // = new
+  // DataSet(roundToInt((energyModel.p_runEndTime_h-energyModel.p_runStartTime_h)/2/energyModel.p_timeStep_h));
+  public DataSet ds_loadDurationCurveNighttime_kW;
+  // = new
+  // DataSet(roundToInt((energyModel.p_runEndTime_h-energyModel.p_runStartTime_h)/2/energyModel.p_timeStep_h));
+  public DataSet ds_loadDurationCurveWeekday_kW;
+  // = new DataSet(roundToInt(arraySize/7.0*5)+100);
+  public DataSet ds_loadDurationCurveWeekend_kW;
+  // = new DataSet(roundToInt(arraySize/7.0*2)+100);
 
   public DataSet ds_previousLoadDurationCurveTotal_kW;
+
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
 
   /** Default constructor */
   public J_LoadDurationCurves() {}
@@ -221,10 +229,4 @@ public class J_LoadDurationCurves implements Serializable {
   public String toString() {
     return super.toString();
   }
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 }

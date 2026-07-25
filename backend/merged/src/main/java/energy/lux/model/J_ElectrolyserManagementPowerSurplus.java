@@ -21,8 +21,8 @@ public class J_ElectrolyserManagementPowerSurplus implements I_ElectrolyserManag
   private List<Double> forecastTargetPowerFlows_kW = new ArrayList<>();
   private DataSet lastWeekTargetPowerFlows_kW = new DataSet(672);
 
-  private boolean b_forecast_lastWeekBased =
-      false; // EMS functionality option: Determine forcast based on last weeks power.
+  private boolean b_forecast_lastWeekBased = false;
+  // EMS functionality option: Determine forcast based on last weeks power.
 
   // Storing
   private List<Double> storedForecastRES_kW = new ArrayList<>();
@@ -122,6 +122,87 @@ public class J_ElectrolyserManagementPowerSurplus implements I_ElectrolyserManag
         timeVariables);
   }
 
+  public void setTarget(Agent target) {
+    this.target = target;
+  }
+
+  public double getTargetTotalInstalledPVPower_kW() {
+    if (this.target == null) {
+      return 0;
+    } else if (this.target == this.gc) {
+      return gc.v_liveAssetsMetaData.totalInstalledPVPower_kW;
+    } else if (this.target instanceof GridNode targetGN) {
+      return targetGN.v_totalInstalledPVPower_kW;
+    } else if (this.target instanceof EnergyCoop targetCoop) {
+      return targetCoop.v_liveAssetsMetaData.totalInstalledPVPower_kW;
+    } else {
+      throw new RuntimeException(
+          "Target found for J_ElectrolyserManagementPowerSurplus that is not supported ( "
+              + this.target
+              + " )!");
+    }
+  }
+
+  public double getTargetTotalInstalledWindPower_kW() {
+    if (this.target == null) {
+      return 0;
+    } else if (this.target == this.gc) {
+      return gc.v_liveAssetsMetaData.totalInstalledWindPower_kW;
+    } else if (this.target instanceof GridNode targetGN) {
+      return targetGN.v_totalInstalledWindPower_kW;
+    } else if (this.target instanceof EnergyCoop targetCoop) {
+      return targetCoop.v_liveAssetsMetaData.totalInstalledWindPower_kW;
+    } else {
+      throw new RuntimeException(
+          "Target found for J_ElectrolyserManagementPowerSurplus that is not supported ( "
+              + this.target
+              + " )!");
+    }
+  }
+
+  public double getTargetCurrentPowerFlow_kW() {
+    if (this.target == null) {
+      return 0;
+    } else if (this.target == this.gc) {
+      return gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
+    } else if (this.target instanceof GridNode targetGN) {
+      return targetGN.v_currentLoad_kW;
+    } else if (this.target instanceof EnergyCoop targetCoop) {
+      return targetCoop.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
+    } else {
+      throw new RuntimeException(
+          "Target found for J_ElectrolyserManagementPowerSurplus that is not supported ( "
+              + this.target
+              + " )!");
+    }
+  }
+
+  public void restoreStates() {
+    this.forecastRES_kW = storedForecastRES_kW;
+    this.forecastTargetPowerFlows_kW = this.storedForecastTargetPowerFlows_kW;
+    this.lastWeekTargetPowerFlows_kW = this.storedLastWeekTargetPowerFlows_kW;
+  }
+
+  @Override
+  public String toString() {
+    return "J_ElectrolyserManagementPowerSurplus: \n"
+        + "Target: "
+        + this.target
+        + "\n"
+        + "b_forecast_lastWeekBased: "
+        + this.b_forecast_lastWeekBased;
+  }
+
+  //// Store and reset states
+  public void storeStatesAndReset() {
+    this.storedForecastRES_kW = this.forecastRES_kW;
+    this.storedForecastTargetPowerFlows_kW = this.forecastTargetPowerFlows_kW;
+    this.storedLastWeekTargetPowerFlows_kW = this.lastWeekTargetPowerFlows_kW;
+    this.forecastRES_kW = new ArrayList<>();
+    this.forecastTargetPowerFlows_kW = new ArrayList<>();
+    this.lastWeekTargetPowerFlows_kW = new DataSet(672);
+  }
+
   private void electrolyserStateControl_Surplus(
       J_EAConversionElectrolyser electrolyserAsset,
       double currentTargetPowerFlow_kW,
@@ -216,7 +297,7 @@ public class J_ElectrolyserManagementPowerSurplus implements I_ElectrolyserManag
     // Set state based on current state and forecast.
     switch (electrolyserAsset.getState()) {
       case SHUTDOWN: // Not ready to be powerd up and complete shut down (when broken, maintenance,
-                     // etc.)
+        // etc.)
         break;
       case STANDBY: // Ready to be powered on, but no electricity consumption.
         // Check if electrolyser will be able to be functional at least two time steps when powering
@@ -239,7 +320,7 @@ public class J_ElectrolyserManagementPowerSurplus implements I_ElectrolyserManag
         }
         break;
       case IDLE: // Ready to start producing hydrogen, heated up, so consuming electricity, but not
-                 // producing hydrogen yet.
+        // producing hydrogen yet.
         if (currentTargetPowerFlow_kW < 0) {
           electrolyserAsset.setElectrolyserState(OL_ElectrolyserState.FUNCTIONAL);
         } else {
@@ -257,7 +338,7 @@ public class J_ElectrolyserManagementPowerSurplus implements I_ElectrolyserManag
         }
         break;
       case FUNCTIONAL: // Producing hydrogen at minimum possible amount (to make sure system is
-                       // working correctly, no leaks).
+        // working correctly, no leaks).
         if (currentTargetPowerFlow_kW < 0) {
           electrolyserAsset.setElectrolyserState(OL_ElectrolyserState.FULLCAPACITY);
         } else {
@@ -272,86 +353,5 @@ public class J_ElectrolyserManagementPowerSurplus implements I_ElectrolyserManag
         }
         break;
     }
-  }
-
-  public void setTarget(Agent target) {
-    this.target = target;
-  }
-
-  public double getTargetTotalInstalledPVPower_kW() {
-    if (this.target == null) {
-      return 0;
-    } else if (this.target == this.gc) {
-      return gc.v_liveAssetsMetaData.totalInstalledPVPower_kW;
-    } else if (this.target instanceof GridNode targetGN) {
-      return targetGN.v_totalInstalledPVPower_kW;
-    } else if (this.target instanceof EnergyCoop targetCoop) {
-      return targetCoop.v_liveAssetsMetaData.totalInstalledPVPower_kW;
-    } else {
-      throw new RuntimeException(
-          "Target found for J_ElectrolyserManagementPowerSurplus that is not supported ( "
-              + this.target
-              + " )!");
-    }
-  }
-
-  public double getTargetTotalInstalledWindPower_kW() {
-    if (this.target == null) {
-      return 0;
-    } else if (this.target == this.gc) {
-      return gc.v_liveAssetsMetaData.totalInstalledWindPower_kW;
-    } else if (this.target instanceof GridNode targetGN) {
-      return targetGN.v_totalInstalledWindPower_kW;
-    } else if (this.target instanceof EnergyCoop targetCoop) {
-      return targetCoop.v_liveAssetsMetaData.totalInstalledWindPower_kW;
-    } else {
-      throw new RuntimeException(
-          "Target found for J_ElectrolyserManagementPowerSurplus that is not supported ( "
-              + this.target
-              + " )!");
-    }
-  }
-
-  public double getTargetCurrentPowerFlow_kW() {
-    if (this.target == null) {
-      return 0;
-    } else if (this.target == this.gc) {
-      return gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
-    } else if (this.target instanceof GridNode targetGN) {
-      return targetGN.v_currentLoad_kW;
-    } else if (this.target instanceof EnergyCoop targetCoop) {
-      return targetCoop.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
-    } else {
-      throw new RuntimeException(
-          "Target found for J_ElectrolyserManagementPowerSurplus that is not supported ( "
-              + this.target
-              + " )!");
-    }
-  }
-
-  //// Store and reset states
-  public void storeStatesAndReset() {
-    this.storedForecastRES_kW = this.forecastRES_kW;
-    this.storedForecastTargetPowerFlows_kW = this.forecastTargetPowerFlows_kW;
-    this.storedLastWeekTargetPowerFlows_kW = this.lastWeekTargetPowerFlows_kW;
-    this.forecastRES_kW = new ArrayList<>();
-    this.forecastTargetPowerFlows_kW = new ArrayList<>();
-    this.lastWeekTargetPowerFlows_kW = new DataSet(672);
-  }
-
-  public void restoreStates() {
-    this.forecastRES_kW = storedForecastRES_kW;
-    this.forecastTargetPowerFlows_kW = this.storedForecastTargetPowerFlows_kW;
-    this.lastWeekTargetPowerFlows_kW = this.storedLastWeekTargetPowerFlows_kW;
-  }
-
-  @Override
-  public String toString() {
-    return "J_ElectrolyserManagementPowerSurplus: \n"
-        + "Target: "
-        + this.target
-        + "\n"
-        + "b_forecast_lastWeekBased: "
-        + this.b_forecast_lastWeekBased;
   }
 }

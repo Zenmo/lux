@@ -61,43 +61,6 @@ public class J_ChargePoint implements I_ChargePointRegistration {
     this.addSocketRestrictions(socketCapacitiesList_kW);
   }
 
-  // Charge chargingRequest trough socket
-  public void charge(
-      I_ChargingRequest chargingRequest,
-      double charge_kW,
-      J_TimeVariables timeVariables,
-      GridConnection parentGC) { // GC is TEMPORARY FIX
-    if (charge_kW < 0 && !this.V2GCapable) {
-      throw new RuntimeException("Trying to do V2G trough a ChargePoint that is not V2GCapable");
-    }
-    double powerFraction_fr =
-        DoubleCompare.equalsZero(chargingRequest.getVehicleChargingCapacity_kW())
-            ? 0.0
-            : charge_kW / chargingRequest.getVehicleChargingCapacity_kW();
-    J_FlowPacket flowPacket = chargingRequest.f_updateAllFlows(powerFraction_fr, timeVariables);
-    parentGC.f_addFlows(flowPacket, (J_EA) chargingRequest);
-  }
-
-  protected void
-      performCheck() { // This call will check if all chargingrequest have been charged in a
-                       // timestep.
-    boolean check = true;
-    if (!check) {
-      throw new RuntimeException("Not all active charging requests where charged.");
-    }
-  }
-
-  // Functions used by trip/charging session managers to (de)register at the J_ChargePoint
-  public void registerChargingRequest(I_ChargingRequest chargingRequest) {
-    // TODO: (Longterm) Make this more complex when we need to take socket restrictions into
-    // account.
-    if (!isRegistered(chargingRequest)) {
-      this.currentActiveChargingRequests.add(chargingRequest);
-    } else {
-      traceln("Trying to register a chargingrequest that is already registered!");
-    }
-  }
-
   public void deregisterChargingRequest(I_ChargingRequest chargingRequest) {
     if (isRegistered(chargingRequest)) {
       this.currentActiveChargingRequests.remove(chargingRequest);
@@ -153,27 +116,6 @@ public class J_ChargePoint implements I_ChargePointRegistration {
     this.socketCapacitiesList_kW = socketCapacitiesList_kW;
   }
 
-  private double getSocketChargingCapacity_kW(I_ChargingRequest chargingRequest) {
-    if (hasSocketRestrictions) {
-      if (socketCapacitiesList_kW == null) {
-        return maxChargeCapacityPerSocket_kW;
-      } else {
-        return this.socketCapacitiesList_kW.get(getSocketIndexNb(chargingRequest));
-      }
-    } else {
-      return chargingRequest.getVehicleChargingCapacity_kW();
-    }
-  }
-
-  private int getSocketIndexNb(I_ChargingRequest chargingRequest) {
-    return this.currentActiveChargingRequests.indexOf(chargingRequest);
-  }
-
-  // V1G and V2G capabilities setters/getters
-  public void setV1GCapability(boolean V1GCapable) {
-    this.V1GCapable = V1GCapable;
-  }
-
   public void setV2GCapability(boolean V2GCapable) {
     this.V2GCapable = V2GCapable;
   }
@@ -217,5 +159,63 @@ public class J_ChargePoint implements I_ChargePointRegistration {
         + this.maxChargeCapacityPerSocket_kW
         + ", currentNrOfChargeRequests: "
         + this.currentActiveChargingRequests.size();
+  }
+
+  protected void
+      performCheck() { // This call will check if all chargingrequest have been charged in a
+    // timestep.
+    boolean check = true;
+    if (!check) {
+      throw new RuntimeException("Not all active charging requests where charged.");
+    }
+  }
+
+  // Charge chargingRequest trough socket
+  public void charge(
+      I_ChargingRequest chargingRequest,
+      double charge_kW,
+      J_TimeVariables timeVariables,
+      GridConnection parentGC) { // GC is TEMPORARY FIX
+    if (charge_kW < 0 && !this.V2GCapable) {
+      throw new RuntimeException("Trying to do V2G trough a ChargePoint that is not V2GCapable");
+    }
+    double powerFraction_fr =
+        DoubleCompare.equalsZero(chargingRequest.getVehicleChargingCapacity_kW())
+            ? 0.0
+            : charge_kW / chargingRequest.getVehicleChargingCapacity_kW();
+    J_FlowPacket flowPacket = chargingRequest.f_updateAllFlows(powerFraction_fr, timeVariables);
+    parentGC.f_addFlows(flowPacket, (J_EA) chargingRequest);
+  }
+
+  // Functions used by trip/charging session managers to (de)register at the J_ChargePoint
+  public void registerChargingRequest(I_ChargingRequest chargingRequest) {
+    // TODO: (Longterm) Make this more complex when we need to take socket restrictions into
+    // account.
+    if (!isRegistered(chargingRequest)) {
+      this.currentActiveChargingRequests.add(chargingRequest);
+    } else {
+      traceln("Trying to register a chargingrequest that is already registered!");
+    }
+  }
+
+  // V1G and V2G capabilities setters/getters
+  public void setV1GCapability(boolean V1GCapable) {
+    this.V1GCapable = V1GCapable;
+  }
+
+  private double getSocketChargingCapacity_kW(I_ChargingRequest chargingRequest) {
+    if (hasSocketRestrictions) {
+      if (socketCapacitiesList_kW == null) {
+        return maxChargeCapacityPerSocket_kW;
+      } else {
+        return this.socketCapacitiesList_kW.get(getSocketIndexNb(chargingRequest));
+      }
+    } else {
+      return chargingRequest.getVehicleChargingCapacity_kW();
+    }
+  }
+
+  private int getSocketIndexNb(I_ChargingRequest chargingRequest) {
+    return this.currentActiveChargingRequests.indexOf(chargingRequest);
   }
 }

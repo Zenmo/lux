@@ -25,12 +25,18 @@ public class J_BatteryManagementPeakShavingForecast implements I_BatteryManageme
   private Agent target = parentGC;
   private OL_ResultScope targetType = OL_ResultScope.GRIDCONNECTION;
   List<GridConnection> c_targetGridConnections = new ArrayList<GridConnection>();
-  Map<String, I_HeatingAsset> heatingAssets =
-      new HashMap<>(); // Maps GridConnectionID to heatingAsset
+  Map<String, I_HeatingAsset> heatingAssets = new HashMap<>();
+  // Maps GridConnectionID to heatingAsset
   private J_TimeParameters timeParameters;
 
   // Stored
   private double[] storedBatteryChargingSchedule_kW;
+
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
 
   public J_BatteryManagementPeakShavingForecast() {}
 
@@ -84,6 +90,47 @@ public class J_BatteryManagementPeakShavingForecast implements I_BatteryManageme
     }
   }
 
+  public void setTarget(Agent agent) {
+    if (agent == null) {
+      target = null;
+      this.targetType = null;
+    } else if (agent == this.parentGC) {
+      target = agent;
+      this.targetType = OL_ResultScope.GRIDCONNECTION;
+      c_targetGridConnections = new ArrayList<GridConnection>();
+      c_targetGridConnections.add((GridConnection) target);
+    } else if (agent instanceof GridNode) {
+      target = agent;
+      this.targetType = OL_ResultScope.GRIDNODE;
+      c_targetGridConnections =
+          new ArrayList<GridConnection>(
+              ((GridNode) target).f_getAllLowerLVLConnectedGridConnections());
+    } else if (agent instanceof EnergyCoop) {
+      target = agent;
+      this.targetType = OL_ResultScope.ENERGYCOOP;
+      c_targetGridConnections =
+          new ArrayList<GridConnection>(((EnergyCoop) target).f_getAllChildMemberGridConnections());
+    } else {
+      throw new RuntimeException(
+          "Not able to set " + agent + " as a target for J_BatteryPeakShaving");
+    }
+    this.initializeAssets();
+  }
+
+  public void restoreStates() {
+    this.batteryChargingSchedule_kW = this.storedBatteryChargingSchedule_kW;
+  }
+
+  @Override
+  public String toString() {
+    return "parentGC: "
+        + parentGC
+        + ", target: "
+        + target
+        + ", c_targetGridConnections: "
+        + c_targetGridConnections;
+  }
+
   /*
    * This method creates a 24 hour electricity load forecast based on all fixed profiles, including possible heating demand
    */
@@ -96,7 +143,7 @@ public class J_BatteryManagementPeakShavingForecast implements I_BatteryManageme
     List<J_EAProfile> electricityProfiles = new ArrayList<>();
     Map<String, List<J_EAProfile>> heatProfiles =
         new HashMap<>(); // Key = GC ID. Because the heating asset is relevant this is stored
-                         // seperately for each GC
+    // seperately for each GC
 
     for (GridConnection gc : c_targetGridConnections) {
       electricityProfiles.addAll(
@@ -156,6 +203,17 @@ public class J_BatteryManagementPeakShavingForecast implements I_BatteryManageme
     return nettoBalanceTotal_kW;
   }
 
+  // Get parentagent
+  public Agent getParentAgent() {
+    return this.parentGC;
+  }
+
+  // Store and reset states
+  public void storeStatesAndReset() {
+    this.storedBatteryChargingSchedule_kW = batteryChargingSchedule_kW;
+    this.batteryChargingSchedule_kW = new double[batteryChargingSchedule_kW.length];
+  }
+
   private double[] calculateBatteryChargingSchedule(J_TimeVariables timeVariables) {
 
     double[] nettoBalanceTotal_kW = getNettoBalanceForecast_kW(timeVariables);
@@ -199,62 +257,4 @@ public class J_BatteryManagementPeakShavingForecast implements I_BatteryManageme
 
     return newBatteryChargingSchedule_kW;
   }
-
-  public void setTarget(Agent agent) {
-    if (agent == null) {
-      target = null;
-      this.targetType = null;
-    } else if (agent == this.parentGC) {
-      target = agent;
-      this.targetType = OL_ResultScope.GRIDCONNECTION;
-      c_targetGridConnections = new ArrayList<GridConnection>();
-      c_targetGridConnections.add((GridConnection) target);
-    } else if (agent instanceof GridNode) {
-      target = agent;
-      this.targetType = OL_ResultScope.GRIDNODE;
-      c_targetGridConnections =
-          new ArrayList<GridConnection>(
-              ((GridNode) target).f_getAllLowerLVLConnectedGridConnections());
-    } else if (agent instanceof EnergyCoop) {
-      target = agent;
-      this.targetType = OL_ResultScope.ENERGYCOOP;
-      c_targetGridConnections =
-          new ArrayList<GridConnection>(((EnergyCoop) target).f_getAllChildMemberGridConnections());
-    } else {
-      throw new RuntimeException(
-          "Not able to set " + agent + " as a target for J_BatteryPeakShaving");
-    }
-    this.initializeAssets();
-  }
-
-  // Get parentagent
-  public Agent getParentAgent() {
-    return this.parentGC;
-  }
-
-  // Store and reset states
-  public void storeStatesAndReset() {
-    this.storedBatteryChargingSchedule_kW = batteryChargingSchedule_kW;
-    this.batteryChargingSchedule_kW = new double[batteryChargingSchedule_kW.length];
-  }
-
-  public void restoreStates() {
-    this.batteryChargingSchedule_kW = this.storedBatteryChargingSchedule_kW;
-  }
-
-  @Override
-  public String toString() {
-    return "parentGC: "
-        + parentGC
-        + ", target: "
-        + target
-        + ", c_targetGridConnections: "
-        + c_targetGridConnections;
-  }
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 }

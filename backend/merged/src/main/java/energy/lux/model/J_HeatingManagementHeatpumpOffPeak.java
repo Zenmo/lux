@@ -44,22 +44,24 @@ public class J_HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
 
   // Temperature setpoint low pass filter
   private double filteredCurrentSetpoint_degC;
-  private double setpointFilterTimeScale_h = 2.0; // Smooth in X hours
+  private double setpointFilterTimeScale_h = 2.0;
+  // Smooth in X hours
 
   // Off peak management
-  private double preHeatDuration_hr =
-      2; // Amount of hours that the heatpump has to reach the
-         // requiredTemperatureAtStartOfReducedHeatingInterval_degC
-  private double requiredTemperatureAtStartOfReducedHeatingInterval_degC =
-      20; // Temperature setpoint in degrees Celsius that the heatpump will have in the
-          // preheatduration time
-  private double startTimeOfReducedHeatingInterval_hr = 16; // Hour of the day
-  private double endTimeOfReducedHeatingInterval_hr =
-      21; // Hour of the day -> CAN NOT BE THE SAME AS THE START TIME
+  private double preHeatDuration_hr = 2;
+  // Amount of hours that the heatpump has to reach the
+  // requiredTemperatureAtStartOfReducedHeatingInterval_degC
+  private double requiredTemperatureAtStartOfReducedHeatingInterval_degC = 20;
+  // Temperature setpoint in degrees Celsius that the heatpump will have in the
+  // preheatduration time
+  private double startTimeOfReducedHeatingInterval_hr = 16;
+  // Hour of the day
+  private double endTimeOfReducedHeatingInterval_hr = 21;
+  // Hour of the day -> CAN NOT BE THE SAME AS THE START TIME
   private double reducedHeatingIntervalLength_hr =
       (endTimeOfReducedHeatingInterval_hr - startTimeOfReducedHeatingInterval_hr + 24) % 24;
-  private double avgTemp24h_degC =
-      10; // 10 degrees is a 'safe' starting point, will not trigger no-heating-day.
+  private double avgTemp24h_degC = 10;
+  // 10 degrees is a 'safe' starting point, will not trigger no-heating-day.
 
   // Stored
   private double storedI_state_hDegC;
@@ -116,7 +118,7 @@ public class J_HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
               hotWaterDemand_kW,
               timeVariables,
               gc); // This function updates the buffer and curtails PT if needed -> current
-                   // balanceflow is updated accordingly.
+      // balanceflow is updated accordingly.
       currentHeatDemand_kW += remainingHotWaterDemand_kW;
     } else if (this.hasHotWaterBuffer) {
       double heatDemandFromHeatingAssetForHotWater_kW =
@@ -143,7 +145,7 @@ public class J_HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
     if (this.avgTemp24h_degC
         > J_HeatingFunctionLibrary
             .heatingDaysAvgTempTreshold_degC) { // If avg temperature is high enough, keep setpoint
-                                                // at nighttime setpoint.
+      // at nighttime setpoint.
       currentSetpoint_degC = heatingPreferences.getNightTimeSetPoint_degC();
       double buildingTemp_degC = building.getCurrentTemperature();
       if (this.AC != null
@@ -167,17 +169,17 @@ public class J_HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
       // interval settings
       currentSetpoint_degC = heatingPreferences.getDayTimeSetPoint_degC();
       if (timeIsInPreheatInterval) { // During preheat interval, raise the setpoint temperature step
-                                     // by step, to prevent overreaction by the controller
+        // by step, to prevent overreaction by the controller
         currentSetpoint_degC = this.requiredTemperatureAtStartOfReducedHeatingInterval_degC;
       } else if (timeIsInReducedHeatingInterval) {
         currentSetpoint_degC =
             heatingPreferences
                 .getMinComfortTemperature_degC(); // -> prevents fast response during interval if
-                                                  // min comfort is breached
+        // min comfort is breached
         if (startTimeOfReducedHeatingInterval_hr == timeOfDay_h) {
           I_state_hDegC =
               0; // Reset I state at the start of no heating interval to reset the controller, so no
-                 // heating power at all.
+          // heating power at all.
           this.filteredCurrentSetpoint_degC = heatingPreferences.getMinComfortTemperature_degC();
         }
       } else if (timeOfDay_h < heatingPreferences.getStartOfDayTime_h()
@@ -209,7 +211,7 @@ public class J_HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
                 + deltaT_degC
                     * timeParameters
                         .getTimeStep_h()); // max(0,...) to prevent buildup of negative integrator
-                                           // during warm periods.
+    // during warm periods.
     double buildingHeatingDemand_kW =
         max(0, deltaT_degC * P_gain_kWpDegC + I_state_hDegC * I_gain_kWphDegC);
 
@@ -219,8 +221,8 @@ public class J_HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
             heatingAsset.getOutputCapacity_kW(),
             buildingHeatingDemand_kW
                 + currentHeatDemand_kW); // minimum not strictly needed as asset will limit power by
-                                         // itself. Could be used later if we notice demand is
-                                         // higher than capacity of heating asset.
+    // itself. Could be used later if we notice demand is
+    // higher than capacity of heating asset.
     gc.f_updateFlexAssetFlows(
         heatingAsset, heatingAssetPower_kW / heatingAsset.getOutputCapacity_kW(), timeVariables);
 
@@ -239,7 +241,7 @@ public class J_HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
                     + deltaT_cooling_degC
                         * timeParameters
                             .getTimeStep_h()); // max(0,...) to prevent buildup of negative
-                                               // integrator during warm periods.
+        // integrator during warm periods.
         coolingPower_kW =
             min(
                 AC.getOutputCapacity_kW(),
@@ -248,7 +250,7 @@ public class J_HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
                     (deltaT_cooling_degC * P_gain_kWpDegC * 2
                         + I_state_AC_hDegC
                             * I_gain_kWphDegC))); // max(0,...), so only cooling allowed, no
-                                                  // heating.
+        // heating.
         /*if (coolingPower_kW > 0) {
         	traceln("Airconditioner active! Cooling power: %s kW", coolingPower_kW);
         	traceln("Current building temperature: %s deg C", building.getCurrentTemperature());
@@ -262,95 +264,6 @@ public class J_HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
     double heatIntoBuilding_kW = max(0, heatingAssetPower_kW - currentHeatDemand_kW);
     gc.f_updateFlexAssetFlows(
         building, heatIntoBuilding_kW / building.getCapacityHeat_kW(), timeVariables);
-  }
-
-  private void calculatePreHeatParameters(J_TimeVariables timeVariables) {
-    double energyModel_time_h = timeVariables.getT_h();
-    double p_timestep_h = timeParameters.getTimeStep_h();
-    J_ProfilePointer ambientTemperatureProfilePointer = gc.energyModel.pp_ambientTemperature_degC;
-
-    int intervalLength_timeSteps =
-        roundToInt(this.reducedHeatingIntervalLength_hr / p_timestep_h)
-            + 1; // + 1 to account for time step delay in losses
-
-    double[] ambientTemperatureDuringInterval_degC = new double[intervalLength_timeSteps];
-
-    double nextIntervalStart_t_h =
-        energyModel_time_h
-            - ((energyModel_time_h - startTimeOfReducedHeatingInterval_hr + 24) % 24);
-    if (nextIntervalStart_t_h < energyModel_time_h) {
-      nextIntervalStart_t_h += 24.0; // move to next day if already passed
-    }
-
-    // Get the ambient temperature profile for the interval
-    for (int i = 0; i < intervalLength_timeSteps; i++) {
-      double time = nextIntervalStart_t_h + i * p_timestep_h;
-      ambientTemperatureDuringInterval_degC[i] = ambientTemperatureProfilePointer.getValue(time);
-    }
-
-    // Get the building thermal properties and convert into the same units
-    double lossFactorPerTimeStep_kWhpK = this.building.getLossFactor_WpK() / 1000.0 * p_timestep_h;
-    double buildingHeatCapacity_kWhpK = this.building.getHeatCapacity_JpK() / (3.6e6);
-
-    // Start calculation from the known comfort temperature that the building should minimally be at
-    // the end of the reduced heating interval
-    // -> what if ends in nighttime, should this be influenced? Complexer to make, as during the
-    // time the interval is within daytime it should also not breach the min comfort.
-    // -> For now, just taken the min comfort temperature.
-    double indoorTemperature_degC = this.heatingPreferences.getMinComfortTemperature_degC();
-
-    // Loop over temperature in reverse order and find the required building temperature at start of
-    // each timestep, so at the end of interval the minComfortTemperature is reached
-    for (int i = intervalLength_timeSteps - 1; i >= 0; i--) {
-
-      // Calculate how much the temperature will drop in this timestep (What about sun? -> neglect
-      // for now)
-      double deltaT_degC =
-          (indoorTemperature_degC - ambientTemperatureDuringInterval_degC[i])
-              * lossFactorPerTimeStep_kWhpK
-              / buildingHeatCapacity_kWhpK;
-      // Note: Loop is in reverse direction, so we add the deltaT instead of subtract, as we want to
-      // find the required indoor temperature at start of interval
-      indoorTemperature_degC += deltaT_degC;
-    }
-
-    // The found indoor temperature is now equal to the required indoor temperature at the start of
-    // the no/reduced heating interval.
-
-    if (indoorTemperature_degC
-        > this.heatingPreferences
-            .getMaxComfortTemperature_degC()) { // Check if max comfort temperature is not breached
-                                                // if so, limit temperature to the max comfort
-                                                // temperature
-      traceln(
-          "Warning, the building is not isolated properly for the heatpump off peak heat strategy to comply to the comfort settings without turning on the heating asset at all");
-      this.requiredTemperatureAtStartOfReducedHeatingInterval_degC =
-          this.heatingPreferences.getMaxComfortTemperature_degC();
-    } else {
-      this.requiredTemperatureAtStartOfReducedHeatingInterval_degC = indoorTemperature_degC;
-    }
-
-    // Calculate needed preheat duration ??
-    // Get temperature setpoint during interval start
-    double temperatureSetPointDuringIntervalStart = heatingPreferences.getDayTimeSetPoint_degC();
-    if (startTimeOfReducedHeatingInterval_hr < heatingPreferences.getStartOfDayTime_h()
-        || startTimeOfReducedHeatingInterval_hr >= heatingPreferences.getStartOfNightTime_h()) {
-      temperatureSetPointDuringIntervalStart = heatingPreferences.getNightTimeSetPoint_degC();
-    }
-
-    double setpointAndPreHeatDeltaT_degC =
-        this.requiredTemperatureAtStartOfReducedHeatingInterval_degC
-            - temperatureSetPointDuringIntervalStart;
-    if (setpointAndPreHeatDeltaT_degC <= 0) {
-      this.preHeatDuration_hr = 0;
-    } else {
-      double totalAdditionalEnergyNeededToReachPreheatTemperature_kWh =
-          setpointAndPreHeatDeltaT_degC * buildingHeatCapacity_kWhpK;
-      this.preHeatDuration_hr =
-          2; // Optional, can approximate this if needed, but then also have to account of
-             // fluctuations due to hot water demand, we can add a tolerance of 0.5 hr or something.
-      // For now, preheat duration of 2 hours is assumed.
-    }
   }
 
   public void setStartTimeOfReducedHeatingInterval_hr(double startTimeOfReducedHeatingInterval_hr) {
@@ -467,6 +380,21 @@ public class J_HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
     return this.heatingPreferences;
   }
 
+  public void restoreStates() {
+    this.I_state_hDegC = this.storedI_state_hDegC;
+    this.I_state_AC_hDegC = this.storedI_state_AC_hDegC;
+    this.AC_active = this.AC_active_stored;
+    this.filteredCurrentSetpoint_degC = this.storedFilteredCurrentSetpoint_degC;
+    this.requiredTemperatureAtStartOfReducedHeatingInterval_degC =
+        storedrequiredTemperatureAtStartOfReducedHeatingInterval_degC;
+    this.isInitialized = true;
+  }
+
+  @Override
+  public String toString() {
+    return super.toString();
+  }
+
   // Get parentagent
   public Agent getParentAgent() {
     return this.gc;
@@ -487,18 +415,92 @@ public class J_HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
     this.isInitialized = false;
   }
 
-  public void restoreStates() {
-    this.I_state_hDegC = this.storedI_state_hDegC;
-    this.I_state_AC_hDegC = this.storedI_state_AC_hDegC;
-    this.AC_active = this.AC_active_stored;
-    this.filteredCurrentSetpoint_degC = this.storedFilteredCurrentSetpoint_degC;
-    this.requiredTemperatureAtStartOfReducedHeatingInterval_degC =
-        storedrequiredTemperatureAtStartOfReducedHeatingInterval_degC;
-    this.isInitialized = true;
-  }
+  private void calculatePreHeatParameters(J_TimeVariables timeVariables) {
+    double energyModel_time_h = timeVariables.getT_h();
+    double p_timestep_h = timeParameters.getTimeStep_h();
+    J_ProfilePointer ambientTemperatureProfilePointer = gc.energyModel.pp_ambientTemperature_degC;
 
-  @Override
-  public String toString() {
-    return super.toString();
+    int intervalLength_timeSteps =
+        roundToInt(this.reducedHeatingIntervalLength_hr / p_timestep_h)
+            + 1; // + 1 to account for time step delay in losses
+
+    double[] ambientTemperatureDuringInterval_degC = new double[intervalLength_timeSteps];
+
+    double nextIntervalStart_t_h =
+        energyModel_time_h
+            - ((energyModel_time_h - startTimeOfReducedHeatingInterval_hr + 24) % 24);
+    if (nextIntervalStart_t_h < energyModel_time_h) {
+      nextIntervalStart_t_h += 24.0; // move to next day if already passed
+    }
+
+    // Get the ambient temperature profile for the interval
+    for (int i = 0; i < intervalLength_timeSteps; i++) {
+      double time = nextIntervalStart_t_h + i * p_timestep_h;
+      ambientTemperatureDuringInterval_degC[i] = ambientTemperatureProfilePointer.getValue(time);
+    }
+
+    // Get the building thermal properties and convert into the same units
+    double lossFactorPerTimeStep_kWhpK = this.building.getLossFactor_WpK() / 1000.0 * p_timestep_h;
+    double buildingHeatCapacity_kWhpK = this.building.getHeatCapacity_JpK() / (3.6e6);
+
+    // Start calculation from the known comfort temperature that the building should minimally be at
+    // the end of the reduced heating interval
+    // -> what if ends in nighttime, should this be influenced? Complexer to make, as during the
+    // time the interval is within daytime it should also not breach the min comfort.
+    // -> For now, just taken the min comfort temperature.
+    double indoorTemperature_degC = this.heatingPreferences.getMinComfortTemperature_degC();
+
+    // Loop over temperature in reverse order and find the required building temperature at start of
+    // each timestep, so at the end of interval the minComfortTemperature is reached
+    for (int i = intervalLength_timeSteps - 1; i >= 0; i--) {
+
+      // Calculate how much the temperature will drop in this timestep (What about sun? -> neglect
+      // for now)
+      double deltaT_degC =
+          (indoorTemperature_degC - ambientTemperatureDuringInterval_degC[i])
+              * lossFactorPerTimeStep_kWhpK
+              / buildingHeatCapacity_kWhpK;
+      // Note: Loop is in reverse direction, so we add the deltaT instead of subtract, as we want to
+      // find the required indoor temperature at start of interval
+      indoorTemperature_degC += deltaT_degC;
+    }
+
+    // The found indoor temperature is now equal to the required indoor temperature at the start of
+    // the no/reduced heating interval.
+
+    if (indoorTemperature_degC
+        > this.heatingPreferences
+            .getMaxComfortTemperature_degC()) { // Check if max comfort temperature is not breached
+      // if so, limit temperature to the max comfort
+      // temperature
+      traceln(
+          "Warning, the building is not isolated properly for the heatpump off peak heat strategy to comply to the comfort settings without turning on the heating asset at all");
+      this.requiredTemperatureAtStartOfReducedHeatingInterval_degC =
+          this.heatingPreferences.getMaxComfortTemperature_degC();
+    } else {
+      this.requiredTemperatureAtStartOfReducedHeatingInterval_degC = indoorTemperature_degC;
+    }
+
+    // Calculate needed preheat duration ??
+    // Get temperature setpoint during interval start
+    double temperatureSetPointDuringIntervalStart = heatingPreferences.getDayTimeSetPoint_degC();
+    if (startTimeOfReducedHeatingInterval_hr < heatingPreferences.getStartOfDayTime_h()
+        || startTimeOfReducedHeatingInterval_hr >= heatingPreferences.getStartOfNightTime_h()) {
+      temperatureSetPointDuringIntervalStart = heatingPreferences.getNightTimeSetPoint_degC();
+    }
+
+    double setpointAndPreHeatDeltaT_degC =
+        this.requiredTemperatureAtStartOfReducedHeatingInterval_degC
+            - temperatureSetPointDuringIntervalStart;
+    if (setpointAndPreHeatDeltaT_degC <= 0) {
+      this.preHeatDuration_hr = 0;
+    } else {
+      double totalAdditionalEnergyNeededToReachPreheatTemperature_kWh =
+          setpointAndPreHeatDeltaT_degC * buildingHeatCapacity_kWhpK;
+      this.preHeatDuration_hr =
+          2; // Optional, can approximate this if needed, but then also have to account of
+      // fluctuations due to hot water demand, we can add a tolerance of 0.5 hr or something.
+      // For now, preheat duration of 2 hours is assumed.
+    }
   }
 }

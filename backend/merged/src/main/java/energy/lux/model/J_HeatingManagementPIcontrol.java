@@ -49,7 +49,8 @@ public class J_HeatingManagementPIcontrol implements I_HeatingManagement {
 
   // Temperature setpoint low pass filter
   private double filteredCurrentSetpoint_degC;
-  private double setpointFilterTimeScale_h = 2.0; // Smooth in X hours
+  private double setpointFilterTimeScale_h = 2.0;
+  // Smooth in X hours
 
   // Stored parameters
   private double storedI_state_hDegC;
@@ -97,7 +98,7 @@ public class J_HeatingManagementPIcontrol implements I_HeatingManagement {
               hotWaterDemand_kW,
               timeVariables,
               gc); // This function updates the buffer and curtails PT if needed -> current
-                   // balanceflow is updated accordingly.
+      // balanceflow is updated accordingly.
       currentHeatDemand_kW += remainingHotWaterDemand_kW;
     } else if (this.hasHotWaterBuffer) {
       double heatDemandFromHeatingAssetForHotWater_kW =
@@ -157,7 +158,7 @@ public class J_HeatingManagementPIcontrol implements I_HeatingManagement {
                 + deltaT_degC
                     * timeParameters
                         .getTimeStep_h()); // max(0,...) to prevent buildup of negative integrator
-                                           // during warm periods.
+    // during warm periods.
     buildingHeatingDemand_kW =
         max(0, deltaT_degC * P_gain_kWpDegC + I_state_hDegC * I_gain_kWphDegC);
 
@@ -166,8 +167,8 @@ public class J_HeatingManagementPIcontrol implements I_HeatingManagement {
             heatingAsset.getOutputCapacity_kW(),
             buildingHeatingDemand_kW
                 + currentHeatDemand_kW); // minimum not strictly needed as asset will limit power by
-                                         // itself. Could be used later if we notice demand is
-                                         // higher than capacity of heating asset.
+    // itself. Could be used later if we notice demand is
+    // higher than capacity of heating asset.
     gc.f_updateFlexAssetFlows(
         heatingAsset, heatingAssetPower_kW / heatingAsset.getOutputCapacity_kW(), timeVariables);
 
@@ -187,7 +188,7 @@ public class J_HeatingManagementPIcontrol implements I_HeatingManagement {
                     + deltaT_cooling_degC
                         * timeParameters
                             .getTimeStep_h()); // max(0,...) to prevent buildup of negative
-                                               // integrator during warm periods.
+        // integrator during warm periods.
         coolingPower_kW =
             min(
                 AC.getOutputCapacity_kW(),
@@ -196,7 +197,7 @@ public class J_HeatingManagementPIcontrol implements I_HeatingManagement {
                     (deltaT_cooling_degC * P_gain_kWpDegC * 2
                         + I_state_AC_hDegC
                             * I_gain_kWphDegC))); // max(0,...), so only cooling allowed, no
-                                                  // heating.
+        // heating.
         /*if (coolingPower_kW > 0) {
         	traceln("Airconditioner active! Cooling power: %s kW", coolingPower_kW);
         	traceln("Current building temperature: %s deg C", buildingTemp_degC);
@@ -306,6 +307,18 @@ public class J_HeatingManagementPIcontrol implements I_HeatingManagement {
     return this.heatingPreferences;
   }
 
+  public void restoreStates() {
+    this.I_state_hDegC = this.storedI_state_hDegC;
+    this.I_state_AC_hDegC = this.storedI_state_AC_hDegC;
+    this.AC_active = this.AC_active_stored;
+    this.filteredCurrentSetpoint_degC = this.storedFilteredCurrentSetpoint_degC;
+  }
+
+  @Override
+  public String toString() {
+    return super.toString();
+  }
+
   // Get parentagent
   public Agent getParentAgent() {
     return this.gc;
@@ -320,17 +333,5 @@ public class J_HeatingManagementPIcontrol implements I_HeatingManagement {
     this.AC_active_stored = this.AC_active;
     this.storedFilteredCurrentSetpoint_degC = this.filteredCurrentSetpoint_degC;
     this.filteredCurrentSetpoint_degC = 0;
-  }
-
-  public void restoreStates() {
-    this.I_state_hDegC = this.storedI_state_hDegC;
-    this.I_state_AC_hDegC = this.storedI_state_AC_hDegC;
-    this.AC_active = this.AC_active_stored;
-    this.filteredCurrentSetpoint_degC = this.storedFilteredCurrentSetpoint_degC;
-  }
-
-  @Override
-  public String toString() {
-    return super.toString();
   }
 }

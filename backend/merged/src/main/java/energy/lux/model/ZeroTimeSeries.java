@@ -24,8 +24,15 @@ public class ZeroTimeSeries implements Serializable {
   private double min = 0;
 
   private int numStepsAdded = 0;
-  private int numStepsAddedThisEntry =
-      0; // Used when signal resolution is different from the timestep
+  private int numStepsAddedThisEntry = 0;
+
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
+
+  // Used when signal resolution is different from the timestep
 
   /** Default constructor */
   public ZeroTimeSeries() {}
@@ -197,10 +204,4 @@ public class ZeroTimeSeries implements Serializable {
 
     return sb.toString();
   }
-
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
 }

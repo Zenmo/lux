@@ -24,9 +24,9 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
   private double capacityElectric_kW;
   private double storageCapacity_kWh;
 
-  private boolean V2GCapable =
-      true; // For now default true: Add to constructor, where constructor calls:
-            // setV2GCapable(boolean isV2GCapable) to adjust min rato of capacity accordingly
+  private boolean V2GCapable = true;
+  // For now default true: Add to constructor, where constructor calls:
+  // setV2GCapable(boolean isV2GCapable) to adjust min rato of capacity accordingly
   private boolean V2GActive = false;
 
   // Should this be in here?
@@ -118,7 +118,7 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         ratioOfChargeCapacity_r
             * this.capacityElectric_kW
             * vehicleScaling; // capped between -1 and 1. (does already happen in
-                              // f_updateAllFlows()!)
+    // f_updateAllFlows()!)
 
     double boundedSOC_fr = min(1, max(0, stateOfCharge_fr));
     double chargePower_kW =
@@ -221,11 +221,6 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
     }
   }
 
-  // Methods from I_Vehicle
-  public void setVehicleScaling(double vehicleScaling) {
-    this.vehicleScaling = vehicleScaling;
-  }
-
   public void setTripTracker(J_ActivityTrackerTrips tracker) {
     this.tripTracker = tracker;
   }
@@ -260,11 +255,6 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
 
   public OL_EnergyCarriers getFuelType() {
     return this.storageMedium;
-  }
-
-  // Methods from I_ChargingRequest
-  public double getLeaveTime_h() {
-    return getNextTripStartTime_h();
   }
 
   public double getNextTripStartTime_h() {
@@ -309,11 +299,6 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
     return chargingTime_min;
   }
 
-  // Other methods
-  public double getTotalChargeAmount_kWh() {
-    return this.charged_kWh;
-  }
-
   public double getTotalDischargeAmount_kWh() {
     return this.discharged_kWh;
   }
@@ -322,31 +307,12 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
     return energyChargedOutsideModelArea_kWh;
   }
 
-  // V2G capabilities
-  public void setV2GCapable(boolean isV2GCapable) {
-    this.V2GCapable = isV2GCapable;
-    setV2GActive(getV2GActive());
-  }
-
   public boolean getV2GCapable() {
     return this.V2GCapable;
   }
 
   public boolean getV2GActive() {
     return this.V2GActive;
-  }
-
-  protected void setV2GActive(
-      boolean
-          activateV2G) { // Should only be called by the chargingManagement class or J_EAEV during
-                         // initialization itself. (No such thing as friend class in java, so only
-                         // can put on protected).
-    this.V2GActive = activateV2G;
-    if (this.V2GCapable && activateV2G) {
-      this.assetFlowCategory = OL_AssetFlowCategories.V2GPower_kW;
-    } else {
-      this.assetFlowCategory = OL_AssetFlowCategories.evChargingPower_kW;
-    }
   }
 
   @Override
@@ -388,6 +354,40 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         + " "
         + "charged_kWh = "
         + roundToDecimal(charged_kWh, 2);
+  }
+
+  protected void setV2GActive(
+      boolean
+          activateV2G) { // Should only be called by the chargingManagement class or J_EAEV during
+    // initialization itself. (No such thing as friend class in java, so only
+    // can put on protected).
+    this.V2GActive = activateV2G;
+    if (this.V2GCapable && activateV2G) {
+      this.assetFlowCategory = OL_AssetFlowCategories.V2GPower_kW;
+    } else {
+      this.assetFlowCategory = OL_AssetFlowCategories.evChargingPower_kW;
+    }
+  }
+
+  // Methods from I_Vehicle
+  public void setVehicleScaling(double vehicleScaling) {
+    this.vehicleScaling = vehicleScaling;
+  }
+
+  // Methods from I_ChargingRequest
+  public double getLeaveTime_h() {
+    return getNextTripStartTime_h();
+  }
+
+  // Other methods
+  public double getTotalChargeAmount_kWh() {
+    return this.charged_kWh;
+  }
+
+  // V2G capabilities
+  public void setV2GCapable(boolean isV2GCapable) {
+    this.V2GCapable = isV2GCapable;
+    setV2GActive(getV2GActive());
   }
 
   // Temporary, till OL_EnergyAssetType is removed!!!!

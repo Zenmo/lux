@@ -65,14 +65,14 @@ public class J_EAStorage extends J_EAFlex {
               * inputPower_kW
               * timeParameters
                   .getTimeStep_h(); // Actual change of energy content of battery after losses.
-                                    // deltaEnergy_kWh is smaller than inputPower_kW * timestep_h!
+      // deltaEnergy_kWh is smaller than inputPower_kW * timestep_h!
     } else { // discharging (the storage 'produces' energy)
       deltaEnergy_kWh =
           inputPower_kW
               / etaDischarge_r
               * timeParameters
                   .getTimeStep_h(); // Actual change of energy content of battery after losses.
-                                    // deltaEnergy_kWh is larger than inputPower_kW * timestep_h!
+      // deltaEnergy_kWh is larger than inputPower_kW * timestep_h!
     }
 
     // Limit SoC to feasible range (0-1)
@@ -101,33 +101,15 @@ public class J_EAStorage extends J_EAFlex {
         storageOutput_kW
             * timeParameters
                 .getTimeStep_h(); // Not the change-in-SoC, but the energy flowing out of the
-                                  // battery after losses.
+    // battery after losses.
     charged_kWh +=
         storageInput_kW
             * timeParameters
                 .getTimeStep_h(); // Not the change-in-SoC, but the energy flowing into the battery
-                                  // before losses.
+    // before losses.
 
     updateStateOfCharge(deltaEnergy_kWh);
     flowsMap.put(storageMedium, storageInput_kW - storageOutput_kW);
-  }
-
-  protected void updateStateOfCharge(double deltaEnergy_kWh) {
-    stateOfCharge_fr += deltaEnergy_kWh / storageCapacity_kWh;
-  }
-
-  // Setters
-  public void setRoundTripEfficiency_r(double roundTripEfficiency_r) {
-    if (roundTripEfficiency_r < 0 || roundTripEfficiency_r > 1) {
-      traceln(
-          "Infeasible eta_r! Should be larger than 0 and no larger than 1! Setting eta_r=1. Input value is: %s",
-          roundTripEfficiency_r);
-      this.etaCharge_r = 1;
-      this.etaDischarge_r = 1;
-    } else {
-      this.etaCharge_r = Math.sqrt(roundTripEfficiency_r);
-      this.etaDischarge_r = Math.sqrt(roundTripEfficiency_r);
-    }
   }
 
   public void setStorageCapacity_kWh(double storageCapacity_kWh) {
@@ -136,11 +118,6 @@ public class J_EAStorage extends J_EAFlex {
 
   public void setChargeCapacity_kW(double chargeCapacity_kW) {
     this.chargeCapacity_kW = chargeCapacity_kW;
-  }
-
-  // Getters
-  public double getCurrentStateOfCharge_fr() {
-    return this.stateOfCharge_fr;
   }
 
   public double getStorageCapacity_kWh() {
@@ -202,5 +179,28 @@ public class J_EAStorage extends J_EAFlex {
         + "charged_kWh "
         + this.charged_kWh
         + "\n";
+  }
+
+  protected void updateStateOfCharge(double deltaEnergy_kWh) {
+    stateOfCharge_fr += deltaEnergy_kWh / storageCapacity_kWh;
+  }
+
+  // Setters
+  public void setRoundTripEfficiency_r(double roundTripEfficiency_r) {
+    if (roundTripEfficiency_r < 0 || roundTripEfficiency_r > 1) {
+      traceln(
+          "Infeasible eta_r! Should be larger than 0 and no larger than 1! Setting eta_r=1. Input value is: %s",
+          roundTripEfficiency_r);
+      this.etaCharge_r = 1;
+      this.etaDischarge_r = 1;
+    } else {
+      this.etaCharge_r = Math.sqrt(roundTripEfficiency_r);
+      this.etaDischarge_r = Math.sqrt(roundTripEfficiency_r);
+    }
+  }
+
+  // Getters
+  public double getCurrentStateOfCharge_fr() {
+    return this.stateOfCharge_fr;
   }
 }

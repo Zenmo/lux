@@ -82,11 +82,6 @@ public final class J_TimeParameters {
         winterWeekNumber);
   }
 
-  //// Time Parameter getters
-  public double getTimeStep_h() {
-    return timeStep_h;
-  }
-
   public int getStartYear() {
     return startYear;
   }
@@ -125,28 +120,6 @@ public final class J_TimeParameters {
 
   public double getRunDuration_h() {
     return runEndTime_h - runStartTime_h;
-  }
-
-  // Static methods
-  public static OL_Days getDayFromDayIndex(int dayIndex) {
-    switch (dayIndex) {
-      case 0:
-        return OL_Days.MONDAY;
-      case 1:
-        return OL_Days.TUESDAY;
-      case 2:
-        return OL_Days.WEDNESDAY;
-      case 3:
-        return OL_Days.THURSDAY;
-      case 4:
-        return OL_Days.FRIDAY;
-      case 5:
-        return OL_Days.SATURDAY;
-      case 6:
-        return OL_Days.SUNDAY;
-      default:
-        throw new RuntimeException("Day found that should not exist.");
-    }
   }
 
   public static int getDayIndexFromDay(OL_Days day) {
@@ -205,5 +178,32 @@ public final class J_TimeParameters {
         + ", startOfWinterWeek_h="
         + startOfWinterWeek_h
         + '}';
+  }
+
+  //// Time Parameter getters
+  public double getTimeStep_h() {
+    return timeStep_h;
+  }
+
+  // Static methods
+  public static OL_Days getDayFromDayIndex(int dayIndex) {
+    switch (dayIndex) {
+      case 0:
+        return OL_Days.MONDAY;
+      case 1:
+        return OL_Days.TUESDAY;
+      case 2:
+        return OL_Days.WEDNESDAY;
+      case 3:
+        return OL_Days.THURSDAY;
+      case 4:
+        return OL_Days.FRIDAY;
+      case 5:
+        return OL_Days.SATURDAY;
+      case 6:
+        return OL_Days.SUNDAY;
+      default:
+        throw new RuntimeException("Day found that should not exist.");
+    }
   }
 }
