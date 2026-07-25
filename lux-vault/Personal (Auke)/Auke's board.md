@@ -6,6 +6,7 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
+- [ ] **A-19 · Decide how UI text is managed from here** — the worksheet + manual ingest is live regardless; this decides the hardening. Read [[Research - UI text management (NL-EN)]] §6 and pick letters (any combination): **B** committed generator + validating importer + CI drift guard · **C** key-display mode on the language switch + self-annotating screenshot pass (your "picture of the screen", the cheap way) · **D** move the **≥ 345** measured hardcoded strings into the table so EN mode stops being chrome-only · **E** stable codes for server-sent vocabulary — an API-shape talk with Erik (issue #2), includes defusing `App.svelte:741` comparing against the literal string `'Huidige situatie'`. *Recommended: B + C as next small units, D as its own reviewable unit after PR #42 merges, E to Erik Monday. TMS and Kotlin/KMP string ownership: no.* Type after **Answer:** at the bottom of the note, or move this card. Nothing is built until you pick.
 
 ## Do
 

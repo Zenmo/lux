@@ -2,6 +2,11 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 — Term worksheet in the vault + the UI-text research that resizes the bilingual job
+
+- **[[Worksheet - UI terms NL-EN]] is live**: all **238** NL-EN rows from PR #42 (`labels.ts` @ `53a4278`) side by side in Obsidian, grouped per screen, editable by typing over a cell; the ingest workflow (diff against the stamp → `labels.ts` → shape-check → build → regenerate mirrors) and the frozen-Dutch rule stated on the sheet itself. Checked: 238/238 rows present after assembly (one clipped header row found and fixed). Card A-16 points at it — it is the vehicle for Auke's PR #42 translation check.
+- **[[Research - UI text management (NL-EN)]]**: 4 research agents (translator context, formats/workflows, client-vs-server, code inventory). Load-bearing measurements on `53a4278`: **≥ 345 user-visible strings hardcoded outside the table** (charts.ts ≥ 100, App.svelte ≈ 55, ResultsPanel ≥ 45, chartInfo.ts 39 — the "17 of 68" opening-screen figure massively understated it); **no generator script exists** for TRANSLATIONS.md and no CI would notice sheet/table drift; server-sent Dutch (scenario/tab/slider names) is untranslatable by any frontend table, and `App.svelte:741` **compares against the literal string `'Huidige situatie'`** to pick the KPI-delta baseline — renaming it breaks behaviour silently.
+- **Verdicts in the note**: chrome strings stay client-side (industry consensus, drivers for server delivery all score zero here); Kotlin/KMP string ownership rejected (no production precedent found, `@JsExport` experimental, `backend/shared` has no JVM target today); server vocabulary should become stable codes at the API boundary — Erik terrain, issue #2. Options A–E on card **A-19** (Decide lane), nothing built without Auke's pick.
 ## 2026-07-25 — Type-checking is now a CI job of its own, and it was proved able to fail before being trusted
 
 - **[PR #43](https://github.com/Zenmo/lux2/pull/43) merged** (K1 no-regret item 1). A third CI job, `frontend types (svelte-check)`, independent of the two Java jobs: a frontend change learns its types are broken in **20 seconds** instead of waiting out a 7-minute anchors run, and a Java change does not pay for a node install.

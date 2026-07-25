@@ -21,6 +21,8 @@
 | Commit gates (4 instruments) | `C:\dev\lux2\tools\gate-commit.sh` · `C:\dev\lux2\tools\gate-chain.sh` · `C:\dev\lux2\tools\wait-for-ci.sh` · `C:\dev\lux2\.githooks\post-commit` | Prove the *commit*, not the open files. Compile-only (3–19 s, no anchors, no RAM mutex). Red/green proved on PR #39's chain; rules in [[Workflow]], reasoning in [[Proposal - gate the commit, not the desk]]. Activate the hook per clone: `git config core.hooksPath .githooks` |
 | Human entry point | `C:\dev\lux2\README.md` | Prerequisites and start instructions. "Run containerized" is still `(todo)`. |
 | Machine-2 install guide | `C:\dev\lux2\lux-vault\Machine 2 setup.md` | [[Machine 2 setup]] — click-by-click for a fresh Windows machine: winget lines, GitHub + Claude logins, clone, the gitignored survey fixture (sha256-checked), backend/frontend verification, Obsidian vault, optional AnyLogic. |
+| UI term worksheet (NL-EN) | `C:\dev\lux2\lux-vault\Plans\Worksheet - UI terms NL-EN.md` | [[Worksheet - UI terms NL-EN]] — all 238 rows from PR #42 (`labels.ts` @ `53a4278`), editable by typing over a cell; ingest workflow + frozen-Dutch rule at the top. Master stays `C:\dev\lux2\frontend\src\lib\i18n\labels.ts`. |
+| UI text management research | `C:\dev\lux2\lux-vault\Plans\Research - UI text management (NL-EN).md` | [[Research - UI text management (NL-EN)]] — industry practice (translator context, formats, client-vs-server, Kotlin/KMP verdict), the measured ≥345-string gap, options A–E for card A-19. |
 
 ## Neighbours (not part of this repo)
 
