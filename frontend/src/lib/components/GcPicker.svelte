@@ -92,11 +92,14 @@
 </div>
 
 <style>
+  /* Type: three declarations sat at 10 and 11 px, under the token file's own 12 px floor — all three now
+     read --lux-text-xs. Spacing: 2/3/5/7 px moved onto the 4 px scale (6 px is the one legal in-between
+     step, --lux-space-1_5). Colour: the one `#fff` on the accent fill is now --lux-on-accent (E1). */
   .gc-picker { display: flex; flex-direction: column; gap: var(--lux-space-2); padding: var(--lux-space-3); }
   .gc-picker__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--lux-space-2); }
   .gc-picker__title { font-family: var(--lux-font-heading); font-size: var(--lux-text-sm); font-weight: 700; color: var(--lux-text); overflow-wrap: anywhere; }
-  .gc-picker__status { margin-top: 2px; font-size: var(--lux-text-xs); color: var(--lux-accent-strong); }
-  .gc-picker__hint { font-size: 11px; color: var(--lux-text-faint); }
+  .gc-picker__status { margin-top: var(--lux-space-1); font-size: var(--lux-text-xs); color: var(--lux-accent-strong); }
+  .gc-picker__hint { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
   .gc-picker__close {
     flex: none; display: grid; place-items: center; width: 24px; height: 24px;
     border-radius: var(--lux-radius-sm); color: var(--lux-text-faint); background: transparent; border: 0; cursor: pointer;
@@ -104,24 +107,36 @@
   .gc-picker__close:hover { color: var(--lux-text); background: var(--lux-surface-2); }
   .gc-picker__close:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
 
-  .gc-picker__cycle { display: flex; gap: 6px; }
-  .gc-picker__list { display: flex; flex-direction: column; gap: 3px; max-height: 240px; overflow-y: auto; }
+  .gc-picker__cycle { display: flex; gap: var(--lux-space-1_5); }
+  .gc-picker__list { display: flex; flex-direction: column; gap: var(--lux-space-1); max-height: 240px; overflow-y: auto; }
+
+  /* The two cycle buttons are CustomButtons and get the same disabled treatment as the overlay strip's
+     slots (REMAKE_SPEC - Zero_Interface shell §1.1, state 3): dashed line instead of a blanket 45 % fade,
+     because `Vorig adres` / `Volgend adres` are disabled at both ends of the list and must stay readable. */
+  .gc-picker__cycle :global(.cbtn:disabled) {
+    opacity: 1;
+    background: var(--lux-surface);
+    border-style: dashed;
+    border-color: var(--lux-border-strong);
+    color: var(--lux-text-faint);
+  }
 
   .gc-opt {
-    display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 7px;
+    display: flex; align-items: center; gap: var(--lux-space-2); width: 100%; padding: var(--lux-space-1_5) var(--lux-space-2);
     border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
     background: var(--lux-surface-2); color: var(--lux-text-muted); text-align: left; cursor: pointer;
   }
   .gc-opt:hover:not(:disabled) { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
-  .gc-opt:disabled { opacity: 0.45; cursor: not-allowed; }
+  /* "not in the engine": dashed border + faint text, not a blanket fade — the row's own sub-line says why. */
+  .gc-opt:disabled { border-style: dashed; border-color: var(--lux-border-strong); color: var(--lux-text-faint); cursor: not-allowed; }
   .gc-opt:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
   /* Selected: accent fill PLUS a heavier ring and bold type — never colour alone (same rule as CustomButton). */
-  .gc-opt--on { border-color: var(--lux-accent-fill); background: var(--lux-accent-fill); color: #fff; box-shadow: inset 0 0 0 2px var(--lux-accent-fill); font-weight: 700; }
+  .gc-opt--on { border-color: var(--lux-accent-fill); background: var(--lux-accent-fill); color: var(--lux-on-accent); box-shadow: inset 0 0 0 2px var(--lux-accent-fill); font-weight: 700; }
   .gc-opt__rank {
     flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px;
-    border-radius: 4px; background: var(--lux-surface); color: var(--lux-text); font-size: 10px; font-weight: 700;
+    border-radius: var(--lux-radius-sm); background: var(--lux-surface); color: var(--lux-text); font-size: var(--lux-text-xs); font-weight: 700;
   }
   .gc-opt__text { display: flex; min-width: 0; flex-direction: column; }
   .gc-opt__label { font-size: var(--lux-text-xs); }
-  .gc-opt__sub { font-size: 10px; opacity: 0.8; overflow-wrap: anywhere; }
+  .gc-opt__sub { font-size: var(--lux-text-xs); opacity: 0.8; overflow-wrap: anywhere; }
 </style>

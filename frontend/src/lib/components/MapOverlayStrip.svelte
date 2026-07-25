@@ -125,9 +125,12 @@
             <span>{b.label}</span>
           </span>
         {/each}
+        <!-- "geen waarde": rank glyph is a dash, the swatch is DASHED and there is no width bar — three
+             shape differences from a real bucket, so it can never be read as class 1 without colour. -->
         <span class="ovl-row" data-testid="map-overlay-legend-row">
           <span class="ovl-rank ovl-rank--none">–</span>
-          <span class="ovl-sw" style="background:{OVERLAY_UNKNOWN_COLOR}"></span>
+          <span class="ovl-sw ovl-sw--none" style="background:{OVERLAY_UNKNOWN_COLOR}"></span>
+          <span class="ovl-w ovl-w--none"></span>
           <span>{t('map.overlay.unknown')}</span>
         </span>
         <p class="ovl-legend__hint">{t('map.overlay.rankHint')}</p>
@@ -137,12 +140,19 @@
 </div>
 
 <style>
+  /* Type: every size in this file used to be 9, 10 or 11 px — seven declarations, all under the token
+     file's own 12 px floor ("NOOIT kleiner dan 12px", lux-tokens.css). All seven now read --lux-text-xs.
+     The remake's own labels are 10 pt (`txt_mapOverlayButton0`, HOLONline2 10) and its `Lagen` toggle 12 pt
+     (`txt_mapOverlayButtonOpening`) — the floor wins over the 10 pt, and that deviation is on the record.
+     Spacing: the same pass moved 2/3/5 px values onto the 4 px scale (6 px is the one legal in-between
+     step, --lux-space-1_5). Width went 216 -> 232 px to absorb the bigger type; the strip is our own
+     vertical adaptation of a horizontal row of 60x60 squares, so no spec number moves. */
   .ovl-strip {
     position: fixed;
-    left: 12px;
-    bottom: 12px;
+    left: var(--lux-space-3);
+    bottom: var(--lux-space-3);
     z-index: 25;
-    width: 216px;
+    width: 232px;
     max-height: calc(100vh - 140px);
     overflow-y: auto;
     display: flex;
@@ -159,7 +169,7 @@
 
   .ovl-toggle {
     display: flex; align-items: center; gap: var(--lux-space-2);
-    width: 100%; padding: 6px 8px;
+    width: 100%; padding: var(--lux-space-1_5) var(--lux-space-2);
     border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
     background: var(--lux-surface-2); color: var(--lux-text);
     font-family: var(--lux-font-heading); font-size: var(--lux-text-xs); font-weight: 700;
@@ -170,35 +180,82 @@
   .ovl-chev { margin-left: auto; transition: transform var(--lux-transition); }
   .ovl-chev--open { transform: rotate(180deg); }
 
-  .ovl-buttons { display: flex; flex-direction: column; gap: 4px; }
-  .ovl-slot { display: flex; flex-direction: column; gap: 2px; }
-  /* The CustomButton primitive is inline by default; in this vertical strip it fills the width and wraps. */
-  .ovl-slot :global(.cbtn) { width: 100%; justify-content: flex-start; text-align: left; }
+  .ovl-buttons { display: flex; flex-direction: column; gap: var(--lux-space-1); }
+  .ovl-slot { display: flex; flex-direction: column; gap: var(--lux-space-1); }
+
+  /* ── The CustomButton 4-state visual model, as the remake styles THESE eight slots ─────────────────
+     REMAKE_SPEC - Zero_Interface shell §1.1 + §3.1; values re-read from the remake clone
+     (Zero_Interface/Variables.xml, v_mapOverlayButton*Styling — CustomButtonStateStyle(fill, text, line,
+     lineStyle, lineWidth)):
+       default              (239,239,239) · black · line (148,215,209) · SOLID · 1
+       selected             white         · black · line (148,215,209) · SOLID · 2
+       disabled             silver        · black · line gray          · SOLID · 1
+       disabledAndSelected  == disabled   (the constructor passes the disabled record twice, 8/8 slots)
+     Translated to LUX tokens, keeping the model's OWN carriers rather than its literal colours: what
+     separates selected from default in the source is the LINE WIDTH (1 -> 2), and what the record makes
+     available for disabled is the LINE STYLE. Both are non-colour, so both are used as such here.
+     ONE DELIBERATE DEVIATION: the source makes disabled+selected pixel-identical to disabled, which would
+     hide which overlay is active while results are stale. The check mark stays; the fill goes disabled. */
+  .ovl-slot :global(.cbtn) {
+    width: 100%; justify-content: flex-start; text-align: left;
+    border-color: var(--lux-accent-border);   /* state 1 default: the source's teal line, width 1 */
+  }
   .ovl-slot :global(.cbtn__label) { white-space: normal; }
+  /* state 2 selected — line width 2 (an outer ring, so the box does not resize), on top of the primitive's
+     own three cues: check-mark glyph, inset ring and weight 800. */
+  .ovl-slot :global(.cbtn--selected) {
+    box-shadow: inset 0 0 0 2px var(--lux-accent-fill), 0 0 0 2px var(--lux-accent-border);
+  }
+  /* state 3 disabled — DASHED line (the record's lineStyle slot) + a flat surface. The primitive's blanket
+     opacity 0.45 is dropped here: it also faded the label, and this strip's labels are already the smallest
+     text on the map screen. Shape and text stay readable; only the colour goes quiet. */
+  .ovl-slot :global(.cbtn:disabled) {
+    opacity: 1;
+    background: var(--lux-surface);
+    border-style: dashed;
+    border-color: var(--lux-border-strong);
+    color: var(--lux-text-faint);
+  }
+  /* state 4 disabled + selected — disabled surface, dashed line, but the check mark and the bold label
+     survive so the active-yet-unavailable overlay is still identifiable. */
+  .ovl-slot :global(.cbtn--selected:disabled) {
+    background: var(--lux-surface-2);
+    color: var(--lux-text-muted);
+    box-shadow: inset 0 0 0 2px var(--lux-border-strong);
+  }
 
-  .ovl-note { padding: 0 4px 2px; font-size: 10px; line-height: 1.35; color: var(--lux-text-faint); }
+  .ovl-note { padding: 0 var(--lux-space-1) var(--lux-space-1); font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text-faint); }
 
-  .ovl-legend { display: flex; flex-direction: column; gap: 3px; border-top: 1px solid var(--lux-border); padding-top: var(--lux-space-2); }
-  .ovl-legend__title { font-family: var(--lux-font-heading); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: var(--lux-text-faint); }
-  .ovl-legend__note, .ovl-legend__hint { font-size: 10px; line-height: 1.35; color: var(--lux-text-faint); }
-  .ovl-legend__sub { margin-top: 2px; font-size: 10px; font-weight: 600; color: var(--lux-text-muted); }
+  .ovl-legend { display: flex; flex-direction: column; gap: var(--lux-space-1); border-top: 1px solid var(--lux-border); padding-top: var(--lux-space-2); }
+  .ovl-legend__title { font-family: var(--lux-font-heading); font-size: var(--lux-text-xs); font-weight: 700; letter-spacing: 0.08em; color: var(--lux-text-faint); }
+  .ovl-legend__note, .ovl-legend__hint { font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text-faint); }
+  .ovl-legend__sub { margin-top: var(--lux-space-1); font-size: var(--lux-text-xs); font-weight: 600; color: var(--lux-text-muted); }
 
-  .ovl-row { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--lux-text-muted); }
+  .ovl-row { display: flex; align-items: center; gap: var(--lux-space-1_5); font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
   .ovl-rank {
     display: inline-grid; place-items: center; flex: none;
-    width: 14px; height: 14px; border-radius: 3px;
+    width: 18px; height: 18px; border-radius: var(--lux-radius-sm);
     border: 1px solid var(--lux-border); background: var(--lux-surface-2);
-    font-size: 9px; font-weight: 700; color: var(--lux-text);
+    font-size: var(--lux-text-xs); font-weight: 700; color: var(--lux-text);
   }
   .ovl-rank--none { color: var(--lux-text-faint); }
   .ovl-sw { display: inline-block; width: 12px; height: 10px; border-radius: 2px; flex: none; }
+  /* "geen waarde" carries three shape cues next to its grey: dashed swatch, dash glyph, empty width slot. */
+  .ovl-sw--none { border: 1px dashed var(--lux-text-faint); background-clip: padding-box; }
   .ovl-w { display: inline-block; width: 14px; border-radius: 1px; flex: none; }
+  .ovl-w--none { height: 1px; background: var(--lux-border-strong); }
 
-  .ovl-dirs { display: flex; flex-wrap: wrap; gap: 3px; }
+  .ovl-dirs { display: flex; flex-wrap: wrap; gap: var(--lux-space-1); }
   .ovl-dir {
-    padding: 2px 6px; border: 1px solid var(--lux-border); border-radius: 999px;
-    background: transparent; color: var(--lux-text-muted); font-size: 10px; cursor: pointer;
+    padding: var(--lux-space-1) var(--lux-space-1_5); border: 1px solid var(--lux-border); border-radius: var(--lux-radius-full);
+    background: transparent; color: var(--lux-text-muted); font-size: var(--lux-text-xs); cursor: pointer;
   }
-  .ovl-dir--on { border-color: var(--lux-accent-fill); background: var(--lux-accent-fill); color: #fff; font-weight: 700; }
+  /* Chosen direction: accent fill + weight 700 + an inset ring — the same three-cue recipe as CustomButton
+     and .gc-opt--on, so no state in this screen is signalled by colour alone. */
+  .ovl-dir--on {
+    border-color: var(--lux-accent-fill); background: var(--lux-accent-fill);
+    color: var(--lux-on-accent); font-weight: 700;
+    box-shadow: inset 0 0 0 2px var(--lux-accent-fill);
+  }
   .ovl-dir:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
 </style>

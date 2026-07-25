@@ -25,8 +25,21 @@
     return v || fallback
   }
 
+  // ── DATA-PAINT (unit E3). Every map layer colour comes from a named palette in lux/dataviz-tokens.css,
+  //    which unit E1 consolidated out of this file: one definition per ramp, so the map, the read-out card
+  //    below and the legend cannot drift apart again (the load/congestion ramp used to exist in 5 copies).
+  //    MapLibre needs a RESOLVED colour string, not a `var(...)`, so every paint value goes through dv().
+  //    The one literal here is the "stylesheet not applied" guard: a neutral grey that belongs to no ramp,
+  //    so a missing token shows up as visibly wrong rather than as a plausible-but-false class colour.
+  //    Palettes must stay lazy (functions, not consts) — dv() may only be read after the CSS is applied. ──
+  const DV_GUARD = '#6b7280'
+  const dv = (name) => tok(name, DV_GUARD)
+
   // ── Ondergronden (raster). Donker/licht = CARTO no-labels (thema); PDOK = BRT-grijs; luchtfoto = ortho25.
   //    We zoomen altijd diep in op één gebied, dus het NL-masker uit de flex-lab-viewer is hier onnodig. ──
+  //    THE FOUR `bg:` LITERALS BELOW STAY LITERAL — do not tokenise them (audit §2.4). They are matched to
+  //    the third-party tile imagery, not to the LUX palette; a token would make the map flash the wrong
+  //    colour under the PDOK-grijs and luchtfoto basemaps while their tiles load. ──
   const BASES = {
     dark:      { tiles: ['https://a.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png'], attr: '© OpenStreetMap © CARTO', bg: '#0a0d12', dim: 0.85 },
     light:     { tiles: ['https://a.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png'], attr: '© OpenStreetMap © CARTO', bg: '#dfe4ea', dim: 1 },
@@ -36,60 +49,97 @@
   const base = (b) => BASES[b] || BASES.dark
 
   // ── Spanning-encoding (VCLASS uit de flex-lab-referentie, kleurenblind-veilig: kleur + dikte + dash
-  //    dragen samen het spanningsniveau, DESIGN.md §7). [spanning V, label, kleur, breedte, dash]. ──
+  //    dragen samen het spanningsniveau, DESIGN.md §7). [spanning V, label, kleur-TOKEN, breedte, dash].
+  //    Values live in dataviz-tokens.css palette 2; the width and dash columns are the companion cues and
+  //    stay here, because they are what rescues the two deuteranopia collapses inside this ramp. ──
   const VCLASS = [
-    [0,      'onbekend/LV', '#9a9a94', 1.0, [2, 4]],
-    [3000,   '3 kV',        '#33bbee', 1.5, null],
-    [10000,  '10 kV',       '#0077bb', 2.0, null],
-    [20000,  '20 kV',       '#009988', 2.5, null],
-    [30000,  '30 kV',       '#009988', 2.8, null],
-    [50000,  '50 kV',       '#ee7733', 3.0, [10, 4]],
-    [110000, '110 kV',      '#ee3377', 3.5, [10, 4]],
-    [150000, '150 kV',      '#cc3311', 4.0, [10, 4]],
-    [220000, '220 kV',      '#994455', 5.0, [16, 6]],
-    [380000, '380 kV',      '#ffaa00', 6.0, [16, 6]],
+    [0,      'onbekend/LV', '--dv-vclass-unknown', 1.0, [2, 4]],
+    [3000,   '3 kV',        '--dv-vclass-3kv',     1.5, null],
+    [10000,  '10 kV',       '--dv-vclass-10kv',    2.0, null],
+    [20000,  '20 kV',       '--dv-vclass-20kv',    2.5, null],
+    [30000,  '30 kV',       '--dv-vclass-30kv',    2.8, null],
+    [50000,  '50 kV',       '--dv-vclass-50kv',    3.0, [10, 4]],
+    [110000, '110 kV',      '--dv-vclass-110kv',   3.5, [10, 4]],
+    [150000, '150 kV',      '--dv-vclass-150kv',   4.0, [10, 4]],
+    [220000, '220 kV',      '--dv-vclass-220kv',   5.0, [16, 6]],
+    [380000, '380 kV',      '--dv-vclass-380kv',   6.0, [16, 6]],
   ]
-  // Station-type -> [kleur, basisstraal, groep]. Major = HV/onderstation, minor = MS/LS-trafo.
+  // Station-type -> [kleur-TOKEN, basisstraal, groep, randdikte]. Major = HV/onderstation, minor = MS/LS-trafo.
+  // GEOMETRY IS THE SECOND CUE (audit §7 #4, dataviz-tokens.css palette 3): E1 pulled the seven fills apart
+  // for a deuteranope, but three types still shared a radius — Transport/Distributie both at 4.0 and the two
+  // Klantstation rows both at 2.2. The RING WIDTH column below is the missing carrier: every type now has a
+  // unique (straal, randdikte) pair, so the type survives complete colour loss.
+  //   Hoofdstation 5.0/1.0 · HV 5.5/1.8 · Transport 4.0/1.0 · Distributie 4.0/2.2
+  //   Netstation 2.6/1.0 · Klantstation 2.2/0.8 · Klantstation medegebruik 2.2/2.0
   const STATION = {
-    'Hoofdstation':                 ['#ffffff', 5.0, 'major'],
-    'HV-station':                   ['#e24b4a', 5.5, 'major'],
-    'Transportverdeelstation':      ['#fbbf24', 4.0, 'major'],
-    'Distributieverdeelstation':    ['#f59e0b', 4.0, 'major'],
-    'Netstation':                   ['#34d399', 2.6, 'minor'],
-    'Klantstation':                 ['#9ca3af', 2.2, 'minor'],
-    'Klantstation met medegebruik': ['#9ca3af', 2.2, 'minor'],
+    'Hoofdstation':                 ['--dv-station-hoofd', 5.0, 'major', 1.0],
+    'HV-station':                   ['--dv-station-hv', 5.5, 'major', 1.8],
+    'Transportverdeelstation':      ['--dv-station-transport', 4.0, 'major', 1.0],
+    'Distributieverdeelstation':    ['--dv-station-distributie', 4.0, 'major', 2.2],
+    'Netstation':                   ['--dv-station-net', 2.6, 'minor', 1.0],
+    'Klantstation':                 ['--dv-station-klant', 2.2, 'minor', 0.8],
+    'Klantstation met medegebruik': ['--dv-station-klant-medegebruik', 2.2, 'minor', 2.0],
   }
-  // match-expressies op de feature-property 'vc' (spanningsklasse) resp. 'st' (station-type).
-  const vcColor = ['match', ['get', 'vc']]
-  VCLASS.forEach(([v, , c]) => { if (v) vcColor.push(v, c) }); vcColor.push(VCLASS[0][2])
+  // match-expressies op de feature-property 'vc' (spanningsklasse) resp. 'st' (station-type). De kleur-
+  // expressies zijn FUNCTIES: dv() leest de stylesheet, dus ze mogen pas op teken-moment opgebouwd worden.
+  const vcColor = () => {
+    const e = ['match', ['get', 'vc']]
+    VCLASS.forEach(([v, , c]) => { if (v) e.push(v, dv(c)) }); e.push(dv(VCLASS[0][2]))
+    return e
+  }
   const vcWidthMatch = ['match', ['get', 'vc']]
   VCLASS.forEach(([v, , , w]) => { if (v) vcWidthMatch.push(v, w) }); vcWidthMatch.push(VCLASS[0][3])
   // Dikte codeert de spanning óók op de kaart zelf (niet enkel de legenda), geschaald met de zoom.
   const vcWidth = ['interpolate', ['linear'], ['zoom'], 10, ['*', 0.5, vcWidthMatch], 14, ['*', 0.9, vcWidthMatch], 17, ['*', 1.5, vcWidthMatch]]
-  const stColor = ['match', ['get', 'st']]
-  Object.entries(STATION).forEach(([t, [c]]) => stColor.push(t, c)); stColor.push('#9ca3af')
+  const stColor = () => {
+    const e = ['match', ['get', 'st']]
+    Object.entries(STATION).forEach(([t, [c]]) => e.push(t, dv(c))); e.push(dv('--dv-station-unknown'))
+    return e
+  }
   const stRadiusMatch = ['match', ['get', 'st']]
   Object.entries(STATION).forEach(([t, [, r]]) => stRadiusMatch.push(t, r)); stRadiusMatch.push(2.2)
   const stRadius = ['interpolate', ['linear'], ['zoom'], 11, ['*', 0.7, stRadiusMatch], 15, ['*', 1.1, stRadiusMatch], 18, ['*', 1.7, stRadiusMatch]]
+  // Randdikte per station-type — de niet-kleur-cue hierboven.
+  const stStroke = ['match', ['get', 'st']]
+  Object.entries(STATION).forEach(([t, [, , , sw]]) => stStroke.push(t, sw)); stStroke.push(0.8)
   // Knelpunt-modus: LS-trafo's kleuren naar belasting (piek/capaciteit, geschat); andere station-types
   // houden hun type-kleur. Onbekende belasting = grijs (verzin geen '0 = laag belast').
-  const KNEL_COLORS = { onbekend: '#6b7280', laag: '#22c55e', matig: '#eab308', hoog: '#f59e0b', over: '#dc2626' }
-  const knelColor = ['case',
-    ['!=', ['get', 'st'], 'Netstation'], stColor,
-    ['==', ['get', 'ratio'], null], KNEL_COLORS.onbekend,
-    ['>=', ['get', 'ratio'], 1.0], KNEL_COLORS.over,
-    ['>=', ['get', 'ratio'], 0.8], KNEL_COLORS.hoog,
-    ['>=', ['get', 'ratio'], 0.6], KNEL_COLORS.matig,
-    KNEL_COLORS.laag]
+  // Één ramp voor de hele app (dataviz-tokens.css palette 4) — dit was kopie 1 van 5.
+  const KNEL_TOKENS = { onbekend: '--dv-load-unknown', laag: '--dv-load-low', matig: '--dv-load-mid', hoog: '--dv-load-high', over: '--dv-load-over' }
+  const knelColor = () => ['case',
+    ['!=', ['get', 'st'], 'Netstation'], stColor(),
+    ['==', ['get', 'ratio'], null], dv(KNEL_TOKENS.onbekend),
+    ['>=', ['get', 'ratio'], 1.0], dv(KNEL_TOKENS.over),
+    ['>=', ['get', 'ratio'], 0.8], dv(KNEL_TOKENS.hoog),
+    ['>=', ['get', 'ratio'], 0.6], dv(KNEL_TOKENS.matig),
+    dv(KNEL_TOKENS.laag)]
+  // COMPANION CUE for the load ramp (audit §7 #1, dataviz-tokens.css palette 4): in knelpunt-modus the fill
+  // is all a viewer has, because the radius is fixed per type. The ring THICKNESS now steps with the class,
+  // exactly the way overlays.ts carries `lineWidth` next to its ramp — so the four classes stay ordered even
+  // with no colour at all. Non-Netstation types keep their type ring from stStroke.
+  const knelStroke = ['case',
+    ['!=', ['get', 'st'], 'Netstation'], stStroke,
+    ['==', ['get', 'ratio'], null], 0.8,
+    ['>=', ['get', 'ratio'], 1.0], 3.0,
+    ['>=', ['get', 'ratio'], 0.8], 2.2,
+    ['>=', ['get', 'ratio'], 0.6], 1.4,
+    0.8]
   // Model-trafoknopen (engine /geo): type-kleur normaal; in knelpunt-modus de engine-BEREKENDE belasting
   // (ratio uit de gridNodes-scalars), zelfde vier drempels als de netkaart-laag. Zonder ratio: type-kleur.
-  const gnTypeColor = () => ['match', ['get', 'type'], 'HVMV', tok('--lux-accent-strong', '#00575b'), tok('--lux-accent-fill', '#007e84')]
+  const gnTypeColor = () => ['match', ['get', 'type'], 'HVMV', tok('--lux-accent-strong', '#6cc5c9'), tok('--lux-accent-fill', '#007e84')]
   const gnKnelColor = () => ['case',
     ['==', ['get', 'ratio'], null], gnTypeColor(),
-    ['>=', ['get', 'ratio'], 1.0], KNEL_COLORS.over,
-    ['>=', ['get', 'ratio'], 0.8], KNEL_COLORS.hoog,
-    ['>=', ['get', 'ratio'], 0.6], KNEL_COLORS.matig,
-    KNEL_COLORS.laag]
+    ['>=', ['get', 'ratio'], 1.0], dv(KNEL_TOKENS.over),
+    ['>=', ['get', 'ratio'], 0.8], dv(KNEL_TOKENS.hoog),
+    ['>=', ['get', 'ratio'], 0.6], dv(KNEL_TOKENS.matig),
+    dv(KNEL_TOKENS.laag)]
+  // Zelfde niet-kleur-cue op de modelknopen: de halo groeit met de belastingklasse (2.0 -> 4.4 px).
+  const gnKnelStroke = ['case',
+    ['==', ['get', 'ratio'], null], 2.0,
+    ['>=', ['get', 'ratio'], 1.0], 4.4,
+    ['>=', ['get', 'ratio'], 0.8], 3.6,
+    ['>=', ['get', 'ratio'], 0.6], 2.8,
+    2.0]
 
   // Overlay-lagen van onder naar boven; de ondergrond wordt ONDER de eerste hiervan ingevoegd (net als flex-lab:
   // alleen de 'base'-raster verwisselen, nooit map.setStyle — dat zou alle GeoJSON-lagen wissen).
@@ -183,7 +233,7 @@
     c.width = s; c.height = s
     const g = c.getContext('2d')
     g.clearRect(0, 0, s, s)
-    g.strokeStyle = 'rgba(12,16,22,0.62)'
+    g.strokeStyle = dv('--dv-scrim-hatch')
     g.lineWidth = 1.4
     g.beginPath()
     if (kind === 'vertical') { g.moveTo(2, -1); g.lineTo(2, s + 1); g.moveTo(6, -1); g.lineTo(6, s + 1) }
@@ -201,7 +251,8 @@
     }
   }
   // ['match', ['get','ovl'], 1, kleur1, ...] met een expliciete 'onbekend'-kleur als fallback.
-  const OVERLAY_UNKNOWN = '#6b7280'
+  // Eén token voor 'geen waarde voor dit object' — overlays.ts kende dezelfde hex apart (dataviz palette 8).
+  const overlayUnknown = () => dv('--dv-unknown')
   function ovlMatch(table, fallback) {
     const expr = ['match', ['get', 'ovl']]
     for (const [rank, val] of Object.entries(table ?? {})) expr.push(Number(rank), val)
@@ -218,18 +269,18 @@
     const colors = on ? overlayPaint.colors : null
     const widths = on ? overlayPaint.widths : null
     if (map.getLayer('houses-fill')) {
-      map.setPaintProperty('houses-fill', 'fill-color', on ? ovlMatch(colors, OVERLAY_UNKNOWN) : tok('--lux-accent-fill', '#007e84'))
+      map.setPaintProperty('houses-fill', 'fill-color', on ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84'))
       map.setPaintProperty('houses-fill', 'fill-opacity', on
         ? ['interpolate', ['linear'], ['zoom'], 13, 0.5, 16, 0.62, 19, 0.68]
         : ['interpolate', ['linear'], ['zoom'], 13, 0.45, 16, 0.62, 19, 0.7])
     }
     if (map.getLayer('houses-line')) {
-      map.setPaintProperty('houses-line', 'line-color', on ? ovlMatch(colors, OVERLAY_UNKNOWN) : tok('--lux-accent-strong', '#6cc5c9'))
+      map.setPaintProperty('houses-line', 'line-color', on ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-strong', '#6cc5c9'))
       map.setPaintProperty('houses-line', 'line-width', on ? ovlMatch(widths, 0.6) : 0.6)
       map.setPaintProperty('houses-line', 'line-opacity', on ? 0.95 : 0.8)
     }
     if (map.getLayer('houses-ext')) {
-      map.setPaintProperty('houses-ext', 'fill-extrusion-color', on ? ovlMatch(colors, OVERLAY_UNKNOWN) : tok('--lux-accent-fill', '#007e84'))
+      map.setPaintProperty('houses-ext', 'fill-extrusion-color', on ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84'))
     }
     const is3d = viewDim === '3d' || viewDim === '3dplus'
     if (map.getLayer('houses-ovl-hatch')) {
@@ -239,11 +290,12 @@
     if (map.getLayer('grid-nodes')) {
       const nodeOn = on && overlayPaint.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
       map.setPaintProperty('grid-nodes', 'circle-color',
-        nodeOn ? ovlMatch(colors, OVERLAY_UNKNOWN) : (knelpunt ? gnKnelColor() : gnTypeColor()))
+        nodeOn ? ovlMatch(colors, overlayUnknown()) : (knelpunt ? gnKnelColor() : gnTypeColor()))
+      map.setPaintProperty('grid-nodes', 'circle-stroke-width', !nodeOn && knelpunt ? gnKnelStroke : 2)
     }
     // Aansluitingen zonder voetafdruk: kleur mee, en groeien met de rang (tweede, niet-kleur-cue).
     if (map.getLayer('conns-fallback')) {
-      map.setPaintProperty('conns-fallback', 'circle-color', on ? ovlMatch(colors, tok('--lux-text-muted', '#8a8a8a')) : tok('--lux-text-muted', '#8a8a8a'))
+      map.setPaintProperty('conns-fallback', 'circle-color', on ? ovlMatch(colors, tok('--lux-text-muted', '#b9b7b0')) : tok('--lux-text-muted', '#b9b7b0'))
       map.setPaintProperty('conns-fallback', 'circle-radius', on
         ? ['interpolate', ['linear'], ['zoom'], 12, ['*', 1.4, ovlMatch(widths, 1)], 16, ['*', 2.4, ovlMatch(widths, 1)]]
         : ['interpolate', ['linear'], ['zoom'], 12, 1.5, 16, 3.5])
@@ -295,37 +347,38 @@
       id: 'net-line-solid', type: 'line', source: 'net',
       filter: ['all', notAttach, ['<', ['get', 'vc'], 50000]],
       layout: { 'line-cap': 'round', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
-      paint: { 'line-color': vcColor, 'line-width': vcWidth, 'line-opacity': 0.9 },
+      paint: { 'line-color': vcColor(), 'line-width': vcWidth, 'line-opacity': 0.9 },
     })
     // HV (50–150 kV): dikke streepjeslijn.
     map.addLayer({
       id: 'net-line-hv', type: 'line', source: 'net',
       filter: ['all', notAttach, ['>=', ['get', 'vc'], 50000], ['<', ['get', 'vc'], 220000]],
       layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
-      paint: { 'line-color': vcColor, 'line-width': vcWidth, 'line-opacity': 0.95, 'line-dasharray': [2.2, 1.4] },
+      paint: { 'line-color': vcColor(), 'line-width': vcWidth, 'line-opacity': 0.95, 'line-dasharray': [2.2, 1.4] },
     })
     // EHV (≥ 220 kV): dikste, lange streepjes.
     map.addLayer({
       id: 'net-line-ehv', type: 'line', source: 'net',
       filter: ['all', notAttach, ['>=', ['get', 'vc'], 220000]],
       layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
-      paint: { 'line-color': vcColor, 'line-width': vcWidth, 'line-opacity': 0.95, 'line-dasharray': [1.6, 1.0] },
+      paint: { 'line-color': vcColor(), 'line-width': vcWidth, 'line-opacity': 0.95, 'line-dasharray': [1.6, 1.0] },
     })
     // Attach-bruggen (geschat): dunne gestippelde grijze verbinding waar de reconstructie een gat overbrugt.
     map.addLayer({
       id: 'net-line-attach', type: 'line', source: 'net',
       filter: ['==', ['get', 'kind'], 'attach'],
       layout: { 'line-cap': 'round', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
-      paint: { 'line-color': '#9a9a94', 'line-width': 1.2, 'line-opacity': 0.7, 'line-dasharray': [1, 2] },
+      paint: { 'line-color': dv('--dv-marker-attach'), 'line-width': 1.2, 'line-opacity': 0.7, 'line-dasharray': [1, 2] },
     })
-    // Stations: kleur + straal per type (HV/onderstation groot, MS/LS-trafo klein).
+    // Stations: kleur + straal + RANDDIKTE per type (HV/onderstation groot, MS/LS-trafo klein). De randdikte
+    // is de niet-kleur-cue: geen twee types delen nog een (straal, randdikte)-paar. Zie STATION hierboven.
     map.addLayer({
       id: 'net-stations', type: 'circle', source: 'net',
       filter: ['==', ['get', 'kind'], 'station'],
       layout: { visibility: showNet ? 'visible' : 'none' },
       paint: {
-        'circle-radius': stRadius, 'circle-color': stColor,
-        'circle-stroke-width': 1, 'circle-stroke-color': 'rgba(6,10,15,0.85)', 'circle-opacity': 0.95,
+        'circle-radius': stRadius, 'circle-color': stColor(),
+        'circle-stroke-width': stStroke, 'circle-stroke-color': dv('--dv-scrim-station-ring'), 'circle-opacity': 0.95,
       },
     })
     applyKnelpunt()
@@ -335,14 +388,17 @@
   function applyKnelpunt() {
     if (!map) return
     if (map.getLayer('net-stations')) {
-      map.setPaintProperty('net-stations', 'circle-color', knelpunt ? knelColor : stColor)
-      // Knelpunt-modus: iets grotere trafo-rondjes + rand, zodat de belasting-kleur opvalt.
-      map.setPaintProperty('net-stations', 'circle-stroke-width', knelpunt ? 1.4 : 1)
+      map.setPaintProperty('net-stations', 'circle-color', knelpunt ? knelColor() : stColor())
+      // Knelpunt-modus: de rand codeert de belastingklasse (knelStroke); daarbuiten codeert hij het type.
+      map.setPaintProperty('net-stations', 'circle-stroke-width', knelpunt ? knelStroke : stStroke)
     }
     // Ook de model-trafoknopen kleuren mee (engine-berekende ratio uit de gridNodes-scalars) — tenzij een
     // kaartlaag de knopen al kleurt (CONGESTION / GRID_NEIGHBOURS); die wint, anders vechten twee schalen.
     const nodeOverlay = overlayActive() && overlayPaint?.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
-    if (map.getLayer('grid-nodes') && !nodeOverlay) map.setPaintProperty('grid-nodes', 'circle-color', knelpunt ? gnKnelColor() : gnTypeColor())
+    if (map.getLayer('grid-nodes') && !nodeOverlay) {
+      map.setPaintProperty('grid-nodes', 'circle-color', knelpunt ? gnKnelColor() : gnTypeColor())
+      map.setPaintProperty('grid-nodes', 'circle-stroke-width', knelpunt ? gnKnelStroke : 2)
+    }
   }
   function applyNetVisibility() {
     if (!map) return
@@ -360,9 +416,15 @@
 
   // ── Transportschaarste (NBNL-capaciteitskaart): voedingsgebied-choropleet, afname (LDN) of opwek (ODN). ──
   const congestieFC = (c) => c && c.type === 'FeatureCollection' ? c : { type: 'FeatureCollection', features: [] }
-  const CONG_COLORS = { '3': '#dc2626', '2': '#f97316', '1': '#eab308', '0': '#22c55e' } // rood/oranje/geel/groen; -1 = onbekend
-  const congColor = (mode) => ['match', ['get', mode], 3, CONG_COLORS['3'], 2, CONG_COLORS['2'], 1, CONG_COLORS['1'], 0, CONG_COLORS['0'], '#9ca3af']
+  // Dezelfde vier klassen als de knelpunt-laag — dit was kopie 2 van 5 van dezelfde ramp, met eigen literals.
+  // Nu één definitie: dataviz-tokens.css palette 4 (3 = wachtrij/over, 0 = ruim).
+  const congColor = (mode) => ['match', ['get', mode],
+    3, dv(KNEL_TOKENS.over), 2, dv(KNEL_TOKENS.hoog), 1, dv(KNEL_TOKENS.matig), 0, dv(KNEL_TOKENS.laag),
+    dv(KNEL_TOKENS.onbekend)]
   const congOpacity = (mode) => ['case', ['<', ['get', mode], 0], 0.1, 0.34] // onbekend nauwelijks zichtbaar
+  // COMPANION CUE (audit §7 #2): de omtrekdikte stapt mee met de klasse, zodat de choropleet ook zonder
+  // kleur geordend blijft — dezelfde truc als overlays.ts' `lineWidth`.
+  const congWidth = (mode) => ['match', ['get', mode], 3, 3.4, 2, 2.4, 1, 1.6, 0, 0.8, 0.6]
   function addCongestieLayers() {
     if (!congestie || map.getSource('congestie')) return
     map.addSource('congestie', { type: 'geojson', data: congestieFC(congestie) })
@@ -376,7 +438,7 @@
     map.addLayer({
       id: 'congestie-line', type: 'line', source: 'congestie',
       layout: { visibility: showCongestie ? 'visible' : 'none' },
-      paint: { 'line-color': congColor(congMode), 'line-width': 1, 'line-opacity': 0.7 },
+      paint: { 'line-color': congColor(congMode), 'line-width': congWidth(congMode), 'line-opacity': 0.7 },
     }, before)
     map.on('mouseenter', 'congestie-fill', () => { map.getCanvas().style.cursor = 'pointer' })
     map.on('mouseleave', 'congestie-fill', () => { map.getCanvas().style.cursor = '' })
@@ -396,13 +458,18 @@
       map.setPaintProperty('congestie-fill', 'fill-color', congColor(congMode))
       map.setPaintProperty('congestie-fill', 'fill-opacity', congOpacity(congMode))
       map.setPaintProperty('congestie-line', 'line-color', congColor(congMode))
+      map.setPaintProperty('congestie-line', 'line-width', congWidth(congMode))
     }
   }
 
   // ── Storingen (Liander iStoringen, PC4, rollend 12 mnd): choropleet naar storingsaantal. ──
   const storingenFC = (s) => s && s.type === 'FeatureCollection' ? s : { type: 'FeatureCollection', features: [] }
-  const storColor = ['step', ['get', 'n12'], 'rgba(0,0,0,0)', 1, '#fde68a', 5, '#fb923c', 10, '#dc2626']
+  // 'rgba(0,0,0,0)' is MapLibre's transparent sentinel voor '0 storingen' — geen palet-kleur, blijft literal.
+  const storColor = () => ['step', ['get', 'n12'], 'rgba(0,0,0,0)',
+    1, dv('--dv-outage-low'), 5, dv('--dv-outage-mid'), 10, dv('--dv-outage-high')]
   const storOpacity = ['case', ['<', ['get', 'n12'], 1], 0.0, 0.5]
+  // COMPANION CUE (audit §7 #3: deze ramp had er geen enkele): de omtrekdikte stapt met het aantal storingen.
+  const storWidth = ['step', ['get', 'n12'], 0.4, 1, 0.8, 5, 1.6, 10, 2.6]
   function addStoringenLayers() {
     if (!storingen || map.getSource('storingen')) return
     map.addSource('storingen', { type: 'geojson', data: storingenFC(storingen) })
@@ -410,12 +477,12 @@
     map.addLayer({
       id: 'storingen-fill', type: 'fill', source: 'storingen',
       layout: { visibility: showStoringen ? 'visible' : 'none' },
-      paint: { 'fill-color': storColor, 'fill-opacity': storOpacity },
+      paint: { 'fill-color': storColor(), 'fill-opacity': storOpacity },
     }, before)
     map.addLayer({
       id: 'storingen-line', type: 'line', source: 'storingen',
       layout: { visibility: showStoringen ? 'visible' : 'none' },
-      paint: { 'line-color': '#dc2626', 'line-width': 0.8, 'line-opacity': ['case', ['<', ['get', 'n12'], 1], 0.15, 0.6] },
+      paint: { 'line-color': dv('--dv-outage-line'), 'line-width': storWidth, 'line-opacity': ['case', ['<', ['get', 'n12'], 1], 0.15, 0.6] },
     }, before)
     map.on('mouseenter', 'storingen-fill', () => { map.getCanvas().style.cursor = 'pointer' })
     map.on('mouseleave', 'storingen-fill', () => { map.getCanvas().style.cursor = '' })
@@ -435,8 +502,12 @@
   //    De vorm komt UIT de data (flex-lab); de kaart RENDERT alleen — geen berekening hier. Eén niveau
   //    tegelijk (feederLevel); klik licht de geneste keten LV→MS→HV op via de node_id/parent_*-ids. ──
   const feedersFC = (f) => f && f.type === 'FeatureCollection' ? f : { type: 'FeatureCollection', features: [] }
-  const FEEDER_COLORS = { LV: '#0ea5e9', MS: '#8b5cf6', HV: '#ec4899' } // sky / violet / roze
-  const feederColor = (lvl) => FEEDER_COLORS[lvl] || '#0ea5e9'
+  // Eén definitie voor de app (dataviz-tokens.css palette 6) — App.svelte hield een verbatim kopie.
+  // `feederVar` levert de CSS-variabele voor de lees-uit-kaart hieronder, `feederColor` de opgeloste
+  // string die MapLibre nodig heeft. Zelfde token, twee vormen — nooit twee waardes.
+  const FEEDER_TOKENS = { LV: '--dv-feeder-lv', MS: '--dv-feeder-ms', HV: '--dv-feeder-hv' } // sky / violet / roze
+  const feederVar = (lvl) => `var(${FEEDER_TOKENS[lvl] || '--dv-feeder-fallback'})`
+  const feederColor = (lvl) => dv(FEEDER_TOKENS[lvl] || '--dv-feeder-fallback')
   const FEEDER_LAYERS = ['feeders-fill', 'feeders-line', 'feeders-line-est', 'feeders-hl']
   const lvlFilter = (lvl) => ['==', ['get', 'level'], lvl]
   function addFeederLayers() {
@@ -465,7 +536,7 @@
     map.addLayer({
       id: 'feeders-hl', type: 'line', source: 'feeders',
       filter: ['in', ['get', 'node_id'], ['literal', []]], layout: { visibility: vis },
-      paint: { 'line-color': '#f8fafc', 'line-width': 2.6, 'line-opacity': 0.95 },
+      paint: { 'line-color': dv('--dv-feeder-highlight'), 'line-width': 2.6, 'line-opacity': 0.95 },
     }, before)
     map.on('mouseenter', 'feeders-fill', () => { map.getCanvas().style.cursor = 'pointer' })
     map.on('mouseleave', 'feeders-fill', () => { map.getCanvas().style.cursor = '' })
@@ -507,8 +578,8 @@
         'circle-radius': ['interpolate', ['linear'], ['zoom'],
           11, ['min', 7, ['+', 3, ['*', 0.4, ['coalesce', ['get', 'points'], 1]]]],
           16, ['min', 12, ['+', 5, ['*', 0.7, ['coalesce', ['get', 'points'], 1]]]]],
-        'circle-color': '#a855f7', 'circle-opacity': 0.85,
-        'circle-stroke-width': 1.5, 'circle-stroke-color': '#ffffff',
+        'circle-color': dv('--dv-marker-charger'), 'circle-opacity': 0.85,
+        'circle-stroke-width': 1.5, 'circle-stroke-color': dv('--dv-marker-charger-halo'),
       },
     })
     map.on('mouseenter', 'chargers', () => { map.getCanvas().style.cursor = 'pointer' })
@@ -606,7 +677,7 @@
       id: 'conns-fallback', type: 'circle', source: 'conns-fallback',
       paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 1.5, 16, 3.5],
-        'circle-color': tok('--lux-text-muted', '#8a8a8a'), 'circle-opacity': 0.65,
+        'circle-color': tok('--lux-text-muted', '#b9b7b0'), 'circle-opacity': 0.65,
       },
     })
     // Aansluitingen van het GESELECTEERDE pand: ring per adres, dikkere ring voor het actieve adres.
@@ -626,7 +697,7 @@
       paint: {
         'circle-radius': ['match', ['get', 'type'], 'HVMV', 9, 6],
         'circle-color': knelpunt ? gnKnelColor() : gnTypeColor(),
-        'circle-stroke-width': 2, 'circle-stroke-color': tok('--lux-surface', '#fff'),
+        'circle-stroke-width': knelpunt ? gnKnelStroke : 2, 'circle-stroke-color': tok('--lux-surface', '#1d1d1b'),
       },
     })
 
@@ -710,8 +781,8 @@
 
   function retokenize() {
     if (!map) return
-    if (map.getLayer('conns-fallback')) map.setPaintProperty('conns-fallback', 'circle-color', tok('--lux-text-muted', '#8a8a8a'))
-    if (map.getLayer('grid-nodes')) map.setPaintProperty('grid-nodes', 'circle-stroke-color', tok('--lux-surface', '#fff'))
+    if (map.getLayer('conns-fallback')) map.setPaintProperty('conns-fallback', 'circle-color', tok('--lux-text-muted', '#b9b7b0'))
+    if (map.getLayer('grid-nodes')) map.setPaintProperty('grid-nodes', 'circle-stroke-color', tok('--lux-surface', '#1d1d1b'))
     // De pand- en knoopkleuren zitten in applyOverlay: die kiest tussen de LUX-tokens (DEFAULT) en de
     // kaartlaag-schaal, zodat een thema-wissel een actieve kaartlaag niet overschrijft.
     applyOverlay()
@@ -802,8 +873,10 @@
 
 <!-- Lees-uit: verschijnt bij klik op een trafo (belasting), laadpaal, voedingsgebied (NBNL) of storing. Op alle schermen. -->
 {#if selected}
-  <div class="absolute left-1/2 top-16 z-10 w-[min(92vw,22rem)] -translate-x-1/2">
-    <div class="lux-panel flex flex-col gap-1.5 px-3 py-2.5 text-xs">
+  <!-- `readout-dock` zet de kop-afstand via --lux-header-offset (E1): 11 plekken schreven hier 64/72/76 px
+       met de hand; dit was de `top-16` (64 px) daarvan. Eén getal, één plek. -->
+  <div class="readout-dock absolute left-1/2 z-10 w-[min(92vw,22rem)] -translate-x-1/2">
+    <div class="lux-panel flex flex-col gap-1.5 px-3 py-2 text-xs">
       {#if selected.charger}
         <div class="flex items-start justify-between gap-2">
           <span class="font-heading font-semibold text-text">🔌 {selected.charger.title || 'Laadpaal'}</span>
@@ -814,14 +887,17 @@
       {:else if selected.congestie}
         {@const c = selected.congestie}
         {@const lbl = (s) => s >= 3 ? 'wachtrij/vol (rood)' : s === 2 ? 'vol (oranje)' : s === 1 ? 'beperkt (geel)' : s === 0 ? 'ruim (groen)' : 'onbekend'}
-        {@const dot = (s) => s >= 3 ? '#dc2626' : s === 2 ? '#f97316' : s === 1 ? '#eab308' : s === 0 ? '#22c55e' : '#9ca3af'}
+        <!-- Zelfde ramp als de kaart (dataviz palette 4) en dezelfde tweede cue: de RINGDIKTE stapt met de
+             klasse, zodat de stip ook zonder kleur te lezen is. Dit was kopie 4 van 5 van dezelfde ramp. -->
+        {@const dot = (s) => s >= 3 ? 'var(--dv-load-over)' : s === 2 ? 'var(--dv-load-high)' : s === 1 ? 'var(--dv-load-mid)' : s === 0 ? 'var(--dv-load-low)' : 'var(--dv-load-unknown)'}
+        {@const ring = (s) => s >= 3 ? 2.6 : s === 2 ? 1.8 : s === 1 ? 1.2 : s === 0 ? 0.6 : 0}
         <div class="flex items-start justify-between gap-2">
           <span class="font-heading font-semibold text-text">{c.naam || c.vg}</span>
           <button type="button" onclick={() => (selected = null)} aria-label="Sluiten" class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
         </div>
         <span class="text-muted">Voedingsgebied · {c.rnb || '—'}{c.jaar ? ` · ${c.jaar}` : ''}</span>
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(c.afname)}"></span>Afname (verbruik): {lbl(c.afname)}{c.cap_af != null ? ` · ${Math.round(c.ben_af)}/${Math.round(c.cap_af)} MW${c.wacht_af ? `, wachtrij ${Math.round(c.wacht_af)} MW` : ''}` : ''}</span>
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(c.opwek)}"></span>Opwek (teruglevering): {lbl(c.opwek)}{c.cap_op != null ? ` · ${Math.round(c.ben_op)}/${Math.round(c.cap_op)} MW${c.wacht_op ? `, wachtrij ${Math.round(c.wacht_op)} MW` : ''}` : ''}</span>
+        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(c.afname)};box-shadow:0 0 0 {ring(c.afname)}px var(--lux-text-muted)"></span>Afname (verbruik): {lbl(c.afname)}{c.cap_af != null ? ` · ${Math.round(c.ben_af)}/${Math.round(c.cap_af)} MW${c.wacht_af ? `, wachtrij ${Math.round(c.wacht_af)} MW` : ''}` : ''}</span>
+        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(c.opwek)};box-shadow:0 0 0 {ring(c.opwek)}px var(--lux-text-muted)"></span>Opwek (teruglevering): {lbl(c.opwek)}{c.cap_op != null ? ` · ${Math.round(c.ben_op)}/${Math.round(c.cap_op)} MW${c.wacht_op ? `, wachtrij ${Math.round(c.wacht_op)} MW` : ''}` : ''}</span>
         <span class="text-faint">Bron: NBNL-capaciteitskaart (gemeten).</span>
       {:else if selected.storing}
         {@const s = selected.storing}
@@ -829,7 +905,8 @@
           <span class="font-heading font-semibold text-text">Postcodegebied {s.pc4}</span>
           <button type="button" onclick={() => (selected = null)} aria-label="Sluiten" class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
         </div>
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{s.n12 >= 10 ? '#dc2626' : s.n12 >= 5 ? '#fb923c' : s.n12 >= 1 ? '#fde68a' : '#9ca3af'}"></span>{s.n12} storing{s.n12 === 1 ? '' : 'en'} in 12 mnd · {s.ntot} totaal (sinds 2012)</span>
+        <!-- Storingen-ramp (dataviz palette 5) + ringdikte als tweede cue; het aantal staat er ook in cijfers. -->
+        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{s.n12 >= 10 ? 'var(--dv-outage-high)' : s.n12 >= 5 ? 'var(--dv-outage-mid)' : s.n12 >= 1 ? 'var(--dv-outage-low)' : 'var(--dv-load-unknown)'};box-shadow:0 0 0 {s.n12 >= 10 ? 2.6 : s.n12 >= 5 ? 1.6 : s.n12 >= 1 ? 0.8 : 0}px var(--lux-text-muted)"></span>{s.n12} storing{s.n12 === 1 ? '' : 'en'} in 12 mnd · {s.ntot} totaal (sinds 2012)</span>
         <span class="text-faint">Liander iStoringen (elektriciteit). Stedin-gebieden: geen data.</span>
       {:else if selected.feeder}
         {@const f = selected.feeder}
@@ -838,7 +915,7 @@
           <span class="font-heading font-semibold text-text">{f.naam || f.trafo_id || '—'}</span>
           <button type="button" onclick={clearSelection} aria-label="Sluiten" class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
         </div>
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-sw" style="background:{FEEDER_COLORS[f.level]};opacity:0.8"></span>{lvlLabel}</span>
+        <span class="flex items-center gap-1.5 text-muted"><span class="lg-sw" style="background:{feederVar(f.level)};opacity:0.8"></span>{lvlLabel}</span>
         <span class="text-muted">{f.n_panden} panden{f.level === 'MS' ? ` · ${f.n_lv} LS-trafo's` : f.level === 'HV' ? ` · ${f.n_ms} MS-gebieden` : ''}</span>
         {#if f.level === 'LV'}<span class="text-faint">Hiërarchie naar boven: {f.zeker ? 'zeker (over echt netpad)' : 'geschat (via attach-brug)'}{f.reached_tennet ? '' : ' · bereikt TenneT niet'}</span>{/if}
         <span class="text-faint">Vorm = optelsom van de gekoppelde panden (flex-lab); hoger niveau = union van het lagere. Klik op de lege kaart om te wissen.</span>
@@ -848,7 +925,8 @@
         <button type="button" onclick={clearSelection} aria-label="Sluiten" class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
       </div>
       {#if selected.ratio != null}
-        <span class="mt-0.5 flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:8px;height:8px;background:{selected.ratio >= 1 ? '#dc2626' : selected.ratio >= 0.8 ? '#f59e0b' : selected.ratio >= 0.6 ? '#eab308' : '#22c55e'}"></span>Belasting {Math.round(selected.ratio * 100)}% · piek {Math.max(selected.afn || 0, selected.ter || 0)} kW / {selected.kva} kVA <span class="text-faint">(geschat)</span></span>
+        <!-- Trafo-belasting: dezelfde ramp én dezelfde ringdikte-stap als de stations op de kaart (kopie 5 van 5). -->
+        <span class="mt-1 flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:8px;height:8px;background:{selected.ratio >= 1 ? 'var(--dv-load-over)' : selected.ratio >= 0.8 ? 'var(--dv-load-high)' : selected.ratio >= 0.6 ? 'var(--dv-load-mid)' : 'var(--dv-load-low)'};box-shadow:0 0 0 {selected.ratio >= 1 ? 2.6 : selected.ratio >= 0.8 ? 1.8 : selected.ratio >= 0.6 ? 1.2 : 0.6}px var(--lux-text-muted)"></span>Belasting {Math.round(selected.ratio * 100)}% · piek {Math.max(selected.afn || 0, selected.ter || 0)} kW / {selected.kva} kVA <span class="text-faint">(geschat)</span></span>
       {:else}
         <span class="text-faint">Geen belastingdata voor deze trafo.</span>
       {/if}
@@ -860,7 +938,11 @@
 
 <style>
   .map { position: absolute; inset: 0; width: 100%; height: 100%; }
-  /* Alleen de swatches die het lees-uit-paneel hierboven gebruikt; de volledige legenda-set staat nu in App.svelte. */
-  .lg-dot { display: inline-block; border-radius: 9999px; flex: none; }
+  /* Eén getal voor 'hangt onder de kop' — zie --lux-header-offset in lux-tokens.css. */
+  .readout-dock { top: var(--lux-header-offset); }
+  /* Alleen de swatches die het lees-uit-paneel hierboven gebruikt; de volledige legenda-set staat nu in App.svelte.
+     De stip draagt de klasse in TWEE cues: de vulling (dataviz-palet) en de ringdikte (box-shadow, per rij
+     gezet) — dezelfde ringdikte-stap die de kaartlagen gebruiken. */
+  .lg-dot { display: inline-block; border-radius: var(--lux-radius-full); flex: none; }
   .lg-sw { display: inline-block; width: 12px; height: 10px; border-radius: 2px; opacity: 0.55; flex: none; }
 </style>
