@@ -213,3 +213,63 @@ ok   provenance: one changed token                 expected DIFFERENT       got 
 ```
 
 Also checked by hand against real files: `Class.J_EAProfile.java` vs its lux2 twin passes provenance; the same twin with one `double` changed to `float` fails both modes (`token 99` / `token 13`); the same twin with two comments added and one removed passes gate.
+
+---
+
+## Unit 4 — anchor CI job (plan 0.3b)
+
+`.github/workflows/ci.yml` splits into two jobs that run in parallel on every PR and on pushes to `main`:
+
+| job | name shown on the PR | what it runs |
+|---|---|---|
+| `build` | compile + fast tests | `:merged:compileJava :merged:compileTestJava` + the dataset-free tests (`energy.lux.spike.*`, `energy.lux.catalog.*`) — 7 tests, feedback in about a minute |
+| `anchors` | anchors (BUSINESSPARK + WOONWIJK, bit-exact + balance) | the **whole** `:merged:test` suite |
+
+The anchors job deliberately runs the full suite rather than a filtered subset: two complementary filters would leave a gap a newly added test class could fall through. It first echoes what the anchors are pinned to and the fixture's sha256, so the log says what it is measuring against before it measures, and it uploads the HTML/XML test report as an artifact when it goes red.
+
+No goldens are needed — the harness self-diffs, and the fixture (`spike/fixtures/`, committed in unit 1) plus the two demo databases are all in the repo, so a fresh clone is enough.
+
+**Anchors already reproduced on `ubuntu-latest` / JDK 25 in unit 1's own CI run** — bit-identical to the Windows numbers, which is a stronger result than the plan asked for:
+
+```
+=== ANCHORS BUSINESSPARK (Huidige situatie) — 19.5 s ===
+gridConnections = 225   energyAssets = 1491
+consumed_MWh    = 47786.55129723124
+produced_MWh    = 37983.879497671085
+balance closure = -7.2760e-11 MWh (tol 1e-09)
+=== ANCHORS WOONWIJK (Huidige situatie) — 83.3 s ===
+gridConnections = 719   energyAssets = 4429
+consumed_MWh    = 16923.768896245
+produced_MWh    = 4797.0246915259695
+balance closure = 1.4552e-11 MWh (tol 1e-09)
+```
+
+CI wall clock for the old single job: 3 m 41 s – 3 m 52 s across three runs (PRs 15, 16, 18).
+
+### CI red-proof (plan 0.3b done-when), observed and closed unmerged
+
+Throwaway PR **[#21](https://github.com/Zenmo/lux2/pull/21)** (branch `redproof/anchor-ci-1ulp-do-not-merge`, based on the unit-4 branch so it exercised the new two-job workflow) carried one change: `Math.nextUp` on `v_totalEnergyConsumed_MWh`. Result on GitHub Actions:
+
+| job | verdict | wall clock |
+|---|---|---|
+| `compile + fast tests` | **pass** | 1 m 34 s |
+| `anchors (BUSINESSPARK + WOONWIJK, bit-exact + balance)` | **fail** | 3 m 38 s |
+
+```
+RunTest > businessparkLoadsRunsAndHitsItsAnchors() FAILED
+    AssertionFailedError: BUSINESSPARK consumed anchor (bit-exact)
+        ==> expected: <47786.55129723124> but was: <47786.55129723125>
+BusinessparkAnchorTest > anchorsAreBitIdenticalAndBalanceCloses() FAILED
+    AssertionFailedError: BUSINESSPARK consumed anchor (bit-exact)
+        ==> expected: <47786.55129723124> but was: <47786.55129723125>
+WoonwijkAnchorTest > anchorsAreBitIdenticalAndBalanceCloses() FAILED
+    AssertionFailedError: WOONWIJK consumed anchor (bit-exact)
+        ==> expected: <16923.768896245> but was: <16923.768896245005>
+11 tests completed, 3 failed — BUILD FAILED in 3m 21s
+```
+
+Note the asymmetry: the fast job passed on code carrying a physics regression. That is precisely what the anchors job is for, and why the fast job must never be mistaken for the gate.
+
+PR #21 closed unmerged, branch deleted locally and on origin.
+
+The green side of the same workflow, on PR [#20](https://github.com/Zenmo/lux2/pull/20): `compile + fast tests` 1 m 45 s, `anchors` 4 m 37 s, both green.
