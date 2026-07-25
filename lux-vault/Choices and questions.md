@@ -1,18 +1,14 @@
-# Choices and questions
+# Choices and questions — decision archive
 
-*Worksheet — tracked on [[Auke's board]], which is the only place that lists what's open for Auke.* Answers may go straight into this note (type after **Answer:**) or just in the chat; ticking the box, moving the card and logging I do.
+*Nothing is open for Auke in this note. What Auke has to do lives on [[Auke's board]], and the active worksheet is [[Auke's review checklist]]. This note archives decisions once they're made, with their reasoning, so they stay findable.*
 
-## Open
+## Folded into the marathon round 1 (close automatically with it)
 
-- [ ] **B. What is v2 for?** Answered in [[Strategy - LUX v2]] §"What v2 is for" — sign off the strategy note (round 1) and this closes.
-	- Answer: 
-- [ ] **C. UI language.** Now folded into [[Auke's review checklist]] **Q7** (recommendation: port the remake's Dutch verbatim + scripted string extraction, so translation later is a lookup swap). Answer it there.
-	- Answer: 
-- [ ] **E. What carries over from `lux-refactor`?** Answered in [[Strategy - LUX v2]] §"What carries over" (instruments + ground truth + method + design system + rules active; the rest archive-to-consult). Sign off the strategy note and this closes.
-	- Answer: 
-- [ ] **Q1–Q10, the marathon decisions** — all in [[Auke's review checklist]], kept there (not duplicated here) so the marathon has one worksheet.
+- **B. What is v2 for?** — answered in [[Strategy - LUX v2]] §"What v2 is for"; your sign-off of the strategy note (round-1 card) closes it.
+- **C. UI language** — became **Q7** in [[Auke's review checklist]] (recommendation: port the remake's Dutch verbatim + scripted string extraction).
+- **E. What carries over from lux-refactor?** — answered in [[Strategy - LUX v2]] §"What carries over"; closes with the same sign-off.
 
-## Answered
+## Decided
 
-- [x] **A. Where does the vault live?** — **Answered 25 July: in the repo.** Explain to the team what it is and that it can be removed if they don't like it; Auke finds it a good way to keep track of Claude and structure the interaction, and Naud uses something similar with Claude projects. The vault is where everybody finds documentation (esp. Claude-produced markdown). Personal planning is demarcated in `Personal (Auke)\` — in git so it works on the laptop too, clearly marked as Auke-only, team-relevant items graduate to GitHub issues. Done: [[About this vault]] written for the team, personal area created, README section added, telling-Erik is carded on [[Auke's board]].
-- [x] **D. Division of labour / mandate.** — **Answered 25 July by Auke's mandate statement**: once a plan has cleared its review rounds, Claude has full mandate to execute it without per-step approval; Auke is only interrupted for genuinely meaningful decisions. Committing and merging are never such decisions — prompt commit + merge is a standing instruction (see [[Workflow]]). Work happens on branches with immediate merges, so parallel sessions see the way is clear.
+- **A. Where does the vault live?** — **In the repo** (25 July). Explain to the team what it is and that it can be removed if they don't like it; Auke finds it a good way to keep track of Claude and structure the interaction, and Naud uses something similar. The vault is where everybody finds documentation (esp. Claude-produced markdown). Personal planning is demarcated in `Personal (Auke)\` — in git so it works on the laptop too, team-relevant items graduate to GitHub issues. Done: [[About this vault]] written for the team, personal area created, README pointer added; telling-Erik is carded on [[Auke's board]].
+- **D. Division of labour / mandate** — **Answered 25 July by Auke's mandate statement**: once a plan has cleared its review rounds, Claude has full mandate to execute without per-step approval; Auke is only interrupted for genuinely meaningful decisions. Committing and merging are never such decisions — prompt commit + merge is a standing instruction (see [[Workflow]]). Work happens on branches with immediate merges, so parallel sessions see the way is clear.

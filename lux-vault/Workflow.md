@@ -17,9 +17,9 @@ The chat is for talking; Auke reads back here, in Obsidian. Anything that has to
 | [[Delivered]] | Which output exists and where (full path)? Which version is "the good one"? |
 | [[Log]] | What happened when, and how was it checked? |
 | [[Repo map]] | What lives where in the code, and what talks to what? |
-| [[Choices and questions]] | Worksheet for open decisions (tracked on Auke's board, answered in place). |
+| [[Choices and questions]] | Decision archive — nothing open for Auke lives there. |
 
-Answering a choice may go in the worksheet itself (type after **Answer:**) or just in the chat.
+Answering a choice happens on the active worksheet the board card links to (type after **Answer:**) or just in the chat.
 
 ## Auke's board is the only cockpit for Auke
 

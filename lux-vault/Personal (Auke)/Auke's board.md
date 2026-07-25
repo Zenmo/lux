@@ -4,7 +4,7 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
-- [ ] **Marathon round 1** — read [[Auke's review checklist]] veto-style: strike what's wrong, ignore the rest (anything unanswered at GO = its recommendation). **Gates the whole marathon.** Includes a once-over of the "team" section in [[Strategy - LUX v2]] — you know the humans, I only know the docs.
+- [ ] **Marathon round 1** — read [[Auke's review checklist]] veto-style: strike what's wrong, ignore the rest (anything unanswered at GO = its recommendation). **Gates the whole marathon**, and closes archive items B/C/E in one go. Includes a once-over of the "team" section in [[Strategy - LUX v2]] — you know the humans, I only know the docs.
 - [ ] **Sign off [[Workflow]]** — the agreement loaded into every session: commit-and-merge mandate, questions-are-not-permissions, and this board as your only cockpit.
 
 ## Do

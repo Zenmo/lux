@@ -2,6 +2,12 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 — Single-cockpit sharpened: worksheets de-checkboxed, Choices emptied
+
+- **What**: Auke's screenshot showed two leftovers competing with [[Auke's board]]: the review checklist and Choices and questions both *looked* like task lists (checkbox syntax, open items). Fixed: [[Auke's review checklist]] converted from `- [ ]` checkboxes to plain question paragraphs (10 questions, 10 Answer-fields, 0 checkboxes — function unchanged); [[Choices and questions]] rewritten as a **decision archive** with explicitly nothing open in it (B/C/E folded into the round-1 card — B and E close with the strategy sign-off, C became Q7; A and D archived under *Decided*). [[Workflow]] table row updated; the round-1 board card now says it closes B/C/E too.
+- **Kanban rendering**: the plugin is installed and pre-enabled in `community-plugins.json`; the board shows as a plain note until Auke flips the per-vault, per-machine Obsidian switch (Settings → Community plugins → "Turn on community plugins") — app-level trust that no file in the repo can set. Told him the exact clicks in chat.
+- **How checked**: `grep -c` on the checklist: 10 `**Q` paragraphs, 10 Answer-fields, 0 remaining `[ ]`; vault-wide grep confirms no open-item checkboxes outside the board; wiki-links all resolve. Content of the ten questions untouched (byte-identical text, only list syntax changed).
+
 ## 2026-07-25 — Auke's board: one kanban as the only cockpit for Auke
 
 - **What**: on Auke's go-ahead (after yesterday's question-only turn), the Kanban plugin (v2.0.51, 1.1 MB, 3 files) was copied from the holonstudie vault into `lux-vault\.obsidian\plugins\` and enabled; **[[Auke's board]]** created in `Personal (Auke)\` with four columns (Decide / Do / Waiting on others / Done) carrying every open Auke-item: marathon round 1 (veto-style), Workflow sign-off, tell-the-team, machine 2 at GO, batched taste-checks, Monday parity conversation, Erik's #2 hand-over, the three delegated issues.
