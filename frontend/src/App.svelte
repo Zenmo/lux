@@ -10,17 +10,20 @@
   import MapOverlayStrip from './lib/components/MapOverlayStrip.svelte'
   import GcPicker from './lib/components/GcPicker.svelte'
   import FilterPanel from './lib/components/FilterPanel.svelte'
+  import EHubPanel from './lib/components/EHubPanel.svelte'
+  import CapacitySharingModal from './lib/components/CapacitySharingModal.svelte'
   import Skeleton from './lib/components/Skeleton.svelte'
   import Onboarding from './lib/components/Onboarding.svelte'
   import Logo from './lib/components/Logo.svelte'
   import { fmtMWh, fmt1 } from './lib/format.js'
-  import { getCatalog, getResults, postValues, getGeo } from './lib/api.js'
+  import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing } from './lib/api.js'
   import { themeState } from './lib/theme.svelte.js'
   import { t, tf } from './lib/i18n/labels'
   import { bucketsFor, bucketOf, loopColor, overlayDef, projectTypeOf, loadedOverlays } from './lib/overlays'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './lib/uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './lib/filters'
   import { isCompanyGc } from './lib/company'
+  import { applyControls, contractRequest, ehubState, pickCapacitySharingGc, resetCapacitySharingSettings, validateContract } from './lib/ehub.svelte'
 
   const datasets = [
     { value: 'businesspark', label: 'Bedrijventerrein' },
@@ -519,6 +522,178 @@
     else if (scopeSel?.kind === 'selection') { selectedGcId = null; scopeSel = null }
   })
 
+  // ── G4-⑤ De ENERGIEHUB-CONFIGURATOR (tabEHub, spec §gr_hubSliders/§gr_nfatoSettings) ────────────────────
+  // Drie OL_UIMode-waarden horen bij dit scherm: EHUBSELECTION (panden voor de hub aanwijzen, deelt FILTER's
+  // klik-case), EHUB (het dashboard; de kaart-case is bewust leeg) en CAPACITY_SHARING_SELECTION (twee
+  // aansluitingen aanwijzen voor een contract). De staat zelf zit in lib/ehub.svelte.ts; hier alleen de
+  // koppeling aan de kaart, de engine en het resultatenpaneel.
+  const gcOptions = $derived((data?.gridConnections ?? []).map((g) => ({ id: g.id, type: g.type })))
+
+  /** GET /capacity-sharing: de 8 bedieningen met de bereiken van de bron + de contracten die er al staan. */
+  async function refreshCapacitySharing(seedControls = false) {
+    if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
+    try {
+      const s = await getCapacitySharing(dataset)
+      if (seedControls || ehubState.controls.length === 0) applyControls(s.controls ?? [])
+      ehubState.contracts = s.contracts ?? []
+      ehubState.flows = s.flows ?? []
+      ehubState.hasContracts = !!s.hasContracts
+    } catch {
+      ehubState.error = { key: 'ehub.error.offline' }
+    }
+  }
+
+  function toggleEHubPanel() {
+    ehubState.open = !ehubState.open
+    if (ehubState.open) {
+      if (filterOpen) toggleFilterPanel()          // beide panelen staan links; één tegelijk
+      clearMapSelection()
+      refreshCapacitySharing(true)
+    } else {
+      exitEnergyHub()
+    }
+  }
+
+  // f_startEnergyHubConfiguration: pauzeert de simulatie, zet EHUBSELECTION, toont het forced-click scherm.
+  function startEnergyHubConfiguration() {
+    ehubState.members = []
+    ehubState.phase = 'SELECTING'
+    ehubState.error = null
+    setUiMode('EHUBSELECTION')
+  }
+  // f_finalizeEnergyHubConfiguration: EHUBSELECTION -> EHUB, en het dashboard leest de coop van de engine.
+  function finalizeEnergyHubConfiguration() {
+    if (ehubState.members.length < 2) { ehubState.error = { key: 'ehub.selection.needTwo' }; return }
+    ehubState.phase = 'ACTIVE'
+    setUiMode('EHUB')
+    selectedGcId = null
+    scopeSel = live ? { type: 'coop', id: 'ehub', ids: [...ehubState.members], kind: 'hub' } : null
+  }
+  // gr_button_reconfigureEhub: terug naar EHUBSELECTION met de leden nog in de hand.
+  function reconfigureEnergyHub() {
+    ehubState.phase = 'SELECTING'
+    setUiMode('EHUBSELECTION')
+    scopeSel = null
+  }
+  // gr_buttonExit / f_cancelEnergyHubConfiguration: alles terug naar DEFAULT.
+  function exitEnergyHub() {
+    ehubState.phase = 'IDLE'
+    ehubState.members = []
+    ehubState.tab = 'HUB'
+    resetCapacitySharingSettings()
+    setUiMode('DEFAULT')
+    if (scopeSel?.kind === 'hub') { scopeSel = null; selectedGcId = null }
+  }
+
+  // gr_energieHubButton: zet CAPACITY_SHARING_SELECTION, opent de modal, en pre-seedt de ontvangende
+  // aansluiting uit een al geselecteerd gebouw — precies de optionele pre-seed van de OnClickCode.
+  function openNfatoSettings() {
+    ehubState.tab = 'NFATO'
+    ehubState.error = null
+    if (!ehubState.recievingGC && selectedGcId) ehubState.recievingGC = selectedGcId
+    setUiMode('CAPACITY_SHARING_SELECTION')
+  }
+  // button_cancelCapacitySharging: f_setTab(HUB) + f_resetCapacitySharingSettings (die zet ook de modus terug).
+  function cancelNfato() {
+    resetCapacitySharingSettings()
+    setUiMode(ehubState.phase === 'ACTIVE' ? 'EHUB' : 'DEFAULT')
+  }
+
+  /** De engine-weigering vertalen naar een regel uit de tabel; de letterlijke zin reist mee als detail. */
+  function ehubErrorFor(res) {
+    const key = res.kind === 'capacity' ? 'ehub.error.capacity'
+      : res.kind === 'guard' ? 'ehub.error.needTwo'
+        : 'ehub.error.request'
+    return { key, detail: res.error }
+  }
+
+  // button_confirmCapacitySharingContract: eerst de drie guards (zie validateContract — de bron laat er twee
+  // stilletjes falen), dan één POST die het hele wizard-drieluik draait en één keer herrekent.
+  async function confirmCapacitySharing() {
+    const bad = validateContract()
+    if (bad) { ehubState.error = bad; return }
+    if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
+    const pair = { receiving: ehubState.recievingGC, sending: ehubState.sendingGC }
+    ehubState.busy = true
+    busy = true
+    try {
+      const res = await postCapacitySharing(dataset, contractRequest())
+      if (!res.ok) { ehubState.error = ehubErrorFor(res); return }
+      ehubState.contracts = res.contracts ?? []
+      ehubState.flows = res.flows ?? []
+      ehubState.hasContracts = !!res.hasContracts
+      if (res.results) {
+        data = res.results
+        if (catalog) catalog.scenario = res.results.scenario
+      }
+      resetCapacitySharingSettings()                       // f_resetCapacitySharingSettings na Voltooi
+      setUiMode(ehubState.phase === 'ACTIVE' ? 'EHUB' : 'DEFAULT')
+      viewContractPair(pair.receiving, pair.sending)       // de stromen meteen zichtbaar maken
+    } catch (e) {
+      ehubState.error = { key: 'ehub.error.request', detail: e.message }
+    } finally {
+      ehubState.busy = false
+      busy = false
+    }
+  }
+
+  // gr_removeCapacitySharingContracts: clearSharedCapacityManagers() over alle actieve aansluitingen.
+  async function removeAllCapacitySharing() {
+    if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
+    ehubState.busy = true
+    busy = true
+    try {
+      const res = await postCapacitySharing(dataset, { action: 'clear' })
+      if (!res.ok) { ehubState.error = ehubErrorFor(res); return }
+      ehubState.contracts = res.contracts ?? []
+      ehubState.flows = res.flows ?? []
+      ehubState.hasContracts = !!res.hasContracts
+      if (res.results) {
+        data = res.results
+        if (catalog) catalog.scenario = res.results.scenario
+      }
+      if (scopeSel?.kind === 'contract') { scopeSel = null; selectedGcId = null }
+    } catch (e) {
+      ehubState.error = { key: 'ehub.error.request', detail: e.message }
+    } finally {
+      ehubState.busy = false
+      busy = false
+    }
+  }
+
+  /** De twee partijen van een contract als één groep tonen — de engine telt ze collectief op (POST /coop). */
+  function viewContractPair(receivingId, sendingId) {
+    if (!live || !receivingId || !sendingId || receivingId === sendingId) return
+    selectedGcId = null
+    scopeSel = { type: 'coop', id: `${sendingId} → ${receivingId}`, ids: [receivingId, sendingId], kind: 'contract' }
+  }
+
+  // EHUBSELECTION deelt FILTER's klik-case: een klik zet alle aansluitingen van het aangeklikte object aan/uit.
+  registerMapClickHandler('EHUBSELECTION', (p) => {
+    const ids = clickedConnIds(p)
+    if (!ids.length) return
+    const s = new Set(ehubState.members)
+    const on = ids.some((id) => s.has(id))
+    for (const id of ids) { if (on) s.delete(id); else if (gcIds.has(id)) s.add(id) }
+    ehubState.members = [...s]
+  })
+
+  // CAPACITY_SHARING_SELECTION -> f_checkGISRegion: eerst de ontvanger, dan de leverancier; de tweede keuze
+  // zet de modus zelf terug op DEFAULT (dat doet de bron ook, binnen f_checkGISRegion).
+  registerMapClickHandler('CAPACITY_SHARING_SELECTION', (p) => {
+    const ids = clickedConnIds(p)
+    const id = ids.find((x) => gcIds.has(x)) ?? null
+    if (pickCapacitySharingGc(id) === 'sending') setUiMode('DEFAULT')
+  })
+
+  /** De panden die de hub-leden beslaan — de kaart omlijnt ze allemaal tijdens EHUBSELECTION. */
+  const ehubPandIds = $derived.by(() => {
+    if (ehubState.members.length === 0) return []
+    const s = new Set()
+    for (const id of ehubState.members) { const b = engineBuildingOf.get(id); if (b) s.add(b) }
+    return [...s]
+  })
+
   /** The panden the current filter selection covers — the map outlines all of them, not just one. */
   const selectedPandIds = $derived.by(() => {
     if (!filterOpen || selectionIds.length === 0) return []
@@ -527,9 +702,21 @@
     return [...s]
   })
 
-  const mapSelection = $derived(filterOpen && selectionIds.length
-    ? { pandid: null, pandids: selectedPandIds, gcIds: selectionIds, activeGcId: null }
-    : buildingSel
+  /** De twee aansluitingen van een lopende capaciteitsdeling-keuze (ontvanger + leverancier). */
+  const nfatoIds = $derived([ehubState.recievingGC, ehubState.sendingGC].filter(Boolean))
+  const nfatoPandIds = $derived.by(() => {
+    const s = new Set()
+    for (const id of nfatoIds) { const b = engineBuildingOf.get(id); if (b) s.add(b) }
+    return [...s]
+  })
+
+  const mapSelection = $derived(ehubState.open && nfatoIds.length
+    ? { pandid: null, pandids: nfatoPandIds, gcIds: nfatoIds, activeGcId: ehubState.sendingGC ?? ehubState.recievingGC }
+    : ehubState.open && ehubState.members.length
+      ? { pandid: null, pandids: ehubPandIds, gcIds: ehubState.members, activeGcId: null }
+      : filterOpen && selectionIds.length
+        ? { pandid: null, pandids: selectedPandIds, gcIds: selectionIds, activeGcId: null }
+        : buildingSel
       ? { pandid: buildingSel.pandid, pandids: [String(buildingSel.pandid)], gcIds: buildingSel.knownIds, activeGcId: buildingSel.index > 0 ? (buildingSel.connIds[buildingSel.index - 1] ?? null) : null }
       : { pandid: null, pandids: [], gcIds: [], activeGcId: null })
   // Trafo-belasting voor de kaartkleuring, uit de bulk-/results-scalars (L4.4 gridNodes, 11 scalars per knoop):
@@ -589,6 +776,18 @@
     manualDeselected = []
     manualMode = false
     filterError = null
+    // Idem voor de energiehub: leden en de lopende contract-keuze horen bij het vorige project. De CONTRACTEN
+    // zelf horen bij de sessie van dat project (de server houdt er één per dataset), dus die worden na de load
+    // opnieuw opgehaald in plaats van weggegooid.
+    ehubState.phase = 'IDLE'
+    ehubState.members = []
+    ehubState.tab = 'HUB'
+    ehubState.recievingGC = null
+    ehubState.sendingGC = null
+    ehubState.contracts = []
+    ehubState.flows = []
+    ehubState.hasContracts = false
+    ehubState.error = null
     geo = null
     buildings = null
     net = null
@@ -636,6 +835,14 @@
       live = true
       // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
       getGeo(set).then((g) => { if (!cancelled()) geo = g }).catch(() => {})
+      // Capaciteitsdeling-staat van DIT project (bedieningen + contracten) — ook niet-blokkerend.
+      getCapacitySharing(set).then((cs) => {
+        if (cancelled()) return
+        applyControls(cs.controls ?? [])
+        ehubState.contracts = cs.contracts ?? []
+        ehubState.flows = cs.flows ?? []
+        ehubState.hasContracts = !!cs.hasContracts
+      }).catch(() => {})
       // Gedeelde staat uit de URL eenmalig toepassen (na het vastleggen van de Huidige-baseline hierboven).
       if (pendingHashApply && (pendingHashApply.s || pendingHashApply.sc)) {
         const body = {}
@@ -829,6 +1036,19 @@
     {t('filter.panel.open')}
     {#if filterOpen && selectionIds.length}<span class="rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">{selectionIds.length}</span>{/if}
   </button>
+  <!-- tabEHub: de energiehub-configurator (gr_hubSliders). In het origineel een tab in de linker tabstrip;
+       hier een knop naast de filter, zodat beide panelen dezelfde plek en dezelfde regels delen. -->
+  <button
+    type="button"
+    onclick={toggleEHubPanel}
+    aria-pressed={ehubState.open}
+    data-testid="ehub-button"
+    title={t('ehub.panel.title')}
+    class="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {ehubState.open ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
+    {t('ehub.panel.open')}
+    {#if ehubState.contracts.length}<span class="rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">{ehubState.contracts.length}</span>{/if}
+  </button>
   <!-- Legenda-popover: uitklapbaar naast 'Lagen', zelfde stijl. Toont alleen de symbolen van de actieve lagen. -->
   <div class="relative">
     <button
@@ -932,6 +1152,28 @@
                onpickgc={(id) => { selectedGcId = id; if (live) scopeSel = { type: 'gc', id } }} />
 {/if}
 
+<!-- tabEHub gr_hubSliders + gr_nfatoSettings: de 2-standen configurator. De modal (NFATO) ligt naast het
+     paneel (HUB), zoals de bron ze met f_setTab wisselt op dezelfde XCode/YCode-plek. -->
+{#if ehubState.open && data}
+  {#if ehubState.phase === 'SELECTING'}
+    <div class="pointer-events-none fixed left-1/2 top-[72px] z-40 -translate-x-1/2 rounded-full border border-accent bg-accent/10 px-3 py-1 font-heading text-xs font-bold tracking-wide text-accent"
+         data-testid="ehub-mode-title">{t('ehub.title.selection')}</div>
+  {/if}
+  <EHubPanel onclose={toggleEHubPanel}
+             onstart={startEnergyHubConfiguration}
+             onfinalize={finalizeEnergyHubConfiguration}
+             oncancelselection={exitEnergyHub}
+             onreconfigure={reconfigureEnergyHub}
+             onexit={exitEnergyHub}
+             onaddnfato={openNfatoSettings}
+             onremoveall={removeAllCapacitySharing}
+             onviewpair={viewContractPair}
+             ondismisserror={() => (ehubState.error = null)} />
+  {#if ehubState.tab === 'NFATO'}
+    <CapacitySharingModal {gcOptions} onconfirm={confirmCapacitySharing} oncancel={cancelNfato} />
+  {/if}
+{/if}
+
 <!-- Multi-GC pandklik: de adres-keuze van §8 (index 0 = pandtotaal). -->
 {#if showPicker}
   <div class="pointer-events-auto fixed left-1/2 top-[72px] z-30 w-[min(340px,92vw)] -translate-x-1/2">
@@ -1021,7 +1263,8 @@
     <div class="panel-dock panel-left lux-scroll pointer-events-auto relative w-full">
       <!-- gr_filterOverlay (§6): in FILTER-modus slikken rect_filterModusSettingClickBlocker /
            ...SettingBlocker de kliks op het slider-gebied, met de verbatim uitleg erbij. -->
-      {#if filterOpen}
+      <!-- EHUBSELECTION deelt deze blokkade: de bron toont daar hetzelfde filter-interface (spec §7.1). -->
+      {#if filterOpen || ehubState.phase === 'SELECTING'}
         <div class="filter-blocker" data-testid="filter-blocker" aria-hidden="true">
           <p>{t('filter.overlay.blockExplanation')}</p>
         </div>

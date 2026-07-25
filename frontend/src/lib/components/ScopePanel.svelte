@@ -21,12 +21,15 @@
   // `id` is then the BAG pand id (display only) and `ids` are the connections the engine aggregates.
   // G4-③: the same 'coop' scope carries a FILTER SELECTION (`kind: 'selection'`), which is what f_applyFilter
   // does too — `c_selectedGridConnections.size() > 1` ⇒ `f_addEnergyCoop(...)` ⇒ `f_updateResultsUI(coop)`.
-  // One scope, two origins; only the heading differs.
+  // G4-⑤: and two more origins for the SAME scope — `kind: 'hub'` (the energy hub's members, what
+  // `f_finalizeEnergyHubConfiguration` copies into `v_energyHubCoop`) and `kind: 'contract'` (the two
+  // connections of one capacity-sharing contract). All four are one engine call: POST /coop over the ids.
+  // One scope, four origins; only the heading differs.
   export interface ScopeSel {
     type: 'gc' | 'node' | 'coop'
     id: string
     ids?: readonly string[]
-    kind?: 'building' | 'selection'
+    kind?: 'building' | 'selection' | 'hub' | 'contract'
   }
 
   // ---- /scope-payloadvormen (subset die we tonen; contract = RapidRunSerializer) --------------------------------
@@ -144,6 +147,14 @@
     HVHV: 'HS-koppelstation',
     HT: 'Warmtenet-knooppunt',
   }
+
+  // Waar een 'coop'-scope vandaan komt — vier herkomsten, één engine-aanroep (POST /coop over de ids).
+  const COOP_KIND_LABEL = {
+    building: 'scope.coop.title',
+    selection: 'scope.selection.title',
+    hub: 'scope.hub.title',
+    contract: 'scope.contract.title',
+  } as const
   // Periodes-splits van f_nodeMetering/f_calculateKPIs, in serializer-volgorde (nodeDetailMap r.209-222).
   const PERIOD_NL: ReadonlyArray<[string, string]> = [
     ['summerWeek', 'Zomerweek'],
@@ -168,7 +179,7 @@
     </button>
     <div class="mt-2 flex flex-wrap items-baseline justify-between gap-2">
       <div class="min-w-0">
-        <div class="text-xs text-faint" data-testid="scope-kicker">{scope.type === 'gc' ? 'Aansluiting' : scope.type === 'coop' ? (scope.kind === 'selection' ? t('scope.selection.title') : t('scope.coop.title')) : (NODE_TYPE_NL[node?.type ?? ''] ?? 'Trafo/station')}</div>
+        <div class="text-xs text-faint" data-testid="scope-kicker">{scope.type === 'gc' ? 'Aansluiting' : scope.type === 'coop' ? t(COOP_KIND_LABEL[scope.kind ?? 'building']) : (NODE_TYPE_NL[node?.type ?? ''] ?? 'Trafo/station')}</div>
         <h2 class="break-all font-heading text-lg font-semibold">{scope.id}</h2>
       </div>
       {#if busy}<span class="text-xs text-accent">herrekenen…</span>{/if}

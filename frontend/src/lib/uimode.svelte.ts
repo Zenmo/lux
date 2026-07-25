@@ -6,13 +6,15 @@
 // `switch (v_currentUIMode)` in `f_clickOnMap(clickx, clicky)` — 6 case labels over 7 enum values (EHUB has no
 // case: in EHUB the map is re-parented into the EHub dashboard and clicks here are inert).
 //
-// What this file ships now: DEFAULT (G4-②) and FILTER (G4-③). The other five modes are declared in the registry
-// with `implemented: false`, an owner and a note, and their click routing is a HANDLER LOOKUP, not a switch — so
-// the sessions that build EHUBSELECTION+EHUB (G4-⑤) / ADD_CUSTOMGC / REMOVE_CUSTOMGC /
-// CAPACITY_SHARING_SELECTION register their handler and flip one flag. Nothing in the map or the app branches
-// on a mode literal (issue #5's constraint: registry-driven, never hardcoded against a future mode). FILTER
-// arrived exactly that way: G4-③ added one `registerMapClickHandler('FILTER', …)` call and flipped this flag —
-// no branch anywhere else changed.
+// What this file ships now: DEFAULT (G4-②), FILTER (G4-③) and the hub configurator's three — EHUBSELECTION,
+// EHUB and CAPACITY_SHARING_SELECTION (G4-⑤). The remaining two (ADD_CUSTOMGC / REMOVE_CUSTOMGC, the
+// tabElectricity slice) are declared in the registry with `implemented: false`, an owner and a note, and their
+// click routing is a HANDLER LOOKUP, not a switch — so the session that builds them registers its handler and
+// flips one flag. Nothing in the map or the app branches on a mode literal (issue #5's constraint:
+// registry-driven, never hardcoded against a future mode). Both later modes arrived exactly that way: G4-③ added
+// one `registerMapClickHandler('FILTER', …)` call and G4-⑤ two more — no branch anywhere else changed. EHUB
+// needed no handler at all: `handlesMapClick: false` already routed it to 'inert', which is the source's own
+// "no case label" behaviour, so implementing EHUB meant flipping the flag and nothing else.
 //
 // Deliberate deviation from the original, for the record: the Java version throws nothing when a mode has no
 // case — it silently falls through. Here an unhandled mode is *visible*: `dispatchMapClick` returns
@@ -52,11 +54,11 @@ export const UI_MODE_REGISTRY: readonly UiModeDef[] = [
     note: 'Klik selecteert een gridnode of een gebouw (en binnen een pand met meerdere aansluitingen: de adres-keuze).' },
   { id: 'FILTER', handlesMapClick: true, implemented: true, owner: 'G4-3 (GC filter/groups)',
     note: 'Handmatige selectie / lus- of buurtkeuze op de kaart; deelt de switch-case met EHUBSELECTION.' },
-  { id: 'EHUB', handlesMapClick: false, implemented: false, owner: 'G4-5 (hub configurator)',
+  { id: 'EHUB', handlesMapClick: false, implemented: true, owner: 'G4-5 (hub configurator)',
     note: 'Geen kaart-case: de kaart hangt in het EHub-dashboard, UI_EnergyHub bezit de interacties.' },
-  { id: 'EHUBSELECTION', handlesMapClick: true, implemented: false, owner: 'G4-5 (hub configurator)',
+  { id: 'EHUBSELECTION', handlesMapClick: true, implemented: true, owner: 'G4-5 (hub configurator)',
     note: 'Panden aanwijzen voor een energiehub; zelfde klikroutering als FILTER.' },
-  { id: 'CAPACITY_SHARING_SELECTION', handlesMapClick: true, implemented: false, owner: 'tabEHub-slice',
+  { id: 'CAPACITY_SHARING_SELECTION', handlesMapClick: true, implemented: true, owner: 'G4-5 (hub configurator)',
     note: 'Klik gaat naar tabEHub.f_checkGISRegion; tabEHub zet de modus zelf terug op DEFAULT.' },
   { id: 'ADD_CUSTOMGC', handlesMapClick: true, implemented: false, owner: 'tabElectricity-slice',
     note: 'Twee fasen: polygoonpunten verzamelen, daarna een trafo aanwijzen.' },
