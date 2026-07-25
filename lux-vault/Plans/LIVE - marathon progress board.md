@@ -8,7 +8,7 @@ cssclasses:
 *Follow-along screen for the [[Marathon 25-26 July and week plan|marathon]], in plain language. The machine heartbeat directly below is auto-written by `tools/board.sh` — counts straight from git and GitHub, no judgement; the prose rows are still written by sessions when they land work. Everything here is measured — no "should work".*
 
 <!-- AUTOBEAT:BEGIN — machine-written by tools/board.sh; edit anything outside these markers, never inside -->
-> ⏱️ **Machine heartbeat — Sat 25 Jul 23:48** · GO 11:30 → **12 h 18** in · **31 PRs merged** since GO · open: #42, #39 · last work landed `7005ed1`, **6 min** ago · **43 work landings** on `main` since GO · worktrees: a16/bilingual 7 h 25 · trackf/loader-split-for-ate 8 h 06 · trackc/u3-interface-refusal 4 min · checkout: 0 non-board files modified/untracked
+> ⏱️ **Machine heartbeat — Sat 25 Jul 23:58** · GO 11:30 → **12 h 28** in · **31 PRs merged** since GO · open: #42, #39 · last work landed `42bc410`, **1 min** ago · **44 work landings** on `main` since GO · worktrees: a16/bilingual 7 h 35 · a19/b-loop-hardening 7 h 35 · a19/c-key-display 7 h 35 · trackf/loader-split-for-ate 8 h 17 · trackc/u3-interface-refusal 14 min · checkout: 0 non-board files modified/untracked
 <!-- AUTOBEAT:END -->
 
 > **Orchestrator heartbeat — last hand-written refresh: Sat 25 July, 17:30** · GO was **11:30** → **6 h 00 into the marathon** · **30 landed, 2 in review, 1 working** · sessions alive: **1 + me** · nothing stuck (the working session committed at 17:19; the other three worktrees are *finished*, not silent).
