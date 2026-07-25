@@ -1,6 +1,6 @@
 # Strategy — LUX v2
 
-*Status: waiting on Auke (adversarial review round 1) · Written 25 July 2026 by Fable, from a 13-agent study of all 56 documentation files in `C:\dev\lux-refactor` (every .md covered, verified by a completeness pass) plus all 14 GitHub issues. This note is meant to outlive the port. Index: [[Plans]] · Plan: [[Marathon 25-26 July and week plan]] · Your worksheet: [[Auke's review checklist]]*
+*Status: signed off by Auke 25 July (round 1: B, E, team section edited in his voice); round-2 revisions folded in. Written 25 July 2026 by Fable, from a 13-agent study of all 56 documentation files in `C:\dev\lux-refactor` (every .md covered, verified by a completeness pass) plus all 14 GitHub issues. This note is meant to outlive the port. Index: [[Plans]] · Plan: [[Marathon 25-26 July and week plan]] · Worksheet: [[Auke's review checklist]]*
 
 ## What v2 is for
 
@@ -34,7 +34,7 @@ These carry from the lux-refactor constitution into v2 — they are what kept mo
 
 ## The architecture direction
 
-Ate's three-layer model (endorsed in the 23-July architect doc, sketched in issue [#13](https://github.com/Zenmo/lux2/issues/13)): **(1) a logic-free frontend** — even slider state lives server-side; **(2) a Java middle layer holding state** — the catalog/session layer; **(3) domain logic that knows only variables.** The embryo exists and works: `GET /catalog` + `POST /values` with a declarative, order-carrying SliderDef catalog rendered generically. Erik's use-case list (issue [#2](https://github.com/Zenmo/lux2/issues/2)) is the API's functional spec; **Erik explicitly said he will describe the implementation and hand it over — the API design is his to shape, ours to build.** Known must-fixes when that lands: session-per-user, apply/run split (Ate's wish), results DTOs (the engine's `J_RapidRunData` is `@JsonIgnoreType` on purpose), scalars/duration-curves per scope — never raw 719×35,040 series.
+Ate's three-layer model (endorsed in the 23-July architect doc, sketched in issue [#13](https://github.com/Zenmo/lux2/issues/13)): **(1) a logic-free frontend** — even slider state lives server-side; **(2) a middle layer holding state** — the catalog/session layer, which **Erik wants in Kotlin** so the Java-fluent modelers can read and manipulate it (Auke, round 1: "very important for Erik's support"; note that lux2's `:shared` Kotlin-Multiplatform module plus the root npm-workspace bridge already looks like the intended skeleton for exactly this); **(3) domain logic that knows only variables.** The embryo exists and works: `GET /catalog` + `POST /values` with a declarative, order-carrying SliderDef catalog rendered generically. Erik's use-case list (issue [#2](https://github.com/Zenmo/lux2/issues/2)) is the API's functional spec; **Erik explicitly said he will describe the implementation and hand it over — the API design is his to shape, ours to build.** Known must-fixes when that lands: session-per-user, apply/run split (Ate's wish), results DTOs (the engine's `J_RapidRunData` is `@JsonIgnoreType` on purpose), scalars/duration-curves per scope — never raw 719×35,040 series.
 
 ## What carries over from lux-refactor, and as what
 
@@ -51,9 +51,3 @@ Ate's three-layer model (endorsed in the 23-July architect doc, sketched in issu
 
 Erik (the only career coder; architecture owner; lost a day to a repo that wouldn't compile). Ate (knows the model line by line; code owner; doesn't want to lose his Java; his remake becomes the template, his wording preferences matter, see issue #9 which he assigned to himself). Luc (conceptually strong, AI-skeptical — wins on proof, not persuasion). Bas & Kofi (built the remake). Naud (uses Claude-project-vault-style documentation himself and is closely working on flex-lab). The two-day marathon exists **because** the team swung to support. Now they need code that is easier to read, comments reinstated, help with recreating the project file, gate-green work so Claude's work kan be trusted, plus their own UI running in a browser without Anylogic.
 
-## Answers this note gives to open choices
-
-- **B (what is v2 for)** — answered above; tick it if you sign off on this note. Auke: ok
-- **E (what carries from lux-refactor)** — the table above. Auke: ok.
-- **C (UI language)** — recommendation lives in [[Auke's review checklist]] Q7. Auke: let's tackle there.
-Auke: so "Answers..." chapter can now be removed.

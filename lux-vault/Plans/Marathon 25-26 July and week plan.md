@@ -1,113 +1,149 @@
-# Marathon 25–26 July + week plan
+# Marathon 26–27 July + week plan
 
-*Status: waiting on Auke (adversarial review round 1 of 3) · Written 25 July 2026 by Fable (strategist), v2 with the new-GUI integration made explicit and the critical-path audit added to rounds 2–3. Execution by Opus once all three review rounds clear — **nothing in here is executed until then**. Strategy: [[Strategy - LUX v2]] · Your worksheet: [[Auke's review checklist]]*
+*Status: round 2 folded in (v3) · awaiting round 3 (Opus executability) · Fable, 25 July 2026. Round 1: Auke answered all eleven questions (Q0–Q10 in [[Auke's review checklist]]) — every answer is folded into this text. Round 2: four adversarial auditors produced 52 findings (6 blockers); all blockers and majors are folded in below. **Nothing executes until round 3 clears.** Strategy: [[Strategy - LUX v2]]*
 
-## Reading "step 2 to 4"
+## Two assumed readings (veto on the board if wrong)
 
-The 23-July architect doc (`docs\prive\2026-07-23\01_ARCHITECT_codekwaliteit_en_route.md`, mirrored in `02_PROCESOPZET_migratie.md`) defines the cleanup route: **Phase 1** = parity sign-off (human, ~0.5–1 day of Erik+Ate ruling on the 4 known deviations) · **Phase 2** = build/CI foundation · **Phase 3** = mechanical cleanup under the net (pure moves, bit-proven before/after, one commit per step) · **Phase 4** = behavior choices (where bug-compatibility ends; Erik decides per case, never AI). I read your "step 2 to 4" as **these** phases. Erik's Gradle work means Phase 2 is half-done; the marathon does the rest of 2, the bulk of 3, and **prepares but never executes** 4. The alternative reading (steps 2–4 of the 13-step week plan: build system → CI → parity dossiers) lands on the same weekend work, so the plan is robust to either. Confirm in checklist Q1.
+1. **Q3 merge clicks**: sessions open a PR per unit **and click merge themselves immediately**; you merge nothing all weekend. Your literal words were "click merge myself right away", but you-clicking 40–60 PRs contradicts your own "never ever wait for anything but yourself" — so the assumed reading is Q3(b) as written.
+2. **Q8 formatter target**: the aggressive-template treatment targets the **AnyLogic-derived ported model code** (what Erik named in #12). Excluded: Claude-authored new-build code (Erik's caveat) and team-authored lux2-era files — Erik's Gradle/build work and anything the team writes going forward (your caveat). Classification comes from git provenance, committed as a note before the first formatting commit.
 
-## The new GUI — what it actually is (issue #14, stated explicitly)
+## Reading "step 2 to 4" (Q1, answered)
 
-**There are two GUIs, and the port only ever saw the old one.** Everything ported so far — the 51-control Svelte frontend, TAB_SPEC, the catalog — derives from `zero_Interface-Loader@main` / `zero_results_UI@main`: the *old* AnyLogic UI. Meanwhile Bas and Kofi built the **UI-remake** on branches that were never part of any port: this is **new AnyLogic code that exists nowhere in lux2**, and it **supersedes** the old UI as the thing to port. Issue #14 (Ate, assigned to you) is the order to bring it over.
+Your answer: it meant *everything Fable identified as still needed after phase 1 (engine port + golden parity)* — the acknowledgement that identical calculations were only step one. So the marathon covers the concrete cleanup phases (build/CI foundation → mechanical cleanup under the net → behavior choices prepared), **and Sunday produces the [[Port completeness register]]**: the thorough list you asked for of everything still missing before the port counts as complete — synthesized from the measured gaps (the ~37 unported loader functions in 7 subsystems, 6 blocked engine modules, 162 unported controls, missing goldens, sessions/auth, Excel path, project modularity), each line marked done/partial/missing with evidence. ~1–2 h AT, non-blocking, doubles as the backbone for the 14-issue disposition table below.
 
-Measured today (`gh api compare`, live):
+## Parity: informally signed off (Q2, answered)
 
-| Repo | Branch | Delta vs `main` | Where the delta lives |
-|---|---|---|---|
-| `zero_Interface-Loader` | `main_UI-remake` (0bd8ce0) | **95 commits ahead, 0 behind, 77 files** | Almost entirely UI agents: `Zero_Interface` main screen (12,622 line-changes in Levels + 6,838 in Code), the four tabs (`tabMobility` 3,756 / `tabElectricity` 3,065 / `tabHeating` 2,171 / `tabEHub` 1,289), `UI_EnergyHub` 2,574, `UI_company` 1,172, `UI_Tabs`, **one new agent `tabArea`**. Outside the UI agents only: `Class.J_InfoText.java` (help texts), `Class.Settings.java` (per-project UI config), ~40 icon PNGs, `ModelResources.xml`. **Zero Zero_Loader changes.** |
-| `zero_results_UI` | `main_UI-remake` (fa9bf68) | **34 commits ahead, 0 behind, 64 files** | `UI_Results` shell (7 files) + per-chart agents: Netbelasting 5, Profielen 5, Sankey 4, Bars 3, Area/Balans/Batteries/CAPEX/CO2/ConnectionCosts/EnergyCosts 2 each, GTO/Gelijktijdigheid/GespreksLeidraad 1 each |
-| `Demo_Bedrijventerrein` | `UI_remake` (82c901f) | **1 commit, 5 files** | The `.alp` + `database/db.script` + cache — demo config to run the remake |
+You blessed the governance reordering: **parity is informally signed off by you; cleanup is unblocked.** The 4-deviation dossiers still get written (Sunday, ~1 h) — Monday Erik and Ate hear the informal sign-off *as your decision presented for their ratification*, with the dossiers on the table. Your "see if I can help with behavioral issues": Sunday you can pre-select recommended options **on the dossiers**; no behavior fix merges this weekend — Phase-4 execution stays a team decision Monday.
 
-Two facts bound the risk, one needs verification:
-- **`behind: 0` on both branches** — the remake is `main` *plus* UI work; there is no divergent base underneath it.
-- **The delta is interface-layer only** — no loader logic changed; the integration surface in lux2 is the catalog/effects/serializer layer and the frontend, **not** the engine and **not** the loader.
-- **Ate's claim "engine unchanged since the port" is plausible but unverified**: `zero_engine@main`'s last commits are 10 July ("HVHV bij OL", "hydrogen+petrolForTransport asset-flow categories", AVGC changes) — likely already in the port (inventory dated 17 July), but new `OL_*` enum literals are precisely the `.ordinal()` ordering hazard. **Stage G0 verifies this mechanically; nothing is assumed.**
+## Track K — the Kotlin middleware question (Q0, new; the weekend's most important research)
 
-## How the new GUI integrates — the pipeline (Track G)
+Erik's design: a **Kotlin middle layer** between the Java engine and the Svelte/TypeScript frontend, readable and writable by the Java-fluent modelers. Your instruction: research deeply in parallel; decide this weekend *or* defer; "very important for Erik's support."
 
-Runs **in parallel** with everything else from minute one: it shares no files with Tracks A/C/D/F (they own `model\` comments, formatting, KPI fixes; Track G owns clones, spec notes, `catalog`/`server`/frontend). Stages pipeline per agent/screen — **no barriers between stages except the one G0 gate**.
+- **K1 (from GO, its own session, ~3–4 h AT)**: a deep research note — Ate's #13 diagram + Erik's #2 use-case list + the existing embryo (`CatalogServer`, `SliderCatalog`) + **lux2's `:shared` Kotlin-Multiplatform module and root npm-workspace bridge, which is almost certainly Erik's intended skeleton** (it ships typed Kotlin DTOs to TypeScript). Deliverable: what the pattern buys (typed contract, modeler-readable state layer), wrap-vs-rewrite cost measured against the current catalog code, migration path, what Erik would own, and a recommendation.
+- **Standing G3 constraint from GO, regardless of the decision**: the interface layer stays **thin, additive and swappable** — no new architecture in `CatalogServer` beyond what the remake screens strictly need; every G3 addition annotated "moves to the middle layer when the design lands." The catalog contract is the stable seam, so weekend work is not wasted under any outcome.
+- **Decision point: Sunday evening, with you** (you wanted the option of implementing this weekend). **Default if undecided: defer — the note goes to Erik Monday and the decision is made with him.** This is deliberately the trust-preserving default: the middle layer is the exact ground Erik claimed in #2 ("my task: describe what the implementation should look like"), and Ate's sketch says *Java* middle layer while Erik says Kotlin — that tension is theirs to settle, with your research note making it a decision by numbers.
 
-**G0 — Ground the engine claim (¼ h, the only serial gate).** Diff `zero_engine@main` against the engine snapshot the port used (`C:\dev\lux-refactor\zero_engine-main\`). Expected: empty or already-ported. If deltas exist (e.g. new asset-flow-category enum literals): each becomes a review-flagged engine item — additions at the **end** of an enum are safe; any reorder is forbidden; nothing merges without anchors green. Output: `REMAKE_DELTA — engine` note, even if it just says "0 deltas, claim verified".
+## The new GUI — what it actually is (issue #14)
 
-**G1 — Delta maps (3 agents in parallel, ~1–2 h).** One agent per repo produces a `REMAKE_DELTA` note from the compare data + file reads: per UI agent, what changed in **Levels** (layout, pages, controls — the visual contract) vs **Code** (`f_set*`, `f_initialize*Pages`, selection/filter logic — the behavior contract) vs **Variables** (state). Explicitly covered: the new `tabArea` agent (nobody has ever inventoried it), the `J_InfoText` delta (which help texts are new/changed), the `Settings` delta (new per-project config fields), the chart-selection mechanism in `UI_Results`, and what the demo's `.alp`/`db.script` commit actually carries. **The demo `db.script` is NOT adopted into lux2 data without a table-level diff — it's a parity-sensitive input.**
+*(unchanged from v2 — measured 25 Jul)* Two GUIs exist; the port only ever saw the old one. The **UI-remake** (Bas & Kofi's work) is new AnyLogic code never ported, superseding the old UI: `zero_Interface-Loader@main_UI-remake` **95 commits / 77 files** (UI agents + new `tabArea` agent + `J_InfoText`/`Settings` only — zero loader changes), `zero_results_UI@main_UI-remake` **34 / 64**, `Demo_Bedrijventerrein@UI_remake` **1 / 5** (never adopt its db.script without a table-level diff). Both branches are `main`+UI, behind 0. Ate's "engine unchanged" claim is plausible but 10-July engine commits touch OL enums — **G0 verifies mechanically**.
 
-**G2 — Remake spec (parallel per changed agent, reader≠writer).** The TAB_SPEC discipline applied to the remake: page structure from `f_initialize*Pages` **add-order** (never XML document order — the known trap), control inventory with ranges/steps/defaults/labels/actions, chart selection model, count reconciliation per agent. Agents G1 marks as *unchanged* inherit the existing `docs\ui\TAB_SPEC.md` — no wasted re-extraction. Ate's #14 bullet list becomes the acceptance columns: chart selection menu · slider selection menu + pages · GC filter/group select · hub configurator · CompanyUI · multi-GC building click → GC picker (default accumulated) · clickable map fed **only** by engine-provided GIS · scenario buttons · LUX colors · large graph area.
+**Scope honesty (#14 asks "all functionalities we currently have")**: the measured baseline is 51/213 controls ported. Track G is calibrated to the remake *deltas* on top of that baseline, not to closing all 162 in one weekend. Each G4 screen states its expected coverage; Monday's summary says **"#14 is delivered incrementally; coverage X/213, remainder scheduled"** — expectations calibrated before the team sees screens. Chart numbers, reconciled: 16 chart types — 13 wired, 3 unwired (gespreksleidraad, gelijktijdigheid, gto); *separately*, 6 engine modules (tariffs, taxes, CAPEX/OPEX, CO2 factors, EnergyCoop) block financial variants of otherwise-wired charts. Blocked-honest applies to both.
 
-**G3 — Backend delta port (the "code not ported yet" lands here).** The remake's *Code* deltas — new/changed effect functions, selection/filter/group logic, chart data requirements, `J_InfoText` texts, `Settings` fields — are ported into lux2's interface layer (`catalog`/`SliderEffects`-equivalents/serializer/`CatalogServer`), following the established conventions: **verbatim bodies, UI tails stripped, every strip declared, `// GERECONSTRUEERD:` markers on deviations, reader≠writer verification per function cluster.** The engine is not touched (G0 guards the one exception path). Anchors + balance green per merge prove the interface layer shifted no physics. Where the remake's UI needs data the engine can't serve yet (the 6 known blocked chart modules, hub state) the gap is recorded in the spec note as *blocked-honest* — never faked.
+## Track G — the remake pipeline
 
-**G4 — Frontend build (per screen, pipelined).** Svelte 5 screens from G2 specs on the existing catalog-driven pattern + LUX design system. A screen starts the moment **its** spec and **its** backend needs are met — no waiting on sibling screens. Priority order (= checklist Q5): main shell (slider selection-menu + pages, chart selection menu, scenario buttons, large graph area, LUX colors) → clickable map + multi-GC picker → GC filter/groups (needs `/results` to expose GC-type — small server change, no physics) → CompanyUI (the select-a-connection paradigm) → hub configurator last (weakest engine state).
+**G0 — engine-claim check (concrete).** Clone `zero_engine@main` (fourth clone, added to 0.4). Recursive diff of its `_alp\` against the snapshot `C:\dev\lux-refactor\zero_engine-main\zero_engine-main\_alp\` (jar/database noise excluded). For each delta file: run it through the codemod transform (`spike\tools\extract_agents.py` / `codemod_classes.py` define the rename) and diff against the lux2 twin in `energy.lux.model`. Deliverable: `REMAKE_DELTA — engine` note — every delta file verdicted ported / not-ported / **enum-hazard**. ¼ h if empty; **1–2 h if the 10-July commits are missing from the snapshot (the likely case)**. Enum additions end-only; reorders forbidden; nothing G3 merges before its files are verdicted.
 
-**G5 — Verification (per screen, immediately after its G4).** Browser check against the remake: acceptance = Ate's #14 list + the G2 spec row by row; side-by-side with remake screenshots (from #14 and any captures you make from AnyLogic with `Demo_Bedrijventerrein@UI_remake`). Every verified screen: commit, merge, one Log line with counts (controls present/total, charts wired/total).
+**G1 — delta maps** (3 agents, ~1–2 h): per repo, per UI agent: Levels (visual contract) vs Code (behavior contract) vs Variables; the new `tabArea`; `J_InfoText`/`Settings` deltas; chart-selection mechanism; what the demo commit carries.
 
-**Why this is safe AND fast**: the only human on the critical path is you at G5 taste-checks (batched, whenever you look); the only serial gate is G0 (¼ h); everything else pipelines per agent/screen across however many Opus sessions the two machines carry.
+**G2 — remake specs** (parallel per changed agent, reader≠writer; unchanged agents inherit the existing TAB_SPEC). Page order from `f_initialize*Pages` add-order. Ate's #14 bullets = acceptance columns. **Your spec eyeball is advisory and post-hoc**: G3/G4 start the moment reader≠writer verification passes; your look can only trigger follow-up fixes.
 
-## Phase 0 — the net first (Sat morning, ~1–2 h AT, blocks Tracks A/C/F — *not* Track G's G0–G2)
+**G3 — backend delta port** into the existing Java catalog layer (per Track K's standing constraint), verbatim discipline, UI tails stripped and declared, reader≠writer per function cluster. **Named units**: the remake Code deltas per tab; `J_InfoText`; `Settings`; **the `/geo` polygon+GC-id endpoint** (screen 2's data path — currently `/geo` serves static-file-era data; the endpoint is provisional and will be reshaped under Erik's API design, said so in Monday's summary); GC-type exposure in `/results` (screen 3). Gate: anchors + balance green per merge — which proves *the engine's totals on both demo datasets are unmoved*, no more; interface-layer merges additionally diff a `/results` KPI snapshot, because anchors are blind to serializer errors (the Zelfvoorziening bug is living proof). The old Track D (Zelfvoorziening fix; Verbruik dossier) **is G3's first warm-up unit** — same files, same session, ends the D/G overlap.
+
+**G4 — screens, one Opus session per screen, in parallel.** Priority order = the order of *your attention*, not build order: ① main shell (slider selection-menu + pages, chart selection menu, scenario buttons, large graph area, LUX colors) — **starts at GO against the existing 51-control catalog**, wiring G3 deltas as they land; ② clickable map + multi-GC picker (default accumulated); ③ GC filter/groups; ④ CompanyUI (select-a-connection paradigm); ⑤ hub configurator last (weakest engine state; needs the map-click channel). Two standing constraints: **screens stay registry/catalog-driven** — slider sets, tab sets, chart sets from data, never hardcoded markup (this is issue #5's future, kept open for free); **every label goes through the string-extraction table** from screen one (i18n-lint in each screen's done-when: zero hardcoded UI strings outside the table). Dutch ships this weekend; the table carries an English column filled opportunistically — **bilingual NL/EN is a named stretch goal** (you, Peter, Kofi) attempted only if screens ①–③ land early, else week-after.
+
+**G5 — per-screen verification, non-blocking for humans.** Merge criterion = the AI browser check against the G2 spec + Ate's #14 list; the screen merges on that alone. Your taste pass is **post-merge, batched, produces fix tickets** — no human on the merge path. Reference material: the batched screenshot-capture session at GO (below); where no reference exists, the screen verifies against spec + #14 material and is marked "no reference screenshot" honestly.
+
+## Phase 0 — restructured (blocks first *merges*, not starts)
+
+**0.0 — Heads-up to Erik and Ate (you, ~5 min, before GO, your own words):** *"I'm running a weekend AI sprint on lux2; PRs self-merged for speed but every unit is a reviewable PR; your named issues (#9, #4, #13, #2) are untouched; Monday you get a numbers-first summary and the parity conversation."* The predecessor's retrospective says the unannounced sprint is what invited the verdict — this 5-minute message insures the weekend. It also names Svelte (because everything existing is Svelte 5; the frontend is the cheapest layer to swap; Ate's open question to Erik in #14 is acknowledged, and Track K is where Erik's architectural say lands).
+
+**0.5 → minute zero (your one batched hands-on block, ~1 h):** machine-2 login **plus backup-account login on machine 2** (one account per machine — no mid-weekend identity juggling; if account 1 throttles, machine-2 sessions already run on account 2; a throttle on either simply shifts new sessions to the other machine, no Auke touchpoint needed) **plus the remake capture session**: run `Demo_Bedrijventerrein@UI_remake` in AnyLogic once, one screenshot per screen/tab/chart-type on the G4 priority list, into `assets\` (~45 min). All while you're at the keyboard anyway.
 
 | # | Step | Done-when |
 |---|---|---|
-| 0.1 | **Survey fixture into lux2** — today's log shows lux2 looks for `spike\fixtures\survey_fixture_businesspark.json` (old-repo path, absent here) and silently skips the survey branch. Copy from lux-refactor or fix the path. | BP run loads surveys; numbers re-baselined |
-| 0.2 | **Regression net as Gradle tests**: balance sentinel (<1e-6, both datasets) + bit-anchor test (string-exact totals, both datasets) + compile gate, ported from `spike\tools\run_tests.ps1`/`gate.ps1` logic. **Capture lux2's own baseline anchors** — inherited lux-refactor numbers are not valid here. | `gradlew test` red on an injected 1-bit regression, green otherwise |
-| 0.3 | **CI stub**: GitHub Action — compile + tests + balance on every push. | First green run on origin |
-| 0.4 | **Clone the three remake branches** beside lux2 (read-only). *Track G's G0–G1 start here, in parallel with 0.1–0.3.* | Sources on disk |
-| 0.5 | **File-ownership map + machine-2 setup** (clone, handoff prompts, 5-section skeleton). | Prompts in `Plans\` |
+| 0.1+0.2 | **One ordered anchor protocol**: (a) capture the pre-fix run (surveys=0, for the record); (b) restore the survey fixture (from lux-refactor), assert surveys-loaded > 0; (c) compare post-fix totals **string-exact against the lux-refactor anchors** (BP 47786.55129723124 / 37983.879497671085, WW 16923.768896245 / 4797.0246915259695). **Match → continuity with the golden-master lineage is proven and the anchors carry over. Mismatch → STOP: attribute the delta (as B5 attributed RNG) before any baseline is declared** — that attribution note gates all A/C/F merges. Then: balance sentinel at **1e-9** (measured worst case 1.46e-11; 100× headroom) with its own injected-imbalance red-check; bit-anchor test; compile gate — as JUnit under `backend\merged\src\test\java` (JUnit is already configured; today `gradlew test` is vacuously green). Port the 4 framework-free gate tests (Smoke/MicroModel/CapacitySharing/Ingest) as cheap JUnit wrappers; `ParityHarness.java` already sits in lux2. **Measure and write down: anchor-run duration and heap floor** (12g on the old harness; try 6g/4g). | `backend\gradlew.bat :merged:test` red on an injected 1-bit regression AND on an injected imbalance; green otherwise; anchor continuity verdict written in the vault |
+| 0.3 | **CI**: compile + unit gates per push; the full anchor job on the runner only if the measured heap fits (else: larger named runner, or scheduled/manual full-anchor job). | CI on origin shows compile + anchor + balance jobs **each green by name**, and the 1-bit regression demonstrated red in CI once |
+| 0.4 | Clone the three remake branches **+ `zero_engine@main`** (read-only). G0–G2 run from here, in parallel with 0.1–0.3. | Sources on disk |
+| 0.6 | **Comment-verifier script** (Track A's instrument): normalized comment-strip diff — strip package decl + the codemod's injected import block, whitelist declared strips/`GERECONSTRUEERD` sites per file (each listed in the commit message), then require byte-identical code. Own red-check: one injected changed token must fail. | Verifier red on injected token, green on a known-good file |
+| 0.7 | **File-ownership map with an asset-dependency column** (repo-only / needs lux-refactor / needs goldens / needs AnyLogic) and a machine assignment per track — machine 2 gets repo-self-sufficient tracks (G4 screens, G2, parts of G3) or the small lux-refactor subset (fixture + `_alp`) synced to it. Per-package A-vs-C assignment (below). Session prompts (5-section skeleton) per track. | Map + prompts in `Plans\`; every track names its machine(s) |
 
-## The other tracks (parallel with Track G)
+**Tracks A/C/F launch at GO on branches** — diffing, formatting, analysis need nothing from Phase 0; only their first *merge* waits on the anchor protocol.
 
-**Track A — Comments back + AVGC sources (issues #12-comment, #11).** The measured loss: 74 URLs + 95 descriptions from AVGC `Variables.xml`, plus abridged narrative comments across ~210 model files. Fan out per package: diff ported file vs `_alp` original, reinstate original comments verbatim, never touch a code token. Proof per file: comment-stripped diff = byte-identical code; anchors green per merge. `// GERECONSTRUEERD:` markers and faithful-vs-reconstructed labels survive. ~½–1 day AT fan-out, HT ≈ 0. *Waits only on Phase 0.2 (the net).*
+## The cleanup tracks
 
-**Track C — Formatter proof on one package (issue #12, Erik's 2-commit workflow).** Compile original AnyLogic agents → format → commit 1 (clean baseline, no AI hand) → re-apply the port's customizations → commit 2 → PR shows exactly what the AI changed. Member/enum reordering **off** for model code (checklist Q8). Trial on one package, measure, then full run. ~2 h + 2–4 h AT.
+**Track A — comments back (#12-comment, #11).** Per-package fan-out, but **a package is either A-track or C-track, never both** (C's commit 1 recompiles the original source, comments intact — running A first on a C package is double work). The ownership map assigns; A runs only on packages C won't reach this weekend. Gate per file: the 0.6 verifier; anchors per **batched** merge (several packages at once) + CI on main — not per package. AVGC's 74 URLs + 95 descriptions restored from `Variables.xml`.
 
-**Track D — Small verified fixes.** Zelfvoorziening 0% vs engine 54.94% (serializer's battery-only closure is the prime suspect); Verbruik 17,087 vs 26,857 gets a definition dossier, not a silent choice (Q10). Frontend/serializer only.
+**Track C — the formatter that must astound Erik (Q8, rewritten).** Erik's belief to beat: AI can't really clean up code. Your instruction: an **authoritative template of optimally human-readable Java** (grounded in the canon: Google Java Style, *Effective Java*, Fowler's refactoring vocabulary), aggressive reordering based on it — with a **frozen physics floor stated inside the template itself, as engineering, not timidity**: enum literal order, field-initializer order, collection-creation order and serial FP-summation loops never move (the codebase's own history proves reordering 8 chargers shifted production 4,835→3,539 MWh). Pipeline: obtain compilable originals via Erik's own suggestion `github.com/Zenmo/anylogic-compiler` (15-min spike in Phase 0; fallback: the codemod output, declared as mechanically generated) → **Erik's 2-commit workflow verbatim** (his design — following it is itself a trust deliverable): formatted clean baseline = commit 1, port customizations re-applied = commit 2, PR shows exactly the AI's hand → template note committed → **one-package trial** (before/after diff + green anchors + a static pre/post check that enum sequences and initializer order are byte-identical — anchors can't see unexecuted code paths, the static check can) → **full run proceeds on a green trial without waiting for human approval**; you and Erik review template + trial diff Monday. Target set per assumed reading 2; provenance note first. Estimate honestly raised: 2–4 h template + trial, 3–5 h full run.
 
-**Track F — Structure (issues #10, #1) — mechanical and unowned only.** Loader split (#10, unassigned): pure moves, bit-proven, one commit per step. Module split (#1): **proposal note only** — Erik's call. Ate's #9/#4: hands off (Q4).
+**Track F — structure, demoted where it's Ate's (#10, #1, #9, #4).** The audit caught what the assignee test missed: #10 is **Ate-authored**, loader-splitting means naming (Ate's turf per #9), and Ate declared his own upcoming work *inside the loader folder* (#4 comment: his Lombok data-records folder). So: the loader split is prepared bit-proven on a branch and delivered as an **open PR for Ate to review and merge** — the one deliberate exception to self-merge, justified in the PR text, class names lifted from AnyLogic-era wording, explicit invitation to rename, and **it does not touch or pre-shape the data-records folder Ate announced**. #9/#4/#1: proposal notes only (per your Q4: executable-in-parallel proposals, execution only after you personally message the owner — that gate is in the session prompts). "Bit-proven" defined: anchors green + per moved class identical bytecode (`javap` compare) or identical normalized source, one commit per step. General rule, now in the risk table: **hands-off test = author OR assignee OR declared-intent-in-comments — not assignee alone.**
 
-## Monday and the rest of the week
+**#6 — easy way to run (new, small).** A one-command run script (backend + frontend + browser), verified on machine 2 — which doubles as the clean-machine test *and* the delivery vehicle for Monday's demo (without it, only your machine can show the GUI). 1–2 h AT.
 
-- Package the weekend reviewably: formatter 2-commit PR(s), comments PR, the GUI screens, a numbers-first team summary (AT/HT split, faithful-vs-reconstructed, what was deliberately not touched and why).
-- **Parity sign-off conversation** with Erik + Ate (Phase 1): the 4-deviation dossiers (prepared Sunday, ~1 h AT).
-- **Erik's API description** (#2): react when it lands; #8 skeleton follows his shape.
-- Remaining G4 screens; sessions/apply-run groundwork if Erik's design points there; Ate's #13 diagram offered a home in the vault.
-- Wednesday checkpoint: measure against estimates; descope rule ≥2× → cut and log.
+## Capacity, computed (was asserted)
 
-## Estimates (AT = AI wall-clock across parallel agents; HT = Auke's hands)
+**Assumption: 3–4 concurrent Opus sessions across 2 machines** (2 accounts, one per machine), ~14 usable supervised hours Sat + Sun each + the Saturday-night unattended block ⇒ **~80–110 h AT capacity** against the re-estimated load below (~50–75 h). It fits with margin *because* G4 screens run as parallel sessions, not a sequence — the serial spine is only GO → 0.1/0.2 (1–2 h) → first merges, and G0 → G3-per-tab → G4-wiring per screen.
+
+**Saturday timeline**: GO+0: your 1-h hands-on block (0.0 sent, machine-2 + account logins, remake captures) while sessions launch — K1 research, G0/G1, A-branch diffs, C-template, G4-① shell against the existing catalog. GO+2h: anchor protocol verdict → first A/C merges; G2 specs landing → G3 tab units start. GO+6h: screens ②③ sessions join as their G3 units land; #6 run script; Q1 register drafted. **~22:00: overnight block** — the mechanical fan-outs (remaining A packages, C full run if the trial is green) run unattended, gates as referee, **no-merge-on-red**; Sunday opens by reviewing overnight gate results. Sunday: screens ④⑤, dossiers + your pre-selects, Track K decision point, [[Port completeness register]], Monday packaging.
+
+## Merge and gate policy (the hidden serializer, now explicit)
+
+- **Tiering**: full anchors per merge only for G3/C/F code-touching merges. Comment-only merges (A): verifier per file + batched anchors + CI-on-main. Frontend-only merges (G4/G5): no anchors (no physics surface), `npm run build` 0 errors + browser check instead.
+- **Protocol**: gate on branch → rebase on main → merge → CI on main is the referee → red on main = immediate revert, no debate.
+- **The anchor-run duration is measured in 0.2 and written into this note**; if it exceeds ~5 min, batch windows widen accordingly.
+- **Vault collision rule (weekend amendment)**: executor sessions append to per-session log files (`lux-vault\Log-sessions\<session>.md`) and touch **nothing else shared**; the **orchestrator session** — now an explicit role: ownership map, task reassignment, shared vault notes (Log/Start here/Delivered/Task board), merge arbitration, throttle response — folds session logs into [[Log]] on its own rhythm. No executor edits shared vault notes; no coordination decision reaches you.
+
+## The 14 issues — dispositions (nothing silently missing)
+
+| Issue | Disposition |
+|---|---|
+| #1 module split (Erik) | Proposal note only — his design call |
+| #2 API design (Erik+you) | Wait for Erik's description; G3's `/geo` + GC-type exposure marked provisional under it |
+| #3 Excel ingest (Erik) | **Deferred, stated reason**: db.script path works and is parity-sensitive; a design note (Erik's `ExcelProfileReader` example + fixture-vs-script bit-proof plan) ships Monday as part of the "recreating the project file" answer |
+| #4 Lombok (Ate) | Hands off; proposal note at most |
+| #5 pluggable frontend (Erik) | Layout design deferred; **weekend constraint honored**: screens registry-driven, nothing hardcoded against it |
+| #6 easy run (Erik) | **In scope** — the Monday demo vehicle |
+| #7 project template (Erik) | Deferred; covered in the same Monday design note as #3 (it depends on #1, Erik's call) |
+| #8 skeleton (you) | Follows Erik's #2 shape; groundwork = Track K constraint keeping the seam clean |
+| #9 folder naming (Ate) | Hands off; proposal note with AnyLogic-era wording at most |
+| #10 loader split (Ate-authored) | Prepared as **open PR for Ate**, never self-merged |
+| #11 AVGC sources (Ate) | Track A (the 74 URLs + 95 descriptions) |
+| #12 formatter (Erik→you) | Track C, Erik's own 2-commit workflow |
+| #13 architecture diagram (Ate) | **Ate's, hands off** — he said he'll write it in English next week; the vault's [[Repo map]] is offered as its home when he's ready |
+| #14 UI remake (you) | Track G — incremental, coverage stated per screen |
+
+**"Help with recreating the project file"** (your team-section edit): read as #3+#7 — the Monday design note above serves it visibly. **If you meant something else (e.g. the `.alp` demo config), say one word and it re-targets.**
+
+## Estimates (re-computed; AT = wall-clock across parallel sessions, HT = your hands)
 
 | Block | AT | HT |
 |---|---|---|
-| Phase 0 net + fixture + CI + clones + machine 2 | 1–2 h | 15 min |
-| G0 engine-claim check + G1 delta maps | 1–2 h | 0 |
-| G2 remake specs (changed agents only) | 3–5 h | 30–60 min spec eyeball vs remake screenshots |
-| G3 backend delta port | 4–8 h | 0 (reader≠writer is AI-side) |
-| G4+G5 screens 1–3 (shell, map, filter/groups) | 8–16 h | ~1–2 h taste checks, batched |
-| G4+G5 screens 4–5 (CompanyUI, hub) | 6–12 h | 30 min |
-| Track A comments (~210 files) | 4–8 h fan-out | ~0 |
-| Track C formatter proof → full run | 2 h + 2–4 h | Erik async Monday |
-| Track D KPI fix + dossier | 1–2 h | 5 min |
-| Track F loader split | 3–6 h | ~0 |
-| Parity dossiers (Sunday) | 1 h | 0 |
-| **Weekend total** | **~34–66 h AT** (fits 2 machines × 2 days, parallel) | **~3–5 h, all batchable** |
+| Phase 0 (anchor protocol, CI, clones, verifier, map) | 2–3 h | 1 h batched at GO (0.0 + logins + captures) |
+| Track K research + Sunday decision | 3–4 h | 15 min Sunday |
+| G0 engine check | ¼–2 h | 0 |
+| G1+G2 delta maps + specs | 4–7 h | 0 (your eyeball post-hoc) |
+| G3 backend units (incl. /geo, GC-type, Zelfvoorziening warm-up, Verbruik dossier) | 6–10 h | 0 |
+| G4+G5 screens ①–③ | 8–16 h | ~1–2 h taste checks, post-merge, batched |
+| G4+G5 screens ④–⑤ | 6–12 h | 30 min |
+| Track A comments (A-only packages) | 3–6 h | 0 |
+| Track C template + trial + full run | 5–9 h | Erik async Monday |
+| Track F loader-split PR + 3 proposal notes | 4–7 h | 0 |
+| #6 run script | 1–2 h | 0 |
+| Parity dossiers + your pre-selects | 1 h | 30–60 min Sunday |
+| [[Port completeness register]] (Q1) | 1–2 h | 0 |
+| Monday packaging + summary | 2–3 h | 30 min |
+| **Total** | **~47–74 h AT** vs ~80–110 h capacity | **~4–6 h, all batched** |
 
-Lead time: zero this weekend (nobody waiting); Monday the team rhythm resumes.
+Bilingual stretch goal: only from slack after screens ①–③. Descope rule stands: ≥2× estimate → cut and log.
 
-## Risks
+## Risks (updated)
 
-| Risk | Likelihood | Mitigation |
-|---|---|---|
-| **Remake integration misread** (new code, never inventoried) | The reason Track G is staged | G1 delta maps before specs; G2 reader≠writer; G5 side-by-side per screen; new `tabArea` explicitly on the list |
-| **Engine delta hides behind Ate's "unchanged" claim** (10-July commits: OL enum additions) | Low but high-impact | G0 mechanical diff before any G3 merge; enum additions end-only, reorder forbidden |
-| Demo `db.script` adopted blindly → parity data shifts | Medium | Table-level diff first; adoption is its own reviewed commit |
-| Formatter/refactor silently changes behavior | Known | Anchors + balance per merge; reordering off; comment-stripped-diff proof |
-| lux2 baseline ≠ lux-refactor baseline | Certain (fixture, restructuring) | 0.1/0.2 first; lux2's **own** anchors |
-| Parallel sessions collide | Medium | File-ownership map; branch-per-session; **merge immediately**; orchestrator watches |
-| Ate's/Erik's items done uninvited | Real | Q4 default: hands off; proposals only |
-| Blocked engine modules stall screens | Known (6 charts, hub state) | Blocked-honest in spec; build what the engine serves |
-| Auke becomes the critical path | The failure mode you named | Defaults-at-GO on every checklist question; G5 checks batched; zero mid-track approval points |
+| Risk | Mitigation |
+|---|---|
+| Q0 stalls G3/G4 mid-weekend | Track K default: defer to Monday-with-Erik; G3 thin/additive/swappable from GO |
+| Anchor mismatch after fixture fix | The 0.1/0.2 STOP rule: attribute before baselining — never enshrine drift |
+| Formatter changes physics | Static enum/initializer-order check (anchors are blind on unexecuted paths) + frozen floor in the template |
+| A/C double-work on same packages | Per-package A-xor-C assignment in the ownership map |
+| Merge gate serializes the weekend | Tiered gates; measured anchor duration; CI referee; revert-not-debate |
+| Vault notes collide across sessions | Per-session logs; orchestrator owns shared notes |
+| Ate/Erik ground touched | Hands-off test = author OR assignee OR declared intent; #10 as open PR; 0.0 heads-up before GO |
+| Monday demo can't run elsewhere | #6 run script, verified on machine 2 |
+| Half-done screens embarrass | Demo only G5-passed screens, counts shown; remake credited **as Bas & Kofi's design, ported** — by name |
+| Auke becomes critical path | Zero mid-weekend Auke gates: defaults everywhere, captures/logins batched at GO, taste checks post-merge |
 
-## The three review rounds (process, not nicety — execution waits on all three)
+## Monday and the week
 
-**Defaults-at-GO rule (new, to keep you off the critical path)**: every checklist question carries a recommendation; **any question unanswered at GO resolves to its recommendation**. Your round-1 review is veto-style — read, strike what's wrong, ignore the rest — not a 10-answer obligation.
+Monday: numbers-first summary (AT/HT split; faithful-vs-reconstructed; **both process deviations — self-merge and informal parity sign-off — named as your decisions, presented for Erik/Ate's ratification**; #14 coverage X/213; Svelte rationale with Ate's question acknowledged; the remake credited to Bas & Kofi by name); parity conversation with the dossiers + your pre-selects; the #3/#7 "recreating the project file" design note; Track K note to Erik (or the implemented layer, if Sunday decided); the open #10 PR handed to Ate. **Week spine independent of Erik**: remaining G4 screens toward the #14 acceptance list, top items of the [[Port completeness register]], #6 hardening, the Q4 proposal notes ready for your personal messages. If Erik's #2 description lands: #8 skeleton follows it. Wednesday checkpoint: measure against this table; descope by rule, not mood.
 
-1. **Auke, adversarial** — [[Auke's review checklist]]: attack the plan; answer or veto; silence = the recommendation stands.
-2. **Fable, adversarial** — re-read strategy + plan against your changes, hunting: promises without instruments, trust hazards, sequencing errors, contradictions with the digests — **plus, explicitly: is parallelisation maxed out and is Auke off the critical path?** Audit questions: does any track wait on another without a file-level reason? Is every Auke touchpoint batchable or defaulted? What is the longest serial chain in hours, and can it be split? Changes logged in this note.
-3. **Opus, adversarial executability** — a fresh Opus session reads the final plan as its executor: can I do each track with the named files and gates; what's underspecified; where will I stall — **plus the same critical-path audit from the executor's seat**: which stages will actually serialize in practice (shared files, gate contention, merge queues), where does the plan overstate parallelism, and what would it re-order for wall-time? Its objections get fixed into the plan and become the session prompts.
+## Round 3 (running next)
 
-Then: GO, and the plan's status flips to *running*.
+A fresh **Opus** session reads this plan as its executor and attacks: can I run each track with the named files, tools and gates; what's underspecified; where do stages serialize in practice (shared files, gate contention, merge queues); and is parallelisation + Auke-decoupling actually maxed. Its objections get fixed in, and its session prompts are written from the result. Then **GO**.

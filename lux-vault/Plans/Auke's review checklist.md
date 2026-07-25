@@ -1,10 +1,6 @@
-# Auke's review checklist — marathon round 1 of 3
+# Auke's review checklist — round 1, RESOLVED 25 July
 
-*Worksheet — tracked on [[Auke's board]]. Your adversarial pass over [[Strategy - LUX v2]] and [[Marathon 25-26 July and week plan]]. These ten are the decisions that are genuinely yours — where your answer changes what gets built. Everything not listed here I treat as mine to decide under the mandate. Type after **Answer:** or say it in chat; I process, then run round 2 (Fable adversarial) and round 3 (Opus executability) before anything executes.*
-
-**Defaults-at-GO (so nothing waits on you)**: every question carries a recommendation, and **any question you leave unanswered at GO resolves to its recommendation**. This review is veto-style — read, strike what's wrong, ignore the rest. Ten answers are welcome; zero answers also work.
-
-**How to attack this plan**: for each item, ask "what breaks, and who is upset, if the recommendation is wrong?" — that's the test I applied to order them.
+*Worksheet — tracked on [[Auke's board]]. **All eleven questions (Q0–Q10) answered by Auke on 25 July and folded into [[Marathon 25-26 July and week plan]] v3** — the plan text is now the authoritative version of every answer (Q0 → Track K; Q8 → Track C rewrite with the frozen physics floor; two assumed readings flagged on the board). This note stays as the record of the questions and Auke's verbatim answers.*
 
 ## The decisions
 
