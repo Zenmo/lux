@@ -1,0 +1,48 @@
+/* wide-tables.css — let individual notes use the full width of an ultrawide screen.
+ *
+ * Why this exists: Obsidian's "Readable line length" caps every note at ~700 px, which is
+ * right for prose and wrong for a 7-column status table. Turning that setting off widens
+ * *everything*; this snippet instead widens only the notes that ask for it, via frontmatter:
+ *
+ *     ---
+ *     cssclasses:
+ *       - wide
+ *     ---
+ *
+ * Enable once per machine: Settings -> Appearance -> CSS snippets -> "wide-tables" on.
+ * (New snippet files are picked up without restarting Obsidian.)
+ */
+
+/* The documented lever: Obsidian caps content width at --file-line-width. */
+.wide,
+.wide .markdown-source-view,
+.wide .markdown-preview-view {
+  --file-line-width: 100%;
+}
+
+/* Belt and braces: some themes cap the sizer element directly instead. */
+.wide .markdown-preview-sizer,
+.wide .cm-sizer > *,
+.markdown-preview-view.wide .markdown-preview-sizer,
+.markdown-source-view.wide .cm-sizer > * {
+  max-width: 100% !important;
+}
+
+/* Tables then spread across the pane instead of hugging their content. */
+.wide table {
+  width: 100%;
+}
+
+/* A table too wide even for an ultrawide screen scrolls inside itself,
+   rather than pushing the whole page sideways. */
+.wide .table-wrapper,
+.wide .markdown-rendered > table {
+  display: block;
+  overflow-x: auto;
+}
+
+/* Keep the columns readable once they have room: no runaway single column. */
+.wide table th,
+.wide table td {
+  min-width: 6em;
+}
