@@ -129,8 +129,10 @@ Value first, so that any stop leaves the best possible Monday. Blocked units are
 | 3 | U3 interface-refusal fix | ⏳ `queued` | — | starts when U2 merges — same Java files |
 | 4 | U4 the 3 carve-outs | ⏳ `queued` | — | starts after U3 — same target lists |
 | 5 | U6 the over-long tail | ⏳ `queued` | — | starts after U4 |
+| 10 | U8 dead-code **deletion** | ⏳ `queued` | — | **authorised by Auke 23:30 ("do it")** — runs last in the formatter lane; see below |
 | — | U5 loader trio | 🚫 `blocked` | — | *Ate* merges [#39](https://github.com/Zenmo/lux2/pull/39) first — not ours to trigger |
-| — | U8 deletion | 🚫 `blocked` | — | team yes on Monday; the census rides inside U0 |
+
+**U8 is no longer blocked, and it shrank.** Auke withdrew the Monday-ratification gate after the hazard was measured instead of asserted. Then the scope collapsed on its own: `google-java-format` removes unused imports by default, so of the **37** unused imports, **U2 delivers 34 and U4 delivers 3, for free** — and **0** were found inside the already-formatted 138, which independently re-confirms wave 1's fixed point. What is left is the **31 unreferenced private members**, of which **0** sit in the five reflection files. It is queued behind U2 → U3 → U4 → U6 purely because every file it touches is being rewritten by one of them tonight — a queue position, not a permission gate.
 
 **Why these five and not all nine at once**: U3, U4 and U6 rewrite the same `.java` files and the same `format-targets*.txt` lists that U2 is rewriting right now, so they are queued behind it rather than run against it. The five that are live are file-disjoint by construction — agents / tooling / CI config / bucket-B javadoc / an external repo.
 

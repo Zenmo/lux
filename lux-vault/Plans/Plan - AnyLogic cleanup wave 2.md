@@ -119,7 +119,15 @@ Class- and package-level javadoc on bucket B (27 files / 11,445 lines — `Headl
 **Sequencing note (§9)**: if plan 1's execution chooses to serve its dummy data through these same catalog/server files, U7 runs *after* those units land, or skips the claimed files — comment-only diffs rebase trivially, but the ordering avoids even that.
 **Gate**: compile + anchors (comments can't move numbers, but the gate is cheap) + CI. **AT ≈ 2–3 h.**
 
-### U8 — Dead code: list now, delete after ratification (W-C, option C1)
+### U8 — Dead code: **DELETE, authorised by Auke 25 Jul 23:30** (W-C overridden from C1 to "do it")
+
+> **Auke's word, verbatim: "do it".** Given after the hazard was measured rather than asserted (see the addendum below), and after he said plainly that *"everything we do not do has real and significant cost — being overly careful is probably very disappointing and does real harm."* The Monday-ratification gate is withdrawn; the team hears what was done, not what was proposed.
+>
+> **Then the scope collapsed, measured 25 Jul 23:28 on `c3aef53`.** `google-java-format` removes unused imports by default and the pipeline does **not** pass `--skip-removing-unused-imports`, so the formatter already deletes them. Cross-checked against the wave-1 target list:
+> - unused imports **inside** the already-formatted 138 files: **0** — an independent confirmation of wave 1's fixed point;
+> - unused imports **outside** it: **all 37**, in exactly 22 never-formatted files — **19 of them are agent classes (34 imports), 3 are the carve-outs (3 imports)**.
+>
+> **So the import half of U8 needs no work and no PR at all: U2 delivers 34 of the 37 and U4 delivers the other 3, for free, as a side effect of formatting.** What is left as real deletion work is the **31 unreferenced private members**, of which **0 sit in the five reflection files**. U8 therefore runs **after the formatter lane** (U2 → U3 → U4 → U6), because every file it would touch is being rewritten by one of them tonight; it is a queue position, not a permission gate.
 
 > **Provenance correction, 25 Jul 23:10, on Auke's challenge.** The "team says yes" gate is **not a team requirement and never was**. It entered as an *example* of a lettered question in [[Prompt 2 - plan AnyLogic cleanup wave 2]] item 8, written by Fable; Fable then made it letter W-C and recommended C1; Auke's "go" took the recommendation. A grep of the whole vault for `team ratif|team says yes|team's yes|ratification|ratify` finds **no record of Erik or Ate ever asking to approve deletions** — every other hit concerns the *self-merge* deviation, which [[Monday debrief - input for Fable]] §6.1 itself frames as *Auke's* decision put up for ratification, not an AI's.
 > **What the team did decide** ([[Strategy - LUX v2]] iron rules, 23 Jul): rule 1 covers *behaviour* (bug-compatible until Erik/Ate rule per case); rule 5 splits governance — "frontend/API/**tooling**: AI builds fast, gates catch errors. **Engine: review-gated**". Applied to U8's three candidate classes: **unused and duplicate imports are not covered at all** (inert per JLS 7.5, no behaviour, no ordering — the fast lane), and only **deleting a private member from an engine file** touches rule 5, where Ate is code owner.
