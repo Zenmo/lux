@@ -23,4 +23,4 @@ Lives in exactly one place: **[[Auke's board]]** — your kanban cockpit in `Per
 
 ## Next
 
-Your checklist answers come in → I run round 2 (Fable adversarial re-pass), then round 3 (fresh Opus session attacks the plan as its executor), fixes fold in → **GO**, and the marathon starts with Phase 0 (the regression net) before any cleanup or porting touches the code.
+Round 3 (Opus executability) objections fold into the plan and become the session prompts → **GO**, and the marathon starts with Phase 0 (the regression net) before any cleanup or porting touches the code.

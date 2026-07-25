@@ -18,6 +18,7 @@
 
 ## Done
 
+- **Parity sign-off closed and buried** (25 July) — L9.2 formally signed off (Auke; Ate concurring on first look); [[Decision archive]] entry + never-re-raise rule + persistent memory; 7 notes recast; adversarial sweep: 3 re-raise risks found, 3 fixed. See [[Log]].
 - **Round 2 folded in — plan v3** (25 July) — 4 auditors, 52 findings, all blockers/majors absorbed: Track K, computed capacity, anchor STOP rule, gate tiering, 14-issue dispositions, Track C per Q8, Track F demotions. See [[Log]].
 - **Strategy + marathon plan delivered** (25 July) — 13-agent swarm over all 56 lux-refactor docs (coverage-verified) + 14 issues; synthesis in [[Strategy - LUX v2]] and [[Marathon 25-26 July and week plan]]; remake branches verified reachable (3/3). See [[Log]].
 

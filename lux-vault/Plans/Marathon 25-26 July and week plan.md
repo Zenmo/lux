@@ -1,11 +1,15 @@
 # Marathon 26–27 July + week plan
 
-*Status: round 2 folded in (v3) · awaiting round 3 (Opus executability) · Fable, 25 July 2026. Round 1: Auke answered all eleven questions (Q0–Q10 in [[Auke's review checklist]]) — every answer is folded into this text. Round 2: four adversarial auditors produced 52 findings (6 blockers); all blockers and majors are folded in below. **Nothing executes until round 3 clears.** Strategy: [[Strategy - LUX v2]]*
+*Status: **v4 — GO, 25 July evening.** All three review rounds complete: round 1 (Auke, all eleven answers), round 2 (4 auditors, 52 findings folded), round 3 (Opus executor — pre-executed Phase 0, nine fixes folded below). GO declared on Auke's board note: "IT IS WEEKEND… NO WAITING ON ANYONE UNTIL WE PRESENT THE RESULTS ON MONDAY." Strategy: [[Strategy - LUX v2]]*
 
-## Two assumed readings (veto on the board if wrong)
+## Two assumed readings (confirmed — Auke ticked both, 25 Jul)
 
-1. **Q3 merge clicks**: sessions open a PR per unit **and click merge themselves immediately**; you merge nothing all weekend. Your literal words were "click merge myself right away", but you-clicking 40–60 PRs contradicts your own "never ever wait for anything but yourself" — so the assumed reading is Q3(b) as written.
-2. **Q8 formatter target**: the aggressive-template treatment targets the **AnyLogic-derived ported model code** (what Erik named in #12). Excluded: Claude-authored new-build code (Erik's caveat) and team-authored lux2-era files — Erik's Gradle/build work and anything the team writes going forward (your caveat). Classification comes from git provenance, committed as a note before the first formatting commit.
+1. **Q3 merge clicks**: sessions open a PR per unit **and click merge themselves immediately**; Auke merges nothing all weekend.
+2. **Q8 formatter target**: the aggressive-template treatment targets the **AnyLogic-derived ported model code**. Excluded: Claude-authored new-build code (Erik's caveat) and team-authored lux2-era files (Auke's caveat). Classification from git provenance, committed as a note before the first formatting commit.
+
+## Round 3 — the executor measured it, and it is green
+
+The round-3 Opus session **pre-executed the anchor protocol end to end**: with the three-file restore in place, **all four lux-refactor anchors reproduce string-exact from lux2's engine** (BP 47786.55129723124 / 37983.879497671085 · WW 16923.768896245 / 4797.0246915259695). The STOP rule will not fire; continuity with the golden-master lineage is *measured*, not hoped. Re-confirmed at GO on a fresh restore (BP, 13 surveys, exact). Other measured facts now baked into this plan: anchor gate = **61 s** both projects (so gate tiering is deleted — full anchors on every code-touching merge); heap floor **6 GB** (WW; OOM at 4 GB) → **RAM, not time, is the merge mutex**: max 2 anchor-gated sessions until an `--anchors-only` flag on `ParityHarness` (~30 min, skips the ~500 MB doc build) lifts it to 4; balance headroom at 1e-9 is **13.7×** (worst case −7.28e-11 *with* fixture), ample and stated honestly; goldens (2.1 GB) are **not needed** — anchors self-diff with `golden = "-"`; `npm run build` baseline = exit 0, 7.1 s, one known pre-existing warning (`ControlPanel.svelte:20`) no session should chase. Known non-bugs, pre-empted: `runResidentialElectricity` legitimately prints **17052.48 / 2462.59** (no scenario arg — *not* a WW regression; anchors come only from `ParityHarness … "Huidige situatie"`); the CSV and db.script diffs vs lux-refactor are CRLF/identity-counter artifacts — **0 real lines** differ.
 
 ## Reading "step 2 to 4" (Q1, answered)
 

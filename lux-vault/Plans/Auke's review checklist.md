@@ -1,6 +1,6 @@
 # Auke's review checklist — round 1, RESOLVED 25 July
 
-*Worksheet — tracked on [[Auke's board]]. **All eleven questions (Q0–Q10) answered by Auke on 25 July and folded into [[Marathon 25-26 July and week plan]] v3** — the plan text is now the authoritative version of every answer (Q0 → Track K; Q8 → Track C rewrite with the frozen physics floor; two assumed readings flagged on the board). This note stays as the record of the questions and Auke's verbatim answers. Parity: **formally signed off and closed** 25 July ([[Decision archive]], L9.2 entry) — Q2's wording below is the historical verbatim record.*
+*Worksheet — tracked on [[Auke's board]]. **All eleven questions (Q0–Q10) answered by Auke on 25 July and folded into [[Marathon 25-26 July and week plan]] v3** — the plan text is now the authoritative version of every answer (Q0 → Track K; Q8 → Track C rewrite with the frozen physics floor; two assumed readings flagged on the board). This note stays as the record of the questions and Auke's verbatim answers. Parity: **formally signed off and closed** 25 July ([[Decision archive]], L9.2 entry) — the question-and-recommendation wording below is the historical verbatim record.*
 
 ## The decisions
 

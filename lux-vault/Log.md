@@ -2,6 +2,14 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 — Parity sign-off (L9.2): formally closed and buried
+
+- **What**: on Auke's formal declaration — L9.2 signed off by him as the named domain authority, **Ate concurring on first look**; Ate's deeper review = a **new iteration on the weekend's new code**, its own issue — the closure is recorded in [[Decision archive]] with a standing never-re-raise rule, [[Start here]] carries it, a persistent memory enforces it in every future session, and L9.2 is ticked in `C:\dev\lux-refactor\docs\planning\UITFASERING_EINDSPRINT.md` (its open L9.1 dependency waived by his decision).
+- **Forward-looking language recast in 7 notes**: strategy gap line removed, done-list carries the signature; plan §Q2 → "Parity: closed"; "parity conversation" → new-code review (plan, heads-up text, board); "parity dossiers" → deviation dossiers (keep-vs-fix); "parity-sensitive" → numbers-sensitive; checklist header marks the Q&A body as historical verbatim record. Log entries and verbatim answers untouched — they are records.
+- **Adversarial sweep (Auke's order)**: an Explore agent attacked vault + memory + CLAUDE.md + the ticked row — **3 re-raise risks found, 3 fixed**: (R1) the closure existed only in this working tree while HEAD/origin still said "informal / for their ratification" → fixed by this commit + push; (R2) the ticked L9.2 row still cited open L9.1 as prerequisite → waiver annotated; (R3) an uncovered "Monday sign-off conversation" phrase in the checklist's Q1 recommendation → header inoculation broadened to all question wording.
+- **Also processed**: Auke ticked both Decide cards (Q3/Q8 assumed readings; "recreating the project file" = #3+#7) — confirmed, moved to Done; his no-waiting weekend note on the heads-up card acknowledged.
+- **How checked**: post-fix grep over the vault — every remaining "informal/ratification/parity conversation" hit is a dated record or the closure entry itself; forward-looking notes (board, Task board, Start here, strategy, plan): 0 such hits; the agent's reader-path simulation prompts no re-raise.
+
 ## 2026-07-25 — Round 2 folded in: plan v3 (Track K, capacity computed, gates tiered, dispositions complete); round 3 launched
 
 - **Correction first**: the previous entry said round 1 closed with "zero vetoes". Wrong — Auke had typed answers to **all ten questions and added an eleventh (Q0, Kotlin middleware)** into the checklist; the round-2 auditors read the file and caught it. All eleven answers are now folded into the plan.
