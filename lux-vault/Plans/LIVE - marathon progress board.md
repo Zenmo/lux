@@ -41,6 +41,8 @@
 
 ## How to read this note
 
+- **This note is one of six windows on the work** — three of which (the commit ledger, the pull-request queue, the automatic referee) are on GitHub and do not depend on me at all. What each one proves and what it cannot tell you: [[Watching the work - a director's guide]].
+
 - **"Bit-exact" / "digit-for-digit"** means the new code produces the *identical* number to the old repo, to the last decimal — not "close enough". Four such numbers are checked on every code merge, in 55 seconds.
 - **Nothing merges that is red.** If a check fails, the branch stays a branch; if something red ever reaches `main`, the rule is revert first, discuss later. Reverts so far: **0**.
 - **Coverage honesty**: the old model had 213 controls; 51 were ported before this weekend. The screens being built are the *new* design on top of that baseline, not the closing of all 162 remaining controls. Each screen states its own coverage, and Monday's summary states the total.
