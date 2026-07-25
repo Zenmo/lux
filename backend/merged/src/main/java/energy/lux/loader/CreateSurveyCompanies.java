@@ -1183,7 +1183,7 @@ final class CreateSurveyCompanies {
                 double ratioGasUsedForHeating = 1;
                 OL_GridConnectionHeatingType heatingType = loader.avgc_data.p_avgCompanyHeatingMethod;
                 double maxHeatOutputPower_kW = f_createHeatProfileFromAnnualGasTotal(companyGC, heatingType, yearlyGasDemand_m3, ratioGasUsedForHeating);
-                loader.f_addHeatAsset(companyGC, heatingType, maxHeatOutputPower_kW);
+                loader.heatAssets.f_addHeatAsset(companyGC, heatingType, maxHeatOutputPower_kW);
                 companyGC.f_addHeatManagement(heatingType, false);
                 // Set scenario heating type (Functions.java:1481-1482)
                 current_scenario_list.setCurrentHeatingType(heatingType);

@@ -194,7 +194,7 @@ final class CreateHouses {
         // car chain, in the RNG-correct source position (elec -> heat -> PV -> cars, Functions.java:3506-3526),
         // which shifts the seeded EV/car allocation vs the old electricity-only run: self-consistent + balance-
         // closing, but not yet AnyLogic-bit-equal (manifest replay waits on the golden master).
-        loader.f_addHeatAssetsToHouses(house, gasDemand_m3pa, heatingType, cookingType);
+        loader.heatAssets.f_addHeatAssetsToHouses(house, gasDemand_m3pa, heatingType, cookingType);
 
         f_addPVToHouses(house, gn);
 

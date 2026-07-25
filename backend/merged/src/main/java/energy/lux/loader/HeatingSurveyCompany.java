@@ -57,7 +57,7 @@ final class HeatingSurveyCompany {
         } else {
             Double peakHeatConsumption_kW = f_createSurveyHeatProfiles(engineGC, surveyGC, heatingType);
             if (peakHeatConsumption_kW != null) {
-                loader.f_addHeatAsset(engineGC, heatingType, peakHeatConsumption_kW);
+                loader.heatAssets.f_addHeatAsset(engineGC, heatingType, peakHeatConsumption_kW);
             }
             if (surveyGC.getStorage() != null && surveyGC.getStorage().getHasThermalStorage() != null) {
                 // TODO thermal storage (commented out in source, no-op)
