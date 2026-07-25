@@ -83,7 +83,7 @@ jobs:
       - name: Install frontend deps (frontend/package-lock.json, workspaces off)
         working-directory: frontend
         run: npm ci --no-workspaces
-      # The gate, measured on main at 3fdcfad: 0 errors, 1 warning over ~166 files, 6 s locally.
+      # The gate, measured in CI on 25 Jul 2026: 161 files, 0 errors, 1 warning, job 26 s end to end.
       # That one warning is ControlPanel.svelte:21 (state_referenced_locally) and is accepted for now.
       # So: any error is red, and any warning ABOVE the baseline below is red too. Raising this
       # number is a deliberate act that shows up in the diff - it should go down, not up.
