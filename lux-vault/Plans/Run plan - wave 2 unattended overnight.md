@@ -120,7 +120,8 @@ Value first, so that any stop leaves the best possible Monday. Blocked units are
 
 | Order | Unit | State | Branch | Measured result (with sha) |
 |---|---|---|---|---|
-| 1+2 | U0 census → U2 the 26 agent classes | 🟢 `running` | `trackc/u2-agent-classes` | — |
+| 1 | U0 census | ✅ `done` | pushed straight to `main` (read-only unit, no gate) | [[U0]] — measured on `0106662`. Agents 26 files / 6,330 ln / **2,255** tab lines; carve-outs 3 / **832** ln / **624** tab lines (plan's 555 was wrong, 624 was right); loader trio 3 / 752 / 259; formatted 138 → 0 tab lines and **80** over-long, **52 string + 28 comment, 0 wrappable**. The 91 tab lines in the cleaned set are **all inside comments — confirmed**. Dead code: 41 unused imports / 9 duplicated imports / 4 unused private members. `J_AssetsMetaData`'s claim **has expired** → U4 is free to take it. |
+| 2 | U2 the 26 agent classes | 🟢 `running` | `trackc/u2-agent-classes` | — |
 | 6 | U1 fixed-point CI job | 🟢 `running` | `trackc/u1-fixed-point-ci` | — |
 | 7 | U10 `--provenance` mode | 🟢 `running` | `trackc/u10-provenance-mode` | — |
 | 8 | U7 scaffolding javadoc | 🟢 `running` | `trackc/u7-scaffolding-javadoc` | — |
