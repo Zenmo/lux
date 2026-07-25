@@ -1,0 +1,143 @@
+# Run plan — wave 2, unattended overnight
+
+*Status: **PREPARATION ONLY — nothing of wave 2 executed.** Written 25 Jul 2026 ~22:30 on Auke's ask ("tell me what possible hiccups there could be and how we could eliminate them so you can run everything in one go"). The plan being executed is [[Plan - AnyLogic cleanup wave 2]]; this note is the **runbook** for running it while Auke sleeps, and the run updates §5 of this note as it goes. Every number below was measured tonight on `94c2c1b`/`b3020a4` unless another sha is named.*
+
+---
+
+## 0. The honest headline
+
+**"Everything in one go" is not achievable, and the reason is arithmetic, not risk.** The plan sizes itself at **≈ 10–16 h AT**, core ≈ 7–11 h. No credit window is that long. The run *will* be interrupted at least once.
+
+So the goal is not "no interruption" — it is **"an interruption costs nothing"**. That is a design property, and it is achievable: every unit is already its own branch → gate → PR → merge, so a run that stops between units leaves `main` green and complete. What was missing is a place for a resumed session to look. §5 is that place.
+
+The second honest thing: **of the 12 units, 2 cannot run tonight no matter what** (U5 waits on Ate's merge, U8's removal waits on Monday's team yes), and **1 has a real chance of stalling** (U9 — see H8).
+
+---
+
+## 1. Verified tonight — the ground is solid
+
+| Check | Result |
+|---|---|
+| `gate-commit.sh` on `94c2c1b` | **GREEN in 4 s** — and it ran *while* the catalog server was up, so a throwaway-worktree build is not blocked by the running one |
+| google-java-format jar | **downloaded and sha256-verified** into `tools\.cache\` (3,613,619 bytes) — it was **absent**; the run no longer depends on Maven Central at 03:00 |
+| JDK / Python / Node / `gh` | temurin **25.0.3** · **3.13.5** · **v26.4.0** · logged in as `AukeHoekstra`, scopes incl. `repo`, `workflow` |
+| `core.hooksPath` | `C:/dev/lux2/.githooks` — the leftover-warning hook is live |
+| Machine | **31.7 GB RAM** (14.8 free), **16 cores**, **239 GB** free disk (repo is 1.28 GB, each gate worktree is a copy) |
+| Sleep | standby-idle **0x00000000 on both AC and DC = never sleeps** |
+| Pending reboot | **none** (both registry keys clear) |
+| AnyLogic | **8.9 Professional installed** (`C:\Program Files\AnyLogic 8.9 Professional`; also 8.3 Univ, 8.7 Pro, 8.9 PLE) |
+| `_alp` originals for U10 | present: `C:\dev\lux-refactor\zero_engine-main\zero_engine-main\_alp` |
+| Working tree | **clean** as of `b3020a4` — the 26 archived plan notes are committed and pushed (renames only, all R100) |
+
+## 2. The hiccup register — ranked by "will it stop the run"
+
+### H1 · No go word — **the run is forbidden without it** 🔴 *Auke only*
+The go recorded on the laptop was **withdrawn** by revert `5abc65e`; [[Plan - AnyLogic cleanup wave 2]] now reads *"PLAN ONLY — waiting on Auke's one reply (§1)"*, and its §1 says no unit may start before that reply. Six letters W-A…W-F, each with a recommendation; **"go" = all six recommendations**.
+**Eliminated by**: one word from Auke. Nothing else in this list matters until it exists.
+
+### H2 · The credit window ends mid-run 🔴 *the main event*
+7–11 h of core work against a rolling usage window. This *will* fire.
+**Eliminated by** three things, all cheap:
+1. **§5 is committed after every unit** — a resumed or fresh session reads §5, sees exactly which unit is `done` / `red` / `blocked` / `next`, and continues. No state lives in the conversation.
+2. **Value order, not plan order** (§4): the units that make Erik's Monday land go first, so an early stop still leaves the headline intact.
+3. **One unit = one PR = one merge.** A stop between units leaves `main` green; a stop *inside* a unit leaves an unmerged branch that §5 names, and the next session either finishes or deletes it.
+
+### H3 · A permission prompt at 03:00 🔴
+**There is no allowlist at all**: `.claude\settings.json` and `.claude\settings.local.json` are both **absent** in this repo. Any Bash/PowerShell shape the harness has not seen before can stop and wait — until morning.
+**Eliminated by** either (a) a committed project allowlist covering exactly what wave 2 runs (`git`, `./gradlew`, `python tools/*.py`, `bash tools/*.sh`, `gh pr|issue|run`), or (b) starting the overnight session in a mode that does not prompt. (a) is auditable and survives; (b) is one click. **Auke's call — see the question in chat.**
+*Not to be allowlisted*: `tools\sweep.sh`. Its kill step is deliberately gated and the sweep is Auke's morning job, not the run's.
+
+### H4 · The running catalog server blocks the anchors 🟠
+`./gradlew :merged:runCatalogServer` is live (PID 10880 + 4 java processes) and never finishes, so it holds the **main checkout's** Gradle project. A `:merged:test` *in the main checkout* would sit on that lock.
+**Eliminated by**: every unit builds and runs anchors in **its own worktree** — which §6 of the plan already mandates and which was measured green tonight (gate-commit, 4 s, with the server up). Nothing has to be stopped. If a unit ever needs the main checkout, it stops the server first and says so.
+
+### H5 · Push races with the board watcher 🟠
+`tools\board.sh watch 300` is running (PID 32120) and pushes to `main` on every fact change — and the checkout permanently carries two dirty board notes, so **plain `git pull --rebase` fails**: *"cannot pull with rebase: You have unstaged changes"* — measured tonight, on the first push of this very note's prep commit.
+**Eliminated by** a fixed push shape for every unit: `git pull --rebase --autostash` → `git push`, retry once. Never `git add -A`; always `git add` by filename. The watcher stays running — Auke wakes up to a live board, which is the point of it.
+
+### H6 · A gate goes red with nobody to ask 🟠
+**Standing rule for the night**: red gate → **do not commit**, delete the branch/worktree, write the failing number and the file into §5, move to the next unit. Never loosen a gate to get green; never merge red. A night that lands 4 of 8 units and names why the other 4 stopped is a good night.
+
+### H7 · An ambiguity with nobody to ask 🟠
+**Standing rule for the night**: **no questions overnight.** A unit that needs a judgement Auke has not already given is skipped, the question goes into §5, and in the morning it becomes one card on [[Auke's board]]. Skipping costs one unit; blocking costs the night.
+
+### H8 · U9 stalls on Erik's private tool 🟠 *highest single stall risk*
+`anylogic-compiler` is **not cloned anywhere on this machine** (nothing under `C:\dev`). The repo exists and is private; `gh repo view Zenmo/anylogic-compiler` succeeds, so the token can reach it. But the unit then wants: a clone, a Kotlin/Gradle build of someone else's project, and AnyLogic 8.9 jars from a licensed install — any one of which can open a dialog or ask for input.
+**Eliminated by**: U9 runs **last**, with a **hard 90-minute timebox**, and *any* prompt, dialog or licence question is an immediate abort with the reason written to §5. Monday's note then reports the existing 1-file spot check, which the plan already accepts as the fallback (W-F option F2's outcome).
+
+### H9 · The plan's own numbers are known-wrong in two places 🟡
+Re-derived from the reverted laptop work (`5abc65e`'s message), and both must be honoured:
+1. **`reorder_members.py` line 170** has a dead comment-skip branch — it tests the **masked** text, which can never contain `//`, so every member preceded by a comment reads as package-private and non-static. *That* is what causes the four M3 interface refusals — **not** the member-name extractor at `:224`/`:307` that U3 names. U3 fixes line 170.
+2. **Plan §2's carve-out row is arithmetically impossible**: 3 files / 555 lines cannot hold 624 tab-indented lines. U0 re-measures rather than inheriting it.
+**Eliminated by**: U0 re-derives every §2 number at tab = 4 before U4 or U6 use any of them.
+
+### H10 · Colliding with the two hands-off PRs 🟡
+[PR #42](https://github.com/Zenmo/lux2/pull/42) (Auke's) and [PR #39](https://github.com/Zenmo/lux2/pull/39) (Ate's) are both open, each with a standing worktree (`.claude\worktrees\a16-bilingual`, `.claude\worktrees\agent-a4690917e2a4aca7b`).
+**Eliminated by construction**: wave 2 touches **no frontend file at all** and **no loader A3 file**; U5 does not run tonight; neither worktree is entered, advanced or removed.
+
+### H11 · Windows Update reboots the machine 🟡
+No reboot is pending right now, and the machine never sleeps. A forced update reboot would still kill the run mid-unit — but not the *work*, because of §5 and because unmerged branches survive a reboot.
+**Eliminated by**: nothing Claude can do; **Auke can pause updates for 24 h** if he wants the belt as well as the braces. Cost of not doing it: one unit's branch to re-run.
+
+### H12 · U7's seam with plan 1 — **already cleared** ✅
+Plan §9 said U7 (javadoc on the bucket-B scaffolding) must run *after* plan 1's backend units or skip the files they claim. Those units **have landed**: `933ab2d`…`1706b4f` changed exactly `SliderCatalog`, `CatalogServer`, `RapidRunSerializer`, `CompanyCatalog`, `SliderDef`, `NeighbourhoodRegions`. The seam is spent; U7 runs freely.
+
+## 3. Standing rules for the unattended run (all of them, in one place)
+
+1. **Never block.** No question is asked overnight; skip and log (H7).
+2. **Never commit red.** Red gate = branch deleted, number logged, next unit (H6).
+3. **Never `git add -A`.** By filename, always.
+4. **Every push**: `git pull --rebase --autostash` → `push`, one retry (H5).
+5. **Every unit in its own worktree**, removed when the unit is done (H4).
+6. **Every unit ends with** `bash tools/gate-commit.sh` before the PR and `bash tools/wait-for-ci.sh <pr>` before the word "done"; two-commit PRs also run `gate-chain.sh`. Measured CI cost: compile **3 m 11 s**, anchors **7 m 22 s** — priced in.
+7. **Every number names its sha.**
+8. **§5 of this note is updated and committed after every unit** — that is what makes the interruption free.
+9. **Hands off** PR #42, PR #39, their worktrees, all frontend files, and `tools/sweep.sh`.
+10. **The frozen floor F1–F6 does not move** ([[Plan - AnyLogic cleanup wave 2]] §3). No engine number changes tonight. If any anchor shifts by one digit, that is a red under rule 2 — not a discovery.
+
+## 4. The order the units run in, and why
+
+Value first, so that any stop leaves the best possible Monday. Blocked units are listed so their absence is explicit, not silent.
+
+| # | Unit | Why here | AT |
+|---|---|---|---|
+| 1 | **U0 census** | everything downstream reads its numbers; also settles H9 | 30–45 min |
+| 2 | **U2 the 26 agent classes** | *the* Monday centrepiece — the biggest, ugliest files, 2,255 tab lines → 0 | 1–1.5 h |
+| 3 | **U3 interface-refusal fix** | small, and it makes U4/U6 cleaner | 30–45 min |
+| 4 | **U4 the 3 carve-outs** | needs U0's `J_AssetsMetaData` check | 20–30 min |
+| 5 | **U6 the over-long tail** | "80 remaining, here is why, line by line" | 20–30 min |
+| 6 | **U1 fixed-point CI job** | protects everything above; two CI rounds, so not first | 45–75 min |
+| 7 | **U10 `--provenance` mode** | restores the diffability wave 1 gave up; anchor-free | 1–1.5 h |
+| 8 | **U7 scaffolding javadoc** | the least mechanical; seam cleared (H12); safe to drop | 2–3 h |
+| 9 | **U9 compiler convergence** | last, hard 90-min timebox, abort on any prompt (H8) | ≤ 1.5 h |
+| — | **U8 removal** | 🚫 **blocked** — census rides in U0; deletion needs Monday's team yes | — |
+| — | **U5 loader trio** | 🚫 **blocked** — waits on *Ate* merging [#39](https://github.com/Zenmo/lux2/pull/39); he is asleep too | — |
+| — | **U11 Monday package** | left for Fable, as the plan assigns it (§6) | — |
+
+## 5. Runbook — live state (the run rewrites this table and commits it after every unit)
+
+*Nothing has started. If a session finds this table with rows already `done`, it continues from the first row that is not.*
+
+| Order | Unit | State | Branch / PR | Measured result (with sha) |
+|---|---|---|---|---|
+| 1 | U0 census | `todo` | — | — |
+| 2 | U2 agents | `todo` | — | — |
+| 3 | U3 refusal fix | `todo` | — | — |
+| 4 | U4 carve-outs | `todo` | — | — |
+| 5 | U6 long lines | `todo` | — | — |
+| 6 | U1 CI fixed point | `todo` | — | — |
+| 7 | U10 provenance | `todo` | — | — |
+| 8 | U7 javadoc | `todo` | — | — |
+| 9 | U9 convergence | `todo` | — | — |
+| — | U5 loader trio | `blocked` | — | Ate merges [#39](https://github.com/Zenmo/lux2/pull/39) first |
+| — | U8 removal | `blocked` | — | team yes on Monday |
+
+**Questions parked for the morning** (each becomes one card on [[Auke's board]]): *none yet.*
+
+## 6. What Auke has to supply before the run starts
+
+1. **The go word** for the six letters (H1) — "go" takes all six recommendations.
+2. **The permission posture** (H3) — a committed allowlist, or a no-prompt session.
+3. *(optional, 1 min)* **Pause Windows Update for 24 h** (H11).
+
+Everything else on this page is already done or does not need him.
