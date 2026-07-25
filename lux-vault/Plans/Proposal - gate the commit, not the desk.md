@@ -15,6 +15,26 @@ The refactor itself was never wrong. The session's *working files* were correct 
 
 Plain version: the session checked its desk and shipped a box that was missing a page.
 
+## Whose mistake was it — measured, not diplomatic
+
+**A Claude session's. Ate has never touched this code.**
+
+- All seven split commits, including the breaking one (`676cc5c`, 15:03), are authored `Auke Hoekstra <auke@aukehoekstra.nl>` with the trailer `Co-Authored-By: Claude Fable 5`. That identity is what a Claude session commits under on this machine.
+- Repo-wide authorship: **146 commits Auke Hoekstra (= Claude sessions), 7 Erik van Velzen, 0 Ate Hempenius.** Ate has committed nothing to lux2.
+- Ate's involvement is upstream and downstream of the mistake, never in it: he **wrote issue #10** ("Loader.java class needs to be refactored into smaller classes", 23 Jul), and PR #39 is addressed **to** him to review, rename and merge. The pull request itself was opened by the session, under Auke's account.
+- The pre-existing loader code Ate is responsible for was not the problem either. The four methods were fine before and after; only their address changed, and one file was not told.
+
+So: this is a self-inflicted Claude-session error inside work that Ate had asked for, on a branch he had not seen yet. Nothing to prevent on his side.
+
+**Which means the cures split in two, and only one half can ever bind a human:**
+
+| | Binds whom | Why |
+|---|---|---|
+| C1, C2, C3, C6 (leftover-file warning, gate the commit, gate each commit, numbers name their sha) | **Claude sessions only** | They live in [[Workflow]], which is the agreement between Auke and Claude. Their root cause is session-specific: the hand-written `git add path/name` list plus a session running its own gate and then self-certifying the result. A human in an IDE sees leftover modified files in the changes panel — that is C1, already built into the tools he uses |
+| C4/C5 (green check before it counts as done) | **Everyone, if enforced at the repo** | This is the only lever that reaches Ate and Erik — "GitHub blocks the merge until `ci` is green". **Measured constraint: we cannot switch it on.** `GET /repos/Zenmo/lux2/branches/main/protection` returns **403 — "Upgrade to GitHub Pro or make this repository public"**. Branch protection is unavailable for a private repo on the current plan, so a required check is a convention for now, not a rule the platform enforces |
+
+Honest read: gating the commit is **housekeeping for Claude sessions**, not a lesson for the team. Ate's protection against this exact failure is CI on `pull_request` — which already works, already runs for him, and already answered in 92 seconds.
+
 ## Do I expect it again? Yes — the class of mistake, not the same file
 
 **Structural, i.e. built into how we work right now:**
