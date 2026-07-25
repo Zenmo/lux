@@ -4,6 +4,8 @@
 
 ## To do
 
+- **Accessibility requirement, standing (Auke, 25 Jul): the interface must be readable without colour vision.** Auke is colourblind and reported that the board's green "running" and red "failed" dots were indistinguishable. Rule for every screen and every note: **colour never carries meaning alone** — pair it with shape, an icon or a label (status shapes: circle / diamond / triangle / **square** = red; selected state = accent **plus** check mark **plus** ring; chart series get markers or direct labels, not colour-only). Add a colour-blind pass to each screen's done-when, next to the i18n-lint.
+
 - **Engine finding (Phase-0, for Monday's dossiers): static shared `Random(20240101L)` in the compat `Agent`** — never reset, so execution order shifts BP consumed by 0.35% (three measured values in `Log-sessions\phase0.md`). Gate immunized with `forkEvery=1`; **a long-running CatalogServer that reloads models inherits the drift** — a product-behavior question for the team, not a weekend fix.
 - **K1 no-regret items** (from [[Kotlin middleware - Track K research]], independent of the Track K decision): (1) `svelte-check` in CI (~1 h — without it no typed contract is enforced; today `api.js` returns `Promise<any>` and ~193 hand-copied string literals are verified by nothing); (2) switch the root npm workspace from `:shared`'s development dist (1.45 MB) to production (54 KB); (3) Monday summary states `:shared` is a 45-line template, honestly.
 
