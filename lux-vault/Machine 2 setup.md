@@ -41,6 +41,26 @@ Set this machine up for LUX v2. Work in order and check as you go:
    need me personally.
 ```
 
+### Can't copy-paste between the two machines? Then type these two lines
+
+The prompt above does not have to be typed over: **the guide travels with the repo**, so clone first and let the session read it.
+
+1. In PowerShell on the laptop:
+
+```powershell
+gh repo clone Zenmo/lux2 C:\dev\lux2
+```
+
+2. In the Claude Code session on the laptop, type one sentence:
+
+```
+read C:\dev\lux2\lux-vault\Machine 2 setup.md and do the fast path
+```
+
+That is all the typing there is — the session then has the fixture command, the hashes and the expected numbers in front of it. (If step 1 fails on a login: `gh auth login`, or `git clone https://github.com/Zenmo/lux2 C:\dev\lux2` and log in when Windows asks.)
+
+*Third route if you prefer reading over typing: open this note on github.com/Zenmo/lux2 in the laptop's browser — the code blocks there have a copy button.*
+
 **What it cannot do for you** (four things, all because they need a click or a password):
 
 | Not delegable | Why | Step |
