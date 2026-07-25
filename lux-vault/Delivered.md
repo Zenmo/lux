@@ -22,7 +22,7 @@
 
 ## Neighbours (not part of this repo)
 
-- **`C:\dev\lux-refactor`** — the predecessor: headless AnyLogic-free port with its own `CLAUDE.md`, `docs\` tree, golden master and parity harness. Archive to consult, not active v2 content. See question E in [[Choices and questions]].
+- **`C:\dev\lux-refactor`** — the predecessor: headless AnyLogic-free port with its own `CLAUDE.md`, `docs\` tree, golden master and parity harness. Archive to consult, not active v2 content. See question E in [[Decision archive]].
 
 ## The "good" versions
 

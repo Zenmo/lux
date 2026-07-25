@@ -4,9 +4,9 @@ This folder is an **Obsidian vault**: plain markdown files that link to each oth
 
 ## Why it exists
 
-Auke uses Claude (an AI coding agent) intensively on this project. Claude produces a lot of markdown — plans, analyses, status reports, logs. Without a fixed home those files end up scattered through the repo root (the predecessor repo `lux-refactor` collected seven loose `*_PROMPT.md`/`*_RESULTS.md` files before they were swept into `docs\`). This vault is the fixed home: **everything Claude writes that is worth keeping lands here, connected and findable.** Naud uses a similar setup with Claude projects, so it's not a one-person habit.
+Auke uses Claude intensively on this project. Claude produces a lot of markdown — plans, analyses, status reports, logs. Without a fixed home those files end up scattered through the repo root and you can lose track of them. This vault is the fixed home: **everything Claude writes that is worth keeping lands here, connected and findable.** Naud uses a similar setup (but using .html files), so it's not a one-person habit.
 
-It is also how Auke steers Claude: [[Task board]] and [[Choices and questions]] are read by Claude at the start of every session, and [[Workflow]] is the working agreement that gets loaded automatically via `CLAUDE.md`.
+It is also how Auke steers Claude: [[Task board]] and [[Decision archive]] are read by Claude at the start of every session, and [[Workflow]] is the working agreement that gets loaded automatically via `CLAUDE.md`.
 
 ## What's where
 
@@ -17,7 +17,7 @@ It is also how Auke steers Claude: [[Task board]] and [[Choices and questions]] 
 | [[Plans]] + `Plans\` | All plans, one note each, with status |
 | [[Delivered]] | What exists and where; which version is "the good one" |
 | [[Log]] | What happened when, and how it was checked |
-| [[Task board]] / [[Choices and questions]] | Claude-side work tracking and open decisions |
+| [[Task board]] / [[Decision archive]] | Claude-side work tracking and open decisions |
 | `Personal (Auke)\` | **Auke's personal planning area** — see below |
 
 ## How it relates to GitHub issues

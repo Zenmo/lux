@@ -17,17 +17,17 @@ The chat is for talking; Auke reads back here, in Obsidian. Anything that has to
 | [[Delivered]] | Which output exists and where (full path)? Which version is "the good one"? |
 | [[Log]] | What happened when, and how was it checked? |
 | [[Repo map]] | What lives where in the code, and what talks to what? |
-| [[Choices and questions]] | Decision archive — nothing open for Auke lives there. |
+| [[Decision archive]] | Decision archive — nothing open for Auke lives there. |
 
 Answering a choice happens on the active worksheet the board card links to (type after **Answer:**) or just in the chat.
 
 ## Auke's board is the only cockpit for Auke
 
-**Everything Auke has to do — decide, answer, veto, perform — lives as a card on [[Auke's board]] and nowhere else.** No other note carries "waiting on Auke" / "what's waiting on you" prose; at most a one-line pointer to the board. Worksheets ([[Choices and questions]], review checklists) keep their content and Answer-fields, but only the board *tracks* them. When a session creates something Auke must act on: one card on the board (with a link to the worksheet) + one sentence in chat — nothing else.
+**Everything Auke has to do — decide, answer, veto, perform — lives as a card on [[Auke's board]] and nowhere else.** No other note carries "waiting on Auke" / "what's waiting on you" prose; at most a one-line pointer to the board. Worksheets ([[Decision archive]], review checklists) keep their content and Answer-fields, but only the board *tracks* them. When a session creates something Auke must act on: one card on the board (with a link to the worksheet) + one sentence in chat — nothing else.
 
 ## What every Claude session does
 
-1. **At the start of a turn**: read [[Auke's board]], [[Task board]] and [[Choices and questions]]; process moved cards and typed-in answers first.
+1. **At the start of a turn**: read [[Auke's board]], [[Task board]] and [[Decision archive]]; process moved cards and typed-in answers first.
 2. **Job picked up** → card to *In progress*.
 3. **A unit of work done** (the same moment as the commit): move the card, refresh [[Start here]], add the output to [[Delivered]], three to five lines in [[Log]] — what, how checked, with which measured values.
 4. **A question or choice for Auke** → a card on [[Auke's board]] (linking the worksheet) plus one sentence in the chat.

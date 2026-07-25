@@ -58,7 +58,7 @@ Svelte 5 + Vite 8 + Tailwind v4 (CSS-first: no `tailwind.config.js`; the LUX tok
 - `public\data\` — static map data per dataset (`businesspark.*`, `woonwijk.*`): buildings, chargers, congestion, feeders, net, outages as GeoJSON, plus `*.roofs.glb` 3D roof meshes.
 - Libraries: MapLibre GL 5 (map), ECharts 6 (charts), Three 0.185 (3D roofs).
 
-**Two things worth knowing.** The frontend does **not** import the shared Kotlin library yet — only the workspace entry in the root `package.json` wires it up. And the UI strings and code comments in `App.svelte` are still Dutch, while the project language is English ([[Choices and questions]] question C).
+**Two things worth knowing.** The frontend does **not** import the shared Kotlin library yet — only the workspace entry in the root `package.json` wires it up. And the UI strings and code comments in `App.svelte` are still Dutch, while the project language is English ([[Decision archive]] question C).
 
 ## History and neighbours
 

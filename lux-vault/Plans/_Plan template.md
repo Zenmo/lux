@@ -34,7 +34,7 @@ The instrument, not the intention: which build has to pass, which numbers have t
 
 ## Open questions
 
-Anything that needs Auke. Also add them to [[Choices and questions]] so they surface in one place.
+Anything that needs Auke. Also add them to [[Decision archive]] so they surface in one place.
 
 ## Decision
 

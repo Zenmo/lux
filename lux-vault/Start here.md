@@ -6,7 +6,7 @@
 
 **LUX Energy Twin v2** (`C:\dev\lux2`, GitHub `Zenmo/lux2`) — the team's shared, AnyLogic-free home for the energy twin: verbatim-ported engine, Gradle backend, JSON API, Svelte frontend. What it's *for*: [[Strategy - LUX v2]]. The code tree: [[Repo map]].
 
-- **Plans**: [[Plans]] · **Decisions**: [[Choices and questions]] · **Work**: [[Task board]]
+- **Plans**: [[Plans]] · **Decisions**: [[Decision archive]] · **Work**: [[Task board]]
 
 ## Where we stand (25 July 2026, end of day)
 

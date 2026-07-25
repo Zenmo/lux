@@ -1,6 +1,3 @@
-# Choices and questions — decision archive
-
-*Nothing is open for Auke in this note. What Auke has to do lives on [[Auke's board]], and the active worksheet is [[Auke's review checklist]]. This note archives decisions once they're made, with their reasoning, so they stay findable.*
 
 ## Folded into the marathon round 1 (close automatically with it)
 
