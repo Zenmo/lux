@@ -116,28 +116,35 @@ Value first, so that any stop leaves the best possible Monday. Blocked units are
 
 ## 5. Runbook — live state (the run rewrites this table and commits it after every unit)
 
-*Nothing has started. If a session finds this table with rows already `done`, it continues from the first row that is not.*
+*Started 25 Jul 22:55 on `1b9c357`. **Five lanes run in parallel**, chosen so no two touch the same file. If a session finds this table, it continues from the first row that is not `done`.*
 
-| Order | Unit | State | Branch / PR | Measured result (with sha) |
+| Order | Unit | State | Branch | Measured result (with sha) |
 |---|---|---|---|---|
-| 1 | U0 census | `todo` | — | — |
-| 2 | U2 agents | `todo` | — | — |
-| 3 | U3 refusal fix | `todo` | — | — |
-| 4 | U4 carve-outs | `todo` | — | — |
-| 5 | U6 long lines | `todo` | — | — |
-| 6 | U1 CI fixed point | `todo` | — | — |
-| 7 | U10 provenance | `todo` | — | — |
-| 8 | U7 javadoc | `todo` | — | — |
-| 9 | U9 convergence | `todo` | — | — |
-| — | U5 loader trio | `blocked` | — | Ate merges [#39](https://github.com/Zenmo/lux2/pull/39) first |
-| — | U8 removal | `blocked` | — | team yes on Monday |
+| 1+2 | U0 census → U2 the 26 agent classes | 🟢 `running` | `trackc/u2-agent-classes` | — |
+| 6 | U1 fixed-point CI job | 🟢 `running` | `trackc/u1-fixed-point-ci` | — |
+| 7 | U10 `--provenance` mode | 🟢 `running` | `trackc/u10-provenance-mode` | — |
+| 8 | U7 scaffolding javadoc | 🟢 `running` | `trackc/u7-scaffolding-javadoc` | — |
+| 9 | U9 compiler convergence | 🟢 `running` (90-min timebox) | `trackc/u9-compiler-census` | — |
+| 3 | U3 interface-refusal fix | ⏳ `queued` | — | starts when U2 merges — same Java files |
+| 4 | U4 the 3 carve-outs | ⏳ `queued` | — | starts after U3 — same target lists |
+| 5 | U6 the over-long tail | ⏳ `queued` | — | starts after U4 |
+| — | U5 loader trio | 🚫 `blocked` | — | *Ate* merges [#39](https://github.com/Zenmo/lux2/pull/39) first — not ours to trigger |
+| — | U8 deletion | 🚫 `blocked` | — | team yes on Monday; the census rides inside U0 |
+
+**Why these five and not all nine at once**: U3, U4 and U6 rewrite the same `.java` files and the same `format-targets*.txt` lists that U2 is rewriting right now, so they are queued behind it rather than run against it. The five that are live are file-disjoint by construction — agents / tooling / CI config / bucket-B javadoc / an external repo.
+
+**Each unit stores its own proof** in `lux-vault\Log-sessions\wave2\<unit>.md` — one file per unit, so five lanes writing at once can never conflict.
 
 **Questions parked for the morning** (each becomes one card on [[Auke's board]]): *none yet.*
 
-## 6. What Auke has to supply before the run starts
+## 6. The stall watchdog
 
-1. **The go word** for the six letters (H1) — "go" takes all six recommendations.
-2. **The permission posture** (H3) — a committed allowlist, or a no-prompt session.
-3. *(optional, 1 min)* **Pause Windows Update for 24 h** (H11).
+A recurring job fires at **:13 and :43 every hour** and does four things: reads `git log` and the PR list, decides whether the run has stalled (no movement on `main` for 40 min, no lane reporting, nothing sitting in CI), **relaunches whatever died**, advances the queued units once U2 merges, and rewrites §5 above with the true state — committed, so it survives anything.
 
-Everything else on this page is already done or does not need him.
+**Its honest limit**: the watchdog lives inside the running Claude session. If the whole session exits, the watchdog exits with it. What survives that is §5 itself: it is committed after every unit, so a fresh session in the morning reads the table and continues from the first row that is not `done`. That is the durable half; the watchdog is the convenient half.
+
+## 7. What Auke supplied (all three, 25 Jul 22:45–22:55)
+
+1. **The go word** — "go" on all six letters, recorded in [[Plan - AnyLogic cleanup wave 2]] §1 and committed as `1b9c357`.
+2. **The permission allowlist** — he wrote `.claude\settings.json` himself in PowerShell and consented explicitly; **55 allow rules, 13 deny rules**, verified as valid JSON and committed as `cf7bb81`. Claude is blocked from writing that file, which is correct — an agent must not widen its own permissions — and the last two deny rules keep it that way.
+3. Windows Update pause: not needed tonight — no reboot is pending and the machine never sleeps (both verified in §1).
