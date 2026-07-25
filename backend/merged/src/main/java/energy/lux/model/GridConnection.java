@@ -27,6 +27,7 @@ public class GridConnection extends Agent implements I_AssetOwner {
         ;
     public double v_currentEnergyCurtailed_kW;
     public double v_currentPrimaryEnergyProductionHeatpumps_kW;
+    // Heat balance of previous timestep
     public double v_previousPowerHeat_kW = 0
         ;
     public boolean v_hasQuarterHourlyValues;
@@ -55,6 +56,7 @@ public class GridConnection extends Agent implements I_AssetOwner {
     public J_FlowsMap fm_heatFromEnergyCarrier_kW = new J_FlowsMap();
         ;
     public J_ChargePoint p_chargePoint;
+    // Is variable to be able to make it private, but functions as a parameter -> doesnt change during rapid run.
     public I_EnergyManagement p_energyManagement;
     public String p_parentNodeElectricID;
     public String p_gridConnectionID;
@@ -74,6 +76,8 @@ public class GridConnection extends Agent implements I_AssetOwner {
     public double p_roofSurfaceArea_m2;
     public String p_purposeBAG;
     public String p_annotation;
+    // A Java class that contains all the relevant information about the grid connection address. The class
+    // contains a method .getAddress() which returns a formatted String of the address.
     public J_Address p_address;
     public GridNode p_parentNodeHeat;
     public GridNode p_parentNodeElectric;
@@ -98,6 +102,8 @@ public class GridConnection extends Agent implements I_AssetOwner {
     public ArrayList<J_EAFuelVehicle> c_hydrogenVehicles = new ArrayList<>();
     public ArrayList<EnergyCoop> c_parentCoops = new ArrayList<>();
     public ArrayList<J_EAChargingSession> c_chargingSessions = new ArrayList<>();
+    // A collection of assets that can deliver heat. This collection does not include the heat buffer or
+    // thermal building.
     public ArrayList<J_EAConversion> c_heatingAssets = new ArrayList<>();
     public ArrayList<J_EAEV> c_electricVehicles = new ArrayList<>();
     public ArrayList<J_EAFlex> c_flexAssets = new ArrayList<>();
