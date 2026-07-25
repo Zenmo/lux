@@ -18,6 +18,12 @@
 - **Leftovers, named**: TRANSLATIONS.md's header doesn't yet name the generator (file sat behind the then-active frontend fence; three commented-out lines + one run fix it), and the CI check lives in its own workflow file to dodge a measured merge conflict with main's `ci.yml` — foldable later at zero risk. One known add/add conflict on retarget (worksheet note; resolution written in the PR).
 - **Board**: A-19 B row → delivered-pending-#42; C running; D queued (now including the 12 dead rows).
 
+## 2026-07-26 — E2 done, second unit queued at the billing wall
+
+- **What**: E2 (shell minus header) finished: [PR #59](https://github.com/Zenmo/lux2/pull/59), head `1018d72`, 4 files (`Panel.svelte` and `Skeleton.svelte` needed 0 changes — already clean). Measured on `1018d72`: Onboarding's **26 chrome colour literals → 0** and the screen is now theme-aware (it was the only one ignoring `data-theme`); 4 focus rings repaired; 8 header-offset literals → 1 token; contrast re-measured live at real text positions, all pass (dark 4.86–9.88, light 4.12–5.90); `KpiCard`'s good-flag now carries a check glyph, no new string. Named deviations in the PR: the remake has **no welcome dialog at all** (0 hits in 349 files — the splash is a LUX2 invention), and the remake's sub-12 pt text does not come across (LUX 12 px floor wins).
+- **Unmerged**: `wait-for-ci` red in 3 s on all four jobs — the same org-wide billing block (card A-30); state recorded as a PR comment; branch + worktree stand by, merges cleanly onto `2b4e170`.
+- **Sitting-2 headline**: `--lux-header-offset` only holds above ~1600 px wide (header wraps to 104–107 px at 1440/1280) — needs its own unit later, it spans the frozen CSS and E6's header ground.
+
 ## 2026-07-26 — E5 done but held at the gate: GitHub Actions down repo-wide on billing → card A-30
 
 - **What**: E5 (results + charts skin) finished: [PR #58](https://github.com/Zenmo/lux2/pull/58), head `d2b22da`, 4 files +199/−81. Measured on `d2b22da`: 8 inline styles → 0, 4 hex → 0, **41 ECharts fontSize literals → 0** (one size, the 12 px token), and the headline find: **nothing in `charts.ts` ever set a fontFamily** — the LUX fonts had never reached a single chart; all 9 rendered options now use `HOLONline2`. 12 series got hatch decals (verified by pixel histogram, ~equal ink counts per pair), 10 focus repairs, 0 `focus-visible:outline-none` left. `charts.ts` strings proved untouched: 486 → 488 literals, the 2 new ones are CSS variable names, **0 changed / 0 removed / 0 reordered**.
