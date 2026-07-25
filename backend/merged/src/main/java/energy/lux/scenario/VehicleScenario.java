@@ -44,6 +44,8 @@ import static com.anylogic.engine.UtilitiesCollection.findAll;
  * <p><b>Bug-compat quirks preserved:</b> #7 H2-BEFORE-EV per class ("VOLGORDE BELANGRIJK") and the
  * {@code c_orderedVehicles.add(0,..)} PREPEND + {@code findFirst} list-order removal (config-load-bearing);
  * #3 {@code plannedTransportSavings_pct}/mobility reduction always 0 -> additional-vehicle distanceScaling = 1.0.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class VehicleScenario {
 

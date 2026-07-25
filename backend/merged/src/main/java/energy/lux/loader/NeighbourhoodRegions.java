@@ -30,6 +30,8 @@ import java.util.List;
  * job, in {@code createGISRegions}, and that file is under review in another PR — so this stays outside it.
  * Polygons are parsed by the loader's own verbatim {@link HeadlessLoader#f_createGISObjectTokens}, so there is
  * still exactly one WKT parser and one coordinate convention in the codebase.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class NeighbourhoodRegions {
 

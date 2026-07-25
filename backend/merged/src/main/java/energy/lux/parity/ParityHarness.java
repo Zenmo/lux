@@ -63,6 +63,8 @@ import java.util.stream.Collectors;
  * runs a self-diff (headless vs its own document) that now walks the REAL config + result scopes (see the
  * coverage counters in the report summary — a 0 there flags a hollow pass). Serial mode only (parity requires
  * serial — FABLE §4 capacity-sharing race).
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class ParityHarness {
 

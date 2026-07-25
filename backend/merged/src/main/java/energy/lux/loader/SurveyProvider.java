@@ -26,6 +26,8 @@ import java.util.List;
  * no-ops — leaving the generic-only behaviour unchanged and the build/parity green. The fixture is
  * DEMO data (synthetic "Demo bedrijf A..K"; no real client data) and is committed in-repo under
  * {@code spike/fixtures/} (see {@link #DEFAULT_FIXTURE}).
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class SurveyProvider {
 

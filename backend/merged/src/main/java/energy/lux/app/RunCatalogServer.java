@@ -8,6 +8,8 @@ import energy.lux.server.CatalogServer;
  * Svelte frontend can drive the sliders and see the recomputed year without AnyLogic. Arg: [port] (default 8080).
  *
  * <p>Run: {@code powershell spike/tools/run_server.ps1}  (or {@code java ... RunCatalogServer 8080}).
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class RunCatalogServer {
     public static void main(String[] args) throws Exception {

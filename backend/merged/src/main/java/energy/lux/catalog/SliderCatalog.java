@@ -42,6 +42,8 @@ import java.util.Map;
  * Each slider directly controls its dedicated slider-GC's capacity — the {@code p_currentPVOnLand_ha} "fixed
  * background + adjustable" total-display refinement is a later stage (it only affects the slider's readout,
  * not the physics). The heating/mobility/percentage sliders are added in Stage 2.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class SliderCatalog {
 

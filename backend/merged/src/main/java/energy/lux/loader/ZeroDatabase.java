@@ -19,6 +19,8 @@ import java.util.List;
  * This is more faithful and robust than hand-parsing the SQL (JDBC handles the {@code E0} literals, NULLs and
  * type coercion for free). {@code settings.reloadDatabase()} is false for this project, so db.script is
  * authoritative and no Excel re-import happens.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 final class ZeroDatabase implements AutoCloseable {
 

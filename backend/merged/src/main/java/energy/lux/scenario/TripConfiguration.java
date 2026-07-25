@@ -61,6 +61,8 @@ import java.util.WeakHashMap;
  * keyed by {@code GC.p_uid}. Headless there is no such agent, so the maps hang off the MODEL, in a weak map, so
  * a model that is swapped out (a Bedrijventerrein scenario reload does exactly that) takes its trip
  * configurations with it instead of leaking them onto the next one.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class TripConfiguration {
 

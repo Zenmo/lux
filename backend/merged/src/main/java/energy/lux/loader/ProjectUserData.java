@@ -20,6 +20,8 @@ import energy.lux.model.OL_UserNBHAccessType;
  *   <li>the vehicle company totals have no {@code DefaultValue} in the .alp → {@code null} (they only
  *       feed the petroleum-vehicle blocks, which are short-circuited for the electricity+heat run).</li>
  * </ul>
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 final class ProjectUserData {
     private ProjectUserData() {}

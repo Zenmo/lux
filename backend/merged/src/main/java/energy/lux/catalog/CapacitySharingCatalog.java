@@ -39,6 +39,8 @@ import java.util.Map;
  *
  * <p>Governance: thin, additive and swappable per the marathon plan's standing Track K constraint — this whole
  * class moves to the middle layer when Erik's design lands.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class CapacitySharingCatalog {
 

@@ -13,6 +13,8 @@ import java.util.Map;
  * calling the faithful {@link SliderEffects} mutation. The frontend never sees the effect; it only renders the
  * metadata and POSTs new values back. This is the "logica naar Java" boundary: config + transport here, the
  * physics in {@link SliderEffects}.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public record SliderDef(
         String id,

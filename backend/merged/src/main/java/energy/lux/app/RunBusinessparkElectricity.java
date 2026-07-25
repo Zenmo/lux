@@ -13,6 +13,8 @@ import java.nio.file.Path;
  * PHASE 2 milestone entry point: load BUSINESSPARK "Huidige situatie" (electricity, Stage-A production
  * topology) headless, run {@code f_runRapidSimulation} for a full year, and emit KPIs + the J_RapidRunData
  * results as JSON — AnyLogic-free. Args: [dbBasePath] [outputJsonPath].
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class RunBusinessparkElectricity {
     public static void main(String[] args) throws Exception {
