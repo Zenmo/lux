@@ -479,10 +479,21 @@ public final class SliderCatalog {
         root.put("scenario", currentScenario != null ? currentScenario : defaultScenario);
         root.put("scenarios", scenarios);
 
+        // G3-U4: the project Settings block + all J_InfoText help texts, served as DATA (see ProjectSettings /
+        // InfoTexts). Additive: two new top-level keys, nothing existing moves. Both move to the middle layer
+        // when Erik's design lands (Track K, standing G3 constraint).
+        root.put("settings", ProjectSettings.toMap(em, residential));
+        root.put("infoTexts", InfoTexts.all());
+
         // Bucket the catalog's sliders by their real group id (preserving first-seen order within a group).
         LinkedHashMap<String, List<Object>> byGroup = new LinkedHashMap<>();
         for (SliderDef d : sliders) {
-            byGroup.computeIfAbsent(d.group(), k -> new ArrayList<>()).add(d.toMap(em));
+            Map<String, Object> sliderMap = d.toMap(em);
+            // G3-U4: the info-icon wiring of the remake tab XMLs — the KEY only, so the text is not duplicated
+            // per slider (the frontend looks it up in root.infoTexts).
+            String infoKey = InfoTexts.infoKey(d.id(), residential);
+            if (infoKey != null) sliderMap.put("infoKey", infoKey);
+            byGroup.computeIfAbsent(d.group(), k -> new ArrayList<>()).add(sliderMap);
         }
 
         // Walk GROUP_ORDER, nesting each non-empty group under its tab (tabs appear in first-seen order).
