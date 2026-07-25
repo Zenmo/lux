@@ -4,6 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Brand fonts, preloaded. Both are declared as @font-face in src/lux/lux-tokens.css, but a
+         font referenced only from CSS is not discovered until that CSS has parsed, which costs a
+         round trip and shows a flash of the fallback. crossorigin is REQUIRED even same-origin:
+         font fetches are always CORS-mode, and without it the browser downloads the file twice.
+         Vite rewrites these root-relative hrefs to the hashed /assets/ names at build time, the
+         same way it does for /src/main.js below. -->
+    <link rel="preload" href="/src/lux/fonts/HOLONline2.otf" as="font" type="font/otf" crossorigin />
+    <link rel="preload" href="/src/lux/fonts/HolonBLOCK2CAPS.otf" as="font" type="font/otf" crossorigin />
     <meta name="theme-color" content="#131312" />
     <title>LUX energy twin</title>
     <meta name="description" content="LUX energy twin — een AnyLogic-vrije energie-twin die productie, verbruik, import/export en netbelasting per gebied doorrekent." />
