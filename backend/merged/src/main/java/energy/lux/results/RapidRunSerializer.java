@@ -124,6 +124,10 @@ public final class RapidRunSerializer {
             g.put("id", gc.p_gridConnectionID);
             g.put("scope", gc.getScope().toString());
             g.put("active", gc.v_isActive);
+            // G3-U6: the GC-TYPE, so screen 3 can filter and group. APPENDED after the existing keys; no
+            // existing key moves. See gcType() for why this is the class name and not an enum.
+            g.put("type", gcType(gc));
+            g.put("isSliderGC", gc.p_isSliderGC);
             if (gr != null) {
                 putD(g, "produced_MWh", gr.getTotalElectricityProduced_MWh());
                 putD(g, "consumed_MWh", gr.getTotalElectricityConsumed_MWh());
@@ -165,6 +169,8 @@ public final class RapidRunSerializer {
                 m.put("id", gc.p_gridConnectionID);
                 m.put("scope", gc.getScope().toString());
                 m.put("active", gc.v_isActive);
+                m.put("type", gcType(gc));            // G3-U6, appended (same key as the /results summary)
+                m.put("isSliderGC", gc.p_isSliderGC); // G3-U6, appended
                 m.put("parentId", gc.p_parentNodeElectricID);
                 J_RapidRunData r = gc.getRapidRunData();
                 if (r == null) { // inactive connection: no rapid-run results (same null contract as toJson)
@@ -348,6 +354,26 @@ public final class RapidRunSerializer {
             }
         }
         throw new IllegalArgumentException("unknown gridNode: " + nodeId);
+    }
+
+    /**
+     * G3-U6 — the grid-connection TYPE, the field screen ③'s filter and groups need. Every {@code getScope()} on
+     * a GridConnection returns the same {@code GRIDCONNECTION}, so scope cannot distinguish a house from a wind
+     * park; the discriminator in the engine IS the subclass, and the AnyLogic interface asks for it the same way
+     * (e.g. {@code UI_Tabs.f_getActiveSliderGridConnections_houses} is an {@code instanceof GCHouse} filter).
+     * Hence the class simple name — {@code GCHouse}, {@code GCUtility}, {@code GCEnergyProduction},
+     * {@code GCGridBattery}, {@code GCPublicCharger}, {@code GCNeighborhood}, {@code GCDistrictHeating},
+     * {@code GCEnergyConversion}, {@code GCIndustry} — rather than an invented enum that would have to be kept
+     * in sync with the class hierarchy by hand.
+     *
+     * <p>Emitted next to it: {@code isSliderGC}. The loader prepends six synthetic 0-capacity slider connections
+     * ("Main solarfarm slider" and friends, {@code p_isSliderGC = true}); they are real GCs in the payload but
+     * are model controls, not places, so a filter that groups by type must be able to leave them out.
+     *
+     * <p>Moves to the middle layer when the design lands (Track K, standing G3 constraint).
+     */
+    private static String gcType(GridConnection gc) {
+        return gc.getClass().getSimpleName();
     }
 
     /** L4.4 — compact per-node summary (map coloring): id/topology + the node's own rapid-run scalars. */
