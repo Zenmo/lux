@@ -44,6 +44,8 @@ python tools\comment_verifier.py provenance --batch \
 
 The two movements are both accounted for and neither is a regression: `J_AVGC_data` was always the one declared difference (two reconstructed fields), and **`J_EAFuelVehicle` moved out of "identical" this afternoon** because [PR #22](https://github.com/Zenmo/lux2/pull/22) ported `zero_engine@6b95330 + af006c2` into it. The verifier noticing that within hours is the point of having it.
 
+**These counts are a snapshot taken before any formatting.** Member reordering breaks token-stream identity by design, so the same batch after the 10-file trial ([PR #34](https://github.com/Zenmo/lux2/pull/34)) reads **108 identical / 18 qualifier-rule / 12 different** — the 10 extra being exactly the trial set. Consequences and the two mitigations: [[Readable Java template - Track C]] §11.
+
 The 13 without a twin: 7 Jackson mixins (`ActorMixin`, `AgentMixin`, `DataSetMixin`, `EnergyModelMixin`, `IgnoreClassMixin`, `PopulationMixin`, `TableFunctionMixin` — deliberately skipped by the codemod, they target AnyLogic runtime types), `J_FlowsMapEnumMap`, and 5 `J_HeatingManagementBuilding*`/`Profile*` classes that the port did not need.
 
 ## Counts, totalled
