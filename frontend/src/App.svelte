@@ -584,6 +584,11 @@
     .panel-dock.panel-left { left: 12px; width: 336px; padding-right: 4px; }
     .panel-dock.panel-right { right: 12px; width: 440px; padding-left: 4px; }
   }
+  /* Grote grafiek-zone (remake): op brede schermen krijgt het resultatenpaneel meer breedte, zodat de gekozen
+     grafiek het ruime canvas van de remake benadert. Additief — de kaart-layout eronder verandert niet. */
+  @media (min-width: 1600px) {
+    .panel-dock.panel-right { width: 560px; }
+  }
 
   /* Legenda-symbolen (spiegelt MapView): kleine lijn-/punt-/vlak-swatches in de Legenda-popover. */
   .lg-dot { display: inline-block; border-radius: 9999px; flex: none; }
