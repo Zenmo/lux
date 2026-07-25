@@ -1,6 +1,6 @@
 # CI referee for the marathon merge policy (plan v4, 0.3a + 0.3b).
 #
-# Three jobs, running in parallel - none waits on another:
+# Four jobs, running in parallel - none waits on another:
 #   build        compile + the fast tests - feedback in about a minute.
 #   anchors      the WHOLE test suite, including both projects' anchors and the balance sentinel.
 #                This is the job the merge policy means by "anchors green": it deliberately runs
@@ -9,6 +9,8 @@
 #   svelte-check the frontend's TypeScript/Svelte types. Node only, no Java, no Gradle: a frontend
 #                change learns its types are broken in about a minute instead of waiting out the
 #                7-minute anchors run, and a Java-only change never pays for a node install.
+#   fixed-point  re-runs the Track C formatter pipeline over the committed target lists and requires
+#                the git tree to come back clean. Wave 2, unit U1: the cleanup can never rot.
 #
 # The anchors need the survey fixture (spike/fixtures/, committed) and the two demo databases
 # (backend/merged/data/, committed), so a fresh clone is enough - no goldens, the harness self-diffs.
@@ -124,3 +126,155 @@ jobs:
             echo "Note: $warnings warnings, below the baseline of $BASELINE_WARNINGS. Lower BASELINE_WARNINGS to lock the win in."
           fi
           exit $rc
+
+  # ------------------------------------------------------------------------------------------------
+  # fixed-point - wave 2, unit U1. "The cleanup can never rot."
+  #
+  # WHAT IT PROVES. The formatter pipeline is deterministic and the committed tree is already its
+  # output, so re-running it must change nothing. Any diff means one of three things, all of which
+  # should be red: someone hand-edited a formatted file back out of shape, someone changed a pipeline
+  # tool without re-running it, or someone added a file to a target list without formatting it.
+  #
+  # THE STANDING RULE THIS CREATES (plan section 4, U1): a PR that changes tools/ or a target list
+  # must carry the re-run output in the same PR. This job going red on such a PR is the job working.
+  #
+  # WHY IT IS CHEAP. Measured on 55889fc, this machine: the whole tool cost is ~7 s for all four
+  # combinations below, order_check included. Job runtime is therefore dominated by checkout, JDK
+  # setup and the one-time jar download - see the measured CI figure in
+  # lux-vault/Log-sessions/wave2/U1.md.
+  #
+  # THE JAR IS NOT COMMITTED. tools/format_pipeline.py downloads google-java-format 1.28.0 from Maven
+  # Central on first use and verifies it against a pinned sha256 (format_pipeline.py:68-95); a
+  # mismatch is a hard exit. tools/.cache/ is gitignored, so the download cannot dirty the tree.
+  # python3 is preinstalled on ubuntu-latest; temurin 25 is this repo's standard and gjf needs the
+  # five --add-exports the script already passes.
+  # ------------------------------------------------------------------------------------------------
+  fixed-point:
+    name: formatter fixed point (re-run leaves the tree clean)
+    runs-on: ubuntu-latest
+    steps:
+      # depth 2 is enough: on a pull_request the checked-out ref is the merge commit, so HEAD^1 is
+      # the base branch tip and `git diff HEAD^1 HEAD` is exactly what the PR would change.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      # Path filter, done per job rather than per workflow - GitHub has no `paths:` at job level, and
+      # putting one at workflow level would silence build/anchors/svelte-check too. A frontend PR
+      # therefore pays for this checkout and this shell step (seconds) and nothing else: no JDK, no
+      # jar download, no pipeline run. Fail-safe: anything unexpected runs the check rather than
+      # skipping it, and a push to main is ALWAYS checked because main is the referee.
+      - name: Is this change on formatter ground?
+        id: scope
+        run: |
+          set -uo pipefail
+          run=true
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            if changed=$(git diff --name-only HEAD^1 HEAD 2>/dev/null) && [ -n "$changed" ]; then
+              echo "files this PR changes:"
+              echo "$changed" | sed 's/^/  /'
+              if echo "$changed" | grep -qE '^(backend/|tools/|\.github/workflows/ci\.yml$)'; then
+                run=true
+              else
+                run=false
+              fi
+            else
+              echo "could not compute the PR diff - running the check rather than skipping it"
+            fi
+          else
+            echo "push to ${{ github.ref_name }} - main is the referee, always checked"
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "on formatter ground (backend/**, tools/**, this file): $run"
+
+      - uses: actions/setup-java@v4
+        if: steps.scope.outputs.run == 'true'
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # THE SCOPE: all four (list, stage) combinations that exist, nothing left out.
+      # Measured green in this exact sequence on 55889fc before this job was written:
+      #
+      #   list                              stage  files  result
+      #   format-targets-fullrun.txt          1      138   clean
+      #   format-targets-fullrun.txt          2      138   clean
+      #   format-targets-agents-stage1.txt    1       26   clean
+      #   format-targets-agents-stage2.txt    2       21   clean
+      #
+      # That is 164 distinct files - the agent bucket is disjoint from the wave-1 138, and the
+      # stage-2 agent list is the 21 non-reflective members of the stage-1 26 (frozen floor F5).
+      # Order does not matter: each combination is independently a fixed point of the committed
+      # tree, so each one starts from that same tree whatever ran before it. They are listed in
+      # pipeline order anyway, because that is how a human would re-run them by hand.
+      #
+      # Two defects had to be fixed before this could be the whole scope rather than most of it:
+      # unit U2 handed over that stage 2 moved `equalsZero` in DoubleCompare.java and that three
+      # F5-frozen agents were one google-java-format pass short of converging. Both were the dead
+      # comment-skip branch at tools/reorder_members.py:170; unit U3 fixed it (merge 9934831) and
+      # re-ran, and 55889fc is the first commit at which all four combinations are clean.
+      #
+      # The batch1/2/3 lists are strict subsets of format-targets-fullrun.txt (46 + 46 + 46 = 138,
+      # union verified equal) and format-targets.txt is the 10-file trial subset of the same, so
+      # running the full list covers them; re-running them would only format the same files twice.
+      - name: Re-run the pipeline over the committed target lists
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          python3 --version
+          java -version
+          python3 tools/format_pipeline.py --stage 1 @tools/format-targets-fullrun.txt
+          python3 tools/format_pipeline.py --stage 2 @tools/format-targets-fullrun.txt
+          python3 tools/format_pipeline.py --stage 1 @tools/format-targets-agents-stage1.txt
+          python3 tools/format_pipeline.py --stage 2 @tools/format-targets-agents-stage2.txt
+
+      # Two gates in one step, and they are independent. format_pipeline.py exits non-zero if
+      # order_check.py goes red, so `set -e` above already fails on a token-level change; this step
+      # is the coarser one that catches everything else - a single changed byte anywhere in the tree.
+      - name: Require a clean tree - zero diff, or red
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          set -uo pipefail
+          dirty=$(git status --porcelain)
+          if [ -z "$dirty" ]; then
+            echo "git tree clean after the re-run - the committed tree IS the pipeline's output."
+            {
+              echo "### formatter fixed point"
+              echo ""
+              echo "Re-ran the pipeline over the committed target lists on \`$(git rev-parse HEAD)\`."
+              echo ""
+              echo "| combination | files | result |"
+              echo "|---|---:|---|"
+              echo "| \`format-targets-fullrun.txt\` stage 1 | 138 | clean |"
+              echo "| \`format-targets-fullrun.txt\` stage 2 | 138 | clean |"
+              echo "| \`format-targets-agents-stage1.txt\` stage 1 | 26 | clean |"
+              echo "| \`format-targets-agents-stage2.txt\` stage 2 | 21 | clean |"
+              echo ""
+              echo "164 distinct files, every target list the repo has."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "RED: re-running the formatter pipeline changed the tree. The committed tree is not"
+          echo "what the pipeline produces, so the cleanup has rotted or a tool changed without a re-run."
+          echo ""
+          echo "Fix it by running the same four commands locally and committing the result:"
+          echo "  python3 tools/format_pipeline.py --stage 1 @tools/format-targets-fullrun.txt"
+          echo "  python3 tools/format_pipeline.py --stage 2 @tools/format-targets-fullrun.txt"
+          echo "  python3 tools/format_pipeline.py --stage 1 @tools/format-targets-agents-stage1.txt"
+          echo "  python3 tools/format_pipeline.py --stage 2 @tools/format-targets-agents-stage2.txt"
+          echo ""
+          echo "$dirty"
+          echo ""
+          git --no-pager diff --stat
+          echo ""
+          git --no-pager diff
+          {
+            echo "### formatter fixed point - RED"
+            echo ""
+            echo "Re-running the pipeline changed the tree on \`$(git rev-parse HEAD)\`:"
+            echo ""
+            echo '```'
+            echo "$dirty"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
