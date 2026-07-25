@@ -34,6 +34,8 @@ Answering a choice may go in the note itself (type after **Answer:**) or just in
 
 On "come up with a plan", "make a proposal", "give advice", "propose a text" or the like, Claude explicitly does **not** have permission to carry anything out. Then only a proposal note appears in the vault plus a card in *Waiting on Auke* — nothing else changes (no files edited, nothing carried through). Execution only after Auke's explicit go-ahead. When in doubt between an instruction and a question: treat it as a question.
 
+**Questions are not permissions to DO something.** A question ("would it be hard to…", "could you…", "is it possible to…") gets an answer, and only an answer — nothing gets created, changed or installed to demonstrate it. When action is permitted in reaction to a question, Auke will ask for it explicitly. *(Added 25 Jul, after Claude answered "would it be hard to put my actions on a kanban board?" by starting to do it.)*
+
 ## Committing and merging — prompt, always, without asking
 
 Committing **and merging** are a standing mandate here, never something to ask Auke about. This overrules the general "commit only when the user asks" rule. Auke's words (25 Jul): *"deciding to commit and merge while it is just you working on the code is not a meaningful decision for me… the risk of slowing us down is much greater than the risk of going ahead."*

@@ -2,6 +2,13 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 — Rule added: questions are not permissions
+
+- **What**: on Auke's instruction, [[Workflow]] (section *A proposal is not permission*) now also states, verbatim: **"Questions are not permissions to DO something. When action is permitted in reaction to a question, Auke will ask for it explicitly."**
+- **Trigger**: Auke asked whether it would be hard to put his actions on a kanban board (Obsidian Kanban plugin). Claude read that as a soft request and started executing — read the vault notes and located the plugin in two other vaults. Auke interrupted: a question is a question.
+- **Damage**: none — only file *reads* had happened; nothing was created, changed or installed before the interrupt.
+- **How checked**: this turn touches exactly two notes (`Workflow.md` and this log entry); no code, no config, no plugin files.
+
 ## 2026-07-25 — Chat tone rules sharpened in the agreement
 
 - **What**: on Auke's instruction ("put this in claude.md"), the **In chat, tone** paragraph in [[Workflow]] became five explicit rules: no opening compliment, no closing question to drive engagement, facts before opinions, no narrative pushing (objective and nuanced — including the counter-evidence), minimise sycophancy.
