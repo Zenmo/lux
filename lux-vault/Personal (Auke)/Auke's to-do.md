@@ -4,8 +4,9 @@
 
 ## Now (marathon 25–26 July)
 
-- [ ] **Adversarial review of the strategy + week plan** once Claude delivers them (today) — see the review checklist that will be prepared for you, pointing at the decisions that are actually yours to make.
+- [ ] **[[Auke's review checklist]]** — round 1 of 3: the 10 marathon decisions, each with context + recommendation. **This gates the whole marathon.** Also give the "team" section of [[Strategy - LUX v2]] a once-over — you know the humans, I only know the docs.
 - [ ] Tell Erik and the team about `lux-vault\` (it's in the repo since 25 July; [[About this vault]] is written for them) — better they hear it from you than find it in a pull.
+- [ ] **Monday**: parity sign-off conversation with Erik + Ate (the missing L9.2 signature; the marathon prepares the 4-deviation dossiers), plus the numbers-first weekend summary the plan produces.
 
 ## My assigned GitHub issues
 

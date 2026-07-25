@@ -4,12 +4,13 @@ Everything that needs a decision from Auke. Answers may go straight into this no
 
 ## Open
 
-- [ ] **B. What is v2 for?** Being answered by the strategy note (in the making, 25 Jul, from the `lux-refactor` docs study + the GitHub issues). Sign off the strategy note and this closes.
+- [ ] **B. What is v2 for?** Answered in [[Strategy - LUX v2]] §"What v2 is for" — sign off the strategy note (round 1) and this closes.
 	- Answer: 
-- [ ] **C. UI language.** The project language is English, but the frontend's visible strings and code comments are Dutch (`Bedrijventerrein`, `Woonwijk`, comments in `App.svelte`). Leave as is, translate, or make it properly multilingual? *Note: issue #14 asks for a port of the Dutch AnyLogic UI-remake, so the answer decides what the ported UI says on screen.*
+- [ ] **C. UI language.** Now folded into [[Auke's review checklist]] **Q7** (recommendation: port the remake's Dutch verbatim + scripted string extraction, so translation later is a lookup swap). Answer it there.
 	- Answer: 
-- [ ] **E. What carries over from `lux-refactor`?** Being answered by the docs study (25 Jul); the strategy note will name what carries over and what stays archive. Sign off there and this closes.
+- [ ] **E. What carries over from `lux-refactor`?** Answered in [[Strategy - LUX v2]] §"What carries over" (instruments + ground truth + method + design system + rules active; the rest archive-to-consult). Sign off the strategy note and this closes.
 	- Answer: 
+- [ ] **Q1–Q10, the marathon decisions** — all in [[Auke's review checklist]], kept there (not duplicated here) so the marathon has one worksheet.
 
 ## Answered
 

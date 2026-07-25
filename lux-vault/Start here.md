@@ -4,23 +4,23 @@
 
 ## The project
 
-**LUX Energy Twin v2** (`C:\dev\lux2`) — an energy system simulation tool. Load a dataset (a business park or a residential neighbourhood), turn sliders for sun, wind, batteries, electric cars, and see what happens to the energy balance, the grid and the charts, on a map of the real area. Website: [lux.energy](https://lux.energy) · docs: [docs.lux.energy](https://docs.lux.energy).
-
-A Java/Kotlin Gradle backend serves a JSON API; a Svelte 5 SPA is the screen. Full layout: [[Repo map]].
+**LUX Energy Twin v2** (`C:\dev\lux2`, GitHub `Zenmo/lux2`) — the team's shared, AnyLogic-free home for the energy twin: verbatim-ported engine, Gradle backend, JSON API, Svelte frontend. What it's *for*: [[Strategy - LUX v2]]. The code tree: [[Repo map]].
 
 - **Plans**: [[Plans]] · **Decisions**: [[Choices and questions]] · **Work**: [[Task board]]
 
-## Where we stand (25 July 2026)
+## Where we stand (25 July 2026, end of day)
 
-- **The repo is young and clean.** Seven commits, all on 23 July 2026, all by Erik van Velzen. Backend (`:shared`, `:merged`, `:anylogicstub`) and frontend are both in place; the README documents how to start them.
-- **This vault was just set up** (25 July) as the place where all documentation, plans and to-dos for this project live. Nothing else in the repo was touched except a `CLAUDE.md` loading hook and two lines in `.gitignore`. See [[Log]].
-- **Nothing has been built or measured by me yet.** The backend and frontend have not been run on this machine in this session, so no claim is made that they work here — that is the first card on the [[Task board]].
+- **Strategy + marathon plan delivered, waiting on your round-1 review.** A 13-agent swarm read all 56 lux-refactor documentation files (coverage-verified complete) plus all 14 GitHub issues; the synthesis is [[Strategy - LUX v2]] (durable — what v2 is for, the iron rules, what carries over) and [[Marathon 25-26 July and week plan]] (Phase 0 regression net → 6 parallel tracks across 2 machines, estimates, risks). **Execution waits on three review rounds: you (adversarial) → Fable (adversarial) → Opus (executability).**
+- **Your worksheet is [[Auke's review checklist]]** — the 10 decisions that are genuinely yours, each with a recommendation.
+- **The build runs, verified end to end today**: backend 8080 (223 GCs, balance 1.46e-11 MWh, year run 9.6 s), frontend 5175 (KPIs match engine, 0 console errors). Two findings: lux2 silently skips the survey fixture (old-repo path — marathon Phase 0.1), and two KPI discrepancies (checklist Q10).
+- **Vault is team-visible and explained**: [[About this vault]] written for them, README pointer added, your personal area demarcated in `Personal (Auke)\`. Telling Erik is on your to-do.
+- **Your assigned issues** (#14 remake port, #12 formatter+comments, #8 API skeleton, #2 API design with Erik) are summarized on **Auke's to-do** and woven into the marathon tracks.
 
 ## What's waiting on you
 
-1. **[[Choices and questions]]** — five questions, of which A is the pressing one: does this vault live in the shared repo (where Erik sees it), or somewhere of its own?
-2. **[[Workflow]]** — read the working agreement once and say whether it stands. It is the note that is loaded into every session, so it is worth ten minutes.
+1. **[[Auke's review checklist]]** — the round-1 adversarial pass. This is the marathon's gate; nothing executes until the three rounds clear.
+2. **Sign off on [[Workflow]]** (includes the commit-and-merge mandate added today).
 
 ## Next
 
-Once A is answered: verify the build actually starts here (backend on 8080, frontend on 5175, one screenshot of the running app), then write down what this v2 is *for* — the goal that decides everything after it — as the first note in [[Plans]].
+Your checklist answers come in → I run round 2 (Fable adversarial re-pass), then round 3 (fresh Opus session attacks the plan as its executor), fixes fold in → **GO**, and the marathon starts with Phase 0 (the regression net) before any cleanup or porting touches the code.
