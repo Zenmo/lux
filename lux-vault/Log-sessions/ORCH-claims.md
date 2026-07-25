@@ -25,3 +25,4 @@ Total **2,550 lines**. All ten are in the **118-clean** provenance bucket (code 
 
 Not claimed and deliberately avoided: `OL_*.java` (frozen enum literal order), `J_AVGC_data`, `J_AssetsMetaData`, `J_EAFuelVehicle`, everything in `energy.lux.loader` / `energy.lux.catalog` (Track F / G3 ground), and the 26 Agent classes.
 - 13:4x — STRATEGIST launches **Track A phase 2**: EnergyCoop + GCNeighborhood + ConnectionOwner comments (102 of 118) + the AVGC Variables.xml unit (74 URLs + 95 descriptions, issue #11). EnergyModel (12) + GridConnection (4) DEFERRED to a G3-quiet window tonight — G3 owns those files now.
+- 14:2x — STRATEGIST launches **G4-③** (GC filter/groups, seam-aware re U6) and **issue #6** (start-lux.bat, Monday demo vehicle). Screen ④ CompanyUI + ⑤ hub configurator queue behind G3's remaining units; Track F + A-phase-2-remainder (EnergyModel/GridConnection comments) + C full run = tonight's quiet-window slots.
