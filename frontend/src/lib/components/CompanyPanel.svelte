@@ -65,10 +65,24 @@
   const blocked = $derived<readonly CompanyControl[]>(allControls(doc).filter((c) => !c.served))
   // Only the controls this panel can actually render as an input; the live buttons/composites are chrome
   // (back, simulate-year, error-OK) and are drawn as the screen's own affordances, not as rows.
-  const INPUT_KINDS = new Set(['slider', 'checkbox'])
+  // G5-B3: `radio` joined the list the moment the scenario and heating radios stopped being blocked. A control
+  // that is served but has no affordance on screen is the worst of both worlds — it reads as working and does
+  // nothing — so anything the server marks served is rendered here or drawn as its own affordance below.
+  const INPUT_KINDS = new Set(['slider', 'checkbox', 'radio'])
   const inputGroups = $derived((doc?.groups ?? [])
     .map((g) => ({ ...g, controls: g.controls.filter((c) => c.served && INPUT_KINDS.has(c.kind)) }))
     .filter((g) => g.controls.length > 0))
+
+  /** One control by its source id — used only by the screen's own affordances (buttons, the dialog). */
+  function ctl(id: string): CompanyControl | undefined {
+    return allControls(doc).find((c) => c.id === id)
+  }
+  const simulateCtl = $derived(ctl('gr_simulateYearToCalculateKPIs'))
+  const okCtl = $derived(ctl('button_errorOK'))
+  const pausedCtl = $derived(ctl('gr_GCisPausedScreenText'))
+  const tripOpenCtls = $derived(allControls(doc)
+    .filter((c) => c.id.startsWith('button_openVehicleTripsConfigurationMenu_') && c.served))
+  const tripResetCtl = $derived(ctl('button_configureVehicleTrips_reset'))
 
   function syncValues(d: CompanyDoc | null) {
     const v: Record<string, number> = {}
@@ -121,6 +135,106 @@
       // A 400 here is the server refusing an impossible value (all-or-nothing, nothing was applied).
       rejected = e instanceof Error ? e.message : String(e)
       try { const c = await getCompany(dataset, gcId); doc = c; syncValues(c) } catch { /* keep what we have */ }
+    } finally {
+      posting = false
+    }
+  }
+
+  /** G5-B3 — gr_simulateYearToCalculateKPIs: recompute this connection's year and re-read everything. */
+  async function simulateYear() {
+    posting = true
+    rejected = null
+    try {
+      const res = await postCompany(dataset, gcId, {})
+      const c = (res as { company?: CompanyDoc }).company
+      if (c) { doc = c; syncValues(c) }
+      onresults?.(res)
+      detail = await getScope(dataset, 'gc', gcId)
+    } catch (e: unknown) {
+      rejected = e instanceof Error ? e.message : String(e)
+    } finally {
+      posting = false
+    }
+  }
+
+  // ── G5-B5: the trip configurator dialog ──────────────────────────────────────────────────────────────────
+  // The AnyLogic screen paints a 7x24 grid of buttons plus a weekly distance. The engine work behind it
+  // (f_confirmVehicleTripsConfiguration and the reset) rides on POST /company's `tripConfig` key.
+  const DAY_NAMES = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const
+  const DAY_LABELS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'] as const
+  let tripOpen = $state<string | null>(null)          // the vehicle class whose dialog is open
+  let tripGrid = $state<boolean[][]>([])
+  let tripKm = $state(0)
+  let tripDaily = $state(false)
+  let tripDays = $state<string[]>([...DAY_NAMES])
+  let tripMsg = $state<string | null>(null)
+
+  function openTrips(c: CompanyControl) {
+    tripOpen = c.vehicleType ?? 'CAR'
+    tripMsg = null
+    const st = c.stored
+    // The stored matrix is day-of-week 0..6 in OL_Days order (SUNDAY first); the dialog shows Monday first, so
+    // the two are mapped through DAY_INDEX rather than assumed equal.
+    tripGrid = Array.from({ length: 7 }, (_, row) =>
+      Array.from({ length: 24 }, (_, h) => !!st?.matrix?.[DAY_INDEX[row]]?.[h]))
+    tripKm = st?.weeklyTravelDistance_km ?? 0
+    tripDaily = st?.dailyDistinctionEnabled ?? false
+    tripDays = st?.activeDays?.length ? [...st.activeDays] : [...DAY_NAMES]
+  }
+  /** Dialog row (Monday-first) -> OL_Days ordinal (SUNDAY=0). One place decides the mapping. */
+  const DAY_INDEX = [1, 2, 3, 4, 5, 6, 0]
+
+  function toggleCell(row: number, hour: number) {
+    const next = tripGrid.map((r) => [...r])
+    next[row][hour] = !next[row][hour]
+    // "Verschil per dag" off = every day follows Monday, exactly like f_activateDailyDifferenceButtons.
+    if (!tripDaily) for (let r = 0; r < 7; r++) next[r][hour] = next[row][hour]
+    tripGrid = next
+  }
+
+  async function confirmTrips() {
+    if (!tripOpen) return
+    posting = true
+    tripMsg = null
+    try {
+      // Back to OL_Days order for the engine.
+      const matrix = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => false))
+      for (let row = 0; row < 7; row++) {
+        for (let h = 0; h < 24; h++) {
+          if (tripDays.includes(DAY_NAMES[row])) matrix[DAY_INDEX[row]][h] = tripGrid[row][h]
+        }
+      }
+      const res = await postCompany(dataset, gcId, {}, {
+        vehicleType: tripOpen, matrix, weeklyTravelDistance_km: tripKm,
+        dailyDistinction: tripDaily, activeDays: tripDays,
+      })
+      const applied = (res as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
+      const c = (res as { company?: CompanyDoc }).company
+      if (c) { doc = c; syncValues(c) }
+      onresults?.(res)
+      detail = await getScope(dataset, 'gc', gcId)
+      tripMsg = `${applied?.vehiclesChanged ?? 0} voertuigen kregen dit weekpatroon.`
+    } catch (e: unknown) {
+      tripMsg = e instanceof Error ? e.message : String(e)
+    } finally {
+      posting = false
+    }
+  }
+
+  async function resetTrips() {
+    posting = true
+    tripMsg = null
+    try {
+      const res = await postCompany(dataset, gcId, {}, { reset: true })
+      const applied = (res as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
+      const c = (res as { company?: CompanyDoc }).company
+      if (c) { doc = c; syncValues(c) }
+      onresults?.(res)
+      detail = await getScope(dataset, 'gc', gcId)
+      tripMsg = `${applied?.vehiclesChanged ?? 0} voertuigen terug op hun oorspronkelijke rijtijden.`
+      if (tripOpen) openTrips(ctl(`button_openVehicleTripsConfigurationMenu_${tripOpen.toLowerCase()}`)!)
+    } catch (e: unknown) {
+      tripMsg = e instanceof Error ? e.message : String(e)
     } finally {
       posting = false
     }
@@ -210,10 +324,35 @@
         {tf('company.coverage', { live: doc.coverage.live, total: doc.coverage.total, blocked: doc.coverage.blocked })}
       </p>
       {#if rejected}
-        <p class="mt-2 rounded-md border border-border px-2 py-1.5 text-xs text-danger-fg" role="alert" data-testid="company-rejected">
-          {t('company.rejected')} — {rejected}
-        </p>
+        <!-- G5-B3: button_errorOK. The server has always served this control; the banner had no OK button, so
+             the one live control behind it had no affordance and the banner only cleared on the next write. -->
+        <div class="mt-2 flex items-start justify-between gap-2 rounded-md border border-border px-2 py-1.5"
+             role="alert" data-testid="company-rejected">
+          <p class="text-xs text-danger-fg">{t('company.rejected')} — {rejected}</p>
+          {#if okCtl?.served}
+            <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost shrink-0"
+                    data-testid="company-error-ok" onclick={() => (rejected = null)}>{okCtl.label}</button>
+          {/if}
+        </div>
       {/if}
+
+      <!-- G5-B3: the two run affordances. Both were served:true on the server with nothing on screen to press —
+           a false-wired control reads as working and does nothing, which is worse than an honest blocked one. -->
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        {#if simulateCtl?.served}
+          <button type="button" class="lux-btn lux-btn--sm" data-testid="company-simulate"
+                  disabled={working} onclick={simulateYear}>{simulateCtl.label}</button>
+        {/if}
+        {#if pausedCtl?.served}
+          <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-toggle-active"
+                  disabled={working} aria-pressed={doc?.active ?? false}
+                  onclick={() => onControlInput('gr_GCisPausedScreenText', doc?.active ? 0 : 1)}>
+            {pausedCtl.label}
+          </button>
+          <span class="text-[11px] text-faint" data-testid="company-active-state"
+            >{doc?.active ? 'aansluiting is actief' : 'aansluiting staat op pauze'}</span>
+        {/if}
+      </div>
     </Panel>
 
     <!-- De werkende knoppen, per groep zoals het scherm ze groepeert. Volledig data-gedreven. -->
@@ -228,11 +367,40 @@
                         oninput={onControlInput} />
                 {#if showSources}<p class="mt-0.5 font-mono text-[10px] text-faint">{c.id} → {c.source}</p>{/if}
               </div>
+            {:else if c.kind === 'radio'}
+              <!-- G5-B3: a LIVE radio. An option the engine cannot build is disabled INSIDE the live control,
+                   with its reason spelled out underneath — the control works, that one choice does not. Never
+                   colour alone: the refused option carries a lock glyph and the reason as text. -->
+              <div>
+                <div class="text-xs font-semibold text-text">{c.label}</div>
+                <div class="mt-1 flex flex-wrap gap-1" role="radiogroup" aria-label={c.label}
+                     data-testid="company-radio" data-control={c.id}>
+                  {#each c.options ?? [] as o, i (o)}
+                    {@const off = (c.disabledOptions ?? []).includes(i)}
+                    {@const on = (values[c.id] ?? c.value ?? 0) === i}
+                    <button type="button" role="radio" aria-checked={on} disabled={off}
+                            data-testid="company-radio-option" data-index={i} data-disabled={off}
+                            class="lux-btn lux-btn--sm {on ? 'lux-btn--primary' : 'lux-btn--ghost'}"
+                            onclick={() => onControlInput(c.id, i)}>
+                      {#if off}
+                        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="mr-1 inline-block align-[-1px]"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                      {/if}{o}
+                    </button>
+                  {/each}
+                </div>
+                {#if c.optionReason}
+                  <p class="mt-1 text-[11px] leading-snug text-muted" data-testid="company-option-reason">{c.optionReason}</p>
+                {/if}
+                {#if showSources}<p class="mt-0.5 font-mono text-[10px] text-faint">{c.id} → {c.source}</p>{/if}
+              </div>
             {:else}
               <div>
                 <Checkbox def={{ id: c.id, label: c.label }}
                           value={values[c.id] ?? c.value ?? 0}
                           oninput={onControlInput} />
+                {#if c.boundsSource}
+                  <p class="mt-0.5 text-[10px] text-faint">bereik: {c.boundsSource}</p>
+                {/if}
                 {#if showSources}<p class="mt-0.5 font-mono text-[10px] text-faint">{c.id} → {c.source}</p>{/if}
               </div>
             {/if}
@@ -240,6 +408,86 @@
         </div>
       </Panel>
     {/each}
+
+    <!-- G5-B5: de rijtijden-configurator. Drie openknoppen (auto's / busjes / trucks) en, als er een open staat,
+         het 7x24-weekrooster met de weekafstand. Het rooster IS het besturingselement: elk vakje is een uur. -->
+    {#if tripOpenCtls.length}
+      <Panel title="Rijtijden configureren">
+        <div class="flex flex-wrap gap-2">
+          {#each tripOpenCtls as c (c.id)}
+            <button type="button" class="lux-btn lux-btn--sm {tripOpen === c.vehicleType ? 'lux-btn--primary' : 'lux-btn--ghost'}"
+                    data-testid="company-trip-open" data-vehicle={c.vehicleType}
+                    disabled={(c.vehicleCount ?? 0) === 0}
+                    title={(c.vehicleCount ?? 0) === 0 ? 'Deze aansluiting heeft geen voertuigen van dit type' : c.label}
+                    onclick={() => openTrips(c)}>
+              {c.label} ({c.vehicleCount ?? 0}){#if c.stored} ·{/if}
+            </button>
+          {/each}
+          {#if tripResetCtl?.served && tripResetCtl.value}
+            <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-trip-reset"
+                    disabled={working} onclick={resetTrips}>{tripResetCtl.label}</button>
+          {/if}
+        </div>
+
+        {#if tripOpen}
+          <div class="mt-3" data-testid="company-trip-dialog" data-vehicle={tripOpen}>
+            <p class="text-xs text-muted">Wanneer zijn deze voertuigen onderweg? Klik de uren aan; de weekafstand
+              wordt gelijk over de aangeklikte uren verdeeld (dat is de rekenregel van de bron zelf).</p>
+            <label class="mt-2 flex items-center gap-2 text-xs text-text">
+              <input type="checkbox" bind:checked={tripDaily} data-testid="company-trip-daily" />
+              Verschil per dag
+            </label>
+            <div class="mt-2 overflow-x-auto">
+              <table class="border-separate border-spacing-[1px] text-[9px]">
+                <thead>
+                  <tr><th class="pr-1 text-right font-normal text-faint"></th>
+                    {#each Array(24) as _, h (h)}<th class="w-3 font-normal text-faint">{h % 6 === 0 ? h : ''}</th>{/each}
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each DAY_LABELS as d, row (d)}
+                    <tr>
+                      <th class="pr-1 text-right font-normal text-faint">
+                        <label class="flex items-center justify-end gap-1">
+                          <input type="checkbox" class="scale-75" data-testid="company-trip-day" data-day={DAY_NAMES[row]}
+                                 checked={tripDays.includes(DAY_NAMES[row])} disabled={!tripDaily}
+                                 onchange={() => (tripDays = tripDays.includes(DAY_NAMES[row])
+                                   ? tripDays.filter((x) => x !== DAY_NAMES[row]) : [...tripDays, DAY_NAMES[row]])} />
+                          {d}
+                        </label>
+                      </th>
+                      {#each Array(24) as _, h (h)}
+                        <td>
+                          <button type="button" aria-label={`${d} ${h}:00`} aria-pressed={tripGrid[row]?.[h] ?? false}
+                                  data-testid="company-trip-cell" data-row={row} data-hour={h}
+                                  disabled={!tripDays.includes(DAY_NAMES[row])}
+                                  class="h-3 w-3 rounded-[2px] border border-border {tripGrid[row]?.[h] ? 'bg-[var(--lux-accent,#3b82f6)]' : 'bg-transparent'}"
+                                  onclick={() => toggleCell(row, h)}></button>
+                        </td>
+                      {/each}
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+            <div class="mt-2 flex flex-wrap items-end gap-2">
+              <label class="text-xs text-text">Weekafstand (km)
+                <input type="number" min="0" step="10" bind:value={tripKm} data-testid="company-trip-km"
+                       class="ml-1 w-24 rounded-md border border-border bg-surface px-2 py-1 text-sm text-text" />
+              </label>
+              <button type="button" class="lux-btn lux-btn--sm" data-testid="company-trip-confirm"
+                      disabled={working || tripKm <= 0} onclick={confirmTrips}>Voltooi</button>
+              <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-trip-cancel"
+                      onclick={() => { tripOpen = null; tripMsg = null }}>Annuleren</button>
+            </div>
+            {#if tripKm <= 0}
+              <p class="mt-1 text-[11px] text-muted">De bron weigert een weekafstand van 0 km — vul er een in.</p>
+            {/if}
+            {#if tripMsg}<p class="mt-1 text-[11px] text-text" data-testid="company-trip-msg">{tripMsg}</p>{/if}
+          </div>
+        {/if}
+      </Panel>
+    {/if}
 
     <!-- Blocked-honest: getoond, uitgezet, met de reden. Nooit kleur alleen — elke rij draagt het woord "uit",
          een slot-icoon en de reden als tekst, dus hij leest ook zonder kleur. -->

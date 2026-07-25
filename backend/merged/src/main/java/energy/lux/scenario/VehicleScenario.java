@@ -232,7 +232,7 @@ public final class VehicleScenario {
         for (String[] row : SLIDER_IDS) {
             OL_VehicleType type = OL_VehicleType.valueOf(row[1]);
             OL_EnergyCarriers fuel = OL_EnergyCarriers.valueOf(row[2]);
-            out.add(new VehicleSlider(row[0], type, fuel, liveCount(GC, type, fuel),
+            out.add(new VehicleSlider(row[0], type, fuel, sliderCount(c, GC, type, fuel),
                     sliderMin(c, type, fuel), sliderMax(c, type, fuel), boundsSource));
         }
         return out;
@@ -272,7 +272,7 @@ public final class VehicleScenario {
         // per-class charge-power/consumption lookups; the source has one for every UI_company connection.
         // Without one there is nothing to build a new vehicle from, so such a connection can only convert
         // between the vehicles it already has — enforced here rather than NPE-ing inside f_createVehicle.
-        if (cur == null && target > liveCount(GC, type, fuel)) {
+        if (cur == null && target > sliderCount(c, GC, type, fuel)) {
             throw new IllegalArgumentException(controlId + ": deze aansluiting heeft geen scenario-record in het "
                     + "projectbestand, dus er zijn geen voertuiggegevens om een NIEUW voertuig mee te bouwen. "
                     + "Omzetten tussen de bestaande voertuigen kan wel (kies een lagere waarde).");
@@ -288,6 +288,20 @@ public final class VehicleScenario {
         return !c.guardTripped;
     }
 
+    /**
+     * G5-B4 — the number {@code f_setSelectedGCSliders} puts on a vehicle slider (UI_company Functions.java:
+     * 1521-1523, 1530, 1593-1595): the ACTUAL asset count, PLUS the preset EV minimum when the connection has
+     * quarter-hourly values. That clause is not an adjustment: an EV that is baked into a measured
+     * quarter-hourly profile is never built as an asset, so counting assets alone would report fewer EVs than
+     * the connection has and would let the slider sit below its own minimum. {@link #convertTrucksToHydrogen}
+     * already reproduces exactly this at :168-170; this is the same rule for all three classes.
+     */
+    private static int sliderCount(Counters c, GridConnection GC, OL_VehicleType type, OL_EnergyCarriers fuel) {
+        int n = liveCount(GC, type, fuel);
+        if (fuel == OL_EnergyCarriers.ELECTRICITY && GC.v_hasQuarterHourlyValues) n += sliderMin(c, type, fuel);
+        return n;
+    }
+
     /** How many vehicles of this class and fuel the connection actually carries right now. */
     private static int liveCount(GridConnection GC, OL_VehicleType type, OL_EnergyCarriers fuel) {
         int n = 0;
@@ -297,15 +311,19 @@ public final class VehicleScenario {
         return n;
     }
 
-    /** {@code f_setSelectedGCSliders} — the counters the setters read are the live asset counts. */
+    /**
+     * {@code f_setSelectedGCSliders} — the counters the setters read are the live asset counts, with the
+     * quarter-hourly EV clause of {@link #sliderCount}. Same numbers the sliders display, so a target the user
+     * can see is a target the setters can reach.
+     */
     private static void overwriteCountersFromLiveFleet(Counters c, GridConnection GC) {
-        c.nbEVCars = liveCount(GC, OL_VehicleType.CAR, OL_EnergyCarriers.ELECTRICITY);
+        c.nbEVCars = sliderCount(c, GC, OL_VehicleType.CAR, OL_EnergyCarriers.ELECTRICITY);
         c.nbHydrogenCars = liveCount(GC, OL_VehicleType.CAR, OL_EnergyCarriers.HYDROGEN);
         c.nbPetroleumFuelCars = liveCount(GC, OL_VehicleType.CAR, OL_EnergyCarriers.PETROLEUM_FUEL);
-        c.nbEVVans = liveCount(GC, OL_VehicleType.VAN, OL_EnergyCarriers.ELECTRICITY);
+        c.nbEVVans = sliderCount(c, GC, OL_VehicleType.VAN, OL_EnergyCarriers.ELECTRICITY);
         c.nbHydrogenVans = liveCount(GC, OL_VehicleType.VAN, OL_EnergyCarriers.HYDROGEN);
         c.nbPetroleumFuelVans = liveCount(GC, OL_VehicleType.VAN, OL_EnergyCarriers.PETROLEUM_FUEL);
-        c.nbEVTrucks = liveCount(GC, OL_VehicleType.TRUCK, OL_EnergyCarriers.ELECTRICITY);
+        c.nbEVTrucks = sliderCount(c, GC, OL_VehicleType.TRUCK, OL_EnergyCarriers.ELECTRICITY);
         c.nbHydrogenTrucks = liveCount(GC, OL_VehicleType.TRUCK, OL_EnergyCarriers.HYDROGEN);
         c.nbPetroleumFuelTrucks = liveCount(GC, OL_VehicleType.TRUCK, OL_EnergyCarriers.PETROLEUM_FUEL);
     }

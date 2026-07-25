@@ -93,20 +93,30 @@ export const FILTER_REGISTRY: readonly FilterDef[] = [
     promptKey: null, noteKey: 'filter.option.houses.note', threshold: null },
   { id: 'COMPANIES', labelKey: 'filter.option.companies', origin: 'remake', dataSource: 'engine', interactive: false,
     promptKey: null, noteKey: 'filter.option.companies.note', threshold: null },
-  { id: 'DETAILED', labelKey: 'filter.option.detailed', origin: 'remake', dataSource: 'blocked', interactive: false,
-    promptKey: null, noteKey: 'filter.option.detailed.note', threshold: null },
-  { id: 'SELECTED_NEIGHBORHOOD', labelKey: 'filter.option.neighbourhood', origin: 'remake', dataSource: 'blocked',
-    interactive: true, promptKey: 'filter.prompt.neighbourhood', noteKey: 'filter.option.neighbourhood.note', threshold: null },
+  // G5-F3: LIVE. `/results.gridConnections[].detailed` is p_owner.p_detailedCompany - the exact boolean
+  // f_filterDetailed / f_filterEstimated test.
+  { id: 'DETAILED', labelKey: 'filter.option.detailed', origin: 'remake', dataSource: 'engine', interactive: false,
+    promptKey: null, noteKey: 'filter.option.detailed.note2', threshold: null },
+  // G5-F3: LIVE, with a stated substitution. The membership test is the project's own neighbourhood polygon
+  // (/geo.regions[]) and the connection's own coordinate, because the headless loader does not build the
+  // REGION GIS objects AnyLogic's own containment test would have used. Same boundary, stated method.
+  { id: 'SELECTED_NEIGHBORHOOD', labelKey: 'filter.option.neighbourhood', origin: 'remake', dataSource: 'derived',
+    interactive: true, promptKey: 'filter.prompt.neighbourhood', noteKey: 'filter.option.neighbourhood.note2', threshold: null },
   { id: 'GRIDTOPOLOGY_SELECTEDLOOP', labelKey: 'filter.option.gridLoop', origin: 'remake', dataSource: 'engine',
     interactive: true, promptKey: 'filter.prompt.loop', noteKey: 'filter.option.gridLoop.note', threshold: null },
   { id: 'HAS_PV', labelKey: 'filter.option.hasPv', origin: 'remake', dataSource: 'derived', interactive: false,
     promptKey: null, noteKey: 'filter.option.hasPv.note', threshold: null },
-  { id: 'HAS_TRANSPORT', labelKey: 'filter.option.hasTransport', origin: 'remake', dataSource: 'blocked',
-    interactive: false, promptKey: null, noteKey: 'filter.option.hasTransport.note', threshold: null },
-  { id: 'HAS_EV', labelKey: 'filter.option.hasEv', origin: 'remake', dataSource: 'blocked', interactive: false,
-    promptKey: null, noteKey: 'filter.option.hasEv.note', threshold: null },
-  { id: 'NONDETAILED', labelKey: 'filter.option.nonDetailed', origin: 'remake', dataSource: 'blocked',
-    interactive: false, promptKey: null, noteKey: 'filter.option.nonDetailed.note', threshold: null },
+  // G5-F3: LIVE. vehicleCount = c_vehicleAssets.size(), the collection f_filterHasTransport reads.
+  { id: 'HAS_TRANSPORT', labelKey: 'filter.option.hasTransport', origin: 'remake', dataSource: 'engine',
+    interactive: false, promptKey: null, noteKey: 'filter.option.hasTransport.note2', threshold: null },
+  // G5-F3: LIVE. evCount = c_electricVehicles.size(). Upstream counts only J_EAEV instances here, so an EV that
+  // is baked into a quarter-hourly profile is not in it - a property of the source, kept and declared, not a
+  // gap in this wiring.
+  { id: 'HAS_EV', labelKey: 'filter.option.hasEv', origin: 'remake', dataSource: 'engine', interactive: false,
+    promptKey: null, noteKey: 'filter.option.hasEv.note2', threshold: null },
+  // G5-F3: LIVE - the complement of DETAILED, on the same field.
+  { id: 'NONDETAILED', labelKey: 'filter.option.nonDetailed', origin: 'remake', dataSource: 'engine',
+    interactive: false, promptKey: null, noteKey: 'filter.option.nonDetailed.note2', threshold: null },
   { id: 'MANUAL_SELECTION', labelKey: 'filter.option.manual', origin: 'remake', dataSource: 'engine',
     interactive: true, promptKey: 'filter.prompt.manual', noteKey: 'filter.option.manual.note', threshold: null },
 
@@ -165,6 +175,15 @@ export interface GcFacts {
    * "has an engine building" and "`/geo` gave it coordinates".
    */
   readonly hasGisObject: boolean
+  // ── G5-F3: the four attribute keys the engine now serves per connection ────────────────────────────────────
+  /** `p_owner.p_detailedCompany` - the owner filled in a survey. null = no owner record (slider GCs). */
+  readonly detailed: boolean | null
+  /** `c_vehicleAssets.size()` */
+  readonly vehicleCount: number
+  /** `c_electricVehicles.size()` */
+  readonly evCount: number
+  /** `/geo.connections[].regionId` - which neighbourhood polygon this connection's coordinate falls in. */
+  readonly regionId: string | null
 }
 
 /** Raw `/results.gridConnections[]` row (the six scalars are absent for an inactive connection). */
@@ -181,6 +200,16 @@ export interface ResultsGcRow {
   export_MWh?: number | null
   peakDelivery_kW?: number | null
   peakFeedin_kW?: number | null
+  /** G5-B1 */
+  energyLabel?: string | null
+  /** G5-B1 */
+  eigenOprit?: boolean | null
+  /** G5-B1 */
+  detailed?: boolean | null
+  /** G5-B1 */
+  vehicleCount?: number | null
+  /** G5-B1 */
+  evCount?: number | null
 }
 
 /** The engine GC class names this frontend distinguishes (`gcType()` = `getClass().getSimpleName()`). */
@@ -195,6 +224,8 @@ export interface FactsInput {
   readonly loopOf: (gcId: string) => string | null
   /** ids `/geo.connections[]` carries, i.e. the connections the engine gave coordinates */
   readonly geoIds: ReadonlySet<string>
+  /** G5-F3: gcId -> neighbourhood id, from `/geo.connections[].regionId` */
+  readonly regionOf?: ReadonlyMap<string, string>
 }
 
 export function buildFacts(input: FactsInput): readonly GcFacts[] {
@@ -215,6 +246,10 @@ export function buildFacts(input: FactsInput): readonly GcFacts[] {
       buildingId,
       loopId: input.geoIds.has(r.id) ? input.loopOf(r.id) : null,
       hasGisObject: buildingId != null || input.geoIds.has(r.id),
+      detailed: typeof r.detailed === 'boolean' ? r.detailed : null,
+      vehicleCount: n(r.vehicleCount),
+      evCount: n(r.evCount),
+      regionId: input.regionOf?.get(r.id) ?? null,
     }
   })
 }
@@ -236,9 +271,22 @@ export interface PresenceFacts {
   /** every GC class the dataset contains, with its count, in descending order — the census the panel shows */
   readonly types: readonly (readonly [string, number])[]
   readonly loops: number
+  // ── G5-F3: the gates f_setFilterComboBoxOptions actually applies for the five rows that went live ──────────
+  /** how many connections have an owner with survey data (the source adds DETAILED only above zero) */
+  readonly detailed: number
+  /** how many own at least one vehicle */
+  readonly withTransport: number
+  /** how many own at least one EV */
+  readonly withEv: number
+  /** how many distinct neighbourhood polygons the project supplies */
+  readonly regions: number
 }
 
-export function presenceOf(facts: readonly GcFacts[], loopIds: ReadonlySet<string>): PresenceFacts {
+export function presenceOf(
+  facts: readonly GcFacts[],
+  loopIds: ReadonlySet<string>,
+  regionIds: ReadonlySet<string> = new Set(),
+): PresenceFacts {
   const counts = new Map<string, number>()
   for (const f of facts) counts.set(f.type, (counts.get(f.type) ?? 0) + 1)
   return {
@@ -246,6 +294,10 @@ export function presenceOf(facts: readonly GcFacts[], loopIds: ReadonlySet<strin
     companies: counts.get(GC_TYPE_UTILITY) ?? 0,
     types: [...counts.entries()].sort((a, b) => b[1] - a[1]),
     loops: loopIds.size,
+    detailed: facts.filter((f) => f.detailed === true).length,
+    withTransport: facts.filter((f) => f.vehicleCount > 0).length,
+    withEv: facts.filter((f) => f.evCount > 0).length,
+    regions: regionIds.size,
   }
 }
 
@@ -283,13 +335,14 @@ export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
   return [
     row('HOUSES', presence.houses > 0),
     row('COMPANIES', presence.companies > 0),
-    row('DETAILED', false),
-    row('SELECTED_NEIGHBORHOOD', false),
+    // G5-F3: the source's own presence gates, measured off the facts instead of hardcoded to false.
+    row('DETAILED', presence.detailed > 0),
+    row('SELECTED_NEIGHBORHOOD', presence.regions > 0),
     row('GRIDTOPOLOGY_SELECTEDLOOP', presence.loops > 0),
     row('HAS_PV', true),
-    row('HAS_TRANSPORT', false),
-    row('HAS_EV', false),
-    row('NONDETAILED', false),
+    row('HAS_TRANSPORT', presence.withTransport > 0),
+    row('HAS_EV', presence.withEv > 0),
+    row('NONDETAILED', presence.detailed > 0 || presence.companies > 0),
     ...typeRows,
     row('CONSUMPTION_ABOVE', true),
     row('PEAK_ABOVE', true),
@@ -317,9 +370,11 @@ export interface PickerState {
   readonly loops: readonly string[]
   readonly manualSelected: readonly string[]
   readonly manualDeselected: readonly string[]
+  /** G5-F3: `c_filterSelectedNeighborhoods` - which neighbourhood polygons the user picked */
+  readonly regions?: readonly string[]
 }
 
-export const EMPTY_PICKERS: PickerState = { loops: [], manualSelected: [], manualDeselected: [] }
+export const EMPTY_PICKERS: PickerState = { loops: [], manualSelected: [], manualDeselected: [], regions: [] }
 
 export interface SelectionResult {
   /** `c_selectedGridConnections` after the whole stack */
@@ -341,6 +396,11 @@ function matches(f: GcFacts, af: ActiveFilter): boolean {
     // Second half exact (`isSliderGC` + `hasGisObject`); first half a stated proxy — /results carries yearly
     // production per connection, not the asset-flow list.
     case 'HAS_PV': return f.produced_MWh > 0 && f.hasGisObject && !f.isSliderGC
+    // G5-F3 — the four rows that went live. Each reads exactly the field its AnyLogic predicate reads.
+    case 'DETAILED': return f.detailed === true
+    case 'NONDETAILED': return f.detailed !== true
+    case 'HAS_TRANSPORT': return f.vehicleCount > 0
+    case 'HAS_EV': return f.evCount > 0
     case 'GC_TYPE': return f.type === af.arg
     case 'CONSUMPTION_ABOVE': return f.consumed_MWh >= (af.threshold ?? 0)
     case 'PEAK_ABOVE': return f.peakDelivery_kW >= (af.threshold ?? 0)
@@ -382,7 +442,18 @@ export function applyFilters(
     const pool = stacking ? selected : allActive
     let canReturnZero = false
 
-    if (af.id === 'GRIDTOPOLOGY_SELECTEDLOOP') {
+    if (af.id === 'SELECTED_NEIGHBORHOOD') {
+      // G5-F3 — an interactive filter: same shape as the grid-loop one. With no neighbourhood picked it does
+      // not filter, it raises its forced-click prompt (f_applyFilter r.1003-1043).
+      const regions = new Set(pickers.regions ?? [])
+      if (regions.size > 0) {
+        selected = pool.filter((f) => f.regionId != null && regions.has(f.regionId))
+      } else {
+        promptKey = def.promptKey
+        if (stacking) selected = [...pool]
+        else { selected = []; canReturnZero = true }
+      }
+    } else if (af.id === 'GRIDTOPOLOGY_SELECTEDLOOP') {
       if (loops.size > 0) {
         selected = pool.filter((f) => f.loopId != null && loops.has(f.loopId))
       } else {

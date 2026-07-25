@@ -1000,3 +1000,113 @@ export function assetFlowsOption(flows: AssetFlow[] | null | undefined) {
     ],
   }
 }
+
+// ── G5-F1: GTO + gelijktijdigheid ────────────────────────────────────────────────────────────────────────────
+// Twee grafieken die tot nu toe in het register stonden met `available: false`. De engine serialiseert hun
+// getallen nu ook op MODEL-scope (`/results.gto` en `/results.gelijktijdigheid`), met exact dezelfde sleutels
+// als het coop-blok op `/coop` — één bouwer bedient dus beide scopes.
+
+/** `/results.gto` — ChartGTO f_setGTOBarChart_noOriginalRapidRun (r.163-216). */
+export interface GtoData {
+  hasOriginalRun?: boolean
+  scope?: string
+  memberCount?: number
+  gtoDelivery_kW?: number | null
+  gtoFeedin_kW?: number | null
+  peakIndividualDelivery_kW?: number | null
+  peakIndividualFeedin_kW?: number | null
+  peakCollectiveDelivery_kW?: number | null
+  peakCollectiveFeedin_kW?: number | null
+  contractedDelivery_kW?: number | null
+  contractedFeedin_kW?: number | null
+}
+
+/** `/results.gelijktijdigheid` — ChartGelijktijdigheid f_setElectricityBalanceChartYear (r.487-542). */
+export interface GelijktijdigheidData {
+  productionTotal_MWh?: number | null
+  import_MWh?: number | null
+  export_MWh?: number | null
+  totalCustomerDelivery_MWh?: number | null
+  batteryPresent?: boolean
+}
+
+const num = (v: number | null | undefined): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+
+/**
+ * ChartGTO: vier grootheden naast elkaar, per richting (afname / teruglevering). De volgorde is die van het
+ * origineel: de groepsopgave (GTO), de som van de individuele pieken, de gelijktijdige piek en de
+ * gecontracteerde capaciteit. Het verschil tussen de eerste twee IS het punt van de grafiek — hoeveel
+ * capaciteit je bespaart door de aansluitingen als één groep te contracteren.
+ */
+export function gtoOption(gto: GtoData | null | undefined) {
+  const g = gto ?? {}
+  const cats = ['GTO (groep)', 'Som losse pieken', 'Gelijktijdige piek', 'Gecontracteerd']
+  const delivery = [num(g.gtoDelivery_kW), num(g.peakIndividualDelivery_kW),
+    num(g.peakCollectiveDelivery_kW), num(g.contractedDelivery_kW)]
+  const feedin = [num(g.gtoFeedin_kW), num(g.peakIndividualFeedin_kW),
+    num(g.peakCollectiveFeedin_kW), num(g.contractedFeedin_kW)]
+  const kw = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 1 })} kW`
+  return {
+    animation: false,
+    grid: { left: 8, right: 20, top: 30, bottom: 30, containLabel: true },
+    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    tooltip: {
+      ...tooltipBase(),
+      formatter: (ps: Array<{ seriesName: string; value: number; axisValue: string }>) =>
+        `${ps[0]?.axisValue ?? ''}<br/>` + ps.map((p) => `${p.seriesName}: ${kw(p.value)}`).join('<br/>'),
+    },
+    xAxis: { type: 'category', data: cats, ...axisBase(), splitLine: { show: false },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 11, interval: 0 } },
+    yAxis: { type: 'value', min: 0, name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 },
+      ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12,
+        formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) } },
+    series: [
+      { name: 'afname', type: 'bar', data: delivery, itemStyle: { color: cssVar('--dv-cat-4') }, barMaxWidth: 40 },
+      { name: 'teruglevering', type: 'bar', data: feedin, itemStyle: { color: cssVar('--dv-pv') }, barMaxWidth: 40 },
+    ],
+  }
+}
+
+/**
+ * ChartGelijktijdigheid: de elektriciteitsbalans van het jaar als staafjes — opwek, import, export en
+ * klantlevering. `totalCustomerDelivery_MWh` is getrouw 0 (de accumulator wordt alleen in het live-step-pad
+ * gevuld, nooit in het rapid-run-pad; EnergyCoop.java:793) en wordt daarom mét die uitleg getoond in plaats van
+ * weggelaten.
+ */
+export function gelijktijdigheidOption(g: GelijktijdigheidData | null | undefined) {
+  const d = g ?? {}
+  const rows = [
+    { label: 'Opwek', v: num(d.productionTotal_MWh), color: cssVar('--dv-pv') },
+    { label: 'Import', v: num(d.import_MWh), color: cssVar('--dv-cat-4') },
+    { label: 'Export', v: num(d.export_MWh), color: cssVar('--dv-cat-2') },
+    { label: 'Klantlevering', v: num(d.totalCustomerDelivery_MWh), color: cssVar('--dv-cat-6') },
+  ]
+  const mwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
+  return {
+    animation: false,
+    grid: { left: 8, right: 20, top: 20, bottom: 24, containLabel: true },
+    tooltip: { ...tooltipBase(), formatter: (p: { name: string; value: number }) => `${p.name}: ${mwh(p.value)}` },
+    xAxis: { type: 'category', data: rows.map((r) => r.label), ...axisBase(), splitLine: { show: false },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, interval: 0 } },
+    yAxis: { type: 'value', min: 0, name: 'MWh/jaar',
+      nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 }, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12,
+        formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) } },
+    series: [{
+      type: 'bar', barMaxWidth: 56,
+      data: rows.map((r) => ({ value: r.v, itemStyle: { color: r.color } })),
+    }],
+  }
+}
+
+/**
+ * De aflezing die de GTO-grafiek waard maakt: hoeveel kW (en %) de groepsopgave scheelt met de som van de
+ * losse pieken. Positief = besparing door gelijktijdigheid.
+ */
+export function gtoSaving(gto: GtoData | null | undefined): { kW: number; pct: number } {
+  const g = gto ?? {}
+  const individual = num(g.peakIndividualDelivery_kW)
+  const group = num(g.gtoDelivery_kW)
+  return { kW: individual - group, pct: individual > 0 ? (1 - group / individual) * 100 : 0 }
+}

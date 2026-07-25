@@ -19,7 +19,8 @@
   import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing } from './lib/api.js'
   import { themeState } from './lib/theme.svelte.js'
   import { t, tf } from './lib/i18n/labels'
-  import { bucketsFor, bucketOf, loopColor, overlayDef, projectTypeOf, loadedOverlays } from './lib/overlays'
+  import { bucketsFor, bucketOf, loopColor, overlayDef, projectTypeOf, loadedOverlays,
+    ordinalOf, isCategorical, ENERGY_LABEL_ORDER } from './lib/overlays'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './lib/uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './lib/filters'
   import { isCompanyGc } from './lib/company'
@@ -334,6 +335,36 @@
       return { id, ranks, colors, widths, nodeRanks, connRanks }
     }
 
+    // G5-F2 — de drie CATEGORISCHE lagen. Per pand geldt de regel van de bron: het SLECHTSTE (hoogste)
+    // klasse-nummer van zijn aansluitingen wint, zodat een pand met één G-label niet als A kleurt.
+    // ENERGY_LABEL en PARKING_TYPE lezen een echt engine-veld; CUSTOM leest het bouwjaar uit de geojson van
+    // het project zelf en draagt daarom de DEMO DATA-badge (lib/demoData.ts).
+    if (isCategorical(id)) {
+      const valueOf = (row) => (id === 'ENERGY_LABEL' ? row?.energyLabel
+        : id === 'PARKING_TYPE' ? row?.eigenOprit : null)
+      if (id === 'CUSTOM') {
+        for (const f of buildings?.features ?? []) {
+          const b = bucketOf(ordinalOf(id, f.properties?.bj), buckets)
+          if (b) ranks[String(f.properties?.pandid ?? '')] = b.rank
+        }
+        return { id, ranks, colors, widths, nodeRanks, connRanks }
+      }
+      for (const [pandid, ids] of pandConns) {
+        let worst = null
+        for (const gcId of ids) {
+          const o = ordinalOf(id, valueOf(gcRows.get(gcId)))
+          if (o != null && (worst == null || o > worst)) worst = o
+        }
+        const b = bucketOf(worst, buckets)
+        if (b) ranks[pandid] = b.rank
+      }
+      for (const c of geo?.connections ?? []) {
+        const b = bucketOf(ordinalOf(id, valueOf(gcRows.get(c.id))), buckets)
+        if (b) connRanks[c.id] = b.rank
+      }
+      return { id, ranks, colors, widths, nodeRanks, connRanks }
+    }
+
     // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: pand = som van de jaartotalen van zijn aansluitingen.
     const field = id === 'PV_PRODUCTION' ? 'produced_MWh' : 'consumed_MWh'
     const toKWh = id === 'ELECTRICITY_CONSUMPTION' && pt === 'RESIDENTIAL'
@@ -382,6 +413,7 @@
   let activeFilters = $state([])       // c_selectedFilterOptions (met arg/threshold per rij)
   let manualMode = $state(false)       // b_inManualFilterSelectionMode
   let filterLoops = $state([])         // c_filterSelectedGridLoops
+  let filterRegions = $state([])       // G5-F3: c_filterSelectedNeighborhoods (buurtkeuze van de gebruiker)
   let manualSelected = $state([])      // c_manualFilterSelectedGC
   let manualDeselected = $state([])    // c_manualFilterDeselectedGC
   let filterError = $state(null)       // de verbatim "filter geeft geen resultaten"-melding
@@ -401,13 +433,22 @@
     return m
   })
   const geoIds = $derived(new Set((geo?.connections ?? []).map((c) => String(c.id))))
+  // G5-F3: aansluiting -> buurt, uit `/geo.connections[].regionId`. De buurtgrenzen zelf staan in
+  // `/geo.regions[]`; het toewijzen gebeurt server-side op de coördinaat van de aansluiting (declared).
+  const regionOf = $derived.by(() => {
+    const m = new Map()
+    for (const c of geo?.connections ?? []) if (c.regionId) m.set(String(c.id), String(c.regionId))
+    return m
+  })
+  const regions = $derived(geo?.regions ?? [])
+  const regionIds = $derived(new Set(regions.map((r) => String(r.id))))
   const gcFacts = $derived(buildFacts({
-    rows: data?.gridConnections ?? [], buildingOf: engineBuildingOf, loopOf, geoIds,
+    rows: data?.gridConnections ?? [], buildingOf: engineBuildingOf, loopOf, geoIds, regionOf,
   }))
   const loopIds = $derived(new Set(gcFacts.map((f) => f.loopId).filter(Boolean)))
-  const presence = $derived(presenceOf(gcFacts, loopIds))
+  const presence = $derived(presenceOf(gcFacts, loopIds, regionIds))
   const filterMenuRows = $derived(filterMenu(presence))
-  const pickers = $derived({ loops: filterLoops, manualSelected, manualDeselected })
+  const pickers = $derived({ loops: filterLoops, manualSelected, manualDeselected, regions: filterRegions })
   const filterResult = $derived(applyFilters(gcFacts, activeFilters, pickers))
   const selectionIds = $derived(filterResult.ids)
   const filterPrompt = $derived(filterResult.promptKey ? t(filterResult.promptKey) : null)
@@ -421,7 +462,7 @@
    * the message appears.
    */
   function commitFilters(next, allowZero = false) {
-    const res = applyFilters(gcFacts, next, { loops: filterLoops, manualSelected, manualDeselected })
+    const res = applyFilters(gcFacts, next, { loops: filterLoops, manualSelected, manualDeselected, regions: filterRegions })
     if (res.revertedKey && !allowZero) { filterError = t('filter.error.noResults'); return false }
     filterError = res.ids.length === 0 && res.revertedKey ? t('filter.error.noResults') : null
     activeFilters = next
@@ -443,7 +484,7 @@
   }
   // button_clearFilters: clears grid-loop/manual collections, un-sets MANUAL_SELECTION, f_removeAllFilters.
   function clearAllFilters() {
-    activeFilters = []; filterLoops = []; manualSelected = []; manualDeselected = []
+    activeFilters = []; filterLoops = []; filterRegions = []; manualSelected = []; manualDeselected = []
     manualMode = false; filterError = null
     if (scopeSel?.kind === 'selection') { scopeSel = null; selectedGcId = null }
   }
@@ -772,6 +813,7 @@
     // rejected by f_applyFilter's zero rule — measured on 25 July switching bedrijventerrein → woonwijk.
     activeFilters = []
     filterLoops = []
+    filterRegions = []
     manualSelected = []
     manualDeselected = []
     manualMode = false
@@ -1143,7 +1185,10 @@
 {#if filterOpen && data}
   <div class="pointer-events-none fixed left-1/2 top-[72px] z-40 -translate-x-1/2 rounded-full border border-accent bg-accent/10 px-3 py-1 font-heading text-xs font-bold tracking-wide text-accent"
        data-testid="filter-mode-title">{t('filter.title.mode')}</div>
-  <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds}
+  <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds} {regions}
+               ontoggleregion={(id) => { filterRegions = filterRegions.includes(id)
+                 ? filterRegions.filter((r) => r !== id) : [...filterRegions, id]
+                 commitFilters([...activeFilters], true) }}
                typeCensus={presence.types} total={gcFacts.length}
                errorText={filterError} promptText={filterPrompt}
                onpick={pickFilter} onremove={removeFilter} onclearall={clearAllFilters}

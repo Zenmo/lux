@@ -90,12 +90,20 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
     requiresResults: false, inFallbackFor: ['BUSINESSPARK', 'RESIDENTIAL'], sourceNoteKey: 'map.overlay.gridNeighbours.note' },
   { id: 'CONGESTION', labelKey: 'map.overlay.congestion', imageIndex: 3, icon: 'congestion', served: true,
     requiresResults: true, inFallbackFor: ['BUSINESSPARK', 'RESIDENTIAL'], sourceNoteKey: 'map.overlay.congestion.note' },
-  { id: 'ENERGY_LABEL', labelKey: 'map.overlay.energyLabel', imageIndex: 5, icon: 'label', served: false,
-    requiresResults: false, inFallbackFor: [], sourceNoteKey: 'map.overlay.energyLabel.note' },
-  { id: 'PARKING_TYPE', labelKey: 'map.overlay.parkingType', imageIndex: 4, icon: 'parking', served: false,
-    requiresResults: false, inFallbackFor: ['RESIDENTIAL'], sourceNoteKey: 'map.overlay.parkingType.note' },
-  { id: 'CUSTOM', labelKey: 'map.overlay.custom', imageIndex: 7, icon: 'custom', served: false,
-    requiresResults: false, inFallbackFor: [], sourceNoteKey: 'map.overlay.custom.note' },
+  // G5-F2: LIVE. `/results.gridConnections[].energyLabel` is GridConnection.p_energyLabel, the field the loader
+  // fills from the project database - the same field the AnyLogic overlay reads. Nothing is derived or guessed.
+  { id: 'ENERGY_LABEL', labelKey: 'map.overlay.energyLabel', imageIndex: 5, icon: 'label', served: true,
+    requiresResults: false, inFallbackFor: ['RESIDENTIAL'], sourceNoteKey: 'map.overlay.energyLabel.note2' },
+  // G5-F2: LIVE. `/results.gridConnections[].eigenOprit` is GCHouse.p_eigenOprit - the same boolean the
+  // private-parking EV slider has been load-bearing on since G3.
+  { id: 'PARKING_TYPE', labelKey: 'map.overlay.parkingType', imageIndex: 4, icon: 'parking', served: true,
+    requiresResults: false, inFallbackFor: ['RESIDENTIAL'], sourceNoteKey: 'map.overlay.parkingType.note2' },
+  // G5-F2: LIVE as an EXAMPLE FILL, and badged as such (lib/demoData.ts, the single row of the register).
+  // CUSTOM is an override hook by design - its button text in the source is literally "OVERSCHRIJF DIT VELD"
+  // and it ships with no data. It is painted here from the building year the project's own geojson carries:
+  // real data, our choice of field, so it carries the DEMO DATA badge until a project supplies its own layer.
+  { id: 'CUSTOM', labelKey: 'map.overlay.custom', imageIndex: 7, icon: 'custom', served: true,
+    requiresResults: false, inFallbackFor: [], sourceNoteKey: 'map.overlay.custom.note2' },
 ] as const
 
 const byId: ReadonlyMap<MapOverlay, OverlayDef> = new Map(OVERLAY_REGISTRY.map((o) => [o.id, o]))
@@ -144,11 +152,15 @@ export function loadedOverlays(
     const def = overlayDef(id)
     return { def, enabled: def.served, loaded: true }
   })
-  // The rest of the enum: shown, disabled, with the reason (this frontend's honesty deviation).
+  // The rest of the enum: shown, with the reason (this frontend's honesty deviation). G5-F2 fix: `enabled`
+  // follows `served`, exactly as it does for the loaded slots above. It used to be hardcoded false, which meant
+  // an overlay outside this project's fallback list stayed greyed out even after its data landed — the reason
+  // ENERGY_LABEL and CUSTOM still read "the backend does not serve this" on a build where it does.
+  // `loaded: false` still records that the ORIGINAL would not have shown this slot for this project type.
   for (const def of OVERLAY_REGISTRY) {
     if (inList.has(def.id)) continue
     if (slots.length >= MAP_OVERLAY_SLOTS) break
-    slots.push({ def, enabled: false, loaded: false })
+    slots.push({ def, enabled: def.served, loaded: false })
   }
   return slots
 }
@@ -230,9 +242,77 @@ export function bucketsFor(overlay: MapOverlay, projectType: ProjectType): reado
         { rank: 3, min: 0.8, max: 1.0, color: CONGESTION_COLORS[2], lineWidth: widthFor(3), label: '80–100 %' },
         { rank: 4, min: 1.0, max: null, color: CONGESTION_COLORS[3], lineWidth: widthFor(4), label: '≥ 100 %' },
       ]
+    // ── G5-F2 ────────────────────────────────────────────────────────────────────────────────────────────
+    // Three CATEGORICAL overlays. The bucket record is numeric, so a category is expressed as the half-open
+    // interval [i, i+1) and the paint layer converts a value to its ordinal with `ordinalOf` below. That keeps
+    // ONE bucket type, one legend renderer and one colourblind rule for every overlay.
+    case 'ENERGY_LABEL':
+      // The source's own classes, in their own order: A is best. A ninth class is deliberately absent -
+      // NONE/UNKNOWN is not a bucket, it is painted as "onbekend" like any missing value (bucketOf returns
+      // null), so an unlabelled building can never be mistaken for a labelled one.
+      return ENERGY_LABEL_ORDER.map((label, i) => ({
+        rank: i + 1, min: i, max: i + 1, color: VIRIDIS_7[i], lineWidth: widthFor(i + 1), label,
+      }))
+    case 'PARKING_TYPE':
+      // GCHouse.p_eigenOprit: own driveway / public parking / not a house (or unknown). Three classes, from
+      // the Okabe-Ito palette because they are unordered.
+      return [
+        { rank: 1, min: 0, max: 1, color: OKABE_ITO[2], lineWidth: widthFor(1), label: 'eigen oprit' },
+        { rank: 2, min: 1, max: 2, color: OKABE_ITO[4], lineWidth: widthFor(2), label: 'openbaar parkeren' },
+        { rank: 3, min: 2, max: 3, color: OKABE_ITO[7], lineWidth: widthFor(3), label: 'geen woning / onbekend' },
+      ]
+    case 'CUSTOM':
+      // The example fill: building year, five classes on the Dutch construction eras. Badged (see demoData.ts).
+      return [
+        { rank: 1, min: 0, max: 1, color: VIRIDIS_5[4], lineWidth: widthFor(1), label: 'voor 1945' },
+        { rank: 2, min: 1, max: 2, color: VIRIDIS_5[3], lineWidth: widthFor(2), label: '1945-1975' },
+        { rank: 3, min: 2, max: 3, color: VIRIDIS_5[2], lineWidth: widthFor(3), label: '1975-1992' },
+        { rank: 4, min: 3, max: 4, color: VIRIDIS_5[1], lineWidth: widthFor(4), label: '1992-2005' },
+        { rank: 5, min: 4, max: 5, color: VIRIDIS_5[0], lineWidth: widthFor(5), label: 'vanaf 2005' },
+      ]
     default:
       return []
   }
+}
+
+/** `OL_GridConnectionEnergyLabel` A..G - the paintable classes, in the enum's own order. */
+export const ENERGY_LABEL_ORDER = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const
+
+/** viridis, 7 classes - perceptually uniform and CVD-safe, and monotone in lightness so A..G reads as a ramp. */
+const VIRIDIS_7 = ['#fde725', '#addc30', '#5ec962', '#28ae80', '#21918c', '#31688e', '#443983'] as const
+
+/** Which construction era a building year falls in - the CUSTOM example fill's five classes. */
+const BUILD_YEAR_CUTS = [1945, 1975, 1992, 2005] as const
+
+/**
+ * G5-F2 - value to ordinal, per categorical overlay. Returns null for "no value for this object", which
+ * `bucketOf` then paints as "onbekend" rather than as class 1. One place decides what unknown means.
+ */
+export function ordinalOf(overlay: MapOverlay, value: unknown): number | null {
+  switch (overlay) {
+    case 'ENERGY_LABEL': {
+      const i = ENERGY_LABEL_ORDER.indexOf(String(value ?? '') as (typeof ENERGY_LABEL_ORDER)[number])
+      return i < 0 ? null : i        // NONE / UNKNOWN / missing -> onbekend, never a class
+    }
+    case 'PARKING_TYPE':
+      if (value === true) return 0
+      if (value === false) return 1
+      return 2                        // not a house, or the field is absent: its own visible class
+    case 'CUSTOM': {
+      const y = typeof value === 'number' ? value : Number(value)
+      if (!Number.isFinite(y) || y <= 0) return null
+      let i = 0
+      while (i < BUILD_YEAR_CUTS.length && y >= BUILD_YEAR_CUTS[i]) i++
+      return i
+    }
+    default:
+      return null
+  }
+}
+
+/** Is this overlay painted from categories rather than from a measured quantity? */
+export function isCategorical(overlay: MapOverlay): boolean {
+  return overlay === 'ENERGY_LABEL' || overlay === 'PARKING_TYPE' || overlay === 'CUSTOM'
 }
 
 /** Which bucket a value falls in — returns null when there is no value (painted as "onbekend", never bucket 1). */

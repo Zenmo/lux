@@ -11,6 +11,8 @@
   // line whose width matches that building's outline width. Three cues, only one of which is colour.
   import CustomButton from './CustomButton.svelte'
   import { t, tf } from '../i18n/labels'
+  import DemoBadge from './DemoBadge.svelte'
+  import { isDemoFed, demoRow } from '../demoData'
   import { loadedOverlays, bucketsFor, overlayDef, OVERLAY_UNKNOWN_COLOR, projectTypeOf,
     type MapOverlay, type OverlaySlot } from '../overlays'
 
@@ -85,6 +87,12 @@
     <div class="ovl-legend" data-testid="map-overlay-legend">
       <p class="ovl-legend__title">{t('map.overlay.legendTitle')}</p>
       <p class="ovl-legend__note">{t(activeDef.sourceNoteKey)}</p>
+      <!-- G5-F5: the DEMO DATA badge, shown only for an overlay that lib/demoData.ts declares as demo-fed.
+           Text + shape, never colour alone (Auke is colourblind). Today that is CUSTOM and nothing else. -->
+      {#if isDemoFed(`map.overlay.${overlay}`)}
+        <p class="ovl-legend__note"><DemoBadge id={`map.overlay.${overlay}`} /></p>
+        <p class="ovl-legend__hint">{demoRow(`map.overlay.${overlay}`)?.source}</p>
+      {/if}
 
       {#if overlay === 'CONGESTION'}
         <!-- rb_mapOverlayLegend_congestion: header + 3 options, verbatim -->

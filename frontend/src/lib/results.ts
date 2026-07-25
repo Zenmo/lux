@@ -90,15 +90,32 @@ export const CHARTS: readonly ChartDef[] = [
   { id: 'apparaten', title: 'Apparaten', labelKey: 'results.chart.apparaten', mode: 'energy',
     chartType: null, source: 'ChartProfielen', available: true,
     note: 'Per apparaat het jaartotaal (MWh): verbruik en opwek/teruglevering, uitgesplitst uit de elektriciteitsstromen.' },
-  { id: 'gto', title: 'GTO', labelKey: 'results.chart.gto', mode: 'energy',
-    chartType: 'GTO', source: 'ChartGTO', available: false,
-    note: 'Grootste transportonttrekking / netmetriek — vergt de GTO-berekening uit de engine.' },
+  // G5-F1: LIVE. `/results.gto` (model scope) carries the nine numbers ChartGTO's headless case draws — the
+  // group transport requirement per direction, the sum of the individual peaks, the collective peak and the
+  // contracted capacity. Same shape as the coop-scope block `/coop` already served.
+  { id: 'gto', title: 'GTO — groepstransportopgave', labelKey: 'results.chart.gto', mode: 'energy',
+    chartType: 'GTO', source: 'ChartGTO', available: true,
+    note: 'Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (GTO), naast de som van de losse '
+        + 'pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en teruglevering.' },
+  // G5-F1: LIVE. `/results.gelijktijdigheid` carries the four totals + the battery flag of
+  // f_setElectricityBalanceChartYear.
+  { id: 'gelijktijdigheid', title: 'Gelijktijdigheid', labelKey: 'results.chart.gelijktijdigheid', mode: 'energy',
+    chartType: null, source: 'ChartGelijktijdigheid', available: true,
+    note: 'Elektriciteitsbalans over het jaar: opwek, import en export naast elkaar — hoeveel van de opwek '
+        + 'gelijktijdig in het gebied zelf terechtkomt en hoeveel het net op gaat.' },
+  // G5-F1: STILL BLOCKED, and now visibly so. The two gespreksleidraad charts are the only chart rows left
+  // without engine data. The reason below is the measured one and is rendered on screen by the blocked card —
+  // it is no longer a row nothing can reach.
   { id: 'gespreksleidraad', title: 'Gespreksleidraad', labelKey: 'results.chart.gespreksleidraad', mode: 'energy',
     chartType: 'GESPREKSLEIDRAAD', source: 'ChartGespreksLeidraad', available: false,
-    note: 'Narratieve samenvatting per gebied/bedrijf — vergt de scenario- + gespreksdata uit de engine.' },
-  { id: 'gelijktijdigheid', title: 'Gelijktijdigheid', labelKey: 'results.chart.gelijktijdigheid', mode: 'energy',
-    chartType: null, source: 'ChartGelijktijdigheid', available: false,
-    note: 'Gelijktijdigheidsfactor van vraag/aanbod — vergt de gelijktijdigheidsberekening uit de engine.' },
+    note: 'Een van de twee grafieken van de zeventien zonder engine-data (de andere is de bedrijven-variant '
+        + 'hieronder). Zijn bron (ChartGespreksLeidraad) is niet geport en staat ook niet in deze repo; wat hij '
+        + 'precies toont is daarom nog niet vastgesteld. Er wordt niets verzonnen om het vakje te vullen.' },
+  { id: 'gespreksleidraadBedrijven', title: 'Gespreksleidraad — bedrijven',
+    labelKey: 'results.chart.gespreksleidraadBedrijven', mode: 'energy',
+    chartType: 'GESPREKSLEIDRAAD_BEDRIJVEN', source: 'ChartGespreksLeidraad', available: false,
+    note: 'De bedrijven-variant van de gespreksleidraad, uit het grafiekmenu van de remake. Zelfde stand van '
+        + 'zaken: bron niet geport, inhoud niet vastgesteld, dus zichtbaar geblokkeerd in plaats van gevuld.' },
 
   // --- Financieel ---
   { id: 'capexOpex', title: 'CAPEX & OPEX', labelKey: 'results.chart.capexOpex', mode: 'economic',
@@ -129,7 +146,8 @@ export const CHARTS: readonly ChartDef[] = [
  * 6-slot rule is visible in the running app instead of merely asserted.
  */
 export const CHART_SELECTION: Readonly<Record<ResultsMode, readonly string[]>> = {
-  energy: ['profielen', 'aansluitingen', 'netbelasting', 'sankey', 'batteries', 'balans', 'apparaten', 'gto'],
+  energy: ['profielen', 'aansluitingen', 'netbelasting', 'sankey', 'batteries', 'balans', 'apparaten', 'gto',
+    'gelijktijdigheid', 'gespreksleidraad', 'gespreksleidraadBedrijven'],
   economic: ['capexOpex', 'connectionCosts', 'energyCosts', 'totalCosts'],
   sustainability: ['co2'],
 } as const
@@ -150,14 +168,12 @@ export function chartById(id: string): ChartDef | undefined {
  *  3. never more than MAX_CHART_SLOTS; surplus charts are dropped from the tail with a trace.
  */
 const loadedCache = new Map<ResultsMode, readonly ChartDef[]>()
+const overflowCache = new Map<ResultsMode, readonly ChartDef[]>()
 const MODE_TRACE_NAME: Readonly<Record<ResultsMode, string>> = {
   energy: 'Energy', economic: 'Economic', sustainability: 'Sustainability',
 }
 
-export function loadedCharts(mode: ResultsMode): readonly ChartDef[] {
-  // Memoised: the selection is static, and the original runs this once at init — so its traces appear once too.
-  const cached = loadedCache.get(mode)
-  if (cached) return cached
+function build(mode: ResultsMode): void {
   const out: ChartDef[] = []
   for (const id of CHART_SELECTION[mode] ?? []) {
     const def = byId.get(id)
@@ -182,16 +198,36 @@ export function loadedCharts(mode: ResultsMode): readonly ChartDef[] {
       if (p) out.unshift(p)
     }
   }
-  while (out.length > MAX_CHART_SLOTS) {
-    const dropped = out[MAX_CHART_SLOTS]
-    console.info(
-      `More than ${MAX_CHART_SLOTS} ${MODE_TRACE_NAME[mode]} charts have been selected, this is not possible. ` +
-        `ChartType: ${dropped.chartType ?? dropped.id} has been removed.`,
-    )
-    out.splice(MAX_CHART_SLOTS, 1)
-  }
+  // G5-F1 — the 6-slot rule, kept, but no longer a SILENT drop. The original throws away everything past slot 6
+  // with only a trace; this frontend used to reproduce that with a console.info, which meant `apparaten` and
+  // `gto` were selected, invisible, and nobody could tell from the screen. The rule still decides what goes in
+  // the header's six physical buttons — that is faithful and stays — but what falls out is now RETURNED as the
+  // overflow list, and the panel renders it in a second, clearly-labelled row. Deviation, stated on screen:
+  // the original would leave those charts unreachable.
+  const overflow = out.length > MAX_CHART_SLOTS ? out.splice(MAX_CHART_SLOTS) : []
   loadedCache.set(mode, out)
-  return out
+  overflowCache.set(mode, overflow)
+}
+
+/** The charts in the mode's six header buttons — the original's own selection, unchanged. */
+export function loadedCharts(mode: ResultsMode): readonly ChartDef[] {
+  // Memoised: the selection is static, and the original runs this once at init.
+  if (!loadedCache.has(mode)) build(mode)
+  return loadedCache.get(mode) ?? []
+}
+
+/**
+ * G5-F1 — the charts the 6-slot rule pushed out of the header. Empty for a mode that fits. The panel shows
+ * them in a labelled second row, so "the original drops these" is visible instead of console-only.
+ */
+export function overflowCharts(mode: ResultsMode): readonly ChartDef[] {
+  if (!overflowCache.has(mode)) build(mode)
+  return overflowCache.get(mode) ?? []
+}
+
+/** Every chart of a mode that the user can actually reach: the six slots plus the overflow row. */
+export function reachableCharts(mode: ResultsMode): readonly ChartDef[] {
+  return [...loadedCharts(mode), ...overflowCharts(mode)]
 }
 
 /**
@@ -203,7 +239,21 @@ export function activeModes(): readonly ModeDef[] {
   return MODES.filter((m) => m.id === 'energy' || loadedCharts(m.id).length > 0)
 }
 
-/** How many charts of a mode already have engine data (for the honest counter next to the mode button). */
-export function availableCount(mode: ResultsMode): number {
-  return loadedCharts(mode).reduce((n, c) => (c.available ? n + 1 : n), 0)
+/**
+ * How many charts of a mode already have engine data, out of how many the user can reach. Rendered next to the
+ * mode button (G5-F1) — it used to be exported and imported nowhere, which is how three unreachable charts and
+ * one silently-dropped one could sit in the registry unnoticed.
+ */
+export function availableCount(mode: ResultsMode): { available: number; total: number } {
+  const all = reachableCharts(mode)
+  return { available: all.filter((c) => c.available).length, total: all.length }
+}
+
+/** The whole registry's honesty line, for the proof note: how many chart rows carry engine data. */
+export function chartCoverage(): { total: number; available: number; blocked: readonly string[] } {
+  return {
+    total: CHARTS.length,
+    available: CHARTS.filter((c) => c.available).length,
+    blocked: CHARTS.filter((c) => !c.available).map((c) => c.id),
+  }
 }

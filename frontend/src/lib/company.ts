@@ -26,6 +26,29 @@ export interface CompanyControl {
   readonly step?: number
   readonly value?: number | null
   readonly options?: readonly string[]
+  // ── G5-B3/B4/B5: a control can be live AND still refuse one of its options ─────────────────────────────────
+  /** Option indices this control cannot apply, even though the control itself is wired. */
+  readonly disabledOptions?: readonly number[]
+  /** Why those options are refused — rendered next to them, never colour-only. */
+  readonly optionReason?: string
+  /** G5-B4: whether a vehicle slider's range came from the project's scenario record or from the live fleet. */
+  readonly boundsSource?: string
+  /** G5-B3: does this connection have a per-company scenario record at all? */
+  readonly scenarioTracked?: boolean
+  /** G5-B5: which vehicle class an "open the configurator" button belongs to. */
+  readonly vehicleType?: string
+  /** G5-B5: how many vehicles of that class the connection owns. */
+  readonly vehicleCount?: number
+  /** G5-B5: the stored week grid for that class, or null when none was configured. */
+  readonly stored?: StoredTripConfig | null
+}
+
+/** G5-B5 — one saved trip configuration, as the server hands it back. */
+export interface StoredTripConfig {
+  readonly matrix: readonly (readonly boolean[])[]
+  readonly weeklyTravelDistance_km: number
+  readonly dailyDistinctionEnabled: boolean
+  readonly activeDays: readonly string[]
 }
 
 export interface CompanyGroup {

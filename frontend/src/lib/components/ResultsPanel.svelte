@@ -18,17 +18,20 @@
   import CustomButton from './CustomButton.svelte'
   import { CHART_INFO } from '../chartInfo.js'
   import { rovingTabs } from '../tablist.js'
-  import { t } from '../i18n/labels'
+  import { t, tf } from '../i18n/labels'
   import { yearBalanceOption, weekOption, sankeyOption, netLoadOption,
     batterySocOption, batteryWeekLoadOption, batteryCapacityText,
     co2MonthlyOption, co2PieOption, co2TotalKg, EC_NAME, ASSET_NAME,
     energyCostsOption, energyCostsTotals, capexOpexKpis, connectionCostsOption, totalCostsOption,
     monthlyBalanceOption, monthlyBalanceBuckets, assetFlowsOption, hasAssetFlows,
+    gtoOption, gelijktijdigheidOption, gtoSaving,
     type SankeyData, type NetLoadData, type NetLoadMode, type WeekSlice,
-    type BatteriesData, type BatteryMode, type Co2Data, type CostsData, type AssetFlow } from '../charts.js'
+    type BatteriesData, type BatteryMode, type Co2Data, type CostsData, type AssetFlow,
+    type GtoData, type GelijktijdigheidData } from '../charts.js'
   import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../format.js'
   import { getScope } from '../api.js'
-  import { MAX_CHART_SLOTS, activeModes, loadedCharts, type ResultsMode, type ChartDef } from '../results'
+  import { MAX_CHART_SLOTS, activeModes, loadedCharts, overflowCharts, availableCount,
+    type ResultsMode, type ChartDef } from '../results'
 
   interface TimeParams { steps: number; timeStep_h: number; runEndTime_h: number }
   interface GridRow { id?: string; scope?: string; [k: string]: unknown }
@@ -44,6 +47,8 @@
     co2?: Co2Data
     costs?: CostsData
     assetFlows?: AssetFlow[]
+    gto?: GtoData
+    gelijktijdigheid?: GelijktijdigheidData
     gridConnections: GridRow[]
     timeParameters: TimeParams
     engineVersion?: string
@@ -81,7 +86,13 @@
   let mode = $state<ResultsMode>('energy')
   let slot = $state(0)
   const slots = $derived<readonly ChartDef[]>(loadedCharts(mode))
-  const chart = $derived<ChartDef | null>(slots[Math.min(slot, slots.length - 1)] ?? null)
+  // G5-F1: the charts the original's 6-slot rule pushes out of the header. They used to be dropped with a
+  // console message only; now they are a second, labelled row, so no chart is unreachable and the rule is
+  // visible instead of asserted.
+  const overflow = $derived<readonly ChartDef[]>(overflowCharts(mode))
+  const reachable = $derived<readonly ChartDef[]>([...slots, ...overflow])
+  const coverage = $derived(availableCount(mode))
+  const chart = $derived<ChartDef | null>(reachable[Math.min(slot, reachable.length - 1)] ?? null)
   function selectMode(next: ResultsMode): void {
     mode = next
     slot = 0 // f_selectResultsUIMode ends with f_selectChart(0)
@@ -317,6 +328,10 @@
           {/snippet}
         </CustomButton>
       {/each}
+      <!-- G5-F1: the honest counter. availableCount() existed but was imported nowhere, which is precisely how
+           unreachable and data-less charts could sit in the registry unnoticed. -->
+      <span class="self-center text-xs text-faint" data-testid="mode-coverage"
+            >{tf('results.mode.availableCount', { n: coverage.available, total: coverage.total })}</span>
     </div>
 
     <!-- The fixed pool of 6 chart-slot buttons: re-labelled per mode, hidden when the mode loads fewer. -->
@@ -335,6 +350,27 @@
           onclick={() => (slot = i)} />
       {/each}
     </div>
+
+    <!-- G5-F1: the overflow row. The original keeps exactly six buttons per mode and silently drops the rest;
+         this frontend keeps the six and shows what fell out, labelled, so nothing is unreachable. -->
+    {#if overflow.length > 0}
+      <div class="mt-3 border-t border-dashed border-border pt-2">
+        <p class="text-xs font-semibold text-muted" data-testid="overflow-title">{t('results.overflow.title')}</p>
+        <p class="mt-0.5 text-xs text-faint">{t('results.overflow.note')}</p>
+        <div class="mt-1.5 flex flex-wrap gap-1.5" role="tablist" aria-label={t('results.overflow.title')} use:rovingTabs>
+          {#each overflow as c, j (c.id)}
+            <CustomButton
+              role="tab"
+              id={`chart-slot-${MAX_CHART_SLOTS + j}`}
+              controls="results-tabpanel"
+              label={t(c.labelKey) + (c.available ? '' : ' \u25CB')}
+              title={c.available ? c.title : `${c.title} — ${t('results.blocked.title')}`}
+              selected={slot === MAX_CHART_SLOTS + j}
+              onclick={() => (slot = MAX_CHART_SLOTS + j)} />
+          {/each}
+        </div>
+      </div>
+    {/if}
   </div>
 
   <!-- KPI tiles stay: an always-on strip (the remake turned KPISummary into a tile dashboard with no mode) -->
@@ -670,6 +706,37 @@
               <KpiCard label="CAPEX & OPEX" value={fmtEur(co.combined_eurpyr)} unit="/jaar" context={`${fmtEur(co.combinedTotal_eur)} over de levensduur`} />
             </div>
           {/if}
+        {:else if chart.id === 'gto'}
+          <!-- G5-F1 / ChartGTO f_setGTOBarChart_noOriginalRapidRun (r.163-216), model scope: het gebied als
+               ÉÉN groep. hasOriginalRun is getrouw false — er is geen baseline-run op modelniveau, en dat is
+               precies het geval dat deze grafiek tekent. -->
+          {#if !data.gto}
+            <p class="p-4 text-sm text-muted">Geen GTO-blok in deze payload (oudere engine-snapshot).</p>
+          {:else}
+            {@const sv = gtoSaving(data.gto)}
+            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={busy}>
+              <KpiCard label="GTO afname" value={fmt1f(data.gto.gtoDelivery_kW)} unit="kW"
+                       context="groepsopgave uit de duurkromme" />
+              <KpiCard label="Som losse pieken" value={fmt1f(data.gto.peakIndividualDelivery_kW)} unit="kW"
+                       context={`${data.gto.memberCount ?? 0} aansluitingen`} />
+              <KpiCard label="Gelijktijdige piek" value={fmt1f(data.gto.peakCollectiveDelivery_kW)} unit="kW" />
+              <KpiCard label="Winst door gelijktijdigheid" value={fmt1f(sv.kW)} unit="kW"
+                       context={`${fmt1f(sv.pct)} % minder dan de som van de losse pieken`} good={sv.kW > 0} />
+            </div>
+            <ChartPanel build={() => gtoOption(data.gto)} height={H.main} label="GTO" />
+          {/if}
+        {:else if chart.id === 'gelijktijdigheid'}
+          <!-- G5-F1 / ChartGelijktijdigheid f_setElectricityBalanceChartYear (r.487-542). -->
+          {#if !data.gelijktijdigheid}
+            <p class="p-4 text-sm text-muted">Geen gelijktijdigheid-blok in deze payload (oudere engine-snapshot).</p>
+          {:else}
+            <ChartPanel build={() => gelijktijdigheidOption(data.gelijktijdigheid)} height={H.main} label="gelijktijdigheid" />
+            <p class="mt-1 text-xs text-faint">
+              Klantlevering is hier getrouw 0: de engine vult die teller alleen in het live-stappad, nooit in de
+              jaarloop (EnergyCoop.java:793). Dat is bewaard gedrag van de bron, geen ontbrekende meting.
+              {#if data.gelijktijdigheid.batteryPresent}Er is een batterij actief in dit scenario.{/if}
+            </p>
+          {/if}
         {:else if chart.id === 'connectionCosts' || chart.id === 'totalCosts'}
           {#if data.costs?.tariffsAvailable !== true}
             <!-- Faithful WW/LIANDER-gedrag: geen tariefblad voor deze netbeheerder -> chart niet ondersteund
@@ -732,10 +799,10 @@
       </Panel>
     {:else}
       <!-- gr_chartBlocker analogue: the chart exists in the organization, data volgt uit de engine -->
-      <div class="lux-panel flex items-start gap-3 border-dashed p-4 opacity-90">
+      <div class="lux-panel flex items-start gap-3 border-dashed p-4 opacity-90" data-testid="chart-blocked">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" aria-hidden="true" class="mt-0.5 shrink-0"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 3 4-5"/></svg>
         <div>
-          <div class="font-heading text-sm font-semibold">{chart.title}</div>
+          <div class="font-heading text-sm font-semibold">{chart.title} — {t('results.blocked.title')}</div>
           <p class="mt-1 text-xs text-muted">{chart.note}</p>
           <p class="mt-1 text-xs text-faint">{t('results.chart.sourcePrefix')}{chart.source} · {t('results.chart.noEngineData')}</p>
         </div>

@@ -429,6 +429,95 @@ export const LABELS = {
   // Coverage-strook: wat wel en niet werkt, op het scherm zelf
   'ehub.coverage': { nl: '{live} van {total} bedieningen live · {blocked} uitgeschakeld met reden', en: '' },
   'ehub.blocked.header': { nl: 'Nog niet beschikbaar', en: '' },
+  // ══════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // G5 ADDITIVE TAIL — rows added by the "GUI proven complete" units (B1/F1/F2/F3/F5).
+  //
+  // Why they sit in one block at the END and nothing above this line was touched: PR #42 (the bilingual pass)
+  // rewrites the `en` column of every existing row. Appending here gives that PR a nil conflict surface — a
+  // merge either way is a pure append. When #42 has landed these are ordinary rows and this banner can go.
+  // The `en` column is left empty on purpose, exactly like every row above: #42's own pass fills it.
+  // ══════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+  // --- Chart honesty layer (F1) ------------------------------------------------------------------------------
+  /** lux2 — the counter next to a mode button: how many of its charts have engine data */
+  'results.mode.availableCount': { nl: '{n} van {total} met data', en: '' },
+  /** lux2 — heading of the overflow row: charts that do not fit the original's six header buttons */
+  'results.overflow.title': { nl: 'Past niet in de zes knoppen van het origineel', en: '' },
+  /** lux2 — why the overflow row exists, stated on screen instead of dropped into the console */
+  'results.overflow.note': {
+    nl: 'Het origineel heeft precies zes grafiekknoppen per soort en laat alles daarboven vallen. Die zes '
+      + 'staan hierboven; wat er niet in past staat hier, zodat geen enkele grafiek onbereikbaar is.',
+    en: '',
+  },
+  /** lux2 — the blocked-chart card's heading (the gr_chartBlocker analogue, now reachable) */
+  'results.blocked.title': { nl: 'Deze grafiek heeft nog geen data', en: '' },
+  /** remake — map_chartTypeToName, the companies variant of the gespreksleidraad */
+  'results.chart.gespreksleidraadBedrijven': { nl: 'Leidraad bedrijven', en: '' },
+
+  // --- Map overlays that went live (F2) -----------------------------------------------------------------------
+  'map.overlay.energyLabel.legend': { nl: 'Energielabel', en: '' },
+  'map.overlay.parkingType.legend': { nl: 'Parkeertype', en: '' },
+  'map.overlay.parkingType.own': { nl: 'eigen oprit', en: '' },
+  'map.overlay.parkingType.public': { nl: 'openbaar parkeren', en: '' },
+  'map.overlay.parkingType.unknown': { nl: 'geen woning / onbekend', en: '' },
+  'map.overlay.custom.legend': { nl: 'Bouwjaar (voorbeeldvulling)', en: '' },
+  /** lux2 — the DEMO-DATA badge text (decision A1). Text, never colour alone. */
+  'badge.demoData': { nl: 'DEMO DATA', en: '' },
+  /** lux2 — what the badge means, shown as its tooltip/aside */
+  'badge.demoData.explain': {
+    nl: 'Deze weergave staat niet op echte engine-uitvoer maar op een gedeclareerde voorbeeldvulling. '
+      + 'Waar de cijfers vandaan komen staat in de legenda.',
+    en: '',
+  },
+
+  // --- Selection filters that went live (F3) -----------------------------------------------------------------
+  'filter.neighbourhood.pick': { nl: 'Kies een buurt', en: '' },
+  'filter.neighbourhood.membership': { nl: 'Grens uit het projectbestand; toewijzing per coördinaat.', en: '' },
+
+  // --- Reasons that stopped being true (B1 landed the fields) --------------------------------------------------
+  // The rows these REPLACE are still above, untouched, because labels.ts is PR #42's ground: editing them would
+  // create a conflict for a merge that has to be clean. The overlay/filter registries point at the keys below;
+  // the old rows go when #42 has landed. Rule 3 of the plan says a stale reason on screen is a bug — these six
+  // said "the backend does not serve this field" about fields the backend now serves.
+  'map.overlay.energyLabel.note2': {
+    nl: 'Energielabel per pand, uit p_energyLabel (A t/m G) — het veld dat de loader uit het projectbestand '
+      + 'vult. Panden zonder label krijgen hun eigen klasse "onbekend", nooit die van een gelabeld pand.',
+    en: '',
+  },
+  'map.overlay.parkingType.note2': {
+    nl: 'Eigen oprit of openbaar parkeren, uit p_eigenOprit per woning — hetzelfde veld waar de laadslider voor '
+      + 'privé-parkeren al op draait. Alles wat geen woning is, krijgt de derde, zichtbare klasse.',
+    en: '',
+  },
+  'map.overlay.custom.note2': {
+    nl: 'Lege haak voor projectspecifieke kleuring ("OVERSCHRIJF DIT VELD" in de bron). Hier gevuld met het '
+      + 'bouwjaar uit de gebouwgegevens van dit project, als voorbeeld van wat een project erin kan zetten — '
+      + 'daarom draagt hij het label DEMO DATA.',
+    en: '',
+  },
+  'filter.option.detailed.note2': {
+    nl: 'Aansluitingen waarvan de eigenaar enquêtegegevens heeft ingevuld (p_owner.p_detailedCompany).',
+    en: '',
+  },
+  'filter.option.nonDetailed.note2': {
+    nl: 'De keerzijde: alles waarvan de eigenaar géén enquêtegegevens heeft, of geen eigenaarsrecord.',
+    en: '',
+  },
+  'filter.option.hasTransport.note2': {
+    nl: 'Aansluitingen die minstens één voertuig bezitten (c_vehicleAssets), geteld door de engine zelf.',
+    en: '',
+  },
+  'filter.option.hasEv.note2': {
+    nl: 'Aansluitingen met minstens één elektrisch voertuig (c_electricVehicles). Let op: de bron telt hier '
+      + 'alleen echte EV-assets, dus een EV die in een kwartierprofiel is verwerkt telt niet mee — een bekende '
+      + 'eigenschap van het origineel, bewust overgenomen.',
+    en: '',
+  },
+  'filter.option.neighbourhood.note2': {
+    nl: 'De buurten uit het projectbestand zelf. Welke aansluiting in welke buurt valt, wordt op coördinaat '
+      + 'bepaald: AnyLogic gebruikt daar zijn eigen GIS-laag voor, die er zonder AnyLogic niet is.',
+    en: '',
+  },
 } as const satisfies Record<string, LabelRow>
 
 export type LabelKey = keyof typeof LABELS

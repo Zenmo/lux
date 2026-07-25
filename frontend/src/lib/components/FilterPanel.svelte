@@ -19,7 +19,8 @@
   import { activeKey, filterDef } from '../filters'
 
   let { menu = [] as readonly FilterMenuRow[], active = [] as readonly ActiveFilter[],
-    pickers, manualMode = false, selectionIds = [] as readonly string[],
+    pickers, manualMode = false, selectionIds = [] as readonly string[], regions = [] as readonly any[],
+    ontoggleregion = undefined as ((id: string) => void) | undefined,
     typeCensus = [] as readonly (readonly [string, number])[], total = 0,
     errorText = null as string | null, promptText = null as string | null,
     onpick, onremove, onclearall, ontogglemanual, onclearmanual, onthreshold, onclose, onpickgc }: {
@@ -28,6 +29,9 @@
     active?: readonly ActiveFilter[]
     /** `c_filterSelectedGridLoops` + the two manual collections */
     pickers: PickerState
+    /** G5-F3: `/geo.regions[]` — de buurtgrenzen uit het projectbestand */
+    regions?: readonly any[]
+    ontoggleregion?: (id: string) => void
     /** `b_inManualFilterSelectionMode` */
     manualMode?: boolean
     /** `c_selectedGridConnections` */
@@ -118,6 +122,25 @@
       </optgroup>
     {/if}
   </select>
+
+  <!-- G5-F3: de buurtkiezer. SELECTED_NEIGHBORHOOD is een INTERACTIEVE filter: zonder keuze filtert hij niet,
+       hij vraagt om een klik (f_applyFilter r.1003-1043). De grenzen komen uit het projectbestand zelf
+       (/geo.regions[]); welke aansluiting in welke buurt valt wordt op coördinaat bepaald — dat staat er ook bij,
+       want AnyLogic gebruikt daar zijn eigen GIS-runtime voor die headless niet bestaat. -->
+  {#if regions.length && active.some((a) => a.id === 'SELECTED_NEIGHBORHOOD')}
+    <p class="fp__sub">{t('filter.neighbourhood.pick')}</p>
+    <div class="fp__row fp__row--wrap" data-testid="filter-region-picker">
+      {#each regions as r (r.id)}
+        <button type="button" class="fp__btn" class:fp__btn--on={(pickers.regions ?? []).includes(String(r.id))}
+                data-testid="filter-region" data-region={r.id}
+                aria-pressed={(pickers.regions ?? []).includes(String(r.id))}
+                onclick={() => ontoggleregion?.(String(r.id))}>
+          {r.name || r.id} ({r.connectionCount})
+        </button>
+      {/each}
+    </div>
+    <p class="fp__hint">{t('filter.neighbourhood.membership')}</p>
+  {/if}
 
   <!-- button_manualFilterSelection + button_removeManualSelection (§2.1 rows 14-15). -->
   <div class="fp__row">
@@ -261,6 +284,7 @@
   .fp__combo:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 1px; }
 
   .fp__row { display: flex; gap: 4px; }
+  .fp__row--wrap { flex-wrap: wrap; }
   .fp__btn {
     flex: 1; padding: 5px 8px;
     border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);

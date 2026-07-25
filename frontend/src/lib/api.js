@@ -75,12 +75,21 @@ export function getCompany(dataset, id) {
  * and return the normal results payload PLUS `company` (the refreshed catalogue) and `appliedCompanyValues`
  * (the ids that were actually applied). Values whose control is blocked-honest are ignored by the server, so
  * this cannot reach unported physics. `values` is `{ controlId: number }`.
+ *
+ * @param {string} dataset
+ * @param {string} id
+ * @param {Record<string, number>} values
+ * @param {Record<string, unknown> | null} [tripConfig] G5-B5 — the trip configurator's own write
  */
-export function postCompany(dataset, id, values) {
+export function postCompany(dataset, id, values, tripConfig = null) {
+  const body = { id, values }
+  // G5-B5: the trip configurator's write. `values` is Number-only by contract, so a 7x24 boolean grid could
+  // never have travelled through it; `tripConfig` is its own additive key next to it.
+  if (tripConfig) body.tripConfig = tripConfig
   return json(`${API_BASE}/company?dataset=${encodeURIComponent(dataset)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id, values }),
+    body: JSON.stringify(body),
   })
 }
 
