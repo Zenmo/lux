@@ -8,8 +8,6 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 
 import java.util.*;
 
-import org.apache.commons.lang3.tuple.Triple;
-
 /**
  * J_AVGC_data
  *

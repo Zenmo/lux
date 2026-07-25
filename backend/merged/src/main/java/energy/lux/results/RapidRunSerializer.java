@@ -2,7 +2,6 @@ package energy.lux.results;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import energy.lux.model.*;
-import energy.lux.model.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;

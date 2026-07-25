@@ -11,7 +11,6 @@ import energy.lux.loader.HeadlessLoader;
 import energy.lux.loader.LoaderRandom;
 import energy.lux.loader.ProjectConfig;
 import energy.lux.model.*;
-import energy.lux.model.*;
 import energy.lux.util.RepoRoot;
 
 import java.nio.file.Files;

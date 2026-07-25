@@ -7,9 +7,6 @@ import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
 
-import org.apache.commons.lang3.tuple.Triple;
-import com.fasterxml.jackson.databind.JsonNode;
-
 public class EnergySupplier extends Actor {
 
   public EnergyModel energyModel;

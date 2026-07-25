@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.anylogic.engine.Utilities;
-import energy.lux.model.*;
 
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;

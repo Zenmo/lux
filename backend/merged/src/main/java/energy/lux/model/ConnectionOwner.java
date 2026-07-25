@@ -8,9 +8,6 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 
 import java.util.*;
 
-import org.apache.commons.lang3.tuple.Triple;
-import com.fasterxml.jackson.databind.JsonNode;
-
 public class ConnectionOwner extends Actor {
 
   public EnergyModel energyModel;

@@ -6,8 +6,6 @@ import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 
-import org.apache.commons.lang3.tuple.Triple;
-
 /** J_EAConversionPetroleumFuelVehicle */
 public class J_EAFuelVehicle extends J_EAFixed implements I_Vehicle {
 

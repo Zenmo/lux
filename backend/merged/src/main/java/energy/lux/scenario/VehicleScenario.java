@@ -5,7 +5,6 @@ import energy.lux.model.*;
 import java.util.ArrayList;
 
 import com.anylogic.engine.Utilities;
-import energy.lux.model.*;
 
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static com.anylogic.engine.UtilitiesCollection.findAll;

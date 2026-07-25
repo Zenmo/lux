@@ -9,8 +9,6 @@ import static java.lang.Math.*;
 import java.util.*;
 import java.lang.reflect.*;
 import java.awt.Color;
-import org.apache.commons.lang3.tuple.Triple;
-import com.fasterxml.jackson.databind.JsonNode;
 
 public class GridNode extends Agent {
 
