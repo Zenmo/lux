@@ -1,5 +1,14 @@
-# CI referee for the marathon merge policy (plan v4, 0.3a): compile + unit tests.
-# The anchor/balance job (0.3b) lands as its own PR once the gate tests are ported.
+# CI referee for the marathon merge policy (plan v4, 0.3a + 0.3b).
+#
+# Two jobs, running in parallel:
+#   build       compile + the fast tests - feedback in about a minute.
+#   anchors     the WHOLE test suite, including both projects' anchors and the balance sentinel.
+#               This is the job the merge policy means by "anchors green": it deliberately runs
+#               everything rather than a filtered subset, so a newly added test class cannot fall
+#               through the gap between two filters.
+#
+# The anchors need the survey fixture (spike/fixtures/, committed) and the two demo databases
+# (backend/merged/data/, committed), so a fresh clone is enough - no goldens, the harness self-diffs.
 name: ci
 on:
   push:
@@ -7,7 +16,8 @@ on:
   pull_request:
 
 jobs:
-  build-and-test:
+  build:
+    name: compile + fast tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,6 +25,40 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Compile and test (:merged)
+      - name: Compile (:merged, main + test)
         working-directory: backend
-        run: ./gradlew :merged:compileJava :merged:test --no-daemon
+        run: ./gradlew :merged:compileJava :merged:compileTestJava --no-daemon
+      - name: Fast tests (no dataset load)
+        working-directory: backend
+        run: >
+          ./gradlew :merged:test --no-daemon
+          --tests 'energy.lux.spike.*'
+          --tests 'energy.lux.catalog.*'
+
+  anchors:
+    name: anchors (BUSINESSPARK + WOONWIJK, bit-exact + balance)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Show what the anchors are pinned to
+        run: |
+          echo "BUSINESSPARK  consumed 47786.55129723124  produced 37983.879497671085"
+          echo "WOONWIJK      consumed 16923.768896245    produced 4797.0246915259695"
+          echo "balance closure tolerance 1e-9 MWh; fixture sha256:"
+          sha256sum spike/fixtures/survey_fixture_businesspark.json
+      - name: Full suite (:merged:test) - anchors, balance sentinel, ingest counts
+        working-directory: backend
+        run: ./gradlew :merged:test --no-daemon
+      - name: Upload the test report when the gate is red
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: merged-test-report
+          path: |
+            backend/merged/build/reports/tests/test
+            backend/merged/build/test-results/test
+          retention-days: 7

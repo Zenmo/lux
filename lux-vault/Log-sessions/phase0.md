@@ -213,3 +213,35 @@ ok   provenance: one changed token                 expected DIFFERENT       got 
 ```
 
 Also checked by hand against real files: `Class.J_EAProfile.java` vs its lux2 twin passes provenance; the same twin with one `double` changed to `float` fails both modes (`token 99` / `token 13`); the same twin with two comments added and one removed passes gate.
+
+---
+
+## Unit 4 — anchor CI job (plan 0.3b)
+
+`.github/workflows/ci.yml` splits into two jobs that run in parallel on every PR and on pushes to `main`:
+
+| job | name shown on the PR | what it runs |
+|---|---|---|
+| `build` | compile + fast tests | `:merged:compileJava :merged:compileTestJava` + the dataset-free tests (`energy.lux.spike.*`, `energy.lux.catalog.*`) — 7 tests, feedback in about a minute |
+| `anchors` | anchors (BUSINESSPARK + WOONWIJK, bit-exact + balance) | the **whole** `:merged:test` suite |
+
+The anchors job deliberately runs the full suite rather than a filtered subset: two complementary filters would leave a gap a newly added test class could fall through. It first echoes what the anchors are pinned to and the fixture's sha256, so the log says what it is measuring against before it measures, and it uploads the HTML/XML test report as an artifact when it goes red.
+
+No goldens are needed — the harness self-diffs, and the fixture (`spike/fixtures/`, committed in unit 1) plus the two demo databases are all in the repo, so a fresh clone is enough.
+
+**Anchors already reproduced on `ubuntu-latest` / JDK 25 in unit 1's own CI run** — bit-identical to the Windows numbers, which is a stronger result than the plan asked for:
+
+```
+=== ANCHORS BUSINESSPARK (Huidige situatie) — 19.5 s ===
+gridConnections = 225   energyAssets = 1491
+consumed_MWh    = 47786.55129723124
+produced_MWh    = 37983.879497671085
+balance closure = -7.2760e-11 MWh (tol 1e-09)
+=== ANCHORS WOONWIJK (Huidige situatie) — 83.3 s ===
+gridConnections = 719   energyAssets = 4429
+consumed_MWh    = 16923.768896245
+produced_MWh    = 4797.0246915259695
+balance closure = 1.4552e-11 MWh (tol 1e-09)
+```
+
+CI wall clock for the old single job: 3 m 41 s – 3 m 52 s across three runs (PRs 15, 16, 18).
