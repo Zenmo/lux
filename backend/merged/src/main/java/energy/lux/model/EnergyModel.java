@@ -88,6 +88,7 @@ public class EnergyModel extends Agent {
         // PHASE2: default 0.25 (AnyLogic param default) so the field initializer acc_totalDLRfactor_f =
         // new ZeroAccumulator(true, p_timeStep_h, 8760) does not throw on resolution 0.0. DLR is dead code
         // (commented out); the run uses p_timeParameters.getTimeStep_h(), not this field.
+    // Fraction of yearly demand in MWh per hour, multiplied by demand in MWh per year = MW for that hour
     public J_ProfilePointer pp_windProduction_fr;
     public int v_timeStepsElapsed = 0
         ;
@@ -148,6 +149,7 @@ public class EnergyModel extends Agent {
         ;
     public ZeroAccumulator acc_totalDLRfactor_f = new ZeroAccumulator(true, p_timeStep_h, 8760);
         ;
+    // Fraction of yearly demand in MWh per hour, multiplied by demand in MWh per year = MW for that hour
     public J_ProfilePointer pp_PVProduction35DegSouth_fr;
     public J_ProfileForecaster pf_windProduction_fr;
     public J_ProfileForecaster pf_PVProduction35DegSouth_fr;
@@ -174,7 +176,11 @@ public class EnergyModel extends Agent {
         ;
     public J_ConnectionMetaData v_liveConnectionMetaData = new J_ConnectionMetaData(this);
         ;
+    // Fraction of yearly demand in MWh per hour, multiplied by demand in MWh per year = MW for that hour
     public J_ProfilePointer pp_PVProduction15DegEastWest_fr;
+    // Fraction of yearly demand in MWh per hour, multiplied by demand in MWh per year = MW for that hour
+    // PORT NOTE: that AnyLogic description is copied from the production profiles and does not describe
+    // this field - this pointer carries ambient temperature in degC, not a fraction of yearly demand.
     public J_ProfilePointer pp_ambientTemperature_degC;
     public J_ProfileForecaster pf_PVProduction15DegEastWest_fr;
     public J_ProfileForecaster pf_ambientTemperature_degC;
@@ -191,18 +197,42 @@ public class EnergyModel extends Agent {
     public J_ProfileForecaster pf_CO2EmissionFactorElectricityImport_kgpkWh;
     public Map<Integer,List<J_ProfilePointer>> map_nrOfResidentsToDHWprofiles = new HashMap<>()
         ;
+    // Schakelaar om optionele visualisatie-agent te creëren.
+    //
+    // @since: Sprint 6
+    // @author: Jorrit
+    // PORT NOTE: that AnyLogic description is copied from a visualisation-agent switch and does not
+    // describe this field - this boolean turns parallel computation of the connection owners on.
     public boolean b_parallelizeConnectionOwners;
+    // Boolean om paralelle berekening van gridconnections aan te zetten.
+    //
+    // @since: Sprint 6
+    // @author: Gillis
     public boolean b_parallelizeGridConnections;
     public double p_tempForecastTime_h;
     public TextFile p_truckTripsCsv;
     public TextFile p_householdTripsCsv;
     public TextFile p_cookingPatternCsv;
     public J_AVGC_data avgc_data;
+    // Schakelaar om optionele visualisatie-agent te creëren.
+    //
+    // @since: Sprint 6
+    // @author: Jorrit
+    // PORT NOTE: that AnyLogic description is copied from a visualisation-agent switch and does not
+    // describe this field - this boolean enables DLR (dynamic line rating).
     public boolean b_enableDLR;
     public boolean b_isInitialized;
+    // Schakelaar om optionele visualisatie-agent te creëren.
+    //
+    // @since: Sprint 6
+    // @author: Jorrit
+    // PORT NOTE: that AnyLogic description is copied from a visualisation-agent switch and does not
+    // describe this field - this boolean keeps the previous rapid-run result set in memory.
     public boolean b_storePreviousRapidRunData;
     public String p_regionName;
     public boolean b_isDeserialised;
+    // This is an AnyLogic parameter, instead of a variable as the name might suggest, because there should
+    // only be one instance of this class, created at initialisation.
     public J_TimeVariables p_timeVariables;
     public J_TimeParameters p_timeParameters;
     public double p_pvForecastTime_h;
@@ -244,13 +274,22 @@ public class EnergyModel extends Agent {
     public Map<String, List<J_EAFuelVehicle>> c_mappingOfVehiclesPerCharger = new LinkedHashMap<>();
     public ArrayList<J_EAEV> c_EVs = new ArrayList<>();
     public ArrayList<Actor> c_actors = new ArrayList<>();
+    // A subGridConnections are a subset of (children of) of GridConnections that are "part" of another GC
+    // and thus are not counted towards the totals.
     public ArrayList<GridConnection> c_subGridConnections = new ArrayList<>();
     public ArrayList<GridNode> c_gridNodeExecutionList = new ArrayList<>();
     public ArrayList<GridNode> c_gridNodeExecutionListReverse = new ArrayList<>();
+    // A paused GridConnection is removed from the collection c_gridConnections and stored in here. Paused
+    // GridConnections are not operated or counted towards totals.
     public ArrayList<GridConnection> c_pausedGridConnections = new ArrayList<>();
     public ArrayList<J_ProfilePointer> c_profiles = new ArrayList<>();
     public ArrayList<J_ProfileForecaster> c_forecasts = new ArrayList<>();
     public ArrayList<List<J_ChargingSessionData>> c_chargerProfiles = new ArrayList<>();
+    // The keys are triples: ( heatingType, boolean hasBuildingThermalModel, boolean hasHeatBuffer ). These
+    // map to classes (not instances!) that implement the heating interface. The classes are usually
+    // instantiated with the GridConnection as an argument of the constructor.
+    // An example of how to use this mapping to create an instance for a triple t, and GridConnection gc:
+    // I_HeatingManagement x = c_defaultHeatingStrategies.get(t).getDeclaredConstructor(GridConnection.class, OL_GridConnectionHeatingType.class).newInstance(gc, heatingType);
     public LinkedHashMap<Triple<OL_GridConnectionHeatingType, Boolean, Boolean>,Class<? extends I_HeatingManagement>> c_defaultHeatingStrategies = new LinkedHashMap<>();
 
 // ---- AdditionalClassCode ----
@@ -1271,7 +1310,8 @@ for (J_EA e : c_energyAssets) {
 		}
 	}
 }
-v_totalDeltaStoredEnergy_MWh = v_batteryStoredEnergyDeltaSinceStart_MWh + deltaThermalEnergySinceStart_MWh; // Positive number means more energy stored at the end of the simulation. (field, not local — see decl above)
+// (field, not local — see decl above)
+v_totalDeltaStoredEnergy_MWh = v_batteryStoredEnergyDeltaSinceStart_MWh + deltaThermalEnergySinceStart_MWh; // Positive number means more energy stored at the end of the simulation.
 
 //Total selfconsumption, selfsufficiency
 v_totalEnergySelfConsumed_MWh = v_totalEnergyConsumed_MWh - (v_totalEnergyImport_MWh + max(0,-v_totalDeltaStoredEnergy_MWh)); // Putting positive delta-stored energy here assumes this energy was imported as opposed to self-produced. Putting negative delta-stored energy here assumes this energy was self-consumed, as opposed to exported.
