@@ -68,9 +68,17 @@ public final class SliderCatalog {
     private record GroupDef(String id, String tab, String tabLabel, String groupLabel) {}
 
     private static final List<GroupDef> GROUP_ORDER = List.of(
-            new GroupDef("el_collective", "electricity", "Elektriciteit", "Collectief"),
-            new GroupDef("el_companies",  "electricity", "Elektriciteit", "Bedrijven"),
+            // Elektriciteit — volgorde = de ADD-ORDER van f_initializeElectricityPages
+            // (tabElectricity/Code/Functions.java, ALCODESTART::1777985169528): households -> companies -> collective,
+            // waarbij households/companies alleen worden toegevoegd als het project ze heeft (presence-gating doet dat
+            // hier al) en collective ALTIJD als laatste pagina komt. Stond hier tot 25 jul omgekeerd (collective eerst),
+            // wat afweek van zowel de remake als van de warmte- en mobiliteitstabs hieronder, die wel households-eerst
+            // staan. PUUR VOLGORDE VAN WEERGAVE: GROUP_ORDER wordt alleen in toMap() gelezen (de JSON-volgorde van de
+            // groepen per tab); applyValues/applyScenario lopen over de sliders-lijst in invoegvolgorde en raken deze
+            // lijst niet aan, dus er verschuift geen enkele berekening.
             new GroupDef("el_households", "electricity", "Elektriciteit", "Huizen"),
+            new GroupDef("el_companies",  "electricity", "Elektriciteit", "Bedrijven"),
+            new GroupDef("el_collective", "electricity", "Elektriciteit", "Collectief"),
             // Warmte-tab (verschijnt gratis zodra een groep gevuld is; leeg -> gedropt door toMap presence-gating).
             new GroupDef("wm_households", "warmte",      "Warmte",        "Woningen"),
             new GroupDef("wm_companies",  "warmte",      "Warmte",        "Bedrijven"),
