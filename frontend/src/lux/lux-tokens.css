@@ -8,15 +8,23 @@
    - .lux-root zonder attribuut = dark (default voor kaart-app).
    ============================================================ */
 
-/* ---- Fonts (pas paden aan naar jullie repo-structuur) ---- */
+/* ---- Fonts — the remake's own pair (plan letter F2, Auke 26 Jul: "these are our fonts").
+       Family names below are the binaries' REAL internal names, read from their name table:
+       HolonBLOCK2CAPS (OTTO/CFF, Regular, v1.006) and HOLONline2 (OTTO/CFF, Regular, v1.006).
+       Provenance, hashes and the v1-vs-v2 comparison: fonts/PROVENANCE.txt.
+       The v1 pair (HolonBLOCK.otf 16,960 B / HOLONline.otf 35,956 B) was retired here; git history keeps it. ---- */
 @font-face {
-  font-family: 'HOLONblock';
-  src: url('fonts/HolonBLOCK.otf') format('opentype');
+  font-family: 'HolonBLOCK2CAPS';
+  src: url('fonts/HolonBLOCK2CAPS.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: 'HOLONline';
-  src: url('fonts/HOLONline.otf') format('opentype');
+  font-family: 'HOLONline2';
+  src: url('fonts/HOLONline2.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
   font-display: swap;
 }
 
@@ -24,10 +32,11 @@
    THEMA-ONAFHANKELIJKE TOKENS
    ============================================================ */
 .lux-root, [data-theme] {
-  /* Typografie */
-  --lux-font-display: 'HOLONblock', 'Mulish', sans-serif;  /* alleen grote titels, 3-5 woorden */
-  --lux-font-heading: 'HOLONline', 'Mulish', sans-serif;   /* sectiekoppen */
-  --lux-font-body: 'Mulish', 'Segoe UI', system-ui, sans-serif; /* alle UI- en bodytekst */
+  /* Typografie — two families only, exactly like the remake. Mulish is GONE (letter F2):
+     the remake has no third font, so body text is HOLONline2 and not a Google fallback. */
+  --lux-font-display: 'HolonBLOCK2CAPS', sans-serif;  /* alleen grote titels, 3-5 woorden */
+  --lux-font-heading: 'HOLONline2', sans-serif;       /* sectiekoppen */
+  --lux-font-body: 'HOLONline2', sans-serif;          /* alle UI- en bodytekst */
   --lux-font-mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', monospace;
 
   --lux-text-xs: 12px;    /* badges, asissen — NOOIT kleiner dan 12px */
@@ -38,8 +47,13 @@
   --lux-text-2xl: 34px;   /* titels (HOLONblock) */
   --lux-text-3xl: 48px;   /* hero (HOLONblock) */
 
-  /* Spacing — 4px-schaal. Geen tussenwaarden verzinnen. */
+  /* Spacing — 4px-schaal. Geen tussenwaarden verzinnen.
+     One legal exception, added by E1 after the E0 audit measured it: 6px is the app's de-facto
+     "tight gap" — `gap-1.5` has 44 uses and three panels write `gap: 6px` by hand. Tailwind's
+     --spacing is pinned to 4px in app.css, so gap-1.5 already computes to exactly 6px: this token
+     names what ships, it does not move anything. Do not add further in-between steps. */
   --lux-space-1: 4px;
+  --lux-space-1_5: 6px;   /* the tight gap — icon-to-label, chip internals, dense panel rows */
   --lux-space-2: 8px;
   --lux-space-3: 12px;
   --lux-space-4: 16px;
@@ -56,6 +70,17 @@
   /* Merkvorm: rechthoek met één afgeronde hoek linksonder (Zenmo-vormtaal).
      Gebruik voor callouts, info-popovers en uitgelichte tekstblokken. */
   --lux-radius-brand: 6px 6px 6px 20px;
+
+  /* Layout — "sits below the app header".
+     The E0 audit found FOUR numbers for this one relationship at 12 sites: 64px (.panel-dock,
+     map read-out), 72px (6 floating chips/cards) and 76px (error card + 3 panels). The header
+     itself measures 57px (py-3 = 12+12, h-8 controls = 32, +1px border). One number from here on:
+     72px = header + 15px of air, the value 6 of the 12 sites already use, so the fewest elements
+     move when E2-E5 rewire. The header is flex-wrap, so on a narrow window it grows and any fixed
+     number is wrong; a follow-up outside E1 should drive --lux-header-h from a ResizeObserver,
+     after which --lux-header-offset keeps working unchanged. */
+  --lux-header-h: 57px;
+  --lux-header-offset: 72px;
 
   /* Z-lagen */
   --lux-z-sticky: 20;
@@ -88,13 +113,21 @@
 
   --lux-text: #f4f3f0;
   --lux-text-muted: #b9b7b0;
-  --lux-text-faint: #8b8983;    /* alleen voor niet-essentiële metadata */
+  /* faint was #8b8983 — measured 4.00:1 on --lux-overlay and 4.34:1 on --lux-surface-2, so it
+     failed WCAG AA (4.5:1) on two of the four dark backgrounds. Raised by E1; measured now:
+     4.84 overlay / 5.25 surface-2 / 5.84 surface / 6.43 bg. Still clearly a step below muted. */
+  --lux-text-faint: #9a988f;    /* alleen voor niet-essentiële metadata */
 
   /* Accent (Lux green, aangepast per thema voor contrast) */
   --lux-accent: #3aacb1;        /* tekst/iconen/links op donkere bg */
   --lux-accent-strong: #6cc5c9; /* hover-tekst */
   --lux-accent-fill: #007e84;   /* knop- en toggle-vulling, witte tekst erop */
   --lux-accent-fill-hover: #0b9298;
+  /* Text/icon colour ON an accent fill. 11 sites wrote #fff/#ffffff by hand (6 components +
+     3 rules in lux-components.css); this is the one place it is decided. Measured 4.86:1 on
+     --lux-accent-fill — AA for normal text. Per theme on purpose: --lux-accent-fill happens to
+     be the same hex in both themes today, but if either ever changes, this moves with it. */
+  --lux-on-accent: #ffffff;
   --lux-accent-subtle: rgba(0, 126, 132, 0.20);  /* selectie-achtergrond */
   --lux-accent-border: rgba(58, 172, 177, 0.45);
 
@@ -133,7 +166,12 @@
 
   --lux-text: #1d1d1b;
   --lux-text-muted: #5d5b55;
-  --lux-text-faint: #8b8983;
+  /* faint was #8b8983 — the app's most-used colour after --lux-text (208 use sites) and it failed
+     WCAG AA on ALL THREE light backgrounds: 3.01 on surface-2, 3.21 on bg, 3.50 on surface.
+     Raised by E1 to the audit's own suggested direction; measured now: 4.80 / 5.11 / 5.57.
+     Headroom on purpose — four panels float at 92-97% opacity over a live map, so the real
+     background is a little worse than the token value. */
+  --lux-text-faint: #6a6862;
 
   --lux-accent: #006b70;
   --lux-accent-strong: #007e84;
@@ -141,8 +179,11 @@
   --lux-accent-fill-hover: #006b70;
   --lux-accent-subtle: rgba(0, 126, 132, 0.10);
   --lux-accent-border: rgba(0, 126, 132, 0.35);
+  --lux-on-accent: #ffffff;     /* zie dark-blok: één plek beslist wit-op-accent (4.86:1) */
 
-  --lux-highlight: #a87c00;     /* Energy yellow als TEKST vraagt donkerder toon */
+  /* highlight was #a87c00 — measured 3.79:1 on --lux-surface, the 6th and last AA failure the E0
+     audit listed. Darkened one step, same hue; measured now: 4.83 surface-2 / 5.14 bg / 5.61 surface. */
+  --lux-highlight: #856200;     /* Energy yellow als TEKST vraagt donkerder toon */
   --lux-highlight-subtle: rgba(252, 194, 0, 0.18);
 
   --lux-success-fg: #1a7f4e;
@@ -178,7 +219,13 @@
 .lux-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
 .lux-scroll::-webkit-scrollbar-thumb { background: var(--lux-border-strong); border-radius: 4px; }
 
-/* Focus — zichtbaar op ELK interactief element, niet weghalen */
+/* Focus — zichtbaar op ELK interactief element, niet weghalen.
+   Verified by E1 against WCAG 1.4.11 (non-text minimum 3:1), --lux-focus vs every background it
+   can land on: DARK #6cc5c9 -> 9.27 bg / 8.42 surface / 7.56 surface-2 / 6.98 overlay;
+   LIGHT #007e84 -> 4.46 bg / 4.86 surface / 4.19 surface-2. Lowest is 4.19:1, so the token-level
+   ring passes everywhere with room to spare and needs no change.
+   What DOES fail is per-component: 13 places replace this ring with `ring-accent/50` (2.22-2.60:1)
+   and 15 remove it with nothing in its place. Those are E2-E5 repairs in their own files, not here. */
 .lux-root :focus-visible, [data-theme] :focus-visible {
   outline: 2px solid var(--lux-focus);
   outline-offset: 2px;

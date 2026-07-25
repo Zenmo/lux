@@ -1,0 +1,39 @@
+F2 font extraction — prepared 26 Jul 2026 for unit E1 of
+"Plan - visual redesign of the five screens".
+
+WHERE THESE CAME FROM
+The three remake AnyLogic repos were cloned read-only and searched:
+  Zenmo/zero_Interface-Loader @ main_UI-remake  HEAD 0bd8ce0d342416ba90f049d18a73296e9928d214
+  Zenmo/zero_results_UI       @ main_UI-remake  HEAD fa9bf68d8ea3091970c43d566a86723be5645f79
+  Zenmo/Demo_Bedrijventerrein @ UI_remake       HEAD 82c901f0cbfeee42a03639b93d53aa748934d12d
+They contain NO font binaries (0 .otf/.ttf/.woff, none inside the 9 bundled
+jars). The AnyLogic model references the families by NAME only, expecting
+them installed on the machine.
+
+The binaries below come from Zenmo's own house-style package:
+  C:\dev\flex-lab\docs\zenmo huisstijl\HOLON lettertypes\
+The same two families are embedded in Zenmo's 2026 corporate PowerPoint
+template (Presentatie Powerpoint 2026.pptx -> p:embeddedFontLst lists
+HolonBLOCK2CAPS, HOLONline2, Muli).
+
+FILES
+  HolonBLOCK2CAPS.otf   23,904 B  sha256 CF4DA8B85060CB16A1278512D9DA9E0167FBE0D14849E4964A34D853E820EADD
+  HOLONline2.otf        43,512 B  sha256 70AC246B7B12B9227508AAFFCBFFCACF17B07B732EC01A51CE99013E3B254DAE
+(the "- backup" files are the untouched originals; the short-named copies
+are byte-identical to them)
+
+Internal family names: HolonBLOCK2CAPS / HOLONline2 (Regular, OTTO/CFF,
+1000 upem, 125 / 144 glyphs, Fontself Maker 3.5.13, version 1.006).
+
+vs WHAT THE APP SHIPS TODAY
+  HolonBLOCK.otf  16,960 B  sha256 2FCDFB7056AD5915F6A0B2ACD7FC33D11FD20C50AF12F5C0CD70A64DAD4E6086
+  HOLONline.otf   35,956 B  sha256 B943ED8882ACE2933388D03B74C1D51A0F809A284CC2BA69FADFFC3BF035AAE2
+DIFFERENT files, not re-versions of the same binary. Character coverage is
+identical (150 / 168 codepoints, zero added, zero removed), so they are
+drop-in replacements; only the outlines changed.
+
+OPEN POINT FOR E1
+The remake XML names the display font "HolonBLOCK2" 68x and
+"HolonBLOCK2CAPS" only 1x. No font file called plain "HolonBLOCK2" exists
+anywhere on this machine. HolonBLOCK2CAPS is the only *2 display font that
+exists, and it is the one Zenmo's own template embeds.
