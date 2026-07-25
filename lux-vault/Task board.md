@@ -15,7 +15,7 @@
 
 ## Waiting on Auke
 
-- All Auke-items live on **[[Auke's board]]** (his kanban cockpit) — this column is only the pointer. Currently gating the marathon there: round 1 of the review (veto-style).
+- All Auke-items live on **[[Auke's board]]** (his kanban cockpit).
 
 ## Done
 

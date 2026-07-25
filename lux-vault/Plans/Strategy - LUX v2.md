@@ -4,10 +4,9 @@
 
 ## What v2 is for
 
-**LUX v2 is the team's shared, AnyLogic-free home for the energy twin.** `lux-refactor` proved the thing could exist: the engine ported verbatim and bug-compatible, parity against golden masters, a first web UI. But it was one person's machine, one person's toolchain (15 PowerShell scripts), one person's speed — and it ruffled feathers. `lux2` is the opposite move: Erik laid a Gradle foundation, the team filed 14 issues, and the code becomes something the whole team can read, run, review and extend. The port made it *work*; v2 makes it *theirs*.
+**LUX v2 is the team's shared, AnyLogic-free home for the LUX energy twin.** `lux-refactor` proved the thing could exist: the engine ported verbatim and bug-compatible, parity against golden masters, a first web UI. But it was one person's machine, one person's toolchain (15 PowerShell scripts), one person's speed — and it ruffled feathers. `lux2` is the opposite move: Erik laid a Gradle foundation, the team filed 14 issues, and the code becomes something the whole team can read, run, review and extend. The port made it *work*; v2 makes it *Zenmo's*.
 
-Success, concretely: the team develops in this repo without AnyLogic, projects become configuration instead of code, and the new UI-remake (the team's own design, issue [#14](https://github.com/Zenmo/lux2/issues/14)) runs in the browser. The measure is team adoption, not lines — the vision doc's 6-month bar: both demos served, ≥1 paid project, team members shipping features and reviews.
-
+Success, concretely: the team develops in this repo without AnyLogic, projects become configuration instead of code, and the new UI-remake (issue [#14](https://github.com/Zenmo/lux2/issues/14)) runs in the browser.
 ## Where we actually stand (measured, 25 July)
 
 **Done and verified:**
@@ -50,10 +49,11 @@ Ate's three-layer model (endorsed in the 23-July architect doc, sketched in issu
 
 ## The people, because they are the strategy
 
-Erik (the only career coder; architecture owner; lost a day to a repo that wouldn't compile — developer experience is trust for him). Ate (knows the model line by line; code owner; feared losing his Java; his remake becomes the template — **frame the port of it as recognition, not replacement**; his wording preferences matter, see issue #9 which he assigned to himself). Luc (conceptually strongest, AI-skeptical — wins on proof, not persuasion). Bas & Kofi (built the remake). Naud (uses Claude-project-style documentation himself — ally for this vault). The lesson written in the process docs after the feather-ruffling: *proof per step, not persuasion; communicate sequencing before a reviewer trips over it; let colleagues own their pieces.* The two-day marathon exists **because** the team swung to support — the deliverable that keeps them there is reviewable, gate-green work on the things they asked for, plus their own UI running in a browser.
+Erik (the only career coder; architecture owner; lost a day to a repo that wouldn't compile). Ate (knows the model line by line; code owner; doesn't want to lose his Java; his remake becomes the template, his wording preferences matter, see issue #9 which he assigned to himself). Luc (conceptually strong, AI-skeptical — wins on proof, not persuasion). Bas & Kofi (built the remake). Naud (uses Claude-project-vault-style documentation himself and is closely working on flex-lab). The two-day marathon exists **because** the team swung to support. Now they need code that is easier to read, comments reinstated, help with recreating the project file, gate-green work so Claude's work kan be trusted, plus their own UI running in a browser without Anylogic.
 
 ## Answers this note gives to open choices
 
-- **B (what is v2 for)** — answered above; tick it if you sign off on this note.
-- **E (what carries from lux-refactor)** — the table above.
-- **C (UI language)** — recommendation lives in [[Auke's review checklist]] Q7.
+- **B (what is v2 for)** — answered above; tick it if you sign off on this note. Auke: ok
+- **E (what carries from lux-refactor)** — the table above. Auke: ok.
+- **C (UI language)** — recommendation lives in [[Auke's review checklist]] Q7. Auke: let's tackle there.
+Auke: so "Answers..." chapter can now be removed.

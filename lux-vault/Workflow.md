@@ -8,16 +8,16 @@ The chat is for talking; Auke reads back here, in Obsidian. Anything that has to
 
 ## The fixed places
 
-| Note | Answers |
-|---|---|
-| [[Start here]] | Where does the *project* stand now? (project cockpit, always current) |
-| [[Auke's board]] | **The only cockpit for what Auke has to do** (kanban, in `Personal (Auke)\`) |
-| [[Task board]] | What still needs doing, what's in progress, what's done? (Claude/project work) |
-| [[Plans]] | Which plans exist, and what is their status? (one note per plan in `Plans\`) |
-| [[Delivered]] | Which output exists and where (full path)? Which version is "the good one"? |
-| [[Log]] | What happened when, and how was it checked? |
-| [[Repo map]] | What lives where in the code, and what talks to what? |
-| [[Decision archive]] | Decision archive — nothing open for Auke lives there. |
+| Note                 | Answers                                                                        |
+| -------------------- | ------------------------------------------------------------------------------ |
+| [[Start here]]       | Where does the *project* stand now? (project cockpit, always current)          |
+| [[Auke's board]]     | **The only cockpit for what Auke has to do** (kanban, in `Personal (Auke)\`)   |
+| [[Task board]]       | What still needs doing, what's in progress, what's done? (Claude/project work) |
+| [[Plans]]            | Which plans exist, and what is their status? (one note per plan in `Plans\`)   |
+| [[Delivered]]        | Which output exists and where (full path)? Which version is "the good one"?    |
+| [[Log]]              | What happened when, and how was it checked?                                    |
+| [[Repo map]]         | What lives where in the code, and what talks to what?                          |
+| [[Decision archive]] | Decision archive — nothing open for Auke lives there.                          |
 
 Answering a choice happens on the active worksheet the board card links to (type after **Answer:**) or just in the chat.
 
