@@ -2,6 +2,14 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 evening — The marathon board updates itself: `tools\board.sh` is the one writer path for the two marathon notes
+
+- **What**: on Auke's instruction, built `C:\dev\lux2\tools\board.sh` — a machine heartbeat for [[LIVE - marathon progress board]] and [[Marathon 25-26 July and week plan]] that cannot get in any other job's way: commits are built by pathspec (`git commit -- <the two notes>`), so another session's staged or dirty files can never ride along; the only contention point is a mkdir lock that board-writers alone take (stale 180 s, waited on ≤20 s); auto commits carry `[skip ci]` (vault-only by construction). Commands: `refresh` (rewrite the marked AUTOBEAT blocks from git/GitHub; every tick re-stamps the notes on disk, but commits only when a fact beyond the clock changed), `land "msg"` (hand edits to either note), `digest` (the instruments a session needs to hand-write prose rows), `watch [s]` (refresh forever).
+- **Measured, each number on its commit**: `land` 2.6 s → commit `a0c3c35`, exactly 2 files; `digest` 4.4 s; `refresh` 6.2 s end to end → commit `db1f3cf`, exactly 2 files, pushed; second refresh on `52c1c05` = disk stamp only, HEAD unchanged; a deliberately held lock made a tick skip cleanly after 20 s (exit 5) instead of hanging.
+- **One real bug found by the tests and fixed**: the board's own heartbeat commit moved `main`, which the next tick read as news — one commit per tick, forever. The substance fingerprint (and the reported "last work landed") now excludes `board:` commits; proven by the disk-only second refresh.
+- **Unverified, said so**: the push-reject → `pull --rebase --autostash` retry and the rebase-conflict abort path never ran in anger (origin never happened to move between commit and push during testing) — code-reviewed only.
+- **Watcher**: started from this session at 300 s. Its honest failure mode is written on the board itself: a machine stamp older than ~15 min means the watcher is off — not that work stopped; restart is `bash tools/board.sh watch 300` from any terminal.
+
 ## 2026-07-25 late — Visual-redesign plan written (Prompt 3 fulfilled in-session, nothing executed)
 
 - **[[Plan - visual redesign of the five screens]] delivered**; Auke's part is card **A-20** (two letters + go, then one closing taste pass — his feedback deliberately concentrated in 2 sittings, ~1–1.5 h HT total). Estimates, marked unverified: **AT 9–14 h ≈ one focused day** of execution across units E0–E8; header/ControlPanel unit parked behind Auke's PR #42.
