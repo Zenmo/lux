@@ -137,7 +137,8 @@ MapLibre with `javascript_tool`.
 | **EHUB is inert on the map** | a further building click in EHUB leaves the member count at 2 — the source's own "no case label" behaviour, here via `dispatchMapClick` returning `'inert'` |
 | reconfigure / exit | `Herconfigureer de energiehub` → `EHUBSELECTION`, members kept (2); `Annuleer configuratie` → `DEFAULT`, phase `IDLE`, members 0, scope cleared |
 | both datasets | woonwijk serves 8 controls, 0 contracts, its own session (a businesspark contract is invisible there); unknown id → `400 {"kind":"input",…}` |
-| console | **0 errors** |
+| **the contract survives a page reload** | re-run on the rebased build against a FRESH dev server and a fresh page: the panel comes up already showing `1133 → 1115`, `800 | 950 | 150` and the `Verwijder alles` chip. Nothing was in browser state — this is the engine answering, which is exactly why the chip is derived from `hasAnyCapacitySharingContract` and not from a session flag |
+| console | **0 errors** (measured on a clean dev server; the HMR errors seen mid-rebase were the half-merged tree and are gone) |
 
 ## Rebase on G4-④, and the four tests that came out of it
 
