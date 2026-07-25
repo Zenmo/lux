@@ -116,6 +116,10 @@
     MVLV: 'MS/LS-transformator',
     MVMV: 'MS-verdeelstation',
     HVMV: 'HS/MS-onderstation',
+    // GERECONSTRUEERD: HVHV is nieuw in zero_engine@2c87d49; er bestaat nergens een team-authored NL-tekst voor
+    // grid-node-types (deze hele map is lux2-eigen), dus deze regel is in dezelfde stijl bijgezet zodat een
+    // HVHV-knooppunt geen kale code toont. Geen enkele dataset bevat er vandaag één.
+    HVHV: 'HS-koppelstation',
     HT: 'Warmtenet-knooppunt',
   }
   // Periodes-splits van f_nodeMetering/f_calculateKPIs, in serializer-volgorde (nodeDetailMap r.209-222).
