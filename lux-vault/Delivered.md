@@ -10,6 +10,7 @@
 
 | What | Where (full path) | Note |
 |---|---|---|
+| Translation-loop tooling (A-19 B) | `C:\dev\lux2\tools\i18n\` | Generator (`generate-i18n-docs.mjs`), validating importer (`import-worksheet.mjs`), key-parity check (`check-key-parity.mjs`), frozen-Dutch manifest (`nl-freeze.json`, 238 sha256s), orphan freeze (`known-orphans.json`, 12 dead rows) + CI job `.github\workflows\ui-strings.yml`. **The good version: [PR #50](https://github.com/Zenmo/lux2/pull/50), commit `1a3da35`, open on purpose** — base is PR #42's branch; lands (retargeted to main) when #42 merges. 16 checks red/green-proved; sheet regeneration byte-identical (0 diff, 260 lines). |
 | Documentation vault | `C:\dev\lux2\lux-vault\` | This vault. Open in Obsidian as a folder-vault at exactly that path. |
 | Working agreement | `C:\dev\lux2\lux-vault\Workflow.md` + `C:\dev\lux2\CLAUDE.md` | `CLAUDE.md` is only the loading hook; the agreement itself is the note. |
 | Backend | `C:\dev\lux2\backend\` | Gradle, rootProject `lux`: `:shared` (Kotlin Multiplatform), `:merged` (Java engine + loader + API), `:anylogicstub`. |

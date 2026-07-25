@@ -2,6 +2,14 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — A-19 B delivered: the translation loop is machine-checked (PR #50, waits on #42)
+
+- **What**: Auke's "BCDE" letter B built as [PR #50](https://github.com/Zenmo/lux2/pull/50) (open by design, base = PR #42's branch `a16/bilingual`, commit `1a3da35`): a generator that rebuilds the worksheet + TRANSLATIONS.md mirror from `labels.ts`, a validating importer (placeholder/edge-space/newline/ellipsis/double-space/NBSP checks, en=nl warns), a frozen-Dutch hash manifest (238 sha256s — an import can never change a Dutch text unnoticed), a key-parity check, and CI job `ui-strings` running all of it. 9 files, 1,442 lines, **0 lines under `frontend/src` changed**.
+- **How checked**: regenerated sheet is **byte-identical** to the committed one (260 lines, 0 diff, 238 rows in 20 sections); **16 checks each proved red then green** (violation planted → exit 1 → reverted → exit 0; 111–140 ms per run); `gate-commit.sh` green in 5 s on `1a3da35`; GitHub Actions `ui-strings` green on the pushed head (run 30177266215, 14 s).
+- **Findings**: **12 of the 238 rows are dead** — no code reads them, so Auke would be reviewing translations that never show (list frozen in `tools/i18n/known-orphans.json`; resolving them folds into unit D). The importer's en=nl warning fires exactly 12 times, independently confirming PR #42's "12 rows equal on purpose".
+- **Leftovers, named**: TRANSLATIONS.md's header doesn't yet name the generator (file sat behind the then-active frontend fence; three commented-out lines + one run fix it), and the CI check lives in its own workflow file to dodge a measured merge conflict with main's `ci.yml` — foldable later at zero risk. One known add/add conflict on retarget (worksheet note; resolution written in the PR).
+- **Board**: A-19 B row → delivered-pending-#42; C running; D queued (now including the 12 dead rows).
+
 ## 2026-07-26 — F2 extraction done: the remake embeds no fonts; the real *2 pair sits in Zenmo's own house-style package
 
 - **What**: 3 of 3 remake repos cloned read-only (shas in [[Plan - visual redesign of the five screens]] §11); 349 files, **0 font binaries** — the AnyLogic model names `HOLONline2` (~828 refs) and `HolonBLOCK2` (68) and expects them installed. A full C:-drive scan found the only `*2` binaries in `C:\dev\flex-lab\docs\zenmo huisstijl\HOLON lettertypes\`: `HolonBLOCK2CAPS.otf` 23,904 B, `HOLONline2.otf` 43,512 B.
