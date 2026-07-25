@@ -4,7 +4,8 @@
 
 | Plan | What it covers | Status |
 |---|---|---|
-| [[Architecture review - LUX v2 forward plan]] | **The full-muster review** (30 agents, 164 findings, 5 judges): stale-record corrections, the architecture layer by layer, seven arcs of concrete advice, the seven-day pick list (= Prompt 4's master list), Auke's two-sitting decision design | **waiting on Auke — card A-21** |
+| [[Architecture review - LUX v2 forward plan]] | **The full-muster review** (30 agents, 164 findings, 5 judges): stale-record corrections, the architecture layer by layer, seven arcs of concrete advice, the seven-day pick list (= Prompt 4's master list), Auke's two-sitting decision design | **sitting-1 GO 25 Jul 23:50 (A-21 "A")** — doc units delivered, build-touching rest queues behind wave-2; letters sitting open |
+| [[Port completeness register]] | **The rebuilt truth of what is and isn't ported** (was a 16-line stub): per-layer verdict lines with file:line evidence, the #14 census as its §7, five record corrections (incl. C1 sliders already done, EnergyCoop finance dead upstream) | **delivered 26 Jul (`71a7f41`), measured on `77510dd`** — re-verify counts before building on them, the repo merges daily |
 | [[Phase 2 handoff - Sunday + Monday]] | **The brief for the next thread**: day-1 closing numbers, the phase-2 mission with acceptance, non-negotiables, toolchain | **ACTIVE — open the next thread from this** |
 | [[LIVE - marathon progress board]] | **The follow-along screen**: what every session is doing right now in plain language, what landed today with the number that proves it, what is queued, and whether anything is stuck | **LIVE — refreshed as things land** |
 | [[Plan - GUI proven complete (dummy data declared)]] | **Prompt 1's plan, EXECUTED 25 Jul** with its own defaults (A1 - B1 - C1 - D1 - E1 - F1). Result and every measured number: [[Proof - GUI tour 25 July]] | **done** |

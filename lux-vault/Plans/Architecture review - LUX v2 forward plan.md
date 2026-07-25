@@ -96,7 +96,7 @@ Unblocks: RNG option C + `/values` guard (A-04) · cleanup wave 2 (six letters, 
 
 | # | Item | Size | Gate |
 |---|---|---|---|
-| C1 | 9 sliders re-port from the spike catalog | 1–2 h | file-list diff vs PR #39 first; per-slider restore-exactly check (anchors do NOT referee new slider effects — defaults keep them green regardless) |
+| C1 | ~~9 sliders re-port from the spike catalog~~ **CLOSED 26 Jul — already done before this review was written**: all 38 rows landed id-identical to the spike in `933ab2d` (25 Jul 20:04, after the review's measurement sha). Measured in [[Port completeness register]]. | 0 h | — |
 | C2 | Gespreksleidraad: serializer addition (daily-average series + benuttingsgraad) + 6-panel frontend | 2–4 h (port half unprecedented — range soft) | serializer keys routed via Erik [E]; screen needs Auke's go; Ate sanity-checks benuttingsgraad once |
 | C3 | GTO + gelijktijdigheid chart wire-ups (backend already serves them) + fix the two stale `results.ts` notes | 1–2 h | Auke go (shipped UI) |
 | C4 | Controls backlog in six measured clusters (UI_company remainder, settings-tabs, results micro-controls, shell remainder, Battery+Hydrogen after their dossier) — **~14 controls are decision-blocked, not build-blocked** (7 vehicle sliders vetoed 17 Jul) | 12–22 h | per-cluster Auke go; per-GC writes use PR #38's restore-exactly pattern |
