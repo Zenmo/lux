@@ -6,11 +6,13 @@
 // `switch (v_currentUIMode)` in `f_clickOnMap(clickx, clicky)` — 6 case labels over 7 enum values (EHUB has no
 // case: in EHUB the map is re-parented into the EHub dashboard and clicks here are inert).
 //
-// What this file ships now: DEFAULT only. The other six modes are declared in the registry with
-// `implemented: false`, an owner and a note, and their click routing is a HANDLER LOOKUP, not a switch — so the
-// sessions that build FILTER (G4-③) / EHUBSELECTION+EHUB (G4-⑤) / ADD_CUSTOMGC / REMOVE_CUSTOMGC /
+// What this file ships now: DEFAULT (G4-②) and FILTER (G4-③). The other five modes are declared in the registry
+// with `implemented: false`, an owner and a note, and their click routing is a HANDLER LOOKUP, not a switch — so
+// the sessions that build EHUBSELECTION+EHUB (G4-⑤) / ADD_CUSTOMGC / REMOVE_CUSTOMGC /
 // CAPACITY_SHARING_SELECTION register their handler and flip one flag. Nothing in the map or the app branches
-// on a mode literal (issue #5's constraint: registry-driven, never hardcoded against a future mode).
+// on a mode literal (issue #5's constraint: registry-driven, never hardcoded against a future mode). FILTER
+// arrived exactly that way: G4-③ added one `registerMapClickHandler('FILTER', …)` call and flipped this flag —
+// no branch anywhere else changed.
 //
 // Deliberate deviation from the original, for the record: the Java version throws nothing when a mode has no
 // case — it silently falls through. Here an unhandled mode is *visible*: `dispatchMapClick` returns
@@ -48,7 +50,7 @@ export interface UiModeDef {
 export const UI_MODE_REGISTRY: readonly UiModeDef[] = [
   { id: 'DEFAULT', handlesMapClick: true, implemented: true, owner: 'Zero_Interface',
     note: 'Klik selecteert een gridnode of een gebouw (en binnen een pand met meerdere aansluitingen: de adres-keuze).' },
-  { id: 'FILTER', handlesMapClick: true, implemented: false, owner: 'G4-3 (GC filter/groups)',
+  { id: 'FILTER', handlesMapClick: true, implemented: true, owner: 'G4-3 (GC filter/groups)',
     note: 'Handmatige selectie / lus- of buurtkeuze op de kaart; deelt de switch-case met EHUBSELECTION.' },
   { id: 'EHUB', handlesMapClick: false, implemented: false, owner: 'G4-5 (hub configurator)',
     note: 'Geen kaart-case: de kaart hangt in het EHub-dashboard, UI_EnergyHub bezit de interacties.' },
