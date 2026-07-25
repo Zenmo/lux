@@ -6,12 +6,17 @@
   import ResultsPanel from './lib/components/ResultsPanel.svelte'
   import ScopePanel from './lib/components/ScopePanel.svelte'
   import MapView from './lib/components/MapView.svelte'
+  import MapOverlayStrip from './lib/components/MapOverlayStrip.svelte'
+  import GcPicker from './lib/components/GcPicker.svelte'
   import Skeleton from './lib/components/Skeleton.svelte'
   import Onboarding from './lib/components/Onboarding.svelte'
   import Logo from './lib/components/Logo.svelte'
   import { fmtMWh, fmt1 } from './lib/format.js'
   import { getCatalog, getResults, postValues, getGeo } from './lib/api.js'
   import { themeState } from './lib/theme.svelte.js'
+  import { t } from './lib/i18n/labels'
+  import { bucketsFor, bucketOf, loopColor, overlayDef, projectTypeOf, loadedOverlays } from './lib/overlays'
+  import { registerMapClickHandler, dispatchMapClick, uiModeState } from './lib/uimode.svelte'
 
   const datasets = [
     { value: 'businesspark', label: 'Bedrijventerrein' },
@@ -111,6 +116,225 @@
   function onMapSelectNode(id) {
     if (live) scopeSel = { type: 'node', id }
   }
+
+  // ── G4-② Kaartinteracties: OL_UIMode + de multi-GC pand-klik (spec §7 en §8) ────────────────────────────
+  // Elke kaartklik gaat door dispatchMapClick — de registry-versie van f_clickOnMap. DEFAULT is de enige modus
+  // die deze sessie implementeert; FILTER/EHUB(SELECTION)/ADD_/REMOVE_CUSTOMGC/CAPACITY_SHARING registreren
+  // hun eigen handler zodra hun scherm er is. Niets hieronder kent een modus-literal buiten DEFAULT.
+  const gcIds = $derived(new Set((data?.gridConnections ?? []).map((g) => g.id)))
+  /** { pandid, connIds, knownIds, index } — index 0 = het pandtotaal, k = connIds[k-1] (spec §8). */
+  let buildingSel = $state(null)
+  const showPicker = $derived(!!buildingSel && buildingSel.knownIds.length > 1)
+
+  function applyBuildingIndex(i) {
+    if (!buildingSel) return
+    const b = { ...buildingSel, index: i }
+    buildingSel = b
+    if (i === 0) {
+      // Pandtotaal: de engine bouwt er een tijdelijke coop over (GET/POST /coop) — echte collectieve pieken.
+      selectedGcId = null
+      scopeSel = live && b.knownIds.length > 1 ? { type: 'coop', id: b.pandid, ids: b.knownIds } : null
+      return
+    }
+    const id = b.connIds[i - 1]
+    selectedGcId = id ?? null
+    scopeSel = live && id && gcIds.has(id) ? { type: 'gc', id } : null
+  }
+
+  function selectBuilding({ pandid, connIds }) {
+    const knownIds = connIds.filter((id) => gcIds.has(id))
+    if (knownIds.length > 1) {
+      buildingSel = { pandid, connIds, knownIds, index: 0 }
+      applyBuildingIndex(0)                                   // f_selectBuilding: >1 GC start op het pandtotaal
+      return
+    }
+    const only = knownIds[0] ?? null
+    buildingSel = { pandid, connIds, knownIds, index: only ? connIds.indexOf(only) + 1 : 0 }
+    if (only) onMapSelect(only)                               // 1 GC: direct selecteren (kopzin reageert)
+    else { selectedGcId = null; scopeSel = null }
+  }
+
+  function clearMapSelection() {
+    buildingSel = null
+    selectedGcId = null
+    scopeSel = null
+  }
+
+  // DEFAULT-modus: gridnode wint van pand (zelfde volgorde als f_selectGISRegion), dan pand, dan losse stip.
+  registerMapClickHandler('DEFAULT', (p) => {
+    if (p.nodeId) { buildingSel = null; onMapSelectNode(p.nodeId); return }
+    if (p.building) { selectBuilding(p.building); return }
+    if (p.gcId) { buildingSel = null; onMapSelect(p.gcId) }
+  })
+  const onMapBuilding = (b) => dispatchMapClick({ lngLat: b.lngLat, building: { pandid: b.pandid, connIds: b.connIds } })
+  const onMapNode = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, nodeId: id })
+  const onMapConn = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, gcId: id })
+
+  // ── Kaartlagen (OL_MapOverlayTypes) ────────────────────────────────────────────────────────────────────
+  let mapOverlay = $state('DEFAULT')
+  let overlayOpen = $state(true)
+  let congestionDirection = $state('afname')   // rb_mapOverlayLegend_congestion: Afname/Teruglevering/Beide
+  let overlayBlocked = $state(null)            // de verbatim jaarsimulatie-melding, na een geweigerde keuze
+  const resultsReady = $derived(!!data && (data.gridConnections?.length ?? 0) > 0)
+
+  // f_selectMapOverlayButton: radio-semantiek (geen deselect-bij-herklik) + weigeren wat niet geserveerd is.
+  function selectOverlay(id) {
+    if (id === mapOverlay) return
+    const def = overlayDef(id)
+    if (!def.served) return
+    if (def.requiresResults && !resultsReady) {
+      overlayBlocked = t('map.overlay.needsYearRun')
+      mapOverlay = 'DEFAULT'                                  // auto-fallback, precies zoals f_setMapOverlay
+      return
+    }
+    overlayBlocked = null
+    mapOverlay = id
+  }
+  // Dataset-wissel kan een actieve laag onbruikbaar maken -> zelfde terugval, zonder melding.
+  $effect(() => {
+    const slots = loadedOverlays(projectTypeOf(dataset))
+    const ok = slots.some((s) => s.def.id === mapOverlay && s.enabled && (!s.def.requiresResults || resultsReady))
+    if (mapOverlay !== 'DEFAULT' && !ok) mapOverlay = 'DEFAULT'
+  })
+
+  // Pand -> zijn aansluitingen (uit de statische BAG-koppeling; TODO(G3-U5): vervangen door de engine-polygonen
+  // met GC-ids zodra /geo v2 die serveert — dan vervalt deze afleiding uit de geojson).
+  const pandConns = $derived.by(() => {
+    const m = new Map()
+    for (const f of buildings?.features ?? []) {
+      let ids = f.properties?.conn_ids
+      if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
+      m.set(String(f.properties?.pandid ?? ''), (ids ?? []).map(String))
+    }
+    return m
+  })
+  const gcRows = $derived.by(() => {
+    const m = new Map()
+    for (const g of data?.gridConnections ?? []) m.set(g.id, g)
+    return m
+  })
+  const nodeById = $derived.by(() => {
+    const m = new Map()
+    for (const n of geo?.gridNodes ?? []) m.set(n.id, n)
+    return m
+  })
+  const connParent = $derived.by(() => {
+    const m = new Map()
+    for (const c of geo?.connections ?? []) m.set(c.id, c.parentId)
+    return m
+  })
+  // De netlus van een aansluiting = klim de ouderketen op tot een SUBMV/MVMV/HVMV-knoop (f_selectGridLoop).
+  const LOOP_TYPES = new Set(['SUBMV', 'MVMV', 'HVMV'])
+  function loopOf(gcId) {
+    let id = connParent.get(gcId) ?? null
+    const seen = new Set()
+    let last = id
+    while (id && !seen.has(id)) {
+      seen.add(id)
+      const n = nodeById.get(id)
+      if (!n) break
+      last = id
+      if (LOOP_TYPES.has(n.type)) return id
+      id = n.parentId ?? null
+    }
+    return last
+  }
+  // Belastingsgraad van een trafo, per richting (rb_mapOverlayLegend_congestion).
+  function nodeRatioOf(n, dir) {
+    const cap = n?.capacity_kW ?? 0
+    if (!(cap > 0)) return null
+    const afn = Math.max(n.peakLoad_kW ?? 0, 0)
+    const ter = Math.max(-(n.peakFeedin_kW ?? 0), 0)
+    const v = dir === 'afname' ? afn : dir === 'teruglevering' ? ter : Math.max(afn, ter)
+    return v / cap
+  }
+
+  // Wat de kaart moet schilderen: rang per pand (+ per trafoknoop), en de kleur/dikte-tabel per rang.
+  // Alle drempels en kleuren komen uit lib/overlays.ts; hier gebeurt alleen het optellen per pand.
+  const overlayPaint = $derived.by(() => {
+    const id = mapOverlay
+    if (id === 'DEFAULT') return { id, ranks: {}, colors: {}, widths: {}, nodeRanks: {} }
+    const pt = projectTypeOf(dataset)
+    const ranks = {}, colors = {}, widths = {}, nodeRanks = {}
+
+    if (id === 'GRID_NEIGHBOURS') {
+      const rankByLoop = new Map()
+      for (const [pandid, ids] of pandConns) {
+        const loop = ids.map(loopOf).find(Boolean)
+        if (!loop) continue
+        if (!rankByLoop.has(loop)) rankByLoop.set(loop, rankByLoop.size + 1)
+        ranks[pandid] = rankByLoop.get(loop)
+      }
+      for (const [loop, rank] of rankByLoop) { colors[rank] = loopColor(rank - 1); widths[rank] = 1.6; nodeRanks[loop] = rank }
+      // ook de tussenliggende knopen kleuren naar hun lus, zodat de keten zichtbaar is
+      for (const n of geo?.gridNodes ?? []) {
+        if (nodeRanks[n.id]) continue
+        let cur = n, hops = 0
+        while (cur && hops++ < 12) {
+          if (rankByLoop.has(cur.id)) { nodeRanks[n.id] = rankByLoop.get(cur.id); break }
+          cur = cur.parentId ? nodeById.get(cur.parentId) : null
+        }
+      }
+      return { id, ranks, colors, widths, nodeRanks }
+    }
+
+    const buckets = bucketsFor(id, pt)
+    for (const b of buckets) { colors[b.rank] = b.color; widths[b.rank] = b.lineWidth }
+
+    if (id === 'CONGESTION') {
+      const ratioByNode = new Map()
+      for (const n of data?.gridNodes ?? []) ratioByNode.set(n.id, nodeRatioOf(n, congestionDirection))
+      for (const [nodeId, r] of ratioByNode) {
+        const b = bucketOf(r, buckets)
+        if (b) nodeRanks[nodeId] = b.rank
+      }
+      for (const [pandid, ids] of pandConns) {
+        let worst = null
+        for (const gcId of ids) {
+          const r = ratioByNode.get(connParent.get(gcId))
+          if (r != null && (worst == null || r > worst)) worst = r
+        }
+        const b = bucketOf(worst, buckets)
+        if (b) ranks[pandid] = b.rank
+      }
+      return { id, ranks, colors, widths, nodeRanks }
+    }
+
+    // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: pand = som van de jaartotalen van zijn aansluitingen.
+    const field = id === 'PV_PRODUCTION' ? 'produced_MWh' : 'consumed_MWh'
+    const toKWh = id === 'ELECTRICITY_CONSUMPTION' && pt === 'RESIDENTIAL'
+    for (const [pandid, ids] of pandConns) {
+      let sum = null
+      for (const gcId of ids) {
+        const row = gcRows.get(gcId)
+        if (!row) continue
+        sum = (sum ?? 0) + (row[field] ?? 0)
+      }
+      if (sum == null) continue
+      const b = bucketOf(toKWh ? sum * 1000 : sum, buckets)
+      if (b) ranks[pandid] = b.rank
+    }
+    return { id, ranks, colors, widths, nodeRanks }
+  })
+
+  // Legenda-rijen voor GRID_NEIGHBOURS: één rij per lus, met hoeveel panden erin zitten.
+  const loopLegend = $derived.by(() => {
+    if (mapOverlay !== 'GRID_NEIGHBOURS') return []
+    const counts = new Map()
+    for (const rank of Object.values(overlayPaint.ranks)) counts.set(rank, (counts.get(rank) ?? 0) + 1)
+    const nodeByRank = new Map()
+    for (const [nodeId, rank] of Object.entries(overlayPaint.nodeRanks ?? {})) {
+      const n = nodeById.get(nodeId)
+      if (!nodeByRank.has(rank) && n && LOOP_TYPES.has(n.type)) nodeByRank.set(rank, nodeId)
+    }
+    return [...counts.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([rank, count]) => ({ rank, color: loopColor(rank - 1), nodeId: nodeByRank.get(rank) ?? '—', count }))
+  })
+
+  const mapSelection = $derived(buildingSel
+    ? { pandid: buildingSel.pandid, gcIds: buildingSel.knownIds, activeGcId: buildingSel.index > 0 ? (buildingSel.connIds[buildingSel.index - 1] ?? null) : null }
+    : { pandid: null, gcIds: [], activeGcId: null })
   // Trafo-belasting voor de kaartkleuring, uit de bulk-/results-scalars (L4.4 gridNodes, 11 scalars per knoop):
   // grootste piek (afname of |teruglevering|) / capaciteit; null zonder capaciteit of doorrekening.
   const nodeLoads = $derived.by(() => {
@@ -299,7 +523,13 @@
 </script>
 
 {#if geo}
-  <div class="fixed inset-0 z-0"><MapView {geo} {buildings} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset} onselect={onMapSelect} onselectnode={onMapSelectNode} /></div>
+  <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
+    <MapView {geo} {buildings} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
+             onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={clearMapSelection}
+             {overlayPaint} selection={mapSelection} />
+  </div>
+  <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} open={overlayOpen} {congestionDirection} {loopLegend}
+                   onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} ontoggle={(o) => (overlayOpen = o)} />
 {/if}
 
 <header class="sticky inset-x-0 top-0 z-30 flex flex-wrap items-center gap-3 border-b border-border bg-surface/90 px-4 py-3 backdrop-blur-md lg:fixed lg:gap-4 lg:px-6">
@@ -460,9 +690,31 @@
 
 <Onboarding open={showIntro} onclose={closeIntro} />
 
+<!-- Kaartlaag geweigerd (verbatim melding van f_setMapOverlay; de kaart valt terug op Standaard). -->
+{#if overlayBlocked}
+  <div class="pointer-events-auto fixed left-1/2 top-[72px] z-40 w-[min(460px,92vw)] -translate-x-1/2 lux-panel p-3 text-xs" role="alert" data-testid="overlay-blocked">
+    <div class="flex items-start justify-between gap-2">
+      <span class="text-text">{overlayBlocked}</span>
+      <button type="button" onclick={() => (overlayBlocked = null)} aria-label={t('map.building.close')}
+              class="-mr-1 -mt-1 grid h-5 w-5 shrink-0 place-items-center rounded text-faint hover:text-text">✕</button>
+    </div>
+  </div>
+{/if}
+
+<!-- Multi-GC pandklik: de adres-keuze van §8 (index 0 = pandtotaal). -->
+{#if showPicker}
+  <div class="pointer-events-auto fixed left-1/2 top-[72px] z-30 w-[min(340px,92vw)] -translate-x-1/2">
+    <GcPicker pandid={buildingSel.pandid}
+              entries={buildingSel.connIds.map((id) => ({ id, known: gcIds.has(id) }))}
+              index={buildingSel.index}
+              onpick={applyBuildingIndex}
+              onclose={clearMapSelection} />
+  </div>
+{/if}
+
 <!-- Kaart-detail (mini-kaart): bij klik op een aansluiting ZONDER live detailpaneel (statische modus, of
      detailpaneel gesloten). In live-modus neemt het per-scope-detailpaneel rechts het over (L5.4). -->
-{#if selectedGc && !(live && scopeSel)}
+{#if selectedGc && !(live && scopeSel) && !showPicker}
   <div class="pointer-events-auto fixed left-1/2 top-[72px] z-30 w-[min(360px,92vw)] -translate-x-1/2 lux-panel p-4">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
