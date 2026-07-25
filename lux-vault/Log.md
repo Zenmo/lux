@@ -2,6 +2,12 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 late — A-25 answered "A A" and retired; decision-ask format rule adopted
+
+- **What**: Auke answered card A-25 (the U7 javadoc questions): Q1 = A — U7's delivered reading stands, the 34 existing class javadocs stay; Q2 = A — the `HeadlessLoader.java` marker + `energy/lux/loader` package doc fold into U5, which already waits on Ate merging [#39](https://github.com/Zenmo/lux2/pull/39). Recorded in [[Run plan - wave 2 unattended overnight]] §5; brief description for Ate added to [[Monday debrief - input for Fable]] §7; card moved to Done. Issue retired — never re-raise.
+- **Also**: on Auke's feedback ("the cards could be in Chinese"), every future decision ask is a plain-language question with lettered options, a marked recommendation and a stated default — saved to persistent memory; A-25 was rewritten in that format (`35278e0`) before he answered.
+- **How checked**: vault-only edits, four notes, no code touched.
+
 ## 2026-07-25 — Prompt 1's plan executed: the GUI is proven, and its honesty layer was the first thing that had to be repaired
 
 - **What**: executed [[Plan - GUI proven complete (dummy data declared)]] end to end with its own defaults (A1 · B1 · C1 · D1 · E1 · F1). Result note: [[Proof - GUI tour 25 July]]. Two commits on `main`: `933ab2d` (engine + API) and `adac25b` (screens).

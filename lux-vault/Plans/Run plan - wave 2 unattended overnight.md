@@ -130,7 +130,7 @@ Value first, so that any stop leaves the best possible Monday. Blocked units are
 | 4 | U4 the 3 carve-outs | ⏳ `queued` | — | starts after U3 — same target lists |
 | 5 | U6 the over-long tail | ⏳ `queued` | — | starts after U4 |
 | 10 | U8 dead-code **deletion** | ⏳ `queued` | — | **authorised by Auke 23:30 ("do it")** — runs last in the formatter lane; see below |
-| — | U5 loader trio | 🚫 `blocked` | — | *Ate* merges [#39](https://github.com/Zenmo/lux2/pull/39) first — not ours to trigger |
+| — | U5 loader trio | 🚫 `blocked` | — | *Ate* merges [#39](https://github.com/Zenmo/lux2/pull/39) first — not ours to trigger. **Scope grown by A-25 (Auke "A A", 25 Jul): once #39 is in, U5 also adds the `PORT-DOC` marker to `HeadlessLoader.java` (closing bucket B at 34 of 34) and the `energy/lux/loader` package doc.** |
 
 **U8 is no longer blocked, and it shrank twice.** Auke withdrew the Monday-ratification gate after the hazard was measured instead of asserted. Then the scope collapsed: `google-java-format`'s import fixer is **on by default**, so the unused imports are deleted by the formatting units themselves, for free — and **0** unused imports exist inside the already-formatted 138, which independently re-confirms wave 1's fixed point.
 
@@ -146,10 +146,10 @@ Still true, and the part that mattered: **0** of the private-member candidates s
 
 **Each unit stores its own proof** in `lux-vault\Log-sessions\wave2\<unit>.md` — one file per unit, so five lanes writing at once can never conflict.
 
-**Questions parked for the morning** (card **A-25** on [[Auke's board]] carries all of them; nothing is blocked by them):
-1. **From U7** — B2 was written on the assumption the scaffolding had no documentation. It had 684 lines of it. U7 therefore added the missing marker and the missing package docs rather than new class javadoc. Right reading, or did you want the 34 existing class javadocs rewritten? *(The lane's opinion, marked as such: rewriting would destroy dense port-session notes; it would not do that unasked.)*
-2. **From U7** — `HeadlessLoader.java` is the single unmarked bucket-B file because PR #39 owns it. One line closes it to 34 of 34 once Ate merges. Own card, or folded into U5?
-3. **From U7** — `energy/lux/loader` has no package doc for the same reason plus its mixed bucket. Worth one after #39 lands.
+**Questions parked for the morning — all answered by Auke ("A A", 25 Jul; card A-25 retired to Done):**
+1. **From U7** — answered **A**: U7's delivered reading stands — the marker + package docs were the right work, the 34 existing class javadocs stay untouched. No rewrite, ever.
+2. **From U7** — answered **A**: folded into U5 (see its row above) — once Ate merges #39, U5 marks `HeadlessLoader.java`, closing bucket B at 34 of 34.
+3. **From U7** — same **A**: the `energy/lux/loader` package doc is U5's too.
 
 ## 6. The stall watchdog
 
