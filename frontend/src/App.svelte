@@ -1,5 +1,6 @@
 <script>
   import ThemeToggle from './lib/components/ThemeToggle.svelte'
+  import LanguageSwitch from './lib/components/LanguageSwitch.svelte'
   import SegmentedControl from './lib/components/SegmentedControl.svelte'
   import Panel from './lib/components/Panel.svelte'
   import ControlPanel from './lib/components/ControlPanel.svelte'
@@ -1143,6 +1144,8 @@
     class="grid h-8 w-8 place-items-center rounded-full border border-border text-muted transition hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
     <span class="font-heading text-base font-semibold">?</span>
   </button>
+  <!-- A-16: NL/EN, reachable from every screen (the header is global). Selected = accent + check + ring. -->
+  <LanguageSwitch />
   <ThemeToggle />
 </header>
 
