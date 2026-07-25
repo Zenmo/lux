@@ -6,9 +6,6 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
-- [x] **Marathon round 1** — read [[Auke's review checklist]] veto-style: strike what's wrong, ignore the rest (anything unanswered at GO = its recommendation). **Gates the whole marathon**, and closes archive items B/C/E in one go. Includes a once-over of the "team" section in [[Strategy - LUX v2]] — you know the humans, I only know the docs.
-- [x] **Sign off [[Workflow]]** — the agreement loaded into every session: commit-and-merge mandate, questions-are-not-permissions, and this board as your only cockpit.
-
 
 ## Do
 
@@ -26,6 +23,8 @@ kanban-plugin: board
 
 ## Done
 
+- [x] **Marathon round 1 done** (25 Jul) — 0 vetoes on Q1–Q10, all recommendations locked in (defaults-at-GO); team section of [[Strategy - LUX v2]] rewritten by you and absorbed into round 2. Closes archive items B/C/E.
+- [x] **[[Workflow]] signed off** (25 Jul) — commit-and-merge mandate, questions-are-not-permissions, single-cockpit board.
 - [x] **Question A answered** (25 Jul) — vault stays in the repo, team gets told, personal area demarcated.
 - [x] **Board set up as the single cockpit** (25 Jul) — everything you have to do lives here and nowhere else; other notes may hold worksheets, but only this board tracks them.
 

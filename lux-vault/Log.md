@@ -2,6 +2,12 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 — Round 1 complete (0 vetoes); round 2 launched; verification servers stopped
+
+- **Round 1 processed**: Auke ticked both Decide cards. Checklist Q1–Q10: **zero vetoes → all ten recommendations locked in** per defaults-at-GO (phase-route reading, mechanical-only before sign-off, PRs self-merged, hands off Ate's/Erik's items, screen order as planned, Svelte, Dutch verbatim + string extraction, formatter without member reordering, machine 2 prepared + backup account as overflow, Zelfvoorziening fixed + Verbruik dossiered). [[Workflow]] signed off. He also rewrote the strategy's team section — notable addition: the team needs *"help with recreating the project file"* — handed to round 2 as input (coverage question: issue #7).
+- **Round 2 launched**: four adversarial auditors (critical-path/parallelisation incl. Auke-as-bottleneck, instruments/verifiability, team-trust vs the edited team section, coverage of all 14 issues + internal contradictions) attack the current plan+strategy files; Fable synthesizes their findings into plan revisions next. Board cards moved to *Done*; [[Plans]] statuses → *round 2 running*.
+- **The two-hour background task explained and stopped**: it was the **LUX backend server** (`gradlew :merged:runCatalogServer`), started 07:41 for the build verification — a server runs until stopped, which is why it sat "running" for ~2.5 h doing nothing after verification. Stopped now, together with the frontend dev server; both ports verified closed (8080/5175 no longer answer, no LISTEN sockets).
+
 ## 2026-07-25 — Rule: the vault is a working document, commit it freely
 
 - **What**: Auke granted standing permission to commit *any* vault change — his own edits included (renames, theme, config). Rationale in his words: the p2p book text was like public-facing UI code (no changes without permission), but the vault is a working document where both of us edit and commit at liberty. Added to [[Workflow]] §Committing; the surgical-add rule now applies to *code* specifically.

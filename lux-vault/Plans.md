@@ -4,9 +4,9 @@
 
 | Plan | What it covers | Status |
 |---|---|---|
-| [[Strategy - LUX v2]] | What v2 is for, where it stands (measured), the iron rules, architecture direction, what carries over from lux-refactor, the team | **waiting on Auke** (round 1) |
-| [[Marathon 25-26 July and week plan]] | The two-day marathon (Phase 0 net → 6 parallel tracks) + rest of week, with estimates, risks and the three review rounds | **waiting on Auke** (round 1) |
-| [[Auke's review checklist]] | Round 1 worksheet: the 10 decisions that are genuinely Auke's, with recommendations | **waiting on Auke** |
+| [[Strategy - LUX v2]] | What v2 is for, where it stands (measured), the iron rules, architecture direction, what carries over from lux-refactor, the team (section rewritten by Auke in round 1) | **round 2 running** |
+| [[Marathon 25-26 July and week plan]] | The two-day marathon (Phase 0 net → Track G pipeline + 4 tracks) + rest of week, with estimates, risks and the three review rounds | **round 2 running** |
+| [[Auke's review checklist]] | Round-1 worksheet — **done 25 Jul: 0 vetoes, all 10 recommendations locked in** (defaults-at-GO) | done |
 
 ## How a plan works here
 
