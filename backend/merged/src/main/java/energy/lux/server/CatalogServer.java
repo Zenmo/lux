@@ -10,6 +10,7 @@ import energy.lux.loader.LoaderRandom;
 import energy.lux.loader.ProjectConfig;
 import energy.lux.model.EnergyCoop;
 import energy.lux.model.EnergyModel;
+import energy.lux.model.GIS_Building;
 import energy.lux.model.GridConnection;
 import energy.lux.model.GridNode;
 import energy.lux.results.RapidRunSerializer;
@@ -220,9 +221,20 @@ public final class CatalogServer {
 
     /**
      * {@code GET /geo?dataset=...} — the geographic topology for the map layer: grid nodes (with lat/lon +
-     * electric parent) and active grid connections (with lat/lon + parent node). The frontend derives the grid
+     * electric parent), active grid connections (with lat/lon + parent node), and — since G3-U5 — the
+     * ENGINE-PROVIDED building outlines with the grid-connection ids they contain. The frontend derives the grid
      * LINES from each node/connection to its parent. Static per dataset (topology does not change with sliders),
      * so no recompute. Elements without coordinates (0,0) are skipped.
+     *
+     * <p><b>v2 (G3-U5), issue #14's hard rule — the map uses ONLY engine-provided GIS.</b> The {@code buildings}
+     * array is built from {@code em.pop_GIS_Buildings}: each entry carries the polygon the loader read from the
+     * project database, parsed with the loader's own verbatim {@code f_createGISObjectTokens}, plus
+     * {@code gridConnectionIds} from {@code c_containedGridConnections} — which is exactly the multi-GC picker's
+     * data path (one click on a pand can select several connections). No static file, no re-derived geometry.
+     *
+     * <p><b>PROVISIONAL.</b> This endpoint's SHAPE will be reshaped under Erik's API design (issue #2); it is
+     * additive here (the pre-existing {@code gridNodes} and {@code connections} keys are untouched) so nothing
+     * that already consumes it breaks. Like every G3 addition, it moves to the middle layer when the design lands.
      */
     private void handleGeo(HttpExchange ex) throws IOException {
         if (preflight(ex)) return;
@@ -262,7 +274,51 @@ public final class CatalogServer {
         LinkedHashMap<String, Object> root = new LinkedHashMap<>();
         root.put("gridNodes", nodes);
         root.put("connections", conns);
+        root.put("buildings", buildingPolygons(em)); // G3-U5, appended: engine-provided outlines + GC ids
         return root;
+    }
+
+    /**
+     * G3-U5 — the engine's own building outlines. Every {@link GIS_Building} carries the WKT the loader read
+     * from the project database ({@code p_GISRegion_coords}); it is parsed here with the loader's OWN verbatim
+     * {@code f_createGISObjectTokens}, so there is exactly one parser and one coordinate convention in the
+     * codebase. That parser returns AnyLogic's flat lat-first array {@code [lat1, lon1, lat2, lon2, …]} — the
+     * literal value {@code gisRegion.getPoints()} returns; the only thing done here is regrouping it into
+     * {@code [[lat, lon], …]} pairs, which is presentation packaging, not a transform.
+     *
+     * <p>Buildings without a polygon are emitted with {@code polygon: null} rather than dropped: they still
+     * carry their id, centroid and grid-connection ids, and silently losing a clickable object would be worse
+     * than an honest null. A malformed WKT is reported the same way instead of taking the whole endpoint down.
+     */
+    private static List<Object> buildingPolygons(EnergyModel em) {
+        List<Object> out = new ArrayList<>();
+        for (GIS_Building b : em.pop_GIS_Buildings) {
+            LinkedHashMap<String, Object> m = new LinkedHashMap<>();
+            m.put("id", b.p_id);
+            m.put("annotation", b.p_annotation);
+            m.put("type", b.p_GISObjectType != null ? b.p_GISObjectType.toString() : null);
+            m.put("lat", b.p_latitude);
+            m.put("lon", b.p_longitude);
+            m.put("roofSurfaceArea_m2", b.p_roofSurfaceArea_m2);
+            List<Object> ring = null;
+            if (b.p_GISRegion_coords != null && !b.p_GISRegion_coords.isBlank()) {
+                try {
+                    double[] pts = HeadlessLoader.f_createGISObjectTokens(b.p_GISRegion_coords, b.p_GISObjectType);
+                    ring = new ArrayList<>(pts.length / 2);
+                    for (int i = 0; i + 1 < pts.length; i += 2) {
+                        ring.add(new double[] {pts[i], pts[i + 1]});
+                    }
+                } catch (RuntimeException e) {
+                    ring = null; // malformed WKT: honest null for this one building, endpoint stays up
+                }
+            }
+            m.put("polygon", ring);
+            List<String> gcIds = new ArrayList<>();
+            for (GridConnection gc : b.c_containedGridConnections) gcIds.add(gc.p_gridConnectionID);
+            m.put("gridConnectionIds", gcIds); // the multi-GC picker's data path
+            out.add(m);
+        }
+        return out;
     }
 
     @SuppressWarnings("unchecked")

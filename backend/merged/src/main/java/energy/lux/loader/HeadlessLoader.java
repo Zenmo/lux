@@ -1726,6 +1726,13 @@ public final class HeadlessLoader {
         // Adres data
         b.p_annotation = buildingData.annotation();
 
+        // G3-U5: keep the WKT the row carries. GIS_Object DECLARES p_GISRegion_coords (the AnyLogic source fills
+        // it for every GIS object); the headless port parsed the polygon for its first vertex and then dropped it,
+        // so the map had no engine-provided geometry. Storing the string is pure metadata - nothing in the engine
+        // reads this field - and it is what lets /geo serve real building outlines instead of static-file-era data
+        // (issue #14: the map uses ONLY engine-provided GIS).
+        b.p_GISRegion_coords = buildingData.polygon();
+
         // Source (f_createGISBuilding:901-908): building lat/lon = first polygon vertex.
         double[] bLatLon = f_buildingLatLon(buildingData.polygon(), buildingData.latitude(), buildingData.longitude());
         b.p_latitude = bLatLon[0];
@@ -1771,7 +1778,10 @@ public final class HeadlessLoader {
      * Faithful incl. the multi-ring "take first ring" ({@code split("\\)")[0]}) and ANTI_LAYER branches; a
      * malformed odd-token string throws exactly as AnyLogic does (bug-compatible).
      */
-    private double[] f_createGISObjectTokens(String RegionCoords, OL_GISObjectType GISObjectType) {
+    // G3-U5: widened from private to public static (pure function, no instance state) so the /geo endpoint can
+    // parse the stored p_GISRegion_coords with the SAME verbatim parser the loader uses - one parser, one
+    // convention, no second implementation to drift.
+    public static double[] f_createGISObjectTokens(String RegionCoords, OL_GISObjectType GISObjectType) {
         if (RegionCoords.startsWith("MultiPolygon")) {
             RegionCoords = RegionCoords.replace("MultiPolygon (((", "");
             RegionCoords = RegionCoords.replace(",", " ");
