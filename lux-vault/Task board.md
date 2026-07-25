@@ -4,6 +4,8 @@
 
 ## To do
 
+- **K1 no-regret items** (from [[Kotlin middleware - Track K research]], independent of the Track K decision): (1) `svelte-check` in CI (~1 h — without it no typed contract is enforced; today `api.js` returns `Promise<any>` and ~193 hand-copied string literals are verified by nothing); (2) switch the root npm workspace from `:shared`'s development dist (1.45 MB) to production (54 KB); (3) Monday summary states `:shared` is a 45-line template, honestly.
+
 - **`:shared` question** — now part of Track K in the plan: the Kotlin-Multiplatform module is likely Erik's intended middleware skeleton; the K1 research note settles fill-vs-drop.
 - **Issue #6 (easy run)** — in marathon scope as the Monday demo vehicle (run script, verified on machine 2).
 - **Two UI/engine discrepancies** — folded into Track G: Zelfvoorziening fix = G3's warm-up unit; Verbruik gets a definition dossier, not a silent choice.

@@ -28,3 +28,4 @@ spike/
 # Obsidian per-machine UI state (the shared app/appearance/core-plugins config is committed)
 lux-vault/.obsidian/workspace*
 lux-vault/.obsidian/cache/
+.claude/worktrees/
