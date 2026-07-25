@@ -55,14 +55,14 @@ public final class HeadlessLoader {
 
     private final Set<String> c_gridNodeIDsInScope = new LinkedHashSet<>();
     J_AVGC_data avgc_data;
-    private ZeroDatabase db;
+    ZeroDatabase db;
 
     // Stage B: RemainingTotals distribution of the project company totals + the project/user value objects +
     // the injectable loader RNG (only CS1 charging draws it for BUSINESSPARK; see LoaderRandom).
     private J_RemainingTotalsManager p_remainingTotals;
     private final Project_data project_data;
     private final User user;
-    private final LoaderRandom random;
+    final LoaderRandom random;
 
     // f_calculateProbabilitiesForAdditionalCar outputs (Zero_Loader.Variables): the per-house leftover-car
     // probabilities, precomputed once over all house buildings, then read per-house by f_addCarsToHouses.
@@ -76,7 +76,7 @@ public final class HeadlessLoader {
     // Honest counters for the documented input-data gaps (reported by the app entry): house cars skipped
     // (household-trips CSV absent) and charging sessions/default-EVs skipped (CHARGERPROFILES absent).
     private int houseCarSkips;
-    private int chargingSessionSkips;
+    int chargingSessionSkips;
 
     // f_createSurveyCompanies_Zorm counter (Zero_Loader.Variables v_numberOfSurveyCompanyGC): survey-company GCs
     // actually created (post skip-guard), decremented on NBH-access failure. 0 unless a survey fixture is loaded.
@@ -86,6 +86,7 @@ public final class HeadlessLoader {
     // (Zero_Loader canvas). They hold nothing but a back-reference to this loader, so construction
     // order carries no state and no randomness.
     final SetAVGCData avgcData = new SetAVGCData(this);
+    final CreateChargingStations chargingStations = new CreateChargingStations(this);
 
     /** Survey (ZORM) company GridConnections created (P3). 0 for Woonwijk / fixture-less BUSINESSPARK. */
     public int surveyCompanyGCCount() { return v_numberOfSurveyCompanyGC; }
@@ -216,7 +217,7 @@ public final class HeadlessLoader {
         // balance-loop order, so this sequence is load-bearing for parity.
         createSolarParks();
         createWindFarms();
-        createChargingStations();  // CS1 (active): 40 sockets, charging sessions (the only loader RNG consumer)
+        chargingStations.createChargingStations();  // CS1 (active): 40 sockets, charging sessions (the only loader RNG consumer)
         createElectrolysers();     // Electrolyser1 (initially_active=false)
         createBatteries();         // GB1 (initially_active=false)
         createCompanies();         // 219 GCUtility: the bulk of the electricity DEMAND (two-phase)
@@ -572,173 +573,6 @@ public final class HeadlessLoader {
                 sliderGCID, "Slider battery", "Slider battery owner", null, null, null, null, null, null,
                 gridNodeID, false, true, 0.0, 0.0, 0.0, 0.0, 0.0,
                 OL_BatteryOperationMode.PEAK_SHAVING_PARENT_NODE, 0, 0, null));
-    }
-
-    // ------------------------------------------------------------------ charging stations (f_createChargingStations)
-
-    /** f_createChargingStations (Functions.java:1645). CS1 is the single active charger; GIS stripped. */
-    private void createChargingStations() {
-        int laadpaal_nr = 1;
-        for (Chargingstation_data dataChargingStation : chargingstationsInSubScope(db.c_chargingstation_data)) {
-            GCPublicCharger chargingStation = energyModel.add_PublicChargers();
-            chargingStation.energyModel = energyModel;
-            chargingStation.onCreate();
-            chargingStation.p_gridConnectionID = dataChargingStation.gc_id();
-            chargingStation.p_ownerID = dataChargingStation.owner_id();
-            if (dataChargingStation.owner_id() == null) {
-                chargingStation.p_ownerID = "Publiek laadpunt " + laadpaal_nr;
-                laadpaal_nr++;
-            }
-            ConnectionOwner owner = energyModel.add_pop_connectionOwners();
-            owner.energyModel = energyModel;
-            owner.onCreate();
-            owner.p_actorID = chargingStation.p_ownerID;
-            owner.b_dataSharingAgreed = true;
-            chargingStation.p_owner = owner;
-            chargingStation.p_address = new J_Address(dataChargingStation.streetname(), dataChargingStation.house_number(),
-                    dataChargingStation.house_letter(), dataChargingStation.house_addition(),
-                    dataChargingStation.postalcode(), dataChargingStation.city());
-            if (dataChargingStation.connection_capacity_kw() != null) {
-                double connectionCapacity_kW = dataChargingStation.connection_capacity_kw();
-                chargingStation.v_liveConnectionMetaData.setCapacities_kW(connectionCapacity_kW, connectionCapacity_kW, connectionCapacity_kW);
-                chargingStation.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
-            }
-            chargingStation.p_parentNodeElectricID = dataChargingStation.gridnode_id();
-            chargingStation.v_isActive = dataChargingStation.initially_active();
-
-            double numberOfSockets = dataChargingStation.number_of_sockets() != null ? dataChargingStation.number_of_sockets() : avgc_data.p_defaultNrOfSocketsPerCharger;
-            double maxPowerPerSocket_kW = dataChargingStation.power_per_socket_kw() != null ? dataChargingStation.power_per_socket_kw() : avgc_data.p_avgEVMaxChargePowerCar_kW;
-
-            // V1G/V2G capability is hardcoded true in the source (the randomTrue draws are commented out).
-            boolean V1GCapable = true;
-            boolean V2GCapable = true;
-            chargingStation.f_setChargePoint(new J_ChargePoint(V1GCapable, V2GCapable, maxPowerPerSocket_kW));
-            // ORDER: setChargePoint BEFORE setChargingManagement (else the latter installs a restriction-free default).
-            chargingStation.f_setChargingManagement(new J_ChargingManagementSimple(chargingStation, energyModel.p_timeParameters));
-
-            if (dataChargingStation.uses_charging_sessions()) {
-                if (chargerProfilesAvailable()) {
-                    int sessionSocketNr = 0;
-                    List<J_ChargingSessionData> chargerProfile = f_getChargerProfile();
-                    for (int i = 0; i < numberOfSockets; i++) {
-                        if (i != 0 && numberOfSockets % i == 0) {      // double-modulo re-draw quirk (bug-for-bug)
-                            chargerProfile = f_getChargerProfile();
-                            sessionSocketNr = 0;
-                        }
-                        new J_EAChargingSession(chargingStation, chargerProfile, sessionSocketNr, energyModel.p_timeParameters);
-                        sessionSocketNr++;
-                    }
-                } else {
-                    // Safety guard (no longer reached by either demo): sessions requested but no profile pool.
-                    // f_getChargerProfile would do uniform_discr(0, -1) -> throw (AnyLogic included), so skip.
-                    // BUSINESSPARK has CHARGERPROFILES (takes the branch above); WOONWIJK never requests
-                    // sessions — its demo builder skips the USES_CHARGING_SESSIONS column entirely (bug-compat
-                    // read in ZeroDatabase.setChargingstation_data), so it takes the default-EV branch below.
-                    chargingSessionSkips++;
-                }
-            } else if (vehicleMobilityAvailable()) {
-                // Default-EV branch (source Functions.java:1717-1721) — THIS is where Woonwijk's public-charger
-                // load comes from: numberOfSockets(2) x p_defaultNrOfVehiclesPerChargerSocket(2) = 4 default EVs
-                // per charger (11 kW / 116 kWh / 0.16 kWh/km), riding trips from the household CSV. Created for
-                // ALL 20 chargers in db order (G9..G20 inactive GCs carry no load but DO consume trip-tracker
-                // RNG draws — creation-order/RNG-order is load-bearing). Golden: G1..G8 nAssets=4, ~54.6 MWh/yr.
-                for (int k = 0; k < numberOfSockets * avgc_data.p_defaultNrOfVehiclesPerChargerSocket; k++) {
-                    f_addElectricVehicle(chargingStation, dataChargingStation.vehicle_type(), true, 0, maxPowerPerSocket_kW);
-                }
-            } else {
-                // INPUT-DATA GAP (documented): the default-EV fallback needs the household-trips CSV for the
-                // per-vehicle trip tracker (see vehicleMobilityAvailable). Only reached when data_Generic was
-                // never fetched; guarded so the loader degrades instead of crashing.
-                chargingSessionSkips++;
-            }
-            // GIS object (polygon/styling) stripped — client-side.
-        }
-    }
-
-    /** f_getChargerProfile (Functions.java:3232). uniform_discr pool pick WITH removal (branch A) or shared
-     *  reference (branch B). The pool {@code db.c_chargerProfiles_data} is mutated by removal. */
-    private List<J_ChargingSessionData> f_getChargerProfile() {
-        List<J_ChargingSessionData> chargerProfile;
-        int randomIndex;
-        if (db.c_chargerProfiles_data.size() > 0) {
-            randomIndex = random.uniformDiscr(0, db.c_chargerProfiles_data.size() - 1);
-            chargerProfile = f_createNewChargerProfile(db.c_chargerProfiles_data.get(randomIndex));
-            db.c_chargerProfiles_data.remove(randomIndex);
-            energyModel.c_chargerProfiles.add(chargerProfile);
-        } else {
-            randomIndex = random.uniformDiscr(0, energyModel.c_chargerProfiles.size() - 1);
-            chargerProfile = energyModel.c_chargerProfiles.get(randomIndex);
-        }
-        return chargerProfile;
-    }
-
-    /** f_createNewChargerProfile (Functions.java:3219): one J_ChargingSessionData per session-string. */
-    private List<J_ChargingSessionData> f_createNewChargerProfile(ChargerProfile_data chargerProfileData) {
-        List<String> chargerProfileDataValues = chargerProfileData.valuesList();
-        List<J_ChargingSessionData> chargerProfile = new ArrayList<>();
-        for (int i = 0; i < chargerProfileDataValues.size(); i++) {
-            chargerProfile.add(f_createChargingSession(chargerProfileDataValues.get(i)));
-        }
-        return chargerProfile;
-    }
-
-    /** f_createChargingSession (Functions.java:3200): decode 7 slash fields (field[4] unused), cap the demand,
-     *  and draw the per-session V2G capability. */
-    private J_ChargingSessionData f_createChargingSession(String chargingSessionData) {
-        String[] chargingSessionInfo = chargingSessionData.split("/");
-        double startIndex = Double.parseDouble(chargingSessionInfo[0]);
-        double endIndex = Double.parseDouble(chargingSessionInfo[1]);
-        double chargingDemand_kWh = Double.parseDouble(chargingSessionInfo[2]);
-        double batteryCap_kWh = Double.parseDouble(chargingSessionInfo[3]);
-        double chargingPower_kW = Double.parseDouble(chargingSessionInfo[5]);
-        int socket = Integer.parseInt(chargingSessionInfo[6]);
-        boolean isV2GCapable = random.randomTrue(avgc_data.p_v2gProbability);
-        double timeStep_h = 0.25;
-        // Cap charging demand to what is actually possible: power * (charge interval in quarter-hours) * 0.25 h.
-        chargingDemand_kWh = Math.min(chargingPower_kW * (endIndex - startIndex) * 0.25, chargingDemand_kWh);
-        return new J_ChargingSessionData(startIndex, endIndex, chargingDemand_kWh, batteryCap_kWh, chargingPower_kW, socket, isV2GCapable, timeStep_h);
-    }
-
-    /** f_addElectricVehicle (Functions.java:1293) -> J_EAEV. Used by the charger default-EV branch and houses
-     *  (neither runs for BUSINESSPARK — CS1 uses sessions and there are no houses). */
-    private J_EAEV f_addElectricVehicle(GridConnection parentGC, OL_VehicleType vehicleType, boolean isDefaultVehicle,
-                                        double annualTravelDistance_km, double maxChargingPower_kW) {
-        double storageCapacity_kWh = 0;
-        double energyConsumption_kWhpkm = 0;
-        double capacityElectricity_kW = 0;
-        double stateOfCharge_fr = 1;
-        J_TimeParameters timeParameters = energyModel.p_timeParameters;
-        double vehicleScaling = 1.0;
-        switch (vehicleType) {
-            case CAR:
-                capacityElectricity_kW = avgc_data.p_avgEVMaxChargePowerCar_kW;
-                storageCapacity_kWh = avgc_data.p_avgEVStorageCar_kWh;
-                energyConsumption_kWhpkm = avgc_data.p_avgEVEnergyConsumptionCar_kWhpkm;
-                break;
-            case VAN:
-                capacityElectricity_kW = avgc_data.p_avgEVMaxChargePowerVan_kW;
-                storageCapacity_kWh = avgc_data.p_avgEVStorageVan_kWh;
-                energyConsumption_kWhpkm = avgc_data.p_avgEVEnergyConsumptionVan_kWhpkm;
-                break;
-            case TRUCK:
-                capacityElectricity_kW = avgc_data.p_avgEVMaxChargePowerTruck_kW;
-                storageCapacity_kWh = avgc_data.p_avgEVStorageTruck_kWh;
-                energyConsumption_kWhpkm = avgc_data.p_avgEVEnergyConsumptionTruck_kWhpkm;
-                break;
-            default:
-                break;
-        }
-        if (!isDefaultVehicle && maxChargingPower_kW > 0) {
-            capacityElectricity_kW = maxChargingPower_kW;
-        }
-        J_EAEV electricVehicle = new J_EAEV(parentGC, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_fr,
-                timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, null);
-        if (!isDefaultVehicle && annualTravelDistance_km > avgc_data.p_minAnnualTravelDistanceSurveyVehicle_km) {
-            electricVehicle.getTripTracker().setAnnualDistance_km(annualTravelDistance_km);
-        } else if (vehicleType == OL_VehicleType.VAN) {
-            electricVehicle.getTripTracker().setAnnualDistance_km(avgc_data.p_avgAnnualTravelDistanceVan_km);
-        }
-        return electricVehicle;
     }
 
     // ------------------------------------------------------------------ electrolysers (f_createElectrolysers)
@@ -1725,7 +1559,7 @@ public final class HeadlessLoader {
 
             if (createElectricEA) { // Check if electric demand EA should be created
                 for (int j = 0; j < nbEVCarsComute; j++) {
-                    f_addElectricVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, 0, maxChargingPower_kW);
+                    chargingStations.f_addElectricVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, 0, maxChargingPower_kW);
                 }
             }
             // add to scenario: current (Functions.java:2434-2439)
@@ -1772,7 +1606,7 @@ public final class HeadlessLoader {
 
                 if (createElectricEA) { // Check if electric demand EA should be created
                     for (int j = 0; j < nbEVCars; j++) {
-                        f_addElectricVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW);
+                        chargingStations.f_addElectricVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW);
                     }
                 }
                 // add to scenario: current + planned (Functions.java:2499-2505)
@@ -1818,7 +1652,7 @@ public final class HeadlessLoader {
 
                 if (createElectricEA) { // Check if electric demand EA should be created
                     for (int j = 0; j < nbEVVans; j++) {
-                        f_addElectricVehicle(companyGC, OL_VehicleType.VAN, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW);
+                        chargingStations.f_addElectricVehicle(companyGC, OL_VehicleType.VAN, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW);
                     }
                 }
                 // add to scenario: current + planned (Functions.java:2559-2566)
@@ -1863,7 +1697,7 @@ public final class HeadlessLoader {
 
                 if (createElectricEA) { // Check if electric demand EA should be created
                     for (int j = 0; j < nbEVTrucks; j++) {
-                        f_addElectricVehicle(companyGC, OL_VehicleType.TRUCK, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW);
+                        chargingStations.f_addElectricVehicle(companyGC, OL_VehicleType.TRUCK, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW);
                     }
                 }
                 // add to scenario: current + planned (Functions.java:2620-2627)
@@ -2812,7 +2646,7 @@ public final class HeadlessLoader {
             }
             if (house.p_eigenOprit) {                                      // oprit -> chance to start with EV
                 if (random.randomTrue(avgc_data.p_ratioEVHousePersonalCars)) { // = agent p_shareOfElectricVehicleOwnership
-                    J_EAEV ev = f_addElectricVehicle(house, OL_VehicleType.CAR, true, 0, 0);
+                    J_EAEV ev = chargingStations.f_addElectricVehicle(house, OL_VehicleType.CAR, true, 0, 0);
                     ev.getTripTracker().setAnnualDistance_km(ev.getTripTracker().getAnnualDistance_km() * tripTrackerScaling);
                     if (house.f_getCurrentChargingType() == OL_ChargingAttitude.NONE) {
                         house.f_addChargingManagement(OL_ChargingAttitude.SIMPLE);
@@ -3223,7 +3057,7 @@ public final class HeadlessLoader {
      * where data_Generic was never fetched — then those chains are skipped (documented) rather than crashing
      * the engine trip tracker on empty trips.
      */
-    private boolean vehicleMobilityAvailable() {
+    boolean vehicleMobilityAvailable() {
         return energyModel.p_householdTripsCsv != null;
     }
 
@@ -3237,7 +3071,7 @@ public final class HeadlessLoader {
      * carry ~54.6 MWh/yr of default-EV load (proven by the RESIDENTIAL_Huidige golden). Loading the xlsx here
      * would still be an UNFAITHFUL improvement. Do NOT flip this gate for Woonwijk.
      */
-    private boolean chargerProfilesAvailable() {
+    boolean chargerProfilesAvailable() {
         return !db.c_chargerProfiles_data.isEmpty() || !energyModel.c_chargerProfiles.isEmpty();
     }
 
@@ -3248,7 +3082,7 @@ public final class HeadlessLoader {
 
     // ------------------------------------------------------------------ subscope (full model: no filtering)
 
-    private List<Chargingstation_data> chargingstationsInSubScope(List<Chargingstation_data> all) { return all; }
+    List<Chargingstation_data> chargingstationsInSubScope(List<Chargingstation_data> all) { return all; }
     private List<Electrolyser_data> electrolysersInSubScope(List<Electrolyser_data> all) { return all; }
     private List<Battery_data> batteriesInSubScope(List<Battery_data> all) { return all; }
     private List<Building_data> buildingsInSubScope(List<Building_data> all) { return all; }
