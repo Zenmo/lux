@@ -21,7 +21,7 @@ public class DoubleCompare {
     // d = round(d);
     // return d == 0.0;
 
-		return Math.abs(d) < EPSILON;
+    return Math.abs(d) < EPSILON;
   }
 
   public static boolean lessThanZero(double d) {
