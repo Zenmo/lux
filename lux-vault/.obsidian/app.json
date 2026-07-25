@@ -1,0 +1,12 @@
+{
+  "showInlineTitle": true,
+  "attachmentFolderPath": "assets",
+  "alwaysUpdateLinks": true,
+  "newLinkFormat": "shortest",
+  "useMarkdownLinks": false,
+  "readableLineLength": true,
+  "strictLineBreaks": false,
+  "defaultViewMode": "source",
+  "livePreview": true,
+  "promptDelete": false
+}

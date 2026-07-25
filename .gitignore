@@ -17,3 +17,9 @@ captures
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
+
+# Documentation vault: attachments (images, screenshots) stay on disk, out of git
+lux-vault/assets/
+# Obsidian per-machine UI state (the shared app/appearance/core-plugins config is committed)
+lux-vault/.obsidian/workspace*
+lux-vault/.obsidian/cache/

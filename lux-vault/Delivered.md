@@ -1,0 +1,29 @@
+# Delivered
+
+*Which output exists, where it is (full path), and which version is "the good one". Attachments (images, screenshots) go to `lux-vault\assets`, kept out of git.*
+
+## The repository
+
+- **`C:\dev\lux2`** — git, branch `main`, seven commits (all 23 July 2026, all by Erik van Velzen) plus this vault's commits. Structure in [[Repo map]].
+
+## Contents
+
+| What | Where (full path) | Note |
+|---|---|---|
+| Documentation vault | `C:\dev\lux2\lux-vault\` | This vault. Open in Obsidian as a folder-vault at exactly that path. |
+| Working agreement | `C:\dev\lux2\lux-vault\Workflow.md` + `C:\dev\lux2\CLAUDE.md` | `CLAUDE.md` is only the loading hook; the agreement itself is the note. |
+| Backend | `C:\dev\lux2\backend\` | Gradle, rootProject `lux`: `:shared` (Kotlin Multiplatform), `:merged` (Java engine + loader + API), `:anylogicstub`. |
+| JSON API | `C:\dev\lux2\backend\merged\src\main\java\energy\lux\server\CatalogServer.java` | Seven endpoints on port 8080. Start: `cd backend` then `.\gradlew.bat :merged:runCatalogServer`. |
+| Frontend | `C:\dev\lux2\frontend\` | Svelte 5 + Vite 8 + Tailwind v4, port 5175. Start: `npm install --include=dev` then `npm run dev`. |
+| Design system | `C:\dev\lux2\frontend\src\lux\` | LUX tokens, components, dataviz tokens, fonts. |
+| Model input data | `C:\dev\lux2\backend\merged\data\` | `Demo_Bedrijventerrein-main\` and `Demo_Woonwijk-main\`, each with its own README. |
+| Map data | `C:\dev\lux2\frontend\public\data\` | GeoJSON per dataset (buildings, chargers, congestion, feeders, net, outages) plus `*.roofs.glb` 3D roof meshes. |
+| Human entry point | `C:\dev\lux2\README.md` | Prerequisites and start instructions. "Run containerized" is still `(todo)`. |
+
+## Neighbours (not part of this repo)
+
+- **`C:\dev\lux-refactor`** — the predecessor: headless AnyLogic-free port with its own `CLAUDE.md`, `docs\` tree, golden master and parity harness. Archive to consult, not active v2 content. See question E in [[Choices and questions]].
+
+## The "good" versions
+
+- **Nothing is verified as running yet on this machine.** The start commands above are the README's; they have not been executed in this session, so treat them as documented-but-unproven until the first card on the [[Task board]] is done.
