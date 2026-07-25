@@ -6,6 +6,7 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
+- [ ] **A-18 · Go or veto: tighten how a commit is checked before it leaves** — proposal in [[Proposal - gate the commit, not the desk]]. *Why it exists: today's only red ([PR #39](https://github.com/Zenmo/lux2/pull/39), the one handed to Ate) was checked against the session's working files and shipped as a commit that was missing one of them. CI said so 92 seconds later; `main` was never touched. Six candidate cures are priced with measured numbers; my recommendation is the cheap three (leftover-file warning ~0.1 s, a green check before a teammate-facing PR is called done ~3–6 min once, and every reported number naming the commit it came from — 0 s). Nothing implemented; a veto costs nothing, since the existing nets did catch it.*
 
 
 ## Do

@@ -7,6 +7,7 @@
 | [[LIVE - marathon progress board]] | **The follow-along screen**: what every session is doing right now in plain language, what landed today with the number that proves it, what is queued, and whether anything is stuck | **LIVE — refreshed as things land** |
 | [[Strategy - LUX v2]] | What v2 is for, where it stands (measured), the iron rules, architecture direction, what carries over from lux-refactor, the team (section in Auke's voice) | signed off; v3 edits in |
 | [[Marathon 25-26 July and week plan]] | **v4**: all three rounds folded; anchors measured green; Track K, Track G pipeline, cleanup tracks, 14-issue dispositions | **RUNNING — GO Sat 26 Jul 11:30** |
+| [[Proposal - gate the commit, not the desk]] | After the first red PR (#39): will the "checked the desk, shipped the box" mistake recur, and six candidate cures with measured wall-time costs | **waiting on Auke** |
 | [[Auke's review checklist]] | Round-1 worksheet — all eleven questions (Q0–Q10) answered 25 Jul, folded into plan v3 | done (record) |
 
 ## How a plan works here
