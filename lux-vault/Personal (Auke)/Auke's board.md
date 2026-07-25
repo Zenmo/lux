@@ -6,8 +6,6 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
-- [ ] **A-21 · May Claude start the safe chores from the big project inspection? (~2 min)** — We had the whole project inspected ([[Architecture review - LUX v2 forward plan]]). Worth knowing, no action needed: the project is further along than our own notes claimed, and one dataset contains real home addresses — so the app must sit behind a login before anyone shares a link outside the team (a Monday team topic, not this decision). The decision: the inspection lists **safe chores** — extra automatic tests, file tidying, backing up the proof archive, and description documents for Erik. Safe means nothing the app does or shows changes; this includes restarting the two bookkeeping helpers you halted earlier (they only update our own records). **May Claude start these safe chores now? · A. Yes, all of them *(recommended)* · B. No, wait until after Monday's team talk.** Type A or B here or in the note's §7. *(The card used to mention a "letters sitting" — that is not a decision, just a reminder that the other cards below can be answered in one sitting whenever it suits.)*
-
 - [ ] **A-20 · Make the five screens look like the original — three questions** *(details: [[Plan - visual redesign of the five screens]] §3–§4; answer with e.g. "F2, R2, go" — in chat or in the note)*
 	**Q1 — Which letter-style (font) should the text use?** Today's situation in one sentence: the headings already use your LUX fonts, but the font meant for normal text was never actually switched on, so everyone silently sees a standard Windows font.
 	- **F1** — keep the LUX fonts and switch the normal-text font on properly *(plan's recommendation; free, no rights question)*
@@ -27,6 +25,8 @@ kanban-plugin: board
 	- **"BCDE" = all recommended · nothing typed = nothing extra, today's setup stays.**
 
 ## Do
+
+- [ ] **A-26 · Back up the proof archive — only you can (~1 h, our biggest data-loss risk)** — The evidence that the port matches the old model (2.4 GB of recorded outputs) lives in exactly one place: `C:\dev\lux-refactor\golden\` on machine 1, and that repo also has 20 commits never pushed to GitHub. One disk failure loses both. Two steps, whenever it suits this weekend: **(1)** in `C:\dev\lux-refactor`: `git push` (the 20 commits). **(2)** copy the `golden\` folder to any second place you trust — external drive, NAS, or cloud drive. Claude can't do this: pushing that repo and picking the storage are yours. *(From the inspection, [[Architecture review - LUX v2 forward plan]] §5 Arc A row A2.)*
 
 - [ ] **A-23 · Prompt 1 is executed — one note to read, no letters to type** — [[Proof - GUI tour 25 July]]. You asked to be convinced the GUI works, *including the things that supposedly could not be built because backend data was missing*. It is built, and almost none of it needed dummy data: **map layers 5 of 8 → 8 of 8** · **filters 9 of 14 → 13 of 14** · **charts 14 of 17 → 15 of 17** · **company screen 13 of 43 → 40 of 43 controls**. Exactly **one** element in the whole app is fed by anything other than real engine output, and it carries a visible text badge (never colour — the register that holds it fails the build if a dummy is ever left behind). The nine vehicle sliders and the 7x24 rijtijden-configurator, the two biggest "blocked" items, are wired and were driven in the browser: moving *Auto's — Elektrisch* from 7 to 20 converted all 13 petrol cars and moved that connection's verbruik 2.592 → 2.603 MWh. Gates: 26 backend tests green, svelte-check 163 files 0 errors, 0 console errors across the tour on both datasets. **Two things are honestly not delivered**: no screenshots (the browser pane cannot composite a frame in this session — the note says so and every step is re-clickable), and two charts plus three buttons stay blocked *with reasons that are true today*. ~15 min to read; nothing waits on you.
 
@@ -52,6 +52,8 @@ kanban-plugin: board
 
 
 ## Done
+
+- [x] **A-21 · Answered "A — of course" (25 Jul 23:50): the safe chores from the big inspection are GO.** In plain words, what you said yes to: extra automatic tests, file tidying, description documents for Erik, and restarting the two bookkeeping helpers you halted earlier — none of it changes what the app does or shows. Started the same night: the project bookkeeping rebuild and the API description document (both safe beside the overnight cleanup run — no shared files, no build use). The build-touching chores queue behind that run; the list lives on the [[Task board]]. One piece only your hands can do became its own card: **A-26** (back up the proof archive). Still open, no hurry: the letters on A-20 and A-19 plus the A-04 dossiers, one sitting whenever it suits. Details: [[Architecture review - LUX v2 forward plan]] §7.
 
 - [x] **A-25 · Overnight notes job — Auke answered "A A", retired (25 Jul).** Q1 = A: keep what the job did (origin labels + 6 folder notes; the 34 existing explanation notes stay untouched). Q2 = A: the one-minute leftover — labelling Ate's file and its folder note once [#39](https://github.com/Zenmo/lux2/pull/39) merges — folded into the loader task that already waits on Ate ([[Run plan - wave 2 unattended overnight]] §5). Briefly described for Ate in [[Monday debrief - input for Fable]] §7. Never comes back.
 

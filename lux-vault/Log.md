@@ -2,6 +2,13 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 23:50 — A-21 answered "A — of course": the inspection's safe lanes are GO, first two units launched
+
+- **What**: Auke answered card A-21 with A (all safe chores). Processed: card → Done, review-note status → sitting-1 GO, go-scope + tonight's sequencing on [[Task board]], new card **A-26** (goldens backup — Auke's hands; the review's highest preservation risk), [[Start here]] refreshed.
+- **Launched the same minute, as background executor agents**: A1 (rebuild [[Port completeness register]] + the #14 coverage census with the review's §1 corrections) and the Arc E contract inventory (9 endpoints, ~248 keys, groundwork for Erik's #2). Both vault-only: no code edits, no gradle, no files the wave-2 run touches.
+- **Why only two tonight**: wave-2 owns the build until it finishes; A3, D1–D10 and the tool ports queue behind it, with D5 (order_check in CI) mandatory before any further cleanup wave.
+- **How checked**: answer verbatim in chat; go-scope read from [[Architecture review - LUX v2 forward plan]] §7 sitting 1; collision check by unit list (wave-2's U-units edit engine/loader code — neither agent writes code). Agent results and their commit shas land in this Log when they report back.
+
 ## 2026-07-25 late — A-25 answered "A A" and retired; decision-ask format rule adopted
 
 - **What**: Auke answered card A-25 (the U7 javadoc questions): Q1 = A — U7's delivered reading stands, the 34 existing class javadocs stay; Q2 = A — the `HeadlessLoader.java` marker + `energy/lux/loader` package doc fold into U5, which already waits on Ate merging [#39](https://github.com/Zenmo/lux2/pull/39). Recorded in [[Run plan - wave 2 unattended overnight]] §5; brief description for Ate added to [[Monday debrief - input for Fable]] §7; card moved to Done. Issue retired — never re-raise.
