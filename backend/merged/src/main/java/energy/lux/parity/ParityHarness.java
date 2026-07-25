@@ -309,6 +309,81 @@ public final class ParityHarness {
         }
     }
 
+    /**
+     * Build the model for {@code db}/{@code config}, apply the scenario presets, and run the full year —
+     * the exact code path the anchors are measured on. Lifted verbatim out of {@link #main} (2026-07-25,
+     * marathon plan 0.2) so the JUnit anchor gate ({@code energy.lux.parity.AnchorTest}) measures the SAME
+     * path as the CLI instead of a look-alike copy. No line of the body changed; only the trailing
+     * {@code return em;} is new.
+     *
+     * @param poolOverride company-electricity pool from a golden's inputs block, or {@code null} for the
+     *                     committed demo default
+     */
+    public static EnergyModel buildAndRun(String db, ProjectConfig config, boolean isResidential,
+                                          String scenario, Double poolOverride) {
+        HeadlessLoader loader = new HeadlessLoader(db, config, poolOverride);
+        EnergyModel em = loader.loadAndBuild();
+
+        // --- RESIDENTIAL "Huidige situatie" scenario presets (f_setSliderPresets_Demo_Woonwijk order:
+        // dakzon/PV 20% -> elektrisch koken 30% -> elektrische warmtepomp 20%). Applied AFTER loadAndBuild and
+        // BEFORE the run, only for the woonwijk project, so the headless base matches the AnyLogic
+        // RESIDENTIAL_Huidige golden. The cooking preset draws from a fixed-seed LoaderRandom: the COUNT of
+        // electric-cooking houses is aggregate-faithful, but WHICH houses flip is NOT AnyLogic-bit-identical
+        // (LoaderRandom parity note) — for bit-exact cooking parity the captured RNG manifest must be replayed.
+        // Only "Huidige situatie" runs this proven byte-identical inline path (RESIDENTIAL_Huidige = 17251.44);
+        // the 2030 scenarios route through the shared SliderCatalog below.
+        if (isResidential && scenario.equals("Huidige situatie")) {
+            LoaderRandom presetRng = new LoaderRandom.Seeded(20240701L);
+            List<GCHouse> houses = new ArrayList<>(em.Houses);
+
+            // 1) dakzon 20% — geordende PV-huizen (zonder-PV eerst, dan met-PV), net als SliderCatalog.buildOrderedPVHouses.
+            List<GCHouse> housesWithoutPV = houses.stream()
+                    .filter(gc -> !gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW))
+                    .collect(Collectors.toList());
+            List<GCHouse> orderedPVHouses = new ArrayList<>(housesWithoutPV);
+            List<GCHouse> housesWithPV = new ArrayList<>(houses);
+            housesWithPV.removeAll(housesWithoutPV);
+            orderedPVHouses.addAll(housesWithPV);
+            SliderEffects.setPVSystemHouses(em, orderedPVHouses, houses, 20);
+            em.f_updateActiveAssetsMetaData();
+
+            // 2) elektrisch koken 30% (RNG-selectie, aggregaat-faithful).
+            SliderEffects.setElectricCooking(em, houses, 30, presetRng);
+            em.f_updateActiveAssetsMetaData();
+
+            // 3) elektrische warmtepomp 20% — geordende warmte-huizen (zonder-HP eerst, dan met-HP) per
+            // f_initialHeatingSystemsOrder (Zero_Interface:526).
+            List<GCHouse> housesWithoutHP = houses.stream()
+                    .filter(gc -> gc.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP)
+                    .collect(Collectors.toList());
+            List<GridConnection> orderedHeatingHouses = new ArrayList<GridConnection>(housesWithoutHP);
+            List<GCHouse> housesWithHP = new ArrayList<>(houses);
+            housesWithHP.removeAll(housesWithoutHP);
+            orderedHeatingHouses.addAll(housesWithHP);
+            SliderEffects.setHeatingSystems(em, new ArrayList<GridConnection>(houses), orderedHeatingHouses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, 20);
+            em.f_updateActiveAssetsMetaData();
+        } else if (isResidential) {
+            // RESIDENTIAL 2030 scenarios ("2030: Netcongestie" / "2030: Oplossing"): apply the faithful slider
+            // presets (dakzon 50% / thuisbatterij 0|100% / e-koken 40% / warmtepomp 60% / prive-EV 30%) AND the
+            // buurtbatterij B1/B2/B3 activation through the shared SliderCatalog — the single source of truth also
+            // used by RunWoonwijkScenarios. NOT byte-identical to a golden by construction: public-charger load is
+            // a documented STUB, and cooking/EV house-selection is aggregate-faithful (LoaderRandom != AnyLogic
+            // stream). So these DIVERGE on chargers/cooking — declared, not a bug.
+            SliderCatalog.forProject(em, true).applyScenario(em, scenario);
+            em.f_updateActiveAssetsMetaData();
+        } else {
+            // BUSINESSPARK Current<->Future scenario apply (Milestone A). Runs on the freshly-loaded model, before
+            // the run. Default "Huidige situatie" re-applies Current (a faithful idempotent no-op) and keeps GB1 +
+            // Electrolyser1 paused, so this stays byte-identical to the pre-scenario BP baseline. rng is threaded
+            // for the Milestone B/C vehicle-creation draws and is UNUSED here (the vehicle layer is stubbed).
+            LoaderRandom scenarioRng = new LoaderRandom.Seeded(20240701L);
+            BusinessparkScenario.applyScenario(em, scenario, scenarioRng);
+        }
+
+        em.f_runRapidSimulation();
+        return em;
+    }
+
     // ------------------------------------------------------------------ CLI
 
     public static void main(String[] args) throws Exception {
@@ -371,66 +446,7 @@ public final class ParityHarness {
         // bare no-preset baseline — consumed 17380.15595438114 twice, bit-identical. A harness must never do that.)
         String scenario = normalizeScenario(goldenScenario != null ? goldenScenario : scenarioArg);
 
-        HeadlessLoader loader = new HeadlessLoader(db, config, poolOverride);
-        EnergyModel em = loader.loadAndBuild();
-
-        // --- RESIDENTIAL "Huidige situatie" scenario presets (f_setSliderPresets_Demo_Woonwijk order:
-        // dakzon/PV 20% -> elektrisch koken 30% -> elektrische warmtepomp 20%). Applied AFTER loadAndBuild and
-        // BEFORE the run, only for the woonwijk project, so the headless base matches the AnyLogic
-        // RESIDENTIAL_Huidige golden. The cooking preset draws from a fixed-seed LoaderRandom: the COUNT of
-        // electric-cooking houses is aggregate-faithful, but WHICH houses flip is NOT AnyLogic-bit-identical
-        // (LoaderRandom parity note) — for bit-exact cooking parity the captured RNG manifest must be replayed.
-        // Only "Huidige situatie" runs this proven byte-identical inline path (RESIDENTIAL_Huidige = 17251.44);
-        // the 2030 scenarios route through the shared SliderCatalog below.
-        if (isResidential && scenario.equals("Huidige situatie")) {
-            LoaderRandom presetRng = new LoaderRandom.Seeded(20240701L);
-            List<GCHouse> houses = new ArrayList<>(em.Houses);
-
-            // 1) dakzon 20% — geordende PV-huizen (zonder-PV eerst, dan met-PV), net als SliderCatalog.buildOrderedPVHouses.
-            List<GCHouse> housesWithoutPV = houses.stream()
-                    .filter(gc -> !gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW))
-                    .collect(Collectors.toList());
-            List<GCHouse> orderedPVHouses = new ArrayList<>(housesWithoutPV);
-            List<GCHouse> housesWithPV = new ArrayList<>(houses);
-            housesWithPV.removeAll(housesWithoutPV);
-            orderedPVHouses.addAll(housesWithPV);
-            SliderEffects.setPVSystemHouses(em, orderedPVHouses, houses, 20);
-            em.f_updateActiveAssetsMetaData();
-
-            // 2) elektrisch koken 30% (RNG-selectie, aggregaat-faithful).
-            SliderEffects.setElectricCooking(em, houses, 30, presetRng);
-            em.f_updateActiveAssetsMetaData();
-
-            // 3) elektrische warmtepomp 20% — geordende warmte-huizen (zonder-HP eerst, dan met-HP) per
-            // f_initialHeatingSystemsOrder (Zero_Interface:526).
-            List<GCHouse> housesWithoutHP = houses.stream()
-                    .filter(gc -> gc.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP)
-                    .collect(Collectors.toList());
-            List<GridConnection> orderedHeatingHouses = new ArrayList<GridConnection>(housesWithoutHP);
-            List<GCHouse> housesWithHP = new ArrayList<>(houses);
-            housesWithHP.removeAll(housesWithoutHP);
-            orderedHeatingHouses.addAll(housesWithHP);
-            SliderEffects.setHeatingSystems(em, new ArrayList<GridConnection>(houses), orderedHeatingHouses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, 20);
-            em.f_updateActiveAssetsMetaData();
-        } else if (isResidential) {
-            // RESIDENTIAL 2030 scenarios ("2030: Netcongestie" / "2030: Oplossing"): apply the faithful slider
-            // presets (dakzon 50% / thuisbatterij 0|100% / e-koken 40% / warmtepomp 60% / prive-EV 30%) AND the
-            // buurtbatterij B1/B2/B3 activation through the shared SliderCatalog — the single source of truth also
-            // used by RunWoonwijkScenarios. NOT byte-identical to a golden by construction: public-charger load is
-            // a documented STUB, and cooking/EV house-selection is aggregate-faithful (LoaderRandom != AnyLogic
-            // stream). So these DIVERGE on chargers/cooking — declared, not a bug.
-            SliderCatalog.forProject(em, true).applyScenario(em, scenario);
-            em.f_updateActiveAssetsMetaData();
-        } else {
-            // BUSINESSPARK Current<->Future scenario apply (Milestone A). Runs on the freshly-loaded model, before
-            // the run. Default "Huidige situatie" re-applies Current (a faithful idempotent no-op) and keeps GB1 +
-            // Electrolyser1 paused, so this stays byte-identical to the pre-scenario BP baseline. rng is threaded
-            // for the Milestone B/C vehicle-creation draws and is UNUSED here (the vehicle layer is stubbed).
-            LoaderRandom scenarioRng = new LoaderRandom.Seeded(20240701L);
-            BusinessparkScenario.applyScenario(em, scenario, scenarioRng);
-        }
-
-        em.f_runRapidSimulation();
+        EnergyModel em = buildAndRun(db, config, isResidential, scenario, poolOverride);
 
         ObjectNode headless = harness.buildHeadlessDoc(em);
 

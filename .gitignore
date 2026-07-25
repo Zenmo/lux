@@ -23,8 +23,12 @@ node_modules/
 lux-vault/assets/*
 !lux-vault/assets/remake/
 
-# Engine run artifacts (ui json, fixtures stay local; see marathon plan Phase 0)
-spike/
+# Engine run artifacts: anchor runs write spike/ui/data/*.json and spike/out/*.json uncontrollably.
+# EXCEPTION: spike/fixtures/ is committed — the survey fixture is an INPUT the BUSINESSPARK anchors need
+# (13 surveys / 225 grid connections; without it the model loads 223 and every anchor shifts), so CI on a
+# fresh clone cannot run the gate without it. See marathon plan Phase 0 (0.1, 0.2, 0.3b).
+spike/*
+!spike/fixtures/
 # Obsidian per-machine UI state (the shared app/appearance/core-plugins config is committed)
 lux-vault/.obsidian/workspace*
 lux-vault/.obsidian/cache/
