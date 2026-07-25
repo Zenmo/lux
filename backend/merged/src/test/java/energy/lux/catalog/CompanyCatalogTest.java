@@ -45,7 +45,14 @@ public class CompanyCatalogTest {
 
     /** The 43 = 40 native {@code <Control>} elements + 3 hand-drawn composite controls (REMAKE_SPEC §4.1). */
     private static final int EXPECT_TOTAL = 43;
-    private static final int EXPECT_LIVE = 13;
+    /**
+     * G5 (B3+B4+B5): was 13. The three "not ported" reasons on the scenario radio, the heating radio and the
+     * activate/pause control were measured STALE (the functions they named are ported); the nine vehicle sliders
+     * are wired now that their replacement loops are bounded; and the fifteen trip-configurator controls are
+     * wired now that f_confirmVehicleTripsConfiguration is ported. What is left blocked is the three
+     * AnyLogic-IDE navigation buttons, which have no web equivalent and never will.
+     */
+    private static final int EXPECT_LIVE = 40;
     private static final int EXPECT_BLOCKED = EXPECT_TOTAL - EXPECT_LIVE;
 
     private static EnergyModel em;
@@ -104,20 +111,39 @@ public class CompanyCatalogTest {
     }
 
     @Test
-    void theNineVehicleSlidersAreRenderedButDeliberatelyNotWired() {
-        // The standing do-not-expose decision (infinite loop in f_set*VehicleSliders' replacement while-loops),
-        // unchanged by the remake — REMAKE_SPEC - tabMobility. They must be VISIBLE and DISABLED, not absent.
+    void theNineVehicleSlidersAreLiveAndCarryRealRangesNotAnInventedOne() {
+        // G5-B4. These nine used to ship rendered-but-disabled with a hardcoded 0..500 range - an invented number,
+        // on screen, unbadged. They are wired now that the replacement loops are bounded, and every range comes
+        // from the source's own f_setCar/Van/TruckSliderPresets formulas over this connection's own fleet.
         Map<String, Object> doc = CompanyCatalog.toMap(em, company, CompanyCatalog.snapshot(company));
-        List<String> vehicleIds = flatten(doc).stream()
-                .map(c -> (String) c.get("id"))
-                .filter(id -> id.endsWith("CarsCompany") || id.endsWith("VansCompany") || id.endsWith("TrucksCompany"))
+        List<Map<String, Object>> vehicles = flatten(doc).stream()
+                .filter(c -> {
+                    String id = (String) c.get("id");
+                    return id.endsWith("CarsCompany") || id.endsWith("VansCompany") || id.endsWith("TrucksCompany");
+                })
                 .toList();
-        assertEquals(9, vehicleIds.size(), "3 fuels x cars/vans/trucks");
-        for (Map<String, Object> c : flatten(doc)) {
-            if (vehicleIds.contains((String) c.get("id"))) {
-                assertFalse(Boolean.TRUE.equals(c.get("served")), c.get("id") + " must stay unwired");
-            }
+        assertEquals(9, vehicles.size(), "3 fuels x cars/vans/trucks");
+        for (Map<String, Object> c : vehicles) {
+            String id = (String) c.get("id");
+            assertTrue(Boolean.TRUE.equals(c.get("served")), id + " must be wired");
+            assertNotNull(c.get("value"), id + " must report the connection's live count");
+            assertNotNull(c.get("boundsSource"), id + " must say where its range comes from");
+            double max = ((Number) c.get("max")).doubleValue();
+            assertFalse(max == 500.0 && ((Number) c.get("min")).doubleValue() == 0.0,
+                    id + " must not ship the old invented 0..500 range");
+            assertTrue(max >= ((Number) c.get("value")).doubleValue(),
+                    id + " max (" + max + ") must not sit below its own current value");
         }
+    }
+
+    @Test
+    void aVehicleSliderTargetOutsideItsOwnRangeIsRefusedBeforeAnythingMoves() {
+        // G5-B4. The bound is the source's own slider range; a request past it is refused rather than allowed to
+        // drive the replacement loops into territory the counters cannot support.
+        int before = company.c_vehicleAssets.size();
+        assertThrows(IllegalArgumentException.class,
+                () -> CompanyCatalog.applyValues(em, company, Map.of("sl_electricCarsCompany", 100000.0)));
+        assertEquals(before, company.c_vehicleAssets.size(), "a refused vehicle target must change nothing");
     }
 
     @Test
@@ -206,14 +232,34 @@ public class CompanyCatalogTest {
     }
 
     @Test
-    void blockedIdsAreIgnoredByApplyValues() {
-        // Not "throws" — ignored. A blocked control simply has no door, so a request naming it changes nothing.
+    void unknownAndDisplayOnlyIdsAreIgnoredByApplyValues() {
+        // Not "throws" - ignored. A control with no engine door behind it (the three AnyLogic-IDE navigation
+        // buttons, the dialog's own checkboxes) and an id that does not exist at all both change nothing.
         List<String> applied = CompanyCatalog.applyValues(em, company, Map.of(
-                "sl_electricCarsCompany", 42.0,
-                "rb_heatingTypePrivateUI", 2.0,
+                "button1", 1.0,
                 "cb_configureVehicleTripsMonday", 1.0,
                 "not_a_control_at_all", 1.0));
-        assertEquals(List.of(), applied, "no blocked or unknown id may reach engine physics");
+        assertEquals(List.of(), applied, "no display-only or unknown id may reach engine physics");
+    }
+
+    @Test
+    void theOneUndefinedHeatingOptionIsRefusedAndTheFourRealOnesAreOffered() {
+        // G5-B3. The heating radio is live for its four buildable types; option 4 ("Custom") has no case in
+        // f_setHeatingType, so picking it would strip the heating installation and build nothing back. It is
+        // refused at the door, and the row says so on screen.
+        Map<String, Object> doc = CompanyCatalog.toMap(em, company, CompanyCatalog.snapshot(company));
+        Map<String, Object> radio = flatten(doc).stream()
+                .filter(c -> "rb_heatingTypePrivateUI".equals(c.get("id"))).findFirst().orElseThrow();
+        assertTrue(Boolean.TRUE.equals(radio.get("served")), "the heating radio is live for its four real types");
+        assertEquals(List.of(4), radio.get("disabledOptions"));
+        assertNotNull(radio.get("optionReason"), "the refused option must say why on screen");
+
+        double pv0 = CompanyEffects.installedPV_kW(company);
+        assertThrows(IllegalArgumentException.class, () -> CompanyCatalog.applyValues(em, company, Map.of(
+                "rb_heatingTypePrivateUI", 4.0,
+                "sl_rooftopPVCompany", pv0 + 100)));
+        assertEquals(pv0, CompanyEffects.installedPV_kW(company), 1e-9,
+                "the valid half of a refused batch must not slip through");
     }
 
     /** Every control row of the document, flattened out of its groups. */

@@ -13,9 +13,13 @@ import energy.lux.loader.LoaderRandom;
 import energy.lux.loader.ProjectConfig;
 import energy.lux.model.EnergyCoop;
 import energy.lux.model.EnergyModel;
+import energy.lux.loader.NeighbourhoodRegions;
 import energy.lux.model.GIS_Building;
 import energy.lux.model.GridConnection;
 import energy.lux.model.GridNode;
+import energy.lux.model.OL_Days;
+import energy.lux.model.OL_VehicleType;
+import energy.lux.scenario.TripConfiguration;
 import energy.lux.results.RapidRunSerializer;
 import energy.lux.util.RepoRoot;
 
@@ -27,8 +31,10 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 
@@ -279,8 +285,18 @@ public final class CatalogServer {
                         s.companyBaselines.computeIfAbsent(id, k -> CompanyCatalog.snapshot(gc));
 
                 if (!post) {
-                    sendJson(ex, 200, mapper.writeValueAsString(CompanyCatalog.toMap(s.em, gc, baseline)));
+                    sendJson(ex, 200, mapper.writeValueAsString(CompanyCatalog.toMap(s.em, gc, baseline, s.scenario)));
                     return;
+                }
+
+                // G5-B5 — the trip configurator's own write, additive next to `values` (which is Number-only, so a
+                // 7x24 grid could never have travelled through it). PROVISIONAL under Erik's #2, like the rest of
+                // this endpoint. Shape: {tripConfig: {vehicleType, matrix[7][24], weeklyTravelDistance_km,
+                // dailyDistinction?, activeDays?[]}} to set one, or {tripConfig: {reset: true}} to put every
+                // vehicle of this connection back on its original trip tracker.
+                Map<String, Object> tripResult = null;
+                if (body.get("tripConfig") instanceof Map<?, ?> tc && !tc.isEmpty()) {
+                    tripResult = applyTripConfig(s, gc, tc);
                 }
 
                 List<String> applied = List.of();
@@ -295,8 +311,9 @@ public final class CatalogServer {
                 }
                 s.em.f_runRapidSimulation(); // ONE batched recompute, exactly like /values
                 Map<String, Object> payload = resultsPayload(s);
-                payload.put("company", CompanyCatalog.toMap(s.em, gc, baseline));
+                payload.put("company", CompanyCatalog.toMap(s.em, gc, baseline, s.scenario));
                 payload.put("appliedCompanyValues", applied);
+                if (tripResult != null) payload.put("appliedTripConfig", tripResult); // G5-B5
                 sendJson(ex, 200, serializer.toJson(payload));
             }
         } catch (IllegalArgumentException e) {
@@ -304,6 +321,55 @@ public final class CatalogServer {
         } catch (Exception e) {
             sendError(ex, e);
         }
+    }
+
+    /**
+     * G5-B5 — one trip-configurator write. Either {@code reset: true} (put every vehicle of this connection back
+     * on the trip tracker it had before any custom configuration) or a full grid for one vehicle class. A grid
+     * that is not 7&times;24, or a weekly distance that is not above zero, is refused by
+     * {@link TripConfiguration#confirm} with the source's own message — the caller sees the refusal instead of a
+     * silently ignored request. Marks the scenario Custom for the same reason every other company write does.
+     */
+    private static Map<String, Object> applyTripConfig(ModelSession s, GridConnection gc, Map<?, ?> tc) {
+        LinkedHashMap<String, Object> out = new LinkedHashMap<>();
+        if (Boolean.TRUE.equals(tc.get("reset"))) {
+            int n = TripConfiguration.resetToOriginal(s.em, gc);
+            out.put("action", "reset");
+            out.put("vehiclesChanged", n);
+            if (n > 0) s.scenario = "Custom";
+            return out;
+        }
+        OL_VehicleType type = OL_VehicleType.valueOf(String.valueOf(tc.get("vehicleType")).toUpperCase());
+        boolean[][] matrix = new boolean[TripConfiguration.DAYS][TripConfiguration.HOURS];
+        if (!(tc.get("matrix") instanceof List<?> rows) || rows.size() != TripConfiguration.DAYS) {
+            throw new IllegalArgumentException("tripConfig.matrix must be a 7 x 24 array of booleans");
+        }
+        for (int d = 0; d < TripConfiguration.DAYS; d++) {
+            if (!(rows.get(d) instanceof List<?> cols) || cols.size() != TripConfiguration.HOURS) {
+                throw new IllegalArgumentException("tripConfig.matrix row " + d + " must have 24 entries");
+            }
+            for (int h = 0; h < TripConfiguration.HOURS; h++) {
+                Object cell = cols.get(h);
+                matrix[d][h] = Boolean.TRUE.equals(cell) || (cell instanceof Number n && n.intValue() != 0);
+            }
+        }
+        double km = num(tc.get("weeklyTravelDistance_km"), 0);
+        boolean dailyDistinction = Boolean.TRUE.equals(tc.get("dailyDistinction"));
+        Set<OL_Days> activeDays = new LinkedHashSet<>();
+        if (tc.get("activeDays") instanceof List<?> days) {
+            for (Object d : days) {
+                if (d != null) activeDays.add(OL_Days.valueOf(String.valueOf(d).toUpperCase()));
+            }
+        }
+        if (activeDays.isEmpty()) activeDays.addAll(List.of(OL_Days.values()));
+
+        int n = TripConfiguration.confirm(s.em, gc, type, matrix, km, dailyDistinction, activeDays);
+        s.scenario = "Custom";
+        out.put("action", "confirm");
+        out.put("vehicleType", type.toString());
+        out.put("vehiclesChanged", n);
+        out.put("weeklyTravelDistance_km", km);
+        return out;
     }
 
     /** The dataset's connection with this id, or {@code null}. */
@@ -477,16 +543,21 @@ public final class CatalogServer {
     private void handleGeo(HttpExchange ex) throws IOException {
         if (preflight(ex)) return;
         try {
-            ModelSession s = session(datasetParam(ex));
+            String dataset = datasetParam(ex);
+            ModelSession s = session(dataset);
             synchronized (s) {
-                sendJson(ex, 200, mapper.writeValueAsString(geoPayload(s.em)));
+                sendJson(ex, 200, mapper.writeValueAsString(geoPayload(s.em, dataset)));
             }
         } catch (Exception e) {
             sendError(ex, e);
         }
     }
 
-    private Map<String, Object> geoPayload(EnergyModel em) {
+    private Map<String, Object> geoPayload(EnergyModel em, String dataset) {
+        // G5-B1: which region/neighbourhood each connection sits in, so the SELECTED_NEIGHBORHOOD filter has a
+        // real membership test instead of a guess. Built once, read below per connection.
+        Map<String, String> regionOfGc = new LinkedHashMap<>();
+        List<Object> regions = regionObjects(em, dataset, regionOfGc);
         List<Object> nodes = new ArrayList<>();
         for (GridNode n : em.pop_gridNodes) {
             if (n.p_latitude == 0 && n.p_longitude == 0) continue;
@@ -507,13 +578,87 @@ public final class CatalogServer {
             m.put("lat", gc.p_latitude);
             m.put("lon", gc.p_longitude);
             m.put("parentId", gc.p_parentNodeElectricID);
+            m.put("regionId", regionOfGc.get(gc.p_gridConnectionID)); // G5-B1, appended; null = in no region
             conns.add(m);
         }
         LinkedHashMap<String, Object> root = new LinkedHashMap<>();
         root.put("gridNodes", nodes);
         root.put("connections", conns);
         root.put("buildings", buildingPolygons(em)); // G3-U5, appended: engine-provided outlines + GC ids
+        root.put("regions", regions);                // G5-B1, appended: REGION/NEIGHBOURHOOD GIS objects
         return root;
+    }
+
+    /**
+     * G5-B1 — the neighbourhood/region polygons the "geselecteerde buurt" filter tests membership against,
+     * with the grid connections each one contains.
+     *
+     * <p><b>Where the data comes from, and why not from the model.</b> The AnyLogic {@code f_createGISRegions}
+     * builds one REGION/NEIGHBOURHOOD {@code GIS_Object} per {@code NEIGHBOURHOODS} row; the headless loader
+     * keeps only that function's energy-total half and strips the GIS-object half as client-side, so
+     * {@code em.pop_GIS_Objects} is empty here (measured: 0 objects on both datasets). The rows themselves carry
+     * a name, a centroid and a WKT polygon, so this endpoint reads them read-only via
+     * {@link NeighbourhoodRegions} — the client-side half, done in the API layer, with the loader's own verbatim
+     * WKT parser and without touching a single loader file.
+     *
+     * <p><b>Membership.</b> AnyLogic fills {@code c_containedGridConnections} with its GIS runtime's containment
+     * test; there is no such runtime headless, so containment is an even-odd ray cast over the same ring
+     * ({@link NeighbourhoodRegions#contains}). Stated, not hidden: {@code membership: "point-in-polygon"} rides
+     * along on every region so the frontend can say so on screen.
+     *
+     * <p><b>Declared fallback.</b> A project whose database has no {@code NEIGHBOURHOODS} table, or whose rows
+     * carry no usable polygon, yields an empty array — and the filter then stays visibly blocked with its true
+     * reason instead of being fed an invented boundary. Nothing here invents geometry.
+     *
+     * <p>Fills {@code regionOfGc} as a side effect (gcId &rarr; region id) so {@code /geo.connections[]} can
+     * carry the membership straight on the connection.
+     */
+    private static List<Object> regionObjects(EnergyModel em, String dataset, Map<String, String> regionOfGc) {
+        List<Object> out = new ArrayList<>();
+        List<NeighbourhoodRegions.Region> rows;
+        try {
+            rows = NeighbourhoodRegions.read(resolve(dataset).db());
+        } catch (RuntimeException e) {
+            return out; // unknown dataset / unreadable db: no regions, filter stays blocked-honest
+        }
+        for (NeighbourhoodRegions.Region r : rows) {
+            // The NEIGHBOURHOODS table also carries the project's ANTI_LAYER mask (the "Anti-laag" cut-out row,
+            // present in both demo datasets). It is a drawing mask, not a neighbourhood, and offering it as a
+            // selectable area would be wrong — so only real area types are emitted.
+            if ("ANTI_LAYER".equals(r.type())) continue;
+            String id = r.code() != null && !r.code().isBlank() ? r.code() : r.name();
+            if (id == null || id.isBlank()) continue;
+            LinkedHashMap<String, Object> m = new LinkedHashMap<>();
+            m.put("id", id);
+            m.put("name", r.name());
+            m.put("type", r.type());
+            m.put("lat", r.lat());
+            m.put("lon", r.lon());
+            List<Object> ring = null;
+            if (r.points() != null) {
+                ring = new ArrayList<>(r.points().length / 2);
+                for (int i = 0; i + 1 < r.points().length; i += 2) {
+                    ring.add(new double[] {r.points()[i], r.points()[i + 1]});
+                }
+            }
+            m.put("polygon", ring);
+            m.put("membership", "point-in-polygon");
+            List<String> gcIds = new ArrayList<>();
+            if (r.points() != null) {
+                for (GridConnection gc : em.c_gridConnections) {
+                    if (gc.p_latitude == 0 && gc.p_longitude == 0) continue;
+                    if (regionOfGc.containsKey(gc.p_gridConnectionID)) continue; // first region wins, stable order
+                    if (NeighbourhoodRegions.contains(r.points(), gc.p_latitude, gc.p_longitude)) {
+                        gcIds.add(gc.p_gridConnectionID);
+                        regionOfGc.put(gc.p_gridConnectionID, id);
+                    }
+                }
+            }
+            m.put("gridConnectionIds", gcIds);
+            m.put("connectionCount", gcIds.size());
+            out.add(m);
+        }
+        return out;
     }
 
     /**

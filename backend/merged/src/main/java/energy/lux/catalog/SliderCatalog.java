@@ -259,6 +259,33 @@ public final class SliderCatalog {
                     (m, v) -> SliderEffects.setHeatingSystems(m, new ArrayList<GridConnection>(activeHouses(m)),
                             orderedHeatingHouses, OL_GridConnectionHeatingType.HYBRID_HEATPUMP, v)));
 
+            // G5-E4 - Warmtenet (HT), DISTRICTHEAT. Zelfde vorm als de drie rijen hierboven: f_setHeatingSystems
+            // kent DISTRICTHEAT (T2.1) en f_addHeatAsset bouwt er een warmte-afleverset voor, aangehaakt aan het
+            // HEAT-knooppunt van het model (dat het aanmaakt als het nog niet bestaat). Geen scenario-preset:
+            // geen enkel WW-scenario raakt het warmtenet.
+            defs.add(new SliderDef(
+                    "household_ht_district_heating", "Woningen op warmtenet (HT)", "wm_households",
+                    0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
+                    new LinkedHashMap<>(),
+                    m -> houseHeatingTypePct(activeHouses(m), OL_GridConnectionHeatingType.DISTRICTHEAT),
+                    (m, v) -> SliderEffects.setHeatingSystems(m, new ArrayList<GridConnection>(activeHouses(m)),
+                            orderedHeatingHouses, OL_GridConnectionHeatingType.DISTRICTHEAT, v)));
+
+            // G5-E4 - Warmtenet (LT), LT_DISTRICTHEAT: ZICHTBAAR, NIET BEDIENBAAR, met de waarheid van de bron.
+            // f_setHeatingSystems telt LT_DISTRICTHEAT wel mee, maar f_addHeatAsset (tabHeating:1010-1096) heeft er
+            // GEEN case voor - het origineel heeft er ook geen. Deze slider omhoog zetten zou dus per woning
+            // f_removeAllHeatingAssets doen en er niets voor terugbouwen: warmtevraag zonder warmte-installatie.
+            // Daarom staat de rij er wel (het percentage dat vandaag LT heeft is echt en wordt getoond), maar
+            // bedienen kan niet. Dit is de bron zelf, geen ontbrekende port.
+            defs.add(SliderDef.blocked(
+                    "household_lt_district_heating", "Woningen op warmtenet (LT)", "wm_households",
+                    0, 100, 1, "%", SliderKind.ASSET_PERCENTAGE,
+                    m -> houseHeatingTypePct(activeHouses(m), OL_GridConnectionHeatingType.LT_DISTRICTHEAT),
+                    "De bron kan dit type niet bouwen: f_addHeatAsset heeft geen case voor LT_DISTRICTHEAT "
+                            + "(wel voor HT-warmtenet). Deze slider verzetten zou de warmte-installatie van de "
+                            + "woningen verwijderen zonder er een terug te zetten, dus hij toont alleen het "
+                            + "huidige percentage."));
+
             // Isolatie (f_householdInsulation, tabHeating:434). Deterministisch (order-stabiel, GEEN RNG): pct van
             // NON-A-label-woningen krijgt extra schilisolatie (lossScalingFactor_fr 0.7). Noemer = niet-A-woningen.
             // Huidige-preset 0 (geen extra isolatie in de huidige situatie); 2030-presetwaarden nog niet uit
@@ -352,6 +379,60 @@ public final class SliderCatalog {
                     presetsHuidige(0),
                     m -> heatSavingsPct(m.UtilityConnections),
                     (m, v) -> SliderEffects.setHeatDemandReduction(m, v, new ArrayList<>(m.UtilityConnections))));
+
+            // G5-E3 - de vier bedrijfs-warmtemix rijen. Zelfde fysica als de woningrijen: f_setHeatingSystems over
+            // de ACTIEVE bedrijfsaansluitingen, met dezelfde order-stabiele lijst-conventie (geen RNG). De vier
+            // types die f_addHeatAsset kan bouwen zijn er; HYDROGENBURNER en LT_DISTRICTHEAT niet (zie hieronder).
+            List<GridConnection> orderedHeatingCompanies = buildOrderedHeatingCompanies(em);
+            for (Object[] row : new Object[][] {
+                    {"company_gas_burner_pct", "Bedrijven met gasketel", OL_GridConnectionHeatingType.GAS_BURNER},
+                    {"company_hybrid_heatpump_pct", "Bedrijven met hybride warmtepomp", OL_GridConnectionHeatingType.HYBRID_HEATPUMP},
+                    {"company_heat_pump_pct", "Bedrijven met warmtepomp (elektrisch)", OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP},
+                    {"company_district_heating_pct", "Bedrijven op warmtenet (HT)", OL_GridConnectionHeatingType.DISTRICTHEAT}}) {
+                final OL_GridConnectionHeatingType type = (OL_GridConnectionHeatingType) row[2];
+                defs.add(new SliderDef(
+                        (String) row[0], (String) row[1], "wm_companies",
+                        0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
+                        new LinkedHashMap<>(),
+                        m -> companyHeatingTypePct(activeUtilities(m), type),
+                        (m, v) -> SliderEffects.setHeatingSystems(m, new ArrayList<GridConnection>(activeUtilities(m)),
+                                orderedHeatingCompanies, type, v)));
+            }
+
+            // G5-E3 - e-boiler: ZICHTBAAR, NIET BEDIENBAAR, met de waarheid van de bron. De ActionCode van deze
+            // slider is in het origineel letterlijk traceln("Slider doet nog niets!!") - er zit geen effect achter,
+            // ook niet in AnyLogic. Hem hier "werkend" maken zou nieuwe fysica verzinnen, niet porten.
+            defs.add(SliderDef.blocked(
+                    "company_eboiler_pct", "Bedrijven met e-boiler", "wm_companies",
+                    0, 100, 1, "%", SliderKind.ASSET_PERCENTAGE,
+                    m -> 0,
+                    "In de bron doet deze slider zelf niets: zijn ActionCode is traceln(\"Slider doet nog "
+                            + "niets!!\"). Hij wordt hier getoond zoals in het origineel, maar hem bedienbaar "
+                            + "maken zou fysica verzinnen die nergens bestaat."));
+
+            // G5-E3 - 'Custom' warmte: alleen-lezen. CUSTOM is in de bron een AFLEESBARE staat (een aansluiting die
+            // een warmte-installatie heeft die niet in de vijf types past), geen type dat je kunt zetten:
+            // f_addHeatAsset heeft er geen case voor. Het percentage is echt; de slider is dat niet.
+            defs.add(SliderDef.blocked(
+                    "company_custom_heating_pct", "Bedrijven met overige warmte (Custom)", "wm_companies",
+                    0, 100, 1, "%", SliderKind.ASSET_PERCENTAGE,
+                    m -> companyHeatingTypePct(activeUtilities(m), OL_GridConnectionHeatingType.CUSTOM),
+                    "\"Custom\" is in de bron een aflezing, geen instelling: het is de restcategorie voor een "
+                            + "warmte-installatie die niet in de vijf types past. f_addHeatAsset kan hem niet "
+                            + "bouwen, dus deze rij toont alleen hoeveel bedrijven er vandaag onder vallen."));
+
+            // G5-E3 - cb_companiesSpreadChargingEVs (tabMobility Level.level.xml:1067-1075), VERBATIM: aan ->
+            // MAX_POWER, uit -> SIMPLE, over ALLE bedrijfsaansluitingen in een keer. De per-aansluiting variant van
+            // deze knop staat al live op het bedrijfsscherm (cb_smartChargingCompany); dit is de gebiedsbrede.
+            // Reader verbatim uit tabMobility/Functions.java:1245-1251: aan zodra een bedrijf met EV's een andere
+            // laadstrategie dan SIMPLE heeft.
+            defs.add(new SliderDef(
+                    "company_spread_charging", "Slim laden bedrijfs-EVs", "mob_companies1",
+                    0, 1, 1, 0, "", SliderKind.CHECKBOX, null,
+                    new LinkedHashMap<>(),
+                    m -> companySmartChargingOn(activeUtilities(m)) ? 1 : 0,
+                    (m, v) -> SliderEffects.setChargingAttitude(m, new ArrayList<GridConnection>(activeUtilities(m)),
+                            v != 0 ? OL_ChargingAttitude.MAX_POWER : OL_ChargingAttitude.SIMPLE)));
 
             // Bedrijfs-besparing TRANSPORT (tabMobility / UI_company:1694). Collection-wide over alle bedrijven.
             // Schaalt de trip-tracker distanceScaling -> minder gereden km's. Enige pad dat transportvraag verlaagt.
@@ -685,6 +766,46 @@ public final class SliderCatalog {
         List<GCHouse> out = new ArrayList<>();
         for (GCHouse h : em.Houses) if (h.v_isActive) out.add(h);
         return out;
+    }
+
+    /**
+     * G5-E3 - the company twin of {@link #buildOrderedHeatingHouses}: companies WITHOUT an electric heat pump
+     * first, then the ones with. Same order-stability rule, same no-RNG guarantee.
+     */
+    private static List<GridConnection> buildOrderedHeatingCompanies(EnergyModel em) {
+        List<GridConnection> ordered = new ArrayList<>();
+        List<GCUtility> withHP = new ArrayList<>();
+        for (GCUtility gc : em.UtilityConnections) {
+            if (gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP) withHP.add(gc);
+            else ordered.add(gc);
+        }
+        ordered.addAll(withHP);
+        return ordered;
+    }
+
+    /** G5-E3 - {@link #houseHeatingTypePct} for companies: same denominator (active GCs with a heating system). */
+    private static double companyHeatingTypePct(List<GCUtility> companies, OL_GridConnectionHeatingType type) {
+        int totalHeating = 0, ofType = 0;
+        for (GCUtility c : companies) {
+            if (c.v_isActive && c.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
+                totalHeating++;
+                if (c.f_getCurrentHeatingType() == type) ofType++;
+            }
+        }
+        return totalHeating == 0 ? 0 : 100.0 * ofType / totalHeating;
+    }
+
+    /**
+     * G5-E3 - the reader of {@code cb_companiesSpreadChargingEVs}, VERBATIM from tabMobility/Functions.java
+     * :1245-1251: on as soon as ONE company that owns EVs charges with anything other than SIMPLE.
+     */
+    private static boolean companySmartChargingOn(List<GCUtility> companies) {
+        for (GCUtility gc : companies) {
+            if (!gc.c_electricVehicles.isEmpty() && gc.f_getCurrentChargingType() != OL_ChargingAttitude.SIMPLE) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Active utility GCs (headless stand-in for uI_Tabs.f_getActiveSliderGridConnections_utilities). */
