@@ -1,11 +1,14 @@
 # CI referee for the marathon merge policy (plan v4, 0.3a + 0.3b).
 #
-# Two jobs, running in parallel:
-#   build       compile + the fast tests - feedback in about a minute.
-#   anchors     the WHOLE test suite, including both projects' anchors and the balance sentinel.
-#               This is the job the merge policy means by "anchors green": it deliberately runs
-#               everything rather than a filtered subset, so a newly added test class cannot fall
-#               through the gap between two filters.
+# Three jobs, running in parallel - none waits on another:
+#   build        compile + the fast tests - feedback in about a minute.
+#   anchors      the WHOLE test suite, including both projects' anchors and the balance sentinel.
+#                This is the job the merge policy means by "anchors green": it deliberately runs
+#                everything rather than a filtered subset, so a newly added test class cannot fall
+#                through the gap between two filters.
+#   svelte-check the frontend's TypeScript/Svelte types. Node only, no Java, no Gradle: a frontend
+#                change learns its types are broken in about a minute instead of waiting out the
+#                7-minute anchors run, and a Java-only change never pays for a node install.
 #
 # The anchors need the survey fixture (spike/fixtures/, committed) and the two demo databases
 # (backend/merged/data/, committed), so a fresh clone is enough - no goldens, the harness self-diffs.
@@ -62,3 +65,62 @@ jobs:
             backend/merged/build/reports/tests/test
             backend/merged/build/test-results/test
           retention-days: 7
+
+  svelte-check:
+    name: frontend types (svelte-check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # --no-workspaces on purpose: the repo-root package.json declares an npm workspace at
+      # backend/shared/build/dist/js/developmentLibrary, which is a Gradle build output and does not
+      # exist in a fresh clone. The frontend does not import it, so we install frontend/ standalone
+      # from its own committed lockfile.
+      - name: Install frontend deps (frontend/package-lock.json, workspaces off)
+        working-directory: frontend
+        run: npm ci --no-workspaces
+      # The gate, measured on main at 3fdcfad: 0 errors, 1 warning over ~166 files, 6 s locally.
+      # That one warning is ControlPanel.svelte:21 (state_referenced_locally) and is accepted for now.
+      # So: any error is red, and any warning ABOVE the baseline below is red too. Raising this
+      # number is a deliberate act that shows up in the diff - it should go down, not up.
+      - name: svelte-check (0 errors allowed, warnings <= baseline)
+        working-directory: frontend
+        env:
+          BASELINE_WARNINGS: 1
+        run: |
+          set -u
+          log="$RUNNER_TEMP/svelte-check.log"
+          npx svelte-check --tsconfig ./tsconfig.json --output machine | tee "$log" || true
+          summary=$(grep ' COMPLETED ' "$log" | tail -1 || true)
+          if [ -z "$summary" ]; then
+            echo "svelte-check produced no COMPLETED line - it crashed or was cut off. Red."
+            exit 1
+          fi
+          errors=$(echo "$summary"   | awk '{for(i=1;i<=NF;i++) if($i=="ERRORS")   print $(i-1)}')
+          warnings=$(echo "$summary" | awk '{for(i=1;i<=NF;i++) if($i=="WARNINGS") print $(i-1)}')
+          files=$(echo "$summary"    | awk '{for(i=1;i<=NF;i++) if($i=="FILES")    print $(i-1)}')
+          echo "files checked: $files | errors: $errors | warnings: $warnings (baseline $BASELINE_WARNINGS)"
+          {
+            echo "### svelte-check"
+            echo ""
+            echo "| files | errors | warnings | warning baseline |"
+            echo "|------:|-------:|---------:|-----------------:|"
+            echo "| $files | $errors | $warnings | $BASELINE_WARNINGS |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          rc=0
+          if [ "$errors" -gt 0 ]; then
+            echo "RED: $errors type error(s). The gate allows 0."
+            rc=1
+          fi
+          if [ "$warnings" -gt "$BASELINE_WARNINGS" ]; then
+            echo "RED: $warnings warnings, baseline is $BASELINE_WARNINGS. Fix the new one, or move the baseline on purpose."
+            rc=1
+          fi
+          if [ "$warnings" -lt "$BASELINE_WARNINGS" ]; then
+            echo "Note: $warnings warnings, below the baseline of $BASELINE_WARNINGS. Lower BASELINE_WARNINGS to lock the win in."
+          fi
+          exit $rc
