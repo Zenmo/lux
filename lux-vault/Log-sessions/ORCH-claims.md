@@ -24,3 +24,4 @@ Track C claims exactly these ten files in `backend\merged\src\main\java\energy\l
 Total **2,550 lines**. All ten are in the **118-clean** provenance bucket (code token-identical to `_alp\Classes\Class.<name>.java` under the comment-verifier's provenance mode, re-measured today — 118 identical / 18 qualifier-rule / 2 different, the two being `J_AVGC_data` (declared) and `J_EAFuelVehicle` (changed by PR #22 this afternoon)).
 
 Not claimed and deliberately avoided: `OL_*.java` (frozen enum literal order), `J_AVGC_data`, `J_AssetsMetaData`, `J_EAFuelVehicle`, everything in `energy.lux.loader` / `energy.lux.catalog` (Track F / G3 ground), and the 26 Agent classes.
+- 13:4x — STRATEGIST launches **Track A phase 2**: EnergyCoop + GCNeighborhood + ConnectionOwner comments (102 of 118) + the AVGC Variables.xml unit (74 URLs + 95 descriptions, issue #11). EnergyModel (12) + GridConnection (4) DEFERRED to a G3-quiet window tonight — G3 owns those files now.
