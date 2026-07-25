@@ -12,7 +12,15 @@
 
 ## In progress
 
-- **Review round 3 (Opus executability)** — running: a fresh Opus session attacks plan v3 as its executor; objections fold in and become the session prompts. Then **GO**.
+- **G3 backend delta port** (worktree) — U0 Zelfvoorziening → U1/U2 upstream engine ports → U3 tab effects → U4 InfoText/Settings → U5 /geo v2 → U6 GC-type. Gates on the 11-test net.
+- **G4-② map interactions** (worktree) — remake click flows, multi-GC picker, overlays (blocked-honest where data absent).
+- **Phase-0 remainder** — comment verifier (0.6) + anchor CI job (0.3b); its landing unlocks Tracks A and C.
+
+## Done today (marathon day 1)
+
+- **Regression net live** — PR #15 (11 tests, 4 bit-exact anchors, red-proofs) + PR #16 (`--anchors-only`).
+- **G4-① main shell MERGED** — PR #17, CI green; 39/39 labels through the i18n table.
+- **G0/G1/G2/K1 all delivered and verified** — 4 delta maps + 5 verified specs + the Kotlin research note. See [[Log]].
 
 ## Waiting on Auke
 
