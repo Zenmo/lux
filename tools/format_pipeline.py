@@ -36,6 +36,19 @@ Flags that matter, and why:
                                   stream, and this pipeline's whole claim is that NO token changes.
                                   Measured: 1 occurrence in J_EAStorage alone. Keep the invariant
                                   total; configure the tool instead of weakening the check.
+  --skip-removing-unused-imports  gjf's import fixer is ON by default and DELETES imports it judges
+  --skip-sorting-imports          unused, and re-sorts the block (static imports to the top). Both
+                                  are token-stream changes, so both break the same invariant, and
+                                  the gate that proves it (comment_verifier.py gate mode) compares
+                                  the whole token stream, imports included. Measured on main@0106662
+                                  (wave 2, unit U0): the fixer removes 41 imports across 24 files -
+                                  35 of them in 19 of the 26 Agent classes - and re-sorting alone
+                                  changes another 50. It never showed up in wave 1 because 0 of the
+                                  138 Classes files carries an unused import, so the flags are a
+                                  provable no-op there (re-running stage 1 over the full-run list
+                                  with them on leaves the tree clean). Deleting an unused import is
+                                  a dead-code edit, and dead code in this repo is ratified before it
+                                  is removed - it is not a side effect of a formatter run.
   --add-exports x5                required on JDK 16+ (this repo runs JDK 25). Not optional.
 """
 
@@ -65,7 +78,8 @@ ADD_EXPORTS = [
     "--add-exports", "jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED",
     "--add-exports", "jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED",
 ]
-GJF_FLAGS = ["--skip-reflowing-long-strings", "--replace"]
+GJF_FLAGS = ["--skip-reflowing-long-strings", "--skip-removing-unused-imports",
+             "--skip-sorting-imports", "--replace"]
 
 
 def ensure_jar():
