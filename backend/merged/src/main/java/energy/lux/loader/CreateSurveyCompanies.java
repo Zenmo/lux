@@ -637,7 +637,7 @@ final class CreateSurveyCompanies {
         //// Heat / gas (Functions.java:2349). P5: the heat carrier. PHASE 2: the current/planned heating-type
         // scenario setters that follow the source call (Functions.java:2352-2353). plannedHeatingType == current
         // (source sets both to heatingType) -> heating apply is a no-op for the Future scenarios.
-        OL_GridConnectionHeatingType heatingType = loader.f_heatingSurveyCompany(companyGC, gridConnection);
+        OL_GridConnectionHeatingType heatingType = loader.surveyHeating.f_heatingSurveyCompany(companyGC, gridConnection);
         current_scenario_list.setCurrentHeatingType(heatingType);
         future_scenario_list.setPlannedHeatingType(heatingType);
 
