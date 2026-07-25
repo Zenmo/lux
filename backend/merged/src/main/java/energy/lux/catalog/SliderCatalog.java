@@ -68,14 +68,35 @@ public final class SliderCatalog {
     private record GroupDef(String id, String tab, String tabLabel, String groupLabel) {}
 
     private static final List<GroupDef> GROUP_ORDER = List.of(
-            new GroupDef("el_collective", "electricity", "Elektriciteit", "Collectief (net)"),
+            // Elektriciteit — volgorde = de ADD-ORDER van f_initializeElectricityPages
+            // (tabElectricity/Code/Functions.java, ALCODESTART::1777985169528): households -> companies -> collective,
+            // waarbij households/companies alleen worden toegevoegd als het project ze heeft (presence-gating doet dat
+            // hier al) en collective ALTIJD als laatste pagina komt. Stond hier tot 25 jul omgekeerd (collective eerst),
+            // wat afweek van zowel de remake als van de warmte- en mobiliteitstabs hieronder, die wel households-eerst
+            // staan. PUUR VOLGORDE VAN WEERGAVE: GROUP_ORDER wordt alleen in toMap() gelezen (de JSON-volgorde van de
+            // groepen per tab); applyValues/applyScenario lopen over de sliders-lijst in invoegvolgorde en raken deze
+            // lijst niet aan, dus er verschuift geen enkele berekening.
+            new GroupDef("el_households", "electricity", "Elektriciteit", "Huizen"),
             new GroupDef("el_companies",  "electricity", "Elektriciteit", "Bedrijven"),
-            new GroupDef("el_households", "electricity", "Elektriciteit", "Woningen"),
+            new GroupDef("el_collective", "electricity", "Elektriciteit", "Collectief"),
             // Warmte-tab (verschijnt gratis zodra een groep gevuld is; leeg -> gedropt door toMap presence-gating).
             new GroupDef("wm_households", "warmte",      "Warmte",        "Woningen"),
             new GroupDef("wm_companies",  "warmte",      "Warmte",        "Bedrijven"),
-            new GroupDef("mob_households", "mobility",   "Mobiliteit",    "Woningen"),
-            new GroupDef("mob_companies",  "mobility",   "Mobiliteit",    "Bedrijven"));
+            // G3-U3b - Mobiliteit: de remake splitst beide mobiliteitspagina's in tweeen. Volgorde = de
+            // ADD-ORDER van f_initializeMobilityPages (tabMobility/Code/Functions.java, ALCODESTART::1777644430745):
+            //   households1 -> households2 -> companies1 -> companies2.
+            // Groeplabels 1 en 2 zijn de VERBATIM sectieteksten uit Levels/Level.level.xml.
+            // GERECONSTRUEERD: de twee bedrijfspagina's dragen in de bron ELK TWEE secties
+            // ("Algemeen" + "Verhouding - Auto's" resp. "Verhouding - Vrachtwagens" + "Verhouding - Busjes"),
+            // dus er bestaat geen enkelvoudig bronlabel; deze twee zijn in die stijl samengesteld.
+            // mob_companies2 is vandaag LEEG en valt weg door presence-gating: het bevat in de bron alleen
+            // de 5 vracht/bestel-voertuigsliders uit de 7 die LUX bewust niet blootstelt (staande
+            // do-not-expose-beslissing wegens de oneindige lus in de vervangings-while-loops van de bron;
+            // de remake verandert daar niets aan - REMAKE_SPEC - tabMobility + tabEHub, sectie "DE 7 GEBLOKKEERDE").
+            new GroupDef("mob_households1", "mobility",   "Mobiliteit",    "Privé geparkeerde autos"),
+            new GroupDef("mob_households2", "mobility",   "Mobiliteit",    "Publieke laadpalen"),
+            new GroupDef("mob_companies1",  "mobility",   "Mobiliteit",    "Bedrijven — algemeen"),
+            new GroupDef("mob_companies2",  "mobility",   "Mobiliteit",    "Bedrijven — voertuigmix"));
 
     private final List<SliderDef> sliders;
     private final List<String> scenarios;
@@ -102,29 +123,62 @@ public final class SliderCatalog {
         GCEnergyProduction wind = findProductionSlider(em, MAIN_WIND_SLIDER);
         GCGridBattery battery = findBatterySlider(em, MAIN_BATTERY_SLIDER);
 
+        // --- COLLECTIEF (remake tabElectricity, gr_electricitySliders_collective). De drie sliders tonen sinds de
+        //     UI-remake het ABSOLUTE gebiedstotaal met de niet-verstelbare, al geïnstalleerde opwek/opslag als
+        //     ONDERGRENS, en geven daarboven een vaste speelruimte (50 ha / 20 MW / 20 MWh). Verbatim uit
+        //     tabElectricity/Code/Functions.java f_updateElectricitySliders_collective (r.642-720) plus de drie
+        //     slider-ActionCodes uit Levels/Level.level.xml (r.2062 / r.2224 / r.2304):
+        //         f_setPVOnLand(  sl.getValue() - p_initialPVOnLand_ha              - customPV_ha  , sliderPVFarmGCs)
+        //         f_setWindTurbines(sl.getValue() - p_initialWindTurbines_MW        - customWind_MW, sliderWindFarmGCs)
+        //         f_setGridBatteries((sl.getValue() - customBattery_MWh - p_initialTotalGridBatteryCapacity_MWh)*1000, ...)
+        //     De oude AnyLogic-hack setRange(0,1000) is in de remake weg; de declaratieve XML min/max ook.
+        //     UI-staart gestript en GEDECLAREERD: setValue(..., false)/setRange zijn shape-calls; hier komt het
+        //     bereik uit SliderDef.RangeReader en de waarde uit de reader, zodat GET /catalog hetzelfde
+        //     contract levert zonder shapes.
+        //     De custom-GC-termen (c_customSolarfarmGCs/…Windfarm…/…GridBattery…) zijn in lux2 STRUCTUREEL 0:
+        //     het custom-GC-plaatsen op de kaart is niet geport (het vraagt f_createGridConnectionDuringRuntime +
+        //     GISUtil-polygonen, beide ONgeport per REMAKE_DELTA - engine, en de kaartklik-routing van G4-2).
+        //     Zodra die landt, tellen de collecties mee in exact deze drie plaatsen.
+        //     CLAMP GEDECLAREERD: de effecten nemen max(0, absoluut - ondergrens). In AnyLogic kan de slider
+        //     nooit onder zijn eigen min komen, dus de clamp is een gevolg van het bereik, geen nieuw gedrag —
+        //     hij houdt de scenario-presets ("Huidige situatie" = verstelbaar deel op 0) exact zoals ze waren.
         if (solar != null) {
             defs.add(new SliderDef(
-                    "large_scale_pv_ha", "Grootschalig zon (veld)", "el_collective",
+                    "large_scale_pv_ha", "Zon op land", "el_collective",
                     0, 1000, 0.1, 0, "ha", SliderKind.SLIDER_GC_CAPACITY, MAIN_SOLAR_SLIDER,
                     presetsHuidige(0),
-                    m -> productionCapacity_kW(solar, OL_EnergyAssetType.PHOTOVOLTAIC) / m.avgc_data.p_avgSolarFieldPower_kWppha,
-                    (m, v) -> SliderEffects.setPVOnLand(m, v, List.of(solar))));
+                    m -> productionCapacity_kW(solar, OL_EnergyAssetType.PHOTOVOLTAIC) / m.avgc_data.p_avgSolarFieldPower_kWppha
+                            + initialPVOnLand_ha(m),
+                    (m, v) -> SliderEffects.setPVOnLand(m, Math.max(0, v - initialPVOnLand_ha(m)), List.of(solar)),
+                    null, // options: geen ENUM
+                    m -> { double min = initialPVOnLand_ha(m); return new double[] {min, min + 50}; }));
         }
         if (wind != null) {
             defs.add(new SliderDef(
-                    "large_scale_wind_mw", "Grootschalig wind", "el_collective",
+                    "large_scale_wind_mw", "Wind op land", "el_collective",
                     0, 1000, 0.1, 0, "MW", SliderKind.SLIDER_GC_CAPACITY, MAIN_WIND_SLIDER,
                     presetsHuidige(0),
-                    m -> productionCapacity_kW(wind, OL_EnergyAssetType.WINDMILL) / 1000.0,
-                    (m, v) -> SliderEffects.setWindTurbines(m, v, List.of(wind))));
+                    m -> productionCapacity_kW(wind, OL_EnergyAssetType.WINDMILL) / 1000.0 + initialWindTurbines_MW(m),
+                    (m, v) -> SliderEffects.setWindTurbines(m, Math.max(0, v - initialWindTurbines_MW(m)), List.of(wind)),
+                    null, // options: geen ENUM
+                    m -> { double min = initialWindTurbines_MW(m); return new double[] {min, min + 20}; }));
         }
         if (battery != null) {
+            // RENAME + UNIT + SEMANTIEK (remake): sl_gridBatteries_kWh "Trafo batterij capaciteit" 0/1000/10 kWh,
+            // die de GEMIDDELDE batterijgrootte toonde, is sl_gridBatteries_MWh "Buurtbatterij capaciteit" geworden
+            // met het TOTAAL in MWh, step 0.1. Het effect rekent terug naar kWh (x1000) zoals de ActionCode.
+            // Hoort bij J_SliderSettings_Residential.averageNeighbourhoodBatterySize_kWh -> _MWh (REMAKE_DELTA -
+            // interface §8): die klasse bestaat niet in lux2, dus er is hier geen tweede /1000-plek te controleren.
             defs.add(new SliderDef(
-                    "grid_batteries_kwh", "Netbatterij (opslag)", "el_collective",
-                    0, 1000, 10, 0, "kWh", SliderKind.SLIDER_GC_CAPACITY, MAIN_BATTERY_SLIDER,
+                    "grid_batteries_mwh", "Buurtbatterij capaciteit", "el_collective",
+                    0, 1000, 0.1, 0, "MWh", SliderKind.SLIDER_GC_CAPACITY, MAIN_BATTERY_SLIDER,
                     presetsHuidige(0),
-                    m -> battery.p_batteryAsset != null ? battery.p_batteryAsset.getStorageCapacity_kWh() : 0.0,
-                    (m, v) -> SliderEffects.setGridBatteries(m, v, List.of(battery))));
+                    m -> (battery.p_batteryAsset != null ? battery.p_batteryAsset.getStorageCapacity_kWh() / 1000.0 : 0.0)
+                            + initialGridBatteryCapacity_MWh(m),
+                    (m, v) -> SliderEffects.setGridBatteries(m,
+                            Math.max(0, v - initialGridBatteryCapacity_MWh(m)) * 1000.0, List.of(battery)),
+                    null, // options: geen ENUM
+                    m -> { double min = initialGridBatteryCapacity_MWh(m); return new double[] {min, min + 20}; }));
         }
 
         // --- Household asset-percentage sliders (ASSET_PERCENTAGE). Gated on houses. ---
@@ -148,15 +202,15 @@ public final class SliderCatalog {
             // dakzon PV must be 20 (f_setSliderPresets_Demo_Woonwijk). These maps are keyed by the residential
             // scenario display names; non-WW projects have no houses so these sliders are never added for them.
             defs.add(new SliderDef(
-                    "household_rooftop_pv_pct", "Woningen met dakzon", "el_households",
+                    "household_rooftop_pv_pct", "Huizen met PV", "el_households",
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
                     presetsWW(20, 50, 50),
                     m -> housePvPct(activeHouses(m)),
                     (m, v) -> SliderEffects.setPVSystemHouses(m, orderedPVHouses, activeHouses(m), v)));
 
             defs.add(new SliderDef(
-                    "household_batteries_pct", "Thuisbatterij (van dakzon-woningen)", "el_households",
-                    0, 100, 5, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
+                    "household_batteries_pct", "Welke een batterij hebben", "el_households",
+                    0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
                     presetsWW(0, 0, 100),
                     m -> houseBatteryPct(activeHouses(m)),
                     (m, v) -> SliderEffects.setHouseholdBatteries(m, v, activeHouses(m))));
@@ -164,7 +218,7 @@ public final class SliderCatalog {
             // Electric cooking (f_setElectricCooking). ASSET_PERCENTAGE; uses the dedicated cooking RNG (COUNT is
             // aggregate-faithful, WHICH houses flip is not AnyLogic-bit-equal — see SliderEffects.setElectricCooking).
             defs.add(new SliderDef(
-                    "household_electric_cooking_pct", "Woningen met elektrisch koken", "el_households",
+                    "household_electric_cooking_pct", "Huizen met elektrisch koken", "el_households",
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
                     presetsWW(30, 40, 40),
                     m -> houseCookingPct(activeHouses(m)),
@@ -244,7 +298,7 @@ public final class SliderCatalog {
 
             // Curtailment PV houses (f_setCurtailment over active house GCs). CHECKBOX kind; value 0/1.
             defs.add(new SliderDef(
-                    "household_curtailment", "Curtailment dakzon (woningen)", "el_households",
+                    "household_curtailment", "Curtailment opwek", "el_households",
                     0, 1, 1, 0, "", SliderKind.CHECKBOX, null,
                     presetsHuidige(0),
                     m -> curtailmentActive(activeGridConnections(m.Houses)),
@@ -255,7 +309,7 @@ public final class SliderCatalog {
         if (!em.Houses.isEmpty()) {
             // Household widget is "demand INCREASE" (positive = more demand): f_setDemandIncrease over all houses.
             defs.add(new SliderDef(
-                    "household_demand_increase_pct", "Vraaggroei huishoudens (elektriciteit)", "el_households",
+                    "household_demand_increase_pct", "Groei elektriciteitsverbruik", "el_households",
                     -50, 50, 1, 0, "%", SliderKind.PROFILE_SCALING, null,
                     presetsHuidige(0),
                     m -> -demandSavingsPct(m.Houses),
@@ -268,7 +322,7 @@ public final class SliderCatalog {
             // BP-Future-PV-delta loopt per-bedrijf via CompanyScenario, niet via deze globale slider.
             List<GCUtility> orderedPVCompanies = buildOrderedPVCompanies(em);
             defs.add(new SliderDef(
-                    "company_rooftop_pv_pct", "Zon op dak bedrijven", "el_companies",
+                    "company_rooftop_pv_pct", "Bedrijven met PV op dak", "el_companies",
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
                     new LinkedHashMap<>(),
                     m -> companyPvPct(m, activeUtilities(m)),
@@ -276,7 +330,7 @@ public final class SliderCatalog {
 
             // Company widget is "demand REDUCTION" (positive = less demand): f_setDemandReduction over all companies.
             defs.add(new SliderDef(
-                    "company_demand_reduction_pct", "Vraagreductie bedrijven (elektriciteit)", "el_companies",
+                    "company_demand_reduction_pct", "Besparing elektriciteitsverbruik", "el_companies",
                     -50, 50, 1, 0, "%", SliderKind.PROFILE_SCALING, null,
                     presetsHuidige(0),
                     m -> demandSavingsPct(m.UtilityConnections),
@@ -284,7 +338,7 @@ public final class SliderCatalog {
 
             // Curtailment PV companies (f_setCurtailment over active utility GCs). CHECKBOX kind; value 0/1.
             defs.add(new SliderDef(
-                    "company_curtailment", "Curtailment dakzon (bedrijven)", "el_companies",
+                    "company_curtailment", "Curtailment opwek", "el_companies",
                     0, 1, 1, 0, "", SliderKind.CHECKBOX, null,
                     presetsHuidige(0),
                     m -> curtailmentActive(activeGridConnections(m.UtilityConnections)),
@@ -302,7 +356,7 @@ public final class SliderCatalog {
             // Bedrijfs-besparing TRANSPORT (tabMobility / UI_company:1694). Collection-wide over alle bedrijven.
             // Schaalt de trip-tracker distanceScaling -> minder gereden km's. Enige pad dat transportvraag verlaagt.
             defs.add(new SliderDef(
-                    "company_mobility_demand_reduction_pct", "Besparing transport (bedrijven)", "mob_companies",
+                    "company_mobility_demand_reduction_pct", "Besparing transport", "mob_companies1",
                     -50, 50, 1, 0, "%", SliderKind.PROFILE_SCALING, null,
                     presetsHuidige(0),
                     m -> transportSavingsPct(m.UtilityConnections),
@@ -317,7 +371,7 @@ public final class SliderCatalog {
         if (wind != null) productionSliderGCs.add(wind);
         if (!productionSliderGCs.isEmpty()) {
             defs.add(new SliderDef(
-                    "grid_curtailment", "Curtailment grootschalig zon + wind", "el_collective",
+                    "grid_curtailment", "Curtailment opwek", "el_collective",
                     0, 1, 1, 0, "", SliderKind.CHECKBOX, null,
                     presetsHuidige(0),
                     m -> curtailmentActive(productionSliderGCs),
@@ -335,7 +389,7 @@ public final class SliderCatalog {
             LoaderRandom sliderRng = new LoaderRandom.Seeded(SLIDER_RNG_SEED);
 
             defs.add(new SliderDef(
-                    "household_private_ev_pct", "Elektrische auto's (woningen, eigen oprit)", "mob_households",
+                    "household_private_ev_pct", "Aandeel Elektrisch", "mob_households1",
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
                     // No "Huidige situatie" preset: the AnyLogic Current case does NOT touch this slider, so Huidige
                     // keeps the loader's randomized baseline EV share. The 2030 scenarios both set it to 30%.
@@ -346,7 +400,7 @@ public final class SliderCatalog {
             // Laadstrategie prive-oprit (ENUM, f_setChargingAttitude, tabMobility:1376). Dropdown over de vier
             // selecteerbare strategieën; 'Netbewust' -> BALANCE_LOCAL (privé). Geen scenario-preset (blijft baseline).
             defs.add(new SliderDef(
-                    "household_private_charging_strategy", "Laadstrategie (woningen, eigen oprit)", "mob_households",
+                    "household_private_charging_strategy", "Laad strategie", "mob_households1",
                     0, CHARGING_OPTIONS.size() - 1, 1, 0, "", SliderKind.ENUM, null,
                     new LinkedHashMap<>(),
                     m -> chargingStrategyIndexPrivate(m),
@@ -358,12 +412,12 @@ public final class SliderCatalog {
 
             // V2G-capability EV's + activatie privé-auto's (T1.4). Noemer V2G-EV% = aantal privé-EV's (niet hele vloot).
             defs.add(new SliderDef(
-                    "household_evs_v2g_pct", "EVs die V2G ondersteunen", "mob_households",
+                    "household_evs_v2g_pct", "EVs die V2G ondersteunen", "mob_households1",
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(),
                     m -> evV2GPct(m),
                     (m, v) -> SliderEffects.setV2GEVCapabilities(m, activeHouses(m), v)));
             defs.add(new SliderDef(
-                    "household_v2g_private_active", "Activeer V2G (privé-auto's)", "mob_households",
+                    "household_v2g_private_active", "Activeer V2G", "mob_households1",
                     0, 1, 1, 0, "", SliderKind.CHECKBOX, null, new LinkedHashMap<>(),
                     m -> v2gPrivateActive(m),
                     (m, v) -> SliderEffects.activateV2G(m, new ArrayList<GridConnection>(activeHouses(m)), v != 0)));
@@ -378,7 +432,7 @@ public final class SliderCatalog {
         if (!em.Houses.isEmpty() && !em.PublicChargers.isEmpty()) {
             List<GCPublicCharger> chargers = new ArrayList<>(em.PublicChargers);
             defs.add(new SliderDef(
-                    "household_public_chargers_pct", "Openbare laadpunten (actief)", "mob_households",
+                    "household_public_chargers_pct", "Actieve laadpalen in gebied", "mob_households2",
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
                     // No "Huidige situatie" preset: the AnyLogic Current case never touches the chargers slider, so
                     // Huidige keeps loader baseline (8/20 = 40% initially_active). The 2030 scenarios set 100%.
@@ -389,7 +443,7 @@ public final class SliderCatalog {
             // Laadstrategie openbare laadpunten (ENUM, f_setChargingAttitude over ALLE laadpunten). Zelfde opties,
             // maar 'Netbewust' -> BALANCE_GRID (publiek, i.t.t. privé BALANCE_LOCAL). Geen scenario-preset.
             defs.add(new SliderDef(
-                    "household_public_charging_strategy", "Laadstrategie (openbare laadpunten)", "mob_households",
+                    "household_public_charging_strategy", "Laad strategie", "mob_households2",
                     0, CHARGING_OPTIONS.size() - 1, 1, 0, "", SliderKind.ENUM, null,
                     new LinkedHashMap<>(),
                     m -> chargingStrategyIndexPublic(m, chargers),
@@ -402,17 +456,17 @@ public final class SliderCatalog {
             // V2G/V1G-capability + activatie laadpalen (T1.4). %-effecten over de ACTIEVE laadpalen; de activeer-
             // checkbox over ALLE laadpalen (bron: f_getAll... i.p.v. f_getActive...). Geen scenario-preset.
             defs.add(new SliderDef(
-                    "household_chargers_v1g_pct", "Laadpalen met V1G", "mob_households",
+                    "household_chargers_v1g_pct", "Laadpalen met V1G", "mob_households2",
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(),
                     m -> chargerV1GPct(chargers),
                     (m, v) -> SliderEffects.setV1GChargerCapabilities(m, activeChargers(chargers), v)));
             defs.add(new SliderDef(
-                    "household_chargers_v2g_pct", "Laadpalen met V2G", "mob_households",
+                    "household_chargers_v2g_pct", "Laadpalen met V2G", "mob_households2",
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(),
                     m -> chargerV2GPct(chargers),
                     (m, v) -> SliderEffects.setV2GChargerCapabilities(m, activeChargers(chargers), v)));
             defs.add(new SliderDef(
-                    "household_v2g_chargers_active", "Activeer V2G (openbare laadpalen)", "mob_households",
+                    "household_v2g_chargers_active", "Activeer V2G", "mob_households2",
                     0, 1, 1, 0, "", SliderKind.CHECKBOX, null, new LinkedHashMap<>(),
                     m -> v2gPublicActive(chargers),
                     (m, v) -> SliderEffects.activateV2G(m, new ArrayList<GridConnection>(chargers), v != 0)));
@@ -433,10 +487,21 @@ public final class SliderCatalog {
         root.put("scenario", currentScenario != null ? currentScenario : defaultScenario);
         root.put("scenarios", scenarios);
 
+        // G3-U4: the project Settings block + all J_InfoText help texts, served as DATA (see ProjectSettings /
+        // InfoTexts). Additive: two new top-level keys, nothing existing moves. Both move to the middle layer
+        // when Erik's design lands (Track K, standing G3 constraint).
+        root.put("settings", ProjectSettings.toMap(em, residential));
+        root.put("infoTexts", InfoTexts.all());
+
         // Bucket the catalog's sliders by their real group id (preserving first-seen order within a group).
         LinkedHashMap<String, List<Object>> byGroup = new LinkedHashMap<>();
         for (SliderDef d : sliders) {
-            byGroup.computeIfAbsent(d.group(), k -> new ArrayList<>()).add(d.toMap(em));
+            Map<String, Object> sliderMap = d.toMap(em);
+            // G3-U4: the info-icon wiring of the remake tab XMLs — the KEY only, so the text is not duplicated
+            // per slider (the frontend looks it up in root.infoTexts).
+            String infoKey = InfoTexts.infoKey(d.id(), residential);
+            if (infoKey != null) sliderMap.put("infoKey", infoKey);
+            byGroup.computeIfAbsent(d.group(), k -> new ArrayList<>()).add(sliderMap);
         }
 
         // Walk GROUP_ORDER, nesting each non-empty group under its tab (tabs appear in first-seen order).
@@ -1019,6 +1084,60 @@ public final class SliderCatalog {
             if (id.equals(gc.p_gridConnectionID)) return gc;
         }
         return null;
+    }
+
+    // ---- G3-U3: de "initiële" (niet-verstelbare) collectieve basis, remake tabElectricity ---------------------
+    // Verbatim uit tabElectricity/Code/Functions.java:
+    //   f_getInitialPVOnLandAndWindturbineValues (r.140-155) en f_getInitialGridBatterySize (r.575-583).
+    // Beide zijn in de remake de RENAME van de oude f_getCurrent*-functies, met de semantiekverschuiving
+    // current -> initial: ze tellen alleen wat NIET door de slider verstelbaar is.
+    //
+    // Bronbereik, gemeten: de remake voedt UI_Tabs met
+    //   uI_Tabs.f_initializeUI_Tabs(energyModel.f_getGridConnectionsCollectionPointer(),
+    //                               energyModel.f_getPausedGridConnectionsCollectionPointer(),
+    //                               f_getMainInterfaceSliderEAGCs())      (Zero_Interface/Functions.java r.250)
+    // dus f_getAllSliderGridConnections_production() = ALLE GCEnergyProduction van het model (actief; batterijen
+    // ook de gepauzeerde pool) en c_electricityTabEASliderGCs = de drie main-slider-GC's. De uitsluiting in de
+    // bron ("!c_electricityTabEASliderGCs.contains(...)") vertaalt daarom naar: alles behalve de main slider-GC.
+    // De custom-GC-uitsluiting is in lux2 leeg (feature niet geport, zie de callsites hierboven).
+    //
+    // Deze drie horen in de middenlaag zodra Erik's ontwerp landt (Track K, staande G3-randvoorwaarde).
+
+    /** f_getInitialPVOnLandAndWindturbineValues, PV-helft: ha van alle actieve NIET-slider PV-productie-GC's. */
+    private static double initialPVOnLand_ha(EnergyModel em) {
+        return initialProductionCapacity_kW(em, OL_EnergyAssetType.PHOTOVOLTAIC, MAIN_SOLAR_SLIDER)
+                / em.avgc_data.p_avgSolarFieldPower_kWppha;
+    }
+
+    /** f_getInitialPVOnLandAndWindturbineValues, wind-helft: MW van alle actieve NIET-slider wind-productie-GC's. */
+    private static double initialWindTurbines_MW(EnergyModel em) {
+        return initialProductionCapacity_kW(em, OL_EnergyAssetType.WINDMILL, MAIN_WIND_SLIDER) / 1000.0;
+    }
+
+    /** De gedeelde lus van f_getInitialPVOnLandAndWindturbineValues (r.144-153), per asset-type. */
+    private static double initialProductionCapacity_kW(EnergyModel em, OL_EnergyAssetType type, String sliderId) {
+        double sum = 0;
+        for (GCEnergyProduction gcProd : em.EnergyProductionSites) {
+            if (sliderId.equals(gcProd.p_gridConnectionID) || !gcProd.v_isActive) continue;
+            for (J_EAProduction ea : gcProd.c_productionAssets) {
+                if (ea.getEAType() == type) {
+                    sum += ea.getCapacityElectric_kW();
+                }
+            }
+        }
+        return sum;
+    }
+
+    /** f_getInitialGridBatterySize (r.575-583): TOTAAL MWh van alle actieve NIET-slider netbatterijen. */
+    private static double initialGridBatteryCapacity_MWh(EnergyModel em) {
+        double sum = 0;
+        for (GCGridBattery gcBat : em.GridBatteries) {
+            if (MAIN_BATTERY_SLIDER.equals(gcBat.p_gridConnectionID) || !gcBat.v_isActive) continue;
+            if (gcBat.p_batteryAsset != null) { // bron leest p_batteryAsset ongeguard; hier null-safe (geen bug-import)
+                sum += gcBat.p_batteryAsset.getStorageCapacity_kWh() / 1000.0;
+            }
+        }
+        return sum;
     }
 
 }

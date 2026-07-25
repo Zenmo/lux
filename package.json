@@ -4,10 +4,10 @@
   "private": true,
   "workspaces": [
     "frontend",
-    "backend/shared/build/dist/js/developmentLibrary"
+    "backend/shared/build/dist/js/productionLibrary"
   ],
   "scripts": {
-    "build:shared": "cd backend && ./gradlew :shared:jsBrowserDevelopmentLibraryDistribution",
+    "build:shared": "cd backend && ./gradlew :shared:jsBrowserProductionLibraryDistribution",
     "build": "npm run build:shared && npm run build -w frontend",
     "start": "npm run build:shared && npm run start -w frontend"
   }

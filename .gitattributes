@@ -1,0 +1,6 @@
+# Shell scripts and git hooks must keep LF endings: core.autocrlf is true on this machine,
+# and a CRLF script dies with "/bin/sh^M: bad interpreter" under Git Bash.
+# Deliberately narrow — no `* text=auto`, which would renormalize the whole tree and
+# rewrite files under other sessions' feet.
+*.sh text eol=lf
+.githooks/* text eol=lf

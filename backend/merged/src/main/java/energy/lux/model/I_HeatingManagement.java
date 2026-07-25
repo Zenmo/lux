@@ -1,45 +1,39 @@
 package energy.lux.model;
 
-import com.anylogic.engine.*;
-import com.anylogic.engine.analysis.*;
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 import java.util.*;
 
-import org.apache.commons.lang3.tuple.Triple;
-
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.annotation.JsonSubTypes;
-import com.fasterxml.jackson.annotation.JsonIdentityInfo;
-import com.fasterxml.jackson.annotation.ObjectIdGenerators;
-
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
-
 @JsonTypeInfo(use = JsonTypeInfo.Id.CLASS, include = JsonTypeInfo.As.PROPERTY, property = "type")
+public interface I_HeatingManagement extends I_AssetManagement {
 
+  // Get the subManagementInterface type
+  default Class<? extends I_AssetManagement> getAssetManagementInterfaceType() {
+    return I_HeatingManagement.class;
+  }
 
-public interface I_HeatingManagement extends I_AssetManagement{
-	
-	//Get the subManagementInterface type
-	default Class<? extends I_AssetManagement> getAssetManagementInterfaceType(){
-		return I_HeatingManagement.class;
-	}
-	
-	//Manage heating (flex) assets
-	void manageHeating(J_TimeVariables timeVariables);
-	
-	// Initiliaze throws an exception when the configuration of assets is not a valid combination
-	void initializeAssets();
+  // Manage heating (flex) assets
+  void manageHeating(J_TimeVariables timeVariables);
 
-	// Every implementation must have a list of all its valid heating types that it supports
-	List<OL_GridConnectionHeatingType> getValidHeatingTypes();
-	// Every implementation must choose one type that the current instance is managing
-	OL_GridConnectionHeatingType getCurrentHeatingType();
-	
-	//Heating preferences
-	J_HeatingPreferences getHeatingPreferences();
-	void setHeatingPreferences(J_HeatingPreferences heatingPreferences);
-} 
+  // Initiliaze throws an exception when the configuration of assets is not a valid combination
+  void initializeAssets();
 
+  // Every implementation must have a list of all its valid heating types that it supports
+  List<OL_GridConnectionHeatingType> getValidHeatingTypes();
+
+  // Every implementation must choose one type that the current instance is managing
+  OL_GridConnectionHeatingType getCurrentHeatingType();
+
+  // Heating preferences
+  J_HeatingPreferences getHeatingPreferences();
+
+  void setHeatingPreferences(J_HeatingPreferences heatingPreferences);
+}

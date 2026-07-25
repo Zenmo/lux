@@ -55,6 +55,24 @@ Committing **and merging** are a standing mandate here, never something to ask A
 - **Message**: numbers-first English that a non-coder can audit.
 - This repo is shared with Erik and Ate, so keep vault commits and code commits separable and obvious.
 
+### Closing a thread — say it in words *(Auke, 25 Jul)*
+
+**Every thread ends with an explicit sign-off sentence.** Auke's words: *"always tell explicitly at the end of a thread whether you have committed and possibly merged everything and the thread is clean and ready to be archived."* He reads that sentence — he does not read the commit history, and should not have to.
+
+The last message of a thread therefore states, in plain words: **(1)** is everything committed, **(2)** was anything merged (or is a PR still open, and whose it is), **(3)** is any branch or worktree still standing, **(4)** is the thread clean and ready to be archived. If something is *not* committed, *not* merged or *not* finished, say so in the same sentence and name it — an honest "not clean, because X" is the point of the rule. Never end a thread silent on this.
+
+### Gate the commit, not the desk *(added 25 Jul, after [PR #39](https://github.com/Zenmo/lux2/pull/39))*
+
+A gate run against your open files proves nothing about what you pushed. PR #39 — the one PR handed to a teammate — went out red because the commit was missing a file the working tree had; every number in its body was true of a state that was never pushed. Five rules, each measured on this machine, none of which can block a commit:
+
+- **Leftover warning.** `.githooks\post-commit` prints, after any commit containing source files, which source files of the same kind are still modified, staged or untracked. Advisory only (~0.1 s; git ignores a post-commit exit code). One line per clone: `git config core.hooksPath .githooks` — already set on machine 1.
+- **Before opening a PR: `bash tools/gate-commit.sh`** — compiles the *committed* tree in a throwaway worktree. Measured 25 Jul: **3 s** green on `main` (`1f8ca9e`), **6 s** red on `e1cd085`, printing the same 4 errors CI found.
+- **Story-shaped PRs: `bash tools/gate-chain.sh <tip> [base]`** — compiles after every commit, because for those PRs the commit-by-commit reading *is* the deliverable. Measured on PR #39: stops exactly at commit 4/7 (`676cc5c`) in **10 s** over 9 commits on the red chain; **8/8 green in 19 s** on the fixed one.
+- **"Done" means green on the pushed head: `bash tools/wait-for-ci.sh <pr>`.** Required for any PR a teammate will read — a session may not call it done, write its log line or close out before the check is green (measured: compile job 3 m 11 s, anchors 7 m 22 s). Optional for self-merged work, where CI on `main` is the referee.
+- **Every number names its commit.** "12/12 green" without a sha is not a measurement. Write *measured on `<sha>`* in notes, PR bodies and log lines.
+
+Applies to units started after 25 Jul 17:45. Nothing in flight has to restart or be re-gated. Reasoning and the costs of the alternatives: [[Proposal - gate the commit, not the desk]].
+
 ## The vault is the team's documentation home
 
 Everything Claude produces in markdown that is worth keeping lands in this vault — that is where the team can find it (see [[About this vault]], written for them). **GitHub issues are the team's system of record**: anything that matters to the team graduates from the vault to an issue or to project output, and the vault note links to it.

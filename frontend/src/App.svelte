@@ -5,13 +5,25 @@
   import ControlPanel from './lib/components/ControlPanel.svelte'
   import ResultsPanel from './lib/components/ResultsPanel.svelte'
   import ScopePanel from './lib/components/ScopePanel.svelte'
+  import CompanyPanel from './lib/components/CompanyPanel.svelte'
   import MapView from './lib/components/MapView.svelte'
+  import MapOverlayStrip from './lib/components/MapOverlayStrip.svelte'
+  import GcPicker from './lib/components/GcPicker.svelte'
+  import FilterPanel from './lib/components/FilterPanel.svelte'
+  import EHubPanel from './lib/components/EHubPanel.svelte'
+  import CapacitySharingModal from './lib/components/CapacitySharingModal.svelte'
   import Skeleton from './lib/components/Skeleton.svelte'
   import Onboarding from './lib/components/Onboarding.svelte'
   import Logo from './lib/components/Logo.svelte'
   import { fmtMWh, fmt1 } from './lib/format.js'
-  import { getCatalog, getResults, postValues, getGeo } from './lib/api.js'
+  import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing } from './lib/api.js'
   import { themeState } from './lib/theme.svelte.js'
+  import { t, tf } from './lib/i18n/labels'
+  import { bucketsFor, bucketOf, loopColor, overlayDef, projectTypeOf, loadedOverlays } from './lib/overlays'
+  import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './lib/uimode.svelte'
+  import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './lib/filters'
+  import { isCompanyGc } from './lib/company'
+  import { applyControls, contractRequest, ehubState, pickCapacitySharingGc, resetCapacitySharingSettings, validateContract } from './lib/ehub.svelte'
 
   const datasets = [
     { value: 'businesspark', label: 'Bedrijventerrein' },
@@ -111,6 +123,602 @@
   function onMapSelectNode(id) {
     if (live) scopeSel = { type: 'node', id }
   }
+
+  // ── G4-④ Bedrijfsscherm (UI_company): "selecteer een aansluiting" ────────────────────────────────────────
+  // Het rechterpaneel toont voor een BEDRIJFSaansluiting (GCUtility, type-sleutel sinds G3-U6) een tweede
+  // aanzicht: het per-bedrijf scherm met zijn eigen knoppen. Additief — de bestaande scope-keten verandert niet,
+  // er komt alleen een keuze bij, en alleen waar de engine er een bedrijf ziet.
+  let rightView = $state('scope') // 'scope' | 'company'
+  const selectedGcType = $derived(
+    scopeSel?.type === 'gc' ? (data?.gridConnections ?? []).find((g) => g.id === scopeSel.id)?.type ?? null : null,
+  )
+  const companyAvailable = $derived(live && isCompanyGc(selectedGcType))
+  // Een andere selectie valt terug op het scope-aanzicht: het bedrijfsscherm hoort bij één aansluiting.
+  $effect(() => {
+    void scopeSel
+    if (!companyAvailable && rightView === 'company') rightView = 'scope'
+  })
+
+  // ── G4-② Kaartinteracties: OL_UIMode + de multi-GC pand-klik (spec §7 en §8) ────────────────────────────
+  // Elke kaartklik gaat door dispatchMapClick — de registry-versie van f_clickOnMap. DEFAULT is de enige modus
+  // die deze sessie implementeert; FILTER/EHUB(SELECTION)/ADD_/REMOVE_CUSTOMGC/CAPACITY_SHARING registreren
+  // hun eigen handler zodra hun scherm er is. Niets hieronder kent een modus-literal buiten DEFAULT.
+  const gcIds = $derived(new Set((data?.gridConnections ?? []).map((g) => g.id)))
+  /** { pandid, connIds, knownIds, index } — index 0 = het pandtotaal, k = connIds[k-1] (spec §8). */
+  let buildingSel = $state(null)
+  const showPicker = $derived(!!buildingSel && buildingSel.knownIds.length > 1)
+
+  function applyBuildingIndex(i) {
+    if (!buildingSel) return
+    const b = { ...buildingSel, index: i }
+    buildingSel = b
+    if (i === 0) {
+      // Pandtotaal: de engine bouwt er een tijdelijke coop over (GET/POST /coop) — echte collectieve pieken.
+      selectedGcId = null
+      scopeSel = live && b.knownIds.length > 1 ? { type: 'coop', id: b.pandid, ids: b.knownIds } : null
+      return
+    }
+    const id = b.connIds[i - 1]
+    selectedGcId = id ?? null
+    scopeSel = live && id && gcIds.has(id) ? { type: 'gc', id } : null
+  }
+
+  function selectBuilding({ pandid, connIds }) {
+    const knownIds = connIds.filter((id) => gcIds.has(id))
+    if (knownIds.length > 1) {
+      buildingSel = { pandid, connIds, knownIds, index: 0 }
+      applyBuildingIndex(0)                                   // f_selectBuilding: >1 GC start op het pandtotaal
+      return
+    }
+    const only = knownIds[0] ?? null
+    buildingSel = { pandid, connIds, knownIds, index: only ? connIds.indexOf(only) + 1 : 0 }
+    if (only) onMapSelect(only)                               // 1 GC: direct selecteren (kopzin reageert)
+    else { selectedGcId = null; scopeSel = null }
+  }
+
+  function clearMapSelection() {
+    buildingSel = null
+    selectedGcId = null
+    scopeSel = null
+  }
+
+  // DEFAULT-modus: gridnode wint van pand (zelfde volgorde als f_selectGISRegion), dan pand, dan losse stip.
+  registerMapClickHandler('DEFAULT', (p) => {
+    if (p.nodeId) { buildingSel = null; onMapSelectNode(p.nodeId); return }
+    if (p.building) { selectBuilding(p.building); return }
+    if (p.gcId) { buildingSel = null; onMapSelect(p.gcId) }
+  })
+  const onMapBuilding = (b) => dispatchMapClick({ lngLat: b.lngLat, building: { pandid: b.pandid, connIds: b.connIds } })
+  const onMapNode = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, nodeId: id })
+  const onMapConn = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, gcId: id })
+
+  // ── Kaartlagen (OL_MapOverlayTypes) ────────────────────────────────────────────────────────────────────
+  let mapOverlay = $state('DEFAULT')
+  let overlayOpen = $state(true)
+  let congestionDirection = $state('afname')   // rb_mapOverlayLegend_congestion: Afname/Teruglevering/Beide
+  let overlayBlocked = $state(null)            // de verbatim jaarsimulatie-melding, na een geweigerde keuze
+  const resultsReady = $derived(!!data && (data.gridConnections?.length ?? 0) > 0)
+
+  // f_selectMapOverlayButton: radio-semantiek (geen deselect-bij-herklik) + weigeren wat niet geserveerd is.
+  function selectOverlay(id) {
+    if (id === mapOverlay) return
+    const def = overlayDef(id)
+    if (!def.served) return
+    if (def.requiresResults && !resultsReady) {
+      overlayBlocked = t('map.overlay.needsYearRun')
+      mapOverlay = 'DEFAULT'                                  // auto-fallback, precies zoals f_setMapOverlay
+      return
+    }
+    overlayBlocked = null
+    mapOverlay = id
+  }
+  // Dataset-wissel kan een actieve laag onbruikbaar maken -> zelfde terugval, zonder melding.
+  $effect(() => {
+    const slots = loadedOverlays(projectTypeOf(dataset))
+    const ok = slots.some((s) => s.def.id === mapOverlay && s.enabled && (!s.def.requiresResults || resultsReady))
+    if (mapOverlay !== 'DEFAULT' && !ok) mapOverlay = 'DEFAULT'
+  })
+
+  // Pand -> zijn aansluitingen. TODO(G3-U5): dit is de STATISCHE BAG-koppeling uit `data/<ds>.buildings.geojson`;
+  // vervang hem door de engine-polygonen met GC-ids zodra /geo v2 die serveert, en deze hele afleiding vervalt.
+  // Gemeten gat op 2026-07-25 (bedrijventerrein): de geojson kent 219 conn_ids, waarvan er 208 een engine-
+  // aansluiting zijn; de engine heeft 225 aansluitingen, waarvan de numerieke ids (o.a. álle PV-opwek) geen
+  // BAG-voetafdruk hebben. Daarom kleuren de kaartlagen ook de losse aansluitings-stippen (connRanks).
+  const pandConns = $derived.by(() => {
+    const m = new Map()
+    for (const f of buildings?.features ?? []) {
+      let ids = f.properties?.conn_ids
+      if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
+      m.set(String(f.properties?.pandid ?? ''), (ids ?? []).map(String))
+    }
+    return m
+  })
+  const gcRows = $derived.by(() => {
+    const m = new Map()
+    for (const g of data?.gridConnections ?? []) m.set(g.id, g)
+    return m
+  })
+  const nodeById = $derived.by(() => {
+    const m = new Map()
+    for (const n of geo?.gridNodes ?? []) m.set(n.id, n)
+    return m
+  })
+  const connParent = $derived.by(() => {
+    const m = new Map()
+    for (const c of geo?.connections ?? []) m.set(c.id, c.parentId)
+    return m
+  })
+  // De netlus van een aansluiting = klim de ouderketen op tot een SUBMV/MVMV/HVMV-knoop (f_selectGridLoop).
+  const LOOP_TYPES = new Set(['SUBMV', 'MVMV', 'HVMV'])
+  function loopOf(gcId) {
+    let id = connParent.get(gcId) ?? null
+    const seen = new Set()
+    let last = id
+    while (id && !seen.has(id)) {
+      seen.add(id)
+      const n = nodeById.get(id)
+      if (!n) break
+      last = id
+      if (LOOP_TYPES.has(n.type)) return id
+      id = n.parentId ?? null
+    }
+    return last
+  }
+  // Belastingsgraad van een trafo, per richting (rb_mapOverlayLegend_congestion).
+  function nodeRatioOf(n, dir) {
+    const cap = n?.capacity_kW ?? 0
+    if (!(cap > 0)) return null
+    const afn = Math.max(n.peakLoad_kW ?? 0, 0)
+    const ter = Math.max(-(n.peakFeedin_kW ?? 0), 0)
+    const v = dir === 'afname' ? afn : dir === 'teruglevering' ? ter : Math.max(afn, ter)
+    return v / cap
+  }
+
+  // Wat de kaart moet schilderen: rang per pand (+ per trafoknoop), en de kleur/dikte-tabel per rang.
+  // Alle drempels en kleuren komen uit lib/overlays.ts; hier gebeurt alleen het optellen per pand.
+  const overlayPaint = $derived.by(() => {
+    const id = mapOverlay
+    if (id === 'DEFAULT') return { id, ranks: {}, colors: {}, widths: {}, nodeRanks: {}, connRanks: {} }
+    const pt = projectTypeOf(dataset)
+    // ranks = per BAG-pand, connRanks = per aansluiting zonder pand (stip), nodeRanks = per trafoknoop.
+    const ranks = {}, colors = {}, widths = {}, nodeRanks = {}, connRanks = {}
+
+    if (id === 'GRID_NEIGHBOURS') {
+      const rankByLoop = new Map()
+      for (const [pandid, ids] of pandConns) {
+        const loop = ids.map(loopOf).find(Boolean)
+        if (!loop) continue
+        if (!rankByLoop.has(loop)) rankByLoop.set(loop, rankByLoop.size + 1)
+        ranks[pandid] = rankByLoop.get(loop)
+      }
+      for (const [loop, rank] of rankByLoop) { colors[rank] = loopColor(rank - 1); widths[rank] = 1.6; nodeRanks[loop] = rank }
+      for (const c of geo?.connections ?? []) {
+        const loop = loopOf(c.id)
+        if (loop && rankByLoop.has(loop)) connRanks[c.id] = rankByLoop.get(loop)
+      }
+      // ook de tussenliggende knopen kleuren naar hun lus, zodat de keten zichtbaar is
+      for (const n of geo?.gridNodes ?? []) {
+        if (nodeRanks[n.id]) continue
+        let cur = n, hops = 0
+        while (cur && hops++ < 12) {
+          if (rankByLoop.has(cur.id)) { nodeRanks[n.id] = rankByLoop.get(cur.id); break }
+          cur = cur.parentId ? nodeById.get(cur.parentId) : null
+        }
+      }
+      return { id, ranks, colors, widths, nodeRanks, connRanks }
+    }
+
+    const buckets = bucketsFor(id, pt)
+    for (const b of buckets) { colors[b.rank] = b.color; widths[b.rank] = b.lineWidth }
+
+    if (id === 'CONGESTION') {
+      const ratioByNode = new Map()
+      for (const n of data?.gridNodes ?? []) ratioByNode.set(n.id, nodeRatioOf(n, congestionDirection))
+      for (const [nodeId, r] of ratioByNode) {
+        const b = bucketOf(r, buckets)
+        if (b) nodeRanks[nodeId] = b.rank
+      }
+      for (const [pandid, ids] of pandConns) {
+        let worst = null
+        for (const gcId of ids) {
+          const r = ratioByNode.get(connParent.get(gcId))
+          if (r != null && (worst == null || r > worst)) worst = r
+        }
+        const b = bucketOf(worst, buckets)
+        if (b) ranks[pandid] = b.rank
+      }
+      for (const [gcId, nodeId] of connParent) {
+        const r = nodeRanks[nodeId]
+        if (r) connRanks[gcId] = r
+      }
+      return { id, ranks, colors, widths, nodeRanks, connRanks }
+    }
+
+    // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: pand = som van de jaartotalen van zijn aansluitingen.
+    const field = id === 'PV_PRODUCTION' ? 'produced_MWh' : 'consumed_MWh'
+    const toKWh = id === 'ELECTRICITY_CONSUMPTION' && pt === 'RESIDENTIAL'
+    for (const [pandid, ids] of pandConns) {
+      let sum = null
+      for (const gcId of ids) {
+        const row = gcRows.get(gcId)
+        if (!row) continue
+        sum = (sum ?? 0) + (row[field] ?? 0)
+      }
+      if (sum == null) continue
+      const b = bucketOf(toKWh ? sum * 1000 : sum, buckets)
+      if (b) ranks[pandid] = b.rank
+    }
+    // Aansluitingen zonder BAG-pand krijgen hun eigen waarde — in dit gebied hangt daar juist de PV aan.
+    for (const c of geo?.connections ?? []) {
+      const row = gcRows.get(c.id)
+      if (!row) continue
+      const v = row[field] ?? 0
+      const b = bucketOf(toKWh ? v * 1000 : v, buckets)
+      if (b) connRanks[c.id] = b.rank
+    }
+    return { id, ranks, colors, widths, nodeRanks, connRanks }
+  })
+
+  // Legenda-rijen voor GRID_NEIGHBOURS: één rij per lus, met hoeveel panden erin zitten.
+  const loopLegend = $derived.by(() => {
+    if (mapOverlay !== 'GRID_NEIGHBOURS') return []
+    const counts = new Map()
+    for (const rank of Object.values(overlayPaint.ranks)) counts.set(rank, (counts.get(rank) ?? 0) + 1)
+    const nodeByRank = new Map()
+    for (const [nodeId, rank] of Object.entries(overlayPaint.nodeRanks ?? {})) {
+      const n = nodeById.get(nodeId)
+      if (!nodeByRank.has(rank) && n && LOOP_TYPES.has(n.type)) nodeByRank.set(rank, nodeId)
+    }
+    return [...counts.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([rank, count]) => ({ rank, color: loopColor(rank - 1), nodeId: nodeByRank.get(rank) ?? '—', count }))
+  })
+
+  // ── G4-③ FILTER-modus: de GC-filter / groepsselectie (spec §6, OL_FilterOptionsGC) ─────────────────────
+  // Alle regels zitten in lib/filters.ts; hier alleen de STAAT die het origineel in Zero_Interface aanhoudt:
+  // v_filterButton (paneel open + modus), c_selectedFilterOptions, b_inManualFilterSelectionMode,
+  // c_filterSelectedGridLoops en de twee handmatige collecties.
+  let filterOpen = $state(false)
+  let activeFilters = $state([])       // c_selectedFilterOptions (met arg/threshold per rij)
+  let manualMode = $state(false)       // b_inManualFilterSelectionMode
+  let filterLoops = $state([])         // c_filterSelectedGridLoops
+  let manualSelected = $state([])      // c_manualFilterSelectedGC
+  let manualDeselected = $state([])    // c_manualFilterDeselectedGC
+  let filterError = $state(null)       // de verbatim "filter geeft geen resultaten"-melding
+
+  // G3-U5: de pand→aansluiting-koppeling komt nu van de ENGINE (`/geo.buildings[].gridConnectionIds` =
+  // c_containedGridConnections), niet meer uit een statisch bestand. Gemeten op 25 juli: 219/219 (bedrijven-
+  // terrein) en 711/711 (woonwijk) gekoppelde ids zijn echte engine-aansluitingen — de statische BAG-koppeling
+  // haalde 208 van 219. De kaart tekent nog de statische voetafdrukken; de FILTER rekent op de engine.
+  const engineBuildingOf = $derived.by(() => {
+    const m = new Map()
+    for (const b of geo?.buildings ?? []) for (const id of b.gridConnectionIds ?? []) m.set(String(id), String(b.id))
+    return m
+  })
+  const engineBuildingConns = $derived.by(() => {
+    const m = new Map()
+    for (const b of geo?.buildings ?? []) m.set(String(b.id), (b.gridConnectionIds ?? []).map(String))
+    return m
+  })
+  const geoIds = $derived(new Set((geo?.connections ?? []).map((c) => String(c.id))))
+  const gcFacts = $derived(buildFacts({
+    rows: data?.gridConnections ?? [], buildingOf: engineBuildingOf, loopOf, geoIds,
+  }))
+  const loopIds = $derived(new Set(gcFacts.map((f) => f.loopId).filter(Boolean)))
+  const presence = $derived(presenceOf(gcFacts, loopIds))
+  const filterMenuRows = $derived(filterMenu(presence))
+  const pickers = $derived({ loops: filterLoops, manualSelected, manualDeselected })
+  const filterResult = $derived(applyFilters(gcFacts, activeFilters, pickers))
+  const selectionIds = $derived(filterResult.ids)
+  const filterPrompt = $derived(filterResult.promptKey ? t(filterResult.promptKey) : null)
+  /** Waar de groepsresultaten naar heten: de actieve filters, in de volgorde waarin ze aan gingen. */
+  const filterSummary = $derived(activeFilters.map((a) => (a.arg ? `${t(filterDef(a.id).labelKey)}: ${a.arg}` : t(filterDef(a.id).labelKey))).join(' + '))
+
+  /**
+   * f_applyFilter's revert rule: a filter that is not allowed to return zero and does is NOT applied — the
+   * user gets the verbatim error instead of an empty screen. `allowZero` is the one stated deviation: while
+   * dragging a lux2 threshold every keystroke would otherwise revert the row, so there the zero stands and only
+   * the message appears.
+   */
+  function commitFilters(next, allowZero = false) {
+    const res = applyFilters(gcFacts, next, { loops: filterLoops, manualSelected, manualDeselected })
+    if (res.revertedKey && !allowZero) { filterError = t('filter.error.noResults'); return false }
+    filterError = res.ids.length === 0 && res.revertedKey ? t('filter.error.noResults') : null
+    activeFilters = next
+    return true
+  }
+  // f_setFilter: picking any non-manual filter first clicks button_removeManualSelection.
+  function pickFilter(id, arg) {
+    const key = arg ? `${id}:${arg}` : id
+    if (activeFilters.some((a) => activeKey(a) === key)) return
+    const def = filterDef(id)
+    const base = id === 'MANUAL_SELECTION' ? [...activeFilters] : activeFilters.filter((a) => a.id !== 'MANUAL_SELECTION')
+    commitFilters([...base, { id, arg, threshold: def.threshold?.initial }])
+  }
+  // f_removeFilter: drop one, re-apply the rest from scratch (that is what applyFilters always does).
+  function removeFilter(key) {
+    const next = activeFilters.filter((a) => activeKey(a) !== key)
+    if (next.length === 0) { clearAllFilters(); return }
+    commitFilters(next, true)
+  }
+  // button_clearFilters: clears grid-loop/manual collections, un-sets MANUAL_SELECTION, f_removeAllFilters.
+  function clearAllFilters() {
+    activeFilters = []; filterLoops = []; manualSelected = []; manualDeselected = []
+    manualMode = false; filterError = null
+    if (scopeSel?.kind === 'selection') { scopeSel = null; selectedGcId = null }
+  }
+  function setThreshold(key, value) {
+    commitFilters(activeFilters.map((a) => (activeKey(a) === key ? { ...a, threshold: value } : a)), true)
+  }
+  // button_manualFilterSelection: toggles the mode and sets the MANUAL_SELECTION filter (which may return zero).
+  function toggleManualMode() {
+    manualMode = !manualMode
+    if (manualMode && !activeFilters.some((a) => a.id === 'MANUAL_SELECTION')) {
+      commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
+    }
+  }
+  // button_removeManualSelection: clears both collections and un-sets the filter.
+  function clearManualSelection() {
+    manualSelected = []; manualDeselected = []; manualMode = false; filterError = null
+    const next = activeFilters.filter((a) => a.id !== 'MANUAL_SELECTION')
+    if (next.length === 0) clearAllFilters()
+    else commitFilters(next, true)
+  }
+
+  /** Which connections a click hit — the engine's own building membership wins over the static footprint list. */
+  function clickedConnIds(p) {
+    if (p.building) {
+      const fromEngine = engineBuildingConns.get(String(p.building.pandid))
+      return fromEngine?.length ? fromEngine : (p.building.connIds ?? []).map(String)
+    }
+    if (p.gcId) return [String(p.gcId)]
+    return []
+  }
+  // f_selectManualFilteredGC: one click toggles ALL connections of the clicked object; already-selected =>
+  // deselect (they land in c_manualFilterDeselectedGC, which works subtractively on top of the other filters).
+  function toggleManualIds(ids) {
+    const sel = new Set(selectionIds)
+    const wasSelected = ids.some((id) => sel.has(id))
+    const s = new Set(manualSelected), d = new Set(manualDeselected)
+    for (const id of ids) { s.delete(id); d.delete(id) }
+    for (const id of ids) (wasSelected ? d : s).add(id)
+    manualSelected = [...s]; manualDeselected = [...d]
+    if (!activeFilters.some((a) => a.id === 'MANUAL_SELECTION')) {
+      commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
+    }
+  }
+  // f_selectGridLoop: walk the clicked building's parent chain to the loop node and toggle it.
+  function toggleLoopOfIds(ids) {
+    const loop = ids.map((id) => loopOf(id)).find(Boolean)
+    if (!loop) return
+    const s = new Set(filterLoops)
+    if (s.has(loop)) s.delete(loop); else s.add(loop)
+    filterLoops = [...s]
+  }
+
+  // The mode's map-click case (spec §7.1, FILTER shares its body with EHUBSELECTION): manual picker first,
+  // then the loop picker; every other filter is panel-only and a click does nothing.
+  registerMapClickHandler('FILTER', (p) => {
+    const ids = clickedConnIds(p)
+    if (!ids.length) return
+    if (manualMode) { toggleManualIds(ids); return }
+    if (activeFilters.some((a) => a.id === 'GRIDTOPOLOGY_SELECTEDLOOP')) toggleLoopOfIds(ids)
+  })
+
+  // v_filterButton: selected => panel visible + v_currentUIMode = FILTER; deselected => back to DEFAULT.
+  function toggleFilterPanel() {
+    filterOpen = !filterOpen
+    if (filterOpen) { clearMapSelection(); setUiMode('FILTER') } else { setUiMode('DEFAULT'); clearAllFilters() }
+  }
+
+  // f_applyFilter's tail: >1 connection => an ad-hoc EnergyCoop over the selection (the engine's COLLECTIVE
+  // aggregation via POST /coop, not a sum of peaks); exactly 1 => that single connection; 0 => the area.
+  $effect(() => {
+    if (!filterOpen || !live) return
+    const ids = selectionIds
+    const label = filterSummary
+    if (ids.length > 1) { selectedGcId = null; scopeSel = { type: 'coop', id: label, ids, kind: 'selection' } }
+    else if (ids.length === 1) { selectedGcId = ids[0]; scopeSel = { type: 'gc', id: ids[0] } }
+    else if (scopeSel?.kind === 'selection') { selectedGcId = null; scopeSel = null }
+  })
+
+  // ── G4-⑤ De ENERGIEHUB-CONFIGURATOR (tabEHub, spec §gr_hubSliders/§gr_nfatoSettings) ────────────────────
+  // Drie OL_UIMode-waarden horen bij dit scherm: EHUBSELECTION (panden voor de hub aanwijzen, deelt FILTER's
+  // klik-case), EHUB (het dashboard; de kaart-case is bewust leeg) en CAPACITY_SHARING_SELECTION (twee
+  // aansluitingen aanwijzen voor een contract). De staat zelf zit in lib/ehub.svelte.ts; hier alleen de
+  // koppeling aan de kaart, de engine en het resultatenpaneel.
+  const gcOptions = $derived((data?.gridConnections ?? []).map((g) => ({ id: g.id, type: g.type })))
+
+  /** GET /capacity-sharing: de 8 bedieningen met de bereiken van de bron + de contracten die er al staan. */
+  async function refreshCapacitySharing(seedControls = false) {
+    if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
+    try {
+      const s = await getCapacitySharing(dataset)
+      if (seedControls || ehubState.controls.length === 0) applyControls(s.controls ?? [])
+      ehubState.contracts = s.contracts ?? []
+      ehubState.flows = s.flows ?? []
+      ehubState.hasContracts = !!s.hasContracts
+    } catch {
+      ehubState.error = { key: 'ehub.error.offline' }
+    }
+  }
+
+  function toggleEHubPanel() {
+    ehubState.open = !ehubState.open
+    if (ehubState.open) {
+      if (filterOpen) toggleFilterPanel()          // beide panelen staan links; één tegelijk
+      clearMapSelection()
+      refreshCapacitySharing(true)
+    } else {
+      exitEnergyHub()
+    }
+  }
+
+  // f_startEnergyHubConfiguration: pauzeert de simulatie, zet EHUBSELECTION, toont het forced-click scherm.
+  function startEnergyHubConfiguration() {
+    ehubState.members = []
+    ehubState.phase = 'SELECTING'
+    ehubState.error = null
+    setUiMode('EHUBSELECTION')
+  }
+  // f_finalizeEnergyHubConfiguration: EHUBSELECTION -> EHUB, en het dashboard leest de coop van de engine.
+  function finalizeEnergyHubConfiguration() {
+    if (ehubState.members.length < 2) { ehubState.error = { key: 'ehub.selection.needTwo' }; return }
+    ehubState.phase = 'ACTIVE'
+    setUiMode('EHUB')
+    selectedGcId = null
+    scopeSel = live ? { type: 'coop', id: 'ehub', ids: [...ehubState.members], kind: 'hub' } : null
+  }
+  // gr_button_reconfigureEhub: terug naar EHUBSELECTION met de leden nog in de hand.
+  function reconfigureEnergyHub() {
+    ehubState.phase = 'SELECTING'
+    setUiMode('EHUBSELECTION')
+    scopeSel = null
+  }
+  // gr_buttonExit / f_cancelEnergyHubConfiguration: alles terug naar DEFAULT.
+  function exitEnergyHub() {
+    ehubState.phase = 'IDLE'
+    ehubState.members = []
+    ehubState.tab = 'HUB'
+    resetCapacitySharingSettings()
+    setUiMode('DEFAULT')
+    if (scopeSel?.kind === 'hub') { scopeSel = null; selectedGcId = null }
+  }
+
+  // gr_energieHubButton: zet CAPACITY_SHARING_SELECTION, opent de modal, en pre-seedt de ontvangende
+  // aansluiting uit een al geselecteerd gebouw — precies de optionele pre-seed van de OnClickCode.
+  function openNfatoSettings() {
+    ehubState.tab = 'NFATO'
+    ehubState.error = null
+    if (!ehubState.recievingGC && selectedGcId) ehubState.recievingGC = selectedGcId
+    setUiMode('CAPACITY_SHARING_SELECTION')
+  }
+  // button_cancelCapacitySharging: f_setTab(HUB) + f_resetCapacitySharingSettings (die zet ook de modus terug).
+  function cancelNfato() {
+    resetCapacitySharingSettings()
+    setUiMode(ehubState.phase === 'ACTIVE' ? 'EHUB' : 'DEFAULT')
+  }
+
+  /** De engine-weigering vertalen naar een regel uit de tabel; de letterlijke zin reist mee als detail. */
+  function ehubErrorFor(res) {
+    const key = res.kind === 'capacity' ? 'ehub.error.capacity'
+      : res.kind === 'guard' ? 'ehub.error.needTwo'
+        : 'ehub.error.request'
+    return { key, detail: res.error }
+  }
+
+  // button_confirmCapacitySharingContract: eerst de drie guards (zie validateContract — de bron laat er twee
+  // stilletjes falen), dan één POST die het hele wizard-drieluik draait en één keer herrekent.
+  async function confirmCapacitySharing() {
+    const bad = validateContract()
+    if (bad) { ehubState.error = bad; return }
+    if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
+    const pair = { receiving: ehubState.recievingGC, sending: ehubState.sendingGC }
+    ehubState.busy = true
+    busy = true
+    try {
+      const res = await postCapacitySharing(dataset, contractRequest())
+      if (!res.ok) { ehubState.error = ehubErrorFor(res); return }
+      ehubState.contracts = res.contracts ?? []
+      ehubState.flows = res.flows ?? []
+      ehubState.hasContracts = !!res.hasContracts
+      if (res.results) {
+        data = res.results
+        if (catalog) catalog.scenario = res.results.scenario
+      }
+      resetCapacitySharingSettings()                       // f_resetCapacitySharingSettings na Voltooi
+      setUiMode(ehubState.phase === 'ACTIVE' ? 'EHUB' : 'DEFAULT')
+      viewContractPair(pair.receiving, pair.sending)       // de stromen meteen zichtbaar maken
+    } catch (e) {
+      ehubState.error = { key: 'ehub.error.request', detail: e.message }
+    } finally {
+      ehubState.busy = false
+      busy = false
+    }
+  }
+
+  // gr_removeCapacitySharingContracts: clearSharedCapacityManagers() over alle actieve aansluitingen.
+  async function removeAllCapacitySharing() {
+    if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
+    ehubState.busy = true
+    busy = true
+    try {
+      const res = await postCapacitySharing(dataset, { action: 'clear' })
+      if (!res.ok) { ehubState.error = ehubErrorFor(res); return }
+      ehubState.contracts = res.contracts ?? []
+      ehubState.flows = res.flows ?? []
+      ehubState.hasContracts = !!res.hasContracts
+      if (res.results) {
+        data = res.results
+        if (catalog) catalog.scenario = res.results.scenario
+      }
+      if (scopeSel?.kind === 'contract') { scopeSel = null; selectedGcId = null }
+    } catch (e) {
+      ehubState.error = { key: 'ehub.error.request', detail: e.message }
+    } finally {
+      ehubState.busy = false
+      busy = false
+    }
+  }
+
+  /** De twee partijen van een contract als één groep tonen — de engine telt ze collectief op (POST /coop). */
+  function viewContractPair(receivingId, sendingId) {
+    if (!live || !receivingId || !sendingId || receivingId === sendingId) return
+    selectedGcId = null
+    scopeSel = { type: 'coop', id: `${sendingId} → ${receivingId}`, ids: [receivingId, sendingId], kind: 'contract' }
+  }
+
+  // EHUBSELECTION deelt FILTER's klik-case: een klik zet alle aansluitingen van het aangeklikte object aan/uit.
+  registerMapClickHandler('EHUBSELECTION', (p) => {
+    const ids = clickedConnIds(p)
+    if (!ids.length) return
+    const s = new Set(ehubState.members)
+    const on = ids.some((id) => s.has(id))
+    for (const id of ids) { if (on) s.delete(id); else if (gcIds.has(id)) s.add(id) }
+    ehubState.members = [...s]
+  })
+
+  // CAPACITY_SHARING_SELECTION -> f_checkGISRegion: eerst de ontvanger, dan de leverancier; de tweede keuze
+  // zet de modus zelf terug op DEFAULT (dat doet de bron ook, binnen f_checkGISRegion).
+  registerMapClickHandler('CAPACITY_SHARING_SELECTION', (p) => {
+    const ids = clickedConnIds(p)
+    const id = ids.find((x) => gcIds.has(x)) ?? null
+    if (pickCapacitySharingGc(id) === 'sending') setUiMode('DEFAULT')
+  })
+
+  /** De panden die de hub-leden beslaan — de kaart omlijnt ze allemaal tijdens EHUBSELECTION. */
+  const ehubPandIds = $derived.by(() => {
+    if (ehubState.members.length === 0) return []
+    const s = new Set()
+    for (const id of ehubState.members) { const b = engineBuildingOf.get(id); if (b) s.add(b) }
+    return [...s]
+  })
+
+  /** The panden the current filter selection covers — the map outlines all of them, not just one. */
+  const selectedPandIds = $derived.by(() => {
+    if (!filterOpen || selectionIds.length === 0) return []
+    const s = new Set()
+    for (const id of selectionIds) { const b = engineBuildingOf.get(id); if (b) s.add(b) }
+    return [...s]
+  })
+
+  /** De twee aansluitingen van een lopende capaciteitsdeling-keuze (ontvanger + leverancier). */
+  const nfatoIds = $derived([ehubState.recievingGC, ehubState.sendingGC].filter(Boolean))
+  const nfatoPandIds = $derived.by(() => {
+    const s = new Set()
+    for (const id of nfatoIds) { const b = engineBuildingOf.get(id); if (b) s.add(b) }
+    return [...s]
+  })
+
+  const mapSelection = $derived(ehubState.open && nfatoIds.length
+    ? { pandid: null, pandids: nfatoPandIds, gcIds: nfatoIds, activeGcId: ehubState.sendingGC ?? ehubState.recievingGC }
+    : ehubState.open && ehubState.members.length
+      ? { pandid: null, pandids: ehubPandIds, gcIds: ehubState.members, activeGcId: null }
+      : filterOpen && selectionIds.length
+        ? { pandid: null, pandids: selectedPandIds, gcIds: selectionIds, activeGcId: null }
+        : buildingSel
+      ? { pandid: buildingSel.pandid, pandids: [String(buildingSel.pandid)], gcIds: buildingSel.knownIds, activeGcId: buildingSel.index > 0 ? (buildingSel.connIds[buildingSel.index - 1] ?? null) : null }
+      : { pandid: null, pandids: [], gcIds: [], activeGcId: null })
   // Trafo-belasting voor de kaartkleuring, uit de bulk-/results-scalars (L4.4 gridNodes, 11 scalars per knoop):
   // grootste piek (afname of |teruglevering|) / capaciteit; null zonder capaciteit of doorrekening.
   const nodeLoads = $derived.by(() => {
@@ -159,6 +767,27 @@
     error = null
     selectedGcId = null
     scopeSel = null
+    // A dataset switch is a MODEL RELOAD in the original, so every filter collection resets with it. Without
+    // this, loop ids and manual picks from the previous project survive, match nothing, and the next filter is
+    // rejected by f_applyFilter's zero rule — measured on 25 July switching bedrijventerrein → woonwijk.
+    activeFilters = []
+    filterLoops = []
+    manualSelected = []
+    manualDeselected = []
+    manualMode = false
+    filterError = null
+    // Idem voor de energiehub: leden en de lopende contract-keuze horen bij het vorige project. De CONTRACTEN
+    // zelf horen bij de sessie van dat project (de server houdt er één per dataset), dus die worden na de load
+    // opnieuw opgehaald in plaats van weggegooid.
+    ehubState.phase = 'IDLE'
+    ehubState.members = []
+    ehubState.tab = 'HUB'
+    ehubState.recievingGC = null
+    ehubState.sendingGC = null
+    ehubState.contracts = []
+    ehubState.flows = []
+    ehubState.hasContracts = false
+    ehubState.error = null
     geo = null
     buildings = null
     net = null
@@ -206,6 +835,14 @@
       live = true
       // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
       getGeo(set).then((g) => { if (!cancelled()) geo = g }).catch(() => {})
+      // Capaciteitsdeling-staat van DIT project (bedieningen + contracten) — ook niet-blokkerend.
+      getCapacitySharing(set).then((cs) => {
+        if (cancelled()) return
+        applyControls(cs.controls ?? [])
+        ehubState.contracts = cs.contracts ?? []
+        ehubState.flows = cs.flows ?? []
+        ehubState.hasContracts = !!cs.hasContracts
+      }).catch(() => {})
       // Gedeelde staat uit de URL eenmalig toepassen (na het vastleggen van de Huidige-baseline hierboven).
       if (pendingHashApply && (pendingHashApply.s || pendingHashApply.sc)) {
         const body = {}
@@ -299,7 +936,13 @@
 </script>
 
 {#if geo}
-  <div class="fixed inset-0 z-0"><MapView {geo} {buildings} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset} onselect={onMapSelect} onselectnode={onMapSelectNode} /></div>
+  <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
+    <MapView {geo} {buildings} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
+             onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={clearMapSelection}
+             {overlayPaint} selection={mapSelection} />
+  </div>
+  <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} open={overlayOpen} {congestionDirection} {loopLegend}
+                   onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} ontoggle={(o) => (overlayOpen = o)} />
 {/if}
 
 <header class="sticky inset-x-0 top-0 z-30 flex flex-wrap items-center gap-3 border-b border-border bg-surface/90 px-4 py-3 backdrop-blur-md lg:fixed lg:gap-4 lg:px-6">
@@ -381,6 +1024,31 @@
       </div>
     {/if}
   </div>
+  <!-- v_filterButton (gr_additionalOptionsButtons): opent gr_filterInterface en zet v_currentUIMode op FILTER. -->
+  <button
+    type="button"
+    onclick={toggleFilterPanel}
+    aria-pressed={filterOpen}
+    data-testid="filter-button"
+    title={t('filter.panel.title')}
+    class="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {filterOpen ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/></svg>
+    {t('filter.panel.open')}
+    {#if filterOpen && selectionIds.length}<span class="rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">{selectionIds.length}</span>{/if}
+  </button>
+  <!-- tabEHub: de energiehub-configurator (gr_hubSliders). In het origineel een tab in de linker tabstrip;
+       hier een knop naast de filter, zodat beide panelen dezelfde plek en dezelfde regels delen. -->
+  <button
+    type="button"
+    onclick={toggleEHubPanel}
+    aria-pressed={ehubState.open}
+    data-testid="ehub-button"
+    title={t('ehub.panel.title')}
+    class="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {ehubState.open ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
+    {t('ehub.panel.open')}
+    {#if ehubState.contracts.length}<span class="rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">{ehubState.contracts.length}</span>{/if}
+  </button>
   <!-- Legenda-popover: uitklapbaar naast 'Lagen', zelfde stijl. Toont alleen de symbolen van de actieve lagen. -->
   <div class="relative">
     <button
@@ -460,9 +1128,66 @@
 
 <Onboarding open={showIntro} onclose={closeIntro} />
 
+<!-- Kaartlaag geweigerd (verbatim melding van f_setMapOverlay; de kaart valt terug op Standaard). -->
+{#if overlayBlocked}
+  <div class="pointer-events-auto fixed left-1/2 top-[72px] z-40 w-[min(460px,92vw)] -translate-x-1/2 lux-panel p-3 text-xs" role="alert" data-testid="overlay-blocked">
+    <div class="flex items-start justify-between gap-2">
+      <span class="text-text">{overlayBlocked}</span>
+      <button type="button" onclick={() => (overlayBlocked = null)} aria-label={t('map.building.close')}
+              class="-mr-1 -mt-1 grid h-5 w-5 shrink-0 place-items-center rounded text-faint hover:text-text">✕</button>
+    </div>
+  </div>
+{/if}
+
+<!-- gr_filterInterface (§6) + de FILTERMODUS-titel van f_setForcedClickScreenTitleText. -->
+{#if filterOpen && data}
+  <div class="pointer-events-none fixed left-1/2 top-[72px] z-40 -translate-x-1/2 rounded-full border border-accent bg-accent/10 px-3 py-1 font-heading text-xs font-bold tracking-wide text-accent"
+       data-testid="filter-mode-title">{t('filter.title.mode')}</div>
+  <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds}
+               typeCensus={presence.types} total={gcFacts.length}
+               errorText={filterError} promptText={filterPrompt}
+               onpick={pickFilter} onremove={removeFilter} onclearall={clearAllFilters}
+               ontogglemanual={toggleManualMode} onclearmanual={clearManualSelection}
+               onthreshold={setThreshold} onclose={toggleFilterPanel}
+               onpickgc={(id) => { selectedGcId = id; if (live) scopeSel = { type: 'gc', id } }} />
+{/if}
+
+<!-- tabEHub gr_hubSliders + gr_nfatoSettings: de 2-standen configurator. De modal (NFATO) ligt naast het
+     paneel (HUB), zoals de bron ze met f_setTab wisselt op dezelfde XCode/YCode-plek. -->
+{#if ehubState.open && data}
+  {#if ehubState.phase === 'SELECTING'}
+    <div class="pointer-events-none fixed left-1/2 top-[72px] z-40 -translate-x-1/2 rounded-full border border-accent bg-accent/10 px-3 py-1 font-heading text-xs font-bold tracking-wide text-accent"
+         data-testid="ehub-mode-title">{t('ehub.title.selection')}</div>
+  {/if}
+  <EHubPanel onclose={toggleEHubPanel}
+             onstart={startEnergyHubConfiguration}
+             onfinalize={finalizeEnergyHubConfiguration}
+             oncancelselection={exitEnergyHub}
+             onreconfigure={reconfigureEnergyHub}
+             onexit={exitEnergyHub}
+             onaddnfato={openNfatoSettings}
+             onremoveall={removeAllCapacitySharing}
+             onviewpair={viewContractPair}
+             ondismisserror={() => (ehubState.error = null)} />
+  {#if ehubState.tab === 'NFATO'}
+    <CapacitySharingModal {gcOptions} onconfirm={confirmCapacitySharing} oncancel={cancelNfato} />
+  {/if}
+{/if}
+
+<!-- Multi-GC pandklik: de adres-keuze van §8 (index 0 = pandtotaal). -->
+{#if showPicker}
+  <div class="pointer-events-auto fixed left-1/2 top-[72px] z-30 w-[min(340px,92vw)] -translate-x-1/2">
+    <GcPicker pandid={buildingSel.pandid}
+              entries={buildingSel.connIds.map((id) => ({ id, known: gcIds.has(id) }))}
+              index={buildingSel.index}
+              onpick={applyBuildingIndex}
+              onclose={clearMapSelection} />
+  </div>
+{/if}
+
 <!-- Kaart-detail (mini-kaart): bij klik op een aansluiting ZONDER live detailpaneel (statische modus, of
      detailpaneel gesloten). In live-modus neemt het per-scope-detailpaneel rechts het over (L5.4). -->
-{#if selectedGc && !(live && scopeSel)}
+{#if selectedGc && !(live && scopeSel) && !showPicker}
   <div class="pointer-events-auto fixed left-1/2 top-[72px] z-30 w-[min(360px,92vw)] -translate-x-1/2 lux-panel p-4">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
@@ -535,7 +1260,15 @@
     </div>
   {:else if data}
     <!-- Left panel: interactive controls (floats over the map from lg up, stacks on narrow screens) -->
-    <div class="panel-dock panel-left lux-scroll pointer-events-auto w-full">
+    <div class="panel-dock panel-left lux-scroll pointer-events-auto relative w-full">
+      <!-- gr_filterOverlay (§6): in FILTER-modus slikken rect_filterModusSettingClickBlocker /
+           ...SettingBlocker de kliks op het slider-gebied, met de verbatim uitleg erbij. -->
+      <!-- EHUBSELECTION deelt deze blokkade: de bron toont daar hetzelfde filter-interface (spec §7.1). -->
+      {#if filterOpen || ehubState.phase === 'SELECTING'}
+        <div class="filter-blocker" data-testid="filter-blocker" aria-hidden="true">
+          <p>{t('filter.overlay.blockExplanation')}</p>
+        </div>
+      {/if}
       {#if live && catalog}
         <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} onscenario={onScenarioPick} {busy} />
       {:else}
@@ -549,9 +1282,27 @@
     <!-- Right panel: gebiedsresultaten, of (L5.4) het per-scope-detailpaneel na een kaartklik op pand/trafo -->
     <div class="panel-dock panel-right lux-scroll pointer-events-auto w-full">
       {#if live && scopeSel}
-        <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
-                    onback={() => (scopeSel = null)}
-                    onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
+        {#if companyAvailable}
+          <!-- Aanzichtkeuze, alleen bij een bedrijfsaansluiting: de aansluiting zelf, of het bedrijfsscherm. -->
+          <div class="mb-3 flex gap-1" role="tablist" aria-label="Aanzicht van deze aansluiting" data-testid="company-view-switch">
+            <button role="tab" aria-selected={rightView === 'scope'}
+                    class="lux-btn lux-btn--sm {rightView === 'scope' ? 'lux-btn--primary' : 'lux-btn--ghost'}"
+                    onclick={() => (rightView = 'scope')}>Aansluiting</button>
+            <button role="tab" aria-selected={rightView === 'company'}
+                    class="lux-btn lux-btn--sm {rightView === 'company' ? 'lux-btn--primary' : 'lux-btn--ghost'}"
+                    onclick={() => (rightView = 'company')}>Bedrijfsscherm</button>
+          </div>
+        {/if}
+        {#if companyAvailable && rightView === 'company'}
+          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {busy}
+                        onback={() => { rightView = 'scope'; scopeSel = null }}
+                        onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
+                        onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
+        {:else}
+          <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
+                      onback={() => (scopeSel = null)}
+                      onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
+        {/if}
       {:else}
         <ResultsPanel {data} {busy} {dataset} {live} highlightId={selectedGcId} {baseline} />
       {/if}
@@ -583,6 +1334,32 @@
     }
     .panel-dock.panel-left { left: 12px; width: 336px; padding-right: 4px; }
     .panel-dock.panel-right { right: 12px; width: 440px; padding-left: 4px; }
+  }
+  /* Grote grafiek-zone (remake): op brede schermen krijgt het resultatenpaneel meer breedte, zodat de gekozen
+     grafiek het ruime canvas van de remake benadert. Additief — de kaart-layout eronder verandert niet. */
+  @media (min-width: 1600px) {
+    .panel-dock.panel-right { width: 560px; }
+  }
+
+  /* gr_filterOverlay: de klik-blokkade over het scenario/slider-gebied tijdens FILTER-modus. */
+  .filter-blocker {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    padding: var(--lux-space-4);
+    border-radius: var(--lux-radius-md);
+    background: color-mix(in srgb, var(--lux-surface) 78%, transparent);
+    backdrop-filter: blur(2px);
+  }
+  .filter-blocker p {
+    max-width: 15rem;
+    text-align: center;
+    font-size: var(--lux-text-xs);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--lux-text-muted);
   }
 
   /* Legenda-symbolen (spiegelt MapView): kleine lijn-/punt-/vlak-swatches in de Legenda-popover. */

@@ -1,0 +1,55 @@
+#!/bin/sh
+# C1 — leftover-source warning.  (Proposal: lux-vault/Plans/Proposal - gate the commit, not the desk.md)
+#
+# Fires after a commit that contains source files, when OTHER source files of the same kind
+# are still sitting modified or staged.  That is the exact shape of PR #39's red on 25 Jul:
+# the split moved four methods, corrected the caller, and then committed everything except
+# the caller — while the gate was run against the working files, which were fine.
+#
+# ADVISORY ONLY.  git ignores the exit status of post-commit, so this cannot block, fail or
+# slow a commit (measured: ~0.1 s).  It prints; you decide.  A leftover file is often correct
+# (work in progress for the next commit) — the point is that you saw it.
+
+# Merge commits list the whole merge; nothing to say about them.
+if git rev-parse -q --verify HEAD^2 >/dev/null 2>&1; then
+	exit 0
+fi
+
+srcs='\.\(java\|kt\|kts\|ts\|tsx\|js\|svelte\|py\)$'
+
+committed=$(git show --name-only --pretty=format: HEAD 2>/dev/null | grep "$srcs")
+[ -z "$committed" ] && exit 0
+
+# Tracked files still modified, anything left staged, and new source files never added at all
+# (a split that forgets to `git add` its new class fails exactly the same way).
+leftover=$(
+	{
+		git diff --name-only
+		git diff --cached --name-only
+		git ls-files --others --exclude-standard
+	} 2>/dev/null | sort -u | grep "$srcs"
+)
+[ -z "$leftover" ] && exit 0
+
+# Only warn about leftovers of a kind this commit actually touched: committing Java while a
+# Svelte file is open is a different unit of work, not a forgotten file.
+exts=$(printf '%s\n' "$committed" | sed 's/.*\.//' | sort -u)
+hits=''
+for f in $leftover; do
+	e=$(printf '%s' "$f" | sed 's/.*\.//')
+	for c in $exts; do
+		[ "$e" = "$c" ] && hits="$hits$f
+"
+	done
+done
+[ -z "$hits" ] && exit 0
+
+n=$(printf '%s' "$hits" | grep -c .)
+echo ""
+echo "  [leftover check] This commit contains source files; $n source file(s) of the same kind are NOT in it:"
+printf '%s' "$hits" | head -10 | sed 's/^/      /'
+[ "$n" -gt 10 ] && echo "      ... and $((n - 10)) more"
+echo "  If any of them belongs to what you just committed, the commit does not build even though your files do."
+echo "  Prove the commit rather than the desk:  bash tools/gate-commit.sh"
+echo ""
+exit 0

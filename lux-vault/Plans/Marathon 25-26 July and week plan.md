@@ -2,6 +2,10 @@
 
 *Status: **v4 — GO, Saturday 25 July 11:30.** All three review rounds complete: round 1 (Auke, all eleven answers), round 2 (4 auditors, 52 findings folded), round 3 (Opus executor — pre-executed Phase 0, nine fixes folded below). GO declared on Auke's board note: "IT IS WEEKEND… NO WAITING ON ANYONE UNTIL WE PRESENT THE RESULTS ON MONDAY." Project clock per Auke: today Sat 25 Jul = day 1, Sun 26 Jul = day 2. Strategy: [[Strategy - LUX v2]]*
 
+<!-- AUTOBEAT:BEGIN — machine-written by tools/board.sh; edit anything outside these markers, never inside -->
+*⏱️ Live (auto, Sat 25 Jul 18:47): **28 PRs merged** since GO · open #42, #39 · last work landed `5a04989` (2 min ago) — the follow-along screen is [[LIVE - marathon progress board]].*
+<!-- AUTOBEAT:END -->
+
 ## Two assumed readings (confirmed — Auke ticked both, 25 Jul)
 
 1. **Q3 merge clicks**: sessions open a PR per unit **and click merge themselves immediately**; Auke merges nothing all weekend.
@@ -86,6 +90,7 @@ Erik's design: a **Kotlin middle layer** between the Java engine and the Svelte/
 - **One simple rule (tiering deleted — measured 61 s makes it unnecessary)**: every merge touching backend code runs the full both-project anchors (61 s; ~20 s once `--anchors-only` lands). Frontend-only merges: `npm run build` 0 errors + browser check, no anchors. Comment merges: gate-mode verifier per file + anchors like any code merge.
 - **Protocol**: gate on branch → rebase on main → merge → CI on main is the referee → red on main = immediate revert, no debate.
 - **Checkout discipline (learned Sat 12:15, two G1 commits stranded on a Phase-0 branch)**: background **doc** agents never run git — they write their named files only; the orchestrator commits batches on main. Background **code** agents run in **isolated worktrees**, never in the shared checkout, and never switch the shared checkout's branch.
+- **Watchdog (learned Sat ~14:20, a process restart killed 6 workers and cost ~45 min before Auke noticed)**: when the harness reports stopped agents, the orchestrator's first move is recovery — resume every dead worker from its transcript via message (worktrees survive restarts). A standing fallback wakeup (~25 min) runs while the fleet is out, so a silent death can never cost more than one interval.
 - **RAM is the real mutex, not time**: ≤2 concurrent anchor runs (6 GB heap each, 18.7 GB free) until `--anchors-only` lifts it to 4 — encoded in the ownership map, not left to 02:00 judgement.
 - **Vault collision rule (weekend amendment)**: executor sessions append to per-session log files (`lux-vault\Log-sessions\<session>.md`) and touch **nothing else shared**; the **orchestrator session** — now an explicit role: ownership map, task reassignment, shared vault notes (Log/Start here/Delivered/Task board), merge arbitration, throttle response — folds session logs into [[Log]] on its own rhythm. No executor edits shared vault notes; no coordination decision reaches you.
 

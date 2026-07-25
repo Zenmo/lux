@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
  * elektrisch koken 30 % → warmtepomp 20 %) before the run. Skipping those presets is what makes the
  * {@code runResidentialElectricity} task print 17052.48 / 2462.59 — a different measurement, not a regression.
  *
- * <p>One model per JVM — see {@link AnchorCheck} for the process-wide-RNG measurement that forces it.
+ * <p>One model per JVM — see {@link AnchorCheck} for the process-wide-RNG measurement behind that rule, and
+ * {@link RngResetOrderIndependenceTest} for the per-load reset that made it a precaution rather than a must.
  * This test does NOT build the parity JSON document (the ~500 MB step that forces the CLI's 6 GB heap);
  * it reads the totals straight off the model.
  */

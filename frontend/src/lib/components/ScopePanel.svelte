@@ -10,13 +10,27 @@
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
   import Skeleton from './Skeleton.svelte'
-  import { getScope } from '../api.js'
+  import { getScope, getCoop } from '../api.js'
   import { rovingTabs } from '../tablist.js'
+  import { t, tf } from '../i18n/labels'
   import { weekOption, sankeyOption, netLoadOption, connectionCostsOption, totalCostsOption,
     type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData, type CostsData } from '../charts.js'
   import { fmtMWh, fmt1, fmtEur } from '../format.js'
 
-  export interface ScopeSel { type: 'gc' | 'node'; id: string }
+  // G4-②: a third scope — 'coop' = the BUILDING TOTAL of a multi-connection building (spec §8, index 0).
+  // `id` is then the BAG pand id (display only) and `ids` are the connections the engine aggregates.
+  // G4-③: the same 'coop' scope carries a FILTER SELECTION (`kind: 'selection'`), which is what f_applyFilter
+  // does too — `c_selectedGridConnections.size() > 1` ⇒ `f_addEnergyCoop(...)` ⇒ `f_updateResultsUI(coop)`.
+  // G4-⑤: and two more origins for the SAME scope — `kind: 'hub'` (the energy hub's members, what
+  // `f_finalizeEnergyHubConfiguration` copies into `v_energyHubCoop`) and `kind: 'contract'` (the two
+  // connections of one capacity-sharing contract). All four are one engine call: POST /coop over the ids.
+  // One scope, four origins; only the heading differs.
+  export interface ScopeSel {
+    type: 'gc' | 'node' | 'coop'
+    id: string
+    ids?: readonly string[]
+    kind?: 'building' | 'selection' | 'hub' | 'contract'
+  }
 
   // ---- /scope-payloadvormen (subset die we tonen; contract = RapidRunSerializer) --------------------------------
   interface GcKpis {
@@ -54,7 +68,14 @@
     onpick?: (sel: ScopeSel) => void
   } = $props()
 
-  let detail = $state<GcDetail | NodeDetail | null>(null)
+  /** /coop payload (CatalogServer.handleCoop -> RapidRunSerializer.coopDetailMap). */
+  interface CoopDetail {
+    memberIds?: string[] | null; memberCount?: number | null; activeMemberCount?: number | null
+    kpis?: GcKpis | null; sankey?: SankeyData | null
+    summerWeek?: WeekSlice | null; winterWeek?: WeekSlice | null; netLoad?: NetLoadData | null
+  }
+
+  let detail = $state<GcDetail | NodeDetail | CoopDetail | null>(null)
   let err = $state<string | null>(null)
   let loading = $state(false)
   let seq = 0 // verouderde responses (snel doorklikken) niet meer toepassen
@@ -63,19 +84,23 @@
     const ds = dataset
     const type = scope?.type
     const id = scope?.id
+    const ids = scope?.ids
     void payload // her-fetch na elke herberekening: de accumulators achter /scope zijn dan ververst
     detail = null; err = null
     if (!ds || !type || !id) return
     const my = ++seq
     loading = true
-    getScope(ds, type, id)
-      .then((d: GcDetail | NodeDetail) => { if (my === seq) detail = d })
+    const req = type === 'coop' ? getCoop(ds, [...(ids ?? [])]) : getScope(ds, type, id)
+    req
+      .then((d: GcDetail | NodeDetail | CoopDetail) => { if (my === seq) detail = d })
       .catch((e: unknown) => { if (my === seq) err = e instanceof Error ? e.message : String(e) })
       .finally(() => { if (my === seq) loading = false })
   })
 
   const gc = $derived<GcDetail | null>(scope?.type === 'gc' ? (detail as GcDetail | null) : null)
   const node = $derived<NodeDetail | null>(scope?.type === 'node' ? (detail as NodeDetail | null) : null)
+  const coop = $derived<CoopDetail | null>(scope?.type === 'coop' ? (detail as CoopDetail | null) : null)
+  const coopHasFlows = $derived<boolean>(!!coop?.sankey && Object.values(coop.sankey).some((v) => typeof v === 'number' && v > 0.001))
 
   // Netbelasting-periodekeuze — zelfde vier sub-plots als het gebiedspaneel (ChartNetbelasting).
   const NET_MODES: ReadonlyArray<{ id: NetLoadMode; label: string }> = [
@@ -116,8 +141,20 @@
     MVLV: 'MS/LS-transformator',
     MVMV: 'MS-verdeelstation',
     HVMV: 'HS/MS-onderstation',
+    // GERECONSTRUEERD: HVHV is nieuw in zero_engine@2c87d49; er bestaat nergens een team-authored NL-tekst voor
+    // grid-node-types (deze hele map is lux2-eigen), dus deze regel is in dezelfde stijl bijgezet zodat een
+    // HVHV-knooppunt geen kale code toont. Geen enkele dataset bevat er vandaag één.
+    HVHV: 'HS-koppelstation',
     HT: 'Warmtenet-knooppunt',
   }
+
+  // Waar een 'coop'-scope vandaan komt — vier herkomsten, één engine-aanroep (POST /coop over de ids).
+  const COOP_KIND_LABEL = {
+    building: 'scope.coop.title',
+    selection: 'scope.selection.title',
+    hub: 'scope.hub.title',
+    contract: 'scope.contract.title',
+  } as const
   // Periodes-splits van f_nodeMetering/f_calculateKPIs, in serializer-volgorde (nodeDetailMap r.209-222).
   const PERIOD_NL: ReadonlyArray<[string, string]> = [
     ['summerWeek', 'Zomerweek'],
@@ -142,7 +179,7 @@
     </button>
     <div class="mt-2 flex flex-wrap items-baseline justify-between gap-2">
       <div class="min-w-0">
-        <div class="text-xs text-faint">{scope.type === 'gc' ? 'Aansluiting' : (NODE_TYPE_NL[node?.type ?? ''] ?? 'Trafo/station')}</div>
+        <div class="text-xs text-faint" data-testid="scope-kicker">{scope.type === 'gc' ? 'Aansluiting' : scope.type === 'coop' ? t(COOP_KIND_LABEL[scope.kind ?? 'building']) : (NODE_TYPE_NL[node?.type ?? ''] ?? 'Trafo/station')}</div>
         <h2 class="break-all font-heading text-lg font-semibold">{scope.id}</h2>
       </div>
       {#if busy}<span class="text-xs text-accent">herrekenen…</span>{/if}
@@ -259,6 +296,62 @@
           <KpiCard label="Totale kosten" value={fmtEur(tc?.total_eurpyr)} unit="/jaar" />
         </div>
         <ChartPanel build={() => totalCostsOption(gc?.costs?.total)} height={200} label={`totale kosten ${scope.id}`} />
+      </Panel>
+    {/if}
+  {:else if coop}
+    <!-- Pandtotaal (spec §8, index 0): de engine bouwt een TIJDELIJKE coop over de aansluitingen van dit pand,
+         leest de geaggregeerde payload en gooit hem weg. De piek is dus de COLLECTIEVE piek, niet de som. -->
+    <Panel title="Kengetallen">
+      <p class="mb-2 text-xs text-faint" data-testid="coop-members">
+        {tf('scope.coop.members', { n: coop.activeMemberCount ?? coop.memberCount ?? 0 })} · {t('scope.coop.peakNote')}
+      </p>
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={busy}>
+        <KpiCard label="Productie" value={fmtMWh(coop.kpis?.produced_MWh)} unit="MWh" />
+        <KpiCard label="Verbruik" value={fmtMWh(coop.kpis?.consumed_MWh)} unit="MWh" />
+        <KpiCard label="Import" value={fmtMWh(coop.kpis?.import_MWh)} unit="MWh" />
+        <KpiCard label="Export" value={fmtMWh(coop.kpis?.export_MWh)} unit="MWh" />
+        <KpiCard label="Piek afname" value={fmt1(coop.kpis?.peakDelivery_kW)} unit="kW" context="collectief" />
+        <KpiCard label="Piek teruglevering" value={fmt1(coop.kpis?.peakFeedin_kW)} unit="kW" context="collectief" />
+        <KpiCard label="Zelfverbruik" value={fmtMWh(coop.kpis?.selfConsumed_MWh)} unit="MWh" context="eigen opwek direct verbruikt" />
+        <KpiCard label="Afgeregeld" value={fmtMWh(coop.kpis?.curtailed_MWh)} unit="MWh" context="opwek die niet weg kon" />
+      </div>
+    </Panel>
+
+    <Panel title="Profielen (zomer- & winterweek)">
+      <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
+        <div>
+          <p class="mb-1 text-xs text-faint">Zomerweek — productie (—) vs. verbruik (- -).</p>
+          <ChartPanel build={() => weekOption(coop?.summerWeek)} height={150} label={`zomer pand ${scope.id}`} />
+        </div>
+        <div>
+          <p class="mb-1 text-xs text-faint">Winterweek — productie (—) vs. verbruik (- -).</p>
+          <ChartPanel build={() => weekOption(coop?.winterWeek)} height={150} label={`winter pand ${scope.id}`} />
+        </div>
+      </div>
+    </Panel>
+
+    {#if coop.netLoad}
+      <Panel title="Netbelasting">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-faint">Duurkromme van alle aansluitingen in dit pand samen.</p>
+          <div class="flex gap-1" role="tablist" aria-label="Periode" use:rovingTabs>
+            {#each NET_MODES as m (m.id)}
+              <button role="tab" id={`scope-net-tab-${m.id}`} aria-selected={netMode === m.id} aria-controls="scope-netload-panel"
+                      class="lux-btn lux-btn--sm {netMode === m.id ? 'lux-btn--primary' : 'lux-btn--ghost'}"
+                      onclick={() => (netMode = m.id)}>{m.label}</button>
+            {/each}
+          </div>
+        </div>
+        <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0" class="focus-visible:outline-none">
+          <ChartPanel build={() => netLoadOption(coop?.netLoad ?? null, netMode)} height={200} label={`netbelasting pand ${scope.id} ${netMode}`} />
+        </div>
+      </Panel>
+    {/if}
+
+    {#if coopHasFlows}
+      <Panel title="Energiestromen (Sankey)">
+        <p class="mb-2 text-xs text-faint">Jaarstromen van dit pand (MWh): eigen opwek, import per drager, export.</p>
+        <ChartPanel build={() => sankeyOption(coop?.sankey)} height={220} label={`sankey pand ${scope.id}`} />
       </Panel>
     {/if}
   {:else if node}

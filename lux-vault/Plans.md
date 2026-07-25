@@ -4,8 +4,13 @@
 
 | Plan | What it covers | Status |
 |---|---|---|
+| [[Architecture review - LUX v2 forward plan]] | **The full-muster review** (30 agents, 164 findings, 5 judges): stale-record corrections, the architecture layer by layer, seven arcs of concrete advice, the seven-day pick list (= Prompt 4's master list), Auke's two-sitting decision design | **waiting on Auke — card A-21** |
+| [[Phase 2 handoff - Sunday + Monday]] | **The brief for the next thread**: day-1 closing numbers, the phase-2 mission with acceptance, non-negotiables, toolchain | **ACTIVE — open the next thread from this** |
+| [[LIVE - marathon progress board]] | **The follow-along screen**: what every session is doing right now in plain language, what landed today with the number that proves it, what is queued, and whether anything is stuck | **LIVE — refreshed as things land** |
+| [[Plan - visual redesign of the five screens]] | **A-17's beauty pass, end to end**: measured baseline (104 hex / 49 inline styles / body font never loads), font letter F, reference letter R, units E0–E8 with AT, two-sitting structure for Auke | **waiting on Auke — card A-20** |
 | [[Strategy - LUX v2]] | What v2 is for, where it stands (measured), the iron rules, architecture direction, what carries over from lux-refactor, the team (section in Auke's voice) | signed off; v3 edits in |
 | [[Marathon 25-26 July and week plan]] | **v4**: all three rounds folded; anchors measured green; Track K, Track G pipeline, cleanup tracks, 14-issue dispositions | **RUNNING — GO Sat 26 Jul 11:30** |
+| [[Proposal - gate the commit, not the desk]] | After the first red PR (#39): will the "checked the desk, shipped the box" mistake recur, and six candidate cures with measured wall-time costs | **done — all six implemented 25 Jul 17:45**, each red/green proved |
 | [[Auke's review checklist]] | Round-1 worksheet — all eleven questions (Q0–Q10) answered 25 Jul, folded into plan v3 | done (record) |
 
 ## How a plan works here

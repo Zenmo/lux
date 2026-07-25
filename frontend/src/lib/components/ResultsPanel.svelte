@@ -1,15 +1,24 @@
 <script lang="ts">
-  // The right-hand results area, reorganized from the AnyLogic UI_Results agent. Instead of one flat radio-button
-  // list over ~18 charts, the charts are grouped into a few CATEGORIES (see lib/results.ts) navigated with a
-  // compact tab bar; the active category shows its charts as a scrollable stack of cards. Charts the engine can
-  // already feed render live; the rest show an honest "nog geen data" card (the AnyLogic gr_chartBlocker analogue).
-  // Svelte 5 runes keep it fine-grained: switching category or recomputing only touches the affected cards.
+  // The right-hand results area, reshaped after the UI-REMAKE's UI_Results header
+  // (zero_results_UI@main_UI-remake — REMAKE_DELTA - results.md §1):
+  //   header sentence "Je bekijkt nu naar resultaten van: <object>"
+  //   + up to 3 MODE buttons (Energie / Financieel / Duurzaamheid, add-order = Energy mandatory, the others
+  //     only when their chart list is non-empty)
+  //   + a fixed pool of 6 CHART-SLOT buttons that are re-labelled per mode (hard rule: max 6 charts per mode),
+  // replacing the old category tab bar + scrolling stack of chart cards. Exactly ONE chart is shown at a time,
+  // in a large canvas, with the KPI tiles as an always-on strip above it (the remake turned the KPI summary
+  // into a tile dashboard and dropped its chart slot).
+  // Both button rows are built from lib/results.ts — registry-driven, never hardcoded markup (issue #5) — and
+  // every label comes from lib/i18n/labels.ts. Charts the engine can already feed render live; the rest show an
+  // honest "nog geen data" state (the AnyLogic gr_chartBlocker analogue).
   import Panel from './Panel.svelte'
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
   import InfoPopover from './InfoPopover.svelte'
+  import CustomButton from './CustomButton.svelte'
   import { CHART_INFO } from '../chartInfo.js'
   import { rovingTabs } from '../tablist.js'
+  import { t } from '../i18n/labels'
   import { yearBalanceOption, weekOption, sankeyOption, netLoadOption,
     batterySocOption, batteryWeekLoadOption, batteryCapacityText,
     co2MonthlyOption, co2PieOption, co2TotalKg, EC_NAME, ASSET_NAME,
@@ -19,7 +28,7 @@
     type BatteriesData, type BatteryMode, type Co2Data, type CostsData, type AssetFlow } from '../charts.js'
   import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../format.js'
   import { getScope } from '../api.js'
-  import { CATEGORIES, chartsIn, availableCount, type ChartCategory, type ChartDef } from '../results'
+  import { MAX_CHART_SLOTS, activeModes, loadedCharts, type ResultsMode, type ChartDef } from '../results'
 
   interface TimeParams { steps: number; timeStep_h: number; runEndTime_h: number }
   interface GridRow { id?: string; scope?: string; [k: string]: unknown }
@@ -65,7 +74,31 @@
     })
   })
 
-  let active = $state<ChartCategory>('overzicht')
+  // --- Remake header state (f_selectResultsUIMode / f_selectChart) ---------------------------------------
+  // `mode` = the selected OL_ResultsUIMode; `slot` = which of the 6 chart buttons is selected. Switching mode
+  // re-labels the slots from that mode's loaded chart list and jumps back to slot 0 — the original's behavior.
+  const modes = $derived(activeModes())
+  let mode = $state<ResultsMode>('energy')
+  let slot = $state(0)
+  const slots = $derived<readonly ChartDef[]>(loadedCharts(mode))
+  const chart = $derived<ChartDef | null>(slots[Math.min(slot, slots.length - 1)] ?? null)
+  function selectMode(next: ResultsMode): void {
+    mode = next
+    slot = 0 // f_selectResultsUIMode ends with f_selectChart(0)
+  }
+  // Header sentence object (f_setSelectedObjectText): the whole area by default, the clicked connection when
+  // one is selected — BAG-style ids are shown as "een generieke aansluiting", and the text is cut at 40 chars.
+  function selectedObjectText(kind: 'area' | 'gc' | 'node', id: string | null): string {
+    let s = t('results.scope.area')
+    if (kind === 'gc' && id) {
+      s = id.includes('verblijfsobject.') || id.includes('pand.') ? t('results.scope.genericConnection') : id
+    } else if (kind === 'node' && id) {
+      s = t('results.scope.gridNodePrefix') + id
+    }
+    return s.length > 40 ? s.slice(0, 40) : s
+  }
+  // Large graph area: the remake gives the selected chart the full canvas instead of a card in a stack.
+  const H = { main: 380, split: 236, sub: 200 } as const
   // ChartBalans jaar/maand-subview (het origineel toggelt gr_year <-> gr_monthlyTotals; f_setMonthlyCharts
   // aggregeert dezelfde jaar-balansreeks naar 12 maandbuckets). Maand alleen zinvol bij een volledige jaarrun.
   const BALANS_MODES = [
@@ -125,6 +158,8 @@
   // Niet elk BAG-pand op de kaart IS een engine-aansluiting (de BAG-koppeling is ruimer dan de GC-populatie);
   // alleen fetchen voor ids die de engine kent — zelfde join als de selectedGc-lookup in App.svelte.
   const gcKnown = $derived<boolean>(!!highlightId && (data.gridConnections ?? []).some((g) => g.id === highlightId))
+  // The header sentence's object: a known connection when one is clicked on the map, else the whole area.
+  const headerObject = $derived(selectedObjectText(highlightId && gcKnown ? 'gc' : 'area', highlightId))
   $effect(() => {
     const id = highlightId
     const ds = dataset
@@ -146,11 +181,6 @@
     if (!b) return null
     return batMode === 'jaar' ? b.cyclesTotal : batMode === 'zomer' ? b.cyclesSummerWeek : b.cyclesWinterWeek
   })
-  const cards = $derived<readonly ChartDef[]>(chartsIn(active))
-  // Een categorie zonder enige beschikbare grafiek (Kosten, Milieu) krijgt één nette samenvattingskaart
-  // i.p.v. een rij identieke dashed "nog geen data"-kaarten.
-  const anyAvailable = $derived(cards.some((c) => c.available))
-  const activeLabel = $derived(CATEGORIES.find((c) => c.id === active)?.label ?? '')
   const k = $derived(data.kpis)
   const closes = $derived(
     k.energyBalanceClosure_MWh != null && Math.abs(k.energyBalanceClosure_MWh) < 1e-6,
@@ -254,69 +284,86 @@
 </script>
 
 <div class="flex h-full flex-col gap-3">
-  <!-- Header: scenario + the category tab bar (replaces the AnyLogic radio group) -->
+  <!-- Remake header (gr_resultsUIHeader): the sentence, then the mode buttons, then the 6 chart slots.
+       Both rows are generated from lib/results.ts — no chart is named in this markup. -->
   <div class="lux-panel px-4 py-3">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 class="font-heading text-lg font-semibold">{data.scenario}</h2>
-      {#if busy}<span class="text-xs text-accent">herrekenen…</span>{/if}
+      <h2 class="font-heading text-lg font-semibold">
+        <span class="font-normal text-muted">{t('results.header.viewing')}</span>{headerObject}
+      </h2>
+      {#if busy}<span class="text-xs text-accent">{t('results.header.recomputing')}</span>{/if}
     </div>
-    <div class="mt-3 flex flex-wrap gap-1" role="tablist" aria-label="Resultaten" use:rovingTabs>
-      {#each CATEGORIES as cat (cat.id)}
-        {@const avail = availableCount(cat.id)}
-        <button
+    <p class="mt-0.5 text-xs text-faint">{data.scenario}</p>
+
+    <!-- Up to 3 mode buttons, add-order Energie -> Financieel -> Duurzaamheid (activeModes()) -->
+    <div class="mt-3 flex flex-wrap gap-2" role="tablist" aria-label={t('results.header.modeGroup')} use:rovingTabs>
+      {#each modes as m (m.id)}
+        <CustomButton
           role="tab"
-          id={`cat-tab-${cat.id}`}
-          aria-selected={active === cat.id}
-          aria-controls="results-tabpanel"
-          class="lux-btn lux-btn--sm {active === cat.id ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-          onclick={() => (active = cat.id)}>
-          {cat.label}{#if avail > 0}<span class="ml-1 text-xs opacity-70">{avail}</span>{/if}
-        </button>
+          id={`mode-tab-${m.id}`}
+          controls="results-tabpanel"
+          size="lg"
+          label={t(m.labelKey)}
+          selected={mode === m.id}
+          onclick={() => selectMode(m.id)}>
+          {#snippet icon()}
+            {#if m.icon === 'energy'}
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
+            {:else if m.icon === 'euro'}
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 5a7 7 0 1 0 0 14"/><path d="M4 10h9M4 14h9"/></svg>
+            {:else}
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 20 4c0 9-6 12-9 12"/><path d="M5 21c0-6 3-9 7-11"/></svg>
+            {/if}
+          {/snippet}
+        </CustomButton>
+      {/each}
+    </div>
+
+    <!-- The fixed pool of 6 chart-slot buttons: re-labelled per mode, hidden when the mode loads fewer. -->
+    <div class="mt-2 flex flex-wrap gap-1.5" role="tablist" aria-label={t('results.header.chartGroup')} use:rovingTabs>
+      {#each Array(MAX_CHART_SLOTS) as _, i (i)}
+        {@const c = slots[i]}
+        <CustomButton
+          role="tab"
+          id={`chart-slot-${i}`}
+          controls="results-tabpanel"
+          label={c ? t(c.labelKey) : ''}
+          title={c ? c.title : ''}
+          visible={!!c}
+          enabled={!!c}
+          selected={slot === i}
+          onclick={() => (slot = i)} />
       {/each}
     </div>
   </div>
 
-  <!-- The active category's charts, as cards -->
-  <div id="results-tabpanel" role="tabpanel" aria-labelledby={`cat-tab-${active}`} tabindex="0" class="flex flex-col gap-3 focus-visible:outline-none">
-  {#if !anyAvailable}
-    <!-- Hele categorie (Kosten/Milieu) nog leeg: één nette samenvatting i.p.v. losse dashed kaarten -->
-    <div class="lux-panel p-5">
-      <div class="flex items-start gap-3">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--lux-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 shrink-0"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
-        <div>
-          <h3 class="font-heading text-base font-semibold">{activeLabel} — nog niet beschikbaar</h3>
-          <p class="mt-1 text-sm text-muted">Deze grafieken vergen kosten-, tarief- of CO₂-modules die nog niet naar de headless-engine zijn geport. De opzet staat er al; de data volgt zodra die modules geland zijn.</p>
-        </div>
-      </div>
-      <ul class="mt-4 flex flex-col gap-2">
-        {#each cards as chart (chart.id)}
-          <li class="flex items-center justify-between gap-3 rounded-md border border-dashed border-border px-3 py-2">
-            <span class="text-sm text-text">{chart.title}</span>
-            <span class="text-xs text-faint">{chart.source}</span>
-          </li>
-        {/each}
-      </ul>
-    </div>
-  {:else}
-  {#each cards as chart (chart.id)}
+  <!-- KPI tiles stay: an always-on strip (the remake turned KPISummary into a tile dashboard with no mode) -->
+  <div class="lux-kpi-grid--sm grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
+    <KpiCard label={t('results.kpi.production')} value={fmtMWh(k.totalElectricityProduced_MWh)} unit="MWh" deltaText={deltaText('totalElectricityProduced_MWh', fmtMWh)} />
+    <KpiCard label={t('results.kpi.consumption')} value={fmtMWh(k.totalElectricityConsumed_MWh)} unit="MWh" deltaText={deltaText('totalElectricityConsumed_MWh', fmtMWh)} />
+    <KpiCard label={t('results.kpi.import')} value={fmtMWh(k.totalEnergyImport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyImport_MWh', fmtMWh)} />
+    <KpiCard label={t('results.kpi.export')} value={fmtMWh(k.totalEnergyExport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyExport_MWh', fmtMWh)} />
+    <KpiCard label={t('results.kpi.selfConsumption')} value={fmtPct(k.collectiveSelfConsumption_fr)} deltaText={deltaText('collectiveSelfConsumption_fr', fmt1, true)} />
+    <!-- G3-U0: modelSelfSufficiency_fr = de modelbrede zelfvoorziening die de engine zelf logt
+         ("Energy selfsufficiency (via import calc)") en die de AnyLogic-kaart Zelfvoorzienendheid toonde
+         (ChartKPISummary f_setKPIs r.42). Stond hier eerder op individualSelfSufficiency_fr = de SOM VAN DE
+         AANSLUITINGEN (achter-de-meter) — een andere grootheid: BP 1,19 % vs 30,40 %. -->
+    <KpiCard label={t('results.kpi.selfSufficiency')} value={fmtPct(k.modelSelfSufficiency_fr)} deltaText={deltaText('modelSelfSufficiency_fr', fmt1, true)}
+             context={t('results.kpi.selfSufficiencyContext')} />
+    <KpiCard label={t('results.kpi.balanceClosure')} value={closes ? '≈ 0' : fmt1(k.energyBalanceClosure_MWh)} unit="MWh"
+             good={closes} context={t('results.kpi.balanceClosureContext')} />
+  </div>
+
+  <!-- Large graph area: exactly ONE chart, the selected slot -->
+  <div id="results-tabpanel" role="tabpanel" aria-labelledby={`chart-slot-${slot}`} tabindex="0" class="flex flex-col gap-3 focus-visible:outline-none">
+  {#if chart}
     {#if chart.available}
       <Panel title={chart.title}>
         {#snippet info()}
           {@const ci = CHART_INFO[chart.id]}
           {#if ci}<InfoPopover title={chart.title} info={ci} />{/if}
         {/snippet}
-        {#if chart.id === 'kpiSummary'}
-          <div class="lux-kpi-grid--sm grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={busy}>
-            <KpiCard label="Productie" value={fmtMWh(k.totalElectricityProduced_MWh)} unit="MWh" deltaText={deltaText('totalElectricityProduced_MWh', fmtMWh)} />
-            <KpiCard label="Verbruik" value={fmtMWh(k.totalElectricityConsumed_MWh)} unit="MWh" deltaText={deltaText('totalElectricityConsumed_MWh', fmtMWh)} />
-            <KpiCard label="Import" value={fmtMWh(k.totalEnergyImport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyImport_MWh', fmtMWh)} />
-            <KpiCard label="Export" value={fmtMWh(k.totalEnergyExport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyExport_MWh', fmtMWh)} />
-            <KpiCard label="Zelfconsumptie" value={fmtPct(k.collectiveSelfConsumption_fr)} deltaText={deltaText('collectiveSelfConsumption_fr', fmt1, true)} />
-            <KpiCard label="Zelfvoorziening" value={fmtPct(k.individualSelfSufficiency_fr)} deltaText={deltaText('individualSelfSufficiency_fr', fmt1, true)} />
-            <KpiCard label="Balanssluiting" value={closes ? '≈ 0' : fmt1(k.energyBalanceClosure_MWh)} unit="MWh"
-                     good={closes} context="import + productie − (export + verbruik + Δopslag)" />
-          </div>
-        {:else if chart.id === 'balans'}
+        {#if chart.id === 'balans'}
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p class="text-xs text-faint">
               {#if balansMode === 'jaar'}
@@ -354,20 +401,20 @@
           </div>
           <div id="balans-panel" role="tabpanel" aria-labelledby={`balans-tab-${balansMode}`} tabindex="0" class="focus-visible:outline-none">
             {#if balansMode === 'jaar'}
-              <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={232} label="jaarbalans" />
+              <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={H.main} label="jaarbalans" />
             {:else}
-              <ChartPanel build={() => monthlyBalanceOption(data.yearBalance_kW, data.timeParameters?.timeStep_h ?? 0.25)} height={232} label="maandbalans" />
+              <ChartPanel build={() => monthlyBalanceOption(data.yearBalance_kW, data.timeParameters?.timeStep_h ?? 0.25)} height={H.main} label="maandbalans" />
             {/if}
           </div>
         {:else if chart.id === 'profielen'}
           <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
             <div>
               <p class="mb-1 text-xs text-faint">Zomerweek — productie (—) vs. verbruik (- -).</p>
-              <ChartPanel build={() => weekOption(data.summerWeek)} height={150} label="zomer" />
+              <ChartPanel build={() => weekOption(data.summerWeek)} height={H.split} label="zomer" />
             </div>
             <div>
               <p class="mb-1 text-xs text-faint">Winterweek — productie (—) vs. verbruik (- -).</p>
-              <ChartPanel build={() => weekOption(data.winterWeek)} height={150} label="winter" />
+              <ChartPanel build={() => weekOption(data.winterWeek)} height={H.split} label="winter" />
             </div>
           </div>
         {:else if chart.id === 'apparaten'}
@@ -382,7 +429,7 @@
             </div>
           {:else}
             <p class="mb-2 text-xs text-faint">Jaartotaal per apparaat (MWh): <span style="color:var(--dv-cat-4)">verbruik</span> en <span style="color:var(--dv-pv)">opwek/teruglevering</span>, uitgesplitst uit de elektriciteitsstromen.</p>
-            <ChartPanel build={() => assetFlowsOption(data.assetFlows)} height={300} label="apparaten" />
+            <ChartPanel build={() => assetFlowsOption(data.assetFlows)} height={H.main} label="apparaten" />
           {/if}
         {:else if chart.id === 'aansluitingen'}
           {@const totalGc = data.gridConnections?.length ?? 0}
@@ -442,7 +489,7 @@
             Jaarstromen (MWh): <span style="color:var(--dv-pv)">eigen opwek</span> → verbruik (zelfconsumptie),
             import per drager → verbruik, en <span style="color:var(--dv-cat-1)">export</span>.
           </p>
-          <ChartPanel build={() => sankeyOption(data.sankey)} height={260} label="sankey" />
+          <ChartPanel build={() => sankeyOption(data.sankey)} height={H.main} label="sankey" />
         {:else if chart.id === 'netbelasting'}
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p class="text-xs text-faint">Gesorteerd van piekafname (links) naar piekteruglevering (rechts).</p>
@@ -465,7 +512,7 @@
                 <KpiCard label="Piek teruglevering" value={fmt1(data.netLoad?.peakFeedin_kW)} unit="kW" />
               </div>
             {/if}
-            <ChartPanel build={() => netLoadOption(data.netLoad, netMode)} height={220} label={`netbelasting ${netMode}`} />
+            <ChartPanel build={() => netLoadOption(data.netLoad, netMode)} height={H.main} label={`netbelasting ${netMode}`} />
           </div>
         {:else if chart.id === 'batteries'}
           {@const b = data.batteries}
@@ -506,10 +553,10 @@
               </div>
             </div>
             <div id="batteries-panel" role="tabpanel" aria-labelledby={`bat-tab-${batMode}`} tabindex="0" class="focus-visible:outline-none">
-              <ChartPanel build={() => batterySocOption(data.batteries, batMode)} height={170} label={`batterij-soc ${batMode}`} />
+              <ChartPanel build={() => batterySocOption(data.batteries, batMode)} height={H.sub} label={`batterij-soc ${batMode}`} />
               {#if batMode !== 'jaar'}
                 <p class="mb-1 mt-2 text-xs text-faint">Netto belasting net in dezelfde week, met de capaciteitsgrens (gestreept = geschat).</p>
-                <ChartPanel build={() => batteryWeekLoadOption(batMode === 'zomer' ? data.batteries?.summerWeek : data.batteries?.winterWeek, data.netLoad)} height={170} label={`batterij-netbelasting ${batMode}`} />
+                <ChartPanel build={() => batteryWeekLoadOption(batMode === 'zomer' ? data.batteries?.summerWeek : data.batteries?.winterWeek, data.netLoad)} height={H.sub} label={`batterij-netbelasting ${batMode}`} />
               {:else}
                 <p class="mt-2 text-xs text-faint">De netto jaarbelasting staat in de kaart “Netto elektriciteitsbalans (jaar)”.</p>
               {/if}
@@ -553,10 +600,10 @@
             <div id="co2-panel" role="tabpanel" aria-labelledby={`co2-tab-${co2Effective}`} tabindex="0" class="focus-visible:outline-none">
               {#if showMonthly}
                 <p class="mb-1 text-xs text-faint">CO₂-uitstoot per maand (ton), door energie-import{co2Effective === 'Totaal' ? ' van alle dragers' : ''}.</p>
-                <ChartPanel build={() => co2MonthlyOption(data.co2, co2Effective)} height={200} label={`co2 per maand ${co2Effective}`} />
+                <ChartPanel build={() => co2MonthlyOption(data.co2, co2Effective)} height={H.main} label={`co2 per maand ${co2Effective}`} />
               {:else if co2Effective === 'Totaal'}
                 <p class="mb-1 text-xs text-faint">Verdeling van de jaaruitstoot over de dragers (ton).</p>
-                <ChartPanel build={() => co2PieOption(data.co2)} height={220} label="co2 verdeling dragers" />
+                <ChartPanel build={() => co2PieOption(data.co2)} height={H.main} label="co2 verdeling dragers" />
               {/if}
             </div>
           {/if}
@@ -589,7 +636,7 @@
               {#if fullYear}
                 <!-- f_setChartEnergyCostsValues r.381: maandgrafiek alleen bij een run van >= 8760 uur -->
                 <p class="mb-1 text-xs text-faint">Per maand: importkosten en exportopbrengst (staafjes, linkeras) en de netto energiekosten (lijn, rechteras).</p>
-                <ChartPanel build={() => energyCostsOption(data.costs?.energy, ecEffective)} height={220} label={`energiekosten ${ecEffective}`} />
+                <ChartPanel build={() => energyCostsOption(data.costs?.energy, ecEffective)} height={H.main} label={`energiekosten ${ecEffective}`} />
               {/if}
             </div>
           {/if}
@@ -667,7 +714,7 @@
             {#if fullYear}
               <!-- f_setChartConnectionCosts r.35: maandgrafiek alleen bij een run van >= 8760 uur -->
               <p class="mb-1 text-xs text-faint">Per maand, gestapeld: fysiek + contract (jaarbedrag/12), transport en maandpiek.</p>
-              <ChartPanel build={() => connectionCostsOption(gcCosts?.connection)} height={220} label={`aansluitkosten ${highlightId}`} />
+              <ChartPanel build={() => connectionCostsOption(gcCosts?.connection)} height={H.main} label={`aansluitkosten ${highlightId}`} />
             {/if}
           {:else}
             {@const tc = gcCosts.total}
@@ -679,7 +726,7 @@
               <KpiCard label="CAPEX & OPEX" value={fmtEur(tc?.capexOpex_eurpyr)} unit="/jaar" />
               <KpiCard label="Totale kosten" value={fmtEur(tc?.total_eurpyr)} unit="/jaar" />
             </div>
-            <ChartPanel build={() => totalCostsOption(gcCosts?.total)} height={220} label={`totale kosten ${highlightId}`} />
+            <ChartPanel build={() => totalCostsOption(gcCosts?.total)} height={H.main} label={`totale kosten ${highlightId}`} />
           {/if}
         {/if}
       </Panel>
@@ -690,11 +737,10 @@
         <div>
           <div class="font-heading text-sm font-semibold">{chart.title}</div>
           <p class="mt-1 text-xs text-muted">{chart.note}</p>
-          <p class="mt-1 text-xs text-faint">Bron: {chart.source} · nog geen engine-data</p>
+          <p class="mt-1 text-xs text-faint">{t('results.chart.sourcePrefix')}{chart.source} · {t('results.chart.noEngineData')}</p>
         </div>
       </div>
     {/if}
-  {/each}
   {/if}
   </div>
 </div>
