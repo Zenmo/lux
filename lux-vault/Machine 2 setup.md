@@ -10,6 +10,52 @@
 
 ---
 
+## The fast path — let Claude Code do it
+
+If Claude Code already runs on the laptop, you do not have to work through steps 1a–7 by hand. Paste **this one prompt** into a Claude Code session there and it does the whole chain, checking as it goes:
+
+```
+Set this machine up for LUX v2. Work in order and check as you go:
+
+1. Inventory: git, gh, node, npm, java (JDK 17+). Report the versions in a table and
+   name what is missing — do NOT install anything yourself, winget needs admin; I do
+   that part.
+2. Run `gh auth status`. If I am not logged in, stop and tell me (I run `gh auth login`
+   myself, it needs a browser).
+3. Clone https://github.com/Zenmo/lux2 into exactly C:\dev\lux2 (that path is used
+   verbatim throughout the project's notes).
+4. Fetch the survey fixture — it is gitignored in lux2 but committed in the old repo:
+   gh api -H "Accept: application/vnd.github.raw" repos/Zenmo/LUX_Refactor/contents/spike/fixtures/survey_fixture_businesspark.json
+   Write it to C:\dev\lux2\spike\fixtures\survey_fixture_businesspark.json using bash
+   redirection (Git Bash), NOT PowerShell's `>` — PowerShell adds a BOM and corrupts it.
+   Verify: size 3318939 bytes, sha256
+   c23cfb5ce1109a47991f3f64bab3bcdfd06c4191111efffe2aa2d7978914165e
+5. Start the backend in the background: cd backend; .\gradlew.bat :merged:runCatalogServer
+   The first run downloads Gradle — allow several minutes. Expect ~223 grid connections,
+   a balance closure around 1.46e-11 MWh, and port 8080 answering /catalog.
+6. Start the frontend in the background: cd frontend; npm install --include=dev;
+   npm run dev — then check http://localhost:5175/ loads, KPIs are filled and the
+   browser console has 0 errors.
+7. Report one table: found / installed / failed, with the measured numbers.
+8. Finally read C:\dev\lux2\lux-vault\Machine 2 setup.md and tell me which steps still
+   need me personally.
+```
+
+**What it cannot do for you** (four things, all because they need a click or a password):
+
+| Not delegable | Why | Step |
+|---|---|---|
+| `winget install …` | needs an elevated (admin) window | 1b |
+| `gh auth login` | browser + one-time code | 3 |
+| Obsidian "Trust author" | a dialog in the app | 8 |
+| Claude sign-in on the backup account, AnyLogic | account/licence | 9, 10 |
+
+So the realistic split: the session reports what is missing, you run the handful of winget lines and the GitHub login, and it does clone + fixture + build + verification. Steps 1a–7 below are the manual fallback for when you would rather not have a session drive it.
+
+*Unverified on the laptop — written from machine 1. If the session reports something different from what stands here, believe the session.*
+
+---
+
 ## Step 0 — Before you start
 
 | Check | How | Needed |
