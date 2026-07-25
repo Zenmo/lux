@@ -3,6 +3,7 @@ package energy.lux.server;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import energy.lux.catalog.CompanyCatalog;
 import energy.lux.catalog.SliderCatalog;
 import energy.lux.loader.BusinessparkScenario;
 import energy.lux.loader.HeadlessLoader;
@@ -74,6 +75,8 @@ public final class CatalogServer {
         final String label;               // display name, e.g. "Bedrijventerrein"
         String scenario = "Huidige situatie";
         final LinkedHashMap<String, Double> appliedValues = new LinkedHashMap<>();
+        /** G4-4: per-connection loaded-value snapshots that anchor the company sliders' ranges (see /company). */
+        final LinkedHashMap<String, CompanyCatalog.Baseline> companyBaselines = new LinkedHashMap<>();
 
         ModelSession(EnergyModel em, SliderCatalog catalog, String dataset, boolean residential, String label) {
             this.em = em;
@@ -101,11 +104,12 @@ public final class CatalogServer {
         server.createContext("/scope", this::handleScope);
         server.createContext("/coop", this::handleCoop);
         server.createContext("/geo", this::handleGeo);
+        server.createContext("/company", this::handleCompany);
         server.createContext("/datasets", this::handleDatasets);
         server.setExecutor(Executors.newFixedThreadPool(4));
         server.start();
         System.out.println("[CatalogServer] listening on http://localhost:" + port
-                + "  (endpoints: /datasets /catalog /values /results /scope /coop /geo ; ?dataset=businesspark|woonwijk)");
+                + "  (endpoints: /datasets /catalog /values /results /scope /coop /geo /company ; ?dataset=businesspark|woonwijk)");
     }
 
     // ------------------------------------------------------------------ handlers
@@ -217,6 +221,89 @@ public final class CatalogServer {
         } catch (Exception e) {
             sendError(ex, e);
         }
+    }
+
+    /**
+     * G4-4 — {@code GET /company?dataset=...&id=...} and {@code POST /company?dataset=...} with body
+     * {@code {id, values:{controlId: number}}}: the per-connection control CATALOGUE of the remake's
+     * {@code UI_company} screen, and the GC-ADDRESSED mutation that goes with it.
+     *
+     * <p>This is the first endpoint in the server that addresses ONE grid connection for a WRITE. Everything
+     * before it either reads per scope ({@code /scope}, {@code /coop}) or writes per collection
+     * ({@code /values}). That asymmetry is exactly what the company screen needs and what issue #14's
+     * "sliders specifically for a single (company) GC" asks for.
+     *
+     * <p>Shape and discipline are deliberately the same as {@code /values}: the POST applies a whole batch,
+     * runs ONE {@code f_runRapidSimulation}, and answers with the normal {@code toUiJson} payload so every
+     * open panel updates from one response — plus a {@code company} block (the re-read catalogue, values and
+     * ranges refreshed) and {@code appliedCompanyValues} (the ids that were actually applied, so an ignored id
+     * is visible instead of silently swallowed). A company edit flips the session scenario to {@code Custom},
+     * for the same reason a slider edit does: the model no longer matches a named preset.
+     *
+     * <p>Unknown id answers 404; a body id that is not a connection of this dataset answers 404 as well. Ids in
+     * the body come from the user's own screen, never from observed content.
+     *
+     * <p><b>PROVISIONAL</b> under Erik's API design (issue #2), like {@code /geo} — additive, nothing existing
+     * moves, and it moves to the middle layer when the design lands (Track K standing constraint).
+     */
+    @SuppressWarnings("unchecked")
+    private void handleCompany(HttpExchange ex) throws IOException {
+        if (preflight(ex)) return;
+        try {
+            boolean post = "POST".equalsIgnoreCase(ex.getRequestMethod());
+            Map<String, Object> body = post ? readJsonBody(ex) : Map.of();
+            String id = post ? String.valueOf(body.getOrDefault("id", ""))
+                    : queryParams(ex.getRequestURI()).getOrDefault("id", "");
+            if (id == null || id.isBlank()) {
+                sendJson(ex, 400, "{\"error\":\"missing id parameter\"}");
+                return;
+            }
+            ModelSession s = session(datasetParam(ex));
+            synchronized (s) {
+                GridConnection gc = findConnection(s.em, id);
+                if (gc == null) {
+                    sendJson(ex, 404, "{\"error\":" + mapper.writeValueAsString("unknown gridConnection: " + id) + "}");
+                    return;
+                }
+                // The baseline is the slider ranges' anchor; taken on first sight of a connection, i.e. before any
+                // company mutation can have happened. Dropped with the model on a BP scenario reload.
+                CompanyCatalog.Baseline baseline =
+                        s.companyBaselines.computeIfAbsent(id, k -> CompanyCatalog.snapshot(gc));
+
+                if (!post) {
+                    sendJson(ex, 200, mapper.writeValueAsString(CompanyCatalog.toMap(s.em, gc, baseline)));
+                    return;
+                }
+
+                List<String> applied = List.of();
+                Object valuesObj = body.get("values");
+                if (valuesObj instanceof Map<?, ?> raw && !raw.isEmpty()) {
+                    Map<String, Double> values = new LinkedHashMap<>();
+                    for (Map.Entry<?, ?> e : raw.entrySet()) {
+                        if (e.getValue() instanceof Number n) values.put(String.valueOf(e.getKey()), n.doubleValue());
+                    }
+                    applied = CompanyCatalog.applyValues(s.em, gc, values);
+                    if (!applied.isEmpty()) s.scenario = "Custom";
+                }
+                s.em.f_runRapidSimulation(); // ONE batched recompute, exactly like /values
+                Map<String, Object> payload = resultsPayload(s);
+                payload.put("company", CompanyCatalog.toMap(s.em, gc, baseline));
+                payload.put("appliedCompanyValues", applied);
+                sendJson(ex, 200, serializer.toJson(payload));
+            }
+        } catch (IllegalArgumentException e) {
+            sendJson(ex, 400, "{\"error\":" + mapper.writeValueAsString(e.getMessage()) + "}");
+        } catch (Exception e) {
+            sendError(ex, e);
+        }
+    }
+
+    /** The dataset's connection with this id, or {@code null}. */
+    private static GridConnection findConnection(EnergyModel em, String id) {
+        for (GridConnection gc : em.c_gridConnections) {
+            if (gc.p_gridConnectionID.equals(id)) return gc;
+        }
+        return null;
     }
 
     /**
@@ -350,6 +437,7 @@ public final class CatalogServer {
                             s.em = fresh;
                             s.catalog = SliderCatalog.forProject(fresh, false);
                             s.appliedValues.clear(); // manual edits do not survive a fresh reload
+                            s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
                         }
                     }
                 }

@@ -61,6 +61,29 @@ export function getCoop(dataset, ids) {
   })
 }
 
+/**
+ * G4-④ — the per-connection CONTROL CATALOGUE of the company screen (CatalogServer.handleCompany):
+ * all 43 controls of the remake's UI_company with, per control, either a live value or the reason it is not
+ * served yet. Built per grid connection, so it is re-read after every company mutation. 404 for an unknown id.
+ */
+export function getCompany(dataset, id) {
+  return json(`${API_BASE}/company?dataset=${encodeURIComponent(dataset)}&id=${encodeURIComponent(id)}`)
+}
+
+/**
+ * G4-④ — the GC-ADDRESSED mutation: apply company-control values to ONE connection, recompute the year once,
+ * and return the normal results payload PLUS `company` (the refreshed catalogue) and `appliedCompanyValues`
+ * (the ids that were actually applied). Values whose control is blocked-honest are ignored by the server, so
+ * this cannot reach unported physics. `values` is `{ controlId: number }`.
+ */
+export function postCompany(dataset, id, values) {
+  return json(`${API_BASE}/company?dataset=${encodeURIComponent(dataset)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, values }),
+  })
+}
+
 /** Probe whether the engine server is up (used to decide live vs. static-fallback mode). */
 export async function isLive() {
   try {
