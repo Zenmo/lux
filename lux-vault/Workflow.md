@@ -55,6 +55,12 @@ Committing **and merging** are a standing mandate here, never something to ask A
 - **Message**: numbers-first English that a non-coder can audit.
 - This repo is shared with Erik and Ate, so keep vault commits and code commits separable and obvious.
 
+### Closing a thread — say it in words *(Auke, 25 Jul)*
+
+**Every thread ends with an explicit sign-off sentence.** Auke's words: *"always tell explicitly at the end of a thread whether you have committed and possibly merged everything and the thread is clean and ready to be archived."* He reads that sentence — he does not read the commit history, and should not have to.
+
+The last message of a thread therefore states, in plain words: **(1)** is everything committed, **(2)** was anything merged (or is a PR still open, and whose it is), **(3)** is any branch or worktree still standing, **(4)** is the thread clean and ready to be archived. If something is *not* committed, *not* merged or *not* finished, say so in the same sentence and name it — an honest "not clean, because X" is the point of the rule. Never end a thread silent on this.
+
 ### Gate the commit, not the desk *(added 25 Jul, after [PR #39](https://github.com/Zenmo/lux2/pull/39))*
 
 A gate run against your open files proves nothing about what you pushed. PR #39 — the one PR handed to a teammate — went out red because the commit was missing a file the working tree had; every number in its body was true of a state that was never pushed. Five rules, each measured on this machine, none of which can block a commit:
