@@ -344,7 +344,12 @@
     <KpiCard label={t('results.kpi.import')} value={fmtMWh(k.totalEnergyImport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyImport_MWh', fmtMWh)} />
     <KpiCard label={t('results.kpi.export')} value={fmtMWh(k.totalEnergyExport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyExport_MWh', fmtMWh)} />
     <KpiCard label={t('results.kpi.selfConsumption')} value={fmtPct(k.collectiveSelfConsumption_fr)} deltaText={deltaText('collectiveSelfConsumption_fr', fmt1, true)} />
-    <KpiCard label={t('results.kpi.selfSufficiency')} value={fmtPct(k.individualSelfSufficiency_fr)} deltaText={deltaText('individualSelfSufficiency_fr', fmt1, true)} />
+    <!-- G3-U0: modelSelfSufficiency_fr = de modelbrede zelfvoorziening die de engine zelf logt
+         ("Energy selfsufficiency (via import calc)") en die de AnyLogic-kaart Zelfvoorzienendheid toonde
+         (ChartKPISummary f_setKPIs r.42). Stond hier eerder op individualSelfSufficiency_fr = de SOM VAN DE
+         AANSLUITINGEN (achter-de-meter) — een andere grootheid: BP 1,19 % vs 30,40 %. -->
+    <KpiCard label={t('results.kpi.selfSufficiency')} value={fmtPct(k.modelSelfSufficiency_fr)} deltaText={deltaText('modelSelfSufficiency_fr', fmt1, true)}
+             context={t('results.kpi.selfSufficiencyContext')} />
     <KpiCard label={t('results.kpi.balanceClosure')} value={closes ? '≈ 0' : fmt1(k.energyBalanceClosure_MWh)} unit="MWh"
              good={closes} context={t('results.kpi.balanceClosureContext')} />
   </div>
