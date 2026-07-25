@@ -74,8 +74,21 @@ public final class SliderCatalog {
             // Warmte-tab (verschijnt gratis zodra een groep gevuld is; leeg -> gedropt door toMap presence-gating).
             new GroupDef("wm_households", "warmte",      "Warmte",        "Woningen"),
             new GroupDef("wm_companies",  "warmte",      "Warmte",        "Bedrijven"),
-            new GroupDef("mob_households", "mobility",   "Mobiliteit",    "Woningen"),
-            new GroupDef("mob_companies",  "mobility",   "Mobiliteit",    "Bedrijven"));
+            // G3-U3b - Mobiliteit: de remake splitst beide mobiliteitspagina's in tweeen. Volgorde = de
+            // ADD-ORDER van f_initializeMobilityPages (tabMobility/Code/Functions.java, ALCODESTART::1777644430745):
+            //   households1 -> households2 -> companies1 -> companies2.
+            // Groeplabels 1 en 2 zijn de VERBATIM sectieteksten uit Levels/Level.level.xml.
+            // GERECONSTRUEERD: de twee bedrijfspagina's dragen in de bron ELK TWEE secties
+            // ("Algemeen" + "Verhouding - Auto's" resp. "Verhouding - Vrachtwagens" + "Verhouding - Busjes"),
+            // dus er bestaat geen enkelvoudig bronlabel; deze twee zijn in die stijl samengesteld.
+            // mob_companies2 is vandaag LEEG en valt weg door presence-gating: het bevat in de bron alleen
+            // de 5 vracht/bestel-voertuigsliders uit de 7 die LUX bewust niet blootstelt (staande
+            // do-not-expose-beslissing wegens de oneindige lus in de vervangings-while-loops van de bron;
+            // de remake verandert daar niets aan - REMAKE_SPEC - tabMobility + tabEHub, sectie "DE 7 GEBLOKKEERDE").
+            new GroupDef("mob_households1", "mobility",   "Mobiliteit",    "Privé geparkeerde autos"),
+            new GroupDef("mob_households2", "mobility",   "Mobiliteit",    "Publieke laadpalen"),
+            new GroupDef("mob_companies1",  "mobility",   "Mobiliteit",    "Bedrijven — algemeen"),
+            new GroupDef("mob_companies2",  "mobility",   "Mobiliteit",    "Bedrijven — voertuigmix"));
 
     private final List<SliderDef> sliders;
     private final List<String> scenarios;
@@ -335,7 +348,7 @@ public final class SliderCatalog {
             // Bedrijfs-besparing TRANSPORT (tabMobility / UI_company:1694). Collection-wide over alle bedrijven.
             // Schaalt de trip-tracker distanceScaling -> minder gereden km's. Enige pad dat transportvraag verlaagt.
             defs.add(new SliderDef(
-                    "company_mobility_demand_reduction_pct", "Besparing transport (bedrijven)", "mob_companies",
+                    "company_mobility_demand_reduction_pct", "Besparing transport", "mob_companies1",
                     -50, 50, 1, 0, "%", SliderKind.PROFILE_SCALING, null,
                     presetsHuidige(0),
                     m -> transportSavingsPct(m.UtilityConnections),
@@ -368,7 +381,7 @@ public final class SliderCatalog {
             LoaderRandom sliderRng = new LoaderRandom.Seeded(SLIDER_RNG_SEED);
 
             defs.add(new SliderDef(
-                    "household_private_ev_pct", "Elektrische auto's (woningen, eigen oprit)", "mob_households",
+                    "household_private_ev_pct", "Aandeel Elektrisch", "mob_households1",
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
                     // No "Huidige situatie" preset: the AnyLogic Current case does NOT touch this slider, so Huidige
                     // keeps the loader's randomized baseline EV share. The 2030 scenarios both set it to 30%.
@@ -379,7 +392,7 @@ public final class SliderCatalog {
             // Laadstrategie prive-oprit (ENUM, f_setChargingAttitude, tabMobility:1376). Dropdown over de vier
             // selecteerbare strategieën; 'Netbewust' -> BALANCE_LOCAL (privé). Geen scenario-preset (blijft baseline).
             defs.add(new SliderDef(
-                    "household_private_charging_strategy", "Laadstrategie (woningen, eigen oprit)", "mob_households",
+                    "household_private_charging_strategy", "Laad strategie", "mob_households1",
                     0, CHARGING_OPTIONS.size() - 1, 1, 0, "", SliderKind.ENUM, null,
                     new LinkedHashMap<>(),
                     m -> chargingStrategyIndexPrivate(m),
@@ -391,12 +404,12 @@ public final class SliderCatalog {
 
             // V2G-capability EV's + activatie privé-auto's (T1.4). Noemer V2G-EV% = aantal privé-EV's (niet hele vloot).
             defs.add(new SliderDef(
-                    "household_evs_v2g_pct", "EVs die V2G ondersteunen", "mob_households",
+                    "household_evs_v2g_pct", "EVs die V2G ondersteunen", "mob_households1",
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(),
                     m -> evV2GPct(m),
                     (m, v) -> SliderEffects.setV2GEVCapabilities(m, activeHouses(m), v)));
             defs.add(new SliderDef(
-                    "household_v2g_private_active", "Activeer V2G (privé-auto's)", "mob_households",
+                    "household_v2g_private_active", "Activeer V2G", "mob_households1",
                     0, 1, 1, 0, "", SliderKind.CHECKBOX, null, new LinkedHashMap<>(),
                     m -> v2gPrivateActive(m),
                     (m, v) -> SliderEffects.activateV2G(m, new ArrayList<GridConnection>(activeHouses(m)), v != 0)));
@@ -411,7 +424,7 @@ public final class SliderCatalog {
         if (!em.Houses.isEmpty() && !em.PublicChargers.isEmpty()) {
             List<GCPublicCharger> chargers = new ArrayList<>(em.PublicChargers);
             defs.add(new SliderDef(
-                    "household_public_chargers_pct", "Openbare laadpunten (actief)", "mob_households",
+                    "household_public_chargers_pct", "Actieve laadpalen in gebied", "mob_households2",
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
                     // No "Huidige situatie" preset: the AnyLogic Current case never touches the chargers slider, so
                     // Huidige keeps loader baseline (8/20 = 40% initially_active). The 2030 scenarios set 100%.
@@ -422,7 +435,7 @@ public final class SliderCatalog {
             // Laadstrategie openbare laadpunten (ENUM, f_setChargingAttitude over ALLE laadpunten). Zelfde opties,
             // maar 'Netbewust' -> BALANCE_GRID (publiek, i.t.t. privé BALANCE_LOCAL). Geen scenario-preset.
             defs.add(new SliderDef(
-                    "household_public_charging_strategy", "Laadstrategie (openbare laadpunten)", "mob_households",
+                    "household_public_charging_strategy", "Laad strategie", "mob_households2",
                     0, CHARGING_OPTIONS.size() - 1, 1, 0, "", SliderKind.ENUM, null,
                     new LinkedHashMap<>(),
                     m -> chargingStrategyIndexPublic(m, chargers),
@@ -435,17 +448,17 @@ public final class SliderCatalog {
             // V2G/V1G-capability + activatie laadpalen (T1.4). %-effecten over de ACTIEVE laadpalen; de activeer-
             // checkbox over ALLE laadpalen (bron: f_getAll... i.p.v. f_getActive...). Geen scenario-preset.
             defs.add(new SliderDef(
-                    "household_chargers_v1g_pct", "Laadpalen met V1G", "mob_households",
+                    "household_chargers_v1g_pct", "Laadpalen met V1G", "mob_households2",
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(),
                     m -> chargerV1GPct(chargers),
                     (m, v) -> SliderEffects.setV1GChargerCapabilities(m, activeChargers(chargers), v)));
             defs.add(new SliderDef(
-                    "household_chargers_v2g_pct", "Laadpalen met V2G", "mob_households",
+                    "household_chargers_v2g_pct", "Laadpalen met V2G", "mob_households2",
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(),
                     m -> chargerV2GPct(chargers),
                     (m, v) -> SliderEffects.setV2GChargerCapabilities(m, activeChargers(chargers), v)));
             defs.add(new SliderDef(
-                    "household_v2g_chargers_active", "Activeer V2G (openbare laadpalen)", "mob_households",
+                    "household_v2g_chargers_active", "Activeer V2G", "mob_households2",
                     0, 1, 1, 0, "", SliderKind.CHECKBOX, null, new LinkedHashMap<>(),
                     m -> v2gPublicActive(chargers),
                     (m, v) -> SliderEffects.activateV2G(m, new ArrayList<GridConnection>(chargers), v != 0)));
