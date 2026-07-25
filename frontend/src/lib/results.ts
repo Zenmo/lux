@@ -149,7 +149,15 @@ export function chartById(id: string): ChartDef | undefined {
  *  2. Energy forces PROFILES ('profielen') into slot 1;
  *  3. never more than MAX_CHART_SLOTS; surplus charts are dropped from the tail with a trace.
  */
+const loadedCache = new Map<ResultsMode, readonly ChartDef[]>()
+const MODE_TRACE_NAME: Readonly<Record<ResultsMode, string>> = {
+  energy: 'Energy', economic: 'Economic', sustainability: 'Sustainability',
+}
+
 export function loadedCharts(mode: ResultsMode): readonly ChartDef[] {
+  // Memoised: the selection is static, and the original runs this once at init — so its traces appear once too.
+  const cached = loadedCache.get(mode)
+  if (cached) return cached
   const out: ChartDef[] = []
   for (const id of CHART_SELECTION[mode] ?? []) {
     const def = byId.get(id)
@@ -158,7 +166,9 @@ export function loadedCharts(mode: ResultsMode): readonly ChartDef[] {
       continue
     }
     if (def.mode !== mode) {
-      console.error(`Selected chart for ${mode} charts found that is not a ${mode} chart: ${id}`)
+      console.error(
+        `Selected chart for ${MODE_TRACE_NAME[mode]} charts found that is not a ${MODE_TRACE_NAME[mode]} Chart: ${id}`,
+      )
       continue
     }
     out.push(def)
@@ -175,11 +185,12 @@ export function loadedCharts(mode: ResultsMode): readonly ChartDef[] {
   while (out.length > MAX_CHART_SLOTS) {
     const dropped = out[MAX_CHART_SLOTS]
     console.info(
-      `More than ${MAX_CHART_SLOTS} ${mode} charts have been selected, this is not possible. ChartType: ` +
-        `${dropped.chartType ?? dropped.id} has been removed.`,
+      `More than ${MAX_CHART_SLOTS} ${MODE_TRACE_NAME[mode]} charts have been selected, this is not possible. ` +
+        `ChartType: ${dropped.chartType ?? dropped.id} has been removed.`,
     )
     out.splice(MAX_CHART_SLOTS, 1)
   }
+  loadedCache.set(mode, out)
   return out
 }
 
