@@ -15,8 +15,7 @@
 
 ## Waiting on Auke
 
-- **[[Auke's review checklist]]** — round 1 of 3: the 10 marathon decisions. **This gates everything.**
-- **Sign off on [[Workflow]]** — now including the commit-and-merge mandate added 25 Jul. Read once, say yes or adjust.
+- All Auke-items live on **[[Auke's board]]** (his kanban cockpit) — this column is only the pointer. Currently gating the marathon there: round 1 of the review (veto-style).
 
 ## Done
 

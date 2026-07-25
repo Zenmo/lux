@@ -10,29 +10,34 @@ The chat is for talking; Auke reads back here, in Obsidian. Anything that has to
 
 | Note | Answers |
 |---|---|
-| [[Start here]] | Where do we stand now? (cockpit, always current) |
-| [[Task board]] | What still needs doing, what's in progress, what's waiting on Auke, what's done? |
+| [[Start here]] | Where does the *project* stand now? (project cockpit, always current) |
+| [[Auke's board]] | **The only cockpit for what Auke has to do** (kanban, in `Personal (Auke)\`) |
+| [[Task board]] | What still needs doing, what's in progress, what's done? (Claude/project work) |
 | [[Plans]] | Which plans exist, and what is their status? (one note per plan in `Plans\`) |
 | [[Delivered]] | Which output exists and where (full path)? Which version is "the good one"? |
 | [[Log]] | What happened when, and how was it checked? |
 | [[Repo map]] | What lives where in the code, and what talks to what? |
-| [[Choices and questions]] | Everything that needs a decision from Auke. |
+| [[Choices and questions]] | Worksheet for open decisions (tracked on Auke's board, answered in place). |
 
-Answering a choice may go in the note itself (type after **Answer:**) or just in the chat.
+Answering a choice may go in the worksheet itself (type after **Answer:**) or just in the chat.
+
+## Auke's board is the only cockpit for Auke
+
+**Everything Auke has to do — decide, answer, veto, perform — lives as a card on [[Auke's board]] and nowhere else.** No other note carries "waiting on Auke" / "what's waiting on you" prose; at most a one-line pointer to the board. Worksheets ([[Choices and questions]], review checklists) keep their content and Answer-fields, but only the board *tracks* them. When a session creates something Auke must act on: one card on the board (with a link to the worksheet) + one sentence in chat — nothing else.
 
 ## What every Claude session does
 
-1. **At the start of a turn**: read [[Task board]] and [[Choices and questions]]; process moved cards and typed-in answers first.
+1. **At the start of a turn**: read [[Auke's board]], [[Task board]] and [[Choices and questions]]; process moved cards and typed-in answers first.
 2. **Job picked up** → card to *In progress*.
 3. **A unit of work done** (the same moment as the commit): move the card, refresh [[Start here]], add the output to [[Delivered]], three to five lines in [[Log]] — what, how checked, with which measured values.
-4. **A question or choice for Auke** → a card in *Waiting on Auke* (or a line in [[Choices and questions]]) plus one sentence in the chat.
+4. **A question or choice for Auke** → a card on [[Auke's board]] (linking the worksheet) plus one sentence in the chat.
 5. **Analyses, proposals, designs and reports** become a note in the vault (attachments such as images and screenshots go to `assets`, kept out of git); the chat gets one line: what it is and the link — never repeat the content.
 6. **A plan** is a note in `Plans\` plus a row in [[Plans]] — never a loose `*_PROMPT.md` or `*_RESULTS.md` in the repo root. That is what the predecessor repo drowned in.
 7. Vault changes ride along in the commit of the work they belong to.
 
 ## A proposal is not permission
 
-On "come up with a plan", "make a proposal", "give advice", "propose a text" or the like, Claude explicitly does **not** have permission to carry anything out. Then only a proposal note appears in the vault plus a card in *Waiting on Auke* — nothing else changes (no files edited, nothing carried through). Execution only after Auke's explicit go-ahead. When in doubt between an instruction and a question: treat it as a question.
+On "come up with a plan", "make a proposal", "give advice", "propose a text" or the like, Claude explicitly does **not** have permission to carry anything out. Then only a proposal note appears in the vault plus a card on [[Auke's board]] — nothing else changes (no files edited, nothing carried through). Execution only after Auke's explicit go-ahead. When in doubt between an instruction and a question: treat it as a question.
 
 **Questions are not permissions to DO something.** A question ("would it be hard to…", "could you…", "is it possible to…") gets an answer, and only an answer — nothing gets created, changed or installed to demonstrate it. When action is permitted in reaction to a question, Auke will ask for it explicitly. *(Added 25 Jul, after Claude answered "would it be hard to put my actions on a kanban board?" by starting to do it.)*
 
@@ -53,7 +58,7 @@ Everything Claude produces in markdown that is worth keeping lands in this vault
 
 ## Personal area
 
-`Personal (Auke)\` is Auke's own planning space, committed only so it syncs between his machines. It is clearly demarcated as personal: not team process, binds nobody, and its team-relevant items graduate to GitHub issues. Claude maintains **Auke's to-do** in it (e.g. issues assigned to him) but treats its content as Auke's voice, not the team's. Everything in the vault is readable by the whole team — nothing confidential goes in it, personal area included; truly private notes belong outside this repo.
+`Personal (Auke)\` is Auke's own planning space, committed only so it syncs between his machines. It is clearly demarcated as personal: not team process, binds nobody, and its team-relevant items graduate to GitHub issues. Claude maintains **[[Auke's board]]** in it (the kanban that is his only cockpit — see above) but treats its content as Auke's voice, not the team's. Everything in the vault is readable by the whole team — nothing confidential goes in it, personal area included; truly private notes belong outside this repo.
 
 ## Judgement by instruments, not by code
 

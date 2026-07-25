@@ -1,6 +1,6 @@
 # Auke's review checklist — marathon round 1 of 3
 
-*Your adversarial pass over [[Strategy - LUX v2]] and [[Marathon 25-26 July and week plan]]. These ten are the decisions that are genuinely yours — where your answer changes what gets built. Everything not listed here I treat as mine to decide under the mandate. Type after **Answer:** or say it in chat; I process, then run round 2 (Fable adversarial) and round 3 (Opus executability) before anything executes.*
+*Worksheet — tracked on [[Auke's board]]. Your adversarial pass over [[Strategy - LUX v2]] and [[Marathon 25-26 July and week plan]]. These ten are the decisions that are genuinely yours — where your answer changes what gets built. Everything not listed here I treat as mine to decide under the mandate. Type after **Answer:** or say it in chat; I process, then run round 2 (Fable adversarial) and round 3 (Opus executability) before anything executes.*
 
 **Defaults-at-GO (so nothing waits on you)**: every question carries a recommendation, and **any question you leave unanswered at GO resolves to its recommendation**. This review is veto-style — read, strike what's wrong, ignore the rest. Ten answers are welcome; zero answers also work.
 

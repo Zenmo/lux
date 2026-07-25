@@ -14,12 +14,11 @@
 - **Your worksheet is [[Auke's review checklist]]** — the 10 decisions that are genuinely yours, each with a recommendation.
 - **The build runs, verified end to end today**: backend 8080 (223 GCs, balance 1.46e-11 MWh, year run 9.6 s), frontend 5175 (KPIs match engine, 0 console errors). Two findings: lux2 silently skips the survey fixture (old-repo path — marathon Phase 0.1), and two KPI discrepancies (checklist Q10).
 - **Vault is team-visible and explained**: [[About this vault]] written for them, README pointer added, your personal area demarcated in `Personal (Auke)\`. Telling Erik is on your to-do.
-- **Your assigned issues** (#14 remake port, #12 formatter+comments, #8 API skeleton, #2 API design with Erik) are summarized on **Auke's to-do** and woven into the marathon tracks.
+- **Your assigned issues** (#14 remake port, #12 formatter+comments, #8 API skeleton, #2 API design with Erik) are woven into the marathon tracks and carded on your board.
 
 ## What's waiting on you
 
-1. **[[Auke's review checklist]]** — the round-1 adversarial pass. This is the marathon's gate; nothing executes until the three rounds clear.
-2. **Sign off on [[Workflow]]** (includes the commit-and-merge mandate added today).
+Lives in exactly one place: **[[Auke's board]]** — your kanban cockpit in `Personal (Auke)\`.
 
 ## Next
 

@@ -2,6 +2,13 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-25 — Auke's board: one kanban as the only cockpit for Auke
+
+- **What**: on Auke's go-ahead (after yesterday's question-only turn), the Kanban plugin (v2.0.51, 1.1 MB, 3 files) was copied from the holonstudie vault into `lux-vault\.obsidian\plugins\` and enabled; **[[Auke's board]]** created in `Personal (Auke)\` with four columns (Decide / Do / Waiting on others / Done) carrying every open Auke-item: marathon round 1 (veto-style), Workflow sign-off, tell-the-team, machine 2 at GO, batched taste-checks, Monday parity conversation, Erik's #2 hand-over, the three delegated issues.
+- **Single-cockpit rule enforced**: [[Workflow]] gained the section *Auke's board is the only cockpit for Auke* (no other note carries "waiting on Auke" prose; worksheets keep content, only the board tracks) and the turn-start ritual now reads the board first. Stripped accordingly: [[Start here]] §What's waiting on you → one pointer; [[Task board]] *Waiting on Auke* column → one pointer; worksheet headers ([[Choices and questions]], [[Auke's review checklist]]) → "tracked on the board" line. **Auke's to-do.md deleted** — its content lives on as board cards (issue details remain in the plan's tracks and the issues themselves). Plugin committed to git so the board works on the laptop after a pull.
+- **Content untouched**: strategy, marathon plan and checklist questions unchanged — only where Auke-items are *tracked* moved. Historical Log/Answered entries keep their old wording (they are records).
+- **How checked**: plugin manifest read back (id `obsidian-kanban`, 2.0.51); grep over the vault for "Auke's to-do" and "waiting on (you|Auke)" — remaining hits are history entries, status vocabulary, or the intended pointers; wiki-link check all-green. **One manual step remains for Auke, on each machine**: Obsidian will ask once to enable community plugins for this vault ("Turn on community plugins" when opening the board).
+
 ## 2026-07-25 — Rule added: questions are not permissions
 
 - **What**: on Auke's instruction, [[Workflow]] (section *A proposal is not permission*) now also states, verbatim: **"Questions are not permissions to DO something. When action is permitted in reaction to a question, Auke will ask for it explicitly."**
