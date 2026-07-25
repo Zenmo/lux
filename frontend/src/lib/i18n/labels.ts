@@ -508,6 +508,9 @@ export function getLang(): Lang {
  * `{t('...')}` re-renders itself when the header switch flips — no page reload, no per-component wiring.
  */
 export function t(key: LabelKey, lang: Lang = langState.current): string {
+  // Key-display mode (A-19-C, the switch's third position): return the row name itself, so a screenshot of
+  // the running app is self-annotating — the visible text IS the row in this table. i18next calls it `cimode`.
+  if (lang === 'key') return key
   const row = LABELS[key]
   return (lang === 'en' && row.en) || row.nl
 }
@@ -516,6 +519,9 @@ export function t(key: LabelKey, lang: Lang = langState.current): string {
  * Read a label and fill its `{placeholders}` — the table stays readable ("Pand met {n} adressen: {id}")
  * instead of being split into prefix/infix rows. An unknown placeholder is left untouched, so a typo shows up
  * on screen rather than silently disappearing.
+ *
+ * Key-display mode needs no branch of its own: `t()` hands back the bare key, which contains no `{…}`, so the
+ * replace below is a no-op and the screen shows the row name — exactly what the mode is for.
  */
 export function tf(key: LabelKey, vars: Readonly<Record<string, string | number>>, lang: Lang = langState.current): string {
   return t(key, lang).replace(/\{(\w+)\}/g, (whole, name: string) =>
