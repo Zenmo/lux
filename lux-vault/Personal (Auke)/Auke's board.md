@@ -6,18 +6,14 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
-- [ ] **A-20 · Make the five screens look like the original — three questions** *(details: [[Plan - visual redesign of the five screens]] §3–§4; answer with e.g. "F2, R2, go" — in chat or in the note)*
-	**Q1 — Which letter-style (font) should the text use?** Today's situation in one sentence: the headings already use your LUX fonts, but the font meant for normal text was never actually switched on, so everyone silently sees a standard Windows font.
-	- **F1** — keep the LUX fonts and switch the normal-text font on properly *(plan's recommendation; free, no rights question)*
-	- **F2** — dig the original program's own fonts out of the old project and use those. Your note-edit says Zenmo owns them ("designed for us and bought by us"), which removes the old objection; costs ~1 h extra AI time.
-	- **F3** — keep the standard Windows font, now on purpose.
-	**Q2 — When Claude makes a screen "look the same", what should he compare it to?**
-	- **R1** — the written descriptions of the original screens (they already exist)
-	- **R2** — those descriptions, plus peeking into the original's source files whenever a description is vague *(plan's recommendation; costs you nothing)*
-	- **R3** — all of R2, plus you take screenshots of the original program on your laptop (~45 min of your time, whenever you like) so the end result can be compared picture-by-picture. Optional extra, never blocks anything.
-	**Q3 — May the building start?** About one day of AI work. After your answers nobody asks you anything until one final "do I like it?" look of ~30–45 min.
-
 ## Do
+
+- [ ] **A-27 · Take screenshots of the original app on your laptop (~45 min, whenever it suits)** — the redesign runs without them, but the final "does it really look the same?" check is only as strong as the pictures. The fast recipe:
+	1. On the laptop: open AnyLogic → open the remake model ([[Machine 2 setup]] step 10 — the clones are already linked) → press Run.
+	2. Walk the app in one fixed loop. At every screen, tab and popup press **Win+PrtScn** — it saves straight to `Pictures\Screenshots`, no clicking, on to the next.
+	3. Afterwards copy the lot into `lux-vault\assets\remake\` and rename each to what it shows: `map-overlays.png`, `company-tab-mobility.png` — name = screen-tab.
+	4. If 45 min runs out: the five main screens first, then tabs, then popups. Partial is fine — every picture helps.
+	5. Say "screenshots are in" in any chat. Pictures don't travel through git (assets stay out of it on purpose), so the side-by-side check happens on the laptop, or zip the folder to machine 1.
 
 - [ ] **A-26 · Back up the proof archive — only you can (~1 h, our biggest data-loss risk)** — The evidence that the port matches the old model (2.4 GB of recorded outputs) lives in exactly one place: `C:\dev\lux-refactor\golden\` on machine 1, and that repo also has 20 commits never pushed to GitHub. One disk failure loses both. Two steps, whenever it suits this weekend: **(1)** in `C:\dev\lux-refactor`: `git push` (the 20 commits). **(2)** copy the `golden\` folder to any second place you trust — external drive, NAS, or cloud drive. Claude can't do this: pushing that repo and picking the storage are yours. *(From the inspection, [[Architecture review - LUX v2 forward plan]] §5 Arc A row A2.)*
 
@@ -45,6 +41,8 @@ kanban-plugin: board
 
 
 ## Done
+
+- [x] **A-20 · Five-screens redesign — you answered "F2, R2+R3, Go go go" (26 Jul); execution started the same hour.** What each answer means: **F2** — the app gets the original GUI's own two fonts, `HolonBLOCK2` + `HOLONline2`, dug out of the remake project (your rights ruling: "these are our (Zenmo's) fonts — designed for us and bought by us"); the styleguide's third font (Mulish) drops out, exactly like the remake. **R2** — screens are checked against the written descriptions, with peeks into the remake's source when a description is vague. **R3** — your screenshot pass became card **A-27** above. Decision record: [[Plan - visual redesign of the five screens]] §11. First units (visual audit + font extraction) launched 26 Jul; your only remaining touch is the closing "do I like it?" look (~30–45 min). Never comes back.
 
 - [x] **A-19 · UI words — you answered "BCDE": all four extras approved, execution running (25 Jul).** What happens with each letter: **B** (machine checks on the word list) and **C** (the "which button is this?" pictures) are being built right now as their own units; both build on top of your still-open translation check [PR #42](https://github.com/Zenmo/lux2/pull/42), so their PRs land the moment #42 merges. **D** (move the ~345 missing texts into the list) starts as its own unit after #42 merges — queued on the [[Task board]]. **E** rides on Monday's debrief with Erik (card A-05): the server should send code-names instead of Dutch words. Nothing here waits on you except the translation check you already own (card A-16). Never comes back.
 

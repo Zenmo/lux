@@ -144,4 +144,9 @@ Capacity note for [[Prompt 4 - plan the seven-day master list]]: this plan claim
 
 ## 11. Decision
 
-Waiting on **Answer F**, **Answer R** and **go** in §1 (card **A-20**). Until they are typed, nothing in §5 is carried out. After them, nobody asks you anything until sitting 2.
+**Answered by Auke in chat, 26 Jul: "F2, R2+R3, Go go go."** Processed the same hour; card A-20 → Done.
+
+- **F2** — the app ships the remake's own embedded fonts, `HolonBLOCK2` + `HOLONline2`. Rights settled by Auke on 25 Jul in §3: *"These are our (Zenmo's) fonts. Designed for us and bought by us."* Consequence: `Mulish` leaves the token set — the remake has no third font, so body text becomes `HOLONline2`, exactly like the remake. Whether the `*2` files differ in shape from the already-shipped `HolonBLOCK.otf` (16,960 B) / `HOLONline.otf` (35,956 B) is unverified until extraction reports (byte-compare + hash).
+- **R2** — the REMAKE_SPEC notes are the reference; remake repos re-cloned read-only on demand for spec gaps.
+- **R3** — Auke's screenshot pass is card **A-27** on [[Auke's board]] (~45 min on machine 2, upgrades sitting 2, blocks nothing).
+- **go** — execution started 26 Jul: E0 (audit) + the F2 font extraction launched in parallel as background agents; E1 follows when both report. Nobody asks Auke anything until sitting 2.

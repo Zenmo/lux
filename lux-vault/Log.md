@@ -2,6 +2,13 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — A-20 answered "F2, R2+R3, Go go go": the five-screens redesign is running
+
+- **What**: Auke answered the redesign plan in chat: **F2** (ship the remake's own embedded fonts `HolonBLOCK2` + `HOLONline2` — his rights ruling: "these are our (Zenmo's) fonts, designed for us and bought by us"; Mulish drops out of the token set), **R2** (REMAKE_SPEC notes + remake re-clone on demand as reference), **R3** (his screenshot pass → new card **A-27**), **go**. Recorded in [[Plan - visual redesign of the five screens]] §11; card A-20 → Done; [[Start here]] and [[Plans]] refreshed.
+- **Launched as background executor agents**: **E0** (read-only visual audit of the five screens → `Plans\Audit - visual state of the five screens.md`) and the **F2 font extraction** (re-clone remake repos into the scratchpad, extract the `*2` .otf files, byte-compare + hash against the shipped `HolonBLOCK.otf` 16,960 B / `HOLONline.otf` 35,956 B). E1 (fonts + tokens) starts when both report.
+- **Collision check**: wave-2 edits engine/loader code and owns the build; E0 writes 1 vault note and reads frontend only, extraction writes only scratchpad — no shared files, no build use.
+- **How checked**: answer verbatim in chat; font facts measured on the working tree this turn — 2 `@font-face` rules load (`lux-tokens.css:12-21`), `--lux-font-body` names Mulish with no file behind it, so body text falls back to Segoe UI.
+
 ## 2026-07-25 23:50 — A-21 answered "A — of course": the inspection's safe lanes are GO, first two units launched
 
 - **What**: Auke answered card A-21 with A (all safe chores). Processed: card → Done, review-note status → sitting-1 GO, go-scope + tonight's sequencing on [[Task board]], new card **A-26** (goldens backup — Auke's hands; the review's highest preservation risk), [[Start here]] refreshed.
