@@ -2,6 +2,11 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — Double-click starter already exists; Hetzner deploy question answered
+
+- **Auke asked for a double-click starter**: it already exists — `start-lux.bat` + `start-lux.ps1` in the repo root (issue #6, commit `a064a2e`, measured 25 Jul: app open in **42 s cold, 39–46 s warm**). Nothing new was built. Behaviour when the servers are already running: it names the process holding the port and points at `start-lux.bat -Stop` — it never starts anything twice.
+- **His Hetzner question** became [[Analysis - deploying LUX2 on a Hetzner server]] (an answer, not a plan): engine-as-a-service + static interface behind one proxy (closing the measured wide-open CORS, `CatalogServer.java:871`), TLS + DNS, and — the gate — auth or businesspark-only, because the woonwijk dataset holds address-level personal data (architecture review 25 Jul). Estimated **AT ~2–4 h**, HT ~15–30 min; main unknowns are which server and Zenmo's house conventions (Erik, Monday).
+
 ## 2026-07-26 — Referee GREEN on the AnyLogic-order pass (run 30213109349, tree `c19d26f`)
 
 - **What**: the swarm's 9-commit push had landed **unchecked** — its head commit said `[skip ci]`, which skips the whole push — and the empty-commit nudge (`805ca82`) started **0 jobs** (a commit with no changed files never passes a `paths-ignore` filter). Fix: `workflow_dispatch` added to `ci.yml` (`f8df308`), so any session can now run the referee on `main` directly: `gh workflow run ci.yml --ref main`.
