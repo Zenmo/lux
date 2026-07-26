@@ -176,9 +176,14 @@
     background: color-mix(in srgb, var(--lux-surface) 95%, transparent);
     backdrop-filter: blur(8px);
   }
-  /* Clear of the docked right panel (440 px + gutter). */
-  @media (min-width: 1024px) { .cs { right: 464px; } }
-  @media (min-width: 1600px) { .cs { right: 584px; } }
+  /* Clear of the docked right panel. Was two hardcoded numbers (464 / 584 px at 1024 / 1600 px); the zone
+     skeleton of 26 Jul named the first one --lux-dock-right-clear (= gap + rail 440 + gap = 464) and MOVED
+     the wide step: the results rail is --lux-rail-right-w-wide (600 px) from 1700 px up, not 560 px from
+     1600 px. The old 584 px was therefore wrong in both directions — 120 px of air between 1600 and 1700 px,
+     and a 16 px OVERLAP of the results rail above 1700 px. Both numbers now come from the tokens, so the
+     next rail-width change moves this panel with it. MapView and App.svelte already sit on 1700 px. */
+  @media (min-width: 1024px) { .cs { right: var(--lux-dock-right-clear); } }
+  @media (min-width: 1700px) { .cs { right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)); } }
 
   .cs__head {
     display: flex; align-items: center; justify-content: space-between; gap: var(--lux-space-3);

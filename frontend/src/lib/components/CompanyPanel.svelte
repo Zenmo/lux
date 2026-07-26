@@ -9,21 +9,52 @@
   // REGISTRY-DRIVEN, and honest. The server returns ALL 43 controls of the AnyLogic screen. A control the
   // engine can serve is rendered live; one it cannot is rendered DISABLED WITH ITS REASON, never hidden. That
   // is a deliberate deviation from the original (which just shows every control as if it worked): a gap you can
-  // read on screen is a gap someone can close. No control id appears in this markup — flipping `served` on the
-  // server is the whole change.
-  import Panel from './Panel.svelte'
+  // read on screen is a gap someone can close.
+  //
+  // ── Z4, 26 Jul: PUT IN THE ORIGINAL'S ORDER (plan "Svelte UI in the AnyLogic order", zone Z4) ──────────────
+  // The original's bedrijvenportaal is a SCREEN, not a side panel: `C:\dev\lux2\screenshots-anylogic\
+  // chrome_Elv7YV692v.png` (the portal as it opens) and `...\chrome_uKhijmnJBX.png` (Financieel open). Read off
+  // those two pictures, the layout is:
+  //
+  //   ┌ capaciteit-tabel ┬ bedrijfsnaam + adres ┬ klok ┬ Terug naar hoofdscherm ┐
+  //   ├──────────────────┴──────────────────────┴──────┴────────────────────────┤
+  //   │ scenario radios │  resultatenpaneel A          │  resultatenpaneel B     │
+  //   │ WARMTE          │  (Energie/Financieel/        │  (zelfde tabset —       │
+  //   │ ELEKTRICITEIT   │   Duurzaamheid + sub-pillen) │   de vergelijking)      │
+  //   │ TRANSPORT       │                              │                         │
+  //   └─────────────────┴──────────────────────────────┴─────────────────────────┘
+  //
+  // WHAT CHANGED HERE, and nothing else: the ORDER and the SHELL. Every data binding, every POST, every
+  // control id and every data-testid is the one that was here before. What moved:
+  //   1. the panel became the portal SCREEN (a fixed layer under the app header, on the original's petrol
+  //      canvas) instead of a stack of cards in the 440 px right rail — the two side-by-side result panels
+  //      do not exist at 440 px, and they are the point of this screen;
+  //   2. the three capacity numbers became the original's Aansluitings-capaciteit TABLE (type / status / kW);
+  //   3. the sliders are ordered by the ORIGINAL's stacks — Warmte, then Elektriciteit, then Transport with
+  //      its Auto's / Busjes / Trucks blocks — instead of by the server's group order. The server's groups
+  //      are still the source of every control; only the reading order is the original's (see STACKS).
+  //   4. the results got the original's Energie / Financieel / Duurzaamheid tab set with its sub-pills.
+  // Anything the server serves that this order does not name still renders, under "Overige bedieningen" —
+  // an unnamed control must never silently disappear.
+  //
+  // THE CLOCK of the original's header is deliberately NOT rebuilt here: this app has one clock, in the top
+  // strip (Z6, TopStrip.svelte), and the portal opens BELOW it, so it stays on screen. One clock, not two.
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
   import Skeleton from './Skeleton.svelte'
   import Slider from './Slider.svelte'
   import Checkbox from './Checkbox.svelte'
+  import NotBuiltYet from './NotBuiltYet.svelte'
+  import CompanyResultTabs from './CompanyResultTabs.svelte'
   import { getCompany, postCompany, getScope } from '../api.js'
-  import { t, tf } from '../i18n/labels'
+  import { t, tf, type LabelKey } from '../i18n/labels'
   import { rovingTabs } from '../tablist.js'
-  import { weekOption, sankeyOption, netLoadOption,
-    type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData } from '../charts.js'
-  import { fmtMWh, fmt1 } from '../format.js'
+  import { weekOption, sankeyOption, netLoadOption, connectionCostsOption, totalCostsOption,
+    energyCostsOption, energyCostsTotals, capexOpexKpis, EC_NAME, ASSET_NAME,
+    type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData, type CostsData } from '../charts.js'
+  import { fmtMWh, fmt1, fmtEur } from '../format.js'
   import { allControls, type CompanyDoc, type CompanyControl } from '../company'
+  import type { ResultsMode } from '../results'
 
   let { dataset, gcId, payload, busy = false, onback, onpick, onresults }: {
     dataset: string
@@ -48,6 +79,8 @@
     id: string; active?: boolean; type?: string | null
     kpis?: GcKpis | null; sankey?: SankeyData | null
     summerWeek?: WeekSlice | null; winterWeek?: WeekSlice | null; netLoad?: NetLoadData | null
+    /** L5.3 — the per-GC cost block (energy + capexOpex + connection + total). Feeds the Financieel tab. */
+    costs?: CostsData | null
   }
 
   let doc = $state<CompanyDoc | null>(null)
@@ -69,9 +102,12 @@
   // that is served but has no affordance on screen is the worst of both worlds — it reads as working and does
   // nothing — so anything the server marks served is rendered here or drawn as its own affordance below.
   const INPUT_KINDS = new Set(['slider', 'checkbox', 'radio'])
-  const inputGroups = $derived((doc?.groups ?? [])
-    .map((g) => ({ ...g, controls: g.controls.filter((c) => c.served && INPUT_KINDS.has(c.kind)) }))
-    .filter((g) => g.controls.length > 0))
+  const liveInputs = $derived<readonly CompanyControl[]>(live.filter((c) => INPUT_KINDS.has(c.kind)))
+  const byId = $derived.by(() => {
+    const m = new Map<string, CompanyControl>()
+    for (const c of liveInputs) m.set(c.id, c)
+    return m
+  })
 
   /** One control by its source id — used only by the screen's own affordances (buttons, the dialog). */
   function ctl(id: string): CompanyControl | undefined {
@@ -83,6 +119,60 @@
   const tripOpenCtls = $derived(allControls(doc)
     .filter((c) => c.id.startsWith('button_openVehicleTripsConfigurationMenu_') && c.served))
   const tripResetCtl = $derived(ctl('button_configureVehicleTrips_reset'))
+
+  // ── The ORIGINAL's left-rail order ─────────────────────────────────────────────────────────────────────────
+  // Read straight off chrome_Elv7YV692v.png: WARMTE (besparing, then the five heating options), ELEKTRICITEIT
+  // (besparing, the two contract capacities, batterij, PV, curtailment) and TRANSPORT (besparing, slim laden,
+  // then Auto's / Busjes / Trucks, each with Elektrisch / Waterstof / Fossiele brandstof and its own
+  // "Configureer rijtijden" button). Note what this fixes: the original's ELEKTRICITEIT stack mixes two SERVER
+  // groups (`electricity` and `grid`), which is exactly why the order has to be written out by control id
+  // rather than taken from the groups. Ids that are not in this table still render (see restControls).
+  interface VehicleBlock { readonly label: string; readonly type: string; readonly ids: readonly string[] }
+  interface RailStack {
+    readonly id: string
+    readonly label: string
+    readonly icon: 'flame' | 'bolt' | 'car'
+    readonly ids: readonly string[]
+    readonly vehicles?: readonly VehicleBlock[]
+  }
+  const STACKS: readonly RailStack[] = [
+    { id: 'warmte', label: 'Warmte', icon: 'flame',
+      ids: ['sl_heatDemandCompanyReduction', 'rb_heatingTypePrivateUI'] },
+    { id: 'elektriciteit', label: 'Elektriciteit', icon: 'bolt',
+      ids: ['sl_electricityDemandCompanyReduction', 'sl_GCCapacityCompany', 'sl_GCCapacityCompany_Feedin',
+        'sl_batteryCompany', 'sl_rooftopPVCompany', 'cb_curtailmentCompany'] },
+    { id: 'transport', label: 'Transport', icon: 'car',
+      ids: ['sl_mobilityDemandCompanyReduction', 'cb_smartChargingCompany'],
+      vehicles: [
+        { label: "Auto's", type: 'CAR',
+          ids: ['sl_electricCarsCompany', 'sl_hydrogenCarsCompany', 'sl_petroleumFuelCarsCompany'] },
+        { label: 'Busjes', type: 'VAN',
+          ids: ['sl_electricVansCompany', 'sl_hydrogenVansCompany', 'sl_petroleumFuelVansCompany'] },
+        { label: 'Trucks', type: 'TRUCK',
+          ids: ['sl_electricTrucksCompany', 'sl_hydrogenTrucksCompany', 'sl_petroleumFuelTrucksCompany'] },
+      ] },
+  ]
+  const SCENARIO_ID = 'rb_scenariosPrivateUI'
+  const RAIL_IDS = new Set<string>([SCENARIO_ID, ...STACKS.flatMap((s) =>
+    [...s.ids, ...(s.vehicles ?? []).flatMap((v) => v.ids)])])
+
+  /** The served controls of one id list, in the list's order; ids the server did not send are skipped. */
+  function pick(ids: readonly string[]): CompanyControl[] {
+    const out: CompanyControl[] = []
+    for (const id of ids) { const c = byId.get(id); if (c) out.push(c) }
+    return out
+  }
+  const scenarioCtl = $derived(byId.get(SCENARIO_ID))
+  /** Everything the order above does not name — rendered at the bottom so nothing can silently vanish. */
+  const restControls = $derived(liveInputs.filter((c) => !RAIL_IDS.has(c.id)))
+  /** "Auto's — Elektrisch" inside a block already titled "Auto's" reads as just "Elektrisch". */
+  function shortLabel(label: string): string {
+    const i = label.indexOf('\u2014')
+    return i >= 0 ? label.slice(i + 1).trim() : label
+  }
+  const capStatus = (v: number | null | undefined): string =>
+    (typeof v === 'number' && Number.isFinite(v) ? 'Bekend' : 'Onbekend')
+  const hasOwnName = $derived(doc != null && doc.owner != null && doc.owner !== gcId)
 
   function syncValues(d: CompanyDoc | null) {
     const v: Record<string, number> = {}
@@ -250,189 +340,311 @@
   const hasFlows = $derived<boolean>(
     !!detail?.sankey && Object.values(detail.sankey).some((v) => typeof v === 'number' && v > 0.001))
   const working = $derived(busy || posting)
+
+  // ── The result panels' tab set — the original's Energie / Financieel / Duurzaamheid with its sub-pills ────
+  // The three MODES come from the shared registry (lib/results.ts) via CompanyResultTabs; the sub-pill lists
+  // are the PORTAL's own (chrome_Elv7YV692v.png for Energie, chrome_uKhijmnJBX.png for Financieel), which is
+  // why they are named here and not taken from the area screen's six chart slots.
+  const SUBS: Readonly<Record<ResultsMode, readonly { id: string; labelKey: LabelKey }[]>> = {
+    energy: [
+      { id: 'profielen', labelKey: 'results.chart.profielen' },
+      { id: 'totalen', labelKey: 'results.chart.aansluitingen' },
+      { id: 'netbelasting', labelKey: 'results.chart.netbelasting' },
+      { id: 'stromen', labelKey: 'results.chart.sankey' },
+    ],
+    economic: [
+      { id: 'energiekosten', labelKey: 'results.chart.energyCosts' },
+      { id: 'aansluiting', labelKey: 'results.chart.connectionCosts' },
+      { id: 'capex', labelKey: 'results.chart.capexOpex' },
+      { id: 'totaal', labelKey: 'results.chart.totalCosts' },
+    ],
+    sustainability: [
+      { id: 'co2', labelKey: 'results.chart.co2' },
+    ],
+  }
+  let mode = $state<ResultsMode>('energy')
+  let sub = $state<string>('profielen')
+  function pickMode(m: ResultsMode) { mode = m; sub = SUBS[m][0].id }
+  /** What the (not yet built) compare panel shows on its inert tab set — the mode the original opens on. */
+  const COMPARE_MODE: ResultsMode = 'energy'
+  const COMPARE_SUB = 'profielen'
+
+  // Financieel — all four sub-pills read the SAME per-GC cost block the map-click panel reads (/scope.costs),
+  // with the same chart builders. No second cost implementation, and no invented numbers: without tariffs in
+  // the dataset the block says so instead of drawing zeros.
+  const costs = $derived<CostsData | null>(detail?.costs ?? null)
+  const tariffs = $derived(costs?.tariffsAvailable === true)
+  const ecCarriers = $derived((costs?.energy?.carriers ?? [])
+    .map((c) => c.carrier ?? '').filter((c): c is string => !!c))
+  let ecPick = $state<string>('ELECTRICITY')   // the original opens on Elektriciteit
+  const ecSel = $derived(ecPick === 'Totaal' || ecCarriers.includes(ecPick) ? ecPick : 'Totaal')
+  const ecTotals = $derived(energyCostsTotals(costs?.energy, ecSel))
+  const assets = $derived((costs?.capexOpex?.assets ?? []).filter((a) => (a.count ?? 0) > 0))
+  let assetPick = $state<string>('Totaal')     // the original opens on "Geselecteerde asset: Totaal"
+  const assetSel = $derived(assetPick === 'Totaal' || assets.some((a) => a.asset === assetPick) ? assetPick : 'Totaal')
+  const capex = $derived(capexOpexKpis(costs?.capexOpex, assetSel))
+  /** The monthly connection-cost bars only mean something over a full simulated year (same guard as ScopePanel). */
+  const fullYear = $derived.by(() => {
+    const tp = (payload as { timeParameters?: { steps?: number; timeStep_h?: number } } | null)?.timeParameters
+    return (tp?.steps ?? 0) * (tp?.timeStep_h ?? 0) >= 8760
+  })
+
+  // Option B (Auke, 26 Jul): what the original has and this app does not gets an EMPTY panel in the right
+  // place in the click chain, with the sentence "Nog niet gebouwd — hier komt …". Three of them live on this
+  // screen: the heatmap behind "Bekijk heatmap", the CAPEX/OPEX asset dialog behind its configure button, and
+  // the whole second (compare) result panel.
+  let heatmapOpen = $state(false)
+  let capexConfigOpen = $state(false)
 </script>
 
-<div class="flex h-full flex-col gap-3" data-testid="company-panel">
-  <!-- Kop: terug + wie dit is. De aansluitings-id staat er altijd bij: dat is wat de kaart en /scope delen. -->
-  <div class="lux-panel px-4 py-3">
-    <button type="button" onclick={onback}
-            class="lux-btn lux-btn--sm lux-btn--ghost -ml-1 inline-flex items-center gap-1.5">
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-      {t('company.back')}
-    </button>
-    <div class="mt-2 flex flex-wrap items-baseline justify-between gap-2">
-      <div class="min-w-0">
-        <div class="text-xs text-faint">{t('company.title')}</div>
-        <!-- t_companyName = p_companyName = GC.p_ownerID (UI_company:1338). Voor de BAG-afgeleide bedrijven IS
-             die eigenaar-id gelijk aan de aansluitings-id; die twee keer tonen is ruis, dus dan staat het adres
-             boven. De twaalf enquête-bedrijven hebben wel een echte naam ("Demo bedrijf A") en tonen die. -->
-        <h2 class="lux-panel-title break-all" data-testid="company-owner">
-          {doc?.owner && doc.owner !== gcId ? doc.owner : (doc?.address ?? gcId)}
-        </h2>
-        <p class="mt-0.5 break-all text-xs text-muted" data-testid="company-address">
-          {doc?.address ?? '—'} <span class="text-faint">· {gcId}</span>
-        </p>
-      </div>
-      {#if working}<span class="text-xs text-accent">{t('company.recomputing')}</span>{/if}
+{#snippet controlRow(c: CompanyControl, label: string)}
+  {#if c.kind === 'slider'}
+    <div>
+      <Slider def={{ id: c.id, label, unit: c.unit ?? '', min: c.min ?? 0, max: c.max ?? 1, step: c.step ?? 1 }}
+              value={values[c.id] ?? c.value ?? 0}
+              oninput={onControlInput} />
+      {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
     </div>
-  </div>
-
-  {#if loading}
-    <section class="lux-panel p-4">
-      <Skeleton h="1.1rem" w="45%" />
-      <div class="mt-4 space-y-4">
-        {#each Array(5) as _, i (i)}<div class="space-y-2"><Skeleton h="0.7rem" w="45%" /><Skeleton h="0.5rem" w="100%" rounded="rounded-full" /></div>{/each}
-      </div>
-    </section>
-  {:else if err}
-    <section class="lux-panel p-4">
-      <p class="text-sm text-danger-fg">{err}</p>
-      <p class="mt-1 text-xs text-muted">Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent.</p>
-    </section>
-  {:else if doc && doc.type !== 'GCUtility'}
-    <section class="lux-panel p-4"><p class="text-sm text-text">{t('company.notACompany')}</p></section>
-  {:else if doc}
-    <!-- cb_selectGC: de andere aansluitingen van dezelfde eigenaar, in de volgorde en schrijfwijze van de bron.
-         ALTIJD getoond, ook met één optie: gemeten op 2026-07-25 heeft in het bedrijventerrein ELKE van de 221
-         bedrijfsaansluitingen precies één aansluiting per eigenaar, dus deze keuzelijst is wél bedraad maar
-         wordt door deze dataset nooit verder gevuld. Verbergen zou dat gat onzichtbaar maken. -->
-    <Panel title={t('company.selectConnection')}>
-      <select class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text"
-              data-testid="company-gc-select"
-              aria-label={t('company.selectConnection')}
-              value={gcId}
-              onchange={(e) => onpick?.((e.currentTarget as HTMLSelectElement).value)}>
-        {#each doc.ownedConnections as o (o.id)}
-          <option value={o.id}>{o.label}</option>
+  {:else if c.kind === 'radio'}
+    <!-- G5-B3: a LIVE radio. An option the engine cannot build is disabled INSIDE the live control,
+         with its reason spelled out underneath — the control works, that one choice does not. Never
+         colour alone: the refused option carries a lock glyph and the reason as text. -->
+    <div>
+      <div class="text-xs font-semibold text-text">{label}</div>
+      <div class="mt-1 flex flex-wrap gap-1" role="radiogroup" aria-label={label}
+           data-testid="company-radio" data-control={c.id}>
+        {#each c.options ?? [] as o, i (o)}
+          {@const off = (c.disabledOptions ?? []).includes(i)}
+          {@const on = (values[c.id] ?? c.value ?? 0) === i}
+          <button type="button" role="radio" aria-checked={on} disabled={off}
+                  data-testid="company-radio-option" data-index={i} data-disabled={off}
+                  class="lux-btn lux-btn--sm {on ? 'lux-btn--primary' : 'lux-btn--ghost'}"
+                  onclick={() => onControlInput(c.id, i)}>
+            {#if off}
+              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="mr-1 inline-block align-[-1px]"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            {/if}{o}
+          </button>
         {/each}
-      </select>
-      {#if doc.ownedConnections.length <= 1}
-        <p class="mt-1.5 text-xs leading-snug text-faint" data-testid="company-single-connection">
-          Deze eigenaar heeft één bedrijfsaansluiting in deze dataset.
+      </div>
+      {#if c.optionReason}
+        <p class="mt-1 text-xs leading-snug text-muted" data-testid="company-option-reason">{c.optionReason}</p>
+      {/if}
+      {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
+    </div>
+  {:else}
+    <div>
+      <Checkbox def={{ id: c.id, label }}
+                value={values[c.id] ?? c.value ?? 0}
+                oninput={onControlInput} />
+      {#if c.boundsSource}
+        <p class="mt-0.5 text-xs text-faint">bereik: {c.boundsSource}</p>
+      {/if}
+      {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet stackIcon(kind: 'flame' | 'bolt' | 'car')}
+  <span class="stack__icon" aria-hidden="true">
+    {#if kind === 'flame'}
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2c1 4-3 5-3 9a3 3 0 0 0 6 0c0-1-.5-2-.5-2 2 1 3.5 3 3.5 5a6 6 0 0 1-12 0c0-5 6-6 6-12z"/></svg>
+    {:else if kind === 'bolt'}
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
+    {:else}
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 16v2M19 16v2M3 13l2-5a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 5v3H3z"/><circle cx="7.5" cy="13.5" r="1"/><circle cx="16.5" cy="13.5" r="1"/></svg>
+    {/if}
+  </span>
+{/snippet}
+
+<div class="portal" data-testid="company-panel">
+  <!-- ── De kop van het origineel: capaciteitstabel · bedrijfsnaam+adres · Terug naar hoofdscherm ──────────── -->
+  <header class="portal__top">
+    <section class="lux-panel cap" aria-label="Aansluitings capaciteit">
+      <table class="cap__table">
+        <thead>
+          <tr><th scope="col">Aansluitings capaciteit type</th><th scope="col">Status</th><th scope="col">Capaciteit</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">{t('company.capacity.physical')}</th>
+            <td>{capStatus(doc?.physicalCapacity_kW)}</td>
+            <td class="cap__num">{fmt1(doc?.physicalCapacity_kW)} kW</td>
+          </tr>
+          <tr>
+            <th scope="row">{t('company.capacity.delivery')}</th>
+            <td>{capStatus(doc?.contractedDelivery_kW)}</td>
+            <td class="cap__num">{fmt1(doc?.contractedDelivery_kW)} kW</td>
+          </tr>
+          <tr>
+            <th scope="row">{t('company.capacity.feedin')}</th>
+            <td>{capStatus(doc?.contractedFeedin_kW)}</td>
+            <td class="cap__num">{fmt1(doc?.contractedFeedin_kW)} kW</td>
+          </tr>
+        </tbody>
+      </table>
+      {#if doc}
+        <p class="cap__coverage" data-testid="company-coverage">
+          {tf('company.coverage', { live: doc.coverage.live, total: doc.coverage.total, blocked: doc.coverage.blocked })}
         </p>
       {/if}
-    </Panel>
+    </section>
 
-    <!-- gr_TableConnectionCapacity: de drie capaciteiten naast elkaar, verbatim koppen. -->
-    <Panel title="Aansluiting">
-      <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3">
-        <KpiCard label={t('company.capacity.physical')} value={fmt1(doc.physicalCapacity_kW)} unit="kW" />
-        <KpiCard label={t('company.capacity.delivery')} value={fmt1(doc.contractedDelivery_kW)} unit="kW" />
-        <KpiCard label={t('company.capacity.feedin')} value={fmt1(doc.contractedFeedin_kW)} unit="kW" />
-      </div>
-      <p class="mt-3 text-xs text-faint" data-testid="company-coverage">
-        {tf('company.coverage', { live: doc.coverage.live, total: doc.coverage.total, blocked: doc.coverage.blocked })}
+    <section class="lux-panel who">
+      <p class="who__kicker">{t('company.title')}</p>
+      <!-- t_companyName = p_companyName = GC.p_ownerID (UI_company:1338). Voor de BAG-afgeleide bedrijven IS
+           die eigenaar-id gelijk aan de aansluitings-id; die twee keer tonen is ruis, dus dan staat het adres
+           boven. De twaalf enquête-bedrijven hebben wel een echte naam ("Demo bedrijf A") en tonen die. -->
+      <h2 class="who__name" class:who__name--plain={!hasOwnName} data-testid="company-owner">
+        {hasOwnName ? doc?.owner : (doc?.address ?? gcId)}
+      </h2>
+      <p class="who__addr" data-testid="company-address">
+        {doc?.address ?? '—'} <span class="text-faint">· {gcId}</span>
       </p>
-      {#if rejected}
-        <!-- G5-B3: button_errorOK. The server has always served this control; the banner had no OK button, so
-             the one live control behind it had no affordance and the banner only cleared on the next write. -->
-        <div class="mt-2 flex items-start justify-between gap-2 rounded-md border border-border px-2 py-1.5"
-             role="alert" data-testid="company-rejected">
-          <p class="text-xs text-danger-fg">{t('company.rejected')} — {rejected}</p>
-          {#if okCtl?.served}
-            <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost shrink-0"
-                    data-testid="company-error-ok" onclick={() => (rejected = null)}>{okCtl.label}</button>
-          {/if}
-        </div>
+    </section>
+
+    <div class="portal__back">
+      {#if working}<span class="text-xs font-semibold text-accent">{t('company.recomputing')}</span>{/if}
+      <button type="button" onclick={onback} class="lux-btn lux-btn--secondary" data-testid="company-back">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        {t('company.back')}
+      </button>
+    </div>
+  </header>
+
+  {#if rejected}
+    <!-- G5-B3: button_errorOK. The server has always served this control; the banner had no OK button, so
+         the one live control behind it had no affordance and the banner only cleared on the next write. -->
+    <div class="lux-panel flex items-start justify-between gap-2 px-3 py-2" role="alert" data-testid="company-rejected">
+      <p class="text-xs text-danger-fg">{t('company.rejected')} — {rejected}</p>
+      {#if okCtl?.served}
+        <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost shrink-0"
+                data-testid="company-error-ok" onclick={() => (rejected = null)}>{okCtl.label}</button>
       {/if}
+    </div>
+  {/if}
 
-      <!-- G5-B3: the two run affordances. Both were served:true on the server with nothing on screen to press —
-           a false-wired control reads as working and does nothing, which is worse than an honest blocked one. -->
-      <div class="mt-3 flex flex-wrap items-center gap-2">
-        {#if simulateCtl?.served}
-          <button type="button" class="lux-btn lux-btn--sm" data-testid="company-simulate"
-                  disabled={working} onclick={simulateYear}>{simulateCtl.label}</button>
-        {/if}
-        {#if pausedCtl?.served}
-          <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-toggle-active"
-                  disabled={working} aria-pressed={doc?.active ?? false}
-                  onclick={() => onControlInput('gr_GCisPausedScreenText', doc?.active ? 0 : 1)}>
-            {pausedCtl.label}
-          </button>
-          <span class="text-xs text-faint" data-testid="company-active-state"
-            >{doc?.active ? 'aansluiting is actief' : 'aansluiting staat op pauze'}</span>
-        {/if}
+  <!-- ── Het scherm zelf: links de schuifstapels, rechts de twee resultatenpanelen ─────────────────────────── -->
+  <div class="portal__body">
+    {#if loading}
+      <aside class="portal__rail lux-panel lux-scroll">
+        <Skeleton h="1.1rem" w="45%" />
+        <div class="mt-4 space-y-4">
+          {#each Array(6) as _, i (i)}<div class="space-y-2"><Skeleton h="0.7rem" w="45%" /><Skeleton h="0.5rem" w="100%" rounded="rounded-full" /></div>{/each}
+        </div>
+      </aside>
+      <div class="portal__results">
+        <div class="portal__col lux-panel p-4"><Skeleton h="11rem" w="100%" /></div>
+        <div class="portal__col lux-panel p-4"><Skeleton h="11rem" w="100%" /></div>
       </div>
-    </Panel>
-
-    <!-- De werkende knoppen, per groep zoals het scherm ze groepeert. Volledig data-gedreven. -->
-    {#each inputGroups as g (g.id)}
-      <Panel title={g.label}>
-        <div class="space-y-4" class:opacity-60={working}>
-          {#each g.controls as c (c.id)}
-            {#if c.kind === 'slider'}
-              <div>
-                <Slider def={{ id: c.id, label: c.label, unit: c.unit ?? '', min: c.min ?? 0, max: c.max ?? 1, step: c.step ?? 1 }}
-                        value={values[c.id] ?? c.value ?? 0}
-                        oninput={onControlInput} />
-                {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
-              </div>
-            {:else if c.kind === 'radio'}
-              <!-- G5-B3: a LIVE radio. An option the engine cannot build is disabled INSIDE the live control,
-                   with its reason spelled out underneath — the control works, that one choice does not. Never
-                   colour alone: the refused option carries a lock glyph and the reason as text. -->
-              <div>
-                <div class="text-xs font-semibold text-text">{c.label}</div>
-                <div class="mt-1 flex flex-wrap gap-1" role="radiogroup" aria-label={c.label}
-                     data-testid="company-radio" data-control={c.id}>
-                  {#each c.options ?? [] as o, i (o)}
-                    {@const off = (c.disabledOptions ?? []).includes(i)}
-                    {@const on = (values[c.id] ?? c.value ?? 0) === i}
-                    <button type="button" role="radio" aria-checked={on} disabled={off}
-                            data-testid="company-radio-option" data-index={i} data-disabled={off}
-                            class="lux-btn lux-btn--sm {on ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                            onclick={() => onControlInput(c.id, i)}>
-                      {#if off}
-                        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="mr-1 inline-block align-[-1px]"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                      {/if}{o}
-                    </button>
-                  {/each}
-                </div>
-                {#if c.optionReason}
-                  <p class="mt-1 text-xs leading-snug text-muted" data-testid="company-option-reason">{c.optionReason}</p>
-                {/if}
-                {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
-              </div>
-            {:else}
-              <div>
-                <Checkbox def={{ id: c.id, label: c.label }}
-                          value={values[c.id] ?? c.value ?? 0}
-                          oninput={onControlInput} />
-                {#if c.boundsSource}
-                  <p class="mt-0.5 text-xs text-faint">bereik: {c.boundsSource}</p>
-                {/if}
-                {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
-              </div>
+    {:else if err}
+      <section class="portal__wide lux-panel p-4">
+        <p class="text-sm text-danger-fg">{err}</p>
+        <p class="mt-1 text-xs text-muted">Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent.</p>
+      </section>
+    {:else if doc && doc.type !== 'GCUtility'}
+      <section class="portal__wide lux-panel p-4"><p class="text-sm text-text">{t('company.notACompany')}</p></section>
+    {:else if doc}
+      <!-- ── LINKS: scenario, de aansluitingskeuze, en de drie schuifstapels in de volgorde van het origineel ── -->
+      <aside class="portal__rail lux-scroll">
+        {#if scenarioCtl}
+          <section class="lux-panel stack" data-testid="company-scenario">
+            <h3 class="stack__title stack__title--plain">Selecteer een scenario</h3>
+            {@render controlRow(scenarioCtl, scenarioCtl.label)}
+            {#if scenarioCtl.scenarioTracked === false}
+              <p class="mt-1 text-xs text-faint">Deze aansluiting staat op Custom omdat het projectbestand er geen scenario-record voor heeft.</p>
             {/if}
-          {/each}
-        </div>
-      </Panel>
-    {/each}
+          </section>
+        {/if}
 
-    <!-- G5-B5: de rijtijden-configurator. Drie openknoppen (auto's / busjes / trucks) en, als er een open staat,
-         het 7x24-weekrooster met de weekafstand. Het rooster IS het besturingselement: elk vakje is een uur. -->
-    {#if tripOpenCtls.length}
-      <Panel title="Rijtijden configureren">
-        <div class="flex flex-wrap gap-2">
-          {#each tripOpenCtls as c (c.id)}
-            <button type="button" class="lux-btn lux-btn--sm {tripOpen === c.vehicleType ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                    data-testid="company-trip-open" data-vehicle={c.vehicleType}
-                    disabled={(c.vehicleCount ?? 0) === 0}
-                    title={(c.vehicleCount ?? 0) === 0 ? 'Deze aansluiting heeft geen voertuigen van dit type' : c.label}
-                    onclick={() => openTrips(c)}>
-              {c.label} ({c.vehicleCount ?? 0}){#if c.stored} ·{/if}
-            </button>
-          {/each}
-          {#if tripResetCtl?.served && tripResetCtl.value}
-            <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-trip-reset"
-                    disabled={working} onclick={resetTrips}>{tripResetCtl.label}</button>
+        <!-- cb_selectGC: de andere aansluitingen van dezelfde eigenaar, in de volgorde en schrijfwijze van de
+             bron. ALTIJD getoond, ook met één optie: gemeten op 2026-07-25 heeft in het bedrijventerrein ELKE
+             van de 221 bedrijfsaansluitingen precies één aansluiting per eigenaar, dus deze keuzelijst is wél
+             bedraad maar wordt door deze dataset nooit verder gevuld. Verbergen zou dat gat onzichtbaar maken. -->
+        <section class="lux-panel stack">
+          <label class="stack__title stack__title--plain" for="company-gc-select">{t('company.selectConnection')}</label>
+          <select id="company-gc-select"
+                  class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text"
+                  data-testid="company-gc-select"
+                  value={gcId}
+                  onchange={(e) => onpick?.((e.currentTarget as HTMLSelectElement).value)}>
+            {#each doc.ownedConnections as o (o.id)}
+              <option value={o.id}>{o.label}</option>
+            {/each}
+          </select>
+          {#if doc.ownedConnections.length <= 1}
+            <p class="mt-1.5 text-xs leading-snug text-faint" data-testid="company-single-connection">
+              Deze eigenaar heeft één bedrijfsaansluiting in deze dataset.
+            </p>
           {/if}
-        </div>
+          <!-- G5-B3: de twee draai-knoppen. Beide waren served:true zonder iets op het scherm om in te
+               drukken — een schijnbaar bedrade knop die niets doet is erger dan een eerlijk uitgezette. -->
+          <div class="mt-3 flex flex-wrap items-center gap-2">
+            {#if simulateCtl?.served}
+              <button type="button" class="lux-btn lux-btn--sm lux-btn--primary" data-testid="company-simulate"
+                      disabled={working} onclick={simulateYear}>{simulateCtl.label}</button>
+            {/if}
+            {#if pausedCtl?.served}
+              <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-toggle-active"
+                      disabled={working} aria-pressed={doc?.active ?? false}
+                      onclick={() => onControlInput('gr_GCisPausedScreenText', doc?.active ? 0 : 1)}>
+                {pausedCtl.label}
+              </button>
+              <span class="text-xs text-faint" data-testid="company-active-state"
+                >{doc?.active ? 'aansluiting is actief' : 'aansluiting staat op pauze'}</span>
+            {/if}
+          </div>
+        </section>
 
+        <!-- WARMTE → ELEKTRICITEIT → TRANSPORT, de volgorde van het origineel. Elke kop draagt een icoon én
+             het woord — nooit kleur alleen. -->
+        {#each STACKS as st (st.id)}
+          {@const rows = pick(st.ids)}
+          {#if rows.length || (st.vehicles ?? []).some((v) => pick(v.ids).length)}
+            <section class="lux-panel stack" data-testid="company-stack" data-stack={st.id}>
+              <h3 class="stack__title">{@render stackIcon(st.icon)}{st.label}</h3>
+              <div class="space-y-4" class:opacity-60={working}>
+                {#each rows as c (c.id)}
+                  {@render controlRow(c, c.label)}
+                {/each}
+              </div>
+
+              {#each st.vehicles ?? [] as v (v.type)}
+                {@const vrows = pick(v.ids)}
+                {@const openCtl = tripOpenCtls.find((c) => c.vehicleType === v.type)}
+                {#if vrows.length}
+                  <div class="veh" data-testid="company-vehicle-block" data-vehicle={v.type}>
+                    <div class="veh__head">
+                      <h4 class="veh__title">{v.label}</h4>
+                      {#if openCtl}
+                        <button type="button"
+                                class="lux-btn lux-btn--sm {tripOpen === v.type ? 'lux-btn--primary' : 'lux-btn--secondary'}"
+                                data-testid="company-trip-open" data-vehicle={v.type}
+                                disabled={(openCtl.vehicleCount ?? 0) === 0}
+                                title={(openCtl.vehicleCount ?? 0) === 0 ? 'Deze aansluiting heeft geen voertuigen van dit type' : openCtl.label}
+                                onclick={() => openTrips(openCtl)}>
+                          Configureer rijtijden ({openCtl.vehicleCount ?? 0}){#if openCtl.stored} ·{/if}
+                        </button>
+                      {/if}
+                    </div>
+                    <div class="mt-2 space-y-3" class:opacity-60={working}>
+                      {#each vrows as c (c.id)}
+                        {@render controlRow(c, shortLabel(c.label))}
+                      {/each}
+                    </div>
+                  </div>
+                {/if}
+              {/each}
+            </section>
+          {/if}
+        {/each}
+
+        <!-- G5-B5: de rijtijden-configurator zelf. Het 7x24-weekrooster IS het besturingselement: elk vakje is
+             een uur. In het origineel klapt dit venster linksonder open — hier dus onder de Transport-stapel. -->
         {#if tripOpen}
-          <div class="mt-3" data-testid="company-trip-dialog" data-vehicle={tripOpen}>
-            <p class="text-xs text-muted">Wanneer zijn deze voertuigen onderweg? Klik de uren aan; de weekafstand
-              wordt gelijk over de aangeklikte uren verdeeld (dat is de rekenregel van de bron zelf).</p>
+          <section class="lux-panel stack" data-testid="company-trip-dialog" data-vehicle={tripOpen}>
+            <h3 class="stack__title stack__title--plain">Wanneer zijn deze voertuigen onderweg?</h3>
+            <p class="text-xs text-muted">Klik de uren aan; de weekafstand wordt gelijk over de aangeklikte uren
+              verdeeld (dat is de rekenregel van de bron zelf).</p>
             <label class="mt-2 flex items-center gap-2 text-xs text-text">
               <input type="checkbox" bind:checked={tripDaily} data-testid="company-trip-daily" />
               Verschil per dag
@@ -475,8 +687,12 @@
                 <input type="number" min="0" step="10" bind:value={tripKm} data-testid="company-trip-km"
                        class="ml-1 w-24 rounded-md border border-border bg-surface px-2 py-1 text-sm text-text" />
               </label>
-              <button type="button" class="lux-btn lux-btn--sm" data-testid="company-trip-confirm"
+              <button type="button" class="lux-btn lux-btn--sm lux-btn--primary" data-testid="company-trip-confirm"
                       disabled={working || tripKm <= 0} onclick={confirmTrips}>Voltooi</button>
+              {#if tripResetCtl?.served && tripResetCtl.value}
+                <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-trip-reset"
+                        disabled={working} onclick={resetTrips}>{tripResetCtl.label}</button>
+              {/if}
               <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-trip-cancel"
                       onclick={() => { tripOpen = null; tripMsg = null }}>Annuleren</button>
             </div>
@@ -484,116 +700,430 @@
               <p class="mt-1 text-xs text-muted">De bron weigert een weekafstand van 0 km — vul er een in.</p>
             {/if}
             {#if tripMsg}<p class="mt-1 text-xs text-text" data-testid="company-trip-msg">{tripMsg}</p>{/if}
-          </div>
+          </section>
         {/if}
-      </Panel>
-    {/if}
 
-    <!-- Blocked-honest: getoond, uitgezet, met de reden. Nooit kleur alleen — elke rij draagt het woord "uit",
-         een slot-icoon en de reden als tekst, dus hij leest ook zonder kleur. -->
-    <Panel title={t('company.blockedHeading')}>
-      <p class="mb-2 text-xs text-faint">
-        {tf('company.coverage', { live: doc.coverage.live, total: doc.coverage.total, blocked: doc.coverage.blocked })}
-      </p>
-      <ul class="space-y-2" data-testid="company-blocked-list">
-        {#each blocked as c (c.id)}
-          <li class="rounded-md border border-border px-2.5 py-2">
-            <!-- Elke geblokkeerde knop wordt in zijn EIGEN vorm getekend en uitgezet — een uitgezette schuif
-                 blijft herkenbaar een schuif. Nooit kleur alleen: slot-icoon + het woord "uit" + de reden. -->
-            <div class="flex items-start gap-2">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" class="mt-1 shrink-0 text-faint" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <div class="min-w-0 flex-1">
-                {#if c.kind === 'slider'}
-                  <Slider def={{ id: `blocked-${c.id}`, label: c.label, unit: c.unit ?? '', min: c.min ?? 0, max: c.max ?? 1, step: c.step ?? 1 }}
-                          value={c.value ?? c.min ?? 0} oninput={() => {}} disabled />
-                {:else if c.kind === 'checkbox'}
-                  <Checkbox def={{ id: `blocked-${c.id}`, label: c.label }} value={c.value ?? 0} oninput={() => {}} disabled />
-                {:else if c.kind === 'radio'}
-                  <div class="text-xs font-semibold text-text">{c.label}</div>
-                  <div class="mt-1 flex flex-wrap gap-1">
-                    {#each c.options ?? [] as o, i (o)}
-                      <button type="button" disabled aria-pressed={i === c.value}
-                              class="lux-btn lux-btn--sm {i === c.value ? 'lux-btn--primary' : 'lux-btn--ghost'}">{o}</button>
+        <!-- Alles wat de bovenstaande volgorde niet noemt (o.a. de dag-vinkjes van de rijtijden-bron) — zodat
+             een knop die de server wél serveert nooit stilletjes van het scherm verdwijnt. -->
+        {#if restControls.length}
+          <section class="lux-panel stack" data-testid="company-rest">
+            <h3 class="stack__title stack__title--plain">Overige bedieningen van dit scherm</h3>
+            <div class="space-y-3" class:opacity-60={working}>
+              {#each restControls as c (c.id)}
+                {@render controlRow(c, c.label)}
+              {/each}
+            </div>
+          </section>
+        {/if}
+
+        <!-- Blocked-honest: getoond, uitgezet, met de reden. Nooit kleur alleen — elke rij draagt het woord
+             "uit", een slot-icoon en de reden als tekst, dus hij leest ook zonder kleur. -->
+        <section class="lux-panel stack">
+          <h3 class="stack__title stack__title--plain">{t('company.blockedHeading')}</h3>
+          <p class="mb-2 text-xs text-faint">
+            {tf('company.coverage', { live: doc.coverage.live, total: doc.coverage.total, blocked: doc.coverage.blocked })}
+          </p>
+          <ul class="space-y-2" data-testid="company-blocked-list">
+            {#each blocked as c (c.id)}
+              <li class="rounded-md border border-border px-2.5 py-2">
+                <!-- Elke geblokkeerde knop wordt in zijn EIGEN vorm getekend en uitgezet — een uitgezette
+                     schuif blijft herkenbaar een schuif. Nooit kleur alleen: slot + het woord "uit" + reden. -->
+                <div class="flex items-start gap-2">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" class="mt-1 shrink-0 text-faint" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  <div class="min-w-0 flex-1">
+                    {#if c.kind === 'slider'}
+                      <Slider def={{ id: `blocked-${c.id}`, label: c.label, unit: c.unit ?? '', min: c.min ?? 0, max: c.max ?? 1, step: c.step ?? 1 }}
+                              value={c.value ?? c.min ?? 0} oninput={() => {}} disabled />
+                    {:else if c.kind === 'checkbox'}
+                      <Checkbox def={{ id: `blocked-${c.id}`, label: c.label }} value={c.value ?? 0} oninput={() => {}} disabled />
+                    {:else if c.kind === 'radio'}
+                      <div class="text-xs font-semibold text-text">{c.label}</div>
+                      <div class="mt-1 flex flex-wrap gap-1">
+                        {#each c.options ?? [] as o, i (o)}
+                          <button type="button" disabled aria-pressed={i === c.value}
+                                  class="lux-btn lux-btn--sm {i === c.value ? 'lux-btn--primary' : 'lux-btn--ghost'}">{o}</button>
+                        {/each}
+                      </div>
+                    {:else if c.kind === 'editbox'}
+                      <label class="text-xs font-semibold text-text" for={`blocked-${c.id}`}>{c.label}</label>
+                      <input id={`blocked-${c.id}`} type="text" disabled value="" placeholder={c.unit ?? ''}
+                             class="mt-1 w-full rounded-md border border-border bg-surface px-2 py-1 text-sm text-muted" />
+                    {:else}
+                      <button type="button" disabled class="lux-btn lux-btn--sm lux-btn--ghost">{c.label}</button>
+                    {/if}
+                    <div class="mt-1 text-xs font-semibold text-faint">uit</div>
+                    <p class="mt-0.5 text-xs leading-snug text-muted" data-testid="company-blocked-reason">{c.reason}</p>
+                    {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
+                  </div>
+                </div>
+              </li>
+            {/each}
+          </ul>
+          <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost mt-3"
+                  aria-pressed={showSources}
+                  onclick={() => (showSources = !showSources)}>{t('company.showSources')}</button>
+        </section>
+      </aside>
+
+      <!-- ── RECHTS: de twee resultatenpanelen naast elkaar (de vergelijking van het origineel) ─────────────── -->
+      <div class="portal__results">
+        <!-- Paneel A — de echte resultaten van DEZE aansluiting: dezelfde /scope-payload en dezelfde
+             grafiekbouwers als het kaartklik-detailpaneel, dus geen tweede grafiekimplementatie. -->
+        <section class="portal__col" data-testid="company-result-panel-a">
+          <CompanyResultTabs {mode} {sub} subs={SUBS[mode]} prefix="company-a" panelId="company-panel-a"
+                             onmode={pickMode} onsub={(s) => (sub = s)} />
+          <div id="company-panel-a" class="portal__body-card lux-scroll" role="tabpanel"
+               aria-labelledby={`company-a-sub-${sub}`} tabindex="0">
+            {#if detail && !detail.kpis}
+              <p class="text-sm text-text">{t('company.inactive')}</p>
+            {:else if !detail}
+              <Skeleton h="11rem" w="100%" />
+            {:else if mode === 'energy'}
+              {#if sub === 'profielen'}
+                <h3 class="res__title">Profielen</h3>
+                <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={working}>
+                  <div>
+                    <p class="mb-1 text-xs text-faint">Zomerweek — productie (—) vs. verbruik (- -).</p>
+                    <ChartPanel build={() => weekOption(detail?.summerWeek)} height={150} label={`zomer ${gcId}`} />
+                  </div>
+                  <div>
+                    <p class="mb-1 text-xs text-faint">Winterweek — productie (—) vs. verbruik (- -).</p>
+                    <ChartPanel build={() => weekOption(detail?.winterWeek)} height={150} label={`winter ${gcId}`} />
+                  </div>
+                </div>
+              {:else if sub === 'totalen'}
+                <h3 class="res__title">Totalen</h3>
+                <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={working} data-testid="company-kpis">
+                  <KpiCard label="Productie" value={fmtMWh(detail?.kpis?.produced_MWh)} unit="MWh" />
+                  <KpiCard label="Verbruik" value={fmtMWh(detail?.kpis?.consumed_MWh)} unit="MWh" />
+                  <KpiCard label="Import" value={fmtMWh(detail?.kpis?.import_MWh)} unit="MWh" />
+                  <KpiCard label="Export" value={fmtMWh(detail?.kpis?.export_MWh)} unit="MWh" />
+                  <KpiCard label="Piek afname" value={fmt1(detail?.kpis?.peakDelivery_kW)} unit="kW" />
+                  <KpiCard label="Piek teruglevering" value={fmt1(detail?.kpis?.peakFeedin_kW)} unit="kW" />
+                  <KpiCard label="Zelfverbruik" value={fmtMWh(detail?.kpis?.selfConsumed_MWh)} unit="MWh" context="eigen opwek direct verbruikt" />
+                  <KpiCard label="Afgeregeld" value={fmtMWh(detail?.kpis?.curtailed_MWh)} unit="MWh" context="opwek die niet weg kon" />
+                </div>
+              {:else if sub === 'netbelasting'}
+                <h3 class="res__title">Netbelasting</h3>
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-xs text-faint">Duurkromme van deze aansluiting, met de gecontracteerde capaciteit.</p>
+                  <div class="flex gap-1" role="tablist" aria-label="Periode" use:rovingTabs>
+                    {#each NET_MODES as m (m.id)}
+                      <button role="tab" id={`company-net-tab-${m.id}`} aria-selected={netMode === m.id} aria-controls="company-netload-panel"
+                              class="lux-btn lux-btn--sm {netMode === m.id ? 'lux-btn--primary' : 'lux-btn--ghost'}"
+                              onclick={() => (netMode = m.id)}>{m.label}</button>
                     {/each}
                   </div>
-                {:else if c.kind === 'editbox'}
-                  <label class="text-xs font-semibold text-text" for={`blocked-${c.id}`}>{c.label}</label>
-                  <input id={`blocked-${c.id}`} type="text" disabled value="" placeholder={c.unit ?? ''}
-                         class="mt-1 w-full rounded-md border border-border bg-surface px-2 py-1 text-sm text-muted" />
-                {:else}
-                  <button type="button" disabled class="lux-btn lux-btn--sm lux-btn--ghost">{c.label}</button>
+                </div>
+                <div id="company-netload-panel" role="tabpanel" aria-labelledby={`company-net-tab-${netMode}`} tabindex="0">
+                  <ChartPanel build={() => netLoadOption(detail?.netLoad ?? null, netMode)} height={200} label={`netbelasting ${gcId} ${netMode}`} />
+                </div>
+                <!-- Het origineel zet hier rechtsonder "Bekijk heatmap" (chrome_UEpn2RBwXJ.png). De heatmap
+                     bestaat in deze app nog niet — optie B: de knop staat op zijn plek in de klikketen en
+                     opent het lege vak met de zin erin. -->
+                <div class="mt-3 flex justify-end">
+                  <button type="button" class="lux-btn lux-btn--sm lux-btn--secondary"
+                          data-testid="company-heatmap-open" aria-expanded={heatmapOpen}
+                          onclick={() => (heatmapOpen = !heatmapOpen)}>Bekijk heatmap</button>
+                </div>
+                {#if heatmapOpen}
+                  <div class="mt-2"><NotBuiltYet name="de heatmap (12 maanden × 24 uur)" block /></div>
                 {/if}
-                <div class="mt-1 text-xs font-semibold text-faint">uit</div>
-                <p class="mt-0.5 text-xs leading-snug text-muted" data-testid="company-blocked-reason">{c.reason}</p>
-                {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
-              </div>
-            </div>
-          </li>
-        {/each}
-      </ul>
-      <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost mt-3"
-              aria-pressed={showSources}
-              onclick={() => (showSources = !showSources)}>{t('company.showSources')}</button>
-    </Panel>
-
-    <!-- De resultaten van DEZE aansluiting: dezelfde /scope-payload en dezelfde grafiekbouwers als het
-         kaartklik-detailpaneel, dus geen tweede grafiekimplementatie. -->
-    {#if detail && !detail.kpis}
-      <section class="lux-panel p-4"><p class="text-sm text-text">{t('company.inactive')}</p></section>
-    {:else if detail}
-      <Panel title={t('company.resultsHeading')}>
-        <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={working} data-testid="company-kpis">
-          <KpiCard label="Productie" value={fmtMWh(detail.kpis?.produced_MWh)} unit="MWh" />
-          <KpiCard label="Verbruik" value={fmtMWh(detail.kpis?.consumed_MWh)} unit="MWh" />
-          <KpiCard label="Import" value={fmtMWh(detail.kpis?.import_MWh)} unit="MWh" />
-          <KpiCard label="Export" value={fmtMWh(detail.kpis?.export_MWh)} unit="MWh" />
-          <KpiCard label="Piek afname" value={fmt1(detail.kpis?.peakDelivery_kW)} unit="kW" />
-          <KpiCard label="Piek teruglevering" value={fmt1(detail.kpis?.peakFeedin_kW)} unit="kW" />
-          <KpiCard label="Zelfverbruik" value={fmtMWh(detail.kpis?.selfConsumed_MWh)} unit="MWh" context="eigen opwek direct verbruikt" />
-          <KpiCard label="Afgeregeld" value={fmtMWh(detail.kpis?.curtailed_MWh)} unit="MWh" context="opwek die niet weg kon" />
-        </div>
-      </Panel>
-
-      <Panel title="Profielen (zomer- & winterweek)">
-        <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={working}>
-          <div>
-            <p class="mb-1 text-xs text-faint">Zomerweek — productie (—) vs. verbruik (- -).</p>
-            <ChartPanel build={() => weekOption(detail?.summerWeek)} height={150} label={`zomer ${gcId}`} />
+              {:else}
+                <h3 class="res__title">Energie stromen</h3>
+                {#if hasFlows}
+                  <p class="mb-2 text-xs text-faint">Jaarstromen van deze aansluiting (MWh): eigen opwek, import per drager, export.</p>
+                  <ChartPanel build={() => sankeyOption(detail?.sankey)} height={220} label={`sankey ${gcId}`} />
+                {:else}
+                  <p class="text-sm text-muted">Deze aansluiting heeft in dit scenario geen noemenswaardige stromen om te tekenen.</p>
+                {/if}
+              {/if}
+            {:else if mode === 'economic'}
+              {#if !tariffs}
+                <h3 class="res__title">Financieel</h3>
+                <p class="text-sm text-muted">Deze dataset levert geen tarieven mee, dus de kostengrafieken van
+                  deze aansluiting blijven leeg. (De engine markeert dat zelf: <code>tariffsAvailable</code>.)</p>
+              {:else if sub === 'energiekosten'}
+                <h3 class="res__title">Energiekosten</h3>
+                <label class="mb-2 flex flex-wrap items-center gap-2 text-xs text-text">
+                  Geselecteerde energiedrager:
+                  <select class="rounded-md border border-border bg-surface px-2 py-1 text-sm text-text"
+                          data-testid="company-ec-select" value={ecSel}
+                          onchange={(e) => (ecPick = (e.currentTarget as HTMLSelectElement).value)}>
+                    {#each ecCarriers as c (c)}<option value={c}>{EC_NAME[c] ?? c}</option>{/each}
+                    <option value="Totaal">Totaal</option>
+                  </select>
+                </label>
+                <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={working}>
+                  <KpiCard label="Importkosten" value={fmtEur(ecTotals.imp)} unit="/jaar" />
+                  <KpiCard label="Exportopbrengsten" value={fmtEur(ecTotals.exp)} unit="/jaar" />
+                  <KpiCard label="Nettokosten" value={fmtEur(ecTotals.net)} unit="/jaar" />
+                </div>
+                <ChartPanel build={() => energyCostsOption(costs?.energy, ecSel)} height={200} label={`energiekosten ${gcId} ${ecSel}`} />
+              {:else if sub === 'aansluiting'}
+                <h3 class="res__title">Netaansluitingskosten</h3>
+                <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={working}>
+                  <KpiCard label="Fysieke aansluiting" value={fmtEur(costs?.connection?.physical_eurpyr)} unit="/jaar" />
+                  <KpiCard label="Vast contract" value={fmtEur(costs?.connection?.contract_eurpyr)} unit="/jaar" />
+                  <KpiCard label="Transport" value={fmtEur(costs?.connection?.transport_eur)} unit="/jaar" context="alleen over levering" />
+                  <KpiCard label="Maandpieken" value={fmtEur(costs?.connection?.peak_eur)} unit="/jaar" />
+                  <KpiCard label="Totaal" value={fmtEur(costs?.connection?.total_eur)} unit="/jaar" />
+                </div>
+                {#if fullYear}
+                  <p class="mb-1 text-xs text-faint">Per maand, gestapeld: fysiek + contract (jaarbedrag/12), transport en maandpiek.</p>
+                  <ChartPanel build={() => connectionCostsOption(costs?.connection)} height={200} label={`aansluitkosten ${gcId}`} />
+                {:else}
+                  <p class="text-xs text-muted">De maandopbouw verschijnt na een volledig doorgerekend jaar.</p>
+                {/if}
+              {:else if sub === 'capex'}
+                <h3 class="res__title">CAPEX &amp; OPEX</h3>
+                <label class="mb-2 flex flex-wrap items-center gap-2 text-xs text-text">
+                  Geselecteerde asset:
+                  <select class="rounded-md border border-border bg-surface px-2 py-1 text-sm text-text"
+                          data-testid="company-asset-select" value={assetSel}
+                          onchange={(e) => (assetPick = (e.currentTarget as HTMLSelectElement).value)}>
+                    <option value="Totaal">Totaal</option>
+                    {#each assets as a, i (a.asset ?? i)}<option value={a.asset}>{ASSET_NAME[a.asset ?? ''] ?? a.asset}</option>{/each}
+                  </select>
+                </label>
+                <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={working}>
+                  <KpiCard label="Levensduur" value={fmt1(capex.lifetime_yr)} unit="jaar" />
+                  <KpiCard label="CAPEX" value={fmtEur(capex.capex_eurpyr)} unit="/jaar" />
+                  <KpiCard label="OPEX" value={fmtEur(capex.opex_eurpyr)} unit="/jaar" />
+                  <KpiCard label="CAPEX totaal" value={fmtEur(capex.capexTotal_eur)} context="over de levensduur" />
+                  <KpiCard label="OPEX totaal" value={fmtEur(capex.opexTotal_eur)} context="over de levensduur" />
+                </div>
+                <!-- Het origineel opent hier een venster met 15 vinkjes ("Welke assets moeten meegenomen
+                     worden in de totaal berekening?", chrome_GbaQkUBXQh.png). Dat venster bestaat hier nog
+                     niet — optie B: de knop staat op zijn plek, het vak zegt wat er hoort te komen. -->
+                <button type="button" class="lux-btn lux-btn--sm lux-btn--secondary"
+                        data-testid="company-capex-config" aria-expanded={capexConfigOpen}
+                        onclick={() => (capexConfigOpen = !capexConfigOpen)}>
+                  Klik hier om de CAPEX en OPEX berekening te configureren
+                </button>
+                {#if capexConfigOpen}
+                  <div class="mt-2"><NotBuiltYet name="het keuzevenster met de 15 assets" block /></div>
+                {/if}
+              {:else}
+                <h3 class="res__title">Totale kosten</h3>
+                <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={working}>
+                  <KpiCard label="Energiekosten" value={fmtEur(costs?.total?.energy_eurpyr)} unit="/jaar" />
+                  <KpiCard label="Netaansluitingskosten" value={fmtEur(costs?.total?.connection_eurpyr)} unit="/jaar" />
+                  <KpiCard label="CAPEX & OPEX" value={fmtEur(costs?.total?.capexOpex_eurpyr)} unit="/jaar" />
+                  <KpiCard label="Totale kosten" value={fmtEur(costs?.total?.total_eurpyr)} unit="/jaar" />
+                </div>
+                <ChartPanel build={() => totalCostsOption(costs?.total)} height={200} label={`totale kosten ${gcId}`} />
+              {/if}
+            {:else}
+              <!-- Duurzaamheid. De CO2-grafiek van het origineel (chrome_4gYB2QDa60.png) bestaat wél voor het
+                   GEBIED, maar /scope levert per aansluiting geen co2-blok — dus optie B, op zijn plek. -->
+              <h3 class="res__title">CO2 uitstoot</h3>
+              <NotBuiltYet name="de CO2-uitstoot van deze aansluiting" block />
+              <p class="mt-2 text-xs text-faint">De engine serveert het CO2-blok vandaag alleen voor het hele
+                gebied; per aansluiting zit het nog niet in <code>/scope</code>.</p>
+            {/if}
           </div>
-          <div>
-            <p class="mb-1 text-xs text-faint">Winterweek — productie (—) vs. verbruik (- -).</p>
-            <ChartPanel build={() => weekOption(detail?.winterWeek)} height={150} label={`winter ${gcId}`} />
-          </div>
-        </div>
-      </Panel>
+        </section>
 
-      <Panel title="Netbelasting">
-        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <p class="text-xs text-faint">Duurkromme van deze aansluiting, met de gecontracteerde capaciteit.</p>
-          <div class="flex gap-1" role="tablist" aria-label="Periode" use:rovingTabs>
-            {#each NET_MODES as m (m.id)}
-              <button role="tab" id={`company-net-tab-${m.id}`} aria-selected={netMode === m.id} aria-controls="company-netload-panel"
-                      class="lux-btn lux-btn--sm {netMode === m.id ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                      onclick={() => (netMode = m.id)}>{m.label}</button>
-            {/each}
+        <!-- Paneel B — de vergelijking. In het origineel staat hier een tweede, volledig eigen resultatenset
+             (chrome_Elv7YV692v.png: twee identieke tabsets naast elkaar). Deze app heeft één resultatenset per
+             aansluiting, dus optie B: de tabset staat er, uitgezet, met de zin erin. -->
+        <section class="portal__col" data-testid="company-result-panel-b">
+          <CompanyResultTabs mode={COMPARE_MODE} sub={COMPARE_SUB} subs={SUBS.energy} disabled
+                             prefix="company-b" panelId="company-panel-b"
+                             onmode={() => {}} onsub={() => {}} />
+          <div id="company-panel-b" class="portal__body-card lux-scroll">
+            <NotBuiltYet name="het tweede resultatenpaneel (twee scenario's naast elkaar vergelijken)" block />
+            <p class="mt-3 text-xs leading-snug text-faint">Het origineel toont hier dezelfde grafieken voor een
+              tweede stand, zodat je twee scenario's naast elkaar leest. Deze app rekent per aansluiting één
+              stand door; de vergelijking is nog niet gebouwd.</p>
           </div>
-        </div>
-        <div id="company-netload-panel" role="tabpanel" aria-labelledby={`company-net-tab-${netMode}`} tabindex="0">
-          <ChartPanel build={() => netLoadOption(detail?.netLoad ?? null, netMode)} height={200} label={`netbelasting ${gcId} ${netMode}`} />
-        </div>
-      </Panel>
-
-      {#if hasFlows}
-        <Panel title="Energiestromen (Sankey)">
-          <p class="mb-2 text-xs text-faint">Jaarstromen van deze aansluiting (MWh): eigen opwek, import per drager, export.</p>
-          <ChartPanel build={() => sankeyOption(detail?.sankey)} height={220} label={`sankey ${gcId}`} />
-        </Panel>
-      {/if}
+        </section>
+      </div>
     {/if}
-  {/if}
+  </div>
 </div>
 
 <style>
+  /* ── THE PORTAL IS A SCREEN ────────────────────────────────────────────────────────────────────────────────
+     In the original the bedrijvenportaal takes the whole window: left rail of sliders, and TWO result panels
+     next to each other. Neither fits in the 440 px right rail this component used to live in, so from `lg` up
+     it lifts out of that rail and covers the working canvas — starting at --lux-header-offset, so the app
+     header AND the top strip (with its clock) stay visible above it, and closing again through the same
+     "Terug naar hoofdscherm" button the original has.
+
+     This is CSS only: App.svelte still renders <CompanyPanel> in the right rail and still owns when it exists
+     (`rightView === 'company'`), so nothing about the click chain moved. Below `lg` the fixed layer is off and
+     everything stacks in document order, exactly like the rest of the app.
+
+     The petrol canvas is the original's own portal background (--lux-canvas-petrol, measured from
+     chrome_UEpn2RBwXJ.png). Only --lux-canvas-petrol-ink is AA on it, so every word on this screen sits on a
+     white card, never straight on the petrol. */
+  .portal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lux-space-3);
+    min-height: 0;
+  }
+  @media (min-width: 1024px) {
+    .portal {
+      position: fixed;
+      inset: var(--lux-header-offset) var(--lux-zone-gap) var(--lux-zone-gap);
+      z-index: 30;
+      padding: var(--lux-space-3);
+      border-radius: var(--lux-radius-lg);
+      background: var(--lux-canvas-petrol);
+      box-shadow: var(--lux-shadow-3);
+      overflow: hidden;
+    }
+  }
+
+  /* De kop: capaciteitstabel · naam+adres · terugknop. Wikkelt op smalle vensters. */
+  .portal__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: var(--lux-space-3);
+    flex: none;
+  }
+  .cap { padding: var(--lux-space-2) var(--lux-space-3); min-width: 260px; }
+  .cap__table { border-collapse: collapse; font-size: var(--lux-text-xs); }
+  .cap__table th, .cap__table td {
+    padding: 2px var(--lux-space-2);
+    text-align: left;
+    border-bottom: 1px solid var(--lux-border);
+  }
+  .cap__table thead th {
+    font-weight: 700;
+    color: var(--lux-text-muted);
+    background: var(--lux-surface-2);
+    white-space: nowrap;
+  }
+  .cap__table tbody th { font-weight: 400; color: var(--lux-text); }
+  .cap__num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .cap__coverage { margin-top: var(--lux-space-1_5); font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+
+  .who {
+    flex: 1 1 320px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: var(--lux-space-2) var(--lux-space-3);
+  }
+  .who__kicker { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+  /* The blocky display face is the original's own heading font for the company name (HolonBLOCK2CAPS is a
+     caps-only face, hence the uppercase). A connection WITHOUT a real owner name shows its address here, and
+     an address full of lowercase and digits reads badly in a caps face — so that case uses the body font. */
+  .who__name {
+    font-family: var(--lux-font-display);
+    font-size: var(--lux-text-xl);
+    line-height: 1.15;
+    text-transform: uppercase;
+    word-break: break-word;
+  }
+  .who__name--plain {
+    font-family: var(--lux-font-heading);
+    font-size: var(--lux-text-lg);
+    font-weight: 600;
+    text-transform: none;
+  }
+  .who__addr { margin-top: 2px; font-size: var(--lux-text-xs); color: var(--lux-text-muted); word-break: break-word; }
+
+  .portal__back { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: var(--lux-space-1_5); }
+
+  /* Het scherm: links de rail, rechts de twee panelen. Onder lg stapelt alles. */
+  .portal__body { display: flex; flex-direction: column; gap: var(--lux-space-3); min-height: 0; }
+  .portal__results { display: flex; flex-direction: column; gap: var(--lux-space-3); min-height: 0; }
+  .portal__rail { display: flex; flex-direction: column; gap: var(--lux-space-3); min-height: 0; }
+  .portal__col { display: flex; flex-direction: column; min-height: 0; }
+  .portal__wide { padding: var(--lux-space-4); }
+
+  @media (min-width: 1024px) {
+    .portal__body {
+      display: grid;
+      grid-template-columns: var(--lux-rail-left-w) minmax(0, 1fr);
+      gap: var(--lux-space-3);
+      flex: 1 1 auto;
+    }
+    .portal__rail { overflow-y: auto; padding-right: var(--lux-space-1); }
+    .portal__results {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--lux-space-3);
+    }
+    .portal__wide { grid-column: 1 / -1; }
+  }
+
+  /* Eén schuifstapel = één witte kaart met een kop die een icoon én een woord draagt (nooit kleur alleen). */
+  .stack { padding: var(--lux-space-3); }
+  .stack__title {
+    display: flex;
+    align-items: center;
+    gap: var(--lux-space-2);
+    margin-bottom: var(--lux-space-2);
+    font-family: var(--lux-font-display);
+    font-size: var(--lux-text-lg);
+    line-height: 1.1;
+    text-transform: uppercase;
+    color: var(--lux-text);
+  }
+  /* Koppen die geen stapelnaam zijn (scenario, aansluitingskeuze, rijtijden, overige) blijven in de bodyfont:
+     de blokletter is voor de drie stapels van het origineel. */
+  .stack__title--plain {
+    display: block;
+    font-family: var(--lux-font-heading);
+    font-size: var(--lux-text-sm);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--lux-text-muted);
+  }
+  .stack__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--lux-radius-full);
+    background: var(--lux-surface-2);
+    border: 1px solid var(--lux-border);
+    color: var(--lux-text);
+    flex: none;
+  }
+
+  /* Auto's / Busjes / Trucks: een blok binnen de Transport-stapel, met zijn eigen rijtijden-knop. */
+  .veh { margin-top: var(--lux-space-4); padding-top: var(--lux-space-2); border-top: 1px solid var(--lux-border); }
+  .veh__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--lux-space-2); }
+  .veh__title {
+    font-family: var(--lux-font-display);
+    font-size: var(--lux-text-base);
+    text-transform: uppercase;
+    line-height: 1.1;
+  }
+
+  /* Het paneelvlak onder een tabset: het witte blad waar de gekozen grafiek op staat. */
+  .portal__body-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--lux-space-4);
+    background: var(--lux-surface);
+    border: 1px solid var(--lux-border);
+    border-top: 0;
+    border-radius: 0 0 var(--lux-radius-lg) var(--lux-radius-lg);
+    box-shadow: var(--lux-shadow-1);
+  }
+  .res__title {
+    margin-bottom: var(--lux-space-2);
+    font-family: var(--lux-font-display);
+    font-size: var(--lux-text-lg);
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+
   /* E4 — the trip grid, the one place in this file where colour was the only thing that said "on".
      It used to be an accent background with a hardcoded fallback versus `bg-transparent` on a 12x12 px
      cell; the E0 audit listed it as colour-only defect 11, and that fallback was Tailwind's default blue,
