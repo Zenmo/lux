@@ -15,17 +15,18 @@
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
   import InfoPopover from './InfoPopover.svelte'
-  import CustomButton from './CustomButton.svelte'
+  import NotBuiltYet from './NotBuiltYet.svelte'
   import { CHART_INFO } from '../chartInfo.js'
   import { rovingTabs } from '../tablist.js'
   import { t, tf } from '../i18n/labels'
-  import { yearBalanceOption, weekOption, sankeyOption, netLoadOption,
+  import { yearBalanceOption, weekOption, weekSeriesOption, sankeyOption, netLoadOption,
+    carrierTotalsOption, carrierTotals,
     batterySocOption, batteryWeekLoadOption, batteryCapacityText,
     co2MonthlyOption, co2PieOption, co2TotalKg, EC_NAME, ASSET_NAME,
     energyCostsOption, energyCostsTotals, capexOpexKpis, connectionCostsOption, totalCostsOption,
     monthlyBalanceOption, monthlyBalanceBuckets, assetFlowsOption, hasAssetFlows,
     gtoOption, gelijktijdigheidOption, gtoSaving,
-    type SankeyData, type NetLoadData, type NetLoadMode, type WeekSlice,
+    type SankeyData, type NetLoadData, type NetLoadMode, type WeekSlice, type TotalsCarrier,
     type BatteriesData, type BatteryMode, type Co2Data, type CostsData, type AssetFlow,
     type GtoData, type GelijktijdigheidData } from '../charts.js'
   import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../format.js'
@@ -117,15 +118,95 @@
     { id: 'maand', label: 'Maand' },
   ] as const
   let balansMode = $state<'jaar' | 'maand'>('jaar')
-  // Netbelasting sub-plot toggle (jaar / seizoen / dag-nacht / week) — swapping it re-runs the builder on the
-  // reused ECharts instance (the fast recompute the panel showcases).
-  const NET_MODES: ReadonlyArray<{ id: NetLoadMode; label: string }> = [
-    { id: 'jaar', label: 'Jaar' },
-    { id: 'seizoen', label: 'Seizoen' },
-    { id: 'dagnacht', label: 'Dag/nacht' },
-    { id: 'week', label: 'Week' },
+  // ============================================================================================================
+  // Z2 — the ORIGINAL's radio chains, in the original's place: a control card between the sub-pill row and the
+  // chart, not inside the chart panel. Screenshots (C:\dev\lux2\screenshots-anylogic\):
+  //   Profielen     chrome_qj2sOwbncI.png — 3 rows: periode · energiedrager · resolutie, Export at the right
+  //   Totalen       chrome_p2nu40RPj7.png — 2 rows: energiedrager · periode-splitsing
+  //   Netbelasting  chrome_jq5NvjJznv.png — 1 row: Jaar overzicht / Per seizoen / Heatmap
+  //   Energiestromen chrome_RV8FOxj9kL.png — no radios at all (empty control card)
+  // Options the original offers and this app cannot serve yet render an option-B panel (NotBuiltYet.svelte) in
+  // exactly that spot of the chain — Auke's answer B, plan §8. Each one is flagged `built: false` below, so the
+  // radio stays visible and the gap is stated instead of hidden.
+  // ============================================================================================================
+  interface RadioOpt { readonly id: string; readonly label: string; readonly built?: boolean; readonly gap?: string }
+
+  // --- Energie > Profielen ---------------------------------------------------------------------------------
+  // Periode. "Hoogste afname" = the winter peak week, "Laagste afname" = the summer week — the two slices the
+  // payload carries. "Live simulatie" is the original's stepping clock, which this frontend has no analogue for.
+  const PROF_PERIODS: readonly RadioOpt[] = [
+    { id: 'live', label: 'Live simulatie', built: false, gap: 'De meelopende simulatieklok van het origineel; deze app rekent een heel jaar in één keer door.' },
+    { id: 'hoogste', label: 'Hoogste afname', built: true },
+    { id: 'laagste', label: 'Laagste afname', built: true },
+    { id: 'jaar', label: 'Jaar overzicht', built: true },
   ]
-  let netMode = $state<NetLoadMode>('jaar')
+  let profPeriod = $state('jaar')
+  // Energiedrager. The week slices are electricity only; "Netto balans" is the year balance we already draw.
+  const PROF_CARRIERS: readonly RadioOpt[] = [
+    { id: 'elek', label: 'Alleen elektriciteit', built: true },
+    { id: 'alle', label: 'Alle energiedragers', built: false, gap: 'Profielen per drager (gas, diesel & benzine, warmte) — de engine levert de weekprofielen nu alleen voor elektriciteit.' },
+    { id: 'netto', label: 'Netto balans', built: true },
+  ]
+  let profCarrier = $state('elek')
+  // Resolutie: week (168 h) is what the slices are; a day zoom is not served.
+  const PROF_RES: readonly RadioOpt[] = [
+    { id: 'week', label: 'Week', built: true },
+    { id: 'dag', label: 'Dag', built: false, gap: 'De dag-inzoom van het origineel; de payload levert weekslices van 672 kwartieren.' },
+  ]
+  let profRes = $state('week')
+  const profGap = $derived<RadioOpt | null>(
+    (PROF_PERIODS.find((o) => o.id === profPeriod && o.built === false))
+    ?? (PROF_CARRIERS.find((o) => o.id === profCarrier && o.built === false))
+    ?? (PROF_RES.find((o) => o.id === profRes && o.built === false))
+    ?? null,
+  )
+
+  // --- Energie > Totalen -----------------------------------------------------------------------------------
+  const TOT_CARRIERS: ReadonlyArray<RadioOpt & { id: TotalsCarrier }> = [
+    { id: 'ELECTRICITY', label: 'Elektriciteit', built: true },
+    { id: 'HEAT', label: 'Warmte', built: true },
+    { id: 'ALL', label: 'Alle energiedragers', built: true },
+  ]
+  let totCarrier = $state<TotalsCarrier>('ALL')
+  // The three splits below need import/export per carrier PER PERIOD; the payload carries year totals only.
+  const TOT_PERIODS: readonly RadioOpt[] = [
+    { id: 'jaar', label: 'Jaar overzicht', built: true },
+    { id: 'zomerwinter', label: 'Zomer / Winter week', built: false, gap: 'Import en export per drager, gesplitst in een zomer- en een winterweek. De payload draagt de dragertotalen alleen over het hele jaar.' },
+    { id: 'dagnacht', label: 'Dag / Nacht', built: false, gap: 'Dezelfde staven, gesplitst in dag en nacht (origineel: chrome_p2nu40RPj7.png).' },
+    { id: 'weekweekend', label: 'Week / Weekend', built: false, gap: 'Dezelfde staven, gesplitst in weekdagen en weekend.' },
+  ]
+  let totPeriod = $state('jaar')
+  const totGap = $derived<RadioOpt | null>(TOT_PERIODS.find((o) => o.id === totPeriod && o.built === false) ?? null)
+  const totImportRows = $derived(carrierTotals(data.sankey, totCarrier, 'import'))
+  const totExportRows = $derived(carrierTotals(data.sankey, totCarrier, 'export'))
+
+  // Netbelasting sub-plot toggle. The original's row is Jaar overzicht / Per seizoen / Heatmap; dag-nacht and
+  // week-weekend are kept because this frontend HAS those curves (the original files them under Totalen), and
+  // Heatmap is added at the end as the option-B slot — `grep -i heatmap frontend/src` finds nothing else.
+  const NET_VIEW_OPTS: readonly RadioOpt[] = [
+    { id: 'jaar', label: 'Jaar overzicht', built: true },
+    { id: 'seizoen', label: 'Per seizoen', built: true },
+    { id: 'dagnacht', label: 'Dag / nacht', built: true },
+    { id: 'week', label: 'Week / weekend', built: true },
+    { id: 'heatmap', label: 'Heatmap', built: false,
+      gap: 'Een raster van 12 maanden x 24 uur (chrome_7bw5vvwDC5.png). Er is nergens in frontend/src een heatmap; dit is een echte, geverifieerde ontbrekende weergave.' },
+  ]
+  let netView = $state<NetLoadMode | 'heatmap'>('jaar')
+  // The builder only knows the four real modes; heatmap never reaches it (guarded in the markup as well).
+  const netMode = $derived<NetLoadMode>(netView === 'heatmap' ? 'jaar' : netView)
+  // The three pills above the original's heatmap grid (chrome_7bw5vvwDC5.png): Max waarde / Netcapaciteit /
+  // 5 kW huis. All three are part of the same gap; the pills exist so the chain is complete and visible.
+  const HEAT_SCALES: readonly RadioOpt[] = [
+    { id: 'max', label: 'Max waarde' },
+    { id: 'netcap', label: 'Netcapaciteit' },
+    { id: 'huis', label: '5 kW huis' },
+  ]
+  let heatScale = $state('max')
+
+  // The CAPEX & OPEX asset-configuration dialog of the original (chrome_T5NZ95YIuS.png): 15 checkboxes behind
+  // "Klik hier om de CAPEX en OPEX berekening te configureren". The selection itself is ported (assetSel below);
+  // the dialog is not — option B, opened from the same button.
+  let capexConfigOpen = $state(false)
   // ChartBatteries-periodekeuze (radio_period case 3/1/2; "live" bestaat headless niet). Cycli-KPI volgt de
   // periode zoals f_addBatteryKPIs_total/_Week; de levensduur is periode-onafhankelijk (jaar-rainflow, r.374).
   const BAT_MODES: ReadonlyArray<{ id: BatteryMode; label: string }> = [
@@ -294,84 +375,185 @@
   const isFullYear = $derived((data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760)
 </script>
 
-<div class="lux-results flex h-full flex-col gap-3">
-  <!-- Remake header (gr_resultsUIHeader): the sentence, then the mode buttons, then the 6 chart slots.
-       Both rows are generated from lib/results.ts — no chart is named in this markup. -->
-  <div class="lux-panel px-4 py-3">
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 class="font-heading text-lg font-semibold">
-        <span class="font-normal text-muted">{t('results.header.viewing')}</span>{headerObject}
-      </h2>
-      {#if busy}<span class="text-xs text-accent">{t('results.header.recomputing')}</span>{/if}
-    </div>
-    <p class="mt-0.5 text-xs text-faint">{data.scenario}</p>
-
-    <!-- Up to 3 mode buttons, add-order Energie -> Financieel -> Duurzaamheid (activeModes()) -->
-    <div class="mt-3 flex flex-wrap gap-2" role="tablist" aria-label={t('results.header.modeGroup')} use:rovingTabs>
-      {#each modes as m (m.id)}
-        <CustomButton
-          role="tab"
-          id={`mode-tab-${m.id}`}
-          controls="results-tabpanel"
-          size="lg"
-          label={t(m.labelKey)}
-          selected={mode === m.id}
-          onclick={() => selectMode(m.id)}>
-          {#snippet icon()}
-            {#if m.icon === 'energy'}
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
-            {:else if m.icon === 'euro'}
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 5a7 7 0 1 0 0 14"/><path d="M4 10h9M4 14h9"/></svg>
-            {:else}
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 20 4c0 9-6 12-9 12"/><path d="M5 21c0-6 3-9 7-11"/></svg>
-            {/if}
-          {/snippet}
-        </CustomButton>
+<!-- One radio row of the original's control block: a group label, then its options as radio buttons.
+     Selection is carried by the FILLED DOT (a shape) and by bolder type, never by ink alone; an option the app
+     cannot serve yet says so in words, right on the radio (Auke's option B, plan section 8). -->
+{#snippet radioRow(groupLabel: string, opts: readonly RadioOpt[], current: string, pick: (id: string) => void)}
+  <div class="radiorow">
+    <span class="radiorow__label">{groupLabel}</span>
+    <div class="radiorow__opts" role="radiogroup" aria-label={groupLabel}>
+      {#each opts as o (o.id)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={current === o.id}
+          class="lradio"
+          class:lradio--on={current === o.id}
+          title={o.built === false ? `Nog niet gebouwd - ${o.gap ?? o.label}` : o.label}
+          onclick={() => pick(o.id)}>
+          <span class="lradio__dot" aria-hidden="true"></span>
+          <span>{o.label}</span>
+          {#if o.built === false}<span class="lradio__todo">nog niet gebouwd</span>{/if}
+        </button>
       {/each}
-      <!-- G5-F1: the honest counter. availableCount() existed but was imported nowhere, which is precisely how
-           unreachable and data-less charts could sit in the registry unnoticed. -->
-      <span class="self-center text-xs text-faint" data-testid="mode-coverage"
-            >{tf('results.mode.availableCount', { n: coverage.available, total: coverage.total })}</span>
     </div>
+  </div>
+{/snippet}
 
+<div class="lux-results flex h-full flex-col gap-3">
+  <!-- ===== 1. THE TAB BAR - Energie / Financieel / Duurzaamheid ==============================================
+       The original's top band (screenshot C:\dev\lux2\screenshots-anylogic\chrome_qj2sOwbncI.png, right rail):
+       a solid teal strip in which the ACTIVE tab is a white card cut out of the band. Selection therefore reads
+       as an inverted fill PLUS a card shape PLUS bolder type - three cues, of which only one is colour
+       (standing rule: colour is never the only carrier).
+       Rows and labels still come from lib/results.ts + i18n/labels.ts: no mode is named in this markup. -->
+  <div class="tabbar" role="tablist" aria-label={t('results.header.modeGroup')} use:rovingTabs>
+    {#each modes as m (m.id)}
+      <button
+        type="button"
+        role="tab"
+        id={`mode-tab-${m.id}`}
+        aria-selected={mode === m.id}
+        aria-controls="results-tabpanel"
+        class="tabbar__tab"
+        class:tabbar__tab--on={mode === m.id}
+        onclick={() => selectMode(m.id)}>
+        <span class="tabbar__icon" aria-hidden="true">
+          {#if m.icon === 'energy'}
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
+          {:else if m.icon === 'euro'}
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 5a7 7 0 1 0 0 14"/><path d="M4 10h9M4 14h9"/></svg>
+          {:else}
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 20 4c0 9-6 12-9 12"/><path d="M5 21c0-6 3-9 7-11"/></svg>
+          {/if}
+        </span>
+        <span class="tabbar__label">{t(m.labelKey)}</span>
+      </button>
+    {/each}
+  </div>
+
+  <!-- ===== 2. THE STATE BANNERS (atlas rows 3-4) ============================================================
+       The original replaces the whole control block with a grey banner until a year has been computed
+       (chrome_T9twJNl3Yg.png), and with "Jaar wordt gesimuleerd" plus a spinner while it computes
+       (chrome_9AzJeeH98p.png). DELIBERATE DEVIATION, ground rule 3 (the web version wins where it is nicer):
+       here the banner sits ABOVE the control block instead of replacing it, so tabs and radios stay usable
+       while the engine recomputes - the original greys them out and makes you wait. -->
+  {#if busy}
+    <div class="cta cta--busy" role="status" aria-live="polite">
+      <span class="cta__spinner" aria-hidden="true"></span>
+      <span>Jaar wordt gesimuleerd - {t('results.header.recomputing')}</span>
+    </div>
+  {:else if !isFullYear}
+    <div class="cta">
+      <span class="cta__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 4 4-4 4"/></svg>
+      </span>
+      <span>Klik hier om een jaar door te rekenen en meer resultaten te bekijken.
+        <span class="cta__note">Kies links een scenario; de engine rekent het jaar door en vult daarna alle tabbladen.</span>
+      </span>
+    </div>
+  {/if}
+
+  <!-- ===== 3. THE CONTROL CARD - sub-pills, then the selected chart's radio chains ===========================
+       The original's white card with the teal border: a light band carrying the chart pills (Profielen /
+       Totalen / Netbelasting / Energie stromen under Energie; CAPEX / Aansluiting / Energie kosten / Totaal
+       under Financieel; CO2 uitstoot under Duurzaamheid - all three orders already correct in results.ts),
+       and under that band the radios belonging to the PILL YOU PICKED. -->
+  <div class="ctrlcard">
     <!-- The fixed pool of 6 chart-slot buttons: re-labelled per mode, hidden when the mode loads fewer. -->
-    <div class="mt-2 flex flex-wrap gap-1.5" role="tablist" aria-label={t('results.header.chartGroup')} use:rovingTabs>
+    <div class="pillband" role="tablist" aria-label={t('results.header.chartGroup')} use:rovingTabs>
       {#each Array(MAX_CHART_SLOTS) as _, i (i)}
         {@const c = slots[i]}
-        <CustomButton
-          role="tab"
-          id={`chart-slot-${i}`}
-          controls="results-tabpanel"
-          label={c ? t(c.labelKey) : ''}
-          title={c ? c.title : ''}
-          visible={!!c}
-          enabled={!!c}
-          selected={slot === i}
-          onclick={() => (slot = i)} />
+        {#if c}
+          <button
+            type="button"
+            role="tab"
+            id={`chart-slot-${i}`}
+            aria-selected={slot === i}
+            aria-controls="results-tabpanel"
+            title={c.title}
+            class="pill"
+            class:pill--on={slot === i}
+            onclick={() => (slot = i)}>{t(c.labelKey)}</button>
+        {/if}
       {/each}
     </div>
 
     <!-- G5-F1: the overflow row. The original keeps exactly six buttons per mode and silently drops the rest;
          this frontend keeps the six and shows what fell out, labelled, so nothing is unreachable. -->
     {#if overflow.length > 0}
-      <div class="mt-3 border-t border-dashed border-border pt-2">
-        <p class="text-xs font-semibold text-muted" data-testid="overflow-title">{t('results.overflow.title')}</p>
-        <p class="mt-0.5 text-xs text-faint">{t('results.overflow.note')}</p>
-        <div class="mt-1.5 flex flex-wrap gap-1.5" role="tablist" aria-label={t('results.overflow.title')} use:rovingTabs>
+      <div class="pillband pillband--overflow">
+        <span class="pillband__caption" data-testid="overflow-title" title={t('results.overflow.note')}
+          >{t('results.overflow.title')}</span>
+        <div class="pillband__opts" role="tablist" aria-label={t('results.overflow.title')} use:rovingTabs>
           {#each overflow as c, j (c.id)}
-            <CustomButton
+            <button
+              type="button"
               role="tab"
               id={`chart-slot-${MAX_CHART_SLOTS + j}`}
-              controls="results-tabpanel"
-              label={t(c.labelKey) + (c.available ? '' : ' \u25CB')}
-              title={c.available ? c.title : `${c.title} — ${t('results.blocked.title')}`}
-              selected={slot === MAX_CHART_SLOTS + j}
-              onclick={() => (slot = MAX_CHART_SLOTS + j)} />
+              aria-selected={slot === MAX_CHART_SLOTS + j}
+              aria-controls="results-tabpanel"
+              title={c.available ? c.title : `${c.title} - ${t('results.blocked.title')}`}
+              class="pill pill--small"
+              class:pill--on={slot === MAX_CHART_SLOTS + j}
+              onclick={() => (slot = MAX_CHART_SLOTS + j)}
+              >{t(c.labelKey)}{c.available ? '' : ' \u25CB'}</button>
           {/each}
         </div>
       </div>
     {/if}
+
+    <!-- The radio chains of the selected chart. Energiestromen has none in the original either, and neither
+         does any Financieel or Duurzaamheid pill - their control card is empty there too
+         (chrome_RV8FOxj9kL.png, chrome_T5NZ95YIuS.png, chrome_62VaJpwBKx.png), so an empty area here is
+         faithful rather than a hole. -->
+    <div class="radioarea">
+      {#if chart?.id === 'profielen'}
+        {@render radioRow('Periode', PROF_PERIODS, profPeriod, (id) => (profPeriod = id))}
+        {@render radioRow('Energiedrager', PROF_CARRIERS, profCarrier, (id) => (profCarrier = id))}
+        {@render radioRow('Resolutie', PROF_RES, profRes, (id) => (profRes = id))}
+      {:else if chart?.id === 'aansluitingen'}
+        {@render radioRow('Energiedrager', TOT_CARRIERS, totCarrier, (id) => (totCarrier = id as TotalsCarrier))}
+        {@render radioRow('Periode', TOT_PERIODS, totPeriod, (id) => (totPeriod = id))}
+        <div class="radioarea__actions">
+          <!-- The original puts Export at the right of the radio block; this is the connections CSV button
+               that used to sit inside the table card. -->
+          <button
+            type="button"
+            onclick={exportGcCsv}
+            title="Download de (gefilterde) tabel als CSV"
+            class="lux-btn lux-btn--sm lux-btn--primary inline-flex items-center gap-1.5">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+            Export
+          </button>
+        </div>
+      {:else if chart?.id === 'netbelasting'}
+        {@render radioRow('Weergave', NET_VIEW_OPTS, netView, (id) => (netView = id as NetLoadMode | 'heatmap'))}
+        {#if netView === 'heatmap'}
+          {@render radioRow('Schaal', HEAT_SCALES, heatScale, (id) => (heatScale = id))}
+        {/if}
+      {:else}
+        <p class="radioarea__empty">Geen extra keuzes voor deze weergave.</p>
+      {/if}
+    </div>
   </div>
+
+  <!-- ===== 4. THE BIG CHART TITLE + info button, then the scope sentence =====================================
+       The original writes the chart name in the blocky display face, all caps, OUTSIDE and above the white
+       chart card (PROFIELEN / TOTALEN / NETBELASTING / ENERGIESTROMEN / CAPEX & OPEX / TOTALE KOSTEN /
+       CO2 UITSTOOT), with the info button beside it and the scope sentence centred under it in teal. -->
+  {#if chart}
+    {@const ci = CHART_INFO[chart.id]}
+    <div class="charthead">
+      <h2 class="charthead__title">{chart.title}</h2>
+      {#if ci}<InfoPopover title={chart.title} info={ci} />{/if}
+    </div>
+  {/if}
+  <p class="scopeline">{t('results.header.viewing')}{headerObject}</p>
+  <p class="scopeline scopeline--sub">
+    {data.scenario}
+    <span data-testid="mode-coverage"> &middot; {tf('results.mode.availableCount', { n: coverage.available, total: coverage.total })}</span>
+  </p>
 
   <!-- KPI tiles stay: an always-on strip (the remake turned KPISummary into a tile dashboard with no mode) -->
   <div class="lux-kpi-grid--sm grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
@@ -394,11 +576,9 @@
   <div id="results-tabpanel" role="tabpanel" aria-labelledby={`chart-slot-${slot}`} tabindex="0" class="flex flex-col gap-3">
   {#if chart}
     {#if chart.available}
-      <Panel title={chart.title}>
-        {#snippet info()}
-          {@const ci = CHART_INFO[chart.id]}
-          {#if ci}<InfoPopover title={chart.title} info={ci} />{/if}
-        {/snippet}
+      <!-- The card carries no title of its own any more: the original puts the blocky all-caps chart name and
+           its info button ABOVE the card (see block 4), so repeating it here would be a second heading. -->
+      <Panel>
         {#if chart.id === 'balans'}
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p class="text-xs text-faint">
@@ -443,16 +623,45 @@
             {/if}
           </div>
         {:else if chart.id === 'profielen'}
-          <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
-            <div>
-              <p class="mb-1 text-xs text-faint">Zomerweek — productie (—) vs. verbruik (- -).</p>
-              <ChartPanel build={() => weekOption(data.summerWeek)} height={H.split} label="zomer" />
+          <!-- PROFIELEN, in the original's shape: the radio chain above (Periode / Energiedrager / Resolutie)
+               decides what is drawn, and the original then stacks TWO charts, Consumptie above Productie
+               (chrome_qj2sOwbncI.png). "Hoogste afname" is the winter peak week, "Laagste afname" the summer
+               week — the two slices the payload carries. Anything the chain can ask for that the payload
+               cannot serve lands on the option-B panel, in exactly that spot of the chain. -->
+          {#if profGap}
+            <NotBuiltYet block name={`de weergave "${profGap.label}"`} note={profGap.gap ?? ''} />
+          {:else if profCarrier === 'netto'}
+            <p class="mb-2 text-xs text-faint">
+              Netto elektriciteitsbalans over het jaar, per kwartier.
+              <span class="dv-key dv-key--batt">Onder nul = teruglevering</span> ·
+              <span class="dv-key dv-key--cap">boven nul = afname</span>.
+            </p>
+            <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={H.main} label="netto balans" />
+          {:else if profPeriod === 'jaar'}
+            <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
+              <div>
+                <p class="mb-1 text-xs text-faint">Zomerweek — productie (—) vs. verbruik (- -).</p>
+                <ChartPanel build={() => weekOption(data.summerWeek)} height={H.split} label="zomer" />
+              </div>
+              <div>
+                <p class="mb-1 text-xs text-faint">Winterweek — productie (—) vs. verbruik (- -).</p>
+                <ChartPanel build={() => weekOption(data.winterWeek)} height={H.split} label="winter" />
+              </div>
             </div>
-            <div>
-              <p class="mb-1 text-xs text-faint">Winterweek — productie (—) vs. verbruik (- -).</p>
-              <ChartPanel build={() => weekOption(data.winterWeek)} height={H.split} label="winter" />
+          {:else}
+            {@const wk = profPeriod === 'hoogste' ? data.winterWeek : data.summerWeek}
+            {@const wkName = profPeriod === 'hoogste' ? 'winterweek (hoogste afname)' : 'zomerweek (laagste afname)'}
+            <div class="flex flex-col gap-3" class:opacity-60={busy}>
+              <div>
+                <p class="mb-1 text-xs text-faint">Consumptie — {wkName}, per kwartier (streeplijn).</p>
+                <ChartPanel build={() => weekSeriesOption(wk, 'consumption')} height={H.split} label={`consumptie ${profPeriod}`} />
+              </div>
+              <div>
+                <p class="mb-1 text-xs text-faint">Productie — {wkName}, per kwartier (doorgetrokken lijn).</p>
+                <ChartPanel build={() => weekSeriesOption(wk, 'production')} height={H.split} label={`productie ${profPeriod}`} />
+              </div>
             </div>
-          </div>
+          {/if}
         {:else if chart.id === 'apparaten'}
           {#if !hasAssetFlows(data.assetFlows)}
             <!-- Geen elektrische asset-flows (bv. productie-only topologie of oudere payload zonder assetFlows) -->
@@ -469,6 +678,37 @@
           {/if}
         {:else if chart.id === 'aansluitingen'}
           {@const totalGc = data.gridConnections?.length ?? 0}
+          <!-- TOTALEN, in the original's shape: import and export over the year as two horizontal stacked bars,
+               one segment per energy carrier, with the carrier name + MWh + share written out beside them
+               (chrome_p2nu40RPj7.png). The numbers are the sankey block's own per-carrier totals — the same
+               figures Energie stromen draws, read as a table. The period splits the original also offers
+               (zomer/winter, dag/nacht, week/weekend) need per-carrier totals PER PERIOD, which the payload
+               does not carry: those land on the option-B panel, in their own place in the chain. -->
+          {#if totGap}
+            <NotBuiltYet block name={`de splitsing "${totGap.label}"`} note={totGap.gap ?? ''} />
+          {:else}
+            <div class="mb-3" class:opacity-60={busy}>
+              <ChartPanel build={() => carrierTotalsOption(data.sankey, totCarrier)} height={H.sub} label={`totalen ${totCarrier}`} />
+              <div class="totlegend">
+                {#each [{ dir: 'Import', rows: totImportRows }, { dir: 'Export', rows: totExportRows }] as g (g.dir)}
+                  <div>
+                    <p class="totlegend__dir">{g.dir}</p>
+                    {#each g.rows as r (r.key)}
+                      <!-- swatch + NAME + MWh + % — the original writes all three next to the dot, and that
+                           text is what carries the meaning when the hue is unreadable. -->
+                      <p class="totlegend__row">
+                        <span class="totlegend__dot" style={`background:var(${r.colorVar})`} aria-hidden="true"></span>
+                        <span class="totlegend__name">{r.label}</span>
+                        <span class="totlegend__val">{fmtMWh(r.mwh)} MWh ({fmt1(r.pct)} %)</span>
+                      </p>
+                    {:else}
+                      <p class="totlegend__row totlegend__row--empty">geen {g.dir.toLowerCase()} voor deze drager</p>
+                    {/each}
+                  </div>
+                {/each}
+              </div>
+            </div>
+            <p class="mb-1 text-xs text-faint">Per aansluiting, over hetzelfde jaar:</p>
           <div class="mb-2 flex flex-wrap items-center gap-2">
             <label class="relative flex-1 min-w-[160px]">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
@@ -483,14 +723,6 @@
                 class="w-full rounded-md border border-border bg-surface py-1.5 pl-8 pr-2 text-sm text-text placeholder:text-faint focus-visible:border-accent" />
             </label>
             <span class="text-xs text-faint tabular-nums">{gcRows.length === totalGc ? totalGc : `${gcRows.length}/${totalGc}`}</span>
-            <button
-              type="button"
-              onclick={exportGcCsv}
-              title="Download de (gefilterde) tabel als CSV"
-              class="lux-btn lux-btn--sm lux-btn--ghost inline-flex items-center gap-1.5">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
-              CSV
-            </button>
           </div>
           <div class="lux-scroll max-h-[280px] overflow-auto rounded-md border border-border">
             <table class="w-full border-collapse text-sm">
@@ -526,6 +758,7 @@
               </tbody>
             </table>
           </div>
+          {/if}
         {:else if chart.id === 'sankey'}
           <p class="mb-2 text-xs text-faint">
             Jaarstromen (MWh): <span class="dv-key dv-key--pv">eigen opwek</span> → verbruik (zelfconsumptie),
@@ -533,28 +766,37 @@
           </p>
           <ChartPanel build={() => sankeyOption(data.sankey)} height={H.main} label="sankey" />
         {:else if chart.id === 'netbelasting'}
-          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <p class="text-xs text-faint">Gesorteerd van piekafname (links) naar piekteruglevering (rechts).</p>
-            <div class="flex gap-1" role="tablist" aria-label="Periode" use:rovingTabs>
-              {#each NET_MODES as m (m.id)}
-                <button
-                  role="tab"
-                  id={`net-tab-${m.id}`}
-                  aria-selected={netMode === m.id}
-                  aria-controls="netload-panel"
-                  class="lux-btn lux-btn--sm {netMode === m.id ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                  onclick={() => (netMode = m.id)}>{m.label}</button>
-              {/each}
-            </div>
-          </div>
-          <div id="netload-panel" role="tabpanel" aria-labelledby={`net-tab-${netMode}`} tabindex="0">
-            {#if netMode === 'jaar'}
-              <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2" class:opacity-60={busy}>
-                <KpiCard label="Piek afname" value={fmt1(data.netLoad?.peakDelivery_kW)} unit="kW" />
-                <KpiCard label="Piek teruglevering" value={fmt1(data.netLoad?.peakFeedin_kW)} unit="kW" />
-              </div>
+          <!-- NETBELASTING. The weergave radios moved UP into the control card, where the original has them
+               (chrome_jq5NvjJznv.png); what is left here is the belastingduurkromme itself and, under it, the
+               two ring gauges the original puts below the curve — Max. afname and Max levering. They used to
+               be plain KPI cards labelled "Piek afname"/"Piek teruglevering"; the numbers are unchanged, only
+               the words and the shape now match the original. Each ring carries its own words, which is what
+               keeps it readable when its colour is not. -->
+          <div id="netload-panel" role="tabpanel" aria-labelledby="chart-slot-{slot}" tabindex="0">
+            {#if netView === 'heatmap'}
+              <NotBuiltYet
+                block name="de heatmap"
+                note={`Een raster van 12 maanden x 24 uur, geschaald op "${HEAT_SCALES.find((h) => h.id === heatScale)?.label ?? ''}". Het origineel toont hier drie schalen (Max waarde / Netcapaciteit / 5 kW huis); deze app heeft nog geen heatmap.`} />
+            {:else}
+              <p class="mb-2 text-xs text-faint">Gesorteerd van piekafname (links) naar piekteruglevering (rechts).</p>
+              <ChartPanel build={() => netLoadOption(data.netLoad, netMode)} height={H.main} label={`netbelasting ${netMode}`} />
+              {#if netView === 'jaar'}
+                <div class="gauges" class:opacity-60={busy}>
+                  <div class="gauge">
+                    <p class="gauge__label">Max. afname</p>
+                    <div class="gauge__ring gauge__ring--delivery">
+                      <span class="gauge__value">{fmt1(data.netLoad?.peakDelivery_kW)}<span class="gauge__unit">kW</span></span>
+                    </div>
+                  </div>
+                  <div class="gauge">
+                    <p class="gauge__label">Max levering</p>
+                    <div class="gauge__ring gauge__ring--feedin">
+                      <span class="gauge__value">{fmt1(data.netLoad?.peakFeedin_kW)}<span class="gauge__unit">kW</span></span>
+                    </div>
+                  </div>
+                </div>
+              {/if}
             {/if}
-            <ChartPanel build={() => netLoadOption(data.netLoad, netMode)} height={H.main} label={`netbelasting ${netMode}`} />
           </div>
         {:else if chart.id === 'batteries'}
           {@const b = data.batteries}
@@ -689,6 +931,24 @@
             </div>
           {:else}
             {@const co = capexOpexKpis(data.costs?.capexOpex, assetEffective)}
+            <!-- The original opens its 15-checkbox asset dialog from this banner ("Klik hier om de CAPEX en
+                 OPEX berekening te configureren", chrome_T5NZ95YIuS.png / chrome_GbaQkUBXQh.png). The asset
+                 SELECTION is ported (the row of asset buttons below); the dialog is not — option B, opened
+                 from the same button so the click chain is complete. -->
+            <button
+              type="button"
+              class="capexcfg"
+              aria-expanded={capexConfigOpen}
+              onclick={() => (capexConfigOpen = !capexConfigOpen)}>
+              Klik hier om de CAPEX en OPEX berekening te configureren
+            </button>
+            {#if capexConfigOpen}
+              <div class="mb-2">
+                <NotBuiltYet
+                  block name="het configuratiescherm voor de CAPEX &amp; OPEX berekening"
+                  note="Het origineel toont hier 15 aanvinkbare assets (batterij, zonnepanelen, warmtepompen, PT-panelen, windturbine, waterstof electrolyser/tank/fuelcell, diesel- en gasgenerator, gasbranders, elektrische auto's/busjes/trucks, waterstof trucks) om te kiezen wat in het totaal meetelt." />
+              </div>
+            {/if}
             <div class="mb-2 flex flex-wrap items-center gap-1" role="tablist" aria-label="Asset-type" use:rovingTabs>
               <!-- cb_assetSelection (f_initializeAssetSelectionButtons): actieve assets in vaste volgorde + 'Totaal'; startselectie = Totaal -->
               {#each [...assetTypes, 'Totaal'] as opt (opt)}
@@ -824,19 +1084,267 @@
      are frozen after E1 and none of them is touched from here.
      ============================================================================================ */
 
-  /* The remake's chart-title signature (REMAKE_SPEC - UI_Results header + charts §5: "each chart gets a
-     HolonBLOCK2 all-caps title + divider line", e.g. txt_netbelasting = NETBELASTING). Panel.svelte draws
-     the title and .lux-panel-head already carries the divider (border-bottom, 1px --lux-border), so the one
-     thing missing was the display face. Scoped to .lux-results, so only the chart panels on this screen
-     change — the same .lux-panel-title on the map and company screens stays as it is.
+  /* ============================================================================================
+     Z2 — the ORIGINAL's right column, in its own order (plan "Svelte UI in the AnyLogic order").
+     Every colour below is a token; the --lux-tabbar-, --lux-tabrow- and --lux-cta-bg values were
+     measured off the original's pixels and put in lux-tokens.css by the skeleton unit, which is
+     frozen for this zone. Nothing here writes a hex.
+     ============================================================================================ */
+
+  /* ---- The tab bar: a solid teal band, the active tab a white card cut out of it.
+     Measured contrast (atlas): white label on the band 4.77:1, black on the active tab 16.88:1.
+     Selection is carried by the inverted fill + the raised card shape + bolder type, never by hue
+     alone (Auke is colourblind). */
+  .tabbar {
+    /* flex: none — the root is `flex h-full flex-col`, so without this the band is squashed by the chart
+       below it and `overflow: hidden` cuts the tab labels in half (measured: 13.7 px band, 18 px labels). */
+    flex: none;
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    padding: 3px 3px 0;
+    background: var(--lux-tabbar-bg);
+    border-radius: var(--lux-radius-md) var(--lux-radius-md) 0 0;
+    overflow: hidden;
+  }
+  .tabbar__tab {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--lux-space-2);
+    padding: 9px var(--lux-space-2);
+    border: 0;
+    border-radius: var(--lux-radius-sm) var(--lux-radius-sm) 0 0;
+    background: transparent;
+    color: var(--lux-tabbar-fg);
+    font: 600 var(--lux-text-sm)/1 var(--lux-font-heading);
+    cursor: pointer;
+    transition: background var(--lux-transition), color var(--lux-transition);
+  }
+  .tabbar__tab:hover:not(.tabbar__tab--on) { background: rgb(255 255 255 / 0.18); }
+  .tabbar__tab--on {
+    background: var(--lux-tabbar-active-bg);
+    color: var(--lux-tabbar-active-fg);
+    font-weight: 800;
+  }
+  .tabbar__icon { display: inline-flex; flex: none; }
+  .tabbar__label { white-space: nowrap; }
+
+  /* ---- The grey "Klik hier om een jaar door te rekenen" banner and its busy twin. */
+  .cta {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--lux-space-3);
+    /* cancels the column's 12px flex gap, so the banner hangs straight off the tab bar the way the
+       original's does — it sits in the control card's own slot there. */
+    margin-top: calc(-1 * var(--lux-space-3));
+    padding: var(--lux-space-4);
+    background: var(--lux-cta-bg);
+    border: 1px solid var(--lux-border);
+    border-radius: var(--lux-radius-md);
+    color: var(--lux-brand-black);
+    font-family: var(--lux-font-heading);
+    font-size: var(--lux-text-sm);
+    line-height: 1.35;
+  }
+  .cta__mark { flex: none; display: inline-flex; }
+  .cta__note { display: block; margin-top: 2px; font-size: var(--lux-text-xs); opacity: 0.75; }
+  .cta--busy { justify-content: center; }
+  .cta__spinner {
+    flex: none;
+    width: 16px; height: 16px;
+    border: 2px solid var(--lux-border-strong);
+    border-top-color: var(--lux-accent-fill);
+    border-radius: var(--lux-radius-full);
+    animation: lux-spin 900ms linear infinite;
+  }
+  @keyframes lux-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .cta__spinner { animation-duration: 0.01ms; } }
+
+  /* ---- The control card: pill band on top, the selected chart's radio chains under it. */
+  .ctrlcard {
+    /* flex: none, same reason as .tabbar: the pill band and the radio chains must never be shrunk away. */
+    flex: none;
+    background: var(--lux-surface);
+    border: 1px solid var(--lux-accent-border);
+    border-top: 0;
+    border-radius: 0 0 var(--lux-radius-md) var(--lux-radius-md);
+    /* same trick as .cta: cancel the column's 12px flex gap so the card hangs straight off whatever is
+       above it (the tab bar, or the banner when one is showing). */
+    margin-top: calc(-1 * var(--lux-space-3));
+    overflow: hidden;
+  }
+  .pillband {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--lux-space-1_5);
+    padding: var(--lux-space-2) var(--lux-space-3);
+    background: var(--lux-tabrow-bg);
+  }
+  .pillband--overflow { border-top: 1px dashed var(--lux-border-strong); padding-top: var(--lux-space-1_5); }
+  .pillband__caption {
+    font-size: var(--lux-text-xs);
+    font-weight: 700;
+    color: var(--lux-text-muted);
+    margin-right: var(--lux-space-1);
+  }
+  .pillband__opts { display: flex; flex-wrap: wrap; gap: var(--lux-space-1_5); }
+  /* The sub-pills use the tab bar's own four values, inverted the same way: teal pill = not chosen,
+     white pill with a border = chosen. Shape (the border) + weight carry it as well as the fill. */
+  .pill {
+    border: 1px solid transparent;
+    border-radius: var(--lux-radius-full);
+    padding: 5px 14px;
+    background: var(--lux-tabbar-bg);
+    color: var(--lux-tabbar-fg);
+    font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+    cursor: pointer;
+    transition: background var(--lux-transition), color var(--lux-transition);
+  }
+  .pill--small { padding: 4px 10px; }
+  .pill:hover:not(.pill--on) { background: var(--lux-accent-fill-hover); }
+  .pill--on {
+    background: var(--lux-tabbar-active-bg);
+    color: var(--lux-tabbar-active-fg);
+    border-color: var(--lux-border-strong);
+    font-weight: 800;
+  }
+
+  /* ---- The radio chains, in the original's stacked rows: a group word, then the options. */
+  .radioarea {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lux-space-1_5);
+    padding: var(--lux-space-3);
+  }
+  .radioarea__actions { display: flex; justify-content: flex-end; }
+  .radioarea__empty { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+  .radiorow { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--lux-space-2); }
+  .radiorow__label {
+    flex: none;
+    min-width: 84px;
+    font-size: var(--lux-text-xs);
+    font-weight: 700;
+    color: var(--lux-text-faint);
+  }
+  .radiorow__opts { display: flex; flex-wrap: wrap; gap: var(--lux-space-1) var(--lux-space-3); }
+  .lradio {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--lux-space-1_5);
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    color: var(--lux-text-muted);
+    font: 400 var(--lux-text-sm)/1.2 var(--lux-font-body);
+    cursor: pointer;
+  }
+  /* The ring-and-dot IS the state: empty ring = off, filled ring = on. Colour only reinforces it. */
+  .lradio__dot {
+    flex: none;
+    width: 13px; height: 13px;
+    border: 2px solid var(--lux-border-strong);
+    border-radius: var(--lux-radius-full);
+    background: var(--lux-surface);
+  }
+  .lradio:hover { color: var(--lux-accent-strong); }
+  .lradio--on { color: var(--lux-text); font-weight: 700; }
+  .lradio--on .lradio__dot {
+    border-color: var(--lux-accent-fill);
+    box-shadow: inset 0 0 0 2px var(--lux-surface), inset 0 0 0 7px var(--lux-accent-fill);
+  }
+  /* Option B (Auke, 26 Jul): a choice the original has and this app has not yet says so on the radio
+     itself, in words — never a dead control and never a silent omission. */
+  .lradio__todo {
+    font-size: var(--lux-text-xs);
+    font-weight: 600;
+    color: var(--lux-text-faint);
+    border: 1px dashed var(--lux-border-strong);
+    border-radius: var(--lux-radius-sm);
+    padding: 1px 5px;
+  }
+
+  /* ---- The big blocky chart title, ABOVE the card, as the original writes it.
      NOTE, measured: HolonBLOCK2CAPS covers 150 codepoints and has no U+2082, so the subscript 2 of
-     "CO₂-uitstoot" falls back per glyph (it already does in HOLONline2 body text — 168 codepoints, also no
-     U+2082). Listed for sitting 2, not fixable from inside this unit. */
-  .lux-results :global(.lux-panel-title) {
+     "CO₂-uitstoot" falls back per glyph (it already does in HOLONline2 body text — 168 codepoints,
+     also no U+2082). Listed for a later sitting, not fixable from inside this unit. */
+  .charthead {
+    display: flex;
+    align-items: center;
+    gap: var(--lux-space-2);
+    margin-top: var(--lux-space-2);
+  }
+  .charthead__title {
     font-family: var(--lux-font-display);
+    font-size: var(--lux-text-xl);
+    line-height: 1.1;
     text-transform: uppercase;
     letter-spacing: 0.06em;
+    color: var(--lux-text);
   }
+  /* The original's centred teal sentence under the title. */
+  .scopeline {
+    text-align: center;
+    font-family: var(--lux-font-heading);
+    font-size: var(--lux-text-base);
+    color: var(--lux-accent);
+    margin-top: calc(-1 * var(--lux-space-1));
+  }
+  .scopeline--sub { font-size: var(--lux-text-xs); color: var(--lux-text-faint); margin-top: calc(-1 * var(--lux-space-2)); }
+
+  /* ---- The two ring gauges under the belastingduurkromme (Max. afname / Max levering).
+     The ring is a full circle in the original too — decoration, not an arc reading — so the NUMBER and
+     the WORD above it carry the meaning and the colour is the third cue only. */
+  .gauges { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--lux-space-6); margin-top: var(--lux-space-4); }
+  .gauge { text-align: center; }
+  .gauge__label {
+    font-family: var(--lux-font-heading);
+    font-size: var(--lux-text-sm);
+    color: var(--lux-text-muted);
+    margin-bottom: var(--lux-space-2);
+  }
+  .gauge__ring {
+    display: grid;
+    place-items: center;
+    width: 104px; height: 104px;
+    border-radius: var(--lux-radius-full);
+    border: 5px solid var(--lux-border-strong);
+  }
+  .gauge__ring--delivery { border-color: var(--lux-gauge-delivery); }
+  .gauge__ring--feedin { border-color: var(--lux-gauge-feedin); }
+  .gauge__value {
+    font: 400 var(--lux-text-lg)/1 var(--lux-font-display);
+    font-variant-numeric: tabular-nums;
+    color: var(--lux-text);
+  }
+  .gauge__unit { font-family: var(--lux-font-body); font-size: var(--lux-text-xs); margin-left: 3px; }
+
+  /* ---- TOTALEN legend: swatch + NAME + MWh + share, exactly the three things the original prints. */
+  .totlegend { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--lux-space-3); margin-top: var(--lux-space-2); }
+  .totlegend__dir { font-size: var(--lux-text-xs); font-weight: 700; color: var(--lux-text-muted); }
+  .totlegend__row { display: flex; align-items: baseline; gap: var(--lux-space-1_5); font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+  .totlegend__row--empty { color: var(--lux-text-faint); font-style: italic; }
+  .totlegend__dot { flex: none; width: 9px; height: 9px; border-radius: 2px; border: 1px solid var(--lux-border-strong); }
+  .totlegend__name { color: var(--lux-text); }
+  .totlegend__val { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  /* ---- The CAPEX/OPEX configure banner (the original's clickable grey strip). */
+  .capexcfg {
+    display: block;
+    width: 100%;
+    margin-bottom: var(--lux-space-2);
+    padding: var(--lux-space-2) var(--lux-space-3);
+    background: var(--lux-cta-bg);
+    border: 1px solid var(--lux-border);
+    border-radius: var(--lux-radius-sm);
+    color: var(--lux-brand-black);
+    font: 600 var(--lux-text-xs)/1.3 var(--lux-font-body);
+    cursor: pointer;
+  }
+  .capexcfg:hover { border-color: var(--lux-accent-border); }
 
   /* The prose that keys a chart series. These eight spans set their --dv-* colour in an inline style
      attribute (E0 audit §2.6): the token was already right, the inline attribute was the defect. Now classes

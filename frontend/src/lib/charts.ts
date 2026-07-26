@@ -1160,3 +1160,145 @@ export function gtoSaving(gto: GtoData | null | undefined): { kW: number; pct: n
   const group = num(g.gtoDelivery_kW)
   return { kW: individual - group, pct: individual > 0 ? (1 - group / individual) * 100 : 0 }
 }
+
+// ==============================================================================================================
+// Z2 — the two readings the ORIGINAL's right column shows and this file did not have yet.
+// (plan "Svelte UI in the AnyLogic order", zone Z2; screenshots chrome_qj2sOwbncI.png = PROFIELEN and
+//  chrome_p2nu40RPj7.png = TOTALEN, both in C:\dev\lux2\screenshots-anylogic\.)
+// Neither adds an engine call or a serializer field: both are thin re-readings of blocks the payload already
+// carries (the week slices, and the sankey's per-carrier import/export totals). Guards, tokens and style follow
+// the builders above verbatim.
+// ==============================================================================================================
+
+/**
+ * PROFIELEN as the original splits it: not one chart with two lines, but TWO stacked charts — "Consumptie"
+ * on top, "Productie" under it — over the same representative week `weekOption` plots as a pair. Same numbers,
+ * same WeekSlice; only the split is new.
+ * Shape, not colour, keeps them apart when they are read one under the other: productie draws solid,
+ * consumptie dashed — exactly the convention weekOption already uses (DESIGN.md §0.3).
+ */
+export function weekSeriesOption(week: WeekSlice | undefined | null, kind: 'consumption' | 'production') {
+  const isProd = kind === 'production'
+  const src = (isProd ? week?.production_kW : week?.consumption_kW) || []
+  const pts = src.map((v, i) => [i * 0.25, v])
+  const days = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
+  const color = cssVar(isProd ? '--dv-cat-1' : '--dv-cat-4')
+  return {
+    animation: false,
+    textStyle: chartTextStyle(),
+    grid: { left: 56, right: 16, top: 16, bottom: 26 },
+    legend: { show: false },
+    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
+    xAxis: {
+      type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => days[Math.round(h / 24) % 7] || '' },
+    },
+    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    series: [{
+      name: isProd ? 'productie' : 'verbruik',
+      type: 'line',
+      data: pts,
+      showSymbol: false,
+      lineStyle: isProd ? { width: 1.8, color } : { width: 1.8, color, type: 'dashed' },
+      areaStyle: { color, opacity: 0.22 },
+    }],
+  }
+}
+
+/** The carrier filter of the original's TOTALEN radio row 1 (Elektriciteit / Warmte / Alle energiedragers). */
+export type TotalsCarrier = 'ELECTRICITY' | 'HEAT' | 'ALL'
+
+/** One legend row of TOTALEN: the carrier's name, its MWh and its share — the original prints all three. */
+export interface CarrierTotalRow {
+  readonly key: string
+  readonly label: string
+  readonly mwh: number
+  readonly pct: number
+  /** token name of the fill, so the panel's legend swatch and the bar segment read the same colour */
+  readonly colorVar: string
+  /** index into the DECAL table, so the legend swatch can repeat the bar's hatch (shape cue) */
+  readonly decalIndex: number
+}
+
+// Order and naming follow the original's own legend (chrome_p2nu40RPj7.png: Elektriciteit, Gas,
+// Diesel & Benzine). The first three colours are the ORIGINAL's measured totals-bar palette
+// (--lux-total-*, atlas "Measured palette"); Warmte and Waterstof have no measured counterpart there —
+// they never appear in that screenshot — so they fall back to LUX's own series tokens.
+const TOTALS_ORDER: ReadonlyArray<{
+  key: string; label: string; colorVar: string; imp: keyof SankeyData; exp?: keyof SankeyData
+}> = [
+  { key: 'ELECTRICITY', label: 'Elektriciteit', colorVar: '--lux-total-electricity', imp: 'importElectricity_MWh', exp: 'exportElectricity_MWh' },
+  { key: 'METHANE', label: 'Gas', colorVar: '--lux-total-gas', imp: 'importMethane_MWh' },
+  { key: 'PETROLEUM_FUEL', label: 'Diesel & Benzine', colorVar: '--lux-total-fuel', imp: 'importPetroleum_MWh' },
+  { key: 'HEAT', label: 'Warmte', colorVar: '--lux-series-gas', imp: 'importHeat_MWh' },
+  { key: 'HYDROGEN', label: 'Waterstof', colorVar: '--lux-series-electrolyser', imp: 'importHydrogen_MWh', exp: 'exportHydrogen_MWh' },
+]
+
+/**
+ * The import (or export) total per energy carrier over the year, with each carrier's share of that direction.
+ * Source is the sankey block the payload already carries — the same numbers the Energiestromen diagram draws,
+ * read as a table instead of as bands. Carriers with nothing in that direction are left out, exactly as the
+ * original's legend does.
+ */
+export function carrierTotals(
+  s: SankeyData | undefined | null,
+  carrier: TotalsCarrier,
+  dir: 'import' | 'export',
+): CarrierTotalRow[] {
+  const d = s || {}
+  const picked: Array<{ key: string; label: string; mwh: number; colorVar: string; decalIndex: number }> = []
+  TOTALS_ORDER.forEach((c, i) => {
+    if (carrier !== 'ALL' && carrier !== c.key) return
+    const field = dir === 'import' ? c.imp : c.exp
+    if (!field) return
+    const mwh = num(d[field] as number | null | undefined)
+    if (mwh <= 0) return
+    picked.push({ key: c.key, label: c.label, mwh, colorVar: c.colorVar, decalIndex: i })
+  })
+  const total = picked.reduce((a, r) => a + r.mwh, 0)
+  return picked.map((r) => ({ ...r, pct: total > 0 ? (r.mwh / total) * 100 : 0 }))
+}
+
+/**
+ * TOTALEN: import and export as two horizontal stacked bars, one segment per energy carrier — the original's
+ * own shape (chrome_p2nu40RPj7.png). Every segment carries a decal, so the stack is readable without colour;
+ * the panel prints the carrier name, its MWh and its % next to the bars, which is what the original does too.
+ */
+export function carrierTotalsOption(s: SankeyData | undefined | null, carrier: TotalsCarrier) {
+  const imp = carrierTotals(s, carrier, 'import')
+  const exp = carrierTotals(s, carrier, 'export')
+  // ECharts stacks a category axis bottom-up, so Export first puts Import on the top row — the original's order.
+  const cats = ['Export', 'Import']
+  const keys: string[] = []
+  for (const r of [...imp, ...exp]) if (!keys.includes(r.key)) keys.push(r.key)
+  const fmtMwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
+  const series = keys.map((k) => {
+    const ri = imp.find((r) => r.key === k)
+    const re = exp.find((r) => r.key === k)
+    const ref = ri || re
+    return {
+      name: ref ? ref.label : k,
+      type: 'bar',
+      stack: 'totaal',
+      barMaxWidth: 34,
+      itemStyle: { color: cssVar(ref ? ref.colorVar : '--dv-base'), decal: decal(ref ? ref.decalIndex : 0) },
+      data: [re ? re.mwh : 0, ri ? ri.mwh : 0],
+    }
+  })
+  return {
+    animation: false,
+    textStyle: chartTextStyle(),
+    grid: { left: 8, right: 24, top: 14, bottom: 24, containLabel: true },
+    legend: { show: false },
+    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => fmtMwh(v) },
+    xAxis: {
+      type: 'value', min: 0, name: 'MWh/jaar',
+      nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() },
+      ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
+        formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+    },
+    yAxis: { type: 'category', data: cats, ...axisBase(), splitLine: { show: false } },
+    series: series.length ? series : [{ type: 'bar', barMaxWidth: 34, data: [0, 0] }],
+  }
+}
