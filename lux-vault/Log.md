@@ -2,6 +2,15 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — A-27 running: the remake builds and draws; fonts half-fixed, HolonBLOCK2 stand-in built
+
+- **What**: after the Lombok hook, Ate's Friday remake **builds and runs on the PLE** (Auke's screenshot: map, KPIs, live charts — so the "backdate for Professional 8.9.6" fallback is dead, and the PLE has no licence-size objection to this model). Remaining fault was the lettering.
+- **Measured, with AnyLogic's own JVM** (`…\AnyLogic 8.9 PLE\jre\bin\java.exe`, `getAvailableFontFamilyNames()`, 462 families): `HOLONline2` **AVAILABLE** — Auke's own install landed machine-wide (`C:\Windows\Fonts` + HKLM), covering the ~828 body-text references. `HolonBLOCK2` **MISSING** — the 68 heading references fall back to Arial.
+- **Why his install did not fix it**: he installed a file *named* `HolonBLOCK2.otf`, but the family name recorded **inside** it is `HolonBLOCK2CAPS` — visible in the registry as `HolonBLOCK2CAPS (TrueType) = HolonBLOCK2.otf`. Java matches the internal family name, never the filename. This confirms E1's recorded deviation (Log 26 Jul): **no file carrying the family `HolonBLOCK2` exists at Zenmo**, C-drive-wide.
+- **Built as a stand-in**: `C:\dev\remake-capture\fonts-for-capture\HolonBLOCK2-for-capture.otf` — the house-style `HolonBLOCK2CAPS.otf` with 10 name records + the CFF font name rewritten (fontTools 4.58.5). Verified in the PLE's own Java: family `HolonBLOCK2`, **125 glyphs in = 125 out**, draws "SCENARIO NETBELASTING 2026"; and the CAPS file carries **26 genuine lowercase glyphs, 0 of them the uppercase glyph reused**, so substituting it does not secretly capitalise mixed-case headings. Folder carries a `README.txt` stating all of this and the undo. Outside git.
+- **Open, and named as such**: whether the real `HolonBLOCK2` still exists on Bas's or Kofi's machine — ask Monday; their file beats the stand-in. Installing the stand-in is Auke's click (admin), so **unverified in a running model** until he does it.
+- **Ruled out along the way**: per-user font installs being invisible to Java (his were all-users), fonts embedded in the 10 remake jars (0 font entries), and font files inside the remake repos (0 binaries — the model expects them installed).
+
 ## 2026-07-26 — A-27 first click: 170 build errors diagnosed to the missing Lombok hook in the fresh PLE
 
 - **What**: Auke ran the staged remake in AnyLogic PLE 8.9.9 (right-click → Run); model window opened with an animation NullPointerException and **170 errors**. Diagnosed from this machine without needing his clicks: the Eclipse marker snapshots in `C:\Users\auke\.AnyLogicPLE\Workspace8.8` show the errors are all one family — `The method builder() is undefined for the type Battery_data / Building_data / … / Settings / User`, plus missing getters — the signature of Lombok annotations not being processed at compile time.
