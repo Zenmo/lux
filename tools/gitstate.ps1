@@ -13,8 +13,10 @@
 
 $ErrorActionPreference = 'SilentlyContinue'
 
+# Find the repo from THIS script's own location, so it works no matter where you run it from.
+Set-Location (Split-Path $PSScriptRoot -Parent)
 $root = git rev-parse --show-toplevel 2>$null
-if (-not $root) { Write-Host "Not inside a git repository."; exit 1 }
+if (-not $root) { Write-Host "Could not find the git repo (script is at $PSScriptRoot)."; exit 1 }
 Set-Location $root
 
 $L = New-Object System.Collections.Generic.List[string]
