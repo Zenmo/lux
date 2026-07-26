@@ -18,6 +18,7 @@
 | [[Proposal - gate the commit, not the desk]] | After the first red PR (#39): will the "checked the desk, shipped the box" mistake recur, and six candidate cures with measured wall-time costs | **done — all six implemented 25 Jul 17:45**, each red/green proved |
 | [[Contract inventory - the 9 API endpoints]] | **The descriptive groundwork for Erik's API design (#2)**: every request/response key tree of the 9 `CatalogServer` endpoints — 245 distinct key names / 1 093 key paths, Java-side type, nullability and consuming frontend file per key, plus the error shapes. Neutral markdown, no schema language, no recommendation. Measured on `bc04574` | **delivered — groundwork for issue #2** |
 | [[Auke's review checklist]] | Round-1 worksheet — all eleven questions (Q0–Q10) answered 25 Jul, folded into plan v3 | done (record) |
+| [[GitHub workflow - for Monday discussion]] | **The push/CI-minutes topic for Monday's team debrief**: the measured 2,071-minute burn (52% was notes-only pushes), the two fixes already in (A-30 budget, A-31 checker), the interim push-nudge, and five open questions (vault placement, squash, cadence, private-vs-public, the standing commit-and-merge rule) — no position taken | **for Monday (A-05)** — discussion note, not an Auke action |
 
 ## How a plan works here
 
