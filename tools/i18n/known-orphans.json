@@ -1,0 +1,69 @@
+{
+  "what": "Rows of the UI-string table that no file under frontend/src reads. Measured, not guessed: tools/i18n/check-key-parity.mjs found 36 of 261 when this unit was rebased onto main (26 Jul, main 545a518) — the 12 it inherited from commit 53a4278 plus 24 that main's own 26 July work created.",
+  "policy": "This list freezes the debt at 36. A THIRTY-SEVENTH orphan turns CI red; that is the point. Fixing one (wiring it up, or deleting the row) means deleting its line here in the same commit. A key may only be listed INSIDE a group, so every frozen orphan carries a stated reason; check-key-parity.mjs flattens the groups and accepts nothing outside them.",
+  "cost": "36 rows of the 261 on the worksheet are text Auke reviews and translates for a screen that never shows it.",
+  "checkedBy": "tools/i18n/check-key-parity.mjs (own workflow, .github/workflows/ui-strings.yml)",
+  "groups": [
+    {
+      "reason": "Inherited — already dead on 53a4278, the commit this unit forked from. Not this unit's code to touch, and the 25 Jul measurement of 12 is unchanged.",
+      "keys": [
+        "map.building.viewingConnection",
+        "map.building.unknownAddress",
+        "map.selection.clear",
+        "results.scope.buildingPrefix",
+        "filter.status.nbhOne",
+        "filter.status.nbhMany",
+        "filter.status.nbhNone",
+        "results.scope.selectionPrefix",
+        "company.simulateYear",
+        "ehub.nfato.pickReceivingReset",
+        "ehub.flows.header",
+        "ehub.flows.profile"
+      ]
+    },
+    {
+      "reason": "The screen that showed them was removed in the taste round of 26 July. The two grey sub-title lines under the results title went (comment at frontend/src/lib/components/ResultsPanel.svelte:541) and the Balanssluiting tile went with them (comment around line 571, quoting Auke: 'moet er helemaal niet zijn'). The rows are kept rather than deleted because the wording is reviewed text a future tile should not have to reinvent.",
+      "keys": [
+        "results.header.viewing",
+        "results.scope.area",
+        "results.scope.genericConnection",
+        "results.scope.gridNodePrefix",
+        "results.kpi.balanceClosure",
+        "results.kpi.balanceClosureContext",
+        "company.resultsHeading",
+        "ehub.panel.close"
+      ]
+    },
+    {
+      "reason": "REGRESSION, recorded rather than fixed here: the layers button moved into the app header on 26 July and its text was typed in as a literal — frontend/src/App.svelte:1051 reads `Lagen` where it should read `{t('map.overlay.toggle')}`. That is exactly what the G4 standing constraint forbids ('zero hardcoded UI strings outside the table'), and the measurable consequence is that the header still says Lagen with the switch on EN. Fixing it is a frontend/** change and this unit is fenced out of frontend/**.",
+      "keys": [
+        "map.overlay.toggle"
+      ]
+    },
+    {
+      "reason": "Superseded — each is the old 'the backend does not serve this field' reason, replaced by a .note2 row that states what the field now does. frontend/src/lib/overlays.ts and the filter registry already point at the .note2 keys (e.g. overlays.ts:108 sourceNoteKey: 'map.overlay.parkingType.note2'); the old rows survive only because deleting them is a frontend change.",
+      "keys": [
+        "map.overlay.energyLabel.note",
+        "map.overlay.parkingType.note",
+        "map.overlay.custom.note",
+        "filter.option.detailed.note",
+        "filter.option.nonDetailed.note",
+        "filter.option.hasTransport.note",
+        "filter.option.hasEv.note",
+        "filter.option.neighbourhood.note"
+      ]
+    },
+    {
+      "reason": "Added ahead of their use by the F1/F2 units of 26 July: the rows exist, the code that would render them does not name them (the legends are built without these keys, and frontend/src/lib/results.ts:247 computes availableCount while the counter text is never drawn). Either wire them up or drop the rows — a decision for the unit that owns those screens.",
+      "keys": [
+        "results.mode.availableCount",
+        "map.overlay.energyLabel.legend",
+        "map.overlay.parkingType.legend",
+        "map.overlay.parkingType.own",
+        "map.overlay.parkingType.public",
+        "map.overlay.parkingType.unknown",
+        "map.overlay.custom.legend"
+      ]
+    }
+  ]
+}
