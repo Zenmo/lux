@@ -14,11 +14,40 @@
 #
 # The anchors need the survey fixture (spike/fixtures/, committed) and the two demo databases
 # (backend/merged/data/, committed), so a fresh clone is enough - no goldens, the harness self-diffs.
+#
+# ------------------------------------------------------------------------------------------------
+# COST CONTROL (added 26 Jul 2026, after we spent the whole month's free Actions allowance in a day).
+#
+# Measured from GitHub's own per-job records over the repo's entire 25-26 Jul history: 239 runs,
+# 572 jobs, 2,071 billable minutes. The single biggest slice - 119 runs, 1,067 minutes, 52% of the
+# total - was pushes to main that changed NOTHING but markdown notes in lux-vault/ or Personal (Auke)/.
+# Every one of those recompiled Java and ran the full test suite because a note changed. Two fixes,
+# neither of which changes what actually gets checked on a real code change:
+#
+#   1. paths-ignore below: a push or PR whose files are ALL under the two vault roots starts no job.
+#      A mixed change (any code file alongside notes) is NOT ignored - it still runs everything.
+#      This is safe against the "required check never reports" trap only because this repo has no
+#      required status checks (branch protection is a paid feature and is off here).
+#   2. concurrency below: a newer push to a branch cancels the older run still grinding on that same
+#      branch. Grouped per ref, so main and each PR branch are independent - a burst of pushes to one
+#      branch keeps only the newest run's verdict, which is the head that matters.
+# ------------------------------------------------------------------------------------------------
 name: ci
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'lux-vault/**'
+      - 'Personal (Auke)/**'
   pull_request:
+    paths-ignore:
+      - 'lux-vault/**'
+      - 'Personal (Auke)/**'
+
+# One in-flight run per branch; a newer push cancels the older. See COST CONTROL above.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
