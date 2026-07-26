@@ -11,6 +11,9 @@
   import maplibregl from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
   import { showRoofs as roofsShow, hideRoofs as roofsHide } from '../map/roofs.js'
+  // Z3: de LEGENDA hangt BOVENAAN de kaart en klapt uit — het flex-lab-patroon, niet de doos onder de
+  // kaart die het origineel heeft (plan "Svelte UI in de AnyLogic order", grondregel 3).
+  import MapLegend from '../map/MapLegend.svelte'
 
   let { geo = null, buildings = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
 
@@ -795,6 +798,13 @@
       center: [4.705, 52.514], zoom: 13, maxPitch: 75,
       attributionControl: { compact: true },
     })
+    // Z3 — ZOOM-KNOP. Het origineel heeft rechtsonder IN de kaart een verticale +/- pil
+    // (screenshots-anylogic\chrome_qj2sOwbncI.png). Die stond hier nog niet: er was alleen scroll- en
+    // pinch-zoom. MapLibre's eigen NavigationControl is de JS-native oplossing (grondregel 4 — geen
+    // eigen bouwsel als het framework het al kan); geen kompas, want het origineel heeft er ook geen.
+    // De CSS onderaan dit bestand schuift de hoek naar links, zodat de knop niet onder de rechterrail
+    // verdwijnt — hij hoort rechtsonder in de KAART, niet rechtsonder in het venster.
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false, showZoom: true }), 'bottom-right')
     if (typeof window !== 'undefined') window.__zeroMap = map // debug handle
     map.on('load', () => {
       loaded = true
@@ -867,9 +877,103 @@
   $effect(() => { const o = overlayPaint; if (map && loaded) applyOverlay() }) // eslint-disable-line no-unused-vars
   // Selectie (pand + zijn aansluitingen + het actieve adres).
   $effect(() => { const s = selection, g = geo; if (map && loaded) applySelection() }) // eslint-disable-line no-unused-vars
+
+  // ── Z3 — WAT DE LEGENDA BOVENAAN DE KAART LAAT ZIEN ───────────────────────────────────────────────
+  // Het origineel zet onder de kaart een doos "LEGENDA" met vier rijen en de aantallen erbij:
+  // Selectie · Gedetailleerd bedrijf: 13 · Standaard bedrijf: 208 · Overige gebouwen
+  // (screenshots-anylogic\chrome_qj2sOwbncI.png). De VORM daarvan nemen we over — klasse + naam +
+  // aantal — maar alleen voor klassen die deze kaart ook echt tekent. De splitsing
+  // gedetailleerd/standaard bedrijf bestaat hier niet: `houses-fill` schildert álle panden met
+  // dezelfde --lux-accent-fill. Een legenda die die splitsing tóch zou tonen, zou iets beweren wat de
+  // kaart niet doet — precies de fout die unit E3b moest repareren. Staat dus in de gatenlijst, niet
+  // in dit paneel.
+  //
+  // De tellingen zijn afgeleid, niet geteld tijdens het tekenen: één keer per datawissel.
+  const legendBuildingCount = $derived((buildings?.features ?? []).length)
+  // Aansluitingen zonder BAG-voetafdruk = precies de features van de laag `conns-fallback` (grijze stip).
+  const legendFallbackCount = $derived.by(() => {
+    const covered = new Set()
+    for (const f of buildings?.features ?? []) for (const id of connIdsOf(f.properties)) covered.add(id)
+    return (geo?.connections ?? []).filter((c) => !covered.has(c.id)).length
+  })
+  const legendNodeCount = $derived((geo?.gridNodes ?? []).length)
+  // Hoeveel panden staan er in de selectie-omtrek (`houses-sel`)? Eén bij een pandklik, meer bij een
+  // filterselectie (G4-③).
+  const legendSelCount = $derived(
+    selection?.pandids?.length ? selection.pandids.length : (selection?.pandid ? 1 : 0),
+  )
+  const hasMapSelection = $derived(legendSelCount > 0 || (selection?.gcIds?.length ?? 0) > 0)
+
+  // Elke kleur komt binnen als CSS-variabele — dezelfde tokens die de kaartlagen hierboven via dv()
+  // oplossen. Geen enkele hex in dit blok, zodat legenda en kaart niet opnieuw uit elkaar kunnen lopen.
+  const legendGroups = $derived.by(() => {
+    const out = []
+    const base = []
+    if (legendSelCount) {
+      base.push({
+        label: legendSelCount > 1 ? 'Selectie (gekozen panden)' : 'Selectie (gekozen pand)',
+        shape: 'ring', color: 'var(--lux-accent-strong)', count: legendSelCount,
+        note: 'De kaart tekent een dikke omtrek om het pand — vorm, niet alleen kleur.',
+      })
+    }
+    base.push({ label: 'Gebouw (BAG-pand)', shape: 'square', color: 'var(--lux-accent-fill)', count: legendBuildingCount })
+    if (legendFallbackCount) {
+      base.push({ label: 'Aansluiting zonder pand', shape: 'dot', color: 'var(--lux-text-muted)', count: legendFallbackCount })
+    }
+    if (legendNodeCount) {
+      base.push({
+        label: knelpunt ? 'Trafo (gekleurd naar belasting)' : 'Trafo (kleur = stationstype)',
+        shape: 'dot', color: knelpunt ? 'var(--dv-load-mid)' : 'var(--dv-station-net)', count: legendNodeCount,
+      })
+    }
+    out.push({
+      title: 'GEBOUWEN & AANSLUITINGEN',
+      note: '(het origineel splitst hier ook nog gedetailleerd/standaard bedrijf — die klasse tekent deze kaart niet)',
+      rows: base,
+    })
+
+    // Tweede groep: WELKE extra lagen staan aan. Bewust géén kopie van de bucket-rijen uit de
+    // Legenda-knop in de kop — die staan daar al, per laag volledig uitgeschreven. Hier alleen de
+    // laag zelf met het symbool waarmee de kaart hem tekent, plus de verwijzing.
+    const lay = []
+    if (showNet && net) lay.push({ label: 'Elektriciteitsnet (kleur + dikte + dash = spanning)', shape: 'line', color: 'var(--dv-vclass-10kv)' })
+    if (showNet && net && knelpunt) lay.push({ label: 'Trafo-belasting (piek / capaciteit)', shape: 'dot', color: 'var(--dv-load-mid)' })
+    if (showChargers && chargers) lay.push({ label: 'Publieke laadpalen', shape: 'dot', color: 'var(--dv-marker-charger)' })
+    if (showStoringen && storingen) lay.push({ label: 'Storingen (12 mnd, PC4)', shape: 'square', color: 'var(--dv-outage-mid)' })
+    if (showCongestie && congestie) lay.push({ label: `Transportschaarste (${congMode === 'opwek' ? 'opwek/ODN' : 'afname/LDN'})`, shape: 'square', color: 'var(--dv-load-mid)' })
+    if (showFeeders && feeders) {
+      const lvl = feederLevel === 'LV' ? 'LS-trafo' : feederLevel === 'MS' ? 'MS-station' : 'HV-station'
+      lay.push({ label: `Verzorgingsgebieden (${lvl})`, shape: 'square', color: feederVar(feederLevel), dashed: true })
+    }
+    if (lay.length) {
+      out.push({ title: 'ACTIEVE EXTRA LAGEN', note: '(alle symbolen per laag: knop Legenda in de kop)', rows: lay })
+    }
+    return out
+  })
 </script>
 
 <div class="map" bind:this={container}></div>
+
+<!-- Z3 — DE LEGENDA, BOVENAAN DE KAART EN INGEKLAPT (grondregel 3, Auke's woorden). Het origineel zet
+     hem in een doos ONDER de kaart; hier is het een uitklapknop over de kaart, in dezelfde vorm als de
+     lagen-knop, zoals in flex-lab (screenshots-anylogic\firefox_cQWn5NsLAv.png). -->
+<MapLegend groups={legendGroups} />
+
+<!-- Z3 — DE PROMPT. Het origineel heeft naast de LEGENDA-doos een grijze balk die "Selecteer een gebouw
+     of trafostation" zegt zolang er niets gekozen is, en daarna het gekozen bedrijf + de knop naar het
+     bedrijfsportaal toont (screenshots-anylogic\chrome_qj2sOwbncI.png resp. chrome_AC6HUITPBQ.png).
+     De legenda is naar boven verhuisd; de prompt blijft op de plek van die balk staan: onderaan de
+     kaart, tussen de lagen-knop (linksonder) en de zoom-knop (rechtsonder). Hij verdwijnt zodra er
+     iets gekozen is — dan neemt de lees-uit hierboven, de adreskiezer of de rechterrail het over.
+     `pointer-events: none`: de balk mag nooit een kaartklik opeten. -->
+{#if !selected && !hasMapSelection}
+  <div class="map-prompt" data-testid="map-select-prompt">
+    <span class="map-prompt__pill">
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m3 3 7.5 18 2.5-7.5L20.5 11z"/></svg>
+      Selecteer een gebouw of trafostation
+    </span>
+  </div>
+{/if}
 
 <!-- Lees-uit: verschijnt bij klik op een trafo (belasting), laadpaal, voedingsgebied (NBNL) of storing. Op alle schermen. -->
 {#if selected}
@@ -940,6 +1044,68 @@
   .map { position: absolute; inset: 0; width: 100%; height: 100%; }
   /* Eén getal voor 'hangt onder de kop' — zie --lux-header-offset in lux-tokens.css. */
   .readout-dock { top: var(--lux-header-offset); }
+
+  /* ── Z3 — ZOOM RECHTSONDER IN DE KAART ─────────────────────────────────────────────────────────────
+     MapLibre hangt zijn knoppen in de hoek van de KAARTCONTAINER, en die container is hier het hele
+     venster: de kaart ligt full-bleed onder de zwevende rails. Zonder correctie zou de zoomknop dus
+     achter de resultatenrail verdwijnen. Deze regels schuiven de hoek naar de rand van de ZICHTBARE
+     kaart, met dezelfde getallen die de linkerkant al gebruikt (--lux-dock-*-clear, benoemd door de
+     skeleton-unit). Onder lg stapelt de app en valt de hoek terug op de vensterrand.
+     De attributie zit in dezelfde hoek en schuift mee — die stond tot nu toe achter de rail. */
+  .map :global(.maplibregl-ctrl-bottom-right) { right: var(--lux-space-3); bottom: var(--lux-space-3); }
+  @media (min-width: 1024px) { .map :global(.maplibregl-ctrl-bottom-right) { right: var(--lux-dock-right-clear); } }
+  /* Vanaf 1700px is de rechterrail 600px (--lux-rail-right-w-wide), dus schuift de hoek mee. */
+  @media (min-width: 1700px) {
+    .map :global(.maplibregl-ctrl-bottom-right) { right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)); }
+  }
+  /* Vorm van het origineel: één verticale pil met + en -. BEWUSTE AFWIJKING: het origineel vult die pil
+     donkerteal met witte tekens; MapLibre tekent zijn + en - als donkere achtergrond-SVG die je niet
+     kunt omkleuren zonder de icoon-bestanden te vervangen. Vulling blijft dus wit —
+     --lux-tabbar-active-bg, de gemeten witte kaartvulling van het origineel en thema-onafhankelijk —
+     zodat de tekens in beide thema's leesbaar blijven. Vorm en plek zijn wel die van het origineel. */
+  .map :global(.maplibregl-ctrl-group) {
+    background: var(--lux-tabbar-active-bg);
+    border: 1px solid var(--lux-border-strong);
+    border-radius: var(--lux-radius-full);
+    box-shadow: none;
+    overflow: hidden;
+  }
+  .map :global(.maplibregl-ctrl-group button) { width: 32px; height: 32px; }
+
+  /* ── Z3 — "Selecteer een gebouw of trafostation" ───────────────────────────────────────────────────
+     Onderaan de kaart, tussen de lagen-knop (linksonder) en de zoomknop (rechtsonder) — de plek waar
+     het origineel zijn grijze balk naast de LEGENDA-doos zet. De legenda zelf is naar boven verhuisd
+     (grondregel 3); deze balk niet, want daar is niets mis mee.
+     Kleur: --lux-cta-bg is exact het grijs van die balk (#efefef, gemeten in de atlas) en de inkt is het
+     merkzwart #1d1d1b; allebei thema-onafhankelijk, dus de balk blijft ook boven een donkere ondergrond
+     leesbaar. Contrast 14.7:1, berekend uit die twee tokenwaarden (niet op het scherm nagemeten). */
+  .map-prompt {
+    position: absolute;
+    bottom: var(--lux-space-3);
+    left: var(--lux-space-3);
+    right: var(--lux-space-3);
+    z-index: 12;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  @media (min-width: 1024px) {
+    .map-prompt { left: var(--lux-dock-left-clear); right: var(--lux-dock-right-clear); }
+  }
+  @media (min-width: 1700px) {
+    .map-prompt { right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)); }
+  }
+  .map-prompt__pill {
+    display: inline-flex; align-items: center; gap: var(--lux-space-1_5);
+    max-width: 100%;
+    padding: var(--lux-space-1_5) var(--lux-space-3);
+    border: 1px solid var(--lux-border-strong);
+    border-radius: var(--lux-radius-full);
+    background: var(--lux-cta-bg);
+    color: var(--lux-canvas-petrol-ink);
+    font-size: var(--lux-text-xs);
+    line-height: 1.3;
+  }
   /* Alleen de swatches die het lees-uit-paneel hierboven gebruikt; de volledige legenda-set staat nu in App.svelte.
      De stip draagt de klasse in TWEE cues: de vulling (dataviz-palet) en de ringdikte (box-shadow, per rij
      gezet) — dezelfde ringdikte-stap die de kaartlagen gebruiken. */

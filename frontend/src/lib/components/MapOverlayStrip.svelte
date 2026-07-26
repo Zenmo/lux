@@ -83,7 +83,13 @@
       {/each}
     </div>
 
-    <!-- gr_mapOverlayLegenda: one legend group per overlay; DEFAULT has no value coding, so no rows. -->
+    <!-- gr_mapOverlayLegenda: one legend group per overlay; DEFAULT has no value coding, so no rows.
+         Z3 — WAAROM DEZE LEGENDA HIER BLIJFT en niet mee naar boven verhuist: dit is niet de LEGENDA van
+         de kaart, maar de schaal van de GEKOZEN kaartlaag, en die hoort bij de knop die hem kiest. Dat
+         is ook wat het flex-lab-patroon doet dat Auke aanwijst (screenshots-anylogic\firefox_cQWn5NsLAv.png):
+         elke laag draagt zijn eigen stip in het lagen-paneel zelf. De LEGENDA van de kaart — de klassen
+         die het origineel onder de kaart zet — hangt nu boven-links over de kaart (MapLegend, gevoed
+         door MapView). -->
     <div class="ovl-legend" data-testid="map-overlay-legend">
       <p class="ovl-legend__title">{t('map.overlay.legendTitle')}</p>
       <p class="ovl-legend__note">{t(activeDef.sourceNoteKey)}</p>
@@ -147,13 +153,19 @@
      Spacing: the same pass moved 2/3/5 px values onto the 4 px scale (6 px is the one legal in-between
      step, --lux-space-1_5). Width went 216 -> 232 px to absorb the bigger type; the strip is our own
      vertical adaptation of a horizontal row of 60x60 squares, so no spec number moves. */
+  /* PLAATS (Z3, plan "Svelte UI in de AnyLogic order"): LINKSONDER IN DE KAART — precies waar het
+     origineel zijn `Lagen`-tegel zet (screenshots-anylogic\chrome_qj2sOwbncI.png, linksonder in het
+     kaartkader). Dat was hier al zo; alleen het getal 360 is vervangen door het token dat de
+     skeleton-unit er voor benoemde. De bovenkant stopt onder de LEGENDA-knop die nu boven-links over
+     de kaart hangt (MapLegend, top = --lux-header-offset + ~32px knop), zodat de twee kaartknoppen
+     elkaar niet raken zolang de legenda ingeklapt is. */
   .ovl-strip {
     position: fixed;
     left: var(--lux-space-3);
     bottom: var(--lux-space-3);
     z-index: 25;
     width: 232px;
-    max-height: calc(100vh - 140px);
+    max-height: calc(100vh - var(--lux-header-offset) - 60px);
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -164,18 +176,24 @@
     background: color-mix(in srgb, var(--lux-surface) 92%, transparent);
     backdrop-filter: blur(8px);
   }
-  /* Clear of the docked left panel (336 px + 12 px gutter) once the panels float over the map. */
-  @media (min-width: 1024px) { .ovl-strip { left: 360px; } }
+  /* Clear of the docked left panel (336 px + 12 px gutter) once the panels float over the map.
+     Dat is exact --lux-dock-left-clear; het losse getal 360 is weg. */
+  @media (min-width: 1024px) { .ovl-strip { left: var(--lux-dock-left-clear); } }
 
+  /* De `Lagen`-knop draagt nu de kleur van het origineel (grondregel 1): de donkerteal tegel met wit
+     opschrift, gemeten als #008080 (--lux-tabbar-bg / --lux-tabbar-fg in lux-tokens.css, atlas-tabel).
+     Wit op die teal is 4.77:1 — AA voor gewone tekst. De kleur is thema-onafhankelijk, net als de rest
+     van dat gemeten palet, dus de knop ziet er in beide thema's hetzelfde uit — precies de bedoeling
+     bij een knop die over een kaart hangt. */
   .ovl-toggle {
     display: flex; align-items: center; gap: var(--lux-space-2);
     width: 100%; padding: var(--lux-space-1_5) var(--lux-space-2);
-    border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
-    background: var(--lux-surface-2); color: var(--lux-text);
+    border: 1px solid var(--lux-tabbar-bg); border-radius: var(--lux-radius-sm);
+    background: var(--lux-tabbar-bg); color: var(--lux-tabbar-fg);
     font-family: var(--lux-font-heading); font-size: var(--lux-text-xs); font-weight: 700;
     letter-spacing: 0.02em; cursor: pointer;
   }
-  .ovl-toggle:hover { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
+  .ovl-toggle:hover { border-color: var(--lux-accent-border); background: var(--lux-accent-fill); color: var(--lux-on-accent); }
   .ovl-toggle:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
   .ovl-chev { margin-left: auto; transition: transform var(--lux-transition); }
   .ovl-chev--open { transform: rotate(180deg); }
