@@ -1335,7 +1335,11 @@
     gap: 2px;
     padding: 3px 3px 0;
     background: var(--lux-tabbar-bg);
-    border-radius: var(--lux-radius-md) var(--lux-radius-md) 0 0;
+    /* House corner shape (A-35, top-right square). Written out: the token is a 4-value shorthand and
+       nesting it inside another shorthand is invalid CSS (see lux-tokens.css). 10px = --lux-radius-md.
+       Attachment — the band's bottom edge butts the card below, so only the top corners were ever
+       rounded, and the top-right one goes square. */
+    border-radius: 10px 0 0 0;
     overflow: hidden;
   }
   .tabbar__tab {
@@ -1346,7 +1350,10 @@
     gap: var(--lux-space-2);
     padding: 9px var(--lux-space-2);
     border: 0;
-    border-radius: var(--lux-radius-sm) var(--lux-radius-sm) 0 0;
+    /* House corner shape (A-35) — same de-tokenising as .tabbar, one step smaller (6px =
+       --lux-radius-sm). The band has `padding: 3px 3px 0`, so the last tab's square top-right sits
+       3px inside the band and stays visible; it is not cut off by the band edge. */
+    border-radius: 6px 0 0 0;
     background: transparent;
     color: var(--lux-tabbar-fg);
     font: 600 var(--lux-text-sm)/1 var(--lux-font-heading);
@@ -1401,7 +1408,10 @@
     background: var(--lux-surface);
     border: 1px solid var(--lux-accent-border);
     border-top: 0;
-    border-radius: 0 0 var(--lux-radius-md) var(--lux-radius-md);
+    /* House corner shape (A-35). Written out (a 4-value token cannot nest in a shorthand).
+       Shape is UNCHANGED by the new style, on purpose: this card hangs off the tab bar above it, so
+       it has no free top-right corner to square — the intent is already carried by the band. */
+    border-radius: 0 0 10px 10px;
     /* same trick as .cta: cancel the column's 12px flex gap so the card hangs straight off whatever is
        above it (the tab bar, or the banner when one is showing). */
     margin-top: calc(-1 * var(--lux-space-3));
@@ -1516,6 +1526,9 @@
   .totlegend__dir { font-size: var(--lux-text-xs); font-weight: 700; color: var(--lux-text-muted); }
   .totlegend__row { display: flex; align-items: baseline; gap: var(--lux-space-1_5); font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
   .totlegend__row--empty { color: var(--lux-text-faint); font-style: italic; }
+  /* corner-audit: exempt — legend dot, 9x9px, and its sibling below is a circle. Squaring one corner
+     of a 9px mark reads as a rendering fault, not as the house shape (A-35); and the square-vs-circle
+     contrast between these two IS the cue, so neither may drift. */
   .totlegend__dot { flex: none; width: 9px; height: 9px; border-radius: 2px; border: 1px solid var(--lux-border-strong); }
   .totlegend__name { color: var(--lux-text); }
   .totlegend__val { margin-left: auto; font-variant-numeric: tabular-nums; }
@@ -1558,6 +1571,9 @@
     height: 9px;
     margin-right: var(--lux-space-1);
     vertical-align: -1px;
+    /* corner-audit: exempt — 9x9px chart-key swatch whose hatching has to match the ECharts decal
+       one-for-one. The house corner (A-35) would put a notch on the key that the bar in the chart
+       cannot have, so the shape tie the comment above describes would break. */
     border-radius: 2px;
     background-color: currentColor;
   }

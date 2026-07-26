@@ -555,7 +555,12 @@
   .eh__slot-tab {
     flex: 1; padding: var(--lux-space-1_5) var(--lux-space-2);
     border: 1px solid var(--lux-border); border-bottom: 2px solid transparent;
-    border-radius: var(--lux-radius-sm) var(--lux-radius-sm) 0 0;
+    /* House corner shape (A-35, top-right square). MUST stay written out: `var(--lux-radius-sm)
+       var(--lux-radius-sm) 0 0` expands to ten values, which makes the browser drop the whole
+       declaration and square all four corners — see the trap note in lux-tokens.css. 6px =
+       --lux-radius-sm. Tab: bottom edge joins the body below, so only the top corners round, and the
+       free top-right one goes square. */
+    border-radius: 6px 0 0 0;
     background: transparent; color: var(--lux-text-muted);
     font-size: var(--lux-text-xs); font-weight: 600; cursor: pointer;
   }

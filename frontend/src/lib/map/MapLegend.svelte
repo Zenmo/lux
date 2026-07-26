@@ -159,9 +159,12 @@
      een dikke lijn óm het pand) en een lijn (het net). De vorm alleen is al genoeg om de rijen uit
      elkaar te houden; de kleur komt er bovenop. */
   .mlg__sw { display: inline-block; flex: none; background: var(--sw); }
+  /* corner-audit: exempt — legend swatch, 13x10px. Its shape IS the cue (square vs dot vs ring vs
+     line), so it must not take the house corner (A-35) and drift away from the other three. */
   .mlg__sw--square { width: 13px; height: 10px; border-radius: 2px; }
   .mlg__sw--dot { width: 10px; height: 10px; border-radius: var(--lux-radius-full); }
   .mlg__sw--ring { width: 12px; height: 12px; border-radius: var(--lux-radius-full); background: transparent; border: 2.5px solid var(--sw); }
+  /* corner-audit: exempt — legend line swatch, 16x3px. Same family as .mlg__sw--square. */
   .mlg__sw--line { width: 16px; height: 3px; border-radius: 1px; }
   .mlg__sw--dashed { background: repeating-linear-gradient(90deg, var(--sw) 0 4px, transparent 4px 7px); }
 </style>

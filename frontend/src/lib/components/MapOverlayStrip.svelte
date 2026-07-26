@@ -224,9 +224,13 @@
     font-size: var(--lux-text-xs); font-weight: 700; color: var(--lux-text);
   }
   .ovl-rank--none { color: var(--lux-text-faint); }
+  /* corner-audit: exempt — legend swatch, 12x10px. The house shape (top-right square, A-35) is for
+     rectangles you read as boxes; on a mark this small a 2px notch reads as a rendering fault, and
+     swatch shape carries meaning here, so it stays identical across all the legend marks. */
   .ovl-sw { display: inline-block; width: 12px; height: 10px; border-radius: 2px; flex: none; }
   /* "geen waarde" carries three shape cues next to its grey: dashed swatch, dash glyph, empty width slot. */
   .ovl-sw--none { border: 1px dashed var(--lux-text-faint); background-clip: padding-box; }
+  /* corner-audit: exempt — legend line mark, 14px wide, 1px radius. Same family as .ovl-sw. */
   .ovl-w { display: inline-block; width: 14px; border-radius: 1px; flex: none; }
   .ovl-w--none { height: 1px; background: var(--lux-border-strong); }
 

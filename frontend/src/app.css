@@ -41,12 +41,23 @@
      two spellings for one value is how a scale drifts. Keep writing gap-1.5 / py-1.5. */
   --spacing: 4px;
 
-  /* Radii — incl. the Zenmo brand shape (one rounded corner bottom-left). */
+  /* Radii — incl. the Zenmo brand shape (one rounded corner bottom-left).
+     The values behind these keys are 4-value shorthands (the house corner shape, card A-35:
+     top-right square), so every `rounded-sm/-md/-lg/-brand` utility loses its top-right corner
+     for free. See lux-tokens.css for the shape and its one trap. */
   --radius-sm:    var(--lux-radius-sm);
   --radius-md:    var(--lux-radius-md);
   --radius-lg:    var(--lux-radius-lg);
   --radius-full:  var(--lux-radius-full);
   --radius-brand: var(--lux-radius-brand);
+  /* The bare `rounded` utility is NOT one of the bridged steps — Tailwind v4 resolves it from its
+     own `--radius` default (0.25rem), never from a theme key. Without this line the 15 bare
+     `rounded` elements (11 in App.svelte, plus DemoBadge, InfoPopover, CustomButton, Skeleton)
+     would keep all four corners and the shape would look half-applied. 4px is Tailwind's own
+     default magnitude, kept as-is; only the corner is taken away.
+     (`rounded-full` is unaffected: v4 hardcodes it to calc(infinity * 1px), not to a theme key —
+     which is what we want, circles stay circles.) */
+  --radius:       4px 0 4px 4px;
 
   /* Fonts */
   --font-display: var(--lux-font-display);

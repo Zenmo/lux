@@ -203,7 +203,9 @@
   .hm__ref { margin: 0; font-size: var(--lux-text-xs); color: var(--lux-text); }
   /* "geschat" is een woord, niet een tint — zo blijft de onzekerheid leesbaar zonder kleur. */
   .hm__est {
-    margin-left: .3rem; padding: 0 .3rem; border: 1px dashed var(--lux-border-strong); border-radius: .25rem;
+    /* House corner shape (A-35, top-right square) — a real bordered box, so it follows the rule. */
+    margin-left: .3rem; padding: 0 .3rem; border: 1px dashed var(--lux-border-strong);
+    border-radius: .25rem 0 .25rem .25rem;
     font-size: var(--lux-text-xs);
   }
   .hm__toggle {
@@ -212,7 +214,9 @@
   }
 
   .hm__blocked {
-    margin: 0; padding: .75rem; border: 1px dashed var(--lux-border-strong); border-radius: .375rem;
+    /* House corner shape (A-35, top-right square) — a real bordered panel, so it follows the rule. */
+    margin: 0; padding: .75rem; border: 1px dashed var(--lux-border-strong);
+    border-radius: .375rem 0 .375rem .375rem;
     font-size: var(--lux-text-sm); color: var(--lux-text);
   }
 
@@ -226,6 +230,9 @@
     display: grid; grid-template-columns: .875rem .75rem 1fr auto; align-items: center; gap: .375rem;
     font-size: var(--lux-text-xs); color: var(--lux-text);
   }
+  /* corner-audit: exempt — band legend swatch, 14x14px. Same family as the map legend swatches: at a
+     3px radius the house notch (A-35) reads as a rendering fault, and the bands must look identical
+     to each other so the +/- sign and the words stay the carriers. */
   .hm__swatch {
     width: .875rem; height: .875rem; border-radius: .1875rem; border: 1px solid var(--lux-border-strong);
   }

@@ -1,8 +1,12 @@
 # POC - corner shapes
 
+> [!success] ANSWERED — **B won, and it is on `main`.** Auke chose *top-right square, the rest rounded* in chat on 26 Jul (card **A-35**): *"make all rectangles have round corners except of the top right corner that would be truly rectangular."* Landed 27 Jul 2026 — see **[[#What landed]]** at the bottom. The four try-out branches and their preview ports are deleted; everything below is kept as the record of how the choice was made.
+
 *Four live try-outs of the Zenmo corner language on the LUX2 interface, 26 Jul 2026 evening. Throwaway branches; nothing touches `main`. The decision is card **A-35** on [[Auke's board]].*
 
 ## Look at them
+
+*(Historic — these servers and branches no longer exist. Kept because the numbers below are measured against them.)*
 
 All four run on this machine, against the live engine (backend on 8080):
 
@@ -56,6 +60,8 @@ Answer nothing → nothing changes: `main` untouched, branches parked.
 
 ## Cleanup recipe (option E, or after a winner is re-implemented on main)
 
+*Executed 27 Jul, after B landed — see below. The preview servers were left alone deliberately: this session's mandate forbade killing processes, so any still-listening 5197/5198/5200/5201 is debris for the sweep, not for a hand kill.*
+
 ```bash
 git worktree remove C:/dev/lux2/.claude/worktrees/poc-bottomleft
 git worktree remove C:/dev/lux2/.claude/worktrees/poc-topright
@@ -66,3 +72,35 @@ git push origin --delete poc/corner-bottomleft poc/corner-topright-square poc/co
 ```
 
 *AT ≈ 24 min agent wall-clock over the four variants (6.9 + 8.6 min first pair, 3.8 + 5.1 min second pair, pairs run in parallel) plus orchestration; HT = the look itself. Lead time: one evening.*
+
+## What landed
+
+**B, on `main`, 27 Jul 2026.** Route: **merge, not re-implement.** The note above predicted the branches would be unmergeable after `main` moved, and that turned out to be wrong — `git merge-tree` reported a clean merge, so the winning commit `8fda996` was **cherry-picked** onto `main` (its base `e00e4cc` is an ancestor of `main`, one commit, zero conflicts across 48 intervening commits). The POC's own machinery therefore shipped verbatim; what had to be added on top was *coverage* for the UI built since the try-outs were cut, plus rewriting every `POC`/`THROWAWAY` comment into house-shape wording.
+
+Three real gaps existed beyond the cherry-pick, all in code written after the try-outs:
+
+1. **`EHubCard.svelte`, the tab of the scenario save/load slots — the trap fired for real.** It read `border-radius: var(--lux-radius-sm) var(--lux-radius-sm) 0 0`. With the tokens now 4-value shorthands that expands to **ten** values, so the browser dropped the declaration and the tab rendered square on all four corners. Invisible to `svelte-check`, invisible to `vite build`, invisible in review — visible only on screen. Fixed by writing the numbers out (`6px 0 0 0`); measured live afterwards at `6px/0px/0px/0px`.
+2. **`NetloadHeatmap.svelte`** — the dashed "geschat" chip and the dashed "blocked" panel were still uniformly rounded; both now carry the corner.
+3. **`tools/corner-audit.mjs`** (new) — resolves every `border-radius` in `frontend/src` through the tokens and fails on the trap, on a uniform radius that is not a sanctioned exception, on a rounded top-right, on per-corner longhands and on per-corner Tailwind utilities. Green run: **113 declarations — 68 carry the square top-right, 36 circles/pills exempt by value, 9 sanctioned exceptions, 0 findings.** Proven able to fail: a throwaway file with all four fault kinds produced 4 findings and exit 1. Not wired into CI — that is a separate decision, so today it is a tool you run: `node tools/corner-audit.mjs`.
+
+**The sanctioned exceptions**, marked at each site with a `corner-audit: exempt — <reason>` comment rather than in a table, so the reason sits where the CSS is read:
+
+| Exception | Why |
+|---|---|
+| Circles and pills (radio dots, zoom pill, round icon buttons, toggle knobs, sliders) — matched by value, 36 of them | A square corner on a circle is damage, not style. The zoom pill is ours (`--lux-radius-full` on `.maplibregl-ctrl-group`), measured 34×66 at 999px. |
+| Legend swatches: `.ovl-sw`, `.ovl-w`, `.lg-sw`, `.mlg__sw--square`, `.mlg__sw--line`, `.hm__swatch`, `.totlegend__dot`, `.dv-key::before` | 9–16 px marks. A 1–3 px notch reads as a rendering fault, and swatch shape is a meaning cue (Auke is colourblind), so it must not differ from swatch to swatch. |
+| Scrollbar thumb | A browser part, not a panel. |
+
+**Attachment, not a miss**: `.tabbar`, `.tabbar__tab`, `.rt` and `.eh__slot-tab` sit on top of the surface below them, so only their top corners were ever round and the shape shows as `R 0 0 0`; `.ctrlcard` and `.portal__body-card` hang *under* a tab band and have no free top-right corner at all, so they are unchanged at `0 0 R R`. The tab look survives intact. The `.tabbar` has `padding: 3px 3px 0`, so the last tab's square corner sits 3 px inside the band and stays visible.
+
+**Measured live on `http://localhost:5175`** (both themes, 0 console errors throughout):
+
+| Screen | Carry the shape | Circles kept | Still round top-right |
+|---|---|---|---|
+| Main, light | 67 | 21 | **0** |
+| Main, dark | 68 | 20 | **0** |
+| Company portal, light | 15 | 6 | **0** |
+| Company portal, dark (whole page) | 46 | 24 | **0** |
+| E-hub card | 6 | 1 | **0** |
+
+Gates, all on the committed tree: `svelte-check` **179 files, 0 errors, 0 warnings** (same as the pre-change baseline); `npm run build` green, 791 modules, 2.62 s; the UI-strings loop 5/5 green (1079 rows, no mirror drift, Dutch digest `1a1b340c…` unchanged) — the CSS change moved no text, as expected.

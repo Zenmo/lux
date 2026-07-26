@@ -224,7 +224,10 @@
     font: 600 var(--lux-text-sm)/1.15 var(--lux-font-body);
     padding: 6px 12px;
     border: 0;
-    border-radius: 4px;
+    /* House corner shape (A-35) — the choice-list (keuzelijst) buttons themselves, which Auke asked
+       for by name. The group outline around them is `.seg` above; it takes the shape from
+       --lux-radius-sm for free. */
+    border-radius: 4px 0 4px 4px;
     background: transparent;
     color: var(--lux-text-muted);
     cursor: pointer;
