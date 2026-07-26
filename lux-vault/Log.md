@@ -2,6 +2,13 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — A-27 first click: 170 build errors diagnosed to the missing Lombok hook in the fresh PLE
+
+- **What**: Auke ran the staged remake in AnyLogic PLE 8.9.9 (right-click → Run); model window opened with an animation NullPointerException and **170 errors**. Diagnosed from this machine without needing his clicks: the Eclipse marker snapshots in `C:\Users\auke\.AnyLogicPLE\Workspace8.8` show the errors are all one family — `The method builder() is undefined for the type Battery_data / Building_data / … / Settings / User`, plus missing getters — the signature of Lombok annotations not being processed at compile time.
+- **Root cause, measured**: `C:\Program Files\AnyLogic 8.9 Professional\AnyLogic.ini` contains the team's hook `-javaagent:./lombok.jar` (jar present, 2,002 KB); the freshly updated PLE's `AnyLogic.ini` lacks it — a new install writes a clean ini. Ruled out first: all 7 jars the projects reference are present in the staged clones and match the `.alpx` entries (ZeroPackage, lombok, jackson-jsr310-2.21.0, vallum-863, jfreechart-1.5.4, jfreesvg-3.4.3, uplux-5); the open projects ARE the staged ones (autosave files written in `C:\dev\remake-capture\` at 15:34; the old copies in `AnylogicModels\` and `lux-refactor\` untouched after 15:22).
+- **Fix, in Auke's hands (needs admin)**: copy the repo's lombok.jar into the PLE folder + append the `-javaagent:` line to the PLE ini — written as one-time step 1 on card **A-27**. Unverified until his rerun; success = error counter 0.
+- **Parked, named**: the PLE log also says *"Canceled adding model resources because of files number threshold: 100"* (15:25) — possibly missing icons/images at runtime; check after the build is green.
+
 ## 2026-07-26 — A-27 rewritten for the desktop: remake capture staged and version-checked
 
 - **What**: Auke wants to photograph the original AnyLogic interface (Ate's Friday push) on the desktop, not the laptop; card **A-27** on [[Auke's board]] rewritten into a click-by-click desktop recipe. The four repos staged as shallow clones in `C:\dev\remake-capture\`: `Demo_Bedrijventerrein@UI_remake` = `82c901f` (Ate Hempenius, 24 Jul 16:43 — exactly the commit [[REMAKE_DELTA - demo]] mapped), `zero_Interface-Loader@main_UI-remake` = `0bd8ce0`, `zero_results_UI@main_UI-remake` = `fa9bf68` (both Bas, 24 Jul ±16:00), `zero_engine@main` = `2c87d49`; the demo's `data_Generic` submodule came along (12 entries).
