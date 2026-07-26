@@ -10,7 +10,17 @@
   import { onMount } from 'svelte'
   import maplibregl from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import { showRoofs as roofsShow, hideRoofs as roofsHide } from '../map/roofs.js'
+  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun } from '../map/roofs.js'
+  // ── DE ZON (kaart A-34, Auke's letter B: de demoversie) ────────────────────────────────────────────
+  // solar.js zegt WAAR de zon staat (NOAA-formule, datum+uur+plaats), sunLight.js wat dat moet
+  // OPLEVEREN op de drie oppervlakken die we kunnen verlichten, sunClock.svelte.js is de KLOK (één
+  // gedeelde state, het patroon van de thema-toggle) en SunClock.svelte is het knopje in de kaart.
+  // Deze component is de enige die de drie aan elkaar knoopt — zie het blok "DE ZON" onderaan het
+  // script. Geen bibliotheek toegevoegd: alles bij elkaar ~200 regels rekenwerk.
+  import SunClock from '../map/SunClock.svelte'
+  import { sunClock, pause as sunPause } from '../map/sunClock.svelte.js'
+  import { sunAtHour } from '../map/solar.js'
+  import { sunLook } from '../map/sunLight.js'
   // Z3: de LEGENDA hangt BOVENAAN de kaart en klapt uit — het flex-lab-patroon, niet de doos onder de
   // kaart die het origineel heeft (plan "Svelte UI in de AnyLogic order", grondregel 3).
   import MapLegend from '../map/MapLegend.svelte'
@@ -171,6 +181,11 @@
     map.addSource('base', { type: 'raster', tiles: s.tiles, tileSize: 256, attribution: s.attr })
     map.addLayer({ id: 'base', type: 'raster', source: 'base', paint: { 'raster-opacity': s.dim } }, firstOverlayId())
     if (map.getLayer('bg')) map.setPaintProperty('bg', 'background-color', s.bg)
+    // De ondergrond is net OPNIEUW aangemaakt, dus zijn schilder-eigenschappen staan weer op de
+    // standaard: het dag/nacht-licht moet er opnieuw op (zie applySun, punt 3). Zonder deze twee regels
+    // springt de kaart bij een ondergrond-wissel midden in de nacht terug naar volle dagheldering.
+    lastGround = null
+    applySun()
   }
 
   // ── GeoJSON-bronnen: trafo-knopen (punten) + huis-voetafdrukken + vangnet-stippen (huizen zonder pand) ──
@@ -797,6 +812,110 @@
     // Camera: alleen de PITCH wisselen (isometrisch bij 3D(+), plat bij 2D). Bearing/zoom/center blijven
     // staan zodat de oriëntatie behouden blijft bij het schakelen 2D <-> 3D <-> 3D+.
     map.easeTo({ pitch: is3d ? 60 : 0, duration: 600 })
+
+    // Het aanzicht bepaalt WELKE oppervlakken licht nodig hebben, dus na elke wissel de zon opnieuw
+    // toepassen: net gemounte daken komen zo op met de stand van de klok (zet je 3D+ aan om 21:00, dan
+    // staat de zon laag in het noordwesten, niet ergens in het midden van de dag).
+    applySun()
+  }
+
+  // ── DE ZON: één moment, drie oppervlakken ─────────────────────────────────────────────────────────
+  // WAT ER TE ZIEN IS. De klok (linksonder in de kaart) loopt door het gesimuleerde jaar 2025; per tik
+  // wordt de zonnestand voor dat moment en voor DIT gebied berekend, en die stand stuurt:
+  //   1. het licht op de 3D+-daken (three.js, in roofs.js) — het enige oppervlak waarvan wij ook het
+  //      omgevingslicht bezitten, dus het enige dat echt donker kan worden;
+  //   2. MapLibre's eigen licht op de 3D-extrusie (`setLight`, anchor 'map' = vast aan de wereld, niet
+  //      aan de camera; azimut vanaf noord, polair = 90 - hoogte). Alleen gezet als die extrusie ook
+  //      echt het zichtbare oppervlak is — in 2D staat hij uit en in 3D+ ligt hij op dekking 0 onder de
+  //      daken, en dan zou het per tik opnieuw zetten van een stijl-eigenschap alleen werk kosten;
+  //   3. de ondergrond: dat is een raster-laag, dus dag en nacht zijn drie schilder-eigenschappen
+  //      (brightness-max / saturation / hue-rotate) en er hoeft niets hertekend te worden.
+  //
+  // DE INSTRUMENTREGEL — de beslissing die het onderzoek als grootste risico aanmerkte. Staat er een
+  // kaartlaag aan, dan kleuren de gebouwen naar DATAWAARDE (applyOverlay hierboven). Een zon die die
+  // vlakken tint en dimt maakt die kleur onbetrouwbaar om te lezen. Daarom: zodra een kaartlaag actief
+  // is valt het licht automatisch terug op neutraal — puur wit, volle omgevingssterkte, en alle drie de
+  // ondergrond-eigenschappen terug op hun MapLibre-standaard — en de bediening zegt dat in woorden
+  // ("laag actief - licht neutraal"). De RICHTING blijft de klok volgen: wit licht op een gekleurd vlak
+  // schaalt de helderheid, het kan de kleurtoon niet verschuiven. Zo blijft de demo lopen zonder dat
+  // het instrument liegt.
+  //
+  // GEEN REPAINT-LUS. Elke wijziging vraagt precies één frame (roofs.js: `triggerRepaint()`), en de tik
+  // zelf bestaat alleen zolang er gespeeld wordt (sunClock.svelte.js: 10 Hz, gestopt bij pauze én bij
+  // een verborgen tabblad). Staat de klok stil, dan wordt er niets gevraagd — precies de reden die
+  // roofs.js noemt om géén 60-per-seconde-lus te draaien (flikker onder de half-transparante panelen).
+  //
+  // WAAR de zon voor gerekend wordt: het zwaartepunt van de punten van het GELADEN gebied zelf
+  // (gemeten: woonwijk 4,705 / 52,514 · bedrijventerrein 4,637 / 51,768 — dezelfde coördinaten die de
+  // dak-meta en het geo-bestand noemen). Over de paar kilometer van één gebied scheelt de zonnestand
+  // ~0,01°, dus het zwaartepunt is nauwkeurig genoeg en het is een gemeten getal, geen aanname.
+  const sunSite = $derived.by(() => {
+    const pts = [...(geo?.gridNodes ?? []), ...(geo?.connections ?? [])]
+    if (!pts.length) return { lon: 4.705, lat: 52.514 } // = de begin-center van de kaart hieronder
+    let lon = 0, lat = 0
+    for (const p of pts) { lon += p.lon; lat += p.lat }
+    return { lon: lon / pts.length, lat: lat / pts.length }
+  })
+  const sunNow = $derived.by(() => sunAtHour(sunClock.hour, sunSite.lat, sunSite.lon))
+  const sunLookNow = $derived.by(() => sunLook(sunNow.elevation, { neutral: overlayActive() }))
+  // De extrusie is alleen het ZICHTBARE oppervlak in 3D, en in 3D+ alleen als de daken niet gemount
+  // konden worden (dan is 3D+ een terugval op de extrusie — zie setViewDim).
+  const extrusionLit = () => viewDim === '3d' || (viewDim === '3dplus' && !roofsOn)
+
+  // Alleen schrijven wat verandert: bij vol daglicht en bij volle nacht staan deze getallen stil, dus
+  // dan gaat er geen enkele stijl-eigenschap heen en weer. Rond de op- en ondergang bewegen ze wel.
+  let lastGround = null
+  let lastMapLight = null
+  const same = (a, b, eps) => a != null && b != null && Math.abs(a - b) < eps
+
+  function applySun() {
+    if (!map || !loaded) return
+    const s = sunNow
+    const look = sunLookNow
+    // 1. de 3D+-daken
+    setRoofSun(map, { azimuth: s.azimuth, elevation: s.elevation, ...look.roof })
+    // 2. MapLibre's licht op de extrusie
+    if (extrusionLit()) {
+      const azimuth = Math.round(s.azimuth * 10) / 10
+      // Polair = 90 - hoogte, afgekapt op de horizon: de bibliotheek kent geen zon ONDER de horizon
+      // (die zou de onderkanten aanlichten). Hoe donker de nacht is, zegt de intensiteit.
+      const polar = Math.min(90, Math.round((90 - s.elevation) * 10) / 10)
+      const changed = !lastMapLight
+        || !same(lastMapLight.azimuth, azimuth, 0.15) || !same(lastMapLight.polar, polar, 0.15)
+        || !same(lastMapLight.intensity, look.mapLight.intensity, 0.01)
+        || lastMapLight.color !== look.mapLight.color
+      if (changed) {
+        lastMapLight = { azimuth, polar, intensity: look.mapLight.intensity, color: look.mapLight.color }
+        // NB: MapLibre's schaduwvlakken krijgen de TEGENkleur van het licht (één regel in zijn shader),
+        // dus een warme zon geeft blauwe schaduwzijden en het omgevingslicht staat vast op 0,03: de
+        // platte blokken kunnen nooit echt donker worden. Dat is de bibliotheek, niet onze keuze.
+        map.setLight({ anchor: 'map', position: [1.15, azimuth, polar], color: look.mapLight.color, intensity: look.mapLight.intensity })
+      }
+    }
+    // 3. de ondergrond (raster). Bij een actieve kaartlaag zijn dit exact de MapLibre-standaarden.
+    if (map.getLayer('base')) {
+      const g = look.ground
+      const bri = Math.round(g.brightnessMax * 100) / 100
+      const sat = Math.round(g.saturation * 100) / 100
+      const hue = Math.round(g.hueRotate * 10) / 10
+      if (!lastGround || !same(lastGround.bri, bri, 0.005) || !same(lastGround.sat, sat, 0.005) || !same(lastGround.hue, hue, 0.05)) {
+        lastGround = { bri, sat, hue }
+        map.setPaintProperty('base', 'raster-brightness-max', bri)
+        map.setPaintProperty('base', 'raster-saturation', sat)
+        map.setPaintProperty('base', 'raster-hue-rotate', hue)
+      }
+    }
+    // Debug-handle naast window.__zeroMap / __zeroOverlay: de zonnestand is zo uitleesbaar zonder
+    // screenshot (WebGL-screenshots bevriezen — dat staat al bij applyOverlay).
+    if (typeof window !== 'undefined') {
+      window.__zeroSun = {
+        hour: s.hour, step: s.step, dayOfYear: s.dayOfYear, offsetHours: s.offsetHours,
+        local: `${String(s.date).padStart(2, '0')}-${String(s.month + 1).padStart(2, '0')}-2025 ${String(s.hours).padStart(2, '0')}:${String(s.minutes).padStart(2, '0')}`,
+        elevation: s.elevation, azimuth: s.azimuth, phase: look.phase, neutral: look.neutral,
+        site: sunSite, playing: sunClock.playing, viewDim, roofsOn,
+        roof: look.roof, mapLight: look.mapLight, ground: look.ground,
+      }
+    }
   }
 
   function retokenize() {
@@ -850,7 +969,9 @@
     // Volg de thema-toggle: de vector-kleuren her-tokeniseren (de ondergrond-swap doet App via de basemap-prop).
     const obs = new MutationObserver(() => retokenize())
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-    return () => { obs.disconnect(); ro.disconnect(); map?.remove() }
+    // De klok-timer leeft in de store (zodat het knopje hem kan starten zonder de kaart te kennen), dus
+    // hij moet hier ook gestopt worden: verdwijnt de kaart, dan is er niets meer om te verlichten.
+    return () => { sunPause(); obs.disconnect(); ro.disconnect(); map?.remove() }
   })
 
   // Reageer op prop-wijzigingen (elk effect leest alleen zijn eigen state → geen kruis-triggers).
@@ -900,6 +1021,15 @@
   $effect(() => { const o = overlayPaint; if (map && loaded) applyOverlay() }) // eslint-disable-line no-unused-vars
   // Selectie (pand + zijn aansluitingen + het actieve adres).
   $effect(() => { const s = selection, g = geo; if (map && loaded) applySelection() }) // eslint-disable-line no-unused-vars
+  // DE ZON. Eén effect voor alle drie de oppervlakken: het leest de berekende stand en de bijbehorende
+  // look, dus het loopt bij elke tik van de klok, bij elk versleep van de schuif, bij een aanzicht-wissel
+  // en zodra een kaartlaag aan of uit gaat. Staat de klok stil, dan verandert er niets en gebeurt er niets.
+  // `sunClock.playing` staat er alleen bij zodat de debug-handle window.__zeroSun ook meteen na een
+  // klik op spelen/pauze klopt; applySun schrijft alleen wat echt verandert, dus dat kost niets.
+  $effect(() => { const s = sunNow, l = sunLookNow, p = sunClock.playing; if (map && loaded) applySun() }) // eslint-disable-line no-unused-vars
+  // De bediening moet kunnen ZEGGEN dat het licht neutraal gehouden wordt; dat weet alleen deze
+  // component (zij heeft overlayPaint), dus zij schrijft het in de gedeelde klok.
+  $effect(() => { sunClock.neutral = overlayActive() })
 
   // ── Z3 — WAT DE LEGENDA BOVENAAN DE KAART LAAT ZIEN ───────────────────────────────────────────────
   // Het origineel zet onder de kaart een doos "LEGENDA" met vier rijen en de aantallen erbij:
@@ -1142,6 +1272,11 @@
      lagen-knop, zoals in flex-lab (screenshots-anylogic\firefox_cQWn5NsLAv.png). -->
 <MapLegend groups={legendGroups} />
 
+<!-- DE ZONKLOK, linksonder IN de kaart (A-34, letter B). Speelknop + het gesimuleerde moment + een
+     schuif over het jaar; de uitlezing heeft de vorm van het origineel ("08:15 hr" / "04 Jan 2025").
+     Hij rekent zelf niets: MapView levert de stand, sunClock.svelte.js is de klok. -->
+<SunClock sun={sunNow} phase={sunLookNow.phase} />
+
 <!-- Z3 — DE PROMPT IS WEG (Auke, 26 juli). Hier hing de zwevende pil "Selecteer een gebouw of trafostation",
      de tegenhanger van de grijze balk die het origineel naast zijn LEGENDA-doos zet. Auke heeft hem laten
      vervallen zonder vervanging: wie de kaart ziet, klikt er ook op. Er komt dus GEEN andere hint voor terug. -->
@@ -1256,19 +1391,33 @@
   @media (min-width: 1700px) {
     .map :global(.maplibregl-ctrl-bottom-right) { right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)); }
   }
-  /* Vorm van het origineel: één verticale pil met + en -. BEWUSTE AFWIJKING: het origineel vult die pil
-     donkerteal met witte tekens; MapLibre tekent zijn + en - als donkere achtergrond-SVG die je niet
-     kunt omkleuren zonder de icoon-bestanden te vervangen. Vulling blijft dus wit —
-     --lux-tabbar-active-bg, de gemeten witte kaartvulling van het origineel en thema-onafhankelijk —
-     zodat de tekens in beide thema's leesbaar blijven. Vorm en plek zijn wel die van het origineel. */
+  /* Vorm EN kleur van het origineel: één verticale pil, donkerteal gevuld, met witte + en - erin
+     (screenshots-anylogic\chrome_qj2sOwbncI.png, rechtsonder in de kaart). Dit was gat 10 van de
+     demo-notitie: de vulling stond nog wit, omdat MapLibre zijn + en - als donkergrijze
+     ACHTERGROND-SVG tekent (fill='%23333' in maplibre-gl.css) en die kun je niet met `color`
+     omkleuren. Nu doen we precies wat dat gat als prijs noemde — de twee iconen vervangen: dezelfde
+     twee paden als MapLibre's eigen iconen, in wit, meegeleverd als data-URI zodat er geen extra
+     bestand en geen netwerkverzoek bijkomt. De hex staat hier letterlijk omdat een CSS-variabele niet
+     ín een url() past; #007e84 is --lux-brand-teal, thema-onafhankelijk, en wit erop meet 4,87:1 (AA).
+     De regels staan binnen `.map`, dus ze winnen op specificiteit van MapLibre's eigen regel; zijn
+     forced-colors-varianten (hoog-contrastmodus van het besturingssysteem) laten we met rust. */
   .map :global(.maplibregl-ctrl-group) {
-    background: var(--lux-tabbar-active-bg);
-    border: 1px solid var(--lux-border-strong);
+    background: var(--lux-brand-teal);
+    border: 1px solid var(--lux-brand-teal);
     border-radius: var(--lux-radius-full);
     box-shadow: none;
     overflow: hidden;
   }
   .map :global(.maplibregl-ctrl-group button) { width: 32px; height: 32px; }
+  /* Scheidingslijntje tussen + en -: MapLibre zet daar #ddd, wat op teal een grijze streep is. */
+  .map :global(.maplibregl-ctrl-group button + button) { border-top: 1px solid rgba(255, 255, 255, 0.4); }
+  .map :global(.maplibregl-ctrl-group button:not(:disabled):hover) { background-color: var(--lux-accent-fill-hover); }
+  .map :global(.maplibregl-ctrl button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon) {
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23ffffff' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 8.5c-.75 0-1.5.75-1.5 1.5v3h-3c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h3v3c0 .75.75 1.5 1.5 1.5S16 19.75 16 19v-3h3c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13h-3v-3c0-.75-.75-1.5-1.5-1.5'/%3E%3C/svg%3E");
+  }
+  .map :global(.maplibregl-ctrl button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon) {
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23ffffff' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E");
+  }
 
   /* ── Z3 — "BRONNEN", de ingeklapte bronvermelding rechtsonder ──────────────────────────────────────
      Vervangt de losse attributie-tekst én MapLibre's ⓘ-schakelaar door één knopje (Auke, 26 juli).
