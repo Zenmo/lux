@@ -38,11 +38,19 @@
     oninput,
     onscenario,
     busy = false,
-    // The original's fourth TYPE button. In lux2 the energy hub lives in a FLOATING panel (EHubPanel), which
-    // App.svelte opens — so this component only asks for it. Optional on purpose: without the prop the button
-    // still stands in its right place in the row but says so instead of pretending. See the integration note.
+    // The original's fourth TYPE button. Auke, 26 Jul: it is a TYPE like the other three, so choosing it
+    // fills the context card below with the e-hub content — it does NOT open a floating panel any more.
+    // `onehub(on)` tells App the E-hub type was picked (true) or left for another type (false); App owns the
+    // state and hands the card body back in as the `ehubCard` snippet, so this component stays ignorant of
+    // the whole e-hub wiring. Optional on purpose: without the prop the button still stands in its right
+    // place in the row but says so instead of pretending.
     onehub = undefined,
+    /** Is the E-hub the chosen type right now? App owns this (ehubState.open); no second copy lives here. */
     ehubOpen = false,
+    /** The e-hub card BODY, rendered by App inside this component's context-card slot. */
+    ehubCard = undefined,
+    /** Blocky card title for the e-hub slot; App varies it with the hub's phase. */
+    ehubTitle = 'ENERGY HUB',
   } = $props()
 
   // svelte-ignore state_referenced_locally -- initial value only, on purpose; the $effect below re-validates
@@ -52,6 +60,9 @@
   $effect(() => {
     if (!catalog.tabs?.some((t) => t.id === activeTab)) activeTab = catalog.tabs?.[0]?.id
   })
+  /** The E-hub is not one of the catalog's tabs (it serves no sliders), so its selection rides on `ehubOpen`
+      and `activeTab` keeps remembering which SLIDER type to return to when the hub is left. */
+  const ehubSelected = $derived(!!onehub && ehubOpen)
   const current = $derived(catalog.tabs?.find((tab) => tab.id === activeTab) ?? catalog.tabs?.[0])
 
   // --- The four TYPE buttons -------------------------------------------------------------------------------
@@ -101,6 +112,13 @@
   const pageNumber = $derived(pages.length ? Math.min(pageIndex, pages.length - 1) + 1 : 0)
   function nextPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) + 1) % pages.length }
   function previousPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) - 1 + pages.length) % pages.length }
+
+  /** Picking one of the three slider types also LEAVES the hub, when the hub was the chosen type. */
+  function pickType(id) {
+    activeTab = id
+    pageIndex = 0
+    if (ehubSelected) onehub?.(false)
+  }
 
   // --- The ⓘ buttons ---------------------------------------------------------------------------------------
   // The original puts an ⓘ next to every scenario row and every slider; its text is served WITH the catalog
@@ -184,27 +202,31 @@
           type="button"
           role="tab"
           id={`subj-tab-${tab.id}`}
-          aria-selected={activeTab === tab.id}
+          aria-selected={!ehubSelected && activeTab === tab.id}
           aria-controls="subj-panel"
           class="z1-type"
           data-type={tab.id}
-          onclick={() => { activeTab = tab.id; pageIndex = 0 }}>
+          onclick={() => pickType(tab.id)}>
           <span class="z1-type-icon">{@render typeIcon(tab.id)}</span>
           <span class="z1-type-label">{typeLabel(tab)}</span>
         </button>
       {/each}
-      <!-- The original's fourth type. Here it opens the FLOATING energy-hub panel (plan ground rule 3: the
-           floating panels stay floating), so this button only reports and forwards the state. -->
+      <!-- The original's fourth type — and since 26 Jul (Auke) a type like any other: choosing it fills the
+           context card below with the e-hub content, in the same slot where BEDRIJVEN's sliders appear.
+           Measured against screenshots-anylogic\chrome_wmmQptXJqX.png, where the teal ENERGY HUB card sits
+           directly under this row of four buttons. -->
       <button
         type="button"
         role="tab"
-        aria-selected={!!onehub && ehubOpen}
+        id="subj-tab-ehub"
+        aria-selected={ehubSelected}
+        aria-controls="subj-panel"
         aria-disabled={!onehub}
         class="z1-type"
         data-type="ehub"
         data-testid="z1-type-ehub"
-        title={onehub ? 'Energiehub openen' : 'De energiehub opent nu via de knop bij de kaart'}
-        onclick={() => onehub?.()}>
+        title={onehub ? 'De energiehub tonen' : 'De energiehub is hier nog niet aangesloten'}
+        onclick={() => onehub?.(true)}>
         <span class="z1-type-icon">{@render typeIcon('ehub')}</span>
         <span class="z1-type-label">E-hub</span>
       </button>
@@ -212,7 +234,7 @@
 
     <!-- gr_pageIndicator: arrow · "Pagina i/n" · arrow — hidden when the tab has one page (or none).
          In the original it sits between the TYPE buttons and the card; that is where it sits now. -->
-    {#if pages.length > 1}
+    {#if !ehubSelected && pages.length > 1}
       <div class="z1-pager">
         <button type="button" onclick={previousPage} aria-label={t('controls.page.previous')} title={t('controls.page.previous')} class="z1-pager-btn">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
@@ -226,7 +248,26 @@
   </section>
 
   <!-- ── 3. The CONTEXT CARD — tinted by the active type, blocky group name, then the sliders ─────────── -->
-  {#if current && page}
+  <!-- The E-hub type fills this same slot with its own card: same shell, same tint recipe, same blocky
+       title, only the body differs (App hands it in as `ehubCard`). That is exactly what the original does —
+       there is no floating e-hub panel there, and there is none here any more. -->
+  {#if ehubSelected && ehubCard}
+    <div
+      id="subj-panel"
+      role="tabpanel"
+      aria-labelledby="subj-tab-ehub"
+      tabindex="0"
+      class="z1-card"
+      data-type="ehub"
+      data-page="ehub"
+      data-testid="z1-card-ehub">
+      <h3 class="z1-card-title">
+        <span class="z1-card-icon">{@render typeIcon('ehub')}</span>
+        <span>{ehubTitle}</span>
+      </h3>
+      <div class="z1-card-body" class:is-busy={busy}>{@render ehubCard()}</div>
+    </div>
+  {:else if current && page}
     <!-- A <div>, not a <section>: `role="tabpanel"` on a sectioning element trips Svelte's
          a11y_no_noninteractive_element_to_interactive_role check (same reason the previous version used one). -->
     <div
@@ -362,6 +403,9 @@
   }
   .z1-card[data-type='warmte'] { --z1-tint: var(--lux-type-heat-card); --z1-accent: var(--lux-type-heat); }
   .z1-card[data-type='mobility'] { --z1-tint: var(--lux-type-transport-card); --z1-accent: var(--lux-type-transport); }
+  /* The e-hub card's pale teal, measured off chrome_wmmQptXJqX.png (--lux-type-ehub-card #bae5e1) — the same
+     tint the floating panel wore, now on the shell all four types share. */
+  .z1-card[data-type='ehub'] { --z1-tint: var(--lux-type-ehub-card); --z1-accent: var(--lux-type-ehub); }
   /* The measured card tints are LIGHT-theme pixels (plan §4: light first). In dark mode the same hue is
      mixed into the dark surface instead, so the card stays a card and every text token keeps working. */
   :global([data-theme='dark']) .z1-card { background: color-mix(in srgb, var(--z1-tint) 18%, var(--lux-surface)); }

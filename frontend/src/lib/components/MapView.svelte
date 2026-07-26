@@ -212,7 +212,7 @@
   const netFC = (n) => n && n.type === 'FeatureCollection' ? n : { type: 'FeatureCollection', features: [] }
 
   // ── Kaartlagen van de remake (OL_MapOverlayTypes, G4-②) ────────────────────────────────────────────────
-  // App levert `overlayPaint` = { id, ranks:{pandid->rang}, colors:{rang->kleur}, widths:{rang->lijndikte},
+  // App levert `overlayPaint` = { id, ranks:{pandid->rang}, rankList:[rang…], widths:{rang->lijndikte},
   // nodeRanks?:{nodeId->rang} }. De rang is 1..n uit lib/overlays.ts; ontbrekende rang = 'onbekend' (nooit
   // stilzwijgend rang 1). Elke rang draagt DRIE cues: kleur, een arceerpatroon en de omtrekdikte — de
   // kleurenblind-regel uit DESIGN.md (betekenis nooit alleen via kleur).
@@ -266,11 +266,11 @@
   const overlayUnknown = () => dv(OVERLAY_UNKNOWN_TOKEN)
   // DE KLEUR VAN EEN KAARTLAAG-KLASSE KOMT UIT DE STIJLGIDS, NIET UIT DE DATA. App levert wélke rangen er
   // zijn (dat is een data-vraag: hoeveel lussen, hoeveel gevulde klassen); overlayPalette.ts levert wat ze
-  // KLEUREN. Daarom leest deze functie alleen de sleutels van overlayPaint.colors en gooit de waarden weg —
-  // dat zijn de hex-letterlijken uit lib/overlays.ts, en die mogen de kaart niet meer bereiken.
+  // KLEUREN. Tot 26 juli kwam die lijst binnen als de SLEUTELS van een `colors`-tabel waarvan de waarden hier
+  // werden weggegooid; App levert nu de rangen als lijst, zodat er nergens meer een kleur staat die niemand leest.
   const ovlColors = () => {
     const out = {}
-    for (const rank of Object.keys(overlayPaint?.colors ?? {})) out[rank] = dv(overlayToken(overlayPaint.id, Number(rank)))
+    for (const rank of overlayPaint?.rankList ?? []) out[rank] = dv(overlayToken(overlayPaint.id, Number(rank)))
     return out
   }
   function ovlMatch(table, fallback) {
@@ -813,7 +813,10 @@
     map = new maplibregl.Map({
       container, style: baseStyle(),
       center: [4.705, 52.514], zoom: 13, maxPitch: 75,
-      attributionControl: { compact: true },
+      // Z3 — GEEN eigen attributie-bediening van MapLibre meer (Auke, 26 juli): de losse brontekst plus de
+      // ⓘ-schakelaar zijn samen één "bronnen"-knop geworden, onderaan dit bestand. De VERMELDING verdwijnt
+      // niet: `refreshSources()` leest dezelfde `sources[*].attribution` uit die deze control zou tonen.
+      attributionControl: false,
     })
     // Z3 — ZOOM-KNOP. Het origineel heeft rechtsonder IN de kaart een verticale +/- pil
     // (screenshots-anylogic\chrome_qj2sOwbncI.png). Die stond hier nog niet: er was alleen scroll- en
@@ -823,11 +826,14 @@
     // verdwijnt — hij hoort rechtsonder in de KAART, niet rechtsonder in het venster.
     map.addControl(new maplibregl.NavigationControl({ showCompass: false, showZoom: true }), 'bottom-right')
     if (typeof window !== 'undefined') window.__zeroMap = map // debug handle
+    // Elke stijl-/bronwijziging (ondergrond wisselen, laag toevoegen) kan de bronnenlijst veranderen.
+    map.on('styledata', refreshSources)
     map.on('load', () => {
       loaded = true
       map.resize()
       addLayersOnce()      // overlays eerst...
       applyBase(basemap)   // ...dan de ondergrond eronder
+      refreshSources()
       if (geo) { refreshData(); fitTo(geo) }
       if (congestie) addCongestieLayers()
       if (storingen) addStoringenLayers()
@@ -919,7 +925,41 @@
   const legendSelCount = $derived(
     selection?.pandids?.length ? selection.pandids.length : (selection?.pandid ? 1 : 0),
   )
-  const hasMapSelection = $derived(legendSelCount > 0 || (selection?.gcIds?.length ?? 0) > 0)
+  // `hasMapSelection` stond hier: die vlag bediende alleen de "Selecteer een gebouw of trafostation"-pil,
+  // en die is op 26 juli vervallen (Auke). `legendSelCount` blijft — de legenda telt er nog mee.
+
+  // ── Z3 — "BRONNEN" (Auke, 26 juli) ─────────────────────────────────────────────────────────────────
+  // De bronvermelding en MapLibre's ⓘ-schakelaar zijn vervangen door één ingeklapt knopje "bronnen".
+  // WETTELIJK EERLIJK BIJ CONSTRUCTIE: deze lijst wordt niet met de hand geschreven, maar UITGELEZEN uit
+  // de bronnen van de kaartstijl zelf — `map.getStyle().sources[*].attribution` — en dat is exact dezelfde
+  // invoer als die MapLibre's eigen AttributionControl toont. Wat MapLibre zou hebben laten zien, staat er
+  // dus per definitie in. Daarom mag `attributionControl: false` in de constructor: we vervangen de
+  // WEERGAVE, niet de vermelding.
+  // Meer bronnen later = één `attribution:` erbij op de bron die je toevoegt; deze lijst pikt hem vanzelf op.
+  // VOLGORDE: de ondergrond ('base') eerst — dat is vandaag de PDOK-regel zodra de PDOK-kaart aanstaat —
+  // daarna de rest in stijlvolgorde, met dubbelen eruit.
+  const BASE_SOURCE_ID = 'base'
+  let mapSources = $state([])
+  let sourcesOpen = $state(false)
+  function refreshSources() {
+    if (!map) return
+    let style
+    try { style = map.getStyle() } catch { return }   // stijl nog niet klaar: de volgende styledata haalt hem op
+    const entries = Object.entries(style?.sources ?? {})
+    const out = []
+    for (const [id, src] of entries) {
+      const text = typeof src?.attribution === 'string' ? src.attribution.trim() : ''
+      if (!text) continue
+      out.push({ id, text, isBase: id === BASE_SOURCE_ID })
+    }
+    out.sort((a, b) => Number(b.isBase) - Number(a.isBase))
+    const seen = new Set()
+    const deduped = out.filter((s) => (seen.has(s.text) ? false : (seen.add(s.text), true)))
+    // Alleen schrijven als er echt iets verandert: `styledata` vuurt vaak.
+    if (deduped.length !== mapSources.length || deduped.some((s, i) => s.text !== mapSources[i]?.text)) {
+      mapSources = deduped
+    }
+  }
 
   // ── DE GEKOZEN KAARTLAAG IN DE LEGENDA (demo-eis Auke, 26 juli) ───────────────────────────────────
   // De laagkeuze kleurde de panden al, maar de legenda zweeg erover: wie "Congestie" koos zag vier
@@ -1102,19 +1142,34 @@
      lagen-knop, zoals in flex-lab (screenshots-anylogic\firefox_cQWn5NsLAv.png). -->
 <MapLegend groups={legendGroups} />
 
-<!-- Z3 — DE PROMPT. Het origineel heeft naast de LEGENDA-doos een grijze balk die "Selecteer een gebouw
-     of trafostation" zegt zolang er niets gekozen is, en daarna het gekozen bedrijf + de knop naar het
-     bedrijfsportaal toont (screenshots-anylogic\chrome_qj2sOwbncI.png resp. chrome_AC6HUITPBQ.png).
-     De legenda is naar boven verhuisd; de prompt blijft op de plek van die balk staan: onderaan de
-     kaart, tussen de lagen-knop (linksonder) en de zoom-knop (rechtsonder). Hij verdwijnt zodra er
-     iets gekozen is — dan neemt de lees-uit hierboven, de adreskiezer of de rechterrail het over.
-     `pointer-events: none`: de balk mag nooit een kaartklik opeten. -->
-{#if !selected && !hasMapSelection}
-  <div class="map-prompt" data-testid="map-select-prompt">
-    <span class="map-prompt__pill">
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m3 3 7.5 18 2.5-7.5L20.5 11z"/></svg>
-      Selecteer een gebouw of trafostation
-    </span>
+<!-- Z3 — DE PROMPT IS WEG (Auke, 26 juli). Hier hing de zwevende pil "Selecteer een gebouw of trafostation",
+     de tegenhanger van de grijze balk die het origineel naast zijn LEGENDA-doos zet. Auke heeft hem laten
+     vervallen zonder vervanging: wie de kaart ziet, klikt er ook op. Er komt dus GEEN andere hint voor terug. -->
+
+<!-- Z3 — "BRONNEN": ingeklapt één woord, opengeklapt de LIJST met de bronnen van deze kaart. Vervangt de
+     brontekst (het "PDOK"-regeltje) én MapLibre's ⓘ-schakelaar, die hier samen in dezelfde hoek stonden.
+     De inhoud komt uit de kaartstijl zelf (zie refreshSources), dus wat MapLibre had getoond staat er ook in.
+     Één regel per bron: een bron erbij is een `attribution:` erbij, geen zin die je moet herschrijven. -->
+{#if mapSources.length}
+  <div class="mapsrc" data-testid="map-sources" data-count={mapSources.length}>
+    {#if sourcesOpen}
+      <ul class="mapsrc__list" data-testid="map-sources-list">
+        {#each mapSources as s (s.id)}
+          <!-- MapLibre-attributies mogen HTML met links bevatten; die komen uit onze eigen BASES-tabel
+               en uit de kaartstijl, niet van de gebruiker. -->
+          <li data-source-id={s.id}>{@html s.text}</li>
+        {/each}
+      </ul>
+    {/if}
+    <button type="button" class="mapsrc__btn" data-testid="map-sources-toggle"
+            aria-expanded={sourcesOpen} onclick={() => (sourcesOpen = !sourcesOpen)}>
+      <span class="mapsrc__caret" aria-hidden="true">
+        <!-- Ingeklapt wijst het pijltje OMHOOG (daar klapt de lijst open); open gedraaid het omlaag. -->
+        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"
+             stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>
+      </span>
+      bronnen
+    </button>
   </div>
 {/if}
 
@@ -1215,40 +1270,66 @@
   }
   .map :global(.maplibregl-ctrl-group button) { width: 32px; height: 32px; }
 
-  /* ── Z3 — "Selecteer een gebouw of trafostation" ───────────────────────────────────────────────────
-     Onderaan de kaart, tussen de lagen-knop (linksonder) en de zoomknop (rechtsonder) — de plek waar
-     het origineel zijn grijze balk naast de LEGENDA-doos zet. De legenda zelf is naar boven verhuisd
-     (grondregel 3); deze balk niet, want daar is niets mis mee.
-     Kleur: --lux-cta-bg is exact het grijs van die balk (#efefef, gemeten in de atlas) en de inkt is het
-     merkzwart #1d1d1b; allebei thema-onafhankelijk, dus de balk blijft ook boven een donkere ondergrond
-     leesbaar. Contrast 14.7:1, berekend uit die twee tokenwaarden (niet op het scherm nagemeten). */
-  .map-prompt {
+  /* ── Z3 — "BRONNEN", de ingeklapte bronvermelding rechtsonder ──────────────────────────────────────
+     Vervangt de losse attributie-tekst én MapLibre's ⓘ-schakelaar door één knopje (Auke, 26 juli).
+     Zelfde hoek als de zoomknop, en meeschuivend met dezelfde dock-getallen, alleen 40 px naar links
+     zodat de twee elkaar niet raken. Ingeklapt is het alleen het woord; open is het een LIJST, één regel
+     per bron. Het woord staat er als echte tekst (geen icoon), zodat het ook zonder kleur of vorm te lezen
+     is en een schermlezer het voorleest. */
+  .mapsrc {
+    /* MapLibre stapelt zijn zoomknop in dezelfde hoek. Die stapel is GEMETEN 44 px breed (de pil van 34 px
+       plus zijn eigen marge van 10 px; 26 juli, venster 1600x1000), dus 44 + 12 px tussenruimte zet dit
+       knopje er netjes naast in plaats van eroverheen. Eén getal, drie regels — het schuift met de hoek mee. */
+    --mapsrc-clear: 56px;
     position: absolute;
     bottom: var(--lux-space-3);
-    left: var(--lux-space-3);
-    right: var(--lux-space-3);
+    right: calc(var(--lux-space-3) + var(--mapsrc-clear));
     z-index: 12;
-    display: flex;
-    justify-content: center;
-    pointer-events: none;
   }
   @media (min-width: 1024px) {
-    .map-prompt { left: var(--lux-dock-left-clear); right: var(--lux-dock-right-clear); }
+    .mapsrc { right: calc(var(--lux-dock-right-clear) + var(--mapsrc-clear)); }
   }
   @media (min-width: 1700px) {
-    .map-prompt { right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)); }
+    .mapsrc { right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap) + var(--mapsrc-clear)); }
   }
-  .map-prompt__pill {
-    display: inline-flex; align-items: center; gap: var(--lux-space-1_5);
-    max-width: 100%;
-    padding: var(--lux-space-1_5) var(--lux-space-3);
+  /* Ingeklapt: hetzelfde pilvormige knopje als de andere kaartbedieningen. --lux-cta-bg (#efefef) met de
+     merkzwarte inkt #1d1d1b is thema-onafhankelijk, dus dit blijft leesbaar boven een donkere ondergrond,
+     een luchtfoto én de PDOK-grijskaart. Contrast 14.7:1, berekend uit die twee tokenwaarden. */
+  .mapsrc__btn {
+    display: inline-flex; align-items: center; gap: var(--lux-space-1);
+    padding: 3px var(--lux-space-2);
     border: 1px solid var(--lux-border-strong);
     border-radius: var(--lux-radius-full);
     background: var(--lux-cta-bg);
     color: var(--lux-canvas-petrol-ink);
     font-size: var(--lux-text-xs);
     line-height: 1.3;
+    cursor: pointer;
   }
+  .mapsrc__btn:hover { border-color: var(--lux-accent-fill); }
+  /* Open/dicht draagt DRIE cues naast de kleur: het driehoekje draait, het woord krijgt vet, en de lijst
+     verschijnt. Nooit alleen een kleurverschil (Auke is kleurenblind). */
+  .mapsrc__caret { display: inline-flex; transition: transform var(--lux-transition); }
+  .mapsrc__btn[aria-expanded='true'] { font-weight: 700; }
+  .mapsrc__btn[aria-expanded='true'] .mapsrc__caret { transform: rotate(180deg); }
+  .mapsrc__list {
+    list-style: none;
+    margin: 0 0 var(--lux-space-1);
+    padding: var(--lux-space-2);
+    max-width: min(320px, 60vw);
+    max-height: 40vh;
+    overflow-y: auto;
+    border: 1px solid var(--lux-border-strong);
+    border-radius: var(--lux-radius-sm);
+    background: var(--lux-cta-bg);
+    color: var(--lux-canvas-petrol-ink);
+    font-size: var(--lux-text-xs);
+    line-height: 1.35;
+  }
+  .mapsrc__list li + li { margin-top: var(--lux-space-1); }
+  /* De links die een bron zelf meebrengt (MapLibre levert HTML) moeten zichtbaar links blijven. */
+  .mapsrc__list :global(a) { color: inherit; text-decoration: underline; }
+
   /* Alleen de swatches die het lees-uit-paneel hierboven gebruikt; de volledige legenda-set staat nu in App.svelte.
      De stip draagt de klasse in TWEE cues: de vulling (dataviz-palet) en de ringdikte (box-shadow, per rij
      gezet) — dezelfde ringdikte-stap die de kaartlagen gebruiken. */

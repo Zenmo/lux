@@ -253,7 +253,7 @@
      2. Type floor. The panel wrote 9, 10 and 11 px in 14 places; lux-tokens.css:42 says "NOOIT kleiner
         dan 12px" and the E0 audit measured 10 px --lux-text-faint on a 95 %-opaque panel over a moving
         map as the worst contrast combination in the app. All of them are --lux-text-xs (12 px) now.
-     3. The panel-header pattern, identical in FilterPanel / EHubPanel / CapacitySharingModal: a head row
+     3. The panel-header pattern, identical in FilterPanel / EHubSelectionBanner / CapacitySharingModal: a head row
         with a bottom border, the title in the shared .lux-panel-title recipe (--lux-font-heading, 600,
         0.01em, --lux-text) one step down the scale at --lux-text-base, and a 22 px square close button.
         The audit found five title sizes, three weights and four letter-spacings over the five screens;

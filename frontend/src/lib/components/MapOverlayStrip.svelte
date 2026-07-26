@@ -27,7 +27,8 @@
   // de kaart, die dezelfde tabel gebruikt (lib/map/overlayPalette.ts).
   import { overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../map/overlayPalette'
 
-  export interface LoopLegendRow { readonly rank: number; readonly color: string; readonly nodeId: string; readonly count: number }
+  /** Geen `color` in deze rij: de swatch komt uit overlayVar('GRID_NEIGHBOURS', rank), zie hierboven. */
+  export interface LoopLegendRow { readonly rank: number; readonly nodeId: string; readonly count: number }
   export type CongestionDirection = 'afname' | 'teruglevering' | 'beide'
 
   let { dataset = '', overlay = 'DEFAULT' as MapOverlay, resultsReady = false,

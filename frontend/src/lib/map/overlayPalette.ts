@@ -4,19 +4,22 @@
 // dichromat simulation and then froze. Two readers come here and neither reads a hex any more —
 // MapView.svelte paints the map with it, MapOverlayStrip.svelte prints the scale with it.
 //
-// WHY THIS FILE EXISTS. lib/overlays.ts declares its bucket colours as raw hex literals (VIRIDIS_5,
+// WHY THIS FILE EXISTS. lib/overlays.ts USED TO declare its bucket colours as raw hex literals (VIRIDIS_5,
 // VIRIDIS_3, VIRIDIS_7, OKABE_ITO, CONGESTION_COLORS, OVERLAY_UNKNOWN_COLOR — 28 literals). Measured
-// against dataviz-tokens.css on 26 Jul: 24 of those 28 are still character-for-character equal to their
-// token counterpart (case aside), so for six of the eight layers this file changes nothing on screen and
-// only removes the second copy. The remaining 4 are the whole point:
+// against dataviz-tokens.css on 26 Jul: 24 of those 28 were still character-for-character equal to their
+// token counterpart (case aside), so for six of the eight layers this file changed nothing on screen and
+// only removed the second copy. The remaining 4 were the whole point:
 //
-//   overlays.ts:191  CONGESTION_COLORS = ['#22c55e', '#eab308', '#f59e0b', '#dc2626']
+//   overlays.ts (deleted 26 Jul)  CONGESTION_COLORS = ['#22c55e', '#eab308', '#f59e0b', '#dc2626']
 //
-// is the PRE-E1 load ramp — the exact four values dataviz-tokens.css palette 4 records as REPLACED
-// ("was #22c55e" / "was #eab308" / "the congestion copy had #f97316" / "was #dc2626"). E1's header claims
-// it consolidated five copies of that ramp including "overlays.ts CONGESTION_COLORS"; it did not — the
-// congestion kaartlaag kept painting the old set, which is why MapView.svelte:938 already carries the note
-// "de oude kopie was al gaan afwijken (#22c55e waar de kaart #1a9850 tekent)".
+// was the PRE-E1 load ramp — the exact four values dataviz-tokens.css palette 4 records as REPLACED
+// ("was #22c55e" / "was #eab308" / "the congestion copy had #f97316" / "was #dc2626"). E1's header claimed
+// it had consolidated five copies of that ramp including "overlays.ts CONGESTION_COLORS"; it had not — the
+// congestion kaartlaag kept painting the old set until the map-layer unit repointed it here.
+//
+// SINCE 26 JUL THERE IS NO SECOND COPY LEFT: all 28 literals, the buckets' `color` field and `loopColor()`
+// are gone from overlays.ts, so this table is the only place a kaartlaag colour is decided. That file now
+// owns the thresholds, the ranks, the outline widths and the legend text — and no colour at all.
 //
 // What that costs, in E1's own measurement: #eab308 (60-80 %) against #f59e0b (80-100 %) sits at 11.6
 // deuteranopia distance — one colour, two classes, for a red-green colourblind viewer. The new pair

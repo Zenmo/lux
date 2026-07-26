@@ -10,7 +10,8 @@
   import MapOverlayStrip from './lib/components/MapOverlayStrip.svelte'
   import GcPicker from './lib/components/GcPicker.svelte'
   import FilterPanel from './lib/components/FilterPanel.svelte'
-  import EHubPanel from './lib/components/EHubPanel.svelte'
+  import EHubCard from './lib/components/EHubCard.svelte'
+  import EHubSelectionBanner from './lib/components/EHubSelectionBanner.svelte'
   import CapacitySharingModal from './lib/components/CapacitySharingModal.svelte'
   import Skeleton from './lib/components/Skeleton.svelte'
   import Onboarding from './lib/components/Onboarding.svelte'
@@ -19,7 +20,7 @@
   import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing } from './lib/api.js'
   import { themeState } from './lib/theme.svelte.js'
   import { t, tf } from './lib/i18n/labels'
-  import { bucketsFor, bucketOf, loopColor, overlayDef, projectTypeOf, loadedOverlays,
+  import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
     ordinalOf, isCategorical, ENERGY_LABEL_ORDER } from './lib/overlays'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './lib/uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './lib/filters'
@@ -276,14 +277,17 @@
     return v / cap
   }
 
-  // Wat de kaart moet schilderen: rang per pand (+ per trafoknoop), en de kleur/dikte-tabel per rang.
-  // Alle drempels en kleuren komen uit lib/overlays.ts; hier gebeurt alleen het optellen per pand.
+  // Wat de kaart moet schilderen: rang per pand (+ per trafoknoop), WELKE rangen er zijn, en de dikte per rang.
+  // Alle drempels komen uit lib/overlays.ts. GEEN KLEUREN: welke kleur een rang krijgt beslist de stijlgids-
+  // tabel lib/map/overlayPalette.ts, die zowel de kaart als de legenda leest. Dit blok gaf tot 26 juli ook nog
+  // een `colors`-tabel door met de oude hex-letterlijken erin; MapView gooide die waarden al weg en gebruikte
+  // alleen de sleutels, dus wat overblijft is precies dat: de LIJST van gebruikte rangen.
   const overlayPaint = $derived.by(() => {
     const id = mapOverlay
-    if (id === 'DEFAULT') return { id, ranks: {}, colors: {}, widths: {}, nodeRanks: {}, connRanks: {} }
+    if (id === 'DEFAULT') return { id, ranks: {}, rankList: [], widths: {}, nodeRanks: {}, connRanks: {} }
     const pt = projectTypeOf(dataset)
     // ranks = per BAG-pand, connRanks = per aansluiting zonder pand (stip), nodeRanks = per trafoknoop.
-    const ranks = {}, colors = {}, widths = {}, nodeRanks = {}, connRanks = {}
+    const ranks = {}, ranksInUse = new Set(), widths = {}, nodeRanks = {}, connRanks = {}
 
     if (id === 'GRID_NEIGHBOURS') {
       const rankByLoop = new Map()
@@ -293,7 +297,7 @@
         if (!rankByLoop.has(loop)) rankByLoop.set(loop, rankByLoop.size + 1)
         ranks[pandid] = rankByLoop.get(loop)
       }
-      for (const [loop, rank] of rankByLoop) { colors[rank] = loopColor(rank - 1); widths[rank] = 1.6; nodeRanks[loop] = rank }
+      for (const [loop, rank] of rankByLoop) { ranksInUse.add(rank); widths[rank] = 1.6; nodeRanks[loop] = rank }
       for (const c of geo?.connections ?? []) {
         const loop = loopOf(c.id)
         if (loop && rankByLoop.has(loop)) connRanks[c.id] = rankByLoop.get(loop)
@@ -307,11 +311,11 @@
           cur = cur.parentId ? nodeById.get(cur.parentId) : null
         }
       }
-      return { id, ranks, colors, widths, nodeRanks, connRanks }
+      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
     }
 
     const buckets = bucketsFor(id, pt)
-    for (const b of buckets) { colors[b.rank] = b.color; widths[b.rank] = b.lineWidth }
+    for (const b of buckets) { ranksInUse.add(b.rank); widths[b.rank] = b.lineWidth }
 
     if (id === 'CONGESTION') {
       const ratioByNode = new Map()
@@ -333,7 +337,7 @@
         const r = nodeRanks[nodeId]
         if (r) connRanks[gcId] = r
       }
-      return { id, ranks, colors, widths, nodeRanks, connRanks }
+      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
     }
 
     // G5-F2 — de drie CATEGORISCHE lagen. Per pand geldt de regel van de bron: het SLECHTSTE (hoogste)
@@ -348,7 +352,7 @@
           const b = bucketOf(ordinalOf(id, f.properties?.bj), buckets)
           if (b) ranks[String(f.properties?.pandid ?? '')] = b.rank
         }
-        return { id, ranks, colors, widths, nodeRanks, connRanks }
+        return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
       }
       for (const [pandid, ids] of pandConns) {
         let worst = null
@@ -363,7 +367,7 @@
         const b = bucketOf(ordinalOf(id, valueOf(gcRows.get(c.id))), buckets)
         if (b) connRanks[c.id] = b.rank
       }
-      return { id, ranks, colors, widths, nodeRanks, connRanks }
+      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
     }
 
     // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: pand = som van de jaartotalen van zijn aansluitingen.
@@ -388,7 +392,7 @@
       const b = bucketOf(toKWh ? v * 1000 : v, buckets)
       if (b) connRanks[c.id] = b.rank
     }
-    return { id, ranks, colors, widths, nodeRanks, connRanks }
+    return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
   })
 
   // Legenda-rijen voor GRID_NEIGHBOURS: één rij per lus, met hoeveel panden erin zitten.
@@ -401,9 +405,11 @@
       const n = nodeById.get(nodeId)
       if (!nodeByRank.has(rank) && n && LOOP_TYPES.has(n.type)) nodeByRank.set(rank, nodeId)
     }
+    // Geen `color` meer in de rij: MapOverlayStrip zoekt de swatch zelf op met overlayVar('GRID_NEIGHBOURS',
+    // rank) in de stijlgids-tabel, dus een kleurveld hier was een tweede, niet-gelezen waarheid.
     return [...counts.entries()]
       .sort((a, b) => a[0] - b[0])
-      .map(([rank, count]) => ({ rank, color: loopColor(rank - 1), nodeId: nodeByRank.get(rank) ?? '—', count }))
+      .map(([rank, count]) => ({ rank, nodeId: nodeByRank.get(rank) ?? '—', count }))
   })
 
   // ── G4-③ FILTER-modus: de GC-filter / groepsselectie (spec §6, OL_FilterOptionsGC) ─────────────────────
@@ -585,16 +591,25 @@
     }
   }
 
-  function toggleEHubPanel() {
-    ehubState.open = !ehubState.open
+  // De E-hub is sinds 26 juli (Auke) een TYPE in de linkerkolom, niet meer een zwevend paneel: `ehubState.open`
+  // betekent nu "E-hub is het gekozen type", en de inhoud staat als contextkaart onder de vier typeknoppen —
+  // precies waar het origineel hem zet (screenshots-anylogic\chrome_wmmQptXJqX.png). De aan/uit-keten eromheen
+  // is ongewijzigd: openen ruimt de filter en de kaartselectie op en haalt de capaciteitsdeling op, sluiten
+  // draait de hub terug naar DEFAULT.
+  function setEHubOpen(on) {
+    if (ehubState.open === !!on) return
+    ehubState.open = !!on
     if (ehubState.open) {
-      if (filterOpen) toggleFilterPanel()          // beide panelen staan links; één tegelijk
+      if (filterOpen) toggleFilterPanel()          // beide staan links; één tegelijk
       clearMapSelection()
       refreshCapacitySharing(true)
     } else {
       exitEnergyHub()
     }
   }
+  /** De kopknop naast de filter: springt naar het E-hub-type en terug. Heet niet meer *Panel*, want er is
+      geen paneel meer — hij zet hetzelfde type aan dat de vierde typeknop links aanzet. */
+  function toggleEHubType() { setEHubOpen(!ehubState.open) }
 
   // f_startEnergyHubConfiguration: pauzeert de simulatie, zet EHUBSELECTION, toont het forced-click scherm.
   function startEnergyHubConfiguration() {
@@ -1104,10 +1119,11 @@
     {#if filterOpen && selectionIds.length}<span class="rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">{selectionIds.length}</span>{/if}
   </button>
   <!-- tabEHub: de energiehub-configurator (gr_hubSliders). In het origineel een tab in de linker tabstrip;
-       hier een knop naast de filter, zodat beide panelen dezelfde plek en dezelfde regels delen. -->
+       sinds 26 juli staat de inhoud daar ook — als contextkaart onder de vier typeknoppen. Deze kopknop is
+       de tweede ingang naar precies datzelfde type (en toont het aantal contracten), niet een eigen paneel. -->
   <button
     type="button"
-    onclick={toggleEHubPanel}
+    onclick={toggleEHubType}
     aria-pressed={ehubState.open}
     data-testid="ehub-button"
     title={t('ehub.panel.title')}
@@ -1165,28 +1181,42 @@
                onpickgc={(id) => { selectedGcId = id; if (live) scopeSel = { type: 'gc', id } }} />
 {/if}
 
-<!-- tabEHub gr_hubSliders + gr_nfatoSettings: de 2-standen configurator. De modal (NFATO) ligt naast het
-     paneel (HUB), zoals de bron ze met f_setTab wisselt op dezelfde XCode/YCode-plek. -->
+<!-- tabEHub gr_hubSliders + gr_nfatoSettings: de 2-standen configurator.
+     Het ZWEVENDE e-hub-paneel is weg (Auke, 26 juli): de inhoud is de contextkaart onder de typeknoppen
+     geworden — zie de `ehubCard`-snippet verderop, die ControlPanel in die sleuf tekent.
+     Wat WEL over de kaart blijft hangen is de EHUB SELECTIE-band, want dat is waar het origineel hem zet
+     (screenshots-anylogic\chrome_O9iu5k57BT.png: kaart in de linkerkolom blijft staan én dimt, band over de
+     kaart). De NFATO-modal ligt daarnaast, zoals de bron ze met f_setTab wisselt op dezelfde XCode/YCode-plek. -->
 {#if ehubState.open && data}
-  <!-- De losse "EHUB SELECTIE"-pil is weg: het selectiepaneel draagt sinds de AnyLogic-volgorde zijn eigen
-       titel over de kaart, dus de pil stond er twee keer (Z5, verzoek 2). -->
-
-  <EHubPanel onclose={toggleEHubPanel}
-             onstart={startEnergyHubConfiguration}
-             onfinalize={finalizeEnergyHubConfiguration}
-             oncancelselection={exitEnergyHub}
-             onreconfigure={reconfigureEnergyHub}
-             onexit={exitEnergyHub}
-             onaddnfato={openNfatoSettings}
-             onremoveall={removeAllCapacitySharing}
-             onviewpair={viewContractPair}
-             onviewpipes={() => (showNet = !showNet)}
-             pipesOn={showNet}
-             ondismisserror={() => (ehubState.error = null)} />
+  {#if ehubState.phase === 'SELECTING'}
+    <EHubSelectionBanner onfinalize={finalizeEnergyHubConfiguration}
+                         oncancelselection={exitEnergyHub}
+                         ondismisserror={() => (ehubState.error = null)} />
+  {/if}
   {#if ehubState.tab === 'NFATO'}
     <CapacitySharingModal {gcOptions} onconfirm={confirmCapacitySharing} oncancel={cancelNfato} />
   {/if}
 {/if}
+
+<!-- De BODY van de e-hub-contextkaart. Hij staat hier, in App, zodat elke binding en elke handler op precies
+     dezelfde plek blijft staan als toen het nog een zwevend paneel was; ControlPanel krijgt hem als snippet
+     binnen en weet verder niets van de e-hub. -->
+{#snippet ehubCard()}
+  <!-- "Terug naar Hoofdscherm" verlaat nu ook het TYPE — de kaart is een type geworden, dus terug naar het
+       hoofdscherm betekent: terug naar de schuifjes van het laatst gekozen type. "Annuleer configuratie" op de
+       band doet dat juist NIET: die stopt alleen de selectie en laat de ENERGY HUB-kaart staan, zoals het
+       origineel. -->
+  <EHubCard onstart={startEnergyHubConfiguration}
+            onreconfigure={reconfigureEnergyHub}
+            onexit={() => setEHubOpen(false)}
+            onfinalize={finalizeEnergyHubConfiguration}
+            onaddnfato={openNfatoSettings}
+            onremoveall={removeAllCapacitySharing}
+            onviewpair={viewContractPair}
+            onviewpipes={() => (showNet = !showNet)}
+            pipesOn={showNet}
+            ondismisserror={() => (ehubState.error = null)} />
+{/snippet}
 
 <!-- Multi-GC pandklik: de adres-keuze van §8 (index 0 = pandtotaal). -->
 {#if showPicker}
@@ -1288,7 +1318,8 @@
       {/if}
       {#if live && catalog}
         <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} onscenario={onScenarioPick} {busy}
-                      onehub={toggleEHubPanel} ehubOpen={ehubState.open} />
+                      onehub={setEHubOpen} ehubOpen={ehubState.open} {ehubCard}
+                      ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')} />
       {:else}
         <Panel title="Interactieve sliders">
           <p class="text-sm text-muted">De engine-server draait niet, dus dit is een statische momentopname.</p>
@@ -1304,13 +1335,17 @@
           <!-- Aanzichtkeuze, alleen bij een bedrijfsaansluiting: de aansluiting zelf, of het bedrijfsscherm.
                Verborgen zodra het bedrijfsportaal open staat: dat is een volledig scherm en heeft zijn eigen
                "Terug naar hoofdscherm" (Z4, AnyLogic-volgorde). -->
-          <div class="mb-3 flex gap-1" role="tablist" aria-label="Aanzicht van deze aansluiting" data-testid="company-view-switch">
-            <button role="tab" aria-selected={rightView === 'scope'}
-                    class="lux-btn lux-btn--sm {rightView === 'scope' ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                    onclick={() => (rightView = 'scope')}>Aansluiting</button>
-            <button role="tab" aria-selected={rightView === 'company'}
-                    class="lux-btn lux-btn--sm {rightView === 'company' ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                    onclick={() => (rightView = 'company')}>Bedrijfsscherm</button>
+          <!-- A2 (Auke, 26 juli): de laatste losse keuzerij van de app staat nu in dezelfde vierkante
+               keuzelijst als alle andere. Zelfde rol (tablist), zelfde aria-label, zelfde testid, zelfde
+               waarden — alleen de vorm verandert. -->
+          <div class="mb-3">
+            <SegmentedControl
+              size="sm"
+              ariaLabel="Aanzicht van deze aansluiting"
+              testid="company-view-switch"
+              value={rightView}
+              onselect={(v) => (rightView = v)}
+              options={[{ value: 'scope', label: 'Aansluiting' }, { value: 'company', label: 'Bedrijfsscherm' }]} />
           </div>
         {/if}
         {#if companyAvailable && rightView === 'company'}

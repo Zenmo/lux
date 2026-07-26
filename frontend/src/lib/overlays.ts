@@ -21,8 +21,16 @@
 //
 // COLORBLIND RULE (the lead developer is colorblind, DESIGN.md): no overlay may carry meaning by color alone.
 // Every bucket therefore also gets a RANK (drawn on the building at high zoom), an OUTLINE WIDTH that grows
-// with the rank, and a legend row that spells out the numeric range. Sequential overlays use viridis (
-// perceptually uniform and CVD-safe); the categorical overlay uses the Okabe-Ito qualitative palette.
+// with the rank, and a legend row that spells out the numeric range.
+//
+// THIS FILE HOLDS NO COLOURS (26 Jul). It used to declare 28 hex literals — VIRIDIS_5, VIRIDIS_3, VIRIDIS_7,
+// OKABE_ITO, CONGESTION_COLORS, OVERLAY_UNKNOWN_COLOR — plus a `color` field on every bucket. Since
+// lib/map/overlayPalette.ts landed, NOTHING read them: MapView.svelte and MapOverlayStrip.svelte both look the
+// colour up by (layer, rank) in that table, whose values live in lux/dataviz-tokens.css. The literals here had
+// already drifted — CONGESTION_COLORS still held the pre-E1 ramp, whose #eab308/#f59e0b pair measures 11.6
+// deuteranopia distance against the 168.2 of the shipped pair — so a reader who trusted them was reading a
+// colour the map has not painted for weeks. They are deleted rather than repointed: one table owns the
+// colours, and this file owns the thresholds, the ranks, the widths and the legend text.
 
 import type { LabelKey } from './i18n/labels'
 
@@ -170,42 +178,29 @@ export function loadedOverlays(
 // meaning on its own.
 
 export interface OverlayBucket {
-  /** 1-based; drawn on the building at high zoom and shown in the legend. */
+  /** 1-based; drawn on the building at high zoom, and the key into lib/map/overlayPalette.ts for the colour. */
   readonly rank: number
   /** inclusive lower bound, in the overlay's own unit */
   readonly min: number
   /** exclusive upper bound; null = open-ended */
   readonly max: number | null
-  readonly color: string
   /** outline width in px — the non-color cue that grows with the rank */
   readonly lineWidth: number
   /** legend text; spells the range out in numbers */
   readonly label: string
 }
 
-/** viridis, 5 classes — perceptually uniform, CVD-safe, monotone in lightness. */
-const VIRIDIS_5 = ['#fde725', '#7ad151', '#22a884', '#2a788e', '#414487'] as const
-/** viridis, 3 classes. */
-const VIRIDIS_3 = ['#fde725', '#22a884', '#414487'] as const
-/** the congestion ramp already used by the knelpunt layer in this app — kept identical for consistency. */
-const CONGESTION_COLORS = ['#22c55e', '#eab308', '#f59e0b', '#dc2626'] as const
-/** Okabe-Ito qualitative palette (8), for the categorical grid-loop overlay. */
-export const OKABE_ITO = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#999999'] as const
-
-/** Colour used for "no value for this building" in every overlay — never a bucket, always its own legend row. */
-export const OVERLAY_UNKNOWN_COLOR = '#6b7280'
-
 const widthFor = (rank: number): number => 0.6 + rank * 0.55
 
-function ramp(bounds: readonly number[], colors: readonly string[], unit: string, decimals = 0): OverlayBucket[] {
-  // bounds = the n-1 cut points; produces n buckets.
+function ramp(bounds: readonly number[], classes: number, unit: string, decimals = 0): OverlayBucket[] {
+  // bounds = the n-1 cut points; produces `classes` buckets.
   const fmt = (n: number) => n.toLocaleString('nl-NL', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
   const out: OverlayBucket[] = []
-  for (let i = 0; i < colors.length; i++) {
+  for (let i = 0; i < classes; i++) {
     const min = i === 0 ? 0 : bounds[i - 1]
     const max = i < bounds.length ? bounds[i] : null
     const label = max == null ? `≥ ${fmt(min)} ${unit}` : i === 0 ? `< ${fmt(max)} ${unit}` : `${fmt(min)}–${fmt(max)} ${unit}`
-    out.push({ rank: i + 1, min, max, color: colors[i], lineWidth: widthFor(i + 1), label })
+    out.push({ rank: i + 1, min, max, lineWidth: widthFor(i + 1), label })
   }
   return out
 }
@@ -225,22 +220,22 @@ export function bucketsFor(overlay: MapOverlay, projectType: ProjectType): reado
   switch (overlay) {
     case 'ELECTRICITY_CONSUMPTION':
       return projectType === 'RESIDENTIAL'
-        ? ramp([1500, 2500, 4000, 6000], VIRIDIS_5, 'kWh')
-        : ramp([10, 50, 150, 500], VIRIDIS_5, 'MWh')
+        ? ramp([1500, 2500, 4000, 6000], 5, 'kWh')
+        : ramp([10, 50, 150, 500], 5, 'MWh')
     case 'PV_PRODUCTION': {
       const medium = projectType === 'RESIDENTIAL' ? 4.5 : 90
       return [
-        { rank: 1, min: 0, max: 0.0005, color: VIRIDIS_3[0], lineWidth: widthFor(1), label: 'geen opwek' },
-        { rank: 2, min: 0.0005, max: medium, color: VIRIDIS_3[1], lineWidth: widthFor(2), label: `< ${medium} MWh` },
-        { rank: 3, min: medium, max: null, color: VIRIDIS_3[2], lineWidth: widthFor(3), label: `≥ ${medium} MWh` },
+        { rank: 1, min: 0, max: 0.0005, lineWidth: widthFor(1), label: 'geen opwek' },
+        { rank: 2, min: 0.0005, max: medium, lineWidth: widthFor(2), label: `< ${medium} MWh` },
+        { rank: 3, min: medium, max: null, lineWidth: widthFor(3), label: `≥ ${medium} MWh` },
       ]
     }
     case 'CONGESTION':
       return [
-        { rank: 1, min: 0, max: 0.6, color: CONGESTION_COLORS[0], lineWidth: widthFor(1), label: '< 60 %' },
-        { rank: 2, min: 0.6, max: 0.8, color: CONGESTION_COLORS[1], lineWidth: widthFor(2), label: '60–80 %' },
-        { rank: 3, min: 0.8, max: 1.0, color: CONGESTION_COLORS[2], lineWidth: widthFor(3), label: '80–100 %' },
-        { rank: 4, min: 1.0, max: null, color: CONGESTION_COLORS[3], lineWidth: widthFor(4), label: '≥ 100 %' },
+        { rank: 1, min: 0, max: 0.6, lineWidth: widthFor(1), label: '< 60 %' },
+        { rank: 2, min: 0.6, max: 0.8, lineWidth: widthFor(2), label: '60–80 %' },
+        { rank: 3, min: 0.8, max: 1.0, lineWidth: widthFor(3), label: '80–100 %' },
+        { rank: 4, min: 1.0, max: null, lineWidth: widthFor(4), label: '≥ 100 %' },
       ]
     // ── G5-F2 ────────────────────────────────────────────────────────────────────────────────────────────
     // Three CATEGORICAL overlays. The bucket record is numeric, so a category is expressed as the half-open
@@ -251,24 +246,25 @@ export function bucketsFor(overlay: MapOverlay, projectType: ProjectType): reado
       // NONE/UNKNOWN is not a bucket, it is painted as "onbekend" like any missing value (bucketOf returns
       // null), so an unlabelled building can never be mistaken for a labelled one.
       return ENERGY_LABEL_ORDER.map((label, i) => ({
-        rank: i + 1, min: i, max: i + 1, color: VIRIDIS_7[i], lineWidth: widthFor(i + 1), label,
+        rank: i + 1, min: i, max: i + 1, lineWidth: widthFor(i + 1), label,
       }))
     case 'PARKING_TYPE':
-      // GCHouse.p_eigenOprit: own driveway / public parking / not a house (or unknown). Three classes, from
-      // the Okabe-Ito palette because they are unordered.
+      // GCHouse.p_eigenOprit: own driveway / public parking / not a house (or unknown). Three unordered
+      // classes; overlayPalette.ts points them at three Okabe-Ito tokens for exactly that reason.
       return [
-        { rank: 1, min: 0, max: 1, color: OKABE_ITO[2], lineWidth: widthFor(1), label: 'eigen oprit' },
-        { rank: 2, min: 1, max: 2, color: OKABE_ITO[4], lineWidth: widthFor(2), label: 'openbaar parkeren' },
-        { rank: 3, min: 2, max: 3, color: OKABE_ITO[7], lineWidth: widthFor(3), label: 'geen woning / onbekend' },
+        { rank: 1, min: 0, max: 1, lineWidth: widthFor(1), label: 'eigen oprit' },
+        { rank: 2, min: 1, max: 2, lineWidth: widthFor(2), label: 'openbaar parkeren' },
+        { rank: 3, min: 2, max: 3, lineWidth: widthFor(3), label: 'geen woning / onbekend' },
       ]
     case 'CUSTOM':
       // The example fill: building year, five classes on the Dutch construction eras. Badged (see demoData.ts).
+      // Oldest = darkest: overlayPalette.ts lists CUSTOM's viridis tokens REVERSED for that.
       return [
-        { rank: 1, min: 0, max: 1, color: VIRIDIS_5[4], lineWidth: widthFor(1), label: 'voor 1945' },
-        { rank: 2, min: 1, max: 2, color: VIRIDIS_5[3], lineWidth: widthFor(2), label: '1945-1975' },
-        { rank: 3, min: 2, max: 3, color: VIRIDIS_5[2], lineWidth: widthFor(3), label: '1975-1992' },
-        { rank: 4, min: 3, max: 4, color: VIRIDIS_5[1], lineWidth: widthFor(4), label: '1992-2005' },
-        { rank: 5, min: 4, max: 5, color: VIRIDIS_5[0], lineWidth: widthFor(5), label: 'vanaf 2005' },
+        { rank: 1, min: 0, max: 1, lineWidth: widthFor(1), label: 'voor 1945' },
+        { rank: 2, min: 1, max: 2, lineWidth: widthFor(2), label: '1945-1975' },
+        { rank: 3, min: 2, max: 3, lineWidth: widthFor(3), label: '1975-1992' },
+        { rank: 4, min: 3, max: 4, lineWidth: widthFor(4), label: '1992-2005' },
+        { rank: 5, min: 4, max: 5, lineWidth: widthFor(5), label: 'vanaf 2005' },
       ]
     default:
       return []
@@ -277,9 +273,6 @@ export function bucketsFor(overlay: MapOverlay, projectType: ProjectType): reado
 
 /** `OL_GridConnectionEnergyLabel` A..G - the paintable classes, in the enum's own order. */
 export const ENERGY_LABEL_ORDER = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const
-
-/** viridis, 7 classes - perceptually uniform and CVD-safe, and monotone in lightness so A..G reads as a ramp. */
-const VIRIDIS_7 = ['#fde725', '#addc30', '#5ec962', '#28ae80', '#21918c', '#31688e', '#443983'] as const
 
 /** Which construction era a building year falls in - the CUSTOM example fill's five classes. */
 const BUILD_YEAR_CUTS = [1945, 1975, 1992, 2005] as const
@@ -324,10 +317,9 @@ export function bucketOf(value: number | null | undefined, buckets: readonly Ove
   return null
 }
 
-/** Categorical colour for grid loop k (GRID_NEIGHBOURS) — cycles the CVD-safe palette; rank = k+1 as the label. */
-export function loopColor(index: number): string {
-  return OKABE_ITO[index % OKABE_ITO.length]
-}
+// `loopColor(k)` used to live here and hand out an OKABE_ITO hex per grid loop. Deleted with the rest of the
+// literals: GRID_NEIGHBOURS gets its colour from overlayPalette.ts' QUAL_CYCLE, keyed on the same rank, in both
+// readers (the map and the legend). The rank IS the identity of a loop; the colour is a rendering decision.
 
 /** Honest counter for the session report: how many of the 8 enum values this frontend actually paints. */
 export function servedOverlayCount(): { total: number; served: number } {

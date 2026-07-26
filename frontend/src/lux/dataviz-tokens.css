@@ -92,9 +92,12 @@
   --dv-station-unknown:           #999999;  /* type niet herkend — same grey as Klantstation, by design */
 
   /* ---------------------------------------------------------
-     4. LOAD / CONGESTION RAMP — 4 ordered classes + unknown. ONE definition replacing FIVE copies
-     (MapView KNEL_COLORS, MapView CONG_COLORS, MapView read-out dots, App.svelte legend swatches,
-     overlays.ts CONGESTION_COLORS). VALUES CHANGED — this was the audit's worst colour-blind
+     4. LOAD / CONGESTION RAMP — 4 ordered classes + unknown. ONE definition replacing FOUR copies
+     (MapView KNEL_COLORS, MapView CONG_COLORS, MapView read-out dots, App.svelte legend swatches).
+     CORRECTION (26 Jul): this header used to name overlays.ts CONGESTION_COLORS as a fifth copy that E1
+     had replaced. It had not — that array kept the pre-E1 hexes and the congestion kaartlaag kept painting
+     them until the map-layer unit repointed the layer at these tokens; the array itself was deleted the
+     same night. VALUES CHANGED — this was the audit's worst colour-blind
      defect, because the ramp is the only carrier: station radius is fixed per type, so in
      knelpunt-mode the fill is all a viewer has.
 
