@@ -238,17 +238,29 @@
 </aside>
 
 <style>
+  /* E4 restyle. Three things happened here and nothing else — no markup, no string, no behaviour moved.
+     1. Every literal is a token now: the two hardcoded whites on the accent fill became --lux-on-accent
+        (E1's new token) and the two --lux-danger-fg uses lost their hardcoded red fallback, which could
+        never fire because the token is defined unconditionally in both themes.
+     2. Type floor. The panel wrote 9, 10 and 11 px in 14 places; lux-tokens.css:42 says "NOOIT kleiner
+        dan 12px" and the E0 audit measured 10 px --lux-text-faint on a 95 %-opaque panel over a moving
+        map as the worst contrast combination in the app. All of them are --lux-text-xs (12 px) now.
+     3. The panel-header pattern, identical in FilterPanel / EHubPanel / CapacitySharingModal: a head row
+        with a bottom border, the title in the shared .lux-panel-title recipe (--lux-font-heading, 600,
+        0.01em, --lux-text) one step down the scale at --lux-text-base, and a 22 px square close button.
+        The audit found five title sizes, three weights and four letter-spacings over the five screens;
+        the two docked panels take the same recipe from Panel.svelte / .lux-panel-title verbatim. */
   .fp {
     position: fixed;
-    left: 12px;
-    top: 76px;
+    left: var(--lux-space-3);
+    top: var(--lux-header-offset);
     z-index: 26;
     width: 300px;
-    max-height: calc(100vh - 100px);
+    max-height: calc(100vh - var(--lux-header-offset) - var(--lux-space-5));
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--lux-space-1_5);
     padding: var(--lux-space-3);
     border: 1px solid var(--lux-border);
     border-radius: var(--lux-radius-md);
@@ -258,78 +270,93 @@
   /* Clear of the docked left panel (336 px + 12 px gutter), like the overlay strip. */
   @media (min-width: 1024px) { .fp { left: 360px; } }
 
-  .fp__head { display: flex; align-items: center; gap: var(--lux-space-2); }
-  .fp__title {
-    flex: 1; font-family: var(--lux-font-heading); font-size: 11px; font-weight: 800;
-    letter-spacing: 0.06em; color: var(--lux-text);
+  .fp__head {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--lux-space-3);
+    padding-bottom: var(--lux-space-2); border-bottom: 1px solid var(--lux-border);
   }
-  .fp__x { border: 0; background: transparent; color: var(--lux-text-faint); cursor: pointer; font-size: 12px; }
-  .fp__x:hover { color: var(--lux-text); }
+  .fp__title {
+    flex: 1; min-width: 0;
+    font: 600 var(--lux-text-base)/1.2 var(--lux-font-heading);
+    letter-spacing: 0.01em; color: var(--lux-text);
+  }
+  .fp__x {
+    flex: none; display: grid; place-items: center; width: 22px; height: 22px;
+    border: 0; border-radius: var(--lux-radius-sm); background: transparent;
+    color: var(--lux-text-faint); font-size: var(--lux-text-xs); line-height: 1; cursor: pointer;
+  }
+  .fp__x:hover { color: var(--lux-text); background: var(--lux-surface-2); }
 
   .fp__sub {
-    display: flex; align-items: center; gap: 6px;
-    margin-top: 2px; font-family: var(--lux-font-heading); font-size: 10px; font-weight: 700;
-    letter-spacing: 0.05em; color: var(--lux-text-faint);
+    display: flex; align-items: center; gap: var(--lux-space-1_5);
+    margin-top: var(--lux-space-1);
+    font: 700 var(--lux-text-xs)/1.2 var(--lux-font-heading);
+    letter-spacing: 0.06em; color: var(--lux-text-muted);
   }
   .fp__count {
-    display: inline-grid; place-items: center; min-width: 18px; height: 16px; padding: 0 4px;
-    border-radius: 999px; background: var(--lux-accent-fill); color: #fff; font-size: 10px; font-weight: 800;
+    display: inline-grid; place-items: center; min-width: 20px; height: 18px; padding: 0 var(--lux-space-1);
+    border-radius: var(--lux-radius-full); background: var(--lux-accent-fill); color: var(--lux-on-accent);
+    font-size: var(--lux-text-xs); font-weight: 800;
   }
 
   .fp__combo {
-    width: 100%; padding: 5px 7px;
+    width: 100%; padding: var(--lux-space-1_5) var(--lux-space-2);
     border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
     background: var(--lux-surface-2); color: var(--lux-text); font-size: var(--lux-text-xs);
   }
-  .fp__combo:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 1px; }
 
-  .fp__row { display: flex; gap: 4px; }
+  .fp__row { display: flex; gap: var(--lux-space-1); }
   .fp__row--wrap { flex-wrap: wrap; }
   .fp__btn {
-    flex: 1; padding: 5px 8px;
+    flex: 1; padding: var(--lux-space-1_5) var(--lux-space-2);
     border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
     background: var(--lux-surface-2); color: var(--lux-text-muted);
-    font-size: 11px; font-weight: 600; cursor: pointer;
+    font-size: var(--lux-text-xs); font-weight: 600; cursor: pointer;
   }
   .fp__btn:hover:not(:disabled) { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
   .fp__btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .fp__btn:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
-  .fp__btn--on { background: var(--lux-accent-fill); border-color: var(--lux-accent-fill); color: #fff; font-weight: 800; }
+  /* On-state: fill + border + weight 600->800, three cues, so it reads without colour (DESIGN.md §0.3). */
+  .fp__btn--on { background: var(--lux-accent-fill); border-color: var(--lux-accent-fill); color: var(--lux-on-accent); font-weight: 800; }
   .fp__btn--ghost { background: transparent; }
   .fp__btn--wide { width: 100%; }
 
-  .fp__chips { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+  .fp__chips { display: flex; flex-wrap: wrap; gap: var(--lux-space-1); list-style: none; margin: 0; padding: 0; }
   .fp__chip {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 2px 4px 2px 7px;
-    border: 1px solid var(--lux-accent-border); border-radius: 999px;
+    display: inline-flex; align-items: center; gap: var(--lux-space-1);
+    padding: var(--lux-space-1) var(--lux-space-1) var(--lux-space-1) var(--lux-space-2);
+    border: 1px solid var(--lux-accent-border); border-radius: var(--lux-radius-full);
     background: color-mix(in srgb, var(--lux-accent-fill) 12%, transparent);
-    font-size: 11px; color: var(--lux-text);
+    font-size: var(--lux-text-xs); color: var(--lux-text);
   }
-  .fp__chip--gc { border-color: var(--lux-border); background: var(--lux-surface-2); padding: 2px 7px; }
-  .fp__chip--more { border-style: dashed; color: var(--lux-text-faint); padding: 2px 7px; }
+  .fp__chip--gc { border-color: var(--lux-border); background: var(--lux-surface-2); padding: var(--lux-space-1) var(--lux-space-2); }
+  .fp__chip--more { border-style: dashed; color: var(--lux-text-faint); padding: var(--lux-space-1) var(--lux-space-2); }
   .fp__chip-label { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fp__chip-btn { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 0; }
   .fp__chip-btn:hover { color: var(--lux-accent-strong); text-decoration: underline; }
-  .fp__chip-x { border: 0; background: transparent; color: var(--lux-text-faint); cursor: pointer; font-size: 10px; line-height: 1; padding: 2px; }
-  .fp__chip-x:hover { color: var(--lux-danger-fg, #dc2626); }
+  .fp__chip-x {
+    border: 0; background: transparent; color: var(--lux-text-faint); cursor: pointer;
+    font-size: var(--lux-text-xs); line-height: 1; padding: var(--lux-space-1);
+  }
+  .fp__chip-x:hover { color: var(--lux-danger-fg); }
   .fp__tag {
-    padding: 0 4px; border-radius: 3px; background: var(--lux-surface-2);
-    font-size: 9px; font-weight: 700; letter-spacing: 0.03em; color: var(--lux-text-faint);
+    padding: 0 var(--lux-space-1); border-radius: var(--lux-radius-sm); background: var(--lux-surface-2);
+    font-size: var(--lux-text-xs); font-weight: 700; letter-spacing: 0.03em; color: var(--lux-text-faint);
   }
   .fp__num {
-    width: 62px; padding: 1px 4px; border: 1px solid var(--lux-border); border-radius: 3px;
-    background: var(--lux-surface); color: var(--lux-text); font-size: 11px; font-variant-numeric: tabular-nums;
+    width: 62px; padding: var(--lux-space-1); border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
+    background: var(--lux-surface); color: var(--lux-text); font-size: var(--lux-text-xs); font-variant-numeric: tabular-nums;
   }
-  .fp__unit { font-size: 10px; color: var(--lux-text-faint); }
+  .fp__unit { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
 
-  .fp__hint { font-size: 10px; line-height: 1.35; color: var(--lux-text-faint); }
-  .fp__prompt { font-size: 11px; font-weight: 700; color: var(--lux-accent-strong); }
-  .fp__error { font-size: 10px; line-height: 1.35; color: var(--lux-danger-fg, #dc2626); }
+  .fp__hint { font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text-faint); }
+  .fp__prompt { font-size: var(--lux-text-xs); font-weight: 700; color: var(--lux-accent-strong); }
+  .fp__error { font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-danger-fg); }
 
-  .fp__sel { border-top: 1px solid var(--lux-border); padding-top: 6px; }
+  .fp__sel { border-top: 1px solid var(--lux-border); padding-top: var(--lux-space-1_5); }
 
-  .fp__blocked { border-top: 1px solid var(--lux-border); padding-top: 6px; font-size: 10px; color: var(--lux-text-faint); }
+  .fp__blocked {
+    border-top: 1px solid var(--lux-border); padding-top: var(--lux-space-1_5);
+    font-size: var(--lux-text-xs); color: var(--lux-text-faint);
+  }
   .fp__blocked > summary { cursor: pointer; font-weight: 700; color: var(--lux-text-muted); }
-  .fp__blocked-row { margin-top: 4px; line-height: 1.35; }
+  .fp__blocked-row { margin-top: var(--lux-space-1); line-height: 1.35; }
 </style>

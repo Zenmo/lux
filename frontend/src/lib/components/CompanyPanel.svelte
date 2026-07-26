@@ -266,7 +266,7 @@
         <!-- t_companyName = p_companyName = GC.p_ownerID (UI_company:1338). Voor de BAG-afgeleide bedrijven IS
              die eigenaar-id gelijk aan de aansluitings-id; die twee keer tonen is ruis, dus dan staat het adres
              boven. De twaalf enquête-bedrijven hebben wel een echte naam ("Demo bedrijf A") en tonen die. -->
-        <h2 class="break-all font-heading text-lg font-semibold" data-testid="company-owner">
+        <h2 class="lux-panel-title break-all" data-testid="company-owner">
           {doc?.owner && doc.owner !== gcId ? doc.owner : (doc?.address ?? gcId)}
         </h2>
         <p class="mt-0.5 break-all text-xs text-muted" data-testid="company-address">
@@ -307,7 +307,7 @@
         {/each}
       </select>
       {#if doc.ownedConnections.length <= 1}
-        <p class="mt-1.5 text-[11px] leading-snug text-faint" data-testid="company-single-connection">
+        <p class="mt-1.5 text-xs leading-snug text-faint" data-testid="company-single-connection">
           Deze eigenaar heeft één bedrijfsaansluiting in deze dataset.
         </p>
       {/if}
@@ -349,7 +349,7 @@
                   onclick={() => onControlInput('gr_GCisPausedScreenText', doc?.active ? 0 : 1)}>
             {pausedCtl.label}
           </button>
-          <span class="text-[11px] text-faint" data-testid="company-active-state"
+          <span class="text-xs text-faint" data-testid="company-active-state"
             >{doc?.active ? 'aansluiting is actief' : 'aansluiting staat op pauze'}</span>
         {/if}
       </div>
@@ -365,7 +365,7 @@
                 <Slider def={{ id: c.id, label: c.label, unit: c.unit ?? '', min: c.min ?? 0, max: c.max ?? 1, step: c.step ?? 1 }}
                         value={values[c.id] ?? c.value ?? 0}
                         oninput={onControlInput} />
-                {#if showSources}<p class="mt-0.5 font-mono text-[10px] text-faint">{c.id} → {c.source}</p>{/if}
+                {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
               </div>
             {:else if c.kind === 'radio'}
               <!-- G5-B3: a LIVE radio. An option the engine cannot build is disabled INSIDE the live control,
@@ -389,9 +389,9 @@
                   {/each}
                 </div>
                 {#if c.optionReason}
-                  <p class="mt-1 text-[11px] leading-snug text-muted" data-testid="company-option-reason">{c.optionReason}</p>
+                  <p class="mt-1 text-xs leading-snug text-muted" data-testid="company-option-reason">{c.optionReason}</p>
                 {/if}
-                {#if showSources}<p class="mt-0.5 font-mono text-[10px] text-faint">{c.id} → {c.source}</p>{/if}
+                {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
               </div>
             {:else}
               <div>
@@ -399,9 +399,9 @@
                           value={values[c.id] ?? c.value ?? 0}
                           oninput={onControlInput} />
                 {#if c.boundsSource}
-                  <p class="mt-0.5 text-[10px] text-faint">bereik: {c.boundsSource}</p>
+                  <p class="mt-0.5 text-xs text-faint">bereik: {c.boundsSource}</p>
                 {/if}
-                {#if showSources}<p class="mt-0.5 font-mono text-[10px] text-faint">{c.id} → {c.source}</p>{/if}
+                {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
               </div>
             {/if}
           {/each}
@@ -438,7 +438,7 @@
               Verschil per dag
             </label>
             <div class="mt-2 overflow-x-auto">
-              <table class="border-separate border-spacing-[1px] text-[9px]">
+              <table class="border-separate border-spacing-[1px] text-xs">
                 <thead>
                   <tr><th class="pr-1 text-right font-normal text-faint"></th>
                     {#each Array(24) as _, h (h)}<th class="w-3 font-normal text-faint">{h % 6 === 0 ? h : ''}</th>{/each}
@@ -461,7 +461,7 @@
                           <button type="button" aria-label={`${d} ${h}:00`} aria-pressed={tripGrid[row]?.[h] ?? false}
                                   data-testid="company-trip-cell" data-row={row} data-hour={h}
                                   disabled={!tripDays.includes(DAY_NAMES[row])}
-                                  class="h-3 w-3 rounded-[2px] border border-border {tripGrid[row]?.[h] ? 'bg-[var(--lux-accent,#3b82f6)]' : 'bg-transparent'}"
+                                  class="trip-cell" class:is-on={tripGrid[row]?.[h] ?? false}
                                   onclick={() => toggleCell(row, h)}></button>
                         </td>
                       {/each}
@@ -481,9 +481,9 @@
                       onclick={() => { tripOpen = null; tripMsg = null }}>Annuleren</button>
             </div>
             {#if tripKm <= 0}
-              <p class="mt-1 text-[11px] text-muted">De bron weigert een weekafstand van 0 km — vul er een in.</p>
+              <p class="mt-1 text-xs text-muted">De bron weigert een weekafstand van 0 km — vul er een in.</p>
             {/if}
-            {#if tripMsg}<p class="mt-1 text-[11px] text-text" data-testid="company-trip-msg">{tripMsg}</p>{/if}
+            {#if tripMsg}<p class="mt-1 text-xs text-text" data-testid="company-trip-msg">{tripMsg}</p>{/if}
           </div>
         {/if}
       </Panel>
@@ -523,9 +523,9 @@
                 {:else}
                   <button type="button" disabled class="lux-btn lux-btn--sm lux-btn--ghost">{c.label}</button>
                 {/if}
-                <div class="mt-1 text-[11px] font-semibold text-faint">uit</div>
-                <p class="mt-0.5 text-[11px] leading-snug text-muted" data-testid="company-blocked-reason">{c.reason}</p>
-                {#if showSources}<p class="mt-0.5 font-mono text-[10px] text-faint">{c.id} → {c.source}</p>{/if}
+                <div class="mt-1 text-xs font-semibold text-faint">uit</div>
+                <p class="mt-0.5 text-xs leading-snug text-muted" data-testid="company-blocked-reason">{c.reason}</p>
+                {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
               </div>
             </div>
           </li>
@@ -578,7 +578,7 @@
             {/each}
           </div>
         </div>
-        <div id="company-netload-panel" role="tabpanel" aria-labelledby={`company-net-tab-${netMode}`} tabindex="0" class="focus-visible:outline-none">
+        <div id="company-netload-panel" role="tabpanel" aria-labelledby={`company-net-tab-${netMode}`} tabindex="0">
           <ChartPanel build={() => netLoadOption(detail?.netLoad ?? null, netMode)} height={200} label={`netbelasting ${gcId} ${netMode}`} />
         </div>
       </Panel>
@@ -592,3 +592,34 @@
     {/if}
   {/if}
 </div>
+
+<style>
+  /* E4 — the trip grid, the one place in this file where colour was the only thing that said "on".
+     It used to be an accent background with a hardcoded fallback versus `bg-transparent` on a 12x12 px
+     cell; the E0 audit listed it as colour-only defect 11, and that fallback was Tailwind's default blue,
+     a colour that exists nowhere in LUX. Now an ON hour carries three cues — accent fill, a diagonal hatch,
+     and a stronger border — so the week pattern reads in greyscale and under every CVD type; aria-pressed
+     already carried it for screen readers.
+     Cells are 14 px (were 12): 24 columns at a 15 px pitch = 360 px, which still fits the 440 px right
+     dock next to the day-label column. The 2 px corner is deliberately off the radius scale — the smallest
+     token step (6 px) is 43 % of a 14 px cell and would turn the hour grid into a row of dots. */
+  .trip-cell {
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    border: 1px solid var(--lux-border);
+    border-radius: 2px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .trip-cell:disabled { opacity: 0.4; cursor: not-allowed; }
+  .trip-cell.is-on {
+    background-color: var(--lux-accent-fill);
+    background-image: repeating-linear-gradient(
+      45deg,
+      transparent 0 2px,
+      color-mix(in srgb, var(--lux-on-accent) 70%, transparent) 2px 3px
+    );
+    border-color: var(--lux-accent-strong);
+  }
+</style>

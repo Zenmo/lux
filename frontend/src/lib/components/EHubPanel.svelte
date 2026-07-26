@@ -211,17 +211,23 @@
 </aside>
 
 <style>
+  /* E4 restyle — same three moves as FilterPanel, nothing else changed (no markup, no string, no behaviour):
+     literals to tokens (1x hardcoded white on the accent fill -> --lux-on-accent; 4x --lux-danger-fg lost
+     a hardcoded red fallback that can never fire), 16 raw font sizes of 10-11 px
+     lifted to the 12 px floor of lux-tokens.css:42, and the shared panel-header pattern (head row with a
+     bottom border, .lux-panel-title's recipe at --lux-text-base, 22 px close button). The two component
+     focus rules are gone: they repeated lux-tokens.css:229 verbatim, and one contract beats four copies. */
   .eh {
     position: fixed;
-    left: 12px;
-    top: 76px;
+    left: var(--lux-space-3);
+    top: var(--lux-header-offset);
     z-index: 26;
     width: 320px;
-    max-height: calc(100vh - 100px);
+    max-height: calc(100vh - var(--lux-header-offset) - var(--lux-space-5));
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--lux-space-1_5);
     padding: var(--lux-space-3);
     border: 1px solid var(--lux-border);
     border-radius: var(--lux-radius-md);
@@ -231,89 +237,106 @@
   /* Clear of the docked left panel (336 px + gutter), like the filter panel and the overlay strip. */
   @media (min-width: 1024px) { .eh { left: 360px; } }
 
-  .eh__head { display: flex; align-items: center; gap: var(--lux-space-2); }
-  .eh__title {
-    flex: 1; font-family: var(--lux-font-heading); font-size: 12px; font-weight: 800;
-    letter-spacing: 0.06em; color: var(--lux-text);
+  .eh__head {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--lux-space-3);
+    padding-bottom: var(--lux-space-2); border-bottom: 1px solid var(--lux-border);
   }
-  .eh__x { border: 0; background: transparent; color: var(--lux-text-faint); cursor: pointer; font-size: 12px; }
-  .eh__x:hover { color: var(--lux-text); }
+  .eh__title {
+    flex: 1; min-width: 0;
+    font: 600 var(--lux-text-base)/1.2 var(--lux-font-heading);
+    letter-spacing: 0.01em; color: var(--lux-text);
+  }
+  .eh__x {
+    flex: none; display: grid; place-items: center; width: 22px; height: 22px;
+    border: 0; border-radius: var(--lux-radius-sm); background: transparent;
+    color: var(--lux-text-faint); font-size: var(--lux-text-xs); line-height: 1; cursor: pointer;
+  }
+  .eh__x:hover { color: var(--lux-text); background: var(--lux-surface-2); }
 
   .eh__sub {
-    margin-top: 4px; font-family: var(--lux-font-heading); font-size: 10px; font-weight: 700;
-    letter-spacing: 0.05em; color: var(--lux-text-faint);
+    margin-top: var(--lux-space-1);
+    font: 700 var(--lux-text-xs)/1.2 var(--lux-font-heading);
+    letter-spacing: 0.06em; color: var(--lux-text-muted);
   }
-  .eh__hint { font-size: 10px; line-height: 1.35; color: var(--lux-text-faint); }
+  .eh__hint { font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text-faint); }
   .eh__note {
-    font-size: 10px; line-height: 1.35; color: var(--lux-text-faint);
-    border-left: 2px solid var(--lux-border); padding-left: 6px;
+    font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text-faint);
+    border-left: 2px solid var(--lux-border); padding-left: var(--lux-space-1_5);
   }
-  .eh__prompt { font-size: 11px; font-weight: 700; color: var(--lux-accent-strong); }
+  .eh__prompt { font-size: var(--lux-text-xs); font-weight: 700; color: var(--lux-accent-strong); }
 
-  /* button_startEHub / gr_scenarioLoadingButton: the source's 360×60 composite with its sign square. */
+  /* button_startEHub / gr_scenarioLoadingButton: the source's 360×60 composite with its sign square.
+     E4 puts those two numbers on the element: max-width 360 px and min-height 60 px, both read from
+     REMAKE_SPEC - tabMobility + tabEHub §gr_hubSliders rows 1-2 ("rect 360×60 teal", "rect 360×60 grey"). */
   .eh__big {
-    display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px;
+    display: flex; align-items: center; gap: var(--lux-space-2); width: 100%; max-width: 360px;
+    min-height: 60px;
+    padding: var(--lux-space-2);
     border: 1px solid var(--lux-accent-border); border-radius: var(--lux-radius-sm);
     background: color-mix(in srgb, var(--lux-accent-fill) 14%, transparent);
     color: var(--lux-text); text-align: left; cursor: pointer;
   }
   .eh__big:hover:not(:disabled) { border-color: var(--lux-accent-fill); }
   .eh__big:disabled { opacity: 0.5; cursor: not-allowed; }
-  .eh__big:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
   .eh__big--grey { border-color: var(--lux-border); background: var(--lux-surface-2); }
   .eh__big-sign {
     display: grid; place-items: center; width: 26px; height: 26px; flex: none;
-    border-radius: var(--lux-radius-sm); background: var(--lux-surface); font-size: 14px; font-weight: 800;
+    border-radius: var(--lux-radius-sm); background: var(--lux-surface);
+    font-size: var(--lux-text-base); font-weight: 800;
   }
-  .eh__big-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .eh__big-text b { font-size: 12px; font-weight: 700; }
-  .eh__big-text small { font-size: 10px; color: var(--lux-text-faint); line-height: 1.3; }
+  .eh__big-text { display: flex; flex-direction: column; gap: var(--lux-space-1); min-width: 0; }
+  .eh__big-text b { font-size: var(--lux-text-sm); font-weight: 700; }
+  .eh__big-text small { font-size: var(--lux-text-xs); color: var(--lux-text-faint); line-height: 1.3; }
 
-  .eh__row { display: flex; gap: 4px; }
+  .eh__row { display: flex; gap: var(--lux-space-1); }
   .eh__btn {
-    flex: 1; padding: 5px 8px;
+    flex: 1; padding: var(--lux-space-1_5) var(--lux-space-2);
     border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
     background: var(--lux-surface-2); color: var(--lux-text-muted);
-    font-size: 11px; font-weight: 600; cursor: pointer;
+    font-size: var(--lux-text-xs); font-weight: 600; cursor: pointer;
   }
   .eh__btn:hover:not(:disabled) { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
   .eh__btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .eh__btn:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
-  .eh__btn--on { background: var(--lux-accent-fill); border-color: var(--lux-accent-fill); color: #fff; font-weight: 800; }
-  .eh__btn--danger { border-color: var(--lux-danger-fg, #dc2626); color: var(--lux-danger-fg, #dc2626); background: transparent; }
-  .eh__btn--wide { width: 100%; flex: none; margin-top: 4px; }
+  /* On-state: fill + border + weight 600->800, three cues, so it reads without colour (DESIGN.md §0.3). */
+  .eh__btn--on { background: var(--lux-accent-fill); border-color: var(--lux-accent-fill); color: var(--lux-on-accent); font-weight: 800; }
+  .eh__btn--danger { border-color: var(--lux-danger-fg); color: var(--lux-danger-fg); background: transparent; }
+  .eh__btn--wide { width: 100%; flex: none; margin-top: var(--lux-space-1); }
 
-  .eh__cs { border-top: 1px solid var(--lux-border); padding-top: 6px; }
+  .eh__cs { border-top: 1px solid var(--lux-border); padding-top: var(--lux-space-1_5); }
 
-  .eh__chips { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+  .eh__chips { display: flex; flex-wrap: wrap; gap: var(--lux-space-1); list-style: none; margin: 0; padding: 0; }
   .eh__chip {
-    padding: 2px 7px; border: 1px solid var(--lux-border); border-radius: 999px;
-    background: var(--lux-surface-2); font-size: 11px; color: var(--lux-text);
+    padding: var(--lux-space-1) var(--lux-space-2); border: 1px solid var(--lux-border);
+    border-radius: var(--lux-radius-full);
+    background: var(--lux-surface-2); font-size: var(--lux-text-xs); color: var(--lux-text);
   }
   .eh__chip--more { border-style: dashed; color: var(--lux-text-faint); }
 
-  .eh__contracts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .eh__contracts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--lux-space-1_5); }
   .eh__contract {
-    display: flex; flex-direction: column; gap: 2px;
-    padding: 6px; border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
-    background: var(--lux-surface-2); font-size: 11px;
+    display: flex; flex-direction: column; gap: var(--lux-space-1);
+    padding: var(--lux-space-1_5); border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
+    background: var(--lux-surface-2); font-size: var(--lux-text-xs);
   }
-  .eh__flows { width: 100%; margin-top: 4px; border-collapse: collapse; font-size: 10px; }
-  .eh__flows th, .eh__flows td { padding: 2px 3px; text-align: right; }
+  .eh__flows { width: 100%; margin-top: var(--lux-space-1); border-collapse: collapse; font-size: var(--lux-text-xs); }
+  .eh__flows th, .eh__flows td { padding: var(--lux-space-1); text-align: right; }
   .eh__flows thead th { color: var(--lux-text-faint); font-weight: 600; }
   .eh__flows tbody th { text-align: left; font-weight: 600; color: var(--lux-text-muted); }
   .eh__flows td { font-variant-numeric: tabular-nums; }
 
   .eh__error {
-    position: relative; padding: 6px 22px 6px 8px;
-    border: 1px solid var(--lux-danger-fg, #dc2626); border-radius: var(--lux-radius-sm);
-    background: color-mix(in srgb, var(--lux-danger-fg, #dc2626) 8%, transparent);
-    font-size: 11px; line-height: 1.35; color: var(--lux-text);
+    position: relative; padding: var(--lux-space-1_5) var(--lux-space-6) var(--lux-space-1_5) var(--lux-space-2);
+    border: 1px solid var(--lux-danger-fg); border-radius: var(--lux-radius-sm);
+    background: color-mix(in srgb, var(--lux-danger-fg) 8%, transparent);
+    font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text);
   }
-  .eh__error .eh__x { position: absolute; right: 4px; top: 4px; }
-  .eh__error-engine { margin-top: 3px; font-size: 10px; color: var(--lux-text-muted); }
+  .eh__error .eh__x { position: absolute; right: var(--lux-space-1); top: var(--lux-space-1); }
+  .eh__error-engine { margin-top: var(--lux-space-1); font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
 
-  .eh__blocked { border-top: 1px solid var(--lux-border); padding-top: 6px; font-size: 10px; color: var(--lux-text-faint); }
+  .eh__blocked {
+    border-top: 1px solid var(--lux-border); padding-top: var(--lux-space-1_5);
+    font-size: var(--lux-text-xs); color: var(--lux-text-faint);
+  }
   .eh__blocked > summary { cursor: pointer; font-weight: 700; color: var(--lux-text-muted); }
-  .eh__blocked-row { margin-top: 4px; line-height: 1.35; }
+  .eh__blocked-row { margin-top: var(--lux-space-1); line-height: 1.35; }
 </style>
