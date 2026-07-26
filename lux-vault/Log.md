@@ -25,6 +25,12 @@
 - **Leftovers, named**: TRANSLATIONS.md's header doesn't yet name the generator (file sat behind the then-active frontend fence; three commented-out lines + one run fix it), and the CI check lives in its own workflow file to dodge a measured merge conflict with main's `ci.yml` — foldable later at zero risk. One known add/add conflict on retarget (worksheet note; resolution written in the PR).
 - **Board**: A-19 B row → delivered-pending-#42; C running; D queued (now including the 12 dead rows).
 
+## 2026-07-26 — E2 closed (merged by Auke himself), E3b launched
+
+- **What**: [PR #59](https://github.com/Zenmo/lux2/pull/59) was merged at 14:11 local **by Auke** (squash `2c14a40`) while its session was still reporting; the woken unit verified instead of merging: content byte-identical in its 4 files, `2c14a40` an ancestor of the green `main` run, no rebase ever needed. CI on the pushed head after the payment fix: 4/4 green (svelte-check 24 s, formatter 9 s, compile+fast tests 3 m 09 s, anchors 5 m 12 s). Cleanup complete: branch gone local+remote, worktree removed, dev server stopped — E2 leaves zero debris of its own.
+- **E3b launched** from current `main` (E2+E3 both in): `overlays.ts` (28 literals, the 5th congestion-ramp copy with the deuteranopia-11.6 pair) + App.svelte's 21 legend swatches and duplicate FEEDER_COLORS onto the E1 tokens — ends the legend↔map divergence. Disjoint from the still-open #58/#60.
+- **Still queued**: E4 ([#60](https://github.com/Zenmo/lux2/pull/60)) and E5 ([#58](https://github.com/Zenmo/lux2/pull/58)), their sessions watching the rerun checks.
+
 ## 2026-07-26 — A-30 closed: Auke fixed the payment, CI is back, merge queue released
 
 - **What**: Auke fixed the GitHub billing block (his message, ~14:15). Verified before acting: `main` runs green at 10:38 and 12:11 UTC — the post-outage `main` runs cover the state containing E3's merge, so the judgement-call merge of PR #61 is **retroactively refereed green**. Reruns kicked on the three queued branches (runs 30179009298 / 30179083823 / 30179007079); the three unit sessions woken to `wait-for-ci` → self-merge on green → clean up. Then: E3b (legend↔map divergence + `overlays.ts`) → E7 QA + gallery.
