@@ -18,7 +18,7 @@ Auke answered **"Option A is go !!"** at 21:26 (card A-33). Ten code commits lan
 | wave 3 — the words (queued behind PR #42) | **done, ahead of schedule**: #42 merged the same night, so the batch ran — 818 strings moved, 1 Dutch frontend string left | `a2ab144` |
 | **wave 2 — the engine-request note for Erik** | **NOT DONE.** The individual requests are precise and measured (R3's `mob_companies2`, R4's portal-heatmap measurement, A-16's five engine-served names) but they live in commit bodies, not in one note Erik can read. **This is the plan's one missing deliverable.** | — |
 
-Not started, by design: **A-34 C** (real cast shadows, ~15–25 h — signed off as strictly last; the night ran out, nothing is parked on a branch) and **the corner style** (card **A-35**, still waiting on Auke's letter; all four try-out branches untouched, `main` never saw them).
+Not started, by design: **A-34 C** (real cast shadows, ~15–25 h — signed off as strictly last; the night ran out, nothing is parked on a branch) and **the corner style** — the overnight reporter wrote "still waiting on Auke's letter", but that was stale: **Auke answered B in chat at ~23:55** (top-right square, rest rounded, the 5198 try-out). *Correction + continuation, 27 Jul ~01:15 (main session): the missing Erik note and the corner style are launching now, in parallel (vault vs code, disjoint); the shadows tail follows the corners.*
 
 ---
 
