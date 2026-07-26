@@ -2,7 +2,7 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
-## 2026-07-27 — A-35 landed: the top-right corner is square everywhere
+## 2026-07-27 — A-35 landed: the top-right corner is square everywhere (`bb5ab13`, gate GREEN in 4 s)
 
 **What**: Auke's answer B on card A-35 — *every rectangle rounded except the top-right corner, which is truly square* — is on `main`. Route was **merge, not re-implement**: the note [[POC - corner shapes]] predicted the try-out branches would be unmergeable after `main` moved 48 commits, but `git merge-tree` reported a clean merge, so the winning commit `8fda996` was cherry-picked verbatim. What had to be added was coverage for UI built after the try-outs, plus rewriting every `POC`/`THROWAWAY` comment into house-shape wording. 13 files.
 
