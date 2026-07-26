@@ -1,0 +1,42 @@
+# Plan - UI remainder after the transposition
+
+*Status: **waiting on Auke** (card **A-33** — one letter starts it, aimed at his "give it a go in ~half an hour", 26 Jul evening). Same machinery as this afternoon: **Fable coordinates, every working agent is Opus** — Fable's share is a few percent. Sources: the 17 option-B panels and 13 honest gaps in [[Demo - Svelte in the AnyLogic order]], the ~120-word translation backlog, and the dark theme.*
+
+## Wave 0 — already running (Auke's taste pass, 26 Jul evening)
+
+His seven corrections after first look, being fixed by one Opus agent right now: the six number cards hidden behind a plain toggle · the Balanssluiting card gone entirely · the grey "Je bekijkt nu…" subtitle lines gone · one **Lagen** control (top) · one **Legenda** control (top) · the "Anylogic-vrij" / "Live engine" badges gone · the whole top strip ("8760 uur doorgerekend" … logo block) gone. The strip's removal also closes gaps 16-17 and gap 3 (weather read-outs) as **won't-build**; the legend merge closes gap 12.
+
+## Wave 1 — buildable now (the go of card A-33 starts this)
+
+One Workflow, ~9 Opus agents, estimated **AT ~2–3 h wall-clock**. Every unit that depends on data opens with a **measured data check**; if the engine does not serve what the screen needs, the unit ends as a one-line engine request instead of a screen with invented numbers (house rule).
+
+| unit | what | note |
+|---|---|---|
+| R1 | **Period splits + profiles**: Zomer/Winter week, Dag/Nacht, Week/Weekend under Totalen; Alle-energiedragers profile; Dag resolution (panels 3–7) | data check first: the 8760-hour series must be sliceable client-side |
+| R2 | **CAPEX/OPEX window** with the 15 asset tick-boxes, used from both places (panels 8 + 12) | the choosing already works; only the window is missing |
+| R3 | **Left column page 2**: Transport verhouding vrachtwagens/busjes; COLLECTIEF (Zonnepark / Windpark / Buurtbatterij) (panels 9 + 10) | data check: do these sliders exist in the catalog? |
+| R4 | **Netbelasting heatmap** 12 months × 24 hours, three scalings, area + per connection (panels 1 + 11) | the one real build; ECharts has a native heatmap; data check first |
+| R5 | **Energy-hub save/load slot** (panel 15) | client-side (localStorage) unless the engine already offers it |
+| R6 | **Dark theme pass** (gap 13): the 45 measured colours get their dark counterparts | mechanical token work |
+| R7 | **Small polish**: zoom glyphs in the original's dark teal (gap 10, ships two icon files); Live-simulatie panel text honest about what it can show (gap 11 UI side) | |
+| R8 | **Integrate + prove**: build, svelte-check 0/0, screenshots, referee run, demo note updated | same closing shape as this afternoon |
+
+Not in wave 1, deliberately: the portal button on the map (gap 8 — the file belongs to an open pull request) and everything in wave 2.
+
+## Wave 2 — engine work, not screen work (goes to Monday, not to agents)
+
+Five gaps need the engine to serve something it does not serve today: **two scenarios side by side** (gap 4 / panel 14) · **CO2 per connection** (gap 5 / panel 13) · **per-connection radio rows** (gap 6) · **live clock + import/export per carrier per period** (gap 11) · **map building classes** gedetailleerd/standaard (gap 7). Building screens for these now would mean invented numbers. Plan: one Opus agent writes them up as a short engine-request note for Monday's debrief (they sit exactly in Erik's API territory, issue [#2](https://github.com/Zenmo/lux2/issues/2)).
+
+## Wave 3 — the words (queued, blocked by Auke's own check)
+
+The ~120 new hardcoded Dutch strings from the transposition + the ~345 older ones (card A-19 D) become **one** translation batch — mechanical Opus work — but the translation tables belong to the open pull requests [#42](https://github.com/Zenmo/lux2/pull/42) / [#50](https://github.com/Zenmo/lux2/pull/50) / [#53](https://github.com/Zenmo/lux2/pull/53). Wave 3 starts the day #42 (Auke's English check, card A-16) merges. Nothing to decide tonight.
+
+## The question for Auke (card A-33)
+
+**What starts tonight?**
+
+- **A** — Wave 1 **and** the wave-2 note for Erik (~2–3 h machine time; the note adds ~15 min and Monday needs it — **recommended**)
+- **B** — Wave 1 only
+- **C** — nothing tonight
+
+**Reply "go" = A. Reply nothing = nothing runs** (a proposal is not permission). Wave 3 needs no letter — it waits for #42 either way.

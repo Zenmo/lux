@@ -6,6 +6,8 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
+- [ ] **A-33 · One letter starts the leftover-screens swarm (~2–3 h machine time)** — Your seven corrections are being fixed right now (separate from this card). This card is about **everything else still open**: the empty "Nog niet gebouwd" panels that can be built tonight (period splits, the CAPEX window with 15 tick-boxes, the heatmap, page 2 of the left column, dark theme), each with a data check first so no screen ever shows invented numbers. Full plan: [[Plan - UI remainder after the transposition]]. **Question: what starts tonight?** / **A** — the buildable screens *and* a short note for Erik listing the five things only the engine can unlock (*recommended*) / **B** — only the buildable screens / **C** — nothing tonight. **Reply "go" = A; reply nothing = nothing runs.** The translation batch needs no letter — it waits for your English check (PR #42) either way.
+
 ## Do
 
 - [x] **A-27 · CLOSED 26 Jul — you did it yourself: 88 screenshots (15:16–16:48) safe in git at `C:\dev\lux2\screenshots-anylogic\`, with your click list in [[Screen prints Anylogic applicatie voor namaken in Svelte omgeving]].** The atlas note in [[Plan - Svelte UI in the AnyLogic order]] (card A-32) replaces this card's old "rename into the vault" step. *Original recipe kept below for the record.* — the redesign runs without them, but the final "does it really look the same?" comparison is only as good as the pictures we have to compare against. Everything is now staged on THIS machine (26 Jul): Ate's Friday push plus its three libraries stand in `C:\dev\remake-capture\`, all four saved with AnyLogic 8.9.9 — too new for your Professional (8.9.6), exactly right for your Personal Learning Edition (8.9.9). Recipe:
