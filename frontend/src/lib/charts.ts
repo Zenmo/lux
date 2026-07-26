@@ -1302,3 +1302,363 @@ export function carrierTotalsOption(s: SankeyData | undefined | null, carrier: T
     series: series.length ? series : [{ type: 'bar', barMaxWidth: 34, data: [0, 0] }],
   }
 }
+
+// ================================================================================================================
+// R1 — TOTALEN's period splits (Zomer/Winter week · Dag/Nacht · Week/Weekend) and PROFIELEN's day resolution.
+//
+// Both are pure client-side re-readings of series the payload already carries; neither adds an engine call or a
+// serializer field. What made them buildable is ONE measured fact plus THREE measured definitions.
+//
+// THE FACT — measured on GET /results?dataset=businesspark (35.040 kwartieren, timeStep_h = 0,25):
+//   som van de POSITIEVE kwartieren x 0,25 / 1000 =  2.500,6200 MWh = sankey.importElectricity_MWh (rel. fout 0)
+//   som van de NEGATIEVE kwartieren x 0,25 / 1000 = 25.682,0407 MWh = sankey.exportElectricity_MWh (rel. fout 0)
+// `yearBalance_kW` is dus niet zomaar "een" nettoreeks: gesneden en geïntegreerd levert hij EXACT de twee
+// dragergetallen op die de Jaar-weergave voor elektriciteit afdrukt. Een periode-slice ervan is daarmee dezelfde
+// grootheid over minder tijd — geen schatting.
+//
+// THE DEFINITIONS zijn niet gekozen maar TERUGGEMETEN uit de eigen duurkrommes van de engine, en daarna
+// element-voor-element gecontroleerd: eigen slice -> aflopend sorteren -> zelfde index-downsampling -> vergelijken.
+// Alle drie komen uit op maxAbsDiff = 0,000e+0, op BEIDE datasets (businesspark én woonwijk):
+//   DAG      uur-van-de-dag in (6, 18]  -> 48 van de 96 kwartieren (18:00 is dag, 18:15 is nacht)
+//            getoetst aan netLoad.daytime.kW / nighttime.kW (elk 2000 punten)
+//   WEEKEND  dag-van-de-week zaterdag+zondag, met 1 januari = woensdag (index 2, 0 = maandag)
+//            getoetst aan netLoad.weekday.kW / weekend.kW (elk 2000 punten)
+//   PIEKWEEK de 672 kwartieren rond het jaarextreem, geklemd op het jaar (de AnyLogic getPeakWeekStart_h-clamp):
+//            winter rond het maximum (hoogste afname), zomer rond het minimum (hoogste invoeding). Getoetst aan
+//            netLoad.winter.kW / summer.kW (672 punten, niet gedownsampled). Op businesspark landt de afleiding
+//            op index 1176 en 8160 = exact de weekStart_h die het batterijblok zelf meldt (294 h en 2040 h); op
+//            woonwijk staat die weekStart_h op null, dus daar is de afleiding de ENIGE route — en ook daar 0,000e+0.
+//
+// WAT HIER NIET STAAT, en waarom: de splitsingen dienen ALLEEN elektriciteit. Gas, diesel & benzine, warmte en
+// waterstof hebben jaartotalen (sankey), maandbedragen (costs) en maand-kilo's CO2 (co2) — en geen tijdreeks op
+// welke resolutie dan ook. Er is voor die dragers niets te snijden, dus houdt het paneel daar het
+// "nog niet gebouwd"-vlak aan in plaats van een verdeling te verzinnen.
+// ================================================================================================================
+
+/** De periode-splitsing van de originele TOTALEN-radiorij 2 (chrome_p2nu40RPj7.png). */
+export type TotalsPeriod = 'jaar' | 'zomerwinter' | 'dagnacht' | 'weekweekend'
+
+/** Eén periodegroep van de splitsing: wat er gesommeerd is, en hoeveel import/export daarin zat. */
+export interface PeriodBucket {
+  readonly key: string
+  /** groepsnaam op de as en in de legenda */
+  readonly label: string
+  /** wat precies gesommeerd is, in woorden — het paneel zet dit onder de grafiek */
+  readonly note: string
+  readonly import_MWh: number
+  readonly export_MWh: number
+  /** aandeel van de JAARimport resp. -export (%), zodat "hoe groot is dit stuk" leesbaar is */
+  readonly importPct: number
+  readonly exportPct: number
+  /** hoeveel kwartieren de groep bevat, en de urenspanne die dat is */
+  readonly samples: number
+  readonly hours: number
+}
+
+// De drie gemeten constanten uit de kop hierboven. Uur-van-de-dag > 6 t/m 18 = dag; 1 januari = woensdag.
+const DAY_FROM_H = 6
+const DAY_TO_H = 18
+const JAN1_DOW = 2 // 0 = maandag
+const WEEKEND_FROM_DOW = 5 // zaterdag
+
+/**
+ * De start-index van de piekweek: het venster van 7x24 uur rond het jaarextreem, geklemd op het jaar (de
+ * AnyLogic getPeakWeekStart_h-clamp). `dir` = 'delivery' -> rond het maximum (hoogste afname), 'feedin' -> rond
+ * het minimum (hoogste invoeding). null als de reeks geen hele week bevat.
+ *
+ * Geverifieerd: op businesspark levert dit 1176 (winter) en 8160 (zomer) = exact de weekStart_h van het
+ * batterijblok, en de gesorteerde slices vallen samen met netLoad.winter/summer (maxAbsDiff 0,000e+0).
+ */
+export function peakWeekStartIndex(
+  yearBalance_kW: number[] | null | undefined,
+  timeStep_h: number,
+  dir: 'delivery' | 'feedin',
+): number | null {
+  const bal = yearBalance_kW || []
+  const res = timeStep_h > 0 ? timeStep_h : 0.25
+  const week = Math.round(168 / res)
+  if (bal.length < week) return null
+  let best = 0
+  for (let i = 1; i < bal.length; i++) {
+    const v = bal[i]
+    if (!isFinite(v)) continue
+    if (dir === 'delivery' ? v > bal[best] : v < bal[best]) best = i
+  }
+  return Math.max(0, Math.min(best - Math.round(week / 2), bal.length - week))
+}
+
+/** De absolute index van het begin van dag `dayIndex` (0-based) in de piekweek. */
+export function peakWeekDayStartIndex(
+  yearBalance_kW: number[] | null | undefined,
+  timeStep_h: number,
+  dir: 'delivery' | 'feedin',
+  dayIndex: number,
+): number | null {
+  const start = peakWeekStartIndex(yearBalance_kW, timeStep_h, dir)
+  if (start == null) return null
+  const res = timeStep_h > 0 ? timeStep_h : 0.25
+  const perDay = Math.round(24 / res)
+  return start + Math.max(0, Math.min(dayIndex, 6)) * perDay
+}
+
+/** Import/export (MWh) van de nettobalans over een half-open index-venster. */
+function balanceWindow(bal: number[], from: number, to: number, res: number):
+  { import_MWh: number; export_MWh: number; samples: number } {
+  let imp = 0, exp = 0, n = 0
+  const hi = Math.min(to, bal.length)
+  for (let i = Math.max(0, from); i < hi; i++) {
+    const v = bal[i]
+    if (v == null || !isFinite(v)) continue
+    if (v > 0) imp += v
+    else exp -= v
+    n++
+  }
+  return { import_MWh: (imp * res) / 1000, export_MWh: (exp * res) / 1000, samples: n }
+}
+
+/** Import/export (MWh) over de kwartieren waarvoor `keep(i)` waar is. */
+function balanceMask(bal: number[], res: number, keep: (i: number) => boolean):
+  { import_MWh: number; export_MWh: number; samples: number } {
+  let imp = 0, exp = 0, n = 0
+  for (let i = 0; i < bal.length; i++) {
+    const v = bal[i]
+    if (v == null || !isFinite(v) || !keep(i)) continue
+    if (v > 0) imp += v
+    else exp -= v
+    n++
+  }
+  return { import_MWh: (imp * res) / 1000, export_MWh: (exp * res) / 1000, samples: n }
+}
+
+/**
+ * De periodegroepen van TOTALEN voor ELEKTRICITEIT, gesneden uit `yearBalance_kW`.
+ *
+ * Geeft een LEGE lijst terug als de reeks de splitsing niet kan dragen — dan houdt het paneel het
+ * "nog niet gebouwd"-vlak aan in plaats van een half getal te tonen:
+ *   • zomerwinter  vereist minstens één hele week aan kwartieren;
+ *   • dagnacht     vereist hele dagen (de uur-van-de-dag-regel gaat anders schuiven);
+ *   • weekweekend  vereist exact een jaar van 365 dagen, want de weekendregel hangt aan de kalender
+ *                  (1 januari = woensdag) en die is alleen op dat jaar teruggemeten.
+ */
+export function electricityPeriodBuckets(
+  yearBalance_kW: number[] | null | undefined,
+  timeStep_h: number,
+  period: TotalsPeriod,
+): PeriodBucket[] {
+  const bal = yearBalance_kW || []
+  const res = timeStep_h > 0 ? timeStep_h : 0.25
+  const perDay = Math.round(24 / res)
+  const week = 7 * perDay
+  if (bal.length < 1 || perDay < 1) return []
+
+  const year = balanceWindow(bal, 0, bal.length, res)
+  const pack = (
+    key: string, label: string, note: string,
+    t: { import_MWh: number; export_MWh: number; samples: number },
+  ): PeriodBucket => ({
+    key, label, note,
+    import_MWh: t.import_MWh, export_MWh: t.export_MWh,
+    importPct: year.import_MWh > 0 ? (t.import_MWh / year.import_MWh) * 100 : 0,
+    exportPct: year.export_MWh > 0 ? (t.export_MWh / year.export_MWh) * 100 : 0,
+    samples: t.samples, hours: t.samples * res,
+  })
+
+  if (period === 'jaar') {
+    return [pack('jaar', 'Jaar', 'het hele doorgerekende jaar', year)]
+  }
+
+  if (period === 'zomerwinter') {
+    if (bal.length < week) return []
+    const sStart = peakWeekStartIndex(bal, res, 'feedin')
+    const wStart = peakWeekStartIndex(bal, res, 'delivery')
+    if (sStart == null || wStart == null) return []
+    return [
+      pack('zomer', 'Zomerweek', 'de week rond de hoogste invoeding (zelfde week als Netbelasting > Per seizoen)',
+        balanceWindow(bal, sStart, sStart + week, res)),
+      pack('winter', 'Winterweek', 'de week rond de hoogste afname (zelfde week als Netbelasting > Per seizoen)',
+        balanceWindow(bal, wStart, wStart + week, res)),
+    ]
+  }
+
+  if (period === 'dagnacht') {
+    if (bal.length % perDay !== 0) return [] // geen hele dagen -> de uur-van-de-dag-regel zou schuiven
+    const isDay = (i: number): boolean => {
+      const h = (i % perDay) * res
+      return h > DAY_FROM_H && h <= DAY_TO_H
+    }
+    return [
+      pack('dag', 'Dag', 'elke dag van 06:15 t/m 18:00', balanceMask(bal, res, isDay)),
+      pack('nacht', 'Nacht', 'elke dag van 18:15 t/m 06:00', balanceMask(bal, res, (i) => !isDay(i))),
+    ]
+  }
+
+  // weekweekend
+  if (bal.length !== 365 * perDay) return [] // de weekendregel hangt aan de kalender van dit jaar
+  const isWeekend = (i: number): boolean => ((Math.floor(i / perDay) + JAN1_DOW) % 7) >= WEEKEND_FROM_DOW
+  return [
+    pack('weekdagen', 'Weekdagen', 'maandag t/m vrijdag', balanceMask(bal, res, (i) => !isWeekend(i))),
+    pack('weekend', 'Weekend', 'zaterdag en zondag', balanceMask(bal, res, isWeekend)),
+  ]
+}
+
+/**
+ * De splitsing als liggende staven — het origineel zet per periodegroep een Import- en een Export-staaf onder
+ * elkaar met de MWh/%-legenda ernaast (chrome_p2nu40RPj7.png).
+ * Import en Export staan op EIGEN asrijen, dus de as-tekst draagt het verschil; daarbovenop krijgen ze een eigen
+ * arcering (decal 0 vs 1). Kleur draagt hier niets — de drager is één en dezelfde (elektriciteit).
+ */
+export function periodSplitOption(buckets: readonly PeriodBucket[]) {
+  const rows: Array<{ cat: string; dir: 'import' | 'export'; mwh: number }> = []
+  for (const b of buckets) {
+    rows.push({ cat: `${b.label} · Import`, dir: 'import', mwh: b.import_MWh })
+    rows.push({ cat: `${b.label} · Export`, dir: 'export', mwh: b.export_MWh })
+  }
+  const shown = rows.slice().reverse() // ECharts vult een category-as van onder naar boven
+  const color = cssVar('--lux-total-electricity')
+  const fmtMwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
+  const bar = (name: string, dir: 'import' | 'export', decalIndex: number) => ({
+    name, type: 'bar', stack: 'periode', barMaxWidth: 22,
+    itemStyle: { color, decal: decal(decalIndex) },
+    data: shown.map((r) => (r.dir === dir ? r.mwh : null)),
+  })
+  return {
+    animation: false,
+    textStyle: chartTextStyle(),
+    grid: { left: 8, right: 24, top: 26, bottom: 26, containLabel: true },
+    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
+    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => fmtMwh(v) },
+    xAxis: {
+      type: 'value', min: 0, name: 'MWh',
+      nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() },
+      ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
+        formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+    },
+    yAxis: { type: 'category', data: shown.map((r) => r.cat), ...axisBase(), splitLine: { show: false } },
+    series: [bar('Import', 'import', 0), bar('Export', 'export', 1)],
+  }
+}
+
+// ---- R1: PROFIELEN resolutie "Dag" ------------------------------------------------------------------------------
+// Het origineel biedt onder Resolutie naast Week ook Dag. Een weekslice is 7 gelijke dagen (672 kwartieren = 7x96),
+// dus een dag eruit halen is zuivere herindexering: geen interpolatie, geen aggregatie, dezelfde kwartierwaarden.
+
+/** Eén dag (0-based, geklemd op 0..6) uit een weekslice van 7 dagen. Pure herindexering. */
+export function weekDaySlice(week: WeekSlice | undefined | null, dayIndex: number): WeekSlice {
+  const prod = week?.production_kW || []
+  const cons = week?.consumption_kW || []
+  const len = Math.max(prod.length, cons.length)
+  const perDay = Math.max(1, Math.round(len / 7))
+  const from = Math.max(0, Math.min(dayIndex, 6)) * perDay
+  const to = from + perDay
+  return { production_kW: prod.slice(from, to), consumption_kW: cons.slice(from, to) }
+}
+
+/** De 24-uursas van de dag-weergaves: 00:00 - 24:00, label elke 6 uur (de rechterkolom is smal). */
+function dayAxis() {
+  return {
+    type: 'value', min: 0, max: 24, interval: 6, ...axisBase(),
+    axisLabel: {
+      color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
+      formatter: (h: number) => `${String(Math.round(h)).padStart(2, '0')}:00`,
+    },
+  }
+}
+
+/** x-stap uit de reekslengte: een dagslice beslaat altijd exact 24 h, dus 24/lengte = de echte resolutie. */
+function dayXY(arr: number[] | null | undefined): Array<[number, number]> {
+  const a = arr || []
+  const res = a.length ? 24 / a.length : 0.25
+  return a.map((v, i) => [i * res, v] as [number, number])
+}
+
+/** Productie vs. verbruik over één dag — de dag-tegenhanger van weekOption, zelfde vorm-conventie. */
+export function dayOption(week: WeekSlice | undefined | null, dayIndex: number) {
+  const slice = weekDaySlice(week, dayIndex)
+  return {
+    animation: false,
+    textStyle: chartTextStyle(),
+    grid: { left: 56, right: 16, top: 16, bottom: 26 },
+    legend: { show: false },
+    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
+    xAxis: dayAxis(),
+    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    series: [
+      { name: 'productie', type: 'line', data: dayXY(slice.production_kW), showSymbol: false,
+        lineStyle: { width: 1.8, color: cssVar('--dv-cat-1') } },
+      { name: 'verbruik', type: 'line', data: dayXY(slice.consumption_kW), showSymbol: false,
+        lineStyle: { width: 1.8, color: cssVar('--dv-cat-4'), type: 'dashed' } },
+    ],
+  }
+}
+
+/** Één reeks over één dag — de dag-tegenhanger van weekSeriesOption (Consumptie boven, Productie eronder). */
+export function daySeriesOption(
+  week: WeekSlice | undefined | null, dayIndex: number, kind: 'consumption' | 'production',
+) {
+  const isProd = kind === 'production'
+  const slice = weekDaySlice(week, dayIndex)
+  const color = cssVar(isProd ? '--dv-cat-1' : '--dv-cat-4')
+  return {
+    animation: false,
+    textStyle: chartTextStyle(),
+    grid: { left: 56, right: 16, top: 16, bottom: 26 },
+    legend: { show: false },
+    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
+    xAxis: dayAxis(),
+    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    series: [{
+      name: isProd ? 'productie' : 'verbruik',
+      type: 'line',
+      data: dayXY(isProd ? slice.production_kW : slice.consumption_kW),
+      showSymbol: false,
+      lineStyle: isProd ? { width: 1.8, color } : { width: 1.8, color, type: 'dashed' },
+      areaStyle: { color, opacity: 0.22 },
+    }],
+  }
+}
+
+/**
+ * Één dag uit de netto-elektriciteitsbalans, vanaf een absolute kwartier-index. Zelfde tekenconventie als de
+ * jaarbalans: onder nul = teruglevering, boven nul = afname, betekenis via positie + tooltip-tekst, niet kleur.
+ */
+export function dayBalanceOption(
+  yearBalance_kW: number[] | null | undefined, timeStep_h: number, startIndex: number,
+) {
+  const bal = yearBalance_kW || []
+  const res = timeStep_h > 0 ? timeStep_h : 0.25
+  const perDay = Math.round(24 / res)
+  const from = Math.max(0, Math.min(startIndex, Math.max(0, bal.length - perDay)))
+  const pts = dayXY(bal.slice(from, from + perDay))
+  const green = cssVar('--dv-batt')
+  const red = cssVar('--dv-cap')
+  return {
+    animation: false,
+    textStyle: chartTextStyle(),
+    grid: { left: 60, right: 16, top: 16, bottom: 26 },
+    legend: { show: false },
+    tooltip: {
+      ...tooltipBase(),
+      formatter: (ps: Array<{ value: [number, number] }>) => {
+        const h = ps[0].value[0]
+        // beide reeksen zijn geklemd; de niet-nul is de echte waarde op dit kwartier
+        const kW = ps.reduce((acc, p) => (Math.abs(p.value[1]) > Math.abs(acc) ? p.value[1] : acc), 0)
+        const hh = String(Math.floor(h)).padStart(2, '0')
+        const mm = String(Math.round((h % 1) * 60)).padStart(2, '0')
+        return `${hh}:${mm}<br/>${Math.round(kW)} kW (${kW < 0 ? 'teruglevering' : 'afname'})`
+      },
+    },
+    xAxis: dayAxis(),
+    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    series: [
+      { name: 'teruglevering', type: 'line', showSymbol: false,
+        data: pts.map(([x, y]) => [x, Math.min(y, 0)]),
+        lineStyle: { width: 0.8, color: green }, areaStyle: { color: green, opacity: 0.55 },
+        markLine: { symbol: 'none', silent: true, lineStyle: { color: cssVar('--lux-border-strong'), width: 1 },
+          data: [{ yAxis: 0 }], label: { show: false } } },
+      { name: 'afname', type: 'line', showSymbol: false,
+        data: pts.map(([x, y]) => [x, Math.max(y, 0)]),
+        lineStyle: { width: 0.8, color: red }, areaStyle: { color: red, opacity: 0.5 } },
+    ],
+  }
+}

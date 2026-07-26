@@ -26,6 +26,10 @@
     energyCostsOption, energyCostsTotals, capexOpexKpis, connectionCostsOption, totalCostsOption,
     monthlyBalanceOption, monthlyBalanceBuckets, assetFlowsOption, hasAssetFlows,
     gtoOption, gelijktijdigheidOption, gtoSaving,
+    // R1 — de periode-splitsingen van TOTALEN en de dag-resolutie van PROFIELEN
+    electricityPeriodBuckets, periodSplitOption,
+    dayOption, daySeriesOption, dayBalanceOption, peakWeekDayStartIndex,
+    type TotalsPeriod, type PeriodBucket,
     type SankeyData, type NetLoadData, type NetLoadMode, type WeekSlice, type TotalsCarrier,
     type BatteriesData, type BatteryMode, type Co2Data, type CostsData, type AssetFlow,
     type GtoData, type GelijktijdigheidData } from '../charts.js'
@@ -130,24 +134,50 @@
   ]
   let profPeriod = $state('jaar')
   // Energiedrager. The week slices are electricity only; "Netto balans" is the year balance we already draw.
+  // R1 DATA CHECK, measured on GET /results (beide datasets): alleen ELEKTRICITEIT heeft een tijdreeks in de
+  // payload — `yearBalance_kW`, 35.040 kwartieren. Gas, diesel & benzine, warmte en waterstof hebben jaartotalen
+  // (sankey), maandbedragen (costs) en maand-kilo's CO2 (co2), en NIETS per kwartier of per week. Er is voor die
+  // dragers dus niets te stapelen; "Alle energiedragers" blijft daarom een option-B-vlak in plaats van een
+  // verzonnen verdeling. Het origineel toont hier per drager een gestapeld vlak (chrome_UEpn2RBwXJ.png).
   const PROF_CARRIERS: readonly RadioOpt[] = [
     { id: 'elek', label: 'Alleen elektriciteit', built: true },
-    { id: 'alle', label: 'Alle energiedragers', built: false, gap: 'Profielen per drager (gas, diesel & benzine, warmte) — de engine levert de weekprofielen nu alleen voor elektriciteit.' },
+    { id: 'alle', label: 'Alle energiedragers', built: false,
+      gap: 'Consumptie en productie per drager als gestapeld vlak (gas, diesel & benzine, warmte), zoals het '
+        + 'origineel. Gemeten in de payload: alleen elektriciteit heeft een tijdreeks (35.040 kwartieren); de '
+        + 'andere dragers hebben alleen jaartotalen en maandwaarden — er is niets per kwartier om te stapelen.' },
     { id: 'netto', label: 'Netto balans', built: true },
   ]
   let profCarrier = $state('elek')
-  // Resolutie: week (168 h) is what the slices are; a day zoom is not served.
+  // Resolutie. Week = de 672-kwartier-slice zoals hij is; Dag = één van de 7 dagen eruit. Dat laatste is zuivere
+  // herindexering (672 = 7 x 96), dus dezelfde kwartierwaarden — geen interpolatie, geen aggregatie.
   const PROF_RES: readonly RadioOpt[] = [
     { id: 'week', label: 'Week', built: true },
-    { id: 'dag', label: 'Dag', built: false, gap: 'De dag-inzoom van het origineel; de payload levert weekslices van 672 kwartieren.' },
+    { id: 'dag', label: 'Dag', built: true },
   ]
   let profRes = $state('week')
+  // Welke dag van de 7 de dag-resolutie toont. Geteld vanaf het begin van de weekslice; de payload noemt de
+  // kalenderdatum van die slice niet, dus staat er "Dag 1..7" en geen weekdagnaam.
+  const PROF_DAYS: readonly RadioOpt[] = Array.from({ length: 7 }, (_, i) => ({
+    id: String(i), label: `Dag ${i + 1}`, built: true,
+  }))
+  let profDay = $state(0)
   const profGap = $derived<RadioOpt | null>(
     (PROF_PERIODS.find((o) => o.id === profPeriod && o.built === false))
     ?? (PROF_CARRIERS.find((o) => o.id === profCarrier && o.built === false))
     ?? (PROF_RES.find((o) => o.id === profRes && o.built === false))
     ?? null,
   )
+  const timeStep = $derived<number>(data.timeParameters?.timeStep_h ?? 0.25)
+  // De absolute kwartier-index van het begin van de gekozen dag in de piekweek — 'delivery' = de week rond de
+  // hoogste afname (winter), 'feedin' = rond de hoogste invoeding (zomer). null als de reeks geen hele week
+  // bevat; dan valt de weergave terug op het jaar.
+  const dayStartWinter = $derived<number | null>(
+    peakWeekDayStartIndex(data.yearBalance_kW, timeStep, 'delivery', profDay))
+  const dayStartZomer = $derived<number | null>(
+    peakWeekDayStartIndex(data.yearBalance_kW, timeStep, 'feedin', profDay))
+  /** Het uur-van-het-jaar waar een dagslice begint, zodat het bijschrift controleerbaar is. */
+  const dayHourLabel = (idx: number | null): string =>
+    idx == null ? '' : `uur ${Math.round(idx * timeStep).toLocaleString('nl-NL')} van het jaar`
 
   // --- Energie > Totalen -----------------------------------------------------------------------------------
   const TOT_CARRIERS: ReadonlyArray<RadioOpt & { id: TotalsCarrier }> = [
@@ -156,15 +186,54 @@
     { id: 'ALL', label: 'Alle energiedragers', built: true },
   ]
   let totCarrier = $state<TotalsCarrier>('ALL')
-  // The three splits below need import/export per carrier PER PERIOD; the payload carries year totals only.
+  // R1 — de drie periode-splitsingen zijn nu LIVE, maar alleen voor elektriciteit. Ze worden client-side uit
+  // `yearBalance_kW` gesneden; dat dat mag is gemeten en niet aangenomen: de positieve kwartieren integreren tot
+  // exact sankey.importElectricity_MWh en de negatieve tot exact sankey.exportElectricity_MWh (relatieve fout 0),
+  // en de periodegrenzen zelf zijn teruggemeten uit de duurkrommes van de engine (maxAbsDiff 0,000e+0 op beide
+  // datasets). De volledige meting staat in de kop van het R1-blok in lib/charts.ts.
   const TOT_PERIODS: readonly RadioOpt[] = [
     { id: 'jaar', label: 'Jaar overzicht', built: true },
-    { id: 'zomerwinter', label: 'Zomer / Winter week', built: false, gap: 'Import en export per drager, gesplitst in een zomer- en een winterweek. De payload draagt de dragertotalen alleen over het hele jaar.' },
-    { id: 'dagnacht', label: 'Dag / Nacht', built: false, gap: 'Dezelfde staven, gesplitst in dag en nacht (origineel: chrome_p2nu40RPj7.png).' },
-    { id: 'weekweekend', label: 'Week / Weekend', built: false, gap: 'Dezelfde staven, gesplitst in weekdagen en weekend.' },
+    { id: 'zomerwinter', label: 'Zomer / Winter week', built: true },
+    { id: 'dagnacht', label: 'Dag / Nacht', built: true },
+    { id: 'weekweekend', label: 'Week / Weekend', built: true },
   ]
   let totPeriod = $state('jaar')
-  const totGap = $derived<RadioOpt | null>(TOT_PERIODS.find((o) => o.id === totPeriod && o.built === false) ?? null)
+  const totBuckets = $derived<PeriodBucket[]>(
+    totPeriod === 'jaar' ? [] : electricityPeriodBuckets(data.yearBalance_kW, timeStep, totPeriod as TotalsPeriod))
+  // De splitsing kan één ding niet: de andere dragers. Die hebben geen tijdreeks in de payload, dus daar blijft
+  // het option-B-vlak staan — met de reden erop, in plaats van een verdeling die niemand kan navertellen.
+  const totGap = $derived.by<RadioOpt | null>(() => {
+    const opt = TOT_PERIODS.find((o) => o.id === totPeriod)
+    if (!opt || totPeriod === 'jaar') return null
+    if (totCarrier !== 'ELECTRICITY') {
+      return { id: opt.id, label: opt.label, built: false,
+        gap: 'Deze splitsing bestaat alleen voor elektriciteit. Gemeten in de payload: alleen elektriciteit heeft '
+          + 'een tijdreeks (35.040 kwartieren, die exact optelt tot de import- en exportgetallen van de '
+          + 'Jaar-weergave); gas, diesel & benzine, warmte en waterstof hebben alleen jaartotalen. Zonder '
+          + 'tijdreeks is er geen eerlijke manier om hun jaartotaal over de periodes te verdelen. '
+          + 'Kies "Elektriciteit" om de splitsing te zien.' }
+    }
+    if (totBuckets.length === 0) {
+      return { id: opt.id, label: opt.label, built: false,
+        gap: 'Deze splitsing vraagt een volledig doorgerekend jaar met hele dagen (35.040 kwartieren). De huidige '
+          + `reeks heeft ${(data.yearBalance_kW?.length ?? 0).toLocaleString('nl-NL')} kwartieren, en daarop zijn `
+          + 'de dag/nacht- en weekend-grenzen niet teruggemeten — dus wordt er niets getoond.' }
+    }
+    return null
+  })
+  // Dag/Nacht en Week/Weekend verdelen het jaar volledig, dus hun aandelen horen samen 100 % te zijn: dat is een
+  // controle die op het scherm kan staan. De twee piekweken doen dat niet (2 x 168 h van 8.760 h), dus daar niet.
+  // Een richting waarin het jaar NUL beweegt (de woonwijk exporteert niets) levert geen percentage op — daar zou
+  // "0 %" een fout suggereren die er niet is, dus die kant blijft dan weg.
+  const totYear = $derived<PeriodBucket | null>(
+    electricityPeriodBuckets(data.yearBalance_kW, timeStep, 'jaar')[0] ?? null)
+  const totClosure = $derived.by<{ imp: number | null; exp: number | null } | null>(() => {
+    if ((totPeriod !== 'dagnacht' && totPeriod !== 'weekweekend') || totBuckets.length === 0) return null
+    return {
+      imp: (totYear?.import_MWh ?? 0) >= 0.001 ? totBuckets.reduce((a, b) => a + b.importPct, 0) : null,
+      exp: (totYear?.export_MWh ?? 0) >= 0.001 ? totBuckets.reduce((a, b) => a + b.exportPct, 0) : null,
+    }
+  })
   const totImportRows = $derived(carrierTotals(data.sankey, totCarrier, 'import'))
   const totExportRows = $derived(carrierTotals(data.sankey, totCarrier, 'export'))
 
@@ -498,6 +567,10 @@
         {@render radioRow('Periode', PROF_PERIODS, profPeriod, (id) => (profPeriod = id))}
         {@render radioRow('Energiedrager', PROF_CARRIERS, profCarrier, (id) => (profCarrier = id))}
         {@render radioRow('Resolutie', PROF_RES, profRes, (id) => (profRes = id))}
+        {#if profRes === 'dag'}
+          <!-- R1: welke van de 7 dagen. Alleen zichtbaar bij Dag, want bij Week doet hij niets. -->
+          {@render radioRow('Welke dag', PROF_DAYS, String(profDay), (id) => (profDay = Number(id)))}
+        {/if}
       {:else if chart?.id === 'aansluitingen'}
         {@render radioRow('Energiedrager', TOT_CARRIERS, totCarrier, (id) => (totCarrier = id as TotalsCarrier))}
         {@render radioRow('Periode', TOT_PERIODS, totPeriod, (id) => (totPeriod = id))}
@@ -636,35 +709,102 @@
           {#if profGap}
             <NotBuiltYet block name={`de weergave "${profGap.label}"`} note={profGap.gap ?? ''} />
           {:else if profCarrier === 'netto'}
-            <p class="mb-2 text-xs text-faint">
-              Netto elektriciteitsbalans over het jaar, per kwartier.
-              <span class="dv-key dv-key--batt">Onder nul = teruglevering</span> ·
-              <span class="dv-key dv-key--cap">boven nul = afname</span>.
-            </p>
-            <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={H.main} label="netto balans" />
+            <!-- R1: bij resolutie Dag wordt dezelfde nettoreeks tot één dag gesneden. De dag komt uit de
+                 piekweek die bij de gekozen periode hoort, en het bijschrift noemt het uur-van-het-jaar waar
+                 die dag begint — zo is elke getekende waarde terug te vinden in de kwartierreeks. -->
+            {#if profRes === 'dag' && (dayStartWinter != null || dayStartZomer != null)}
+              {#if profPeriod === 'jaar'}
+                <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
+                  <div>
+                    <p class="mb-1 text-xs text-faint">Zomerweek, dag {profDay + 1} — netto balans per kwartier
+                      <span class="text-faint">({dayHourLabel(dayStartZomer)})</span>.</p>
+                    <ChartPanel build={() => dayBalanceOption(data.yearBalance_kW, timeStep, dayStartZomer ?? 0)}
+                      height={H.split} label={`netto dag zomer ${profDay + 1}`} />
+                  </div>
+                  <div>
+                    <p class="mb-1 text-xs text-faint">Winterweek, dag {profDay + 1} — netto balans per kwartier
+                      <span class="text-faint">({dayHourLabel(dayStartWinter)})</span>.</p>
+                    <ChartPanel build={() => dayBalanceOption(data.yearBalance_kW, timeStep, dayStartWinter ?? 0)}
+                      height={H.split} label={`netto dag winter ${profDay + 1}`} />
+                  </div>
+                </div>
+                <p class="mt-2 text-xs text-faint">
+                  <span class="dv-key dv-key--batt">Onder nul = teruglevering</span> ·
+                  <span class="dv-key dv-key--cap">boven nul = afname</span>.
+                </p>
+              {:else}
+                {@const start = profPeriod === 'hoogste' ? dayStartWinter : dayStartZomer}
+                {@const wkName = profPeriod === 'hoogste' ? 'winterweek (hoogste afname)' : 'zomerweek (hoogste invoeding)'}
+                <p class="mb-2 text-xs text-faint">
+                  Netto elektriciteitsbalans — {wkName}, dag {profDay + 1}, per kwartier
+                  ({dayHourLabel(start)}).
+                  <span class="dv-key dv-key--batt">Onder nul = teruglevering</span> ·
+                  <span class="dv-key dv-key--cap">boven nul = afname</span>.
+                </p>
+                <ChartPanel build={() => dayBalanceOption(data.yearBalance_kW, timeStep, start ?? 0)}
+                  height={H.main} label={`netto dag ${profPeriod} ${profDay + 1}`} />
+              {/if}
+            {:else}
+              <p class="mb-2 text-xs text-faint">
+                Netto elektriciteitsbalans over het jaar, per kwartier.
+                <span class="dv-key dv-key--batt">Onder nul = teruglevering</span> ·
+                <span class="dv-key dv-key--cap">boven nul = afname</span>.
+              </p>
+              <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={H.main} label="netto balans" />
+            {/if}
           {:else if profPeriod === 'jaar'}
             <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
-              <div>
-                <p class="mb-1 text-xs text-faint">Zomerweek — productie (—) vs. verbruik (- -).</p>
-                <ChartPanel build={() => weekOption(data.summerWeek)} height={H.split} label="zomer" />
-              </div>
-              <div>
-                <p class="mb-1 text-xs text-faint">Winterweek — productie (—) vs. verbruik (- -).</p>
-                <ChartPanel build={() => weekOption(data.winterWeek)} height={H.split} label="winter" />
-              </div>
+              {#if profRes === 'dag'}
+                <!-- R1: dag {n} uit elk van de twee weekslices — dezelfde kwartierwaarden, 96 in plaats van 672. -->
+                <div>
+                  <p class="mb-1 text-xs text-faint">Zomerweek, dag {profDay + 1} — productie (—) vs. verbruik (- -).</p>
+                  <ChartPanel build={() => dayOption(data.summerWeek, profDay)} height={H.split}
+                    label={`zomer dag ${profDay + 1}`} />
+                </div>
+                <div>
+                  <p class="mb-1 text-xs text-faint">Winterweek, dag {profDay + 1} — productie (—) vs. verbruik (- -).</p>
+                  <ChartPanel build={() => dayOption(data.winterWeek, profDay)} height={H.split}
+                    label={`winter dag ${profDay + 1}`} />
+                </div>
+              {:else}
+                <div>
+                  <p class="mb-1 text-xs text-faint">Zomerweek — productie (—) vs. verbruik (- -).</p>
+                  <ChartPanel build={() => weekOption(data.summerWeek)} height={H.split} label="zomer" />
+                </div>
+                <div>
+                  <p class="mb-1 text-xs text-faint">Winterweek — productie (—) vs. verbruik (- -).</p>
+                  <ChartPanel build={() => weekOption(data.winterWeek)} height={H.split} label="winter" />
+                </div>
+              {/if}
             </div>
           {:else}
             {@const wk = profPeriod === 'hoogste' ? data.winterWeek : data.summerWeek}
             {@const wkName = profPeriod === 'hoogste' ? 'winterweek (hoogste afname)' : 'zomerweek (laagste afname)'}
+            {@const dagName = `${wkName}, dag ${profDay + 1}`}
             <div class="flex flex-col gap-3" class:opacity-60={busy}>
-              <div>
-                <p class="mb-1 text-xs text-faint">Consumptie — {wkName}, per kwartier (streeplijn).</p>
-                <ChartPanel build={() => weekSeriesOption(wk, 'consumption')} height={H.split} label={`consumptie ${profPeriod}`} />
-              </div>
-              <div>
-                <p class="mb-1 text-xs text-faint">Productie — {wkName}, per kwartier (doorgetrokken lijn).</p>
-                <ChartPanel build={() => weekSeriesOption(wk, 'production')} height={H.split} label={`productie ${profPeriod}`} />
-              </div>
+              {#if profRes === 'dag'}
+                <!-- R1: Consumptie boven, Productie eronder — dezelfde stapeling als bij Week, maar over
+                     de 96 kwartieren van één dag uit dezelfde slice. -->
+                <div>
+                  <p class="mb-1 text-xs text-faint">Consumptie — {dagName}, per kwartier (streeplijn).</p>
+                  <ChartPanel build={() => daySeriesOption(wk, profDay, 'consumption')} height={H.split}
+                    label={`consumptie ${profPeriod} dag ${profDay + 1}`} />
+                </div>
+                <div>
+                  <p class="mb-1 text-xs text-faint">Productie — {dagName}, per kwartier (doorgetrokken lijn).</p>
+                  <ChartPanel build={() => daySeriesOption(wk, profDay, 'production')} height={H.split}
+                    label={`productie ${profPeriod} dag ${profDay + 1}`} />
+                </div>
+              {:else}
+                <div>
+                  <p class="mb-1 text-xs text-faint">Consumptie — {wkName}, per kwartier (streeplijn).</p>
+                  <ChartPanel build={() => weekSeriesOption(wk, 'consumption')} height={H.split} label={`consumptie ${profPeriod}`} />
+                </div>
+                <div>
+                  <p class="mb-1 text-xs text-faint">Productie — {wkName}, per kwartier (doorgetrokken lijn).</p>
+                  <ChartPanel build={() => weekSeriesOption(wk, 'production')} height={H.split} label={`productie ${profPeriod}`} />
+                </div>
+              {/if}
             </div>
           {/if}
         {:else if chart.id === 'apparaten'}
@@ -686,34 +826,77 @@
           <!-- TOTALEN, in the original's shape: import and export over the year as two horizontal stacked bars,
                one segment per energy carrier, with the carrier name + MWh + share written out beside them
                (chrome_p2nu40RPj7.png). The numbers are the sankey block's own per-carrier totals — the same
-               figures Energie stromen draws, read as a table. The period splits the original also offers
-               (zomer/winter, dag/nacht, week/weekend) need per-carrier totals PER PERIOD, which the payload
-               does not carry: those land on the option-B panel, in their own place in the chain. -->
+               figures Energie stromen draws, read as a table.
+               R1: the period splits (zomer/winter, dag/nacht, week/weekend) are now LIVE for electricity —
+               sliced client-side out of the 35.040-kwartier year series, with the period boundaries measured
+               back off the engine's own duration curves (see the R1 header in lib/charts.ts). For the other
+               carriers there is no time series at all, so THOSE combinations keep the option-B panel. -->
           {#if totGap}
             <NotBuiltYet block name={`de splitsing "${totGap.label}"`} note={totGap.gap ?? ''} />
           {:else}
             <div class="mb-3" class:opacity-60={busy}>
-              <ChartPanel build={() => carrierTotalsOption(data.sankey, totCarrier)} height={H.sub} label={`totalen ${totCarrier}`} />
-              <div class="totlegend">
-                {#each [{ dir: 'Import', rows: totImportRows }, { dir: 'Export', rows: totExportRows }] as g (g.dir)}
-                  <div>
-                    <p class="totlegend__dir">{g.dir}</p>
-                    {#each g.rows as r (r.key)}
-                      <!-- swatch + NAME + MWh + % — the original writes all three next to the dot, and that
-                           text is what carries the meaning when the hue is unreadable. -->
+              {#if totPeriod === 'jaar'}
+                <ChartPanel build={() => carrierTotalsOption(data.sankey, totCarrier)} height={H.sub} label={`totalen ${totCarrier}`} />
+                <div class="totlegend">
+                  {#each [{ dir: 'Import', rows: totImportRows }, { dir: 'Export', rows: totExportRows }] as g (g.dir)}
+                    <div>
+                      <p class="totlegend__dir">{g.dir}</p>
+                      {#each g.rows as r (r.key)}
+                        <!-- swatch + NAME + MWh + % — the original writes all three next to the dot, and that
+                             text is what carries the meaning when the hue is unreadable. -->
+                        <p class="totlegend__row">
+                          <span class="totlegend__dot" style={`background:var(${r.colorVar})`} aria-hidden="true"></span>
+                          <span class="totlegend__name">{r.label}</span>
+                          <span class="totlegend__val">{fmtMWh(r.mwh)} MWh ({fmt1(r.pct)} %)</span>
+                        </p>
+                      {:else}
+                        <p class="totlegend__row totlegend__row--empty">geen {g.dir.toLowerCase()} voor deze drager</p>
+                      {/each}
+                    </div>
+                  {/each}
+                </div>
+              {:else}
+                <!-- R1: de splitsing. Per periodegroep een Import- en een Export-staaf, met daaronder in woorden
+                     wat er gesommeerd is en hoeveel uur dat is — zodat het getal navertelbaar is. Import en
+                     Export staan op eigen asrijen (tekst draagt het verschil) en hebben eigen arcering + eigen
+                     stipvorm; kleur draagt hier niets, want de drager is één en dezelfde. -->
+                <ChartPanel build={() => periodSplitOption(totBuckets)} height={H.sub}
+                  label={`totalen elektriciteit ${totPeriod}`} />
+                <div class="totlegend">
+                  {#each totBuckets as b (b.key)}
+                    <div>
+                      <p class="totlegend__dir">{b.label}</p>
                       <p class="totlegend__row">
-                        <span class="totlegend__dot" style={`background:var(${r.colorVar})`} aria-hidden="true"></span>
-                        <span class="totlegend__name">{r.label}</span>
-                        <span class="totlegend__val">{fmtMWh(r.mwh)} MWh ({fmt1(r.pct)} %)</span>
+                        <span class="totlegend__dot" style="background:var(--lux-total-electricity)" aria-hidden="true"></span>
+                        <span class="totlegend__name">Import</span>
+                        <span class="totlegend__val">{fmtMWh(b.import_MWh)} MWh ({fmt1(b.importPct)} %)</span>
                       </p>
-                    {:else}
-                      <p class="totlegend__row totlegend__row--empty">geen {g.dir.toLowerCase()} voor deze drager</p>
-                    {/each}
-                  </div>
-                {/each}
-              </div>
+                      <p class="totlegend__row">
+                        <span class="totlegend__dot totlegend__dot--export" style="background:var(--lux-total-electricity)" aria-hidden="true"></span>
+                        <span class="totlegend__name">Export</span>
+                        <span class="totlegend__val">{fmtMWh(b.export_MWh)} MWh ({fmt1(b.exportPct)} %)</span>
+                      </p>
+                      <p class="totlegend__note">{b.note} · {Math.round(b.hours).toLocaleString('nl-NL')} uur</p>
+                    </div>
+                  {/each}
+                </div>
+                <p class="totlegend__note mt-2">
+                  Elektriciteit; de percentages zijn het aandeel van de jaarimport resp. -export.
+                  {#if totClosure && (totClosure.imp != null || totClosure.exp != null)}
+                    Controle: de groepen samen dekken
+                    {#if totClosure.imp != null}{fmt1(totClosure.imp)} % van de jaarimport{/if}
+                    {#if totClosure.imp != null && totClosure.exp != null}en{/if}
+                    {#if totClosure.exp != null}{fmt1(totClosure.exp)} % van de jaarexport{/if}.
+                  {/if}
+                  <!-- 0,001 MWh = dezelfde verwaarloosbaar-drempel die de sankey aanhoudt, zodat float-ruis
+                       (de warmte-import staat op 6e-15) niet als "er is export" leest. -->
+                  {#if (totYear?.export_MWh ?? 0) < 0.001}Dit gebied exporteert dit jaar geen elektriciteit.{/if}
+                </p>
+              {/if}
             </div>
-            <p class="mb-1 text-xs text-faint">Per aansluiting, over hetzelfde jaar:</p>
+            <p class="mb-1 text-xs text-faint">
+              {totPeriod === 'jaar' ? 'Per aansluiting, over hetzelfde jaar:' : 'Per aansluiting, over het hele jaar (deze tabel splitst niet):'}
+            </p>
           <div class="mb-2 flex flex-wrap items-center gap-2">
             <label class="relative flex-1 min-w-[160px]">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
@@ -1315,6 +1498,15 @@
   .totlegend__dot { flex: none; width: 9px; height: 9px; border-radius: 2px; border: 1px solid var(--lux-border-strong); }
   .totlegend__name { color: var(--lux-text); }
   .totlegend__val { margin-left: auto; font-variant-numeric: tabular-nums; }
+  /* R1: bij de periode-splitsing is er één drager, dus staan Import en Export in DEZELFDE kleur. Het verschil
+     zit in de tekst ("Import"/"Export"), in de arcering van de staaf, en hier in de VORM van de stip:
+     import = vierkantje, export = rondje. Kleur draagt niets. */
+  .totlegend__dot--export { border-radius: 50%; }
+  .totlegend__note {
+    margin-top: var(--lux-space-1);
+    font-size: var(--lux-text-xs);
+    color: var(--lux-text-faint);
+  }
 
   /* ---- The CAPEX/OPEX configure banner (the original's clickable grey strip). */
   .capexcfg {
