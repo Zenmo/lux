@@ -18,8 +18,13 @@
   import { t, tf } from '../i18n/labels'
   import DemoBadge from './DemoBadge.svelte'
   import { isDemoFed, demoRow } from '../demoData'
-  import { loadedOverlays, bucketsFor, overlayDef, OVERLAY_UNKNOWN_COLOR, projectTypeOf,
+  import { loadedOverlays, bucketsFor, overlayDef, projectTypeOf,
     type MapOverlay, type OverlaySlot } from '../overlays'
+  // De KLEUREN van de schaal komen uit de stijlgids, niet uit de bucket-tabel: `bucketsFor()` levert de
+  // grenzen, de teksten, het rangnummer en de lijndikte, maar zijn `color`-kolom is een hex-letterlijk uit
+  // lib/overlays.ts en wordt hier niet meer gelezen. Zo tekenen deze swatches gegarandeerd hetzelfde als
+  // de kaart, die dezelfde tabel gebruikt (lib/map/overlayPalette.ts).
+  import { overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../map/overlayPalette'
 
   export interface LoopLegendRow { readonly rank: number; readonly color: string; readonly nodeId: string; readonly count: number }
   export type CongestionDirection = 'afname' | 'teruglevering' | 'beide'
@@ -111,7 +116,7 @@
         {#each loopLegend as row (row.nodeId)}
           <span class="ovl-row" data-testid="map-overlay-legend-row">
             <span class="ovl-rank">{row.rank}</span>
-            <span class="ovl-sw" style="background:{row.color}"></span>
+            <span class="ovl-sw" style="background:{overlayVar('GRID_NEIGHBOURS', row.rank)}"></span>
             <span>{t('map.overlay.loopPrefix')}{row.rank} · {row.nodeId} ({row.count})</span>
           </span>
         {/each}
@@ -120,8 +125,8 @@
         {#each buckets as b (b.rank)}
           <span class="ovl-row" data-testid="map-overlay-legend-row">
             <span class="ovl-rank">{b.rank}</span>
-            <span class="ovl-sw" style="background:{b.color}"></span>
-            <span class="ovl-w" style="height:{b.lineWidth}px;background:{b.color}"></span>
+            <span class="ovl-sw" style="background:{overlayVar(overlay, b.rank)}"></span>
+            <span class="ovl-w" style="height:{b.lineWidth}px;background:{overlayVar(overlay, b.rank)}"></span>
             <span>{b.label}</span>
           </span>
         {/each}
@@ -129,7 +134,7 @@
              shape differences from a real bucket, so it can never be read as class 1 without colour. -->
         <span class="ovl-row" data-testid="map-overlay-legend-row">
           <span class="ovl-rank ovl-rank--none">–</span>
-          <span class="ovl-sw ovl-sw--none" style="background:{OVERLAY_UNKNOWN_COLOR}"></span>
+          <span class="ovl-sw ovl-sw--none" style="background:var({OVERLAY_UNKNOWN_TOKEN})"></span>
           <span class="ovl-w ovl-w--none"></span>
           <span>{t('map.overlay.unknown')}</span>
         </span>

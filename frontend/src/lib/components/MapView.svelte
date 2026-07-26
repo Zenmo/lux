@@ -14,6 +14,14 @@
   // Z3: de LEGENDA hangt BOVENAAN de kaart en klapt uit — het flex-lab-patroon, niet de doos onder de
   // kaart die het origineel heeft (plan "Svelte UI in de AnyLogic order", grondregel 3).
   import MapLegend from '../map/MapLegend.svelte'
+  // De KAARTLAAG-kleuren: alleen tokennamen, nooit hex. Zie lib/map/overlayPalette.ts voor de meting
+  // (24 van de 28 hex-letterlijken in lib/overlays.ts waren al gelijk aan hun token; de 4 die afweken
+  // zijn de congestie-ramp, en dat is precies het paar dat een deuteranoop niet kan scheiden).
+  import { overlayToken, overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../map/overlayPalette'
+  // Alleen LEZEN uit de kaartlaag-registratie: de klassegrenzen en hun teksten, zodat de legenda
+  // hierboven exact dezelfde klassen benoemt als de strip in het lagen-paneel. Eén definitie, twee lezers.
+  import { bucketsFor, overlayDef, projectTypeOf } from '../overlays'
+  import { t } from '../i18n/labels'
 
   let { geo = null, buildings = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
 
@@ -255,7 +263,16 @@
   }
   // ['match', ['get','ovl'], 1, kleur1, ...] met een expliciete 'onbekend'-kleur als fallback.
   // Eén token voor 'geen waarde voor dit object' — overlays.ts kende dezelfde hex apart (dataviz palette 8).
-  const overlayUnknown = () => dv('--dv-unknown')
+  const overlayUnknown = () => dv(OVERLAY_UNKNOWN_TOKEN)
+  // DE KLEUR VAN EEN KAARTLAAG-KLASSE KOMT UIT DE STIJLGIDS, NIET UIT DE DATA. App levert wélke rangen er
+  // zijn (dat is een data-vraag: hoeveel lussen, hoeveel gevulde klassen); overlayPalette.ts levert wat ze
+  // KLEUREN. Daarom leest deze functie alleen de sleutels van overlayPaint.colors en gooit de waarden weg —
+  // dat zijn de hex-letterlijken uit lib/overlays.ts, en die mogen de kaart niet meer bereiken.
+  const ovlColors = () => {
+    const out = {}
+    for (const rank of Object.keys(overlayPaint?.colors ?? {})) out[rank] = dv(overlayToken(overlayPaint.id, Number(rank)))
+    return out
+  }
   function ovlMatch(table, fallback) {
     const expr = ['match', ['get', 'ovl']]
     for (const [rank, val] of Object.entries(table ?? {})) expr.push(Number(rank), val)
@@ -269,7 +286,7 @@
     // (WebGL-screenshots bevriezen — DOM/queryRenderedFeatures is de betrouwbare route).
     if (typeof window !== 'undefined') window.__zeroOverlay = overlayPaint
     const on = overlayActive()
-    const colors = on ? overlayPaint.colors : null
+    const colors = on ? ovlColors() : null
     const widths = on ? overlayPaint.widths : null
     if (map.getLayer('houses-fill')) {
       map.setPaintProperty('houses-fill', 'fill-color', on ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84'))
@@ -904,10 +921,77 @@
   )
   const hasMapSelection = $derived(legendSelCount > 0 || (selection?.gcIds?.length ?? 0) > 0)
 
+  // ── DE GEKOZEN KAARTLAAG IN DE LEGENDA (demo-eis Auke, 26 juli) ───────────────────────────────────
+  // De laagkeuze kleurde de panden al, maar de legenda zweeg erover: wie "Congestie" koos zag vier
+  // kleuren en nergens welke klasse welke was. Op de kaart zelf staat het rangnummer pas vanaf hoge
+  // zoom op het pand, dus tot die zoom droeg de KLEUR de betekenis alleen — precies wat hier niet mag.
+  // Deze groep zet er de twee kleurloze dragers bij: de klassenaam in woorden en het aantal in cijfers.
+  const overlayId = $derived(overlayPaint?.id ?? 'DEFAULT')
+  const overlayOn = $derived(!!overlayId && overlayId !== 'DEFAULT')
+  // Geteld uit dezelfde rangtabel waarmee de kaart schildert, dus de legenda kán geen ander getal noemen
+  // dan wat er staat.
+  const overlayCounts = $derived.by(() => {
+    const m = new Map()
+    for (const r of Object.values(overlayPaint?.ranks ?? {})) m.set(r, (m.get(r) ?? 0) + 1)
+    return m
+  })
+  // Netburen heeft één klasse per netlus — data-gedreven, dus mogelijk tientallen. Meer dan dit worden
+  // er niet uitgeschreven; het restant wordt geteld genoemd, want een legenda die 40 rijen lang is,
+  // legt niets meer uit.
+  const OVERLAY_LEGEND_MAX = 8
+  const overlayLegendGroup = $derived.by(() => {
+    if (!overlayOn) return null
+    const counts = overlayCounts
+    const rows = []
+    let extra = 0
+    if (overlayId === 'GRID_NEIGHBOURS') {
+      const nodeByRank = new Map()
+      for (const [nodeId, rank] of Object.entries(overlayPaint?.nodeRanks ?? {})) {
+        if (!nodeByRank.has(rank)) nodeByRank.set(rank, nodeId)
+      }
+      const ranks = [...counts.keys()].sort((a, b) => a - b)
+      extra = Math.max(0, ranks.length - OVERLAY_LEGEND_MAX)
+      for (const rank of ranks.slice(0, OVERLAY_LEGEND_MAX)) {
+        rows.push({
+          label: `${t('map.overlay.loopPrefix')}${rank} · ${nodeByRank.get(rank) ?? '—'}`,
+          shape: 'square', color: overlayVar(overlayId, rank), count: counts.get(rank) ?? 0,
+        })
+      }
+    } else {
+      // Dezelfde klassen en dezelfde teksten als de strip in het lagen-paneel: één definitie
+      // (lib/overlays.ts bucketsFor), twee lezers.
+      for (const b of bucketsFor(overlayId, projectTypeOf(dataset))) {
+        rows.push({ label: b.label, shape: 'square', color: overlayVar(overlayId, b.rank), count: counts.get(b.rank) ?? 0 })
+      }
+    }
+    if (!rows.length) return null
+    // "geen waarde" is nooit klasse 1. Alleen tonen als er ook echt panden zonder waarde zijn — een rij
+    // met een 0 erachter zou een klasse suggereren die de kaart niet tekent.
+    let ranked = 0
+    for (const n of counts.values()) ranked += n
+    const unknown = Math.max(0, legendBuildingCount - ranked)
+    if (unknown) {
+      rows.push({ label: t('map.overlay.unknown'), shape: 'square', color: `var(${OVERLAY_UNKNOWN_TOKEN})`, count: unknown, dashed: true })
+    }
+    const def = overlayDef(overlayId)
+    return {
+      title: 'KAARTLAAG',
+      note: `(${t(def.labelKey)}) ${t('map.overlay.rankHint')}${extra ? ` Nog ${extra} lus${extra === 1 ? '' : 'sen'} meer — zie het lagen-paneel.` : ''}`,
+      // De DEMO DATA-markering reist mee met de laag: staat hij in het register (lib/demoData.ts), dan
+      // draagt óók deze legenda het badge. Een eerlijkheidsmarkering hoort op elke plek waar de klassen
+      // gelezen worden, niet alleen in het paneel waar je de laag kiest.
+      demoId: `map.overlay.${overlayId}`,
+      rows,
+    }
+  })
+
   // Elke kleur komt binnen als CSS-variabele — dezelfde tokens die de kaartlagen hierboven via dv()
   // oplossen. Geen enkele hex in dit blok, zodat legenda en kaart niet opnieuw uit elkaar kunnen lopen.
   const legendGroups = $derived.by(() => {
     const out = []
+    // De gekozen kaartlaag staat BOVENAAN: het is het enige blok dat verandert als je een andere laag
+    // kiest, dus het hoort waar je het meteen ziet.
+    if (overlayLegendGroup) out.push(overlayLegendGroup)
     const base = []
     if (legendSelCount) {
       base.push({
@@ -916,7 +1000,12 @@
         note: 'De kaart tekent een dikke omtrek om het pand — vorm, niet alleen kleur.',
       })
     }
-    base.push({ label: 'Gebouw (BAG-pand)', shape: 'square', color: 'var(--lux-accent-fill)', count: legendBuildingCount })
+    // Staat er een kaartlaag aan, dan schildert `houses-fill` NIET meer de accentkleur maar de
+    // klassekleur van die laag. Deze rij zegt dat dan ook, want een teal swatch zou hier een kleur
+    // beloven die de kaart op dat moment nergens tekent.
+    base.push(overlayOn
+      ? { label: 'Gebouw (BAG-pand) — kleur komt van de kaartlaag hierboven', shape: 'square', count: legendBuildingCount }
+      : { label: 'Gebouw (BAG-pand)', shape: 'square', color: 'var(--lux-accent-fill)', count: legendBuildingCount })
     if (legendFallbackCount) {
       base.push({ label: 'Aansluiting zonder pand', shape: 'dot', color: 'var(--lux-text-muted)', count: legendFallbackCount })
     }

@@ -21,6 +21,12 @@
   // Hardgecodeerde Nederlandse tekst: alleen de knop-tooltips hieronder ("Legenda tonen/verbergen") en
   // de lege-staat. De titel en alle rijen komen van de aanroeper. Staat in de i18n-batch-lijst van de
   // integratienotitie.
+  // EERLIJKHEIDSMARKERING. Een groep mag een `demoId` meesturen; staat die id in het register
+  // (lib/demoData.ts), dan draagt de groep hier hetzelfde DEMO DATA-badge als in het lagen-paneel.
+  // DemoBadge weigert zelf te tekenen voor een id die niet in het register staat, dus dit kan niet
+  // per ongeluk aan blijven staan — en het mag nooit weg zolang de id er wél in staat.
+  import DemoBadge from '../components/DemoBadge.svelte'
+
   let { groups = [], title = 'LEGENDA' } = $props()
 
   // Ingeklapt bij het openen van de app — grondregel 3 ("ingeklapt, met een uitklapknop").
@@ -50,6 +56,7 @@
           <p class="mlg__gtitle">
             {g.title}{#if g.note}<span class="mlg__gnote"> {g.note}</span>{/if}
           </p>
+          {#if g.demoId}<p class="mlg__gdemo"><DemoBadge id={g.demoId} compact /></p>{/if}
           {#each g.rows as r (r.label)}
             <span class="mlg__row" data-testid="map-legend-row" data-shape={r.shape || 'square'}>
               <!-- class:-directives i.p.v. een samengestelde class-string: zo ziet de compiler alle vier
@@ -136,6 +143,7 @@
   /* block: the note is a sentence about the group, not a continuation of its title — measured on the
      screenshot run, the two ran together as "GEBOUWEN & AANSLUITINGEN(het origineel splitst …)". */
   .mlg__gnote { display: block; margin-top: 2px; font-weight: 400; letter-spacing: 0; color: var(--lux-text-faint); }
+  .mlg__gdemo { margin-top: 2px; }
 
   .mlg__row { display: flex; align-items: center; gap: var(--lux-space-1_5); font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
   .mlg__label { min-width: 0; }
