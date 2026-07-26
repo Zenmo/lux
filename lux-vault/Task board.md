@@ -36,6 +36,10 @@
 - **G4-② map interactions** (worktree) — remake click flows, multi-GC picker, overlays (blocked-honest where data absent).
 - **Phase-0 remainder** — comment verifier (0.6) + anchor CI job (0.3b); its landing unlocks Tracks A and C.
 
+## Done today (marathon day 2)
+
+- **Knowledge-base research delivered (26 Jul)** — Auke's chat question on knowledge bases for humans and AI answered as 4 vault notes, entry point [[Research - Knowledge bases for humans and AI]]; 15-agent swarm, every lens adversarially fact-checked, limits named. Details in [[Log]] and [[Delivered]].
+
 ## Done today (marathon day 1)
 
 - **The marathon board updates itself (18:20)** — `tools\board.sh` is now the one writer path for [[LIVE - marathon progress board]] and [[Marathon 25-26 July and week plan]]: a machine heartbeat from git/GitHub between AUTOBEAT markers (commits by pathspec, so they can only ever contain the two notes; a lock that only board-writers take; a commit only when substance changed, `[skip ci]`), `land` for hand edits, `digest` for prose refreshes, `watch` for the tick. Measured on `52c1c05`: refresh 6.2 s / digest 4.4 s / land 2.6 s; a self-feeding heartbeat-commit bug was found by the tests and fixed. See [[Log]].

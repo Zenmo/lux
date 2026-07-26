@@ -2,6 +2,13 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — Research delivered: knowledge bases shared by humans and AI (4 vault notes)
+
+- **What**: Auke asked (chat, 26 Jul) how much of classic knowledge-management/onboarding research carries over to LLM context, what is measured about LLMs creating and maintaining knowledge bases, and how Obsidian sits in the tool landscape. Delivered as 4 notes in `Plans\`, entry point [[Research - Knowledge bases for humans and AI]] with companions [[Research - Lessons from knowledge management research]], [[Research - Measured evidence on AI memory and AI-maintained notes]], [[Research - Obsidian and the markdown tool landscape]].
+- **How checked**: 15-agent workflow — 6 research lenses, each fact-checked by an adversarial verifier against the live web (arXiv, GitHub API, vendor docs; e.g. star counts and release dates confirmed via api.github.com), a completeness critic, 2 gap-fill agents (Wikipedia humans+bots governance; token economics). 1,288,458 subagent tokens, 366 tool calls, 27 min wall clock. Verifier corrections were incorporated (e.g. obsidian-skills repo created 2 Jan 2026, not June; Claude Code reads CLAUDE.md, not AGENTS.md); claims the verifiers could not confirm are marked "not independently verified" in the notes.
+- **Honest limits, named in the notes**: the central curation finding rests on one unreplicated preprint; vendor memory numbers are unaudited; almost all evidence is coding-agents-on-repos, not prose vaults; multi-human + multi-agent team vaults have essentially no published study.
+- **Style note (Auke, this session, saved to memory)**: findings are stated as "it is Y", never as corrections of claims he didn't make.
+
 ## 2026-07-26 — A-19 C delivered: KEY mode on the switch + 35 self-annotating screenshots (PR #53, waits on #42)
 
 - **What**: Auke's "BCDE" letter C built as [PR #53](https://github.com/Zenmo/lux2/pull/53) (open by design, base = PR #42's branch, commit `3dc797f`): the language switch gains a third position **NL · EN · KEY** — in KEY mode every word-list text shows its row name, so a picture of the screen tells which button belongs to which worksheet row. 3 files, +35/−9 lines (6 functional), frontend-only; plus **35 screenshots** of the whole app in KEY mode, both datasets, into `lux-vault\assets\ui-keys\` (25.1 MB, outside git) — described in [[UI key screenshots]].
