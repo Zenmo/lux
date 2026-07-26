@@ -2,6 +2,12 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — Corner-shape POC doubled: top-left-square and bottom-left-square join, four variants live (`d5438bb` / `53b2bfd`)
+
+- **What**: Auke's follow-up ask — the remaining two "three rounded, one square" corners. Both derived from the top-right-square machinery (`8fda996`) as pure corner swaps by two Opus agents: `poc/corner-topleft-square` (`d5438bb`, 7 files, 5 token/bridge values + 6 literal sites) and `poc/corner-bottomleft-square` (`53b2bfd`, 7 files, 5 values + 8 literal sites). Attachment sites re-reasoned per corner — under bottom-left-square the tab bands regain symmetric rounded tops and land back on stock-LUX looks there, flagged honestly in the POC note; on that variant the brand-callout accent (big bottom-left) disappears by definition.
+- **Measured**: svelte-check **167 / 0 / 0** and build **11 s** on both committed trees (`d5438bb`, `53b2bfd`). Live against the running 8080 backend: **58** elements at exactly `0 R R R` on port 5200 and **58** at `R R R 0` on 5201; choice-list outlines compute `0 6px 6px 6px` resp. `6px 6px 6px 0`; 21 pills/circles preserved each; **0 console errors** both. Port note: 5199 skipped — an unrelated process holds it; this pair runs on **5200/5201**.
+- **Where**: all four links + the A–F question in [[POC - corner shapes]]; card **A-35** rewritten to four variants. Branches never merge without the answer. AT ≈ 9 min agent wall-clock this pair (3.8 + 5.1 min, parallel); four-variant total ≈ 24 min.
+
 ## 2026-07-26 — Corner-shape POC: two live branches, trademark bottom-left vs top-right square (`423ed7a` / `8fda996`)
 
 - **What**: Auke's chat ask — see the whole UI as squares with only the bottom-left corner rounded (the Zenmo mark), and as all-rounded except a square top-right, choice-list outlines included. Two Opus agents, two throwaway branches off `e00e4cc`, never-merge: `poc/corner-bottomleft` (13 files) and `poc/corner-topright-square` (7 files), mechanism = the four `--lux-radius-*` tokens redefined as four-corner values + literal-site sweeps. Both agents independently found that Tailwind's bare `rounded` hardcodes 4px past the token bridge (14–20 elements would have stayed off-shape) and closed it.

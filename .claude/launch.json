@@ -21,6 +21,20 @@
       "runtimeArgs": ["run", "dev", "--", "--port", "5198", "--strictPort"],
       "cwd": ".claude/worktrees/poc-topright/frontend",
       "port": 5198
+    },
+    {
+      "name": "poc-tlsquare",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--port", "5200", "--strictPort"],
+      "cwd": ".claude/worktrees/poc-tlsquare/frontend",
+      "port": 5200
+    },
+    {
+      "name": "poc-blsquare",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--port", "5201", "--strictPort"],
+      "cwd": ".claude/worktrees/poc-blsquare/frontend",
+      "port": 5201
     }
   ]
 }
