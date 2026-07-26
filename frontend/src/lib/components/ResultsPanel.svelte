@@ -16,6 +16,8 @@
   import InfoPopover from './InfoPopover.svelte'
   import NotBuiltYet from './NotBuiltYet.svelte'
   import SegmentedControl from './SegmentedControl.svelte'
+  import CapexConfigModal from './CapexConfigModal.svelte'
+  import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../capexAssets'
   import { CHART_INFO } from '../chartInfo.js'
   import { rovingTabs } from '../tablist.js'
   import { t } from '../i18n/labels'
@@ -261,9 +263,12 @@
   let heatScale = $state('max')
 
   // The CAPEX & OPEX asset-configuration dialog of the original (chrome_T5NZ95YIuS.png): 15 checkboxes behind
-  // "Klik hier om de CAPEX en OPEX berekening te configureren". The selection itself is ported (assetSel below);
-  // the dialog is not — option B, opened from the same button.
+  // "Klik hier om de CAPEX en OPEX berekening te configureren" — BUILT (R2), see CapexConfigModal.svelte.
   let capexConfigOpen = $state(false)
+  // Which of the 15 assets count in the total. The original's own start state is all 15 ticked
+  // (c_includeAssetSelection, Variables.xml), and the chart works on that list INTERSECTED with the assets the
+  // run actually has (f_setChartCAPEXAndOPEXValues r.146-147) — which is exactly what the helpers below do.
+  let capexIncluded = $state<string[]>(defaultIncludedAssets())
   // ChartBatteries-periodekeuze (radio_period case 3/1/2; "live" bestaat headless niet). Cycli-KPI volgt de
   // periode zoals f_addBatteryKPIs_total/_Week; de levensduur is periode-onafhankelijk (jaar-rainflow, r.374).
   const BAT_MODES: ReadonlyArray<{ id: BatteryMode; label: string }> = [
@@ -294,7 +299,16 @@
   // ChartCAPEXAndOPEX asset-selectie (cb_assetSelection; startwaarde v_selectedAsset = p_totalName = "Totaal",
   // Variables.xml) — terugval naar Totaal als het asset niet (meer) bestaat (f_setChartCAPEXAndOPEX r.22-28).
   let assetSel = $state<string>('Totaal')
-  const assetTypes = $derived<string[]>((data.costs?.capexOpex?.assets ?? []).map((a) => a.asset ?? ''))
+  // R2: three lists, each with its own job, so un-ticking never reads as "the engine sent nothing".
+  //   capexServed  — what this run really has (entry present AND count > 0). Drives the "is er data" guard.
+  //   assetTypes   — served ∩ ticked. Drives the asset buttons, so un-ticking removes a button and the
+  //                  existing fall-back-to-Totaal line (f_setChartCAPEXAndOPEX r.22-28) does the rest.
+  //   capexFiltered— the same payload block with the un-ticked assets dropped, handed to the EXISTING
+  //                  capexOpexKpis. Un-ticking is therefore a sum over a subset of engine amounts; there is
+  //                  no second cost implementation and no number is computed here.
+  const capexServed = $derived<string[]>(servedAssetKeys(data.costs?.capexOpex?.assets))
+  const assetTypes = $derived<string[]>(includedAssetTypes(data.costs?.capexOpex?.assets, capexIncluded))
+  const capexFiltered = $derived(filterCapexOpex(data.costs?.capexOpex, capexIncluded))
   const assetEffective = $derived<string>(assetSel === 'Totaal' || assetTypes.includes(assetSel) ? assetSel : 'Totaal')
   const fullYear = $derived((data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760)
   // Aansluit-/totalekosten zijn in het origineel GRIDCONNECTION-scope-only (f_setChartConnectionCosts r.5-9 /
@@ -1112,16 +1126,15 @@
             </div>
           {/if}
         {:else if chart.id === 'capexOpex'}
-          {#if !data.costs?.capexOpex || assetTypes.length === 0}
+          {#if !data.costs?.capexOpex || capexServed.length === 0}
             <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
               <p class="text-sm text-text">Geen kosten-data in deze payload (oudere engine-snapshot of geen actieve assets).</p>
             </div>
           {:else}
-            {@const co = capexOpexKpis(data.costs?.capexOpex, assetEffective)}
+            {@const co = capexOpexKpis(capexFiltered, assetEffective)}
             <!-- The original opens its 15-checkbox asset dialog from this banner ("Klik hier om de CAPEX en
-                 OPEX berekening te configureren", chrome_T5NZ95YIuS.png / chrome_GbaQkUBXQh.png). The asset
-                 SELECTION is ported (the row of asset buttons below); the dialog is not — option B, opened
-                 from the same button so the click chain is complete. -->
+                 OPEX berekening te configureren", chrome_T5NZ95YIuS.png). R2 built it: CapexConfigModal.svelte.
+                 The banner stays exactly where it was, so the click chain is the original's. -->
             <button
               type="button"
               class="capexcfg"
@@ -1129,13 +1142,22 @@
               onclick={() => (capexConfigOpen = !capexConfigOpen)}>
               Klik hier om de CAPEX en OPEX berekening te configureren
             </button>
-            {#if capexConfigOpen}
-              <div class="mb-2">
-                <NotBuiltYet
-                  block name="het configuratiescherm voor de CAPEX &amp; OPEX berekening"
-                  note="Het origineel toont hier 15 aanvinkbare assets (batterij, zonnepanelen, warmtepompen, PT-panelen, windturbine, waterstof electrolyser/tank/fuelcell, diesel- en gasgenerator, gasbranders, elektrische auto's/busjes/trucks, waterstof trucks) om te kiezen wat in het totaal meetelt." />
-              </div>
+            <!-- In words, always visible: what the dialog is currently doing to the four KPI cards. Without
+                 this line an un-ticked asset would silently lower a euro amount. -->
+            {#if assetTypes.length < capexServed.length}
+              <p class="mb-2 text-xs text-faint" data-testid="capex-filter-note">
+                {assetTypes.length} van de {capexServed.length} assets van deze doorrekening tellen mee in het
+                totaal; {capexServed.length - assetTypes.length} staan uitgevinkt in het configuratiescherm.
+              </p>
             {/if}
+            <CapexConfigModal
+              open={capexConfigOpen}
+              assets={data.costs?.capexOpex?.assets}
+              included={capexIncluded}
+              scopeLabel="het hele gebied"
+              idPrefix="capexcfg-main"
+              onchange={(next) => (capexIncluded = next)}
+              onclose={() => (capexConfigOpen = false)} />
             <!-- cb_assetSelection (f_initializeAssetSelectionButtons): actieve assets in vaste volgorde + 'Totaal'; startselectie = Totaal -->
             <div class="mb-2">
               <SegmentedControl

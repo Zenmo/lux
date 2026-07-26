@@ -48,6 +48,8 @@
   import NotBuiltYet from './NotBuiltYet.svelte'
   import CompanyResultTabs from './CompanyResultTabs.svelte'
   import SegmentedControl from './SegmentedControl.svelte'
+  import CapexConfigModal from './CapexConfigModal.svelte'
+  import { defaultIncludedAssets, filterCapexOpex, servedAssetKeys } from '../capexAssets'
   import { getCompany, postCompany, getScope } from '../api.js'
   import { t, tf, type LabelKey } from '../i18n/labels'
   import { rovingTabs } from '../tablist.js'
@@ -381,10 +383,18 @@
   let ecPick = $state<string>('ELECTRICITY')   // the original opens on Elektriciteit
   const ecSel = $derived(ecPick === 'Totaal' || ecCarriers.includes(ecPick) ? ecPick : 'Totaal')
   const ecTotals = $derived(energyCostsTotals(costs?.energy, ecSel))
-  const assets = $derived((costs?.capexOpex?.assets ?? []).filter((a) => (a.count ?? 0) > 0))
+  // R2: the same three lists as on the main screen. `capexIncluded` is the dialog's tick state (all 15 to
+  // start, the original's own Variables.xml value); `assets` is served ∩ ticked, so un-ticking removes the
+  // option from the dropdown and the existing fall-back to Totaal handles the rest; `capexFiltered` is the
+  // engine's own block minus the un-ticked entries, handed to the EXISTING capexOpexKpis.
+  let capexIncluded = $state<string[]>(defaultIncludedAssets())
+  const capexServed = $derived(servedAssetKeys(costs?.capexOpex?.assets))
+  const assets = $derived((costs?.capexOpex?.assets ?? [])
+    .filter((a) => (a.count ?? 0) > 0 && capexIncluded.includes(a.asset ?? '')))
   let assetPick = $state<string>('Totaal')     // the original opens on "Geselecteerde asset: Totaal"
   const assetSel = $derived(assetPick === 'Totaal' || assets.some((a) => a.asset === assetPick) ? assetPick : 'Totaal')
-  const capex = $derived(capexOpexKpis(costs?.capexOpex, assetSel))
+  const capexFiltered = $derived(filterCapexOpex(costs?.capexOpex, capexIncluded))
+  const capex = $derived(capexOpexKpis(capexFiltered, assetSel))
   /** The monthly connection-cost bars only mean something over a full simulated year (same guard as ScopePanel). */
   const fullYear = $derived.by(() => {
     const tp = (payload as { timeParameters?: { steps?: number; timeStep_h?: number } } | null)?.timeParameters
@@ -900,17 +910,28 @@
                   <KpiCard label="CAPEX totaal" value={fmtEur(capex.capexTotal_eur)} context="over de levensduur" />
                   <KpiCard label="OPEX totaal" value={fmtEur(capex.opexTotal_eur)} context="over de levensduur" />
                 </div>
-                <!-- Het origineel opent hier een venster met 15 vinkjes ("Welke assets moeten meegenomen
-                     worden in de totaal berekening?", chrome_GbaQkUBXQh.png). Dat venster bestaat hier nog
-                     niet — optie B: de knop staat op zijn plek, het vak zegt wat er hoort te komen. -->
+                <!-- Het origineel opent hier hetzelfde venster met 15 vinkjes ("Welke assets moeten meegenomen
+                     worden in de totaal berekening?", chrome_GbaQkUBXQh.png). R2 heeft het gebouwd; de knop en
+                     zijn plek in de klikketen blijven precies zoals ze waren. -->
                 <button type="button" class="lux-btn lux-btn--sm lux-btn--secondary"
                         data-testid="company-capex-config" aria-expanded={capexConfigOpen}
                         onclick={() => (capexConfigOpen = !capexConfigOpen)}>
                   Klik hier om de CAPEX en OPEX berekening te configureren
                 </button>
-                {#if capexConfigOpen}
-                  <div class="mt-2"><NotBuiltYet name="het keuzevenster met de 15 assets" block /></div>
+                {#if assets.length < capexServed.length}
+                  <p class="mt-2 text-xs text-faint" data-testid="company-capex-filter-note">
+                    {assets.length} van de {capexServed.length} assets van deze aansluiting tellen mee;
+                    {capexServed.length - assets.length} staan uitgevinkt in het configuratiescherm.
+                  </p>
                 {/if}
+                <CapexConfigModal
+                  open={capexConfigOpen}
+                  assets={costs?.capexOpex?.assets}
+                  included={capexIncluded}
+                  scopeLabel={`aansluiting ${gcId}`}
+                  idPrefix="capexcfg-portal"
+                  onchange={(next) => (capexIncluded = next)}
+                  onclose={() => (capexConfigOpen = false)} />
               {:else}
                 <h3 class="res__title">Totale kosten</h3>
                 <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={working}>
