@@ -1,6 +1,6 @@
 # Plan - Svelte UI in the AnyLogic order
 
-*Status: **waiting on Auke** (card **A-32** — one letter starts it). Written 26 Jul by the Fable session; executed, on go, by a parallel swarm of **Opus** agents (Auke's ask: Fable budget nearly spent, Opus does the work). Estimated **AT ~1.5–2 h wall-clock**, HT = one letter now + the optional taste pass afterwards.*
+*Status: **RUNNING** — Auke answered **"go = B"** 26 Jul ~17:45 (card A-32, now closed); the 8-agent Opus swarm launched the same minute from the Fable session (Fable steers only, every working agent is Opus). Estimated **AT ~1.5–2 h wall-clock**, HT = done for tonight + the optional taste pass afterwards (card A-17).*
 
 ## 1. Goal
 
