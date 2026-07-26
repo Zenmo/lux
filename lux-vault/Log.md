@@ -25,6 +25,11 @@
 - **Leftovers, named**: TRANSLATIONS.md's header doesn't yet name the generator (file sat behind the then-active frontend fence; three commented-out lines + one run fix it), and the CI check lives in its own workflow file to dodge a measured merge conflict with main's `ci.yml` — foldable later at zero risk. One known add/add conflict on retarget (worksheet note; resolution written in the PR).
 - **Board**: A-19 B row → delivered-pending-#42; C running; D queued (now including the 12 dead rows).
 
+## 2026-07-26 — A-30 closed: Auke fixed the payment, CI is back, merge queue released
+
+- **What**: Auke fixed the GitHub billing block (his message, ~14:15). Verified before acting: `main` runs green at 10:38 and 12:11 UTC — the post-outage `main` runs cover the state containing E3's merge, so the judgement-call merge of PR #61 is **retroactively refereed green**. Reruns kicked on the three queued branches (runs 30179009298 / 30179083823 / 30179007079); the three unit sessions woken to `wait-for-ci` → self-merge on green → clean up. Then: E3b (legend↔map divergence + `overlays.ts`) → E7 QA + gallery.
+- **How checked**: `gh run list` before and after; card A-30 → Done.
+
 ## 2026-07-26 — E3 done and MERGED on local evidence (a named judgement call); two real leftovers queued as E3b
 
 - **What**: E3 (map screen) finished and merged: [PR #61](https://github.com/Zenmo/lux2/pull/61), merge `cb46a78`, 3 files +265/−111. Measured on `610bf4b`: MapView's **54 data-paint literals → 0** (the audit's 76 = 54+18+4 reconciles exactly), the 4 basemap-pinned stay with a why-comment, 10 sub-12px sizes → 0, E1's four colour swaps **verified live on the running map** via `getPaintProperty`, 8 legend/state items given non-colour cues (radius/ring/outline steps — geometry per station type), CustomButton 4-state model applied without touching E5's file. 3 named deviations, incl. fixing the 3 wrong `tok()` fallback constants the audit called a defect.
