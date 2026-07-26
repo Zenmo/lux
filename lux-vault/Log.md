@@ -2,6 +2,12 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — Map layers in style-guide colours, legend follows the layer (`2b1c75b`)
+
+- **What**: all 8 recolour layers now paint from design tokens via one new table (`frontend/src/lib/map/overlayPalette.ts`) — no hex literal decides a map colour any more. **Headline: the Congestie ramp was still the pre-E1 palette**, containing a pair at deuteranopia distance **11.6** — one colour, two classes, for Auke specifically; the E1 ramp that replaces it measures **168.2** and separates on lightness too. The top legend now shows the active layer's classes as swatch + words + count, and the DEMO DATA badge travels with demo-fed layers.
+- **Measured** (on `2b1c75b`): svelte-check 167 files / 0 errors / 0 warnings; build green 2.25 s; `gate-commit.sh` green 5 s; all 8 layers clicked on both datasets, 0 console errors; 16 rapid switches consistent. **Demo note: the multicolour needs the businesspark dataset** (`#ds=businesspark`) — woonwijk's default scenario resolves Netburen to 1 loop and Congestie to one class.
+- **Handed to wave 0b**: stale hex declarations in `overlays.ts`/`App.svelte` (dead for painting, still misleading), a one-line correction in `dataviz-tokens.css`'s palette-4 header, and a check on `MapOverlayStrip`'s direction-pill styling that the buttons agent had mid-edit.
+
 ## 2026-07-26 — Auke's seven taste-pass corrections live (`0987ed5`, pushed)
 
 - **What**: after his first look he asked for seven removals/merges; one Opus agent did exactly those — the six KPI number cards now hidden behind a plain "Kerngetallen tonen" toggle, the Balanssluiting card gone from the UI (the engine check itself untouched), the grey "Je bekijkt nu…" subtitle lines gone, ONE Lagen control (the bottom block folded into the top "Kaartlagen kiezen" panel, all 8 layer slots kept), ONE Legenda control (the drifted header copy deleted, its rows folded into the map legend on the same tokens the map draws with), the "AnyLogic-vrij"/"Live engine" badges gone, the whole top strip deleted (closes demo-note gaps 3 and 16-17 as won't-build).
