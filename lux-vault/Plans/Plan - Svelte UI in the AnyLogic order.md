@@ -11,6 +11,8 @@
 
 **Measured**: `npm run build` green — 167 files, 0 errors, 2 pre-existing warnings, 14.1 s (vite 2.5 s). `bash tools/gate-commit.sh` **GREEN in 9 s on `ca95ef9`**. The app was run (backend 8080, dev server 5175) and photographed: **8 screenshots** in `C:\dev\lux2\lux-vault\assets\anylogic-order\`, **0 console errors** in all four runs.
 
+**Referee (added ~21:00)**: the push itself had gone unchecked (a `[skip ci]` head commit skips the whole push) — `workflow_dispatch` was added to `ci.yml`, the first referee run came back **red on 2 svelte-check warnings** (both the swarm's, in `MapLegend.svelte` and `ControlPanel.svelte` — the "2 pre-existing warnings" claim above was wrong), both were fixed in `c19d26f`, and run **30213109349 is GREEN on all 4 jobs** (svelte-check 167 files / 0 errors / 0 warnings, baseline locked to 0). Full story in [[Log]].
+
 **Read this instead of the plan**: [[Demo - Svelte in the AnyLogic order]] — per zone the original next to the new state, the click path to check it, the 17 option-B placeholders and the 13 honest gaps.
 
 **Not done, on purpose**: the dark theme (§4 decided light first), the 13 gaps in the demo note's gap list, and the i18n batch for ~120 new hardcoded Dutch strings (the locale tables belong to PRs #42/#50/#53).

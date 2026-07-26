@@ -2,6 +2,13 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — Referee GREEN on the AnyLogic-order pass (run 30213109349, tree `c19d26f`)
+
+- **What**: the swarm's 9-commit push had landed **unchecked** — its head commit said `[skip ci]`, which skips the whole push — and the empty-commit nudge (`805ca82`) started **0 jobs** (a commit with no changed files never passes a `paths-ignore` filter). Fix: `workflow_dispatch` added to `ci.yml` (`f8df308`), so any session can now run the referee on `main` directly: `gh workflow run ci.yml --ref main`.
+- **First referee run** (30212813166): **RED** — anchors (bit-exact), formatter and compile all green, but svelte-check counted 2 warnings against baseline 1. Both were the swarm's (`state_referenced_locally`): `MapLegend.svelte`'s unused `open` prop, and `ControlPanel.svelte`'s initial read of `catalog`.
+- **Fix** (`c19d26f`): the unused prop removed (its one call site passes only `groups`), the intentional initial-read documented with the ignore the Svelte docs prescribe (the `$effect` one line down keeps the value live), baseline locked 1 → 0.
+- **Second referee run** (30213109349): **GREEN, all 4 jobs** — svelte-check 167 files, 0 errors, 0 warnings, measured on `c19d26f`.
+
 ## 2026-07-26 — Svelte screens rebuilt in the AnyLogic order: 5 zones, 6 commits, gate green
 
 - **What**: the 8-agent Opus swarm of [[Plan - Svelte UI in the AnyLogic order]] finished. **14 frontend files** changed or added (2 new: `MapLegend.svelte`, `CompanyResultTabs.svelte`), **+2583 / −614 lines**, in **6 commits, files named one by one** — Z1 `93fcd88` left column, Z2 `8974587` right column, Z3 `c0acd3d` map+legend, Z4 `baa547e` bedrijvenportaal, Z5 `512d074` e-hub, integration `ca95ef9`. Demo note for Monday: [[Demo - Svelte in the AnyLogic order]].
