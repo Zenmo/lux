@@ -36,32 +36,35 @@
 import type { CapexOpexAsset, CapexOpexData } from './charts'
 
 /** One row of the dialog: the engine's asset key, the dialog's own caption, and which column it stands in. */
+import { t } from './i18n/labels.js'
+import type { LabelKey } from './i18n/labels.js'
+
 export interface CapexAssetRow {
   /** `OL_EnergyAssetType.toString()` — the same string the payload's `asset` field carries. */
   key: string
-  /** The check-box caption, verbatim from the original dialog. */
-  label: string
+  /** The string-table row with the check-box caption, verbatim from the original dialog (A-16 sweep). */
+  labelKey: LabelKey
   /** 1 = left column (the first 8 of ASSET_ORDER), 2 = right column (the last 7). */
   column: 1 | 2
 }
 
 /** The 15 rows, in the engine's ASSET_ORDER (RapidRunSerializer.java:874-879) = the dialog's reading order. */
 export const CAPEX_ASSET_ROWS: readonly CapexAssetRow[] = [
-  { key: 'STORAGE_ELECTRIC', label: 'Batterij', column: 1 },
-  { key: 'PHOTOVOLTAIC', label: 'Zonnepanelen', column: 1 },
-  { key: 'HEAT_PUMP_AIR', label: 'Warmtepompen', column: 1 },
-  { key: 'PHOTOTHERMAL', label: 'PT-panelen', column: 1 },
-  { key: 'WINDMILL', label: 'Windturbine', column: 1 },
-  { key: 'ELECTROLYSER', label: 'Waterstof Electrolyser', column: 1 },
-  { key: 'HYDROGEN_STORAGE', label: 'Waterstof tank', column: 1 },
-  { key: 'FUEL_CELL', label: 'Waterstof Fuelcell', column: 1 },
-  { key: 'DIESEL_GENERATOR', label: 'Diesel generator', column: 2 },
-  { key: 'METHANE_GENERATOR', label: 'Gas generator', column: 2 },
-  { key: 'GAS_BURNER', label: 'Gasbranders', column: 2 },
-  { key: 'ELECTRIC_VEHICLE', label: "Elektrische Auto's", column: 2 },
-  { key: 'ELECTRIC_VAN', label: 'Elektrische busjes', column: 2 },
-  { key: 'ELECTRIC_TRUCK', label: 'Elektrische Trucks', column: 2 },
-  { key: 'HYDROGEN_TRUCK', label: 'Waterstof Trucks', column: 2 },
+  { key: 'STORAGE_ELECTRIC', labelKey: 'capex.asset.storageElectric', column: 1 },
+  { key: 'PHOTOVOLTAIC', labelKey: 'capex.asset.photovoltaic', column: 1 },
+  { key: 'HEAT_PUMP_AIR', labelKey: 'capex.asset.heatPumpAir', column: 1 },
+  { key: 'PHOTOTHERMAL', labelKey: 'capex.asset.photothermal', column: 1 },
+  { key: 'WINDMILL', labelKey: 'capex.asset.windmill', column: 1 },
+  { key: 'ELECTROLYSER', labelKey: 'capex.asset.electrolyser', column: 1 },
+  { key: 'HYDROGEN_STORAGE', labelKey: 'capex.asset.hydrogenStorage', column: 1 },
+  { key: 'FUEL_CELL', labelKey: 'capex.asset.fuelCell', column: 1 },
+  { key: 'DIESEL_GENERATOR', labelKey: 'capex.asset.dieselGenerator', column: 2 },
+  { key: 'METHANE_GENERATOR', labelKey: 'capex.asset.methaneGenerator', column: 2 },
+  { key: 'GAS_BURNER', labelKey: 'capex.asset.gasBurner', column: 2 },
+  { key: 'ELECTRIC_VEHICLE', labelKey: 'capex.asset.electricVehicle', column: 2 },
+  { key: 'ELECTRIC_VAN', labelKey: 'capex.asset.electricVan', column: 2 },
+  { key: 'ELECTRIC_TRUCK', labelKey: 'capex.asset.electricTruck', column: 2 },
+  { key: 'HYDROGEN_TRUCK', labelKey: 'capex.asset.hydrogenTruck', column: 2 },
 ]
 
 /** The 15 keys in ASSET_ORDER order — the sort key for anything that has to stay in the original's order. */
@@ -96,8 +99,8 @@ export interface CapexRowModel extends CapexAssetRow {
   reason: string
 }
 
-const REASON_ABSENT = 'niet in deze doorrekening — de engine stuurt hier geen CAPEX/OPEX voor'
-const REASON_ZERO = 'aantal 0 in deze doorrekening — er is niets om mee te rekenen'
+const REASON_ABSENT = (): string => t('capex.reason.absent')
+const REASON_ZERO = (): string => t('capex.reason.zero')
 
 /**
  * Build the 15 rows for the dialog from the payload's asset list plus the current tick state. Pure: no
@@ -112,9 +115,9 @@ export function capexRowModel(
   const on = new Set(included)
   return CAPEX_ASSET_ROWS.map((row) => {
     const served = byKey.get(row.key)
-    if (!served) return { ...row, state: 'absent' as const, disabled: true, count: null, reason: REASON_ABSENT }
+    if (!served) return { ...row, state: 'absent' as const, disabled: true, count: null, reason: REASON_ABSENT() }
     const count = served.count ?? 0
-    if (count <= 0) return { ...row, state: 'zero' as const, disabled: true, count, reason: REASON_ZERO }
+    if (count <= 0) return { ...row, state: 'zero' as const, disabled: true, count, reason: REASON_ZERO() }
     const state: CapexRowState = on.has(row.key) ? 'included' : 'excluded'
     return { ...row, state, disabled: false, count, reason: '' }
   })

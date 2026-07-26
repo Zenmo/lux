@@ -55,13 +55,16 @@
 // (februari altijd 28), precies zoals `monthlyBalanceBuckets` in `charts.ts` die al draagt.
 
 import { cssVar } from './format.js'
+import { t, tf } from './i18n/labels.js'
+import type { LabelKey } from './i18n/labels.js'
 
 /** De drie pillen boven het raster, in de volgorde van het origineel (Level.level.xml r.10293/10351/10409). */
 export type HeatScaleId = 'max' | 'netcap' | 'huis'
 
 export interface HeatScaleDef {
   readonly id: HeatScaleId
-  readonly label: string
+  /** The row in the string table that names this pill (A-16 sweep) — read it with `t()`. */
+  readonly labelKey: LabelKey
   /** OL_heatmapColorSetting-constante waar deze pil op staat. */
   readonly setting: 'MAX' | 'TRAFO' | 'FIVEKW'
 }
@@ -70,21 +73,18 @@ export interface HeatScaleDef {
 export const HEAT_SCALE_DEFAULT: HeatScaleId = 'max'
 
 export const HEAT_SCALES: readonly HeatScaleDef[] = [
-  { id: 'max', label: 'Max waarde', setting: 'MAX' },
-  { id: 'netcap', label: 'Netcapaciteit', setting: 'TRAFO' },
-  { id: 'huis', label: '5 kW huis', setting: 'FIVEKW' },
+  { id: 'max', labelKey: 'heat.scale.max', setting: 'MAX' },
+  { id: 'netcap', labelKey: 'heat.scale.netcap', setting: 'TRAFO' },
+  { id: 'huis', labelKey: 'heat.scale.huis', setting: 'FIVEKW' },
 ] as const
 
 /** Maandnamen zoals het origineel ze in de y-as zet (chrome_7bw5vvwDC5.png: Januari … December, van boven af). */
-export const HEAT_MONTHS: readonly string[] = [
-  'Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni',
-  'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December',
-] as const
+export const heatMonths = (): string[] =>
+  Array.from({ length: 12 }, (_, i) => t(`common.month.full.${i + 1}` as LabelKey))
 
 /** Korte vorm voor smalle panelen. */
-export const HEAT_MONTHS_SHORT: readonly string[] = [
-  'jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec',
-] as const
+export const heatMonthsShort = (): string[] =>
+  Array.from({ length: 12 }, (_, i) => t(`common.month.short.${i + 1}` as LabelKey).toLowerCase())
 
 /**
  * De dagentabel van `f_makeHeatmapTrafo` (r.606), verbatim: geen schrikkeljaartak, februari dus altijd 28.
@@ -212,13 +212,13 @@ export function heatScaleRef(
   netLoad: HeatNetLoad | null | undefined,
   grid: HeatGrid | null,
 ): HeatScaleRef {
-  const label = HEAT_SCALES.find((s) => s.id === id)?.label ?? id
+  const lk = HEAT_SCALES.find((s) => s.id === id)?.labelKey
+  const label = lk ? t(lk) : id
 
   if (id === 'huis') {
     return {
       id, label, ref_kW: 5, known: true, blocked: null,
-      provenance: '100 % = 5 kW, de aansluiting van één huis. Vaste waarde uit de bron '
-        + '(f_makeHeatmapTrafo r.588), geen meting.',
+      provenance: t('heat.prov.huis'),
     }
   }
 
@@ -228,17 +228,13 @@ export function heatScaleRef(
       return {
         id, label, ref_kW: null, known: false,
         provenance: '',
-        blocked: 'De engine geeft voor deze selectie geen gecontracteerde afnamecapaciteit, en zonder die '
-          + 'noemer is er geen schaal. Er wordt geen getal aangenomen om het raster te kunnen vullen.',
+        blocked: t('heat.blocked.netcap'),
       }
     }
     const known = netLoad?.deliveryCapacityKnown === true
     return {
       id, label, ref_kW: cap, known, blocked: null,
-      provenance: known
-        ? `100 % = ${fmtKW(cap)} gecontracteerde afnamecapaciteit, zoals de engine die voor deze selectie meldt.`
-        : `100 % = ${fmtKW(cap)} gecontracteerde afnamecapaciteit. De engine markeert dit getal als NIET gemeten `
-          + '(deliveryCapacityKnown = false): het is een aanname, en de vakjes erven die onzekerheid.',
+      provenance: tf(known ? 'heat.prov.netcapKnown' : 'heat.prov.netcapEstimated', { cap: fmtKW(cap) }),
     }
   }
 
@@ -249,21 +245,20 @@ export function heatScaleRef(
   let how = ''
   if (pd != null || pf != null) {
     ref = Math.max(Math.max(0, pd ?? 0), Math.abs(Math.min(0, -(pf ?? 0))))
-    how = 'de piekafname en piekteruglevering van de belastingduurkromme, precies de twee getallen waar het '
-      + 'origineel deze schaal ook uit haalt'
+    how = t('heat.how.fromCurve')
   } else if (grid) {
     let hi = 0
     for (const row of grid.cells) for (const c of row) if (c.samples > 0) hi = Math.max(hi, Math.abs(c.value_kW))
     ref = hi > 0 ? hi : null
-    how = 'de grootste absolute waarde in het raster zelf (netLoad ontbreekt in deze payload)'
+    how = t('heat.how.fromGrid')
   }
   if (ref == null || ref <= 0) {
     return {
       id, label, ref_kW: null, known: false, provenance: '',
-      blocked: 'De reeks is overal nul, dus er is geen grootste waarde om op te schalen.',
+      blocked: t('heat.blocked.allZero'),
     }
   }
-  return { id, label, ref_kW: ref, known: true, blocked: null, provenance: `100 % = ${fmtKW(ref)}, ${how}.` }
+  return { id, label, ref_kW: ref, known: true, blocked: null, provenance: tf('heat.prov.max', { ref: fmtKW(ref), how }) }
 }
 
 function numOrNull(v: number | null | undefined): number | null {
@@ -381,14 +376,14 @@ export function heatBands(ref_kW: number | null): readonly HeatBand[] {
       : `${kw(fromPct)} – ${kw(toPct)} kW`,
   })
   return [
-    band('delivery', 1.0, null, 1.25, 'afname boven de schaal (verzadigd)'),
-    band('delivery', 0.9, 1.0, 0.95, 'afname vlak onder de schaal'),
-    band('delivery', 0.5, 0.9, 0.7, 'afname, ruim de helft'),
-    band('delivery', 0, 0.5, 0.25, 'afname, tot de helft'),
-    band('feedin', 0, 0.5, 0.25, 'teruglevering, tot de helft'),
-    band('feedin', 0.5, 0.9, 0.7, 'teruglevering, ruim de helft'),
-    band('feedin', 0.9, 1.0, 0.95, 'teruglevering vlak onder de schaal'),
-    band('feedin', 1.0, null, 1.25, 'teruglevering boven de schaal (verzadigd)'),
+    band('delivery', 1.0, null, 1.25, t('heat.band.deliveryOver')),
+    band('delivery', 0.9, 1.0, 0.95, t('heat.band.deliveryJustUnder')),
+    band('delivery', 0.5, 0.9, 0.7, t('heat.band.deliveryOverHalf')),
+    band('delivery', 0, 0.5, 0.25, t('heat.band.deliveryToHalf')),
+    band('feedin', 0, 0.5, 0.25, t('heat.band.feedinToHalf')),
+    band('feedin', 0.5, 0.9, 0.7, t('heat.band.feedinOverHalf')),
+    band('feedin', 0.9, 1.0, 0.95, t('heat.band.feedinJustUnder')),
+    band('feedin', 1.0, null, 1.25, t('heat.band.feedinOver')),
   ]
 }
 
@@ -531,30 +526,29 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
       formatter: (p: { value: [number, number, number] }) => {
         const [h, m, v] = p.value
         const pct = ref.ref_kW ? (Math.abs(v) / ref.ref_kW) * 100 : null
-        const woord = v < 0 ? 'teruglevering' : 'afname'
+        const woord = t(v < 0 ? 'common.feedin' : 'common.offtake')
         const hh = `${String(h).padStart(2, '0')}:00 – ${String((h + 1) % 24).padStart(2, '0')}:00`
         const lines = [
-          `<b>${HEAT_MONTHS[m]}</b>, ${hh}`,
-          `${woord}: <b>${Math.round(Math.abs(v)).toLocaleString('nl-NL')} kW</b>`,
+          `<b>${heatMonths()[m]}</b>, ${hh}`,
+          tf('heat.tooltipValue', { word: woord, kW: Math.round(Math.abs(v)).toLocaleString('nl-NL') }),
         ]
         if (pct != null) {
           // Bij "5 kW huis" loopt een percentage in de honderdduizenden ("406.090 %") en dan zegt het niets meer;
           // vanaf duizend procent is het veelvoud de leesbare vorm. Zelfde getal, andere eenheid.
-          const est = ref.known ? '' : ' (geschat)'
+          const est = ref.known ? '' : t('heat.estimatedSuffix')
           // Niet lowercasen: dat maakt van "5 kW huis" een "5 kw huis", en kW is een eenheid.
           lines.push(pct >= 1000
-            ? `${(pct / 100).toLocaleString('nl-NL', { maximumFractionDigits: 0 })} x ${ref.label}${est}`
-            : `${pct.toLocaleString('nl-NL', { maximumFractionDigits: pct >= 100 ? 0 : 1 })} % van `
-              + `${ref.label}${est}`)
+            ? tf('heat.tooltipMultiple', { x: (pct / 100).toLocaleString('nl-NL', { maximumFractionDigits: 0 }), label: ref.label, est })
+            : tf('heat.tooltipPercent', { pct: pct.toLocaleString('nl-NL', { maximumFractionDigits: pct >= 100 ? 0 : 1 }), label: ref.label, est }))
         }
-        lines.push('<span style="opacity:.7">sterkste kwartier in dit vak</span>')
+        lines.push(`<span style="opacity:.7">${t('heat.strongestInCell')}</span>`)
         return lines.join('<br>')
       },
     },
     xAxis: {
       type: 'category',
       data: Array.from({ length: 24 }, (_, h) => String(h)),
-      name: 'uur van de dag',
+      name: t('heat.axisHourOfDay'),
       nameLocation: 'middle',
       nameGap: 22,
       nameTextStyle: { color: faint, fontSize: fs },
@@ -566,7 +560,7 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
     yAxis: {
       type: 'category',
       // Januari boven, december onder — de leesrichting van het origineel.
-      data: [...HEAT_MONTHS],
+      data: heatMonths(),
       inverse: true,
       axisLine: { lineStyle: { color: border } },
       axisTick: { show: false },

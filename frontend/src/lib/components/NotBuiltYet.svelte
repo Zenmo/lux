@@ -35,7 +35,7 @@
     </svg>
   {/if}
   <div>
-    <p class="nb__text">Nog niet gebouwd — hier komt {name}</p>
+    <p class="nb__text">{tf('notBuilt.prefix', { name })}</p>
     {#if note}<p class="nb__note">{note}</p>{/if}
   </div>
 </div>

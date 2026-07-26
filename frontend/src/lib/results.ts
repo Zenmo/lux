@@ -45,8 +45,8 @@ export const MAX_CHART_SLOTS = 6
 export interface ChartDef {
   /** stable id, also the key the render layer switches on */
   readonly id: string
-  /** panel title shown above the chart itself */
-  readonly title: string
+  /** the string-table row naming the panel above the chart itself (A-16 sweep) */
+  readonly titleKey: LabelKey
   /** short header-button text, from the string table (remake: map_chartTypeToName) */
   readonly labelKey: LabelKey
   /** which header mode this chart belongs to; null = reachable outside the mode header (KPI strip) */
@@ -57,84 +57,79 @@ export interface ChartDef {
   readonly source: string
   /** does the engine serialize this chart's data yet? */
   readonly available: boolean
-  /** one line: what it shows (available) or what it still needs (unavailable) */
-  readonly note: string
+  /** the string-table row with one line: what it shows, or what it still needs */
+  readonly noteKey: LabelKey
 }
 
 export const CHARTS: readonly ChartDef[] = [
   // --- Outside the mode header: KPISUMMARY sits in no remake mode list (REMAKE_DELTA - results.md, defect #2),
   //     and the remake turned it into a tile dashboard — so its tiles ride along as an always-on strip.
-  { id: 'kpiSummary', title: 'Kengetallen', labelKey: 'results.chart.kpiSummary', mode: null, chartType: 'KPISUMMARY',
+  { id: 'kpiSummary', titleKey: 'results.chartTitle.kpiSummary', labelKey: 'results.chart.kpiSummary', mode: null, chartType: 'KPISUMMARY',
     source: 'ChartKPISummary', available: true,
-    note: 'Productie, verbruik, import/export, zelfconsumptie/-voorziening en de balanssluiting.' },
+    noteKey: 'results.chartNote.kpiSummary' },
 
   // --- Energie ---
-  { id: 'profielen', title: 'Profielen (zomer- & winterweek)', labelKey: 'results.chart.profielen', mode: 'energy',
+  { id: 'profielen', titleKey: 'results.chartTitle.profielen', labelKey: 'results.chart.profielen', mode: 'energy',
     chartType: 'PROFILES', source: 'ChartProfielen', available: true,
-    note: 'Productie vs. verbruik over een representatieve zomer- en winterweek.' },
-  { id: 'aansluitingen', title: 'Totalen per aansluiting', labelKey: 'results.chart.aansluitingen', mode: 'energy',
+    noteKey: 'results.chartNote.profielen' },
+  { id: 'aansluitingen', titleKey: 'results.chartTitle.aansluitingen', labelKey: 'results.chart.aansluitingen', mode: 'energy',
     chartType: 'BAR_TOTALS', source: 'ChartBars', available: true,
-    note: 'Per grid-aansluiting: productie, verbruik, import/export en pieken.' },
-  { id: 'netbelasting', title: 'Netbelasting', labelKey: 'results.chart.netbelasting', mode: 'energy',
+    noteKey: 'results.chartNote.aansluitingen' },
+  { id: 'netbelasting', titleKey: 'results.chartTitle.netbelasting', labelKey: 'results.chart.netbelasting', mode: 'energy',
     chartType: 'LOAD_DURATION_CURVES', source: 'ChartNetbelasting', available: true,
-    note: 'Belastingduurkromme van het gebied (jaar/seizoen/dag-nacht/week) met de gecontracteerde capaciteitsgrens.' },
-  { id: 'sankey', title: 'Energiestromen (Sankey)', labelKey: 'results.chart.sankey', mode: 'energy',
+    noteKey: 'results.chartNote.netbelasting' },
+  { id: 'sankey', titleKey: 'results.chartTitle.sankey', labelKey: 'results.chart.sankey', mode: 'energy',
     chartType: 'SANKEY', source: 'ChartSankey', available: true,
-    note: 'Sankey van bron naar verbruik per drager: zelfconsumptie, import per drager en export.' },
-  { id: 'batteries', title: 'Batterijen', labelKey: 'results.chart.batteries', mode: 'energy',
+    noteKey: 'results.chartNote.sankey' },
+  { id: 'batteries', titleKey: 'results.chartTitle.batteries', labelKey: 'results.chart.batteries', mode: 'energy',
     chartType: 'BATTERY', source: 'ChartBatteries', available: true,
-    note: 'Laadtoestand (SOC) over jaar en piekweken, met capaciteit, laadcycli en geschatte levensduur. Leeg zonder batterijen in het scenario.' },
-  { id: 'balans', title: 'Netto elektriciteitsbalans (jaar)', labelKey: 'results.chart.balans', mode: 'energy',
+    noteKey: 'results.chartNote.batteries' },
+  { id: 'balans', titleKey: 'results.chartTitle.balans', labelKey: 'results.chart.balans', mode: 'energy',
     chartType: null, source: 'ChartBalans', available: true,
-    note: 'Per kwartier over het jaar: teruglevering (onder nul) vs. afname (boven nul).' },
-  { id: 'apparaten', title: 'Apparaten', labelKey: 'results.chart.apparaten', mode: 'energy',
+    noteKey: 'results.chartNote.balans' },
+  { id: 'apparaten', titleKey: 'results.chartTitle.apparaten', labelKey: 'results.chart.apparaten', mode: 'energy',
     chartType: null, source: 'ChartProfielen', available: true,
-    note: 'Per apparaat het jaartotaal (MWh): verbruik en opwek/teruglevering, uitgesplitst uit de elektriciteitsstromen.' },
+    noteKey: 'results.chartNote.apparaten' },
   // G5-F1: LIVE. `/results.gto` (model scope) carries the nine numbers ChartGTO's headless case draws — the
   // group transport requirement per direction, the sum of the individual peaks, the collective peak and the
   // contracted capacity. Same shape as the coop-scope block `/coop` already served.
-  { id: 'gto', title: 'GTO — groepstransportopgave', labelKey: 'results.chart.gto', mode: 'energy',
+  { id: 'gto', titleKey: 'results.chartTitle.gto', labelKey: 'results.chart.gto', mode: 'energy',
     chartType: 'GTO', source: 'ChartGTO', available: true,
-    note: 'Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (GTO), naast de som van de losse '
-        + 'pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en teruglevering.' },
+    noteKey: 'results.chartNote.gto' },
   // G5-F1: LIVE. `/results.gelijktijdigheid` carries the four totals + the battery flag of
   // f_setElectricityBalanceChartYear.
-  { id: 'gelijktijdigheid', title: 'Gelijktijdigheid', labelKey: 'results.chart.gelijktijdigheid', mode: 'energy',
+  { id: 'gelijktijdigheid', titleKey: 'results.chartTitle.gelijktijdigheid', labelKey: 'results.chart.gelijktijdigheid', mode: 'energy',
     chartType: null, source: 'ChartGelijktijdigheid', available: true,
-    note: 'Elektriciteitsbalans over het jaar: opwek, import en export naast elkaar — hoeveel van de opwek '
-        + 'gelijktijdig in het gebied zelf terechtkomt en hoeveel het net op gaat.' },
+    noteKey: 'results.chartNote.gelijktijdigheid' },
   // G5-F1: STILL BLOCKED, and now visibly so. The two gespreksleidraad charts are the only chart rows left
   // without engine data. The reason below is the measured one and is rendered on screen by the blocked card —
   // it is no longer a row nothing can reach.
-  { id: 'gespreksleidraad', title: 'Gespreksleidraad', labelKey: 'results.chart.gespreksleidraad', mode: 'energy',
+  { id: 'gespreksleidraad', titleKey: 'results.chartTitle.gespreksleidraad', labelKey: 'results.chart.gespreksleidraad', mode: 'energy',
     chartType: 'GESPREKSLEIDRAAD', source: 'ChartGespreksLeidraad', available: false,
-    note: 'Een van de twee grafieken van de zeventien zonder engine-data (de andere is de bedrijven-variant '
-        + 'hieronder). Zijn bron (ChartGespreksLeidraad) is niet geport en staat ook niet in deze repo; wat hij '
-        + 'precies toont is daarom nog niet vastgesteld. Er wordt niets verzonnen om het vakje te vullen.' },
-  { id: 'gespreksleidraadBedrijven', title: 'Gespreksleidraad — bedrijven',
+    noteKey: 'results.chartNote.gespreksleidraad' },
+  { id: 'gespreksleidraadBedrijven', titleKey: 'results.chartTitle.gespreksleidraadBedrijven',
     labelKey: 'results.chart.gespreksleidraadBedrijven', mode: 'energy',
     chartType: 'GESPREKSLEIDRAAD_BEDRIJVEN', source: 'ChartGespreksLeidraad', available: false,
-    note: 'De bedrijven-variant van de gespreksleidraad, uit het grafiekmenu van de remake. Zelfde stand van '
-        + 'zaken: bron niet geport, inhoud niet vastgesteld, dus zichtbaar geblokkeerd in plaats van gevuld.' },
+    noteKey: 'results.chartNote.gespreksleidraadBedrijven' },
 
   // --- Financieel ---
-  { id: 'capexOpex', title: 'CAPEX & OPEX', labelKey: 'results.chart.capexOpex', mode: 'economic',
+  { id: 'capexOpex', titleKey: 'results.chartTitle.capexOpex', labelKey: 'results.chart.capexOpex', mode: 'economic',
     chartType: 'CAPEX_AND_OPEX', source: 'ChartCAPEXAndOPEX', available: true,
-    note: 'Investerings- en exploitatiekosten per jaar en over de levensduur, per asset-type of als totaal.' },
-  { id: 'connectionCosts', title: 'Aansluitkosten', labelKey: 'results.chart.connectionCosts', mode: 'economic',
+    noteKey: 'results.chartNote.capexOpex' },
+  { id: 'connectionCosts', titleKey: 'results.chartTitle.connectionCosts', labelKey: 'results.chart.connectionCosts', mode: 'economic',
     chartType: 'CONNECTION_COSTS', source: 'ChartConnectionCosts', available: true,
-    note: 'Nettarieven per aansluiting (fysiek, contract, transport, maandpiek) — alleen per individuele aansluiting, en alleen met een netbeheerder-tariefblad (ENEXIS).' },
-  { id: 'energyCosts', title: 'Energiekosten', labelKey: 'results.chart.energyCosts', mode: 'economic',
+    noteKey: 'results.chartNote.connectionCosts' },
+  { id: 'energyCosts', titleKey: 'results.chartTitle.energyCosts', labelKey: 'results.chart.energyCosts', mode: 'economic',
     chartType: 'ENERGY_COSTS', source: 'ChartEnergyCosts', available: true,
-    note: 'Importkosten, exportopbrengst en netto energiekosten per maand en per drager (day-ahead-prijs, energiebelasting-staffel en btw).' },
-  { id: 'totalCosts', title: 'Totale kosten', labelKey: 'results.chart.totalCosts', mode: 'economic',
+    noteKey: 'results.chartNote.energyCosts' },
+  { id: 'totalCosts', titleKey: 'results.chartTitle.totalCosts', labelKey: 'results.chart.totalCosts', mode: 'economic',
     chartType: 'TOTAL_COSTS', source: 'ChartTotalCosts', available: true,
-    note: 'Som van energiekosten, aansluitkosten en CAPEX & OPEX per jaar — alleen per individuele aansluiting.' },
+    noteKey: 'results.chartNote.totalCosts' },
 
   // --- Duurzaamheid ---
-  { id: 'co2', title: 'CO₂-uitstoot', labelKey: 'results.chart.co2', mode: 'sustainability',
+  { id: 'co2', titleKey: 'results.chartTitle.co2', labelKey: 'results.chart.co2', mode: 'sustainability',
     chartType: 'CO2', source: 'ChartCO2', available: true,
-    note: 'CO₂ door energie-import: per maand en per drager (elektriciteit via het uurlijkse emissieprofiel, overige dragers via de life-cycle-factoren).' },
+    noteKey: 'results.chartNote.co2' },
 ] as const
 
 /**

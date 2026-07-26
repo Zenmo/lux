@@ -99,10 +99,9 @@
   // behind the pre-hub "Scenario laden" button on the landing panel (where `gr_scenarioLoadingButton` sits).
   // One snippet renders both, so the two can never drift apart.
   //
-  // Hardcoded Dutch, on purpose and for one night only: the locale tables are owned by the open translation
-  // PRs (#42 / #50 / #53), so these strings go into the i18n batch afterwards — the same call NotBuiltYet.svelte
-  // makes. Nothing here carries meaning by colour alone (Auke is colourblind): the open tab is bold AND
-  // underlined AND marked aria-expanded, and every outcome is a sentence.
+  // A-16 sweep (27 Jul): the Dutch that was parked here for one night now reads from the string table, so the
+  // NL/EN switch reaches it. Nothing here carries meaning by colour alone (Auke is colourblind): the open tab
+  // is bold AND underlined AND marked aria-expanded, and every outcome is a sentence.
   let slotsOpen = $state(false)              // the landing panel's disclosure ("Scenario laden")
   let slotTab = $state<'none' | 'save' | 'load'>('none') // the original opens with both sub-panels collapsed
   let nameField = $state('')
@@ -124,11 +123,11 @@
   }
 
   /** "1 schuif" / "16 schuiven" — the count is measured, and the word agrees with it. */
-  const schuiven = (n: number) => `${n} ${n === 1 ? 'schuif' : 'schuiven'}`
+  const schuiven = (n: number) => tf(n === 1 ? 'ehub.slots.slider' : 'ehub.slots.sliders', { n })
 
   function doSave() {
     const slot = saveSlot(nameField)
-    saidGood = slot ? `Bewaard als "${slot.name}" — ${schuiven(slotSize(slot))}, ${slotWhen(slot)}.` : ''
+    saidGood = slot ? tf('ehub.slots.saved', { name: slot.name, sliders: schuiven(slotSize(slot)), when: slotWhen(slot) }) : ''
     if (slot) pickedName = slot.name
   }
 
@@ -138,19 +137,17 @@
     const report = loadSlot(target.name)
     if (!report) { saidGood = ''; return }
     const total = report.applied + report.missing.length + report.outOfRange.length
-    const parts = [`${report.applied} van de ${schuiven(total)} gezet`]
+    const parts = [tf('ehub.slots.setCount', { applied: report.applied, sliders: schuiven(total) })]
     // Named, not just counted: a skipped slider that stays nameless is a number nobody can check.
     if (report.missing.length > 0) {
-      parts.push(`${report.missing.length} overgeslagen — niet meer aangeboden door de rekenmachine (${report.missing.join(', ')})`)
+      parts.push(tf('ehub.slots.skippedMissing', { n: report.missing.length, names: report.missing.join(', ') }))
     }
     if (report.outOfRange.length > 0) {
-      parts.push(`${report.outOfRange.length} overgeslagen — de bewaarde waarde valt buiten het bereik van nu (${report.outOfRange.join(', ')})`)
+      parts.push(tf('ehub.slots.skippedRange', { n: report.outOfRange.length, names: report.outOfRange.join(', ') }))
     }
     // Only claim a recompute when something was actually posted; with nothing applied, nothing was sent.
-    const tail = report.applied > 0
-      ? ' De rekenmachine rekent het jaar opnieuw. Het scenariovakje hierboven volgt de rekenmachine, niet het slot.'
-      : ' Er is niets naar de rekenmachine gestuurd, dus er is ook niets herrekend.'
-    saidGood = `Geladen uit "${target.name}": ${parts.join(' · ')}.${tail}`
+    const tail = t(report.applied > 0 ? 'ehub.slots.tailRecomputed' : 'ehub.slots.tailNothing')
+    saidGood = tf('ehub.slots.loaded', { name: target.name, parts: parts.join(' · '), tail })
   }
 
   function doDelete() {
@@ -160,7 +157,7 @@
     deleteSlot(target.name)
     confirmDelete = ''
     pickedName = ''
-    saidGood = `"${target.name}" staat niet meer op dit apparaat.`
+    saidGood = tf('ehub.slots.deleted', { name: target.name })
   }
 </script>
 
@@ -174,18 +171,18 @@
          OnClick does there. Open state = bold + underline + aria-expanded, never hue alone. -->
     <div class="eh__slot-tabs">
       <button type="button" class="eh__slot-tab" data-testid="ehub-slot-tab-save"
-              aria-expanded={slotTab === 'save'} onclick={() => openTab('save')}>Bewaar een scenario</button>
+              aria-expanded={slotTab === 'save'} onclick={() => openTab('save')}>{t('ehub.slots.tabSave')}</button>
       <button type="button" class="eh__slot-tab" data-testid="ehub-slot-tab-load"
-              aria-expanded={slotTab === 'load'} onclick={() => openTab('load')}>Laad een scenario in</button>
+              aria-expanded={slotTab === 'load'} onclick={() => openTab('load')}>{t('ehub.slots.tabLoad')}</button>
     </div>
 
     {#if slotTab === 'save'}
       <!-- gr_saveScenario: eb_scenarioName + image_saveScenario. Instruction text verbatim. -->
       <div class="eh__slot-body">
-        <label class="eh__hint" for={`ehub-slot-name-${where}`}>Geef je scenario een naam en klik rechts op het icoontje</label>
+        <label class="eh__hint" for={`ehub-slot-name-${where}`}>{t('ehub.slots.nameHint')}</label>
         <div class="eh__field">
           <input id={`ehub-slot-name-${where}`} class="eh__input" type="text" data-testid="ehub-slot-name"
-                 maxlength={SCENARIO_SLOT_NAME_MAX} placeholder="bijvoorbeeld: veel wind, weinig zon"
+                 maxlength={SCENARIO_SLOT_NAME_MAX} placeholder={t('ehub.slots.namePlaceholder')}
                  bind:value={nameField} />
           <button type="button" class="eh__icon-btn" data-testid="ehub-slot-save"
                   disabled={!slotState.connected} onclick={doSave}>
@@ -193,12 +190,12 @@
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 4h11l3 3v13H5z"/><path d="M9 4v5h6V4"/><path d="M9 20v-5h6v5"/>
             </svg>
-            {willOverwrite ? 'Overschrijf' : 'Bewaar'}
+            {t(willOverwrite ? 'ehub.slots.overwrite' : 'ehub.slots.save')}
           </button>
         </div>
         {#if willOverwrite}
           <p class="eh__hint" data-testid="ehub-slot-overwrite">
-            Er staat al een scenario met deze naam op dit apparaat; bewaren zet dat over.
+            {t('ehub.slots.overwriteNote')}
           </p>
         {/if}
       </div>
@@ -208,13 +205,13 @@
       <!-- gr_scenarioLoad: combobox_selectScenario + image_loadScenario. Both the instruction and the
            empty-list item are the original's own words. -->
       <div class="eh__slot-body">
-        <label class="eh__hint" for={`ehub-slot-pick-${where}`}>Selecteer een scenario in de keuzelijst en klik op het icoontje</label>
+        <label class="eh__hint" for={`ehub-slot-pick-${where}`}>{t('ehub.slots.pickHint')}</label>
         <div class="eh__field">
           <select id={`ehub-slot-pick-${where}`} class="eh__select" data-testid="ehub-slot-pick"
                   disabled={slotCount === 0} value={pickedSlot?.name ?? ''}
                   onchange={(e) => { pickedName = e.currentTarget.value; confirmDelete = '' }}>
             {#if slotCount === 0}
-              <option value="">Geen Saves Beschikbaar</option>
+              <option value="">{t('ehub.slots.none')}</option>
             {:else}
               {#each slotState.slots as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
             {/if}
@@ -225,48 +222,42 @@
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 4v11M7 11l5 5 5-5"/><path d="M5 17.5V20h14v-2.5"/>
             </svg>
-            Laad
+            {t('ehub.slots.load')}
           </button>
         </div>
         {#if pickedSlot}
           <p class="eh__slot-meta" data-testid="ehub-slot-meta">
-            {slotWhen(pickedSlot)} · {schuiven(slotSize(pickedSlot))} · bewaard toen het scenario
-            "{pickedSlot.scenario ?? 'onbekend'}" aanstond
+            {tf('ehub.slots.meta', { when: slotWhen(pickedSlot), sliders: schuiven(slotSize(pickedSlot)), scenario: pickedSlot.scenario ?? t('ehub.slots.unknownScenario') })}
           </p>
           <button type="button" class="eh__btn eh__btn--danger eh__btn--wide" data-testid="ehub-slot-delete"
                   onclick={doDelete}>
-            {confirmDelete === pickedSlot.name ? 'Zeker? Klik nog één keer om te verwijderen' : 'Verwijder van dit apparaat'}
+            {t(confirmDelete === pickedSlot.name ? 'ehub.slots.confirmDelete' : 'ehub.slots.delete')}
           </button>
         {:else}
-          <p class="eh__hint" data-testid="ehub-slot-empty">Er zijn nog geen scenario's opgeslagen.</p>
+          <p class="eh__hint" data-testid="ehub-slot-empty">{t('ehub.slots.empty')}</p>
         {/if}
       </div>
     {/if}
 
     {#if saidGood}
-      <p class="eh__said" data-testid="ehub-slot-said"><b>Gelukt:</b> {saidGood}</p>
+      <p class="eh__said" data-testid="ehub-slot-said"><b>{t('ehub.slots.ok')}</b> {saidGood}</p>
     {/if}
     {#if slotState.error}
       <p class="eh__said eh__said--bad" role="alert" data-testid="ehub-slot-error">
-        <b>Niet gelukt:</b> {slotState.error}
+        <b>{t('ehub.slots.failed')}</b> {slotState.error}
       </p>
     {/if}
     {#if !slotState.connected}
       <p class="eh__note" data-testid="ehub-slots-disconnected">
-        De schuiven staan nog niet op het scherm, dus er is nu niets om te bewaren of in te laden.
+        {t('ehub.slots.disconnected')}
       </p>
     {/if}
 
     <p class="eh__note" data-testid="ehub-slots-honesty">
-      Deze scenario's staan alleen in deze browser, op dit apparaat: ze gaan niet naar de rekenmachine, ze
-      staan niet op een andere computer en ze zijn weg als je de browsergegevens wist. Een scenario bewaart de
-      schuiven en de naam van het scenario dat aanstond — niet de leden van de hub, niet de contracten en niet
-      de stand van de simulatie.
+      {t('ehub.slots.honesty')}
     </p>
     <p class="eh__note" data-testid="ehub-slots-original">
-      In het origineel loopt dit via AnyLogic-gebruikersbestanden (f_saveScenario /
-      f_initializeUserSavedScenarios) en haalt "laden" een heel bewaard model terug; die laag is niet geport.
-      Wat hier staat is dus iets kleiners: het zet alleen de schuiven terug.
+      {t('ehub.slots.original')}
     </p>
   </div>
 {/snippet}
@@ -346,8 +337,8 @@
       <span class="eh__big-text">
         <b>{t(loadScenario.labelKey)}</b>
         <small>{t(loadScenario.subLabelKey!)} — {slotCount === 0
-          ? 'nog niets op dit apparaat'
-          : `${slotCount} op dit apparaat`}</small>
+          ? t('ehub.slots.noneOnDevice')
+          : tf('ehub.slots.countOnDevice', { n: slotCount })}</small>
       </span>
       <span class="eh__big-caret" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -461,10 +452,10 @@
           <circle cx="8.75" cy="13.9" r="3.2"/><circle cx="15.25" cy="13.9" r="3.2"/>
         </svg>
       </span>
-      Leidingen
+      {t('ehub.pipes')}
     </button>
     {#if !onviewpipes}
-      <span class="eh__hint">staat nu in het Lagen-menu linksonder</span>
+      <span class="eh__hint">{t('ehub.pipesNote')}</span>
     {/if}
   </div>
 
@@ -484,8 +475,7 @@
                It is still listed, because the ORIGINAL's control — restoring a whole saved model from AnyLogic
                user files — is still not ported. So the row says what the button does do instead. -->
           {#if c.id === 'gr_scenarioLoadingButton'}
-            <span class="eh__blocked-extra" data-testid="ehub-blocked-extra">Wat de knop hier nu wél doet: de
-              schuiven bewaren en terugzetten in deze browser, op dit apparaat.</span>
+            <span class="eh__blocked-extra" data-testid="ehub-blocked-extra">{t('ehub.blockedExtra')}</span>
           {/if}
         </p>
       {/each}

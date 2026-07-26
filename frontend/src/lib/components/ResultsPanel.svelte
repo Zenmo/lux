@@ -22,14 +22,14 @@
   import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../capexAssets'
   import { CHART_INFO } from '../chartInfo.js'
   import { rovingTabs } from '../tablist.js'
-  import { t } from '../i18n/labels'
+  import { t, tf, modeName, type LabelKey } from '../i18n/labels'
   import { yearBalanceOption, weekOption, weekSeriesOption, sankeyOption, netLoadOption,
     carrierTotalsOption, carrierTotals,
     batterySocOption, batteryWeekLoadOption, batteryCapacityText,
-    co2MonthlyOption, co2PieOption, co2TotalKg, EC_NAME, ASSET_NAME,
+    co2MonthlyOption, co2PieOption, co2TotalKg, ecName, assetName,
     energyCostsOption, energyCostsTotals, capexOpexKpis, connectionCostsOption, totalCostsOption,
     monthlyBalanceOption, monthlyBalanceBuckets, assetFlowsOption, hasAssetFlows,
-    gtoOption, gelijktijdigheidOption, gtoSaving,
+    gtoOption, gelijktijdigheidOption, gtoSaving, monthsFull,
     // R1 — de periode-splitsingen van TOTALEN en de dag-resolutie van PROFIELEN
     electricityPeriodBuckets, periodSplitOption,
     dayOption, daySeriesOption, dayBalanceOption, peakWeekDayStartIndex,
@@ -109,10 +109,10 @@
   const H = { main: 380, split: 236, sub: 200 } as const
   // ChartBalans jaar/maand-subview (het origineel toggelt gr_year <-> gr_monthlyTotals; f_setMonthlyCharts
   // aggregeert dezelfde jaar-balansreeks naar 12 maandbuckets). Maand alleen zinvol bij een volledige jaarrun.
-  const BALANS_MODES = [
-    { id: 'jaar', label: 'Jaar' },
-    { id: 'maand', label: 'Maand' },
-  ] as const
+  const BALANS_MODES = $derived([
+    { id: 'jaar', label: t('results.balans.mode.year') },
+    { id: 'maand', label: t('results.balans.mode.month') },
+  ] as const)
   let balansMode = $state<'jaar' | 'maand'>('jaar')
   // ============================================================================================================
   // Z2 — the ORIGINAL's radio chains, in the original's place: a control card between the sub-pill row and the
@@ -130,12 +130,12 @@
   // --- Energie > Profielen ---------------------------------------------------------------------------------
   // Periode. "Hoogste afname" = the winter peak week, "Laagste afname" = the summer week — the two slices the
   // payload carries. "Live simulatie" is the original's stepping clock, which this frontend has no analogue for.
-  const PROF_PERIODS: readonly RadioOpt[] = [
-    { id: 'live', label: 'Live simulatie', built: false, gap: 'De meelopende simulatieklok van het origineel; deze app rekent een heel jaar in één keer door.' },
-    { id: 'hoogste', label: 'Hoogste afname', built: true },
-    { id: 'laagste', label: 'Laagste afname', built: true },
-    { id: 'jaar', label: 'Jaar overzicht', built: true },
-  ]
+  const PROF_PERIODS = $derived<readonly RadioOpt[]>([
+    { id: 'live', label: t('results.prof.period.live'), built: false, gap: t('results.prof.period.live.gap') },
+    { id: 'hoogste', label: t('results.prof.period.highest'), built: true },
+    { id: 'laagste', label: t('results.prof.period.lowest'), built: true },
+    { id: 'jaar', label: t('common.yearOverview'), built: true },
+  ])
   let profPeriod = $state('jaar')
   // Energiedrager. The week slices are electricity only; "Netto balans" is the year balance we already draw.
   // R1 DATA CHECK, measured on GET /results (beide datasets): alleen ELEKTRICITEIT heeft een tijdreeks in de
@@ -143,27 +143,24 @@
   // (sankey), maandbedragen (costs) en maand-kilo's CO2 (co2), en NIETS per kwartier of per week. Er is voor die
   // dragers dus niets te stapelen; "Alle energiedragers" blijft daarom een option-B-vlak in plaats van een
   // verzonnen verdeling. Het origineel toont hier per drager een gestapeld vlak (chrome_UEpn2RBwXJ.png).
-  const PROF_CARRIERS: readonly RadioOpt[] = [
-    { id: 'elek', label: 'Alleen elektriciteit', built: true },
-    { id: 'alle', label: 'Alle energiedragers', built: false,
-      gap: 'Consumptie en productie per drager als gestapeld vlak (gas, diesel & benzine, warmte), zoals het '
-        + 'origineel. Gemeten in de payload: alleen elektriciteit heeft een tijdreeks (35.040 kwartieren); de '
-        + 'andere dragers hebben alleen jaartotalen en maandwaarden — er is niets per kwartier om te stapelen.' },
-    { id: 'netto', label: 'Netto balans', built: true },
-  ]
+  const PROF_CARRIERS = $derived<readonly RadioOpt[]>([
+    { id: 'elek', label: t('common.electricityOnly'), built: true },
+    { id: 'alle', label: t('common.allCarriers'), built: false, gap: t('results.prof.carrier.allGap') },
+    { id: 'netto', label: t('results.prof.carrier.net'), built: true },
+  ])
   let profCarrier = $state('elek')
   // Resolutie. Week = de 672-kwartier-slice zoals hij is; Dag = één van de 7 dagen eruit. Dat laatste is zuivere
   // herindexering (672 = 7 x 96), dus dezelfde kwartierwaarden — geen interpolatie, geen aggregatie.
-  const PROF_RES: readonly RadioOpt[] = [
-    { id: 'week', label: 'Week', built: true },
-    { id: 'dag', label: 'Dag', built: true },
-  ]
+  const PROF_RES = $derived<readonly RadioOpt[]>([
+    { id: 'week', label: t('common.week'), built: true },
+    { id: 'dag', label: t('common.day'), built: true },
+  ])
   let profRes = $state('week')
   // Welke dag van de 7 de dag-resolutie toont. Geteld vanaf het begin van de weekslice; de payload noemt de
   // kalenderdatum van die slice niet, dus staat er "Dag 1..7" en geen weekdagnaam.
-  const PROF_DAYS: readonly RadioOpt[] = Array.from({ length: 7 }, (_, i) => ({
-    id: String(i), label: `Dag ${i + 1}`, built: true,
-  }))
+  const PROF_DAYS = $derived<readonly RadioOpt[]>(Array.from({ length: 7 }, (_, i) => ({
+    id: String(i), label: tf('results.prof.day', { n: i + 1 }), built: true,
+  })))
   let profDay = $state(0)
   const profGap = $derived<RadioOpt | null>(
     (PROF_PERIODS.find((o) => o.id === profPeriod && o.built === false))
@@ -181,26 +178,26 @@
     peakWeekDayStartIndex(data.yearBalance_kW, timeStep, 'feedin', profDay))
   /** Het uur-van-het-jaar waar een dagslice begint, zodat het bijschrift controleerbaar is. */
   const dayHourLabel = (idx: number | null): string =>
-    idx == null ? '' : `uur ${Math.round(idx * timeStep).toLocaleString('nl-NL')} van het jaar`
+    idx == null ? '' : tf('results.prof.hourOfYear', { h: Math.round(idx * timeStep).toLocaleString('nl-NL') })
 
   // --- Energie > Totalen -----------------------------------------------------------------------------------
-  const TOT_CARRIERS: ReadonlyArray<RadioOpt & { id: TotalsCarrier }> = [
-    { id: 'ELECTRICITY', label: 'Elektriciteit', built: true },
-    { id: 'HEAT', label: 'Warmte', built: true },
-    { id: 'ALL', label: 'Alle energiedragers', built: true },
-  ]
+  const TOT_CARRIERS = $derived<ReadonlyArray<RadioOpt & { id: TotalsCarrier }>>([
+    { id: 'ELECTRICITY', label: t('carrier.electricity'), built: true },
+    { id: 'HEAT', label: t('carrier.heat'), built: true },
+    { id: 'ALL', label: t('common.allCarriers'), built: true },
+  ])
   let totCarrier = $state<TotalsCarrier>('ALL')
   // R1 — de drie periode-splitsingen zijn nu LIVE, maar alleen voor elektriciteit. Ze worden client-side uit
   // `yearBalance_kW` gesneden; dat dat mag is gemeten en niet aangenomen: de positieve kwartieren integreren tot
   // exact sankey.importElectricity_MWh en de negatieve tot exact sankey.exportElectricity_MWh (relatieve fout 0),
   // en de periodegrenzen zelf zijn teruggemeten uit de duurkrommes van de engine (maxAbsDiff 0,000e+0 op beide
   // datasets). De volledige meting staat in de kop van het R1-blok in lib/charts.ts.
-  const TOT_PERIODS: readonly RadioOpt[] = [
-    { id: 'jaar', label: 'Jaar overzicht', built: true },
-    { id: 'zomerwinter', label: 'Zomer / Winter week', built: true },
-    { id: 'dagnacht', label: 'Dag / Nacht', built: true },
-    { id: 'weekweekend', label: 'Week / Weekend', built: true },
-  ]
+  const TOT_PERIODS = $derived<readonly RadioOpt[]>([
+    { id: 'jaar', label: t('common.yearOverview'), built: true },
+    { id: 'zomerwinter', label: t('results.tot.period.summerWinter'), built: true },
+    { id: 'dagnacht', label: t('results.tot.period.dayNight'), built: true },
+    { id: 'weekweekend', label: t('results.tot.period.weekWeekend'), built: true },
+  ])
   let totPeriod = $state('jaar')
   const totBuckets = $derived<PeriodBucket[]>(
     totPeriod === 'jaar' ? [] : electricityPeriodBuckets(data.yearBalance_kW, timeStep, totPeriod as TotalsPeriod))
@@ -210,18 +207,11 @@
     const opt = TOT_PERIODS.find((o) => o.id === totPeriod)
     if (!opt || totPeriod === 'jaar') return null
     if (totCarrier !== 'ELECTRICITY') {
-      return { id: opt.id, label: opt.label, built: false,
-        gap: 'Deze splitsing bestaat alleen voor elektriciteit. Gemeten in de payload: alleen elektriciteit heeft '
-          + 'een tijdreeks (35.040 kwartieren, die exact optelt tot de import- en exportgetallen van de '
-          + 'Jaar-weergave); gas, diesel & benzine, warmte en waterstof hebben alleen jaartotalen. Zonder '
-          + 'tijdreeks is er geen eerlijke manier om hun jaartotaal over de periodes te verdelen. '
-          + 'Kies "Elektriciteit" om de splitsing te zien.' }
+      return { id: opt.id, label: opt.label, built: false, gap: t('results.tot.gap.carrier') }
     }
     if (totBuckets.length === 0) {
       return { id: opt.id, label: opt.label, built: false,
-        gap: 'Deze splitsing vraagt een volledig doorgerekend jaar met hele dagen (35.040 kwartieren). De huidige '
-          + `reeks heeft ${(data.yearBalance_kW?.length ?? 0).toLocaleString('nl-NL')} kwartieren, en daarop zijn `
-          + 'de dag/nacht- en weekend-grenzen niet teruggemeten — dus wordt er niets getoond.' }
+        gap: tf('results.tot.gap.partialYear', { n: (data.yearBalance_kW?.length ?? 0).toLocaleString('nl-NL') }) }
     }
     return null
   })
@@ -244,13 +234,13 @@
   // Netbelasting sub-plot toggle. The original's row is Jaar overzicht / Per seizoen / Heatmap; dag-nacht and
   // week-weekend are kept because this frontend HAS those curves (the original files them under Totalen), and
   // Heatmap is added at the end as the option-B slot — `grep -i heatmap frontend/src` finds nothing else.
-  const NET_VIEW_OPTS: readonly RadioOpt[] = [
-    { id: 'jaar', label: 'Jaar overzicht', built: true },
-    { id: 'seizoen', label: 'Per seizoen', built: true },
-    { id: 'dagnacht', label: 'Dag / nacht', built: true },
-    { id: 'week', label: 'Week / weekend', built: true },
+  const NET_VIEW_OPTS = $derived<readonly RadioOpt[]>([
+    { id: 'jaar', label: t('common.yearOverview'), built: true },
+    { id: 'seizoen', label: t('results.net.view.season'), built: true },
+    { id: 'dagnacht', label: t('results.net.view.dayNight'), built: true },
+    { id: 'week', label: t('results.net.view.weekWeekend'), built: true },
     { id: 'heatmap', label: 'Heatmap', built: true },
-  ]
+  ])
   let netView = $state<NetLoadMode | 'heatmap'>('jaar')
   // The builder only knows the four real modes; heatmap never reaches it (guarded in the markup as well).
   const netMode = $derived<NetLoadMode>(netView === 'heatmap' ? 'jaar' : netView)
@@ -258,7 +248,7 @@
   // chrome_qmJXWmlNVE.png "Netcapaciteit", chrome_VgpVcDE14k.png "5 kW huis"). The labels come out of
   // netloadHeatmap.ts, so this row and the plate can never disagree about what a pill is called; the default
   // is MAX, which is the source's own start value (Variables.xml r.84).
-  const HEAT_SCALE_OPTS: readonly RadioOpt[] = HEAT_SCALES.map((h) => ({ id: h.id, label: h.label, built: true }))
+  const HEAT_SCALE_OPTS = $derived<readonly RadioOpt[]>(HEAT_SCALES.map((h) => ({ id: h.id, label: t(h.labelKey), built: true })))
   let heatScale = $state<HeatScaleId>('max')
 
   // The CAPEX & OPEX asset-configuration dialog of the original (chrome_T5NZ95YIuS.png): 15 checkboxes behind
@@ -270,11 +260,11 @@
   let capexIncluded = $state<string[]>(defaultIncludedAssets())
   // ChartBatteries-periodekeuze (radio_period case 3/1/2; "live" bestaat headless niet). Cycli-KPI volgt de
   // periode zoals f_addBatteryKPIs_total/_Week; de levensduur is periode-onafhankelijk (jaar-rainflow, r.374).
-  const BAT_MODES: ReadonlyArray<{ id: BatteryMode; label: string }> = [
-    { id: 'jaar', label: 'Jaar' },
-    { id: 'winter', label: 'Winterweek' },
-    { id: 'zomer', label: 'Zomerweek' },
-  ]
+  const BAT_MODES = $derived<ReadonlyArray<{ id: BatteryMode; label: string }>>([
+    { id: 'jaar', label: t('common.year') },
+    { id: 'winter', label: t('results.bat.mode.winterWeek') },
+    { id: 'zomer', label: t('results.bat.mode.summerWeek') },
+  ])
   let batMode = $state<BatteryMode>('jaar')
   // ChartCO2-selectie: drager of 'Totaal' (cb_energyCarrierSelection; startwaarde v_selectedEnergyCarrier =
   // "ELECTRICITY") + de subgrafiek-keuze Monthly/Pie (v_selectedSupportChart, alleen relevant bij Totaal).
@@ -377,10 +367,10 @@
   // CSV of the currently filtered+sorted rows (RFC-4180, UTF-8 BOM so Excel reads it; full column set).
   function exportGcCsv(): void {
     const cols: ReadonlyArray<[string, string]> = [
-      ['id', 'Aansluiting'], ['scope', 'Type'],
-      ['produced_MWh', 'Productie (MWh)'], ['consumed_MWh', 'Verbruik (MWh)'],
-      ['import_MWh', 'Import (MWh)'], ['export_MWh', 'Export (MWh)'],
-      ['peakFeedin_kW', 'Piek teruglevering (kW)'], ['peakDelivery_kW', 'Piek afname (kW)'],
+      ['id', t('common.connection')], ['scope', t('results.gc.col.type')],
+      ['produced_MWh', t('results.gc.col.productionMWh')], ['consumed_MWh', t('results.gc.col.consumptionMWh')],
+      ['import_MWh', t('results.gc.col.importMWh')], ['export_MWh', t('results.gc.col.exportMWh')],
+      ['peakFeedin_kW', t('results.gc.col.peakFeedinKW')], ['peakDelivery_kW', t('results.gc.col.peakDeliveryKW')],
     ]
     const esc = (v: unknown): string => {
       if (v == null) return ''
@@ -434,11 +424,11 @@
     downloadBlobCsv(header + '\r\n' + lines.join('\r\n'), `lux-kwartierwaarden-balans-${scenarioStem}.csv`)
   }
   // Maandtotalen-export (de geaggregeerde maandweergave als CSV): teruglevering + afname per maand in MWh.
-  const MONTH_NAMES = ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December']
+  // The 12 full month names come from the string table (A-16 sweep), so the CSV header follows the UI language.
   function exportMonthlyBalansCsv(): void {
     const b = monthlyBalanceBuckets(data.yearBalance_kW, data.timeParameters?.timeStep_h ?? 0.25)
     const header = 'maand,teruglevering_MWh,afname_MWh'
-    const lines = MONTH_NAMES.map((m, i) => `${m},${csvNum(b.export_MWh[i], 3)},${csvNum(b.import_MWh[i], 3)}`)
+    const lines = monthsFull().map((m, i) => `${m},${csvNum(b.export_MWh[i], 3)},${csvNum(b.import_MWh[i], 3)}`)
     downloadBlobCsv(header + '\r\n' + lines.join('\r\n'), `lux-maandbalans-${scenarioStem}.csv`)
   }
   const isFullYear = $derived((data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760)
@@ -467,7 +457,7 @@
         value: o.id,
         label: o.label,
         notBuilt: o.built === false,
-        title: o.built === false ? `Nog niet gebouwd - ${o.gap ?? o.label}` : o.label,
+        title: o.built === false ? tf('results.radio.notBuiltTitle', { what: o.gap ?? o.label }) : o.label,
       }))} />
   </div>
 {/snippet}
@@ -513,15 +503,15 @@
   {#if busy}
     <div class="cta cta--busy" role="status" aria-live="polite">
       <span class="cta__spinner" aria-hidden="true"></span>
-      <span>Jaar wordt gesimuleerd - {t('results.header.recomputing')}</span>
+      <span>{tf('results.banner.simulating', { status: t('results.header.recomputing') })}</span>
     </div>
   {:else if !isFullYear}
     <div class="cta">
       <span class="cta__mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 4 4-4 4"/></svg>
       </span>
-      <span>Klik hier om een jaar door te rekenen en meer resultaten te bekijken.
-        <span class="cta__note">Kies links een scenario; de engine rekent het jaar door en vult daarna alle tabbladen.</span>
+      <span>{t('results.banner.clickToRun')}
+        <span class="cta__note">{t('results.banner.clickToRunNote')}</span>
       </span>
     </div>
   {/if}
@@ -543,7 +533,7 @@
         value={slot}
         onselect={(v) => (slot = v as number)}
         options={slots.slice(0, MAX_CHART_SLOTS).map((c, i) => ({
-          value: i, label: t(c.labelKey), title: c.title,
+          value: i, label: t(c.labelKey), title: t(c.titleKey),
         }))} />
     </div>
 
@@ -566,7 +556,7 @@
           options={overflow.map((c, j) => ({
             value: MAX_CHART_SLOTS + j,
             label: `${t(c.labelKey)}${c.available ? '' : ' \u25CB'}`,
-            title: c.available ? c.title : `${c.title} - ${t('results.blocked.title')}`,
+            title: c.available ? t(c.titleKey) : `${t(c.titleKey)} - ${t('results.blocked.title')}`,
           }))} />
       </div>
     {/if}
@@ -577,23 +567,23 @@
          faithful rather than a hole. -->
     <div class="radioarea">
       {#if chart?.id === 'profielen'}
-        {@render radioRow('Periode', PROF_PERIODS, profPeriod, (id) => (profPeriod = id))}
-        {@render radioRow('Energiedrager', PROF_CARRIERS, profCarrier, (id) => (profCarrier = id))}
-        {@render radioRow('Resolutie', PROF_RES, profRes, (id) => (profRes = id))}
+        {@render radioRow(t('results.prof.group.period'), PROF_PERIODS, profPeriod, (id) => (profPeriod = id))}
+        {@render radioRow(t('results.prof.group.carrier'), PROF_CARRIERS, profCarrier, (id) => (profCarrier = id))}
+        {@render radioRow(t('results.prof.group.resolution'), PROF_RES, profRes, (id) => (profRes = id))}
         {#if profRes === 'dag'}
           <!-- R1: welke van de 7 dagen. Alleen zichtbaar bij Dag, want bij Week doet hij niets. -->
-          {@render radioRow('Welke dag', PROF_DAYS, String(profDay), (id) => (profDay = Number(id)))}
+          {@render radioRow(t('results.prof.group.whichDay'), PROF_DAYS, String(profDay), (id) => (profDay = Number(id)))}
         {/if}
       {:else if chart?.id === 'aansluitingen'}
-        {@render radioRow('Energiedrager', TOT_CARRIERS, totCarrier, (id) => (totCarrier = id as TotalsCarrier))}
-        {@render radioRow('Periode', TOT_PERIODS, totPeriod, (id) => (totPeriod = id))}
+        {@render radioRow(t('results.prof.group.carrier'), TOT_CARRIERS, totCarrier, (id) => (totCarrier = id as TotalsCarrier))}
+        {@render radioRow(t('results.prof.group.period'), TOT_PERIODS, totPeriod, (id) => (totPeriod = id))}
         <div class="radioarea__actions">
           <!-- The original puts Export at the right of the radio block; this is the connections CSV button
                that used to sit inside the table card. -->
           <button
             type="button"
             onclick={exportGcCsv}
-            title="Download de (gefilterde) tabel als CSV"
+            title={t('results.export.tableCsv')}
             class="lux-btn lux-btn--sm lux-btn--primary inline-flex items-center gap-1.5">
             <!-- B1: the ORIGINAL's export mark, traced off chrome_qj2sOwbncI.png / chrome_p2nu40RPj7.png — a folder
                  with a raised tab at the top-left, a down arrow with a SOLID head inside it, landing in a shallow
@@ -603,12 +593,12 @@
           </button>
         </div>
       {:else if chart?.id === 'netbelasting'}
-        {@render radioRow('Weergave', NET_VIEW_OPTS, netView, (id) => (netView = id as NetLoadMode | 'heatmap'))}
+        {@render radioRow(t('common.view'), NET_VIEW_OPTS, netView, (id) => (netView = id as NetLoadMode | 'heatmap'))}
         {#if netView === 'heatmap'}
-          {@render radioRow('Schaal', HEAT_SCALE_OPTS, heatScale, (id) => (heatScale = id as HeatScaleId))}
+          {@render radioRow(t('common.scale'), HEAT_SCALE_OPTS, heatScale, (id) => (heatScale = id as HeatScaleId))}
         {/if}
       {:else}
-        <p class="radioarea__empty">Geen extra keuzes voor deze weergave.</p>
+        <p class="radioarea__empty">{t('results.radioarea.empty')}</p>
       {/if}
     </div>
   </div>
@@ -624,8 +614,8 @@
   {#if chart}
     {@const ci = CHART_INFO[chart.id]}
     <div class="charthead">
-      <h2 class="charthead__title">{chart.title}</h2>
-      {#if ci}<InfoPopover title={chart.title} info={ci} />{/if}
+      <h2 class="charthead__title">{t(chart.titleKey)}</h2>
+      {#if ci}<InfoPopover title={t(chart.titleKey)} info={ci} />{/if}
     </div>
   {/if}
   <!-- Smaakronde 1: de twee grijze tussenregels onder de titel ("Je bekijkt nu naar resultaten van: …" en
@@ -642,7 +632,7 @@
       data-testid="kpi-toggle"
       onclick={() => (kpiOpen = !kpiOpen)}>
       <svg class="kpitoggle__chev" class:kpitoggle__chev--open={kpiOpen} viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-      {kpiOpen ? 'Kerngetallen verbergen' : 'Kerngetallen tonen'}
+      {kpiOpen ? t('results.kpi.hide') : t('results.kpi.show')}
     </button>
   </div>
   {#if kpiOpen}
@@ -674,10 +664,10 @@
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p class="text-xs text-faint">
               {#if balansMode === 'jaar'}
-                Per kwartier (35.040 stappen). <span class="dv-key dv-key--batt">Onder nul = teruglevering</span> ·
-                <span class="dv-key dv-key--cap">boven nul = afname</span>.
+                {t('results.balans.perQuarter')} <span class="dv-key dv-key--batt">{t('results.key.belowZero')}</span> ·
+                <span class="dv-key dv-key--cap">{t('results.key.aboveZero')}</span>.
               {:else}
-                Per maand (MWh): <span class="dv-key dv-key--batt dv-key--h1">teruglevering</span> vs. <span class="dv-key dv-key--cap dv-key--h2">afname</span>.
+                {t('results.balans.perMonth')} <span class="dv-key dv-key--batt dv-key--h1">{t('results.key.feedin')}</span> {t('results.key.vs')} <span class="dv-key dv-key--cap dv-key--h2">{t('results.key.offtake')}</span>.
               {/if}
             </p>
             <div class="flex items-center gap-2">
@@ -685,7 +675,7 @@
                 <!-- ChartBalans jaar/maand-subview (gr_year <-> gr_monthlyTotals) -->
                 <SegmentedControl
                   size="sm"
-                  ariaLabel="Balans-periode"
+                  ariaLabel={t('results.balans.periodGroup')}
                   controls="balans-panel"
                   idPrefix="balans-tab-"
                   value={balansMode}
@@ -696,7 +686,7 @@
               <button
                 type="button"
                 onclick={() => (balansMode === 'jaar' ? exportQuarterHourCsv() : exportMonthlyBalansCsv())}
-                title={balansMode === 'jaar' ? 'Download de 35.040 kwartierwaarden als CSV' : 'Download de maandtotalen als CSV'}
+                title={balansMode === 'jaar' ? t('results.export.quarterCsv') : t('results.export.monthCsv')}
                 class="lux-btn lux-btn--sm lux-btn--ghost inline-flex items-center gap-1.5">
                 <!-- B1: the ORIGINAL's export mark, traced off chrome_qj2sOwbncI.png / chrome_p2nu40RPj7.png — a folder
                  with a raised tab at the top-left, a down arrow with a SOLID head inside it, landing in a shallow
@@ -708,9 +698,9 @@
           </div>
           <div id="balans-panel" role="tabpanel" aria-labelledby={`balans-tab-${balansMode}`} tabindex="0">
             {#if balansMode === 'jaar'}
-              <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={H.main} label="jaarbalans" />
+              <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={H.main} label={t('chart.name.yearBalance')} />
             {:else}
-              <ChartPanel build={() => monthlyBalanceOption(data.yearBalance_kW, data.timeParameters?.timeStep_h ?? 0.25)} height={H.main} label="maandbalans" />
+              <ChartPanel build={() => monthlyBalanceOption(data.yearBalance_kW, data.timeParameters?.timeStep_h ?? 0.25)} height={H.main} label={t('chart.name.monthBalance')} />
             {/if}
           </div>
         {:else if chart.id === 'profielen'}
@@ -720,7 +710,7 @@
                week — the two slices the payload carries. Anything the chain can ask for that the payload
                cannot serve lands on the option-B panel, in exactly that spot of the chain. -->
           {#if profGap}
-            <NotBuiltYet block name={`de weergave "${profGap.label}"`} note={profGap.gap ?? ''} />
+            <NotBuiltYet block name={tf('results.prof.viewName', { label: profGap.label })} note={profGap.gap ?? ''} />
           {:else if profCarrier === 'netto'}
             <!-- R1: bij resolutie Dag wordt dezelfde nettoreeks tot één dag gesneden. De dag komt uit de
                  piekweek die bij de gekozen periode hoort, en het bijschrift noemt het uur-van-het-jaar waar
@@ -729,93 +719,93 @@
               {#if profPeriod === 'jaar'}
                 <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
                   <div>
-                    <p class="mb-1 text-xs text-faint">Zomerweek, dag {profDay + 1} — netto balans per kwartier
+                    <p class="mb-1 text-xs text-faint">{tf('results.prof.summerDay', { n: profDay + 1 })}
                       <span class="text-faint">({dayHourLabel(dayStartZomer)})</span>.</p>
                     <ChartPanel build={() => dayBalanceOption(data.yearBalance_kW, timeStep, dayStartZomer ?? 0)}
-                      height={H.split} label={`netto dag zomer ${profDay + 1}`} />
+                      height={H.split} label={`${t('results.prof.carrier.net')} ${t('common.summerWeek')} ${t('common.day')} ${profDay + 1}`} />
                   </div>
                   <div>
-                    <p class="mb-1 text-xs text-faint">Winterweek, dag {profDay + 1} — netto balans per kwartier
+                    <p class="mb-1 text-xs text-faint">{tf('results.prof.winterDay', { n: profDay + 1 })}
                       <span class="text-faint">({dayHourLabel(dayStartWinter)})</span>.</p>
                     <ChartPanel build={() => dayBalanceOption(data.yearBalance_kW, timeStep, dayStartWinter ?? 0)}
-                      height={H.split} label={`netto dag winter ${profDay + 1}`} />
+                      height={H.split} label={`${t('results.prof.carrier.net')} ${t('common.winterWeek')} ${t('common.day')} ${profDay + 1}`} />
                   </div>
                 </div>
                 <p class="mt-2 text-xs text-faint">
-                  <span class="dv-key dv-key--batt">Onder nul = teruglevering</span> ·
-                  <span class="dv-key dv-key--cap">boven nul = afname</span>.
+                  <span class="dv-key dv-key--batt">{t('results.key.belowZero')}</span> ·
+                  <span class="dv-key dv-key--cap">{t('results.key.aboveZero')}</span>.
                 </p>
               {:else}
                 {@const start = profPeriod === 'hoogste' ? dayStartWinter : dayStartZomer}
-                {@const wkName = profPeriod === 'hoogste' ? 'winterweek (hoogste afname)' : 'zomerweek (hoogste invoeding)'}
+                {@const wkName = t(profPeriod === 'hoogste' ? 'results.prof.weekWinter' : 'results.prof.weekSummerFeedin')}
                 <p class="mb-2 text-xs text-faint">
-                  Netto elektriciteitsbalans — {wkName}, dag {profDay + 1}, per kwartier
+                  {tf('results.prof.netDayCaption', { week: wkName, n: profDay + 1 })}
                   ({dayHourLabel(start)}).
-                  <span class="dv-key dv-key--batt">Onder nul = teruglevering</span> ·
-                  <span class="dv-key dv-key--cap">boven nul = afname</span>.
+                  <span class="dv-key dv-key--batt">{t('results.key.belowZero')}</span> ·
+                  <span class="dv-key dv-key--cap">{t('results.key.aboveZero')}</span>.
                 </p>
                 <ChartPanel build={() => dayBalanceOption(data.yearBalance_kW, timeStep, start ?? 0)}
-                  height={H.main} label={`netto dag ${profPeriod} ${profDay + 1}`} />
+                  height={H.main} label={`${t('results.prof.carrier.net')} ${t('common.day')} ${modeName(profPeriod)} ${profDay + 1}`} />
               {/if}
             {:else}
               <p class="mb-2 text-xs text-faint">
-                Netto elektriciteitsbalans over het jaar, per kwartier.
-                <span class="dv-key dv-key--batt">Onder nul = teruglevering</span> ·
-                <span class="dv-key dv-key--cap">boven nul = afname</span>.
+                {t('results.prof.netYearCaption')}
+                <span class="dv-key dv-key--batt">{t('results.key.belowZero')}</span> ·
+                <span class="dv-key dv-key--cap">{t('results.key.aboveZero')}</span>.
               </p>
-              <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={H.main} label="netto balans" />
+              <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={H.main} label={t('results.prof.carrier.net')} />
             {/if}
           {:else if profPeriod === 'jaar'}
             <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
               {#if profRes === 'dag'}
                 <!-- R1: dag {n} uit elk van de twee weekslices — dezelfde kwartierwaarden, 96 in plaats van 672. -->
                 <div>
-                  <p class="mb-1 text-xs text-faint">Zomerweek, dag {profDay + 1} — productie (—) vs. verbruik (- -).</p>
+                  <p class="mb-1 text-xs text-faint">{tf('results.prof.summerDayPC', { n: profDay + 1 })}</p>
                   <ChartPanel build={() => dayOption(data.summerWeek, profDay)} height={H.split}
-                    label={`zomer dag ${profDay + 1}`} />
+                    label={`${t('common.summerWeek')} ${t('common.day')} ${profDay + 1}`} />
                 </div>
                 <div>
-                  <p class="mb-1 text-xs text-faint">Winterweek, dag {profDay + 1} — productie (—) vs. verbruik (- -).</p>
+                  <p class="mb-1 text-xs text-faint">{tf('results.prof.winterDayPC', { n: profDay + 1 })}</p>
                   <ChartPanel build={() => dayOption(data.winterWeek, profDay)} height={H.split}
-                    label={`winter dag ${profDay + 1}`} />
+                    label={`${t('common.winterWeek')} ${t('common.day')} ${profDay + 1}`} />
                 </div>
               {:else}
                 <div>
-                  <p class="mb-1 text-xs text-faint">Zomerweek — productie (—) vs. verbruik (- -).</p>
-                  <ChartPanel build={() => weekOption(data.summerWeek)} height={H.split} label="zomer" />
+                  <p class="mb-1 text-xs text-faint">{t('results.prof.summerWeekPC')}</p>
+                  <ChartPanel build={() => weekOption(data.summerWeek)} height={H.split} label={t('common.summerWeek')} />
                 </div>
                 <div>
-                  <p class="mb-1 text-xs text-faint">Winterweek — productie (—) vs. verbruik (- -).</p>
-                  <ChartPanel build={() => weekOption(data.winterWeek)} height={H.split} label="winter" />
+                  <p class="mb-1 text-xs text-faint">{t('results.prof.winterWeekPC')}</p>
+                  <ChartPanel build={() => weekOption(data.winterWeek)} height={H.split} label={t('common.winterWeek')} />
                 </div>
               {/if}
             </div>
           {:else}
             {@const wk = profPeriod === 'hoogste' ? data.winterWeek : data.summerWeek}
-            {@const wkName = profPeriod === 'hoogste' ? 'winterweek (hoogste afname)' : 'zomerweek (laagste afname)'}
-            {@const dagName = `${wkName}, dag ${profDay + 1}`}
+            {@const wkName = t(profPeriod === 'hoogste' ? 'results.prof.weekWinter' : 'results.prof.weekSummerLowest')}
+            {@const dagName = tf('results.prof.dayName', { week: wkName, n: profDay + 1 })}
             <div class="flex flex-col gap-3" class:opacity-60={busy}>
               {#if profRes === 'dag'}
                 <!-- R1: Consumptie boven, Productie eronder — dezelfde stapeling als bij Week, maar over
                      de 96 kwartieren van één dag uit dezelfde slice. -->
                 <div>
-                  <p class="mb-1 text-xs text-faint">Consumptie — {dagName}, per kwartier (streeplijn).</p>
+                  <p class="mb-1 text-xs text-faint">{tf('results.prof.consumptionCaption', { what: dagName })}</p>
                   <ChartPanel build={() => daySeriesOption(wk, profDay, 'consumption')} height={H.split}
-                    label={`consumptie ${profPeriod} dag ${profDay + 1}`} />
+                    label={`${t('common.consumption')} ${modeName(profPeriod)} ${t('common.day')} ${profDay + 1}`} />
                 </div>
                 <div>
-                  <p class="mb-1 text-xs text-faint">Productie — {dagName}, per kwartier (doorgetrokken lijn).</p>
+                  <p class="mb-1 text-xs text-faint">{tf('results.prof.productionCaption', { what: dagName })}</p>
                   <ChartPanel build={() => daySeriesOption(wk, profDay, 'production')} height={H.split}
-                    label={`productie ${profPeriod} dag ${profDay + 1}`} />
+                    label={`${t('common.production')} ${modeName(profPeriod)} ${t('common.day')} ${profDay + 1}`} />
                 </div>
               {:else}
                 <div>
-                  <p class="mb-1 text-xs text-faint">Consumptie — {wkName}, per kwartier (streeplijn).</p>
-                  <ChartPanel build={() => weekSeriesOption(wk, 'consumption')} height={H.split} label={`consumptie ${profPeriod}`} />
+                  <p class="mb-1 text-xs text-faint">{tf('results.prof.consumptionCaption', { what: wkName })}</p>
+                  <ChartPanel build={() => weekSeriesOption(wk, 'consumption')} height={H.split} label={`${t('common.consumption')} ${modeName(profPeriod)}`} />
                 </div>
                 <div>
-                  <p class="mb-1 text-xs text-faint">Productie — {wkName}, per kwartier (doorgetrokken lijn).</p>
-                  <ChartPanel build={() => weekSeriesOption(wk, 'production')} height={H.split} label={`productie ${profPeriod}`} />
+                  <p class="mb-1 text-xs text-faint">{tf('results.prof.productionCaption', { what: wkName })}</p>
+                  <ChartPanel build={() => weekSeriesOption(wk, 'production')} height={H.split} label={`${t('common.production')} ${modeName(profPeriod)}`} />
                 </div>
               {/if}
             </div>
@@ -826,13 +816,13 @@
             <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 shrink-0"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
               <div>
-                <p class="text-sm text-text">Geen apparaat-uitsplitsing voor dit scenario.</p>
-                <p class="mt-1 text-xs text-muted">Er zijn geen actieve elektrische apparaatstromen om uit te splitsen (of dit is een oudere engine-snapshot zonder apparaatgegevens).</p>
+                <p class="text-sm text-text">{t('results.apparaten.emptyTitle')}</p>
+                <p class="mt-1 text-xs text-muted">{t('results.apparaten.emptyNote')}</p>
               </div>
             </div>
           {:else}
-            <p class="mb-2 text-xs text-faint">Jaartotaal per apparaat (MWh): <span class="dv-key dv-key--cat4 dv-key--h1">verbruik</span> en <span class="dv-key dv-key--pv dv-key--h2">opwek/teruglevering</span>, uitgesplitst uit de elektriciteitsstromen.</p>
-            <ChartPanel build={() => assetFlowsOption(data.assetFlows)} height={H.main} label="apparaten" />
+            <p class="mb-2 text-xs text-faint">{t('results.apparaten.caption1')} <span class="dv-key dv-key--cat4 dv-key--h1">{t('chart.series.consumption')}</span> {t('results.apparaten.caption2')} <span class="dv-key dv-key--pv dv-key--h2">{t('chart.series.supply')}</span>{t('results.apparaten.caption3')}</p>
+            <ChartPanel build={() => assetFlowsOption(data.assetFlows)} height={H.main} label={t('results.chartTitle.apparaten')} />
           {/if}
         {:else if chart.id === 'aansluitingen'}
           {@const totalGc = data.gridConnections?.length ?? 0}
@@ -845,13 +835,13 @@
                back off the engine's own duration curves (see the R1 header in lib/charts.ts). For the other
                carriers there is no time series at all, so THOSE combinations keep the option-B panel. -->
           {#if totGap}
-            <NotBuiltYet block name={`de splitsing "${totGap.label}"`} note={totGap.gap ?? ''} />
+            <NotBuiltYet block name={tf('results.tot.splitName', { label: totGap.label })} note={totGap.gap ?? ''} />
           {:else}
             <div class="mb-3" class:opacity-60={busy}>
               {#if totPeriod === 'jaar'}
-                <ChartPanel build={() => carrierTotalsOption(data.sankey, totCarrier)} height={H.sub} label={`totalen ${totCarrier}`} />
+                <ChartPanel build={() => carrierTotalsOption(data.sankey, totCarrier)} height={H.sub} label={`${t('company.res.totals')} ${totCarrier}`} />
                 <div class="totlegend">
-                  {#each [{ dir: 'Import', rows: totImportRows }, { dir: 'Export', rows: totExportRows }] as g (g.dir)}
+                  {#each [{ dir: t('common.import'), rows: totImportRows }, { dir: t('common.export'), rows: totExportRows }] as g (g.dir)}
                     <div>
                       <p class="totlegend__dir">{g.dir}</p>
                       {#each g.rows as r (r.key)}
@@ -863,7 +853,7 @@
                           <span class="totlegend__val">{fmtMWh(r.mwh)} MWh ({fmt1(r.pct)} %)</span>
                         </p>
                       {:else}
-                        <p class="totlegend__row totlegend__row--empty">geen {g.dir.toLowerCase()} voor deze drager</p>
+                        <p class="totlegend__row totlegend__row--empty">{tf('results.tot.legendEmpty', { dir: g.dir.toLowerCase() })}</p>
                       {/each}
                     </div>
                   {/each}
@@ -874,41 +864,41 @@
                      Export staan op eigen asrijen (tekst draagt het verschil) en hebben eigen arcering + eigen
                      stipvorm; kleur draagt hier niets, want de drager is één en dezelfde. -->
                 <ChartPanel build={() => periodSplitOption(totBuckets)} height={H.sub}
-                  label={`totalen elektriciteit ${totPeriod}`} />
+                  label={`${t('company.res.totals')} ${t('carrier.electricity')} ${modeName(totPeriod)}`} />
                 <div class="totlegend">
                   {#each totBuckets as b (b.key)}
                     <div>
                       <p class="totlegend__dir">{b.label}</p>
                       <p class="totlegend__row">
                         <span class="totlegend__dot" style="background:var(--lux-total-electricity)" aria-hidden="true"></span>
-                        <span class="totlegend__name">Import</span>
+                        <span class="totlegend__name">{t('common.import')}</span>
                         <span class="totlegend__val">{fmtMWh(b.import_MWh)} MWh ({fmt1(b.importPct)} %)</span>
                       </p>
                       <p class="totlegend__row">
                         <span class="totlegend__dot totlegend__dot--export" style="background:var(--lux-total-electricity)" aria-hidden="true"></span>
-                        <span class="totlegend__name">Export</span>
+                        <span class="totlegend__name">{t('common.export')}</span>
                         <span class="totlegend__val">{fmtMWh(b.export_MWh)} MWh ({fmt1(b.exportPct)} %)</span>
                       </p>
-                      <p class="totlegend__note">{b.note} · {Math.round(b.hours).toLocaleString('nl-NL')} uur</p>
+                      <p class="totlegend__note">{b.note} · {tf('results.tot.hours', { n: Math.round(b.hours).toLocaleString('nl-NL') })}</p>
                     </div>
                   {/each}
                 </div>
                 <p class="totlegend__note mt-2">
-                  Elektriciteit; de percentages zijn het aandeel van de jaarimport resp. -export.
+                  {t('results.tot.shareNote')}
                   {#if totClosure && (totClosure.imp != null || totClosure.exp != null)}
-                    Controle: de groepen samen dekken
-                    {#if totClosure.imp != null}{fmt1(totClosure.imp)} % van de jaarimport{/if}
-                    {#if totClosure.imp != null && totClosure.exp != null}en{/if}
-                    {#if totClosure.exp != null}{fmt1(totClosure.exp)} % van de jaarexport{/if}.
+                    {t('results.tot.checkPrefix')}
+                    {#if totClosure.imp != null}{tf('results.tot.checkImport', { pct: fmt1(totClosure.imp) })}{/if}
+                    {#if totClosure.imp != null && totClosure.exp != null}{t('results.tot.checkAnd')}{/if}
+                    {#if totClosure.exp != null}{tf('results.tot.checkExport', { pct: fmt1(totClosure.exp) })}{/if}.
                   {/if}
                   <!-- 0,001 MWh = dezelfde verwaarloosbaar-drempel die de sankey aanhoudt, zodat float-ruis
                        (de warmte-import staat op 6e-15) niet als "er is export" leest. -->
-                  {#if (totYear?.export_MWh ?? 0) < 0.001}Dit gebied exporteert dit jaar geen elektriciteit.{/if}
+                  {#if (totYear?.export_MWh ?? 0) < 0.001}{t('results.tot.noExport')}{/if}
                 </p>
               {/if}
             </div>
             <p class="mb-1 text-xs text-faint">
-              {totPeriod === 'jaar' ? 'Per aansluiting, over hetzelfde jaar:' : 'Per aansluiting, over het hele jaar (deze tabel splitst niet):'}
+              {totPeriod === 'jaar' ? t('results.tot.tableSameYear') : t('results.tot.tableWholeYear')}
             </p>
           <div class="mb-2 flex flex-wrap items-center gap-2">
             <label class="relative flex-1 min-w-[160px]">
@@ -919,8 +909,8 @@
               <input
                 type="search"
                 bind:value={gcFilter}
-                placeholder="Filter op naam of type…"
-                aria-label="Filter aansluitingen"
+                placeholder={t('results.gc.filterPlaceholder')}
+                aria-label={t('results.gc.filterLabel')}
                 class="w-full rounded-md border border-border bg-surface py-1.5 pl-8 pr-2 text-sm text-text placeholder:text-faint focus-visible:border-accent" />
             </label>
             <span class="text-xs text-faint tabular-nums">{gcRows.length === totalGc ? totalGc : `${gcRows.length}/${totalGc}`}</span>
@@ -929,7 +919,7 @@
             <table class="w-full border-collapse text-sm">
               <thead>
                 <tr>
-                  {#each [['id', 'Aansluiting', 'left'], ['produced_MWh', 'Geprod.', 'right'], ['consumed_MWh', 'Verbruik', 'right'], ['import_MWh', 'Import', 'right'], ['export_MWh', 'Export', 'right']] as [key, label, align] (key)}
+                  {#each [['id', t('common.connection'), 'left'], ['produced_MWh', t('results.gc.col.produced'), 'right'], ['consumed_MWh', t('common.consumption'), 'right'], ['import_MWh', t('common.import'), 'right'], ['export_MWh', t('common.export'), 'right']] as [key, label, align] (key)}
                     <th aria-sort={gcAriaSort(key)} class="sticky top-0 border-b border-border bg-surface p-0 font-semibold text-faint">
                       <!-- E5 focus repair (audit §7 row 8): focus was signalled by the label text changing
                            colour and nothing else. outline-none is gone, so the token ring is back; the
@@ -954,7 +944,7 @@
                     <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{num(g.export_MWh)}</td>
                   </tr>
                 {:else}
-                  <tr><td colspan="5" class="px-3 py-6 text-center text-xs text-faint">Geen aansluitingen voor “{gcFilter}”.</td></tr>
+                  <tr><td colspan="5" class="px-3 py-6 text-center text-xs text-faint">{tf('results.gc.noRows', { q: gcFilter })}</td></tr>
                 {/each}
               </tbody>
             </table>
@@ -962,8 +952,8 @@
           {/if}
         {:else if chart.id === 'sankey'}
           <p class="mb-2 text-xs text-faint">
-            Jaarstromen (MWh): <span class="dv-key dv-key--pv">eigen opwek</span> → verbruik (zelfconsumptie),
-            import per drager → verbruik, en <span class="dv-key dv-key--cat1">export</span>.
+            {t('results.sankey.caption1')} <span class="dv-key dv-key--pv">{t('chart.sankey.ownGeneration')}</span>
+            {t('results.sankey.caption2')} <span class="dv-key dv-key--cat1">{t('common.export').toLowerCase()}</span>.
           </p>
           <ChartPanel build={() => sankeyOption(data.sankey)} height={H.main} label="sankey" />
         {:else if chart.id === 'netbelasting'}
@@ -982,21 +972,21 @@
                 timeStep_h={data.timeParameters?.timeStep_h ?? 0.25}
                 netLoad={data.netLoad}
                 scale={heatScale}
-                scopeLabel="het hele gebied"
+                scopeLabel={t('results.net.wholeArea')}
                 height={H.main} />
             {:else}
-              <p class="mb-2 text-xs text-faint">Gesorteerd van piekafname (links) naar piekteruglevering (rechts).</p>
-              <ChartPanel build={() => netLoadOption(data.netLoad, netMode)} height={H.main} label={`netbelasting ${netMode}`} />
+              <p class="mb-2 text-xs text-faint">{t('results.net.sortedCaption')}</p>
+              <ChartPanel build={() => netLoadOption(data.netLoad, netMode)} height={H.main} label={`${t('results.chartTitle.netbelasting')} ${modeName(netMode)}`} />
               {#if netView === 'jaar'}
                 <div class="gauges" class:opacity-60={busy}>
                   <div class="gauge">
-                    <p class="gauge__label">Max. afname</p>
+                    <p class="gauge__label">{t('results.net.maxOfftake')}</p>
                     <div class="gauge__ring gauge__ring--delivery">
                       <span class="gauge__value">{fmt1(data.netLoad?.peakDelivery_kW)}<span class="gauge__unit">kW</span></span>
                     </div>
                   </div>
                   <div class="gauge">
-                    <p class="gauge__label">Max levering</p>
+                    <p class="gauge__label">{t('results.net.maxDelivery')}</p>
                     <div class="gauge__ring gauge__ring--feedin">
                       <span class="gauge__value">{fmt1(data.netLoad?.peakFeedin_kW)}<span class="gauge__unit">kW</span></span>
                     </div>
@@ -1012,28 +1002,28 @@
             <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 shrink-0"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/></svg>
               <div>
-                <p class="text-sm text-text">Geen batterijcapaciteit in dit scenario.</p>
-                <p class="mt-1 text-xs text-muted">Kies een scenario met batterijen (bv. “2030: Oplossing” of “Buurtbatterij”) om laadtoestand, cycli en levensduur te zien.</p>
+                <p class="text-sm text-text">{t('results.bat.emptyTitle')}</p>
+                <p class="mt-1 text-xs text-muted">{t('results.bat.emptyNote')}</p>
               </div>
             </div>
           {:else}
             {@const cap = batteryCapacityText(b.capacity_MWh)}
             <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
-              <KpiCard label="Batterijcapaciteit" value={cap.value} unit={cap.unit} />
-              <KpiCard label="Cycli" value={fmt1f(batCycles)} context={batMode === 'jaar' ? 'over het jaar' : `in de ${batMode === 'zomer' ? 'zomer' : 'winter'}piekweek`} />
-              <KpiCard label="Levensduur" value={fmt2f(b.lifetime_yr)} unit="jaar" context="rainflow-schatting (li-ion)" />
+              <KpiCard label={t('results.bat.capacity')} value={cap.value} unit={cap.unit} />
+              <KpiCard label={t('results.bat.cycles')} value={fmt1f(batCycles)} context={batMode === 'jaar' ? t('results.bat.overYear') : t(batMode === 'zomer' ? 'results.bat.inSummerPeakWeek' : 'results.bat.inWinterPeakWeek')} />
+              <KpiCard label={t('common.lifetime')} value={fmt2f(b.lifetime_yr)} unit={t('results.unit.year')} context={t('results.bat.lifetimeContext')} />
             </div>
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p class="text-xs text-faint">
                 {#if batMode === 'jaar'}
-                  Laadtoestand (SOC) van alle batterijen samen, over het jaar.
+                  {t('results.bat.socCaption')}
                 {:else}
-                  {(batMode === 'zomer' ? b.summerWeek?.label : b.winterWeek?.label) ?? 'Vaste representatieve week.'}
+                  {(batMode === 'zomer' ? b.summerWeek?.label : b.winterWeek?.label) ?? t('results.bat.fixedWeek')}
                 {/if}
               </p>
               <SegmentedControl
                 size="sm"
-                ariaLabel="Periode batterijen"
+                ariaLabel={t('results.bat.periodGroup')}
                 controls="batteries-panel"
                 idPrefix="bat-tab-"
                 value={batMode}
@@ -1041,12 +1031,12 @@
                 options={BAT_MODES.map((m) => ({ value: m.id, label: m.label }))} />
             </div>
             <div id="batteries-panel" role="tabpanel" aria-labelledby={`bat-tab-${batMode}`} tabindex="0">
-              <ChartPanel build={() => batterySocOption(data.batteries, batMode)} height={H.sub} label={`batterij-soc ${batMode}`} />
+              <ChartPanel build={() => batterySocOption(data.batteries, batMode)} height={H.sub} label={`${t('chart.batteries.soc')} ${modeName(batMode)}`} />
               {#if batMode !== 'jaar'}
-                <p class="mb-1 mt-2 text-xs text-faint">Netto belasting net in dezelfde week, met de capaciteitsgrens (gestreept = geschat).</p>
-                <ChartPanel build={() => batteryWeekLoadOption(batMode === 'zomer' ? data.batteries?.summerWeek : data.batteries?.winterWeek, data.netLoad)} height={H.sub} label={`batterij-netbelasting ${batMode}`} />
+                <p class="mb-1 mt-2 text-xs text-faint">{t('results.bat.weekLoadCaption')}</p>
+                <ChartPanel build={() => batteryWeekLoadOption(batMode === 'zomer' ? data.batteries?.summerWeek : data.batteries?.winterWeek, data.netLoad)} height={H.sub} label={`${t('asset.storageElectric')} ${t('results.chartTitle.netbelasting')} ${modeName(batMode)}`} />
               {:else}
-                <p class="mt-2 text-xs text-faint">De netto jaarbelasting staat in de kaart “Netto elektriciteitsbalans (jaar)”.</p>
+                <p class="mt-2 text-xs text-faint">{t('results.bat.yearLoadNote')}</p>
               {/if}
             </div>
           {/if}
@@ -1054,86 +1044,86 @@
           {#if co2Carriers.length === 0}
             <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 shrink-0"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 3 4-5"/></svg>
-              <p class="text-sm text-text">Geen actieve energiedragers met import in dit scenario.</p>
+              <p class="text-sm text-text">{t('results.co2.emptyTitle')}</p>
             </div>
           {:else}
             {@const fullYear = (data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760}
             {@const showMonthly = fullYear && (co2Effective !== 'Totaal' || co2Support === 'Monthly')}
             <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
               <!-- f_setYearlyKPIs r.6: DecimalFormat("0.00").format(kg/1000) + " ton" -->
-              <KpiCard label="CO₂-uitstoot" value={fmt2f(co2TotalKg(data.co2, co2Effective) / 1000)} unit="ton"
-                       context={co2Effective === 'Totaal' ? 'alle dragers, door import' : `${EC_NAME[co2Effective] ?? co2Effective}, door import`} />
+              <KpiCard label={t('results.co2.kpiLabel')} value={fmt2f(co2TotalKg(data.co2, co2Effective) / 1000)} unit="ton"
+                       context={co2Effective === 'Totaal' ? t('results.co2.contextAll') : tf('results.co2.contextCarrier', { carrier: ecName(co2Effective) })} />
             </div>
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
               <!-- Drager-keuze = cb_energyCarrierSelection: actieve dragers in c_defaultOrderEC-volgorde + 'Totaal' achteraan -->
               <SegmentedControl
                 layout="wrap"
                 size="sm"
-                ariaLabel="Energiedrager"
+                ariaLabel={t('results.co2.carrierGroup')}
                 controls="co2-panel"
                 idPrefix="co2-tab-"
                 value={co2Effective}
                 onselect={(v) => co2Select(v as string)}
                 options={[...co2Carriers, 'Totaal'].map((opt) => ({
-                  value: opt, label: opt === 'Totaal' ? 'Totaal' : (EC_NAME[opt] ?? opt),
+                  value: opt, label: opt === 'Totaal' ? t('common.total') : ecName(opt),
                 }))} />
               {#if co2Effective === 'Totaal' && fullYear}
                 <!-- button_selectedSupportChart (alleen zichtbaar bij Totaal): wissel maand- <-> verdelingsweergave -->
                 <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost"
                   onclick={() => (co2Support = co2Support === 'Monthly' ? 'Pie' : 'Monthly')}>
-                  {co2Support === 'Monthly' ? 'Totaal verdeling' : 'Maandelijkse verdeling'}
+                  {co2Support === 'Monthly' ? t('results.co2.showPie') : t('results.co2.showMonthly')}
                 </button>
               {/if}
             </div>
             <div id="co2-panel" role="tabpanel" aria-labelledby={`co2-tab-${co2Effective}`} tabindex="0">
               {#if showMonthly}
-                <p class="mb-1 text-xs text-faint">CO₂-uitstoot per maand (ton), door energie-import{co2Effective === 'Totaal' ? ' van alle dragers' : ''}.</p>
-                <ChartPanel build={() => co2MonthlyOption(data.co2, co2Effective)} height={H.main} label={`co2 per maand ${co2Effective}`} />
+                <p class="mb-1 text-xs text-faint">{tf('results.co2.monthlyCaption', { suffix: co2Effective === 'Totaal' ? t('results.co2.allCarriersSuffix') : '' })}</p>
+                <ChartPanel build={() => co2MonthlyOption(data.co2, co2Effective)} height={H.main} label={`${t('results.chartTitle.co2')} ${co2Effective}`} />
               {:else if co2Effective === 'Totaal'}
-                <p class="mb-1 text-xs text-faint">Verdeling van de jaaruitstoot over de dragers (ton).</p>
-                <ChartPanel build={() => co2PieOption(data.co2)} height={H.main} label="co2 verdeling dragers" />
+                <p class="mb-1 text-xs text-faint">{t('results.co2.pieCaption')}</p>
+                <ChartPanel build={() => co2PieOption(data.co2)} height={H.main} label={`${t('results.chartTitle.co2')} ${t('common.allCarriers')}`} />
               {/if}
             </div>
           {/if}
         {:else if chart.id === 'energyCosts'}
           {#if !data.costs?.energy || ecCarriers.length === 0}
             <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
-              <p class="text-sm text-text">Geen kosten-data in deze payload (oudere engine-snapshot of geen actieve dragers).</p>
+              <p class="text-sm text-text">{t('results.costs.noCarrierData')}</p>
             </div>
           {:else}
             {@const tot = energyCostsTotals(data.costs?.energy, ecEffective)}
             <!-- f_setYearlyKPIs r.31-35: "€ " + #,##0 van import / export / netto -->
             <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
-              <KpiCard label="Importkosten" value={fmtEur(tot.imp)} context="incl. energiebelasting + btw" />
-              <KpiCard label="Exportopbrengst" value={fmtEur(tot.exp)} context="excl. belasting/btw" />
-              <KpiCard label="Netto energiekosten" value={fmtEur(tot.net)} context="import − export, per jaar" />
+              <KpiCard label={t('results.costs.importCosts')} value={fmtEur(tot.imp)} context={t('results.costs.importContext')} />
+              <KpiCard label={t('results.costs.exportRevenue')} value={fmtEur(tot.exp)} context={t('results.costs.exportContext')} />
+              <KpiCard label={t('results.costs.netEnergy')} value={fmtEur(tot.net)} context={t('results.costs.netContext')} />
             </div>
             <!-- cb_energyCarrierSelection (f_initializeECSelectionComboBox): actieve dragers in vaste volgorde + 'Totaal' -->
             <div class="mb-2">
               <SegmentedControl
                 layout="wrap"
                 size="sm"
-                ariaLabel="Energiedrager kosten"
+                ariaLabel={t('results.costs.carrierGroup')}
                 controls="energycosts-panel"
                 idPrefix="ec-tab-"
                 value={ecEffective}
                 onselect={(v) => (ecSel = v as string)}
                 options={[...ecCarriers, 'Totaal'].map((opt) => ({
-                  value: opt, label: opt === 'Totaal' ? 'Totaal' : (EC_NAME[opt] ?? opt),
+                  value: opt, label: opt === 'Totaal' ? t('common.total') : ecName(opt),
                 }))} />
             </div>
             <div id="energycosts-panel" role="tabpanel" aria-labelledby={`ec-tab-${ecEffective}`} tabindex="0">
               {#if fullYear}
                 <!-- f_setChartEnergyCostsValues r.381: maandgrafiek alleen bij een run van >= 8760 uur -->
-                <p class="mb-1 text-xs text-faint">Per maand: importkosten en exportopbrengst (staafjes, linkeras) en de netto energiekosten (lijn, rechteras).</p>
-                <ChartPanel build={() => energyCostsOption(data.costs?.energy, ecEffective)} height={H.main} label={`energiekosten ${ecEffective}`} />
+                <p class="mb-1 text-xs text-faint">{t('results.costs.monthlyCaption')}</p>
+                <ChartPanel build={() => energyCostsOption(data.costs?.energy, ecEffective)} height={H.main} label={`${t('results.chartTitle.energyCosts')} ${ecEffective}`} />
               {/if}
             </div>
           {/if}
         {:else if chart.id === 'capexOpex'}
           {#if !data.costs?.capexOpex || capexServed.length === 0}
             <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
-              <p class="text-sm text-text">Geen kosten-data in deze payload (oudere engine-snapshot of geen actieve assets).</p>
+              <p class="text-sm text-text">{t('results.costs.noAssetData')}</p>
             </div>
           {:else}
             {@const co = capexOpexKpis(capexFiltered, assetEffective)}
@@ -1145,24 +1135,26 @@
               class="capexcfg"
               aria-expanded={capexConfigOpen}
               onclick={() => (capexConfigOpen = !capexConfigOpen)}>
-              Klik hier om de CAPEX en OPEX berekening te configureren
+              {t('results.capex.configure')}
             </button>
             <!-- In words, always visible: what the dialog is currently doing to the four KPI cards. Without
                  this line an un-ticked asset would silently lower a euro amount. -->
             {#if assetTypes.length < capexServed.length}
               <p class="mb-2 text-xs text-faint" data-testid="capex-filter-note">
-                {assetTypes.length} van de {capexServed.length} assets van deze doorrekening
-                {assetTypes.length === 1 ? 'telt' : 'tellen'} mee in het
-                totaal; {capexServed.length - assetTypes.length}
-                {capexServed.length - assetTypes.length === 1 ? 'staat' : 'staan'} uitgevinkt in het
-                configuratiescherm.
+                {tf('results.capex.filterNote', {
+                  on: assetTypes.length,
+                  total: capexServed.length,
+                  off: capexServed.length - assetTypes.length,
+                  verb: t(assetTypes.length === 1 ? 'results.capex.verbCounts' : 'results.capex.verbCountsPlural'),
+                  verb2: t(capexServed.length - assetTypes.length === 1 ? 'results.capex.verbStands' : 'results.capex.verbStandsPlural'),
+                })}
               </p>
             {/if}
             <CapexConfigModal
               open={capexConfigOpen}
               assets={data.costs?.capexOpex?.assets}
               included={capexIncluded}
-              scopeLabel="het hele gebied"
+              scopeLabel={t('results.net.wholeArea')}
               idPrefix="capexcfg-main"
               onchange={(next) => (capexIncluded = next)}
               onclose={() => (capexConfigOpen = false)} />
@@ -1171,24 +1163,24 @@
               <SegmentedControl
                 layout="wrap"
                 size="sm"
-                ariaLabel="Asset-type"
+                ariaLabel={t('results.capex.assetGroup')}
                 controls="capexopex-panel"
                 idPrefix="asset-tab-"
                 value={assetEffective}
                 onselect={(v) => (assetSel = v as string)}
                 options={[...assetTypes, 'Totaal'].map((opt) => ({
-                  value: opt, label: opt === 'Totaal' ? 'Totaal' : (ASSET_NAME[opt] ?? opt),
+                  value: opt, label: opt === 'Totaal' ? t('common.total') : assetName(opt),
                 }))} />
             </div>
             <!-- f_setYearlyKPIs (ChartCAPEXAndOPEX r.204-221): levensduur + CAPEX/OPEX per jaar en over de levensduur;
                  bij 'Totaal' is de levensduur vast 20 jaar (r.191-197, bewuste keuze origineel) -->
             <div id="capexopex-panel" role="tabpanel" aria-labelledby={`asset-tab-${assetEffective}`} tabindex="0"
                  class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={busy}>
-              <KpiCard label="Geschatte levensduur" value={fmt2f(co.lifetime_yr)} unit="jaar"
-                       context={assetEffective === 'Totaal' ? 'vast 20 jaar voor het totaal' : 'catalogus per asset-type'} />
-              <KpiCard label="CAPEX" value={fmtEur(co.capex_eurpyr)} unit="/jaar" context={`${fmtEur(co.capexTotal_eur)} over de levensduur`} />
-              <KpiCard label="OPEX" value={fmtEur(co.opex_eurpyr)} unit="/jaar" context={`${fmtEur(co.opexTotal_eur)} over de levensduur`} />
-              <KpiCard label="CAPEX & OPEX" value={fmtEur(co.combined_eurpyr)} unit="/jaar" context={`${fmtEur(co.combinedTotal_eur)} over de levensduur`} />
+              <KpiCard label={t('results.capex.lifetime')} value={fmt2f(co.lifetime_yr)} unit={t('results.unit.year')}
+                       context={t(assetEffective === 'Totaal' ? 'results.capex.lifetimeTotal' : 'results.capex.lifetimeCatalogue')} />
+              <KpiCard label="CAPEX" value={fmtEur(co.capex_eurpyr)} unit={t('results.unit.perYear')} context={tf('results.capex.overLifetime', { eur: fmtEur(co.capexTotal_eur) })} />
+              <KpiCard label="OPEX" value={fmtEur(co.opex_eurpyr)} unit={t('results.unit.perYear')} context={tf('results.capex.overLifetime', { eur: fmtEur(co.opexTotal_eur) })} />
+              <KpiCard label="CAPEX & OPEX" value={fmtEur(co.combined_eurpyr)} unit={t('results.unit.perYear')} context={tf('results.capex.overLifetime', { eur: fmtEur(co.combinedTotal_eur) })} />
             </div>
           {/if}
         {:else if chart.id === 'gto'}
@@ -1196,30 +1188,29 @@
                ÉÉN groep. hasOriginalRun is getrouw false — er is geen baseline-run op modelniveau, en dat is
                precies het geval dat deze grafiek tekent. -->
           {#if !data.gto}
-            <p class="p-4 text-sm text-muted">Geen GTO-blok in deze payload (oudere engine-snapshot).</p>
+            <p class="p-4 text-sm text-muted">{t('results.gto.empty')}</p>
           {:else}
             {@const sv = gtoSaving(data.gto)}
             <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={busy}>
-              <KpiCard label="GTO afname" value={fmt1f(data.gto.gtoDelivery_kW)} unit="kW"
-                       context="groepsopgave uit de duurkromme" />
-              <KpiCard label="Som losse pieken" value={fmt1f(data.gto.peakIndividualDelivery_kW)} unit="kW"
-                       context={`${data.gto.memberCount ?? 0} aansluitingen`} />
-              <KpiCard label="Gelijktijdige piek" value={fmt1f(data.gto.peakCollectiveDelivery_kW)} unit="kW" />
-              <KpiCard label="Winst door gelijktijdigheid" value={fmt1f(sv.kW)} unit="kW"
-                       context={`${fmt1f(sv.pct)} % minder dan de som van de losse pieken`} good={sv.kW > 0} />
+              <KpiCard label={t('results.gto.delivery')} value={fmt1f(data.gto.gtoDelivery_kW)} unit="kW"
+                       context={t('results.gto.deliveryContext')} />
+              <KpiCard label={t('chart.gto.sumIndividual')} value={fmt1f(data.gto.peakIndividualDelivery_kW)} unit="kW"
+                       context={tf('results.gto.members', { n: data.gto.memberCount ?? 0 })} />
+              <KpiCard label={t('chart.gto.coincidentPeak')} value={fmt1f(data.gto.peakCollectiveDelivery_kW)} unit="kW" />
+              <KpiCard label={t('results.gto.saving')} value={fmt1f(sv.kW)} unit="kW"
+                       context={tf('results.gto.savingContext', { pct: fmt1f(sv.pct) })} good={sv.kW > 0} />
             </div>
             <ChartPanel build={() => gtoOption(data.gto)} height={H.main} label="GTO" />
           {/if}
         {:else if chart.id === 'gelijktijdigheid'}
           <!-- G5-F1 / ChartGelijktijdigheid f_setElectricityBalanceChartYear (r.487-542). -->
           {#if !data.gelijktijdigheid}
-            <p class="p-4 text-sm text-muted">Geen gelijktijdigheid-blok in deze payload (oudere engine-snapshot).</p>
+            <p class="p-4 text-sm text-muted">{t('results.gelijk.empty')}</p>
           {:else}
-            <ChartPanel build={() => gelijktijdigheidOption(data.gelijktijdigheid)} height={H.main} label="gelijktijdigheid" />
+            <ChartPanel build={() => gelijktijdigheidOption(data.gelijktijdigheid)} height={H.main} label={t('results.chartTitle.gelijktijdigheid')} />
             <p class="mt-1 text-xs text-faint">
-              Klantlevering is hier getrouw 0: de engine vult die teller alleen in het live-stappad, nooit in de
-              jaarloop (EnergyCoop.java:793). Dat is bewaard gedrag van de bron, geen ontbrekende meting.
-              {#if data.gelijktijdigheid.batteryPresent}Er is een batterij actief in dit scenario.{/if}
+              {t('results.gelijk.note')}
+              {#if data.gelijktijdigheid.batteryPresent}{t('results.gelijk.battery')}{/if}
             </p>
           {/if}
         {:else if chart.id === 'connectionCosts' || chart.id === 'totalCosts'}
@@ -1230,8 +1221,8 @@
             <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 shrink-0"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
               <div>
-                <p class="text-sm text-text">Geen nettarieven voor de netbeheerder van dit gebied.</p>
-                <p class="mt-1 text-xs text-muted">Het tariefblad bestaat alleen voor ENEXIS (bedrijventerrein); voor deze netbeheerder wordt de grafiek — net als in het origineel — niet ondersteund.</p>
+                <p class="text-sm text-text">{t('results.conn.noTariffsTitle')}</p>
+                <p class="mt-1 text-xs text-muted">{t('results.conn.noTariffsNote')}</p>
               </div>
             </div>
           {:else if !highlightId}
@@ -1240,45 +1231,45 @@
             <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 shrink-0"><path d="M12 2v20M2 12h20"/></svg>
               <div>
-                <p class="text-sm text-text">Deze grafiek is alleen beschikbaar voor: één aansluiting.</p>
-                <p class="mt-1 text-xs text-muted">Klik een pand/aansluiting op de kaart om de {chart.id === 'totalCosts' ? 'totale kosten' : 'aansluitkosten'} ervan te zien.</p>
+                <p class="text-sm text-text">{t('results.conn.needGcTitle')}</p>
+                <p class="mt-1 text-xs text-muted">{tf('results.conn.needGcNote', { what: t(chart.id === 'totalCosts' ? 'results.conn.whatTotal' : 'results.conn.whatConnection') })}</p>
               </div>
             </div>
           {:else if !gcKnown}
-            <p class="p-4 text-sm text-muted">“{highlightId}” is geen aansluiting met engine-resultaten (pand zonder eigen aansluiting). Kies een ander pand op de kaart.</p>
+            <p class="p-4 text-sm text-muted">{tf('results.conn.notAGc', { id: highlightId ?? '' })}</p>
           {:else if gcCostsBusy}
-            <p class="p-4 text-sm text-faint">Kosten voor “{highlightId}” laden…</p>
+            <p class="p-4 text-sm text-faint">{tf('results.conn.loading', { id: highlightId ?? '' })}</p>
           {:else if gcCostsErr}
-            <p class="p-4 text-sm text-muted">Kon de aansluitingsdetails niet laden ({gcCostsErr}).</p>
+            <p class="p-4 text-sm text-muted">{tf('results.conn.loadError', { err: gcCostsErr ?? '' })}</p>
           {:else if !gcCosts || gcCostsFor !== highlightId || (chart.id === 'connectionCosts' ? !gcCosts.connection : !gcCosts.total)}
-            <p class="p-4 text-sm text-muted">Geen kostenresultaten voor “{highlightId}” (inactieve aansluiting of geen elektriciteitsbalans).</p>
+            <p class="p-4 text-sm text-muted">{tf('results.conn.noResults', { id: highlightId ?? '' })}</p>
           {:else if chart.id === 'connectionCosts'}
             {@const cc = gcCosts.connection}
             <!-- f_setYearlyKPIs (ChartConnectionCosts r.230-248): de vier jaarcomponenten + totaal -->
-            <p class="mb-2 text-xs text-faint">Aansluiting: <span class="text-text tabular-nums">{highlightId}</span></p>
+            <p class="mb-2 text-xs text-faint">{t('results.conn.gcLabel')} <span class="text-text tabular-nums">{highlightId}</span></p>
             <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
-              <KpiCard label="Fysieke aansluiting" value={fmtEur(cc?.physical_eurpyr)} unit="/jaar" />
-              <KpiCard label="Vast contract" value={fmtEur(cc?.contract_eurpyr)} unit="/jaar" />
-              <KpiCard label="Transport" value={fmtEur(cc?.transport_eur)} unit="/jaar" context="alleen over levering" />
-              <KpiCard label="Maandpieken" value={fmtEur(cc?.peak_eur)} unit="/jaar" />
-              <KpiCard label="Totaal" value={fmtEur(cc?.total_eur)} unit="/jaar" />
+              <KpiCard label={t('results.conn.physical')} value={fmtEur(cc?.physical_eurpyr)} unit={t('results.unit.perYear')} />
+              <KpiCard label={t('results.conn.fixedContract')} value={fmtEur(cc?.contract_eurpyr)} unit={t('results.unit.perYear')} />
+              <KpiCard label={t('results.conn.transport')} value={fmtEur(cc?.transport_eur)} unit={t('results.unit.perYear')} context={t('results.conn.transportContext')} />
+              <KpiCard label={t('results.conn.monthlyPeaks')} value={fmtEur(cc?.peak_eur)} unit={t('results.unit.perYear')} />
+              <KpiCard label={t('common.total')} value={fmtEur(cc?.total_eur)} unit={t('results.unit.perYear')} />
             </div>
             {#if fullYear}
               <!-- f_setChartConnectionCosts r.35: maandgrafiek alleen bij een run van >= 8760 uur -->
-              <p class="mb-1 text-xs text-faint">Per maand, gestapeld: fysiek + contract (jaarbedrag/12), transport en maandpiek.</p>
-              <ChartPanel build={() => connectionCostsOption(gcCosts?.connection)} height={H.main} label={`aansluitkosten ${highlightId}`} />
+              <p class="mb-1 text-xs text-faint">{t('results.conn.monthlyCaption')}</p>
+              <ChartPanel build={() => connectionCostsOption(gcCosts?.connection)} height={H.main} label={`${t('results.chartTitle.connectionCosts')} ${highlightId}`} />
             {/if}
           {:else}
             {@const tc = gcCosts.total}
             <!-- f_setChartTotalCosts r.19-35: drie jaarposten + som; pie f_setPieChart r.68-76 -->
-            <p class="mb-2 text-xs text-faint">Aansluiting: <span class="text-text tabular-nums">{highlightId}</span></p>
+            <p class="mb-2 text-xs text-faint">{t('results.conn.gcLabel')} <span class="text-text tabular-nums">{highlightId}</span></p>
             <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
-              <KpiCard label="Energiekosten" value={fmtEur(tc?.energy_eurpyr)} unit="/jaar" />
-              <KpiCard label="Netaansluitingskosten" value={fmtEur(tc?.connection_eurpyr)} unit="/jaar" />
-              <KpiCard label="CAPEX & OPEX" value={fmtEur(tc?.capexOpex_eurpyr)} unit="/jaar" />
-              <KpiCard label="Totale kosten" value={fmtEur(tc?.total_eurpyr)} unit="/jaar" />
+              <KpiCard label={t('chart.totalCosts.energy')} value={fmtEur(tc?.energy_eurpyr)} unit={t('results.unit.perYear')} />
+              <KpiCard label={t('common.gridConnectionCosts')} value={fmtEur(tc?.connection_eurpyr)} unit={t('results.unit.perYear')} />
+              <KpiCard label="CAPEX & OPEX" value={fmtEur(tc?.capexOpex_eurpyr)} unit={t('results.unit.perYear')} />
+              <KpiCard label={t('common.totalCosts')} value={fmtEur(tc?.total_eurpyr)} unit={t('results.unit.perYear')} />
             </div>
-            <ChartPanel build={() => totalCostsOption(gcCosts?.total)} height={H.main} label={`totale kosten ${highlightId}`} />
+            <ChartPanel build={() => totalCostsOption(gcCosts?.total)} height={H.main} label={`${t('common.totalCosts')} ${highlightId}`} />
           {/if}
         {/if}
       </Panel>
@@ -1287,8 +1278,8 @@
       <div class="lux-panel flex items-start gap-3 border-dashed p-4 opacity-90" data-testid="chart-blocked">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" aria-hidden="true" class="mt-0.5 shrink-0"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 3 4-5"/></svg>
         <div>
-          <div class="font-heading text-sm font-semibold">{chart.title} — {t('results.blocked.title')}</div>
-          <p class="mt-1 text-xs text-muted">{chart.note}</p>
+          <div class="font-heading text-sm font-semibold">{t(chart.titleKey)} — {t('results.blocked.title')}</div>
+          <p class="mt-1 text-xs text-muted">{t(chart.noteKey)}</p>
           <p class="mt-1 text-xs text-faint">{t('results.chart.sourcePrefix')}{chart.source} · {t('results.chart.noEngineData')}</p>
         </div>
       </div>

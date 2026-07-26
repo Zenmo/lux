@@ -34,10 +34,12 @@ export const PHASE_BREAKS = { night: -6, horizon: HORIZON_DEG, golden: 6 }
 
 /** The phase in one Dutch word — the colour-free carrier of "what time of day is this". */
 export function phaseOf(elevation) {
-  if (elevation < PHASE_BREAKS.night) return 'nacht'
-  if (elevation < PHASE_BREAKS.horizon) return 'schemer'
-  if (elevation < PHASE_BREAKS.golden) return 'gouden uur'
-  return 'dag'
+  // A-16 sweep: the phase is now the string-table ROW NAME, so the caller reads it with `t()` and the word
+  // follows the NL/EN switch. The four rows are `sun.phase.night|twilight|golden|day`.
+  if (elevation < PHASE_BREAKS.night) return 'sun.phase.night'
+  if (elevation < PHASE_BREAKS.horizon) return 'sun.phase.twilight'
+  if (elevation < PHASE_BREAKS.golden) return 'sun.phase.golden'
+  return 'sun.phase.day'
 }
 
 // ── The ramp table. One row per anchor height; everything between rows is interpolated. ──────────

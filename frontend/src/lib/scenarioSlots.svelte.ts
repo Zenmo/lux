@@ -1,4 +1,5 @@
 // R5 — SAVE AND LOAD A SLIDER SCENARIO, in this browser, on THIS device (26 Jul).
+// (A-16 sweep, 27 Jul: the seven refusal sentences read from the string table.)
 //
 // WHAT THE ORIGINAL DOES, and what this is instead
 // ------------------------------------------------
@@ -26,6 +27,8 @@
 // module never decides whether a saved value is still valid, it only stores and returns what it was given.
 
 /** One saved slot, exactly as it sits in localStorage. */
+import { t, tf } from './i18n/labels'
+
 export type ScenarioSlot = {
   /** The name the user typed. Also the identity of the slot: saving the same name overwrites it. */
   name: string
@@ -110,7 +113,7 @@ function writeStore(store: Store): boolean {
     localStorage.setItem(KEY, JSON.stringify(store))
     return true
   } catch {
-    slotState.error = 'Deze browser wil niets opslaan (privémodus of vol). Er is niets bewaard.'
+    slotState.error = t('slots.err.noStorage')
     return false
   }
 }
@@ -138,17 +141,17 @@ export function saveSlot(name: string): ScenarioSlot | null {
   slotState.error = ''
   const clean = name.trim().slice(0, NAME_MAX)
   if (!clean) {
-    slotState.error = 'Geef het scenario eerst een naam.'
+    slotState.error = t('slots.err.noName')
     return null
   }
   if (!source) {
-    slotState.error = 'De schuiven zijn nog niet geladen, dus er is niets om te bewaren.'
+    slotState.error = t('slots.err.notLoadedSave')
     return null
   }
   const live = source.read()
   const ids = Object.keys(live.values)
   if (ids.length === 0) {
-    slotState.error = 'Er staan nog geen schuiven op het scherm, dus er is niets om te bewaren.'
+    slotState.error = t('slots.err.noSliders')
     return null
   }
   const slot: ScenarioSlot = {
@@ -160,7 +163,7 @@ export function saveSlot(name: string): ScenarioSlot | null {
   const store = readStore()
   const kept = store.slots.filter((s) => s.name !== clean)
   if (kept.length >= SLOT_MAX) {
-    slotState.error = `Er passen ${SLOT_MAX} scenario's op dit apparaat. Verwijder er eerst een.`
+    slotState.error = tf('slots.err.full', { max: SLOT_MAX })
     return null
   }
   if (!writeStore({ version: 1, slots: [...kept, slot] })) return null
@@ -175,12 +178,12 @@ export function saveSlot(name: string): ScenarioSlot | null {
 export function loadSlot(name: string): ApplyReport | null {
   slotState.error = ''
   if (!source) {
-    slotState.error = 'De schuiven zijn nog niet geladen, dus er is niets om in te laden.'
+    slotState.error = t('slots.err.notLoadedLoad')
     return null
   }
   const slot = slotState.slots.find((s) => s.name === name)
   if (!slot) {
-    slotState.error = 'Dat scenario staat niet meer op dit apparaat.'
+    slotState.error = t('slots.err.gone')
     return null
   }
   return source.write(slot.values)

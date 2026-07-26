@@ -26,9 +26,10 @@
    */
   import ChartPanel from './ChartPanel.svelte'
   import {
-    HEAT_SCALES, HEAT_MONTHS, monthHourPeakGrid, heatScaleRef, heatBandsPresent, netloadHeatmapOption,
+    HEAT_SCALES, heatMonths, monthHourPeakGrid, heatScaleRef, heatBandsPresent, netloadHeatmapOption,
     fmtCompact, heatCellTextFits, type HeatScaleId, type HeatNetLoad, type HeatCellText,
   } from '../netloadHeatmap.js'
+  import { t, tf } from '../i18n/labels.js'
 
   let {
     /** De chronologische kwartierreeks over het jaar, kW. `/results.yearBalance_kW` voor het hele gebied. */
@@ -84,23 +85,23 @@
   const valuesFit = $derived(heatCellTextFits(widthPx, 'value'))
 
   const coverage = $derived(grid
-    ? `${grid.samplesUsed.toLocaleString('nl-NL')} van ${grid.samplesExpected.toLocaleString('nl-NL')} kwartieren`
+    ? tf('heat.samples', { used: grid.samplesUsed.toLocaleString('nl-NL'), expected: grid.samplesExpected.toLocaleString('nl-NL') })
     : '')
 
   function cellWhere(c: { month: number; hour: number } | null): string {
-    return c ? `${HEAT_MONTHS[c.month].toLowerCase()}, ${c.hour}–${(c.hour + 1) % 24} uur` : '—'
+    return c ? tf('heat.tooltipWhen', { month: heatMonths()[c.month].toLowerCase(), from: c.hour, to: (c.hour + 1) % 24 }) : '—'
   }
 </script>
 
 <div class="hm" bind:this={wrapEl} data-testid="netload-heatmap">
   {#if scopeLabel}
-    <p class="hm__scope">Je bekijkt nu resultaten van: <b>{scopeLabel}</b></p>
+    <p class="hm__scope">{t('heat.viewing')} <b>{scopeLabel}</b></p>
   {/if}
 
   {#if pills}
     <!-- De drie pillen van het origineel. Alleen getekend waar de ouder geen eigen keuzebalk heeft; de
          actieve pil is een gevuld vlak MET een vinkje, zodat de keuze niet alleen in de kleur zit. -->
-    <div class="hm__pills" role="group" aria-label="Schaal van de heatmap">
+    <div class="hm__pills" role="group" aria-label={t('heat.scaleGroup')}>
       {#each HEAT_SCALES as s (s.id)}
         <button type="button" class="hm__pill" class:hm__pill--on={ownScale === s.id}
                 aria-pressed={ownScale === s.id} onclick={() => (ownScale = s.id)}>
@@ -108,7 +109,7 @@
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
           {/if}
-          {s.label}
+          {t(s.labelKey)}
         </button>
       {/each}
     </div>
@@ -117,10 +118,8 @@
   {#if !hasSeries}
     <!-- Huisregel: nooit een verzonnen getal. Zonder reeks geen raster, maar deze regel. -->
     <p class="hm__blocked" data-testid="netload-heatmap-nodata">
-      Deze selectie heeft geen kwartierreeks over het jaar, en zonder die reeks is er geen raster te vullen.
-      Het gebied als geheel heeft hem wel (<code>/results.yearBalance_kW</code>, 35.040 punten); per losse
-      aansluiting levert de engine alleen belastingduurkrommes — en die zijn gesorteerd op grootte, dus de
-      maand en het uur zijn er niet meer uit te halen.
+      {t('heat.blockedTitle')}
+      {tf('heat.blockedNote', { field: '/results.yearBalance_kW' })}
     </p>
   {:else if ref.blocked}
     <p class="hm__blocked" data-testid="netload-heatmap-noscale">{ref.blocked}</p>
@@ -128,15 +127,15 @@
     <div class="hm__toolbar">
       <p class="hm__ref">
         {ref.label}: <b>{ref.ref_kW != null ? fmtCompact(ref.ref_kW) : '—'}</b> = 100 %
-        {#if !ref.known}<span class="hm__est">geschat</span>{/if}
+        {#if !ref.known}<span class="hm__est">{t('common.estimated')}</span>{/if}
       </p>
       <!-- Nooit een dode knop: past de waarde niet in een vakje, dan staat dat er, en blijft het teken staan. -->
       <label class="hm__toggle">
         <input type="checkbox" checked={cellText === 'value'}
                onchange={(e) => (cellText = (e.currentTarget as HTMLInputElement).checked ? 'value' : 'sign')} />
-        Getallen in de vakjes
+        {t('heat.numbersInCells')}
         {#if cellText === 'value' && !valuesFit}
-          <span class="hm__est">te smal — houd de muis op een vakje</span>
+          <span class="hm__est">{t('heat.tooNarrow')}</span>
         {/if}
       </label>
     </div>
@@ -144,12 +143,12 @@
     <ChartPanel
       build={() => netloadHeatmapOption({ grid, ref, cellText, widthPx })}
       {height}
-      label={`netbelasting heatmap ${ref.label}`} />
+      label={`${t('results.chartTitle.netbelasting')} heatmap ${ref.label}`} />
 
     <!-- LEGENDA: elke band met haar woorden EN haar kW-bereik, en alleen de banden die in dit raster
          daadwerkelijk voorkomen — een legenda die kleuren toont die er niet zijn, liegt. -->
     <div class="hm__legend">
-      <p class="hm__legend-head">Wat de vakjes betekenen</p>
+      <p class="hm__legend-head">{t('heat.whatCellsMean')}</p>
       <ul class="hm__bands">
         {#each bands as b (b.sign + b.fromPct)}
           <li class="hm__band">
@@ -161,27 +160,22 @@
         {/each}
       </ul>
       <p class="hm__legend-foot">
-        Elk vakje draagt zijn teken: <b>+</b> is afname van het net, <b>-</b> is teruglevering aan het net.
-        Hoe voller de kleur, hoe groter de waarde; wit is bijna niets. Zet "Getallen in de vakjes" aan voor de
-        waarde zelf, of houd de muis op een vakje voor het precieze getal.
+        {tf('heat.signNote', { plus: '+', minus: '-' })}
+        {tf('heat.colourNote', { toggle: t('heat.numbersInCells') })}
       </p>
     </div>
 
     <div class="hm__facts">
       <p>
-        Sterkste teruglevering: <b>{grid.peakFeedin ? fmtCompact(Math.abs(grid.peakFeedin.value_kW)) : '—'}</b>
-        ({cellWhere(grid.peakFeedin)}) · Sterkste afname:
+        {t('heat.strongestFeedin')} <b>{grid.peakFeedin ? fmtCompact(Math.abs(grid.peakFeedin.value_kW)) : '—'}</b>
+        ({cellWhere(grid.peakFeedin)}) · {t('heat.strongestOfftake')}
         <b>{grid.peakDelivery ? fmtCompact(grid.peakDelivery.value_kW) : '—'}</b>
         ({cellWhere(grid.peakDelivery)}).
       </p>
       <p>{ref.provenance}</p>
       <!-- De ene afwijking van het origineel, en ze staat op het scherm in plaats van in een commentaarregel. -->
       <p>
-        Een vakje is het <b>sterkste kwartier</b> in dat maand-uur-vak, uit de netto jaarreeks van de engine
-        ({coverage}; februari telt 28 dagen, net als in de bron). Het origineel neemt hier het sterkste
-        <b>losse</b> elektrische apparaatkwartier in plaats van de netto waarde; die reeksen per apparaat staan
-        niet in <code>/results</code>, alleen hun jaartotalen. Zelfde vakjes en zelfde regel, andere grootheid —
-        en de schaalgrens hierboven komt uit dezelfde netto reeks als in het origineel.
+        {tf('heat.methodNote', { strongest: t('heat.strongestQuarter'), field: coverage, single: t('heat.single'), results: '/results' })}
       </p>
     </div>
   {/if}
@@ -242,5 +236,4 @@
 
   .hm__facts { margin-top: .5rem; display: grid; gap: .25rem; }
   .hm__facts p { margin: 0; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
-  .hm__facts code { font-size: .95em; }
 </style>

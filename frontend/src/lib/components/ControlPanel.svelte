@@ -30,7 +30,7 @@
   import InfoPopover from './InfoPopover.svelte'
   import SegmentedControl from './SegmentedControl.svelte'
   import { rovingTabs } from '../tablist.js'
-  import { t } from '../i18n/labels'
+  import { t, tf } from '../i18n/labels'
   import { registerScenarioSource } from '../scenarioSlots.svelte'
 
   let {
@@ -70,8 +70,8 @@
   // The catalog serves three tabs (electricity / warmte / mobility). The original's row has FOUR buttons and
   // calls the third one "Transport", not "Mobiliteit" — so the word is overridden here, in the view, and the
   // catalog label stays the fallback. Hardcoded Dutch, listed in the integration note for the i18n batch.
-  const TYPE_LABEL = { electricity: 'Elektriciteit', warmte: 'Warmte', mobility: 'Transport' }
-  const typeLabel = (tab) => TYPE_LABEL[tab.id] ?? tab.label
+  const TYPE_LABEL_KEY = { electricity: 'controls.type.electricity', warmte: 'controls.type.heat', mobility: 'controls.type.transport' }
+  const typeLabel = (tab) => (TYPE_LABEL_KEY[tab.id] ? t(TYPE_LABEL_KEY[tab.id]) : tab.label)
 
   // --- Remake page system (tabArea, REMAKE_DELTA - interface.md §3) -------------------------------------------
   // Every tab in the remake splits its sliders over PAGES (`c_loadedPageGroups` + `v_currentPageIndex`) and
@@ -101,16 +101,16 @@
       // does not rename itself on the day the group starts arriving. The ORIGINAL's own blocky header on this
       // page is "BEDRIJVEN", the same word as page 1/2 — but the app already shows the engine's composed label
       // on page 1 ("Bedrijven — algemeen"), and matching that is what keeps the two pages apart here.
-      label: 'Bedrijven — voertuigmix',
-      placeholder: 'Nog niet gebouwd — hier komen de twee verhoudingsblokken van deze pagina',
-      detail: 'In het origineel staan hier "Verhouding - VrachtWagens" (Elektrisch, Waterstof, Fossiele brandstof) en "Verhouding - Busjes" (Elektrisch, Fossiele brandstof): vijf schuiven van 0 tot 100%. De rekenmachine kent deze pagina wél — de groep mob_companies2 staat in haar lijst — maar geeft hem leeg terug: die vijf schuiven staan met opzet dicht, omdat de vervangingslus in de bron erop kan blijven hangen. Gaan ze open, dan vult deze pagina zichzelf en verdwijnt dit blok.',
+      get label() { return t('controls.page.companiesVehicleMix') },
+      get placeholder() { return t('controls.page.companiesVehicleMix.placeholder') },
+      get detail() { return t('controls.page.companiesVehicleMix.detail') },
     }],
   }
   // Sub-headings the ORIGINAL draws INSIDE a page, above a run of sliders. They are presentation text in the
   // AnyLogic model, not catalog data, so they are transcribed here from Auke's own captures and keyed by group
   // id. A heading names controls that are ALREADY served — it invents no control and no number.
   const PAGE_SECTION_TITLE = {
-    el_collective: 'Regionaal niveau', // chrome_BSqTJprJKl.png, above the four served controls
+    get el_collective() { return t('controls.section.regional') }, // chrome_BSqTJprJKl.png, above the four served controls
   }
   // A section INSIDE a page that the original has and we do not: the three "Lokaal niveau" add-buttons on the
   // COLLECTIEF page (screenshot chrome_BSqTJprJKl). The heading is the original's own; the block underneath
@@ -124,9 +124,9 @@
   // GIS polygons. No catalog group can ever fill them, so this one has no auto-replace guard by design.
   const PLACEHOLDER_SECTIONS = {
     el_collective: {
-      title: 'Lokaal niveau - Individuele assets toevoegen',
-      placeholder: 'Nog niet gebouwd — hier komt het blok met de knoppen Zonnepark, Windpark en Buurtbatterij',
-      detail: 'Die drie knoppen zetten in het origineel één park of één batterij los op de kaart; dat vraagt een netaansluiting tijdens de run (f_createGridConnectionDuringRuntime) en de GIS-polygonen, en die laag is niet geport. De vier schuiven hierboven zijn wél echt: die komen rechtstreeks uit de rekenmachine.',
+      get title() { return t('controls.section.local') },
+      get placeholder() { return t('controls.section.local.placeholder') },
+      get detail() { return t('controls.section.local.detail') },
     },
   }
 
@@ -198,10 +198,10 @@
   const infoOf = (what) => ({ what, read: '', source: '' })
   /** Scenario help: the remake's dynamic `scenario1..6` slots. Absent today ⇒ the honest placeholder. */
   function scenarioInfo(name, i) {
-    return infoOf(infoTexts[`scenario${i + 1}`] ?? `Nog niet gebouwd — hier komt de uitleg bij het scenario "${name}".`)
+    return infoOf(infoTexts[`scenario${i + 1}`] ?? tf('controls.info.scenario', { name }))
   }
   function sliderInfo(def) {
-    return infoOf((def.infoKey ? infoTexts[def.infoKey] : null) ?? `Nog niet gebouwd — hier komt de uitleg bij "${def.label}".`)
+    return infoOf((def.infoKey ? infoTexts[def.infoKey] : null) ?? tf('controls.info.slider', { name: def.label }))
   }
 </script>
 
@@ -251,21 +251,21 @@
       <SegmentedControl
         as="radio"
         layout="column"
-        ariaLabel="Kies scenario"
+        ariaLabel={t('controls.scenarioGroup')}
         value={catalog.scenario}
         onselect={(v) => onscenario?.(v)}
         options={catalog.scenarios.map((name) => ({ value: name, label: name }))}
         after={scenarioInfoBtn} />
     </div>
     <p class="z1-note">
-      Een handmatige schuif zet het scenario op <span class="z1-strong">Custom</span> en herrekent het jaar.
+      {t('controls.customNote.a')}<span class="z1-strong">{t('controls.custom')}</span>{t('controls.customNote.b')}
     </p>
   </section>
 
   <!-- ── 2. TYPES — the four square buttons, then the "Pagina i/n" pager, exactly as in the original ──── -->
   <section class="lux-panel z1-block" data-testid="z1-types">
-    <h2 class="z1-heading">Types</h2>
-    <div class="z1-types" role="tablist" aria-label="Type" use:rovingTabs>
+    <h2 class="z1-heading">{t('controls.types')}</h2>
+    <div class="z1-types" role="tablist" aria-label={t('controls.typeAria')} use:rovingTabs>
       {#each catalog.tabs ?? [] as tab (tab.id)}
         <button
           type="button"
@@ -294,7 +294,7 @@
         class="z1-type"
         data-type="ehub"
         data-testid="z1-type-ehub"
-        title={onehub ? 'De energiehub tonen' : 'De energiehub is hier nog niet aangesloten'}
+        title={t(onehub ? 'controls.ehub.show' : 'controls.ehub.notWired')}
         onclick={() => onehub?.(true)}>
         <span class="z1-type-icon">{@render typeIcon('ehub')}</span>
         <span class="z1-type-label">E-hub</span>

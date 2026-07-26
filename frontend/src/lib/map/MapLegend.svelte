@@ -26,8 +26,10 @@
   // DemoBadge weigert zelf te tekenen voor een id die niet in het register staat, dus dit kan niet
   // per ongeluk aan blijven staan — en het mag nooit weg zolang de id er wél in staat.
   import DemoBadge from '../components/DemoBadge.svelte'
+  import { t } from '../i18n/labels'
 
-  let { groups = [], title = 'LEGENDA' } = $props()
+  let { groups = [], title = undefined } = $props()
+  const heading = $derived(title ?? t('mapLegend.title'))
 
   // Ingeklapt bij het openen van de app — grondregel 3 ("ingeklapt, met een uitklapknop").
   let isOpen = $state(false)
@@ -40,10 +42,10 @@
   <!-- Zelfde bouw als de lagen-knop van MapOverlayStrip (icoon · label · chevron), zodat de twee
        kaart-knoppen als broer en zus lezen — dat is wat "als de lagen-knop" betekent. -->
   <button type="button" class="mlg__toggle" aria-expanded={isOpen} data-testid="map-legend-toggle"
-          title={isOpen ? 'Legenda verbergen' : 'Legenda tonen'}
+          title={t(isOpen ? 'mapLegend.hide' : 'mapLegend.show')}
           onclick={() => (isOpen = !isOpen)}>
     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
-    <span class="mlg__title">{title}</span>
+    <span class="mlg__title">{heading}</span>
     <!-- Het aantal rijen staat er in cijfers bij, zodat de ingeklapte knop al iets zegt. -->
     <span class="mlg__badge">{rowCount}</span>
     <svg class="mlg__chev" class:mlg__chev--open={isOpen} viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -76,7 +78,7 @@
         </div>
       {/each}
       {#if !shown.length}
-        <p class="mlg__rownote">Niets om uit te leggen: er staat nog geen laag aan.</p>
+        <p class="mlg__rownote">{t('mapLegend.empty')}</p>
       {/if}
     </div>
   {/if}

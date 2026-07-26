@@ -40,7 +40,7 @@
 </script>
 
 <div class="rt" class:rt--off={disabled} data-testid="company-result-tabs" data-prefix={prefix}>
-  <div class="rt__bar" role="tablist" aria-label="Resultaten: Energie, Financieel of Duurzaamheid" use:rovingTabs>
+  <div class="rt__bar" role="tablist" aria-label={t('company.tabs.modeAria')} use:rovingTabs>
     {#each MODES as m (m.id)}
       <button type="button" role="tab" class="rt__tab"
               id={`${prefix}-mode-${m.id}`} aria-controls={panelId}
@@ -66,7 +66,7 @@
     <SegmentedControl
       layout="wrap"
       size="sm"
-      ariaLabel="Grafiekkeuze binnen deze weergave"
+      ariaLabel={t('company.tabs.subAria')}
       controls={panelId}
       idPrefix={`${prefix}-sub-`}
       {disabled}

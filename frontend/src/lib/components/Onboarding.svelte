@@ -4,6 +4,7 @@
   // verbatim, niet nagetekend), daarna verschijnt het woordmerk + de tekst gefaseerd, op een levende gloed-
   // achtergrond. Respecteert prefers-reduced-motion. Toegankelijk: role=dialog, Escape/knop sluit.
   import { tick } from 'svelte'
+  import { t, tf } from '../i18n/labels'
   let { open = false, onclose }: { open?: boolean; onclose?: () => void } = $props()
   let primary = $state<HTMLButtonElement | undefined>(undefined)
   $effect(() => { if (open) tick().then(() => primary?.focus()) })
@@ -11,9 +12,9 @@
 </script>
 
 {#if open}
-  <div class="splash" role="dialog" aria-modal="true" tabindex="-1" aria-label="Welkom bij LUX energy twin" onkeydown={onKey}>
+  <div class="splash" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('onboarding.aria')} onkeydown={onKey}>
     <div class="glow" aria-hidden="true"></div>
-    <button class="close" type="button" onclick={() => onclose?.()} aria-label="Sluiten">
+    <button class="close" type="button" onclick={() => onclose?.()} aria-label={t('common.close')}>
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
 
@@ -38,16 +39,16 @@
         <span class="tag">energy twin</span>
       </div>
 
-      <p class="pitch">Sleep aan zon, wind, batterijen en vraag — en zie een <strong>heel jaar</strong> in seconden herrekenen. Volledig in de browser, zonder AnyLogic.</p>
+      <p class="pitch">{t('onboarding.pitch.a')}<strong>{t('onboarding.wholeYear')}</strong>{t('onboarding.pitch.b')}</p>
 
       <ul class="steps">
-        <li style="--i:0"><b>Links</b> stel je het scenario in.</li>
-        <li style="--i:1"><b>Rechts</b> lezen de kengetallen en grafieken mee.</li>
-        <li style="--i:2">De <b>kaart</b> toont de netinfrastructuur.</li>
+        <li style="--i:0"><b>{t('onboarding.left')}</b>{t('onboarding.step1.b')}</li>
+        <li style="--i:1"><b>{t('onboarding.right')}</b>{t('onboarding.step2.b')}</li>
+        <li style="--i:2">{t('onboarding.step3.a')}<b>{t('onboarding.map')}</b>{t('onboarding.step3.b')}</li>
       </ul>
 
-      <button bind:this={primary} class="cta" type="button" onclick={() => onclose?.()}>Aan de slag</button>
-      <div class="hint">Later terugzien? Klik op <b>?</b> rechtsboven.</div>
+      <button bind:this={primary} class="cta" type="button" onclick={() => onclose?.()}>{t('onboarding.cta')}</button>
+      <div class="hint">{t('onboarding.hint.a')}<b>?</b>{t('onboarding.hint.b')}</div>
     </div>
   </div>
 {/if}

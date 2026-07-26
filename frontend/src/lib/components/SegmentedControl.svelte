@@ -45,6 +45,8 @@
    * @property {string}  [testid]
    */
 
+  import { t } from '../i18n/labels'
+
   /**
    * @type {{
    *   options?: SegOption[],
@@ -182,7 +184,7 @@
         {#if opt.disabled}<span class="seg__glyph" aria-hidden="true">{@render glyph('lock')}</span>
         {:else if opt.icon}<span class="seg__glyph" aria-hidden="true">{@render glyph(opt.icon)}</span>{/if}
         <span class="seg__label">{opt.label}</span>
-        {#if opt.notBuilt}<span class="seg__todo">nog niet gebouwd</span>{/if}
+        {#if opt.notBuilt}<span class="seg__todo">{t('seg.notBuilt')}</span>{/if}
       </button>
       {#if after}{@render after(opt)}{/if}
     </div>

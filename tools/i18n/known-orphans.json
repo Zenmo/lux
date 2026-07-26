@@ -1,7 +1,7 @@
 {
-  "what": "Rows of the UI-string table that no file under frontend/src reads. Measured, not guessed: tools/i18n/check-key-parity.mjs found 36 of 261 when this unit was rebased onto main (26 Jul, main 545a518) — the 12 it inherited from commit 53a4278 plus 24 that main's own 26 July work created.",
-  "policy": "This list freezes the debt at 36. A THIRTY-SEVENTH orphan turns CI red; that is the point. Fixing one (wiring it up, or deleting the row) means deleting its line here in the same commit. A key may only be listed INSIDE a group, so every frozen orphan carries a stated reason; check-key-parity.mjs flattens the groups and accepts nothing outside them.",
-  "cost": "36 rows of the 261 on the worksheet are text Auke reviews and translates for a screen that never shows it.",
+  "what": "Rows of the UI-string table that no file under frontend/src reads AS A LITERAL. Measured, not guessed: tools/i18n/check-key-parity.mjs. The A-16 sweep of 27 Jul 2026 removed the `map.overlay.toggle` regression (the header button now reads the row) and added one group of 32 rows that ARE read, but through a computed key the checker cannot see.",
+  "policy": "This list freezes the debt. A NEW orphan outside a group turns CI red; that is the point. Fixing one (wiring it up, or deleting the row) means deleting its line here in the same commit. A key may only be listed INSIDE a group, so every frozen orphan carries a stated reason.",
+  "cost": "35 truly dead rows plus 32 that are alive but invisible to the checker; the 35 are text Auke reviews and translates for a screen that never shows it.",
   "checkedBy": "tools/i18n/check-key-parity.mjs (own workflow, .github/workflows/ui-strings.yml)",
   "groups": [
     {
@@ -35,12 +35,6 @@
       ]
     },
     {
-      "reason": "REGRESSION, recorded rather than fixed here: the layers button moved into the app header on 26 July and its text was typed in as a literal — frontend/src/App.svelte:1051 reads `Lagen` where it should read `{t('map.overlay.toggle')}`. That is exactly what the G4 standing constraint forbids ('zero hardcoded UI strings outside the table'), and the measurable consequence is that the header still says Lagen with the switch on EN. Fixing it is a frontend/** change and this unit is fenced out of frontend/**.",
-      "keys": [
-        "map.overlay.toggle"
-      ]
-    },
-    {
       "reason": "Superseded — each is the old 'the backend does not serve this field' reason, replaced by a .note2 row that states what the field now does. frontend/src/lib/overlays.ts and the filter registry already point at the .note2 keys (e.g. overlays.ts:108 sourceNoteKey: 'map.overlay.parkingType.note2'); the old rows survive only because deleting them is a frontend change.",
       "keys": [
         "map.overlay.energyLabel.note",
@@ -63,6 +57,70 @@
         "map.overlay.parkingType.public",
         "map.overlay.parkingType.unknown",
         "map.overlay.custom.legend"
+      ]
+    },
+    {
+      "reason": "READ THROUGH A COMPUTED KEY, not a literal, so the checker cannot see them (it matches quoted strings). The 24 month rows are built by `monthsShort()` / `monthsFull()` in frontend/src/lib/charts.ts and `heatMonths()` in frontend/src/lib/netloadHeatmap.ts as `common.month.short.${i+1}` / `common.month.full.${i+1}`; the eight sankey node names by `sankeyName()` in charts.ts as `chart.sankey.${id}`. All 32 are live on screen — a language switch changes them — and none of them is dead. Added by the A-16 sweep, 27 Jul 2026.",
+      "keys": [
+        "common.month.short.1",
+        "common.month.short.2",
+        "common.month.short.3",
+        "common.month.short.4",
+        "common.month.short.5",
+        "common.month.short.6",
+        "common.month.short.7",
+        "common.month.short.8",
+        "common.month.short.9",
+        "common.month.short.10",
+        "common.month.short.11",
+        "common.month.short.12",
+        "common.month.full.1",
+        "common.month.full.2",
+        "common.month.full.3",
+        "common.month.full.4",
+        "common.month.full.5",
+        "common.month.full.6",
+        "common.month.full.7",
+        "common.month.full.8",
+        "common.month.full.9",
+        "common.month.full.10",
+        "common.month.full.11",
+        "common.month.full.12",
+        "chart.sankey.consumption",
+        "chart.sankey.importElectricity",
+        "chart.sankey.importGas",
+        "chart.sankey.importFuel",
+        "chart.sankey.importHeatNet",
+        "chart.sankey.importHydrogen",
+        "chart.sankey.exportElectricity",
+        "chart.sankey.exportHydrogen"
+      ]
+    },
+    {
+      "reason": "Died on main during the night of 26-27 Jul, before this sweep. `ehub.panel.open` named the duplicate Energiehub button in the app header, removed in commit 7d44ff6 (the fourth type button in the left rail is the one way in now). `ehub.dashboard.saveLoad.note` said saving and loading scenarios was not ported; commit 334e228 built the on-device slots, so the sentence is no longer true and the panel says what it really does instead. Both rows are kept rather than deleted because the wording is reviewed text.",
+      "keys": [
+        "ehub.panel.open",
+        "ehub.dashboard.saveLoad.note"
+      ]
+    },
+    {
+      "reason": "READ THROUGH A COMPUTED KEY: `modeName(id)` in frontend/src/lib/i18n/labels.ts turns a raw state id ('jaar', 'zomer', 'hoogste', …) into `mode.${id}`, so the checker's literal scan cannot see them. They are live: the chart download name and its aria-label used to leak the Dutch id in the English interface, and these rows are what fixed that. Added by the A-16 sweep, 27 Jul 2026.",
+      "keys": [
+        "mode.jaar",
+        "mode.maand",
+        "mode.zomer",
+        "mode.winter",
+        "mode.seizoen",
+        "mode.dagnacht",
+        "mode.week",
+        "mode.weekweekend",
+        "mode.zomerwinter",
+        "mode.hoogste",
+        "mode.laagste",
+        "mode.nacht",
+        "mode.dag",
+        "mode.weekdagen",
+        "mode.weekend"
       ]
     }
   ]

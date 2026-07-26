@@ -14,6 +14,7 @@
     good?: boolean
     deltaText?: string
   } = $props()
+  import { t } from '../i18n/labels'
 </script>
 
 <div class="lux-panel lux-kpi">
@@ -22,7 +23,7 @@
     {#if good}<svg class="kpi-mark" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
                    stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>{/if}{value}{#if unit}<span class="lux-kpi-unit">{unit}</span>{/if}
   </div>
-  {#if deltaText}<div class="mt-1 text-xs font-semibold text-accent tabular-nums" title="Verschil t.o.v. de Huidige situatie">{deltaText}<span class="font-normal text-faint"> t.o.v. nu</span></div>{/if}
+  {#if deltaText}<div class="mt-1 text-xs font-semibold text-accent tabular-nums" title={t('kpi.deltaTitle')}>{deltaText}<span class="font-normal text-faint">{t('kpi.deltaSuffix')}</span></div>{/if}
   {#if context}<div class="mt-1 text-xs text-faint">{context}</div>{/if}
 </div>
 

@@ -28,10 +28,10 @@
   import { isCompanyGc } from './lib/company'
   import { applyControls, contractRequest, ehubState, pickCapacitySharingGc, resetCapacitySharingSettings, validateContract } from './lib/ehub.svelte'
 
-  const datasets = [
-    { value: 'businesspark', label: 'Bedrijventerrein' },
-    { value: 'woonwijk', label: 'Woonwijk' },
-  ]
+  const datasets = $derived([
+    { value: 'businesspark', label: t('app.dataset.businesspark') },
+    { value: 'woonwijk', label: t('app.dataset.residential') },
+  ])
   // Kaart-chrome: aanzicht (2D/3D/3D+) en ondergrond. Donker/licht volgen het thema (guarded, in een effect hieronder).
   const dims = [
     { value: '2d', label: '2D' },
@@ -40,11 +40,12 @@
   ]
   // 'kaart' = de thema-ondergrond (donker/licht volgt het thema automatisch) — dus geen aparte
   // donker/licht-knoppen meer. PDOK en luchtfoto zijn vaste keuzes.
-  const basemaps = [
-    { value: 'kaart', label: 'kaart' },
+  const BASEMAP_VALUES = ['kaart', 'grijs', 'luchtfoto']
+  const basemaps = $derived([
+    { value: 'kaart', label: t('app.basemap.map') },
     { value: 'grijs', label: 'PDOK' },
-    { value: 'luchtfoto', label: 'luchtfoto' },
-  ]
+    { value: 'luchtfoto', label: t('app.basemap.aerial') },
+  ])
   // Deelbare URL: dataset + scenario + sliderwaarden staan in de hash (#ds=..&sc=..&s=<json>). Bij laden
   // gelezen (heeft voorrang op localStorage); de scenario/slider-staat wordt na de eerste load eenmalig toegepast.
   function parseHash() {
@@ -68,7 +69,7 @@
   let viewDim = $state('2d')           // 2d | 3d | 3dplus
   // Ondergrond: onthouden over reloads; anders de thema-standaard (donker/licht).
   function initBasemap() {
-    try { const s = localStorage.getItem('lux-basemap'); if (basemaps.some((b) => b.value === s)) return s } catch { /* ignore */ }
+    try { const s = localStorage.getItem('lux-basemap'); if (BASEMAP_VALUES.includes(s)) return s } catch { /* ignore */ }
     return 'kaart'
   }
   let basemap = $state(initBasemap())
@@ -1029,15 +1030,15 @@
        kijker iets over onze bouw, niet over zijn gebied. De WAARSCHUWING blijft staan: als de engine niet
        draait kijk je naar een bevroren momentopname, en dat mag het scherm niet verzwijgen. -->
   {#if !live}
-    <span class="lux-status lux-status--warning" title="Engine-server niet bereikbaar — statische momentopname; start spike/tools/run_server.ps1 voor interactieve sliders">
+    <span class="lux-status lux-status--warning" title={t('app.static.title')}>
       <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
-      Statisch
+      {t('app.static.badge')}
     </span>
   {/if}
   <div class="flex-1"></div>
-  <SegmentedControl options={datasets} bind:value={dataset} ariaLabel="Kies dataset" />
-  <SegmentedControl options={dims} bind:value={viewDim} ariaLabel="Aanzicht: 2D, 3D of 3D+" />
-  <SegmentedControl options={basemaps} bind:value={basemap} ariaLabel="Ondergrond" />
+  <SegmentedControl options={datasets} bind:value={dataset} ariaLabel={t('app.aria.dataset')} />
+  <SegmentedControl options={dims} bind:value={viewDim} ariaLabel={t('app.aria.view')} />
+  <SegmentedControl options={basemaps} bind:value={basemap} ariaLabel={t('app.aria.basemap')} />
   <!-- Lagen-popover: aan/uit per kaartlaag, PLUS (smaakronde 1) de kaartlaag-kiezer die tot vandaag als
        tweede `Lagen`-tegel linksonder over de kaart hing. Eén lagen-knop, bovenaan. -->
   <div class="relative">
@@ -1045,60 +1046,60 @@
       type="button"
       onclick={() => (layersOpen = !layersOpen)}
       aria-expanded={layersOpen}
-      title="Kaartlagen kiezen"
+      title={t('app.layers.title')}
       class="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {layersOpen || knelpunt ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
-      Lagen
+      {t('map.overlay.toggle')}
     </button>
     {#if layersOpen}
-      <button type="button" class="fixed inset-0 z-20 cursor-default" aria-label="Sluiten" onclick={() => (layersOpen = false)}></button>
+      <button type="button" class="fixed inset-0 z-20 cursor-default" aria-label={t('common.close')} onclick={() => (layersOpen = false)}></button>
       <div class="absolute right-0 top-9 z-30 max-h-[calc(100vh-5rem)] w-72 overflow-y-auto rounded-lg border border-border bg-surface p-2 shadow-lg lux-scroll">
-        <p class="px-2 pb-1 pt-1 font-heading text-xs font-semibold text-faint">Elektriciteitsnet</p>
+        <p class="px-2 pb-1 pt-1 font-heading text-xs font-semibold text-faint">{t('app.layers.electricityGrid')}</p>
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
           <input type="checkbox" bind:checked={showNet} class="accent-accent" />
-          Net-lijnen &amp; stations
+          {t('app.layers.netLines')}
         </label>
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs {showNet ? 'text-text' : 'text-faint'} hover:bg-border/40">
           <input type="checkbox" bind:checked={knelpunt} disabled={!showNet} class="accent-accent" />
-          Trafo-knelpunten (belasting)
+          {t('app.layers.trafoBottlenecks')}
         </label>
-        <p class="px-2 pt-1 text-[11px] leading-snug text-faint">Kleurt de trafo's naar piek/capaciteit — netkaart-laag geschat, modelknopen berekend uit de doorrekening. Klik een trafo voor het belasting-detail.</p>
-        <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">Extra lagen</p>
+        <p class="px-2 pt-1 text-[11px] leading-snug text-faint">{t('app.layers.trafoNote')}</p>
+        <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.extra')}</p>
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
           <input type="checkbox" bind:checked={showChargers} class="accent-accent" />
-          Publieke laadpalen
+          {t('app.layers.publicChargers')}
         </label>
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
           <input type="checkbox" bind:checked={showStoringen} class="accent-accent" />
-          Storingen (12 mnd, PC4)
+          {t('app.layers.outages')}
         </label>
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
           <input type="checkbox" bind:checked={showCongestie} class="accent-accent" />
-          Transportschaarste (voedingsgebieden)
+          {t('app.layers.congestion')}
         </label>
         {#if showCongestie}
           <div class="flex items-center gap-1 px-2 pb-1 pt-0.5">
-            <button type="button" onclick={() => (congMode = 'afname')} class="rounded px-2 py-0.5 text-[11px] {congMode === 'afname' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">afname (LDN)</button>
-            <button type="button" onclick={() => (congMode = 'opwek')} class="rounded px-2 py-0.5 text-[11px] {congMode === 'opwek' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">opwek (ODN)</button>
+            <button type="button" onclick={() => (congMode = 'afname')} class="rounded px-2 py-0.5 text-[11px] {congMode === 'afname' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">{t('app.layers.congOfftake')}</button>
+            <button type="button" onclick={() => (congMode = 'opwek')} class="rounded px-2 py-0.5 text-[11px] {congMode === 'opwek' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">{t('app.layers.congFeedin')}</button>
           </div>
         {/if}
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
           <input type="checkbox" bind:checked={showFeeders} class="accent-accent" />
-          Verzorgingsgebieden (LV/MS/HV)
+          {t('app.layers.feeders')}
         </label>
         {#if showFeeders}
           <div class="flex items-center gap-1 px-2 pb-1 pt-0.5">
-            {#each [['LV', 'LS-trafo'], ['MS', 'MS-station'], ['HV', 'HV-station']] as [lvl, lbl]}
+            {#each [['LV', t('map.level.lvTrafo')], ['MS', t('map.level.mvStation')], ['HV', t('map.level.hvStation')]] as [lvl, lbl]}
               <button type="button" onclick={() => (feederLevel = lvl)} class="rounded px-2 py-0.5 text-[11px] {feederLevel === lvl ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">{lbl}</button>
             {/each}
           </div>
-          <p class="px-2 pb-1 text-[11px] leading-snug text-faint">Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten.</p>
+          <p class="px-2 pb-1 text-[11px] leading-snug text-faint">{t('app.layers.feedersNote')}</p>
         {/if}
         <!-- De kaartlaag-kiezer (f_initializeMapOverlayButtons): waarmee kleurt de kaart de panden? Stond
              tot vandaag in een eigen `Lagen`-tegel linksonder; hier is hij één sectie verder in hetzelfde
              paneel. Verborgen zolang het bedrijfsportaal open staat — dat scherm heeft geen kaart. -->
         {#if geo && !portalOpen}
-          <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">Kaartlaag (kleuring)</p>
+          <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.overlayHeading')}</p>
           <div class="px-2 pb-1">
             <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} {congestionDirection} {loopLegend}
                              onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} />
@@ -1131,8 +1132,8 @@
   <button
     type="button"
     onclick={() => (showIntro = true)}
-    aria-label="Uitleg tonen"
-    title="Uitleg tonen"
+    aria-label={t('app.help.aria')}
+    title={t('app.help.aria')}
     class="grid h-8 w-8 place-items-center rounded-full border border-border text-muted transition hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
     <span class="font-heading text-base font-semibold">?</span>
   </button>
@@ -1230,21 +1231,21 @@
   <div class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(360px,92vw)] -translate-x-1/2 lux-panel p-4">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
-        <div class="text-xs text-faint">Aansluiting</div>
+        <div class="text-xs text-faint">{t('common.connection')}</div>
         <div class="break-all font-heading text-sm font-semibold">{selectedGc.id}</div>
       </div>
-      <button type="button" onclick={() => (selectedGcId = null)} aria-label="Sluiten"
+      <button type="button" onclick={() => (selectedGcId = null)} aria-label={t('common.close')}
               class="-mr-1 -mt-1 grid h-6 w-6 shrink-0 place-items-center rounded text-faint hover:text-text">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
     <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-      <div><div class="text-xs text-faint">Productie</div><div class="tabular-nums">{fmtMWh(selectedGc.produced_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
-      <div><div class="text-xs text-faint">Verbruik</div><div class="tabular-nums">{fmtMWh(selectedGc.consumed_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
-      <div><div class="text-xs text-faint">Import</div><div class="tabular-nums">{fmtMWh(selectedGc.import_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
-      <div><div class="text-xs text-faint">Export</div><div class="tabular-nums">{fmtMWh(selectedGc.export_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
-      <div><div class="text-xs text-faint">Piek afname</div><div class="tabular-nums">{fmt1(selectedGc.peakDelivery_kW)} <span class="text-xs text-muted">kW</span></div></div>
-      <div><div class="text-xs text-faint">Piek teruglev.</div><div class="tabular-nums">{fmt1(selectedGc.peakFeedin_kW)} <span class="text-xs text-muted">kW</span></div></div>
+      <div><div class="text-xs text-faint">{t('common.production')}</div><div class="tabular-nums">{fmtMWh(selectedGc.produced_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
+      <div><div class="text-xs text-faint">{t('common.consumption')}</div><div class="tabular-nums">{fmtMWh(selectedGc.consumed_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
+      <div><div class="text-xs text-faint">{t('common.import')}</div><div class="tabular-nums">{fmtMWh(selectedGc.import_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
+      <div><div class="text-xs text-faint">{t('common.export')}</div><div class="tabular-nums">{fmtMWh(selectedGc.export_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
+      <div><div class="text-xs text-faint">{t('common.peakOfftake')}</div><div class="tabular-nums">{fmt1(selectedGc.peakDelivery_kW)} <span class="text-xs text-muted">kW</span></div></div>
+      <div><div class="text-xs text-faint">{t('app.readout.peakFeedinShort')}</div><div class="tabular-nums">{fmt1(selectedGc.peakFeedin_kW)} <span class="text-xs text-muted">kW</span></div></div>
     </div>
   </div>
 {/if}
@@ -1336,11 +1337,11 @@
           <div class="mb-3">
             <SegmentedControl
               size="sm"
-              ariaLabel="Aanzicht van deze aansluiting"
+              ariaLabel={t('app.gcView.aria')}
               testid="company-view-switch"
               value={rightView}
               onselect={(v) => (rightView = v)}
-              options={[{ value: 'scope', label: 'Aansluiting' }, { value: 'company', label: 'Bedrijfsscherm' }]} />
+              options={[{ value: 'scope', label: t('app.gcView.connection') }, { value: 'company', label: t('app.gcView.company') }]} />
           </div>
         {/if}
         {#if companyAvailable && rightView === 'company'}

@@ -7,6 +7,7 @@
   import { onMount } from 'svelte'
   import { themeState } from '../theme.svelte.js'
   import { cssVar } from '../format.js'
+  import { t, tf } from '../i18n/labels'
 
   // `build` returns an ECharts option object; typed `any` at this boundary because the option builders live in
   // the (still-JS) charts.js. `label` is an optional a11y/debug hint AND the PNG-export filename stem.
@@ -75,8 +76,8 @@
   <button
     type="button"
     onclick={download}
-    title="Download deze grafiek als PNG-afbeelding"
-    aria-label={`Download grafiek ${label} als afbeelding`}
+    title={t('chart.download.title')}
+    aria-label={tf('chart.download.aria', { label })}
     class="absolute right-1 top-1 z-10 grid h-7 w-7 place-items-center rounded-md border border-border bg-surface/85 text-muted opacity-0 shadow-sm backdrop-blur-sm transition hover:text-accent focus-visible:opacity-100 group-hover:opacity-100">
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />

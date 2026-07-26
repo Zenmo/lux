@@ -31,7 +31,7 @@
   // Alleen LEZEN uit de kaartlaag-registratie: de klassegrenzen en hun teksten, zodat de legenda
   // hierboven exact dezelfde klassen benoemt als de strip in het lagen-paneel. Eén definitie, twee lezers.
   import { bucketsFor, overlayDef, projectTypeOf } from '../overlays'
-  import { t } from '../i18n/labels'
+  import { t, tf } from '../i18n/labels'
 
   let { geo = null, buildings = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
 
@@ -64,8 +64,8 @@
   const BASES = {
     dark:      { tiles: ['https://a.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png'], attr: '© OpenStreetMap © CARTO', bg: '#0a0d12', dim: 0.85 },
     light:     { tiles: ['https://a.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png'], attr: '© OpenStreetMap © CARTO', bg: '#dfe4ea', dim: 1 },
-    grijs:     { tiles: ['https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png'], attr: '© PDOK / Kadaster — BRT achtergrondkaart', bg: '#e8e5dd', dim: 1 },
-    luchtfoto: { tiles: ['https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_ortho25/EPSG:3857/{z}/{x}/{y}.jpeg'], attr: '© PDOK / Beeldmateriaal Nederland — luchtfoto 25 cm', bg: '#c2c6b6', dim: 1 },
+    grijs:     { tiles: ['https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png'], attr: t('map.attr.pdokGrey'), bg: '#e8e5dd', dim: 1 },
+    luchtfoto: { tiles: ['https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_ortho25/EPSG:3857/{z}/{x}/{y}.jpeg'], attr: t('map.attr.pdokAerial'), bg: '#c2c6b6', dim: 1 },
   }
   const base = (b) => BASES[b] || BASES.dark
 
@@ -74,7 +74,7 @@
   //    Values live in dataviz-tokens.css palette 2; the width and dash columns are the companion cues and
   //    stay here, because they are what rescues the two deuteranopia collapses inside this ramp. ──
   const VCLASS = [
-    [0,      'onbekend/LV', '--dv-vclass-unknown', 1.0, [2, 4]],
+    [0,      t('map.vclass.unknown'), '--dv-vclass-unknown', 1.0, [2, 4]],
     [3000,   '3 kV',        '--dv-vclass-3kv',     1.5, null],
     [10000,  '10 kV',       '--dv-vclass-10kv',    2.0, null],
     [20000,  '20 kV',       '--dv-vclass-20kv',    2.5, null],
@@ -1165,29 +1165,29 @@
     const base = []
     if (legendSelCount) {
       base.push({
-        label: legendSelCount > 1 ? 'Selectie (gekozen panden)' : 'Selectie (gekozen pand)',
+        label: t(legendSelCount > 1 ? 'map.legend.selectionMany' : 'map.legend.selectionOne'),
         shape: 'ring', color: 'var(--lux-accent-strong)', count: legendSelCount,
-        note: 'De kaart tekent een dikke omtrek om het pand — vorm, niet alleen kleur.',
+        note: t('map.legend.selectionNote'),
       })
     }
     // Staat er een kaartlaag aan, dan schildert `houses-fill` NIET meer de accentkleur maar de
     // klassekleur van die laag. Deze rij zegt dat dan ook, want een teal swatch zou hier een kleur
     // beloven die de kaart op dat moment nergens tekent.
     base.push(overlayOn
-      ? { label: 'Gebouw (BAG-pand) — kleur komt van de kaartlaag hierboven', shape: 'square', count: legendBuildingCount }
-      : { label: 'Gebouw (BAG-pand)', shape: 'square', color: 'var(--lux-accent-fill)', count: legendBuildingCount })
+      ? { label: t('map.legend.buildingOverlay'), shape: 'square', count: legendBuildingCount }
+      : { label: t('map.legend.building'), shape: 'square', color: 'var(--lux-accent-fill)', count: legendBuildingCount })
     if (legendFallbackCount) {
-      base.push({ label: 'Aansluiting zonder pand', shape: 'dot', color: 'var(--lux-text-muted)', count: legendFallbackCount })
+      base.push({ label: t('map.legend.gcNoBuilding'), shape: 'dot', color: 'var(--lux-text-muted)', count: legendFallbackCount })
     }
     if (legendNodeCount) {
       base.push({
-        label: knelpunt ? 'Trafo (gekleurd naar belasting)' : 'Trafo (kleur = stationstype)',
+        label: t(knelpunt ? 'map.legend.trafoByLoad' : 'map.legend.trafoByType'),
         shape: 'dot', color: knelpunt ? 'var(--dv-load-mid)' : 'var(--dv-station-net)', count: legendNodeCount,
       })
     }
     out.push({
-      title: 'GEBOUWEN & AANSLUITINGEN',
-      note: '(het origineel splitst hier ook nog gedetailleerd/standaard bedrijf — die klasse tekent deze kaart niet)',
+      title: t('map.legend.buildingsTitle'),
+      note: t('map.legend.buildingsNote'),
       rows: base,
     })
 
@@ -1197,69 +1197,69 @@
     // kaartlagen hierboven — de oude kopie was al gaan afwijken (#22c55e waar de kaart #1a9850 tekent).
     if (showNet && net) {
       out.push({
-        title: 'ELEKTRICITEITSNET',
-        note: '(spanning = kleur + dikte + streepjes)',
+        title: t('map.legend.netTitle'),
+        note: t('map.legend.netNote'),
         rows: [
-          { label: 'MS 10 kV', shape: 'line', color: 'var(--dv-vclass-10kv)' },
-          { label: 'MS 20–30 kV', shape: 'line', color: 'var(--dv-vclass-20kv)' },
-          { label: 'HV 50–150 kV', shape: 'line', color: 'var(--dv-vclass-150kv)', dashed: true },
-          { label: 'EHV 220–380 kV', shape: 'line', color: 'var(--dv-vclass-380kv)', dashed: true },
-          { label: 'brug (geschat)', shape: 'line', color: 'var(--dv-vclass-unknown)', dashed: true },
-          { label: 'HV-station', shape: 'dot', color: 'var(--dv-station-hv)' },
-          { label: 'Hoofdstation', shape: 'dot', color: 'var(--dv-station-hoofd)' },
-          { label: 'LS-trafo (Netstation)', shape: 'dot', color: 'var(--dv-station-net)' },
+          { label: t('map.legend.mv10'), shape: 'line', color: 'var(--dv-vclass-10kv)' },
+          { label: t('map.legend.mv2030'), shape: 'line', color: 'var(--dv-vclass-20kv)' },
+          { label: t('map.legend.hv50150'), shape: 'line', color: 'var(--dv-vclass-150kv)', dashed: true },
+          { label: t('map.legend.ehv220380'), shape: 'line', color: 'var(--dv-vclass-380kv)', dashed: true },
+          { label: t('map.legend.bridgeEstimated'), shape: 'line', color: 'var(--dv-vclass-unknown)', dashed: true },
+          { label: t('map.legend.hvStation'), shape: 'dot', color: 'var(--dv-station-hv)' },
+          { label: t('map.legend.mainStation'), shape: 'dot', color: 'var(--dv-station-hoofd)' },
+          { label: t('map.legend.lvTrafo'), shape: 'dot', color: 'var(--dv-station-net)' },
         ],
       })
       if (knelpunt) {
         out.push({
-          title: 'TRAFO-BELASTING',
-          note: '(piek / capaciteit · netkaart geschat, modelknopen berekend)',
+          title: t('map.legend.trafoLoadTitle'),
+          note: t('map.legend.trafoLoadNote'),
           rows: [
-            { label: 'onder 60 % — ruim', shape: 'dot', color: 'var(--dv-load-low)' },
-            { label: '60–80 %', shape: 'dot', color: 'var(--dv-load-mid)' },
-            { label: '80–100 % — krap', shape: 'dot', color: 'var(--dv-load-high)' },
-            { label: 'boven 100 % — overbelast', shape: 'dot', color: 'var(--dv-load-over)' },
-            { label: 'onbekend', shape: 'dot', color: 'var(--dv-load-unknown)', dashed: true },
+            { label: t('map.legend.load60'), shape: 'dot', color: 'var(--dv-load-low)' },
+            { label: t('map.legend.load6080'), shape: 'dot', color: 'var(--dv-load-mid)' },
+            { label: t('map.legend.load80100'), shape: 'dot', color: 'var(--dv-load-high)' },
+            { label: t('map.legend.load100'), shape: 'dot', color: 'var(--dv-load-over)' },
+            { label: t('map.legend.loadUnknown'), shape: 'dot', color: 'var(--dv-load-unknown)', dashed: true },
           ],
         })
       }
     }
     if (showCongestie && congestie) {
       out.push({
-        title: 'TRANSPORTSCHAARSTE',
-        note: `(${congMode === 'opwek' ? 'opwek / ODN' : 'afname / LDN'})`,
+        title: t('map.legend.congestionTitle'),
+        note: t(congMode === 'opwek' ? 'map.legend.congestionFeedin' : 'map.legend.congestionOfftake'),
         rows: [
-          { label: 'ruim', shape: 'square', color: 'var(--dv-load-low)' },
-          { label: 'beperkt', shape: 'square', color: 'var(--dv-load-mid)' },
-          { label: 'vol', shape: 'square', color: 'var(--dv-load-high)' },
-          { label: 'wachtrij / congestie', shape: 'square', color: 'var(--dv-load-over)' },
+          { label: t('map.legend.ample'), shape: 'square', color: 'var(--dv-load-low)' },
+          { label: t('map.legend.limited'), shape: 'square', color: 'var(--dv-load-mid)' },
+          { label: t('map.legend.full'), shape: 'square', color: 'var(--dv-load-high)' },
+          { label: t('map.legend.queue'), shape: 'square', color: 'var(--dv-load-over)' },
         ],
       })
     }
     if (showStoringen && storingen) {
       out.push({
-        title: 'STORINGEN',
-        note: '(12 mnd, PC4)',
+        title: t('map.legend.outagesTitle'),
+        note: t('map.legend.outagesNote'),
         rows: [
-          { label: '1–4', shape: 'square', color: 'var(--dv-outage-low)' },
-          { label: '5–9', shape: 'square', color: 'var(--dv-outage-mid)' },
-          { label: '10 of meer', shape: 'square', color: 'var(--dv-outage-high)' },
+          { label: t('map.legend.outages14'), shape: 'square', color: 'var(--dv-outage-low)' },
+          { label: t('map.legend.outages59'), shape: 'square', color: 'var(--dv-outage-mid)' },
+          { label: t('map.legend.outages10'), shape: 'square', color: 'var(--dv-outage-high)' },
         ],
       })
     }
     if (showFeeders && feeders) {
-      const lvl = feederLevel === 'LV' ? 'LS-trafo' : feederLevel === 'MS' ? 'MS-station' : 'HV-station'
+      const lvl = t(feederLevel === 'LV' ? 'map.level.lvTrafo' : feederLevel === 'MS' ? 'map.level.mvStation' : 'map.level.hvStation')
       out.push({
-        title: 'VERZORGINGSGEBIEDEN',
+        title: t('map.legend.feedersTitle'),
         note: `(${lvl})`,
         rows: [
-          { label: 'gebied · optelsom van de gekoppelde panden', shape: 'square', color: feederVar(feederLevel) },
-          { label: 'hiërarchie geschat (attach-brug)', shape: 'line', color: feederVar(feederLevel), dashed: true },
+          { label: t('map.legend.feederArea'), shape: 'square', color: feederVar(feederLevel) },
+          { label: t('map.legend.feederEstimated'), shape: 'line', color: feederVar(feederLevel), dashed: true },
         ],
       })
     }
     if (showChargers && chargers) {
-      out.push({ title: 'LAADPALEN', rows: [{ label: 'Publieke laadpaal', shape: 'dot', color: 'var(--dv-marker-charger)' }] })
+      out.push({ title: t('map.legend.chargersTitle'), rows: [{ label: t('map.legend.publicCharger'), shape: 'dot', color: 'var(--dv-marker-charger)' }] })
     }
     return out
   })
@@ -1303,7 +1303,7 @@
         <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"
              stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>
       </span>
-      bronnen
+      {t('map.sources')}
     </button>
   </div>
 {/if}
@@ -1316,58 +1316,58 @@
     <div class="lux-panel flex flex-col gap-1.5 px-3 py-2 text-xs">
       {#if selected.charger}
         <div class="flex items-start justify-between gap-2">
-          <span class="font-heading font-semibold text-text">🔌 {selected.charger.title || 'Laadpaal'}</span>
-          <button type="button" onclick={() => (selected = null)} aria-label="Sluiten" class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
+          <span class="font-heading font-semibold text-text">🔌 {selected.charger.title || t('map.readout.charger')}</span>
+          <button type="button" onclick={() => (selected = null)} aria-label={t('common.close')} class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
         </div>
-        <span class="text-muted">{selected.charger.town || ''}{selected.charger.points ? ` · ${selected.charger.points} laadpunt${selected.charger.points > 1 ? 'en' : ''}` : ''}</span>
-        {#if selected.charger.kw}<span class="text-muted">Tot {selected.charger.kw} kW per punt{selected.charger.totkw ? ` · ${selected.charger.totkw} kW opgesteld` : ''}</span>{/if}
+        <span class="text-muted">{selected.charger.town || ''}{selected.charger.points ? tf(selected.charger.points > 1 ? 'map.readout.chargePoints' : 'map.readout.chargePoint', { n: selected.charger.points }) : ''}</span>
+        {#if selected.charger.kw}<span class="text-muted">{tf('map.readout.chargerKw', { kw: selected.charger.kw })}{selected.charger.totkw ? tf('map.readout.chargerTotKw', { kw: selected.charger.totkw }) : ''}</span>{/if}
       {:else if selected.congestie}
         {@const c = selected.congestie}
-        {@const lbl = (s) => s >= 3 ? 'wachtrij/vol (rood)' : s === 2 ? 'vol (oranje)' : s === 1 ? 'beperkt (geel)' : s === 0 ? 'ruim (groen)' : 'onbekend'}
+        {@const lbl = (s) => t(s >= 3 ? 'map.readout.congQueue' : s === 2 ? 'map.readout.congFull' : s === 1 ? 'map.readout.congLimited' : s === 0 ? 'map.readout.congAmple' : 'map.readout.congUnknown')}
         <!-- Zelfde ramp als de kaart (dataviz palette 4) en dezelfde tweede cue: de RINGDIKTE stapt met de
              klasse, zodat de stip ook zonder kleur te lezen is. Dit was kopie 4 van 5 van dezelfde ramp. -->
         {@const dot = (s) => s >= 3 ? 'var(--dv-load-over)' : s === 2 ? 'var(--dv-load-high)' : s === 1 ? 'var(--dv-load-mid)' : s === 0 ? 'var(--dv-load-low)' : 'var(--dv-load-unknown)'}
         {@const ring = (s) => s >= 3 ? 2.6 : s === 2 ? 1.8 : s === 1 ? 1.2 : s === 0 ? 0.6 : 0}
         <div class="flex items-start justify-between gap-2">
           <span class="font-heading font-semibold text-text">{c.naam || c.vg}</span>
-          <button type="button" onclick={() => (selected = null)} aria-label="Sluiten" class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
+          <button type="button" onclick={() => (selected = null)} aria-label={t('common.close')} class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
         </div>
-        <span class="text-muted">Voedingsgebied · {c.rnb || '—'}{c.jaar ? ` · ${c.jaar}` : ''}</span>
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(c.afname)};box-shadow:0 0 0 {ring(c.afname)}px var(--lux-text-muted)"></span>Afname (verbruik): {lbl(c.afname)}{c.cap_af != null ? ` · ${Math.round(c.ben_af)}/${Math.round(c.cap_af)} MW${c.wacht_af ? `, wachtrij ${Math.round(c.wacht_af)} MW` : ''}` : ''}</span>
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(c.opwek)};box-shadow:0 0 0 {ring(c.opwek)}px var(--lux-text-muted)"></span>Opwek (teruglevering): {lbl(c.opwek)}{c.cap_op != null ? ` · ${Math.round(c.ben_op)}/${Math.round(c.cap_op)} MW${c.wacht_op ? `, wachtrij ${Math.round(c.wacht_op)} MW` : ''}` : ''}</span>
-        <span class="text-faint">Bron: NBNL-capaciteitskaart (gemeten).</span>
+        <span class="text-muted">{tf('map.readout.supplyArea', { rnb: c.rnb || '—' })}{c.jaar ? ` · ${c.jaar}` : ''}</span>
+        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(c.afname)};box-shadow:0 0 0 {ring(c.afname)}px var(--lux-text-muted)"></span>{tf('map.readout.offtakeLabel', { state: lbl(c.afname) })}{c.cap_af != null ? tf('map.readout.capMw', { used: Math.round(c.ben_af), cap: Math.round(c.cap_af) }) + (c.wacht_af ? tf('map.readout.queueMw', { mw: Math.round(c.wacht_af) }) : '') : ''}</span>
+        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(c.opwek)};box-shadow:0 0 0 {ring(c.opwek)}px var(--lux-text-muted)"></span>{tf('map.readout.feedinLabel', { state: lbl(c.opwek) })}{c.cap_op != null ? tf('map.readout.capMw', { used: Math.round(c.ben_op), cap: Math.round(c.cap_op) }) + (c.wacht_op ? tf('map.readout.queueMw', { mw: Math.round(c.wacht_op) }) : '') : ''}</span>
+        <span class="text-faint">{t('map.readout.nbnlSource')}</span>
       {:else if selected.storing}
         {@const s = selected.storing}
         <div class="flex items-start justify-between gap-2">
-          <span class="font-heading font-semibold text-text">Postcodegebied {s.pc4}</span>
-          <button type="button" onclick={() => (selected = null)} aria-label="Sluiten" class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
+          <span class="font-heading font-semibold text-text">{tf('map.readout.postcodeArea', { pc4: s.pc4 })}</span>
+          <button type="button" onclick={() => (selected = null)} aria-label={t('common.close')} class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
         </div>
         <!-- Storingen-ramp (dataviz palette 5) + ringdikte als tweede cue; het aantal staat er ook in cijfers. -->
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{s.n12 >= 10 ? 'var(--dv-outage-high)' : s.n12 >= 5 ? 'var(--dv-outage-mid)' : s.n12 >= 1 ? 'var(--dv-outage-low)' : 'var(--dv-load-unknown)'};box-shadow:0 0 0 {s.n12 >= 10 ? 2.6 : s.n12 >= 5 ? 1.6 : s.n12 >= 1 ? 0.8 : 0}px var(--lux-text-muted)"></span>{s.n12} storing{s.n12 === 1 ? '' : 'en'} in 12 mnd · {s.ntot} totaal (sinds 2012)</span>
-        <span class="text-faint">Liander iStoringen (elektriciteit). Stedin-gebieden: geen data.</span>
+        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{s.n12 >= 10 ? 'var(--dv-outage-high)' : s.n12 >= 5 ? 'var(--dv-outage-mid)' : s.n12 >= 1 ? 'var(--dv-outage-low)' : 'var(--dv-load-unknown)'};box-shadow:0 0 0 {s.n12 >= 10 ? 2.6 : s.n12 >= 5 ? 1.6 : s.n12 >= 1 ? 0.8 : 0}px var(--lux-text-muted)"></span>{tf(s.n12 === 1 ? 'map.readout.outageLineOne' : 'map.readout.outageLine', { n12: s.n12, ntot: s.ntot })}</span>
+        <span class="text-faint">{t('map.readout.outageSource')}</span>
       {:else if selected.feeder}
         {@const f = selected.feeder}
-        {@const lvlLabel = f.level === 'LV' ? 'LS-trafo · verzorgingsgebied' : f.level === 'MS' ? 'MS-station · verzorgingsgebied' : 'HV-station · verzorgingsgebied'}
+        {@const lvlLabel = t(f.level === 'LV' ? 'map.readout.feederLv' : f.level === 'MS' ? 'map.readout.feederMv' : 'map.readout.feederHv')}
         <div class="flex items-start justify-between gap-2">
           <span class="font-heading font-semibold text-text">{f.naam || f.trafo_id || '—'}</span>
-          <button type="button" onclick={clearSelection} aria-label="Sluiten" class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
+          <button type="button" onclick={clearSelection} aria-label={t('common.close')} class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
         </div>
         <span class="flex items-center gap-1.5 text-muted"><span class="lg-sw" style="background:{feederVar(f.level)};opacity:0.8"></span>{lvlLabel}</span>
-        <span class="text-muted">{f.n_panden} panden{f.level === 'MS' ? ` · ${f.n_lv} LS-trafo's` : f.level === 'HV' ? ` · ${f.n_ms} MS-gebieden` : ''}</span>
-        {#if f.level === 'LV'}<span class="text-faint">Hiërarchie naar boven: {f.zeker ? 'zeker (over echt netpad)' : 'geschat (via attach-brug)'}{f.reached_tennet ? '' : ' · bereikt TenneT niet'}</span>{/if}
-        <span class="text-faint">Vorm = optelsom van de gekoppelde panden (flex-lab); hoger niveau = union van het lagere. Klik op de lege kaart om te wissen.</span>
+        <span class="text-muted">{tf('map.readout.feederBuildings', { n: f.n_panden })}{f.level === 'MS' ? tf('map.readout.feederLvCount', { n: f.n_lv }) : f.level === 'HV' ? tf('map.readout.feederMvCount', { n: f.n_ms }) : ''}</span>
+        {#if f.level === 'LV'}<span class="text-faint">{tf('map.readout.hierarchyPrefix', { state: t(f.zeker ? 'map.readout.hierarchyCertain' : 'map.readout.hierarchyEstimated') })}{f.reached_tennet ? '' : t('map.readout.noTennet')}</span>{/if}
+        <span class="text-faint">{t('map.readout.feederShape')}</span>
       {:else}
       <div class="flex items-start justify-between gap-2">
         <span class="font-heading font-semibold text-text">{selected.st}{selected.name ? ` — ${selected.name}` : ''}</span>
-        <button type="button" onclick={clearSelection} aria-label="Sluiten" class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
+        <button type="button" onclick={clearSelection} aria-label={t('common.close')} class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
       </div>
       {#if selected.ratio != null}
         <!-- Trafo-belasting: dezelfde ramp én dezelfde ringdikte-stap als de stations op de kaart (kopie 5 van 5). -->
-        <span class="mt-1 flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:8px;height:8px;background:{selected.ratio >= 1 ? 'var(--dv-load-over)' : selected.ratio >= 0.8 ? 'var(--dv-load-high)' : selected.ratio >= 0.6 ? 'var(--dv-load-mid)' : 'var(--dv-load-low)'};box-shadow:0 0 0 {selected.ratio >= 1 ? 2.6 : selected.ratio >= 0.8 ? 1.8 : selected.ratio >= 0.6 ? 1.2 : 0.6}px var(--lux-text-muted)"></span>Belasting {Math.round(selected.ratio * 100)}% · piek {Math.max(selected.afn || 0, selected.ter || 0)} kW / {selected.kva} kVA <span class="text-faint">(geschat)</span></span>
+        <span class="mt-1 flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:8px;height:8px;background:{selected.ratio >= 1 ? 'var(--dv-load-over)' : selected.ratio >= 0.8 ? 'var(--dv-load-high)' : selected.ratio >= 0.6 ? 'var(--dv-load-mid)' : 'var(--dv-load-low)'};box-shadow:0 0 0 {selected.ratio >= 1 ? 2.6 : selected.ratio >= 0.8 ? 1.8 : selected.ratio >= 0.6 ? 1.2 : 0.6}px var(--lux-text-muted)"></span>{tf('map.readout.trafoLoad', { pct: Math.round(selected.ratio * 100), peak: Math.max(selected.afn || 0, selected.ter || 0), kva: selected.kva })} <span class="text-faint">{t('map.readout.estimated')}</span></span>
       {:else}
-        <span class="text-faint">Geen belastingdata voor deze trafo.</span>
+        <span class="text-faint">{t('map.readout.noTrafoData')}</span>
       {/if}
-      <span class="text-faint">Klik op de lege kaart om te wissen.</span>
+      <span class="text-faint">{t('map.readout.clickToClear')}</span>
       {/if}
     </div>
   </div>

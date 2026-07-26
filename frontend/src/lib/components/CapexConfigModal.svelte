@@ -24,6 +24,7 @@
    * owned by the open translation PRs (#42 / #50 / #53) and are off limits, so this joins the i18n batch after.
    */
   import { tick } from 'svelte'
+  import { t, tf } from '../i18n/labels'
   import { CAPEX_ASSET_ROWS, capexRowModel, defaultIncludedAssets, toggleIncluded } from '../capexAssets'
   import type { CapexRowModel } from '../capexAssets'
   import type { CapexOpexAsset } from '../charts'
@@ -102,7 +103,7 @@
       aria-describedby={r.disabled ? `${idPrefix}-why-${r.key}` : undefined}
       onchange={() => toggle(r.key)} />
     <span class="cx__labels">
-      <span class="cx__label">{r.label}</span>
+      <span class="cx__label">{t(r.labelKey)}</span>
       {#if r.disabled}
         <span class="cx__why" id={`${idPrefix}-why-${r.key}`}>{r.reason}</span>
       {/if}
@@ -135,16 +136,16 @@
         type="button"
         class="cx__close"
         data-testid="capex-config-close"
-        aria-label="Sluiten"
+        aria-label={t('common.close')}
         onclick={() => onclose?.()}>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
 
-      <h2 class="cx__title" id={titleId}>Welke assets moeten meegenomen<br />worden in de totaal berekening?</h2>
-      <p class="cx__hint" id={hintId}>(Selecteer welke assets wel moeten worden meegenomen)</p>
+      <h2 class="cx__title" id={titleId}>{t('capex.dialog.title')}</h2>
+      <p class="cx__hint" id={hintId}>{t('capex.dialog.hint')}</p>
       {#if scopeLabel}
-        <p class="cx__scope">Geldt voor: {scopeLabel}</p>
+        <p class="cx__scope">{tf('capex.dialog.scope', { scope: scopeLabel })}</p>
       {/if}
 
       <div class="cx__cols">
@@ -156,18 +157,16 @@
            rows are explained once instead of fifteen times. All three numbers are counts of what the engine
            sent; none of them is a euro. -->
       <p class="cx__foot" data-testid="capex-config-count">
-        Meegerekend: <b>{nIncluded}</b> van de <b>{nServed}</b> assets die deze doorrekening heeft.
+        {t('capex.dialog.countA')}<b>{nIncluded}</b>{t('capex.dialog.countB')}<b>{nServed}</b>{t('capex.dialog.countC')}
         {#if nDead > 0}
-          De {nDead} grijze regels zitten niet in deze doorrekening — daarvoor stuurt de engine geen
-          CAPEX/OPEX, dus er valt niets aan of uit te vinken.
+          {tf('capex.dialog.dead', { n: nDead })}
         {/if}
         {#if nServed > 0 && nIncluded === 0}
-          Met niets aangevinkt staan CAPEX en OPEX op € 0 — dat is de uitkomst van je keuze, geen meting.
+          {t('capex.dialog.noneTicked')}
         {/if}
       </p>
       <p class="cx__foot cx__foot--faint">
-        {CAPEX_ASSET_ROWS.length} assets in de lijst van het origineel; een vinkje weglaten haalt het
-        jaarbedrag van dat asset uit het CAPEX/OPEX-totaal, het rekent niets nieuw uit.
+        {tf('capex.dialog.foot', { n: CAPEX_ASSET_ROWS.length })}
       </p>
     </div>
   </div>

@@ -1,9 +1,10 @@
 <script>
   import { themeState, toggleTheme } from '../theme.svelte.js'
+  import { t } from '../i18n/labels'
 </script>
 
 <button class="nd-theme-toggle" onclick={toggleTheme}
-        aria-label={themeState.current === 'dark' ? 'Schakel naar licht thema' : 'Schakel naar donker thema'}>
+        aria-label={t(themeState.current === 'dark' ? 'theme.toLight' : 'theme.toDark')}>
   {#if themeState.current === 'dark'}
     <!-- moon -->
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

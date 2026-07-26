@@ -23,6 +23,7 @@
   // de zon blijft wél draaien — alleen kleur en donker gaan eruit.
   import { sunClock, togglePlay, setStep, SPEED_LABEL, HOURS_PER_SECOND } from './sunClock.svelte.js'
   import { formatMoment, compassOf, HOURS_IN_YEAR, HOUR_STEP } from './solar.js'
+  import { t, tf } from '../i18n/labels'
 
   // `sun` = de uitkomst van sunAtHour(): het moment (hour/step/kalender) plus elevation/azimuth.
   // `phase` = het woord uit sunLight.js, zodat paneel en licht dezelfde grens gebruiken.
@@ -39,8 +40,8 @@
   const sunLine = $derived(
     sun == null ? ''
       : sun.elevation > 0
-        ? `zon ${elevation}° hoog · ${compass}`
-        : `zon ${Math.abs(elevation)}° onder de horizon`,
+        ? tf('sun.high', { deg: elevation, compass })
+        : tf('sun.below', { deg: Math.abs(elevation) }),
   )
 </script>
 
@@ -48,8 +49,8 @@
      data-neutral={sunClock.neutral ? 'true' : 'false'}>
   <button type="button" class="sunclk__play" onclick={togglePlay}
           aria-pressed={sunClock.playing} data-testid="sun-clock-play"
-          title={sunClock.playing ? `Pauzeer het jaar (loopt nu op ${SPEED_LABEL})` : `Speel het jaar af (${SPEED_LABEL} — ${HOURS_PER_SECOND} gesimuleerde uur per seconde)`}
-          aria-label={sunClock.playing ? 'Pauzeer' : 'Speel af'}>
+          title={sunClock.playing ? tf('sun.pause', { speed: t('sun.speedLabel') }) : tf('sun.play', { speed: t('sun.speedLabel'), hours: HOURS_PER_SECOND })}
+          aria-label={t(sunClock.playing ? 'sun.pauseAria' : 'sun.playAria')}>
     {#if sunClock.playing}
       <!-- twee balken = pauze; de VORM zegt het, niet de kleur -->
       <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
@@ -58,7 +59,7 @@
     {/if}
   </button>
 
-  <div class="sunclk__read" title={`Gesimuleerd moment: dag ${dayNumber} van 2025 · engine-stap ${step} van 35040 (kwartierstappen, jaar 2025, start 1 januari)`}>
+  <div class="sunclk__read" title={tf('sun.moment', { day: dayNumber, step })}>
     <span class="sunclk__time" data-testid="sun-clock-time">{read.time}</span>
     <span class="sunclk__date">{read.date}</span>
   </div>
@@ -66,16 +67,16 @@
   <div class="sunclk__col">
     <input class="sunclk__scrub" type="range" min="0" max={STEPS} step="1" value={step}
            style={`--pct:${pct}`} data-testid="sun-clock-scrub"
-           aria-label="Moment in het gesimuleerde jaar"
+           aria-label={t('sun.scrubAria')}
            aria-valuetext={`${read.date} ${read.time}`}
            oninput={(e) => setStep(e.currentTarget.value)} />
     <p class="sunclk__note" data-testid="sun-clock-note">
-      <span class="sunclk__phase">{phase}</span>{#if sunLine}<span class="sunclk__sun">· {sunLine}</span>{/if}
+      <span class="sunclk__phase">{t(phase)}</span>{#if sunLine}<span class="sunclk__sun">· {sunLine}</span>{/if}
     </p>
     {#if sunClock.neutral}
       <!-- DE INSTRUMENTREGEL IN WOORDEN. Verdwijnt zodra de kaartlaag uit gaat. -->
       <p class="sunclk__neutral" data-testid="sun-clock-neutral"
-         title="Een kaartlaag kleurt de gebouwen naar datawaarde. Zon-kleur en nacht zijn daarom uit; de richting van het licht blijft de klok volgen.">laag actief - licht neutraal</p>
+         title={t('sun.neutralTitle')}>{t('sun.neutral')}</p>
     {/if}
   </div>
 </div>

@@ -1,3 +1,4 @@
+// (A-16 sweep: the bucket labels read from the string table, so the legend follows the NL/EN switch.)
 // The remake's map-overlay control, as DATA: `OL_MapOverlayTypes` (8 values) + the bucket definitions each
 // overlay paints with.
 //
@@ -32,6 +33,7 @@
 // colour the map has not painted for weeks. They are deleted rather than repointed: one table owns the
 // colours, and this file owns the thresholds, the ranks, the widths and the legend text.
 
+import { t } from './i18n/labels'
 import type { LabelKey } from './i18n/labels'
 
 /** `OL_MapOverlayTypes` — the enum, in the remake's literal order (REMAKE_DELTA - interface.md §1). */
@@ -225,7 +227,7 @@ export function bucketsFor(overlay: MapOverlay, projectType: ProjectType): reado
     case 'PV_PRODUCTION': {
       const medium = projectType === 'RESIDENTIAL' ? 4.5 : 90
       return [
-        { rank: 1, min: 0, max: 0.0005, lineWidth: widthFor(1), label: 'geen opwek' },
+        { rank: 1, min: 0, max: 0.0005, lineWidth: widthFor(1), label: t('map.overlay.bucket.noPv') },
         { rank: 2, min: 0.0005, max: medium, lineWidth: widthFor(2), label: `< ${medium} MWh` },
         { rank: 3, min: medium, max: null, lineWidth: widthFor(3), label: `≥ ${medium} MWh` },
       ]
@@ -252,19 +254,19 @@ export function bucketsFor(overlay: MapOverlay, projectType: ProjectType): reado
       // GCHouse.p_eigenOprit: own driveway / public parking / not a house (or unknown). Three unordered
       // classes; overlayPalette.ts points them at three Okabe-Ito tokens for exactly that reason.
       return [
-        { rank: 1, min: 0, max: 1, lineWidth: widthFor(1), label: 'eigen oprit' },
-        { rank: 2, min: 1, max: 2, lineWidth: widthFor(2), label: 'openbaar parkeren' },
-        { rank: 3, min: 2, max: 3, lineWidth: widthFor(3), label: 'geen woning / onbekend' },
+        { rank: 1, min: 0, max: 1, lineWidth: widthFor(1), label: t('map.overlay.bucket.ownDriveway') },
+        { rank: 2, min: 1, max: 2, lineWidth: widthFor(2), label: t('map.overlay.bucket.publicParking') },
+        { rank: 3, min: 2, max: 3, lineWidth: widthFor(3), label: t('map.overlay.bucket.notAHome') },
       ]
     case 'CUSTOM':
       // The example fill: building year, five classes on the Dutch construction eras. Badged (see demoData.ts).
       // Oldest = darkest: overlayPalette.ts lists CUSTOM's viridis tokens REVERSED for that.
       return [
-        { rank: 1, min: 0, max: 1, lineWidth: widthFor(1), label: 'voor 1945' },
+        { rank: 1, min: 0, max: 1, lineWidth: widthFor(1), label: t('map.overlay.bucket.before1945') },
         { rank: 2, min: 1, max: 2, lineWidth: widthFor(2), label: '1945-1975' },
         { rank: 3, min: 2, max: 3, lineWidth: widthFor(3), label: '1975-1992' },
         { rank: 4, min: 3, max: 4, lineWidth: widthFor(4), label: '1992-2005' },
-        { rank: 5, min: 4, max: 5, lineWidth: widthFor(5), label: 'vanaf 2005' },
+        { rank: 5, min: 4, max: 5, lineWidth: widthFor(5), label: t('map.overlay.bucket.from2005') },
       ]
     default:
       return []
