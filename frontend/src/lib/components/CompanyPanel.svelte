@@ -844,7 +844,12 @@
                           onclick={() => (heatmapOpen = !heatmapOpen)}>Bekijk heatmap</button>
                 </div>
                 {#if heatmapOpen}
-                  <div class="mt-2"><NotBuiltYet name="de heatmap (12 maanden × 24 uur)" block /></div>
+                  <!-- R4: voor het HELE GEBIED is deze plaat er nu wel (Energie > Netbelasting > Heatmap).
+                       Per aansluiting kan hij niet, en dat is gemeten, niet vermoed — zie de zin hieronder. -->
+                  <div class="mt-2">
+                    <NotBuiltYet block name="de heatmap (12 maanden × 24 uur) van deze aansluiting"
+                      note="Een heatmap heeft de kwartierwaarden in TIJDSVOLGORDE nodig; alleen dan is te zeggen in welke maand en op welk uur een waarde viel. Gemeten op /scope voor deze aansluiting: netLoad levert 2.000 punten die aantoonbaar aflopend gesorteerd zijn (een duurkromme — de tijdsvolgorde is eruit), plus een zomer- en een winterweek van 672 kwartieren, samen 2 van de 52 weken. Maand en uur zijn daar niet uit terug te halen. Voor het hele gebied bestaat de plaat wél: die staat onder Energie > Netbelasting > Heatmap." />
+                  </div>
                 {/if}
               {:else}
                 <h3 class="res__title">Energie stromen</h3>

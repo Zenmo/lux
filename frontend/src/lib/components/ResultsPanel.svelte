@@ -17,6 +17,8 @@
   import NotBuiltYet from './NotBuiltYet.svelte'
   import SegmentedControl from './SegmentedControl.svelte'
   import CapexConfigModal from './CapexConfigModal.svelte'
+  import NetloadHeatmap from './NetloadHeatmap.svelte'
+  import { HEAT_SCALES, type HeatScaleId } from '../netloadHeatmap.js'
   import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../capexAssets'
   import { CHART_INFO } from '../chartInfo.js'
   import { rovingTabs } from '../tablist.js'
@@ -247,20 +249,17 @@
     { id: 'seizoen', label: 'Per seizoen', built: true },
     { id: 'dagnacht', label: 'Dag / nacht', built: true },
     { id: 'week', label: 'Week / weekend', built: true },
-    { id: 'heatmap', label: 'Heatmap', built: false,
-      gap: 'Een raster van 12 maanden x 24 uur (chrome_7bw5vvwDC5.png). Er is nergens in frontend/src een heatmap; dit is een echte, geverifieerde ontbrekende weergave.' },
+    { id: 'heatmap', label: 'Heatmap', built: true },
   ]
   let netView = $state<NetLoadMode | 'heatmap'>('jaar')
   // The builder only knows the four real modes; heatmap never reaches it (guarded in the markup as well).
   const netMode = $derived<NetLoadMode>(netView === 'heatmap' ? 'jaar' : netView)
-  // The three pills above the original's heatmap grid (chrome_7bw5vvwDC5.png): Max waarde / Netcapaciteit /
-  // 5 kW huis. All three are part of the same gap; the pills exist so the chain is complete and visible.
-  const HEAT_SCALES: readonly RadioOpt[] = [
-    { id: 'max', label: 'Max waarde' },
-    { id: 'netcap', label: 'Netcapaciteit' },
-    { id: 'huis', label: '5 kW huis' },
-  ]
-  let heatScale = $state('max')
+  // R4: the three pills above the original's heatmap grid (chrome_7bw5vvwDC5.png "Max waarde",
+  // chrome_qmJXWmlNVE.png "Netcapaciteit", chrome_VgpVcDE14k.png "5 kW huis"). The labels come out of
+  // netloadHeatmap.ts, so this row and the plate can never disagree about what a pill is called; the default
+  // is MAX, which is the source's own start value (Variables.xml r.84).
+  const HEAT_SCALE_OPTS: readonly RadioOpt[] = HEAT_SCALES.map((h) => ({ id: h.id, label: h.label, built: true }))
+  let heatScale = $state<HeatScaleId>('max')
 
   // The CAPEX & OPEX asset-configuration dialog of the original (chrome_T5NZ95YIuS.png): 15 checkboxes behind
   // "Klik hier om de CAPEX en OPEX berekening te configureren" — BUILT (R2), see CapexConfigModal.svelte.
@@ -606,7 +605,7 @@
       {:else if chart?.id === 'netbelasting'}
         {@render radioRow('Weergave', NET_VIEW_OPTS, netView, (id) => (netView = id as NetLoadMode | 'heatmap'))}
         {#if netView === 'heatmap'}
-          {@render radioRow('Schaal', HEAT_SCALES, heatScale, (id) => (heatScale = id))}
+          {@render radioRow('Schaal', HEAT_SCALE_OPTS, heatScale, (id) => (heatScale = id as HeatScaleId))}
         {/if}
       {:else}
         <p class="radioarea__empty">Geen extra keuzes voor deze weergave.</p>
@@ -976,9 +975,15 @@
                keeps it readable when its colour is not. -->
           <div id="netload-panel" role="tabpanel" aria-labelledby="chart-slot-{slot}" tabindex="0">
             {#if netView === 'heatmap'}
-              <NotBuiltYet
-                block name="de heatmap"
-                note={`Een raster van 12 maanden x 24 uur, geschaald op "${HEAT_SCALES.find((h) => h.id === heatScale)?.label ?? ''}". Het origineel toont hier drie schalen (Max waarde / Netcapaciteit / 5 kW huis); deze app heeft nog geen heatmap.`} />
+              <!-- R4: de plaat van 12 maanden x 24 uur. De pillen staan boven in de keuzekaart (waar het
+                   origineel ze heeft), dus `pills` blijft uit en de schaal komt via de prop. -->
+              <NetloadHeatmap
+                series_kW={data.yearBalance_kW}
+                timeStep_h={data.timeParameters?.timeStep_h ?? 0.25}
+                netLoad={data.netLoad}
+                scale={heatScale}
+                scopeLabel="het hele gebied"
+                height={H.main} />
             {:else}
               <p class="mb-2 text-xs text-faint">Gesorteerd van piekafname (links) naar piekteruglevering (rechts).</p>
               <ChartPanel build={() => netLoadOption(data.netLoad, netMode)} height={H.main} label={`netbelasting ${netMode}`} />
