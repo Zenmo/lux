@@ -1,8 +1,13 @@
 <script lang="ts">
-  // The remake's map-overlay control (REMAKE_SPEC - Zero_Interface shell.md §3): a `Lagen` collapse toggle
-  // (`gr_mapOverlayButtonOpening`, verbatim text) over a strip of 8 CustomButton slots (`gr_layerButtons`),
-  // radio semantics (`f_selectMapOverlayButton`: no deselect-by-reclick), plus the per-overlay legend group
-  // (`gr_mapOverlayLegenda`) and the congestion direction radio (`rb_mapOverlayLegend_congestion`).
+  // The remake's map-overlay control (REMAKE_SPEC - Zero_Interface shell.md §3): a strip of 8 CustomButton
+  // slots (`gr_layerButtons`) with radio semantics (`f_selectMapOverlayButton`: no deselect-by-reclick),
+  // plus the per-overlay legend group (`gr_mapOverlayLegenda`) and the congestion direction radio
+  // (`rb_mapOverlayLegend_congestion`).
+  //
+  // SMAAKRONDE 1 (Auke, 26 juli): dit blok hing als eigen `Lagen`-tegel linksonder over de kaart, terwijl er
+  // bovenin al een `Lagen`-knop stond — twee lagen-knoppen. Het is nu een SECTIE BINNEN die ene knop: geen
+  // eigen positie, geen eigen open/dicht-toggle (de popover erboven is de toggle). Er is nog één lagen-
+  // bediening, en die staat bovenaan.
   //
   // Everything comes from lib/overlays.ts — the slot order is `f_initializeMapOverlayButtons`' add-order, not
   // markup (issue #5). Every string comes from lib/i18n/labels.ts.
@@ -19,19 +24,17 @@
   export interface LoopLegendRow { readonly rank: number; readonly color: string; readonly nodeId: string; readonly count: number }
   export type CongestionDirection = 'afname' | 'teruglevering' | 'beide'
 
-  let { dataset = '', overlay = 'DEFAULT' as MapOverlay, resultsReady = false, open = true,
+  let { dataset = '', overlay = 'DEFAULT' as MapOverlay, resultsReady = false,
     congestionDirection = 'afname' as CongestionDirection, loopLegend = [] as readonly LoopLegendRow[],
-    onselect, ondirection, ontoggle }: {
+    onselect, ondirection }: {
     dataset?: string
     overlay?: MapOverlay
     /** does the engine payload carry per-connection results? gates ELECTRICITY_CONSUMPTION / PV / CONGESTION */
     resultsReady?: boolean
-    open?: boolean
     congestionDirection?: CongestionDirection
     loopLegend?: readonly LoopLegendRow[]
     onselect?: (id: MapOverlay) => void
     ondirection?: (d: CongestionDirection) => void
-    ontoggle?: (open: boolean) => void
   } = $props()
 
   const projectType = $derived(projectTypeOf(dataset))
@@ -56,17 +59,8 @@
   ]
 </script>
 
-<!-- The strip floats over the map, clear of the two docked panels (see the media query below). -->
-<div class="ovl-strip pointer-events-auto" data-testid="map-overlay-strip" data-overlay={overlay}>
-  <!-- gr_mapOverlayButtonOpening: OnClick gr_layerButtons.setVisible(!isVisible()) -->
-  <button type="button" class="ovl-toggle" aria-expanded={open} data-testid="map-overlay-toggle"
-          onclick={() => ontoggle?.(!open)}>
-    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
-    <span>{t('map.overlay.toggle')}</span>
-    <svg class="ovl-chev" class:ovl-chev--open={open} viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-  </button>
-
-  {#if open}
+<!-- Een sectie in het lagen-paneel bovenin, geen zwevende tegel meer. -->
+<div class="ovl-strip" data-testid="map-overlay-strip" data-overlay={overlay}>
     <div class="ovl-buttons" role="group" aria-label={t('map.overlay.group')} data-testid="map-overlay-buttons">
       {#each slots as s, i (s.def.id)}
         <div class="ovl-slot" data-slot={i} data-overlay-id={s.def.id} data-enabled={enabledOf(s)}>
@@ -142,7 +136,6 @@
         <p class="ovl-legend__hint">{t('map.overlay.rankHint')}</p>
       {/if}
     </div>
-  {/if}
 </div>
 
 <style>
@@ -153,50 +146,14 @@
      Spacing: the same pass moved 2/3/5 px values onto the 4 px scale (6 px is the one legal in-between
      step, --lux-space-1_5). Width went 216 -> 232 px to absorb the bigger type; the strip is our own
      vertical adaptation of a horizontal row of 60x60 squares, so no spec number moves. */
-  /* PLAATS (Z3, plan "Svelte UI in de AnyLogic order"): LINKSONDER IN DE KAART — precies waar het
-     origineel zijn `Lagen`-tegel zet (screenshots-anylogic\chrome_qj2sOwbncI.png, linksonder in het
-     kaartkader). Dat was hier al zo; alleen het getal 360 is vervangen door het token dat de
-     skeleton-unit er voor benoemde. De bovenkant stopt onder de LEGENDA-knop die nu boven-links over
-     de kaart hangt (MapLegend, top = --lux-header-offset + ~32px knop), zodat de twee kaartknoppen
-     elkaar niet raken zolang de legenda ingeklapt is. */
+  /* PLAATS (smaakronde 1): niet meer linksonder over de kaart, maar IN het lagen-paneel van de knop
+     bovenin. Vandaar geen position/width/achtergrond meer — die komen nu van het paneel eromheen;
+     dit blok regelt alleen zijn eigen stapeling. */
   .ovl-strip {
-    position: fixed;
-    left: var(--lux-space-3);
-    bottom: var(--lux-space-3);
-    z-index: 25;
-    width: 232px;
-    max-height: calc(100vh - var(--lux-header-offset) - 60px);
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: var(--lux-space-2);
-    padding: var(--lux-space-2);
-    border: 1px solid var(--lux-border);
-    border-radius: var(--lux-radius-md);
-    background: color-mix(in srgb, var(--lux-surface) 92%, transparent);
-    backdrop-filter: blur(8px);
   }
-  /* Clear of the docked left panel (336 px + 12 px gutter) once the panels float over the map.
-     Dat is exact --lux-dock-left-clear; het losse getal 360 is weg. */
-  @media (min-width: 1024px) { .ovl-strip { left: var(--lux-dock-left-clear); } }
-
-  /* De `Lagen`-knop draagt nu de kleur van het origineel (grondregel 1): de donkerteal tegel met wit
-     opschrift, gemeten als #008080 (--lux-tabbar-bg / --lux-tabbar-fg in lux-tokens.css, atlas-tabel).
-     Wit op die teal is 4.77:1 — AA voor gewone tekst. De kleur is thema-onafhankelijk, net als de rest
-     van dat gemeten palet, dus de knop ziet er in beide thema's hetzelfde uit — precies de bedoeling
-     bij een knop die over een kaart hangt. */
-  .ovl-toggle {
-    display: flex; align-items: center; gap: var(--lux-space-2);
-    width: 100%; padding: var(--lux-space-1_5) var(--lux-space-2);
-    border: 1px solid var(--lux-tabbar-bg); border-radius: var(--lux-radius-sm);
-    background: var(--lux-tabbar-bg); color: var(--lux-tabbar-fg);
-    font-family: var(--lux-font-heading); font-size: var(--lux-text-xs); font-weight: 700;
-    letter-spacing: 0.02em; cursor: pointer;
-  }
-  .ovl-toggle:hover { border-color: var(--lux-accent-border); background: var(--lux-accent-fill); color: var(--lux-on-accent); }
-  .ovl-toggle:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
-  .ovl-chev { margin-left: auto; transition: transform var(--lux-transition); }
-  .ovl-chev--open { transform: rotate(180deg); }
 
   .ovl-buttons { display: flex; flex-direction: column; gap: var(--lux-space-1); }
   .ovl-slot { display: flex; flex-direction: column; gap: var(--lux-space-1); }

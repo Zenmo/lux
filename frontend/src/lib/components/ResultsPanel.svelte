@@ -1,13 +1,12 @@
 <script lang="ts">
   // The right-hand results area, reshaped after the UI-REMAKE's UI_Results header
   // (zero_results_UI@main_UI-remake — REMAKE_DELTA - results.md §1):
-  //   header sentence "Je bekijkt nu naar resultaten van: <object>"
-  //   + up to 3 MODE buttons (Energie / Financieel / Duurzaamheid, add-order = Energy mandatory, the others
+  //   up to 3 MODE buttons (Energie / Financieel / Duurzaamheid, add-order = Energy mandatory, the others
   //     only when their chart list is non-empty)
   //   + a fixed pool of 6 CHART-SLOT buttons that are re-labelled per mode (hard rule: max 6 charts per mode),
   // replacing the old category tab bar + scrolling stack of chart cards. Exactly ONE chart is shown at a time,
-  // in a large canvas, with the KPI tiles as an always-on strip above it (the remake turned the KPI summary
-  // into a tile dashboard and dropped its chart slot).
+  // in a large canvas, with the KPI tiles above it behind one toggle button (smaakronde 1, Auke 26 juli: the
+  // remake's always-on tile strip and the header sentence under the title are both gone).
   // Both button rows are built from lib/results.ts — registry-driven, never hardcoded markup (issue #5) — and
   // every label comes from lib/i18n/labels.ts. Charts the engine can already feed render live; the rest show an
   // honest "nog geen data" state (the AnyLogic gr_chartBlocker analogue).
@@ -18,7 +17,7 @@
   import NotBuiltYet from './NotBuiltYet.svelte'
   import { CHART_INFO } from '../chartInfo.js'
   import { rovingTabs } from '../tablist.js'
-  import { t, tf } from '../i18n/labels'
+  import { t } from '../i18n/labels'
   import { yearBalanceOption, weekOption, weekSeriesOption, sankeyOption, netLoadOption,
     carrierTotalsOption, carrierTotals,
     batterySocOption, batteryWeekLoadOption, batteryCapacityText,
@@ -31,7 +30,7 @@
     type GtoData, type GelijktijdigheidData } from '../charts.js'
   import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../format.js'
   import { getScope } from '../api.js'
-  import { MAX_CHART_SLOTS, activeModes, loadedCharts, overflowCharts, availableCount,
+  import { MAX_CHART_SLOTS, activeModes, loadedCharts, overflowCharts,
     type ResultsMode, type ChartDef } from '../results'
 
   interface TimeParams { steps: number; timeStep_h: number; runEndTime_h: number }
@@ -92,22 +91,10 @@
   // visible instead of asserted.
   const overflow = $derived<readonly ChartDef[]>(overflowCharts(mode))
   const reachable = $derived<readonly ChartDef[]>([...slots, ...overflow])
-  const coverage = $derived(availableCount(mode))
   const chart = $derived<ChartDef | null>(reachable[Math.min(slot, reachable.length - 1)] ?? null)
   function selectMode(next: ResultsMode): void {
     mode = next
     slot = 0 // f_selectResultsUIMode ends with f_selectChart(0)
-  }
-  // Header sentence object (f_setSelectedObjectText): the whole area by default, the clicked connection when
-  // one is selected — BAG-style ids are shown as "een generieke aansluiting", and the text is cut at 40 chars.
-  function selectedObjectText(kind: 'area' | 'gc' | 'node', id: string | null): string {
-    let s = t('results.scope.area')
-    if (kind === 'gc' && id) {
-      s = id.includes('verblijfsobject.') || id.includes('pand.') ? t('results.scope.genericConnection') : id
-    } else if (kind === 'node' && id) {
-      s = t('results.scope.gridNodePrefix') + id
-    }
-    return s.length > 40 ? s.slice(0, 40) : s
   }
   // Large graph area: the remake gives the selected chart the full canvas instead of a card in a stack.
   const H = { main: 380, split: 236, sub: 200 } as const
@@ -250,8 +237,6 @@
   // Niet elk BAG-pand op de kaart IS een engine-aansluiting (de BAG-koppeling is ruimer dan de GC-populatie);
   // alleen fetchen voor ids die de engine kent — zelfde join als de selectedGc-lookup in App.svelte.
   const gcKnown = $derived<boolean>(!!highlightId && (data.gridConnections ?? []).some((g) => g.id === highlightId))
-  // The header sentence's object: a known connection when one is clicked on the map, else the whole area.
-  const headerObject = $derived(selectedObjectText(highlightId && gcKnown ? 'gc' : 'area', highlightId))
   $effect(() => {
     const id = highlightId
     const ds = dataset
@@ -274,9 +259,10 @@
     return batMode === 'jaar' ? b.cyclesTotal : batMode === 'zomer' ? b.cyclesSummerWeek : b.cyclesWinterWeek
   })
   const k = $derived(data.kpis)
-  const closes = $derived(
-    k.energyBalanceClosure_MWh != null && Math.abs(k.energyBalanceClosure_MWh) < 1e-6,
-  )
+  // Smaakronde 1 (Auke, 26 juli): de kerngetallen stonden altijd open — "die moeten daar niet altijd
+  // staan". Ze zitten nu achter één knop erboven en beginnen dicht, zodat de grafiek het scherm krijgt.
+  // Lokale state, met opzet niet onthouden: één klik is goedkoper dan een instelling die iemand beheert.
+  let kpiOpen = $state(false)
   const num = (v: unknown): string => (v == null ? '—' : fmtMWh(v as number))
 
   // --- Aansluitingen-tabel: zoeken + sorteren + CSV-export (pure UI over data.gridConnections) ---
@@ -549,28 +535,40 @@
       {#if ci}<InfoPopover title={chart.title} info={ci} />{/if}
     </div>
   {/if}
-  <p class="scopeline">{t('results.header.viewing')}{headerObject}</p>
-  <p class="scopeline scopeline--sub">
-    {data.scenario}
-    <span data-testid="mode-coverage"> &middot; {tf('results.mode.availableCount', { n: coverage.available, total: coverage.total })}</span>
-  </p>
+  <!-- Smaakronde 1: de twee grijze tussenregels onder de titel ("Je bekijkt nu naar resultaten van: …" en
+       de scenario-echo eronder) zijn weg — onleesbaar volgens Auke, en de titel zegt het al. -->
 
-  <!-- KPI tiles stay: an always-on strip (the remake turned KPISummary into a tile dashboard with no mode) -->
-  <div class="lux-kpi-grid--sm grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
-    <KpiCard label={t('results.kpi.production')} value={fmtMWh(k.totalElectricityProduced_MWh)} unit="MWh" deltaText={deltaText('totalElectricityProduced_MWh', fmtMWh)} />
-    <KpiCard label={t('results.kpi.consumption')} value={fmtMWh(k.totalElectricityConsumed_MWh)} unit="MWh" deltaText={deltaText('totalElectricityConsumed_MWh', fmtMWh)} />
-    <KpiCard label={t('results.kpi.import')} value={fmtMWh(k.totalEnergyImport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyImport_MWh', fmtMWh)} />
-    <KpiCard label={t('results.kpi.export')} value={fmtMWh(k.totalEnergyExport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyExport_MWh', fmtMWh)} />
-    <KpiCard label={t('results.kpi.selfConsumption')} value={fmtPct(k.collectiveSelfConsumption_fr)} deltaText={deltaText('collectiveSelfConsumption_fr', fmt1, true)} />
-    <!-- G3-U0: modelSelfSufficiency_fr = de modelbrede zelfvoorziening die de engine zelf logt
-         ("Energy selfsufficiency (via import calc)") en die de AnyLogic-kaart Zelfvoorzienendheid toonde
-         (ChartKPISummary f_setKPIs r.42). Stond hier eerder op individualSelfSufficiency_fr = de SOM VAN DE
-         AANSLUITINGEN (achter-de-meter) — een andere grootheid: BP 1,19 % vs 30,40 %. -->
-    <KpiCard label={t('results.kpi.selfSufficiency')} value={fmtPct(k.modelSelfSufficiency_fr)} deltaText={deltaText('modelSelfSufficiency_fr', fmt1, true)}
-             context={t('results.kpi.selfSufficiencyContext')} />
-    <KpiCard label={t('results.kpi.balanceClosure')} value={closes ? '≈ 0' : fmt1(k.energyBalanceClosure_MWh)} unit="MWh"
-             good={closes} context={t('results.kpi.balanceClosureContext')} />
+  <!-- De kerngetallen achter één knop. De knop zegt in woorden wat hij doet en draagt aria-expanded +
+       een chevron die meedraait; kleur draagt hier niets (staande regel: nooit kleur alleen). -->
+  <div>
+    <button
+      type="button"
+      class="kpitoggle"
+      aria-expanded={kpiOpen}
+      aria-controls="kpi-strip"
+      data-testid="kpi-toggle"
+      onclick={() => (kpiOpen = !kpiOpen)}>
+      <svg class="kpitoggle__chev" class:kpitoggle__chev--open={kpiOpen} viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      {kpiOpen ? 'Kerngetallen verbergen' : 'Kerngetallen tonen'}
+    </button>
   </div>
+  {#if kpiOpen}
+    <div id="kpi-strip" class="lux-kpi-grid--sm grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
+      <KpiCard label={t('results.kpi.production')} value={fmtMWh(k.totalElectricityProduced_MWh)} unit="MWh" deltaText={deltaText('totalElectricityProduced_MWh', fmtMWh)} />
+      <KpiCard label={t('results.kpi.consumption')} value={fmtMWh(k.totalElectricityConsumed_MWh)} unit="MWh" deltaText={deltaText('totalElectricityConsumed_MWh', fmtMWh)} />
+      <KpiCard label={t('results.kpi.import')} value={fmtMWh(k.totalEnergyImport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyImport_MWh', fmtMWh)} />
+      <KpiCard label={t('results.kpi.export')} value={fmtMWh(k.totalEnergyExport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyExport_MWh', fmtMWh)} />
+      <KpiCard label={t('results.kpi.selfConsumption')} value={fmtPct(k.collectiveSelfConsumption_fr)} deltaText={deltaText('collectiveSelfConsumption_fr', fmt1, true)} />
+      <!-- G3-U0: modelSelfSufficiency_fr = de modelbrede zelfvoorziening die de engine zelf logt
+           ("Energy selfsufficiency (via import calc)") en die de AnyLogic-kaart Zelfvoorzienendheid toonde
+           (ChartKPISummary f_setKPIs r.42). Stond hier eerder op individualSelfSufficiency_fr = de SOM VAN DE
+           AANSLUITINGEN (achter-de-meter) — een andere grootheid: BP 1,19 % vs 30,40 %. -->
+      <KpiCard label={t('results.kpi.selfSufficiency')} value={fmtPct(k.modelSelfSufficiency_fr)} deltaText={deltaText('modelSelfSufficiency_fr', fmt1, true)}
+               context={t('results.kpi.selfSufficiencyContext')} />
+      <!-- De Balanssluiting-tegel is hier weg (Auke, 26 juli: "moet er helemaal niet zijn"). De controle
+           zelf blijft draaien in de engine en in de tests; alleen de tegel is verdwenen. -->
+    </div>
+  {/if}
 
   <!-- Large graph area: exactly ONE chart, the selected slot -->
   <div id="results-tabpanel" role="tabpanel" aria-labelledby={`chart-slot-${slot}`} tabindex="0" class="flex flex-col gap-3">
@@ -1285,15 +1283,26 @@
     letter-spacing: 0.06em;
     color: var(--lux-text);
   }
-  /* The original's centred teal sentence under the title. */
-  .scopeline {
-    text-align: center;
+  /* De knop die de kerngetallen open- en dichtzet. Klein en rustig: hij mag de grafiek niet beconcurreren,
+     maar draagt zijn betekenis volledig in woorden (tonen/verbergen) plus de draaiende chevron. */
+  .kpitoggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--lux-space-1_5);
+    padding: var(--lux-space-1) var(--lux-space-2);
+    border: 1px solid var(--lux-border);
+    border-radius: var(--lux-radius-full);
+    background: var(--lux-surface);
     font-family: var(--lux-font-heading);
-    font-size: var(--lux-text-base);
-    color: var(--lux-accent);
-    margin-top: calc(-1 * var(--lux-space-1));
+    font-size: var(--lux-text-xs);
+    font-weight: 600;
+    color: var(--lux-text-muted);
+    cursor: pointer;
   }
-  .scopeline--sub { font-size: var(--lux-text-xs); color: var(--lux-text-faint); margin-top: calc(-1 * var(--lux-space-2)); }
+  .kpitoggle:hover { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
+  .kpitoggle:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
+  .kpitoggle__chev { transition: transform var(--lux-transition); }
+  .kpitoggle__chev--open { transform: rotate(180deg); }
 
   /* ---- The two ring gauges under the belastingduurkromme (Max. afname / Max levering).
      The ring is a full circle in the original too — decoration, not an arc reading — so the NUMBER and

@@ -932,21 +932,75 @@
       rows: base,
     })
 
-    // Tweede groep: WELKE extra lagen staan aan. Bewust géén kopie van de bucket-rijen uit de
-    // Legenda-knop in de kop — die staan daar al, per laag volledig uitgeschreven. Hier alleen de
-    // laag zelf met het symbool waarmee de kaart hem tekent, plus de verwijzing.
-    const lay = []
-    if (showNet && net) lay.push({ label: 'Elektriciteitsnet (kleur + dikte + dash = spanning)', shape: 'line', color: 'var(--dv-vclass-10kv)' })
-    if (showNet && net && knelpunt) lay.push({ label: 'Trafo-belasting (piek / capaciteit)', shape: 'dot', color: 'var(--dv-load-mid)' })
-    if (showChargers && chargers) lay.push({ label: 'Publieke laadpalen', shape: 'dot', color: 'var(--dv-marker-charger)' })
-    if (showStoringen && storingen) lay.push({ label: 'Storingen (12 mnd, PC4)', shape: 'square', color: 'var(--dv-outage-mid)' })
-    if (showCongestie && congestie) lay.push({ label: `Transportschaarste (${congMode === 'opwek' ? 'opwek/ODN' : 'afname/LDN'})`, shape: 'square', color: 'var(--dv-load-mid)' })
+    // DE SYMBOLEN VAN DE ACTIEVE LAGEN, VOLLEDIG UITGESCHREVEN. Tot smaakronde 1 (Auke, 26 juli) stond
+    // deze uitschrijving in een TWEEDE legenda-knop in de kop van App.svelte; die is weg, en wat daar
+    // stond is hierheen gevouwen. Eén legenda, en hij leest zijn kleuren uit dezelfde tokens als de
+    // kaartlagen hierboven — de oude kopie was al gaan afwijken (#22c55e waar de kaart #1a9850 tekent).
+    if (showNet && net) {
+      out.push({
+        title: 'ELEKTRICITEITSNET',
+        note: '(spanning = kleur + dikte + streepjes)',
+        rows: [
+          { label: 'MS 10 kV', shape: 'line', color: 'var(--dv-vclass-10kv)' },
+          { label: 'MS 20–30 kV', shape: 'line', color: 'var(--dv-vclass-20kv)' },
+          { label: 'HV 50–150 kV', shape: 'line', color: 'var(--dv-vclass-150kv)', dashed: true },
+          { label: 'EHV 220–380 kV', shape: 'line', color: 'var(--dv-vclass-380kv)', dashed: true },
+          { label: 'brug (geschat)', shape: 'line', color: 'var(--dv-vclass-unknown)', dashed: true },
+          { label: 'HV-station', shape: 'dot', color: 'var(--dv-station-hv)' },
+          { label: 'Hoofdstation', shape: 'dot', color: 'var(--dv-station-hoofd)' },
+          { label: 'LS-trafo (Netstation)', shape: 'dot', color: 'var(--dv-station-net)' },
+        ],
+      })
+      if (knelpunt) {
+        out.push({
+          title: 'TRAFO-BELASTING',
+          note: '(piek / capaciteit · netkaart geschat, modelknopen berekend)',
+          rows: [
+            { label: 'onder 60 % — ruim', shape: 'dot', color: 'var(--dv-load-low)' },
+            { label: '60–80 %', shape: 'dot', color: 'var(--dv-load-mid)' },
+            { label: '80–100 % — krap', shape: 'dot', color: 'var(--dv-load-high)' },
+            { label: 'boven 100 % — overbelast', shape: 'dot', color: 'var(--dv-load-over)' },
+            { label: 'onbekend', shape: 'dot', color: 'var(--dv-load-unknown)', dashed: true },
+          ],
+        })
+      }
+    }
+    if (showCongestie && congestie) {
+      out.push({
+        title: 'TRANSPORTSCHAARSTE',
+        note: `(${congMode === 'opwek' ? 'opwek / ODN' : 'afname / LDN'})`,
+        rows: [
+          { label: 'ruim', shape: 'square', color: 'var(--dv-load-low)' },
+          { label: 'beperkt', shape: 'square', color: 'var(--dv-load-mid)' },
+          { label: 'vol', shape: 'square', color: 'var(--dv-load-high)' },
+          { label: 'wachtrij / congestie', shape: 'square', color: 'var(--dv-load-over)' },
+        ],
+      })
+    }
+    if (showStoringen && storingen) {
+      out.push({
+        title: 'STORINGEN',
+        note: '(12 mnd, PC4)',
+        rows: [
+          { label: '1–4', shape: 'square', color: 'var(--dv-outage-low)' },
+          { label: '5–9', shape: 'square', color: 'var(--dv-outage-mid)' },
+          { label: '10 of meer', shape: 'square', color: 'var(--dv-outage-high)' },
+        ],
+      })
+    }
     if (showFeeders && feeders) {
       const lvl = feederLevel === 'LV' ? 'LS-trafo' : feederLevel === 'MS' ? 'MS-station' : 'HV-station'
-      lay.push({ label: `Verzorgingsgebieden (${lvl})`, shape: 'square', color: feederVar(feederLevel), dashed: true })
+      out.push({
+        title: 'VERZORGINGSGEBIEDEN',
+        note: `(${lvl})`,
+        rows: [
+          { label: 'gebied · optelsom van de gekoppelde panden', shape: 'square', color: feederVar(feederLevel) },
+          { label: 'hiërarchie geschat (attach-brug)', shape: 'line', color: feederVar(feederLevel), dashed: true },
+        ],
+      })
     }
-    if (lay.length) {
-      out.push({ title: 'ACTIEVE EXTRA LAGEN', note: '(alle symbolen per laag: knop Legenda in de kop)', rows: lay })
+    if (showChargers && chargers) {
+      out.push({ title: 'LAADPALEN', rows: [{ label: 'Publieke laadpaal', shape: 'dot', color: 'var(--dv-marker-charger)' }] })
     }
     return out
   })

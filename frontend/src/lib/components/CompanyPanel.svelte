@@ -37,8 +37,9 @@
   // Anything the server serves that this order does not name still renders, under "Overige bedieningen" —
   // an unnamed control must never silently disappear.
   //
-  // THE CLOCK of the original's header is deliberately NOT rebuilt here: this app has one clock, in the top
-  // strip (Z6, TopStrip.svelte), and the portal opens BELOW it, so it stays on screen. One clock, not two.
+  // THE CLOCK of the original's header is deliberately NOT rebuilt here: this app computes a whole year in
+  // one go, so there is no simulation clock to show. (The top strip that used to carry the run period was
+  // removed in smaakronde 1, Auke 26 juli.)
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
   import Skeleton from './Skeleton.svelte'

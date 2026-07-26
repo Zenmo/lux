@@ -15,7 +15,6 @@
   import Skeleton from './lib/components/Skeleton.svelte'
   import Onboarding from './lib/components/Onboarding.svelte'
   import Logo from './lib/components/Logo.svelte'
-  import TopStrip from './lib/components/TopStrip.svelte'
   import { fmtMWh, fmt1 } from './lib/format.js'
   import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing } from './lib/api.js'
   import { themeState } from './lib/theme.svelte.js'
@@ -44,8 +43,6 @@
     { value: 'grijs', label: 'PDOK' },
     { value: 'luchtfoto', label: 'luchtfoto' },
   ]
-  // Legenda-kleuren voor de verzorgingsgebieden (spiegelt MapView.FEEDER_COLORS): sky / violet / roze.
-  const FEEDER_COLORS = { LV: '#0ea5e9', MS: '#8b5cf6', HV: '#ec4899' }
   // Deelbare URL: dataset + scenario + sliderwaarden staan in de hash (#ds=..&sc=..&s=<json>). Bij laden
   // gelezen (heeft voorrang op localStorage); de scenario/slider-staat wordt na de eerste load eenmalig toegepast.
   function parseHash() {
@@ -94,7 +91,6 @@
   let showFeeders = $state(false)
   let feederLevel = $state('LV') // welk niveau tonen: LV (LS-trafo) / MS / HV
   let layersOpen = $state(false) // 'Lagen'-popover open?
-  let legendOpen = $state(false) // 'Legenda'-popover open?
   let catalog = $state(null)     // slider catalog (live mode only)
   let sliderValues = $state({})  // id -> current value (drives the controls)
   let live = $state(false)       // engine server reachable?
@@ -199,8 +195,8 @@
 
   // ── Kaartlagen (OL_MapOverlayTypes) ────────────────────────────────────────────────────────────────────
   let mapOverlay = $state('DEFAULT')
-  // Collapsed by default: the original's `Lagen` tile is a closed button until you click it (Z3, AnyLogic order).
-  let overlayOpen = $state(false)
+  // De eigen open/dicht-toggle van de kaartlaag-kiezer is weg: hij zit sinds smaakronde 1 IN de Lagen-popover
+  // hierboven, en die popover is zijn toggle.
   let congestionDirection = $state('afname')   // rb_mapOverlayLegend_congestion: Afname/Teruglevering/Beide
   let overlayBlocked = $state(null)            // de verbatim jaarsimulatie-melding, na een geweigerde keuze
   const resultsReady = $derived(!!data && (data.gridConnections?.length ?? 0) > 0)
@@ -1009,24 +1005,14 @@
              onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={clearMapSelection}
              {overlayPaint} selection={mapSelection} />
   </div>
-  {#if !portalOpen}
-    <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} open={overlayOpen} {congestionDirection} {loopLegend}
-                     onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} ontoggle={(o) => (overlayOpen = o)} />
-  {/if}
 {/if}
 
 <header class="sticky inset-x-0 top-0 z-30 flex flex-wrap items-center gap-3 border-b border-border bg-surface/90 px-4 py-3 backdrop-blur-md lg:fixed lg:gap-4 lg:px-6">
   <h1 class="flex"><Logo height={34} /></h1>
-  <span class="lux-status lux-status--success" title="Draait volledig zonder AnyLogic: Java + JDBC + Jackson">
-    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-    AnyLogic-vrij
-  </span>
-  {#if live}
-    <span class="lux-status lux-status--info" title="Verbonden met de headless-engine server: sliders herrekenen live">
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
-      Live engine
-    </span>
-  {:else}
+  <!-- Smaakronde 1 (Auke, 26 juli): de badges "AnyLogic-vrij" en "Live engine" zijn weg — die vertellen de
+       kijker iets over onze bouw, niet over zijn gebied. De WAARSCHUWING blijft staan: als de engine niet
+       draait kijk je naar een bevroren momentopname, en dat mag het scherm niet verzwijgen. -->
+  {#if !live}
     <span class="lux-status lux-status--warning" title="Engine-server niet bereikbaar — statische momentopname; start spike/tools/run_server.ps1 voor interactieve sliders">
       <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
       Statisch
@@ -1036,7 +1022,8 @@
   <SegmentedControl options={datasets} bind:value={dataset} ariaLabel="Kies dataset" />
   <SegmentedControl options={dims} bind:value={viewDim} ariaLabel="Aanzicht: 2D, 3D of 3D+" />
   <SegmentedControl options={basemaps} bind:value={basemap} ariaLabel="Ondergrond" />
-  <!-- Lagen-popover: aan/uit per kaartlaag. -->
+  <!-- Lagen-popover: aan/uit per kaartlaag, PLUS (smaakronde 1) de kaartlaag-kiezer die tot vandaag als
+       tweede `Lagen`-tegel linksonder over de kaart hing. Eén lagen-knop, bovenaan. -->
   <div class="relative">
     <button
       type="button"
@@ -1049,7 +1036,7 @@
     </button>
     {#if layersOpen}
       <button type="button" class="fixed inset-0 z-20 cursor-default" aria-label="Sluiten" onclick={() => (layersOpen = false)}></button>
-      <div class="absolute right-0 top-9 z-30 w-64 rounded-lg border border-border bg-surface p-2 shadow-lg">
+      <div class="absolute right-0 top-9 z-30 max-h-[calc(100vh-5rem)] w-72 overflow-y-auto rounded-lg border border-border bg-surface p-2 shadow-lg lux-scroll">
         <p class="px-2 pb-1 pt-1 font-heading text-xs font-semibold text-faint">Elektriciteitsnet</p>
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
           <input type="checkbox" bind:checked={showNet} class="accent-accent" />
@@ -1091,6 +1078,16 @@
           </div>
           <p class="px-2 pb-1 text-[11px] leading-snug text-faint">Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten.</p>
         {/if}
+        <!-- De kaartlaag-kiezer (f_initializeMapOverlayButtons): waarmee kleurt de kaart de panden? Stond
+             tot vandaag in een eigen `Lagen`-tegel linksonder; hier is hij één sectie verder in hetzelfde
+             paneel. Verborgen zolang het bedrijfsportaal open staat — dat scherm heeft geen kaart. -->
+        {#if geo && !portalOpen}
+          <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">Kaartlaag (kleuring)</p>
+          <div class="px-2 pb-1">
+            <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} {congestionDirection} {loopLegend}
+                             onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} />
+          </div>
+        {/if}
       </div>
     {/if}
   </div>
@@ -1119,72 +1116,9 @@
     {t('ehub.panel.open')}
     {#if ehubState.contracts.length}<span class="rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">{ehubState.contracts.length}</span>{/if}
   </button>
-  <!-- Legenda-popover: uitklapbaar naast 'Lagen', zelfde stijl. Toont alleen de symbolen van de actieve lagen. -->
-  <div class="relative">
-    <button
-      type="button"
-      onclick={() => (legendOpen = !legendOpen)}
-      aria-expanded={legendOpen}
-      title="Legenda tonen"
-      class="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {legendOpen ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
-      Legenda
-    </button>
-    {#if legendOpen}
-      <button type="button" class="fixed inset-0 z-20 cursor-default" aria-label="Sluiten" onclick={() => (legendOpen = false)}></button>
-      <div class="absolute right-0 top-9 z-30 w-72 rounded-lg border border-border bg-surface p-2 shadow-lg">
-        <div class="flex flex-col gap-1.5 px-1 py-1 text-xs text-muted">
-          {#if showNet && net}
-            <span class="font-heading font-semibold text-faint">Elektriciteitsnet <span class="font-normal text-muted">(spanning: kleur + dikte + dash)</span></span>
-            <span class="flex items-center gap-1.5"><span class="lg-line" style="background:#0077bb;height:2px"></span>MS 10 kV</span>
-            <span class="flex items-center gap-1.5"><span class="lg-line" style="background:#009988;height:2.5px"></span>MS 20–30 kV</span>
-            <span class="flex items-center gap-1.5"><span class="lg-line lg-dash" style="--c:#cc3311;height:3.5px"></span>HV 50–150 kV</span>
-            <span class="flex items-center gap-1.5"><span class="lg-line lg-dash" style="--c:#ffaa00;height:4px"></span>EHV 220–380 kV</span>
-            <span class="flex items-center gap-1.5"><span class="lg-line lg-dash" style="--c:#9a9a94;height:1.5px"></span>brug (geschat)</span>
-            <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:11px;height:11px;background:#e24b4a"></span>HV-station</span>
-            <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:10px;height:10px;background:#ffffff"></span>Hoofdstation</span>
-            <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:7px;height:7px;background:#34d399"></span>LS-trafo (Netstation)</span>
-            {#if knelpunt}
-              <span class="my-0.5 h-px bg-border"></span>
-              <span class="font-heading font-semibold text-faint">Trafo-belasting <span class="font-normal text-muted">(piek/capaciteit · netkaart geschat, modelknopen berekend)</span></span>
-              <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:9px;height:9px;background:#22c55e"></span>&lt; 60% ruim</span>
-              <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:9px;height:9px;background:#eab308"></span>60–80%</span>
-              <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:9px;height:9px;background:#f59e0b"></span>80–100% krap</span>
-              <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:9px;height:9px;background:#dc2626"></span>&gt; 100% overbelast</span>
-              <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:9px;height:9px;background:#6b7280"></span>onbekend</span>
-            {/if}
-            <span class="my-0.5 h-px bg-border"></span>
-          {/if}
-          {#if showCongestie && congestie}
-            <span class="font-heading font-semibold text-faint">Transportschaarste <span class="font-normal text-muted">({congMode === 'opwek' ? 'opwek/ODN' : 'afname/LDN'})</span></span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#22c55e"></span>ruim</span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#eab308"></span>beperkt</span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#f97316"></span>vol</span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#dc2626"></span>wachtrij/congestie</span>
-            <span class="my-0.5 h-px bg-border"></span>
-          {/if}
-          {#if showStoringen && storingen}
-            <span class="font-heading font-semibold text-faint">Storingen <span class="font-normal text-muted">(12 mnd, PC4)</span></span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#fde68a"></span>1–4</span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#fb923c"></span>5–9</span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#dc2626"></span>10+</span>
-            <span class="my-0.5 h-px bg-border"></span>
-          {/if}
-          {#if showFeeders && feeders}
-            <span class="font-heading font-semibold text-faint">Verzorgingsgebieden <span class="font-normal text-muted">({feederLevel === 'LV' ? 'LS-trafo' : feederLevel === 'MS' ? 'MS-station' : 'HV-station'})</span></span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:{FEEDER_COLORS[feederLevel]};opacity:0.7"></span>gebied · optelsom van de gekoppelde panden</span>
-            <span class="flex items-center gap-1.5"><span class="lg-line lg-dash" style="--c:{FEEDER_COLORS[feederLevel]};height:2px"></span>hiërarchie geschat (attach-brug)</span>
-            <span class="my-0.5 h-px bg-border"></span>
-          {/if}
-          {#if showChargers && chargers}
-            <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:9px;height:9px;background:#a855f7"></span>Publieke laadpaal</span>
-          {/if}
-          <span class="flex items-center gap-1.5"><span class="lg-sq" style="background:var(--lux-accent-fill)"></span>Gebouw (BAG-pand)</span>
-          <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:6px;height:6px;background:var(--lux-text-muted)"></span>Aansluiting (model)</span>
-        </div>
-      </div>
-    {/if}
-  </div>
+  <!-- De Legenda-knop die hier stond is weg (smaakronde 1, Auke 26 juli): er waren twee legenda-knoppen.
+       De legenda van de kaart hangt boven-links OVER de kaart (MapLegend, gevoed door MapView); alle symbolen
+       die dit paneel liet zien staan daar nu in, per actieve laag. -->
   <button
     type="button"
     onclick={() => (showIntro = true)}
@@ -1297,14 +1231,10 @@
   </div>
 {/if}
 
-<!-- The three zones of the original, in its order: strip on top, then left rail / map / right rail.
+<!-- The zones of the original: left rail / map / right rail. The strip that used to run across the top
+     (Z6: klok, weer, logo's) is gone — smaakronde 1, Auke 26 juli — and its grid row with it.
      The grid itself is in the <style> block at the bottom of this file. -->
 <main aria-busy={loading || busy} class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0">
-  <!-- Zone Z6 — always rendered, also while loading and on an error, so the band under the header
-       (--lux-header-offset) has the same height in every state. -->
-  <div class="zone-strip pointer-events-none">
-    <TopStrip timeParameters={data?.timeParameters ?? null} />
-  </div>
   {#if error}
     <div class="pointer-events-auto mx-auto mt-4 w-[min(560px,92vw)] lux-panel p-4 text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2">
       Kon dataset <code>{dataset}</code> niet laden ({error}). Start de engine-server met
@@ -1413,16 +1343,19 @@
 
   /* ── THE ZONE GRID — the original's rough order (plan "Svelte UI in the AnyLogic order", phase 1) ──
      The original app lays its screens out like this (measured off screenshots-anylogic\chrome_qj2sOwbncI.png,
-     a 2500 px window: left rail 0-18 %, map 18.7-67 %, right rail 68.8-99 %, strip across the top):
+     a 2500 px window: left rail 0-18 %, map 18.7-67 %, right rail 68.8-99 %):
 
-         ┌──────────────────────────────────────────────────────┐
-         │ strip   Z6: clock · weather · logos, full width      │
-         ├──────────┬─────────────────────┬─────────────────────┤
+         ┌──────────┬─────────────────────┬─────────────────────┐
          │ Z1 rail  │ Z3 map              │ Z2 rail             │
          │ scenario │ (shows through)     │ results tabs        │
          │ + types  │                     │                     │
          │ + card   │                     │                     │
          └──────────┴─────────────────────┴─────────────────────┘
+
+     THE TOP STRIP (Z6) IS GONE — smaakronde 1, Auke 26 juli. Its grid row went with it, so the rails now
+     start directly under the header (padding-top = --lux-header-gap) and no empty band is left behind.
+     --lux-header-offset still counts the old strip in, so the things that float OVER the map (legenda-knop,
+     meldingen) clear 52 px more than the rails do; that token lives in lux-tokens.css and is left alone.
 
      From lg up this <main> IS that grid; the column widths are the --lux-rail-* tokens, so one place
      decides them and the components that have to clear a rail can read --lux-dock-left-clear /
@@ -1434,23 +1367,19 @@
      are; the middle column is the air between them, and that air is where the map shows through.
      Nothing that floats today was un-floated. Below lg everything stacks in document order, unchanged.
 
-     Replaces the previous absolute docking (top/bottom/left/right + fixed widths). The rails land on
-     exactly the number every floating panel and the map read-out already use: padding-top
-     (--lux-header-gap, 72px with an unwrapped header) + strip 40 + row-gap 12 = --lux-header-offset.
-     Measured on a 1600x900 window: strip at y=72, both rails at y=124, columns 336 / 776 / 440. */
+     Replaces the previous absolute docking (top/bottom/left/right + fixed widths). The rails start at
+     padding-top = --lux-header-gap (72px with an unwrapped header), directly under the header.
+     Measured on a 1600x900 window before the strip was removed: strip at y=72, rails at y=124, columns
+     336 / 776 / 440; the columns are unchanged, only the strip row is gone. */
   @media (min-width: 1024px) {
     .zone-grid {
       display: grid;
       grid-template-columns: var(--lux-rail-left-w) minmax(0, 1fr) var(--lux-rail-right-w);
-      grid-template-rows: var(--lux-strip-h) minmax(0, 1fr);
-      grid-template-areas:
-        "strip     strip strip"
-        "rail-left map   rail-right";
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-areas: "rail-left map rail-right";
       column-gap: var(--lux-zone-gap);
-      row-gap: var(--lux-zone-gap);
       padding: var(--lux-header-gap) var(--lux-zone-gap) var(--lux-zone-gap);
     }
-    .zone-strip { grid-area: strip; }
     .panel-dock {
       /* relative, not static: the filter blocker inside the left rail positions against this box. */
       position: relative;
@@ -1490,10 +1419,6 @@
     color: var(--lux-text-muted);
   }
 
-  /* Legenda-symbolen (spiegelt MapView): kleine lijn-/punt-/vlak-swatches in de Legenda-popover. */
-  .lg-dot { display: inline-block; border-radius: 9999px; flex: none; }
-  .lg-sq { display: inline-block; width: 11px; height: 9px; border-radius: 2px; flex: none; }
-  .lg-line { display: inline-block; width: 16px; border-radius: 1px; flex: none; }
-  .lg-dash { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px) !important; }
-  .lg-sw { display: inline-block; width: 12px; height: 10px; border-radius: 2px; opacity: 0.55; flex: none; }
+  /* De .lg-*-swatches stonden hier voor de Legenda-popover in de kop; die popover is weg (smaakronde 1).
+     MapView heeft zijn eigen kopie voor de kaart-uitleesvensters — die blijft daar staan. */
 </style>
