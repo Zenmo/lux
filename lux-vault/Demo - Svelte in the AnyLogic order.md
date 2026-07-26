@@ -94,6 +94,20 @@ The strip above the map exists and holds its place, with two option-B labels in 
 
 ---
 
+## UPDATE, 27 July 01:07 — the overnight run built 7 of these 14 panels and closed 4 of the 13 gaps
+
+*The two lists below are the state of 26 July evening and are left as written. What changed the same night (plan: [[Plan - UI remainder after the transposition]], numbers: [[Log]]):*
+
+**Panels now REAL** — 1 heatmap (`c0d0f3c`+`008d9ca`) · 4 Profielen resolutie Dag and 5-7 the three period splits (`73ab233`) · 8 and 12 the CAPEX window, both screens (`b219a11`) · 10 Elektriciteit page 2, which turned out not to be a placeholder at all — the catalog already served all four Regionaal-niveau controls (`334e228`) · 15 the save/load slot (`334e228`). Panels **16-17** were already gone with the top strip.
+
+**Panels that STAY, each with a measurement instead of an excuse** — 2 Live simulatie and 3 Alle energiedragers (the engine serves no such series) · 9 Transport page 2 (`mob_companies2` is declared but empty; the five vehicle sliders behind it are held back because the source's fleet-replacement while-loops can run forever) · 11 the portal heatmap (`/scope` serves `netLoad.*` as 2.000 points **proved monotonically descending** — a sorted duration curve, so month and hour cannot be recovered; that panel now prints those numbers and points at the area heatmap that does exist) · 13 CO2 per connection · 14 two scenarios side by side.
+
+**Gaps CLOSED** — gap 1 (heatmap, built) · gap 2 (CAPEX window, built) · gap 10 (the zoom glyphs, shipped as icon files in `dc5cc8d`) · gap 13 (**dark theme**: 30 measured dark twins, worst contrast found was 1,05:1, every text token now AA — `17d145a`). Gaps 3 and 12 were already closed by the taste pass. Gaps 4-9 and 11 are unchanged and are engine work, not screen work.
+
+**And the words**: the "*all of these sentences are hardcoded Dutch for now*" line below is **no longer true** — PR #42 merged that night and the batch ran: 818 strings moved into the word list, one Dutch frontend string left on the English screen (`a2ab144`, note [[Translations - all NL-EN pairs (best guess)]]).
+
+---
+
 ## All the "Nog niet gebouwd" panels, and where they sit
 
 Fourteen places. Each one is an empty panel **at the exact point in the click chain** where the original has the real thing - never a missing button.

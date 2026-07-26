@@ -1,6 +1,28 @@
 # Plan - UI remainder after the transposition
 
-*Status: **waiting on Auke** (card **A-33** — one letter starts it, aimed at his "give it a go in ~half an hour", 26 Jul evening). Same machinery as this afternoon: **Fable coordinates, every working agent is Opus** — Fable's share is a few percent. Sources: the 17 option-B panels and 13 honest gaps in [[Demo - Svelte in the AnyLogic order]], the ~120-word translation backlog, and the dark theme.*
+## RESULT — executed overnight 26→27 July, **partially done** (7 of 8 wave-1 units built, wave 2 not written)
+
+Auke answered **"Option A is go !!"** at 21:26 (card A-33). Ten code commits landed on `main` between 21:53 and 01:07, **44 frontend files, +8.304 / −2.295 lines**, every one gated (svelte-check 0 errors 0 warnings, `npm run build` green) before it was pushed. Referee run **30224646160** on `99f248b` — **GREEN, all 4 jobs** in 7 m 30 s (anchors bit-exact on both datasets, compile + fast tests, svelte-check, formatter fixed point). Full numbers: the top entry in [[Log]].
+
+| unit | verdict | landed as |
+|---|---|---|
+| wave 0b — Auke's three corrections | **done** | `3019508` |
+| R1 — period splits + Profielen resolutie Dag | **done** (4 of 5; Alle-energiedragers stays a written reason) | `73ab233` |
+| R2 — CAPEX/OPEX asset window, both screens | **done** | `b219a11` |
+| R3 — left column page 2 | **partly done, honestly**: Elektriciteit 2/2 turned out to be **real** (the catalog already served all four Regionaal controls); Transport 2/2 stays a placeholder because the engine serves nothing for it | `334e228` |
+| R4 — netbelasting heatmap | **done for the area; NOT for the portal**, and that is a measurement: `/scope` serves `netLoad.*` as 2.000 points proved monotonically descending (a sorted duration curve — time order destroyed), so month/hour cannot be recovered per connection | `c0d0f3c` + `008d9ca` |
+| R5 — scenario save/load slot | **done** (localStorage, said in words on screen) | `334e228` |
+| R6 — dark theme pass | **done** — 30 measured dark twins, worst contrast was 1,05:1, every text token now AA | `17d145a` |
+| R7 — small polish + the A-34 B sun demo | **done** | `dc5cc8d` |
+| R8 — integrate + prove | **done** — 19 views clicked in both themes, 0 console errors | `7d44ff6` |
+| wave 3 — the words (queued behind PR #42) | **done, ahead of schedule**: #42 merged the same night, so the batch ran — 818 strings moved, 1 Dutch frontend string left | `a2ab144` |
+| **wave 2 — the engine-request note for Erik** | **NOT DONE.** The individual requests are precise and measured (R3's `mob_companies2`, R4's portal-heatmap measurement, A-16's five engine-served names) but they live in commit bodies, not in one note Erik can read. **This is the plan's one missing deliverable.** | — |
+
+Not started, by design: **A-34 C** (real cast shadows, ~15–25 h — signed off as strictly last; the night ran out, nothing is parked on a branch) and **the corner style** (card **A-35**, still waiting on Auke's letter; all four try-out branches untouched, `main` never saw them).
+
+---
+
+*Original plan below, unchanged. Status at the time: **waiting on Auke** (card **A-33** — one letter starts it, aimed at his "give it a go in ~half an hour", 26 Jul evening). Same machinery as this afternoon: **Fable coordinates, every working agent is Opus** — Fable's share is a few percent. Sources: the 17 option-B panels and 13 honest gaps in [[Demo - Svelte in the AnyLogic order]], the ~120-word translation backlog, and the dark theme.*
 
 ## Wave 0 — already running (Auke's taste pass, 26 Jul evening)
 
