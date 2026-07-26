@@ -6,6 +6,14 @@
 
 His seven corrections after first look, being fixed by one Opus agent right now: the six number cards hidden behind a plain toggle · the Balanssluiting card gone entirely · the grey "Je bekijkt nu…" subtitle lines gone · one **Lagen** control (top) · one **Legenda** control (top) · the "Anylogic-vrij" / "Live engine" badges gone · the whole top strip ("8760 uur doorgerekend" … logo block) gone. The strip's removal also closes gaps 16-17 and gap 3 (weather read-outs) as **won't-build**; the legend merge closes gap 12.
 
+## Wave 0b — Auke's second taste pass (received ~22:00, queued behind the two running agents)
+
+Three corrections from his next look, execution already granted, launching the moment the buttons-agent and the layers-agent land (same files):
+
+1. **E-hub follows the original**: the e-hub content moves out of the floating panel into the context-card slot **under the E-hub type button** in the left column — exactly where the original puts it (atlas rows "ehub" / "start ehub"). The floating panel goes.
+2. **The "Selecteer een gebouw of trafostation" pill** at the bottom of the map disappears entirely.
+3. **"Bronnen" instead of PDOK + ⓘ**: the map's source line and its ⓘ toggle become one small **"bronnen"** control — folded by default, click to unfold to PDOK (and later other sources).
+
 ## Wave 1 — buildable now (the go of card A-33 starts this)
 
 One Workflow, ~9 Opus agents, estimated **AT ~2–3 h wall-clock**. Every unit that depends on data opens with a **measured data check**; if the engine does not serve what the screen needs, the unit ends as a one-line engine request instead of a screen with invented numbers (house rule).
@@ -31,12 +39,22 @@ Five gaps need the engine to serve something it does not serve today: **two scen
 
 The ~120 new hardcoded Dutch strings from the transposition + the ~345 older ones (card A-19 D) become **one** translation batch — mechanical Opus work — but the translation tables belong to the open pull requests [#42](https://github.com/Zenmo/lux2/pull/42) / [#50](https://github.com/Zenmo/lux2/pull/50) / [#53](https://github.com/Zenmo/lux2/pull/53). Wave 3 starts the day #42 (Auke's English check, card A-16) merges. Nothing to decide tonight.
 
+## The overnight run (Auke's ask ~22:00: "everything we can build is built this night")
+
+How the night is executed once the letter lands, modelled on [[Run plan - wave 2 unattended overnight]]:
+
+- **Order**: current two agents land + referee green → **wave 0b** (one agent, the three corrections) → **wave 1** as one Workflow (~9 Opus agents; data-checks fan out in parallel, builds are partitioned so no two agents share a file, one integrator owns every shared mount point such as ResultsPanel) → the wave-2 note for Erik → closing referee run.
+- **Gates per unit, none skippable**: the data check first (no engine data = the unit ends as an engine request, never an invented number) · svelte-check **0 errors 0 warnings** (CI baseline 0) · `npm run build` green · live click-through on 5175 with 0 console errors · commit per unit, files by name.
+- **Unattended rules**: a unit that cannot get green is parked with a note, never force-fixed at 3 AM; the tree is never left dirty; notes-only commits carry `[skip ci]`, code commits do not; the referee (`gh workflow run ci.yml --ref main`) runs after the last code push; the dev server and engine are reused, never restarted.
+- **Morning report**: numbers-first entry in [[Log]], the demo note updated per built panel, [[Delivered]] rows, the boards refreshed, and one plain-language summary at the top of [[LIVE - marathon progress board]].
+- **Fable/Opus split**: Fable only steers and reads results; every building agent is Opus.
+
 ## The question for Auke (card A-33)
 
-**What starts tonight?**
+**What runs tonight?**
 
-- **A** — Wave 1 **and** the wave-2 note for Erik (~2–3 h machine time; the note adds ~15 min and Monday needs it — **recommended**)
-- **B** — Wave 1 only
+- **A** — everything: wave 0b + all of wave 1 + the wave-2 note for Erik (**recommended**; ~4–6 h machine time through the night, nothing waits on you before morning)
+- **B** — only wave 0b (your three corrections) — the rest waits
 - **C** — nothing tonight
 
-**Reply "go" = A. Reply nothing = nothing runs** (a proposal is not permission). Wave 3 needs no letter — it waits for #42 either way.
+**Reply "go" = A. Reply nothing = only wave 0b runs** (those three were asked directly and are already granted); nothing else starts. Wave 3 (the words) needs no letter — it waits for [PR #42](https://github.com/Zenmo/lux2/pull/42) either way.
