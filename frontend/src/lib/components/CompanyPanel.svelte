@@ -47,6 +47,7 @@
   import Checkbox from './Checkbox.svelte'
   import NotBuiltYet from './NotBuiltYet.svelte'
   import CompanyResultTabs from './CompanyResultTabs.svelte'
+  import SegmentedControl from './SegmentedControl.svelte'
   import { getCompany, postCompany, getScope } from '../api.js'
   import { t, tf, type LabelKey } from '../i18n/labels'
   import { rovingTabs } from '../tablist.js'
@@ -412,20 +413,23 @@
          colour alone: the refused option carries a lock glyph and the reason as text. -->
     <div>
       <div class="text-xs font-semibold text-text">{label}</div>
-      <div class="mt-1 flex flex-wrap gap-1" role="radiogroup" aria-label={label}
-           data-testid="company-radio" data-control={c.id}>
-        {#each c.options ?? [] as o, i (o)}
-          {@const off = (c.disabledOptions ?? []).includes(i)}
-          {@const on = (values[c.id] ?? c.value ?? 0) === i}
-          <button type="button" role="radio" aria-checked={on} disabled={off}
-                  data-testid="company-radio-option" data-index={i} data-disabled={off}
-                  class="lux-btn lux-btn--sm {on ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                  onclick={() => onControlInput(c.id, i)}>
-            {#if off}
-              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="mr-1 inline-block align-[-1px]"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            {/if}{o}
-          </button>
-        {/each}
+      <div class="mt-1">
+        <!-- A2: the loose pill row became the app's one choice-list shape. The refused option keeps its
+             lock glyph and its hatched fill inside the strip, and the reason stays underneath. -->
+        <SegmentedControl
+          as="radio"
+          layout="wrap"
+          size="sm"
+          ariaLabel={label}
+          testid="company-radio"
+          value={values[c.id] ?? c.value ?? 0}
+          onselect={(v) => onControlInput(c.id, v)}
+          options={(c.options ?? []).map((o, i) => ({
+            value: i,
+            label: o,
+            disabled: (c.disabledOptions ?? []).includes(i),
+            testid: 'company-radio-option',
+          }))} />
       </div>
       {#if c.optionReason}
         <p class="mt-1 text-xs leading-snug text-muted" data-testid="company-option-reason">{c.optionReason}</p>
@@ -739,11 +743,12 @@
                       <Checkbox def={{ id: `blocked-${c.id}`, label: c.label }} value={c.value ?? 0} oninput={() => {}} disabled />
                     {:else if c.kind === 'radio'}
                       <div class="text-xs font-semibold text-text">{c.label}</div>
-                      <div class="mt-1 flex flex-wrap gap-1">
-                        {#each c.options ?? [] as o, i (o)}
-                          <button type="button" disabled aria-pressed={i === c.value}
-                                  class="lux-btn lux-btn--sm {i === c.value ? 'lux-btn--primary' : 'lux-btn--ghost'}">{o}</button>
-                        {/each}
+                      <div class="mt-1">
+                        <!-- A blocked control keeps its OWN shape (a switched-off choice list is still
+                             recognisably a choice list); the word "uit" and the reason sit underneath. -->
+                        <SegmentedControl
+                          as="radio" layout="wrap" size="sm" ariaLabel={c.label} value={c.value}
+                          options={(c.options ?? []).map((o, i) => ({ value: i, label: o, disabled: true }))} />
                       </div>
                     {:else if c.kind === 'editbox'}
                       <label class="text-xs font-semibold text-text" for={`blocked-${c.id}`}>{c.label}</label>
@@ -808,13 +813,14 @@
                 <h3 class="res__title">Netbelasting</h3>
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <p class="text-xs text-faint">Duurkromme van deze aansluiting, met de gecontracteerde capaciteit.</p>
-                  <div class="flex gap-1" role="tablist" aria-label="Periode" use:rovingTabs>
-                    {#each NET_MODES as m (m.id)}
-                      <button role="tab" id={`company-net-tab-${m.id}`} aria-selected={netMode === m.id} aria-controls="company-netload-panel"
-                              class="lux-btn lux-btn--sm {netMode === m.id ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                              onclick={() => (netMode = m.id)}>{m.label}</button>
-                    {/each}
-                  </div>
+                  <SegmentedControl
+                    size="sm"
+                    ariaLabel="Periode"
+                    controls="company-netload-panel"
+                    idPrefix="company-net-tab-"
+                    value={netMode}
+                    onselect={(v) => (netMode = v)}
+                    options={NET_MODES.map((m) => ({ value: m.id, label: m.label }))} />
                 </div>
                 <div id="company-netload-panel" role="tabpanel" aria-labelledby={`company-net-tab-${netMode}`} tabindex="0">
                   <ChartPanel build={() => netLoadOption(detail?.netLoad ?? null, netMode)} height={200} label={`netbelasting ${gcId} ${netMode}`} />

@@ -28,6 +28,7 @@
   import Checkbox from './Checkbox.svelte'
   import Dropdown from './Dropdown.svelte'
   import InfoPopover from './InfoPopover.svelte'
+  import SegmentedControl from './SegmentedControl.svelte'
   import { rovingTabs } from '../tablist.js'
   import { t } from '../i18n/labels'
 
@@ -117,6 +118,12 @@
   }
 </script>
 
+<!-- The ⓘ that belongs to one scenario segment. Passed to SegmentedControl as its `after` snippet, so the
+     button lands beside its own segment and keeps working exactly as before (same InfoPopover, same text). -->
+{#snippet scenarioInfoBtn(opt)}
+  <InfoPopover title={opt.label} info={scenarioInfo(opt.label, catalog.scenarios.indexOf(opt.value))} />
+{/snippet}
+
 <!-- One icon set, used twice: in the TYPE button and again in the context card's header, so the card is
      recognisable as "the card of this type" without reading the colour. -->
 {#snippet typeIcon(id)}
@@ -129,9 +136,14 @@
       <path d="M5.6 10.2 6.9 6.9A2.2 2.2 0 0 1 9 5.5h6a2.2 2.2 0 0 1 2.1 1.4l1.3 3.3c.9.3 1.6 1.2 1.6 2.2v3.1c0 .6-.5 1-1 1h-1v1.1c0 .5-.4.9-.9.9h-1c-.5 0-.9-.4-.9-.9V16.5h-8v1.1c0 .5-.4.9-.9.9h-1c-.5 0-.9-.4-.9-.9V16.5H4c-.6 0-1-.5-1-1v-3.1c0-1 .7-1.9 1.6-2.2Zm2.1.3h8.6l-1-2.5a.8.8 0 0 0-.7-.5H9.4a.8.8 0 0 0-.7.5l-1 2.5Zm-1.4 2.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm11.4 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"/>
     </svg>
   {:else if id === 'ehub'}
-    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
-      <circle cx="6.5" cy="12" r="2.4"/><circle cx="17.5" cy="6.6" r="2.4"/><circle cx="17.5" cy="17.4" r="2.4"/>
-      <path d="m8.7 10.9 6.6-3.2M8.7 13.1l6.6 3.2"/>
+    <!-- B1: the original's E-hub glyph (chrome_qj2sOwbncI.png, TYPE button 4) is FOUR SOLID dots in a
+         diamond — top, left, right, bottom — joined by three links running top→left→right→bottom. The links
+         closing the diamond at the top and the bottom are deliberately absent there, so they are absent here.
+         The app drew three outlined circles with two links, which is a different figure. -->
+    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+      <path d="M10.6 5.4 6 10.4M6.9 12h10.2M17.4 13.6l-4.6 5"/>
+      <circle cx="12" cy="4" r="2.3" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="2.3" fill="currentColor" stroke="none"/>
+      <circle cx="19.4" cy="12" r="2.3" fill="currentColor" stroke="none"/><circle cx="12" cy="20" r="2.3" fill="currentColor" stroke="none"/>
     </svg>
   {:else}
     <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
@@ -144,23 +156,19 @@
   <!-- ── 1. SCENARIO — the original's first block: a vertical radio list, an ⓘ per row ────────────────── -->
   <section class="lux-panel z1-block" data-testid="z1-scenario">
     <h2 class="z1-heading">Scenario</h2>
-    <div class="z1-radios" role="radiogroup" aria-label="Kies scenario">
-      {#each catalog.scenarios as name, i (name)}
-        {@const on = catalog.scenario === name}
-        <div class="z1-radio-row" class:is-on={on}>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={on}
-            class="z1-radio"
-            data-scenario={name}
-            onclick={() => onscenario?.(name)}>
-            <span class="z1-dot" aria-hidden="true"></span>
-            <span class="z1-radio-label">{name}</span>
-          </button>
-          <InfoPopover title={name} info={scenarioInfo(name, i)} />
-        </div>
-      {/each}
+    <!-- A2 (Auke, 26 Jul): the five ring-and-dot radios are now the header's connected square choice-list,
+         stacked (layout="column") because the names are long. The ⓘ per scenario is NOT lost: it rides
+         along in the `after` snippet, so it sits immediately right of its own segment, inside the same box
+         — the original puts it in exactly that spot (chrome_qj2sOwbncI.png, left rail). -->
+    <div class="z1-radios">
+      <SegmentedControl
+        as="radio"
+        layout="column"
+        ariaLabel="Kies scenario"
+        value={catalog.scenario}
+        onselect={(v) => onscenario?.(v)}
+        options={catalog.scenarios.map((name) => ({ value: name, label: name }))}
+        after={scenarioInfoBtn} />
     </div>
     <p class="z1-note">
       Een handmatige schuif zet het scenario op <span class="z1-strong">Custom</span> en herrekent het jaar.
@@ -283,39 +291,9 @@
     color: var(--lux-accent);
   }
 
-  /* ---- 1. SCENARIO radios ---- */
-  .z1-radios { display: flex; flex-direction: column; gap: 2px; }
-  .z1-radio-row {
-    display: flex; align-items: center; justify-content: space-between; gap: var(--lux-space-2);
-    padding: 2px var(--lux-space-1) 2px 0;
-    border-radius: var(--lux-radius-sm);
-  }
-  .z1-radio-row:hover { background: var(--lux-surface-2); }
-
-  .z1-radio {
-    flex: 1; min-width: 0;
-    display: flex; align-items: center; gap: var(--lux-space-2);
-    min-height: 28px; padding: 0 var(--lux-space-1);
-    border: 0; background: transparent; cursor: pointer; text-align: left;
-    font: 600 var(--lux-text-sm)/1.25 var(--lux-font-body);
-    color: var(--lux-text);
-  }
-  /* Three cues for "this one is picked", none of them hue: a FILLED dot, a heavier label, and the ring
-     going solid. Reads in greyscale (DESIGN.md §0.3 — Auke is colourblind). */
-  .z1-dot {
-    flex: none; width: 15px; height: 15px; border-radius: var(--lux-radius-full);
-    border: 2px solid var(--lux-border-strong); background: var(--lux-surface);
-    display: grid; place-items: center;
-    transition: border-color var(--lux-transition);
-  }
-  .z1-dot::after {
-    content: ''; width: 7px; height: 7px; border-radius: var(--lux-radius-full);
-    background: transparent; transition: background var(--lux-transition);
-  }
-  .z1-radio-row.is-on .z1-dot { border-color: var(--lux-accent-fill); }
-  .z1-radio-row.is-on .z1-dot::after { background: var(--lux-accent-fill); }
-  .z1-radio-row.is-on .z1-radio { font-weight: 800; color: var(--lux-text); }
-  .z1-radio-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* ---- 1. SCENARIO — the choice list (SegmentedControl, layout="column"). The ring-and-dot radio and
+     its three state cues moved INTO the primitive, where every choice list in the app now gets them. */
+  .z1-radios { display: flex; flex-direction: column; }
 
   .z1-note {
     margin-top: var(--lux-space-3);

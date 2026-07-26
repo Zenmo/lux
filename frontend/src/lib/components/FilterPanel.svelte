@@ -14,6 +14,7 @@
   // `f_setFilterComboBoxOptions`' add-order + presence gates). This component renders whatever it is given and
   // knows no filter id — issue #5's registry-driven constraint. Blocked rows are shown DISABLED with their
   // reason instead of being hidden, the same honesty deviation MapOverlayStrip makes.
+  import SegmentedControl from './SegmentedControl.svelte'
   import { t, tf } from '../i18n/labels'
   import type { ActiveFilter, FilterId, FilterMenuRow, PickerState } from '../filters'
   import { activeKey, filterDef } from '../filters'
@@ -129,15 +130,22 @@
        want AnyLogic gebruikt daar zijn eigen GIS-runtime voor die headless niet bestaat. -->
   {#if regions.length && active.some((a) => a.id === 'SELECTED_NEIGHBORHOOD')}
     <p class="fp__sub">{t('filter.neighbourhood.pick')}</p>
-    <div class="fp__row fp__row--wrap" data-testid="filter-region-picker">
-      {#each regions as r (r.id)}
-        <button type="button" class="fp__btn" class:fp__btn--on={(pickers.regions ?? []).includes(String(r.id))}
-                data-testid="filter-region" data-region={r.id}
-                aria-pressed={(pickers.regions ?? []).includes(String(r.id))}
-                onclick={() => ontoggleregion?.(String(r.id))}>
-          {r.name || r.id} ({r.connectionCount})
-        </button>
-      {/each}
+    <!-- A2 (Auke, 26 Jul): same choice-list shape as everywhere else, but as="multi" — several
+         neighbourhoods may be on at once, so these stay aria-pressed toggles in a role=group, not radios.
+         Handler, ids and counts are untouched. -->
+    <div data-testid="filter-region-picker">
+      <SegmentedControl
+        as="multi"
+        layout="wrap"
+        size="sm"
+        ariaLabel={t('filter.neighbourhood.pick')}
+        value={pickers.regions ?? []}
+        onselect={(v) => ontoggleregion?.(v)}
+        options={regions.map((r) => ({
+          value: String(r.id),
+          label: `${r.name || r.id} (${r.connectionCount})`,
+          testid: 'filter-region',
+        }))} />
     </div>
     <p class="fp__hint">{t('filter.neighbourhood.membership')}</p>
   {/if}
@@ -312,7 +320,6 @@
   }
 
   .fp__row { display: flex; gap: var(--lux-space-1); }
-  .fp__row--wrap { flex-wrap: wrap; }
   .fp__btn {
     flex: 1; padding: var(--lux-space-1_5) var(--lux-space-2);
     border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);

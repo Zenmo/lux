@@ -15,6 +15,7 @@
   // Colorblind rule: each legend row shows the swatch AND the rank number that is drawn on the building AND a
   // line whose width matches that building's outline width. Three cues, only one of which is colour.
   import CustomButton from './CustomButton.svelte'
+  import SegmentedControl from './SegmentedControl.svelte'
   import { t, tf } from '../i18n/labels'
   import DemoBadge from './DemoBadge.svelte'
   import { isDemoFed, demoRow } from '../demoData'
@@ -102,13 +103,16 @@
       {#if overlay === 'CONGESTION'}
         <!-- rb_mapOverlayLegend_congestion: header + 3 options, verbatim -->
         <p class="ovl-legend__sub">{t('map.overlay.congestion.direction')}</p>
-        <div class="ovl-dirs" role="radiogroup" aria-label={t('map.overlay.congestion.direction')}>
-          {#each DIRECTIONS as d (d.id)}
-            <button type="button" role="radio" aria-checked={congestionDirection === d.id}
-                    data-testid="congestion-direction" data-direction={d.id}
-                    class="ovl-dir" class:ovl-dir--on={congestionDirection === d.id}
-                    onclick={() => ondirection?.(d.id)}>{t(d.key)}</button>
-          {/each}
+        <!-- A2 (Auke, 26 Jul): same connected square choice-list as everywhere else. Same handler, same ids. -->
+        <div class="ovl-dirs">
+          <SegmentedControl
+            as="radio"
+            layout="wrap"
+            size="sm"
+            ariaLabel={t('map.overlay.congestion.direction')}
+            value={congestionDirection}
+            onselect={(v) => ondirection?.(v)}
+            options={DIRECTIONS.map((d) => ({ value: d.id, label: t(d.key), testid: 'congestion-direction' }))} />
         </div>
       {/if}
 
@@ -225,17 +229,6 @@
   .ovl-w { display: inline-block; width: 14px; border-radius: 1px; flex: none; }
   .ovl-w--none { height: 1px; background: var(--lux-border-strong); }
 
+  /* The three direction pills are SegmentedControl now; the primitive carries the state cues. */
   .ovl-dirs { display: flex; flex-wrap: wrap; gap: var(--lux-space-1); }
-  .ovl-dir {
-    padding: var(--lux-space-1) var(--lux-space-1_5); border: 1px solid var(--lux-border); border-radius: var(--lux-radius-full);
-    background: transparent; color: var(--lux-text-muted); font-size: var(--lux-text-xs); cursor: pointer;
-  }
-  /* Chosen direction: accent fill + weight 700 + an inset ring — the same three-cue recipe as CustomButton
-     and .gc-opt--on, so no state in this screen is signalled by colour alone. */
-  .ovl-dir--on {
-    border-color: var(--lux-accent-fill); background: var(--lux-accent-fill);
-    color: var(--lux-on-accent); font-weight: 700;
-    box-shadow: inset 0 0 0 2px var(--lux-accent-fill);
-  }
-  .ovl-dir:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
 </style>

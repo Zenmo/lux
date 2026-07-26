@@ -15,6 +15,7 @@
   // The two status texts are the source's, including its own inconsistency: the initial receiving prompt reads
   // "Klik het bedrijf …" while `f_resetCapacitySharingSettings` writes back "Klik op een gebouw …". Both strings
   // are in labels.ts; this panel shows the initial one and the reset wording is kept for the record.
+  import SegmentedControl from './SegmentedControl.svelte'
   import { t, tf } from '../i18n/labels'
   import { DIRECTION, WEEKEND_DISTINCTION, ehubState } from '../ehub.svelte'
   import type { CapacitySharingControl, EHubControlDef } from '../ehub.svelte'
@@ -88,15 +89,20 @@
 
   <!-- rb_capacitySharingDeliveryOrFeedin: three options, default 2 (= Beide), indices unchanged from the source. -->
   {#if direction}
+    <!-- A2 (Auke, 26 Jul): the last real <input type="radio"> in the app. Same three options, same indices,
+         same handler — drawn as the connected square choice-list every other pick-one now uses. -->
     <fieldset class="cs__radio" data-testid="ehub-direction" data-value={num(DIRECTION, 2)}>
       <legend>{t('ehub.nfato.direction')}</legend>
-      {#each direction.options ?? [] as opt, i (opt)}
-        <label>
-          <input type="radio" value={i} checked={num(DIRECTION, 2) === i}
-                 onchange={() => (ehubState.values[DIRECTION] = i)} />
-          {t(DIRECTION_KEYS[i] ?? 'ehub.nfato.direction')}
-        </label>
-      {/each}
+      <SegmentedControl
+        as="radio"
+        layout="wrap"
+        size="sm"
+        ariaLabel={t('ehub.nfato.direction')}
+        value={num(DIRECTION, 2)}
+        onselect={(v) => (ehubState.values[DIRECTION] = v)}
+        options={(direction.options ?? []).map((_opt, i) => ({
+          value: i, label: t(DIRECTION_KEYS[i] ?? 'ehub.nfato.direction'),
+        }))} />
     </fieldset>
   {/if}
 
@@ -213,7 +219,6 @@
     font: 700 var(--lux-text-xs)/1.2 var(--lux-font-heading);
     letter-spacing: 0.06em; color: var(--lux-text-muted);
   }
-  .cs__radio label { display: inline-flex; align-items: center; gap: var(--lux-space-1); cursor: pointer; }
   .cs__check { display: flex; align-items: center; gap: var(--lux-space-1_5); font-size: var(--lux-text-xs); color: var(--lux-text); cursor: pointer; }
 
   .cs__cols { display: grid; grid-template-columns: 1fr; gap: var(--lux-space-2); }

@@ -15,6 +15,7 @@
   import ChartPanel from './ChartPanel.svelte'
   import InfoPopover from './InfoPopover.svelte'
   import NotBuiltYet from './NotBuiltYet.svelte'
+  import SegmentedControl from './SegmentedControl.svelte'
   import { CHART_INFO } from '../chartInfo.js'
   import { rovingTabs } from '../tablist.js'
   import { t } from '../i18n/labels'
@@ -364,25 +365,28 @@
 <!-- One radio row of the original's control block: a group label, then its options as radio buttons.
      Selection is carried by the FILLED DOT (a shape) and by bolder type, never by ink alone; an option the app
      cannot serve yet says so in words, right on the radio (Auke's option B, plan section 8). -->
+<!-- A2 (Auke, 26 Jul): the ring-and-dot radio chains are gone; every one of them is now the header's
+     connected square choice-list (SegmentedControl). The chain keeps its group word on the left, and an
+     option the original has but this app has not yet keeps its dashed "nog niet gebouwd" chip INSIDE the
+     segment — it stays clickable, because picking it is what opens the option-B panel. layout="wrap"
+     throughout: these chains live in the narrow right column and a segment carrying a chip is wide, so a
+     chain must be allowed onto a second line rather than ellipsing its own labels away. -->
 {#snippet radioRow(groupLabel: string, opts: readonly RadioOpt[], current: string, pick: (id: string) => void)}
   <div class="radiorow">
     <span class="radiorow__label">{groupLabel}</span>
-    <div class="radiorow__opts" role="radiogroup" aria-label={groupLabel}>
-      {#each opts as o (o.id)}
-        <button
-          type="button"
-          role="radio"
-          aria-checked={current === o.id}
-          class="lradio"
-          class:lradio--on={current === o.id}
-          title={o.built === false ? `Nog niet gebouwd - ${o.gap ?? o.label}` : o.label}
-          onclick={() => pick(o.id)}>
-          <span class="lradio__dot" aria-hidden="true"></span>
-          <span>{o.label}</span>
-          {#if o.built === false}<span class="lradio__todo">nog niet gebouwd</span>{/if}
-        </button>
-      {/each}
-    </div>
+    <SegmentedControl
+      as="radio"
+      layout="wrap"
+      size="sm"
+      ariaLabel={groupLabel}
+      value={current}
+      onselect={pick}
+      options={opts.map((o) => ({
+        value: o.id,
+        label: o.label,
+        notBuilt: o.built === false,
+        title: o.built === false ? `Nog niet gebouwd - ${o.gap ?? o.label}` : o.label,
+      }))} />
   </div>
 {/snippet}
 
@@ -446,23 +450,19 @@
        under Financieel; CO2 uitstoot under Duurzaamheid - all three orders already correct in results.ts),
        and under that band the radios belonging to the PILL YOU PICKED. -->
   <div class="ctrlcard">
-    <!-- The fixed pool of 6 chart-slot buttons: re-labelled per mode, hidden when the mode loads fewer. -->
-    <div class="pillband" role="tablist" aria-label={t('results.header.chartGroup')} use:rovingTabs>
-      {#each Array(MAX_CHART_SLOTS) as _, i (i)}
-        {@const c = slots[i]}
-        {#if c}
-          <button
-            type="button"
-            role="tab"
-            id={`chart-slot-${i}`}
-            aria-selected={slot === i}
-            aria-controls="results-tabpanel"
-            title={c.title}
-            class="pill"
-            class:pill--on={slot === i}
-            onclick={() => (slot = i)}>{t(c.labelKey)}</button>
-        {/if}
-      {/each}
+    <!-- The fixed pool of 6 chart-slot buttons: re-labelled per mode, hidden when the mode loads fewer.
+         A2: the loose teal pills became the app's one choice-list shape (SegmentedControl). -->
+    <div class="pillband">
+      <SegmentedControl
+        layout="wrap"
+        ariaLabel={t('results.header.chartGroup')}
+        controls="results-tabpanel"
+        idPrefix="chart-slot-"
+        value={slot}
+        onselect={(v) => (slot = v as number)}
+        options={slots.slice(0, MAX_CHART_SLOTS).map((c, i) => ({
+          value: i, label: t(c.labelKey), title: c.title,
+        }))} />
     </div>
 
     <!-- G5-F1: the overflow row. The original keeps exactly six buttons per mode and silently drops the rest;
@@ -471,21 +471,21 @@
       <div class="pillband pillband--overflow">
         <span class="pillband__caption" data-testid="overflow-title" title={t('results.overflow.note')}
           >{t('results.overflow.title')}</span>
-        <div class="pillband__opts" role="tablist" aria-label={t('results.overflow.title')} use:rovingTabs>
-          {#each overflow as c, j (c.id)}
-            <button
-              type="button"
-              role="tab"
-              id={`chart-slot-${MAX_CHART_SLOTS + j}`}
-              aria-selected={slot === MAX_CHART_SLOTS + j}
-              aria-controls="results-tabpanel"
-              title={c.available ? c.title : `${c.title} - ${t('results.blocked.title')}`}
-              class="pill pill--small"
-              class:pill--on={slot === MAX_CHART_SLOTS + j}
-              onclick={() => (slot = MAX_CHART_SLOTS + j)}
-              >{t(c.labelKey)}{c.available ? '' : ' \u25CB'}</button>
-          {/each}
-        </div>
+        <!-- A2 design choice: the two groups stay TELLABLE APART without relying on colour \u2014 the overflow
+             group keeps its caption, sits behind the dashed rule, and is the small size of the strip. -->
+        <SegmentedControl
+          layout="wrap"
+          size="sm"
+          ariaLabel={t('results.overflow.title')}
+          controls="results-tabpanel"
+          idPrefix="chart-slot-"
+          value={slot}
+          onselect={(v) => (slot = v as number)}
+          options={overflow.map((c, j) => ({
+            value: MAX_CHART_SLOTS + j,
+            label: `${t(c.labelKey)}${c.available ? '' : ' \u25CB'}`,
+            title: c.available ? c.title : `${c.title} - ${t('results.blocked.title')}`,
+          }))} />
       </div>
     {/if}
 
@@ -509,7 +509,10 @@
             onclick={exportGcCsv}
             title="Download de (gefilterde) tabel als CSV"
             class="lux-btn lux-btn--sm lux-btn--primary inline-flex items-center gap-1.5">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+            <!-- B1: the ORIGINAL's export mark, traced off chrome_qj2sOwbncI.png / chrome_p2nu40RPj7.png — a folder
+                 with a raised tab at the top-left, a down arrow with a SOLID head inside it, landing in a shallow
+                 open-top tray. This app drew a plain tray-and-arrow before; the folder and the solid head are the
+                 two parts that were missing. --><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 19V6a1 1 0 0 1 1-1h5l1.6 2h10.4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1Z"/><path d="M12 9v3.4"/><path d="m9.6 12.2 2.4 2.8 2.4-2.8Z" fill="currentColor" stroke="none"/><path d="M8.4 15.7v1.6h7.2v-1.6"/></svg>
             Export
           </button>
         </div>
@@ -590,17 +593,14 @@
             <div class="flex items-center gap-2">
               {#if isFullYear}
                 <!-- ChartBalans jaar/maand-subview (gr_year <-> gr_monthlyTotals) -->
-                <div class="flex gap-1" role="tablist" aria-label="Balans-periode" use:rovingTabs>
-                  {#each BALANS_MODES as m (m.id)}
-                    <button
-                      role="tab"
-                      id={`balans-tab-${m.id}`}
-                      aria-selected={balansMode === m.id}
-                      aria-controls="balans-panel"
-                      class="lux-btn lux-btn--sm {balansMode === m.id ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                      onclick={() => (balansMode = m.id)}>{m.label}</button>
-                  {/each}
-                </div>
+                <SegmentedControl
+                  size="sm"
+                  ariaLabel="Balans-periode"
+                  controls="balans-panel"
+                  idPrefix="balans-tab-"
+                  value={balansMode}
+                  onselect={(v) => (balansMode = v as 'jaar' | 'maand')}
+                  options={BALANS_MODES.map((m) => ({ value: m.id, label: m.label }))} />
               {/if}
               <!-- Kwartierwaarden- (jaar) of maandtotalen- (maand) export, analoog aan de PNG-export -->
               <button
@@ -608,7 +608,10 @@
                 onclick={() => (balansMode === 'jaar' ? exportQuarterHourCsv() : exportMonthlyBalansCsv())}
                 title={balansMode === 'jaar' ? 'Download de 35.040 kwartierwaarden als CSV' : 'Download de maandtotalen als CSV'}
                 class="lux-btn lux-btn--sm lux-btn--ghost inline-flex items-center gap-1.5">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+                <!-- B1: the ORIGINAL's export mark, traced off chrome_qj2sOwbncI.png / chrome_p2nu40RPj7.png — a folder
+                 with a raised tab at the top-left, a down arrow with a SOLID head inside it, landing in a shallow
+                 open-top tray. This app drew a plain tray-and-arrow before; the folder and the solid head are the
+                 two parts that were missing. --><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 19V6a1 1 0 0 1 1-1h5l1.6 2h10.4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1Z"/><path d="M12 9v3.4"/><path d="m9.6 12.2 2.4 2.8 2.4-2.8Z" fill="currentColor" stroke="none"/><path d="M8.4 15.7v1.6h7.2v-1.6"/></svg>
                 CSV
               </button>
             </div>
@@ -822,17 +825,14 @@
                   {(batMode === 'zomer' ? b.summerWeek?.label : b.winterWeek?.label) ?? 'Vaste representatieve week.'}
                 {/if}
               </p>
-              <div class="flex gap-1" role="tablist" aria-label="Periode batterijen" use:rovingTabs>
-                {#each BAT_MODES as m (m.id)}
-                  <button
-                    role="tab"
-                    id={`bat-tab-${m.id}`}
-                    aria-selected={batMode === m.id}
-                    aria-controls="batteries-panel"
-                    class="lux-btn lux-btn--sm {batMode === m.id ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                    onclick={() => (batMode = m.id)}>{m.label}</button>
-                {/each}
-              </div>
+              <SegmentedControl
+                size="sm"
+                ariaLabel="Periode batterijen"
+                controls="batteries-panel"
+                idPrefix="bat-tab-"
+                value={batMode}
+                onselect={(v) => (batMode = v as BatteryMode)}
+                options={BAT_MODES.map((m) => ({ value: m.id, label: m.label }))} />
             </div>
             <div id="batteries-panel" role="tabpanel" aria-labelledby={`bat-tab-${batMode}`} tabindex="0">
               <ChartPanel build={() => batterySocOption(data.batteries, batMode)} height={H.sub} label={`batterij-soc ${batMode}`} />
@@ -860,17 +860,17 @@
             </div>
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
               <!-- Drager-keuze = cb_energyCarrierSelection: actieve dragers in c_defaultOrderEC-volgorde + 'Totaal' achteraan -->
-              <div class="flex flex-wrap gap-1" role="tablist" aria-label="Energiedrager" use:rovingTabs>
-                {#each [...co2Carriers, 'Totaal'] as opt (opt)}
-                  <button
-                    role="tab"
-                    id={`co2-tab-${opt}`}
-                    aria-selected={co2Effective === opt}
-                    aria-controls="co2-panel"
-                    class="lux-btn lux-btn--sm {co2Effective === opt ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                    onclick={() => co2Select(opt)}>{opt === 'Totaal' ? 'Totaal' : (EC_NAME[opt] ?? opt)}</button>
-                {/each}
-              </div>
+              <SegmentedControl
+                layout="wrap"
+                size="sm"
+                ariaLabel="Energiedrager"
+                controls="co2-panel"
+                idPrefix="co2-tab-"
+                value={co2Effective}
+                onselect={(v) => co2Select(v as string)}
+                options={[...co2Carriers, 'Totaal'].map((opt) => ({
+                  value: opt, label: opt === 'Totaal' ? 'Totaal' : (EC_NAME[opt] ?? opt),
+                }))} />
               {#if co2Effective === 'Totaal' && fullYear}
                 <!-- button_selectedSupportChart (alleen zichtbaar bij Totaal): wissel maand- <-> verdelingsweergave -->
                 <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost"
@@ -902,17 +902,19 @@
               <KpiCard label="Exportopbrengst" value={fmtEur(tot.exp)} context="excl. belasting/btw" />
               <KpiCard label="Netto energiekosten" value={fmtEur(tot.net)} context="import − export, per jaar" />
             </div>
-            <div class="mb-2 flex flex-wrap items-center gap-1" role="tablist" aria-label="Energiedrager kosten" use:rovingTabs>
-              <!-- cb_energyCarrierSelection (f_initializeECSelectionComboBox): actieve dragers in vaste volgorde + 'Totaal' -->
-              {#each [...ecCarriers, 'Totaal'] as opt (opt)}
-                <button
-                  role="tab"
-                  id={`ec-tab-${opt}`}
-                  aria-selected={ecEffective === opt}
-                  aria-controls="energycosts-panel"
-                  class="lux-btn lux-btn--sm {ecEffective === opt ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                  onclick={() => (ecSel = opt)}>{opt === 'Totaal' ? 'Totaal' : (EC_NAME[opt] ?? opt)}</button>
-              {/each}
+            <!-- cb_energyCarrierSelection (f_initializeECSelectionComboBox): actieve dragers in vaste volgorde + 'Totaal' -->
+            <div class="mb-2">
+              <SegmentedControl
+                layout="wrap"
+                size="sm"
+                ariaLabel="Energiedrager kosten"
+                controls="energycosts-panel"
+                idPrefix="ec-tab-"
+                value={ecEffective}
+                onselect={(v) => (ecSel = v as string)}
+                options={[...ecCarriers, 'Totaal'].map((opt) => ({
+                  value: opt, label: opt === 'Totaal' ? 'Totaal' : (EC_NAME[opt] ?? opt),
+                }))} />
             </div>
             <div id="energycosts-panel" role="tabpanel" aria-labelledby={`ec-tab-${ecEffective}`} tabindex="0">
               {#if fullYear}
@@ -947,17 +949,19 @@
                   note="Het origineel toont hier 15 aanvinkbare assets (batterij, zonnepanelen, warmtepompen, PT-panelen, windturbine, waterstof electrolyser/tank/fuelcell, diesel- en gasgenerator, gasbranders, elektrische auto's/busjes/trucks, waterstof trucks) om te kiezen wat in het totaal meetelt." />
               </div>
             {/if}
-            <div class="mb-2 flex flex-wrap items-center gap-1" role="tablist" aria-label="Asset-type" use:rovingTabs>
-              <!-- cb_assetSelection (f_initializeAssetSelectionButtons): actieve assets in vaste volgorde + 'Totaal'; startselectie = Totaal -->
-              {#each [...assetTypes, 'Totaal'] as opt (opt)}
-                <button
-                  role="tab"
-                  id={`asset-tab-${opt}`}
-                  aria-selected={assetEffective === opt}
-                  aria-controls="capexopex-panel"
-                  class="lux-btn lux-btn--sm {assetEffective === opt ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                  onclick={() => (assetSel = opt)}>{opt === 'Totaal' ? 'Totaal' : (ASSET_NAME[opt] ?? opt)}</button>
-              {/each}
+            <!-- cb_assetSelection (f_initializeAssetSelectionButtons): actieve assets in vaste volgorde + 'Totaal'; startselectie = Totaal -->
+            <div class="mb-2">
+              <SegmentedControl
+                layout="wrap"
+                size="sm"
+                ariaLabel="Asset-type"
+                controls="capexopex-panel"
+                idPrefix="asset-tab-"
+                value={assetEffective}
+                onselect={(v) => (assetSel = v as string)}
+                options={[...assetTypes, 'Totaal'].map((opt) => ({
+                  value: opt, label: opt === 'Totaal' ? 'Totaal' : (ASSET_NAME[opt] ?? opt),
+                }))} />
             </div>
             <!-- f_setYearlyKPIs (ChartCAPEXAndOPEX r.204-221): levensduur + CAPEX/OPEX per jaar en over de levensduur;
                  bij 'Totaal' is de levensduur vast 20 jaar (r.191-197, bewuste keuze origineel) -->
@@ -1189,27 +1193,10 @@
     color: var(--lux-text-muted);
     margin-right: var(--lux-space-1);
   }
-  .pillband__opts { display: flex; flex-wrap: wrap; gap: var(--lux-space-1_5); }
-  /* The sub-pills use the tab bar's own four values, inverted the same way: teal pill = not chosen,
-     white pill with a border = chosen. Shape (the border) + weight carry it as well as the fill. */
-  .pill {
-    border: 1px solid transparent;
-    border-radius: var(--lux-radius-full);
-    padding: 5px 14px;
-    background: var(--lux-tabbar-bg);
-    color: var(--lux-tabbar-fg);
-    font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
-    cursor: pointer;
-    transition: background var(--lux-transition), color var(--lux-transition);
-  }
-  .pill--small { padding: 4px 10px; }
-  .pill:hover:not(.pill--on) { background: var(--lux-accent-fill-hover); }
-  .pill--on {
-    background: var(--lux-tabbar-active-bg);
-    color: var(--lux-tabbar-active-fg);
-    border-color: var(--lux-border-strong);
-    font-weight: 800;
-  }
+  /* A2 (Auke, 26 Jul): the round teal sub-pills are gone. Both rows are now SegmentedControl — the same
+     connected square choice-list as the header — so .pill / .lradio and their variants have no markup
+     left to style and were deleted rather than left to rot. The two GROUPS are still tellable apart
+     without colour: the overflow row keeps its caption, its dashed rule above, and the smaller size. */
 
   /* ---- The radio chains, in the original's stacked rows: a group word, then the options. */
   .radioarea {
@@ -1227,42 +1214,6 @@
     font-size: var(--lux-text-xs);
     font-weight: 700;
     color: var(--lux-text-faint);
-  }
-  .radiorow__opts { display: flex; flex-wrap: wrap; gap: var(--lux-space-1) var(--lux-space-3); }
-  .lradio {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--lux-space-1_5);
-    padding: 2px 0;
-    border: 0;
-    background: transparent;
-    color: var(--lux-text-muted);
-    font: 400 var(--lux-text-sm)/1.2 var(--lux-font-body);
-    cursor: pointer;
-  }
-  /* The ring-and-dot IS the state: empty ring = off, filled ring = on. Colour only reinforces it. */
-  .lradio__dot {
-    flex: none;
-    width: 13px; height: 13px;
-    border: 2px solid var(--lux-border-strong);
-    border-radius: var(--lux-radius-full);
-    background: var(--lux-surface);
-  }
-  .lradio:hover { color: var(--lux-accent-strong); }
-  .lradio--on { color: var(--lux-text); font-weight: 700; }
-  .lradio--on .lradio__dot {
-    border-color: var(--lux-accent-fill);
-    box-shadow: inset 0 0 0 2px var(--lux-surface), inset 0 0 0 7px var(--lux-accent-fill);
-  }
-  /* Option B (Auke, 26 Jul): a choice the original has and this app has not yet says so on the radio
-     itself, in words — never a dead control and never a silent omission. */
-  .lradio__todo {
-    font-size: var(--lux-text-xs);
-    font-weight: 600;
-    color: var(--lux-text-faint);
-    border: 1px dashed var(--lux-border-strong);
-    border-radius: var(--lux-radius-sm);
-    padding: 1px 5px;
   }
 
   /* ---- The big blocky chart title, ABOVE the card, as the original writes it.

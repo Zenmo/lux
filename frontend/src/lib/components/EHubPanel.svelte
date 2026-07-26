@@ -81,9 +81,13 @@
     <button type="button" class="eh__pipe-btn" data-testid="ehub-pipes" disabled={!onviewpipes}
             aria-pressed={onviewpipes ? pipesOn : undefined} onclick={() => onviewpipes?.()}>
       <span class="eh__ico" aria-hidden="true">
+        <!-- B1: the original's cable cross-section, re-measured off chrome_rmfkl4MNb9.png — ONE outer ring
+             with THREE cores in a trefoil, each core big enough to almost touch its neighbours and the ring.
+             The three connector lines this app drew between the cores are gone: the original has no such
+             lines, and the brief is to adopt the original shape, not to improve on it. -->
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
-          <circle cx="12" cy="12" r="9"/><circle cx="12" cy="8" r="2.2"/><circle cx="8.5" cy="14.5" r="2.2"/>
-          <circle cx="15.5" cy="14.5" r="2.2"/><path d="M12 10.2 9.6 12.9M12 10.2l2.4 2.7M10.7 14.5h2.6"/>
+          <circle cx="12" cy="12" r="9"/><circle cx="12" cy="8.25" r="3.2"/>
+          <circle cx="8.75" cy="13.9" r="3.2"/><circle cx="15.25" cy="13.9" r="3.2"/>
         </svg>
       </span>
       Leidingen
@@ -109,9 +113,12 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l6 17 2.2-6.8L20 11z"/></svg>
       {:else}
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path
-             d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+        <!-- B1: the ENERGY HUB card's cog, re-drawn to the original's own construction (chrome_wmmQptXJqX.png):
+             a plain outlined ring with EIGHT short straight teeth around it and a round hole in the middle.
+             The app used the rounded multi-lobe cog of an icon library, which is a different shape. -->
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.6"/><path
+             d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>
       {/if}
     </span>
     <h2 class="eh__title">
@@ -161,7 +168,7 @@
             data-control-id={loadScenario.id} disabled={!loadScenario.served}>
       <span class="eh__big-sign" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+             stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5"/><path d="M5 17.5V20h14v-2.5"/></svg>
       </span>
       <span class="eh__big-text">
         <b>{t(loadScenario.labelKey)}</b>

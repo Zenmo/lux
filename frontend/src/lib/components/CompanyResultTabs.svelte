@@ -17,6 +17,7 @@
   // different shape from the band it is cut out of. The pills add a border on top of that. Remove all colour
   // and the selection still reads.
   import { rovingTabs } from '../tablist.js'
+  import SegmentedControl from './SegmentedControl.svelte'
   import { t, type LabelKey } from '../i18n/labels'
   import { MODES, type ResultsMode } from '../results'
 
@@ -58,14 +59,20 @@
     {/each}
   </div>
 
-  <div class="rt__pills" role="tablist" aria-label="Grafiekkeuze binnen deze weergave" use:rovingTabs>
-    {#each subs as s (s.id)}
-      <button type="button" role="tab" class="rt__pill"
-              id={`${prefix}-sub-${s.id}`} aria-controls={panelId}
-              aria-selected={sub === s.id} {disabled}
-              data-testid="company-sub-pill" data-sub={s.id}
-              onclick={() => onsub(s.id)}>{t(s.labelKey)}</button>
-    {/each}
+  <!-- A2 (Auke, 26 Jul): the sub-pill row is the app's one choice-list shape now. The BAND above it is
+       deliberately untouched — that is the original's Energie/Financieel/Duurzaamheid tab band, which
+       Auke kept out of this sweep. -->
+  <div class="rt__pills">
+    <SegmentedControl
+      layout="wrap"
+      size="sm"
+      ariaLabel="Grafiekkeuze binnen deze weergave"
+      controls={panelId}
+      idPrefix={`${prefix}-sub-`}
+      {disabled}
+      value={sub}
+      onselect={(v) => onsub(v)}
+      options={subs.map((s) => ({ value: s.id, label: t(s.labelKey), testid: 'company-sub-pill' }))} />
   </div>
 </div>
 
@@ -113,29 +120,9 @@
     padding: var(--lux-space-1_5) var(--lux-space-2);
     background: var(--lux-tabrow-bg);
   }
-  .rt__pill {
-    padding: 2px var(--lux-space-2);
-    border: 1px solid transparent;
-    border-radius: var(--lux-radius-sm);
-    background: var(--lux-tabbar-bg);
-    color: var(--lux-tabbar-fg);
-    font-family: var(--lux-font-body);
-    font-size: var(--lux-text-xs);
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .rt__pill[aria-selected='true'] {
-    background: var(--lux-tabbar-active-bg);
-    color: var(--lux-tabbar-active-fg);
-    border-color: var(--lux-border-strong);
-    font-weight: 800;
-  }
-  .rt__pill:disabled { cursor: not-allowed; }
 
   /* The compare header: greyed out AND inert. The words in the panel body say what it is — never grey alone. */
   .rt--off .rt__bar { background: var(--lux-border-strong); }
   .rt--off .rt__pills { background: var(--lux-surface-2); }
-  .rt--off .rt__pill { background: var(--lux-border-strong); }
-  .rt--off .rt__tab,
-  .rt--off .rt__pill { opacity: 0.75; }
+  .rt--off .rt__tab { opacity: 0.75; }
 </style>

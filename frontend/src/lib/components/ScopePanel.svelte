@@ -10,8 +10,8 @@
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
   import Skeleton from './Skeleton.svelte'
+  import SegmentedControl from './SegmentedControl.svelte'
   import { getScope, getCoop } from '../api.js'
-  import { rovingTabs } from '../tablist.js'
   import { t, tf } from '../i18n/labels'
   import { weekOption, sankeyOption, netLoadOption, connectionCostsOption, totalCostsOption,
     type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData, type CostsData } from '../charts.js'
@@ -250,13 +250,9 @@
     <Panel title="Netbelasting">
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
         <p class="text-xs text-faint">Duurkromme van deze aansluiting, met de gecontracteerde capaciteit.</p>
-        <div class="flex gap-1" role="tablist" aria-label="Periode" use:rovingTabs>
-          {#each NET_MODES as m (m.id)}
-            <button role="tab" id={`scope-net-tab-${m.id}`} aria-selected={netMode === m.id} aria-controls="scope-netload-panel"
-                    class="lux-btn lux-btn--sm {netMode === m.id ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                    onclick={() => (netMode = m.id)}>{m.label}</button>
-          {/each}
-        </div>
+        <SegmentedControl size="sm" ariaLabel="Periode" controls="scope-netload-panel" idPrefix="scope-net-tab-"
+                          value={netMode} onselect={(v) => (netMode = v)}
+                          options={NET_MODES.map((m) => ({ value: m.id, label: m.label }))} />
       </div>
       <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0">
         <ChartPanel build={() => netLoadOption(gc?.netLoad, netMode)} height={200} label={`netbelasting ${scope.id} ${netMode}`} />
@@ -334,13 +330,9 @@
       <Panel title="Netbelasting">
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
           <p class="text-xs text-faint">Duurkromme van alle aansluitingen in dit pand samen.</p>
-          <div class="flex gap-1" role="tablist" aria-label="Periode" use:rovingTabs>
-            {#each NET_MODES as m (m.id)}
-              <button role="tab" id={`scope-net-tab-${m.id}`} aria-selected={netMode === m.id} aria-controls="scope-netload-panel"
-                      class="lux-btn lux-btn--sm {netMode === m.id ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                      onclick={() => (netMode = m.id)}>{m.label}</button>
-            {/each}
-          </div>
+          <SegmentedControl size="sm" ariaLabel="Periode" controls="scope-netload-panel" idPrefix="scope-net-tab-"
+                            value={netMode} onselect={(v) => (netMode = v)}
+                            options={NET_MODES.map((m) => ({ value: m.id, label: m.label }))} />
         </div>
         <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0">
           <ChartPanel build={() => netLoadOption(coop?.netLoad ?? null, netMode)} height={200} label={`netbelasting pand ${scope.id} ${netMode}`} />
@@ -389,13 +381,9 @@
       <Panel title="Netbelasting">
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
           <p class="text-xs text-faint">Duurkromme van dit station; rode lijn = fysieke capaciteit (±{fmt1(node.netLoad?.capacity_kW)} kW).</p>
-          <div class="flex gap-1" role="tablist" aria-label="Periode" use:rovingTabs>
-            {#each NET_MODES as m (m.id)}
-              <button role="tab" id={`scope-net-tab-${m.id}`} aria-selected={netMode === m.id} aria-controls="scope-netload-panel"
-                      class="lux-btn lux-btn--sm {netMode === m.id ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                      onclick={() => (netMode = m.id)}>{m.label}</button>
-            {/each}
-          </div>
+          <SegmentedControl size="sm" ariaLabel="Periode" controls="scope-netload-panel" idPrefix="scope-net-tab-"
+                            value={netMode} onselect={(v) => (netMode = v)}
+                            options={NET_MODES.map((m) => ({ value: m.id, label: m.label }))} />
         </div>
         <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0">
           <ChartPanel build={() => netLoadOption(nodeNetLoad, netMode)} height={200} label={`netbelasting ${scope.id} ${netMode}`} />
