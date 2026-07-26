@@ -1,6 +1,19 @@
 # Plan - Svelte UI in the AnyLogic order
 
-*Status: **RUNNING** — Auke answered **"go = B"** 26 Jul ~17:45 (card A-32, now closed); the 8-agent Opus swarm launched the same minute from the Fable session (Fable steers only, every working agent is Opus). Estimated **AT ~1.5–2 h wall-clock**, HT = done for tonight + the optional taste pass afterwards (card A-17).*
+*Status: **DONE** 26 Jul ~19:00 — see RESULT below.*
+
+*Original status line: **RUNNING** — Auke answered **"go = B"** 26 Jul ~17:45 (card A-32, now closed); the 8-agent Opus swarm launched the same minute from the Fable session (Fable steers only, every working agent is Opus). Estimated **AT ~1.5–2 h wall-clock**, HT = done for tonight + the optional taste pass afterwards (card A-17).*
+
+
+## RESULT (26 Jul, ~19:00)
+
+**Done.** All five zones landed on `main` in 6 commits, files named one by one: `93fcd88` Z1 left column · `8974587` Z2 right column · `c0acd3d` Z3 map + legend · `baa547e` Z4 bedrijvenportaal · `512d074` Z5 e-hub · `ca95ef9` integration. 14 frontend files, +2583 / −614 lines, 2 new components.
+
+**Measured**: `npm run build` green — 167 files, 0 errors, 2 pre-existing warnings, 14.1 s (vite 2.5 s). `bash tools/gate-commit.sh` **GREEN in 9 s on `ca95ef9`**. The app was run (backend 8080, dev server 5175) and photographed: **8 screenshots** in `C:\dev\lux2\lux-vault\assets\anylogic-order\`, **0 console errors** in all four runs.
+
+**Read this instead of the plan**: [[Demo - Svelte in the AnyLogic order]] — per zone the original next to the new state, the click path to check it, the 17 option-B placeholders and the 13 honest gaps.
+
+**Not done, on purpose**: the dark theme (§4 decided light first), the 13 gaps in the demo note's gap list, and the i18n batch for ~120 new hardcoded Dutch strings (the locale tables belong to PRs #42/#50/#53).
 
 ## 1. Goal
 
