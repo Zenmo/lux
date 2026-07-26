@@ -2,6 +2,13 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — A-27 rewritten for the desktop: remake capture staged and version-checked
+
+- **What**: Auke wants to photograph the original AnyLogic interface (Ate's Friday push) on the desktop, not the laptop; card **A-27** on [[Auke's board]] rewritten into a click-by-click desktop recipe. The four repos staged as shallow clones in `C:\dev\remake-capture\`: `Demo_Bedrijventerrein@UI_remake` = `82c901f` (Ate Hempenius, 24 Jul 16:43 — exactly the commit [[REMAKE_DELTA - demo]] mapped), `zero_Interface-Loader@main_UI-remake` = `0bd8ce0`, `zero_results_UI@main_UI-remake` = `fa9bf68` (both Bas, 24 Jul ±16:00), `zero_engine@main` = `2c87d49`; the demo's `data_Generic` submodule came along (12 entries).
+- **Why the Personal Learning Edition**: all four staged project files carry `AnyLogicVersion="8.9.9.20260617…"` in their headers (read from disk); installed here: PLE **8.9.9** (build 202607020720) vs Professional **8.9.6** (build 202509050521) — Professional refuses files saved by a newer version. Fallback on the card: backdate the two header attributes (`AnyLogicVersion`, `AlpVersion`) in the four files for Professional — untested, and the PLE's non-commercial licence is named on the card as the trade-off.
+- **Also closed**: **A-26** on Auke's typed note — verified `C:\dev\lux-refactor` master = `zenmo/master` (0 unpushed, tip `6cbfd73`); the off-machine golden copy rests on his word.
+- **Not verified**: nothing was run in AnyLogic — the recipe is unclicked until Auke tries it; the 30-minute abort rule stays on the card.
+
 ## 2026-07-26 — Research delivered: knowledge bases shared by humans and AI (4 vault notes)
 
 - **What**: Auke asked (chat, 26 Jul) how much of classic knowledge-management/onboarding research carries over to LLM context, what is measured about LLMs creating and maintaining knowledge bases, and how Obsidian sits in the tool landscape. Delivered as 4 notes in `Plans\`, entry point [[Research - Knowledge bases for humans and AI]] with companions [[Research - Lessons from knowledge management research]], [[Research - Measured evidence on AI memory and AI-maintained notes]], [[Research - Obsidian and the markdown tool landscape]].
