@@ -94,15 +94,17 @@
   .cbtn:hover:not(:disabled) { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
   .cbtn:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
 
-  /* Selected: accent fill (Lux green) + THREE non-color cues — check mark, 2px ring, bold type. */
+  /* Selected: accent fill (Lux green) + THREE non-color cues — check mark, 2px ring, bold type.
+     E5: the two white colour literals here were 2 of the 11 sites the E0 audit found writing white-on-accent
+     by hand; --lux-on-accent (added by E1) is now the one place that decides it, measured 4.86:1 on the fill. */
   .cbtn--selected {
     background: var(--lux-accent-fill);
-    color: #ffffff;
+    color: var(--lux-on-accent);
     border-color: var(--lux-accent-fill);
     box-shadow: inset 0 0 0 2px var(--lux-accent-fill), 0 0 0 1px var(--lux-accent-border);
     font-weight: 800;
   }
-  .cbtn--selected:hover:not(:disabled) { background: var(--lux-accent-fill-hover); color: #ffffff; border-color: var(--lux-accent-fill-hover); }
+  .cbtn--selected:hover:not(:disabled) { background: var(--lux-accent-fill-hover); color: var(--lux-on-accent); border-color: var(--lux-accent-fill-hover); }
 
   /* Disabled: the remake greys the fill; we also keep the shape, so a disabled+selected button stays readable. */
   .cbtn:disabled { opacity: 0.45; cursor: not-allowed; }

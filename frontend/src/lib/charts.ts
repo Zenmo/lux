@@ -132,13 +132,48 @@ export interface CostsData {
   total?: TotalCostsData | null
 }
 
+// ---- E5: type scale and font, read from the tokens ------------------------------------------------------------
+// ECharts draws to a canvas and cannot read CSS custom properties, so the tokens are resolved here at build
+// time — exactly the way every colour in this file already is (cssVar). Two rules from lux-tokens.css apply:
+//   - the type scale is 12/13/15/18/24/34/48 px and text is NEVER smaller than 12 px (lux-tokens.css:42).
+//     The E0 audit counted 17 values below that floor in this file (3 x 10 px, 14 x 11 px); they all land on
+//     --lux-text-xs, and every other fontSize in the file reads the same token instead of a literal 12.
+//   - all chart text is HOLONline2 (--lux-font-body) — the remake's own font, embedded across its 18 chart
+//     agents. Nothing set fontFamily before, so every label rendered in the canvas default sans-serif.
+// STYLE VALUES ONLY: the strings of this file are A-19 ground; the two token names below are the only ones added.
+function chartFontSize(): number {
+  return parseFloat(cssVar('--lux-text-xs')) || 12
+}
+function chartTextStyle() {
+  return { fontFamily: cssVar('--lux-font-body'), fontSize: chartFontSize() }
+}
+
+// Non-colour cue for the bar / stacked-bar / pie series (E0 audit §7 row 9: those series carried the "which
+// series is this" distinction in the legend swatch COLOUR alone, which a colourblind reader cannot use — the
+// line charts were already correct, solid vs dashed). ECharts paints a decal over the fill AND repeats it on
+// the legend symbol, so one hatch keys the legend, the bar and the prose chip in ResultsPanel at once.
+// Numbers only: symbol ('rect') and ink (20 % black) are ECharts' own defaults, so no string literal enters
+// this file. Angle is the discriminator, and it survives complete colour loss.
+const DECAL: ReadonlyArray<Record<string, unknown>> = [
+  { dashArrayX: [1, 0], dashArrayY: [4, 4], rotation: Math.PI / 4 },   // 0  hatch, 45 degrees
+  { dashArrayX: [1, 0], dashArrayY: [4, 4], rotation: -Math.PI / 4 },  // 1  hatch, 135 degrees
+  { dashArrayX: [1, 0], dashArrayY: [3, 5], rotation: 0 },             // 2  horizontal bands
+  { dashArrayX: [1, 0], dashArrayY: [3, 5], rotation: Math.PI / 2 },   // 3  vertical bands
+  { dashArrayX: [[5, 6], [6, 5]], dashArrayY: [5, 6], rotation: 0 },   // 4  offset dots
+  { dashArrayX: [[8, 8], [8, 8]], dashArrayY: [8, 8], rotation: 0 },   // 5  checkerboard
+]
+/** The decal pattern for series/slice index i, cycling through the six above. */
+function decal(i: number): Record<string, unknown> {
+  return DECAL[i % DECAL.length]
+}
+
 function axisBase() {
   const border = cssVar('--lux-border')
   const faint = cssVar('--lux-text-faint')
   return {
     axisLine: { lineStyle: { color: border } },
     axisTick: { show: false },
-    axisLabel: { color: faint, fontSize: 12 },
+    axisLabel: { color: faint, fontSize: chartFontSize() },
     splitLine: { lineStyle: { color: border, opacity: 0.6 } },
   }
 }
@@ -147,7 +182,7 @@ function tooltipBase() {
     trigger: 'axis',
     backgroundColor: cssVar('--lux-overlay'),
     borderColor: cssVar('--lux-border-strong'),
-    textStyle: { color: cssVar('--lux-text'), fontSize: 12 },
+    textStyle: { color: cssVar('--lux-text'), fontSize: chartFontSize() },
     axisPointer: { type: 'line', lineStyle: { color: cssVar('--lux-border-strong') } },
   }
 }
@@ -179,15 +214,16 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData) {
   const capData: Array<Record<string, unknown>> = []
   if (del != null && isFinite(del) && del > 0) {
     capData.push({ yAxis: del, lineStyle: { color: red, type: delKnown ? 'solid' : 'dashed', width: delKnown ? 1.2 : 1 },
-      label: { formatter: `${delKnown ? '' : 'geschat '}cap afname ${Math.round(del)} kW`, color: red, position: 'insideStartTop', fontSize: 10 } })
+      label: { formatter: `${delKnown ? '' : 'geschat '}cap afname ${Math.round(del)} kW`, color: red, position: 'insideStartTop', fontSize: chartFontSize() } })
   }
   if (feed != null && isFinite(feed) && feed > 0) {
     capData.push({ yAxis: -feed, lineStyle: { color: red, type: feedKnown ? 'solid' : 'dashed', width: feedKnown ? 1.2 : 1 },
-      label: { formatter: `${feedKnown ? '' : 'geschat '}cap teruglev. ${Math.round(feed)} kW`, color: red, position: 'insideStartBottom', fontSize: 10 } })
+      label: { formatter: `${feedKnown ? '' : 'geschat '}cap teruglev. ${Math.round(feed)} kW`, color: red, position: 'insideStartBottom', fontSize: chartFontSize() } })
   }
   const capMarkLine = capData.length ? { symbol: 'none', silent: true, data: capData } : undefined
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     grid: { left: 60, right: 16, top: 12, bottom: 46 },
     // Sleepbare periode-selector (geen wheel-zoom -> kaapt de pagina-scroll niet); binnen-drag pant wanneer ingezoomd.
     dataZoom: [
@@ -199,7 +235,7 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData) {
         selectedDataBackground: { lineStyle: { color: green, width: 0.5 }, areaStyle: { color: green + '33' } },
         handleStyle: { color: cssVar('--lux-surface'), borderColor: cssVar('--lux-accent') },
         moveHandleStyle: { color: cssVar('--lux-accent') },
-        textStyle: { color: cssVar('--lux-text-faint'), fontSize: 10 },
+        textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() },
         labelFormatter: (v: number) => MONTHS[Math.round(v / 730) % 12] || '',
       },
       { type: 'inside', xAxisIndex: 0, zoomOnMouseWheel: false, moveOnMouseWheel: false, moveOnMouseMove: true },
@@ -217,7 +253,7 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData) {
     xAxis: {
       type: 'value', min: 0, max: 8760, interval: 730,
       ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (h: number) => MONTHS[Math.round(h / 730) % 12] || '' },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => MONTHS[Math.round(h / 730) % 12] || '' },
     },
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: [
@@ -247,12 +283,13 @@ export function weekOption(week: WeekSlice | undefined | null) {
   const days = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     grid: { left: 56, right: 16, top: 16, bottom: 26 },
     legend: { show: false },
     tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
     xAxis: {
       type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (h: number) => days[Math.round(h / 24) % 7] || '' },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => days[Math.round(h / 24) % 7] || '' },
     },
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: [
@@ -303,11 +340,12 @@ export function sankeyOption(s: SankeyData | undefined | null) {
   }))
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     tooltip: {
       trigger: 'item',
       backgroundColor: cssVar('--lux-overlay'),
       borderColor: cssVar('--lux-border-strong'),
-      textStyle: { color: cssVar('--lux-text'), fontSize: 12 },
+      textStyle: { color: cssVar('--lux-text'), fontSize: chartFontSize() },
       formatter: (p: { dataType?: string; name?: string; value?: number; data?: { source?: string; target?: string } }) =>
         p.dataType === 'edge'
           ? `${p.data?.source} → ${p.data?.target}<br/>${Math.round(p.value ?? 0).toLocaleString('nl-NL')} MWh`
@@ -318,7 +356,7 @@ export function sankeyOption(s: SankeyData | undefined | null) {
         type: 'sankey', left: 8, right: 8, top: 12, bottom: 12,
         nodeWidth: 14, nodeGap: 12, draggable: false,
         emphasis: { focus: 'adjacency' },
-        label: { color: cssVar('--lux-text'), fontSize: 12 },
+        label: { color: cssVar('--lux-text'), fontSize: chartFontSize() },
         lineStyle: { color: 'source', opacity: 0.4, curveness: 0.5 },
         data,
         links,
@@ -385,14 +423,14 @@ export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadM
     capLines.push({
       yAxis: del,
       lineStyle: { color: cap, type: delKnown ? 'solid' : 'dashed', width: delKnown ? 1.5 : 1 },
-      label: { formatter: `${delKnown ? '' : 'geschat '}afname ${Math.round(del)} kW`, color: cap, position: 'insideEndTop', fontSize: 11 },
+      label: { formatter: `${delKnown ? '' : 'geschat '}afname ${Math.round(del)} kW`, color: cap, position: 'insideEndTop', fontSize: chartFontSize() },
     })
   }
   if (feed != null && isFinite(feed) && feed > 0) {
     capLines.push({
       yAxis: -feed,
       lineStyle: { color: cap, type: feedKnown ? 'solid' : 'dashed', width: feedKnown ? 1.5 : 1 },
-      label: { formatter: `${feedKnown ? '' : 'geschat '}teruglev. ${Math.round(feed)} kW`, color: cap, position: 'insideEndBottom', fontSize: 11 },
+      label: { formatter: `${feedKnown ? '' : 'geschat '}teruglev. ${Math.round(feed)} kW`, color: cap, position: 'insideEndBottom', fontSize: chartFontSize() },
     })
   }
   if (capLines.length && series.length) {
@@ -401,8 +439,9 @@ export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadM
 
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     grid: { left: 64, right: 16, top: 16, bottom: 30 },
-    legend: mode === 'jaar' ? { show: false } : { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    legend: mode === 'jaar' ? { show: false } : { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: {
       ...tooltipBase(),
       formatter: (ps: Array<{ seriesName: string; value: [number, number] }>) =>
@@ -411,8 +450,8 @@ export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadM
     },
     xAxis: {
       type: 'value', min: 0, name: 'duur', nameLocation: 'middle', nameGap: 22,
-      nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 }, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => uur(v) },
+      nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() }, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => uur(v) },
     },
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series,
@@ -468,6 +507,7 @@ export function batterySocOption(b: BatteriesData | undefined | null, mode: Batt
   }
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     grid: { left: 52, right: 16, top: 14, bottom: 26 },
     tooltip: {
       ...tooltipBase(),
@@ -478,12 +518,12 @@ export function batterySocOption(b: BatteriesData | undefined | null, mode: Batt
     },
     xAxis: {
       type: 'value', min: 0, max: xMax, interval, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: xFormatter },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: xFormatter },
     },
     yAxis: {
       type: 'value', min: 0, max: 1, name: 'SOC', nameTextStyle: { color: cssVar('--lux-text-faint') },
       ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => `${Math.round(v * 100)}%` },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => `${Math.round(v * 100)}%` },
     },
     series: [
       {
@@ -515,12 +555,13 @@ export function batteryWeekLoadOption(week: BatteryWeek | undefined | null, caps
   }
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     grid: { left: 60, right: 16, top: 26, bottom: 26 },
-    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
     xAxis: {
       type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (h: number) => (h >= 168 ? '' : `d${Math.round(h / 24) + 1}`) },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => (h >= 168 ? '' : `d${Math.round(h / 24) + 1}`) },
     },
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     // Reeks-volgorde als het origineel (r.315-321): eerst de envelop, dan het (dikkere) netto vermogen.
@@ -589,6 +630,7 @@ export function co2MonthlyOption(co2: Co2Data | undefined | null, selected: Co2S
   const bar = cssVar('--dv-cat-1')
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     grid: { left: 56, right: 16, top: 14, bottom: 26 },
     tooltip: {
       ...tooltipBase(),
@@ -598,7 +640,7 @@ export function co2MonthlyOption(co2: Co2Data | undefined | null, selected: Co2S
     yAxis: {
       type: 'value', min: 0, max: maxTon > 0 ? maxTon : 1, name: 'ton CO₂',
       nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12,
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
         formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 1 }) },
     },
     series: [
@@ -613,25 +655,26 @@ export function co2MonthlyOption(co2: Co2Data | undefined | null, selected: Co2S
 // custom-CO2-toevoegingen (r.336-342) bestaan headless niet (map altijd leeg — geen aanroeper in de demo's).
 export function co2PieOption(co2: Co2Data | undefined | null) {
   const carriers = co2?.carriers || []
-  const data = carriers.map((c) => ({
+  const data = carriers.map((c, i) => ({
     name: EC_NAME[c.carrier ?? ''] ?? c.carrier ?? '?',
     value: ((c.total_kg ?? 0) / 1000),
-    itemStyle: { color: cssVar(CO2_CARRIER_COLOR[c.carrier ?? ''] ?? '--dv-base') },
+    itemStyle: { color: cssVar(CO2_CARRIER_COLOR[c.carrier ?? ''] ?? '--dv-base'), decal: decal(i) },
   }))
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     tooltip: {
       trigger: 'item',
       backgroundColor: cssVar('--lux-overlay'),
       borderColor: cssVar('--lux-border-strong'),
-      textStyle: { color: cssVar('--lux-text'), fontSize: 12 },
+      textStyle: { color: cssVar('--lux-text'), fontSize: chartFontSize() },
       formatter: (p: { name?: string; value?: number; percent?: number }) =>
         `${p.name}: ${(p.value ?? 0).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} ton (${p.percent ?? 0}%)`,
     },
     series: [
       {
         type: 'pie', radius: ['38%', '72%'], center: ['50%', '52%'],
-        label: { color: cssVar('--lux-text'), fontSize: 12,
+        label: { color: cssVar('--lux-text'), fontSize: chartFontSize(),
           formatter: (p: { name?: string; percent?: number }) => `${p.name} ${p.percent ?? 0}%` },
         labelLine: { lineStyle: { color: cssVar('--lux-border-strong') } },
         itemStyle: { borderColor: cssVar('--lux-surface'), borderWidth: 1.5 },
@@ -705,25 +748,26 @@ export function energyCostsOption(costs: EnergyCostsData | undefined | null, sel
   const eur = (v: number) => `€ ${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })}`
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     grid: { left: 64, right: 64, top: 26, bottom: 26 },
-    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: { ...tooltipBase(), valueFormatter: (v: number) => eur(v) },
     xAxis: { type: 'category', data: MONTHS, ...axisBase(), splitLine: { show: false } },
     yAxis: [
       { // staafjes-as: vaste schaal 0..max*1,2+1 (r.151-152)
         type: 'value', min: 0, max: maxChart, name: '€', nameTextStyle: { color: cssVar('--lux-text-faint') },
         ...axisBase(),
-        axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+        axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
       },
       { // netto-lijn-as: symmetrisch −max..max (r.153, setFixedVerticalScale)
         type: 'value', min: -maxChart, max: maxChart, name: '€ netto', nameTextStyle: { color: cssVar('--lux-text-faint') },
         ...axisBase(), splitLine: { show: false },
-        axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+        axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
       },
     ],
     series: [
-      { name: 'Importkosten', type: 'bar', data: imp, itemStyle: { color: impColor }, barMaxWidth: 16 },
-      { name: 'Exportopbrengst', type: 'bar', data: exp, itemStyle: { color: expColor }, barMaxWidth: 16 },
+      { name: 'Importkosten', type: 'bar', data: imp, itemStyle: { color: impColor, decal: decal(0) }, barMaxWidth: 16 },
+      { name: 'Exportopbrengst', type: 'bar', data: exp, itemStyle: { color: expColor, decal: decal(1) }, barMaxWidth: 16 },
       { name: 'Netto energiekosten', type: 'line', yAxisIndex: 1, data: net, showSymbol: true, symbolSize: 5,
         lineStyle: { width: 2, color: netColor }, itemStyle: { color: netColor } }, // r.146: lineWidth 2, POINT_CIRCLE
     ],
@@ -772,26 +816,27 @@ export function connectionCostsOption(conn: ConnectionCostsData | undefined | nu
   for (let i = 0; i < 12; i++) maxChart = Math.max(maxChart, phys[i] + contract[i] + transport[i] + peak[i]) // r.212-217
   maxChart *= 1.2 // r.221
   const eur = (v: number) => `€ ${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })}`
-  const bar = (name: string, data: number[], token: string) => ({
+  const bar = (name: string, data: number[], token: string, i: number) => ({
     name, type: 'bar', stack: 'kosten', data: data.map((v) => Math.round(v * 100) / 100),
-    itemStyle: { color: cssVar(token) }, barMaxWidth: 22,
+    itemStyle: { color: cssVar(token), decal: decal(i) }, barMaxWidth: 22,
   })
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     grid: { left: 64, right: 16, top: 44, bottom: 26 },
-    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: { ...tooltipBase(), valueFormatter: (v: number) => eur(v) },
     xAxis: { type: 'category', data: MONTHS, ...axisBase(), splitLine: { show: false } },
     yAxis: {
       type: 'value', min: 0, max: maxChart > 0 ? maxChart : 1, name: '€',
       nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
     },
     series: [ // stapel-volgorde verbatim r.191-209
-      bar('Fysieke aansluitings kosten', phys, '--dv-cat-6'),
-      bar('Vaste contract kosten', contract, '--dv-cap'),
-      bar('Transport kosten', transport, '--dv-cat-4'),
-      bar('Maandelijkse piek kosten', peak, '--dv-cat-1'),
+      bar('Fysieke aansluitings kosten', phys, '--dv-cat-6', 0),
+      bar('Vaste contract kosten', contract, '--dv-cap', 1),
+      bar('Transport kosten', transport, '--dv-cat-4', 2),
+      bar('Maandelijkse piek kosten', peak, '--dv-cat-1', 3),
     ],
   }
 }
@@ -806,23 +851,24 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
     ['Netaansluitingskosten', t.connection_eurpyr, '--dv-cat-6'],
     ['CAPEX & OPEX', t.capexOpex_eurpyr, '--dv-cat-4'],
   ]
-  const data = slices.map(([name, v, token]) => ({
-    name, value: Math.round(v ?? 0), itemStyle: { color: cssVar(token) },
+  const data = slices.map(([name, v, token], i) => ({
+    name, value: Math.round(v ?? 0), itemStyle: { color: cssVar(token), decal: decal(i) },
   }))
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     tooltip: {
       trigger: 'item',
       backgroundColor: cssVar('--lux-overlay'),
       borderColor: cssVar('--lux-border-strong'),
-      textStyle: { color: cssVar('--lux-text'), fontSize: 12 },
+      textStyle: { color: cssVar('--lux-text'), fontSize: chartFontSize() },
       formatter: (p: { name?: string; value?: number; percent?: number }) =>
         `${p.name}: € ${(p.value ?? 0).toLocaleString('nl-NL')} /jaar (${p.percent ?? 0}%)`,
     },
     series: [
       {
         type: 'pie', radius: ['38%', '72%'], center: ['50%', '52%'],
-        label: { color: cssVar('--lux-text'), fontSize: 12,
+        label: { color: cssVar('--lux-text'), fontSize: chartFontSize(),
           formatter: (p: { name?: string; percent?: number }) => `${p.name} ${p.percent ?? 0}%` },
         labelLine: { lineStyle: { color: cssVar('--lux-border-strong') } },
         itemStyle: { borderColor: cssVar('--lux-surface'), borderWidth: 1.5 },
@@ -884,17 +930,18 @@ export function monthlyBalanceOption(yearBalance_kW: number[] | null | undefined
   const mwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     grid: { left: 60, right: 16, top: 28, bottom: 26 },
-    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: { ...tooltipBase(), valueFormatter: (v: number) => mwh(v) },
     xAxis: { type: 'category', data: BALANS_MONTHS, ...axisBase(), splitLine: { show: false } },
     yAxis: {
       type: 'value', min: 0, name: 'MWh', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
     },
     series: [
-      { name: 'teruglevering', type: 'bar', data: m.export_MWh, itemStyle: { color: green }, barMaxWidth: 18 },
-      { name: 'afname', type: 'bar', data: m.import_MWh, itemStyle: { color: red }, barMaxWidth: 18 },
+      { name: 'teruglevering', type: 'bar', data: m.export_MWh, itemStyle: { color: green, decal: decal(0) }, barMaxWidth: 18 },
+      { name: 'afname', type: 'bar', data: m.import_MWh, itemStyle: { color: red, decal: decal(1) }, barMaxWidth: 18 },
     ],
   }
 }
@@ -978,8 +1025,9 @@ export function assetFlowsOption(flows: AssetFlow[] | null | undefined) {
   const mwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     grid: { left: 8, right: 20, top: 28, bottom: 24, containLabel: true },
-    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: {
       ...tooltipBase(),
       formatter: (ps: Array<{ seriesName: string; value: number | null; axisValue: string }>) => {
@@ -989,14 +1037,14 @@ export function assetFlowsOption(flows: AssetFlow[] | null | undefined) {
     },
     xAxis: {
       type: 'value', min: 0, name: 'MWh/jaar', nameLocation: 'middle', nameGap: 26,
-      nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 }, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+      nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() }, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
     },
     yAxis: { type: 'category', data: yLabels, ...axisBase(), splitLine: { show: false },
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12 } },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     series: [
-      { name: 'verbruik', type: 'bar', data: consumeData, itemStyle: { color: consumeColor }, barMaxWidth: 16 },
-      { name: 'opwek/teruglevering', type: 'bar', data: supplyData, itemStyle: { color: supplyColor }, barMaxWidth: 16 },
+      { name: 'verbruik', type: 'bar', data: consumeData, itemStyle: { color: consumeColor, decal: decal(0) }, barMaxWidth: 16 },
+      { name: 'opwek/teruglevering', type: 'bar', data: supplyData, itemStyle: { color: supplyColor, decal: decal(1) }, barMaxWidth: 16 },
     ],
   }
 }
@@ -1048,22 +1096,23 @@ export function gtoOption(gto: GtoData | null | undefined) {
   const kw = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 1 })} kW`
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     grid: { left: 8, right: 20, top: 30, bottom: 30, containLabel: true },
-    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 } },
+    legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: {
       ...tooltipBase(),
       formatter: (ps: Array<{ seriesName: string; value: number; axisValue: string }>) =>
         `${ps[0]?.axisValue ?? ''}<br/>` + ps.map((p) => `${p.seriesName}: ${kw(p.value)}`).join('<br/>'),
     },
     xAxis: { type: 'category', data: cats, ...axisBase(), splitLine: { show: false },
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 11, interval: 0 } },
-    yAxis: { type: 'value', min: 0, name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), interval: 0 } },
+    yAxis: { type: 'value', min: 0, name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() },
       ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12,
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
         formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) } },
     series: [
-      { name: 'afname', type: 'bar', data: delivery, itemStyle: { color: cssVar('--dv-cat-4') }, barMaxWidth: 40 },
-      { name: 'teruglevering', type: 'bar', data: feedin, itemStyle: { color: cssVar('--dv-pv') }, barMaxWidth: 40 },
+      { name: 'afname', type: 'bar', data: delivery, itemStyle: { color: cssVar('--dv-cat-4'), decal: decal(0) }, barMaxWidth: 40 },
+      { name: 'teruglevering', type: 'bar', data: feedin, itemStyle: { color: cssVar('--dv-pv'), decal: decal(1) }, barMaxWidth: 40 },
     ],
   }
 }
@@ -1085,17 +1134,18 @@ export function gelijktijdigheidOption(g: GelijktijdigheidData | null | undefine
   const mwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
   return {
     animation: false,
+    textStyle: chartTextStyle(),
     grid: { left: 8, right: 20, top: 20, bottom: 24, containLabel: true },
     tooltip: { ...tooltipBase(), formatter: (p: { name: string; value: number }) => `${p.name}: ${mwh(p.value)}` },
     xAxis: { type: 'category', data: rows.map((r) => r.label), ...axisBase(), splitLine: { show: false },
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12, interval: 0 } },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), interval: 0 } },
     yAxis: { type: 'value', min: 0, name: 'MWh/jaar',
-      nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: 11 }, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: 12,
+      nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() }, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
         formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) } },
     series: [{
       type: 'bar', barMaxWidth: 56,
-      data: rows.map((r) => ({ value: r.v, itemStyle: { color: r.color } })),
+      data: rows.map((r, i) => ({ value: r.v, itemStyle: { color: r.color, decal: decal(i) } })),
     }],
   }
 }
