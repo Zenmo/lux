@@ -1119,20 +1119,12 @@
     {t('filter.panel.open')}
     {#if filterOpen && selectionIds.length}<span class="rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">{selectionIds.length}</span>{/if}
   </button>
-  <!-- tabEHub: de energiehub-configurator (gr_hubSliders). In het origineel een tab in de linker tabstrip;
-       sinds 26 juli staat de inhoud daar ook — als contextkaart onder de vier typeknoppen. Deze kopknop is
-       de tweede ingang naar precies datzelfde type (en toont het aantal contracten), niet een eigen paneel. -->
-  <button
-    type="button"
-    onclick={toggleEHubType}
-    aria-pressed={ehubState.open}
-    data-testid="ehub-button"
-    title={t('ehub.panel.title')}
-    class="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {ehubState.open ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
-    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
-    {t('ehub.panel.open')}
-    {#if ehubState.contracts.length}<span class="rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">{ehubState.contracts.length}</span>{/if}
-  </button>
+  <!-- De Energiehub-knop die hier stond is weg (dezelfde smaakronde, Auke 26 juli, nacht van de integratie):
+       hij zette PRECIES hetzelfde type aan als de vierde typeknop links — twee knoppen voor één ding, net als
+       bij de twee legenda-knoppen hieronder. De ingang is nu de vierde typeknop in de linker tabstrip, waar
+       de e-hub-inhoud sinds 26 juli óók staat (als contextkaart onder die knoppen). Het aantal contracten dat
+       dit knopje als badge liet zien, staat op die kaart zelf.
+       TERUGDRAAIEN = deze knop terugzetten met onclick={toggleEHubType}; die functie blijft bestaan. -->
   <!-- De Legenda-knop die hier stond is weg (smaakronde 1, Auke 26 juli): er waren twee legenda-knoppen.
        De legenda van de kaart hangt boven-links OVER de kaart (MapLegend, gevoed door MapView); alle symbolen
        die dit paneel liet zien staan daar nu in, per actieve laag. -->

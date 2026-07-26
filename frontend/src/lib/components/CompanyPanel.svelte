@@ -925,8 +925,11 @@
                 </button>
                 {#if assets.length < capexServed.length}
                   <p class="mt-2 text-xs text-faint" data-testid="company-capex-filter-note">
-                    {assets.length} van de {capexServed.length} assets van deze aansluiting tellen mee;
-                    {capexServed.length - assets.length} staan uitgevinkt in het configuratiescherm.
+                    {assets.length} van de {capexServed.length} assets van deze aansluiting
+                    {assets.length === 1 ? 'telt' : 'tellen'} mee;
+                    {capexServed.length - assets.length}
+                    {capexServed.length - assets.length === 1 ? 'staat' : 'staan'} uitgevinkt in het
+                    configuratiescherm.
                   </p>
                 {/if}
                 <CapexConfigModal

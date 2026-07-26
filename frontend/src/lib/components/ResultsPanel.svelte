@@ -1151,8 +1151,11 @@
                  this line an un-ticked asset would silently lower a euro amount. -->
             {#if assetTypes.length < capexServed.length}
               <p class="mb-2 text-xs text-faint" data-testid="capex-filter-note">
-                {assetTypes.length} van de {capexServed.length} assets van deze doorrekening tellen mee in het
-                totaal; {capexServed.length - assetTypes.length} staan uitgevinkt in het configuratiescherm.
+                {assetTypes.length} van de {capexServed.length} assets van deze doorrekening
+                {assetTypes.length === 1 ? 'telt' : 'tellen'} mee in het
+                totaal; {capexServed.length - assetTypes.length}
+                {capexServed.length - assetTypes.length === 1 ? 'staat' : 'staan'} uitgevinkt in het
+                configuratiescherm.
               </p>
             {/if}
             <CapexConfigModal
