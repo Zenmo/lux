@@ -527,10 +527,14 @@
     </div>
   </div>
 
-  <!-- ===== 4. THE BIG CHART TITLE + info button, then the scope sentence =====================================
-       The original writes the chart name in the blocky display face, all caps, OUTSIDE and above the white
-       chart card (PROFIELEN / TOTALEN / NETBELASTING / ENERGIESTROMEN / CAPEX & OPEX / TOTALE KOSTEN /
-       CO2 UITSTOOT), with the info button beside it and the scope sentence centred under it in teal. -->
+  <!-- Smaakronde 2 (Auke, 26 Jul nacht): titel, kerngetallen-knop, kerngetallen en grafiekvenster op
+       ÉÉN wit vlak — "no text whatsoever against a non-white background". Het origineel zette de titel
+       LOS boven de witte kaart; Auke's correctie wint van het origineel. De geneste section.lux-panel
+       verliest rand/schaduw/achtergrond (zie .resultsurface in de stijlen), zodat het echt één
+       oppervlak leest en geen kaart-in-kaart. -->
+  <div class="resultsurface">
+  <!-- ===== 4. THE BIG CHART TITLE + info button ============================================================
+       (was: blocky display face OUTSIDE the white card, like the original — overruled by Auke 26 Jul) -->
   {#if chart}
     {@const ci = CHART_INFO[chart.id]}
     <div class="charthead">
@@ -1078,6 +1082,7 @@
     {/if}
   {/if}
   </div>
+  </div>
 </div>
 
 <style>
@@ -1092,6 +1097,26 @@
      measured off the original's pixels and put in lux-tokens.css by the skeleton unit, which is
      frozen for this zone. Nothing here writes a hex.
      ============================================================================================ */
+
+  /* ---- Smaakronde 2: één vlak voor titel + kerngetallen-knop + kerngetallen + grafiek. Zelfde recept
+     als .lux-panel (surface + border + radius-lg + shadow-1). De geneste Panel-component
+     (section.lux-panel) verliest zijn eigen chrome zodat er één oppervlak leest; het geblokkeerde-
+     grafiek-blok (div.lux-panel met border-dashed) houdt zijn gestippelde eerlijkheidsrand bewust. */
+  .resultsurface {
+    background: var(--lux-surface);
+    border: 1px solid var(--lux-border);
+    border-radius: var(--lux-radius-lg);
+    box-shadow: var(--lux-shadow-1);
+    padding: var(--lux-space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--lux-space-3);
+  }
+  .resultsurface :global(section.lux-panel) {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
 
   /* ---- The tab bar: a solid teal band, the active tab a white card cut out of it.
      Measured contrast (atlas): white label on the band 4.77:1, black on the active tab 16.88:1.
