@@ -2,6 +2,12 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — Corner-shape POC: two live branches, trademark bottom-left vs top-right square (`423ed7a` / `8fda996`)
+
+- **What**: Auke's chat ask — see the whole UI as squares with only the bottom-left corner rounded (the Zenmo mark), and as all-rounded except a square top-right, choice-list outlines included. Two Opus agents, two throwaway branches off `e00e4cc`, never-merge: `poc/corner-bottomleft` (13 files) and `poc/corner-topright-square` (7 files), mechanism = the four `--lux-radius-*` tokens redefined as four-corner values + literal-site sweeps. Both agents independently found that Tailwind's bare `rounded` hardcodes 4px past the token bridge (14–20 elements would have stayed off-shape) and closed it.
+- **Measured**: svelte-check **167 files / 0 errors / 0 warnings** on both committed trees (build 10 s on `423ed7a`, 11 s on `8fda996`). Live against the running 8080 backend: **59** elements at exactly `0 0 0 R` on port 5197, **58** at `R 0 R R` on 5198; choice-list group outlines compute `0 0 0 18px` resp. `6px 0 6px 6px`; 21 pills/circles preserved on each; **0 console errors** on both; single leftover four-rounded element each is a MapLibre vendor control (out of scope). No screenshots — the browser pane again refused to composite; verification is computed styles off the live DOM.
+- **Where**: links, restart words and cleanup recipe in [[POC - corner shapes]]; the choice is card **A-35** on [[Auke's board]]. `main` untouched. AT ≈ 16 min agent wall-clock (6.9 + 8.6 min parallel) + orchestration.
+
 ## 2026-07-26 — "Buttons keuzelijsten": 25 choice groups in the segmented style, 5 icons to the original's shapes (`05b9096`, pushed)
 
 - **What**: Auke's ask, his commit words. Every radio group and loose pill row app-wide (ResultsPanel 14, ScopePanel 3, CompanyPanel 3, ControlPanel scenario list vertical, CompanyResultTabs, CapacitySharingModal — the app's last real radio input —, FilterPanel, MapOverlayStrip) now uses the square segmented choice-list; the primitive grew notBuilt chips (still clickable — that's what opens the option-B panel), per-item disabled with a lock glyph, wrap/column layouts, icons, and selection carried by four cues (fill + luminance + weight + lifted card), never hue alone. Five icon shapes corrected against the screenshots (Export, leidingen, E-hub type, cog, scenario-laden); icons the original does NOT have were deliberately not invented, contradicting parts of the brief — measurement won.

@@ -38,6 +38,8 @@
 
 ## Done today (marathon day 2)
 
+- **Corner-shape POC delivered (26 Jul late evening)** — Auke's chat ask, same-evening: two never-merge branches restyle every rounded rectangle in the UI — `poc/corner-bottomleft` (`423ed7a`, trademark: only bottom-left rounded) and `poc/corner-topright-square` (`8fda996`, three rounded, top-right square), choice-list outlines included. Both svelte-check 0 errors, both live (ports 5197/5198) with 59 resp. 58 elements measuring the exact shape and 0 console errors. Decision = card **A-35**; details [[POC - corner shapes]] + [[Log]].
+
 - **Knowledge-base research delivered (26 Jul)** — Auke's chat question on knowledge bases for humans and AI answered as 4 vault notes, entry point [[Research - Knowledge bases for humans and AI]]; 15-agent swarm, every lens adversarially fact-checked, limits named. Details in [[Log]] and [[Delivered]].
 
 ## Done today (marathon day 1)
