@@ -20,11 +20,24 @@
     name,
     /** true = a full panel body (a tab that is empty); false = an inline cell in a row. */
     block = false,
+    /** Optional second line: what the original shows there, so the gap reads without the atlas. */
+    note = '',
   } = $props()
 </script>
 
 <div class="nb" class:nb--block={block} data-testid="not-built-yet" data-not-built={name}>
-  <span class="nb__text">Nog niet gebouwd — hier komt {name}</span>
+  {#if block}
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nb__mark">
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M3 12h18" />
+      <path d="M8 7V4h8v3" />
+    </svg>
+  {/if}
+  <div>
+    <p class="nb__text">Nog niet gebouwd — hier komt {name}</p>
+    {#if note}<p class="nb__note">{note}</p>{/if}
+  </div>
 </div>
 
 <style>
@@ -56,4 +69,14 @@
     text-wrap: balance;
   }
   .nb--block .nb__text { font-size: var(--lux-text-sm); }
+  .nb__mark { flex: none; margin-top: 1px; color: var(--lux-text-faint); }
+  .nb__note {
+    margin-top: var(--lux-space-1);
+    font-family: var(--lux-font-body);
+    font-size: var(--lux-text-xs);
+    line-height: 1.3;
+    color: var(--lux-text-faint);
+    text-align: center;
+    text-wrap: balance;
+  }
 </style>

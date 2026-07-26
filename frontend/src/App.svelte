@@ -135,6 +135,9 @@
     scopeSel?.type === 'gc' ? (data?.gridConnections ?? []).find((g) => g.id === scopeSel.id)?.type ?? null : null,
   )
   const companyAvailable = $derived(live && isCompanyGc(selectedGcType))
+  // Het bedrijvenportaal is een heel SCHERM over de kaart (AnyLogic-volgorde, Z4): zolang het open staat
+  // heeft de kaartbediening linksonder niets te bedienen en stond die er alleen maar overheen.
+  const portalOpen = $derived(!!(live && scopeSel && companyAvailable && rightView === 'company'))
   // Een andere selectie valt terug op het scope-aanzicht: het bedrijfsscherm hoort bij één aansluiting.
   $effect(() => {
     void scopeSel
@@ -196,7 +199,8 @@
 
   // ── Kaartlagen (OL_MapOverlayTypes) ────────────────────────────────────────────────────────────────────
   let mapOverlay = $state('DEFAULT')
-  let overlayOpen = $state(true)
+  // Collapsed by default: the original's `Lagen` tile is a closed button until you click it (Z3, AnyLogic order).
+  let overlayOpen = $state(false)
   let congestionDirection = $state('afname')   // rb_mapOverlayLegend_congestion: Afname/Teruglevering/Beide
   let overlayBlocked = $state(null)            // de verbatim jaarsimulatie-melding, na een geweigerde keuze
   const resultsReady = $derived(!!data && (data.gridConnections?.length ?? 0) > 0)
@@ -1005,8 +1009,10 @@
              onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={clearMapSelection}
              {overlayPaint} selection={mapSelection} />
   </div>
-  <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} open={overlayOpen} {congestionDirection} {loopLegend}
-                   onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} ontoggle={(o) => (overlayOpen = o)} />
+  {#if !portalOpen}
+    <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} open={overlayOpen} {congestionDirection} {loopLegend}
+                     onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} ontoggle={(o) => (overlayOpen = o)} />
+  {/if}
 {/if}
 
 <header class="sticky inset-x-0 top-0 z-30 flex flex-wrap items-center gap-3 border-b border-border bg-surface/90 px-4 py-3 backdrop-blur-md lg:fixed lg:gap-4 lg:px-6">
@@ -1228,11 +1234,9 @@
 <!-- tabEHub gr_hubSliders + gr_nfatoSettings: de 2-standen configurator. De modal (NFATO) ligt naast het
      paneel (HUB), zoals de bron ze met f_setTab wisselt op dezelfde XCode/YCode-plek. -->
 {#if ehubState.open && data}
-  {#if ehubState.phase === 'SELECTING'}
-    <!-- Same pattern as the filter mode title: the remake's text13 "EHUB SELECTIE" banner is HolonBLOCK2 20 pt. -->
-    <div class="pointer-events-none fixed left-1/2 top-[var(--lux-header-offset)] z-40 -translate-x-1/2 rounded-full border border-accent bg-accent/10 px-4 py-1.5 font-display text-lg tracking-wide text-accent"
-         data-testid="ehub-mode-title">{t('ehub.title.selection')}</div>
-  {/if}
+  <!-- De losse "EHUB SELECTIE"-pil is weg: het selectiepaneel draagt sinds de AnyLogic-volgorde zijn eigen
+       titel over de kaart, dus de pil stond er twee keer (Z5, verzoek 2). -->
+
   <EHubPanel onclose={toggleEHubPanel}
              onstart={startEnergyHubConfiguration}
              onfinalize={finalizeEnergyHubConfiguration}
@@ -1242,6 +1246,8 @@
              onaddnfato={openNfatoSettings}
              onremoveall={removeAllCapacitySharing}
              onviewpair={viewContractPair}
+             onviewpipes={() => (showNet = !showNet)}
+             pipesOn={showNet}
              ondismisserror={() => (ehubState.error = null)} />
   {#if ehubState.tab === 'NFATO'}
     <CapacitySharingModal {gcOptions} onconfirm={confirmCapacitySharing} oncancel={cancelNfato} />
@@ -1351,7 +1357,8 @@
         </div>
       {/if}
       {#if live && catalog}
-        <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} onscenario={onScenarioPick} {busy} />
+        <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} onscenario={onScenarioPick} {busy}
+                      onehub={toggleEHubPanel} ehubOpen={ehubState.open} />
       {:else}
         <Panel title="Interactieve sliders">
           <p class="text-sm text-muted">De engine-server draait niet, dus dit is een statische momentopname.</p>
@@ -1363,8 +1370,10 @@
     <!-- Right panel: gebiedsresultaten, of (L5.4) het per-scope-detailpaneel na een kaartklik op pand/trafo -->
     <div class="panel-dock panel-right lux-scroll pointer-events-auto w-full">
       {#if live && scopeSel}
-        {#if companyAvailable}
-          <!-- Aanzichtkeuze, alleen bij een bedrijfsaansluiting: de aansluiting zelf, of het bedrijfsscherm. -->
+        {#if companyAvailable && rightView !== 'company'}
+          <!-- Aanzichtkeuze, alleen bij een bedrijfsaansluiting: de aansluiting zelf, of het bedrijfsscherm.
+               Verborgen zodra het bedrijfsportaal open staat: dat is een volledig scherm en heeft zijn eigen
+               "Terug naar hoofdscherm" (Z4, AnyLogic-volgorde). -->
           <div class="mb-3 flex gap-1" role="tablist" aria-label="Aanzicht van deze aansluiting" data-testid="company-view-switch">
             <button role="tab" aria-selected={rightView === 'scope'}
                     class="lux-btn lux-btn--sm {rightView === 'scope' ? 'lux-btn--primary' : 'lux-btn--ghost'}"
