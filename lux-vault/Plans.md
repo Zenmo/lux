@@ -4,6 +4,7 @@
 
 | Plan | What it covers | Status |
 |---|---|---|
+| [[Plan - Svelte UI in the AnyLogic order]] | **The screen-reorder swarm**: 88 reference screenshots → atlas note, measured palette into the tokens, then 5 parallel zone agents put the existing Svelte screens in the original's order and click chains (fonts/colours adopted, web-native niceties kept), closing with a before/after demo note for Monday | **waiting on Auke — card A-32, one letter starts it** |
 | [[Architecture review - LUX v2 forward plan]] | **The full-muster review** (30 agents, 164 findings, 5 judges): stale-record corrections, the architecture layer by layer, seven arcs of concrete advice, the seven-day pick list (= Prompt 4's master list), Auke's two-sitting decision design | **sitting-1 GO 25 Jul 23:50 (A-21 "A")** — doc units delivered, build-touching rest queues behind wave-2; letters sitting open |
 | [[Port completeness register]] | **The rebuilt truth of what is and isn't ported** (was a 16-line stub): per-layer verdict lines with file:line evidence, the #14 census as its §7, five record corrections (incl. C1 sliders already done, EnergyCoop finance dead upstream) | **delivered 26 Jul (`71a7f41`), measured on `77510dd`** — re-verify counts before building on them, the repo merges daily |
 | [[Phase 2 handoff - Sunday + Monday]] | **The brief for the next thread**: day-1 closing numbers, the phase-2 mission with acceptance, non-negotiables, toolchain | **ACTIVE — open the next thread from this** |

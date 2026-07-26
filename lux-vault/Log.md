@@ -2,6 +2,12 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — AnyLogic reference set landed; screen-reorder plan written (waiting on Auke)
+
+- **What**: Auke captured the original app himself — **88 screenshots, 58 MB** (`C:\dev\lux2\screenshots-anylogic\`, 15:16–16:48) plus his click list; both committed. The Fable session wrote [[Plan - Svelte UI in the AnyLogic order]]: atlas (file↔click mapping + measured palette) → skeleton/tokens → **5 parallel Opus zone agents** reorder the existing screens to the original's order and click chains → integrate + before/after demo note. Card **A-32** (one letter) starts it; **A-27** closed by the capture.
+- **How checked**: 88 files counted on disk; fonts verified already wired (`lux-tokens.css` — HolonBLOCK2CAPS display, HOLONline2 body, since PR #56, so the font phase dropped out); open PRs listed (#39 backend, #42/#50/#53 translation) and collision rules written into the plan §7; palette values in the plan marked **unverified eyeball** until Phase 0 measures them.
+- **Committed with `[skip ci]`** (notes + screenshots only, no code).
+
 ## 2026-07-26 — A-27 running: the remake builds and draws; fonts half-fixed, HolonBLOCK2 stand-in built
 
 - **What**: after the Lombok hook, Ate's Friday remake **builds and runs on the PLE** (Auke's screenshot: map, KPIs, live charts — so the "backdate for Professional 8.9.6" fallback is dead, and the PLE has no licence-size objection to this model). Remaining fault was the lettering.

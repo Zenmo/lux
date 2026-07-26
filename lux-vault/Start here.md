@@ -12,6 +12,7 @@
 
 ## Where we stand (25 July 2026)
 
+- **The AnyLogic reference pictures are in and the screen-reorder plan waits on one letter** (26 Jul): Auke captured **88 screenshots** of the original app (`C:\dev\lux2\screenshots-anylogic\`, committed); [[Plan - Svelte UI in the AnyLogic order]] puts the existing Svelte screens in the original's order, fonts and colours via an Opus swarm — card **A-32** on [[Auke's board]] starts it.
 - **The architecture review is in and its safe lanes are GO** (A-21 answered "A — of course", 25 Jul 23:50): [[Architecture review - LUX v2 forward plan]] — 30 agents, 164 judged findings. Headlines: the port is further along than the boards said (week-after backlog re-measured **~18–32 h**, not ~31–61 h — 4 of the "6 blocked modules" already render), the untyped API seam is the real structural debt (+150 % in one weekend, Erik's #2 decides), and the woonwijk dataset holds **address-level personal data**, making auth a compliance gate before any shared URL. Running since that night: the register + #14 census rebuild and the contract inventory (doc-only, beside wave-2); the build-touching rest queues on the [[Task board]]. Still open for Auke: the ~60–90 min letters-sitting (A-19, A-20, A-04) and the goldens backup (new card **A-26**).
 
 - **Phase 2 is RUNNING** (from [[Phase 2 handoff - Sunday + Monday]]). Day-1 headline: 122 commits, 24 PRs merged, all five remake screens live, tests 12→24, anchors bit-exact throughout, 0 reverts.
