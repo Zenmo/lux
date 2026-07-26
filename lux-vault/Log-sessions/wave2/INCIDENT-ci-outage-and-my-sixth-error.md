@@ -29,6 +29,30 @@ Everything merged **before** 22:50 has a real CI verdict on its pushed head, ver
 
 ---
 
+### Where the 2,000 minutes actually went — measured 26 Jul from GitHub's records
+
+Every run's jobs were read back through `gh api repos/Zenmo/lux2/actions/runs/<id>/jobs` and billed the way GitHub bills them (per job, wall-clock rounded **up** to the whole minute). The repo's entire CI history is 25–26 July, so this is the whole month:
+
+| what triggered it | runs | billable minutes | share |
+|---|---:|---:|---:|
+| push to `main`, **notes/vault only** | 119 | **1,067** | 52% |
+| push to `main`, touches code | 56 | 482 | 23% |
+| pull-request runs | 64 | 522 | 25% |
+| **total** | **239** | **2,071** (572 jobs) | |
+
+Mean **8.7 billable minutes per run**, because `ci.yml` has four jobs and every one of them starts on every push, on every branch, whatever changed. The earlier estimate on card A-30 ("218 rounds × 14 min ≈ 3,000") was high on both factors.
+
+**The single biggest item is not push frequency, it is that a markdown note compiles Java.** The 54 heartbeat commits were *not* the leak — they all carry `[skip ci]` and started nothing. The leak is every other vault commit: Log entries, Delivered rows, board cards, plan notes, session write-ups.
+
+Two repairs, both in `.github/workflows/ci.yml`, neither changing what is actually checked:
+
+1. **`paths-ignore` for `lux-vault/**` and `Personal (Auke)/**`** on the `push` trigger. Would have saved **1,067 minutes** on this day's traffic — on its own enough to have kept us inside the free allowance.
+2. **`concurrency: cancel-in-progress`** per branch, so a new push kills the older run still grinding on the same branch. Saving not separately measured; it is the standard fix for the PR column above.
+
+Both are queued as card **A-31** on [[Auke's board]] and deliberately **not** applied yet: `ci.yml` is shared machinery Erik and Ate also depend on.
+
+---
+
 ## 2 · My safety rule was incomplete, and it nearly deleted two live fields
 
 This is the sixth error of mine tonight (the first five are in [[CORRECTIONS-orchestrator]]), and it is the one with real consequences.
