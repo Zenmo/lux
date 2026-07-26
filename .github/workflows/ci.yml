@@ -126,7 +126,7 @@ jobs:
       - name: svelte-check (0 errors allowed, warnings <= baseline)
         working-directory: frontend
         env:
-          BASELINE_WARNINGS: 1
+          BASELINE_WARNINGS: 0
         run: |
           set -u
           log="$RUNNER_TEMP/svelte-check.log"

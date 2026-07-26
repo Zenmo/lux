@@ -44,6 +44,8 @@
     ehubOpen = false,
   } = $props()
 
+  // svelte-ignore state_referenced_locally -- initial value only, on purpose; the $effect below re-validates
+  // activeTab on every catalog change, so the live reference the warning asks for exists one line down.
   let activeTab = $state(catalog.tabs?.[0]?.id)
   // Keep the active tab valid across dataset/scenario reloads (tabs can differ per project).
   $effect(() => {

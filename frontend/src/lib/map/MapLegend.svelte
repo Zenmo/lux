@@ -21,10 +21,10 @@
   // Hardgecodeerde Nederlandse tekst: alleen de knop-tooltips hieronder ("Legenda tonen/verbergen") en
   // de lege-staat. De titel en alle rijen komen van de aanroeper. Staat in de i18n-batch-lijst van de
   // integratienotitie.
-  let { groups = [], title = 'LEGENDA', open = false } = $props()
+  let { groups = [], title = 'LEGENDA' } = $props()
 
   // Ingeklapt bij het openen van de app — grondregel 3 ("ingeklapt, met een uitklapknop").
-  let isOpen = $state(open)
+  let isOpen = $state(false)
 
   const shown = $derived((groups ?? []).filter((g) => g && g.rows && g.rows.length))
   const rowCount = $derived(shown.reduce((n, g) => n + g.rows.length, 0))
