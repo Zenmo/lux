@@ -60,7 +60,7 @@ Answer nothing → nothing changes: `main` untouched, branches parked.
 
 ## Cleanup recipe (option E, or after a winner is re-implemented on main)
 
-*Executed 27 Jul, after B landed — see below. The preview servers were left alone deliberately: this session's mandate forbade killing processes, so any still-listening 5197/5198/5200/5201 is debris for the sweep, not for a hand kill.*
+*Executed 27 Jul, after B landed — see below. Two measured corrections to what this recipe assumed: the four preview servers **were already stopped** (`netstat` shows nothing listening on 5197, 5198, 5200 or 5201; 5199 is still the unrelated program named above), so no process had to be touched; and `git worktree remove` deregistered all four worktrees but left a `node_modules` folder behind in each directory — that is the only debris left for the sweep. The four now-dead `poc-*` entries in `.claude\launch.json` were removed as well, since they pointed at trees that no longer exist.*
 
 ```bash
 git worktree remove C:/dev/lux2/.claude/worktrees/poc-bottomleft
@@ -103,4 +103,6 @@ Three real gaps existed beyond the cherry-pick, all in code written after the tr
 | Company portal, dark (whole page) | 46 | 24 | **0** |
 | E-hub card | 6 | 1 | **0** |
 
-Gates, all on the committed tree: `svelte-check` **179 files, 0 errors, 0 warnings** (same as the pre-change baseline); `npm run build` green, 791 modules, 2.62 s; the UI-strings loop 5/5 green (1079 rows, no mirror drift, Dutch digest `1a1b340c…` unchanged) — the CSS change moved no text, as expected.
+Gates, all on the committed tree: `svelte-check` **179 files, 0 errors, 0 warnings** (same as the pre-change baseline); `npm run build` green, 791 modules, 2.62 s; `tools/gate-commit.sh` **GREEN in 4 s on `bb5ab13`**; the UI-strings loop **5/5 green re-run on the pushed tree `b781c37` with 0 modified files** (1079 rows, `git diff --exit-code` clean so no mirror drift, Dutch digest `1a1b340c…` unchanged) — the CSS change moved no text, and that is now measured rather than assumed. *Note for whoever reads CI: the `ui-strings` workflow did **not** fire on this push, because the head commit of the push carried `[skip ci]`; hence the local re-run above on the exact pushed tree.*
+
+**Referee: run [30226084864](https://github.com/Zenmo/lux2/actions/runs/30226084864) on `da16824` — GREEN, all 4 jobs.** frontend types (svelte-check) 24 s · formatter fixed point 28 s · compile + fast tests 182 s · anchors (BUSINESSPARK + WOONWIJK, bit-exact + balance) 391 s. So the four reference totals are still bit-exact on both datasets and the balance still closes with the new corner shape in the tree.
