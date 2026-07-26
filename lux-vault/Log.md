@@ -2,6 +2,13 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — "Buttons keuzelijsten": 25 choice groups in the segmented style, 5 icons to the original's shapes (`05b9096`, pushed)
+
+- **What**: Auke's ask, his commit words. Every radio group and loose pill row app-wide (ResultsPanel 14, ScopePanel 3, CompanyPanel 3, ControlPanel scenario list vertical, CompanyResultTabs, CapacitySharingModal — the app's last real radio input —, FilterPanel, MapOverlayStrip) now uses the square segmented choice-list; the primitive grew notBuilt chips (still clickable — that's what opens the option-B panel), per-item disabled with a lock glyph, wrap/column layouts, icons, and selection carried by four cues (fill + luminance + weight + lifted card), never hue alone. Five icon shapes corrected against the screenshots (Export, leidingen, E-hub type, cog, scenario-laden); icons the original does NOT have were deliberately not invented, contradicting parts of the brief — measurement won.
+- **Measured** (on `05b9096`): svelte-check 167 / 0 / 0; build green 2.38 s; 10 main-screen groups clicked live, 0 console errors; a scenario click still fires POST /values. Restore point recorded in the commit body: `a6b400f`.
+- **Referee**: the earlier run on the seven fixes (30215373412, tree `0987ed5`) completed **success**; a fresh referee follows once wave 0b lands.
+- **Open for Auke's veto**: checkboxes, the big tab band and the four type cards deliberately kept their look; the portal's converted controls await a live glance (wave 0b does it).
+
 ## 2026-07-26 — Map layers in style-guide colours, legend follows the layer (`2b1c75b`)
 
 - **What**: all 8 recolour layers now paint from design tokens via one new table (`frontend/src/lib/map/overlayPalette.ts`) — no hex literal decides a map colour any more. **Headline: the Congestie ramp was still the pre-E1 palette**, containing a pair at deuteranopia distance **11.6** — one colour, two classes, for Auke specifically; the E1 ramp that replaces it measures **168.2** and separates on lightness too. The top legend now shows the active layer's classes as swatch + words + count, and the DEMO DATA badge travels with demo-fed layers.
