@@ -140,10 +140,11 @@
      LUX-native charts. This block is a second, clearly separate thing: the colours of the app we are
      rebuilding, so the panels that copy its screens can look like it.
 
-     THEME: these are measured from a LIGHT AnyLogic window and, like the brand colours above, do not
-     flip with the theme. A component that uses them therefore looks the same in dark mode until the
-     dark pass (plan section 4: light first) gives them per-theme values. Nothing in the dark block
-     below changes because of them.
+     THEME: these are measured from a LIGHT AnyLogic window, so the values in THIS block are the light
+     theme's values. Unit R6 (26 Jul) added dark counterparts for 30 of them at the end of the dark
+     block below — look there before assuming a token is theme-independent. The 30 that are NOT
+     redeclared there inherit these measured values in dark mode on purpose, each with its measured
+     reason written next to it.
 
      COLOUR IS NEVER THE ONLY CARRIER (standing rule — Auke is colourblind). The original leans on hue
      alone in four places: the three map building classes, the heatmap, the cost pie and every chart
@@ -301,6 +302,157 @@
   --lux-shadow-2: 0 6px 20px rgba(0, 0, 0, 0.5);
   --lux-shadow-3: 0 16px 44px rgba(0, 0, 0, 0.6);
   --lux-backdrop: rgba(10, 10, 9, 0.55);
+
+  /* ============================================================
+     THE ORIGINAL APP'S PALETTE — DARK COUNTERPARTS (unit R6, 26 Jul)
+     The 60 tokens of the "original app's own palette" block above are pixels from a LIGHT AnyLogic
+     window. 30 of them get a dark counterpart here; the other 30 inherit the measured value on
+     purpose and the reason is written at each group. Nothing in the light theme moved.
+
+     METHOD. Every number below is computed, not sampled: WCAG 2.x contrast ratios on these exact
+     hexes, and colour-blind distances as Euclidean sRGB distance after the Vienot 1999 dichromat
+     simulation — the same method dataviz-tokens.css documents, so its figures and these are
+     comparable. Thresholds used: 4.5:1 for normal text, 3:1 for a fill or line that has to be
+     seen against its background (WCAG 1.4.11). Dark backgrounds referenced: --lux-bg #131312,
+     --lux-surface #1d1d1b, --lux-surface-2 #262623, and the map's dark raster #0a0d12.
+
+     COLOUR IS STILL NEVER THE ONLY CARRIER (Auke is colourblind). Both pairs the light block marks
+     HUE-CLASH keep their second cue AND get a bigger measured distance here:
+       gedetailleerd vs standaard bedrijf   deuteranopia 154.2 -> 175.1, lightness ratio 2.91
+       vast contract vs maandelijkse piek   deuteranopia  55.8 ->  58.9, lightness ratio 1.28 -> 1.71
+     The legend text, the dashes, the hatches and the printed numbers stay required, exactly as above.
+     ============================================================ */
+
+  /* --- Panel chrome. INHERITED: --lux-tabbar-bg #008080 (white label on it 4.77:1 = AA, and the band
+         itself 3.54:1 against the panel surface, so it still reads as a band), --lux-tabbar-fg #ffffff
+         and --lux-tabbar-active-fg #1d1d1b.
+         The active tab does NOT go dark: MapView paints MapLibre's zoom pill with
+         --lux-tabbar-active-bg and MapLibre's + and - are baked dark SVG that cannot be recoloured
+         from CSS, so a dark pill would hide them. Dimmed to the theme's own paper tone instead:
+         ink on it 15.22:1, still cuts out of the teal band at 4.30:1, MapLibre's #333 glyphs 11.39:1.
+         The pill row DOES flip. On #efefef the caption (--lux-text-muted) measured 1.75:1 in dark —
+         unreadable, the worst defect this unit found. On this deep petrol: muted 6.71:1, faint 4.66:1,
+         --lux-text 12.14:1; the band reads against the panel surface (1.25:1, above the theme's own
+         1.11:1 bg->surface step) and against the SegmentedControl boxes on it (1.13:1 + their border). --- */
+  --lux-tabbar-active-bg: #f4f3f0;
+  --lux-tabrow-bg: #0b3436;
+
+  /* --- The four TYPE cards. INHERITED: the four accent fills (--lux-type-electricity / -heat /
+         -transport / -ehub) and --lux-type-ink — a pale fill with black ink is a bright chip whose
+         contrast does not depend on the page behind it (10.34 / 6.50 / 10.45 / 7.96:1, all AA), and
+         those fills also read as icon colours on the dark surface.
+         The four CARD TINTS had to move. ControlPanel mixes the tint 18% into --lux-surface in dark
+         mode; with the light tints that lands the card at #45443d-#39413f, where --lux-text-faint
+         measures 3.38-3.63:1 — an AA failure on six faint-text sites inside the card (EHubCard's
+         hints, its flow table headers, the small print under its big numbers). Same hues, dark and
+         saturated, so the 18% mix lands lower: cards #363016 / #3d2b2f / #29303e / #203330 with
+         faint 4.56 / 4.58 / 4.58 / 4.60:1, muted 6.58-6.63, --lux-text 11.89-12.00.
+         Cost of the fix, stated plainly: the card lifts 1.28:1 off the surface instead of 1.73:1
+         (still above the theme's own 1.11:1 step, and the card also has border + radius + shadow).
+         For a deuteranope the four tints read as one tone either way — 4.4 apart now, 2.4 apart with
+         the light tints — so the carrier is what it already was: the card's title word and its icon. --- */
+  --lux-type-electricity-card: #a78400;
+  --lux-type-heat-card: #cf6888;
+  --lux-type-transport-card: #5f87dc;
+  --lux-type-ehub-card: #2e988e;
+
+  /* --- Larger surfaces.
+         PORTAL CANVAS: no word sits on it (CompanyPanel puts every text on a card), so it can go deep
+         petrol: 1.30:1 against the page background, cards read on it at 1.18:1 plus their border and
+         shadow, and --lux-text would measure 12.86:1 on it if anything ever did land there.
+         --lux-canvas-petrol-ink is deliberately NOT flipped and is NOT the ink for this dark petrol:
+         its only consumer is MapView, which writes it on --lux-cta-bg (the BRONNEN pill). Text on the
+         dark petrol uses --lux-text.
+         --lux-cta-bg CANNOT FLIP. ResultsPanel writes --lux-brand-black on it twice (.cta banner,
+         .capexcfg strip); on any dark fill that is 1.11:1, i.e. invisible. Dimmed one notch instead —
+         brand-black on it 11.94:1 (light theme 14.68:1), and the map pill still reads over the dark
+         raster at 13.77:1. NB MapView's comment quotes 14.7:1 for that pill; that figure is the light
+         theme's, dark measures 11.94:1. Flipping it needs a --lux-cta-fg token plus those two rules
+         repointed, which is a component change and not this unit's file.
+         INFO POPOVER and WARNING DIALOG flip as pairs, because their consumers derive everything from
+         the two tokens (EHubCard and EHubSelectionBanner mix the fg into the bg at 78/45/25/12%):
+           popover  fg on bg 10.98:1, its 78% sub-text 7.32:1
+           dialog   fg on bg  7.83:1, 78% sub-text 5.49:1, the 45% and 25% border lines 2.91 / 1.85:1,
+                    and the dialog reads against the panel (1.66:1), against the tinted e-hub card
+                    (1.31:1) and over the dark map (1.91:1). --- */
+  --lux-canvas-petrol: #0f2f31;
+  --lux-cta-bg: #dad9d4;
+  --lux-info-popover-bg: #123a37;
+  --lux-info-popover-fg: #e8f3f0;
+  --lux-warning-dialog-bg: #5c3830;
+  --lux-warning-dialog-fg: #f8dcd2;
+
+  /* --- Map building classes, measured against the dark raster #0a0d12. INHERITED: --lux-map-standard
+         #008080 (4.08:1 on the dark raster — the measured teal already works) and --lux-map-selected
+         #ffff00 (18.12:1), which keeps its outline as its second cue.
+         "Gedetailleerd" navy #000080 measured 1.22:1 on the dark raster — invisible — so it flips to
+         the light end of the same blue family (11.85:1). That INVERTS the pair's lightness order and
+         is why the HUE-CLASH distance improves to 175.1 deuteranopia / 178.8 protanopia at a 2.91
+         lightness ratio (light: 154.2 / 171.1 at 3.35). The legend still has to print the class name
+         and the count next to each dot.
+         "Overige gebouwen" is the majority class: light grey #dcdcdc would be a wall of white on a
+         dark map, so it drops to 3.06:1 — enough to be seen, quiet enough to stay context.
+         Marker green lifts from 3.79 to 8.19:1. Water goes dark cyan: 2.17:1 against the land colour,
+         which is below the 3:1 a control would need but is a large filled region whose neighbour is
+         the land, and it keeps 64.8 deuteranopia distance from the standard-bedrijf teal — the
+         brighter water candidates that reach 3:1 collapse to 25.6 against that teal, which is worse.
+         Worst pair anywhere in the dark map set: 32.8 deuteranopia (standard vs overige), against
+         35.0 in the light set. These six tokens have no consumer yet; they are declared for the map
+         unit that will wire them. --- */
+  --lux-map-detailed: #aecbff;
+  --lux-map-other: #5a6068;
+  --lux-map-marker: #3fbf63;
+  --lux-map-water: #1b4f63;
+
+  /* --- Chart fills. INHERITED: all twelve --lux-series-* pastels. Measured on --lux-surface they run
+         4.51:1 (fuel #848484) to 12.04:1, so every one of them already reads on dark, and the set's
+         worst colour-blind pair (18.1 deuteranopia, Elektr. behoefte basis vs Opladen batterijen) is
+         the original's own — retuning twelve measured hues in dark only would give the two themes
+         different chart palettes and could not fix that pair anyway. Its second cue stands: the
+         legend name plus the stacking order.
+         Import/export totals: yellow 15.72:1 and silver 9.28:1 are kept; the dark grey #404040
+         measured 1.63:1 on dark and is lifted to 4.27:1, which keeps a 2.17 lightness step to the
+         silver (they are two greys, so the carrier is the carrier's name in the legend). --- */
+  --lux-total-fuel: #808080;
+
+  /* --- Cost bars. All four move: purple measured 1.79:1 on dark (invisible) and pure red/green are
+         the classic clash. New set on --lux-surface: purple 5.13, red 4.15, orange 8.34, green 7.08:1,
+         worst pair in the group 58.3 deuteranopia (light: 55.8). The marked HUE-CLASH pair "vast
+         contract" vs "maandelijkse piek" goes from 55.8 deuteranopia at a 1.28 lightness ratio to
+         58.9 at 1.71 — the bigger lightness step is what survives total colour loss, and the hatch or
+         the value on the bar is still required.
+         INHERITED: the three pie slices (netaansluiting 4.64, CAPEX & OPEX 7.24, energiekosten
+         6.33:1) — the pie prints its % on every slice. --- */
+  --lux-cost-physical: #c46ec4;
+  --lux-cost-contract: #e0483c;
+  --lux-cost-transport: #f0a83a;
+  --lux-cost-peak: #3fbf5a;
+
+  /* --- Netbelasting. The duurkromme teal measured 3.54:1 on dark, thin for a 1.8 px line, so it is
+         lifted to 6.58:1; the capacity line measured 2.38:1 and is lifted to 4.21:1 (still dashed).
+         The two ring gauges are the one place this unit improves on the original rather than porting
+         it: #f4a460 against #32cd32 measures 37.6 deuteranopia at a 1.04 lightness ratio, i.e. one
+         tone to Auke. Same two hue families, pulled apart in lightness: 65.6 deuteranopia at a 1.60
+         ratio, both still well over 3:1 on the panel (6.16 and 9.85:1). Their words ("Max. afname" /
+         "Max levering") and the number inside the ring remain the primary carriers. --- */
+  --lux-netload-curve: #33b2b6;
+  --lux-netload-capacity: #d1594a;
+  --lux-gauge-delivery: #d98a3f;
+  --lux-gauge-feedin: #57e065;
+
+  /* --- Heatmap. The two greens are kept (12.78 and 8.32:1, 73.9 deuteranopia apart); the "5 kW huis"
+         navy measured 1.05:1 on dark — completely invisible — and is lifted to 3.60:1. The cell still
+         needs its value or a hatch; colour was never enough here. --- */
+  --lux-heatmap-alt: #5566ea;
+
+  /* --- Energiestromen (Sankey). All four move: the light set's worst pair is 28.3 deuteranopia
+         (import stroom vs import gas), and pure red plus a dark gold both sit low on a dark panel.
+         New set: 4.49 to 9.17:1 on --lux-surface, worst pair 49.0 deuteranopia (eigen opwek vs import
+         gas). Node names stay printed on the diagram. --- */
+  --lux-flow-own: #8fd14f;
+  --lux-flow-import-power: #f04438;
+  --lux-flow-import-gas: #e0b429;
+  --lux-flow-import-fuel: #9a9a94;
 }
 
 /* ============================================================
