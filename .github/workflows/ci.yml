@@ -34,6 +34,11 @@
 # ------------------------------------------------------------------------------------------------
 name: ci
 on:
+  # Manual referee run (26 Jul): a push whose HEAD commit says [skip ci], or an empty commit, starts
+  # no jobs even when earlier commits in the push carry code - measured that evening, when the
+  # 9-commit AnyLogic-order push landed unchecked and the empty-commit nudge 805ca82 started nothing.
+  # workflow_dispatch lets any session run the referee on main directly: gh workflow run ci.yml --ref main
+  workflow_dispatch:
   push:
     branches: [main]
     paths-ignore:
