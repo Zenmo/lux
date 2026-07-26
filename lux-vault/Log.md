@@ -2,6 +2,12 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-26 — Auke's seven taste-pass corrections live (`0987ed5`, pushed)
+
+- **What**: after his first look he asked for seven removals/merges; one Opus agent did exactly those — the six KPI number cards now hidden behind a plain "Kerngetallen tonen" toggle, the Balanssluiting card gone from the UI (the engine check itself untouched), the grey "Je bekijkt nu…" subtitle lines gone, ONE Lagen control (the bottom block folded into the top "Kaartlagen kiezen" panel, all 8 layer slots kept), ONE Legenda control (the drifted header copy deleted, its rows folded into the map legend on the same tokens the map draws with), the "AnyLogic-vrij"/"Live engine" badges gone, the whole top strip deleted (closes demo-note gaps 3 and 16-17 as won't-build).
+- **Measured**: svelte-check **166 files, 0 errors, 0 warnings**; build green 9.1 s; live DOM checks: 1 Lagen button, 1 legend toggle, 0 strip nodes, KPI toggle opens exactly 6 cards, 0 console errors. Commit `0987ed5`, message per Auke's wording; referee dispatched (run 30215373412).
+- **Two judgment calls, open for veto**: the "Statisch" warning badge stays (it only appears when the engine is unreachable — removing it would hide a real failure); floating map controls still clear the removed strip's 52 px because fixing that means editing a token value, which was rule-blocked for the agent.
+
 ## 2026-07-26 — Double-click starter already exists; Hetzner deploy question answered
 
 - **Auke asked for a double-click starter**: it already exists — `start-lux.bat` + `start-lux.ps1` in the repo root (issue #6, commit `a064a2e`, measured 25 Jul: app open in **42 s cold, 39–46 s warm**). Nothing new was built. Behaviour when the servers are already running: it names the process holding the port and points at `start-lux.bat -Stop` — it never starts anything twice.
