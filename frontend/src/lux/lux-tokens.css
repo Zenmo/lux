@@ -80,7 +80,39 @@
      number is wrong; a follow-up outside E1 should drive --lux-header-h from a ResizeObserver,
      after which --lux-header-offset keeps working unchanged. */
   --lux-header-h: 57px;
-  --lux-header-offset: 72px;
+  /* --lux-header-gap keeps E1's original 72px: header + 15px of air. It is now only used by the
+     top strip itself, which is the first thing under the header. */
+  --lux-header-gap: 72px;
+
+  /* ---- Zone geometry — the original app's rough left/centre/right order (plan "Svelte UI in the
+     AnyLogic order", ground rule 2: rough position, never a pixel clone). Measured off the original's
+     main screen (screenshots-anylogic\chrome_qj2sOwbncI.png, window 2500 px wide): left rail 0-18 %,
+     map 18.7-67 %, right rail 68.8-99 %, and above all three a full-width strip with the clock,
+     the weather read-outs and the logos.
+     The two rail widths keep the numbers the app already shipped (336 / 440 px), because three
+     components hardcode the value derived from them (see --lux-dock-*-clear below); the ratio only
+     moves at >=1600 px, where the right rail grows towards the original's ~30 %. ---- */
+  --lux-rail-left-w: 336px;        /* Z1: scenario + types + the context card with its sliders */
+  --lux-rail-right-w: 440px;       /* Z2: results tabs */
+  --lux-rail-right-w-wide: 600px;  /* from 1600px up — the original gives results ~30 % of the window */
+  --lux-zone-gap: 12px;            /* gutter between the zones and to the window edge (= --lux-space-3) */
+  --lux-strip-h: 40px;             /* Z6: the top strip band (clock, weather read-outs, logos) */
+
+  /* "Top of the working canvas": below the header AND below the top strip. RETUNED here from 72px to
+     124px = --lux-header-gap (72) + --lux-strip-h (40) + --lux-zone-gap (12), because the strip is a permanent band
+     under the header and everything the token feeds (both panel docks, the map read-out dock, the
+     three floating panels, six centred cards) has to clear it — exactly as it does in the original,
+     where the left rail's SCENARIO heading and the right rail's tab bar both start under the strip.
+     Name and meaning unchanged, so no consumer breaks; only the number moves. */
+  --lux-header-offset: calc(var(--lux-header-gap) + var(--lux-strip-h) + var(--lux-zone-gap));
+
+  /* Where a floating panel has to start to clear a rail. These two are the values FilterPanel,
+     EHubPanel, MapOverlayStrip (left: 360px) and CapacitySharingModal (right: 464px) already
+     hardcode; named here so those literals can be replaced without re-deriving the arithmetic.
+       left  = gap + left rail  + gap = 12 + 336 + 12 = 360
+       right = gap + right rail + gap = 12 + 440 + 12 = 464   (unchanged below 1600px) */
+  --lux-dock-left-clear: 360px;
+  --lux-dock-right-clear: 464px;
 
   /* Z-lagen */
   --lux-z-sticky: 20;
@@ -96,6 +128,126 @@
   --lux-brand-black: #1d1d1b;  /* New black */
   /* Zenmo red #e4005b bestaat, maar is VERBODEN in LUX-product-UI
      (huisstijlregel: LUX is onderdeel van Zenmo, niet andersom). */
+
+  /* ============================================================
+     THE ORIGINAL APP'S OWN PALETTE — measured, not guessed.
+     Every hex below was sampled from the pixels of Auke's 88 AnyLogic screenshots on 26 Jul
+     (modal colour of a 7x7 box); the full table with the source file per colour is the vault note
+     "Reference - AnyLogic screen atlas". Ground rule 1 of the plan: adopt the original's colours.
+
+     WHY HERE AND NOT IN dataviz-tokens.css: that file declares itself FROZEN after redesign unit E1,
+     and it holds LUX's OWN colour-blind-checked palette (--dv-*), which stays the default for
+     LUX-native charts. This block is a second, clearly separate thing: the colours of the app we are
+     rebuilding, so the panels that copy its screens can look like it.
+
+     THEME: these are measured from a LIGHT AnyLogic window and, like the brand colours above, do not
+     flip with the theme. A component that uses them therefore looks the same in dark mode until the
+     dark pass (plan section 4: light first) gives them per-theme values. Nothing in the dark block
+     below changes because of them.
+
+     COLOUR IS NEVER THE ONLY CARRIER (standing rule — Auke is colourblind). The original leans on hue
+     alone in four places: the three map building classes, the heatmap, the cost pie and every chart
+     legend. Whatever uses these tokens keeps the text label next to the swatch (the original does
+     that too — copy it) and adds a second cue: a shape, a hatch, a dash, or the number itself.
+     Two pairs below are unusable without that second cue and are marked HUE-CLASH.
+     ============================================================ */
+
+  /* --- Panel chrome: the teal tab bar and its sub-pill row (screenshot chrome_qj2sOwbncI.png,
+         right rail). Active = WHITE fill with black text; inactive = white text on the teal band.
+         So the active state is carried by an inverted fill AND a card shape, not by hue alone.
+         Measured contrast: white on the band 4.77:1, black on the active white tab 16.88:1. --- */
+  --lux-tabbar-bg: #008080;         /* Energie / Financieel / Duurzaamheid band */
+  --lux-tabbar-fg: #ffffff;         /* inactive tab label + icon */
+  --lux-tabbar-active-bg: #ffffff;  /* the active tab reads as a card cut out of the band */
+  --lux-tabbar-active-fg: #1d1d1b;
+  --lux-tabrow-bg: #efefef;         /* the light band the Profielen/Totalen/... pills sit on */
+  /* The sub-pills use exactly the same four values as the tab bar (measured identical), so they get
+     no second set of names — one spelling per value. */
+
+  /* --- The four TYPE buttons of the left rail and the context card each one opens. The original
+         gives every button an icon and a word as well as a colour, which is the second cue; keep both.
+         Ink is black on all four fills: 10.34 / 6.50 / 10.45 / 7.96:1 — all AA. --- */
+  --lux-type-electricity: #fcc200;        /* = --lux-brand-yellow */
+  --lux-type-electricity-card: #fdf8d6;   /* pale yellow BEDRIJVEN / COLLECTIEF card */
+  --lux-type-heat: #f279a9;
+  --lux-type-heat-card: #ffe4e1;
+  --lux-type-transport: #b1cdfb;
+  --lux-type-transport-card: #ebeef8;
+  --lux-type-ehub: #a2b6b6;               /* UNCERTAIN: may be the disabled state, not the accent */
+  --lux-type-ehub-card: #bae5e1;
+  --lux-type-ink: #1d1d1b;                /* label colour ON any of the four fills */
+
+  /* --- Larger surfaces of the original. The petrol canvas is the BEDRIJVENPORTAAL page background;
+         on it only --lux-canvas-petrol-ink is AA (7.58:1) — muted (3.22) and faint (2.50) are NOT,
+         so do not put secondary text straight on the petrol. --- */
+  --lux-canvas-petrol: #5fbcbf;
+  --lux-canvas-petrol-ink: #1d1d1b;
+  --lux-cta-bg: #efefef;              /* the grey "Klik hier om een jaar door te rekenen" banner */
+  --lux-info-popover-bg: #a8dcd6;     /* the teal ⓘ "Extra Informatie" popover */
+  --lux-info-popover-fg: #1d1d1b;     /* 11.15:1; muted is 4.73, faint 3.68 (do not use faint here) */
+  --lux-warning-dialog-bg: #f7d9cf;   /* the pink "selecteer minimaal twee panden" dialog */
+  --lux-warning-dialog-fg: #1d1d1b;   /* 12.69:1 */
+
+  /* --- Map: the original's four building classes + markers + water. HUE-CLASH: "gedetailleerd"
+         navy and "standaard" teal are one hue step apart for a deuteranope — the original's legend
+         already writes the class name and the count next to each dot, which is the cue that saves it;
+         keep that, and give the selected building an outline as well as the yellow. --- */
+  --lux-map-detailed: #000080;    /* gedetailleerd bedrijf */
+  --lux-map-standard: #008080;    /* standaard bedrijf */
+  --lux-map-selected: #ffff00;    /* selectie — always with an outline as well */
+  --lux-map-other: #dcdcdc;       /* overige gebouwen */
+  --lux-map-marker: #008000;      /* de groene driehoek-markers */
+  --lux-map-water: #00ffff;
+
+  /* --- Chart fills, in the original's own legend order. Every series in the original carries its
+         name in the legend; that stays. Where two of these end up in one stack, the stacking order
+         plus the label is the second cue. --- */
+  --lux-series-electricity: #add8e6;      /* Elektr. behoefte basis */
+  --lux-series-ev: #7f7fe6;               /* Opladen EVs (its area renders lighter, #a5a5ed) */
+  --lux-series-solar: #ffd700;            /* Opwek zonne-energie */
+  --lux-series-wind: #87cefa;             /* Opwek wind */
+  --lux-series-battery-charge: #d8bfd8;   /* Opladen batterijen */
+  --lux-series-battery-discharge: #9acd32;/* Ontladen batterijen */
+  --lux-series-electrolyser: #1e90ff;     /* Elektr. behoefte elektrolysers */
+  --lux-series-gas: #d4ba9d;              /* Gas — legend dot */
+  --lux-series-gas-fill: #e1cfba;         /* Gas — area fill (lighter than its dot, as in the source) */
+  --lux-series-fuel: #848484;             /* Diesel & Benzine — legend dot */
+  --lux-series-fuel-fill: #a9a9a9;        /* Diesel & Benzine — area fill */
+  --lux-series-co2: #90ee90;              /* CO2-uitstoot, monthly bars */
+
+  /* Totals bars (Import/Export per carrier) — a separate, much darker set in the source. */
+  --lux-total-electricity: #ffff00;
+  --lux-total-gas: #c0c0c0;
+  --lux-total-fuel: #404040;
+
+  /* Cost colours. HUE-CLASH: "vast contract" red and "maandelijkse piek" green are the classic
+     red/green pair — they MUST also differ by hatch or carry their value on the bar. */
+  --lux-cost-physical: #800080;    /* fysieke aansluiting */
+  --lux-cost-contract: #ff0000;    /* vast contract */
+  --lux-cost-transport: #ffa500;   /* transport */
+  --lux-cost-peak: #008000;        /* maandelijkse piek */
+  --lux-cost-connection: #ff1493;  /* pie slice: netaansluiting */
+  --lux-cost-capex: #ff8c00;       /* pie slice: CAPEX & OPEX */
+  --lux-cost-energy: #3cb371;      /* pie slice: energiekosten — the pie shows its % on every slice */
+
+  /* Netbelasting: the duurkromme, its two capacity lines and the two ring gauges. The gauges already
+     carry their own words ("Max. afname" / "Max levering") — that is their second cue. */
+  --lux-netload-curve: #008080;
+  --lux-netload-capacity: #a52a2a;   /* the capacity lines are dashed as well as dark red */
+  --lux-gauge-delivery: #f4a460;     /* Max. afname */
+  --lux-gauge-feedin: #32cd32;       /* Max levering */
+
+  /* Heatmap (12 months x 24 hours). Colour alone is never enough here: the cell needs its value,
+     a hatch, or both. The alt ramp is the "5 kW huis" normalisation. */
+  --lux-heatmap-low: #5bff5b;
+  --lux-heatmap-high: #00d32b;
+  --lux-heatmap-alt: #00007f;
+
+  /* Energiestromen (Sankey). */
+  --lux-flow-own: #9acd32;           /* eigen opwek */
+  --lux-flow-import-power: #ff0000;  /* import stroom */
+  --lux-flow-import-gas: #c89600;    /* import gas */
+  --lux-flow-import-fuel: #808080;   /* import brandstof */
 }
 
 /* ============================================================
@@ -157,15 +309,39 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  --lux-bg: #f6f5f2;
+  /* RETUNED 26 Jul to the original app's measured palette (plan "Svelte UI in the AnyLogic order",
+     ground rule 1). The neutral warm-grey family E1 shipped moved into the original's petrol/teal
+     family; the STRUCTURE is untouched — same token names, same roles, nothing renamed, so all
+     ~250 consumers keep working. What moved, and what it measures now (WCAG contrast ratio,
+     computed on these exact hexes; AA for normal text is 4.5):
+
+       --lux-bg        #f6f5f2 -> #e8f2f1   pale petrol: the original's canvas hue at low saturation.
+                       The full-strength petrol it is sampled from is the PORTAL page background and
+                       lives on as --lux-canvas-petrol above; at full strength it would fight the live
+                       map that shows through the floating panels, and only --lux-text stays AA on it.
+       --lux-surface   #ffffff              unchanged — the original's cards are white.
+       --lux-surface-2 #efeeea -> #edf3f2   the original's light row band, petrol-tinted.
+       --lux-border    #e0dfd9 -> #cfe1e0   separators follow the same family (decorative, no AA claim:
+       --lux-border-strong #c4c2ba -> #a5c4c3   1.86:1 on white, was 1.78:1).
+       --lux-text-muted #5d5b55 -> #4e5a59  6.28 bg / 6.38 surface-2 / 7.17 surface (was 5.95/6.05/6.79).
+
+     The two contrast repairs E1 made are LEFT EXACTLY AS THEY ARE, and both still pass on the new
+     backgrounds — that was the constraint the new backgrounds were chosen against:
+       --lux-text-faint #6a6862   4.88 bg / 4.96 surface-2 / 5.57 surface  (E1 measured 5.11/4.80/5.57)
+       --lux-highlight  #856200   4.91 bg / 5.00 surface-2 / 5.61 surface  (E1 measured 5.14/4.83/5.61)
+     The accent family is unchanged: --lux-accent-fill #007e84 is already the exact teal the original
+     uses for its Export and "Start een energiehub" buttons. The focus ring's worst background is now
+     4.26:1 (was 4.19:1), still well over the 3:1 that WCAG 1.4.11 asks for.
+     Dark theme: untouched, its pass comes later. */
+  --lux-bg: #e8f2f1;
   --lux-surface: #ffffff;
-  --lux-surface-2: #efeeea;
+  --lux-surface-2: #edf3f2;
   --lux-overlay: #ffffff;
-  --lux-border: #e0dfd9;
-  --lux-border-strong: #c4c2ba;
+  --lux-border: #cfe1e0;
+  --lux-border-strong: #a5c4c3;
 
   --lux-text: #1d1d1b;
-  --lux-text-muted: #5d5b55;
+  --lux-text-muted: #4e5a59;
   /* faint was #8b8983 — the app's most-used colour after --lux-text (208 use sites) and it failed
      WCAG AA on ALL THREE light backgrounds: 3.01 on surface-2, 3.21 on bg, 3.50 on surface.
      Raised by E1 to the audit's own suggested direction; measured now: 4.80 / 5.11 / 5.57.

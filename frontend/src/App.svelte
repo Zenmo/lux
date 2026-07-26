@@ -15,6 +15,7 @@
   import Skeleton from './lib/components/Skeleton.svelte'
   import Onboarding from './lib/components/Onboarding.svelte'
   import Logo from './lib/components/Logo.svelte'
+  import TopStrip from './lib/components/TopStrip.svelte'
   import { fmtMWh, fmt1 } from './lib/format.js'
   import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing } from './lib/api.js'
   import { themeState } from './lib/theme.svelte.js'
@@ -935,6 +936,27 @@
   // dus geen aparte thema->ondergrond-koppeling meer nodig.
   $effect(() => { const b = basemap; try { localStorage.setItem('lux-basemap', b) } catch { /* ignore */ } })
 
+  // The header is flex-wrap: on a narrow window it grows to two rows — measured on this machine, 59px at
+  // a 1600px window and 107px at 1280px — and then every fixed number underneath it is wrong. E1 named
+  // this ResizeObserver as the follow-up and left --lux-header-gap at a flat 72px; the top strip is what
+  // makes it visible, because with a flat 72px the strip disappears behind a wrapped header.
+  // This only READS the existing <header> element (its markup belongs to PR #42 and is not touched) and
+  // writes the measured height + 13px of air to --lux-header-gap on <html>; --lux-header-offset follows on
+  // its own. Without the observer the flat 72px from lux-tokens.css simply stays.
+  $effect(() => {
+    if (typeof ResizeObserver === 'undefined') return
+    const el = document.querySelector('header')
+    if (!el) return
+    const apply = () => {
+      const h = Math.round(el.getBoundingClientRect().height)
+      if (h > 0) document.documentElement.style.setProperty('--lux-header-gap', `${h + 13}px`)
+    }
+    apply()
+    const ro = new ResizeObserver(apply)
+    ro.observe(el)
+    return () => { ro.disconnect(); document.documentElement.style.removeProperty('--lux-header-gap') }
+  })
+
   // --- Debounced POST on slider moves (absolute setters -> sending the changed sliders is idempotent) ---
   let pending = {}
   let timer = null
@@ -1269,7 +1291,14 @@
   </div>
 {/if}
 
-<main aria-busy={loading || busy} class="pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0">
+<!-- The three zones of the original, in its order: strip on top, then left rail / map / right rail.
+     The grid itself is in the <style> block at the bottom of this file. -->
+<main aria-busy={loading || busy} class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0">
+  <!-- Zone Z6 — always rendered, also while loading and on an error, so the band under the header
+       (--lux-header-offset) has the same height in every state. -->
+  <div class="zone-strip pointer-events-none">
+    <TopStrip timeParameters={data?.timeParameters ?? null} />
+  </div>
   {#if error}
     <div class="pointer-events-auto mx-auto mt-4 w-[min(560px,92vw)] lux-panel p-4 text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2">
       Kon dataset <code>{dataset}</code> niet laden ({error}). Start de engine-server met
@@ -1373,26 +1402,62 @@
     .progress-bar { animation-duration: 0.01ms; width: 100%; opacity: 0.6; }
   }
 
-  /* Vanaf lg (1024px) dokken de panelen als zwevende overlays over de kaart. In plaine CSS-mediaquery i.p.v.
-     Tailwind `lg:w-[..]`, omdat arbitraire-waarde + responsive-variant in deze build niet betrouwbaar aanslaat
-     (niet-arbitraire varianten zoals `lg:absolute` wél). Compound-selector wint qua specificity van `.w-full`. */
+  /* ── THE ZONE GRID — the original's rough order (plan "Svelte UI in the AnyLogic order", phase 1) ──
+     The original app lays its screens out like this (measured off screenshots-anylogic\chrome_qj2sOwbncI.png,
+     a 2500 px window: left rail 0-18 %, map 18.7-67 %, right rail 68.8-99 %, strip across the top):
+
+         ┌──────────────────────────────────────────────────────┐
+         │ strip   Z6: clock · weather · logos, full width      │
+         ├──────────┬─────────────────────┬─────────────────────┤
+         │ Z1 rail  │ Z3 map              │ Z2 rail             │
+         │ scenario │ (shows through)     │ results tabs        │
+         │ + types  │                     │                     │
+         │ + card   │                     │                     │
+         └──────────┴─────────────────────┴─────────────────────┘
+
+     From lg up this <main> IS that grid; the column widths are the --lux-rail-* tokens, so one place
+     decides them and the components that have to clear a rail can read --lux-dock-left-clear /
+     --lux-dock-right-clear instead of hardcoding 360 / 464 px.
+
+     WHAT STAYS DIFFERENT ON PURPOSE (ground rule 3 — the web version wins where it is nicer): the map
+     is NOT inside the middle column. It is full-bleed behind the whole grid and the two rails float
+     over it, which AnyLogic cannot do. The grid only decides where the rails sit and how wide they
+     are; the middle column is the air between them, and that air is where the map shows through.
+     Nothing that floats today was un-floated. Below lg everything stacks in document order, unchanged.
+
+     Replaces the previous absolute docking (top/bottom/left/right + fixed widths). The rails land on
+     exactly the number every floating panel and the map read-out already use: padding-top
+     (--lux-header-gap, 72px with an unwrapped header) + strip 40 + row-gap 12 = --lux-header-offset.
+     Measured on a 1600x900 window: strip at y=72, both rails at y=124, columns 336 / 776 / 440. */
   @media (min-width: 1024px) {
+    .zone-grid {
+      display: grid;
+      grid-template-columns: var(--lux-rail-left-w) minmax(0, 1fr) var(--lux-rail-right-w);
+      grid-template-rows: var(--lux-strip-h) minmax(0, 1fr);
+      grid-template-areas:
+        "strip     strip strip"
+        "rail-left map   rail-right";
+      column-gap: var(--lux-zone-gap);
+      row-gap: var(--lux-zone-gap);
+      padding: var(--lux-header-gap) var(--lux-zone-gap) var(--lux-zone-gap);
+    }
+    .zone-strip { grid-area: strip; }
     .panel-dock {
-      position: absolute;
-      /* was 64px. One number for "sits below the header" now: --lux-header-offset (72px), the token E1
-         added after the E0 audit found four values (64 / 72 / 76 / top-16) for this one relationship. */
-      top: var(--lux-header-offset);
-      bottom: var(--lux-space-3);
-      max-width: calc(100vw - 24px);
+      /* relative, not static: the filter blocker inside the left rail positions against this box. */
+      position: relative;
+      min-height: 0;
       overflow-y: auto;
     }
-    .panel-dock.panel-left { left: var(--lux-space-3); width: 336px; padding-right: var(--lux-space-1); }
-    .panel-dock.panel-right { right: var(--lux-space-3); width: 440px; padding-left: var(--lux-space-1); }
+    .panel-dock.panel-left { grid-area: rail-left; padding-right: var(--lux-space-1); }
+    .panel-dock.panel-right { grid-area: rail-right; padding-left: var(--lux-space-1); }
   }
-  /* Grote grafiek-zone (remake): op brede schermen krijgt het resultatenpaneel meer breedte, zodat de gekozen
-     grafiek het ruime canvas van de remake benadert. Additief — de kaart-layout eronder verandert niet. */
-  @media (min-width: 1600px) {
-    .panel-dock.panel-right { width: 560px; }
+  /* Wide screens give the results rail more width, so the chosen chart gets something like the roomy
+     canvas the original has — there the right column is ~30 % of the window. Was 560px from 1600px up;
+     now --lux-rail-right-w-wide (600px) from 1700px up, because at exactly 1600 the map column was left
+     with 616px against 600px of results, and then the map is no longer the middle of anything.
+     Measured: 1600px window -> columns 336 / 776 / 440; 1700px -> 336 / 716 / 600. */
+  @media (min-width: 1700px) {
+    .zone-grid { grid-template-columns: var(--lux-rail-left-w) minmax(0, 1fr) var(--lux-rail-right-w-wide); }
   }
 
   /* gr_filterOverlay: de klik-blokkade over het scenario/slider-gebied tijdens FILTER-modus. */
