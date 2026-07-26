@@ -267,17 +267,24 @@
     background: color-mix(in srgb, var(--lux-surface) 95%, transparent);
     backdrop-filter: blur(8px);
   }
-  /* Clear of the docked left panel (336 px + 12 px gutter), like the overlay strip. */
-  @media (min-width: 1024px) { .fp { left: 360px; } }
+  /* Clear of the docked left panel. The literal 360px is gone: the zone grid decides the rail width now, and
+     --lux-dock-left-clear (= gap + --lux-rail-left-w + gap) is the token that carries that arithmetic, so a
+     rail-width change moves this panel with it instead of leaving it overlapping. Same number today. */
+  @media (min-width: 1024px) { .fp { left: var(--lux-dock-left-clear); } }
 
   .fp__head {
     display: flex; align-items: center; justify-content: space-between; gap: var(--lux-space-3);
     padding-bottom: var(--lux-space-2); border-bottom: 1px solid var(--lux-border);
   }
+  /* Z1 (plan "Svelte UI in the AnyLogic order"): the left side of the original writes its block headings —
+     SCENARIO, TYPES, and this panel's own "MAAK EEN SELECTIE VAN GEBOUWEN" — in the blocky display face.
+     The string was already the source's caps text; only the face, tracking and line-height move, so the
+     three left-hand headings now read as one family. Colour follows the panel titles, not the accent,
+     because this heading sits on a floating panel over the map. */
   .fp__title {
     flex: 1; min-width: 0;
-    font: 600 var(--lux-text-base)/1.2 var(--lux-font-heading);
-    letter-spacing: 0.01em; color: var(--lux-text);
+    font: 400 var(--lux-text-base)/1.15 var(--lux-font-display);
+    letter-spacing: 0.03em; color: var(--lux-text);
   }
   .fp__x {
     flex: none; display: grid; place-items: center; width: 22px; height: 22px;
