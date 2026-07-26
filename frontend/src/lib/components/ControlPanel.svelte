@@ -31,6 +31,7 @@
   import SegmentedControl from './SegmentedControl.svelte'
   import { rovingTabs } from '../tablist.js'
   import { t } from '../i18n/labels'
+  import { registerScenarioSource } from '../scenarioSlots.svelte'
 
   let {
     catalog,
@@ -81,23 +82,51 @@
   // OPTION B (Auke, 26 Jul): a page the ORIGINAL has and we do not build yet gets an EMPTY page in the right
   // place in the click chain, labelled "Nog niet gebouwd — hier komt …". One such page exists in Z1:
   // Transport page 2/2 ("Verhouding - VrachtWagens" + "Verhouding - Busjes", screenshot chrome_99yncCPgz7).
-  // The catalog drops group `mob_companies2` because the five truck/van sliders behind it are deliberately not
-  // exposed (SliderCatalog.GROUP_ORDER comment: the source's replacement while-loops can hang), so the page
-  // simply is not served. The guard below means the placeholder disappears by itself the day it is.
+  //
+  // MEASURED AGAINST THE LIVE ENGINE, 26 Jul, GET http://localhost:8080/catalog (24 642 bytes, HTTP 200): the
+  // mobility tab serves ONE group, `mob_companies1` "Bedrijven — algemeen", with 2 controls
+  // (company_spread_charging, company_mobility_demand_reduction_pct). `mob_companies2` is not in the payload,
+  // so the five truck/van ratio sliders do not exist to bind — hence this page, not a fake one. The filter in
+  // `pages` below keys on the group ID, so the day the catalog does serve `mob_companies2` the real page takes
+  // this one's place automatically and the placeholder disappears with it. Checked 26 Jul by running that
+  // filter over the live payload twice: as served → 2 pages, page 2 is this placeholder; with a
+  // `mob_companies2` group spliced into the same payload → 2 pages, page 2 is the real group and the
+  // placeholder is gone. (There is no test runner in this frontend yet, so that is a harness over the real
+  // JSON, not a committed unit test — the rendering of the served state below IS verified in the browser.)
   const PLACEHOLDER_PAGES = {
     mobility: [{
       id: 'mob_companies2',
-      label: 'Verhouding — vrachtwagens en busjes',
-      placeholder: 'Nog niet gebouwd — hier komt "Verhouding - VrachtWagens" en "Verhouding - Busjes"',
+      // The label the ENGINE already has for this group (SliderCatalog.GROUP_ORDER declares
+      // `new GroupDef("mob_companies2", "mobility", "Mobiliteit", "Bedrijven — voertuigmix")`), so the header
+      // does not rename itself on the day the group starts arriving. The ORIGINAL's own blocky header on this
+      // page is "BEDRIJVEN", the same word as page 1/2 — but the app already shows the engine's composed label
+      // on page 1 ("Bedrijven — algemeen"), and matching that is what keeps the two pages apart here.
+      label: 'Bedrijven — voertuigmix',
+      placeholder: 'Nog niet gebouwd — hier komen de twee verhoudingsblokken van deze pagina',
+      detail: 'In het origineel staan hier "Verhouding - VrachtWagens" (Elektrisch, Waterstof, Fossiele brandstof) en "Verhouding - Busjes" (Elektrisch, Fossiele brandstof): vijf schuiven van 0 tot 100%. De rekenmachine kent deze pagina wél — de groep mob_companies2 staat in haar lijst — maar geeft hem leeg terug: die vijf schuiven staan met opzet dicht, omdat de vervangingslus in de bron erop kan blijven hangen. Gaan ze open, dan vult deze pagina zichzelf en verdwijnt dit blok.',
     }],
   }
+  // Sub-headings the ORIGINAL draws INSIDE a page, above a run of sliders. They are presentation text in the
+  // AnyLogic model, not catalog data, so they are transcribed here from Auke's own captures and keyed by group
+  // id. A heading names controls that are ALREADY served — it invents no control and no number.
+  const PAGE_SECTION_TITLE = {
+    el_collective: 'Regionaal niveau', // chrome_BSqTJprJKl.png, above the four served controls
+  }
   // A section INSIDE a page that the original has and we do not: the three "Lokaal niveau" add-buttons on the
-  // COLLECTIEF page (screenshot chrome_BSqTJprJKl). Placing custom assets on the map is not ported (it needs
-  // f_createGridConnectionDuringRuntime + GIS polygons), which SliderCatalog states as well.
+  // COLLECTIEF page (screenshot chrome_BSqTJprJKl). The heading is the original's own; the block underneath
+  // says what is missing and what is real.
+  //
+  // MEASURED, same catalog read: the electricity tab DOES serve `el_collective` "Collectief" with all four of
+  // the original's "Regionaal niveau" controls — large_scale_pv_ha (11.8–61.8 ha), large_scale_wind_mw
+  // (9.2–29.2 MW), grid_batteries_mwh (10–30 MWh) and the grid_curtailment checkbox — so those render live and
+  // are NOT placeholders. Only the three yellow add-buttons are missing, and they are not sliders at all:
+  // they drop a single park or battery onto the map, which needs f_createGridConnectionDuringRuntime plus the
+  // GIS polygons. No catalog group can ever fill them, so this one has no auto-replace guard by design.
   const PLACEHOLDER_SECTIONS = {
     el_collective: {
-      title: 'Nog niet gebouwd — hier komt "Lokaal niveau - Individuele assets toevoegen"',
-      detail: 'In het origineel staan hier de knoppen Zonnepark, Windpark en Buurtbatterij.',
+      title: 'Lokaal niveau - Individuele assets toevoegen',
+      placeholder: 'Nog niet gebouwd — hier komt het blok met de knoppen Zonnepark, Windpark en Buurtbatterij',
+      detail: 'Die drie knoppen zetten in het origineel één park of één batterij los op de kaart; dat vraagt een netaansluiting tijdens de run (f_createGridConnectionDuringRuntime) en de GIS-polygonen, en die laag is niet geport. De vier schuiven hierboven zijn wél echt: die komen rechtstreeks uit de rekenmachine.',
     },
   }
 
@@ -112,6 +141,46 @@
   const pageNumber = $derived(pages.length ? Math.min(pageIndex, pages.length - 1) + 1 : 0)
   function nextPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) + 1) % pages.length }
   function previousPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) - 1 + pages.length) % pages.length }
+
+  // --- R5 — the source end of the e-hub card's on-device scenario slots -------------------------------------
+  // The slots themselves live in ../scenarioSlots.svelte.ts (localStorage, this device only) and the UI for
+  // them sits in the e-hub card. This component is the one that can both READ the live slider values and write
+  // them BACK through the app's own path, because it holds `bind:sliderValues` and `oninput`. So it registers
+  // itself as the source; the card never touches slider state, and no component reaches into another's state.
+  //
+  // The catalog knowledge stays here as well: only THIS component knows which ids the engine serves right now
+  // and what range each one has, so it is here that a saved value is accepted, skipped as gone, or skipped as
+  // out of range — counted, never clamped silently. Writing calls `oninput` per slider, which App collects in
+  // its 220 ms debounce, so one load is ONE POST /values and one recompute.
+  const sliderDefs = $derived.by(() => {
+    /** @type {Record<string, any>} */
+    const out = {}
+    for (const tab of catalog.tabs ?? []) for (const g of tab.groups ?? []) for (const s of g.sliders ?? []) out[s.id] = s
+    return out
+  })
+  $effect(() => {
+    registerScenarioSource({
+      read: () => ({ scenario: catalog?.scenario ?? null, values: { ...sliderValues } }),
+      write: (values) => {
+        /** @type {string[]} */ const missing = []
+        /** @type {string[]} */ const outOfRange = []
+        let applied = 0
+        for (const [id, v] of Object.entries(values)) {
+          const def = sliderDefs[id]
+          if (!def) { missing.push(id); continue }
+          if (typeof def.min === 'number' && typeof def.max === 'number' && (v < def.min || v > def.max)) {
+            outOfRange.push(id)
+            continue
+          }
+          sliderValues[id] = v
+          oninput?.(id, v)
+          applied++
+        }
+        return { applied, missing, outOfRange }
+      },
+    })
+    return () => registerScenarioSource(null)
+  })
 
   /** Picking one of the three slider types also LEAVES the hub, when the hub was the chosen type. */
   function pickType(id) {
@@ -285,8 +354,15 @@
 
       <div class="z1-card-body" class:is-busy={busy}>
         {#if page.placeholder}
-          <p class="z1-gap" data-testid="z1-placeholder">{page.placeholder}</p>
+          <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
+            <p>{page.placeholder}</p>
+            {#if page.detail}<p class="z1-gap-detail">{page.detail}</p>{/if}
+          </div>
         {:else}
+          <!-- The original's own sub-heading above the served controls, when this page has one. -->
+          {#if PAGE_SECTION_TITLE[page.id]}
+            <p class="z1-section" data-testid="z1-section">{PAGE_SECTION_TITLE[page.id]}</p>
+          {/if}
           {#each page.sliders ?? [] as def (def.id)}
             <div class="z1-ctl">
               <div class="z1-ctl-main">
@@ -303,8 +379,11 @@
           {/each}
 
           {#if PLACEHOLDER_SECTIONS[page.id]}
-            <div class="z1-gap" data-testid="z1-placeholder">
-              <p>{PLACEHOLDER_SECTIONS[page.id].title}</p>
+            <!-- Heading in the ORIGINAL's words, then the honest block: the reader sees the same two-section
+                 page the original has, and reads inside the block which half is real. -->
+            <p class="z1-section" data-testid="z1-section">{PLACEHOLDER_SECTIONS[page.id].title}</p>
+            <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
+              <p>{PLACEHOLDER_SECTIONS[page.id].placeholder}</p>
               <p class="z1-gap-detail">{PLACEHOLDER_SECTIONS[page.id].detail}</p>
             </div>
           {/if}
@@ -427,6 +506,15 @@
   .z1-ctl { display: flex; align-items: flex-start; gap: var(--lux-space-1_5); }
   .z1-ctl-main { flex: 1; min-width: 0; }
   .z1-ctl-info { flex: none; padding-top: 2px; }
+
+  /* The original's sub-heading inside a page ("Regionaal niveau", "Lokaal niveau - Individuele assets
+     toevoegen"). The card body is a 24 px-gap flex column, so the heading is pulled 12 px down to sit with
+     the block it names instead of floating between two of them. */
+  .z1-section {
+    margin-bottom: calc(-1 * var(--lux-space-3));
+    font: 700 var(--lux-text-sm)/1.3 var(--lux-font-body);
+    color: var(--lux-text);
+  }
 
   /* Option B: a screen the original has and we do not yet, named, in the right place in the click chain. */
   .z1-gap {

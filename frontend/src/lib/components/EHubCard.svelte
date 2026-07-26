@@ -35,7 +35,10 @@
   import { t, tf } from '../i18n/labels'
   import { EHUB_CONTROLS, ehubCoverage, ehubState } from '../ehub.svelte'
   import { fmt1 } from '../format.js'
-  import NotBuiltYet from './NotBuiltYet.svelte'
+  import {
+    SCENARIO_SLOT_NAME_MAX, deleteSlot, loadSlot, refreshSlots, saveSlot, slotExists, slotSize, slotState,
+    slotWhen,
+  } from '../scenarioSlots.svelte'
 
   let { onstart, onaddnfato, onremoveall, onfinalize, onreconfigure, onexit,
     onviewpair, ondismisserror, onviewpipes, pipesOn = false }: {
@@ -70,7 +73,203 @@
   /** While the selection runs, the REFUSAL belongs next to the button that refused — and that button is on
       the banner over the map, not here. One error, one place. */
   const selecting = $derived(ehubState.phase === 'SELECTING')
+
+  // ── R5 — SAVE AND LOAD A SCENARIO, on THIS device ────────────────────────────────────────────────────────
+  // Until tonight "Scenario laden" was honestly dead: the button stood in its right place and said, in the
+  // registry note, that the original's store (AnyLogic user files, `f_saveScenario` /
+  // `f_initializeUserSavedScenarios` / `f_loadScenario`) is not ported. That note stays exactly as it was —
+  // both in the blocked roll-up at the foot of this card and in the panel below — because it is still true.
+  //
+  // What is NEW is a smaller thing that does work: the sliders and the selected scenario's name, written into
+  // THIS BROWSER on THIS DEVICE under a name the user types (../scenarioSlots.svelte.ts, localStorage). No
+  // engine call, no server, no pretence that the original's saved-model store came back. Every screen that
+  // offers it says so in words, and the panel names what a slot does NOT contain.
+  //
+  // The SHAPE is the original's own inline panel `gr_saveAndLoadScenarios` (REMAKE_SPEC §3.1/3.2): two tab
+  // buttons "Bewaar een scenario" / "Laad een scenario in", each opening one sub-panel and collapsing again
+  // when its own tab is clicked a second time; the save side is an edit box plus an icon button
+  // (`eb_scenarioName` + `image_saveScenario`, instruction text verbatim); the load side is a picker plus an
+  // icon button (`combobox_selectScenario` + `image_loadScenario`, default item "Geen Saves Beschikbaar",
+  // instruction text verbatim). Deliberate deviations, both stated on screen: a slot can be DELETED (the
+  // original has no delete, and on-device slots need housekeeping somewhere), and with an empty list the load
+  // button is disabled with the original's own sentence next to it instead of raising the original's error
+  // screen — no dead click.
+  //
+  // Placement follows the original: inline on the ACTIVE dashboard (where `gr_saveAndLoadScenarios` sits), and
+  // behind the pre-hub "Scenario laden" button on the landing panel (where `gr_scenarioLoadingButton` sits).
+  // One snippet renders both, so the two can never drift apart.
+  //
+  // Hardcoded Dutch, on purpose and for one night only: the locale tables are owned by the open translation
+  // PRs (#42 / #50 / #53), so these strings go into the i18n batch afterwards — the same call NotBuiltYet.svelte
+  // makes. Nothing here carries meaning by colour alone (Auke is colourblind): the open tab is bold AND
+  // underlined AND marked aria-expanded, and every outcome is a sentence.
+  let slotsOpen = $state(false)              // the landing panel's disclosure ("Scenario laden")
+  let slotTab = $state<'none' | 'save' | 'load'>('none') // the original opens with both sub-panels collapsed
+  let nameField = $state('')
+  let pickedName = $state('')
+  let saidGood = $state('')                  // last outcome sentence, measured off what actually happened
+  let confirmDelete = $state('')             // the slot name awaiting a second click, so nothing is lost by one
+
+  /** The selected slot: what the picker shows, falling back to the newest. */
+  const pickedSlot = $derived(slotState.slots.find((s) => s.name === pickedName) ?? slotState.slots[0])
+  const slotCount = $derived(slotState.slots.length)
+  const willOverwrite = $derived(slotExists(nameField))
+
+  function openTab(tab: 'save' | 'load') {
+    slotTab = slotTab === tab ? 'none' : tab
+    saidGood = ''
+    slotState.error = ''
+    confirmDelete = ''
+    if (slotTab !== 'none') refreshSlots() // another browser tab may have written since we last looked
+  }
+
+  /** "1 schuif" / "16 schuiven" — the count is measured, and the word agrees with it. */
+  const schuiven = (n: number) => `${n} ${n === 1 ? 'schuif' : 'schuiven'}`
+
+  function doSave() {
+    const slot = saveSlot(nameField)
+    saidGood = slot ? `Bewaard als "${slot.name}" — ${schuiven(slotSize(slot))}, ${slotWhen(slot)}.` : ''
+    if (slot) pickedName = slot.name
+  }
+
+  function doLoad() {
+    const target = pickedSlot
+    if (!target) return
+    const report = loadSlot(target.name)
+    if (!report) { saidGood = ''; return }
+    const total = report.applied + report.missing.length + report.outOfRange.length
+    const parts = [`${report.applied} van de ${schuiven(total)} gezet`]
+    // Named, not just counted: a skipped slider that stays nameless is a number nobody can check.
+    if (report.missing.length > 0) {
+      parts.push(`${report.missing.length} overgeslagen — niet meer aangeboden door de rekenmachine (${report.missing.join(', ')})`)
+    }
+    if (report.outOfRange.length > 0) {
+      parts.push(`${report.outOfRange.length} overgeslagen — de bewaarde waarde valt buiten het bereik van nu (${report.outOfRange.join(', ')})`)
+    }
+    // Only claim a recompute when something was actually posted; with nothing applied, nothing was sent.
+    const tail = report.applied > 0
+      ? ' De rekenmachine rekent het jaar opnieuw. Het scenariovakje hierboven volgt de rekenmachine, niet het slot.'
+      : ' Er is niets naar de rekenmachine gestuurd, dus er is ook niets herrekend.'
+    saidGood = `Geladen uit "${target.name}": ${parts.join(' · ')}.${tail}`
+  }
+
+  function doDelete() {
+    const target = pickedSlot
+    if (!target) return
+    if (confirmDelete !== target.name) { confirmDelete = target.name; return }
+    deleteSlot(target.name)
+    confirmDelete = ''
+    pickedName = ''
+    saidGood = `"${target.name}" staat niet meer op dit apparaat.`
+  }
 </script>
+
+<!-- R5 — the on-device scenario slots, in the ORIGINAL's own two-tab shape (`gr_saveAndLoadScenarios`).
+     Rendered twice from this one snippet: inline on the ACTIVE dashboard, and behind the landing panel's
+     "Scenario laden" button. `where` only keeps the two copies' input ids apart. -->
+{#snippet slotsPanel(where: string)}
+  <div class="eh__slots" data-testid="ehub-slots" data-where={where}
+       data-slots={slotCount} data-slot-tab={slotTab}>
+    <!-- The original's two tab rects. Clicking the open one closes it again, as `button_saveScenario`'s
+         OnClick does there. Open state = bold + underline + aria-expanded, never hue alone. -->
+    <div class="eh__slot-tabs">
+      <button type="button" class="eh__slot-tab" data-testid="ehub-slot-tab-save"
+              aria-expanded={slotTab === 'save'} onclick={() => openTab('save')}>Bewaar een scenario</button>
+      <button type="button" class="eh__slot-tab" data-testid="ehub-slot-tab-load"
+              aria-expanded={slotTab === 'load'} onclick={() => openTab('load')}>Laad een scenario in</button>
+    </div>
+
+    {#if slotTab === 'save'}
+      <!-- gr_saveScenario: eb_scenarioName + image_saveScenario. Instruction text verbatim. -->
+      <div class="eh__slot-body">
+        <label class="eh__hint" for={`ehub-slot-name-${where}`}>Geef je scenario een naam en klik rechts op het icoontje</label>
+        <div class="eh__field">
+          <input id={`ehub-slot-name-${where}`} class="eh__input" type="text" data-testid="ehub-slot-name"
+                 maxlength={SCENARIO_SLOT_NAME_MAX} placeholder="bijvoorbeeld: veel wind, weinig zon"
+                 bind:value={nameField} />
+          <button type="button" class="eh__icon-btn" data-testid="ehub-slot-save"
+                  disabled={!slotState.connected} onclick={doSave}>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 4h11l3 3v13H5z"/><path d="M9 4v5h6V4"/><path d="M9 20v-5h6v5"/>
+            </svg>
+            {willOverwrite ? 'Overschrijf' : 'Bewaar'}
+          </button>
+        </div>
+        {#if willOverwrite}
+          <p class="eh__hint" data-testid="ehub-slot-overwrite">
+            Er staat al een scenario met deze naam op dit apparaat; bewaren zet dat over.
+          </p>
+        {/if}
+      </div>
+    {/if}
+
+    {#if slotTab === 'load'}
+      <!-- gr_scenarioLoad: combobox_selectScenario + image_loadScenario. Both the instruction and the
+           empty-list item are the original's own words. -->
+      <div class="eh__slot-body">
+        <label class="eh__hint" for={`ehub-slot-pick-${where}`}>Selecteer een scenario in de keuzelijst en klik op het icoontje</label>
+        <div class="eh__field">
+          <select id={`ehub-slot-pick-${where}`} class="eh__select" data-testid="ehub-slot-pick"
+                  disabled={slotCount === 0} value={pickedSlot?.name ?? ''}
+                  onchange={(e) => { pickedName = e.currentTarget.value; confirmDelete = '' }}>
+            {#if slotCount === 0}
+              <option value="">Geen Saves Beschikbaar</option>
+            {:else}
+              {#each slotState.slots as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
+            {/if}
+          </select>
+          <button type="button" class="eh__icon-btn" data-testid="ehub-slot-load"
+                  disabled={slotCount === 0 || !slotState.connected} onclick={doLoad}>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 4v11M7 11l5 5 5-5"/><path d="M5 17.5V20h14v-2.5"/>
+            </svg>
+            Laad
+          </button>
+        </div>
+        {#if pickedSlot}
+          <p class="eh__slot-meta" data-testid="ehub-slot-meta">
+            {slotWhen(pickedSlot)} · {schuiven(slotSize(pickedSlot))} · bewaard toen het scenario
+            "{pickedSlot.scenario ?? 'onbekend'}" aanstond
+          </p>
+          <button type="button" class="eh__btn eh__btn--danger eh__btn--wide" data-testid="ehub-slot-delete"
+                  onclick={doDelete}>
+            {confirmDelete === pickedSlot.name ? 'Zeker? Klik nog één keer om te verwijderen' : 'Verwijder van dit apparaat'}
+          </button>
+        {:else}
+          <p class="eh__hint" data-testid="ehub-slot-empty">Er zijn nog geen scenario's opgeslagen.</p>
+        {/if}
+      </div>
+    {/if}
+
+    {#if saidGood}
+      <p class="eh__said" data-testid="ehub-slot-said"><b>Gelukt:</b> {saidGood}</p>
+    {/if}
+    {#if slotState.error}
+      <p class="eh__said eh__said--bad" role="alert" data-testid="ehub-slot-error">
+        <b>Niet gelukt:</b> {slotState.error}
+      </p>
+    {/if}
+    {#if !slotState.connected}
+      <p class="eh__note" data-testid="ehub-slots-disconnected">
+        De schuiven staan nog niet op het scherm, dus er is nu niets om te bewaren of in te laden.
+      </p>
+    {/if}
+
+    <p class="eh__note" data-testid="ehub-slots-honesty">
+      Deze scenario's staan alleen in deze browser, op dit apparaat: ze gaan niet naar de rekenmachine, ze
+      staan niet op een andere computer en ze zijn weg als je de browsergegevens wist. Een scenario bewaart de
+      schuiven en de naam van het scenario dat aanstond — niet de leden van de hub, niet de contracten en niet
+      de stand van de simulatie.
+    </p>
+    <p class="eh__note" data-testid="ehub-slots-original">
+      In het origineel loopt dit via AnyLogic-gebruikersbestanden (f_saveScenario /
+      f_initializeUserSavedScenarios) en haalt "laden" een heel bewaard model terug; die laag is niet geport.
+      Wat hier staat is dus iets kleiners: het zet alleen de schuiven terug.
+    </p>
+  </div>
+{/snippet}
 
 <div class="eh" data-testid="ehub-card"
      data-phase={ehubState.phase} data-tab={ehubState.tab}
@@ -104,12 +303,12 @@
               onclick={() => onexit?.()}>{t('ehub.dashboard.exit')}</button>
     </div>
 
-    <!-- gr_saveAndLoadScenarios (§3.2 row 3): the original's dashboard has a two-tab save/load panel right
-         here. Nothing behind it is ported (AnyLogic user files), so this is Auke's option B: the empty block
-         in the right place in the click chain, with the reason underneath. -->
+    <!-- gr_saveAndLoadScenarios (§3.2 row 3): the original's dashboard has its two-tab save/load panel right
+         here, inline — so that is where this one sits too. It was an empty option-B block until tonight; now
+         the two tabs work, on this device, and the panel itself says what the original did instead and what a
+         slot does not contain. -->
     <p class="eh__sub">{t('ehub.dashboard.saveLoad')}</p>
-    <NotBuiltYet name="het opslaan en laden van scenario's" block />
-    <p class="eh__note" data-testid="ehub-saveload-note">{t('ehub.dashboard.saveLoad.note')}</p>
+    {@render slotsPanel('dash')}
 
     <p class="eh__sub">{t('ehub.dashboard.members')}</p>
     <ul class="eh__chips" data-testid="ehub-members">
@@ -134,20 +333,36 @@
       </span>
     </button>
 
-    <!-- 2 — gr_scenarioLoadingButton (grey + download.png). Blocked-honest: no scenario store is ported. -->
+    <!-- 2 — gr_scenarioLoadingButton (grey + download.png). It opens the panel here, exactly as
+         `f_loadScenarioButtonAction()` toggles `gr_scenarioLoad` open there. Its own words stay; the count
+         behind them is this device's, so the closed button already tells the truth about what is there. -->
     <button type="button" class="eh__big eh__big--grey" data-testid="ehub-load-scenario"
-            data-control-id={loadScenario.id} disabled={!loadScenario.served}>
+            data-control-id={loadScenario.id} aria-expanded={slotsOpen} aria-controls="ehub-slots-idle"
+            onclick={() => { slotsOpen = !slotsOpen; if (slotsOpen) refreshSlots() }}>
       <span class="eh__big-sign" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5"/><path d="M5 17.5V20h14v-2.5"/></svg>
       </span>
       <span class="eh__big-text">
         <b>{t(loadScenario.labelKey)}</b>
-        <small>{t(loadScenario.subLabelKey!)}</small>
+        <small>{t(loadScenario.subLabelKey!)} — {slotCount === 0
+          ? 'nog niets op dit apparaat'
+          : `${slotCount} op dit apparaat`}</small>
+      </span>
+      <span class="eh__big-caret" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d={slotsOpen ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}/>
+        </svg>
       </span>
     </button>
-    {#if !loadScenario.served}
+    <!-- Closed and nothing saved: the served note stands where it always stood, word for word — the state its
+         first sentence is about. Open, or once a slot exists, the panel carries the explanation instead. -->
+    {#if !slotsOpen && slotCount === 0}
       <p class="eh__note" data-testid="ehub-blocked-note">{t(loadScenario.noteKey!)}</p>
+    {/if}
+    {#if slotsOpen}
+      <div id="ehub-slots-idle">{@render slotsPanel('idle')}</div>
     {/if}
 
     <!-- While the selection runs the card keeps standing (the original dims it), and it says in one line
@@ -265,6 +480,13 @@
       {#each EHUB_CONTROLS.filter((c) => !c.served) as c (c.id)}
         <p class="eh__blocked-row" data-control-id={c.id}>
           <b>{t(c.labelKey)}</b> — <span>{t(c.noteKey!)}</span>
+          <!-- This one row would otherwise read as a contradiction: the button above it now does something.
+               It is still listed, because the ORIGINAL's control — restoring a whole saved model from AnyLogic
+               user files — is still not ported. So the row says what the button does do instead. -->
+          {#if c.id === 'gr_scenarioLoadingButton'}
+            <span class="eh__blocked-extra" data-testid="ehub-blocked-extra">Wat de knop hier nu wél doet: de
+              schuiven bewaren en terugzetten in deze browser, op dit apparaat.</span>
+          {/if}
         </p>
       {/each}
     </details>
@@ -326,6 +548,59 @@
   .eh__big-text { display: flex; flex-direction: column; gap: var(--lux-space-1); min-width: 0; }
   .eh__big-text b { font-size: var(--lux-text-sm); font-weight: 700; }
   .eh__big-text small { font-size: var(--lux-text-xs); color: var(--lux-text-faint); line-height: 1.3; }
+
+  .eh__big-caret { flex: none; margin-left: auto; color: var(--lux-text-muted); display: grid; place-items: center; }
+
+  /* R5 — the on-device scenario slots, in the shape of the original's inline gr_saveAndLoadScenarios. */
+  .eh__slots {
+    display: flex; flex-direction: column; gap: var(--lux-space-1_5);
+    margin-top: var(--lux-space-1);
+    padding: var(--lux-space-2);
+    border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
+    background: var(--lux-surface);
+  }
+  .eh__slot-tabs { display: flex; gap: var(--lux-space-1); }
+  /* The original marks the open tab with teal text plus the underline `line_scenarioSaveLoadSelection`. Here
+     the underline is 2 px and the weight jumps to 800, so the open tab reads in greyscale as well. */
+  .eh__slot-tab {
+    flex: 1; padding: var(--lux-space-1_5) var(--lux-space-2);
+    border: 1px solid var(--lux-border); border-bottom: 2px solid transparent;
+    border-radius: var(--lux-radius-sm) var(--lux-radius-sm) 0 0;
+    background: transparent; color: var(--lux-text-muted);
+    font-size: var(--lux-text-xs); font-weight: 600; cursor: pointer;
+  }
+  .eh__slot-tab:hover { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
+  .eh__slot-tab[aria-expanded='true'] {
+    border-bottom-color: var(--lux-accent-fill); background: var(--lux-accent-subtle);
+    color: var(--lux-accent-strong); font-weight: 800;
+  }
+  .eh__slot-body { display: flex; flex-direction: column; gap: var(--lux-space-1_5); }
+  .eh__field { display: flex; gap: var(--lux-space-1); align-items: stretch; }
+  .eh__input, .eh__select {
+    flex: 1; min-width: 0; padding: var(--lux-space-1) var(--lux-space-1_5);
+    border: 1px solid var(--lux-border-strong); border-radius: var(--lux-radius-sm);
+    background: var(--lux-surface); color: var(--lux-text); font-size: var(--lux-text-xs);
+  }
+  .eh__input:focus-visible, .eh__select:focus-visible { outline: 2px solid var(--lux-accent-fill); outline-offset: 1px; }
+  .eh__select:disabled { opacity: 0.55; }
+  /* The original's save/load icon buttons — icon AND word, so the action never rests on a glyph alone. */
+  .eh__icon-btn {
+    display: inline-flex; align-items: center; gap: var(--lux-space-1); flex: none;
+    padding: var(--lux-space-1) var(--lux-space-2);
+    border: 1px solid var(--lux-accent-fill); border-radius: var(--lux-radius-sm);
+    background: var(--lux-accent-fill); color: var(--lux-on-accent);
+    font-size: var(--lux-text-xs); font-weight: 800; cursor: pointer;
+  }
+  .eh__icon-btn:hover:not(:disabled) { background: var(--lux-accent-fill-hover); border-color: var(--lux-accent-fill-hover); }
+  .eh__icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .eh__slot-meta { font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text-muted); }
+  /* An outcome sentence. The cue is the word ("Gelukt:" / "Niet gelukt:") plus the bar's thickness — the hue
+     is decoration only, so the pair still reads apart in greyscale. */
+  .eh__said {
+    padding-left: var(--lux-space-1_5); border-left: 3px solid var(--lux-accent-fill);
+    font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text-muted);
+  }
+  .eh__said--bad { border-left-color: var(--lux-danger-fg); border-left-style: double; border-left-width: 4px; }
 
   .eh__row { display: flex; gap: var(--lux-space-1); }
   .eh__btn {
@@ -419,4 +694,5 @@
   }
   .eh__blocked > summary { cursor: pointer; font-weight: 700; color: var(--lux-text-muted); }
   .eh__blocked-row { margin-top: var(--lux-space-1); line-height: 1.35; }
+  .eh__blocked-extra { display: block; margin-top: 2px; color: var(--lux-text-muted); font-weight: 600; }
 </style>
