@@ -6,7 +6,13 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
-
+- [ ] **A-41 · The Energie menu has 9 buttons where the original has 4 — do we keep them?**
+	Under *Energie* the AnyLogic app shows four buttons; ours shows nine. Two of the extra five are charts AnyLogic knows and its demo project simply had switched off; three are ones we gave a button they never had. Full account, with what each one costs to undo: [[Analysis - where the results menu deviates from AnyLogic]].
+	**Which menu do you want?**
+	- **A** — leave it as it is: nine buttons, everything the engine can draw is reachable. *(no work; the menu stops matching the original)*
+	- **B** — keep the two AnyLogic already knows (Opslag, GTO), drop the three we invented (Balans, Apparaten, Gelijktijdigheid). *(~15 min; loses the per-device breakdown and the year balance chart — nothing else shows them)* **← recommended**
+	- **C** — back to exactly the original four. *(~15 min; five working charts become unreachable)*
+	**Answer nothing and nothing changes** — the menu stays as it is today, and this card waits.
 
 ## Do
 

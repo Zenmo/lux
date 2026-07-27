@@ -2,6 +2,14 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-27 — Why the Energie menu has 9 buttons where AnyLogic has 4 (analysis, no code touched)
+
+- **Asked**: Auke pasted the AnyLogic *Energie → Profielen* control block next to ours and asked where the extra items come from. Answer written up as [[Analysis - where the results menu deviates from AnyLogic]].
+- **Counted**: AnyLogic demo Energie list = **4** buttons; ours = **9** (6 slots + 3 in the overflow row). Of the 5 extra: **2** (Opslag, GTO) are legal AnyLogic Energie chart types the demo project left commented out; **3** (Balans, Apparaten, Gelijktijdigheid) have no button in the original — one lost it in the rebuild (`ChartBalans`, its line commented out when Totalen was repointed to `ChartBars`), one is part of the Profielen chart (`f_addElectricityFlows_Year`), one never had one (`ChartGelijktijdigheid`, in no mode list).
+- **"nog niet gebouwd" is ours**, not AnyLogic's — Auke's own option **B** of 26 Jul. Under Profielen it marks *Live simulatie* (no stepping clock here) and *Alle energiedragers* (measured: only electricity has a time series in the payload).
+- **Found while measuring**: **Balans → Jaar** and **Profielen → Netto balans** call the same builder (`yearBalanceOption`, `ResultsPanel.svelte:728` / `:783`) — a real duplication; and three things the original has that we don't (Export on Profielen, the Profielen consumption heatmap, and a year-long picture behind *Jaar overzicht* — we show two week slices there).
+- **Nothing changed in the app.** Analysis only; the choice is card **A-41** on [[Auke's board]].
+
 ## 2026-07-27 — STAP 1 VAN DE UI IS OPGELEVERD (`4dc00ed`, referee GREEN twice)
 
 - **Shipped as one commit with Auke's words**: 21 files (7 new) — the teal band with the **active tab merging into the grey below it** (his live mid-run correction applied, the backwards in-flight version undone; contrast AAA active / AA inactive, measured in-page), the original bolt/€/leaf tab icons, six sub-tabs on one row (Profielen · Totalen · Net · Stromen · Opslag · Balans, sanctioned rename with best-guess English on the proof backup `5c25e21`), all captions gone, right titles teal at left-title size, icon-only theme button, LUX 120×56 + Zenmo 107×56 logos on the measured half-gap rule, the legend as a top-bar button next to Lagen, KEY as a true toggle, NL/EN as one theme-style button, sun **off by default** behind its own toggle with the stripped play/clock in the top bar.
