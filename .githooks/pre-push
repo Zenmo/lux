@@ -1,0 +1,33 @@
+#!/bin/sh
+# Refuse any push whose target is `main`.
+#
+# WHY.  Since 27 Jul nothing reaches `main` by pushing: work goes to a branch, and that branch
+# reaches `main` through a pull request a second person approves.  GitHub cannot enforce that on
+# this repository — asking for the branch-protection settings answers "Upgrade to GitHub Pro or
+# make this repository public" — so the rule rests on attention, and attention is exactly what
+# failed on 27 Jul: a timer pushed `main` forward four times while Erik reset it back.
+#
+# WHAT IT IS NOT.  A guard rail, not a lock.  `git push --no-verify` walks straight past it, and it
+# only protects a clone whose core.hooksPath points at this folder.  It stops the accident, not a
+# decision.  When main legitimately has to move by hand, --no-verify is the deliberate way to say so.
+#
+# COST: one shell loop over the refs being pushed, no git commands, no network.
+
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+	case "$remote_ref" in
+		refs/heads/main)
+			echo "pre-push: refusing to push to main." >&2
+			echo "" >&2
+			echo "  Nothing lands on main by pushing — it goes through a pull request that a second" >&2
+			echo "  person approves.  Push your working branch instead:" >&2
+			echo "" >&2
+			echo "      git push -u origin $(git rev-parse --abbrev-ref HEAD)" >&2
+			echo "" >&2
+			echo "  and open the pull request from there.  See lux-vault/How to Git.md." >&2
+			echo "  If main really must move by hand, say so on purpose: git push --no-verify" >&2
+			exit 1
+			;;
+	esac
+done
+
+exit 0
