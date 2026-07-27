@@ -50,15 +50,6 @@ kanban-plugin: board
 	Delete it!
 	- **B** — keep it, and write a header on it saying it is a superseded rough estimate. *(10 min; the toolbox keeps a file nobody will run)*
 	**Answer nothing and nothing changes** — the file stays where it is and this card waits.
-- [ ] **A-44 · In 3D+ the buildings stay one colour when you switch a data layer on — do you want them to colour there too?**
-	In 2D and 3D each building takes its own colour from the layer you picked; in 3D+ they all stay teal. Not a limit of the national 3D building service — it hands out buildings one at a time, by number, and that is how we download them. **Our own build step then pours all 654 into one anonymous lump and throws the numbers away.** Measured, with what each way out costs: [[Proposal - colouring the buildings in 3D+]].
-	**Do you want the colours in 3D+, and how exact?**
-	- **A** — do it in the app, working out which triangle is which building from the outlines we already ship. *(~2–4 h machine time, nothing to re-download; every building gets its right colour, but where two houses touch the colour seam on the facade can sit a hand's width onto the neighbour)*
-	- **B** — write the building numbers back into the small companion file the build step already makes, then colour. *(~2–4 h; exact, no guessing anywhere; costs one re-run of the roof builder — it re-asks the service for each building — and replaces our two roof files)* **← recommended**
-	- **C** — leave it: 3D+ keeps one colour and you read a layer in 2D or 3D. *(no work)*
-	**Answer nothing and nothing changes** — 3D+ stays one colour and this card waits.
-	*Worth knowing either way*: in 3D and 3D+ the colour is the **only** difference between the classes — the hatch patterns and line thicknesses that tell them apart exist only in 2D. This card does not change that; say the word and the hatch can go onto the roofs as a separate job.
-
 
 ## Do
 
@@ -84,6 +75,10 @@ kanban-plugin: board
 
 ## Done
 
+- [x] **A-44 · CLOSED 27 Jul — you said "the discarding of the ID is the step that is wrong and should just be removed", and that is exactly what was done: the buildings colour in 3D+.** Switch on a data layer and every roof takes its own building's colour, the same colour the flat map gives that same building. **Measured in the running app, both areas, no errors in the browser: Woonwijk 384 of 384 roofs exactly right, Bedrijventerrein 141 of 141, none wrong.**
+	**Your fallback is in too**, and it turned out to be needed in a different form than expected: the buildings the national service has no 3D shape for are **exactly** the ones it has no height for either (4 of 658 in the Woonwijk, 12 of 162 on the Bedrijventerrein — all new-build, permit granted or construction started, because the service reconstructs from a laser scan that does not exist yet). So a "block at its own height" can never apply to them; they now show as their flat outline instead of disappearing, and nothing is given an invented height.
+	**Nothing was thrown away to get this**: the 3D model files are the same size with the same triangles; only the list of which building owns which stretch was added back. Drawing costs the same as before — the whole neighbourhood is still one pass.
+	**One honest limit**: no human has looked at it. Screenshots of this map freeze in the machine's browser, so every number above is read out of the running app rather than seen. Worth a glance in the app on **`http://localhost:5175`** — switch to 3D+ and turn on a layer. The full account: [[Proposal - colouring the buildings in 3D+]].
 - [x] **A-16 · CLOSED 27 Jul — your waiver is executed: the interface is English end to end.** You said *"fill in english for anything Dutch, even if you are unsure"*, and that is done: 818 more texts moved into the word list (261 → 1079 rows), best-guess English on every one. Walking the running app with the switch on **EN**, exactly **one** Dutch frontend text is left — the language switch's own tooltip, which is bilingual on purpose — plus **five** names the *engine* sends (Buurtbatterij, Bedrijven, Bedrijven met PV op dak, Besparing elektriciteitsverbruik, Curtailment opwek), which need a backend change, not a frontend one.
 	The file you asked for: [[Translations - all NL-EN pairs (best guess)]] — all 1079 rows with key, Dutch, English and the screen each belongs to. **To fix a word: type a better English in that note and tell any session "ingest the term sheet".** Nothing else waits on you.
 - [x] **A-35 · CLOSED 27 Jul — your corner is now the house shape: every box has round corners except the top-right one, which is truly square.** You picked **B** in chat: *"make all rectangles have round corners except of the top right corner that would be truly rectangular."* It is on `main` and you can see it on **`http://localhost:5175`** — no separate try-out port any more, this is simply how the app looks now.

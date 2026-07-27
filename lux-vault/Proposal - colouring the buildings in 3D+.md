@@ -1,6 +1,29 @@
-# Proposal — colouring the buildings in 3D+
+# Colouring the buildings in 3D+
 
-*A proposal, not work done. Nothing in the app changed; the choice is card **A-44** on [[Auke's board]].*
+**Built and measured, 27 Jul.** Route B was chosen and carried out: the buildings colour in 3D+ exactly as they do in 2D and 3D. The proposal that led to it is kept below, because it is the record of why the other two routes were not taken.
+
+## What is true now
+
+Switch on a data layer and every roof in 3D+ takes its building's own colour. Measured in the running app, both areas, no errors in the browser:
+
+| area · layer | buildings with a 3D roof | given a class by the layer | carrying **exactly** the colour the 2D map gives that same building |
+| --- | --- | --- | --- |
+| Woonwijk · energy label | 654 | 384 | **384** (0 different, 7 distinct colours) |
+| Bedrijventerrein · grid load | 150 | 141 | **141** (0 different) |
+
+Buildings the roof file has no shape for keep a shape instead of vanishing: a block at their stored height, or — when even the height is unknown — their flat outline. Measured: in both areas the buildings without a roof are **exactly** the ones without a height (4 of 658 and 12 of 162; all of them new-build, permit granted or construction started, because the national service reconstructs from a laser scan that does not exist yet). So all 16 show as a flat outline today, and none is given an invented height.
+
+**How the building numbers came back.** The build step that makes the roof files downloads the buildings one by one, by BAG number, and used to throw those numbers away when writing. That step is removed: the small companion file next to each 3D model now lists, in write order, which building owns how many triangles. The 3D model itself did not change — same size, same 49 005 and 11 978 triangles. Checked before anything was wired up, by comparing each labelled stretch's own highest point with that building's stored height: median difference **0.03 m** (Woonwijk) and **0.17 m** (Bedrijventerrein), against **0.25 m** and **1.18 m** when the labels are deliberately shifted by one — so the labelling is real, not merely plausible.
+
+**Cost of drawing it**: unchanged. The colour rides along as an extra number per corner point on the one mesh that was already there, so the whole neighbourhood is still one draw pass; recolouring rewrites a list of numbers and asks for a single frame.
+
+**Not looked at by human eyes.** Screenshots of this map freeze in the machine's browser, so everything above is read out of the running app rather than seen. Worth a glance in [the app](http://localhost:5175) — switch to 3D+ and turn on a layer.
+
+**Still true, and unchanged by this**: in 3D and 3D+ the colour is the only difference between the classes; the hatch patterns and outline thicknesses live only in 2D.
+
+---
+
+*Below: the proposal as it stood before the work, kept for the reasoning. The choice was card **A-44** on [[Auke's board]].*
 
 ## What is true now
 

@@ -2,6 +2,17 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-27 — 3D+ colours per building (`bfb6a34`, builder `5e5c7a7` in `lux-refactor`)
+
+**Headline**: 3D+ was the one view where a data layer did nothing — one flat teal for the whole neighbourhood. It now colours per building, and the colour is provably the same one the flat map gives that same building.
+
+- **The cause was ours, not the data source's.** The build step fetches the 3DBAG solids **one by one, by BAG number** (654 requests for the Woonwijk), holds each building's triangles as its own batch — it even levels each building's floor separately — and then poured all batches into one list and dropped the numbers. Removing that discard is the whole data fix: the companion file next to each model now carries `runs = [[pandnummer, triangle count], ...]` in write order. The GLB is unchanged in size and content (654 / 49 005 triangles Woonwijk, 150 / 11 978 Bedrijventerrein); ids are sorted, so a rebuild from the same source is reproducible.
+- **The labelling was checked before it was trusted**, against an attribute rather than geometry: each labelled stretch's own highest point vs that building's stored height — median difference **0.03 m** (Woonwijk) and **0.17 m** (Bedrijventerrein), against **0.25 m** and **1.18 m** with the labels deliberately shifted by one.
+- **Two routes measured and rejected on the way.** Splitting the heap by connected geometry: 654 buildings collapse into **162** blobs, 106 of them covering more than one building (terraced houses share their party walls). Matching triangles to our own 2D outlines: 100 % assignable in 87 ms, but the two data sets sit **1.07 m** (Woonwijk) to **2.16 m** (Bedrijventerrein) apart, worst case 8.8 m, which puts **26.4 %** of triangles — walls and eaves — on a judgement call. Both written up in [[Proposal - colouring the buildings in 3D+]].
+- **In the app**: the colour is a vertex attribute on the one existing mesh, so it stays **one draw call**; recolouring rewrites a Float32Array and asks for exactly one frame — the same no-repaint-loop discipline as the sun. **Measured live, 0 console errors on a fresh tab**: Woonwijk / energy label **384 of 384** roofs exactly matching the 2D colour (7 distinct colours), Bedrijventerrein / grid load **141 of 141**, 0 different in either.
+- **Fallback for buildings without a 3D roof** (Auke's ask): 4 of 658 and 12 of 162 — and measured, those are **exactly** the buildings without a stored height (new-build, permit granted, construction started). So the block-at-its-own-height case cannot occur today; they render as their flat outline instead of vanishing, with no invented height, and `houses-ext` excludes exactly those ids so no two layers contend for the same depth. All 12 resp. 4 confirmed on screen.
+- **Green on the committed tree**: svelte-check 183 files, 0 errors, 0 warnings; build 2.65 s. **Not seen by human eyes** — WebGL screenshots freeze in this harness, so every number is read out of the running app.
+
 ## 2026-07-27 — The flicker: the map's background was being rebuilt 11 times a second (`bebfc2f`)
 
 **Auke reported that switching the sun on and pressing play makes the whole screen flicker, that it is sometimes suddenly fine, and that clicking *foto* makes it wrong again. All three parts of that description turned out to be one fault, and it is repaired.**
