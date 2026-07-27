@@ -1,143 +1,111 @@
-# Analysis — where the results menu deviates from AnyLogic
+# Where the results menu differs from the AnyLogic app
 
-*Written 27 Jul 2026, after Auke asked why the top-right menu of the Svelte app does not read like the AnyLogic one. Measured on working-tree `frontend/src/lib/results.ts` + `ResultsPanel.svelte` at commit `c946161`; the AnyLogic side is read from the two screenshots he pasted, from `C:\dev\lux2\screenshots-anylogic\` and from the derived specs in `Plans\Archive\` (the AnyLogic source itself is not in this repo — see §9 for what that limits).*
+*What the row of buttons in the top right shows, why it is not the same row the AnyLogic app showed, and what each difference would cost to undo. Checked against the running app on 27 July 2026.*
 
-## The short answer
+## The short version
 
-**Under *Energie* the original offers 4 buttons; we offer 9.** Two of the five extra ones (*Opslag*, *GTO*) are charts the AnyLogic app knows and can show — its demo project simply has them switched off. Three (*Balans*, *Apparaten*, *Gelijktijdigheid*) are ours: the underlying AnyLogic drawings exist, but in the original they have no button of their own — one lost its button in a rebuild, one is a *part of* the Profielen chart, and one never had one.
+Under **Energie**, the AnyLogic app showed four buttons. Ours shows nine.
 
-And **"nog niet gebouwd" is not the original's word — it is ours**, the honest marker Auke himself picked (option **B**, 26 Jul) for a control the original offers and we cannot serve yet.
+Two of the extra five are charts the AnyLogic app could already draw — the demo file we photographed simply had them switched off. Three have no button anywhere in the AnyLogic app: one lost its button in the last rebuild, one is a *part* of the Profielen chart rather than a screen of its own, and one never had a button at all.
 
-Nothing here was invented as content: every one of the nine buttons draws numbers the engine really produces. What deviates is **where the menu puts them**.
+Nothing on the menu was invented. Every button draws numbers the engine really produces. What changed is **where the menu puts them**.
 
----
+The words *"nog niet gebouwd"* are ours too. The AnyLogic app never says that.
 
-## 1. How the menu is built — the same machine on both sides
+## How the menu decides what to show
 
-The AnyLogic app Auke photographed is already the *rebuilt* results screen (the "UI-remake"), not the old long scroll list. Its menu works like this, and our Svelte version copies the machine exactly:
+The AnyLogic menu was never fixed in the app. Each project file carried a list — *these charts, in this order* — and the app filled its buttons from that list. The four buttons in the photograph are that demo file's list, not a law.
 
-- up to **3 mode buttons** — Energie, Financieel, Duurzaamheid.
-- under them a fixed pool of **6 chart buttons**, relabelled per mode. Six is a hard maximum: AnyLogic's own code throws away everything past slot 6.
-- which charts go in those slots is **not fixed in the app** — it is a *setting of the project file*. AnyLogic's `f_initializeChartSelection_Energy` reads a list and fills the slots in list order, with Profielen forced into slot 1.
+Ours works the same way: one list decides the row. **So the difference between four buttons and nine is a list, not a rebuild.** Every change described below is editing that list.
 
-So the four buttons in Auke's screenshot are **the demo project's setting**, not a law of the app:
+## The nine buttons
 
-> Energie = `PROFILES, BAR_TOTALS, LOAD_DURATION_CURVES, SANKEY` → Profielen · Totalen · Netbelasting · Energie stromen
-
-Our stand-in for that project setting is `CHART_SELECTION` in [results.ts:136](frontend/src/lib/results.ts:136). **That single list is where all five extra buttons come from.** Change it and the header follows; no component changes.
-
-The **legal** membership list — what AnyLogic will *accept* in the Energie mode — is wider than the demo's four:
-
-> `PROFILES, BAR_TOTALS, LOAD_DURATION_CURVES, SANKEY, GESPREKSLEIDRAAD_BEDRIJVEN, GESPREKSLEIDRAAD, BATTERY, GTO` (8)
-
-## 2. The Energie row, button by button
-
-| # | Our button | AnyLogic name | Is it an AnyLogic chart type? | Where it comes from |
-|---|---|---|---|---|
-| 1 | Profielen | Profielen | yes (`PROFILES`) | the demo's own list |
-| 2 | Totalen | Totalen | yes (`BAR_TOTALS`) | the demo's own list |
-| 3 | Net | Netbelasting | yes (`LOAD_DURATION_CURVES`) | the demo's own list |
-| 4 | Stromen | Energie stromen | yes (`SANKEY`) | the demo's own list |
-| 5 | Opslag | Opslag | **yes** (`BATTERY`) | legal in Energie, **commented out** in the demo settings — we switched it on |
-| 6 | **Balans** | — | **no** | ours — see §3 |
-| 7 | **Apparaten** | — | **no** | ours — see §4 |
-| 8 | GTO | GTO | **yes** (`GTO`) | legal in Energie, **commented out** in the demo settings — we switched it on |
-| 9 | **Gelijktijdigheid** | — | **no** | ours — see §4 |
-
-Rows 1–6 are the six real buttons; 7–9 sit in the **second, indented row** underneath. That row is also ours: the original would silently discard buttons 7–9 (it keeps exactly six and drops the rest with a log line nobody sees). We kept the six-button rule — that part is faithful — but instead of dropping the surplus we show it, labelled, so nothing is unreachable. See [results.ts:189](frontend/src/lib/results.ts:189).
-
-*(The screenshot also shows "Leidraad" and "Leidraad bedrijven" in that second row. Those two were removed on 27 Jul on Auke's instruction — [[Leidraad charts - parked until content]]. Today the second row has three items.)*
-
-## 2a. The six-button cap has no reason to exist in our app *(Auke's question, 27 Jul)*
-
-Auke asked why the six-slot maximum is still being treated as a rule now that we have left AnyLogic. The honest answer: **it is a leftover, and it is the direct cause of the split menu.**
-
-**Why AnyLogic had it.** In AnyLogic the six buttons are *literal drawn shapes* — six rectangles with six text labels, placed on the canvas at design time (`c_chartButtons`, six 90×20 rounded rectangles). That presentation model cannot create a seventh shape while the app runs, so the code relabels the six it has and throws the rest of the list away with a log line. **It is a drawing-canvas limit, not a design opinion.**
-
-**Why we have it.** Our row is generated from a list; a seventh button is a seventh array element. Nothing stops it. We reproduced the cap on purpose: while proving the port was faithful, the rule *itself* was part of what had to be demonstrated — the code comment says so, "deliberately MORE than 6 … so the 6-slot rule is visible in the running app instead of merely asserted" ([results.ts:130](frontend/src/lib/results.ts:130)). Then, because a silent drop is dishonest, we built a **second row** to make the dropped buttons reachable again.
-
-So today the cap buys nothing and costs: a menu split into two rows that mean different things, an extra block of markup, and a paragraph of explanation. **We are working around a limitation we chose to keep.**
-
-**The one real thing underneath it.** "How many buttons fit on one line" is a genuine question — the right rail is 440 px wide (560 px on wide screens), and card A-40 shortened four labels precisely so six would fit. Nine will not fit on one line at that width. So the layout constraint is real; *"exactly six, because the AnyLogic canvas had six shapes drawn on it"* is not the reason for it.
-
-**Cost to drop the rule:** delete the trim in [results.ts:195](frontend/src/lib/results.ts:195) and the overflow block in [ResultsPanel.svelte:566](frontend/src/lib/components/ResultsPanel.svelte:566) — the row then wraps to two lines by itself, with every button equal. Roughly 15 minutes, no data or chart change. What is lost: the running app stops being evidence that the port reproduced AnyLogic's own rule. That mattered while parity was the deliverable; it is a demonstration, not a feature.
-
-## 3. Where "Balans" comes from
-
-Auke's reading is right that *Netto balans* is a sub-choice inside Profielen — **and it is also a separate drawing in AnyLogic**. Both are true, and that is the whole story:
-
-- AnyLogic has a chart agent called **ChartBalans** with its own year/month sub-view. In the *older* AnyLogic UI it was what the **Totalen** button showed.
-- In the rebuild, Totalen was repointed to a different drawing (`ChartBars`), and the ChartBalans line was **commented out**. ChartBalans still exists, still works, and no button reaches it any more.
-- Inside Profielen, the *Netto Balans* radio does have a year case — and in AnyLogic that case **throws an error**: *"The Net Balance Year Graph does not exist."* The year picture was supposed to come from ChartBalans, which had just lost its button.
-
-We drew that year picture anyway, and gave the orphaned drawing its button back. The result is a genuine duplication in our app: **Balans → Jaar** and **Profielen → Netto balans** call the same chart builder ([ResultsPanel.svelte:728](frontend/src/lib/components/ResultsPanel.svelte:728) and [:783](frontend/src/lib/components/ResultsPanel.svelte:783), both `yearBalanceOption`). The only things the Balans tab adds on top of the Profielen route are the **Maand** view (12 monthly bars) and two **CSV exports**.
-
-**Deviation, plainly stated:** we promoted a drawing the original demoted, and we filled a hole where the original raises an error.
-
-## 4. Where "Apparaten", "GTO" and "Gelijktijdigheid" come from
-
-Auke's instinct that they carry valuable content is correct — all three draw real engine numbers. Their provenance differs:
-
-**Apparaten** — this is *inside* Profielen in the original, not next to it. Look at his own AnyLogic screenshot: the **Consumptie** chart's legend reads "Elektr. behoefte basis · Opladen EVs" and **Productie** reads "Opwek zonne-energie · Opwek wind". Those legend entries **are** the per-device breakdown — the original stacks the devices inside the profile chart.
-
-Our Profielen draws the same two charts but with **one line each** (total consumption, total production), and the device split moved to its own tab as horizontal bars of the year total per device.
-
-The reason is a data limit, not a taste choice: the payload's week slices carry two summed series (`production_kW`, `consumption_kW`), while the per-device block carries **year totals only** — `{category, integral_MWh}`, no time series ([RapidRunSerializer.java:119](backend/merged/src/main/java/energy/lux/results/RapidRunSerializer.java:119)). A year total cannot be stacked into a week-long line chart. So the content could not go back where the original keeps it, and it got a tab instead of being thrown away. **Closing this properly means a serializer change** (per-category time series), not a menu change.
-
-**GTO** — a full AnyLogic chart type (`GTO`), legal under Energie, that the demo project left commented out. It shows how much transport capacity the area needs contracted as one group versus the sum of the separate peaks. We switched it on because the engine already serves it at both model and group level. **No invention — a setting we changed.**
-
-**Gelijktijdigheid** — an AnyLogic chart agent (`ChartGelijktijdigheid`) that has **no button anywhere in the original**: it is in no mode list and the screen-clearing routine does not even touch it. It draws the year electricity balance — generation, import, export side by side. We gave it a button. **This is the furthest we went from the original's menu.**
-
-## 5. Where "nog niet gebouwd" comes from
-
-Nothing in AnyLogic says this. It is **our** marker, and it exists because of Auke's own answer:
-
-> Plan of 26 Jul, §8: the original has screens we deliberately don't have yet — **A** skip them · **B** show an empty panel in the right place saying "nog niet gebouwd" · **C** build them for real. Auke replied **"go = B"** at ~17:45.
-
-Under Profielen it appears twice, and the reason differs:
-
-| Control | Why the chip is there |
-|---|---|
-| **Live simulatie** | the original steps a clock and draws live; our version computes a whole year at once and has no stepping clock. |
-| **Alle energiedragers** | measured on `GET /results` for both datasets: **only electricity has a time series** in the payload (`yearBalance_kW`, 35,040 quarter-hours). Gas, diesel & petrol, heat and hydrogen have year totals, monthly amounts and monthly CO₂ — nothing per quarter-hour or per week. There is nothing to stack, so the panel says so instead of inventing a split. |
-
-The three radio rows themselves are **faithful, word for word**: Live Simulatie / Hoogste afname / Laagste afname / Jaar Overzicht · Alleen elektriciteit / Alle energiedragers / Netto Balans · Week / Dag. Only the chips are added.
-
-## 6. Deviations the other way — what the original has and we don't
-
-Naming only the ones inside this same screen:
-
-1. **Profielen has no Export button in our app.** The original puts an Excel export at the right of the Profielen radio block (visible in Auke's screenshot). We have CSV exports on **Totalen** and **Balans**, and none on Profielen.
-2. **The Profielen heatmap is missing.** The original has a "Bekijk heatmap" toggle on the year view that swaps the profile charts for a 12 × 24 month-by-hour consumption grid. We ported the *Netbelasting* heatmap and not this one.
-3. **Profielen → Jaar overzicht shows something else.** The original draws year-long charts; we show the summer week and the winter week side by side. The word "year" and the picture do not match.
-
-And one addition inside a faithful row: **Netbelasting has five view options with us, three in the original** (Jaar overzicht / Per seizoen / Heatmap). We added Dag-nacht and Week-weekend because our engine serves those curves — the original files them under Totalen instead.
-
-## 7. The button words
-
-Four of the six words were shortened on 27 Jul (card A-40) to keep the row on one line: Netbelasting → **Net**, Energie stromen → **Stromen**. Profielen and Totalen are unchanged. This is cosmetic and reversible in [labels.ts:54](frontend/src/lib/i18n/labels.ts:54); it does not touch which charts exist.
-
-## 8. What each deviation costs to undo
-
-| Deviation | Cost to revert | What is lost by reverting |
+| Button | What it shows | Did the AnyLogic app have this button? |
 |---|---|---|
-| Opslag, GTO on | one line in `CHART_SELECTION` | two working charts become unreachable |
-| Balans as a button | one line + one row in `CHARTS` | the month view and the two CSV exports; the year chart stays reachable via Profielen → Netto balans |
-| Apparaten as a button | one line + one row | the per-device breakdown becomes unreachable — it cannot go back into Profielen without a serializer change |
-| Gelijktijdigheid as a button | one line + one row | the year electricity balance chart becomes unreachable |
-| The second (overflow) row | delete a block in `ResultsPanel.svelte` | surplus charts go back to being silently dropped, as in the original |
-| The six-button cap itself (§2a) | delete the trim + the overflow block | the running app stops demonstrating that we reproduced AnyLogic's own rule; the button row wraps to two lines instead |
-| Short button words | six rows in `labels.ts` | the row wraps to two lines at the current rail width |
+| **Profielen** | consumption and production over a week or a day | yes |
+| **Totalen** | how much energy came in and went out over the year, per carrier | yes |
+| **Net** | how many hours a year the grid load sits at each level | yes |
+| **Stromen** | where the energy comes from and where it goes, as a flow picture | yes |
+| **Opslag** | how full the batteries are through the year, and how hard they work | the app could draw it; the demo file had it switched off |
+| **Balans** | the net electricity balance per quarter-hour over the year — feed-in below zero, offtake above | **no** — see below |
+| **Apparaten** | the year total per device: what each one uses, what each one generates | **no** — see below |
+| **GTO** | how much grid capacity the area needs contracted as one group, next to the sum of the separate peaks | the app could draw it; the demo file had it switched off |
+| **Gelijktijdigheid** | generation, import and export side by side — how much of what is generated stays in the area | **no** — see below |
 
-**Nothing in this list is expensive.** The menu is data, exactly as issue #5 asked for; reverting is editing a list, not rewriting screens.
+The first six sit in the main row; the last three sit in a smaller, indented row under it. That second row is ours: the AnyLogic app would simply have discarded those three (see *The six-button limit* below).
 
-## 9. Evidence, and what it does not cover
+## Balans — a chart that lost its button
 
-- Our side: read directly from the working tree — [results.ts](frontend/src/lib/results.ts), [ResultsPanel.svelte](frontend/src/lib/components/ResultsPanel.svelte), [labels.ts](frontend/src/lib/i18n/labels.ts), [charts.ts](frontend/src/lib/charts.ts), [RapidRunSerializer.java](backend/merged/src/main/java/energy/lux/results/RapidRunSerializer.java).
-- AnyLogic side: the two screenshots Auke pasted, plus `screenshots-anylogic\chrome_qj2sOwbncI.png` (Profielen) and `chrome_p2nu40RPj7.png` (Totalen), plus the derived specs [[REMAKE_SPEC - UI_Results header + charts]] and [[REMAKE_DELTA - results]].
-- **The limit:** the AnyLogic source tree is not in this repo. The AnyLogic statements above rest on those specs, which were written from the source and independently re-verified at the time (17 of 17 counts reconciled), not on a live re-read today. Everything about *our* app is measured directly.
-- The 27 Jul screenshot in Auke's message predates the Leidraad removal, so it shows five items in the second row where the app now has three.
+The net-balance chart exists in the AnyLogic app. In an older version of that app, the **Totalen** button showed it. In the rebuild, Totalen was pointed at a different chart and the balance chart was left behind: still there, still working, no way to reach it.
+
+There is a second trace of the same history. Inside **Profielen** you can pick *Netto balans*, and combining that with *Jaar overzicht* makes the AnyLogic app stop with an error — *"The Net Balance Year Graph does not exist."* The year picture was supposed to come from the chart that had just lost its button.
+
+We drew that year picture and gave the orphaned chart its button back. The result is one real duplication in our app: **Balans → Jaar** and **Profielen → Netto balans** show the same chart. What the Balans button adds on top is the **month view** (twelve bars instead of a year of quarter-hours) and two **spreadsheet exports**.
+
+## Apparaten — a part of Profielen that became a tab
+
+In the AnyLogic app this is not a separate screen. It *is* the Profielen chart. Look at the legend under **Consumptie** in the photograph: *Elektr. behoefte basis · Opladen EVs*. Those are devices. The AnyLogic app stacks the devices inside the profile, so you see the shape of the week and the breakdown at the same time.
+
+Our Profielen draws one line for all consumption and one for all production, and the device breakdown moved to its own tab as bars of the year total per device.
+
+**The reason is what the engine hands the screen, not taste.** For the week charts it sends two summed curves — everything consumed, everything produced. For the devices it sends one number each: the year total. A year total cannot be stacked into a week-long curve. So the breakdown could not go back where the AnyLogic app keeps it, and it got a tab of its own rather than being thrown away.
+
+Putting it back where it belongs is an engine job — the engine would have to send a curve per device — not a menu job.
+
+## GTO and Gelijktijdigheid — one switched on, one given a button
+
+**GTO** is a full chart of the AnyLogic app that its demo file left switched off. It answers a question the grid operator asks: if you contract this whole area as one group, how much capacity does it need — and how much less is that than adding up everyone's separate peaks? We switched it on because the numbers were already there.
+
+**Gelijktijdigheid** is a drawing in the AnyLogic app with no button anywhere: not in any menu, not reachable by any click. It shows the year's electricity balance — generation, import and export next to each other. We gave it a button. **This is the furthest we moved from the AnyLogic menu.**
+
+## "Nog niet gebouwd"
+
+This is our own label, on a control the AnyLogic app offers and we cannot serve yet. It is a deliberate choice: show the gap in the place where you would look for it, rather than quietly leave the control out.
+
+Under Profielen it appears twice, for two different reasons:
+
+- **Live simulatie** — the AnyLogic app steps a clock and draws while it runs. Ours computes a whole year at once and has no clock to step.
+- **Alle energiedragers** — only electricity reaches the screen as a curve. Gas, diesel and petrol, heat and hydrogen arrive as totals per year and per month, never per quarter-hour. There is nothing to stack, so the panel says so instead of inventing a split.
+
+The three rows of choices themselves are word-for-word the AnyLogic ones: *Live Simulatie / Hoogste afname / Laagste afname / Jaar Overzicht* · *Alleen elektriciteit / Alle energiedragers / Netto Balans* · *Week / Dag*.
+
+## The six-button limit
+
+The AnyLogic menu held exactly six buttons because they were six shapes drawn on its canvas. It could not make a seventh while running, so it relabelled the six it had and threw the rest of the list away.
+
+Our row is built from a list; a seventh button is a seventh line in that list. Nothing stops it. We copied the limit anyway, and then added the smaller second row to reach the buttons the limit had pushed out.
+
+The real question underneath is how many buttons fit on one line. The right-hand column is about 440 pixels wide (a little more on a wide screen), which is why four of the six words were shortened. Nine will not fit on one line at that width — but that is a layout question with a layout answer, not a reason to keep six.
+
+## Where the AnyLogic app still does more than we do
+
+1. **Profielen has no export button with us.** The AnyLogic app puts one at the right of the choices — visible in the photograph. Our exports sit on Totalen and Balans instead.
+2. **The Profielen heatmap is missing.** The AnyLogic app can swap the profile charts for a grid of month against hour, showing where in the year consumption concentrates. We built that grid for **Net** and not for Profielen.
+3. **Jaar overzicht does not show a year.** The AnyLogic app draws the whole year there. We show the summer week and the winter week next to each other. The word and the picture do not match.
+
+And one place where we do more inside an otherwise faithful row: **Net** offers five views where the AnyLogic app offers three. We added *Dag-nacht* and *Week-weekend* because we have those curves; the AnyLogic app files them under Totalen instead.
+
+## What each difference costs to undo
+
+| Difference | Cost | What is lost by undoing it |
+|---|---|---|
+| Opslag and GTO switched on | one line in a list | two working charts become unreachable |
+| Balans as its own button | one line, plus deleting its entry | the month view and the two exports; the year chart stays reachable through Profielen |
+| Apparaten as its own button | the same | the device breakdown becomes unreachable — it cannot go back inside Profielen without an engine change |
+| Gelijktijdigheid as its own button | the same | the year electricity balance becomes unreachable |
+| The six-button limit and the second row | delete two small blocks | the button row wraps onto a second line instead of splitting into two rows that mean different things |
+| The shortened button words | six lines in the word list | the row no longer fits on one line at the current width |
+
+**None of this is expensive.** The menu is a list; changing it is editing a list, not rebuilding screens.
+
+## Two open choices
+
+On [[Auke's board]]: **A-41 · The Energie menu has 9 buttons where the original has 4** and **A-42 · The chart menu is split over two rows because AnyLogic could only draw six buttons**.
+
+## Where this was checked
+
+Our side is read from the running app and its own code. The AnyLogic side comes from the screenshots in `C:\dev\lux2\screenshots-anylogic\` — in particular the Profielen and Totalen views — and from the written specifications of the AnyLogic app kept in `Plans\Archive\`, which were made from its source and checked at the time. **The AnyLogic source itself is no longer in this repository**, so every statement about that app rests on those two records rather than on reading it today. Everything said about our app is measured directly.
 
 ## Related
 
-[[Demo - Svelte in the AnyLogic order]] · [[Reference - AnyLogic screen atlas]] · [[Port completeness register]] · [[Leidraad charts - parked until content]] · [[Plan - Svelte UI in the AnyLogic order]]
+[[Demo - Svelte in the AnyLogic order]] · [[Reference - AnyLogic screen atlas]] · [[Port completeness register]] · [[Leidraad charts - parked until content]]

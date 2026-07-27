@@ -16,6 +16,13 @@
 
 **A harness lesson worth keeping** (it nearly produced a false bug report): a page the browser treats as **not visible** never runs its rendering step, so `ResizeObserver` and `requestAnimationFrame` never fire. In both the in-app browser pane and plain headless Edge the logo drop-out therefore looked **completely dead** — 334 px of overflow, no logo ever dropping — while the code was correct. `Page.setWebLifecycleState {state:'active'}` over CDP makes the page visible, and only then do the numbers mean anything. Anyone re-checking this feature must do the same, or they will "measure" working code as broken. Same cause as a second red herring the same hour: a CSS transition reading white-on-dark in the undisplayed pane, correct (`#1d1d1b`) on a clean load.
 
+## 2026-07-27 — New rule in the working agreement: notes carry state, not process
+
+- **Added to [[Workflow]]**, in the vault section: a note says what is true now — never who objected, who corrected, what an earlier version said, or how the wording was negotiated. Reasons stay; complaints go. [[Log]] and [[Decision archive]] hold the story, and plans, reviews and the agreement itself are exempt because there the process is the content.
+- **Chosen from four candidate wordings** offered in chat; Auke picked the short one that also names where the story goes.
+- **Applied immediately** to [[Analysis - where the results menu deviates from AnyLogic]] — rewritten from scratch: no name-and-date stamps, no "found while measuring", and no plumbing either (no file names with line numbers, no AnyLogic function names). It now explains what each chart shows and why it sits where it sits.
+- **Not applied to the rest of the vault**: the notes written before this rule still carry a lot of it. One row on the [[Task board]] covers the sweep.
+
 ## 2026-07-27 — Why the Energie menu has 9 buttons where AnyLogic has 4 (analysis, no code touched)
 
 - **Asked**: Auke pasted the AnyLogic *Energie → Profielen* control block next to ours and asked where the extra items come from. Answer written up as [[Analysis - where the results menu deviates from AnyLogic]].

@@ -19,7 +19,7 @@ The chat is for talking; Auke reads back here, in Obsidian. Anything that has to
 | [[Repo map]]         | What lives where in the code, and what talks to what?                          |
 | [[Decision archive]] | Decision archive — nothing open for Auke lives there.                          |
 
-Answering a choice happens on the active worksheet the board card links to (type after **Answer:**) or just in the chat.
+Answering a choice happens on the active worksheet the board card links to (type after **Answer:**) or just in   the   chat.
 
 ## Auke's board is the only cockpit for Auke
 
@@ -80,6 +80,8 @@ Applies to units started after 25 Jul 17:45. Nothing in flight has to restart or
 ## The vault is the team's documentation home
 
 Everything Claude produces in markdown that is worth keeping lands in this vault — that is where the team can find it (see [[About this vault]], written for them). **GitHub issues are the team's system of record**: anything that matters to the team graduates from the vault to an issue or to project output, and the vault note links to it.
+
+**Notes carry state, not process.** A note says what is true now — never who objected, who corrected, what an earlier version said, or how the wording was negotiated. No "Auke asked", no "overruled by", no dated attribution stamped on a sentence. A note may say *why* something is the way it is; it may not say *who complained about what*. The story goes in [[Log]] (what happened when, and how it was checked) and [[Decision archive]] (what was chosen and why). Notes whose subject IS the process — plans, reviews, this agreement — are the exception, because there the process is the content.
 
 ## Personal area
 
