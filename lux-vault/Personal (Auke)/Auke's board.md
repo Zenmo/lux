@@ -26,6 +26,14 @@ kanban-plugin: board
 	- **A** — delete it. *(2 min; nothing runs it, so nothing can break, and the answer to Erik becomes "25 out of 25")* **← recommended**
 	- **B** — keep it, and write a header on it saying it is a superseded rough estimate. *(10 min; the toolbox keeps a file nobody will run)*
 	**Answer nothing and nothing changes** — the file stays where it is and this card waits.
+- [ ] **A-44 · In 3D+ the buildings stay one colour when you switch a data layer on — do you want them to colour there too?**
+	In 2D and 3D each building takes its own colour from the layer you picked; in 3D+ they all stay teal. The reason is the 3D roof file: all 654 houses sit in it as one anonymous lump of triangles with no building numbers in it. Measured, with what each way out costs: [[Proposal - colouring the buildings in 3D+]].
+	**Do you want the colours in 3D+, and how exact?**
+	- **A** — do it in the app with the data we already have. *(~2–4 h machine time, nothing to download; every building gets its right colour, but where two houses touch the colour seam on the facade can sit a hand's width onto the neighbour)* **← recommended**
+	- **B** — first put the building numbers into the 3D file, then colour. *(exact seams, but the program that builds those files is not in this repository — it has to be found or rewritten first, so the time is unknown, and it replaces a data file the team shares)*
+	- **C** — leave it: 3D+ keeps one colour and you read a layer in 2D or 3D. *(no work)*
+	**Answer nothing and nothing changes** — 3D+ stays one colour and this card waits.
+	*Worth knowing either way*: in 3D and 3D+ the colour is the **only** difference between the classes — the hatch patterns and line thicknesses that tell them apart exist only in 2D. This card does not change that; say the word and the hatch can go onto the roofs as a separate job.
 
 ## Do
 
