@@ -2,6 +2,13 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-27 — STAP 1 VAN DE UI IS OPGELEVERD (`4dc00ed`, referee GREEN twice)
+
+- **Shipped as one commit with Auke's words**: 21 files (7 new) — the teal band with the **active tab merging into the grey below it** (his live mid-run correction applied, the backwards in-flight version undone; contrast AAA active / AA inactive, measured in-page), the original bolt/€/leaf tab icons, six sub-tabs on one row (Profielen · Totalen · Net · Stromen · Opslag · Balans, sanctioned rename with best-guess English on the proof backup `5c25e21`), all captions gone, right titles teal at left-title size, icon-only theme button, LUX 120×56 + Zenmo 107×56 logos on the measured half-gap rule, the legend as a top-bar button next to Lagen, KEY as a true toggle, NL/EN as one theme-style button, sun **off by default** behind its own toggle with the stripped play/clock in the top bar.
+- **Measured on the shipped tree**: both themes, 0 console errors; **referee GREEN twice on `4dc00ed`** — push run 30248634218 and dispatch run 30248645438.
+- **Process note**: the closing agent died twice on a server overload (529) *after* committing, pushing and dispatching — the work landed exactly once; only this log line was left unwritten, added by the coordinator.
+- **Reminder created, not built** (Auke's ask): icons-with-tooltip instead of texts (sub-tab row, big tabs, type buttons) — on the [[Task board]] and in [[Monday update - the weekend in numbers]].
+
 ## 2026-07-27 — Two sub-tab words shortened, on Auke's say-so, through the front door (the word list)
 
 **Headline**: the row of six buttons in the right column now reads **Profielen · Totalen · Net · Stromen · Opslag · Balans**. Two words moved, four were already right. The Dutch column of the word list is frozen on purpose — changing it is supposed to be hard — so this went through the sanctioned route the freeze machinery was built for, and the change is on the record as approved rather than dressed up as something new.
