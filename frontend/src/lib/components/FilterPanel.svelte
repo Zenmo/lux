@@ -258,13 +258,18 @@
         0.01em, --lux-text) one step down the scale at --lux-text-base, and a 22 px square close button.
         The audit found five title sizes, three weights and four letter-spacings over the five screens;
         the two docked panels take the same recipe from Panel.svelte / .lux-panel-title verbatim. */
+  /* The panel starts below the mode-title band, never at the top of the canvas. App.svelte draws the
+     FILTERMODUS pill centred over the canvas at exactly the moment this panel exists, and the pill is
+     drawn on a higher layer — so at the window widths this app is used at, the pill sat straight over
+     this panel's own heading and close button. --lux-mode-title-clear is the band it owns; the same
+     token holds EHubSelectionBanner off it. */
   .fp {
     position: fixed;
     left: var(--lux-space-3);
-    top: var(--lux-header-offset);
+    top: calc(var(--lux-header-offset) + var(--lux-mode-title-clear));
     z-index: 26;
     width: 300px;
-    max-height: calc(100vh - var(--lux-header-offset) - var(--lux-space-5));
+    max-height: calc(100vh - var(--lux-header-offset) - var(--lux-mode-title-clear) - var(--lux-space-5));
     overflow-y: auto;
     display: flex;
     flex-direction: column;

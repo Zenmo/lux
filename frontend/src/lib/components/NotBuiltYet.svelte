@@ -9,12 +9,16 @@
    * original puts them, carrying this sentence. That way the rebuilt structure is complete and the
    * demo can show what is real and what is not, without pretending.
    *
-   * The Dutch sentence is hardcoded ON PURPOSE: the locale tables are owned by the open translation
-   * PRs (#42 / #50 / #53) tonight and are off limits, so this goes into the i18n batch afterwards.
+   * The sentence comes from the shared label table (`notBuilt.prefix`), so it follows the language switch
+   * like every other visible string. `tf` MUST be imported for that: this component renders inside the
+   * company screen and the results screen, and a missing binding here does not fail locally — it throws
+   * mid-render and Svelte abandons the whole update, leaving the calling panel frozen on its placeholders.
    *
    * Colour carries nothing here (standing rule — Auke is colourblind): the cue is the dashed outline
    * plus the words themselves.
    */
+  import { tf } from '../i18n/labels'
+
   let {
     /** What belongs here, in Auke's words — completes "… hier komt {name}". */
     name,

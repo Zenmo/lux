@@ -159,6 +159,13 @@
   --lux-dock-left-clear: 360px;
   --lux-dock-right-clear: 464px;
 
+  /* The mode-title pill (FILTERMODUS) App.svelte draws centred at the top of the working canvas owns the
+     first 44px of it: 42px of pill (--lux-text-lg on --lux-space-1_5 padding) plus 2px of air. Anything
+     else that floats over the canvas at the same moment starts BELOW that band, or the pill lands on top
+     of it — which is what happened to the filter panel, whose own heading it covered. EHubSelectionBanner
+     already reserved this space with the literal 44px; both read the token now. */
+  --lux-mode-title-clear: 44px;
+
   /* Z-lagen */
   --lux-z-sticky: 20;
   --lux-z-popover: 40;

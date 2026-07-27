@@ -78,16 +78,16 @@
 <style>
   /* The original draws this as a solid teal band across the top of the map, title and prompt on the left, a
      WHITE "START ENERGIEHUB" button on the right with Annuleren under it. Here it is a floating band in the
-     same place, with the same inversion. It starts 44 px below the top of the working canvas so it clears the
-     mode-title pill App.svelte draws there, and it is capped in width so the map's top-right corner stays free
-     for the layers/legend control.
+     same place, with the same inversion. It starts --lux-mode-title-clear below the top of the working canvas
+     so it clears the mode-title pill App.svelte draws there, and it is capped in width so the map's top-right
+     corner stays free for the layers/legend control.
      Ink: --lux-on-accent on --lux-accent-fill is the pair lux-tokens.css measured at 4.86:1, and both tokens
      are the same hex in either theme, so this band reads identically in light and dark. */
   .ehb {
     position: fixed;
     left: var(--lux-space-3);
     right: var(--lux-space-3);
-    top: calc(var(--lux-header-offset) + 44px);
+    top: calc(var(--lux-header-offset) + var(--lux-mode-title-clear));
     z-index: 26;
     max-height: min(46vh, calc(100vh - var(--lux-header-offset) - 88px));
     overflow-y: auto;
