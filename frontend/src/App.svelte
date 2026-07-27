@@ -32,9 +32,16 @@
   import { isCompanyGc } from './lib/company'
   import { applyControls, contractRequest, ehubState, pickCapacitySharingGc, resetCapacitySharingSettings, validateContract } from './lib/ehub.svelte'
 
+  // THE AREA CHOICE AS TWO ICONS (Auke, 27 Jul): "replace bedrijventerrein and woonwijk with a logo
+  // showing resp. a factory and a home", with the text appearing on mouse-over. So no visible word any
+  // more (hideLabel), but the text stays in TWO places that never disappear — the tooltip (`title`) and
+  // a screen-reader-only span inside the button. Which one is chosen still reads as fill + weight +
+  // `aria-selected`, exactly as in the other choice lists; the icon is a shape cue, never a colour one.
   const datasets = $derived([
-    { value: 'businesspark', label: t('app.dataset.businesspark') },
-    { value: 'woonwijk', label: t('app.dataset.residential') },
+    { value: 'businesspark', label: t('app.dataset.businesspark'), icon: 'factory', hideLabel: true,
+      title: t('app.dataset.businesspark') },
+    { value: 'woonwijk', label: t('app.dataset.residential'), icon: 'home', hideLabel: true,
+      title: t('app.dataset.residential') },
   ])
   // Kaart-chrome: aanzicht (2D/3D/3D+) en ondergrond. Donker/licht volgen het thema (guarded, in een effect hieronder).
   const dims = [
@@ -1001,25 +1008,25 @@
     }
   }
 
-  // ── DE HOOGTE VAN DE LOGO'S IN DE KOPBALK (Auke, 27 juli) ──────────────────────────────────────
-  // De opdracht in één zin: de lucht boven en onder het logo moet de HELFT zijn van de lucht boven en
-  // onder de knoppen in dezelfde balk. Dat is geen smaakgetal maar een verhouding, dus het logo volgt
-  // uit de twee maten die de balk al had:
+  // ── HEADER HEIGHT AND LOGO HEIGHT (Auke, 27 Jul) ───────────────────────────────────────────────
+  // SUPERSEDED RULE. What stood here derived the logo from a ratio: "the air above and below the logo
+  // must be HALF the air above and below the buttons" (py-3 · h-8 ⇒ L = 56). Auke's later ask on the
+  // same day replaces that ratio with a plain instruction — the top row has to get about 30 % shorter,
+  // and the logos have to sit CLOSER to the edge of the row than the buttons do. So the padding goes,
+  // not the logo:
   //
-  //   · de kopbalk heeft py-3            -> 12 px lucht boven en onder de INHOUD;
-  //   · een kopbalk-knop is h-8          -> 32 px hoog;
-  //   · het logo is het hoogste element  -> de lucht boven het LOGO is precies die 12 px;
-  //   · de knop staat gecentreerd        -> de lucht boven een KNOP is 12 + (L - 32) / 2.
+  //   · the header is py-0        -> the tallest child decides the height;
+  //   · the logo stays LOGO_H=56  -> 56 px of logo + 1 px bottom border = 57 px, where it was 81 px
+  //                                  with py-3 (12 px above and below). That is −29,6 %: the ~30 %
+  //                                  that was asked for;
+  //   · the logo then has ~0-1 px of air — it effectively touches the edge of the row;
+  //   · a header button is h-8 = 32 px and is centred, so it keeps (56 − 32) / 2 = 12 px of air.
   //
-  //   12 = ½ · (12 + (L − 32) / 2)   ⇒   L = 56.
+  // Logo air ~0-1 px against button air 12 px is exactly the asked-for relation: the logos read as
+  // closer to the edge than the buttons. No second number in the app is tuned to this — the
+  // ResizeObserver above measures the header itself and writes --lux-header-gap.
   //
-  // GEMETEN op dit scherm (Chrome, venster 1600 x 1000, thema donker), zie de terugmelding van deze
-  // sessie: logo 12 px lucht, knop 24 px lucht — precies de helft. Vóór deze wijziging was het
-  // 12,5 px tegen 13,5 px, dus vrijwel gelijk. De kopbalk groeit daardoor van 60 naar 81 px; de
-  // ResizeObserver verderop meet dat zelf en zet --lux-header-gap bij, dus er staat geen tweede
-  // getal in de app dat hierop is afgesteld.
-  //
-  // HET ZENMO-LOGO staat ernaast onder DEZELFDE regel: gelijke hoogte, dus gelijke lucht.
+  // THE ZENMO LOGO sits beside it under the SAME rule: equal height, so equal air.
   const LOGO_H = 56
 
   async function onScenarioPick(name) {
@@ -1049,7 +1056,12 @@
   </div>
 {/if}
 
-<header class="sticky inset-x-0 top-0 z-30 flex flex-wrap items-center gap-3 border-b border-border bg-surface/90 px-4 py-3 backdrop-blur-md lg:fixed lg:gap-4 lg:px-6">
+<!-- WHITE, NOT GREY — AND py-0 (Auke, 27 Jul). The bar was bg-surface/90 with a blur: 90 % opacity over
+     the petrol-coloured page reads as grey, while the ask was "top row white instead of grey". It is now
+     solid bg-surface — in the light theme --lux-surface is #ffffff, so actually white; the dark theme
+     keeps its own dark surface. The blur went with it: there is nothing to blur behind an opaque bar.
+     py-0 belongs to the logo sizing above — the header shrinks from 81 px to 57 px. -->
+<header class="sticky inset-x-0 top-0 z-30 flex flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-0 lg:fixed lg:gap-4 lg:px-6">
   <!-- TWEE MERKEN, één maat (Auke, 27 juli): LUX groter, en Zenmo ernaast onder dezelfde regel. Het
        Zenmo-bestand is het merkbestand uit de huisstijl, niet nagetekend — de herkomst staat in
        lib/components/Logo.svelte. -->
@@ -1072,14 +1084,19 @@
   <!-- Lagen-popover: aan/uit per kaartlaag, PLUS (smaakronde 1) de kaartlaag-kiezer die tot vandaag als
        tweede `Lagen`-tegel linksonder over de kaart hing. Eén lagen-knop, bovenaan. -->
   <div class="relative">
+    <!-- ROUND, ICON ONLY (Auke, 27 Jul): the word "Lagen" is gone from the bar and now lives in the
+         tooltip and the aria-label — the same move the theme toggle already made. The button is the
+         32 px circle the ?-button uses, so Lagen, Legenda, Filters and ? are one family of circles.
+         Open/active is NOT carried by colour alone: `aria-expanded` says it to a screen reader, the
+         tooltip says it in words, and the fill is the third cue on top of those. -->
     <button
       type="button"
       onclick={() => (layersOpen = !layersOpen)}
       aria-expanded={layersOpen}
+      aria-label={t('map.overlay.toggle')}
       title={t('app.layers.title')}
-      class="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {layersOpen || knelpunt ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
+      class="grid h-8 w-8 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {layersOpen || knelpunt ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
-      {t('map.overlay.toggle')}
     </button>
     {#if layersOpen}
       <button type="button" class="fixed inset-0 z-20 cursor-default" aria-label={t('common.close')} onclick={() => (layersOpen = false)}></button>
@@ -1145,17 +1162,23 @@
   {#if geo && !portalOpen}
     <HeaderLegend />
   {/if}
-  <!-- v_filterButton (gr_additionalOptionsButtons): opent gr_filterInterface en zet v_currentUIMode op FILTER. -->
+  <!-- v_filterButton (gr_additionalOptionsButtons): opent gr_filterInterface en zet v_currentUIMode op FILTER.
+       ROUND, ICON ONLY (Auke, 27 Jul), like Lagen and Legenda beside it. The word "Filters" moved to the
+       aria-label; the tooltip already carried it. The COUNT survives: it used to sit inside the pill as a
+       chip and now hangs over the corner of the circle, so "you have a selection" is still a number you
+       can read and not a shade of the button. -->
   <button
     type="button"
     onclick={toggleFilterPanel}
     aria-pressed={filterOpen}
+    aria-label={filterOpen && selectionIds.length ? `${t('filter.panel.open')} (${selectionIds.length})` : t('filter.panel.open')}
     data-testid="filter-button"
     title={t('filter.panel.title')}
-    class="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {filterOpen ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
+    class="relative grid h-8 w-8 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {filterOpen ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/></svg>
-    {t('filter.panel.open')}
-    {#if filterOpen && selectionIds.length}<span class="rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">{selectionIds.length}</span>{/if}
+    {#if filterOpen && selectionIds.length}
+      <span class="pointer-events-none absolute -right-1 -top-1 grid h-4 min-w-[16px] place-items-center rounded-full bg-accent px-1 text-[10px] font-bold leading-none text-on-accent" aria-hidden="true">{selectionIds.length}</span>
+    {/if}
   </button>
   <!-- De Energiehub-knop die hier stond is weg (dezelfde smaakronde, Auke 26 juli, nacht van de integratie):
        hij zette PRECIES hetzelfde type aan als de vierde typeknop links — twee knoppen voor één ding, net als
@@ -1184,8 +1207,14 @@
   <!-- A-16: NL/EN, reachable from every screen (the header is global). Sinds 27 juli één toggle die de
        HUIDIGE taal toont (NL of EN) plus de eigen KEY-toggle ernaast; de staat leest als tekst, niet
        als kleur. -->
-  <LanguageSwitch />
-  <ThemeToggle />
+  <!-- EQUAL GAPS BETWEEN THE THREE SQUARES (Auke, 27 Jul): language, # and sun/moon are the same 29x29
+       box, so the air between them has to be the same too. LanguageSwitch already spaces its own two
+       buttons with gap-1 (4 px); this wrapper gives #↔sun that same 4 px instead of the header's 12-16 px,
+       and the trio reads as one control block instead of two loose things. -->
+  <div class="flex items-center gap-1">
+    <LanguageSwitch />
+    <ThemeToggle />
+  </div>
 </header>
 
 <Onboarding open={showIntro} onclose={closeIntro} />
@@ -1315,7 +1344,7 @@
     </div>
   {:else if loading}
     <!-- Skeleton van de echte layout, zodat de dataset lijkt te materialiseren i.p.v. een lege 'Laden…' -->
-    <div class="panel-dock panel-left lux-scroll pointer-events-auto w-full">
+    <div class="panel-dock panel-left pointer-events-auto w-full">
       <section class="lux-panel p-4">
         <Skeleton h="1.25rem" w="55%" />
         <div class="mt-6 space-y-6">
@@ -1328,7 +1357,7 @@
         </div>
       </section>
     </div>
-    <div class="panel-dock panel-right lux-scroll pointer-events-auto w-full">
+    <div class="panel-dock panel-right pointer-events-auto w-full">
       <div class="space-y-3">
         <section class="lux-panel p-4">
           <Skeleton h="1.4rem" w="60%" />
@@ -1349,7 +1378,7 @@
     </div>
   {:else if data}
     <!-- Left panel: interactive controls (floats over the map from lg up, stacks on narrow screens) -->
-    <div class="panel-dock panel-left lux-scroll pointer-events-auto relative w-full">
+    <div class="panel-dock panel-left pointer-events-auto relative w-full">
       <!-- gr_filterOverlay (§6): in FILTER-modus slikken rect_filterModusSettingClickBlocker /
            ...SettingBlocker de kliks op het slider-gebied, met de verbatim uitleg erbij. -->
       <!-- EHUBSELECTION deelt deze blokkade: de bron toont daar hetzelfde filter-interface (spec §7.1). -->
@@ -1371,7 +1400,7 @@
     </div>
 
     <!-- Right panel: gebiedsresultaten, of (L5.4) het per-scope-detailpaneel na een kaartklik op pand/trafo -->
-    <div class="panel-dock panel-right lux-scroll pointer-events-auto w-full">
+    <div class="panel-dock panel-right pointer-events-auto w-full">
       {#if live && scopeSel}
         {#if companyAvailable && rightView !== 'company'}
           <!-- Aanzichtkeuze, alleen bij een bedrijfsaansluiting: de aansluiting zelf, of het bedrijfsscherm.
@@ -1476,6 +1505,13 @@
   @media (min-width: 1700px) {
     .zone-grid { grid-template-columns: var(--lux-rail-left-w) minmax(0, 1fr) var(--lux-rail-right-w-wide); }
   }
+
+  /* Auke, 27 Jul: the rails scroll, but show no scrollbar — the thin bar on the inner edge of each rail
+     was reading as a seam down the middle of the screen. Wheel, trackpad, keyboard and drag-select all
+     keep working; only the visible track is gone. Popovers keep their `lux-scroll` bar, because there
+     the bar is the only hint that the list continues. */
+  .panel-dock { scrollbar-width: none; }
+  .panel-dock::-webkit-scrollbar { display: none; }
 
   /* gr_filterOverlay: de klik-blokkade over het scenario/slider-gebied tijdens FILTER-modus. */
   .filter-blocker {

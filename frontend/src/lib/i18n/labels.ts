@@ -65,8 +65,6 @@ export const LABELS = {
   'results.chart.batteries': { nl: 'Opslag', en: 'Storage' },
   /** remake — OL_ChartTypes.GTO */
   'results.chart.gto': { nl: 'GTO', en: 'GTO' },
-  /** remake — OL_ChartTypes.GESPREKSLEIDRAAD */
-  'results.chart.gespreksleidraad': { nl: 'Leidraad', en: 'Guide' },
   /** remake — OL_ChartTypes.ENERGY_COSTS */
   'results.chart.energyCosts': { nl: 'Energie kosten', en: 'Energy costs' },
   /** remake — OL_ChartTypes.CONNECTION_COSTS */
@@ -459,8 +457,6 @@ export const LABELS = {
   'results.overflow.note': { nl: 'Het origineel heeft precies zes grafiekknoppen per soort en laat alles daarboven vallen. Die zes staan hierboven; wat er niet in past staat hier, zodat geen enkele grafiek onbereikbaar is.', en: 'The original has exactly six chart buttons per kind and drops everything beyond them. Those six are above; what does not fit is here, so no chart is unreachable.' },
   /** lux2 — the blocked-chart card's heading (the gr_chartBlocker analogue, now reachable) */
   'results.blocked.title': { nl: 'Deze grafiek heeft nog geen data', en: 'This chart has no data yet' },
-  /** remake — map_chartTypeToName, the companies variant of the gespreksleidraad */
-  'results.chart.gespreksleidraadBedrijven': { nl: 'Leidraad bedrijven', en: 'Guide companies' },
 
   // --- Map overlays that went live (F2) -----------------------------------------------------------------------
   'map.overlay.energyLabel.legend': { nl: 'Energielabel', en: 'Energy label' },
@@ -916,8 +912,6 @@ export const LABELS = {
   'results.chartTitle.apparaten': { nl: 'Apparaten', en: 'Devices' },
   'results.chartTitle.gto': { nl: 'GTO — groepstransportopgave', en: 'GTO — group transport requirement' },
   'results.chartTitle.gelijktijdigheid': { nl: 'Gelijktijdigheid', en: 'Coincidence' },
-  'results.chartTitle.gespreksleidraad': { nl: 'Gespreksleidraad', en: 'Conversation guide' },
-  'results.chartTitle.gespreksleidraadBedrijven': { nl: 'Gespreksleidraad — bedrijven', en: 'Conversation guide — companies' },
   'results.chartTitle.capexOpex': { nl: 'CAPEX & OPEX', en: 'CAPEX & OPEX' },
   'results.chartTitle.connectionCosts': { nl: 'Aansluitkosten', en: 'Connection costs' },
   'results.chartTitle.energyCosts': { nl: 'Energiekosten', en: 'Energy costs' },
@@ -933,8 +927,6 @@ export const LABELS = {
   'results.chartNote.apparaten': { nl: 'Per apparaat het jaartotaal (MWh): verbruik en opwek/teruglevering, uitgesplitst uit de elektriciteitsstromen.', en: 'The year total per device (MWh): consumption and generation/feed-in, broken out of the electricity flows.' },
   'results.chartNote.gto': { nl: 'Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en teruglevering.', en: 'How much transport capacity the area needs as ONE group (GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for offtake and feed-in.' },
   'results.chartNote.gelijktijdigheid': { nl: 'Elektriciteitsbalans over het jaar: opwek, import en export naast elkaar — hoeveel van de opwek gelijktijdig in het gebied zelf terechtkomt en hoeveel het net op gaat.', en: 'Electricity balance over the year: generation, import and export side by side — how much of the generation lands inside the area at the same moment and how much goes onto the grid.' },
-  'results.chartNote.gespreksleidraad': { nl: 'Een van de twee grafieken van de zeventien zonder engine-data (de andere is de bedrijven-variant hieronder). Zijn bron (ChartGespreksLeidraad) is niet geport en staat ook niet in deze repo; wat hij precies toont is daarom nog niet vastgesteld. Er wordt niets verzonnen om het vakje te vullen.', en: 'One of the two charts out of seventeen without engine data (the other is the companies variant below). Its source (ChartGespreksLeidraad) has not been ported and is not in this repo either; what it shows exactly has therefore not been established. Nothing is invented to fill the box.' },
-  'results.chartNote.gespreksleidraadBedrijven': { nl: 'De bedrijven-variant van de gespreksleidraad, uit het grafiekmenu van de remake. Zelfde stand van zaken: bron niet geport, inhoud niet vastgesteld, dus zichtbaar geblokkeerd in plaats van gevuld.', en: 'The companies variant of the conversation guide, from the chart menu of the remake. Same state of affairs: source not ported, content not established, so visibly blocked instead of filled.' },
   'results.chartNote.capexOpex': { nl: 'Investerings- en exploitatiekosten per jaar en over de levensduur, per asset-type of als totaal.', en: 'Investment and operating costs per year and over the lifetime, per asset type or as a total.' },
   'results.chartNote.connectionCosts': { nl: 'Nettarieven per aansluiting (fysiek, contract, transport, maandpiek) — alleen per individuele aansluiting, en alleen met een netbeheerder-tariefblad (ENEXIS).', en: 'Grid tariffs per connection (physical, contract, transport, monthly peak) — only per individual connection, and only with a grid-operator tariff sheet (ENEXIS).' },
   'results.chartNote.energyCosts': { nl: 'Importkosten, exportopbrengst en netto energiekosten per maand en per drager (day-ahead-prijs, energiebelasting-staffel en btw).', en: 'Import costs, export revenue and net energy costs per month and per carrier (day-ahead price, energy-tax brackets and VAT).' },
@@ -1151,7 +1143,9 @@ export const LABELS = {
   'app.dataset.businesspark': { nl: 'Bedrijventerrein', en: 'Business park' },
   'app.dataset.residential': { nl: 'Woonwijk', en: 'Residential area' },
   'app.basemap.map': { nl: 'kaart', en: 'map' },
-  'app.basemap.aerial': { nl: 'luchtfoto', en: 'aerial' },
+  /** SANCTIONED REWORD (Auke, 27 Jul 2026): the Dutch was "luchtfoto"; his verbatim ask was to replace that
+   *  text with "foto", so the English follows as "photo". Re-frozen with `freeze-nl.mjs --write`. */
+  'app.basemap.aerial': { nl: 'foto', en: 'photo' },
   'app.static.title': { nl: 'Engine-server niet bereikbaar — statische momentopname; start spike/tools/run_server.ps1 voor interactieve sliders', en: 'Engine server unreachable — a static snapshot; start spike/tools/run_server.ps1 for interactive sliders' },
   'app.static.badge': { nl: 'Statisch', en: 'Static' },
   'app.aria.dataset': { nl: 'Kies dataset', en: 'Choose dataset' },

@@ -26,6 +26,10 @@
    *                           marked with a lock glyph and a hatched fill (never by colour alone). Set
    *                           `notBuilt` as well when it should ALSO carry the chip.
    *   - options[].icon      — an optional small glyph left of the label (shapes copied from the original).
+   *   - options[].hideLabel — the glyph stands alone and the label becomes screen-reader-only. Auke asked
+   *                           for this on 27 Jul for the area choice ("replace bedrijventerrein and woonwijk
+   *                           with a logo showing resp. a factory and a home", text on mouse-over). Pass
+   *                           `title` as well: that is where the mouse user reads the word.
    *   - layout="wrap"       — same strip, allowed to run onto a second line (5+ options).
    *   - layout="column"     — vertical variant for long lists; segments go full width, label left-aligned.
    *   - after               — a snippet rendered per option NEXT TO the segment, inside the box. This is
@@ -41,6 +45,8 @@
    * @property {boolean} [disabled] the engine cannot serve it — not clickable
    * @property {boolean} [notBuilt] the original has it, this app does not yet — still clickable
    * @property {string}  [icon]     glyph name, see the `glyph` snippet below
+   * @property {boolean} [hideLabel] the icon IS the segment: the label moves into a screen-reader-only
+   *                                 span and (through `title`) into the tooltip — never thrown away
    * @property {string}  [title]
    * @property {string}  [testid]
    */
@@ -144,12 +150,23 @@
 
 <!-- The glyph set. Deliberately SHORT: the original AnyLogic app puts no icons on its radios or its sub-tab
      pills (measured across the main screen and the portal, screenshots-anylogic\), so shipping a pile of
-     shapes "in case" would add icons the original does not have. The one glyph here is the lock, which is
-     not the original's — it is this app's own honesty mark for a choice the engine refuses, and it was
-     already in use before this component owned it. The set grows one shape at a time, per measurement. -->
+     shapes "in case" would add icons the original does not have. The set grows one shape at a time, and
+     only when someone asked for that shape:
+       · lock    — not the original's; this app's own honesty mark for a choice the engine refuses,
+                   already in use before this component owned it;
+       · factory — the business park, asked for by Auke on 27 Jul ("a logo showing a factory");
+       · home    — the residential area, same ask ("and a home").
+     All three share one drawing language: 24x24 box, no fill, currentColor stroke at 2, so they inherit
+     the segment's ink and change with the chosen/unchosen state without a rule of their own. -->
 {#snippet glyph(name)}
   {#if name === 'lock'}
     <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+  {:else if name === 'factory'}
+    <!-- Chimney on the left, sawtooth shed roof to the right of it, standing on the ground line. -->
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 21h20"/><path d="M5 21V6h3v6"/><path d="M8 21V12l5 3v-3l5 3v6"/></svg>
+  {:else if name === 'home'}
+    <!-- Roof, two walls, a door — the plainest house that still reads as one at 14 px. -->
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
   {/if}
 {/snippet}
 
@@ -183,7 +200,10 @@
         onclick={() => pick(opt)}>
         {#if opt.disabled}<span class="seg__glyph" aria-hidden="true">{@render glyph('lock')}</span>
         {:else if opt.icon}<span class="seg__glyph" aria-hidden="true">{@render glyph(opt.icon)}</span>{/if}
-        <span class="seg__label">{opt.label}</span>
+        <!-- hideLabel: the word leaves the strip but not the button — it stays here for the screen reader
+             and it is on the button as `title` for the mouse. Never a naked icon. -->
+        {#if opt.hideLabel}<span class="sr-only">{opt.label}</span>
+        {:else}<span class="seg__label">{opt.label}</span>{/if}
         {#if opt.notBuilt}<span class="seg__todo">{t('seg.notBuilt')}</span>{/if}
       </button>
       {#if after}{@render after(opt)}{/if}

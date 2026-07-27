@@ -8,7 +8,8 @@
    - .lux-root zonder attribuut = dark (default voor kaart-app).
    ============================================================ */
 
-/* ---- Fonts — the remake's own pair (plan letter F2, Auke 26 Jul: "these are our fonts").
+/* ---- Fonts — the two Holon brand faces (plan letter F2, Auke 26 Jul: "these are our fonts")
+       plus Source Sans 3 for body and UI text (Auke, 27 juli: "er zijn maar drie fonts").
        Family names below are the binaries' REAL internal names, read from their name table:
        HolonBLOCK2CAPS (OTTO/CFF, Regular, v1.006) and HOLONline2 (OTTO/CFF, Regular, v1.006).
        Provenance, hashes and the v1-vs-v2 comparison: fonts/PROVENANCE.txt.
@@ -27,16 +28,39 @@
   font-style: normal;
   font-display: swap;
 }
+/* Source Sans 3, Adobe's variable release (SIL OFL 1.1). ONE file per style covers the whole
+   200-900 weight range, so `font-weight: 200 900` is not a claim about a static face: it tells the
+   browser this binary can render any weight in that span. Only the upright is preloaded in
+   index.html; the italic loads on demand, because the UI hardly uses it. */
+@font-face {
+  font-family: 'Source Sans 3';
+  src: url('fonts/SourceSans3VF-Upright.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Source Sans 3';
+  src: url('fonts/SourceSans3VF-Italic.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
 
 /* ============================================================
    THEMA-ONAFHANKELIJKE TOKENS
    ============================================================ */
 .lux-root, [data-theme] {
-  /* Typografie — two families only, exactly like the remake. Mulish is GONE (letter F2):
-     the remake has no third font, so body text is HOLONline2 and not a Google fallback. */
+  /* Typografie — THREE families since 27 juli, on Auke's ask ("er moeten maar drie fonts zijn:
+     HolonBLOCK, HOLONline en Source Sans 3"): display = HolonBLOCK2CAPS, koppen = HOLONline2,
+     body + UI = Source Sans 3 (Adobe's variable release, SIL OFL 1.1, shipped from fonts/ — no CDN).
+     Before this it was two families and body text was HOLONline2 as well; the brand face is a
+     display letter and was never drawn for long UI text. Mulish is still GONE (letter F2) — it was
+     removed on 26 juli and Source Sans 3 does not bring it back: it is a self-hosted OFL font, not
+     a Google-hosted fallback. The display and heading lines below are unchanged. */
   --lux-font-display: 'HolonBLOCK2CAPS', sans-serif;  /* alleen grote titels, 3-5 woorden */
   --lux-font-heading: 'HOLONline2', sans-serif;       /* sectiekoppen */
-  --lux-font-body: 'HOLONline2', sans-serif;          /* alle UI- en bodytekst */
+  --lux-font-body: 'Source Sans 3', sans-serif;       /* alle UI- en bodytekst */
   --lux-font-mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', monospace;
 
   --lux-text-xs: 12px;    /* badges, asissen — NOOIT kleiner dan 12px */

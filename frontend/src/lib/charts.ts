@@ -145,8 +145,10 @@ export interface CostsData {
 //   - the type scale is 12/13/15/18/24/34/48 px and text is NEVER smaller than 12 px (lux-tokens.css:42).
 //     The E0 audit counted 17 values below that floor in this file (3 x 10 px, 14 x 11 px); they all land on
 //     --lux-text-xs, and every other fontSize in the file reads the same token instead of a literal 12.
-//   - all chart text is HOLONline2 (--lux-font-body) — the remake's own font, embedded across its 18 chart
-//     agents. Nothing set fontFamily before, so every label rendered in the canvas default sans-serif.
+//   - all chart text follows --lux-font-body, which is Source Sans 3 since 27 juli (Auke: three fonts only —
+//     the Holon faces stay for display titles and headings, body and UI text moved to Source Sans 3). It read
+//     HOLONline2 until then. Nothing set fontFamily before, so every label rendered in the canvas default
+//     sans-serif; the token is what is read here, so this line follows the token wherever it goes next.
 // STYLE VALUES ONLY: the strings of this file are A-19 ground; the two token names below are the only ones added.
 function chartFontSize(): number {
   return parseFloat(cssVar('--lux-text-xs')) || 12

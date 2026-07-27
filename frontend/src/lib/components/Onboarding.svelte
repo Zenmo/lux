@@ -87,7 +87,9 @@
   .close:hover { color: var(--lux-accent); border-color: var(--lux-accent-border); }
   .content { position: relative; z-index: 1; width: min(520px, 92vw); text-align: center; }
 
-  .mark { width: 132px; height: auto; color: var(--lux-text); filter: drop-shadow(0 0 10px color-mix(in srgb, var(--lux-accent) 45%, transparent)); }
+  /* display:block + margin-inline:auto so the mark is centred by its own box, not only by the inherited
+     text-align:center on .content — it has to land squarely above the LUX wordmark (Auke, 27 juli). */
+  .mark { display: block; margin-inline: auto; width: 132px; height: auto; color: var(--lux-text); filter: drop-shadow(0 0 10px color-mix(in srgb, var(--lux-accent) 45%, transparent)); }
   .mark path {
     stroke-dasharray: 1; stroke-dashoffset: 1;
     animation: draw 1.7s cubic-bezier(.6,.05,.3,1) forwards;
@@ -98,10 +100,14 @@
 
   /* Type ladder on the token scale (was 3.2rem / 1rem / 0.95rem / 0.9rem / 0.75rem = 51.2 / 16 / 15.2 /
      14.4 / 12 px, five values off the scale): 48 (3xl display) - 15 (base) - 13 (sm) - 12 (xs floor).
-     The wordmark uses --lux-highlight, not --lux-brand-yellow: the raw brand yellow measures 1.50:1 on
-     the light theme's background, the highlight token is the one that darkens per theme for text. */
+     Colour of the wordmark: --lux-brand-yellow (#fcc200) in BOTH themes. This overrides the earlier
+     contrast reasoning that put --lux-highlight here (which resolves to the dark ochre #856200 in the
+     light theme, so the word did not read as yellow at all). Auke's explicit choice, 27 juli: "LUX text
+     on starting page in yellow" — yellow or black, no new colour introduced. Defensible because this is
+     a brand mark at 48px on the teal-washed splash, not body text, so the text-contrast token does not
+     apply to it; every other string on this screen keeps its per-theme text token. */
   .word { margin-top: var(--lux-space-3); opacity: 0; animation: rise 0.7s ease forwards; animation-delay: 1.15s; }
-  .lux { font-family: var(--lux-font-display, sans-serif); font-size: var(--lux-text-3xl); line-height: 1; color: var(--lux-highlight); letter-spacing: 0.02em; }
+  .lux { font-family: var(--lux-font-display, sans-serif); font-size: var(--lux-text-3xl); line-height: 1; color: var(--lux-brand-yellow); letter-spacing: 0.02em; }
   .tag { display: block; margin-top: var(--lux-space-1); font-family: var(--lux-font-heading, sans-serif); font-size: var(--lux-text-base); letter-spacing: 0.16em; color: var(--lux-text); }
 
   .pitch { margin: var(--lux-space-4) auto 0; max-width: 40ch; font-size: var(--lux-text-base); line-height: 1.5; color: var(--lux-text-muted); opacity: 0; animation: rise 0.6s ease forwards; animation-delay: 1.5s; }
@@ -127,8 +133,21 @@
   @keyframes drift { from { transform: translate(-4%, -3%) scale(1); } to { transform: translate(5%, 4%) scale(1.12); } }
 
   @media (prefers-reduced-motion: reduce) {
-    .splash, .glow, .mark path, .word, .pitch, .steps li, .cta, .hint { animation: none !important; }
-    .mark path { stroke-dashoffset: 0; }
+    .splash, .glow, .word, .pitch, .steps li, .cta, .hint { animation: none !important; }
     .word, .pitch, .steps li, .cta, .hint { opacity: 1; }
+
+    /* ONE deliberate exception to reduced motion, and only this one: the self-drawing beeldmerk keeps
+       animating. Auke asked in so many words (27 juli) to SEE the logo "drawn as an animation"; with
+       animations switched off in Windows he never saw it, because two rules killed it — the line above
+       in this file, and the global kill in lux-tokens.css (`.lux-root *, [data-theme] * {
+       animation-duration: 0.01ms !important }`). Re-asserting the draw here wins deterministically:
+       both declarations are !important, and the scoped `.mark path` out-specifies that universal
+       selector, so it does not depend on stylesheet order. The delays need !important too, because the
+       shorthand on the next line resets animation-delay to 0 at !important weight. Everything else on
+       this screen still honours reduced motion exactly as before: texts appear instantly, the
+       background glow and its drift stay off. */
+    .mark path { animation: draw 1.7s cubic-bezier(.6,.05,.3,1) forwards !important; }
+    .mark path:nth-child(n+2):nth-child(-n+5) { animation-delay: 0.5s !important; }
+    .mark path:nth-child(n+7) { animation-delay: 0.5s !important; }
   }
 </style>

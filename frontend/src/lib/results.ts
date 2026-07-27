@@ -101,16 +101,8 @@ export const CHARTS: readonly ChartDef[] = [
   { id: 'gelijktijdigheid', titleKey: 'results.chartTitle.gelijktijdigheid', labelKey: 'results.chart.gelijktijdigheid', mode: 'energy',
     chartType: null, source: 'ChartGelijktijdigheid', available: true,
     noteKey: 'results.chartNote.gelijktijdigheid' },
-  // G5-F1: STILL BLOCKED, and now visibly so. The two gespreksleidraad charts are the only chart rows left
-  // without engine data. The reason below is the measured one and is rendered on screen by the blocked card —
-  // it is no longer a row nothing can reach.
-  { id: 'gespreksleidraad', titleKey: 'results.chartTitle.gespreksleidraad', labelKey: 'results.chart.gespreksleidraad', mode: 'energy',
-    chartType: 'GESPREKSLEIDRAAD', source: 'ChartGespreksLeidraad', available: false,
-    noteKey: 'results.chartNote.gespreksleidraad' },
-  { id: 'gespreksleidraadBedrijven', titleKey: 'results.chartTitle.gespreksleidraadBedrijven',
-    labelKey: 'results.chart.gespreksleidraadBedrijven', mode: 'energy',
-    chartType: 'GESPREKSLEIDRAAD_BEDRIJVEN', source: 'ChartGespreksLeidraad', available: false,
-    noteKey: 'results.chartNote.gespreksleidraadBedrijven' },
+  // The two gespreksleidraad rows ("Leidraad", "Leidraad bedrijven") were parked on 27 Jul (Auke) until their
+  // content exists — see the vault note "Leidraad charts - parked until content".
 
   // --- Financieel ---
   { id: 'capexOpex', titleKey: 'results.chartTitle.capexOpex', labelKey: 'results.chart.capexOpex', mode: 'economic',
@@ -137,12 +129,13 @@ export const CHARTS: readonly ChartDef[] = [
  * The first four Energy entries and all four Economic entries are the demo project's own lists, verbatim
  * (REMAKE_DELTA - demo.md: Energy = PROFILES, BAR_TOTALS, LOAD_DURATION_CURVES, SANKEY; Economic =
  * CAPEX_AND_OPEX, CONNECTION_COSTS, ENERGY_COSTS, TOTAL_COSTS; Sustainability = CO2). The Energy list then
- * appends the charts lux2 serializes that the demo left commented out — deliberately MORE than 6, so the
- * 6-slot rule is visible in the running app instead of merely asserted.
+ * appends the charts lux2 serializes that the demo left commented out — deliberately MORE than 6 (nine since
+ * the two leidraad rows were parked on 27 Jul), so the 6-slot rule is visible in the running app instead of
+ * merely asserted.
  */
 export const CHART_SELECTION: Readonly<Record<ResultsMode, readonly string[]>> = {
   energy: ['profielen', 'aansluitingen', 'netbelasting', 'sankey', 'batteries', 'balans', 'apparaten', 'gto',
-    'gelijktijdigheid', 'gespreksleidraad', 'gespreksleidraadBedrijven'],
+    'gelijktijdigheid'],
   economic: ['capexOpex', 'connectionCosts', 'energyCosts', 'totalCosts'],
   sustainability: ['co2'],
 } as const

@@ -11,18 +11,27 @@
   //     time returns you to the language you came from. That language is remembered (in localStorage,
   //     next to the language itself), so a reload while in KEY still knows the way back.
   //
+  // LATER THE SAME DAY (Auke, 27 Jul) — THREE IDENTICAL SQUARES.
+  //   · "KEY" as a word was three letters wide and read as a fourth language. It is now the single
+  //     character #, on a button with exactly the theme toggle's geometry (29x29, padding 0, centred).
+  //     The sentence that says what it does moved into the tooltip and the aria-label, in full.
+  //   · The language toggle got the same 29x29 box (it was min-width 34 px). So language, # and the
+  //     sun/moon are now three identical rectangles side by side, with equal air between them —
+  //     App.svelte wraps the pair and the theme toggle in one gap-1 row for that.
+  //
   // WHY NOT COLOUR. The lead developer is colourblind, so no state here is carried by colour alone:
   //   · the language toggle carries its state as TEXT — the button literally reads NL or EN;
-  //   · the KEY toggle keeps CustomButton's three non-colour cues (check mark, ring, bold type) plus
-  //     `aria-pressed`, so "KEY is on" is readable as shape and as text.
+  //   · the # toggle carries THREE cues at once: `aria-pressed` for the screen reader, font-weight 800
+  //     against 700 for the eye, and the accent fill with --lux-on-accent ink for contrast. The fill is
+  //     the only one of the three that is colour, so switching it off would still leave the state
+  //     readable — which is the test.
   //
-  // The switch is deliberately NOT translated: "NL", "EN" and "KEY" read the same in both languages, and a
+  // The switch is deliberately NOT translated: "NL", "EN" and "#" read the same in both languages, and a
   // language control that renames itself is the classic way to strand a user who cannot read the current
-  // language. That matters doubly for KEY: in key-display mode every OTHER label on screen is a dotted row
+  // language. That matters doubly for #: in key-display mode every OTHER label on screen is a dotted row
   // name, so the switch is the one control that still says what it does. Its tooltips are bilingual for the
   // same reason, and they are literals on purpose — a tooltip pulled from the word list would turn into a
-  // row name exactly when you need it most.
-  import CustomButton from './CustomButton.svelte'
+  // row name exactly when you need it most. Auke dictated the Dutch off-state sentence verbatim.
   import { langState, setLanguage, type Lang } from '../i18n/lang.svelte'
 
   /** The two real languages. `key` is a display mode, not a language — see lib/i18n/lang.svelte.ts. */
@@ -70,24 +79,59 @@
           aria-label={`Taal / Language: ${ENDONYM[base]}. ${other.toUpperCase()} — ${ENDONYM[other]}`}>
     {base.toUpperCase()}
   </button>
-  <CustomButton
-    label="KEY"
-    selected={keyOn}
-    title={keyOn
-      ? `Terug naar ${ENDONYM[remembered]} / back to ${ENDONYM[remembered]}`
-      : 'Toon van elke tekst de rijnaam / show each text as its row name'}
-    onclick={toggleKey}
-  />
+  <!-- The # toggle. Same box as the theme toggle and the language toggle; the explanation lives in the
+       tooltip and the aria-label, which are LITERALS (see the header comment: in key mode the word list
+       would hand back a row name here). Off-state Dutch sentence is Auke's own wording. -->
+  <button type="button" class="nd-theme-toggle key-toggle" onclick={toggleKey}
+          data-testid="key-toggle" aria-pressed={keyOn}
+          class:key-toggle--on={keyOn}
+          title={keyOn
+            ? `Terug naar ${ENDONYM[remembered]} / back to ${ENDONYM[remembered]}`
+            : base === 'nl'
+              ? 'Laat de applicatienamen van de schermelementen zien'
+              : 'Show the application names of the screen elements'}
+          aria-label={keyOn
+            ? `Terug naar ${ENDONYM[remembered]} / back to ${ENDONYM[remembered]}`
+            : base === 'nl'
+              ? 'Laat de applicatienamen van de schermelementen zien'
+              : 'Show the application names of the screen elements'}>
+    #
+  </button>
 </div>
 
 <style>
-  /* Same box as the theme toggle, only wide enough for two capitals and with the digits-and-capitals
-     spacing that keeps NL and EN the same width (so the header does not shift a pixel on a switch). */
-  .lang-toggle {
-    min-width: 34px;
+  /* ONE SQUARE, THREE TIMES (Auke, 27 Jul): the language toggle, the # toggle and the theme toggle are the
+     same 29x29 box. The numbers are ThemeToggle's `.nd-theme-toggle--icon` numbers, repeated here rather
+     than shared, because that class also zeroes the icon gap — these two hold text, not an svg.
+     NL and EN are both two capitals, and tabular-nums plus the fixed width keep the header from shifting
+     a single pixel when you switch. */
+  .lang-toggle,
+  .key-toggle {
+    width: 29px;
+    height: 29px;
+    padding: 0;
     justify-content: center;
+    gap: 0;
     font-weight: 700;
-    letter-spacing: 0.04em;
     font-variant-numeric: tabular-nums;
+  }
+  .lang-toggle { letter-spacing: 0.04em; }
+  /* One character, so no tracking: a trailing letter-space would push the # off-centre in its square. */
+  .key-toggle { letter-spacing: 0; font-size: var(--lux-text-sm); }
+
+  /* Pressed = THREE cues, only one of which is colour (standing rule: the lead developer is colourblind):
+     `aria-pressed="true"` for the screen reader, weight 800 against 700 for the eye, and the accent fill
+     with --lux-on-accent ink — the pair lux-tokens.css measured at 4.86:1 — as the third. Drop the colour
+     and the state is still readable, which is the point. */
+  .key-toggle--on {
+    background: var(--lux-accent-fill);
+    border-color: var(--lux-accent-fill);
+    color: var(--lux-on-accent);
+    font-weight: 800;
+  }
+  .key-toggle--on:hover {
+    background: var(--lux-accent-fill-hover);
+    border-color: var(--lux-accent-fill-hover);
+    color: var(--lux-on-accent);
   }
 </style>
