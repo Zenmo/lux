@@ -76,6 +76,28 @@ Because every pull request now goes to a teammate, the rule in [[Workflow]] that
 > `The script committed and pushed to main on a clock.`
 > `5 copies on disk to 0.`
 
+## Is anything still able to push on its own? Swept 27 July
+
+Seven checks on this machine, all read-only:
+
+| Checked                                                              | Result                                                                                 |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Every file under `C:\dev\lux2` containing `git push` or `gh pr merge` | None. Only a deny-list line in settings, a git sample file, and prose in these notes.  |
+| `tools\board.sh`, the timer                                          | Gone. Zero copies on disk, worktrees included.                                          |
+| Active git hooks                                                     | One: `.githooks\post-commit`. It prints a warning and exits.                            |
+| GitHub Actions workflows (`ci.yml`, `ui-strings.yml`)                | Read-only: checkout, setup-java, setup-node, upload-artifact. No write right, no push.  |
+| Cron jobs and scheduled tasks (Claude and Windows)                   | None.                                                                                   |
+| Running processes looping                                            | None.                                                                                   |
+| The two reminders that fire each turn                                | Both only print. `tools\push-nudge.ps1` reads git and writes one line; it never pushes.  |
+
+**So nothing automatic pushes any more.** What is left is a person or a session typing `git push` while standing on the local `main`, which is 505 commits ahead of GitHub's. GitHub cannot block that on this plan. Two things close it, both cheap: point the local `main` back at GitHub's (`git branch -f main origin/main` — checked, nothing is lost, every commit on it is also on the working branch), and a `pre-push` hook that refuses `main`.
+
+## Where the work stands, and where to carry on
+
+- Pull request #65 is Erik's review target. **Do not commit onto `ui-remake`** while he is reading it — the thing under review would move under him.
+- The local branch `auke` already contains everything `ui-remake` has, plus seven commits. It is the natural working branch; carrying on there costs nothing and needs no new branch.
+- Three worktrees still hold work that has not reached it: 8 commits on `trackf/loader-split-for-ate`, 2 on `sun/shadows-c`, 1 on `e3b/overlays-legend`. Those merge into the working branch in the ordinary, unasked way.
+
 ## Open, not for me to settle
 
 - Erik's example writes `feature(loader)`, the specification he links uses `feat`. "Loosely follow" covers it, but one of the two should become the habit if a changelog tool is ever pointed at this.
