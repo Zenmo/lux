@@ -139,7 +139,7 @@ It is the only script here that fails Erik's question in both halves: nothing ne
 
 A sixth housekeeping script existed: `tools\board.sh`, a timer that committed and pushed to `main` on a clock. Its exact state, checked commit by commit:
 
-- **It is not on `main`, and never has been.** No commit on `origin/main` ever touched it; it was written on the `ui-remake` branch.
+- **It is not on `main`, and never has been.** No commit on `origin/main` ever touched it. It was written in this machine's own line of work — the line Erik later pushed to GitHub under the name `ui-remake`.
 - **It is not in this working copy.** A local commit deleted it; zero copies on disk, worktrees included.
 - **It is still on `origin/ui-remake`, the branch of [pull request #65](https://github.com/Zenmo/lux2/pull/65).** That branch adds the file relative to the point where it split off from `main`, so **merging #65 as it stands would put the timer script onto `main`.** Tracked in [[How to Git]].
 - **`.claude\settings.json` still lists a permission for it.** Harmless — a permission for a file that is not there — but Claude cannot remove it: that same file forbids Claude from editing itself, on purpose. A human edit clears it.
