@@ -10,6 +10,7 @@ kanban-plugin: board
 	Under *Energie* the AnyLogic app shows four buttons; ours shows nine. Two of the extra five are charts AnyLogic knows and its demo project simply had switched off; three are ones we gave a button they never had. Full account, with what each one costs to undo: [[Analysis - where the results menu deviates from AnyLogic]].
 	**Which menu do you want?**
 	- **A** — leave it as it is: nine buttons, everything the engine can draw is reachable. *(no work; the menu stops matching the original)*
+	Delete it!
 	- **B** — keep the two AnyLogic already knows (Opslag, GTO), drop the three we invented (Balans, Apparaten, Gelijktijdigheid). *(~15 min; loses the per-device breakdown and the year balance chart — nothing else shows them)* **← recommended**
 	- **C** — back to exactly the original four. *(~15 min; five working charts become unreachable)*
 	**Answer nothing and nothing changes** — the menu stays as it is today, and this card waits.
@@ -24,16 +25,18 @@ kanban-plugin: board
 	The question "are all those little helper scripts needed, and is it written down what they do?" now has an answer on paper: [[Reference - the scripts in this repo]]. Of the 25 scripts we wrote, 24 are used by something and each opens with a comment saying why it exists; **one** does neither — a 39-line rough scan that nothing runs, has no explanation at the top, and whose one published number turned out eight times too high and was corrected long ago.
 	**Do you want that one deleted?**
 	- **A** — delete it. *(2 min; nothing runs it, so nothing can break, and the answer to Erik becomes "25 out of 25")* **← recommended**
+	Delete it!
 	- **B** — keep it, and write a header on it saying it is a superseded rough estimate. *(10 min; the toolbox keeps a file nobody will run)*
 	**Answer nothing and nothing changes** — the file stays where it is and this card waits.
 - [ ] **A-44 · In 3D+ the buildings stay one colour when you switch a data layer on — do you want them to colour there too?**
-	In 2D and 3D each building takes its own colour from the layer you picked; in 3D+ they all stay teal. The reason is the 3D roof file: all 654 houses sit in it as one anonymous lump of triangles with no building numbers in it. Measured, with what each way out costs: [[Proposal - colouring the buildings in 3D+]].
+	In 2D and 3D each building takes its own colour from the layer you picked; in 3D+ they all stay teal. Not a limit of the national 3D building service — it hands out buildings one at a time, by number, and that is how we download them. **Our own build step then pours all 654 into one anonymous lump and throws the numbers away.** Measured, with what each way out costs: [[Proposal - colouring the buildings in 3D+]].
 	**Do you want the colours in 3D+, and how exact?**
-	- **A** — do it in the app with the data we already have. *(~2–4 h machine time, nothing to download; every building gets its right colour, but where two houses touch the colour seam on the facade can sit a hand's width onto the neighbour)* **← recommended**
-	- **B** — first put the building numbers into the 3D file, then colour. *(exact seams, but the program that builds those files is not in this repository — it has to be found or rewritten first, so the time is unknown, and it replaces a data file the team shares)*
+	- **A** — do it in the app, working out which triangle is which building from the outlines we already ship. *(~2–4 h machine time, nothing to re-download; every building gets its right colour, but where two houses touch the colour seam on the facade can sit a hand's width onto the neighbour)*
+	- **B** — write the building numbers back into the small companion file the build step already makes, then colour. *(~2–4 h; exact, no guessing anywhere; costs one re-run of the roof builder — it re-asks the service for each building — and replaces our two roof files)* **← recommended**
 	- **C** — leave it: 3D+ keeps one colour and you read a layer in 2D or 3D. *(no work)*
 	**Answer nothing and nothing changes** — 3D+ stays one colour and this card waits.
 	*Worth knowing either way*: in 3D and 3D+ the colour is the **only** difference between the classes — the hatch patterns and line thicknesses that tell them apart exist only in 2D. This card does not change that; say the word and the hatch can go onto the roofs as a separate job.
+
 
 ## Do
 

@@ -15,6 +15,18 @@ That is not an oversight in the switching; it is the data. In 2D and 3D the map 
 
 So the roofs get **one** colour, handed over once when you switch to 3D+, and there is no way to say "this triangle belongs to that building" — the file does not know.
 
+## Whose limitation is this? Ours.
+
+The national 3D building service (3D BAG) hands out buildings **one at a time, by their building number**. That is exactly how our own build step uses it: it reads our list of building numbers, and then asks the service for each number separately — one request per building, 654 requests for the Woonwijk. Nothing about that service is coarse or anonymous.
+
+The identity is lost in the last step, in **our own** program. While it works, that program holds each building's triangles as its own batch, and even does per-building work on them (it puts each building's floor at ground level separately). Then it pours all the batches into one list and writes what its own description calls a minimal 3D file: one buffer, one shape, one part. The building numbers are counted and thrown away.
+
+There was a good reason: one shape means the whole neighbourhood is drawn in a single pass, which is why 3D+ costs almost nothing to display. Splitting it into 654 separate shapes would trade that away. But that trade is not necessary — see route B.
+
+The program is on this machine: `C:\dev\lux-refactor\data\layers\bag\build\build_area_roofs.py`, in the predecessor repository, with both its input files still in place and all four of its dependencies installed (measured: Python 3.13.5, duckdb 1.5.4, pygltflib 1.16.5, mapbox_earcut 2.0.0, numpy 2.3.1).
+
+**One limit that is real, and no route removes it**: the service does not have a 3D shape for every building. Measured — Woonwijk **654 of 658**, Bedrijventerrein **150 of 162**. Those 4 and 12 buildings have no roof in 3D+ at all today, and will not get one whatever we choose here.
+
 ## Can the lump be cut back into buildings?
 
 Two routes were tried on the real files, offline, changing nothing.
@@ -34,11 +46,13 @@ Two routes were tried on the real files, offline, changing nothing.
 
 **A — colour it in the app, with the data we already ship.** Do the cut above once, when 3D+ mounts, then give every triangle its colour. Recolouring afterwards is rewriting one list of colours: no reload, no new download, one frame. Nothing outside this repo has to change. Cost **AT ~2–4 h**; **HT ~10 min** (look and say yes or no). The seam imprecision above is the price.
 
-**B — put the building number in the 3D file first, then colour.** The clean version: the file itself says which triangle belongs to which building, so there is no guessing at all, and the app code ends up identical to route A. The catch is that the program that builds those 3D files **is not in this repository** — only its output is — so it has to be found or rewritten, the download from the national 3D building service repeated, and a shared data file replaced. Cost **unknown until the builder is found** (unverified), and it touches data the team shares.
+**B — write the building numbers down where they were lost, then colour.** No guessing anywhere, and — this is the part that makes it cheap — **the 3D file itself does not have to change**. The builder already writes the triangles building by building, back to back, so a building occupies one unbroken stretch of the file. All that is missing is a note of where each stretch starts and ends. That note fits in the small companion file that already travels with each 3D model: 654 lines of "building number, number of triangles", a few kilobytes. The app then knows exactly which triangles are which, with no matching work at start-up and no colour landing on the wrong side of a wall.
+
+What it takes: a handful of lines added to the builder in the predecessor repository, one re-run per area (which re-asks the 3D service for each building — its own note says about 2 minutes per area, not verified today), and the two rebuilt files replacing the ones we ship. Cost **AT ~1–2 h** for that half, on top of the same colouring work the app needs either way, so **~2–4 h** all in — the same order as route A, without the imprecision. Risks, honestly: it depends on the national service still answering (not checked today), and it replaces two data files in this repository (2.2 MB and 0.5 MB).
 
 **C — leave 3D+ as it is.** One colour, and you read a data layer in 2D or 3D. Cost nothing; the 3D+ view keeps being the one place where the layers do not work.
 
-Routes A and B are not rivals: A can be swapped for B later without touching the interface, because both end with the same thing — a colour per triangle.
+Routes A and B are not rivals and neither is throwaway: the interface half is identical in both, and only the way the app learns which triangle belongs to which building differs. If the 3D service turns out to be unreachable, A still works.
 
 ## Two things worth knowing
 
@@ -48,8 +62,8 @@ Routes A and B are not rivals: A can be swapped for B later without touching the
 
 ## Recommendation
 
-**Route A.** It is contained in the front end, needs no new data and no download, and every building ends up in its right colour; the honest defect is a thin, mostly-hidden seam at party walls. If the data pipeline is opened for another reason anyway, replace it with route B then, at no cost to the interface.
+**Route B — put back what our own build step dropped.** It costs about the same as route A, and it is exact: no metre of slack, no colour on the wrong side of a wall, and nothing for the app to work out while you wait for 3D+ to appear. Route A stays available as the fallback if the national service cannot be reached on the day.
 
 ## How it was measured
 
-Four read-only probes over `C:\dev\lux2\frontend\public\data\woonwijk.roofs.glb` and `businesspark.roofs.glb` plus the matching `*.buildings.geojson`: file structure, cutting by geometry, cutting by footprint, and the distance between the two data sets. They wrote nothing and are not part of the app; they live in this session's scratch folder. Every number above comes from one of them, measured 27 Jul on commit `53e4074`.
+Four read-only probes over `C:\dev\lux2\frontend\public\data\woonwijk.roofs.glb` and `businesspark.roofs.glb` plus the matching `*.buildings.geojson`: file structure, cutting by geometry, cutting by footprint, and the distance between the two data sets. They wrote nothing and are not part of the app; they live in this session's scratch folder. Every number above comes from one of them, measured 27 Jul on commit `53e4074`. The account of where the building numbers are lost is read from the builder itself, `C:\dev\lux-refactor\data\layers\bag\build\build_area_roofs.py`; it was not re-run, so the 2-minutes-per-area figure is its own claim, not a measurement of today.
