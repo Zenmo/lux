@@ -94,12 +94,39 @@ Seven checks on this machine, all read-only:
 | Running processes looping                                            | None.                                                                                   |
 | The two reminders that fire each turn                                | Both only print. `tools\push-nudge.ps1` reads git and writes one line; it never pushes.  |
 
-**So nothing automatic pushes any more.** What is left is a person or a session typing `git push` while standing on the local `main`, which is 505 commits ahead of GitHub's. GitHub cannot block that on this plan. Two things close it, both cheap: point the local `main` back at GitHub's (`git branch -f main origin/main` — checked, nothing is lost, every commit on it is also on the working branch), and a `pre-push` hook that refuses `main`.
+**So nothing automatic pushes any more.** What is left is a person or a session typing `git push` while standing on the local `main`, which is some five hundred commits ahead of GitHub's. GitHub cannot block that on this plan.
+
+### Unloading the gun
+
+Two moves, both cheap, and they solve different halves of it:
+
+1. **Point the local `main` back at GitHub's** — `git branch -f main origin/main`. Checked: every commit currently on the local `main` is also on the working branch, so nothing is lost. After it, standing on `main` and pushing sends nothing, because there is nothing to send. This removes the big accident: five hundred commits landing at once, which is what Erik reset four times.
+2. **A `pre-push` hook that refuses `main`** — ten lines in `.githooks\pre-push`. `core.hooksPath` already points at that folder, so it works the moment the file exists, with no setting to remember. This removes the small accident: someone commits *new* work on `main` and pushes that.
+
+Honest about the limits: a hook is a guard rail, not a lock. `git push --no-verify` walks straight past it, and it only protects a clone that uses this hooks folder. The actual lock is GitHub's branch protection, and that needs either a paid plan or a public repository. Until then the rule rests on the two moves above plus attention.
+
+## Etiquette for the next pull request
+
+Continuing on the working branch and opening a pull request works — with one trap that is worth a sentence, because it is the sort of thing that annoys a reviewer.
+
+**The trap: a pull request from the working branch to `main` today shows 507 commits**, not the handful you just made, because `main` on GitHub does not have any of the earlier work yet. That is all of pull request #65 a second time, and Erik would be asked to review the same thing twice. Against `ui-remake` as base the same branch shows **9 commits** — the real new work. So either:
+
+- **Wait for #65 to merge**, then open the pull request against the new `main`. It will then show only what is new. Simplest.
+- **Or open it now with `ui-remake` as the base.** GitHub moves it over to `main` by itself once #65 is merged.
+
+The rest is ordinary courtesy:
+
+- **Squash when merging.** Four `board: heartbeat` commits are sitting in the history; a squash keeps them out of `main` and gives the merge one readable title.
+- **Write the pull-request title in Erik's format**, because a squash merge takes that title as the commit subject.
+- **Green before you ask.** `bash tools/wait-for-ci.sh` on the pull request number, on the head you actually pushed.
+- **Never force-push a branch someone is reading.**
+- **Bring the loose worktrees in first.** They hold 8, 2 and 1 commits that are not on the working branch yet; left behind, they are orphaned.
+- One thing already in our favour: the working branch contains the commit that deletes the timer script, which is still present in #65.
 
 ## Where the work stands, and where to carry on
 
 - Pull request #65 is Erik's review target. **Do not commit onto `ui-remake`** while he is reading it — the thing under review would move under him.
-- The local branch `auke` already contains everything `ui-remake` has, plus seven commits. It is the natural working branch; carrying on there costs nothing and needs no new branch.
+- The local branch `auke` already contains everything `ui-remake` has, plus the commits made since. It is the natural working branch; carrying on there costs nothing and needs no new branch. Its name says nothing about its content, though — renaming it is free until the first push and a nuisance after.
 - Three worktrees still hold work that has not reached it: 8 commits on `trackf/loader-split-for-ate`, 2 on `sun/shadows-c`, 1 on `e3b/overlays-legend`. Those merge into the working branch in the ordinary, unasked way.
 
 ## Open, not for me to settle
