@@ -1,5 +1,10 @@
 #!/bin/sh
-# sweep.sh — end-of-day janitor for this repo. Auke runs it (chat Run button or any terminal):
+# sweep.sh — end-of-day janitor for this repo. Auke runs it.
+# The chat Run button is POWERSHELL, and `bash` is not on the PATH there (Git for Windows keeps
+# bash.exe in Git\bin, off the PATH on purpose, so its find/sort don't shadow the Windows ones).
+# So from the Run button or any PowerShell prompt, in the repo folder:
+#   & "$env:ProgramFiles\Git\bin\bash.exe" tools/sweep.sh
+# From a Git Bash window, the short form still works:
 #   bash tools/sweep.sh
 # What it does, in order, printing a number for each step:
 #   1. kills every vite dev server on this machine (LUX is the only vite project here;
