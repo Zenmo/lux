@@ -25,13 +25,16 @@ export const mapChrome = $state({
   sun: null,
   /** The phase row name from sunLight.js (`sun.phase.night` … `sun.phase.day`). */
   phase: '',
+  /** Cast-shadow strength 0…1 from the same ramp row, so the bar can show it as `data-shadow`. */
+  shadow: 0,
 })
 
 export function publishLegend(groups) {
   mapChrome.legendGroups = groups ?? []
 }
 
-export function publishSun(sun, phase) {
+export function publishSun(sun, phase, shadow = 0) {
   mapChrome.sun = sun ?? null
   mapChrome.phase = phase ?? ''
+  mapChrome.shadow = shadow ?? 0
 }
