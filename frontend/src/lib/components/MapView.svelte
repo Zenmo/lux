@@ -7,7 +7,7 @@
   //   buildings = FeatureCollection van pand-voetafdrukken (data/<ds>.buildings.geojson), props {pandid,conn_ids,h,bj,gd,...}
   //   viewDim   = '2d' | '3d' | '3dplus'   (aanzicht-toggle; 3d/3d+ kantelen isometrisch)
   //   basemap   = 'dark' | 'light' | 'grijs' | 'luchtfoto'   (ondergrond; donker/licht volgen het thema in App)
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import maplibregl from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
   import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun } from '../map/roofs.js'
@@ -974,9 +974,31 @@
     return () => { sunPause(); obs.disconnect(); ro.disconnect(); map?.remove() }
   })
 
-  // Reageer op prop-wijzigingen (elk effect leest alleen zijn eigen state → geen kruis-triggers).
-  $effect(() => { const b = basemap; if (map && loaded) applyBase(b) })
-  $effect(() => { const d = viewDim; if (map && loaded) setViewDim(d) })
+  // React to prop changes. THE RULE: an effect here may depend on ITS OWN prop and on nothing else.
+  //
+  // WHY THE FIRST TWO ARE WRAPPED IN `untrack` (measured 27 Jul, this is the whole-screen flicker Auke
+  // reported). Svelte tracks every reactive read that happens SYNCHRONOUSLY inside an effect, including
+  // reads inside the functions it calls. `applyBase()` ends with `applySun()`, and `setViewDim()` does
+  // too (in 2D/3D it never awaits, so its body runs to the end synchronously). `applySun()` reads
+  // `sunNow` / `sunLookNow`, which are derived from `sunClock.hour` — so both effects silently took the
+  // playback clock as a dependency and re-ran TEN TIMES A SECOND while the sun was playing:
+  //
+  //   · the basemap effect removed and re-added the whole raster layer — measured 11 rebuilds per
+  //     second, one per clock tick. That is the flicker: the entire background of the screen deleted
+  //     and rebuilt, tile cache and all, 10x a second.
+  //   · the view effect re-ran the whole 2D/3D switch — measured 25 setLayoutProperty calls plus 5
+  //     easeTo camera animations per 5 ticks.
+  //
+  // BOTH WERE DORMANT UNTIL YOU PRESSED THEIR BUTTON, which is why it looked intermittent. On the first
+  // run the map is not loaded yet, so the `if` is false, the body is never entered and the clock is
+  // never read; the load handler calls applyBase/setViewDim itself, outside any effect. The dependency
+  // is only captured the first time the effect runs WITH the map up — i.e. the first press of a basemap
+  // or view button. Reloading the page disarms it again.
+  //
+  // `untrack` keeps the dependency at exactly the prop on the line, which is what the rule above says.
+  // Nothing is lost by it: `map` and `loaded` are plain `let`, not state, so they were never triggers.
+  $effect(() => { const b = basemap; if (map && loaded) untrack(() => applyBase(b)) })
+  $effect(() => { const d = viewDim; if (map && loaded) untrack(() => setViewDim(d)) })
   $effect(() => {
     const g = geo, b = buildings // eslint-disable-line no-unused-vars
     if (!map || !loaded || !g) return
