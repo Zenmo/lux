@@ -176,6 +176,16 @@ export async function showRoofs(map, dataset, kleur) {
 
 export function hideRoofs(map) {
   if (curLayer && map && map.getLayer(LAYER_ID)) { try { map.removeLayer(LAYER_ID) } catch { /* ignore */ } }
+  // DE DIEPTEKAART MOET TERUG (gemeten 27 juli, en het kostte een WebGL-context). Een schaduwkaart van
+  // 4096x4096 is ~67 MB grafisch geheugen. Elke mount maakt er een; zonder dit opruimen lekt er per
+  // gebiedswissel 67 MB weg, en na een paar wissels valt de WebGL-context om — waarna 3D+ met
+  // "Cannot read properties of null (reading 'alpha')" niet meer laadt, want three.js kan geen
+  // renderer maken op een verloren context. Vóór de schaduw was er niets van deze orde te lekken.
+  if (curLights) {
+    try { curLights.dir.shadow.dispose() } catch { /* ignore */ }
+    try { curLights.groundMat.dispose() } catch { /* ignore */ }
+    try { curLights.groundGeo.dispose() } catch { /* ignore */ }
+  }
   curLayer = null
   curDataset = null
   curLights = null   // de lampen horen bij de verwijderde laag; lastSun blijft, voor de volgende mount
@@ -286,7 +296,8 @@ function makeLayer(anchorLngLat, group, bounds) {
       // een onzichtbaar vlak hoort niets achter zich weg te knippen.
       const groundSide = 2 * (bounds.radius + 2 * SHADOW_MARGIN_M)
       const groundMat = new THREE.ShadowMaterial({ opacity: SHADOW_GROUND_OPACITY, transparent: true, depthWrite: false, side: THREE.DoubleSide })
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(groundSide, groundSide), groundMat)
+      const groundGeo = new THREE.PlaneGeometry(groundSide, groundSide)
+      const ground = new THREE.Mesh(groundGeo, groundMat)
       ground.position.set(bounds.center.x, bounds.center.y, 0)
       ground.receiveShadow = true
       ground.castShadow = false
@@ -295,7 +306,7 @@ function makeLayer(anchorLngLat, group, bounds) {
       // De lampen worden hier AANGEMAAKT maar niet hier INGESTELD: kleur, sterkte, richting en
       // schaduwsterkte komen van setRoofSun(), en de laatst gezette stand wordt meteen toegepast zodat
       // 3D+ opkomt op de stand van de klok. Zonder klok: FALLBACK_SUN (zuiden, 45°).
-      curLights = { amb, dir: zon, groundMat, renderer: this.renderer, strength: 0, bounds: { center: bounds.center, shadowDist: 2 * radius } }
+      curLights = { amb, dir: zon, groundMat, groundGeo, renderer: this.renderer, strength: 0, bounds: { center: bounds.center, shadowDist: 2 * radius } }
       applySunToLights(curLights, lastSun || FALLBACK_SUN)
       this.scene.add(amb)
       this.scene.add(zon)
@@ -330,6 +341,18 @@ function makeLayer(anchorLngLat, group, bounds) {
       if (prof) gl.finish()
       const t0 = prof ? performance.now() : 0
       this.renderer.resetState()
+      // ── DE VIEWPORT, en waarom deze regel er MOET staan (gemeten 27 juli) ────────────────────────
+      // Zonder schaduw raakte three.js de viewport nooit aan en tekende hij dus gewoon in die van
+      // MapLibre. De schaduw-pass tekent in een eigen framebuffer en zet daarna `setRenderTarget(null)`
+      // terug — en DIE zet de viewport op de maat die three.js zelf onthoudt, de canvasmaat van het
+      // moment dat de renderer werd gemaakt. Verandert het venster daarna van maat, dan tekent elke
+      // frame WAARMEE DE ZON BEWEEGT de daken in een verkleind hoekje. Gemeten in de meetopstelling:
+      // canvas van 400x300 naar 1280x800, en elke schaduw-frame zette de daken terug in een blok van
+      // 400x300 linksonder. Eén regel per frame (een Vector4-kopie) haalt dat weg; de scissor krijgt
+      // dezelfde maat, want `setRenderTarget` zet die net zo goed terug.
+      const vw = gl.drawingBufferWidth, vh = gl.drawingBufferHeight
+      this.renderer.setViewport(0, 0, vw, vh)
+      this.renderer.setScissor(0, 0, vw, vh)
       this.renderer.render(this.scene, this.camera)
       if (prof) {
         gl.finish()
