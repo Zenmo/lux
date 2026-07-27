@@ -38,20 +38,28 @@ That model is sound and it is what most teams do. It does not slow the building 
 
 **1 — The local `main` is a loaded gun.** The `main` branch on this machine is 503 commits ahead of GitHub's. Any session that happens to sit on `main` and pushes re-runs today exactly. Because GitHub cannot block it, the only reliable stop is local: a `pre-push` hook that refuses to push `main`, plus resetting local `main` to GitHub's version once #65 is merged. Until that is done, "don't push main" is a thing to remember, and remembering is what failed today.
 
-**2 — Our own working agreement still orders sessions to merge.** [[Workflow]] says committing *and merging* are a standing mandate, that a merge must never hang, and that a session is finished only when its branch is merged. Every future session reads that and will try to put its work on `main` itself. The sentence has to become: commit freely, push the branch freely, open the pull request freely — and stop there. **The merge is a human act by someone else.** This is a text change in [[Workflow]] and it is the difference between the new rule holding and quietly eroding.
+**2 — Our own working agreement says "merge" without saying where.** [[Workflow]] makes committing *and merging* a standing mandate, says a merge must never hang, and calls a session finished only when its branch is merged. All of that stays true and stays free — it only has to name its target. **Merging between our own branches does not change at all**: a session branch goes into the working branch the moment it is done and green, without asking anyone, exactly as now. That is what keeps parallel sessions from jamming, and it is still right. **Only the last hop is no longer ours** — working branch into `main` — and that one becomes a pull request a second person approves. Written down today, [[Workflow]] never says which branch it means, so a session will read it as `main`. Naming the target is the whole change.
 
 **3 — The timer script is still inside pull request #65.** `tools/board.sh` is present on the `ui-remake` branch; it is only deleted in local commit `17c0c07`, which is not in the pull request. If #65 merges as it stands, the script that caused the four resets lands on `main`. Adding that one commit to the branch before the merge fixes it.
 
 **4 — The push reminder counts against the wrong branch.** A reminder fires on every turn here: *"503 local commits not yet on GitHub… good moment for the joint push ritual."* It measures the distance to `main`. Under the new rule that number is meaningless and the nudge points at the forbidden action. It should measure the distance to the working branch, or go.
 
-## The routine, per unit of work
+## The routine — two levels, and only the top one is gated
 
-1. Never work on `main`. Start from a fresh branch off the current `main`.
-2. Commit as often as it helps — that does not change.
-3. Push the branch as often as you like. Pushing a branch is free and disturbs nobody.
-4. When something is finished and green, open a pull request to `main`, squashed into one commit with a title in Erik's format above.
-5. A second person approves and merges. We do not merge our own.
-6. After the merge, a fresh branch off the new `main`.
+**Inside our own work — unchanged, nothing to ask anyone:**
+
+1. Never work on `main`. A session branches off the working branch.
+2. Commit as often as it helps.
+3. Push the branch whenever. Pushing a branch disturbs nobody.
+4. Finished and green → **merge it into the working branch yourself, straight away**, delete the branch, remove the worktree. Same mandate as before, same reason: it is how the other sessions see the way is clear.
+
+**From the working branch to `main` — the new gate:**
+
+5. When a piece of meaning is finished, open a pull request from the working branch to `main`, squashed into one commit titled in Erik's format above.
+6. A second person approves and merges it. We never merge our own into `main`.
+7. After the merge, the working branch starts fresh off the new `main`.
+
+Because every pull request now goes to a teammate, the rule in [[Workflow]] that a pull request someone else reads must be green on its pushed head — `bash tools/wait-for-ci.sh <pr>` — applies to all of them, not just the occasional one.
 
 ## Is this the best approach? Opinion, marked as opinion
 
