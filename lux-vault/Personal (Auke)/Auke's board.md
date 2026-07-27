@@ -6,6 +6,28 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
+- [ ] **A-45 · The flickering is fixed. Do you also want the ground to go dark at night, or not?**
+	The flicker is gone: the map's background was being deleted and rebuilt eleven times a second, and it is now zero times. Measured, with what caused it: [[Plan - the simulation clock and the run button]] §2. One small thing is left over — while the sun rises or sets, the app re-tints the background map about nine times a second, which keeps the map redrawing ~55 times a second. That costs battery and can give a faint shimmer under the see-through panels.
+	**How should the ground get dark at night?**
+	- **A** — lay a dark pane over the map instead of re-tinting the map. *(1–2 h machine time; the map does no extra work at all, and the flat 3D blocks can finally go dark too)* **← recommended**
+	- **B** — leave the ground bright around the clock; night shows only on the 3D+ roofs and in the sky. *(30 min; nothing can shimmer, but midnight looks like noon on the ground)*
+	- **C** — leave it exactly as it is. *(no work; ~55 redraws a second through dawn and dusk)*
+	**Answer nothing and nothing changes** — option C by default; the big flicker stays fixed either way.
+- [ ] **A-46 · Do you want the running clock you had in AnyLogic, and how far should it reach?**
+	You asked for it back: start on a chosen day, set a speed, and watch things move. The clock itself already exists and already drives the sun and the shadows; what is missing is a start moment, a speed, a home under **SCENARIO**, and a marker walking across the charts. One thing measured that decides the ceiling: the engine sends **totals only** for the 38 grid nodes and 227 connections — no time series — so cables lighting up as they overload cannot be built until the engine sends more. Detail: [[Plan - the simulation clock and the run button]] §3.
+	**How far do you want it built?**
+	- **A** — the map only: start day, speed, and the control moved under SCENARIO. *(4–6 h; sun, sky, ground and shadows walk through the day, charts stay still)*
+	- **B** — the map **and** the charts: a marker that walks the net-balance chart across the year and the two week charts inside their week. *(8–13 h; the moment on the map is the moment in the graph — this is the version that gives the feel you described)* **← recommended**
+	- **C** — not now. *(no work; the clock stays a play button in the top bar)*
+	- **D** — B, plus ask Erik for a load profile per cable so the overloading can join later. *(same 8–13 h now; the cable part cannot start until he answers)*
+	**Answer nothing and nothing changes** — the clock stays as it is today and this card waits.
+- [ ] **A-47 · Shall the year stop recalculating by itself, so you press play when you are ready?**
+	Today, letting go of a slider starts a full recalculation. **Measured today: 11 to 16 seconds each.** Set three sliders one after another and that is three runs, two of them wasted. You asked for the grey banner **"Click here to compute a year"** with a play symbol to appear instead, and for the computing to start when you click it. The banner already exists with those exact words; it just has to become a button. Detail: [[Plan - the simulation clock and the run button]] §4.
+	**Do we switch to computing only on your click?**
+	- **A** — yes, and the scenario buttons (Toekomstplannen, Buurtbatterij, …) keep computing straight away, because that is one deliberate click and not a drag. *(3–5 h; the sliders you moved are marked so you can see which numbers are out of date)* **← recommended**
+	- **B** — yes, for everything including the scenario buttons. *(same work; more consistent, but picking a scenario then needs two clicks)*
+	- **C** — leave it as it is: every slider starts a recalculation on its own. *(no work)*
+	**Answer nothing and nothing changes** — every slider keeps starting its own 11–16 second run.
 - [ ] **A-41 · The Energie menu has 9 buttons where the original has 4 — do we keep them?**
 	Under *Energie* the AnyLogic app shows four buttons; ours shows nine. Two of the extra five are charts AnyLogic knows and its demo project simply had switched off; three are ones we gave a button they never had. Full account, with what each one costs to undo: [[Analysis - where the results menu deviates from AnyLogic]].
 	**Which menu do you want?**

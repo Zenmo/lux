@@ -2,6 +2,18 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-27 — The flicker: the map's background was being rebuilt 11 times a second (`bebfc2f`)
+
+**Auke reported that switching the sun on and pressing play makes the whole screen flicker, that it is sometimes suddenly fine, and that clicking *foto* makes it wrong again. All three parts of that description turned out to be one fault, and it is repaired.**
+
+- **What it was**: two effects in the map component had silently taken the playback clock as an input — the one that swaps the background map and the one that switches 2D/3D/3D+. Both end by re-applying the sun, and re-applying the sun reads the clock. So every tick of the clock (10 per second) re-ran the whole background swap, which **removes and re-adds the background layer**, and re-ran the whole view switch, which rewrites layer visibility and starts a camera animation.
+- **Measured before → after**, sun on, clock playing, after pressing a background button and 3D → 2D: background layer rebuilt **11 → 0** per second; layer-visibility writes **25 → 0** per 5 ticks; camera animations started **5 → 0** per 5 ticks. Single-tick proof: one tick gave exactly **one** removal + one rebuild, five ticks gave five, standing still gave none.
+- **Why it looked intermittent**, which is the part that made it hard to describe: both effects are asleep until you press their button. On the first run the map does not exist yet, the body is skipped and the clock is never read; the dependency is captured the first time the effect runs with a map already up — the first press of *kaart*, *PDOK*, *foto*, *2D*, *3D* or *3D+*. A page reload puts it back to sleep.
+- **The cure**: both calls wrapped in `untrack`, which holds each effect to the one prop on its own line — exactly what the comment above them already claimed to be true.
+- **Checked**: svelte-check **183 files, 0 errors, 0 warnings**; `npm run build` green in **2.59 s**; **0 console errors** in the running app; every number above read off the running app through the map's own handles, not off the code. **No human eye has seen the after-state** — the browser pane could not composite, so this is measured, not looked at.
+- **Left over, deliberately not changed** (it is a look choice, not a defect): during dawn and dusk the three background brightness/colour settings are written ~9 times a second, which holds the map at **56 redraws per second** (measured 0 with those writes suppressed, 0 at full daylight, 0 standing still). Options and a recommendation: card **A-45**.
+- **Two feature asks from the same message were written up, not built**: the AnyLogic-style running clock, and stopping the automatic recalculation. [[Plan - the simulation clock and the run button]], cards **A-46** and **A-47**. Measured while writing it: one full-year recompute costs **15.6 / 10.9 / 11.1 s** (three runs, business park, 1.04 MB back each time), and the engine sends **no time series at all** for the 38 grid nodes and 227 connections — so "watch the cables overload" needs an engine change first.
+
 ## 2026-07-27 — The company screen filled in again, and the filter title got off the filter panel (`93fcfe8`)
 
 **Two screens Auke reported from his own screenshots. One typing mistake, one layout collision — unrelated, both repaired.**
