@@ -48,6 +48,20 @@ Rows 1–6 are the six real buttons; 7–9 sit in the **second, indented row** u
 
 *(The screenshot also shows "Leidraad" and "Leidraad bedrijven" in that second row. Those two were removed on 27 Jul on Auke's instruction — [[Leidraad charts - parked until content]]. Today the second row has three items.)*
 
+## 2a. The six-button cap has no reason to exist in our app *(Auke's question, 27 Jul)*
+
+Auke asked why the six-slot maximum is still being treated as a rule now that we have left AnyLogic. The honest answer: **it is a leftover, and it is the direct cause of the split menu.**
+
+**Why AnyLogic had it.** In AnyLogic the six buttons are *literal drawn shapes* — six rectangles with six text labels, placed on the canvas at design time (`c_chartButtons`, six 90×20 rounded rectangles). That presentation model cannot create a seventh shape while the app runs, so the code relabels the six it has and throws the rest of the list away with a log line. **It is a drawing-canvas limit, not a design opinion.**
+
+**Why we have it.** Our row is generated from a list; a seventh button is a seventh array element. Nothing stops it. We reproduced the cap on purpose: while proving the port was faithful, the rule *itself* was part of what had to be demonstrated — the code comment says so, "deliberately MORE than 6 … so the 6-slot rule is visible in the running app instead of merely asserted" ([results.ts:130](frontend/src/lib/results.ts:130)). Then, because a silent drop is dishonest, we built a **second row** to make the dropped buttons reachable again.
+
+So today the cap buys nothing and costs: a menu split into two rows that mean different things, an extra block of markup, and a paragraph of explanation. **We are working around a limitation we chose to keep.**
+
+**The one real thing underneath it.** "How many buttons fit on one line" is a genuine question — the right rail is 440 px wide (560 px on wide screens), and card A-40 shortened four labels precisely so six would fit. Nine will not fit on one line at that width. So the layout constraint is real; *"exactly six, because the AnyLogic canvas had six shapes drawn on it"* is not the reason for it.
+
+**Cost to drop the rule:** delete the trim in [results.ts:195](frontend/src/lib/results.ts:195) and the overflow block in [ResultsPanel.svelte:566](frontend/src/lib/components/ResultsPanel.svelte:566) — the row then wraps to two lines by itself, with every button equal. Roughly 15 minutes, no data or chart change. What is lost: the running app stops being evidence that the port reproduced AnyLogic's own rule. That mattered while parity was the deliverable; it is a demonstration, not a feature.
+
 ## 3. Where "Balans" comes from
 
 Auke's reading is right that *Netto balans* is a sub-choice inside Profielen — **and it is also a separate drawing in AnyLogic**. Both are true, and that is the whole story:
@@ -112,6 +126,7 @@ Four of the six words were shortened on 27 Jul (card A-40) to keep the row on on
 | Apparaten as a button | one line + one row | the per-device breakdown becomes unreachable — it cannot go back into Profielen without a serializer change |
 | Gelijktijdigheid as a button | one line + one row | the year electricity balance chart becomes unreachable |
 | The second (overflow) row | delete a block in `ResultsPanel.svelte` | surplus charts go back to being silently dropped, as in the original |
+| The six-button cap itself (§2a) | delete the trim + the overflow block | the running app stops demonstrating that we reproduced AnyLogic's own rule; the button row wraps to two lines instead |
 | Short button words | six rows in `labels.ts` | the row wraps to two lines at the current rail width |
 
 **Nothing in this list is expensive.** The menu is data, exactly as issue #5 asked for; reverting is editing a list, not rewriting screens.

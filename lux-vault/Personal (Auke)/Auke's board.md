@@ -13,6 +13,13 @@ kanban-plugin: board
 	- **B** — keep the two AnyLogic already knows (Opslag, GTO), drop the three we invented (Balans, Apparaten, Gelijktijdigheid). *(~15 min; loses the per-device breakdown and the year balance chart — nothing else shows them)* **← recommended**
 	- **C** — back to exactly the original four. *(~15 min; five working charts become unreachable)*
 	**Answer nothing and nothing changes** — the menu stays as it is today, and this card waits.
+- [ ] **A-42 · The chart menu is split over two rows because AnyLogic could only draw six buttons — do we drop that limit?**
+	AnyLogic's menu had exactly six buttons because they were six shapes drawn on its canvas; it could not make a seventh while running. We copied that limit, and then built a second row underneath to reach the buttons the limit pushed out. In our app nothing stops a seventh button. Why it is written down: [[Analysis - where the results menu deviates from AnyLogic]] §2a.
+	**Do you want one menu instead of two rows?**
+	- **A** — drop the limit: one menu, every button equal, wrapping to a second line when it needs to. *(~15 min; no chart or number changes)* **← recommended**
+	- **B** — leave it: six buttons plus an indented second row, as today. *(no work; the split stays, and it only makes sense if you know the AnyLogic story)*
+	- **C** — keep six and hide the rest again, like the original. *(~5 min; three working charts become unreachable — only sensible together with option C on A-41)*
+	**Answer nothing and nothing changes** — the two rows stay.
 
 ## Do
 
