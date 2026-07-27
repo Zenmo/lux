@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from 'svelte'
   import ThemeToggle from './lib/components/ThemeToggle.svelte'
   import LanguageSwitch from './lib/components/LanguageSwitch.svelte'
   import SegmentedControl from './lib/components/SegmentedControl.svelte'
@@ -25,6 +26,7 @@
   import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing } from './lib/api.js'
   import { themeState } from './lib/theme.svelte.js'
   import { t, tf } from './lib/i18n/labels'
+  import { langState } from './lib/i18n/lang.svelte'
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
     ordinalOf, isCategorical, ENERGY_LABEL_ORDER } from './lib/overlays'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './lib/uimode.svelte'
@@ -964,25 +966,53 @@
   // dus geen aparte thema->ondergrond-koppeling meer nodig.
   $effect(() => { const b = basemap; try { localStorage.setItem('lux-basemap', b) } catch { /* ignore */ } })
 
-  // The header is flex-wrap: on a narrow window it grows to two rows — measured on this machine, 59px at
-  // a 1600px window and 107px at 1280px — and then every fixed number underneath it is wrong. E1 named
-  // this ResizeObserver as the follow-up and left --lux-header-gap at a flat 72px; the top strip is what
-  // makes it visible, because with a flat 72px the strip disappears behind a wrapped header.
-  // This only READS the existing <header> element (its markup belongs to PR #42 and is not touched) and
-  // writes the measured height + 13px of air to --lux-header-gap on <html>; --lux-header-offset follows on
-  // its own. Without the observer the flat 72px from lux-tokens.css simply stays.
+  // The header could grow to two rows on a narrow window — measured on this machine, 59px at a 1600px
+  // window and 107px at 1280px — and then every fixed number underneath it is wrong. E1 named this
+  // ResizeObserver as the follow-up and left --lux-header-gap at a flat 72px; the top strip is what
+  // makes it visible, because with a flat 72px the strip disappears behind a wrapped header. (Since
+  // 27 July two rows are the LAST resort — dropping the logos comes first — but the bar can still grow,
+  // so the measurement is needed exactly as before.)
+  // This only READS the existing <header> element and writes the measured height + 13px of air to
+  // --lux-header-gap on <html>; --lux-header-offset follows on its own. Without the observer the flat
+  // 72px from lux-tokens.css simply stays.
+  //
+  // SINCE 27 JULY the same observer also decides WHICH LOGOS FIT — see the "ONE ROW" block below. Both
+  // jobs live in one `apply()` so there is a single observer story in this file: one measurement, then
+  // the height token and the logo decision fall out of it.
   $effect(() => {
-    if (typeof ResizeObserver === 'undefined') return
+    if (typeof ResizeObserver === 'undefined') {
+      // No observer, no measurement: fall back to the old behaviour (two rows are allowed) rather than
+      // letting a nowrap row run off the screen unmeasured.
+      headerWrap = true
+      return
+    }
     const el = document.querySelector('header')
     if (!el) return
     const apply = () => {
       const h = Math.round(el.getBoundingClientRect().height)
       if (h > 0) document.documentElement.style.setProperty('--lux-header-gap', `${h + 13}px`)
+      fitHeader(el)
     }
-    apply()
+    untrack(() => apply())
     const ro = new ResizeObserver(apply)
     ro.observe(el)
     return () => { ro.disconnect(); document.documentElement.style.removeProperty('--lux-header-gap') }
+  })
+
+  // The bar is always the full width of the window, so the observer above only ever fires on a RESIZE.
+  // What it cannot see is the CONTENT of the row getting wider or narrower on its own: the NL->EN switch
+  // makes labels longer, the sun clock appears next to the sun switch, legend and sun disappear with the
+  // map or during the company portal, and the "static data" warning comes and goes with the engine. This
+  // sibling effect re-runs the same fit after any of those, one frame later — by then the new widths are
+  // laid out and getBoundingClientRect tells the truth.
+  $effect(() => {
+    void live; void geo; void portalOpen; void sunClock.enabled; void langState.current
+    if (typeof requestAnimationFrame === 'undefined') return
+    const id = requestAnimationFrame(() => {
+      const el = document.querySelector('header')
+      if (el) fitHeader(el)
+    })
+    return () => cancelAnimationFrame(id)
   })
 
   // --- Debounced POST on slider moves (absolute setters -> sending the changed sliders is idempotent) ---
@@ -1029,6 +1059,93 @@
   // THE ZENMO LOGO sits beside it under the SAME rule: equal height, so equal air.
   const LOGO_H = 56
 
+  // ── ONE ROW UNTIL BOTH LOGOS ARE GONE (Auke, 27 Jul) ──────────────────────────────────────────────
+  // Auke's instruction, verbatim: "Plaats Zenmo aan het einde van de witregel bovenaan en laat het logo
+  // wegvallen als het niet op het scherm past in plaats van het scherm twee regels te maken. Laat dan
+  // het logo links wegvallen in plaats van het scherm twee regels te maken. Centreer de overige buttons
+  // en ga over op twee regels als het ondanks het weglaten van de twee logo's echt niet meer past."
+  //
+  // THE DROP ORDER, in exactly this sequence — never shrink a logo, never wrap early:
+  //   1. Zenmo moves to the far RIGHT end of the row (it used to stand next to LUX on the left);
+  //   2. the row no longer fits on one line  -> the ZENMO logo goes;
+  //   3. it still does not fit               -> the LUX logo goes as well;
+  //   4. with a logo gone the buttons CENTRE themselves: there is a growing spacer on EACH side of the
+  //      button block, so the free space is always split in two equal halves and nothing keeps pushing
+  //      the buttons to one edge;
+  //   5. and only if it STILL does not fit with both logos gone may the bar break into two rows —
+  //      the old flex-wrap behaviour, kept as the last resort.
+  //
+  // HOW THE FIT IS MEASURED. Not by "is it overflowing right now": the two spacers always stretch the
+  // row to exactly the bar's width, so scrollWidth would never exceed clientWidth and a dropped logo
+  // could never come back. Instead every child is measured at its NATURAL width (they are all
+  // flex: 0 0 auto, see the style block at the bottom, so they are never squeezed and never grow; the
+  // spacers are the one exception and count as zero width, only for their gap) and are added up with
+  // the real column gap and padding read off the element. That sum is what one line would cost;
+  // comparing it with clientWidth answers the question for a configuration that is NOT on screen —
+  // which is exactly what deciding to bring a logo back requires. A hidden logo keeps its last measured
+  // width in luxW/zenmoW; both are height-locked SVGs, so that width is a constant, seeded from the
+  // artwork's own aspect ratio.
+  //
+  // WHY THE 24 px MARGIN (anti-flap). A logo is dropped as soon as the row overflows, but it is only
+  // brought back when there is its own width PLUS 24 px of slack. Without that dead band the two
+  // decisions would sit on the same pixel: hiding Zenmo frees exactly Zenmo's width, the row then fits,
+  // "it fits, so show it again" puts it back, the row overflows again — and the logo blinks at every
+  // sub-pixel wobble of a drag-resize (a re-flowed image, an appearing scrollbar, an integer-rounded
+  // width). 24 px turns that knife edge into a band you have to cross deliberately.
+  const HEADER_FIT_MARGIN = 24
+  // Aspect ratios of the two brand files: public/LUX-logo.svg is 663.336 x 308.329 and
+  // public/zenmo-logo.svg 686.116 x 359.152. At LOGO_H = 56 that is ~120 px and ~107 px wide. These are
+  // only the seed values — the first real measurement replaces them.
+  let luxW = 0
+  let zenmoW = 0
+  let showLux = $state(true)
+  let showZenmo = $state(true)
+  let headerWrap = $state(false)
+
+  function fitHeader(el) {
+    if (!el || !el.isConnected) return
+    const cs = getComputedStyle(el)
+    const gap = parseFloat(cs.columnGap) || 0
+    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+
+    // Everything that is never dropped: the buttons and, when the engine is not live, the warning. The
+    // two spacers are counted as items (they cost a gap each) but never as width — their width IS the
+    // free space, so counting it would make every row look exactly full. They stay in the DOM in the
+    // two-row fallback too, collapsed to zero width, so that this sum does not change between the two
+    // modes; a sum that jumps by two gaps at the wrap threshold would flip the bar back and forth.
+    let fixedW = 0
+    let items = 0
+    for (const child of el.children) {
+      const role = child.dataset ? child.dataset.headbar : ''
+      if (role === 'lux' || role === 'zenmo') continue
+      if (role !== 'spacer') fixedW += child.getBoundingClientRect().width
+      items++
+    }
+    const luxEl = el.querySelector('[data-headbar="lux"]')
+    const zenmoEl = el.querySelector('[data-headbar="zenmo"]')
+    const lw = luxEl ? luxEl.getBoundingClientRect().width : 0
+    const zw = zenmoEl ? zenmoEl.getBoundingClientRect().width : 0
+    if (lw > 10) luxW = lw
+    if (zw > 10) zenmoW = zw
+    const luxCost = (luxW || LOGO_H * (663.336 / 308.329)) + gap
+    const zenmoCost = (zenmoW || LOGO_H * (686.116 / 359.152)) + gap
+
+    const avail = el.clientWidth
+    if (avail <= 0) return
+    const bare = padX + fixedW + gap * Math.max(0, items - 1)
+    const needLux = bare + luxCost
+    const needBoth = needLux + zenmoCost
+
+    // Hide on the bare threshold, show only with HEADER_FIT_MARGIN of slack on top of it.
+    const nextLux = showLux ? needLux <= avail : needLux + HEADER_FIT_MARGIN <= avail
+    const nextZenmo = nextLux && (showZenmo ? needBoth <= avail : needBoth + HEADER_FIT_MARGIN <= avail)
+    const nextWrap = headerWrap ? bare + HEADER_FIT_MARGIN > avail : bare > avail
+
+    if (showLux !== nextLux) showLux = nextLux
+    if (showZenmo !== nextZenmo) showZenmo = nextZenmo
+    if (headerWrap !== nextWrap) headerWrap = nextWrap
+  }
+
   async function onScenarioPick(name) {
     if (!catalog) return
     busy = true
@@ -1061,13 +1178,23 @@
      solid bg-surface — in the light theme --lux-surface is #ffffff, so actually white; the dark theme
      keeps its own dark surface. The blur went with it: there is nothing to blur behind an opaque bar.
      py-0 belongs to the logo sizing above — the header shrinks from 81 px to 57 px. -->
-<header class="sticky inset-x-0 top-0 z-30 flex flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-0 lg:fixed lg:gap-4 lg:px-6">
+<!-- THE ROW ITSELF NEVER WRAPS while a logo is still on it (Auke, 27 Jul) — the drop order, the
+     measurement and the anti-flap margin are written out at `ONE ROW UNTIL BOTH LOGOS ARE GONE` in the
+     script above. `flex-wrap` therefore no longer lives in this class list: nowrap is the normal state
+     and `is-wrapping` (last resort, both logos already gone) turns wrapping back on, both in the <style>
+     block at the bottom. min-height is LOGO_H + the 1 px bottom border, so the bar keeps the exact 57 px
+     it has today when the logos drop out and nothing underneath it jumps. -->
+<header class="sticky inset-x-0 top-0 z-30 flex items-center gap-3 border-b border-border bg-surface px-4 py-0 lg:fixed lg:gap-4 lg:px-6"
+        class:is-wrapping={headerWrap} style="min-height:{LOGO_H + 1}px">
   <!-- TWEE MERKEN, één maat (Auke, 27 juli): LUX groter, en Zenmo ernaast onder dezelfde regel. Het
        Zenmo-bestand is het merkbestand uit de huisstijl, niet nagetekend — de herkomst staat in
-       lib/components/Logo.svelte. -->
-  <div class="flex items-center gap-3">
-    <h1 class="flex"><Logo height={LOGO_H} /></h1>
-    <Logo brand="zenmo" height={LOGO_H} /></div>
+       lib/components/Logo.svelte.
+       SINDS 27 JULI STAAN ZE NIET MEER NAAST ELKAAR: LUX blijft vooraan, Zenmo is naar het eind van de
+       balk verhuisd (onderaan dit blok) en valt als eerste weg als de regel te smal wordt. Een
+       weggevallen logo staat niet in de DOM, dus het laat ook geen gat en geen schermlezer-tekst achter. -->
+  {#if showLux}
+    <h1 class="flex" data-headbar="lux"><Logo height={LOGO_H} /></h1>
+  {/if}
   <!-- Smaakronde 1 (Auke, 26 juli): de badges "AnyLogic-vrij" en "Live engine" zijn weg — die vertellen de
        kijker iets over onze bouw, niet over zijn gebied. De WAARSCHUWING blijft staan: als de engine niet
        draait kijk je naar een bevroren momentopname, en dat mag het scherm niet verzwijgen. -->
@@ -1077,7 +1204,11 @@
       {t('app.static.badge')}
     </span>
   {/if}
-  <div class="flex-1"></div>
+  <!-- TWO SPACERS, one on each side of the button block: both grow from zero, so the leftover space is
+       split in two equal halves and the buttons sit in the middle of whatever is left — centred outright
+       once both logos are gone, and centred in the remaining space when only LUX is still there. They
+       are marked `spacer` because the fit measurement must count their gap but never their width. -->
+  <div data-headbar="spacer" aria-hidden="true"></div>
   <SegmentedControl options={datasets} bind:value={dataset} ariaLabel={t('app.aria.dataset')} />
   <SegmentedControl options={dims} bind:value={viewDim} ariaLabel={t('app.aria.view')} />
   <SegmentedControl options={basemaps} bind:value={basemap} ariaLabel={t('app.aria.basemap')} />
@@ -1215,6 +1346,13 @@
     <LanguageSwitch />
     <ThemeToggle />
   </div>
+  <div data-headbar="spacer" aria-hidden="true"></div>
+  <!-- ZENMO AAN HET EIND VAN DE REGEL (Auke, 27 juli): "Plaats Zenmo aan het einde van de witregel
+       bovenaan". Het is nu het LAATSTE kind van de balk, na de thema-knop, en het eerste dat wegvalt
+       als de regel te smal wordt — liever geen tweede merk dan een tweede regel. -->
+  {#if showZenmo}
+    <div class="flex" data-headbar="zenmo"><Logo brand="zenmo" height={LOGO_H} /></div>
+  {/if}
 </header>
 
 <Onboarding open={showIntro} onclose={closeIntro} />
@@ -1437,6 +1575,26 @@
 </main>
 
 <style>
+  /* ── THE TOP BAR STAYS ONE ROW (Auke, 27 Jul) ────────────────────────────────────────────────────
+     The reasoning, the drop order and the anti-flap margin are in the script, at `ONE ROW UNTIL BOTH
+     LOGOS ARE GONE`. Three rules is all it takes here:
+
+     1. nowrap is the NORMAL state. Wrapping is what the instruction wants to avoid, so it is only
+        switched on by `.is-wrapping`, which the fit only sets once both logos have already gone.
+     2. every direct child keeps its natural width (`flex: 0 0 auto`). Without this the buttons would
+        quietly squeeze themselves on a narrow window instead of overflowing, the row would always
+        "fit", and no logo would ever be dropped — and the width measurement would be measuring the
+        squeezed sizes, not the real ones.
+     3. the two spacers are the exception: they grow from zero, split the free space evenly and so
+        centre the button block. In the two-row fallback they collapse to nothing (the rows are centred
+        by justify-content there) but they stay in the DOM, so the measured row cost does not change
+        between the two modes. */
+  header { flex-wrap: nowrap; }
+  header > :global(*) { flex: 0 0 auto; }
+  header > :global([data-headbar='spacer']) { flex: 1 1 0%; }
+  header.is-wrapping { flex-wrap: wrap; justify-content: center; }
+  header.is-wrapping > :global([data-headbar='spacer']) { flex: 0 0 0%; }
+
   /* Indeterminate voortgangsbalk (schuift herhaald over de volle breedte). */
   .progress-bar { width: 35%; will-change: transform; animation: lux-progress 1.15s ease-in-out infinite; }
   @keyframes lux-progress {

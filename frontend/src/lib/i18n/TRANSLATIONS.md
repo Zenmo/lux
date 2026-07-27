@@ -1,4 +1,4 @@
-# UI strings — Dutch and English, all 1073 rows
+# UI strings — Dutch and English, all 1087 rows
 
 Generated from `frontend/src/lib/i18n/labels.ts` (A-16 · make the interface bilingual).
 It is the review sheet for the English column: the Dutch is frozen, so mark only the EN cells you
@@ -1079,55 +1079,70 @@ Reading the table:
 | 1021 | `controls.info.slider` | Nog niet gebouwd — hier komt de uitleg bij "{name}". | Not built yet — the explanation for "{name}" goes here. |
 | 1022 | `controls.scenarioGroup` | Kies scenario | Choose scenario |
 | 1023 | `controls.custom` | Custom | Custom |
-| 1024 | `controls.types` | Types | Types |
-| 1025 | `controls.typeAria` | Type | Type |
-| 1026 | `controls.ehub.show` | De energiehub tonen | Show the energy hub |
-| 1027 | `controls.ehub.notWired` | De energiehub is hier nog niet aangesloten | The energy hub is not wired up here yet |
-| 1028 | `onboarding.aria` | Welkom bij LUX energy twin | Welcome to LUX energy twin |
-| 1029 | `onboarding.wholeYear` | heel jaar | a whole year |
-| 1030 | `onboarding.left` | Links | On the left |
-| 1031 | `onboarding.right` | Rechts | On the right |
-| 1032 | `onboarding.map` | kaart | map |
-| 1033 | `onboarding.cta` | Aan de slag | Get started |
-| 1034 | `slots.err.noStorage` | Deze browser wil niets opslaan (privémodus of vol). Er is niets bewaard. | This browser will not store anything (private mode or full). Nothing was saved. |
-| 1035 | `slots.err.noName` | Geef het scenario eerst een naam. | Give the scenario a name first. |
-| 1036 | `slots.err.notLoadedSave` | De schuiven zijn nog niet geladen, dus er is niets om te bewaren. | The sliders have not loaded yet, so there is nothing to save. |
-| 1037 | `slots.err.noSliders` | Er staan nog geen schuiven op het scherm, dus er is niets om te bewaren. | There are no sliders on the screen yet, so there is nothing to save. |
-| 1038 | `slots.err.full` | Er passen {max} scenario's op dit apparaat. Verwijder er eerst een. | {max} scenarios fit on this device. Delete one first. |
-| 1039 | `slots.err.notLoadedLoad` | De schuiven zijn nog niet geladen, dus er is niets om in te laden. | The sliders have not loaded yet, so there is nothing to load. |
-| 1040 | `slots.err.gone` | Dat scenario staat niet meer op dit apparaat. | That scenario is no longer on this device. |
-| 1041 | `onboarding.pitch.a` | Sleep aan zon, wind, batterijen en vraag — en zie een␣ | Drag sun, wind, batteries and demand — and watch␣ |
-| 1042 | `onboarding.pitch.b` | ␣in seconden herrekenen. Volledig in de browser, zonder AnyLogic. | ␣recompute in seconds. Entirely in the browser, without AnyLogic. |
-| 1043 | `onboarding.step1.b` | ␣stel je het scenario in. | ␣is where you set the scenario. |
-| 1044 | `onboarding.step2.b` | ␣lezen de kengetallen en grafieken mee. | ␣the key figures and charts read along. |
-| 1045 | `onboarding.step3.a` | De␣ | The␣ |
-| 1046 | `onboarding.step3.b` | ␣toont de netinfrastructuur. | ␣shows the grid infrastructure. |
-| 1047 | `onboarding.hint.a` | Later terugzien? Klik op␣ | Want to see this again? Click␣ |
-| 1048 | `onboarding.hint.b` | ␣rechtsboven. | ␣at the top right. |
-| 1049 | `capex.dialog.countA` | Meegerekend:␣ | Counted:␣ |
-| 1050 | `capex.dialog.countB` | ␣van de␣ | ␣of the␣ |
-| 1051 | `capex.dialog.countC` | ␣assets die deze doorrekening heeft. | ␣assets this run has. |
-| 1052 | `controls.customNote.a` | Een handmatige schuif zet het scenario op␣ | Moving a slider by hand sets the scenario to␣ |
-| 1053 | `controls.customNote.b` | ␣en herrekent het jaar. | ␣and recomputes the year. |
+| 1024 | `controls.typeAria` | Type | Type |
+| 1025 | `controls.ehub.show` | De energiehub tonen | Show the energy hub |
+| 1026 | `controls.ehub.notWired` | De energiehub is hier nog niet aangesloten | The energy hub is not wired up here yet |
+| 1027 | `onboarding.aria` | Welkom bij LUX energy twin | Welcome to LUX energy twin |
+| 1028 | `onboarding.wholeYear` | heel jaar | a whole year |
+| 1029 | `onboarding.left` | Links | On the left |
+| 1030 | `onboarding.right` | Rechts | On the right |
+| 1031 | `onboarding.map` | kaart | map |
+| 1032 | `onboarding.cta` | Aan de slag | Get started |
+| 1033 | `slots.err.noStorage` | Deze browser wil niets opslaan (privémodus of vol). Er is niets bewaard. | This browser will not store anything (private mode or full). Nothing was saved. |
+| 1034 | `slots.err.noName` | Geef het scenario eerst een naam. | Give the scenario a name first. |
+| 1035 | `slots.err.notLoadedSave` | De schuiven zijn nog niet geladen, dus er is niets om te bewaren. | The sliders have not loaded yet, so there is nothing to save. |
+| 1036 | `slots.err.noSliders` | Er staan nog geen schuiven op het scherm, dus er is niets om te bewaren. | There are no sliders on the screen yet, so there is nothing to save. |
+| 1037 | `slots.err.full` | Er passen {max} scenario's op dit apparaat. Verwijder er eerst een. | {max} scenarios fit on this device. Delete one first. |
+| 1038 | `slots.err.notLoadedLoad` | De schuiven zijn nog niet geladen, dus er is niets om in te laden. | The sliders have not loaded yet, so there is nothing to load. |
+| 1039 | `slots.err.gone` | Dat scenario staat niet meer op dit apparaat. | That scenario is no longer on this device. |
+| 1040 | `onboarding.pitch.a` | Sleep aan zon, wind, batterijen en vraag — en zie een␣ | Drag sun, wind, batteries and demand — and watch␣ |
+| 1041 | `onboarding.pitch.b` | ␣in seconden herrekenen. Volledig in de browser, zonder AnyLogic. | ␣recompute in seconds. Entirely in the browser, without AnyLogic. |
+| 1042 | `onboarding.step1.b` | ␣stel je het scenario in. | ␣is where you set the scenario. |
+| 1043 | `onboarding.step2.b` | ␣lezen de kengetallen en grafieken mee. | ␣the key figures and charts read along. |
+| 1044 | `onboarding.step3.a` | De␣ | The␣ |
+| 1045 | `onboarding.step3.b` | ␣toont de netinfrastructuur. | ␣shows the grid infrastructure. |
+| 1046 | `onboarding.hint.a` | Later terugzien? Klik op␣ | Want to see this again? Click␣ |
+| 1047 | `onboarding.hint.b` | ␣rechtsboven. | ␣at the top right. |
+| 1048 | `capex.dialog.countA` | Meegerekend:␣ | Counted:␣ |
+| 1049 | `capex.dialog.countB` | ␣van de␣ | ␣of the␣ |
+| 1050 | `capex.dialog.countC` | ␣assets die deze doorrekening heeft. | ␣assets this run has. |
+| 1051 | `controls.customNote.a` | Een handmatige schuif zet het scenario op␣ | Moving a slider by hand sets the scenario to␣ |
+| 1052 | `controls.customNote.b` | ␣en herrekent het jaar. | ␣and recomputes the year. |
+| | **The ⓘ texts the engine does not serve (Auke, 27 Jul: "voeg overal waar er een i is de tekst toe")** | | |
+| 1053 | `controls.info.scenario.huidige` | Het huidige scenario bevat de energie dynamieken van dit moment. Dit omvat o.a. de huidige zonnepanelen, het aantal elektrische voertuigen per buurt, de energie consumptie profielen van bedrijven en de huidige gasconsumptie voor verwarming. | The current scenario holds the energy dynamics of this moment. That covers, among other things, the solar panels installed today, the number of electric vehicles per neighbourhood, the energy consumption profiles of the companies and the gas consumption for heating as it is now. |
+| 1054 | `controls.info.scenario.toekomstplannen` | Dit scenario voert bij elk bedrijf de plannen uit die het zelf heeft opgegeven: extra zonnepanelen op het dak, een batterij, een andere aansluitcapaciteit en een ander verwarmingssysteem. De gezamenlijke buurtbatterij en de waterstofinstallatie blijven hier uit staan; die horen bij de twee scenario's eronder. | This scenario carries out, per company, the plans that company entered itself: extra solar panels on the roof, a battery, a different connection capacity and a different heating system. The shared neighbourhood battery and the hydrogen installation stay switched off here; they belong to the two scenarios below. |
+| 1055 | `controls.info.scenario.buurtbatterij` | Hetzelfde als Toekomstplannen, en daar bovenop gaat de gezamenlijke buurtbatterij van het gebied aan. Die batterij laadt op als er stroom over is en levert weer terug als er tekort is, en vlakt zo het profiel van het hele gebied af. | The same as Future plans, and on top of that the area's shared neighbourhood battery is switched on. That battery charges when there is power to spare and gives it back when there is a shortfall, flattening the profile of the whole area. |
+| 1056 | `controls.info.scenario.waterstof` | Hetzelfde als Toekomstplannen, en daar bovenop gaat de waterstofinstallatie aan, die van stroom waterstof maakt. Bij bedrijven die nieuwe elektrische vrachtwagens in hun plannen hebben staan, gaat ongeveer de helft daarvan op waterstof rijden in plaats van op stroom. | The same as Future plans, and on top of that the hydrogen installation is switched on, which turns electricity into hydrogen. At companies whose plans contain new electric trucks, about half of those run on hydrogen instead of on electricity. |
+| 1057 | `controls.info.scenario.netcongestie2030` | Een beeld van de wijk in 2030 zonder opslag: de helft van de daken heeft zonnepanelen, 6 van de 10 woningen verwarmen met een warmtepomp, 4 van de 10 koken elektrisch, 3 van de 10 rijden elektrisch en alle openbare laadpalen staan aan. Thuisbatterijen zijn er niet en de buurtbatterijen staan uit. | A picture of the neighbourhood in 2030 without storage: half of the roofs carry solar panels, 6 in 10 homes heat with a heat pump, 4 in 10 cook electrically, 3 in 10 drive electric and every public charging point is switched on. There are no home batteries and the neighbourhood batteries are off. |
+| 1058 | `controls.info.scenario.oplossing2030` | Dezelfde wijk in 2030 als het scenario erboven, maar nu mét opslag: elk huis met zonnepanelen krijgt er een thuisbatterij bij en de drie buurtbatterijen staan aan. Zonnepanelen, warmtepompen, elektrisch koken en elektrisch rijden staan precies gelijk, zodat het verschil alleen de opslag is. | The same neighbourhood in 2030 as the scenario above, but now with storage: every house with solar panels also gets a home battery, and the three neighbourhood batteries are switched on. Solar panels, heat pumps, electric cooking and electric driving are set exactly the same, so the only difference is the storage. |
+| 1059 | `controls.info.slider.householdHtDistrictHeating` | Met deze schuif stel je in welk deel van de woningen verwarmt via een warmtenet op hoge temperatuur. Dat gaat zowel over het verwarmen van de ruimtes als over warm water: de woning krijgt er een afleverset voor, in plaats van een eigen ketel of warmtepomp. | This slider sets what share of the homes is heated through a high-temperature heat network. That covers both space heating and hot water: the home gets a delivery set for it instead of its own boiler or heat pump. |
+| 1060 | `controls.info.slider.householdLtDistrictHeating` | Deze regel laat zien welk deel van de woningen vandaag op een warmtenet op lage temperatuur zit. Hij is niet te verzetten: het oorspronkelijke model kan dit type niet bouwen, dus hem omhoog zetten zou de verwarming uit die woningen halen zonder er iets voor terug te zetten. | This row shows what share of the homes is on a low-temperature heat network today. It cannot be moved: the original model cannot build this type, so raising it would take the heating out of those homes without putting anything back. |
+| 1061 | `controls.info.slider.companyGasBurner` | Met deze schuif stel je in welk deel van de bedrijven verwarmt met een gasketel. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen. | This slider sets what share of the companies heats with a gas boiler. That covers space heating, the demand for hot water and any heat used in business processes. |
+| 1062 | `controls.info.slider.companyHybridHeatpump` | Met deze schuif stel je in welk deel van de bedrijven verwarmt met een hybride warmtepomp: een warmtepomp met een gasbrander ernaast. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen. | This slider sets what share of the companies heats with a hybrid heat pump: a heat pump with a gas burner alongside it. That covers space heating, the demand for hot water and any heat used in business processes. |
+| 1063 | `controls.info.slider.companyHeatPump` | Met deze schuif stel je in welk deel van de bedrijven verwarmt met een elektrische warmtepomp. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen; die warmte komt dan uit stroom in plaats van uit gas. | This slider sets what share of the companies heats with an electric heat pump. That covers space heating, the demand for hot water and any heat used in business processes; that heat then comes from electricity instead of from gas. |
+| 1064 | `controls.info.slider.companyDistrictHeating` | Met deze schuif stel je in welk deel van de bedrijven verwarmt via een warmtenet op hoge temperatuur. Is er voor dat net geen warmtebron ingesteld, dan telt de geleverde warmte als import van buiten het gebied. | This slider sets what share of the companies is heated through a high-temperature heat network. If no heat source is set for that network, the delivered heat counts as import from outside the area. |
+| 1065 | `controls.info.slider.companyEboiler` | Deze regel hoort bij bedrijven die verwarmen met een elektrische boiler. Hij is niet te verzetten: ook in het oorspronkelijke model doet deze schuif niets, en hem hier werkend maken zou een rekenregel verzinnen die nergens bestaat. | This row belongs to companies that heat with an electric boiler. It cannot be moved: in the original model this slider does nothing either, and making it work here would invent a calculation that exists nowhere. |
+| 1066 | `controls.info.slider.companyCustomHeating` | Deze regel laat zien welk deel van de bedrijven verwarmt met een eigen, samengesteld systeem: meerdere warmtebronnen naast elkaar, of een andere ingewikkelde situatie. Zo'n systeem is niet door één ander systeem te vervangen, dus deze regel is wel af te lezen maar niet te verzetten. | This row shows what share of the companies heats with its own, composite system: several heat sources side by side, or another complicated situation. Such a system cannot be swapped for one single other system, so this row can be read but not moved. |
+| 1067 | `controls.info.slider.companySpreadCharging` | Zet je dit aan, dan laden de voertuigen van alle bedrijven in het gebied slim: ze laden zo hard als er nog ruimte is binnen de aansluiting, in plaats van meteen op vol vermogen. Zou de accu daardoor niet op tijd vol zijn, dan wordt aan het eind alsnog op vol vermogen geladen. | Switch this on and the vehicles of every company in the area charge smartly: they charge as hard as there is still room within the connection, instead of going to full power straight away. If the battery would then not be full in time, it still charges at full power at the end. |
 | | **Chart download names — the id in the PNG file name and the download aria-label** | | |
-| 1054 | `chart.name.monthBalance` | maandbalans | month balance |
-| 1055 | `chart.name.yearBalance` | jaarbalans | year balance |
-| 1056 | `chart.name.building` | pand | building |
-| 1057 | `common.on` | aan | on |
-| 1058 | `mapLegend.title` | LEGENDA | LEGEND |
+| 1068 | `chart.name.monthBalance` | maandbalans | month balance |
+| 1069 | `chart.name.yearBalance` | jaarbalans | year balance |
+| 1070 | `chart.name.building` | pand | building |
+| 1071 | `common.on` | aan | on |
+| 1072 | `mapLegend.title` | LEGENDA | LEGEND |
 | | **Mode ids in download names — the raw state id that used to leak into the PNG name** | | |
-| 1059 | `mode.jaar` | jaar | year |
-| 1060 | `mode.maand` | maand | month |
-| 1061 | `mode.zomer` | zomer | summer |
-| 1062 | `mode.winter` | winter | winter |
-| 1063 | `mode.seizoen` | seizoen | season |
-| 1064 | `mode.dagnacht` | dag-nacht | day-night |
-| 1065 | `mode.week` | week | week |
-| 1066 | `mode.weekweekend` | week-weekend | week-weekend |
-| 1067 | `mode.zomerwinter` | zomer-winter | summer-winter |
-| 1068 | `mode.hoogste` | hoogste afname | highest offtake |
-| 1069 | `mode.laagste` | laagste afname | lowest offtake |
-| 1070 | `mode.nacht` | nacht | night |
-| 1071 | `mode.dag` | dag | day |
-| 1072 | `mode.weekdagen` | weekdagen | weekdays |
-| 1073 | `mode.weekend` | weekend | weekend |
+| 1073 | `mode.jaar` | jaar | year |
+| 1074 | `mode.maand` | maand | month |
+| 1075 | `mode.zomer` | zomer | summer |
+| 1076 | `mode.winter` | winter | winter |
+| 1077 | `mode.seizoen` | seizoen | season |
+| 1078 | `mode.dagnacht` | dag-nacht | day-night |
+| 1079 | `mode.week` | week | week |
+| 1080 | `mode.weekweekend` | week-weekend | week-weekend |
+| 1081 | `mode.zomerwinter` | zomer-winter | summer-winter |
+| 1082 | `mode.hoogste` | hoogste afname | highest offtake |
+| 1083 | `mode.laagste` | laagste afname | lowest offtake |
+| 1084 | `mode.nacht` | nacht | night |
+| 1085 | `mode.dag` | dag | day |
+| 1086 | `mode.weekdagen` | weekdagen | weekdays |
+| 1087 | `mode.weekend` | weekend | weekend |

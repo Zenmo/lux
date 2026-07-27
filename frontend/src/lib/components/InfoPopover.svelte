@@ -7,10 +7,38 @@
   // 2.22-2.60:1 — below the WCAG 1.4.11 non-text minimum of 3:1. The third removed it with nothing in its
   // place. Letting lux-tokens.css:229 stand is the compliant indicator and needs no per-component rule.
   import { tick } from 'svelte'
+  import { CONTROL_INFO } from '../chartInfo.js'
   import type { ChartInfo } from '../chartInfo.js'
-  import { t, tf } from '../i18n/labels.js'
+  import { LABELS, t, tf } from '../i18n/labels.js'
+  import type { LabelKey } from '../i18n/labels.js'
+  import { LANGS } from '../i18n/lang.svelte'
 
   let { title = '', info }: { title?: string; info: ChartInfo } = $props()
+
+  // ── WHAT THE POPOVER SAYS ───────────────────────────────────────────────────────────────────────────────
+  // Two kinds of caller land here and they hand in two different things:
+  //   ResultsPanel  → a ROW NAME from the string table (`info.<chart>.what`), to be looked up with `t()`.
+  //   ControlPanel  → text it already resolved: the engine's own help text for that slider (GET /catalog →
+  //                   `infoTexts`), or — when the engine serves none — the "nog niet gebouwd" placeholder.
+  // `say()` therefore looks a string up only when it IS a row name and prints it as it stands otherwise.
+  // This is also a repair: since the texts moved into the table (A-16), `t()` was called on BOTH kinds, and
+  // `t()` dereferences `LABELS[key]` unguarded — so opening a slider or scenario ⓘ threw. (Auke, 27 juli)
+  const isKey = (s: string): s is LabelKey => Object.prototype.hasOwnProperty.call(LABELS, s)
+  const say = (s: string): string => (isKey(s) ? t(s) : s)
+
+  // The engine serves no help text for 9 sliders and for none of the scenarios; ControlPanel then hands in
+  // the placeholder row. Their explanations live in the string table instead, listed per control name in
+  // `CONTROL_INFO` (lib/chartInfo.ts). THE ENGINE STILL WINS: the table row is only used when the text handed
+  // in IS that placeholder, so a served `infoTexts` entry is never overruled. (Auke, 27 juli)
+  const PLACEHOLDER_ROWS = ['controls.info.scenario', 'controls.info.slider'] as const
+  const isPlaceholder = (text: string, name: string): boolean =>
+    PLACEHOLDER_ROWS.some((k) => LANGS.some((l) => text === tf(k, { name }, l)))
+
+  const whatText = $derived.by(() => {
+    const shown = info.what ? say(info.what) : ''
+    const own = CONTROL_INFO[title]
+    return own && shown && isPlaceholder(shown, title) ? t(own) : shown
+  })
 
   let open = $state(false)
   let btn = $state<HTMLButtonElement | undefined>(undefined)
@@ -65,9 +93,18 @@
   onclick={toggle}
   aria-expanded={open}
   aria-label={tf('info.button.explain', { title })}
-  class="grid h-5 w-5 place-items-center rounded-full border border-border text-faint transition hover:border-accent hover:text-accent {open ? 'border-accent text-accent' : ''}">
-  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-    <line x1="12" y1="11" x2="12" y2="16" /><circle cx="12" cy="7.5" r="0.6" fill="currentColor" stroke="none" />
+  class="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-border text-faint transition hover:border-accent hover:text-accent {open ? 'border-accent text-accent' : ''}">
+  <!-- THE "i", AT THE ORIGINAL'S RATIO (Auke, 27 juli: "maak de i groter, dezelfde verhouding als in de
+       AnyLogic applicatie"). MEASURED, not guessed: screenshots-anylogic\chrome_nJ9BPgvLTa.png, three ⓘ
+       icons read off the pixels (two scenario rows in the left rail + the "Consumptie" chart title) and all
+       three identical — circle 15 px across, glyph (dot top to stem bottom) 8 px = 0.53 of the diameter,
+       ring stroke ≈1.5 px, stem ≈1.3 px wide. The old glyph was 4.5 px in a 20 px circle = 0.23, so it read
+       as a speck. Here: button 24 px, dot 1.6→4.4 and stem 6.2→14.4 inside a 16 px box that is centred in
+       it, i.e. glyph 12.8 px = 0.533 of 24 — the measured ratio exactly. Stem 2.2 px (9 % of the diameter,
+       the original's 8.7 %); dot 2.8 px (12 %, the original's 13 %). -->
+  <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true">
+    <circle cx="8" cy="3" r="1.4" fill="currentColor" stroke="none" />
+    <line x1="8" y1="7.3" x2="8" y2="13.3" stroke-width="2.2" stroke-linecap="round" />
   </svg>
 </button>
 
@@ -85,17 +122,17 @@
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
     </div>
-    {#if info.what}<p class="text-sm text-text">{t(info.what)}</p>{/if}
+    {#if whatText}<p class="text-sm text-text">{whatText}</p>{/if}
     {#if info.read}
       <div class="mt-3">
         <div class="mb-1 text-xs font-semibold uppercase tracking-wide text-accent">{t('info.section.read')}</div>
-        <p class="text-xs text-muted">{t(info.read)}</p>
+        <p class="text-xs text-muted">{say(info.read)}</p>
       </div>
     {/if}
     {#if info.source}
       <div class="mt-3 border-t border-border pt-2">
         <div class="mb-1 text-xs font-semibold uppercase tracking-wide text-faint">{t('info.section.source')}</div>
-        <p class="text-xs text-faint">{t(info.source)}</p>
+        <p class="text-xs text-faint">{say(info.source)}</p>
       </div>
     {/if}
   </div>

@@ -13,6 +13,12 @@
   //   3. the CONTEXT CARD — a tinted card (pale yellow / pink / lavender) whose blocky header is the group
   //                   name (BEDRIJVEN, COLLECTIEF) and whose body is that page's sliders.
   //
+  // CHANGED 27 juli (Auke: "de blokken Scenario en types tot 1 blok maken en de tekst 'TYPES' verwijderen"):
+  // blocks 1 and 2 now share ONE lux-panel card and the word "TYPES" is off the screen. The order in which
+  // things appear is untouched — only the two card shells became one, with a hairline rule where the gap
+  // between the cards used to be. The same sitting moved the grey "Een handmatige schuif…" note off the panel
+  // and into the ⓘ of the Custom scenario (see `scenarioInfo` below).
+  //
   // WHAT DID NOT CHANGE: the data. Everything still comes from GET /catalog (tab → group → slider, recovered
   // from the tab-agents' presentation XML), every binding is the same, the page system is the same
   // (`c_loadedPageGroups` + `v_currentPageIndex` + `gr_pageIndicator`, wrapping at both ends via modulo),
@@ -196,9 +202,22 @@
   const infoTexts = $derived(catalog.infoTexts ?? {})
   /** InfoPopover's ChartInfo shape wants all three levels; only `what` has served content here. */
   const infoOf = (what) => ({ what, read: '', source: '' })
-  /** Scenario help: the remake's dynamic `scenario1..6` slots. Absent today ⇒ the honest placeholder. */
+  /** Is this the scenario the original calls "Custom"? The test goes through the label row, never through a
+      hardcoded word, and asks BOTH columns — today they both say "Custom", and in the header switch's
+      key-display mode `t()` hands back the key, which would match neither. */
+  const isCustomScenario = (name) => name === t('controls.custom', 'nl') || name === t('controls.custom', 'en')
+  /** The sentence that stood as grey note text under the scenario list until 27 juli (Auke: "verwijder de
+      tekst 'Een handmatige schuif… het jaar.' van de huidige plek op de interface en koppel het aan het
+      'i-tje' van Custom"). Same three table rows as before, joined here instead of in the template. The word
+      Custom is no longer bold: the popover body is one plain <p>, and bolding a word inside it would mean
+      injecting HTML into a translated string — plain text beats injected markup. */
+  const customNote = () => `${t('controls.customNote.a')}${t('controls.custom')}${t('controls.customNote.b')}`
+  /** Scenario help: the remake's dynamic `scenario1..6` slots. Absent today ⇒ the honest placeholder — except
+      for Custom, which gets the note above instead. Precedence is unchanged: a text the ENGINE serves for this
+      slot still wins over both fallbacks (`??` on the served value, exactly as before). */
   function scenarioInfo(name, i) {
-    return infoOf(infoTexts[`scenario${i + 1}`] ?? tf('controls.info.scenario', { name }))
+    const fallback = isCustomScenario(name) ? customNote() : tf('controls.info.scenario', { name })
+    return infoOf(infoTexts[`scenario${i + 1}`] ?? fallback)
   }
   function sliderInfo(def) {
     return infoOf((def.infoKey ? infoTexts[def.infoKey] : null) ?? tf('controls.info.slider', { name: def.label }))
@@ -240,7 +259,10 @@
 {/snippet}
 
 <div class="z1">
-  <!-- ── 1. SCENARIO — the original's first block: a vertical radio list, an ⓘ per row ────────────────── -->
+  <!-- ── 1+2. SCENARIO and TYPES — ONE card since 27 juli (Auke). The scenario radio list with its ⓘ per row
+       sits on top, the four type buttons and the "Pagina i/n" pager underneath, inside the same lux-panel.
+       BOTH data-testids survive the merge, so nothing that targets either one breaks: `z1-scenario` on the
+       card, `z1-types` on the tablist div that holds the buttons. ─────────────────────────────────────── -->
   <section class="lux-panel z1-block" data-testid="z1-scenario">
     <h2 class="z1-heading">Scenario</h2>
     <!-- A2 (Auke, 26 Jul): the five ring-and-dot radios are now the header's connected square choice-list,
@@ -257,15 +279,13 @@
         options={catalog.scenarios.map((name) => ({ value: name, label: name }))}
         after={scenarioInfoBtn} />
     </div>
-    <p class="z1-note">
-      {t('controls.customNote.a')}<span class="z1-strong">{t('controls.custom')}</span>{t('controls.customNote.b')}
-    </p>
-  </section>
 
-  <!-- ── 2. TYPES — the four square buttons, then the "Pagina i/n" pager, exactly as in the original ──── -->
-  <section class="lux-panel z1-block" data-testid="z1-types">
-    <h2 class="z1-heading">{t('controls.types')}</h2>
-    <div class="z1-types" role="tablist" aria-label={t('controls.typeAria')} use:rovingTabs>
+    <!-- ── 2. TYPES — the four square buttons, then the "Pagina i/n" pager, exactly as in the original, but
+         since 27 juli inside the card above and WITHOUT its "TYPES" heading (Auke). Nothing is lost by
+         dropping the <h2>: every button carries its own word AND its own icon shape, and the tablist keeps
+         its aria-label, so the group is still named for a screen reader and still readable in greyscale.
+         The hairline rule on `.z1-types` is what now says "a second thing starts here". -->
+    <div class="z1-types" role="tablist" aria-label={t('controls.typeAria')} use:rovingTabs data-testid="z1-types">
       {#each catalog.tabs ?? [] as tab (tab.id)}
         <button
           type="button"
@@ -402,7 +422,9 @@
 
   .z1-block { padding: var(--lux-space-4); }
 
-  /* The original writes SCENARIO and TYPES in its blocky display face, in caps, in the LUX teal. */
+  /* The original writes SCENARIO in its blocky display face, in caps, in the LUX teal. (It writes TYPES the
+     same way; that heading is gone since 27 juli — Auke — so this rule now dresses one heading, not two.
+     ResultsPanel's `.charthead__title` copies these five values on purpose, so they are not free to drift.) */
   .z1-heading {
     margin: 0 0 var(--lux-space-3);
     font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
@@ -414,15 +436,19 @@
   /* ---- 1. SCENARIO — the choice list (SegmentedControl, layout="column"). The ring-and-dot radio and
      its three state cues moved INTO the primitive, where every choice list in the app now gets them. */
   .z1-radios { display: flex; flex-direction: column; }
+  /* The grey "Een handmatige schuif…" note that used to close this block is gone from the panel (Auke,
+     27 juli); its text now lives in the ⓘ of the Custom scenario, so `.z1-note` / `.z1-strong` went with it. */
 
-  .z1-note {
-    margin-top: var(--lux-space-3);
-    font-size: var(--lux-text-xs); line-height: 1.4; color: var(--lux-text-faint);
+  /* ---- 2. TYPES — four buttons in one row, icon over word. Since 27 juli this half shares the scenario
+     card, so it carries its own separation: a hairline rule plus, above and below it, the same amount of
+     space the two separate cards used to have between them. Merging the cards must not turn the rail into
+     one soup of controls — the rule and the two space-4 gaps are what keep them reading as two things. */
+  .z1-types {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--lux-space-2);
+    margin-top: var(--lux-space-4);
+    padding-top: var(--lux-space-4);
+    border-top: 1px solid var(--lux-border);
   }
-  .z1-strong { font-weight: 700; color: var(--lux-text-muted); }
-
-  /* ---- 2. TYPES — four buttons in one row, icon over word ---- */
-  .z1-types { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--lux-space-2); }
   .z1-type {
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     gap: var(--lux-space-1_5);

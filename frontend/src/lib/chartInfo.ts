@@ -37,3 +37,41 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
   gelijktijdigheid: { what: 'info.gelijktijdigheid.what', read: 'info.gelijktijdigheid.read', source: 'info.gelijktijdigheid.source' },
   sankey: { what: 'info.sankey.what', read: 'info.sankey.read', source: 'info.sankey.source' },
 }
+
+/**
+ * THE LEFT COLUMN'S ⓘ — the scenarios and the sliders (Auke, 27 juli: "voeg overal waar er een i is de tekst
+ * toe"). Same idea as CHART_INFO above: a register, one row of the string table per control, no text here.
+ *
+ * WHY IT IS KEYED ON THE NAME. The engine already serves a help text for most sliders (GET /catalog →
+ * `infoTexts`, the slider carries the key in `infoKey`), and `InfoPopover` receives that text already
+ * resolved — it never sees the slider id. What it does receive is the control's own name, which the catalog
+ * serves in Dutch and never translates, so that name is the stable handle. Counted on the catalog of
+ * 27 juli 2026: 38 slider rows, 29 of them served by the engine, 9 not; and 0 of the 5 (businesspark) /
+ * 4 (woonwijk) scenario rows served — the six `scenario1..6` slots the remake added are empty in the source
+ * class and were never carried over (backend InfoTexts.java, "Not carried over"). Those 9 + 6 are the rows
+ * below. THE ENGINE STILL WINS: InfoPopover only falls back to this register when the text it was handed is
+ * the "nog niet gebouwd" placeholder.
+ *
+ * NOT LISTED, on purpose: the scenario "Custom" — its ⓘ is written in the same round by the unit that moves
+ * the "Een handmatige schuif zet het scenario op Custom" sentence into it.
+ */
+export const CONTROL_INFO: Readonly<Record<string, LabelKey>> = {
+  // --- Scenarios (businesspark: the first four; woonwijk: Huidige situatie + the two 2030 rows) -----------
+  'Huidige situatie': 'controls.info.scenario.huidige',
+  Toekomstplannen: 'controls.info.scenario.toekomstplannen',
+  Buurtbatterij: 'controls.info.scenario.buurtbatterij',
+  Waterstof: 'controls.info.scenario.waterstof',
+  '2030: Netcongestie': 'controls.info.scenario.netcongestie2030',
+  '2030: Oplossing': 'controls.info.scenario.oplossing2030',
+
+  // --- The 9 sliders the engine's info-icon wiring (InfoTexts.BY_SLIDER) has no entry for -----------------
+  'Woningen op warmtenet (HT)': 'controls.info.slider.householdHtDistrictHeating',
+  'Woningen op warmtenet (LT)': 'controls.info.slider.householdLtDistrictHeating',
+  'Bedrijven met gasketel': 'controls.info.slider.companyGasBurner',
+  'Bedrijven met hybride warmtepomp': 'controls.info.slider.companyHybridHeatpump',
+  'Bedrijven met warmtepomp (elektrisch)': 'controls.info.slider.companyHeatPump',
+  'Bedrijven op warmtenet (HT)': 'controls.info.slider.companyDistrictHeating',
+  'Bedrijven met e-boiler': 'controls.info.slider.companyEboiler',
+  'Bedrijven met overige warmte (Custom)': 'controls.info.slider.companyCustomHeating',
+  'Slim laden bedrijfs-EVs': 'controls.info.slider.companySpreadCharging',
+}
