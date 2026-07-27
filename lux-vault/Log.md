@@ -2,6 +2,16 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-27 — The company screen filled in again, and the filter title got off the filter panel (`93fcfe8`)
+
+**Two screens Auke reported from his own screenshots. One typing mistake, one layout collision — unrelated, both repaired.**
+
+- **The company screen stayed empty and flickering.** The little "Nog niet gebouwd — hier komt …" block asked the word list for its sentence without being connected to it. The company screen always draws one of those blocks (the second, comparison results panel), so opening it broke off halfway through drawing. The half that had already been drawn stayed on screen — which is why the name, address and the three capacities were right while the body below kept pulsing grey placeholders forever. **One missing connection line; nothing else changed.** After: **0 errors, 16 sliders, the three slider stacks and 3 switched-off-with-a-reason controls** draw, in both themes and both languages. Side effect worth having: the sentence follows the language switch now, which it never could while it was broken.
+- **The same fault froze the main results screen** on two buttons — *Live simulatie* and *Alle energiedragers*. Both open again; measured after the fix, no errors on either.
+- **The FILTERMODUS title lay on top of the filter panel.** Both start at the top of the working canvas and the title is drawn on the higher layer, so at a 1280 px window it covered **100 px** of the panel — right across its heading and its close cross. The strip the title occupies is now a named measurement (**44 px**) and the panel starts under it, exactly as the energy-hub band already did. **Overlap measured 0 at 900, 1280 and 1600 px wide, light and dark.**
+- **Checked**: svelte-check **183 files, 0 errors, 0 warnings**; `npm run build` green in **2,67 s**; commit gate **GREEN in 15 s on `93fcfe8`**; every check above run by clicking the real screens in the running app, not by reading the code.
+- **Why no gate caught this**: the broken block is one of eleven screen files still written in plain JavaScript instead of the checked dialect, and there the checker does not look for words that were never connected. Scanned the other ten for the same mistake — **none**. Making all eleven checked is a separate, bigger job.
+
 ## 2026-07-27 — Every helper script counted and documented (no code touched)
 
 **Asked**: whether all the little scripts and `.bat` files are needed, and whether it is written down what each one does. Answer: [[Reference - the scripts in this repo]].
