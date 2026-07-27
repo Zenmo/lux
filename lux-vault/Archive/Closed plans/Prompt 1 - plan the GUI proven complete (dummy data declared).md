@@ -19,7 +19,7 @@ You have permission for **exactly one deliverable**: write `lux-vault\Plans\Plan
 1. `CLAUDE.md` → [[Workflow]] (auto-loads; the working agreement)
 2. [[Fable session brief - conduct the rest of the weekend]] — roles, what is finished, the hands-off list
 3. [[Marathon 25-26 July and week plan]] — the Track G section and "The new GUI — what it actually is (issue #14)"
-4. [[LIVE - marathon progress board]] — the "Explicitly *not* this weekend" table (measured sizes of every gap)
+4. [[Marathon progress board - the 25-26 July run]] — the "Explicitly *not* this weekend" table (measured sizes of every gap)
 5. The five REMAKE_SPEC notes in `Plans\`
 6. The frontend source: `frontend\src\` (App.svelte, `lib\components\`, `lib\charts.ts` or equivalent, `lib\i18n\labels.ts`)
 

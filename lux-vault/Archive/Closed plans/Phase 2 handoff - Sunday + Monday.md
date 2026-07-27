@@ -5,7 +5,7 @@
 ## 1. Read this first (do not re-derive)
 
 - [[Marathon 25-26 July and week plan]] — v4, the governing plan; §"The 14 issues", §"Monday and the week" and the merge policy are the parts phase 2 executes.
-- [[LIVE - marathon progress board]] — the follow-along screen. **A separate orchestrator session (id b9a26cf7…) owns it** and may still be alive; coordinate through `lux-vault\Log-sessions\ORCH-claims.md` (append-only claim lines, read before launching anything).
+- [[Marathon progress board - the 25-26 July run]] — the follow-along screen. **A separate orchestrator session (id b9a26cf7…) owns it** and may still be alive; coordinate through `lux-vault\Log-sessions\ORCH-claims.md` (append-only claim lines, read before launching anything).
 - [[Port completeness register]] — stub + 3 measured entries; Sunday's main writing deliverable.
 - [[Auke's board]] — the only cockpit for Auke. Open: **A-02..A-05** (tell team / taste-checks / Sunday pre-selects + Track K / Monday debrief), **A-16** (bilingual), **A-17** (visual redesign to match the remake — needs font-rights answer + reference screenshots), **A-18** (the "gate the commit, not the desk" proposal, waiting on Auke).
 - `lux-vault\Log-sessions\*.md` — per-session evidence logs (track-a*.md, g3.md, g4-*.md, track-c.md, track-f.md, phase0.md); every number below traces to one of these.

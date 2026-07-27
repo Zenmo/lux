@@ -32,7 +32,7 @@ Our boards drifted from the code. Each row: the circulating claim → the measur
 | "9 missing sliders, 2–4 h port" | A **re-port, not a port**: all 9 exist fully implemented in lux-refactor's spike `SliderCatalog.java` (1,215 lines, 38 rows vs lux2's 29). 1–2 h — **after** a one-time collision check: two agents located the transplant differently (catalog-side vs `HeadlessLoader:969`, a PR #39 file). Settle by diffing the transplant's file list against PR #39 before starting. |
 | "3 future scenarios have no goldens" | The goldens **exist on disk** (3 × ~150 MB, SHA-256'd in `golden/MANIFEST.md`, captured 14 Jul). What's missing is the 3 anchor tests — and because lux2 uses its own seed `20240714L`, they pin lux2's own outputs as regression floors, **never** as an AnyLogic-parity claim. |
 | "7 endpoints" | **9** (`createContext` ×9, `CatalogServer.java:107-115`); the class javadoc lists 6. |
-| Week-after total "~31–61 h" | **~18–32 h AT** re-measured ([[LIVE - marathon progress board]] rows corrected per above). |
+| Week-after total "~31–61 h" | **~18–32 h AT** re-measured ([[Marathon progress board - the 25-26 July run]] rows corrected per above). |
 
 Also corrected in passing: 10 committed `.class` files (not 12); `Plan - GUI proven complete (dummy data declared).md` now exists (Prompt 1 delivered during this review); svelte-check is already CI job 3.
 

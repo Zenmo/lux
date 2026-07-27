@@ -1,6 +1,6 @@
 # Corrections to the orchestrating session's own numbers
 
-*Written 26 Jul 2026 ~01:10. Companion to [[CORRECTIONS]], which corrects the **units'** wording. This one corrects **mine** — the numbers the orchestrating session produced from quick ad-hoc scans and, in four cases, told Auke in chat before any instrument had checked them.*
+*Written 26 Jul 2026 ~01:10. Companion to [[Corrected wording for the wave-2 numbers]], which corrects the **units'** wording. This one corrects **mine** — the numbers the orchestrating session produced from quick ad-hoc scans and, in four cases, told Auke in chat before any instrument had checked them.*
 
 **The pattern, stated plainly: every time this session measured something with a hand-written scan instead of one of the repo's own self-tested tools, it was wrong.** Four for four. The units' instruments caught all four. That is the project's own iron rule 4 — *judgement by instruments, not by code that looks right* — earning its keep against the session that wrote the rule down.
 

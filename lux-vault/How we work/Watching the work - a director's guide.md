@@ -6,7 +6,7 @@
 
 | # | Window | Where you open it | How fresh | What it proves | What it cannot tell you |
 |---|---|---|---|---|---|
-| 1 | **[[LIVE - marathon progress board]]** — my curated summary | Obsidian, `Plans\` | as fresh as my last refresh (**every ~20 min** from now on) | the interpretation: what each session is doing and why it matters | nothing independently — it is *my* account of the work. Everything in it is traceable to windows 2–4, which is the point |
+| 1 | **[[Marathon progress board - the 25-26 July run]]** — my curated summary | Obsidian, `Plans\` | as fresh as my last refresh (**every ~20 min** from now on) | the interpretation: what each session is doing and why it matters | nothing independently — it is *my* account of the work. Everything in it is traceable to windows 2–4, which is the point |
 | 2 | **The commit ledger** — every unit of work, timestamped, in order | `https://github.com/Zenmo/lux2/commits/main` (or `git log --oneline` locally) | instant, permanent | that work exists, when, by which session, in what order. **This cannot be spun** — a commit either is there or is not | whether the work is *good*. A commit is a fact, not a verdict |
 | 3 | **The pull-request queue** — each unit arrives as a proposal written for a human | `https://github.com/Zenmo/lux2/pulls` | instant | the *reasoning* per unit: what changed, which numbers were measured, which deviations were declared. This is where a session has to justify itself in prose | whether the prose is honest — that is what window 4 is for |
 | 4 | **The referee** — the automatic checks, run by GitHub, not by me | `https://github.com/Zenmo/lux2/actions` | instant, per push | green or red, per unit, with timing. **The one window no session can flatter**: it recomputes both demo neighbourhoods and compares four headline totals to the last digit | *why* something is red, and whether a green check was checking the right thing |
@@ -55,4 +55,4 @@ So the day was ordered by irreversibility, not by visibility: **first build the 
 
 **The one failure mode to keep in mind about AI work**: it is not sloppiness, it is *confident plausible wrongness* — a clean, well-argued, entirely wrong claim. Nearly everything in the process above exists for that single reason: independent checkers, sabotage-proofed alarms, denominators, and "the number, or it didn't happen".
 
-*Refresh rhythm of window 1 and its measured cost: see the last section of [[LIVE - marathon progress board]].*
+*Refresh rhythm of window 1 and its measured cost: see the last section of [[Marathon progress board - the 25-26 July run]].*

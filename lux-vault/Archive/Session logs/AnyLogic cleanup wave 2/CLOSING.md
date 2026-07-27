@@ -48,10 +48,10 @@ Verified twice — once by an independent audit at `bb00e4b`, once by U8's own r
 
 ## What we got wrong, all of it on the record
 
-- **[[CORRECTIONS]]** — six headline sentences across the unit notes claimed more than their own bodies supported. **No measurement was wrong.** Includes the corrected wording for anything shown to the team.
+- **[[Corrected wording for the wave-2 numbers]]** — six headline sentences across the unit notes claimed more than their own bodies supported. **No measurement was wrong.** Includes the corrected wording for anything shown to the team.
 - **[[CORRECTIONS-orchestrator]]** — six numbers of **mine** were wrong, four of them told to Auke in chat as facts. The pattern: every hand-written scan this session ran was wrong, and the repo's own self-tested instruments caught every one.
 - **[[FINDINGS-round2]]** — the new `--provenance` check has a silent hole: it compares everything outside a method body as an unordered bag of tokens, so **it does not notice two constants swapping values**. 40 of the 118 files it certifies are exposed. It must stay an instrument, not become a gate.
-- **[[INCIDENT-rebase-trap]]** — a standing rule I wrote grew a PR from 3 files to 14 behind the lane's back, including a deletion of one of the correction notes. Caught before merge by reading the PR's file list. 0 files lost.
+- **[[The rebase trap - how a pull request grew behind our back]]** — a standing rule I wrote grew a PR from 3 files to 14 behind the lane's back, including a deletion of one of the correction notes. Caught before merge by reading the PR's file list. 0 files lost.
 - **[[INCIDENT-ci-outage-and-my-sixth-error]]** — I told the units the five reflection files were the whole exposed surface. They are not: two "dead" fields are written into every saved file via `@JsonAutoDetect(fieldVisibility = ANY)`. The unit caught it by serialising an object instead of trusting me.
 
 ## Queued, not done
@@ -59,4 +59,4 @@ Verified twice — once by an independent audit at `bb00e4b`, once by U8's own r
 1. **Restore two members the buggy tool moved in wave 1.** `DoubleCompare.java` still carries a commented-out helper hoisted into its field region on `main` today; `J_ChargingManagementPriceScheduled`'s nested `ActiveSession` type was moved twice. Both inert, both undeclared — and the standing claim is *every moved line moved for exactly one stated reason*. Not attempted at 02:00 in a tree other lanes were writing to, and not attemptable now: CI cannot gate it.
 2. **Re-run CI on `main` at or after `c6d1321`** once billing is fixed, and write the run id into `U8.md` §9.
 3. **U1, U4 and U6 have had no independent verifier.** Rounds 1 and 2 covered U0, U2, U7, U9, U3, U10 and the anchors. This is the largest remaining gap, and it is a gap in checking, not a known fault.
-4. **U11, the Monday package** — the plan assigns it to Fable, and [[CORRECTIONS]] is the wording it must use.
+4. **U11, the Monday package** — the plan assigns it to Fable, and [[Corrected wording for the wave-2 numbers]] is the wording it must use.

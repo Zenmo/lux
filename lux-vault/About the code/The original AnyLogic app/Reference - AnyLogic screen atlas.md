@@ -1,6 +1,6 @@
 # Reference - AnyLogic screen atlas
 
-*The single reference file the Svelte-in-AnyLogic-order swarm draws from. Built 26 Jul (Phase 0 of [[Plan - Svelte UI in the AnyLogic order]]). Source: 88 committed screenshots in `C:\dev\lux2\screenshots-anylogic\` (Auke's own capture of the original AnyLogic app, 26 Jul 15:16-16:48) plus his click list [[Screen prints Anylogic applicatie voor namaken in Svelte omgeving]].*
+*The single reference file the Svelte-in-AnyLogic-order swarm draws from. Built 26 Jul (Phase 0 of [[Plan - Svelte UI in the AnyLogic order]]). Source: 88 committed screenshots in `C:\dev\lux2\screenshots-anylogic\` (Auke's own capture of the original AnyLogic app, 26 Jul 15:16-16:48) plus his click list [[Screenshot list - the 88 captures of the original app]].*
 
 **What this file is.** One row per screenshot: which click produced it, what it shows, which of the six zones it belongs to, which Svelte component is its counterpart today, and whether that counterpart is missing (a gap). Then the **measured** palette (sampled from the PNG pixels, not guessed), then the gap list, then the non-AnyLogic reference captures.
 
