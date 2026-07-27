@@ -1275,7 +1275,7 @@
 <!-- DE ZONKLOK, linksonder IN de kaart (A-34, letter B). Speelknop + het gesimuleerde moment + een
      schuif over het jaar; de uitlezing heeft de vorm van het origineel ("08:15 hr" / "04 Jan 2025").
      Hij rekent zelf niets: MapView levert de stand, sunClock.svelte.js is de klok. -->
-<SunClock sun={sunNow} phase={sunLookNow.phase} />
+<SunClock sun={sunNow} phase={sunLookNow.phase} shadow={sunLookNow.roof.shadow} />
 
 <!-- Z3 — DE PROMPT IS WEG (Auke, 26 juli). Hier hing de zwevende pil "Selecteer een gebouw of trafostation",
      de tegenhanger van de grijze balk die het origineel naast zijn LEGENDA-doos zet. Auke heeft hem laten

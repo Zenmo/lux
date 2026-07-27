@@ -27,7 +27,13 @@
 
   // `sun` = de uitkomst van sunAtHour(): het moment (hour/step/kalender) plus elevation/azimuth.
   // `phase` = het woord uit sunLight.js, zodat paneel en licht dezelfde grens gebruiken.
-  let { sun = null, phase = '' } = $props()
+  // `shadow` = de schaduwsterkte 0…1 uit diezelfde ramp (A-34 letter C). Hij staat hier ALLEEN als
+  //   `data-shadow` op de wortel, niet in woorden, en dat is een bewuste beperking: de Nederlandse
+  //   kolom van de tekstentabel is BEVROREN (tools/i18n/nl-freeze.json, bewaakt door CI), en die
+  //   ontdooien vraagt Auke's akkoord. De zichtbare zin blijft dus "laag actief - licht neutraal",
+  //   wat waar blijft — bij neutraal licht is de schaduwsterkte 0, dus er ís geen schaduw. Wat de zin
+  //   nog mist is het WOORD schaduw; dat is één tekstregel werk zodra de bevriezing open mag.
+  let { sun = null, phase = '', shadow = 0 } = $props()
 
   const STEPS = HOURS_IN_YEAR / HOUR_STEP - 1           // 35039 — de laatste rij die de engine levert
   const read = $derived(sun ? formatMoment(sun) : { time: '--:-- hr', date: '' })
@@ -46,7 +52,7 @@
 </script>
 
 <div class="sunclk" data-testid="sun-clock" data-playing={sunClock.playing} data-phase={phase}
-     data-neutral={sunClock.neutral ? 'true' : 'false'}>
+     data-neutral={sunClock.neutral ? 'true' : 'false'} data-shadow={shadow.toFixed(2)}>
   <button type="button" class="sunclk__play" onclick={togglePlay}
           aria-pressed={sunClock.playing} data-testid="sun-clock-play"
           title={sunClock.playing ? tf('sun.pause', { speed: t('sun.speedLabel') }) : tf('sun.play', { speed: t('sun.speedLabel'), hours: HOURS_PER_SECOND })}
