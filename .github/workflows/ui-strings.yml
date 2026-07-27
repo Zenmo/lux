@@ -1,9 +1,9 @@
 # The UI-string loop, gated (unit A-19-B; option B of the plan
-# `lux-vault/Plans/Research - UI text management (NL-EN).md`).
+# `lux-vault/About the code/Research - UI text management (NL-EN).md`).
 #
 # The 261-row Dutch/English table of the interface lives in `frontend/src/lib/i18n/labels.ts` and is
 # mirrored into two places a human reads: `frontend/src/lib/i18n/TRANSLATIONS.md` for the team, and
-# `lux-vault/Plans/Worksheet - UI terms NL-EN.md` in the Obsidian vault, which is Auke's editing
+# `lux-vault/Working now/Worksheets/Worksheet - UI terms NL-EN.md` in the Obsidian vault, which is Auke's editing
 # surface. Until this job existed, nothing stopped the three from drifting apart, and PR #42's claim
 # that the Dutch column never moved was held up by care alone.
 #

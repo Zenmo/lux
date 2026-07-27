@@ -138,7 +138,7 @@ if ($last) {
 
 $text = ($L -join "`r`n")
 Write-Output $text
-$outFile = Join-Path $root 'lux-vault\git-state.md'
+$outFile = Join-Path $root 'lux-vault\Working now\Git state snapshot.md'
 Set-Content -Path $outFile -Value $text -Encoding UTF8
 Write-Output ""
 Write-Output "(also written to $outFile - open it in Obsidian)"

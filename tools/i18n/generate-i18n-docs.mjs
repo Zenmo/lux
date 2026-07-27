@@ -5,7 +5,7 @@
 //
 // Master  : frontend/src/lib/i18n/labels.ts
 // Mirror  : frontend/src/lib/i18n/TRANSLATIONS.md               (whole file is generated)
-// Worksheet: lux-vault/Plans/Worksheet - UI terms NL-EN.md      (ONLY the table is generated —
+// Worksheet: lux-vault/Working now/Worksheets/Worksheet - UI terms NL-EN.md   (ONLY the table is generated —
 //            everything above the `| # | Key | ... |` header line is Auke's prose and is copied
 //            through byte for byte; the generator never touches it)
 //
