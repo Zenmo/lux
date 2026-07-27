@@ -12,6 +12,8 @@
 //   showRoofs(map, dataset, kleur) -> Promise<boolean>   // true als de daken echt gemount zijn
 //   hideRoofs(map) -> void
 //   setRoofSun(map, sun) -> boolean                      // aim + colour the light; see THE SUN below
+//   setRoofColors(map, byPandid, fallback) -> boolean    // a colour PER BUILDING; see below
+//   roofPandIds() -> string[]                            // which buildings this file actually has
 //
 // ── THE SUN (26 Jul) ───────────────────────────────────────────────────────────────────────────────
 // This layer used to carry a light nailed to `position(-0.55, 0.67, 0.5)`. In the model's own axes
@@ -57,6 +59,23 @@
 // simulated day, every day, as the sun crosses the horizon. Leaving it on at strength 0 costs one
 // texture fetch multiplied by zero and NO shadow-map pass at all (autoUpdate is off, and a strength
 // of 0 does not mark it dirty).
+//
+// ── A COLOUR PER BUILDING (27 Jul) ─────────────────────────────────────────────────────────────────
+// Until today 3D+ was the one view where a data layer did nothing: the whole neighbourhood was a
+// single mesh in a single colour. That was never a limit of the 3DBAG service — the builder downloads
+// the buildings ONE BY ONE, by BAG number — but of our own build step, which poured them all into one
+// anonymous heap and dropped the numbers. The numbers are back, in the meta file next to the GLB:
+//
+//   runs = [[pandid, triangleCount], ...]   in exactly the order the triangles are written
+//
+// so building k owns one unbroken stretch of triangles, and (the GLB being non-indexed) triangle t
+// owns vertices 3t, 3t+1, 3t+2. No matching, no geometry guessing, no cost at mount.
+//
+// ONE MESH, ONE DRAW CALL, STILL. The colour rides along as a VERTEX ATTRIBUTE rather than as one
+// material per building: 654 materials would be 654 draw calls, and the cheapness of this layer is
+// the argument for it existing. Recolouring is overwriting a Float32Array and one `needsUpdate` — no
+// reload, no new geometry, one frame. The material's own colour stays white, because three.js
+// multiplies material colour by vertex colour; white x accent is exactly the old look.
 import maplibregl from 'maplibre-gl'
 
 // three.js is zwaar (~600 kB) en alleen nodig voor 3D+ — dus LUI geladen (eigen chunk) pas bij de
@@ -71,6 +90,12 @@ let GLTFLoader = null
 // zet 3D+ aan om 21:00 en de daken komen op met een avondzon, niet met een middagzon).
 let curLights = null
 let lastSun = null
+// De kleur-administratie van de gemonteerde laag: het kleur-attribuut zelf, en per pand waar zijn
+// hoekpunten staan ([begin, eind) in hoekpunten). Leeg zolang er niets gemount is.
+let curColors = null            // { attr, geom, ranges: Map(pandid -> [from, to)), base: hex }
+// De laatst gezette kaartlaag-kleuren, om dezelfde reden als lastSun: schakel je van gebied of van
+// aanzicht terwijl er een laag aanstaat, dan komen de daken op MET die kleuren, niet in accent-teal.
+let lastRoofColors = null       // { byPandid: {pandid -> hex}, fallback: hex }
 // Alleen gebruikt als niemand ooit een zon heeft gezet (MapView doet dat bij elke kaart-load): zon
 // in het zuiden op 45°, een stand die op deze breedte tussen maart en september echt voorkomt.
 const FALLBACK_SUN = { azimuth: 180, elevation: 45, ambientHex: '#ffffff', ambientIntensity: 1.7, sunHex: '#fff6ea', sunIntensity: 1.3, shadow: 0.34 }
@@ -100,6 +125,16 @@ const SHADOW_GROUND_OPACITY = 0.38
 
 const pow2ceil = (v) => 2 ** Math.ceil(Math.log2(Math.max(1, v)))
 
+// Eén hergebruikte Color: setStyle() rekent sRGB-hex om naar de werkruimte van three.js, precies wat
+// material.color.set() vroeger deed — dus de basiskleur ziet er identiek uit als vóór deze wissel.
+let _c = null
+function paintRange(attr, from, to, hex) {
+  if (!_c) _c = new THREE.Color()
+  _c.setStyle(hex)
+  const a = attr.array
+  for (let i = from; i < to; i++) { a[i * 3] = _c.r; a[i * 3 + 1] = _c.g; a[i * 3 + 2] = _c.b }
+}
+
 /**
  * Debug-handle (window.__zeroRoofs), in de lijn van window.__zeroMap / __zeroOverlay / __zeroSun: de
  * gekozen schaduw-instellingen zijn uitleesbaar zonder screenshot — WebGL-screenshots bevriezen.
@@ -111,6 +146,16 @@ const roofDebug = {
   lastMs: 0, lastPlainMs: 0, lastShadowMs: 0, lastShadowPass: false, strength: 0,
   shadowMapPx: 0, texelM: 0, radiusM: 0, marginM: 0, groundSideM: 0, normalBias: 0, bias: 0,
   near: 0, far: 0, meshRadiusM: 0, maxHeightM: 0, sizeM: [0, 0, 0],
+  // Kleur per pand, uitleesbaar zonder screenshot — WebGL-screenshots bevriezen, dus dit is de enige
+  // eerlijke manier om te CONTROLEREN dat gebouw X echt de kleur van zijn rang draagt.
+  pandCount: 0, colouredPanden: 0,
+  /** De kleur die dit pand nu op zijn dak heeft, als hex — of null als het geen 3D-dak heeft. */
+  colorOf(pandid) {
+    if (!curColors || !THREE) return null
+    const r = curColors.ranges.get(String(pandid))
+    if (!r) return null
+    return '#' + new THREE.Color().fromArray(curColors.attr.array, r[0] * 3).getHexString()
+  },
 }
 
 async function ensureThree() {
@@ -131,16 +176,29 @@ export async function showRoofs(map, dataset, kleur) {
     const gltf = await new GLTFLoader().loadAsync(`data/${dataset}.roofs.glb`)
     const group = gltf.scene
 
-    // Materiaal: LUX-accent, dubbelzijdig (een omgedraaid vlak wordt nooit een zwart gat), + dakranden
-    // (EdgesGeometry, vouwen >= 30°) voor de scherpe LoD2.2-look. Harde vlaknormalen = de kartelige daken.
-    const mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(kleur || '#007e84'), side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: true })
+    // Materiaal: WIT + kleur per hoekpunt (zie A COLOUR PER BUILDING), dubbelzijdig (een omgedraaid vlak
+    // wordt nooit een zwart gat), + dakranden (EdgesGeometry, vouwen >= 30°) voor de scherpe LoD2.2-look.
+    // Harde vlaknormalen = de kartelige daken.
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: true })
     const edgeMat = new THREE.LineBasicMaterial({ color: 0x0b0f15 })
+    let colorAttr = null, colorGeom = null
     group.traverse((o) => {
       if (!o.isMesh) return
       const g = o.geometry.toNonIndexed()
       g.computeVertexNormals()
       o.geometry = g
       o.material = mat
+      // Eén mesh per GLB (de bouwer schrijft er precies één); zou dat ooit veranderen, dan kleurt de
+      // eerste mee en de rest houdt de basiskleur — nooit een verkeerd gebouw in de verkeerde kleur.
+      if (!colorAttr) {
+        colorAttr = new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)
+        g.setAttribute('color', colorAttr)
+        colorGeom = g
+      } else if (!g.getAttribute('color')) {
+        const solid = new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)
+        g.setAttribute('color', solid)
+        paintRange(solid, 0, solid.count, kleur || '#007e84')
+      }
       // Casting AND receiving: casting makes the shadow on the ground, receiving is what lets a tall
       // building darken its lower neighbour. Only meshes — the dakranden are LineSegments, and a line
       // rendered into a depth map is a hairline artefact, not a shadow.
@@ -148,6 +206,26 @@ export async function showRoofs(map, dataset, kleur) {
       o.receiveShadow = true
       o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), edgeMat))
     })
+
+    // De pand-administratie uit de meta: [[pandid, aantal driehoeken], ...] in schrijfvolgorde.
+    // Driehoek t = hoekpunten 3t..3t+2, dus een pand is één aaneengesloten stuk van het kleur-attribuut.
+    curColors = null
+    if (colorAttr) {
+      const base = kleur || '#007e84'
+      paintRange(colorAttr, 0, colorAttr.count, base)
+      const ranges = new Map()
+      let tri = 0
+      for (const [pid, n] of Array.isArray(meta.runs) ? meta.runs : []) {
+        ranges.set(String(pid), [tri * 3, (tri + n) * 3])
+        tri += n
+      }
+      if (tri * 3 > colorAttr.count) {
+        console.warn('roofs.js: meta.runs telt meer hoekpunten dan de GLB heeft — kleur per pand uit')
+      } else {
+        curColors = { attr: colorAttr, geom: colorGeom, ranges, base }
+        if (lastRoofColors) applyRoofColors(curColors, lastRoofColors.byPandid, lastRoofColors.fallback)
+      }
+    }
 
     // De maat van de wijk, GEMETEN aan de geladen mesh (in lokale meters) en niet aangenomen: de
     // schaduwcamera, de resolutie van de dieptekaart en het vangvlak hangen er alle drie aan.
@@ -189,6 +267,7 @@ export function hideRoofs(map) {
   curLayer = null
   curDataset = null
   curLights = null   // de lampen horen bij de verwijderde laag; lastSun blijft, voor de volgende mount
+  curColors = null   // idem de kleur-administratie; lastRoofColors blijft, om dezelfde reden
 }
 
 /**
@@ -207,6 +286,40 @@ export function setRoofSun(map, sun) {
   // daken staan meteen in het nieuwe licht; is er niets veranderd, dan wordt er niets gevraagd.
   map?.triggerRepaint()
   return true
+}
+
+/**
+ * Geef elk gebouw zijn eigen kleur. `byPandid` = { pandid -> hex } (alleen de panden die een kleur
+ * hebben); `fallback` = de kleur voor al het andere — de accent-kleur als er geen kaartlaag aanstaat,
+ * en de 'geen waarde'-kleur als er wél een laag aanstaat maar dit pand geen rang heeft.
+ * Geeft `false` terug als 3D+ niet gemonteerd is; dat is geen fout, de kleuren worden onthouden en
+ * toegepast zodra de daken er zijn.
+ */
+export function setRoofColors(map, byPandid, fallback) {
+  lastRoofColors = { byPandid: byPandid || {}, fallback: fallback || '#007e84' }
+  if (!curColors || !THREE) return false
+  applyRoofColors(curColors, lastRoofColors.byPandid, lastRoofColors.fallback)
+  map?.triggerRepaint()          // één frame, net als de zon: geen lus
+  return true
+}
+
+/** Welke panden dit gebied ECHT als 3D-dak heeft. De rest valt in MapView terug op de 3D-blokvorm. */
+export function roofPandIds() {
+  return curColors ? [...curColors.ranges.keys()] : []
+}
+
+function applyRoofColors(colors, byPandid, fallback) {
+  // Alles eerst op de terugvalkleur, dan de panden die er een hebben: zo houdt een pand nooit stiekem
+  // de kleur van een vorige kaartlaag.
+  paintRange(colors.attr, 0, colors.attr.count, fallback)
+  let n = 0
+  for (const [pid, [from, to]] of colors.ranges) {
+    const hex = byPandid[pid]
+    if (hex) { paintRange(colors.attr, from, to, hex); n++ }
+  }
+  colors.attr.needsUpdate = true
+  roofDebug.pandCount = colors.ranges.size
+  roofDebug.colouredPanden = n
 }
 
 function applySunToLights(lights, sun) {

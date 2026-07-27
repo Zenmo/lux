@@ -10,7 +10,7 @@
   import { onMount, untrack } from 'svelte'
   import maplibregl from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun } from '../map/roofs.js'
+  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors, roofPandIds } from '../map/roofs.js'
   // ── DE ZON (kaart A-34, Auke's letter B: de demoversie) ────────────────────────────────────────────
   // solar.js zegt WAAR de zon staat (NOAA-formule, datum+uur+plaats), sunLight.js wat dat moet
   // OPLEVEREN op de drie oppervlakken die we kunnen verlichten, sunClock.svelte.js is de KLOK (één
@@ -164,7 +164,7 @@
 
   // Overlay-lagen van onder naar boven; de ondergrond wordt ONDER de eerste hiervan ingevoegd (net als flex-lab:
   // alleen de 'base'-raster verwisselen, nooit map.setStyle — dat zou alle GeoJSON-lagen wissen).
-  const OVERLAY_ORDER = ['houses-fill', 'houses-ovl-hatch', 'houses-line', 'houses-sel', 'houses-ext', 'conns-fallback', 'sel-gc', 'grid-nodes']
+  const OVERLAY_ORDER = ['houses-fill', 'houses-ovl-hatch', 'houses-line', 'houses-sel', 'houses-ext', 'houses-ext-noroof', 'conns-fallback', 'sel-gc', 'grid-nodes']
   const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
 
   // Minimale inline-stijl: een egale LUX-achtergrond zodat 'load' METEEN valt (los van netwerk); de raster-
@@ -288,6 +288,18 @@
     for (const rank of overlayPaint?.rankList ?? []) out[rank] = dv(overlayToken(overlayPaint.id, Number(rank)))
     return out
   }
+  // De 3D+-daken zijn geen MapLibre-laag, dus ze kunnen geen ['match']-expressie lezen: three.js wil een
+  // platte tabel pand -> kleur. Zelfde rangen, zelfde tokens, dus per definitie dezelfde kleur als de
+  // 2D-vulling en de 3D-extrusie. Geen kaartlaag actief = lege tabel, en dan geldt overal de accentkleur.
+  function roofColorsByPandid(colors) {
+    if (!overlayActive() || !colors) return {}
+    const out = {}
+    for (const [pandid, rank] of Object.entries(overlayPaint.ranks ?? {})) {
+      const hex = colors[rank]
+      if (hex) out[pandid] = hex
+    }
+    return out
+  }
   function ovlMatch(table, fallback) {
     const expr = ['match', ['get', 'ovl']]
     for (const [rank, val] of Object.entries(table ?? {})) expr.push(Number(rank), val)
@@ -317,6 +329,13 @@
     if (map.getLayer('houses-ext')) {
       map.setPaintProperty('houses-ext', 'fill-extrusion-color', on ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84'))
     }
+    if (map.getLayer('houses-ext-noroof')) {
+      map.setPaintProperty('houses-ext-noroof', 'fill-extrusion-color', on ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84'))
+    }
+    // 3D+ kleurt mee: sinds de daken hun pandnummers weer meebrengen is dit dezelfde kleur op hetzelfde
+    // gebouw, niet iets dat lijkt op de 2D-kaart. Staan de daken niet (2D/3D), dan onthoudt roofs.js de
+    // tabel en past hem toe zodra ze opkomen.
+    setRoofColors(map, roofColorsByPandid(colors), on ? overlayUnknown() : tok('--lux-accent-fill', '#007e84'))
     const is3d = viewDim === '3d' || viewDim === '3dplus'
     if (map.getLayer('houses-ovl-hatch')) {
       map.setLayoutProperty('houses-ovl-hatch', 'visibility', on && !is3d ? 'visible' : 'none')
@@ -707,6 +726,24 @@
         'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.9,
       },
     })
+    // Panden waarvoor de 3DBAG-dienst GEEN 3D-dak heeft: in 3D+ zouden dat gaten in de wijk zijn, dus
+    // deze laag vangt ze op. Gemeten 27 juli: 4 van de 658 (woonwijk) en 12 van de 162 (bedrijventerrein),
+    // en in BEIDE gebieden zijn dat exact de panden die ook geen HOOGTE hebben — nieuwbouw, vergunning
+    // verleend, bouw gestart: de dienst reconstrueert uit een laserscan die er nog niet is. Vandaar de
+    // coalesce: kennen we de hoogte wél, dan een blokvorm (3D-terugval binnen 3D+); kennen we hem niet,
+    // dan hoogte 0 = de platte voetafdruk, zodat het pand zichtbaar en aanklikbaar blijft in plaats van
+    // te verdwijnen. Nooit een verzonnen hoogte. Buiten 3D+ staat de laag uit, want dan tekent
+    // 'houses-ext' ze al; die sluit precies deze panden uit zodra deze laag aanstaat, anders zou
+    // identieke geometrie op dezelfde diepte om voorrang vechten.
+    map.addLayer({
+      id: 'houses-ext-noroof', type: 'fill-extrusion', source: 'houses',
+      filter: ['in', ['get', 'pandid'], ['literal', []]],
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-extrusion-color': tok('--lux-accent-fill', '#007e84'),
+        'fill-extrusion-height': ['coalesce', ['get', 'h'], 0], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.9,
+      },
+    })
     // Vangnet-stippen voor aansluitingen zonder voetafdruk.
     map.addLayer({
       id: 'conns-fallback', type: 'circle', source: 'conns-fallback',
@@ -757,7 +794,7 @@
       const id = ids[0] ?? null
       if (id) onselect?.(id)
     }
-    for (const lyr of ['houses-fill', 'houses-ext']) {
+    for (const lyr of ['houses-fill', 'houses-ext', 'houses-ext-noroof']) {
       map.on('mouseenter', lyr, pointer)
       map.on('mouseleave', lyr, clear)
       map.on('click', lyr, clickHouse)
@@ -798,6 +835,24 @@
       roofsHide(map); roofsOn = false
     }
     const roofsShown = wantRoofs && roofsOn
+
+    // De panden zonder 3D-dak: welke dat zijn zegt het dakbestand zelf (het noemt de panden die het
+    // WEL heeft). Ze krijgen de blokvorm; 'houses-ext' laat ze dan los, zodat er nooit twee lagen op
+    // exact dezelfde plek staan — en blijft voor de rest het onzichtbare klik-doel onder de daken.
+    if (map.getLayer('houses-ext-noroof')) {
+      let missing = []
+      if (roofsShown) {
+        const have = new Set(roofPandIds())
+        missing = (buildings?.features ?? [])
+          .filter((f) => !have.has(String(f.properties?.pandid ?? '')))
+          .map((f) => String(f.properties.pandid))
+      }
+      map.setFilter('houses-ext-noroof', ['in', ['get', 'pandid'], ['literal', missing]])
+      map.setLayoutProperty('houses-ext-noroof', 'visibility', roofsShown ? 'visible' : 'none')
+      map.setFilter('houses-ext', missing.length
+        ? ['all', ['has', 'h'], ['!', ['in', ['get', 'pandid'], ['literal', missing]]]]
+        : ['has', 'h'])
+    }
 
     if (map.getLayer('houses-fill')) map.setLayoutProperty('houses-fill', 'visibility', is3d ? 'none' : 'visible')
     if (map.getLayer('houses-line')) map.setLayoutProperty('houses-line', 'visibility', is3d ? 'none' : 'visible')
