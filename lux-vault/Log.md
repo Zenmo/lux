@@ -2,6 +2,39 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-27 — Shadows (A-34 C) — branch status: buildings throw real shadows, on a branch, nothing on `main` (`sun/shadows-c`, tip `95ecb6d`)
+
+**Headline**: the 3D+ view now casts real shadows — buildings on the ground, moving with the clock — and it costs **0.1 ms a frame while you pan and 0.4 ms on a frame where the sun moves**, against a 16.7 ms budget. It is **not on `main`**: it lives on the branch `sun/shadows-c` (tip `95ecb6d`, both commits pushed), exactly as the sign-off asked ("strictly last, never jeopardise anything else"). Nothing else was touched.
+
+**How to see it**: `git worktree add ..\shadows sun/shadows-c` (or check the branch out anywhere), then `cd frontend && npm run dev -- --port 5240`, open it, press **3D+**, and drag the year slider bottom-left. The shadows swing with the sun.
+
+**What is green, step by step, with the number that proves it** (all on woonwijk unless said, canvas 1280 × 800, 49 005 triangles, 4096 × 4096 shadow map):
+
+| step | state | measured |
+|---|---|---|
+| 1 · shadow pass + fitted sun camera | **green** | shadow camera sized from the loaded mesh (`Box3`), not typed in: woonwijk sphere **500,5 m** + 120 m margin → **620,5 m** half-size, camera at 2× that, near/far **620,5 / 1861,6 m**. Businesspark measures **815,9 m** → 935,9 m. |
+| 2 · a ground to catch the shadows | **green** | `ShadowMaterial` plane at z = 0, **1481 m** across. Measured darkening on the basemap: **max 32 of 255**, which is opacity 0,38 × strength 0,32 = **0,122** — the design number, read back off the screen. |
+| 3 · bias / resolution | **green** | map side is the next power of two that puts one texel under 0,35 m: woonwijk **0,303 m/texel**, businesspark **0,457 m** (there the 4096 cap binds). `normalBias` = 1,5 texels = **0,455 m** (woonwijk); depth `bias` quoted in metres (0,05 m) and converted against the real span → **−4,03e-5**. Speckle check: of the shadowed pixels on buildings only **0,20 – 0,92 %** are isolated single pixels, so what is there is contiguous shadow, not acne. |
+| 4 · building-on-building | **partly proven** | see the honest paragraph below. |
+| 5 · the neutral switch | **mechanism green, trigger unexercised** | the strength is one new ramp column fed into `light.shadow.intensity` (a uniform): at 0 every A/B frame in this session showed **exactly 0 shadowed pixels**. `NEUTRAL.shad = 0`, so a data layer switches shadows off with the light. The clock's `data-shadow` attribute tracked live (`0.32`). What was **not** exercised in the browser: clicking a real map layer — the overlay strip was not mounted in the measurement view. |
+| 6 · performance | **green** | median over 11 frames each, at el 59,8°: **shadows off 0,2 ms · on, sun still 0,3 ms · on, sun moving 0,3–0,4 ms**. Timed with `gl.finish()` on both sides, so the GPU is inside the number, not just the CPU submit. Across three sun heights the sun-moving frame never passed **0,4 ms**. The research's "frame rate is not a risk" is now measured, not estimated. |
+
+**The shadows demonstrably follow the sun** — ground coverage of the same view at three moments on 21 June: **44,5 % at 20,9° (08:00, sun ENE) · 22,1 % at 59,8° (13:00, S) · 39,5 % at 24,8° (19:00, W)**. Long at the ends of the day, short at noon, as physics requires.
+
+**Two real defects were found by measuring, and both are fixed in `95ecb6d`** — neither was visible by reading the code:
+
+1. **The viewport after a shadow pass.** Three.js draws the depth map into its own framebuffer and then restores the viewport it *remembers* — the canvas size at the moment the renderer was created. Without shadows it never touched the viewport at all. Measured: with the canvas grown from 400 × 300 to 1280 × 800, **every frame in which the sun moved drew the roofs squashed into a 400 × 300 block in the corner**; frames without a sun move were fine. One line per frame fixes it.
+2. **A 67 MB leak per area switch, which actually killed a WebGL context.** A 4096² shadow map is ~64 MB of graphics memory and `hideRoofs()` freed nothing. After one area switch plus the readback rig the context was lost and 3D+ then refused to mount with `Cannot read properties of null (reading 'alpha')`. Fixed by disposing the shadow map, the catch plane's material and its geometry. Nothing of that size existed to leak before shadows.
+
+**What is honestly NOT proven** — read this before believing the card is finished:
+
+- **A tall building shading its neighbour** was not isolated. Shadows on *building surfaces* measure only **3,3 – 4,1 mean darkening (max 5,3)** out of 255, and that is not a bug: at these sun heights the roofs are lit mostly by ambient light, so removing part of the directional light barely changes them. The screenshots show one terrace row's shadow reaching across the street to the next row, but no measurement separates "shadow from the neighbour" from "shadow from the building's own ridge". A decisive test needs a picked pair of buildings, and it was not built.
+- **The words on the sun clock were left alone on purpose.** The visible line stays "laag actief - licht neutraal", which remains true (neutral light = strength 0 = no shadow), but it does not yet say the word *shadow*. The Dutch column is frozen (`tools/i18n/nl-freeze.json`, CI-guarded) and thawing it needs Auke's approval, so the state was made machine-readable (`data-shadow`) instead of re-worded. One text row of work when the freeze may open.
+- **Nobody has looked at this on a real screen.** The browser pane could not composite in this session, so every image was read back out of the WebGL buffer with `readPixels` and written to disk. That is a faithful copy of the frame, but it is not a human looking at the app.
+- **Only the light theme, only 3D+, only two camera positions** were exercised.
+
+**Gates**, measured on the branch: `svelte-check` **179 files / 0 errors / 0 warnings** (identical to the baseline before the change), `npm run build` green in **2,50 s**, `tools/gate-commit.sh` **GREEN in 4 s on `95ecb6d`**. Both commits pushed to `origin/sun/shadows-c`. No PR opened — this is a parked branch for review, not a merge request.
+
 ## 2026-07-27 — A-35 landed: the top-right corner is square everywhere (`bb5ab13`, referee GREEN 4/4 run 30226084864 on `da16824`)
 
 **What**: Auke's answer B on card A-35 — *every rectangle rounded except the top-right corner, which is truly square* — is on `main`. Route was **merge, not re-implement**: the note [[POC - corner shapes]] predicted the try-out branches would be unmergeable after `main` moved 48 commits, but `git merge-tree` reported a clean merge, so the winning commit `8fda996` was cherry-picked verbatim. What had to be added was coverage for UI built after the try-outs, plus rewriting every `POC`/`THROWAWAY` comment into house-shape wording. 13 files.
