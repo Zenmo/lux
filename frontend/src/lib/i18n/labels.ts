@@ -998,6 +998,17 @@ export const LABELS = {
   'company.cap.colValue': { nl: 'Capaciteit', en: 'Capacity' },
   'company.trip.applied': { nl: '{n} voertuigen kregen dit weekpatroon.', en: '{n} vehicles were given this week pattern.' },
   'company.trip.reset': { nl: '{n} voertuigen terug op hun oorspronkelijke rijtijden.', en: '{n} vehicles back on their original driving times.' },
+  'company.trip.queued': { nl: 'Weekpatroon klaargezet — het telt mee zodra je het jaar laat rekenen.', en: 'Week pattern queued — it counts as soon as you compute the year.' },
+  'company.trip.resetQueued': { nl: 'Terugzetten klaargezet — het telt mee zodra je het jaar laat rekenen.', en: 'Reset queued — it counts as soon as you compute the year.' },
+  // The out-of-date band over the results. It has to say WHY the numbers may not be trusted and WHICH button
+  // repairs that; the greying alone would be colour carrying meaning, which this app never does.
+  'company.stale.title': { nl: 'Deze getallen zijn nog niet herrekend', en: 'These numbers have not been recomputed yet' },
+  'company.stale.body': { nl: '{n} instelling(en) veranderd sinds de laatste berekening. Wat je hieronder ziet hoort nog bij de vorige. Druk op de knop om het jaar opnieuw te laten rekenen.', en: '{n} setting(s) changed since the last run. What you see below still belongs to the previous one. Press the button to compute the year again.' },
+  'company.stale.tag': { nl: 'verouderd', en: 'out of date' },
+  'company.stale.changed': { nl: 'gewijzigd', en: 'changed' },
+  'company.stale.discard': { nl: 'Zet alles terug', en: 'Put everything back' },
+  'company.stale.run': { nl: 'Simuleer jaar voor KPI’s', en: 'Simulate year for KPIs' },
+  'company.stale.running': { nl: 'Het jaar wordt gerekend — dit duurt ongeveer 11 seconden.', en: 'Computing the year — this takes about 11 seconds.' },
   'company.loadErrorNote': { nl: 'Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent.', en: 'Available in live mode only; “404” means the engine does not know this id.' },
   'company.selectScenario': { nl: 'Selecteer een scenario', en: 'Select a scenario' },
   'company.customScenarioNote': { nl: 'Deze aansluiting staat op Custom omdat het projectbestand er geen scenario-record voor heeft.', en: 'This grid connection is set to Custom because the project file has no scenario record for it.' },

@@ -91,10 +91,13 @@
   let detail = $state<GcDetail | null>(null)
   let err = $state<string | null>(null)
   let rejected = $state<string | null>(null)   // the engine refused a value (e.g. contract > physical)
+  /** first sight of this connection — nothing to show yet, so placeholders are honest */
   let loading = $state(false)
+  /** re-reading a connection that is already on screen — the screen STAYS, it does not go back to placeholders */
+  let refreshing = $state(false)
   let posting = $state(false)
   let showSources = $state(false)
-  /** control id -> knob position while the user drags (the server is the truth after each POST) */
+  /** control id -> knob position while the user drags (the server is the truth after each run) */
   let values = $state<Record<string, number>>({})
   let seq = 0
 
@@ -184,68 +187,116 @@
     values = v
   }
 
+  /** which connection is on screen — a plain let, so reading it cannot make this effect its own trigger */
+  let loadedKey = ''
+  // The payload OUR OWN run produced: seeing it come back down is not news and must not start a re-read.
+  // It is read back OUT of the prop after handing it up, not kept from the response — `$state` in the parent
+  // wraps a plain object in a proxy, so the object we sent and the one that arrives here are never the same
+  // reference. Reading the prop gives us the very reference the effect will be handed.
+  let ownPayload: unknown = null
+
+  // A CHANGED PAYLOAD RE-READS, IT DOES NOT BLANK. Measured 27 Jul: moving one slider used to cost a POST
+  // (11,2 s), then three more requests, then a full teardown of the screen to its placeholders for 125 ms —
+  // right at the end of the wait, which is the blink Auke reported. Two things cause that and both are dealt
+  // with here: the run's own result came back down as a new `payload` and re-triggered this effect (so the
+  // screen re-fetched what it had just been handed), and every trigger began by throwing `doc` and `detail`
+  // away. Now the screen is only emptied when the CONNECTION changes; a re-read of the same connection keeps
+  // everything on screen and only dims it.
   $effect(() => {
     const ds = dataset
     const id = gcId
-    void payload // re-read after every recompute: the catalogue's values and the /scope accumulators moved
-    doc = null; detail = null; err = null; rejected = null
-    if (!ds || !id) return
+    const p = payload // still a dependency: another screen's recompute must land here too
+    const key = JSON.stringify([ds, id])
+    const sameConnection = key === loadedKey
+    if (sameConnection && p === ownPayload) return
+    loadedKey = key
+    if (!sameConnection) {
+      doc = null; detail = null; err = null; rejected = null
+      pending = {}; pendingTrip = null
+      loading = true; refreshing = false
+    } else {
+      refreshing = true
+    }
+    if (!ds || !id) { loading = false; refreshing = false; return }
     const my = ++seq
-    loading = true
     Promise.all([getCompany(ds, id), getScope(ds, 'gc', id)])
       .then(([c, s]: [CompanyDoc, GcDetail]) => {
         if (my !== seq) return
         doc = c; detail = s; syncValues(c)
       })
       .catch((e: unknown) => { if (my === seq) err = e instanceof Error ? e.message : String(e) })
-      .finally(() => { if (my === seq) loading = false })
+      .finally(() => { if (my === seq) { loading = false; refreshing = false } })
   })
 
-  // --- Debounced GC-addressed POST. Same pattern as the area sliders: absolute setters, so re-sending the
-  //     changed controls is idempotent and one batch = one rapid run. ---
-  let pending: Record<string, number> = {}
-  let timer: ReturnType<typeof setTimeout> | null = null
+  // ── MOVING A CONTROL NEVER RUNS THE YEAR (Auke, 27 Jul) ────────────────────────────────────────────────────
+  // What this screen used to do: 260 ms after you let go of any control it sent the change and the engine
+  // recomputed the whole year — measured at 11,2 s a time, so setting three things in a row was three runs,
+  // two of them thrown away, and the screen blinked at the end of each. The original AnyLogic screen never
+  // worked that way; that is exactly what its "Simuleer jaar voor KPI's" button is FOR.
+  //
+  // So a change is now COLLECTED, not sent. `pending` is the queue, and it is the one thing that decides
+  // whether the numbers on screen still belong to what the controls say. The run button empties it in ONE
+  // batch — which is the shape the server already expects: it applies a batch in its own fixed order, scenario
+  // preset first so a slider sent alongside it wins (CompanyCatalog's apply loop). One press = one run,
+  // however many things you moved.
+  //
+  // The trip configurator's Confirm and Reset queue too, in their own slot, for the same reason: they are
+  // settings, and settings do not get to start an 11-second run behind your back.
+  let pending = $state<Record<string, number>>({})
+  let pendingTrip = $state<Record<string, unknown> | null>(null)
+  const pendingIds = $derived(Object.keys(pending))
+  /** the numbers on screen belong to the previous run, and the controls no longer agree with them */
+  const stale = $derived(pendingIds.length > 0 || pendingTrip != null)
+  const pendingCount = $derived(pendingIds.length + (pendingTrip ? 1 : 0))
+  /** The outputs are greyed whenever they may not match the controls: queued changes, our own run, or a
+      re-read triggered by another screen. Only the first two put the band up — a re-read is not the user's
+      doing and there is nothing for them to press. */
+  const dimmed = $derived(stale || posting || refreshing)
+
   function onControlInput(id: string, value: number) {
     values = { ...values, [id]: value }
     pending = { ...pending, [id]: value }
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(flush, 260)
-  }
-  async function flush() {
-    const batch = pending
-    pending = {}
-    if (!Object.keys(batch).length) return
-    posting = true
-    rejected = null
-    try {
-      const res = await postCompany(dataset, gcId, batch)
-      // The response IS the fresh whole-model payload plus the re-read company block, so one round trip
-      // updates this panel and the area panels together.
-      const c = (res as { company?: CompanyDoc }).company
-      if (c) { doc = c; syncValues(c) }
-      onresults?.(res)
-      detail = await getScope(dataset, 'gc', gcId)
-    } catch (e: unknown) {
-      // A 400 here is the server refusing an impossible value (all-or-nothing, nothing was applied).
-      rejected = e instanceof Error ? e.message : String(e)
-      try { const c = await getCompany(dataset, gcId); doc = c; syncValues(c) } catch { /* keep what we have */ }
-    } finally {
-      posting = false
-    }
   }
 
-  /** G5-B3 — gr_simulateYearToCalculateKPIs: recompute this connection's year and re-read everything. */
+  /** Undo the queue: put every control back where the last run left it. */
+  function discardPending() {
+    pending = {}
+    pendingTrip = null
+    syncValues(doc)
+  }
+
+  /**
+   * G5-B3 — gr_simulateYearToCalculateKPIs. The ONE thing on this screen that recomputes the year: it applies
+   * everything queued and re-reads this connection. The screen is never emptied while it runs — `posting`
+   * dims it and says so, because a blank screen tells you less than an out-of-date one that admits it.
+   */
   async function simulateYear() {
+    const batch = pending
+    const trip = pendingTrip
     posting = true
     rejected = null
     try {
-      const res = await postCompany(dataset, gcId, {})
+      const res = await postCompany(dataset, gcId, batch, trip)
+      // The response IS the fresh whole-model payload plus the re-read company block, so one round trip
+      // updates this panel and the area panels together. Remembering it stops the effect above from
+      // re-fetching what we are holding right here.
       const c = (res as { company?: CompanyDoc }).company
       if (c) { doc = c; syncValues(c) }
+      pending = {}; pendingTrip = null
+      const applied = (res as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
+      if (trip && applied) {
+        tripMsg = trip.reset
+          ? tf('company.trip.reset', { n: applied.vehiclesChanged ?? 0 })
+          : tf('company.trip.applied', { n: applied.vehiclesChanged ?? 0 })
+      }
       onresults?.(res)
+      ownPayload = payload
       detail = await getScope(dataset, 'gc', gcId)
     } catch (e: unknown) {
+      // A 400 here is the server refusing an impossible value (all-or-nothing, nothing was applied), so the
+      // queue is KEPT — the values are still yours to correct, not silently dropped.
       rejected = e instanceof Error ? e.message : String(e)
+      try { const c = await getCompany(dataset, gcId); doc = c } catch { /* keep what we have */ }
     } finally {
       posting = false
     }
@@ -288,52 +339,26 @@
     tripGrid = next
   }
 
-  async function confirmTrips() {
+  /** Queued like every other setting on this screen — Confirm files the week, the run button computes it. */
+  function confirmTrips() {
     if (!tripOpen) return
-    posting = true
-    tripMsg = null
-    try {
-      // Back to OL_Days order for the engine.
-      const matrix = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => false))
-      for (let row = 0; row < 7; row++) {
-        for (let h = 0; h < 24; h++) {
-          if (tripDays.includes(DAY_NAMES[row])) matrix[DAY_INDEX[row]][h] = tripGrid[row][h]
-        }
+    // Back to OL_Days order for the engine.
+    const matrix = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => false))
+    for (let row = 0; row < 7; row++) {
+      for (let h = 0; h < 24; h++) {
+        if (tripDays.includes(DAY_NAMES[row])) matrix[DAY_INDEX[row]][h] = tripGrid[row][h]
       }
-      const res = await postCompany(dataset, gcId, {}, {
-        vehicleType: tripOpen, matrix, weeklyTravelDistance_km: tripKm,
-        dailyDistinction: tripDaily, activeDays: tripDays,
-      })
-      const applied = (res as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
-      const c = (res as { company?: CompanyDoc }).company
-      if (c) { doc = c; syncValues(c) }
-      onresults?.(res)
-      detail = await getScope(dataset, 'gc', gcId)
-      tripMsg = tf('company.trip.applied', { n: applied?.vehiclesChanged ?? 0 })
-    } catch (e: unknown) {
-      tripMsg = e instanceof Error ? e.message : String(e)
-    } finally {
-      posting = false
     }
+    pendingTrip = {
+      vehicleType: tripOpen, matrix, weeklyTravelDistance_km: tripKm,
+      dailyDistinction: tripDaily, activeDays: tripDays,
+    }
+    tripMsg = t('company.trip.queued')
   }
 
-  async function resetTrips() {
-    posting = true
-    tripMsg = null
-    try {
-      const res = await postCompany(dataset, gcId, {}, { reset: true })
-      const applied = (res as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
-      const c = (res as { company?: CompanyDoc }).company
-      if (c) { doc = c; syncValues(c) }
-      onresults?.(res)
-      detail = await getScope(dataset, 'gc', gcId)
-      tripMsg = tf('company.trip.reset', { n: applied?.vehiclesChanged ?? 0 })
-      if (tripOpen) openTrips(ctl(`button_openVehicleTripsConfigurationMenu_${tripOpen.toLowerCase()}`)!)
-    } catch (e: unknown) {
-      tripMsg = e instanceof Error ? e.message : String(e)
-    } finally {
-      posting = false
-    }
+  function resetTrips() {
+    pendingTrip = { reset: true }
+    tripMsg = t('company.trip.resetQueued')
   }
 
   const NET_MODES = $derived<ReadonlyArray<{ id: NetLoadMode; label: string }>>([
@@ -411,12 +436,20 @@
   let capexConfigOpen = $state(false)
 </script>
 
+{#snippet changedTag(id: string)}
+  <!-- Which controls are waiting for the next run — the word, not a colour, so it reads in greyscale too. -->
+  {#if id in pending}
+    <span class="chg" data-testid="company-changed-tag" data-control={id}>{t('company.stale.changed')}</span>
+  {/if}
+{/snippet}
+
 {#snippet controlRow(c: CompanyControl, label: string)}
   {#if c.kind === 'slider'}
-    <div>
+    <div class:is-changed={c.id in pending}>
       <Slider def={{ id: c.id, label, unit: c.unit ?? '', min: c.min ?? 0, max: c.max ?? 1, step: c.step ?? 1 }}
               value={values[c.id] ?? c.value ?? 0}
               oninput={onControlInput} />
+      {@render changedTag(c.id)}
       {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
     </div>
   {:else if c.kind === 'radio'}
@@ -424,7 +457,7 @@
          with its reason spelled out underneath — the control works, that one choice does not. Never
          colour alone: the refused option carries a lock glyph and the reason as text. -->
     <div>
-      <div class="text-xs font-semibold text-text">{label}</div>
+      <div class="text-xs font-semibold text-text">{label}{@render changedTag(c.id)}</div>
       <div class="mt-1">
         <!-- A2: the loose pill row became the app's one choice-list shape. The refused option keeps its
              lock glyph and its hatched fill inside the strip, and the reason stays underneath. -->
@@ -453,6 +486,7 @@
       <Checkbox def={{ id: c.id, label }}
                 value={values[c.id] ?? c.value ?? 0}
                 oninput={onControlInput} />
+      {@render changedTag(c.id)}
       {#if c.boundsSource}
         <p class="mt-0.5 text-xs text-faint">bereik: {c.boundsSource}</p>
       {/if}
@@ -537,6 +571,38 @@
         <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost shrink-0"
                 data-testid="company-error-ok" onclick={() => (rejected = null)}>{okCtl.label}</button>
       {/if}
+    </div>
+  {/if}
+
+  <!-- ── De "nog niet doorgerekend"-band ───────────────────────────────────────────────────────────────────────
+       Auke, 27 juli: veranderen mag nooit vanzelf een jaar herrekenen; hooguit worden de uitkomsten grijs "ten
+       teken van het feit dat het jaar eerst herrekend moet worden voor ze kloppen". Dit IS dat teken, en het
+       staat er in woorden bij — het grijs alleen zou kleur betekenis laten dragen, en dat doet deze app nooit.
+       De knop erin is dezelfde als in de linkerkolom: er is precies één ding dat rekent. -->
+  {#if stale || posting}
+    <div class="run" class:run--busy={posting} role="status" data-testid="company-stale-banner">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="run__mark">
+        <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+      </svg>
+      <div class="run__words">
+        {#if posting}
+          <p class="run__title">{t('company.stale.running')}</p>
+        {:else}
+          <p class="run__title">{t('company.stale.title')}</p>
+          <p class="run__body" data-testid="company-stale-count">{tf('company.stale.body', { n: pendingCount })}</p>
+        {/if}
+      </div>
+      <div class="run__acts">
+        <button type="button" class="lux-btn lux-btn--sm lux-btn--primary" data-testid="company-run"
+                disabled={posting} onclick={simulateYear}>
+          {simulateCtl?.served ? simulateCtl.label : t('company.stale.run')}
+        </button>
+        {#if !posting}
+          <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-discard"
+                  onclick={discardPending}>{t('company.stale.discard')}</button>
+        {/if}
+      </div>
     </div>
   {/if}
 
@@ -783,13 +849,19 @@
       </aside>
 
       <!-- ── RECHTS: de twee resultatenpanelen naast elkaar (de vergelijking van het origineel) ─────────────── -->
-      <div class="portal__results">
+      <!-- `is-stale` dimt de uitkomsten zodra de instellingen niet meer bij de laatste berekening horen. Het
+           grijs is het tweede signaal; het eerste zijn de woorden in de band hierboven en het label in de
+           tabkop, want kleur mag hier nooit alleen de betekenis dragen. -->
+      <div class="portal__results" class:is-stale={dimmed}>
         <!-- Paneel A — de echte resultaten van DEZE aansluiting: dezelfde /scope-payload en dezelfde
              grafiekbouwers als het kaartklik-detailpaneel, dus geen tweede grafiekimplementatie. -->
-        <section class="portal__col" data-testid="company-result-panel-a">
+        <section class="portal__col" data-testid="company-result-panel-a" data-stale={dimmed}>
           <CompanyResultTabs {mode} {sub} subs={SUBS[mode]} prefix="company-a" panelId="company-panel-a"
                              onmode={pickMode} onsub={(s) => (sub = s)} />
-          <div id="company-panel-a" class="portal__body-card lux-scroll" role="tabpanel"
+          {#if dimmed}
+            <p class="stale-tag" data-testid="company-stale-tag">{t('company.stale.tag')}</p>
+          {/if}
+          <div id="company-panel-a" class="portal__body-card lux-scroll" role="tabpanel" aria-busy={dimmed}
                aria-labelledby={`company-a-sub-${sub}`} tabindex="0">
             {#if detail && !detail.kpis}
               <p class="text-sm text-text">{t('company.inactive')}</p>
@@ -1067,6 +1139,58 @@
   .who__addr { margin-top: 2px; font-size: var(--lux-text-xs); color: var(--lux-text-muted); word-break: break-word; }
 
   .portal__back { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: var(--lux-space-1_5); }
+
+  /* ── De "nog niet doorgerekend"-band en het grijs dat erbij hoort ──────────────────────────────────────────
+     Drie signalen, want kleur alleen zegt hier niets (Auke is kleurenblind): de band met zijn woorden, het
+     woord "verouderd" boven elk resultatenpaneel, en pas als derde het dimmen. Het dimmen gaat tot 0,5 en
+     niet verder — de getallen moeten leesbaar blijven, ze zijn niet fout, ze zijn oud. */
+  .run {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--lux-space-3);
+    padding: var(--lux-space-2) var(--lux-space-3);
+    border: 1px solid var(--lux-border-strong);
+    border-radius: var(--lux-radius-md);
+    background: var(--lux-surface);
+    box-shadow: var(--lux-shadow-1);
+  }
+  .run__mark { flex: none; color: var(--lux-text-muted); }
+  .run__words { flex: 1 1 auto; min-width: 0; }
+  .run__title { font-size: var(--lux-text-sm); font-weight: 700; color: var(--lux-text); }
+  .run__body { margin-top: 2px; font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text-muted); }
+  .run__acts { flex: none; display: flex; flex-wrap: wrap; gap: var(--lux-space-2); }
+  /* While it runs the band keeps its place and its size, so nothing on the screen jumps. */
+  .run--busy .run__mark { animation: company-run-spin 1.6s linear infinite; }
+  @keyframes company-run-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .run--busy .run__mark { animation: none; } }
+
+  .stale-tag {
+    flex: none;
+    align-self: flex-start;
+    margin: var(--lux-space-1) 0 0 var(--lux-space-1);
+    padding: 0 var(--lux-space-1_5);
+    border: 1px dashed var(--lux-border-strong);
+    border-radius: var(--lux-radius-sm);
+    font-size: var(--lux-text-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--lux-text-muted);
+  }
+  .portal__results.is-stale .portal__body-card { opacity: 0.5; }
+
+  .chg {
+    display: inline-block;
+    margin-left: var(--lux-space-1_5);
+    padding: 0 var(--lux-space-1);
+    border: 1px dashed var(--lux-border-strong);
+    border-radius: var(--lux-radius-sm);
+    font-size: var(--lux-text-xs);
+    font-weight: 700;
+    color: var(--lux-text-muted);
+    vertical-align: middle;
+  }
 
   /* Het scherm: links de rail, rechts de twee panelen. Onder lg stapelt alles. */
   .portal__body { display: flex; flex-direction: column; gap: var(--lux-space-3); min-height: 0; }
