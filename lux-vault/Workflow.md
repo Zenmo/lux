@@ -13,13 +13,29 @@ The chat is for talking; Auke reads back here, in Obsidian. Anything that has to
 | [[Start here]]       | Where does the *project* stand now? (project cockpit, always current)          |
 | [[Auke's board]]     | **The only cockpit for what Auke has to do** (kanban, in `Personal (Auke)\`)   |
 | [[Task board]]       | What still needs doing, what's in progress, what's done? (Claude/project work) |
-| [[Plans]]            | Which plans exist, and what is their status? (one note per plan in `Plans\`)   |
+| [[Plans]]            | Which plans exist, and what is their status? (one note per plan in `Working now\Plans\`) |
 | [[Delivered]]        | Which output exists and where (full path)? Which version is "the good one"?    |
 | [[Log]]              | What happened when, and how was it checked?                                    |
 | [[Repo map]]         | What lives where in the code, and what talks to what?                          |
 | [[Decision archive]] | Decision archive — nothing open for Auke lives there.                          |
 
 Answering a choice happens on the active worksheet the board card links to (type after **Answer:**) or just in   the   chat.
+
+## Where things live
+
+Five areas, and a note sits in exactly one of them. Which one a new note goes in, case by case: [[Where a new note goes]].
+
+- **`About the code\`** — how LUX2 itself works, for whoever touches the code: the repo map, the API contract, the engine, the original AnyLogic app.
+- **`Working now\`** — what is live: the boards, the open plans (in `Working now\Plans\`), the worksheets being filled in.
+- **`How we work\`** — orientation, the rules, and the research and lessons behind them.
+- **`Personal (Auke)\`** — Auke's own space; binds nobody else.
+- **`Archive\`** — finished; nothing is deleted, and nobody has to read it.
+
+The root holds only [[Start here]], this note and [[About this vault]].
+
+**A note cools by being moved to `Archive\`, never by being renamed or retitled** — the title and every link to it stay exactly as they were.
+
+**The eight names in the table above are fixed forever** — [[Start here]], [[Auke's board]], [[Task board]], [[Plans]], [[Delivered]], [[Log]], [[Repo map]] and [[Decision archive]] keep those exact names whichever folder they sit in.
 
 ## Auke's board is the only cockpit for Auke
 
@@ -36,7 +52,7 @@ Answering a choice happens on the active worksheet the board card links to (type
 3. **A unit of work done** (the same moment as the commit): move the card, refresh [[Start here]], add the output to [[Delivered]], three to five lines in [[Log]] — what, how checked, with which measured values.
 4. **A question or choice for Auke** → a card on [[Auke's board]] (linking the worksheet) plus one sentence in the chat.
 5. **Analyses, proposals, designs and reports** become a note in the vault (attachments such as images and screenshots go to `assets`, kept out of git); the chat gets one line: what it is and the link — never repeat the content.
-6. **A plan** is a note in `Plans\` plus a row in [[Plans]] — never a loose `*_PROMPT.md` or `*_RESULTS.md` in the repo root. That is what the predecessor repo drowned in.
+6. **A plan** is a note in `Working now\Plans\` plus a row in [[Plans]] — never a loose `*_PROMPT.md` or `*_RESULTS.md` in the repo root. That is what the predecessor repo drowned in.
 7. Vault changes ride along in the commit of the work they belong to.
 
 ## A proposal is not permission

@@ -20,17 +20,17 @@ Ours works the same way: one list decides the row. **So the difference between f
 
 ## The nine buttons
 
-| Button | What it shows | Did the AnyLogic app have this button? |
-|---|---|---|
-| **Profielen** | consumption and production over a week or a day | yes |
-| **Totalen** | how much energy came in and went out over the year, per carrier | yes |
-| **Net** | how many hours a year the grid load sits at each level | yes |
-| **Stromen** | where the energy comes from and where it goes, as a flow picture | yes |
-| **Opslag** | how full the batteries are through the year, and how hard they work | the app could draw it; the demo file had it switched off |
-| **Balans** | the net electricity balance per quarter-hour over the year — feed-in below zero, offtake above | **no** — see below |
-| **Apparaten** | the year total per device: what each one uses, what each one generates | **no** — see below |
-| **GTO** | how much grid capacity the area needs contracted as one group, next to the sum of the separate peaks | the app could draw it; the demo file had it switched off |
-| **Gelijktijdigheid** | generation, import and export side by side — how much of what is generated stays in the area | **no** — see below |
+| Button               | What it shows                                                                                        | Did the AnyLogic app have this button?                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| **Profielen**        | consumption and production over a week or a day                                                      | yes                                                      |
+| **Totalen**          | how much energy came in and went out over the year, per carrier                                      | yes                                                      |
+| **Net**              | how many hours a year the grid load sits at each level                                               | yes                                                      |
+| **Stromen**          | where the energy comes from and where it goes, as a flow picture                                     | yes                                                      |
+| **Opslag**           | how full the batteries are through the year, and how hard they work                                  | the app could draw it; the demo file had it switched off |
+| **Balans**           | the net electricity balance per quarter-hour over the year — feed-in below zero, offtake above       | **no** — see below                                       |
+| **Apparaten**        | the year total per device: what each one uses, what each one generates                               | **no** — see below                                       |
+| **GTO**              | how much grid capacity the area needs contracted as one group, next to the sum of the separate peaks | the app could draw it; the demo file had it switched off |
+| **Gelijktijdigheid** | generation, import and export side by side — how much of what is generated stays in the area         | **no** — see below                                       |
 
 The first six sit in the main row; the last three sit in a smaller, indented row under it. That second row is ours: the AnyLogic app would simply have discarded those three (see *The six-button limit* below).
 

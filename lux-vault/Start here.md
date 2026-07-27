@@ -1,44 +1,89 @@
 # Start here
 
-*The cockpit: where do we stand right now? One screen, always current. Details live in the notes below.*
+*The cockpit: where do we stand right now? One screen, always current. Everything else is one click away in the index below.*
 
 ## The project
 
-**LUX Energy Twin v2** (`C:\dev\lux2`, GitHub `Zenmo/lux2`) — the team's shared, AnyLogic-free home for the energy twin: verbatim-ported engine, Gradle backend, JSON API, Svelte frontend. What it's *for*: [[Strategy - LUX v2]]. The code tree: [[Repo map]].
-
-- **Plans**: [[Plans]] · **Decisions**: [[Decision archive]] · **Work**: [[Task board]]
-- **Marathon running right now → [[Marathon progress board - the 25-26 July run]]** (plain-language follow-along screen; the machine heartbeat at its top self-refreshes via `tools\board.sh`, the prose rows land with the work)
-- **How to watch it yourself → [[Watching the work - a director's guide]]** (the six windows, what each proves, how progress is measured)
+**LUX Energy Twin v2** (`C:\dev\lux2`, GitHub `Zenmo/lux2`) — the team's shared, AnyLogic-free home for the energy twin: verbatim-ported engine, Gradle backend, JSON API, Svelte frontend. What it's *for*: [[Strategy - LUX v2]]. The code tree: [[Repo map]]. How to watch the work yourself, without trusting a status line: [[Watching the work - a director's guide]].
 
 ## Where we stand (27 July 2026)
 
-- **The bedrijfsscherm no longer recomputes by itself, and no longer blinks** (27 Jul, `51c6a50`). Moving one slider used to cost a full **11,2 s** year run plus three extra requests, and ended by throwing the whole screen away for **125 ms** — that was the blink. Three settings in a row meant three runs. Now a change is only *collected*: a band above the results says how many settings are waiting and that the numbers below still belong to the previous run, every control you touched says **gewijzigd**, every results panel says **verouderd** and dims, and **Simuleer jaar voor KPI's** applies the whole lot in **one** run. Measured after: **0 requests** while setting three things, then **1 send + 1 read** on the press, **0 teardowns** throughout. Gate: svelte-check 183 files 0/0, build 2,61 s, commit gate GREEN in 4 s. The greying itself is unverified by eye — this browser pane does not composite. **The main screen was left alone**: card **A-47** still asks whether its sliders get the same rule.
-- **The flickering screen is fixed** (27 Jul, `bebfc2f`). With the sun on and the clock playing, the map's **background was being deleted and rebuilt eleven times a second** — the whole screen is that background, so that was the flicker. Two effects in the map had quietly taken the playback clock as an input; both are now held to their own setting. Measured before → after: background rebuilds **11 → 0** per second, layer-visibility writes **25 → 0** per 5 ticks, camera animations **5 → 0** per 5 ticks. It looked random because both effects sleep until you first press a background or view button, and a page reload puts them back to sleep — which is exactly why *foto* seemed to bring it back. Gate: svelte-check 183 files 0/0, build 2.59 s, 0 console errors. One leftover look choice (should the ground go dark at night, and how) is card **A-45**. Two feature asks from the same message — the running clock with a start day and a speed, and the play button instead of automatic recalculation — are written up as [[Plan - the simulation clock and the run button]] and wait as cards **A-46** and **A-47**.
-
-- **Two broken screens from Auke's screenshots are repaired** (27 Jul, `93fcfe8`). The **bedrijfsscherm** used to open with its heading filled in and its body stuck on flickering grey placeholders: the small "nog niet gebouwd" block it always draws was not connected to the word list, so drawing broke off halfway and Svelte abandoned the rest of the screen. One connection line; after it, **0 errors, 16 sliders, three slider stacks, 3 switched-off-with-a-reason controls**, both themes, both languages. The same fault froze the **main results screen** on *Live simulatie* and *Alle energiedragers* — both open again. Separately, the **FILTERMODUS title lay on top of the filter panel** (100 px over its heading and close cross at a 1280 px window); the strip it occupies is now a named 44 px and the panel starts below it — **overlap 0 at 900, 1280 and 1600 px**. Gate: svelte-check 183 files 0/0, build 2,67 s, commit gate GREEN in 15 s. Story: the top entry in [[Log]].
-- **The overnight run is done: 7 of the 14 empty panels are real, and the app is English end to end** (27 Jul, 01:07). Auke's "Option A is go !!" (card A-33) produced **ten commits on `main`** — `3019508` wave 0b · `73ab233` period splits · `b219a11` CAPEX window · `334e228` left column page 2 + scenario slots · `c0d0f3c`+`008d9ca` the netbelasting heatmap · `17d145a` dark theme · `dc5cc8d` the real sun (A-34 B) · `7d44ff6` integration · `a2ab144` the 818-string English waiver. **44 files, +8.304/−2.295**, each commit gated at svelte-check 0 errors 0 warnings + green build; integration clicked **19 views in both themes, 0 console errors**; referee run **30224646160** on `99f248b`. **Two honest holes**: the wave-2 **engine-request note for Erik was never written** (the requests are precise but sit in commit bodies), and A-34 C (cast shadows) never started. Morning report: the top entry in [[Log]] and the overnight block at the top of [[Marathon progress board - the 25-26 July run]]. Three one-word vetoes wait for Auke there; his taste pass is still card **A-17**.
-- **The corner choice is made and shipped: every box is rounded except the top-right corner, which is square** (27 Jul, card **A-35**, Auke's answer B). On `main` at `bb5ab13`, visible on the ordinary dev server `http://localhost:5175` — the four try-out ports and branches are gone. Landed by **cherry-picking the try-out commit `8fda996`**, which merged clean across 48 intervening commits, so the POC's machinery shipped verbatim; the added work was coverage for UI built since. Measured on the running app in **both themes**: **67/68** elements carry the shape on the main screen, **0** anywhere still round on the top-right, 0 console errors; svelte-check 179/0/0 (unchanged from baseline), build green 2.62 s, UI-strings 5/5, commit gate GREEN in 4 s, **referee run 30226084864 GREEN 4/4** on `da16824` (both datasets still bit-exact). **It caught a real bug**: `EHubCard`'s slot tab nested a token inside a shorthand, which silently dropped the declaration and squared all four corners — invisible to every existing gate. New guard `tools/corner-audit.mjs` (113 declarations, 0 findings; not in CI, run it by hand). Record: [[POC - corner shapes]].
-- **The screens now sit in the AnyLogic order** (26 Jul, evening): the five zones of [[Plan - Svelte UI in the AnyLogic order]] landed on `main` — left column, right column, map + legend, bedrijvenportaal and e-hub were rearranged to the original’s positions and click chains, in its measured colours. 6 commits, integration `ca95ef9`, build green (167 files, 0 errors), commit gate GREEN in 9 s, 8 screenshots of the running app with 0 console errors. Before/after for Monday: [[Demo - Svelte in the AnyLogic order]]; the reference file is [[Reference - AnyLogic screen atlas]]. Next for Auke: the taste pass (card **A-17** on [[Auke’s board]]).
-- **The architecture review is in and its safe lanes are GO** (A-21 answered "A — of course", 25 Jul 23:50): [[Architecture review - LUX v2 forward plan]] — 30 agents, 164 judged findings. Headlines: the port is further along than the boards said (week-after backlog re-measured **~18–32 h**, not ~31–61 h — 4 of the "6 blocked modules" already render), the untyped API seam is the real structural debt (+150 % in one weekend, Erik's #2 decides), and the woonwijk dataset holds **address-level personal data**, making auth a compliance gate before any shared URL. Running since that night: the register + #14 census rebuild and the contract inventory (doc-only, beside wave-2); the build-touching rest queues on the [[Task board]]. Still open for Auke: the ~60–90 min letters-sitting (A-19, A-20, A-04) and the goldens backup (new card **A-26**).
-
-- **Phase 2 is RUNNING** (from [[Phase 2 handoff - Sunday + Monday]]). Day-1 headline: 122 commits, 24 PRs merged, all five remake screens live, tests 12→24, anchors bit-exact throughout, 0 reverts.
-- **Track C is CLOSED and independently verified** ([PR #41](https://github.com/Zenmo/lux2/pull/41)): 138 files reformatted, `order_check` **210/210 pass** across the whole run, CI green on `main` after the merge (3m16s + 5m40s), and the 15 deliberately held-back files still intact — so **PR #39 stays clean for Ate**. The backend merge hold from the handoff brief is discharged; the only code in flight is Ate's #39.
-- **The four deviation dossiers are written and waiting for one letter each** — card **A-04** on [[Auke's board]] links all four with their options. Every one of them concludes that *no engine number moves under any option*.
-- **The bilingual UI now has an editing sheet and a plan** (25 Jul): [[Worksheet - UI terms NL-EN]] — all 238 rows of PR #42 in Obsidian, type over a cell and a session ingests it (card A-16); and [[Research - UI text management (NL-EN)]] — measured: **≥ 345 more visible strings still hardcoded outside the table**, plus server-sent Dutch no frontend table can fix. Hardening options wait as card **A-19**.
-- **The visual redesign is GO and running** (26 Jul): Auke answered A-20 — **F2, R2+R3, go**. State: **E0 audit done** ([[Audit - visual state of the five screens]], `6549ba7`); **E1 merged** ([PR #56](https://github.com/Zenmo/lux2/pull/56), `ecef7fa`) — the remake's real fonts ship (`HolonBLOCK2CAPS` + `HOLONline2`, Zenmo house-style binaries), Mulish gone, 8 palettes named, faint text passes AA in both themes, the two colours-Auke-can't-tell-apart pairs fixed; **all five build units are MERGED and CI-green** (E1 `ecef7fa` · E2 `2c14a40` · E3 `cb46a78` · E4 `1d6ba65` · E5 `0809ed9` — E2/E4/E5 merged by Auke himself at 14:11 after his payment fix ended the CI outage). Running now: **E3b** (the legend↔map colour catch-up + orphaned `overlays.ts`). Then **E7** walks all five screens and builds the before/after gallery. **E6** (header) stays parked behind his [#42](https://github.com/Zenmo/lux2/pull/42). His remaining touches: screenshots of the original (card **A-27**) and the closing taste pass (~30–45 min).
-
-- **Parity of the migration: formally signed off and closed** (25 July — Auke signed, Ate concurred on first look; [[Decision archive]], L9.2 entry). Any future parity topic is a **new issue about the new code** only.
-- **Marathon day 1 status (afternoon)**: the regression net is **live** (PR #15: 11 tests, 4 bit-exact anchors, proven red-proofs; PR #16: fast anchor mode) and the **first remake screen is MERGED** (PR #17: 3-mode header, 6-slot chart pool, browser-verified against the live engine, 39/39 labels through the new i18n table). G0–G2 + K1 all delivered and verified — 4 delta maps, 5 verified specs, the Kotlin research (recommendation on your A-04 card). Now running: G3 backend deltas, G4-② map interactions, Phase-0 remainder → then Tracks A + C. Your open cards: **A-01** (optional accelerator) and **A-04** (Sunday pre-selects + Track K) — see [[Auke's board]].
-- **The engine no longer depends on build order** (25 July, your call): the compat stub's shared random stream restarts at every model load, so the same model gives the same numbers however long a server has been up. Gate: 12 tests green in 2m15s, including a new one that builds three models in a single JVM. One-word rollback. Remaining, for Monday: draws made *after* a load (slider effects) and the cross-thread sharing. See [[Log]].
-- The Track G pipeline handles the new-GUI integration explicitly (remake = 95+34 never-ported commits, interface-layer only, engine claim mechanically verified at G0).
-- **The build runs, verified end to end today**: backend 8080 (223 GCs, balance 1.46e-11 MWh, year run 9.6 s), frontend 5175 (KPIs match engine, 0 console errors). Two findings: lux2 silently skips the survey fixture (old-repo path — marathon Phase 0.1), and two KPI discrepancies (checklist Q10).
-- **Vault is team-visible and explained**: [[About this vault]] written for them, README pointer added, your personal area demarcated in `Personal (Auke)\`. Telling Erik is on your to-do.
-- **Your assigned issues** (#14 remake port, #12 formatter+comments, #8 API skeleton, #2 API design with Erik) are woven into the marathon tracks and carded on your board.
+- **The app runs, and the interface is the AnyLogic one.** Step 1 of the interface is on `main` (`4dc00ed`, referee GREEN twice), with rounds 2 and 3 of corrections on top of it (`877aec1`, `11ecda9`) and two broken screens repaired (`93fcfe8`): a white top bar **29,6 % shorter** (81 → 57 px), words on it replaced by icons that say their name on mouse-over, the six sub-tabs on one row, the left column as one card, and both logos dropping out one at a time instead of letting the bar wrap — **0 px of overflow at every window width**, against 334 px running off the screen at 700 px before. Gates on the newest tree: svelte-check **183 files, 0 errors, 0 warnings**; build green in **~2,6 s**. Running app: `http://localhost:5175`.
+- **The interface is English end to end.** 1079 rows in the word list, best-guess English on every one; walking the app on **EN** leaves exactly one Dutch text on purpose (the language switch's own tooltip) plus five names the *engine* sends, which need a backend change. To correct a word: type a better English in [[Translations - all NL-EN pairs (best guess)]] and tell any session "ingest the term sheet".
+- **The map no longer flickers, and 3D+ colours per building** (`bebfc2f`, `bfb6a34`). Background rebuilds went **11 → 0 per second**; in 3D+ every roof now takes its own building's colour, the same one the flat map gives that building — **384 of 384** roofs in the Woonwijk, **141 of 141** on the Bedrijventerrein, none wrong. Honest limit on both: this machine's browser pane does not composite, so these are measured out of the running app, not looked at.
+- **The company screen only computes when you press the button** (`51c6a50`). Setting three things costs **0 requests**; the press costs **1 send + 1 read**, with **0 teardowns**; the numbers that are out of date say *verouderd* in words before they go grey. The main screen was deliberately left alone — its sliders each still start their own run of **11 to 16 seconds**, which is what card **A-47** asks about.
+- **Six decisions wait on Auke**, each a question with lettered options and a recommendation, all on [[Auke's board]]: **A-41** and **A-42** (the chart menu: nine buttons where the original has four, and the six-button limit), **A-43** (one helper script that runs nowhere), **A-45** (should the ground go dark at night, and how), **A-46** (the running clock from AnyLogic, and how far it should reach), **A-47** (stop the main screen recomputing by itself).
+- **What is in flight** — the live list, not a copy of it: [[Task board]]. What happened when and how it was checked: [[Log]].
 
 ## What's waiting on you
 
-Lives in exactly one place: **[[Auke's board]]** — your kanban cockpit in `Personal (Auke)\`.
+Lives in exactly one place: **[[Auke's board]]** — the kanban cockpit in `Personal (Auke)\`.
 
 ## Next
 
-Round 3 (Opus executability) objections fold into the plan and become the session prompts → **GO**, and the marathon starts with Phase 0 (the regression net) before any cleanup or porting touches the code.
+- **Monday, with Erik and Ate**: the debrief (card **A-05**), carrying [[Monday update - the weekend in numbers]] and, for Erik personally, [[Engine requests - what the screens still need from the API]] — the six things the screens still need from the server, each with its measurement.
+- **The six decision cards above** decide what gets built next in the interface; nothing else is blocked while they wait.
+- **Auke's taste pass** (card **A-17**, ~30–45 min): open the screens and say what you don't like. Every remark becomes a to-do item.
+- **On the [[Task board]]**, unblocked and next in line: the sweep of older notes for process-talk, and icons-with-mouse-over-words for the three remaining button rows (the six sub-tabs, the three big tabs, the four type buttons) — that one starts with a decision, not with code.
+
+---
+
+## Where everything is
+
+Five areas, each with its own index; the index lists everything in it. This is the short list — the notes worth knowing about.
+
+- **[[Index - the code notes]]** — `About the code/`: how the app is built and what talks to what. **If you write code, this is the only area you need.**
+- **[[Index - working now]]** — `Working now/`: the live boards, the open plans, the worksheets waiting for an answer.
+- **[[Index - how we work]]** — `How we work/`: the working agreement, the decisions behind it, the lessons and the research.
+- **[[Index - the archive]]** — `Archive/`: finished plans, delivered reports, session records. Nobody has to read it.
+- **[[Auke's board]]** — `Personal (Auke)/`: the only cockpit for what Auke has to do. Binds nobody else.
+
+### In the root
+
+- [[Workflow]] — the working agreement: what every session does, when it commits, how a decision is put to Auke. Loaded into every AI session, so its path never moves.
+- [[About this vault]] — the front door for Erik and Ate: what this folder is and which parts concern them.
+
+### The code — `About the code/`
+
+- [[Repo map]] — what lives where in the code tree, and what talks to what.
+- [[Contract inventory - the 9 API endpoints]] — what the frontend asks the server, and what comes back.
+- [[Engine requests - what the screens still need from the API]] — the six things the screens still need from the server, each with the measurement behind it. The note to hand Erik.
+- [[Reference - the scripts in this repo]] — all 25 helper scripts we wrote, what each is for, and whether anything still runs it.
+- [[Port completeness register]] — how much of the AnyLogic original has been carried over, and what has not.
+- [[Reference - AnyLogic screen atlas]] — the original app's screens, the reference our screens are measured against.
+- [[Research - UI text management (NL-EN)]] — how the words on screen are stored, checked and translated.
+- [[Kotlin middleware - Track K research]] — the middle layer between the Java engine and the Svelte interface: what it would buy, what it would cost.
+- [[Machine 2 setup]] — getting a second machine to build and run everything, click by click.
+
+### Working now — `Working now/`
+
+- [[Task board]] — what still needs doing, what is in progress, what is done.
+- [[Log]] — what happened when, and how it was checked. Newest on top.
+- [[Delivered]] — which output exists, where it is (full path), and which version is "the good one".
+- [[Plans]] — every plan as its own note, with its status.
+- [[Architecture review - LUX v2 forward plan]] — 30 agents, 164 judged findings: what the port still owes, and where the real structural debt sits.
+- [[Monday update - the weekend in numbers]] — where the rebuild stands, for Erik and Ate, numbers first.
+- [[Analysis - where the results menu deviates from AnyLogic]] — why our chart menu shows more than the original's, chart by chart.
+- [[Plan - the simulation clock and the run button]] — the running clock and the stop-recomputing-by-itself asks, measured and costed.
+- [[Translations - all NL-EN pairs (best guess)]] — all 1079 words on screen with their English; type over a cell and a session ingests it.
+
+### How we work — `How we work/`
+
+- [[Decision archive]] — what was chosen and why. Nothing open for Auke lives there; open items are on [[Auke's board]].
+- [[Where a new note goes]] — which of the five areas a new note belongs in.
+- [[Vault reorganisation - what changed and why]] — where a note you remember from the old layout ended up.
+- [[Proposal - gate the commit, not the desk]] — why a session proves the commit it pushed instead of the files on its desk, and what it costs.
+- [[How to Git]] — the commit-message template this repo follows.
+- [[Watching the work - a director's guide]] — six independent windows on the work, how fresh each is, and what each one cannot tell you.
+- [[Money meeting - what the rebuild proves]] — one page, no code names, for the money conversation.
+- [[The rebase trap - how a pull request grew behind our back]] — how a pull request silently grew, and what stops it happening again.
+- [[Research - Knowledge bases for humans and AI]] — the evidence behind how this vault is set up.
+
+### The archive — `Archive/`
+
+[[Index - the archive]] lists all of it. The pieces most often looked up again:
+
+- [[Demo - Svelte in the AnyLogic order]] — before and after, with pictures, of the screens moving into the original's order.
+- [[POC - corner shapes]] — the four corner try-outs and the shape that shipped.
+- [[Monday debrief - input for Fable]] — the written handover of the weekend's work.
+- [[Marathon progress board - the 25-26 July run]] — the follow-along screen of the weekend run, as it stood when it finished.

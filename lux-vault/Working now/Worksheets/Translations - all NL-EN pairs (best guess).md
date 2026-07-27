@@ -1,67 +1,10 @@
 # Translations — all NL/EN pairs (best guess)
 
-**What this is.** Every text the interface can show, in Dutch and in English, in one table. 1079 rows.
-818 of them were written tonight (27 July, the A-16 sweep); the other 261 came from the bilingual
-switch of 26 July (PR #42) and are unchanged.
+**A reading sheet, not the import sheet** — **1079 rows** in six columns, generated from `frontend/src/lib/i18n/labels.ts`, and the only one that also says *which screen* a row belongs to. The import tool cannot read this table: edits are typed on [[Worksheet - UI terms NL-EN]], and how to do that is [[How to change a word in the interface]]. What the English sweep measured: [[The English sweep - what 818 moved strings measured]].
 
 **Nothing here is authoritative English.** The instruction was "fill in English for anything Dutch, even if you
 are unsure", so every English cell is a best guess by a machine that does not know your field. Wrong is fine
 here; missing is not.
-
-## How you change a word
-
-1. Type a better English text in the **English** column of this note.
-2. Tell any session: **"ingest the term sheet"**.
-3. That session copies your English into `frontend/src/lib/i18n/labels.ts` at the same key, regenerates the two
-   mirrors, and commits. Nothing else changes — the Dutch column is frozen and machine-checked, so an English
-   edit can never move a Dutch word by accident.
-
-You can also edit the same rows on [[Worksheet - UI terms NL-EN]], the generated sheet the import tool reads
-directly. Both work; this note is the one that also says *which screen* a row belongs to.
-
-## Reading the table
-
-- **Key** is the row name in the string table. Put the language switch in the header on **key** and the running
-  app shows these names instead of words — so you can point at a button and read its key straight off the screen.
-- **`␣`** marks a leading or trailing SPACE the string really has (it is glued to a value at run time).
-- **`{n}`, `{id}`, `{name}` …** are placeholders the code fills in; they must survive into the English.
-- **` ⏎ `** is a line break inside the text.
-- Units (kW, kWh, MWh), field names (`p_energyLabel`) and endpoints (`/results`) are deliberately untranslated.
-- **Tonight** marks a row written by this sweep; blank means it came from PR #42 on 26 July.
-
-## What is NOT in this table
-
-Three kinds of Dutch survive on an English screen, and none of them is a missing row:
-
-1. **Five texts the engine sends.** The sliders and scenarios arrive from the backend catalogue with Dutch
-   names — measured on the running app: *Buurtbatterij*, *Bedrijven*, *Bedrijven met PV op dak*,
-   *Besparing elektriciteitsverbruik*, *Curtailment opwek*. The frontend prints what it is handed; giving them
-   an English name means the engine has to serve one. **Written engine request**, not a frontend gap.
-2. **One line that is bilingual on purpose**: the language switch's own tooltip,
-   *"Toon van elke tekst de rijnaam / show each text as its row name"* — it has to read in both languages,
-   because it is the control you reach for when you are lost.
-3. **Numbers keep their Dutch formatting** (1.234,5 rather than 1,234.5). That is a number-locale question, not
-   a word question, and it was left alone on purpose — say the word and it becomes its own unit.
-
-## The measurement
-
-- Strings moved into the table by this sweep: **818**. Of those, **639** are read by files that already
-  existed, **132** by files built tonight (the heatmap, the CAPEX dialog, the scenario slots, the sun clock),
-  and **47** are read through a computed key.
-- Dutch left visible with the switch on **EN**, counted by walking nine stops on the running app at
-  localhost:5175 (main screen · layers popover · Grid load · Grid load ▸ Heatmap · Financial · Sustainability ·
-  E-hub · scenario slots · welcome splash): **1 frontend string** — the bilingual tooltip above — plus the
-  **5** engine-served names. 0 page exceptions on all nine stops.
-- The Dutch column did not move: all 261 texts from PR #42 hash byte-for-byte to what they hashed before —
-  0 changed, 0 removed, 818 added. One deliberate exception, below.
-- Gates: `svelte-check` 179 files, **0 errors, 0 warnings**; `vite build` green; the hardening checks of
-  PR #50 (both mirrors regenerate with no diff, frozen Dutch, key parity, worksheet import) all pass.
-
-### The one Dutch character this sweep changed
-
-The CO₂ chart's month strip spelled March **"Mar"** — a typo the AnyLogic remake carried (`c_monthsOfTheYear`,
-with a code comment admitting it). All three month strips now read the same twelve rows, which spell it
-**"Mrt"**. If you want the typo back, say so and it comes back.
 
 ### Results header (remake: gr_resultsUIHeader)
 

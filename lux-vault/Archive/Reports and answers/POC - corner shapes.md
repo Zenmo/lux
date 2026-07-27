@@ -2,6 +2,8 @@
 
 > [!success] ANSWERED — **B won, and it is on `main`.** Auke chose *top-right square, the rest rounded* in chat on 26 Jul (card **A-35**): *"make all rectangles have round corners except of the top right corner that would be truly rectangular."* Landed 27 Jul 2026 — see **[[#What landed]]** at the bottom. The four try-out branches and their preview ports are deleted; everything below is kept as the record of how the choice was made.
 
+*The rule as it stands, the trap that breaks it and the audit that checks it: [[The square corner rule and how it is checked]].*
+
 *Four live try-outs of the Zenmo corner language on the LUX2 interface, 26 Jul 2026 evening. Throwaway branches; nothing touches `main`. The decision is card **A-35** on [[Auke's board]].*
 
 ## Look at them

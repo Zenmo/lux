@@ -4,6 +4,8 @@
 
 ## To do
 
+- **Regenerate the two word-list mirrors when the company-screen strings land.** The vault reorganisation moved the sheet, and fixing the importer's path (`tools\i18n\labels-lib.mjs`) made the drift visible again: the in-flight `labels.ts` carries 1,096 keys, the sheet 1,087 — nine `company.stale.*` / `company.trip.*` keys from the uncommitted company-screen work are missing from it, so the importer refuses (all-or-nothing, by design) and `ui-strings` will be red on the next push until `node tools/i18n/generate-i18n-docs.mjs` is run **after** that work commits. One command, but it renumbers the sheet rows, so it belongs to the session that lands `labels.ts`, not to anyone else.
+
 - **Sweep the existing notes for process-talk.** The working agreement now says *notes carry state, not process* ([[Workflow]]) — a note describes what is true now, never who objected or what an earlier version said. The rule was written on 27 Jul; the notes that predate it still carry a lot of it: name-and-date stamps on individual sentences, "overruled by", "correction to the review", earlier wordings quoted so they can be crossed out. [[Log]] and [[Decision archive]] keep theirs — that is their subject, and plans and reviews are exempt for the same reason. One pass per note, largest first; nothing is deleted, the fact is restated as fact and the story moves to [[Log]] if it is not already there.
 
 - **Bring the two Leidraad charts back when there is content for them (Auke, 27 Jul).** The "Leidraad" and "Leidraad bedrijven" chart buttons were removed from the results menu on Auke's instruction — they were the only two rows without engine data and rendered as permanently blocked cards. Everything needed to rebuild them (files, keys, reviewed NL/EN wording, the re-add recipe) is in [[Leidraad charts - parked until content]]. Starts with a content decision, not with code.
@@ -24,7 +26,7 @@
 
 - **FOR THE MONDAY BRIEF / HANDOVER — describe the RNG order-dependence: what it was, what we fixed, what is still open.** Auke's instruction, 25 Jul: it must be *described*, not just linked, in the handover document. The three parts to write: **(1) what it was** — the AnyLogic-compat stub held one process-wide `Random(20240101L)` that was never reset, so the numbers a model got depended on what had been built before it in the same JVM; measured spread **0.35 %** on BUSINESSPARK `consumed_MWh` (47786.55129723124 fresh · 47665.876366483215 after an earlier BP build · 47954.4487810076 after an earlier WW build), and WOONWIJK moved 4429 → 4430 energy assets the same way. Harmless for a one-shot run, not harmless for a long-running `CatalogServer`: same customer, same scenario, different answer depending on the server's uptime, with no bug to point at. **(2) what we fixed** — the stream now restarts at its seed at every model load; gate `:merged:test` green, a new test builds three models in ONE JVM (BP, WW, BP) and all three hit their anchors bit-exact; red-proofed by switching it off (build 2 fell back to 16909.606163049913 / 4430 assets) and reverted; rollback is one word, `Agent.RESET_RNG_PER_MODEL_LOAD`. **(3) what is still open** — one static stream shared across threads, so two datasets served at once would interleave draws (read from the code, never measured); and this is reproducibility, not AnyLogic parity, which still needs the pinned-randomness manifest. Options and Auke's pre-select: [[Dossier - post-load RNG stream sharing]]. Already present in [[Monday debrief - input for Fable]] §2 · §5 · §9 — this card exists so the description survives into the written handover, not just the link.
 
-- **Accessibility requirement, standing (Auke, 25 Jul): the interface must be readable without colour vision.** Auke is colourblind and reported that the board's green "running" and red "failed" dots were indistinguishable. Rule for every screen and every note: **colour never carries meaning alone** — pair it with shape, an icon or a label (status shapes: circle / diamond / triangle / **square** = red; selected state = accent **plus** check mark **plus** ring; chart series get markers or direct labels, not colour-only). Add a colour-blind pass to each screen's done-when, next to the i18n-lint.
+- **Standing rule for every screen and every note: [[Colour never carries meaning alone]].** What it demands, what already meets it, and where the five screens still break it.
 
 - **K1 no-regret items** (from [[Kotlin middleware - Track K research]], independent of the Track K decision): (1) `svelte-check` in CI (~1 h — without it no typed contract is enforced; today `api.js` returns `Promise<any>` and ~193 hand-copied string literals are verified by nothing) — **in progress, [PR #43](https://github.com/Zenmo/lux2/pull/43)**; (2) switch the root npm workspace from `:shared`'s development dist (1.45 MB) to production (54 KB) — **DONE, [PR #44](https://github.com/Zenmo/lux2/pull/44) merged**; (3) Monday summary states `:shared` is a 45-line template, honestly — **carried in [[Monday debrief - input for Fable]] §8**, with the 45 lines re-counted file by file.
 
@@ -44,34 +46,11 @@
 - **G4-② map interactions** (worktree) — remake click flows, multi-GC picker, overlays (blocked-honest where data absent).
 - **Phase-0 remainder** — comment verifier (0.6) + anchor CI job (0.3b); its landing unlocks Tracks A and C.
 
-## Done today (marathon day 2)
-
-- **Corner-shape POC delivered, then doubled on Auke's follow-up (26 Jul late evening)** — four never-merge branches restyle every rounded rectangle in the UI: `poc/corner-bottomleft` (`423ed7a`, trademark: only bottom-left rounded), `poc/corner-topright-square` (`8fda996`), `poc/corner-topleft-square` (`d5438bb`) and `poc/corner-bottomleft-square` (`53b2bfd`), choice-list outlines included. All four svelte-check 0 errors, all live (ports 5197 / 5198 / 5200 / 5201; 5199 skipped, port taken) with 59/58/58/58 elements measuring the exact shape and 0 console errors. Decision = card **A-35** (options A–F); details [[POC - corner shapes]] + [[Log]].
-
-- **Knowledge-base research delivered (26 Jul)** — Auke's chat question on knowledge bases for humans and AI answered as 4 vault notes, entry point [[Research - Knowledge bases for humans and AI]]; 15-agent swarm, every lens adversarially fact-checked, limits named. Details in [[Log]] and [[Delivered]].
-
-## Done today (marathon day 1)
-
-- **The marathon board updates itself (18:20)** — `tools\board.sh` is now the one writer path for [[Marathon progress board - the 25-26 July run]] and [[Marathon 25-26 July and week plan]]: a machine heartbeat from git/GitHub between AUTOBEAT markers (commits by pathspec, so they can only ever contain the two notes; a lock that only board-writers take; a commit only when substance changed, `[skip ci]`), `land` for hand edits, `digest` for prose refreshes, `watch` for the tick. Measured on `52c1c05`: refresh 6.2 s / digest 4.4 s / land 2.6 s; a self-feeding heartbeat-commit bug was found by the tests and fixed. See [[Log]].
-
-- **Commit gates live (A-18, 17:45)** — four instruments so a session proves the *commit* instead of its open files, after PR #39 shipped a commit that was missing a file the working tree had. `tools\gate-commit.sh` (3 s green / 6 s red), `tools\gate-chain.sh` (names the breaking commit: 4/7), `tools\wait-for-ci.sh` (green on the pushed head before a teammate is told), `.githooks\post-commit` (leftover warning, advisory). Rules in [[Workflow]]; reasoning and costs in [[Proposal - gate the commit, not the desk]].
-
-- **Order-dependence fixed at the source (Auke's call, 25 Jul): the engine RNG restarts at every model load.** The compat `Agent`'s one process-wide `Random(20240101L)` is reset in `HeadlessLoader.loadAndBuild()`, so the same model gives the same numbers whatever ran before it — BUSINESSPARK built *after* a WOONWIJK load now returns the anchor 47786.55129723124 instead of 47954.4487810076. One-word rollback (`Agent.RESET_RNG_PER_MODEL_LOAD = false`), proven by a new gate test that builds three models in one JVM, and red-proofed. See [[Log]]. **Still open, for the Monday brief**: one static stream shared across threads (two datasets served at once would interleave draws — read from the code, never measured). The earlier "post-load slider draws" half was measured away in [[Dossier - post-load RNG stream sharing]]; `Agent.java` and [[Log]] corrected accordingly.
-- **Regression net live** — PR #15 (11 tests, 4 bit-exact anchors, red-proofs) + PR #16 (`--anchors-only`).
-- **G4-① main shell MERGED** — PR #17, CI green; 39/39 labels through the i18n table.
-- **G0/G1/G2/K1 all delivered and verified** — 4 delta maps + 5 verified specs + the Kotlin research note. See [[Log]].
-
 ## Waiting on Auke
 
 - All Auke-items live on **[[Auke's board]]** (his kanban cockpit).
 
 ## Done
 
-- **Parity sign-off closed and buried** (25 July) — L9.2 formally signed off (Auke; Ate concurring on first look); [[Decision archive]] entry + never-re-raise rule + persistent memory; 7 notes recast; adversarial sweep: 3 re-raise risks found, 3 fixed. See [[Log]].
-- **Round 2 folded in — plan v3** (25 July) — 4 auditors, 52 findings, all blockers/majors absorbed: Track K, computed capacity, anchor STOP rule, gate tiering, 14-issue dispositions, Track C per Q8, Track F demotions. See [[Log]].
-- **Strategy + marathon plan delivered** (25 July) — 13-agent swarm over all 56 lux-refactor docs (coverage-verified) + 14 issues; synthesis in [[Strategy - LUX v2]] and [[Marathon 25-26 July and week plan]]; remake branches verified reachable (3/3). See [[Log]].
-
-- **Build verified end to end** (25 July) — backend 8080 (10.6 s load, 223 GCs, balance 1.5e-11 MWh), frontend 5175 (KPIs match engine log, zero console errors). See [[Log]].
-- **Question A processed** (25 July) — vault stays in repo; [[About this vault]], `Personal (Auke)\`, README pointer, commit-and-merge mandate in [[Workflow]]. See [[Log]].
-- **Vault set up** (25 July) — `lux-vault\` with the fixed places, the `CLAUDE.md` loading hook, the Obsidian config and the `.gitignore` lines. See [[Log]] and [[Delivered]].
-- **[[Repo map]] written** — the code tree measured and described: 243 Java files, 7 API endpoints, 16 Svelte components, and the two loose ends (`:shared` still a template, UI strings still Dutch).
+- **The vault was reorganised into five areas — done 27 Jul.** What moved where and why: [[Vault reorganisation - what changed and why]].
+- Everything finished before that: [[Task board archive - finished items]].

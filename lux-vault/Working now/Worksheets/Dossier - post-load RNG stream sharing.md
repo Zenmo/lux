@@ -8,7 +8,7 @@ The engine's random-number story is half-fixed. On 25 July the compat stub's one
 
 ## What is measured (the facts)
 
-Pre-fix order-dependence, BUSINESSPARK `consumed_MWh`, same code / data / machine ([[Log]] 25 Jul, [[Log-sessions/phase0]] §2):
+Pre-fix order-dependence, BUSINESSPARK `consumed_MWh`, same code / data / machine ([[Log]] 25 Jul, [[phase0]] §2):
 
 | position in the JVM | consumed_MWh | Δ vs anchor |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ Thread sharing: `CatalogServer` serializes with `synchronized (s)` on the **per-
 
 ## Why it is like this (provenance)
 
-The stub was written to give the ported AnyLogic agents somewhere to draw from, with one fixed seed so runs were self-consistent. Phase 0 discovered the cross-load order-dependence while chasing red anchors ([[Log-sessions/phase0]] §2) and left it: "engine/stub ground, and the fix is a behaviour choice". Auke ordered the per-load reset the same day, with a one-word rollback. The three things above were named out of scope in the same commit and written into the code as a Monday item (`Agent.java:41-47`). None of this is AnyLogic *parity* — the seed makes us self-consistent, not AnyLogic-equal; that still needs the pinned-randomness manifest (FABLE §6).
+The stub was written to give the ported AnyLogic agents somewhere to draw from, with one fixed seed so runs were self-consistent. Phase 0 discovered the cross-load order-dependence while chasing red anchors ([[phase0]] §2) and left it: "engine/stub ground, and the fix is a behaviour choice". Auke ordered the per-load reset the same day, with a one-word rollback. The three things above were named out of scope in the same commit and written into the code as a Monday item (`Agent.java:41-47`). None of this is AnyLogic *parity* — the seed makes us self-consistent, not AnyLogic-equal; that still needs the pinned-randomness manifest (FABLE §6).
 
 ## What it costs us today
 

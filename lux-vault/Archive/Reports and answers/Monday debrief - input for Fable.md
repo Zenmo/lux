@@ -112,6 +112,8 @@ Two very different kinds of work landed this weekend and calling them both "port
 
 ## 9. What must NOT be claimed
 
+*The same list as a standing rule, outside this debrief: [[What must never be claimed about this port]].*
+
 - **Not "the port is finished."** See [[Port completeness register]].
 - **Not "parity with AnyLogic."** The anchors make us **self-consistent**, not AnyLogic-equal. The seed fix removed build-order dependence; it did not establish AnyLogic equality, which still needs a pinned-randomness manifest.
 - **Not "the RNG problem is solved."** The build-order half is, measured (§5b). The remaining live exposure — two datasets sharing one static stream — is dossier (i) and has never been measured. The vault's *own* previous claim about slider-added hobs turned out not to hold; the dossier, the code comment and [[Log]] are all corrected.
