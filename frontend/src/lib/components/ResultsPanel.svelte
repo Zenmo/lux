@@ -443,9 +443,14 @@
      segment — it stays clickable, because picking it is what opens the option-B panel. layout="wrap"
      throughout: these chains live in the narrow right column and a segment carrying a chip is wide, so a
      chain must be allowed onto a second line rather than ellipsing its own labels away. -->
-{#snippet radioRow(groupLabel: string, opts: readonly RadioOpt[], current: string, pick: (id: string) => void)}
-  <div class="radiorow">
-    <span class="radiorow__label">{groupLabel}</span>
+{#snippet radioRow(groupLabel: string, opts: readonly RadioOpt[], current: string, pick: (id: string) => void,
+                   showCaption = true)}
+  <!-- Auke, 27 Jul: the group words "Periode", "Energiedrager" and "Resolutie" are gone from the screen —
+       the options say what they are. The NAME survives where it does its real work: `ariaLabel` below, so a
+       screen reader still hears which group it is in. `showCaption` is therefore about the VISIBLE word only;
+       every row still passes its full group name in. -->
+  <div class="radiorow" class:radiorow--bare={!showCaption}>
+    {#if showCaption}<span class="radiorow__label">{groupLabel}</span>{/if}
     <SegmentedControl
       as="radio"
       layout="wrap"
@@ -465,8 +470,10 @@
 <div class="lux-results flex h-full flex-col gap-3">
   <!-- ===== 1. THE TAB BAR - Energie / Financieel / Duurzaamheid ==============================================
        The original's top band (screenshot C:\dev\lux2\screenshots-anylogic\chrome_qj2sOwbncI.png, right rail):
-       a solid teal strip in which the ACTIVE tab is a white card cut out of the band. Selection therefore reads
-       as an inverted fill PLUS a card shape PLUS bolder type - three cues, of which only one is colour
+       a solid teal strip with a card cut out of it for the OPEN tab. One deliberate deviation from the
+       original (Auke, 27 Jul): that card is not white but the light grey of the sub-tab row underneath, so
+       the open tab and the row below it merge into a single surface. Selection therefore reads as that merge
+       PLUS a lifted card PLUS bolder type - three cues, of which none is hue
        (standing rule: colour is never the only carrier).
        Rows and labels still come from lib/results.ts + i18n/labels.ts: no mode is named in this markup. -->
   <div class="tabbar" role="tablist" aria-label={t('results.header.modeGroup')} use:rovingTabs>
@@ -480,13 +487,26 @@
         class="tabbar__tab"
         class:tabbar__tab--on={mode === m.id}
         onclick={() => selectMode(m.id)}>
+        <!-- A-40 (Auke, 27 Jul): the ORIGINAL's three marks, not the outline set this app drew before.
+             Read off the atlas's main-screen band (C:\dev\lux2\screenshots-anylogic\chrome_qj2sOwbncI.png,
+             enlarged 12x to count the pixels):
+               Energie      = a SOLID lightning bolt. This is the SAME mark the left rail already draws on
+                              the Elektriciteit TYPE button — the original uses one bolt in both places —
+                              so the path is ControlPanel's electricity path verbatim, not a second bolt.
+               Financieel   = a euro sign inside a THIN ring: the ring is a hairline, the C-arc is heavier,
+                              and the two bars run right through it.
+               Duurzaamheid = a SOLID leaf: a pointed almond with a knocked-out midrib and a short stem off
+                              the base. Drawn as one path with fill-rule=evenodd, so the rib is a hole and
+                              needs no second (background-coloured, therefore theme-dependent) fill.
+             Ink is `currentColor` throughout, so each mark takes the tab's own token colour: white on the
+             teal band, --lux-text on the active tab's grey. No separate active/inactive icon rule. -->
         <span class="tabbar__icon" aria-hidden="true">
           {#if m.icon === 'energy'}
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M13.4 2 4.8 13.1h5.4L9.3 22l8.9-11.4h-5.5L13.4 2Z"/></svg>
           {:else if m.icon === 'euro'}
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 5a7 7 0 1 0 0 14"/><path d="M4 10h9M4 14h9"/></svg>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2" stroke-width="1.3"/><path d="M16 8.4a4.6 4.6 0 1 0 0 7.2" stroke-width="1.7"/><path d="M6.9 11.1h6.4M6.9 13.4h6.4" stroke-width="1.4"/></svg>
           {:else}
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 20 4c0 9-6 12-9 12"/><path d="M5 21c0-6 3-9 7-11"/></svg>
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3.6 3.6c7.6.4 13.4 6.2 13.8 13.8C9.8 17 4 11.2 3.6 3.6Zm2 2q4 6.3 10.3 10.3Q11.9 9.6 5.6 5.6Z"/><path d="M16.6 16.6 20.3 20.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
           {/if}
         </span>
         <span class="tabbar__label">{t(m.labelKey)}</span>
@@ -524,9 +544,13 @@
   <div class="ctrlcard">
     <!-- The fixed pool of 6 chart-slot buttons: re-labelled per mode, hidden when the mode loads fewer.
          A2: the loose teal pills became the app's one choice-list shape (SegmentedControl). -->
-    <div class="pillband">
+    <!-- A-40 (Auke, 27 Jul): ONE ROW. The six slot words are short now, so the strip runs `layout="row"`
+         (no wrapping) and `.pillband--slots` below keeps the six on a single line at the rail width.
+         Labels still come from `t(c.labelKey)` \u2014 nothing is spelled out here. -->
+    <div class="pillband pillband--slots">
       <SegmentedControl
-        layout="wrap"
+        layout="row"
+        size="sm"
         ariaLabel={t('results.header.chartGroup')}
         controls="results-tabpanel"
         idPrefix="chart-slot-"
@@ -541,10 +565,10 @@
          this frontend keeps the six and shows what fell out, labelled, so nothing is unreachable. -->
     {#if overflow.length > 0}
       <div class="pillband pillband--overflow">
-        <span class="pillband__caption" data-testid="overflow-title" title={t('results.overflow.note')}
-          >{t('results.overflow.title')}</span>
-        <!-- A2 design choice: the two groups stay TELLABLE APART without relying on colour \u2014 the overflow
-             group keeps its caption, sits behind the dashed rule, and is the small size of the strip. -->
+        <!-- A-40: the caption ("Past niet in de zes knoppen van het origineel") is off the screen. The two
+             groups stay TELLABLE APART WITHOUT it and without colour: the overflow strip sits behind a dashed
+             rule, is indented, and is the small size. Its name lives on as the strip's `ariaLabel`, so a
+             screen reader is told exactly what this second group is. -->
         <SegmentedControl
           layout="wrap"
           size="sm"
@@ -567,16 +591,19 @@
          faithful rather than a hole. -->
     <div class="radioarea">
       {#if chart?.id === 'profielen'}
-        {@render radioRow(t('results.prof.group.period'), PROF_PERIODS, profPeriod, (id) => (profPeriod = id))}
-        {@render radioRow(t('results.prof.group.carrier'), PROF_CARRIERS, profCarrier, (id) => (profCarrier = id))}
-        {@render radioRow(t('results.prof.group.resolution'), PROF_RES, profRes, (id) => (profRes = id))}
+        <!-- A-40: last argument `false` = the group WORD is off the screen ("Periode", "Energiedrager",
+             "Resolutie"); the name is still handed in and still becomes the strip's aria-label. -->
+        {@render radioRow(t('results.prof.group.period'), PROF_PERIODS, profPeriod, (id) => (profPeriod = id), false)}
+        {@render radioRow(t('results.prof.group.carrier'), PROF_CARRIERS, profCarrier, (id) => (profCarrier = id), false)}
+        {@render radioRow(t('results.prof.group.resolution'), PROF_RES, profRes, (id) => (profRes = id), false)}
         {#if profRes === 'dag'}
           <!-- R1: welke van de 7 dagen. Alleen zichtbaar bij Dag, want bij Week doet hij niets. -->
           {@render radioRow(t('results.prof.group.whichDay'), PROF_DAYS, String(profDay), (id) => (profDay = Number(id)))}
         {/if}
       {:else if chart?.id === 'aansluitingen'}
-        {@render radioRow(t('results.prof.group.carrier'), TOT_CARRIERS, totCarrier, (id) => (totCarrier = id as TotalsCarrier))}
-        {@render radioRow(t('results.prof.group.period'), TOT_PERIODS, totPeriod, (id) => (totPeriod = id))}
+        <!-- A-40: same two words gone here ("Energiedrager", "Periode"), aria-label kept. -->
+        {@render radioRow(t('results.prof.group.carrier'), TOT_CARRIERS, totCarrier, (id) => (totCarrier = id as TotalsCarrier), false)}
+        {@render radioRow(t('results.prof.group.period'), TOT_PERIODS, totPeriod, (id) => (totPeriod = id), false)}
         <div class="radioarea__actions">
           <!-- The original puts Export at the right of the radio block; this is the connections CSV button
                that used to sit inside the table card. -->
@@ -1322,10 +1349,33 @@
     box-shadow: none;
   }
 
-  /* ---- The tab bar: a solid teal band, the active tab a white card cut out of it.
-     Measured contrast (atlas): white label on the band 4.77:1, black on the active tab 16.88:1.
-     Selection is carried by the inverted fill + the raised card shape + bolder type, never by hue
-     alone (Auke is colourblind). */
+  /* ---- The tab bar. A-40, Auke's LIVE correction of 27 Jul, which replaces the earlier reading of the
+     same card. His words: "de ACTIEVE TAB moet dezelfde kleur hebben als de ruimte er onder en de niet
+     actieve tabs moeten Teal blijven. Nu heb je het precies andersom veranderd."
+     So: the BAND stays teal (--lux-tabbar-bg) and the INACTIVE tabs stay teal with white ink, exactly as
+     the original has them; only the ACTIVE tab changes — it drops the white card (--lux-tabbar-active-bg)
+     and takes --lux-tabrow-bg, the SAME fill as the sub-tab row directly beneath it, so the chosen tab and
+     the space under it read as one shape. That merge is the whole point: the hairline that used to sit
+     between band and pill row is gone (see .pillband--slots), so nothing cuts the two apart.
+
+     WHAT CARRIES THE SELECTION (standing rule — colour is never the only carrier):
+       1. the merge itself — the open tab and the row below it are one continuous surface, the classic
+          "this tab is open" cut-out, readable with every hue removed,
+       2. the card lifts off the band (top shadow), so it is a raised shape, not a painted rectangle,
+       3. weight 800 against 600,
+       4. a real luminance step against the band, in both themes.
+     MEASURED (WCAG 2.x, on the exact token hexes; light | dark):
+       band --lux-tabbar-bg                       #008080 | #008080 (dark inherits)
+       inactive label --lux-tabbar-fg on the band #ffffff on #008080 =  4.77:1 | 4.77:1   (AA)
+       active card --lux-tabrow-bg                #efefef | #0b3436
+       active label --lux-text on that card       #1d1d1b on #efefef = 14.68:1 | #f4f3f0 on #0b3436 = 12.14:1 (AAA)
+       active card AGAINST the band (luminance)   4.15:1 | 2.82:1  — a visible step both ways, and cue 1-3
+                                                  stand on their own if it is not seen.
+     --lux-text is used for the active ink rather than --lux-tabbar-active-fg (#1d1d1b, fixed in both
+     themes): on the DARK theme's card (#0b3436) that fixed dark ink would measure 1.24:1, i.e. invisible.
+     --lux-text flips with the theme, so the ink is dark on the light grey and light on the dark petrol —
+     which is also exactly what the sub-tab row under it does, keeping the merge honest.
+     lux-tokens.css is another unit's file and is not touched from here. */
   .tabbar {
     /* flex: none — the root is `flex h-full flex-col`, so without this the band is squashed by the chart
        below it and `overflow: hidden` cuts the tab labels in half (measured: 13.7 px band, 18 px labels). */
@@ -1355,16 +1405,22 @@
        3px inside the band and stays visible; it is not cut off by the band edge. */
     border-radius: 6px 0 0 0;
     background: transparent;
+    /* A-40 correction: the band is teal again, so the inactive label and its mark are white — the
+       original's own pair, 4.77:1 = AA, identical in both themes because the band does not flip. */
     color: var(--lux-tabbar-fg);
     font: 600 var(--lux-text-sm)/1 var(--lux-font-heading);
     cursor: pointer;
-    transition: background var(--lux-transition), color var(--lux-transition);
+    transition: background var(--lux-transition), color var(--lux-transition), box-shadow var(--lux-transition);
   }
   .tabbar__tab:hover:not(.tabbar__tab--on) { background: rgb(255 255 255 / 0.18); }
+  /* A-40 correction (Auke, 27 Jul): the ACTIVE tab takes the fill of the row beneath it, so tab and row
+     become one surface. No ring and no bottom edge — a line there would cut exactly the join he asked
+     for. The lift is a shadow going UP only, which leaves the bottom join clean. */
   .tabbar__tab--on {
-    background: var(--lux-tabbar-active-bg);
-    color: var(--lux-tabbar-active-fg);
+    background: var(--lux-tabrow-bg);
+    color: var(--lux-text);
     font-weight: 800;
+    box-shadow: 0 -2px 4px rgb(0 0 0 / 0.22);
   }
   .tabbar__icon { display: inline-flex; flex: none; }
   .tabbar__label { white-space: nowrap; }
@@ -1425,17 +1481,43 @@
     padding: var(--lux-space-2) var(--lux-space-3);
     background: var(--lux-tabrow-bg);
   }
-  .pillband--overflow { border-top: 1px dashed var(--lux-border-strong); padding-top: var(--lux-space-1_5); }
-  .pillband__caption {
-    font-size: var(--lux-text-xs);
-    font-weight: 700;
-    color: var(--lux-text-muted);
-    margin-right: var(--lux-space-1);
+  /* A-40 correction: NO rule between the band and this row. The active tab now carries this row's own
+     fill, and the two are meant to read as one surface — a hairline here would draw the line straight
+     under the open tab and undo the merge Auke asked for. */
+
+  /* A-40 — ONE ROW for the six chart slots. The words are short now (Profielen · Totalen · Net · Stromen ·
+     Opslag · Balans; Profiles · Totals · Grid · Flows · Storage · Balance), so the strip is told never to
+     wrap and to shrink-with-ellipsis instead. Natural widths, left-aligned, exactly as the original draws
+     its pill row — NOT stretched to the full width, because a mode with one chart (Duurzaamheid) would
+     then show one segment the width of the rail.
+     Arithmetic at the narrow rail (--lux-rail-right-w 440px): 440 − 2×1 card border − 2×12 band padding =
+     414px of track; the six segments measure 6 labels (≈ 254px at --lux-text-xs) + 6×16px button padding
+     + 5×2px gaps + 6px strip padding + 2px strip border ≈ 380px, so ≈ 34px spare. Should a rename ever
+     overrun that, `min-width: 0` + the label's own ellipsis shorten what is SHOWN and keep the single
+     line; the full text stays in each segment's title attribute. Labels come from t(); none is written here.
+     `> :global(div)` is the per-option wrapper SegmentedControl always renders around its button. */
+  .pillband--slots { flex-wrap: nowrap; }
+  .pillband--slots :global(.seg) { flex: 0 1 auto; min-width: 0; max-width: 100%; flex-wrap: nowrap; }
+  .pillband--slots :global(.seg > div) { min-width: 0; }
+  .pillband--slots :global(.seg .seg__btn) {
+    min-width: 0;
+    padding-left: var(--lux-space-2);
+    padding-right: var(--lux-space-2);
+  }
+  .pillband--slots :global(.seg .seg__label) { min-width: 0; }
+
+  /* The overflow group without its caption. It stays tellable apart from the six above by SHAPE and
+     POSITION only — dashed rule above it, indented, and rendered at the small size. */
+  .pillband--overflow {
+    border-top: 1px dashed var(--lux-border-strong);
+    padding-top: var(--lux-space-1_5);
+    padding-left: var(--lux-space-5);
   }
   /* A2 (Auke, 26 Jul): the round teal sub-pills are gone. Both rows are now SegmentedControl — the same
      connected square choice-list as the header — so .pill / .lradio and their variants have no markup
      left to style and were deleted rather than left to rot. The two GROUPS are still tellable apart
-     without colour: the overflow row keeps its caption, its dashed rule above, and the smaller size. */
+     without colour and, since A-40, without a caption either: the overflow row has the dashed rule above
+     it, a 24px indent and the smaller size. */
 
   /* ---- The radio chains, in the original's stacked rows: a group word, then the options. */
   .radioarea {
@@ -1447,6 +1529,9 @@
   .radioarea__actions { display: flex; justify-content: flex-end; }
   .radioarea__empty { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
   .radiorow { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--lux-space-2); }
+  /* A-40: a row whose group word is off the screen. No 84px gutter to reserve, so the strip starts at the
+     left edge of the card and the rows read as one stack of choices. */
+  .radiorow--bare { align-items: center; }
   .radiorow__label {
     flex: none;
     min-width: 84px;
@@ -1465,13 +1550,18 @@
     gap: var(--lux-space-2);
     margin-top: var(--lux-space-2);
   }
+  /* A-40 (Auke, 27 Jul): the right column's chart title must be the SAME SIZE as the left column's
+     section titles (SCENARIO / TYPES) and in the same teal. Those are ControlPanel's `.z1-heading`:
+     `font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display)`, letter-spacing 0.05em, uppercase,
+     colour --lux-accent. Every one of those five values is copied here, so the two columns now write
+     their headings identically. Size therefore drops 24px -> 18px and weight 600 -> 400.
+     Contrast of --lux-accent on --lux-surface, computed on the exact hexes: light #006b70 on #ffffff
+     6.29:1, dark #3aacb1 on #1d1d1b 6.20:1 — both over AA (4.5:1) even judged as normal-size text. */
   .charthead__title {
-    font-family: var(--lux-font-display);
-    font-size: var(--lux-text-xl);
-    line-height: 1.1;
+    font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--lux-text);
+    letter-spacing: 0.05em;
+    color: var(--lux-accent);
   }
   /* De knop die de kerngetallen open- en dichtzet. Klein en rustig: hij mag de grafiek niet beconcurreren,
      maar draagt zijn betekenis volledig in woorden (tonen/verbergen) plus de draaiende chevron. */

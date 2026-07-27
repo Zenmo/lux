@@ -2,6 +2,64 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-27 — Two sub-tab words shortened, on Auke's say-so, through the front door (the word list)
+
+**Headline**: the row of six buttons in the right column now reads **Profielen · Totalen · Net · Stromen · Opslag · Balans**. Two words moved, four were already right. The Dutch column of the word list is frozen on purpose — changing it is supposed to be hard — so this went through the sanctioned route the freeze machinery was built for, and the change is on the record as approved rather than dressed up as something new.
+
+**The six rows, old → new** (key · Dutch · English):
+
+| key | Dutch was | Dutch now | English was | English now |
+| --- | --- | --- | --- | --- |
+| `results.chart.profielen` | Profielen | **Profielen** (unchanged) | Profiles | **Profiles** (unchanged) |
+| `results.chart.aansluitingen` | Totalen | **Totalen** (unchanged) | Totals | **Totals** (unchanged) |
+| `results.chart.netbelasting` | Netbelasting | **Net** | Grid load | **Grid** |
+| `results.chart.sankey` | Energie stromen | **Stromen** | Energy flows | **Flows** |
+| `results.chart.batteries` | Opslag | **Opslag** (unchanged) | Storage | **Storage** (unchanged) |
+| `results.chart.balans` | Balans | **Balans** (unchanged) | Balance | **Balance** (unchanged) |
+
+The English is a best guess, as agreed; it stays correctable on the worksheet.
+
+**Proof the starting point was true, and that nothing else moved**:
+
+- **Backup first**: `C:\dev\lux2\tools\i18n\backup-2026-07-27-stap1\` — a byte-identical photocopy of the word list, the freeze, the mirror and the orphan list as they stood before a single word changed (source commit `a2ab144`, read-only, outside `frontend/src` so no build or check reads it).
+- **Digest before**: `1a1b340cec3578baedf3525d1076095cb36566b3ec96448550402998d1450a72` · **digest after**: `9db3f51946510b45a16ec94ccb0a6572b715ea645f69275dd8a8bdb67ac1836c`. One number each; anyone can re-derive them.
+- **The guard was made to fail first, deliberately**: with the new words in place and the old freeze still standing, `freeze-nl.mjs --check` exited **1** and named exactly **2 CHANGED rows** — `results.chart.netbelasting` and `results.chart.sankey`. No "new row", no "REMOVED". That is the evidence the two words were *re-frozen*, not slipped in as fresh rows that never had a history.
+- **Re-freeze**: `freeze-nl.mjs --write` → *"1079 rows frozen, 2 row(s) re-frozen"*. **Row count unchanged at 1079** before and after, so nothing was added or deleted under cover of the rename.
+- **Written where the words live**: both rows carry a note in `labels.ts` saying the Dutch was the AnyLogic remake's verbatim text, who approved shortening it and when, so the next reader does not find an unexplained deviation from the original.
+- **Both mirrors regenerated**, and they moved by exactly the two lines expected: `frontend\src\lib\i18n\TRANSLATIONS.md` **2 insertions / 2 deletions**, `lux-vault\Plans\Worksheet - UI terms NL-EN.md` **2 insertions / 2 deletions**, nothing else in either file. Running the generator a second time produced byte-identical output (same sha256 on both files), which is what the CI drift check means locally.
+
+**Named honestly, not fixed**: the chart heading above the plate still reads **Netbelasting** and **Energiestromen (Sankey)** (`results.chartTitle.*`), and eight prose rows still point readers to a button by its old name (e.g. *"zelfde week als Netbelasting > Per seizoen"*). Auke sanctioned six sub-tab rows, so those rows were left alone rather than quietly swept along. Second observation, cosmetic: the importer's warning text still says *"13 rows are like that on purpose"* while it now prints **67** — a stale number in a message, harmless, from when the table held 238 rows instead of 1079.
+
+**Also today, and separate**: the visible captions above two button rows ("Past niet in de zes knoppen van het origineel", "Periode", "Energiedrager", "Resolutie") are being removed by the layout work. Which of those word-list rows genuinely fall dead depends on whether the same text stays on as a spoken name for screen readers, so they are booked in `tools\i18n\known-orphans.json` only after measuring, never on expectation. Measured now that the layout change is in the tree, and the obvious guess was wrong: **of the five rows involved, exactly one fell dead**.
+
+| row | still read? | where |
+| --- | --- | --- |
+| `results.overflow.title` | **yes** | spoken name of the button strip — `ariaLabel` at `ResultsPanel.svelte:564` |
+| `results.prof.group.period` | **yes** | `ResultsPanel.svelte:585` (and `:595`) |
+| `results.prof.group.carrier` | **yes** | `ResultsPanel.svelte:586` (and `:594`) |
+| `results.prof.group.resolution` | **yes** | `ResultsPanel.svelte:587` |
+| `results.overflow.note` | **no — dead** | nothing under `frontend\src` reads it any more |
+
+The four captions taken off the screen keep their text alive as the *spoken* name: `radioRow` takes a `showCaption = false` argument that hides the visible word while still handing the full group name to `ariaLabel` (`ResultsPanel.svelte:446-458`). Note the key names are English (`period` / `carrier` / `resolution`), not the Dutch words on screen. Only `results.overflow.note` — the mouse-over explanation that hung on the removed caption — lost its anchor.
+
+**Booked**: one new group in `tools\i18n\known-orphans.json` holding that single key, with the reason written out (Auke, 27 Jul morning) and the argument for keeping rather than deleting it: it is reviewed Dutch text explaining a real design decision (why a seventh chart button exists), and the icon-plus-tooltip idea below would give it an anchor again. Orphan total **84 → 85**, all 85 known, `check-key-parity.mjs` exit **0** (*"994 of 1079 table keys are used, 85 known-dead"*). **Proven able to fail, not merely proven green**: with the booking taken out, the check exits **1** and names exactly `results.overflow.note` and nothing else. The file's `cost` line was recounted at the same time — it still said 35 + 32 from two groups ago, and now reads 38 truly dead plus 47 alive-but-invisible.
+
+**And one idea written down so it is not lost** (idea, not started, Auke 27 Jul): replace the words on the button rows with icons that show their word on mouse-over — the six sub-tabs, the three big tabs, the four type buttons on the left. Parked in two places: [[Task board]] under *To do*, and [[Monday update - the weekend in numbers]] §8. The open question is written with it: an icon-only button must keep a spoken name and a keyboard route to its word, and the icons must differ in shape, not in colour.
+
+**Gates**: `svelte-check` **179 files, 0 errors, 0 warnings**; `npm run build` green in **2,49 s** (re-run on the finished tree; an earlier run in the same session measured 2,67 s).
+
+**The UI-string loop, every step of `.github\workflows\ui-strings.yml` run locally on the finished tree**:
+
+| # | step | result |
+| --- | --- | --- |
+| 1 | `generate-i18n-docs.mjs` — regenerate both mirrors | **ok**, *"already up to date"* on both, 1079 rows each |
+| 2 | mirror drift (`git diff` on the two mirrors) | **no drift** — the generator's output is byte-identical to the files on disk; the only difference against `HEAD` is the rename itself, 2 lines per mirror |
+| 3 | `freeze-nl.mjs --check` — frozen Dutch | **ok**, exit **0**, all **1079** Dutch texts match, digest `9db3f519…1836c` |
+| 4 | `check-key-parity.mjs` — key parity + orphans | **ok**, exit **0**, 58 files scanned, 672 distinct `t()`/`tf()` keys, **85 orphans / 85 known** |
+| 5 | `import-worksheet.mjs` — worksheet imports cleanly (dry run) | **ok**, exit **0**, *"nothing to do — the sheet and the master already agree"* (67 warnings, all the harmless `en = nl` kind) |
+
+Step 2 is worth reading twice, because it is the one that could be faked: CI runs it on a *committed* tree, where regeneration must produce zero diff. Locally the mirrors do differ from `HEAD` — that difference **is** the sanctioned rename, and regenerating a second time changes nothing further, which is the same guarantee.
+
 ## 2026-07-27 — Shadows (A-34 C) — branch status: buildings throw real shadows, on a branch, nothing on `main` (`sun/shadows-c`, tip `95ecb6d`)
 
 **Headline**: the 3D+ view now casts real shadows — buildings on the ground, moving with the clock — and it costs **0.1 ms a frame while you pan and 0.4 ms on a frame where the sun moves**, against a 16.7 ms budget. It is **not on `main`**: it lives on the branch `sun/shadows-c` (tip `95ecb6d`, both commits pushed), exactly as the sign-off asked ("strictly last, never jeopardise anything else"). Nothing else was touched.

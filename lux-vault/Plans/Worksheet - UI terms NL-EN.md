@@ -65,8 +65,8 @@ Three instruments, weakest to strongest:
 | | **Chart-slot buttons (remake: map_chartTypeToName)** | | |
 | 11 | `results.chart.profielen` | Profielen | Profiles |
 | 12 | `results.chart.aansluitingen` | Totalen | Totals |
-| 13 | `results.chart.netbelasting` | Netbelasting | Grid load |
-| 14 | `results.chart.sankey` | Energie stromen | Energy flows |
+| 13 | `results.chart.netbelasting` | Net | Grid |
+| 14 | `results.chart.sankey` | Stromen | Flows |
 | 15 | `results.chart.batteries` | Opslag | Storage |
 | 16 | `results.chart.gto` | GTO | GTO |
 | 17 | `results.chart.gespreksleidraad` | Leidraad | Guide |

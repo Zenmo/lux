@@ -45,7 +45,37 @@ export const sunClock = $state({
   playing: false,
   /** Written by MapView: a data layer is active, so the light is held neutral (the instrument rule). */
   neutral: false,
+  /**
+   * IS THE SUN LIGHTING SWITCHED ON AT ALL? — off by default (Auke, 27 July).
+   *
+   * Auke's report was "the sun is flickering". Whatever the cause turns out to be, a demo feature may
+   * not sit in the way of the app that ships, so the sun is now a control you switch ON: out of the box
+   * the map is lit exactly as it was before the sun unit existed (sunLight.js returns its NEUTRAL row
+   * whenever this is false), and nothing about the light can move, because nothing about the light is
+   * being written.
+   *
+   * DELIBERATELY NOT REMEMBERED across reloads, unlike the theme and the basemap. Remembering it would
+   * mean a reload can bring the flicker back without anyone asking for it; "default off" then only holds
+   * on the very first visit, which is not what off means.
+   */
+  enabled: false,
 })
+
+/**
+ * Switch the sun lighting on or off. Off also PAUSES: a clock that keeps ticking behind an off switch
+ * would keep asking MapView's effect to run, which is exactly the kind of invisible work the off state
+ * is there to remove.
+ */
+export function setSunEnabled(on) {
+  const next = !!on
+  if (sunClock.enabled === next) return
+  sunClock.enabled = next
+  if (!next) pause()
+}
+
+export function toggleSun() {
+  setSunEnabled(!sunClock.enabled)
+}
 
 let timer = null
 let visibilityHooked = false
@@ -66,6 +96,9 @@ const hidden = () => typeof document !== 'undefined' && document.hidden
 
 export function play() {
   if (sunClock.playing) return
+  // The sun switch is the master switch: with it off there is nothing to animate, so a stray play()
+  // (a leftover key binding, a debug handle) cannot start a timer behind an off control.
+  if (!sunClock.enabled) return
   sunClock.playing = true
   if (!visibilityHooked && typeof document !== 'undefined') {
     // A hidden tab pauses. No auto-resume: you come back to the moment you left.
@@ -94,4 +127,13 @@ export function togglePlay() {
 /** Jump back to the moment the app opens at. */
 export function resetHour() {
   setHour(SUN_DEFAULT_HOUR)
+}
+
+// DEBUG-HANDLE, naast window.__zeroMap / __zeroOverlay / __zeroSun (dezelfde afspraak: de kaart is
+// WebGL, dus een screenshot bevriest en de enige eerlijke meting is een uitleesbare handle).
+// Hij is er sinds 27 juli om één concrete reden: de jaarschuif is met het zwevende zonpaneel verdwenen,
+// dus een willekeurig moment — zonsopgang, schemer, middernacht — is vanuit de app niet meer aan te
+// wijzen. `window.__zeroSunClock.setHour(4117)` doet dat wel, en daarmee blijft de licht-ramp meetbaar.
+if (typeof window !== 'undefined') {
+  window.__zeroSunClock = { clock: sunClock, setHour, setStep, play, pause, togglePlay, setSunEnabled, toggleSun }
 }

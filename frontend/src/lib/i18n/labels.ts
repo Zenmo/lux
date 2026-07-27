@@ -54,10 +54,13 @@ export const LABELS = {
   'results.chart.profielen': { nl: 'Profielen', en: 'Profiles' },
   /** remake — OL_ChartTypes.BAR_TOTALS */
   'results.chart.aansluitingen': { nl: 'Totalen', en: 'Totals' },
-  /** remake — OL_ChartTypes.LOAD_DURATION_CURVES */
-  'results.chart.netbelasting': { nl: 'Netbelasting', en: 'Grid load' },
-  /** remake — OL_ChartTypes.SANKEY */
-  'results.chart.sankey': { nl: 'Energie stromen', en: 'Energy flows' },
+  /** remake — OL_ChartTypes.LOAD_DURATION_CURVES. SANCTIONED RENAME (Auke, 27 Jul 2026): the Dutch was the
+   *  remake's verbatim "Netbelasting"; shortened to "Net" so the six sub-tab buttons fit one row. A deliberate
+   *  deviation from the AnyLogic source text, re-frozen with `freeze-nl.mjs --write` — not a silent edit. */
+  'results.chart.netbelasting': { nl: 'Net', en: 'Grid' },
+  /** remake — OL_ChartTypes.SANKEY. SANCTIONED RENAME (Auke, 27 Jul 2026): the Dutch was the remake's verbatim
+   *  "Energie stromen"; shortened to "Stromen" for the same reason. Same deliberate deviation. */
+  'results.chart.sankey': { nl: 'Stromen', en: 'Flows' },
   /** remake — OL_ChartTypes.BATTERY */
   'results.chart.batteries': { nl: 'Opslag', en: 'Storage' },
   /** remake — OL_ChartTypes.GTO */

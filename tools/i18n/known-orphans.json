@@ -1,7 +1,7 @@
 {
   "what": "Rows of the UI-string table that no file under frontend/src reads AS A LITERAL. Measured, not guessed: tools/i18n/check-key-parity.mjs. The A-16 sweep of 27 Jul 2026 removed the `map.overlay.toggle` regression (the header button now reads the row) and added one group of 32 rows that ARE read, but through a computed key the checker cannot see.",
   "policy": "This list freezes the debt. A NEW orphan outside a group turns CI red; that is the point. Fixing one (wiring it up, or deleting the row) means deleting its line here in the same commit. A key may only be listed INSIDE a group, so every frozen orphan carries a stated reason.",
-  "cost": "35 truly dead rows plus 32 that are alive but invisible to the checker; the 35 are text Auke reviews and translates for a screen that never shows it.",
+  "cost": "42 truly dead rows plus 47 that are alive but invisible to the checker (89 listed in total, recounted 27 Jul 2026 at the STAP 1 close — the older wording said 35 + 32 and was left behind by two later groups, then 38 + 47 before the sun-panel strip added four); the 42 are text Auke reviews and translates for a screen that never shows it.",
   "checkedBy": "tools/i18n/check-key-parity.mjs (own workflow, .github/workflows/ui-strings.yml)",
   "groups": [
     {
@@ -121,6 +121,21 @@
         "mode.dag",
         "mode.weekdagen",
         "mode.weekend"
+      ]
+    },
+    {
+      "reason": "Auke, 27 Jul 2026 morning: the caption above the overflow button strip was taken off the screen, and this row was the mouse-over explanation hanging on that caption. IMPORTANT, because the obvious guess is wrong: the caption's own text is NOT dead. The four words removed from the screen that morning ('Past niet in de zes knoppen van het origineel', 'Periode', 'Energiedrager', 'Resolutie') all survive as the spoken name of their button group -- `results.overflow.title` on the strip's ariaLabel (ResultsPanel.svelte:564) and the three `results.prof.group.*` rows through radioRow's `showCaption = false` parameter, which hides the visible word while still passing the full group name to ariaLabel (ResultsPanel.svelte:446-458). Measured with check-key-parity.mjs after the change landed, not assumed: of the five rows involved, exactly ONE fell dead, this one. It is kept rather than deleted because it is reviewed Dutch text explaining a real design decision (why a seventh chart button exists at all), and Auke's icon-plus-tooltip idea of the same morning would give it its anchor back.",
+      "keys": [
+        "results.overflow.note"
+      ]
+    },
+    {
+      "reason": "Auke, 27 Jul 2026 morning: the floating sun/simulation panel at the bottom-left of the map was replaced by a stripped play/clock control in the header bar (frontend/src/lib/map/SunClock.svelte, header comment). Three parts of the old panel lost their screen and took these rows with them: the sun-position line ('zon 60 graden hoog, zuid' / 'zon onder de horizon') = `sun.high` and `sun.below`; the year slider = `sun.scrubAria`, its spoken name; and the mouse-over on the neutral-light line = `sun.neutralTitle`. Measured with check-key-parity.mjs after the strip, not assumed: exactly these four fell dead and `sun.neutral` did NOT -- that word moved into the play button's tooltip (SunClock.svelte, playTitle), so the app still says when it is holding the light neutral. The rows are kept rather than deleted because the year slider is a real loss that is written up for a later unit to restore, and the sun-position wording is reviewed Dutch a restored readout should not have to reinvent.",
+      "keys": [
+        "sun.high",
+        "sun.below",
+        "sun.scrubAria",
+        "sun.neutralTitle"
       ]
     }
   ]

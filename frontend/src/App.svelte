@@ -17,6 +17,10 @@
   import Skeleton from './lib/components/Skeleton.svelte'
   import Onboarding from './lib/components/Onboarding.svelte'
   import Logo from './lib/components/Logo.svelte'
+  import HeaderLegend from './lib/components/HeaderLegend.svelte'
+  import SunToggle from './lib/components/SunToggle.svelte'
+  import SunClock from './lib/map/SunClock.svelte'
+  import { sunClock } from './lib/map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './lib/format.js'
   import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing } from './lib/api.js'
   import { themeState } from './lib/theme.svelte.js'
@@ -997,6 +1001,27 @@
     }
   }
 
+  // ── DE HOOGTE VAN DE LOGO'S IN DE KOPBALK (Auke, 27 juli) ──────────────────────────────────────
+  // De opdracht in één zin: de lucht boven en onder het logo moet de HELFT zijn van de lucht boven en
+  // onder de knoppen in dezelfde balk. Dat is geen smaakgetal maar een verhouding, dus het logo volgt
+  // uit de twee maten die de balk al had:
+  //
+  //   · de kopbalk heeft py-3            -> 12 px lucht boven en onder de INHOUD;
+  //   · een kopbalk-knop is h-8          -> 32 px hoog;
+  //   · het logo is het hoogste element  -> de lucht boven het LOGO is precies die 12 px;
+  //   · de knop staat gecentreerd        -> de lucht boven een KNOP is 12 + (L - 32) / 2.
+  //
+  //   12 = ½ · (12 + (L − 32) / 2)   ⇒   L = 56.
+  //
+  // GEMETEN op dit scherm (Chrome, venster 1600 x 1000, thema donker), zie de terugmelding van deze
+  // sessie: logo 12 px lucht, knop 24 px lucht — precies de helft. Vóór deze wijziging was het
+  // 12,5 px tegen 13,5 px, dus vrijwel gelijk. De kopbalk groeit daardoor van 60 naar 81 px; de
+  // ResizeObserver verderop meet dat zelf en zet --lux-header-gap bij, dus er staat geen tweede
+  // getal in de app dat hierop is afgesteld.
+  //
+  // HET ZENMO-LOGO staat ernaast onder DEZELFDE regel: gelijke hoogte, dus gelijke lucht.
+  const LOGO_H = 56
+
   async function onScenarioPick(name) {
     if (!catalog) return
     busy = true
@@ -1025,7 +1050,12 @@
 {/if}
 
 <header class="sticky inset-x-0 top-0 z-30 flex flex-wrap items-center gap-3 border-b border-border bg-surface/90 px-4 py-3 backdrop-blur-md lg:fixed lg:gap-4 lg:px-6">
-  <h1 class="flex"><Logo height={34} /></h1>
+  <!-- TWEE MERKEN, één maat (Auke, 27 juli): LUX groter, en Zenmo ernaast onder dezelfde regel. Het
+       Zenmo-bestand is het merkbestand uit de huisstijl, niet nagetekend — de herkomst staat in
+       lib/components/Logo.svelte. -->
+  <div class="flex items-center gap-3">
+    <h1 class="flex"><Logo height={LOGO_H} /></h1>
+    <Logo brand="zenmo" height={LOGO_H} /></div>
   <!-- Smaakronde 1 (Auke, 26 juli): de badges "AnyLogic-vrij" en "Live engine" zijn weg — die vertellen de
        kijker iets over onze bouw, niet over zijn gebied. De WAARSCHUWING blijft staan: als de engine niet
        draait kijk je naar een bevroren momentopname, en dat mag het scherm niet verzwijgen. -->
@@ -1108,6 +1138,13 @@
       </div>
     {/if}
   </div>
+  <!-- DE LEGENDA-KNOP (Auke, 27 juli): stond als zwevende LEGENDA-tegel boven-links over de kaart en
+       staat nu naast Lagen, met hetzelfde soort uitklap onder de balk. Zelfde inhoud, zelfde
+       swatch-vormen, zelfde aantallen — die komen uit lib/map/mapChrome.svelte.js, waar MapView ze in
+       publiceert. Verborgen zonder kaart en tijdens het bedrijfsportaal, net als de kaartlaag-kiezer. -->
+  {#if geo && !portalOpen}
+    <HeaderLegend />
+  {/if}
   <!-- v_filterButton (gr_additionalOptionsButtons): opent gr_filterInterface en zet v_currentUIMode op FILTER. -->
   <button
     type="button"
@@ -1126,9 +1163,16 @@
        de e-hub-inhoud sinds 26 juli óók staat (als contextkaart onder die knoppen). Het aantal contracten dat
        dit knopje als badge liet zien, staat op die kaart zelf.
        TERUGDRAAIEN = deze knop terugzetten met onclick={toggleEHubType}; die functie blijft bestaan. -->
-  <!-- De Legenda-knop die hier stond is weg (smaakronde 1, Auke 26 juli): er waren twee legenda-knoppen.
-       De legenda van de kaart hangt boven-links OVER de kaart (MapLegend, gevoed door MapView); alle symbolen
-       die dit paneel liet zien staan daar nu in, per actieve laag. -->
+  <!-- DE ZON (Auke, 27 juli). Twee bedieningen, allebei klein, en de tweede hangt aan de eerste:
+       1. de SCHAKELAAR zet de zonverlichting van de kaart helemaal aan of uit, en staat STANDAARD UIT
+          — uit de doos mag er niets flikkeren, want uit betekent hier: het licht dat de app had vóór
+          de zon-unit bestond (sunLight.js geeft dan zijn neutrale rij terug);
+       2. de KLOK — speel/pauze plus de tijd- en datumuitlezing — is wat er over is van het zwevende
+          zonpaneel linksonder in de kaart. Alleen zichtbaar zolang de schakelaar aan staat. -->
+  {#if geo && !portalOpen}
+    <SunToggle />
+    {#if sunClock.enabled}<SunClock variant="bar" />{/if}
+  {/if}
   <button
     type="button"
     onclick={() => (showIntro = true)}
@@ -1137,7 +1181,9 @@
     class="grid h-8 w-8 place-items-center rounded-full border border-border text-muted transition hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
     <span class="font-heading text-base font-semibold">?</span>
   </button>
-  <!-- A-16: NL/EN, reachable from every screen (the header is global). Selected = accent + check + ring. -->
+  <!-- A-16: NL/EN, reachable from every screen (the header is global). Sinds 27 juli één toggle die de
+       HUIDIGE taal toont (NL of EN) plus de eigen KEY-toggle ernaast; de staat leest als tekst, niet
+       als kleur. -->
   <LanguageSwitch />
   <ThemeToggle />
 </header>
@@ -1385,8 +1431,10 @@
 
      THE TOP STRIP (Z6) IS GONE — smaakronde 1, Auke 26 juli. Its grid row went with it, so the rails now
      start directly under the header (padding-top = --lux-header-gap) and no empty band is left behind.
-     --lux-header-offset still counts the old strip in, so the things that float OVER the map (legenda-knop,
-     meldingen) clear 52 px more than the rails do; that token lives in lux-tokens.css and is left alone.
+     --lux-header-offset still counts the old strip in, so the things that float OVER the map (meldingen,
+     de modus-titel, de pand-kiezer) clear 52 px more than the rails do; that token lives in lux-tokens.css
+     and is left alone. The legenda and the sun clock are no longer among them — since 27 July (Auke) they
+     are buttons IN the top bar, not controls floating over the map.
 
      From lg up this <main> IS that grid; the column widths are the --lux-rail-* tokens, so one place
      decides them and the components that have to clear a rail can read --lux-dock-left-clear /

@@ -27,6 +27,12 @@
 // sun 1.3, and the three ground properties at their defaults 1 / 0 / 0). That is deliberate: at
 // midday the view is the view Auke already signed off on, and only the sun's direction is new.
 
+// THE MASTER SWITCH (Auke, 27 July). The sun is off by default now, and "off" is defined right here:
+// `sunLook()` hands back the NEUTRAL row — the exact lighting the app shipped before the sun unit —
+// so with the switch off not a single light, colour or ground property is ever written to a moving
+// value. That is a one-line definition on purpose: there is then no second code path that could
+// half-light the map. `off` stays an ordinary argument, so the ramp is still testable without a clock.
+import { sunClock } from './sunClock.svelte.js'
 import { HORIZON_DEG } from './solar.js'
 
 /** Ramp break points, in degrees of sun height. Named so the read-out and this table cannot drift. */
@@ -82,19 +88,23 @@ function rampAt(elevation) {
 /**
  * The whole look for one sun height.
  * @param {number} elevation degrees above the horizon (negative = below)
- * @param {{neutral?: boolean}} opts neutral = a data layer is active, so hold the shipped lighting
- * @returns {{phase:string, neutral:boolean,
+ * @param {{neutral?: boolean, off?: boolean}} opts neutral = a data layer is active, so hold the
+ *        shipped lighting; off = the sun switch itself is off (defaults to the shared clock's state)
+ * @returns {{phase:string, neutral:boolean, off:boolean,
  *            roof:{ambientHex:string, ambientIntensity:number, sunHex:string, sunIntensity:number},
  *            mapLight:{color:string, intensity:number},
  *            ground:{brightnessMax:number, saturation:number, hueRotate:number}}}
  */
-export function sunLook(elevation, { neutral = false } = {}) {
-  const r = neutral ? NEUTRAL : rampAt(elevation)
+export function sunLook(elevation, { neutral = false, off = !sunClock.enabled } = {}) {
+  const r = neutral || off ? NEUTRAL : rampAt(elevation)
   return {
     // The phase is the REAL one either way: the light may be held neutral, but the clock still tells
     // the truth about the hour it stands at.
     phase: phaseOf(elevation),
-    neutral,
+    // `neutral` stays what the READER needs to know — "this light is not following the sun" — so the
+    // debug handle and any read-out keep telling the truth with the switch off.
+    neutral: neutral || off,
+    off,
     roof: { ambientHex: r.amb, ambientIntensity: r.ambI, sunHex: r.sun, sunIntensity: r.sunI },
     mapLight: { color: r.ml, intensity: r.mlI },
     ground: { brightnessMax: r.bri, saturation: r.sat, hueRotate: r.hue },

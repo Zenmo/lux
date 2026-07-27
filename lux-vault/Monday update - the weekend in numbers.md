@@ -90,3 +90,7 @@ Three facts from it worth your attention: **59 key paths no frontend file reads*
 2. **Erik**: the API description ([#2](https://github.com/Zenmo/lux2/issues/2)) — issue #8 cannot be written until it exists. The inventory in §4 is the input, and the stable-codes request is the one substantive ask.
 3. **Bas or Kofi**: does the real `HolonBLOCK2` font file still exist on your machine?
 4. **Both**: agreement on the weekend's working method — Claude sessions merged their own work, on Auke's decision, with the gates in §5 as the safety net.
+
+## 8. Small ideas — noted, not started
+
+- **Icons instead of words on the button rows, with the word appearing on mouse-over** (idea, not started, Auke 27 Jul). Three places he named: the row of six sub-tabs in the right column, the three big tabs above it, and the four type buttons on the left. The point is room — short pictures fit where long words do not, and this morning's rename of two sub-tabs ("Netbelasting" → "Net", "Energie stromen" → "Stromen") was the cheap version of the same problem. Nothing is built; it needs a decision first, because an icon-only button has to keep its name for people who never hover: a spoken name for screen readers, and the word still reachable by keyboard, not by mouse alone.

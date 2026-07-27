@@ -89,8 +89,9 @@
          de kaart, maar de schaal van de GEKOZEN kaartlaag, en die hoort bij de knop die hem kiest. Dat
          is ook wat het flex-lab-patroon doet dat Auke aanwijst (screenshots-anylogic\firefox_cQWn5NsLAv.png):
          elke laag draagt zijn eigen stip in het lagen-paneel zelf. De LEGENDA van de kaart — de klassen
-         die het origineel onder de kaart zet — hangt nu boven-links over de kaart (MapLegend, gevoed
-         door MapView). -->
+         die het origineel onder de kaart zet — hing tot 27 juli boven-links OVER de kaart en is sindsdien
+         een eigen knop in de kopbalk, direct naast Lagen (components/HeaderLegend.svelte, gevoed via
+         lib/map/mapChrome.svelte.js). -->
     <div class="ovl-legend" data-testid="map-overlay-legend">
       <p class="ovl-legend__title">{t('map.overlay.legendTitle')}</p>
       <p class="ovl-legend__note">{t(activeDef.sourceNoteKey)}</p>
