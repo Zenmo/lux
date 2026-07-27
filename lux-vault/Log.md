@@ -2,6 +2,18 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-27 — The bedrijfsscherm stopped rekenen op eigen houtje, and stopped blinking (`51c6a50`)
+
+**Asked**: changing anything on the company screen started a full year recomputation and made the screen flicker. It should only compute when *Simuleer jaar voor KPI's* is pressed — and even then the outputs should just go grey to say they are out of date, not disappear.
+
+- **Measured before**, one move of the Warmte slider: a send 1,0 s later, an **11,2 s** recomputation, then **three more requests**, then the whole screen torn down to its grey placeholders for **125 ms** — at the very end of the wait, which is exactly the blink. Three settings in a row cost **three runs, nine extra requests and three teardowns**.
+- **Measured after**, three settings across three stacks (a slider, a choice list, a tick box) plus a queued driving-times week: **0 requests** while setting them, and one press of the button = **1 send + 1 read**, with **0 teardowns** at any moment (a watcher on the screen recorded every switch).
+- **What you now see while you are setting things up**: a band above the results saying *"Deze getallen zijn nog niet herrekend — N instelling(en) veranderd sinds de laatste berekening"*, with the run button and a **"Zet alles terug"** beside it; the word **gewijzigd** on every control you touched; the word **verouderd** on each results panel; and only then the greying. Words first and grey last, because grey alone may never be the message.
+- **Why it blinked at all**: the run's own answer travelled back up to the main screen and came down again as new input, which made this screen re-read everything it had just been handed — and every re-read began by throwing the screen away. It is now only emptied when you switch to a *different* connection.
+- **Checked**: svelte-check **183 files, 0 errors, 0 warnings**; build green **2,61 s**; commit gate **GREEN in 4 s on `51c6a50`**; 0 page errors through the whole click-through; the band and its words read correctly in Dutch and English.
+- **Not seen, only proved on paper**: the greying itself and the dark-theme colours. This browser pane never composites, so colour and opacity read back stale — an inline `opacity: 0.5` reads back as `1`. The band is built from the same tokens as the panels beside it.
+- **The main screen was deliberately not touched.** Its sliders still recompute on their own; card **A-47** still asks whether they get the same rule, and its second question (do the scenario buttons keep computing straight away?) is untouched by this.
+
 ## 2026-07-27 — 3D+ colours per building (`bfb6a34`, builder `5e5c7a7` in `lux-refactor`)
 
 **Headline**: 3D+ was the one view where a data layer did nothing — one flat teal for the whole neighbourhood. It now colours per building, and the colour is provably the same one the flat map gives that same building.

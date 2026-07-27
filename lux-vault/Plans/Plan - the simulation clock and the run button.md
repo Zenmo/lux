@@ -92,7 +92,7 @@ Dragging a slider marks the results as out of date and shows the grey banner wit
 
 - **What do the screens show while you are setting things up?** The numbers on screen belong to the previous run. Either they stay as they are with the banner saying they are out of date, or the sliders you touched are marked so you can see which numbers are stale. Doing nothing at all would leave the screen quietly lying.
 - **Do the scenario buttons behave the same way?** Picking *Toekomstplannen* or *Buurtbatterij* is one click that changes many sliders at once. It could still run immediately (it is a single deliberate choice) or wait for the button like everything else.
-- **The company screen and the energy-hub screen** also cause recomputes today. Same rule for them, or not?
+- **The company screen and the energy-hub screen** also cause recomputes today. Same rule for them, or not? — **the company screen is answered and built** (27 July): nothing on it recomputes by itself, its *Simuleer jaar voor KPI's* button applies every queued setting in one run, and while settings are waiting the results carry a band, the word *verouderd* and a dimming. The energy-hub screen is untouched.
 
 ### The tension with §3, and how it resolves
 
