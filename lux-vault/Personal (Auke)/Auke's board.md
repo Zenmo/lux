@@ -20,6 +20,12 @@ kanban-plugin: board
 	- **B** — leave it: six buttons plus an indented second row, as today. *(no work; the split stays, and it only makes sense if you know the AnyLogic story)*
 	- **C** — keep six and hide the rest again, like the original. *(~5 min; three working charts become unreachable — only sensible together with option C on A-41)*
 	**Answer nothing and nothing changes** — the two rows stay.
+- [ ] **A-43 · One helper script does nothing and explains nothing — throw it away?**
+	The question "are all those little helper scripts needed, and is it written down what they do?" now has an answer on paper: [[Reference - the scripts in this repo]]. Of the 25 scripts we wrote, 24 are used by something and each opens with a comment saying why it exists; **one** does neither — a 39-line rough scan that nothing runs, has no explanation at the top, and whose one published number turned out eight times too high and was corrected long ago.
+	**Do you want that one deleted?**
+	- **A** — delete it. *(2 min; nothing runs it, so nothing can break, and the answer to Erik becomes "25 out of 25")* **← recommended**
+	- **B** — keep it, and write a header on it saying it is a superseded rough estimate. *(10 min; the toolbox keeps a file nobody will run)*
+	**Answer nothing and nothing changes** — the file stays where it is and this card waits.
 
 ## Do
 

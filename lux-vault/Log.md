@@ -2,6 +2,16 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-27 — Every helper script counted and documented (no code touched)
+
+**Asked**: whether all the little scripts and `.bat` files are needed, and whether it is written down what each one does. Answer: [[Reference - the scripts in this repo]].
+
+- **Counted on `e73082d`**: **25 scripts of ours, 5.651 lines**, in exactly three places — `tools\` (22), the repo root (2), `.githooks\` (1). Sum verified by concatenating the files and counting lines, not by adding up estimates.
+- **Documentation**: **24 of 25** open with a header comment saying why they exist and who runs them; the note reproduces each one, condensed. The single exception is `tools\deadcode_scan.py`.
+- **Needed?** **20 are live** — invoked by GitHub's checks (`format_pipeline.py` → `reorder_members.py` + `order_check.py`; the four `tools\i18n\*.mjs`), by git itself (`.githooks\post-commit`), by the session ritual (`gate-commit.sh`, `gate-chain.sh`, `wait-for-ci.sh`), or by Auke (`start-lux`, `sweep.sh`, `gitstate.ps1` + `git-state.cmd`, `push-nudge.ps1`, `corner-audit.mjs`, `list_targets.py`). **4 are measuring instruments** on nobody's path, kept so a published number is re-derivable. **1 is a leftover**: `deadcode_scan.py` — nothing runs it, no header, and its published number (31 unused private members) was corrected to 4 long ago. → card **A-43**.
+- **The `.bat` impression, measured**: exactly **one** `.bat` is ours (`start-lux.bat`) plus one 5-line `.cmd`. `backend\gradlew.bat` is Gradle's own wrapper; the other **64** `.cmd` files on disk are npm shims under `backend\build\js\node_modules\`, a gitignored build output folder that is not in the repository at all.
+- **`tools\board.sh` pinned down by commit**: no commit on `origin/main` ever touched it (it was written on `ui-remake`), it is deleted in this working copy, and `origin/ui-remake` — the branch of [#65](https://github.com/Zenmo/lux2/pull/65) — still carries it, adding it relative to the merge base. So #65 merging as it stands *would* put the timer script on `main`.
+
 ## 2026-07-27 — Interface round 2 + 3 from Auke's chat asks (`877aec1`, `11ecda9`) — and one real bug found on the way
 
 **Headline**: the top bar is 30 % shorter and white, the words on it became icons with the word on mouse-over, the two logos now drop out one by one instead of letting the bar wrap, the left column is one card, the ⓘ is readable — and every ⓘ in the left column **opened with an error before today**, which nobody had noticed.
