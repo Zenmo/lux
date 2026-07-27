@@ -1,19 +1,23 @@
 We loosely follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#specification). This is a template:
 
-> <type>(<scope>[/subscope]): <description>
-> 
-> [<description>]
-> 
-> [<issue>]
+```
+<type>(<scope>[/subscope]): <description>
+
+[<description>]
+
+[<issue>]
+```
 
 Example:
 
-> feature(loader): load weather from excel
-> 
-> Ambient temperature used to be loaded from an H2 SQL script.  
-> This is now loaded from an excel file.
-> 
-> Closes #4
+```
+feature(loader): load weather from excel
+
+Ambient temperature used to be loaded from an H2 SQL script.
+This is now loaded from an excel file.
+
+Closes #4
+```
 
 The title has a soft limit at 50 characters.
 
