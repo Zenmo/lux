@@ -1,0 +1,127 @@
+{
+  "what": "Rows of the UI-string table that no file under frontend/src reads AS A LITERAL. Measured, not guessed: tools/i18n/check-key-parity.mjs. The A-16 sweep of 27 Jul 2026 removed the `map.overlay.toggle` regression (the header button now reads the row) and added one group of 32 rows that ARE read, but through a computed key the checker cannot see.",
+  "policy": "This list freezes the debt. A NEW orphan outside a group turns CI red; that is the point. Fixing one (wiring it up, or deleting the row) means deleting its line here in the same commit. A key may only be listed INSIDE a group, so every frozen orphan carries a stated reason.",
+  "cost": "35 truly dead rows plus 32 that are alive but invisible to the checker; the 35 are text Auke reviews and translates for a screen that never shows it.",
+  "checkedBy": "tools/i18n/check-key-parity.mjs (own workflow, .github/workflows/ui-strings.yml)",
+  "groups": [
+    {
+      "reason": "Inherited — already dead on 53a4278, the commit this unit forked from. Not this unit's code to touch, and the 25 Jul measurement of 12 is unchanged.",
+      "keys": [
+        "map.building.viewingConnection",
+        "map.building.unknownAddress",
+        "map.selection.clear",
+        "results.scope.buildingPrefix",
+        "filter.status.nbhOne",
+        "filter.status.nbhMany",
+        "filter.status.nbhNone",
+        "results.scope.selectionPrefix",
+        "company.simulateYear",
+        "ehub.nfato.pickReceivingReset",
+        "ehub.flows.header",
+        "ehub.flows.profile"
+      ]
+    },
+    {
+      "reason": "The screen that showed them was removed in the taste round of 26 July. The two grey sub-title lines under the results title went (comment at frontend/src/lib/components/ResultsPanel.svelte:541) and the Balanssluiting tile went with them (comment around line 571, quoting Auke: 'moet er helemaal niet zijn'). The rows are kept rather than deleted because the wording is reviewed text a future tile should not have to reinvent.",
+      "keys": [
+        "results.header.viewing",
+        "results.scope.area",
+        "results.scope.genericConnection",
+        "results.scope.gridNodePrefix",
+        "results.kpi.balanceClosure",
+        "results.kpi.balanceClosureContext",
+        "company.resultsHeading",
+        "ehub.panel.close"
+      ]
+    },
+    {
+      "reason": "Superseded — each is the old 'the backend does not serve this field' reason, replaced by a .note2 row that states what the field now does. frontend/src/lib/overlays.ts and the filter registry already point at the .note2 keys (e.g. overlays.ts:108 sourceNoteKey: 'map.overlay.parkingType.note2'); the old rows survive only because deleting them is a frontend change.",
+      "keys": [
+        "map.overlay.energyLabel.note",
+        "map.overlay.parkingType.note",
+        "map.overlay.custom.note",
+        "filter.option.detailed.note",
+        "filter.option.nonDetailed.note",
+        "filter.option.hasTransport.note",
+        "filter.option.hasEv.note",
+        "filter.option.neighbourhood.note"
+      ]
+    },
+    {
+      "reason": "Added ahead of their use by the F1/F2 units of 26 July: the rows exist, the code that would render them does not name them (the legends are built without these keys, and frontend/src/lib/results.ts:247 computes availableCount while the counter text is never drawn). Either wire them up or drop the rows — a decision for the unit that owns those screens.",
+      "keys": [
+        "results.mode.availableCount",
+        "map.overlay.energyLabel.legend",
+        "map.overlay.parkingType.legend",
+        "map.overlay.parkingType.own",
+        "map.overlay.parkingType.public",
+        "map.overlay.parkingType.unknown",
+        "map.overlay.custom.legend"
+      ]
+    },
+    {
+      "reason": "READ THROUGH A COMPUTED KEY, not a literal, so the checker cannot see them (it matches quoted strings). The 24 month rows are built by `monthsShort()` / `monthsFull()` in frontend/src/lib/charts.ts and `heatMonths()` in frontend/src/lib/netloadHeatmap.ts as `common.month.short.${i+1}` / `common.month.full.${i+1}`; the eight sankey node names by `sankeyName()` in charts.ts as `chart.sankey.${id}`. All 32 are live on screen — a language switch changes them — and none of them is dead. Added by the A-16 sweep, 27 Jul 2026.",
+      "keys": [
+        "common.month.short.1",
+        "common.month.short.2",
+        "common.month.short.3",
+        "common.month.short.4",
+        "common.month.short.5",
+        "common.month.short.6",
+        "common.month.short.7",
+        "common.month.short.8",
+        "common.month.short.9",
+        "common.month.short.10",
+        "common.month.short.11",
+        "common.month.short.12",
+        "common.month.full.1",
+        "common.month.full.2",
+        "common.month.full.3",
+        "common.month.full.4",
+        "common.month.full.5",
+        "common.month.full.6",
+        "common.month.full.7",
+        "common.month.full.8",
+        "common.month.full.9",
+        "common.month.full.10",
+        "common.month.full.11",
+        "common.month.full.12",
+        "chart.sankey.consumption",
+        "chart.sankey.importElectricity",
+        "chart.sankey.importGas",
+        "chart.sankey.importFuel",
+        "chart.sankey.importHeatNet",
+        "chart.sankey.importHydrogen",
+        "chart.sankey.exportElectricity",
+        "chart.sankey.exportHydrogen"
+      ]
+    },
+    {
+      "reason": "Died on main during the night of 26-27 Jul, before this sweep. `ehub.panel.open` named the duplicate Energiehub button in the app header, removed in commit 7d44ff6 (the fourth type button in the left rail is the one way in now). `ehub.dashboard.saveLoad.note` said saving and loading scenarios was not ported; commit 334e228 built the on-device slots, so the sentence is no longer true and the panel says what it really does instead. Both rows are kept rather than deleted because the wording is reviewed text.",
+      "keys": [
+        "ehub.panel.open",
+        "ehub.dashboard.saveLoad.note"
+      ]
+    },
+    {
+      "reason": "READ THROUGH A COMPUTED KEY: `modeName(id)` in frontend/src/lib/i18n/labels.ts turns a raw state id ('jaar', 'zomer', 'hoogste', …) into `mode.${id}`, so the checker's literal scan cannot see them. They are live: the chart download name and its aria-label used to leak the Dutch id in the English interface, and these rows are what fixed that. Added by the A-16 sweep, 27 Jul 2026.",
+      "keys": [
+        "mode.jaar",
+        "mode.maand",
+        "mode.zomer",
+        "mode.winter",
+        "mode.seizoen",
+        "mode.dagnacht",
+        "mode.week",
+        "mode.weekweekend",
+        "mode.zomerwinter",
+        "mode.hoogste",
+        "mode.laagste",
+        "mode.nacht",
+        "mode.dag",
+        "mode.weekdagen",
+        "mode.weekend"
+      ]
+    }
+  ]
+}
