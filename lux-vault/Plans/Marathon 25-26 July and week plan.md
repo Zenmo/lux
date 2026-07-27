@@ -3,7 +3,7 @@
 *Status: **v4 — GO, Saturday 25 July 11:30.** All three review rounds complete: round 1 (Auke, all eleven answers), round 2 (4 auditors, 52 findings folded), round 3 (Opus executor — pre-executed Phase 0, nine fixes folded below). GO declared on Auke's board note: "IT IS WEEKEND… NO WAITING ON ANYONE UNTIL WE PRESENT THE RESULTS ON MONDAY." Project clock per Auke: today Sat 25 Jul = day 1, Sun 26 Jul = day 2. Strategy: [[Strategy - LUX v2]]*
 
 <!-- AUTOBEAT:BEGIN — machine-written by tools/board.sh; edit anything outside these markers, never inside -->
-*⏱️ Live (auto, Mon 27 Jul 10:08): **45 PRs merged** since GO · open #39 · last work landed `4dc00ed` (2 min ago) — the follow-along screen is [[LIVE - marathon progress board]].*
+*⏱️ Live (auto, Mon 27 Jul 10:24): **45 PRs merged** since GO · open #39 · last work landed `3e2c538` (0 min ago) — the follow-along screen is [[LIVE - marathon progress board]].*
 <!-- AUTOBEAT:END -->
 
 ## Two assumed readings (confirmed — Auke ticked both, 25 Jul)

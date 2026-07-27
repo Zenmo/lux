@@ -8,7 +8,7 @@ cssclasses:
 *Follow-along screen for the [[Marathon 25-26 July and week plan|marathon]], in plain language. The machine heartbeat directly below is auto-written by `tools/board.sh` — counts straight from git and GitHub, no judgement; the prose rows are still written by sessions when they land work. Everything here is measured — no "should work".*
 
 <!-- AUTOBEAT:BEGIN — machine-written by tools/board.sh; edit anything outside these markers, never inside -->
-> ⏱️ **Machine heartbeat — Mon 27 Jul 10:08** · GO 11:30 → **46 h 38** in · **45 PRs merged** since GO · open: #39 · last work landed `4dc00ed`, **2 min** ago · **155 work landings** on `main` since GO · worktrees: trackf/loader-split-for-ate 42 h 27 · e3b/overlays-legend 19 h 24 · detached 19 h 24 · sun/shadows-c 7 h 34 · checkout: 0 non-board files modified/untracked
+> ⏱️ **Machine heartbeat — Mon 27 Jul 10:24** · GO 11:30 → **46 h 54** in · **45 PRs merged** since GO · open: #39 · last work landed `3e2c538`, **0 min** ago · **156 work landings** on `main` since GO · worktrees: trackf/loader-split-for-ate 42 h 43 · e3b/overlays-legend 19 h 39 · detached 19 h 39 · sun/shadows-c 7 h 49 · checkout: 0 non-board files modified/untracked
 <!-- AUTOBEAT:END -->
 
 ## The overnight run — what happened while you slept (Mon 27 July, 01:07)
