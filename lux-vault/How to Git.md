@@ -105,6 +105,20 @@ Two moves, both cheap, and they solve different halves of it:
 
 Honest about the limits: a hook is a guard rail, not a lock. `git push --no-verify` walks straight past it, and it only protects a clone that uses this hooks folder. The actual lock is GitHub's branch protection, and that needs either a paid plan or a public repository. Until then the rule rests on the two moves above plus attention.
 
+## What is loose right now — surveyed 27 July
+
+A branch named `ui-remake-part2` sitting on top of `ui-remake` is the right shape, and it already exists under another name: **`auke` is exactly that branch** — everything `ui-remake` has plus the commits made since, and nothing else. It has never been pushed, so this is a rename rather than a new branch: `git branch -m auke ui-remake-part2`. One second, no content moves, the working tree is untouched. Building a fresh branch and moving commits across reaches the identical result with more steps and more ways to slip. (The name will mislabel the branch if it also carries non-UI work, which is a matter of taste, not of safety.)
+
+**Nothing from the last few hours is sitting outside it.** Everything worked on today is already in. Three branches do hold work that is not:
+
+| Branch                        | Not yet in the working branch                                  | Age  | Do what                                                     |
+| ----------------------------- | -------------------------------------------------------------- | ---- | ------------------------------------------------------------ |
+| `sun/shadows-c`               | 2 commits — real cast shadows in 3D, plus two measured bug fixes | 15 h | merge in                                                     |
+| `e3b/overlays-legend`         | 1 commit — 52 colour literals down to one guard, legend and map on the same 46 tokens | 27 h | merge in                                                     |
+| `trackf/loader-split-for-ate` | 8 commits — the loader split                                    | 2 d  | **leave alone**; that is pull request #39, waiting for Ate  |
+
+**Two loose ends a rename does not touch, and does not endanger.** Six files in the main checkout are changed but not committed — five vault notes and a new Obsidian graph setting. A rename does not move the working tree, so they simply stay where they are. Separately, `tools\board.sh` shows as deleted-but-uncommitted inside three worktrees; harmless, and the deletion is already committed on the working branch, so merging those branches in will not bring the timer script back.
+
 ## Etiquette for the next pull request
 
 Continuing on the working branch and opening a pull request works — with one trap that is worth a sentence, because it is the sort of thing that annoys a reviewer.
