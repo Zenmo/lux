@@ -96,12 +96,12 @@ Seven checks on this machine, all read-only:
 
 **So nothing automatic pushes any more.** What is left is a person or a session typing `git push` while standing on the local `main`, which is some five hundred commits ahead of GitHub's. GitHub cannot block that on this plan.
 
-### Unloading the gun
+### The gun is unloaded — done 27 July
 
-Two moves, both cheap, and they solve different halves of it:
+Two moves, solving different halves of it. Both are in place:
 
-1. **Point the local `main` back at GitHub's** — `git branch -f main origin/main`. Checked: every commit currently on the local `main` is also on the working branch, so nothing is lost. After it, standing on `main` and pushing sends nothing, because there is nothing to send. This removes the big accident: five hundred commits landing at once, which is what Erik reset four times.
-2. **A `pre-push` hook that refuses `main`** — ten lines in `.githooks\pre-push`. `core.hooksPath` already points at that folder, so it works the moment the file exists, with no setting to remember. This removes the small accident: someone commits *new* work on `main` and pushes that.
+1. **The local `main` points back at GitHub's.** It held 503 commits GitHub's did not; it now sits on the same commit, ahead 0 and behind 0. Nothing was lost — the old tip is on the working branch, checked before the move. Standing on `main` and pushing now sends nothing, because there is nothing to send. That was the big accident: five hundred commits landing at once, which is what Erik reset four times.
+2. **A `pre-push` hook refuses `main`** — `.githooks\pre-push`. `core.hooksPath` already pointed at that folder, so it needs no setting to remember. Measured: a push aimed at `main` is refused with exit 1 and an explanation; a push of the working branch goes through untouched. That is the small accident covered: someone commits *new* work on `main` and pushes it.
 
 Honest about the limits: a hook is a guard rail, not a lock. `git push --no-verify` walks straight past it, and it only protects a clone that uses this hooks folder. The actual lock is GitHub's branch protection, and that needs either a paid plan or a public repository. Until then the rule rests on the two moves above plus attention.
 
@@ -111,11 +111,15 @@ A branch named `ui-remake-part2` sitting on top of `ui-remake` is the right shap
 
 **Nothing from the last few hours is sitting outside it.** Everything worked on today is already in. Three branches do hold work that is not:
 
-| Branch                        | Not yet in the working branch                                  | Age  | Do what                                                     |
+| Branch                        | Not yet in the working branch                                  | Age  | What happened                                               |
 | ----------------------------- | -------------------------------------------------------------- | ---- | ------------------------------------------------------------ |
-| `sun/shadows-c`               | 2 commits — real cast shadows in 3D, plus two measured bug fixes | 15 h | merge in                                                     |
-| `e3b/overlays-legend`         | 1 commit — 52 colour literals down to one guard, legend and map on the same 46 tokens | 27 h | merge in                                                     |
-| `trackf/loader-split-for-ate` | 8 commits — the loader split                                    | 2 d  | **leave alone**; that is pull request #39, waiting for Ate  |
+| `sun/shadows-c`               | 2 commits — real cast shadows in 3D, plus two measured bug fixes | 15 h | **merged in**, see below                                     |
+| `e3b/overlays-legend`         | 1 commit — colour literals replaced by tokens                    | 27 h | **left alone — superseded**, see below                       |
+| `trackf/loader-split-for-ate` | 8 commits — the loader split                                    | 2 d  | left alone; that is pull request #39, waiting for Ate       |
+
+**The shadows merged, with two files to reconcile by hand.** The clock was rebuilt into the top bar while the shadow work was being written, so both sides had changed the same two files. Both sides were kept: `sunLight.js` keeps the sun-off switch *and* the shadow value; `SunClock.svelte` keeps the map/bar split *and* the shadow read-out. One thing had to be added to make that true rather than merely conflict-free: the bar draws the clock but never sees the map's props, so the shadow now travels through the shared map state next to the phase — without it the read-out would have said 0.00 for ever while the shadows themselves worked. Frontend build green afterwards: 796 modules, 2.5 s.
+
+**The colour-token branch was not merged, because the same job was already done better on this branch.** Both set out to stop the legend and the map drifting apart; they arrived at different mechanisms. That branch threads token names through the bucket builder and gets `overlays.ts` down to 5 colour literals. This branch had already introduced a lookup table, `lib/map/overlayPalette.ts`, that both the map and the legend read — and `overlays.ts` is down to **zero** colours, `App.svelte` likewise (its one remaining hex sits inside a comment). Merging would mean re-introducing the losing design and rebuilding the file around it. The branch is left standing; nothing is lost, and if something in it turns out to be missing here it can be taken out one piece at a time.
 
 **Two loose ends a rename does not touch, and does not endanger.** Six files in the main checkout are changed but not committed — five vault notes and a new Obsidian graph setting. A rename does not move the working tree, so they simply stay where they are. Separately, `tools\board.sh` shows as deleted-but-uncommitted inside three worktrees; harmless, and the deletion is already committed on the working branch, so merging those branches in will not bring the timer script back.
 
