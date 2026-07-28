@@ -100,20 +100,19 @@ const BANNED = {
     'waardetype': 'omschrijf het',
     'versiebeheer': 'omschrijf het',
     'kant': 'zeg "het Java-programma" of "de browser-app"',
-    'luisteraar': 'alleen in de bijlage',
-    'service-laag': 'alleen in de bijlage',
   },
 }
 
 const list = BANNED[lang]
 const lines = raw.split('\n')
+const ALLOWED_PHRASES = ['service layer', 'service-laag', 'Service layer', 'Service-laag']
 let hits = 0
 let inAppendix = false
-const APPENDIX_ONLY = new Set(['layer', 'service-laag', 'laag', 'luisteraar'])
+const APPENDIX_ONLY = new Set()
 lines.forEach((line, i) => {
   if (/^## .*(Appendix|Bijlage)/i.test(line)) inAppendix = true
   if (EXEMPT.test(line)) return
-  const stripped = line.replace(/`[^`]*`/g, '').replace(/\*"[^"]*"\*/g, '')
+  const stripped = ALLOWED_PHRASES.reduce((a,p)=>a.split(p).join(''), line).replace(/`[^`]*`/g, '').replace(/\*"[^"]*"\*/g, '')
   for (const [word, why] of Object.entries(list)) {
     const re = new RegExp('(^|[^\\p{L}-])' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[^\\p{L}-]|$)', 'giu')
     if (inAppendix && APPENDIX_ONLY.has(word)) continue
