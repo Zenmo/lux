@@ -18,7 +18,7 @@
   // Deze component is de enige die de drie aan elkaar knoopt — zie het blok "DE ZON" onderaan het
   // script. Geen bibliotheek toegevoegd: alles bij elkaar ~200 regels rekenwerk.
   import SunClock from '../map/SunClock.svelte'
-  import { sunClock, pause as sunPause } from '../map/sunClock.svelte.js'
+  import { sunClock, pause as sunPause, SUN_DEFAULT_HOUR } from '../map/sunClock.svelte.js'
   import { sunAtHour } from '../map/solar.js'
   import { sunLook } from '../map/sunLight.js'
   // Z3: de LEGENDA hangt BOVENAAN de kaart en klapt uit — het flex-lab-patroon, niet de doos onder de
@@ -911,7 +911,16 @@
     for (const p of pts) { lon += p.lon; lat += p.lat }
     return { lon: lon / pts.length, lat: lat / pts.length }
   })
-  const sunNow = $derived.by(() => sunAtHour(sunClock.hour, sunSite.lat, sunSite.lon))
+  // DE KLOK LOOPT NU OOK ZONDER ZON (28 juli): sinds de live-grafiek dezelfde klok afspeelt, mag de
+  // afspeelknop lopen terwijl de zonverlichting UIT staat. De kaart mag daar niets voor betalen, dus
+  // dit derived LEEST `sunClock.hour` niet zolang de schakelaar uit staat: geen afhankelijkheid van de
+  // 10 Hz-cursor, dus het zon-effect hieronder (regel ~1113) draait niet mee, er wordt geen stand
+  // berekend, geen licht geschreven en geen frame gevraagd. Uit = de stand van het openingsmoment, wat
+  // niets uitmaakt: sunLight.js geeft met de schakelaar uit sowieso zijn NEUTRALE rij terug.
+  const sunNow = $derived.by(() =>
+    sunClock.enabled
+      ? sunAtHour(sunClock.hour, sunSite.lat, sunSite.lon)
+      : sunAtHour(SUN_DEFAULT_HOUR, sunSite.lat, sunSite.lon))
   const sunLookNow = $derived.by(() => sunLook(sunNow.elevation, { neutral: overlayActive() }))
   // De extrusie is alleen het ZICHTBARE oppervlak in 3D, en in 3D+ alleen als de daken niet gemount
   // konden worden (dan is 3D+ een terugval op de extrusie — zie setViewDim).
