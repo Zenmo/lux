@@ -50,7 +50,7 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
  * 4 (woonwijk) scenario rows served — the six `scenario1..6` slots the remake added are empty in the source
  * class and were never carried over (backend InfoTexts.java, "Not carried over"). Those 9 + 6 are the rows
  * below. THE ENGINE STILL WINS: InfoPopover only falls back to this register when the text it was handed is
- * the "nog niet gebouwd" placeholder.
+ * the table's own last-resort sentence (`controls.info.scenario` / `controls.info.slider`).
  *
  * NOT LISTED, on purpose: the scenario "Custom" — its ⓘ is written in the same round by the unit that moves
  * the "Een handmatige schuif zet het scenario op Custom" sentence into it.

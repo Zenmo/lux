@@ -19,7 +19,7 @@
   // Two kinds of caller land here and they hand in two different things:
   //   ResultsPanel  → a ROW NAME from the string table (`info.<chart>.what`), to be looked up with `t()`.
   //   ControlPanel  → text it already resolved: the engine's own help text for that slider (GET /catalog →
-  //                   `infoTexts`), or — when the engine serves none — the "nog niet gebouwd" placeholder.
+  //                   `infoTexts`), or — when the engine serves none — the table's own last-resort sentence.
   // `say()` therefore looks a string up only when it IS a row name and prints it as it stands otherwise.
   // This is also a repair: since the texts moved into the table (A-16), `t()` was called on BOTH kinds, and
   // `t()` dereferences `LABELS[key]` unguarded — so opening a slider or scenario ⓘ threw. (Auke, 27 juli)
