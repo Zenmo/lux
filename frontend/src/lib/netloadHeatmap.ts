@@ -87,6 +87,15 @@ export const heatMonthsShort = (): string[] =>
   Array.from({ length: 12 }, (_, i) => t(`common.month.short.${i + 1}` as LabelKey).toLowerCase())
 
 /**
+ * De zeven rijen van de WEEKPLAAT, maandag boven. Dezelfde afkortingen die `weekOption` in `charts.ts` onder
+ * zijn x-as zet (ma…zo), uit dezelfde tabelrijen als de rijtijden-configurator (`company.day.*`).
+ */
+export const heatWeekDays = (): string[] => [
+  t('company.day.mon'), t('company.day.tue'), t('company.day.wed'), t('company.day.thu'),
+  t('company.day.fri'), t('company.day.sat'), t('company.day.sun'),
+]
+
+/**
  * De dagentabel van `f_makeHeatmapTrafo` (r.606), verbatim: geen schrikkeljaartak, februari dus altijd 28.
  * Som x 24 h / 0,25 h = 35.040 = exact de lengte van `yearBalance_kW` (gemeten), dus er blijft niets liggen.
  */
@@ -94,7 +103,11 @@ const DAYS_IN_MONTH: readonly number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31
 
 /** Eén vakje van het raster. */
 export interface HeatCell {
-  /** 0 = januari … 11 = december */
+  /**
+   * De RIJ van het vakje. In de jaarplaat (`monthHourPeakGrid`) is dat de maand, 0 = januari … 11 = december;
+   * in de weekplaat (`weekHourPeakGrid`) is het de dag, 0 = maandag … 6 = zondag. Welke van de twee het is
+   * zegt de rijenlijst die de optiebouwer meekrijgt (`rowLabels`), zodat één rasterstructuur beide draagt.
+   */
   readonly month: number
   /** 0 … 23 */
   readonly hour: number
@@ -105,11 +118,11 @@ export interface HeatCell {
 }
 
 export interface HeatGrid {
-  /** 12 rijen (maand) x 24 kolommen (uur). */
+  /** Rijen x 24 kolommen (uur): 12 rijen in de jaarplaat (maand), 7 in de weekplaat (dag). */
   readonly cells: readonly (readonly HeatCell[])[]
   /** Hoeveel punten van de reeks daadwerkelijk gebruikt zijn. */
   readonly samplesUsed: number
-  /** Hoeveel de faithful maandindeling er verwachtte (365 x 24 / resolutie). */
+  /** Hoeveel de indeling er verwachtte: 35.040 in de jaarplaat (365 x 24 / resolutie), 672 in de weekplaat. */
   readonly samplesExpected: number
   /** Sterkste teruglevering (meest negatief) en sterkste afname, met hun vakje — voor de leesregel. */
   readonly peakFeedin: HeatCell | null
@@ -172,6 +185,73 @@ export function monthHourPeakGrid(
     peakFeedin,
     peakDelivery,
   }
+}
+
+/**
+ * DE WEEKPLAAT — 7 dagen x 24 uur, uit een weekslice van 672 kwartieren.
+ *
+ * Waarom deze naast de jaarplaat bestaat: de jaarplaat vraagt een chronologische reeks over het hele jaar, en
+ * die heeft de engine alleen voor het HELE GEBIED (`/results.yearBalance_kW`, 35.040 punten). Per aansluiting
+ * levert `/scope` twee weekslices — `summerWeek` en `winterWeek`, elk `{production_kW, consumption_kW}` van
+ * 672 punten — en die zijn wél chronologisch: 7 dagen x 24 uur x 4 kwartieren, maandag eerst
+ * (`RapidRunSerializer.java` r.572-579; `weekOption` in charts.ts zet er ma…zo onder). Uit 672 punten in
+ * tijdsvolgorde is een dag-uur-vak exact af te lezen — dat is geen schatting maar dezelfde meting, anders
+ * ingedeeld.
+ *
+ * NETTO = VERBRUIK - PRODUCTIE, de tekenafspraak van de rest van deze plaat en van `weekOption`:
+ * >= 0 is afname van het net, < 0 is teruglevering aan het net.
+ *
+ * Per vakje blijft, net als in `monthHourPeakGrid` (r.619-622 van de bron), de kwartierwaarde met de GROOTSTE
+ * absolute waarde staan, teken inbegrepen — een gemiddelde zou de piek wegpoetsen die deze plaat laat zien.
+ */
+export function weekHourPeakGrid(
+  consumption_kW: readonly number[] | null | undefined,
+  production_kW: readonly number[] | null | undefined,
+  timeStep_h: number,
+): HeatGrid {
+  const cons = consumption_kW ?? []
+  const prod = production_kW ?? []
+  const res = timeStep_h > 0 ? timeStep_h : 0.25
+  const perHour = Math.max(1, Math.round(1 / res))   // 4 kwartieren per uur
+  const perDay = perHour * 24                        // 96 kwartieren per dag
+  const samplesExpected = perDay * 7                 // 672 — de lengte die de engine levert
+
+  const value = Array.from({ length: 7 }, () => new Array<number>(24).fill(0))
+  const samples = Array.from({ length: 7 }, () => new Array<number>(24).fill(0))
+
+  let samplesUsed = 0
+  for (let i = 0; i < samplesExpected; i++) {
+    const c = cons[i]
+    const p = prod[i]
+    const cOk = c != null && Number.isFinite(c)
+    const pOk = p != null && Number.isFinite(p)
+    // Array-guard zoals in de jaarplaat: een deelreeks vult minder vakjes in plaats van nullen te verzinnen.
+    if (!cOk && !pOk) continue
+    const v = (cOk ? (c as number) : 0) - (pOk ? (p as number) : 0)
+    const day = Math.floor(i / perDay)
+    const hour = Math.floor((i % perDay) / perHour)
+    if (day < 0 || day > 6 || hour < 0 || hour > 23) continue
+    if (samples[day][hour] === 0 || Math.abs(v) > Math.abs(value[day][hour])) value[day][hour] = v
+    samples[day][hour]++
+    samplesUsed++
+  }
+
+  const cells: HeatCell[][] = []
+  let peakFeedin: HeatCell | null = null
+  let peakDelivery: HeatCell | null = null
+  for (let d = 0; d < 7; d++) {
+    const row: HeatCell[] = []
+    for (let h = 0; h < 24; h++) {
+      const cell: HeatCell = { month: d, hour: h, value_kW: value[d][h], samples: samples[d][h] }
+      row.push(cell)
+      if (cell.samples === 0) continue
+      if (cell.value_kW < 0 && (peakFeedin == null || cell.value_kW < peakFeedin.value_kW)) peakFeedin = cell
+      if (cell.value_kW >= 0 && (peakDelivery == null || cell.value_kW > peakDelivery.value_kW)) peakDelivery = cell
+    }
+    cells.push(row)
+  }
+
+  return { cells, samplesUsed, samplesExpected, peakFeedin, peakDelivery }
 }
 
 /** Wat de gekozen pil als 100 % neemt, plus of dat een gemeten of een geschat getal is. */
@@ -430,14 +510,24 @@ export interface HeatOptionArgs {
   readonly cellText: HeatCellText
   /** Breedte van het paneel in px; bepaalt of er nog tekst in een vakje past. */
   readonly widthPx: number
+  /**
+   * De namen van de rijen, van boven naar beneden. Weggelaten = de twaalf maanden van de jaarplaat, dus elke
+   * bestaande aanroep blijft ongewijzigd werken; de weekplaat geeft hier haar zeven dagnamen mee.
+   */
+  readonly rowLabels?: readonly string[]
+  /** Ruimte links voor die namen, in px. Weggelaten = de 78 px die de maandnamen nodig hebben. */
+  readonly gridLeft?: number
 }
 
 /** Ruimte links voor de maandnamen; ook de component rekent hiermee, vandaar één constante. */
 const GRID_LEFT = 78
 
+/** Ruimte links voor de zeven dagafkortingen (ma…zo) van de weekplaat — die zijn een stuk korter. */
+export const HEAT_WEEK_GRID_LEFT = 34
+
 /** Hoe breed één vakje wordt bij deze paneelbreedte. */
-export function heatCellWidth(widthPx: number): number {
-  return Math.max(0, (widthPx - GRID_LEFT - 12) / 24)
+export function heatCellWidth(widthPx: number, gridLeft: number = GRID_LEFT): number {
+  return Math.max(0, (widthPx - gridLeft - 12) / 24)
 }
 
 /**
@@ -445,8 +535,10 @@ export function heatCellWidth(widthPx: number): number {
  * schakelaartje in de component nooit een dode knop is: past het niet, dan zégt de component dat.
  * Een teken is één letter (>= 13 px), een waarde als "-20,3 MW" heeft er ruim veertig nodig.
  */
-export function heatCellTextFits(widthPx: number, cellText: HeatCellText): boolean {
-  const w = heatCellWidth(widthPx)
+export function heatCellTextFits(
+  widthPx: number, cellText: HeatCellText, gridLeft: number = GRID_LEFT,
+): boolean {
+  const w = heatCellWidth(widthPx, gridLeft)
   return cellText === 'value' ? w >= 40 : w >= 13
 }
 
@@ -484,15 +576,16 @@ function rampStops(ref_kW: number, n = 41): string[] {
  */
 export function netloadHeatmapOption(args: HeatOptionArgs) {
   const { grid, ref, cellText, widthPx } = args
+  const rowLabels = args.rowLabels ?? heatMonths()
   const fs = chartFont()
   const text = cssVar('--lux-text') || '#1d1d1b'
   const faint = cssVar('--lux-text-faint') || '#6a6862'
   const border = cssVar('--lux-border') || '#cfe1e0'
 
-  // Past er nog tekst in? Rasterbreedte = paneel min de maandkolom en een marge, gedeeld door 24.
-  const left = GRID_LEFT
-  const cellW = heatCellWidth(widthPx)
-  const showText = heatCellTextFits(widthPx, cellText)
+  // Past er nog tekst in? Rasterbreedte = paneel min de rijnamenkolom en een marge, gedeeld door 24.
+  const left = args.gridLeft ?? GRID_LEFT
+  const cellW = heatCellWidth(widthPx, left)
+  const showText = heatCellTextFits(widthPx, cellText, left)
 
   const data = [] as Array<Record<string, unknown>>
   for (const row of grid.cells) {
@@ -529,7 +622,7 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
         const woord = t(v < 0 ? 'common.feedin' : 'common.offtake')
         const hh = `${String(h).padStart(2, '0')}:00 – ${String((h + 1) % 24).padStart(2, '0')}:00`
         const lines = [
-          `<b>${heatMonths()[m]}</b>, ${hh}`,
+          `<b>${rowLabels[m] ?? ''}</b>, ${hh}`,
           tf('heat.tooltipValue', { word: woord, kW: Math.round(Math.abs(v)).toLocaleString('nl-NL') }),
         ]
         if (pct != null) {
@@ -559,8 +652,8 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
     },
     yAxis: {
       type: 'category',
-      // Januari boven, december onder — de leesrichting van het origineel.
-      data: heatMonths(),
+      // Januari boven, december onder — de leesrichting van het origineel; in de weekplaat maandag boven.
+      data: rowLabels,
       inverse: true,
       axisLine: { lineStyle: { color: border } },
       axisTick: { show: false },
@@ -585,4 +678,12 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
       emphasis: { itemStyle: { borderColor: cssVar('--lux-text') || '#1d1d1b', borderWidth: 1.5 } },
     }],
   }
+}
+
+/**
+ * Dezelfde optiebouwer, met de weekplaat haar eigen rijen: ma…zo boven elkaar en een smallere naamkolom.
+ * Eén implementatie voor beide platen, zodat kleur, tooltip, tekst-in-vakje en visualMap nooit uiteenlopen.
+ */
+export function weekHeatmapOption(args: Omit<HeatOptionArgs, 'rowLabels' | 'gridLeft'>) {
+  return netloadHeatmapOption({ ...args, rowLabels: heatWeekDays(), gridLeft: HEAT_WEEK_GRID_LEFT })
 }

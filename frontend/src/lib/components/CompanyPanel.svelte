@@ -45,18 +45,22 @@
   import Skeleton from './Skeleton.svelte'
   import Slider from './Slider.svelte'
   import Checkbox from './Checkbox.svelte'
-  import NotBuiltYet from './NotBuiltYet.svelte'
   import CompanyResultTabs from './CompanyResultTabs.svelte'
   import SegmentedControl from './SegmentedControl.svelte'
   import CapexConfigModal from './CapexConfigModal.svelte'
+  import WeekHeatmap from './WeekHeatmap.svelte'
   import { defaultIncludedAssets, filterCapexOpex, servedAssetKeys } from '../capexAssets'
   import { getCompany, postCompany, getScope } from '../api.js'
   import { t, tf, modeName, type LabelKey } from '../i18n/labels'
+  import { langState } from '../i18n/lang.svelte'
+  import { HEAT_SCALES, type HeatScaleId } from '../netloadHeatmap.js'
   import { rovingTabs } from '../tablist.js'
   import { weekOption, sankeyOption, netLoadOption, connectionCostsOption, totalCostsOption,
     energyCostsOption, energyCostsTotals, capexOpexKpis, ecName, assetName,
-    type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData, type CostsData } from '../charts.js'
-  import { fmtMWh, fmt1, fmtEur } from '../format.js'
+    co2MonthlyOption, co2PieOption, co2TotalKg,
+    type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData, type CostsData,
+    type Co2Data } from '../charts.js'
+  import { fmtMWh, fmt1, fmt2f, fmtEur } from '../format.js'
   import { allControls, type CompanyDoc, type CompanyControl } from '../company'
   import type { ResultsMode } from '../results'
 
@@ -89,6 +93,13 @@
 
   let doc = $state<CompanyDoc | null>(null)
   let detail = $state<GcDetail | null>(null)
+  // ── PANEL B: the state this connection was in when the screen opened ───────────────────────────────────────
+  // There is no per-connection baseline anywhere in the app — App.svelte's `baseline` is the AREA kpis block and
+  // goes to the area results panel only, and the scenario slots store slider positions, not results. So the
+  // comparison is built here: the FIRST /scope answer for a connection is kept aside and never overwritten
+  // while that connection is on screen. Running the year updates `detail`; `baseline` keeps the opening state,
+  // so the two columns are a real before/after. Picking another connection starts its own baseline.
+  let baseline = $state<GcDetail | null>(null)
   let err = $state<string | null>(null)
   let rejected = $state<string | null>(null)   // the engine refused a value (e.g. contract > physical)
   /** first sight of this connection — nothing to show yet, so placeholders are honest */
@@ -211,7 +222,8 @@
     if (sameConnection && p === ownPayload) return
     loadedKey = key
     if (!sameConnection) {
-      doc = null; detail = null; err = null; rejected = null
+      // Another connection = another before/after: the old snapshot is thrown away with the rest.
+      doc = null; detail = null; baseline = null; err = null; rejected = null
       pending = {}; pendingTrip = null
       loading = true; refreshing = false
     } else {
@@ -223,6 +235,8 @@
       .then(([c, s]: [CompanyDoc, GcDetail]) => {
         if (my !== seq) return
         doc = c; detail = s; syncValues(c)
+        // The FIRST answer for this connection is the baseline; every later read leaves it alone.
+        baseline ??= s
       })
       .catch((e: unknown) => { if (my === seq) err = e instanceof Error ? e.message : String(e) })
       .finally(() => { if (my === seq) { loading = false; refreshing = false } })
@@ -396,9 +410,78 @@
   let mode = $state<ResultsMode>('energy')
   let sub = $state<string>('profielen')
   function pickMode(m: ResultsMode) { mode = m; sub = SUBS[m][0].id }
-  /** What the (not yet built) compare panel shows on its inert tab set — the mode the original opens on. */
-  const COMPARE_MODE: ResultsMode = 'energy'
-  const COMPARE_SUB = 'profielen'
+
+  // --- Local bilingual strings, pending promotion into lib/i18n/labels.ts --------------------------------------
+  // These belong in the shared string table like every other text; they live here because that table is edited
+  // by a separate step. `tl()` mirrors `t()` exactly: nl / en columns, and the `key` switch position returns the
+  // row name, so a key-mode screenshot still announces which row a caption is.
+  const LOCAL_TEXT = {
+    'company.heat.summerCaption': {
+      nl: 'Zomerweek van deze aansluiting — 7 dagen x 24 uur',
+      en: 'Summer week of this grid connection — 7 days x 24 hours',
+    },
+    'company.heat.winterCaption': {
+      nl: 'Winterweek van deze aansluiting — 7 dagen x 24 uur',
+      en: 'Winter week of this grid connection — 7 days x 24 hours',
+    },
+    'company.heat.intro': {
+      nl: 'Twee weken van deze aansluiting, elk 672 kwartieren in tijdsvolgorde uit de engine. De jaarplaat van 12 maanden bestaat alleen voor het hele gebied: per aansluiting levert de engine over het jaar een aflopend gesorteerde duurkromme, en daar zijn maand en uur niet uit terug te halen.',
+      en: 'Two weeks of this grid connection, each 672 quarter-hours in time order from the engine. The 12-month plate exists for the whole area only: per connection the engine serves a descending load-duration curve over the year, from which month and hour cannot be recovered.',
+    },
+    'company.heat.scaleLabel': {
+      nl: 'Schaal (geldt voor beide weken)',
+      en: 'Scale (applies to both weeks)',
+    },
+    'company.co2.areaHeading': {
+      nl: 'CO2-uitstoot van het HELE GEBIED (niet van deze aansluiting)',
+      en: 'CO2 emissions of the WHOLE AREA (not of this grid connection)',
+    },
+    'company.co2.areaNote': {
+      nl: 'De engine rekent CO2 alleen voor het hele gebied door; per aansluiting levert {field} geen co2-blok en de emissiefactoren verlaten de engine niet. De twee grafieken hierboven zijn dus gebiedscijfers. Wat hieronder staat is wél van deze aansluiting.',
+      en: 'The engine computes CO2 for the whole area only; per connection {field} carries no co2 block, and the emission factors never leave the engine. The two charts above are therefore area figures. What is below IS this connection.',
+    },
+    'company.co2.areaMissing': {
+      nl: 'Deze payload bevat geen co2-blok, dus er staat geen gebiedsgrafiek. Wat hieronder staat is van deze aansluiting.',
+      en: 'This payload carries no co2 block, so no area chart is drawn. What is below is this connection.',
+    },
+    'company.co2.ownShare': {
+      nl: 'Energie van DEZE aansluiting',
+      en: 'Energy of THIS grid connection',
+    },
+    'company.co2.monthlyCaption': {
+      nl: 'CO2-uitstoot per maand, alle energiedragers van het gebied samen.',
+      en: 'CO2 emissions per month, all energy carriers of the area together.',
+    },
+    'company.co2.pieCaption': {
+      nl: 'Verdeling over de energiedragers van het gebied.',
+      en: 'Split across the energy carriers of the area.',
+    },
+    'company.compare.aTitle': {
+      nl: 'A — de huidige stand',
+      en: 'A — the current state',
+    },
+    'company.compare.bTitle': {
+      nl: 'B — de stand bij het openen van dit scherm',
+      en: 'B — the state when this screen opened',
+    },
+    'company.compare.bCaption': {
+      nl: 'De eerste doorrekening van deze aansluiting, bewaard toen het scherm openging. Verandert niet meer zolang deze aansluiting op het scherm staat, dus paneel A en B zijn een echte voor/na. Voordat je iets doorrekent zijn ze gelijk — dat is geen fout maar de waarheid.',
+      en: 'The first computation of this grid connection, kept aside when the screen opened. It does not change while this connection is on screen, so panels A and B are a real before/after. Before you recompute anything they are identical — that is not a fault, it is the truth.',
+    },
+    'company.compare.bWaiting': {
+      nl: 'Nog geen doorrekening bewaard — zodra deze aansluiting is ingelezen staat hier de beginstand.',
+      en: 'No computation kept yet — as soon as this connection is read in, the opening state appears here.',
+    },
+  } as const
+  type LocalKey = keyof typeof LOCAL_TEXT
+  function tl(key: LocalKey, vars: Readonly<Record<string, string | number>> = {}): string {
+    const lang = langState.current
+    if (lang === 'key') return key
+    const row = LOCAL_TEXT[key]
+    const text = lang === 'en' ? row.en : row.nl
+    return text.replace(/\{(\w+)\}/g, (whole, name: string) =>
+      Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : whole)
+  }
 
   // Financieel — all four sub-pills read the SAME per-GC cost block the map-click panel reads (/scope.costs),
   // with the same chart builders. No second cost implementation, and no invented numbers: without tariffs in
@@ -422,18 +505,45 @@
   const assetSel = $derived(assetPick === 'Totaal' || assets.some((a) => a.asset === assetPick) ? assetPick : 'Totaal')
   const capexFiltered = $derived(filterCapexOpex(costs?.capexOpex, capexIncluded))
   const capex = $derived(capexOpexKpis(capexFiltered, assetSel))
+  /** The whole-model results payload, narrowed to the two blocks this screen reads out of it. */
+  interface AreaPayload {
+    co2?: Co2Data | null
+    timeParameters?: { steps?: number; timeStep_h?: number } | null
+  }
+  const area = $derived<AreaPayload | null>((payload as AreaPayload | null) ?? null)
   /** The monthly connection-cost bars only mean something over a full simulated year (same guard as ScopePanel). */
   const fullYear = $derived.by(() => {
-    const tp = (payload as { timeParameters?: { steps?: number; timeStep_h?: number } } | null)?.timeParameters
+    const tp = area?.timeParameters
     return (tp?.steps ?? 0) * (tp?.timeStep_h ?? 0) >= 8760
   })
+  /** The quarter-hour resolution both week plates count with; 0,25 h when the payload does not say. */
+  const timeStep_h = $derived(area?.timeParameters?.timeStep_h ?? 0.25)
 
-  // Option B (Auke, 26 Jul): what the original has and this app does not gets an EMPTY panel in the right
-  // place in the click chain, with the sentence "Nog niet gebouwd — hier komt …". Three of them live on this
-  // screen: the heatmap behind "Bekijk heatmap", the CAPEX/OPEX asset dialog behind its configure button, and
-  // the whole second (compare) result panel.
+  // ── DUURZAAMHEID: the CO2 block is an AREA number, and the panel says so in its own heading ────────────────
+  // Measured 28 Jul on the live engine (`/scope?type=gc&id=1122`, dataset businesspark): the per-connection
+  // payload carries id, kpis, sankey, summerWeek, winterWeek, netLoad, costs and assetFlows — and no `co2` key.
+  // The engine emits CO2 at model scope only (RapidRunSerializer r.113), and the emission factors never leave
+  // it, so a per-connection CO2 figure cannot be computed from anything this app holds. What IS shown here is
+  // the AREA block from the bulk payload, titled as the area, next to this connection's own energy totals.
+  const areaCo2 = $derived<Co2Data | null>(area?.co2 ?? null)
+  const areaCo2Carriers = $derived((areaCo2?.carriers ?? [])
+    .map((c) => c.carrier ?? '').filter((c): c is string => !!c))
+  const areaCo2Ton = $derived(co2TotalKg(areaCo2, 'Totaal') / 1000)
+
+  // The heatmap behind "Bekijk heatmap" and the CAPEX/OPEX asset dialog behind its configure button both open
+  // in place in the click chain, exactly where the original puts them.
   let heatmapOpen = $state(false)
   let capexConfigOpen = $state(false)
+  /** One scale for BOTH week plates, so summer and winter are read against the same 100 %. */
+  let heatScale = $state<HeatScaleId>('max')
+
+  /**
+   * Which energy view panel B mirrors. Panel B is a MIRROR, not a second navigator: its own tab set stays
+   * disabled and it follows panel A wherever the snapshot can answer the same question — the four energy
+   * sub-views. On the Financieel and Duurzaamheid tabs of panel A there is nothing per-connection to compare,
+   * so B falls back to the profiles it opens on.
+   */
+  const bSub = $derived(mode === 'energy' ? sub : 'profielen')
 </script>
 
 {#snippet changedTag(id: string)}
@@ -856,6 +966,9 @@
         <!-- Paneel A — de echte resultaten van DEZE aansluiting: dezelfde /scope-payload en dezelfde
              grafiekbouwers als het kaartklik-detailpaneel, dus geen tweede grafiekimplementatie. -->
         <section class="portal__col" data-testid="company-result-panel-a" data-stale={dimmed}>
+          <p class="mb-1 text-xs font-semibold text-text" data-testid="company-panel-a-title">
+            {tl('company.compare.aTitle')}
+          </p>
           <CompanyResultTabs {mode} {sub} subs={SUBS[mode]} prefix="company-a" panelId="company-panel-a"
                              onmode={pickMode} onsub={(s) => (sub = s)} />
           {#if dimmed}
@@ -908,19 +1021,56 @@
                 <div id="company-netload-panel" role="tabpanel" aria-labelledby={`company-net-tab-${netMode}`} tabindex="0">
                   <ChartPanel build={() => netLoadOption(detail?.netLoad ?? null, netMode)} height={200} label={`${t('results.chartTitle.netbelasting')} ${gcId} ${modeName(netMode)}`} />
                 </div>
-                <!-- Het origineel zet hier rechtsonder "Bekijk heatmap" (chrome_UEpn2RBwXJ.png). De heatmap
-                     bestaat in deze app nog niet — optie B: de knop staat op zijn plek in de klikketen en
-                     opent het lege vak met de zin erin. -->
+                <!-- Het origineel zet hier rechtsonder "Bekijk heatmap" (chrome_UEpn2RBwXJ.png); de knop staat
+                     op diezelfde plek in de klikketen en klapt de twee weekplaten van deze aansluiting uit. -->
                 <div class="mt-3 flex justify-end">
                   <button type="button" class="lux-btn lux-btn--sm lux-btn--secondary"
                           data-testid="company-heatmap-open" aria-expanded={heatmapOpen}
                           onclick={() => (heatmapOpen = !heatmapOpen)}>{t('company.viewHeatmap')}</button>
                 </div>
                 {#if heatmapOpen}
-                  <!-- R4: voor het HELE GEBIED is deze plaat er nu wel (Energie > Netbelasting > Heatmap).
-                       Per aansluiting kan hij niet, en dat is gemeten, niet vermoed — zie de zin hieronder. -->
-                  <div class="mt-2">
-                    <NotBuiltYet block name={t('company.heatmapName')} note={t('company.heatmapNote')} />
+                  <!-- ZOMERWEEK EN WINTERWEEK, 7 dagen x 24 uur elk. De 672 kwartieren van een weekslice staan in
+                       tijdsvolgorde met maandag eerst, dus dag en uur van elk vakje zijn afgelezen. De schaal
+                       hoort bij BEIDE platen, zodat zomer en winter tegen dezelfde 100 % gelezen worden; per
+                       aansluiting meldt de engine `deliveryCapacityKnown: true`, dus "Netcapaciteit" is hier een
+                       gemeten noemer en geen aanname. -->
+                  <div class="mt-3" data-testid="company-heatmap">
+                    <p class="text-xs leading-snug text-faint">{tl('company.heat.intro')}</p>
+                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                      <span class="text-xs font-semibold text-text">{tl('company.heat.scaleLabel')}</span>
+                      <SegmentedControl
+                        as="radio"
+                        size="sm"
+                        layout="wrap"
+                        ariaLabel={t('heat.scaleGroup')}
+                        testid="company-heat-scale"
+                        value={heatScale}
+                        onselect={(v) => (heatScale = v as HeatScaleId)}
+                        options={HEAT_SCALES.map((s) => ({ value: s.id, label: t(s.labelKey) }))} />
+                    </div>
+                    <!-- Naast elkaar zodra elke plaat 420 px krijgt, anders onder elkaar. Dat is geen smaak: onder
+                         ongeveer 420 px wordt een vakje smaller dan 13 px en verdwijnt het '+'/'-' eruit, en dat
+                         teken is het kleurenblind-vangnet van deze plaat. Liever twee brede platen onder elkaar
+                         dan twee smalle waarin alleen de kleur nog iets zegt. -->
+                    <div class="mt-3"
+                         style="display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));">
+                      <WeekHeatmap
+                        consumption_kW={detail?.summerWeek?.consumption_kW ?? null}
+                        production_kW={detail?.summerWeek?.production_kW ?? null}
+                        {timeStep_h}
+                        netLoad={detail?.netLoad ?? null}
+                        scale={heatScale}
+                        scopeLabel={tl('company.heat.summerCaption')}
+                        height={230} />
+                      <WeekHeatmap
+                        consumption_kW={detail?.winterWeek?.consumption_kW ?? null}
+                        production_kW={detail?.winterWeek?.production_kW ?? null}
+                        {timeStep_h}
+                        netLoad={detail?.netLoad ?? null}
+                        scale={heatScale}
+                        scopeLabel={tl('company.heat.winterCaption')}
+                        height={230} />
+                    </div>
                   </div>
                 {/if}
               {:else}
@@ -1024,25 +1174,100 @@
                 <ChartPanel build={() => totalCostsOption(costs?.total)} height={200} label={`${t('common.totalCosts')} ${gcId}`} />
               {/if}
             {:else}
-              <!-- Duurzaamheid. De CO2-grafiek van het origineel (chrome_4gYB2QDa60.png) bestaat wél voor het
-                   GEBIED, maar /scope levert per aansluiting geen co2-blok — dus optie B, op zijn plek. -->
-              <h3 class="res__title">{t('company.res.co2')}</h3>
-              <NotBuiltYet name={t('company.co2Name')} block />
-              <p class="mt-2 text-xs text-faint">{tf('company.co2Note', { field: '/scope' })}</p>
+              <!-- Duurzaamheid. De CO2-grafiek van het origineel (chrome_4gYB2QDa60.png) is een GEBIEDSgrafiek en
+                   staat hier als zodanig: de titel zegt in zoveel woorden dat deze cijfers van het hele gebied
+                   zijn. Daaronder staan de energiecijfers die WEL van deze aansluiting zijn, uit /scope.kpis. -->
+              <h3 class="res__title" data-testid="company-co2-heading">{tl('company.co2.areaHeading')}</h3>
+              {#if areaCo2Carriers.length > 0}
+                <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={working}>
+                  <KpiCard label={t('results.co2.kpiLabel')} value={fmt2f(areaCo2Ton)} unit="ton"
+                           context={t('results.co2.contextAll')} />
+                </div>
+                <p class="mb-1 text-xs text-faint">{tl('company.co2.monthlyCaption')}</p>
+                <ChartPanel build={() => co2MonthlyOption(areaCo2, 'Totaal')} height={180}
+                            label={`${t('results.chartTitle.co2')} ${t('results.net.wholeArea')}`} />
+                <p class="mb-1 mt-3 text-xs text-faint">{tl('company.co2.pieCaption')}</p>
+                <ChartPanel build={() => co2PieOption(areaCo2)} height={180}
+                            label={`${t('results.chartTitle.co2')} ${t('common.allCarriers')}`} />
+                <p class="mt-2 text-xs leading-snug text-faint" data-testid="company-co2-note">
+                  {tl('company.co2.areaNote', { field: '/scope' })}
+                </p>
+              {:else}
+                <p class="text-xs leading-snug text-faint" data-testid="company-co2-note">
+                  {tl('company.co2.areaMissing')}
+                </p>
+              {/if}
+              <!-- Wat WEL per aansluiting bestaat: de energiestromen van deze aansluiting, uit /scope.kpis. -->
+              <h3 class="res__title mt-4">{tl('company.co2.ownShare')}</h3>
+              <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={working}
+                   data-testid="company-co2-own-kpis">
+                <KpiCard label={t('common.import')} value={fmtMWh(detail?.kpis?.import_MWh)} unit="MWh" />
+                <KpiCard label={t('common.export')} value={fmtMWh(detail?.kpis?.export_MWh)} unit="MWh" />
+                <KpiCard label={t('common.consumption')} value={fmtMWh(detail?.kpis?.consumed_MWh)} unit="MWh" />
+                <KpiCard label={t('common.production')} value={fmtMWh(detail?.kpis?.produced_MWh)} unit="MWh" />
+              </div>
             {/if}
           </div>
         </section>
 
         <!-- Paneel B — de vergelijking. In het origineel staat hier een tweede, volledig eigen resultatenset
-             (chrome_Elv7YV692v.png: twee identieke tabsets naast elkaar). Deze app heeft één resultatenset per
-             aansluiting, dus optie B: de tabset staat er, uitgezet, met de zin erin. -->
+             (chrome_Elv7YV692v.png: twee identieke tabsets naast elkaar). Hier is het de BEGINSTAND van deze
+             aansluiting: het eerste /scope-antwoord, bewaard toen het scherm openging en daarna nooit meer
+             overschreven. De tabset blijft uitgezet — dit is een spiegel, geen tweede navigator: hij volgt de
+             energieweergave van paneel A. -->
         <section class="portal__col" data-testid="company-result-panel-b">
-          <CompanyResultTabs mode={COMPARE_MODE} sub={COMPARE_SUB} subs={SUBS.energy} disabled
+          <p class="mb-1 text-xs font-semibold text-text" data-testid="company-panel-b-title">
+            {tl('company.compare.bTitle')}
+          </p>
+          <CompanyResultTabs mode="energy" sub={bSub} subs={SUBS.energy} disabled
                              prefix="company-b" panelId="company-panel-b"
                              onmode={() => {}} onsub={() => {}} />
           <div id="company-panel-b" class="portal__body-card lux-scroll">
-            <NotBuiltYet name={t('company.compareName')} block />
-            <p class="mt-3 text-xs leading-snug text-faint">{t('company.compareNote')}</p>
+            {#if !baseline}
+              <p class="text-sm text-muted">{tl('company.compare.bWaiting')}</p>
+            {:else if !baseline.kpis}
+              <p class="text-sm text-text">{t('company.inactive')}</p>
+            {:else if bSub === 'totalen'}
+              <h3 class="res__title">{t('company.res.totals')}</h3>
+              <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" data-testid="company-b-kpis">
+                <KpiCard label={t('common.production')} value={fmtMWh(baseline.kpis?.produced_MWh)} unit="MWh" />
+                <KpiCard label={t('common.consumption')} value={fmtMWh(baseline.kpis?.consumed_MWh)} unit="MWh" />
+                <KpiCard label={t('common.import')} value={fmtMWh(baseline.kpis?.import_MWh)} unit="MWh" />
+                <KpiCard label={t('common.export')} value={fmtMWh(baseline.kpis?.export_MWh)} unit="MWh" />
+                <KpiCard label={t('common.peakOfftake')} value={fmt1(baseline.kpis?.peakDelivery_kW)} unit="kW" />
+                <KpiCard label={t('common.peakFeedin')} value={fmt1(baseline.kpis?.peakFeedin_kW)} unit="kW" />
+                <KpiCard label={t('scope.kpi.selfConsumption')} value={fmtMWh(baseline.kpis?.selfConsumed_MWh)} unit="MWh" context={t('scope.kpi.selfConsumptionContext')} />
+                <KpiCard label={t('scope.kpi.curtailed')} value={fmtMWh(baseline.kpis?.curtailed_MWh)} unit="MWh" context={t('scope.kpi.curtailedContext')} />
+              </div>
+            {:else if bSub === 'netbelasting'}
+              <h3 class="res__title">{t('company.res.gridLoad')}</h3>
+              <p class="mb-2 text-xs text-faint">{t('scope.ldc.gc')}</p>
+              <ChartPanel build={() => netLoadOption(baseline?.netLoad ?? null, netMode)} height={200}
+                          label={`${t('results.chartTitle.netbelasting')} ${gcId} ${modeName(netMode)} B`} />
+            {:else if bSub === 'stromen'}
+              <h3 class="res__title">{t('company.res.flows')}</h3>
+              {#if baseline.sankey && Object.values(baseline.sankey).some((v) => typeof v === 'number' && v > 0.001)}
+                <p class="mb-2 text-xs text-faint">{t('scope.sankey.gc')}</p>
+                <ChartPanel build={() => sankeyOption(baseline?.sankey)} height={220} label={`${t('results.chartTitle.sankey')} ${gcId} B`} />
+              {:else}
+                <p class="text-sm text-muted">{t('company.noFlows')}</p>
+              {/if}
+            {:else}
+              <h3 class="res__title">{t('company.res.profiles')}</h3>
+              <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <p class="mb-1 text-xs text-faint">{t('results.prof.summerWeekPC')}</p>
+                  <ChartPanel build={() => weekOption(baseline?.summerWeek)} height={150} label={`${t('common.summerWeek')} ${gcId} B`} />
+                </div>
+                <div>
+                  <p class="mb-1 text-xs text-faint">{t('results.prof.winterWeekPC')}</p>
+                  <ChartPanel build={() => weekOption(baseline?.winterWeek)} height={150} label={`${t('common.winterWeek')} ${gcId} B`} />
+                </div>
+              </div>
+            {/if}
+            <p class="mt-3 text-xs leading-snug text-faint" data-testid="company-compare-note">
+              {tl('company.compare.bCaption')}
+            </p>
           </div>
         </section>
       </div>
