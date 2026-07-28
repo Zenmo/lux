@@ -7,7 +7,7 @@ kanban-plugin: board
 ## Decide (answer or veto)
 
 - [ ] **A-49 · Erik asks for changes of at most 1000 lines. Ours is 88,522 lines. How do we get back to reviewable?**
-	Erik's interface description asks that the work arrive as small pull requests a person can read one by one — no more than about 1000 lines each. Our commits are already that size; our *pull requests* are not. Twelve of the 47 merged so far broke that guideline, and the branch we are working on now is **533 commits and 88,522 changed lines** ahead of the shared branch, so the next pull request off it starts 88 times over the limit. Full reading: [[Evaluation - how much of Erik's API design is built]].
+	Erik's interface description asks that the work arrive as small pull requests a person can read one by one — no more than about 1000 lines each. Our commits are already that size; our *pull requests* are not. Twelve of the 47 merged so far broke that guideline, and the branch we are working on now is **538 commits and 88,645 changed lines** ahead of the shared branch (437 files outside the vault), so the next pull request off it starts 88 times over the limit. **Since 28 Jul that branch is on GitHub**, so Erik and Ate can see it. Full reading: [[Evaluation - how much of Erik's API design is built]].
 	**How do we get back to a base a reviewer can work from?**
 	- **A** — one merge that catches up, labelled out loud as "not reviewable, this is the catch-up", after which the 1000-line rule holds for everything new. *(a few hours; honest, and the rule starts working tomorrow)* **← recommended**
 	- **B** — replay the branch onto the shared one as themed slices that each can be read. *(days of machine time, and some of it may not split at all after the fact)*

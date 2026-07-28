@@ -2,6 +2,16 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-28 — The branch is public: `ui-remake-part2` pushed to GitHub, 538 commits (`8ce2b90`)
+
+**Asked**: "git push". A bare `git push` would have failed — the branch had no upstream — so what was done is: publish this branch to GitHub for the first time.
+
+- **What went up**: a **new** remote branch `ui-remake-part2` at `8ce2b90`, **538 commits** ahead of `origin/main` and **0 behind**. Outside the vault that is **437 files, 65,586 added and 23,059 removed lines**; counting the vault, **587 files and 96,158 added**. Verified after the push: local and remote identical (`0 0`).
+- **Nothing existing on the remote moved.** Dry-run first, which reported exactly one line — `[new branch]`. `main` still stands at `8da4a83`, unchanged before and after, and the other three remote branches were untouched.
+- **Checked before publishing**: `tools/gate-commit.sh` compiled the committed tree in a throwaway worktree — **GREEN in 15 s on `8ce2b90`**.
+- **GitHub ran nothing, and that is worth knowing.** Both workflows are limited to `main` and to pull requests (`ci.yml` and `ui-strings.yml`, both `branches: [main]`), so pushing a branch starts **0 runs**. Measured: no run exists for this branch. The 15-second local gate is the only evidence this head compiles — the full anchor suite has not run on it.
+- **What this changes for card A-49**: the size question is no longer hypothetical. Erik and Ate can now see the branch, and a pull request off it would open at 437 non-vault files.
+
 ## 2026-07-28 — Erik's API design read against the code: 14 asks, 0 fully met
 
 **Asked**: how much of Erik's API design document ([issue #2](https://github.com/Zenmo/lux2/issues/2#issuecomment-5083099392), 26 Jul) is already implemented. Answer: [[Evaluation - how much of Erik's API design is built]] — 935 lines, measured on `de2633f`.
