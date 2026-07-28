@@ -150,20 +150,20 @@
   //   Totalen       chrome_p2nu40RPj7.png — 2 rows: energiedrager · periode-splitsing
   //   Netbelasting  chrome_jq5NvjJznv.png — 1 row: Jaar overzicht / Per seizoen / Heatmap
   //   Energiestromen chrome_RV8FOxj9kL.png — no radios at all (empty control card)
-  // Every option in these chains draws something real. `built` and `gap` stay on the shape so a future option
-  // that outruns the payload can still say so on its own radio instead of failing silently.
+  // Every option in every chain here draws something real, so a radio carries nothing but its own word: no
+  // flag, no chip, no second state to keep in step.
   // ============================================================================================================
-  interface RadioOpt { readonly id: string; readonly label: string; readonly built?: boolean; readonly gap?: string }
+  interface RadioOpt { readonly id: string; readonly label: string }
 
   // --- Energie > Profielen ---------------------------------------------------------------------------------
   // Periode. "Hoogste afname" = the winter peak week, "Laagste afname" = the summer week — the two slices the
   // payload carries. "Live simulatie" plays the computed year back on a clock: the same 35,040 quarter-hours,
   // stepped through in time instead of drawn all at once (LiveSimControls + LiveSimChart).
   const PROF_PERIODS = $derived<readonly RadioOpt[]>([
-    { id: 'live', label: t('results.prof.period.live'), built: true },
-    { id: 'hoogste', label: t('results.prof.period.highest'), built: true },
-    { id: 'laagste', label: t('results.prof.period.lowest'), built: true },
-    { id: 'jaar', label: t('common.yearOverview'), built: true },
+    { id: 'live', label: t('results.prof.period.live') },
+    { id: 'hoogste', label: t('results.prof.period.highest') },
+    { id: 'laagste', label: t('results.prof.period.lowest') },
+    { id: 'jaar', label: t('common.yearOverview') },
   ])
   let profPeriod = $state('jaar')
   // Energiedrager. The week slices are electricity only; "Netto balans" is the year balance we already draw.
@@ -174,22 +174,22 @@
   // stacked bars of carrierTotalsOption, with a caption saying it is a year total and not a weekly split. The
   // original stacks a per-carrier area here (chrome_UEpn2RBwXJ.png), which needs a curve this payload has not got.
   const PROF_CARRIERS = $derived<readonly RadioOpt[]>([
-    { id: 'elek', label: t('common.electricityOnly'), built: true },
-    { id: 'alle', label: t('common.allCarriers'), built: true },
-    { id: 'netto', label: t('results.prof.carrier.net'), built: true },
+    { id: 'elek', label: t('common.electricityOnly') },
+    { id: 'alle', label: t('common.allCarriers') },
+    { id: 'netto', label: t('results.prof.carrier.net') },
   ])
   let profCarrier = $state('elek')
   // Resolutie. Week = de 672-kwartier-slice zoals hij is; Dag = één van de 7 dagen eruit. Dat laatste is zuivere
   // herindexering (672 = 7 x 96), dus dezelfde kwartierwaarden — geen interpolatie, geen aggregatie.
   const PROF_RES = $derived<readonly RadioOpt[]>([
-    { id: 'week', label: t('common.week'), built: true },
-    { id: 'dag', label: t('common.day'), built: true },
+    { id: 'week', label: t('common.week') },
+    { id: 'dag', label: t('common.day') },
   ])
   let profRes = $state('week')
   // Welke dag van de 7 de dag-resolutie toont. Geteld vanaf het begin van de weekslice; de payload noemt de
   // kalenderdatum van die slice niet, dus staat er "Dag 1..7" en geen weekdagnaam.
   const PROF_DAYS = $derived<readonly RadioOpt[]>(Array.from({ length: 7 }, (_, i) => ({
-    id: String(i), label: tf('results.prof.day', { n: i + 1 }), built: true,
+    id: String(i), label: tf('results.prof.day', { n: i + 1 }),
   })))
   let profDay = $state(0)
   // "Alle energiedragers" reads the same sankey year totals the Totalen view reads, so the two screens print one
@@ -217,9 +217,9 @@
 
   // --- Energie > Totalen -----------------------------------------------------------------------------------
   const TOT_CARRIERS = $derived<ReadonlyArray<RadioOpt & { id: TotalsCarrier }>>([
-    { id: 'ELECTRICITY', label: t('carrier.electricity'), built: true },
-    { id: 'HEAT', label: t('carrier.heat'), built: true },
-    { id: 'ALL', label: t('common.allCarriers'), built: true },
+    { id: 'ELECTRICITY', label: t('carrier.electricity') },
+    { id: 'HEAT', label: t('carrier.heat') },
+    { id: 'ALL', label: t('common.allCarriers') },
   ])
   let totCarrier = $state<TotalsCarrier>('ALL')
   // R1 — de drie periode-splitsingen zijn nu LIVE, maar alleen voor elektriciteit. Ze worden client-side uit
@@ -228,10 +228,10 @@
   // en de periodegrenzen zelf zijn teruggemeten uit de duurkrommes van de engine (maxAbsDiff 0,000e+0 op beide
   // datasets). De volledige meting staat in de kop van het R1-blok in lib/charts.ts.
   const TOT_PERIODS = $derived<readonly RadioOpt[]>([
-    { id: 'jaar', label: t('common.yearOverview'), built: true },
-    { id: 'zomerwinter', label: t('results.tot.period.summerWinter'), built: true },
-    { id: 'dagnacht', label: t('results.tot.period.dayNight'), built: true },
-    { id: 'weekweekend', label: t('results.tot.period.weekWeekend'), built: true },
+    { id: 'jaar', label: t('common.yearOverview') },
+    { id: 'zomerwinter', label: t('results.tot.period.summerWinter') },
+    { id: 'dagnacht', label: t('results.tot.period.dayNight') },
+    { id: 'weekweekend', label: t('results.tot.period.weekWeekend') },
   ])
   let totPeriod = $state('jaar')
   const totBuckets = $derived<PeriodBucket[]>(
@@ -268,11 +268,11 @@
   // week-weekend are kept because this frontend HAS those curves (the original files them under Totalen), and
   // Heatmap is added at the end as the option-B slot — `grep -i heatmap frontend/src` finds nothing else.
   const NET_VIEW_OPTS = $derived<readonly RadioOpt[]>([
-    { id: 'jaar', label: t('common.yearOverview'), built: true },
-    { id: 'seizoen', label: t('results.net.view.season'), built: true },
-    { id: 'dagnacht', label: t('results.net.view.dayNight'), built: true },
-    { id: 'week', label: t('results.net.view.weekWeekend'), built: true },
-    { id: 'heatmap', label: 'Heatmap', built: true },
+    { id: 'jaar', label: t('common.yearOverview') },
+    { id: 'seizoen', label: t('results.net.view.season') },
+    { id: 'dagnacht', label: t('results.net.view.dayNight') },
+    { id: 'week', label: t('results.net.view.weekWeekend') },
+    { id: 'heatmap', label: 'Heatmap' },
   ])
   let netView = $state<NetLoadMode | 'heatmap'>('jaar')
   // The builder only knows the four real modes; heatmap never reaches it (guarded in the markup as well).
@@ -281,7 +281,7 @@
   // chrome_qmJXWmlNVE.png "Netcapaciteit", chrome_VgpVcDE14k.png "5 kW huis"). The labels come out of
   // netloadHeatmap.ts, so this row and the plate can never disagree about what a pill is called; the default
   // is MAX, which is the source's own start value (Variables.xml r.84).
-  const HEAT_SCALE_OPTS = $derived<readonly RadioOpt[]>(HEAT_SCALES.map((h) => ({ id: h.id, label: t(h.labelKey), built: true })))
+  const HEAT_SCALE_OPTS = $derived<readonly RadioOpt[]>(HEAT_SCALES.map((h) => ({ id: h.id, label: t(h.labelKey) })))
   let heatScale = $state<HeatScaleId>('max')
 
   // The CAPEX & OPEX asset-configuration dialog of the original (chrome_T5NZ95YIuS.png): 15 checkboxes behind
@@ -471,11 +471,9 @@
      Selection is carried by the connected-square shape and by bolder type, never by ink alone.
      A2 (Auke, 26 Jul): the ring-and-dot radio chains are gone; every one of them is now the header's
      connected square choice-list (SegmentedControl). The chain keeps its group word on the left.
-     An option whose data the payload cannot carry keeps a dashed chip INSIDE its segment and stays clickable
-     (`notBuilt` below); every option in this panel's own chains draws a real chart, so the chip is dormant here
-     and the flag survives for the next chain that outruns its data. layout="wrap" throughout: these chains live
-     in the narrow right column, so a chain must be allowed onto a second line rather than ellipsing its own
-     labels away. -->
+     Every option in every chain here draws a real chart, so a segment carries nothing but its own word.
+     layout="wrap" throughout: these chains live in the narrow right column, so a chain must be allowed onto
+     a second line rather than ellipsing its own labels away. -->
 {#snippet radioRow(groupLabel: string, opts: readonly RadioOpt[], current: string, pick: (id: string) => void,
                    showCaption = true)}
   <!-- Auke, 27 Jul: the group words "Periode", "Energiedrager" and "Resolutie" are gone from the screen —
@@ -491,12 +489,7 @@
       ariaLabel={groupLabel}
       value={current}
       onselect={pick}
-      options={opts.map((o) => ({
-        value: o.id,
-        label: o.label,
-        notBuilt: o.built === false,
-        title: o.built === false ? tf('results.radio.notBuiltTitle', { what: o.gap ?? o.label }) : o.label,
-      }))} />
+      options={opts.map((o) => ({ value: o.id, label: o.label, title: o.label }))} />
   </div>
 {/snippet}
 
