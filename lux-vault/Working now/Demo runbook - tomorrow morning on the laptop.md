@@ -23,10 +23,13 @@ To stop everything: `start-lux.bat -Stop`.
 | Prerequisite checks | **9 of 9 passed** |
 | Engine compile, cold | **13 s** (`BUILD SUCCESSFUL`, warnings only) |
 | Engine compile, warm | **2.1 s** |
-| Both servers answering | **~5 s** after the compile |
-| `GET /catalog?dataset=businesspark` | 200, 24 651 bytes, **1.8 s** |
+| `GET /catalog?dataset=businesspark`, engine already warm | 200, 24 651 bytes, **1.8 s** |
 
-So from double-click to a working screen is well under a minute, even cold.
+**Rehearsed from cold** — both servers stopped, the Gradle daemon stopped, then one `start-lux.bat`:
+
+> `9 of 9 checks passed` · `engine compiled in 5.9 s` · **`both servers answer after 25.4 s`** · `LUX is running.`
+
+**So budget half a minute from double-click to a working screen.** Most of that is not the compile: the engine's port answers after ~2 s, but it then has to load the dataset, and the first `/catalog` call took **15.5 s**. The launcher knows this and deliberately waits for `/catalog`, not just for the port — which is why its "ready" is honest and a plain port check would have lied by 23 seconds.
 
 ### The machine is ready
 
@@ -81,6 +84,8 @@ This is the only part of the demo that needs a network. The basemap tiles are fe
 
 **If the wifi is bad tomorrow**, the map does *not* hang: `MapView.svelte:170-173` deliberately builds an inline style with a flat background colour so the map's `load` event fires independently of the network. You would get the buildings, cables, chargers and congestion overlays drawn on a flat coloured background instead of on a street map or aerial photo. Degraded, not broken. *(This is read from the code, not tested with the network off.)*
 
+All four tile sources were reachable from this laptop tonight: CARTO dark **200 in 0.45 s**, CARTO light **200 in 0.06 s**, PDOK grijs **200 in 0.48 s**, PDOK luchtfoto **200 in 0.46 s**.
+
 **Cheap insurance:** open the demo once on the venue wifi and pan/zoom over the area you will show, so the tiles land in the browser cache before anyone is watching.
 
 ---
@@ -93,6 +98,17 @@ Two warm-up costs, both one-off per engine start:
 - First `businesspark` catalog: 1.8 s. Afterwards instant.
 
 **So: start the app, click Woonwijk, click back to Bedrijventerrein, and both are then instant for the rest of the session.** Do this before the audience is looking.
+
+### The app remembers where you left it — and it remembers *per browser*
+
+Measured on the running app: `localStorage` holds `lux-dataset`, `lux-theme`, `lux-lang` and `lux-basemap`, and the URL hash carries the full set of slider values. After a restart the app reopened on **Woonwijk**, because that is where the previous session had left it.
+
+Two consequences:
+
+1. **Open the demo tonight in the browser you will actually present from**, do the warm-up of §5, and leave it on **Bedrijventerrein / Huidige situatie**. That is the state it will greet you with tomorrow.
+2. The warm-up above and this state are *not* shared between browsers. Warming it up in one browser does nothing for another.
+
+*(A stale value cannot break it: an unrecognised basemap is ignored on read (`App.svelte:85`) and falls back to dark on use (`MapView.svelte:70`) — both checked.)*
 
 ---
 
@@ -127,4 +143,4 @@ Stated plainly, so nothing here is over-claimed:
 - **The network-off case was not actually exercised** — §4's degradation is read from the code, not measured with the wifi switched off.
 - **No screenshots were taken.** The browser pane was not displayed in the app during the session, so screenshot capture timed out. All verification above is from the accessibility tree, the network log, the console log and direct HTTP calls — not from looking at pixels.
 - **The full click-through covered the nine result tabs, both datasets, one slider and the sun toggle.** It did not cover the company screen, the e-hub configurator, the capacity-sharing wizard, filters or the layer menu.
-- **No cold-boot rehearsal.** The laptop was not rebooted and the launcher re-run from a truly cold machine; the cold *compile* was measured (13 s), but not a post-reboot start.
+- **No reboot.** A stop-everything-and-restart rehearsal *was* done (§1, 25.4 s, with the Gradle daemon killed first), but the laptop itself was not rebooted, so OS-level caches were still warm.
