@@ -67,6 +67,14 @@ kanban-plugin: board
 
 ## Do
 
+- [ ] **A-50 · Tomorrow's demo runs on this laptop — three things to do before the audience is looking (~3 min)**
+	Checked on the laptop the night of 28 July, on branch `ui-remake-part2` (`8ce2b90`), with the app actually running: engine and interface both start, all nine result tabs open, both areas load, a slider really recomputes against the engine, and the browser console stayed at **0 errors** throughout. Full runbook, with every measured number: [[Demo runbook - tomorrow morning on the laptop]]. Start it with `C:\dev\lux2\start-lux.bat` — under a minute from double-click to a working screen, even from cold.
+	**Three things to do before you present:**
+	1. **Pre-warm both areas.** Click Woonwijk once, then back to Bedrijventerrein. The first Woonwijk click costs **6.8 seconds**; after that it is **8 milliseconds**. Do it before anyone is watching.
+	2. **Drive it with the scenario buttons, not the sliders.** One slider is a **13 to 17 second** recompute (measured three times: 17.0 / 13.6 / 13.3 s — the same thing card **A-47** records as 11–16 s). The screen shows a 2-pixel progress bar at the very top, which nobody sees from a metre away. If you do move a slider, say out loud what the engine is doing while it runs, and never move three in a row.
+	3. **Open the map on the venue wifi and pan over the area once.** The basemap tiles are the only thing in the whole demo that comes off the internet (CARTO and PDOK). Everything else — engine, interface, all overlays, all fonts — is local. Without network the map does not hang; you get the buildings, cables and congestion drawn on a flat colour instead of on a street map or aerial photo.
+	**Two buttons say "nog niet gebouwd" and will show a not-built panel: *Live simulatie* and *Alle energiedragers*.** Don't click them in front of the room.
+	**Nothing here is waiting on an answer from you** — this card is a checklist, tick it off after the demo.
 - [ ] **A-17 · The taste pass — open the screens and say what you don't like (~30–45 min). That is the only part of this card still waiting on you.**
 	**Achieved, written down instead of retold here**: the whole weekend with its numbers is [[Monday update - the weekend in numbers]]; the before/after with pictures is [[Demo - Svelte in the AnyLogic order]]. One line of it: the five screens now sit where the original puts them, behind the same clicks, in its measured colours and its own two fonts — and your first round of seven corrections has already landed.
 	**Waiting on you**: look, and say what you don't like. Every remark becomes a to-do item a session picks up; nothing is blocked while you don't.
