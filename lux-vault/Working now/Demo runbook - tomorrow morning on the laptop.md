@@ -144,6 +144,33 @@ Two consequences:
 
 ---
 
+## 5a. Do not click the `#` button — it makes the app look completely broken
+
+Three identical 29-pixel squares sit together at the right of the header: **language**, **`#`**, and **sun/moon (theme)**. The middle one is a developer aid. Pressing it puts the interface into **KEY mode**, where every label on every screen is replaced by its internal row name — `results.chart.balans`, `map.overlay.needsYearRun`, `app.dataset.businesspark`. To an audience it reads as a total failure.
+
+Verified in source: `lib/i18n/lang.svelte.ts:17` declares `type Lang = 'nl' | 'en' | 'key'` and `:26` persists it under `lux-lang`, **so it survives a reload** like everything else in §5.
+
+- **Check tonight:** `localStorage['lux-lang']` must read `nl` or `en`. Measured tonight on this laptop: **`nl`** — correct.
+- **If it happens live:** click `#` once. It returns to the language it came from (`LanguageSwitch.svelte:42` keeps the previous value in its own `lux-lang-prev` row).
+
+## 5b. Drag a slider in one sweep — do not creep
+
+`App.svelte:1024` debounces slider input by **220 ms**, and `ControlPanel.svelte:394` passes `disabled={busy}` into the control while the recompute runs (`Slider.svelte:51,90`: opacity 0.5, `cursor: not-allowed`).
+
+So if you drag slowly and **pause for more than a fifth of a second with the mouse still down**, the recompute fires on the value you paused at, the slider greys out and the thumb stops following your cursor for the next 13–17 seconds. The engine then runs the paused value, not the one you meant to release on.
+
+**Drag in one continuous movement and let go.** Or use the scenario buttons, as §3 already recommends.
+
+## 5c. Two Financieel charts need a building selected first
+
+On **Financieel**, the *Aansluiting* and *Totaal* views show a dashed empty box with an explanatory sentence unless a connection is selected on the map. On **Woonwijk** those two are empty whatever you do.
+
+**Demo Financieel on Bedrijventerrein, and click a building on the map first.**
+
+## 5d. Switching area rebuilds the map from scratch
+
+The area switch tears the MapLibre map down and builds a new one, which re-fetches its tiles. Two consequences: the map goes blank for the duration of the load, and any running sun playback stops. This is another reason the §5 warm-up belongs before the audience arrives — and a reason not to switch areas while the sun animation is running.
+
 ## 6. Known rough edges — don't click these
 
 Two controls are labelled **"nog niet gebouwd"** in the UI itself and will show a not-built panel:
