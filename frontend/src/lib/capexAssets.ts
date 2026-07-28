@@ -29,9 +29,8 @@
  *
  * The Dutch captions are the dialog's own (they differ from `f_getAssetName` / `ASSET_NAME` in charts.ts —
  * "Zonnepanelen" here vs "PV" there, "Warmtepompen" vs "Warmtepomp"), copied verbatim off the screenshots
- * including the original's own capitalisation. They are hardcoded for the same reason NotBuiltYet.svelte
- * hardcodes its sentence: the locale tables are owned by the open translation PRs (#42 / #50 / #53) and are
- * off limits, so this goes into the i18n batch afterwards.
+ * including the original's own capitalisation. They are hardcoded rather than table rows because the locale
+ * tables were owned by the open translation work when this landed; they belong in the next string batch.
  */
 import type { CapexOpexAsset, CapexOpexData } from './charts'
 

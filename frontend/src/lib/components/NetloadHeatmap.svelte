@@ -21,8 +21,8 @@
    * legenda per band haar woorden én haar kW-bereik. Op de gemeten payload zijn 12 van de 288 vakjes afname
    * tegen 276 teruglevering, dus dat teken is echt onderscheidend en geen versiering.
    *
-   * Nederlandse teksten staan hier hardcoded, net als in NotBuiltYet en de rest van deze ronde: de
-   * locale-tabellen zijn vannacht van de openstaande vertaal-PR's (#42 / #50 / #53) en blijven ongemoeid.
+   * The Dutch strings here are hardcoded rather than table rows because the locale tables were owned by the
+   * open translation work when this landed; they belong in the next string batch.
    */
   import ChartPanel from './ChartPanel.svelte'
   import {

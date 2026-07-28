@@ -20,8 +20,8 @@
    * label in bold, and the words in the footer count. A disabled row is: an empty box, the label in the faint
    * text colour, AND its written reason next to it. Every state is readable in greyscale.
    *
-   * The Dutch strings are hardcoded on purpose, exactly as NotBuiltYet.svelte explains: the locale tables are
-   * owned by the open translation PRs (#42 / #50 / #53) and are off limits, so this joins the i18n batch after.
+   * The Dutch strings are hardcoded rather than table rows because the locale tables were owned by the open
+   * translation work when this landed; they belong in the next string batch.
    */
   import { tick } from 'svelte'
   import { t, tf } from '../i18n/labels'
