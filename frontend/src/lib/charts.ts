@@ -1367,10 +1367,11 @@ export function carrierTotalsOption(s: SankeyData | undefined | null, carrier: T
 //            op index 1176 en 8160 = exact de weekStart_h die het batterijblok zelf meldt (294 h en 2040 h); op
 //            woonwijk staat die weekStart_h op null, dus daar is de afleiding de ENIGE route — en ook daar 0,000e+0.
 //
-// WAT HIER NIET STAAT, en waarom: de splitsingen dienen ALLEEN elektriciteit. Gas, diesel & benzine, warmte en
-// waterstof hebben jaartotalen (sankey), maandbedragen (costs) en maand-kilo's CO2 (co2) — en geen tijdreeks op
-// welke resolutie dan ook. Er is voor die dragers niets te snijden, dus houdt het paneel daar het
-// "nog niet gebouwd"-vlak aan in plaats van een verdeling te verzinnen.
+// WHAT THE SPLITS DO NOT COVER, and why: they serve ELECTRICITY only. Gas, diesel & petrol, heat and hydrogen
+// carry year totals (sankey), monthly amounts (costs) and monthly CO2 kilos (co2) — and no time series at any
+// resolution. There is nothing to slice for those carriers, so the panel shows their YEAR TOTALS instead
+// (carrierTotalsOption, above), with a line saying the split is absent because the series is. A year total is a
+// measured number; a split of it over periods would not be.
 // ================================================================================================================
 
 /** De periode-splitsing van de originele TOTALEN-radiorij 2 (chrome_p2nu40RPj7.png). */
@@ -1471,8 +1472,8 @@ function balanceMask(bal: number[], res: number, keep: (i: number) => boolean):
 /**
  * De periodegroepen van TOTALEN voor ELEKTRICITEIT, gesneden uit `yearBalance_kW`.
  *
- * Geeft een LEGE lijst terug als de reeks de splitsing niet kan dragen — dan houdt het paneel het
- * "nog niet gebouwd"-vlak aan in plaats van een half getal te tonen:
+ * Returns an EMPTY list when the series cannot carry the split — the panel then falls back to the year totals
+ * of the selected carrier instead of showing half a number:
  *   • zomerwinter  vereist minstens één hele week aan kwartieren;
  *   • dagnacht     vereist hele dagen (de uur-van-de-dag-regel gaat anders schuiven);
  *   • weekweekend  vereist exact een jaar van 365 dagen, want de weekendregel hangt aan de kalender
