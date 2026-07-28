@@ -11,6 +11,7 @@ Start at [[Repo map]], then pick what you need.
 | [[Contract inventory - the 9 API endpoints]] | What the nine calls between the engine and the web interface actually send today, key by key. |
 | [[What the API inventory revealed]] | The eleven measured findings from that inventory — the part a person reads and argues about. |
 | [[Evaluation - how much of Erik's API design is built]] | Erik's design for that interface (issue #2), scored point by point against the code: what is built, what is missing, what does the opposite, and a proposed order of work. |
+| [[Where the screen logic belongs]] | What "the server", "the Kotlin middleware" and "the UI" each mean in Ate's diagram (issue #13), which logic is disputed, and where it lands by general practice, by the current code and by Erik's document. |
 | [[Engine requests - what the screens still need from the API]] | Which panels are still empty, and exactly what the server would have to send to fill them. |
 | [[Reference - the scripts in this repo]] | The 25 scripts we wrote, what each is for, and whether anything still runs it. |
 | [[Readable Java template - Track C]] | The layout and formatting rules the ported Java is held to. Open before reformatting anything. |
