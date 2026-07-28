@@ -2,7 +2,34 @@
 
 *Written 28 July 2026, 23:20–23:45, on machine 2 (the laptop). Everything below was measured on this machine, on branch `ui-remake-part2` at commit `8ce2b90`. The demo was actually running while this note was written.*
 
-**Verdict: the demo works on this laptop.** Engine and UI both start, all nine result tabs open, both datasets load, sliders recompute against the live engine, and the browser console stayed at **0 errors** through the whole click-through. Two things will bite you if you don't know them; they are §3 and §4.
+**Verdict: the demo works on this laptop.** Engine and UI both start, all nine result tabs open, both datasets load, sliders recompute against the live engine, and the browser console stayed at **0 errors** through the whole click-through.
+
+> ### If the screen ever loses its panels: press F5.
+>
+> That is the whole emergency procedure. It is worth knowing *why*, because the message you will be staring at is wrong and its advice is useless — see §0.
+
+---
+
+## 0. The one real failure mode — and why the screen will lie to you about it
+
+*Found by an audit of the recompute path, then verified line by line against `8ce2b90`. This is the only confirmed demo-killer in the whole sweep.*
+
+**What happens.** A slider drag and a scenario click both end in `postValues`. If that one call fails — engine hiccup, engine window accidentally closed, anything — both handlers do a bare `catch (e) { error = e.message }` and nothing else (`App.svelte:1030-1038` for sliders, `1152-1163` for scenarios). Unlike the dataset load, which has a proper static-snapshot fallback (`933-951`), these two have **no fallback and no retry**.
+
+**What you see.** `{#if error}` at `App.svelte:1477` is the *first* branch inside `<main>`, so the error panel does not appear above the screen — it **replaces** it. The whole left slider dock and the whole right results dock (KPIs, every chart, the connections table) unmount at once. The map, the header and the dataset switcher survive, because they sit outside `<main>`.
+
+**Why the message is misleading.** The text is hardcoded Dutch and blames the wrong thing: *"Kon dataset `businesspark` niet laden"* — but the dataset loaded fine, it was the recompute that failed. It then tells you to run `powershell spike/tools/run_server.ps1`. **That script does not exist in this repository** (`spike\` contains only `fixtures\`; the real launcher is `start-lux.ps1`). Do not go looking for it mid-demo.
+
+**There is no dismiss button, and it does not clear itself.** `error` is cleared in exactly one place (`App.svelte:839`, inside `loadDataset`), which runs only when the dataset genuinely *changes*. Re-clicking the area you are already on does nothing — Svelte 5 sees the same string and does not re-run the effect.
+
+**So there are exactly two ways out:**
+
+1. **Press F5.** Fastest, and the engine is already warm, so it comes straight back.
+2. **Click the *other* area** (Bedrijventerrein ↔ Woonwijk). That genuinely re-runs the load and clears the error.
+
+**A correction to something stated earlier in this note's first draft:** the warning badge of §7 covers the *dataset-load* path only. On this recompute path the `live` flag is never set back to false (`App.svelte` has exactly two writes to it, `:908` and `:943`, and neither is on this path), so **no badge appears** — you get the misleading error panel instead. There is no heartbeat and no automatic reset.
+
+**How likely is it?** It needs the engine to actually fail, and tonight it did not fail once across a full click-through, both datasets and four recomputes. But it is the one thing that turns a hiccup into a dead screen, so: F5.
 
 ---
 
@@ -84,6 +111,10 @@ This is the only part of the demo that needs a network. The basemap tiles are fe
 
 **If the wifi is bad tomorrow**, the map does *not* hang: `MapView.svelte:170-173` deliberately builds an inline style with a flat background colour so the map's `load` event fires independently of the network. You would get the buildings, cables, chargers and congestion overlays drawn on a flat coloured background instead of on a street map or aerial photo. Degraded, not broken. *(This is read from the code, not tested with the network off.)*
 
+**Which basemap you are left on matters, because it is remembered.** The UI offers three buttons — `kaart`, `grijs`, `luchtfoto` (`App.svelte:56`) — and `kaart` resolves to the dark or light CARTO layer from the theme. On the **dark** default, missing tiles are nearly invisible: the flat colour behind them is `#0a0d12`, almost the same as the imagery. On **luchtfoto** they are glaring: a flat beige `#c2c6b6` field. So if you leave the app on aerial photo tonight and the wifi is bad tomorrow, the demo *starts* on the ugly case without you touching anything. **Leave it on `kaart`.**
+
+Also worth knowing: MapLibre uses the ordinary browser HTTP cache and there is no service worker, so a network drop *mid-demo* leaves already-loaded tiles on screen and only blanks newly panned or zoomed area. The flat-colour case is at its worst on a cold start, not on a drop.
+
 All four tile sources were reachable from this laptop tonight: CARTO dark **200 in 0.45 s**, CARTO light **200 in 0.06 s**, PDOK grijs **200 in 0.48 s**, PDOK luchtfoto **200 in 0.46 s**.
 
 **Cheap insurance:** open the demo once on the venue wifi and pan/zoom over the area you will show, so the tiles land in the browser cache before anyone is watching.
@@ -105,7 +136,8 @@ Measured on the running app: `localStorage` holds `lux-dataset`, `lux-theme`, `l
 
 Two consequences:
 
-1. **Open the demo tonight in the browser you will actually present from**, do the warm-up of §5, and leave it on **Bedrijventerrein / Huidige situatie**. That is the state it will greet you with tomorrow.
+1. **Open the demo tonight in the browser you will actually present from**, do the warm-up of §5, and leave it on **Bedrijventerrein / Huidige situatie** with basemap **`kaart`**. That is the state it will greet you with tomorrow.
+   This matters more than it sounds: `localStorage['lux-dataset']` takes **priority** over the businesspark default (`App.svelte:73-81`). If the browser was last left on Woonwijk, tomorrow's very first paint is a cold 6.8-second Woonwijk load — while the launcher has already declared itself ready, because it only ever probes businesspark (`start-lux.ps1:393`, `RunCatalogServer.java:19-20`). Ready and on-screen are not the same thing.
 2. The warm-up above and this state are *not* shared between browsers. Warming it up in one browser does nothing for another.
 
 *(A stale value cannot break it: an unrecognised basemap is ignored on read (`App.svelte:85`) and falls back to dark on use (`MapView.svelte:70`) — both checked.)*
@@ -127,8 +159,9 @@ One honest zero, not a bug: on the **Gelijktijdigheid** tab, *Klantlevering* rea
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| A **warning badge** appears in the header | The engine is not reachable and you are looking at a frozen snapshot | Restart: `start-lux.bat -Stop`, then `start-lux.bat`. The screen tells you this on purpose (`App.svelte:1201-1206`) — it will not lie to you about stale numbers. |
-| "port 8080 / 5175 already in use" | A previous run is still alive | `start-lux.bat -Stop` |
+| **The sliders and all the charts vanish**, one panel of text left over the map | A recompute failed — see §0 | **F5.** Or click the other area. Ignore what the panel says; it names the wrong cause and a script that does not exist. |
+| A **warning badge** appears in the header | The engine was unreachable *when the area loaded*, so you are looking at a frozen snapshot | Restart: `start-lux.bat -Stop`, then `start-lux.bat`. This badge is deliberate (`App.svelte:1201-1206`) — it will not lie to you about stale numbers. Note it does **not** appear for the §0 case. |
+| **"2 of 9 checks failed - nothing was started"**, two red lines about ports 8080 / 5175 | Last night's servers are still running | `start-lux.bat -Stop`, then start again. The red lines print this fix themselves. **Or just open http://localhost:5175/ — if those ports are busy, the demo is already running.** |
 | Engine window shows compiler errors | Should not happen — it compiled clean tonight | Nothing was started; the errors name file and line |
 | Map is a flat colour | No internet for the tiles | Expected, see §4. Carry on — the overlays are all local |
 
