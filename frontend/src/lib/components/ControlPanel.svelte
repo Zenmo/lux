@@ -85,64 +85,31 @@
   // (f_nextPage/f_previousPage use modulo), and hidden entirely when a tab has one page or none.
   // Page membership comes from the catalog's own groups in add-order — data-driven, no hardcoded page lists.
   //
-  // OPTION B (Auke, 26 Jul): a page the ORIGINAL has and we do not build yet gets an EMPTY page in the right
-  // place in the click chain, labelled "Nog niet gebouwd — hier komt …". One such page exists in Z1:
-  // Transport page 2/2 ("Verhouding - VrachtWagens" + "Verhouding - Busjes", screenshot chrome_99yncCPgz7).
+  // THE PAGES ARE THE ENGINE'S PAGES, AND ONLY THOSE. The original has one transport page more than the
+  // catalog serves ("Verhouding - VrachtWagens" + "Verhouding - Busjes", screenshot chrome_99yncCPgz7): its
+  // group `mob_companies2` is not in the payload, so its five truck/van ratio sliders do not exist to bind.
+  // Until 28 Jul that page was drawn anyway, empty, carrying a line that said so. It is gone: the rail now
+  // shows exactly the pages that have controls, and the missing group stays written down in the vault gap
+  // list instead of on screen. The day the catalog does serve `mob_companies2`, it appears by itself —
+  // membership below comes from the catalog's own groups in add-order and nothing here filters it out.
   //
-  // MEASURED AGAINST THE LIVE ENGINE, 26 Jul, GET http://localhost:8080/catalog (24 642 bytes, HTTP 200): the
-  // mobility tab serves ONE group, `mob_companies1` "Bedrijven — algemeen", with 2 controls
-  // (company_spread_charging, company_mobility_demand_reduction_pct). `mob_companies2` is not in the payload,
-  // so the five truck/van ratio sliders do not exist to bind — hence this page, not a fake one. The filter in
-  // `pages` below keys on the group ID, so the day the catalog does serve `mob_companies2` the real page takes
-  // this one's place automatically and the placeholder disappears with it. Checked 26 Jul by running that
-  // filter over the live payload twice: as served → 2 pages, page 2 is this placeholder; with a
-  // `mob_companies2` group spliced into the same payload → 2 pages, page 2 is the real group and the
-  // placeholder is gone. (There is no test runner in this frontend yet, so that is a harness over the real
-  // JSON, not a committed unit test — the rendering of the served state below IS verified in the browser.)
-  const PLACEHOLDER_PAGES = {
-    mobility: [{
-      id: 'mob_companies2',
-      // The label the ENGINE already has for this group (SliderCatalog.GROUP_ORDER declares
-      // `new GroupDef("mob_companies2", "mobility", "Mobiliteit", "Bedrijven — voertuigmix")`), so the header
-      // does not rename itself on the day the group starts arriving. The ORIGINAL's own blocky header on this
-      // page is "BEDRIJVEN", the same word as page 1/2 — but the app already shows the engine's composed label
-      // on page 1 ("Bedrijven — algemeen"), and matching that is what keeps the two pages apart here.
-      get label() { return t('controls.page.companiesVehicleMix') },
-      get placeholder() { return t('controls.page.companiesVehicleMix.placeholder') },
-      get detail() { return t('controls.page.companiesVehicleMix.detail') },
-    }],
-  }
   // Sub-headings the ORIGINAL draws INSIDE a page, above a run of sliders. They are presentation text in the
   // AnyLogic model, not catalog data, so they are transcribed here from Auke's own captures and keyed by group
   // id. A heading names controls that are ALREADY served — it invents no control and no number.
   const PAGE_SECTION_TITLE = {
     get el_collective() { return t('controls.section.regional') }, // chrome_BSqTJprJKl.png, above the four served controls
   }
-  // A section INSIDE a page that the original has and we do not: the three "Lokaal niveau" add-buttons on the
-  // COLLECTIEF page (screenshot chrome_BSqTJprJKl). The heading is the original's own; the block underneath
-  // says what is missing and what is real.
-  //
-  // MEASURED, same catalog read: the electricity tab DOES serve `el_collective` "Collectief" with all four of
-  // the original's "Regionaal niveau" controls — large_scale_pv_ha (11.8–61.8 ha), large_scale_wind_mw
-  // (9.2–29.2 MW), grid_batteries_mwh (10–30 MWh) and the grid_curtailment checkbox — so those render live and
-  // are NOT placeholders. Only the three yellow add-buttons are missing, and they are not sliders at all:
-  // they drop a single park or battery onto the map, which needs f_createGridConnectionDuringRuntime plus the
-  // GIS polygons. No catalog group can ever fill them, so this one has no auto-replace guard by design.
-  const PLACEHOLDER_SECTIONS = {
-    el_collective: {
-      get title() { return t('controls.section.local') },
-      get placeholder() { return t('controls.section.local.placeholder') },
-      get detail() { return t('controls.section.local.detail') },
-    },
-  }
+  // The COLLECTIEF page also carries a "Lokaal niveau" block in the original (screenshot chrome_BSqTJprJKl):
+  // three yellow add-buttons that drop a single solar park, wind park or neighbourhood battery onto the map.
+  // They are not sliders, so no catalog group can ever fill them — they need runtime grid-connection creation
+  // plus the GIS polygons. Until 28 Jul the block was drawn empty with a line saying so; it is gone now, and
+  // the gap stays written down in the vault instead. What the page DOES serve is untouched and real: the
+  // electricity tab's `el_collective` group carries all four "Regionaal niveau" controls — large_scale_pv_ha
+  // (11.8–61.8 ha), large_scale_wind_mw (9.2–29.2 MW), grid_batteries_mwh (10–30 MWh) and the
+  // grid_curtailment checkbox.
 
   let pageIndex = $state(0)
-  const pages = $derived.by(() => {
-    const real = current?.groups ?? []
-    if (real.length === 0) return real
-    const extra = (PLACEHOLDER_PAGES[current?.id] ?? []).filter((p) => !real.some((g) => g.id === p.id))
-    return extra.length ? [...real, ...extra] : real
-  })
+  const pages = $derived(current?.groups ?? [])
   const page = $derived(pages[Math.min(pageIndex, pages.length - 1)])
   const pageNumber = $derived(pages.length ? Math.min(pageIndex, pages.length - 1) + 1 : 0)
   function nextPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) + 1) % pages.length }
@@ -373,41 +340,24 @@
       </h3>
 
       <div class="z1-card-body" class:is-busy={busy}>
-        {#if page.placeholder}
-          <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
-            <p>{page.placeholder}</p>
-            {#if page.detail}<p class="z1-gap-detail">{page.detail}</p>{/if}
-          </div>
-        {:else}
-          <!-- The original's own sub-heading above the served controls, when this page has one. -->
-          {#if PAGE_SECTION_TITLE[page.id]}
-            <p class="z1-section" data-testid="z1-section">{PAGE_SECTION_TITLE[page.id]}</p>
-          {/if}
-          {#each page.sliders ?? [] as def (def.id)}
-            <div class="z1-ctl">
-              <div class="z1-ctl-main">
-                {#if def.kind === 'CHECKBOX'}
-                  <Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
-                {:else if def.kind === 'ENUM'}
-                  <Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
-                {:else}
-                  <Slider {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
-                {/if}
-              </div>
-              <div class="z1-ctl-info"><InfoPopover title={def.label} info={sliderInfo(def)} /></div>
-            </div>
-          {/each}
-
-          {#if PLACEHOLDER_SECTIONS[page.id]}
-            <!-- Heading in the ORIGINAL's words, then the honest block: the reader sees the same two-section
-                 page the original has, and reads inside the block which half is real. -->
-            <p class="z1-section" data-testid="z1-section">{PLACEHOLDER_SECTIONS[page.id].title}</p>
-            <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
-              <p>{PLACEHOLDER_SECTIONS[page.id].placeholder}</p>
-              <p class="z1-gap-detail">{PLACEHOLDER_SECTIONS[page.id].detail}</p>
-            </div>
-          {/if}
+        <!-- The original's own sub-heading above the served controls, when this page has one. -->
+        {#if PAGE_SECTION_TITLE[page.id]}
+          <p class="z1-section" data-testid="z1-section">{PAGE_SECTION_TITLE[page.id]}</p>
         {/if}
+        {#each page.sliders ?? [] as def (def.id)}
+          <div class="z1-ctl">
+            <div class="z1-ctl-main">
+              {#if def.kind === 'CHECKBOX'}
+                <Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
+              {:else if def.kind === 'ENUM'}
+                <Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
+              {:else}
+                <Slider {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
+              {/if}
+            </div>
+            <div class="z1-ctl-info"><InfoPopover title={def.label} info={sliderInfo(def)} /></div>
+          </div>
+        {/each}
       </div>
     </div>
   {/if}
@@ -541,13 +491,4 @@
     font: 700 var(--lux-text-sm)/1.3 var(--lux-font-body);
     color: var(--lux-text);
   }
-
-  /* Option B: a screen the original has and we do not yet, named, in the right place in the click chain. */
-  .z1-gap {
-    padding: var(--lux-space-4);
-    border: 1px dashed var(--lux-border-strong); border-radius: var(--lux-radius-md);
-    background: color-mix(in srgb, var(--lux-surface) 55%, transparent);
-    font-size: var(--lux-text-sm); font-weight: 600; line-height: 1.4; color: var(--lux-text-muted);
-  }
-  .z1-gap-detail { margin-top: var(--lux-space-2); font-weight: 400; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
 </style>
