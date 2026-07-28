@@ -86,35 +86,20 @@
   --lux-space-7: 40px;
   --lux-space-8: 56px;
 
-  /* Radii — THE HOUSE CORNER SHAPE: "hoek rechtsboven vierkant" (top-right corner square).
-     Chosen by Auke on 26 Jul 2026, card A-35, option B, out of four live try-outs
-     (`lux-vault/Plans/POC - corner shapes.md`). The inverse accent of the Zenmo/LUX trademark:
-     every rounded rectangle keeps three rounded corners and loses the TOP-RIGHT one. Shorthand
-     order is TL TR BR BL, so each radius token is a 4-value shorthand `<R> 0 <R> <R>`.
-     Magnitudes are unchanged from the scale that shipped before — this is about the missing
-     corner, not about rounder corners.
-
-     THE ONE TRAP, and the reason a handful of call sites are written out as literals: a 4-value
-     custom property is only legal where it lands in a `border-radius:` SHORTHAND on its own. It is
-     illegal in a longhand (`border-top-left-radius`) and illegal nested inside another shorthand —
-     `border-radius: 0 0 var(--lux-radius-lg) var(--lux-radius-lg)` expands to TEN values, so the
-     browser drops the whole declaration and the element silently goes square on all four corners.
-     That failure is invisible in review and invisible to svelte-check; it only shows on screen.
-     So: if you need a per-corner shape, WRITE THE NUMBERS OUT (see the sites that do, each with a
-     one-line note). Per-corner Tailwind utilities (rounded-t-*, rounded-tl-*) hit the same trap —
-     grep confirms this app uses none, and adding one would need a literal instead.
-     `tools/corner-audit.mjs` resolves every border-radius in the source and fails on a >4-slot
-     value, so the trap cannot come back unnoticed. */
-  --lux-radius-sm: 6px 0 6px 6px;
-  --lux-radius-md: 10px 0 10px 10px;
-  --lux-radius-lg: 14px 0 14px 14px;
-  /* Pills/circles stay pills/circles — the accent is a corner, and a pill has none. A square corner
-     on a circle is damage, not style, so --lux-radius-full is deliberately untouched. */
+  /* Radii — one number each, so every box is rounded on all four corners. Three steps: small for
+     chips and buttons, medium for cards, large for the big panels. A box that is glued to a
+     neighbour (a tab on top of a panel, a panel under a tab band) writes its own numbers at the
+     site, because there the joined edge has to stay straight. */
+  --lux-radius-sm: 6px;
+  --lux-radius-md: 10px;
+  --lux-radius-lg: 14px;
+  /* Pills and circles: 999px is far larger than any element, so the shape always closes fully. */
   --lux-radius-full: 999px;
   /* Merkvorm: rechthoek met één afgeronde hoek linksonder (Zenmo-vormtaal).
      Gebruik voor callouts, info-popovers en uitgelichte tekstblokken.
-     Keeps the big bottom-left brand corner (20px) and squares the top-right like everything else. */
-  --lux-radius-brand: 10px 0 10px 20px;
+     The only radius that is not uniform: the bottom-left corner is much wider (20px) than the
+     other three, and that wide corner is what makes the brand shape recognisable. */
+  --lux-radius-brand: 6px 6px 6px 20px;
 
   /* Layout — "sits below the app header".
      The E0 audit found FOUR numbers for this one relationship at 12 sites: 64px (.panel-dock,
@@ -597,8 +582,7 @@
 /* Nette scrollbars in panelen */
 .lux-scroll { scrollbar-width: thin; scrollbar-color: var(--lux-border-strong) transparent; }
 .lux-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
-/* corner-audit: exempt — the scrollbar thumb is a browser part, not a panel; the house corner shape
-   (A-35) is about the app's boxes, and a notched thumb would just look broken while it slides. */
+/* The scrollbar thumb is a browser part, not a panel, so it keeps its own small radius. */
 .lux-scroll::-webkit-scrollbar-thumb { background: var(--lux-border-strong); border-radius: 4px; }
 
 /* Focus — zichtbaar op ELK interactief element, niet weghalen.

@@ -87,13 +87,9 @@
      flip with the theme yet — the plan runs the light theme first — so this header looks the same in dark
      mode until the dark pass gives them per-theme values. */
   .rt {
-    /* House corner shape (A-35, top-right square). Numbers written out, NOT
-       `var(--lux-radius-md) var(--lux-radius-md) 0 0` — the token is a 4-value shorthand and nesting
-       it inside another shorthand is invalid CSS (see lux-tokens.css). 10px = --lux-radius-md.
-       This band is an attachment: its bottom edge butts the panel below, so only the two top corners
-       were ever rounded. The top-right one is the free corner and it goes square; the joined bottom
-       edge stays square as it was, so the tab look is untouched. */
-    border-radius: 10px 0 0 0;
+    /* 10px = --lux-radius-md. This band is an attachment: its bottom edge butts the panel below, so
+       only the two top corners are rounded and the joined bottom edge stays straight. */
+    border-radius: 10px 10px 0 0;
     overflow: hidden;
     flex: none;
   }
@@ -111,10 +107,9 @@
   .rt__tab {
     flex: 1 1 0;
     min-width: 0;
-    /* House corner shape (A-35), written out — a 4-value token cannot nest in a shorthand. 6px =
-       --lux-radius-sm. Same treatment the main screen's tabs already had; the band's 3px padding keeps
-       the last tab's square top-right corner inside the band. */
-    border-radius: 6px 0 0 0;
+    /* 6px = --lux-radius-sm. A tab sits ON the row below it, so only its top corners are rounded;
+       the bottom edge has to run straight into that row. Same treatment as the main screen's tabs. */
+    border-radius: 6px 6px 0 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;

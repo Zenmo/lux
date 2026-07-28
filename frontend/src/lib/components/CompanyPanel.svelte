@@ -1271,10 +1271,8 @@
     background: var(--lux-surface);
     border: 1px solid var(--lux-border);
     border-top: 0;
-    /* House corner shape (A-35). Written out because a 4-value token cannot nest in a shorthand
-       (see lux-tokens.css). 14px = --lux-radius-lg. Shape is UNCHANGED, on purpose: this card hangs
-       under the tab band, so its top corners were already square and there is no free top-right
-       corner to take away. */
+    /* 14px = --lux-radius-lg. This card hangs under the tab band, so its two top corners stay
+       straight where they meet the band; only the two bottom corners are rounded. */
     border-radius: 0 0 14px 14px;
     box-shadow: var(--lux-shadow-1);
   }
@@ -1300,9 +1298,7 @@
     height: 14px;
     padding: 0;
     border: 1px solid var(--lux-border);
-    /* House corner shape (A-35). These are real clickable buttons (24x7 hour grid), so they follow
-       the rule; at a 2px radius on a 14px cell the notch is near-invisible, which is the intent. */
-    border-radius: 2px 0 2px 2px;
+    border-radius: 2px;
     background: transparent;
     cursor: pointer;
   }

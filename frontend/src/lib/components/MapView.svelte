@@ -1560,7 +1560,6 @@
      De stip draagt de klasse in TWEE cues: de vulling (dataviz-palet) en de ringdikte (box-shadow, per rij
      gezet) — dezelfde ringdikte-stap die de kaartlagen gebruiken. */
   .lg-dot { display: inline-block; border-radius: var(--lux-radius-full); flex: none; }
-  /* corner-audit: exempt — map legend swatch, 12x10px. Too small for the house shape (A-35) to read
-     as anything but a rendering fault, and its shape is a meaning cue that must match the other rows. */
+  /* Map legend swatch, 12x10px. Its shape is a meaning cue that must match the other rows. */
   .lg-sw { display: inline-block; width: 12px; height: 10px; border-radius: 2px; opacity: 0.55; flex: none; }
 </style>
