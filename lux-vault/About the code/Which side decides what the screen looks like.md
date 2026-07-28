@@ -1,150 +1,155 @@
 # Which side decides what the screen looks like
 
-*A question asked while reading ask 1 of [[Evaluation - how much of Erik's API design is built]]: that note says the connection between engine and screens "decides what the screen looks like". Which decisions are those exactly, and which side of the system should be making them? This note builds the answer from the bottom: first the names, then the border, then the six kinds of decision, then the answer.*
+*A question asked while reading ask 1 of [[Evaluation - how much of Erik's API design is built]]: that note says the connection between engine and screens "decides what the screen looks like". Which decisions are those, and which side should be making them? This note is written to be read with no prior knowledge.*
 
-**Measured on `215e740`**, 28 July 2026. Written to be read without prior context: every term is defined before it is used, and each piece of software gets exactly one name that is used everywhere.
+**Measured on `535e64b`**, 28 July 2026.
 
-**One thing to be clear about before anything else.** Ate's drawing in [issue #13](https://github.com/Zenmo/lux2/issues/13) is an attempt to **draw Erik's proposal**, not a second opinion about it. It is therefore not independent evidence for anything: where it agrees with Erik's text it is the same evidence drawn, and where it says something the text does not, that is a place where the text was unclear, or was read differently, or has not been decided yet. §6 lists the three places where the drawing is more specific than the text. This note treats the drawing as an illustration and a set of questions, never as a source.
+## Read this first: the entire vocabulary
 
-## 1. The pieces, and the one name each gets
+Seven names. **No other name for any part of this system appears anywhere in this note.** If you meet one, that is a mistake in the note, not a gap in the reader.
 
-Six pieces matter for this question. Each gets one name here and that name is used everywhere below.
+| Name | What it is |
+|---|---|
+| **the engine** | The simulation itself: houses, heat pumps, cables, the year being calculated. A proper name; never translated, never replaced by a description. |
+| **the Java program** | The program the engine lives inside. It runs on one computer. |
+| **the browser app** | The web page the person looks at and clicks. It runs on the person's computer. |
+| **a screen** | One page of the browser app. There are several: the main screen, the company screen, the energy-hub screen. |
+| **a message** | Text sent from the Java program to the browser app, or back. It is text, not software. |
+| **a setting** | Something about the simulation a person is allowed to change. Example: *what share of the houses has a heat pump*. |
+| **a control** | The thing on a screen you drag or tick in order to change a setting. Example: *a slider running from 0 to 100*. |
 
-| Name used in this note | What it physically is | Where it is today |
-|---|---|---|
-| **the engine** | The simulation itself: houses, heat pumps, cables, the year being computed. Proper name, never translated. | `energy.lux.model`, 210 Java files. Built and working. |
-| **the service layer** | A list of whole tasks, one per thing a screen could want — "set 20 % of houses to a heat pump", "give me the totals for this neighbourhood" — each turning one screen-sized request into the many small engine operations it takes. See §1a. | **Does not exist under that name.** About 7,500 lines sit in that position across three packages. |
-| **the listener** | The one piece that holds a network port open, receives a request from the browser, and sends an answer back. It converts formats and nothing else. | `CatalogServer.java`, a Java class of 890 lines — which also does several other jobs, see §1b. In Erik's proposal this is the "API Server"; Ate draws it as the "(Kotlin) API Server". |
-| **the message** | The JSON text that actually travels over the network. Not a piece of software — a piece of text. | Nine kinds of request, described key by key in [[Contract inventory - the 9 API endpoints]]. |
-| **the client library** | A small typed library on the browser side whose job is to send those messages and hand back proper objects, so the screens never touch raw text. | `frontend/src/lib/api.js`, 135 lines of untyped JavaScript. |
-| **the browser app** | The web page the person looks at and clicks. | The Svelte application in `frontend/`. |
+Two words are deliberately **not** used in this note:
 
-**Never used in this note: the bare word "API".** It has at least three meanings in our conversations — the message, the listener, and loosely "everything on the Java side" — and mixing them is the main way this discussion goes wrong. Where a source is quoted using it, the intended meaning is stated in square brackets.
+- **"API"** — in our conversations it means at least three different things: the message, the part of the Java program that sends it, and loosely "everything on the Java side". Where Erik is quoted using it, the meaning he intends is written in square brackets inside the quote.
+- **"front" and "back"** — only meaningful relative to the person, who sits at the browser app, so *front* would be the browser app and *back* the Java program. Because that is easy to read backwards, this note says **the Java program** and **the browser app** every time.
 
-### 1a. What a service layer is, from scratch
+**A setting and a control are not the same thing, and that distinction is the whole subject of this note.** A setting is a fact about the simulation. A control is a thing on a screen. One setting can be shown by different controls, or by no control at all.
 
-The engine has thousands of small controls inside it, at the level of one house and one heat pump. No screen ever wants that level. A screen wants one bigger thing: *set a fifth of the houses to a heat pump*, or *what are this neighbourhood's totals*.
+*That this note keeps to those seven names is checked by machine, not promised. `C:\dev\lux2\tools\vocab-scan.mjs` holds a list of 39 banned words — jargon, and near-synonyms of the seven — and reports every one with its line number, skipping code, direct quotes, note titles and the appendix. Measured on this note: **2 reported, both reviewed and correct** — the title of another note, and the one sentence that quotes an ambiguous phrase in order to retire it. Proved able to fail: a test sentence built from five of the banned words reports all five. Re-run it with:*
 
-A **service layer** is a written-down list of exactly those bigger tasks — one function per task — living on the same side as the engine. Each function knows how to turn one screen-sized wish into the many small engine operations it requires.
+```
+node tools/vocab-scan.mjs "lux-vault/About the code/Which side decides what the screen looks like.md" en
+```
 
-Why it is a different thing from the listener: the listener only changes the *form* of information (text to numbers and back). The service layer does the *work* (knowing that "a fifth of the houses" means walking every house and swapping equipment). Form-changing versus real work.
+## 1. The two sides, and what crosses between them
 
-### 1b. Why `CatalogServer.java` is confusing to talk about
+There is exactly one hard border here: **the network**.
 
-In Erik's proposal and in Ate's drawing, the listener is a thin thing that only converts formats. In our code today, that one class is the listener **and** a large part of the service layer **and** the catalogue of settings **and** the keeper of which model is loaded. So the sentence "the server does X" is ambiguous in our repository in a way it is not in the proposal. Where this note means today's class it says `CatalogServer.java`; where it means the thin thing it says the listener.
+- On one side, **the Java program**. It holds the engine.
+- On the other side, **the browser app**.
+- Between them travel **messages**, and nothing else. They are written in a text format called JSON, which is just a way of writing numbers and words so both sides read them the same way.
 
-## 2. Where the border runs, and what "front" and "back" mean
+Everything else — how the Java program is arranged inside, how the browser app is arranged inside — is a separate discussion. §7 covers the inside of the Java program for whoever wants it; nothing in the answer depends on it.
 
-There is exactly **one** hard border in this system: the **network connection**. Everything else is a matter of how one side is organised internally.
+## 2. The six kinds of decision that cross the border
 
-- **The Java side** — one program running on a computer. It holds the engine, the service layer and the listener.
-- **The browser side** — a web page, possibly on a different computer. It holds the client library and the browser app.
-- Between them, over the network, travel **messages**: JSON text, and nothing else.
-
-"Front" and "back" are only meaningful relative to the person using the system. The person sits at the browser. So **front** means the browser side and **back** means the Java side. Because that is easy to get backwards, **this note does not use those two words at all** — it says *the Java side* and *the browser side*, which cannot be misread.
-
-## 3. The six kinds of decision that cross the border
-
-Six different kinds of thing travel from the Java side to the browser side today. They are not the same sort of thing, and the entire question is where the line falls between them.
+Six different kinds of thing travel from the Java program to the browser app today. The whole question is where the line falls between them.
 
 | # | The decision | A real example from our code | What it is about |
 |---|---|---|---|
-| 1 | **That a setting exists at all** | there is a control called `pv_rooftop_pct` | the subject |
-| 2 | **What it does to the engine** | moving it adds rooftop solar until N % of houses have it | the subject |
-| 3 | **Between which bounds it runs** | `min` 0, `max` 100, read live from the engine | the subject |
-| 4 | **What it is called, in Dutch** | 37 slider names, 9 group names, 7 scenario names, 43 company control names, 60 help paragraphs | the appearance |
-| 5 | **Which kind of control draws it** | the company message sends `slider`, `button`, `checkbox`, `radio`, `combo`, `editbox`, `composite` | the appearance |
-| 6 | **Where it sits, and whether it is shown at all** | tabs containing groups containing sliders; `column: week\|weekend\|none`; lists of which charts and which map buttons are visible | the appearance |
+| 1 | **That a setting exists** | there is a setting called `pv_rooftop_pct` | the simulation |
+| 2 | **What the setting does to the engine** | raising it adds rooftop solar panels until that share of houses has them | the simulation |
+| 3 | **Between which limits the setting runs** | 0 to 100, read from the engine while it runs | the simulation |
+| 4 | **What the setting is called, in Dutch** | 37 setting names, 9 headings, 7 scenario names, 43 company setting names, 60 help paragraphs | the appearance |
+| 5 | **Which kind of control shows it** | one message names seven kinds: `slider`, `button`, `checkbox`, `radio`, `combo`, `editbox`, `composite` | the appearance |
+| 6 | **Where the control sits, and whether it is shown** | controls grouped under headings under tabs; `column: week\|weekend\|none`; lists of which charts and which map buttons appear | the appearance |
 
-**The complaint in ask 1 of the evaluation is only about 4, 5 and 6.** A message that says *this setting exists, it runs from 0 to 100, it currently reads 20* is doing exactly the job it should. Nothing in this note argues against 1, 2 or 3.
+**The complaint in ask 1 of the evaluation is only about 4, 5 and 6.** A message saying *this setting exists, it runs from 0 to 100, it currently reads 20* is doing exactly what it should. Nothing here argues against 1, 2 or 3.
 
-Where a single collective word is needed below, **appearance decisions** means kinds 4, 5 and 6, and nothing else.
+Below, **appearance decisions** means kinds 4, 5 and 6, and nothing else.
 
 ### The clearest single exhibit
 
-`backend/merged/src/main/java/energy/lux/catalog/SliderKind.java` is 22 lines, and its own documentation writes the problem down without meaning to:
+`backend/merged/src/main/java/energy/lux/catalog/SliderKind.java` is 22 lines, and its own comment writes the problem down without meaning to:
 
 > It tells the frontend which control to render **and** the engine which effect family applies.
 
-One field, two jobs, two audiences. Its five values are three different vocabularies mixed together: `SLIDER_GC_CAPACITY`, `ASSET_PERCENTAGE` and `PROFILE_SCALING` say what the number *means* (kind 2); `CHECKBOX` names a kind of control (kind 5); `ENUM` names a data type (neither).
+One field, two jobs. Its five values are three unrelated vocabularies in one list: `SLIDER_GC_CAPACITY`, `ASSET_PERCENTAGE` and `PROFILE_SCALING` say what the number *means* (kind 2); `CHECKBOX` names a kind of control (kind 5); `ENUM` says only that the value is one choice out of a list.
 
-### The grey zone, stated plainly
+### Three fields that sit genuinely on the line
 
-Three fields sit genuinely on the line, and reasonable people place them differently:
+- **the unit** (kW, %, ha) — counted here as the simulation: the unit is part of what the number is, while how it is printed is appearance.
+- **the step size** — the simulation when the engine can only accept whole numbers; appearance when it only controls how smoothly a control drags.
+- **whether a control is switched off, and the sentence saying why** — that it cannot be used is the simulation (the physics behind it was never ported); the sentence explaining that to a person is appearance.
 
-- **`unit`** (kW, %, ha) — this note counts it as subject: the unit is part of what the number is, while how it is *printed* is appearance.
-- **`step`** — subject when the engine can only accept whole units, appearance when it only controls how smoothly a slider drags.
-- **`disabled` and `disabledReason`** — that a control cannot be used is subject (the physics behind it is not ported); the sentence explaining that to a person is appearance.
+Nothing in the answer depends on where these three land.
 
-Nothing in the answer below depends on where these three land.
+## 3. This is two questions, not one
 
-## 4. This is two questions, not one
+- **Question A — which side decides?** Are appearance decisions made in the Java program and sent in the message, or made in the browser app? *This is ask 1 of the evaluation, and the subject of this note.*
+- **Question B — how is the Java program arranged inside?** *This is ask 2 of the evaluation, and a different discussion. §7 has the vocabulary for it.*
 
-They get mixed together constantly, so they are separated here and only the first is answered:
+A wrong answer to B does not move the answer to A, or the other way round.
 
-- **Question A — which side decides?** Should appearance decisions be made on the Java side and shipped in the message, or made on the browser side? *This is ask 1 of the evaluation, and the subject of this note.*
-- **Question B — how is the Java side organised inside?** Should there be a named service layer between the engine and the listener, and in which language? *This is ask 2 of the evaluation, and a different discussion.*
+## 4. Question A, answered
 
-A wrong answer to B does not change the answer to A, and vice versa.
-
-## 5. Question A, answered
-
-There are **two** independent yardsticks, plus one fact and one illustration. Counting the illustration as a third yardstick would be counting Erik twice.
+Two independent yardsticks, plus one fact. **Ate's drawing is not a third yardstick** — see §5.
 
 ### Yardstick 1 — ordinary software practice
 
-Appearance decisions belong on the browser side. The reasoning is plain separation of concerns: a message across a network is a boundary of the *subject*, not of one particular *picture* of it. Words in one language, the choice of control, and page layout are all properties of one way of showing the data, and any second consumer of the same message — a report, an automated test, another project's screen — wants none of them.
+Appearance decisions belong in the browser app. A message across a network is a boundary of *the simulation*, not of one particular picture of it. Words in one language, the choice of control, and page layout are properties of one way of showing the numbers; any second reader of the same message — a report, an automated check, another project's browser app — wants none of them.
 
-The counter-case is real and deserves stating: there is a school called **server-driven UI** in which the Java side does send layout and the browser is a dumb renderer. It exists for one reason — to change an application without redeploying it, classically a mobile app that must pass through an app store. **That reason does not apply here**, because Erik's document states the message contract and the browser app are always deployed together, which is also why he says no versioning is needed. The single strongest argument for the pattern is absent.
+The counter-case is real and worth stating. There is a way of building software (you may see it called *server-driven UI*) in which the Java program does send the layout and the browser app only draws what it is told. It exists for one reason: to change an application without installing a new version of it — classically a phone app that must pass through an app store first. **That reason does not apply here.** Erik's document states that the message and the browser app are always installed together, which is also why he says old messages need not keep working. The strongest argument for the pattern is simply absent.
 
 ### Yardstick 2 — Erik's document
 
-His instruction is explicit and one-directional:
+His instruction is explicit and points one way:
 
 > The API [= the message] does not prescribe which UI elements should be visible. This is not the case in the current proof-of-concept. This logic should be removed.
 
-Same answer as yardstick 1.
+Same answer as yardstick 1. Two things bound how far that sentence reaches:
 
-Two things about that sentence are worth knowing, because they bound how far it reaches:
-
-- **He states what the message must not carry. He does not say how the browser side should then organise itself.** That is deliberate: his layer list is engine, service layer, listener, client library, UI components — and he writes that *"the scope of this design document is the Service, API Server and Client"*. **UI components are explicitly out of scope**, as is the engine.
-- **He names one open question himself**, hoping to *"find a happy medium where the API [= the message] stays data-centric but is still maps to the use cases of the frontend"*. That is not a contradiction with the instruction above: a message can be organised around what the screens need to do — one call per task — while carrying no words, no control types and no layout. He also lists "specific endpoints and data structures" among the things he skipped for time, so the precise line is knowingly left undrawn rather than drawn twice.
+- **He says what the message must not carry, and deliberately says nothing about how the browser app should then be arranged.** He lists five parts of the system and writes: *"The scope of this design document is the Service, API Server and Client"* — the parts that draw the screens are **outside** what he set out to describe, as is the engine.
+- **He names one open point himself**, hoping to *"find a happy medium where the API [= the message] stays data-centric but is still maps to the use cases of the frontend"*. That does not contradict the instruction: a message can be organised around the jobs the screens need done, while carrying no words, no kinds of control and no layout. He also lists the exact shape of the messages among the things he skipped for time.
 
 ### The fact — what our code does today
 
-All six kinds are decided on the Java side, in `energy.lux.catalog`: `SliderCatalog.java` alone is 1,266 lines. The browser app draws what it is handed.
+All six kinds are decided in the Java program. `SliderCatalog.java` alone is 1,266 lines.
 
-But the application does not agree with itself, and that matters more than the headline:
+But the browser app does not agree with itself, and that matters more than the headline:
 
-- **Four parts of the browser app already own their appearance decisions**, keyed by control name against a 1,096-row two-language table: `overlays.ts` (329 lines), `filters.ts` (500), `results.ts` (247), `ehub.svelte.ts` (254).
-- **The company screen already ignores the layout it is sent** — it receives 8 named groups with Dutch names and renders none of them, using its own list keyed by control name.
-- **Tab names are already decided on the browser side**; the name sent from the Java side survives only as a fallback that never fires.
-- **The lists of which charts and which map buttons are visible are read by no file in the browser app at all** — 1,067 bytes of instruction per request that nothing obeys.
+- **Four parts of the browser app already make their own appearance decisions**, looking each name up in a 1,096-row two-language table: `overlays.ts` (329 lines), `filters.ts` (500), `results.ts` (247), `ehub.svelte.ts` (254).
+- **The company screen already ignores the layout it is sent** — it receives 8 headings with Dutch names and draws none of them, using its own list instead.
+- **Tab names are already decided in the browser app**; the name sent by the Java program survives only as a fallback that never fires.
+- **The lists of which charts and which map buttons appear are read by no file in the browser app at all** — 1,067 bytes of instruction per message that nothing obeys.
 
-So the accurate description is not "the Java side decides the screen". It is: **the slider screen is the last place where it still does.** The rest already moved, one screen at a time, without anyone writing the rule down.
+So the accurate description is not "the Java program decides the screens". It is: **the main screen is the last screen where it still does.** The rest already moved, one screen at a time, without anyone writing the rule down.
 
-### Conclusion on question A
+### Conclusion
 
-Both yardsticks give the same answer, and most of the browser app has already adopted it in practice: **appearance decisions (kinds 4, 5 and 6) belong on the browser side; the subject (kinds 1, 2 and 3) belongs in the message.** The remaining argument is only about the three grey-zone fields in §3.
+Both yardsticks give the same answer, and most of the browser app already works that way in practice: **appearance decisions belong in the browser app; kinds 1, 2 and 3 belong in the message.** What remains arguable is only the three fields listed at the end of §2.
 
-## 6. What Ate's drawing adds on top of Erik's text
+## 5. What Ate's drawing adds on top of Erik's text
 
-The drawing is faithful on the two things Erik states most firmly: the layer stack, and the idea that one generic version is extended by a project-specific one. On three points it is **more specific than the text it is drawing**, which makes each of them a question rather than an answer.
+Ate's drawing in [issue #13](https://github.com/Zenmo/lux2/issues/13) is an attempt to **draw Erik's proposal**. It is not a second opinion, and therefore not separate evidence: where it agrees with Erik's text it is the same evidence drawn, and where it says more, that marks something the text left unclear or undecided.
 
-| # | What the drawing shows | What Erik's text says | Status |
-|---|---|---|---|
-| 1 | The listener is **Kotlin** | *"I have no strong opinions… The Server can be written in Java or Kotlin"*, and keeping the current Java one *"is OK too"* | The drawing settles a choice the text deliberately leaves open. |
-| 2 | The browser side splits into a "Generieke interface builder" and a "Project specifieke Interface builder" | UI components are **out of scope**; he only says the frontend *"does its own configuration and state management"* | Entirely the drawing's addition, in an area the text excludes. It is a reasonable reading, but it is not Erik's stated design. |
-| 3 | The browser app talks JSON straight to the listener | The **client library** is one of his five layers and one of the three in scope, with a full worked code example | The drawing has no box for it. |
+It is faithful on the two things Erik states most firmly: the list of parts, and the idea that a general version is extended by a project-specific one. On three points it is **more specific than the text it draws**, and each of those is a question for Erik rather than an answer.
 
-Point 2 is the one that touches this note's question, and it cuts both ways: the drawing puts appearance decisions on the browser side, which agrees with both yardsticks — but as an addition by the person drawing, not as something Erik wrote. It is worth asking him directly whether that is what he meant.
+| # | What the drawing shows | What Erik's text says |
+|---|---|---|
+| 1 | The part that receives messages is written in Kotlin | *"I have no strong opinions… The Server can be written in Java or Kotlin"*, and keeping today's Java one *"is OK too"* |
+| 2 | The browser app splits into a general and a project-specific builder | The parts that draw screens are **outside** what he set out to describe; he only says the browser app *"does its own configuration and state management"* |
+| 3 | The browser app exchanges messages directly with the Java program | He lists a fifth part between them, inside what he set out to describe, with a full worked code example. The drawing has no box for it. |
 
-## 7. What is actually still open
+Point 2 touches this note's question and cuts both ways: the drawing puts appearance decisions in the browser app, agreeing with both yardsticks — but as an addition by the person drawing, in an area the text excludes. Worth asking Erik directly.
 
-Three things, all small, all conversations rather than design problems:
+## 6. What is actually open
 
-1. **Where exactly the line falls between a setting and a control** — that is, the three grey-zone fields in §3.
-2. **One genuine collision between two of Erik's own rules**, which surfaces the moment anyone touches `SliderKind`. His naming rule says do not invent new words for concepts the domain already names — and the domain's own word for that thing is literally `CHECKBOX`. His typing rule says do not use loose text for things that are known when the code is compiled — and obeying it means replacing `CHECKBOX` with a value type the domain has never had a word for. Both cannot be followed literally on that one field. His own document resolves it: keep the better name as a comment.
-3. **The three points in §6**, to be put to Erik as questions about his intent, not as disagreements.
+1. Where the line falls for the three fields at the end of §2.
+2. One real collision between two of Erik's own rules, which appears the moment anyone touches `SliderKind.java`. His naming rule says do not invent new words for things the old AnyLogic app already named — and its word for that thing is literally `CHECKBOX`. His other rule says do not use loose text for things that are already known when the code is compiled — and obeying it means replacing `CHECKBOX` with a word saying what kind of number it is, which the old app never had. Both cannot be followed on that one field. His own document resolves it: keep the better name as a comment.
+3. The three points in §5, put to Erik as questions about what he meant.
 
 Worth carrying into the Monday debrief (card **A-05**).
+
+## 7. Appendix — the inside of the Java program
+
+Two further names, needed only for question B. Nothing in §4 depends on them.
+
+The engine can be told to do very small things: *give this one house a heat pump*. A screen never wants that size. A screen wants one bigger thing: *give a fifth of the houses a heat pump*. Call both of these an **instruction**, in two sizes.
+
+- **the service layer** — a written-out list of the big instructions, one entry per instruction, living inside the Java program. Each entry knows which small instructions the big one is made of. **In our code there is nothing under that name**, although about 7,500 lines sit in that position.
+- **the listener** — the part of the Java program that receives a message and sends one back. It only changes the form of information: text in, numbers out, and the other way round. It does no work of its own. Erik names this part `API Server`; Ate draws it as `(Kotlin) API Server`.
+
+The difference between the two is form-changing versus real work. Knowing that *a fifth of the houses* means walking every house and swapping equipment is real work, and belongs in the service layer.
+
+**Why `CatalogServer.java` is hard to talk about:** in Erik's proposal and in Ate's drawing the listener is thin. In our code that one file of 890 lines is the listener **and** much of the service layer **and** the list of settings **and** the keeper of which simulation is loaded. So "the server does X" is ambiguous in our code in a way it is not in the proposal.
