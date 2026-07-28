@@ -33,6 +33,7 @@
 
 | Note | What it was |
 |---|---|
+| [[The square corner rule and how it is checked]] | The house shape while it existed — every box with a square top-right corner, and the shorthand trap that silently broke it. The rule was undone on 28 July; the trap is still worth knowing. |
 | [[Audit - visual state of the five screens]] | How the five screens looked before the visual redesign started. |
 | [[Demo - Svelte in the AnyLogic order]] | Before and after, for showing the team what the reordering did. |
 | [[Proof - GUI tour 25 July]] | A walk through every screen of the running app on 25 July. |

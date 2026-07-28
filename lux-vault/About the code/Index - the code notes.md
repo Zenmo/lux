@@ -22,7 +22,6 @@ Start at [[Repo map]], then pick what you need.
 | [[Machine 2 setup]] | Click by click: getting a second machine able to clone, build, run and demo the app. |
 | [[Research - UI text management (NL-EN)]] | How the Dutch and English texts of the interface are managed, and who owns which string. |
 | [[UI key screenshots]] | 35 pictures of the app with every text replaced by its row name — read a button, find its row in the word list. |
-| [[The square corner rule and how it is checked]] | The house shape — every box keeps a square top-right corner: the tokens, the shorthand trap, the audit command. |
 | [[Research - sun rise and set in 3D-plus mode]] | Can the sun rise and set realistically in the 3D view while the simulation runs, and what would it cost. |
 | [[Kotlin middleware - Track K research]] | Whether a Kotlin layer belongs between the Java engine and the web interface. Research; the decision is open. |
 | [[Leidraad charts - parked until content]] | Why two chart buttons were removed, and what has to exist before they come back. |

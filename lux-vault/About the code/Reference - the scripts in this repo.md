@@ -80,13 +80,6 @@ All five are plain `node` — no TypeScript toolchain, no `npm install` — so e
 **`tools\i18n\check-key-parity.mjs`** — 132 lines · GitHub's checks.
 > "Key parity between the UI-string table and the code that reads it. Two directions, both red: MISSING — a key handed to `t(…)` that `labels.ts` does not have, so the UI would render `undefined`. ORPHAN — a key in `labels.ts` that appears nowhere in the source, a dead row that still costs Auke a line to review." The known orphans are frozen with a reason each in `tools\i18n\known-orphans.json`, so one more turns the check red.
 
-## The interface corner shape
-
-**`tools\corner-audit.mjs`** — 162 lines · run by hand after interface work; deliberately **not** wired into GitHub's checks.
-> "Guards the house corner shape. […] WHY A TOOL AND NOT JUST CARE. A 4-value custom property is only legal as the whole value of a `border-radius:` shorthand. Nest it inside another shorthand and it expands to TEN values, so the browser drops the entire declaration and the element goes square on all four corners. That failure is invisible in code review, invisible to svelte-check and invisible to `vite build`; it only shows on screen."
-
-Run it with `node tools/corner-audit.mjs`. Exceptions are marked at each site in the source with a `corner-audit: exempt — <reason>` comment. Background: [[POC - corner shapes]].
-
 ## The Java formatter chain
 
 Four scripts, one job: prove that a formatting pass over the ported Java changed **layout only** and never a number. GitHub's checks re-run the whole chain on every change under `backend\` or `tools\` and fail if re-running it produces different bytes, so the formatting cannot silently drift.

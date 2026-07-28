@@ -1,6 +1,8 @@
 # The square corner rule and how it is checked
 
-*The shape every box on the LUX2 screens follows, the trap that silently breaks it, and the audit that finds the breakage. How the shape was chosen is the record in [[POC - corner shapes]].*
+> **This rule is off.** On 28 July 2026 the team asked for round corners back, and the shape was undone the same night: the four radius tokens are single values again, the twelve hand-written per-corner declarations are round, and `tools/corner-audit.mjs` is deleted. Nothing in the running app carries a square top-right corner. What follows is the record of the shape while it existed — including the one real bug it caught, which is the part still worth reading.
+
+*The shape every box on the LUX2 screens followed, the trap that silently broke it, and the audit that found the breakage. How the shape was chosen is the record in [[POC - corner shapes]].*
 
 ## The rule
 
