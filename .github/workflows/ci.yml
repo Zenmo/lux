@@ -20,7 +20,7 @@
 #
 # Measured from GitHub's own per-job records over the repo's entire 25-26 Jul history: 239 runs,
 # 572 jobs, 2,071 billable minutes. The single biggest slice - 119 runs, 1,067 minutes, 52% of the
-# total - was pushes to main that changed NOTHING but markdown notes in lux-vault/ or Personal (Auke)/.
+# total - was pushes to main that changed NOTHING but markdown notes in lux2-vault/ or Personal (Auke)/.
 # Every one of those recompiled Java and ran the full test suite because a note changed. Two fixes,
 # neither of which changes what actually gets checked on a real code change:
 #
@@ -42,11 +42,11 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - 'lux-vault/**'
+      - 'lux2-vault/**'
       - 'Personal (Auke)/**'
   pull_request:
     paths-ignore:
-      - 'lux-vault/**'
+      - 'lux2-vault/**'
       - 'Personal (Auke)/**'
 
 # One in-flight run per branch; a newer push cancels the older. See COST CONTROL above.
@@ -175,7 +175,7 @@ jobs:
   # WHY IT IS CHEAP. Measured on 55889fc, this machine: the whole tool cost is ~7 s for all four
   # combinations below, order_check included. Job runtime is therefore dominated by checkout, JDK
   # setup and the one-time jar download - see the measured CI figure in
-  # lux-vault/Log-sessions/wave2/U1.md.
+  # lux2-vault/Log-sessions/wave2/U1.md.
   #
   # THE JAR IS NOT COMMITTED. tools/format_pipeline.py downloads google-java-format 1.28.0 from Maven
   # Central on first use and verifies it against a pinned sha256 (format_pipeline.py:68-95); a

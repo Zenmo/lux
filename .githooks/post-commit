@@ -1,5 +1,5 @@
 #!/bin/sh
-# C1 — leftover-source warning.  (Proposal: lux-vault/Plans/Proposal - gate the commit, not the desk.md)
+# C1 — leftover-source warning.  (Proposal: lux2-vault/Plans/Proposal - gate the commit, not the desk.md)
 #
 # Fires after a commit that contains source files, when OTHER source files of the same kind
 # are still sitting modified or staged.  That is the exact shape of PR #39's red on 25 Jul:

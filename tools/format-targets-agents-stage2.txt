@@ -2,7 +2,7 @@
 #   python tools/list_targets.py --agents --stage2 --write <this file>
 # Do not hand-edit: the split below is derived from the source, not typed.
 # 21 files, 2608 lines. Reasoning:
-#   lux-vault/Plans/"Plan - AnyLogic cleanup wave 2.md" section 3 (F5) and section 4 (U2)
+#   lux2-vault/Plans/"Plan - AnyLogic cleanup wave 2.md" section 3 (F5) and section 4 (U2)
 # Excluded from member reordering - frozen floor F5, reflective member order
 # (their declared field order feeds getDeclaredFields(), which Jackson follows):
 #   backend/merged/src/main/java/energy/lux/model/Actor.java

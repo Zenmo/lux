@@ -39,7 +39,7 @@ public class Agent {
      * pre-2026-07-25 line is preserved as a comment. Either restores the old behaviour exactly.
      *
      * <p><b>What it does NOT fix</b> (deliberately out of scope, still on the Monday dossier — the full call-site
-     * census is in {@code lux-vault\Plans\Dossier - post-load RNG stream sharing.md}). <b>Corrected 25 Jul,
+     * census is in {@code lux2-vault\Plans\Dossier - post-load RNG stream sharing.md}). <b>Corrected 25 Jul,
      * after that census:</b> this note first said post-load slider effects that add hobs or vehicles keep
      * consuming the stream. Measured, that is not what the code does — no hob is ever constructed
      * ({@code new J_EAConversionHob} occurs nowhere in {@code backend\merged\src\main\java}), and the only
