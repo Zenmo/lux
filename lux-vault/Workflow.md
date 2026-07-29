@@ -120,6 +120,8 @@ Auke reads instruments, not diffs. Report **numbers first**. "The code looks rig
 
 Full paths for anything outside `lux-vault\` (Obsidian can't link to it). Simple language, jargon in parentheses. Claim nothing that hasn't been measured — mark anything unverified as unverified.
 
+**Name a note with the folder it sits in, every time.** Whenever a vault note is mentioned in the chat, write the path inside the vault in front of it — `Working now\ → [[Some note]]`, `About the code\ → [[Another note]]`. Without it, finding the note means widening the preview or a full-text search. Inside the vault, links stay bare `[[Name]]` as Obsidian expects; this is a chat rule.
+
 **In chat, tone** — five rules, they hold for every answer:
 
 - **No compliment at the start.** Open with the answer, not with "good question" or "sharp observation".
