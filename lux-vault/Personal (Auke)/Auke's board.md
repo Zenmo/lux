@@ -13,7 +13,7 @@ kanban-plugin: board
 	- **B** — put both back, in the honest wording of your own option B of 26 July. *(~20 min; the two blocks return exactly where they were)*
 	- **C** — put back only the "Lokaal niveau" block, because those three buttons are the ones people ask about. *(~10 min)*
 	**Answer nothing and nothing changes** — they stay off the screen, and this card waits.
-
+	Auke: Put them back with the same wording. I only meant the text "nog niet gebouwd" was allowed to go if we actually build it. This was not about the text but about building the missing functionality.
 - [ ] **A-49 · Erik asks for changes of at most 1000 lines. Ours is 88,522 lines. How do we get back to reviewable?**
 	Erik's interface description asks that the work arrive as small pull requests a person can read one by one — no more than about 1000 lines each. Our commits are already that size; our *pull requests* are not. Twelve of the 47 merged so far broke that guideline, and the branch we are working on now is **538 commits and 88,645 changed lines** ahead of the shared branch (437 files outside the vault), so the next pull request off it starts 88 times over the limit. **Since 28 Jul that branch is on GitHub**, so Erik and Ate can see it. Full reading: [[Evaluation - how much of Erik's API design is built]].
 	**How do we get back to a base a reviewer can work from?**
@@ -71,6 +71,7 @@ kanban-plugin: board
 	- **B** — keep it, and write a header on it saying it is a superseded rough estimate. *(10 min; the toolbox keeps a file nobody will run)*
 	**Answer nothing and nothing changes** — the file stays where it is and this card waits.
 
+
 ## Do
 
 - [ ] **A-17 · The taste pass — open the screens and say what you don't like (~30–45 min). That is the only part of this card still waiting on you.**
@@ -107,7 +108,7 @@ kanban-plugin: board
 	**Two things deliberately keep their old shape** — say the word if you want either changed: **round things stay round** (the radio dots, the zoom button on the map, the round icon buttons — a square corner on a circle just looks broken), and **the tiny colour blocks in the legends stay as they are** (they are 9–16 pixels wide; a notch that small reads as a printing fault, and their shape is what tells the rows apart, which matters more than style).
 	**One thing worth knowing**: boxes that are glued to the box above them — the tab strips and the panel hanging under them — have no free top-right corner to square, so they look the same as before. That is the shape working, not a miss.
 	The four try-out branches and their ports are gone; the write-up stays in [[POC - corner shapes]]. Nothing waits on you.
-- Older closed cards live in [[Board archive - cards Auke has closed]].
+- [ ] Older closed cards live in [[Board archive - cards Auke has closed]].
 
 
 
