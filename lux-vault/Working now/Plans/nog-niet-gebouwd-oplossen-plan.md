@@ -2,7 +2,11 @@
 
 *Three asks that arrived together on the evening of 28 July 2026, after Auke spoke to the team: bring back the **graph that runs along while the simulation runs** (the AnyLogic one), **fill in the other places that say "nog niet gebouwd"**, and **give every box its round top-right corner back** (including deleting the script that enforced the square one). Auke is asleep while this runs; execution is authorised in the same message, so this note is a plan **and** the record of what is being built. Every number below was measured on this machine on 28 July 2026 unless it says "estimate".*
 
-**Status: DONE, night of 28→29 July.** Ten commits on `ui-remake-part2`, `bd518a7`…`dd15407`, 28 code files (+2,233/−1,357). Nothing pushed. The measured result is in [[Log]] (29 July) and [[Delivered]]; the two things deliberately left undone are on [[Task board]]; the one thing that needs Auke is card **A-50**. In one line: **the graph runs along, nine of the eleven places carry real numbers and two are off the screen, every corner is round, and the phrase occurs 0 times in the source and 0 times in the built bundle.**
+**Status: DONE, night of 28→29 July, corrected the same morning.** Thirteen commits on `ui-remake-part2`, `bd518a7`…`f66a00a`, all pushed. The measured result is in [[Log]] (29 July); the outputs are in [[Delivered]]; what was deliberately left undone is on [[Task board]].
+
+**The correction matters more than the original plan, so it is stated here too.** §4 of this note decided that a surface with no real numbers behind it should lose the words *"nog niet gebouwd"*. Auke's answer on card A-50 reversed that: **the label goes only where the original's function was actually built — it was never a wording problem.** Measured against that rule, exactly **one** of the eleven qualifies (*Live simulatie*). The other ten carry the label again, and where last night added a genuinely useful second view of the same question, the label now stands **above** that view instead of in place of it. So the reader gets both: what the original does that this app does not, and the real numbers that can be shown.
+
+In one line: **the graph runs along, every corner is round, and every gap that is still a gap says so — with the best real numbers we have underneath it.**
 
 ---
 
