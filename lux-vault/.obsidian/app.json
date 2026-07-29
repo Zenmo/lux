@@ -1,5 +1,5 @@
 {
-  "showInlineTitle": false,
+  "showInlineTitle": true,
   "attachmentFolderPath": "assets",
   "alwaysUpdateLinks": true,
   "newLinkFormat": "shortest",
