@@ -13,6 +13,7 @@
   import Panel from './Panel.svelte'
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
+  import NotBuiltYet from './NotBuiltYet.svelte'
   import InfoPopover from './InfoPopover.svelte'
   import LiveSimChart from './LiveSimChart.svelte'
   import LiveSimControls from './LiveSimControls.svelte'
@@ -153,7 +154,11 @@
   // Every option in every chain here draws something real, so a radio carries nothing but its own word: no
   // flag, no chip, no second state to keep in step.
   // ============================================================================================================
-  interface RadioOpt { readonly id: string; readonly label: string }
+  // `built: false` + `gap` mark an option the ORIGINAL offers whose function this app has not built. The
+  // segment keeps its dashed chip and stays clickable, and the panel behind it carries the same statement
+  // above whatever real numbers we can put there instead. The flag is removed only when the function itself
+  // is built — that is what happened to "Live simulatie" (Auke, 29 Jul, card A-50).
+  interface RadioOpt { readonly id: string; readonly label: string; readonly built?: boolean; readonly gap?: string }
 
   // --- Energie > Profielen ---------------------------------------------------------------------------------
   // Periode. "Hoogste afname" = the winter peak week, "Laagste afname" = the summer week — the two slices the
@@ -175,7 +180,7 @@
   // original stacks a per-carrier area here (chrome_UEpn2RBwXJ.png), which needs a curve this payload has not got.
   const PROF_CARRIERS = $derived<readonly RadioOpt[]>([
     { id: 'elek', label: t('common.electricityOnly') },
-    { id: 'alle', label: t('common.allCarriers') },
+    { id: 'alle', label: t('common.allCarriers'), built: false, gap: t('results.prof.carrier.allGap') },
     { id: 'netto', label: t('results.prof.carrier.net') },
   ])
   let profCarrier = $state('elek')
@@ -248,6 +253,18 @@
     : totBuckets.length === 0
       ? tl('results.tot.yearInsteadOfPartial', { n: (data.yearBalance_kW?.length ?? 0).toLocaleString('nl-NL') })
       : null)
+  // The same two cases, named for the honest label that stands above the fallback: WHICH split of the original
+  // is missing here, and why. `null` on the Year view, where nothing is missing at all.
+  const totGapName = $derived.by<{ label: string; gap: string } | null>(() => {
+    const opt = TOT_PERIODS.find((o) => o.id === totPeriod)
+    if (!opt || totPeriod === 'jaar') return null
+    if (totCarrier !== 'ELECTRICITY') return { label: opt.label, gap: t('results.tot.gap.carrier') }
+    if (totBuckets.length === 0) {
+      return { label: opt.label,
+        gap: tf('results.tot.gap.partialYear', { n: (data.yearBalance_kW?.length ?? 0).toLocaleString('nl-NL') }) }
+    }
+    return null
+  })
   // Dag/Nacht en Week/Weekend verdelen het jaar volledig, dus hun aandelen horen samen 100 % te zijn: dat is een
   // controle die op het scherm kan staan. De twee piekweken doen dat niet (2 x 168 h van 8.760 h), dus daar niet.
   // Een richting waarin het jaar NUL beweegt (de woonwijk exporteert niets) levert geen percentage op — daar zou
@@ -489,7 +506,12 @@
       ariaLabel={groupLabel}
       value={current}
       onselect={pick}
-      options={opts.map((o) => ({ value: o.id, label: o.label, title: o.label }))} />
+      options={opts.map((o) => ({
+        value: o.id,
+        label: o.label,
+        notBuilt: o.built === false,
+        title: o.built === false ? tf('results.radio.notBuiltTitle', { what: o.gap ?? o.label }) : o.label,
+      }))} />
   </div>
 {/snippet}
 
@@ -768,10 +790,14 @@
             <LiveSimChart yearBalance_kW={data.yearBalance_kW} timeStep_h={timeStep}
                           summerWeek={liveSummerWeek} winterWeek={liveWinterWeek} height={H.main} />
           {:else if profCarrier === 'alle'}
-            <!-- ALLE ENERGIEDRAGERS = the sankey block's year totals per carrier, the same two stacked bars the
-                 Totalen view draws, with the same swatch + name + MWh + % legend under them. The caption states
-                 what these numbers are (a year total) and what they are not (a split over the week). -->
-            <p class="mb-2 text-xs text-faint">{tl('results.prof.carrier.allTotals')}</p>
+            <!-- ALLE ENERGIEDRAGERS. The ORIGINAL stacks a curve per carrier across the week; that is not built,
+                 and the label saying so stands here (Auke, 29 Jul: the label may only go when the functionality
+                 is actually built). Underneath it is what this app CAN show honestly for the same question: the
+                 sankey block's year totals per carrier, as the same two stacked bars the Totalen view draws,
+                 with the same swatch + name + MWh + % legend. -->
+            <NotBuiltYet name={tf('results.prof.viewName', { label: t('common.allCarriers') })}
+                         note={t('results.prof.carrier.allGap')} />
+            <p class="mb-2 mt-3 text-xs text-faint">{tl('results.prof.carrier.allTotals')}</p>
             <div class:opacity-60={busy}>
               <ChartPanel build={() => carrierTotalsOption(data.sankey, 'ALL')} height={H.main}
                 label={`${t('company.res.totals')} ${t('common.allCarriers')}`} />
@@ -918,7 +944,12 @@
                TOTALS of the selected carrier, with one line saying why the split is absent. -->
           <div class="mb-3" class:opacity-60={busy}>
             {#if totShowYear}
-              {#if totYearNote}<p class="mb-2 text-xs text-faint">{totYearNote}</p>{/if}
+              <!-- The split the original offers here is not built for this combination, and the label saying so
+                   stands above the fallback rather than instead of it (Auke, 29 Jul). -->
+              {#if totGapName}
+                <NotBuiltYet name={tf('results.tot.splitName', { label: totGapName.label })} note={totGapName.gap} />
+              {/if}
+              {#if totYearNote}<p class="mb-2 mt-3 text-xs text-faint">{totYearNote}</p>{/if}
               <ChartPanel build={() => carrierTotalsOption(data.sankey, totCarrier)} height={H.sub} label={`${t('company.res.totals')} ${totCarrier}`} />
               <div class="totlegend">
                 {#each [{ dir: t('common.import'), rows: totImportRows }, { dir: t('common.export'), rows: totExportRows }] as g (g.dir)}

@@ -19,8 +19,12 @@
    *   <SegmentedControl options={[{value,label}]} bind:value ariaLabel="…" />
    *
    * Extensions (this file is the primitive; everything else consumes it):
+   *   - options[].notBuilt  — the original AnyLogic app offers the choice and this app does not yet.
+   *                           The segment STAYS CLICKABLE (picking it opens the option-B panel, Auke 26 Jul)
+   *                           and carries the dashed "nog niet gebouwd" chip inside itself.
    *   - options[].disabled  — the engine genuinely cannot serve it: not clickable, label still readable,
-   *                           marked with a lock glyph and a hatched fill (never by colour alone).
+   *                           marked with a lock glyph and a hatched fill (never by colour alone). Set
+   *                           `notBuilt` as well when it should ALSO carry the chip.
    *   - options[].icon      — an optional small glyph left of the label (shapes copied from the original).
    *   - options[].hideLabel — the glyph stands alone and the label becomes screen-reader-only. Auke asked
    *                           for this on 27 Jul for the area choice ("replace bedrijventerrein and woonwijk
@@ -39,6 +43,7 @@
    * @property {any}     value      what `value` is compared against (a string, or a slot index)
    * @property {string}  label
    * @property {boolean} [disabled] the engine cannot serve it — not clickable
+   * @property {boolean} [notBuilt] the original has it, this app does not yet — still clickable
    * @property {string}  [icon]     glyph name, see the `glyph` snippet below
    * @property {boolean} [hideLabel] the icon IS the segment: the label moves into a screen-reader-only
    *                                 span and (through `title`) into the tooltip — never thrown away
@@ -46,6 +51,7 @@
    * @property {string}  [testid]
    */
 
+  import { t } from '../i18n/labels'
 
   /**
    * @type {{
@@ -198,6 +204,7 @@
              and it is on the button as `title` for the mouse. Never a naked icon. -->
         {#if opt.hideLabel}<span class="sr-only">{opt.label}</span>
         {:else}<span class="seg__label">{opt.label}</span>{/if}
+        {#if opt.notBuilt}<span class="seg__todo">{t('seg.notBuilt')}</span>{/if}
       </button>
       {#if after}{@render after(opt)}{/if}
     </div>
@@ -277,4 +284,15 @@
 
   /* Option B (Auke, 26 Jul): a choice the original has and this app has not yet says so ON the segment,
      in words. Dashed outline + the sentence carry it; colour carries nothing here. */
+  .seg__todo {
+    flex: none;
+    font-size: var(--lux-text-xs);
+    font-weight: 600;
+    line-height: 1.1;
+    color: currentColor;
+    opacity: 0.85;
+    border: 1px dashed currentColor;
+    border-radius: var(--lux-radius-sm);
+    padding: 1px 5px;
+  }
 </style>

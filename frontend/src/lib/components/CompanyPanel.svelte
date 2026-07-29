@@ -48,6 +48,7 @@
   import CompanyResultTabs from './CompanyResultTabs.svelte'
   import SegmentedControl from './SegmentedControl.svelte'
   import CapexConfigModal from './CapexConfigModal.svelte'
+  import NotBuiltYet from './NotBuiltYet.svelte'
   import WeekHeatmap from './WeekHeatmap.svelte'
   import { defaultIncludedAssets, filterCapexOpex, servedAssetKeys } from '../capexAssets'
   import { getCompany, postCompany, getScope } from '../api.js'
@@ -1035,7 +1036,11 @@
                        aansluiting meldt de engine `deliveryCapacityKnown: true`, dus "Netcapaciteit" is hier een
                        gemeten noemer en geen aanname. -->
                   <div class="mt-3" data-testid="company-heatmap">
-                    <p class="text-xs leading-snug text-faint">{tl('company.heat.intro')}</p>
+                    <!-- The original's plate here is 12 months x 24 hours for THIS connection, and that is not
+                         built: the label saying so stands above what we can show honestly instead (Auke,
+                         29 Jul, card A-50 — the label goes only when the function is built). -->
+                    <NotBuiltYet name={t('company.heatmapName')} note={t('company.heatmapNote')} />
+                    <p class="mt-3 text-xs leading-snug text-faint">{tl('company.heat.intro')}</p>
                     <div class="mt-2 flex flex-wrap items-center gap-2">
                       <span class="text-xs font-semibold text-text">{tl('company.heat.scaleLabel')}</span>
                       <SegmentedControl
@@ -1177,7 +1182,10 @@
               <!-- Duurzaamheid. De CO2-grafiek van het origineel (chrome_4gYB2QDa60.png) is een GEBIEDSgrafiek en
                    staat hier als zodanig: de titel zegt in zoveel woorden dat deze cijfers van het hele gebied
                    zijn. Daaronder staan de energiecijfers die WEL van deze aansluiting zijn, uit /scope.kpis. -->
-              <h3 class="res__title" data-testid="company-co2-heading">{tl('company.co2.areaHeading')}</h3>
+              <!-- Per-connection CO2 is not built (the engine emits the block at model scope only), so the
+                   label stands here and the AREA figures follow underneath, named as area figures. -->
+              <NotBuiltYet name={t('company.co2Name')} note={tf('company.co2Note', { field: '/scope' })} block />
+              <h3 class="res__title mt-3" data-testid="company-co2-heading">{tl('company.co2.areaHeading')}</h3>
               {#if areaCo2Carriers.length > 0}
                 <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={working}>
                   <KpiCard label={t('results.co2.kpiLabel')} value={fmt2f(areaCo2Ton)} unit="ton"
@@ -1223,6 +1231,11 @@
                              prefix="company-b" panelId="company-panel-b"
                              onmode={() => {}} onsub={() => {}} />
           <div id="company-panel-b" class="portal__body-card lux-scroll">
+            <!-- The original compares TWO SCENARIOS side by side here; that is not built. What this column is
+                 instead — the same connection before and after this session's changes — follows underneath the
+                 label, so the reader knows which comparison they are looking at. -->
+            <NotBuiltYet name={t('company.compareName')} note={t('company.compareNote')} />
+            <div class="mt-3"></div>
             {#if !baseline}
               <p class="text-sm text-muted">{tl('company.compare.bWaiting')}</p>
             {:else if !baseline.kpis}
