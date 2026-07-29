@@ -1,6 +1,6 @@
 # Contract inventory — the 9 API endpoints
 
-*Groundwork for [GitHub issue #2](https://github.com/Zenmo/lux2/issues/2) (Erik's API design), asked for by [[Architecture review - LUX v2 forward plan]] §5 Arc E. Written 26 Jul 2026 by an executor session on Auke's go for card A-21. Index: [[Plans]].*
+*Groundwork for [GitHub issue #2](https://github.com/Zenmo/lux2/issues/2) (Erik's API design), asked for by [[Architecture review — LUX v2 forward plan]] §5 Arc E. Written 26 Jul 2026 by an executor session on Auke's go for card A-21. Index: [[Plans]].*
 
 **Measured on `bc04574`.** Every count, type and consumer in this note was read from the committed source at that sha. No server was started; the key trees come from the serializer and catalog sources, not from a live response.
 

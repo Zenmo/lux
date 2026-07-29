@@ -1,3 +1,5 @@
+# Track K — session log
+
 ## 2026-07-25 — K1 Kotlin middleware research complete
 
 - Note written: `lux-vault\Plans\Kotlin middleware - Track K research.md`. No code changed anywhere; the only repo writes are gitignored `build\` output from two measurement builds.

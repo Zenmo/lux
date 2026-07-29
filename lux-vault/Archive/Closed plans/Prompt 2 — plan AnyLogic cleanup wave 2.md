@@ -15,9 +15,9 @@ You have permission for **exactly one deliverable**: write `lux-vault\Plans\Plan
 ## Read first (in this order)
 
 1. `CLAUDE.md` → [[Workflow]] (auto-loads; the working agreement)
-2. [[Fable session brief - conduct the rest of the weekend]] — roles, what is finished, the hands-off list
-3. [[Readable Java template - Track C]] — the template wave 1 was held to, **including its frozen physics floor F1–F6** and what the template itself defers
-4. [[Format provenance - Track C]] and the Track C session log (`Log-sessions\track-c.md`)
+2. [[Fable session brief — conduct the rest of the weekend]] — roles, what is finished, the hands-off list
+3. [[Readable Java template — Track C]] — the template wave 1 was held to, **including its frozen physics floor F1–F6** and what the template itself defers
+4. [[Format provenance — Track C]] and the Track C session log (`Log-sessions\track-c.md`)
 5. `tools\` — `format_pipeline.py`, `reorder_members.py`, `order_check.py`, `comment_verifier.py`, the `format-targets*.txt` lists
 6. [[Marathon 25-26 July and week plan]] — the Track C section (Erik's 2-commit workflow, the `anylogic-compiler` research task)
 

@@ -14,7 +14,7 @@ This folder is an **Obsidian vault**: plain markdown files that link to each oth
 | `Personal (Auke)/` | Auke's own planning space — see below | [[Auke's board]] |
 | `Archive/` | Finished plans, delivered reports, session records. Nobody has to read it | [[Index - the archive]] |
 
-In the root: [[Start here]] (where the work stands right now), [[Workflow]] (the working agreement) and this note. Which area a new note belongs in: [[Where a new note goes]]. If you knew an earlier layout and a path has moved: [[Vault reorganisation - what changed and why]].
+In the root: [[Start here]] (where the work stands right now), [[Workflow]] (the working agreement) and this note. Which area a new note belongs in: [[Where a new note goes]]. If you knew an earlier layout and a path has moved: [[Vault reorganisation — what changed and why]].
 
 ## Why it exists
 

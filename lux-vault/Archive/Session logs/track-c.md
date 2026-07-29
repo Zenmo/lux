@@ -1,6 +1,6 @@
 # Track C — the formatter that must astound Erik (issue #12)
 
-*Session log. Deliverables: [[Readable Java template - Track C]] (C1), [[Format provenance - Track C]] (C2), [PR #34](https://github.com/Zenmo/lux2/pull/34) (C3 trial, merged), **the full run — §Full run below, 138 files, 14 min** (C4), and the `anylogic-compiler` spike.*
+*Session log. Deliverables: [[Readable Java template — Track C]] (C1), [[Format provenance — Track C]] (C2), [PR #34](https://github.com/Zenmo/lux2/pull/34) (C3 trial, merged), **the full run — §Full run below, 138 files, 14 min** (C4), and the `anylogic-compiler` spike.*
 
 ## Track C, closed — the whole set, both passes
 

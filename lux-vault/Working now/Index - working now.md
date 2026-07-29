@@ -15,18 +15,18 @@
 | [[Analysis - where the results menu deviates from AnyLogic]] | Why the row of buttons top right is not the row the original showed, and what each difference costs to undo. |
 | [[Proposal - a try-out page for one part of the screen]] | How to see three looks for one block of the screen side by side without touching the app, what other teams do, and how Auke and a session would work round by round. Waiting on card **A-53**. |
 | [[Corrected wording for the wave-2 numbers]] | The sentences to use for anything shown to the team about the cleanup numbers. It wins over any older wording. |
-| [[Monday update - the weekend in numbers]] | The weekend's result for Erik and Ate, numbers first. |
+| [[Monday update — the weekend in numbers]] | The weekend's result for Erik and Ate, numbers first. |
 | [[GitHub workflow - for Monday discussion]] | The open questions about how we use GitHub, laid out for the three of them to settle together. |
 
 ## Plans
 
 | Note | What it covers |
 |---|---|
-| [[Architecture review - LUX v2 forward plan]] | What should happen next to make the port future-proof. Some lanes cleared, the rest open. |
+| [[Architecture review — LUX v2 forward plan]] | What should happen next to make the port future-proof. Some lanes cleared, the rest open. |
 | [[Plan - the simulation clock and the run button]] | A running clock with a start day and a speed, and a play button instead of automatic recalculation. |
 | [[Plan - UI remainder after the transposition]] | Filling the empty panels left after the screens were rebuilt in the original's order. |
-| [[Plan - visual redesign of the five screens]] | Making the five screens look like the original. |
-| [[Plan - AnyLogic cleanup wave 2]] | Everything in the ported code that can still be cleaned safely, measured first and gated always. |
+| [[Plan — visual redesign of the five screens]] | Making the five screens look like the original. |
+| [[Plan — AnyLogic cleanup wave 2]] | Everything in the ported code that can still be cleaned safely, measured first and gated always. |
 | [[_Plan template]] | The skeleton to copy when writing a new plan. |
 
 ## Worksheets
@@ -37,8 +37,8 @@
 |---|---|
 | [[How to change a word in the interface]] | The how-to for both word lists: which sheet the importer reads, and the route from a typed word to production. Open before typing into either sheet. |
 | [[Worksheet - UI terms NL-EN]] | Every user-visible text in the interface, Dutch and English. Type over a cell and a session ships it. |
-| [[Translations - all NL-EN pairs (best guess)]] | The full 1079-row Dutch/English table behind that sheet. |
-| [[Dossier - Verbruik KPI scope-mix]] | Which consumption the "Verbruik" number counts, with the options and their cost. |
-| [[Dossier - post-load RNG stream sharing]] | Whether random draws made after a model is loaded should share one stream. |
+| [[Translations — all NL-EN pairs (best guess)]] | The full 1079-row Dutch/English table behind that sheet. |
+| [[Dossier — Verbruik KPI scope-mix]] | Which consumption the "Verbruik" number counts, with the options and their cost. |
+| [[Dossier — post-load RNG stream sharing]] | Whether random draws made after a model is loaded should share one stream. |
 | [[Dossier - setCapacities_kW writes before validate]] | A ported routine that writes its values before it checks them, and what to do about it. |
 | [[Dossier - getTotalProduction_kWh guard + inert asset-flow categories]] | Two faults inherited from the original that are inert in our code today. |

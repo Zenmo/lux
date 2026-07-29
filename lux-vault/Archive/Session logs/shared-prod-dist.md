@@ -19,7 +19,7 @@ No other file in the repo referenced `developmentLibrary` (measured; only vault 
 | production | **53,727** | 13 | 93,076 |
 | saving | **−1,396,824 (−96.3%)** | | −2,087,438 (−95.7%) |
 
-Reproduces the figures in [[Kotlin middleware - Track K research]] §3 exactly. The development dist's bulk is debug copies of libraries the template never calls — Kotlin stdlib 709 KB, kotlinx-coroutines 458 KB, kotlin-browser 190 KB — which the production build dead-code-eliminates to 51 KB of stdlib.
+Reproduces the figures in [[Kotlin middleware — Track K research]] §3 exactly. The development dist's bulk is debug copies of libraries the template never calls — Kotlin stdlib 709 KB, kotlinx-coroutines 458 KB, kotlin-browser 190 KB — which the production build dead-code-eliminates to 51 KB of stdlib.
 
 **Build time: no penalty.** Both Gradle tasks 1 s warm and 1 s from a clean `:shared`.
 

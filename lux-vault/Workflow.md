@@ -97,7 +97,7 @@ A gate run against your open files proves nothing about what you pushed. PR #39 
 - **"Done" means green on the pushed head: `bash tools/wait-for-ci.sh <pr>`.** Required for any PR a teammate will read — a session may not call it done, write its log line or close out before the check is green (measured: compile job 3 m 11 s, anchors 7 m 22 s). Optional for self-merged work, where CI on `main` is the referee.
 - **Every number names its commit.** "12/12 green" without a sha is not a measurement. Write *measured on `<sha>`* in notes, PR bodies and log lines.
 
-Applies to units started after 25 Jul 17:45. Nothing in flight has to restart or be re-gated. Reasoning and the costs of the alternatives: [[Proposal - gate the commit, not the desk]].
+Applies to units started after 25 Jul 17:45. Nothing in flight has to restart or be re-gated. Reasoning and the costs of the alternatives: [[Proposal — gate the commit, not the desk]].
 
 ## The vault is the team's documentation home
 

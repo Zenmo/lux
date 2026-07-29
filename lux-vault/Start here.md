@@ -4,14 +4,14 @@
 
 ## The project
 
-**LUX Energy Twin v2** (`C:\dev\lux2`, GitHub `Zenmo/lux2`) — the team's shared, AnyLogic-free home for the energy twin: verbatim-ported engine, Gradle backend, JSON API, Svelte frontend. What it's *for*: [[Strategy - LUX v2]]. The code tree: [[Repo map]]. How to watch the work yourself, without trusting a status line: [[Watching the work - a director's guide]].
+**LUX Energy Twin v2** (`C:\dev\lux2`, GitHub `Zenmo/lux2`) — the team's shared, AnyLogic-free home for the energy twin: verbatim-ported engine, Gradle backend, JSON API, Svelte frontend. What it's *for*: [[Strategy — LUX v2]]. The code tree: [[Repo map]]. How to watch the work yourself, without trusting a status line: [[Watching the work — a director's guide]].
 
 ## Where we stand (29 July 2026)
 
 - **The graph runs along with the year, and nothing on the screens says "nog niet gebouwd" any more** (night of 28→29 July, 10 commits on `ui-remake-part2`, `bd518a7`…`dd15407`). Energie → Profielen → **Live simulatie** plays the whole computed year on a clock — play/pause, back to 1 January, speeds 0,5× / 1× / 4× / 12×, four windows and a slider to any moment — reading the same cursor as the sun, so the map and the graph move together. Measured: **4,8 simulated hours per real second at 4×**, the line grows exactly to the cursor (hour 600 → 101 points, 4.117 → 687), and **31 updates in 3,02 s, all merge-only, zero full redraws**, so the flicker of 27 July cannot recur. It is playback of an already-computed year and says so on screen. The eleven places that admitted a gap: **nine now carry real numbers**, two were taken off the screen because no engine field can fill them (card **A-50**). **0 occurrences of the phrase anywhere under `frontend\src` and 0 in the built bundle.**
 - **Every box is round on all four corners again** (`37e2f09`), at the team's request: the four radius tokens are single values, 15 declarations went back, and `tools\corner-audit.mjs` is deleted. Measured in the running app, both themes, 0 browser errors: **0 boxes left with a squared top-right** (dark 59 rounded / 21 circles, light 67 / 23). Glued tabs keep their joined edge square, which is what makes a tab read as attached.
 - **The app runs, and the interface is the AnyLogic one.** Step 1 of the interface is on `main` (`4dc00ed`, referee GREEN twice), with rounds 2 and 3 of corrections on top of it (`877aec1`, `11ecda9`) and two broken screens repaired (`93fcfe8`): a white top bar **29,6 % shorter** (81 → 57 px), words on it replaced by icons that say their name on mouse-over, the six sub-tabs on one row, the left column as one card, and both logos dropping out one at a time instead of letting the bar wrap — **0 px of overflow at every window width**, against 334 px running off the screen at 700 px before. Gates on the newest tree: svelte-check **183 files, 0 errors, 0 warnings**; build green in **~2,6 s**. Running app: `http://localhost:5175`.
-- **The interface is English end to end.** 1079 rows in the word list, best-guess English on every one; walking the app on **EN** leaves exactly one Dutch text on purpose (the language switch's own tooltip) plus five names the *engine* sends, which need a backend change. To correct a word: type a better English in [[Translations - all NL-EN pairs (best guess)]] and tell any session "ingest the term sheet".
+- **The interface is English end to end.** 1079 rows in the word list, best-guess English on every one; walking the app on **EN** leaves exactly one Dutch text on purpose (the language switch's own tooltip) plus five names the *engine* sends, which need a backend change. To correct a word: type a better English in [[Translations — all NL-EN pairs (best guess)]] and tell any session "ingest the term sheet".
 - **The map no longer flickers, and 3D+ colours per building** (`bebfc2f`, `bfb6a34`). Background rebuilds went **11 → 0 per second**; in 3D+ every roof now takes its own building's colour, the same one the flat map gives that building — **384 of 384** roofs in the Woonwijk, **141 of 141** on the Bedrijventerrein, none wrong. Honest limit on both: this machine's browser pane does not composite, so these are measured out of the running app, not looked at.
 - **The company screen only computes when you press the button** (`51c6a50`). Setting three things costs **0 requests**; the press costs **1 send + 1 read**, with **0 teardowns**; the numbers that are out of date say *verouderd* in words before they go grey. The main screen was deliberately left alone — its sliders each still start their own run of **11 to 16 seconds**, which is what card **A-47** asks about.
 - **Erik's API design is now scored against the code** (28 July): [[Evaluation - how much of Erik's API design is built]]. His document separates into **14 asks — 0 fully met, 8 half-built, 4 missing, 2 doing the opposite**. The two opposites are the server deciding what the screen looks like, and a main-screen slider still starting a full-year run by itself. Better than it sounds: **~7,500 lines already sit where the missing middle layer belongs**, so that job is naming and moving rather than building. Nothing was built or changed — the note is a reading of the code plus 23 proposed work packages.
@@ -24,7 +24,7 @@ Lives in exactly one place: **[[Auke's board]]** — the kanban cockpit in `Pers
 
 ## Next
 
-- **Monday, with Erik and Ate**: the debrief (card **A-05**), carrying [[Monday update - the weekend in numbers]] and, for Erik personally, [[Engine requests - what the screens still need from the API]] — the six things the screens still need from the server, each with its measurement — plus [[Evaluation - how much of Erik's API design is built]], which answers his own design document point by point.
+- **Monday, with Erik and Ate**: the debrief (card **A-05**), carrying [[Monday update — the weekend in numbers]] and, for Erik personally, [[Engine requests — what the screens still need from the API]] — the six things the screens still need from the server, each with its measurement — plus [[Evaluation - how much of Erik's API design is built]], which answers his own design document point by point.
 - **The decision cards above** decide what gets built next in the interface; nothing else is blocked while they wait.
 - **Auke's taste pass** (card **A-17**, ~30–45 min): open the screens and say what you don't like. Every remark becomes a to-do item.
 - **A way to settle the looks instead of arguing about them** (card **A-53**): one block of the screen gets a page of its own, three looks side by side, labelled A/B/C. Written up, costed and nothing built: [[Proposal - a try-out page for one part of the screen]].
@@ -50,13 +50,13 @@ Five areas, each with its own index; the index lists everything in it. This is t
 ### The code — `About the code/`
 
 - [[Repo map]] — what lives where in the code tree, and what talks to what.
-- [[Contract inventory - the 9 API endpoints]] — what the frontend asks the server, and what comes back.
-- [[Engine requests - what the screens still need from the API]] — the six things the screens still need from the server, each with the measurement behind it. The note to hand Erik.
-- [[Reference - the scripts in this repo]] — all 25 helper scripts we wrote, what each is for, and whether anything still runs it.
+- [[Contract inventory — the 9 API endpoints]] — what the frontend asks the server, and what comes back.
+- [[Engine requests — what the screens still need from the API]] — the six things the screens still need from the server, each with the measurement behind it. The note to hand Erik.
+- [[Reference — the scripts in this repo]] — all 25 helper scripts we wrote, what each is for, and whether anything still runs it.
 - [[Port completeness register]] — how much of the AnyLogic original has been carried over, and what has not.
 - [[Reference - AnyLogic screen atlas]] — the original app's screens, the reference our screens are measured against.
 - [[Research - UI text management (NL-EN)]] — how the words on screen are stored, checked and translated.
-- [[Kotlin middleware - Track K research]] — the middle layer between the Java engine and the Svelte interface: what it would buy, what it would cost.
+- [[Kotlin middleware — Track K research]] — the middle layer between the Java engine and the Svelte interface: what it would buy, what it would cost.
 - [[Machine 2 setup]] — getting a second machine to build and run everything, click by click.
 
 ### Working now — `Working now/`
@@ -65,22 +65,22 @@ Five areas, each with its own index; the index lists everything in it. This is t
 - [[Log]] — what happened when, and how it was checked. Newest on top.
 - [[Delivered]] — which output exists, where it is (full path), and which version is "the good one".
 - [[Plans]] — every plan as its own note, with its status.
-- [[Architecture review - LUX v2 forward plan]] — 30 agents, 164 judged findings: what the port still owes, and where the real structural debt sits.
-- [[Monday update - the weekend in numbers]] — where the rebuild stands, for Erik and Ate, numbers first.
+- [[Architecture review — LUX v2 forward plan]] — 30 agents, 164 judged findings: what the port still owes, and where the real structural debt sits.
+- [[Monday update — the weekend in numbers]] — where the rebuild stands, for Erik and Ate, numbers first.
 - [[Analysis - where the results menu deviates from AnyLogic]] — why our chart menu shows more than the original's, chart by chart.
 - [[Proposal - a try-out page for one part of the screen]] — how to see three looks for one block of the screen side by side without touching the app, what other teams do, and how Auke and a session work round by round on it. Waiting on card **A-53**.
 - [[Plan - the simulation clock and the run button]] — the running clock and the stop-recomputing-by-itself asks, measured and costed.
-- [[Translations - all NL-EN pairs (best guess)]] — all 1079 words on screen with their English; type over a cell and a session ingests it.
+- [[Translations — all NL-EN pairs (best guess)]] — all 1079 words on screen with their English; type over a cell and a session ingests it.
 
 ### How we work — `How we work/`
 
 - [[Decision archive]] — what was chosen and why. Nothing open for Auke lives there; open items are on [[Auke's board]].
 - [[Where a new note goes]] — which of the five areas a new note belongs in.
-- [[Vault reorganisation - what changed and why]] — where a note you remember from the old layout ended up.
-- [[Proposal - gate the commit, not the desk]] — why a session proves the commit it pushed instead of the files on its desk, and what it costs.
+- [[Vault reorganisation — what changed and why]] — where a note you remember from the old layout ended up.
+- [[Proposal — gate the commit, not the desk]] — why a session proves the commit it pushed instead of the files on its desk, and what it costs.
 - [[How to Git]] — the commit-message template this repo follows.
-- [[Watching the work - a director's guide]] — six independent windows on the work, how fresh each is, and what each one cannot tell you.
-- [[Money meeting - what the rebuild proves]] — one page, no code names, for the money conversation.
+- [[Watching the work — a director's guide]] — six independent windows on the work, how fresh each is, and what each one cannot tell you.
+- [[Money meeting — what the rebuild proves]] — one page, no code names, for the money conversation.
 - [[The rebase trap - how a pull request grew behind our back]] — how a pull request silently grew, and what stops it happening again.
 - [[Research - Knowledge bases for humans and AI]] — the evidence behind how this vault is set up.
 
@@ -90,5 +90,5 @@ Five areas, each with its own index; the index lists everything in it. This is t
 
 - [[Demo - Svelte in the AnyLogic order]] — before and after, with pictures, of the screens moving into the original's order.
 - [[POC - corner shapes]] — the four corner try-outs and the shape that shipped.
-- [[Monday debrief - input for Fable]] — the written handover of the weekend's work.
+- [[Monday debrief — input for Fable]] — the written handover of the weekend's work.
 - [[Marathon progress board - the 25-26 July run]] — the follow-along screen of the weekend run, as it stood when it finished.

@@ -33,7 +33,7 @@ A commit with no changed files never passes a `paths-ignore` filter, so the nudg
 The concurrency group cancels it the moment the next merge supersedes it; the superseding run contains your commit and is the one that counts — seen on `0809ed9`, superseded and green. [[Log 2026-07-25 to 26 - the marathon weekend]].
 
 **A gate run against your open files proves nothing about what you pushed.**
-`tools/gate-commit.sh` compiles the *committed* tree in a throwaway worktree: 3 s green on `1f8ca9e`, 6 s red on `e1cd085` with the same four errors the referee found. For a chain of commits, `gate-chain.sh` stopped exactly at commit 4 of 7 (`676cc5c`) in 10 s over 9 commits. Reasoning and costs: [[Proposal - gate the commit, not the desk]].
+`tools/gate-commit.sh` compiles the *committed* tree in a throwaway worktree: 3 s green on `1f8ca9e`, 6 s red on `e1cd085` with the same four errors the referee found. For a chain of commits, `gate-chain.sh` stopped exactly at commit 4 of 7 (`676cc5c`) in 10 s over 9 commits. Reasoning and costs: [[Proposal — gate the commit, not the desk]].
 
 ## Checkers that pass things that are broken
 
@@ -61,7 +61,7 @@ PowerShell's `>` re-encoded the survey fixture — 3,318,944 bytes with a byte-o
 Which is not what anyone wants in the middle of a run. The setup note therefore inventories first — 13 rows covering tools, versions, login, clone and the fixture hash — and installs only the rows that report missing. [[Machine 2 setup]] and [[Log 2026-07-25 to 26 - the marathon weekend]].
 
 **Line endings make a diff lie.**
-CRLF against LF made a naive comparison report 269 of 270 files as changed, where the real number was 7. Normalise before counting, or the first number published is noise. [[REMAKE_DELTA - engine]] and [[Log 2026-07-25 to 26 - the marathon weekend]].
+CRLF against LF made a naive comparison report 269 of 270 files as changed, where the real number was 7. Normalise before counting, or the first number published is noise. [[REMAKE_DELTA — engine]] and [[Log 2026-07-25 to 26 - the marathon weekend]].
 
 **An instrument that has not been normalised is not a measurement.**
 `tools\comment_census.py` compares comment texts *including* their markers, so the formatter's space after `//` and its re-wraps register as losses: it prints 575 where the truth is 392 missing and 306 genuinely absent. Measured on `77510dd` — never quote an instrument's number before it has been shown to call a clean case clean. [[Log 2026-07-25 to 26 - the marathon weekend]].

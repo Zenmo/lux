@@ -1,7 +1,7 @@
 # The English sweep — what 818 moved strings measured
 
 **Closed, 27 July 2026.** The sweep that put every remaining Dutch interface text into the bilingual table, with the numbers it was signed off on.
-The word lists themselves are [[Worksheet - UI terms NL-EN]] and [[Translations - all NL-EN pairs (best guess)]]; changing a word is [[How to change a word in the interface]].
+The word lists themselves are [[Worksheet - UI terms NL-EN]] and [[Translations — all NL-EN pairs (best guess)]]; changing a word is [[How to change a word in the interface]].
 
 ## What is NOT in this table
 

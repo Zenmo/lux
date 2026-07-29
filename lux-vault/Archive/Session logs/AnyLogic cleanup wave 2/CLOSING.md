@@ -1,6 +1,6 @@
 # Wave 2 — closing summary
 
-*26 Jul 2026, 02:35. Written when the last unit merged. The live runbook is [[Run plan - wave 2 unattended overnight]] §5; this is the fixed record of what the night produced. Auke gave the go at 22:45 and went to bed; execution ran unattended from there.*
+*26 Jul 2026, 02:35. Written when the last unit merged. The live runbook is [[Run plan — wave 2, unattended overnight]] §5; this is the fixed record of what the night produced. Auke gave the go at 22:45 and went to bed; execution ran unattended from there.*
 
 ## The score: 10 of 11 units done, 1 blocked on a person, 0 red
 

@@ -1,5 +1,5 @@
 # Dossier — upstream `getTotalProduction_kWh` guard + the inert asset-flow categories
-*One-pager for Auke's pre-select (card **A-04**). Sibling dossiers: [[Dossier - post-load RNG stream sharing]] · [[Dossier - Verbruik KPI scope-mix]] · [[Dossier - setCapacities_kW writes before validate]]. Status: open.*
+*One-pager for Auke's pre-select (card **A-04**). Sibling dossiers: [[Dossier — post-load RNG stream sharing]] · [[Dossier — Verbruik KPI scope-mix]] · [[Dossier - setCapacities_kW writes before validate]]. Status: open.*
 
 ## In one paragraph
 
@@ -76,9 +76,9 @@ This is upstream's own state, faithfully reproduced: G3 U1 measured **0 of 11 up
 
 ### Why it is like this
 
-Upstream shipped the receiving half of a feature. `6b95330` (2026-07-06, Ate, PR #309) added the enum options and the `J_EAFuelVehicle` plumbing; `af006c2` fixed a parameter-name typo in it (`assetFlowCatagory`, a self-assignment that always left the field null — lux2 carries only the fixed final state). No commit followed that passes a category at a construction site. [[Strategy - LUX v2]] iron rule 1 says bug-compatible is correct until the team rules otherwise, and iron rule 2 says enum literal order is physics — which is why "just tidy the enum" is not free, and why the port appended rather than reordered.
+Upstream shipped the receiving half of a feature. `6b95330` (2026-07-06, Ate, PR #309) added the enum options and the `J_EAFuelVehicle` plumbing; `af006c2` fixed a parameter-name typo in it (`assetFlowCatagory`, a self-assignment that always left the field null — lux2 carries only the fixed final state). No commit followed that passes a category at a construction site. [[Strategy — LUX v2]] iron rule 1 says bug-compatible is correct until the team rules otherwise, and iron rule 2 says enum literal order is physics — which is why "just tidy the enum" is not free, and why the port appended rather than reordered.
 
-*Context, not a decision:* the sibling enum change in the same batch, `OL_GridNodeType`'s `HVHV` **mid-inserted at index 5**, is the real ordinal hazard. It was ported verbatim and measured inert on four independent checks — see [[REMAKE_DELTA - engine]] and G3 U2. Nothing is open on it.
+*Context, not a decision:* the sibling enum change in the same batch, `OL_GridNodeType`'s `HVHV` **mid-inserted at index 5**, is the real ordinal hazard. It was ported verbatim and measured inert on four independent checks — see [[REMAKE_DELTA — engine]] and G3 U2. Nothing is open on it.
 
 ### What it costs us today
 

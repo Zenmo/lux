@@ -1,6 +1,6 @@
 # Dossier — post-load RNG stream sharing
 
-*One-pager for Auke's pre-select (card **A-04**). Sibling dossiers: [[Dossier - Verbruik KPI scope-mix]] · [[Dossier - setCapacities_kW writes before validate]] · [[Dossier - getTotalProduction_kWh guard + inert asset-flow categories]]. Status: open.*
+*One-pager for Auke's pre-select (card **A-04**). Sibling dossiers: [[Dossier — Verbruik KPI scope-mix]] · [[Dossier - setCapacities_kW writes before validate]] · [[Dossier - getTotalProduction_kWh guard + inert asset-flow categories]]. Status: open.*
 
 ## In one paragraph
 

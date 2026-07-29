@@ -108,4 +108,4 @@ Our side is read from the running app and its own code. The AnyLogic side comes 
 
 ## Related
 
-[[Demo - Svelte in the AnyLogic order]] · [[Reference - AnyLogic screen atlas]] · [[Port completeness register]] · [[Leidraad charts - parked until content]]
+[[Demo - Svelte in the AnyLogic order]] · [[Reference - AnyLogic screen atlas]] · [[Port completeness register]] · [[Leidraad charts — parked until content]]

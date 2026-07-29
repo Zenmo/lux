@@ -1,6 +1,6 @@
 # Dossier — Verbruik KPI scope-mix
 
-*One-pager for Auke's pre-select (card **A-04**). Sibling dossiers: [[Dossier - post-load RNG stream sharing]] · [[Dossier - setCapacities_kW writes before validate]] · [[Dossier - getTotalProduction_kWh guard + inert asset-flow categories]]. Supersedes [[Verbruik definition dossier]]. Status: open.*
+*One-pager for Auke's pre-select (card **A-04**). Sibling dossiers: [[Dossier — post-load RNG stream sharing]] · [[Dossier - setCapacities_kW writes before validate]] · [[Dossier - getTotalProduction_kWh guard + inert asset-flow categories]]. Supersedes [[Verbruik definition dossier]]. Status: open.*
 
 ## In one paragraph
 

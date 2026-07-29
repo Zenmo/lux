@@ -1,6 +1,6 @@
 # Kotlin middleware — Track K research
 
-*Status: **research complete, decision open.** Written 25 July 2026 (marathon day 1) by the Track K session, against working tree `8604ec7`. Question: Auke's Q0. Plan: [[Marathon 25-26 July and week plan]] §Track K. Strategy: [[Strategy - LUX v2]] §The architecture direction. Every number below is measured on this machine or read off the GitHub API — the measurement log is at the end and every step is reproducible.*
+*Status: **research complete, decision open.** Written 25 July 2026 (marathon day 1) by the Track K session, against working tree `8604ec7`. Question: Auke's Q0. Plan: [[Marathon 25-26 July and week plan]] §Track K. Strategy: [[Strategy — LUX v2]] §The architecture direction. Every number below is measured on this machine or read off the GitHub API — the measurement log is at the end and every step is reproducible.*
 
 **The question (Auke, verbatim):** *"Erik's idea for the UI is to have a Kotlin interface that the Java coders can easily read and manipulate sitting in between the Java engine and the Svelte+typescript front end. What do you think of this design pattern? Research it deeply… so we can decide how to implement it this weekend or whether we implement it after the weekend."*
 
@@ -202,7 +202,7 @@ Conflating them is the single largest design risk in this proposal. They have di
 
 This is the weakest part of the Kotlin case, because **the problem is design, not language**. Today:
 
-- `ModelSession` is a **22-line private static nested class inside `CatalogServer`**, keyed by *dataset*, not by user. Two browsers on the same dataset share one model and fight — already recorded as a known gap in [[Strategy - LUX v2]].
+- `ModelSession` is a **22-line private static nested class inside `CatalogServer`**, keyed by *dataset*, not by user. Two browsers on the same dataset share one model and fight — already recorded as a known gap in [[Strategy — LUX v2]].
 - Access is `synchronized (s)` on the session object; the server is a 4-thread `com.sun.net.httpserver` pool.
 - There is no apply/run split (Ate's wish), no scenario save/load, no pause/resume, no previous-run storage — all of which are line items on Erik's #2 list.
 

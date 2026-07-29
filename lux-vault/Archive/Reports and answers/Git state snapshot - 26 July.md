@@ -1,4 +1,4 @@
-﻿# Git state - Sun 26 Jul 2026, 14:23
+# Git state - Sun 26 Jul 2026, 14:23
 
 Repository: C:/dev/lux2
 

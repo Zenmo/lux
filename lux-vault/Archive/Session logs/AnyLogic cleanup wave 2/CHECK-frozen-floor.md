@@ -1,6 +1,6 @@
 # Frozen floor — independent check across the whole night
 
-*Run by the orchestrating session at 00:20 on 26 Jul 2026, not by any of the units it checks. Part of [[Run plan - wave 2 unattended overnight]]. One file per record, so concurrent lanes never conflict.*
+*Run by the orchestrating session at 00:20 on 26 Jul 2026, not by any of the units it checks. Part of [[Run plan — wave 2, unattended overnight]]. One file per record, so concurrent lanes never conflict.*
 
 ## The question
 

@@ -14,6 +14,16 @@ The order matters. A plan that is running is *working now*, even though it is al
 
 Three notes stay in the vault root and are not sorted: [[Start here]], [[Workflow]] and [[About this vault]].
 
+## Every note opens with a `# heading`, and that heading is its title
+
+The first line of a note is `# Its title`. That heading is the only title the note has, and Obsidian's own "Show inline title" is off, so nothing else draws one.
+
+The heading is inside the file, so it travels: it shows on GitHub, where the team reads the vault, and it shows in the text an AI session is handed. The inline title exists only inside Obsidian, and a note written to lean on it opens untitled everywhere else.
+
+The heading and the filename may say different things. The filename is what links point at, so it stays short and stays put; the heading may carry a date, a status or a qualifier the filename has no room for. Where they can match, they match — but a filename cannot hold `#`, `/`, `\`, `:`, `?`, `*`, `<`, `>`, `"` or `|`, and Obsidian reads a `#` inside a link as a jump to a heading, so a title with one of those keeps the plain form in its name.
+
+One exception: [[Auke's board]] is drawn by the Kanban plugin, which renders its own view and rewrites the file. It carries no `# heading`.
+
 ## A note cools by being MOVED, never renamed
 
 When something is finished, **move the file to `Archive\` and leave its name exactly as it is.** Do not add "old", "done", "v1" or a date to the name.

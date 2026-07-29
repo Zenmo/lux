@@ -1,6 +1,6 @@
 # What the API inventory revealed
 
-*Eleven measured observations from reading the nine endpoints key by key, on `bc04574`. Where the list says "above" — the tables, the trees, the line numbers — it means [[Contract inventory - the 9 API endpoints]], which is where they were read.*
+*Eleven measured observations from reading the nine endpoints key by key, on `bc04574`. Where the list says "above" — the tables, the trees, the line numbers — it means [[Contract inventory — the 9 API endpoints]], which is where they were read.*
 
 Facts, each with where it was measured. No recommendation follows from any of them here.
 

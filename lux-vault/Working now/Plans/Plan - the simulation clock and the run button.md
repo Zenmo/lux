@@ -70,7 +70,7 @@ What is in the payload, and therefore what the marker can honestly walk across:
 | Winter week — production and consumption | **672** each | one week, quarter-hourly |
 | Load-duration curves | 2 000 | **sorted, no time axis** — a marker is meaningless here |
 
-**What is not there.** The 38 grid nodes and 227 connections carry **totals and peaks only** — no time series at all. So "watch the cables overload as the day goes" cannot be built from what the engine serves today; it needs the engine to send a load profile per node. That request is already written down for Erik in [[Engine requests - what the screens still need from the API]]. The same holds for gas, heat and fuel: they exist inside the engine at 365 daily points and are never sent.
+**What is not there.** The 38 grid nodes and 227 connections carry **totals and peaks only** — no time series at all. So "watch the cables overload as the day goes" cannot be built from what the engine serves today; it needs the engine to send a load profile per node. That request is already written down for Erik in [[Engine requests — what the screens still need from the API]]. The same holds for gas, heat and fuel: they exist inside the engine at 365 daily points and are never sent.
 
 So the honest scope of "real time" today: **the map (light, sky, ground, shadows) plus the net-balance chart across the whole year, plus the two week charts inside their own week.** Everything else would show a marker standing still or nothing at all.
 
@@ -128,4 +128,4 @@ Three, one per card on [[Auke's board]]: **A-45** (the ground going dark), **A-4
 
 ---
 
-*Related: [[Research - sun rise and set in 3D-plus mode]] (what the sun could and could not do, and why), [[Engine requests - what the screens still need from the API]] (the per-node time series this needs), [[Analysis - where the results menu deviates from AnyLogic]] (the "Live simulatie" button that is deliberately marked as not built).*
+*Related: [[Research - sun rise and set in 3D-plus mode]] (what the sun could and could not do, and why), [[Engine requests — what the screens still need from the API]] (the per-node time series this needs), [[Analysis - where the results menu deviates from AnyLogic]] (the "Live simulatie" button that is deliberately marked as not built).*

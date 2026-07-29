@@ -1,9 +1,10 @@
+# Decision archive
 
 ## Decided
 
-- **B. What is v2 for?** — **Signed off 25 July** ("Auke: ok" on [[Strategy - LUX v2]] §"What v2 is for").
+- **B. What is v2 for?** — **Signed off 25 July** ("Auke: ok" on [[Strategy — LUX v2]] §"What v2 is for").
 - **C. UI language** — **Decided 25 July via Q7**: the UI ships Dutch (the remake's language); every label goes through the string-extraction table from screen one; bilingual NL/EN is a named stretch goal (for Auke, Peter and Kofi).
-- **E. What carries over from lux-refactor?** — **Signed off 25 July** ("Auke: ok" on the carry-over table in [[Strategy - LUX v2]]).
+- **E. What carries over from lux-refactor?** — **Signed off 25 July** ("Auke: ok" on the carry-over table in [[Strategy — LUX v2]]).
 - **Round-1 answers Q0–Q10** — all eleven answered 25 July; verbatim record in [[Auke's review checklist]], authoritative folded version in [[Marathon 25-26 July and week plan]] v3. Highlights: parity signed off (Q2; formalized same day — see the L9.2 entry below), maximal mandate + PRs self-merged (Q3), Kotlin-middleware research with Sunday decision point (Q0), formatter template that must astound Erik with a frozen physics floor (Q8).
 - **L9.2 — parity sign-off of the migration: CLOSED, formal, final (25 July 2026).** Formally signed off by **Auke**, the named domain authority — the role L9.2 always assigned to him. **Ate — the modeler who knows the physics — looked at it and said it seemed OK**; his deeper review is a **new iteration that starts from the weekend's new code**, its own issue when it opens. Evidence on record: 7/7 golden-master scenarios reproduced headless, residual diffs −0.18%…−0.31% attributed to RNG stream order (B5), balance < 1e-10. The L9.2 checkbox in `C:\dev\lux-refactor\docs\planning\UITFASERING_EINDSPRINT.md` is ticked with this date. **Standing rule for every session: this is closed and is never re-raised.** No note, plan, question or Monday agenda treats pre-weekend parity or L9.2 as open or pending; parity topics from now on concern the post-25-July code only and open as new issues, forward-looking, never pointing back to the migration.
 

@@ -46,7 +46,7 @@ Follow-ups that landed after them: map layers painted from one token table (`2b1
 
 ## 4. Groundwork for Erik's API design ([#2](https://github.com/Zenmo/lux2/issues/2))
 
-[[Contract inventory - the 9 API endpoints]] — all nine endpoints' request/response key trees, measured on `bc04574`: **245 distinct key names, 1,093 key paths** (`/capacity-sharing` 224 · `/company` 216 · `/scope` 170 · `/values` 165 · `/results` 165 · `/coop` 73 · `/catalog` 45 · `/geo` 32 · `/datasets` 3), each with Java-side type, nullability and the consuming frontend file:line. Descriptive only — no recommendations, that is your ground.
+[[Contract inventory — the 9 API endpoints]] — all nine endpoints' request/response key trees, measured on `bc04574`: **245 distinct key names, 1,093 key paths** (`/capacity-sharing` 224 · `/company` 216 · `/scope` 170 · `/values` 165 · `/results` 165 · `/coop` 73 · `/catalog` 45 · `/geo` 32 · `/datasets` 3), each with Java-side type, nullability and the consuming frontend file:line. Descriptive only — no recommendations, that is your ground.
 
 Three facts from it worth your attention: **59 key paths no frontend file reads** (the whole `/catalog` `settings` block among them — the frontend re-derives the same fallback locally); three error shapes over six status codes; two null conventions side by side.
 

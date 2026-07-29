@@ -1,6 +1,6 @@
 # Readable Java template — Track C
 
-*Status: **authoritative for `lux2` backend Java, from 25 July 2026**. Written for issue [#12](https://github.com/Zenmo/lux2/issues/12) (Erik → Auke): "insert/remove line breaks and reorder properties and methods" on the AnyLogic-derived code. This note is the thing the formatter is measured against — every rule below is either mechanically enforced by the pipeline in §11, or stated as a rule a human reviewer can check in one pass. Companion notes: [[Format provenance - Track C]] (which files this applies to, and why), [[Marathon 25-26 July and week plan]] §Track C.*
+*Status: **authoritative for `lux2` backend Java, from 25 July 2026**. Written for issue [#12](https://github.com/Zenmo/lux2/issues/12) (Erik → Auke): "insert/remove line breaks and reorder properties and methods" on the AnyLogic-derived code. This note is the thing the formatter is measured against — every rule below is either mechanically enforced by the pipeline in §11, or stated as a rule a human reviewer can check in one pass. Companion notes: [[Format provenance — Track C]] (which files this applies to, and why), [[Marathon 25-26 July and week plan]] §Track C.*
 
 **Read §1 first.** It is the part of this template that is not about taste.
 
@@ -16,7 +16,7 @@ It is a **house style for the ported AnyLogic model code in `lux2`**, written so
 
 It is **not** a refactoring plan. Nothing in this template extracts a method, renames a field, changes a signature, or "simplifies" an expression. Fowler's own definition draws that line: refactoring is *"a change made to the internal structure of software to make it easier to understand and cheaper to modify without changing its observable behavior"* (Fowler, *Refactoring*, 2nd ed., 2018, ch. 2) — and even so, every one of his named refactorings (Extract Function, Slide Statements, Change Function Declaration) carries a "make sure there is no interference" step. This template deliberately stays on the side of the line where **no such step is needed**, because the observable behaviour of this codebase includes the low bits of a floating-point sum. §1 says why.
 
-Two numbers frame the job. Over the 170 AnyLogic-derived files (25,434 lines — see [[Format provenance - Track C]]):
+Two numbers frame the job. Over the 170 AnyLogic-derived files (25,434 lines — see [[Format provenance — Track C]]):
 
 | Measured defect | Count |
 |---|---|
@@ -56,7 +56,7 @@ Instance variable initializers and instance initializer blocks execute **in text
 
 ### F3 — Collection-creation order
 
-The codebase's own history is the citation. From [[Strategy - LUX v2]], carried over from the lux-refactor constitution:
+The codebase's own history is the citation. From [[Strategy — LUX v2]], carried over from the lux-refactor constitution:
 
 > `c_gridConnections` creation order (**proven: reordering 8 chargers shifted production 4,835 → 3,539 MWh**), the `c_gridNodeExecutionListReverse` alias, field-initializer order, serial FP summation order. **Any formatter or refactor that reorders these changes physics.**
 
@@ -314,7 +314,7 @@ A list, so it can be checked against a diff:
 
 ## 10. Target set and exclusions
 
-Per the marathon plan's **assumed reading 2** (confirmed by Auke, 25 July): the aggressive treatment targets the **AnyLogic-derived ported model code**. Full per-file classification with counts is in [[Format provenance - Track C]]; the summary:
+Per the marathon plan's **assumed reading 2** (confirmed by Auke, 25 July): the aggressive treatment targets the **AnyLogic-derived ported model code**. Full per-file classification with counts is in [[Format provenance — Track C]]; the summary:
 
 | Bucket | Files | Lines | In scope? |
 |---|---|---|---|
@@ -338,7 +338,7 @@ Per the marathon plan's **assumed reading 2** (confirmed by Auke, 25 July): the 
 | `J_AVGC_data` | 1 | declared-different (two reconstructed fields); Track A's ground |
 | `J_AssetsMetaData`, `J_EAFuelVehicle` | 2 | in flight elsewhere (`J_EAFuelVehicle` changed by PR #22 today) |
 
-**Formattable set: 138 files, 17,843 lines** — see [[Format provenance - Track C]] for the exact per-file list. **Trial set: 10 files, 2,540 lines** (claimed in `Log-sessions\ORCH-claims.md` before any formatting commit, so Track A could exclude them).
+**Formattable set: 138 files, 17,843 lines** — see [[Format provenance — Track C]] for the exact per-file list. **Trial set: 10 files, 2,540 lines** (claimed in `Log-sessions\ORCH-claims.md` before any formatting commit, so Track A could exclude them).
 
 ---
 
@@ -399,4 +399,4 @@ Nothing is broken by this — the ownership map already makes the Track A and Tr
 - **JEP 306**, *Restore Always-Strict Floating-Point Semantics* (Java 17) — why F4's non-associativity is repeatable, and therefore measurable.
 - **Goldberg (1991)**, *What Every Computer Scientist Should Know About Floating-Point Arithmetic*, ACM Computing Surveys 23(1):5–48; **IEEE 754-2019** — F4.
 - **`java.lang.Class#getDeclaredFields`** javadoc ("not in any particular order") and **`java.lang.Enum#ordinal`** javadoc ("most programmers will have no use for this method") — F5, F1.
-- **This codebase's own measurements** — the 4,835 → 3,539 MWh charger-reorder incident ([[Strategy - LUX v2]]); PR #23's four inertness measurements on `OL_GridNodeType`; the `getterVisibility = NONE` annotation census; the four bit-exact anchors.
+- **This codebase's own measurements** — the 4,835 → 3,539 MWh charger-reorder incident ([[Strategy — LUX v2]]); PR #23's four inertness measurements on `OL_GridNodeType`; the `getterVisibility = NONE` annotation census; the four bit-exact anchors.

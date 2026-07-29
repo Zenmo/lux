@@ -28,12 +28,12 @@ One thing to know about the order of work: in his answer to Naud, Auke ties *the
 **6 · The percentages next to the sliders are teal; they should be black** (P13). One line: `frontend\src\lib\components\Slider.svelte` gives the value text `var(--lux-accent)`. Auke adds a second thing in the same breath: the sliders should sit closer together.
 
 **7 · "Afname" is translated as "offtake"; it should be "import"** (B3). Auke: *"helemaal eens."* About sixteen rows in `frontend\src\lib\i18n\TRANSLATIONS.md` carry it, from `common.offtake` to the two load-duration week labels.
-Worth knowing before the replace: the results screen already has a KPI whose English is *Import* — energy crossing the area boundary, in the same row as Export and Zelfvoorziening. *Afname* means something else: what one connection draws off the grid. Renaming everything to *import* puts two different quantities under one English word, precisely the mix-up [[Dossier - Verbruik KPI scope-mix]] is about. The word Auke asked for is the right one for the connection-level rows; the KPI keeps its own meaning.
+Worth knowing before the replace: the results screen already has a KPI whose English is *Import* — energy crossing the area boundary, in the same row as Export and Zelfvoorziening. *Afname* means something else: what one connection draws off the grid. Renaming everything to *import* puts two different quantities under one English word, precisely the mix-up [[Dossier — Verbruik KPI scope-mix]] is about. The word Auke asked for is the right one for the connection-level rows; the KPI keeps its own meaning.
 
 ## Pile 2 — one question, then ordinary work
 
-**8 · The scenarios stay Dutch in the English interface** (B1). Auke: *"Eens. Het is nog niet compleet."* The scenario names are not the frontend's own text — the engine serves them with the catalogue, which is why they escaped the translation round ([[Translations - all NL-EN pairs (best guess)]] leaves five served names Dutch for the same reason).
-**Question, for Auke: do we patch the names in the interface now, or wait for the engine to send codes instead of Dutch words?** Patching means a lookup from the served Dutch name to English — half an hour, and it breaks the day someone rewords the Dutch. The clean fix is the proposal already standing for Erik in [[Engine requests - what the screens still need from the API]] and on card **A-05**: send `CURRENT_SITUATION`, not `"Huidige situatie"`.
+**8 · The scenarios stay Dutch in the English interface** (B1). Auke: *"Eens. Het is nog niet compleet."* The scenario names are not the frontend's own text — the engine serves them with the catalogue, which is why they escaped the translation round ([[Translations — all NL-EN pairs (best guess)]] leaves five served names Dutch for the same reason).
+**Question, for Auke: do we patch the names in the interface now, or wait for the engine to send codes instead of Dutch words?** Patching means a lookup from the served Dutch name to English — half an hour, and it breaks the day someone rewords the Dutch. The clean fix is the proposal already standing for Erik in [[Engine requests — what the screens still need from the API]] and on card **A-05**: send `CURRENT_SITUATION`, not `"Huidige situatie"`.
 
 **9 · Per day / per week seems to be missing** (N3). Naud asked whether we still need day and week views if the charts let you zoom; Auke: *"Vind ik wel. Dat mist nog volgens mij."* Measured in the app: the Profielen tab does have both — a period row (year · highest · lowest · live) and a which-day row, driving the day and week charts.
 **Question, for Auke: what is missing — zooming inside the chart itself, or the day and week choice on the other tabs, where it indeed does not exist?**
@@ -100,4 +100,4 @@ Worth knowing before the replace: the results screen already has a KPI whose Eng
 
 ## Related
 
-[[Auke's board]] · [[Task board]] · [[Plan - visual redesign of the five screens]] · [[Analysis - where the results menu deviates from AnyLogic]] · [[Engine requests - what the screens still need from the API]] · [[Colour never carries meaning alone]]
+[[Auke's board]] · [[Task board]] · [[Plan — visual redesign of the five screens]] · [[Analysis - where the results menu deviates from AnyLogic]] · [[Engine requests — what the screens still need from the API]] · [[Colour never carries meaning alone]]

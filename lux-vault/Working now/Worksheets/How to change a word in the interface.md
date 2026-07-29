@@ -1,6 +1,6 @@
 # How to change a word in the interface
 
-**The import tool reads one sheet and one only: [[Worksheet - UI terms NL-EN]].** It refuses any table whose header line is not exactly `| # | Key | Nederlands | English |`, so English typed into [[Translations - all NL-EN pairs (best guess)]] — which has six columns — is never picked up by the tool. Use the all-pairs sheet to *find* a row (it is the one that also says which screen a row belongs to), then make the edit on the worksheet.
+**The import tool reads one sheet and one only: [[Worksheet - UI terms NL-EN]].** It refuses any table whose header line is not exactly `| # | Key | Nederlands | English |`, so English typed into [[Translations — all NL-EN pairs (best guess)]] — which has six columns — is never picked up by the tool. Use the all-pairs sheet to *find* a row (it is the one that also says which screen a row belongs to), then make the edit on the worksheet.
 
 *The editing sheet for every user-visible text in the lux2 interface: type over a cell, and a Claude session carries it into production. The note itself changes nothing — deliberately.*
 

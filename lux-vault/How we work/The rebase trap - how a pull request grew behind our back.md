@@ -4,7 +4,7 @@
 
 ## The rule, and the trap in it
 
-Standing rule 4 of [[Run plan - wave 2 unattended overnight]] §3 said, for every lane:
+Standing rule 4 of [[Run plan — wave 2, unattended overnight]] §3 said, for every lane:
 
 > Every push: `git pull --rebase --autostash` then `git push`, retry once.
 

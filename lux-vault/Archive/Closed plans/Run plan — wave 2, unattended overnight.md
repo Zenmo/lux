@@ -1,6 +1,6 @@
 # Run plan — wave 2, unattended overnight
 
-*Status: **PREPARATION ONLY — nothing of wave 2 executed.** Written 25 Jul 2026 ~22:30 on Auke's ask ("tell me what possible hiccups there could be and how we could eliminate them so you can run everything in one go"). The plan being executed is [[Plan - AnyLogic cleanup wave 2]]; this note is the **runbook** for running it while Auke sleeps, and the run updates §5 of this note as it goes. Every number below was measured tonight on `94c2c1b`/`b3020a4` unless another sha is named.*
+*Status: **PREPARATION ONLY — nothing of wave 2 executed.** Written 25 Jul 2026 ~22:30 on Auke's ask ("tell me what possible hiccups there could be and how we could eliminate them so you can run everything in one go"). The plan being executed is [[Plan — AnyLogic cleanup wave 2]]; this note is the **runbook** for running it while Auke sleeps, and the run updates §5 of this note as it goes. Every number below was measured tonight on `94c2c1b`/`b3020a4` unless another sha is named.*
 
 ---
 
@@ -32,7 +32,7 @@ The second honest thing: **of the 12 units, 2 cannot run tonight no matter what*
 ## 2. The hiccup register — ranked by "will it stop the run"
 
 ### H1 · No go word — **the run is forbidden without it** 🔴 *Auke only*
-The go recorded on the laptop was **withdrawn** by revert `5abc65e`; [[Plan - AnyLogic cleanup wave 2]] now reads *"PLAN ONLY — waiting on Auke's one reply (§1)"*, and its §1 says no unit may start before that reply. Six letters W-A…W-F, each with a recommendation; **"go" = all six recommendations**.
+The go recorded on the laptop was **withdrawn** by revert `5abc65e`; [[Plan — AnyLogic cleanup wave 2]] now reads *"PLAN ONLY — waiting on Auke's one reply (§1)"*, and its §1 says no unit may start before that reply. Six letters W-A…W-F, each with a recommendation; **"go" = all six recommendations**.
 **Eliminated by**: one word from Auke. Nothing else in this list matters until it exists.
 
 ### H2 · The credit window ends mid-run 🔴 *the main event*
@@ -93,7 +93,7 @@ Plan §9 said U7 (javadoc on the bucket-B scaffolding) must run *after* plan 1's
 7. **Every number names its sha.**
 8. **§5 of this note is updated and committed after every unit** — that is what makes the interruption free.
 9. **Hands off** PR #42, PR #39, their worktrees, all frontend files, and `tools/sweep.sh`.
-10. **The frozen floor F1–F6 does not move** ([[Plan - AnyLogic cleanup wave 2]] §3). No engine number changes tonight. If any anchor shifts by one digit, that is a red under rule 2 — not a discovery.
+10. **The frozen floor F1–F6 does not move** ([[Plan — AnyLogic cleanup wave 2]] §3). No engine number changes tonight. If any anchor shifts by one digit, that is a red under rule 2 — not a discovery.
 
 ## 4. The order the units run in, and why
 
@@ -170,6 +170,6 @@ A recurring job fires at **:13 and :43 every hour** and does four things: reads 
 
 ## 7. What Auke supplied (all three, 25 Jul 22:45–22:55)
 
-1. **The go word** — "go" on all six letters, recorded in [[Plan - AnyLogic cleanup wave 2]] §1 and committed as `1b9c357`.
+1. **The go word** — "go" on all six letters, recorded in [[Plan — AnyLogic cleanup wave 2]] §1 and committed as `1b9c357`.
 2. **The permission allowlist** — he wrote `.claude\settings.json` himself in PowerShell and consented explicitly; **55 allow rules, 13 deny rules**, verified as valid JSON and committed as `cf7bb81`. Claude is blocked from writing that file, which is correct — an agent must not widen its own permissions — and the last two deny rules keep it that way.
 3. Windows Update pause: not needed tonight — no reboot is pending and the machine never sleeps (both verified in §1).

@@ -104,7 +104,7 @@ The strip above the map exists and holds its place, with two option-B labels in 
 
 **Gaps CLOSED** — gap 1 (heatmap, built) · gap 2 (CAPEX window, built) · gap 10 (the zoom glyphs, shipped as icon files in `dc5cc8d`) · gap 13 (**dark theme**: 30 measured dark twins, worst contrast found was 1,05:1, every text token now AA — `17d145a`). Gaps 3 and 12 were already closed by the taste pass. Gaps 4-9 and 11 are unchanged and are engine work, not screen work.
 
-**And the words**: the "*all of these sentences are hardcoded Dutch for now*" line below is **no longer true** — PR #42 merged that night and the batch ran: 818 strings moved into the word list, one Dutch frontend string left on the English screen (`a2ab144`, note [[Translations - all NL-EN pairs (best guess)]]).
+**And the words**: the "*all of these sentences are hardcoded Dutch for now*" line below is **no longer true** — PR #42 merged that night and the batch ran: 818 strings moved into the word list, one Dutch frontend string left on the English screen (`a2ab144`, note [[Translations — all NL-EN pairs (best guess)]]).
 
 ---
 

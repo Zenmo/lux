@@ -33,7 +33,7 @@ The script behind the button. It checks the prerequisites (Java, Node, npm, the 
 
 ## Guard a commit or a pull request
 
-These four exist because of one incident: the single pull request that was handed to a teammate went out red, while the session's own check was green — it had been run against the open files on the desk, and the commit that was pushed was missing one of them. The rule that follows is *gate the commit, not the desk*. Reasoning and costs: [[Proposal - gate the commit, not the desk]].
+These four exist because of one incident: the single pull request that was handed to a teammate went out red, while the session's own check was green — it had been run against the open files on the desk, and the commit that was pushed was missing one of them. The rule that follows is *gate the commit, not the desk*. Reasoning and costs: [[Proposal — gate the commit, not the desk]].
 
 **`.githooks\post-commit`** — 55 lines · git runs it automatically after every commit (one-time setup per clone: `git config core.hooksPath .githooks`).
 > "Leftover-source warning. Fires after a commit that contains source files, when OTHER source files of the same kind are still sitting modified or staged. […] ADVISORY ONLY. git ignores the exit status of post-commit, so this cannot block, fail or slow a commit (measured: ~0.1 s). It prints; you decide. A leftover file is often correct (work in progress for the next commit) — the point is that you saw it."

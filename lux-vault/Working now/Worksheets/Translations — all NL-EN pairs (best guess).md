@@ -1,6 +1,6 @@
 # Translations — all NL/EN pairs (best guess)
 
-**A reading sheet, not the import sheet** — **1079 rows** in six columns, generated from `frontend/src/lib/i18n/labels.ts`, and the only one that also says *which screen* a row belongs to. The import tool cannot read this table: edits are typed on [[Worksheet - UI terms NL-EN]], and how to do that is [[How to change a word in the interface]]. What the English sweep measured: [[The English sweep - what 818 moved strings measured]].
+**A reading sheet, not the import sheet** — **1079 rows** in six columns, generated from `frontend/src/lib/i18n/labels.ts`, and the only one that also says *which screen* a row belongs to. The import tool cannot read this table: edits are typed on [[Worksheet - UI terms NL-EN]], and how to do that is [[How to change a word in the interface]]. What the English sweep measured: [[The English sweep — what 818 moved strings measured]].
 
 **Nothing here is authoritative English.** The instruction was "fill in English for anything Dutch, even if you
 are unsure", so every English cell is a best guess by a machine that does not know your field. Wrong is fine

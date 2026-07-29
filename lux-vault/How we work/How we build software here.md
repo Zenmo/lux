@@ -43,11 +43,11 @@ Numbers measured in this repository.
 
 **A second, independent workflow for the interface words** (`ui-strings.yml`): regenerate both word lists and fail on any drift, check every Dutch string still matches its frozen fingerprint, check key parity in both directions.
 
-**Gates run by hand, before a pull request** (`C:\dev\lux2\tools\`): `gate-commit.sh` compiles the tree **as committed**, in a throwaway copy — 3 s passing, 6 s failing, measured — because a check run against open files says nothing about what was pushed. `gate-chain.sh` compiles after *every* commit in a chain. `wait-for-ci.sh` prints the verdict per job **with the commit it ran on**, so a count of green checks can be audited. Details: [[Proposal - gate the commit, not the desk]] and [[What the tooling taught us - lessons from the build]].
+**Gates run by hand, before a pull request** (`C:\dev\lux2\tools\`): `gate-commit.sh` compiles the tree **as committed**, in a throwaway copy — 3 s passing, 6 s failing, measured — because a check run against open files says nothing about what was pushed. `gate-chain.sh` compiles after *every* commit in a chain. `wait-for-ci.sh` prints the verdict per job **with the commit it ran on**, so a count of green checks can be audited. Details: [[Proposal — gate the commit, not the desk]] and [[What the tooling taught us - lessons from the build]].
 
 **Rules the machine enforces so prose does not have to**: a hook refusing a push straight to the shared branch, a hook naming source files left behind after a commit, and a permission list denying the destructive commands outright.
 
-**Six independent windows on the work**, each with what it proves and what it cannot: [[Watching the work - a director's guide]].
+**Six independent windows on the work**, each with what it proves and what it cannot: [[Watching the work — a director's guide]].
 
 ### The fuller panel, in the sibling project
 
@@ -137,4 +137,4 @@ Two facts worth having before voting. **IFR is free in software** — no methodo
 
 ---
 
-*[[Workflow]] is the working agreement · [[Watching the work - a director's guide]] is the operating manual for the instruments · [[Strategy - LUX v2]] carries the iron rules · [[Money meeting - what the rebuild proves]] is the one-pager for people outside the project · [[Colour never carries meaning alone]] is why no instrument here reports in colour alone.*
+*[[Workflow]] is the working agreement · [[Watching the work — a director's guide]] is the operating manual for the instruments · [[Strategy — LUX v2]] carries the iron rules · [[Money meeting — what the rebuild proves]] is the one-pager for people outside the project · [[Colour never carries meaning alone]] is why no instrument here reports in colour alone.*

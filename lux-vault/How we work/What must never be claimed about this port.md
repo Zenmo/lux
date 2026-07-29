@@ -1,6 +1,6 @@
 # What must never be claimed about this port
 
-*Six sentences that may not be said about LUX2 — in a summary, a demo, a PR body or a chat reply — and what is true instead. Verbatim from [[Monday debrief - input for Fable]] §9, whose section numbers the list refers to.*
+*Six sentences that may not be said about LUX2 — in a summary, a demo, a PR body or a chat reply — and what is true instead. Verbatim from [[Monday debrief — input for Fable]] §9, whose section numbers the list refers to.*
 
 - **Not "the port is finished."** See [[Port completeness register]].
 - **Not "parity with AnyLogic."** The anchors make us **self-consistent**, not AnyLogic-equal. The seed fix removed build-order dependence; it did not establish AnyLogic equality, which still needs a pinned-randomness manifest.

@@ -1,6 +1,6 @@
 # Plan — GUI proven complete (dummy data declared)
 
-*Status: **awaiting Auke's go** — nothing in this plan is carried out until he says go (see [[Prompt 1 - plan the GUI proven complete (dummy data declared)]]). · Written 25 Jul evening by Fable; all measurements are static reads of commit `317c645` by four read-only research agents (charts · map+filters · company screen · sliders+modules). Nothing was executed; runtime claims are marked as such. · Index: [[Plans]]*
+*Status: **awaiting Auke's go** — nothing in this plan is carried out until he says go (see [[Prompt 1 — plan the GUI proven complete (dummy data declared)]]). · Written 25 Jul evening by Fable; all measurements are static reads of commit `317c645` by four read-only research agents (charts · map+filters · company screen · sliders+modules). Nothing was executed; runtime claims are marked as such. · Index: [[Plans]]*
 
 ---
 
@@ -54,7 +54,7 @@ Implementation trap, stated so no unit trips over it: overlay ranks key on **sta
 | `DETAILED` / `NONDETAILED` | owner has survey data, boolean | engine knows `p_owner.p_detailedCompany`; `/results` doesn't serve it (`labels.ts:234`) | **REAL**: one key + facts/predicate (`filters.ts:96,108,145-168,335-350`) (B1+F3) |
 | `HAS_TRANSPORT` | per-GC vehicle count | engine knows `c_vehicleAssets`; bulk key missing (`labels.ts:243`) | **REAL**: bulk count key (B1+F3) |
 | `HAS_EV` | per-GC EV count | engine knows `c_electricVehicles` (upstream itself misses ghost-EVs — declared, stays declared) | **REAL** (B1+F3) |
-| `SELECTED_NEIGHBORHOOD` | REGION GIS objects in `/geo` + per-GC region id + picker | loader parses GIS tokens (`HeadlessLoader.f_createGISObjectTokens`); woonwijk DB carries **2 neighbourhood rows** ([[Design note - recreating the project file (issues 3 + 7)]] :42); status labels already exist unused (`labels.ts:220-222`) | **REAL, the one medium filter** (B2+F3); falls back to stays-blocked if the DB rows lack polygons — declared in the unit's done-when |
+| `SELECTED_NEIGHBORHOOD` | REGION GIS objects in `/geo` + per-GC region id + picker | loader parses GIS tokens (`HeadlessLoader.f_createGISObjectTokens`); woonwijk DB carries **2 neighbourhood rows** ([[Design note — recreating the project file (issues 3 + 7)]] :42); status labels already exist unused (`labels.ts:220-222`) | **REAL, the one medium filter** (B2+F3); falls back to stays-blocked if the DB rows lack polygons — declared in the unit's done-when |
 
 ### 3d. Company screen (43 controls confirmed: 13 wired, 30 disabled — `CompanyCatalog.java`, `TOTAL_CONTROLS=43:46`)
 
@@ -95,7 +95,7 @@ Plus two **false-wired** findings that the proof tour would have caught, fixed a
 4. **i18n / PR #42 seam**: [PR #42](https://github.com/Zenmo/lux2/pull/42) is **Auke's own — hands off**. Execution starts after his go, which is also the natural moment #42 merges. Rule: **if #42 is merged**, new labels are ordinary new rows; **if #42 is still open**, all new rows go in one clearly-marked additive tail block at the end of `labels.ts` (zero edits to existing rows — nil conflict surface). Zero new hardcoded UI strings: each unit's done-when re-runs the [[Research - UI text management (NL-EN)]] grep and the count outside the table may not rise (baseline ≥345; chart bodies ~271–288 of it).
 5. **Engine discipline**: serializer keys are **additive only**; no engine number moves; the frozen physics floor F1–F6 never moves. Every backend-touching unit gates on the full anchor net + a `/results` KPI snapshot diff (anchors are blind to serializer errors — the Zelfvoorziening bug is living proof). One unit (B4, if chosen) changes engine *behaviour* (loop bounds) — it is the only one, it is a declared deviation with its own red-proofed test, and it is one-word revertible.
 6. **One owner per hot file**: all `RapidRunSerializer.java` keys land as **one unit (B1)** so parallel sessions never contend on the serializer; frontend units consume afterwards.
-7. Screens stay registry/catalog-driven; builders work in isolated worktrees; nothing merges red; commit gates per [[Proposal - gate the commit, not the desk]] (`gate-commit` before PR, `wait-for-ci` before "done").
+7. Screens stay registry/catalog-driven; builders work in isolated worktrees; nothing merges red; commit gates per [[Proposal — gate the commit, not the desk]] (`gate-commit` before PR, `wait-for-ci` before "done").
 
 ## 5. Units of execution
 
@@ -170,8 +170,8 @@ Honesty caveats: the ÷5 calibration extrapolates from ~6 h of measured marathon
 
 ## 10. What this plan does NOT cover (stated per Prompt 1)
 
-- **Real ports of the genuinely-missing engine subsystems** — EnergyCoop financials (no UI surface today), Liander/Stedin tariff sheets (absent upstream), GRIDNODE-scope costs (blocked in the original) → master-list ground ([[Prompt 4 - plan the seven-day master list]]).
-- **The visual redesign** — "looks awful" is real and is **Prompt 3's ground** ([[Prompt 3 - plan the visual redesign]], card A-17); this plan proves *works*, not *pretty*. Confirmed by Auke in chat, 25 Jul evening.
+- **Real ports of the genuinely-missing engine subsystems** — EnergyCoop financials (no UI surface today), Liander/Stedin tariff sheets (absent upstream), GRIDNODE-scope costs (blocked in the original) → master-list ground ([[Prompt 4 — plan the seven-day master list]]).
+- **The visual redesign** — "looks awful" is real and is **Prompt 3's ground** ([[Prompt 3 — plan the visual redesign]], card A-17); this plan proves *works*, not *pretty*. Confirmed by Auke in chat, 25 Jul evening.
 - **The ≥345 hardcoded UI strings + server-side Dutch** — card **A-19**'s ground ([[Research - UI text management (NL-EN)]]); rule 4 only stops the count growing.
 - **The 162-of-213 unported controls backlog** — the five screens' declared coverage stands; this plan completes the five screens' *surfaces*, not the old model's full control set.
 - **Migrating the map to engine polygons** — provisional endpoint, reshaped under Erik's #2.

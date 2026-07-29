@@ -23,10 +23,10 @@ Reorder the existing Svelte screens so they sit **where the original AnyLogic ap
 
 ## 2. Source material (measured 26 Jul)
 
-- **88 screenshots, 58 MB**, in `C:\dev\lux2\screenshots-anylogic\` — captured by Auke 26 Jul, 15:16–16:48. His click list (paste order, newest pasted first, 10 filename anchors like `chrome_UEpn2RBwXJ` = "alle energiedragers"): [[Screenshot list - the 88 captures of the original app]]. Committed to git with this plan — one-time 58 MB so every agent, worktree and teammate can read them. The vault's "assets out of git" rule is about vault attachments; this is project reference data.
+- **88 screenshots, 58 MB**, in `C:\dev\lux2\screenshots-anylogic\` — captured by Auke 26 Jul, 15:16–16:48. His click list (paste order, newest pasted first, 10 filename anchors like `chrome_UEpn2RBwXJ` = "alle energiedragers"): [[Screenshot list — the 88 captures of the original app]]. Committed to git with this plan — one-time 58 MB so every agent, worktree and teammate can read them. The vault's "assets out of git" rule is about vault attachments; this is project reference data.
 - **Fonts: already done.** `frontend/src/lux/lux-tokens.css` ships `@font-face` for **HolonBLOCK2CAPS** (`--lux-font-display`, the blocky SCENARIO/PROFIELEN headings) and **HOLONline2** (heading + body) since the redesign's E1 ([PR #56](https://github.com/Zenmo/lux2/pull/56)). No font work needed.
 - **24 Svelte components** in `frontend/src/lib/components/` — every AnyLogic zone has a counterpart already (ScopePanel, ControlPanel, ChartPanel, ResultsPanel, CompanyPanel, EHubPanel, MapOverlayStrip, GcPicker, FilterPanel, …). This plan *reorders*; it builds almost nothing new.
-- **Redesign context**: units E1–E5 of [[Plan - visual redesign of the five screens]] are merged; **E3b** (legend↔map colours) may still be in flight; **E7** (gallery) queued; **E6** (header) parked behind Auke's [PR #42](https://github.com/Zenmo/lux2/pull/42). This plan absorbs E7's "walk the screens" idea into its Phase 3 and must **build on** E3b, not fight it (§7).
+- **Redesign context**: units E1–E5 of [[Plan — visual redesign of the five screens]] are merged; **E3b** (legend↔map colours) may still be in flight; **E7** (gallery) queued; **E6** (header) parked behind Auke's [PR #42](https://github.com/Zenmo/lux2/pull/42). This plan absorbs E7's "walk the screens" idea into its Phase 3 and must **build on** E3b, not fight it (§7).
 
 ## 3. Auke's ground rules (26 Jul, his words compressed)
 

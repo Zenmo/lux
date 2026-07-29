@@ -159,7 +159,7 @@ Stated so nothing looks finished that isn't. These are the contents of the [[Por
 
 ## How to read this note
 
-- **This note is one of six windows on the work** — three of which (the commit ledger, the pull-request queue, the automatic referee) are on GitHub and do not depend on me at all. What each proves, what it cannot tell you, and the URL trap that makes a tab look frozen: [[Watching the work - a director's guide]].
+- **This note is one of six windows on the work** — three of which (the commit ledger, the pull-request queue, the automatic referee) are on GitHub and do not depend on me at all. What each proves, what it cannot tell you, and the URL trap that makes a tab look frozen: [[Watching the work — a director's guide]].
 - **Shapes, not colours.** Status is carried by shape (circle / diamond / triangle / square) because colour alone excludes readers with colour-vision deficiency — including this note's main reader. The same rule now stands for the screens being built: selected states use an accent **plus** a check mark **plus** a ring, never colour by itself, and each screen gets a colour-blind pass in its done-when.
 - **"Bit-exact" / "digit-for-digit"** means the new code produces the *identical* number to the old repo, to the last decimal — not "close enough". Four such numbers are checked on every code merge, in 55 seconds.
 - **Nothing merges that is red.** If a check fails, the branch stays a branch; if something red ever reaches `main`, the rule is revert first, discuss later. Reverts so far: **0**.

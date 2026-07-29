@@ -1,5 +1,5 @@
 # Dossier — setCapacities_kW writes before it validates
-*One-pager for Auke's pre-select (card **A-04**). Sibling dossiers: [[Dossier - post-load RNG stream sharing]] · [[Dossier - Verbruik KPI scope-mix]] · [[Dossier - getTotalProduction_kWh guard + inert asset-flow categories]]. Status: open.*
+*One-pager for Auke's pre-select (card **A-04**). Sibling dossiers: [[Dossier — post-load RNG stream sharing]] · [[Dossier — Verbruik KPI scope-mix]] · [[Dossier - getTotalProduction_kWh guard + inert asset-flow categories]]. Status: open.*
 
 ## In one paragraph
 
@@ -47,7 +47,7 @@ So both the wart and the guard against it are instrumented. Backend gate at PR #
 
 ## Why it is like this (provenance)
 
-Upstream AnyLogic code, ported character-for-character. [[Strategy - LUX v2]] iron rule 1: *"Bug-compatible is correct behavior until the team decides otherwise… Fixing any of these is a Phase 4 behavior choice, decided by Erik/Ate per case — never by an AI during cleanup."* The two sessions that met it therefore pinned it rather than fixed it, and pushed the validation up into the catalogue layer — the same bound the source's own slider enforces (`f_setGCCapacitySliderPresets`: max = the physical capacity). Session evidence: `C:\dev\lux2\lux-vault\Log-sessions\g4-4-company.md` (line 66 and the 400 measurement) and `C:\dev\lux2\lux-vault\Log-sessions\g4-5-ehub.md`.
+Upstream AnyLogic code, ported character-for-character. [[Strategy — LUX v2]] iron rule 1: *"Bug-compatible is correct behavior until the team decides otherwise… Fixing any of these is a Phase 4 behavior choice, decided by Erik/Ate per case — never by an AI during cleanup."* The two sessions that met it therefore pinned it rather than fixed it, and pushed the validation up into the catalogue layer — the same bound the source's own slider enforces (`f_setGCCapacitySliderPresets`: max = the physical capacity). Session evidence: `C:\dev\lux2\lux-vault\Log-sessions\g4-4-company.md` (line 66 and the 400 measurement) and `C:\dev\lux2\lux-vault\Log-sessions\g4-5-ehub.md`.
 
 ## What it costs us today
 

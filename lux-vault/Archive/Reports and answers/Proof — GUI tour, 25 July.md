@@ -1,6 +1,6 @@
 # Proof — GUI tour, 25 July
 
-*The deliverable of [[Plan - GUI proven complete (dummy data declared)]], executed with the plan's defaults (A1 · B1 · C1 · D1 · E1 · F1). Everything below was **measured on this machine**, on commits `933ab2d` (backend) and `adac25b` (frontend), with the engine on :8080 and the UI on :5175, on **both** demo datasets. · Index: [[Plans]] · Output register: [[Delivered]]*
+*The deliverable of [[Plan — GUI proven complete (dummy data declared)]], executed with the plan's defaults (A1 · B1 · C1 · D1 · E1 · F1). Everything below was **measured on this machine**, on commits `933ab2d` (backend) and `adac25b` (frontend), with the engine on :8080 and the UI on :5175, on **both** demo datasets. · Index: [[Plans]] · Output register: [[Delivered]]*
 
 ---
 
@@ -140,7 +140,7 @@ The badge is **text plus a warning glyph**. Strip every colour from the page and
 - **`wait-for-ci` was not run**, because nothing here is a PR for a teammate — both commits are on `main`. CI on `main` is the referee, as the working agreement says for self-merged work.
 - **Two charts stay blocked** (`gespreksleidraad` and its bedrijven twin). Their source is not ported and is not in this repo, so what they show is not established. Decision F's automatic fallback applied: blocked with a visible card, nothing invented.
 - **Three company controls stay blocked** — the AnyLogic-IDE navigation buttons. Permanent, not pending.
-- **This proves *works*, not *pretty*.** "Looks awful" is [[Plan - visual redesign of the five screens]]'s ground (card A-20/A-17), untouched here.
+- **This proves *works*, not *pretty*.** "Looks awful" is [[Plan — visual redesign of the five screens]]'s ground (card A-20/A-17), untouched here.
 - **Hands-off list respected**: [PR #42](https://github.com/Zenmo/lux2/pull/42) is Auke's — no existing `labels.ts` row was edited; every new string is an additive tail block, so a merge either way is a pure append. [PR #39](https://github.com/Zenmo/lux2/pull/39) is Ate's — no loader file it owns was touched, which is exactly why the neighbourhood polygons are read in the API layer instead of in `f_createGISRegions` where they would otherwise belong.
 
 ## 6. One deviation that changes engine behaviour, declared

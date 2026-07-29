@@ -1,6 +1,6 @@
 # Audit — visual state of the five screens
 
-*Unit **E0** of [[Plan - visual redesign of the five screens]] · read-only: **0 code files changed**, this note is the only output · Written 26 Jul 2026 by the E0 session*
+*Unit **E0** of [[Plan — visual redesign of the five screens]] · read-only: **0 code files changed**, this note is the only output · Written 26 Jul 2026 by the E0 session*
 
 **Measured on `4ef16bd`** (working tree of `C:\dev\lux2`, `frontend\` clean at the time of measurement). While the audit ran, another overnight session moved `main` on to `71a7f41` and then `06af018`; `git diff --stat 4ef16bd 06af018 -- frontend/` is **empty**, so every number below is equally true of both later shas. Nothing here was measured in a running browser — this is a static read of `C:\dev\lux2\frontend\src` (25 Svelte files: `App.svelte` + 24 components). Anything needing the live app is marked **unverified**.
 

@@ -1,6 +1,6 @@
 # Plan — visual redesign of the five screens
 
-*Status: **waiting on Auke** (card **A-20**) · Written: 25 Jul 2026, late evening, by the Fable session on Auke's direct instruction ("read prompt 3 and make a plan") · Index: [[Plans]] · Commissioned by: [[Prompt 3 - plan the visual redesign]] · Board card it serves: **A-17***
+*Status: **waiting on Auke** (card **A-20**) · Written: 25 Jul 2026, late evening, by the Fable session on Auke's direct instruction ("read prompt 3 and make a plan") · Index: [[Plans]] · Commissioned by: [[Prompt 3 — plan the visual redesign]] · Board card it serves: **A-17***
 
 **Nothing in this note is executed.** No code changed while writing it; every measurement below was read-only. Execution starts only after the two letters and the go at the top are typed.
 
@@ -123,7 +123,7 @@ go → E0 → E1 → ┬ E2 ┬ → E7 → sitting 2 → E8 → A-17 done
 | **HT** (your real work) | **~1–1.5 h in exactly 2 sittings**: sitting 1 ≈ 20–30 min, sitting 2 ≈ 30–45 min; + optional 45 min (R3 capture) | The two-sitting structure in §1 |
 | **Lead time** | **One focused day of execution** after sitting 1: E0+E1 ≈ 2–3.5 h wall, E2–E5 parallel ≈ 2.5–4 h wall, E7 ≤ 1 h. The calendar span is set by when your two sittings land and by PR #42 (E6 only). Sitting 1 tonight → sitting 2 tomorrow evening is feasible; Monday-morning sitting 2 also works. | A property of the sitting rhythm, not of the work |
 
-Capacity note for [[Prompt 4 - plan the seven-day master list]]: this plan claims roughly **one day of session capacity**; arbitration between the four priorities is that plan's ground, not this one's.
+Capacity note for [[Prompt 4 — plan the seven-day master list]]: this plan claims roughly **one day of session capacity**; arbitration between the four priorities is that plan's ground, not this one's.
 
 ## 9. Risks
 

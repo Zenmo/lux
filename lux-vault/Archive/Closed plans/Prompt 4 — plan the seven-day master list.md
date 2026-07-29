@@ -15,12 +15,12 @@ You have permission for **exactly one deliverable**: write `lux-vault\Plans\Plan
 ## Sources to mine (all on this machine — be exhaustive; read-only helper agents in parallel are encouraged)
 
 1. `CLAUDE.md` → [[Workflow]] (auto-loads; the working agreement)
-2. [[Fable session brief - conduct the rest of the weekend]] — §3 (the conduct list) and §5 (what must not be claimed — every "must not be claimed" is a gap, and gaps are list items)
+2. [[Fable session brief — conduct the rest of the weekend]] — §3 (the conduct list) and §5 (what must not be claimed — every "must not be claimed" is a gap, and gaps are list items)
 3. [[Marathon progress board - the 25-26 July run]] — the **"Explicitly *not* this weekend"** table, already measured: 162 of 213 controls unported · 9 of 38 sliders missing · ~37 loader functions across 7 subsystems · 6 engine modules blocking financial charts (tariffs, taxes, CAPEX/OPEX, CO₂ factors, EnergyCoop) · 3 of 16 chart types unwired · 208 comments on unported agents + 13 unported twins · 3 future scenarios without goldens · sessions/login/deployment = nothing · Excel path = 0 lines · ~50 scenario names hardcoded across 17 files · #8 API skeleton waiting on Erik's #2
 4. [[Task board]] — the To do section (root `npm run build` broken on Windows; the −96 % bundle saving not reaching the browser; accessibility standing rule)
 5. [[Research - UI text management (NL-EN)]] — ≥345 hardcoded strings, server-sent Dutch, the missing generator; note its decisions live on card **A-19** (Auke's, pending — list the work conditional on his letters)
 6. [[Port completeness register]] — a 16-line stub that was supposed to be the honest everything-list; your note supersedes it or feeds it, say which
-7. [[Kotlin middleware - Track K research]] + [[Monday debrief - input for Fable]] — the split recommendation, the honest §8/§9 claims
+7. [[Kotlin middleware — Track K research]] + [[Monday debrief — input for Fable]] — the split recommendation, the honest §8/§9 claims
 8. The four Dossier notes in `Plans\` — each lettered choice is a conditional list item ("if Auke picks C: build the thread-local stream…")
 9. All 14 GitHub issues: `gh issue list --repo Zenmo/lux2 --state all` then `gh issue view <n>` each — cross-reference against what PRs #15–#45 already delivered
 10. The predecessor's docs: `C:\dev\lux-refactor\` — root `*.md` (README, HANDOFF_LESSONS, the `*_PROMPT.md` files) and everything under `docs\` (~56 documents; skim all, read gap/plan/handoff docs deeply)

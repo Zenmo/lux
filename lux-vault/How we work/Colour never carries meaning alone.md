@@ -8,7 +8,7 @@ This is a standing requirement, not a preference. It applies to screens being bu
 
 Whenever colour encodes a class, a rank or a state, pair it with at least one cue that survives without colour.
 
-The map layers are the worked example and set the bar: each class carries **its colour, a hatch pattern, an outline width that grows with the class, and a numbered legend row that spells the range out in words**. The rank number in the legend is the same number the hatch and the outline width encode, so the legend can be read start to finish with no colour vision at all. Proven on the running app in [[Proof - GUI tour 25 July]].
+The map layers are the worked example and set the bar: each class carries **its colour, a hatch pattern, an outline width that grows with the class, and a numbered legend row that spells the range out in words**. The rank number in the legend is the same number the hatch and the outline width encode, so the legend can be read start to finish with no colour vision at all. Proven on the running app in [[Proof — GUI tour, 25 July]].
 
 The general form, per kind of element:
 
@@ -35,7 +35,7 @@ The general form, per kind of element:
 
 ## Where the five screens still break it
 
-Eleven places where removing the colour removes the meaning, measured in [[Audit - visual state of the five screens]] §7. Not every row has been re-checked since that measurement.
+Eleven places where removing the colour removes the meaning, measured in [[Audit — visual state of the five screens]] §7. Not every row has been re-checked since that measurement.
 
 | # | Where | What colour alone is saying | What is missing |
 |---:|---|---|---|

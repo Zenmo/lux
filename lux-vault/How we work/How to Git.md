@@ -1,3 +1,5 @@
+# How to Git
+
 We loosely follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#specification). This is a template:
 
 ```

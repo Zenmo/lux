@@ -51,7 +51,7 @@ So the day was ordered by irreversibility, not by visibility: **first build the 
 
 - **Taste.** Whether the screen feels like the model the modelers know. Only you can say that — which is why your look is *post-merge* and produces fix tickets rather than blocking anything.
 - **Acceptance by Erik and Ate.** Whether the naming, the structure and the middle-layer design are theirs to recognise. That is why their ground is prepared as proposals and open PRs, never self-merged.
-- **Whether the right thing is being built at all.** The checks prove the code does what the spec says; they cannot prove the spec was worth writing. That question lives in [[Strategy - LUX v2]] and in Monday's conversation.
+- **Whether the right thing is being built at all.** The checks prove the code does what the spec says; they cannot prove the spec was worth writing. That question lives in [[Strategy — LUX v2]] and in Monday's conversation.
 
 **The one failure mode to keep in mind about AI work**: it is not sloppiness, it is *confident plausible wrongness* — a clean, well-argued, entirely wrong claim. Nearly everything in the process above exists for that single reason: independent checkers, sabotage-proofed alarms, denominators, and "the number, or it didn't happen".
 

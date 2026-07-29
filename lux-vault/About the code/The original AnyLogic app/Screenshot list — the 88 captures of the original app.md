@@ -1,3 +1,4 @@
+# Screenshot list — the 88 captures of the original app
 
 ![[Pasted image 20260726165209.png]]
 

@@ -10,14 +10,14 @@
 |---|---|
 | [[Marathon 25-26 July and week plan]] | The plan for the 25-26 July build weekend and the week after it. |
 | [[Plan - Svelte UI in the AnyLogic order]] | Rebuilding the five screens in the original's own order and positions. |
-| [[Plan - GUI proven complete (dummy data declared)]] | Proving every screen present, with invented numbers marked as invented. |
-| [[Run plan - wave 2 unattended overnight]] | How the second cleanup wave was run overnight without a human watching. |
+| [[Plan — GUI proven complete (dummy data declared)]] | Proving every screen present, with invented numbers marked as invented. |
+| [[Run plan — wave 2, unattended overnight]] | How the second cleanup wave was run overnight without a human watching. |
 | [[Phase 2 handoff - Sunday + Monday]] | The state handed from one phase of the build to the next. |
-| [[Fable session brief - conduct the rest of the weekend]] | The brief that told the planning session what to do for the rest of the weekend. |
-| [[Prompt 1 - plan the GUI proven complete (dummy data declared)]] | The instruction that produced that plan. |
-| [[Prompt 2 - plan AnyLogic cleanup wave 2]] | The instruction that produced that plan. |
-| [[Prompt 3 - plan the visual redesign]] | The instruction that produced that plan. |
-| [[Prompt 4 - plan the seven-day master list]] | The instruction that produced that plan. |
+| [[Fable session brief — conduct the rest of the weekend]] | The brief that told the planning session what to do for the rest of the weekend. |
+| [[Prompt 1 — plan the GUI proven complete (dummy data declared)]] | The instruction that produced that plan. |
+| [[Prompt 2 — plan AnyLogic cleanup wave 2]] | The instruction that produced that plan. |
+| [[Prompt 3 — plan the visual redesign]] | The instruction that produced that plan. |
+| [[Prompt 4 — plan the seven-day master list]] | The instruction that produced that plan. |
 
 ## Log by period
 
@@ -34,18 +34,18 @@
 | Note | What it was |
 |---|---|
 | [[The square corner rule and how it is checked]] | The house shape while it existed — every box with a square top-right corner, and the shorthand trap that silently broke it. The rule was undone on 28 July; the trap is still worth knowing. |
-| [[Audit - visual state of the five screens]] | How the five screens looked before the visual redesign started. |
+| [[Audit — visual state of the five screens]] | How the five screens looked before the visual redesign started. |
 | [[Demo - Svelte in the AnyLogic order]] | Before and after, for showing the team what the reordering did. |
-| [[Proof - GUI tour 25 July]] | A walk through every screen of the running app on 25 July. |
+| [[Proof — GUI tour, 25 July]] | A walk through every screen of the running app on 25 July. |
 | [[Marathon progress board - the 25-26 July run]] | The follow-along screen for the build weekend while it was running. |
-| [[Monday debrief - input for Fable]] | What the Monday discussion with the team produced. |
+| [[Monday debrief — input for Fable]] | What the Monday discussion with the team produced. |
 | [[Auke's review checklist]] | The checklist Auke worked through during the port. |
 | [[Git state snapshot - 26 July]] | Which branches, worktrees and pull requests existed on 26 July. |
 | [[POC - corner shapes]] | The try-out (proof of concept) that settled which corner of a box stays square. |
 | [[Proposal - colouring the buildings in 3D+]] | The proposal for per-building colour in the 3D view, since built. |
 | [[Verbruik definition dossier]] | An early take on what the "Verbruik" number counts. Superseded by the dossier in `Working now\`. |
 | [[Task board archive - finished items]] | The task board's three Done sections, moved off the live board. |
-| [[The English sweep - what 818 moved strings measured]] | The measurement record of the English sweep: 818 strings moved, the split, the gate numbers. |
+| [[The English sweep — what 818 moved strings measured]] | The measurement record of the English sweep: 818 strings moved, the split, the gate numbers. |
 
 ## Session logs
 

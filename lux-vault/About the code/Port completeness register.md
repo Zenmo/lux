@@ -1,6 +1,6 @@
 # Port completeness register
 
-*The honest inventory: every engine, loader, catalog, serializer, server and frontend subsystem, marked **done / partial / missing / never-port**, each line with `file:line` evidence in the code. Rebuilt 26 Jul 2026 (Arc A1 of [[Architecture review - LUX v2 forward plan]]) from the 16-line stub. Index: [[Plans]] · replaces the stub that lived in `Plans\Archive\`.*
+*The honest inventory: every engine, loader, catalog, serializer, server and frontend subsystem, marked **done / partial / missing / never-port**, each line with `file:line` evidence in the code. Rebuilt 26 Jul 2026 (Arc A1 of [[Architecture review — LUX v2 forward plan]]) from the 16-line stub. Index: [[Plans]] · replaces the stub that lived in `Plans\Archive\`.*
 
 **Measured on `77510dd`** (26 Jul 00:08). Every number below was re-derived against the code as it stands; nothing is carried over on trust. The 7 commits between `bc04574` and `77510dd` touch **only** `lux-vault\` — `git diff --stat bc04574..77510dd -- backend frontend tools .github` is empty — so every code count is identical on both shas. Where a number differs from an earlier note, §9 says so and says why.
 
@@ -47,7 +47,7 @@ Two rules this register obeys: **every count names its sha**, and **an unverifie
 | Golden masters | 8 files, 2.4 GB | on disk, **gitignored, single copy** | **at risk** (§8.1) |
 | Anchor-pinned scenario/dataset pairs | 7 exist as goldens | **2** pinned, 2 of 5 totals each | **partial** (§8.2) |
 
-**Read this way:** the physics port is substantially complete and its remaining gaps are named below; the *product* gaps (tests, sessions, auth, deployment, project modularity) are larger than the port gaps and are not this register's subject — they live in [[Architecture review - LUX v2 forward plan]] Arcs D–F.
+**Read this way:** the physics port is substantially complete and its remaining gaps are named below; the *product* gaps (tests, sessions, auth, deployment, project modularity) are larger than the port gaps and are not this register's subject — they live in [[Architecture review — LUX v2 forward plan]] Arcs D–F.
 
 ---
 
@@ -240,7 +240,7 @@ The instrument cross-validates: [[REMAKE_DELTA - interface]]'s independently-par
 
 **9 endpoints**, `CatalogServer.java:115-123`: `/catalog`, `/values`, `/results`, `/scope`, `/coop`, `/geo`, `/company`, `/capacity-sharing`, `/datasets`. *(The review measured the same 9 at `:107-115`; the lines moved, the count did not. The class javadoc still says 6 — a doc fix in Arc A3.)*
 
-**Verdict: done for what the frontend needs today; the known limits are design questions for Erik's #2, not port gaps** — no auth, no versioning, CORS `*`, sessions keyed per dataset, 4 threads. The full request/response key inventory is [[Contract inventory - the 9 API endpoints]].
+**Verdict: done for what the frontend needs today; the known limits are design questions for Erik's #2, not port gaps** — no auth, no versioning, CORS `*`, sessions keyed per dataset, 4 threads. The full request/response key inventory is [[Contract inventory — the 9 API endpoints]].
 
 One port-relevant honesty note: `/values` silently swallows unknown slider ids yet echoes them as applied, while `/company` was deliberately built the honest way. That asymmetry is a **partial** in the honesty layer, not in the port.
 
@@ -250,7 +250,7 @@ One port-relevant honesty note: `/values` silently swallows unknown slider ids y
 
 *This is the census GitHub issue [#14](https://github.com/Zenmo/lux2/issues/14) asks for, folded into this register rather than given its own note.*
 
-**Reference material — a correction.** The record says the remake reference material is gone. The *clones* and screenshots are gone; the **derived specs are not**: 9 notes, 2,065 lines, in `lux-vault\Plans\Archive\` — [[REMAKE_DELTA - interface]], [[REMAKE_DELTA - results]], [[REMAKE_DELTA - engine]], [[REMAKE_DELTA - demo]] and 5 `REMAKE_SPEC` notes with per-agent shape, control and function inventories. The census below is measured against those plus the exports on disk.
+**Reference material — a correction.** The record says the remake reference material is gone. The *clones* and screenshots are gone; the **derived specs are not**: 9 notes, 2,065 lines, in `lux-vault\Plans\Archive\` — [[REMAKE_DELTA - interface]], [[REMAKE_DELTA - results]], [[REMAKE_DELTA — engine]], [[REMAKE_DELTA - demo]] and 5 `REMAKE_SPEC` notes with per-agent shape, control and function inventories. The census below is measured against those plus the exports on disk.
 
 ### 7.1 The eleven requirements in issue #14
 
