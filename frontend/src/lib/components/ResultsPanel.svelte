@@ -109,7 +109,18 @@
     slot = 0 // f_selectResultsUIMode ends with f_selectChart(0)
   }
   // Large graph area: the remake gives the selected chart the full canvas instead of a card in a stack.
-  const H = { main: 380, split: 236, sub: 200 } as const
+  //   main  — one chart alone on the canvas.
+  //   stack — a chart that is one half of a PAIR belonging together (zomer/winter, consumptie/productie).
+  //           Was `split: 236`, the half height a pair needs when it stands in TWO COLUMNS. Two colleagues
+  //           asked for those pairs at full width and Auke agreed ("zo breed mogelijk en onder elkaar"),
+  //           so every pair is one column now and the height the second column used to pay for comes back.
+  //           300 px is chosen on the ASPECT the chart actually ends up with, measured on the real track
+  //           (narrow rail: 440 − 4 dock padding − 2 card border − 24 card padding = 410 px; wide rail
+  //           600 px → 570 px): 410x300 = 1.37:1 and 570x300 = 1.90:1, so a week of 672 quarter-hours stays
+  //           wider than it is tall on every window. A pair plus its two captions comes to ~640 px, which
+  //           still lands inside the rail on a 900 px-tall window instead of forcing a scroll per chart.
+  //   sub   — a chart that shares its box with a legend or a table underneath it.
+  const H = { main: 380, stack: 300, sub: 200 } as const
   // ChartBalans jaar/maand-subview (het origineel toggelt gr_year <-> gr_monthlyTotals; f_setMonthlyCharts
   // aggregeert dezelfde jaar-balansreeks naar 12 maandbuckets). Maand alleen zinvol bij een volledige jaarrun.
   const BALANS_MODES = $derived([
@@ -824,18 +835,26 @@
                  die dag begint — zo is elke getekende waarde terug te vinden in de kwartierreeks. -->
             {#if profRes === 'dag' && (dayStartWinter != null || dayStartZomer != null)}
               {#if profPeriod === 'jaar'}
-                <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
+                <!-- Summer day above, winter day below — ONE column, each over the full width (Auke, 29 Jul,
+                     after two colleagues asked for it: "zo breed mogelijk en onder elkaar"). This was a
+                     two-column grid, which cost half the track: (378 − 12 gap)/2 = 183 px per chart on the
+                     narrow rail, in which a day's 96 quarter-hours are pressed against each other. Stacking
+                     gives each chart the whole 378 px, and the Panel padding dropped in the styles below
+                     makes it 410 px; H.stack hands back the height the second column used to pay for.
+                     Comparing does not get worse: both days share the same x-axis length, so stacked they
+                     line up hour under hour — side by side they did too, but at half the scale. -->
+                <div class="flex flex-col gap-3" class:opacity-60={busy}>
                   <div>
                     <p class="mb-1 text-xs text-faint">{tf('results.prof.summerDay', { n: profDay + 1 })}
                       <span class="text-faint">({dayHourLabel(dayStartZomer)})</span>.</p>
                     <ChartPanel build={() => dayBalanceOption(data.yearBalance_kW, timeStep, dayStartZomer ?? 0)}
-                      height={H.split} label={`${t('results.prof.carrier.net')} ${t('common.summerWeek')} ${t('common.day')} ${profDay + 1}`} />
+                      height={H.stack} label={`${t('results.prof.carrier.net')} ${t('common.summerWeek')} ${t('common.day')} ${profDay + 1}`} />
                   </div>
                   <div>
                     <p class="mb-1 text-xs text-faint">{tf('results.prof.winterDay', { n: profDay + 1 })}
                       <span class="text-faint">({dayHourLabel(dayStartWinter)})</span>.</p>
                     <ChartPanel build={() => dayBalanceOption(data.yearBalance_kW, timeStep, dayStartWinter ?? 0)}
-                      height={H.split} label={`${t('results.prof.carrier.net')} ${t('common.winterWeek')} ${t('common.day')} ${profDay + 1}`} />
+                      height={H.stack} label={`${t('results.prof.carrier.net')} ${t('common.winterWeek')} ${t('common.day')} ${profDay + 1}`} />
                   </div>
                 </div>
                 <p class="mt-2 text-xs text-faint">
@@ -863,27 +882,33 @@
               <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={H.main} label={t('results.prof.carrier.net')} />
             {/if}
           {:else if profPeriod === 'jaar'}
-            <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
+            <!-- Summer above, winter below — ONE column, each over the full width (same ask from the same
+                 two colleagues, same answer from Auke, 29 Jul). This is the heavier of the two places: the
+                 WEEK charts draw 672 quarter-hours, and in two columns those got 183 px on the narrow rail
+                 — ~3.6 quarter-hours per pixel, at which no daily peak is a shape any more. Stacked it is
+                 378 px, and 410 px once the Panel padding below is gone; on the wide rail (600 px) the
+                 same pair goes from 263 px per chart to 570 px. -->
+            <div class="flex flex-col gap-3" class:opacity-60={busy}>
               {#if profRes === 'dag'}
                 <!-- R1: dag {n} uit elk van de twee weekslices — dezelfde kwartierwaarden, 96 in plaats van 672. -->
                 <div>
                   <p class="mb-1 text-xs text-faint">{tf('results.prof.summerDayPC', { n: profDay + 1 })}</p>
-                  <ChartPanel build={() => dayOption(data.summerWeek, profDay)} height={H.split}
+                  <ChartPanel build={() => dayOption(data.summerWeek, profDay)} height={H.stack}
                     label={`${t('common.summerWeek')} ${t('common.day')} ${profDay + 1}`} />
                 </div>
                 <div>
                   <p class="mb-1 text-xs text-faint">{tf('results.prof.winterDayPC', { n: profDay + 1 })}</p>
-                  <ChartPanel build={() => dayOption(data.winterWeek, profDay)} height={H.split}
+                  <ChartPanel build={() => dayOption(data.winterWeek, profDay)} height={H.stack}
                     label={`${t('common.winterWeek')} ${t('common.day')} ${profDay + 1}`} />
                 </div>
               {:else}
                 <div>
                   <p class="mb-1 text-xs text-faint">{t('results.prof.summerWeekPC')}</p>
-                  <ChartPanel build={() => weekOption(data.summerWeek)} height={H.split} label={t('common.summerWeek')} />
+                  <ChartPanel build={() => weekOption(data.summerWeek)} height={H.stack} label={t('common.summerWeek')} />
                 </div>
                 <div>
                   <p class="mb-1 text-xs text-faint">{t('results.prof.winterWeekPC')}</p>
-                  <ChartPanel build={() => weekOption(data.winterWeek)} height={H.split} label={t('common.winterWeek')} />
+                  <ChartPanel build={() => weekOption(data.winterWeek)} height={H.stack} label={t('common.winterWeek')} />
                 </div>
               {/if}
             </div>
@@ -897,22 +922,22 @@
                      de 96 kwartieren van één dag uit dezelfde slice. -->
                 <div>
                   <p class="mb-1 text-xs text-faint">{tf('results.prof.consumptionCaption', { what: dagName })}</p>
-                  <ChartPanel build={() => daySeriesOption(wk, profDay, 'consumption')} height={H.split}
+                  <ChartPanel build={() => daySeriesOption(wk, profDay, 'consumption')} height={H.stack}
                     label={`${t('common.consumption')} ${modeName(profPeriod)} ${t('common.day')} ${profDay + 1}`} />
                 </div>
                 <div>
                   <p class="mb-1 text-xs text-faint">{tf('results.prof.productionCaption', { what: dagName })}</p>
-                  <ChartPanel build={() => daySeriesOption(wk, profDay, 'production')} height={H.split}
+                  <ChartPanel build={() => daySeriesOption(wk, profDay, 'production')} height={H.stack}
                     label={`${t('common.production')} ${modeName(profPeriod)} ${t('common.day')} ${profDay + 1}`} />
                 </div>
               {:else}
                 <div>
                   <p class="mb-1 text-xs text-faint">{tf('results.prof.consumptionCaption', { what: wkName })}</p>
-                  <ChartPanel build={() => weekSeriesOption(wk, 'consumption')} height={H.split} label={`${t('common.consumption')} ${modeName(profPeriod)}`} />
+                  <ChartPanel build={() => weekSeriesOption(wk, 'consumption')} height={H.stack} label={`${t('common.consumption')} ${modeName(profPeriod)}`} />
                 </div>
                 <div>
                   <p class="mb-1 text-xs text-faint">{tf('results.prof.productionCaption', { what: wkName })}</p>
-                  <ChartPanel build={() => weekSeriesOption(wk, 'production')} height={H.split} label={`${t('common.production')} ${modeName(profPeriod)}`} />
+                  <ChartPanel build={() => weekSeriesOption(wk, 'production')} height={H.stack} label={`${t('common.production')} ${modeName(profPeriod)}`} />
                 </div>
               {/if}
             </div>
@@ -1414,7 +1439,8 @@
 
   /* ---- Smaakronde 2: één vlak voor titel + kerngetallen-knop + kerngetallen + grafiek. Zelfde recept
      als .lux-panel (surface + border + radius-lg + shadow-1). De geneste Panel-component
-     (section.lux-panel) verliest zijn eigen chrome zodat er één oppervlak leest; het geblokkeerde-
+     (section.lux-panel) verliest zijn eigen chrome én zijn eigen padding zodat er één oppervlak leest en
+     de grafiek de volle breedte van dat vlak krijgt (zie de twee regels hieronder); het geblokkeerde-
      grafiek-blok (div.lux-panel met border-dashed) houdt zijn gestippelde eerlijkheidsrand bewust. */
   .resultsurface {
     background: var(--lux-surface);
@@ -1431,6 +1457,18 @@
     border: none;
     box-shadow: none;
   }
+  /* ...and its INNER PADDING goes with the chrome (Peter, 29 Jul: "de grafieken zijn weer smaller
+     geworden", Auke: "200 % eens"). Panel wraps whatever it is given in a `p-4` box. That box made sense
+     when Panel was a card of its own; inside .resultsurface it is a SECOND inset on top of this card's own
+     12 px, so every chart sat 16 px further in than the title above it and paid 32 px of width for a border
+     that is not even drawn any more. Measured on the chart track: narrow rail (--lux-rail-right-w 440 px)
+     378 -> 410 px, wide rail (--lux-rail-right-w-wide 600 px) 538 -> 570 px. The chart's left edge now lines
+     up with .charthead__title and the kerngetallen-knop, which is what it should have done all along.
+     Only the SECTION's own content box is emptied: the dashed "nog geen data" block is a div.lux-panel and
+     keeps its p-4, exactly as it keeps its dashed border in the rule above. `:not(.lux-panel-head)` guards
+     the header row Panel renders when it is given a title — ResultsPanel never gives it one, but a future
+     call that does must not lose its header padding to this rule. */
+  .resultsurface :global(section.lux-panel > div:not(.lux-panel-head)) { padding: 0; }
 
   /* ---- The tab bar. A-40, Auke's LIVE correction of 27 Jul, which replaces the earlier reading of the
      same card. His words: "de ACTIEVE TAB moet dezelfde kleur hebben als de ruimte er onder en de niet

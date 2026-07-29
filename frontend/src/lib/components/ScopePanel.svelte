@@ -237,14 +237,29 @@
     </Panel>
 
     <Panel title={t('results.chartTitle.profielen')}>
-      <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
+      <!-- SUMMER ABOVE WINTER, each over the whole card — one column, never two (two colleagues asked for it,
+           Auke agreed 29 Jul: "zo breed mogelijk en onder elkaar"). Measured on the real track: this panel
+           lives in the right rail, so its card interior is 440 − 4 dock padding − 2 x 1 card border −
+           2 x 16 card padding = 402 px (562 px on the wide rail, --lux-rail-right-w-wide 600 px from a 1700 px
+           window up). Side by side, over the 12 px gutter, that was 195 px per week; weekOption's axes take
+           72 px of any track (grid left 56 + right 16), so 672 quarter-hours had to share a 123 px plot —
+           0,18 px per sample. Stacked, a week gets all 402 px = a 330 px plot = 0,49 px per quarter-hour
+           (490 px = 0,73 on the wide rail), 2,7x the horizontal resolution.
+           That is not cosmetic: what tells the two lines apart is the LINE SHAPE (production solid,
+           consumption dashed, weekOption r.314-315), never the hue — and at 0,18 px per sample the dashes
+           merge into a solid band, leaving colour as the only carrier. Widening gives the dash back.
+           Height 300 is the number ResultsPanel uses for its own stacked week pairs, and that panel occupies
+           this exact rail slot (App.svelte swaps the two on a map click), so a week must not change size when
+           you click from the area to one connection. 402 x 300 and 562 x 300 leave a 330 x 258 / 490 x 258 px
+           plot, so the week stays wider than it is tall on every window. -->
+      <div class="grid gap-3" class:opacity-60={busy}>
         <div>
           <p class="mb-1 text-xs text-faint">{t('results.prof.summerWeekPC')}</p>
-          <ChartPanel build={() => weekOption(gc?.summerWeek)} height={150} label={`${t('common.summerWeek')} ${scope.id}`} />
+          <ChartPanel build={() => weekOption(gc?.summerWeek)} height={300} label={`${t('common.summerWeek')} ${scope.id}`} />
         </div>
         <div>
           <p class="mb-1 text-xs text-faint">{t('results.prof.winterWeekPC')}</p>
-          <ChartPanel build={() => weekOption(gc?.winterWeek)} height={150} label={`${t('common.winterWeek')} ${scope.id}`} />
+          <ChartPanel build={() => weekOption(gc?.winterWeek)} height={300} label={`${t('common.winterWeek')} ${scope.id}`} />
         </div>
       </div>
     </Panel>
@@ -316,14 +331,19 @@
     </Panel>
 
     <Panel title={t('results.chartTitle.profielen')}>
-      <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
+      <!-- The same one column and the same 300 px as the connection panel above, for the same measured reason
+           (two columns gave each week a 123 px plot for 672 quarter-hours = 0,18 px per sample, at which the
+           dashed consumption line stops being a dash). It has to be the same shape as well: a building total
+           is read AGAINST the single connections behind it, and the eye can only do that if both are drawn on
+           the same track. -->
+      <div class="grid gap-3" class:opacity-60={busy}>
         <div>
           <p class="mb-1 text-xs text-faint">{t('results.prof.summerWeekPC')}</p>
-          <ChartPanel build={() => weekOption(coop?.summerWeek)} height={150} label={`${t('common.summerWeek')} ${t('chart.name.building')} ${scope.id}`} />
+          <ChartPanel build={() => weekOption(coop?.summerWeek)} height={300} label={`${t('common.summerWeek')} ${t('chart.name.building')} ${scope.id}`} />
         </div>
         <div>
           <p class="mb-1 text-xs text-faint">{t('results.prof.winterWeekPC')}</p>
-          <ChartPanel build={() => weekOption(coop?.winterWeek)} height={150} label={`${t('common.winterWeek')} ${t('chart.name.building')} ${scope.id}`} />
+          <ChartPanel build={() => weekOption(coop?.winterWeek)} height={300} label={`${t('common.winterWeek')} ${t('chart.name.building')} ${scope.id}`} />
         </div>
       </div>
     </Panel>

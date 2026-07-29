@@ -5,19 +5,32 @@
   // (Elektriciteit page 2 = COLLECTIEF), chrome_5XzbSMjL9p.png (Warmte), chrome_O3VnQiOMv0.png +
   // chrome_99yncCPgz7.png (Transport pages 1 and 2), chrome_nJ9BPgvLTa.png (the ⓘ popover).
   //
-  // The original stacks three blocks, top to bottom, and that is now exactly what this component renders:
+  // The original stacks three blocks, top to bottom. This component renders those same three, in that same
+  // order, inside TWO card shells:
   //   1. SCENARIO   — a vertical RADIO list (Huidige situatie / Toekomstplannen / Buurtbatterij / Waterstof /
-  //                   Custom for the businesspark), every row with an ⓘ button on the far right.
-  //   2. TYPES      — four square buttons in one row (Elektriciteit / Warmte / Transport / E-hub), each with
-  //                   its own icon AND its own colour, with the "Pagina i/n" pager directly underneath.
-  //   3. the CONTEXT CARD — a tinted card (pale yellow / pink / lavender) whose blocky header is the group
-  //                   name (BEDRIJVEN, COLLECTIEF) and whose body is that page's sliders.
+  //                   Custom for the businesspark), every row with an ⓘ button on the far right. Own shell.
+  //   2+3. the TYPE STRIP ON TOP OF THE CONTEXT CARD — four square buttons in one row (Elektriciteit /
+  //                   Warmte / Transport / E-hub), each with its own icon AND its own colour, plus the
+  //                   "Pagina i/n" pager under them; together they are the HEADER BAND of the tinted card
+  //                   (pale yellow / pink / lavender) whose blocky title is the group name (BEDRIJVEN,
+  //                   COLLECTIEF) and whose body is that page's sliders.
   //
-  // CHANGED 27 juli (Auke: "de blokken Scenario en types tot 1 blok maken en de tekst 'TYPES' verwijderen"):
-  // blocks 1 and 2 now share ONE lux-panel card and the word "TYPES" is off the screen. The order in which
-  // things appear is untouched — only the two card shells became one, with a hairline rule where the gap
-  // between the cards used to be. The same sitting moved the grey "Een handmatige schuif…" note off the panel
-  // and into the ⓘ of the Custom scenario (see `scenarioInfo` below).
+  // CHANGED 29 juli — issue #14 remark 1, the one thing Naud, Bas AND Peter each wrote down independently
+  // (Auke: "iedereen is het er over eens dat het andere logischer is dus ik geef me over"). The type strip and
+  // the pager used to sit inside the SCENARIO card, so they read as four more scenario choices; they steer the
+  // sliders, which sat in a separate card underneath them. They now live in the same shell as those sliders.
+  // Bas asked for a title on that lower block and it has one: the blocky group name now titles the whole unit,
+  // type strip included, instead of titling a card that floated loose under the buttons that drive it.
+  // The tablist stays a SIBLING of the tabpanel, never a child: a tablist whose `aria-controls="subj-panel"`
+  // points at its own ancestor is broken wiring, however well it reads on screen.
+  // Same sitting, remarks 4 and 5 (Peter: the type pictures are too small and less handsome than the
+  // original's, "Elektriciteit" barely fits; Auke: "100% eens"): the icons went 19 -> 30 px and the label one
+  // step down the scale, both measured — the numbers stand at `.z1-type` and `.z1-type-icon` in the style block.
+  //
+  // STILL TRUE FROM 27 juli: the word "TYPES" is off the screen (Auke), so the strip carries no heading of its
+  // own — every button has its word and its icon shape, and the tablist keeps its aria-label. The same sitting
+  // moved the grey "Een handmatige schuif…" note off the panel and into the ⓘ of the Custom scenario (see
+  // `scenarioInfo` below).
   //
   // WHAT DID NOT CHANGE: the data. Everything still comes from GET /catalog (tab → group → slider, recovered
   // from the tab-agents' presentation XML), every binding is the same, the page system is the same
@@ -227,14 +240,18 @@
 {/snippet}
 
 <!-- One icon set, used twice: in the TYPE button and again in the context card's header, so the card is
-     recognisable as "the card of this type" without reading the colour. -->
-{#snippet typeIcon(id)}
+     recognisable as "the card of this type" without reading the colour. The two places want two SIZES, so the
+     snippet takes one: 30 px in the button (issue #14 remark 4 — Peter: the pictures are too small and less
+     handsome than the original's; Auke: "100% eens"), 20 px next to the card's 18 px blocky title, which is
+     the size the button used to have. Every branch draws on the same 0 0 24 24 viewBox, so the paths are
+     untouched — only the box they are drawn into grows. -->
+{#snippet typeIcon(id, size)}
   {#if id === 'warmte'}
-    <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true">
       <path d="M12.6 2c.3 2.6-.6 4.2-2.2 5.7C8.6 9.4 7 11 7 13.5A5 5 0 0 0 17 14c0-3.4-2-5.3-3-7.4-.5 1.3-1.2 2-2 2.5.9-2.3.9-4.7.6-7.1Z"/>
     </svg>
   {:else if id === 'mobility'}
-    <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true">
       <path d="M5.6 10.2 6.9 6.9A2.2 2.2 0 0 1 9 5.5h6a2.2 2.2 0 0 1 2.1 1.4l1.3 3.3c.9.3 1.6 1.2 1.6 2.2v3.1c0 .6-.5 1-1 1h-1v1.1c0 .5-.4.9-.9.9h-1c-.5 0-.9-.4-.9-.9V16.5h-8v1.1c0 .5-.4.9-.9.9h-1c-.5 0-.9-.4-.9-.9V16.5H4c-.6 0-1-.5-1-1v-3.1c0-1 .7-1.9 1.6-2.2Zm2.1.3h8.6l-1-2.5a.8.8 0 0 0-.7-.5H9.4a.8.8 0 0 0-.7.5l-1 2.5Zm-1.4 2.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm11.4 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"/>
     </svg>
   {:else if id === 'ehub'}
@@ -242,23 +259,23 @@
          diamond — top, left, right, bottom — joined by three links running top→left→right→bottom. The links
          closing the diamond at the top and the bottom are deliberately absent there, so they are absent here.
          The app drew three outlined circles with two links, which is a different figure. -->
-    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
       <path d="M10.6 5.4 6 10.4M6.9 12h10.2M17.4 13.6l-4.6 5"/>
       <circle cx="12" cy="4" r="2.3" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="2.3" fill="currentColor" stroke="none"/>
       <circle cx="19.4" cy="12" r="2.3" fill="currentColor" stroke="none"/><circle cx="12" cy="20" r="2.3" fill="currentColor" stroke="none"/>
     </svg>
   {:else}
-    <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true">
       <path d="M13.4 2 4.8 13.1h5.4L9.3 22l8.9-11.4h-5.5L13.4 2Z"/>
     </svg>
   {/if}
 {/snippet}
 
 <div class="z1">
-  <!-- ── 1+2. SCENARIO and TYPES — ONE card since 27 juli (Auke). The scenario radio list with its ⓘ per row
-       sits on top, the four type buttons and the "Pagina i/n" pager underneath, inside the same lux-panel.
-       BOTH data-testids survive the merge, so nothing that targets either one breaks: `z1-scenario` on the
-       card, `z1-types` on the tablist div that holds the buttons. ─────────────────────────────────────── -->
+  <!-- ── 1. SCENARIO — its own card, and nothing else in it. The radio list with its ⓘ per row is the whole
+       block: what used to follow it inside this same shell (the type strip and the pager) now sits in the
+       card below, where the sliders it steers are. `z1-scenario` still names this section, so anything that
+       targets it keeps working; it just no longer contains the tablist. ──────────────────────────────── -->
   <section class="lux-panel z1-block" data-testid="z1-scenario">
     <h2 class="z1-heading">Scenario</h2>
     <!-- A2 (Auke, 26 Jul): the five ring-and-dot radios are now the header's connected square choice-list,
@@ -275,145 +292,158 @@
         options={catalog.scenarios.map((name) => ({ value: name, label: name }))}
         after={scenarioInfoBtn} />
     </div>
+  </section>
 
-    <!-- ── 2. TYPES — the four square buttons, then the "Pagina i/n" pager, exactly as in the original, but
-         since 27 juli inside the card above and WITHOUT its "TYPES" heading (Auke). Nothing is lost by
-         dropping the <h2>: every button carries its own word AND its own icon shape, and the tablist keeps
-         its aria-label, so the group is still named for a screen reader and still readable in greyscale.
-         The hairline rule on `.z1-types` is what now says "a second thing starts here". -->
-    <div class="z1-types" role="tablist" aria-label={t('controls.typeAria')} use:rovingTabs data-testid="z1-types">
-      {#each catalog.tabs ?? [] as tab (tab.id)}
+  <!-- ── 2+3. The TYPE STRIP AND THE CONTEXT CARD — one unit, one shell ───────────────────────────────────
+       `.z1-unit` is the whole lower block: a tinted card whose HEADER BAND is the four type buttons plus the
+       "Pagina i/n" pager, and whose BODY is the blocky group name with that page's sliders. The tint and the
+       type accent are set here, on the unit, so the band and the body wear the same colour of the same card;
+       the body reads them back through inheritance.
+       WHY THE STRIP IS NOT INSIDE THE PANEL IT CONTROLS: the tablist and the tabpanel are siblings on
+       purpose. Moving the buttons visually onto the card must not make the tablist a descendant of the very
+       element its `aria-controls="subj-panel"` points at — that reads to a screen reader as a control living
+       inside its own target. Sibling markup, joined shell: both readings are true at once.
+       The E-hub type fills the body slot with its own card content: same shell, same tint recipe, same blocky
+       title, only the body differs (App hands it in as `ehubCard`). That is exactly what the original does —
+       there is no floating e-hub panel there, and there is none here any more. -->
+  <div class="z1-unit" data-type={ehubSelected ? 'ehub' : activeTab}>
+    <!-- The header band. It carries no "TYPES" heading (Auke, 27 juli) and needs none: every button has its
+         own word AND its own icon shape, the tablist keeps its aria-label, and the group name printed
+         directly underneath names the block for everyone else. -->
+    <div class="z1-unit-head">
+      <div class="z1-types" role="tablist" aria-label={t('controls.typeAria')} use:rovingTabs data-testid="z1-types">
+        {#each catalog.tabs ?? [] as tab (tab.id)}
+          <button
+            type="button"
+            role="tab"
+            id={`subj-tab-${tab.id}`}
+            aria-selected={!ehubSelected && activeTab === tab.id}
+            aria-controls="subj-panel"
+            class="z1-type"
+            data-type={tab.id}
+            onclick={() => pickType(tab.id)}>
+            <span class="z1-type-icon">{@render typeIcon(tab.id, 30)}</span>
+            <span class="z1-type-label">{typeLabel(tab)}</span>
+          </button>
+        {/each}
+        <!-- The original's fourth type — and since 26 Jul (Auke) a type like any other: choosing it fills the
+             body below with the e-hub content, in the same slot where BEDRIJVEN's sliders appear. Measured
+             against screenshots-anylogic\chrome_wmmQptXJqX.png, where the teal ENERGY HUB card sits directly
+             under this row of four buttons. The strip stands OUTSIDE the two body branches, so it survives
+             both of them — it is the only way back out of the e-hub, and a way out that disappears when you
+             take it is not a way out. -->
         <button
           type="button"
           role="tab"
-          id={`subj-tab-${tab.id}`}
-          aria-selected={!ehubSelected && activeTab === tab.id}
+          id="subj-tab-ehub"
+          aria-selected={ehubSelected}
           aria-controls="subj-panel"
+          aria-disabled={!onehub}
           class="z1-type"
-          data-type={tab.id}
-          onclick={() => pickType(tab.id)}>
-          <span class="z1-type-icon">{@render typeIcon(tab.id)}</span>
-          <span class="z1-type-label">{typeLabel(tab)}</span>
+          data-type="ehub"
+          data-testid="z1-type-ehub"
+          title={t(onehub ? 'controls.ehub.show' : 'controls.ehub.notWired')}
+          onclick={() => onehub?.(true)}>
+          <span class="z1-type-icon">{@render typeIcon('ehub', 30)}</span>
+          <span class="z1-type-label">E-hub</span>
         </button>
-      {/each}
-      <!-- The original's fourth type — and since 26 Jul (Auke) a type like any other: choosing it fills the
-           context card below with the e-hub content, in the same slot where BEDRIJVEN's sliders appear.
-           Measured against screenshots-anylogic\chrome_wmmQptXJqX.png, where the teal ENERGY HUB card sits
-           directly under this row of four buttons. -->
-      <button
-        type="button"
-        role="tab"
-        id="subj-tab-ehub"
-        aria-selected={ehubSelected}
-        aria-controls="subj-panel"
-        aria-disabled={!onehub}
-        class="z1-type"
-        data-type="ehub"
-        data-testid="z1-type-ehub"
-        title={t(onehub ? 'controls.ehub.show' : 'controls.ehub.notWired')}
-        onclick={() => onehub?.(true)}>
-        <span class="z1-type-icon">{@render typeIcon('ehub')}</span>
-        <span class="z1-type-label">E-hub</span>
-      </button>
+      </div>
+
+      <!-- gr_pageIndicator: arrow · "Pagina i/n" · arrow — hidden when the tab has one page (or none), and
+           hidden for the E-hub, which pages nothing. In the original it sits between the TYPE buttons and the
+           card; it still does, on the band that joins the two. -->
+      {#if !ehubSelected && pages.length > 1}
+        <div class="z1-pager">
+          <button type="button" onclick={previousPage} aria-label={t('controls.page.previous')} title={t('controls.page.previous')} class="z1-pager-btn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <span class="z1-pager-label">{t('controls.page.prefix')}{pageNumber}/{pages.length}</span>
+          <button type="button" onclick={nextPage} aria-label={t('controls.page.next')} title={t('controls.page.next')} class="z1-pager-btn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+      {/if}
     </div>
 
-    <!-- gr_pageIndicator: arrow · "Pagina i/n" · arrow — hidden when the tab has one page (or none).
-         In the original it sits between the TYPE buttons and the card; that is where it sits now. -->
-    {#if !ehubSelected && pages.length > 1}
-      <div class="z1-pager">
-        <button type="button" onclick={previousPage} aria-label={t('controls.page.previous')} title={t('controls.page.previous')} class="z1-pager-btn">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-        </button>
-        <span class="z1-pager-label">{t('controls.page.prefix')}{pageNumber}/{pages.length}</span>
-        <button type="button" onclick={nextPage} aria-label={t('controls.page.next')} title={t('controls.page.next')} class="z1-pager-btn">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-        </button>
+    {#if ehubSelected && ehubCard}
+      <div
+        id="subj-panel"
+        role="tabpanel"
+        aria-labelledby="subj-tab-ehub"
+        tabindex="0"
+        class="z1-card"
+        data-type="ehub"
+        data-page="ehub"
+        data-testid="z1-card-ehub">
+        <h3 class="z1-card-title">
+          <span class="z1-card-icon">{@render typeIcon('ehub', 20)}</span>
+          <span>{ehubTitle}</span>
+        </h3>
+        <div class="z1-card-body" class:is-busy={busy}>{@render ehubCard()}</div>
+      </div>
+    {:else if current && page}
+      <!-- A <div>, not a <section>: `role="tabpanel"` on a sectioning element trips Svelte's
+           a11y_no_noninteractive_element_to_interactive_role check (same reason the previous version used one). -->
+      <div
+        id="subj-panel"
+        role="tabpanel"
+        aria-labelledby={`subj-tab-${activeTab}`}
+        tabindex="0"
+        class="z1-card"
+        data-type={activeTab}
+        data-page={page.id}>
+        <h3 class="z1-card-title">
+          <span class="z1-card-icon">{@render typeIcon(activeTab, 20)}</span>
+          <span>{page.label}</span>
+        </h3>
+
+        <div class="z1-card-body" class:is-busy={busy}>
+          {#if page.placeholder}
+            <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
+              <p>{page.placeholder}</p>
+              {#if page.detail}<p class="z1-gap-detail">{page.detail}</p>{/if}
+            </div>
+          {:else}
+            <!-- The original's own sub-heading above the served controls, when this page has one. -->
+            {#if PAGE_SECTION_TITLE[page.id]}
+              <p class="z1-section" data-testid="z1-section">{PAGE_SECTION_TITLE[page.id]}</p>
+            {/if}
+            {#each page.sliders ?? [] as def (def.id)}
+              <div class="z1-ctl">
+                <div class="z1-ctl-main">
+                  {#if def.kind === 'CHECKBOX'}
+                    <Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
+                  {:else if def.kind === 'ENUM'}
+                    <Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
+                  {:else}
+                    <Slider {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
+                  {/if}
+                </div>
+                <div class="z1-ctl-info"><InfoPopover title={def.label} info={sliderInfo(def)} /></div>
+              </div>
+            {/each}
+
+            {#if PLACEHOLDER_SECTIONS[page.id]}
+              <!-- Heading in the ORIGINAL's words, then the honest block: the reader sees the same two-section
+                   page the original has, and reads inside the block which half is real. -->
+              <p class="z1-section" data-testid="z1-section">{PLACEHOLDER_SECTIONS[page.id].title}</p>
+              <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
+                <p>{PLACEHOLDER_SECTIONS[page.id].placeholder}</p>
+                <p class="z1-gap-detail">{PLACEHOLDER_SECTIONS[page.id].detail}</p>
+              </div>
+            {/if}
+          {/if}
+        </div>
       </div>
     {/if}
-  </section>
-
-  <!-- ── 3. The CONTEXT CARD — tinted by the active type, blocky group name, then the sliders ─────────── -->
-  <!-- The E-hub type fills this same slot with its own card: same shell, same tint recipe, same blocky
-       title, only the body differs (App hands it in as `ehubCard`). That is exactly what the original does —
-       there is no floating e-hub panel there, and there is none here any more. -->
-  {#if ehubSelected && ehubCard}
-    <div
-      id="subj-panel"
-      role="tabpanel"
-      aria-labelledby="subj-tab-ehub"
-      tabindex="0"
-      class="z1-card"
-      data-type="ehub"
-      data-page="ehub"
-      data-testid="z1-card-ehub">
-      <h3 class="z1-card-title">
-        <span class="z1-card-icon">{@render typeIcon('ehub')}</span>
-        <span>{ehubTitle}</span>
-      </h3>
-      <div class="z1-card-body" class:is-busy={busy}>{@render ehubCard()}</div>
-    </div>
-  {:else if current && page}
-    <!-- A <div>, not a <section>: `role="tabpanel"` on a sectioning element trips Svelte's
-         a11y_no_noninteractive_element_to_interactive_role check (same reason the previous version used one). -->
-    <div
-      id="subj-panel"
-      role="tabpanel"
-      aria-labelledby={`subj-tab-${activeTab}`}
-      tabindex="0"
-      class="z1-card"
-      data-type={activeTab}
-      data-page={page.id}>
-      <h3 class="z1-card-title">
-        <span class="z1-card-icon">{@render typeIcon(activeTab)}</span>
-        <span>{page.label}</span>
-      </h3>
-
-      <div class="z1-card-body" class:is-busy={busy}>
-        {#if page.placeholder}
-          <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
-            <p>{page.placeholder}</p>
-            {#if page.detail}<p class="z1-gap-detail">{page.detail}</p>{/if}
-          </div>
-        {:else}
-          <!-- The original's own sub-heading above the served controls, when this page has one. -->
-          {#if PAGE_SECTION_TITLE[page.id]}
-            <p class="z1-section" data-testid="z1-section">{PAGE_SECTION_TITLE[page.id]}</p>
-          {/if}
-          {#each page.sliders ?? [] as def (def.id)}
-            <div class="z1-ctl">
-              <div class="z1-ctl-main">
-                {#if def.kind === 'CHECKBOX'}
-                  <Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
-                {:else if def.kind === 'ENUM'}
-                  <Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
-                {:else}
-                  <Slider {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
-                {/if}
-              </div>
-              <div class="z1-ctl-info"><InfoPopover title={def.label} info={sliderInfo(def)} /></div>
-            </div>
-          {/each}
-
-          {#if PLACEHOLDER_SECTIONS[page.id]}
-            <!-- Heading in the ORIGINAL's words, then the honest block: the reader sees the same two-section
-                 page the original has, and reads inside the block which half is real. -->
-            <p class="z1-section" data-testid="z1-section">{PLACEHOLDER_SECTIONS[page.id].title}</p>
-            <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
-              <p>{PLACEHOLDER_SECTIONS[page.id].placeholder}</p>
-              <p class="z1-gap-detail">{PLACEHOLDER_SECTIONS[page.id].detail}</p>
-            </div>
-          {/if}
-        {/if}
-      </div>
-    </div>
-  {/if}
+  </div>
 </div>
 
 <style>
   /* Z1's own look. Every value is a token; the four type colours are the ORIGINAL's, measured off the
      screenshots (lux-tokens.css "THE ORIGINAL APP'S OWN PALETTE"). Those measured hexes are light-theme
      values and do not flip with the theme, so the one place where that matters — the big tinted card —
-     mixes them into --lux-surface in dark mode (bottom of this file). */
+     mixes them into --lux-surface in dark mode (see `.z1-unit` below). */
   .z1 { display: flex; flex-direction: column; gap: var(--lux-space-3); }
 
   .z1-block { padding: var(--lux-space-4); }
@@ -435,30 +465,76 @@
   /* The grey "Een handmatige schuif…" note that used to close this block is gone from the panel (Auke,
      27 juli); its text now lives in the ⓘ of the Custom scenario, so `.z1-note` / `.z1-strong` went with it. */
 
-  /* ---- 2. TYPES — four buttons in one row, icon over word. Since 27 juli this half shares the scenario
-     card, so it carries its own separation: a hairline rule plus, above and below it, the same amount of
-     space the two separate cards used to have between them. Merging the cards must not turn the rail into
-     one soup of controls — the rule and the two space-4 gaps are what keep them reading as two things. */
-  .z1-types {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--lux-space-2);
-    margin-top: var(--lux-space-4);
-    padding-top: var(--lux-space-4);
-    border-top: 1px solid var(--lux-border);
+  /* ---- 2+3. The LOWER UNIT — one tinted card, header band on top of slider body ----
+     The shell lives here, on the wrapper, and not on the body it used to live on, which is the whole point of
+     the 29 juli change: the type buttons and the sliders they steer share one card, so the group name printed
+     inside it titles the type strip as well. The tint and the accent are declared here for the same reason —
+     both halves read them back by inheritance, so the band and the body can never drift apart. The four tints
+     are the ORIGINAL's, measured off the screenshots; the e-hub's pale teal comes off chrome_wmmQptXJqX.png
+     (--lux-type-ehub-card #bae5e1), the same tint the floating panel wore before it became a type. */
+  .z1-unit {
+    --z1-tint: var(--lux-type-electricity-card);
+    --z1-accent: var(--lux-type-electricity);
+    border: 1px solid var(--lux-border);
+    border-radius: var(--lux-radius-lg);
+    box-shadow: var(--lux-shadow-1);
+    background: var(--z1-tint);
   }
+  .z1-unit[data-type='warmte'] { --z1-tint: var(--lux-type-heat-card); --z1-accent: var(--lux-type-heat); }
+  .z1-unit[data-type='mobility'] { --z1-tint: var(--lux-type-transport-card); --z1-accent: var(--lux-type-transport); }
+  .z1-unit[data-type='ehub'] { --z1-tint: var(--lux-type-ehub-card); --z1-accent: var(--lux-type-ehub); }
+  /* The measured card tints are LIGHT-theme pixels (plan §4: light first). In dark mode the same hue is
+     mixed into the dark surface instead, so the card stays a card and every text token keeps working. */
+  :global([data-theme='dark']) .z1-unit { background: color-mix(in srgb, var(--z1-tint) 18%, var(--lux-surface)); }
+
+  /* The HEADER BAND: four type buttons in one row, icon over word, with the pager under them. It is the top
+     of that tinted card, not a strip floating above it — square where it meets the body, rounded where it
+     meets the shell, one hairline between the two. The tokens file says a box glued to a neighbour writes its
+     own radius at the site (the joined edge has to stay straight), which is what the four-value radius below
+     does: shell radius minus the shell's own 1px border on the two top corners, 0 on the two bottom ones.
+     WHAT SEPARATES BAND FROM BODY IS THE HAIRLINE, not the tone. The surface mix only shades the band a
+     little — measured composite on the electricity card, light #fefcef band against a #fdf8d6 body (1.02:1,
+     barely a step) and dark #272319 against #362f16 (1.22:1). A reader who sees no colour at all still sees
+     the rule, the four bordered buttons and the pager row, which is the whole structure. */
+  .z1-unit-head {
+    padding: var(--lux-space-2);
+    border-bottom: 1px solid var(--lux-border);
+    border-radius: calc(var(--lux-radius-lg) - 1px) calc(var(--lux-radius-lg) - 1px) 0 0;
+    background: color-mix(in srgb, var(--lux-surface) 62%, transparent);
+  }
+  /* The four buttons share the rail's width, so every pixel between them is a pixel off the longest word.
+     Measured on the shipped left rail: 336px rail minus the dock's 4px inner padding = 332px of panel, minus
+     the unit's 2px of border and the band's 16px of padding = 314px, minus three 6px gaps = 74px per button,
+     minus each button's 2px of border and 8px of padding = 64px of text width. What has to fit in it is
+     "Elektriciteit" in the SELECTED state (weight 800, the widest it ever gets). */
+  .z1-types { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--lux-space-1_5); }
   .z1-type {
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     gap: var(--lux-space-1_5);
-    min-height: 66px; padding: var(--lux-space-2) 2px;
+    min-height: 66px; padding: var(--lux-space-2) var(--lux-space-1);
     border: 1px solid var(--lux-border); border-radius: var(--lux-radius-md);
     background: var(--lux-surface); color: var(--lux-text);
-    font: 600 var(--lux-text-xs)/1.15 var(--lux-font-body);
+    /* Issue #14 remark 5 (Peter: "de tekst is te groot, Elektriciteit past net niet"). It did not fit, and
+       the measurement says why: Source Sans 3 sets "Elektriciteit" at 63.44px at 12px/800, in a text box that
+       was 63.5px wide — 0.06px of room, which is why `overflow-wrap: anywhere` (now gone) broke the word in
+       half instead. One step down the scale it measures 58.15px at 800 and 55.05px at 600, in the 64px box
+       above: 5.9px of room in the worst case, so it sets on one line in either state. This is the ONE place
+       in the app below the 12px floor lux-tokens.css sets for text; it is written as a step off that token,
+       not as a loose number, and it buys the room the bigger icon above it wants. */
+    font: 600 calc(var(--lux-text-xs) - 1px)/1.15 var(--lux-font-body);
     cursor: pointer;
     transition: border-color var(--lux-transition), background var(--lux-transition);
   }
   .z1-type:hover { border-color: var(--lux-accent-border); }
   .z1-type[aria-disabled='true'] { opacity: 0.55; }
-  .z1-type-icon { display: grid; place-items: center; height: 20px; }
-  .z1-type-label { text-align: center; overflow-wrap: anywhere; }
+  /* Issue #14 remark 4 (Peter: the pictures are too small and less handsome than the original's; Auke:
+     "100% eens"). 19px in a 20px box became 30px in a 30px box — the same paths on the same viewBox, drawn
+     bigger. The icon shape is also one of the cues that carry the selected state when the colour is gone, so a
+     bigger one is a stronger cue and not only a prettier one. The row barely grows: 30 + 6 + a 12.65px line +
+     16px of padding + 2px of border measures 66.6px against the 66px floor the button already had. */
+  .z1-type-icon { display: grid; place-items: center; height: 30px; }
+  /* nowrap, not `overflow-wrap: anywhere`: a word that does not fit must be made to fit, never chopped. */
+  .z1-type-label { text-align: center; white-space: nowrap; hyphens: none; }
 
   /* Inactive: the icon already carries the type's own colour, so the row reads as four different things
      before anything is selected — the original does the same. */
@@ -467,9 +543,12 @@
   .z1-type[data-type='mobility'] .z1-type-icon { color: var(--lux-type-transport); }
   .z1-type[data-type='ehub'] .z1-type-icon { color: var(--lux-accent); }
 
-  /* Active: fill + 2px border + weight 800 + the word, four cues on top of the hue. */
+  /* Active: fill + 2px border + weight 800 + its own word + its own icon shape — four of those five still
+     stand when the hue is gone. The padding gives back exactly the pixel the second border takes, in both
+     directions, so the label's box is 64px wide selected and unselected alike and the row does not twitch as
+     you click through the four. */
   .z1-type[aria-selected='true'] {
-    border-width: 2px; padding: calc(var(--lux-space-2) - 1px) 1px;
+    border-width: 2px; padding: calc(var(--lux-space-2) - 1px) calc(var(--lux-space-1) - 1px);
     font-weight: 800; color: var(--lux-type-ink);
   }
   .z1-type[aria-selected='true'] .z1-type-icon { color: var(--lux-type-ink); }
@@ -492,24 +571,11 @@
     font-variant-numeric: tabular-nums; color: var(--lux-text-muted);
   }
 
-  /* ---- 3. The tinted context card ---- */
-  .z1-card {
-    --z1-tint: var(--lux-type-electricity-card);
-    --z1-accent: var(--lux-type-electricity);
-    padding: var(--lux-space-4);
-    border: 1px solid var(--lux-border);
-    border-radius: var(--lux-radius-lg);
-    box-shadow: var(--lux-shadow-1);
-    background: var(--z1-tint);
-  }
-  .z1-card[data-type='warmte'] { --z1-tint: var(--lux-type-heat-card); --z1-accent: var(--lux-type-heat); }
-  .z1-card[data-type='mobility'] { --z1-tint: var(--lux-type-transport-card); --z1-accent: var(--lux-type-transport); }
-  /* The e-hub card's pale teal, measured off chrome_wmmQptXJqX.png (--lux-type-ehub-card #bae5e1) — the same
-     tint the floating panel wore, now on the shell all four types share. */
-  .z1-card[data-type='ehub'] { --z1-tint: var(--lux-type-ehub-card); --z1-accent: var(--lux-type-ehub); }
-  /* The measured card tints are LIGHT-theme pixels (plan §4: light first). In dark mode the same hue is
-     mixed into the dark surface instead, so the card stays a card and every text token keeps working. */
-  :global([data-theme='dark']) .z1-card { background: color-mix(in srgb, var(--z1-tint) 18%, var(--lux-surface)); }
+  /* ---- 3. The BODY of the unit: the blocky group name, then the sliders. It has no shell of its own any
+     more — the shell, the tint and the shadow belong to `.z1-unit` above, so that the type strip and these
+     sliders are visibly one card and the group name titles both. Only the padding stays here, because the
+     header band's padding is tighter than the body's. */
+  .z1-card { padding: var(--lux-space-4); }
 
   .z1-card-title {
     display: flex; align-items: center; gap: var(--lux-space-2);
@@ -519,7 +585,10 @@
   }
   .z1-card-icon { display: grid; place-items: center; color: var(--lux-text); }
 
-  .z1-card-body { display: flex; flex-direction: column; gap: var(--lux-space-5); }
+  /* Issue #14 remark 6, the half of it that is this file (Auke, in the same breath as the teal slider
+     percentages: "de schuifjes mogen dichter op elkaar"). One step down the spacing scale, 24px -> 16px; the
+     sliders themselves are another file and were not touched. */
+  .z1-card-body { display: flex; flex-direction: column; gap: var(--lux-space-4); }
   .z1-card-body.is-busy { opacity: 0.6; }
 
   /* One control row = the control itself plus the original's ⓘ. The primitives (Slider / Checkbox /
@@ -530,10 +599,11 @@
   .z1-ctl-info { flex: none; padding-top: 2px; }
 
   /* The original's sub-heading inside a page ("Regionaal niveau", "Lokaal niveau - Individuele assets
-     toevoegen"). The card body is a 24 px-gap flex column, so the heading is pulled 12 px down to sit with
-     the block it names instead of floating between two of them. */
+     toevoegen"). The card body is a 16 px-gap flex column, so the heading is pulled half a gap down to sit
+     with the block it names instead of floating between two of them; the pull follows the gap, which is why
+     it moved with it when the rows came closer together. */
   .z1-section {
-    margin-bottom: calc(-1 * var(--lux-space-3));
+    margin-bottom: calc(-1 * var(--lux-space-2));
     font: 700 var(--lux-text-sm)/1.3 var(--lux-font-body);
     color: var(--lux-text);
   }

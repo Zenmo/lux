@@ -59,9 +59,15 @@
       nl: 'Deze week heeft geen kwartierreeks in de payload, en zonder die reeks is er geen raster te vullen. Er wordt geen getal verzonnen.',
       en: 'This week has no quarter-hour series in the payload, and without that series there is no grid to fill. No number is invented.',
     },
+    // The English of `methodNote` says IMPORT where the Dutch says AFNAME, in step with `common.offtake`
+    // in labels.ts: the team read "offtake" on screen and did not recognise the word, so every English
+    // cell whose Dutch is "afname" moved to "import" — Dutch untouched, key names untouched. This is the
+    // CONNECTION-level quantity (what one grid connection draws off the grid, the counterpart of
+    // teruglevering/feed-in), NOT the area-boundary KPI that is also called Import. Two different numbers
+    // sharing one English word on purpose; never merge or deduplicate them.
     'heatWeek.methodNote': {
       nl: 'Een vakje is het sterkste kwartier in dat dag-uur-vak ({field}). Netto = verbruik min productie, dus {plus} is afname van het net en {minus} teruglevering. De week komt in tijdsvolgorde uit de engine, maandag eerst — dag en uur zijn afgelezen, niet geschat.',
-      en: 'A cell is the strongest quarter-hour in that day-hour box ({field}). Net = consumption minus production, so {plus} is offtake from the grid and {minus} is feed-in. The week arrives from the engine in time order, Monday first — day and hour are read off, not estimated.',
+      en: 'A cell is the strongest quarter-hour in that day-hour box ({field}). Net = consumption minus production, so {plus} is import from the grid and {minus} is feed-in. The week arrives from the engine in time order, Monday first — day and hour are read off, not estimated.',
     },
   } as const
   type LocalKey = keyof typeof LOCAL_TEXT

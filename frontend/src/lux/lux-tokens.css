@@ -63,7 +63,13 @@
   --lux-font-body: 'Source Sans 3', sans-serif;       /* alle UI- en bodytekst */
   --lux-font-mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', monospace;
 
-  --lux-text-xs: 12px;    /* badges, asissen — NOOIT kleiner dan 12px */
+  /* NOOIT kleiner dan 12px — met ÉÉN uitzondering, en die staat hier zodat de regel en de code elkaar niet
+     tegenspreken: het woordje onder een type-knop in ControlPanel.svelte (`.z1-type`) staat op 11px, als
+     `calc(var(--lux-text-xs) - 1px)`. Reden: de vier knoppen delen de 336px-rail, dus "Elektriciteit" krijgt
+     een tekstvak van 64px, en Source Sans 3 zet dat woord op 12px/800 in 63.44px — 0.06px lucht, waardoor het
+     woord middendoor brak. Op 11px/800 meet het 58.15px: 5.9px lucht, één regel in elke staat. Elke ANDERE
+     tekst blijft op of boven 12px; komt er een tweede uitzondering, dan is de regel toe aan herziening. */
+  --lux-text-xs: 12px;    /* badges, asissen */
   --lux-text-sm: 13px;    /* secundaire regels, metadata */
   --lux-text-base: 15px;  /* standaard UI-tekst */
   --lux-text-lg: 18px;    /* paneelkoppen */

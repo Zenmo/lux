@@ -984,14 +984,27 @@
             {:else if mode === 'energy'}
               {#if sub === 'profielen'}
                 <h3 class="res__title">{t('company.res.profiles')}</h3>
-                <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={working}>
+                <!-- SUMMER ABOVE WINTER, each over this panel's whole width — one column, never two.
+                     Side by side they were 150 px tall and 355 px wide: this card's interior computes to 722 px
+                     at a 1920 px window (1920 - 24 window inset - 24 portal padding - 336 rail - 12 gap = 1524
+                     for both result panels, halved and minus 12 gap = 756 per panel, minus 2 x 16 card padding
+                     and 2 x 1 border = 722), and halving that again over the 12 px gutter left 355 px. Of that,
+                     weekOption's axes take 72 px (grid left 56 + right 16), so 672 quarter-hours had to share a
+                     283 px plot: 0,42 px per sample, at which the dashed consumption line smears into a band.
+                     Stacked, a week gets the full 722 px = a 650 px plot = 0,97 px per quarter-hour, so every
+                     sample has its own pixel column. Height 260 is ChartPanel's own default; minus the 42 px the
+                     axes take vertically (top 16 + bottom 26) that is a 650 x 218 px plot, 3:1 — the usual shape
+                     for a time series, and the same reading order as the original's two week charts.
+                     What tells the two lines apart stays the LINE SHAPE (production solid, consumption dashed),
+                     never the hue; the extra width only makes that dash easier to see. -->
+                <div class="grid gap-3" class:opacity-60={working}>
                   <div>
                     <p class="mb-1 text-xs text-faint">{t('results.prof.summerWeekPC')}</p>
-                    <ChartPanel build={() => weekOption(detail?.summerWeek)} height={150} label={`${t('common.summerWeek')} ${gcId}`} />
+                    <ChartPanel build={() => weekOption(detail?.summerWeek)} height={260} label={`${t('common.summerWeek')} ${gcId}`} />
                   </div>
                   <div>
                     <p class="mb-1 text-xs text-faint">{t('results.prof.winterWeekPC')}</p>
-                    <ChartPanel build={() => weekOption(detail?.winterWeek)} height={150} label={`${t('common.winterWeek')} ${gcId}`} />
+                    <ChartPanel build={() => weekOption(detail?.winterWeek)} height={260} label={`${t('common.winterWeek')} ${gcId}`} />
                   </div>
                 </div>
               {:else if sub === 'totalen'}
@@ -1053,12 +1066,21 @@
                         onselect={(v) => (heatScale = v as HeatScaleId)}
                         options={HEAT_SCALES.map((s) => ({ value: s.id, label: t(s.labelKey) }))} />
                     </div>
-                    <!-- Naast elkaar zodra elke plaat 420 px krijgt, anders onder elkaar. Dat is geen smaak: onder
-                         ongeveer 420 px wordt een vakje smaller dan 13 px en verdwijnt het '+'/'-' eruit, en dat
-                         teken is het kleurenblind-vangnet van deze plaat. Liever twee brede platen onder elkaar
-                         dan twee smalle waarin alleen de kleur nog iets zegt. -->
+                    <!-- SUMMER ABOVE WINTER here too — one column at every window width. The auto-fit rule that
+                         used to stand here put the two plates side by side as soon as each could get 420 px,
+                         which needs a card interior of 2 x 420 + 16 = 856 px and so happened from a window of
+                         about 2190 px up. A cell is (plate width - 34 name column - 12 right margin) / 24, so at
+                         2560 px those two plates were 513 px wide = a 19,5 px cell: wide enough for the '+'/'-'
+                         sign (needs 13 px), never for the value (needs 40 px), which left the "numbers in cells"
+                         switch dead at every width. One column gives a plate this card's whole interior — 722 px
+                         at a 1920 px window (a 28,2 px cell) and 1042 px at 2560 (41,5 px), and past that 40 px
+                         threshold the switch starts working. The sign in the cell is this plate's colourblind
+                         safety net, and stacking is what buys it room.
+                         Height stays 230: the axes take 44 px of it (grid top 10 + bottom 34), so a day row is
+                         (230 - 44) / 7 = 26,6 px against a 28,2 px cell width — square at the reference window.
+                         Making it taller as well would tip the cells the other way, into tall and narrow. -->
                     <div class="mt-3"
-                         style="display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));">
+                         style="display:grid; gap:var(--lux-space-4); grid-template-columns:minmax(0,1fr);">
                       <WeekHeatmap
                         consumption_kW={detail?.summerWeek?.consumption_kW ?? null}
                         production_kW={detail?.summerWeek?.production_kW ?? null}
@@ -1267,14 +1289,17 @@
               {/if}
             {:else}
               <h3 class="res__title">{t('company.res.profiles')}</h3>
-              <div class="grid gap-3 sm:grid-cols-2">
+              <!-- The same one column and the same 260 px as panel A above, for the same reason (355 x 150 px
+                   side by side gave 0,42 px per quarter-hour) and because B is a MIRROR: a before/after only
+                   reads if the two weeks sit in the same shape in both columns. -->
+              <div class="grid gap-3">
                 <div>
                   <p class="mb-1 text-xs text-faint">{t('results.prof.summerWeekPC')}</p>
-                  <ChartPanel build={() => weekOption(baseline?.summerWeek)} height={150} label={`${t('common.summerWeek')} ${gcId} B`} />
+                  <ChartPanel build={() => weekOption(baseline?.summerWeek)} height={260} label={`${t('common.summerWeek')} ${gcId} B`} />
                 </div>
                 <div>
                   <p class="mb-1 text-xs text-faint">{t('results.prof.winterWeekPC')}</p>
-                  <ChartPanel build={() => weekOption(baseline?.winterWeek)} height={150} label={`${t('common.winterWeek')} ${gcId} B`} />
+                  <ChartPanel build={() => weekOption(baseline?.winterWeek)} height={260} label={`${t('common.winterWeek')} ${gcId} B`} />
                 </div>
               </div>
             {/if}

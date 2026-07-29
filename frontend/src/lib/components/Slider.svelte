@@ -62,13 +62,22 @@
     color: var(--lux-text);
     cursor: pointer;
   }
+  /* The read-out is ORDINARY TEXT, not accent. It was var(--lux-accent) (teal), which read as a link or
+     a control rather than as the number the slider currently holds; --lux-text is the New black #1d1d1b
+     in light and #f4f3f0 in dark, so it inverts with the theme instead of being hardcoded. Nothing else
+     on the row changes: the rail, the fill and the thumb border stay accent, so the accent still marks
+     what is draggable and the number no longer competes with it. It is still distinct from the .name
+     label beside it — same colour now, but heading font, one step larger, and tabular-nums. */
   .val {
     font-family: var(--lux-font-heading);
     font-size: var(--lux-text-base);
     font-variant-numeric: tabular-nums;
-    color: var(--lux-accent);
+    color: var(--lux-text);
     white-space: nowrap;
   }
+  /* The unit stays --lux-text-muted: against a full-strength black number it reads as the quieter
+     half of the pair (7.17:1 on --lux-surface in light, so still AA on its own), which is the
+     hierarchy the accent read-out used to get from hue alone. */
   .unit {
     margin-left: var(--lux-space-1);
     font-family: var(--lux-font-body);

@@ -84,7 +84,7 @@ Reading the table:
 | 61 | `map.overlay.loopPrefix` | Lus␣ | Loop␣ |
 | 62 | `map.overlay.rankHint` | Nummer op het pand = klasse uit deze legenda (niet alleen kleur). | The number on the building = the class from this legend (not colour alone). |
 | 63 | `map.overlay.congestion.direction` | Type belasting: | Load type: |
-| 64 | `map.overlay.congestion.afname` | Afname | Offtake |
+| 64 | `map.overlay.congestion.afname` | Afname | Import |
 | 65 | `map.overlay.congestion.teruglevering` | Teruglevering | Feed-in |
 | 66 | `map.overlay.congestion.beide` | Beide | Both |
 | | **Multi-GC building click (remake: f_selectBuilding / gr_multipleBuildingInfo, spec §8)** | | |
@@ -159,8 +159,8 @@ Reading the table:
 | 132 | `filter.option.gcType.note` | lux2-eigen: de engine meldt per aansluiting zijn klasse. De remake-enum kent alleen woonhuis en bedrijfspand; deze regel opent de overige klassen die dit gebied echt bevat. | lux2-own: the engine reports the class of every grid connection. The remake enum knows only house and business premises; this row opens up the other classes this area really contains. |
 | 133 | `filter.option.consumptionAbove` | Verbruik boven… | Consumption above… |
 | 134 | `filter.option.consumptionAbove.note` | lux2-eigen: jaarverbruik van de aansluiting boven de ingestelde drempel. | lux2-own: annual consumption of the grid connection above the set threshold. |
-| 135 | `filter.option.peakAbove` | Piek afname boven… | Peak offtake above… |
-| 136 | `filter.option.peakAbove.note` | lux2-eigen: piekafname van de aansluiting boven de ingestelde drempel. | lux2-own: peak offtake of the grid connection above the set threshold. |
+| 135 | `filter.option.peakAbove` | Piek afname boven… | Peak import above… |
+| 136 | `filter.option.peakAbove.note` | lux2-eigen: piekafname van de aansluiting boven de ingestelde drempel. | lux2-own: peak import of the grid connection above the set threshold. |
 | 137 | `filter.option.netExporter` | Netto teruglevering | Net feed-in |
 | 138 | `filter.option.netExporter.note` | lux2-eigen: aansluitingen die over het jaar meer teruggeven dan afnemen. | lux2-own: grid connections that feed back more over the year than they take off. |
 | | **Grouped results (the ad-hoc coop f_applyFilter builds over a selection of >1 connections)** | | |
@@ -182,7 +182,7 @@ Reading the table:
 | 153 | `company.simulateYear` | Simuleer jaar voor KPI's | Simulate a year for KPIs |
 | 154 | `company.resultsHeading` | Resultaten van deze aansluiting | Results for this grid connection |
 | 155 | `company.capacity.physical` | Fysieke capaciteit | Physical capacity |
-| 156 | `company.capacity.delivery` | Contract capaciteit afname | Contracted capacity offtake |
+| 156 | `company.capacity.delivery` | Contract capaciteit afname | Contracted capacity import |
 | 157 | `company.capacity.feedin` | Contract capaciteit teruglevering | Contracted capacity feed-in |
 | 158 | `company.inactive` | Deze aansluiting is niet actief in dit scenario — er zijn geen resultaten. | This grid connection is not active in this scenario — there are no results. |
 | 159 | `company.rejected` | De engine heeft deze waarde geweigerd | The engine refused this value |
@@ -230,7 +230,7 @@ Reading the table:
 | 197 | `ehub.nfato.dropdownPlaceholder` | — kies een aansluiting — | — pick a grid connection — |
 | 198 | `ehub.nfato.weekendDistinction` | Verschil week & weekend | Distinguish week & weekend |
 | 199 | `ehub.nfato.direction` | Richting | Direction |
-| 200 | `ehub.nfato.direction.afname` | Afname | Offtake |
+| 200 | `ehub.nfato.direction.afname` | Afname | Import |
 | 201 | `ehub.nfato.direction.teruglevering` | Teruglevering | Feed-in |
 | 202 | `ehub.nfato.direction.beide` | Beide | Both |
 | 203 | `ehub.nfato.startTime` | Start tijd (uur) | Start time (hour) |
@@ -302,7 +302,7 @@ Reading the table:
 | 261 | `info.kpiSummary.read` | Zelfconsumptie = welk deel van de eigen opwek direct in het gebied wordt gebruikt. Zelfvoorziening = welk deel van het verbruik door eigen opwek wordt gedekt, over ALLE energiedragers (dezelfde maat als de AnyLogic-kaart Zelfvoorzienendheid); Productie en Verbruik hierboven zijn alleen elektriciteit, Import en Export alle dragers — zie het dossier "Verbruik definitie". Balanssluiting is een controle: import + productie − (export + verbruik + Δopslag) hoort ≈ 0 te zijn. | Self-consumption = which share of own generation is used directly inside the area. Self-sufficiency = which share of consumption is covered by own generation, across ALL energy carriers (the same measure as the AnyLogic card Zelfvoorzienendheid); Production and Consumption above are electricity only, Import and Export all carriers — see the dossier "Consumption definition". Balance closure is a check: import + production − (export + consumption + Δstorage) should be ≈ 0. |
 | 262 | `info.kpiSummary.source` | AnyLogic ChartKPISummary. Faithful: dezelfde getallen en dezelfde balansformule die de parity-harness tegen de golden master controleert (tolerantie 1e-6). | AnyLogic ChartKPISummary. Faithful: the same numbers and the same balance formula that the parity harness checks against the golden master (tolerance 1e-6). |
 | 263 | `info.balans.what` | De netto-elektriciteitsstroom over de gebiedsgrens, per kwartier over het hele jaar (35.040 stappen). | The net electricity flow across the area boundary, per quarter-hour over the whole year (35,040 steps). |
-| 264 | `info.balans.read` | Onder nul = teruglevering aan het net (overschot). Boven nul = afname van het net (tekort). De jaarintegraal van de kromme is gelijk aan export − import. | Below zero = feed-in to the grid (surplus). Above zero = offtake from the grid (shortfall). The year integral of the curve equals export − import. |
+| 264 | `info.balans.read` | Onder nul = teruglevering aan het net (overschot). Boven nul = afname van het net (tekort). De jaarintegraal van de kromme is gelijk aan export − import. | Below zero = feed-in to the grid (surplus). Above zero = import from the grid (shortfall). The year integral of the curve equals export − import. |
 | 265 | `info.balans.source` | AnyLogic ChartBalans. Faithful: de ruwe kwartier-balansreeks uit de engine; in de grafiek per 3 uur gebucket op de grootste \|waarde\|, zodat de piekrichting behouden blijft. | AnyLogic ChartBalans. Faithful: the raw quarter-hour balance series from the engine; in the chart bucketed per 3 hours on the largest \|value\|, so the peak direction is preserved. |
 | 266 | `info.profielen.what` | Productie versus verbruik over een representatieve zomer- en winterweek (672 kwartieren per week), desgewenst ingezoomd op één dag. | Production versus consumption over a representative summer and winter week (672 quarter-hours per week), zoomed in on a single day if you want. |
 | 267 | `info.profielen.read` | Doorgetrokken lijn = productie, streeplijn = verbruik. Het zijn dezelfde week-slices die de AnyLogic-UI toont, zodat zomer- en winterpatroon vergelijkbaar zijn. Zet Resolutie op Dag om één van de 7 dagen te zien: dat is dezelfde reeks, 96 kwartieren in plaats van 672 — geen gemiddelde en geen herberekening. De dag wordt geteld vanaf het begin van de slice; de payload noemt de kalenderdatum van die week niet, dus staat er "Dag 1..7" en geen weekdagnaam. | Solid line = production, dashed line = consumption. These are the same week slices the AnyLogic UI shows, so the summer and winter patterns are comparable. Set Resolution to Day to see one of the 7 days: that is the same series, 96 quarter-hours instead of 672 — no average and no recomputation. The day is counted from the start of the slice; the payload does not name the calendar date of that week, so it says "Day 1..7" and not a weekday name. |
@@ -313,11 +313,11 @@ Reading the table:
 | 272 | `info.aansluitingen.what` | Per grid-aansluiting (GridConnection): productie, verbruik, import en export over het jaar, met de piekvermogens. | Per grid connection (GridConnection): production, consumption, import and export over the year, with the peak powers. |
 | 273 | `info.aansluitingen.read` | Klik een kolomkop om te sorteren; filter op naam of type; exporteer als CSV. Let op: import/export is hier de BRUTO-stroom per aansluiting — de som is groter dan het gebied-totaal, want dat is de genette grensstroom. Boven de tabel staan de import- en exportstaven van het gebied; die kunnen ook per periode worden gesplitst (zomer-/winterweek, dag/nacht, week/weekend). Die splitsing bestaat alleen voor elektriciteit — zie de bronregel. De tabel zelf splitst niet mee: die blijft over het hele jaar. | Click a column header to sort; filter by name or type; export as CSV. Note: import/export here is the GROSS flow per connection — the sum is larger than the area total, because that is the netted boundary flow. Above the table are the area's import and export bars; those can also be split per period (summer/winter week, day/night, week/weekend). That split exists for electricity only — see the source line. The table itself does not split along: it stays over the whole year. |
 | 274 | `info.aansluitingen.source` | AnyLogic ChartBars. Faithful: de per-aansluiting KPI’s uit de engine, alleen over de actieve aansluitingen — net als de golden-master-dump (gepauzeerde GC’s tellen niet mee). De periode-splitsing is client-side uit de jaarreeks van de grensstroom gesneden; dat dat mag is gemeten en niet aangenomen: de positieve kwartieren tellen exact op tot het importgetal en de negatieve exact tot het exportgetal van de Jaar-weergave, en de periodegrenzen (dag = 06:15 t/m 18:00, weekend = zaterdag en zondag, piekweek = 168 uur rond het jaarextreem) zijn teruggemeten uit de duurkrommes die de engine zelf levert. Voor gas, diesel & benzine, warmte en waterstof bestaat geen tijdreeks; daar toont het paneel het jaartotaal van de gekozen drager in plaats van een geschatte verdeling. | AnyLogic ChartBars. Faithful: the per-connection KPIs from the engine, over the active connections only — just like the golden-master dump (paused GCs do not count). The period split is cut client-side out of the year series of the boundary flow; that this is allowed was measured, not assumed: the positive quarter-hours add up exactly to the import figure and the negative ones exactly to the export figure of the Year view, and the period boundaries (day = 06:15 to 18:00, weekend = Saturday and Sunday, peak week = 168 hours around the year extreme) were measured back off the load-duration curves the engine itself delivers. For gas, diesel & petrol, heat and hydrogen there is no time series; there the panel shows the year total of the chosen carrier instead of an estimated distribution. |
-| 275 | `info.netbelasting.what` | De belastingduurkromme van het gebied: alle kwartierwaarden gesorteerd van piekafname (links) naar piekteruglevering (rechts). | The load-duration curve of the area: all quarter-hour values sorted from peak offtake (left) to peak feed-in (right). |
+| 275 | `info.netbelasting.what` | De belastingduurkromme van het gebied: alle kwartierwaarden gesorteerd van piekafname (links) naar piekteruglevering (rechts). | The load-duration curve of the area: all quarter-hour values sorted from peak import (left) to peak feed-in (right). |
 | 276 | `info.netbelasting.read` | Kies de periode (jaar / seizoen / dag-nacht / week). De rode lijn is de gecontracteerde capaciteitsgrens (gestreept = geschat). Hoe vlakker de kromme, hoe gelijkmatiger de belasting over de tijd. | Choose the period (year / season / day-night / week). The red line is the contracted capacity limit (dashed = estimated). The flatter the curve, the more even the load over time. |
 | 277 | `info.netbelasting.source` | AnyLogic ChartNetbelasting. Faithful: dezelfde ELECTRICITY-balansreeks als de jaarbalans, via de geporte J_LoadDurationCurves; ≤2000 punten met behoud van de eindpunten (de pieken). | AnyLogic ChartNetbelasting. Faithful: the same ELECTRICITY balance series as the year balance, through the ported J_LoadDurationCurves; ≤2000 points keeping the end points (the peaks). |
 | 278 | `info.batteries.what` | De laadtoestand (SOC) van alle batterijen in het gebied samen: over het jaar en in de piekweken, met de totale capaciteit, het aantal laadcycli en een geschatte levensduur. | The state of charge (SOC) of all batteries in the area together: over the year and in the peak weeks, with the total capacity, the number of charge cycles and an estimated lifetime. |
-| 279 | `info.batteries.read` | SOC = opgeslagen energie gedeeld door de totale batterijcapaciteit (0–100%). De week-weergaven tonen de week rond de hoogste invoedingspiek (zomer) resp. afnamepiek (winter), met het netto vermogen en de capaciteitsgrens van de aansluiting. Cycli = geladen energie ÷ capaciteit. Zonder batterijen in het scenario is deze kaart leeg — dat is correct. | SOC = stored energy divided by the total battery capacity (0–100%). The week views show the week around the highest feed-in peak (summer) and the highest offtake peak (winter) respectively, with the net power and the capacity limit of the connection. Cycles = charged energy ÷ capacity. Without batteries in the scenario this card is empty — that is correct. |
+| 279 | `info.batteries.read` | SOC = opgeslagen energie gedeeld door de totale batterijcapaciteit (0–100%). De week-weergaven tonen de week rond de hoogste invoedingspiek (zomer) resp. afnamepiek (winter), met het netto vermogen en de capaciteitsgrens van de aansluiting. Cycli = geladen energie ÷ capaciteit. Zonder batterijen in het scenario is deze kaart leeg — dat is correct. | SOC = stored energy divided by the total battery capacity (0–100%). The week views show the week around the highest feed-in peak (summer) and the highest import peak (winter) respectively, with the net power and the capacity limit of the connection. Cycles = charged energy ÷ capacity. Without batteries in the scenario this card is empty — that is correct. |
 | 280 | `info.batteries.source` | AnyLogic ChartBatteries. Faithful: SOC-reeksen, piekweek-keuze, cycli en het datumlabel zijn exacte engine-waarden/-logica; de levensduur is de rainflow-berekening verbatim geport, inclusief de bewuste bug-compatibiliteit (deling door de rainflow-cyclustelling, niet door de jaarcycli). Kleuren zijn het LUX-palet. | AnyLogic ChartBatteries. Faithful: SOC series, peak-week choice, cycles and the date label are exact engine values/logic; the lifetime is the rainflow calculation ported verbatim, including the deliberate bug compatibility (dividing by the rainflow cycle count, not by the year cycles). Colours are the LUX palette. |
 | 281 | `info.co2.what` | De CO₂-uitstoot die het gebied veroorzaakt door energie-import: per maand en per energiedrager, met het jaartotaal in ton. | The CO₂ emissions the area causes through energy import: per month and per energy carrier, with the year total in tonnes. |
 | 282 | `info.co2.read` | Kies een drager of “Totaal”. Alleen import telt (teruglevering vermindert de uitstoot niet). Elektriciteit gebruikt het uurlijkse emissieprofiel van de stroommix; de andere dragers een vaste life-cycle-factor per kWh (bv. gas 0,244 kg/kWh). Bij “Totaal” kan de maandweergave gewisseld worden naar de verdeling over de dragers. | Choose a carrier or “Total”. Only import counts (feed-in does not reduce the emissions). Electricity uses the hourly emission profile of the power mix; the other carriers a fixed life-cycle factor per kWh (e.g. gas 0.244 kg/kWh). Under “Total” the monthly view can be switched to the distribution across the carriers. |
@@ -329,12 +329,12 @@ Reading the table:
 | 288 | `info.capexOpex.read` | Kies een asset-type of “Totaal”. CAPEX per jaar = aanschafkosten gedeeld door de catalogus-levensduur; OPEX per jaar = onderhoud per kW plus per stuk. Bij “Totaal” rekent alles met een vaste levensduur van 20 jaar, zodat de totalen over dezelfde periode gaan — een bewuste keuze van het origineel. | Choose an asset type or “Total”. CAPEX per year = purchase cost divided by the catalogue lifetime; OPEX per year = maintenance per kW plus per unit. Under “Total” everything computes with a fixed lifetime of 20 years, so the totals run over the same period — a deliberate choice of the original. |
 | 289 | `info.capexOpex.source` | AnyLogic ChartCAPEXAndOPEX. Faithful: de formules en de kostencatalogus (CAPEX/OPEX/levensduur per asset-type, L4.2 token-identiek aan de bron) zijn verbatim; btw wordt — net als in het origineel — niet toegepast. Geen grafiek in het origineel, alleen deze kengetallen. | AnyLogic ChartCAPEXAndOPEX. Faithful: the formulas and the cost catalogue (CAPEX/OPEX/lifetime per asset type, L4.2 token-identical to the source) are verbatim; VAT is — just as in the original — not applied. No chart in the original, only these key figures. |
 | 290 | `info.connectionCosts.what` | De netbeheerkosten van één aansluiting per jaar: fysieke aansluiting, vast contract, transportkosten en maandpiek-kosten, volgens het ENEXIS-tariefblad 2025. | The grid-operator costs of one connection per year: physical connection, fixed contract, transport costs and monthly-peak costs, according to the ENEXIS tariff sheet 2025. |
-| 291 | `info.connectionCosts.read` | Klik eerst een aansluiting op de kaart — deze grafiek bestaat (net als in het origineel) alleen op aansluiting-niveau. Transport rekent alleen over geleverde kWh (teruglevering is gratis transport); de piekkosten gaan over het maandmaximum van de afname. In de maandgrafiek zijn fysiek en contract het jaarbedrag gedeeld door 12. | Click a connection on the map first — this chart exists (just as in the original) only at connection level. Transport is charged over delivered kWh only (feed-in is free transport); the peak costs cover the monthly maximum of the offtake. In the monthly chart, physical and contract are the year amount divided by 12. |
+| 291 | `info.connectionCosts.read` | Klik eerst een aansluiting op de kaart — deze grafiek bestaat (net als in het origineel) alleen op aansluiting-niveau. Transport rekent alleen over geleverde kWh (teruglevering is gratis transport); de piekkosten gaan over het maandmaximum van de afname. In de maandgrafiek zijn fysiek en contract het jaarbedrag gedeeld door 12. | Click a connection on the map first — this chart exists (just as in the original) only at connection level. Transport is charged over delivered kWh only (feed-in is free transport); the peak costs cover the monthly maximum of the import. In the monthly chart, physical and contract are the year amount divided by 12. |
 | 292 | `info.connectionCosts.source` | AnyLogic ChartConnectionCosts. Faithful: de tariefmotor is de byte-identieke J_GridOperatorTariffsEnexis_2025 (L4.1); de maand-bucketing en componenten zijn verbatim. Woonwijk (LIANDER) heeft géén tariefblad — de grafiek wordt daar, exact als in het origineel, niet ondersteund. Kleuren zijn het LUX-palet. | AnyLogic ChartConnectionCosts. Faithful: the tariff engine is the byte-identical J_GridOperatorTariffsEnexis_2025 (L4.1); the month bucketing and components are verbatim. The residential area (LIANDER) has no tariff sheet — the chart is, exactly as in the original, unsupported there. Colours are the LUX palette. |
 | 293 | `info.totalCosts.what` | Het totale kostenplaatje van één aansluiting per jaar: energiekosten + netaansluitingskosten + CAPEX & OPEX, met de verdeling als taartdiagram. | The total cost picture of one connection per year: energy costs + grid-connection costs + CAPEX & OPEX, with the split as a pie chart. |
 | 294 | `info.totalCosts.read` | Klik eerst een aansluiting op de kaart. De drie posten zijn dezelfde berekeningen als de andere drie kosten-grafieken, maar dan voor die ene aansluiting; het taartdiagram toont hun aandeel in het totaal. | Click a connection on the map first. The three items are the same calculations as the other three cost charts, but for that one connection; the pie chart shows their share of the total. |
 | 295 | `info.totalCosts.source` | AnyLogic ChartTotalCosts. Faithful: de sommatie (inclusief volgorde) is verbatim; vereist het ENEXIS-tariefblad, dus niet beschikbaar in de woonwijk (LIANDER) — zoals het origineel. Kleuren zijn het LUX-palet in plaats van mediumSeaGreen/deepPink/darkOrange. | AnyLogic ChartTotalCosts. Faithful: the summation (including its order) is verbatim; it needs the ENEXIS tariff sheet, so it is not available in the residential area (LIANDER) — as in the original. Colours are the LUX palette instead of mediumSeaGreen/deepPink/darkOrange. |
-| 296 | `info.gto.what` | Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (de groepstransportopgave, GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en voor teruglevering. | How much transport capacity the area needs as ONE group (the group transport task, GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for offtake and for feed-in. |
+| 296 | `info.gto.what` | Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (de groepstransportopgave, GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en voor teruglevering. | How much transport capacity the area needs as ONE group (the group transport task, GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for import and for feed-in. |
 | 297 | `info.gto.read` | De GTO is de opgave die uit de duurkromme van de groep volgt. Het verschil met “som losse pieken” is de winst door gelijktijdigheid: niet iedereen piekt op hetzelfde moment, dus de groep heeft minder aansluitvermogen nodig dan de leden bij elkaar opgeteld. | The GTO is the requirement that follows from the load-duration curve of the group. The difference with “sum of individual peaks” is the gain from coincidence: not everyone peaks at the same moment, so the group needs less connection capacity than its members added up. |
 | 298 | `info.gto.source` | AnyLogic ChartGTO (f_setGTOBarChart_noOriginalRapidRun). Faithful: de negen getallen komen uit het /results.gto-blok van de engine, in de model-scope waarin het gebied één groep is. Er is op modelniveau geen baseline-run, dus de vergelijking met een “originele” run die het origineel dan toont, bestaat hier niet — precies het geval dat deze grafiek tekent. | AnyLogic ChartGTO (f_setGTOBarChart_noOriginalRapidRun). Faithful: the nine numbers come from the engine's /results.gto block, in the model scope where the area is one group. There is no baseline run at model level, so the comparison with an “original” run that the original then shows does not exist here — exactly the case this chart draws. |
 | 299 | `info.gelijktijdigheid.what` | De elektriciteitsbalans over het jaar: opwek, import en export naast elkaar — hoeveel van de eigen opwek gelijktijdig in het gebied zelf terechtkomt en hoeveel het net op gaat. | The electricity balance over the year: generation, import and export side by side — how much of the own generation lands inside the area at the same moment and how much goes onto the grid. |
@@ -389,9 +389,9 @@ Reading the table:
 | 347 | `common.generation` | Opwek | Generation |
 | 348 | `common.import` | Import | Import |
 | 349 | `common.export` | Export | Export |
-| 350 | `common.offtake` | afname | offtake |
+| 350 | `common.offtake` | afname | import |
 | 351 | `common.feedin` | teruglevering | feed-in |
-| 352 | `common.peakOfftake` | Piek afname | Peak offtake |
+| 352 | `common.peakOfftake` | Piek afname | Peak import |
 | 353 | `common.peakFeedin` | Piek teruglevering | Peak feed-in |
 | 354 | `common.estimated` | geschat | estimated |
 | 355 | `common.lifetime` | Levensduur | Lifetime |
@@ -446,8 +446,8 @@ Reading the table:
 | 401 | `flow.hydrogenForTransport` | Waterstof voor transport | Hydrogen for transport |
 | 402 | `flow.petroleumForTransport` | Brandstof voor transport | Fuel for transport |
 | | **Chart internals — series names, axis names, capacity markers, tooltips (lib/charts.ts)** | | |
-| 403 | `chart.cap.delivery` | cap afname {kW} kW | offtake cap {kW} kW |
-| 404 | `chart.cap.deliveryEst` | geschat cap afname {kW} kW | estimated offtake cap {kW} kW |
+| 403 | `chart.cap.delivery` | cap afname {kW} kW | import cap {kW} kW |
+| 404 | `chart.cap.deliveryEst` | geschat cap afname {kW} kW | estimated import cap {kW} kW |
 | 405 | `chart.cap.feedin` | cap teruglev. {kW} kW | feed-in cap {kW} kW |
 | 406 | `chart.cap.feedinEst` | geschat cap teruglev. {kW} kW | estimated feed-in cap {kW} kW |
 | 407 | `chart.balans.tooltip` | dag {day}, {time}<br/>{kW} kW ({dir}) | day {day}, {time}<br/>{kW} kW ({dir}) |
@@ -462,11 +462,11 @@ Reading the table:
 | 416 | `chart.sankey.importHydrogen` | import waterstof | import hydrogen |
 | 417 | `chart.sankey.exportElectricity` | export stroom | export electricity |
 | 418 | `chart.sankey.exportHydrogen` | export waterstof | export hydrogen |
-| 419 | `chart.ldc.summerWeek` | week laagste afname | week of lowest offtake |
-| 420 | `chart.ldc.winterWeek` | week hoogste afname | week of highest offtake |
+| 419 | `chart.ldc.summerWeek` | week laagste afname | week of lowest import |
+| 420 | `chart.ldc.winterWeek` | week hoogste afname | week of highest import |
 | 421 | `chart.ldc.year` | belasting jaar | load over the year |
-| 422 | `chart.ldc.capDelivery` | afname {kW} kW | offtake {kW} kW |
-| 423 | `chart.ldc.capDeliveryEst` | geschat afname {kW} kW | estimated offtake {kW} kW |
+| 422 | `chart.ldc.capDelivery` | afname {kW} kW | import {kW} kW |
+| 423 | `chart.ldc.capDeliveryEst` | geschat afname {kW} kW | estimated import {kW} kW |
 | 424 | `chart.ldc.capFeedin` | teruglev. {kW} kW | feed-in {kW} kW |
 | 425 | `chart.ldc.capFeedinEst` | geschat teruglev. {kW} kW | estimated feed-in {kW} kW |
 | 426 | `chart.ldc.axisDuration` | duur | duration |
@@ -495,7 +495,7 @@ Reading the table:
 | | **Period buckets on the Totalen bars (lib/charts.ts periodBuckets)** | | |
 | 449 | `period.year.note` | het hele doorgerekende jaar | the whole computed year |
 | 450 | `period.summerWeek.note` | de week rond de hoogste invoeding (zelfde week als Netbelasting > Per seizoen) | the week around the highest feed-in (the same week as Grid load > Per season) |
-| 451 | `period.winterWeek.note` | de week rond de hoogste afname (zelfde week als Netbelasting > Per seizoen) | the week around the highest offtake (the same week as Grid load > Per season) |
+| 451 | `period.winterWeek.note` | de week rond de hoogste afname (zelfde week als Netbelasting > Per seizoen) | the week around the highest import (the same week as Grid load > Per season) |
 | 452 | `period.day.note` | elke dag van 06:15 t/m 18:00 | every day from 06:15 to 18:00 |
 | 453 | `period.night.note` | elke dag van 18:15 t/m 06:00 | every day from 18:15 to 06:00 |
 | 454 | `period.weekdays.note` | maandag t/m vrijdag | Monday to Friday |
@@ -512,8 +512,8 @@ Reading the table:
 | 464 | `results.prof.group.resolution` | Resolutie | Resolution |
 | 465 | `results.prof.group.whichDay` | Welke dag | Which day |
 | 466 | `results.prof.period.live` | Live simulatie | Live simulation |
-| 467 | `results.prof.period.highest` | Hoogste afname | Highest offtake |
-| 468 | `results.prof.period.lowest` | Laagste afname | Lowest offtake |
+| 467 | `results.prof.period.highest` | Hoogste afname | Highest import |
+| 468 | `results.prof.period.lowest` | Laagste afname | Lowest import |
 | 469 | `results.prof.carrier.net` | Netto balans | Net balance |
 | 470 | `results.prof.day` | Dag {n} | Day {n} |
 | 471 | `results.prof.hourOfYear` | uur {h} van het jaar | hour {h} of the year |
@@ -537,15 +537,15 @@ Reading the table:
 | 489 | `results.balans.perQuarter` | Per kwartier (35.040 stappen). | Per quarter-hour (35,040 steps). |
 | 490 | `results.balans.perMonth` | Per maand (MWh): | Per month (MWh): |
 | 491 | `results.key.belowZero` | Onder nul = teruglevering | Below zero = feed-in |
-| 492 | `results.key.aboveZero` | boven nul = afname | above zero = offtake |
+| 492 | `results.key.aboveZero` | boven nul = afname | above zero = import |
 | 493 | `results.key.feedin` | teruglevering | feed-in |
-| 494 | `results.key.offtake` | afname | offtake |
+| 494 | `results.key.offtake` | afname | import |
 | 495 | `results.key.vs` | vs. | vs. |
 | 496 | `results.prof.summerDay` | Zomerweek, dag {n} — netto balans per kwartier | Summer week, day {n} — net balance per quarter-hour |
 | 497 | `results.prof.winterDay` | Winterweek, dag {n} — netto balans per kwartier | Winter week, day {n} — net balance per quarter-hour |
-| 498 | `results.prof.weekWinter` | winterweek (hoogste afname) | winter week (highest offtake) |
+| 498 | `results.prof.weekWinter` | winterweek (hoogste afname) | winter week (highest import) |
 | 499 | `results.prof.weekSummerFeedin` | zomerweek (hoogste invoeding) | summer week (highest feed-in) |
-| 500 | `results.prof.weekSummerLowest` | zomerweek (laagste afname) | summer week (lowest offtake) |
+| 500 | `results.prof.weekSummerLowest` | zomerweek (laagste afname) | summer week (lowest import) |
 | 501 | `results.prof.netDayCaption` | Netto elektriciteitsbalans — {week}, dag {n}, per kwartier | Net electricity balance — {week}, day {n}, per quarter-hour |
 | 502 | `results.prof.netYearCaption` | Netto elektriciteitsbalans over het jaar, per kwartier. | Net electricity balance over the year, per quarter-hour. |
 | 503 | `results.prof.summerDayPC` | Zomerweek, dag {n} — productie (—) vs. verbruik (- -). | Summer week, day {n} — production (—) vs. consumption (- -). |
@@ -579,13 +579,13 @@ Reading the table:
 | 531 | `results.gc.col.importMWh` | Import (MWh) | Import (MWh) |
 | 532 | `results.gc.col.exportMWh` | Export (MWh) | Export (MWh) |
 | 533 | `results.gc.col.peakFeedinKW` | Piek teruglevering (kW) | Peak feed-in (kW) |
-| 534 | `results.gc.col.peakDeliveryKW` | Piek afname (kW) | Peak offtake (kW) |
+| 534 | `results.gc.col.peakDeliveryKW` | Piek afname (kW) | Peak import (kW) |
 | 535 | `results.gc.noRows` | Geen aansluitingen voor “{q}”. | No grid connections for “{q}”. |
 | 536 | `results.sankey.caption1` | Jaarstromen (MWh): | Year flows (MWh): |
 | 537 | `results.sankey.caption2` | → verbruik (zelfconsumptie), import per drager → verbruik, en | → consumption (self-consumption), import per carrier → consumption, and |
 | 538 | `results.net.wholeArea` | het hele gebied | the whole area |
-| 539 | `results.net.sortedCaption` | Gesorteerd van piekafname (links) naar piekteruglevering (rechts). | Sorted from peak offtake (left) to peak feed-in (right). |
-| 540 | `results.net.maxOfftake` | Max. afname | Max. offtake |
+| 539 | `results.net.sortedCaption` | Gesorteerd van piekafname (links) naar piekteruglevering (rechts). | Sorted from peak import (left) to peak feed-in (right). |
+| 540 | `results.net.maxOfftake` | Max. afname | Max. import |
 | 541 | `results.net.maxDelivery` | Max levering | Max delivery |
 | 542 | `results.bat.emptyTitle` | Geen batterijcapaciteit in dit scenario. | No battery capacity in this scenario. |
 | 543 | `results.bat.emptyNote` | Kies een scenario met batterijen (bv. “2030: Oplossing” of “Buurtbatterij”) om laadtoestand, cycli en levensduur te zien. | Pick a scenario with batteries (e.g. “2030: Solution” or “Neighbourhood battery”) to see state of charge, cycles and lifetime. |
@@ -632,7 +632,7 @@ Reading the table:
 | 584 | `results.unit.year` | jaar | years |
 | 585 | `results.unit.perYear` | /jaar | /year |
 | 586 | `results.gto.empty` | Geen GTO-blok in deze payload (oudere engine-snapshot). | No GTO block in this payload (older engine snapshot). |
-| 587 | `results.gto.delivery` | GTO afname | GTO offtake |
+| 587 | `results.gto.delivery` | GTO afname | GTO import |
 | 588 | `results.gto.deliveryContext` | groepsopgave uit de duurkromme | group requirement from the load-duration curve |
 | 589 | `results.gto.members` | {n} aansluitingen | {n} grid connections |
 | 590 | `results.gto.saving` | Winst door gelijktijdigheid | Gain from coincidence |
@@ -662,17 +662,17 @@ Reading the table:
 | 613 | `heat.scale.netcap` | Netcapaciteit | Grid capacity |
 | 614 | `heat.scale.huis` | 5 kW huis | 5 kW home |
 | 615 | `heat.prov.huis` | 100 % = 5 kW, de aansluiting van één huis. Vaste waarde uit de bron (f_makeHeatmapTrafo r.588), geen meting. | 100 % = 5 kW, the connection of a single home. A fixed value from the source (f_makeHeatmapTrafo r.588), not a measurement. |
-| 616 | `heat.blocked.netcap` | De engine geeft voor deze selectie geen gecontracteerde afnamecapaciteit, en zonder die noemer is er geen schaal. Er wordt geen getal aangenomen om het raster te kunnen vullen. | The engine gives no contracted offtake capacity for this selection, and without that denominator there is no scale. No number is assumed just to fill the grid. |
-| 617 | `heat.prov.netcapKnown` | 100 % = {cap} gecontracteerde afnamecapaciteit, zoals de engine die voor deze selectie meldt. | 100 % = {cap} contracted offtake capacity, as the engine reports it for this selection. |
-| 618 | `heat.prov.netcapEstimated` | 100 % = {cap} gecontracteerde afnamecapaciteit. De engine markeert dit getal als NIET gemeten (deliveryCapacityKnown = false): het is een aanname, en de vakjes erven die onzekerheid. | 100 % = {cap} contracted offtake capacity. The engine marks this number as NOT measured (deliveryCapacityKnown = false): it is an assumption, and the cells inherit that uncertainty. |
-| 619 | `heat.how.fromCurve` | de piekafname en piekteruglevering van de belastingduurkromme, precies de twee getallen waar het origineel deze schaal ook uit haalt | the peak offtake and peak feed-in of the load-duration curve, exactly the two numbers the original takes this scale from as well |
+| 616 | `heat.blocked.netcap` | De engine geeft voor deze selectie geen gecontracteerde afnamecapaciteit, en zonder die noemer is er geen schaal. Er wordt geen getal aangenomen om het raster te kunnen vullen. | The engine gives no contracted import capacity for this selection, and without that denominator there is no scale. No number is assumed just to fill the grid. |
+| 617 | `heat.prov.netcapKnown` | 100 % = {cap} gecontracteerde afnamecapaciteit, zoals de engine die voor deze selectie meldt. | 100 % = {cap} contracted import capacity, as the engine reports it for this selection. |
+| 618 | `heat.prov.netcapEstimated` | 100 % = {cap} gecontracteerde afnamecapaciteit. De engine markeert dit getal als NIET gemeten (deliveryCapacityKnown = false): het is een aanname, en de vakjes erven die onzekerheid. | 100 % = {cap} contracted import capacity. The engine marks this number as NOT measured (deliveryCapacityKnown = false): it is an assumption, and the cells inherit that uncertainty. |
+| 619 | `heat.how.fromCurve` | de piekafname en piekteruglevering van de belastingduurkromme, precies de twee getallen waar het origineel deze schaal ook uit haalt | the peak import and peak feed-in of the load-duration curve, exactly the two numbers the original takes this scale from as well |
 | 620 | `heat.how.fromGrid` | de grootste absolute waarde in het raster zelf (netLoad ontbreekt in deze payload) | the largest absolute value in the grid itself (netLoad is missing from this payload) |
 | 621 | `heat.blocked.allZero` | De reeks is overal nul, dus er is geen grootste waarde om op te schalen. | The series is zero everywhere, so there is no largest value to scale to. |
 | 622 | `heat.prov.max` | 100 % = {ref}, {how}. | 100 % = {ref}, {how}. |
-| 623 | `heat.band.deliveryOver` | afname boven de schaal (verzadigd) | offtake above the scale (saturated) |
-| 624 | `heat.band.deliveryJustUnder` | afname vlak onder de schaal | offtake just under the scale |
-| 625 | `heat.band.deliveryOverHalf` | afname, ruim de helft | offtake, well over half |
-| 626 | `heat.band.deliveryToHalf` | afname, tot de helft | offtake, up to half |
+| 623 | `heat.band.deliveryOver` | afname boven de schaal (verzadigd) | import above the scale (saturated) |
+| 624 | `heat.band.deliveryJustUnder` | afname vlak onder de schaal | import just under the scale |
+| 625 | `heat.band.deliveryOverHalf` | afname, ruim de helft | import, well over half |
+| 626 | `heat.band.deliveryToHalf` | afname, tot de helft | import, up to half |
 | 627 | `heat.band.feedinToHalf` | teruglevering, tot de helft | feed-in, up to half |
 | 628 | `heat.band.feedinOverHalf` | teruglevering, ruim de helft | feed-in, well over half |
 | 629 | `heat.band.feedinJustUnder` | teruglevering vlak onder de schaal | feed-in just under the scale |
@@ -686,10 +686,10 @@ Reading the table:
 | 637 | `heat.numbersInCells` | Getallen in de vakjes | Numbers in the cells |
 | 638 | `heat.tooNarrow` | te smal — houd de muis op een vakje | too narrow — hover a cell |
 | 639 | `heat.whatCellsMean` | Wat de vakjes betekenen | What the cells mean |
-| 640 | `heat.signNote` | Elk vakje draagt zijn teken: {plus} is afname van het net, {minus} is teruglevering aan het net. | Every cell carries its sign: {plus} is offtake from the grid, {minus} is feed-in to the grid. |
+| 640 | `heat.signNote` | Elk vakje draagt zijn teken: {plus} is afname van het net, {minus} is teruglevering aan het net. | Every cell carries its sign: {plus} is import from the grid, {minus} is feed-in to the grid. |
 | 641 | `heat.colourNote` | Hoe voller de kleur, hoe groter de waarde; wit is bijna niets. Zet "{toggle}" aan voor de waarde zelf, of houd de muis op een vakje voor het precieze getal. | The fuller the colour, the larger the value; white is next to nothing. Switch "{toggle}" on for the value itself, or hover a cell for the exact number. |
 | 642 | `heat.strongestFeedin` | Sterkste teruglevering: | Strongest feed-in: |
-| 643 | `heat.strongestOfftake` | Sterkste afname: | Strongest offtake: |
+| 643 | `heat.strongestOfftake` | Sterkste afname: | Strongest import: |
 | 644 | `heat.methodNote` | Een vakje is het {strongest} in dat maand-uur-vak, uit de netto jaarreeks van de engine ({field}; februari telt 28 dagen, net als in de bron). Het origineel neemt hier het sterkste {single} elektrische apparaatkwartier in plaats van de netto waarde; die reeksen per apparaat staan niet in {results}, alleen hun jaartotalen. Zelfde vakjes en zelfde regel, andere grootheid — en de schaalgrens hierboven komt uit dezelfde netto reeks als in het origineel. | A cell is the {strongest} in that month-hour box, from the engine's net year series ({field}; February counts 28 days, just as in the source). The original takes the strongest {single} electrical device quarter-hour here instead of the net value; those per-device series are not in {results}, only their year totals. Same cells and same rule, a different quantity — and the scale limit above comes from the same net series as in the original. |
 | 645 | `heat.strongestQuarter` | sterkste kwartier | strongest quarter-hour |
 | 646 | `heat.single` | losse | individual |
@@ -716,9 +716,9 @@ Reading the table:
 | 666 | `results.chartNote.netbelasting` | Belastingduurkromme van het gebied (jaar/seizoen/dag-nacht/week) met de gecontracteerde capaciteitsgrens. | Load-duration curve of the area (year/season/day-night/week) with the contracted capacity limit. |
 | 667 | `results.chartNote.sankey` | Sankey van bron naar verbruik per drager: zelfconsumptie, import per drager en export. | Sankey from source to consumption per carrier: self-consumption, import per carrier and export. |
 | 668 | `results.chartNote.batteries` | Laadtoestand (SOC) over jaar en piekweken, met capaciteit, laadcycli en geschatte levensduur. Leeg zonder batterijen in het scenario. | State of charge (SOC) over the year and the peak weeks, with capacity, charge cycles and estimated lifetime. Empty without batteries in the scenario. |
-| 669 | `results.chartNote.balans` | Per kwartier over het jaar: teruglevering (onder nul) vs. afname (boven nul). | Per quarter-hour over the year: feed-in (below zero) vs. offtake (above zero). |
+| 669 | `results.chartNote.balans` | Per kwartier over het jaar: teruglevering (onder nul) vs. afname (boven nul). | Per quarter-hour over the year: feed-in (below zero) vs. import (above zero). |
 | 670 | `results.chartNote.apparaten` | Per apparaat het jaartotaal (MWh): verbruik en opwek/teruglevering, uitgesplitst uit de elektriciteitsstromen. | The year total per device (MWh): consumption and generation/feed-in, broken out of the electricity flows. |
-| 671 | `results.chartNote.gto` | Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en teruglevering. | How much transport capacity the area needs as ONE group (GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for offtake and feed-in. |
+| 671 | `results.chartNote.gto` | Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en teruglevering. | How much transport capacity the area needs as ONE group (GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for import and feed-in. |
 | 672 | `results.chartNote.gelijktijdigheid` | Elektriciteitsbalans over het jaar: opwek, import en export naast elkaar — hoeveel van de opwek gelijktijdig in het gebied zelf terechtkomt en hoeveel het net op gaat. | Electricity balance over the year: generation, import and export side by side — how much of the generation lands inside the area at the same moment and how much goes onto the grid. |
 | 673 | `results.chartNote.capexOpex` | Investerings- en exploitatiekosten per jaar en over de levensduur, per asset-type of als totaal. | Investment and operating costs per year and over the lifetime, per asset type or as a total. |
 | 674 | `results.chartNote.connectionCosts` | Nettarieven per aansluiting (fysiek, contract, transport, maandpiek) — alleen per individuele aansluiting, en alleen met een netbeheerder-tariefblad (ENEXIS). | Grid tariffs per connection (physical, contract, transport, monthly peak) — only per individual connection, and only with a grid-operator tariff sheet (ENEXIS). |
@@ -766,13 +766,13 @@ Reading the table:
 | 715 | `scope.node.peakLoad` | Piek belasting | Peak load |
 | 716 | `scope.node.loadFactor` | Belastingsgraad | Load factor |
 | 717 | `scope.node.loadFactorContext` | grootste piek / capaciteit | largest peak / capacity |
-| 718 | `scope.node.excessImport` | Boven capaciteit (afname) | Above capacity (offtake) |
+| 718 | `scope.node.excessImport` | Boven capaciteit (afname) | Above capacity (import) |
 | 719 | `scope.node.excessExport` | Boven capaciteit (teruglev.) | Above capacity (feed-in) |
 | 720 | `scope.node.directCount` | {n} aansluitingen direct op dit station | {n} grid connections directly on this station |
 | 721 | `scope.node.feedsCount` | ␣· voedt {n} onderliggende stations | ␣· feeds {n} downstream stations |
 | 722 | `scope.node.noLoadData` | Nog geen belastingdata voor dit station (geen doorrekening geweest). | No load data for this station yet (no run has been computed). |
 | 723 | `scope.node.periodsTitle` | Periodes (import / export) | Periods (import / export) |
-| 724 | `scope.node.colExcessImport` | Boven cap. afname | Above cap. offtake |
+| 724 | `scope.node.colExcessImport` | Boven cap. afname | Above cap. import |
 | 725 | `scope.node.colExcessExport` | Boven cap. teruglev. | Above cap. feed-in |
 | | **Company portal — rails, trip configurator, result panels (A-16 sweep, 27 Jul)** | | |
 | 726 | `company.stack.heat` | Warmte | Heat |
@@ -876,7 +876,7 @@ Reading the table:
 | 823 | `map.legend.loadUnknown` | onbekend | unknown |
 | 824 | `map.legend.congestionTitle` | TRANSPORTSCHAARSTE | TRANSPORT SCARCITY |
 | 825 | `map.legend.congestionFeedin` | (opwek / ODN) | (generation / ODN) |
-| 826 | `map.legend.congestionOfftake` | (afname / LDN) | (offtake / LDN) |
+| 826 | `map.legend.congestionOfftake` | (afname / LDN) | (import / LDN) |
 | 827 | `map.legend.ample` | ruim | ample |
 | 828 | `map.legend.limited` | beperkt | limited |
 | 829 | `map.legend.full` | vol | full |
@@ -906,7 +906,7 @@ Reading the table:
 | 853 | `map.readout.congAmple` | ruim (groen) | ample (green) |
 | 854 | `map.readout.congUnknown` | onbekend | unknown |
 | 855 | `map.readout.supplyArea` | Voedingsgebied · {rnb} | Supply area · {rnb} |
-| 856 | `map.readout.offtakeLabel` | Afname (verbruik): {state} | Offtake (consumption): {state} |
+| 856 | `map.readout.offtakeLabel` | Afname (verbruik): {state} | Import (consumption): {state} |
 | 857 | `map.readout.feedinLabel` | Opwek (teruglevering): {state} | Generation (feed-in): {state} |
 | 858 | `map.readout.capMw` | ␣· {used}/{cap} MW | ␣· {used}/{cap} MW |
 | 859 | `map.readout.queueMw` | , wachtrij {mw} MW | , queue {mw} MW |
@@ -949,7 +949,7 @@ Reading the table:
 | 895 | `app.layers.publicChargers` | Publieke laadpalen | Public charging points |
 | 896 | `app.layers.outages` | Storingen (12 mnd, PC4) | Outages (12 months, PC4) |
 | 897 | `app.layers.congestion` | Transportschaarste (voedingsgebieden) | Transport scarcity (supply areas) |
-| 898 | `app.layers.congOfftake` | afname (LDN) | offtake (LDN) |
+| 898 | `app.layers.congOfftake` | afname (LDN) | import (LDN) |
 | 899 | `app.layers.congFeedin` | opwek (ODN) | generation (ODN) |
 | 900 | `app.layers.feeders` | Verzorgingsgebieden (LV/MS/HV) | Supply areas (LV/MV/HV) |
 | 901 | `app.layers.feedersNote` | Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten. | Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain. |
@@ -1147,8 +1147,8 @@ Reading the table:
 | 1086 | `mode.week` | week | week |
 | 1087 | `mode.weekweekend` | week-weekend | week-weekend |
 | 1088 | `mode.zomerwinter` | zomer-winter | summer-winter |
-| 1089 | `mode.hoogste` | hoogste afname | highest offtake |
-| 1090 | `mode.laagste` | laagste afname | lowest offtake |
+| 1089 | `mode.hoogste` | hoogste afname | highest import |
+| 1090 | `mode.laagste` | laagste afname | lowest import |
 | 1091 | `mode.nacht` | nacht | night |
 | 1092 | `mode.dag` | dag | day |
 | 1093 | `mode.weekdagen` | weekdagen | weekdays |
