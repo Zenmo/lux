@@ -6,6 +6,15 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
+- [ ] **A-57 · Your idea of building PowerPoints from a vault: shall we test it on one talk first?**
+	Eleven agents researched it and then looked at your actual presentations on Dropbox and the TU/e OneDrive. The tool question has a clean answer, but three of the four things the idea rests on turn out not to be true of your decks — there is no house style to enforce (all seven keynotes use the stock Office theme with Century Gothic), video is 98% of your biggest deck by size, and the same clip sits in four decks. Everything measured, and what it means: [[Decks from markdown — what the research found]].
+	**How do you want to go on?**
+	- **A** — **rebuild one talk you have already given** (`Zaptec Masterclass.pptx`, 68 slides) from markdown, and put old and new side by side. *(half a day of machine time, ~1 h of yours to look; it is the only test with a right answer to compare against, and it tells us whether your charts have numbers behind them)* **← recommended**
+	- **B** — **build the pipeline properly first**, template and checks and all. *(3–4 days of machine time, ~5 h of yours; you get a working system, and you find out afterwards whether the material for it exists)*
+	- **C** — **change the target**: not "build a deck", but "put my talk into the template this host just sent me", or "which of my decks still show the number that was superseded". *(unscoped; the evidence supports these better than deck-building, and neither was designed for)*
+	- **D** — **park it.** *(no work; the note keeps)*
+	**Answer nothing and nothing changes** — nothing is built, and the note stays as research.
+	**Two facts would settle the whole thing** and are an hour each: how many talks you gave last year versus how many new files you made, and how much you rewrite by hand after the first version.
 - [ ] **A-56 · The right column now exists in ten other looks. Which one do you want?**
 	**Double-click `C:\dev\lux2\design-lab\start.bat`** — your browser opens on eleven versions of the right column: **0** is exactly what you have today, then **A** to **J**. Same words, same numbers in all of them, so only the design differs. Press **`why`** on any of them and it tells you why it was made that way, with a link to a real product that works like that. What each one is, and where the page lies to you: [[The right column, ten ways]].
 	**Which look should the right column have?**
