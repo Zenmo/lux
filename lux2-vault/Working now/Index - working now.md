@@ -18,6 +18,7 @@
 | [[Corrected wording for the wave-2 numbers]] | The sentences to use for anything shown to the team about the cleanup numbers. It wins over any older wording. |
 | [[Monday update — the weekend in numbers]] | The weekend's result for Erik and Ate, numbers first. |
 | [[GitHub workflow - for Monday discussion]] | The open questions about how we use GitHub, laid out for the three of them to settle together. |
+| [[Proposal - code words that load extra instructions]] | Where the skills for this project actually are, and the four ways to have a code word that makes a session read a note first. Waiting on card **A-58**. |
 
 ## Plans
 

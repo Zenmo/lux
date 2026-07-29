@@ -6,6 +6,15 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
+- [ ] **A-58 · You want code words that make a session read a note first. Where should those notes live?**
+	The thing you are describing already exists and is called a skill: a word, and a markdown file it makes me read. **This project has none** — the only one on this machine is `handoff`, in a folder outside the vault. What each option costs, and where the file ends up: [[Proposal - code words that load extra instructions]].
+	**Which shape do you want for a code word?**
+	- **A · A table in [[Workflow]]** — one line per word, pointing at a note in the vault. Everything stays in Obsidian and travels to Erik and Ate. *(minutes to set up; no tab-completion after `/`, and it only fires when you type the word)* **← recommended**
+	- **B · A real skill** — a four-line file outside the vault that only says "read this vault note"; the content stays a normal note. *(a few minutes per word; you get `/word` with tab-completion, and it can fire without you asking)*
+	- **Both** — start with A, and turn a word into B once it turns out to want the tab-completion. *(the same work, spread out)*
+	- **C · A folder-alias into the vault** — files live in the vault, the program reads them through a Windows link. *(measured today: it works without admin rights — but git does not store the link, so Erik's clone and the CI machine silently have no skills at all)*
+	**Answer nothing and nothing changes** — no code words exist, and asking for one keeps meaning naming the note out loud.
+
 - [ ] **A-56 · The right column now exists in ten other looks. Which one do you want?**
 	**Double-click `C:\dev\lux2\design-lab\start.bat`** — your browser opens on eleven versions of the right column: **0** is exactly what you have today, then **A** to **J**. Same words, same numbers in all of them, so only the design differs. Press **`why`** on any of them and it tells you why it was made that way, with a link to a real product that works like that. What each one is, and where the page lies to you: [[The right column, ten ways]].
 	**Which look should the right column have?**
