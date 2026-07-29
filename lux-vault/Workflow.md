@@ -55,6 +55,12 @@ The root holds only [[Start here]], this note and [[About this vault]].
 6. **A plan** is a note in `Working now\Plans\` plus a row in [[Plans]] — never a loose `*_PROMPT.md` or `*_RESULTS.md` in the repo root. That is what the predecessor repo drowned in.
 7. Vault changes ride along in the commit of the work they belong to.
 
+## "pvn" means: produce vault note
+
+**pvn** (or **PVN**) is Auke's shorthand for *produce vault note*: write a new note in this vault — the folder chosen by [[Where a new note goes]], linked into the notes around it and linked back from at least one of them — and answer in the chat with the usual one line: what it is and the link.
+
+The three letters carry no subject; what the note is about comes from the rest of the message or from the conversation. Unlike "make a proposal", pvn **is** an instruction to write the note — and still not permission to change anything outside the vault.
+
 ## A proposal is not permission
 
 On "come up with a plan", "make a proposal", "give advice", "propose a text" or the like, Claude explicitly does **not** have permission to carry anything out. Then only a proposal note appears in the vault plus a card on [[Auke's board]] — nothing else changes (no files edited, nothing carried through). Execution only after Auke's explicit go-ahead. When in doubt between an instruction and a question: treat it as a question.

@@ -2,6 +2,15 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-29 — "pvn" is now a word the working agreement knows, in all four vaults
+
+**Asked**: record "pvn"/"PVN" as shorthand for *produce vault note* — write a new, well-linked note in the vault — and add it to the other projects under `C:\dev` if that is straightforward.
+
+- **Written into the always-loaded agreement of every project that has a vault**, so it works from the first turn without depending on memory recall: `lux-vault\Workflow.md` here, `C:\dev\p2p\p2p-vault\Workflow.md`, `C:\dev\holonstudie-finishing-touches\vault\Werkwijze.md` (Dutch, that project's language) and `C:\dev\obsidian\CLAUDE.md` (vault in `main\`). **4 of 18 folders** under `C:\dev` have a vault; the other 14 have no target for the word, so nothing was added there.
+- **Wording is identical in all four**: pvn carries no subject, the note is linked both ways, the chat gets one line with the link — and, explicitly, pvn **is** an instruction to write the note but still not permission to change anything outside the vault. That last clause is what keeps it clear of *A proposal is not permission*, the section it now sits above.
+- **Also stored as session memory** for this project, holonstudie and obsidian (3 memory files + 3 index lines). Not for p2p: that project has no memory folder yet, and its folder was renamed to lowercase, so the folder name a new session would use is not certain — the agreement note covers it there.
+- **Checked**: no code touched, so no gate. Each of the four repos committed separately with `git commit --only <file>`; three of them had other sessions' work in the tree, none of which moved.
+
 ## 2026-07-29 — The graph runs along, eleven "nog niet gebouwd" places are filled or gone, and every corner is round again
 
 **Asked**, in one message the evening of 28 July after Auke spoke to the team: bring back the live graph that runs along with the simulation, fill in the other places that say *"nog niet gebouwd"*, and drop the square top-right corner (including the script that enforced it). Execution authorised in the same message; Auke asleep, presenting in the morning. Plan: [[nog-niet-gebouwd-oplossen-plan]]. **10 commits on `ui-remake-part2`, `bd518a7`…`dd15407`, 28 code files (+2,233/−1,357) and 8 vault files.** Nothing pushed.
