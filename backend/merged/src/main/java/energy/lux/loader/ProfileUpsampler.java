@@ -23,6 +23,8 @@ import energy.lux.model.OL_ProfileUnits;
  * <p>The int arg {@code 2} is the approximation ORDER and is inert for LINEAR (only used for
  * INTERPOLATION_APPROXIMATION); the trailing {@code 0.0} is the OUTOFRANGE_CUSTOM default and unused under
  * REPEAT — both are ignored here, matching the bytecode.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 final class ProfileUpsampler {
     private ProfileUpsampler() {}

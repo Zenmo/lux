@@ -10,13 +10,27 @@
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
   import Skeleton from './Skeleton.svelte'
-  import { getScope } from '../api.js'
-  import { rovingTabs } from '../tablist.js'
+  import SegmentedControl from './SegmentedControl.svelte'
+  import { getScope, getCoop } from '../api.js'
+  import { t, tf, modeName, type LabelKey } from '../i18n/labels'
   import { weekOption, sankeyOption, netLoadOption, connectionCostsOption, totalCostsOption,
     type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData, type CostsData } from '../charts.js'
   import { fmtMWh, fmt1, fmtEur } from '../format.js'
 
-  export interface ScopeSel { type: 'gc' | 'node'; id: string }
+  // G4-②: a third scope — 'coop' = the BUILDING TOTAL of a multi-connection building (spec §8, index 0).
+  // `id` is then the BAG pand id (display only) and `ids` are the connections the engine aggregates.
+  // G4-③: the same 'coop' scope carries a FILTER SELECTION (`kind: 'selection'`), which is what f_applyFilter
+  // does too — `c_selectedGridConnections.size() > 1` ⇒ `f_addEnergyCoop(...)` ⇒ `f_updateResultsUI(coop)`.
+  // G4-⑤: and two more origins for the SAME scope — `kind: 'hub'` (the energy hub's members, what
+  // `f_finalizeEnergyHubConfiguration` copies into `v_energyHubCoop`) and `kind: 'contract'` (the two
+  // connections of one capacity-sharing contract). All four are one engine call: POST /coop over the ids.
+  // One scope, four origins; only the heading differs.
+  export interface ScopeSel {
+    type: 'gc' | 'node' | 'coop'
+    id: string
+    ids?: readonly string[]
+    kind?: 'building' | 'selection' | 'hub' | 'contract'
+  }
 
   // ---- /scope-payloadvormen (subset die we tonen; contract = RapidRunSerializer) --------------------------------
   interface GcKpis {
@@ -54,7 +68,14 @@
     onpick?: (sel: ScopeSel) => void
   } = $props()
 
-  let detail = $state<GcDetail | NodeDetail | null>(null)
+  /** /coop payload (CatalogServer.handleCoop -> RapidRunSerializer.coopDetailMap). */
+  interface CoopDetail {
+    memberIds?: string[] | null; memberCount?: number | null; activeMemberCount?: number | null
+    kpis?: GcKpis | null; sankey?: SankeyData | null
+    summerWeek?: WeekSlice | null; winterWeek?: WeekSlice | null; netLoad?: NetLoadData | null
+  }
+
+  let detail = $state<GcDetail | NodeDetail | CoopDetail | null>(null)
   let err = $state<string | null>(null)
   let loading = $state(false)
   let seq = 0 // verouderde responses (snel doorklikken) niet meer toepassen
@@ -63,27 +84,31 @@
     const ds = dataset
     const type = scope?.type
     const id = scope?.id
+    const ids = scope?.ids
     void payload // her-fetch na elke herberekening: de accumulators achter /scope zijn dan ververst
     detail = null; err = null
     if (!ds || !type || !id) return
     const my = ++seq
     loading = true
-    getScope(ds, type, id)
-      .then((d: GcDetail | NodeDetail) => { if (my === seq) detail = d })
+    const req = type === 'coop' ? getCoop(ds, [...(ids ?? [])]) : getScope(ds, type, id)
+    req
+      .then((d: GcDetail | NodeDetail | CoopDetail) => { if (my === seq) detail = d })
       .catch((e: unknown) => { if (my === seq) err = e instanceof Error ? e.message : String(e) })
       .finally(() => { if (my === seq) loading = false })
   })
 
   const gc = $derived<GcDetail | null>(scope?.type === 'gc' ? (detail as GcDetail | null) : null)
   const node = $derived<NodeDetail | null>(scope?.type === 'node' ? (detail as NodeDetail | null) : null)
+  const coop = $derived<CoopDetail | null>(scope?.type === 'coop' ? (detail as CoopDetail | null) : null)
+  const coopHasFlows = $derived<boolean>(!!coop?.sankey && Object.values(coop.sankey).some((v) => typeof v === 'number' && v > 0.001))
 
   // Netbelasting-periodekeuze — zelfde vier sub-plots als het gebiedspaneel (ChartNetbelasting).
-  const NET_MODES: ReadonlyArray<{ id: NetLoadMode; label: string }> = [
-    { id: 'jaar', label: 'Jaar' },
-    { id: 'seizoen', label: 'Seizoen' },
-    { id: 'dagnacht', label: 'Dag/nacht' },
-    { id: 'week', label: 'Week' },
-  ]
+  const NET_MODES = $derived<ReadonlyArray<{ id: NetLoadMode; label: string }>>([
+    { id: 'jaar', label: t('common.year') },
+    { id: 'seizoen', label: t('scope.net.season') },
+    { id: 'dagnacht', label: t('scope.net.dayNight') },
+    { id: 'week', label: t('common.week') },
+  ])
   let netMode = $state<NetLoadMode>('jaar')
 
   // Trafo-duurkromme: zelfde zeven krommes, maar de envelop is de FYSIEKE capaciteit van de trafo (±, uit de
@@ -111,21 +136,35 @@
   const fullYear = $derived(((payload?.timeParameters?.steps ?? 0) * (payload?.timeParameters?.timeStep_h ?? 0)) >= 8760)
 
   // OL_GridNodeType → NL (LVLV/MVLV/MVMV/HVMV/HT, model/OL_GridNodeType.java r.4-10).
-  const NODE_TYPE_NL: Readonly<Record<string, string>> = {
-    LVLV: 'LS-knooppunt',
-    MVLV: 'MS/LS-transformator',
-    MVMV: 'MS-verdeelstation',
-    HVMV: 'HS/MS-onderstation',
-    HT: 'Warmtenet-knooppunt',
+  const NODE_TYPE_KEY: Readonly<Record<string, LabelKey>> = {
+    LVLV: 'scope.nodeType.LVLV',
+    MVLV: 'scope.nodeType.MVLV',
+    MVMV: 'scope.nodeType.MVMV',
+    HVMV: 'scope.nodeType.HVMV',
+    // GERECONSTRUEERD: HVHV is nieuw in zero_engine@2c87d49; er bestaat nergens een team-authored NL-tekst voor
+    // grid-node-types (deze hele map is lux2-eigen), dus deze regel is in dezelfde stijl bijgezet zodat een
+    // HVHV-knooppunt geen kale code toont. Geen enkele dataset bevat er vandaag één.
+    HVHV: 'scope.nodeType.HVHV',
+    HT: 'scope.nodeType.HT',
   }
+  /** The node type in the active language; an unknown type falls back to the generic word. */
+  const nodeTypeName = (code: string): string => t(NODE_TYPE_KEY[code] ?? 'scope.nodeType.fallback')
+
+  // Waar een 'coop'-scope vandaan komt — vier herkomsten, één engine-aanroep (POST /coop over de ids).
+  const COOP_KIND_LABEL = {
+    building: 'scope.coop.title',
+    selection: 'scope.selection.title',
+    hub: 'scope.hub.title',
+    contract: 'scope.contract.title',
+  } as const
   // Periodes-splits van f_nodeMetering/f_calculateKPIs, in serializer-volgorde (nodeDetailMap r.209-222).
-  const PERIOD_NL: ReadonlyArray<[string, string]> = [
-    ['summerWeek', 'Zomerweek'],
-    ['winterWeek', 'Winterweek'],
-    ['daytime', 'Overdag'],
-    ['nighttime', "'s Nachts"],
-    ['weekday', 'Weekdagen'],
-    ['weekend', 'Weekend'],
+  const PERIOD_ROWS: ReadonlyArray<[string, LabelKey]> = [
+    ['summerWeek', 'scope.period.summerWeek'],
+    ['winterWeek', 'scope.period.winterWeek'],
+    ['daytime', 'scope.period.daytime'],
+    ['nighttime', 'scope.period.nighttime'],
+    ['weekday', 'scope.period.weekday'],
+    ['weekend', 'scope.period.weekend'],
   ]
   const hasExcess = $derived<boolean>(
     !!node?.periods && Object.values(node.periods).some((p) => (p?.excessImport_MWh ?? 0) > 0 || (p?.excessExport_MWh ?? 0) > 0),
@@ -138,28 +177,28 @@
     <button type="button" onclick={onback}
             class="lux-btn lux-btn--sm lux-btn--ghost -ml-1 inline-flex items-center gap-1.5">
       <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-      Terug naar gebied
+      {t('scope.back')}
     </button>
     <div class="mt-2 flex flex-wrap items-baseline justify-between gap-2">
       <div class="min-w-0">
-        <div class="text-xs text-faint">{scope.type === 'gc' ? 'Aansluiting' : (NODE_TYPE_NL[node?.type ?? ''] ?? 'Trafo/station')}</div>
-        <h2 class="break-all font-heading text-lg font-semibold">{scope.id}</h2>
+        <div class="text-xs text-faint" data-testid="scope-kicker">{scope.type === 'gc' ? t('common.connection') : scope.type === 'coop' ? t(COOP_KIND_LABEL[scope.kind ?? 'building']) : nodeTypeName(node?.type ?? '')}</div>
+        <h2 class="lux-panel-title break-all">{scope.id}</h2>
       </div>
-      {#if busy}<span class="text-xs text-accent">herrekenen…</span>{/if}
+      {#if busy}<span class="text-xs text-accent">{t('scope.recomputing')}</span>{/if}
     </div>
     {#if gc?.parentId}
       <p class="mt-1 text-xs text-muted">
-        Achter
-        <button type="button" class="text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        {t('scope.behind')}
+        <button type="button" class="text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid"
                 onclick={() => onpick?.({ type: 'node', id: gc?.parentId ?? '' })}
-                title="Toon de resultaten van deze trafo">{gc.parentId}</button>
+                title={t('scope.showTrafoResults')}>{gc.parentId}</button>
       </p>
     {:else if node?.parentId}
       <p class="mt-1 text-xs text-muted">
-        Voedt door naar
-        <button type="button" class="text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        {t('scope.feedsInto')}
+        <button type="button" class="text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid"
                 onclick={() => onpick?.({ type: 'node', id: node?.parentId ?? '' })}
-                title="Toon de resultaten van het bovenliggende station">{node.parentId}</button>
+                title={t('scope.showParentResults')}>{node.parentId}</button>
       </p>
     {/if}
   </div>
@@ -174,167 +213,211 @@
     </section>
   {:else if err}
     <section class="lux-panel p-4">
-      <p class="text-sm text-danger-fg">Kon de scope-resultaten niet laden ({err}).</p>
-      <p class="mt-1 text-xs text-muted">Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent.</p>
+      <p class="text-sm text-danger-fg">{tf('scope.loadError', { err: err ?? '' })}</p>
+      <p class="mt-1 text-xs text-muted">{t('scope.loadErrorNote')}</p>
     </section>
   {:else if gc && !gc.kpis}
     <!-- gcDetailMap r.164-167: inactieve aansluiting -> geen rapid-run-resultaten (kpis = null) -->
     <section class="lux-panel p-4">
-      <p class="text-sm text-text">Deze aansluiting is inactief in dit scenario — geen resultaten.</p>
+      <p class="text-sm text-text">{t('scope.gcInactive')}</p>
     </section>
   {:else if gc}
     <!-- Zelfde zes kengetallen als de per-GC-samenvatting in de bulk-payload + de twee extra's van gcDetailMap -->
-    <Panel title="Kengetallen">
+    <Panel title={t('results.chartTitle.kpiSummary')}>
       <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={busy}>
-        <KpiCard label="Productie" value={fmtMWh(gc.kpis?.produced_MWh)} unit="MWh" />
-        <KpiCard label="Verbruik" value={fmtMWh(gc.kpis?.consumed_MWh)} unit="MWh" />
-        <KpiCard label="Import" value={fmtMWh(gc.kpis?.import_MWh)} unit="MWh" />
-        <KpiCard label="Export" value={fmtMWh(gc.kpis?.export_MWh)} unit="MWh" />
-        <KpiCard label="Piek afname" value={fmt1(gc.kpis?.peakDelivery_kW)} unit="kW" />
-        <KpiCard label="Piek teruglevering" value={fmt1(gc.kpis?.peakFeedin_kW)} unit="kW" />
-        <KpiCard label="Zelfverbruik" value={fmtMWh(gc.kpis?.selfConsumed_MWh)} unit="MWh" context="eigen opwek direct verbruikt" />
-        <KpiCard label="Afgeregeld" value={fmtMWh(gc.kpis?.curtailed_MWh)} unit="MWh" context="opwek die niet weg kon" />
+        <KpiCard label={t('common.production')} value={fmtMWh(gc.kpis?.produced_MWh)} unit="MWh" />
+        <KpiCard label={t('common.consumption')} value={fmtMWh(gc.kpis?.consumed_MWh)} unit="MWh" />
+        <KpiCard label={t('common.import')} value={fmtMWh(gc.kpis?.import_MWh)} unit="MWh" />
+        <KpiCard label={t('common.export')} value={fmtMWh(gc.kpis?.export_MWh)} unit="MWh" />
+        <KpiCard label={t('common.peakOfftake')} value={fmt1(gc.kpis?.peakDelivery_kW)} unit="kW" />
+        <KpiCard label={t('common.peakFeedin')} value={fmt1(gc.kpis?.peakFeedin_kW)} unit="kW" />
+        <KpiCard label={t('scope.kpi.selfConsumption')} value={fmtMWh(gc.kpis?.selfConsumed_MWh)} unit="MWh" context={t('scope.kpi.selfConsumptionContext')} />
+        <KpiCard label={t('scope.kpi.curtailed')} value={fmtMWh(gc.kpis?.curtailed_MWh)} unit="MWh" context={t('scope.kpi.curtailedContext')} />
       </div>
     </Panel>
 
-    <Panel title="Profielen (zomer- & winterweek)">
+    <Panel title={t('results.chartTitle.profielen')}>
       <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
         <div>
-          <p class="mb-1 text-xs text-faint">Zomerweek — productie (—) vs. verbruik (- -).</p>
-          <ChartPanel build={() => weekOption(gc?.summerWeek)} height={150} label={`zomer ${scope.id}`} />
+          <p class="mb-1 text-xs text-faint">{t('results.prof.summerWeekPC')}</p>
+          <ChartPanel build={() => weekOption(gc?.summerWeek)} height={150} label={`${t('common.summerWeek')} ${scope.id}`} />
         </div>
         <div>
-          <p class="mb-1 text-xs text-faint">Winterweek — productie (—) vs. verbruik (- -).</p>
-          <ChartPanel build={() => weekOption(gc?.winterWeek)} height={150} label={`winter ${scope.id}`} />
+          <p class="mb-1 text-xs text-faint">{t('results.prof.winterWeekPC')}</p>
+          <ChartPanel build={() => weekOption(gc?.winterWeek)} height={150} label={`${t('common.winterWeek')} ${scope.id}`} />
         </div>
       </div>
     </Panel>
 
-    <Panel title="Netbelasting">
+    <Panel title={t('results.chartTitle.netbelasting')}>
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p class="text-xs text-faint">Duurkromme van deze aansluiting, met de gecontracteerde capaciteit.</p>
-        <div class="flex gap-1" role="tablist" aria-label="Periode" use:rovingTabs>
-          {#each NET_MODES as m (m.id)}
-            <button role="tab" id={`scope-net-tab-${m.id}`} aria-selected={netMode === m.id} aria-controls="scope-netload-panel"
-                    class="lux-btn lux-btn--sm {netMode === m.id ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                    onclick={() => (netMode = m.id)}>{m.label}</button>
-          {/each}
-        </div>
+        <p class="text-xs text-faint">{t('scope.ldc.gc')}</p>
+        <SegmentedControl size="sm" ariaLabel={t('common.period')} controls="scope-netload-panel" idPrefix="scope-net-tab-"
+                          value={netMode} onselect={(v) => (netMode = v)}
+                          options={NET_MODES.map((m) => ({ value: m.id, label: m.label }))} />
       </div>
-      <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0" class="focus-visible:outline-none">
-        <ChartPanel build={() => netLoadOption(gc?.netLoad, netMode)} height={200} label={`netbelasting ${scope.id} ${netMode}`} />
+      <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0">
+        <ChartPanel build={() => netLoadOption(gc?.netLoad, netMode)} height={200} label={`${t('results.chartTitle.netbelasting')} ${scope.id} ${modeName(netMode)}`} />
       </div>
     </Panel>
 
     {#if gcHasFlows}
-      <Panel title="Energiestromen (Sankey)">
-        <p class="mb-2 text-xs text-faint">Jaarstromen van deze aansluiting (MWh): eigen opwek, import per drager, export.</p>
-        <ChartPanel build={() => sankeyOption(gc?.sankey)} height={220} label={`sankey ${scope.id}`} />
+      <Panel title={t('results.chartTitle.sankey')}>
+        <p class="mb-2 text-xs text-faint">{t('scope.sankey.gc')}</p>
+        <ChartPanel build={() => sankeyOption(gc?.sankey)} height={220} label={`${t('results.chartTitle.sankey')} ${scope.id}`} />
       </Panel>
     {/if}
 
     {#if gc.costs?.tariffsAvailable === true}
       <!-- De twee GRIDCONNECTION-only kosten-charts van het origineel (f_setChartConnectionCosts r.5-9 /
            f_setChartTotalCosts r.6-10): hier is de scope per definitie één aansluiting. -->
-      <Panel title="Aansluitkosten">
+      <Panel title={t('results.chartTitle.connectionCosts')}>
         {@const cc = gc.costs?.connection}
         <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
-          <KpiCard label="Fysieke aansluiting" value={fmtEur(cc?.physical_eurpyr)} unit="/jaar" />
-          <KpiCard label="Vast contract" value={fmtEur(cc?.contract_eurpyr)} unit="/jaar" />
-          <KpiCard label="Transport" value={fmtEur(cc?.transport_eur)} unit="/jaar" context="alleen over levering" />
-          <KpiCard label="Maandpieken" value={fmtEur(cc?.peak_eur)} unit="/jaar" />
-          <KpiCard label="Totaal" value={fmtEur(cc?.total_eur)} unit="/jaar" />
+          <KpiCard label={t('results.conn.physical')} value={fmtEur(cc?.physical_eurpyr)} unit={t('results.unit.perYear')} />
+          <KpiCard label={t('results.conn.fixedContract')} value={fmtEur(cc?.contract_eurpyr)} unit={t('results.unit.perYear')} />
+          <KpiCard label={t('results.conn.transport')} value={fmtEur(cc?.transport_eur)} unit={t('results.unit.perYear')} context={t('results.conn.transportContext')} />
+          <KpiCard label={t('results.conn.monthlyPeaks')} value={fmtEur(cc?.peak_eur)} unit={t('results.unit.perYear')} />
+          <KpiCard label={t('common.total')} value={fmtEur(cc?.total_eur)} unit={t('results.unit.perYear')} />
         </div>
         {#if fullYear}
-          <p class="mb-1 text-xs text-faint">Per maand, gestapeld: fysiek + contract (jaarbedrag/12), transport en maandpiek.</p>
-          <ChartPanel build={() => connectionCostsOption(gc?.costs?.connection)} height={200} label={`aansluitkosten ${scope.id}`} />
+          <p class="mb-1 text-xs text-faint">{t('results.conn.monthlyCaption')}</p>
+          <ChartPanel build={() => connectionCostsOption(gc?.costs?.connection)} height={200} label={`${t('results.chartTitle.connectionCosts')} ${scope.id}`} />
         {/if}
       </Panel>
-      <Panel title="Totale kosten">
+      <Panel title={t('common.totalCosts')}>
         {@const tc = gc.costs?.total}
         <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
-          <KpiCard label="Energiekosten" value={fmtEur(tc?.energy_eurpyr)} unit="/jaar" />
-          <KpiCard label="Netaansluitingskosten" value={fmtEur(tc?.connection_eurpyr)} unit="/jaar" />
-          <KpiCard label="CAPEX & OPEX" value={fmtEur(tc?.capexOpex_eurpyr)} unit="/jaar" />
-          <KpiCard label="Totale kosten" value={fmtEur(tc?.total_eurpyr)} unit="/jaar" />
+          <KpiCard label={t('chart.totalCosts.energy')} value={fmtEur(tc?.energy_eurpyr)} unit={t('results.unit.perYear')} />
+          <KpiCard label={t('common.gridConnectionCosts')} value={fmtEur(tc?.connection_eurpyr)} unit={t('results.unit.perYear')} />
+          <KpiCard label="CAPEX & OPEX" value={fmtEur(tc?.capexOpex_eurpyr)} unit={t('results.unit.perYear')} />
+          <KpiCard label={t('common.totalCosts')} value={fmtEur(tc?.total_eurpyr)} unit={t('results.unit.perYear')} />
         </div>
-        <ChartPanel build={() => totalCostsOption(gc?.costs?.total)} height={200} label={`totale kosten ${scope.id}`} />
+        <ChartPanel build={() => totalCostsOption(gc?.costs?.total)} height={200} label={`${t('common.totalCosts')} ${scope.id}`} />
+      </Panel>
+    {/if}
+  {:else if coop}
+    <!-- Pandtotaal (spec §8, index 0): de engine bouwt een TIJDELIJKE coop over de aansluitingen van dit pand,
+         leest de geaggregeerde payload en gooit hem weg. De piek is dus de COLLECTIEVE piek, niet de som. -->
+    <Panel title={t('results.chartTitle.kpiSummary')}>
+      <p class="mb-2 text-xs text-faint" data-testid="coop-members">
+        {tf('scope.coop.members', { n: coop.activeMemberCount ?? coop.memberCount ?? 0 })} · {t('scope.coop.peakNote')}
+      </p>
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={busy}>
+        <KpiCard label={t('common.production')} value={fmtMWh(coop.kpis?.produced_MWh)} unit="MWh" />
+        <KpiCard label={t('common.consumption')} value={fmtMWh(coop.kpis?.consumed_MWh)} unit="MWh" />
+        <KpiCard label={t('common.import')} value={fmtMWh(coop.kpis?.import_MWh)} unit="MWh" />
+        <KpiCard label={t('common.export')} value={fmtMWh(coop.kpis?.export_MWh)} unit="MWh" />
+        <KpiCard label={t('common.peakOfftake')} value={fmt1(coop.kpis?.peakDelivery_kW)} unit="kW" context={t('scope.kpi.collective')} />
+        <KpiCard label={t('common.peakFeedin')} value={fmt1(coop.kpis?.peakFeedin_kW)} unit="kW" context={t('scope.kpi.collective')} />
+        <KpiCard label={t('scope.kpi.selfConsumption')} value={fmtMWh(coop.kpis?.selfConsumed_MWh)} unit="MWh" context={t('scope.kpi.selfConsumptionContext')} />
+        <KpiCard label={t('scope.kpi.curtailed')} value={fmtMWh(coop.kpis?.curtailed_MWh)} unit="MWh" context={t('scope.kpi.curtailedContext')} />
+      </div>
+    </Panel>
+
+    <Panel title={t('results.chartTitle.profielen')}>
+      <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
+        <div>
+          <p class="mb-1 text-xs text-faint">{t('results.prof.summerWeekPC')}</p>
+          <ChartPanel build={() => weekOption(coop?.summerWeek)} height={150} label={`${t('common.summerWeek')} ${t('chart.name.building')} ${scope.id}`} />
+        </div>
+        <div>
+          <p class="mb-1 text-xs text-faint">{t('results.prof.winterWeekPC')}</p>
+          <ChartPanel build={() => weekOption(coop?.winterWeek)} height={150} label={`${t('common.winterWeek')} ${t('chart.name.building')} ${scope.id}`} />
+        </div>
+      </div>
+    </Panel>
+
+    {#if coop.netLoad}
+      <Panel title={t('results.chartTitle.netbelasting')}>
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-faint">{t('scope.ldc.building')}</p>
+          <SegmentedControl size="sm" ariaLabel={t('common.period')} controls="scope-netload-panel" idPrefix="scope-net-tab-"
+                            value={netMode} onselect={(v) => (netMode = v)}
+                            options={NET_MODES.map((m) => ({ value: m.id, label: m.label }))} />
+        </div>
+        <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0">
+          <ChartPanel build={() => netLoadOption(coop?.netLoad ?? null, netMode)} height={200} label={`${t('results.chartTitle.netbelasting')} ${t('chart.name.building')} ${scope.id} ${modeName(netMode)}`} />
+        </div>
+      </Panel>
+    {/if}
+
+    {#if coopHasFlows}
+      <Panel title={t('results.chartTitle.sankey')}>
+        <p class="mb-2 text-xs text-faint">{t('scope.sankey.building')}</p>
+        <ChartPanel build={() => sankeyOption(coop?.sankey)} height={220} label={`${t('results.chartTitle.sankey')} ${t('chart.name.building')} ${scope.id}`} />
       </Panel>
     {/if}
   {:else if node}
-    <Panel title="Kengetallen">
+    <Panel title={t('results.chartTitle.kpiSummary')}>
       <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={busy}>
-        <KpiCard label="Capaciteit" value={fmt1(node.capacity_kW)} unit="kW"
-                 context={node.originalCapacity_kW != null && node.originalCapacity_kW !== node.capacity_kW ? `oorspronkelijk ${fmt1(node.originalCapacity_kW)} kW` : undefined} />
-        <KpiCard label="Piek belasting" value={fmt1(node.peakLoad_kW)} unit="kW" />
-        <KpiCard label="Piek teruglevering" value={fmt1(node.peakFeedin_kW)} unit="kW" />
+        <KpiCard label={t('scope.node.capacity')} value={fmt1(node.capacity_kW)} unit="kW"
+                 context={node.originalCapacity_kW != null && node.originalCapacity_kW !== node.capacity_kW ? tf('scope.node.originalCapacity', { kW: fmt1(node.originalCapacity_kW) }) : undefined} />
+        <KpiCard label={t('scope.node.peakLoad')} value={fmt1(node.peakLoad_kW)} unit="kW" />
+        <KpiCard label={t('common.peakFeedin')} value={fmt1(node.peakFeedin_kW)} unit="kW" />
         {#if nodeRatio != null}
-          <KpiCard label="Belastingsgraad" value={`${Math.round(nodeRatio * 100)}%`} good={nodeRatio < 0.8}
-                   context="grootste piek / capaciteit" />
+          <KpiCard label={t('scope.node.loadFactor')} value={`${Math.round(nodeRatio * 100)}%`} good={nodeRatio < 0.8}
+                   context={t('scope.node.loadFactorContext')} />
         {/if}
-        <KpiCard label="Import" value={fmtMWh(node.import_MWh)} unit="MWh" />
-        <KpiCard label="Export" value={fmtMWh(node.export_MWh)} unit="MWh" />
+        <KpiCard label={t('common.import')} value={fmtMWh(node.import_MWh)} unit="MWh" />
+        <KpiCard label={t('common.export')} value={fmtMWh(node.export_MWh)} unit="MWh" />
         {#if (node.excessImport_MWh ?? 0) > 0 || (node.excessExport_MWh ?? 0) > 0}
-          <KpiCard label="Boven capaciteit (afname)" value={fmtMWh(node.excessImport_MWh)} unit="MWh" good={false} />
-          <KpiCard label="Boven capaciteit (teruglev.)" value={fmtMWh(node.excessExport_MWh)} unit="MWh" good={false} />
+          <KpiCard label={t('scope.node.excessImport')} value={fmtMWh(node.excessImport_MWh)} unit="MWh" good={false} />
+          <KpiCard label={t('scope.node.excessExport')} value={fmtMWh(node.excessExport_MWh)} unit="MWh" good={false} />
         {/if}
       </div>
       <p class="mt-3 text-xs text-faint">
-        {node.gridConnectionIds?.length ?? 0} aansluitingen direct op dit station{#if node.childNodeIds?.length} · voedt {node.childNodeIds.length} onderliggende stations{/if}.
+        {tf('scope.node.directCount', { n: node.gridConnectionIds?.length ?? 0 })}{#if node.childNodeIds?.length}{tf('scope.node.feedsCount', { n: node.childNodeIds.length })}{/if}.
       </p>
       {#if node.childNodeIds?.length}
         <div class="mt-1.5 flex flex-wrap gap-1">
           {#each node.childNodeIds as cid (cid)}
             <button type="button" onclick={() => onpick?.({ type: 'node', id: cid })}
-                    class="lux-btn lux-btn--sm lux-btn--ghost" title="Toon de resultaten van dit station">{cid}</button>
+                    class="lux-btn lux-btn--sm lux-btn--ghost" title={t('scope.showStationResults')}>{cid}</button>
           {/each}
         </div>
       {/if}
     </Panel>
 
     {#if node.netLoad}
-      <Panel title="Netbelasting">
+      <Panel title={t('results.chartTitle.netbelasting')}>
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <p class="text-xs text-faint">Duurkromme van dit station; rode lijn = fysieke capaciteit (±{fmt1(node.netLoad?.capacity_kW)} kW).</p>
-          <div class="flex gap-1" role="tablist" aria-label="Periode" use:rovingTabs>
-            {#each NET_MODES as m (m.id)}
-              <button role="tab" id={`scope-net-tab-${m.id}`} aria-selected={netMode === m.id} aria-controls="scope-netload-panel"
-                      class="lux-btn lux-btn--sm {netMode === m.id ? 'lux-btn--primary' : 'lux-btn--ghost'}"
-                      onclick={() => (netMode = m.id)}>{m.label}</button>
-            {/each}
-          </div>
+          <p class="text-xs text-faint">{tf('scope.ldc.node', { cap: fmt1(node.netLoad?.capacity_kW) })}</p>
+          <SegmentedControl size="sm" ariaLabel={t('common.period')} controls="scope-netload-panel" idPrefix="scope-net-tab-"
+                            value={netMode} onselect={(v) => (netMode = v)}
+                            options={NET_MODES.map((m) => ({ value: m.id, label: m.label }))} />
         </div>
-        <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0" class="focus-visible:outline-none">
-          <ChartPanel build={() => netLoadOption(nodeNetLoad, netMode)} height={200} label={`netbelasting ${scope.id} ${netMode}`} />
+        <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0">
+          <ChartPanel build={() => netLoadOption(nodeNetLoad, netMode)} height={200} label={`${t('results.chartTitle.netbelasting')} ${scope.id} ${modeName(netMode)}`} />
         </div>
       </Panel>
     {:else}
       <section class="lux-panel p-4">
-        <p class="text-sm text-muted">Nog geen belastingdata voor dit station (geen doorrekening geweest).</p>
+        <p class="text-sm text-muted">{t('scope.node.noLoadData')}</p>
       </section>
     {/if}
 
     {#if node.periods}
-      <Panel title="Periodes (import / export)">
+      <Panel title={t('scope.node.periodsTitle')}>
         <!-- De zes metering-splits van GridNode f_nodeMetering/f_calculateKPIs (nodeDetailMap r.209-222). -->
         <div class="lux-scroll overflow-auto rounded-md border border-border">
           <table class="w-full border-collapse text-sm">
             <thead>
               <tr>
-                <th class="border-b border-border bg-surface px-3 py-2 text-left font-semibold text-faint">Periode</th>
-                <th class="border-b border-border bg-surface px-3 py-2 text-right font-semibold text-faint">Import (MWh)</th>
-                <th class="border-b border-border bg-surface px-3 py-2 text-right font-semibold text-faint">Export (MWh)</th>
+                <th class="border-b border-border bg-surface px-3 py-2 text-left font-semibold text-faint">{t('common.period')}</th>
+                <th class="border-b border-border bg-surface px-3 py-2 text-right font-semibold text-faint">{t('results.gc.col.importMWh')}</th>
+                <th class="border-b border-border bg-surface px-3 py-2 text-right font-semibold text-faint">{t('results.gc.col.exportMWh')}</th>
                 {#if hasExcess}
-                  <th class="border-b border-border bg-surface px-3 py-2 text-right font-semibold text-faint">Boven cap. afname</th>
-                  <th class="border-b border-border bg-surface px-3 py-2 text-right font-semibold text-faint">Boven cap. teruglev.</th>
+                  <th class="border-b border-border bg-surface px-3 py-2 text-right font-semibold text-faint">{t('scope.node.colExcessImport')}</th>
+                  <th class="border-b border-border bg-surface px-3 py-2 text-right font-semibold text-faint">{t('scope.node.colExcessExport')}</th>
                 {/if}
               </tr>
             </thead>
             <tbody>
-              {#each PERIOD_NL as [key, label] (key)}
+              {#each PERIOD_ROWS as [key, labelKey] (key)}
                 {@const p = node.periods?.[key]}
                 <tr class="hover:bg-surface-2">
-                  <td class="border-b border-border px-3 py-1.5 text-left">{label}</td>
+                  <td class="border-b border-border px-3 py-1.5 text-left">{t(labelKey)}</td>
                   <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{fmt1(p?.import_MWh)}</td>
                   <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{fmt1(p?.export_MWh)}</td>
                   {#if hasExcess}

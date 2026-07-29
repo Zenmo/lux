@@ -1,51 +1,46 @@
 package energy.lux.model;
 
-import com.anylogic.engine.*;
-import com.anylogic.engine.analysis.*;
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 
-import org.apache.commons.lang3.tuple.Triple;
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
 
-import java.lang.Math;
-/**
- * DoubleCompare
- */
+/** DoubleCompare */
 public class DoubleCompare {
-	private final static int FLOATINGPOINTPRECISION = 10;
-	private final static double EPSILON = 1e-10;
-	
-	public static boolean equalsZero(double d) {
-		//d = round(d);
-		//return d == 0.0;		
-		
-		return Math.abs(d) < EPSILON;
-	}
-	
-	public static boolean lessThanZero(double d) {
-		//d = round(d);
-		//return d < 0.0;		
-		return d < -EPSILON;
-	}
-	
-	public static boolean greaterThanZero(double d) {
-		//d = round(d);
-		//return d > 0.0;
-		return d > EPSILON;
-	}
-	
-	public static boolean equals(double a, double b) {
-		
-		//a = round(a);
-		//b = round(b);
-		//return a == b;
-		return Math.abs(a - b) < EPSILON;
-		
-	}
-	
-	//private static double round(double d) {
-		//return Math.floor(d * Math.pow(10, FLOATINGPOINTPRECISION) + 0.5) / Math.pow(10, FLOATINGPOINTPRECISION);
-	//}
-	
+  private static final int FLOATINGPOINTPRECISION = 10;
+  private static final double EPSILON = 1e-10;
+
+  // private static double round(double d) {
+  // return Math.floor(d * Math.pow(10, FLOATINGPOINTPRECISION) + 0.5) / Math.pow(10,
+  // FLOATINGPOINTPRECISION);
+  // }
+
+  public static boolean equalsZero(double d) {
+    // d = round(d);
+    // return d == 0.0;
+
+    return Math.abs(d) < EPSILON;
+  }
+
+  public static boolean lessThanZero(double d) {
+    // d = round(d);
+    // return d < 0.0;
+    return d < -EPSILON;
+  }
+
+  public static boolean greaterThanZero(double d) {
+    // d = round(d);
+    // return d > 0.0;
+    return d > EPSILON;
+  }
+
+  public static boolean equals(double a, double b) {
+
+    // a = round(a);
+    // b = round(b);
+    // return a == b;
+    return Math.abs(a - b) < EPSILON;
+  }
 }

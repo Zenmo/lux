@@ -59,6 +59,10 @@
     transition: border-color var(--lux-transition);
   }
   .select:hover:not(:disabled) { border-color: var(--lux-accent-strong); }
-  .select:focus-visible { outline: 2px solid var(--lux-accent); outline-offset: 1px; }
+  /* No :focus-visible rule here on purpose (E4). This file used to write
+     `outline: 2px solid var(--lux-accent); outline-offset: 1px` — the wrong token (--lux-accent is the
+     TEXT accent, not --lux-focus) and the wrong offset. The one focus contract lives in lux-tokens.css:229
+     (2px --lux-focus, 2px offset, measured 4.19-9.27:1 against every background it can land on); every
+     component override was a way to drift off it, so the override is gone and the token rule applies. */
   .select:disabled { cursor: not-allowed; }
 </style>

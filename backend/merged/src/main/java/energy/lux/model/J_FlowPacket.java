@@ -1,35 +1,29 @@
 package energy.lux.model;
 
-import com.anylogic.engine.*;
-import com.anylogic.engine.analysis.*;
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
 import java.io.*;
 
-import org.apache.commons.lang3.tuple.Triple;
-
-/**
- * J_FlowPacket
- */	
+/** J_FlowPacket */
 public class J_FlowPacket implements Serializable {
 
-	public J_FlowsMap flowsMap;
-	public double energyUse_kW;
-	public J_ValueMap assetFlowsMap;
-	
-    /**
-     * Default constructor
-     */
-    public J_FlowPacket(J_FlowsMap flowsMap, double energyUse_kW, J_ValueMap assetFlowsMap) {
-    	this.flowsMap = flowsMap;
-    	this.energyUse_kW = energyUse_kW;
-    	this.assetFlowsMap= assetFlowsMap;
-    }
+  public J_FlowsMap flowsMap;
+  public double energyUse_kW;
+  public J_ValueMap assetFlowsMap;
 
-	@Override
-	public String toString() {
-		return super.toString();
-	}
+  /** Default constructor */
+  public J_FlowPacket(J_FlowsMap flowsMap, double energyUse_kW, J_ValueMap assetFlowsMap) {
+    this.flowsMap = flowsMap;
+    this.energyUse_kW = energyUse_kW;
+    this.assetFlowsMap = assetFlowsMap;
+  }
+
+  @Override
+  public String toString() {
+    return super.toString();
+  }
 }

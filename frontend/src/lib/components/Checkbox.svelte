@@ -4,6 +4,8 @@
   // var(--lux-*) tokens. Per DESIGN.md §0.3 (never meaning by colour alone) the state is ALSO shown as an
   // "aan"/"uit" text label — the knob position + word both encode it, so it reads in greyscale.
   // `value` is 0/1 via $bindable; `oninput(id, value)` fires on change (App debounces + POSTs like a slider).
+  import { t } from '../i18n/labels'
+
   let { def, value = $bindable(), oninput, disabled = false } = $props()
 
   const on = $derived(!!value && Number(value) !== 0)
@@ -17,7 +19,7 @@
 <div class="check" class:disabled>
   <label class="name" for={`cb-${def.id}`} title={def.label}>{def.label}</label>
   <span class="ctl">
-    <span class="state" class:on aria-hidden="true">{on ? 'aan' : 'uit'}</span>
+    <span class="state" class:on aria-hidden="true">{t(on ? 'common.on' : 'company.off')}</span>
     <label class="lux-toggle">
       <input
         id={`cb-${def.id}`}
@@ -37,7 +39,10 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--lux-space-3);
-    min-height: 24px; /* >=24px hit target (DESIGN.md §0.8) */
+    /* 30 px = the remake's native CheckBox height, measured in the remake clone's Levels XML
+       (`if-remake\_alp\Agents\tab*\Levels\Level.level.xml`: every <Control Type="CheckBox"> is Height=30).
+       Also clears the >=24px hit target (DESIGN.md §0.8). */
+    min-height: 30px;
   }
   .check.disabled { opacity: 0.5; }
 

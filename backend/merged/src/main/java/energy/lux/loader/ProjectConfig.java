@@ -26,6 +26,8 @@ import energy.lux.model.OL_SurveyType;
  * BUSINESSPARK does a 2-way company/remaining split (company iff non-woonfunctie AND area&gt;150) and never
  * fills the house collection; RESIDENTIAL does the 3-way split by {@code woonfunctie} with NO area threshold
  * (LUX_Demo_Woonwijk.alp f_setBuilding_data) and fills {@code c_houseBuilding_data}.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public record ProjectConfig(
         String projectName,

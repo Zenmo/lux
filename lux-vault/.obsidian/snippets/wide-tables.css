@@ -1,0 +1,51 @@
+/* wide-tables.css — let individual notes use the full width of an ultrawide screen.
+ *
+ * Why this exists: Obsidian's "Readable line length" caps every note at ~700 px, which is
+ * right for prose and wrong for a 7-column status table. Turning that setting off widens
+ * *everything*; this snippet instead widens only the notes that ask for it, via frontmatter:
+ *
+ *     ---
+ *     cssclasses:
+ *       - wide
+ *     ---
+ *
+ * Enable once per machine: Settings -> Appearance -> CSS snippets -> "wide-tables" on.
+ * Edits to this file are picked up live; no restart needed.
+ *
+ * v2 (25 Jul, after Auke reported scrollbars): v1 made each table its own scroll box
+ * (display: block + overflow-x: auto + a per-cell min-width). That combination boxed the
+ * table in at slightly less than its own size, in both directions. v2 creates no scroll
+ * containers at all: the width cap is lifted, the table fills the pane, and nothing clips.
+ */
+
+/* 1. The documented lever: Obsidian caps content width at --file-line-width. */
+.wide,
+.wide .markdown-source-view,
+.wide .markdown-preview-view {
+  --file-line-width: 100%;
+}
+
+/* 2. Belt and braces: some themes cap the sizer element directly instead. */
+.wide .markdown-preview-sizer,
+.wide .cm-sizer > *,
+.markdown-preview-view.wide .markdown-preview-sizer,
+.markdown-source-view.wide .cm-sizer > * {
+  max-width: 100% !important;
+}
+
+/* 3. Tables then spread across the pane instead of hugging their content. */
+.wide table {
+  width: 100%;
+}
+
+/* 4. Never turn a table into its own little scroll box — no clipping, no inner scrollbars.
+      This undoes both Obsidian's table wrapper and anything the theme adds on top. */
+.wide .table-wrapper,
+.wide .cm-table-widget,
+.wide .markdown-rendered > table,
+.wide .el-table {
+  display: revert;
+  max-height: none !important;
+  max-width: none !important;
+  overflow: visible !important;
+}

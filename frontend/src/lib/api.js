@@ -46,6 +46,82 @@ export function getScope(dataset, type, id) {
   return json(`${API_BASE}/scope?dataset=${encodeURIComponent(dataset)}&type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`)
 }
 
+/**
+ * On-demand aggregation over several GridConnections (CatalogServer.handleCoop): the headless equivalent of the
+ * remake's "index 0 = the building total", which builds a TEMPORARY EnergyCoop over every connection contained
+ * in the clicked building (REMAKE_SPEC - Zero_Interface shell.md §8). The engine adds the coop, reads its
+ * aggregated payload and removes it again — nothing is recomputed and the baseline does not move, so the peak
+ * that comes back is the real COLLECTIVE peak, not a sum of individual peaks. Needs at least 2 known ids.
+ */
+export function getCoop(dataset, ids) {
+  return json(`${API_BASE}/coop?dataset=${encodeURIComponent(dataset)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
+}
+
+/**
+ * G4-④ — the per-connection CONTROL CATALOGUE of the company screen (CatalogServer.handleCompany):
+ * all 43 controls of the remake's UI_company with, per control, either a live value or the reason it is not
+ * served yet. Built per grid connection, so it is re-read after every company mutation. 404 for an unknown id.
+ */
+export function getCompany(dataset, id) {
+  return json(`${API_BASE}/company?dataset=${encodeURIComponent(dataset)}&id=${encodeURIComponent(id)}`)
+}
+
+/**
+ * G4-④ — the GC-ADDRESSED mutation: apply company-control values to ONE connection, recompute the year once,
+ * and return the normal results payload PLUS `company` (the refreshed catalogue) and `appliedCompanyValues`
+ * (the ids that were actually applied). Values whose control is blocked-honest are ignored by the server, so
+ * this cannot reach unported physics. `values` is `{ controlId: number }`.
+ *
+ * @param {string} dataset
+ * @param {string} id
+ * @param {Record<string, number>} values
+ * @param {Record<string, unknown> | null} [tripConfig] G5-B5 — the trip configurator's own write
+ */
+export function postCompany(dataset, id, values, tripConfig = null) {
+  const body = { id, values }
+  // G5-B5: the trip configurator's write. `values` is Number-only by contract, so a 7x24 boolean grid could
+  // never have travelled through it; `tripConfig` is its own additive key next to it.
+  if (tripConfig) body.tripConfig = tripConfig
+  return json(`${API_BASE}/company?dataset=${encodeURIComponent(dataset)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+/**
+ * G4-⑤ — the hub configurator's control metadata + contract state (CatalogServer.handleCapacitySharing):
+ * the 8 live `gr_nfatoSettings` controls with the source's own ranges, the contracts this session created, and
+ * the per-connection capacity picture (own capacity vs. what the contract added).
+ */
+export function getCapacitySharing(dataset) {
+  return json(`${API_BASE}/capacity-sharing?dataset=${encodeURIComponent(dataset)}`)
+}
+
+/**
+ * The hub configurator's ONE mutating call — `{action:'create', …}` runs the ported wizard
+ * (`f_constructCapacitySharingArrays` → `f_checkCapacitySharingContract` → `f_setCapacitySharingContract`) and
+ * one rapid run; `{action:'clear'}` removes every contract. Unlike POST /coop this LEAVES STATE BEHIND: a
+ * contract is real capacity on both connections until it is cleared.
+ *
+ * The engine's refusals travel back as JSON with their verbatim message, so a 400/422 is not an exception here:
+ * it resolves to `{ok:false, status, kind, error}` and the caller shows the engine's own sentence.
+ */
+export async function postCapacitySharing(dataset, body) {
+  const r = await fetch(`${API_BASE}/capacity-sharing?dataset=${encodeURIComponent(dataset)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const payload = await r.json().catch(() => ({}))
+  if (!r.ok) return { ok: false, status: r.status, kind: payload.kind ?? 'unknown', error: payload.error ?? `${r.status} ${r.statusText}` }
+  return { ok: true, ...payload }
+}
+
 /** Probe whether the engine server is up (used to decide live vs. static-fallback mode). */
 export async function isLive() {
   try {

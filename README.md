@@ -11,6 +11,7 @@ Project structure
 ---
 
 - [frontend](./frontend): Vite + Svelte based SPA
+- [lux-vault](./lux-vault): Documentation vault (plain markdown, best viewed in [Obsidian](https://obsidian.md)). Home for plans, logs and AI-produced docs — see [About this vault](./lux-vault/About%20this%20vault.md) for what it is and why. Can be relocated or removed if the team prefers; nothing in the codebase depends on it.
 - [backend](./backend): Gradle project
     - [anylogicstub](./backend/anylogicstub): Cleanroom implementation of some AnyLogic functionality. This is a holdover of LUX v1.
     - [shared](./backend/shared): Kotlin dataclasses to share between the Java backend and JavaScript frontend.
@@ -22,6 +23,28 @@ Project structure
 
 Run locally
 ---
+
+### One command (Windows)
+
+Double-click [`start-lux.bat`](./start-lux.bat) in the repository root, or run it from a terminal:
+
+```bat
+start-lux.bat
+```
+
+It checks the prerequisites below, compiles the backend — always, and it stops on a compile error
+instead of running an older build — starts backend and frontend each in its own window, waits until
+both really answer, and only then opens <http://localhost:5175/>. Press Ctrl-C in the start window to
+stop both again. Expect roughly a minute before the browser opens; most of that is the engine loading
+the demo data set, and the first run also installs the frontend packages.
+
+Options: `-NoBrowser`; `-BackendPort 8090` / `-FrontendPort 5190` (or the `LUX_BACKEND_PORT` and
+`LUX_FRONTEND_PORT` environment variables) if those ports are taken; `-Stop` to stop servers left
+running from an earlier start; `-TimeoutSeconds 600` on a slow first run. On Linux and macOS, use the
+manual steps below.
+
+The manual instructions that follow are the same thing by hand, and stay the reference for anyone who
+wants the two halves separately.
 
 ### Prerequisites
 
@@ -77,4 +100,5 @@ Navigate to [http://localhost:5175/](http://localhost:5175/)
 Run containerized
 ---
 
-(todo)
+There is no container setup yet: `start-lux.bat` above is the supported way to run everything at
+once, and a Docker/compose image is the remaining follow-up on issue #6.

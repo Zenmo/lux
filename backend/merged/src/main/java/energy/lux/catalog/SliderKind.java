@@ -5,6 +5,8 @@ package energy.lux.catalog;
  * control to render and the engine which effect family applies. STAGE 1 only wires {@code SLIDER_GC_CAPACITY}
  * (grootschalig zon / wind / netbatterij — the simple "set capacity on a dedicated slider-GC" sliders);
  * the other kinds are declared so the catalog/JSON contract is stable as later stages fill them in.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public enum SliderKind {
     /** Sets the capacity of a synthetic slider grid-connection (PV ha / wind MW / battery kWh) and toggles it active at &gt;0. */

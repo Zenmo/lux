@@ -3,6 +3,9 @@ package energy.lux.server;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import energy.lux.catalog.CompanyCatalog;
+import energy.lux.catalog.CapacitySharingCatalog;
+import energy.lux.catalog.CapacitySharingEffects;
 import energy.lux.catalog.SliderCatalog;
 import energy.lux.loader.BusinessparkScenario;
 import energy.lux.loader.HeadlessLoader;
@@ -10,8 +13,13 @@ import energy.lux.loader.LoaderRandom;
 import energy.lux.loader.ProjectConfig;
 import energy.lux.model.EnergyCoop;
 import energy.lux.model.EnergyModel;
+import energy.lux.loader.NeighbourhoodRegions;
+import energy.lux.model.GIS_Building;
 import energy.lux.model.GridConnection;
 import energy.lux.model.GridNode;
+import energy.lux.model.OL_Days;
+import energy.lux.model.OL_VehicleType;
+import energy.lux.scenario.TripConfiguration;
 import energy.lux.results.RapidRunSerializer;
 import energy.lux.util.RepoRoot;
 
@@ -23,8 +31,10 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 
@@ -41,6 +51,8 @@ import java.util.concurrent.Executors;
  *   <li>{@code GET  /scope?dataset=...&type=gc|node&id=...} — on-demand per-scope detail (L4.4): one
  *       GridConnection's or GridNode's KPI scalars + week slices + load-duration curves, for the
  *       map-click detail charts (no recompute; the bulk payload stays small)</li>
+ *   <li>{@code GET/POST /capacity-sharing?dataset=...} — the hub configurator's control metadata + contract
+ *       state (GET) and its one mutating action, create/clear a capacity-sharing contract (POST)</li>
  *   <li>{@code GET  /datasets} — the available dataset ids</li>
  * </ul>
  *
@@ -49,6 +61,8 @@ import java.util.concurrent.Executors;
  * effect mutates model state, and one batched rapid-run recomputes the year. CORS is wide-open (localhost dev
  * tool). Datasets load lazily on first request and are cached; access is serialized per dataset so a recompute
  * never races a read.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class CatalogServer {
 
@@ -73,6 +87,10 @@ public final class CatalogServer {
         final String label;               // display name, e.g. "Bedrijventerrein"
         String scenario = "Huidige situatie";
         final LinkedHashMap<String, Double> appliedValues = new LinkedHashMap<>();
+        /** G4-4: per-connection loaded-value snapshots that anchor the company sliders' ranges (see /company). */
+        final LinkedHashMap<String, CompanyCatalog.Baseline> companyBaselines = new LinkedHashMap<>();
+        /** Capacity-sharing contracts created through /capacity-sharing, newest last (the engine keeps no list). */
+        final List<Map<String, Object>> capacitySharingContracts = new ArrayList<>();
 
         ModelSession(EnergyModel em, SliderCatalog catalog, String dataset, boolean residential, String label) {
             this.em = em;
@@ -100,11 +118,14 @@ public final class CatalogServer {
         server.createContext("/scope", this::handleScope);
         server.createContext("/coop", this::handleCoop);
         server.createContext("/geo", this::handleGeo);
+        server.createContext("/company", this::handleCompany);
+        server.createContext("/capacity-sharing", this::handleCapacitySharing);
         server.createContext("/datasets", this::handleDatasets);
         server.setExecutor(Executors.newFixedThreadPool(4));
         server.start();
         System.out.println("[CatalogServer] listening on http://localhost:" + port
-                + "  (endpoints: /datasets /catalog /values /results /scope /coop /geo ; ?dataset=businesspark|woonwijk)");
+                + "  (endpoints: /datasets /catalog /values /results /scope /coop /geo /company /capacity-sharing"
+                + " ; ?dataset=businesspark|woonwijk)");
     }
 
     // ------------------------------------------------------------------ handlers
@@ -219,24 +240,326 @@ public final class CatalogServer {
     }
 
     /**
+     * G4-4 — {@code GET /company?dataset=...&id=...} and {@code POST /company?dataset=...} with body
+     * {@code {id, values:{controlId: number}}}: the per-connection control CATALOGUE of the remake's
+     * {@code UI_company} screen, and the GC-ADDRESSED mutation that goes with it.
+     *
+     * <p>This is the first endpoint in the server that addresses ONE grid connection for a WRITE. Everything
+     * before it either reads per scope ({@code /scope}, {@code /coop}) or writes per collection
+     * ({@code /values}). That asymmetry is exactly what the company screen needs and what issue #14's
+     * "sliders specifically for a single (company) GC" asks for.
+     *
+     * <p>Shape and discipline are deliberately the same as {@code /values}: the POST applies a whole batch,
+     * runs ONE {@code f_runRapidSimulation}, and answers with the normal {@code toUiJson} payload so every
+     * open panel updates from one response — plus a {@code company} block (the re-read catalogue, values and
+     * ranges refreshed) and {@code appliedCompanyValues} (the ids that were actually applied, so an ignored id
+     * is visible instead of silently swallowed). A company edit flips the session scenario to {@code Custom},
+     * for the same reason a slider edit does: the model no longer matches a named preset.
+     *
+     * <p>Unknown id answers 404; a body id that is not a connection of this dataset answers 404 as well. Ids in
+     * the body come from the user's own screen, never from observed content.
+     *
+     * <p><b>PROVISIONAL</b> under Erik's API design (issue #2), like {@code /geo} — additive, nothing existing
+     * moves, and it moves to the middle layer when the design lands (Track K standing constraint).
+     */
+    @SuppressWarnings("unchecked")
+    private void handleCompany(HttpExchange ex) throws IOException {
+        if (preflight(ex)) return;
+        try {
+            boolean post = "POST".equalsIgnoreCase(ex.getRequestMethod());
+            Map<String, Object> body = post ? readJsonBody(ex) : Map.of();
+            String id = post ? String.valueOf(body.getOrDefault("id", ""))
+                    : queryParams(ex.getRequestURI()).getOrDefault("id", "");
+            if (id == null || id.isBlank()) {
+                sendJson(ex, 400, "{\"error\":\"missing id parameter\"}");
+                return;
+            }
+            ModelSession s = session(datasetParam(ex));
+            synchronized (s) {
+                GridConnection gc = findConnection(s.em, id);
+                if (gc == null) {
+                    sendJson(ex, 404, "{\"error\":" + mapper.writeValueAsString("unknown gridConnection: " + id) + "}");
+                    return;
+                }
+                // The baseline is the slider ranges' anchor; taken on first sight of a connection, i.e. before any
+                // company mutation can have happened. Dropped with the model on a BP scenario reload.
+                CompanyCatalog.Baseline baseline =
+                        s.companyBaselines.computeIfAbsent(id, k -> CompanyCatalog.snapshot(gc));
+
+                if (!post) {
+                    sendJson(ex, 200, mapper.writeValueAsString(CompanyCatalog.toMap(s.em, gc, baseline, s.scenario)));
+                    return;
+                }
+
+                // G5-B5 — the trip configurator's own write, additive next to `values` (which is Number-only, so a
+                // 7x24 grid could never have travelled through it). PROVISIONAL under Erik's #2, like the rest of
+                // this endpoint. Shape: {tripConfig: {vehicleType, matrix[7][24], weeklyTravelDistance_km,
+                // dailyDistinction?, activeDays?[]}} to set one, or {tripConfig: {reset: true}} to put every
+                // vehicle of this connection back on its original trip tracker.
+                Map<String, Object> tripResult = null;
+                if (body.get("tripConfig") instanceof Map<?, ?> tc && !tc.isEmpty()) {
+                    tripResult = applyTripConfig(s, gc, tc);
+                }
+
+                List<String> applied = List.of();
+                Object valuesObj = body.get("values");
+                if (valuesObj instanceof Map<?, ?> raw && !raw.isEmpty()) {
+                    Map<String, Double> values = new LinkedHashMap<>();
+                    for (Map.Entry<?, ?> e : raw.entrySet()) {
+                        if (e.getValue() instanceof Number n) values.put(String.valueOf(e.getKey()), n.doubleValue());
+                    }
+                    applied = CompanyCatalog.applyValues(s.em, gc, values);
+                    if (!applied.isEmpty()) s.scenario = "Custom";
+                }
+                s.em.f_runRapidSimulation(); // ONE batched recompute, exactly like /values
+                Map<String, Object> payload = resultsPayload(s);
+                payload.put("company", CompanyCatalog.toMap(s.em, gc, baseline, s.scenario));
+                payload.put("appliedCompanyValues", applied);
+                if (tripResult != null) payload.put("appliedTripConfig", tripResult); // G5-B5
+                sendJson(ex, 200, serializer.toJson(payload));
+            }
+        } catch (IllegalArgumentException e) {
+            sendJson(ex, 400, "{\"error\":" + mapper.writeValueAsString(e.getMessage()) + "}");
+        } catch (Exception e) {
+            sendError(ex, e);
+        }
+    }
+
+    /**
+     * G5-B5 — one trip-configurator write. Either {@code reset: true} (put every vehicle of this connection back
+     * on the trip tracker it had before any custom configuration) or a full grid for one vehicle class. A grid
+     * that is not 7&times;24, or a weekly distance that is not above zero, is refused by
+     * {@link TripConfiguration#confirm} with the source's own message — the caller sees the refusal instead of a
+     * silently ignored request. Marks the scenario Custom for the same reason every other company write does.
+     */
+    private static Map<String, Object> applyTripConfig(ModelSession s, GridConnection gc, Map<?, ?> tc) {
+        LinkedHashMap<String, Object> out = new LinkedHashMap<>();
+        if (Boolean.TRUE.equals(tc.get("reset"))) {
+            int n = TripConfiguration.resetToOriginal(s.em, gc);
+            out.put("action", "reset");
+            out.put("vehiclesChanged", n);
+            if (n > 0) s.scenario = "Custom";
+            return out;
+        }
+        OL_VehicleType type = OL_VehicleType.valueOf(String.valueOf(tc.get("vehicleType")).toUpperCase());
+        boolean[][] matrix = new boolean[TripConfiguration.DAYS][TripConfiguration.HOURS];
+        if (!(tc.get("matrix") instanceof List<?> rows) || rows.size() != TripConfiguration.DAYS) {
+            throw new IllegalArgumentException("tripConfig.matrix must be a 7 x 24 array of booleans");
+        }
+        for (int d = 0; d < TripConfiguration.DAYS; d++) {
+            if (!(rows.get(d) instanceof List<?> cols) || cols.size() != TripConfiguration.HOURS) {
+                throw new IllegalArgumentException("tripConfig.matrix row " + d + " must have 24 entries");
+            }
+            for (int h = 0; h < TripConfiguration.HOURS; h++) {
+                Object cell = cols.get(h);
+                matrix[d][h] = Boolean.TRUE.equals(cell) || (cell instanceof Number n && n.intValue() != 0);
+            }
+        }
+        double km = num(tc.get("weeklyTravelDistance_km"), 0);
+        boolean dailyDistinction = Boolean.TRUE.equals(tc.get("dailyDistinction"));
+        Set<OL_Days> activeDays = new LinkedHashSet<>();
+        if (tc.get("activeDays") instanceof List<?> days) {
+            for (Object d : days) {
+                if (d != null) activeDays.add(OL_Days.valueOf(String.valueOf(d).toUpperCase()));
+            }
+        }
+        if (activeDays.isEmpty()) activeDays.addAll(List.of(OL_Days.values()));
+
+        int n = TripConfiguration.confirm(s.em, gc, type, matrix, km, dailyDistinction, activeDays);
+        s.scenario = "Custom";
+        out.put("action", "confirm");
+        out.put("vehicleType", type.toString());
+        out.put("vehiclesChanged", n);
+        out.put("weeklyTravelDistance_km", km);
+        return out;
+    }
+
+    /** The dataset's connection with this id, or {@code null}. */
+    private static GridConnection findConnection(EnergyModel em, String id) {
+        for (GridConnection gc : em.c_gridConnections) {
+            if (gc.p_gridConnectionID.equals(id)) return gc;
+        }
+        return null;
+    }
+
+    /**
+     * {@code GET  /capacity-sharing?dataset=...} — the 8 live {@code gr_nfatoSettings} controls as data
+     * ({@link CapacitySharingCatalog#controls()}) plus the contracts this session created and the engine's own
+     * "any contract at all?" flag.
+     * <br>{@code POST /capacity-sharing?dataset=...} — the hub configurator's ONE mutating action, the headless
+     * equivalent of {@code button_confirmCapacitySharingContract} / {@code gr_removeCapacitySharingContracts}:
+     *
+     * <ul>
+     *   <li>{@code {action:"create", receivingId, sendingId, deliveryOrFeedin, weekStart_h, weekEnd_h,
+     *       weekCapacity_kW, weekendDistinction, weekendStart_h, weekendEnd_h, weekendCapacity_kW}} — runs the
+     *       ported wizard verbatim ({@link CapacitySharingEffects#constructCapacitySharingArrays} →
+     *       {@code checkCapacitySharingContract} → {@code setCapacitySharingContract}), then ONE
+     *       {@code f_runRapidSimulation}, then returns the fresh payload.</li>
+     *   <li>{@code {action:"clear"}} — {@link CapacitySharingEffects#removeAllCapacitySharingContracts} + one
+     *       recompute.</li>
+     * </ul>
+     *
+     * <p><b>The validation minefield, made answerable instead of fatal.</b> The source's own idiom is mixed:
+     * {@code f_checkCapacitySharingContract} THROWS {@code IllegalStateException} when the two GCs are null or
+     * identical, but shows an error screen when the capacity does not fit. Both are preserved — the throw is
+     * caught here and returned as {@code 400 {"error": <verbatim message>, "kind":"guard"}}, the check failure as
+     * {@code 422 {"error": <verbatim message>, "kind":"capacity"}}. Nothing is reworded: the frontend shows the
+     * engine's own sentence. Callers that never pick two buildings therefore get a friendly refusal, not a 500.
+     *
+     * <p><b>This mutation is not undone.</b> Unlike {@code /coop} (add-read-remove), a contract is real state on
+     * both connections and it stays until {@code action:"clear"}. That is the source's behaviour too, including
+     * the remake's flagged regression that a global reset no longer clears contracts (spec §Behavioral changes 1).
+     *
+     * <p><b>PROVISIONAL</b>, like {@code /geo}: the shape moves under Erik's API design (issue #2) and to the
+     * middle layer when Track K lands. Additive — no existing endpoint changed.
+     */
+    @SuppressWarnings("unchecked")
+    private void handleCapacitySharing(HttpExchange ex) throws IOException {
+        if (preflight(ex)) return;
+        try {
+            ModelSession s = session(datasetParam(ex));
+            if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                synchronized (s) {
+                    sendJson(ex, 200, mapper.writeValueAsString(capacitySharingState(s)));
+                }
+                return;
+            }
+            Map<String, Object> body = readJsonBody(ex);
+            String action = body.get("action") instanceof String a ? a : "create";
+            synchronized (s) {
+                if ("clear".equals(action)) {
+                    CapacitySharingEffects.removeAllCapacitySharingContracts(s.em);
+                    s.capacitySharingContracts.clear();
+                    // Both ActionCodes end in f_setScenarioToCustom; the server marks the same thing the manual
+                    // slider path marks (handleValues step 2) — the model no longer matches the named scenario.
+                    s.scenario = "Custom";
+                    s.em.f_runRapidSimulation();
+                    Map<String, Object> out = new LinkedHashMap<>(capacitySharingState(s));
+                    out.put("results", resultsPayload(s));
+                    sendJson(ex, 200, serializer.toJson(out));
+                    return;
+                }
+                if (!"create".equals(action)) {
+                    sendJson(ex, 400, "{\"error\":\"unknown action: " + action + " (use create|clear)\"}");
+                    return;
+                }
+
+                GridConnection receiving = CapacitySharingCatalog.requireGc(s.em, str(body.get("receivingId")));
+                GridConnection sending = CapacitySharingCatalog.requireGc(s.em, str(body.get("sendingId")));
+                int mode = (int) num(body.get("deliveryOrFeedin"), CapacitySharingEffects.BOTH);
+                boolean weekendDistinction = Boolean.TRUE.equals(body.get("weekendDistinction"));
+                // The source truncates the raw slider values with (int); the same cast happens here.
+                int weekStart = (int) num(body.get("weekStart_h"), 8);
+                int weekEnd = (int) num(body.get("weekEnd_h"), 20);
+                int weekCap = (int) num(body.get("weekCapacity_kW"), 100);
+                int weekendStart = (int) num(body.get("weekendStart_h"), 8);
+                int weekendEnd = (int) num(body.get("weekendEnd_h"), 20);
+                int weekendCap = (int) num(body.get("weekendCapacity_kW"), 100);
+
+                double[][] arrays = CapacitySharingEffects.constructCapacitySharingArrays(
+                        weekStart, weekEnd, weekCap, weekendDistinction, weekendStart, weekendEnd, weekendCap);
+                CapacitySharingEffects.CheckResult check = CapacitySharingEffects.checkCapacitySharingContract(
+                        receiving, sending, mode, arrays[0], arrays[1]);
+                if (!check.ok()) {
+                    sendJson(ex, 422, "{\"kind\":\"capacity\",\"error\":"
+                            + mapper.writeValueAsString(check.message()) + "}");
+                    return;
+                }
+                CapacitySharingEffects.setCapacitySharingContract(s.em, receiving, sending, mode, arrays[0], arrays[1]);
+
+                LinkedHashMap<String, Object> contract = new LinkedHashMap<>();
+                contract.put("receivingId", receiving.p_gridConnectionID);
+                contract.put("sendingId", sending.p_gridConnectionID);
+                contract.put("deliveryOrFeedin", mode);
+                contract.put("mode", CapacitySharingEffects.DELIVERY_OR_FEEDIN_OPTIONS.get(mode));
+                contract.put("weekendDistinction", weekendDistinction);
+                contract.put("weekCapacities_kW", arrays[0]);
+                contract.put("weekendCapacities_kW", arrays[1]);
+                s.capacitySharingContracts.add(contract);
+                s.scenario = "Custom"; // f_setScenarioToCustom, same convention as the manual slider path
+
+                s.em.f_runRapidSimulation();
+
+                Map<String, Object> out = new LinkedHashMap<>(capacitySharingState(s));
+                out.put("contract", contract);
+                out.put("results", resultsPayload(s));
+                sendJson(ex, 200, serializer.toJson(out));
+            }
+        } catch (IllegalStateException e) {
+            // The source's OWN guard (r.76-78): null or identical GCs. Verbatim message, friendly status.
+            sendJson(ex, 400, "{\"kind\":\"guard\",\"error\":" + mapper.writeValueAsString(e.getMessage()) + "}");
+        } catch (IllegalArgumentException e) {
+            sendJson(ex, 400, "{\"kind\":\"input\",\"error\":" + mapper.writeValueAsString(e.getMessage()) + "}");
+        } catch (Exception e) {
+            sendError(ex, e);
+        }
+    }
+
+    /** Control metadata + the contracts this session created + the engine's own has-any-contract flag. */
+    private Map<String, Object> capacitySharingState(ModelSession s) {
+        LinkedHashMap<String, Object> out = new LinkedHashMap<>();
+        out.put("controls", CapacitySharingCatalog.controls());
+        out.put("receivingPrompt", CapacitySharingEffects.RECEIVING_GC_PROMPT);
+        out.put("contracts", new ArrayList<>(s.capacitySharingContracts));
+        // Engine-derived, not session-derived — deliberately better than the remake, which shows/hides the
+        // "Verwijder alles" chip from a session flag and so hides it after a reload even when contracts exist.
+        out.put("hasContracts", CapacitySharingEffects.hasAnyCapacitySharingContract(s.em));
+        List<Object> parties = new ArrayList<>();
+        for (Map<String, Object> c : s.capacitySharingContracts) {
+            LinkedHashMap<String, Object> pair = new LinkedHashMap<>();
+            pair.put("receiving", CapacitySharingCatalog.capacityPicture(
+                    CapacitySharingCatalog.requireGc(s.em, String.valueOf(c.get("receivingId")))));
+            pair.put("sending", CapacitySharingCatalog.capacityPicture(
+                    CapacitySharingCatalog.requireGc(s.em, String.valueOf(c.get("sendingId")))));
+            parties.add(pair);
+        }
+        out.put("flows", parties);
+        return out;
+    }
+
+    private static String str(Object o) {
+        return o == null ? null : String.valueOf(o);
+    }
+
+    private static double num(Object o, double fallback) {
+        return o instanceof Number n ? n.doubleValue() : fallback;
+    }
+
+    /**
      * {@code GET /geo?dataset=...} — the geographic topology for the map layer: grid nodes (with lat/lon +
-     * electric parent) and active grid connections (with lat/lon + parent node). The frontend derives the grid
+     * electric parent), active grid connections (with lat/lon + parent node), and — since G3-U5 — the
+     * ENGINE-PROVIDED building outlines with the grid-connection ids they contain. The frontend derives the grid
      * LINES from each node/connection to its parent. Static per dataset (topology does not change with sliders),
      * so no recompute. Elements without coordinates (0,0) are skipped.
+     *
+     * <p><b>v2 (G3-U5), issue #14's hard rule — the map uses ONLY engine-provided GIS.</b> The {@code buildings}
+     * array is built from {@code em.pop_GIS_Buildings}: each entry carries the polygon the loader read from the
+     * project database, parsed with the loader's own verbatim {@code f_createGISObjectTokens}, plus
+     * {@code gridConnectionIds} from {@code c_containedGridConnections} — which is exactly the multi-GC picker's
+     * data path (one click on a pand can select several connections). No static file, no re-derived geometry.
+     *
+     * <p><b>PROVISIONAL.</b> This endpoint's SHAPE will be reshaped under Erik's API design (issue #2); it is
+     * additive here (the pre-existing {@code gridNodes} and {@code connections} keys are untouched) so nothing
+     * that already consumes it breaks. Like every G3 addition, it moves to the middle layer when the design lands.
      */
     private void handleGeo(HttpExchange ex) throws IOException {
         if (preflight(ex)) return;
         try {
-            ModelSession s = session(datasetParam(ex));
+            String dataset = datasetParam(ex);
+            ModelSession s = session(dataset);
             synchronized (s) {
-                sendJson(ex, 200, mapper.writeValueAsString(geoPayload(s.em)));
+                sendJson(ex, 200, mapper.writeValueAsString(geoPayload(s.em, dataset)));
             }
         } catch (Exception e) {
             sendError(ex, e);
         }
     }
 
-    private Map<String, Object> geoPayload(EnergyModel em) {
+    private Map<String, Object> geoPayload(EnergyModel em, String dataset) {
+        // G5-B1: which region/neighbourhood each connection sits in, so the SELECTED_NEIGHBORHOOD filter has a
+        // real membership test instead of a guess. Built once, read below per connection.
+        Map<String, String> regionOfGc = new LinkedHashMap<>();
+        List<Object> regions = regionObjects(em, dataset, regionOfGc);
         List<Object> nodes = new ArrayList<>();
         for (GridNode n : em.pop_gridNodes) {
             if (n.p_latitude == 0 && n.p_longitude == 0) continue;
@@ -257,12 +580,130 @@ public final class CatalogServer {
             m.put("lat", gc.p_latitude);
             m.put("lon", gc.p_longitude);
             m.put("parentId", gc.p_parentNodeElectricID);
+            m.put("regionId", regionOfGc.get(gc.p_gridConnectionID)); // G5-B1, appended; null = in no region
             conns.add(m);
         }
         LinkedHashMap<String, Object> root = new LinkedHashMap<>();
         root.put("gridNodes", nodes);
         root.put("connections", conns);
+        root.put("buildings", buildingPolygons(em)); // G3-U5, appended: engine-provided outlines + GC ids
+        root.put("regions", regions);                // G5-B1, appended: REGION/NEIGHBOURHOOD GIS objects
         return root;
+    }
+
+    /**
+     * G5-B1 — the neighbourhood/region polygons the "geselecteerde buurt" filter tests membership against,
+     * with the grid connections each one contains.
+     *
+     * <p><b>Where the data comes from, and why not from the model.</b> The AnyLogic {@code f_createGISRegions}
+     * builds one REGION/NEIGHBOURHOOD {@code GIS_Object} per {@code NEIGHBOURHOODS} row; the headless loader
+     * keeps only that function's energy-total half and strips the GIS-object half as client-side, so
+     * {@code em.pop_GIS_Objects} is empty here (measured: 0 objects on both datasets). The rows themselves carry
+     * a name, a centroid and a WKT polygon, so this endpoint reads them read-only via
+     * {@link NeighbourhoodRegions} — the client-side half, done in the API layer, with the loader's own verbatim
+     * WKT parser and without touching a single loader file.
+     *
+     * <p><b>Membership.</b> AnyLogic fills {@code c_containedGridConnections} with its GIS runtime's containment
+     * test; there is no such runtime headless, so containment is an even-odd ray cast over the same ring
+     * ({@link NeighbourhoodRegions#contains}). Stated, not hidden: {@code membership: "point-in-polygon"} rides
+     * along on every region so the frontend can say so on screen.
+     *
+     * <p><b>Declared fallback.</b> A project whose database has no {@code NEIGHBOURHOODS} table, or whose rows
+     * carry no usable polygon, yields an empty array — and the filter then stays visibly blocked with its true
+     * reason instead of being fed an invented boundary. Nothing here invents geometry.
+     *
+     * <p>Fills {@code regionOfGc} as a side effect (gcId &rarr; region id) so {@code /geo.connections[]} can
+     * carry the membership straight on the connection.
+     */
+    private static List<Object> regionObjects(EnergyModel em, String dataset, Map<String, String> regionOfGc) {
+        List<Object> out = new ArrayList<>();
+        List<NeighbourhoodRegions.Region> rows;
+        try {
+            rows = NeighbourhoodRegions.read(resolve(dataset).db());
+        } catch (RuntimeException e) {
+            return out; // unknown dataset / unreadable db: no regions, filter stays blocked-honest
+        }
+        for (NeighbourhoodRegions.Region r : rows) {
+            // The NEIGHBOURHOODS table also carries the project's ANTI_LAYER mask (the "Anti-laag" cut-out row,
+            // present in both demo datasets). It is a drawing mask, not a neighbourhood, and offering it as a
+            // selectable area would be wrong — so only real area types are emitted.
+            if ("ANTI_LAYER".equals(r.type())) continue;
+            String id = r.code() != null && !r.code().isBlank() ? r.code() : r.name();
+            if (id == null || id.isBlank()) continue;
+            LinkedHashMap<String, Object> m = new LinkedHashMap<>();
+            m.put("id", id);
+            m.put("name", r.name());
+            m.put("type", r.type());
+            m.put("lat", r.lat());
+            m.put("lon", r.lon());
+            List<Object> ring = null;
+            if (r.points() != null) {
+                ring = new ArrayList<>(r.points().length / 2);
+                for (int i = 0; i + 1 < r.points().length; i += 2) {
+                    ring.add(new double[] {r.points()[i], r.points()[i + 1]});
+                }
+            }
+            m.put("polygon", ring);
+            m.put("membership", "point-in-polygon");
+            List<String> gcIds = new ArrayList<>();
+            if (r.points() != null) {
+                for (GridConnection gc : em.c_gridConnections) {
+                    if (gc.p_latitude == 0 && gc.p_longitude == 0) continue;
+                    if (regionOfGc.containsKey(gc.p_gridConnectionID)) continue; // first region wins, stable order
+                    if (NeighbourhoodRegions.contains(r.points(), gc.p_latitude, gc.p_longitude)) {
+                        gcIds.add(gc.p_gridConnectionID);
+                        regionOfGc.put(gc.p_gridConnectionID, id);
+                    }
+                }
+            }
+            m.put("gridConnectionIds", gcIds);
+            m.put("connectionCount", gcIds.size());
+            out.add(m);
+        }
+        return out;
+    }
+
+    /**
+     * G3-U5 — the engine's own building outlines. Every {@link GIS_Building} carries the WKT the loader read
+     * from the project database ({@code p_GISRegion_coords}); it is parsed here with the loader's OWN verbatim
+     * {@code f_createGISObjectTokens}, so there is exactly one parser and one coordinate convention in the
+     * codebase. That parser returns AnyLogic's flat lat-first array {@code [lat1, lon1, lat2, lon2, …]} — the
+     * literal value {@code gisRegion.getPoints()} returns; the only thing done here is regrouping it into
+     * {@code [[lat, lon], …]} pairs, which is presentation packaging, not a transform.
+     *
+     * <p>Buildings without a polygon are emitted with {@code polygon: null} rather than dropped: they still
+     * carry their id, centroid and grid-connection ids, and silently losing a clickable object would be worse
+     * than an honest null. A malformed WKT is reported the same way instead of taking the whole endpoint down.
+     */
+    private static List<Object> buildingPolygons(EnergyModel em) {
+        List<Object> out = new ArrayList<>();
+        for (GIS_Building b : em.pop_GIS_Buildings) {
+            LinkedHashMap<String, Object> m = new LinkedHashMap<>();
+            m.put("id", b.p_id);
+            m.put("annotation", b.p_annotation);
+            m.put("type", b.p_GISObjectType != null ? b.p_GISObjectType.toString() : null);
+            m.put("lat", b.p_latitude);
+            m.put("lon", b.p_longitude);
+            m.put("roofSurfaceArea_m2", b.p_roofSurfaceArea_m2);
+            List<Object> ring = null;
+            if (b.p_GISRegion_coords != null && !b.p_GISRegion_coords.isBlank()) {
+                try {
+                    double[] pts = HeadlessLoader.f_createGISObjectTokens(b.p_GISRegion_coords, b.p_GISObjectType);
+                    ring = new ArrayList<>(pts.length / 2);
+                    for (int i = 0; i + 1 < pts.length; i += 2) {
+                        ring.add(new double[] {pts[i], pts[i + 1]});
+                    }
+                } catch (RuntimeException e) {
+                    ring = null; // malformed WKT: honest null for this one building, endpoint stays up
+                }
+            }
+            m.put("polygon", ring);
+            List<String> gcIds = new ArrayList<>();
+            for (GridConnection gc : b.c_containedGridConnections) gcIds.add(gc.p_gridConnectionID);
+            m.put("gridConnectionIds", gcIds); // the multi-GC picker's data path
+            out.add(m);
+        }
+        return out;
     }
 
     @SuppressWarnings("unchecked")
@@ -294,6 +735,11 @@ public final class CatalogServer {
                             s.em = fresh;
                             s.catalog = SliderCatalog.forProject(fresh, false);
                             s.appliedValues.clear(); // manual edits do not survive a fresh reload
+                            s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
+                            // …and neither do capacity-sharing contracts: they lived on the OLD model's
+                            // connections, which this fresh load just replaced. Dropping the list keeps
+                            // /capacity-sharing honest instead of listing contracts nothing carries any more.
+                            s.capacitySharingContracts.clear();
                         }
                     }
                 }

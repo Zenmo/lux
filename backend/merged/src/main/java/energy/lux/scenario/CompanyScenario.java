@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.anylogic.engine.Utilities;
-import energy.lux.model.*;
 
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
@@ -38,6 +37,8 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
  *   <li>#3 {@code plannedHeatSavings/ElectricitySavings/TransportSavings/Curtailment} are DEFINED but NEVER set
  *       (always 0/false) &rarr; savings/curtailment steps are no-ops; not wired.</li>
  * </ul>
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class CompanyScenario {
 

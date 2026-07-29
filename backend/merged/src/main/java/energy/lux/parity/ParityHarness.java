@@ -11,7 +11,6 @@ import energy.lux.loader.HeadlessLoader;
 import energy.lux.loader.LoaderRandom;
 import energy.lux.loader.ProjectConfig;
 import energy.lux.model.*;
-import energy.lux.model.*;
 import energy.lux.util.RepoRoot;
 
 import java.nio.file.Files;
@@ -40,10 +39,31 @@ import java.util.stream.Collectors;
  * silently skipped every scope and made the self-diff a hollow PASS. Keeping the parity document here also
  * decouples parity from the (UI-session-owned) serializer.
  *
+ * <p><b>{@code --anchors-only}.</b> For the merge gate the only outputs that matter are the totals and the
+ * balance closure; the ~500 MB parity document is what makes a run expensive in MEMORY. The flag prints the
+ * totals and stops — same loader, same scenario apply, same {@code f_runRapidSimulation}, so the numbers are
+ * bit-identical to a full run (verified on both projects). Measured 2026-07-25, JDK 25, one run each:
+ *
+ * <table>
+ *   <caption>full run vs --anchors-only, scenario "Huidige situatie"</caption>
+ *   <tr><th></th><th>wall clock</th><th>heap floor</th><th>artifact written</th></tr>
+ *   <tr><td>BUSINESSPARK, full</td><td>15.1 s</td><td>—</td><td>158 280 629 B</td></tr>
+ *   <tr><td>BUSINESSPARK, --anchors-only</td><td>13.4 s</td><td>fits 3 GB (0.52 GB in use)</td><td>none</td></tr>
+ *   <tr><td>WOONWIJK, full</td><td>46.3 s</td><td>6 GB — OOM at 4 GB</td><td>524 356 944 B</td></tr>
+ *   <tr><td>WOONWIJK, --anchors-only</td><td>41.6 s</td><td>fits 2 GB (1.84 GB in use)</td><td>none</td></tr>
+ * </table>
+ *
+ * <p><b>Read that honestly: the flag buys memory, not time.</b> Both projects together go 61.4 s → 55.0 s,
+ * about 10 % — the cost is the model build and the simulated year, not the document. What does change is the
+ * heap floor: 6 GB → 2 GB, which is what lifts the marathon's RAM mutex from 2 concurrent anchor-gated
+ * sessions to 4+. The flag also writes nothing at all, so a gate run no longer touches {@code spike/}.
+ *
  * <p>The golden master and the pinned-randomness manifest do not exist until Gate G0.3; until then {@code main}
  * runs a self-diff (headless vs its own document) that now walks the REAL config + result scopes (see the
  * coverage counters in the report summary — a 0 there flags a hollow pass). Serial mode only (parity requires
  * serial — FABLE §4 capacity-sharing race).
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class ParityHarness {
 
@@ -309,68 +329,18 @@ public final class ParityHarness {
         }
     }
 
-    // ------------------------------------------------------------------ CLI
-
-    public static void main(String[] args) throws Exception {
-        String repoRoot = RepoRoot.get();
-        String db = args.length > 0 ? args[0]
-                : repoRoot + "/backend/merged/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db";
-        // optional: golden/<scenario>.json. "-"/""/"NONE" mean "no golden" (a sentinel the runner passes so the
-        // trailing project/outDir args keep their positions regardless of PowerShell's empty-arg handling).
-        String goldenArg = args.length > 1 ? args[1].trim() : "";
-        String goldenPath = (goldenArg.isBlank() || goldenArg.equals("-") || goldenArg.equalsIgnoreCase("NONE")) ? null : goldenArg;
-        // args[2] selects the project (default businesspark); "residential"/"woonwijk" -> Demo_Woonwijk.
-        // This is what makes the harness ready to diff the RESIDENTIAL_Huidige golden master once captured.
-        String project = args.length > 2 ? args[2] : "businesspark";
-        String outDir = args.length > 3 ? args[3] : repoRoot + "/spike/out";
-        // args[4] selects the BUSINESSPARK scenario (ignored for residential). Default "Huidige situatie" so the
-        // captured BUSINESSPARK_Huidige golden keeps matching: Huidige -> applyCurrent (idempotent no-op on a
-        // Current-loaded model) + GB1/Electrolyser1 stay paused == today's baseline. Others:
-        // "Toekomstplannen" / "Buurtbatterij" / "Waterstof".
-        String scenarioArg = (args.length > 4 && !args[4].isBlank()) ? args[4] : "Huidige situatie";
-        boolean isResidential = project.equalsIgnoreCase("residential") || project.equalsIgnoreCase("woonwijk");
-        ProjectConfig config = isResidential ? ProjectConfig.woonwijk() : ProjectConfig.businesspark();
-
-        ParityHarness harness = new ParityHarness();
-
-        // Read the golden EARLY (before building the loader) so its self-documenting "inputs" block can DRIVE the
-        // headless run: (a) the company-electricity pool becomes a faithful data-read instead of the committed
-        // demo-fit; (b) the scenario is taken from the golden itself when it records one. Pre-self-documenting
-        // goldens (BUSINESSPARK_Huidige / RESIDENTIAL_Huidige, captured before the inputs block) carry neither, so
-        // poolOverride stays null (committed default -> byte-identical) and the scenario falls back to args/default.
-        JsonNode golden = null;
-        Double poolOverride = null;
-        String goldenScenario = null;
-        if (goldenPath != null && Files.exists(Path.of(goldenPath))) {
-            golden = harness.mapper.readTree(Files.readString(Path.of(goldenPath)));
-            JsonNode poolNode = golden.at("/inputs/projectData/total_electricity_consumption_companies_kWh_p_yr");
-            if (poolNode.isNumber()) poolOverride = poolNode.asDouble();
-            JsonNode scNode = golden.at("/inputs/scenario");
-            if (scNode.isTextual() && !scNode.asText().isBlank()) goldenScenario = scNode.asText();
-        }
-        // BUSINESSPARK inputs-recording quirk (proven 2026-07-14): the capture instrumentation records the RAW
-        // .alp DefaultValue (1.0E7) for the company-electricity pool, NOT the live value of the manual UI
-        // override the demo actually runs with (17_023_789 — the committed demo-baseline, recovered 07-11).
-        // Proof: the 14-07 BP goldens record 1.0E7 yet their results are bit-identical to the 07-10 capture
-        // (consumed 47874.66960310918) — using the recorded value made headless consumed drop 47786.55 -> 40763.97,
-        // measuring the wrong baseline. A recorded value EXACTLY equal to the raw default carries no information
-        // -> treat as unrecorded (fall back to the committed fit) and say so out loud.
-        // TODO(capture-instrumentation): make the inputs recorder read the LIVE param, then delete this guard.
-        boolean isResidentialEarly = (args.length > 2 ? args[2] : "businesspark").equalsIgnoreCase("residential")
-                || (args.length > 2 ? args[2] : "businesspark").equalsIgnoreCase("woonwijk");
-        if (poolOverride != null && poolOverride == 1.0E7 && !isResidentialEarly) {
-            System.out.println("WARNING: golden records company-pool 1.0E7 = the raw .alp default (the recorder "
-                    + "reads the static default, not the live UI override) -> IGNORED; using the committed "
-                    + "demo-baseline 17_023_789. Fix the capture instrumentation's inputs recording.");
-            poolOverride = null;
-        }
-        // A golden that records its own scenario overrides the CLI arg (self-documenting golden is authoritative).
-        // The golden records the capture FILE TAG (CaptureAllScenarios.f_scenarioFileTag: "RESIDENTIAL_2030_Netcongestie");
-        // the catalog keys on the UI radio name ("2030: Netcongestie") — normalize, and FAIL FAST on an unknown name.
-        // (Before this normalization applyScenario silently no-opped on tag names: both 2030 goldens measured the
-        // bare no-preset baseline — consumed 17380.15595438114 twice, bit-identical. A harness must never do that.)
-        String scenario = normalizeScenario(goldenScenario != null ? goldenScenario : scenarioArg);
-
+    /**
+     * Build the model for {@code db}/{@code config}, apply the scenario presets, and run the full year —
+     * the exact code path the anchors are measured on. Lifted verbatim out of {@link #main} (2026-07-25,
+     * marathon plan 0.2) so the JUnit anchor gate ({@code energy.lux.parity.AnchorTest}) measures the SAME
+     * path as the CLI instead of a look-alike copy. No line of the body changed; only the trailing
+     * {@code return em;} is new.
+     *
+     * @param poolOverride company-electricity pool from a golden's inputs block, or {@code null} for the
+     *                     committed demo default
+     */
+    public static EnergyModel buildAndRun(String db, ProjectConfig config, boolean isResidential,
+                                          String scenario, Double poolOverride) {
         HeadlessLoader loader = new HeadlessLoader(db, config, poolOverride);
         EnergyModel em = loader.loadAndBuild();
 
@@ -431,6 +401,114 @@ public final class ParityHarness {
         }
 
         em.f_runRapidSimulation();
+        return em;
+    }
+
+    // ------------------------------------------------------------------ CLI
+
+    public static void main(String[] args) throws Exception {
+        // --anchors-only: print the anchor totals + the balance closure and STOP, skipping the headless
+        // parity document (buildHeadlessDoc + the pretty-printed write, ~500 MB of JSON for a full year of
+        // per-GC series). Nothing else changes: same loader, same scenario apply, same run — so the totals
+        // are the same numbers, they just cost a fraction of the heap and the time. Measured 2026-07-25 —
+        // see the flag's effect table in the class javadoc. The flag may sit anywhere among the arguments;
+        // it is peeled off here so the positional arguments below keep their meaning.
+        boolean anchorsOnly = false;
+        {
+            List<String> positional = new ArrayList<>();
+            for (String a : args) {
+                if (a.equals("--anchors-only")) anchorsOnly = true;
+                else positional.add(a);
+            }
+            args = positional.toArray(new String[0]);
+        }
+
+        String repoRoot = RepoRoot.get();
+        String db = args.length > 0 ? args[0]
+                : repoRoot + "/backend/merged/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db";
+        // optional: golden/<scenario>.json. "-"/""/"NONE" mean "no golden" (a sentinel the runner passes so the
+        // trailing project/outDir args keep their positions regardless of PowerShell's empty-arg handling).
+        String goldenArg = args.length > 1 ? args[1].trim() : "";
+        String goldenPath = (goldenArg.isBlank() || goldenArg.equals("-") || goldenArg.equalsIgnoreCase("NONE")) ? null : goldenArg;
+        // args[2] selects the project (default businesspark); "residential"/"woonwijk" -> Demo_Woonwijk.
+        // This is what makes the harness ready to diff the RESIDENTIAL_Huidige golden master once captured.
+        String project = args.length > 2 ? args[2] : "businesspark";
+        String outDir = args.length > 3 ? args[3] : repoRoot + "/spike/out";
+        // args[4] selects the BUSINESSPARK scenario (ignored for residential). Default "Huidige situatie" so the
+        // captured BUSINESSPARK_Huidige golden keeps matching: Huidige -> applyCurrent (idempotent no-op on a
+        // Current-loaded model) + GB1/Electrolyser1 stay paused == today's baseline. Others:
+        // "Toekomstplannen" / "Buurtbatterij" / "Waterstof".
+        String scenarioArg = (args.length > 4 && !args[4].isBlank()) ? args[4] : "Huidige situatie";
+        boolean isResidential = project.equalsIgnoreCase("residential") || project.equalsIgnoreCase("woonwijk");
+        ProjectConfig config = isResidential ? ProjectConfig.woonwijk() : ProjectConfig.businesspark();
+
+        ParityHarness harness = new ParityHarness();
+
+        // Read the golden EARLY (before building the loader) so its self-documenting "inputs" block can DRIVE the
+        // headless run: (a) the company-electricity pool becomes a faithful data-read instead of the committed
+        // demo-fit; (b) the scenario is taken from the golden itself when it records one. Pre-self-documenting
+        // goldens (BUSINESSPARK_Huidige / RESIDENTIAL_Huidige, captured before the inputs block) carry neither, so
+        // poolOverride stays null (committed default -> byte-identical) and the scenario falls back to args/default.
+        JsonNode golden = null;
+        Double poolOverride = null;
+        String goldenScenario = null;
+        if (goldenPath != null && Files.exists(Path.of(goldenPath))) {
+            golden = harness.mapper.readTree(Files.readString(Path.of(goldenPath)));
+            JsonNode poolNode = golden.at("/inputs/projectData/total_electricity_consumption_companies_kWh_p_yr");
+            if (poolNode.isNumber()) poolOverride = poolNode.asDouble();
+            JsonNode scNode = golden.at("/inputs/scenario");
+            if (scNode.isTextual() && !scNode.asText().isBlank()) goldenScenario = scNode.asText();
+        }
+        // BUSINESSPARK inputs-recording quirk (proven 2026-07-14): the capture instrumentation records the RAW
+        // .alp DefaultValue (1.0E7) for the company-electricity pool, NOT the live value of the manual UI
+        // override the demo actually runs with (17_023_789 — the committed demo-baseline, recovered 07-11).
+        // Proof: the 14-07 BP goldens record 1.0E7 yet their results are bit-identical to the 07-10 capture
+        // (consumed 47874.66960310918) — using the recorded value made headless consumed drop 47786.55 -> 40763.97,
+        // measuring the wrong baseline. A recorded value EXACTLY equal to the raw default carries no information
+        // -> treat as unrecorded (fall back to the committed fit) and say so out loud.
+        // TODO(capture-instrumentation): make the inputs recorder read the LIVE param, then delete this guard.
+        boolean isResidentialEarly = (args.length > 2 ? args[2] : "businesspark").equalsIgnoreCase("residential")
+                || (args.length > 2 ? args[2] : "businesspark").equalsIgnoreCase("woonwijk");
+        if (poolOverride != null && poolOverride == 1.0E7 && !isResidentialEarly) {
+            System.out.println("WARNING: golden records company-pool 1.0E7 = the raw .alp default (the recorder "
+                    + "reads the static default, not the live UI override) -> IGNORED; using the committed "
+                    + "demo-baseline 17_023_789. Fix the capture instrumentation's inputs recording.");
+            poolOverride = null;
+        }
+        // A golden that records its own scenario overrides the CLI arg (self-documenting golden is authoritative).
+        // The golden records the capture FILE TAG (CaptureAllScenarios.f_scenarioFileTag: "RESIDENTIAL_2030_Netcongestie");
+        // the catalog keys on the UI radio name ("2030: Netcongestie") — normalize, and FAIL FAST on an unknown name.
+        // (Before this normalization applyScenario silently no-opped on tag names: both 2030 goldens measured the
+        // bare no-preset baseline — consumed 17380.15595438114 twice, bit-identical. A harness must never do that.)
+        String scenario = normalizeScenario(goldenScenario != null ? goldenScenario : scenarioArg);
+
+        EnergyModel em = buildAndRun(db, config, isResidential, scenario, poolOverride);
+
+        if (anchorsOnly) {
+            if (golden != null) {
+                System.out.println("WARNING: a golden master was supplied but --anchors-only skips the diff. "
+                        + "Only the totals and the balance closure below are checked.");
+            }
+            System.out.println("=== ANCHORS ONLY (parity document NOT built) ===");
+            System.out.println("project: " + project + "   scenario applied: " + scenario
+                    + (goldenScenario != null ? " (from golden inputs.scenario)" : " (from CLI arg / default)"));
+            System.out.println("gridConnections = " + em.c_gridConnections.size()
+                    + "   energyAssets = " + em.c_energyAssets.size());
+            System.out.println("totalEnergyConsumed_MWh    = " + em.v_totalEnergyConsumed_MWh);
+            System.out.println("totalEnergyProduced_MWh    = " + em.v_totalEnergyProduced_MWh);
+            System.out.println("totalEnergyImport_MWh      = " + em.v_totalEnergyImport_MWh);
+            System.out.println("totalEnergyExport_MWh      = " + em.v_totalEnergyExport_MWh);
+            System.out.println("totalDeltaStoredEnergy_MWh = " + em.v_totalDeltaStoredEnergy_MWh);
+            String balance = harness.checkBalanceIntegrity(em);
+            System.out.println("balance: " + balance);
+            System.out.printf("heap in use at exit: %.2f GB (max %.2f GB)%n",
+                    (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1073741824.0,
+                    Runtime.getRuntime().maxMemory() / 1073741824.0);
+            boolean anchorsPass = balance.startsWith("OK");
+            System.out.println(anchorsPass ? "PARITY: PASS (anchors only)" : "PARITY: FAIL (anchors only)");
+            if (!anchorsPass) System.exit(1);
+            return;
+        }
 
         ObjectNode headless = harness.buildHeadlessDoc(em);
 

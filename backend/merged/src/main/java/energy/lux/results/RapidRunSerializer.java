@@ -2,7 +2,6 @@ package energy.lux.results;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import energy.lux.model.*;
-import energy.lux.model.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -24,6 +23,8 @@ import static com.anylogic.engine.Utilities.roundToInt;
  *
  * <p>Values are emitted RAW (unrounded) from {@code getTimeSeries_kW()} — the bit-identical parity target;
  * the 3-decimal {@code getDataSet()} path is deliberately not used here.
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class RapidRunSerializer {
 
@@ -116,6 +117,11 @@ public final class RapidRunSerializer {
         root.put("costs", modelCostsOf(em, r));
         // ChartProfielen (L5.5): per-apparaat-uitsplitsing van de stromen — jaartotaal per actieve asset-flow.
         root.put("assetFlows", assetFlowsOf(r));
+        // G5-B1: ChartGTO + ChartGelijktijdigheid at MODEL scope (the whole area read as one group). The coop
+        // scope of both blocks already exists on /coop; these two keys are the same shapes for the area, so the
+        // two charts have data the moment the results panel opens, without a selection.
+        root.put("gto", modelGtoOf(em, r, em.p_timeParameters));
+        root.put("gelijktijdigheid", modelGelijktijdigheidOf(r));
 
         List<Object> gcs = new ArrayList<>();
         for (GridConnection gc : em.c_gridConnections) {
@@ -124,6 +130,11 @@ public final class RapidRunSerializer {
             g.put("id", gc.p_gridConnectionID);
             g.put("scope", gc.getScope().toString());
             g.put("active", gc.v_isActive);
+            // G3-U6: the GC-TYPE, so screen 3 can filter and group. APPENDED after the existing keys; no
+            // existing key moves. See gcType() for why this is the class name and not an enum.
+            g.put("type", gcType(gc));
+            g.put("isSliderGC", gc.p_isSliderGC);
+            gcAttributes(g, gc); // G5-B1, appended: the five attribute keys the map/filter screens read
             if (gr != null) {
                 putD(g, "produced_MWh", gr.getTotalElectricityProduced_MWh());
                 putD(g, "consumed_MWh", gr.getTotalElectricityConsumed_MWh());
@@ -165,6 +176,9 @@ public final class RapidRunSerializer {
                 m.put("id", gc.p_gridConnectionID);
                 m.put("scope", gc.getScope().toString());
                 m.put("active", gc.v_isActive);
+                m.put("type", gcType(gc));            // G3-U6, appended (same key as the /results summary)
+                m.put("isSliderGC", gc.p_isSliderGC); // G3-U6, appended
+                gcAttributes(m, gc);                  // G5-B1, appended (same five keys as the /results summary)
                 m.put("parentId", gc.p_parentNodeElectricID);
                 J_RapidRunData r = gc.getRapidRunData();
                 if (r == null) { // inactive connection: no rapid-run results (same null contract as toJson)
@@ -348,6 +362,142 @@ public final class RapidRunSerializer {
             }
         }
         throw new IllegalArgumentException("unknown gridNode: " + nodeId);
+    }
+
+    /**
+     * G3-U6 — the grid-connection TYPE, the field screen ③'s filter and groups need. Every {@code getScope()} on
+     * a GridConnection returns the same {@code GRIDCONNECTION}, so scope cannot distinguish a house from a wind
+     * park; the discriminator in the engine IS the subclass, and the AnyLogic interface asks for it the same way
+     * (e.g. {@code UI_Tabs.f_getActiveSliderGridConnections_houses} is an {@code instanceof GCHouse} filter).
+     * Hence the class simple name — {@code GCHouse}, {@code GCUtility}, {@code GCEnergyProduction},
+     * {@code GCGridBattery}, {@code GCPublicCharger}, {@code GCNeighborhood}, {@code GCDistrictHeating},
+     * {@code GCEnergyConversion}, {@code GCIndustry} — rather than an invented enum that would have to be kept
+     * in sync with the class hierarchy by hand.
+     *
+     * <p>Emitted next to it: {@code isSliderGC}. The loader prepends six synthetic 0-capacity slider connections
+     * ("Main solarfarm slider" and friends, {@code p_isSliderGC = true}); they are real GCs in the payload but
+     * are model controls, not places, so a filter that groups by type must be able to leave them out.
+     *
+     * <p>Moves to the middle layer when the design lands (Track K, standing G3 constraint).
+     */
+    private static String gcType(GridConnection gc) {
+        return gc.getClass().getSimpleName();
+    }
+
+    /**
+     * G5-B1 — the five per-connection ATTRIBUTE keys the map overlays and the selection filters read. All five
+     * are fields the engine already carries; nothing is computed, converted or invented here, and every key is
+     * APPENDED (no existing key moves):
+     *
+     * <ul>
+     *   <li>{@code energyLabel} — {@code GridConnection.p_energyLabel} (A..G/NONE/UNKNOWN), the loader fills it
+     *       from the project database. Emitted as its enum name, {@code null} when the field is unset, so the
+     *       ENERGY_LABEL overlay can paint "onbekend" as its own class instead of a bucket.</li>
+     *   <li>{@code eigenOprit} — {@code GCHouse.p_eigenOprit} (own driveway). Only houses have the field; every
+     *       other class emits {@code null}, which is exactly the PARKING_TYPE overlay's third class.</li>
+     *   <li>{@code detailed} — {@code p_owner.p_detailedCompany}, the boolean {@code f_filterDetailed} /
+     *       {@code f_filterEstimated} test. {@code null} for a connection without an owner record (slider GCs).</li>
+     *   <li>{@code vehicleCount} — {@code c_vehicleAssets.size()}, the {@code f_filterHasTransport} test.</li>
+     *   <li>{@code evCount} — {@code c_electricVehicles.size()}, the {@code f_filterHasEV} test. NOTE, declared
+     *       and kept: upstream counts only {@code J_EAEV} instances here, so a "ghost EV" (a vehicle whose EV
+     *       asset was removed but whose trip tracker survives) is not counted. Bug-compatible on purpose.</li>
+     * </ul>
+     */
+    private static void gcAttributes(Map<String, Object> m, GridConnection gc) {
+        m.put("energyLabel", gc.p_energyLabel != null ? gc.p_energyLabel.toString() : null);
+        m.put("eigenOprit", gc instanceof GCHouse h ? Boolean.valueOf(h.p_eigenOprit) : null);
+        m.put("detailed", gc.p_owner != null ? Boolean.valueOf(gc.p_owner.p_detailedCompany) : null);
+        m.put("vehicleCount", gc.c_vehicleAssets.size());
+        m.put("evCount", gc.c_electricVehicles.size());
+    }
+
+    /**
+     * G5-B1 — the MODEL-scope {@code gto} block, the same nine fields {@link #coopDetailMap} emits for a
+     * selection coop, computed over the whole area. ChartGTO's headless case
+     * ({@code ChartGTO/Functions.java} f_setGTOBarChart_noOriginalRapidRun r.163-216) needs four quantities per
+     * direction, and all four are readable from the model's own rapid-run data:
+     *
+     * <ul>
+     *   <li>the GTO itself (group transport requirement) — the load-duration curve read at the source's own
+     *       index, VERBATIM from {@code EnergyCoop.f_getGroupContractDeliveryCapacity_kW} (EnergyCoop.java:811)
+     *       and {@code f_getGroupContractFeedinCapacity_kW} (:822). Those two are pure functions of
+     *       (rapidRunData, timeParameters) — they read no coop state — so reading them over the model's curve is
+     *       the same arithmetic on a bigger group, not a new formula. Copied rather than called because they are
+     *       instance methods on {@link EnergyCoop} and the frozen-physics rule forbids reshaping ported code;
+     *       the copy carries the source lines it came from.</li>
+     *   <li>the SUM of the individual peaks — the loop of {@code f_getCumulativeIndividualGCValues}
+     *       (EnergyCoop.java:859-860) over the members, here over every ACTIVE connection of the model
+     *       (an inactive connection has no {@code v_rapidRunData}).</li>
+     *   <li>the COLLECTIVE peak and the contracted capacity — straight off the model's own rapid-run data,
+     *       exactly as the coop block reads them off the coop's.</li>
+     * </ul>
+     *
+     * <p>{@code hasOriginalRun} is faithfully {@code false}: the model scope has no
+     * {@code v_originalRapidRunData} baseline, which is precisely the "noOriginalRapidRun" case the chart draws.
+     */
+    private Map<String, Object> modelGtoOf(EnergyModel em, J_RapidRunData r, J_TimeParameters tp) {
+        Map<String, Object> gto = new LinkedHashMap<>();
+        gto.put("hasOriginalRun", false);
+        gto.put("scope", "MODEL");
+        putD(gto, "gtoDelivery_kW", groupContractDelivery_kW(r, tp));
+        putD(gto, "gtoFeedin_kW", groupContractFeedin_kW(r, tp));
+        double sumDelivery = 0, sumFeedin = 0;
+        int members = 0;
+        for (GridConnection gc : em.c_gridConnections) {
+            J_RapidRunData gr = gc.getRapidRunData();
+            if (gr == null) continue; // inactive: no rapid-run results, same skip the coop loop makes
+            sumDelivery += gr.getPeakDelivery_kW();
+            sumFeedin += gr.getPeakFeedin_kW();
+            members++;
+        }
+        gto.put("memberCount", members);
+        putD(gto, "peakIndividualDelivery_kW", sumDelivery);
+        putD(gto, "peakIndividualFeedin_kW", sumFeedin);
+        putD(gto, "peakCollectiveDelivery_kW", r.getPeakDelivery_kW());
+        putD(gto, "peakCollectiveFeedin_kW", r.getPeakFeedin_kW());
+        putD(gto, "contractedDelivery_kW", r.connectionMetaData.getContractedDeliveryCapacity_kW());
+        putD(gto, "contractedFeedin_kW", r.connectionMetaData.getContractedFeedinCapacity_kW());
+        return gto;
+    }
+
+    /** VERBATIM copy of {@code EnergyCoop.f_getGroupContractDeliveryCapacity_kW} (EnergyCoop.java:811-820). */
+    private static double groupContractDelivery_kW(J_RapidRunData r, J_TimeParameters tp) {
+        com.anylogic.engine.analysis.DataSet curve = r.getLoadDurationCurves().ds_loadDurationCurveTotal_kW;
+        int arraySize = curve.size();
+        if (arraySize < 8760 / tp.getTimeStep_h()) {
+            return 0.0; // "less than a full year long" — the source traces and returns zero
+        }
+        return Math.max(0, curve.getY(roundToInt(0.25 * 35 / tp.getTimeStep_h())));
+    }
+
+    /** VERBATIM copy of {@code EnergyCoop.f_getGroupContractFeedinCapacity_kW} (EnergyCoop.java:822-831). */
+    private static double groupContractFeedin_kW(J_RapidRunData r, J_TimeParameters tp) {
+        com.anylogic.engine.analysis.DataSet curve = r.getLoadDurationCurves().ds_loadDurationCurveTotal_kW;
+        int arraySize = curve.size();
+        if (arraySize < 8760 / tp.getTimeStep_h()) {
+            return 0.0;
+        }
+        return -Math.min(0, curve.getY(arraySize - roundToInt(0.25 * 35 / tp.getTimeStep_h())));
+    }
+
+    /**
+     * G5-B1 — the MODEL-scope {@code gelijktijdigheid} block: the four totals + the battery flag that
+     * ChartGelijktijdigheid's {@code f_setElectricityBalanceChartYear} (r.487-542) plots, read off the model's
+     * own rapid-run data. Same keys as the coop block so one frontend builder serves both scopes.
+     *
+     * <p>{@code totalCustomerDelivery_MWh} is faithfully {@code 0} here for the same reason it is 0 for a
+     * selection coop (EnergyCoop.java:793 "we have no customers and only members"): the customer-delivery
+     * accumulator is only ever filled on the live-step path, never on the rapid-run path. Preserved, not repaired.
+     */
+    private Map<String, Object> modelGelijktijdigheidOf(J_RapidRunData r) {
+        Map<String, Object> gt = new LinkedHashMap<>();
+        putD(gt, "productionTotal_MWh", r.getTotalElectricityProduced_MWh());
+        putD(gt, "import_MWh", r.getTotalImport_MWh(OL_EnergyCarriers.ELECTRICITY));
+        putD(gt, "export_MWh", r.getTotalExport_MWh(OL_EnergyCarriers.ELECTRICITY));
+        putD(gt, "totalCustomerDelivery_MWh", 0.0);
+        gt.put("batteryPresent",
+                r.am_assetFlowsAccumulators_kW.keySet().contains(OL_AssetFlowCategories.batteriesChargingPower_kW));
+        return gt;
     }
 
     /** L4.4 — compact per-node summary (map coloring): id/topology + the node's own rapid-run scalars. */
@@ -1236,6 +1386,23 @@ public final class RapidRunSerializer {
         putD(m, "individualSelfConsumption_fr", em.v_individualSelfConsumption_fr);
         putD(m, "collectiveSelfConsumption_fr", em.v_collectiveSelfConsumption_fr);
         putD(m, "individualSelfSufficiency_fr", em.v_individualSelfSufficiency_fr);
+        // --- G3-U0: the MODEL-SCOPE self-sufficiency/self-consumption pair. APPENDED at the end; no existing
+        // key is moved, renamed or removed. These are the two numbers the engine itself prints
+        // (EnergyModel:1289 "Energy selfconsumption" and EnergyModel:1300 "Energy selfsufficiency (via import
+        // calc)") and they are what the AnyLogic KPI card "Zelfvoorzienendheid" showed
+        // (zero_results_UI ChartKPISummary/Functions.java f_setKPIs r.42:
+        //     KPIselfsufficiency_pct = getTotalEnergySelfConsumed_MWh() / getTotalEnergyConsumed_MWh() * 100).
+        // UI TAIL STRIPPED AND DECLARED: r.44-83 of that function (DecimalFormat("0.0"), the MWh->GWh switch,
+        // every t_*.setText, the previous-run arrows/colours) is presentation and stays frontend-side; only the
+        // ratio is served here, RAW (serializer convention).
+        // Definition note: the chart divides the J_RapidRunData getter max(0, consumed - import) by consumed,
+        // while v_modelSelfSufficiency_fr divides consumed - (import + max(0, -deltaStored)) by consumed
+        // (EnergyModel:1277/1297). The two differ ONLY by the max(0, -deltaStored) term and are bit-identical
+        // whenever stored energy did not decrease. MEASURED 2026-07-25 on BUSINESSPARK "Huidige situatie":
+        // both 0.303996178929886 (deltaStored = +0.1458 MWh, so the term is 0).
+        putD(m, "totalEnergySelfConsumed_MWh", em.v_totalEnergySelfConsumed_MWh);
+        putD(m, "modelSelfConsumption_fr", em.v_modelSelfConsumption_fr);
+        putD(m, "modelSelfSufficiency_fr", em.v_modelSelfSufficiency_fr);
         return m;
     }
 

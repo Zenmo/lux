@@ -13,7 +13,7 @@
   transition: background var(--lux-transition), border-color var(--lux-transition), color var(--lux-transition);
   color: var(--lux-text); background: transparent; text-decoration: none;
 }
-.lux-btn--primary { background: var(--lux-accent-fill); color: #ffffff; }
+.lux-btn--primary { background: var(--lux-accent-fill); color: var(--lux-on-accent); }
 .lux-btn--primary:hover { background: var(--lux-accent-fill-hover); }
 .lux-btn--secondary { border-color: var(--lux-border-strong); background: var(--lux-surface-2); }
 .lux-btn--secondary:hover { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
@@ -30,12 +30,14 @@
 }
 .lux-seg button {
   font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
-  padding: 6px 12px; border: 0; border-radius: 4px;
+  /* House corner shape (A-35) — buttons inside the choice list (keuzelijst); the .lux-seg box above
+     takes the shape from --lux-radius-sm automatically. */
+  padding: 6px 12px; border: 0; border-radius: 4px 0 4px 4px;
   background: transparent; color: var(--lux-text-muted); cursor: pointer;
   transition: background var(--lux-transition), color var(--lux-transition);
 }
 .lux-seg button:hover { color: var(--lux-text); }
-.lux-seg button.is-active { background: var(--lux-accent-fill); color: #ffffff; }
+.lux-seg button.is-active { background: var(--lux-accent-fill); color: var(--lux-on-accent); }
 
 /* ---------- Toggle (laag aan/uit) ---------- */
 .lux-toggle { position: relative; display: inline-block; width: 34px; height: 20px; flex: none; }
@@ -46,7 +48,7 @@
 }
 .lux-toggle .track::after {
   content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px;
-  border-radius: 50%; background: #ffffff; transition: transform var(--lux-transition);
+  border-radius: 50%; background: var(--lux-on-accent); transition: transform var(--lux-transition);
   box-shadow: 0 1px 2px rgba(0,0,0,0.35);
 }
 .lux-toggle input:checked + .track { background: var(--lux-accent-fill); }

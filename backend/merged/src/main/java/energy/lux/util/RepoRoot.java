@@ -19,6 +19,8 @@ import java.nio.file.Path;
  * </ol>
  *
  * @return forward-slash path without trailing slash, e.g. {@code C:/dev/lux-refactor}
+ *
+ * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class RepoRoot {
     private RepoRoot() {}

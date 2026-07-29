@@ -1,76 +1,62 @@
 package energy.lux.model;
 
-import com.anylogic.engine.*;
-import com.anylogic.engine.analysis.*;
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 
-import org.apache.commons.lang3.tuple.Triple;
-
-/**
- * J_BatteryManagementOff
- */	
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 
+/** J_BatteryManagementOff */
 @JsonAutoDetect(
-    fieldVisibility = Visibility.ANY,    // 
+    fieldVisibility = Visibility.ANY, //
     getterVisibility = Visibility.NONE,
     isGetterVisibility = Visibility.NONE,
     setterVisibility = Visibility.NONE,
-    creatorVisibility = Visibility.NONE
-)
-
+    creatorVisibility = Visibility.NONE)
 public class J_BatteryManagementOff implements I_BatteryManagement {
 
-	GridConnection gc;
-    private J_TimeParameters timeParameters;
+  /**
+   * This number is here for model snapshot storing purpose<br>
+   * It needs to be changed when this class gets changed
+   */
+  private static final long serialVersionUID = 1L;
 
-	
-    /**
-     * Default constructor
-     */
-	public J_BatteryManagementOff( ) {
+  GridConnection gc;
+  private J_TimeParameters timeParameters;
 
+  /** Default constructor */
+  public J_BatteryManagementOff() {}
+
+  public J_BatteryManagementOff(GridConnection gc, J_TimeParameters timeParameters) {
+    this.gc = gc;
+    this.timeParameters = timeParameters;
+  }
+
+  public void manageBattery(J_TimeVariables timeVariables) {
+    if (gc.p_batteryAsset != null && gc.p_batteryAsset.getStorageCapacity_kWh() > 0) {
+      gc.f_updateFlexAssetFlows(gc.p_batteryAsset, 0.0, timeVariables);
     }
-	
-    public J_BatteryManagementOff( GridConnection gc, J_TimeParameters timeParameters ) {
-    	this.gc = gc;
-    	this.timeParameters = timeParameters;
-    }
+  }
 
-    public void manageBattery(J_TimeVariables timeVariables) {
-    	if(gc.p_batteryAsset != null && gc.p_batteryAsset.getStorageCapacity_kWh() > 0) {
-    		gc.f_updateFlexAssetFlows(gc.p_batteryAsset, 0.0, timeVariables);
-    	}
-    }
-    
+  public void restoreStates() {
+    // Nothing to store/reset
+  }
 
-	
-	
-	
-    //Get parentagent
-    public Agent getParentAgent() {
-    	return this.gc;
-    }
-    
-    //Store and reset states
-	public void storeStatesAndReset() {
-		//Nothing to store/reset
-	}
-	public void restoreStates() {
-		//Nothing to store/reset
-	}
-	
-	@Override
-	public String toString() {
-		return super.toString();
-	}
-	/**
-	 * This number is here for model snapshot storing purpose<br>
-	 * It needs to be changed when this class gets changed
-	 */ 
-	private static final long serialVersionUID = 1L;
+  @Override
+  public String toString() {
+    return super.toString();
+  }
 
+  // Get parentagent
+  public Agent getParentAgent() {
+    return this.gc;
+  }
+
+  // Store and reset states
+  public void storeStatesAndReset() {
+    // Nothing to store/reset
+  }
 }

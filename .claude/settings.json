@@ -1,0 +1,29 @@
+﻿{
+  "permissions": {
+    "allow": [
+      "Bash(git:*)", "Bash(gh:*)", "Bash(python:*)", "Bash(python3:*)", "Bash(java:*)",
+      "Bash(./gradlew:*)", "Bash(cd:*)",
+      "Bash(bash tools/gate-commit.sh:*)", "Bash(bash tools/gate-chain.sh:*)",
+      "Bash(bash tools/wait-for-ci.sh:*)", "Bash(bash tools/board.sh:*)",
+      "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)",
+      "Bash(grep:*)", "Bash(rg:*)", "Bash(sed:*)", "Bash(awk:*)", "Bash(sort:*)",
+      "Bash(uniq:*)", "Bash(cut:*)", "Bash(tr:*)", "Bash(diff:*)", "Bash(find:*)",
+      "Bash(mkdir:*)", "Bash(cp:*)", "Bash(mv:*)", "Bash(rm:*)", "Bash(touch:*)",
+      "Bash(echo:*)", "Bash(printf:*)", "Bash(date:*)", "Bash(sha256sum:*)",
+      "Bash(xargs:*)", "Bash(tee:*)", "Bash(time:*)", "Bash(test:*)",
+      "PowerShell(git:*)", "PowerShell(gh:*)", "PowerShell(python:*)", "PowerShell(java:*)",
+      "PowerShell(Get-ChildItem:*)", "PowerShell(Get-Content:*)", "PowerShell(Get-Item:*)",
+      "PowerShell(Get-Process:*)", "PowerShell(Get-CimInstance:*)", "PowerShell(Test-Path:*)",
+      "PowerShell(Select-String:*)", "PowerShell(Measure-Object:*)", "PowerShell(New-Item:*)",
+      "PowerShell(Copy-Item:*)", "PowerShell(Compare-Object:*)", "PowerShell(Write-Output:*)"
+    ],
+    "deny": [
+      "Bash(bash tools/sweep.sh:*)",
+      "Bash(git push --force:*)", "Bash(git push -f:*)", "Bash(git filter-branch:*)",
+      "Bash(shutdown:*)", "Bash(taskkill:*)",
+      "PowerShell(Stop-Computer:*)", "PowerShell(Restart-Computer:*)",
+      "PowerShell(Set-ExecutionPolicy:*)",
+      "Edit(.claude/settings.json)", "Write(.claude/settings.json)"
+    ]
+  }
+}

@@ -1,22 +1,50 @@
 <script>
+  import { untrack } from 'svelte'
   import ThemeToggle from './lib/components/ThemeToggle.svelte'
+  import LanguageSwitch from './lib/components/LanguageSwitch.svelte'
   import SegmentedControl from './lib/components/SegmentedControl.svelte'
   import Panel from './lib/components/Panel.svelte'
   import ControlPanel from './lib/components/ControlPanel.svelte'
   import ResultsPanel from './lib/components/ResultsPanel.svelte'
   import ScopePanel from './lib/components/ScopePanel.svelte'
+  import CompanyPanel from './lib/components/CompanyPanel.svelte'
   import MapView from './lib/components/MapView.svelte'
+  import MapOverlayStrip from './lib/components/MapOverlayStrip.svelte'
+  import GcPicker from './lib/components/GcPicker.svelte'
+  import FilterPanel from './lib/components/FilterPanel.svelte'
+  import EHubCard from './lib/components/EHubCard.svelte'
+  import EHubSelectionBanner from './lib/components/EHubSelectionBanner.svelte'
+  import CapacitySharingModal from './lib/components/CapacitySharingModal.svelte'
   import Skeleton from './lib/components/Skeleton.svelte'
   import Onboarding from './lib/components/Onboarding.svelte'
   import Logo from './lib/components/Logo.svelte'
+  import HeaderLegend from './lib/components/HeaderLegend.svelte'
+  import SunToggle from './lib/components/SunToggle.svelte'
+  import SunClock from './lib/map/SunClock.svelte'
+  import { sunClock } from './lib/map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './lib/format.js'
-  import { getCatalog, getResults, postValues, getGeo } from './lib/api.js'
+  import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing } from './lib/api.js'
   import { themeState } from './lib/theme.svelte.js'
+  import { t, tf } from './lib/i18n/labels'
+  import { langState } from './lib/i18n/lang.svelte'
+  import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
+    ordinalOf, isCategorical, ENERGY_LABEL_ORDER } from './lib/overlays'
+  import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './lib/uimode.svelte'
+  import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './lib/filters'
+  import { isCompanyGc } from './lib/company'
+  import { applyControls, contractRequest, ehubState, pickCapacitySharingGc, resetCapacitySharingSettings, validateContract } from './lib/ehub.svelte'
 
-  const datasets = [
-    { value: 'businesspark', label: 'Bedrijventerrein' },
-    { value: 'woonwijk', label: 'Woonwijk' },
-  ]
+  // THE AREA CHOICE AS TWO ICONS (Auke, 27 Jul): "replace bedrijventerrein and woonwijk with a logo
+  // showing resp. a factory and a home", with the text appearing on mouse-over. So no visible word any
+  // more (hideLabel), but the text stays in TWO places that never disappear — the tooltip (`title`) and
+  // a screen-reader-only span inside the button. Which one is chosen still reads as fill + weight +
+  // `aria-selected`, exactly as in the other choice lists; the icon is a shape cue, never a colour one.
+  const datasets = $derived([
+    { value: 'businesspark', label: t('app.dataset.businesspark'), icon: 'factory', hideLabel: true,
+      title: t('app.dataset.businesspark') },
+    { value: 'woonwijk', label: t('app.dataset.residential'), icon: 'home', hideLabel: true,
+      title: t('app.dataset.residential') },
+  ])
   // Kaart-chrome: aanzicht (2D/3D/3D+) en ondergrond. Donker/licht volgen het thema (guarded, in een effect hieronder).
   const dims = [
     { value: '2d', label: '2D' },
@@ -25,13 +53,12 @@
   ]
   // 'kaart' = de thema-ondergrond (donker/licht volgt het thema automatisch) — dus geen aparte
   // donker/licht-knoppen meer. PDOK en luchtfoto zijn vaste keuzes.
-  const basemaps = [
-    { value: 'kaart', label: 'kaart' },
+  const BASEMAP_VALUES = ['kaart', 'grijs', 'luchtfoto']
+  const basemaps = $derived([
+    { value: 'kaart', label: t('app.basemap.map') },
     { value: 'grijs', label: 'PDOK' },
-    { value: 'luchtfoto', label: 'luchtfoto' },
-  ]
-  // Legenda-kleuren voor de verzorgingsgebieden (spiegelt MapView.FEEDER_COLORS): sky / violet / roze.
-  const FEEDER_COLORS = { LV: '#0ea5e9', MS: '#8b5cf6', HV: '#ec4899' }
+    { value: 'luchtfoto', label: t('app.basemap.aerial') },
+  ])
   // Deelbare URL: dataset + scenario + sliderwaarden staan in de hash (#ds=..&sc=..&s=<json>). Bij laden
   // gelezen (heeft voorrang op localStorage); de scenario/slider-staat wordt na de eerste load eenmalig toegepast.
   function parseHash() {
@@ -55,7 +82,7 @@
   let viewDim = $state('2d')           // 2d | 3d | 3dplus
   // Ondergrond: onthouden over reloads; anders de thema-standaard (donker/licht).
   function initBasemap() {
-    try { const s = localStorage.getItem('lux-basemap'); if (basemaps.some((b) => b.value === s)) return s } catch { /* ignore */ }
+    try { const s = localStorage.getItem('lux-basemap'); if (BASEMAP_VALUES.includes(s)) return s } catch { /* ignore */ }
     return 'kaart'
   }
   let basemap = $state(initBasemap())
@@ -80,7 +107,6 @@
   let showFeeders = $state(false)
   let feederLevel = $state('LV') // welk niveau tonen: LV (LS-trafo) / MS / HV
   let layersOpen = $state(false) // 'Lagen'-popover open?
-  let legendOpen = $state(false) // 'Legenda'-popover open?
   let catalog = $state(null)     // slider catalog (live mode only)
   let sliderValues = $state({})  // id -> current value (drives the controls)
   let live = $state(false)       // engine server reachable?
@@ -111,6 +137,660 @@
   function onMapSelectNode(id) {
     if (live) scopeSel = { type: 'node', id }
   }
+
+  // ── G4-④ Bedrijfsscherm (UI_company): "selecteer een aansluiting" ────────────────────────────────────────
+  // Het rechterpaneel toont voor een BEDRIJFSaansluiting (GCUtility, type-sleutel sinds G3-U6) een tweede
+  // aanzicht: het per-bedrijf scherm met zijn eigen knoppen. Additief — de bestaande scope-keten verandert niet,
+  // er komt alleen een keuze bij, en alleen waar de engine er een bedrijf ziet.
+  let rightView = $state('scope') // 'scope' | 'company'
+  const selectedGcType = $derived(
+    scopeSel?.type === 'gc' ? (data?.gridConnections ?? []).find((g) => g.id === scopeSel.id)?.type ?? null : null,
+  )
+  const companyAvailable = $derived(live && isCompanyGc(selectedGcType))
+  // Het bedrijvenportaal is een heel SCHERM over de kaart (AnyLogic-volgorde, Z4): zolang het open staat
+  // heeft de kaartbediening linksonder niets te bedienen en stond die er alleen maar overheen.
+  const portalOpen = $derived(!!(live && scopeSel && companyAvailable && rightView === 'company'))
+  // Een andere selectie valt terug op het scope-aanzicht: het bedrijfsscherm hoort bij één aansluiting.
+  $effect(() => {
+    void scopeSel
+    if (!companyAvailable && rightView === 'company') rightView = 'scope'
+  })
+
+  // ── G4-② Kaartinteracties: OL_UIMode + de multi-GC pand-klik (spec §7 en §8) ────────────────────────────
+  // Elke kaartklik gaat door dispatchMapClick — de registry-versie van f_clickOnMap. DEFAULT is de enige modus
+  // die deze sessie implementeert; FILTER/EHUB(SELECTION)/ADD_/REMOVE_CUSTOMGC/CAPACITY_SHARING registreren
+  // hun eigen handler zodra hun scherm er is. Niets hieronder kent een modus-literal buiten DEFAULT.
+  const gcIds = $derived(new Set((data?.gridConnections ?? []).map((g) => g.id)))
+  /** { pandid, connIds, knownIds, index } — index 0 = het pandtotaal, k = connIds[k-1] (spec §8). */
+  let buildingSel = $state(null)
+  const showPicker = $derived(!!buildingSel && buildingSel.knownIds.length > 1)
+
+  function applyBuildingIndex(i) {
+    if (!buildingSel) return
+    const b = { ...buildingSel, index: i }
+    buildingSel = b
+    if (i === 0) {
+      // Pandtotaal: de engine bouwt er een tijdelijke coop over (GET/POST /coop) — echte collectieve pieken.
+      selectedGcId = null
+      scopeSel = live && b.knownIds.length > 1 ? { type: 'coop', id: b.pandid, ids: b.knownIds } : null
+      return
+    }
+    const id = b.connIds[i - 1]
+    selectedGcId = id ?? null
+    scopeSel = live && id && gcIds.has(id) ? { type: 'gc', id } : null
+  }
+
+  function selectBuilding({ pandid, connIds }) {
+    const knownIds = connIds.filter((id) => gcIds.has(id))
+    if (knownIds.length > 1) {
+      buildingSel = { pandid, connIds, knownIds, index: 0 }
+      applyBuildingIndex(0)                                   // f_selectBuilding: >1 GC start op het pandtotaal
+      return
+    }
+    const only = knownIds[0] ?? null
+    buildingSel = { pandid, connIds, knownIds, index: only ? connIds.indexOf(only) + 1 : 0 }
+    if (only) onMapSelect(only)                               // 1 GC: direct selecteren (kopzin reageert)
+    else { selectedGcId = null; scopeSel = null }
+  }
+
+  function clearMapSelection() {
+    buildingSel = null
+    selectedGcId = null
+    scopeSel = null
+  }
+
+  // DEFAULT-modus: gridnode wint van pand (zelfde volgorde als f_selectGISRegion), dan pand, dan losse stip.
+  registerMapClickHandler('DEFAULT', (p) => {
+    if (p.nodeId) { buildingSel = null; onMapSelectNode(p.nodeId); return }
+    if (p.building) { selectBuilding(p.building); return }
+    if (p.gcId) { buildingSel = null; onMapSelect(p.gcId) }
+  })
+  const onMapBuilding = (b) => dispatchMapClick({ lngLat: b.lngLat, building: { pandid: b.pandid, connIds: b.connIds } })
+  const onMapNode = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, nodeId: id })
+  const onMapConn = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, gcId: id })
+
+  // ── Kaartlagen (OL_MapOverlayTypes) ────────────────────────────────────────────────────────────────────
+  let mapOverlay = $state('DEFAULT')
+  // De eigen open/dicht-toggle van de kaartlaag-kiezer is weg: hij zit sinds smaakronde 1 IN de Lagen-popover
+  // hierboven, en die popover is zijn toggle.
+  let congestionDirection = $state('afname')   // rb_mapOverlayLegend_congestion: Afname/Teruglevering/Beide
+  let overlayBlocked = $state(null)            // de verbatim jaarsimulatie-melding, na een geweigerde keuze
+  const resultsReady = $derived(!!data && (data.gridConnections?.length ?? 0) > 0)
+
+  // f_selectMapOverlayButton: radio-semantiek (geen deselect-bij-herklik) + weigeren wat niet geserveerd is.
+  function selectOverlay(id) {
+    if (id === mapOverlay) return
+    const def = overlayDef(id)
+    if (!def.served) return
+    if (def.requiresResults && !resultsReady) {
+      overlayBlocked = t('map.overlay.needsYearRun')
+      mapOverlay = 'DEFAULT'                                  // auto-fallback, precies zoals f_setMapOverlay
+      return
+    }
+    overlayBlocked = null
+    mapOverlay = id
+  }
+  // Dataset-wissel kan een actieve laag onbruikbaar maken -> zelfde terugval, zonder melding.
+  $effect(() => {
+    const slots = loadedOverlays(projectTypeOf(dataset))
+    const ok = slots.some((s) => s.def.id === mapOverlay && s.enabled && (!s.def.requiresResults || resultsReady))
+    if (mapOverlay !== 'DEFAULT' && !ok) mapOverlay = 'DEFAULT'
+  })
+
+  // Pand -> zijn aansluitingen. TODO(G3-U5): dit is de STATISCHE BAG-koppeling uit `data/<ds>.buildings.geojson`;
+  // vervang hem door de engine-polygonen met GC-ids zodra /geo v2 die serveert, en deze hele afleiding vervalt.
+  // Gemeten gat op 2026-07-25 (bedrijventerrein): de geojson kent 219 conn_ids, waarvan er 208 een engine-
+  // aansluiting zijn; de engine heeft 225 aansluitingen, waarvan de numerieke ids (o.a. álle PV-opwek) geen
+  // BAG-voetafdruk hebben. Daarom kleuren de kaartlagen ook de losse aansluitings-stippen (connRanks).
+  const pandConns = $derived.by(() => {
+    const m = new Map()
+    for (const f of buildings?.features ?? []) {
+      let ids = f.properties?.conn_ids
+      if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
+      m.set(String(f.properties?.pandid ?? ''), (ids ?? []).map(String))
+    }
+    return m
+  })
+  const gcRows = $derived.by(() => {
+    const m = new Map()
+    for (const g of data?.gridConnections ?? []) m.set(g.id, g)
+    return m
+  })
+  const nodeById = $derived.by(() => {
+    const m = new Map()
+    for (const n of geo?.gridNodes ?? []) m.set(n.id, n)
+    return m
+  })
+  const connParent = $derived.by(() => {
+    const m = new Map()
+    for (const c of geo?.connections ?? []) m.set(c.id, c.parentId)
+    return m
+  })
+  // De netlus van een aansluiting = klim de ouderketen op tot een SUBMV/MVMV/HVMV-knoop (f_selectGridLoop).
+  const LOOP_TYPES = new Set(['SUBMV', 'MVMV', 'HVMV'])
+  function loopOf(gcId) {
+    let id = connParent.get(gcId) ?? null
+    const seen = new Set()
+    let last = id
+    while (id && !seen.has(id)) {
+      seen.add(id)
+      const n = nodeById.get(id)
+      if (!n) break
+      last = id
+      if (LOOP_TYPES.has(n.type)) return id
+      id = n.parentId ?? null
+    }
+    return last
+  }
+  // Belastingsgraad van een trafo, per richting (rb_mapOverlayLegend_congestion).
+  function nodeRatioOf(n, dir) {
+    const cap = n?.capacity_kW ?? 0
+    if (!(cap > 0)) return null
+    const afn = Math.max(n.peakLoad_kW ?? 0, 0)
+    const ter = Math.max(-(n.peakFeedin_kW ?? 0), 0)
+    const v = dir === 'afname' ? afn : dir === 'teruglevering' ? ter : Math.max(afn, ter)
+    return v / cap
+  }
+
+  // Wat de kaart moet schilderen: rang per pand (+ per trafoknoop), WELKE rangen er zijn, en de dikte per rang.
+  // Alle drempels komen uit lib/overlays.ts. GEEN KLEUREN: welke kleur een rang krijgt beslist de stijlgids-
+  // tabel lib/map/overlayPalette.ts, die zowel de kaart als de legenda leest. Dit blok gaf tot 26 juli ook nog
+  // een `colors`-tabel door met de oude hex-letterlijken erin; MapView gooide die waarden al weg en gebruikte
+  // alleen de sleutels, dus wat overblijft is precies dat: de LIJST van gebruikte rangen.
+  const overlayPaint = $derived.by(() => {
+    const id = mapOverlay
+    if (id === 'DEFAULT') return { id, ranks: {}, rankList: [], widths: {}, nodeRanks: {}, connRanks: {} }
+    const pt = projectTypeOf(dataset)
+    // ranks = per BAG-pand, connRanks = per aansluiting zonder pand (stip), nodeRanks = per trafoknoop.
+    const ranks = {}, ranksInUse = new Set(), widths = {}, nodeRanks = {}, connRanks = {}
+
+    if (id === 'GRID_NEIGHBOURS') {
+      const rankByLoop = new Map()
+      for (const [pandid, ids] of pandConns) {
+        const loop = ids.map(loopOf).find(Boolean)
+        if (!loop) continue
+        if (!rankByLoop.has(loop)) rankByLoop.set(loop, rankByLoop.size + 1)
+        ranks[pandid] = rankByLoop.get(loop)
+      }
+      for (const [loop, rank] of rankByLoop) { ranksInUse.add(rank); widths[rank] = 1.6; nodeRanks[loop] = rank }
+      for (const c of geo?.connections ?? []) {
+        const loop = loopOf(c.id)
+        if (loop && rankByLoop.has(loop)) connRanks[c.id] = rankByLoop.get(loop)
+      }
+      // ook de tussenliggende knopen kleuren naar hun lus, zodat de keten zichtbaar is
+      for (const n of geo?.gridNodes ?? []) {
+        if (nodeRanks[n.id]) continue
+        let cur = n, hops = 0
+        while (cur && hops++ < 12) {
+          if (rankByLoop.has(cur.id)) { nodeRanks[n.id] = rankByLoop.get(cur.id); break }
+          cur = cur.parentId ? nodeById.get(cur.parentId) : null
+        }
+      }
+      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
+    }
+
+    const buckets = bucketsFor(id, pt)
+    for (const b of buckets) { ranksInUse.add(b.rank); widths[b.rank] = b.lineWidth }
+
+    if (id === 'CONGESTION') {
+      const ratioByNode = new Map()
+      for (const n of data?.gridNodes ?? []) ratioByNode.set(n.id, nodeRatioOf(n, congestionDirection))
+      for (const [nodeId, r] of ratioByNode) {
+        const b = bucketOf(r, buckets)
+        if (b) nodeRanks[nodeId] = b.rank
+      }
+      for (const [pandid, ids] of pandConns) {
+        let worst = null
+        for (const gcId of ids) {
+          const r = ratioByNode.get(connParent.get(gcId))
+          if (r != null && (worst == null || r > worst)) worst = r
+        }
+        const b = bucketOf(worst, buckets)
+        if (b) ranks[pandid] = b.rank
+      }
+      for (const [gcId, nodeId] of connParent) {
+        const r = nodeRanks[nodeId]
+        if (r) connRanks[gcId] = r
+      }
+      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
+    }
+
+    // G5-F2 — de drie CATEGORISCHE lagen. Per pand geldt de regel van de bron: het SLECHTSTE (hoogste)
+    // klasse-nummer van zijn aansluitingen wint, zodat een pand met één G-label niet als A kleurt.
+    // ENERGY_LABEL en PARKING_TYPE lezen een echt engine-veld; CUSTOM leest het bouwjaar uit de geojson van
+    // het project zelf en draagt daarom de DEMO DATA-badge (lib/demoData.ts).
+    if (isCategorical(id)) {
+      const valueOf = (row) => (id === 'ENERGY_LABEL' ? row?.energyLabel
+        : id === 'PARKING_TYPE' ? row?.eigenOprit : null)
+      if (id === 'CUSTOM') {
+        for (const f of buildings?.features ?? []) {
+          const b = bucketOf(ordinalOf(id, f.properties?.bj), buckets)
+          if (b) ranks[String(f.properties?.pandid ?? '')] = b.rank
+        }
+        return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
+      }
+      for (const [pandid, ids] of pandConns) {
+        let worst = null
+        for (const gcId of ids) {
+          const o = ordinalOf(id, valueOf(gcRows.get(gcId)))
+          if (o != null && (worst == null || o > worst)) worst = o
+        }
+        const b = bucketOf(worst, buckets)
+        if (b) ranks[pandid] = b.rank
+      }
+      for (const c of geo?.connections ?? []) {
+        const b = bucketOf(ordinalOf(id, valueOf(gcRows.get(c.id))), buckets)
+        if (b) connRanks[c.id] = b.rank
+      }
+      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
+    }
+
+    // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: pand = som van de jaartotalen van zijn aansluitingen.
+    const field = id === 'PV_PRODUCTION' ? 'produced_MWh' : 'consumed_MWh'
+    const toKWh = id === 'ELECTRICITY_CONSUMPTION' && pt === 'RESIDENTIAL'
+    for (const [pandid, ids] of pandConns) {
+      let sum = null
+      for (const gcId of ids) {
+        const row = gcRows.get(gcId)
+        if (!row) continue
+        sum = (sum ?? 0) + (row[field] ?? 0)
+      }
+      if (sum == null) continue
+      const b = bucketOf(toKWh ? sum * 1000 : sum, buckets)
+      if (b) ranks[pandid] = b.rank
+    }
+    // Aansluitingen zonder BAG-pand krijgen hun eigen waarde — in dit gebied hangt daar juist de PV aan.
+    for (const c of geo?.connections ?? []) {
+      const row = gcRows.get(c.id)
+      if (!row) continue
+      const v = row[field] ?? 0
+      const b = bucketOf(toKWh ? v * 1000 : v, buckets)
+      if (b) connRanks[c.id] = b.rank
+    }
+    return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
+  })
+
+  // Legenda-rijen voor GRID_NEIGHBOURS: één rij per lus, met hoeveel panden erin zitten.
+  const loopLegend = $derived.by(() => {
+    if (mapOverlay !== 'GRID_NEIGHBOURS') return []
+    const counts = new Map()
+    for (const rank of Object.values(overlayPaint.ranks)) counts.set(rank, (counts.get(rank) ?? 0) + 1)
+    const nodeByRank = new Map()
+    for (const [nodeId, rank] of Object.entries(overlayPaint.nodeRanks ?? {})) {
+      const n = nodeById.get(nodeId)
+      if (!nodeByRank.has(rank) && n && LOOP_TYPES.has(n.type)) nodeByRank.set(rank, nodeId)
+    }
+    // Geen `color` meer in de rij: MapOverlayStrip zoekt de swatch zelf op met overlayVar('GRID_NEIGHBOURS',
+    // rank) in de stijlgids-tabel, dus een kleurveld hier was een tweede, niet-gelezen waarheid.
+    return [...counts.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([rank, count]) => ({ rank, nodeId: nodeByRank.get(rank) ?? '—', count }))
+  })
+
+  // ── G4-③ FILTER-modus: de GC-filter / groepsselectie (spec §6, OL_FilterOptionsGC) ─────────────────────
+  // Alle regels zitten in lib/filters.ts; hier alleen de STAAT die het origineel in Zero_Interface aanhoudt:
+  // v_filterButton (paneel open + modus), c_selectedFilterOptions, b_inManualFilterSelectionMode,
+  // c_filterSelectedGridLoops en de twee handmatige collecties.
+  let filterOpen = $state(false)
+  let activeFilters = $state([])       // c_selectedFilterOptions (met arg/threshold per rij)
+  let manualMode = $state(false)       // b_inManualFilterSelectionMode
+  let filterLoops = $state([])         // c_filterSelectedGridLoops
+  let filterRegions = $state([])       // G5-F3: c_filterSelectedNeighborhoods (buurtkeuze van de gebruiker)
+  let manualSelected = $state([])      // c_manualFilterSelectedGC
+  let manualDeselected = $state([])    // c_manualFilterDeselectedGC
+  let filterError = $state(null)       // de verbatim "filter geeft geen resultaten"-melding
+
+  // G3-U5: de pand→aansluiting-koppeling komt nu van de ENGINE (`/geo.buildings[].gridConnectionIds` =
+  // c_containedGridConnections), niet meer uit een statisch bestand. Gemeten op 25 juli: 219/219 (bedrijven-
+  // terrein) en 711/711 (woonwijk) gekoppelde ids zijn echte engine-aansluitingen — de statische BAG-koppeling
+  // haalde 208 van 219. De kaart tekent nog de statische voetafdrukken; de FILTER rekent op de engine.
+  const engineBuildingOf = $derived.by(() => {
+    const m = new Map()
+    for (const b of geo?.buildings ?? []) for (const id of b.gridConnectionIds ?? []) m.set(String(id), String(b.id))
+    return m
+  })
+  const engineBuildingConns = $derived.by(() => {
+    const m = new Map()
+    for (const b of geo?.buildings ?? []) m.set(String(b.id), (b.gridConnectionIds ?? []).map(String))
+    return m
+  })
+  const geoIds = $derived(new Set((geo?.connections ?? []).map((c) => String(c.id))))
+  // G5-F3: aansluiting -> buurt, uit `/geo.connections[].regionId`. De buurtgrenzen zelf staan in
+  // `/geo.regions[]`; het toewijzen gebeurt server-side op de coördinaat van de aansluiting (declared).
+  const regionOf = $derived.by(() => {
+    const m = new Map()
+    for (const c of geo?.connections ?? []) if (c.regionId) m.set(String(c.id), String(c.regionId))
+    return m
+  })
+  const regions = $derived(geo?.regions ?? [])
+  const regionIds = $derived(new Set(regions.map((r) => String(r.id))))
+  const gcFacts = $derived(buildFacts({
+    rows: data?.gridConnections ?? [], buildingOf: engineBuildingOf, loopOf, geoIds, regionOf,
+  }))
+  const loopIds = $derived(new Set(gcFacts.map((f) => f.loopId).filter(Boolean)))
+  const presence = $derived(presenceOf(gcFacts, loopIds, regionIds))
+  const filterMenuRows = $derived(filterMenu(presence))
+  const pickers = $derived({ loops: filterLoops, manualSelected, manualDeselected, regions: filterRegions })
+  const filterResult = $derived(applyFilters(gcFacts, activeFilters, pickers))
+  const selectionIds = $derived(filterResult.ids)
+  const filterPrompt = $derived(filterResult.promptKey ? t(filterResult.promptKey) : null)
+  /** Waar de groepsresultaten naar heten: de actieve filters, in de volgorde waarin ze aan gingen. */
+  const filterSummary = $derived(activeFilters.map((a) => (a.arg ? `${t(filterDef(a.id).labelKey)}: ${a.arg}` : t(filterDef(a.id).labelKey))).join(' + '))
+
+  /**
+   * f_applyFilter's revert rule: a filter that is not allowed to return zero and does is NOT applied — the
+   * user gets the verbatim error instead of an empty screen. `allowZero` is the one stated deviation: while
+   * dragging a lux2 threshold every keystroke would otherwise revert the row, so there the zero stands and only
+   * the message appears.
+   */
+  function commitFilters(next, allowZero = false) {
+    const res = applyFilters(gcFacts, next, { loops: filterLoops, manualSelected, manualDeselected, regions: filterRegions })
+    if (res.revertedKey && !allowZero) { filterError = t('filter.error.noResults'); return false }
+    filterError = res.ids.length === 0 && res.revertedKey ? t('filter.error.noResults') : null
+    activeFilters = next
+    return true
+  }
+  // f_setFilter: picking any non-manual filter first clicks button_removeManualSelection.
+  function pickFilter(id, arg) {
+    const key = arg ? `${id}:${arg}` : id
+    if (activeFilters.some((a) => activeKey(a) === key)) return
+    const def = filterDef(id)
+    const base = id === 'MANUAL_SELECTION' ? [...activeFilters] : activeFilters.filter((a) => a.id !== 'MANUAL_SELECTION')
+    commitFilters([...base, { id, arg, threshold: def.threshold?.initial }])
+  }
+  // f_removeFilter: drop one, re-apply the rest from scratch (that is what applyFilters always does).
+  function removeFilter(key) {
+    const next = activeFilters.filter((a) => activeKey(a) !== key)
+    if (next.length === 0) { clearAllFilters(); return }
+    commitFilters(next, true)
+  }
+  // button_clearFilters: clears grid-loop/manual collections, un-sets MANUAL_SELECTION, f_removeAllFilters.
+  function clearAllFilters() {
+    activeFilters = []; filterLoops = []; filterRegions = []; manualSelected = []; manualDeselected = []
+    manualMode = false; filterError = null
+    if (scopeSel?.kind === 'selection') { scopeSel = null; selectedGcId = null }
+  }
+  function setThreshold(key, value) {
+    commitFilters(activeFilters.map((a) => (activeKey(a) === key ? { ...a, threshold: value } : a)), true)
+  }
+  // button_manualFilterSelection: toggles the mode and sets the MANUAL_SELECTION filter (which may return zero).
+  function toggleManualMode() {
+    manualMode = !manualMode
+    if (manualMode && !activeFilters.some((a) => a.id === 'MANUAL_SELECTION')) {
+      commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
+    }
+  }
+  // button_removeManualSelection: clears both collections and un-sets the filter.
+  function clearManualSelection() {
+    manualSelected = []; manualDeselected = []; manualMode = false; filterError = null
+    const next = activeFilters.filter((a) => a.id !== 'MANUAL_SELECTION')
+    if (next.length === 0) clearAllFilters()
+    else commitFilters(next, true)
+  }
+
+  /** Which connections a click hit — the engine's own building membership wins over the static footprint list. */
+  function clickedConnIds(p) {
+    if (p.building) {
+      const fromEngine = engineBuildingConns.get(String(p.building.pandid))
+      return fromEngine?.length ? fromEngine : (p.building.connIds ?? []).map(String)
+    }
+    if (p.gcId) return [String(p.gcId)]
+    return []
+  }
+  // f_selectManualFilteredGC: one click toggles ALL connections of the clicked object; already-selected =>
+  // deselect (they land in c_manualFilterDeselectedGC, which works subtractively on top of the other filters).
+  function toggleManualIds(ids) {
+    const sel = new Set(selectionIds)
+    const wasSelected = ids.some((id) => sel.has(id))
+    const s = new Set(manualSelected), d = new Set(manualDeselected)
+    for (const id of ids) { s.delete(id); d.delete(id) }
+    for (const id of ids) (wasSelected ? d : s).add(id)
+    manualSelected = [...s]; manualDeselected = [...d]
+    if (!activeFilters.some((a) => a.id === 'MANUAL_SELECTION')) {
+      commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
+    }
+  }
+  // f_selectGridLoop: walk the clicked building's parent chain to the loop node and toggle it.
+  function toggleLoopOfIds(ids) {
+    const loop = ids.map((id) => loopOf(id)).find(Boolean)
+    if (!loop) return
+    const s = new Set(filterLoops)
+    if (s.has(loop)) s.delete(loop); else s.add(loop)
+    filterLoops = [...s]
+  }
+
+  // The mode's map-click case (spec §7.1, FILTER shares its body with EHUBSELECTION): manual picker first,
+  // then the loop picker; every other filter is panel-only and a click does nothing.
+  registerMapClickHandler('FILTER', (p) => {
+    const ids = clickedConnIds(p)
+    if (!ids.length) return
+    if (manualMode) { toggleManualIds(ids); return }
+    if (activeFilters.some((a) => a.id === 'GRIDTOPOLOGY_SELECTEDLOOP')) toggleLoopOfIds(ids)
+  })
+
+  // v_filterButton: selected => panel visible + v_currentUIMode = FILTER; deselected => back to DEFAULT.
+  function toggleFilterPanel() {
+    filterOpen = !filterOpen
+    if (filterOpen) { clearMapSelection(); setUiMode('FILTER') } else { setUiMode('DEFAULT'); clearAllFilters() }
+  }
+
+  // f_applyFilter's tail: >1 connection => an ad-hoc EnergyCoop over the selection (the engine's COLLECTIVE
+  // aggregation via POST /coop, not a sum of peaks); exactly 1 => that single connection; 0 => the area.
+  $effect(() => {
+    if (!filterOpen || !live) return
+    const ids = selectionIds
+    const label = filterSummary
+    if (ids.length > 1) { selectedGcId = null; scopeSel = { type: 'coop', id: label, ids, kind: 'selection' } }
+    else if (ids.length === 1) { selectedGcId = ids[0]; scopeSel = { type: 'gc', id: ids[0] } }
+    else if (scopeSel?.kind === 'selection') { selectedGcId = null; scopeSel = null }
+  })
+
+  // ── G4-⑤ De ENERGIEHUB-CONFIGURATOR (tabEHub, spec §gr_hubSliders/§gr_nfatoSettings) ────────────────────
+  // Drie OL_UIMode-waarden horen bij dit scherm: EHUBSELECTION (panden voor de hub aanwijzen, deelt FILTER's
+  // klik-case), EHUB (het dashboard; de kaart-case is bewust leeg) en CAPACITY_SHARING_SELECTION (twee
+  // aansluitingen aanwijzen voor een contract). De staat zelf zit in lib/ehub.svelte.ts; hier alleen de
+  // koppeling aan de kaart, de engine en het resultatenpaneel.
+  const gcOptions = $derived((data?.gridConnections ?? []).map((g) => ({ id: g.id, type: g.type })))
+
+  /** GET /capacity-sharing: de 8 bedieningen met de bereiken van de bron + de contracten die er al staan. */
+  async function refreshCapacitySharing(seedControls = false) {
+    if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
+    try {
+      const s = await getCapacitySharing(dataset)
+      if (seedControls || ehubState.controls.length === 0) applyControls(s.controls ?? [])
+      ehubState.contracts = s.contracts ?? []
+      ehubState.flows = s.flows ?? []
+      ehubState.hasContracts = !!s.hasContracts
+    } catch {
+      ehubState.error = { key: 'ehub.error.offline' }
+    }
+  }
+
+  // De E-hub is sinds 26 juli (Auke) een TYPE in de linkerkolom, niet meer een zwevend paneel: `ehubState.open`
+  // betekent nu "E-hub is het gekozen type", en de inhoud staat als contextkaart onder de vier typeknoppen —
+  // precies waar het origineel hem zet (screenshots-anylogic\chrome_wmmQptXJqX.png). De aan/uit-keten eromheen
+  // is ongewijzigd: openen ruimt de filter en de kaartselectie op en haalt de capaciteitsdeling op, sluiten
+  // draait de hub terug naar DEFAULT.
+  function setEHubOpen(on) {
+    if (ehubState.open === !!on) return
+    ehubState.open = !!on
+    if (ehubState.open) {
+      if (filterOpen) toggleFilterPanel()          // beide staan links; één tegelijk
+      clearMapSelection()
+      refreshCapacitySharing(true)
+    } else {
+      exitEnergyHub()
+    }
+  }
+  /** De kopknop naast de filter: springt naar het E-hub-type en terug. Heet niet meer *Panel*, want er is
+      geen paneel meer — hij zet hetzelfde type aan dat de vierde typeknop links aanzet. */
+  function toggleEHubType() { setEHubOpen(!ehubState.open) }
+
+  // f_startEnergyHubConfiguration: pauzeert de simulatie, zet EHUBSELECTION, toont het forced-click scherm.
+  function startEnergyHubConfiguration() {
+    ehubState.members = []
+    ehubState.phase = 'SELECTING'
+    ehubState.error = null
+    setUiMode('EHUBSELECTION')
+  }
+  // f_finalizeEnergyHubConfiguration: EHUBSELECTION -> EHUB, en het dashboard leest de coop van de engine.
+  function finalizeEnergyHubConfiguration() {
+    if (ehubState.members.length < 2) { ehubState.error = { key: 'ehub.selection.needTwo' }; return }
+    ehubState.phase = 'ACTIVE'
+    setUiMode('EHUB')
+    selectedGcId = null
+    scopeSel = live ? { type: 'coop', id: 'ehub', ids: [...ehubState.members], kind: 'hub' } : null
+  }
+  // gr_button_reconfigureEhub: terug naar EHUBSELECTION met de leden nog in de hand.
+  function reconfigureEnergyHub() {
+    ehubState.phase = 'SELECTING'
+    setUiMode('EHUBSELECTION')
+    scopeSel = null
+  }
+  // gr_buttonExit / f_cancelEnergyHubConfiguration: alles terug naar DEFAULT.
+  function exitEnergyHub() {
+    ehubState.phase = 'IDLE'
+    ehubState.members = []
+    ehubState.tab = 'HUB'
+    resetCapacitySharingSettings()
+    setUiMode('DEFAULT')
+    if (scopeSel?.kind === 'hub') { scopeSel = null; selectedGcId = null }
+  }
+
+  // gr_energieHubButton: zet CAPACITY_SHARING_SELECTION, opent de modal, en pre-seedt de ontvangende
+  // aansluiting uit een al geselecteerd gebouw — precies de optionele pre-seed van de OnClickCode.
+  function openNfatoSettings() {
+    ehubState.tab = 'NFATO'
+    ehubState.error = null
+    if (!ehubState.recievingGC && selectedGcId) ehubState.recievingGC = selectedGcId
+    setUiMode('CAPACITY_SHARING_SELECTION')
+  }
+  // button_cancelCapacitySharging: f_setTab(HUB) + f_resetCapacitySharingSettings (die zet ook de modus terug).
+  function cancelNfato() {
+    resetCapacitySharingSettings()
+    setUiMode(ehubState.phase === 'ACTIVE' ? 'EHUB' : 'DEFAULT')
+  }
+
+  /** De engine-weigering vertalen naar een regel uit de tabel; de letterlijke zin reist mee als detail. */
+  function ehubErrorFor(res) {
+    const key = res.kind === 'capacity' ? 'ehub.error.capacity'
+      : res.kind === 'guard' ? 'ehub.error.needTwo'
+        : 'ehub.error.request'
+    return { key, detail: res.error }
+  }
+
+  // button_confirmCapacitySharingContract: eerst de drie guards (zie validateContract — de bron laat er twee
+  // stilletjes falen), dan één POST die het hele wizard-drieluik draait en één keer herrekent.
+  async function confirmCapacitySharing() {
+    const bad = validateContract()
+    if (bad) { ehubState.error = bad; return }
+    if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
+    const pair = { receiving: ehubState.recievingGC, sending: ehubState.sendingGC }
+    ehubState.busy = true
+    busy = true
+    try {
+      const res = await postCapacitySharing(dataset, contractRequest())
+      if (!res.ok) { ehubState.error = ehubErrorFor(res); return }
+      ehubState.contracts = res.contracts ?? []
+      ehubState.flows = res.flows ?? []
+      ehubState.hasContracts = !!res.hasContracts
+      if (res.results) {
+        data = res.results
+        if (catalog) catalog.scenario = res.results.scenario
+      }
+      resetCapacitySharingSettings()                       // f_resetCapacitySharingSettings na Voltooi
+      setUiMode(ehubState.phase === 'ACTIVE' ? 'EHUB' : 'DEFAULT')
+      viewContractPair(pair.receiving, pair.sending)       // de stromen meteen zichtbaar maken
+    } catch (e) {
+      ehubState.error = { key: 'ehub.error.request', detail: e.message }
+    } finally {
+      ehubState.busy = false
+      busy = false
+    }
+  }
+
+  // gr_removeCapacitySharingContracts: clearSharedCapacityManagers() over alle actieve aansluitingen.
+  async function removeAllCapacitySharing() {
+    if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
+    ehubState.busy = true
+    busy = true
+    try {
+      const res = await postCapacitySharing(dataset, { action: 'clear' })
+      if (!res.ok) { ehubState.error = ehubErrorFor(res); return }
+      ehubState.contracts = res.contracts ?? []
+      ehubState.flows = res.flows ?? []
+      ehubState.hasContracts = !!res.hasContracts
+      if (res.results) {
+        data = res.results
+        if (catalog) catalog.scenario = res.results.scenario
+      }
+      if (scopeSel?.kind === 'contract') { scopeSel = null; selectedGcId = null }
+    } catch (e) {
+      ehubState.error = { key: 'ehub.error.request', detail: e.message }
+    } finally {
+      ehubState.busy = false
+      busy = false
+    }
+  }
+
+  /** De twee partijen van een contract als één groep tonen — de engine telt ze collectief op (POST /coop). */
+  function viewContractPair(receivingId, sendingId) {
+    if (!live || !receivingId || !sendingId || receivingId === sendingId) return
+    selectedGcId = null
+    scopeSel = { type: 'coop', id: `${sendingId} → ${receivingId}`, ids: [receivingId, sendingId], kind: 'contract' }
+  }
+
+  // EHUBSELECTION deelt FILTER's klik-case: een klik zet alle aansluitingen van het aangeklikte object aan/uit.
+  registerMapClickHandler('EHUBSELECTION', (p) => {
+    const ids = clickedConnIds(p)
+    if (!ids.length) return
+    const s = new Set(ehubState.members)
+    const on = ids.some((id) => s.has(id))
+    for (const id of ids) { if (on) s.delete(id); else if (gcIds.has(id)) s.add(id) }
+    ehubState.members = [...s]
+  })
+
+  // CAPACITY_SHARING_SELECTION -> f_checkGISRegion: eerst de ontvanger, dan de leverancier; de tweede keuze
+  // zet de modus zelf terug op DEFAULT (dat doet de bron ook, binnen f_checkGISRegion).
+  registerMapClickHandler('CAPACITY_SHARING_SELECTION', (p) => {
+    const ids = clickedConnIds(p)
+    const id = ids.find((x) => gcIds.has(x)) ?? null
+    if (pickCapacitySharingGc(id) === 'sending') setUiMode('DEFAULT')
+  })
+
+  /** De panden die de hub-leden beslaan — de kaart omlijnt ze allemaal tijdens EHUBSELECTION. */
+  const ehubPandIds = $derived.by(() => {
+    if (ehubState.members.length === 0) return []
+    const s = new Set()
+    for (const id of ehubState.members) { const b = engineBuildingOf.get(id); if (b) s.add(b) }
+    return [...s]
+  })
+
+  /** The panden the current filter selection covers — the map outlines all of them, not just one. */
+  const selectedPandIds = $derived.by(() => {
+    if (!filterOpen || selectionIds.length === 0) return []
+    const s = new Set()
+    for (const id of selectionIds) { const b = engineBuildingOf.get(id); if (b) s.add(b) }
+    return [...s]
+  })
+
+  /** De twee aansluitingen van een lopende capaciteitsdeling-keuze (ontvanger + leverancier). */
+  const nfatoIds = $derived([ehubState.recievingGC, ehubState.sendingGC].filter(Boolean))
+  const nfatoPandIds = $derived.by(() => {
+    const s = new Set()
+    for (const id of nfatoIds) { const b = engineBuildingOf.get(id); if (b) s.add(b) }
+    return [...s]
+  })
+
+  const mapSelection = $derived(ehubState.open && nfatoIds.length
+    ? { pandid: null, pandids: nfatoPandIds, gcIds: nfatoIds, activeGcId: ehubState.sendingGC ?? ehubState.recievingGC }
+    : ehubState.open && ehubState.members.length
+      ? { pandid: null, pandids: ehubPandIds, gcIds: ehubState.members, activeGcId: null }
+      : filterOpen && selectionIds.length
+        ? { pandid: null, pandids: selectedPandIds, gcIds: selectionIds, activeGcId: null }
+        : buildingSel
+      ? { pandid: buildingSel.pandid, pandids: [String(buildingSel.pandid)], gcIds: buildingSel.knownIds, activeGcId: buildingSel.index > 0 ? (buildingSel.connIds[buildingSel.index - 1] ?? null) : null }
+      : { pandid: null, pandids: [], gcIds: [], activeGcId: null })
   // Trafo-belasting voor de kaartkleuring, uit de bulk-/results-scalars (L4.4 gridNodes, 11 scalars per knoop):
   // grootste piek (afname of |teruglevering|) / capaciteit; null zonder capaciteit of doorrekening.
   const nodeLoads = $derived.by(() => {
@@ -159,6 +839,28 @@
     error = null
     selectedGcId = null
     scopeSel = null
+    // A dataset switch is a MODEL RELOAD in the original, so every filter collection resets with it. Without
+    // this, loop ids and manual picks from the previous project survive, match nothing, and the next filter is
+    // rejected by f_applyFilter's zero rule — measured on 25 July switching bedrijventerrein → woonwijk.
+    activeFilters = []
+    filterLoops = []
+    filterRegions = []
+    manualSelected = []
+    manualDeselected = []
+    manualMode = false
+    filterError = null
+    // Idem voor de energiehub: leden en de lopende contract-keuze horen bij het vorige project. De CONTRACTEN
+    // zelf horen bij de sessie van dat project (de server houdt er één per dataset), dus die worden na de load
+    // opnieuw opgehaald in plaats van weggegooid.
+    ehubState.phase = 'IDLE'
+    ehubState.members = []
+    ehubState.tab = 'HUB'
+    ehubState.recievingGC = null
+    ehubState.sendingGC = null
+    ehubState.contracts = []
+    ehubState.flows = []
+    ehubState.hasContracts = false
+    ehubState.error = null
     geo = null
     buildings = null
     net = null
@@ -206,6 +908,14 @@
       live = true
       // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
       getGeo(set).then((g) => { if (!cancelled()) geo = g }).catch(() => {})
+      // Capaciteitsdeling-staat van DIT project (bedieningen + contracten) — ook niet-blokkerend.
+      getCapacitySharing(set).then((cs) => {
+        if (cancelled()) return
+        applyControls(cs.controls ?? [])
+        ehubState.contracts = cs.contracts ?? []
+        ehubState.flows = cs.flows ?? []
+        ehubState.hasContracts = !!cs.hasContracts
+      }).catch(() => {})
       // Gedeelde staat uit de URL eenmalig toepassen (na het vastleggen van de Huidige-baseline hierboven).
       if (pendingHashApply && (pendingHashApply.s || pendingHashApply.sc)) {
         const body = {}
@@ -256,6 +966,55 @@
   // dus geen aparte thema->ondergrond-koppeling meer nodig.
   $effect(() => { const b = basemap; try { localStorage.setItem('lux-basemap', b) } catch { /* ignore */ } })
 
+  // The header could grow to two rows on a narrow window — measured on this machine, 59px at a 1600px
+  // window and 107px at 1280px — and then every fixed number underneath it is wrong. E1 named this
+  // ResizeObserver as the follow-up and left --lux-header-gap at a flat 72px; the top strip is what
+  // makes it visible, because with a flat 72px the strip disappears behind a wrapped header. (Since
+  // 27 July two rows are the LAST resort — dropping the logos comes first — but the bar can still grow,
+  // so the measurement is needed exactly as before.)
+  // This only READS the existing <header> element and writes the measured height + 13px of air to
+  // --lux-header-gap on <html>; --lux-header-offset follows on its own. Without the observer the flat
+  // 72px from lux-tokens.css simply stays.
+  //
+  // SINCE 27 JULY the same observer also decides WHICH LOGOS FIT — see the "ONE ROW" block below. Both
+  // jobs live in one `apply()` so there is a single observer story in this file: one measurement, then
+  // the height token and the logo decision fall out of it.
+  $effect(() => {
+    if (typeof ResizeObserver === 'undefined') {
+      // No observer, no measurement: fall back to the old behaviour (two rows are allowed) rather than
+      // letting a nowrap row run off the screen unmeasured.
+      headerWrap = true
+      return
+    }
+    const el = document.querySelector('header')
+    if (!el) return
+    const apply = () => {
+      const h = Math.round(el.getBoundingClientRect().height)
+      if (h > 0) document.documentElement.style.setProperty('--lux-header-gap', `${h + 13}px`)
+      fitHeader(el)
+    }
+    untrack(() => apply())
+    const ro = new ResizeObserver(apply)
+    ro.observe(el)
+    return () => { ro.disconnect(); document.documentElement.style.removeProperty('--lux-header-gap') }
+  })
+
+  // The bar is always the full width of the window, so the observer above only ever fires on a RESIZE.
+  // What it cannot see is the CONTENT of the row getting wider or narrower on its own: the NL->EN switch
+  // makes labels longer, the sun clock appears next to the sun switch, legend and sun disappear with the
+  // map or during the company portal, and the "static data" warning comes and goes with the engine. This
+  // sibling effect re-runs the same fit after any of those, one frame later — by then the new widths are
+  // laid out and getBoundingClientRect tells the truth.
+  $effect(() => {
+    void live; void geo; void portalOpen; void sunClock.enabled; void langState.current
+    if (typeof requestAnimationFrame === 'undefined') return
+    const id = requestAnimationFrame(() => {
+      const el = document.querySelector('header')
+      if (el) fitHeader(el)
+    })
+    return () => cancelAnimationFrame(id)
+  })
+
   // --- Debounced POST on slider moves (absolute setters -> sending the changed sliders is idempotent) ---
   let pending = {}
   let timer = null
@@ -279,6 +1038,114 @@
     }
   }
 
+  // ── HEADER HEIGHT AND LOGO HEIGHT (Auke, 27 Jul) ───────────────────────────────────────────────
+  // SUPERSEDED RULE. What stood here derived the logo from a ratio: "the air above and below the logo
+  // must be HALF the air above and below the buttons" (py-3 · h-8 ⇒ L = 56). Auke's later ask on the
+  // same day replaces that ratio with a plain instruction — the top row has to get about 30 % shorter,
+  // and the logos have to sit CLOSER to the edge of the row than the buttons do. So the padding goes,
+  // not the logo:
+  //
+  //   · the header is py-0        -> the tallest child decides the height;
+  //   · the logo stays LOGO_H=56  -> 56 px of logo + 1 px bottom border = 57 px, where it was 81 px
+  //                                  with py-3 (12 px above and below). That is −29,6 %: the ~30 %
+  //                                  that was asked for;
+  //   · the logo then has ~0-1 px of air — it effectively touches the edge of the row;
+  //   · a header button is h-8 = 32 px and is centred, so it keeps (56 − 32) / 2 = 12 px of air.
+  //
+  // Logo air ~0-1 px against button air 12 px is exactly the asked-for relation: the logos read as
+  // closer to the edge than the buttons. No second number in the app is tuned to this — the
+  // ResizeObserver above measures the header itself and writes --lux-header-gap.
+  //
+  // THE ZENMO LOGO sits beside it under the SAME rule: equal height, so equal air.
+  const LOGO_H = 56
+
+  // ── ONE ROW UNTIL BOTH LOGOS ARE GONE (Auke, 27 Jul) ──────────────────────────────────────────────
+  // Auke's instruction, verbatim: "Plaats Zenmo aan het einde van de witregel bovenaan en laat het logo
+  // wegvallen als het niet op het scherm past in plaats van het scherm twee regels te maken. Laat dan
+  // het logo links wegvallen in plaats van het scherm twee regels te maken. Centreer de overige buttons
+  // en ga over op twee regels als het ondanks het weglaten van de twee logo's echt niet meer past."
+  //
+  // THE DROP ORDER, in exactly this sequence — never shrink a logo, never wrap early:
+  //   1. Zenmo moves to the far RIGHT end of the row (it used to stand next to LUX on the left);
+  //   2. the row no longer fits on one line  -> the ZENMO logo goes;
+  //   3. it still does not fit               -> the LUX logo goes as well;
+  //   4. with a logo gone the buttons CENTRE themselves: there is a growing spacer on EACH side of the
+  //      button block, so the free space is always split in two equal halves and nothing keeps pushing
+  //      the buttons to one edge;
+  //   5. and only if it STILL does not fit with both logos gone may the bar break into two rows —
+  //      the old flex-wrap behaviour, kept as the last resort.
+  //
+  // HOW THE FIT IS MEASURED. Not by "is it overflowing right now": the two spacers always stretch the
+  // row to exactly the bar's width, so scrollWidth would never exceed clientWidth and a dropped logo
+  // could never come back. Instead every child is measured at its NATURAL width (they are all
+  // flex: 0 0 auto, see the style block at the bottom, so they are never squeezed and never grow; the
+  // spacers are the one exception and count as zero width, only for their gap) and are added up with
+  // the real column gap and padding read off the element. That sum is what one line would cost;
+  // comparing it with clientWidth answers the question for a configuration that is NOT on screen —
+  // which is exactly what deciding to bring a logo back requires. A hidden logo keeps its last measured
+  // width in luxW/zenmoW; both are height-locked SVGs, so that width is a constant, seeded from the
+  // artwork's own aspect ratio.
+  //
+  // WHY THE 24 px MARGIN (anti-flap). A logo is dropped as soon as the row overflows, but it is only
+  // brought back when there is its own width PLUS 24 px of slack. Without that dead band the two
+  // decisions would sit on the same pixel: hiding Zenmo frees exactly Zenmo's width, the row then fits,
+  // "it fits, so show it again" puts it back, the row overflows again — and the logo blinks at every
+  // sub-pixel wobble of a drag-resize (a re-flowed image, an appearing scrollbar, an integer-rounded
+  // width). 24 px turns that knife edge into a band you have to cross deliberately.
+  const HEADER_FIT_MARGIN = 24
+  // Aspect ratios of the two brand files: public/LUX-logo.svg is 663.336 x 308.329 and
+  // public/zenmo-logo.svg 686.116 x 359.152. At LOGO_H = 56 that is ~120 px and ~107 px wide. These are
+  // only the seed values — the first real measurement replaces them.
+  let luxW = 0
+  let zenmoW = 0
+  let showLux = $state(true)
+  let showZenmo = $state(true)
+  let headerWrap = $state(false)
+
+  function fitHeader(el) {
+    if (!el || !el.isConnected) return
+    const cs = getComputedStyle(el)
+    const gap = parseFloat(cs.columnGap) || 0
+    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+
+    // Everything that is never dropped: the buttons and, when the engine is not live, the warning. The
+    // two spacers are counted as items (they cost a gap each) but never as width — their width IS the
+    // free space, so counting it would make every row look exactly full. They stay in the DOM in the
+    // two-row fallback too, collapsed to zero width, so that this sum does not change between the two
+    // modes; a sum that jumps by two gaps at the wrap threshold would flip the bar back and forth.
+    let fixedW = 0
+    let items = 0
+    for (const child of el.children) {
+      const role = child.dataset ? child.dataset.headbar : ''
+      if (role === 'lux' || role === 'zenmo') continue
+      if (role !== 'spacer') fixedW += child.getBoundingClientRect().width
+      items++
+    }
+    const luxEl = el.querySelector('[data-headbar="lux"]')
+    const zenmoEl = el.querySelector('[data-headbar="zenmo"]')
+    const lw = luxEl ? luxEl.getBoundingClientRect().width : 0
+    const zw = zenmoEl ? zenmoEl.getBoundingClientRect().width : 0
+    if (lw > 10) luxW = lw
+    if (zw > 10) zenmoW = zw
+    const luxCost = (luxW || LOGO_H * (663.336 / 308.329)) + gap
+    const zenmoCost = (zenmoW || LOGO_H * (686.116 / 359.152)) + gap
+
+    const avail = el.clientWidth
+    if (avail <= 0) return
+    const bare = padX + fixedW + gap * Math.max(0, items - 1)
+    const needLux = bare + luxCost
+    const needBoth = needLux + zenmoCost
+
+    // Hide on the bare threshold, show only with HEADER_FIT_MARGIN of slack on top of it.
+    const nextLux = showLux ? needLux <= avail : needLux + HEADER_FIT_MARGIN <= avail
+    const nextZenmo = nextLux && (showZenmo ? needBoth <= avail : needBoth + HEADER_FIT_MARGIN <= avail)
+    const nextWrap = headerWrap ? bare + HEADER_FIT_MARGIN > avail : bare > avail
+
+    if (showLux !== nextLux) showLux = nextLux
+    if (showZenmo !== nextZenmo) showZenmo = nextZenmo
+    if (headerWrap !== nextWrap) headerWrap = nextWrap
+  }
+
   async function onScenarioPick(name) {
     if (!catalog) return
     busy = true
@@ -299,188 +1166,299 @@
 </script>
 
 {#if geo}
-  <div class="fixed inset-0 z-0"><MapView {geo} {buildings} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset} onselect={onMapSelect} onselectnode={onMapSelectNode} /></div>
+  <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
+    <MapView {geo} {buildings} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
+             onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={clearMapSelection}
+             {overlayPaint} selection={mapSelection} />
+  </div>
 {/if}
 
-<header class="sticky inset-x-0 top-0 z-30 flex flex-wrap items-center gap-3 border-b border-border bg-surface/90 px-4 py-3 backdrop-blur-md lg:fixed lg:gap-4 lg:px-6">
-  <h1 class="flex"><Logo height={34} /></h1>
-  <span class="lux-status lux-status--success" title="Draait volledig zonder AnyLogic: Java + JDBC + Jackson">
-    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-    AnyLogic-vrij
-  </span>
-  {#if live}
-    <span class="lux-status lux-status--info" title="Verbonden met de headless-engine server: sliders herrekenen live">
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
-      Live engine
-    </span>
-  {:else}
-    <span class="lux-status lux-status--warning" title="Engine-server niet bereikbaar — statische momentopname; start spike/tools/run_server.ps1 voor interactieve sliders">
+<!-- WHITE, NOT GREY — AND py-0 (Auke, 27 Jul). The bar was bg-surface/90 with a blur: 90 % opacity over
+     the petrol-coloured page reads as grey, while the ask was "top row white instead of grey". It is now
+     solid bg-surface — in the light theme --lux-surface is #ffffff, so actually white; the dark theme
+     keeps its own dark surface. The blur went with it: there is nothing to blur behind an opaque bar.
+     py-0 belongs to the logo sizing above — the header shrinks from 81 px to 57 px. -->
+<!-- THE ROW ITSELF NEVER WRAPS while a logo is still on it (Auke, 27 Jul) — the drop order, the
+     measurement and the anti-flap margin are written out at `ONE ROW UNTIL BOTH LOGOS ARE GONE` in the
+     script above. `flex-wrap` therefore no longer lives in this class list: nowrap is the normal state
+     and `is-wrapping` (last resort, both logos already gone) turns wrapping back on, both in the <style>
+     block at the bottom. min-height is LOGO_H + the 1 px bottom border, so the bar keeps the exact 57 px
+     it has today when the logos drop out and nothing underneath it jumps. -->
+<header class="sticky inset-x-0 top-0 z-30 flex items-center gap-3 border-b border-border bg-surface px-4 py-0 lg:fixed lg:gap-4 lg:px-6"
+        class:is-wrapping={headerWrap} style="min-height:{LOGO_H + 1}px">
+  <!-- TWEE MERKEN, één maat (Auke, 27 juli): LUX groter, en Zenmo ernaast onder dezelfde regel. Het
+       Zenmo-bestand is het merkbestand uit de huisstijl, niet nagetekend — de herkomst staat in
+       lib/components/Logo.svelte.
+       SINDS 27 JULI STAAN ZE NIET MEER NAAST ELKAAR: LUX blijft vooraan, Zenmo is naar het eind van de
+       balk verhuisd (onderaan dit blok) en valt als eerste weg als de regel te smal wordt. Een
+       weggevallen logo staat niet in de DOM, dus het laat ook geen gat en geen schermlezer-tekst achter. -->
+  {#if showLux}
+    <h1 class="flex" data-headbar="lux"><Logo height={LOGO_H} /></h1>
+  {/if}
+  <!-- Smaakronde 1 (Auke, 26 juli): de badges "AnyLogic-vrij" en "Live engine" zijn weg — die vertellen de
+       kijker iets over onze bouw, niet over zijn gebied. De WAARSCHUWING blijft staan: als de engine niet
+       draait kijk je naar een bevroren momentopname, en dat mag het scherm niet verzwijgen. -->
+  {#if !live}
+    <span class="lux-status lux-status--warning" title={t('app.static.title')}>
       <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
-      Statisch
+      {t('app.static.badge')}
     </span>
   {/if}
-  <div class="flex-1"></div>
-  <SegmentedControl options={datasets} bind:value={dataset} ariaLabel="Kies dataset" />
-  <SegmentedControl options={dims} bind:value={viewDim} ariaLabel="Aanzicht: 2D, 3D of 3D+" />
-  <SegmentedControl options={basemaps} bind:value={basemap} ariaLabel="Ondergrond" />
-  <!-- Lagen-popover: aan/uit per kaartlaag. -->
+  <!-- TWO SPACERS, one on each side of the button block: both grow from zero, so the leftover space is
+       split in two equal halves and the buttons sit in the middle of whatever is left — centred outright
+       once both logos are gone, and centred in the remaining space when only LUX is still there. They
+       are marked `spacer` because the fit measurement must count their gap but never their width. -->
+  <div data-headbar="spacer" aria-hidden="true"></div>
+  <SegmentedControl options={datasets} bind:value={dataset} ariaLabel={t('app.aria.dataset')} />
+  <SegmentedControl options={dims} bind:value={viewDim} ariaLabel={t('app.aria.view')} />
+  <SegmentedControl options={basemaps} bind:value={basemap} ariaLabel={t('app.aria.basemap')} />
+  <!-- Lagen-popover: aan/uit per kaartlaag, PLUS (smaakronde 1) de kaartlaag-kiezer die tot vandaag als
+       tweede `Lagen`-tegel linksonder over de kaart hing. Eén lagen-knop, bovenaan. -->
   <div class="relative">
+    <!-- ROUND, ICON ONLY (Auke, 27 Jul): the word "Lagen" is gone from the bar and now lives in the
+         tooltip and the aria-label — the same move the theme toggle already made. The button is the
+         32 px circle the ?-button uses, so Lagen, Legenda, Filters and ? are one family of circles.
+         Open/active is NOT carried by colour alone: `aria-expanded` says it to a screen reader, the
+         tooltip says it in words, and the fill is the third cue on top of those. -->
     <button
       type="button"
       onclick={() => (layersOpen = !layersOpen)}
       aria-expanded={layersOpen}
-      title="Kaartlagen kiezen"
-      class="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {layersOpen || knelpunt ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
+      aria-label={t('map.overlay.toggle')}
+      title={t('app.layers.title')}
+      class="grid h-8 w-8 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {layersOpen || knelpunt ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
-      Lagen
     </button>
     {#if layersOpen}
-      <button type="button" class="fixed inset-0 z-20 cursor-default" aria-label="Sluiten" onclick={() => (layersOpen = false)}></button>
-      <div class="absolute right-0 top-9 z-30 w-64 rounded-lg border border-border bg-surface p-2 shadow-lg">
-        <p class="px-2 pb-1 pt-1 font-heading text-xs font-semibold text-faint">Elektriciteitsnet</p>
+      <button type="button" class="fixed inset-0 z-20 cursor-default" aria-label={t('common.close')} onclick={() => (layersOpen = false)}></button>
+      <div class="absolute right-0 top-9 z-30 max-h-[calc(100vh-5rem)] w-72 overflow-y-auto rounded-lg border border-border bg-surface p-2 shadow-lg lux-scroll">
+        <p class="px-2 pb-1 pt-1 font-heading text-xs font-semibold text-faint">{t('app.layers.electricityGrid')}</p>
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
           <input type="checkbox" bind:checked={showNet} class="accent-accent" />
-          Net-lijnen &amp; stations
+          {t('app.layers.netLines')}
         </label>
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs {showNet ? 'text-text' : 'text-faint'} hover:bg-border/40">
           <input type="checkbox" bind:checked={knelpunt} disabled={!showNet} class="accent-accent" />
-          Trafo-knelpunten (belasting)
+          {t('app.layers.trafoBottlenecks')}
         </label>
-        <p class="px-2 pt-1 text-[11px] leading-snug text-faint">Kleurt de trafo's naar piek/capaciteit — netkaart-laag geschat, modelknopen berekend uit de doorrekening. Klik een trafo voor het belasting-detail.</p>
-        <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">Extra lagen</p>
+        <p class="px-2 pt-1 text-[11px] leading-snug text-faint">{t('app.layers.trafoNote')}</p>
+        <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.extra')}</p>
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
           <input type="checkbox" bind:checked={showChargers} class="accent-accent" />
-          Publieke laadpalen
+          {t('app.layers.publicChargers')}
         </label>
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
           <input type="checkbox" bind:checked={showStoringen} class="accent-accent" />
-          Storingen (12 mnd, PC4)
+          {t('app.layers.outages')}
         </label>
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
           <input type="checkbox" bind:checked={showCongestie} class="accent-accent" />
-          Transportschaarste (voedingsgebieden)
+          {t('app.layers.congestion')}
         </label>
         {#if showCongestie}
           <div class="flex items-center gap-1 px-2 pb-1 pt-0.5">
-            <button type="button" onclick={() => (congMode = 'afname')} class="rounded px-2 py-0.5 text-[11px] {congMode === 'afname' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">afname (LDN)</button>
-            <button type="button" onclick={() => (congMode = 'opwek')} class="rounded px-2 py-0.5 text-[11px] {congMode === 'opwek' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">opwek (ODN)</button>
+            <button type="button" onclick={() => (congMode = 'afname')} class="rounded px-2 py-0.5 text-[11px] {congMode === 'afname' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">{t('app.layers.congOfftake')}</button>
+            <button type="button" onclick={() => (congMode = 'opwek')} class="rounded px-2 py-0.5 text-[11px] {congMode === 'opwek' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">{t('app.layers.congFeedin')}</button>
           </div>
         {/if}
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
           <input type="checkbox" bind:checked={showFeeders} class="accent-accent" />
-          Verzorgingsgebieden (LV/MS/HV)
+          {t('app.layers.feeders')}
         </label>
         {#if showFeeders}
           <div class="flex items-center gap-1 px-2 pb-1 pt-0.5">
-            {#each [['LV', 'LS-trafo'], ['MS', 'MS-station'], ['HV', 'HV-station']] as [lvl, lbl]}
+            {#each [['LV', t('map.level.lvTrafo')], ['MS', t('map.level.mvStation')], ['HV', t('map.level.hvStation')]] as [lvl, lbl]}
               <button type="button" onclick={() => (feederLevel = lvl)} class="rounded px-2 py-0.5 text-[11px] {feederLevel === lvl ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">{lbl}</button>
             {/each}
           </div>
-          <p class="px-2 pb-1 text-[11px] leading-snug text-faint">Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten.</p>
+          <p class="px-2 pb-1 text-[11px] leading-snug text-faint">{t('app.layers.feedersNote')}</p>
+        {/if}
+        <!-- De kaartlaag-kiezer (f_initializeMapOverlayButtons): waarmee kleurt de kaart de panden? Stond
+             tot vandaag in een eigen `Lagen`-tegel linksonder; hier is hij één sectie verder in hetzelfde
+             paneel. Verborgen zolang het bedrijfsportaal open staat — dat scherm heeft geen kaart. -->
+        {#if geo && !portalOpen}
+          <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.overlayHeading')}</p>
+          <div class="px-2 pb-1">
+            <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} {congestionDirection} {loopLegend}
+                             onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} />
+          </div>
         {/if}
       </div>
     {/if}
   </div>
-  <!-- Legenda-popover: uitklapbaar naast 'Lagen', zelfde stijl. Toont alleen de symbolen van de actieve lagen. -->
-  <div class="relative">
-    <button
-      type="button"
-      onclick={() => (legendOpen = !legendOpen)}
-      aria-expanded={legendOpen}
-      title="Legenda tonen"
-      class="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {legendOpen ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
-      Legenda
-    </button>
-    {#if legendOpen}
-      <button type="button" class="fixed inset-0 z-20 cursor-default" aria-label="Sluiten" onclick={() => (legendOpen = false)}></button>
-      <div class="absolute right-0 top-9 z-30 w-72 rounded-lg border border-border bg-surface p-2 shadow-lg">
-        <div class="flex flex-col gap-1.5 px-1 py-1 text-xs text-muted">
-          {#if showNet && net}
-            <span class="font-heading font-semibold text-faint">Elektriciteitsnet <span class="font-normal text-muted">(spanning: kleur + dikte + dash)</span></span>
-            <span class="flex items-center gap-1.5"><span class="lg-line" style="background:#0077bb;height:2px"></span>MS 10 kV</span>
-            <span class="flex items-center gap-1.5"><span class="lg-line" style="background:#009988;height:2.5px"></span>MS 20–30 kV</span>
-            <span class="flex items-center gap-1.5"><span class="lg-line lg-dash" style="--c:#cc3311;height:3.5px"></span>HV 50–150 kV</span>
-            <span class="flex items-center gap-1.5"><span class="lg-line lg-dash" style="--c:#ffaa00;height:4px"></span>EHV 220–380 kV</span>
-            <span class="flex items-center gap-1.5"><span class="lg-line lg-dash" style="--c:#9a9a94;height:1.5px"></span>brug (geschat)</span>
-            <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:11px;height:11px;background:#e24b4a"></span>HV-station</span>
-            <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:10px;height:10px;background:#ffffff"></span>Hoofdstation</span>
-            <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:7px;height:7px;background:#34d399"></span>LS-trafo (Netstation)</span>
-            {#if knelpunt}
-              <span class="my-0.5 h-px bg-border"></span>
-              <span class="font-heading font-semibold text-faint">Trafo-belasting <span class="font-normal text-muted">(piek/capaciteit · netkaart geschat, modelknopen berekend)</span></span>
-              <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:9px;height:9px;background:#22c55e"></span>&lt; 60% ruim</span>
-              <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:9px;height:9px;background:#eab308"></span>60–80%</span>
-              <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:9px;height:9px;background:#f59e0b"></span>80–100% krap</span>
-              <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:9px;height:9px;background:#dc2626"></span>&gt; 100% overbelast</span>
-              <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:9px;height:9px;background:#6b7280"></span>onbekend</span>
-            {/if}
-            <span class="my-0.5 h-px bg-border"></span>
-          {/if}
-          {#if showCongestie && congestie}
-            <span class="font-heading font-semibold text-faint">Transportschaarste <span class="font-normal text-muted">({congMode === 'opwek' ? 'opwek/ODN' : 'afname/LDN'})</span></span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#22c55e"></span>ruim</span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#eab308"></span>beperkt</span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#f97316"></span>vol</span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#dc2626"></span>wachtrij/congestie</span>
-            <span class="my-0.5 h-px bg-border"></span>
-          {/if}
-          {#if showStoringen && storingen}
-            <span class="font-heading font-semibold text-faint">Storingen <span class="font-normal text-muted">(12 mnd, PC4)</span></span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#fde68a"></span>1–4</span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#fb923c"></span>5–9</span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:#dc2626"></span>10+</span>
-            <span class="my-0.5 h-px bg-border"></span>
-          {/if}
-          {#if showFeeders && feeders}
-            <span class="font-heading font-semibold text-faint">Verzorgingsgebieden <span class="font-normal text-muted">({feederLevel === 'LV' ? 'LS-trafo' : feederLevel === 'MS' ? 'MS-station' : 'HV-station'})</span></span>
-            <span class="flex items-center gap-1.5"><span class="lg-sw" style="background:{FEEDER_COLORS[feederLevel]};opacity:0.7"></span>gebied · optelsom van de gekoppelde panden</span>
-            <span class="flex items-center gap-1.5"><span class="lg-line lg-dash" style="--c:{FEEDER_COLORS[feederLevel]};height:2px"></span>hiërarchie geschat (attach-brug)</span>
-            <span class="my-0.5 h-px bg-border"></span>
-          {/if}
-          {#if showChargers && chargers}
-            <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:9px;height:9px;background:#a855f7"></span>Publieke laadpaal</span>
-          {/if}
-          <span class="flex items-center gap-1.5"><span class="lg-sq" style="background:var(--lux-accent-fill)"></span>Gebouw (BAG-pand)</span>
-          <span class="flex items-center gap-1.5"><span class="lg-dot" style="width:6px;height:6px;background:var(--lux-text-muted)"></span>Aansluiting (model)</span>
-        </div>
-      </div>
+  <!-- DE LEGENDA-KNOP (Auke, 27 juli): stond als zwevende LEGENDA-tegel boven-links over de kaart en
+       staat nu naast Lagen, met hetzelfde soort uitklap onder de balk. Zelfde inhoud, zelfde
+       swatch-vormen, zelfde aantallen — die komen uit lib/map/mapChrome.svelte.js, waar MapView ze in
+       publiceert. Verborgen zonder kaart en tijdens het bedrijfsportaal, net als de kaartlaag-kiezer. -->
+  {#if geo && !portalOpen}
+    <HeaderLegend />
+  {/if}
+  <!-- v_filterButton (gr_additionalOptionsButtons): opent gr_filterInterface en zet v_currentUIMode op FILTER.
+       ROUND, ICON ONLY (Auke, 27 Jul), like Lagen and Legenda beside it. The word "Filters" moved to the
+       aria-label; the tooltip already carried it. The COUNT survives: it used to sit inside the pill as a
+       chip and now hangs over the corner of the circle, so "you have a selection" is still a number you
+       can read and not a shade of the button. -->
+  <button
+    type="button"
+    onclick={toggleFilterPanel}
+    aria-pressed={filterOpen}
+    aria-label={filterOpen && selectionIds.length ? `${t('filter.panel.open')} (${selectionIds.length})` : t('filter.panel.open')}
+    data-testid="filter-button"
+    title={t('filter.panel.title')}
+    class="relative grid h-8 w-8 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {filterOpen ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/></svg>
+    {#if filterOpen && selectionIds.length}
+      <span class="pointer-events-none absolute -right-1 -top-1 grid h-4 min-w-[16px] place-items-center rounded-full bg-accent px-1 text-[10px] font-bold leading-none text-on-accent" aria-hidden="true">{selectionIds.length}</span>
     {/if}
-  </div>
+  </button>
+  <!-- De Energiehub-knop die hier stond is weg (dezelfde smaakronde, Auke 26 juli, nacht van de integratie):
+       hij zette PRECIES hetzelfde type aan als de vierde typeknop links — twee knoppen voor één ding, net als
+       bij de twee legenda-knoppen hieronder. De ingang is nu de vierde typeknop in de linker tabstrip, waar
+       de e-hub-inhoud sinds 26 juli óók staat (als contextkaart onder die knoppen). Het aantal contracten dat
+       dit knopje als badge liet zien, staat op die kaart zelf.
+       TERUGDRAAIEN = deze knop terugzetten met onclick={toggleEHubType}; die functie blijft bestaan. -->
+  <!-- DE ZON (Auke, 27 juli). Twee bedieningen, allebei klein, en de tweede hangt aan de eerste:
+       1. de SCHAKELAAR zet de zonverlichting van de kaart helemaal aan of uit, en staat STANDAARD UIT
+          — uit de doos mag er niets flikkeren, want uit betekent hier: het licht dat de app had vóór
+          de zon-unit bestond (sunLight.js geeft dan zijn neutrale rij terug);
+       2. de KLOK — speel/pauze plus de tijd- en datumuitlezing — is wat er over is van het zwevende
+          zonpaneel linksonder in de kaart. Alleen zichtbaar zolang de schakelaar aan staat. -->
+  {#if geo && !portalOpen}
+    <SunToggle />
+    {#if sunClock.enabled}<SunClock variant="bar" />{/if}
+  {/if}
   <button
     type="button"
     onclick={() => (showIntro = true)}
-    aria-label="Uitleg tonen"
-    title="Uitleg tonen"
+    aria-label={t('app.help.aria')}
+    title={t('app.help.aria')}
     class="grid h-8 w-8 place-items-center rounded-full border border-border text-muted transition hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
     <span class="font-heading text-base font-semibold">?</span>
   </button>
-  <ThemeToggle />
+  <!-- A-16: NL/EN, reachable from every screen (the header is global). Sinds 27 juli één toggle die de
+       HUIDIGE taal toont (NL of EN) plus de eigen KEY-toggle ernaast; de staat leest als tekst, niet
+       als kleur. -->
+  <!-- EQUAL GAPS BETWEEN THE THREE SQUARES (Auke, 27 Jul): language, # and sun/moon are the same 29x29
+       box, so the air between them has to be the same too. LanguageSwitch already spaces its own two
+       buttons with gap-1 (4 px); this wrapper gives #↔sun that same 4 px instead of the header's 12-16 px,
+       and the trio reads as one control block instead of two loose things. -->
+  <div class="flex items-center gap-1">
+    <LanguageSwitch />
+    <ThemeToggle />
+  </div>
+  <div data-headbar="spacer" aria-hidden="true"></div>
+  <!-- ZENMO AAN HET EIND VAN DE REGEL (Auke, 27 juli): "Plaats Zenmo aan het einde van de witregel
+       bovenaan". Het is nu het LAATSTE kind van de balk, na de thema-knop, en het eerste dat wegvalt
+       als de regel te smal wordt — liever geen tweede merk dan een tweede regel. -->
+  {#if showZenmo}
+    <div class="flex" data-headbar="zenmo"><Logo brand="zenmo" height={LOGO_H} /></div>
+  {/if}
 </header>
 
 <Onboarding open={showIntro} onclose={closeIntro} />
 
+<!-- Kaartlaag geweigerd (verbatim melding van f_setMapOverlay; de kaart valt terug op Standaard). -->
+{#if overlayBlocked}
+  <div class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-40 w-[min(460px,92vw)] -translate-x-1/2 lux-panel p-3 text-xs" role="alert" data-testid="overlay-blocked">
+    <div class="flex items-start justify-between gap-2">
+      <span class="text-text">{overlayBlocked}</span>
+      <button type="button" onclick={() => (overlayBlocked = null)} aria-label={t('map.building.close')}
+              class="-mr-1 -mt-1 grid h-5 w-5 shrink-0 place-items-center rounded text-faint hover:text-text">✕</button>
+    </div>
+  </div>
+{/if}
+
+<!-- gr_filterInterface (§6) + de FILTERMODUS-titel van f_setForcedClickScreenTitleText. -->
+<!-- E2, measured in the remake's own Level.level.xml (Zero_Interface, read-only clone): the mode title
+     txt_forcedClickTitle is one of only 7 shapes on the whole shell set in the DISPLAY face HolonBLOCK2,
+     and at 28 pt it is the largest text there. LUX2 had it at 12 px in the heading face — the smallest
+     step on the scale. Now display face, --lux-text-lg. Named deviation: the remake's 28 pt is an
+     AnyLogic canvas point size and its pixel equivalent is unmeasurable without a screenshot of the
+     running model (card A-27), so the step is taken on the LUX scale, not converted. -->
+{#if filterOpen && data}
+  <div class="pointer-events-none fixed left-1/2 top-[var(--lux-header-offset)] z-40 -translate-x-1/2 rounded-full border border-accent bg-accent/10 px-4 py-1.5 font-display text-lg tracking-wide text-accent"
+       data-testid="filter-mode-title">{t('filter.title.mode')}</div>
+  <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds} {regions}
+               ontoggleregion={(id) => { filterRegions = filterRegions.includes(id)
+                 ? filterRegions.filter((r) => r !== id) : [...filterRegions, id]
+                 commitFilters([...activeFilters], true) }}
+               typeCensus={presence.types} total={gcFacts.length}
+               errorText={filterError} promptText={filterPrompt}
+               onpick={pickFilter} onremove={removeFilter} onclearall={clearAllFilters}
+               ontogglemanual={toggleManualMode} onclearmanual={clearManualSelection}
+               onthreshold={setThreshold} onclose={toggleFilterPanel}
+               onpickgc={(id) => { selectedGcId = id; if (live) scopeSel = { type: 'gc', id } }} />
+{/if}
+
+<!-- tabEHub gr_hubSliders + gr_nfatoSettings: de 2-standen configurator.
+     Het ZWEVENDE e-hub-paneel is weg (Auke, 26 juli): de inhoud is de contextkaart onder de typeknoppen
+     geworden — zie de `ehubCard`-snippet verderop, die ControlPanel in die sleuf tekent.
+     Wat WEL over de kaart blijft hangen is de EHUB SELECTIE-band, want dat is waar het origineel hem zet
+     (screenshots-anylogic\chrome_O9iu5k57BT.png: kaart in de linkerkolom blijft staan én dimt, band over de
+     kaart). De NFATO-modal ligt daarnaast, zoals de bron ze met f_setTab wisselt op dezelfde XCode/YCode-plek. -->
+{#if ehubState.open && data}
+  {#if ehubState.phase === 'SELECTING'}
+    <EHubSelectionBanner onfinalize={finalizeEnergyHubConfiguration}
+                         oncancelselection={exitEnergyHub}
+                         ondismisserror={() => (ehubState.error = null)} />
+  {/if}
+  {#if ehubState.tab === 'NFATO'}
+    <CapacitySharingModal {gcOptions} onconfirm={confirmCapacitySharing} oncancel={cancelNfato} />
+  {/if}
+{/if}
+
+<!-- De BODY van de e-hub-contextkaart. Hij staat hier, in App, zodat elke binding en elke handler op precies
+     dezelfde plek blijft staan als toen het nog een zwevend paneel was; ControlPanel krijgt hem als snippet
+     binnen en weet verder niets van de e-hub. -->
+{#snippet ehubCard()}
+  <!-- "Terug naar Hoofdscherm" verlaat nu ook het TYPE — de kaart is een type geworden, dus terug naar het
+       hoofdscherm betekent: terug naar de schuifjes van het laatst gekozen type. "Annuleer configuratie" op de
+       band doet dat juist NIET: die stopt alleen de selectie en laat de ENERGY HUB-kaart staan, zoals het
+       origineel. -->
+  <EHubCard onstart={startEnergyHubConfiguration}
+            onreconfigure={reconfigureEnergyHub}
+            onexit={() => setEHubOpen(false)}
+            onfinalize={finalizeEnergyHubConfiguration}
+            onaddnfato={openNfatoSettings}
+            onremoveall={removeAllCapacitySharing}
+            onviewpair={viewContractPair}
+            onviewpipes={() => (showNet = !showNet)}
+            pipesOn={showNet}
+            ondismisserror={() => (ehubState.error = null)} />
+{/snippet}
+
+<!-- Multi-GC pandklik: de adres-keuze van §8 (index 0 = pandtotaal). -->
+{#if showPicker}
+  <div class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2">
+    <GcPicker pandid={buildingSel.pandid}
+              entries={buildingSel.connIds.map((id) => ({ id, known: gcIds.has(id) }))}
+              index={buildingSel.index}
+              onpick={applyBuildingIndex}
+              onclose={clearMapSelection} />
+  </div>
+{/if}
+
 <!-- Kaart-detail (mini-kaart): bij klik op een aansluiting ZONDER live detailpaneel (statische modus, of
      detailpaneel gesloten). In live-modus neemt het per-scope-detailpaneel rechts het over (L5.4). -->
-{#if selectedGc && !(live && scopeSel)}
-  <div class="pointer-events-auto fixed left-1/2 top-[72px] z-30 w-[min(360px,92vw)] -translate-x-1/2 lux-panel p-4">
+{#if selectedGc && !(live && scopeSel) && !showPicker}
+  <div class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(360px,92vw)] -translate-x-1/2 lux-panel p-4">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
-        <div class="text-xs text-faint">Aansluiting</div>
+        <div class="text-xs text-faint">{t('common.connection')}</div>
         <div class="break-all font-heading text-sm font-semibold">{selectedGc.id}</div>
       </div>
-      <button type="button" onclick={() => (selectedGcId = null)} aria-label="Sluiten"
-              class="-mr-1 -mt-1 grid h-6 w-6 shrink-0 place-items-center rounded text-faint hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
+      <button type="button" onclick={() => (selectedGcId = null)} aria-label={t('common.close')}
+              class="-mr-1 -mt-1 grid h-6 w-6 shrink-0 place-items-center rounded text-faint hover:text-text">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
-      <div><div class="text-xs text-faint">Productie</div><div class="tabular-nums">{fmtMWh(selectedGc.produced_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
-      <div><div class="text-xs text-faint">Verbruik</div><div class="tabular-nums">{fmtMWh(selectedGc.consumed_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
-      <div><div class="text-xs text-faint">Import</div><div class="tabular-nums">{fmtMWh(selectedGc.import_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
-      <div><div class="text-xs text-faint">Export</div><div class="tabular-nums">{fmtMWh(selectedGc.export_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
-      <div><div class="text-xs text-faint">Piek afname</div><div class="tabular-nums">{fmt1(selectedGc.peakDelivery_kW)} <span class="text-xs text-muted">kW</span></div></div>
-      <div><div class="text-xs text-faint">Piek teruglev.</div><div class="tabular-nums">{fmt1(selectedGc.peakFeedin_kW)} <span class="text-xs text-muted">kW</span></div></div>
+    <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+      <div><div class="text-xs text-faint">{t('common.production')}</div><div class="tabular-nums">{fmtMWh(selectedGc.produced_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
+      <div><div class="text-xs text-faint">{t('common.consumption')}</div><div class="tabular-nums">{fmtMWh(selectedGc.consumed_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
+      <div><div class="text-xs text-faint">{t('common.import')}</div><div class="tabular-nums">{fmtMWh(selectedGc.import_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
+      <div><div class="text-xs text-faint">{t('common.export')}</div><div class="tabular-nums">{fmtMWh(selectedGc.export_MWh)} <span class="text-xs text-muted">MWh</span></div></div>
+      <div><div class="text-xs text-faint">{t('common.peakOfftake')}</div><div class="tabular-nums">{fmt1(selectedGc.peakDelivery_kW)} <span class="text-xs text-muted">kW</span></div></div>
+      <div><div class="text-xs text-faint">{t('app.readout.peakFeedinShort')}</div><div class="tabular-nums">{fmt1(selectedGc.peakFeedin_kW)} <span class="text-xs text-muted">kW</span></div></div>
     </div>
   </div>
 {/if}
@@ -492,19 +1470,22 @@
   </div>
 {/if}
 
-<main aria-busy={loading || busy} class="pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0">
+<!-- The zones of the original: left rail / map / right rail. The strip that used to run across the top
+     (Z6: klok, weer, logo's) is gone — smaakronde 1, Auke 26 juli — and its grid row with it.
+     The grid itself is in the <style> block at the bottom of this file. -->
+<main aria-busy={loading || busy} class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0">
   {#if error}
-    <div class="pointer-events-auto mx-auto mt-4 w-[min(560px,92vw)] lux-panel p-4 text-danger-fg lg:absolute lg:left-1/2 lg:top-[76px] lg:mt-0 lg:-translate-x-1/2">
+    <div class="pointer-events-auto mx-auto mt-4 w-[min(560px,92vw)] lux-panel p-4 text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2">
       Kon dataset <code>{dataset}</code> niet laden ({error}). Start de engine-server met
       <code>powershell spike/tools/run_server.ps1</code>, of genereer de statische data met
       <code>run_loader.ps1</code> / <code>run_woonwijk.ps1</code>.
     </div>
   {:else if loading}
     <!-- Skeleton van de echte layout, zodat de dataset lijkt te materialiseren i.p.v. een lege 'Laden…' -->
-    <div class="panel-dock panel-left lux-scroll pointer-events-auto w-full">
+    <div class="panel-dock panel-left pointer-events-auto w-full">
       <section class="lux-panel p-4">
         <Skeleton h="1.25rem" w="55%" />
-        <div class="mt-5 space-y-5">
+        <div class="mt-6 space-y-6">
           {#each Array(4) as _, i (i)}
             <div class="space-y-2">
               <Skeleton h="0.7rem" w="45%" />
@@ -514,7 +1495,7 @@
         </div>
       </section>
     </div>
-    <div class="panel-dock panel-right lux-scroll pointer-events-auto w-full">
+    <div class="panel-dock panel-right pointer-events-auto w-full">
       <div class="space-y-3">
         <section class="lux-panel p-4">
           <Skeleton h="1.4rem" w="60%" />
@@ -530,14 +1511,24 @@
         <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
       </div>
     </div>
-    <div class="pointer-events-none absolute left-1/2 top-[72px] z-10 -translate-x-1/2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs text-muted backdrop-blur">
+    <div class="pointer-events-none absolute left-1/2 top-[var(--lux-header-offset)] z-10 -translate-x-1/2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs text-muted backdrop-blur">
       Laden…{#if live} <span class="text-faint">de engine rekent de dataset door</span>{/if}
     </div>
   {:else if data}
     <!-- Left panel: interactive controls (floats over the map from lg up, stacks on narrow screens) -->
-    <div class="panel-dock panel-left lux-scroll pointer-events-auto w-full">
+    <div class="panel-dock panel-left pointer-events-auto relative w-full">
+      <!-- gr_filterOverlay (§6): in FILTER-modus slikken rect_filterModusSettingClickBlocker /
+           ...SettingBlocker de kliks op het slider-gebied, met de verbatim uitleg erbij. -->
+      <!-- EHUBSELECTION deelt deze blokkade: de bron toont daar hetzelfde filter-interface (spec §7.1). -->
+      {#if filterOpen || ehubState.phase === 'SELECTING'}
+        <div class="filter-blocker" data-testid="filter-blocker" aria-hidden="true">
+          <p>{t('filter.overlay.blockExplanation')}</p>
+        </div>
+      {/if}
       {#if live && catalog}
-        <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} onscenario={onScenarioPick} {busy} />
+        <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} onscenario={onScenarioPick} {busy}
+                      onehub={setEHubOpen} ehubOpen={ehubState.open} {ehubCard}
+                      ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')} />
       {:else}
         <Panel title="Interactieve sliders">
           <p class="text-sm text-muted">De engine-server draait niet, dus dit is een statische momentopname.</p>
@@ -547,11 +1538,35 @@
     </div>
 
     <!-- Right panel: gebiedsresultaten, of (L5.4) het per-scope-detailpaneel na een kaartklik op pand/trafo -->
-    <div class="panel-dock panel-right lux-scroll pointer-events-auto w-full">
+    <div class="panel-dock panel-right pointer-events-auto w-full">
       {#if live && scopeSel}
-        <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
-                    onback={() => (scopeSel = null)}
-                    onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
+        {#if companyAvailable && rightView !== 'company'}
+          <!-- Aanzichtkeuze, alleen bij een bedrijfsaansluiting: de aansluiting zelf, of het bedrijfsscherm.
+               Verborgen zodra het bedrijfsportaal open staat: dat is een volledig scherm en heeft zijn eigen
+               "Terug naar hoofdscherm" (Z4, AnyLogic-volgorde). -->
+          <!-- A2 (Auke, 26 juli): de laatste losse keuzerij van de app staat nu in dezelfde vierkante
+               keuzelijst als alle andere. Zelfde rol (tablist), zelfde aria-label, zelfde testid, zelfde
+               waarden — alleen de vorm verandert. -->
+          <div class="mb-3">
+            <SegmentedControl
+              size="sm"
+              ariaLabel={t('app.gcView.aria')}
+              testid="company-view-switch"
+              value={rightView}
+              onselect={(v) => (rightView = v)}
+              options={[{ value: 'scope', label: t('app.gcView.connection') }, { value: 'company', label: t('app.gcView.company') }]} />
+          </div>
+        {/if}
+        {#if companyAvailable && rightView === 'company'}
+          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {busy}
+                        onback={() => { rightView = 'scope'; scopeSel = null }}
+                        onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
+                        onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
+        {:else}
+          <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
+                      onback={() => (scopeSel = null)}
+                      onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
+        {/if}
       {:else}
         <ResultsPanel {data} {busy} {dataset} {live} highlightId={selectedGcId} {baseline} />
       {/if}
@@ -560,6 +1575,26 @@
 </main>
 
 <style>
+  /* ── THE TOP BAR STAYS ONE ROW (Auke, 27 Jul) ────────────────────────────────────────────────────
+     The reasoning, the drop order and the anti-flap margin are in the script, at `ONE ROW UNTIL BOTH
+     LOGOS ARE GONE`. Three rules is all it takes here:
+
+     1. nowrap is the NORMAL state. Wrapping is what the instruction wants to avoid, so it is only
+        switched on by `.is-wrapping`, which the fit only sets once both logos have already gone.
+     2. every direct child keeps its natural width (`flex: 0 0 auto`). Without this the buttons would
+        quietly squeeze themselves on a narrow window instead of overflowing, the row would always
+        "fit", and no logo would ever be dropped — and the width measurement would be measuring the
+        squeezed sizes, not the real ones.
+     3. the two spacers are the exception: they grow from zero, split the free space evenly and so
+        centre the button block. In the two-row fallback they collapse to nothing (the rows are centred
+        by justify-content there) but they stay in the DOM, so the measured row cost does not change
+        between the two modes. */
+  header { flex-wrap: nowrap; }
+  header > :global(*) { flex: 0 0 auto; }
+  header > :global([data-headbar='spacer']) { flex: 1 1 0%; }
+  header.is-wrapping { flex-wrap: wrap; justify-content: center; }
+  header.is-wrapping > :global([data-headbar='spacer']) { flex: 0 0 0%; }
+
   /* Indeterminate voortgangsbalk (schuift herhaald over de volle breedte). */
   .progress-bar { width: 35%; will-change: transform; animation: lux-progress 1.15s ease-in-out infinite; }
   @keyframes lux-progress {
@@ -570,25 +1605,93 @@
     .progress-bar { animation-duration: 0.01ms; width: 100%; opacity: 0.6; }
   }
 
-  /* Vanaf lg (1024px) dokken de panelen als zwevende overlays over de kaart. In plaine CSS-mediaquery i.p.v.
-     Tailwind `lg:w-[..]`, omdat arbitraire-waarde + responsive-variant in deze build niet betrouwbaar aanslaat
-     (niet-arbitraire varianten zoals `lg:absolute` wél). Compound-selector wint qua specificity van `.w-full`. */
+  /* ── THE ZONE GRID — the original's rough order (plan "Svelte UI in the AnyLogic order", phase 1) ──
+     The original app lays its screens out like this (measured off screenshots-anylogic\chrome_qj2sOwbncI.png,
+     a 2500 px window: left rail 0-18 %, map 18.7-67 %, right rail 68.8-99 %):
+
+         ┌──────────┬─────────────────────┬─────────────────────┐
+         │ Z1 rail  │ Z3 map              │ Z2 rail             │
+         │ scenario │ (shows through)     │ results tabs        │
+         │ + types  │                     │                     │
+         │ + card   │                     │                     │
+         └──────────┴─────────────────────┴─────────────────────┘
+
+     THE TOP STRIP (Z6) IS GONE — smaakronde 1, Auke 26 juli. Its grid row went with it, so the rails now
+     start directly under the header (padding-top = --lux-header-gap) and no empty band is left behind.
+     --lux-header-offset still counts the old strip in, so the things that float OVER the map (meldingen,
+     de modus-titel, de pand-kiezer) clear 52 px more than the rails do; that token lives in lux-tokens.css
+     and is left alone. The legenda and the sun clock are no longer among them — since 27 July (Auke) they
+     are buttons IN the top bar, not controls floating over the map.
+
+     From lg up this <main> IS that grid; the column widths are the --lux-rail-* tokens, so one place
+     decides them and the components that have to clear a rail can read --lux-dock-left-clear /
+     --lux-dock-right-clear instead of hardcoding 360 / 464 px.
+
+     WHAT STAYS DIFFERENT ON PURPOSE (ground rule 3 — the web version wins where it is nicer): the map
+     is NOT inside the middle column. It is full-bleed behind the whole grid and the two rails float
+     over it, which AnyLogic cannot do. The grid only decides where the rails sit and how wide they
+     are; the middle column is the air between them, and that air is where the map shows through.
+     Nothing that floats today was un-floated. Below lg everything stacks in document order, unchanged.
+
+     Replaces the previous absolute docking (top/bottom/left/right + fixed widths). The rails start at
+     padding-top = --lux-header-gap (72px with an unwrapped header), directly under the header.
+     Measured on a 1600x900 window before the strip was removed: strip at y=72, rails at y=124, columns
+     336 / 776 / 440; the columns are unchanged, only the strip row is gone. */
   @media (min-width: 1024px) {
+    .zone-grid {
+      display: grid;
+      grid-template-columns: var(--lux-rail-left-w) minmax(0, 1fr) var(--lux-rail-right-w);
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-areas: "rail-left map rail-right";
+      column-gap: var(--lux-zone-gap);
+      padding: var(--lux-header-gap) var(--lux-zone-gap) var(--lux-zone-gap);
+    }
     .panel-dock {
-      position: absolute;
-      top: 64px;
-      bottom: 12px;
-      max-width: calc(100vw - 24px);
+      /* relative, not static: the filter blocker inside the left rail positions against this box. */
+      position: relative;
+      min-height: 0;
       overflow-y: auto;
     }
-    .panel-dock.panel-left { left: 12px; width: 336px; padding-right: 4px; }
-    .panel-dock.panel-right { right: 12px; width: 440px; padding-left: 4px; }
+    .panel-dock.panel-left { grid-area: rail-left; padding-right: var(--lux-space-1); }
+    .panel-dock.panel-right { grid-area: rail-right; padding-left: var(--lux-space-1); }
+  }
+  /* Wide screens give the results rail more width, so the chosen chart gets something like the roomy
+     canvas the original has — there the right column is ~30 % of the window. Was 560px from 1600px up;
+     now --lux-rail-right-w-wide (600px) from 1700px up, because at exactly 1600 the map column was left
+     with 616px against 600px of results, and then the map is no longer the middle of anything.
+     Measured: 1600px window -> columns 336 / 776 / 440; 1700px -> 336 / 716 / 600. */
+  @media (min-width: 1700px) {
+    .zone-grid { grid-template-columns: var(--lux-rail-left-w) minmax(0, 1fr) var(--lux-rail-right-w-wide); }
   }
 
-  /* Legenda-symbolen (spiegelt MapView): kleine lijn-/punt-/vlak-swatches in de Legenda-popover. */
-  .lg-dot { display: inline-block; border-radius: 9999px; flex: none; }
-  .lg-sq { display: inline-block; width: 11px; height: 9px; border-radius: 2px; flex: none; }
-  .lg-line { display: inline-block; width: 16px; border-radius: 1px; flex: none; }
-  .lg-dash { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px) !important; }
-  .lg-sw { display: inline-block; width: 12px; height: 10px; border-radius: 2px; opacity: 0.55; flex: none; }
+  /* Auke, 27 Jul: the rails scroll, but show no scrollbar — the thin bar on the inner edge of each rail
+     was reading as a seam down the middle of the screen. Wheel, trackpad, keyboard and drag-select all
+     keep working; only the visible track is gone. Popovers keep their `lux-scroll` bar, because there
+     the bar is the only hint that the list continues. */
+  .panel-dock { scrollbar-width: none; }
+  .panel-dock::-webkit-scrollbar { display: none; }
+
+  /* gr_filterOverlay: de klik-blokkade over het scenario/slider-gebied tijdens FILTER-modus. */
+  .filter-blocker {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    padding: var(--lux-space-4);
+    border-radius: var(--lux-radius-md);
+    background: color-mix(in srgb, var(--lux-surface) 78%, transparent);
+    backdrop-filter: blur(2px);
+  }
+  .filter-blocker p {
+    max-width: 15rem;
+    text-align: center;
+    font-size: var(--lux-text-xs);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--lux-text-muted);
+  }
+
+  /* De .lg-*-swatches stonden hier voor de Legenda-popover in de kop; die popover is weg (smaakronde 1).
+     MapView heeft zijn eigen kopie voor de kaart-uitleesvensters — die blijft daar staan. */
 </style>
