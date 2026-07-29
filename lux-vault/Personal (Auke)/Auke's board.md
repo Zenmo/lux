@@ -14,6 +14,7 @@ kanban-plugin: board
 	- **C** — **testbench development**. Borrowed straight from chip design, where someone who does not write the code has written the bench that judges it for thirty years. *(no work; strongest with engineers, but it is a generic term we cannot own)*
 	- **D** — something else you say out loud and I write in. *(no work)*
 	**Answer nothing and nothing changes** — the note keeps saying bench coding.
+	Auke: i've answered elsewhere and there is now a list of options to put to the team in the note.
 - [ ] **A-50 · Two things the screen used to admit are missing are now simply not there. Is that what you want?**
 	Your team asked for the words *"nog niet gebouwd"* to go, and they are gone everywhere. Nine of the eleven places got real numbers instead. **Two could not**, because the calculator has nothing to send there — so instead of a box saying so, they were taken off the screen: the **transport page with the truck-and-van sliders**, and the **"Lokaal niveau" block with the Zonnepark / Windpark / Buurtbatterij buttons**. The gaps themselves are still written down; they are just no longer visible to anyone looking at the app.
 	**Do you want those two admissions back on screen?**

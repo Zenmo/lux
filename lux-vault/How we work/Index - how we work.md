@@ -6,7 +6,7 @@ Two notes come before all of these and live in the vault root: [[Workflow]] — 
 
 | Note | What it answers, and when to open it |
 |---|---|
-| [[How we build software here]] | Bench coding: the six rules, the instruments that are actually running, where the method comes from, and what it does not catch. |
+| [[How we build software here]] | IFR — Instrument Flight Rules: the six rules, the instruments that are actually running, where the method comes from, what it does not catch, and the 20 names the team can choose from. |
 | [[Where a new note goes]] | Which of the five folders a new note belongs in. Open it before writing one. |
 | [[Vault reorganisation - what changed and why]] | The 27 July reorganisation: where every note went, what was split, what was renamed. |
 | [[Colour never carries meaning alone]] | The standing accessibility rule — colour plus shape, outline and a numbered legend — and where the screens still break it. |

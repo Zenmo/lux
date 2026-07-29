@@ -1,8 +1,14 @@
 # How we build software here
 
-**Bench coding.** The behaviour is written down in ordinary words, the machine writes the code, and the bench — the instruments — decides whether it is right.
+**IFR — Instrument Flight Rules.** A specification-led method in which AI-written implementations are directed and judged through tests, gates, measurements and other observable evidence, rather than through inspection of the source code.
 
-A bench is the workbench a thing gets bolted onto and measured on. Nothing here is believed because it looks right; it is believed because an instrument said so, and the instrument is named, repeatable and printed with its numbers.
+In aviation, IFR lets a pilot fly on instruments, procedures and external control rather than by judging the aircraft's position through the window. That is the metaphor. The person directing the work does not read the source. The work is judged through instruments: specifications, automated tests, test benches, builds, frozen expected outputs, numerical checks, screenshots, probes, logs and acceptance gates.
+
+Flying by sight means the work looks like it is going in the right direction, so you keep going. Flying on instruments means success is decided by evidence agreed in advance and visible to anyone.
+
+- The human sets the destination, the operating limits, the expected behaviour and the acceptance criteria.
+- The machine produces and changes the implementation.
+- The implementation is accepted only when the instruments give the required evidence.
 
 ---
 
@@ -22,7 +28,7 @@ A bench is the workbench a thing gets bolted onto and measured on. Nothing here 
 
 ---
 
-## What is on the bench today
+## Which instruments are installed today
 
 Numbers measured in this repository.
 
@@ -43,7 +49,7 @@ Numbers measured in this repository.
 
 **Six independent windows on the work**, each with what it proves and what it cannot: [[Watching the work - a director's guide]].
 
-### The fuller bench, in the sibling project
+### The fuller panel, in the sibling project
 
 `C:\dev\flex-lab` runs the same method with more instruments built:
 
@@ -80,7 +86,9 @@ The clause on the other side of that table is missing here. In a real team the d
 
 ---
 
-## What the bench does not catch
+## What the instruments do not catch
+
+A passing instrument does not prove that every possible problem has been covered. The quality of the result still depends on the quality and completeness of the specification and of the instruments themselves.
 
 **A specification that is wrong or silent.** Gates check the software against what was asked for. They never check whether what was asked for was safe. The documented case: a [security review](https://neilmadden.blog/2025/06/06/a-look-at-cloudflares-ai-coded-oauth-library/) of Cloudflare's machine-written OAuth library found permissive cross-origin rules, missing security headers, a deprecated grant type and biased random token generation — with a passing test suite.
 
@@ -95,6 +103,37 @@ The clause on the other side of that table is missing here. In a real team the d
 **Requirement to test.** There is no mechanical link from a written requirement to the check that proves it. That link exists in intent, not in software.
 
 **More than one director.** Nobody but Auke has yet driven work this way here.
+
+---
+
+## The name, for the team to choose
+
+The name in use is **IFR for Software — Instrument Flight Rules**. It supports the phrases "we work IFR", "IFR-rated", and "fly the instruments, not the vibes". These are the candidates on the table:
+
+| # | Name | Why it fits |
+|---|---|---|
+| 1 | **IFR for Software — Instrument Flight Rules** | The strongest overall metaphor. The work is directed and judged through instruments rather than by visually inspecting the code. Memorable, and it becomes an adjective for free. |
+| 2 | Instrument-Guided Development | A clear descriptive name. The work is steered and evaluated through tests, measurements, builds, probes and screenshots. |
+| 3 | Evidence-Gated Development | Emphasises that a change is accepted only when it produces predefined evidence. Disciplined without claiming correctness has been proven. |
+| 4 | Prose-Directed Engineering | Accurately describes the human role: directing implementation through written specifications, instructions, constraints and acceptance criteria. |
+| 5 | Contract-Guided Development | Treats the behavioural contract as the durable asset. The code is one implementation of that contract, not the source of truth. |
+| 6 | Acceptance-Led Engineering | The definition of acceptable behaviour leads the process instead of being added after implementation. |
+| 7 | Instrumented AI Development | Acknowledges the use of AI while clearly distinguishing the method from casual AI-assisted coding. |
+| 8 | Behaviour-First Engineering | Centres the process on externally observable behaviour rather than the internal structure of the source. |
+| 9 | Testbench-Guided Development | Connects the method to established engineering practice, where a separate testbench decides whether an implementation behaves correctly. |
+| 10 | Outcome-Gated Development | Work proceeds only when the required observable outcomes have passed their defined gates. |
+| 11 | Specification-to-Evidence Engineering | Describes the whole path: begin with a written specification, finish with evidence that the implementation satisfies it. |
+| 12 | Evidence-First Delivery | The deliverable is not merely working code, but credible and inspectable evidence that the required behaviour was achieved. |
+| 13 | Observable Development | Everything important must become externally observable — tests, counts, builds, reports, screenshots. |
+| 14 | Measured Software Development | Decisions rest on measured results rather than on confidence, intuition or the appearance of the generated code. |
+| 15 | Acceptance-Controlled Development | The human keeps control by defining the conditions under which an AI-written implementation may be accepted. |
+| 16 | Gate-Driven Development | Highlights the machinery: automated and manual gates decide whether work may proceed. |
+| 17 | Behavioural Contract Engineering | Positions the written description of required behaviour as the central engineered artefact. |
+| 18 | Prose-to-Evidence Development | A compact description of the workflow: written intentions in, observable evidence out. |
+| 19 | Instrument-Checked Development | Cautious and accurate. The implementation has been checked through defined instruments, with no claim of complete proof or formal verification. |
+| 20 | PAVE — Prose, Acceptance, Verification, Evidence | Four central elements in one acronym: behaviour described in prose, acceptance defined in advance, implementation verified through instruments, evidence retained. |
+
+Two facts worth having before voting. **IFR is free in software** — no methodology, framework, book or tool carries the name; the unrelated uses are the International Federation of Robotics, a Dynamics 365 reseller and a memory block in some microcontrollers. And **four of the candidates sit close to names that are already taken**: *spec-driven development* is an established movement, *evidence-based software engineering* is a long-standing academic term, *behaviour-driven development* is Dan North's, and *harness engineering* is in circulation — so numbers 3, 8 and 9 will each be heard as a near-miss of something else.
 
 ---
 
