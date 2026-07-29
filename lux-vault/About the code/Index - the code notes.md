@@ -23,6 +23,7 @@ Start at [[Repo map]], then pick what you need.
 | [[Research - UI text management (NL-EN)]] | How the Dutch and English texts of the interface are managed, and who owns which string. |
 | [[UI key screenshots]] | 35 pictures of the app with every text replaced by its row name — read a button, find its row in the word list. |
 | [[Research - sun rise and set in 3D-plus mode]] | Can the sun rise and set realistically in the 3D view while the simulation runs, and what would it cost. |
+| [[Analysis - shadows on the business park]] | Why the business park looks shadowless while the houses do not - measured, with evening screenshots. |
 | [[Kotlin middleware - Track K research]] | Whether a Kotlin layer belongs between the Java engine and the web interface. Research; the decision is open. |
 | [[Leidraad charts - parked until content]] | Why two chart buttons were removed, and what has to exist before they come back. |
 

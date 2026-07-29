@@ -2,6 +2,16 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-29 — The business park does have shadows; at midday nobody has them
+
+**Asked**: why are there shadows in the live simulation of the residential area but not on the business park — set the clock to the evening, check it, and show it in a picture. Note: [[Analysis - shadows on the business park]], six screenshots in `assets\` (out of git, as attachments are).
+
+- **Measured on the running app** by capturing each frame twice — shadow at the shipped strength, then shadow off — and subtracting pixel by pixel. At **13:00** the cast shadow covers **0.07%** of the picture on the business park and **0.12%** in the residential area: invisible in both. At **20:30** it is **7.9%** against **10.9%**, and a shadowed pixel is equally dark in both (25 of 255).
+- **The difference is roof shape, not settings.** Share of surface that is sloping roof, out of the roof model files: residential **20.3%**, business park **0.4%** (68.7% dead flat). A pitched roof shades itself all day; a flat hall roof can only brighten or dim as a whole — which is the "roof colours change with the sun" Auke saw.
+- **Ground actually covered by shadow**, computed from the roof models on a 1-metre grid: 60° sun → 4.9% vs 2.1%; 12° sun → 27.4% vs 14.5%. Half as much, spread over 133 ha with 150 buildings against 49 ha with 654.
+- **Ruled out**: the 3D+ roofs mount on the business park (150 buildings), the shadow strength is identical in both areas, and switching areas keeps the 3D+ view. One real gap: 12 of 162 business-park buildings have no 3D roof and are drawn as plain blocks, which cast nothing (4 of 658 in the residential area).
+- **Checked**: no code touched, so no gate; the app was only read and photographed. The "turned up to maximum" screenshot is a live experiment in the browser, not a change to the app — every band lines up with a hall, which is what proves the geometry is right.
+
 ## 2026-07-29 — The method is written down as a method, with a working name: bench coding
 
 **Asked**: write the approach up under a name that sounds serious, researched by a team of agents, with comparable teams and publications linked. Then, on the first draft: no meta information at all — the method and the name, and nothing about why the description was made.
