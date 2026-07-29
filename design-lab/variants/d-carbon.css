@@ -1,0 +1,260 @@
+/* ============================================================================
+   LOOK D — "CARBON"
+   School: IBM's Carbon Design System (the productive, not expressive, side of it).
+   Leaned on: Carbon "Tabs / Style" (selected tab = 2px border + weight 600 at 14px,
+   16px horizontal / 8px vertical padding), the spacing scale ($spacing-03 = 8,
+   $spacing-05 = 16, $spacing-07 = 32), the productive type set (label-01 12/16/400
+   at .32px tracking, body-compact-01 14/18/400 at .16px, heading-compact-02 16/22/600,
+   heading-03 20/28/400 — weights 400 and 600 ONLY, never 700), the g10/g100 layer
+   greys, and Carbon's 2px inset focus ring.
+
+   THREE THINGS DELIBERATELY MOVED
+     1. Every corner squares off. Radius 0 on the whole column, including the focus
+        ring and the ⓘ button, and shadows are gone: depth is carried by layered
+        greys (page → layer-01 → layer-02) and 1px rules, the way Carbon does it.
+     2. The grey "compute a year" banner becomes a Carbon primary button: full-bleed,
+        filled, 64px tall, with the icon pushed into the right corner. It stops being
+        a notice and starts being the button it always wanted to be.
+     3. The six chart buttons become a Carbon content switcher — six connected
+        rectangles, no gaps, and the chosen one flips to a near-black fill. The three
+        that did not fit sit indented 32px behind a vertical rule, which is Carbon's
+        way of saying "these belong to the row above".
+
+   CONTRAST PAIRS INTENDED TO CLEAR THE FLOOR (WCAG: 4.5:1 text, 3:1 marks)
+     light  #161616 on #ffffff  17.9:1   selected tab / chart title / big numbers
+     light  #525252 on #f4f4f4   7.5:1   every quiet label (key-figure caption, radios)
+     light  #007e84 on #ffffff   4.9:1   the 2px accent bar, links, focus ring
+     light  #ffffff on #007e84   4.9:1   the filled action button and the chosen
+                                         chart button (#ffffff on #161616, 17.9:1)
+     dark   #f4f4f4 on #262626  13.6:1   selected tab / chart title / big numbers
+     dark   #c6c6c6 on #393939   6.5:1   every quiet label
+     dark   #3aacb1 on #161616   6.9:1   the 2px accent bar and focus ring
+   ============================================================================ */
+
+/* ---- palette, twice. Light is the default; dark overrides it below. ---- */
+[data-variant="d"] {
+  --v-bg: #f4f4f4;              /* Carbon g10 $background — the page under everything */
+  --v-layer-01: #ffffff;        /* first surface on the page */
+  --v-layer-02: #f4f4f4;        /* second surface, on layer-01 */
+  --v-layer-accent: #e0e0e0;    /* the resting bed of a contained tab */
+  --v-layer-selected: #e0e0e0;  /* $layer-selected-01 */
+  --v-inverse: #161616;         /* $layer-selected-inverse — the loudest fill there is */
+  --v-on-inverse: #ffffff;
+  --v-border-subtle: #e0e0e0;
+  --v-border-strong: #8d8d8d;
+  --v-text: #161616;
+  --v-text-2: #525252;
+  --v-accent: #007e84;          /* the 2px bar + link colour; LUX teal, not IBM blue */
+  --v-accent-fill: #007e84;     /* button fill — same in both themes, white ink on it */
+  --v-on-accent-fill: #ffffff;
+  --v-focus: #007e84;
+  --v-focus-inverse: #ffffff;   /* focus drawn on top of an inverse fill */
+  --v-s1: #1192e8;  --v-s2: #b28600;   /* Carbon categorical: cyan-50, yellow-50 */
+  --v-s3: #198038;  --v-s4: #9f1853;   /* green-60, magenta-70 */
+  --v-fill-1: rgb(17 146 232 / 0.14);
+  --v-fill-2: rgb(178 134 0 / 0.18);
+}
+[data-theme="dark"] [data-variant="d"] {
+  --v-bg: #161616;              /* Carbon g100 */
+  --v-layer-01: #262626;
+  --v-layer-02: #393939;
+  --v-layer-accent: #393939;
+  --v-layer-selected: #525252;
+  --v-inverse: #f4f4f4;
+  --v-on-inverse: #161616;
+  --v-border-subtle: #393939;
+  --v-border-strong: #6f6f6f;
+  --v-text: #f4f4f4;
+  --v-text-2: #c6c6c6;
+  --v-accent: #3aacb1;
+  --v-accent-fill: #007e84;
+  --v-on-accent-fill: #ffffff;
+  --v-focus: #6cc5c9;
+  --v-focus-inverse: #161616;
+  --v-s1: #33b1ff;  --v-s2: #f1c21b;   /* Carbon dark categorical: cyan-40, yellow-30 */
+  --v-s3: #42be65;  --v-s4: #ff7eb6;   /* green-40, magenta-40 */
+  --v-fill-1: rgb(51 177 255 / 0.16);
+  --v-fill-2: rgb(241 194 27 / 0.16);
+}
+
+/* Feeding the skeleton's own rules from here is cheaper than re-writing them. */
+[data-variant="d"] {
+  --lux-radius-sm: 0; --lux-radius-md: 0; --lux-radius-lg: 0;
+  --lux-radius-full: 0; --lux-radius-brand: 0;
+  --lux-border: var(--v-border-subtle);
+  --lux-border-strong: var(--v-border-strong);
+  --lux-text-faint: var(--v-text-2);
+  --lux-focus: var(--v-focus);
+  --lux-series-electricity: var(--v-s1);
+  --lux-series-solar: var(--v-s2);
+  --lux-flow-import-power: var(--v-s3);
+  --lux-series-wind: var(--v-s4);
+
+  gap: 0;                        /* blocks butt together; rules and layers divide them */
+  background: var(--v-bg);
+  border: 1px solid var(--v-border-strong);
+  color: var(--v-text);
+  font-size: 14px;
+  line-height: 18px;
+  letter-spacing: 0.16px;        /* Carbon body-compact-01 */
+}
+[data-variant="d"] * { border-radius: 0; }
+
+/* Carbon draws focus INSIDE the box, 2px, no offset — it never grows the element. */
+[data-variant="d"] :focus-visible { outline: 2px solid var(--v-focus); outline-offset: -2px; }
+[data-variant="d"] .rc__seg-btn.is-on:focus-visible { outline-color: var(--v-focus-inverse); }
+
+/* ---- contained tabs: 48px, 1px dividers, 2px accent bar on top of the chosen one ---- */
+[data-variant="d"] .rc__tabbar { gap: 1px; background: var(--v-border-strong); }
+[data-variant="d"] .rc__tab {
+  min-height: 48px; padding: 0 8px; gap: 8px;
+  background: var(--v-layer-accent);
+  color: var(--v-text-2);
+  border-top: 2px solid transparent;   /* reserved so nothing shifts when selected */
+  font-weight: 400;
+}
+[data-variant="d"] .rc__tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+[data-variant="d"] .rc__tab:hover:not(.is-on) { background: var(--v-layer-selected); color: var(--v-text); }
+/* Three cues, none of them hue: the 2px bar, the layer flip, weight 600. */
+[data-variant="d"] .rc__tab.is-on {
+  background: var(--v-layer-01);
+  color: var(--v-text);
+  border-top-color: var(--v-accent);
+  font-weight: 600;
+}
+
+/* ---- the banner, promoted to a primary button with the icon in the right corner ---- */
+[data-variant="d"] .rc__cta {
+  min-height: 64px; padding: 12px 16px; gap: 16px;
+  background: var(--v-accent-fill);
+  color: var(--v-on-accent-fill);
+  border: 0;
+}
+[data-variant="d"] .rc__cta-mark { order: 2; margin-left: auto; }
+[data-variant="d"] .rc__cta-text { order: 1; font-weight: 600; }
+[data-variant="d"] .rc__cta-note { font-weight: 400; font-size: 12px; line-height: 16px; letter-spacing: 0.32px; margin-top: 4px; }
+
+/* ---- the control card: one layer-01 block, three bands inside it ---- */
+[data-variant="d"] .rc__ctrlcard { background: var(--v-layer-01); border-top: 1px solid var(--v-border-subtle); }
+[data-variant="d"] .rc__pillband { gap: 0; }
+[data-variant="d"] .rc__pillband--slots { padding: 16px 16px 8px; }
+/* "Did not fit" = subordinate, so: indent to $spacing-07 and draw the rule that says so. */
+[data-variant="d"] .rc__pillband--overflow { position: relative; padding: 0 16px 16px 32px; }
+[data-variant="d"] .rc__pillband--overflow::before {
+  content: ""; position: absolute; left: 16px; top: 0; bottom: 16px;
+  width: 1px; background: var(--v-border-strong);
+}
+
+/* ---- content switcher: connected rectangles, no gaps, 1px hairlines between ---- */
+[data-variant="d"] .rc__seg {
+  gap: 0; width: 100%; flex-wrap: nowrap;
+  border: 1px solid var(--v-border-strong);
+}
+[data-variant="d"] .rc__seg-btn {
+  flex: 1 1 0; min-height: 40px; padding: 0 4px;
+  background: transparent; color: var(--v-text-2);
+  font-size: 14px; font-weight: 400; letter-spacing: 0.16px;
+  border-bottom: 2px solid transparent;   /* the bar's slot, always reserved */
+}
+[data-variant="d"] .rc__seg-btn + .rc__seg-btn { border-left: 1px solid var(--v-border-subtle); }
+[data-variant="d"] .rc__seg-btn:hover:not(.is-on) { background: var(--v-layer-selected); color: var(--v-text); }
+/* The loudest choice on the panel gets the loudest mark: a full fill flip to near-black,
+   plus weight 600, plus the 2px bar underneath. Works with every colour removed. */
+[data-variant="d"] .rc__seg-btn.is-on {
+  background: var(--v-inverse); color: var(--v-on-inverse);
+  font-weight: 600; border-bottom-color: var(--v-accent);
+}
+
+/* ---- radios and the overflow row: same shape, one size down (Carbon sm = 32px) ---- */
+[data-variant="d"] .rc__seg--sm .rc__seg-btn { min-height: 32px; }
+[data-variant="d"] .rc__radioarea {
+  background: var(--v-layer-02);
+  border-top: 1px solid var(--v-border-subtle);
+  padding: 16px; gap: 16px;
+}
+[data-variant="d"] .rc__radiorow { flex-direction: column; align-items: stretch; gap: 4px; }
+[data-variant="d"] .rc__radiolabel {
+  font-size: 12px; line-height: 16px; letter-spacing: 0.32px;
+  font-weight: 400; color: var(--v-text-2);
+}
+/* A radio is a smaller decision than a chart, so it gets the quieter Carbon mark:
+   layer step + 1px outline + 2px bar + weight 600. Four cues, still no hue. */
+[data-variant="d"] .rc__radioarea .rc__seg-btn.is-on,
+[data-variant="d"] .rc__pillband--overflow .rc__seg-btn.is-on {
+  background: var(--v-layer-selected); color: var(--v-text);
+  box-shadow: inset 0 0 0 1px var(--v-border-strong);
+}
+
+/* ---- the results surface: layer-01 on the page, 16px rhythm throughout ---- */
+[data-variant="d"] .rc__surface {
+  margin-top: 16px;
+  background: var(--v-layer-01);
+  border: 1px solid var(--v-border-strong);
+  padding: 16px; gap: 16px;
+}
+[data-variant="d"] .rc__charttitle {
+  font: 600 16px/22px var(--lux-font-body);   /* Carbon heading-compact-02 */
+  letter-spacing: 0; color: var(--v-text);
+}
+[data-variant="d"] .rc__chartinfo {
+  width: 32px; height: 32px;                  /* 22px in the skeleton — under the 24px floor */
+  border: 1px solid var(--v-border-strong);
+  color: var(--v-text-2);
+  font: 600 14px/1 var(--lux-font-body); font-style: normal;
+}
+[data-variant="d"] .rc__chartinfo:hover { background: var(--v-layer-02); color: var(--v-text); }
+
+/* ghost button: no box until you touch it */
+[data-variant="d"] .rc__kpitoggle {
+  min-height: 32px; padding: 0 12px; gap: 8px;
+  border: 1px solid transparent; background: transparent;
+  color: var(--v-accent); font-size: 14px; font-weight: 400; letter-spacing: 0.16px;
+}
+[data-variant="d"] .rc__kpitoggle:hover { background: var(--v-layer-02); text-decoration: underline; }
+
+/* ---- key figures: plain layered blocks, divided by 1px lines, no boxes of their own ---- */
+[data-variant="d"] .rc__kpis {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px; background: var(--v-border-subtle);
+  border: 1px solid var(--v-border-subtle);
+}
+[data-variant="d"] .rc__kpi { background: var(--v-layer-02); padding: 12px; gap: 4px; }
+[data-variant="d"] .rc__kpi-label {
+  font-size: 12px; line-height: 16px; letter-spacing: 0.32px; color: var(--v-text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+[data-variant="d"] .rc__kpi-value {
+  font: 400 20px/28px var(--lux-font-body);   /* Carbon heading-03: big, but not bold */
+  letter-spacing: 0; color: var(--v-text); white-space: nowrap;
+}
+[data-variant="d"] .rc__kpi-unit { font-size: 12px; color: var(--v-text-2); }
+/* The +/− sign already carries the direction, so the delta needs no colour at all. */
+[data-variant="d"] .rc__kpi-delta { font-size: 12px; line-height: 16px; letter-spacing: 0.32px; color: var(--v-text-2); }
+
+/* ---- the chart: 1px grid, 2px strokes, thin fills ---- */
+[data-variant="d"] .rc__svg { height: 152px; }
+[data-variant="d"] .rc__grid { stroke: var(--v-border-subtle); stroke-width: 1; }
+[data-variant="d"] .rc__line { stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: miter; }
+/* The two curves were told apart by hue alone — the only look in the set where that was true.
+   The solar curve now also carries a dash pattern, so the pair survives colour being removed. */
+[data-variant="d"] .rc__line--2 { stroke-dasharray: 6 3; }
+[data-variant="d"] .rc__area--1 { fill: var(--v-fill-1); }
+[data-variant="d"] .rc__area--2 { fill: var(--v-fill-2); }
+[data-variant="d"] .rc__tick { font-size: 11px; fill: var(--v-text-2); letter-spacing: 0.32px; }
+
+/* ---- the legend, read as a small Carbon data table ---- */
+[data-variant="d"] .rc__legend { gap: 0; border-top: 1px solid var(--v-border-subtle); }
+[data-variant="d"] .rc__legend-row {
+  grid-template-columns: 10px 1fr auto 44px;
+  gap: 8px; padding: 8px 0;
+  border-bottom: 1px solid var(--v-border-subtle);
+  font-size: 12px; line-height: 16px; letter-spacing: 0.32px;
+}
+/* Square = a stock the site uses, circle = a flow across the meter. Shape is the
+   meaning; the colour only tells the two squares (and the two circles) apart. */
+[data-variant="d"] .rc__legend-mark { width: 10px; height: 10px; border: 0; }
+[data-variant="d"] .rc__legend-mark--square { border-radius: 0; }
+[data-variant="d"] .rc__legend-mark--circle { border-radius: 50%; }
+[data-variant="d"] .rc__legend-name { color: var(--v-text); }
+[data-variant="d"] .rc__legend-val,
+[data-variant="d"] .rc__legend-share { color: var(--v-text-2); text-align: right; }

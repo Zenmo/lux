@@ -1,0 +1,306 @@
+/* ============================================================================
+   LOOK E — LEDGER
+   School: Stripe's product idiom (the Dashboard, and the Stripe Apps style
+   docs). Its signature is subtraction: no card outlines, no elevation, one
+   restrained accent, and a typographic hierarchy that lets the money be the
+   loudest thing on the screen. The palette is built the way Stripe's own
+   colour team describes building theirs — lightness first, guaranteed steps
+   between levels, never "pick a hue and hope".
+
+   THREE THINGS DELIBERATELY MOVED
+   1. Every box is gone. The control card, the surface and the six key-figure
+      tiles lose their borders, fills, radii and shadows; separation is white
+      space, plus exactly THREE hairlines in the whole column (under the tab
+      bar, above the results block, above the legend).
+   2. The key figures become the headline: 30px at weight 300, tabular
+      numerals, an 11px uppercase label above and an 11.5px muted delta below,
+      two per row instead of three so the numbers have room to breathe.
+   3. Selection changes idiom. Tabs are quiet text with a 2px underline; every
+      other choice is a white chip lifted out of a recessed grey track. Two
+      selection languages in the column, not five.
+
+   ONE ACCENT, TWO ROLES: Stripe indigo marks the active tab's underline and
+   the primary data series (its chart line + its legend mark). Nothing else in
+   the column is coloured — deltas carry a + / − sign, never green and red.
+
+   CONTRAST PAIRS I INTEND TO CLEAR THE FLOOR (WCAG 2.x, computed on these
+   exact hexes; text floor 4.5:1, mark/border floor 3:1)
+     ink #1a1f36 on paper #ffffff .................. 15.4:1   (dark: 15.7:1)
+     ink-3 #626c80 on paper #ffffff ................  5.3:1   (dark: 6.7:1)
+     ink-3 #626c80 on the CTA tint #f6f9fc .........  4.9:1   (dark: 6.1:1)
+     ink-2 #3c4257 on the recessed track #e0e5ec ...  8.1:1   (dark: 9.1:1)
+     accent #533afd on paper #ffffff ...............  6.2:1   (dark: 6.6:1)
+     ⓘ border #8792a2 on paper #ffffff .............  3.2:1   (dark: 4.7:1)
+   ============================================================================ */
+
+/* Light is listed first and doubles as the fallback if the page ever forgets
+   to name a theme; the dark block below wins on specificity. */
+[data-variant="e"],
+[data-theme="light"] [data-variant="e"] {
+  --v-paper:    #ffffff;   /* the column's own paper — one plane, no card */
+  --v-tint:     #f6f9fc;   /* the compute banner, the only filled block left */
+  --v-track:    #e0e5ec;   /* the recess the chart buttons sit in */
+  --v-chip:     #ffffff;   /* the selected chip cut out of that recess */
+  --v-chipline: rgba(26, 31, 54, 0.16);
+  --v-hair:     #d3dae3;   /* the three dividers, and the chart's grid */
+  --v-line:     #8792a2;   /* the one control outline (the ⓘ) — must reach 3:1 */
+  --v-ink:      #1a1f36;
+  --v-ink-2:    #3c4257;
+  --v-ink-3:    #626c80;
+  --v-accent:   #533afd;
+  --v-s1: #533afd;  --v-s2: #b25e00;  --v-s3: #0f766e;  --v-s4: #5a6478;
+}
+[data-theme="dark"] [data-variant="e"] {
+  /* Dark is not an inversion: the chip stays LIGHTER than its track, so the
+     fill-flip that marks a selection reads the same way in both themes. */
+  --v-paper:    #14161c;
+  --v-tint:     #1c1f27;
+  --v-track:    #262a35;
+  --v-chip:     #3a4051;
+  --v-chipline: rgba(255, 255, 255, 0.14);
+  --v-hair:     #383e4c;
+  --v-line:     #7a8296;
+  --v-ink:      #f2f4f8;
+  --v-ink-2:    #c8cedb;
+  --v-ink-3:    #969db0;
+  --v-accent:   #9b8dff;
+  --v-s1: #9b8dff;  --v-s2: #f0b429;  --v-s3: #3fc0b0;  --v-s4: #a7b0c2;
+}
+
+/* The column is one plane of paper. 20px of padding leaves exactly 400px of
+   content, which is the chart SVG's own viewBox width — so the chart renders
+   1:1 and its stroke weights are never stretched sideways. */
+[data-variant="e"] {
+  gap: 20px;
+  padding: 20px;
+  background: var(--v-paper);
+  border-radius: 10px;
+  color: var(--v-ink);
+  font-family: var(--lux-font-body);
+  font-size: 14px;
+  line-height: 1.45;
+  --lux-border: var(--v-hair);      /* cascades into the skeleton's grid stroke */
+  --lux-text-faint: var(--v-ink-3);
+  --lux-focus: var(--v-accent);
+}
+
+/* ---------------------------------------------------------------- tab bar --
+   Quiet text, flush left, riding a single hairline. Selected = underline +
+   weight 600 against 400 + full-strength ink + a solid icon: three cues left
+   standing when the colour is taken away. */
+[data-variant="e"] .rc__tabbar {
+  gap: 0;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--v-hair);
+}
+[data-variant="e"] .rc__tab {
+  flex: 0 0 auto;
+  gap: 7px;
+  min-height: 30px;
+  margin: 0 26px -1px 0;
+  padding: 2px 0 9px;
+  border-bottom: 2px solid transparent;
+  color: var(--v-ink-3);
+  font-size: 14px;
+  font-weight: 400;
+}
+[data-variant="e"] .rc__tab:hover:not(.is-on) { color: var(--v-ink-2); border-bottom-color: var(--v-hair); }
+[data-variant="e"] .rc__tab.is-on { color: var(--v-ink); font-weight: 600; border-bottom-color: var(--v-accent); }
+[data-variant="e"] .rc__tab-icon { opacity: 0.6; }
+[data-variant="e"] .rc__tab.is-on .rc__tab-icon { opacity: 1; }
+
+/* ------------------------------------------------------------- the banner --
+   The one filled block that survives. It stays uncoloured on purpose: in this
+   look emphasis comes from position and air, and the accent budget is spent. */
+[data-variant="e"] .rc__cta {
+  gap: 13px;
+  padding: 14px 16px;
+  background: var(--v-tint);
+  border-radius: 8px;
+  color: var(--v-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+[data-variant="e"] .rc__cta-mark { color: var(--v-ink-2); }
+[data-variant="e"] .rc__cta-text { min-width: 0; }
+[data-variant="e"] .rc__cta-note { margin-top: 3px; font-size: 12px; font-weight: 400; color: var(--v-ink-3); }
+
+/* -------------------------------------------------------- the control card --
+   No card. The three groups are held apart by 14px of nothing. */
+[data-variant="e"] .rc__ctrlcard { gap: 14px; }
+[data-variant="e"] .rc__pillband { padding: 0; gap: 0; }
+
+/* The recessed track. One shape for every choice in the column, at two sizes. */
+[data-variant="e"] .rc__seg {
+  gap: 2px;
+  padding: 3px;
+  background: var(--v-track);
+  border-radius: 8px;
+}
+[data-variant="e"] .rc__pillband--slots .rc__seg { display: flex; width: 100%; }
+[data-variant="e"] .rc__seg-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 26px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  color: var(--v-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+[data-variant="e"] .rc__seg-btn:hover:not(.is-on) { color: var(--v-ink); }
+/* Selected: a void becomes a solid chip, the weight jumps 500 → 700, the ink
+   darkens two steps, and a hairline ring seals the chip's edge. Four cues,
+   three of which survive a black-and-white print. */
+[data-variant="e"] .rc__seg-btn.is-on {
+  background: var(--v-chip);
+  color: var(--v-ink);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--v-chipline);
+}
+
+/* The three that did not fit: same track, indented one step, sized to content
+   so the row reads as a continuation and not as a second bank of six. */
+[data-variant="e"] .rc__pillband--overflow { padding-left: 14px; }
+[data-variant="e"] .rc__pillband--overflow .rc__seg-btn { flex: 0 0 auto; }
+
+/* ------------------------------------------------------------ radio rows --
+   Label above the control, full width beneath it: the field pattern from the
+   Stripe forms, and it stops "Quarter hour" from ever being clipped. */
+[data-variant="e"] .rc__radioarea { padding: 0; gap: 12px; }
+[data-variant="e"] .rc__radiorow { flex-direction: column; align-items: stretch; gap: 5px; }
+[data-variant="e"] .rc__radiolabel {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--v-ink-3);
+}
+[data-variant="e"] .rc__seg--sm .rc__seg-btn { min-height: 25px; padding: 4px 6px; font-size: 11.5px; }
+
+/* --------------------------------------------------------------- results --
+   The surface loses its padding, its fill, its border, its radius and its
+   shadow. What is left is a hairline and 18px of air. */
+[data-variant="e"] .rc__surface { padding: 0; gap: 18px; background: none; border: 0; border-radius: 0; }
+
+/* The chart title is deliberately demoted to a small caption: in this look the
+   numbers are the headline, and two headlines is none. */
+[data-variant="e"] .rc__charthead {
+  align-items: center;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--v-hair);
+}
+[data-variant="e"] .rc__charttitle {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--v-ink-3);
+}
+/* 22px in the skeleton would be under the 24px touch floor. */
+[data-variant="e"] .rc__chartinfo {
+  width: 24px; height: 24px;
+  border: 1px solid var(--v-line);
+  color: var(--v-ink-2);
+  font-size: 12px;
+}
+[data-variant="e"] .rc__chartinfo:hover { color: var(--v-ink); border-color: var(--v-ink-2); }
+
+/* A text control, not a button: bordered chrome would contradict the whole look. */
+[data-variant="e"] .rc__kpitoggle {
+  gap: 5px;
+  min-height: 24px;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--v-ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+[data-variant="e"] .rc__kpitoggle:hover { color: var(--v-ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ----------------------------------------------------------- key figures --
+   Two per row, no tiles. 30px at weight 300 with tabular numerals: light and
+   large reads as calm and expensive; light and small would just read as weak.
+   The delta stays muted and keeps its own + / − glyph, so its direction never
+   depends on green versus red. */
+[data-variant="e"] .rc__kpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+  row-gap: 22px;
+}
+[data-variant="e"] .rc__kpi { padding: 0; gap: 3px; background: none; border: 0; box-shadow: none; }
+[data-variant="e"] .rc__kpi-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--v-ink-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+[data-variant="e"] .rc__kpi-value {
+  font-size: 30px;
+  font-weight: 300;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  color: var(--v-ink);
+}
+[data-variant="e"] .rc__kpi-unit {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--v-ink-3);
+}
+[data-variant="e"] .rc__kpi-delta {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--v-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----------------------------------------------------------------- chart --
+   Four faint rules and nothing else. The primary series carries the accent at
+   2px; the second is thinner and warmer, and the two areas sit at very low
+   opacity so the lines stay the thing you read. */
+[data-variant="e"] .rc__svg { height: 150px; }
+[data-variant="e"] .rc__grid { stroke: var(--v-hair); stroke-width: 1; }
+[data-variant="e"] .rc__line { stroke-linejoin: round; stroke-linecap: round; }
+[data-variant="e"] .rc__line--1 { stroke: var(--v-s1); stroke-width: 2; }
+[data-variant="e"] .rc__line--2 { stroke: var(--v-s2); stroke-width: 1.4; }
+[data-variant="e"] .rc__area--1 { fill: color-mix(in srgb, var(--v-s1) 9%, transparent); }
+[data-variant="e"] .rc__area--2 { fill: color-mix(in srgb, var(--v-s2) 15%, transparent); }
+[data-variant="e"] .rc__tick { font-size: 9px; fill: var(--v-ink-3); letter-spacing: 0.05em; }
+
+/* ---------------------------------------------------------------- legend --
+   Four marks, four different shapes — filled square, hollow square, filled
+   circle, hollow circle. Square versus circle keeps its given meaning (a
+   series against a grid flow); filled versus hollow says arriving against
+   leaving: demand and import are filled, generation and export are hollow.
+   Photocopy this in black and white and all four are still told apart. */
+[data-variant="e"] .rc__legend { gap: 0; padding-top: 14px; border-top: 1px solid var(--v-hair); }
+[data-variant="e"] .rc__legend-row {
+  grid-template-columns: 12px 1fr auto 40px;
+  column-gap: 10px;
+  align-items: center;
+  padding: 5px 0;
+  font-size: 12px;
+}
+[data-variant="e"] .rc__legend-mark { width: 10px; height: 10px; border: 0; }
+[data-variant="e"] .rc__legend-mark--square { border-radius: 2px; }
+[data-variant="e"] .rc__legend-mark--circle { border-radius: 50%; }
+[data-variant="e"] .rc__legend-mark--s1 { color: var(--v-s1); }
+[data-variant="e"] .rc__legend-mark--s3 { color: var(--v-s3); }
+[data-variant="e"] .rc__legend-mark--s2,
+[data-variant="e"] .rc__legend-mark--s4 { background: transparent; box-shadow: inset 0 0 0 2.5px currentColor; }
+[data-variant="e"] .rc__legend-mark--s2 { color: var(--v-s2); }
+[data-variant="e"] .rc__legend-mark--s4 { color: var(--v-s4); }
+[data-variant="e"] .rc__legend-name { color: var(--v-ink-2); }
+[data-variant="e"] .rc__legend-val { color: var(--v-ink); font-weight: 500; }
+[data-variant="e"] .rc__legend-share { color: var(--v-ink-3); text-align: right; }
+
+/* Focus is never removed — it is the only ring in the look that is allowed to shout. */
+[data-variant="e"] :focus-visible { outline: 2px solid var(--v-accent); outline-offset: 2px; border-radius: 4px; }

@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUX design lab — the right column, ten ways</title>
+
+<!-- The app's REAL design system, served live out of frontend/src/lux/ by serve.mjs.
+     Not a copy: change a token there and this page changes with it. -->
+<link rel="stylesheet" href="/lux/lux-tokens.css">
+<link rel="stylesheet" href="/lux/lux-components.css">
+
+<!-- The lab's own chrome + the shared skeleton every variant restyles. -->
+<link rel="stylesheet" href="styles/skeleton.css">
+
+<!-- 0 = the screen as it is today, reproduced from the real component's own rules. -->
+<link rel="stylesheet" href="styles/now.css">
+
+<!-- The ten alternatives. Each file styles ONLY [data-variant="x"] and nothing else. -->
+<link rel="stylesheet" href="variants/a-terminal.css">
+<link rel="stylesheet" href="variants/b-material.css">
+<link rel="stylesheet" href="variants/c-cupertino.css">
+<link rel="stylesheet" href="variants/d-carbon.css">
+<link rel="stylesheet" href="variants/e-ledger.css">
+<link rel="stylesheet" href="variants/f-console.css">
+<link rel="stylesheet" href="variants/g-swiss.css">
+<link rel="stylesheet" href="variants/h-blocks.css">
+<link rel="stylesheet" href="variants/i-tufte.css">
+<link rel="stylesheet" href="variants/j-rail.css">
+</head>
+<body>
+
+<!-- The banner exists for one reason: if the address is wrong you must be able to see at a glance
+     that you are NOT looking at the app. -->
+<header class="lab-top">
+  <div class="lab-top__mark">DESIGN LAB</div>
+  <h1 class="lab-top__title">The right column, ten ways</h1>
+  <p class="lab-top__sub">Nothing here is the app. Same words, same numbers, same shapes — ten different looks.
+    Judge by letter, never by colour.</p>
+</header>
+
+<nav class="lab-bar" aria-label="Which look">
+  <div class="lab-tabs" id="lab-tabs" role="tablist" aria-label="Looks"></div>
+  <div class="lab-tools">
+    <button type="button" class="lab-tool" id="lab-theme" aria-pressed="false">
+      <span class="lab-tool__key">T</span> Dark theme
+    </button>
+    <button type="button" class="lab-tool" id="lab-all" aria-pressed="false">
+      <span class="lab-tool__key">A</span> All eleven side by side
+    </button>
+    <button type="button" class="lab-tool" id="lab-numbers" aria-pressed="false">
+      <span class="lab-tool__key">N</span> Numbers
+    </button>
+  </div>
+</nav>
+
+<main class="lab-stage" id="lab-stage"></main>
+
+<!-- The ⓘ popup: why this look was made this way, and one place in the world that does something like it. -->
+<div class="lab-scrim" id="lab-scrim" hidden></div>
+<div class="lab-pop" id="lab-pop" role="dialog" aria-modal="true" aria-labelledby="lab-pop-title" hidden>
+  <button type="button" class="lab-pop__close" id="lab-pop-close" aria-label="Close">✕</button>
+  <p class="lab-pop__eyebrow" id="lab-pop-eyebrow"></p>
+  <h2 class="lab-pop__title" id="lab-pop-title"></h2>
+  <p class="lab-pop__lede" id="lab-pop-lede"></p>
+  <h3 class="lab-pop__h3">Why it was done this way</h3>
+  <div class="lab-pop__body" id="lab-pop-why"></div>
+  <h3 class="lab-pop__h3">What actually changed</h3>
+  <ul class="lab-pop__list" id="lab-pop-changed"></ul>
+  <h3 class="lab-pop__h3">Where this comes from</h3>
+  <p class="lab-pop__body" id="lab-pop-source"></p>
+  <p class="lab-pop__link"><a id="lab-pop-a" href="#" target="_blank" rel="noopener noreferrer"></a></p>
+</div>
+
+<footer class="lab-foot">
+  <p>Served by <code>design-lab/serve.mjs</code> on port 5180. The design system (colours, spacing, both house
+    fonts) is loaded live from <code>frontend/src/lux/</code>, so this page cannot drift away from the app's
+    own values. Everything else on this page is the lab's, and none of it is in the app or in what ships.</p>
+</footer>
+
+<script src="variants.js"></script>
+<script>
+/* ===========================================================================
+   The mock right column. One markup, eleven stylesheets.
+
+   Every variant file styles the SAME class names below; nothing here changes
+   per variant, so a difference you see is a design decision and never a
+   different page. Numbers are made up but plausible (a business park year).
+   =========================================================================== */
+
+const ICON = {
+  energy: '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M13.4 2 4.8 13.1h5.4L9.3 22l8.9-11.4h-5.5L13.4 2Z"/></svg>',
+  euro: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2" stroke-width="1.3"/><path d="M16 8.4a4.6 4.6 0 1 0 0 7.2" stroke-width="1.7"/><path d="M6.9 11.1h6.4M6.9 13.4h6.4" stroke-width="1.4"/></svg>',
+  leaf: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3.6 3.6c7.6.4 13.4 6.2 13.8 13.8C9.8 17 4 11.2 3.6 3.6Zm2 2q4 6.3 10.3 10.3Q11.9 9.6 5.6 5.6Z"/><path d="M16.6 16.6 20.3 20.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  play: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8 4 4-4 4"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+};
+
+const MODES = [
+  { id: 'energy', label: 'Energy', icon: ICON.energy },
+  { id: 'money', label: 'Financial', icon: ICON.euro },
+  { id: 'green', label: 'Sustainability', icon: ICON.leaf },
+];
+const SLOTS = ['Profiles', 'Totals', 'Grid', 'Flows', 'Storage', 'Balance'];
+const OVERFLOW = ['Devices', 'Simultaneity', 'Duration curve'];
+const RADIOS = [
+  { group: 'Period', options: ['Year', 'Summer week', 'Winter week', 'Day'], on: 0 },
+  { group: 'Carrier', options: ['Electricity', 'Heat', 'All carriers'], on: 0 },
+  { group: 'Resolution', options: ['Quarter hour', 'Hour', 'Day'], on: 1 },
+];
+const KPIS = [
+  { label: 'Production', value: '12.481', unit: 'MWh', delta: '+3,1 % vs start' },
+  { label: 'Consumption', value: '47.787', unit: 'MWh', delta: '−0,4 % vs start' },
+  { label: 'Import', value: '36.902', unit: 'MWh', delta: '−1,8 % vs start' },
+  { label: 'Export', value: '1.596', unit: 'MWh', delta: '+11,2 % vs start' },
+  { label: 'Self-consumption', value: '87,2', unit: '%', delta: '+0,9 pt vs start' },
+  { label: 'Self-sufficiency', value: '30,4', unit: '%', delta: '+2,2 pt vs start' },
+];
+const LEGEND = [
+  { name: 'Electricity demand', val: '47.787 MWh', share: '63 %', shape: 'square' },
+  { name: 'Solar on roofs', val: '10.204 MWh', share: '13 %', shape: 'square' },
+  { name: 'Grid import', val: '36.902 MWh', share: '49 %', shape: 'circle' },
+  { name: 'Grid export', val: '1.596 MWh', share: '2 %', shape: 'circle' },
+];
+
+/* A plausible year of quarter-hour load, folded down to 180 points. Deterministic:
+   the same shape every time the page is opened, so two looks are always compared on
+   the same curve. */
+function series(n, seed) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const day = (i / n) * 365;
+    const season = Math.cos(((day - 15) / 365) * Math.PI * 2);       // winter high
+    const week = Math.sin((day / 7) * Math.PI * 2) * 0.12;
+    const noise = Math.sin(i * 12.9898 + seed) * 0.5 + Math.sin(i * 4.1414 + seed * 3) * 0.25;
+    out.push(0.52 + season * 0.28 + week + noise * 0.09);
+  }
+  return out;
+}
+function chartSvg() {
+  const W = 400, H = 150, P = { l: 4, r: 4, t: 8, b: 16 };
+  const a = series(180, 1.7), b = series(180, 5.3).map((v) => v * 0.42 + 0.05);
+  const x = (i) => P.l + (i / (a.length - 1)) * (W - P.l - P.r);
+  const y = (v) => H - P.b - Math.max(0, Math.min(1, v)) * (H - P.t - P.b);
+  const path = (arr) => arr.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  const area = (arr) => `${path(arr)} L${x(arr.length - 1).toFixed(1)} ${y(0)} L${x(0).toFixed(1)} ${y(0)} Z`;
+  const grid = [0.25, 0.5, 0.75, 1].map((f) => `<line class="rc__grid" x1="${P.l}" x2="${W - P.r}" y1="${y(f)}" y2="${y(f)}"/>`).join('');
+  const months = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
+    .map((m, i) => `<text class="rc__tick" x="${(P.l + ((i + 0.5) / 12) * (W - P.l - P.r)).toFixed(1)}" y="${H - 4}" text-anchor="middle">${m}</text>`).join('');
+  return `<svg class="rc__svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"
+      aria-label="Electricity demand and solar production over one year">
+    <g class="rc__gridlines">${grid}</g>
+    <path class="rc__area rc__area--2" d="${area(b)}"/>
+    <path class="rc__area rc__area--1" d="${area(a)}"/>
+    <path class="rc__line rc__line--2" d="${path(b)}"/>
+    <path class="rc__line rc__line--1" d="${path(a)}"/>
+    <g class="rc__ticks">${months}</g>
+  </svg>`;
+}
+
+function seg(options, on, extraClass) {
+  return `<div class="rc__seg ${extraClass || ''}" role="tablist">` + options.map((o, i) =>
+    `<button type="button" class="rc__seg-btn${i === on ? ' is-on' : ''}" role="tab" aria-selected="${i === on}">
+       <span class="rc__seg-label">${o}</span></button>`).join('') + `</div>`;
+}
+
+function columnHtml() {
+  return `
+  <div class="rc__tabbar" role="tablist" aria-label="Result group">
+    ${MODES.map((m, i) => `
+      <button type="button" role="tab" aria-selected="${i === 0}" class="rc__tab${i === 0 ? ' is-on' : ''}">
+        <span class="rc__tab-icon" aria-hidden="true">${m.icon}</span>
+        <span class="rc__tab-label">${m.label}</span>
+      </button>`).join('')}
+  </div>
+
+  <div class="rc__cta">
+    <span class="rc__cta-mark" aria-hidden="true">${ICON.play}</span>
+    <span class="rc__cta-text">Click here to compute a year
+      <span class="rc__cta-note">The numbers below are from the last run.</span>
+    </span>
+  </div>
+
+  <div class="rc__ctrlcard">
+    <div class="rc__pillband rc__pillband--slots">${seg(SLOTS, 0)}</div>
+    <div class="rc__pillband rc__pillband--overflow">${seg(OVERFLOW, -1, 'rc__seg--sm')}</div>
+    <div class="rc__radioarea">
+      ${RADIOS.map((r) => `
+        <div class="rc__radiorow">
+          <span class="rc__radiolabel">${r.group}</span>
+          ${seg(r.options, r.on, 'rc__seg--sm')}
+        </div>`).join('')}
+    </div>
+  </div>
+
+  <div class="rc__surface">
+    <div class="rc__charthead">
+      <h2 class="rc__charttitle">Profiles</h2>
+      <button type="button" class="rc__chartinfo" aria-label="What this chart shows">i</button>
+    </div>
+
+    <button type="button" class="rc__kpitoggle" aria-expanded="true">
+      <span class="rc__kpichev" aria-hidden="true">${ICON.chev}</span> Hide the key figures
+    </button>
+
+    <div class="rc__kpis">
+      ${KPIS.map((k) => `
+        <div class="rc__kpi">
+          <span class="rc__kpi-label">${k.label}</span>
+          <span class="rc__kpi-value">${k.value}<span class="rc__kpi-unit">${k.unit}</span></span>
+          <span class="rc__kpi-delta">${k.delta}</span>
+        </div>`).join('')}
+    </div>
+
+    <div class="rc__chart">${chartSvg()}</div>
+
+    <div class="rc__legend">
+      ${LEGEND.map((l, i) => `
+        <div class="rc__legend-row">
+          <span class="rc__legend-mark rc__legend-mark--${l.shape} rc__legend-mark--s${i + 1}" aria-hidden="true"></span>
+          <span class="rc__legend-name">${l.name}</span>
+          <span class="rc__legend-val">${l.val}</span>
+          <span class="rc__legend-share">${l.share}</span>
+        </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+/* ===========================================================================
+   The lab around it: which look is showing, the ⓘ popup, the numbers panel.
+   =========================================================================== */
+
+const V = window.LAB_VARIANTS;
+const stage = document.getElementById('lab-stage');
+const tabsEl = document.getElementById('lab-tabs');
+let current = V[0].id;
+let showAll = false;
+let showNumbers = false;
+
+function cardHtml(v) {
+  return `
+    <section class="lab-card" data-card="${v.id}">
+      <header class="lab-cardhead">
+        <span class="lab-cardhead__letter">${v.letter}</span>
+        <span class="lab-cardhead__names">
+          <span class="lab-cardhead__name">${v.name}</span>
+          <span class="lab-cardhead__tag">${v.tagline}</span>
+        </span>
+        <button type="button" class="lab-why" data-why="${v.id}"
+          aria-label="Why look ${v.letter} (${v.name}) was designed this way">
+          <span class="lab-why__i" aria-hidden="true">i</span><span class="lab-why__word">why</span>
+        </button>
+      </header>
+      <div class="rc" data-variant="${v.id}">${columnHtml()}</div>
+      <div class="lab-nums" data-nums="${v.id}" hidden></div>
+    </section>`;
+}
+
+function render() {
+  const list = showAll ? V : V.filter((v) => v.id === current);
+  stage.className = 'lab-stage' + (showAll ? ' lab-stage--all' : '');
+  stage.innerHTML = list.map(cardHtml).join('');
+  tabsEl.querySelectorAll('button').forEach((b) => {
+    const on = !showAll && b.dataset.go === current;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  // Measure only once the two house fonts have actually arrived: before that every button is a
+  // few pixels shorter than it will be, and the 24-pixel check reports failures that are not real.
+  // Measure only once the two house fonts have arrived AND the page has been laid out with them.
+  // Before that every button is a few pixels shorter than it will be, and the 24-pixel check
+  // reports failures that are not real (measured: 21 phantom failures against 0 real ones).
+  if (showNumbers) document.fonts.ready.then(() => setTimeout(() => list.forEach((v) => fillNumbers(v.id)), 250));
+}
+
+tabsEl.innerHTML = V.map((v) => `
+  <button type="button" role="tab" data-go="${v.id}" class="lab-tab">
+    <span class="lab-tab__letter">${v.letter}</span><span class="lab-tab__name">${v.name}</span>
+  </button>`).join('');
+
+tabsEl.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-go]');
+  if (!b) return;
+  current = b.dataset.go;
+  showAll = false;
+  document.getElementById('lab-all').setAttribute('aria-pressed', 'false');
+  render();
+});
+
+stage.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-why]');
+  if (b) openWhy(b.dataset.why);
+});
+
+/* ---- the ⓘ popup ---- */
+const pop = document.getElementById('lab-pop');
+const scrim = document.getElementById('lab-scrim');
+let lastFocus = null;
+
+function openWhy(id) {
+  const v = V.find((x) => x.id === id);
+  if (!v) return;
+  lastFocus = document.activeElement;
+  document.getElementById('lab-pop-eyebrow').textContent = `Look ${v.letter}`;
+  document.getElementById('lab-pop-title').textContent = v.name;
+  document.getElementById('lab-pop-lede').textContent = v.tagline;
+  document.getElementById('lab-pop-why').innerHTML = v.why.map((p) => `<p>${p}</p>`).join('');
+  document.getElementById('lab-pop-changed').innerHTML = v.changed.map((c) => `<li>${c}</li>`).join('');
+  document.getElementById('lab-pop-source').textContent = v.source;
+  const a = document.getElementById('lab-pop-a');
+  a.href = v.link.url;
+  a.textContent = v.link.title + ' ↗';
+  pop.hidden = false; scrim.hidden = false;
+  document.getElementById('lab-pop-close').focus();
+}
+function closeWhy() {
+  pop.hidden = true; scrim.hidden = true;
+  if (lastFocus) lastFocus.focus();
+}
+document.getElementById('lab-pop-close').addEventListener('click', closeWhy);
+scrim.addEventListener('click', closeWhy);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !pop.hidden) closeWhy();
+  if (pop.hidden && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) {
+    const k = e.key.toLowerCase();
+    if (k === 't') document.getElementById('lab-theme').click();
+    if (k === 'a') document.getElementById('lab-all').click();
+    if (k === 'n') document.getElementById('lab-numbers').click();
+  }
+});
+
+/* ---- tools ---- */
+document.getElementById('lab-theme').addEventListener('click', (e) => {
+  const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  e.currentTarget.setAttribute('aria-pressed', String(dark));
+  e.currentTarget.lastChild.textContent = dark ? ' Light theme' : ' Dark theme';
+  // Re-render rather than let the existing nodes restyle themselves: on this machine the
+  // browser pane keeps stale computed values on elements that were already there, which would
+  // make the Numbers panel report the previous theme's contrast. Fresh nodes always read true.
+  render();
+});
+document.getElementById('lab-all').addEventListener('click', (e) => {
+  showAll = !showAll;
+  e.currentTarget.setAttribute('aria-pressed', String(showAll));
+  render();
+});
+document.getElementById('lab-numbers').addEventListener('click', (e) => {
+  showNumbers = !showNumbers;
+  e.currentTarget.setAttribute('aria-pressed', String(showNumbers));
+  render();
+});
+
+/* ---- the numbers panel: what the eye cannot count, measured off the live page ----
+   Contrast is the WCAG 2.2 formula on the computed colours. Everything here is
+   arithmetic, not an opinion — it is the half of the judgement a machine can do. */
+function toRgb(s) {
+  s = String(s).trim();
+  if (s.startsWith('#')) {
+    const h = s.slice(1);
+    const parts = h.length === 3 ? [...h].map((c) => c + c) : h.match(/../g);
+    return parts ? parts.map((x) => parseInt(x, 16)) : null;
+  }
+  const m = s.match(/\d+(\.\d+)?/g);
+  return m ? m.slice(0, 3).map(Number) : null;
+}
+function lum(c) {
+  const rgb = toRgb(c);
+  if (!rgb || rgb.length < 3) return null;
+  const [r, g, b] = rgb.map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function ratio(fg, bg) {
+  const a = lum(fg), b = lum(bg);
+  if (a === null || b === null) return null;
+  const [hi, lo] = a > b ? [a, b] : [b, a];
+  return (hi + 0.05) / (lo + 0.05);
+}
+function bgOf(el) {
+  let n = el;
+  while (n && n !== document.documentElement) {
+    const c = getComputedStyle(n).backgroundColor;
+    // <body> is skipped on purpose: it is one of the few nodes that is never re-created when the
+    // theme switches, and this browser keeps its previous computed value. The token is the truth.
+    if (n !== document.body && c && !/rgba?\([^)]*,\s*0\)/.test(c) && c !== 'transparent') return c;
+    n = n.parentElement;
+  }
+  return getComputedStyle(document.documentElement).getPropertyValue('--lux-bg').trim();
+}
+function fillNumbers(id) {
+  const root = stage.querySelector(`.rc[data-variant="${id}"]`);
+  const box = stage.querySelector(`[data-nums="${id}"]`);
+  if (!root || !box) return;
+  const cs = (sel, prop) => {
+    const el = root.querySelector(sel);
+    return el ? getComputedStyle(el)[prop] : '—';
+  };
+  const contrast = (sel) => {
+    const el = root.querySelector(sel);
+    if (!el) return '—';
+    const r = ratio(getComputedStyle(el).color, bgOf(el));
+    return r ? r.toFixed(2) + ':1' : '—';
+  };
+  const box24 = () => {
+    // Half a pixel of tolerance: a button laid out at exactly 24 px measures 23.998 here, and a
+    // strict "< 24" would report every one of them as a failure.
+    const bad = [...root.querySelectorAll('button')].filter((b) => {
+      const r = b.getBoundingClientRect();
+      return r.width < 23.5 || r.height < 23.5;
+    });
+    return bad.length;
+  };
+  const distinct = (sel, prop) => new Set([...root.querySelectorAll(sel)].map((e) => getComputedStyle(e)[prop])).size;
+  const rows = [
+    ['Body text contrast (legend row)', contrast('.rc__legend-name'), '≥ 4.5:1'],
+    ['Quiet text contrast (key-figure label)', contrast('.rc__kpi-label'), '≥ 4.5:1'],
+    ['Chart title contrast', contrast('.rc__charttitle'), '≥ 3:1 (large)'],
+    ['Selected chart button contrast', contrast('.rc__seg-btn.is-on'), '≥ 4.5:1'],
+    ['Buttons under 24 × 24 px', String(box24()), '0'],
+    ['Distinct type sizes', String(distinct('.rc *', 'fontSize')), 'fewer = quieter'],
+    ['Distinct font weights', String(distinct('.rc *', 'fontWeight')), 'fewer = quieter'],
+    ['Distinct border colours', String(distinct('.rc *', 'borderTopColor')), 'fewer = quieter'],
+    ['Card padding', cs('.rc__surface', 'padding'), '—'],
+    ['Space between key figures', cs('.rc__kpis', 'gap'), '—'],
+    ['Key-figure number size', cs('.rc__kpi-value', 'fontSize'), '—'],
+    ['Corner radius of the card', cs('.rc__surface', 'borderRadius'), '—'],
+  ];
+  box.hidden = false;
+  box.innerHTML = `<table class="lab-numtable"><thead><tr><th>Measured</th><th>Value</th><th>Floor</th></tr></thead><tbody>`
+    + rows.map(([a, b, c]) => {
+        const num = parseFloat(b);
+        // The floor cell starts with "≥", so parseFloat on the whole string gives NaN —
+        // pull the first number out of it instead.
+        const floorNum = parseFloat((c.match(/[\d.]+/) || [])[0]);
+        let flag = '';
+        if (c.startsWith('≥') && !Number.isNaN(num) && !Number.isNaN(floorNum)) flag = num >= floorNum ? ' ok' : ' bad';
+        if (c === '0' && !Number.isNaN(num)) flag = num === 0 ? ' ok' : ' bad';
+        return `<tr class="lab-numrow${flag}"><td>${a}</td><td>${b}</td><td>${c}${flag === ' ok' ? ' ✓ pass' : flag === ' bad' ? ' ✕ FAIL' : ''}</td></tr>`;
+      }).join('')
+    + `</tbody></table>`;
+}
+
+render();
+</script>
+</body>
+</html>

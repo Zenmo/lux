@@ -1,0 +1,308 @@
+/* ============================================================================
+   LOOK C — "Cupertino"
+   School: Apple's Human Interface Guidelines — the inset-grouped list, the iOS
+   tab bar, and the sliding segmented control.
+   Primary source read for this file:
+     developer.apple.com/design/human-interface-guidelines/segmented-controls
+     "Limit the number of segments to improve usability. Wider segments are
+      easier to tap. On iPhone, a segmented control should have five or fewer
+      segments." + "Try to keep segment content size consistent. Because all
+      segments have equal width, it doesn't look great if content fills some
+      segments but not others." + "Avoid mixing text and images."
+   (Our slot band has six, one over Apple's phone limit — so the segments are
+   forced to exactly equal width and the labels ellipsis, which is the closest
+   honest reading of that rule at 440 px.)
+   Inset-grouped list style, per the same HIG: rounded corners, inset from the
+   edges of the parent, "works best in a regular width environment".
+
+   THREE THINGS DELIBERATELY MOVED
+   1. Every 1px border is gone. Boxes became white cards floating inset on a
+      tinted base; separation is tint + soft shadow, and the only lines left are
+      hairlines INSIDE a card, indented to the content edge as iOS draws them.
+   2. The six chart buttons became a true segmented control: a recessed track,
+      one raised pill, and hairline divider ticks between unselected segments
+      that vanish next to the selection (exactly what UISegmentedControl does).
+   3. The tab bar became an iOS tab bar (icon above the word) and the three
+      radio rows became Settings rows — label flush left, control flush right.
+
+   CONTRAST PAIRS INTENDED TO CLEAR THE FLOOR
+     light  ink #1c1c1e on card #ffffff   ~16.9:1   (all body + numbers)
+     light  secondary #4a4a4f on card     ~8.6:1    (labels, legend values)
+     light  tertiary #6b6b71 on tile #f1f4f4 ~5.0:1 (deltas, ticks)
+     dark   ink #f2f2f7 on card #1e2221   ~15.4:1
+     dark   secondary #b6bcbb on card     ~8.7:1
+     dark   tertiary #9aa09f on tile #2a2f2e ~5.0:1
+   Selection never rests on hue: raised pill (elevation + fill flip) + weight
+   600 against 400 + the divider ticks dropping away beside it.
+   ============================================================================ */
+
+[data-theme="light"] [data-variant="c"] {
+  --v-base: #d7e2e1;              /* systemGroupedBackground, tinted to the app's petrol */
+  --v-card: #ffffff;
+  --v-track: #e6eaea;             /* the recessed segmented track */
+  --v-pill: #ffffff;              /* the one raised segment */
+  --v-tile: #f1f4f4;              /* recessed key-figure tile */
+  --v-ink: #1c1c1e;
+  --v-ink-2: #4a4a4f;
+  --v-ink-3: #6b6b71;
+  --v-tint: #007e84;              /* the app's teal doing systemBlue's job */
+  --v-tint-fill: rgba(0, 126, 132, 0.12);
+  --v-hairline: rgba(60, 60, 67, 0.20);
+  --v-tick: rgba(60, 60, 67, 0.26);
+  --v-shadow-card: 0 1px 1px rgba(29, 29, 27, 0.04), 0 6px 18px rgba(29, 29, 27, 0.07);
+  --v-shadow-pill: 0 3px 8px rgba(29, 29, 27, 0.12), 0 1px 1px rgba(29, 29, 27, 0.04);
+  --lux-border: rgba(60, 60, 67, 0.13);          /* chart gridlines */
+  --lux-series-electricity: #0a6ed6;
+  --lux-series-solar: #c96a00;
+  --lux-flow-import-power: #6a3fc0;
+  --lux-series-wind: #17795b;
+}
+[data-theme="dark"] [data-variant="c"] {
+  --v-base: #0a0c0b;
+  --v-card: #1e2221;
+  --v-track: #121615;             /* dark inverts the raise: track sinks, pill lifts */
+  --v-pill: #3d4443;
+  --v-tile: #2a2f2e;
+  --v-ink: #f2f2f7;
+  --v-ink-2: #b6bcbb;
+  --v-ink-3: #9aa09f;
+  --v-tint: #4cc2c7;
+  --v-tint-fill: rgba(76, 194, 199, 0.18);
+  --v-hairline: rgba(235, 245, 245, 0.16);
+  --v-tick: rgba(235, 245, 245, 0.22);
+  --v-shadow-card: 0 1px 1px rgba(0, 0, 0, 0.4), 0 8px 22px rgba(0, 0, 0, 0.45);
+  --v-shadow-pill: 0 3px 8px rgba(0, 0, 0, 0.5), 0 1px 1px rgba(0, 0, 0, 0.3);
+  --lux-border: rgba(235, 245, 245, 0.10);
+  --lux-series-electricity: #64d2ff;
+  --lux-series-solar: #ffd60a;
+  --lux-flow-import-power: #bf9dff;
+  --lux-series-wind: #4fd39b;
+}
+
+/* The column IS the grouped background: the cards are inset from it, which is
+   the whole point of the style — nothing touches an edge. */
+[data-variant="c"] {
+  --lux-font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+                   "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --lux-font-heading: var(--lux-font-body);
+  --lux-text-faint: var(--v-ink-3);
+  padding: 12px;
+  gap: 14px;                       /* generous vertical breathing room */
+  background: var(--v-base);
+  border-radius: 20px;
+  color: var(--v-ink);
+  font-family: var(--lux-font-body);
+  letter-spacing: 0;
+}
+
+/* ---------------------------------------------------------------- tab bar */
+/* An iOS tab bar, not a band: icon over word, and the selected one gets a
+   filled capsule (a shape that appears) plus weight 600 against 400. */
+[data-variant="c"] .rc__tabbar {
+  gap: 4px;
+  padding: 6px;
+  background: var(--v-card);
+  border-radius: 14px;
+  box-shadow: var(--v-shadow-card);
+}
+[data-variant="c"] .rc__tab {
+  flex-direction: column;
+  gap: 3px;
+  min-height: 52px;
+  padding: 7px 4px;
+  border-radius: 10px;
+  color: var(--v-ink-2);
+  font: 400 11px/1.2 var(--lux-font-body);
+  transition: background 180ms cubic-bezier(0.25, 0.1, 0.25, 1), color 180ms;
+}
+[data-variant="c"] .rc__tab:hover:not(.is-on) { background: rgb(128 128 128 / 0.10); }
+[data-variant="c"] .rc__tab.is-on {
+  background: var(--v-tint-fill);
+  color: var(--v-tint);
+  font-weight: 600;
+}
+[data-variant="c"] .rc__tab.is-on .rc__tab-icon { transform: scale(1.15); }
+[data-variant="c"] .rc__tab-icon { transition: transform 180ms cubic-bezier(0.25, 0.1, 0.25, 1); }
+
+/* ------------------------------------------------------------- the banner */
+/* A list row, not a banner: tinted glyph, title at 600, footnote at secondary,
+   and the disclosure chevron iOS puts on anything that leads somewhere. */
+[data-variant="c"] .rc__cta {
+  position: relative;
+  padding: 14px 34px 14px 16px;
+  background: var(--v-card);
+  border-radius: 14px;
+  box-shadow: var(--v-shadow-card);
+  font: 600 15px/1.3 var(--lux-font-body);
+  letter-spacing: -0.01em;
+}
+[data-variant="c"] .rc__cta-mark { color: var(--v-tint); }
+[data-variant="c"] .rc__cta-note {
+  margin-top: 3px;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--v-ink-2);
+}
+[data-variant="c"] .rc__cta::after {
+  content: "›";
+  position: absolute; right: 15px; top: 50%; transform: translateY(-52%);
+  font: 400 22px/1 var(--lux-font-body);
+  color: var(--v-ink-3);
+}
+
+/* ---------------------------------------------------- the control card */
+/* One card, three sections, hairlines INSIDE it — never a line between cards. */
+[data-variant="c"] .rc__ctrlcard {
+  background: var(--v-card);
+  border-radius: 14px;
+  box-shadow: var(--v-shadow-card);
+  overflow: hidden;
+}
+[data-variant="c"] .rc__pillband { position: relative; padding: 12px 16px; }
+/* The three that did not fit stay a sub-row: indented past the separator's
+   start, exactly how iOS marks a child row in a group. */
+[data-variant="c"] .rc__pillband--overflow { padding: 12px 16px 12px 44px; }
+[data-variant="c"] .rc__pillband--overflow::before,
+[data-variant="c"] .rc__radioarea::before {
+  content: ""; position: absolute; left: 16px; right: 0; top: 0; height: 1px;
+  background: var(--v-hairline);
+}
+
+/* ------------------------------------------------- the segmented control */
+/* The signature piece. Recessed track, equal-width segments (HIG), one raised
+   pill. Concentric radii: 9px track, 7px pill inside 2px of padding. */
+[data-variant="c"] .rc__seg {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 0;
+  padding: 2px;
+  background: var(--v-track);
+  border-radius: 9px;
+}
+[data-variant="c"] .rc__seg-btn {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 28px;
+  padding: 5px 4px;
+  border-radius: 7px;
+  color: var(--v-ink);
+  font: 400 12px/1.2 var(--lux-font-body);
+  transition: background 200ms cubic-bezier(0.25, 0.1, 0.25, 1), box-shadow 200ms;
+}
+[data-variant="c"] .rc__seg--sm .rc__seg-btn { font-size: 11.5px; padding: 5px 3px; }
+/* Divider ticks between unselected segments only — they drop away beside the
+   pill, which is a second, colour-free signal of where the selection sits. */
+[data-variant="c"] .rc__seg-btn + .rc__seg-btn::before {
+  content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 1px;
+  background: var(--v-tick);
+  transition: opacity 200ms;
+}
+[data-variant="c"] .rc__seg-btn.is-on::before,
+[data-variant="c"] .rc__seg-btn.is-on + .rc__seg-btn::before { opacity: 0; }
+[data-variant="c"] .rc__seg-btn:hover:not(.is-on) { background: rgb(128 128 128 / 0.10); }
+/* Selected = raised pill (elevation + fill flip) + weight 600 + no ticks. */
+[data-variant="c"] .rc__seg-btn.is-on {
+  z-index: 1;
+  background: var(--v-pill);
+  box-shadow: var(--v-shadow-pill);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* --------------------------------------------------------- Settings rows */
+[data-variant="c"] .rc__radioarea { position: relative; gap: 10px; padding: 14px 16px; }
+[data-variant="c"] .rc__radiorow { gap: 10px; flex-wrap: nowrap; }
+[data-variant="c"] .rc__radiolabel {
+  width: 74px;
+  font: 400 13px/1.2 var(--lux-font-body);
+  color: var(--v-ink-2);
+}
+
+/* ------------------------------------------------------------ the surface */
+[data-variant="c"] .rc__surface {
+  padding: 16px;
+  gap: 14px;
+  background: var(--v-card);
+  border-radius: 14px;
+  box-shadow: var(--v-shadow-card);
+}
+[data-variant="c"] .rc__charthead { gap: 7px; }
+[data-variant="c"] .rc__charttitle {
+  font: 600 20px/1.2 var(--lux-font-body);
+  letter-spacing: -0.02em;            /* tight tracking on large sizes, SF-style */
+  color: var(--v-ink);
+}
+[data-variant="c"] .rc__chartinfo {
+  width: 26px; height: 26px;
+  border: 0;
+  background: var(--v-tint-fill);
+  color: var(--v-tint);
+  font: 600 13px/1 var(--lux-font-body);
+  font-style: normal;
+}
+/* A plain tinted text button — iOS never boxes this kind of action. */
+[data-variant="c"] .rc__kpitoggle {
+  min-height: 28px;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--v-tint);
+  font: 400 13px/1.2 var(--lux-font-body);
+}
+[data-variant="c"] .rc__kpitoggle:hover { background: var(--v-tint-fill); }
+
+/* ------------------------------------------------------- the key figures */
+/* Recessed tiles rather than raised cards: they are inside a card already, and
+   two levels of lift in one box is where this style goes wrong. */
+[data-variant="c"] .rc__kpis { gap: 8px; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+[data-variant="c"] .rc__kpi {
+  padding: 11px 12px;
+  background: var(--v-tile);
+  border-radius: 11px;
+}
+[data-variant="c"] .rc__kpi-label { font: 400 12px/1.25 var(--lux-font-body); color: var(--v-ink-2); }
+[data-variant="c"] .rc__kpi-value {
+  margin-top: 5px;
+  font: 600 22px/1.1 var(--lux-font-body);
+  letter-spacing: -0.025em;
+  color: var(--v-ink);
+}
+[data-variant="c"] .rc__kpi-unit { margin-left: 3px; font-size: 12px; font-weight: 400; color: var(--v-ink-2); letter-spacing: 0; }
+[data-variant="c"] .rc__kpi-delta { margin-top: 3px; font-size: 11px; color: var(--v-ink-3); }
+
+/* ------------------------------------------------------------- the chart */
+[data-variant="c"] .rc__chart { padding-top: 2px; }
+[data-variant="c"] .rc__svg { height: 156px; }
+[data-variant="c"] .rc__line { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Same repair as D: hue was the only thing separating the two curves. A rounded dash keeps the
+   soft Apple feel and still reads with the colour taken away. */
+[data-variant="c"] .rc__line--2 { stroke-dasharray: 1 5; }
+[data-variant="c"] .rc__area--1 { fill: color-mix(in srgb, var(--lux-series-electricity) 15%, transparent); }
+[data-variant="c"] .rc__area--2 { fill: color-mix(in srgb, var(--lux-series-solar) 22%, transparent); }
+[data-variant="c"] .rc__tick { font-size: 9px; fill: var(--v-ink-3); font-family: var(--lux-font-body); }
+
+/* ------------------------------------------------------------ the legend */
+/* Grouped-list rows: hairline between rows, none above the first or below the
+   last. Square = a demand/production series, circle = a grid flow — the shape
+   carries that, not the colour. */
+[data-variant="c"] .rc__legend { gap: 0; }
+[data-variant="c"] .rc__legend-row {
+  position: relative;
+  padding: 8px 0;
+  font: 400 13px/1.3 var(--lux-font-body);
+  color: var(--v-ink-2);
+}
+[data-variant="c"] .rc__legend-row + .rc__legend-row::before {
+  content: ""; position: absolute; left: 20px; right: 0; top: 0; height: 1px;
+  background: var(--v-hairline);
+}
+[data-variant="c"] .rc__legend-name { color: var(--v-ink); }
+[data-variant="c"] .rc__legend-val { color: var(--v-ink); font-weight: 600; letter-spacing: -0.01em; }
+[data-variant="c"] .rc__legend-share { color: var(--v-ink-3); font-size: 12px; min-width: 34px; text-align: right; }
+[data-variant="c"] .rc__legend-mark { width: 10px; height: 10px; }
+[data-variant="c"] .rc__legend-mark--square { border-radius: 3px; }
+
+/* Focus stays, softened to the card's own radius rather than removed. */
+[data-variant="c"] :focus-visible { outline: 2px solid var(--v-tint); outline-offset: 2px; border-radius: 8px; }

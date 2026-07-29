@@ -7,6 +7,13 @@
       "runtimeArgs": ["run", "dev"],
       "cwd": "frontend",
       "port": 5175
+    },
+    {
+      "name": "design-lab",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["serve.mjs"],
+      "cwd": "design-lab",
+      "port": 5180
     }
   ]
 }

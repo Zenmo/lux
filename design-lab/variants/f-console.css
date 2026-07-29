@@ -1,0 +1,301 @@
+/* ============================================================================
+   LOOK F — "CONSOLE"
+   School: Grafana / the observability dashboard. A Grafana screen is not one
+   page, it is a STACK OF PANELS: each one a box with a 1px border, a 4px
+   radius, a header strip carrying a small quiet title and a description icon,
+   and a body underneath. Legends there are tables with sortable numeric
+   columns, not sentences. Docs read for this look:
+     grafana.com/docs/grafana/latest/panels-visualizations/panel-overview/
+     grafana.com/docs/grafana/latest/panels-visualizations/configure-legend/
+
+   THREE THINGS DELIBERATELY MOVED
+   1. One surface becomes four panels. Tabs, run-banner, controls and chart are
+      four separately bordered boxes, so the eye can address each one by name.
+   2. Every panel grows a HEADER STRIP: a darker band with a 12px uppercase
+      title. The six chart buttons become the controls panel's header; the
+      chart title + ⓘ become the chart panel's header (ⓘ left of the title,
+      as Grafana places its description icon).
+   3. The legend becomes a table — row rules, right-aligned monospaced number
+      columns, a hover highlight on the row — and the key figures become six
+      small stat panels with the number big and centred.
+
+   CONTRAST PAIRS THIS LOOK IS BUILT ON (WCAG 2.2 on these exact hexes)
+     dark  body ink #e6e9ef on panel #1a1d21 ....... 14.2:1
+     dark  quiet ink #8d96a3 on strip  #23262b ....... 5.1:1
+     dark  selected chip #10141a on fill #3aacb1 ..... 6.7:1
+     light body ink #16191d on panel #ffffff ........ 17.6:1
+     light quiet ink #5f6a75 on strip  #f0f2f4 ....... 5.0:1
+     light selected chip #ffffff on fill #007e84 ..... 4.9:1
+   Panel borders are held above 3:1 against their own panel (dark 3.3:1,
+   light 3.6:1) because in this look the border IS the structure.
+   ============================================================================ */
+
+/* Dark is the designed theme; light is a correct translation of it. */
+[data-theme="dark"] [data-variant="f"] {
+  --v-panel: #1a1d21;      --v-head: #23262b;     --v-hover: #2b2f35;
+  /* --v-line lightened from #656d78: on the panel HEADER strip (not the panel body) it measured
+     2.90:1, just under the 3:1 a control boundary owes. Now 3.5:1 there. */
+  --v-line: #727b86;       --v-line-soft: #3c424a;
+  --v-ink: #e6e9ef;        --v-ink-2: #b3bac4;    --v-ink-3: #8d96a3;
+  --v-fill: #3aacb1;       --v-on-fill: #10141a;  --v-accent-text: #6cc5c9;
+  --v-s1: #7ab8ff;  --v-s2: #f2cc5e;  --v-s3: #c58cf0;  --v-s4: #4fd3c0;
+  --v-grid: #343a41;
+}
+[data-theme="light"] [data-variant="f"] {
+  --v-panel: #ffffff;      --v-head: #f0f2f4;     --v-hover: #e9edf1;
+  --v-line: #7c8794;       --v-line-soft: #dde1e6;
+  --v-ink: #16191d;        --v-ink-2: #47505a;    --v-ink-3: #5f6a75;
+  --v-fill: #007e84;       --v-on-fill: #ffffff;  --v-accent-text: #006b70;
+  --v-s1: #1f6feb;  --v-s2: #8a6100;  --v-s3: #7a3fbf;  --v-s4: #0f7a6e;
+  --v-grid: #d4dade;
+}
+
+/* Panels sit on the page with air between them, never touching. */
+[data-variant="f"] {
+  gap: 8px;
+  font-size: 13px;
+  color: var(--v-ink);
+  /* the skeleton's own leftovers follow the panel palette instead of the app's */
+  --lux-border: var(--v-line-soft);
+  --lux-border-strong: var(--v-line);
+  --lux-radius-sm: 3px;
+}
+
+/* ---------------------------------------------------------------- panel 1: tabs
+   The tab bar is a header strip in its own right: a band, not three buttons. */
+[data-variant="f"] .rc__tabbar {
+  gap: 0;
+  padding: 3px;
+  background: var(--v-head);
+  border: 1px solid var(--v-line);
+  border-radius: 4px;
+}
+[data-variant="f"] .rc__tab {
+  gap: 7px;
+  min-height: 30px;
+  padding: 7px 6px;
+  border-radius: 3px;
+  color: var(--v-ink-2);
+  font: 600 12px/1 var(--lux-font-body);
+  letter-spacing: 0.04em;
+  transition: background 120ms ease, color 120ms ease;
+}
+[data-variant="f"] .rc__tab-icon { opacity: 0.75; }
+[data-variant="f"] .rc__tab:hover:not(.is-on) { background: var(--v-hover); color: var(--v-ink); }
+/* Selected = the strip inverts (big luminance flip) + a 3px notch of panel colour
+   cut into the left edge + weight 800. Three cues, none of them hue. */
+[data-variant="f"] .rc__tab.is-on {
+  background: var(--v-fill);
+  color: var(--v-on-fill);
+  font-weight: 800;
+  box-shadow: inset 3px 0 0 0 var(--v-panel);
+}
+[data-variant="f"] .rc__tab.is-on .rc__tab-icon { opacity: 1; }
+
+/* -------------------------------------------------------- panel 2: the run notice
+   Grafana's "no data yet, run the query" notice: a strip, not a card, marked by
+   a bar down its left edge so it never reads as a result. */
+[data-variant="f"] .rc__cta {
+  gap: 10px;
+  padding: 9px 10px 9px 12px;
+  background: var(--v-head);
+  border: 1px solid var(--v-line);
+  border-left: 3px solid var(--v-fill);
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+[data-variant="f"] .rc__cta-mark { color: var(--v-accent-text); }
+[data-variant="f"] .rc__cta-note {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--v-ink-3);
+}
+
+/* ------------------------------------------------------------ panel 3: controls */
+[data-variant="f"] .rc__ctrlcard {
+  background: var(--v-panel);
+  border: 1px solid var(--v-line);
+  border-radius: 4px;
+}
+/* The six chart buttons ARE this panel's header strip. */
+[data-variant="f"] .rc__pillband--slots {
+  gap: 4px;
+  padding: 6px 7px;
+  background: var(--v-head);
+  border-bottom: 1px solid var(--v-line);
+  border-radius: 3px 3px 0 0;
+}
+/* The three that did not fit: indented under the header, on the body ground. */
+[data-variant="f"] .rc__pillband--overflow {
+  gap: 4px;
+  padding: 7px 8px 5px 22px;
+  border-bottom: 1px solid var(--v-line-soft);
+}
+[data-variant="f"] .rc__radioarea { padding: 7px 8px 9px; gap: 5px; }
+[data-variant="f"] .rc__radiorow { gap: 6px; }
+[data-variant="f"] .rc__radiolabel {
+  min-width: 72px;
+  font: 700 10.5px/1 var(--lux-font-body);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--v-ink-3);
+}
+
+/* ------------------------------------------------- the chips, one shape everywhere */
+[data-variant="f"] .rc__seg { gap: 4px; }
+[data-variant="f"] .rc__seg-btn {
+  min-height: 24px;
+  padding: 5px 8px;
+  /* Was --v-line-soft: 1.31:1 in light, i.e. six chart buttons that read as plain words in a
+     header strip until one of them is picked. --v-line is the panel edge and measures 3.6:1
+     light / 3.3:1 dark, which is what a control boundary owes. */
+  border: 1px solid var(--v-line);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--v-ink-2);
+  font: 600 12px/1 var(--lux-font-body);
+  transition: background 120ms ease, color 120ms ease;
+}
+[data-variant="f"] .rc__seg--sm .rc__seg-btn { padding: 4px 7px; font-size: 11.5px; }
+[data-variant="f"] .rc__seg-btn:hover:not(.is-on) { background: var(--v-hover); color: var(--v-ink); border-color: var(--v-line); }
+/* Selected chip: same three cues as the tab — invert, left notch, weight 800. */
+[data-variant="f"] .rc__seg-btn.is-on {
+  background: var(--v-fill);
+  border-color: var(--v-fill);
+  color: var(--v-on-fill);
+  font-weight: 800;
+  padding-left: 10px;
+  box-shadow: inset 3px 0 0 0 var(--v-panel);
+}
+
+/* -------------------------------------------------------------- panel 4: the chart */
+[data-variant="f"] .rc__surface {
+  padding: 10px;
+  gap: 10px;
+  background: var(--v-panel);
+  border: 1px solid var(--v-line);
+  border-radius: 4px;
+}
+/* Header strip: bled out to the panel edges, ⓘ to the LEFT of the title as
+   Grafana places its panel-description icon. */
+[data-variant="f"] .rc__charthead {
+  margin: -10px -10px 0;
+  padding: 6px 10px;
+  min-height: 32px;
+  gap: 7px;
+  background: var(--v-head);
+  border-bottom: 1px solid var(--v-line);
+  border-radius: 3px 3px 0 0;
+}
+[data-variant="f"] .rc__charttitle {
+  font: 700 12px/1.2 var(--lux-font-body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--v-ink-2);
+}
+[data-variant="f"] .rc__chartinfo {
+  order: -1;
+  width: 24px; height: 24px;
+  border-radius: 3px;
+  border: 1px solid var(--v-line);
+  color: var(--v-ink-2);
+  font: italic 700 12px/1 Georgia, serif;
+}
+[data-variant="f"] .rc__chartinfo:hover { background: var(--v-hover); color: var(--v-ink); }
+
+[data-variant="f"] .rc__kpitoggle {
+  min-height: 24px;
+  padding: 4px 9px;
+  border: 1px solid var(--v-line);
+  border-radius: 3px;
+  color: var(--v-ink-2);
+  font: 700 10.5px/1 var(--lux-font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+[data-variant="f"] .rc__kpitoggle:hover { background: var(--v-hover); color: var(--v-ink); }
+[data-variant="f"] .rc__kpichev { color: var(--v-ink-3); }
+
+/* Six stat panels, three across: label above, number big and centred. */
+[data-variant="f"] .rc__kpis { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+[data-variant="f"] .rc__kpi {
+  align-items: center;
+  text-align: center;
+  padding: 7px 5px 8px;
+  background: var(--v-head);
+  border: 1px solid var(--v-line-soft);
+  border-radius: 3px;
+}
+[data-variant="f"] .rc__kpi-label {
+  max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 700 10px/1.2 var(--lux-font-body);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--v-ink-3);
+}
+[data-variant="f"] .rc__kpi-value {
+  margin-top: 4px;
+  font: 600 21px/1.05 var(--lux-font-body);
+  color: var(--v-ink);
+}
+[data-variant="f"] .rc__kpi-unit { font-size: 11px; font-weight: 600; color: var(--v-ink-3); }
+[data-variant="f"] .rc__kpi-delta { margin-top: 3px; font-size: 10.5px; color: var(--v-ink-3); }
+
+/* The plot: visible grid, a filled area under the main series, a 2px line.
+   The second series is DASHED as well as a different colour, so the two curves
+   stay apart with the colour taken away. */
+[data-variant="f"] .rc__chart { margin: 0 -1px; }
+[data-variant="f"] .rc__svg { height: 152px; }
+[data-variant="f"] .rc__grid { stroke: var(--v-grid); stroke-width: 1; }
+[data-variant="f"] .rc__line { stroke-width: 2; stroke-linejoin: round; }
+[data-variant="f"] .rc__line--1 { stroke: var(--v-s1); }
+[data-variant="f"] .rc__line--2 { stroke: var(--v-s2); stroke-width: 1.75; stroke-dasharray: 5 3; }
+[data-variant="f"] .rc__area--1 { fill: color-mix(in srgb, var(--v-s1) 26%, transparent); }
+[data-variant="f"] .rc__area--2 { fill: color-mix(in srgb, var(--v-s2) 16%, transparent); }
+[data-variant="f"] .rc__tick { font-size: 9px; fill: var(--v-ink-3); font-family: var(--lux-font-mono); }
+
+/* ------------------------------------------------------- the legend, as a table
+   Rules between rows, right-aligned monospaced number columns, hover highlight —
+   Grafana's "table" legend mode, where the legend is where you read values. */
+[data-variant="f"] .rc__legend {
+  margin: 0 -10px -10px;
+  gap: 0;
+  border-top: 1px solid var(--v-line);
+  border-radius: 0 0 3px 3px;
+  overflow: hidden;
+}
+[data-variant="f"] .rc__legend-row {
+  grid-template-columns: 12px 1fr 84px 40px;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 10px;
+}
+[data-variant="f"] .rc__legend-row + .rc__legend-row { border-top: 1px solid var(--v-line-soft); }
+[data-variant="f"] .rc__legend-row:hover { background: var(--v-hover); }
+[data-variant="f"] .rc__legend-name {
+  font-size: 12px;
+  color: var(--v-ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+[data-variant="f"] .rc__legend-val,
+[data-variant="f"] .rc__legend-share {
+  text-align: right;
+  font: 500 11px/1 var(--lux-font-mono);
+  color: var(--v-ink-2);
+}
+/* Square = a carrier's own series, circle = a grid flow. Shape carries it; the
+   four colours are only the second cue. */
+[data-variant="f"] .rc__legend-mark { width: 10px; height: 10px; }
+[data-variant="f"] .rc__legend-mark--square { border-radius: 1px; }
+[data-variant="f"] .rc__legend-mark--circle { width: 9px; height: 9px; border-radius: 50%; }
+[data-variant="f"] .rc__legend-mark--s1 { color: var(--v-s1); }
+[data-variant="f"] .rc__legend-mark--s2 { color: var(--v-s2); }
+[data-variant="f"] .rc__legend-mark--s3 { color: var(--v-s3); }
+[data-variant="f"] .rc__legend-mark--s4 { color: var(--v-s4); }
+
+/* Focus stays loud on a dark ground — never removed, only made to fit. */
+[data-variant="f"] :focus-visible { outline: 2px solid var(--v-accent-text); outline-offset: 2px; }

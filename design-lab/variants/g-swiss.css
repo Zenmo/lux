@@ -1,0 +1,228 @@
+/* ============================================================================
+   LOOK G — "Swiss"
+   School: International Typographic Style / Neue Grafik — Josef Müller-Brockmann,
+   Zürich, 1950s-80s. Sans-serif only, flush left / ragged right, asymmetric
+   layout, structure by grid and rule, no decoration.
+
+   THE THREE THINGS DELIBERATELY MOVED
+   1. Every box is gone. No card, no fill, no radius, no shadow, no tinted band —
+      the column is transparent and sits straight on the page. What used to be a
+      card edge is now a 2px ink rule; what used to be a row of chips is now
+      words on a line. Two rule weights carry the whole structure: 2px = a new
+      section, 1px in the lightest ink = a hairline between rows of one section.
+      (Written as 1px, not the 0.5px of print, because a half-pixel border
+      vanishes on a 1x display.)
+   2. The type ratio does the hierarchy the boxes used to do: 10px tracked
+      uppercase for every section label, 12-13px for text, 24px for a key figure,
+      28px for the chart title. Nearly 3x from label to headline.
+   3. Selection is an ink block cut out of the page plus a weight jump, never a
+      tint. Everything else in the column is void; the chosen tab, the chosen
+      chart and the chosen radio are the only solid shapes on it.
+
+   CONTRAST PAIRS THIS LOOK IS BUILT ON (intended, WCAG 2.x, both themes)
+   - ink on page:        #16181a on #e8f2f1 ≈ 16:1  /  #f2f1ee on #131312 ≈ 16:1
+   - second ink on page: #4a4f52 on #e8f2f1 ≈ 7.4:1 /  #b3b1aa on #131312 ≈ 8.7:1
+   - accent on page:     #006b70 on #e8f2f1 ≈ 5.5:1 /  #3aacb1 on #131312 ≈ 6.9:1
+   - page on ink block:  the inverse of pair one, ≈ 16:1 in both themes
+   ============================================================================ */
+
+/* One palette, declared twice, so the ink flips with the theme and every rule
+   below can speak in var(--v-*) only. */
+[data-theme="light"] [data-variant="g"] {
+  --v-ink:    #16181a;   /* rules, headlines, the selection block */
+  --v-ink-2:  #4a4f52;   /* labels, units, deltas — still AA on the page */
+  --v-hair:   #7f8688;   /* the hairline: ~3.2:1, visible but quiet */
+  --v-accent: #006b70;   /* the ONE accent */
+  --v-onink:  #f5f7f6;   /* type sitting on the ink block */
+}
+[data-theme="dark"] [data-variant="g"] {
+  --v-ink:    #f2f1ee;
+  --v-ink-2:  #b3b1aa;
+  --v-hair:   #6a6a63;
+  --v-accent: #3aacb1;
+  --v-onink:  #131312;
+}
+
+/* The page IS the paper: no background, no padding, nothing to sit inside. */
+[data-variant="g"] {
+  gap: 0;
+  padding: 0;
+  background: none;
+  color: var(--v-ink);
+  /* Helvetica is the Swiss face; this is the closest stack every machine has. */
+  font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  --lux-focus: var(--v-accent);
+}
+[data-variant="g"] :focus-visible { outline: 2px solid var(--v-accent); outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- tab bar --
+   Flush left, not stretched: three words at the head of the page, the rest of
+   the measure left empty. The bar closes with the first 2px section rule. */
+[data-variant="g"] .rc__tabbar { gap: 4px; border-bottom: 2px solid var(--v-ink); }
+[data-variant="g"] .rc__tab {
+  flex: 0 1 auto; min-width: 0;
+  gap: 7px; padding: 0 9px; min-height: 34px;
+  color: var(--v-ink-2);
+  font-size: 11px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+[data-variant="g"] .rc__tab-label { overflow: hidden; text-overflow: ellipsis; }
+[data-variant="g"] .rc__tab:hover:not(.is-on) { color: var(--v-ink); }
+/* Selected: solid ink block + weight 800 against 500. Both survive greyscale. */
+[data-variant="g"] .rc__tab.is-on {
+  background: var(--v-ink); color: var(--v-onink); font-weight: 800;
+}
+
+/* -------------------------------------------------------------- the banner --
+   Was a grey fill. Now a flush-left line closed by the one accent rule — the
+   accent is a rule here, never a wash behind words. */
+[data-variant="g"] .rc__cta {
+  padding: 17px 0 14px; gap: 13px; align-items: flex-start;
+  border-bottom: 3px solid var(--v-accent);
+}
+[data-variant="g"] .rc__cta-mark { color: var(--v-accent); margin-top: -1px; }
+[data-variant="g"] .rc__cta-text { font-size: 17px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
+[data-variant="g"] .rc__cta-note {
+  margin-top: 5px; color: var(--v-ink-2);
+  font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.14em;
+}
+
+/* --------------------------------------------------------- the control card --
+   No card. Three stacked bands on the same left edge, told apart by rule weight. */
+[data-variant="g"] .rc__ctrlcard { background: none; border: 0; }
+
+/* Six chart buttons, one line, tracked small caps. Padding and tracking are set
+   so the row measures ~365px of the 440 available and never needs to wrap. */
+[data-variant="g"] .rc__pillband { padding: 0; gap: 0; }
+[data-variant="g"] .rc__pillband--slots { padding: 15px 0 0; }
+[data-variant="g"] .rc__seg { gap: 3px; padding: 0; background: none; border: 0; }
+[data-variant="g"] .rc__seg-btn {
+  min-height: 26px; padding: 0 7px;
+  color: var(--v-ink-2); background: none; border: 0; border-radius: 0;
+  font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em;
+}
+[data-variant="g"] .rc__seg-btn:hover:not(.is-on) { color: var(--v-ink); }
+/* Selected: ink block + weight 800 against 500 — the same one selection idea
+   used everywhere in this look, so it is learnt once. */
+[data-variant="g"] .rc__seg-btn.is-on {
+  background: var(--v-ink); color: var(--v-onink); font-weight: 800;
+}
+
+/* The three that did not fit: hung into the second grid column, under a
+   hairline that still spans the full measure. The indent is the grid talking. */
+[data-variant="g"] .rc__pillband--overflow {
+  margin-top: 9px; padding: 8px 0 0 76px;
+  border-top: 1px solid var(--v-hair);
+}
+[data-variant="g"] .rc__pillband--overflow .rc__seg-btn { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+[data-variant="g"] .rc__pillband--overflow .rc__seg-btn:hover { text-decoration-thickness: 2px; }
+
+/* Three radio rows on the two-column grid: label column 76px, options flush at
+   the same left edge as the overflow row above them. */
+[data-variant="g"] .rc__radioarea {
+  margin-top: 16px; padding: 13px 0 0; gap: 0;
+  border-top: 2px solid var(--v-ink);
+}
+[data-variant="g"] .rc__radiorow {
+  display: grid; grid-template-columns: 76px 1fr; align-items: center;
+  gap: 0; padding: 5px 0;
+  border-bottom: 1px solid var(--v-hair);
+}
+[data-variant="g"] .rc__radiorow:last-child { border-bottom: 0; }
+[data-variant="g"] .rc__radiolabel {
+  color: var(--v-ink-2);
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em;
+}
+[data-variant="g"] .rc__radioarea .rc__seg-btn { padding: 0 6px; }
+
+/* ------------------------------------------------------------- the surface --
+   Not a surface any more: a headed section of the same page. */
+[data-variant="g"] .rc__surface {
+  margin-top: 20px; padding: 17px 0 0; gap: 0;
+  background: none; border: 0; border-top: 2px solid var(--v-ink);
+  border-radius: 0; box-shadow: none;
+}
+[data-variant="g"] .rc__charthead { padding-bottom: 13px; justify-content: space-between; align-items: center; }
+[data-variant="g"] .rc__charttitle {
+  font-size: 28px; font-weight: 700; line-height: 1; letter-spacing: -0.025em; color: var(--v-ink);
+}
+/* The ⓘ is pushed to the right edge of the measure, so the head is bracketed by
+   the grid rather than by a box. Square, because nothing here is round. */
+[data-variant="g"] .rc__chartinfo {
+  width: 24px; height: 24px; border-radius: 0;
+  border: 1px solid var(--v-ink); background: none; color: var(--v-ink);
+}
+[data-variant="g"] .rc__chartinfo:hover { background: var(--v-ink); color: var(--v-onink); }
+
+/* A text control with a rule under it — no chip, no pill. */
+[data-variant="g"] .rc__kpitoggle {
+  margin-bottom: 17px; padding: 3px 0 5px; min-height: 26px; gap: 8px;
+  border: 0; border-bottom: 1px solid var(--v-ink); border-radius: 0;
+  background: none; color: var(--v-ink);
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em;
+}
+[data-variant="g"] .rc__kpitoggle:hover { border-bottom-width: 2px; padding-bottom: 4px; }
+
+/* --------------------------------------------------------- the key figures --
+   The annual-report move: a rule over each figure, the name small and tracked
+   under it, then the number large. Three columns, fixed, so the six read as a
+   block of type and not as six little cards. */
+[data-variant="g"] .rc__kpis {
+  grid-template-columns: repeat(3, 1fr);
+  column-gap: 14px; row-gap: 20px;
+  margin-bottom: 22px;
+}
+[data-variant="g"] .rc__kpi {
+  padding: 6px 0 0; background: none; border: 0; border-radius: 0; box-shadow: none;
+  border-top: 2px solid var(--v-ink);
+}
+[data-variant="g"] .rc__kpi-label {
+  color: var(--v-ink-2);
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.10em; line-height: 1.25;
+}
+[data-variant="g"] .rc__kpi-value {
+  margin-top: 7px; font-size: 24px; font-weight: 700; line-height: 1; letter-spacing: -0.025em;
+}
+[data-variant="g"] .rc__kpi-unit { margin-left: 3px; font-size: 11px; font-weight: 500; letter-spacing: 0; color: var(--v-ink-2); }
+[data-variant="g"] .rc__kpi-delta { margin-top: 6px; font-size: 10.5px; color: var(--v-ink-2); letter-spacing: 0.01em; }
+
+/* -------------------------------------------------------------- the chart --
+   Hairline grid, one accent line solid, one ink line dashed: the two series are
+   told apart by dash pattern first and colour second. */
+[data-variant="g"] .rc__chart { padding-top: 13px; border-top: 2px solid var(--v-ink); }
+[data-variant="g"] .rc__svg { height: 168px; }
+[data-variant="g"] .rc__grid { stroke: var(--v-hair); stroke-width: 1; vector-effect: non-scaling-stroke; }
+[data-variant="g"] .rc__line { vector-effect: non-scaling-stroke; stroke-linejoin: miter; }
+[data-variant="g"] .rc__line--1 { stroke: var(--v-accent); stroke-width: 1.75; }
+[data-variant="g"] .rc__line--2 { stroke: var(--v-ink); stroke-width: 1.25; stroke-dasharray: 4 2.5; }
+[data-variant="g"] .rc__area--1 { fill: color-mix(in srgb, var(--v-accent) 14%, transparent); }
+[data-variant="g"] .rc__area--2 { fill: color-mix(in srgb, var(--v-ink) 9%, transparent); }
+[data-variant="g"] .rc__tick {
+  fill: var(--v-ink-2); font-size: 8px; letter-spacing: 0.12em;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+/* ------------------------------------------------------------- the legend --
+   Four marks, four different shapes before any colour is read: filled square,
+   hollow square, filled circle, hollow circle. Square/circle stays the
+   import-versus-export cue; filled/hollow separates the pair inside each shape. */
+[data-variant="g"] .rc__legend { margin-top: 16px; padding-top: 9px; gap: 0; border-top: 2px solid var(--v-ink); }
+[data-variant="g"] .rc__legend-row {
+  grid-template-columns: 12px 1fr auto auto; gap: 10px;
+  padding: 6px 0; border-bottom: 1px solid var(--v-hair);
+  font-size: 12px; color: var(--v-ink-2);
+}
+[data-variant="g"] .rc__legend-row:last-child { border-bottom: 0; }
+[data-variant="g"] .rc__legend-mark { width: 10px; height: 10px; border: 1.5px solid currentColor; background: currentColor; }
+[data-variant="g"] .rc__legend-mark--square { border-radius: 0; }
+[data-variant="g"] .rc__legend-mark--circle { border-radius: 50%; }
+[data-variant="g"] .rc__legend-mark--s1 { color: var(--v-accent); }
+[data-variant="g"] .rc__legend-mark--s2 { color: var(--v-ink); background: transparent; }
+[data-variant="g"] .rc__legend-mark--s3 { color: var(--v-ink); }
+[data-variant="g"] .rc__legend-mark--s4 { color: var(--v-accent); background: transparent; }
+[data-variant="g"] .rc__legend-name { color: var(--v-ink); font-weight: 500; }
+[data-variant="g"] .rc__legend-val { font-size: 12px; }
+[data-variant="g"] .rc__legend-share { min-width: 34px; text-align: right; font-weight: 700; color: var(--v-ink); }

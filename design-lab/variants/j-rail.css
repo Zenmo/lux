@@ -1,0 +1,276 @@
+/* ============================================================================
+   LOOK J — "RAIL"
+   School: the quiet modern product idiom — Linear's 2024 UI reset and Notion's
+   sidebar grammar. Near-monochrome greys, one restrained accent, 6px radii,
+   13px type, and selection marked by a filled row + a 2px bar + extra weight.
+   Linear's own write-up states the goal this look is built on: adjust "the
+   sidebar, tabs, headers, and panels to reduce visual noise, maintain visual
+   alignment, and increase the hierarchy and density of navigation elements."
+
+   THE THREE THINGS DELIBERATELY MOVED
+   1. The six chart buttons turn 90°: they become a vertical rail down the left
+      edge of the control card (grid: narrow column 1 = both pill bands stacked,
+      column 2 = the three radio rows). A 7th, 8th or 9th button now costs one
+      more row instead of a second line — the three "overflow" buttons simply
+      continue the rail under a hairline, which is the argument made visible.
+   2. Every radio row puts its group name ABOVE its choices instead of beside
+      them, so the narrow second column gets its full width for the words.
+   3. All chrome drops to hairlines and 6px radii; colour stops carrying rank
+      and weight + fill + a 2px bar carry it instead.
+
+   CONTRAST PAIRS INTENDED TO CLEAR THE FLOOR (light / dark)
+     --v-ink   on --v-paper       #1c1c1a on #ffffff  ~16:1   /  #f2f1ed on #1c1c1a ~15:1
+     --v-ink-2 on --v-fill        #55534e on #f2f1ee  ~7:1    /  #b9b7b0 on #232321 ~7.5:1
+     --v-ink-3 on --v-paper       #6b6862 on #ffffff  ~5.4:1  /  #97958d on #1c1c1a ~5.9:1
+     --v-bar   on --v-fill-sel    #00696e on #e8e7e2  ~5.3:1  /  #56c2c7 on #2e2e2b ~6.6:1
+   ============================================================================ */
+
+/* Palette declared twice so both themes are real, not a filter over one. */
+[data-theme="light"] [data-variant="j"] {
+  --v-paper: #ffffff;          /* cards, the rail's own ground */
+  --v-fill: #f2f1ee;           /* quiet fill: tab track, banner, key figures */
+  --v-fill-sel: #e8e7e2;       /* the selected row's fill — one clear step down */
+  --v-fill-hover: #edece8;
+  /* Raised after the check pass: at #e3e2dd this hairline measured 1.30:1 on paper and it is
+     not decoration here — it is the edge of every card in the look. Now 3.1:1 on paper. */
+  --v-line: #949089;           /* container hairline — a real edge, not a whisper */
+  --v-line-2: #7d7a73;         /* control boundaries: chips and the ⓘ. 4.4:1 on paper. */
+  --v-ink: #1c1c1a;
+  --v-ink-2: #55534e;
+  --v-ink-3: #6b6862;
+  --v-bar: #00696e;            /* the 2px selection bar + the single accent */
+  --v-accent: #00696e;
+  --v-s1: #00696e;             /* demand  — dark teal */
+  --v-s2: #8a6100;             /* solar   — dark amber */
+  --v-s3: #3f4a58;             /* import  — slate, filled circle */
+  --v-s4: #6b6862;             /* export  — grey, HOLLOW circle */
+}
+[data-theme="dark"] [data-variant="j"] {
+  --v-paper: #1c1c1a;
+  --v-fill: #232321;
+  --v-fill-sel: #2e2e2b;
+  --v-fill-hover: #2a2a27;
+  --v-line: #6a6760;           /* 3.2:1 on paper — same repair as the light theme */
+  --v-line-2: #8b887f;         /* 4.8:1 on paper */
+  --v-ink: #f2f1ed;
+  --v-ink-2: #b9b7b0;
+  --v-ink-3: #97958d;
+  --v-bar: #56c2c7;
+  --v-accent: #56c2c7;
+  --v-s1: #56c2c7;             /* demand  — light teal */
+  --v-s2: #e0b04a;             /* solar   — light amber */
+  --v-s3: #9fb2cc;             /* import  — light slate, filled circle */
+  --v-s4: #b9b7b0;             /* export  — grey, HOLLOW circle */
+}
+
+[data-variant="j"] {
+  --lux-focus: var(--v-accent);
+  gap: 10px;
+  font-size: 13px;             /* the idiom's one body size */
+  line-height: 1.45;
+  color: var(--v-ink);
+  letter-spacing: -0.003em;
+}
+
+/* ---- the three big tabs stay horizontal: a chip riding a quiet track ------- */
+[data-variant="j"] .rc__tabbar {
+  gap: 2px;
+  padding: 3px;
+  background: var(--v-fill);
+  border: 1px solid var(--v-line);
+  border-radius: 8px;
+}
+[data-variant="j"] .rc__tab {
+  min-height: 34px;
+  gap: 7px;
+  border-radius: 6px;
+  color: var(--v-ink-2);
+  font: 500 13px/1 var(--lux-font-body);
+  transition: background 120ms ease, color 120ms ease;
+}
+[data-variant="j"] .rc__tab:hover:not(.is-on) { background: var(--v-fill-hover); color: var(--v-ink); }
+/* Selected: paper chip cut out of the track + weight 700 against 500 + a 2px
+   bar on the leading edge of the axis (here the bottom). Three cues, no hue. */
+[data-variant="j"] .rc__tab.is-on {
+  background: var(--v-paper);
+  color: var(--v-ink);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 0 var(--v-bar), 0 1px 2px rgb(0 0 0 / 0.10);
+}
+[data-variant="j"] .rc__tab-icon { color: var(--v-ink-3); }
+[data-variant="j"] .rc__tab.is-on .rc__tab-icon { color: var(--v-accent); }
+
+/* ---- the compute banner: a Notion-style callout row, not a shouting bar ---- */
+[data-variant="j"] .rc__cta {
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--v-fill);
+  border: 1px solid var(--v-line);
+  border-radius: 6px;
+  font: 600 13px/1.3 var(--lux-font-body);
+  color: var(--v-ink);
+}
+[data-variant="j"] .rc__cta-mark { color: var(--v-accent); }
+[data-variant="j"] .rc__cta-note { margin-top: 3px; font-size: 12px; font-weight: 400; color: var(--v-ink-3); }
+
+/* ---- THE MOVE: the control card is two columns, not four stacked rows ------ */
+[data-variant="j"] .rc__ctrlcard {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  background: var(--v-paper);
+  border: 1px solid var(--v-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+[data-variant="j"] .rc__pillband { display: block; padding: 6px; }
+[data-variant="j"] .rc__pillband--slots { grid-column: 1; grid-row: 1; }
+/* The three that "did not fit" are just more rail under a rule — the point of
+   turning the menu sideways is that row seven is free. */
+[data-variant="j"] .rc__pillband--overflow {
+  grid-column: 1; grid-row: 2;
+  border-top: 1px solid var(--v-line);
+  padding-top: 6px;
+}
+[data-variant="j"] .rc__radioarea {
+  grid-column: 2; grid-row: 1 / span 2;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--v-fill);
+  border-left: 1px solid var(--v-line);
+}
+
+/* ---- the rail's buttons: full width, left-aligned, one line each ----------- */
+[data-variant="j"] .rc__pillband .rc__seg { display: flex; flex-direction: column; align-items: stretch; gap: 1px; }
+[data-variant="j"] .rc__pillband .rc__seg-btn {
+  justify-content: flex-start;
+  min-height: 30px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 6px;
+  border-left: 2px solid transparent;   /* the bar's slot, reserved so nothing shifts */
+  color: var(--v-ink-2);
+  font: 500 13px/1.2 var(--lux-font-body);
+  text-align: left;
+  transition: background 120ms ease, color 120ms ease;
+}
+[data-variant="j"] .rc__pillband .rc__seg-btn:hover:not(.is-on) { background: var(--v-fill-hover); color: var(--v-ink); }
+/* Selected rail row = filled row + 2px left bar + weight 700 against 500. */
+[data-variant="j"] .rc__pillband .rc__seg-btn.is-on {
+  background: var(--v-fill-sel);
+  border-left-color: var(--v-bar);
+  color: var(--v-ink);
+  font-weight: 700;
+}
+
+/* ---- the radio rows: label above its choices, so the words get the width --- */
+[data-variant="j"] .rc__radiorow { flex-direction: column; align-items: stretch; gap: 5px; }
+[data-variant="j"] .rc__radiolabel {
+  font: 600 12px/1 var(--lux-font-body);
+  letter-spacing: 0.02em;
+  color: var(--v-ink-3);
+}
+[data-variant="j"] .rc__radioarea .rc__seg { gap: 4px; }
+[data-variant="j"] .rc__radioarea .rc__seg-btn {
+  min-height: 26px;
+  padding: 4px 7px 4px 8px;
+  /* Was `transparent`: an unchosen option then had no edge at all until you hovered it,
+     which is the one thing WCAG 1.4.11 asks a control not to do. Now a real 3:1 boundary. */
+  border: 1px solid var(--v-line);
+  border-left-width: 2px;               /* same reserved slot as the rail */
+  border-radius: 6px;
+  background: var(--v-paper);
+  color: var(--v-ink-2);
+  font: 500 13px/1.2 var(--lux-font-body);
+}
+[data-variant="j"] .rc__radioarea .rc__seg-btn:hover:not(.is-on) { color: var(--v-ink); border-color: var(--v-line); border-left-width: 2px; }
+/* Same three cues as the rail, so the whole column has one selection language. */
+[data-variant="j"] .rc__radioarea .rc__seg-btn.is-on {
+  background: var(--v-fill-sel);
+  border-color: var(--v-line-2);
+  border-left-color: var(--v-bar);
+  color: var(--v-ink);
+  font-weight: 700;
+}
+
+/* ---- the results surface: paper, one hairline, nothing else --------------- */
+[data-variant="j"] .rc__surface {
+  gap: 12px;
+  padding: 12px;
+  background: var(--v-paper);
+  border: 1px solid var(--v-line);
+  border-radius: 8px;
+}
+[data-variant="j"] .rc__charthead { gap: 6px; }
+[data-variant="j"] .rc__charttitle {
+  font: 600 15px/1.2 var(--lux-font-body);
+  letter-spacing: -0.01em;
+  color: var(--v-ink);
+}
+[data-variant="j"] .rc__chartinfo {
+  width: 24px; height: 24px;            /* 22px in the bones would fail the 24px floor */
+  border-color: var(--v-line-2);
+  color: var(--v-ink-3);
+}
+[data-variant="j"] .rc__chartinfo:hover { color: var(--v-ink); border-color: var(--v-ink-3); }
+
+[data-variant="j"] .rc__kpitoggle {
+  min-height: 26px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font: 500 12px/1 var(--lux-font-body);
+  color: var(--v-ink-2);
+}
+[data-variant="j"] .rc__kpitoggle:hover { background: var(--v-fill); border-color: var(--v-line); color: var(--v-ink); }
+[data-variant="j"] .rc__kpichev { color: var(--v-ink-3); }
+
+/* ---- key figures: three across, quiet fills, the number is the only weight - */
+[data-variant="j"] .rc__kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+[data-variant="j"] .rc__kpi {
+  padding: 8px 9px;
+  background: var(--v-fill);
+  border-radius: 6px;
+}
+[data-variant="j"] .rc__kpi-label { font: 500 12px/1.2 var(--lux-font-body); color: var(--v-ink-2); }
+[data-variant="j"] .rc__kpi-value {
+  margin-top: 3px;
+  font: 600 19px/1.1 var(--lux-font-body);
+  letter-spacing: -0.02em;
+  color: var(--v-ink);
+}
+[data-variant="j"] .rc__kpi-unit { font-size: 12px; font-weight: 500; color: var(--v-ink-3); }
+[data-variant="j"] .rc__kpi-delta { margin-top: 2px; font-size: 12px; color: var(--v-ink-3); }
+
+/* ---- the chart: thin, monochrome ground, two series told apart by DASH ----- */
+[data-variant="j"] .rc__chart { padding-top: 2px; }
+[data-variant="j"] .rc__grid { stroke: var(--v-line); stroke-width: 1; }
+[data-variant="j"] .rc__line { stroke-linejoin: round; stroke-linecap: round; }
+[data-variant="j"] .rc__line--1 { stroke: var(--v-s1); stroke-width: 1.75; }
+[data-variant="j"] .rc__line--2 { stroke: var(--v-s2); stroke-width: 1.5; stroke-dasharray: 5 3; }
+[data-variant="j"] .rc__area--1 { fill: color-mix(in srgb, var(--v-s1) 10%, transparent); }
+[data-variant="j"] .rc__area--2 { fill: color-mix(in srgb, var(--v-s2) 14%, transparent); }
+[data-variant="j"] .rc__tick { font-size: 10px; fill: var(--v-ink-3); font-family: var(--lux-font-body); }
+
+/* ---- the legend: a four-row table, hairline-ruled ------------------------- */
+[data-variant="j"] .rc__legend { gap: 0; border-top: 1px solid var(--v-line); }
+[data-variant="j"] .rc__legend-row {
+  grid-template-columns: 12px 1fr auto auto;
+  gap: 10px;
+  padding: 5px 1px;
+  border-bottom: 1px solid var(--v-line);
+  font-size: 12px;
+}
+[data-variant="j"] .rc__legend-name { font-size: 13px; color: var(--v-ink); }
+[data-variant="j"] .rc__legend-val { color: var(--v-ink-2); }
+[data-variant="j"] .rc__legend-share { min-width: 34px; text-align: right; color: var(--v-ink-3); }
+/* Square = a carrier, circle = a grid flow: that shape split is meaning, never
+   decoration. The second circle is hollow, so the two flows differ without hue. */
+[data-variant="j"] .rc__legend-mark { width: 10px; height: 10px; border: 0; }
+[data-variant="j"] .rc__legend-mark--square { border-radius: 2px; }
+[data-variant="j"] .rc__legend-mark--s1 { color: var(--v-s1); }
+[data-variant="j"] .rc__legend-mark--s2 { color: var(--v-s2); }
+[data-variant="j"] .rc__legend-mark--s3 { color: var(--v-s3); }
+[data-variant="j"] .rc__legend-mark--s4 { color: var(--v-s4); background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
+
+/* Focus keeps the skeleton's ring; only its colour follows this look. */
+[data-variant="j"] :focus-visible { outline: 2px solid var(--v-accent); outline-offset: 2px; }

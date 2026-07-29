@@ -1,0 +1,350 @@
+/* ============================================================================
+   LOOK A — "TERMINAL"
+
+   SCHOOL: the market-data terminal. Bloomberg's Terminal is the type specimen —
+   a black slab, one mono face (Matthew Carter drew Bloomberg both a proportional
+   and a monospaced font), amber-on-black phosphor inherited from the hardware,
+   and a screen that is deliberately full because a trader wants everything
+   visible at once rather than one calm thing per card. The theory behind it is
+   Matt Ström's: density = value the user gets / (time + space the interface
+   takes). Chrome is space that carries no value, so chrome is what gets cut.
+
+   THE THREE THINGS I DELIBERATELY MOVED
+   1. Cards became rules. Every box, radius, shadow and gap between blocks is
+      gone; the column is ONE slab divided by 1px hairlines. Radius is 0 nowhere-
+      exempt, including the focus ring.
+   2. The six key-figure tiles became a six-row table with a fixed number column,
+      so the digits and the units line up vertically and the six values can be
+      read as a column instead of six separate objects. Height: ~120px, was ~250.
+   3. Everything is monospaced and small — 10-12px, 3-6px paddings, controls
+      pinned exactly at the 24px minimum. The whole column shrinks by roughly a
+      third, which is the point: more of the answer on screen at once.
+
+   COLOUR: one signal (amber in dark, dark ochre in light) and it is spent on
+   exactly two things — the live series in the chart, and the focus ring.
+   Everything else is ink on slab. Selection is never a hue: it is a solid
+   inverted block, weight 400 -> 700, and a 3px cut along the block's bottom edge.
+   The second chart line is DASHED and dim, so the two series stay apart with all
+   colour removed.
+
+   CONTRAST PAIRS I INTEND TO CLEAR THE FLOOR
+   - ink on slab            #e8e6df / #0a0b0a  ~15.8:1   ·  #15150f / #eceae4  ~17:1
+   - dimmed ink on slab     #a9a79e / #0a0b0a   ~8.2:1   ·  #4a493f / #eceae4  ~7.2:1
+   - signal on slab         #ffb000 / #0a0b0a  ~10.7:1   ·  #8a5a00 / #eceae4  ~4.9:1
+   - structural hairline    #6a6c63 / #141513   ~3.4:1   ·  #7f7d74 / #f6f5f1  ~3.8:1
+   ============================================================================ */
+
+/* ---------------------------------------------------------------- palette x2 */
+[data-theme="dark"] [data-variant="a"] {
+  --v-slab: #0a0b0a;          /* the base: near-black, the terminal's own ground */
+  --v-panel: #141513;         /* one notch up, for the control rows */
+  --v-rule: #2f312d;          /* decorative separators + chart grid, not structural */
+  --v-rule-strong: #6a6c63;   /* every control boundary — must clear 3:1, and does */
+  --v-ink: #e8e6df;
+  --v-ink-dim: #a9a79e;
+  --v-ink-faint: #83817a;
+  --v-signal: #ffb000;        /* phosphor amber: live series + focus, nothing else */
+  --v-series-b: #a9a79e;      /* second series carries a DASH, not a hue */
+}
+[data-theme="light"] [data-variant="a"] {
+  /* Daylight instrument: same geometry, same density, ink and slab swapped.
+     A terminal is dark by birth, so light is the deliberate translation, not the
+     default — the signal has to darken to #8a5a00 to stay readable on paper. */
+  --v-slab: #eceae4;
+  --v-panel: #f6f5f1;
+  --v-rule: #c9c7bf;
+  --v-rule-strong: #7f7d74;
+  --v-ink: #15150f;
+  --v-ink-dim: #4a493f;
+  --v-ink-faint: #62615a;
+  --v-signal: #8a5a00;
+  --v-series-b: #4a493f;
+}
+
+/* ------------------------------------------------------------------ the slab */
+[data-variant="a"] {
+  /* One mono face for the whole column. Overriding the lux font tokens here is
+     the cleanest lever: the skeleton's own rules (axis ticks, etc.) follow. */
+  --v-mono: ui-monospace, 'Cascadia Mono', 'Cascadia Code', 'JetBrains Mono',
+            'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --lux-font-body: var(--v-mono);
+  --lux-font-heading: var(--v-mono);
+  --lux-font-display: var(--v-mono);
+  --lux-radius-sm: 0; --lux-radius-md: 0; --lux-radius-lg: 0; --lux-radius-full: 0;
+
+  gap: 0;                                  /* blocks butt together; hairlines divide */
+  background: var(--v-slab);
+  border: 1px solid var(--v-rule-strong);
+  color: var(--v-ink);
+  font-family: var(--v-mono);
+  font-size: 11px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+/* Square focus, in the signal colour, so it is unmissable on an inverted block. */
+[data-variant="a"] :focus-visible {
+  outline: 2px solid var(--v-signal);
+  outline-offset: 1px;
+  border-radius: 0;
+}
+
+/* ---------------------------------------------------------------- the tab bar */
+[data-variant="a"] .rc__tabbar {
+  gap: 0;
+  background: var(--v-panel);
+  border-bottom: 1px solid var(--v-rule-strong);
+}
+[data-variant="a"] .rc__tab {
+  min-height: 26px;
+  padding: 5px 4px;
+  gap: 5px;
+  border-right: 1px solid var(--v-rule);
+  font: 400 10px/1 var(--v-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--v-ink-dim);
+}
+[data-variant="a"] .rc__tab:last-child { border-right: 0; }
+[data-variant="a"] .rc__tab-icon svg { width: 13px; height: 13px; }
+/* Selected = inverted slab + weight 700 + a 3px cut along the bottom. Three cues,
+   all of which survive the colour being taken away. */
+[data-variant="a"] .rc__tab.is-on {
+  background: var(--v-ink);
+  color: var(--v-slab);
+  font-weight: 700;
+  box-shadow: inset 0 -3px 0 0 var(--v-slab);
+}
+
+/* ------------------------------------------------ the compute banner (no hue) */
+[data-variant="a"] .rc__cta {
+  padding: 5px 6px;
+  gap: 6px;
+  background: var(--v-panel);
+  border-bottom: 1px solid var(--v-rule-strong);
+  border-left: 3px solid var(--v-ink);   /* "this row is the live action" — a bar, not a colour */
+}
+[data-variant="a"] .rc__cta-mark {
+  width: 20px; height: 20px;
+  align-items: center; justify-content: center;
+  border: 1px solid var(--v-rule-strong);
+  color: var(--v-ink);
+}
+[data-variant="a"] .rc__cta-mark svg { width: 13px; height: 13px; }
+[data-variant="a"] .rc__cta-text {
+  font: 700 11px/1.2 var(--v-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--v-ink);
+}
+[data-variant="a"] .rc__cta-note {
+  margin-top: 2px;
+  font: 400 10px/1.3 var(--v-mono);
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--v-ink-dim);
+}
+
+/* -------------------------------------------------------------- control block */
+[data-variant="a"] .rc__ctrlcard {
+  background: var(--v-panel);
+  border-bottom: 1px solid var(--v-rule-strong);
+}
+[data-variant="a"] .rc__pillband { padding: 4px 5px; gap: 4px; }
+[data-variant="a"] .rc__pillband--slots { border-bottom: 1px dotted var(--v-rule); }
+/* The three that did not fit sit behind a drawn indent guide, the way a terminal
+   shows a continued line — the offset is structural, not decorative. */
+[data-variant="a"] .rc__pillband--overflow {
+  position: relative;
+  padding-left: 15px;
+  border-bottom: 1px solid var(--v-rule);
+}
+[data-variant="a"] .rc__pillband--overflow::before {
+  content: "";
+  position: absolute; left: 6px; top: 5px; bottom: 5px;
+  width: 1px; background: var(--v-rule-strong);
+}
+
+/* ------------------------------- the button bars: connected, shared hairlines */
+[data-variant="a"] .rc__seg {
+  gap: 0;
+  padding: 0;
+  min-width: 0;
+  flex-wrap: nowrap;
+  border: 1px solid var(--v-rule-strong);
+  background: transparent;
+}
+[data-variant="a"] .rc__seg-btn {
+  min-height: 24px;
+  padding: 4px 6px;
+  border: 0;
+  border-right: 1px solid var(--v-rule-strong);
+  background: transparent;
+  color: var(--v-ink-dim);
+  font: 400 10px/1 var(--v-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+[data-variant="a"] .rc__seg--sm .rc__seg-btn { padding: 4px 5px; }
+[data-variant="a"] .rc__seg-btn:last-child { border-right: 0; }
+[data-variant="a"] .rc__seg-btn:hover:not(.is-on) { color: var(--v-ink); background: var(--v-slab); }
+/* Same three cues as the tab: solid invert, 400 -> 700, and the bottom cut.
+   No soft state exists in this look — a control is either void or filled. */
+[data-variant="a"] .rc__seg-btn.is-on {
+  background: var(--v-ink);
+  color: var(--v-slab);
+  font-weight: 700;
+  box-shadow: inset 0 -3px 0 0 var(--v-slab);
+}
+
+/* ------------------------------------------------------------- the radio rows */
+[data-variant="a"] .rc__radioarea { padding: 4px 5px 5px; gap: 3px; }
+[data-variant="a"] .rc__radiorow { gap: 6px; flex-wrap: nowrap; }
+[data-variant="a"] .rc__radiorow .rc__seg { flex: 0 1 auto; }
+/* One fixed label column so the three button bars start on the same x — that
+   vertical edge is what makes a dense panel scannable. */
+[data-variant="a"] .rc__radiolabel {
+  min-width: 64px;
+  font: 400 10px/1 var(--v-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.10em;
+  color: var(--v-ink-dim);
+}
+
+/* ------------------------------------------------------ the read-out surface */
+[data-variant="a"] .rc__surface {
+  padding: 6px;
+  gap: 6px;
+  background: var(--v-slab);
+  border: 0;
+  box-shadow: none;
+}
+[data-variant="a"] .rc__charthead {
+  gap: 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--v-rule-strong);
+}
+[data-variant="a"] .rc__charttitle {
+  font: 700 12px/1.2 var(--v-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--v-ink);
+}
+[data-variant="a"] .rc__chartinfo {
+  width: 24px; height: 24px;          /* the 24px floor, exactly */
+  margin-left: auto;
+  border: 1px solid var(--v-rule-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--v-ink-dim);
+  font: 700 11px/1 var(--v-mono);     /* resets the skeleton's italic Georgia */
+}
+[data-variant="a"] .rc__chartinfo:hover { color: var(--v-ink); border-color: var(--v-ink); }
+
+[data-variant="a"] .rc__kpitoggle {
+  min-height: 24px;
+  padding: 2px 7px;
+  border: 1px solid var(--v-rule-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--v-ink-dim);
+  font: 700 10px/1 var(--v-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+}
+[data-variant="a"] .rc__kpitoggle:hover { color: var(--v-ink); border-color: var(--v-ink); }
+[data-variant="a"] .rc__kpichev svg { width: 10px; height: 10px; }
+
+/* ------------------------- the six key figures: a table, not six tiles -------
+   Three columns — name, number, change — with the number column right-aligned
+   against a fixed unit box, so all six values line up on their last digit. */
+[data-variant="a"] .rc__kpis {
+  display: block;
+  gap: 0;
+  border-top: 1px solid var(--v-rule-strong);
+  border-bottom: 1px solid var(--v-rule-strong);
+}
+[data-variant="a"] .rc__kpi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 100px;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 3px 0;
+  border: 0;
+  border-bottom: 1px dotted var(--v-rule);
+  background: transparent;
+  box-shadow: none;
+}
+[data-variant="a"] .rc__kpi:last-child { border-bottom: 0; }
+[data-variant="a"] .rc__kpi-label {
+  font: 400 10px/1.2 var(--v-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--v-ink-dim);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+[data-variant="a"] .rc__kpi-value {
+  display: flex; justify-content: flex-end;
+  margin: 0;
+  font: 700 12px/1.2 var(--v-mono);
+  color: var(--v-ink);
+}
+[data-variant="a"] .rc__kpi-unit {
+  flex: none;
+  width: 30px;              /* fixed, so the digits end on one vertical line */
+  margin-left: 5px;
+  text-align: left;
+  font: 400 10px/1.4 var(--v-mono);
+  color: var(--v-ink-faint);
+}
+[data-variant="a"] .rc__kpi-delta {
+  margin: 0;
+  text-align: right; white-space: nowrap;
+  font: 400 10px/1.2 var(--v-mono);
+  letter-spacing: 0.02em;
+  color: var(--v-ink-faint);
+}
+
+/* ------------------------------------------- the chart: lines only, no fills */
+[data-variant="a"] .rc__chart { border: 1px solid var(--v-rule); }
+[data-variant="a"] .rc__svg { height: 132px; }
+/* non-scaling-stroke keeps hairlines and dashes true 1px even though the SVG is
+   stretched horizontally by preserveAspectRatio="none". */
+[data-variant="a"] .rc__grid {
+  stroke: var(--v-rule); stroke-width: 1;
+  stroke-dasharray: 1 4; vector-effect: non-scaling-stroke;
+}
+[data-variant="a"] .rc__area { fill: none; }             /* data-ink only */
+[data-variant="a"] .rc__line { stroke-width: 1; vector-effect: non-scaling-stroke; }
+[data-variant="a"] .rc__line--1 { stroke: var(--v-signal); stroke-width: 1.25; }
+[data-variant="a"] .rc__line--2 { stroke: var(--v-series-b); stroke-dasharray: 4 2.5; }
+[data-variant="a"] .rc__tick {
+  font-size: 9px; font-family: var(--v-mono);
+  letter-spacing: 0.08em; fill: var(--v-ink-faint);
+}
+
+/* ------------------------------------------------------- the legend, as a table
+   Colour is the weakest cue here on purpose. Row 1 is filled, row 2 is hollow;
+   the square/circle split (demand+solar vs import+export) is untouched. */
+[data-variant="a"] .rc__legend { gap: 0; }
+[data-variant="a"] .rc__legend-row {
+  grid-template-columns: 11px minmax(0, 1fr) auto 38px;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 0;
+  border-bottom: 1px dotted var(--v-rule);
+  font-size: 10px;
+}
+[data-variant="a"] .rc__legend-row:last-child { border-bottom: 0; }
+[data-variant="a"] .rc__legend-mark { width: 10px; height: 10px; border-radius: 0; }
+[data-variant="a"] .rc__legend-mark--circle { border-radius: 50%; }
+[data-variant="a"] .rc__legend-mark--s1 { color: var(--v-signal); background: currentColor; }
+[data-variant="a"] .rc__legend-mark--s2 { color: var(--v-ink-dim); background: transparent; border: 2px solid currentColor; }
+[data-variant="a"] .rc__legend-mark--s3 { color: var(--v-ink); background: currentColor; }
+[data-variant="a"] .rc__legend-mark--s4 { color: var(--v-ink-dim); background: transparent; border: 2px solid currentColor; }
+[data-variant="a"] .rc__legend-name {
+  text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--v-ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+[data-variant="a"] .rc__legend-val { text-align: right; font-weight: 700; color: var(--v-ink); }
+[data-variant="a"] .rc__legend-share { text-align: right; color: var(--v-ink-dim); }

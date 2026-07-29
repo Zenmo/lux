@@ -1,0 +1,310 @@
+/* ============================================================================
+   LOOK B — "Material"
+   School: Google Material Design 3 (Material You), as specified — not remembered.
+   Values below are taken from Google's own generated token files
+   (material-components/material-web, tokens/versions/v0_192):
+     primary navigation tab  active-indicator-height 3px, shape 3px 3px 0 0,
+                             with-icon-and-label container-height 64px,
+                             active label = primary, inactive = on-surface-variant
+     outlined segmented btn  container-height 40px, shape corner-full, outline 1px,
+                             selected = secondary-container / on-secondary-container
+     shape scale             extra-small 4 · small 8 · medium 12 · large 16 · full 9999
+     filled card             surface-container-highest, corner-medium, elevation level0
+     type scale              title-small 14/20 · label-large 14/20 · label-medium 12/16
+                             body-medium 14/20 · body-small 12/16 · headline-small 24/32
+     state layers            hover 8 %, focus/pressed 10 %
+
+   THE THREE THINGS DELIBERATELY MOVED
+   1. Borders are replaced by TONE. Nothing here is boxed by a line: the control card,
+      the key figures and the chart block are separated only by stepping up the
+      surface-container ladder (low → container → highest). The one line left in the
+      whole column is the segmented button's outline, which the spec requires.
+   2. The tab row becomes a real Material primary tab row: icon stacked over label,
+      64 px tall, and a 3 px indicator bar welded under the active tab. The tab row
+      and the compute banner fuse into one 16 px-radius card, the way an Android app
+      bar and its tab row are one surface.
+   3. Every choice row is a fully-rounded segmented button, and the selected segment
+      gets the spec's checkmark — so selection is filled + heavier + tick-marked,
+      three cues, none of which is hue.
+
+   CONTRAST PAIRS INTENDED TO CLEAR THE FLOOR (computed on these exact hexes)
+     on-surface #171D1D / #DDE4E3 on surface-container-highest  → 13.3 : 1 light, 9.5 : 1 dark
+     on-surface-variant #3F4948 / #BEC8C8 on the same           →  6.8 : 1 light, 7.1 : 1 dark
+     primary #00696E / #80D4DA on surface-container-low         →  5.9 : 1 light, 10.2 : 1 dark
+     on-secondary-container on secondary-container (selected)   → 13.4 : 1 light, 7.3 : 1 dark
+   ============================================================================ */
+
+/* ---- the tonal palette, declared twice so the theme toggle is free ---------- */
+[data-theme="light"] [data-variant="b"] {
+  --v-surface-container-lowest: #ffffff;
+  --v-surface-container-low: #f0f5f5;
+  --v-surface-container: #eaefef;
+  --v-surface-container-highest: #dee4e4;
+  --v-on-surface: #171d1d;
+  --v-on-surface-variant: #3f4948;
+  --v-outline: #6f7979;
+  --v-outline-variant: #bec8c8;
+  --v-primary: #00696e;
+  --v-secondary-container: #cce8e7;
+  --v-on-secondary-container: #06201f;
+  --v-on-sc-quiet: #2a4342;          /* readable second line on a tonal fill */
+  --v-state: 23 29 29;               /* state-layer ink = on-surface, as rgb */
+  --v-s1: #00696e; --v-s2: #8b5000; --v-s3: #4b5c92; --v-s4: #8e4a5c;
+  --v-elev1: 0 1px 2px 0 rgb(0 0 0 / 0.28), 0 1px 3px 1px rgb(0 0 0 / 0.12);
+  --v-elev2: 0 1px 2px 0 rgb(0 0 0 / 0.28), 0 2px 6px 2px rgb(0 0 0 / 0.12);
+}
+[data-theme="dark"] [data-variant="b"] {
+  --v-surface-container-lowest: #090f0f;
+  --v-surface-container-low: #171d1d;
+  --v-surface-container: #1b2121;
+  --v-surface-container-highest: #303636;
+  --v-on-surface: #dde4e3;
+  --v-on-surface-variant: #bec8c8;
+  --v-outline: #889392;
+  --v-outline-variant: #3f4948;
+  --v-primary: #80d4da;
+  --v-secondary-container: #324b4b;
+  --v-on-secondary-container: #cce8e7;
+  --v-on-sc-quiet: #a8c6c4;
+  --v-state: 221 228 227;
+  --v-s1: #80d4da; --v-s2: #ffb871; --v-s3: #b4c5ff; --v-s4: #ffb1c2;
+  --v-elev1: 0 1px 2px 0 rgb(0 0 0 / 0.45), 0 1px 3px 1px rgb(0 0 0 / 0.30);
+  --v-elev2: 0 1px 2px 0 rgb(0 0 0 / 0.45), 0 2px 6px 2px rgb(0 0 0 / 0.30);
+}
+
+/* One neutral UI family throughout: Material has no display face, and mixing the
+   brand letter in would break the "this is an Android app" read instantly. */
+[data-variant="b"] {
+  --lux-font-heading: var(--lux-font-body);
+  --lux-font-display: var(--lux-font-body);
+  --lux-focus: var(--v-primary);
+  gap: 8px;                                  /* the 8 dp rhythm, everywhere */
+  color: var(--v-on-surface);
+  letter-spacing: 0;
+}
+/* M3's focus indicator is a 3 dp ring, not a hairline. */
+[data-variant="b"] :focus-visible { outline: 3px solid var(--v-primary); outline-offset: 2px; }
+
+/* ---- primary tab row: icon over label, 64 px, 3 px indicator ---------------- */
+[data-variant="b"] .rc__tabbar {
+  gap: 0;
+  background: var(--v-surface-container-low);
+  border-radius: 16px 16px 0 0;
+  box-shadow: inset 0 -1px 0 0 var(--v-outline-variant);
+}
+[data-variant="b"] .rc__tab {
+  flex-direction: column; gap: 4px;
+  height: 64px; padding: 0 8px;
+  border-radius: 16px 16px 0 0;
+  color: var(--v-on-surface-variant);
+  font: 500 14px/20px var(--lux-font-body);   /* title-small */
+  letter-spacing: 0.1px;
+  transition: background 120ms ease, color 120ms ease;
+}
+[data-variant="b"] .rc__tab-icon svg { width: 22px; height: 22px; }
+/* ripple-ish: an 8 % state layer, the spec's hover value */
+[data-variant="b"] .rc__tab:hover { background: rgb(var(--v-state) / 0.08); }
+/* Three cues on the selected tab, and only the third is hue:
+   the 3 px bar welded to the bottom edge, weight 700 against 500, and primary ink. */
+[data-variant="b"] .rc__tab.is-on {
+  color: var(--v-primary);
+  font-weight: 700;
+  box-shadow: inset 0 -3px 0 0 var(--v-primary);
+  border-radius: 16px 16px 3px 3px;
+}
+
+/* ---- the compute banner: a filled tonal strip fused to the tab row ---------- */
+[data-variant="b"] .rc__cta {
+  margin-top: -8px;
+  padding: 16px;
+  gap: 16px;
+  background: var(--v-secondary-container);
+  color: var(--v-on-secondary-container);
+  border: 0;                                  /* tone replaces the line */
+  border-radius: 0 0 16px 16px;
+  font: 500 16px/24px var(--lux-font-body);   /* title-medium */
+}
+[data-variant="b"] .rc__cta-mark { color: var(--v-primary); }
+[data-variant="b"] .rc__cta-mark svg { width: 26px; height: 26px; }
+[data-variant="b"] .rc__cta-note {
+  margin-top: 2px;
+  font: 400 12px/16px var(--lux-font-body);   /* body-small */
+  letter-spacing: 0.4px;
+  color: var(--v-on-sc-quiet);
+}
+
+/* ---- the control card: a filled card, corner-large, no outline anywhere ----- */
+[data-variant="b"] .rc__ctrlcard {
+  background: var(--v-surface-container);
+  border-radius: 16px;
+  padding-bottom: 4px;
+}
+[data-variant="b"] .rc__pillband { gap: 0; padding: 16px 16px 0; }
+/* the three that did not fit stay indented — the indent IS the information */
+[data-variant="b"] .rc__pillband--overflow { padding: 8px 16px 0 32px; }
+
+/* ---- outlined segmented buttons: 40 px, corner-full, 1 px outline ----------- */
+[data-variant="b"] .rc__seg {
+  flex-wrap: nowrap; gap: 0; width: 100%;
+  border: 1px solid var(--v-outline);
+  border-radius: 9999px;
+  overflow: hidden;
+}
+[data-variant="b"] .rc__seg-btn {
+  flex: 1 1 0; min-width: 0;
+  height: 38px; padding: 0 4px;
+  border-radius: 0;
+  color: var(--v-on-surface);
+  font: 500 12px/16px var(--lux-font-body);
+  letter-spacing: 0.2px;
+  transition: background 120ms ease;
+}
+[data-variant="b"] .rc__seg-btn + .rc__seg-btn { border-left: 1px solid var(--v-outline); }
+[data-variant="b"] .rc__seg-btn:hover:not(.is-on) { background: rgb(var(--v-state) / 0.08); }
+/* Selected = filled tonal container + weight 700 + the spec's leading checkmark.
+   Remove all colour and the tick and the fill still say which one is on. */
+[data-variant="b"] .rc__seg-btn.is-on {
+  background: var(--v-secondary-container);
+  color: var(--v-on-secondary-container);
+  font-weight: 700;
+}
+[data-variant="b"] .rc__seg-btn.is-on .rc__seg-label::before {
+  content: "\2713";
+  margin-right: 3px;
+  font-size: 10px;
+}
+[data-variant="b"] .rc__seg--sm .rc__seg-btn { height: 32px; font-size: 12px; }
+
+/* ---- radio rows: the group name sits ABOVE its control, so the segments get
+        the full width and no label has to be clipped ------------------------- */
+[data-variant="b"] .rc__radioarea { padding: 16px; gap: 16px; }
+[data-variant="b"] .rc__radiorow { flex-direction: column; align-items: stretch; gap: 6px; }
+[data-variant="b"] .rc__radiolabel {
+  font: 500 12px/16px var(--lux-font-body);   /* label-medium */
+  letter-spacing: 0.5px;
+  color: var(--v-on-surface-variant);
+}
+
+/* ---- the result surface: an elevated card, level 1, corner-large ------------ */
+[data-variant="b"] .rc__surface {
+  background: var(--v-surface-container-low);
+  border-radius: 16px;
+  box-shadow: var(--v-elev1);
+  padding: 16px;
+  gap: 16px;
+}
+[data-variant="b"] .rc__charthead { gap: 8px; }
+[data-variant="b"] .rc__charttitle {
+  font: 400 22px/28px var(--lux-font-body);   /* title-large — Material never shouts */
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--v-on-surface);
+}
+/* M3 outlined icon button, shrunk to its small size but still a 32 px target */
+[data-variant="b"] .rc__chartinfo {
+  width: 32px; height: 32px;
+  border: 1px solid var(--v-outline);
+  color: var(--v-on-surface-variant);
+  font: italic 700 13px/1 Georgia, serif;
+}
+[data-variant="b"] .rc__chartinfo:hover { background: rgb(var(--v-state) / 0.08); }
+
+/* ---- key-figure toggle: an M3 text button (low emphasis, primary ink) ------- */
+[data-variant="b"] .rc__kpitoggle {
+  height: 32px; padding: 0 12px 0 8px; gap: 8px;
+  border: 0; border-radius: 9999px;
+  background: transparent;
+  color: var(--v-primary);
+  font: 600 14px/20px var(--lux-font-body);   /* label-large */
+  letter-spacing: 0.1px;
+}
+[data-variant="b"] .rc__kpitoggle:hover { background: rgb(var(--v-state) / 0.08); }
+[data-variant="b"] .rc__kpichev svg { width: 16px; height: 16px; }
+
+/* ---- key figures: filled tonal cards, corner-medium, NO border at all ------- */
+[data-variant="b"] .rc__kpis { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+[data-variant="b"] .rc__kpi {
+  background: var(--v-surface-container-highest);
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  gap: 2px;
+}
+[data-variant="b"] .rc__kpi-label {
+  font: 500 12px/16px var(--lux-font-body);
+  letter-spacing: 0.5px;
+  color: var(--v-on-surface-variant);
+}
+[data-variant="b"] .rc__kpi-value {
+  font: 400 24px/32px var(--lux-font-body);   /* headline-small */
+  letter-spacing: 0;
+  color: var(--v-on-surface);
+}
+[data-variant="b"] .rc__kpi-unit {
+  font: 500 13px/1 var(--lux-font-body);
+  color: var(--v-on-surface-variant);
+}
+[data-variant="b"] .rc__kpi-delta {
+  font: 400 12px/16px var(--lux-font-body);
+  letter-spacing: 0.4px;
+  color: var(--v-on-surface-variant);
+}
+
+/* ---- the chart, in its own tonal block so it reads as a distinct panel ------ */
+[data-variant="b"] .rc__chart {
+  background: var(--v-surface-container);
+  border-radius: 12px;
+  padding: 12px 8px 4px;
+}
+[data-variant="b"] .rc__svg { height: 160px; }
+[data-variant="b"] .rc__grid { stroke: var(--v-outline-variant); stroke-width: 1; }
+/* Line 1 is thick and solid, line 2 thinner and dashed: the chart's own second cue,
+   because inside an SVG there is no legend shape to lean on. */
+[data-variant="b"] .rc__line { stroke-linecap: round; }
+[data-variant="b"] .rc__line--1 { stroke: var(--v-s1); stroke-width: 2.5; }
+[data-variant="b"] .rc__line--2 { stroke: var(--v-s2); stroke-width: 2; stroke-dasharray: 6 4; }
+[data-variant="b"] .rc__area--1 { fill: color-mix(in srgb, var(--v-s1) 16%, transparent); }
+[data-variant="b"] .rc__area--2 { fill: color-mix(in srgb, var(--v-s2) 22%, transparent); }
+[data-variant="b"] .rc__tick {
+  font: 500 10px/1 var(--lux-font-body);
+  fill: var(--v-on-surface-variant);
+  letter-spacing: 0.5px;
+}
+
+/* ---- legend: Material list rows, the share as a tonal chip ----------------- */
+[data-variant="b"] .rc__legend { gap: 2px; }
+[data-variant="b"] .rc__legend-row {
+  grid-template-columns: 14px 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  padding: 2px 8px;
+  border-radius: 8px;
+}
+[data-variant="b"] .rc__legend-row:hover { background: rgb(var(--v-state) / 0.08); }
+/* Square vs circle is the import/export cue and stays exact: the square keeps the
+   4 px extra-small corner, the circle stays fully round and a shade smaller. */
+[data-variant="b"] .rc__legend-mark { width: 13px; height: 13px; border: 0; }
+[data-variant="b"] .rc__legend-mark--square { border-radius: 4px; }
+[data-variant="b"] .rc__legend-mark--circle { width: 12px; height: 12px; border-radius: 50%; }
+[data-variant="b"] .rc__legend-mark--s1 { color: var(--v-s1); }
+[data-variant="b"] .rc__legend-mark--s2 { color: var(--v-s2); }
+[data-variant="b"] .rc__legend-mark--s3 { color: var(--v-s3); }
+[data-variant="b"] .rc__legend-mark--s4 { color: var(--v-s4); }
+[data-variant="b"] .rc__legend-name {
+  font: 400 14px/20px var(--lux-font-body);   /* body-medium */
+  letter-spacing: 0.25px;
+  color: var(--v-on-surface);
+}
+[data-variant="b"] .rc__legend-val {
+  font: 500 13px/20px var(--lux-font-body);
+  color: var(--v-on-surface-variant);
+}
+[data-variant="b"] .rc__legend-share {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--v-secondary-container);
+  color: var(--v-on-secondary-container);
+  font: 500 12px/16px var(--lux-font-body);
+  letter-spacing: 0.5px;
+}

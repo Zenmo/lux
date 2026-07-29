@@ -1,0 +1,153 @@
+/* ============================================================================
+   LOOK 0 — "Now": the right column exactly as it is today.
+
+   This is the baseline, and it is here on purpose: without it "leave it alone"
+   cannot win, and for a block that keeps being argued about that is a live and
+   free answer.
+
+   Every rule below is transcribed from the real component's own styles
+   (frontend/src/lib/components/ResultsPanel.svelte, its scoped <style> block)
+   and from lux-components.css / SegmentedControl.svelte, with the class names
+   mapped onto the lab's skeleton. The colour, spacing, radius and type VALUES
+   are not copied — they are read live from frontend/src/lux/lux-tokens.css, so
+   this look moves when the app moves.
+   ============================================================================ */
+
+[data-variant="now"] { gap: var(--lux-space-3); }
+
+/* ---- the teal tab band, and the open tab merging with the row under it ---- */
+[data-variant="now"] .rc__tabbar {
+  flex: none;
+  gap: 2px;
+  padding: 3px 3px 0;
+  background: var(--lux-tabbar-bg);
+  border-radius: 10px 10px 0 0;
+  overflow: hidden;
+}
+[data-variant="now"] .rc__tab {
+  border-radius: 6px 6px 0 0;
+  color: var(--lux-tabbar-fg);
+  font: 600 var(--lux-text-sm)/1 var(--lux-font-heading);
+  transition: background var(--lux-transition), color var(--lux-transition);
+}
+[data-variant="now"] .rc__tab:hover:not(.is-on) { background: rgb(255 255 255 / 0.18); }
+/* Four cues carry the selection, of which none is hue on its own: the merge with
+   the row below, the lift, weight 800 against 600, and a luminance step. */
+[data-variant="now"] .rc__tab.is-on {
+  background: var(--lux-tabrow-bg);
+  color: var(--lux-text);
+  font-weight: 800;
+  box-shadow: 0 -2px 4px rgb(0 0 0 / 0.22);
+}
+
+/* ---- the grey "click here to compute a year" banner ---- */
+[data-variant="now"] .rc__cta {
+  flex: none;
+  margin-top: calc(-1 * var(--lux-space-3));
+  padding: var(--lux-space-4);
+  background: var(--lux-cta-bg);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+  color: var(--lux-brand-black);
+  font-family: var(--lux-font-heading);
+  font-size: var(--lux-text-sm);
+  line-height: 1.35;
+}
+[data-variant="now"] .rc__cta-note { opacity: 0.75; }
+
+/* ---- the control card hanging off the band ---- */
+[data-variant="now"] .rc__ctrlcard {
+  flex: none;
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-accent-border);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  margin-top: calc(-1 * var(--lux-space-3));
+  overflow: hidden;
+}
+[data-variant="now"] .rc__pillband {
+  gap: 6px;
+  padding: var(--lux-space-2) var(--lux-space-3);
+  background: var(--lux-tabrow-bg);
+}
+[data-variant="now"] .rc__pillband--overflow {
+  border-top: 1px dashed var(--lux-border-strong);
+  padding-top: 6px;
+  padding-left: var(--lux-space-5);
+}
+
+/* ---- the connected choice list (SegmentedControl), the app's one list shape ---- */
+[data-variant="now"] .rc__seg {
+  padding: 3px;
+  gap: 2px;
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+}
+[data-variant="now"] .rc__seg-btn {
+  padding: 6px 8px;
+  border-radius: 4px;
+  color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+  transition: background var(--lux-transition), color var(--lux-transition);
+}
+[data-variant="now"] .rc__seg-btn:hover:not(.is-on) { color: var(--lux-text); }
+/* Selected: filled + a large luminance step + weight 800 against 600 + a lifted card. */
+[data-variant="now"] .rc__seg-btn.is-on {
+  background: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+  box-shadow: var(--lux-shadow-1);
+}
+
+[data-variant="now"] .rc__radioarea { padding: var(--lux-space-3); gap: 6px; }
+[data-variant="now"] .rc__radiolabel {
+  min-width: 84px;
+  font-size: var(--lux-text-xs);
+  font-weight: 700;
+  color: var(--lux-text-faint);
+}
+
+/* ---- one white surface for title, key figures and chart ---- */
+[data-variant="now"] .rc__surface {
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-lg);
+  box-shadow: var(--lux-shadow-1);
+  padding: var(--lux-space-3);
+  gap: var(--lux-space-3);
+}
+[data-variant="now"] .rc__charttitle {
+  font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--lux-accent);
+}
+[data-variant="now"] .rc__kpitoggle {
+  padding: var(--lux-space-1) var(--lux-space-2);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-full);
+  background: var(--lux-surface);
+  font-family: var(--lux-font-heading);
+  font-size: var(--lux-text-xs);
+  font-weight: 600;
+  color: var(--lux-text-muted);
+}
+[data-variant="now"] .rc__kpitoggle:hover { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
+
+[data-variant="now"] .rc__kpis { gap: var(--lux-space-2); grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+[data-variant="now"] .rc__kpi {
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-lg);
+  box-shadow: var(--lux-shadow-1);
+  padding: var(--lux-space-3);
+}
+[data-variant="now"] .rc__kpi-label { display: flex; align-items: center; gap: 6px; font-size: var(--lux-text-xs); font-weight: 600; color: var(--lux-text-faint); }
+[data-variant="now"] .rc__kpi-value { font: 600 var(--lux-text-xl)/1.1 var(--lux-font-heading); margin-top: 4px; }
+[data-variant="now"] .rc__kpi-unit { font-size: var(--lux-text-sm); color: var(--lux-text-muted); font-family: var(--lux-font-body); }
+[data-variant="now"] .rc__kpi-delta { margin-top: 3px; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+
+[data-variant="now"] .rc__legend-row { padding: 2px 0; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+[data-variant="now"] .rc__legend-name { color: var(--lux-text); }
+[data-variant="now"] .rc__legend-mark { border: 1px solid var(--lux-border-strong); }
