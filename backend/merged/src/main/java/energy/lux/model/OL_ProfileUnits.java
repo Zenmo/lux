@@ -1,6 +1,8 @@
 package energy.lux.model;
 
-/** Generated from Zero_engine.alpx OptionList 'OL_ProfileUnits'. Literal order preserved. */
+/**
+ * Generated from Zero_engine.alpx OptionList 'OL_ProfileUnits'. Literal order preserved.
+ */
 public enum OL_ProfileUnits {
     KWHPQUARTERHOUR,
     YEARLYTOTALFRACTION,

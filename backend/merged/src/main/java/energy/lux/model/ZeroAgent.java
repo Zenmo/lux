@@ -13,4 +13,5 @@ import com.anylogic.engine.*;
  *
  * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
-public class ZeroAgent extends Agent {}
+public class ZeroAgent extends Agent {
+}

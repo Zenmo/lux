@@ -1,5 +1,6 @@
 plugins {
     id("java")
+    id("com.diffplug.spotless") version "8.9.0"
 }
 
 group = "energy.lux.engine"
@@ -19,6 +20,22 @@ dependencies {
     testImplementation(platform("org.junit:junit-bom:6.0.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+spotless {
+    java {
+        // enable this to sort methods and properties
+        //eclipse()
+        // .sortMembersEnabled(true).sortMembersDoNotSortFields(false)
+
+        // Our agreed format
+        princeOfSpace()
+
+        target(
+            "src/**/model/*.java",
+            //"src/**/model/J_EAConversionHob.java",
+        )
+    }
 }
 
 tasks.test {

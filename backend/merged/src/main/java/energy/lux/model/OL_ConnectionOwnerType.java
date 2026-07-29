@@ -1,6 +1,8 @@
 package energy.lux.model;
 
-/** Generated from Zero_engine.alpx OptionList 'OL_ConnectionOwnerType'. Literal order preserved. */
+/**
+ * Generated from Zero_engine.alpx OptionList 'OL_ConnectionOwnerType'. Literal order preserved.
+ */
 public enum OL_ConnectionOwnerType {
     COMPANY,
     HOUSEHOLD,

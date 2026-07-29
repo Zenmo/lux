@@ -3,70 +3,70 @@ package energy.lux.model;
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
-
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 
-/** J_ProfileForecaster */
+/**
+ * J_ProfileForecaster
+ */
 public class J_ProfileForecaster {
+    private String name = "";
+    private J_ProfilePointer profilePointer;
+    private double forecastTime_h = 0;
+    private double timeStep_h = 0;
+    private double currentForecast = 0;
 
-  private String name = "";
-  private J_ProfilePointer profilePointer;
-  private double forecastTime_h = 0;
-  private double timeStep_h = 0;
-  private double currentForecast = 0;
-
-  /** Default constructor */
-  public J_ProfileForecaster() {}
-
-  public J_ProfileForecaster(
-      String forecastName,
-      J_ProfilePointer pp,
-      double forecastTime_h,
-      double currentTime_h,
-      double timeStep_h) {
-    if (forecastName == null) {
-      this.name = pp.getName() + " " + forecastTime_h + " h";
-    } else {
-      this.name = forecastName;
+    /**
+     * Default constructor
+     */
+    public J_ProfileForecaster() {
     }
-    this.profilePointer = pp;
-    this.forecastTime_h = forecastTime_h;
-    this.timeStep_h = timeStep_h;
-    this.initializeForecast(currentTime_h);
-  }
 
-  public void initializeForecast(double currentTime_h) {
-    this.currentForecast = 0;
-    for (double t_h = currentTime_h;
-        t_h < currentTime_h + this.forecastTime_h;
-        t_h += this.timeStep_h) {
-      this.currentForecast +=
-          this.profilePointer.getValue(t_h) / (this.forecastTime_h / this.timeStep_h);
+    public J_ProfileForecaster(
+            String forecastName,
+            J_ProfilePointer pp,
+            double forecastTime_h,
+            double currentTime_h,
+            double timeStep_h
+    ) {
+        if (forecastName == null) {
+            this.name = pp.getName() + " " + forecastTime_h + " h";
+        } else {
+            this.name = forecastName;
+        }
+        this.profilePointer = pp;
+        this.forecastTime_h = forecastTime_h;
+        this.timeStep_h = timeStep_h;
+        this.initializeForecast(currentTime_h);
     }
-  }
 
-  public void updateForecast(double t_h) {
-    this.currentForecast +=
-        (this.profilePointer.getValue(t_h + this.forecastTime_h)
-                - this.profilePointer.getValue(t_h))
-            / (this.forecastTime_h / this.timeStep_h);
-  }
+    public void initializeForecast(double currentTime_h) {
+        this.currentForecast = 0;
+        for (double t_h = currentTime_h; t_h < currentTime_h + this.forecastTime_h; t_h += this.timeStep_h) {
+            this.currentForecast += this.profilePointer.getValue(t_h) / (this.forecastTime_h / this.timeStep_h);
+        }
+    }
 
-  public double getForecast() {
-    return this.currentForecast;
-  }
+    public void updateForecast(double t_h) {
+        this.currentForecast += (this.profilePointer.getValue(t_h + this.forecastTime_h) - this.profilePointer.getValue(
+                t_h
+        )) / (this.forecastTime_h / this.timeStep_h);
+    }
 
-  public String getName() {
-    return this.name;
-  }
+    public double getForecast() {
+        return this.currentForecast;
+    }
 
-  public double getForecastTime_h() {
-    return this.forecastTime_h;
-  }
+    public String getName() {
+        return this.name;
+    }
 
-  @Override
-  public String toString() {
-    return "forecast name: " + this.name + ", current forecast: " + this.currentForecast;
-  }
+    public double getForecastTime_h() {
+        return this.forecastTime_h;
+    }
+
+    @Override
+    public String toString() {
+        return "forecast name: " + this.name + ", current forecast: " + this.currentForecast;
+    }
 }

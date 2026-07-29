@@ -1,6 +1,8 @@
 package energy.lux.model;
 
-/** Generated from Zero_engine.alpx OptionList 'OL_AssetFlowCategories'. Literal order preserved. */
+/**
+ * Generated from Zero_engine.alpx OptionList 'OL_AssetFlowCategories'. Literal order preserved.
+ */
 public enum OL_AssetFlowCategories {
     fixedConsumptionElectric_kW,
     heatPumpElectricityConsumption_kW,
