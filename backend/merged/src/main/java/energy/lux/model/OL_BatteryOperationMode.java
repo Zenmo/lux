@@ -1,6 +1,8 @@
 package energy.lux.model;
 
-/** Generated from Zero_engine.alpx OptionList 'OL_BatteryOperationMode'. Literal order preserved. */
+/**
+ * Generated from Zero_engine.alpx OptionList 'OL_BatteryOperationMode'. Literal order preserved.
+ */
 public enum OL_BatteryOperationMode {
     OFF,
     SELF_CONSUMPTION,

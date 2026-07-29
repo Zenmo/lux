@@ -8,5 +8,5 @@ package energy.lux.model;
 public enum OL_SurveyType {
     ZORM,
     EXCEL,
-    NONE;
+    NONE
 }

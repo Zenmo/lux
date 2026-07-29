@@ -8,5 +8,5 @@ package energy.lux.model;
  */
 public enum OL_UserNBHAccessType {
     FULL,
-    SPECIFIED;
+    SPECIFIED
 }

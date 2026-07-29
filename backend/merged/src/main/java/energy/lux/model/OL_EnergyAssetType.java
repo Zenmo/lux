@@ -1,6 +1,8 @@
 package energy.lux.model;
 
-/** Generated from Zero_engine.alpx OptionList 'OL_EnergyAssetType'. Literal order preserved. */
+/**
+ * Generated from Zero_engine.alpx OptionList 'OL_EnergyAssetType'. Literal order preserved.
+ */
 public enum OL_EnergyAssetType {
     ELECTRICITY_DEMAND,
     HEAT_DEMAND,

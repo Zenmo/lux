@@ -3,56 +3,60 @@ package energy.lux.model;
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
-
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 
-/** J_AggregatorBatteryManagementOff */
+/**
+ * J_AggregatorBatteryManagementOff
+ */
 @JsonAutoDetect(
-    fieldVisibility = Visibility.ANY, //
-    getterVisibility = Visibility.NONE,
-    isGetterVisibility = Visibility.NONE,
-    setterVisibility = Visibility.NONE,
-    creatorVisibility = Visibility.NONE)
+        //
+fieldVisibility = Visibility.ANY,
+        getterVisibility = Visibility.NONE,
+        isGetterVisibility = Visibility.NONE,
+        setterVisibility = Visibility.NONE,
+        creatorVisibility = Visibility.NONE
+        )
 public class J_AggregatorBatteryManagementOff implements I_AggregatorBatteryManagement {
+    /**
+     * This number is here for model snapshot storing purpose<br>
+     * It needs to be changed when this class gets changed
+     */
+    private static final long serialVersionUID = 1L;
+    EnergyCoop energyCoop;
 
-  /**
-   * This number is here for model snapshot storing purpose<br>
-   * It needs to be changed when this class gets changed
-   */
-  private static final long serialVersionUID = 1L;
+    /**
+     * Default constructor
+     */
+    public J_AggregatorBatteryManagementOff() {
+    }
 
-  EnergyCoop energyCoop;
+    public J_AggregatorBatteryManagementOff(EnergyCoop energyCoop) {
+        this.energyCoop = energyCoop;
+    }
 
-  /** Default constructor */
-  public J_AggregatorBatteryManagementOff() {}
+    public void manageExternalBatterySetpoints(J_TimeVariables timeVariables) {
+        // Do nothing
+    }
 
-  public J_AggregatorBatteryManagementOff(EnergyCoop energyCoop) {
-    this.energyCoop = energyCoop;
-  }
+    public void restoreStates() {
+        // Nothing to store/reset
+    }
 
-  public void manageExternalBatterySetpoints(J_TimeVariables timeVariables) {
-    // Do nothing
-  }
+    @Override
+    public String toString() {
+        return super.toString();
+    }
 
-  public void restoreStates() {
-    // Nothing to store/reset
-  }
+    // Get parentagent
+    public Agent getParentAgent() {
+        return this.energyCoop;
+    }
 
-  @Override
-  public String toString() {
-    return super.toString();
-  }
-
-  // Get parentagent
-  public Agent getParentAgent() {
-    return this.energyCoop;
-  }
-
-  // Store and reset states
-  public void storeStatesAndReset() {
-    // Nothing to store/reset
-  }
+    // Store and reset states
+    public void storeStatesAndReset() {
+        // Nothing to store/reset
+    }
 }

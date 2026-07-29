@@ -12,6 +12,6 @@ import com.anylogic.engine.*;
  * +735.084945 MWh electricity production on Woonwijk-Huidige, 13 houses in 5 panden).
  */
 public class GIS_Building extends GIS_Object {
-  public double p_roofSurfaceArea_m2;
-  public double p_floorSurfaceArea_m2;
+    public double p_roofSurfaceArea_m2;
+    public double p_floorSurfaceArea_m2;
 }
