@@ -6,6 +6,14 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
+- [ ] **A-53 · You asked whether one part of the screen can get a page of its own to try looks on. It can. Which block, and how?**
+	Yes, and it is cheap: one extra file that draws the same block three times side by side, labelled **A**, **B**, **C** in words, on the address you already run the app on. It changes nothing in the app and it cannot end up in what ships. The reading behind it — what other teams do, where such a page lies to you, and how you and I would work round by round — is [[Proposal - a try-out page for one part of the screen]]. **Nothing has been built.**
+	**Do we build one, and for which block?**
+	- **A** — for the **left column with the sliders**. *(~1½ h to set up, then 10–20 min per look; that column is written in a way where swapping the colour and spacing values really changes how it looks)* **← recommended**
+	- **B** — for the **row of chart buttons top right**, where cards **A-41** and **A-42** are stuck. *(the same set-up plus 20–40 min per look; that column needs a copy of the component per look, because swapping values barely moves it)*
+	- **C** — the **whole app, three times over**, the way we did the corners in July. *(measured 24 min for four looks last time; ~520 MB of disk each and nothing tidies the leftovers up by itself)*
+	- **D** — **don't**. Keep settling looks in chat and on cards, as now. *(no work; the arguing stays where it is)*
+	**Answer nothing and nothing changes** — nothing is built, and the note waits.
 - [ ] **A-52 · The method now reads clean. Which word do we call it by?**
 	[[How we build software here]] is rewritten with no meta in it. It opens on a name, and the working name in it right now is **bench coding**: *the behaviour is written in ordinary words, the machine writes the code, and the bench decides whether it is right.* A bench is the workbench a thing gets bolted onto and measured on.
 	**Which name stays?**
@@ -29,6 +37,7 @@ kanban-plugin: board
 	- **B** — keep [[Translations - all NL-EN pairs (best guess)]] and retire the other. *(~15 min; the sheet card A-16 handed you, 8 rows shorter than A's)*
 	- **C** — keep both, knowingly, and accept that some edits land in the sheet nobody reads. *(no work)*
 	**Answer nothing and nothing changes** — both sheets stay, and an edit typed into the wrong one keeps disappearing without a word.
+	Auke: keep b for now and delete a.
 - [ ] **A-45 · The flickering is fixed. Do you also want the ground to go dark at night, or not?**
 	The flicker is gone: the map's background was being deleted and rebuilt eleven times a second, and it is now zero times. Measured, with what caused it: [[Plan - the simulation clock and the run button]] §2. One small thing is left over — while the sun rises or sets, the app re-tints the background map about nine times a second, which keeps the map redrawing ~55 times a second. That costs battery and can give a faint shimmer under the see-through panels.
 	**How should the ground get dark at night?**
@@ -36,12 +45,14 @@ kanban-plugin: board
 	- **B** — leave the ground bright around the clock; night shows only on the 3D+ roofs and in the sky. *(30 min; nothing can shimmer, but midnight looks like noon on the ground)*
 	- **C** — leave it exactly as it is. *(no work; ~55 redraws a second through dawn and dusk)*
 	**Answer nothing and nothing changes** — option C by default; the big flicker stays fixed either way.
+	Auke: it works perfectly now. it was changed in other sessions I think. Move this card to done.
 - [ ] **A-46 · The running clock is BUILT — option B, because your team asked for exactly that. Only one thing is still open for you.**
 	You asked for it back and the team repeated it on 28 July, so it was built that night rather than left waiting: Energie → Profielen → **Live simulatie** plays the whole computed year on a clock, with play/pause, back to 1 January, four speeds (0,5× · 1× · 4× · 12×), four windows and a slider to pick any moment. It reads the same cursor as the sun, so pressing play moves the map and the graph together. It is **playback of a year that has already been computed**, and the panel says so in those words — the calculator does not run alongside, and cables lighting up as they overload still needs the engine to send a curve per cable.
 	**The one thing still open: where should it live?** Today it sits in the results column on the right, in the place the original keeps it. You originally asked for it under **SCENARIO** on the left, next to the sliders.
 	- **A** — leave it on the right, where the original has it. *(no work)* **← recommended**
 	- **B** — move it under SCENARIO on the left as you first described. *(~1–2 h; further from the map it drives, closer to the sliders)*
 	**Answer nothing and nothing changes** — it stays on the right.
+	Auke: It's perfect right now. Move this card to done.
 - [ ] **A-47 · Shall the year stop recalculating by itself on the MAIN screen too, so you press play when you are ready?**
 	**The bedrijfsscherm is already done** (27 Jul): you said it there, so it was built there. Changing a setting on that screen now only *queues* it — a band says how many settings are waiting and that the numbers below are out of date, and *Simuleer jaar voor KPI's* computes the whole lot in one run. This card is now only about the **main screen**, whose sliders still each start their own recalculation. **Measured: 11 to 16 seconds each.** Set three sliders one after another and that is three runs, two of them wasted. You asked for the grey banner **"Click here to compute a year"** with a play symbol to appear instead, and for the computing to start when you click it. The banner already exists with those exact words; it just has to become a button. Detail: [[Plan - the simulation clock and the run button]] §4.
 	**Do we switch to computing only on your click?**
@@ -71,6 +82,7 @@ kanban-plugin: board
 	Delete it!
 	- **B** — keep it, and write a header on it saying it is a superseded rough estimate. *(10 min; the toolbox keeps a file nobody will run)*
 	**Answer nothing and nothing changes** — the file stays where it is and this card waits.
+	Auke: delete it and move this note to done.
 
 
 ## Do

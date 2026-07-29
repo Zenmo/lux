@@ -2,6 +2,16 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-29 — How to try looks for one block of the screen, without touching the app
+
+**Asked**: can one part of the screen get a page of its own where several visual styles are tried side by side, fast, without affecting the rest — and, underneath that, how do we use Claude as the designer of part of a web page? Look up what is normal, put a swarm of agents on it, and write it up.
+
+- **Twelve agents plus a synthesis, run as one workflow**: six read the open web (~25 sources opened in full, six research papers and the accessibility standard among them), three measured this repository, three attacked the result — one on repository facts, one on the working method, one checking every citation against its source. **1,522,555 subagent tokens, 503 tool calls, 38 min 30 s wall-clock, 0 agent errors.**
+- **Written**: [[Proposal - a try-out page for one part of the screen]] — five ways to build it with cost, truthfulness and leak risk each; what other teams do, graded study / practice / opinion with links; the round-by-round loop between Auke and a session; a plain-word feedback vocabulary; the accessibility floor with its numbers; **nine traps measured in this tree**; and what is honestly unknown.
+- **The attack pass changed the answer in four places**, each recorded in the note: one best-practice rule cited a paper that prescribes **the opposite** (ask for the whole set in one request with weights, not in separate runs); the "cannot ship" proof missed the styling scanner, which is rooted at `frontend\` and walks 90 files, 18 of them outside `frontend\src`, so a utility class written in the lab lands in the shipped stylesheet; the decision loop had **no step that asked Auke to choose** and no closing path for the likely "no winner" ending; and reusing `data-theme` for variant identity would silently inherit **30 dark-only values** (dark declares 61, light 31).
+- **Measured in the repository, 29 Jul, `17fbc53`…`3f9fe45`**: `frontend\vite.config.js` is 9 lines with no build section, and Vite 8.1.4 reads `rolldownOptions.input || resolve("index.html")` — a second page is never a build input. Left column `ControlPanel.svelte` 548 lines, 82 value reads against 32 class attributes, pulls 9 modules / 2,980 lines and **no chart or map library**; results column `ResultsPanel.svelte` 1,760 lines, 119 against 183, pulls 22 modules / 7,848 lines **including the chart library** — which is why the two blocks need different builds. `GET /catalog?dataset=businesspark` is 24,641 bytes, so no hand-written stub is needed.
+- **Checked**: no code touched, so no gate. Every build-time figure except the corner try-out's 24 minutes is marked in the note as an estimate. Card **A-53** carries the choice; nothing is built.
+
 ## 2026-07-29 — The sun switch moved to the play button; the top bar no longer grows a clock
 
 **Asked**: turning the sun on also made a counter appear in the top bar. Move the round sun button out of the top bar to the place in front of the play button, which now sits with the live simulation.

@@ -27,6 +27,7 @@ Lives in exactly one place: **[[Auke's board]]** — the kanban cockpit in `Pers
 - **Monday, with Erik and Ate**: the debrief (card **A-05**), carrying [[Monday update - the weekend in numbers]] and, for Erik personally, [[Engine requests - what the screens still need from the API]] — the six things the screens still need from the server, each with its measurement — plus [[Evaluation - how much of Erik's API design is built]], which answers his own design document point by point.
 - **The decision cards above** decide what gets built next in the interface; nothing else is blocked while they wait.
 - **Auke's taste pass** (card **A-17**, ~30–45 min): open the screens and say what you don't like. Every remark becomes a to-do item.
+- **A way to settle the looks instead of arguing about them** (card **A-53**): one block of the screen gets a page of its own, three looks side by side, labelled A/B/C. Written up, costed and nothing built: [[Proposal - a try-out page for one part of the screen]].
 - **On the [[Task board]]**, unblocked and next in line: the sweep of older notes for process-talk, and icons-with-mouse-over-words for the three remaining button rows (the six sub-tabs, the three big tabs, the four type buttons) — that one starts with a decision, not with code.
 
 ---
@@ -67,6 +68,7 @@ Five areas, each with its own index; the index lists everything in it. This is t
 - [[Architecture review - LUX v2 forward plan]] — 30 agents, 164 judged findings: what the port still owes, and where the real structural debt sits.
 - [[Monday update - the weekend in numbers]] — where the rebuild stands, for Erik and Ate, numbers first.
 - [[Analysis - where the results menu deviates from AnyLogic]] — why our chart menu shows more than the original's, chart by chart.
+- [[Proposal - a try-out page for one part of the screen]] — how to see three looks for one block of the screen side by side without touching the app, what other teams do, and how Auke and a session work round by round on it. Waiting on card **A-53**.
 - [[Plan - the simulation clock and the run button]] — the running clock and the stop-recomputing-by-itself asks, measured and costed.
 - [[Translations - all NL-EN pairs (best guess)]] — all 1079 words on screen with their English; type over a cell and a session ingests it.
 
