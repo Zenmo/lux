@@ -18,8 +18,10 @@
   //     alleen het moment en de dagfase in de gedeelde kaart-chrome-state, zodat de kopbalk — die geen
   //     kaart kent — kan uitlezen waar de zon staat. MapView.svelte hoort bij een andere unit en is
   //     deze sessie niet aangeraakt; de opruiming staat in mapChrome.svelte.js beschreven.
-  //   · `variant="bar"` is het element in de kopbalk. Dat rekent zelf niets: het leest hetzelfde
-  //     moment uit diezelfde state.
+  //   · `variant="bar"` was het element in de kopbalk. NIEMAND RENDERT HET NOG (Auke, 29 juli): de
+  //     zon-schakelaar is verhuisd naar vóór de speelknop van LiveSimControls, en de tijduitlezing
+  //     staat daar al. De code blijft staan omdat hij niets kost en de vorm bewaart; wie hem wil
+  //     terugzetten, zet `<SunClock variant="bar" />` terug in de kopbalk van App.svelte.
   //
   // KLEUR DRAAGT HIER NERGENS DE BETEKENIS (staande regel): spelen/pauze leest als de VORM van het
   // icoon (driehoek vs. twee balken) plus `aria-pressed`, nooit als tint.

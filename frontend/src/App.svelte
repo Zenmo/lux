@@ -19,9 +19,6 @@
   import Onboarding from './lib/components/Onboarding.svelte'
   import Logo from './lib/components/Logo.svelte'
   import HeaderLegend from './lib/components/HeaderLegend.svelte'
-  import SunToggle from './lib/components/SunToggle.svelte'
-  import SunClock from './lib/map/SunClock.svelte'
-  import { sunClock } from './lib/map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './lib/format.js'
   import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing } from './lib/api.js'
   import { themeState } from './lib/theme.svelte.js'
@@ -1001,12 +998,12 @@
 
   // The bar is always the full width of the window, so the observer above only ever fires on a RESIZE.
   // What it cannot see is the CONTENT of the row getting wider or narrower on its own: the NL->EN switch
-  // makes labels longer, the sun clock appears next to the sun switch, legend and sun disappear with the
-  // map or during the company portal, and the "static data" warning comes and goes with the engine. This
-  // sibling effect re-runs the same fit after any of those, one frame later — by then the new widths are
-  // laid out and getBoundingClientRect tells the truth.
+  // makes labels longer, the legend disappears with the map or during the company portal, and the
+  // "static data" warning comes and goes with the engine. This sibling effect re-runs the same fit after
+  // any of those, one frame later — by then the new widths are laid out and getBoundingClientRect tells
+  // the truth.
   $effect(() => {
-    void live; void geo; void portalOpen; void sunClock.enabled; void langState.current
+    void live; void geo; void portalOpen; void langState.current
     if (typeof requestAnimationFrame === 'undefined') return
     const id = requestAnimationFrame(() => {
       const el = document.querySelector('header')
@@ -1317,16 +1314,10 @@
        de e-hub-inhoud sinds 26 juli óók staat (als contextkaart onder die knoppen). Het aantal contracten dat
        dit knopje als badge liet zien, staat op die kaart zelf.
        TERUGDRAAIEN = deze knop terugzetten met onclick={toggleEHubType}; die functie blijft bestaan. -->
-  <!-- DE ZON (Auke, 27 juli). Twee bedieningen, allebei klein, en de tweede hangt aan de eerste:
-       1. de SCHAKELAAR zet de zonverlichting van de kaart helemaal aan of uit, en staat STANDAARD UIT
-          — uit de doos mag er niets flikkeren, want uit betekent hier: het licht dat de app had vóór
-          de zon-unit bestond (sunLight.js geeft dan zijn neutrale rij terug);
-       2. de KLOK — speel/pauze plus de tijd- en datumuitlezing — is wat er over is van het zwevende
-          zonpaneel linksonder in de kaart. Alleen zichtbaar zolang de schakelaar aan staat. -->
-  {#if geo && !portalOpen}
-    <SunToggle />
-    {#if sunClock.enabled}<SunClock variant="bar" />{/if}
-  {/if}
+  <!-- DE ZON STAAT HIER NIET MEER (Auke, 29 juli). De schakelaar staat nu vóór de speelknop van de
+       afspeelbediening, in Profielen > Live simulatie (LiveSimControls.svelte). Daarmee vervalt ook de
+       tijduitlezing die hier uit het niets verscheen zodra de zon aanging: die staat in diezelfde rij,
+       één keer, naast de knop die haar laat lopen. -->
   <button
     type="button"
     onclick={() => (showIntro = true)}
@@ -1620,8 +1611,9 @@
      start directly under the header (padding-top = --lux-header-gap) and no empty band is left behind.
      --lux-header-offset still counts the old strip in, so the things that float OVER the map (meldingen,
      de modus-titel, de pand-kiezer) clear 52 px more than the rails do; that token lives in lux-tokens.css
-     and is left alone. The legenda and the sun clock are no longer among them — since 27 July (Auke) they
-     are buttons IN the top bar, not controls floating over the map.
+     and is left alone. The legenda is no longer among them — since 27 July (Auke) it is a button IN the
+     top bar, not a control floating over the map; the sun switch sits with the playback controls in
+     Profielen > Live simulatie (Auke, 29 July).
 
      From lg up this <main> IS that grid; the column widths are the --lux-rail-* tokens, so one place
      decides them and the components that have to clear a rail can read --lux-dock-left-clear /

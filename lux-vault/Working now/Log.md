@@ -2,6 +2,15 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-29 — The sun switch moved to the play button; the top bar no longer grows a clock
+
+**Asked**: turning the sun on also made a counter appear in the top bar. Move the round sun button out of the top bar to the place in front of the play button, which now sits with the live simulation.
+
+- **Where it is now**: Energy → Profiles → **Live simulatie**, first control in the row — sun switch, then play, then back to 1 January, then the time readout. Measured in the running app: both buttons **28 × 28 px** on the same line (x = 861 and x = 897, y = 417), **1** sun switch in the whole document and **0** sun clocks left anywhere.
+- **The top bar lost two things**: the switch and the time-and-date readout that appeared next to it as soon as the sun went on. The header no longer re-fits itself when the sun is toggled, because nothing in it changes width any more.
+- **State still readable without colour**: off = sun with a stroke through it (2 svg paths), transparent, `aria-pressed="false"`, tooltip *"Zonverlichting aan…"*; on = sun without the stroke (1 path), filled `#007e84` with a white icon like the play button beside it, `aria-pressed="true"`, tooltip *"Zonverlichting uit"*. Both measured by reading the computed style back out of the browser.
+- **Checked**: `svelte-check` **186 files, 0 errors, 0 warnings**; no errors in the browser console; the switch toggles the shared clock state as before, so the map lighting still follows it. The bar variant of the clock component is kept but nothing renders it; putting `<SunClock variant="bar" />` back in the header restores the old situation.
+
 ## 2026-07-29 — The business park does have shadows; at midday nobody has them
 
 **Asked**: why are there shadows in the live simulation of the residential area but not on the business park — set the clock to the evening, check it, and show it in a picture. Note: [[Analysis - shadows on the business park]], six screenshots in `assets\` (out of git, as attachments are).

@@ -16,6 +16,7 @@
   // herschreven en dit bestand mag daar niet doorheen fietsen — hetzelfde wat SunToggle.svelte op
   // 27 juli deed en om dezelfde reden. Ze horen op termijn in de tabel; dat staat in de terugmelding.
   import SegmentedControl from './SegmentedControl.svelte'
+  import SunToggle from './SunToggle.svelte'
   import { sunClock, togglePlay, setHour, setSpeed, setWindow, SPEED_STEPS } from '../map/sunClock.svelte.js'
   import { HOURS_IN_YEAR, momentOf, formatMoment } from '../map/solar.js'
   import { getLang } from '../i18n/labels'
@@ -65,6 +66,12 @@
 
 <div class="lsc" data-testid="live-sim-controls" data-playing={sunClock.playing}>
   <div class="lsc__row">
+    <!-- De zon-schakelaar staat VOOR de speelknop en niet meer in de kopbalk (Auke, 29 juli): de zon en
+         het afspelen zijn dezelfde klok, dus ze horen in dezelfde rij. Hij zet alleen het licht op de
+         kaart aan of uit; de tijduitlezing hiernaast staat er los van en verschijnt niet meer uit het
+         niets zodra de zon aangaat. -->
+    <SunToggle />
+
     <button type="button" class="lsc__btn lsc__btn--play" onclick={togglePlay}
             aria-pressed={sunClock.playing} title={playTitle} aria-label={playTitle}
             data-testid="live-sim-play">
