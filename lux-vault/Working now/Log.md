@@ -2,6 +2,16 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-29 — The method has a note, an evidence base and a proposed name: IFR
+
+**Asked**: the term "vibe coding" costs credibility with coders, while the test benches win it back — so write the approach up under a name that sounds serious, using a team of agents to research it, and include comparable teams and publications with links.
+
+- **Six agents, run in parallel**: two on `C:\dev\flex-lab` (the testing agreements, and the natural-language/specification discipline), one stress-testing the hands-on-product-owner metaphor, one generating and collision-checking names, one hunting citable prior art, one inventorying what this repository actually does. Roughly 758,000 subagent tokens, 196 tool calls.
+- **Written**: [[The method - what we do instead of reading the code]] — the six rules, what is running here in measured numbers, the flex-lab reference implementation, the metaphor with the place it breaks, ~25 external sources with links, the three strongest criticisms with honest answers, and six admitted gaps.
+- **Name proposed: IFR (Instrument Flight Rules)** — checked free of any software methodology, framework, book or tool. Thirteen candidate names were disqualified on collisions found by search, among them Rig, Assay, Telemetry, Vernier, Proofcraft and Harness. Card **A-51** carries the choice.
+- **Numbers put on the record**: 35 test methods in 12 classes here, 3 of them load-bearing; 4 CI jobs; 4 hand-run gates; 11 named gates in flex-lab; the cross-language rebuild accepted on a bit-identical comparison over 73 year-simulations and ~11,000 numbers.
+- **Checked**: no code touched, so no gate. One count is marked uncertain in the note itself (flex-lab's probe count: 33 in the source list versus 45 in its last report). Separately noticed and **not** fixed: [[Strategy - LUX v2]] still says this project "has no regression net", which the anchors made untrue.
+
 ## 2026-07-29 — "pvn" is now a word the working agreement knows, in all four vaults
 
 **Asked**: record "pvn"/"PVN" as shorthand for *produce vault note* — write a new, well-linked note in the vault — and add it to the other projects under `C:\dev` if that is straightforward.

@@ -6,6 +6,14 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
+- [ ] **A-51 · What do we call the way we work, now that "vibe coding" costs us credibility?**
+	Coders wince at "vibe coding" and then relax when they hear about the test benches — so the word is doing damage the method does not deserve. Six agents searched for a name that is free, serious and sayable. The whole method, its evidence and the criticism it has to survive: [[The method - what we do instead of reading the code]].
+	**Which name do we use from now on?**
+	- **A** — **IFR (Instrument Flight Rules)**: *you fly on the instruments instead of looking out of the window.* Gives the argument for free — vibe coding is flying by eye in good weather, this is the rating you earn. Checked free in software. *(no work; borrowed, so we never own it and must explain it once per document)* **← recommended**
+	- **B** — **Testbench**: chip designers have worked this way for thirty years — a specialist who does not write the code writes the bench that decides whether it is right. *(no work; the strongest answer to a hostile engineer, but a generic term we cannot own and flat as a banner)*
+	- **C** — **SPINE** (Specification in Prose, INstrumented Evidence): ours to own, honest expansion. *(no work; but Spine is well-known animation software among exactly the developers we would present to)*
+	- **D** — keep saying "vibe coding" and let the test benches do the arguing. *(no work; it keeps costing a wince first)*
+	**Answer nothing and nothing changes** — the note stays, the name section stays marked "proposed", and every document keeps having to explain itself from scratch.
 - [ ] **A-50 · Two things the screen used to admit are missing are now simply not there. Is that what you want?**
 	Your team asked for the words *"nog niet gebouwd"* to go, and they are gone everywhere. Nine of the eleven places got real numbers instead. **Two could not**, because the calculator has nothing to send there — so instead of a box saying so, they were taken off the screen: the **transport page with the truck-and-van sliders**, and the **"Lokaal niveau" block with the Zonnepark / Windpark / Buurtbatterij buttons**. The gaps themselves are still written down; they are just no longer visible to anyone looking at the app.
 	**Do you want those two admissions back on screen?**
