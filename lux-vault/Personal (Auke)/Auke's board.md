@@ -14,15 +14,7 @@ kanban-plugin: board
 	- **C** — **testbench development**. Borrowed straight from chip design, where someone who does not write the code has written the bench that judges it for thirty years. *(no work; strongest with engineers, but it is a generic term we cannot own)*
 	- **D** — something else you say out loud and I write in. *(no work)*
 	**Answer nothing and nothing changes** — the note keeps saying bench coding.
-	Auke: i've answered elsewhere and there is now a list of options to put to the team in the note.
-- [ ] **A-50 · Two things the screen used to admit are missing are now simply not there. Is that what you want?**
-	Your team asked for the words *"nog niet gebouwd"* to go, and they are gone everywhere. Nine of the eleven places got real numbers instead. **Two could not**, because the calculator has nothing to send there — so instead of a box saying so, they were taken off the screen: the **transport page with the truck-and-van sliders**, and the **"Lokaal niveau" block with the Zonnepark / Windpark / Buurtbatterij buttons**. The gaps themselves are still written down; they are just no longer visible to anyone looking at the app.
-	**Do you want those two admissions back on screen?**
-	- **A** — leave them off. The demo shows only things that work. *(no work; a viewer cannot tell those two controls exist in the original)* **← recommended for tomorrow**
-	- **B** — put both back, in the honest wording of your own option B of 26 July. *(~20 min; the two blocks return exactly where they were)*
-	- **C** — put back only the "Lokaal niveau" block, because those three buttons are the ones people ask about. *(~10 min)*
-	**Answer nothing and nothing changes** — they stay off the screen, and this card waits.
-	Auke: Put them back with the same wording. I only meant the text "nog niet gebouwd" was allowed to go if we actually build it. This was not about the text but about building the missing functionality.
+	Auke: i've answered elsewhere and there is now a list of options to put to the team in the note. move this note to done.
 - [ ] **A-49 · Erik asks for changes of at most 1000 lines. Ours is 88,522 lines. How do we get back to reviewable?**
 	Erik's interface description asks that the work arrive as small pull requests a person can read one by one — no more than about 1000 lines each. Our commits are already that size; our *pull requests* are not. Twelve of the 47 merged so far broke that guideline, and the branch we are working on now is **538 commits and 88,645 changed lines** ahead of the shared branch (437 files outside the vault), so the next pull request off it starts 88 times over the limit. **Since 28 Jul that branch is on GitHub**, so Erik and Ate can see it. Full reading: [[Evaluation - how much of Erik's API design is built]].
 	**How do we get back to a base a reviewer can work from?**
@@ -119,6 +111,7 @@ kanban-plugin: board
 
 ## Done
 
+- [x] **A-52 · CLOSED 29 Jul — you answered in chat: IFR is back, and the twenty names go to the team.** [[How we build software here]] runs on **IFR — Instrument Flight Rules**, with the aviation metaphor, the three-line division of labour (you set destination and acceptance, the machine implements, the instruments accept), and the twenty candidate names as the final section for the team to vote on. Four of the twenty are flagged as near-misses of names already taken. The table is the last section, so it lifts out in one keystroke once a name wins.
 - [x] **A-51 · CLOSED 29 Jul — you said no meta information at all, and the note was rewritten end to end.** Every line about why the description was made is gone: the opening about how the word lands with coders, the naming shortlist and taglines, the "what a sceptic will say" section, and every defensive framing. [[How we build software here]] now opens on the name and the definition and never mentions itself. IFR is dropped; the name choice moved to **A-52**.
 - [x] **A-44 · CLOSED 27 Jul — you said "the discarding of the ID is the step that is wrong and should just be removed", and that is exactly what was done: the buildings colour in 3D+.** Switch on a data layer and every roof takes its own building's colour, the same colour the flat map gives that same building. **Measured in the running app, both areas, no errors in the browser: Woonwijk 384 of 384 roofs exactly right, Bedrijventerrein 141 of 141, none wrong.**
 	**Your fallback is in too**, and it turned out to be needed in a different form than expected: the buildings the national service has no 3D shape for are **exactly** the ones it has no height for either (4 of 658 in the Woonwijk, 12 of 162 on the Bedrijventerrein — all new-build, permit granted or construction started, because the service reconstructs from a laser scan that does not exist yet). So a "block at its own height" can never apply to them; they now show as their flat outline instead of disappearing, and nothing is given an invented height.
