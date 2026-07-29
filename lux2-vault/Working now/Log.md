@@ -2,6 +2,16 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-29 — The vault folder is now `lux2-vault`, because a different repo took the old name
+
+**Asked**: rename the vault folder so it stops being confusable with the separate `lux-vault` repository someone else started, and put it in a pull request of its own, apart from the interface work.
+
+- **157 files moved** from `lux-vault\` to `lux2-vault\`, content untouched, and **171 path references rewritten across 64 files**. **0** occurrences of the old name are left anywhere in the repo. 20 of those 64 files sit outside the vault, 44 inside it.
+- **Six of the references did something rather than describe something**, and all six are updated: the ignore rules, the two CI entries that stop a note-only change from recompiling Java, the `CLAUDE.md` load hook, where `gitstate.ps1` writes its snapshot, `WORKSHEET_PATH` in the UI-string tool, and the "is this the lux2 repo" guard in `sweep.sh`.
+- **No note link had to change.** Obsidian links are `[[Note name]]` with no folder in them, so the rename cannot reach them — checked by searching the whole vault for the old name after the move.
+- **Checked on commit `7d56f13`**: all five UI-string steps CI runs pass on the new path — the generator resolves the worksheet and reports **1.094 rows already up to date**, `git diff` after generating is clean, the Dutch freeze matches all **1.094** texts, key parity reports **683** keys with **89** known orphans — and `tools/gate-commit.sh` is **GREEN in 13 s** on the committed tree.
+- **The pull request could not be aimed at `main`.** `main` has never had the vault: its whole file list is `.gitignore`, `README.md`, `backend`, `frontend`, `package.json`. A rename needs the folder to exist in the branch it is aimed at, so [PR #68](https://github.com/Zenmo/lux2/pull/68) is aimed at `ui-remake-part2`, where the vault actually lives. Aimed at `main` it would have dragged 80 commits of interface work with it — the opposite of keeping it separate. That choice is card **A-57**.
+
 ## 2026-07-29 — The right column now exists in ten other looks, on a page of its own
 
 **Asked**: build the isolated page for the right column, with ten alternatives based on how other designers work, each with an info popup saying why it was done that way and a link to an external page doing something similar — a team of agents producing them in parallel.

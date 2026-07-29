@@ -6,6 +6,14 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
+- [ ] **A-57 · The vault folder is renamed, but the pull request could not be aimed at `main`. Is that alright?**
+	You asked for the rename to go to `main` as its own pull request. It cannot: `main` has never held the vault — it only holds `backend`, `frontend` and three files — so there is nothing there to rename. [PR #68](https://github.com/Zenmo/lux2/pull/68) is therefore aimed at `ui-remake-part2`, the branch that does hold it. Aimed at `main` it would have carried 80 commits of interface work along, which is what you asked to avoid.
+	**Where should the rename land?**
+	- **A** — **leave it as it is**: merge PR #68 into our own branch now, so the folder is renamed for you today. Erik and Ate read the explanation when the interface work reaches `main`. *(minutes)* **← recommended**
+	- **B** — **tell the team now instead**, as its own note on the shared branch, so the name change is explained there before any of the interface work arrives. *(an hour; the folder is still renamed either way)*
+	- **C** — **hold the rename** until the interface work merges, then redo it straight onto `main`. *(the work is done twice, and the two names stay confusable in the meantime)*
+	**Answer nothing and nothing changes** — PR #68 stays open, and your folder on disk keeps the old name until it is merged.
+	**One thing to do by hand either way**: your Obsidian window points at the old folder, so after the merge you reopen the vault at `C:\dev\lux2\lux2-vault`. Your notes, layout and settings all move with it.
 - [ ] **A-56 · The right column now exists in ten other looks. Which one do you want?**
 	**Double-click `C:\dev\lux2\design-lab\start.bat`** — your browser opens on eleven versions of the right column: **0** is exactly what you have today, then **A** to **J**. Same words, same numbers in all of them, so only the design differs. Press **`why`** on any of them and it tells you why it was made that way, with a link to a real product that works like that. What each one is, and where the page lies to you: [[The right column, ten ways]].
 	**Which look should the right column have?**
