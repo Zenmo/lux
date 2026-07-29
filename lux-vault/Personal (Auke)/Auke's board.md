@@ -6,6 +6,12 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
+- [ ] **A-55 · A note has disappeared from the vault folder. Do we put it back?**
+	The note about shadows on the business park is gone from the folder on this machine, but it is still safe in the project's saved history, and [[Index - the code notes]] still points at it, so that link now leads nowhere. It was not deleted as part of any job.
+	**Do we put the note back?**
+	- **A** — **put it back**, exactly as it was saved on 29 July. *(one command, seconds; if you deleted it on purpose you can just delete it again)* **← recommended**
+	- **B** — **leave it gone** and take the dead link out of [[Index - the code notes]]. *(a minute; the six pictures it describes stay in `assets\`)*
+	**Answer nothing and nothing changes** — the note stays missing here, stays safe in the history, and the link keeps leading nowhere.
 - [ ] **A-53 · You asked whether one part of the screen can get a page of its own to try looks on. It can. Which block, and how?**
 	Yes, and it is cheap: one extra file that draws the same block three times side by side, labelled **A**, **B**, **C** in words, on the address you already run the app on. It changes nothing in the app and it cannot end up in what ships. The reading behind it — what other teams do, where such a page lies to you, and how you and I would work round by round — is [[Proposal - a try-out page for one part of the screen]]. **Nothing has been built.**
 	**Do we build one, and for which block?**
