@@ -57,7 +57,7 @@ The root holds only [[Start here]], this note and [[About this vault]].
 
 ## "pvn" means: produce vault note
 
-**pvn** (or **PVN**) is Auke's shorthand for *produce vault note*: write a new note in this vault — the folder chosen by [[Where a new note goes]], linked into the notes around it and linked back from at least one of them — and answer in the chat with the usual one line: what it is and the link.
+**pvn** (also written **PVN** or **pvc**) is Auke's shorthand for *produce vault note*: write a new note in this vault — the folder chosen by [[Where a new note goes]], linked into the notes around it and linked back from at least one of them — and answer in the chat with the usual one line: what it is and the link.
 
 The three letters carry no subject; what the note is about comes from the rest of the message or from the conversation. Unlike "make a proposal", pvn **is** an instruction to write the note — and still not permission to change anything outside the vault.
 
