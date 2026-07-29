@@ -4,31 +4,38 @@ Four colleagues wrote down what they think of the rebuilt screens in [issue #14]
 
 The three piles:
 
-- **Pile 1 — agreed and nothing is open.** Auke agreed with the complaint and no question is left; a session can build it straight away.
+- **Pile 1 — agreed, nothing open, and built.** Auke agreed with the complaint and no question was left. All seven are in the app.
 - **Pile 2 — one question first.** Agreed in substance, but one answer is needed before the work is ordinary work. The question is written out in full, and it is named who can answer it.
 - **Pile 3 — needs research or more than one person.** The design question underneath is not settled, or Auke deliberately handed it to someone else.
 
 Every remark carries a code — **N** for Naud, **B** for Bas, **P** for Peter, numbered in the order they stand in the issue — so the same item can be named in a commit, a card and a chat line. The full index is at the bottom.
 
-## Pile 1 — build it, no question open
+## Pile 1 — built
 
-Seven items. All seven are frontend-only; none of them changes a calculated number.
+Seven items, all frontend-only; none of them changed a calculated number. **All seven are in the app** — commit `7927219` on `ui-remake-part2`, measured in the running app with the engine live, both themes, 0 browser errors. The numbers per item are in [[Log]]; what each one looks like now is written under it below.
 
-**1 · The four type tabs sit in the wrong block** (N1 · B2 · P3, all three said it). *Elektriciteit · Warmte · Transport · E-Hub* and the page dots read as if they belong to the scenario list, while they steer the sliders underneath. Auke: *"Iedereen is het er over eens dat het andere logischer is dus ik geef me over."* Bas also asks for a title on the lower block. In the code both live in one file, `frontend\src\lib\components\ControlPanel.svelte`: the tab strip is inside the section marked `z1-scenario`, the sliders in the card below it.
-One thing to know about the order of work: in his answer to Naud, Auke ties *the moment* of doing this to the floating-panel question in pile 3. Moving the strip down does not depend on that question — where the whole panel ends up does.
+**1 · The four type tabs sat in the wrong block** (N1 · B2 · P3, all three said it). *Elektriciteit · Warmte · Transport · E-Hub* and the page dots read as if they belonged to the scenario list, while they steer the sliders underneath. Auke: *"Iedereen is het er over eens dat het andere logischer is dus ik geef me over."* Bas also asked for a title on the lower block.
+**Now**: the tab strip and the page pager head the block that holds the sliders, and the group name (BEDRIJVEN, COLLECTIEF) titles the whole of it. Seam to the slider body 0 px, gap to the Scenario card 12 px, both boxes 332 px wide. The strip is a *sibling* of the panel it controls, never a child of it — a tab list living inside its own target reads to a screen reader as a control nested in the thing it steers.
+This did not wait on the floating-panel question in pile 3, and did not have to: moving the strip down is independent of it. Where the whole panel ends up is not.
 
-**2 · The charts have become narrower again** (P9). Auke: *"200% eens. Ga ik regelen."* The last UI remake was largely about making them wider.
+**2 · The charts had become narrower again** (P9). Auke: *"200% eens. Ga ik regelen."* The last UI remake was largely about making them wider.
+**Now**: every chart is as wide as its panel allows — 410 px against 183 px for a chart in a pair. Most of that came from stacking (item 3); the rest from 32 px of card padding that was applied twice, once by the results surface and once by the panel inside it.
 
-**3 · Summer and winter charts stand side by side instead of stacked** (P10 · B4). Auke: *"Absoluut! Zo breed mogelijk en onder elkaar."* Measured in the code: `frontend\src\lib\components\ResultsPanel.svelte` puts both week charts in a two-column grid at half height, in two places, and `frontend\src\lib\components\CompanyPanel.svelte` does the same at a fixed 150 pixels in two more. Four places, same change: one column, full width.
+**3 · Summer and winter charts stood side by side instead of stacked** (P10 · B4). Auke: *"Absoluut! Zo breed mogelijk en onder elkaar."*
+**Now**: one column, full width, everywhere. Nine result tabs walked with the engine live: 0 side-by-side pairs left. The week charts went from half height to 300 px in the results column, 150 → 260 px in the company screen, 150 → 300 px in the scope screen. Six places, not the four the first reading of the code found — the scope screen had two more.
 
-**4 · The pictures in the type tabs are too small and less handsome than the original** (P4). Auke: *"100% eens."*
+**4 · The pictures in the type tabs were too small and less handsome than the original** (P4). Auke: *"100% eens."*
+**Now**: 30 × 30 px instead of 19 × 19 — the same drawings in a bigger box. The icon shape is also one of the cues that carry the selected state when colour is gone, so a bigger one reads better in greyscale as well.
 
-**5 · The text in those tabs is too large — "Elektriciteit" barely fits** (P5). Auke agrees the fit is wrong. His own preference, icons with mouse-over words instead of the word, is a separate idea and sits in pile 3.
+**5 · The text in those tabs was too large — "Elektriciteit" barely fitted** (P5).
+**Now**: 11 px instead of 12, and it sets on one line in every state — 58,16 px in a 64 px box. At 12 px it needed 63,44 px in a 63,5 px box, which is why the word broke in half instead. This is the one place in the app under the 12 px floor the design tokens set, and the exception is written down where the floor is declared. Auke's own preference, icons with mouse-over words instead of the word, is a separate idea and sits in pile 3.
 
-**6 · The percentages next to the sliders are teal; they should be black** (P13). One line: `frontend\src\lib\components\Slider.svelte` gives the value text `var(--lux-accent)`. Auke adds a second thing in the same breath: the sliders should sit closer together.
+**6 · The percentages next to the sliders were teal; they should be black** (P13). Auke added a second thing in the same breath: the sliders should sit closer together.
+**Now**: New black `#1d1d1b`, turning `#f4f3f0` in the dark theme. The unit beside the number stays the quieter grey, so the pair keeps the hierarchy it used to get from the teal. Slider rows sit 16 px apart instead of 24.
 
-**7 · "Afname" is translated as "offtake"; it should be "import"** (B3). Auke: *"helemaal eens."* About sixteen rows in `frontend\src\lib\i18n\TRANSLATIONS.md` carry it, from `common.offtake` to the two load-duration week labels.
-Worth knowing before the replace: the results screen already has a KPI whose English is *Import* — energy crossing the area boundary, in the same row as Export and Zelfvoorziening. *Afname* means something else: what one connection draws off the grid. Renaming everything to *import* puts two different quantities under one English word, precisely the mix-up [[Dossier — Verbruik KPI scope-mix]] is about. The word Auke asked for is the right one for the connection-level rows; the KPI keeps its own meaning.
+**7 · "Afname" was translated as "offtake"; it should be "import"** (B3). Auke: *"helemaal eens."*
+**Now**: 49 English strings say Import. Walking the English interface leaves 0 visible "offtake" — the word survives only as key names and code identifiers, which were deliberately not renamed, because renaming them would touch a dozen component files for no reader's benefit. All 1.094 Dutch texts are untouched.
+The trap this had to avoid: the results screen already has a KPI whose English is *Import* — energy crossing the area boundary, in the same row as Export and Zelfvoorziening. *Afname* means something else: what one connection draws off the grid. That KPI keeps its own meaning and its own string; the word Auke asked for went only to the connection-level rows. The two now share an English word at different scopes, which is the mix-up [[Dossier — Verbruik KPI scope-mix]] is about — a note in the code says so where the strings live.
 
 ## Pile 2 — one question, then ordinary work
 

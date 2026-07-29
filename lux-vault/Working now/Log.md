@@ -2,6 +2,19 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-29 — The seven agreed points from the team's feedback are built
+
+**Asked**: take pile 1 of [[Feedback on the new interface - sorted into three piles]] — the seven remarks Auke agreed to with nothing left open — and build them with a team of agents.
+
+- **Six agents, each fenced to files nobody else could touch**, so no two could collide: the left column, the results column, the company screen, the scope screen, the slider plus the word list, and the heat map plus the generated mirrors. Every agent gated its own file before handing back.
+- **The four type buttons and the page pager left the Scenario card** and now sit on top of the sliders they steer, as one block — the one remark Naud, Bas and Peter each wrote down separately. Measured in the running app: seam to the slider body **0 px**, gap to the Scenario card **12 px**, both boxes **332 px** wide. The button strip stays a *sibling* of the panel it controls rather than a child of it, so the wiring a screen reader follows still says what is true.
+- **The charts are as wide as the panel allows and never side by side.** Nine result tabs walked with the engine live: every chart **410 px** wide against **183 px** for a chart in a pair, **0** side-by-side pairs left anywhere. Week charts **236 → 300 px** tall, the company screen **150 → 260 px**, the scope screen **150 → 300 px**. **32 px** of doubled card padding that cost the charts width is gone.
+- **The pictures in the type buttons 19 × 19 → 30 × 30 px**, same drawings in a bigger box. **The word under them 12 → 11 px**: "Elektriciteit" measures **58,16 px in a 64 px box** and sets on **one line in every state**, where it used to need 63,44 px in 63,5 px and broke in half. That is the one place in the app under the 12 px floor, and the exception is now written where the floor is declared instead of contradicting it in silence.
+- **The percentages beside the sliders are New black** `#1d1d1b`, not teal, and turn **`#f4f3f0`** in the dark theme — checked on a fresh load in both, because reading them straight after a theme toggle in the dev server returns the colour that was there before. The sliders sit **24 → 16 px** apart.
+- **"Afname" reads Import in English, not Offtake — 49 strings.** Walking the English interface leaves **0** visible "offtake". The boundary KPI *Import* keeps its own meaning and its own string; key names and all **1.094** Dutch texts are untouched (freeze check green, key parity green).
+- **Checked**: `svelte-check` **186 files, 0 errors, 0 warnings**, `npm run build` green in **2,71 s**, `tools/gate-commit.sh` **GREEN in 12 s on the committed tree** `7927219`, **0** browser errors across nine result tabs and both themes. Commit `7927219`, pushed to `ui-remake-part2`. AT ≈ **50 min**; HT = 0.
+- **Three things the fences turned up and nobody acted on**, because each is a change outside what was asked: the wide results rail only starts at a **1700 px** window, so a 1440-class laptop still runs the 440 px rail — that breakpoint is worth more than anything left inside the panel; `EHubCard.svelte` carries two comments describing a card shell that has moved; and `--z1-accent` is defined and read by nothing.
+
 ## 2026-07-29 — Every note now shows its title once, and the title lives in the file
 
 **Asked**: in Obsidian every note showed its title twice. Make the heading inside the file the single title, and rename the files whose name differed from their heading only in punctuation.
