@@ -6,14 +6,14 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
-- [ ] **A-51 · What do we call the way we work, now that "vibe coding" costs us credibility?**
-	Coders wince at "vibe coding" and then relax when they hear about the test benches — so the word is doing damage the method does not deserve. Six agents searched for a name that is free, serious and sayable. The whole method, its evidence and the criticism it has to survive: [[The method - what we do instead of reading the code]].
-	**Which name do we use from now on?**
-	- **A** — **IFR (Instrument Flight Rules)**: *you fly on the instruments instead of looking out of the window.* Gives the argument for free — vibe coding is flying by eye in good weather, this is the rating you earn. Checked free in software. *(no work; borrowed, so we never own it and must explain it once per document)* **← recommended**
-	- **B** — **Testbench**: chip designers have worked this way for thirty years — a specialist who does not write the code writes the bench that decides whether it is right. *(no work; the strongest answer to a hostile engineer, but a generic term we cannot own and flat as a banner)*
-	- **C** — **SPINE** (Specification in Prose, INstrumented Evidence): ours to own, honest expansion. *(no work; but Spine is well-known animation software among exactly the developers we would present to)*
-	- **D** — keep saying "vibe coding" and let the test benches do the arguing. *(no work; it keeps costing a wince first)*
-	**Answer nothing and nothing changes** — the note stays, the name section stays marked "proposed", and every document keeps having to explain itself from scratch.
+- [ ] **A-52 · The method now reads clean. Which word do we call it by?**
+	[[How we build software here]] is rewritten with no meta in it. It opens on a name, and the working name in it right now is **bench coding**: *the behaviour is written in ordinary words, the machine writes the code, and the bench decides whether it is right.* A bench is the workbench a thing gets bolted onto and measured on.
+	**Which name stays?**
+	- **A** — **bench coding**. Plain English, no expansion needed, and it is already your own word for the test benches. *(no work; "bench" also means benchmarking and being sidelined)* **← recommended**
+	- **B** — **instrument coding**. Says the whole thing in two ordinary words: the instruments decide, not the eye. *(no work; slightly more abstract, no physical picture)*
+	- **C** — **testbench development**. Borrowed straight from chip design, where someone who does not write the code has written the bench that judges it for thirty years. *(no work; strongest with engineers, but it is a generic term we cannot own)*
+	- **D** — something else you say out loud and I write in. *(no work)*
+	**Answer nothing and nothing changes** — the note keeps saying bench coding.
 - [ ] **A-50 · Two things the screen used to admit are missing are now simply not there. Is that what you want?**
 	Your team asked for the words *"nog niet gebouwd"* to go, and they are gone everywhere. Nine of the eleven places got real numbers instead. **Two could not**, because the calculator has nothing to send there — so instead of a box saying so, they were taken off the screen: the **transport page with the truck-and-van sliders**, and the **"Lokaal niveau" block with the Zonnepark / Windpark / Buurtbatterij buttons**. The gaps themselves are still written down; they are just no longer visible to anyone looking at the app.
 	**Do you want those two admissions back on screen?**
@@ -118,6 +118,7 @@ kanban-plugin: board
 
 ## Done
 
+- [x] **A-51 · CLOSED 29 Jul — you said no meta information at all, and the note was rewritten end to end.** Every line about why the description was made is gone: the opening about how the word lands with coders, the naming shortlist and taglines, the "what a sceptic will say" section, and every defensive framing. [[How we build software here]] now opens on the name and the definition and never mentions itself. IFR is dropped; the name choice moved to **A-52**.
 - [x] **A-44 · CLOSED 27 Jul — you said "the discarding of the ID is the step that is wrong and should just be removed", and that is exactly what was done: the buildings colour in 3D+.** Switch on a data layer and every roof takes its own building's colour, the same colour the flat map gives that same building. **Measured in the running app, both areas, no errors in the browser: Woonwijk 384 of 384 roofs exactly right, Bedrijventerrein 141 of 141, none wrong.**
 	**Your fallback is in too**, and it turned out to be needed in a different form than expected: the buildings the national service has no 3D shape for are **exactly** the ones it has no height for either (4 of 658 in the Woonwijk, 12 of 162 on the Bedrijventerrein — all new-build, permit granted or construction started, because the service reconstructs from a laser scan that does not exist yet). So a "block at its own height" can never apply to them; they now show as their flat outline instead of disappearing, and nothing is given an invented height.
 	**Nothing was thrown away to get this**: the 3D model files are the same size with the same triangles; only the list of which building owns which stretch was added back. Drawing costs the same as before — the whole neighbourhood is still one pass.
