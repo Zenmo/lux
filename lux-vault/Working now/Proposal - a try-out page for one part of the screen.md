@@ -1,6 +1,10 @@
 # Proposal - a try-out page for one part of the screen
 
-*Can we put one block of the screen on a page of its own, see three looks for it side by side, and pick one — without touching the app? Yes. It is about an hour of build time for the frame and ten to twenty minutes per look. This note says how, what other teams do, where it lies to you, and how you and I would work together on it. **Nothing has been built.** The choice is card **A-53** on [[Auke's board]].*
+> [!success] BUILT, 29 July 2026 — for the **right column**, with **ten** alternatives instead of three.
+> Auke's answer to card **A-53** was to build it: *"build this isolated html page for the right column… give me 10 alternatives based on how other designers do it."* It exists: **double-click `C:\dev\lux2\design-lab\start.bat`**, and the browser opens on eleven versions of the right column — today's, plus ten. What was built, what it measures and where it lies: **[[The right column, ten ways]]**. The choice now waiting is card **A-54**: which one.
+> Everything below is the reasoning that produced it, and it stays true — with one deviation stated out loud: the evidence says **three** variants per round, and ten were built because ten were asked for. What that costs is in the new note.
+
+*Can we put one block of the screen on a page of its own, see three looks for it side by side, and pick one — without touching the app? Yes. It is about an hour of build time for the frame and ten to twenty minutes per look. This note says how, what other teams do, where it lies to you, and how you and I would work together on it.*
 
 **Where the numbers come from.** Nine agents on 29 July 2026: six read the open web (about 25 sources opened in full, including six research papers and the accessibility standard itself), three measured this repository on branch `ui-remake-part2` between `17fbc53` and `3f9fe45`. Three more agents then attacked the result — one on the repository facts, one on the working method, one checking every citation against its source. Where they found the first answer wrong, this note carries the corrected version and says so. Roughly 1.52 million agent tokens, 503 tool calls, 38 minutes of machine time.
 

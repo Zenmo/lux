@@ -2,6 +2,17 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-07-29 — The right column now exists in ten other looks, on a page of its own
+
+**Asked**: build the isolated page for the right column, with ten alternatives based on how other designers work, each with an info popup saying why it was done that way and a link to an external page doing something similar — a team of agents producing them in parallel.
+
+- **Built**: `C:\dev\lux2\design-lab\` — one page, `start.bat`, a 60-line Node file server, no dependencies, no engine, no internet. **Eleven** versions of the right column: **0** the app as it is today (the baseline, so "leave it alone" can win), then **A** Terminal · **B** Material · **C** Cupertino · **D** Carbon · **E** Ledger · **F** Console · **G** Swiss · **H** Blocks · **I** Tufte · **J** Rail. One markup, eleven stylesheets, **2.958 lines of CSS**. The note Auke reads: [[The right column, ten ways]]; the choice is card **A-56**.
+- **How**: ten agents in parallel, one look each, blind to each other, all given the same fixed markup and the same rules; then a checking agent over all ten files; then four repairs. **1.271.071 subagent tokens, 209 tool calls, 20 min 10 s, 0 agent errors.**
+- **Measured in the running page, both themes, 0 console errors** (`c3aaee6`): eleven columns at **440 px** with **0 px** of sideways overflow; the six chart buttons on **one line in all ten** horizontal looks with **0** labels clipped; text contrast lowest **4,86:1** (floor 4,5); control borders lowest **3,01:1** (floor 3,0); every control **≥ 24 × 24 px**; column height **653 px** (A) to **1.247** (B) against **910** today.
+- **Four repairs the checking pass earned**, each a thing the eye would have blamed on the design rather than the harness: **J**'s hairlines measured **1,30:1** and its unselected radio buttons had no edge at all; **F**'s chart buttons measured **1,31:1** and read as plain words until one was picked; **C** and **D** separated their two chart lines by colour only and now carry a dash — [[Colour never carries meaning alone]].
+- **A real finding about today's screen**, surfaced by the lab's own numbers panel and deliberately not patched (the baseline must stay a true copy): the round **ⓘ button is 22 × 22 px** (floor 24) and its outline measures **1,86:1 light / 2,25:1 dark** (floor 3,0). It comes from `.lux-info` in the shared component stylesheet, so it is that button on every screen. On the [[Task board]].
+- **Checked**: no app code touched, so no gate applies. The folder sits outside `frontend\`, which is the only place the build, `svelte-check`, the word-list check and the Tailwind class scanner look. All ten external links fetched and confirmed to open. **Two instrument limits written down rather than hidden**: this machine's browser pane keeps stale computed values on nodes that survive a theme switch (the page now re-renders on every switch to sidestep it), and the numbers panel reports one false failure on look **H** in dark — measured by hand it is **12,9:1**, not the 1,01 it prints.
+
 ## 2026-07-29 — The seven agreed points from the team's feedback are built
 
 **Asked**: take pile 1 of [[Feedback on the new interface - sorted into three piles]] — the seven remarks Auke agreed to with nothing left open — and build them with a team of agents.

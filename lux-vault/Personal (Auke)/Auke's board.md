@@ -6,20 +6,21 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
+- [ ] **A-56 · The right column now exists in ten other looks. Which one do you want?**
+	**Double-click `C:\dev\lux2\design-lab\start.bat`** — your browser opens on eleven versions of the right column: **0** is exactly what you have today, then **A** to **J**. Same words, same numbers in all of them, so only the design differs. Press **`why`** on any of them and it tells you why it was made that way, with a link to a real product that works like that. What each one is, and where the page lies to you: [[The right column, ten ways]].
+	**Which look should the right column have?**
+	- **A letter, or a mix** — say "B, but with A's spacing" and it gets built and looked at properly. *(a session's afternoon to put a winner into the real screen)* **← what this is for**
+	- **A shortlist** — name three, and the other seven are deleted so the choice gets easier. *(no work; ~15 min of your time to look)*
+	- **0 · Now** — none of them beat what we have, and the argument is over. *(no work, and this is a real answer: it is why today's look is one of the eleven)*
+	- **Not yet** — park it until after Monday. *(no work; the page keeps until it is deleted)*
+	**Answer nothing and nothing changes** — nothing is built, and the folder waits to be deleted.
+	**Worth knowing before you look**: **J** is the only one that settles cards **A-41** and **A-42** by itself, because a menu standing on its side has no six-button limit and needs no second row. **A** is the shortest column (653 px against today's 910) and **B** the tallest (1.247).
 - [ ] **A-55 · A note has disappeared from the vault folder. Do we put it back?**
 	The note about shadows on the business park is gone from the folder on this machine, but it is still safe in the project's saved history, and [[Index - the code notes]] still points at it, so that link now leads nowhere. It was not deleted as part of any job.
 	**Do we put the note back?**
 	- **A** — **put it back**, exactly as it was saved on 29 July. *(one command, seconds; if you deleted it on purpose you can just delete it again)* **← recommended**
 	- **B** — **leave it gone** and take the dead link out of [[Index - the code notes]]. *(a minute; the six pictures it describes stay in `assets\`)*
 	**Answer nothing and nothing changes** — the note stays missing here, stays safe in the history, and the link keeps leading nowhere.
-- [ ] **A-53 · You asked whether one part of the screen can get a page of its own to try looks on. It can. Which block, and how?**
-	Yes, and it is cheap: one extra file that draws the same block three times side by side, labelled **A**, **B**, **C** in words, on the address you already run the app on. It changes nothing in the app and it cannot end up in what ships. The reading behind it — what other teams do, where such a page lies to you, and how you and I would work round by round — is [[Proposal - a try-out page for one part of the screen]]. **Nothing has been built.**
-	**Do we build one, and for which block?**
-	- **A** — for the **left column with the sliders**. *(~1½ h to set up, then 10–20 min per look; that column is written in a way where swapping the colour and spacing values really changes how it looks)* **← recommended**
-	- **B** — for the **row of chart buttons top right**, where cards **A-41** and **A-42** are stuck. *(the same set-up plus 20–40 min per look; that column needs a copy of the component per look, because swapping values barely moves it)*
-	- **C** — the **whole app, three times over**, the way we did the corners in July. *(measured 24 min for four looks last time; ~520 MB of disk each and nothing tidies the leftovers up by itself)*
-	- **D** — **don't**. Keep settling looks in chat and on cards, as now. *(no work; the arguing stays where it is)*
-	**Answer nothing and nothing changes** — nothing is built, and the note waits.
 - [ ] **A-49 · Erik asks for changes of at most 1000 lines. Ours is 88,522 lines. How do we get back to reviewable?**
 	Erik's interface description asks that the work arrive as small pull requests a person can read one by one — no more than about 1000 lines each. Our commits are already that size; our *pull requests* are not. Twelve of the 47 merged so far broke that guideline, and the branch we are working on now is **538 commits and 88,645 changed lines** ahead of the shared branch (437 files outside the vault), so the next pull request off it starts 88 times over the limit. **Since 28 Jul that branch is on GitHub**, so Erik and Ate can see it. Full reading: [[Evaluation - how much of Erik's API design is built]].
 	**How do we get back to a base a reviewer can work from?**
@@ -55,6 +56,7 @@ kanban-plugin: board
 	- **B** — leave it: six buttons plus an indented second row, as today. *(no work; the split stays, and it only makes sense if you know the AnyLogic story)*
 	- **C** — keep six and hide the rest again, like the original. *(~5 min; three working charts become unreachable — only sensible together with option C on A-41)*
 	**Answer nothing and nothing changes** — the two rows stay.
+	Auke: we drop the limit and forget it ever existed.
 
 
 ## Do
@@ -97,12 +99,13 @@ kanban-plugin: board
 	**One honest limit**: no human has looked at it. Screenshots of this map freeze in the machine's browser, so every number above is read out of the running app rather than seen. Worth a glance in the app on **`http://localhost:5175`** — switch to 3D+ and turn on a layer. The full account: [[Proposal - colouring the buildings in 3D+]].
 - [x] **A-16 · CLOSED 27 Jul — your waiver is executed: the interface is English end to end.** You said *"fill in english for anything Dutch, even if you are unsure"*, and that is done: 818 more texts moved into the word list (261 → 1079 rows), best-guess English on every one. Walking the running app with the switch on **EN**, exactly **one** Dutch frontend text is left — the language switch's own tooltip, which is bilingual on purpose — plus **five** names the *engine* sends (Buurtbatterij, Bedrijven, Bedrijven met PV op dak, Besparing elektriciteitsverbruik, Curtailment opwek), which need a backend change, not a frontend one.
 	The file you asked for: [[Translations — all NL-EN pairs (best guess)]] — all 1079 rows with key, Dutch, English and the screen each belongs to. **To fix a word: type a better English in that note and tell any session "ingest the term sheet".** Nothing else waits on you.
+- [x] **A-53 · CLOSED 29 Jul — you answered by asking for it: the right column, ten alternatives, built.** Your words: *"build this isolated html page for the right column… give me 10 alternatives based on how other designers do it that I can try out."* It exists — double-click `C:\dev\lux2\design-lab\start.bat` and eleven versions of the right column open in your browser: today's, plus ten. What each one is, what was measured and where it lies to you: [[The right column, ten ways]]. The reading behind the method stays in [[Proposal - a try-out page for one part of the screen]]. **Which look you want is a new card, A-56.**
 - [x] **A-35 · REVERSED 29 Jul, at your own request — every box is round on all four corners again.** You asked on 28 July to “ditch the pointed upper right corner and return to all rounded corners”, so the shape and the script that checked it are gone. Measured in the running app, both light and dark, 0 browser errors: **0 boxes anywhere left with a squared top-right**. The original choice, for the record: You picked **B** in chat: *"make all rectangles have round corners except of the top right corner that would be truly rectangular."* It is on `main` and you can see it on **`http://localhost:5175`** — no separate try-out port any more, this is simply how the app looks now.
 	**What it covers**: panels, cards, buttons, the outlines of the choice lists you asked for by name, inputs, pop-ups, the map legend, the results screen and the company screen. Counted on the running app: **68 boxes** carry the new corner, **0** are left with a round top-right, in both the light and the dark theme, with no errors in the browser.
 	**Two things deliberately keep their old shape** — say the word if you want either changed: **round things stay round** (the radio dots, the zoom button on the map, the round icon buttons — a square corner on a circle just looks broken), and **the tiny colour blocks in the legends stay as they are** (they are 9–16 pixels wide; a notch that small reads as a printing fault, and their shape is what tells the rows apart, which matters more than style).
 	**One thing worth knowing**: boxes that are glued to the box above them — the tab strips and the panel hanging under them — have no free top-right corner to square, so they look the same as before. That is the shape working, not a miss.
 	The four try-out branches and their ports are gone; the write-up stays in [[POC - corner shapes]]. Nothing waits on you.
-- Older closed cards live in [[Board archive - cards Auke has closed]].
+- [ ] Older closed cards live in [[Board archive - cards Auke has closed]].
 
 
 

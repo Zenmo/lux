@@ -13,7 +13,8 @@
 | [[Log]] | What happened when, and how it was checked. Newest on top. |
 | [[Delivered]] | Which output exists, its full path, and which version is the good one. |
 | [[Analysis - where the results menu deviates from AnyLogic]] | Why the row of buttons top right is not the row the original showed, and what each difference costs to undo. |
-| [[Proposal - a try-out page for one part of the screen]] | How to see three looks for one block of the screen side by side without touching the app, what other teams do, and how Auke and a session would work round by round. Waiting on card **A-53**. |
+| [[The right column, ten ways]] | The right column drawn eleven ways on a page of its own — how to open it, what each look is, what was measured, and where it lies to you. Waiting on card **A-56**. |
+| [[Proposal - a try-out page for one part of the screen]] | Why we settle looks on a throwaway page at all: what other teams do, and the round-by-round loop between Auke and a session. Built out as the note above. |
 | [[Corrected wording for the wave-2 numbers]] | The sentences to use for anything shown to the team about the cleanup numbers. It wins over any older wording. |
 | [[Monday update — the weekend in numbers]] | The weekend's result for Erik and Ate, numbers first. |
 | [[GitHub workflow - for Monday discussion]] | The open questions about how we use GitHub, laid out for the three of them to settle together. |
