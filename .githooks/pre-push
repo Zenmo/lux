@@ -23,7 +23,7 @@ while read -r _local_ref _local_sha remote_ref _remote_sha; do
 			echo "" >&2
 			echo "      git push -u origin $(git rev-parse --abbrev-ref HEAD)" >&2
 			echo "" >&2
-			echo "  and open the pull request from there.  See lux-vault/How to Git.md." >&2
+			echo "  and open the pull request from there.  See lux2-vault/How to Git.md." >&2
 			echo "  If main really must move by hand, say so on purpose: git push --no-verify" >&2
 			exit 1
 			;;

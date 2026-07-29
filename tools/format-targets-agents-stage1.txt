@@ -2,7 +2,7 @@
 #   python tools/list_targets.py --agents --write <this file>
 # Do not hand-edit: the split below is derived from the source, not typed.
 # 26 files, 6330 lines. Reasoning:
-#   lux-vault/Plans/"Plan - AnyLogic cleanup wave 2.md" section 3 (F5) and section 4 (U2)
+#   lux2-vault/Plans/"Plan - AnyLogic cleanup wave 2.md" section 3 (F5) and section 4 (U2)
 # All 26 agents get this stage. The 5 reflective ones stop here and get
 # NO member move of any kind - see the stage-2 list for the names.
 
