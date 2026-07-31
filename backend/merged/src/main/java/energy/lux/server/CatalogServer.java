@@ -1,5 +1,7 @@
 package energy.lux.server;
 
+import energy.lux.Engine.GIS_Object;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -7,18 +9,18 @@ import energy.lux.catalog.CompanyCatalog;
 import energy.lux.catalog.CapacitySharingCatalog;
 import energy.lux.catalog.CapacitySharingEffects;
 import energy.lux.catalog.SliderCatalog;
-import energy.lux.loader.BusinessparkScenario;
-import energy.lux.loader.HeadlessLoader;
-import energy.lux.loader.LoaderRandom;
-import energy.lux.loader.ProjectConfig;
-import energy.lux.model.EnergyCoop;
-import energy.lux.model.EnergyModel;
-import energy.lux.loader.NeighbourhoodRegions;
-import energy.lux.model.GIS_Building;
-import energy.lux.model.GridConnection;
-import energy.lux.model.GridNode;
-import energy.lux.model.OL_Days;
-import energy.lux.model.OL_VehicleType;
+import energy.lux.Loader.BusinessparkScenario;
+import energy.lux.Loader.HeadlessLoader;
+import energy.lux.Loader.LoaderRandom;
+import energy.lux.Loader.ProjectConfig;
+import energy.lux.Engine.EnergyCoop;
+import energy.lux.Engine.EnergyModel;
+import energy.lux.Loader.NeighbourhoodRegions;
+import energy.lux.Engine.GIS_Building;
+import energy.lux.Engine.GridConnection;
+import energy.lux.Engine.GridNode;
+import energy.lux.Engine.OptionLists.OL_Days;
+import energy.lux.Engine.OptionLists.OL_VehicleType;
 import energy.lux.scenario.TripConfiguration;
 import energy.lux.results.RapidRunSerializer;
 import energy.lux.util.RepoRoot;

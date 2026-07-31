@@ -1,6 +1,14 @@
 package energy.lux.spike;
 
-import energy.lux.model.*;
+import energy.lux.Engine.DataClasses.J_FlowPacket;
+import energy.lux.Engine.DataClasses.J_TimeParameters;
+import energy.lux.Engine.DataClasses.J_TimeVariables;
+import energy.lux.Engine.DataStructures.J_FlowsMap;
+
+import energy.lux.Engine.EnergyAssets.*;
+import energy.lux.Engine.OptionLists.*;
+
+import energy.lux.Engine.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

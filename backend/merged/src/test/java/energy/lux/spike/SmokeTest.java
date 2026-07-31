@@ -1,6 +1,9 @@
 package energy.lux.spike;
 
-import energy.lux.model.*;
+import energy.lux.Engine.EnergyAssets.*;
+import energy.lux.Engine.OptionLists.*;
+
+import energy.lux.Engine.*;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

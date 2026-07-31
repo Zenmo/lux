@@ -1,6 +1,8 @@
-package energy.lux.loader;
+package energy.lux.Loader;
 
-import energy.lux.model.OL_GISObjectType;
+import energy.lux.Engine.GIS_Object;
+
+import energy.lux.Engine.OptionLists.OL_GISObjectType;
 
 import java.sql.Connection;
 import java.sql.DriverManager;

@@ -1,4 +1,4 @@
-package energy.lux.loader;
+package energy.lux.Loader;
 
 import com.zenmo.zummon.companysurvey.Survey;
 import com.zenmo.zummon.JsonDecodeSettingsKt;

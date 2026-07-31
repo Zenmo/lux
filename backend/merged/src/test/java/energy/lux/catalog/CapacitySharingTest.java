@@ -1,5 +1,8 @@
 package energy.lux.catalog;
 
+import energy.lux.Engine.J_CapacitySharingContract;
+import energy.lux.Engine.DataClasses.J_ConnectionMetaData;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;

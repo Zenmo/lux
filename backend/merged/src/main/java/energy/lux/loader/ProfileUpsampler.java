@@ -1,7 +1,7 @@
-package energy.lux.loader;
+package energy.lux.Loader;
 
-import energy.lux.model.J_ProfilePointer;
-import energy.lux.model.OL_ProfileUnits;
+import energy.lux.Engine.J_ProfilePointer;
+import energy.lux.Engine.OptionLists.OL_ProfileUnits;
 
 /**
  * PHASE 2: faithful reimplementation of the AnyLogic loader's profile upsampling.

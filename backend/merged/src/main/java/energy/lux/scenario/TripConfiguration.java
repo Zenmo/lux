@@ -1,15 +1,15 @@
 package energy.lux.scenario;
 
-import energy.lux.model.EnergyModel;
-import energy.lux.model.GridConnection;
-import energy.lux.model.I_Vehicle;
-import energy.lux.model.J_ActivityTrackerTrips;
-import energy.lux.model.J_ChargePoint;
-import energy.lux.model.J_EAEV;
-import energy.lux.model.J_TimeParameters;
-import energy.lux.model.J_TimeVariables;
-import energy.lux.model.OL_Days;
-import energy.lux.model.OL_VehicleType;
+import energy.lux.Engine.EnergyModel;
+import energy.lux.Engine.GridConnection;
+import energy.lux.Engine.EnergyAssets.I_Vehicle;
+import energy.lux.Engine.J_ActivityTrackerTrips;
+import energy.lux.Engine.ManagementClasses.ChargingManagements.J_ChargePoint;
+import energy.lux.Engine.EnergyAssets.J_EAEV;
+import energy.lux.Engine.DataClasses.J_TimeParameters;
+import energy.lux.Engine.DataClasses.J_TimeVariables;
+import energy.lux.Engine.OptionLists.OL_Days;
+import energy.lux.Engine.OptionLists.OL_VehicleType;
 
 import java.util.ArrayList;
 import java.util.Collections;

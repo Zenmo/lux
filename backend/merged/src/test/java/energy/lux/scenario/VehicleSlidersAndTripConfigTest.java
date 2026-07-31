@@ -1,14 +1,14 @@
 package energy.lux.scenario;
 
-import energy.lux.loader.HeadlessLoader;
-import energy.lux.loader.ProjectConfig;
-import energy.lux.model.EnergyModel;
-import energy.lux.model.GridConnection;
-import energy.lux.model.I_Vehicle;
-import energy.lux.model.J_ActivityTrackerTrips;
-import energy.lux.model.OL_Days;
-import energy.lux.model.OL_EnergyCarriers;
-import energy.lux.model.OL_VehicleType;
+import energy.lux.Loader.HeadlessLoader;
+import energy.lux.Loader.ProjectConfig;
+import energy.lux.Engine.EnergyModel;
+import energy.lux.Engine.GridConnection;
+import energy.lux.Engine.EnergyAssets.I_Vehicle;
+import energy.lux.Engine.J_ActivityTrackerTrips;
+import energy.lux.Engine.OptionLists.OL_Days;
+import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
+import energy.lux.Engine.OptionLists.OL_VehicleType;
 import energy.lux.testsupport.DemoData;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;

@@ -1,0 +1,199 @@
+package energy.lux.Engine.EnergyAssets;
+
+import energy.lux.Engine.I_AssetOwner;
+import energy.lux.Engine.EnergyAssets.I_HeatingAsset;
+import energy.lux.Engine.DataClasses.J_TimeParameters;
+import energy.lux.Engine.DataClasses.J_TimeVariables;
+import energy.lux.Engine.OptionLists.OL_AmbientTempType;
+import energy.lux.Engine.OptionLists.OL_AssetFlowCategories;
+import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
+
+import static com.anylogic.engine.Utilities.*;
+import static com.anylogic.engine.UtilitiesArray.*;
+import static com.anylogic.engine.UtilitiesCollection.*;
+import static java.lang.Math.*;
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
+
+/**
+ * J_EAConversionHeatPump
+ */
+public class J_EAConversionHeatPump extends J_EAConversion implements I_HeatingAsset {
+    private double COP_r;
+    private double belowZeroHeatpumpEtaReductionFactor;
+    protected double outputTemperature_degC;
+    private double baseTemperature_degC;
+    // for water-water heatpump functionality
+    private double sourceAssetHeatPower_kW;
+    protected OL_AmbientTempType ambientTempType;
+    public double totalElectricityConsumed_kWh = 0;
+    public J_EA p_linkedSourceEnergyAsset;
+    public double p_baseTemperatureReference;
+
+    /**
+     * Empty constructor for serialization
+     */
+    public J_EAConversionHeatPump() {
+    }
+
+    /**
+     * Constructor initializing the fields
+     */
+    public J_EAConversionHeatPump(
+            I_AssetOwner owner,
+            double inputElectricCapacity_kW,
+            double eta_r,
+            J_TimeParameters timeParameters,
+            double outputTemperature_degC,
+            double baseTemperature_degC,
+            double sourceAssetHeatPower_kW,
+            double belowZeroHeatpumpEtaReductionFactor,
+            OL_AmbientTempType ambientTempType
+    ) {
+        this.setOwner(owner);
+        this.timeParameters = timeParameters;
+        this.inputCapacity_kW = inputElectricCapacity_kW;
+        this.eta_r = eta_r;
+        this.outputTemperature_degC = outputTemperature_degC;
+
+        this.ambientTempType = ambientTempType;
+        this.updateAmbientTemperature(this.baseTemperature_degC);
+
+        this.COP_r = calculateCOP(this.outputTemperature_degC, this.baseTemperature_degC);
+
+        this.sourceAssetHeatPower_kW = sourceAssetHeatPower_kW;
+        this.belowZeroHeatpumpEtaReductionFactor = belowZeroHeatpumpEtaReductionFactor;
+
+        this.energyCarrierProduced = OL_EnergyCarriers.HEAT;
+        this.energyCarrierConsumed = OL_EnergyCarriers.ELECTRICITY;
+
+        this.activeProductionEnergyCarriers.add(this.energyCarrierProduced);
+        this.activeConsumptionEnergyCarriers.add(this.energyCarrierConsumed);
+        this.assetFlowCategory = OL_AssetFlowCategories.heatPumpElectricityConsumption_kW;
+        registerEnergyAsset(timeParameters);
+    }
+
+    public void updateParameters(double baseTemperature_degC, double outputTemperature_degC) {
+        this.baseTemperature_degC = baseTemperature_degC;
+        this.outputTemperature_degC = outputTemperature_degC;
+        if (this.baseTemperature_degC > this.outputTemperature_degC) {
+            traceln(
+                    "**** EXCEPTION **** Heatpump baseTemperature ( "
+                    + this.baseTemperature_degC
+                    + ") > outputTemperature ( "
+                    + this.outputTemperature_degC
+                    + ") "
+            );
+        }
+
+        this.COP_r = calculateCOP(this.outputTemperature_degC, this.baseTemperature_degC);
+        // water heatpump should take sourceAsset power transfer limitations into account (e.g. residual
+        // heat). Ugly but effectively limiting heat power output.
+        if (this.sourceAssetHeatPower_kW > 0) {
+            this.outputCapacity_kW = min(this.outputCapacity_kW, this.sourceAssetHeatPower_kW / (1 - (1 / COP_r)));
+        } else {
+            this.outputCapacity_kW = this.inputCapacity_kW * this.COP_r;
+            if (baseTemperature_degC < 0) {
+                this.COP_r = this.COP_r / this.belowZeroHeatpumpEtaReductionFactor;
+            }
+        }
+    }
+
+    public void updateAmbientTemperature(double baseTemperature_degC) {
+        // water heatpump should take sourceAsset power transfer limitations into account (e.g. residual
+        // heat). Ugly but effectively limiting heat power output.
+        updateParameters(baseTemperature_degC, this.outputTemperature_degC);
+        this.COP_r = calculateCOP(this.outputTemperature_degC, this.baseTemperature_degC);
+        this.outputCapacity_kW = this.inputCapacity_kW * this.COP_r;
+    }
+
+    public void setCOP(double COP_r) {
+        this.COP_r = COP_r;
+        this.outputCapacity_kW = this.inputCapacity_kW * this.COP_r;
+    }
+
+    public double getCOP() {
+        return this.COP_r;
+    }
+
+    @Override
+    public void operate(double powerFraction_fr, J_TimeVariables timeVariables) {
+        double electricityConsumption_kW = powerFraction_fr * this.inputCapacity_kW;
+        this.totalElectricityConsumed_kWh += electricityConsumption_kW * this.timeParameters.getTimeStep_h();
+        double heatProduction_kW = electricityConsumption_kW * this.COP_r;
+        /*
+    double heatConsumption_kW = 0;
+    if(this.ambientTempType.equals("WATER")) {
+    	//traceln("test water heatpump EA code for heat consumption. WATER ambient temp type detected ");
+    	double maxAvailableSourcePower_kW = this.sourceAssetHeatPower_kW;
+
+    	heatConsumption_kW = heatProduction_kW - electricityConsumption_kW;
+    	//update effective energy production of source asset!
+    	this.p_linkedSourceEnergyAsset.v_powerFraction_fr += ( heatConsumption_kW / ((J_EAProduction)this.p_linkedSourceEnergyAsset).getCapacityHeat_kW() );
+    	this.ownerAsset.p_linkedSourceEnergyAsset.j_ea.heatProduction_kW += this.heatConsumption_kW;
+      	}
+      	*/
+        if (this.ambientTempType == OL_AmbientTempType.HEAT_GRID) {
+            this.energyUse_kW = 0;
+            flowsMap.put(OL_EnergyCarriers.HEAT, -electricityConsumption_kW);
+            flowsMap.put(OL_EnergyCarriers.ELECTRICITY, electricityConsumption_kW);
+        } else {
+            this.energyUse_kW = electricityConsumption_kW - heatProduction_kW;
+            flowsMap.put(OL_EnergyCarriers.HEAT, -heatProduction_kW);
+            flowsMap.put(OL_EnergyCarriers.ELECTRICITY, electricityConsumption_kW);
+        }
+        this.assetFlowsMap.addFlow(OL_AssetFlowCategories.heatPumpElectricityConsumption_kW, electricityConsumption_kW);
+        this.energyUsed_kWh += energyUse_kW * this.timeParameters.getTimeStep_h();
+    }
+
+    public void setSourceAssetHeatPower(double sourceAssetHeatPower_kW) {
+        this.sourceAssetHeatPower_kW = sourceAssetHeatPower_kW;
+    }
+
+    public void setBaseTemperature_degC(double baseTemperature_degC) {
+        this.baseTemperature_degC = baseTemperature_degC;
+        this.updateParameters(this.baseTemperature_degC, this.outputTemperature_degC);
+    }
+
+    public OL_AmbientTempType getAmbientTempType() {
+        return this.ambientTempType;
+    }
+
+    public double calculateCOP(double outputTemperature_degC, double baseTemperature_degC) {
+        // double COP_r = this.eta_r * ( 273.15 + this.outputTemperature_degC ) / (
+        // this.outputTemperature_degC - this.baseTemperature_degC );
+        double deltaT =
+                max(
+                // Limit deltaT to at least 1 degree.
+        1,
+                this.outputTemperature_degC - this.baseTemperature_degC);
+        double COP_r = 8.74 - 0.190 * deltaT + 0.00126 * deltaT * deltaT;
+        return COP_r;
+    }
+
+    public double getOutputTemperature_degC() {
+        return this.outputTemperature_degC;
+    }
+
+    @Override
+    public String toString() {
+        return "J_EAConversionHeatPump: "
+                + "capElec_kW = "
+                + inputCapacity_kW
+                + ","
+                + "capHeat_kW = "
+                + outputCapacity_kW
+                + ","
+                + "baseT_degC = "
+                + baseTemperature_degC
+                + ","
+                + "ambTempType = "
+                + ambientTempType
+                + ","
+                + "sourceAssetHeatPower_kW = "
+                + sourceAssetHeatPower_kW
+                + ","
+                + "outT_degC = "
+                + outputTemperature_degC;
+    }
+}

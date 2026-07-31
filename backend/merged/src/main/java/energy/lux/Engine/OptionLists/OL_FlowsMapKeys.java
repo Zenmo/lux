@@ -1,0 +1,19 @@
+package energy.lux.Engine.OptionLists;
+
+/**
+ * Generated from Zero_engine.alpx OptionList 'OL_FlowsMapKeys'. Literal order preserved.
+ */
+public enum OL_FlowsMapKeys {
+    ELECTRICITY_PRODUCTION_KW,
+    ELECTRICITY_CONSUMPTION_KW,
+    HEAT_PRODUCTION_KW,
+    HEAT_CONSUMPTION_KW,
+    METHANE_PRODUCTION_KW,
+    METHANE_CONSUMPTION_KW,
+    PETROLEUM_FUEL_PRODUCTION_KW,
+    PETROLEUM_FUEL_CONSUMPTION_KW,
+    HYDROGEN_PRODUCTION_KW,
+    HYDROGEN_CONSUMPTION_KW,
+    PRIMARY_PRODUCTION_KW,
+    FINAL_CONSUMPTION_KW
+}

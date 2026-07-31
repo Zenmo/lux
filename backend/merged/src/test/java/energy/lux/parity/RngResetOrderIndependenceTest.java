@@ -1,8 +1,8 @@
 package energy.lux.parity;
 
 import com.anylogic.engine.Agent;
-import energy.lux.loader.ProjectConfig;
-import energy.lux.model.EnergyModel;
+import energy.lux.Loader.ProjectConfig;
+import energy.lux.Engine.EnergyModel;
 import energy.lux.testsupport.AnchorCheck;
 import energy.lux.testsupport.DemoData;
 import org.junit.jupiter.api.Test;

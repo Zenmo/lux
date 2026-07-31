@@ -1,7 +1,7 @@
-package energy.lux.loader;
+package energy.lux.Loader;
 
-import energy.lux.model.J_ProfilePointer;
-import energy.lux.model.OL_ProfileUnits;
+import energy.lux.Engine.J_ProfilePointer;
+import energy.lux.Engine.OptionLists.OL_ProfileUnits;
 import energy.lux.testsupport.DemoData;
 import org.junit.jupiter.api.Test;
 

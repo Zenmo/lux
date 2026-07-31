@@ -1,6 +1,6 @@
 package energy.lux.testsupport;
 
-import energy.lux.model.EnergyModel;
+import energy.lux.Engine.EnergyModel;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;

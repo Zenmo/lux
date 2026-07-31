@@ -687,7 +687,7 @@ def run_provenance(alp, lux2, verbose, known_different=None):
 
 # ------------------------------------------------------------------------------------- self-test
 
-_BASE = '''package energy.lux.model;
+_BASE = '''package energy.lux.Engine;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -810,7 +810,7 @@ def _self_test():
 # The export side of the provenance self-test: what AnyLogic writes to `_alp\Classes`. No package
 # line, no import block, tabs, its own comments - and the members in the export's own order.
 _EXPORT = (_BASE
-           .replace("package energy.lux.model;\n\n", "")
+           .replace("package energy.lux.Engine;\n\n", "")
            .replace("import java.util.ArrayList;\nimport java.util.List;\n", "")
            .replace("    ", "\t"))
 

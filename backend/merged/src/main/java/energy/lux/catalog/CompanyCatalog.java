@@ -1,13 +1,22 @@
 package energy.lux.catalog;
 
-import energy.lux.model.EnergyModel;
-import energy.lux.model.GCUtility;
-import energy.lux.model.GridConnection;
-import energy.lux.model.I_CurtailManagement;
-import energy.lux.model.OL_ChargingAttitude;
-import energy.lux.model.OL_Days;
-import energy.lux.model.OL_GridConnectionHeatingType;
-import energy.lux.model.OL_VehicleType;
+import energy.lux.Engine.EnergyAssets.I_Vehicle;
+import energy.lux.Engine.GIS_Building;
+import energy.lux.Engine.DataClasses.J_ConnectionMetaData;
+import energy.lux.Loader.DataClasses.J_scenario_Current;
+import energy.lux.Loader.DataClasses.J_scenario_Future;
+import energy.lux.Engine.ManagementClasses.ChargingManagements.I_ChargingManagement;
+import energy.lux.Engine.ManagementClasses.ChargingManagements.J_ChargingManagementMaxAvailablePower;
+import energy.lux.Engine.ManagementClasses.CurtailManagements.J_CurtailManagementContractCapacity;
+
+import energy.lux.Engine.EnergyModel;
+import energy.lux.Engine.GCUtility;
+import energy.lux.Engine.GridConnection;
+import energy.lux.Engine.ManagementClasses.CurtailManagements.I_CurtailManagement;
+import energy.lux.Engine.OptionLists.OL_ChargingAttitude;
+import energy.lux.Engine.OptionLists.OL_Days;
+import energy.lux.Engine.OptionLists.OL_GridConnectionHeatingType;
+import energy.lux.Engine.OptionLists.OL_VehicleType;
 import energy.lux.scenario.CompanyScenario;
 import energy.lux.scenario.TripConfiguration;
 import energy.lux.scenario.VehicleScenario;
@@ -320,7 +329,7 @@ public final class CompanyCatalog {
 
     private static int vehiclesOfType(GridConnection gc, OL_VehicleType t) {
         int n = 0;
-        for (energy.lux.model.I_Vehicle v : gc.c_vehicleAssets) if (v.getVehicleType() == t) n++;
+        for (I_Vehicle v : gc.c_vehicleAssets) if (v.getVehicleType() == t) n++;
         return n;
     }
 
@@ -482,9 +491,9 @@ public final class CompanyCatalog {
      * connection's charging management is the max-available-power one.
      */
     private static boolean smartChargingOn(GridConnection gc) {
-        if (!gc.f_isAssetManagementActive(energy.lux.model.I_ChargingManagement.class)) return false;
-        return gc.f_getExternalAssetManagement(energy.lux.model.I_ChargingManagement.class)
-                instanceof energy.lux.model.J_ChargingManagementMaxAvailablePower;
+        if (!gc.f_isAssetManagementActive(I_ChargingManagement.class)) return false;
+        return gc.f_getExternalAssetManagement(I_ChargingManagement.class)
+                instanceof J_ChargingManagementMaxAvailablePower;
     }
 
     // ------------------------------------------------------------------ apply

@@ -1,8 +1,10 @@
 package energy.lux.app;
 
-import energy.lux.loader.HeadlessLoader;
-import energy.lux.loader.ProjectConfig;
-import energy.lux.model.EnergyModel;
+import energy.lux.Engine.DataClasses.J_RapidRunData;
+
+import energy.lux.Loader.HeadlessLoader;
+import energy.lux.Loader.ProjectConfig;
+import energy.lux.Engine.EnergyModel;
 import energy.lux.results.RapidRunSerializer;
 import energy.lux.util.RepoRoot;
 

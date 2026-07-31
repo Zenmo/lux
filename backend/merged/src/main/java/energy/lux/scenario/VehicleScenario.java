@@ -1,6 +1,14 @@
 package energy.lux.scenario;
 
-import energy.lux.model.*;
+import energy.lux.Loader.DataClasses.J_scenario_Current;
+import energy.lux.Loader.DataClasses.J_scenario_Future;
+
+import energy.lux.Engine.DataClasses.J_TimeParameters;
+
+import energy.lux.Engine.EnergyAssets.*;
+import energy.lux.Engine.OptionLists.*;
+
+import energy.lux.Engine.*;
 
 import java.util.ArrayList;
 

@@ -12,7 +12,7 @@
  * {@code energy.lux.catalog} or {@code energy.lux.scenario} instead: a handler parses the
  * request, takes the per-dataset lock, calls a catalog effect, runs ONE recompute, and
  * serialises the result through {@code energy.lux.results}. A handler that reached into
- * {@code energy.lux.model} and set something itself would be the one change here capable of
+ * {@code energy.lux.Engine} and set something itself would be the one change here capable of
  * moving an anchor - and nothing in the build would stop it, because the rule is a convention
  * rather than a compile error. It therefore has to be read.
  *

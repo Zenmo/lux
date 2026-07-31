@@ -1,26 +1,28 @@
 package energy.lux.catalog;
 
+import energy.lux.Engine.GISUtil;
+
 import com.anylogic.engine.Pair;
-import energy.lux.loader.LoaderRandom;
-import energy.lux.model.EnergyModel;
-import energy.lux.model.GCEnergyProduction;
-import energy.lux.model.GCGridBattery;
-import energy.lux.model.GCHouse;
-import energy.lux.model.GCUtility;
-import energy.lux.model.GCPublicCharger;
-import energy.lux.model.GridConnection;
-import energy.lux.model.I_CurtailManagement;
-import energy.lux.model.I_Vehicle;
-import energy.lux.model.J_EAEV;
-import energy.lux.model.J_EAProduction;
-import energy.lux.model.J_EAProfile;
-import energy.lux.model.OL_AssetFlowCategories;
-import energy.lux.model.OL_ChargingAttitude;
-import energy.lux.model.OL_EnergyAssetType;
-import energy.lux.model.OL_EnergyCarriers;
-import energy.lux.model.OL_GridConnectionHeatingType;
-import energy.lux.model.OL_GridConnectionInsulationLabel;
-import energy.lux.model.OL_HouseholdCookingMethod;
+import energy.lux.Loader.LoaderRandom;
+import energy.lux.Engine.EnergyModel;
+import energy.lux.Engine.GCEnergyProduction;
+import energy.lux.Engine.GCGridBattery;
+import energy.lux.Engine.GCHouse;
+import energy.lux.Engine.GCUtility;
+import energy.lux.Engine.GCPublicCharger;
+import energy.lux.Engine.GridConnection;
+import energy.lux.Engine.ManagementClasses.CurtailManagements.I_CurtailManagement;
+import energy.lux.Engine.EnergyAssets.I_Vehicle;
+import energy.lux.Engine.EnergyAssets.J_EAEV;
+import energy.lux.Engine.EnergyAssets.J_EAProduction;
+import energy.lux.Engine.EnergyAssets.J_EAProfile;
+import energy.lux.Engine.OptionLists.OL_AssetFlowCategories;
+import energy.lux.Engine.OptionLists.OL_ChargingAttitude;
+import energy.lux.Engine.OptionLists.OL_EnergyAssetType;
+import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
+import energy.lux.Engine.OptionLists.OL_GridConnectionHeatingType;
+import energy.lux.Engine.OptionLists.OL_GridConnectionInsulationLabel;
+import energy.lux.Engine.OptionLists.OL_HouseholdCookingMethod;
 
 import java.util.stream.Collectors;
 

@@ -2,7 +2,7 @@
  * Command-line entry points. Every class in this package is a {@code main()} and nothing
  * else: resolve a dataset path, load it headless, optionally apply a scenario, run one
  * simulated year, emit the result. <b>No physics lives here.</b> The engine is
- * {@code energy.lux.model}, the mutations are {@code energy.lux.catalog}; these four classes
+ * {@code energy.lux.Engine}, the mutations are {@code energy.lux.catalog}; these four classes
  * only sequence them, so a change here can move a number by changing WHICH calls are made,
  * never by changing what they do.
  *

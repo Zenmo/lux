@@ -1,6 +1,53 @@
-package energy.lux.loader;
+package energy.lux.Loader;
 
-import energy.lux.model.*;
+import energy.lux.Loader.DataRecords.Battery_data;
+import energy.lux.Loader.DataRecords.Building_data;
+import energy.lux.Loader.DataRecords.ChargerProfile_data;
+import energy.lux.Loader.DataRecords.Chargingstation_data;
+import energy.lux.Loader.DataRecords.DefaultProfiles_data;
+import energy.lux.Loader.DataRecords.Electrolyser_data;
+import energy.lux.Loader.DataRecords.GridNode_data;
+import energy.lux.Loader.DataRecords.Neighbourhood_data;
+import energy.lux.Loader.DataRecords.Project_data;
+import energy.lux.Loader.DataRecords.Solarfarm_data;
+import energy.lux.Loader.DataRecords.Windfarm_data;
+
+import energy.lux.Loader.DataClasses.GridOperatorTariffs.J_GridOperatorTariffsEnexis_2025;
+import energy.lux.Loader.DataClasses.J_scenario_Current;
+import energy.lux.Loader.DataClasses.J_scenario_Future;
+
+import energy.lux.Engine.DataClasses.I_GridOperatorTariffs;
+import energy.lux.Engine.DataClasses.J_Address;
+import energy.lux.Engine.DataClasses.J_AVGC_data;
+import energy.lux.Engine.DataClasses.J_AVGC_Economic_data;
+import energy.lux.Engine.DataClasses.J_ChargingSessionData;
+import energy.lux.Engine.DataClasses.J_PBLParameters;
+import energy.lux.Engine.DataClasses.J_TimeParameters;
+import energy.lux.Engine.DataClasses.J_TimeVariables;
+
+import energy.lux.Engine.ManagementClasses.BatteryManagements.I_BatteryManagement;
+import energy.lux.Engine.ManagementClasses.BatteryManagements.J_BatteryManagementPeakShaving;
+import energy.lux.Engine.ManagementClasses.BatteryManagements.J_BatteryManagementPrice;
+import energy.lux.Engine.ManagementClasses.BatteryManagements.J_BatteryManagementSelfConsumption;
+import energy.lux.Engine.ManagementClasses.BatteryManagements.J_BatteryManagementSelfConsumptionGridNode;
+import energy.lux.Engine.ManagementClasses.ChargingManagements.J_ChargePoint;
+import energy.lux.Engine.ManagementClasses.ChargingManagements.J_ChargingManagementSimple;
+import energy.lux.Engine.ManagementClasses.ElectrolyserManagements.I_ElectrolyserManagement;
+import energy.lux.Engine.ManagementClasses.ElectrolyserManagements.J_ElectrolyserManagementPowerSurplus;
+import energy.lux.Engine.ManagementClasses.ElectrolyserManagements.J_ElectrolyserManagementPrice;
+import energy.lux.Engine.ManagementClasses.EnergyManagements.J_EnergyManagementDefault;
+import energy.lux.Engine.ManagementClasses.EnergyManagements.J_EnergyManagementElectrolyser;
+import energy.lux.Engine.ManagementClasses.HeatingManagements.I_HeatingManagement;
+import energy.lux.Engine.ManagementClasses.HeatingManagements.J_HeatingManagementPIcontrol;
+import energy.lux.Engine.ManagementClasses.HeatingManagements.J_HeatingManagementPIcontrolHybridHeatpump;
+import energy.lux.Engine.ManagementClasses.HeatingManagements.J_HeatingManagementProfileHybridHeatPump;
+import energy.lux.Engine.ManagementClasses.HeatingManagements.J_HeatingManagementSimple;
+import energy.lux.Engine.DataClasses.J_HeatingPreferences;
+
+import energy.lux.Engine.EnergyAssets.*;
+import energy.lux.Engine.OptionLists.*;
+
+import energy.lux.Engine.*;
 
 import com.anylogic.engine.TextFile;
 import com.anylogic.engine.Utilities;
@@ -22,7 +69,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
 
-import energy.lux.model.*;
+import energy.lux.Engine.*;
 import org.apache.commons.lang3.tuple.Triple;
 
 /**

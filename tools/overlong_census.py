@@ -71,12 +71,12 @@ BUCKETS = [
 ]
 # The 3 carve-outs joined the full-run list with U4 (PR #55) and are now part of formatted-set;
 # they stay here so --untreated can still show them on their own. The loader trio is still held.
-CARVE_OUTS = ["backend/merged/src/main/java/energy/lux/model/J_AVGC_data.java",
-              "backend/merged/src/main/java/energy/lux/model/J_AssetsMetaData.java",
-              "backend/merged/src/main/java/energy/lux/model/J_EAFuelVehicle.java"]
-HELD = ["backend/merged/src/main/java/energy/lux/loader/J_PBLUtil.java",
-        "backend/merged/src/main/java/energy/lux/loader/J_RemainingTotals.java",
-        "backend/merged/src/main/java/energy/lux/loader/J_RemainingTotalsManager.java"]
+CARVE_OUTS = ["backend/merged/src/main/java/energy/lux/Engine/J_AVGC_data.java",
+              "backend/merged/src/main/java/energy/lux/Engine/J_AssetsMetaData.java",
+              "backend/merged/src/main/java/energy/lux/Engine/J_EAFuelVehicle.java"]
+HELD = ["backend/merged/src/main/java/energy/lux/Loader/J_PBLUtil.java",
+        "backend/merged/src/main/java/energy/lux/Loader/J_RemainingTotals.java",
+        "backend/merged/src/main/java/energy/lux/Loader/J_RemainingTotalsManager.java"]
 
 REASON = {
     "string": "string literal - a split changes the token stream (D2 not taken)",

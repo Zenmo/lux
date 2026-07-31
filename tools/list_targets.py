@@ -9,7 +9,7 @@ Classification rules are the ones argued in lux-vault/Plans/"Format provenance -
              use java.lang.reflect), the OL_* enums (frozen floor F1), port scaffolding, the
              AnyLogic API stubs, zeroPackage and tests. (Wave 1's three named carve-outs are NO
              LONGER out: wave 2 unit U4 retired all three - see RETIRED_CARVE_OUTS below.)
-  HELD       the three A3 files in energy/lux/loader/ - Track F's ground while the loader split is
+  HELD       the three A3 files in energy/lux/Loader/ - Track F's ground while the loader split is
              live (ownership map: A-xor-C-xor-F-xor-G3).
 
   python tools/list_targets.py                 # print the full-run list with counts
@@ -57,7 +57,7 @@ RETIRED_CARVE_OUTS = {
     "J_EAFuelVehicle": ("changed by PR #22 (upstream port), keep the _alp diff readable",
                         "PR #22 merged; U10's order_check --provenance restores diffability"),
 }
-HELD_DIRS = {"energy/lux/loader"}          # Track F while the loader split is live
+HELD_DIRS = {"energy/lux/Loader"}          # Track F while the loader split is live
 
 
 def twins(alp):

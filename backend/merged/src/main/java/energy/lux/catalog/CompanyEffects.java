@@ -1,17 +1,19 @@
 package energy.lux.catalog;
 
-import energy.lux.model.EnergyModel;
-import energy.lux.model.GridConnection;
-import energy.lux.model.J_BatteryManagementSelfConsumption;
-import energy.lux.model.J_EA;
-import energy.lux.model.J_EAProduction;
-import energy.lux.model.J_EAProfile;
-import energy.lux.model.J_EAStorage;
-import energy.lux.model.J_EAStorageElectric;
-import energy.lux.model.J_TimeParameters;
-import energy.lux.model.OL_EnergyAssetType;
-import energy.lux.model.OL_EnergyCarriers;
-import energy.lux.model.I_BatteryManagement;
+import energy.lux.Engine.OptionLists.OL_AssetFlowCategories;
+
+import energy.lux.Engine.EnergyModel;
+import energy.lux.Engine.GridConnection;
+import energy.lux.Engine.ManagementClasses.BatteryManagements.J_BatteryManagementSelfConsumption;
+import energy.lux.Engine.EnergyAssets.J_EA;
+import energy.lux.Engine.EnergyAssets.J_EAProduction;
+import energy.lux.Engine.EnergyAssets.J_EAProfile;
+import energy.lux.Engine.EnergyAssets.J_EAStorage;
+import energy.lux.Engine.EnergyAssets.J_EAStorageElectric;
+import energy.lux.Engine.DataClasses.J_TimeParameters;
+import energy.lux.Engine.OptionLists.OL_EnergyAssetType;
+import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
+import energy.lux.Engine.ManagementClasses.BatteryManagements.I_BatteryManagement;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -201,7 +203,7 @@ public final class CompanyEffects {
     public static double electricitySavingsPct(GridConnection gc) {
         double base = 0, saved = 0;
         for (J_EAProfile p : gc.c_profileAssets) {
-            if (p.getAssetFlowCategory() == energy.lux.model.OL_AssetFlowCategories.fixedConsumptionElectric_kW) {
+            if (p.getAssetFlowCategory() == energy.lux.Engine.OptionLists.OL_AssetFlowCategories.fixedConsumptionElectric_kW) {
                 double b = p.getBaseConsumption_kWh();
                 base += b;
                 saved += (1 - p.getProfileScaling_fr()) * b;

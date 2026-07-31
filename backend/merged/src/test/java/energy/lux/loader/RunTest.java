@@ -1,6 +1,6 @@
-package energy.lux.loader;
+package energy.lux.Loader;
 
-import energy.lux.model.EnergyModel;
+import energy.lux.Engine.EnergyModel;
 import energy.lux.testsupport.DemoData;
 import org.junit.jupiter.api.Test;
 

@@ -1,10 +1,12 @@
 package energy.lux.catalog;
 
-import energy.lux.loader.HeadlessLoader;
-import energy.lux.loader.ProjectConfig;
-import energy.lux.model.EnergyModel;
-import energy.lux.model.GCUtility;
-import energy.lux.model.GridConnection;
+import energy.lux.Engine.DataClasses.J_ConnectionMetaData;
+
+import energy.lux.Loader.HeadlessLoader;
+import energy.lux.Loader.ProjectConfig;
+import energy.lux.Engine.EnergyModel;
+import energy.lux.Engine.GCUtility;
+import energy.lux.Engine.GridConnection;
 import energy.lux.testsupport.DemoData;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;

@@ -1,12 +1,17 @@
-package energy.lux.loader;
+package energy.lux.Loader;
 
-import energy.lux.model.GridConnection;
-import energy.lux.model.GIS_Object;
-import energy.lux.model.J_AVGC_data;
-import energy.lux.model.OL_EnergyCarriers;
-import energy.lux.model.OL_GISObjectType;
-import energy.lux.model.OL_VehicleType;
-import energy.lux.model.OL_UserNBHAccessType;
+import energy.lux.Loader.DataRecords.Neighbourhood_data;
+import energy.lux.Loader.DataRecords.Project_data;
+
+import energy.lux.Loader.DataClasses.J_RemainingTotals;
+
+import energy.lux.Engine.GridConnection;
+import energy.lux.Engine.GIS_Object;
+import energy.lux.Engine.DataClasses.J_AVGC_data;
+import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
+import energy.lux.Engine.OptionLists.OL_GISObjectType;
+import energy.lux.Engine.OptionLists.OL_VehicleType;
+import energy.lux.Engine.OptionLists.OL_UserNBHAccessType;
 
 import java.util.ArrayList;
 import java.util.Arrays;

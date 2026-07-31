@@ -1,7 +1,7 @@
 package energy.lux.catalog;
 
-import energy.lux.model.EnergyModel;
-import energy.lux.model.GridConnection;
+import energy.lux.Engine.EnergyModel;
+import energy.lux.Engine.GridConnection;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

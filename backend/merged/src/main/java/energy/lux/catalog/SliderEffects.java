@@ -1,8 +1,21 @@
 package energy.lux.catalog;
 
+import energy.lux.Engine.DataClasses.J_AVGC_data;
+import energy.lux.Engine.DataClasses.J_TimeParameters;
+
+import energy.lux.Engine.ManagementClasses.BatteryManagements.I_BatteryManagement;
+import energy.lux.Engine.ManagementClasses.BatteryManagements.J_BatteryManagementSelfConsumption;
+import energy.lux.Engine.ManagementClasses.ChargingManagements.J_ChargePoint;
+import energy.lux.Engine.ManagementClasses.ChargingManagements.J_ChargingManagementSimple;
+import energy.lux.Engine.ManagementClasses.CurtailManagements.I_CurtailManagement;
+import energy.lux.Engine.ManagementClasses.CurtailManagements.J_CurtailManagementContractCapacity;
+
+import energy.lux.Engine.EnergyAssets.*;
+import energy.lux.Engine.OptionLists.*;
+
 import com.anylogic.engine.Pair;
-import energy.lux.loader.LoaderRandom;
-import energy.lux.model.*;
+import energy.lux.Loader.LoaderRandom;
+import energy.lux.Engine.*;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -32,8 +32,9 @@ spotless {
         princeOfSpace()
 
         target(
-            "src/**/model/*.java",
-            //"src/**/model/J_EAConversionHob.java",
+            // ** matches any nesting depth, so new subpackages under Engine are covered automatically.
+            "src/**/Engine/**/*.java",
+            //"src/**/Engine/J_EAConversionHob.java",
         )
     }
 }

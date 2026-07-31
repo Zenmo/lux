@@ -2,11 +2,11 @@ package energy.lux.app;
 
 import energy.lux.catalog.SliderCatalog;
 import energy.lux.catalog.SliderEffects;
-import energy.lux.loader.HeadlessLoader;
-import energy.lux.loader.ProjectConfig;
-import energy.lux.model.EnergyModel;
-import energy.lux.loader.InterfaceStartup;
-import energy.lux.loader.LoaderRandom;
+import energy.lux.Loader.HeadlessLoader;
+import energy.lux.Loader.ProjectConfig;
+import energy.lux.Engine.EnergyModel;
+import energy.lux.Loader.InterfaceStartup;
+import energy.lux.Loader.LoaderRandom;
 import energy.lux.util.RepoRoot;
 
 import java.util.List;

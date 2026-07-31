@@ -1,6 +1,6 @@
 package energy.lux.testsupport;
 
-import energy.lux.loader.SurveyProvider;
+import energy.lux.Loader.SurveyProvider;
 import energy.lux.util.RepoRoot;
 
 import java.nio.file.Files;

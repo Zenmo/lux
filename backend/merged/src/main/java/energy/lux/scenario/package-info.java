@@ -17,8 +17,8 @@
  * <p><b>The shared problem, and the three different answers to it.</b> In AnyLogic all of
  * this lives on a single shared {@code UI_company} agent, whose instance fields hold the state
  * of whichever connection the user last clicked. Headless there is no such agent, so every
- * function here becomes a static method over a passed {@link energy.lux.model.EnergyModel} and
- * {@link energy.lux.model.GridConnection}, and the agent's instance state has to be rehomed.
+ * function here becomes a static method over a passed {@link EnergyModel} and
+ * {@link GridConnection}, and the agent's instance state has to be rehomed.
  * Each class picked the smallest thing that worked, and the difference between them is
  * deliberate: {@code CompanyScenario} needs no state at all (its effects are stateless);
  * {@code VehicleScenario} builds a fresh per-call {@code Counters} object; and
@@ -41,3 +41,6 @@
  * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 package energy.lux.scenario;
+
+import energy.lux.Engine.EnergyModel;
+import energy.lux.Engine.GridConnection;

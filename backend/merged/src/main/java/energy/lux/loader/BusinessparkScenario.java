@@ -1,9 +1,11 @@
-package energy.lux.loader;
+package energy.lux.Loader;
 
-import energy.lux.model.EnergyModel;
-import energy.lux.model.GridConnection;
-import energy.lux.model.J_scenario_Current;
-import energy.lux.model.J_scenario_Future;
+import energy.lux.Engine.GCUtility;
+
+import energy.lux.Engine.EnergyModel;
+import energy.lux.Engine.GridConnection;
+import energy.lux.Loader.DataClasses.J_scenario_Current;
+import energy.lux.Loader.DataClasses.J_scenario_Future;
 import energy.lux.scenario.CompanyScenario;
 import energy.lux.scenario.VehicleScenario;
 

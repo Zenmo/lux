@@ -1,8 +1,10 @@
 package energy.lux.catalog;
 
-import energy.lux.model.EnergyModel;
-import energy.lux.model.GridConnection;
-import energy.lux.model.J_CapacitySharingContract;
+import energy.lux.Engine.DataClasses.J_ConnectionMetaData;
+
+import energy.lux.Engine.EnergyModel;
+import energy.lux.Engine.GridConnection;
+import energy.lux.Engine.J_CapacitySharingContract;
 
 import java.util.List;
 

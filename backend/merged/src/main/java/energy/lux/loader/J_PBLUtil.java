@@ -1,9 +1,9 @@
-package energy.lux.loader;
+package energy.lux.Loader;
 
-import energy.lux.model.OL_GridConnectionEnergyLabel;
-import energy.lux.model.OL_GridConnectionInsulationLabel;
-import energy.lux.model.OL_GridConnectionHeatingType;
-import energy.lux.model.OL_HouseholdCookingMethod;
+import energy.lux.Engine.OptionLists.OL_GridConnectionEnergyLabel;
+import energy.lux.Engine.OptionLists.OL_GridConnectionInsulationLabel;
+import energy.lux.Engine.OptionLists.OL_GridConnectionHeatingType;
+import energy.lux.Engine.OptionLists.OL_HouseholdCookingMethod;
 
 /**
  * Minimal faithful port of the loader-repo {@code _alp/Classes/Class.J_PBLUtil.java} — <b>only</b> the string

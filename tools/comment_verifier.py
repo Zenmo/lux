@@ -33,7 +33,7 @@ Measured on this repo, 2026-07-25:
     python tools/comment_verifier.py provenance --batch \
         --known-different Class.J_AVGC_data.java \
         C:/dev/lux-refactor/zero_engine-main/zero_engine-main/_alp/Classes \
-        backend/merged/src/main/java/energy/lux/model
+        backend/merged/src/main/java/energy/lux/Engine
 
     pairs compared      : 138   (of 151 Class.*.java, 13 without a lux2 twin)
     identical           : 119
@@ -348,7 +348,7 @@ def _self_test():
     string_trap = base.replace('"http://example.com/a//b"', '"http://example.com/a/b"')
     # provenance side: no package, no imports, unqualified type
     lux2_side = (base
-                 .replace("package zero_engine;\n\n", "package energy.lux.model;\n\n")
+                 .replace("package zero_engine;\n\n", "package energy.lux.Engine;\n\n")
                  .replace("import java.util.List;\n\n", "import java.util.List;\nimport java.util.Map;\n\n"))
     qualified = base.replace("public double scale(", "public double scale2(").replace(
         "double s = 0;", "zero_engine.Helper h = null; double s = 0;")

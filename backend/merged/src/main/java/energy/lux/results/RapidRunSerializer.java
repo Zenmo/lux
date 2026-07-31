@@ -1,7 +1,21 @@
 package energy.lux.results;
 
+import energy.lux.Loader.DataClasses.GridOperatorTariffs.J_GridOperatorTariffsEnexis_2025;
+
+import energy.lux.Engine.DataClasses.I_GridOperatorTariffs;
+import energy.lux.Engine.DataClasses.J_AssetsMetaData;
+import energy.lux.Engine.DataClasses.J_ConnectionMetaData;
+import energy.lux.Engine.DataClasses.J_RapidRunData;
+import energy.lux.Engine.DataClasses.J_TimeParameters;
+import energy.lux.Engine.DataStructures.J_AccumulatorMap;
+import energy.lux.Engine.DataStructures.ZeroAccumulator;
+import energy.lux.Engine.DataStructures.ZeroTimeSeries;
+
+import energy.lux.Engine.EnergyAssets.*;
+import energy.lux.Engine.OptionLists.*;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
-import energy.lux.model.*;
+import energy.lux.Engine.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -371,7 +385,7 @@ public final class RapidRunSerializer {
      * (e.g. {@code UI_Tabs.f_getActiveSliderGridConnections_houses} is an {@code instanceof GCHouse} filter).
      * Hence the class simple name — {@code GCHouse}, {@code GCUtility}, {@code GCEnergyProduction},
      * {@code GCGridBattery}, {@code GCPublicCharger}, {@code GCNeighborhood}, {@code GCDistrictHeating},
-     * {@code GCEnergyConversion}, {@code GCIndustry} — rather than an invented enum that would have to be kept
+     * {@code GCEnergyConversion} — rather than an invented enum that would have to be kept
      * in sync with the class hierarchy by hand.
      *
      * <p>Emitted next to it: {@code isSliderGC}. The loader prepends six synthetic 0-capacity slider connections

@@ -1,4 +1,4 @@
-package energy.lux.loader;
+package energy.lux.Loader;
 
 /**
  * PHASE 2 Stage B: the injectable loader RNG (FABLE §6). The AnyLogic loader draws random numbers via the

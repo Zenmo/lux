@@ -1,6 +1,6 @@
 package energy.lux.catalog;
 
-import energy.lux.model.EnergyModel;
+import energy.lux.Engine.EnergyModel;
 
 import java.util.LinkedHashMap;
 import java.util.List;
