@@ -410,6 +410,11 @@
        keeps the same five-character width as every other reading. */
     if (state.period === 'day') return i >= n - 1 ? '24:00' : hhmm(f * 24);
     if (state.period === 'year') return dateOf(dayOfYear('year', f));
+    /* Same end-of-span problem as the day above: the last sample of a week is
+       midnight at the far end of Sunday, and hhmm() would print "Sunday 00:00" —
+       a real moment, but the wrong one, and the week's two ends would claim to be
+       the same instant. */
+    if (i >= n - 1) return WEEKDAYS[6] + ' 24:00';
     const hw = f * 7 * 24;
     const di = Math.min(6, Math.floor(hw / 24));
     return WEEKDAYS[di] + ' ' + hhmm(hw - di * 24);

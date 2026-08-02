@@ -60,14 +60,11 @@
      bottom so the copy is the curve and the axis, without the tick band. */
   const PL = 6, PW = 388, VY = 4, VH = 132, VBOX = '0 4 400 132';
 
-  /* Same formatting as the shared panel, for the same reason as PERIOD_FACTOR. */
-  function nl(v, dec) {
-    const neg = v < 0;
-    const s = Math.abs(v).toFixed(dec);
-    const parts = s.split('.');
-    const whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    return (neg ? '−' : '') + whole + (parts[1] ? ',' + parts[1] : '');
-  }
+  /* The shared formatter, not a copy of it. A private copy is how M's six preview
+     tiles kept printing 12.481 in the Dutch form after the page switched to
+     English grouping — the only numbers left on the page that disagreed with the
+     panel directly underneath them. */
+  const nl = LAB.num;
   function kpiValue(k, period) {
     const v = k.scale ? k.base * PERIOD_FACTOR[period] : k.base;
     const dec = k.scale && v < 100 ? 1 : k.dec;
