@@ -12,7 +12,13 @@
      DEFAULT    the starting selection
      icon(name, size)   -> inline <svg> string, 24x24 viewBox, currentColor
      chartSvg(state)    -> a deterministic fake chart that VISIBLY follows state
-     resultHtml(state)  -> the shared result surface (class prefix res__)
+     resultHtml(state)  -> the shared result surface (class prefix res__), a string
+     paintResult(el, s) -> the same markup, PLUS the axis mouse-over wired up.
+                           This is what a caller should use; resultHtml stays for
+                           anything that only wants the string. Safe to call over
+                           and over on the same element.
+     metrics(state)     -> the one arithmetic the legend AND the mouse-over read
+     reading(state,i,n) -> what the x position at index i actually is, in words
      label(state)       -> one plain-English sentence about what is on screen
      reconcile(prev, patch) -> a valid next state (keeps mode and chart agreeing)
 
@@ -300,15 +306,27 @@
     day: ['02', '06', '10', '14', '18', '22'],
   };
 
-  function chartSvg(state) {
+  /* One geometry, used by the drawing AND by the mouse-over — so a dot can never
+     land somewhere the line is not. Everything the hover needs (which index sits
+     under which pixel, where a value's dot goes) is derived from here. */
+  function chartGeom(state) {
     const W = 400, H = 150, P = { l: 6, r: 6, t: 8, b: 16 };
     const ser = seriesFor(state);
     let max = 0;
     ser.forEach(function (s) { s.values.forEach(function (v) { if (v > max) max = v; }); });
     if (max <= 0) max = 1;
     const n = ser[0].values.length;
-    const x = function (i) { return P.l + (i / (n - 1)) * (W - P.l - P.r); };
-    const y = function (v) { return H - P.b - (v / max) * 0.94 * (H - P.t - P.b); };
+    return {
+      W: W, H: H, P: P, ser: ser, max: max, n: n,
+      x: function (i) { return P.l + (i / (n - 1)) * (W - P.l - P.r); },
+      y: function (v) { return H - P.b - (v / max) * 0.94 * (H - P.t - P.b); },
+    };
+  }
+
+  function chartSvg(state) {
+    const g = chartGeom(state);
+    const W = g.W, H = g.H, P = g.P, ser = g.ser, max = g.max, n = g.n;
+    const x = g.x, y = g.y;
     const path = function (a) {
       return a.map(function (v, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); }).join(' ');
     };
@@ -325,10 +343,69 @@
     }).join('');
     const areas = ser.map(function (s) { return '<path class="res__area res__area--' + s.slot + '" d="' + area(s.values) + '"/>'; }).join('');
     const lines = ser.map(function (s) { return '<path class="res__line res__line--' + s.slot + '" d="' + path(s.values) + '"/>'; }).join('');
-    return '<svg class="res__svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label(state)) + '">' +
+    /* The mouse-over furniture. It ships hidden and inert, so a chart drawn by
+       resultHtml() alone still looks and behaves exactly as it did; paintResult()
+       is what brings it to life. The hit rect is last, so it is on top of every
+       line — one target for the whole plot, the way `trigger: 'axis'` behaves. */
+    const dots = ser.map(function (s) {
+      return '<circle class="res__cursor-dot res__cursor-dot--' + s.slot + '" data-slot="' + s.slot + '" r="3.2" cx="0" cy="0"/>';
+    }).join('');
+    const cursor = '<g class="res__cursor" data-on="no" aria-hidden="true">' +
+      '<line class="res__cursor-line" x1="0" x2="0" y1="' + P.t + '" y2="' + y(0).toFixed(1) + '"/>' + dots + '</g>';
+    const hit = '<rect class="res__hit" x="' + P.l + '" y="' + P.t + '" width="' + (W - P.l - P.r) +
+      '" height="' + (H - P.t - P.b) + '"/>';
+    return '<svg class="res__svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" tabindex="0"' +
+      ' data-n="' + n + '" data-pl="' + P.l + '" data-pr="' + P.r + '" data-w="' + W + '"' +
+      ' aria-label="' + esc(label(state)) + ' Left and right arrow keys read the values out.">' +
       '<g>' + grid + '</g>' +
       '<line class="res__axis" x1="' + P.l + '" x2="' + (W - P.r) + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '"/>' +
-      areas + lines + '<g>' + ticks + '</g></svg>';
+      areas + lines + '<g>' + ticks + '</g>' + cursor + hit + '</svg>';
+  }
+
+  /* --------------------------------------------------- reading the x position */
+  /* The axis ticks say "M" or "Th" or "14". The mouse-over has to say what that
+     actually is at THIS point, and for the duration curve it must not pretend to
+     be a moment at all — there the x is a rank, exactly as in the app's own
+     `chart.ldc.tooltipDuration` (frontend/src/lib/charts.ts:465-470). */
+
+  const HOURS = { year: 8760, summer: 168, winter: 168, day: 24 };
+  const SPAN_WORD = { year: 'the year', summer: 'the week', winter: 'the week', day: 'the day' };
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'];
+  const MONTH_LEN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+  function pad2(v) { return (v < 10 ? '0' : '') + v; }
+  function hhmm(h) {
+    let m = Math.round(h * 60);
+    m = ((m % 1440) + 1440) % 1440;
+    return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
+  }
+  function dateOf(doy) {                 // day-of-year 0..364 -> "12 May"
+    let d = Math.max(0, Math.min(364, Math.floor(doy)));
+    let m = 0;
+    while (d >= MONTH_LEN[m]) { d -= MONTH_LEN[m]; m++; }
+    return (d + 1) + ' ' + MONTHS[m];
+  }
+  function hoursWord(h) {                // mirrors the app's uur(): "6.3k h" / "512 h"
+    if (h >= 1000) return (h / 1000).toFixed(1) + 'k h';
+    /* The app never has to say less than an hour; over a single day this lab's
+       points are a quarter of one, and "0 h at or above" would be a lie. */
+    if (h < 10) return ((Math.round(h * 4) / 4).toFixed(2).replace(/\.?0+$/, '') || '0') + ' h';
+    return Math.round(h) + ' h';
+  }
+
+  function reading(state, i, n) {
+    if (state.chart === 'duration') {
+      const hrs = ((i + 1) / n) * (HOURS[state.period] || 8760);
+      return hoursWord(hrs) + ' of ' + SPAN_WORD[state.period] + ' at or above this';
+    }
+    const f = n > 1 ? i / (n - 1) : 0;
+    if (state.period === 'day') return hhmm(f * 24);
+    if (state.period === 'year') return dateOf(dayOfYear('year', f));
+    const hw = f * 7 * 24;
+    const di = Math.min(6, Math.floor(hw / 24));
+    return WEEKDAYS[di] + ' ' + hhmm(hw - di * 24);
   }
 
   /* ------------------------------------------------------- the result surface */
@@ -356,6 +433,57 @@
     return byId(p.options, optId);
   }
 
+  /* ---------------------------------------------------------- ONE arithmetic */
+  /* The legend and the mouse-over read the same numbers out of here, so the two
+     cannot disagree. Per series:
+       mean   the average of the drawn values, NOT a sum — the number of points
+              changes with the period, and a sum would jump for that reason
+              alone. 87 000 puts a year of electricity demand at roughly the
+              47 787 MWh the key figures already claim.
+       mwh    mean * 87000 * f          — what the legend prints
+       share  mean / total              — what the legend prints as %
+     The mouse-over prints a POWER at one moment, in kW, on exactly the same
+     base:  kW(i) = values[i] * kwPerUnit,  kwPerUnit = 87000 * f * 1000 / hours.
+     So the box's own average, times the period's hours, is the legend's MWh to
+     the last digit: mean(kW) * hours / 1000 === mean * 87000 * f. */
+  function metrics(state) {
+    const f = PERIOD_FACTOR[state.period];
+    const hours = HOURS[state.period] || 8760;
+    const ser = seriesFor(state);
+    let total = 0;
+    ser.forEach(function (s) {
+      s.mean = s.values.reduce(function (a, b) { return a + b; }, 0) / s.values.length;
+      total += s.mean;
+    });
+    return {
+      rows: ser.map(function (s) {
+        s.mwh = s.mean * 87000 * f;
+        s.share = total ? (s.mean / total) * 100 : 0;
+        return s;
+      }),
+      total: total,
+      hours: hours,
+      kwPerUnit: (87000 * f * 1000) / hours,
+    };
+  }
+
+  /* The floating box, shipped empty. Names and colour marks are fixed for a given
+     state, so the hover only ever writes text into two kinds of node — and it
+     lives INSIDE .res__chart (position: relative), absolutely placed, so it can
+     never push the layout or reach past the 440 px column. */
+  function cursorBoxHtml(state) {
+    const rows = metrics(state).rows.map(function (s) {
+      return '<span class="res__box-row">' +
+        '<span class="res__legend-mark res__legend-mark--' + s.shape + ' res__legend-mark--s' + s.slot + '" aria-hidden="true"></span>' +
+        '<span class="res__box-name">' + esc(s.name) + '</span>' +
+        '<span class="res__box-val" data-slot="' + s.slot + '">—</span></span>';
+    }).join('');
+    return '<div class="res__box" hidden aria-hidden="true">' +
+      '<span class="res__box-when">—</span>' +
+      '<span class="res__box-rows">' + rows + '</span></div>' +
+      '<p class="res__box-live" aria-live="polite"></p>';
+  }
+
   function resultHtml(state) {
     const chart = byId(CHARTS, state.chart);
     const mode = byId(MODES, state.mode);
@@ -368,22 +496,14 @@
         '<span class="res__kpi-value">' + nl(v, dec) + '<span class="res__kpi-unit">' + esc(k.unit) + '</span></span>' +
         '<span class="res__kpi-delta">' + esc(k.delta) + ' vs start</span></div>';
     }).join('');
-    const ser = seriesFor(state);
-    let total = 0;
-    ser.forEach(function (s) {
-      s.mean = s.values.reduce(function (a, b) { return a + b; }, 0) / s.values.length;
-      total += s.mean;
-    });
-    const legend = ser.map(function (s) {
-      /* A mean, not a sum: the number of points changes with the period, and a
-         sum would jump for that reason alone. 87 000 puts a year of electricity
-         demand at roughly the 47 787 MWh the key figures already claim. */
-      const mwh = s.mean * 87000 * f;
+    const m = metrics(state);
+    const legend = m.rows.map(function (s) {
+      const mwh = s.mwh;
       return '<div class="res__legend-row">' +
         '<span class="res__legend-mark res__legend-mark--' + s.shape + ' res__legend-mark--s' + s.slot + '" aria-hidden="true"></span>' +
         '<span class="res__legend-name">' + esc(s.name) + '</span>' +
         '<span class="res__legend-val">' + nl(mwh, 0) + ' MWh</span>' +
-        '<span class="res__legend-share">' + nl((s.mean / total) * 100, 0) + ' %</span></div>';
+        '<span class="res__legend-share">' + nl(s.share, 0) + ' %</span></div>';
     }).join('');
     return '<section class="res__panel" aria-label="Result">' +
       '<header class="res__head">' +
@@ -393,9 +513,204 @@
       '<span class="res__sub">' + esc(mode.label) + ' · ' + esc(chart.blurb) + '</span>' +
       '</span></header>' +
       '<div class="res__kpis">' + kpis + '</div>' +
-      '<div class="res__chart">' + chartSvg(state) + '</div>' +
+      '<div class="res__chart">' + chartSvg(state) + cursorBoxHtml(state) + '</div>' +
       '<div class="res__legend">' + legend + '</div>' +
       '</section>';
+  }
+
+  /* ------------------------------------------------------- the axis mouse-over */
+  /* What the app's charts do (frontend/src/lib/charts.ts:189-197, `trigger:
+     'axis'`): the pointer anywhere over the plot picks the nearest x and shows
+     EVERY series at that x at once, under one vertical guide line. Not a
+     per-point tooltip — the whole moment, read across.
+     Here it is hand-wired, because this page loads no chart library at all.
+
+     paintResult(el, state) is the only way in. It is safe to call over and over
+     on the same element: the previous wiring is torn down first, and every node
+     and every listener lives inside `el`, so nothing accumulates and nothing is
+     ever parked on <body>. */
+
+  const wiredOn = new WeakMap();
+  const registry = [];                // still-attached wirings, for the leak check
+  const LISTENERS_PER_WIRE = 8;
+
+  /* Drop the wirings whose element has been thrown away wholesale — the lab
+     rebuilds the whole stage on a theme switch, and those nodes are gone with
+     their listeners. Keeps the count honest instead of ever-climbing. */
+  function sweepRegistry() {
+    for (let i = registry.length - 1; i >= 0; i--) {
+      if (!registry[i].el.isConnected) registry.splice(i, 1);
+    }
+  }
+
+  function reducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function wireCursor(root, state) {
+    const holder = root.querySelector('.res__chart');
+    const svg = root.querySelector('.res__svg');
+    const box = root.querySelector('.res__box');
+    const live = root.querySelector('.res__box-live');
+    if (!holder || !svg || !box) return null;
+    const cursor = svg.querySelector('.res__cursor');
+    const hit = svg.querySelector('.res__hit');
+    const lineEl = svg.querySelector('.res__cursor-line');
+    if (!cursor || !hit || !lineEl) return null;
+
+    const g = chartGeom(state);
+    const m = metrics(state);
+    const dots = {};
+    [].forEach.call(svg.querySelectorAll('.res__cursor-dot'), function (d) { dots[d.dataset.slot] = d; });
+    const vals = {};
+    [].forEach.call(box.querySelectorAll('.res__box-val'), function (v) { vals[v.dataset.slot] = v; });
+    const whenEl = box.querySelector('.res__box-when');
+    const smooth = !reducedMotion();
+    let shown = false;
+    let at = -1;
+
+    function textFor(i) {
+      const parts = [reading(state, i, g.n)];
+      m.rows.forEach(function (s) { parts.push(s.name + ' ' + nl(s.values[i] * m.kwPerUnit, 0) + ' kW'); });
+      return parts.join(', ');
+    }
+
+    function place(px, py) {
+      /* px/py are CSS pixels inside .res__chart. The box is clamped to the
+         chart's own width, so it can never widen the column or open a
+         sideways scrollbar; it flips to the left of the guide line when it
+         would run past the right edge. */
+      const hb = holder.getBoundingClientRect();
+      const bw = box.offsetWidth, bh = box.offsetHeight;
+      let left = px + 12;
+      if (left + bw > hb.width) left = px - 12 - bw;
+      if (left < 0) left = Math.max(0, Math.min(px + 12, hb.width - bw));
+      let top = (py === null ? 6 : py - bh - 12);
+      if (top < 0) top = py === null ? 0 : py + 14;
+      if (top + bh > hb.height) top = Math.max(0, hb.height - bh);
+      box.style.transform = 'translate(' + Math.round(left) + 'px,' + Math.round(top) + 'px)';
+    }
+
+    function show(i, py, announce) {
+      i = i < 0 ? 0 : i >= g.n ? g.n - 1 : i;
+      const ux = g.x(i);
+      if (i !== at) {
+        at = i;
+        lineEl.setAttribute('x1', ux.toFixed(1));
+        lineEl.setAttribute('x2', ux.toFixed(1));
+        m.rows.forEach(function (s) {
+          const d = dots[s.slot];
+          if (!d) return;
+          d.setAttribute('cx', ux.toFixed(1));
+          d.setAttribute('cy', g.y(s.values[i]).toFixed(1));
+        });
+        whenEl.textContent = reading(state, i, g.n);
+        m.rows.forEach(function (s) {
+          const v = vals[s.slot];
+          if (v) v.textContent = nl(s.values[i] * m.kwPerUnit, 0) + ' kW';
+        });
+      }
+      if (!shown) {
+        shown = true;
+        cursor.setAttribute('data-on', 'yes');
+        box.hidden = false;
+        box.dataset.motion = smooth ? 'slide' : 'none';
+      }
+      /* px: the guide line's position in CSS pixels inside the holder. The SVG
+         scales to the column, so go through its own box, never through 400. */
+      const sb = svg.getBoundingClientRect();
+      const hb = holder.getBoundingClientRect();
+      const px = (sb.left - hb.left) + (ux / g.W) * sb.width;
+      place(px, py);
+      if (announce && live) live.textContent = textFor(i);
+    }
+
+    function hide() {
+      if (!shown) return;
+      shown = false;
+      at = -1;
+      cursor.setAttribute('data-on', 'no');
+      box.hidden = true;
+      if (live) live.textContent = '';
+    }
+
+    function indexAt(clientX) {
+      const sb = svg.getBoundingClientRect();
+      if (!sb.width) return 0;
+      const ux = ((clientX - sb.left) / sb.width) * g.W;
+      const span = g.W - g.P.l - g.P.r;
+      return Math.round(((ux - g.P.l) / span) * (g.n - 1));
+    }
+
+    const onMove = function (e) {
+      const hb = holder.getBoundingClientRect();
+      show(indexAt(e.clientX), e.clientY - hb.top, false);
+    };
+    const onOut = function () { hide(); };
+    const onEnd = function (e) { if (e.pointerType !== 'mouse') hide(); };
+    const onKey = function (e) {
+      if (e.key === 'Escape') { hide(); return; }
+      let next = null;
+      if (e.key === 'ArrowRight') next = (at < 0 ? -1 : at) + 1;
+      else if (e.key === 'ArrowLeft') next = (at < 0 ? g.n : at) - 1;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = g.n - 1;
+      if (next === null) return;
+      e.preventDefault();
+      show(next, null, true);
+    };
+    const onBlur = function () { hide(); };
+
+    hit.addEventListener('pointermove', onMove);
+    hit.addEventListener('pointerdown', onMove);
+    hit.addEventListener('pointerleave', onOut);
+    hit.addEventListener('pointercancel', onEnd);
+    hit.addEventListener('pointerup', onEnd);
+    svg.addEventListener('keydown', onKey);
+    svg.addEventListener('blur', onBlur);
+    hit.addEventListener('mouseleave', onOut);
+
+    return {
+      destroy: function () {
+        hide();
+        hit.removeEventListener('pointermove', onMove);
+        hit.removeEventListener('pointerdown', onMove);
+        hit.removeEventListener('pointerleave', onOut);
+        hit.removeEventListener('pointercancel', onEnd);
+        hit.removeEventListener('pointerup', onEnd);
+        svg.removeEventListener('keydown', onKey);
+        svg.removeEventListener('blur', onBlur);
+        hit.removeEventListener('mouseleave', onOut);
+      },
+      show: show,
+      hide: hide,
+      indexAt: indexAt,
+    };
+  }
+
+  function paintResult(el, state) {
+    if (!el) return null;
+    const prev = wiredOn.get(el);
+    if (prev) { try { prev.destroy(); } catch (e) { /* never take the page down */ } wiredOn.delete(el); }
+    for (let i = registry.length - 1; i >= 0; i--) if (registry[i].el === el) registry.splice(i, 1);
+    sweepRegistry();
+    el.innerHTML = resultHtml(state);
+    const inst = wireCursor(el, state);
+    if (inst) { wiredOn.set(el, inst); registry.push({ el: el, inst: inst }); }
+    return inst;
+  }
+
+  /* What the leak check reads: one wiring per painted result, never more, and
+     nothing of the mouse-over parked on <body>. */
+  function cursorStats() {
+    sweepRegistry();
+    return {
+      wirings: registry.length,
+      listeners: registry.length * LISTENERS_PER_WIRE,
+      boxes: document.querySelectorAll('.res__box').length,
+      boxesOnBody: document.body ? document.body.querySelectorAll(':scope > .res__box, :scope > .res__box-live').length : 0,
+      bodyChildren: document.body ? document.body.children.length : 0,
+    };
   }
 
   /* ------------------------------------------------------------- the sentence */
@@ -447,7 +762,12 @@
     ICON_NAMES: Object.keys(ICONS),
     icon: icon,
     chartSvg: chartSvg,
+    chartGeom: chartGeom,
     resultHtml: resultHtml,
+    paintResult: paintResult,
+    cursorStats: cursorStats,
+    reading: reading,
+    metrics: metrics,
     label: label,
     reconcile: reconcile,
     chartsOf: function (modeId) { return CHARTS.filter(function (c) { return c.mode === modeId; }); },

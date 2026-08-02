@@ -160,8 +160,13 @@ eleven side by side) view, and that view is how the owner compares.
 | `LAB.esc(s)` | HTML-escape, for when you build markup as a string |
 | `LAB.tip` | `attach(el, text)`, `detach(el)`, `hide()`, `setDelay(ms)`, `getDelay()` |
 
-`LAB.resultHtml(state)` and `LAB.chartSvg(state)` exist, but **the lab already
-draws the result under your chooser** — do not draw it a second time.
+`LAB.paintResult(el, state)`, `LAB.resultHtml(state)` and `LAB.chartSvg(state)`
+exist, but **the lab already draws the result under your chooser** — do not draw
+it a second time. The lab calls `paintResult`, which writes the markup *and*
+wires the chart's axis mouse-over (guide line, a dot per series, a floating box
+with the reading and every value at that x — the same behaviour as the app's
+`trigger: 'axis'`). `resultHtml` still returns the plain string, without the
+hover.
 
 The icon names, if you need one directly:
 `bolt euro leaf` · `profiles totals grid flows storage balance devices

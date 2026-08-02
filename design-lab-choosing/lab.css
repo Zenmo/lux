@@ -32,7 +32,7 @@
      .chooser > [data-mech="x"]    the mechanism's own root; ALL of its CSS is
                                    prefixed with that attribute selector
 
-   the shared result surface (written by LAB.resultHtml, never by a mechanism)
+   the shared result surface (written by LAB.paintResult, never by a mechanism)
      .res__panel  .res__head  .res__mark  .res__heads  .res__title  .res__sub
      .res__kpis  .res__kpi  .res__kpi-label  .res__kpi-value  .res__kpi-unit
      .res__kpi-delta
@@ -40,6 +40,10 @@
      .res__line(--1/--2/--3)  .res__tick
      .res__legend  .res__legend-row  .res__legend-mark(--square/--circle/--s1..s3)
      .res__legend-name  .res__legend-val  .res__legend-share
+   the axis mouse-over on that chart (same behaviour as the app's trigger:'axis')
+     .res__hit  .res__cursor  .res__cursor-line  .res__cursor-dot(--1/--2/--3)
+     .res__box  .res__box-when  .res__box-rows  .res__box-row  .res__box-name
+     .res__box-val  .res__box-live
    ============================================================================ */
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -355,6 +359,55 @@ body {
 .res__area--2 { fill: color-mix(in srgb, var(--lux-series-solar) 18%, transparent); }
 .res__area--3 { fill: color-mix(in srgb, var(--lux-type-heat) 14%, transparent); }
 .res__tick { font-size: 8px; fill: var(--lux-text-faint); font-family: var(--lux-font-body); }
+
+/* ---- the axis mouse-over ---- */
+/* Same behaviour as the app's charts (trigger: 'axis'): one guide line, one dot
+   per series, one box listing the whole moment. Everything here is either inside
+   the <svg> or absolutely placed inside .res__chart, so none of it takes space
+   and none of it can reach past the 440 px column. */
+
+.res__hit { fill: transparent; cursor: crosshair; }
+.res__svg:focus { outline: none; }
+.res__svg:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
+.res__cursor[data-on="no"] { display: none; }
+.res__cursor-line { stroke: var(--lux-border-strong); stroke-width: 1; }
+.res__cursor-dot { stroke: var(--lux-surface); stroke-width: 1.2; }
+.res__cursor-dot--1 { fill: var(--lux-series-electricity); }
+.res__cursor-dot--2 { fill: var(--lux-series-solar); }
+.res__cursor-dot--3 { fill: var(--lux-type-heat); }
+
+.res__box {
+  position: absolute; top: 0; left: 0; z-index: 3;
+  pointer-events: none;                    /* never steals the hover from the plot */
+  max-width: 100%;
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 5px 8px;
+  background: var(--lux-overlay);
+  color: var(--lux-text);
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-md);
+  box-shadow: var(--lux-shadow-2);
+  font-size: var(--lux-text-xs);
+  /* A long series name may WRAP rather than push the box wider than the column:
+     the safe failure here is a taller box, never a sideways scrollbar. */
+  white-space: normal;
+}
+.res__box[hidden] { display: none; }
+.res__box[data-motion="slide"] { transition: transform 70ms ease-out; }
+.res__box-when { font-weight: 700; color: var(--lux-text); white-space: nowrap; }
+.res__box-rows { display: grid; gap: 2px; }
+.res__box-row { display: grid; grid-template-columns: 9px 1fr auto; align-items: center; gap: 7px; }
+.res__box-name { color: var(--lux-text-muted); }
+.res__box-val { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+/* The keyboard readout, for a screen reader only — it must not be seen, and it
+   must not occupy a single pixel. */
+.res__box-live {
+  position: absolute; width: 1px; height: 1px; margin: 0; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .res__box[data-motion="slide"] { transition: none; }
+}
 
 .res__legend { display: flex; flex-direction: column; gap: 3px; }
 .res__legend-row { display: grid; grid-template-columns: 12px 1fr auto auto; align-items: baseline; gap: 8px; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }

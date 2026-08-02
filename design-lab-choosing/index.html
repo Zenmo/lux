@@ -233,7 +233,10 @@
     const sentence = stage.querySelector('[data-sentence="' + id + '"]');
     const result = stage.querySelector('[data-result="' + id + '"]');
     if (sentence) sentence.innerHTML = '<b>Showing:</b> ' + LAB.esc(LAB.label(states[id]));
-    if (result) result.innerHTML = LAB.resultHtml(states[id]);
+    /* paintResult, not innerHTML: it writes the same markup AND wires the axis
+       mouse-over. Calling it again on the same element tears the previous wiring
+       down first, so repainting on every state change leaks nothing. */
+    if (result) LAB.paintResult(result, states[id]);
   }
 
   function makeCtx(id) {
