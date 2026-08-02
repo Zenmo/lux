@@ -171,6 +171,29 @@
         '</svg>' +
         '<div class="l__items">' + itemsHtml + '</div>' +
         '<div class="l__read" aria-hidden="true"><span class="l__read-ic"></span><span class="l__read-tx"></span></div>' +
+        '</div>' +
+        /* The reader who has not been told cannot work this out: the white middle
+           looks like a third selectable circle and is not, and a ring that closes
+           on every pick makes a three-part combination look impossible. Both are
+           deliberate; neither is guessable. So the mechanism carries its own
+           instructions instead of relying on the card's one-line Drive strip. */
+        '<button type="button" class="l__help" aria-expanded="false" aria-controls="l-howto">?</button>' +
+        '<div class="l__howto" id="l-howto" role="dialog" aria-label="How this ring works" hidden>' +
+        '<h4 class="l__howto-h">Three circles, two of them controls</h4>' +
+        '<ul class="l__howto-l">' +
+        '<li><b>The white middle</b> is the readout, not a control. It names whatever you are pointing at. Let go in here and nothing is chosen — it is the way out of a gesture you did not mean.</li>' +
+        '<li><b>The near ring</b> (10 wedges) is the settings: period, energy carrier and resolution, flattened into one ring.</li>' +
+        '<li><b>The far ring</b> (9 wedges) is the charts. It has no outer edge — keep going past the rim and the direction still counts.</li>' +
+        '</ul>' +
+        '<h4 class="l__howto-h">One opening picks one thing</h4>' +
+        '<p class="l__howto-p">The ring closes the moment you pick. So a combination nothing has chosen yet — say <b>Storage</b>, <b>winter week</b>, <b>heat</b> — is three separate openings, not one journey through the rings. Watch the sentence under the ring: it is always the full state.</p>' +
+        '<h4 class="l__howto-h">Three ways to open it</h4>' +
+        '<ul class="l__howto-l">' +
+        '<li><b>Hold and fling.</b> Press the hub, move out in the direction you want, let go. Near the middle picks a setting, far out picks a chart.</li>' +
+        '<li><b>Click and click.</b> One short click leaves the ring standing; then click any wedge. The ring stays put until you pick or press Escape.</li>' +
+        '<li><b>Keyboard.</b> Tab to the hub, Enter to open, left and right walk the ring you are in, up and down jump to the other ring, Enter picks.</li>' +
+        '</ul>' +
+        '<p class="l__howto-p l__howto-p--quiet">Hovering a wedge only shows you what it is. Nothing changes until you release on it, click it, or press Enter.</p>' +
         '</div></div>';
 
       const stage = root.querySelector('.l__stage');
@@ -179,6 +202,8 @@
       const ring = root.querySelector('.l__ring');
       const readIc = root.querySelector('.l__read-ic');
       const readTx = root.querySelector('.l__read-tx');
+      const help = root.querySelector('.l__help');
+      const howto = root.querySelector('.l__howto');
       const paths = {
         c: [].slice.call(root.querySelectorAll('.l__w[data-ring="c"]')),
         p: [].slice.call(root.querySelectorAll('.l__w[data-ring="p"]')),
@@ -190,6 +215,7 @@
 
       CHARTS.forEach(function (c, i) { LAB.tip.attach(items.c[i], c.label); });
       OPTS.forEach(function (o, i) { LAB.tip.attach(items.p[i], o.opt.label + ' — ' + o.param.label); });
+      LAB.tip.attach(help, 'How this ring works');
 
       /* -------------------------------------------------------------- state -- */
 
@@ -199,7 +225,17 @@
       let strayed = false;      /* the drag has left the dead zone at least once */
       let pid = null;           /* the captured pointer */
       let live = null;          /* {ring,i} under the pointer or the key cursor */
-      let swallowClick = false; /* a latch-open must not be undone by its own click */
+      /* The moment the ring was left standing by a click. A press produces
+         pointerup AND a click; if that click could reach the ring it would pick a
+         wedge the reader never aimed at. It cannot — .l__hub and .l__ring are
+         siblings, so a click on the hub has no path to the ring's handler — but
+         the guard stays as a defence against that DOM ever changing.
+         It is a TIME window, not a flag: the flag version (a boolean cleared by
+         the first ring click) was armed on every latch and then eaten the reader's
+         first real click, so after opening the ring by clicking, the next click on
+         any wedge silently did nothing while the centre readout named it. 60 ms is
+         under any human double action and over the same-tick case this guards. */
+      let latchedAt = 0;
 
       function labelOf(sel) {
         if (!sel) return null;
@@ -301,7 +337,7 @@
       function onHubDown(e) {
         if (e.button != null && e.button !== 0) return;
         e.preventDefault();
-        swallowClick = false;
+        latchedAt = 0;            /* a new press cancels the previous latch window */
         /* preventDefault stops the browser focusing the hub, so do it by hand —
            Escape has to have somewhere to land. Then hide the tooltip the focus
            just triggered: during a throw the centre readout is the label, and a
@@ -336,7 +372,7 @@
            button does hold-and-fling and click-then-click. */
         if (strayed) { closeRing(false); return; }
         latched = true;
-        swallowClick = true;
+        latchedAt = performance.now();
         setLive(null, true);
       }
 
@@ -358,15 +394,32 @@
         setLive(null);
       }
       function onRingClick(e) {
-        if (swallowClick) { swallowClick = false; return; }
+        if (performance.now() - latchedAt < 60) return;
         if (!isOpen || dragging) return;
         const sel = hitAt(e.clientX, e.clientY);
         if (sel) { pick(sel); closeRing(false); }
         else closeRing(false);
       }
       function onDocDown(e) {
+        if (!root.contains(e.target)) closeHowto();
         if (!isOpen || dragging) return;
         if (!root.contains(e.target)) closeRing(false);
+      }
+
+      /* ------------------------------------------------------- the how-to -- */
+
+      function openHowto() {
+        howto.hidden = false;
+        help.setAttribute('aria-expanded', 'true');
+        closeRing(false);      /* the panel sits where the ring draws */
+      }
+      function closeHowto() {
+        if (howto.hidden) return;
+        howto.hidden = true;
+        help.setAttribute('aria-expanded', 'false');
+      }
+      function onHelpClick() {
+        if (howto.hidden) openHowto(); else { closeHowto(); help.focus(); }
       }
 
       /* --------------------------------------------------------- keyboard -- */
@@ -402,6 +455,13 @@
          a Tab out both close it), so one handler here catches every case and the
          two children do not have to agree about which of them owns the key. */
       function onRootKey(e) {
+        if (e.key === 'Escape' && !howto.hidden) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeHowto();
+          help.focus();
+          return;
+        }
         if (e.key !== 'Escape' || !isOpen) return;
         e.preventDefault();
         e.stopPropagation();
@@ -474,6 +534,7 @@
         }
       }
 
+      help.addEventListener('click', onHelpClick);
       hub.addEventListener('pointerdown', onHubDown);
       hub.addEventListener('pointermove', onHubMove);
       hub.addEventListener('pointerup', onHubUp);
@@ -493,6 +554,7 @@
       return {
         destroy: function () {
           document.removeEventListener('pointerdown', onDocDown, true);
+          help.removeEventListener('click', onHelpClick);
           hub.removeEventListener('pointerdown', onHubDown);
           hub.removeEventListener('pointermove', onHubMove);
           hub.removeEventListener('pointerup', onHubUp);

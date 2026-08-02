@@ -187,6 +187,85 @@
 /* A focused wedge must be visible even though the pointer cannot reach it. */
 [data-mech="l"] .l__it:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 1px; }
 
+/* --------------------------------------------------------------- the how-to */
+
+/* Sits above the stage's own z-index 40 ring, because it replaces it: opening
+   the panel closes the ring, so the two are never drawn at once. */
+[data-mech="l"] .l__help {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 41;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: 50%;
+  background: var(--lux-surface);
+  color: var(--lux-text-muted);
+  font: 700 var(--lux-text-sm)/1 var(--lux-font-body);
+  cursor: pointer;
+}
+[data-mech="l"] .l__help:hover {
+  color: var(--lux-accent-strong);
+  border-color: var(--lux-accent-border);
+  background: var(--lux-accent-subtle);
+}
+[data-mech="l"] .l__help[aria-expanded="true"] {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+}
+
+[data-mech="l"] .l__howto {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 42;
+  width: 400px;
+  max-width: 100%;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: var(--lux-space-4);
+  background: var(--lux-overlay);
+  color: var(--lux-text);
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-md);
+  box-shadow: var(--lux-shadow-3);
+}
+[data-mech="l"] .l__howto[hidden] { display: none; }
+[data-mech="l"] .l__howto-h {
+  margin: var(--lux-space-3) 0 var(--lux-space-1);
+  font: 700 var(--lux-text-xs)/1.3 var(--lux-font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+[data-mech="l"] .l__howto-h:first-child { margin-top: 0; }
+[data-mech="l"] .l__howto-l {
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: var(--lux-text-sm);
+  color: var(--lux-text-muted);
+}
+[data-mech="l"] .l__howto-l li { margin-bottom: var(--lux-space-1); }
+[data-mech="l"] .l__howto-p {
+  margin: 0;
+  font-size: var(--lux-text-sm);
+  color: var(--lux-text-muted);
+}
+[data-mech="l"] .l__howto-p--quiet {
+  margin-top: var(--lux-space-3);
+  padding-top: var(--lux-space-2);
+  border-top: 1px solid var(--lux-border);
+  color: var(--lux-text-faint);
+  font-size: var(--lux-text-xs);
+}
+[data-mech="l"] .l__howto b { color: var(--lux-text); font-weight: 700; }
+
 /* ------------------------------------------------------------- the readout */
 
 /* The word for the live wedge, in the middle of the ring, with no delay at all.
