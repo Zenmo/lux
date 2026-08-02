@@ -42,8 +42,7 @@
     type GtoData, type GelijktijdigheidData } from '../charts.js'
   import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../format.js'
   import { getScope } from '../api.js'
-  import { MAX_CHART_SLOTS, activeModes, loadedCharts, overflowCharts,
-    type ResultsMode, type ChartDef } from '../results'
+  import { activeModes, loadedCharts, type ResultsMode, type ChartDef } from '../results'
 
   interface TimeParams { steps: number; timeStep_h: number; runEndTime_h: number }
   interface GridRow { id?: string; scope?: string; [k: string]: unknown }
@@ -92,18 +91,13 @@
   })
 
   // --- Remake header state (f_selectResultsUIMode / f_selectChart) ---------------------------------------
-  // `mode` = the selected OL_ResultsUIMode; `slot` = which of the 6 chart buttons is selected. Switching mode
-  // re-labels the slots from that mode's loaded chart list and jumps back to slot 0 — the original's behavior.
+  // `mode` = the selected OL_ResultsUIMode; `slot` = which chart button is selected. Switching mode re-labels
+  // the buttons from that mode's chart list and jumps back to slot 0 — the original's behavior.
   const modes = $derived(activeModes())
   let mode = $state<ResultsMode>('energy')
   let slot = $state(0)
   const slots = $derived<readonly ChartDef[]>(loadedCharts(mode))
-  // G5-F1: the charts the original's 6-slot rule pushes out of the header. They used to be dropped with a
-  // console message only; now they are a second, labelled row, so no chart is unreachable and the rule is
-  // visible instead of asserted.
-  const overflow = $derived<readonly ChartDef[]>(overflowCharts(mode))
-  const reachable = $derived<readonly ChartDef[]>([...slots, ...overflow])
-  const chart = $derived<ChartDef | null>(reachable[Math.min(slot, reachable.length - 1)] ?? null)
+  const chart = $derived<ChartDef | null>(slots[Math.min(slot, slots.length - 1)] ?? null)
   function selectMode(next: ResultsMode): void {
     mode = next
     slot = 0 // f_selectResultsUIMode ends with f_selectChart(0)
@@ -601,48 +595,26 @@
        under Financieel; CO2 uitstoot under Duurzaamheid - all three orders already correct in results.ts),
        and under that band the radios belonging to the PILL YOU PICKED. -->
   <div class="ctrlcard">
-    <!-- The fixed pool of 6 chart-slot buttons: re-labelled per mode, hidden when the mode loads fewer.
-         A2: the loose teal pills became the app's one choice-list shape (SegmentedControl). -->
-    <!-- A-40 (Auke, 27 Jul): ONE ROW. The six slot words are short now, so the strip runs `layout="row"`
-         (no wrapping) and `.pillband--slots` below keeps the six on a single line at the rail width.
-         Labels still come from `t(c.labelKey)` \u2014 nothing is spelled out here. -->
+    <!-- ONE menu, every button equal (A-42, Auke: "we drop the limit and forget it ever existed"). Every chart
+         the mode has is a button here; the strip wraps onto a second line when the words need it. The six-plus-
+         indented-row split this replaces existed only because the original could not draw a seventh button.
+         A2: the loose teal pills became the app's one choice-list shape (SegmentedControl).
+         Labels come from `t(c.labelKey)` \u2014 nothing is spelled out here. -->
     <div class="pillband pillband--slots">
       <SegmentedControl
-        layout="row"
+        layout="wrap"
         size="sm"
         ariaLabel={t('results.header.chartGroup')}
         controls="results-tabpanel"
         idPrefix="chart-slot-"
         value={slot}
         onselect={(v) => (slot = v as number)}
-        options={slots.slice(0, MAX_CHART_SLOTS).map((c, i) => ({
-          value: i, label: t(c.labelKey), title: t(c.titleKey),
+        options={slots.map((c, i) => ({
+          value: i,
+          label: `${t(c.labelKey)}${c.available ? '' : ' \u25CB'}`,
+          title: c.available ? t(c.titleKey) : `${t(c.titleKey)} - ${t('results.blocked.title')}`,
         }))} />
     </div>
-
-    <!-- G5-F1: the overflow row. The original keeps exactly six buttons per mode and silently drops the rest;
-         this frontend keeps the six and shows what fell out, labelled, so nothing is unreachable. -->
-    {#if overflow.length > 0}
-      <div class="pillband pillband--overflow">
-        <!-- A-40: the caption ("Past niet in de zes knoppen van het origineel") is off the screen. The two
-             groups stay TELLABLE APART WITHOUT it and without colour: the overflow strip sits behind a dashed
-             rule, is indented, and is the small size. Its name lives on as the strip's `ariaLabel`, so a
-             screen reader is told exactly what this second group is. -->
-        <SegmentedControl
-          layout="wrap"
-          size="sm"
-          ariaLabel={t('results.overflow.title')}
-          controls="results-tabpanel"
-          idPrefix="chart-slot-"
-          value={slot}
-          onselect={(v) => (slot = v as number)}
-          options={overflow.map((c, j) => ({
-            value: MAX_CHART_SLOTS + j,
-            label: `${t(c.labelKey)}${c.available ? '' : ' \u25CB'}`,
-            title: c.available ? t(c.titleKey) : `${t(c.titleKey)} - ${t('results.blocked.title')}`,
-          }))} />
-      </div>
-    {/if}
 
     <!-- The radio chains of the selected chart. Energiestromen has none in the original either, and neither
          does any Financieel or Duurzaamheid pill - their control card is empty there too
@@ -1602,19 +1574,17 @@
      fill, and the two are meant to read as one surface — a hairline here would draw the line straight
      under the open tab and undo the merge Auke asked for. */
 
-  /* A-40 — ONE ROW for the six chart slots. The words are short now (Profielen · Totalen · Net · Stromen ·
-     Opslag · Balans; Profiles · Totals · Grid · Flows · Storage · Balance), so the strip is told never to
-     wrap and to shrink-with-ellipsis instead. Natural widths, left-aligned, exactly as the original draws
-     its pill row — NOT stretched to the full width, because a mode with one chart (Duurzaamheid) would
-     then show one segment the width of the rail.
-     Arithmetic at the narrow rail (--lux-rail-right-w 440px): 440 − 2×1 card border − 2×12 band padding =
-     414px of track; the six segments measure 6 labels (≈ 254px at --lux-text-xs) + 6×16px button padding
-     + 5×2px gaps + 6px strip padding + 2px strip border ≈ 380px, so ≈ 34px spare. Should a rename ever
-     overrun that, `min-width: 0` + the label's own ellipsis shorten what is SHOWN and keep the single
-     line; the full text stays in each segment's title attribute. Labels come from t(); none is written here.
-     `> :global(div)` is the per-option wrapper SegmentedControl always renders around its button. */
-  .pillband--slots { flex-wrap: nowrap; }
-  .pillband--slots :global(.seg) { flex: 0 1 auto; min-width: 0; max-width: 100%; flex-wrap: nowrap; }
+  /* A-42 — ONE menu, and it WRAPS. Every chart of the mode is a button of the same size in the same strip;
+     when the words no longer fit the rail the strip runs onto a second line, and every button on that
+     second line is the equal of the ones above it. What this replaced was six buttons plus a separate
+     indented row behind a dashed rule, which existed only to hold the charts a six-button ceiling pushed
+     out — a ceiling the original had because its buttons were canvas shapes it could not add to while
+     running. Nothing here has that ceiling, so the split is gone and the arithmetic that used to keep six
+     labels on one line went with it.
+     Natural widths, left-aligned, exactly as the original draws its pill row — NOT stretched to the full
+     width, because a mode with one chart (Duurzaamheid) would then show one segment the width of the rail.
+     Labels come from t(); none is written here. */
+  .pillband--slots :global(.seg) { flex: 0 1 auto; min-width: 0; max-width: 100%; }
   .pillband--slots :global(.seg > div) { min-width: 0; }
   .pillband--slots :global(.seg .seg__btn) {
     min-width: 0;
@@ -1622,19 +1592,9 @@
     padding-right: var(--lux-space-2);
   }
   .pillband--slots :global(.seg .seg__label) { min-width: 0; }
-
-  /* The overflow group without its caption. It stays tellable apart from the six above by SHAPE and
-     POSITION only — dashed rule above it, indented, and rendered at the small size. */
-  .pillband--overflow {
-    border-top: 1px dashed var(--lux-border-strong);
-    padding-top: var(--lux-space-1_5);
-    padding-left: var(--lux-space-5);
-  }
-  /* A2 (Auke, 26 Jul): the round teal sub-pills are gone. Both rows are now SegmentedControl — the same
+  /* A2 (Auke, 26 Jul): the round teal sub-pills are gone. The row is a SegmentedControl — the same
      connected square choice-list as the header — so .pill / .lradio and their variants have no markup
-     left to style and were deleted rather than left to rot. The two GROUPS are still tellable apart
-     without colour and, since A-40, without a caption either: the overflow row has the dashed rule above
-     it, a 24px indent and the smaller size. */
+     left to style and were deleted rather than left to rot. */
 
   /* ---- The radio chains, in the original's stacked rows: a group word, then the options. */
   .radioarea {

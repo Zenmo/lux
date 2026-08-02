@@ -451,10 +451,6 @@ export const LABELS = {
   // --- Chart honesty layer (F1) ------------------------------------------------------------------------------
   /** lux2 — the counter next to a mode button: how many of its charts have engine data */
   'results.mode.availableCount': { nl: '{n} van {total} met data', en: '{n} of {total} with data' },
-  /** lux2 — heading of the overflow row: charts that do not fit the original's six header buttons */
-  'results.overflow.title': { nl: 'Past niet in de zes knoppen van het origineel', en: 'Does not fit the six buttons of the original' },
-  /** lux2 — why the overflow row exists, stated on screen instead of dropped into the console */
-  'results.overflow.note': { nl: 'Het origineel heeft precies zes grafiekknoppen per soort en laat alles daarboven vallen. Die zes staan hierboven; wat er niet in past staat hier, zodat geen enkele grafiek onbereikbaar is.', en: 'The original has exactly six chart buttons per kind and drops everything beyond them. Those six are above; what does not fit is here, so no chart is unreachable.' },
   /** lux2 — the blocked-chart card's heading (the gr_chartBlocker analogue, now reachable) */
   'results.blocked.title': { nl: 'Deze grafiek heeft nog geen data', en: 'This chart has no data yet' },
 
