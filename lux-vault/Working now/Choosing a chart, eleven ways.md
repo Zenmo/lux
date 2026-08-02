@@ -16,6 +16,20 @@ Two things, and everything else is held still on purpose.
 
 Press **`D`** on the page to change that delay (150 / 300 / 500 / 900 ms) and **`C`** to put the browser's own tooltip next to this one and feel the difference.
 
+## The chart has the mouse-over the team likes
+
+The same one the real screen has. Point anywhere at the chart and you get a vertical line at that moment, a dot on every series, and a box naming the moment and every value at it — not one point at a time, all of them at once. That is `trigger: 'axis'` in the real app (`frontend\src\lib\charts.ts:189-197`), rebuilt here by hand because this page deliberately loads no chart library.
+
+It reads the real moment per period: **1 January** to **31 December** over a year, **Monday 00:00** to **Sunday 24:00** over a week, **00:00** to **24:00** over a day. On the duration curve there is no moment, so it says what the position means instead — *4,4k h of the year at or above this* — the way the real app's own duration tooltip does.
+
+The arrow keys drive it too, and then the reading is spoken aloud. The real chart is mouse-only.
+
+It sits in the shared result panel, so all eleven have exactly the same one and the comparison stays about the choosing.
+
+**Measured**: box **181 × 71 px** inside the 440 px column, **0 px** page overflow at either end of the plot in all eleven, text contrast **16,88:1** light and **12,62:1** dark, no listener or node leak over 20 repaints (88 → 88), 33 ms for those twenty. Every value in the box is computed from the same arithmetic as the legend beside it — checked over **28 series across four periods and three carriers, all 28 agree exactly**.
+
+**One thing left as it is, deliberately**: the box's border measures **1,86:1** in light and **2,25:1** in dark against what sits behind it, and in light its fill is white on a white chart surface. Both come straight from `--lux-overlay` and `--lux-border-strong`, the same two tokens the shipped app's own chart tooltip uses. It is a finding about the real screen, not about this page, and repairing it here would make the page stop matching the app. It belongs next to the ⓘ-button finding on the [[Task board]].
+
 ## The eleven
 
 Look 0 is today's mechanism, in words, so "leave it alone" can win and so icons have something to be judged against.
