@@ -1,0 +1,49 @@
+/* kanban-collapsed-cards.css — show a Kanban card's opening lines, not its whole body.
+ *
+ * Why this exists: the cards on "Auke's board" carry the full decision text, which is
+ * deliberate — the card should be enough to decide on. The cost is that a column of six
+ * such cards is metres long and the board stops working as an overview. This snippet
+ * cuts the rendered card down to its first few lines. Double-clicking a card still opens
+ * it in edit mode, where the full text is visible and where closing without typing
+ * changes nothing in the file.
+ *
+ * Enable once per machine: Settings -> Appearance -> CSS snippets -> "kanban-collapsed-cards" on.
+ *
+ * Nothing here touches the markdown on disk. Turn the snippet off and every card is whole again.
+ */
+
+.kanban-plugin {
+	/* How many lines of each card stay visible. Titles wrap at lane width 400,
+	 * so 3 holds a long "A-58 · ..." title; 2 is tighter, 5 shows the first
+	 * sentence of the body as well. */
+	--kanban-card-lines: 3;
+}
+
+.kanban-plugin__item-title {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: var(--kanban-card-lines);
+	line-clamp: var(--kanban-card-lines);
+	overflow: hidden;
+}
+
+/* A card being edited must never be cut off — that is where the full text is read. */
+.kanban-plugin__item-form .kanban-plugin__item-title,
+.kanban-plugin__item-input-wrapper .kanban-plugin__item-title,
+.kanban-plugin__item-input-wrapper textarea {
+	display: block;
+	-webkit-line-clamp: unset;
+	line-clamp: unset;
+	overflow: visible;
+}
+
+/* OPTIONAL — hovering over a card opens it without a click.
+ * Off by default: with the mouse crossing a column the cards jump around.
+ * To use it, remove the opening slash-star of this block and the closing one below.
+
+.kanban-plugin__item:hover .kanban-plugin__item-title {
+	-webkit-line-clamp: unset;
+	line-clamp: unset;
+}
+
+ */
