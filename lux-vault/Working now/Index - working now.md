@@ -8,6 +8,7 @@
 
 | Note | What it answers, and when to open it |
 |---|---|
+| [[State of play — everything open on LUX2]] | Everything open on GitHub in the order it should be done: the 7 issues assigned to Auke, the 3 open pull requests, who is owed an answer, and the two decisions that are not work. Measured 2 Aug. |
 | [[Task board]] | What still needs doing, what is in progress, what is done. Read at the start of every session. |
 | [[Plans]] | Which plans exist and what state each is in. The index for the `Working now\Plans\` subfolder. |
 | [[Log]] | What happened when, and how it was checked. Newest on top. |
