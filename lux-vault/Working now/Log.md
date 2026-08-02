@@ -2,6 +2,17 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-08-02 — One chart menu instead of six buttons plus a leftover row
+
+**Asked**: settle A-42, A-41 and A-49 from [[Auke's board]], where the answers were already typed in.
+
+- **A-42, "we drop the limit and forget it ever existed"** — built. The header no longer has a six-button ceiling and no longer has the smaller indented row that existed to catch what the ceiling pushed out. Every chart of a mode is an equal button in one strip that wraps when the words need it. Deleted rather than switched off: `MAX_CHART_SLOTS`, `overflowCharts()`, the overflow cache, the `.pillband--overflow` rules, the second control strip, and the two word-list rows that named that row (`results.overflow.title` / `.note`) together with the known-orphans entry that had frozen `.note` as debt.
+- **A-41, "We keep them"** — closed with no work. Nine buttons under Energie stay; everything the engine can draw keeps a way to reach it. [[Analysis - where the results menu deviates from AnyLogic]] now records both as settled instead of open.
+- **A-49** — dropped as stale on Auke's word ("we are way beyond that now"). The 1000-line pull-request guideline is not renegotiated by this; the card asking how to get back to a reviewable base is simply overtaken.
+- **Measured in the running app on the Bedrijventerrein, 0 errors in the browser** (`ec98b16`): Energie **9 buttons on 2 lines (7 + 2)**, Financieel **4 on 1**, Duurzaamheid **1 on 1**; **0 px** sideways overflow in all three; **0** labels shortened by ellipsis; every button **21,8 px** high (the unchanged small size), and the selection follows a click on the second line exactly as on the first.
+- **Checked**: `svelte-check` **0 errors / 0 warnings**; `vite build` green in **2,08 s**; the whole `ui-strings` gate green — both mirrors regenerate clean, the Dutch freeze re-checks on **1.092** rows (was 1.094), key parity ok with **88** known orphans (was 89), and the vault worksheet still imports. The freeze manifest went in its own commit (`11b8c31`), which is what `freeze-nl.mjs` asks for.
+- **Not checked by eye**: screenshots of the running app still freeze in this machine's browser pane, so every number above is read out of the live page rather than seen. Worth a glance on **`http://localhost:5175`**.
+
 ## 2026-08-02 — Everything open on GitHub measured and ordered, and the branch turns out to be 6 conflicts from `main`, not 208
 
 **Asked**: an ordered overview of everything still to be done on LUX2 from the GitHub work assigned to Auke; how far `main` has run ahead of this branch and how to catch up; how git should work alongside a program that commits on its own; and a separate, visible name for the agent.

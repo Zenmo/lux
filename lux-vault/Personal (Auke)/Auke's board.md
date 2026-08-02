@@ -6,31 +6,6 @@ kanban-plugin: board
 
 ## Decide (answer or veto)
 
-- [ ] **A-42 · The chart menu is split over two rows because AnyLogic could only draw six buttons — do we drop that limit?**
-	AnyLogic's menu had exactly six buttons because they were six shapes drawn on its canvas; it could not make a seventh while running. We copied that limit, and then built a second row underneath to reach the buttons the limit pushed out. In our app nothing stops a seventh button. Why it is written down: [[Analysis - where the results menu deviates from AnyLogic]] §2a.
-	**Do you want one menu instead of two rows?**
-	- **A** — drop the limit: one menu, every button equal, wrapping to a second line when it needs to. *(~15 min; no chart or number changes)* **← recommended**
-	- **B** — leave it: six buttons plus an indented second row, as today. *(no work; the split stays, and it only makes sense if you know the AnyLogic story)*
-	- **C** — keep six and hide the rest again, like the original. *(~5 min; three working charts become unreachable — only sensible together with option C on A-41)*
-	**Answer nothing and nothing changes** — the two rows stay.
-	Auke: we drop the limit and forget it ever existed.
-
-
-- [ ] **A-41 · The Energie menu has 9 buttons where the original has 4 — do we keep them?**
-	Under *Energie* the AnyLogic app shows four buttons; ours shows nine. Two of the extra five are charts AnyLogic knows and its demo project simply had switched off; three are ones we gave a button they never had. Full account, with what each one costs to undo: [[Analysis - where the results menu deviates from AnyLogic]].
-	**Which menu do you want?**
-	- **A** — leave it as it is: nine buttons, everything the engine can draw is reachable. *(no work; the menu stops matching the original)*
-	Delete it!
-	- **B** — keep the two AnyLogic already knows (Opslag, GTO), drop the three we invented (Balans, Apparaten, Gelijktijdigheid). *(~15 min; loses the per-device breakdown and the year balance chart — nothing else shows them)* **← recommended**
-	- **C** — back to exactly the original four. *(~15 min; five working charts become unreachable)*
-	**Answer nothing and nothing changes** — the menu stays as it is today, and this card waits.
-- [ ] **A-49 · Erik asks for changes of at most 1000 lines. Ours is 88,522 lines. How do we get back to reviewable?**
-	Erik's interface description asks that the work arrive as small pull requests a person can read one by one — no more than about 1000 lines each. Our commits are already that size; our *pull requests* are not. Twelve of the 47 merged so far broke that guideline, and the branch we are working on now is **538 commits and 88,645 changed lines** ahead of the shared branch (437 files outside the vault), so the next pull request off it starts 88 times over the limit. **Since 28 Jul that branch is on GitHub**, so Erik and Ate can see it. Full reading: [[Evaluation - how much of Erik's API design is built]].
-	**How do we get back to a base a reviewer can work from?**
-	- **A** — one merge that catches up, labelled out loud as "not reviewable, this is the catch-up", after which the 1000-line rule holds for everything new. *(a few hours; honest, and the rule starts working tomorrow)* **← recommended**
-	- **B** — replay the branch onto the shared one as themed slices that each can be read. *(days of machine time, and some of it may not split at all after the fact)*
-	- **C** — leave it, and tell Erik the guideline does not apply to the rebuild. *(no work; he asked for this in writing, so it needs saying to his face)*
-	**Answer nothing and nothing changes** — the branch keeps growing and the next pull request is unreadable.
 - [ ] **A-56 · The right column now exists in ten other looks. Which one do you want?**
 	**Double-click `C:\dev\lux2\design-lab\start.bat`** — your browser opens on eleven versions of the right column: **0** is exactly what you have today, then **A** to **J**. Same words, same numbers in all of them, so only the design differs. Press **`why`** on any of them and it tells you why it was made that way, with a link to a real product that works like that. What each one is, and where the page lies to you: [[The right column, ten ways]].
 	**Which look should the right column have?**
@@ -47,6 +22,7 @@ kanban-plugin: board
 	- **B** — yes, for everything including the scenario buttons. *(same work; more consistent, but picking a scenario then needs two clicks)*
 	- **C** — leave it as it is: every slider starts a recalculation on its own. *(no work)*
 	**Answer nothing and nothing changes** — every slider keeps starting its own 11–16 second run.
+	Auke: recalculation is ALWAYS achieved by clicking explicitly and NEVER started without asking. What happens however is that the output of the yearly calculations is greyed out because that is now invalid. only the live view (if it is running) can continue since it simply calculates the next day on the new settings. make it so.
 - [ ] **A-48 · You said keep the six-column sheet and delete the other one. That other one is the sheet the import tool reads. Shall I merge them instead?**
 	Deleting [[Worksheet - UI terms NL-EN]] takes the import tool and GitHub's word-list check down with it — that is the file both of them read, by name. And the sheet you want to keep, [[Translations — all NL-EN pairs (best guess)]], is 8 rows out of date and the tool cannot read it at all.
 	**How do we get to one sheet?**
@@ -68,6 +44,8 @@ kanban-plugin: board
 	- **D** — **park it.** *(no work; the note keeps)*
 	**Answer nothing and nothing changes** — nothing is built, and the note stays as research.
 	**Two facts would settle the whole thing** and are an hour each: how many talks you gave last year versus how many new files you made, and how much you rewrite by hand after the first version.
+
+
 ## Do
 
 - [ ] **A-59 · A separate name for Claude on GitHub, so the team can see who wrote what — you are on it, later today**
@@ -79,8 +57,6 @@ kanban-plugin: board
 - [ ] **A-02 · Tell the team the Obsidian notes exist** — [[About this vault]] is written for them; it can ride along in Monday's presentation.
 - [ ] **A-22 · One laptop leftover only you can do (~2 min, nothing is blocked by it)** — in an **administrator** PowerShell window run `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope LocalMachine`. Windows currently blocks scripts on this machine (checked 2 Aug: every scope reads *Undefined*, which means Restricted), so npm refuses to start in your own terminal windows. Claude sessions are unaffected; they run under their own setting. What to expect, click by click: [[Machine 2 setup]] step 3.
 	**The other half of this card is done**: `gh auth login` no longer needs doing — checked 2 Aug, the laptop is logged in as AukeHoekstra with the token in the Windows keyring, so the helper scripts and anything touching GitHub issues or pull requests work here.
-
-
 - [ ] **A-43 · One line for you to run: the dead helper script you said to throw away (~10 seconds)**
 	You answered *delete it*, and the delete is the one step my permissions here refuse — the same gate that makes you run the sweep yourself. Nothing is lost by waiting; nothing runs the file. Paste this into the Run button: `Remove-Item C:\dev\lux2\tools\deadcode_scan.py`
 	What it is: 39 lines that walk the backend Java and guess which private members are unused. Nothing in the repository runs it — checked, it appears only in vault notes — it is the one script with no comment at the top saying what it is for, and the number it once published was eight times too high and was corrected long ago. A session commits the deletion afterwards.
@@ -101,6 +77,8 @@ kanban-plugin: board
 	**Achieved, written down instead of retold here**: the whole weekend with its numbers is [[Monday update — the weekend in numbers]]; the before/after with pictures is [[Demo - Svelte in the AnyLogic order]]. One line of it: the five screens now sit where the original puts them, behind the same clicks, in its measured colours and its own two fonts — and your first round of seven corrections has already landed.
 	**Waiting on you**: look, and say what you don't like. Every remark becomes a to-do item a session picks up; nothing is blocked while you don't.
 - [ ] **A-03 · Look at the finished screens whenever you feel like it, and say what you don't like** — anything you dislike gets written down as a to-do item on GitHub and picked up later by a session. Nothing waits for your reaction; it never blocks anyone.
+
+
 ## Waiting on others
 
 - [ ] **A-06 · Erik's description of how the interface talks to the server** ([#2](https://github.com/Zenmo/lux2/issues/2)) — he writes it and hands it to you; we react afterwards. Issue #8 cannot be written until then, because what it asks for depends on what he specifies.
@@ -109,6 +87,9 @@ kanban-plugin: board
 
 ## Done
 
+- [x] **A-42 · CLOSED 2 Aug — your words: "we drop the limit and forget it ever existed."** There is one chart menu now. Every chart of a mode is an equal button in the same strip, and the strip wraps onto a second line when the words need it; the six-button ceiling and the smaller indented row that caught the leftovers are gone from the code, not switched off. **Measured in the running app on the Bedrijventerrein, 0 errors in the browser**: Energie **9 buttons on 2 lines (7 + 2)**, Financieel **4 on 1**, Duurzaamheid **1 on 1**, **0 px** sideways overflow anywhere, **0** labels cut short, and clicking a button on the second line selects it exactly as on the first. `svelte-check` 0 errors, build green in 2,08 s, the whole word-list gate green. Written up: [[Analysis - where the results menu deviates from AnyLogic]] · [[Log]].
+- [x] **A-41 · CLOSED 2 Aug — your words: "We keep them."** All nine buttons under *Energie* stay, so everything the engine can draw keeps a way to reach it. No work was needed; the menu simply stops matching the AnyLogic original's four, and that is now written down as a decision rather than an open question.
+- [x] **A-49 · DROPPED 2 Aug — your words: "we are way beyond that now. drop this card as stale."** The question was how to get the branch back to a base a reviewer could read one pull request at a time. It is overtaken. The 1000-line guideline itself is untouched by this; only the catch-up plan is off the table.
 - [x] **A-54 · CLOSED 29 Jul — your words: "put them back with the same wording", and both blocks are back verbatim.** Transport page 2/2 *Bedrijven — voertuigmix* and the *Lokaal niveau* block under the four Regionaal-niveau sliders are on screen again in the Dutch you already reviewed: **6 label rows restored byte-identical**, not retyped. Your point — that the label was about *building* the missing function, never about the words — is now the rule in the code: the "nog niet gebouwd" label goes only where the original's function was really built. Measured against that rule, **1 of the 11** places qualifies (*Live simulatie*, which really does play the computed year), and the other **10** carry the label **above** their new content instead of in place of it. Checked in the running app on the business park: 1 chip in the Profielen chain, 0 labels on the live view, 3 in the company screen each above its content. Gate green in 4 s on the committed tree, `svelte-check` 186 files / 0 errors / 0 warnings. *(This card briefly also carried the number A-50, which the demo checklist already had.)*
 - [x] **A-50 · CLOSED 29 Jul — this was the checklist for this morning's demo, and that moment has passed.** The runbook behind it stays useful for the next one: [[Demo runbook — tomorrow morning, on the laptop]] — 25.4 seconds from a cold double-click to a working screen, a slider recompute 13–17 s, the first Woonwijk click 6.8 s and every one after it 8 ms, 0 browser errors over nine result tabs and both areas. **One thing it found outlives the demo and is now on the [[Task board]]**: when a recompute fails, the error panel *replaces* the sliders and all the results instead of appearing above them, it has no close button, and it names the wrong cause. F5 remains the whole remedy until that is fixed.
 - [x] **A-46 · CLOSED 29 Jul — your words: "it's perfect right now."** That is option A: the running clock stays in the results column on the right, where the original keeps it. Energie → Profielen → **Live simulatie** plays the computed year with play/pause, back to 1 January, four speeds, four windows and a slider to pick any moment, and it drives the map and the graph off the same cursor.
