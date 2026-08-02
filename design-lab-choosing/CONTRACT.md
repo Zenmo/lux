@@ -158,6 +158,7 @@ eleven side by side) view, and that view is how the owner compares.
 | `LAB.chart(id)`, `LAB.mode(id)`, `LAB.param(id)`, `LAB.option(paramId, optId)` | lookups |
 | `LAB.label(state)` | the plain-English sentence (the lab already prints it under your chooser) |
 | `LAB.esc(s)` | HTML-escape, for when you build markup as a string |
+| `LAB.num(v, dec)` | the page's one number format — English: `3,287` and `12.4`. Use it for any number you print, or your card disagrees with the panel under it |
 | `LAB.tip` | `attach(el, text)`, `detach(el)`, `hide()`, `setDelay(ms)`, `getDelay()` |
 
 `LAB.paintResult(el, state)`, `LAB.resultHtml(state)` and `LAB.chartSvg(state)`
@@ -167,6 +168,11 @@ wires the chart's axis mouse-over (guide line, a dot per series, a floating box
 with the reading and every value at that x — the same behaviour as the app's
 `trigger: 'axis'`). `resultHtml` still returns the plain string, without the
 hover.
+
+Repaint as often as you like: a reading that is open when your `ctx.set()` lands
+is carried over to the redrawn chart, at the same index, clamped to the new
+series length. That is what makes "change one thing and watch the same moment"
+possible from the keyboard.
 
 The icon names, if you need one directly:
 `bolt euro leaf` · `profiles totals grid flows storage balance devices

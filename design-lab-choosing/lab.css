@@ -376,6 +376,18 @@ body {
 .res__cursor-dot--2 { fill: var(--lux-series-solar); }
 .res__cursor-dot--3 { fill: var(--lux-type-heat); }
 
+/* MEASURED AND LEFT AS IS — the border below.
+   --lux-border-strong against the surface behind the box: 1.86:1 in light,
+   2.25:1 in dark, both under the 3:1 a non-text boundary is usually held to.
+   In light the box's own --lux-overlay fill is #ffffff on a #ffffff chart
+   surface — ratio 1.00 — so in light the border is the only thing separating
+   the box from the plot behind it; in dark the fill carries 1.21:1 of its own.
+   Not changed here on purpose: these are the app's own tokens, and the app's
+   own chart tooltip draws the identical --lux-border-strong border
+   (frontend/src/lib/charts.ts:189-197). So this is a finding about the shipped
+   app, not about the lab, and hardening it here would only make the lab stop
+   looking like the thing it exists to imitate. Fix it in the token, or in the
+   app's tooltip, and this box follows for free. */
 .res__box {
   position: absolute; top: 0; left: 0; z-index: 3;
   pointer-events: none;                    /* never steals the hover from the plot */

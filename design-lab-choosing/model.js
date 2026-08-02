@@ -16,7 +16,9 @@
      paintResult(el, s) -> the same markup, PLUS the axis mouse-over wired up.
                            This is what a caller should use; resultHtml stays for
                            anything that only wants the string. Safe to call over
-                           and over on the same element.
+                           and over on the same element, and a reading that is
+                           open at the time survives the repaint.
+     num(v, dec)        -> the page's one number format: English, 3,287 / 12.4
      metrics(state)     -> the one arithmetic the legend AND the mouse-over read
      reading(state,i,n) -> what the x position at index i actually is, in words
      label(state)       -> one plain-English sentence about what is on screen
@@ -173,27 +175,27 @@
      (a year of energy is not a day of energy; a percentage is a percentage). */
   const KPIS = {
     energy: [
-      { label: 'Production', base: 12481, unit: 'MWh', dec: 0, scale: true, delta: '+3,1 %' },
-      { label: 'Consumption', base: 47787, unit: 'MWh', dec: 0, scale: true, delta: '−0,4 %' },
-      { label: 'Import', base: 36902, unit: 'MWh', dec: 0, scale: true, delta: '−1,8 %' },
-      { label: 'Export', base: 1596, unit: 'MWh', dec: 0, scale: true, delta: '+11,2 %' },
-      { label: 'Self-consumption', base: 87.2, unit: '%', dec: 1, scale: false, delta: '+0,9 pt' },
-      { label: 'Self-sufficiency', base: 30.4, unit: '%', dec: 1, scale: false, delta: '+2,2 pt' },
+      { label: 'Production', base: 12481, unit: 'MWh', dec: 0, scale: true, delta: '+3.1 %' },
+      { label: 'Consumption', base: 47787, unit: 'MWh', dec: 0, scale: true, delta: '−0.4 %' },
+      { label: 'Import', base: 36902, unit: 'MWh', dec: 0, scale: true, delta: '−1.8 %' },
+      { label: 'Export', base: 1596, unit: 'MWh', dec: 0, scale: true, delta: '+11.2 %' },
+      { label: 'Self-consumption', base: 87.2, unit: '%', dec: 1, scale: false, delta: '+0.9 pt' },
+      { label: 'Self-sufficiency', base: 30.4, unit: '%', dec: 1, scale: false, delta: '+2.2 pt' },
     ],
     money: [
-      { label: 'Energy cost', base: 4123000, unit: '€', dec: 0, scale: true, delta: '−2,4 %' },
-      { label: 'Grid cost', base: 1284000, unit: '€', dec: 0, scale: true, delta: '+1,1 %' },
-      { label: 'Peak charge', base: 421000, unit: '€', dec: 0, scale: true, delta: '+6,8 %' },
+      { label: 'Energy cost', base: 4123000, unit: '€', dec: 0, scale: true, delta: '−2.4 %' },
+      { label: 'Grid cost', base: 1284000, unit: '€', dec: 0, scale: true, delta: '+1.1 %' },
+      { label: 'Peak charge', base: 421000, unit: '€', dec: 0, scale: true, delta: '+6.8 %' },
       { label: 'Investment', base: 8900000, unit: '€', dec: 0, scale: false, delta: 'one-off' },
-      { label: 'Cost per MWh', base: 86.4, unit: '€', dec: 1, scale: false, delta: '−1,9 %' },
-      { label: 'Payback', base: 7.4, unit: 'yr', dec: 1, scale: false, delta: '−0,3 yr' },
+      { label: 'Cost per MWh', base: 86.4, unit: '€', dec: 1, scale: false, delta: '−1.9 %' },
+      { label: 'Payback', base: 7.4, unit: 'yr', dec: 1, scale: false, delta: '−0.3 yr' },
     ],
     green: [
-      { label: 'CO₂ emitted', base: 9840, unit: 't', dec: 0, scale: true, delta: '−5,6 %' },
-      { label: 'CO₂ avoided', base: 3120, unit: 't', dec: 0, scale: true, delta: '+8,2 %' },
-      { label: 'Gas use', base: 2900000, unit: 'm³', dec: 0, scale: true, delta: '−7,1 %' },
-      { label: 'Renewable share', base: 41.6, unit: '%', dec: 1, scale: false, delta: '+3,4 pt' },
-      { label: 'Local match', base: 62.8, unit: '%', dec: 1, scale: false, delta: '+1,2 pt' },
+      { label: 'CO₂ emitted', base: 9840, unit: 't', dec: 0, scale: true, delta: '−5.6 %' },
+      { label: 'CO₂ avoided', base: 3120, unit: 't', dec: 0, scale: true, delta: '+8.2 %' },
+      { label: 'Gas use', base: 2900000, unit: 'm³', dec: 0, scale: true, delta: '−7.1 %' },
+      { label: 'Renewable share', base: 41.6, unit: '%', dec: 1, scale: false, delta: '+3.4 pt' },
+      { label: 'Local match', base: 62.8, unit: '%', dec: 1, scale: false, delta: '+1.2 pt' },
       { label: 'Strained hours', base: 214, unit: 'h', dec: 0, scale: true, delta: '−18 h' },
     ],
   };
@@ -401,7 +403,12 @@
       return hoursWord(hrs) + ' of ' + SPAN_WORD[state.period] + ' at or above this';
     }
     const f = n > 1 ? i / (n - 1) : 0;
-    if (state.period === 'day') return hhmm(f * 24);
+    /* The last sample of the day is midnight at the FAR end of it. hhmm() wraps
+       24:00 back to 00:00, so without this the last point read exactly like the
+       first one and the two ends of the chart were indistinguishable. 24:00 is
+       ISO 8601's own spelling for the end of a day, so it needs no gloss and it
+       keeps the same five-character width as every other reading. */
+    if (state.period === 'day') return i >= n - 1 ? '24:00' : hhmm(f * 24);
     if (state.period === 'year') return dateOf(dayOfYear('year', f));
     const hw = f * 7 * 24;
     const di = Math.min(6, Math.floor(hw / 24));
@@ -412,12 +419,20 @@
 
   const PERIOD_FACTOR = { year: 1, summer: 0.019, winter: 0.026, day: 0.0031 };
 
-  function nl(v, dec) {
+  /* THE number formatter — the only one on this page. English grouping, because
+     the page is lang="en" from the <html> tag down and every word on it is
+     English: 3,287 is three thousand two hundred and eighty-seven to the reader
+     it is written for, where the Dutch 3.287 would be read as three point two
+     eight seven. Thousands separator is a comma, decimal mark is a point, and
+     the minus is U+2212 (a typographic minus, not a hyphen) so a negative number
+     lines up in the tabular-nums columns. Used by the KPI tiles, the legend and
+     the hover box alike — one formatter, or two of them eventually disagree. */
+  function num(v, dec) {
     const neg = v < 0;
     const s = Math.abs(v).toFixed(dec);
     const parts = s.split('.');
-    const whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    return (neg ? '−' : '') + whole + (parts[1] ? ',' + parts[1] : '');
+    const whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '−' : '') + whole + (parts[1] ? '.' + parts[1] : '');
   }
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
@@ -493,7 +508,7 @@
       const dec = k.scale && v < 100 ? 1 : k.dec;
       return '<div class="res__kpi">' +
         '<span class="res__kpi-label">' + esc(k.label) + '</span>' +
-        '<span class="res__kpi-value">' + nl(v, dec) + '<span class="res__kpi-unit">' + esc(k.unit) + '</span></span>' +
+        '<span class="res__kpi-value">' + num(v, dec) + '<span class="res__kpi-unit">' + esc(k.unit) + '</span></span>' +
         '<span class="res__kpi-delta">' + esc(k.delta) + ' vs start</span></div>';
     }).join('');
     const m = metrics(state);
@@ -502,8 +517,8 @@
       return '<div class="res__legend-row">' +
         '<span class="res__legend-mark res__legend-mark--' + s.shape + ' res__legend-mark--s' + s.slot + '" aria-hidden="true"></span>' +
         '<span class="res__legend-name">' + esc(s.name) + '</span>' +
-        '<span class="res__legend-val">' + nl(mwh, 0) + ' MWh</span>' +
-        '<span class="res__legend-share">' + nl(s.share, 0) + ' %</span></div>';
+        '<span class="res__legend-val">' + num(mwh, 0) + ' MWh</span>' +
+        '<span class="res__legend-share">' + num(s.share, 0) + ' %</span></div>';
     }).join('');
     return '<section class="res__panel" aria-label="Result">' +
       '<header class="res__head">' +
@@ -528,7 +543,9 @@
      paintResult(el, state) is the only way in. It is safe to call over and over
      on the same element: the previous wiring is torn down first, and every node
      and every listener lives inside `el`, so nothing accumulates and nothing is
-     ever parked on <body>. */
+     ever parked on <body>. A reading that is open when the repaint comes is
+     carried over to the new wiring (snapshot -> restore), clamped to the new
+     point count — see paintResult. */
 
   const wiredOn = new WeakMap();
   const registry = [];                // still-attached wirings, for the leak check
@@ -568,10 +585,16 @@
     const smooth = !reducedMotion();
     let shown = false;
     let at = -1;
+    /* Where the box was put and what put it there, kept so a repaint can hand
+       the reading over to the next wiring instead of dropping it. `via` is
+       'pointer' (py is a real pixel row under the cursor) or 'key' (py is null,
+       the box parks at the top of the plot). */
+    let via = null;
+    let atPy = null;
 
     function textFor(i) {
       const parts = [reading(state, i, g.n)];
-      m.rows.forEach(function (s) { parts.push(s.name + ' ' + nl(s.values[i] * m.kwPerUnit, 0) + ' kW'); });
+      m.rows.forEach(function (s) { parts.push(s.name + ' ' + num(s.values[i] * m.kwPerUnit, 0) + ' kW'); });
       return parts.join(', ');
     }
 
@@ -591,8 +614,10 @@
       box.style.transform = 'translate(' + Math.round(left) + 'px,' + Math.round(top) + 'px)';
     }
 
-    function show(i, py, announce) {
+    function show(i, py, announce, how) {
       i = i < 0 ? 0 : i >= g.n ? g.n - 1 : i;
+      via = how || (py === null ? 'key' : 'pointer');
+      atPy = py;
       const ux = g.x(i);
       if (i !== at) {
         at = i;
@@ -607,7 +632,7 @@
         whenEl.textContent = reading(state, i, g.n);
         m.rows.forEach(function (s) {
           const v = vals[s.slot];
-          if (v) v.textContent = nl(s.values[i] * m.kwPerUnit, 0) + ' kW';
+          if (v) v.textContent = num(s.values[i] * m.kwPerUnit, 0) + ' kW';
         });
       }
       if (!shown) {
@@ -629,6 +654,8 @@
       if (!shown) return;
       shown = false;
       at = -1;
+      via = null;
+      atPy = null;
       cursor.setAttribute('data-on', 'no');
       box.hidden = true;
       if (live) live.textContent = '';
@@ -685,18 +712,57 @@
       show: show,
       hide: hide,
       indexAt: indexAt,
+      /* What survives a repaint. Read BEFORE destroy(), which hides and so
+         clears it. `at` is -1 when nothing was being read — then the fresh
+         chart stays hidden, exactly as it ships. */
+      snapshot: function () {
+        return {
+          at: at, py: atPy, via: via, n: g.n,
+          focused: document.activeElement === svg,
+        };
+      },
+      /* Put a snapshot back on a freshly painted chart. The index is clamped to
+         THIS state's point count: a year is 180 points and a day 96, so index
+         170 carried onto a day lands on the last point rather than nowhere.
+         Never announces — the state change was the user's own doing and the
+         mechanism that made it owns the announcement. */
+      restore: function (snap) {
+        if (!snap || snap.at < 0) return;
+        const i = snap.at >= g.n ? g.n - 1 : snap.at;
+        show(i, snap.via === 'key' ? null : snap.py, false, snap.via);
+        /* Focus goes back ONLY if the chart itself was holding it: the repaint
+           destroyed the very node that had it, and without this the arrow keys
+           stop working on a reading that is still on screen. If a control in
+           the mechanism had focus (the ordinary case — that control is what
+           caused the repaint), it is left alone. preventScroll, because the
+           reader did not ask the page to jump. */
+        if (snap.focused) { try { svg.focus({ preventScroll: true }); } catch (e) { svg.focus(); } }
+      },
     };
   }
 
   function paintResult(el, state) {
     if (!el) return null;
     const prev = wiredOn.get(el);
-    if (prev) { try { prev.destroy(); } catch (e) { /* never take the page down */ } wiredOn.delete(el); }
+    /* The reading is handed over, not thrown away. Repainting is what a
+       mechanism does on EVERY state change, and the whole point of this page is
+       to change the chart and watch the same moment move: blanking the box on
+       the keystroke that made the change destroys the comparison being made. */
+    let carry = null;
+    if (prev) {
+      try { carry = prev.snapshot(); } catch (e) { /* never take the page down */ }
+      try { prev.destroy(); } catch (e) { /* never take the page down */ }
+      wiredOn.delete(el);
+    }
     for (let i = registry.length - 1; i >= 0; i--) if (registry[i].el === el) registry.splice(i, 1);
     sweepRegistry();
     el.innerHTML = resultHtml(state);
     const inst = wireCursor(el, state);
-    if (inst) { wiredOn.set(el, inst); registry.push({ el: el, inst: inst }); }
+    if (inst) {
+      wiredOn.set(el, inst);
+      registry.push({ el: el, inst: inst });
+      try { inst.restore(carry); } catch (e) { /* never take the page down */ }
+    }
     return inst;
   }
 
@@ -770,6 +836,7 @@
     metrics: metrics,
     label: label,
     reconcile: reconcile,
+    num: num,
     chartsOf: function (modeId) { return CHARTS.filter(function (c) { return c.mode === modeId; }); },
     chart: function (id) { return byId(CHARTS, id); },
     mode: function (id) { return byId(MODES, id); },
