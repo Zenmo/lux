@@ -1,0 +1,221 @@
+/* ============================================================================
+   MECHANISM M — "Direct". The result, made clickable.
+
+   Every rule is scoped to [data-mech="m"]. The shared .res__* classes are used
+   where the copy has to agree with the panel below (the series colours come
+   straight from .res__line--1/2/3) but none of them is redefined here.
+
+   The whole block is deliberately short: it is a second, compact copy of a
+   result that is already on the page, so it may not cost the reader a second
+   screenful. That is what the fixed 76 px chart height is for.
+   ============================================================================ */
+
+[data-mech="m"] {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-lg);
+  background: var(--lux-surface);
+  color: var(--lux-text);
+  font-family: var(--lux-font-body);
+}
+[data-mech="m"] button {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+}
+
+/* ------------------------------------------------- breadcrumb, back, modes -- */
+
+[data-mech="m"] .m__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+[data-mech="m"] .m__back {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface-2);
+  color: var(--lux-text);
+}
+[data-mech="m"] .m__back[hidden] { display: none; }
+[data-mech="m"] .m__back:hover {
+  border-color: var(--lux-accent-border);
+  color: var(--lux-accent-strong);
+  background: var(--lux-accent-subtle);
+}
+
+/* The one place words are allowed: where you are, and what the next click does. */
+[data-mech="m"] .m__crumb {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--lux-text-xs);
+  line-height: 1.2;
+  color: var(--lux-text);
+}
+[data-mech="m"] .m__crumb b { font-weight: 800; }
+[data-mech="m"] .m__hint { color: var(--lux-text-muted); font-weight: 400; }
+
+[data-mech="m"] .m__modes { flex: none; display: inline-flex; gap: 2px; }
+[data-mech="m"] .m__mode {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: var(--lux-radius-sm);
+  background: transparent;
+  color: var(--lux-text-muted);
+  transition: background var(--lux-transition), color var(--lux-transition);
+}
+[data-mech="m"] .m__mode:hover { color: var(--lux-accent-strong); border-color: var(--lux-accent-border); }
+/* Three cues, none of them hue alone: a fill, a luminance step, and a bottom bar. */
+[data-mech="m"] .m__mode.is-on {
+  background: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  border-color: var(--lux-accent-fill);
+  box-shadow: inset 0 -3px 0 0 var(--lux-brand-black);
+}
+
+/* --------------------------------------------------------- key-figure tiles -- */
+/* Three across, two down. The word ("Production") is not printed: it lives in
+   the tooltip and in aria-label. The NUMBER is printed, because a key figure
+   with its number removed stops being the thing you are pointing at. */
+
+[data-mech="m"] .m__kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+[data-mech="m"] .m__kpi {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 3px 6px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface-2);
+  color: var(--lux-text-muted);
+  transition: background var(--lux-transition), color var(--lux-transition), border-color var(--lux-transition);
+}
+[data-mech="m"] .m__kpi:hover {
+  border-color: var(--lux-accent-border);
+  color: var(--lux-accent-strong);
+  background: var(--lux-accent-subtle);
+}
+[data-mech="m"] .m__kpi.is-on {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  box-shadow: var(--lux-shadow-1);
+}
+[data-mech="m"] .m__kpi-ic { flex: none; display: inline-flex; }
+[data-mech="m"] .m__kpi-val {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-heading);
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+
+/* --------------------------------------------------------------- the chart -- */
+/* A third of the height of the shared panel's chart, holding the same paths.
+   preserveAspectRatio is off in the markup, so the strokes carry
+   vector-effect="non-scaling-stroke" and stay an even weight. */
+
+[data-mech="m"] .m__chart {
+  position: relative;
+  height: 76px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface-2);
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;              /* a horizontal drag must not scroll the page */
+}
+[data-mech="m"] .m__chart:hover { border-color: var(--lux-accent-border); }
+[data-mech="m"] .m__svg { display: block; width: 100%; height: 100%; }
+[data-mech="m"] .m__band {
+  fill: color-mix(in srgb, var(--lux-accent) 20%, transparent);
+  stroke: var(--lux-accent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+/* The separators say, without a word, that the axis is divided into things you
+   can point at. Faint on purpose: they are an affordance, not data. */
+[data-mech="m"] .m__sep {
+  stroke: var(--lux-border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.7;
+}
+[data-mech="m"] .m__axis {
+  stroke: var(--lux-border-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* -------------------------------------------------------------- the legend -- */
+/* One chip per carrier, clicked the way a legend entry is clicked in a
+   dashboard: it isolates that series. The swatch carries the same three colours
+   the chart lines use, so the chip and the curve cannot disagree. */
+
+[data-mech="m"] .m__legend { display: flex; gap: 4px; }
+[data-mech="m"] .m__chip {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-full);
+  background: var(--lux-surface-2);
+  color: var(--lux-text-muted);
+  transition: background var(--lux-transition), color var(--lux-transition), border-color var(--lux-transition);
+}
+[data-mech="m"] .m__chip:hover {
+  border-color: var(--lux-accent-border);
+  color: var(--lux-accent-strong);
+  background: var(--lux-accent-subtle);
+}
+[data-mech="m"] .m__chip.is-on {
+  border-color: var(--lux-border-strong);
+  background: var(--lux-surface);
+  color: var(--lux-text);
+  font-weight: 800;
+  box-shadow: var(--lux-shadow-1);
+}
+/* Not selected reads as "switched off", the way a greyed legend entry does. */
+[data-mech="m"] .m__chip:not(.is-on) { opacity: 0.62; }
+[data-mech="m"] .m__swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--lux-border-strong);
+}
+[data-mech="m"] .m__swatch--elec { background: var(--lux-series-electricity); }
+[data-mech="m"] .m__swatch--heat { background: var(--lux-type-heat); }
+[data-mech="m"] .m__swatch--all {
+  background: linear-gradient(90deg,
+    var(--lux-series-electricity) 0 34%,
+    var(--lux-series-solar) 34% 67%,
+    var(--lux-type-heat) 67% 100%);
+}

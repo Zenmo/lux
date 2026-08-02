@@ -1,0 +1,239 @@
+/* ============================================================================
+   MECHANISM R — "Keys". Every rule is scoped to [data-mech="r"].
+
+   The look has one job: make the badge letter readable without letting it shout
+   over the icon it sits on. The icon is what you aim at with a mouse; the letter
+   is what you aim at with your fingers, and the two must not fight. Hence a
+   badge that is monospaced, small, and drawn in the muted text colour until the
+   control is chosen or its group is open — at which point it inherits the
+   accent, because then it IS the thing being read.
+
+   All colour, spacing, radius and type come from frontend/src/lux/lux-tokens.css.
+   There is no literal colour in this file.
+   ============================================================================ */
+
+[data-mech="r"] {
+  position: relative;                 /* the key map overlays this box */
+  display: flex;
+  flex-direction: column;
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+[data-mech="r"] button { font: inherit; cursor: pointer; }
+/* Trays and the map are toggled with [hidden]; display:flex would beat it. */
+[data-mech="r"] [hidden] { display: none !important; }
+
+/* ------------------------------------------------------------------- the pad */
+
+[data-mech="r"] .r__pad {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lux-space-2);
+  padding: var(--lux-space-3);
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-lg);
+  box-shadow: var(--lux-shadow-1);
+}
+
+[data-mech="r"] .r__leaders {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ------------------------------------------------- a control: icon + its key */
+
+[data-mech="r"] .r__lead,
+[data-mech="r"] .r__opt {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-md);
+  background: var(--lux-surface-2);
+  color: var(--lux-text);
+  transition: background var(--lux-transition), border-color var(--lux-transition), color var(--lux-transition);
+}
+[data-mech="r"] .r__ic { display: inline-flex; transform: translateY(-3px); }
+[data-mech="r"] .r__lead:hover,
+[data-mech="r"] .r__opt:hover {
+  border-color: var(--lux-accent-border);
+  color: var(--lux-accent-strong);
+}
+
+/* The key, printed on the face of the thing it presses. Monospace so that i, l
+   and 1 cannot be confused, and tucked into the corner so it never covers the
+   silhouette the icon is being told apart by. */
+[data-mech="r"] .r__badge {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  min-width: 12px;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--lux-surface);
+  color: var(--lux-text-muted);
+  font: 700 10px/13px var(--lux-font-mono);
+  text-align: center;
+  letter-spacing: 0;
+}
+
+/* Chosen, and "this group is open": filled, weight, and a border step — three
+   cues, so the state never rests on hue alone. */
+[data-mech="r"] .r__opt.is-on,
+[data-mech="r"] .r__lead.is-open {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  box-shadow: var(--lux-shadow-1);
+}
+[data-mech="r"] .r__opt.is-on .r__badge,
+[data-mech="r"] .r__lead.is-open .r__badge {
+  background: var(--lux-brand-black);
+  color: var(--lux-on-accent);
+}
+
+/* the key-map button: not a picker, so it may look like the odd one out */
+[data-mech="r"] .r__help {
+  margin-left: auto;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px dashed var(--lux-border-strong);
+  border-radius: var(--lux-radius-full);
+  background: transparent;
+  color: var(--lux-text-faint);
+}
+[data-mech="r"] .r__help:hover { color: var(--lux-accent-strong); border-color: var(--lux-accent-border); }
+[data-mech="r"] .r__help[aria-expanded="true"] { color: var(--lux-accent-strong); border-style: solid; }
+
+/* ------------------------------------------------------------------ the tray */
+/* Nine charts in ONE row: 9 x 38 + 8 x 6 = 390 px inside a 440 px column. The
+   second, indented row the shipped screen needs does not exist here. */
+
+[data-mech="r"] .r__tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px;
+  border: 1px dashed var(--lux-accent-border);
+  border-radius: var(--lux-radius-md);
+  background: var(--lux-surface-2);
+}
+
+/* ------------------------------------------------------------ the chord line */
+/* emacs which-key: what you typed, what it means, what gets you out. Words are
+   allowed here — it is a status line, not a control. */
+
+[data-mech="r"] .r__chord {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  min-height: 20px;
+  font-size: var(--lux-text-xs);
+  color: var(--lux-text-faint);
+}
+[data-mech="r"] .r__chord[data-tone="armed"] { color: var(--lux-accent-strong); }
+[data-mech="r"] .r__chord[data-tone="done"] { color: var(--lux-success-fg); }
+[data-mech="r"] .r__chord[data-tone="gone"] { color: var(--lux-danger-fg); }
+[data-mech="r"] .r__say b { font-weight: 800; }
+
+[data-mech="r"] .r__cap {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font: 700 10px/1 var(--lux-font-mono);
+  /* The map's group heading is uppercased; the keycap inside it must not be, or
+     the map would teach `G` for a badge that says `g`. */
+  text-transform: none;
+  opacity: 0.85;
+}
+
+/* -------------------------------------------------------------- the key map */
+/* Overlays the pad rather than pushing it: the reader wants the map next to the
+   icons it names. Pinned left and right to the column, so it can be taller than
+   the card but can never spill sideways past 440 px. */
+
+[data-mech="r"] .r__map {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  right: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--lux-space-3) var(--lux-space-3) var(--lux-space-2);
+  background: var(--lux-overlay);
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-lg);
+  box-shadow: var(--lux-shadow-3);
+}
+[data-mech="r"] .r__mapclose {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--lux-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--lux-text-muted);
+}
+[data-mech="r"] .r__mapclose:hover { color: var(--lux-text); border-color: var(--lux-border-strong); }
+[data-mech="r"] .r__maplede {
+  margin: 0 30px 10px 0;
+  font-size: var(--lux-text-xs);
+  color: var(--lux-text-muted);
+}
+[data-mech="r"] .r__mapgroup { margin-bottom: 10px; }
+[data-mech="r"] .r__maphead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font: 700 11px/1 var(--lux-font-body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+[data-mech="r"] .r__maplist {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-mech="r"] .r__maprow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--lux-text-xs);
+  color: var(--lux-text);
+}
+[data-mech="r"] .r__maprow span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-mech="r"] .r__mapic { flex: none; display: inline-flex; color: var(--lux-text-muted); }
+
+/* Nothing here animates; the chord line changes text often enough that a
+   transition on it would read as lag rather than as feedback. */

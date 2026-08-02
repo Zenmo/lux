@@ -1,0 +1,375 @@
+/* ============================================================================
+   design-lab-choosing — LAB CSS
+   Three jobs, and nothing else:
+     1. the lab's own chrome (top banner, picker bar, why-popup, numbers panel)
+     2. the SHARED result surface (.res__*), which is byte-identical for all
+        eleven mechanisms — that is what makes the comparison honest
+     3. the shared tooltip (.lab-tip)
+
+   Same visual language as round 1 (design-lab/styles/skeleton.css), so the two
+   rounds read as siblings. Every value comes from a token in
+   frontend/src/lux/lux-tokens.css; there is no hard-coded colour in this file.
+
+   THE CLASS CONTRACT (mechanisms may READ these, never restyle them):
+
+   lab chrome
+     .lab-top  .lab-top__mark  .lab-top__title  .lab-top__sub
+     .lab-bar  .lab-tabs  .lab-tab (.is-on)  .lab-tab__letter  .lab-tab__name
+     .lab-tools  .lab-tool  .lab-tool__key  .lab-tool__val
+     .lab-cmp  .lab-cmp__label  .lab-cmp__btn  .lab-cmp__note
+     .lab-stage (.lab-stage--all)  .lab-card
+     .lab-cardhead  __letter  __names  __name  __tag   .lab-why  .lab-why__i
+     .lab-drive  .lab-drive__key  .lab-sentence
+     .lab-scrim  .lab-pop  __close __eyebrow __title __lede __h3 __body __list __link
+     .lab-nums  .lab-numtable  .lab-numrow(.ok/.bad/--declared)  .lab-numflag  .lab-numhow
+     .lab-foot
+     .lab-tip                      the one shared tooltip node
+     .lab-ic                       every inline icon <svg> from LAB.icon()
+
+   the box a mechanism fills — deliberately opinion-free
+     .chooser                      exactly 440 px wide, no border, no padding,
+                                   no background, no font of its own
+     .chooser > [data-mech="x"]    the mechanism's own root; ALL of its CSS is
+                                   prefixed with that attribute selector
+
+   the shared result surface (written by LAB.resultHtml, never by a mechanism)
+     .res__panel  .res__head  .res__mark  .res__heads  .res__title  .res__sub
+     .res__kpis  .res__kpi  .res__kpi-label  .res__kpi-value  .res__kpi-unit
+     .res__kpi-delta
+     .res__chart  .res__svg  .res__grid  .res__axis  .res__area(--1/--2/--3)
+     .res__line(--1/--2/--3)  .res__tick
+     .res__legend  .res__legend-row  .res__legend-mark(--square/--circle/--s1..s3)
+     .res__legend-name  .res__legend-val  .res__legend-share
+   ============================================================================ */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--lux-bg);
+  color: var(--lux-text);
+  font-family: var(--lux-font-body);
+  font-size: var(--lux-text-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------------------------------------------------------- lab chrome */
+
+.lab-top {
+  padding: 22px 24px 14px;
+  border-bottom: 1px solid var(--lux-border);
+  background: var(--lux-surface);
+}
+.lab-top__mark {
+  display: inline-block;
+  font: 700 11px/1 var(--lux-font-body);
+  letter-spacing: 0.18em;
+  padding: 5px 9px;
+  border: 2px dashed var(--lux-border-strong);
+  color: var(--lux-text-faint);
+  margin-bottom: 10px;
+}
+.lab-top__title {
+  margin: 0;
+  font: 400 var(--lux-text-2xl)/1.1 var(--lux-font-display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--lux-accent);
+}
+.lab-top__sub { margin: 6px 0 0; max-width: 74ch; color: var(--lux-text-muted); font-size: var(--lux-text-sm); }
+
+.lab-bar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 24px;
+  background: var(--lux-surface-2);
+  border-bottom: 1px solid var(--lux-border);
+}
+.lab-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.lab-tab {
+  display: inline-flex; align-items: baseline; gap: 6px;
+  padding: 7px 11px; min-height: 30px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface);
+  color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+  cursor: pointer;
+}
+.lab-tab:hover { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
+.lab-tab__letter { font-weight: 800; font-size: var(--lux-text-sm); }
+/* Selected: filled + heavier + a left bar. Three cues, none of them hue alone. */
+.lab-tab.is-on {
+  background: var(--lux-accent-fill); color: var(--lux-on-accent);
+  border-color: var(--lux-accent-fill); font-weight: 800;
+  box-shadow: inset 3px 0 0 0 var(--lux-brand-black);
+}
+.lab-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.lab-tool {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 11px; min-height: 30px;
+  border: 1px solid var(--lux-border-strong); border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface); color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body); cursor: pointer;
+}
+.lab-tool:hover { color: var(--lux-accent-strong); border-color: var(--lux-accent-border); }
+.lab-tool[aria-pressed="true"] { background: var(--lux-accent-subtle); color: var(--lux-accent-strong); border-color: var(--lux-accent-border); }
+.lab-tool__key {
+  display: inline-grid; place-items: center; width: 16px; height: 16px;
+  border: 1px solid currentColor; border-radius: 3px; font-size: 10px; font-weight: 700; opacity: 0.7;
+}
+.lab-tool__val { font-variant-numeric: tabular-nums; font-weight: 800; }
+
+/* the C strip: the same button twice, one on the browser's own tooltip */
+.lab-cmp {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--lux-border);
+  background: var(--lux-surface);
+  font-size: var(--lux-text-xs); color: var(--lux-text-muted);
+}
+.lab-cmp__label { font-weight: 700; color: var(--lux-text); }
+.lab-cmp__btn {
+  display: inline-grid; place-items: center; width: 34px; height: 34px;
+  border: 1px solid var(--lux-border-strong); border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface-2); color: var(--lux-text); cursor: pointer;
+}
+.lab-cmp__btn:hover { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
+.lab-cmp__note { max-width: 70ch; }
+
+.lab-stage { padding: 24px; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+.lab-stage--all .lab-card { flex: 0 0 auto; }
+
+/* The colour is restated here rather than inherited from <body>: <body> is one of
+   the few nodes never re-created when the theme switches, and this browser keeps
+   its previous computed value, which would leave dark text on a dark card. */
+.lab-card {
+  display: flex; flex-direction: column; gap: 10px;
+  width: var(--lux-rail-right-w, 440px);
+  max-width: 100%;
+  color: var(--lux-text);
+}
+.lab-cardhead { display: flex; align-items: center; gap: 10px; }
+.lab-cardhead__letter {
+  display: inline-grid; place-items: center; flex: none;
+  width: 30px; height: 30px;
+  border: 2px solid var(--lux-text); border-radius: 50%;
+  font: 800 14px/1 var(--lux-font-body);
+}
+.lab-cardhead__names { display: flex; flex-direction: column; min-width: 0; }
+.lab-cardhead__name { font: 700 var(--lux-text-sm)/1.2 var(--lux-font-body); }
+.lab-cardhead__tag { font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+.lab-why {
+  margin-left: auto; flex: none;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 26px; padding: 4px 10px 4px 5px;
+  border: 1px solid var(--lux-border-strong); border-radius: var(--lux-radius-full);
+  background: var(--lux-surface); color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body); cursor: pointer;
+}
+.lab-why:hover { color: var(--lux-accent-strong); border-color: var(--lux-accent-border); background: var(--lux-accent-subtle); }
+.lab-why__i {
+  display: inline-grid; place-items: center; width: 18px; height: 18px;
+  border-radius: 50%; border: 1px solid currentColor;
+  font: italic 700 11px/1 Georgia, serif;
+}
+
+/* "how to drive it" — one line, in words, above the icons */
+.lab-drive {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--lux-accent-border);
+  background: var(--lux-surface-2);
+  color: var(--lux-text-muted);
+  font-size: var(--lux-text-xs);
+}
+.lab-drive__key {
+  flex: none; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+
+/* what the mechanism just selected, in a full sentence — words are allowed here */
+.lab-sentence {
+  padding: 7px 10px;
+  border: 1px dashed var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface);
+  color: var(--lux-text);
+  font-size: var(--lux-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.lab-sentence b { font-weight: 800; }
+
+/* the box each mechanism fills. It has NO visual opinions on purpose: no
+   border, no padding, no background, no radius, no font of its own. Anything
+   you see inside it was drawn by the mechanism. */
+.chooser {
+  width: var(--lux-rail-right-w, 440px);
+  max-width: 100%;
+  min-height: 8px;
+}
+.chooser > [data-mech] { width: 100%; }
+
+.chooser__empty {
+  padding: 14px;
+  border: 1px dashed var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  color: var(--lux-text-faint);
+  font-size: var(--lux-text-xs);
+}
+
+/* the why popup */
+.lab-scrim { position: fixed; inset: 0; z-index: 60; background: var(--lux-backdrop); }
+.lab-pop {
+  position: fixed; z-index: 61; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 560px; max-width: 92vw; max-height: 86vh; overflow-y: auto;
+  background: var(--lux-overlay); color: var(--lux-text);
+  border: 1px solid var(--lux-border-strong); border-radius: var(--lux-radius-brand);
+  box-shadow: var(--lux-shadow-3); padding: 22px 24px 24px;
+}
+.lab-pop__close {
+  position: absolute; top: 10px; right: 10px; width: 30px; height: 30px;
+  border: 1px solid var(--lux-border); border-radius: 50%;
+  background: transparent; color: var(--lux-text-muted); cursor: pointer;
+  display: grid; place-items: center;
+}
+.lab-pop__close:hover { color: var(--lux-text); border-color: var(--lux-border-strong); }
+.lab-pop__eyebrow { margin: 0; font: 700 11px/1 var(--lux-font-body); letter-spacing: 0.14em; text-transform: uppercase; color: var(--lux-text-faint); }
+.lab-pop__title { margin: 4px 0 0; font: 400 var(--lux-text-xl)/1.15 var(--lux-font-display); text-transform: uppercase; letter-spacing: 0.04em; color: var(--lux-accent); }
+.lab-pop__lede { margin: 8px 0 0; font-size: var(--lux-text-base); color: var(--lux-text); }
+.lab-pop__h3 { margin: 20px 0 6px; font: 700 11px/1 var(--lux-font-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--lux-text-faint); }
+.lab-pop__body { margin: 0; font-size: var(--lux-text-sm); color: var(--lux-text-muted); }
+.lab-pop__body p { margin: 0 0 8px; }
+.lab-pop__list { margin: 0; padding-left: 18px; font-size: var(--lux-text-sm); color: var(--lux-text-muted); }
+.lab-pop__list li { margin-bottom: 4px; }
+.lab-pop__link { margin: 14px 0 0; }
+.lab-pop__link a { color: var(--lux-accent); font-weight: 600; font-size: var(--lux-text-sm); }
+
+.lab-nums { width: 100%; }
+.lab-numtable { width: 100%; border-collapse: collapse; font-size: var(--lux-text-xs); }
+.lab-numtable th { text-align: left; font-weight: 700; color: var(--lux-text-faint); border-bottom: 1px solid var(--lux-border); padding: 4px 6px; }
+.lab-numtable td { padding: 3px 6px; border-bottom: 1px solid var(--lux-border); color: var(--lux-text-muted); font-variant-numeric: tabular-nums; }
+/* The verdict belongs on the FLOOR cell, which is where "✓ pass" / "✕ FAIL" is
+   printed. It used to land on the last cell, which is the provenance column. */
+.lab-numrow.ok td:nth-child(3) { color: var(--lux-success-fg); font-weight: 700; }
+.lab-numrow.bad td:nth-child(3) { color: var(--lux-danger-fg); font-weight: 700; }
+
+/* Two of the six rows are not measurements. The clicks and the keystrokes are
+   whatever the mechanism's author wrote into LAB_META[id].cost, and they are the
+   two numbers a reader compares mechanisms on — so they are marked three times
+   over: in the row label, by a "claim" pill beside the value, and by this warning
+   wash across the whole row. Without it a declared number wears a measurement's
+   clothes. */
+.lab-numrow--declared td { background: var(--lux-warning-bg); }
+.lab-numrow--declared td:first-child { border-left: 3px solid var(--lux-warning-fg); }
+.lab-numrow--declared td i { font-style: normal; color: var(--lux-warning-fg); font-weight: 700; white-space: nowrap; }
+.lab-numflag {
+  display: inline-block; margin-left: 6px; padding: 0 5px;
+  border: 1px solid var(--lux-warning-fg); border-radius: var(--lux-radius-full);
+  font-size: 9px; line-height: 14px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--lux-warning-fg); vertical-align: 1px;
+}
+.lab-numhow { color: var(--lux-text-faint); }
+.lab-numtable tfoot td {
+  border-bottom: 0; padding-top: 6px;
+  color: var(--lux-text-faint); font-variant-numeric: normal;
+}
+.lab-numtable tfoot code { font-family: var(--lux-font-mono); font-size: 0.95em; }
+
+.lab-foot { padding: 8px 24px 40px; max-width: 96ch; color: var(--lux-text-faint); font-size: var(--lux-text-xs); }
+.lab-foot h2 { font: 700 11px/1 var(--lux-font-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--lux-text-faint); margin: 18px 0 6px; }
+.lab-foot code { font-family: var(--lux-font-mono); }
+.lab-foot ul { margin: 0; padding-left: 18px; }
+.lab-foot li { margin-bottom: 4px; }
+
+/* --------------------------------------------------------------- the tooltip */
+
+.lab-tip {
+  position: fixed; z-index: 90; top: 0; left: 0;
+  pointer-events: none;
+  max-width: 260px;
+  padding: 4px 8px;
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-info-popover-bg, var(--lux-brand-black));
+  color: var(--lux-info-popover-fg, var(--lux-on-accent));
+  font: 600 var(--lux-text-xs)/1.3 var(--lux-font-body);
+  white-space: nowrap;
+  box-shadow: var(--lux-shadow-2);
+}
+.lab-tip[data-motion="fade"] { animation: lab-tip-in 90ms ease-out; }
+@keyframes lab-tip-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .lab-tip[data-motion="fade"] { animation: none; }
+}
+
+/* ------------------------------------------------- the shared result surface */
+/* Identical under every mechanism. If a mechanism restyles anything below, the
+   comparison stops being about choosing and starts being about looks again —
+   which is what round 1 already did. */
+
+.res__panel {
+  display: flex; flex-direction: column; gap: var(--lux-space-3);
+  padding: var(--lux-space-3);
+  background: var(--lux-surface);
+  color: var(--lux-text);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-lg);
+  box-shadow: var(--lux-shadow-1);
+}
+.res__head { display: flex; align-items: center; gap: 10px; }
+.res__mark { flex: none; display: inline-flex; color: var(--lux-accent); }
+.res__heads { display: flex; flex-direction: column; min-width: 0; }
+.res__title {
+  margin: 0;
+  font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
+  text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--lux-accent);
+}
+.res__sub { font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+
+.res__kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: var(--lux-space-2); }
+.res__kpi {
+  display: flex; flex-direction: column; min-width: 0;
+  padding: var(--lux-space-2);
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+}
+.res__kpi-label { font-size: var(--lux-text-xs); font-weight: 600; color: var(--lux-text-faint); }
+.res__kpi-value { font: 600 var(--lux-text-lg)/1.1 var(--lux-font-heading); margin-top: 3px; font-variant-numeric: tabular-nums; }
+.res__kpi-unit { margin-left: 4px; font-size: var(--lux-text-xs); color: var(--lux-text-muted); font-family: var(--lux-font-body); font-weight: 400; }
+.res__kpi-delta { margin-top: 2px; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+
+.res__chart { position: relative; }
+.res__svg { display: block; width: 100%; height: auto; aspect-ratio: 400 / 150; }
+.res__grid { stroke: var(--lux-border); stroke-width: 1; }
+.res__axis { stroke: var(--lux-border-strong); stroke-width: 1; }
+.res__area { stroke: none; }
+.res__line { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.res__line--1 { stroke: var(--lux-series-electricity); }
+.res__line--2 { stroke: var(--lux-series-solar); }
+.res__line--3 { stroke: var(--lux-type-heat); }
+.res__area--1 { fill: color-mix(in srgb, var(--lux-series-electricity) 12%, transparent); }
+.res__area--2 { fill: color-mix(in srgb, var(--lux-series-solar) 18%, transparent); }
+.res__area--3 { fill: color-mix(in srgb, var(--lux-type-heat) 14%, transparent); }
+.res__tick { font-size: 8px; fill: var(--lux-text-faint); font-family: var(--lux-font-body); }
+
+.res__legend { display: flex; flex-direction: column; gap: 3px; }
+.res__legend-row { display: grid; grid-template-columns: 12px 1fr auto auto; align-items: baseline; gap: 8px; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+.res__legend-mark { width: 9px; height: 9px; align-self: center; background: currentColor; border: 1px solid var(--lux-border-strong); }
+/* Square versus circle is a MEANING cue (demand versus production), never decoration. */
+.res__legend-mark--square { border-radius: 2px; }
+.res__legend-mark--circle { border-radius: 50%; }
+.res__legend-mark--s1 { color: var(--lux-series-electricity); }
+.res__legend-mark--s2 { color: var(--lux-series-solar); }
+.res__legend-mark--s3 { color: var(--lux-type-heat); }
+.res__legend-name { color: var(--lux-text); }
+.res__legend-val, .res__legend-share { font-variant-numeric: tabular-nums; }
+
+/* Focus is never removed by a mechanism; if one forgets, this is the floor. */
+.chooser :focus-visible,
+.lab-tab:focus-visible, .lab-tool:focus-visible, .lab-why:focus-visible, .lab-cmp__btn:focus-visible {
+  outline: 2px solid var(--lux-focus); outline-offset: 2px;
+}

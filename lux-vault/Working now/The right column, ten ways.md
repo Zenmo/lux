@@ -6,6 +6,9 @@
 
 *The reasoning behind working this way — what other teams do, and the round-by-round loop — is [[Proposal - a try-out page for one part of the screen]]. This note is what got built and what it measures.*
 
+> [!info] **This round changed only the look. Round 2 changes how you pick.**
+> All ten variants below leave the selection mechanism exactly as it is: a row of word buttons you click. [[Choosing a chart, eleven ways]] is the second page, on port 5181, where the picking itself works eleven different ways and every control is an icon. **Answer that one first** — what a radial menu should look like is a different argument from what a row of buttons should look like.
+
 ## What you are looking at
 
 The right-hand column of the main screen: the three big tabs (Energy · Financial · Sustainability), the grey *click here to compute a year* banner, the row of six chart buttons with the three that did not fit underneath, the three rows of radio choices, and then the chart with its title, its key figures and its legend.

@@ -1,0 +1,194 @@
+/* ============================================================================
+   MECHANISM K — "Palette". One field, one dropped list, one state strip.
+
+   Every selector below starts with [data-mech="k"], so nothing here can reach
+   the other ten cards in the A (all eleven side by side) view. No colour is
+   written out: every value is a token from frontend/src/lux/lux-tokens.css, so
+   the card follows the app in both themes without a single @media rule of its
+   own.
+
+   The layout has one rule of its own worth stating: the dropped list is
+   absolutely positioned, so it never changes the height of the card. That is
+   deliberate — a palette that pushed the result panel down by 300 px every time
+   you focused it would be unusable in a column that is mostly result.
+   ============================================================================ */
+
+[data-mech="k"] {
+  display: block;
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+
+[data-mech="k"] .k__wrap {
+  position: relative;          /* the anchor the dropped list hangs from */
+}
+
+/* ------------------------------------------------------------------- field -- */
+
+[data-mech="k"] .k__field {
+  display: flex;
+  align-items: center;
+  gap: var(--lux-space-2);
+  min-height: 40px;
+  padding: 0 var(--lux-space-2) 0 var(--lux-space-3);
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  transition: border-color var(--lux-transition);
+}
+/* Two cues when it is live, neither of them hue on its own: a heavier border and
+   a ring. The input keeps the lab's shared focus outline as well. */
+[data-mech="k"] .k__field:focus-within {
+  border-color: var(--lux-accent-border);
+  box-shadow: 0 0 0 3px var(--lux-accent-subtle);
+}
+
+[data-mech="k"] .k__field-ic {
+  flex: none;
+  display: inline-flex;
+  color: var(--lux-text-muted);
+}
+
+[data-mech="k"] .k__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 9px 0;
+  border: 0;
+  background: transparent;
+  color: var(--lux-text);
+  font: 600 var(--lux-text-base)/1.2 var(--lux-font-body);
+}
+
+/* The keycap is a hint about the keyboard, not a label for a choice: it names
+   no chart, no period and no carrier. */
+[data-mech="k"] .k__key {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: 4px;
+  color: var(--lux-text-faint);
+  font: 700 11px/1 var(--lux-font-mono);
+}
+[data-mech="k"] .k__field:focus-within .k__key { opacity: 0.35; }
+
+/* -------------------------------------------------------------- the strip --- */
+/* What is selected right now, in icons. It picks nothing; it exists so that an
+   icon-only field is not a black box between two uses. */
+
+[data-mech="k"] .k__now {
+  display: flex;
+  align-items: center;
+  gap: var(--lux-space-1_5);
+  margin-top: var(--lux-space-2);
+  padding: 0 2px;
+  color: var(--lux-text-muted);
+}
+[data-mech="k"] .k__now-ic {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 4px;
+}
+[data-mech="k"] .k__now-ic:hover { color: var(--lux-text); background: var(--lux-surface-2); }
+[data-mech="k"] .k__now-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--lux-space-1);
+  background: var(--lux-border-strong);
+}
+
+/* --------------------------------------------------------- the dropped list -- */
+
+[data-mech="k"] .k__pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 100%;                 /* exactly the column: it can never spill sideways */
+  z-index: 30;
+  background: var(--lux-overlay);
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-md);
+  box-shadow: var(--lux-shadow-2);
+  overflow: hidden;
+}
+[data-mech="k"] .k__pop[hidden] { display: none; }
+
+[data-mech="k"] .k__list {
+  position: relative;          /* the offsetTop the keyboard scrolling measures */
+  max-height: 296px;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--lux-space-1);
+  list-style: none;
+}
+
+[data-mech="k"] .k__head {
+  padding: 8px var(--lux-space-2) 3px;
+  font: 700 10px/1 var(--lux-font-body);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+
+[data-mech="k"] .k__row {
+  display: grid;
+  grid-template-columns: 20px 1fr auto 14px;
+  align-items: center;
+  gap: var(--lux-space-2);
+  min-height: 30px;
+  padding: 4px var(--lux-space-2);
+  border-radius: 4px;
+  cursor: pointer;
+}
+[data-mech="k"] .k__row-ic { display: inline-flex; color: var(--lux-text-muted); }
+[data-mech="k"] .k__row-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--lux-text-sm);
+  color: var(--lux-text);
+}
+/* The group name is what tells the two "Day" rows apart — one is a period, one
+   is a resolution — so it is dim but never absent. */
+[data-mech="k"] .k__row-kind {
+  font-size: var(--lux-text-xs);
+  color: var(--lux-text-faint);
+}
+[data-mech="k"] .k__row-check { display: inline-flex; color: var(--lux-accent); }
+
+/* Already selected: the check plus a weight step, so it reads without colour. */
+[data-mech="k"] .k__row.is-on .k__row-label { font-weight: 700; }
+[data-mech="k"] .k__row.is-on .k__row-ic { color: var(--lux-accent); }
+
+/* The keyboard cursor: fill, a left bar and a text-colour step. Three cues. */
+[data-mech="k"] .k__row.is-active {
+  background: var(--lux-accent-subtle);
+  box-shadow: inset 3px 0 0 0 var(--lux-accent);
+}
+[data-mech="k"] .k__row.is-active .k__row-label { color: var(--lux-accent-strong); }
+[data-mech="k"] .k__row.is-active .k__row-ic { color: var(--lux-accent-strong); }
+
+[data-mech="k"] .k__none {
+  padding: var(--lux-space-3) var(--lux-space-2);
+  font-size: var(--lux-text-sm);
+  color: var(--lux-text-faint);
+}
+
+[data-mech="k"] .k__foot {
+  display: flex;
+  gap: var(--lux-space-3);
+  padding: 5px var(--lux-space-2);
+  border-top: 1px solid var(--lux-border);
+  background: var(--lux-surface-2);
+  font-size: var(--lux-text-xs);
+  color: var(--lux-text-faint);
+}
+[data-mech="k"] .k__foot b {
+  font-family: var(--lux-font-mono);
+  font-weight: 700;
+  color: var(--lux-text-muted);
+}
