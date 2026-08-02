@@ -67,7 +67,10 @@
   }
 </script>
 
-<div class="group relative w-full">
+<!-- `lux-chart-host` is the handle A-47 needs: the results panel greys every chart on the screen with ONE
+     rule that targets this class, so no chart can be left at full strength while the tiles beside it are
+     dimmed. It carries no styling of its own here — it is a name, not a look. -->
+<div class="lux-chart-host group relative w-full">
   <div bind:this={el} class="w-full" style="height:{height}px"></div>
   <!-- E5 focus repair (E0 audit §6.2 variant 5): this button removed the token focus ring and replaced it with
        ring-accent/50, which measures 2.22-2.60:1 against the surfaces it lands on — below WCAG 1.4.11's 3:1

@@ -10,6 +10,7 @@
   // Both button rows are built from lib/results.ts — registry-driven, never hardcoded markup (issue #5) — and
   // every label comes from lib/i18n/labels.ts. Charts the engine can already feed render live; the rest show an
   // honest "nog geen data" state (the AnyLogic gr_chartBlocker analogue).
+  import { tick } from 'svelte'
   import Panel from './Panel.svelte'
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
@@ -20,6 +21,8 @@
   import SegmentedControl from './SegmentedControl.svelte'
   import CapexConfigModal from './CapexConfigModal.svelte'
   import NetloadHeatmap from './NetloadHeatmap.svelte'
+  import RunNotices from './RunNotices.svelte'
+  import type { Unhonoured } from '../queue'
   import { HEAT_SCALES, type HeatScaleId } from '../netloadHeatmap.js'
   import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../capexAssets'
   import { CHART_INFO } from '../chartInfo.js'
@@ -65,9 +68,57 @@
     engineVersion?: string
   }
 
-  let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false }:
+  let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false,
+        stale = false, pendingCount = 0, runError = null, notHonoured = [], refreshFailed = false,
+        onrun = undefined, ondiscard = undefined, ondismisserror = undefined, onreload = undefined }:
     { data: UiData; busy?: boolean; highlightId?: string | null; baseline?: Record<string, number | null | undefined> | null;
-      dataset?: string; live?: boolean } = $props()
+      dataset?: string; live?: boolean
+      // ── A-47: nothing recomputes by itself ────────────────────────────────────────────────────────────
+      // App owns the queue of moved controls (see "NOTHING RECOMPUTES BY ITSELF" in App.svelte). This panel
+      // gets four things from it: whether anything is queued, how many, whether the last run failed, and the
+      // two buttons to empty the queue.
+      /** the numbers below belong to the previous run; the controls no longer agree with them */
+      stale?: boolean
+      /** how many settings are waiting — the band says the number, the way the company screen does */
+      pendingCount?: number
+      /** the engine's own sentence after a FAILED run; the queue is still standing */
+      runError?: string | null
+      /** A-47: controls the last run's engine took a different value for than the one it was sent */
+      notHonoured?: readonly Unhonoured[]
+      /** A-47: the last run went through but the catalog re-read after it did not — the values are live and
+          the controls may not be showing them */
+      refreshFailed?: boolean
+      /** run the queued batch: exactly one POST /values, one recompute */
+      onrun?: () => void
+      /** put every control back where the last run left it; no request */
+      ondiscard?: () => void
+      /** clear the failure line (the queue and both buttons stay) */
+      ondismisserror?: () => void
+      /** read the whole screen again from the engine — the one action that helps after a failed re-read */
+      onreload?: () => void } = $props()
+
+  /**
+   * A-47 — the outputs are greyed whenever they may not match the controls: our own run is in flight
+   * (`busy`, as before) or something is queued and has not been computed yet (`stale`, new). The dimming is
+   * the THIRD cue, never the only one: the band says it in words and the "verouderd" tag stands above the
+   * results. Colour/opacity alone never carries a meaning in this app.
+   */
+  const dimmed = $derived(busy || stale)
+
+  // FOCUS IS NOT DROPPED (defect 9). Pressing the run button swaps it for the busy band, and the browser
+  // parks focus on <body> — measured: `document.activeElement` became BODY for the whole ~11 s run. The
+  // press is remembered and focus is put back when the run ends: on the button if it is still there (a run
+  // that failed, or that was started with an empty queue), otherwise on the results region itself, so the
+  // reader lands on the fresh numbers instead of at the top of the document.
+  let runBtnEl = $state<HTMLButtonElement | null>(null)
+  let resultsRegionEl = $state<HTMLDivElement | null>(null)
+  let restoreFocus = false
+  function startRun(): void { restoreFocus = true; onrun?.() }
+  $effect(() => {
+    if (busy || !restoreFocus) return
+    restoreFocus = false
+    tick().then(() => (runBtnEl ?? resultsRegionEl)?.focus())
+  })
 
   // Verschil t.o.v. de Huidige-situatie-baseline (leeg bij Huidige zelf of ontbrekende baseline). ppMode = het
   // KPI is een fractie -> toon het verschil in procentpunten. Teken via +/−; verwaarloosbaar verschil = leeg.
@@ -202,6 +253,18 @@
     id: String(i), label: tf('results.prof.day', { n: i + 1 }),
   })))
   let profDay = $state(0)
+
+  // A-47 defect 8 — AND THE CHARTS GO GREY WITH THE TILES. Auke asked for "the output of the yearly
+  // calculations is greyed out"; until now only the TILES were, because every `opacity-60` wrapper on this
+  // screen sits around a KPI grid, a legend or a gauge pair, and the chart canvas — the biggest thing on the
+  // screen — kept its full strength beside them. Measured while stale: `.gauges` 0.6, chart canvas 1.0.
+  // The dimming is applied to the chart HOSTS by ONE rule in the style block (`.lux-chart-host`, a class
+  // ChartPanel and NetloadHeatmap carry), so no chart can be forgotten and no new chart escapes it.
+  // THE LIVE VIEW IS THE EXCEPTION and keeps its full strength: it is not a picture of the year's results,
+  // it is a cursor playing the previous run back, and it says so in words directly above itself.
+  const liveView = $derived(chart?.id === 'profielen' && profPeriod === 'live')
+  const dimCharts = $derived(dimmed && !liveView)
+
   // "Alle energiedragers" reads the same sankey year totals the Totalen view reads, so the two screens print one
   // set of numbers; the legend below the bars is the same swatch + name + MWh + % row.
   const profAllImportRows = $derived(carrierTotals(data.sankey, 'ALL', 'import'))
@@ -574,20 +637,65 @@
        here the banner sits ABOVE the control block instead of replacing it, so tabs and radios stay usable
        while the engine recomputes - the original greys them out and makes you wait. -->
   {#if busy}
-    <div class="cta cta--busy" role="status" aria-live="polite">
+    <!-- No `aria-live` here since A-47 defect 9: the ONE polite region for the whole queue story lives in
+         App.svelte and announces the count, the start of a run and its end. Two regions saying the same
+         thing is two announcements. -->
+    <div class="cta cta--busy">
       <span class="cta__spinner" aria-hidden="true"></span>
       <span>{tf('results.banner.simulating', { status: t('results.header.recomputing') })}</span>
     </div>
-  {:else if !isFullYear}
-    <div class="cta">
-      <span class="cta__mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 4 4-4 4"/></svg>
-      </span>
-      <span>{t('results.banner.clickToRun')}
-        <span class="cta__note">{t('results.banner.clickToRunNote')}</span>
-      </span>
+  {:else if stale || !isFullYear}
+    <!-- ── A-47: THE BANNER IS THE BUTTON ─────────────────────────────────────────────────────────────────
+         It kept its words, its play glyph and its place, and it is now a real <button> that starts the run —
+         until today it was a plain <div> telling the reader to go left and pick a scenario, which was the one
+         thing that DID start a run behind their back. It stands up in two cases:
+           · something is queued (`stale`) — then it also says how many settings are waiting, and a ghost
+             "put everything back" sits beside it, exactly as on the company screen;
+           · no full year has been computed yet (`!isFullYear`) — the first-run case it already covered.
+         `aria-live` is not on this: it is a control, and a control that announces itself on every change
+         would talk over the reader. The band that DOES announce is the busy one above. -->
+    <div class="ctarow">
+      <button
+        type="button"
+        class="cta"
+        data-testid="results-run"
+        bind:this={runBtnEl}
+        title={stale ? t('results.stale.runTitle') : t('results.stale.runFirstTitle')}
+        disabled={!onrun}
+        onclick={startRun}>
+        <span class="cta__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 4 4-4 4"/></svg>
+        </span>
+        <span>{t('results.banner.clickToRun')}
+          <span class="cta__note" data-testid="results-stale-count">
+            {#if stale}{tf('results.stale.body', { n: pendingCount })}{:else}{t('results.banner.clickToRunNote')}{/if}
+          </span>
+        </span>
+      </button>
+      {#if stale && ondiscard}
+        <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost cta__discard" data-testid="results-discard"
+                onclick={() => ondiscard?.()}>{t('results.stale.discard')}</button>
+      {/if}
     </div>
   {/if}
+  <!-- A-47 defect 3: A FAILED RUN NEVER REPLACES THE APPLICATION. It used to set the app-level `error`,
+       which swapped the entire screen — map, left rail, results, run button, discard button — for one
+       hard-coded panel saying the DATASET could not be loaded, which was false: only the recompute failed,
+       and the only way back was a reload. It now prints the engine's own sentence right here, beside the
+       button that started it, with the queue and both buttons still standing. Same shape as the company
+       screen's `company-rejected` line. -->
+  {#if runError}
+    <div class="runerr" role="alert" data-testid="results-run-error">
+      <p>{t('results.stale.runFailed')} — {runError}</p>
+      {#if ondismisserror}
+        <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="results-run-error-ok"
+                onclick={() => ondismisserror?.()}>{t('results.stale.dismissError')}</button>
+      {/if}
+    </div>
+  {/if}
+  <!-- A-47 defects 1 and 2: a run that succeeded but did NOT do what was asked still has to say so. Neither
+       of these is a failed run, so neither uses the line above; both sit beside the same button. -->
+  <RunNotices {notHonoured} {refreshFailed} {onreload} />
 
   <!-- ===== 3. THE CONTROL CARD - sub-pills, then the selected chart's radio chains ===========================
        The original's white card with the teal border: a light band carrying the chart pills (Profielen /
@@ -667,6 +775,12 @@
        verliest rand/schaduw/achtergrond (zie .resultsurface in de stijlen), zodat het echt één
        oppervlak leest en geen kaart-in-kaart. -->
   <div class="resultsurface">
+  <!-- A-47, cue two of three: the WORD above the results, so the grey underneath is never the only thing
+       saying that these numbers are old. Same word and same dashed box as the company screen's tag. It
+       reads `verouderd`, not `fout` — the numbers are not wrong, they are from the previous run. -->
+  {#if dimmed}
+    <p class="stale-tag" data-testid="results-stale-tag">{t('results.stale.tag')}</p>
+  {/if}
   <!-- ===== 4. THE BIG CHART TITLE + info button ============================================================
        (was: blocky display face OUTSIDE the white card, like the original — overruled by Auke 26 Jul) -->
   {#if chart}
@@ -694,7 +808,7 @@
     </button>
   </div>
   {#if kpiOpen}
-    <div id="kpi-strip" class="lux-kpi-grid--sm grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
+    <div id="kpi-strip" class="lux-kpi-grid--sm grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={dimmed}>
       <KpiCard label={t('results.kpi.production')} value={fmtMWh(k.totalElectricityProduced_MWh)} unit="MWh" deltaText={deltaText('totalElectricityProduced_MWh', fmtMWh)} />
       <KpiCard label={t('results.kpi.consumption')} value={fmtMWh(k.totalElectricityConsumed_MWh)} unit="MWh" deltaText={deltaText('totalElectricityConsumed_MWh', fmtMWh)} />
       <KpiCard label={t('results.kpi.import')} value={fmtMWh(k.totalEnergyImport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyImport_MWh', fmtMWh)} />
@@ -711,8 +825,11 @@
     </div>
   {/if}
 
-  <!-- Large graph area: exactly ONE chart, the selected slot -->
-  <div id="results-tabpanel" role="tabpanel" aria-labelledby={`chart-slot-${slot}`} tabindex="0" class="flex flex-col gap-3">
+  <!-- Large graph area: exactly ONE chart, the selected slot.
+       `is-stale` is what dims every chart canvas inside it (A-47 defect 8) — see `.lux-chart-host` in the
+       style block. It is also the element focus lands on when a run ends and the run button is gone. -->
+  <div id="results-tabpanel" role="tabpanel" aria-labelledby={`chart-slot-${slot}`} tabindex="0"
+       class="flex flex-col gap-3" class:is-stale={dimCharts} bind:this={resultsRegionEl}>
   {#if chart}
     {#if chart.available}
       <!-- The card carries no title of its own any more: the original puts the blocky all-caps chart name and
@@ -769,6 +886,29 @@
                LIVE comes first and stands on its own: it plays the computed year back on a clock, so the
                carrier and resolution rows say nothing about it and are simply not read here. -->
           {#if profPeriod === 'live'}
+            <!-- ── A-47: THE LIVE VIEW IS THE ONE EXCEPTION, AND IT SAYS WHY ──────────────────────────────
+                 Auke's premise for this exception was that the live view "simply calculates the next day on
+                 the new settings", so it may keep going while everything else waits. It does not calculate
+                 anything. Two files in this repo state it outright — LiveSimChart.svelte:2-7 ("wat hier
+                 meeloopt is dus een CURSOR over een jaar dat al berekend is - afspelen, niet rekenen") and
+                 lib/map/sunClock.svelte.js:11-14 — and LiveSimControls.svelte:28-31 already prints it on
+                 screen. Its data is `data.yearBalance_kW`: the very payload the queue has just invalidated.
+                 So the honest version of what was asked:
+                   · it KEEPS RUNNING — not frozen, not disabled, not dimmed away. That half of the ask holds,
+                     and an animation that stops dead is a worse answer than one that admits what it shows;
+                   · it carries a line saying it is playing the PREVIOUS run, because that is what it is.
+                 What is deliberately NOT built here is a forward simulation. Inventing one would mean writing
+                 physics into the frontend that only the engine has, and the engine has no per-day entry
+                 point — `f_runRapidSimulation` computes the whole year in one call (11-16 s measured). -->
+            {#if stale}
+              <p class="livenote" data-testid="results-live-stale-note">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px">
+                  <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+                </svg>
+                <span>{t('results.stale.liveNote')}</span>
+              </p>
+            {/if}
             <LiveSimControls />
             <LiveSimChart yearBalance_kW={data.yearBalance_kW} timeStep_h={timeStep}
                           summerWeek={liveSummerWeek} winterWeek={liveWinterWeek} height={H.main} />
@@ -781,7 +921,7 @@
             <NotBuiltYet name={tf('results.prof.viewName', { label: t('common.allCarriers') })}
                          note={t('results.prof.carrier.allGap')} />
             <p class="mb-2 mt-3 text-xs text-faint">{tl('results.prof.carrier.allTotals')}</p>
-            <div class:opacity-60={busy}>
+            <div class:opacity-60={dimmed}>
               <ChartPanel build={() => carrierTotalsOption(data.sankey, 'ALL')} height={H.main}
                 label={`${t('company.res.totals')} ${t('common.allCarriers')}`} />
               <div class="totlegend">
@@ -815,7 +955,7 @@
                      makes it 410 px; H.stack hands back the height the second column used to pay for.
                      Comparing does not get worse: both days share the same x-axis length, so stacked they
                      line up hour under hour — side by side they did too, but at half the scale. -->
-                <div class="flex flex-col gap-3" class:opacity-60={busy}>
+                <div class="flex flex-col gap-3" class:opacity-60={dimmed}>
                   <div>
                     <p class="mb-1 text-xs text-faint">{tf('results.prof.summerDay', { n: profDay + 1 })}
                       <span class="text-faint">({dayHourLabel(dayStartZomer)})</span>.</p>
@@ -860,7 +1000,7 @@
                  — ~3.6 quarter-hours per pixel, at which no daily peak is a shape any more. Stacked it is
                  378 px, and 410 px once the Panel padding below is gone; on the wide rail (600 px) the
                  same pair goes from 263 px per chart to 570 px. -->
-            <div class="flex flex-col gap-3" class:opacity-60={busy}>
+            <div class="flex flex-col gap-3" class:opacity-60={dimmed}>
               {#if profRes === 'dag'}
                 <!-- R1: dag {n} uit elk van de twee weekslices — dezelfde kwartierwaarden, 96 in plaats van 672. -->
                 <div>
@@ -888,7 +1028,7 @@
             {@const wk = profPeriod === 'hoogste' ? data.winterWeek : data.summerWeek}
             {@const wkName = t(profPeriod === 'hoogste' ? 'results.prof.weekWinter' : 'results.prof.weekSummerLowest')}
             {@const dagName = tf('results.prof.dayName', { week: wkName, n: profDay + 1 })}
-            <div class="flex flex-col gap-3" class:opacity-60={busy}>
+            <div class="flex flex-col gap-3" class:opacity-60={dimmed}>
               {#if profRes === 'dag'}
                 <!-- R1: Consumptie boven, Productie eronder — dezelfde stapeling als bij Week, maar over
                      de 96 kwartieren van één dag uit dezelfde slice. -->
@@ -939,7 +1079,7 @@
                off the engine's own duration curves (see the R1 header in lib/charts.ts). Where that split cannot
                be measured — another carrier, or a run shorter than a full year — the view falls back to the YEAR
                TOTALS of the selected carrier, with one line saying why the split is absent. -->
-          <div class="mb-3" class:opacity-60={busy}>
+          <div class="mb-3" class:opacity-60={dimmed}>
             {#if totShowYear}
               <!-- The split the original offers here is not built for this combination, and the label saying so
                    stands above the fallback rather than instead of it (Auke, 29 Jul). -->
@@ -1085,7 +1225,7 @@
               <p class="mb-2 text-xs text-faint">{t('results.net.sortedCaption')}</p>
               <ChartPanel build={() => netLoadOption(data.netLoad, netMode)} height={H.main} label={`${t('results.chartTitle.netbelasting')} ${modeName(netMode)}`} />
               {#if netView === 'jaar'}
-                <div class="gauges" class:opacity-60={busy}>
+                <div class="gauges" class:opacity-60={dimmed}>
                   <div class="gauge">
                     <p class="gauge__label">{t('results.net.maxOfftake')}</p>
                     <div class="gauge__ring gauge__ring--delivery">
@@ -1115,7 +1255,7 @@
             </div>
           {:else}
             {@const cap = batteryCapacityText(b.capacity_MWh)}
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
+            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={dimmed}>
               <KpiCard label={t('results.bat.capacity')} value={cap.value} unit={cap.unit} />
               <KpiCard label={t('results.bat.cycles')} value={fmt1f(batCycles)} context={batMode === 'jaar' ? t('results.bat.overYear') : t(batMode === 'zomer' ? 'results.bat.inSummerPeakWeek' : 'results.bat.inWinterPeakWeek')} />
               <KpiCard label={t('common.lifetime')} value={fmt2f(b.lifetime_yr)} unit={t('results.unit.year')} context={t('results.bat.lifetimeContext')} />
@@ -1156,7 +1296,7 @@
           {:else}
             {@const fullYear = (data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760}
             {@const showMonthly = fullYear && (co2Effective !== 'Totaal' || co2Support === 'Monthly')}
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
+            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={dimmed}>
               <!-- f_setYearlyKPIs r.6: DecimalFormat("0.00").format(kg/1000) + " ton" -->
               <KpiCard label={t('results.co2.kpiLabel')} value={fmt2f(co2TotalKg(data.co2, co2Effective) / 1000)} unit="ton"
                        context={co2Effective === 'Totaal' ? t('results.co2.contextAll') : tf('results.co2.contextCarrier', { carrier: ecName(co2Effective) })} />
@@ -1200,7 +1340,7 @@
           {:else}
             {@const tot = energyCostsTotals(data.costs?.energy, ecEffective)}
             <!-- f_setYearlyKPIs r.31-35: "€ " + #,##0 van import / export / netto -->
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
+            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={dimmed}>
               <KpiCard label={t('results.costs.importCosts')} value={fmtEur(tot.imp)} context={t('results.costs.importContext')} />
               <KpiCard label={t('results.costs.exportRevenue')} value={fmtEur(tot.exp)} context={t('results.costs.exportContext')} />
               <KpiCard label={t('results.costs.netEnergy')} value={fmtEur(tot.net)} context={t('results.costs.netContext')} />
@@ -1282,7 +1422,7 @@
             <!-- f_setYearlyKPIs (ChartCAPEXAndOPEX r.204-221): levensduur + CAPEX/OPEX per jaar en over de levensduur;
                  bij 'Totaal' is de levensduur vast 20 jaar (r.191-197, bewuste keuze origineel) -->
             <div id="capexopex-panel" role="tabpanel" aria-labelledby={`asset-tab-${assetEffective}`} tabindex="0"
-                 class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={busy}>
+                 class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={dimmed}>
               <KpiCard label={t('results.capex.lifetime')} value={fmt2f(co.lifetime_yr)} unit={t('results.unit.year')}
                        context={t(assetEffective === 'Totaal' ? 'results.capex.lifetimeTotal' : 'results.capex.lifetimeCatalogue')} />
               <KpiCard label="CAPEX" value={fmtEur(co.capex_eurpyr)} unit={t('results.unit.perYear')} context={tf('results.capex.overLifetime', { eur: fmtEur(co.capexTotal_eur) })} />
@@ -1298,7 +1438,7 @@
             <p class="p-4 text-sm text-muted">{t('results.gto.empty')}</p>
           {:else}
             {@const sv = gtoSaving(data.gto)}
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={busy}>
+            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={dimmed}>
               <KpiCard label={t('results.gto.delivery')} value={fmt1f(data.gto.gtoDelivery_kW)} unit="kW"
                        context={t('results.gto.deliveryContext')} />
               <KpiCard label={t('chart.gto.sumIndividual')} value={fmt1f(data.gto.peakIndividualDelivery_kW)} unit="kW"
@@ -1354,7 +1494,7 @@
             {@const cc = gcCosts.connection}
             <!-- f_setYearlyKPIs (ChartConnectionCosts r.230-248): de vier jaarcomponenten + totaal -->
             <p class="mb-2 text-xs text-faint">{t('results.conn.gcLabel')} <span class="text-text tabular-nums">{highlightId}</span></p>
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
+            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={dimmed}>
               <KpiCard label={t('results.conn.physical')} value={fmtEur(cc?.physical_eurpyr)} unit={t('results.unit.perYear')} />
               <KpiCard label={t('results.conn.fixedContract')} value={fmtEur(cc?.contract_eurpyr)} unit={t('results.unit.perYear')} />
               <KpiCard label={t('results.conn.transport')} value={fmtEur(cc?.transport_eur)} unit={t('results.unit.perYear')} context={t('results.conn.transportContext')} />
@@ -1370,7 +1510,7 @@
             {@const tc = gcCosts.total}
             <!-- f_setChartTotalCosts r.19-35: drie jaarposten + som; pie f_setPieChart r.68-76 -->
             <p class="mb-2 text-xs text-faint">{t('results.conn.gcLabel')} <span class="text-text tabular-nums">{highlightId}</span></p>
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
+            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={dimmed}>
               <KpiCard label={t('chart.totalCosts.energy')} value={fmtEur(tc?.energy_eurpyr)} unit={t('results.unit.perYear')} />
               <KpiCard label={t('common.gridConnectionCosts')} value={fmtEur(tc?.connection_eurpyr)} unit={t('results.unit.perYear')} />
               <KpiCard label="CAPEX & OPEX" value={fmtEur(tc?.capexOpex_eurpyr)} unit={t('results.unit.perYear')} />
@@ -1428,6 +1568,64 @@
     background: transparent;
     border: none;
     box-shadow: none;
+  }
+
+  /* A-47, cue two: the "verouderd" tag above the results. Copied value for value from CompanyPanel's
+     `.stale-tag`, so the two screens print the same badge. `flex: none` + `align-self` keep it to its own
+     width inside the column, and the dashed border is a SHAPE cue — it survives greyscale. */
+  .stale-tag {
+    flex: none;
+    align-self: flex-start;
+    margin: 0;
+    padding: 0 var(--lux-space-1_5);
+    border: 1px dashed var(--lux-border-strong);
+    border-radius: var(--lux-radius-sm);
+    font-size: var(--lux-text-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--lux-text-muted);
+  }
+
+  /* A-47 defect 8 — THE CHART CANVASES DIM WITH THE TILES. One rule reaches every chart on this screen,
+     because ChartPanel and NetloadHeatmap both carry `.lux-chart-host` on their outer box: no chart can be
+     forgotten, and a chart added tomorrow is covered the day it is added. The live view has no such host,
+     so it never dims — and `is-stale` is not even set while it is on screen (see `dimCharts`).
+     THE SECOND RULE UNDOES A DOUBLE DIM. Five of the existing `opacity-60` wrappers already contain a
+     chart, and 0.6 x 0.6 = 0.36 would make those few charts read as disabled instead of out of date. Inside
+     such a wrapper the host keeps its own opacity at 1 and inherits the wrapper's 0.6 — so every chart on
+     the screen lands on exactly the same 0.6 as every tile, whichever way it got there. */
+  #results-tabpanel.is-stale :global(.lux-chart-host) { opacity: 0.6; }
+  #results-tabpanel.is-stale :global(.opacity-60 .lux-chart-host) { opacity: 1; }
+
+  /* A-47 defect 3 — a failed run's own line, beside the button that started it. Same shape as the company
+     screen's rejection line: the engine's sentence, and a way to dismiss it that leaves the queue alone. */
+  .runerr {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--lux-space-2);
+    margin-bottom: var(--lux-space-3);
+    padding: var(--lux-space-2) var(--lux-space-3);
+    border: 1px solid var(--lux-danger-fg);
+    border-radius: var(--lux-radius-md);
+    background: var(--lux-danger-bg);
+  }
+  .runerr p { margin: 0; font-size: var(--lux-text-xs); color: var(--lux-danger-fg); }
+
+  /* A-47, the live view's exception: it keeps playing, and says which run it is playing. Not dimmed —
+     the reasoning is in the markup, at the LiveSimControls block. */
+  .livenote {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--lux-space-1_5);
+    margin-bottom: var(--lux-space-2);
+    padding: var(--lux-space-1_5) var(--lux-space-2);
+    border: 1px dashed var(--lux-border-strong);
+    border-radius: var(--lux-radius-sm);
+    font-size: var(--lux-text-xs);
+    line-height: 1.35;
+    color: var(--lux-text-muted);
   }
   /* ...and its INNER PADDING goes with the chrome (Peter, 29 Jul: "de grafieken zijn weer smaller
      geworden", Auke: "200 % eens"). Panel wraps whatever it is given in a `p-4` box. That box made sense
@@ -1536,6 +1734,29 @@
   .cta__mark { flex: none; display: inline-flex; }
   .cta__note { display: block; margin-top: 2px; font-size: var(--lux-text-xs); opacity: 0.75; }
   .cta--busy { justify-content: center; }
+
+  /* ── A-47: the banner is now a button, with the ghost "put everything back" beside it ──────────────────
+     The row carries the negative margin that used to sit on `.cta`, so the block still hangs straight off
+     the tab bar; the button inside it drops that margin and stretches. Everything else about `.cta` is
+     untouched — same fill, same border, same type — because the banner had to keep its look. */
+  .ctarow {
+    flex: none;
+    display: flex;
+    align-items: stretch;
+    gap: var(--lux-space-2);
+    margin-top: calc(-1 * var(--lux-space-3));
+  }
+  .ctarow .cta {
+    flex: 1 1 auto;
+    margin-top: 0;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+  }
+  .ctarow .cta:hover { border-color: var(--lux-accent-border); box-shadow: var(--lux-shadow-1); }
+  .ctarow .cta:focus-visible { outline: 2px solid var(--lux-accent); outline-offset: 2px; }
+  .ctarow .cta:disabled { cursor: default; opacity: 0.6; }
+  .cta__discard { flex: none; align-self: center; }
   .cta__spinner {
     flex: none;
     width: 16px; height: 16px;

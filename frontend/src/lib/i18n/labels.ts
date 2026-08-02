@@ -732,7 +732,41 @@ export const LABELS = {
   'results.bat.mode.summerWeek': { nl: 'Zomerweek', en: 'Summer week' },
   'results.banner.simulating': { nl: 'Jaar wordt gesimuleerd - {status}', en: 'Year is being simulated - {status}' },
   'results.banner.clickToRun': { nl: 'Klik hier om een jaar door te rekenen en meer resultaten te bekijken.', en: 'Click here to compute a year and see more results.' },
-  'results.banner.clickToRunNote': { nl: 'Kies links een scenario; de engine rekent het jaar door en vult daarna alle tabbladen.', en: 'Pick a scenario on the left; the engine computes the year and then fills every tab.' },
+  'results.banner.clickToRunNote': { nl: 'Kies links een scenario en zet de schuiven; er rekent niets vanzelf — deze knop start de berekening.', en: 'Pick a scenario on the left and set the sliders; nothing runs by itself — this button starts the run.' },
+  // ── A-47: nothing recomputes by itself; the outputs go grey until the reader presses the button ─────────
+  // Same shape and the same vocabulary as the `company.stale.*` rows above, so the two screens say the same
+  // words for the same state.
+  'results.stale.body': { nl: '{n} instelling(en) veranderd sinds de laatste berekening. Wat je hieronder ziet hoort nog bij de vorige.', en: '{n} setting(s) changed since the last run. What you see below still belongs to the previous one.' },
+  'results.stale.tag': { nl: 'verouderd', en: 'out of date' },
+  'results.stale.changed': { nl: 'gewijzigd', en: 'changed' },
+  'results.stale.discard': { nl: 'Zet alles terug', en: 'Put everything back' },
+  'results.stale.runTitle': { nl: 'Reken het jaar opnieuw door met de instellingen die nu links staan', en: 'Compute the year again with the settings now on the left' },
+  // Two titles, because "opnieuw" is a lie the first time: on a screen where nothing has been computed yet
+  // there is no previous run to do again, only a first one to start.
+  'results.stale.runFirstTitle': { nl: 'Reken het jaar door met de instellingen die nu links staan', en: 'Compute the year with the settings now on the left' },
+  'results.stale.run': { nl: 'Reken het jaar door', en: 'Compute the year' },
+  'results.stale.runFailed': { nl: 'De berekening is mislukt. Je instellingen staan er nog', en: 'The run failed. Your settings are still there' },
+  'results.stale.dismissError': { nl: 'Melding sluiten', en: 'Dismiss' },
+  'results.stale.announceRunning': { nl: 'Het jaar wordt doorgerekend — dit duurt ongeveer 11 seconden.', en: 'Computing the year — this takes about 11 seconds.' },
+  'results.stale.announceDone': { nl: 'De berekening is klaar. De resultaten hieronder horen weer bij de instellingen.', en: 'The run has finished. The results below match the settings again.' },
+  'results.stale.mapNote': { nl: 'de kaart kleurt de vorige berekening', en: 'the map is coloured by the previous run' },
+  'results.stale.liveNote': { nl: 'Deze animatie loopt door, maar speelt de vorige berekening af: het is een cursor over een al doorgerekend jaar, geen simulatie die meerekent.', en: 'This animation keeps running, but plays back the previous run: it is a cursor over an already-computed year, not a simulation that recalculates.' },
+  // ── A-47: THE ENGINE DID NOT TAKE WHAT IT WAS SENT ─────────────────────────────────────────────────────
+  // A scenario can move a control's own minimum (measured: "Buurtbatterij" raises `grid_batteries_mwh` from
+  // min 0 to min 10, so a queued 7,7 comes back as 10). The engine clamps, correctly; the screen used to
+  // swallow the difference and report that the results now matched the settings. These rows say what
+  // happened — no rule of our own, no blame, just the two numbers.
+  'results.notHonoured.title': { nl: 'De rekenmachine kon niet alles overnemen', en: 'The engine could not use everything you set' },
+  'results.notHonoured.row': { nl: '{label}: je vroeg {asked}, de berekening gebruikte {got}.', en: '{label}: you asked for {asked}, the run used {got}.' },
+  'results.notHonoured.note': { nl: 'De uitkomsten hieronder zijn met die waarden gerekend.', en: 'The results below were computed with those values.' },
+  'results.notHonoured.announce': { nl: 'De berekening is klaar. {n} instelling(en) zijn met een andere waarde gerekend dan je had gezet.', en: 'The run has finished. {n} setting(s) were computed with a different value than you set.' },
+  // ── A-47: THE RUN WENT THROUGH, THE SCREEN COULD NOT REFRESH ITSELF ────────────────────────────────────
+  // POST /values succeeded — the engine advanced — and only the catalog re-read after it failed. That is not
+  // a failed run, and offering "put everything back" there would restore controls the engine no longer has.
+  'results.refresh.title': { nl: 'De berekening is gelukt, maar het scherm kon zichzelf niet bijwerken', en: 'The run went through, but the screen could not refresh itself' },
+  'results.refresh.body': { nl: 'Je instellingen zijn doorgerekend en staan nu in de rekenmachine. Wat de bediening links laat zien, klopt misschien niet meer. Laad het scherm opnieuw om alles weer gelijk te trekken.', en: 'Your settings were computed and are now in the engine. What the controls on the left show may no longer match. Reload the screen to bring them back together.' },
+  'results.refresh.reload': { nl: 'Laad het scherm opnieuw', en: 'Reload the screen' },
+  'results.refresh.announce': { nl: 'De berekening is gelukt, maar het scherm kon zichzelf niet bijwerken. Laad het scherm opnieuw.', en: 'The run went through, but the screen could not refresh itself. Reload the screen.' },
   'results.radioarea.empty': { nl: 'Geen extra keuzes voor deze weergave.', en: 'No extra choices for this view.' },
   'results.kpi.hide': { nl: 'Kerngetallen verbergen', en: 'Hide key figures' },
   'results.kpi.show': { nl: 'Kerngetallen tonen', en: 'Show key figures' },

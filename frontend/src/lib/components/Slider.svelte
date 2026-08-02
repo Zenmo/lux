@@ -3,8 +3,12 @@
   // (min/max/step/unit/label/value) — no per-slider code. LUX has no slider class, so this is built purely
   // from var(--lux-*) tokens (DESIGN.md §0.1): a filled accent track, a surface thumb, hover + focus-visible
   // states, and a >=24px hit target. Promote to lux-components.css as `.lux-slider` once it stabilises.
-  // Two-way `value` via $bindable; `oninput(id, value)` fires on every move (App debounces the POST).
-  let { def, value = $bindable(), oninput, disabled = false } = $props()
+  // Two-way `value` via $bindable; `oninput(id, value)` fires on every move. Since A-47 App QUEUES that
+  // move instead of sending it — nothing recomputes until the run button is pressed.
+  // `describedby` is the id of the `gewijzigd` mark ControlPanel prints beside this control when it is in
+  // that queue. Without it the mark is floating text a screen reader never ties to the control it belongs
+  // to; with it, moving to the slider reads "…, gewijzigd".
+  let { def, value = $bindable(), oninput, disabled = false, describedby = undefined } = $props()
 
   const span = $derived(def.max - def.min || 1)
   const pct = $derived(Math.min(100, Math.max(0, ((value - def.min) / span) * 100)))
@@ -35,6 +39,7 @@
     style={`--pct:${pct}%`}
     aria-label={def.label}
     aria-valuetext={`${readout} ${def.unit}`.trim()}
+    aria-describedby={describedby}
     oninput={handle}
   />
 </div>
