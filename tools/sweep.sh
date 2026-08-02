@@ -7,8 +7,11 @@
 # From a Git Bash window, the short form still works:
 #   bash tools/sweep.sh
 # What it does, in order, printing a number for each step:
-#   1. kills every vite dev server on this machine (LUX is the only vite project here;
-#      narrow the match if that ever changes) — wrappers included, they hold folder locks
+#   1. kills every vite dev server AND every design-lab file server on this machine (LUX is
+#      the only vite project here; narrow the match if that ever changes) — wrappers included,
+#      they hold folder locks. The design-lab servers are `node serve.mjs` on 5180/5181 and
+#      match no 'vite' in their command line, so they survived every sweep before 2 Aug and
+#      then made the next double-click of start.bat fail with "port already in use".
 #   2. removes folders under .claude/worktrees/ that git no longer lists as worktrees
 #   3. deletes local branches that are fully merged into main (safe -d only; branches
 #      checked out in a live worktree are skipped automatically)
@@ -22,9 +25,9 @@ root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "sweep: not in a git
 cd "$root" || exit 2
 [ -d lux-vault ] || { echo "sweep: $root does not look like the lux2 repo — stopping"; exit 2; }
 
-# --- 1. stray vite dev servers --------------------------------------------------------
-killed=$(powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { \$_.CommandLine -match 'vite' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force; \$_.ProcessId }" | wc -l)
-echo "sweep: killed $killed vite process(es)"
+# --- 1. stray dev servers: vite, and the design labs' own file servers -----------------
+killed=$(powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { \$_.CommandLine -match 'vite|serve\.mjs' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force; \$_.ProcessId }" | wc -l)
+echo "sweep: killed $killed dev-server process(es)"
 
 # --- 2. orphaned worktree folders (on disk but not registered with git) ---------------
 git worktree prune
