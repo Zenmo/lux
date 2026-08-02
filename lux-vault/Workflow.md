@@ -4,7 +4,9 @@ The chat is for talking; Auke reads back here, in Obsidian. Anything that has to
 
 *This note is loaded into every Claude session via `CLAUDE.md`: change it here = change the agreement.*
 
-**Language: English.** This project is English throughout — notes, commit messages, plans, chat. When Auke slips into Dutch, answer in English anyway; don't switch the project over.
+**Language: the chat is Dutch, everything written down is English.** Code, comments, commit messages, pull requests, GitHub comments and every note in this vault are English — that is what the team reads. The chat with Auke is Dutch. Quote English source text as it stands; never translate a commit message, an issue title or a card title into Dutch because the sentence around it is Dutch.
+
+**Explain every git term, every time.** Any git word — origin, remote, branch, ahead/behind, commit, push, pull, fetch, merge, rebase, cherry-pick, merge base, squash, conflict, working tree, worktree, sha — gets its plain meaning right behind it, on every use, in chat and in notes. Not once: every time. This stops per term, only when Auke says so for that term.
 
 ## The fixed places
 

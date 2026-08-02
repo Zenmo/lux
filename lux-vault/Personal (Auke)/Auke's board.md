@@ -70,6 +70,18 @@ kanban-plugin: board
 
 ## Do
 
+- [ ] **A-58 · How git works when a program commits by itself — you are setting this up for every repo at once**
+	You said you are arranging this in one place for all repositories and will say when it is ready. **Until then no session changes anything structural about git here** — no hooks, no branch rules, no automation.
+	Three things measured here on 2 Aug that the new setup will want to know about, because each one is silently broken today:
+	1. **The two guard scripts in this repository never run on this machine.** Git only looks in the folder it is told to look in, and it has not been told, so `.githooks\pre-push` (which refuses a push straight to the shared branch) and `.githooks\post-commit` (which warns about files you forgot) have never fired. [[Workflow]] states this is "already set on machine 1" — that is not true.
+	2. **`.githooks\pre-push` does not exist on the shared branch at all.** Anyone who takes a fresh copy of the project gets no push guard even if they do fix point 1.
+	3. **The old timer script is alive again on the shared branch.** `tools/board.sh` commits and pushes on its own every 5 minutes; it is the script that pushed the shared branch forward four times on 27 July while Erik was trying to reset it. We deleted it here, but Erik's one-commit merge put it back, and `.claude/settings.json` still gives it permission — on both branches.
+	The eight rules a session would propose, with the incident behind each one, are written out in the chat of 2 Aug and can be turned into a note the moment you want one.
+- [ ] **A-59 · A separate name for Claude on GitHub, so the team can see who wrote what — you are on it, later today**
+	The team asked for it and you said you are arranging it. Measured here so you have the numbers: **all 579 commits on this branch are signed "Auke Hoekstra" as both writer and committer**, and both long comments under issue #14 (2.717 and 8.609 characters) are agent-written with no marker at all. There is no way for Erik or Ate to tell you apart from the machine.
+	Two facts worth having before you decide:
+	- **There is already a hidden marker, and it half works.** 46 of the last 50 commits carry a line `Co-Authored-By: Claude Opus 5`, and GitHub does resolve that address to a real account. But three commits missed it, and **none of it survived onto the shared branch** — Erik typed his own message when he folded our work into one commit, so on the shared branch Claude does not exist.
+	- **The cheapest fix that really works is four lines in `.claude\settings.json`** and only you can type them, because that file forbids me to edit it. It makes the *writer* of every future machine commit read "Claude", while the *committer* stays you — so your sign-off is still visibly on every one. Whether it needs a real second GitHub account on top of that is the part you are deciding.
 - [ ] **A-43 · One line for you to run: the dead helper script you said to throw away (~10 seconds)**
 	You answered *delete it*, and the delete is the one step my permissions here refuse — the same gate that makes you run the sweep yourself. Nothing is lost by waiting; nothing runs the file. Paste this into the Run button: `Remove-Item C:\dev\lux2\tools\deadcode_scan.py`
 	What it is: 39 lines that walk the backend Java and guess which private members are unused. Nothing in the repository runs it — checked, it appears only in vault notes — it is the one script with no comment at the top saying what it is for, and the number it once published was eight times too high and was corrected long ago. A session commits the deletion afterwards.
