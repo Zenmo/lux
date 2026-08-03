@@ -32,5 +32,7 @@
  * sessions, that is what lifts the ceiling from 2 concurrent runs to 4 or more.
  *
  * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
+ * 
+ * -> Can be removed ones the port is complete.
  */
 package energy.lux.parity;

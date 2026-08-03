@@ -1,8 +1,8 @@
 package energy.lux.Loader.DataRecords;
 
+import energy.lux.Engine.*;
 import energy.lux.Engine.EnergyAssets.*;
 import energy.lux.Engine.OptionLists.*;
-import energy.lux.Engine.*;
 import java.util.List;
 
 /** Class.Solarfarm_data.java. orientation/isSliderGC declared but NOT loaded (null/false). */

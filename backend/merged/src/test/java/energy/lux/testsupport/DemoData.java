@@ -1,14 +1,12 @@
 package energy.lux.testsupport;
 
 import energy.lux.Loader.SurveyProvider;
-import energy.lux.util.RepoRoot;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
+import energy.lux.Utils.RepoRoot;
+import java.nio.file.*;
 
 /**
  * Where the two committed demo datasets live, for the gate tests. The paths are the same defaults the
- * {@code energy.lux.app.Run*} entry points use, resolved through {@link RepoRoot} so worktrees and fresh
+ * {@code energy.lux.LUX_Demo_Model.Run*} entry points use, resolved through {@link RepoRoot} so worktrees and fresh
  * clones work without editing code. Each can be overridden with a system property, e.g.
  * {@code -Dlux.demo.businesspark.db=...}.
  *

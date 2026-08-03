@@ -1,19 +1,15 @@
 package energy.lux.Engine.EnergyAssets;
 
-import energy.lux.Engine.I_AssetOwner;
-import energy.lux.Engine.DataClasses.J_FlowPacket;
-import energy.lux.Engine.DataStructures.J_FlowsMap;
-import energy.lux.Engine.DataClasses.J_TimeParameters;
-import energy.lux.Engine.DataClasses.J_TimeVariables;
-import energy.lux.Engine.DataStructures.J_ValueMap;
-import energy.lux.Engine.OptionLists.OL_AssetFlowCategories;
-import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
+import energy.lux.Engine.DataClasses.*;
+import energy.lux.Engine.DataStructures.*;
+import energy.lux.Engine.I_AssetOwner;
+import energy.lux.Engine.OptionLists.*;
 import java.util.*;
 
 public class J_EAPetroleumFuelTractor extends J_EAProfile {

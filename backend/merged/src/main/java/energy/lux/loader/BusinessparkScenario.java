@@ -1,17 +1,12 @@
 package energy.lux.Loader;
-
-import energy.lux.Engine.GCUtility;
-
-import energy.lux.Engine.EnergyModel;
-import energy.lux.Engine.GridConnection;
-import energy.lux.Loader.DataClasses.J_scenario_Current;
-import energy.lux.Loader.DataClasses.J_scenario_Future;
-import energy.lux.scenario.CompanyScenario;
-import energy.lux.scenario.VehicleScenario;
-
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static java.lang.Math.ceil;
+
+import energy.lux.Engine.*;
+import energy.lux.Engine.GridConnections.*;
+import energy.lux.Loader.DataClasses.*;
+import energy.lux.UIServices.scenario.*;
 
 /**
  * BusinessparkScenario — PHASE 4 top-level dispatch for the BUSINESSPARK Current&harr;Future scenarios

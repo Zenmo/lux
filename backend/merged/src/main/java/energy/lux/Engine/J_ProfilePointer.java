@@ -1,17 +1,15 @@
 package energy.lux.Engine;
 
-import energy.lux.Engine.EnergyAssets.J_EAProfile;
-import energy.lux.Engine.OptionLists.OL_ProfileUnits;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.*;
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-import com.fasterxml.jackson.annotation.JsonIdentityInfo;
-import com.fasterxml.jackson.annotation.ObjectIdGenerators;
+import energy.lux.Engine.EnergyAssets.J_EAProfile;
+import energy.lux.Engine.OptionLists.OL_ProfileUnits;
 
 /**
  * J_ProfilePointer

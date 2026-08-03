@@ -1,29 +1,17 @@
 package energy.lux.parity;
-
-import energy.lux.Engine.DataClasses.J_RapidRunData;
-import energy.lux.Engine.DataStructures.J_AccumulatorMap;
-import energy.lux.Engine.DataStructures.ZeroAccumulator;
-
-import energy.lux.Engine.EnergyAssets.*;
-import energy.lux.Engine.OptionLists.*;
-
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import energy.lux.catalog.SliderCatalog;
-import energy.lux.catalog.SliderEffects;
-import energy.lux.Loader.BusinessparkScenario;
-import energy.lux.Loader.HeadlessLoader;
-import energy.lux.Loader.LoaderRandom;
-import energy.lux.Loader.ProjectConfig;
+import com.fasterxml.jackson.databind.*;
+import com.fasterxml.jackson.databind.node.*;
 import energy.lux.Engine.*;
-import energy.lux.util.RepoRoot;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
+import energy.lux.Engine.DataClasses.J_RapidRunData;
+import energy.lux.Engine.DataStructures.*;
+import energy.lux.Engine.EnergyAssets.*;
+import energy.lux.Engine.GridConnections.*;
+import energy.lux.Engine.OptionLists.*;
+import energy.lux.Loader.*;
+import energy.lux.UIServices.catalog.*;
+import energy.lux.Utils.RepoRoot;
+import java.nio.file.*;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**

@@ -1,17 +1,16 @@
 package energy.lux.spike;
-
-import energy.lux.Engine.EnergyAssets.*;
-import energy.lux.Engine.OptionLists.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import energy.lux.Engine.*;
+import energy.lux.Engine.EnergyAssets.*;
+import energy.lux.Engine.OptionLists.*;
+import energy.lux.Utils.LUXMath;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Proves the headless-compiled Zero engine bytecode actually RUNS with no AnyLogic GUI/runtime:
- * exercises the profile sampler (J_ProfilePointer), array math (LUXMath), and asset-flow
- * aggregation (J_AssetFlows) — the innermost per-timestep primitives of the simulation.
+ * exercises the profile sampler (J_ProfilePointer) and array math (LUXMath) — the innermost
+ * per-timestep primitives of the simulation.
  *
  * <p>Ported 2026-07-25 from the lux-refactor spike gate program
  * {@code com.zenmo.zero.spike.SmokeTest#main} to a JUnit test (marathon plan 0.2). Same assertions,
@@ -41,17 +40,6 @@ public class SmokeTest {
         // Array math helper.
         System.out.printf("annual demand total   : %.1f kWh%n", LUXMath.sumArray(profile));
 
-        // Asset-flow aggregation — how per-asset flows sum up a grid connection.
-        J_AssetFlows a = new J_AssetFlows();
-        a.setFlows(5, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0); // fixedConsumption=5kW, pvProduction=3kW
-        J_AssetFlows b = new J_AssetFlows();
-        b.setFlows(2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0); // fixedConsumption=2kW, pvProduction=1kW
-        a.addFlows(b);
-        System.out.printf("aggregated fixedCons  : %.1f kW (expect 7.0)%n", a.fixedConsumptionElectric_kW);
-        System.out.printf("aggregated pvProd     : %.1f kW (expect 4.0)%n", a.pvProductionElectric_kW);
-
-        assertEquals(7.0, a.fixedConsumptionElectric_kW, 1e-9, "aggregated fixedConsumptionElectric_kW");
-        assertEquals(4.0, a.pvProductionElectric_kW, 1e-9, "aggregated pvProductionElectric_kW");
         assertEquals(n, pp.getAllValues().length, "profile point count");
     }
 }

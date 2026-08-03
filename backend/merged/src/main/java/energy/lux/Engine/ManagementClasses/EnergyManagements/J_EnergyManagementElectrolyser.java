@@ -1,23 +1,20 @@
 package energy.lux.Engine.ManagementClasses.EnergyManagements;
 
-import energy.lux.Engine.GridConnection;
-import energy.lux.Engine.DataClasses.J_TimeParameters;
-import energy.lux.Engine.DataClasses.J_TimeVariables;
-import energy.lux.Engine.ManagementClasses.ChargingManagements.I_ChargingManagement;
-import energy.lux.Engine.ManagementClasses.CurtailManagements.I_CurtailManagement;
-import energy.lux.Engine.ManagementClasses.ElectrolyserManagements.I_ElectrolyserManagement;
-import energy.lux.Engine.ManagementClasses.HeatingManagements.I_HeatingManagement;
-import energy.lux.Engine.ManagementClasses.I_AssetManagement;
-
-import energy.lux.Engine.EnergyAssets.J_EAFlex;
-import energy.lux.Engine.OptionLists.OL_ChargingAttitude;
-import energy.lux.Engine.OptionLists.OL_GridConnectionHeatingType;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
+import energy.lux.Engine.DataClasses.*;
+import energy.lux.Engine.EnergyAssets.J_EAFlex;
+import energy.lux.Engine.GridConnections.GridConnection;
+import energy.lux.Engine.ManagementClasses.AssetManagements.ChargingManagements.I_ChargingManagement;
+import energy.lux.Engine.ManagementClasses.AssetManagements.CurtailManagements.I_CurtailManagement;
+import energy.lux.Engine.ManagementClasses.AssetManagements.ElectrolyserManagements.I_ElectrolyserManagement;
+import energy.lux.Engine.ManagementClasses.AssetManagements.HeatingManagements.I_HeatingManagement;
+import energy.lux.Engine.ManagementClasses.AssetManagements.I_AssetManagement;
+import energy.lux.Engine.OptionLists.*;
 import java.util.*;
 
 /**

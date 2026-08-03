@@ -1,51 +1,24 @@
 package energy.lux.Engine;
-
-import energy.lux.Loader.DataClasses.J_scenario_Current;
-import energy.lux.Loader.DataClasses.J_scenario_Future;
-
-import energy.lux.Engine.DataClasses.J_AssetsMetaData;
-import energy.lux.Engine.DataClasses.J_AVGC_data;
-import energy.lux.Engine.DataClasses.J_ChargingSessionData;
-import energy.lux.Engine.DataClasses.J_ConnectionMetaData;
-import energy.lux.Engine.DataClasses.J_LiveData;
-import energy.lux.Engine.DataClasses.J_RapidRunData;
-import energy.lux.Engine.DataClasses.J_TimeParameters;
-import energy.lux.Engine.DataClasses.J_TimeVariables;
-import energy.lux.Engine.DataStructures.J_DataSetMap;
-import energy.lux.Engine.DataStructures.J_FlowsMap;
-import energy.lux.Engine.DataStructures.J_ValueMap;
-import energy.lux.Engine.DataStructures.ZeroAccumulator;
-
-import energy.lux.Engine.EnergyAssets.I_Vehicle;
-import energy.lux.Engine.ManagementClasses.BatteryManagements.J_BatteryManagementPeakShaving;
-import energy.lux.Engine.ManagementClasses.HeatingManagements.I_HeatingManagement;
-
-import energy.lux.Engine.EnergyAssets.J_EA;
-import energy.lux.Engine.EnergyAssets.J_EABuilding;
-import energy.lux.Engine.EnergyAssets.J_EAChargingSession;
-import energy.lux.Engine.EnergyAssets.J_EAConsumption;
-import energy.lux.Engine.EnergyAssets.J_EAConversionGasCHP;
-import energy.lux.Engine.EnergyAssets.J_EAConversionHeatPump;
-import energy.lux.Engine.EnergyAssets.J_EAEV;
-import energy.lux.Engine.EnergyAssets.J_EAFuelVehicle;
-import energy.lux.Engine.EnergyAssets.J_EAProduction;
-import energy.lux.Engine.EnergyAssets.J_EAStorage;
-import energy.lux.Engine.EnergyAssets.J_EAStorageElectric;
-import energy.lux.Engine.EnergyAssets.J_EAStorageHeat;
-import energy.lux.Engine.OptionLists.OL_AssetFlowCategories;
-import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
-import energy.lux.Engine.OptionLists.OL_GridConnectionHeatingType;
-import energy.lux.Engine.OptionLists.OL_ResultScope;
-
-import com.anylogic.engine.*;
-import com.anylogic.engine.analysis.*;
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
+
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
+import energy.lux.Engine.Actors.*;
+import energy.lux.Engine.DataClasses.*;
+import energy.lux.Engine.DataStructures.*;
+import energy.lux.Engine.EnergyAssets.*;
+import energy.lux.Engine.GIS.*;
+import energy.lux.Engine.GridConnections.*;
+import energy.lux.Engine.ManagementClasses.AssetManagements.BatteryManagements.J_BatteryManagementPeakShaving;
+import energy.lux.Engine.ManagementClasses.AssetManagements.HeatingManagements.I_HeatingManagement;
+import energy.lux.Engine.OptionLists.*;
+import energy.lux.Loader.DataClasses.*;
+import java.lang.reflect.*;
 import java.util.*;
 import java.util.stream.Collectors;
-import java.lang.reflect.*;
 import org.apache.commons.lang3.tuple.Triple;
 
 public class EnergyModel extends Agent {

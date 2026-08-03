@@ -1,16 +1,9 @@
 package energy.lux.Loader;
 
-import energy.lux.Engine.GIS_Object;
-
+import energy.lux.Engine.GIS.GIS_Object;
 import energy.lux.Engine.OptionLists.OL_GISObjectType;
-
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.ArrayList;
-import java.util.List;
+import java.sql.*;
+import java.util.*;
 
 /**
  * G5-B1 — the CLIENT-SIDE half of {@code f_createGISRegions} (Functions.java:1), read-only.

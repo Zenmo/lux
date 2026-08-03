@@ -1,14 +1,13 @@
 package energy.lux.Loader;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import energy.lux.Engine.J_ProfilePointer;
 import energy.lux.Engine.OptionLists.OL_ProfileUnits;
 import energy.lux.testsupport.DemoData;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 /**
  * PHASE 2 checkpoint test: verify ZeroDatabase (JDBC ingest) + ProfileUpsampler on the real

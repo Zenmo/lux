@@ -1,37 +1,22 @@
 package energy.lux.Engine;
-
-import energy.lux.Engine.DataClasses.J_RapidRunData;
-import energy.lux.Engine.DataClasses.J_TimeParameters;
-import energy.lux.Engine.DataClasses.J_TimeVariables;
-import energy.lux.Engine.DataStructures.ZeroAccumulator;
-
-import energy.lux.Engine.ManagementClasses.ChargingManagements.J_ChargingManagementGridBalancing;
-
-import energy.lux.Engine.EnergyAssets.J_EA;
-import energy.lux.Engine.EnergyAssets.J_EAChargingSession;
-import energy.lux.Engine.EnergyAssets.J_EAConsumption;
-import energy.lux.Engine.EnergyAssets.J_EAConversion;
-import energy.lux.Engine.EnergyAssets.J_EAConversionGasBurner;
-import energy.lux.Engine.EnergyAssets.J_EAConversionHeatDeliverySet;
-import energy.lux.Engine.EnergyAssets.J_EAConversionHeatPump;
-import energy.lux.Engine.EnergyAssets.J_EAEV;
-import energy.lux.Engine.EnergyAssets.J_EAProduction;
-import energy.lux.Engine.EnergyAssets.J_EAStorage;
-import energy.lux.Engine.EnergyAssets.J_EAStorageHeat;
-import energy.lux.Engine.OptionLists.OL_EnergyAssetType;
-import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
-import energy.lux.Engine.OptionLists.OL_GridNodeProfileLoaderType;
-import energy.lux.Engine.OptionLists.OL_GridNodeType;
-
-import com.anylogic.engine.*;
-import com.anylogic.engine.analysis.*;
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
-import java.util.*;
-import java.lang.reflect.*;
+
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
+import energy.lux.Engine.Actors.*;
+import energy.lux.Engine.DataClasses.*;
+import energy.lux.Engine.DataStructures.ZeroAccumulator;
+import energy.lux.Engine.EnergyAssets.*;
+import energy.lux.Engine.GridConnections.GridConnection;
+import energy.lux.Engine.ManagementClasses.AssetManagements.ChargingManagements.J_ChargingManagementGridBalancing;
+import energy.lux.Engine.OptionLists.*;
+import energy.lux.Utils.GISUtil;
 import java.awt.Color;
+import java.lang.reflect.*;
+import java.util.*;
 
 public class GridNode extends Agent {
     public EnergyModel energyModel;
@@ -300,7 +285,7 @@ public class GridNode extends Agent {
         }
     }
 
-    void f_setCongestionTariff(double price_eurpkWh) {
+    public void f_setCongestionTariff(double price_eurpkWh) {
         for (GridConnection gc : c_connectedGridConnections) {
             // traceln("Gc "+ gc.toString() + ", price "+ price_eurpkWh + ", allowance "+ allowance_kW
             // +".");

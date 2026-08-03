@@ -1,9 +1,7 @@
 package energy.lux.Loader.DataClasses;
-
-import energy.lux.Engine.OptionLists.OL_GridConnectionHeatingType;
-import energy.lux.Engine.OptionLists.OL_PVOrientation;
-
 import com.anylogic.engine.Agent;
+import energy.lux.Engine.GridConnections.GridConnection;
+import energy.lux.Engine.OptionLists.*;
 import java.io.Serializable;
 
 /**

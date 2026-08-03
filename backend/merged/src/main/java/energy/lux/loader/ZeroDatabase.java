@@ -1,25 +1,11 @@
 package energy.lux.Loader;
 
-import energy.lux.Loader.DataRecords.Battery_data;
-import energy.lux.Loader.DataRecords.Building_data;
-import energy.lux.Loader.DataRecords.Cable_data;
-import energy.lux.Loader.DataRecords.ChargerProfile_data;
-import energy.lux.Loader.DataRecords.Chargingstation_data;
-import energy.lux.Loader.DataRecords.DefaultProfiles_data;
-import energy.lux.Loader.DataRecords.Electrolyser_data;
-import energy.lux.Loader.DataRecords.GridNode_data;
-import energy.lux.Loader.DataRecords.Neighbourhood_data;
-import energy.lux.Loader.DataRecords.Solarfarm_data;
-import energy.lux.Loader.DataRecords.Windfarm_data;
-
+import energy.lux.Engine.*;
 import energy.lux.Engine.EnergyAssets.*;
 import energy.lux.Engine.OptionLists.*;
-
-import energy.lux.Engine.*;
-
+import energy.lux.Loader.DataRecords.*;
 import java.sql.*;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 /**
  * PHASE 2: headless faithful port of the loader's data-read path

@@ -1,17 +1,14 @@
 package energy.lux.Engine.EnergyAssets;
 
-import energy.lux.Engine.I_AssetOwner;
-import energy.lux.Engine.DataClasses.J_TimeParameters;
-import energy.lux.Engine.DataClasses.J_TimeVariables;
-import energy.lux.Engine.OptionLists.OL_AssetFlowCategories;
-import energy.lux.Engine.OptionLists.OL_EnergyAssetType;
-import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
+import energy.lux.Engine.DataClasses.*;
+import energy.lux.Engine.I_AssetOwner;
+import energy.lux.Engine.OptionLists.*;
 
 /**
  * J_EAConversionHob

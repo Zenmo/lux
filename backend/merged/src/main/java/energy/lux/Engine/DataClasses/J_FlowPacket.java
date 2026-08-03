@@ -1,13 +1,12 @@
 package energy.lux.Engine.DataClasses;
 
-import energy.lux.Engine.DataStructures.J_FlowsMap;
-import energy.lux.Engine.DataStructures.J_ValueMap;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
+import energy.lux.Engine.DataStructures.*;
 import java.io.*;
 
 /**

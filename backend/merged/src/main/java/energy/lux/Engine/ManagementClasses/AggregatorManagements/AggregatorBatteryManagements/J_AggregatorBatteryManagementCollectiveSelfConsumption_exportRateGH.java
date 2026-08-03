@@ -1,21 +1,19 @@
 package energy.lux.Engine.ManagementClasses.AggregatorManagements.AggregatorBatteryManagements;
-
-import energy.lux.Engine.EnergyCoop;
-import energy.lux.Engine.GridConnection;
-import energy.lux.Engine.DataClasses.J_TimeVariables;
-import energy.lux.Engine.ManagementClasses.BatteryManagements.J_BatteryManagementExternalSetpoint;
-
-import energy.lux.Engine.OptionLists.OL_AssetFlowCategories;
-import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import energy.lux.Engine.*;
+import energy.lux.Engine.Actors.EnergyCoop;
+import energy.lux.Engine.DataClasses.J_TimeVariables;
+import energy.lux.Engine.GridConnections.GridConnection;
+import energy.lux.Engine.ManagementClasses.AssetManagements.BatteryManagements.J_BatteryManagementExternalSetpoint;
+import energy.lux.Engine.OptionLists.*;
 import java.util.*;
 
 /**

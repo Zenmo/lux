@@ -1,8 +1,8 @@
 package energy.lux.Loader.DataRecords;
 
+import energy.lux.Engine.*;
 import energy.lux.Engine.EnergyAssets.*;
 import energy.lux.Engine.OptionLists.*;
-import energy.lux.Engine.*;
 import java.util.List;
 
 /** Class.Chargingstation_data.java. DB column IS_CHARGING_CENTRE is present but NOT mapped by the loader. */

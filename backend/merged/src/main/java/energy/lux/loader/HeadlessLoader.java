@@ -1,76 +1,30 @@
 package energy.lux.Loader;
-
-import energy.lux.Loader.DataRecords.Battery_data;
-import energy.lux.Loader.DataRecords.Building_data;
-import energy.lux.Loader.DataRecords.ChargerProfile_data;
-import energy.lux.Loader.DataRecords.Chargingstation_data;
-import energy.lux.Loader.DataRecords.DefaultProfiles_data;
-import energy.lux.Loader.DataRecords.Electrolyser_data;
-import energy.lux.Loader.DataRecords.GridNode_data;
-import energy.lux.Loader.DataRecords.Neighbourhood_data;
-import energy.lux.Loader.DataRecords.Project_data;
-import energy.lux.Loader.DataRecords.Solarfarm_data;
-import energy.lux.Loader.DataRecords.Windfarm_data;
-
-import energy.lux.Loader.DataClasses.GridOperatorTariffs.J_GridOperatorTariffsEnexis_2025;
-import energy.lux.Loader.DataClasses.J_scenario_Current;
-import energy.lux.Loader.DataClasses.J_scenario_Future;
-
-import energy.lux.Engine.DataClasses.I_GridOperatorTariffs;
-import energy.lux.Engine.DataClasses.J_Address;
-import energy.lux.Engine.DataClasses.J_AVGC_data;
-import energy.lux.Engine.DataClasses.J_AVGC_Economic_data;
-import energy.lux.Engine.DataClasses.J_ChargingSessionData;
-import energy.lux.Engine.DataClasses.J_PBLParameters;
-import energy.lux.Engine.DataClasses.J_TimeParameters;
-import energy.lux.Engine.DataClasses.J_TimeVariables;
-
-import energy.lux.Engine.ManagementClasses.BatteryManagements.I_BatteryManagement;
-import energy.lux.Engine.ManagementClasses.BatteryManagements.J_BatteryManagementPeakShaving;
-import energy.lux.Engine.ManagementClasses.BatteryManagements.J_BatteryManagementPrice;
-import energy.lux.Engine.ManagementClasses.BatteryManagements.J_BatteryManagementSelfConsumption;
-import energy.lux.Engine.ManagementClasses.BatteryManagements.J_BatteryManagementSelfConsumptionGridNode;
-import energy.lux.Engine.ManagementClasses.ChargingManagements.J_ChargePoint;
-import energy.lux.Engine.ManagementClasses.ChargingManagements.J_ChargingManagementSimple;
-import energy.lux.Engine.ManagementClasses.ElectrolyserManagements.I_ElectrolyserManagement;
-import energy.lux.Engine.ManagementClasses.ElectrolyserManagements.J_ElectrolyserManagementPowerSurplus;
-import energy.lux.Engine.ManagementClasses.ElectrolyserManagements.J_ElectrolyserManagementPrice;
-import energy.lux.Engine.ManagementClasses.EnergyManagements.J_EnergyManagementDefault;
-import energy.lux.Engine.ManagementClasses.EnergyManagements.J_EnergyManagementElectrolyser;
-import energy.lux.Engine.ManagementClasses.HeatingManagements.I_HeatingManagement;
-import energy.lux.Engine.ManagementClasses.HeatingManagements.J_HeatingManagementPIcontrol;
-import energy.lux.Engine.ManagementClasses.HeatingManagements.J_HeatingManagementPIcontrolHybridHeatpump;
-import energy.lux.Engine.ManagementClasses.HeatingManagements.J_HeatingManagementProfileHybridHeatPump;
-import energy.lux.Engine.ManagementClasses.HeatingManagements.J_HeatingManagementSimple;
-import energy.lux.Engine.DataClasses.J_HeatingPreferences;
-
-import energy.lux.Engine.EnergyAssets.*;
-import energy.lux.Engine.OptionLists.*;
-
-import energy.lux.Engine.*;
-
-import com.anylogic.engine.TextFile;
-import com.anylogic.engine.Utilities;
-import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static com.anylogic.engine.UtilitiesCollection.findAll;
+import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
-import com.zenmo.zummon.companysurvey.Survey;
-import com.zenmo.zummon.companysurvey.Address;
-import com.zenmo.zummon.companysurvey.PandID;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.stream.IntStream;
-
+import com.anylogic.engine.*;
+import com.zenmo.zummon.companysurvey.*;
 import energy.lux.Engine.*;
+import energy.lux.Engine.Actors.*;
+import energy.lux.Engine.DataClasses.*;
+import energy.lux.Engine.EnergyAssets.*;
+import energy.lux.Engine.GIS.*;
+import energy.lux.Engine.GridConnections.*;
+import energy.lux.Engine.GridConnections.GridConnection;
+import energy.lux.Engine.ManagementClasses.AssetManagements.BatteryManagements.*;
+import energy.lux.Engine.ManagementClasses.AssetManagements.ChargingManagements.*;
+import energy.lux.Engine.ManagementClasses.AssetManagements.ElectrolyserManagements.*;
+import energy.lux.Engine.ManagementClasses.AssetManagements.HeatingManagements.*;
+import energy.lux.Engine.ManagementClasses.EnergyManagements.*;
+import energy.lux.Engine.OptionLists.*;
+import energy.lux.Loader.DataClasses.*;
+import energy.lux.Loader.DataClasses.GridOperatorTariffs.J_GridOperatorTariffsEnexis_2025;
+import energy.lux.Loader.DataRecords.*;
+import energy.lux.Utils.LUXMath;
+import java.util.*;
+import java.util.stream.IntStream;
 import org.apache.commons.lang3.tuple.Triple;
+// load-bearing: outranks com.zenmo.zummon.companysurvey.GridConnection from the wildcard above
 
 /**
  * PHASE 2: headless port of the Zero loader's build path (Zero_Loader.f_startUpLoader_default ->

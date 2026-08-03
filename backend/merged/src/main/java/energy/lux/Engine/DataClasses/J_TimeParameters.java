@@ -1,20 +1,15 @@
 package energy.lux.Engine.DataClasses;
 
-import energy.lux.Engine.OptionLists.OL_Days;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.*;
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonIdentityInfo;
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.ObjectIdGenerators;
-import java.time.DayOfWeek;
-import java.time.LocalDate;
+import energy.lux.Engine.OptionLists.OL_Days;
+import java.time.*;
 import java.util.*;
 
 @// also stores full profiles to file. Maybe arrange a way to 'skip' this?

@@ -1,15 +1,13 @@
 package energy.lux.Loader.DataClasses.GridOperatorTariffs;
 
-import energy.lux.Engine.DataClasses.I_GridOperatorTariffs;
-import energy.lux.Engine.DataClasses.J_ConnectionMetaData;
-
-import energy.lux.Engine.OptionLists.OL_ConnectionSizeType;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
+import energy.lux.Engine.DataClasses.*;
+import energy.lux.Engine.OptionLists.OL_ConnectionSizeType;
 import java.util.*;
 
 /**

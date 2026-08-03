@@ -1,23 +1,18 @@
 package energy.lux.Engine.EnergyAssets;
-
-import energy.lux.Engine.I_AssetOwner;
-import energy.lux.Engine.J_ActivityTrackerTrips;
-import energy.lux.Engine.DataClasses.J_TimeVariables;
-
-import energy.lux.Engine.OptionLists.OL_EnergyAssetType;
-import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
-import energy.lux.Engine.OptionLists.OL_VehicleType;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonIdentityInfo;
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.annotation.ObjectIdGenerators;
+import com.fasterxml.jackson.annotation.*;
+import energy.lux.Engine.*;
+import energy.lux.Engine.ActivityTrackers.J_ActivityTrackerTrips;
+import energy.lux.Engine.DataClasses.J_TimeVariables;
+import energy.lux.Engine.OptionLists.*;
 
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
+
 @JsonTypeInfo(
         use = JsonTypeInfo.Id.CLASS,
         include = JsonTypeInfo.As.PROPERTY,

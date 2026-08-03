@@ -1,7 +1,6 @@
 package energy.lux.Loader;
 
-import energy.lux.Engine.OptionLists.OL_GridOperator;
-import energy.lux.Engine.OptionLists.OL_SurveyType;
+import energy.lux.Engine.OptionLists.*;
 
 /**
  * PHASE 2: the project/experiment configuration the AnyLogic Simulation experiment supplies to the loader,

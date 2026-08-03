@@ -1,15 +1,9 @@
 package energy.lux.Loader.DataClasses;
 
-import energy.lux.Loader.DataRecords.Neighbourhood_data;
-
-
 import energy.lux.Engine.DataClasses.J_AVGC_data;
-import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
-import energy.lux.Engine.OptionLists.OL_VehicleType;
-
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
+import energy.lux.Engine.OptionLists.*;
+import energy.lux.Loader.DataRecords.Neighbourhood_data;
+import java.util.*;
 
 /**
  * PHASE 2 Stage B: faithful port of {@code _alp/Classes/Class.J_RemainingTotals.java} (verbatim; the only
@@ -39,7 +33,6 @@ public class J_RemainingTotals {
 
 	//Class state
 	private boolean isFinalized = false;
-
 
 	//TEMPORARY SOLUTION FOR NOW TO CONVERT GAS IN M3, UNTIL LOMBOK PACKAGE IS IN KWH OR OTHER SOLUTION
 	private J_AVGC_data avgc_data;
@@ -97,7 +90,6 @@ public class J_RemainingTotals {
 		this.isFinalized = true;
 	}
 
-
 	////Adjustment functions
 	public void adjustTotalFloorSurfaceAnonymousCompanies_m2(double deltaFloorSurface_m2) {
 		if(this.isFinalized) {
@@ -128,7 +120,6 @@ public class J_RemainingTotals {
 		this.remainingNumberOfAnonymousCompaniesPerVehicleType.put(vehicleType, this.remainingNumberOfAnonymousCompaniesPerVehicleType.get(vehicleType) + deltaNumberOfAnonymousCompanies);
     }
 
-
 	////Getters
 	public String getIdNBH() {
 		return this.idNBH;
@@ -154,7 +145,6 @@ public class J_RemainingTotals {
 	public Integer getRemainingNumberOfAnonymousCompaniesForVehicleType(OL_VehicleType vehicleType) {
 		return this.remainingNumberOfAnonymousCompaniesPerVehicleType.get(vehicleType);
 	}
-
 
 	@Override
 	public String toString() {

@@ -1,26 +1,18 @@
 package energy.lux.Engine.DataClasses;
-
-import energy.lux.Engine.DataStructures.J_AccumulatorMap;
-import energy.lux.Engine.DataStructures.J_FlowsMap;
-import energy.lux.Engine.DataStructures.J_ValueMap;
-import energy.lux.Engine.DataStructures.ZeroAccumulator;
-import energy.lux.Engine.DataStructures.ZeroTimeSeries;
-import energy.lux.Engine.GridConnection;
-import energy.lux.Engine.J_LoadDurationCurves;
-import energy.lux.Engine.LUXMath;
-
-import energy.lux.Engine.OptionLists.OL_AssetFlowCategories;
-import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreType;
+import energy.lux.Engine.*;
+import energy.lux.Engine.DataStructures.*;
+import energy.lux.Engine.GridConnections.GridConnection;
+import energy.lux.Engine.OptionLists.*;
+import energy.lux.Utils.LUXMath;
 import java.util.*;
-import java.util.EnumSet;
 
 /**
  * J_RapidRunData

@@ -1,15 +1,15 @@
 package energy.lux.Engine.ManagementClasses.AggregatorManagements.AggregatorBatteryManagements;
 
-import energy.lux.Engine.EnergyCoop;
-import energy.lux.Engine.DataClasses.J_TimeVariables;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import energy.lux.Engine.Actors.EnergyCoop;
+import energy.lux.Engine.DataClasses.J_TimeVariables;
 
 /**
  * J_AggregatorBatteryManagementOff

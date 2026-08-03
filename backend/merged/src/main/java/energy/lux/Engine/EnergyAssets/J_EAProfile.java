@@ -1,24 +1,17 @@
 package energy.lux.Engine.EnergyAssets;
-
-import energy.lux.Engine.I_AssetOwner;
-import energy.lux.Engine.EnergyAssets.I_ProfileAsset;
-import energy.lux.Engine.DataClasses.J_FlowPacket;
-import energy.lux.Engine.DataStructures.J_FlowsMap;
-import energy.lux.Engine.J_ProfilePointer;
-import energy.lux.Engine.DataClasses.J_TimeParameters;
-import energy.lux.Engine.DataClasses.J_TimeVariables;
-import energy.lux.Engine.DataStructures.J_ValueMap;
-import energy.lux.Engine.LUXMath;
-import energy.lux.Engine.OptionLists.OL_AssetFlowCategories;
-import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
-import energy.lux.Engine.OptionLists.OL_ProfileUnits;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
+import energy.lux.Engine.*;
+import energy.lux.Engine.DataClasses.*;
+import energy.lux.Engine.DataStructures.*;
+import energy.lux.Engine.EnergyAssets.I_ProfileAsset;
+import energy.lux.Engine.OptionLists.*;
+import energy.lux.Utils.LUXMath;
 
 /**
  * J_EAProfile

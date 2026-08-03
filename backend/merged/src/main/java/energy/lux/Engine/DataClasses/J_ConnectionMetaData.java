@@ -1,17 +1,16 @@
 package energy.lux.Engine.DataClasses;
-
-import energy.lux.Engine.EnergyCoop;
-import energy.lux.Engine.GridConnection;
-import energy.lux.Engine.J_CapacitySharingContract;
-
-import energy.lux.Engine.OptionLists.OL_ConnectionSizeType;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
+import energy.lux.Engine.*;
+import energy.lux.Engine.Actors.EnergyCoop;
+import energy.lux.Engine.DataClasses.Contracts.J_CapacitySharingContract;
+import energy.lux.Engine.GridConnections.GridConnection;
+import energy.lux.Engine.OptionLists.OL_ConnectionSizeType;
 import java.util.*;
 
 /**

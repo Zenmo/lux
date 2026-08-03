@@ -1,14 +1,13 @@
 package energy.lux.Engine.DataStructures;
-
-import energy.lux.Engine.LUXMath;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreType;
+import energy.lux.Utils.*;
 import java.util.Arrays;
 
 /**

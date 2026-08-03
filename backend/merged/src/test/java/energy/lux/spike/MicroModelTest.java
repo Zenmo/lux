@@ -1,21 +1,15 @@
 package energy.lux.spike;
-
-import energy.lux.Engine.DataClasses.J_FlowPacket;
-import energy.lux.Engine.DataClasses.J_TimeParameters;
-import energy.lux.Engine.DataClasses.J_TimeVariables;
-import energy.lux.Engine.DataStructures.J_FlowsMap;
-
-import energy.lux.Engine.EnergyAssets.*;
-import energy.lux.Engine.OptionLists.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import energy.lux.Engine.*;
-import org.junit.jupiter.api.Test;
-
-import java.util.ArrayList;
-import java.util.List;
+import energy.lux.Engine.DataClasses.*;
+import energy.lux.Engine.DataStructures.J_FlowsMap;
+import energy.lux.Engine.EnergyAssets.*;
+import energy.lux.Engine.GridConnections.GridConnection;
+import energy.lux.Engine.OptionLists.*;
+import java.util.*;
 import java.util.function.DoubleUnaryOperator;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Test;
 
 /**
  * Micro-model RUNTIME smoke (MIGRATION_PLAN_FABLE §7 Phase 1.4): a hand-built "grid connection"

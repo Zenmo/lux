@@ -1,20 +1,19 @@
 package energy.lux.Engine.ManagementClasses.AggregatorManagements.AggregatorEnergyManagements;
 
-import energy.lux.Engine.EnergyCoop;
-import energy.lux.Engine.DataClasses.J_TimeParameters;
-import energy.lux.Engine.DataClasses.J_TimeVariables;
+import static com.anylogic.engine.Utilities.*;
+import static com.anylogic.engine.UtilitiesArray.*;
+import static com.anylogic.engine.UtilitiesCollection.*;
+
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
+import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import energy.lux.Engine.Actors.EnergyCoop;
+import energy.lux.Engine.DataClasses.*;
 import energy.lux.Engine.ManagementClasses.AggregatorManagements.AggregatorBatteryManagements.I_AggregatorBatteryManagement;
 import energy.lux.Engine.ManagementClasses.AggregatorManagements.AggregatorChargingManagements.I_AggregatorChargingManagement;
 import energy.lux.Engine.ManagementClasses.AggregatorManagements.AggregatorHeatingManagements.I_AggregatorHeatingManagement;
 import energy.lux.Engine.ManagementClasses.AggregatorManagements.I_AggregatorAssetManagement;
-
-import static com.anylogic.engine.Utilities.*;
-import static com.anylogic.engine.UtilitiesArray.*;
-import static com.anylogic.engine.UtilitiesCollection.*;
-import com.anylogic.engine.*;
-import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import java.util.*;
 
 /**

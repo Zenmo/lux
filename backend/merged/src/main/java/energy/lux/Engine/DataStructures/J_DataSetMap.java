@@ -1,26 +1,22 @@
 package energy.lux.Engine.DataStructures;
-
-import energy.lux.Engine.DataClasses.J_TimeParameters;
-import energy.lux.Engine.DataClasses.J_TimeVariables;
-import energy.lux.Engine.DataSetConstructor;
-
-import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreType;
+import energy.lux.Engine.DataClasses.*;
+import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
+import energy.lux.Utils.*;
 import java.io.*;
-import java.util.EnumSet;
+import java.util.*;
 
 /**
  * J_DataSetMap
  */
-// import java.util.EnumMap;
-@JsonIgnoreType
+// @JsonIgnoreType
 public class J_DataSetMap<E extends Enum<E>> implements Serializable {
     /**
      * This number is here for model snapshot storing purpose<br>

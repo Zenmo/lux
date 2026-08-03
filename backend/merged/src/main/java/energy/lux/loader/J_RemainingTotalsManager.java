@@ -1,27 +1,16 @@
 package energy.lux.Loader;
-
-import energy.lux.Loader.DataRecords.Neighbourhood_data;
-import energy.lux.Loader.DataRecords.Project_data;
-
-import energy.lux.Loader.DataClasses.J_RemainingTotals;
-
-import energy.lux.Engine.GridConnection;
-import energy.lux.Engine.GIS_Object;
-import energy.lux.Engine.DataClasses.J_AVGC_data;
-import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
-import energy.lux.Engine.OptionLists.OL_GISObjectType;
-import energy.lux.Engine.OptionLists.OL_VehicleType;
-import energy.lux.Engine.OptionLists.OL_UserNBHAccessType;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static java.lang.Math.ceil;
+
+import energy.lux.Engine.*;
+import energy.lux.Engine.DataClasses.J_AVGC_data;
+import energy.lux.Engine.GIS.GIS_Object;
+import energy.lux.Engine.GridConnections.GridConnection;
+import energy.lux.Engine.OptionLists.*;
+import energy.lux.Loader.DataClasses.J_RemainingTotals;
+import energy.lux.Loader.DataRecords.*;
+import java.util.*;
 
 /**
  * PHASE 2 Stage B: faithful port of {@code _alp/Classes/Class.J_RemainingTotalsManager.java} (verbatim; the
@@ -137,7 +126,6 @@ public class J_RemainingTotalsManager {
     	this.isInitialized = true;
     }
 
-
     //Initialize remaining totals for each NBH
     public void addNBH(Neighbourhood_data dataNBH) {
     	if(!isInitialized) {
@@ -195,7 +183,6 @@ public class J_RemainingTotalsManager {
     		}
     	}
     }
-
 
     //Adjust remaining totals
     public void adjustRemainingElectricityDeliveryCompanies_kWh(GridConnection GC, double adjustment_kWh) {
@@ -283,7 +270,6 @@ public class J_RemainingTotalsManager {
         return remainingTotalsMap.get(getNBHIdOfGC(GC)).getTotalNumberOfAnonymousCompanies();
     }
 
-
     ////Finalize the classes
     public void finalizeRemainingTotalsDistributionCompanies() {
 		if(this.isFinalized) {
@@ -352,7 +338,6 @@ public class J_RemainingTotalsManager {
     		}
 		}
     }
-
 
     ////After finalization getters
     public double getElectricityDeliveryOfAnonymousCompanies_kWhpm2(GridConnection GC) {
@@ -423,8 +408,6 @@ public class J_RemainingTotalsManager {
         }
     }
 
-
-
     ////Get NBH id where GC is located in that has a 'J_RemainingTotals', if not: return backup.
     private String getNBHIdOfGC(GridConnection GC) {
     	String idNBH = this.remainingModelTotalName;
@@ -436,7 +419,6 @@ public class J_RemainingTotalsManager {
     	}
     	return idNBH;
     }
-
 
 	@Override
 	public String toString() {

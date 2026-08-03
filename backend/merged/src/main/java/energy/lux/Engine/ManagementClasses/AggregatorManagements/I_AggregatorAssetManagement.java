@@ -1,16 +1,14 @@
 package energy.lux.Engine.ManagementClasses.AggregatorManagements;
 
-import energy.lux.Engine.I_StoreStatesAndReset;
-import energy.lux.Engine.ManagementClasses.ChargingManagements.I_ChargingManagement;
-
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
+
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonIdentityInfo;
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.annotation.ObjectIdGenerators;
+import com.fasterxml.jackson.annotation.*;
+import energy.lux.Engine.I_StoreStatesAndReset;
+import energy.lux.Engine.ManagementClasses.AssetManagements.ChargingManagements.I_ChargingManagement;
 
 // This class contains all aggregator asset management classes are required to have.
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")

@@ -1,30 +1,20 @@
 package energy.lux.Engine.DataClasses;
 
-import energy.lux.Engine.GridConnection;
-
-import energy.lux.Engine.EnergyAssets.I_Vehicle;
-
-import energy.lux.Engine.EnergyAssets.J_EA;
-import energy.lux.Engine.EnergyAssets.J_EAConversion;
-import energy.lux.Engine.EnergyAssets.J_EAProduction;
-import energy.lux.Engine.EnergyAssets.J_EAStorage;
-import energy.lux.Engine.EnergyAssets.J_EAStorageElectric;
-import energy.lux.Engine.OptionLists.OL_AssetFlowCategories;
-import energy.lux.Engine.OptionLists.OL_EnergyAssetType;
-import energy.lux.Engine.OptionLists.OL_PVOrientation;
-
-import com.anylogic.engine.*;
-import com.anylogic.engine.analysis.*;
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
+
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
+import com.fasterxml.jackson.annotation.*;
+import energy.lux.Engine.EnergyAssets.*;
+import energy.lux.Engine.GridConnections.GridConnection;
+import energy.lux.Engine.OptionLists.*;
 import java.util.*;
-import java.util.EnumSet;
-import com.fasterxml.jackson.annotation.JsonIdentityInfo;
-import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 
 /**
  * J_AssetsMetaData
+
  */
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_AssetsMetaData {

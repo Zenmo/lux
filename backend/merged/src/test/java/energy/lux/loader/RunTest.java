@@ -1,13 +1,13 @@
 package energy.lux.Loader;
 
-import energy.lux.Engine.EnergyModel;
-import energy.lux.testsupport.DemoData;
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import energy.lux.Engine.EnergyModel;
+import energy.lux.testsupport.DemoData;
+import org.junit.jupiter.api.Test;
 
 /**
  * PHASE 2 milestone test: load BUSINESSPARK (production topology) headless, run f_runRapidSimulation,
