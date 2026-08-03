@@ -60,7 +60,7 @@
 
 ## Waiting on Auke
 
-- All Auke-items live on **[[Auke's board]]** (his kanban cockpit).
+- Alle Auke-kaarten staan op het centrale bord: `C:\spock\dashboard.md` (besluit Auke, 3 augustus 2026).
 
 ## Done
 
