@@ -38,6 +38,11 @@ export const LABELS_PATH = 'frontend/src/lib/i18n/labels.ts'
 export const MIRROR_PATH = 'frontend/src/lib/i18n/TRANSLATIONS.md'
 export const WORKSHEET_PATH = 'lux2-vault/Working now/Worksheets/Worksheet - UI terms NL-EN.md'
 export const FREEZE_PATH = 'tools/i18n/nl-freeze.json'
+// key -> which screen the string appears on. Rescued from the reading sheet that A-48 retired;
+// see the note at WS_TABLE_HEAD below. Not derivable from `labels.ts`: two rows in one section
+// can sit on different screens (`results.header.modeGroup` is Results panel, `results.mode.energy`
+// is Chart registry), so it is data, not a rule.
+export const SCREENS_PATH = 'tools/i18n/screens.json'
 
 export const GENERATOR = 'tools/i18n/generate-i18n-docs.mjs'
 export const IMPORTER = 'tools/i18n/import-worksheet.mjs'
@@ -246,6 +251,26 @@ export function splitRow(line) {
 export const TABLE_HEAD = '| # | Key | Nederlands | English |'
 export const TABLE_RULE = '| --: | --- | --- | --- |'
 
+// A-48, decided by Auke on 3 Aug 2026, option A. There used to be a second sheet in the vault,
+// `Translations — all NL-EN pairs (best guess).md`, six columns wide and the only one that said
+// WHICH SCREEN a row belongs to. Auke wanted to keep that column and drop the sheet — except the
+// sheet he wanted dropped was the one the importer and CI read by name. So the column moved here
+// instead: the worksheet is now five columns and the reading sheet is gone.
+//
+// The mirror in `frontend/**` stays FOUR columns on purpose. It is the team's review sheet in the
+// repo; the screen names are Auke's editing aid, and widening a generated file that half a dozen
+// notes quote would be churn for no reader.
+export const WS_TABLE_HEAD = '| # | Key | Screen | Nederlands | English |'
+export const WS_TABLE_RULE = '| --: | --- | --- | --- | --- |'
+
+/** Shown in the Screen cell of a row that `screens.json` has no entry for. */
+export const SCREEN_UNKNOWN = '—'
+
+export function readScreens() {
+  if (!exists(SCREENS_PATH)) return {}
+  return JSON.parse(readText(SCREENS_PATH))
+}
+
 /** The generated table: header, rule, and one line per section header / label row. */
 export function renderTable(rows) {
   const out = [TABLE_HEAD, TABLE_RULE]
@@ -260,21 +285,54 @@ export function renderTable(rows) {
   return out
 }
 
-/** Read a generated table back: every data row, in sheet order. */
+/** The worksheet's table: the same rows, with the Screen column A-48 kept. */
+export function renderWorksheetTable(rows, screens = readScreens()) {
+  const out = [WS_TABLE_HEAD, WS_TABLE_RULE]
+  let section = null
+  rows.forEach((row, i) => {
+    if (row.section !== section) {
+      section = row.section
+      if (section) out.push(`| | **${section}** | | | |`)
+    }
+    const screen = screens[row.key] || SCREEN_UNKNOWN
+    out.push(`| ${i + 1} | \`${row.key}\` | ${screen} | ${encodeCell(row.nl)} | ${encodeCell(row.en)} |`)
+  })
+  return out
+}
+
+/**
+ * Read a generated table back: every data row, in sheet order.
+ *
+ * Both shapes are accepted — the four-column mirror and the five-column worksheet — because the
+ * importer must keep working on a branch where only one of the two has been regenerated yet.
+ * The caller gets the same fields either way; `screen` is '' when the table has no such column.
+ */
 export function parseTable(text) {
   const lines = text.split(/\r?\n/)
-  const head = lines.findIndex((l) => l.trim() === TABLE_HEAD)
-  if (head < 0) throw new Error(`no "${TABLE_HEAD}" line found — is this a generated sheet?`)
+  let head = lines.findIndex((l) => l.trim() === WS_TABLE_HEAD)
+  const wide = head >= 0
+  if (!wide) head = lines.findIndex((l) => l.trim() === TABLE_HEAD)
+  if (head < 0) {
+    throw new Error(`no "${TABLE_HEAD}" or "${WS_TABLE_HEAD}" line found — is this a generated sheet?`)
+  }
+  const need = wide ? 5 : 4
   const rows = []
   for (let i = head + 2; i < lines.length; i++) {
     const line = lines[i]
     if (!line.trim().startsWith('|')) continue
     const cells = splitRow(line)
-    if (cells.length < 4) continue
+    if (cells.length < need) continue
     const num = cells[0].trim()
     if (!/^\d+$/.test(num)) continue // section header line
     const key = cells[1].trim().replace(/^`|`$/g, '')
-    rows.push({ num: Number(num), key, nl: decodeCell(cells[2]), en: decodeCell(cells[3]), line: i + 1 })
+    rows.push({
+      num: Number(num),
+      key,
+      screen: wide ? cells[2].trim() : '',
+      nl: decodeCell(cells[wide ? 3 : 2]),
+      en: decodeCell(cells[wide ? 4 : 3]),
+      line: i + 1,
+    })
   }
   return rows
 }

@@ -13,8 +13,9 @@
 // `git diff --exit-code`. Exit 0 = in sync / written. Exit 1 = drift (--check). Exit 2 = setup problem.
 
 import {
-  parseLabels, renderTable, readText, writeText, detectEol, exists,
-  LABELS_PATH, MIRROR_PATH, WORKSHEET_PATH, GENERATOR, IMPORTER, TABLE_HEAD,
+  parseLabels, renderTable, renderWorksheetTable, readScreens, readText, writeText, detectEol, exists,
+  LABELS_PATH, MIRROR_PATH, WORKSHEET_PATH, GENERATOR, IMPORTER, TABLE_HEAD, WS_TABLE_HEAD,
+  SCREEN_UNKNOWN,
 } from './labels-lib.mjs'
 
 const args = process.argv.slice(2)
@@ -56,14 +57,23 @@ function renderMirror(rows) {
   return MIRROR_PROSE.map((l) => (typeof l === 'function' ? l(rows) : l)).concat(renderTable(rows))
 }
 
-/** The worksheet keeps its prose; only the table below the header line is replaced. */
-function renderWorksheet(existing, rows) {
+/**
+ * The worksheet keeps its prose; only the table below the header line is replaced.
+ *
+ * Either header line marks where the prose ends: the four-column one a sheet written before A-48
+ * still carries, or the five-column one written since. Without accepting both, the first run after
+ * A-48 would throw on the very sheet it is meant to widen.
+ */
+function renderWorksheet(existing, rows, screens) {
   const lines = existing.split(/\r?\n/)
-  const head = lines.findIndex((l) => l.trim() === TABLE_HEAD)
+  let head = lines.findIndex((l) => l.trim() === WS_TABLE_HEAD)
+  if (head < 0) head = lines.findIndex((l) => l.trim() === TABLE_HEAD)
   if (head < 0) {
-    throw new Error(`${WORKSHEET_PATH}: no "${TABLE_HEAD}" line — cannot tell prose from table`)
+    throw new Error(
+      `${WORKSHEET_PATH}: neither "${WS_TABLE_HEAD}" nor "${TABLE_HEAD}" — cannot tell prose from table`,
+    )
   }
-  return lines.slice(0, head).concat(renderTable(rows))
+  return lines.slice(0, head).concat(renderWorksheetTable(rows, screens))
 }
 
 function settle(rel, lines, eolSource) {
@@ -108,7 +118,18 @@ if (skipFrontend) {
 
 if (exists(WORKSHEET_PATH)) {
   const existing = readText(WORKSHEET_PATH)
-  targets.push(settle(WORKSHEET_PATH, renderWorksheet(existing, rows), existing))
+  const screens = readScreens()
+  targets.push(settle(WORKSHEET_PATH, renderWorksheet(existing, rows, screens), existing))
+  // A row with no screen name is not an error — a key added since A-48 simply has not been placed
+  // yet — but it must be VISIBLE, or the column quietly rots as the interface grows.
+  const missing = rows.filter((r) => !screens[r.key])
+  if (missing.length) {
+    console.log(
+      `note   ${missing.length} of ${rows.length} row(s) have no screen yet and show "${SCREEN_UNKNOWN}" ` +
+      `— fill them in ${'tools/i18n/screens.json'}: ${missing.slice(0, 6).map((r) => r.key).join(', ')}` +
+      `${missing.length > 6 ? ', …' : ''}`,
+    )
+  }
 } else {
   console.log(`skip   ${WORKSHEET_PATH} — not on this branch (the vault sheet lives on main)`)
 }

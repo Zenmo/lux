@@ -37,9 +37,8 @@
 
 | Note | What it answers |
 |---|---|
-| [[How to change a word in the interface]] | The how-to for both word lists: which sheet the importer reads, and the route from a typed word to production. Open before typing into either sheet. |
-| [[Worksheet - UI terms NL-EN]] | Every user-visible text in the interface, Dutch and English. Type over a cell and a session ships it. |
-| [[Translations — all NL-EN pairs (best guess)]] | The full 1079-row Dutch/English table behind that sheet. |
+| [[How to change a word in the interface]] | The how-to for the word list: how a typed word reaches production. Open before typing into the sheet. |
+| [[Worksheet - UI terms NL-EN]] | Every user-visible text in the interface: key, screen, Dutch, English — 1094 rows. Type over a cell and a session ships it. Since A-48 (3 Aug) this is the only sheet; the six-column reading sheet was retired and its *Screen* column folded in here. |
 | [[Dossier — Verbruik KPI scope-mix]] | Which consumption the "Verbruik" number counts, with the options and their cost. |
 | [[Dossier — post-load RNG stream sharing]] | Whether random draws made after a model is loaded should share one stream. |
 | [[Dossier - setCapacities_kW writes before validate]] | A ported routine that writes its values before it checks them, and what to do about it. |
