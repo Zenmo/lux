@@ -128,14 +128,24 @@ export const CHARTS: readonly ChartDef[] = [
  * The project-settings analogue: which charts each mode ASKS for, in the order the buttons should appear.
  * The first four Energy entries and all four Economic entries are the demo project's own lists, verbatim
  * (REMAKE_DELTA - demo.md: Energy = PROFILES, BAR_TOTALS, LOAD_DURATION_CURVES, SANKEY; Economic =
- * CAPEX_AND_OPEX, CONNECTION_COSTS, ENERGY_COSTS, TOTAL_COSTS; Sustainability = CO2). The Energy list then
- * appends the charts lux2 serializes that the demo left commented out — deliberately MORE than 6 (nine since
- * the two leidraad rows were parked on 27 Jul), so the 6-slot rule is visible in the running app instead of
- * merely asserted.
+ * CAPEX_AND_OPEX, CONNECTION_COSTS, ENERGY_COSTS, TOTAL_COSTS; Sustainability = CO2).
+ *
+ * A-41, decided by Auke on 3 Aug 2026, option B: the Energy list appends only the two charts the AnyLogic
+ * app already knew and its demo file happened to leave switched off — `batteries` (Opslag) and `gto`. The
+ * three buttons we invented ourselves are NOT selected: `balans`, `apparaten` and `gelijktijdigheid`. They
+ * stay in the CHARTS catalogue above, because they are working charts and the engine still serves them;
+ * they simply have no button. Putting one back is one word in this list.
+ *
+ * What that costs, from "Analysis - where the results menu deviates from AnyLogic": the month view and the
+ * two spreadsheet exports on Balans (its year chart stays reachable through Profielen → Netto balans), the
+ * per-device breakdown, and the year electricity balance. Nothing else shows those.
+ *
+ * The old note here said the list was deliberately longer than six so the 6-slot rule would be visible on
+ * screen. That rule is gone — A-42, Auke, 3 Aug: "we laten de limiet vallen en vergeten dat hij ooit
+ * bestond" — and with six entries there is nothing left to overflow either way.
  */
 export const CHART_SELECTION: Readonly<Record<ResultsMode, readonly string[]>> = {
-  energy: ['profielen', 'aansluitingen', 'netbelasting', 'sankey', 'batteries', 'balans', 'apparaten', 'gto',
-    'gelijktijdigheid'],
+  energy: ['profielen', 'aansluitingen', 'netbelasting', 'sankey', 'batteries', 'gto'],
   economic: ['capexOpex', 'connectionCosts', 'energyCosts', 'totalCosts'],
   sustainability: ['co2'],
 } as const
