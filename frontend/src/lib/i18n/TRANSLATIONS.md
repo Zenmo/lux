@@ -1,4 +1,4 @@
-# UI strings — Dutch and English, all 1094 rows
+# UI strings — Dutch and English, all 1100 rows
 
 Generated from `frontend/src/lib/i18n/labels.ts` (A-16 · make the interface bilingual).
 It is the review sheet for the English column: the Dutch is frozen, so mark only the EN cells you
@@ -528,628 +528,634 @@ Reading the table:
 | 480 | `results.banner.simulating` | Jaar wordt gesimuleerd - {status} | Year is being simulated - {status} |
 | 481 | `results.banner.clickToRun` | Klik hier om een jaar door te rekenen en meer resultaten te bekijken. | Click here to compute a year and see more results. |
 | 482 | `results.banner.clickToRunNote` | Kies links een scenario; de engine rekent het jaar door en vult daarna alle tabbladen. | Pick a scenario on the left; the engine computes the year and then fills every tab. |
-| 483 | `results.radioarea.empty` | Geen extra keuzes voor deze weergave. | No extra choices for this view. |
-| 484 | `results.kpi.hide` | Kerngetallen verbergen | Hide key figures |
-| 485 | `results.kpi.show` | Kerngetallen tonen | Show key figures |
-| 486 | `results.export.tableCsv` | Download de (gefilterde) tabel als CSV | Download the (filtered) table as CSV |
-| 487 | `results.export.quarterCsv` | Download de 35.040 kwartierwaarden als CSV | Download the 35,040 quarter-hour values as CSV |
-| 488 | `results.export.monthCsv` | Download de maandtotalen als CSV | Download the monthly totals as CSV |
-| 489 | `results.balans.perQuarter` | Per kwartier (35.040 stappen). | Per quarter-hour (35,040 steps). |
-| 490 | `results.balans.perMonth` | Per maand (MWh): | Per month (MWh): |
-| 491 | `results.key.belowZero` | Onder nul = teruglevering | Below zero = feed-in |
-| 492 | `results.key.aboveZero` | boven nul = afname | above zero = import |
-| 493 | `results.key.feedin` | teruglevering | feed-in |
-| 494 | `results.key.offtake` | afname | import |
-| 495 | `results.key.vs` | vs. | vs. |
-| 496 | `results.prof.summerDay` | Zomerweek, dag {n} — netto balans per kwartier | Summer week, day {n} — net balance per quarter-hour |
-| 497 | `results.prof.winterDay` | Winterweek, dag {n} — netto balans per kwartier | Winter week, day {n} — net balance per quarter-hour |
-| 498 | `results.prof.weekWinter` | winterweek (hoogste afname) | winter week (highest import) |
-| 499 | `results.prof.weekSummerFeedin` | zomerweek (hoogste invoeding) | summer week (highest feed-in) |
-| 500 | `results.prof.weekSummerLowest` | zomerweek (laagste afname) | summer week (lowest import) |
-| 501 | `results.prof.netDayCaption` | Netto elektriciteitsbalans — {week}, dag {n}, per kwartier | Net electricity balance — {week}, day {n}, per quarter-hour |
-| 502 | `results.prof.netYearCaption` | Netto elektriciteitsbalans over het jaar, per kwartier. | Net electricity balance over the year, per quarter-hour. |
-| 503 | `results.prof.summerDayPC` | Zomerweek, dag {n} — productie (—) vs. verbruik (- -). | Summer week, day {n} — production (—) vs. consumption (- -). |
-| 504 | `results.prof.winterDayPC` | Winterweek, dag {n} — productie (—) vs. verbruik (- -). | Winter week, day {n} — production (—) vs. consumption (- -). |
-| 505 | `results.prof.summerWeekPC` | Zomerweek — productie (—) vs. verbruik (- -). | Summer week — production (—) vs. consumption (- -). |
-| 506 | `results.prof.winterWeekPC` | Winterweek — productie (—) vs. verbruik (- -). | Winter week — production (—) vs. consumption (- -). |
-| 507 | `results.prof.dayName` | {week}, dag {n} | {week}, day {n} |
-| 508 | `results.prof.consumptionCaption` | Consumptie — {what}, per kwartier (streeplijn). | Consumption — {what}, per quarter-hour (dashed line). |
-| 509 | `results.prof.productionCaption` | Productie — {what}, per kwartier (doorgetrokken lijn). | Production — {what}, per quarter-hour (solid line). |
-| 510 | `results.apparaten.emptyTitle` | Geen apparaat-uitsplitsing voor dit scenario. | No device breakdown for this scenario. |
-| 511 | `results.apparaten.emptyNote` | Er zijn geen actieve elektrische apparaatstromen om uit te splitsen (of dit is een oudere engine-snapshot zonder apparaatgegevens). | There are no active electrical device flows to break down (or this is an older engine snapshot without device data). |
-| 512 | `results.apparaten.caption1` | Jaartotaal per apparaat (MWh): | Year total per device (MWh): |
-| 513 | `results.apparaten.caption2` | en | and |
-| 514 | `results.apparaten.caption3` | , uitgesplitst uit de elektriciteitsstromen. | , broken out of the electricity flows. |
-| 515 | `results.tot.legendEmpty` | geen {dir} voor deze drager | no {dir} for this carrier |
-| 516 | `results.tot.hours` | {n} uur | {n} hours |
-| 517 | `results.tot.shareNote` | Elektriciteit; de percentages zijn het aandeel van de jaarimport resp. -export. | Electricity; the percentages are the share of the year import and year export respectively. |
-| 518 | `results.tot.checkPrefix` | Controle: de groepen samen dekken | Check: the groups together cover |
-| 519 | `results.tot.checkImport` | {pct} % van de jaarimport | {pct} % of the year import |
-| 520 | `results.tot.checkExport` | {pct} % van de jaarexport | {pct} % of the year export |
-| 521 | `results.tot.checkAnd` | en | and |
-| 522 | `results.tot.noExport` | Dit gebied exporteert dit jaar geen elektriciteit. | This area exports no electricity this year. |
-| 523 | `results.tot.tableSameYear` | Per aansluiting, over hetzelfde jaar: | Per grid connection, over the same year: |
-| 524 | `results.tot.tableWholeYear` | Per aansluiting, over het hele jaar (deze tabel splitst niet): | Per grid connection, over the whole year (this table does not split): |
-| 525 | `results.gc.filterPlaceholder` | Filter op naam of type… | Filter by name or type… |
-| 526 | `results.gc.filterLabel` | Filter aansluitingen | Filter grid connections |
-| 527 | `results.gc.col.produced` | Geprod. | Prod. |
-| 528 | `results.gc.col.type` | Type | Type |
-| 529 | `results.gc.col.productionMWh` | Productie (MWh) | Production (MWh) |
-| 530 | `results.gc.col.consumptionMWh` | Verbruik (MWh) | Consumption (MWh) |
-| 531 | `results.gc.col.importMWh` | Import (MWh) | Import (MWh) |
-| 532 | `results.gc.col.exportMWh` | Export (MWh) | Export (MWh) |
-| 533 | `results.gc.col.peakFeedinKW` | Piek teruglevering (kW) | Peak feed-in (kW) |
-| 534 | `results.gc.col.peakDeliveryKW` | Piek afname (kW) | Peak import (kW) |
-| 535 | `results.gc.noRows` | Geen aansluitingen voor “{q}”. | No grid connections for “{q}”. |
-| 536 | `results.sankey.caption1` | Jaarstromen (MWh): | Year flows (MWh): |
-| 537 | `results.sankey.caption2` | → verbruik (zelfconsumptie), import per drager → verbruik, en | → consumption (self-consumption), import per carrier → consumption, and |
-| 538 | `results.net.wholeArea` | het hele gebied | the whole area |
-| 539 | `results.net.sortedCaption` | Gesorteerd van piekafname (links) naar piekteruglevering (rechts). | Sorted from peak import (left) to peak feed-in (right). |
-| 540 | `results.net.maxOfftake` | Max. afname | Max. import |
-| 541 | `results.net.maxDelivery` | Max levering | Max delivery |
-| 542 | `results.bat.emptyTitle` | Geen batterijcapaciteit in dit scenario. | No battery capacity in this scenario. |
-| 543 | `results.bat.emptyNote` | Kies een scenario met batterijen (bv. “2030: Oplossing” of “Buurtbatterij”) om laadtoestand, cycli en levensduur te zien. | Pick a scenario with batteries (e.g. “2030: Solution” or “Neighbourhood battery”) to see state of charge, cycles and lifetime. |
-| 544 | `results.bat.capacity` | Batterijcapaciteit | Battery capacity |
-| 545 | `results.bat.cycles` | Cycli | Cycles |
-| 546 | `results.bat.overYear` | over het jaar | over the year |
-| 547 | `results.bat.inSummerPeakWeek` | in de zomerpiekweek | in the summer peak week |
-| 548 | `results.bat.inWinterPeakWeek` | in de winterpiekweek | in the winter peak week |
-| 549 | `results.bat.lifetimeContext` | rainflow-schatting (li-ion) | rainflow estimate (li-ion) |
-| 550 | `results.bat.socCaption` | Laadtoestand (SOC) van alle batterijen samen, over het jaar. | State of charge (SOC) of all batteries together, over the year. |
-| 551 | `results.bat.fixedWeek` | Vaste representatieve week. | Fixed representative week. |
-| 552 | `results.bat.periodGroup` | Periode batterijen | Battery period |
-| 553 | `results.bat.weekLoadCaption` | Netto belasting net in dezelfde week, met de capaciteitsgrens (gestreept = geschat). | Net grid load in the same week, with the capacity limit (dashed = estimated). |
-| 554 | `results.bat.yearLoadNote` | De netto jaarbelasting staat in de kaart “Netto elektriciteitsbalans (jaar)”. | The net year load is on the card “Net electricity balance (year)”. |
-| 555 | `results.co2.emptyTitle` | Geen actieve energiedragers met import in dit scenario. | No active energy carriers with import in this scenario. |
-| 556 | `results.co2.kpiLabel` | CO₂-uitstoot | CO₂ emissions |
-| 557 | `results.co2.carrierGroup` | Energiedrager | Energy carrier |
-| 558 | `results.co2.showPie` | Totaal verdeling | Total distribution |
-| 559 | `results.co2.showMonthly` | Maandelijkse verdeling | Monthly distribution |
-| 560 | `results.co2.monthlyCaption` | CO₂-uitstoot per maand (ton), door energie-import{suffix}. | CO₂ emissions per month (tonnes), from energy import{suffix}. |
-| 561 | `results.co2.allCarriersSuffix` | ␣van alle dragers | ␣of all carriers |
-| 562 | `results.co2.pieCaption` | Verdeling van de jaaruitstoot over de dragers (ton). | Distribution of the year emissions across the carriers (tonnes). |
-| 563 | `results.costs.noCarrierData` | Geen kosten-data in deze payload (oudere engine-snapshot of geen actieve dragers). | No cost data in this payload (older engine snapshot or no active carriers). |
-| 564 | `results.costs.noAssetData` | Geen kosten-data in deze payload (oudere engine-snapshot of geen actieve assets). | No cost data in this payload (older engine snapshot or no active assets). |
-| 565 | `results.costs.importCosts` | Importkosten | Import costs |
-| 566 | `results.costs.importContext` | incl. energiebelasting + btw | incl. energy tax + VAT |
-| 567 | `results.costs.exportRevenue` | Exportopbrengst | Export revenue |
-| 568 | `results.costs.exportContext` | excl. belasting/btw | excl. tax/VAT |
-| 569 | `results.costs.netEnergy` | Netto energiekosten | Net energy costs |
-| 570 | `results.costs.netContext` | import − export, per jaar | import − export, per year |
-| 571 | `results.costs.carrierGroup` | Energiedrager kosten | Energy carrier costs |
-| 572 | `results.costs.monthlyCaption` | Per maand: importkosten en exportopbrengst (staafjes, linkeras) en de netto energiekosten (lijn, rechteras). | Per month: import costs and export revenue (bars, left axis) and the net energy costs (line, right axis). |
-| 573 | `results.capex.configure` | Klik hier om de CAPEX en OPEX berekening te configureren | Click here to configure the CAPEX and OPEX calculation |
-| 574 | `results.capex.filterNote` | {on} van de {total} assets van deze doorrekening {verb} mee in het totaal; {off} {verb2} uitgevinkt in het configuratiescherm. | {on} of the {total} assets of this run {verb} towards the total; {off} {verb2} unticked in the configuration dialog. |
-| 575 | `results.capex.verbCounts` | telt | counts |
-| 576 | `results.capex.verbCountsPlural` | tellen | count |
-| 577 | `results.capex.verbStands` | staat | is |
-| 578 | `results.capex.verbStandsPlural` | staan | are |
-| 579 | `results.capex.assetGroup` | Asset-type | Asset type |
-| 580 | `results.capex.lifetime` | Geschatte levensduur | Estimated lifetime |
-| 581 | `results.capex.lifetimeTotal` | vast 20 jaar voor het totaal | fixed 20 years for the total |
-| 582 | `results.capex.lifetimeCatalogue` | catalogus per asset-type | catalogue per asset type |
-| 583 | `results.capex.overLifetime` | {eur} over de levensduur | {eur} over the lifetime |
-| 584 | `results.unit.year` | jaar | years |
-| 585 | `results.unit.perYear` | /jaar | /year |
-| 586 | `results.gto.empty` | Geen GTO-blok in deze payload (oudere engine-snapshot). | No GTO block in this payload (older engine snapshot). |
-| 587 | `results.gto.delivery` | GTO afname | GTO import |
-| 588 | `results.gto.deliveryContext` | groepsopgave uit de duurkromme | group requirement from the load-duration curve |
-| 589 | `results.gto.members` | {n} aansluitingen | {n} grid connections |
-| 590 | `results.gto.saving` | Winst door gelijktijdigheid | Gain from coincidence |
-| 591 | `results.gto.savingContext` | {pct} % minder dan de som van de losse pieken | {pct} % less than the sum of the individual peaks |
-| 592 | `results.gelijk.empty` | Geen gelijktijdigheid-blok in deze payload (oudere engine-snapshot). | No coincidence block in this payload (older engine snapshot). |
-| 593 | `results.gelijk.note` | Klantlevering is hier getrouw 0: de engine vult die teller alleen in het live-stappad, nooit in de jaarloop (EnergyCoop.java:793). Dat is bewaard gedrag van de bron, geen ontbrekende meting. | Customer delivery is faithfully 0 here: the engine only fills that counter on the live step path, never in the year loop (EnergyCoop.java:793). That is preserved source behaviour, not a missing measurement. |
-| 594 | `results.gelijk.battery` | Er is een batterij actief in dit scenario. | A battery is active in this scenario. |
-| 595 | `results.conn.noTariffsTitle` | Geen nettarieven voor de netbeheerder van dit gebied. | No grid tariffs for the grid operator of this area. |
-| 596 | `results.conn.noTariffsNote` | Het tariefblad bestaat alleen voor ENEXIS (bedrijventerrein); voor deze netbeheerder wordt de grafiek — net als in het origineel — niet ondersteund. | The tariff sheet exists only for ENEXIS (business park); for this grid operator the chart is — just as in the original — not supported. |
-| 597 | `results.conn.needGcTitle` | Deze grafiek is alleen beschikbaar voor: één aansluiting. | This chart is available only for: one grid connection. |
-| 598 | `results.conn.needGcNote` | Klik een pand/aansluiting op de kaart om de {what} ervan te zien. | Click a building/connection on the map to see its {what}. |
-| 599 | `results.conn.whatTotal` | totale kosten | total costs |
-| 600 | `results.conn.whatConnection` | aansluitkosten | connection costs |
-| 601 | `results.conn.notAGc` | “{id}” is geen aansluiting met engine-resultaten (pand zonder eigen aansluiting). Kies een ander pand op de kaart. | “{id}” is not a grid connection with engine results (a building without its own connection). Pick another building on the map. |
-| 602 | `results.conn.loading` | Kosten voor “{id}” laden… | Loading costs for “{id}”… |
-| 603 | `results.conn.loadError` | Kon de aansluitingsdetails niet laden ({err}). | Could not load the connection details ({err}). |
-| 604 | `results.conn.noResults` | Geen kostenresultaten voor “{id}” (inactieve aansluiting of geen elektriciteitsbalans). | No cost results for “{id}” (inactive connection or no electricity balance). |
-| 605 | `results.conn.gcLabel` | Aansluiting: | Grid connection: |
-| 606 | `results.conn.physical` | Fysieke aansluiting | Physical connection |
-| 607 | `results.conn.fixedContract` | Vast contract | Fixed contract |
-| 608 | `results.conn.transport` | Transport | Transport |
-| 609 | `results.conn.transportContext` | alleen over levering | over delivery only |
-| 610 | `results.conn.monthlyPeaks` | Maandpieken | Monthly peaks |
-| 611 | `results.conn.monthlyCaption` | Per maand, gestapeld: fysiek + contract (jaarbedrag/12), transport en maandpiek. | Per month, stacked: physical + contract (year amount/12), transport and monthly peak. |
+| 483 | `results.stale.title` | Deze getallen zijn nog niet herrekend | These numbers have not been recomputed yet |
+| 484 | `results.stale.body` | {n} instelling(en) veranderd sinds de laatste berekening. Wat je hieronder ziet hoort nog bij de vorige. Druk op de knop om het jaar opnieuw te laten rekenen. | {n} setting(s) changed since the last run. What you see below still belongs to the previous one. Press the button to compute the year again. |
+| 485 | `results.stale.run` | Bereken het jaar | Compute the year |
+| 486 | `results.stale.running` | Het jaar wordt gerekend — dit duurt 11 tot 16 seconden. | Computing the year — this takes 11 to 16 seconds. |
+| 487 | `results.stale.discard` | Zet alles terug | Put everything back |
+| 488 | `results.stale.changed` | gewijzigd | changed |
+| 489 | `results.radioarea.empty` | Geen extra keuzes voor deze weergave. | No extra choices for this view. |
+| 490 | `results.kpi.hide` | Kerngetallen verbergen | Hide key figures |
+| 491 | `results.kpi.show` | Kerngetallen tonen | Show key figures |
+| 492 | `results.export.tableCsv` | Download de (gefilterde) tabel als CSV | Download the (filtered) table as CSV |
+| 493 | `results.export.quarterCsv` | Download de 35.040 kwartierwaarden als CSV | Download the 35,040 quarter-hour values as CSV |
+| 494 | `results.export.monthCsv` | Download de maandtotalen als CSV | Download the monthly totals as CSV |
+| 495 | `results.balans.perQuarter` | Per kwartier (35.040 stappen). | Per quarter-hour (35,040 steps). |
+| 496 | `results.balans.perMonth` | Per maand (MWh): | Per month (MWh): |
+| 497 | `results.key.belowZero` | Onder nul = teruglevering | Below zero = feed-in |
+| 498 | `results.key.aboveZero` | boven nul = afname | above zero = import |
+| 499 | `results.key.feedin` | teruglevering | feed-in |
+| 500 | `results.key.offtake` | afname | import |
+| 501 | `results.key.vs` | vs. | vs. |
+| 502 | `results.prof.summerDay` | Zomerweek, dag {n} — netto balans per kwartier | Summer week, day {n} — net balance per quarter-hour |
+| 503 | `results.prof.winterDay` | Winterweek, dag {n} — netto balans per kwartier | Winter week, day {n} — net balance per quarter-hour |
+| 504 | `results.prof.weekWinter` | winterweek (hoogste afname) | winter week (highest import) |
+| 505 | `results.prof.weekSummerFeedin` | zomerweek (hoogste invoeding) | summer week (highest feed-in) |
+| 506 | `results.prof.weekSummerLowest` | zomerweek (laagste afname) | summer week (lowest import) |
+| 507 | `results.prof.netDayCaption` | Netto elektriciteitsbalans — {week}, dag {n}, per kwartier | Net electricity balance — {week}, day {n}, per quarter-hour |
+| 508 | `results.prof.netYearCaption` | Netto elektriciteitsbalans over het jaar, per kwartier. | Net electricity balance over the year, per quarter-hour. |
+| 509 | `results.prof.summerDayPC` | Zomerweek, dag {n} — productie (—) vs. verbruik (- -). | Summer week, day {n} — production (—) vs. consumption (- -). |
+| 510 | `results.prof.winterDayPC` | Winterweek, dag {n} — productie (—) vs. verbruik (- -). | Winter week, day {n} — production (—) vs. consumption (- -). |
+| 511 | `results.prof.summerWeekPC` | Zomerweek — productie (—) vs. verbruik (- -). | Summer week — production (—) vs. consumption (- -). |
+| 512 | `results.prof.winterWeekPC` | Winterweek — productie (—) vs. verbruik (- -). | Winter week — production (—) vs. consumption (- -). |
+| 513 | `results.prof.dayName` | {week}, dag {n} | {week}, day {n} |
+| 514 | `results.prof.consumptionCaption` | Consumptie — {what}, per kwartier (streeplijn). | Consumption — {what}, per quarter-hour (dashed line). |
+| 515 | `results.prof.productionCaption` | Productie — {what}, per kwartier (doorgetrokken lijn). | Production — {what}, per quarter-hour (solid line). |
+| 516 | `results.apparaten.emptyTitle` | Geen apparaat-uitsplitsing voor dit scenario. | No device breakdown for this scenario. |
+| 517 | `results.apparaten.emptyNote` | Er zijn geen actieve elektrische apparaatstromen om uit te splitsen (of dit is een oudere engine-snapshot zonder apparaatgegevens). | There are no active electrical device flows to break down (or this is an older engine snapshot without device data). |
+| 518 | `results.apparaten.caption1` | Jaartotaal per apparaat (MWh): | Year total per device (MWh): |
+| 519 | `results.apparaten.caption2` | en | and |
+| 520 | `results.apparaten.caption3` | , uitgesplitst uit de elektriciteitsstromen. | , broken out of the electricity flows. |
+| 521 | `results.tot.legendEmpty` | geen {dir} voor deze drager | no {dir} for this carrier |
+| 522 | `results.tot.hours` | {n} uur | {n} hours |
+| 523 | `results.tot.shareNote` | Elektriciteit; de percentages zijn het aandeel van de jaarimport resp. -export. | Electricity; the percentages are the share of the year import and year export respectively. |
+| 524 | `results.tot.checkPrefix` | Controle: de groepen samen dekken | Check: the groups together cover |
+| 525 | `results.tot.checkImport` | {pct} % van de jaarimport | {pct} % of the year import |
+| 526 | `results.tot.checkExport` | {pct} % van de jaarexport | {pct} % of the year export |
+| 527 | `results.tot.checkAnd` | en | and |
+| 528 | `results.tot.noExport` | Dit gebied exporteert dit jaar geen elektriciteit. | This area exports no electricity this year. |
+| 529 | `results.tot.tableSameYear` | Per aansluiting, over hetzelfde jaar: | Per grid connection, over the same year: |
+| 530 | `results.tot.tableWholeYear` | Per aansluiting, over het hele jaar (deze tabel splitst niet): | Per grid connection, over the whole year (this table does not split): |
+| 531 | `results.gc.filterPlaceholder` | Filter op naam of type… | Filter by name or type… |
+| 532 | `results.gc.filterLabel` | Filter aansluitingen | Filter grid connections |
+| 533 | `results.gc.col.produced` | Geprod. | Prod. |
+| 534 | `results.gc.col.type` | Type | Type |
+| 535 | `results.gc.col.productionMWh` | Productie (MWh) | Production (MWh) |
+| 536 | `results.gc.col.consumptionMWh` | Verbruik (MWh) | Consumption (MWh) |
+| 537 | `results.gc.col.importMWh` | Import (MWh) | Import (MWh) |
+| 538 | `results.gc.col.exportMWh` | Export (MWh) | Export (MWh) |
+| 539 | `results.gc.col.peakFeedinKW` | Piek teruglevering (kW) | Peak feed-in (kW) |
+| 540 | `results.gc.col.peakDeliveryKW` | Piek afname (kW) | Peak import (kW) |
+| 541 | `results.gc.noRows` | Geen aansluitingen voor “{q}”. | No grid connections for “{q}”. |
+| 542 | `results.sankey.caption1` | Jaarstromen (MWh): | Year flows (MWh): |
+| 543 | `results.sankey.caption2` | → verbruik (zelfconsumptie), import per drager → verbruik, en | → consumption (self-consumption), import per carrier → consumption, and |
+| 544 | `results.net.wholeArea` | het hele gebied | the whole area |
+| 545 | `results.net.sortedCaption` | Gesorteerd van piekafname (links) naar piekteruglevering (rechts). | Sorted from peak import (left) to peak feed-in (right). |
+| 546 | `results.net.maxOfftake` | Max. afname | Max. import |
+| 547 | `results.net.maxDelivery` | Max levering | Max delivery |
+| 548 | `results.bat.emptyTitle` | Geen batterijcapaciteit in dit scenario. | No battery capacity in this scenario. |
+| 549 | `results.bat.emptyNote` | Kies een scenario met batterijen (bv. “2030: Oplossing” of “Buurtbatterij”) om laadtoestand, cycli en levensduur te zien. | Pick a scenario with batteries (e.g. “2030: Solution” or “Neighbourhood battery”) to see state of charge, cycles and lifetime. |
+| 550 | `results.bat.capacity` | Batterijcapaciteit | Battery capacity |
+| 551 | `results.bat.cycles` | Cycli | Cycles |
+| 552 | `results.bat.overYear` | over het jaar | over the year |
+| 553 | `results.bat.inSummerPeakWeek` | in de zomerpiekweek | in the summer peak week |
+| 554 | `results.bat.inWinterPeakWeek` | in de winterpiekweek | in the winter peak week |
+| 555 | `results.bat.lifetimeContext` | rainflow-schatting (li-ion) | rainflow estimate (li-ion) |
+| 556 | `results.bat.socCaption` | Laadtoestand (SOC) van alle batterijen samen, over het jaar. | State of charge (SOC) of all batteries together, over the year. |
+| 557 | `results.bat.fixedWeek` | Vaste representatieve week. | Fixed representative week. |
+| 558 | `results.bat.periodGroup` | Periode batterijen | Battery period |
+| 559 | `results.bat.weekLoadCaption` | Netto belasting net in dezelfde week, met de capaciteitsgrens (gestreept = geschat). | Net grid load in the same week, with the capacity limit (dashed = estimated). |
+| 560 | `results.bat.yearLoadNote` | De netto jaarbelasting staat in de kaart “Netto elektriciteitsbalans (jaar)”. | The net year load is on the card “Net electricity balance (year)”. |
+| 561 | `results.co2.emptyTitle` | Geen actieve energiedragers met import in dit scenario. | No active energy carriers with import in this scenario. |
+| 562 | `results.co2.kpiLabel` | CO₂-uitstoot | CO₂ emissions |
+| 563 | `results.co2.carrierGroup` | Energiedrager | Energy carrier |
+| 564 | `results.co2.showPie` | Totaal verdeling | Total distribution |
+| 565 | `results.co2.showMonthly` | Maandelijkse verdeling | Monthly distribution |
+| 566 | `results.co2.monthlyCaption` | CO₂-uitstoot per maand (ton), door energie-import{suffix}. | CO₂ emissions per month (tonnes), from energy import{suffix}. |
+| 567 | `results.co2.allCarriersSuffix` | ␣van alle dragers | ␣of all carriers |
+| 568 | `results.co2.pieCaption` | Verdeling van de jaaruitstoot over de dragers (ton). | Distribution of the year emissions across the carriers (tonnes). |
+| 569 | `results.costs.noCarrierData` | Geen kosten-data in deze payload (oudere engine-snapshot of geen actieve dragers). | No cost data in this payload (older engine snapshot or no active carriers). |
+| 570 | `results.costs.noAssetData` | Geen kosten-data in deze payload (oudere engine-snapshot of geen actieve assets). | No cost data in this payload (older engine snapshot or no active assets). |
+| 571 | `results.costs.importCosts` | Importkosten | Import costs |
+| 572 | `results.costs.importContext` | incl. energiebelasting + btw | incl. energy tax + VAT |
+| 573 | `results.costs.exportRevenue` | Exportopbrengst | Export revenue |
+| 574 | `results.costs.exportContext` | excl. belasting/btw | excl. tax/VAT |
+| 575 | `results.costs.netEnergy` | Netto energiekosten | Net energy costs |
+| 576 | `results.costs.netContext` | import − export, per jaar | import − export, per year |
+| 577 | `results.costs.carrierGroup` | Energiedrager kosten | Energy carrier costs |
+| 578 | `results.costs.monthlyCaption` | Per maand: importkosten en exportopbrengst (staafjes, linkeras) en de netto energiekosten (lijn, rechteras). | Per month: import costs and export revenue (bars, left axis) and the net energy costs (line, right axis). |
+| 579 | `results.capex.configure` | Klik hier om de CAPEX en OPEX berekening te configureren | Click here to configure the CAPEX and OPEX calculation |
+| 580 | `results.capex.filterNote` | {on} van de {total} assets van deze doorrekening {verb} mee in het totaal; {off} {verb2} uitgevinkt in het configuratiescherm. | {on} of the {total} assets of this run {verb} towards the total; {off} {verb2} unticked in the configuration dialog. |
+| 581 | `results.capex.verbCounts` | telt | counts |
+| 582 | `results.capex.verbCountsPlural` | tellen | count |
+| 583 | `results.capex.verbStands` | staat | is |
+| 584 | `results.capex.verbStandsPlural` | staan | are |
+| 585 | `results.capex.assetGroup` | Asset-type | Asset type |
+| 586 | `results.capex.lifetime` | Geschatte levensduur | Estimated lifetime |
+| 587 | `results.capex.lifetimeTotal` | vast 20 jaar voor het totaal | fixed 20 years for the total |
+| 588 | `results.capex.lifetimeCatalogue` | catalogus per asset-type | catalogue per asset type |
+| 589 | `results.capex.overLifetime` | {eur} over de levensduur | {eur} over the lifetime |
+| 590 | `results.unit.year` | jaar | years |
+| 591 | `results.unit.perYear` | /jaar | /year |
+| 592 | `results.gto.empty` | Geen GTO-blok in deze payload (oudere engine-snapshot). | No GTO block in this payload (older engine snapshot). |
+| 593 | `results.gto.delivery` | GTO afname | GTO import |
+| 594 | `results.gto.deliveryContext` | groepsopgave uit de duurkromme | group requirement from the load-duration curve |
+| 595 | `results.gto.members` | {n} aansluitingen | {n} grid connections |
+| 596 | `results.gto.saving` | Winst door gelijktijdigheid | Gain from coincidence |
+| 597 | `results.gto.savingContext` | {pct} % minder dan de som van de losse pieken | {pct} % less than the sum of the individual peaks |
+| 598 | `results.gelijk.empty` | Geen gelijktijdigheid-blok in deze payload (oudere engine-snapshot). | No coincidence block in this payload (older engine snapshot). |
+| 599 | `results.gelijk.note` | Klantlevering is hier getrouw 0: de engine vult die teller alleen in het live-stappad, nooit in de jaarloop (EnergyCoop.java:793). Dat is bewaard gedrag van de bron, geen ontbrekende meting. | Customer delivery is faithfully 0 here: the engine only fills that counter on the live step path, never in the year loop (EnergyCoop.java:793). That is preserved source behaviour, not a missing measurement. |
+| 600 | `results.gelijk.battery` | Er is een batterij actief in dit scenario. | A battery is active in this scenario. |
+| 601 | `results.conn.noTariffsTitle` | Geen nettarieven voor de netbeheerder van dit gebied. | No grid tariffs for the grid operator of this area. |
+| 602 | `results.conn.noTariffsNote` | Het tariefblad bestaat alleen voor ENEXIS (bedrijventerrein); voor deze netbeheerder wordt de grafiek — net als in het origineel — niet ondersteund. | The tariff sheet exists only for ENEXIS (business park); for this grid operator the chart is — just as in the original — not supported. |
+| 603 | `results.conn.needGcTitle` | Deze grafiek is alleen beschikbaar voor: één aansluiting. | This chart is available only for: one grid connection. |
+| 604 | `results.conn.needGcNote` | Klik een pand/aansluiting op de kaart om de {what} ervan te zien. | Click a building/connection on the map to see its {what}. |
+| 605 | `results.conn.whatTotal` | totale kosten | total costs |
+| 606 | `results.conn.whatConnection` | aansluitkosten | connection costs |
+| 607 | `results.conn.notAGc` | “{id}” is geen aansluiting met engine-resultaten (pand zonder eigen aansluiting). Kies een ander pand op de kaart. | “{id}” is not a grid connection with engine results (a building without its own connection). Pick another building on the map. |
+| 608 | `results.conn.loading` | Kosten voor “{id}” laden… | Loading costs for “{id}”… |
+| 609 | `results.conn.loadError` | Kon de aansluitingsdetails niet laden ({err}). | Could not load the connection details ({err}). |
+| 610 | `results.conn.noResults` | Geen kostenresultaten voor “{id}” (inactieve aansluiting of geen elektriciteitsbalans). | No cost results for “{id}” (inactive connection or no electricity balance). |
+| 611 | `results.conn.gcLabel` | Aansluiting: | Grid connection: |
+| 612 | `results.conn.physical` | Fysieke aansluiting | Physical connection |
+| 613 | `results.conn.fixedContract` | Vast contract | Fixed contract |
+| 614 | `results.conn.transport` | Transport | Transport |
+| 615 | `results.conn.transportContext` | alleen over levering | over delivery only |
+| 616 | `results.conn.monthlyPeaks` | Maandpieken | Monthly peaks |
+| 617 | `results.conn.monthlyCaption` | Per maand, gestapeld: fysiek + contract (jaarbedrag/12), transport en maandpiek. | Per month, stacked: physical + contract (year amount/12), transport and monthly peak. |
 | | **Netbelasting heatmap — scale pills, provenance lines, legend bands (A-16 sweep, 27 Jul)** | | |
-| 612 | `heat.scale.max` | Max waarde | Max value |
-| 613 | `heat.scale.netcap` | Netcapaciteit | Grid capacity |
-| 614 | `heat.scale.huis` | 5 kW huis | 5 kW home |
-| 615 | `heat.prov.huis` | 100 % = 5 kW, de aansluiting van één huis. Vaste waarde uit de bron (f_makeHeatmapTrafo r.588), geen meting. | 100 % = 5 kW, the connection of a single home. A fixed value from the source (f_makeHeatmapTrafo r.588), not a measurement. |
-| 616 | `heat.blocked.netcap` | De engine geeft voor deze selectie geen gecontracteerde afnamecapaciteit, en zonder die noemer is er geen schaal. Er wordt geen getal aangenomen om het raster te kunnen vullen. | The engine gives no contracted import capacity for this selection, and without that denominator there is no scale. No number is assumed just to fill the grid. |
-| 617 | `heat.prov.netcapKnown` | 100 % = {cap} gecontracteerde afnamecapaciteit, zoals de engine die voor deze selectie meldt. | 100 % = {cap} contracted import capacity, as the engine reports it for this selection. |
-| 618 | `heat.prov.netcapEstimated` | 100 % = {cap} gecontracteerde afnamecapaciteit. De engine markeert dit getal als NIET gemeten (deliveryCapacityKnown = false): het is een aanname, en de vakjes erven die onzekerheid. | 100 % = {cap} contracted import capacity. The engine marks this number as NOT measured (deliveryCapacityKnown = false): it is an assumption, and the cells inherit that uncertainty. |
-| 619 | `heat.how.fromCurve` | de piekafname en piekteruglevering van de belastingduurkromme, precies de twee getallen waar het origineel deze schaal ook uit haalt | the peak import and peak feed-in of the load-duration curve, exactly the two numbers the original takes this scale from as well |
-| 620 | `heat.how.fromGrid` | de grootste absolute waarde in het raster zelf (netLoad ontbreekt in deze payload) | the largest absolute value in the grid itself (netLoad is missing from this payload) |
-| 621 | `heat.blocked.allZero` | De reeks is overal nul, dus er is geen grootste waarde om op te schalen. | The series is zero everywhere, so there is no largest value to scale to. |
-| 622 | `heat.prov.max` | 100 % = {ref}, {how}. | 100 % = {ref}, {how}. |
-| 623 | `heat.band.deliveryOver` | afname boven de schaal (verzadigd) | import above the scale (saturated) |
-| 624 | `heat.band.deliveryJustUnder` | afname vlak onder de schaal | import just under the scale |
-| 625 | `heat.band.deliveryOverHalf` | afname, ruim de helft | import, well over half |
-| 626 | `heat.band.deliveryToHalf` | afname, tot de helft | import, up to half |
-| 627 | `heat.band.feedinToHalf` | teruglevering, tot de helft | feed-in, up to half |
-| 628 | `heat.band.feedinOverHalf` | teruglevering, ruim de helft | feed-in, well over half |
-| 629 | `heat.band.feedinJustUnder` | teruglevering vlak onder de schaal | feed-in just under the scale |
-| 630 | `heat.band.feedinOver` | teruglevering boven de schaal (verzadigd) | feed-in above the scale (saturated) |
-| 631 | `heat.samples` | {used} van {expected} kwartieren | {used} of {expected} quarter-hours |
-| 632 | `heat.tooltipWhen` | {month}, {from}–{to} uur | {month}, {from}–{to} h |
-| 633 | `heat.viewing` | Je bekijkt nu resultaten van: | You are now viewing results for: |
-| 634 | `heat.scaleGroup` | Schaal van de heatmap | Heatmap scale |
-| 635 | `heat.blockedTitle` | Deze selectie heeft geen kwartierreeks over het jaar, en zonder die reeks is er geen raster te vullen. | This selection has no quarter-hour series over the year, and without that series there is no grid to fill. |
-| 636 | `heat.blockedNote` | Het gebied als geheel heeft hem wel ({field}, 35.040 punten); per losse aansluiting levert de engine alleen belastingduurkrommes — en die zijn gesorteerd op grootte, dus de maand en het uur zijn er niet meer uit te halen. | The area as a whole does have it ({field}, 35,040 points); per individual connection the engine delivers only load-duration curves — and those are sorted by size, so the month and the hour can no longer be recovered from them. |
-| 637 | `heat.numbersInCells` | Getallen in de vakjes | Numbers in the cells |
-| 638 | `heat.tooNarrow` | te smal — houd de muis op een vakje | too narrow — hover a cell |
-| 639 | `heat.whatCellsMean` | Wat de vakjes betekenen | What the cells mean |
-| 640 | `heat.signNote` | Elk vakje draagt zijn teken: {plus} is afname van het net, {minus} is teruglevering aan het net. | Every cell carries its sign: {plus} is import from the grid, {minus} is feed-in to the grid. |
-| 641 | `heat.colourNote` | Hoe voller de kleur, hoe groter de waarde; wit is bijna niets. Zet "{toggle}" aan voor de waarde zelf, of houd de muis op een vakje voor het precieze getal. | The fuller the colour, the larger the value; white is next to nothing. Switch "{toggle}" on for the value itself, or hover a cell for the exact number. |
-| 642 | `heat.strongestFeedin` | Sterkste teruglevering: | Strongest feed-in: |
-| 643 | `heat.strongestOfftake` | Sterkste afname: | Strongest import: |
-| 644 | `heat.methodNote` | Een vakje is het {strongest} in dat maand-uur-vak, uit de netto jaarreeks van de engine ({field}; februari telt 28 dagen, net als in de bron). Het origineel neemt hier het sterkste {single} elektrische apparaatkwartier in plaats van de netto waarde; die reeksen per apparaat staan niet in {results}, alleen hun jaartotalen. Zelfde vakjes en zelfde regel, andere grootheid — en de schaalgrens hierboven komt uit dezelfde netto reeks als in het origineel. | A cell is the {strongest} in that month-hour box, from the engine's net year series ({field}; February counts 28 days, just as in the source). The original takes the strongest {single} electrical device quarter-hour here instead of the net value; those per-device series are not in {results}, only their year totals. Same cells and same rule, a different quantity — and the scale limit above comes from the same net series as in the original. |
-| 645 | `heat.strongestQuarter` | sterkste kwartier | strongest quarter-hour |
-| 646 | `heat.single` | losse | individual |
-| 647 | `heat.tooltipValue` | {word}: <b>{kW} kW</b> | {word}: <b>{kW} kW</b> |
+| 618 | `heat.scale.max` | Max waarde | Max value |
+| 619 | `heat.scale.netcap` | Netcapaciteit | Grid capacity |
+| 620 | `heat.scale.huis` | 5 kW huis | 5 kW home |
+| 621 | `heat.prov.huis` | 100 % = 5 kW, de aansluiting van één huis. Vaste waarde uit de bron (f_makeHeatmapTrafo r.588), geen meting. | 100 % = 5 kW, the connection of a single home. A fixed value from the source (f_makeHeatmapTrafo r.588), not a measurement. |
+| 622 | `heat.blocked.netcap` | De engine geeft voor deze selectie geen gecontracteerde afnamecapaciteit, en zonder die noemer is er geen schaal. Er wordt geen getal aangenomen om het raster te kunnen vullen. | The engine gives no contracted import capacity for this selection, and without that denominator there is no scale. No number is assumed just to fill the grid. |
+| 623 | `heat.prov.netcapKnown` | 100 % = {cap} gecontracteerde afnamecapaciteit, zoals de engine die voor deze selectie meldt. | 100 % = {cap} contracted import capacity, as the engine reports it for this selection. |
+| 624 | `heat.prov.netcapEstimated` | 100 % = {cap} gecontracteerde afnamecapaciteit. De engine markeert dit getal als NIET gemeten (deliveryCapacityKnown = false): het is een aanname, en de vakjes erven die onzekerheid. | 100 % = {cap} contracted import capacity. The engine marks this number as NOT measured (deliveryCapacityKnown = false): it is an assumption, and the cells inherit that uncertainty. |
+| 625 | `heat.how.fromCurve` | de piekafname en piekteruglevering van de belastingduurkromme, precies de twee getallen waar het origineel deze schaal ook uit haalt | the peak import and peak feed-in of the load-duration curve, exactly the two numbers the original takes this scale from as well |
+| 626 | `heat.how.fromGrid` | de grootste absolute waarde in het raster zelf (netLoad ontbreekt in deze payload) | the largest absolute value in the grid itself (netLoad is missing from this payload) |
+| 627 | `heat.blocked.allZero` | De reeks is overal nul, dus er is geen grootste waarde om op te schalen. | The series is zero everywhere, so there is no largest value to scale to. |
+| 628 | `heat.prov.max` | 100 % = {ref}, {how}. | 100 % = {ref}, {how}. |
+| 629 | `heat.band.deliveryOver` | afname boven de schaal (verzadigd) | import above the scale (saturated) |
+| 630 | `heat.band.deliveryJustUnder` | afname vlak onder de schaal | import just under the scale |
+| 631 | `heat.band.deliveryOverHalf` | afname, ruim de helft | import, well over half |
+| 632 | `heat.band.deliveryToHalf` | afname, tot de helft | import, up to half |
+| 633 | `heat.band.feedinToHalf` | teruglevering, tot de helft | feed-in, up to half |
+| 634 | `heat.band.feedinOverHalf` | teruglevering, ruim de helft | feed-in, well over half |
+| 635 | `heat.band.feedinJustUnder` | teruglevering vlak onder de schaal | feed-in just under the scale |
+| 636 | `heat.band.feedinOver` | teruglevering boven de schaal (verzadigd) | feed-in above the scale (saturated) |
+| 637 | `heat.samples` | {used} van {expected} kwartieren | {used} of {expected} quarter-hours |
+| 638 | `heat.tooltipWhen` | {month}, {from}–{to} uur | {month}, {from}–{to} h |
+| 639 | `heat.viewing` | Je bekijkt nu resultaten van: | You are now viewing results for: |
+| 640 | `heat.scaleGroup` | Schaal van de heatmap | Heatmap scale |
+| 641 | `heat.blockedTitle` | Deze selectie heeft geen kwartierreeks over het jaar, en zonder die reeks is er geen raster te vullen. | This selection has no quarter-hour series over the year, and without that series there is no grid to fill. |
+| 642 | `heat.blockedNote` | Het gebied als geheel heeft hem wel ({field}, 35.040 punten); per losse aansluiting levert de engine alleen belastingduurkrommes — en die zijn gesorteerd op grootte, dus de maand en het uur zijn er niet meer uit te halen. | The area as a whole does have it ({field}, 35,040 points); per individual connection the engine delivers only load-duration curves — and those are sorted by size, so the month and the hour can no longer be recovered from them. |
+| 643 | `heat.numbersInCells` | Getallen in de vakjes | Numbers in the cells |
+| 644 | `heat.tooNarrow` | te smal — houd de muis op een vakje | too narrow — hover a cell |
+| 645 | `heat.whatCellsMean` | Wat de vakjes betekenen | What the cells mean |
+| 646 | `heat.signNote` | Elk vakje draagt zijn teken: {plus} is afname van het net, {minus} is teruglevering aan het net. | Every cell carries its sign: {plus} is import from the grid, {minus} is feed-in to the grid. |
+| 647 | `heat.colourNote` | Hoe voller de kleur, hoe groter de waarde; wit is bijna niets. Zet "{toggle}" aan voor de waarde zelf, of houd de muis op een vakje voor het precieze getal. | The fuller the colour, the larger the value; white is next to nothing. Switch "{toggle}" on for the value itself, or hover a cell for the exact number. |
+| 648 | `heat.strongestFeedin` | Sterkste teruglevering: | Strongest feed-in: |
+| 649 | `heat.strongestOfftake` | Sterkste afname: | Strongest import: |
+| 650 | `heat.methodNote` | Een vakje is het {strongest} in dat maand-uur-vak, uit de netto jaarreeks van de engine ({field}; februari telt 28 dagen, net als in de bron). Het origineel neemt hier het sterkste {single} elektrische apparaatkwartier in plaats van de netto waarde; die reeksen per apparaat staan niet in {results}, alleen hun jaartotalen. Zelfde vakjes en zelfde regel, andere grootheid — en de schaalgrens hierboven komt uit dezelfde netto reeks als in het origineel. | A cell is the {strongest} in that month-hour box, from the engine's net year series ({field}; February counts 28 days, just as in the source). The original takes the strongest {single} electrical device quarter-hour here instead of the net value; those per-device series are not in {results}, only their year totals. Same cells and same rule, a different quantity — and the scale limit above comes from the same net series as in the original. |
+| 651 | `heat.strongestQuarter` | sterkste kwartier | strongest quarter-hour |
+| 652 | `heat.single` | losse | individual |
+| 653 | `heat.tooltipValue` | {word}: <b>{kW} kW</b> | {word}: <b>{kW} kW</b> |
 | | **Chart registry — panel titles and one-line notes (master was lib/results.ts; A-16 sweep, 27 Jul)** | | |
-| 648 | `results.chartTitle.kpiSummary` | Kengetallen | Key figures |
-| 649 | `results.chartTitle.profielen` | Profielen (zomer- & winterweek) | Profiles (summer & winter week) |
-| 650 | `results.chartTitle.aansluitingen` | Totalen per aansluiting | Totals per grid connection |
-| 651 | `results.chartTitle.netbelasting` | Netbelasting | Grid load |
-| 652 | `results.chartTitle.sankey` | Energiestromen (Sankey) | Energy flows (Sankey) |
-| 653 | `results.chartTitle.batteries` | Batterijen | Batteries |
-| 654 | `results.chartTitle.balans` | Netto elektriciteitsbalans (jaar) | Net electricity balance (year) |
-| 655 | `results.chartTitle.apparaten` | Apparaten | Devices |
-| 656 | `results.chartTitle.gto` | GTO — groepstransportopgave | GTO — group transport requirement |
-| 657 | `results.chartTitle.gelijktijdigheid` | Gelijktijdigheid | Coincidence |
-| 658 | `results.chartTitle.capexOpex` | CAPEX & OPEX | CAPEX & OPEX |
-| 659 | `results.chartTitle.connectionCosts` | Aansluitkosten | Connection costs |
-| 660 | `results.chartTitle.energyCosts` | Energiekosten | Energy costs |
-| 661 | `results.chartTitle.totalCosts` | Totale kosten | Total costs |
-| 662 | `results.chartTitle.co2` | CO₂-uitstoot | CO₂ emissions |
-| 663 | `results.chartNote.kpiSummary` | Productie, verbruik, import/export, zelfconsumptie/-voorziening en de balanssluiting. | Production, consumption, import/export, self-consumption/self-sufficiency and the balance closure. |
-| 664 | `results.chartNote.profielen` | Productie vs. verbruik over een representatieve zomer- en winterweek. | Production vs. consumption over a representative summer and winter week. |
-| 665 | `results.chartNote.aansluitingen` | Per grid-aansluiting: productie, verbruik, import/export en pieken. | Per grid connection: production, consumption, import/export and peaks. |
-| 666 | `results.chartNote.netbelasting` | Belastingduurkromme van het gebied (jaar/seizoen/dag-nacht/week) met de gecontracteerde capaciteitsgrens. | Load-duration curve of the area (year/season/day-night/week) with the contracted capacity limit. |
-| 667 | `results.chartNote.sankey` | Sankey van bron naar verbruik per drager: zelfconsumptie, import per drager en export. | Sankey from source to consumption per carrier: self-consumption, import per carrier and export. |
-| 668 | `results.chartNote.batteries` | Laadtoestand (SOC) over jaar en piekweken, met capaciteit, laadcycli en geschatte levensduur. Leeg zonder batterijen in het scenario. | State of charge (SOC) over the year and the peak weeks, with capacity, charge cycles and estimated lifetime. Empty without batteries in the scenario. |
-| 669 | `results.chartNote.balans` | Per kwartier over het jaar: teruglevering (onder nul) vs. afname (boven nul). | Per quarter-hour over the year: feed-in (below zero) vs. import (above zero). |
-| 670 | `results.chartNote.apparaten` | Per apparaat het jaartotaal (MWh): verbruik en opwek/teruglevering, uitgesplitst uit de elektriciteitsstromen. | The year total per device (MWh): consumption and generation/feed-in, broken out of the electricity flows. |
-| 671 | `results.chartNote.gto` | Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en teruglevering. | How much transport capacity the area needs as ONE group (GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for import and feed-in. |
-| 672 | `results.chartNote.gelijktijdigheid` | Elektriciteitsbalans over het jaar: opwek, import en export naast elkaar — hoeveel van de opwek gelijktijdig in het gebied zelf terechtkomt en hoeveel het net op gaat. | Electricity balance over the year: generation, import and export side by side — how much of the generation lands inside the area at the same moment and how much goes onto the grid. |
-| 673 | `results.chartNote.capexOpex` | Investerings- en exploitatiekosten per jaar en over de levensduur, per asset-type of als totaal. | Investment and operating costs per year and over the lifetime, per asset type or as a total. |
-| 674 | `results.chartNote.connectionCosts` | Nettarieven per aansluiting (fysiek, contract, transport, maandpiek) — alleen per individuele aansluiting, en alleen met een netbeheerder-tariefblad (ENEXIS). | Grid tariffs per connection (physical, contract, transport, monthly peak) — only per individual connection, and only with a grid-operator tariff sheet (ENEXIS). |
-| 675 | `results.chartNote.energyCosts` | Importkosten, exportopbrengst en netto energiekosten per maand en per drager (day-ahead-prijs, energiebelasting-staffel en btw). | Import costs, export revenue and net energy costs per month and per carrier (day-ahead price, energy-tax brackets and VAT). |
-| 676 | `results.chartNote.totalCosts` | Som van energiekosten, aansluitkosten en CAPEX & OPEX per jaar — alleen per individuele aansluiting. | Sum of energy costs, connection costs and CAPEX & OPEX per year — only per individual connection. |
-| 677 | `results.chartNote.co2` | CO₂ door energie-import: per maand en per drager (elektriciteit via het uurlijkse emissieprofiel, overige dragers via de life-cycle-factoren). | CO₂ from energy import: per month and per carrier (electricity via the hourly emission profile, other carriers via the life-cycle factors). |
+| 654 | `results.chartTitle.kpiSummary` | Kengetallen | Key figures |
+| 655 | `results.chartTitle.profielen` | Profielen (zomer- & winterweek) | Profiles (summer & winter week) |
+| 656 | `results.chartTitle.aansluitingen` | Totalen per aansluiting | Totals per grid connection |
+| 657 | `results.chartTitle.netbelasting` | Netbelasting | Grid load |
+| 658 | `results.chartTitle.sankey` | Energiestromen (Sankey) | Energy flows (Sankey) |
+| 659 | `results.chartTitle.batteries` | Batterijen | Batteries |
+| 660 | `results.chartTitle.balans` | Netto elektriciteitsbalans (jaar) | Net electricity balance (year) |
+| 661 | `results.chartTitle.apparaten` | Apparaten | Devices |
+| 662 | `results.chartTitle.gto` | GTO — groepstransportopgave | GTO — group transport requirement |
+| 663 | `results.chartTitle.gelijktijdigheid` | Gelijktijdigheid | Coincidence |
+| 664 | `results.chartTitle.capexOpex` | CAPEX & OPEX | CAPEX & OPEX |
+| 665 | `results.chartTitle.connectionCosts` | Aansluitkosten | Connection costs |
+| 666 | `results.chartTitle.energyCosts` | Energiekosten | Energy costs |
+| 667 | `results.chartTitle.totalCosts` | Totale kosten | Total costs |
+| 668 | `results.chartTitle.co2` | CO₂-uitstoot | CO₂ emissions |
+| 669 | `results.chartNote.kpiSummary` | Productie, verbruik, import/export, zelfconsumptie/-voorziening en de balanssluiting. | Production, consumption, import/export, self-consumption/self-sufficiency and the balance closure. |
+| 670 | `results.chartNote.profielen` | Productie vs. verbruik over een representatieve zomer- en winterweek. | Production vs. consumption over a representative summer and winter week. |
+| 671 | `results.chartNote.aansluitingen` | Per grid-aansluiting: productie, verbruik, import/export en pieken. | Per grid connection: production, consumption, import/export and peaks. |
+| 672 | `results.chartNote.netbelasting` | Belastingduurkromme van het gebied (jaar/seizoen/dag-nacht/week) met de gecontracteerde capaciteitsgrens. | Load-duration curve of the area (year/season/day-night/week) with the contracted capacity limit. |
+| 673 | `results.chartNote.sankey` | Sankey van bron naar verbruik per drager: zelfconsumptie, import per drager en export. | Sankey from source to consumption per carrier: self-consumption, import per carrier and export. |
+| 674 | `results.chartNote.batteries` | Laadtoestand (SOC) over jaar en piekweken, met capaciteit, laadcycli en geschatte levensduur. Leeg zonder batterijen in het scenario. | State of charge (SOC) over the year and the peak weeks, with capacity, charge cycles and estimated lifetime. Empty without batteries in the scenario. |
+| 675 | `results.chartNote.balans` | Per kwartier over het jaar: teruglevering (onder nul) vs. afname (boven nul). | Per quarter-hour over the year: feed-in (below zero) vs. import (above zero). |
+| 676 | `results.chartNote.apparaten` | Per apparaat het jaartotaal (MWh): verbruik en opwek/teruglevering, uitgesplitst uit de elektriciteitsstromen. | The year total per device (MWh): consumption and generation/feed-in, broken out of the electricity flows. |
+| 677 | `results.chartNote.gto` | Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en teruglevering. | How much transport capacity the area needs as ONE group (GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for import and feed-in. |
+| 678 | `results.chartNote.gelijktijdigheid` | Elektriciteitsbalans over het jaar: opwek, import en export naast elkaar — hoeveel van de opwek gelijktijdig in het gebied zelf terechtkomt en hoeveel het net op gaat. | Electricity balance over the year: generation, import and export side by side — how much of the generation lands inside the area at the same moment and how much goes onto the grid. |
+| 679 | `results.chartNote.capexOpex` | Investerings- en exploitatiekosten per jaar en over de levensduur, per asset-type of als totaal. | Investment and operating costs per year and over the lifetime, per asset type or as a total. |
+| 680 | `results.chartNote.connectionCosts` | Nettarieven per aansluiting (fysiek, contract, transport, maandpiek) — alleen per individuele aansluiting, en alleen met een netbeheerder-tariefblad (ENEXIS). | Grid tariffs per connection (physical, contract, transport, monthly peak) — only per individual connection, and only with a grid-operator tariff sheet (ENEXIS). |
+| 681 | `results.chartNote.energyCosts` | Importkosten, exportopbrengst en netto energiekosten per maand en per drager (day-ahead-prijs, energiebelasting-staffel en btw). | Import costs, export revenue and net energy costs per month and per carrier (day-ahead price, energy-tax brackets and VAT). |
+| 682 | `results.chartNote.totalCosts` | Som van energiekosten, aansluitkosten en CAPEX & OPEX per jaar — alleen per individuele aansluiting. | Sum of energy costs, connection costs and CAPEX & OPEX per year — only per individual connection. |
+| 683 | `results.chartNote.co2` | CO₂ door energie-import: per maand en per drager (elektriciteit via het uurlijkse emissieprofiel, overige dragers via de life-cycle-factoren). | CO₂ from energy import: per month and per carrier (electricity via the hourly emission profile, other carriers via the life-cycle factors). |
 | | **Scope panel — one grid connection, one building/selection, one substation (A-16 sweep, 27 Jul)** | | |
-| 678 | `scope.net.season` | Seizoen | Season |
-| 679 | `scope.net.dayNight` | Dag/nacht | Day/night |
-| 680 | `scope.nodeType.LVLV` | LS-knooppunt | LV node |
-| 681 | `scope.nodeType.MVLV` | MS/LS-transformator | MV/LV transformer |
-| 682 | `scope.nodeType.MVMV` | MS-verdeelstation | MV distribution station |
-| 683 | `scope.nodeType.HVMV` | HS/MS-onderstation | HV/MV substation |
-| 684 | `scope.nodeType.HVHV` | HS-koppelstation | HV interconnection station |
-| 685 | `scope.nodeType.HT` | Warmtenet-knooppunt | District-heating node |
-| 686 | `scope.nodeType.fallback` | Trafo/station | Transformer/station |
-| 687 | `scope.period.summerWeek` | Zomerweek | Summer week |
-| 688 | `scope.period.winterWeek` | Winterweek | Winter week |
-| 689 | `scope.period.daytime` | Overdag | Daytime |
-| 690 | `scope.period.nighttime` | 's Nachts | At night |
-| 691 | `scope.period.weekday` | Weekdagen | Weekdays |
-| 692 | `scope.period.weekend` | Weekend | Weekend |
-| 693 | `scope.back` | Terug naar gebied | Back to the area |
-| 694 | `scope.recomputing` | herrekenen… | recomputing… |
-| 695 | `scope.behind` | Achter | Behind |
-| 696 | `scope.showTrafoResults` | Toon de resultaten van deze trafo | Show the results of this transformer |
-| 697 | `scope.feedsInto` | Voedt door naar | Feeds into |
-| 698 | `scope.showParentResults` | Toon de resultaten van het bovenliggende station | Show the results of the parent station |
-| 699 | `scope.showStationResults` | Toon de resultaten van dit station | Show the results of this station |
-| 700 | `scope.loadError` | Kon de scope-resultaten niet laden ({err}). | Could not load the scope results ({err}). |
-| 701 | `scope.loadErrorNote` | Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent. | Available in live mode only; “404” means the engine does not know this id. |
-| 702 | `scope.gcInactive` | Deze aansluiting is inactief in dit scenario — geen resultaten. | This grid connection is inactive in this scenario — no results. |
-| 703 | `scope.kpi.selfConsumption` | Zelfverbruik | Self-consumption |
-| 704 | `scope.kpi.selfConsumptionContext` | eigen opwek direct verbruikt | own generation used directly |
-| 705 | `scope.kpi.curtailed` | Afgeregeld | Curtailed |
-| 706 | `scope.kpi.curtailedContext` | opwek die niet weg kon | generation that could not get out |
-| 707 | `scope.kpi.collective` | collectief | collective |
-| 708 | `scope.ldc.gc` | Duurkromme van deze aansluiting, met de gecontracteerde capaciteit. | Load-duration curve of this grid connection, with the contracted capacity. |
-| 709 | `scope.ldc.building` | Duurkromme van alle aansluitingen in dit pand samen. | Load-duration curve of all grid connections in this building together. |
-| 710 | `scope.ldc.node` | Duurkromme van dit station; rode lijn = fysieke capaciteit (±{cap} kW). | Load-duration curve of this station; the red line is the physical capacity (±{cap} kW). |
-| 711 | `scope.sankey.gc` | Jaarstromen van deze aansluiting (MWh): eigen opwek, import per drager, export. | Year flows of this grid connection (MWh): own generation, import per carrier, export. |
-| 712 | `scope.sankey.building` | Jaarstromen van dit pand (MWh): eigen opwek, import per drager, export. | Year flows of this building (MWh): own generation, import per carrier, export. |
-| 713 | `scope.node.capacity` | Capaciteit | Capacity |
-| 714 | `scope.node.originalCapacity` | oorspronkelijk {kW} kW | originally {kW} kW |
-| 715 | `scope.node.peakLoad` | Piek belasting | Peak load |
-| 716 | `scope.node.loadFactor` | Belastingsgraad | Load factor |
-| 717 | `scope.node.loadFactorContext` | grootste piek / capaciteit | largest peak / capacity |
-| 718 | `scope.node.excessImport` | Boven capaciteit (afname) | Above capacity (import) |
-| 719 | `scope.node.excessExport` | Boven capaciteit (teruglev.) | Above capacity (feed-in) |
-| 720 | `scope.node.directCount` | {n} aansluitingen direct op dit station | {n} grid connections directly on this station |
-| 721 | `scope.node.feedsCount` | ␣· voedt {n} onderliggende stations | ␣· feeds {n} downstream stations |
-| 722 | `scope.node.noLoadData` | Nog geen belastingdata voor dit station (geen doorrekening geweest). | No load data for this station yet (no run has been computed). |
-| 723 | `scope.node.periodsTitle` | Periodes (import / export) | Periods (import / export) |
-| 724 | `scope.node.colExcessImport` | Boven cap. afname | Above cap. import |
-| 725 | `scope.node.colExcessExport` | Boven cap. teruglev. | Above cap. feed-in |
+| 684 | `scope.net.season` | Seizoen | Season |
+| 685 | `scope.net.dayNight` | Dag/nacht | Day/night |
+| 686 | `scope.nodeType.LVLV` | LS-knooppunt | LV node |
+| 687 | `scope.nodeType.MVLV` | MS/LS-transformator | MV/LV transformer |
+| 688 | `scope.nodeType.MVMV` | MS-verdeelstation | MV distribution station |
+| 689 | `scope.nodeType.HVMV` | HS/MS-onderstation | HV/MV substation |
+| 690 | `scope.nodeType.HVHV` | HS-koppelstation | HV interconnection station |
+| 691 | `scope.nodeType.HT` | Warmtenet-knooppunt | District-heating node |
+| 692 | `scope.nodeType.fallback` | Trafo/station | Transformer/station |
+| 693 | `scope.period.summerWeek` | Zomerweek | Summer week |
+| 694 | `scope.period.winterWeek` | Winterweek | Winter week |
+| 695 | `scope.period.daytime` | Overdag | Daytime |
+| 696 | `scope.period.nighttime` | 's Nachts | At night |
+| 697 | `scope.period.weekday` | Weekdagen | Weekdays |
+| 698 | `scope.period.weekend` | Weekend | Weekend |
+| 699 | `scope.back` | Terug naar gebied | Back to the area |
+| 700 | `scope.recomputing` | herrekenen… | recomputing… |
+| 701 | `scope.behind` | Achter | Behind |
+| 702 | `scope.showTrafoResults` | Toon de resultaten van deze trafo | Show the results of this transformer |
+| 703 | `scope.feedsInto` | Voedt door naar | Feeds into |
+| 704 | `scope.showParentResults` | Toon de resultaten van het bovenliggende station | Show the results of the parent station |
+| 705 | `scope.showStationResults` | Toon de resultaten van dit station | Show the results of this station |
+| 706 | `scope.loadError` | Kon de scope-resultaten niet laden ({err}). | Could not load the scope results ({err}). |
+| 707 | `scope.loadErrorNote` | Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent. | Available in live mode only; “404” means the engine does not know this id. |
+| 708 | `scope.gcInactive` | Deze aansluiting is inactief in dit scenario — geen resultaten. | This grid connection is inactive in this scenario — no results. |
+| 709 | `scope.kpi.selfConsumption` | Zelfverbruik | Self-consumption |
+| 710 | `scope.kpi.selfConsumptionContext` | eigen opwek direct verbruikt | own generation used directly |
+| 711 | `scope.kpi.curtailed` | Afgeregeld | Curtailed |
+| 712 | `scope.kpi.curtailedContext` | opwek die niet weg kon | generation that could not get out |
+| 713 | `scope.kpi.collective` | collectief | collective |
+| 714 | `scope.ldc.gc` | Duurkromme van deze aansluiting, met de gecontracteerde capaciteit. | Load-duration curve of this grid connection, with the contracted capacity. |
+| 715 | `scope.ldc.building` | Duurkromme van alle aansluitingen in dit pand samen. | Load-duration curve of all grid connections in this building together. |
+| 716 | `scope.ldc.node` | Duurkromme van dit station; rode lijn = fysieke capaciteit (±{cap} kW). | Load-duration curve of this station; the red line is the physical capacity (±{cap} kW). |
+| 717 | `scope.sankey.gc` | Jaarstromen van deze aansluiting (MWh): eigen opwek, import per drager, export. | Year flows of this grid connection (MWh): own generation, import per carrier, export. |
+| 718 | `scope.sankey.building` | Jaarstromen van dit pand (MWh): eigen opwek, import per drager, export. | Year flows of this building (MWh): own generation, import per carrier, export. |
+| 719 | `scope.node.capacity` | Capaciteit | Capacity |
+| 720 | `scope.node.originalCapacity` | oorspronkelijk {kW} kW | originally {kW} kW |
+| 721 | `scope.node.peakLoad` | Piek belasting | Peak load |
+| 722 | `scope.node.loadFactor` | Belastingsgraad | Load factor |
+| 723 | `scope.node.loadFactorContext` | grootste piek / capaciteit | largest peak / capacity |
+| 724 | `scope.node.excessImport` | Boven capaciteit (afname) | Above capacity (import) |
+| 725 | `scope.node.excessExport` | Boven capaciteit (teruglev.) | Above capacity (feed-in) |
+| 726 | `scope.node.directCount` | {n} aansluitingen direct op dit station | {n} grid connections directly on this station |
+| 727 | `scope.node.feedsCount` | ␣· voedt {n} onderliggende stations | ␣· feeds {n} downstream stations |
+| 728 | `scope.node.noLoadData` | Nog geen belastingdata voor dit station (geen doorrekening geweest). | No load data for this station yet (no run has been computed). |
+| 729 | `scope.node.periodsTitle` | Periodes (import / export) | Periods (import / export) |
+| 730 | `scope.node.colExcessImport` | Boven cap. afname | Above cap. import |
+| 731 | `scope.node.colExcessExport` | Boven cap. teruglev. | Above cap. feed-in |
 | | **Company portal — rails, trip configurator, result panels (A-16 sweep, 27 Jul)** | | |
-| 726 | `company.stack.heat` | Warmte | Heat |
-| 727 | `company.stack.electricity` | Elektriciteit | Electricity |
-| 728 | `company.stack.transport` | Transport | Transport |
-| 729 | `company.vehicles.cars` | Auto's | Cars |
-| 730 | `company.vehicles.vans` | Busjes | Vans |
-| 731 | `company.vehicles.trucks` | Trucks | Trucks |
-| 732 | `company.cap.known` | Bekend | Known |
-| 733 | `company.cap.unknown` | Onbekend | Unknown |
-| 734 | `company.cap.aria` | Aansluitings capaciteit | Connection capacity |
-| 735 | `company.cap.colType` | Aansluitings capaciteit type | Connection capacity type |
-| 736 | `company.cap.colStatus` | Status | Status |
-| 737 | `company.cap.colValue` | Capaciteit | Capacity |
-| 738 | `company.trip.applied` | {n} voertuigen kregen dit weekpatroon. | {n} vehicles were given this week pattern. |
-| 739 | `company.trip.reset` | {n} voertuigen terug op hun oorspronkelijke rijtijden. | {n} vehicles back on their original driving times. |
-| 740 | `company.trip.queued` | Weekpatroon klaargezet — het telt mee zodra je het jaar laat rekenen. | Week pattern queued — it counts as soon as you compute the year. |
-| 741 | `company.trip.resetQueued` | Terugzetten klaargezet — het telt mee zodra je het jaar laat rekenen. | Reset queued — it counts as soon as you compute the year. |
-| 742 | `company.stale.title` | Deze getallen zijn nog niet herrekend | These numbers have not been recomputed yet |
-| 743 | `company.stale.body` | {n} instelling(en) veranderd sinds de laatste berekening. Wat je hieronder ziet hoort nog bij de vorige. Druk op de knop om het jaar opnieuw te laten rekenen. | {n} setting(s) changed since the last run. What you see below still belongs to the previous one. Press the button to compute the year again. |
-| 744 | `company.stale.tag` | verouderd | out of date |
-| 745 | `company.stale.changed` | gewijzigd | changed |
-| 746 | `company.stale.discard` | Zet alles terug | Put everything back |
-| 747 | `company.stale.run` | Simuleer jaar voor KPI’s | Simulate year for KPIs |
-| 748 | `company.stale.running` | Het jaar wordt gerekend — dit duurt ongeveer 11 seconden. | Computing the year — this takes about 11 seconds. |
-| 749 | `company.loadErrorNote` | Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent. | Available in live mode only; “404” means the engine does not know this id. |
-| 750 | `company.selectScenario` | Selecteer een scenario | Select a scenario |
-| 751 | `company.customScenarioNote` | Deze aansluiting staat op Custom omdat het projectbestand er geen scenario-record voor heeft. | This grid connection is set to Custom because the project file has no scenario record for it. |
-| 752 | `company.singleConnection` | Deze eigenaar heeft één bedrijfsaansluiting in deze dataset. | This owner has one business connection in this dataset. |
-| 753 | `company.active` | aansluiting is actief | grid connection is active |
-| 754 | `company.paused` | aansluiting staat op pauze | grid connection is paused |
-| 755 | `company.trip.noVehicles` | Deze aansluiting heeft geen voertuigen van dit type | This grid connection has no vehicles of this type |
-| 756 | `company.trip.configure` | Configureer rijtijden ({n}) | Configure driving times ({n}) |
-| 757 | `company.trip.heading` | Wanneer zijn deze voertuigen onderweg? | When are these vehicles on the road? |
-| 758 | `company.trip.explain` | Klik de uren aan; de weekafstand wordt gelijk over de aangeklikte uren verdeeld (dat is de rekenregel van de bron zelf). | Click the hours; the week distance is spread evenly over the clicked hours (that is the source's own rule). |
-| 759 | `company.trip.perDay` | Verschil per dag | Differentiate per day |
-| 760 | `company.trip.weekKm` | Weekafstand (km) | Week distance (km) |
-| 761 | `company.trip.confirm` | Voltooi | Finish |
-| 762 | `company.trip.cancel` | Annuleren | Cancel |
-| 763 | `company.trip.zeroKm` | De bron weigert een weekafstand van 0 km — vul er een in. | The source refuses a week distance of 0 km — fill one in. |
-| 764 | `company.day.mon` | ma | Mon |
-| 765 | `company.day.tue` | di | Tue |
-| 766 | `company.day.wed` | wo | Wed |
-| 767 | `company.day.thu` | do | Thu |
-| 768 | `company.day.fri` | vr | Fri |
-| 769 | `company.day.sat` | za | Sat |
-| 770 | `company.day.sun` | zo | Sun |
-| 771 | `company.restHeading` | Overige bedieningen van dit scherm | Other controls of this screen |
-| 772 | `company.off` | uit | off |
-| 773 | `company.res.profiles` | Profielen | Profiles |
-| 774 | `company.res.totals` | Totalen | Totals |
-| 775 | `company.res.gridLoad` | Netbelasting | Grid load |
-| 776 | `company.res.flows` | Energie stromen | Energy flows |
-| 777 | `company.res.financial` | Financieel | Financial |
-| 778 | `company.res.energyCosts` | Energiekosten | Energy costs |
-| 779 | `company.res.connectionCosts` | Netaansluitingskosten | Grid connection costs |
-| 780 | `company.res.totalCosts` | Totale kosten | Total costs |
-| 781 | `company.viewHeatmap` | Bekijk heatmap | View heatmap |
-| 782 | `company.noFlows` | Deze aansluiting heeft in dit scenario geen noemenswaardige stromen om te tekenen. | In this scenario this grid connection has no flows worth drawing. |
-| 783 | `company.noTariffs` | Deze dataset levert geen tarieven mee, dus de kostengrafieken van deze aansluiting blijven leeg. (De engine markeert dat zelf: {field}.) | This dataset ships no tariffs, so the cost charts of this connection stay empty. (The engine marks that itself: {field}.) |
-| 784 | `company.selectedCarrier` | Geselecteerde energiedrager: | Selected energy carrier: |
-| 785 | `company.selectedAsset` | Geselecteerde asset: | Selected asset: |
-| 786 | `company.exportRevenues` | Exportopbrengsten | Export revenues |
-| 787 | `company.netCosts` | Nettokosten | Net costs |
-| 788 | `company.monthlyAfterYear` | De maandopbouw verschijnt na een volledig doorgerekend jaar. | The monthly build-up appears after a fully computed year. |
-| 789 | `company.capexTotal` | CAPEX totaal | CAPEX total |
-| 790 | `company.opexTotal` | OPEX totaal | OPEX total |
-| 791 | `company.overLifetime` | over de levensduur | over the lifetime |
-| 792 | `company.capexFilterNote` | {on} van de {total} assets van deze aansluiting {verb} mee; {off} {verb2} uitgevinkt in het configuratiescherm. | {on} of the {total} assets of this grid connection {verb}; {off} {verb2} unticked in the configuration dialog. |
-| 793 | `company.capexScopeLabel` | aansluiting {id} | grid connection {id} |
+| 732 | `company.stack.heat` | Warmte | Heat |
+| 733 | `company.stack.electricity` | Elektriciteit | Electricity |
+| 734 | `company.stack.transport` | Transport | Transport |
+| 735 | `company.vehicles.cars` | Auto's | Cars |
+| 736 | `company.vehicles.vans` | Busjes | Vans |
+| 737 | `company.vehicles.trucks` | Trucks | Trucks |
+| 738 | `company.cap.known` | Bekend | Known |
+| 739 | `company.cap.unknown` | Onbekend | Unknown |
+| 740 | `company.cap.aria` | Aansluitings capaciteit | Connection capacity |
+| 741 | `company.cap.colType` | Aansluitings capaciteit type | Connection capacity type |
+| 742 | `company.cap.colStatus` | Status | Status |
+| 743 | `company.cap.colValue` | Capaciteit | Capacity |
+| 744 | `company.trip.applied` | {n} voertuigen kregen dit weekpatroon. | {n} vehicles were given this week pattern. |
+| 745 | `company.trip.reset` | {n} voertuigen terug op hun oorspronkelijke rijtijden. | {n} vehicles back on their original driving times. |
+| 746 | `company.trip.queued` | Weekpatroon klaargezet — het telt mee zodra je het jaar laat rekenen. | Week pattern queued — it counts as soon as you compute the year. |
+| 747 | `company.trip.resetQueued` | Terugzetten klaargezet — het telt mee zodra je het jaar laat rekenen. | Reset queued — it counts as soon as you compute the year. |
+| 748 | `company.stale.title` | Deze getallen zijn nog niet herrekend | These numbers have not been recomputed yet |
+| 749 | `company.stale.body` | {n} instelling(en) veranderd sinds de laatste berekening. Wat je hieronder ziet hoort nog bij de vorige. Druk op de knop om het jaar opnieuw te laten rekenen. | {n} setting(s) changed since the last run. What you see below still belongs to the previous one. Press the button to compute the year again. |
+| 750 | `company.stale.tag` | verouderd | out of date |
+| 751 | `company.stale.changed` | gewijzigd | changed |
+| 752 | `company.stale.discard` | Zet alles terug | Put everything back |
+| 753 | `company.stale.run` | Simuleer jaar voor KPI’s | Simulate year for KPIs |
+| 754 | `company.stale.running` | Het jaar wordt gerekend — dit duurt ongeveer 11 seconden. | Computing the year — this takes about 11 seconds. |
+| 755 | `company.loadErrorNote` | Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent. | Available in live mode only; “404” means the engine does not know this id. |
+| 756 | `company.selectScenario` | Selecteer een scenario | Select a scenario |
+| 757 | `company.customScenarioNote` | Deze aansluiting staat op Custom omdat het projectbestand er geen scenario-record voor heeft. | This grid connection is set to Custom because the project file has no scenario record for it. |
+| 758 | `company.singleConnection` | Deze eigenaar heeft één bedrijfsaansluiting in deze dataset. | This owner has one business connection in this dataset. |
+| 759 | `company.active` | aansluiting is actief | grid connection is active |
+| 760 | `company.paused` | aansluiting staat op pauze | grid connection is paused |
+| 761 | `company.trip.noVehicles` | Deze aansluiting heeft geen voertuigen van dit type | This grid connection has no vehicles of this type |
+| 762 | `company.trip.configure` | Configureer rijtijden ({n}) | Configure driving times ({n}) |
+| 763 | `company.trip.heading` | Wanneer zijn deze voertuigen onderweg? | When are these vehicles on the road? |
+| 764 | `company.trip.explain` | Klik de uren aan; de weekafstand wordt gelijk over de aangeklikte uren verdeeld (dat is de rekenregel van de bron zelf). | Click the hours; the week distance is spread evenly over the clicked hours (that is the source's own rule). |
+| 765 | `company.trip.perDay` | Verschil per dag | Differentiate per day |
+| 766 | `company.trip.weekKm` | Weekafstand (km) | Week distance (km) |
+| 767 | `company.trip.confirm` | Voltooi | Finish |
+| 768 | `company.trip.cancel` | Annuleren | Cancel |
+| 769 | `company.trip.zeroKm` | De bron weigert een weekafstand van 0 km — vul er een in. | The source refuses a week distance of 0 km — fill one in. |
+| 770 | `company.day.mon` | ma | Mon |
+| 771 | `company.day.tue` | di | Tue |
+| 772 | `company.day.wed` | wo | Wed |
+| 773 | `company.day.thu` | do | Thu |
+| 774 | `company.day.fri` | vr | Fri |
+| 775 | `company.day.sat` | za | Sat |
+| 776 | `company.day.sun` | zo | Sun |
+| 777 | `company.restHeading` | Overige bedieningen van dit scherm | Other controls of this screen |
+| 778 | `company.off` | uit | off |
+| 779 | `company.res.profiles` | Profielen | Profiles |
+| 780 | `company.res.totals` | Totalen | Totals |
+| 781 | `company.res.gridLoad` | Netbelasting | Grid load |
+| 782 | `company.res.flows` | Energie stromen | Energy flows |
+| 783 | `company.res.financial` | Financieel | Financial |
+| 784 | `company.res.energyCosts` | Energiekosten | Energy costs |
+| 785 | `company.res.connectionCosts` | Netaansluitingskosten | Grid connection costs |
+| 786 | `company.res.totalCosts` | Totale kosten | Total costs |
+| 787 | `company.viewHeatmap` | Bekijk heatmap | View heatmap |
+| 788 | `company.noFlows` | Deze aansluiting heeft in dit scenario geen noemenswaardige stromen om te tekenen. | In this scenario this grid connection has no flows worth drawing. |
+| 789 | `company.noTariffs` | Deze dataset levert geen tarieven mee, dus de kostengrafieken van deze aansluiting blijven leeg. (De engine markeert dat zelf: {field}.) | This dataset ships no tariffs, so the cost charts of this connection stay empty. (The engine marks that itself: {field}.) |
+| 790 | `company.selectedCarrier` | Geselecteerde energiedrager: | Selected energy carrier: |
+| 791 | `company.selectedAsset` | Geselecteerde asset: | Selected asset: |
+| 792 | `company.exportRevenues` | Exportopbrengsten | Export revenues |
+| 793 | `company.netCosts` | Nettokosten | Net costs |
+| 794 | `company.monthlyAfterYear` | De maandopbouw verschijnt na een volledig doorgerekend jaar. | The monthly build-up appears after a fully computed year. |
+| 795 | `company.capexTotal` | CAPEX totaal | CAPEX total |
+| 796 | `company.opexTotal` | OPEX totaal | OPEX total |
+| 797 | `company.overLifetime` | over de levensduur | over the lifetime |
+| 798 | `company.capexFilterNote` | {on} van de {total} assets van deze aansluiting {verb} mee; {off} {verb2} uitgevinkt in het configuratiescherm. | {on} of the {total} assets of this grid connection {verb}; {off} {verb2} unticked in the configuration dialog. |
+| 799 | `company.capexScopeLabel` | aansluiting {id} | grid connection {id} |
 | | **Map — legend groups, layer names and the click read-out (A-16 sweep, 27 Jul)** | | |
-| 794 | `map.attr.pdokGrey` | © PDOK / Kadaster — BRT achtergrondkaart | © PDOK / Kadaster — BRT background map |
-| 795 | `map.attr.pdokAerial` | © PDOK / Beeldmateriaal Nederland — luchtfoto 25 cm | © PDOK / Beeldmateriaal Nederland — aerial photo 25 cm |
-| 796 | `map.vclass.unknown` | onbekend/LV | unknown/LV |
-| 797 | `map.legend.selectionMany` | Selectie (gekozen panden) | Selection (chosen buildings) |
-| 798 | `map.legend.selectionOne` | Selectie (gekozen pand) | Selection (chosen building) |
-| 799 | `map.legend.selectionNote` | De kaart tekent een dikke omtrek om het pand — vorm, niet alleen kleur. | The map draws a thick outline around the building — shape, not colour alone. |
-| 800 | `map.legend.buildingOverlay` | Gebouw (BAG-pand) — kleur komt van de kaartlaag hierboven | Building (BAG premises) — the colour comes from the map layer above |
-| 801 | `map.legend.building` | Gebouw (BAG-pand) | Building (BAG premises) |
-| 802 | `map.legend.gcNoBuilding` | Aansluiting zonder pand | Grid connection without a building |
-| 803 | `map.legend.trafoByLoad` | Trafo (gekleurd naar belasting) | Transformer (coloured by load) |
-| 804 | `map.legend.trafoByType` | Trafo (kleur = stationstype) | Transformer (colour = station type) |
-| 805 | `map.legend.buildingsTitle` | GEBOUWEN & AANSLUITINGEN | BUILDINGS & GRID CONNECTIONS |
-| 806 | `map.legend.buildingsNote` | (het origineel splitst hier ook nog gedetailleerd/standaard bedrijf — die klasse tekent deze kaart niet) | (the original also splits detailed/standard business here — this map does not draw that class) |
-| 807 | `map.legend.netTitle` | ELEKTRICITEITSNET | ELECTRICITY GRID |
-| 808 | `map.legend.netNote` | (spanning = kleur + dikte + streepjes) | (voltage = colour + thickness + dashes) |
-| 809 | `map.legend.mv10` | MS 10 kV | MV 10 kV |
-| 810 | `map.legend.mv2030` | MS 20–30 kV | MV 20–30 kV |
-| 811 | `map.legend.hv50150` | HV 50–150 kV | HV 50–150 kV |
-| 812 | `map.legend.ehv220380` | EHV 220–380 kV | EHV 220–380 kV |
-| 813 | `map.legend.bridgeEstimated` | brug (geschat) | bridge (estimated) |
-| 814 | `map.legend.hvStation` | HV-station | HV station |
-| 815 | `map.legend.mainStation` | Hoofdstation | Main station |
-| 816 | `map.legend.lvTrafo` | LS-trafo (Netstation) | LV transformer (distribution substation) |
-| 817 | `map.legend.trafoLoadTitle` | TRAFO-BELASTING | TRANSFORMER LOAD |
-| 818 | `map.legend.trafoLoadNote` | (piek / capaciteit · netkaart geschat, modelknopen berekend) | (peak / capacity · grid map estimated, model nodes computed) |
-| 819 | `map.legend.load60` | onder 60 % — ruim | under 60 % — ample |
-| 820 | `map.legend.load6080` | 60–80 % | 60–80 % |
-| 821 | `map.legend.load80100` | 80–100 % — krap | 80–100 % — tight |
-| 822 | `map.legend.load100` | boven 100 % — overbelast | above 100 % — overloaded |
-| 823 | `map.legend.loadUnknown` | onbekend | unknown |
-| 824 | `map.legend.congestionTitle` | TRANSPORTSCHAARSTE | TRANSPORT SCARCITY |
-| 825 | `map.legend.congestionFeedin` | (opwek / ODN) | (generation / ODN) |
-| 826 | `map.legend.congestionOfftake` | (afname / LDN) | (import / LDN) |
-| 827 | `map.legend.ample` | ruim | ample |
-| 828 | `map.legend.limited` | beperkt | limited |
-| 829 | `map.legend.full` | vol | full |
-| 830 | `map.legend.queue` | wachtrij / congestie | queue / congestion |
-| 831 | `map.legend.outagesTitle` | STORINGEN | OUTAGES |
-| 832 | `map.legend.outagesNote` | (12 mnd, PC4) | (12 months, PC4) |
-| 833 | `map.legend.outages14` | 1–4 | 1–4 |
-| 834 | `map.legend.outages59` | 5–9 | 5–9 |
-| 835 | `map.legend.outages10` | 10 of meer | 10 or more |
-| 836 | `map.legend.feedersTitle` | VERZORGINGSGEBIEDEN | SUPPLY AREAS |
-| 837 | `map.legend.feederArea` | gebied · optelsom van de gekoppelde panden | area · the sum of the linked buildings |
-| 838 | `map.legend.feederEstimated` | hiërarchie geschat (attach-brug) | hierarchy estimated (attach bridge) |
-| 839 | `map.legend.chargersTitle` | LAADPALEN | CHARGING POINTS |
-| 840 | `map.legend.publicCharger` | Publieke laadpaal | Public charging point |
-| 841 | `map.level.lvTrafo` | LS-trafo | LV transformer |
-| 842 | `map.level.mvStation` | MS-station | MV station |
-| 843 | `map.level.hvStation` | HV-station | HV station |
-| 844 | `map.sources` | bronnen | sources |
-| 845 | `map.readout.charger` | Laadpaal | Charging point |
-| 846 | `map.readout.chargePoints` | ␣· {n} laadpunten | ␣· {n} charge points |
-| 847 | `map.readout.chargePoint` | ␣· {n} laadpunt | ␣· {n} charge point |
-| 848 | `map.readout.chargerKw` | Tot {kw} kW per punt | Up to {kw} kW per point |
-| 849 | `map.readout.chargerTotKw` | ␣· {kw} kW opgesteld | ␣· {kw} kW installed |
-| 850 | `map.readout.congQueue` | wachtrij/vol (rood) | queue/full (red) |
-| 851 | `map.readout.congFull` | vol (oranje) | full (orange) |
-| 852 | `map.readout.congLimited` | beperkt (geel) | limited (yellow) |
-| 853 | `map.readout.congAmple` | ruim (groen) | ample (green) |
-| 854 | `map.readout.congUnknown` | onbekend | unknown |
-| 855 | `map.readout.supplyArea` | Voedingsgebied · {rnb} | Supply area · {rnb} |
-| 856 | `map.readout.offtakeLabel` | Afname (verbruik): {state} | Import (consumption): {state} |
-| 857 | `map.readout.feedinLabel` | Opwek (teruglevering): {state} | Generation (feed-in): {state} |
-| 858 | `map.readout.capMw` | ␣· {used}/{cap} MW | ␣· {used}/{cap} MW |
-| 859 | `map.readout.queueMw` | , wachtrij {mw} MW | , queue {mw} MW |
-| 860 | `map.readout.nbnlSource` | Bron: NBNL-capaciteitskaart (gemeten). | Source: NBNL capacity map (measured). |
-| 861 | `map.readout.postcodeArea` | Postcodegebied {pc4} | Postcode area {pc4} |
-| 862 | `map.readout.outageLine` | {n12} storingen in 12 mnd · {ntot} totaal (sinds 2012) | {n12} outages in 12 months · {ntot} total (since 2012) |
-| 863 | `map.readout.outageLineOne` | {n12} storing in 12 mnd · {ntot} totaal (sinds 2012) | {n12} outage in 12 months · {ntot} total (since 2012) |
-| 864 | `map.readout.outageSource` | Liander iStoringen (elektriciteit). Stedin-gebieden: geen data. | Liander iStoringen (electricity). Stedin areas: no data. |
-| 865 | `map.readout.feederLv` | LS-trafo · verzorgingsgebied | LV transformer · supply area |
-| 866 | `map.readout.feederMv` | MS-station · verzorgingsgebied | MV station · supply area |
-| 867 | `map.readout.feederHv` | HV-station · verzorgingsgebied | HV station · supply area |
-| 868 | `map.readout.feederBuildings` | {n} panden | {n} buildings |
-| 869 | `map.readout.feederLvCount` | ␣· {n} LS-trafo's | ␣· {n} LV transformers |
-| 870 | `map.readout.feederMvCount` | ␣· {n} MS-gebieden | ␣· {n} MV areas |
-| 871 | `map.readout.hierarchyPrefix` | Hiërarchie naar boven: {state} | Hierarchy upwards: {state} |
-| 872 | `map.readout.hierarchyCertain` | zeker (over echt netpad) | certain (over a real grid path) |
-| 873 | `map.readout.hierarchyEstimated` | geschat (via attach-brug) | estimated (via the attach bridge) |
-| 874 | `map.readout.noTennet` | ␣· bereikt TenneT niet | ␣· does not reach TenneT |
-| 875 | `map.readout.feederShape` | Vorm = optelsom van de gekoppelde panden (flex-lab); hoger niveau = union van het lagere. Klik op de lege kaart om te wissen. | The shape is the sum of the linked buildings (flex-lab); a higher level is the union of the lower one. Click the empty map to clear. |
-| 876 | `map.readout.trafoLoad` | Belasting {pct}% · piek {peak} kW / {kva} kVA | Load {pct}% · peak {peak} kW / {kva} kVA |
-| 877 | `map.readout.estimated` | (geschat) | (estimated) |
-| 878 | `map.readout.noTrafoData` | Geen belastingdata voor deze trafo. | No load data for this transformer. |
-| 879 | `map.readout.clickToClear` | Klik op de lege kaart om te wissen. | Click the empty map to clear. |
+| 800 | `map.attr.pdokGrey` | © PDOK / Kadaster — BRT achtergrondkaart | © PDOK / Kadaster — BRT background map |
+| 801 | `map.attr.pdokAerial` | © PDOK / Beeldmateriaal Nederland — luchtfoto 25 cm | © PDOK / Beeldmateriaal Nederland — aerial photo 25 cm |
+| 802 | `map.vclass.unknown` | onbekend/LV | unknown/LV |
+| 803 | `map.legend.selectionMany` | Selectie (gekozen panden) | Selection (chosen buildings) |
+| 804 | `map.legend.selectionOne` | Selectie (gekozen pand) | Selection (chosen building) |
+| 805 | `map.legend.selectionNote` | De kaart tekent een dikke omtrek om het pand — vorm, niet alleen kleur. | The map draws a thick outline around the building — shape, not colour alone. |
+| 806 | `map.legend.buildingOverlay` | Gebouw (BAG-pand) — kleur komt van de kaartlaag hierboven | Building (BAG premises) — the colour comes from the map layer above |
+| 807 | `map.legend.building` | Gebouw (BAG-pand) | Building (BAG premises) |
+| 808 | `map.legend.gcNoBuilding` | Aansluiting zonder pand | Grid connection without a building |
+| 809 | `map.legend.trafoByLoad` | Trafo (gekleurd naar belasting) | Transformer (coloured by load) |
+| 810 | `map.legend.trafoByType` | Trafo (kleur = stationstype) | Transformer (colour = station type) |
+| 811 | `map.legend.buildingsTitle` | GEBOUWEN & AANSLUITINGEN | BUILDINGS & GRID CONNECTIONS |
+| 812 | `map.legend.buildingsNote` | (het origineel splitst hier ook nog gedetailleerd/standaard bedrijf — die klasse tekent deze kaart niet) | (the original also splits detailed/standard business here — this map does not draw that class) |
+| 813 | `map.legend.netTitle` | ELEKTRICITEITSNET | ELECTRICITY GRID |
+| 814 | `map.legend.netNote` | (spanning = kleur + dikte + streepjes) | (voltage = colour + thickness + dashes) |
+| 815 | `map.legend.mv10` | MS 10 kV | MV 10 kV |
+| 816 | `map.legend.mv2030` | MS 20–30 kV | MV 20–30 kV |
+| 817 | `map.legend.hv50150` | HV 50–150 kV | HV 50–150 kV |
+| 818 | `map.legend.ehv220380` | EHV 220–380 kV | EHV 220–380 kV |
+| 819 | `map.legend.bridgeEstimated` | brug (geschat) | bridge (estimated) |
+| 820 | `map.legend.hvStation` | HV-station | HV station |
+| 821 | `map.legend.mainStation` | Hoofdstation | Main station |
+| 822 | `map.legend.lvTrafo` | LS-trafo (Netstation) | LV transformer (distribution substation) |
+| 823 | `map.legend.trafoLoadTitle` | TRAFO-BELASTING | TRANSFORMER LOAD |
+| 824 | `map.legend.trafoLoadNote` | (piek / capaciteit · netkaart geschat, modelknopen berekend) | (peak / capacity · grid map estimated, model nodes computed) |
+| 825 | `map.legend.load60` | onder 60 % — ruim | under 60 % — ample |
+| 826 | `map.legend.load6080` | 60–80 % | 60–80 % |
+| 827 | `map.legend.load80100` | 80–100 % — krap | 80–100 % — tight |
+| 828 | `map.legend.load100` | boven 100 % — overbelast | above 100 % — overloaded |
+| 829 | `map.legend.loadUnknown` | onbekend | unknown |
+| 830 | `map.legend.congestionTitle` | TRANSPORTSCHAARSTE | TRANSPORT SCARCITY |
+| 831 | `map.legend.congestionFeedin` | (opwek / ODN) | (generation / ODN) |
+| 832 | `map.legend.congestionOfftake` | (afname / LDN) | (import / LDN) |
+| 833 | `map.legend.ample` | ruim | ample |
+| 834 | `map.legend.limited` | beperkt | limited |
+| 835 | `map.legend.full` | vol | full |
+| 836 | `map.legend.queue` | wachtrij / congestie | queue / congestion |
+| 837 | `map.legend.outagesTitle` | STORINGEN | OUTAGES |
+| 838 | `map.legend.outagesNote` | (12 mnd, PC4) | (12 months, PC4) |
+| 839 | `map.legend.outages14` | 1–4 | 1–4 |
+| 840 | `map.legend.outages59` | 5–9 | 5–9 |
+| 841 | `map.legend.outages10` | 10 of meer | 10 or more |
+| 842 | `map.legend.feedersTitle` | VERZORGINGSGEBIEDEN | SUPPLY AREAS |
+| 843 | `map.legend.feederArea` | gebied · optelsom van de gekoppelde panden | area · the sum of the linked buildings |
+| 844 | `map.legend.feederEstimated` | hiërarchie geschat (attach-brug) | hierarchy estimated (attach bridge) |
+| 845 | `map.legend.chargersTitle` | LAADPALEN | CHARGING POINTS |
+| 846 | `map.legend.publicCharger` | Publieke laadpaal | Public charging point |
+| 847 | `map.level.lvTrafo` | LS-trafo | LV transformer |
+| 848 | `map.level.mvStation` | MS-station | MV station |
+| 849 | `map.level.hvStation` | HV-station | HV station |
+| 850 | `map.sources` | bronnen | sources |
+| 851 | `map.readout.charger` | Laadpaal | Charging point |
+| 852 | `map.readout.chargePoints` | ␣· {n} laadpunten | ␣· {n} charge points |
+| 853 | `map.readout.chargePoint` | ␣· {n} laadpunt | ␣· {n} charge point |
+| 854 | `map.readout.chargerKw` | Tot {kw} kW per punt | Up to {kw} kW per point |
+| 855 | `map.readout.chargerTotKw` | ␣· {kw} kW opgesteld | ␣· {kw} kW installed |
+| 856 | `map.readout.congQueue` | wachtrij/vol (rood) | queue/full (red) |
+| 857 | `map.readout.congFull` | vol (oranje) | full (orange) |
+| 858 | `map.readout.congLimited` | beperkt (geel) | limited (yellow) |
+| 859 | `map.readout.congAmple` | ruim (groen) | ample (green) |
+| 860 | `map.readout.congUnknown` | onbekend | unknown |
+| 861 | `map.readout.supplyArea` | Voedingsgebied · {rnb} | Supply area · {rnb} |
+| 862 | `map.readout.offtakeLabel` | Afname (verbruik): {state} | Import (consumption): {state} |
+| 863 | `map.readout.feedinLabel` | Opwek (teruglevering): {state} | Generation (feed-in): {state} |
+| 864 | `map.readout.capMw` | ␣· {used}/{cap} MW | ␣· {used}/{cap} MW |
+| 865 | `map.readout.queueMw` | , wachtrij {mw} MW | , queue {mw} MW |
+| 866 | `map.readout.nbnlSource` | Bron: NBNL-capaciteitskaart (gemeten). | Source: NBNL capacity map (measured). |
+| 867 | `map.readout.postcodeArea` | Postcodegebied {pc4} | Postcode area {pc4} |
+| 868 | `map.readout.outageLine` | {n12} storingen in 12 mnd · {ntot} totaal (sinds 2012) | {n12} outages in 12 months · {ntot} total (since 2012) |
+| 869 | `map.readout.outageLineOne` | {n12} storing in 12 mnd · {ntot} totaal (sinds 2012) | {n12} outage in 12 months · {ntot} total (since 2012) |
+| 870 | `map.readout.outageSource` | Liander iStoringen (elektriciteit). Stedin-gebieden: geen data. | Liander iStoringen (electricity). Stedin areas: no data. |
+| 871 | `map.readout.feederLv` | LS-trafo · verzorgingsgebied | LV transformer · supply area |
+| 872 | `map.readout.feederMv` | MS-station · verzorgingsgebied | MV station · supply area |
+| 873 | `map.readout.feederHv` | HV-station · verzorgingsgebied | HV station · supply area |
+| 874 | `map.readout.feederBuildings` | {n} panden | {n} buildings |
+| 875 | `map.readout.feederLvCount` | ␣· {n} LS-trafo's | ␣· {n} LV transformers |
+| 876 | `map.readout.feederMvCount` | ␣· {n} MS-gebieden | ␣· {n} MV areas |
+| 877 | `map.readout.hierarchyPrefix` | Hiërarchie naar boven: {state} | Hierarchy upwards: {state} |
+| 878 | `map.readout.hierarchyCertain` | zeker (over echt netpad) | certain (over a real grid path) |
+| 879 | `map.readout.hierarchyEstimated` | geschat (via attach-brug) | estimated (via the attach bridge) |
+| 880 | `map.readout.noTennet` | ␣· bereikt TenneT niet | ␣· does not reach TenneT |
+| 881 | `map.readout.feederShape` | Vorm = optelsom van de gekoppelde panden (flex-lab); hoger niveau = union van het lagere. Klik op de lege kaart om te wissen. | The shape is the sum of the linked buildings (flex-lab); a higher level is the union of the lower one. Click the empty map to clear. |
+| 882 | `map.readout.trafoLoad` | Belasting {pct}% · piek {peak} kW / {kva} kVA | Load {pct}% · peak {peak} kW / {kva} kVA |
+| 883 | `map.readout.estimated` | (geschat) | (estimated) |
+| 884 | `map.readout.noTrafoData` | Geen belastingdata voor deze trafo. | No load data for this transformer. |
+| 885 | `map.readout.clickToClear` | Klik op de lege kaart om te wissen. | Click the empty map to clear. |
 | | **App header, layers popover and the small map read-out (A-16 sweep, 27 Jul)** | | |
-| 880 | `app.dataset.businesspark` | Bedrijventerrein | Business park |
-| 881 | `app.dataset.residential` | Woonwijk | Residential area |
-| 882 | `app.basemap.map` | kaart | map |
-| 883 | `app.basemap.aerial` | foto | photo |
-| 884 | `app.static.title` | Engine-server niet bereikbaar — statische momentopname; start spike/tools/run_server.ps1 voor interactieve sliders | Engine server unreachable — a static snapshot; start spike/tools/run_server.ps1 for interactive sliders |
-| 885 | `app.static.badge` | Statisch | Static |
-| 886 | `app.aria.dataset` | Kies dataset | Choose dataset |
-| 887 | `app.aria.view` | Aanzicht: 2D, 3D of 3D+ | View: 2D, 3D or 3D+ |
-| 888 | `app.aria.basemap` | Ondergrond | Base map |
-| 889 | `app.layers.title` | Kaartlagen kiezen | Choose map layers |
-| 890 | `app.layers.electricityGrid` | Elektriciteitsnet | Electricity grid |
-| 891 | `app.layers.netLines` | Net-lijnen & stations | Grid lines & stations |
-| 892 | `app.layers.trafoBottlenecks` | Trafo-knelpunten (belasting) | Transformer bottlenecks (load) |
-| 893 | `app.layers.trafoNote` | Kleurt de trafo's naar piek/capaciteit — netkaart-laag geschat, modelknopen berekend uit de doorrekening. Klik een trafo voor het belasting-detail. | Colours the transformers by peak/capacity — the grid-map layer is estimated, model nodes are computed from the run. Click a transformer for the load detail. |
-| 894 | `app.layers.extra` | Extra lagen | Extra layers |
-| 895 | `app.layers.publicChargers` | Publieke laadpalen | Public charging points |
-| 896 | `app.layers.outages` | Storingen (12 mnd, PC4) | Outages (12 months, PC4) |
-| 897 | `app.layers.congestion` | Transportschaarste (voedingsgebieden) | Transport scarcity (supply areas) |
-| 898 | `app.layers.congOfftake` | afname (LDN) | import (LDN) |
-| 899 | `app.layers.congFeedin` | opwek (ODN) | generation (ODN) |
-| 900 | `app.layers.feeders` | Verzorgingsgebieden (LV/MS/HV) | Supply areas (LV/MV/HV) |
-| 901 | `app.layers.feedersNote` | Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten. | Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain. |
-| 902 | `app.layers.overlayHeading` | Kaartlaag (kleuring) | Map layer (colouring) |
-| 903 | `app.help.aria` | Uitleg tonen | Show explanation |
-| 904 | `app.gcView.aria` | Aanzicht van deze aansluiting | View of this grid connection |
-| 905 | `app.gcView.connection` | Aansluiting | Grid connection |
-| 906 | `app.gcView.company` | Bedrijfsscherm | Company screen |
-| 907 | `app.readout.peakFeedinShort` | Piek teruglev. | Peak feed-in |
+| 886 | `app.dataset.businesspark` | Bedrijventerrein | Business park |
+| 887 | `app.dataset.residential` | Woonwijk | Residential area |
+| 888 | `app.basemap.map` | kaart | map |
+| 889 | `app.basemap.aerial` | foto | photo |
+| 890 | `app.static.title` | Engine-server niet bereikbaar — statische momentopname; start spike/tools/run_server.ps1 voor interactieve sliders | Engine server unreachable — a static snapshot; start spike/tools/run_server.ps1 for interactive sliders |
+| 891 | `app.static.badge` | Statisch | Static |
+| 892 | `app.aria.dataset` | Kies dataset | Choose dataset |
+| 893 | `app.aria.view` | Aanzicht: 2D, 3D of 3D+ | View: 2D, 3D or 3D+ |
+| 894 | `app.aria.basemap` | Ondergrond | Base map |
+| 895 | `app.layers.title` | Kaartlagen kiezen | Choose map layers |
+| 896 | `app.layers.electricityGrid` | Elektriciteitsnet | Electricity grid |
+| 897 | `app.layers.netLines` | Net-lijnen & stations | Grid lines & stations |
+| 898 | `app.layers.trafoBottlenecks` | Trafo-knelpunten (belasting) | Transformer bottlenecks (load) |
+| 899 | `app.layers.trafoNote` | Kleurt de trafo's naar piek/capaciteit — netkaart-laag geschat, modelknopen berekend uit de doorrekening. Klik een trafo voor het belasting-detail. | Colours the transformers by peak/capacity — the grid-map layer is estimated, model nodes are computed from the run. Click a transformer for the load detail. |
+| 900 | `app.layers.extra` | Extra lagen | Extra layers |
+| 901 | `app.layers.publicChargers` | Publieke laadpalen | Public charging points |
+| 902 | `app.layers.outages` | Storingen (12 mnd, PC4) | Outages (12 months, PC4) |
+| 903 | `app.layers.congestion` | Transportschaarste (voedingsgebieden) | Transport scarcity (supply areas) |
+| 904 | `app.layers.congOfftake` | afname (LDN) | import (LDN) |
+| 905 | `app.layers.congFeedin` | opwek (ODN) | generation (ODN) |
+| 906 | `app.layers.feeders` | Verzorgingsgebieden (LV/MS/HV) | Supply areas (LV/MV/HV) |
+| 907 | `app.layers.feedersNote` | Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten. | Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain. |
+| 908 | `app.layers.overlayHeading` | Kaartlaag (kleuring) | Map layer (colouring) |
+| 909 | `app.help.aria` | Uitleg tonen | Show explanation |
+| 910 | `app.gcView.aria` | Aanzicht van deze aansluiting | View of this grid connection |
+| 911 | `app.gcView.connection` | Aansluiting | Grid connection |
+| 912 | `app.gcView.company` | Bedrijfsscherm | Company screen |
+| 913 | `app.readout.peakFeedinShort` | Piek teruglev. | Peak feed-in |
 | | **Energy hub — the on-device scenario slots and the pipes button (A-16 sweep, 27 Jul)** | | |
-| 908 | `ehub.slots.tabSave` | Bewaar een scenario | Save a scenario |
-| 909 | `ehub.slots.tabLoad` | Laad een scenario in | Load a scenario |
-| 910 | `ehub.slots.nameHint` | Geef je scenario een naam en klik rechts op het icoontje | Give your scenario a name and click the icon on the right |
-| 911 | `ehub.slots.namePlaceholder` | bijvoorbeeld: veel wind, weinig zon | for example: lots of wind, little sun |
-| 912 | `ehub.slots.overwrite` | Overschrijf | Overwrite |
-| 913 | `ehub.slots.save` | Bewaar | Save |
-| 914 | `ehub.slots.overwriteNote` | Er staat al een scenario met deze naam op dit apparaat; bewaren zet dat over. | A scenario with this name is already on this device; saving overwrites it. |
-| 915 | `ehub.slots.pickHint` | Selecteer een scenario in de keuzelijst en klik op het icoontje | Select a scenario from the list and click the icon |
-| 916 | `ehub.slots.none` | Geen Saves Beschikbaar | No saves available |
-| 917 | `ehub.slots.load` | Laad | Load |
-| 918 | `ehub.slots.meta` | {when} · {sliders} · bewaard toen het scenario "{scenario}" aanstond | {when} · {sliders} · saved while the scenario "{scenario}" was on |
-| 919 | `ehub.slots.unknownScenario` | onbekend | unknown |
-| 920 | `ehub.slots.confirmDelete` | Zeker? Klik nog één keer om te verwijderen | Sure? Click once more to delete |
-| 921 | `ehub.slots.delete` | Verwijder van dit apparaat | Delete from this device |
-| 922 | `ehub.slots.empty` | Er zijn nog geen scenario's opgeslagen. | No scenarios have been saved yet. |
-| 923 | `ehub.slots.ok` | Gelukt: | Done: |
-| 924 | `ehub.slots.failed` | Niet gelukt: | Failed: |
-| 925 | `ehub.slots.disconnected` | De schuiven staan nog niet op het scherm, dus er is nu niets om te bewaren of in te laden. | The sliders are not on the screen yet, so there is nothing to save or load right now. |
-| 926 | `ehub.slots.honesty` | Deze scenario's staan alleen in deze browser, op dit apparaat: ze gaan niet naar de rekenmachine, ze staan niet op een andere computer en ze zijn weg als je de browsergegevens wist. Een scenario bewaart de schuiven en de naam van het scenario dat aanstond — niet de leden van de hub, niet de contracten en niet de stand van de simulatie. | These scenarios live only in this browser, on this device: they do not go to the engine, they are not on another computer, and they are gone once you clear the browser data. A scenario stores the sliders and the name of the scenario that was on — not the members of the hub, not the contracts and not the state of the simulation. |
-| 927 | `ehub.slots.original` | In het origineel loopt dit via AnyLogic-gebruikersbestanden (f_saveScenario / f_initializeUserSavedScenarios) en haalt "laden" een heel bewaard model terug; die laag is niet geport. Wat hier staat is dus iets kleiners: het zet alleen de schuiven terug. | In the original this runs through AnyLogic user files (f_saveScenario / f_initializeUserSavedScenarios) and "load" brings back a whole saved model; that layer is not ported. What is here is therefore something smaller: it only puts the sliders back. |
-| 928 | `ehub.slots.slider` | {n} schuif | {n} slider |
-| 929 | `ehub.slots.sliders` | {n} schuiven | {n} sliders |
-| 930 | `ehub.slots.saved` | Bewaard als "{name}" — {sliders}, {when}. | Saved as "{name}" — {sliders}, {when}. |
-| 931 | `ehub.slots.setCount` | {applied} van de {sliders} gezet | {applied} of the {sliders} set |
-| 932 | `ehub.slots.skippedMissing` | {n} overgeslagen — niet meer aangeboden door de rekenmachine ({names}) | {n} skipped — no longer offered by the engine ({names}) |
-| 933 | `ehub.slots.skippedRange` | {n} overgeslagen — de bewaarde waarde valt buiten het bereik van nu ({names}) | {n} skipped — the saved value falls outside today's range ({names}) |
-| 934 | `ehub.slots.tailRecomputed` | ␣De rekenmachine rekent het jaar opnieuw. Het scenariovakje hierboven volgt de rekenmachine, niet het slot. | ␣The engine recomputes the year. The scenario box above follows the engine, not the slot. |
-| 935 | `ehub.slots.tailNothing` | ␣Er is niets naar de rekenmachine gestuurd, dus er is ook niets herrekend. | ␣Nothing was sent to the engine, so nothing was recomputed either. |
-| 936 | `ehub.slots.loaded` | Geladen uit "{name}": {parts}.{tail} | Loaded from "{name}": {parts}.{tail} |
-| 937 | `ehub.slots.deleted` | "{name}" staat niet meer op dit apparaat. | "{name}" is no longer on this device. |
-| 938 | `ehub.slots.noneOnDevice` | nog niets op dit apparaat | nothing on this device yet |
-| 939 | `ehub.slots.countOnDevice` | {n} op dit apparaat | {n} on this device |
-| 940 | `ehub.pipes` | Leidingen | Pipes |
-| 941 | `ehub.pipesNote` | staat nu in het Lagen-menu linksonder | now sits in the Layers menu at the bottom left |
-| 942 | `ehub.blockedExtra` | Wat de knop hier nu wél doet: de schuiven bewaren en terugzetten in deze browser, op dit apparaat. | What the button here does do: save and restore the sliders in this browser, on this device. |
+| 914 | `ehub.slots.tabSave` | Bewaar een scenario | Save a scenario |
+| 915 | `ehub.slots.tabLoad` | Laad een scenario in | Load a scenario |
+| 916 | `ehub.slots.nameHint` | Geef je scenario een naam en klik rechts op het icoontje | Give your scenario a name and click the icon on the right |
+| 917 | `ehub.slots.namePlaceholder` | bijvoorbeeld: veel wind, weinig zon | for example: lots of wind, little sun |
+| 918 | `ehub.slots.overwrite` | Overschrijf | Overwrite |
+| 919 | `ehub.slots.save` | Bewaar | Save |
+| 920 | `ehub.slots.overwriteNote` | Er staat al een scenario met deze naam op dit apparaat; bewaren zet dat over. | A scenario with this name is already on this device; saving overwrites it. |
+| 921 | `ehub.slots.pickHint` | Selecteer een scenario in de keuzelijst en klik op het icoontje | Select a scenario from the list and click the icon |
+| 922 | `ehub.slots.none` | Geen Saves Beschikbaar | No saves available |
+| 923 | `ehub.slots.load` | Laad | Load |
+| 924 | `ehub.slots.meta` | {when} · {sliders} · bewaard toen het scenario "{scenario}" aanstond | {when} · {sliders} · saved while the scenario "{scenario}" was on |
+| 925 | `ehub.slots.unknownScenario` | onbekend | unknown |
+| 926 | `ehub.slots.confirmDelete` | Zeker? Klik nog één keer om te verwijderen | Sure? Click once more to delete |
+| 927 | `ehub.slots.delete` | Verwijder van dit apparaat | Delete from this device |
+| 928 | `ehub.slots.empty` | Er zijn nog geen scenario's opgeslagen. | No scenarios have been saved yet. |
+| 929 | `ehub.slots.ok` | Gelukt: | Done: |
+| 930 | `ehub.slots.failed` | Niet gelukt: | Failed: |
+| 931 | `ehub.slots.disconnected` | De schuiven staan nog niet op het scherm, dus er is nu niets om te bewaren of in te laden. | The sliders are not on the screen yet, so there is nothing to save or load right now. |
+| 932 | `ehub.slots.honesty` | Deze scenario's staan alleen in deze browser, op dit apparaat: ze gaan niet naar de rekenmachine, ze staan niet op een andere computer en ze zijn weg als je de browsergegevens wist. Een scenario bewaart de schuiven en de naam van het scenario dat aanstond — niet de leden van de hub, niet de contracten en niet de stand van de simulatie. | These scenarios live only in this browser, on this device: they do not go to the engine, they are not on another computer, and they are gone once you clear the browser data. A scenario stores the sliders and the name of the scenario that was on — not the members of the hub, not the contracts and not the state of the simulation. |
+| 933 | `ehub.slots.original` | In het origineel loopt dit via AnyLogic-gebruikersbestanden (f_saveScenario / f_initializeUserSavedScenarios) en haalt "laden" een heel bewaard model terug; die laag is niet geport. Wat hier staat is dus iets kleiners: het zet alleen de schuiven terug. | In the original this runs through AnyLogic user files (f_saveScenario / f_initializeUserSavedScenarios) and "load" brings back a whole saved model; that layer is not ported. What is here is therefore something smaller: it only puts the sliders back. |
+| 934 | `ehub.slots.slider` | {n} schuif | {n} slider |
+| 935 | `ehub.slots.sliders` | {n} schuiven | {n} sliders |
+| 936 | `ehub.slots.saved` | Bewaard als "{name}" — {sliders}, {when}. | Saved as "{name}" — {sliders}, {when}. |
+| 937 | `ehub.slots.setCount` | {applied} van de {sliders} gezet | {applied} of the {sliders} set |
+| 938 | `ehub.slots.skippedMissing` | {n} overgeslagen — niet meer aangeboden door de rekenmachine ({names}) | {n} skipped — no longer offered by the engine ({names}) |
+| 939 | `ehub.slots.skippedRange` | {n} overgeslagen — de bewaarde waarde valt buiten het bereik van nu ({names}) | {n} skipped — the saved value falls outside today's range ({names}) |
+| 940 | `ehub.slots.tailRecomputed` | ␣De rekenmachine rekent het jaar opnieuw. Het scenariovakje hierboven volgt de rekenmachine, niet het slot. | ␣The engine recomputes the year. The scenario box above follows the engine, not the slot. |
+| 941 | `ehub.slots.tailNothing` | ␣Er is niets naar de rekenmachine gestuurd, dus er is ook niets herrekend. | ␣Nothing was sent to the engine, so nothing was recomputed either. |
+| 942 | `ehub.slots.loaded` | Geladen uit "{name}": {parts}.{tail} | Loaded from "{name}": {parts}.{tail} |
+| 943 | `ehub.slots.deleted` | "{name}" staat niet meer op dit apparaat. | "{name}" is no longer on this device. |
+| 944 | `ehub.slots.noneOnDevice` | nog niets op dit apparaat | nothing on this device yet |
+| 945 | `ehub.slots.countOnDevice` | {n} op dit apparaat | {n} on this device |
+| 946 | `ehub.pipes` | Leidingen | Pipes |
+| 947 | `ehub.pipesNote` | staat nu in het Lagen-menu linksonder | now sits in the Layers menu at the bottom left |
+| 948 | `ehub.blockedExtra` | Wat de knop hier nu wél doet: de schuiven bewaren en terugzetten in deze browser, op dit apparaat. | What the button here does do: save and restore the sliders in this browser, on this device. |
 | | **CAPEX asset dialog — the 15 check-box captions, verbatim from the original dialog** | | |
-| 943 | `capex.asset.storageElectric` | Batterij | Battery |
-| 944 | `capex.asset.photovoltaic` | Zonnepanelen | Solar panels |
-| 945 | `capex.asset.heatPumpAir` | Warmtepompen | Heat pumps |
-| 946 | `capex.asset.photothermal` | PT-panelen | Solar thermal panels |
-| 947 | `capex.asset.windmill` | Windturbine | Wind turbine |
-| 948 | `capex.asset.electrolyser` | Waterstof Electrolyser | Hydrogen electrolyser |
-| 949 | `capex.asset.hydrogenStorage` | Waterstof tank | Hydrogen tank |
-| 950 | `capex.asset.fuelCell` | Waterstof Fuelcell | Hydrogen fuel cell |
-| 951 | `capex.asset.dieselGenerator` | Diesel generator | Diesel generator |
-| 952 | `capex.asset.methaneGenerator` | Gas generator | Gas generator |
-| 953 | `capex.asset.gasBurner` | Gasbranders | Gas burners |
-| 954 | `capex.asset.electricVehicle` | Elektrische Auto's | Electric cars |
-| 955 | `capex.asset.electricVan` | Elektrische busjes | Electric vans |
-| 956 | `capex.asset.electricTruck` | Elektrische Trucks | Electric trucks |
-| 957 | `capex.asset.hydrogenTruck` | Waterstof Trucks | Hydrogen trucks |
-| 958 | `capex.reason.absent` | niet in deze doorrekening — de engine stuurt hier geen CAPEX/OPEX voor | not in this run — the engine sends no CAPEX/OPEX for it |
-| 959 | `capex.reason.zero` | aantal 0 in deze doorrekening — er is niets om mee te rekenen | count 0 in this run — there is nothing to compute with |
-| 960 | `capex.dialog.title` | Welke assets moeten meegenomen worden in de totaal berekening? | Which assets should be included in the total calculation? |
-| 961 | `capex.dialog.hint` | (Selecteer welke assets wel moeten worden meegenomen) | (Select which assets should be included) |
-| 962 | `capex.dialog.scope` | Geldt voor: {scope} | Applies to: {scope} |
-| 963 | `capex.dialog.dead` | De {n} grijze regels zitten niet in deze doorrekening — daarvoor stuurt de engine geen CAPEX/OPEX, dus er valt niets aan of uit te vinken. | The {n} grey rows are not in this run — the engine sends no CAPEX/OPEX for them, so there is nothing to tick or untick. |
-| 964 | `capex.dialog.noneTicked` | Met niets aangevinkt staan CAPEX en OPEX op € 0 — dat is de uitkomst van je keuze, geen meting. | With nothing ticked, CAPEX and OPEX read € 0 — that is the outcome of your choice, not a measurement. |
-| 965 | `capex.dialog.foot` | {n} assets in de lijst van het origineel; een vinkje weglaten haalt het jaarbedrag van dat asset uit het CAPEX/OPEX-totaal, het rekent niets nieuw uit. | {n} assets in the original's list; leaving a tick off removes that asset's yearly amount from the CAPEX/OPEX total, it computes nothing new. |
+| 949 | `capex.asset.storageElectric` | Batterij | Battery |
+| 950 | `capex.asset.photovoltaic` | Zonnepanelen | Solar panels |
+| 951 | `capex.asset.heatPumpAir` | Warmtepompen | Heat pumps |
+| 952 | `capex.asset.photothermal` | PT-panelen | Solar thermal panels |
+| 953 | `capex.asset.windmill` | Windturbine | Wind turbine |
+| 954 | `capex.asset.electrolyser` | Waterstof Electrolyser | Hydrogen electrolyser |
+| 955 | `capex.asset.hydrogenStorage` | Waterstof tank | Hydrogen tank |
+| 956 | `capex.asset.fuelCell` | Waterstof Fuelcell | Hydrogen fuel cell |
+| 957 | `capex.asset.dieselGenerator` | Diesel generator | Diesel generator |
+| 958 | `capex.asset.methaneGenerator` | Gas generator | Gas generator |
+| 959 | `capex.asset.gasBurner` | Gasbranders | Gas burners |
+| 960 | `capex.asset.electricVehicle` | Elektrische Auto's | Electric cars |
+| 961 | `capex.asset.electricVan` | Elektrische busjes | Electric vans |
+| 962 | `capex.asset.electricTruck` | Elektrische Trucks | Electric trucks |
+| 963 | `capex.asset.hydrogenTruck` | Waterstof Trucks | Hydrogen trucks |
+| 964 | `capex.reason.absent` | niet in deze doorrekening — de engine stuurt hier geen CAPEX/OPEX voor | not in this run — the engine sends no CAPEX/OPEX for it |
+| 965 | `capex.reason.zero` | aantal 0 in deze doorrekening — er is niets om mee te rekenen | count 0 in this run — there is nothing to compute with |
+| 966 | `capex.dialog.title` | Welke assets moeten meegenomen worden in de totaal berekening? | Which assets should be included in the total calculation? |
+| 967 | `capex.dialog.hint` | (Selecteer welke assets wel moeten worden meegenomen) | (Select which assets should be included) |
+| 968 | `capex.dialog.scope` | Geldt voor: {scope} | Applies to: {scope} |
+| 969 | `capex.dialog.dead` | De {n} grijze regels zitten niet in deze doorrekening — daarvoor stuurt de engine geen CAPEX/OPEX, dus er valt niets aan of uit te vinken. | The {n} grey rows are not in this run — the engine sends no CAPEX/OPEX for them, so there is nothing to tick or untick. |
+| 970 | `capex.dialog.noneTicked` | Met niets aangevinkt staan CAPEX en OPEX op € 0 — dat is de uitkomst van je keuze, geen meting. | With nothing ticked, CAPEX and OPEX read € 0 — that is the outcome of your choice, not a measurement. |
+| 971 | `capex.dialog.foot` | {n} assets in de lijst van het origineel; een vinkje weglaten haalt het jaarbedrag van dat asset uit het CAPEX/OPEX-totaal, het rekent niets nieuw uit. | {n} assets in the original's list; leaving a tick off removes that asset's yearly amount from the CAPEX/OPEX total, it computes nothing new. |
 | | **Small components — chart export, tabs, KPI delta, theme, legend, sun clock (A-16 sweep, 27 Jul)** | | |
-| 966 | `chart.download.title` | Download deze grafiek als PNG-afbeelding | Download this chart as a PNG image |
-| 967 | `chart.download.aria` | Download grafiek {label} als afbeelding | Download chart {label} as an image |
-| 968 | `company.tabs.modeAria` | Resultaten: Energie, Financieel of Duurzaamheid | Results: Energy, Financial or Sustainability |
-| 969 | `company.tabs.subAria` | Grafiekkeuze binnen deze weergave | Chart choice within this view |
-| 970 | `kpi.deltaTitle` | Verschil t.o.v. de Huidige situatie | Difference from the current situation |
-| 971 | `kpi.deltaSuffix` | ␣t.o.v. nu | ␣vs. now |
-| 972 | `theme.toLight` | Schakel naar licht thema | Switch to the light theme |
-| 973 | `theme.toDark` | Schakel naar donker thema | Switch to the dark theme |
-| 974 | `mapLegend.hide` | Legenda verbergen | Hide legend |
-| 975 | `mapLegend.show` | Legenda tonen | Show legend |
-| 976 | `mapLegend.empty` | Niets om uit te leggen: er staat nog geen laag aan. | Nothing to explain: no layer is switched on yet. |
-| 977 | `sun.high` | zon {deg}° hoog · {compass} | sun {deg}° high · {compass} |
-| 978 | `sun.below` | zon {deg}° onder de horizon | sun {deg}° below the horizon |
-| 979 | `sun.pause` | Pauzeer het jaar (loopt nu op {speed}) | Pause the year (currently running at {speed}) |
-| 980 | `sun.play` | Speel het jaar af ({speed} — {hours} gesimuleerde uur per seconde) | Play the year ({speed} — {hours} simulated hours per second) |
-| 981 | `sun.pauseAria` | Pauzeer | Pause |
-| 982 | `sun.playAria` | Speel af | Play |
-| 983 | `sun.moment` | Gesimuleerd moment: dag {day} van 2025 · engine-stap {step} van 35040 (kwartierstappen, jaar 2025, start 1 januari) | Simulated moment: day {day} of 2025 · engine step {step} of 35040 (quarter-hour steps, year 2025, starting 1 January) |
-| 984 | `sun.scrubAria` | Moment in het gesimuleerde jaar | Moment in the simulated year |
-| 985 | `sun.neutralTitle` | Een kaartlaag kleurt de gebouwen naar datawaarde. Zon-kleur en nacht zijn daarom uit; de richting van het licht blijft de klok volgen. | A map layer colours the buildings by data value. Sun colour and night are therefore off; the direction of the light keeps following the clock. |
-| 986 | `sun.neutral` | laag actief - licht neutraal | layer active - light neutral |
-| 987 | `sun.speedLabel` | 1 dag / 20 s | 1 day / 20 s |
-| 988 | `sun.phase.night` | nacht | night |
-| 989 | `sun.phase.twilight` | schemer | twilight |
-| 990 | `sun.phase.golden` | gouden uur | golden hour |
-| 991 | `sun.phase.day` | dag | day |
-| 992 | `heat.tooltipMultiple` | {x} x {label}{est} | {x} x {label}{est} |
-| 993 | `heat.tooltipPercent` | {pct} % van {label}{est} | {pct} % of {label}{est} |
-| 994 | `heat.estimatedSuffix` | ␣(geschat) | ␣(estimated) |
-| 995 | `heat.strongestInCell` | sterkste kwartier in dit vak | strongest quarter-hour in this cell |
-| 996 | `heat.axisHourOfDay` | uur van de dag | hour of the day |
-| 997 | `map.overlay.bucket.noPv` | geen opwek | no generation |
-| 998 | `map.overlay.bucket.ownDriveway` | eigen oprit | own driveway |
-| 999 | `map.overlay.bucket.publicParking` | openbaar parkeren | public parking |
-| 1000 | `map.overlay.bucket.notAHome` | geen woning / onbekend | not a home / unknown |
-| 1001 | `map.overlay.bucket.before1945` | voor 1945 | before 1945 |
-| 1002 | `map.overlay.bucket.from2005` | vanaf 2005 | from 2005 |
+| 972 | `chart.download.title` | Download deze grafiek als PNG-afbeelding | Download this chart as a PNG image |
+| 973 | `chart.download.aria` | Download grafiek {label} als afbeelding | Download chart {label} as an image |
+| 974 | `company.tabs.modeAria` | Resultaten: Energie, Financieel of Duurzaamheid | Results: Energy, Financial or Sustainability |
+| 975 | `company.tabs.subAria` | Grafiekkeuze binnen deze weergave | Chart choice within this view |
+| 976 | `kpi.deltaTitle` | Verschil t.o.v. de Huidige situatie | Difference from the current situation |
+| 977 | `kpi.deltaSuffix` | ␣t.o.v. nu | ␣vs. now |
+| 978 | `theme.toLight` | Schakel naar licht thema | Switch to the light theme |
+| 979 | `theme.toDark` | Schakel naar donker thema | Switch to the dark theme |
+| 980 | `mapLegend.hide` | Legenda verbergen | Hide legend |
+| 981 | `mapLegend.show` | Legenda tonen | Show legend |
+| 982 | `mapLegend.empty` | Niets om uit te leggen: er staat nog geen laag aan. | Nothing to explain: no layer is switched on yet. |
+| 983 | `sun.high` | zon {deg}° hoog · {compass} | sun {deg}° high · {compass} |
+| 984 | `sun.below` | zon {deg}° onder de horizon | sun {deg}° below the horizon |
+| 985 | `sun.pause` | Pauzeer het jaar (loopt nu op {speed}) | Pause the year (currently running at {speed}) |
+| 986 | `sun.play` | Speel het jaar af ({speed} — {hours} gesimuleerde uur per seconde) | Play the year ({speed} — {hours} simulated hours per second) |
+| 987 | `sun.pauseAria` | Pauzeer | Pause |
+| 988 | `sun.playAria` | Speel af | Play |
+| 989 | `sun.moment` | Gesimuleerd moment: dag {day} van 2025 · engine-stap {step} van 35040 (kwartierstappen, jaar 2025, start 1 januari) | Simulated moment: day {day} of 2025 · engine step {step} of 35040 (quarter-hour steps, year 2025, starting 1 January) |
+| 990 | `sun.scrubAria` | Moment in het gesimuleerde jaar | Moment in the simulated year |
+| 991 | `sun.neutralTitle` | Een kaartlaag kleurt de gebouwen naar datawaarde. Zon-kleur en nacht zijn daarom uit; de richting van het licht blijft de klok volgen. | A map layer colours the buildings by data value. Sun colour and night are therefore off; the direction of the light keeps following the clock. |
+| 992 | `sun.neutral` | laag actief - licht neutraal | layer active - light neutral |
+| 993 | `sun.speedLabel` | 1 dag / 20 s | 1 day / 20 s |
+| 994 | `sun.phase.night` | nacht | night |
+| 995 | `sun.phase.twilight` | schemer | twilight |
+| 996 | `sun.phase.golden` | gouden uur | golden hour |
+| 997 | `sun.phase.day` | dag | day |
+| 998 | `heat.tooltipMultiple` | {x} x {label}{est} | {x} x {label}{est} |
+| 999 | `heat.tooltipPercent` | {pct} % van {label}{est} | {pct} % of {label}{est} |
+| 1000 | `heat.estimatedSuffix` | ␣(geschat) | ␣(estimated) |
+| 1001 | `heat.strongestInCell` | sterkste kwartier in dit vak | strongest quarter-hour in this cell |
+| 1002 | `heat.axisHourOfDay` | uur van de dag | hour of the day |
+| 1003 | `map.overlay.bucket.noPv` | geen opwek | no generation |
+| 1004 | `map.overlay.bucket.ownDriveway` | eigen oprit | own driveway |
+| 1005 | `map.overlay.bucket.publicParking` | openbaar parkeren | public parking |
+| 1006 | `map.overlay.bucket.notAHome` | geen woning / onbekend | not a home / unknown |
+| 1007 | `map.overlay.bucket.before1945` | voor 1945 | before 1945 |
+| 1008 | `map.overlay.bucket.from2005` | vanaf 2005 | from 2005 |
 | | **Left rail (ControlPanel), onboarding splash and the scenario-slot messages** | | |
-| 1003 | `controls.type.electricity` | Elektriciteit | Electricity |
-| 1004 | `controls.type.heat` | Warmte | Heat |
-| 1005 | `controls.type.transport` | Transport | Transport |
-| 1006 | `controls.section.regional` | Regionaal niveau | Regional level |
-| 1007 | `results.prof.carrier.allGap` | Consumptie en productie per drager als gestapeld vlak (gas, diesel & benzine, warmte), zoals het origineel. Gemeten in de payload: alleen elektriciteit heeft een tijdreeks (35.040 kwartieren); de andere dragers hebben alleen jaartotalen en maandwaarden — er is niets per kwartier om te stapelen. | Consumption and production per carrier as a stacked area (gas, diesel & petrol, heat), as in the original. Measured in the payload: only electricity has a time series (35,040 quarter-hours); the other carriers have only year totals and monthly values — there is nothing per quarter-hour to stack. |
-| 1008 | `results.tot.gap.carrier` | Deze splitsing bestaat alleen voor elektriciteit. Gemeten in de payload: alleen elektriciteit heeft een tijdreeks (35.040 kwartieren, die exact optelt tot de import- en exportgetallen van de Jaar-weergave); gas, diesel & benzine, warmte en waterstof hebben alleen jaartotalen. Zonder tijdreeks is er geen eerlijke manier om hun jaartotaal over de periodes te verdelen. Kies "Elektriciteit" om de splitsing te zien. | This split exists for electricity only. Measured in the payload: only electricity has a time series (35,040 quarter-hours, which adds up exactly to the import and export figures of the Year view); gas, diesel & petrol, heat and hydrogen have only year totals. Without a time series there is no honest way to spread their year total over the periods. Pick "Electricity" to see the split. |
-| 1009 | `results.tot.gap.partialYear` | Deze splitsing vraagt een volledig doorgerekend jaar met hele dagen (35.040 kwartieren). De huidige reeks heeft {n} kwartieren, en daarop zijn de dag/nacht- en weekend-grenzen niet teruggemeten — dus wordt er niets getoond. | This split needs a fully computed year of whole days (35,040 quarter-hours). The current series has {n} quarter-hours, and the day/night and weekend boundaries were not measured back on it — so nothing is shown. |
-| 1010 | `results.radio.notBuiltTitle` | Nog niet gebouwd - {what} | Not built yet - {what} |
-| 1011 | `results.prof.viewName` | de weergave "{label}" | the view "{label}" |
-| 1012 | `results.tot.splitName` | de splitsing "{label}" | the split "{label}" |
-| 1013 | `company.heatmapName` | de heatmap (12 maanden × 24 uur) van deze aansluiting | the heatmap (12 months × 24 hours) of this grid connection |
-| 1014 | `company.heatmapNote` | Een heatmap heeft de kwartierwaarden in TIJDSVOLGORDE nodig; alleen dan is te zeggen in welke maand en op welk uur een waarde viel. Gemeten op /scope voor deze aansluiting: netLoad levert 2.000 punten die aantoonbaar aflopend gesorteerd zijn (een duurkromme — de tijdsvolgorde is eruit), plus een zomer- en een winterweek van 672 kwartieren, samen 2 van de 52 weken. Maand en uur zijn daar niet uit terug te halen. Voor het hele gebied bestaat de plaat wél: die staat onder Energie > Netbelasting > Heatmap. | A heatmap needs the quarter-hour values in TIME ORDER; only then can you say in which month and at which hour a value fell. Measured on /scope for this connection: netLoad delivers 2,000 points that are demonstrably sorted descending (a load-duration curve — the time order is gone), plus a summer and a winter week of 672 quarter-hours, together 2 of the 52 weeks. Month and hour cannot be recovered from that. For the whole area the plate does exist: it sits under Energy > Grid load > Heatmap. |
-| 1015 | `company.co2Name` | de CO2-uitstoot van deze aansluiting | the CO2 emissions of this grid connection |
-| 1016 | `company.co2Note` | De engine serveert het CO2-blok vandaag alleen voor het hele gebied; per aansluiting zit het nog niet in {field}. | Today the engine serves the CO2 block for the whole area only; per grid connection it is not in {field} yet. |
-| 1017 | `company.compareName` | het tweede resultatenpaneel (twee scenario's naast elkaar vergelijken) | the second results panel (comparing two scenarios side by side) |
-| 1018 | `company.compareNote` | Het origineel toont hier dezelfde grafieken voor een tweede stand, zodat je twee scenario's naast elkaar leest. Deze app rekent per aansluiting één stand door; de vergelijking is nog niet gebouwd. | The original shows the same charts here for a second setting, so you read two scenarios side by side. This app computes one setting per grid connection; the comparison has not been built yet. |
-| 1019 | `notBuilt.prefix` | Nog niet gebouwd — hier komt {name} | Not built yet — {name} goes here |
-| 1020 | `seg.notBuilt` | nog niet gebouwd | not built yet |
-| 1021 | `controls.page.companiesVehicleMix` | Bedrijven — voertuigmix | Companies — vehicle mix |
-| 1022 | `controls.page.companiesVehicleMix.placeholder` | Nog niet gebouwd — hier komen de twee verhoudingsblokken van deze pagina | Not built yet — the two ratio blocks of this page go here |
-| 1023 | `controls.page.companiesVehicleMix.detail` | In het origineel staan hier "Verhouding - VrachtWagens" (Elektrisch, Waterstof, Fossiele brandstof) en "Verhouding - Busjes" (Elektrisch, Fossiele brandstof): vijf schuiven van 0 tot 100%. De rekenmachine kent deze pagina wél — de groep mob_companies2 staat in haar lijst — maar geeft hem leeg terug: die vijf schuiven staan met opzet dicht, omdat de vervangingslus in de bron erop kan blijven hangen. Gaan ze open, dan vult deze pagina zichzelf en verdwijnt dit blok. | In the original this page carries "Ratio - Trucks" (Electric, Hydrogen, Fossil fuel) and "Ratio - Vans" (Electric, Fossil fuel): five sliders from 0 to 100%. The engine does know this page — the group mob_companies2 is in its list — but returns it empty: those five sliders are deliberately closed, because the replacement loop in the source can hang on them. Once they open, this page fills itself and this block disappears. |
-| 1024 | `controls.section.local` | Lokaal niveau - Individuele assets toevoegen | Local level - adding individual assets |
-| 1025 | `controls.section.local.placeholder` | Nog niet gebouwd — hier komt het blok met de knoppen Zonnepark, Windpark en Buurtbatterij | Not built yet — the block with the Solar park, Wind park and Neighbourhood battery buttons goes here |
-| 1026 | `controls.section.local.detail` | Die drie knoppen zetten in het origineel één park of één batterij los op de kaart; dat vraagt een netaansluiting tijdens de run (f_createGridConnectionDuringRuntime) en de GIS-polygonen, en die laag is niet geport. De vier schuiven hierboven zijn wél echt: die komen rechtstreeks uit de rekenmachine. | In the original those three buttons drop a single park or battery onto the map; that needs a grid connection during the run (f_createGridConnectionDuringRuntime) and the GIS polygons, and that layer is not ported. The four sliders above are real: they come straight from the engine. |
-| 1027 | `controls.info.scenario` | Het scenario "{name}" zet in één klik een reeks schuiven op een vaste stand. Wat die standen zijn, leest u af aan de schuiven zelf zodra u het scenario kiest. | The scenario "{name}" sets a whole run of sliders to a fixed position in one click. Which positions those are, you read off the sliders themselves the moment you pick the scenario. |
-| 1028 | `controls.info.slider` | De schuif "{name}" verandert een aanname van de doorrekening; het bereik dat u kunt kiezen komt uit de rekenmachine zelf. | The slider "{name}" changes one assumption of the calculation; the range you can choose comes from the engine itself. |
-| 1029 | `controls.scenarioGroup` | Kies scenario | Choose scenario |
-| 1030 | `controls.custom` | Custom | Custom |
-| 1031 | `controls.typeAria` | Type | Type |
-| 1032 | `controls.ehub.show` | De energiehub tonen | Show the energy hub |
-| 1033 | `controls.ehub.notWired` | De energiehub is hier nog niet aangesloten | The energy hub is not wired up here yet |
-| 1034 | `onboarding.aria` | Welkom bij LUX energy twin | Welcome to LUX energy twin |
-| 1035 | `onboarding.wholeYear` | heel jaar | a whole year |
-| 1036 | `onboarding.left` | Links | On the left |
-| 1037 | `onboarding.right` | Rechts | On the right |
-| 1038 | `onboarding.map` | kaart | map |
-| 1039 | `onboarding.cta` | Aan de slag | Get started |
-| 1040 | `slots.err.noStorage` | Deze browser wil niets opslaan (privémodus of vol). Er is niets bewaard. | This browser will not store anything (private mode or full). Nothing was saved. |
-| 1041 | `slots.err.noName` | Geef het scenario eerst een naam. | Give the scenario a name first. |
-| 1042 | `slots.err.notLoadedSave` | De schuiven zijn nog niet geladen, dus er is niets om te bewaren. | The sliders have not loaded yet, so there is nothing to save. |
-| 1043 | `slots.err.noSliders` | Er staan nog geen schuiven op het scherm, dus er is niets om te bewaren. | There are no sliders on the screen yet, so there is nothing to save. |
-| 1044 | `slots.err.full` | Er passen {max} scenario's op dit apparaat. Verwijder er eerst een. | {max} scenarios fit on this device. Delete one first. |
-| 1045 | `slots.err.notLoadedLoad` | De schuiven zijn nog niet geladen, dus er is niets om in te laden. | The sliders have not loaded yet, so there is nothing to load. |
-| 1046 | `slots.err.gone` | Dat scenario staat niet meer op dit apparaat. | That scenario is no longer on this device. |
-| 1047 | `onboarding.pitch.a` | Sleep aan zon, wind, batterijen en vraag — en zie een␣ | Drag sun, wind, batteries and demand — and watch␣ |
-| 1048 | `onboarding.pitch.b` | ␣in seconden herrekenen. Volledig in de browser, zonder AnyLogic. | ␣recompute in seconds. Entirely in the browser, without AnyLogic. |
-| 1049 | `onboarding.step1.b` | ␣stel je het scenario in. | ␣is where you set the scenario. |
-| 1050 | `onboarding.step2.b` | ␣lezen de kengetallen en grafieken mee. | ␣the key figures and charts read along. |
-| 1051 | `onboarding.step3.a` | De␣ | The␣ |
-| 1052 | `onboarding.step3.b` | ␣toont de netinfrastructuur. | ␣shows the grid infrastructure. |
-| 1053 | `onboarding.hint.a` | Later terugzien? Klik op␣ | Want to see this again? Click␣ |
-| 1054 | `onboarding.hint.b` | ␣rechtsboven. | ␣at the top right. |
-| 1055 | `capex.dialog.countA` | Meegerekend:␣ | Counted:␣ |
-| 1056 | `capex.dialog.countB` | ␣van de␣ | ␣of the␣ |
-| 1057 | `capex.dialog.countC` | ␣assets die deze doorrekening heeft. | ␣assets this run has. |
-| 1058 | `controls.customNote.a` | Een handmatige schuif zet het scenario op␣ | Moving a slider by hand sets the scenario to␣ |
-| 1059 | `controls.customNote.b` | ␣en herrekent het jaar. | ␣and recomputes the year. |
+| 1009 | `controls.type.electricity` | Elektriciteit | Electricity |
+| 1010 | `controls.type.heat` | Warmte | Heat |
+| 1011 | `controls.type.transport` | Transport | Transport |
+| 1012 | `controls.section.regional` | Regionaal niveau | Regional level |
+| 1013 | `results.prof.carrier.allGap` | Consumptie en productie per drager als gestapeld vlak (gas, diesel & benzine, warmte), zoals het origineel. Gemeten in de payload: alleen elektriciteit heeft een tijdreeks (35.040 kwartieren); de andere dragers hebben alleen jaartotalen en maandwaarden — er is niets per kwartier om te stapelen. | Consumption and production per carrier as a stacked area (gas, diesel & petrol, heat), as in the original. Measured in the payload: only electricity has a time series (35,040 quarter-hours); the other carriers have only year totals and monthly values — there is nothing per quarter-hour to stack. |
+| 1014 | `results.tot.gap.carrier` | Deze splitsing bestaat alleen voor elektriciteit. Gemeten in de payload: alleen elektriciteit heeft een tijdreeks (35.040 kwartieren, die exact optelt tot de import- en exportgetallen van de Jaar-weergave); gas, diesel & benzine, warmte en waterstof hebben alleen jaartotalen. Zonder tijdreeks is er geen eerlijke manier om hun jaartotaal over de periodes te verdelen. Kies "Elektriciteit" om de splitsing te zien. | This split exists for electricity only. Measured in the payload: only electricity has a time series (35,040 quarter-hours, which adds up exactly to the import and export figures of the Year view); gas, diesel & petrol, heat and hydrogen have only year totals. Without a time series there is no honest way to spread their year total over the periods. Pick "Electricity" to see the split. |
+| 1015 | `results.tot.gap.partialYear` | Deze splitsing vraagt een volledig doorgerekend jaar met hele dagen (35.040 kwartieren). De huidige reeks heeft {n} kwartieren, en daarop zijn de dag/nacht- en weekend-grenzen niet teruggemeten — dus wordt er niets getoond. | This split needs a fully computed year of whole days (35,040 quarter-hours). The current series has {n} quarter-hours, and the day/night and weekend boundaries were not measured back on it — so nothing is shown. |
+| 1016 | `results.radio.notBuiltTitle` | Nog niet gebouwd - {what} | Not built yet - {what} |
+| 1017 | `results.prof.viewName` | de weergave "{label}" | the view "{label}" |
+| 1018 | `results.tot.splitName` | de splitsing "{label}" | the split "{label}" |
+| 1019 | `company.heatmapName` | de heatmap (12 maanden × 24 uur) van deze aansluiting | the heatmap (12 months × 24 hours) of this grid connection |
+| 1020 | `company.heatmapNote` | Een heatmap heeft de kwartierwaarden in TIJDSVOLGORDE nodig; alleen dan is te zeggen in welke maand en op welk uur een waarde viel. Gemeten op /scope voor deze aansluiting: netLoad levert 2.000 punten die aantoonbaar aflopend gesorteerd zijn (een duurkromme — de tijdsvolgorde is eruit), plus een zomer- en een winterweek van 672 kwartieren, samen 2 van de 52 weken. Maand en uur zijn daar niet uit terug te halen. Voor het hele gebied bestaat de plaat wél: die staat onder Energie > Netbelasting > Heatmap. | A heatmap needs the quarter-hour values in TIME ORDER; only then can you say in which month and at which hour a value fell. Measured on /scope for this connection: netLoad delivers 2,000 points that are demonstrably sorted descending (a load-duration curve — the time order is gone), plus a summer and a winter week of 672 quarter-hours, together 2 of the 52 weeks. Month and hour cannot be recovered from that. For the whole area the plate does exist: it sits under Energy > Grid load > Heatmap. |
+| 1021 | `company.co2Name` | de CO2-uitstoot van deze aansluiting | the CO2 emissions of this grid connection |
+| 1022 | `company.co2Note` | De engine serveert het CO2-blok vandaag alleen voor het hele gebied; per aansluiting zit het nog niet in {field}. | Today the engine serves the CO2 block for the whole area only; per grid connection it is not in {field} yet. |
+| 1023 | `company.compareName` | het tweede resultatenpaneel (twee scenario's naast elkaar vergelijken) | the second results panel (comparing two scenarios side by side) |
+| 1024 | `company.compareNote` | Het origineel toont hier dezelfde grafieken voor een tweede stand, zodat je twee scenario's naast elkaar leest. Deze app rekent per aansluiting één stand door; de vergelijking is nog niet gebouwd. | The original shows the same charts here for a second setting, so you read two scenarios side by side. This app computes one setting per grid connection; the comparison has not been built yet. |
+| 1025 | `notBuilt.prefix` | Nog niet gebouwd — hier komt {name} | Not built yet — {name} goes here |
+| 1026 | `seg.notBuilt` | nog niet gebouwd | not built yet |
+| 1027 | `controls.page.companiesVehicleMix` | Bedrijven — voertuigmix | Companies — vehicle mix |
+| 1028 | `controls.page.companiesVehicleMix.placeholder` | Nog niet gebouwd — hier komen de twee verhoudingsblokken van deze pagina | Not built yet — the two ratio blocks of this page go here |
+| 1029 | `controls.page.companiesVehicleMix.detail` | In het origineel staan hier "Verhouding - VrachtWagens" (Elektrisch, Waterstof, Fossiele brandstof) en "Verhouding - Busjes" (Elektrisch, Fossiele brandstof): vijf schuiven van 0 tot 100%. De rekenmachine kent deze pagina wél — de groep mob_companies2 staat in haar lijst — maar geeft hem leeg terug: die vijf schuiven staan met opzet dicht, omdat de vervangingslus in de bron erop kan blijven hangen. Gaan ze open, dan vult deze pagina zichzelf en verdwijnt dit blok. | In the original this page carries "Ratio - Trucks" (Electric, Hydrogen, Fossil fuel) and "Ratio - Vans" (Electric, Fossil fuel): five sliders from 0 to 100%. The engine does know this page — the group mob_companies2 is in its list — but returns it empty: those five sliders are deliberately closed, because the replacement loop in the source can hang on them. Once they open, this page fills itself and this block disappears. |
+| 1030 | `controls.section.local` | Lokaal niveau - Individuele assets toevoegen | Local level - adding individual assets |
+| 1031 | `controls.section.local.placeholder` | Nog niet gebouwd — hier komt het blok met de knoppen Zonnepark, Windpark en Buurtbatterij | Not built yet — the block with the Solar park, Wind park and Neighbourhood battery buttons goes here |
+| 1032 | `controls.section.local.detail` | Die drie knoppen zetten in het origineel één park of één batterij los op de kaart; dat vraagt een netaansluiting tijdens de run (f_createGridConnectionDuringRuntime) en de GIS-polygonen, en die laag is niet geport. De vier schuiven hierboven zijn wél echt: die komen rechtstreeks uit de rekenmachine. | In the original those three buttons drop a single park or battery onto the map; that needs a grid connection during the run (f_createGridConnectionDuringRuntime) and the GIS polygons, and that layer is not ported. The four sliders above are real: they come straight from the engine. |
+| 1033 | `controls.info.scenario` | Het scenario "{name}" zet in één klik een reeks schuiven op een vaste stand. Wat die standen zijn, leest u af aan de schuiven zelf zodra u het scenario kiest. | The scenario "{name}" sets a whole run of sliders to a fixed position in one click. Which positions those are, you read off the sliders themselves the moment you pick the scenario. |
+| 1034 | `controls.info.slider` | De schuif "{name}" verandert een aanname van de doorrekening; het bereik dat u kunt kiezen komt uit de rekenmachine zelf. | The slider "{name}" changes one assumption of the calculation; the range you can choose comes from the engine itself. |
+| 1035 | `controls.scenarioGroup` | Kies scenario | Choose scenario |
+| 1036 | `controls.custom` | Custom | Custom |
+| 1037 | `controls.typeAria` | Type | Type |
+| 1038 | `controls.ehub.show` | De energiehub tonen | Show the energy hub |
+| 1039 | `controls.ehub.notWired` | De energiehub is hier nog niet aangesloten | The energy hub is not wired up here yet |
+| 1040 | `onboarding.aria` | Welkom bij LUX energy twin | Welcome to LUX energy twin |
+| 1041 | `onboarding.wholeYear` | heel jaar | a whole year |
+| 1042 | `onboarding.left` | Links | On the left |
+| 1043 | `onboarding.right` | Rechts | On the right |
+| 1044 | `onboarding.map` | kaart | map |
+| 1045 | `onboarding.cta` | Aan de slag | Get started |
+| 1046 | `slots.err.noStorage` | Deze browser wil niets opslaan (privémodus of vol). Er is niets bewaard. | This browser will not store anything (private mode or full). Nothing was saved. |
+| 1047 | `slots.err.noName` | Geef het scenario eerst een naam. | Give the scenario a name first. |
+| 1048 | `slots.err.notLoadedSave` | De schuiven zijn nog niet geladen, dus er is niets om te bewaren. | The sliders have not loaded yet, so there is nothing to save. |
+| 1049 | `slots.err.noSliders` | Er staan nog geen schuiven op het scherm, dus er is niets om te bewaren. | There are no sliders on the screen yet, so there is nothing to save. |
+| 1050 | `slots.err.full` | Er passen {max} scenario's op dit apparaat. Verwijder er eerst een. | {max} scenarios fit on this device. Delete one first. |
+| 1051 | `slots.err.notLoadedLoad` | De schuiven zijn nog niet geladen, dus er is niets om in te laden. | The sliders have not loaded yet, so there is nothing to load. |
+| 1052 | `slots.err.gone` | Dat scenario staat niet meer op dit apparaat. | That scenario is no longer on this device. |
+| 1053 | `onboarding.pitch.a` | Sleep aan zon, wind, batterijen en vraag — en zie een␣ | Drag sun, wind, batteries and demand — and watch␣ |
+| 1054 | `onboarding.pitch.b` | ␣in seconden herrekenen. Volledig in de browser, zonder AnyLogic. | ␣recompute in seconds. Entirely in the browser, without AnyLogic. |
+| 1055 | `onboarding.step1.b` | ␣stel je het scenario in. | ␣is where you set the scenario. |
+| 1056 | `onboarding.step2.b` | ␣lezen de kengetallen en grafieken mee. | ␣the key figures and charts read along. |
+| 1057 | `onboarding.step3.a` | De␣ | The␣ |
+| 1058 | `onboarding.step3.b` | ␣toont de netinfrastructuur. | ␣shows the grid infrastructure. |
+| 1059 | `onboarding.hint.a` | Later terugzien? Klik op␣ | Want to see this again? Click␣ |
+| 1060 | `onboarding.hint.b` | ␣rechtsboven. | ␣at the top right. |
+| 1061 | `capex.dialog.countA` | Meegerekend:␣ | Counted:␣ |
+| 1062 | `capex.dialog.countB` | ␣van de␣ | ␣of the␣ |
+| 1063 | `capex.dialog.countC` | ␣assets die deze doorrekening heeft. | ␣assets this run has. |
+| 1064 | `controls.customNote.a` | Een handmatige schuif zet het scenario op␣ | Moving a slider by hand sets the scenario to␣ |
+| 1065 | `controls.customNote.b` | ␣en herrekent het jaar. | ␣and recomputes the year. |
 | | **The ⓘ texts the engine does not serve (Auke, 27 Jul: "voeg overal waar er een i is de tekst toe")** | | |
-| 1060 | `controls.info.scenario.huidige` | Het huidige scenario bevat de energie dynamieken van dit moment. Dit omvat o.a. de huidige zonnepanelen, het aantal elektrische voertuigen per buurt, de energie consumptie profielen van bedrijven en de huidige gasconsumptie voor verwarming. | The current scenario holds the energy dynamics of this moment. That covers, among other things, the solar panels installed today, the number of electric vehicles per neighbourhood, the energy consumption profiles of the companies and the gas consumption for heating as it is now. |
-| 1061 | `controls.info.scenario.toekomstplannen` | Dit scenario voert bij elk bedrijf de plannen uit die het zelf heeft opgegeven: extra zonnepanelen op het dak, een batterij, een andere aansluitcapaciteit en een ander verwarmingssysteem. De gezamenlijke buurtbatterij en de waterstofinstallatie blijven hier uit staan; die horen bij de twee scenario's eronder. | This scenario carries out, per company, the plans that company entered itself: extra solar panels on the roof, a battery, a different connection capacity and a different heating system. The shared neighbourhood battery and the hydrogen installation stay switched off here; they belong to the two scenarios below. |
-| 1062 | `controls.info.scenario.buurtbatterij` | Hetzelfde als Toekomstplannen, en daar bovenop gaat de gezamenlijke buurtbatterij van het gebied aan. Die batterij laadt op als er stroom over is en levert weer terug als er tekort is, en vlakt zo het profiel van het hele gebied af. | The same as Future plans, and on top of that the area's shared neighbourhood battery is switched on. That battery charges when there is power to spare and gives it back when there is a shortfall, flattening the profile of the whole area. |
-| 1063 | `controls.info.scenario.waterstof` | Hetzelfde als Toekomstplannen, en daar bovenop gaat de waterstofinstallatie aan, die van stroom waterstof maakt. Bij bedrijven die nieuwe elektrische vrachtwagens in hun plannen hebben staan, gaat ongeveer de helft daarvan op waterstof rijden in plaats van op stroom. | The same as Future plans, and on top of that the hydrogen installation is switched on, which turns electricity into hydrogen. At companies whose plans contain new electric trucks, about half of those run on hydrogen instead of on electricity. |
-| 1064 | `controls.info.scenario.netcongestie2030` | Een beeld van de wijk in 2030 zonder opslag: de helft van de daken heeft zonnepanelen, 6 van de 10 woningen verwarmen met een warmtepomp, 4 van de 10 koken elektrisch, 3 van de 10 rijden elektrisch en alle openbare laadpalen staan aan. Thuisbatterijen zijn er niet en de buurtbatterijen staan uit. | A picture of the neighbourhood in 2030 without storage: half of the roofs carry solar panels, 6 in 10 homes heat with a heat pump, 4 in 10 cook electrically, 3 in 10 drive electric and every public charging point is switched on. There are no home batteries and the neighbourhood batteries are off. |
-| 1065 | `controls.info.scenario.oplossing2030` | Dezelfde wijk in 2030 als het scenario erboven, maar nu mét opslag: elk huis met zonnepanelen krijgt er een thuisbatterij bij en de drie buurtbatterijen staan aan. Zonnepanelen, warmtepompen, elektrisch koken en elektrisch rijden staan precies gelijk, zodat het verschil alleen de opslag is. | The same neighbourhood in 2030 as the scenario above, but now with storage: every house with solar panels also gets a home battery, and the three neighbourhood batteries are switched on. Solar panels, heat pumps, electric cooking and electric driving are set exactly the same, so the only difference is the storage. |
-| 1066 | `controls.info.slider.householdHtDistrictHeating` | Met deze schuif stel je in welk deel van de woningen verwarmt via een warmtenet op hoge temperatuur. Dat gaat zowel over het verwarmen van de ruimtes als over warm water: de woning krijgt er een afleverset voor, in plaats van een eigen ketel of warmtepomp. | This slider sets what share of the homes is heated through a high-temperature heat network. That covers both space heating and hot water: the home gets a delivery set for it instead of its own boiler or heat pump. |
-| 1067 | `controls.info.slider.householdLtDistrictHeating` | Deze regel laat zien welk deel van de woningen vandaag op een warmtenet op lage temperatuur zit. Hij is niet te verzetten: het oorspronkelijke model kan dit type niet bouwen, dus hem omhoog zetten zou de verwarming uit die woningen halen zonder er iets voor terug te zetten. | This row shows what share of the homes is on a low-temperature heat network today. It cannot be moved: the original model cannot build this type, so raising it would take the heating out of those homes without putting anything back. |
-| 1068 | `controls.info.slider.companyGasBurner` | Met deze schuif stel je in welk deel van de bedrijven verwarmt met een gasketel. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen. | This slider sets what share of the companies heats with a gas boiler. That covers space heating, the demand for hot water and any heat used in business processes. |
-| 1069 | `controls.info.slider.companyHybridHeatpump` | Met deze schuif stel je in welk deel van de bedrijven verwarmt met een hybride warmtepomp: een warmtepomp met een gasbrander ernaast. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen. | This slider sets what share of the companies heats with a hybrid heat pump: a heat pump with a gas burner alongside it. That covers space heating, the demand for hot water and any heat used in business processes. |
-| 1070 | `controls.info.slider.companyHeatPump` | Met deze schuif stel je in welk deel van de bedrijven verwarmt met een elektrische warmtepomp. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen; die warmte komt dan uit stroom in plaats van uit gas. | This slider sets what share of the companies heats with an electric heat pump. That covers space heating, the demand for hot water and any heat used in business processes; that heat then comes from electricity instead of from gas. |
-| 1071 | `controls.info.slider.companyDistrictHeating` | Met deze schuif stel je in welk deel van de bedrijven verwarmt via een warmtenet op hoge temperatuur. Is er voor dat net geen warmtebron ingesteld, dan telt de geleverde warmte als import van buiten het gebied. | This slider sets what share of the companies is heated through a high-temperature heat network. If no heat source is set for that network, the delivered heat counts as import from outside the area. |
-| 1072 | `controls.info.slider.companyEboiler` | Deze regel hoort bij bedrijven die verwarmen met een elektrische boiler. Hij is niet te verzetten: ook in het oorspronkelijke model doet deze schuif niets, en hem hier werkend maken zou een rekenregel verzinnen die nergens bestaat. | This row belongs to companies that heat with an electric boiler. It cannot be moved: in the original model this slider does nothing either, and making it work here would invent a calculation that exists nowhere. |
-| 1073 | `controls.info.slider.companyCustomHeating` | Deze regel laat zien welk deel van de bedrijven verwarmt met een eigen, samengesteld systeem: meerdere warmtebronnen naast elkaar, of een andere ingewikkelde situatie. Zo'n systeem is niet door één ander systeem te vervangen, dus deze regel is wel af te lezen maar niet te verzetten. | This row shows what share of the companies heats with its own, composite system: several heat sources side by side, or another complicated situation. Such a system cannot be swapped for one single other system, so this row can be read but not moved. |
-| 1074 | `controls.info.slider.companySpreadCharging` | Zet je dit aan, dan laden de voertuigen van alle bedrijven in het gebied slim: ze laden zo hard als er nog ruimte is binnen de aansluiting, in plaats van meteen op vol vermogen. Zou de accu daardoor niet op tijd vol zijn, dan wordt aan het eind alsnog op vol vermogen geladen. | Switch this on and the vehicles of every company in the area charge smartly: they charge as hard as there is still room within the connection, instead of going to full power straight away. If the battery would then not be full in time, it still charges at full power at the end. |
+| 1066 | `controls.info.scenario.huidige` | Het huidige scenario bevat de energie dynamieken van dit moment. Dit omvat o.a. de huidige zonnepanelen, het aantal elektrische voertuigen per buurt, de energie consumptie profielen van bedrijven en de huidige gasconsumptie voor verwarming. | The current scenario holds the energy dynamics of this moment. That covers, among other things, the solar panels installed today, the number of electric vehicles per neighbourhood, the energy consumption profiles of the companies and the gas consumption for heating as it is now. |
+| 1067 | `controls.info.scenario.toekomstplannen` | Dit scenario voert bij elk bedrijf de plannen uit die het zelf heeft opgegeven: extra zonnepanelen op het dak, een batterij, een andere aansluitcapaciteit en een ander verwarmingssysteem. De gezamenlijke buurtbatterij en de waterstofinstallatie blijven hier uit staan; die horen bij de twee scenario's eronder. | This scenario carries out, per company, the plans that company entered itself: extra solar panels on the roof, a battery, a different connection capacity and a different heating system. The shared neighbourhood battery and the hydrogen installation stay switched off here; they belong to the two scenarios below. |
+| 1068 | `controls.info.scenario.buurtbatterij` | Hetzelfde als Toekomstplannen, en daar bovenop gaat de gezamenlijke buurtbatterij van het gebied aan. Die batterij laadt op als er stroom over is en levert weer terug als er tekort is, en vlakt zo het profiel van het hele gebied af. | The same as Future plans, and on top of that the area's shared neighbourhood battery is switched on. That battery charges when there is power to spare and gives it back when there is a shortfall, flattening the profile of the whole area. |
+| 1069 | `controls.info.scenario.waterstof` | Hetzelfde als Toekomstplannen, en daar bovenop gaat de waterstofinstallatie aan, die van stroom waterstof maakt. Bij bedrijven die nieuwe elektrische vrachtwagens in hun plannen hebben staan, gaat ongeveer de helft daarvan op waterstof rijden in plaats van op stroom. | The same as Future plans, and on top of that the hydrogen installation is switched on, which turns electricity into hydrogen. At companies whose plans contain new electric trucks, about half of those run on hydrogen instead of on electricity. |
+| 1070 | `controls.info.scenario.netcongestie2030` | Een beeld van de wijk in 2030 zonder opslag: de helft van de daken heeft zonnepanelen, 6 van de 10 woningen verwarmen met een warmtepomp, 4 van de 10 koken elektrisch, 3 van de 10 rijden elektrisch en alle openbare laadpalen staan aan. Thuisbatterijen zijn er niet en de buurtbatterijen staan uit. | A picture of the neighbourhood in 2030 without storage: half of the roofs carry solar panels, 6 in 10 homes heat with a heat pump, 4 in 10 cook electrically, 3 in 10 drive electric and every public charging point is switched on. There are no home batteries and the neighbourhood batteries are off. |
+| 1071 | `controls.info.scenario.oplossing2030` | Dezelfde wijk in 2030 als het scenario erboven, maar nu mét opslag: elk huis met zonnepanelen krijgt er een thuisbatterij bij en de drie buurtbatterijen staan aan. Zonnepanelen, warmtepompen, elektrisch koken en elektrisch rijden staan precies gelijk, zodat het verschil alleen de opslag is. | The same neighbourhood in 2030 as the scenario above, but now with storage: every house with solar panels also gets a home battery, and the three neighbourhood batteries are switched on. Solar panels, heat pumps, electric cooking and electric driving are set exactly the same, so the only difference is the storage. |
+| 1072 | `controls.info.slider.householdHtDistrictHeating` | Met deze schuif stel je in welk deel van de woningen verwarmt via een warmtenet op hoge temperatuur. Dat gaat zowel over het verwarmen van de ruimtes als over warm water: de woning krijgt er een afleverset voor, in plaats van een eigen ketel of warmtepomp. | This slider sets what share of the homes is heated through a high-temperature heat network. That covers both space heating and hot water: the home gets a delivery set for it instead of its own boiler or heat pump. |
+| 1073 | `controls.info.slider.householdLtDistrictHeating` | Deze regel laat zien welk deel van de woningen vandaag op een warmtenet op lage temperatuur zit. Hij is niet te verzetten: het oorspronkelijke model kan dit type niet bouwen, dus hem omhoog zetten zou de verwarming uit die woningen halen zonder er iets voor terug te zetten. | This row shows what share of the homes is on a low-temperature heat network today. It cannot be moved: the original model cannot build this type, so raising it would take the heating out of those homes without putting anything back. |
+| 1074 | `controls.info.slider.companyGasBurner` | Met deze schuif stel je in welk deel van de bedrijven verwarmt met een gasketel. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen. | This slider sets what share of the companies heats with a gas boiler. That covers space heating, the demand for hot water and any heat used in business processes. |
+| 1075 | `controls.info.slider.companyHybridHeatpump` | Met deze schuif stel je in welk deel van de bedrijven verwarmt met een hybride warmtepomp: een warmtepomp met een gasbrander ernaast. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen. | This slider sets what share of the companies heats with a hybrid heat pump: a heat pump with a gas burner alongside it. That covers space heating, the demand for hot water and any heat used in business processes. |
+| 1076 | `controls.info.slider.companyHeatPump` | Met deze schuif stel je in welk deel van de bedrijven verwarmt met een elektrische warmtepomp. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen; die warmte komt dan uit stroom in plaats van uit gas. | This slider sets what share of the companies heats with an electric heat pump. That covers space heating, the demand for hot water and any heat used in business processes; that heat then comes from electricity instead of from gas. |
+| 1077 | `controls.info.slider.companyDistrictHeating` | Met deze schuif stel je in welk deel van de bedrijven verwarmt via een warmtenet op hoge temperatuur. Is er voor dat net geen warmtebron ingesteld, dan telt de geleverde warmte als import van buiten het gebied. | This slider sets what share of the companies is heated through a high-temperature heat network. If no heat source is set for that network, the delivered heat counts as import from outside the area. |
+| 1078 | `controls.info.slider.companyEboiler` | Deze regel hoort bij bedrijven die verwarmen met een elektrische boiler. Hij is niet te verzetten: ook in het oorspronkelijke model doet deze schuif niets, en hem hier werkend maken zou een rekenregel verzinnen die nergens bestaat. | This row belongs to companies that heat with an electric boiler. It cannot be moved: in the original model this slider does nothing either, and making it work here would invent a calculation that exists nowhere. |
+| 1079 | `controls.info.slider.companyCustomHeating` | Deze regel laat zien welk deel van de bedrijven verwarmt met een eigen, samengesteld systeem: meerdere warmtebronnen naast elkaar, of een andere ingewikkelde situatie. Zo'n systeem is niet door één ander systeem te vervangen, dus deze regel is wel af te lezen maar niet te verzetten. | This row shows what share of the companies heats with its own, composite system: several heat sources side by side, or another complicated situation. Such a system cannot be swapped for one single other system, so this row can be read but not moved. |
+| 1080 | `controls.info.slider.companySpreadCharging` | Zet je dit aan, dan laden de voertuigen van alle bedrijven in het gebied slim: ze laden zo hard als er nog ruimte is binnen de aansluiting, in plaats van meteen op vol vermogen. Zou de accu daardoor niet op tijd vol zijn, dan wordt aan het eind alsnog op vol vermogen geladen. | Switch this on and the vehicles of every company in the area charge smartly: they charge as hard as there is still room within the connection, instead of going to full power straight away. If the battery would then not be full in time, it still charges at full power at the end. |
 | | **Chart download names — the id in the PNG file name and the download aria-label** | | |
-| 1075 | `chart.name.monthBalance` | maandbalans | month balance |
-| 1076 | `chart.name.yearBalance` | jaarbalans | year balance |
-| 1077 | `chart.name.building` | pand | building |
-| 1078 | `common.on` | aan | on |
-| 1079 | `mapLegend.title` | LEGENDA | LEGEND |
+| 1081 | `chart.name.monthBalance` | maandbalans | month balance |
+| 1082 | `chart.name.yearBalance` | jaarbalans | year balance |
+| 1083 | `chart.name.building` | pand | building |
+| 1084 | `common.on` | aan | on |
+| 1085 | `mapLegend.title` | LEGENDA | LEGEND |
 | | **Mode ids in download names — the raw state id that used to leak into the PNG name** | | |
-| 1080 | `mode.jaar` | jaar | year |
-| 1081 | `mode.maand` | maand | month |
-| 1082 | `mode.zomer` | zomer | summer |
-| 1083 | `mode.winter` | winter | winter |
-| 1084 | `mode.seizoen` | seizoen | season |
-| 1085 | `mode.dagnacht` | dag-nacht | day-night |
-| 1086 | `mode.week` | week | week |
-| 1087 | `mode.weekweekend` | week-weekend | week-weekend |
-| 1088 | `mode.zomerwinter` | zomer-winter | summer-winter |
-| 1089 | `mode.hoogste` | hoogste afname | highest import |
-| 1090 | `mode.laagste` | laagste afname | lowest import |
-| 1091 | `mode.nacht` | nacht | night |
-| 1092 | `mode.dag` | dag | day |
-| 1093 | `mode.weekdagen` | weekdagen | weekdays |
-| 1094 | `mode.weekend` | weekend | weekend |
+| 1086 | `mode.jaar` | jaar | year |
+| 1087 | `mode.maand` | maand | month |
+| 1088 | `mode.zomer` | zomer | summer |
+| 1089 | `mode.winter` | winter | winter |
+| 1090 | `mode.seizoen` | seizoen | season |
+| 1091 | `mode.dagnacht` | dag-nacht | day-night |
+| 1092 | `mode.week` | week | week |
+| 1093 | `mode.weekweekend` | week-weekend | week-weekend |
+| 1094 | `mode.zomerwinter` | zomer-winter | summer-winter |
+| 1095 | `mode.hoogste` | hoogste afname | highest import |
+| 1096 | `mode.laagste` | laagste afname | lowest import |
+| 1097 | `mode.nacht` | nacht | night |
+| 1098 | `mode.dag` | dag | day |
+| 1099 | `mode.weekdagen` | weekdagen | weekdays |
+| 1100 | `mode.weekend` | weekend | weekend |

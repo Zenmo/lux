@@ -71,7 +71,15 @@
     ehubCard = undefined,
     /** Blocky card title for the e-hub slot; App varies it with the hub's phase. */
     ehubTitle = 'ENERGY HUB',
+    /**
+     * A-47 — the ids of the controls that have been moved since the last run of the year. App owns the queue;
+     * this component only marks them. Without the mark the out-of-date band can tell you THAT three settings
+     * changed but not WHICH, and on a panel with 23 sliders across several pages that is a hunt.
+     */
+    changed = [],
   } = $props()
+
+  const changedSet = $derived(new Set(changed))
 
   // svelte-ignore state_referenced_locally -- initial value only, on purpose; the $effect below re-validates
   // activeTab on every catalog change, so the live reference the warning asks for exists one line down.
@@ -409,7 +417,7 @@
               <p class="z1-section" data-testid="z1-section">{PAGE_SECTION_TITLE[page.id]}</p>
             {/if}
             {#each page.sliders ?? [] as def (def.id)}
-              <div class="z1-ctl">
+              <div class="z1-ctl" class:is-changed={changedSet.has(def.id)}>
                 <div class="z1-ctl-main">
                   {#if def.kind === 'CHECKBOX'}
                     <Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
@@ -417,6 +425,11 @@
                     <Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
                   {:else}
                     <Slider {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
+                  {/if}
+                  <!-- A-47: says WHICH settings the out-of-date band is counting. A word, not only a colour —
+                       Auke is colourblind, so colour is never the only carrier on this panel. -->
+                  {#if changedSet.has(def.id)}
+                    <span class="z1-chg" data-testid="z1-changed-tag" data-control={def.id}>{t('results.stale.changed')}</span>
                   {/if}
                 </div>
                 <div class="z1-ctl-info"><InfoPopover title={def.label} info={sliderInfo(def)} /></div>
@@ -597,6 +610,23 @@
   .z1-ctl { display: flex; align-items: flex-start; gap: var(--lux-space-1_5); }
   .z1-ctl-main { flex: 1; min-width: 0; }
   .z1-ctl-info { flex: none; padding-top: 2px; }
+
+  /* A-47 — a control whose value is queued but not yet computed. The word does the work; the tint and the
+     rule to its left are only support, because colour is never the only carrier on this panel. */
+  .z1-chg {
+    display: inline-block;
+    margin-top: 2px;
+    font-size: var(--lux-text-xs);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: lowercase;
+    color: var(--lux-accent-strong);
+  }
+  .z1-ctl.is-changed {
+    border-left: 2px solid var(--lux-accent-strong);
+    margin-left: -6px;
+    padding-left: 4px;
+  }
 
   /* The original's sub-heading inside a page ("Regionaal niveau", "Lokaal niveau - Individuele assets
      toevoegen"). The card body is a 16 px-gap flex column, so the heading is pulled half a gap down to sit

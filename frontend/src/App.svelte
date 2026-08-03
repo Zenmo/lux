@@ -830,6 +830,22 @@
     return v
   }
 
+  /**
+   * A-47 — the slider values the engine last actually computed with. `sliderValues` is what the CONTROLS
+   * show, which since A-47 can run ahead of the engine; this is what "Zet alles terug" goes back to.
+   *
+   * Why it is not derived from the queue: `bind:value` writes `sliderValues` BEFORE `oninput` fires, so by
+   * the time the queue hears about a move the old value is already gone. Measured live on 4 Aug — an undo
+   * built that way left the slider exactly where the user had dragged it.
+   */
+  let applied = {}
+
+  /** Take the catalog's values as the truth for both the controls and the undo baseline. */
+  function adoptSliderValues(cat) {
+    sliderValues = initSliderValues(cat)
+    applied = { ...sliderValues }
+  }
+
   // Load a dataset: try the live engine first (catalog + results); fall back to the static snapshot.
   async function loadDataset(set, cancelled) {
     loading = true
@@ -899,7 +915,7 @@
       const [cat, res] = await Promise.all([getCatalog(set), getResults(set)])
       if (cancelled()) return
       catalog = cat
-      sliderValues = initSliderValues(cat)
+      adoptSliderValues(cat)
       data = res
       captureBaseline(set, res)
       live = true
@@ -922,7 +938,7 @@
         postValues(set, body).then(async (r2) => {
           if (cancelled()) return
           data = r2
-          try { const cat2 = await getCatalog(set); if (!cancelled()) { catalog = cat2; sliderValues = initSliderValues(cat2) } } catch { /* ignore */ }
+          try { const cat2 = await getCatalog(set); if (!cancelled()) { catalog = cat2; adoptSliderValues(cat2) } } catch { /* ignore */ }
         }).catch(() => {})
       } else {
         pendingHashApply = null
@@ -1012,21 +1028,54 @@
     return () => cancelAnimationFrame(id)
   })
 
-  // --- Debounced POST on slider moves (absolute setters -> sending the changed sliders is idempotent) ---
-  let pending = {}
-  let timer = null
+  // ── MOVING A SLIDER NEVER RUNS THE YEAR (A-47, option A, Auke, 3 Aug 2026) ────────────────────────────
+  // What this screen used to do: 220 ms after you let go of a slider it sent the change and the engine
+  // recomputed the whole year — MEASURED AT 11 TO 16 SECONDS a time. Setting three sliders in a row was
+  // three runs, two of them thrown away before anyone could read them.
+  //
+  // The company portal stopped doing that on 27 July; this is the same change on the main screen, and the
+  // two now behave alike on purpose. A slider move is COLLECTED, not sent. `queued` is that queue, and it
+  // is the one thing that decides whether the numbers on screen still belong to what the controls say.
+  //
+  // WHAT STILL RUNS ON THE SPOT: the scenario buttons (Toekomstplannen, Buurtbatterij, …). Auke's reason,
+  // verbatim from the card: that is "één bewuste klik en geen gesleep". A preset also re-reads the catalog
+  // and resets every slider, so anything queued is superseded by it — see `onScenarioPick`, which empties
+  // the queue for exactly that reason. Nothing is lost in silence there: the sliders visibly snap to the
+  // preset's own values.
+  //
+  // ONE DELIBERATE DIFFERENCE from the old code: the queue is cleared AFTER a successful run, not before
+  // it. The old `flushPending` emptied `pending` first, so a failed POST threw your changes away and left
+  // the sliders claiming a value the engine had never seen.
+  let queued = $state({})
+  const queuedIds = $derived(Object.keys(queued))
+  /** The numbers on screen belong to the previous run, and the sliders no longer agree with them. */
+  const stale = $derived(queuedIds.length > 0)
+
   function onSliderInput(id, value) {
-    pending = { ...pending, [id]: value }
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(flushPending, 220)
+    queued = { ...queued, [id]: value }
   }
-  async function flushPending() {
-    const values = pending
-    pending = {}
+
+  /** Undo the queue: put every queued slider back to the value the engine last computed with. */
+  function discardQueued() {
+    const restored = { ...sliderValues }
+    for (const id of Object.keys(queued)) {
+      if (id in applied) restored[id] = applied[id]
+    }
+    sliderValues = restored
+    queued = {}
+  }
+
+  /** The ONE thing on this screen that recomputes the year from a slider change: it sends everything
+      queued as one batch. One press = one run, however many sliders you moved. */
+  async function runQueuedYear() {
+    if (busy || !queuedIds.length) return
+    const values = queued
     busy = true
     try {
       const res = await postValues(dataset, { values })
       data = res
+      queued = {}
+      applied = { ...applied, ...values } // these values ARE what the engine just computed with
       if (catalog) catalog.scenario = res.scenario // manual edit -> "Custom"
     } catch (e) {
       error = e.message
@@ -1145,14 +1194,25 @@
 
   async function onScenarioPick(name) {
     if (!catalog) return
+    // A-47 — a scenario still runs on the spot ("één bewuste klik en geen gesleep"), and it takes whatever
+    // was queued WITH it in the same request rather than throwing it away. `/values` accepts `{ scenario,
+    // values }` together and applies the preset first, so a slider sent alongside wins — the same rule the
+    // company portal's batch already relies on. One press stays one run.
+    //
+    // If the engine ever applied them the other way round, the queued moves would be overwritten by the
+    // preset — which is exactly what discarding the queue would have done anyway, so this cannot be worse.
+    const carried = queued
+    queued = {}
+    // No need to touch `applied` here: the catalog is re-read below and `adoptSliderValues` resets both.
     busy = true
     try {
-      const res = await postValues(dataset, { scenario: name })
+      const body = Object.keys(carried).length ? { scenario: name, values: carried } : { scenario: name }
+      const res = await postValues(dataset, body)
       data = res
       captureBaseline(dataset, res)
       const cat = await getCatalog(dataset) // re-read: preset values may have moved the sliders
       catalog = cat
-      sliderValues = initSliderValues(cat)
+      adoptSliderValues(cat)
     } catch (e) {
       error = e.message
     } finally {
@@ -1518,6 +1578,7 @@
       {/if}
       {#if live && catalog}
         <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} onscenario={onScenarioPick} {busy}
+                      changed={queuedIds}
                       onehub={setEHubOpen} ehubOpen={ehubState.open} {ehubCard}
                       ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')} />
       {:else}
@@ -1559,7 +1620,9 @@
                       onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
         {/if}
       {:else}
-        <ResultsPanel {data} {busy} {dataset} {live} highlightId={selectedGcId} {baseline} />
+        <ResultsPanel {data} {busy} {dataset} {live} highlightId={selectedGcId} {baseline}
+                      {stale} pendingCount={queuedIds.length}
+                      onrunyear={runQueuedYear} ondiscard={discardQueued} />
       {/if}
     </div>
   {/if}

@@ -737,6 +737,16 @@ export const LABELS = {
   'results.banner.simulating': { nl: 'Jaar wordt gesimuleerd - {status}', en: 'Year is being simulated - {status}' },
   'results.banner.clickToRun': { nl: 'Klik hier om een jaar door te rekenen en meer resultaten te bekijken.', en: 'Click here to compute a year and see more results.' },
   'results.banner.clickToRunNote': { nl: 'Kies links een scenario; de engine rekent het jaar door en vult daarna alle tabbladen.', en: 'Pick a scenario on the left; the engine computes the year and then fills every tab.' },
+  // A-47 (Auke, 3 Aug 2026) — the band that appears when a slider has moved but the year has not been
+  // recomputed. Deliberately the same wording as the company portal's `company.stale.*`, which has said
+  // this since 27 July; the two screens should not explain the same idea in two different voices. Only the
+  // button differs: the portal computes KPIs for one connection, this computes the year for the whole area.
+  'results.stale.title': { nl: 'Deze getallen zijn nog niet herrekend', en: 'These numbers have not been recomputed yet' },
+  'results.stale.body': { nl: '{n} instelling(en) veranderd sinds de laatste berekening. Wat je hieronder ziet hoort nog bij de vorige. Druk op de knop om het jaar opnieuw te laten rekenen.', en: '{n} setting(s) changed since the last run. What you see below still belongs to the previous one. Press the button to compute the year again.' },
+  'results.stale.run': { nl: 'Bereken het jaar', en: 'Compute the year' },
+  'results.stale.running': { nl: 'Het jaar wordt gerekend — dit duurt 11 tot 16 seconden.', en: 'Computing the year — this takes 11 to 16 seconds.' },
+  'results.stale.discard': { nl: 'Zet alles terug', en: 'Put everything back' },
+  'results.stale.changed': { nl: 'gewijzigd', en: 'changed' },
   'results.radioarea.empty': { nl: 'Geen extra keuzes voor deze weergave.', en: 'No extra choices for this view.' },
   'results.kpi.hide': { nl: 'Kerngetallen verbergen', en: 'Hide key figures' },
   'results.kpi.show': { nl: 'Kerngetallen tonen', en: 'Show key figures' },

@@ -66,9 +66,17 @@
     engineVersion?: string
   }
 
-  let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false }:
+  let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false,
+        stale = false, pendingCount = 0, onrunyear = undefined, ondiscard = undefined }:
     { data: UiData; busy?: boolean; highlightId?: string | null; baseline?: Record<string, number | null | undefined> | null;
-      dataset?: string; live?: boolean } = $props()
+      dataset?: string; live?: boolean;
+      /** A-47: a slider moved and the year has not been recomputed, so nothing below matches the controls. */
+      stale?: boolean; pendingCount?: number;
+      onrunyear?: () => void; ondiscard?: () => void } = $props()
+
+  /** A-47 — the outputs are greyed whenever they may not match the controls: queued slider moves, or our own
+      run in flight. Until 3 Aug this was `busy` alone, which covered only the second of the two. */
+  const dimmed = $derived(busy || stale)
 
   // Verschil t.o.v. de Huidige-situatie-baseline (leeg bij Huidige zelf of ontbrekende baseline). ppMode = het
   // KPI is een fractie -> toon het verschil in procentpunten. Teken via +/−; verwaarloosbaar verschil = leeg.
@@ -582,7 +590,24 @@
   {#if busy}
     <div class="cta cta--busy" role="status" aria-live="polite">
       <span class="cta__spinner" aria-hidden="true"></span>
-      <span>{tf('results.banner.simulating', { status: t('results.header.recomputing') })}</span>
+      <span>{stale || pendingCount ? t('results.stale.running') : tf('results.banner.simulating', { status: t('results.header.recomputing') })}</span>
+    </div>
+  {:else if stale}
+    <!-- A-47 (Auke, 3 Aug 2026), the same band the company portal has carried since 27 July. It says three
+         things in the order they matter: the numbers below are old, HOW MANY settings changed, and the one
+         button that fixes it. "Zet alles terug" is the way out for someone who moved a slider by accident —
+         without it the only escape from the band is an 11-second run they did not want. -->
+    <div class="cta cta--stale" role="status" aria-live="polite" data-testid="results-stale-banner">
+      <span class="cta__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 16.5v.5"/></svg>
+      </span>
+      <span>{t('results.stale.title')}
+        <span class="cta__note" data-testid="results-stale-count">{tf('results.stale.body', { n: pendingCount })}</span>
+      </span>
+      <span class="cta__actions">
+        <button type="button" class="cta__run" onclick={() => onrunyear?.()} data-testid="results-stale-run">{t('results.stale.run')}</button>
+        <button type="button" class="cta__undo" onclick={() => ondiscard?.()} data-testid="results-stale-discard">{t('results.stale.discard')}</button>
+      </span>
     </div>
   {:else if !isFullYear}
     <div class="cta">
@@ -722,7 +747,7 @@
     </button>
   </div>
   {#if kpiOpen}
-    <div id="kpi-strip" class="lux-kpi-grid--sm grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
+    <div id="kpi-strip" class="lux-kpi-grid--sm grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={dimmed}>
       <KpiCard label={t('results.kpi.production')} value={fmtMWh(k.totalElectricityProduced_MWh)} unit="MWh" deltaText={deltaText('totalElectricityProduced_MWh', fmtMWh)} />
       <KpiCard label={t('results.kpi.consumption')} value={fmtMWh(k.totalElectricityConsumed_MWh)} unit="MWh" deltaText={deltaText('totalElectricityConsumed_MWh', fmtMWh)} />
       <KpiCard label={t('results.kpi.import')} value={fmtMWh(k.totalEnergyImport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyImport_MWh', fmtMWh)} />
@@ -809,7 +834,7 @@
             <NotBuiltYet name={tf('results.prof.viewName', { label: t('common.allCarriers') })}
                          note={t('results.prof.carrier.allGap')} />
             <p class="mb-2 mt-3 text-xs text-faint">{tl('results.prof.carrier.allTotals')}</p>
-            <div class:opacity-60={busy}>
+            <div class:opacity-60={dimmed}>
               <ChartPanel build={() => carrierTotalsOption(data.sankey, 'ALL')} height={H.main}
                 label={`${t('company.res.totals')} ${t('common.allCarriers')}`} />
               <div class="totlegend">
@@ -843,7 +868,7 @@
                      makes it 410 px; H.stack hands back the height the second column used to pay for.
                      Comparing does not get worse: both days share the same x-axis length, so stacked they
                      line up hour under hour — side by side they did too, but at half the scale. -->
-                <div class="flex flex-col gap-3" class:opacity-60={busy}>
+                <div class="flex flex-col gap-3" class:opacity-60={dimmed}>
                   <div>
                     <p class="mb-1 text-xs text-faint">{tf('results.prof.summerDay', { n: profDay + 1 })}
                       <span class="text-faint">({dayHourLabel(dayStartZomer)})</span>.</p>
@@ -888,7 +913,7 @@
                  — ~3.6 quarter-hours per pixel, at which no daily peak is a shape any more. Stacked it is
                  378 px, and 410 px once the Panel padding below is gone; on the wide rail (600 px) the
                  same pair goes from 263 px per chart to 570 px. -->
-            <div class="flex flex-col gap-3" class:opacity-60={busy}>
+            <div class="flex flex-col gap-3" class:opacity-60={dimmed}>
               {#if profRes === 'dag'}
                 <!-- R1: dag {n} uit elk van de twee weekslices — dezelfde kwartierwaarden, 96 in plaats van 672. -->
                 <div>
@@ -916,7 +941,7 @@
             {@const wk = profPeriod === 'hoogste' ? data.winterWeek : data.summerWeek}
             {@const wkName = t(profPeriod === 'hoogste' ? 'results.prof.weekWinter' : 'results.prof.weekSummerLowest')}
             {@const dagName = tf('results.prof.dayName', { week: wkName, n: profDay + 1 })}
-            <div class="flex flex-col gap-3" class:opacity-60={busy}>
+            <div class="flex flex-col gap-3" class:opacity-60={dimmed}>
               {#if profRes === 'dag'}
                 <!-- R1: Consumptie boven, Productie eronder — dezelfde stapeling als bij Week, maar over
                      de 96 kwartieren van één dag uit dezelfde slice. -->
@@ -967,7 +992,7 @@
                off the engine's own duration curves (see the R1 header in lib/charts.ts). Where that split cannot
                be measured — another carrier, or a run shorter than a full year — the view falls back to the YEAR
                TOTALS of the selected carrier, with one line saying why the split is absent. -->
-          <div class="mb-3" class:opacity-60={busy}>
+          <div class="mb-3" class:opacity-60={dimmed}>
             {#if totShowYear}
               <!-- The split the original offers here is not built for this combination, and the label saying so
                    stands above the fallback rather than instead of it (Auke, 29 Jul). -->
@@ -1113,7 +1138,7 @@
               <p class="mb-2 text-xs text-faint">{t('results.net.sortedCaption')}</p>
               <ChartPanel build={() => netLoadOption(data.netLoad, netMode)} height={H.main} label={`${t('results.chartTitle.netbelasting')} ${modeName(netMode)}`} />
               {#if netView === 'jaar'}
-                <div class="gauges" class:opacity-60={busy}>
+                <div class="gauges" class:opacity-60={dimmed}>
                   <div class="gauge">
                     <p class="gauge__label">{t('results.net.maxOfftake')}</p>
                     <div class="gauge__ring gauge__ring--delivery">
@@ -1143,7 +1168,7 @@
             </div>
           {:else}
             {@const cap = batteryCapacityText(b.capacity_MWh)}
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
+            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={dimmed}>
               <KpiCard label={t('results.bat.capacity')} value={cap.value} unit={cap.unit} />
               <KpiCard label={t('results.bat.cycles')} value={fmt1f(batCycles)} context={batMode === 'jaar' ? t('results.bat.overYear') : t(batMode === 'zomer' ? 'results.bat.inSummerPeakWeek' : 'results.bat.inWinterPeakWeek')} />
               <KpiCard label={t('common.lifetime')} value={fmt2f(b.lifetime_yr)} unit={t('results.unit.year')} context={t('results.bat.lifetimeContext')} />
@@ -1184,7 +1209,7 @@
           {:else}
             {@const fullYear = (data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760}
             {@const showMonthly = fullYear && (co2Effective !== 'Totaal' || co2Support === 'Monthly')}
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
+            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={dimmed}>
               <!-- f_setYearlyKPIs r.6: DecimalFormat("0.00").format(kg/1000) + " ton" -->
               <KpiCard label={t('results.co2.kpiLabel')} value={fmt2f(co2TotalKg(data.co2, co2Effective) / 1000)} unit="ton"
                        context={co2Effective === 'Totaal' ? t('results.co2.contextAll') : tf('results.co2.contextCarrier', { carrier: ecName(co2Effective) })} />
@@ -1228,7 +1253,7 @@
           {:else}
             {@const tot = energyCostsTotals(data.costs?.energy, ecEffective)}
             <!-- f_setYearlyKPIs r.31-35: "€ " + #,##0 van import / export / netto -->
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
+            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={dimmed}>
               <KpiCard label={t('results.costs.importCosts')} value={fmtEur(tot.imp)} context={t('results.costs.importContext')} />
               <KpiCard label={t('results.costs.exportRevenue')} value={fmtEur(tot.exp)} context={t('results.costs.exportContext')} />
               <KpiCard label={t('results.costs.netEnergy')} value={fmtEur(tot.net)} context={t('results.costs.netContext')} />
@@ -1310,7 +1335,7 @@
             <!-- f_setYearlyKPIs (ChartCAPEXAndOPEX r.204-221): levensduur + CAPEX/OPEX per jaar en over de levensduur;
                  bij 'Totaal' is de levensduur vast 20 jaar (r.191-197, bewuste keuze origineel) -->
             <div id="capexopex-panel" role="tabpanel" aria-labelledby={`asset-tab-${assetEffective}`} tabindex="0"
-                 class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={busy}>
+                 class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={dimmed}>
               <KpiCard label={t('results.capex.lifetime')} value={fmt2f(co.lifetime_yr)} unit={t('results.unit.year')}
                        context={t(assetEffective === 'Totaal' ? 'results.capex.lifetimeTotal' : 'results.capex.lifetimeCatalogue')} />
               <KpiCard label="CAPEX" value={fmtEur(co.capex_eurpyr)} unit={t('results.unit.perYear')} context={tf('results.capex.overLifetime', { eur: fmtEur(co.capexTotal_eur) })} />
@@ -1326,7 +1351,7 @@
             <p class="p-4 text-sm text-muted">{t('results.gto.empty')}</p>
           {:else}
             {@const sv = gtoSaving(data.gto)}
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={busy}>
+            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={dimmed}>
               <KpiCard label={t('results.gto.delivery')} value={fmt1f(data.gto.gtoDelivery_kW)} unit="kW"
                        context={t('results.gto.deliveryContext')} />
               <KpiCard label={t('chart.gto.sumIndividual')} value={fmt1f(data.gto.peakIndividualDelivery_kW)} unit="kW"
@@ -1382,7 +1407,7 @@
             {@const cc = gcCosts.connection}
             <!-- f_setYearlyKPIs (ChartConnectionCosts r.230-248): de vier jaarcomponenten + totaal -->
             <p class="mb-2 text-xs text-faint">{t('results.conn.gcLabel')} <span class="text-text tabular-nums">{highlightId}</span></p>
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
+            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={dimmed}>
               <KpiCard label={t('results.conn.physical')} value={fmtEur(cc?.physical_eurpyr)} unit={t('results.unit.perYear')} />
               <KpiCard label={t('results.conn.fixedContract')} value={fmtEur(cc?.contract_eurpyr)} unit={t('results.unit.perYear')} />
               <KpiCard label={t('results.conn.transport')} value={fmtEur(cc?.transport_eur)} unit={t('results.unit.perYear')} context={t('results.conn.transportContext')} />
@@ -1398,7 +1423,7 @@
             {@const tc = gcCosts.total}
             <!-- f_setChartTotalCosts r.19-35: drie jaarposten + som; pie f_setPieChart r.68-76 -->
             <p class="mb-2 text-xs text-faint">{t('results.conn.gcLabel')} <span class="text-text tabular-nums">{highlightId}</span></p>
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
+            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={dimmed}>
               <KpiCard label={t('chart.totalCosts.energy')} value={fmtEur(tc?.energy_eurpyr)} unit={t('results.unit.perYear')} />
               <KpiCard label={t('common.gridConnectionCosts')} value={fmtEur(tc?.connection_eurpyr)} unit={t('results.unit.perYear')} />
               <KpiCard label="CAPEX & OPEX" value={fmtEur(tc?.capexOpex_eurpyr)} unit={t('results.unit.perYear')} />
@@ -1564,6 +1589,33 @@
   .cta__mark { flex: none; display: inline-flex; }
   .cta__note { display: block; margin-top: 2px; font-size: var(--lux-text-xs); opacity: 0.75; }
   .cta--busy { justify-content: center; }
+
+  /* A-47 — the out-of-date band. The two buttons sit at the far end so the sentence reads first and the
+     action second; they wrap under it when the column is narrow rather than squeezing the text. The band
+     borrows the CTA's own colours, so it is the same object the screen already had, not a new species. */
+  .cta--stale { flex-wrap: wrap; }
+  .cta__actions { margin-left: auto; display: flex; align-items: center; gap: var(--lux-space-2); }
+  .cta__run, .cta__undo {
+    flex: none;
+    min-height: 32px;
+    padding: 0 var(--lux-space-3);
+    border-radius: var(--lux-radius-sm);
+    font-size: var(--lux-text-sm);
+    cursor: pointer;
+  }
+  .cta__run {
+    background: var(--lux-accent-fill);
+    color: var(--lux-on-accent);
+    border: 1px solid var(--lux-accent-strong);
+    font-weight: 600;
+  }
+  .cta__undo {
+    background: transparent;
+    color: inherit;
+    border: 1px solid var(--lux-border-strong);
+  }
+  .cta__run:hover, .cta__undo:hover { filter: brightness(1.08); }
+  .cta__run:focus-visible, .cta__undo:focus-visible { outline: 2px solid var(--lux-accent-fill); outline-offset: 2px; }
   .cta__spinner {
     flex: none;
     width: 16px; height: 16px;
