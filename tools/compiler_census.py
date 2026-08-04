@@ -67,7 +67,7 @@ def git_blob(ref, repo, path, dest_dir):
 
 def pick(paths):
     """Prefer the ported engine package when a class name occurs more than once in the tree."""
-    for wanted in ("energy/lux/model/", "energy/lux/loader/", "zeroPackage/"):
+    for wanted in ("energy/lux/Engine/", "energy/lux/Loader/", "zeroPackage/"):
         for p in paths:
             if wanted in p.replace("\\", "/"):
                 return p

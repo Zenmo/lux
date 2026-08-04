@@ -31,7 +31,7 @@ echo "gate-chain: $n commits, $(git rev-parse --short "$basesha")..$short, compi
 git -C "$root" worktree add --detach --quiet "$wt" "$tipsha" || { echo "could not create worktree"; exit 2; }
 
 start=$(date +%s)
-( cd "$wt" && git rebase --exec '(cd backend && ./gradlew :merged:compileJava --console=plain -q)' "$basesha" )
+( cd "$wt" && git rebase --exec '(cd backend && ./gradlew compileJava --console=plain -q)' "$basesha" )
 rc=$?
 echo "gate-chain: $(( $(date +%s) - start )) s for $n commits"
 

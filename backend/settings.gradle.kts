@@ -32,6 +32,15 @@ dependencyResolutionManagement {
     }
 }
 
+//Project file: To be moved from backend
+include(":LUX_Demo")
+
+// Default lux packages
+include(":Loader")
+include(":UIService")
+include(":Engine")
 include(":shared")
-include(":merged")
+
+// Temporary anylogic port modules -> Will be cleaned up and removed after the port is complete.
 include(":anylogicstub")
+include(":parity")

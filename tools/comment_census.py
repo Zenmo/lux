@@ -43,7 +43,7 @@ Measured on this repo, 2026-07-25 (Track A phase 1):
         --exclude J_EAFuelVehicle.java --exclude J_AssetsMetaData.java --exclude J_AVGC_data.java \
         --exclude-prefix OL_ \
         C:/dev/lux-refactor/zero_engine-main/zero_engine-main/_alp/Classes \
-        backend/merged/src/main/java/energy/lux/model
+        backend/merged/src/main/java/energy/lux/Engine
 
     135 pairs, 0 files with any missing comment text. The port did not abridge the Classes: every
     comment of every `Class.*.java` original is present verbatim in its lux2 twin, in the same order.
@@ -353,7 +353,7 @@ return 1;
 /*ALCODEEND*/}
 '''
 
-_LUX_FIXTURE = '''package energy.lux.model;
+_LUX_FIXTURE = '''package energy.lux.Engine;
 
 public class Fixture {
 

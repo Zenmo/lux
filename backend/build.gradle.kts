@@ -3,3 +3,10 @@ plugins {
     // in each subproject's classloader
     alias(libs.plugins.kotlinMultiplatform) apply false
 }
+
+// One place to set the artifact coordinates. Modules are released together, so they stay in
+// lockstep: engine 1.4 belongs with loader 1.4, and there is no compatibility matrix to track.
+subprojects {
+    group = "energy.lux"
+    version = "1.0.0"
+}

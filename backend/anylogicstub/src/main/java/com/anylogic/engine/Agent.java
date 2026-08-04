@@ -42,7 +42,7 @@ public class Agent {
      * census is in {@code lux-vault\Plans\Dossier - post-load RNG stream sharing.md}). <b>Corrected 25 Jul,
      * after that census:</b> this note first said post-load slider effects that add hobs or vehicles keep
      * consuming the stream. Measured, that is not what the code does — no hob is ever constructed
-     * ({@code new J_EAConversionHob} occurs nowhere in {@code backend\merged\src\main\java}), and the only
+     * ({@code new J_EAConversionHob} occurs nowhere in {@code backend\Engine\src\main\java}), and the only
      * post-load vehicle creators sit in the Bedrijventerrein scenario path, which does a fresh load — and
      * therefore a reset — immediately before applying. What IS path-dependent after a load is the catalog
      * layer's own three seeded slider streams, which are separate objects, not this one, and whose

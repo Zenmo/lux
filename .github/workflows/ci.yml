@@ -64,15 +64,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Compile (:merged, main + test)
+      - name: Compile (all modules, main + test)
         working-directory: backend
-        run: ./gradlew :merged:compileJava :merged:compileTestJava --no-daemon
+        run: ./gradlew compileJava compileTestJava --no-daemon
       - name: Fast tests (no dataset load)
         working-directory: backend
         run: >
-          ./gradlew :merged:test --no-daemon
-          --tests 'energy.lux.spike.*'
-          --tests 'energy.lux.catalog.*'
+          ./gradlew :Engine:test :UIService:test --no-daemon
+          --tests 'energy.lux.engine.*'
+          --tests 'energy.lux.uiservices.catalog.*'
 
   anchors:
     name: anchors (BUSINESSPARK + WOONWIJK, bit-exact + balance)
@@ -89,17 +89,17 @@ jobs:
           echo "WOONWIJK      consumed 16923.768896245    produced 4797.0246915259695"
           echo "balance closure tolerance 1e-9 MWh; fixture sha256:"
           sha256sum spike/fixtures/survey_fixture_businesspark.json
-      - name: Full suite (:merged:test) - anchors, balance sentinel, ingest counts
+      - name: Full suite (test) - anchors, balance sentinel, ingest counts
         working-directory: backend
-        run: ./gradlew :merged:test --no-daemon
+        run: ./gradlew test --no-daemon
       - name: Upload the test report when the gate is red
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: merged-test-report
+          name: backend-test-report
           path: |
-            backend/merged/build/reports/tests/test
-            backend/merged/build/test-results/test
+            backend/*/build/reports/tests/test
+            backend/*/build/test-results/test
           retention-days: 7
 
   svelte-check:
