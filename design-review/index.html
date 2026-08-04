@@ -6,8 +6,8 @@
 <title>Lumi — de rechterkolom, een tentoonstelling</title>
 <!-- ==========================================================================
   WOORDBUDGET: maximaal 300 zichtbare woorden op de hele pagina.
-    1 wand 52 · 2 podium 47 · 3 kanteling 10 · 4 arena 52 · 5 duel 12
-    6 voorstel 69 · 7 slot 58  — wie een zin toevoegt, schrapt er eerst een.
+    1 wand 53 · 2 podium 47 · 3 kanteling 10 · 4 arena 63 · 5 duel 25
+    6 voorstel 35 · 7 slot 62  — wie een zin toevoegt, schrapt er eerst een.
   De panelen en mechanismen zelf zijn het werk, niet de tekst; hun woorden
   tellen als tentoongesteld object, niet als bijschrift.
   Bouwplan: scratchpad\leren\BOUWPLAN.md — beeld draagt, woord wijst aan.
@@ -172,15 +172,19 @@ a { color: var(--pin-teal); }
   pointer-events: none;
 }
 .hoogte {
-  position: absolute; right: 8px; bottom: 8px; z-index: 2;
+  /* subtiel, en niet óp het werk: in het bijschrift onder de lijst */
   font: 500 11px/1 var(--lux-font-mono, monospace);
   color: var(--zaalstil);
-  background: color-mix(in srgb, var(--kader) 82%, transparent);
-  padding: 3px 6px; border-radius: 4px;
-  opacity: .75; transition: opacity .15s;
+  opacity: .55; transition: opacity .15s;
+  margin-left: auto; align-self: center;
 }
 .hoogte::after { content: attr(data-hoogte) " px"; }
-.tegel:hover .hoogte, .tegel:focus-within .hoogte { opacity: 1; }
+.tegel:hover .hoogte, .tegel:focus-within .hoogte { opacity: .9; }
+.lijst > .hoogte {
+  position: absolute; right: 8px; bottom: 8px; z-index: 2; margin: 0;
+  background: color-mix(in srgb, var(--kader) 82%, transparent);
+  padding: 3px 6px; border-radius: 4px;
+}
 
 /* -- scherm 1: de wand ------------------------------------------------------ */
 .raster {
@@ -188,7 +192,22 @@ a { color: var(--pin-teal); }
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 26px 22px;
 }
-.tegel { margin: 0; }
+.tegel { margin: 0; display: flex; flex-direction: column; }
+.quotekop {
+  margin: 0 0 10px; min-height: 2.5em;
+  font: 400 clamp(17px, 1.5vw, 21px)/1.25 var(--lux-font-heading, sans-serif);
+  color: var(--zaaltekst);
+}
+.tegel[data-verborgen="1"] { display: none; }
+#raster[data-alle="1"] .tegel[data-verborgen="1"] { display: flex; }
+.toonalle {
+  display: block; margin: 28px auto 0;
+  font: 600 13px/1 var(--lux-font-body, sans-serif);
+  color: var(--zaaltekst); background: transparent;
+  border: 1px solid var(--kaderlijn); border-radius: 6px 6px 6px 14px;
+  padding: 10px 18px; cursor: pointer;
+}
+.toonalle:hover { border-color: var(--pin-teal); color: var(--pin-teal); }
 .tegel .lijst { transition: box-shadow .15s, border-color .15s; }
 .tegel:hover .lijst, .tegel:focus-within .lijst {
   border-color: var(--pin-teal);
@@ -321,6 +340,9 @@ a { color: var(--pin-teal); }
 .podiumknoppen button[aria-pressed="true"] { border-color: var(--pin-teal); color: var(--pin-teal); }
 .podiumknoppen button:hover, .podiumknoppen select:hover { border-color: var(--pin-teal); }
 .podiumknoppen select { background: var(--kader); }
+.sluitvergelijk { display: none; width: 30px; }
+.sluitvergelijk::before { content: "\00D7"; font-size: 15px; }
+#podium[data-verg="1"] .sluitvergelijk { display: inline-block; }
 .schuifregel-podium {
   display: none; justify-content: center; margin-top: 12px;
 }
@@ -349,10 +371,12 @@ input[type="range"] { accent-color: var(--pin-teal); width: 300px; }
 /* -- scherm 3: de kanteling ------------------------------------------------- */
 .scherm--kantel { display: grid; place-items: center; }
 .kantelregel {
-  margin: 0; max-width: 22ch; text-align: center;
+  margin: 0; text-align: center;
   font: 400 clamp(26px, 3.4vw, 38px)/1.3 var(--lux-font-display, sans-serif);
   letter-spacing: .02em;
 }
+.kantelregel span { display: block; }
+.kantelregel span:first-child { margin-bottom: .3em; }
 
 /* -- scherm 4: de arena ----------------------------------------------------- */
 .taakkaart {
@@ -385,10 +409,12 @@ input[type="range"] { accent-color: var(--pin-teal); width: 300px; }
 .kiestegel {
   background: var(--kader); border: 1px solid var(--kaderlijn); border-radius: 7px;
   overflow: hidden; flex: none;
+  transition: border-color .15s, box-shadow .15s;
 }
+.kiestegel:hover { border-color: var(--pin-teal); }
 .kiestegel[data-actief="1"] { border-color: var(--pin-teal); box-shadow: 0 0 0 1px var(--pin-teal); }
-.kiesvak { height: 148px; overflow: hidden; position: relative; }
-.kiesvak > [data-mech] { width: 440px; transform: scale(0.55); transform-origin: top left; }
+.kiesvak { height: 150px; overflow: hidden; position: relative; padding: 8px; cursor: pointer; }
+.kiesvak > [data-mech] { width: 440px; transform: scale(0.53); transform-origin: top left; }
 .kiesvak::after {
   content: ""; position: absolute; inset: auto 0 0 0; height: 34px;
   background: linear-gradient(transparent, var(--kader)); pointer-events: none;
@@ -434,19 +460,30 @@ input[type="range"] { accent-color: var(--pin-teal); width: 300px; }
 .pogingen { vertical-align: middle; margin-left: 8px; }
 
 /* -- scherm 5: het duel ------------------------------------------------------ */
+#duel { display: grid; align-content: center; }
 .duelkop {
   margin: 0 0 24px; text-align: center;
   font: 400 clamp(22px, 2.6vw, 30px)/1.2 var(--lux-font-display, sans-serif);
   letter-spacing: .02em;
 }
 .duelvloer {
-  display: grid; grid-template-columns: repeat(2, minmax(360px, 486px));
-  gap: 26px; justify-content: center; align-items: start;
+  display: grid;
+  grid-template-columns: minmax(400px, 500px) minmax(170px, 210px) minmax(400px, 500px);
+  gap: 26px; justify-content: center; align-items: stretch;
+}
+.duel-taak {
+  align-self: center;
+  background: var(--kader); border: 1px solid var(--kaderlijn);
+  border-left: 4px solid var(--pin-goud);
+  border-radius: 0 8px 8px 0; padding: 14px 16px;
+  font-size: 15px; line-height: 1.5;
 }
 .duelhelft {
   background: var(--kader); border: 1px solid var(--kaderlijn);
   border-radius: 8px 8px 8px 20px; padding: 16px 20px;
+  display: flex; flex-direction: column;
 }
+.duelvak { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 .duelkopje { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .duelnaam { font: 600 15px/1 var(--lux-font-body, sans-serif); }
 .duelnaam b { color: var(--pin-teal); margin-right: 4px; }
@@ -471,20 +508,40 @@ input[type="range"] { accent-color: var(--pin-teal); width: 300px; }
 }
 .duelknoppen button:hover { border-color: var(--pin-teal); color: var(--pin-teal); }
 
-/* -- scherm 6: het voorstel -------------------------------------------------- */
+/* -- scherm 6: het voorstel — het werk op de middenas ------------------------ */
 .climax {
   position: relative;
   display: grid;
-  grid-template-columns: min(560px, 46vw) 260px;
-  gap: 30px; justify-content: center; align-items: start;
+  grid-template-columns: 1fr min(620px, 52vw) minmax(230px, 1fr);
+  gap: 28px; align-items: start;
 }
-.lijst--climax { width: 100%; aspect-ratio: 440 / 700; }
+.lijst--climax { grid-column: 2; width: 100%; aspect-ratio: 440 / 700; }
+.climax .legenda { grid-column: 3; max-width: 300px; }
 .schuifregel {
   display: flex; align-items: center; gap: 14px; justify-content: center;
   margin-top: 16px;
 }
 .schuiflabel { font: 600 12px/1 var(--lux-font-body, sans-serif); color: var(--zaalstil); letter-spacing: .08em; text-transform: uppercase; }
-.schuifregel input[type="range"] { width: min(400px, 40vw); }
+.schuifregel input[type="range"] { width: min(520px, 44vw); }
+
+/* de naad: een opzettelijke laaggrens, geen renderfout */
+.naad {
+  position: absolute; top: 12px; bottom: 0; right: 12px;
+  pointer-events: none; z-index: 5;
+  color: var(--pin-teal);
+  border: 2px solid currentColor; border-left-width: 3px;
+  border-radius: 0 6px 6px 0;
+  box-shadow: -18px 0 32px -8px rgba(0, 0, 0, .5);
+}
+.naad::after {
+  content: ""; position: absolute; left: -15px; top: calc(50% - 13px);
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--kader); border: 2px solid currentColor;
+}
+.naad--stil { color: var(--zaalstil); border-left-width: 2px; box-shadow: -14px 0 26px -8px rgba(0, 0, 0, .4); display: none; }
+.toneel[data-modus="schuif"] .naad--stil { display: block; }
+.lijst[data-inzet] > .doek { top: 12px; left: 12px; }
+.lijst[data-schuifbaar="1"] { cursor: col-resize; }
 .advies {
   max-width: 660px; margin: 30px auto 0;
   visibility: hidden;
@@ -502,8 +559,10 @@ input[type="range"] { accent-color: var(--pin-teal); width: 300px; }
 /* -- scherm 7: wat nu --------------------------------------------------------- */
 #slot { display: grid; place-content: center; justify-items: center; text-align: center; }
 .handeling {
-  margin: 0; max-width: 34ch;
-  font: 400 clamp(22px, 2.8vw, 32px)/1.35 var(--lux-font-heading, sans-serif);
+  /* bewust de rustige vaste letter: de huisdisplayletters haperen op deze zin */
+  margin: 0; max-width: 44ch;
+  font: 400 clamp(19px, 2.2vw, 26px)/1.5 var(--lux-font-body, sans-serif);
+  color: var(--zaaltekst);
 }
 .sowieso {
   list-style: none; margin: 30px 0 0; padding: 0;
@@ -573,7 +632,9 @@ input[type="range"] { accent-color: var(--pin-teal); width: 300px; }
   .kiesstrip { flex-direction: row; overflow-x: auto; max-height: none; }
   .kiestegel { width: 250px; }
   .duelvloer { grid-template-columns: minmax(300px, 486px); }
-  .climax { grid-template-columns: minmax(300px, 560px); }
+  .duel-taak { align-self: stretch; }
+  .climax { grid-template-columns: minmax(300px, 620px); justify-content: center; }
+  .lijst--climax, .climax .legenda { grid-column: auto; }
 }
 @media print {
   .balk, .vergelijkbalk, .podiumknoppen, .schuifregel, .schuifregel-podium,
@@ -599,6 +660,7 @@ input[type="range"] { accent-color: var(--pin-teal); width: 300px; }
   <section class="scherm" id="wand" data-naam="De wand">
     <p class="overline">RONDE 1 · DE LOOK</p>
     <div class="raster" id="raster"></div>
+    <button type="button" class="toonalle" id="toon-alle" aria-expanded="false">toon alle elf</button>
     <p class="micronoot">Volgorde is compositie, geen uitslag. Klik een naam.</p>
   </section>
 
@@ -610,8 +672,8 @@ input[type="range"] { accent-color: var(--pin-teal); width: 300px; }
     </div>
     <div class="toneel-wrap" id="toneel-wrap">
       <div class="toneel" id="toneel">
-        <div class="lijst lijst--podium" id="podium-lijst"></div>
-        <div class="lijst lijst--podium lijst--tegen" id="podium-lijst-tegen"></div>
+        <div class="lijst lijst--podium" id="podium-lijst" data-inzet="12"></div>
+        <div class="lijst lijst--podium lijst--tegen" id="podium-lijst-tegen" data-inzet="12"></div>
         <ol class="legenda" id="podium-legenda"></ol>
         <svg class="pinlaag" id="podium-pins" aria-hidden="true"></svg>
       </div>
@@ -628,13 +690,15 @@ input[type="range"] { accent-color: var(--pin-teal); width: 300px; }
       <button type="button" data-modus="knipper" aria-pressed="false">knipper</button>
       <button type="button" id="podium-callouts" aria-pressed="true">callouts uit</button>
       <button type="button" id="podium-waarom">waarom</button>
+      <button type="button" class="sluitvergelijk" id="podium-sluitvergelijk"
+        aria-label="Vergelijking sluiten"></button>
     </div>
     <div class="filmstrip" id="filmstrip"></div>
   </section>
 
   <!-- 3 · DE KANTELING -->
   <section class="scherm scherm--kantel" id="kanteling" data-naam="De kanteling">
-    <p class="kantelregel">Zelfde kolom. Nu verandert niet het uiterlijk, maar het kiezen.</p>
+    <p class="kantelregel"><span>Zelfde kolom.</span><span>Nu verandert niet het uiterlijk,</span><span>maar het kiezen.</span></p>
   </section>
 
   <!-- 4 · DE ARENA -->
@@ -656,12 +720,12 @@ input[type="range"] { accent-color: var(--pin-teal); width: 300px; }
         <div id="stage-res" data-exhibit="1"></div>
       </div>
     </div>
-    <p class="micronoot">Toetsmechanismen luisteren mee; klik eerst in de tegel.</p>
+    <p class="micronoot">Klik een tegel en speel hem groot.</p>
   </section>
 
   <!-- 5 · HET DUEL -->
   <section class="scherm" id="duel" data-naam="Het duel">
-    <p class="duelkop">Dezelfde klus, twee mechanismen, één klok.</p>
+    <p class="duelkop">Dezelfde klus, twee mechanismen, een klok.</p>
     <div class="duelvloer" id="duelvloer"></div>
     <div class="duelknoppen">
       <button type="button" id="duel-reset">opnieuw</button>
@@ -673,7 +737,7 @@ input[type="range"] { accent-color: var(--pin-teal); width: 300px; }
   <section class="scherm" id="voorstel" data-naam="Het voorstel" data-callouts="1">
     <p class="overline">MIJN VOORSTEL</p>
     <div class="climax" id="climax">
-      <div class="lijst lijst--climax" id="climax-lijst"></div>
+      <div class="lijst lijst--climax" id="climax-lijst" data-inzet="12"></div>
       <ol class="legenda" id="climax-legenda"></ol>
       <svg class="pinlaag" id="climax-pins" aria-hidden="true"></svg>
     </div>
@@ -884,10 +948,13 @@ function maakDoek(id) {
   return d;
 }
 
-/* schaal zonder liegen: transform, nooit een andere breedte (§3.4) */
+/* schaal zonder liegen: transform, nooit een andere breedte (§3.4).
+   data-inzet geeft een passe-partout van 12 px, zodat geen rand wordt afgesneden */
 var schaler = new ResizeObserver(function (es) {
   es.forEach(function (e) {
-    e.target.style.setProperty('--schaal', (e.contentRect.width / 440).toFixed(4));
+    var inzet = Number(e.target.dataset.inzet || 0);
+    var w = Math.max(0, e.contentRect.width - 2 * inzet);
+    e.target.style.setProperty('--schaal', (w / 440).toFixed(4));
   });
   verzoekHerpin();
 });
@@ -896,7 +963,10 @@ var schaler = new ResizeObserver(function (es) {
    2 · de pinlaag — het oordeel óp het werk  (§3.6)
    ======================================================================== */
 function tekenPins(opts) {
-  /* opts: { vlak, svg, legenda, pins, bronVoor(pin) -> element om in te zoeken } */
+  /* opts: { vlak, lijst, svg, legenda, pins, bronVoor(pin) -> element om in te zoeken }
+     Een nummer belooft een route: 1-2-3 strikt van boven naar beneden, en de
+     ene rode pin als laatste halte. Aanwijslijnen beginnen pas op de
+     paneelrand — nooit dwars door het werk. */
   var svg = opts.svg, leg = opts.legenda;
   while (svg.firstChild) svg.removeChild(svg.firstChild);
   leg.innerHTML = '';
@@ -905,6 +975,9 @@ function tekenPins(opts) {
   var b = opts.vlak.getBoundingClientRect();
   if (b.width < 10) return;
   svg.setAttribute('viewBox', '0 0 ' + Math.round(b.width) + ' ' + Math.round(b.height));
+  var lb = opts.lijst ? opts.lijst.getBoundingClientRect() : null;
+  var randX = lb ? lb.right - b.left : b.width;
+  var randOnder = lb ? lb.bottom - b.top : b.height;
 
   var NS = 'http://www.w3.org/2000/svg';
   function el(naam, at) {
@@ -921,20 +994,27 @@ function tekenPins(opts) {
     if (!doel) return;                          /* stille overslag */
     var a = doel.getBoundingClientRect();
     if (a.width < 2 || a.height < 2) return;
-    if (a.top - b.top > b.height - 30) return;  /* onder de vouw van de lijst */
+    if (a.top - b.top > randOnder - 40) return; /* onder de vouw van de lijst */
     items.push({
-      n: i + 1,
       soort: p.soort || (i === 0 ? 'goud' : 'teal'),
       primair: i === 0,
       tekst: p.tekst,
-      x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height
+      x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height,
+      cy: a.top - b.top + Math.min(a.height, 52) / 2
     });
   });
   if (!items.length) return;
 
-  /* labels op y gesorteerd, zodat de aanwijslijnen nooit kruisen */
-  var sortering = items.slice().sort(function (p, q) { return (p.y + Math.min(p.h, 52) / 2) - (q.y + Math.min(q.h, 52) / 2); });
-  sortering.forEach(function (it) {
+  /* leesvolgorde: van boven naar beneden; de rode wond sluit de route */
+  items.sort(function (p, q) { return p.cy - q.cy; });
+  var rood = items.filter(function (i) { return i.soort === 'rood'; });
+  if (rood.length === 1 && items[items.length - 1] !== rood[0]) {
+    items.splice(items.indexOf(rood[0]), 1);
+    items.push(rood[0]);
+  }
+  items.forEach(function (it, ix) { it.n = ix + 1; });
+
+  items.forEach(function (it) {
     var li = document.createElement('li');
     li.className = 'pin-' + it.soort + (it.primair ? ' pin-primair' : '');
     li.dataset.n = it.n;
@@ -943,24 +1023,28 @@ function tekenPins(opts) {
   });
 
   items.forEach(function (it) {
+    /* de ring stopt op de lijstrand: geen stippellijnen die de zaal in lopen */
+    var rh = Math.min(it.h + 10, randOnder - it.y - 3);
+    if (rh < 10) return;
     svg.appendChild(el('rect', {
-      x: it.x - 5, y: it.y - 5, width: it.w + 10, height: it.h + 10, rx: 7,
+      x: it.x - 5, y: it.y - 5, width: it.w + 10, height: rh, rx: 7,
       'class': 'pinring pin-' + it.soort
     }));
   });
 
-  /* schijven en lijnen — de schijf staat búiten het element, vast 24 px */
+  /* schijven bij het element; lijnen alleen búiten de paneelrand */
   var liRects = $$('li', leg).map(function (li) { return li.getBoundingClientRect(); });
-  sortering.forEach(function (it, volg) {
+  items.forEach(function (it, volg) {
     var lr = liRects[volg];
-    var cy = it.y + Math.min(it.h, 52) / 2;
-    var cx = Math.min(it.x + it.w + 21, b.width - 14);
+    var cy = it.cy;
+    var cx = Math.min(it.x + it.w + 21, randX - 18);
     var kleur = it.soort === 'goud' ? 'var(--pin-goud)' : it.soort === 'rood' ? 'var(--pin-rood)' : 'var(--pin-teal)';
     var ly = lr.top - b.top + 12;
     var lx = lr.left - b.left - 10;
-    if (lx > cx + 14) {
+    var startX = Math.min(randX + 6, b.width - 4);
+    if (lx > startX + 10) {
       svg.appendChild(el('path', {
-        d: 'M ' + (cx + 13) + ' ' + cy + ' L ' + (lx - 14) + ' ' + ly + ' L ' + lx + ' ' + ly,
+        d: 'M ' + startX + ' ' + cy + ' L ' + (lx - 14) + ' ' + ly + ' L ' + lx + ' ' + ly,
         'class': 'pinlijn pin-' + it.soort
       }));
     }
@@ -997,29 +1081,40 @@ function verzoekHerpin() {
    ======================================================================== */
 function bouwWand() {
   var raster = $('#raster');
-  ORDE_LOOK.forEach(function (id) {
+  ORDE_LOOK.forEach(function (id, ix) {
     var c = COMMENTAAR.look[id];
-    var top3 = c.rang <= 3;
+    var voorop = ix < 4;          /* de eerste rij verleidt; de rest op verzoek */
     var f = document.createElement('figure');
     f.className = 'tegel';
     f.dataset.look = id;
+    if (!voorop) f.dataset.verborgen = '1';
+    if (voorop) {
+      var kop = document.createElement('h3');
+      kop.className = 'quotekop';
+      kop.textContent = c.kort;
+      f.appendChild(kop);
+    }
     var lijst = document.createElement('div');
     lijst.className = 'lijst';
     lijst.appendChild(maakDoek(id));
-    var badge = document.createElement('span');
-    badge.className = 'hoogte';
-    badge.setAttribute('aria-hidden', 'true');
-    lijst.appendChild(badge);
     f.appendChild(lijst);
     var cap = document.createElement('figcaption');
     cap.className = 'bijschrift';
     cap.innerHTML =
       '<button type="button" class="naamknop" data-ga="' + id + '"><b>' + letterVan(id) + '</b> ' + c.naam + '</button>' +
       '<label class="kies2"><input type="checkbox" data-verg="' + id + '" aria-label="Vergelijk ' + letterVan(id) + ' ' + c.naam + '"><i></i></label>' +
-      '<span class="quote"' + (top3 ? ' data-vast="1"' : '') + '>' + c.kort + '</span>';
+      '<span class="hoogte" aria-hidden="true"></span>' +
+      (voorop ? '' : '<span class="quote">' + c.kort + '</span>');
     f.appendChild(cap);
     raster.appendChild(f);
     schaler.observe(lijst);
+  });
+
+  $('#toon-alle').addEventListener('click', function () {
+    raster.dataset.alle = '1';
+    this.hidden = true;
+    this.setAttribute('aria-expanded', 'true');
+    requestAnimationFrame(function () { meetHoogtes(); });
   });
 
   raster.addEventListener('click', function (e) {
@@ -1057,7 +1152,12 @@ function toonVergelijkbalk() {
 $('#vergelijkbalk').addEventListener('click', function (e) {
   var b = e.target.closest('button[data-vmodus]');
   if (!b || vergelijkKeus.length !== 2) return;
-  gaNaarPodium(vergelijkKeus[0], vergelijkKeus[1], b.dataset.vmodus);
+  var duo = vergelijkKeus.slice();
+  /* de keuze is verzilverd: balk weg, vinkjes leeg — geen dubbele bedieningsstrook */
+  vergelijkKeus = [];
+  $$('#raster input[data-verg]').forEach(function (i) { i.checked = false; });
+  toonVergelijkbalk();
+  gaNaarPodium(duo[0], duo[1], b.dataset.vmodus);
 });
 
 /* hoogte als informatie (§3.5): gemeten, nooit beweerd */
@@ -1065,14 +1165,50 @@ function meetHoogtes() {
   $$('#raster .tegel').forEach(function (t) {
     var doek = $('.doek', t);
     var badge = $('.hoogte', t);
-    if (doek && badge) badge.dataset.hoogte = fmt(doek.offsetHeight);
+    if (doek && badge && doek.offsetHeight > 0) badge.dataset.hoogte = fmt(doek.offsetHeight);
   });
 }
 
 /* ========================================================================
    4 · scherm 2 — het podium
    ======================================================================== */
-var podiumDoek = null, podiumBoven = null, podiumTegenDoek = null;
+var podiumDoek = null, podiumBoven = null, podiumTegenDoek = null, podiumNaad = null;
+
+/* de schuifnaad volgt de aanwijzer: slepen op het paneel zelf, met de
+   range-input als toegankelijke greep ernaast */
+function koppelSchuifdrag(lijst, actief, zetPos) {
+  lijst.addEventListener('pointerdown', function (e) {
+    if (!actief() || e.button !== 0) return;
+    e.preventDefault();
+    try { lijst.setPointerCapture(e.pointerId); } catch (err) {}
+    var beweeg = function (ev) {
+      var r = lijst.getBoundingClientRect();
+      var p = ((ev.clientX - r.left - 12) / (r.width - 24)) * 100;
+      zetPos(Math.max(0, Math.min(100, p)));
+    };
+    var los = function () {
+      lijst.removeEventListener('pointermove', beweeg);
+      lijst.removeEventListener('pointerup', los);
+      lijst.removeEventListener('pointercancel', los);
+    };
+    beweeg(e);
+    lijst.addEventListener('pointermove', beweeg);
+    lijst.addEventListener('pointerup', los);
+    lijst.addEventListener('pointercancel', los);
+  });
+}
+
+function zetNaad(naad, p) {
+  if (naad) naad.style.left = 'calc(12px + (100% - 24px) * ' + (p / 100).toFixed(4) + ')';
+}
+
+function zetPodiumPos(p) {
+  p = Math.max(0, Math.min(100, p));
+  $('#toneel').style.setProperty('--pos', p + '%');
+  zetNaad(podiumNaad, p);
+  var r = $('#podium-schuif');
+  if (Math.round(Number(r.value)) !== Math.round(p)) r.value = Math.round(p);
+}
 
 function bouwPodium() {
   var lijst = $('#podium-lijst');
@@ -1084,6 +1220,11 @@ function bouwPodium() {
   var badge = document.createElement('span');
   badge.className = 'hoogte'; badge.setAttribute('aria-hidden', 'true');
   lijst.appendChild(badge);
+  podiumNaad = document.createElement('div');
+  podiumNaad.className = 'naad naad--stil';
+  lijst.appendChild(podiumNaad);
+  zetNaad(podiumNaad, 50);
+  koppelSchuifdrag(lijst, function () { return podium.modus === 'schuif'; }, zetPodiumPos);
   podiumTegenDoek = maakDoek(podium.tegen);
   $('#podium-lijst-tegen').appendChild(podiumTegenDoek);
   schaler.observe(lijst);
@@ -1131,9 +1272,13 @@ function bouwPodium() {
     s.dataset.callouts = s.dataset.callouts === '1' ? '0' : '1';
     $('#podium-callouts').setAttribute('aria-pressed', s.dataset.callouts === '1' ? 'true' : 'false');
   });
-  $('#podium-waarom').addEventListener('click', function () { openWaarom(podium.id); });
+  $('#podium-waarom').addEventListener('click', function () { openWaarom(zichtbareLook()); });
+  $('#podium-sluitvergelijk').addEventListener('click', function () {
+    podium.modus = null;
+    renderPodium();
+  });
   $('#podium-schuif').addEventListener('input', function (e) {
-    $('#toneel').style.setProperty('--pos', e.target.value + '%');
+    zetPodiumPos(Number(e.target.value));
   });
 }
 
@@ -1153,18 +1298,34 @@ function vulTegenkeuze() {
   });
 }
 
-function renderPodium() {
-  var c = COMMENTAAR.look[podium.id];
-  if (podium.tegen === podium.id) podium.tegen = ORDE_LOOK.filter(function (x) { return x !== podium.id; })[0];
-  $('#podium-naam').innerHTML = '<b>' + letterVan(podium.id) + '</b> ' + c.naam;
+/* welke look kijkt de bezoeker naar — in knippermodus wisselt dat per spatie */
+function zichtbareLook() {
+  if (podium.modus === 'knipper' && podiumBoven && podiumBoven.dataset.weg !== '1') return podium.tegen;
+  return podium.id;
+}
+
+/* titel, quote en oordeel volgen altijd de look die er echt staat */
+function toonPodiumInfo() {
+  var zicht = zichtbareLook();
+  var c = COMMENTAAR.look[zicht];
+  $('#podium-naam').innerHTML = '<b>' + letterVan(zicht) + '</b> ' + c.naam;
   $('#podium-quote').textContent = c.kort;
   $('#podium-oordeel').textContent = c.oordeel;
+}
+
+function renderPodium() {
+  if (podium.tegen === podium.id) podium.tegen = ORDE_LOOK.filter(function (x) { return x !== podium.id; })[0];
   podiumDoek.dataset.variant = podium.id;
   podiumBoven.dataset.variant = podium.tegen;
-  podiumBoven.dataset.weg = '0';
+  /* knipper begint bij de eigen look; spatie wisselt hard naar de tegenlook */
+  podiumBoven.dataset.weg = podium.modus === 'knipper' ? '1' : '0';
   podiumTegenDoek.dataset.variant = podium.tegen;
+  toonPodiumInfo();
   $('#toneel').dataset.modus = podium.modus || '';
   $('#toneel-wrap').dataset.schuif = podium.modus === 'schuif' ? '1' : '0';
+  $('#podium').dataset.verg = podium.modus ? '1' : '0';
+  $('#podium-lijst').dataset.schuifbaar = podium.modus === 'schuif' ? '1' : '0';
+  if (podium.modus === 'schuif') zetPodiumPos(Number($('#podium-schuif').value));
   $$('.podiumknoppen button[data-modus]').forEach(function (b) {
     b.setAttribute('aria-pressed', b.dataset.modus === podium.modus ? 'true' : 'false');
   });
@@ -1183,12 +1344,15 @@ function herpinPodium() {
   if (!COMMENTAAR || !podiumDoek) return;
   var s = $('#podium');
   if (s.dataset.callouts !== '1') return;
+  var zicht = zichtbareLook();
+  var bron = zicht === podium.id ? podiumDoek : podiumBoven;
   tekenPins({
     vlak: $('#toneel'),
+    lijst: $('#podium-lijst'),
     svg: $('#podium-pins'),
     legenda: $('#podium-legenda'),
-    pins: COMMENTAAR.look[podium.id].pins,
-    bronVoor: function () { return podiumDoek; }
+    pins: COMMENTAAR.look[zicht].pins,
+    bronVoor: function () { return bron; }
   });
 }
 
@@ -1209,6 +1373,9 @@ function gaNaarPodium(id, tegen, modus) {
 function knipper() {
   if (podium.modus !== 'knipper') return;
   podiumBoven.dataset.weg = podiumBoven.dataset.weg === '1' ? '0' : '1';
+  /* titel en callouts wisselen synchroon mee met wat er echt staat */
+  toonPodiumInfo();
+  verzoekHerpin();
 }
 
 /* de waarom-dialoog: motivatie achter een klik, buiten het woordbudget */
@@ -1395,9 +1562,28 @@ function monteerArena() {
     knop.textContent = naamKies(id);
     t.appendChild(knop);
     stripEl.appendChild(t);
+    /* de eerste klik verdient antwoord: het hele tegelvlak tilt het mechanisme
+       naar het podium (hover blijft levend, de klik kiest) */
+    vak.addEventListener('click', function (e) {
+      e.stopPropagation();
+      e.preventDefault();
+      if (id !== stageId) { stageId = id; klok.wis('stage'); monteerStage(); }
+    }, true);
     arena.strip.push(monteerMech(id, vak, maakCtx({ id: id, houder: arena.states[id] })));
+    centreerTegel(vak);
   });
   monteerStage();
+}
+
+/* korte mechanismen (Palette, Facets) hangen anders eenzaam bovenin hun lijst */
+function centreerTegel(vak) {
+  var m = $('[data-mech]', vak);
+  if (!m) return;
+  requestAnimationFrame(function () {
+    var visueel = m.offsetHeight * 0.53;
+    var vrij = vak.clientHeight - 16 - visueel;
+    m.style.marginTop = vrij > 4 ? Math.round(vrij / 2) + 'px' : '0px';
+  });
 }
 
 function monteerStage() {
@@ -1528,7 +1714,15 @@ function monteerDuelHelft(i) {
 function monteerDuel() {
   if (duel.op || !LAB) return;
   duel.op = true;
-  if (!$('#duelvloer').children.length) { bouwDuelHelft(0); bouwDuelHelft(1); }
+  if (!$('#duelvloer').children.length) {
+    bouwDuelHelft(0);
+    /* de taakregel oog in oog tussen de twee panelen */
+    var taak = document.createElement('div');
+    taak.className = 'duel-taak';
+    taak.textContent = 'Zet het paneel op de opslag in een winterweek, op warmte.';
+    $('#duelvloer').appendChild(taak);
+    bouwDuelHelft(1);
+  }
   monteerDuelHelft(0);
   monteerDuelHelft(1);
 }
@@ -1558,7 +1752,17 @@ $('#duel-opgeven').addEventListener('click', function () {
 /* ========================================================================
    9 · scherm 6 — de climax: vandaag en het voorstel over elkaar
    ======================================================================== */
-var climaxOnder = null, climaxBoven = null, climaxOnthuld = false;
+var climaxOnder = null, climaxBoven = null, climaxOnthuld = false, climaxNaad = null;
+
+function zetClimaxPos(p, stil) {
+  p = Math.max(0, Math.min(100, p));
+  var lijst = $('#climax-lijst');
+  lijst.style.setProperty('--pos', p + '%');
+  zetNaad(climaxNaad, p);
+  var r = $('#climax-schuif');
+  if (Math.round(Number(r.value)) !== Math.round(p)) r.value = Math.round(p);
+  if (!stil && !climaxOnthuld) { climaxOnthuld = true; $('#advies').dataset.onthuld = '1'; }
+}
 
 function bouwClimax() {
   var spec = COMMENTAAR.voorstel || { basis: 'j', tegen: 'now', pins: [] };
@@ -1570,12 +1774,17 @@ function bouwClimax() {
   climaxBoven.style.clipPath = 'inset(0 0 0 var(--pos, 50%))';
   lijst.appendChild(climaxOnder);
   lijst.appendChild(climaxBoven);
+  /* de naad als opzettelijke laaggrens: teal rand om het voorstel-deel,
+     zachte slagschaduw over vandaag */
+  climaxNaad = document.createElement('div');
+  climaxNaad.className = 'naad';
+  lijst.appendChild(climaxNaad);
+  lijst.dataset.schuifbaar = '1';
+  zetClimaxPos(50, true);
+  koppelSchuifdrag(lijst, function () { return true; }, zetClimaxPos);
   schaler.observe(lijst);
-  var schuif = $('#climax-schuif');
-  schuif.addEventListener('input', function () {
-    $('#climax').style.setProperty('--pos', schuif.value + '%');
-    lijst.style.setProperty('--pos', schuif.value + '%');
-    if (!climaxOnthuld) { climaxOnthuld = true; $('#advies').dataset.onthuld = '1'; }
+  $('#climax-schuif').addEventListener('input', function (e) {
+    zetClimaxPos(Number(e.target.value));
   });
 }
 
@@ -1585,6 +1794,7 @@ function herpinClimax() {
   if (s.dataset.callouts !== '1') return;
   tekenPins({
     vlak: $('#climax'),
+    lijst: $('#climax-lijst'),
     svg: $('#climax-pins'),
     legenda: $('#climax-legenda'),
     pins: COMMENTAAR.voorstel.pins,
@@ -1593,13 +1803,9 @@ function herpinClimax() {
 }
 
 function climaxKnipper() {
-  var lijst = $('#climax-lijst');
-  var nu = lijst.style.getPropertyValue('--pos');
-  lijst.dataset.vorig = lijst.dataset.vorig || '50%';
-  if (nu === '0%') { lijst.style.setProperty('--pos', '100%'); }
-  else if (nu === '100%') { lijst.style.setProperty('--pos', '0%'); }
-  else { lijst.dataset.vorig = nu || '50%'; lijst.style.setProperty('--pos', '0%'); }
-  if (!climaxOnthuld) { climaxOnthuld = true; $('#advies').dataset.onthuld = '1'; }
+  /* harde wissel op de spatiebalk: vol voorstel tegen vol vandaag */
+  var nu = Number($('#climax-schuif').value);
+  zetClimaxPos(nu === 0 ? 100 : 0);
 }
 
 /* ========================================================================
@@ -1757,6 +1963,13 @@ document.addEventListener('keydown', function (e) {
     else if (actiefScherm === 'voorstel') { climaxKnipper(); e.preventDefault(); }
   }
   else if (k === 'Escape') {
+    /* de deur van de vergelijkkamer: eerst de vergelijking sluiten,
+       een tweede Escape verbergt de callouts */
+    if (actiefScherm === 'podium' && podium.modus) {
+      podium.modus = null;
+      renderPodium();
+      return;
+    }
     var s = actiefScherm === 'voorstel' ? $('#voorstel') : $('#podium');
     s.dataset.callouts = '0';
     if (s.id === 'podium') $('#podium-callouts').setAttribute('aria-pressed', 'false');
@@ -1775,6 +1988,8 @@ function statischeReserve() {
   /* de wand is in dit pad nooit gebouwd: teken hem uit de schermafdrukken */
   var raster = $('#raster');
   raster.innerHTML = '';
+  raster.dataset.alle = '1';
+  $('#toon-alle').hidden = true;
   ORDE_LOOK.forEach(function (id) {
     var naam = COMMENTAAR && COMMENTAAR.look[id] ? COMMENTAAR.look[id].naam : id;
     var f = document.createElement('figure');
