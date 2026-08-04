@@ -63,19 +63,33 @@
     type Co2Data } from '../charts.js'
   import { fmtMWh, fmt1, fmt2f, fmtEur } from '../format.js'
   import { allControls, type CompanyDoc, type CompanyControl } from '../company'
+  import { sameValue } from '../queue'
   import type { ResultsMode } from '../results'
 
-  let { dataset, gcId, payload, busy = false, onback, onpick, onresults }: {
+  let { dataset, gcId, payload, busy = false, areaStale = false,
+        onback, onpick, onrunstart, onresults, onrunend }: {
     dataset: string
     gcId: string
     /** the bulk results payload — used only as a re-fetch trigger (its identity changes per recompute) */
     payload: unknown
     busy?: boolean
+    /** A-47: the AREA block this screen borrows from that payload is from the previous run — something is
+        queued in the left rail and has not been computed. This screen's OWN per-company queue is a separate
+        story and is not touched by it; only the area figures below carry the mark and the grey. */
+    areaStale?: boolean
     onback: () => void
     /** switch to another connection of the same owner (cb_selectGC) */
     onpick?: (id: string) => void
+    // ── A-47 defect 3: THIS SCREEN'S RUN UNDER THE APP'S RUN TOKEN ─────────────────────────────────────
+    // Taken before the POST, handed back with the answer. If the number has moved on in the meantime — a
+    // newer run, or a dataset switch that unmounted this panel — App drops the payload instead of landing
+    // the old project's numbers on the new project's screen.
+    /** take the app's run token; the app also goes busy for the duration */
+    onrunstart?: () => number
     /** hand a fresh whole-model payload back up after a company edit recomputed the year */
-    onresults?: (results: unknown) => void
+    onresults?: (results: unknown, token?: number) => void
+    /** release the app's busy flag, if this run still owns the screen */
+    onrunend?: (token: number) => void
   } = $props()
 
   interface GcKpis {
@@ -259,7 +273,32 @@
   // settings, and settings do not get to start an 11-second run behind your back.
   let pending = $state<Record<string, number>>({})
   let pendingTrip = $state<Record<string, unknown> | null>(null)
-  const pendingIds = $derived(Object.keys(pending))
+
+  // ── A-47 defect 4: A QUEUE IS A DIFFERENCE, NOT A HISTORY ──────────────────────────────────────────────
+  // This used to be `Object.keys(pending)` — key PRESENCE, never a comparison. So a control moved and moved
+  // back still carried its `gewijzigd` tag, still held the band up, still greyed the outputs, and still
+  // offered an ~11 s recompute of numbers already on the screen. The area queue in App.svelte was fixed for
+  // exactly this; the same shape now stands here, off the same `sameValue`.
+  //
+  // The tolerance matters: the baseline is the SERVER's number, and the engine's numbers carry float drift
+  // — `sl_rooftopPVCompany` comes back as 76.99999999999999 for a slider whose notch is 1, so `===` would
+  // never match and the tag would never clear. Half a notch: anything the reader can set is a whole notch.
+  /** Where the controls stood at the last run — `doc` is re-read from the engine after every one. */
+  const docValues = $derived.by(() => {
+    const v: Record<string, number> = {}
+    for (const c of allControls(doc)) if (c.served && typeof c.value === 'number') v[c.id] = c.value
+    return v
+  })
+  /** One notch of each control, out of the same document. */
+  const controlSteps = $derived.by(() => {
+    const m: Record<string, number> = {}
+    for (const c of allControls(doc)) m[c.id] = Number(c.step) || 0
+    return m
+  })
+  const pendingIds = $derived(Object.keys(pending)
+    .filter((id) => !sameValue(pending[id], docValues[id], controlSteps[id])))
+  /** The same answer for one control — what puts the `gewijzigd` tag beside it, and what the run sends. */
+  const pendingSet = $derived(new Set(pendingIds))
   /** the numbers on screen belong to the previous run, and the controls no longer agree with them */
   const stale = $derived(pendingIds.length > 0 || pendingTrip != null)
   const pendingCount = $derived(pendingIds.length + (pendingTrip ? 1 : 0))
@@ -286,12 +325,24 @@
    * dims it and says so, because a blank screen tells you less than an out-of-date one that admits it.
    */
   async function simulateYear() {
-    const batch = pending
+    // Exactly what carries a `gewijzigd` tag is exactly what is sent: a control moved and moved back is not
+    // in `pendingIds` and has nothing to apply.
+    const batch: Record<string, number> = {}
+    for (const id of pendingIds) batch[id] = pending[id]
     const trip = pendingTrip
+    // A-47 defect 3: the app's run token, taken before the request and handed back with the answer.
+    const token = onrunstart?.()
+    // …and this panel's OWN screen, which the token does not cover: picking another connection of the same
+    // owner keeps the panel mounted, so an answer for the previous connection could still land on it.
+    const ranFor = JSON.stringify([dataset, gcId])
+    const stillMine = () => JSON.stringify([dataset, gcId]) === ranFor
     posting = true
     rejected = null
     try {
       const res = await postCompany(dataset, gcId, batch, trip)
+      // The token travels with the payload: App drops it if a newer run or a dataset switch owns the screen.
+      onresults?.(res, token)
+      if (!stillMine()) return
       // The response IS the fresh whole-model payload plus the re-read company block, so one round trip
       // updates this panel and the area panels together. Remembering it stops the effect above from
       // re-fetching what we are holding right here.
@@ -304,16 +355,18 @@
           ? tf('company.trip.reset', { n: applied.vehiclesChanged ?? 0 })
           : tf('company.trip.applied', { n: applied.vehiclesChanged ?? 0 })
       }
-      onresults?.(res)
       ownPayload = payload
-      detail = await getScope(dataset, 'gc', gcId)
+      const s = await getScope(dataset, 'gc', gcId)
+      if (stillMine()) detail = s
     } catch (e: unknown) {
+      if (!stillMine()) return
       // A 400 here is the server refusing an impossible value (all-or-nothing, nothing was applied), so the
       // queue is KEPT — the values are still yours to correct, not silently dropped.
       rejected = e instanceof Error ? e.message : String(e)
       try { const c = await getCompany(dataset, gcId); doc = c } catch { /* keep what we have */ }
     } finally {
       posting = false
+      if (token !== undefined) onrunend?.(token)
     }
   }
 
@@ -386,6 +439,10 @@
   const hasFlows = $derived<boolean>(
     !!detail?.sankey && Object.values(detail.sankey).some((v) => typeof v === 'number' && v > 0.001))
   const working = $derived(busy || posting)
+  /** A-47 — the AREA figures this screen borrows (the CO2 block of the whole-model payload) may be out of
+      date for a reason that has nothing to do with this screen: a queue standing in the left rail. They get
+      the same word and the same grey as every other output. */
+  const areaWorking = $derived(working || areaStale)
 
   // ── The result panels' tab set — the original's Energie / Financieel / Duurzaamheid with its sub-pills ────
   // The three MODES come from the shared registry (lib/results.ts) via CompanyResultTabs; the sub-pill lists
@@ -549,14 +606,14 @@
 
 {#snippet changedTag(id: string)}
   <!-- Which controls are waiting for the next run — the word, not a colour, so it reads in greyscale too. -->
-  {#if id in pending}
+  {#if pendingSet.has(id)}
     <span class="chg" data-testid="company-changed-tag" data-control={id}>{t('company.stale.changed')}</span>
   {/if}
 {/snippet}
 
 {#snippet controlRow(c: CompanyControl, label: string)}
   {#if c.kind === 'slider'}
-    <div class:is-changed={c.id in pending}>
+    <div class:is-changed={pendingSet.has(c.id)}>
       <Slider def={{ id: c.id, label, unit: c.unit ?? '', min: c.min ?? 0, max: c.max ?? 1, step: c.step ?? 1 }}
               value={values[c.id] ?? c.value ?? 0}
               oninput={onControlInput} />
@@ -1207,18 +1264,25 @@
               <!-- Per-connection CO2 is not built (the engine emits the block at model scope only), so the
                    label stands here and the AREA figures follow underneath, named as area figures. -->
               <NotBuiltYet name={t('company.co2Name')} note={tf('company.co2Note', { field: '/scope' })} block />
-              <h3 class="res__title mt-3" data-testid="company-co2-heading">{tl('company.co2.areaHeading')}</h3>
+              <!-- A-47: the AREA figures wear the same "verouderd" badge as the area screen itself when a
+                   queue is standing in the left rail — they come out of the same run, so they say the same
+                   thing about themselves. -->
+              <h3 class="res__title mt-3" data-testid="company-co2-heading">{tl('company.co2.areaHeading')}
+                {#if areaStale}<span class="stale-tag" data-testid="company-area-stale-tag">{t('company.stale.tag')}</span>{/if}
+              </h3>
               {#if areaCo2Carriers.length > 0}
-                <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={working}>
-                  <KpiCard label={t('results.co2.kpiLabel')} value={fmt2f(areaCo2Ton)} unit="ton"
-                           context={t('results.co2.contextAll')} />
+                <div class="area-out" class:is-stale={areaWorking}>
+                  <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={areaWorking}>
+                    <KpiCard label={t('results.co2.kpiLabel')} value={fmt2f(areaCo2Ton)} unit="ton"
+                             context={t('results.co2.contextAll')} />
+                  </div>
+                  <p class="mb-1 text-xs text-faint">{tl('company.co2.monthlyCaption')}</p>
+                  <ChartPanel build={() => co2MonthlyOption(areaCo2, 'Totaal')} height={180}
+                              label={`${t('results.chartTitle.co2')} ${t('results.net.wholeArea')}`} />
+                  <p class="mb-1 mt-3 text-xs text-faint">{tl('company.co2.pieCaption')}</p>
+                  <ChartPanel build={() => co2PieOption(areaCo2)} height={180}
+                              label={`${t('results.chartTitle.co2')} ${t('common.allCarriers')}`} />
                 </div>
-                <p class="mb-1 text-xs text-faint">{tl('company.co2.monthlyCaption')}</p>
-                <ChartPanel build={() => co2MonthlyOption(areaCo2, 'Totaal')} height={180}
-                            label={`${t('results.chartTitle.co2')} ${t('results.net.wholeArea')}`} />
-                <p class="mb-1 mt-3 text-xs text-faint">{tl('company.co2.pieCaption')}</p>
-                <ChartPanel build={() => co2PieOption(areaCo2)} height={180}
-                            label={`${t('results.chartTitle.co2')} ${t('common.allCarriers')}`} />
                 <p class="mt-2 text-xs leading-snug text-faint" data-testid="company-co2-note">
                   {tl('company.co2.areaNote', { field: '/scope' })}
                 </p>
@@ -1442,6 +1506,12 @@
     color: var(--lux-text-muted);
   }
   .portal__results.is-stale .portal__body-card { opacity: 0.5; }
+
+  /* A-47 defect 8 — the AREA charts grey with the area tile beside them. `.lux-chart-host` is the class
+     ChartPanel puts on its own outer box; the second rule stops a chart that already sits inside an
+     `opacity-60` wrapper from being dimmed twice. */
+  .area-out.is-stale :global(.lux-chart-host) { opacity: 0.6; }
+  .area-out.is-stale :global(.opacity-60 .lux-chart-host) { opacity: 1; }
 
   .chg {
     display: inline-block;

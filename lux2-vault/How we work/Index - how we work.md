@@ -13,6 +13,8 @@ Two notes come before all of these and live in the vault root: [[Workflow]] — 
 | [[What must never be claimed about this port]] | The six claims no note, message or PR body may make. Check a draft against it before it reaches the team. |
 | [[What the tooling taught us - lessons from the build]] | The measurement and git traps that already cost a session once, each with the commit that proved it. |
 | [[Decision archive]] | What has been decided and why, and which questions are still open. Read at the start of every session. |
+| [[Zenmo development conventions]] | The team's own written rules — four eyes, pull requests, commit format, code style, and the frontend cap. The six pages verbatim sit in `How we work\Zenmo conventions\`. Says what each one changes for LUX2. |
+| [[A separate name for the agent — the options measured]] | How to make it visible when a change or a comment came from the machine and not from Auke. Five options with their costs. Card **A-59**. |
 | [[How to Git]] | The shape of a commit message here. |
 | [[Proposal — gate the commit, not the desk]] | Why we check the committed code and not the open files, and which check to run when. Implemented; this note is the reasoning. |
 | [[The rebase trap - how a pull request grew behind our back]] | How a pull request quietly picked up another lane's work, and the rule that prevents it. |

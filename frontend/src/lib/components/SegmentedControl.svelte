@@ -66,6 +66,7 @@
    *   onselect?: (value: any) => void,
    *   disabled?: boolean,
    *   testid?: string,
+   *   describedby?: string,
    *   after?: import('svelte').Snippet<[SegOption]>,
    * }}
    */
@@ -96,6 +97,9 @@
     disabled = false,
     /** data-testid on the container */
     testid = undefined,
+    /** id of an element that describes the whole group — e.g. the `gewijzigd` mark on the Scenario heading,
+        so entering the choice list reads the state of the group and not only its name (A-47). */
+    describedby = undefined,
     /** snippet(option) rendered beside each segment, inside the box (e.g. an ⓘ button) */
     after = undefined,
   } = $props()
@@ -175,6 +179,7 @@
   class:seg--off={disabled}
   role={multi ? 'group' : tabs ? 'tablist' : 'radiogroup'}
   aria-label={ariaLabel}
+  aria-describedby={describedby}
   data-testid={testid}
   data-multi={multi ? 'true' : undefined}
   use:roving>

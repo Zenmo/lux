@@ -7,6 +7,7 @@ Start at [[Repo map]], then pick what you need.
 | Note | What it answers, and when to open it |
 |---|---|
 | [[Repo map]] | What lives where in `C:\dev\lux2`, and what talks to what. Open it first. |
+| [[The branch and main — why the 208 conflicts are false]] | Why our line of work looks 208 conflicts away from the team's shared line when it is really 6, what `main` has that we do not, and the two commands that repair it. Every git term explained. |
 | [[Port completeness register]] | Per subsystem: done, partly done, missing, or deliberately never ported — each line with the place in the code that proves it. |
 | [[Contract inventory — the 9 API endpoints]] | What the nine calls between the engine and the web interface actually send today, key by key. |
 | [[What the API inventory revealed]] | The eleven measured findings from that inventory — the part a person reads and argues about. |

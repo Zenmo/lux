@@ -32,7 +32,7 @@ Ours works the same way: one list decides the row. **So the difference between f
 | **GTO**              | how much grid capacity the area needs contracted as one group, next to the sum of the separate peaks | the app could draw it; the demo file had it switched off |
 | **Gelijktijdigheid** | generation, import and export side by side — how much of what is generated stays in the area         | **no** — see below                                       |
 
-The first six sit in the main row; the last three sit in a smaller, indented row under it. That second row is ours: the AnyLogic app would simply have discarded those three (see *The six-button limit* below).
+All nine are equal buttons in one strip, which wraps onto a second line when the words need it — seven, then two, at the current column width. The AnyLogic app would have discarded the last three (see *The six-button limit* below).
 
 ## Balans — a chart that lost its button
 
@@ -73,9 +73,9 @@ The three rows of choices themselves are word-for-word the AnyLogic ones: *Live 
 
 The AnyLogic menu held exactly six buttons because they were six shapes drawn on its canvas. It could not make a seventh while running, so it relabelled the six it had and threw the rest of the list away.
 
-Our row is built from a list; a seventh button is a seventh line in that list. Nothing stops it. We copied the limit anyway, and then added the smaller second row to reach the buttons the limit had pushed out.
+**We do not have that limit and no longer pretend to.** Our row is built from a list; a seventh button is a seventh line in that list. The cap was copied at first, together with a smaller indented second row to reach the buttons the cap had pushed out; both are gone. Every chart of a mode is now an equal button in one strip.
 
-The real question underneath is how many buttons fit on one line. The right-hand column is about 440 pixels wide (a little more on a wide screen), which is why four of the six words were shortened. Nine will not fit on one line at that width — but that is a layout question with a layout answer, not a reason to keep six.
+What is left is the layout question underneath: how many buttons fit on one line. The right-hand column is about 440 pixels wide, which is why four of the words were shortened. Nine do not fit on one line at that width, so the strip wraps — measured in the running app, **seven on the first line and two on the second, with no label cut off and no sideways scrolling**. Financieel (4) and Duurzaamheid (1) each fit on one line.
 
 ## Where the AnyLogic app still does more than we do
 
@@ -93,14 +93,15 @@ And one place where we do more inside an otherwise faithful row: **Net** offers 
 | Balans as its own button | one line, plus deleting its entry | the month view and the two exports; the year chart stays reachable through Profielen |
 | Apparaten as its own button | the same | the device breakdown becomes unreachable — it cannot go back inside Profielen without an engine change |
 | Gelijktijdigheid as its own button | the same | the year electricity balance becomes unreachable |
-| The six-button limit and the second row | delete two small blocks | the button row wraps onto a second line instead of splitting into two rows that mean different things |
-| The shortened button words | six lines in the word list | the row no longer fits on one line at the current width |
+| The shortened button words | six lines in the word list | the row would wrap sooner than it does now |
 
 **None of this is expensive.** The menu is a list; changing it is editing a list, not rebuilding screens.
 
-## Two open choices
+## Both choices are made
 
-On [[Auke's board]]: **A-41 · The Energie menu has 9 buttons where the original has 4** and **A-42 · The chart menu is split over two rows because AnyLogic could only draw six buttons**.
+**Every chart keeps its button, and there is one menu.** Nine buttons under Energie, four under Financieel, one under Duurzaamheid — all equal, all in one wrapping strip. The menu no longer matches the AnyLogic original's four, and that is the decision, not an oversight: everything the engine can draw stays reachable.
+
+The three rows of the table above that were open questions — Opslag and GTO switched on, Balans, Apparaten and Gelijktijdigheid given buttons — stay as they are. Their undo cost is written down in case that ever changes.
 
 ## Where this was checked
 

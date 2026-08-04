@@ -1,11 +1,12 @@
 <script>
-  import { untrack } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import ThemeToggle from './lib/components/ThemeToggle.svelte'
   import LanguageSwitch from './lib/components/LanguageSwitch.svelte'
   import SegmentedControl from './lib/components/SegmentedControl.svelte'
   import Panel from './lib/components/Panel.svelte'
   import ControlPanel from './lib/components/ControlPanel.svelte'
   import ResultsPanel from './lib/components/ResultsPanel.svelte'
+  import RunQueueBar from './lib/components/RunQueueBar.svelte'
   import ScopePanel from './lib/components/ScopePanel.svelte'
   import CompanyPanel from './lib/components/CompanyPanel.svelte'
   import MapView from './lib/components/MapView.svelte'
@@ -29,6 +30,7 @@
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './lib/uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './lib/filters'
   import { isCompanyGc } from './lib/company'
+  import { sameValue, unhonouredValues } from './lib/queue'
   import { applyControls, contractRequest, ehubState, pickCapacitySharingGc, resetCapacitySharingSettings, validateContract } from './lib/ehub.svelte'
 
   // THE AREA CHOICE AS TWO ICONS (Auke, 27 Jul): "replace bedrijventerrein and woonwijk with a logo
@@ -213,6 +215,9 @@
   let congestionDirection = $state('afname')   // rb_mapOverlayLegend_congestion: Afname/Teruglevering/Beide
   let overlayBlocked = $state(null)            // de verbatim jaarsimulatie-melding, na een geweigerde keuze
   const resultsReady = $derived(!!data && (data.gridConnections?.length ?? 0) > 0)
+  /** Is the map currently painting RUN OUTPUT? A data overlay does, and so does the trafo-load colouring;
+      the default map (footprints, cables, stations by type) does not and needs no staleness mark. */
+  const mapPaintsResults = $derived(!!geo && resultsReady && (mapOverlay !== 'DEFAULT' || knelpunt))
 
   // f_selectMapOverlayButton: radio-semantiek (geen deselect-bij-herklik) + weigeren wat niet geserveerd is.
   function selectOverlay(id) {
@@ -678,55 +683,60 @@
 
   // button_confirmCapacitySharingContract: eerst de drie guards (zie validateContract — de bron laat er twee
   // stilletjes falen), dan één POST die het hele wizard-drieluik draait en één keer herrekent.
+  //
+  // A-47 EXCEPTION, ON PURPOSE: this one and `removeAllCapacitySharing` below keep recomputing the moment
+  // they are pressed. They are not controls being dragged — they are the deliberate one-off click on the
+  // Confirm (resp. Remove) button at the END of the e-hub wizard, where pressing the button IS the asking.
+  // Queueing them would mean asking twice for the same decision.
   async function confirmCapacitySharing() {
     const bad = validateContract()
     if (bad) { ehubState.error = bad; return }
     if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
     const pair = { receiving: ehubState.recievingGC, sending: ehubState.sendingGC }
+    const token = newRunToken()
     ehubState.busy = true
     busy = true
     try {
       const res = await postCapacitySharing(dataset, contractRequest())
+      if (token !== runToken) return                       // a newer run (or a dataset switch) owns the screen
       if (!res.ok) { ehubState.error = ehubErrorFor(res); return }
       ehubState.contracts = res.contracts ?? []
       ehubState.flows = res.flows ?? []
       ehubState.hasContracts = !!res.hasContracts
-      if (res.results) {
-        data = res.results
-        if (catalog) catalog.scenario = res.results.scenario
-      }
+      adoptRunResult(res.results)                          // never overwrites a QUEUED scenario
       resetCapacitySharingSettings()                       // f_resetCapacitySharingSettings na Voltooi
       setUiMode(ehubState.phase === 'ACTIVE' ? 'EHUB' : 'DEFAULT')
       viewContractPair(pair.receiving, pair.sending)       // de stromen meteen zichtbaar maken
     } catch (e) {
+      if (token !== runToken) return
       ehubState.error = { key: 'ehub.error.request', detail: e.message }
     } finally {
       ehubState.busy = false
-      busy = false
+      if (token === runToken) busy = false
     }
   }
 
   // gr_removeCapacitySharingContracts: clearSharedCapacityManagers() over alle actieve aansluitingen.
   async function removeAllCapacitySharing() {
     if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
+    const token = newRunToken()
     ehubState.busy = true
     busy = true
     try {
       const res = await postCapacitySharing(dataset, { action: 'clear' })
+      if (token !== runToken) return                       // a newer run (or a dataset switch) owns the screen
       if (!res.ok) { ehubState.error = ehubErrorFor(res); return }
       ehubState.contracts = res.contracts ?? []
       ehubState.flows = res.flows ?? []
       ehubState.hasContracts = !!res.hasContracts
-      if (res.results) {
-        data = res.results
-        if (catalog) catalog.scenario = res.results.scenario
-      }
+      adoptRunResult(res.results)                          // never overwrites a QUEUED scenario
       if (scopeSel?.kind === 'contract') { scopeSel = null; selectedGcId = null }
     } catch (e) {
+      if (token !== runToken) return
       ehubState.error = { key: 'ehub.error.request', detail: e.message }
     } finally {
       ehubState.busy = false
-      busy = false
+      if (token === runToken) busy = false
     }
   }
 
@@ -830,22 +840,6 @@
     return v
   }
 
-  /**
-   * A-47 — the slider values the engine last actually computed with. `sliderValues` is what the CONTROLS
-   * show, which since A-47 can run ahead of the engine; this is what "Zet alles terug" goes back to.
-   *
-   * Why it is not derived from the queue: `bind:value` writes `sliderValues` BEFORE `oninput` fires, so by
-   * the time the queue hears about a move the old value is already gone. Measured live on 4 Aug — an undo
-   * built that way left the slider exactly where the user had dragged it.
-   */
-  let applied = {}
-
-  /** Take the catalog's values as the truth for both the controls and the undo baseline. */
-  function adoptSliderValues(cat) {
-    sliderValues = initSliderValues(cat)
-    applied = { ...sliderValues }
-  }
-
   // Load a dataset: try the live engine first (catalog + results); fall back to the static snapshot.
   async function loadDataset(set, cancelled) {
     loading = true
@@ -855,6 +849,37 @@
     // A dataset switch is a MODEL RELOAD in the original, so every filter collection resets with it. Without
     // this, loop ids and manual picks from the previous project survive, match nothing, and the next filter is
     // rejected by f_applyFilter's zero rule — measured on 25 July switching bedrijventerrein → woonwijk.
+    //
+    // A-47: a queue belongs to the project it was typed in, and is HELD PER PROJECT. Switching to the other
+    // dataset parks the queue under its own name and switching back finds it exactly as it was left — it is
+    // never fired at a model that never saw those controls, and never silently thrown away either.
+    newRunToken()   // any run still in flight no longer owns this screen
+    busy = false
+    runError = null
+    runAnnounce = ''
+    clearRunNotices()   // they described the run of the project being left behind
+    // `untrack` is REQUIRED, not tidiness. This function is called straight out of an $effect, so every
+    // piece of state it READS synchronously becomes a dependency of that effect — and it also WRITES
+    // `pending`, so reading it here would make the effect re-run itself. It did: the re-run found
+    // `queueOwner === set`, took the restore path with an empty hand, and the queue parked one line above
+    // was never handed back. Reading the queue to park it must not be a subscription.
+    const restoreQueue = untrack(() => {
+      if (queueOwner && queueOwner !== set) {
+        queuedByDataset[queueOwner] = { values: { ...pending }, scenario: pendingScenario }
+      }
+      const held = queueOwner === set ? null : (queuedByDataset[set] ?? null)
+      queueOwner = set
+      return held
+    })
+    pending = {}
+    pendingScenario = null
+    // The knobs, the marks and the band are ONE story. Clearing the queue while `sliderValues` still holds
+    // the positions that queue moved would leave queued values on screen with no mark and no band for the
+    // length of the load; they go together, and the catalog that lands below puts the new project's own
+    // values back.
+    sliderValues = {}
+    runValues = {}
+    runScenario = null
     activeFilters = []
     filterLoops = []
     filterRegions = []
@@ -915,7 +940,8 @@
       const [cat, res] = await Promise.all([getCatalog(set), getResults(set)])
       if (cancelled()) return
       catalog = cat
-      adoptSliderValues(cat)
+      sliderValues = initSliderValues(cat)
+      markRunBaseline()
       data = res
       captureBaseline(set, res)
       live = true
@@ -929,20 +955,22 @@
         ehubState.flows = cs.flows ?? []
         ehubState.hasContracts = !!cs.hasContracts
       }).catch(() => {})
-      // Gedeelde staat uit de URL eenmalig toepassen (na het vastleggen van de Huidige-baseline hierboven).
-      if (pendingHashApply && (pendingHashApply.s || pendingHashApply.sc)) {
-        const body = {}
-        if (pendingHashApply.sc) body.scenario = pendingHashApply.sc
-        if (pendingHashApply.s) body.values = pendingHashApply.s
-        pendingHashApply = null
-        postValues(set, body).then(async (r2) => {
-          if (cancelled()) return
-          data = r2
-          try { const cat2 = await getCatalog(set); if (!cancelled()) { catalog = cat2; adoptSliderValues(cat2) } } catch { /* ignore */ }
-        }).catch(() => {})
-      } else {
-        pendingHashApply = null
-      }
+      // A HASH RESTORES SETTINGS, IT NEVER STARTS A RUN (A-47, and the one place this screen still broke
+      // its own rule). The effect further up writes `#ds=…&sc=…&s=<every slider value>` on every state
+      // change, so EVERY ordinary session carries a hash and every F5 used to fire a POST down this path —
+      // a full-year run with no spinner, no dimming and live controls, because it never set `busy`.
+      // Now the shared state lands in the QUEUE: the controls show the sender's settings, every one of them
+      // marked `gewijzigd`, the band says how many are waiting, and the reader presses the one obvious
+      // button. The `getResults` above is untouched and still fetches this dataset's baseline payload —
+      // that is a FIRST LOAD of a project, not a recompute started by a settings change.
+      //
+      // Same door, second key: a queue parked when the reader switched away from this dataset comes back
+      // here. The hash wins when both exist, because following a link is the more explicit ask of the two.
+      const fromHash = pendingHashApply && (pendingHashApply.s || pendingHashApply.sc)
+        ? { values: pendingHashApply.s ?? null, scenario: pendingHashApply.sc ?? null }
+        : null
+      pendingHashApply = null
+      applyQueue(fromHash ?? restoreQueue)
     } catch {
       // Engine server not running -> static snapshot, read-only.
       try {
@@ -1028,59 +1056,305 @@
     return () => cancelAnimationFrame(id)
   })
 
-  // ── MOVING A SLIDER NEVER RUNS THE YEAR (A-47, option A, Auke, 3 Aug 2026) ────────────────────────────
-  // What this screen used to do: 220 ms after you let go of a slider it sent the change and the engine
-  // recomputed the whole year — MEASURED AT 11 TO 16 SECONDS a time. Setting three sliders in a row was
-  // three runs, two of them thrown away before anyone could read them.
+  // ── NOTHING RECOMPUTES BY ITSELF (Auke, card A-47) ─────────────────────────────────────────────────
+  // Auke, verbatim: "recalculation is ALWAYS achieved by clicking explicitly and NEVER started without
+  // asking. What happens however is that the output of the yearly calculations is greyed out because
+  // that is now invalid."
   //
-  // The company portal stopped doing that on 27 July; this is the same change on the main screen, and the
-  // two now behave alike on purpose. A slider move is COLLECTED, not sent. `queued` is that queue, and it
-  // is the one thing that decides whether the numbers on screen still belong to what the controls say.
+  // What this screen did until now: 220 ms after you let go of ANY control it POSTed the change and the
+  // engine recomputed the whole year — measured at 11-16 s a time, so setting three things in a row was
+  // three runs, two of them thrown away. Picking a SCENARIO was worse still: no debounce at all, and a
+  // second request (GET /catalog) behind it that reset every slider position.
   //
-  // WHAT STILL RUNS ON THE SPOT: the scenario buttons (Toekomstplannen, Buurtbatterij, …). Auke's reason,
-  // verbatim from the card: that is "één bewuste klik en geen gesleep". A preset also re-reads the catalog
-  // and resets every slider, so anything queued is superseded by it — see `onScenarioPick`, which empties
-  // the queue for exactly that reason. Nothing is lost in silence there: the sliders visibly snap to the
-  // preset's own values.
+  // So a change is now COLLECTED, not sent. `pending` is the queue of moved sliders/checkboxes/dropdowns
+  // and `pendingScenario` the queued scenario; together they are the one thing that decides whether the
+  // numbers on screen still belong to what the controls say. The run button (the banner in ResultsPanel)
+  // empties both in ONE batch, which is the shape POST /values already expects: CatalogServer.handleValues
+  // applies the scenario preset first (step 1), the explicit values after it (step 2), then does exactly
+  // ONE recompute (step 3). One press = one run, however many things you moved.
   //
-  // ONE DELIBERATE DIFFERENCE from the old code: the queue is cleared AFTER a successful run, not before
-  // it. The old `flushPending` emptied `pending` first, so a failed POST threw your changes away and left
-  // the sliders claiming a value the engine had never seen.
-  let queued = $state({})
-  const queuedIds = $derived(Object.keys(queued))
-  /** The numbers on screen belong to the previous run, and the sliders no longer agree with them. */
-  const stale = $derived(queuedIds.length > 0)
+  // This is the port of AnyLogic's `b_resultsUpToDate` — the half of the pair that lib/overlays.ts:80
+  // documents and that was never built (only `v_rapidRunData != null`, here `resultsReady`, existed).
+  //
+  // THE ONE EXCEPTION is the e-hub: `confirmCapacitySharing` and `removeAllCapacitySharing` are deliberate
+  // one-off clicks on a Confirm/Remove button at the end of a wizard, not drags on a control. Pressing
+  // Confirm IS the asking, so they keep running immediately — see their own functions above.
+  let pending = $state({})            // control id -> queued value
+  let pendingScenario = $state(null)  // queued scenario name, or null
+  // The queue is HELD PER PROJECT: switching dataset parks it here under the name of the project it was
+  // typed in, and switching back hands it straight back. Plain objects, not $state — nothing reads them
+  // except `loadDataset`, which copies out of them into `pending`.
+  let queuedByDataset = {}
+  let queueOwner = null               // which dataset `pending` / `pendingScenario` belong to right now
 
-  function onSliderInput(id, value) {
-    queued = { ...queued, [id]: value }
+  // Where the controls stood when the last run finished — what "put everything back" restores, and what
+  // "is this queued value actually different?" is measured against. Kept as a plain copy rather than
+  // re-read from the server, so undoing a queue costs no request at all. $state, because the derivations
+  // below have to re-run when a run moves the baseline.
+  let runValues = $state({})
+  let runScenario = $state(null)
+  function markRunBaseline() {
+    runValues = { ...sliderValues }
+    runScenario = catalog?.scenario ?? null
   }
 
-  /** Undo the queue: put every queued slider back to the value the engine last computed with. */
-  function discardQueued() {
-    const restored = { ...sliderValues }
-    for (const id of Object.keys(queued)) {
-      if (id in applied) restored[id] = applied[id]
+  /** Step per control, out of the catalog — the size of one notch of the thing the reader is dragging. */
+  const controlSteps = $derived.by(() => {
+    const m = {}
+    for (const tab of catalog?.tabs ?? []) for (const g of tab.groups ?? []) for (const s of g.sliders ?? []) {
+      m[s.id] = Number(s.step) || 0
     }
-    sliderValues = restored
-    queued = {}
+    return m
+  })
+
+  // `sameValue` — same value measured at the precision of the control — now lives in `lib/queue.ts`, so this
+  // queue and the company screen's queue answer the question the same way. See the import at the top.
+
+  // A QUEUE IS A DIFFERENCE, NOT A HISTORY. `pending` holds every control that was touched; what counts as
+  // queued is only what still differs from where the last run left it. Move a slider from 1 to 50 and back
+  // to 1 and there is nothing to run: the mark goes, the band goes, and the button does not offer an ~11 s
+  // recompute of numbers that are already on screen.
+  const pendingIds = $derived(Object.keys(pending).filter((id) => !sameValue(pending[id], runValues[id], controlSteps[id])))
+  const scenarioChanged = $derived(pendingScenario !== null && pendingScenario !== runScenario)
+  /** The numbers on screen belong to the previous run and the controls no longer agree with them. */
+  const stale = $derived(pendingIds.length > 0 || scenarioChanged)
+  const pendingCount = $derived(pendingIds.length + (scenarioChanged ? 1 : 0))
+  /** Exactly what a run would send, and exactly what carries a `gewijzigd` mark in the left rail. */
+  const queuedValues = $derived(Object.fromEntries(pendingIds.map((id) => [id, pending[id]])))
+  const queuedScenario = $derived(scenarioChanged ? pendingScenario : null)
+  /** Is the banner (which IS the run button) on screen? A map click swaps the results panel for a detail
+      screen and takes the banner with it — then the left rail carries a compact run bar instead. */
+  const resultsPanelOnScreen = $derived(!(live && scopeSel))
+  /** Has a whole year been computed at all? Same test the results panel makes, and the second reason the
+      run affordance stands up: with no year yet there is nothing queued but everything still to compute. */
+  const isFullYear = $derived(((data?.timeParameters?.steps ?? 0) * (data?.timeParameters?.timeStep_h ?? 0)) >= 8760)
+
+  /** ONE polite live region for the whole screen, so a queue, a run and its end are announced exactly once
+      however many panels are open. The visible bands carry no `aria-live` of their own for that reason —
+      and a FAILED run is deliberately absent here: its own line is a `role="alert"`, which announces it
+      once already, and saying it twice is worse than not saying it. */
+  const queueAnnounce = $derived(
+    busy ? t('results.stale.announceRunning')
+      : runAnnounce ? runAnnounce
+        : stale ? tf('results.stale.body', { n: pendingCount })
+          : '')
+
+  // ── ONE RUN OWNS THE SCREEN: THE RUN TOKEN ────────────────────────────────────────────────────────────
+  // Every path that recomputes takes a number here first. When its answer comes back it compares: if the
+  // number has moved on — a newer run was started, or the dataset was switched — the answer is DROPPED
+  // whole. No `data`, no `catalog`, no `sliderValues`, no baseline. Without it a slow answer can land on
+  // top of a fast one and leave the screen claiming to be up to date while showing another run's numbers.
+  let runToken = 0
+  function newRunToken() { return ++runToken }
+
+  /** The engine's own sentence after a FAILED run. Its own line beside the run button — never `error`,
+      which is the app-level fatal for "this dataset could not be loaded at all". */
+  let runError = $state(null)
+  /** What the screen-reader region says when a run ENDS; cleared as soon as anything is queued again. */
+  let runAnnounce = $state('')
+
+  // ── A-47: THE ENGINE DOES NOT ALWAYS TAKE WHAT IT IS SENT ─────────────────────────────────────────────
+  // Measured 2 Aug against the live engine: queue `grid_batteries_mwh = 7,7` together with the scenario
+  // "Buurtbatterij" and the slider comes back at 10 — that scenario raises the control's OWN minimum from 0
+  // to 10 (`min: 10, max: 30`), and the engine clamps. That clamp is the engine's, is correct, and is
+  // reproducible with `curl` and no frontend at all. What was wrong was here: this screen held BOTH halves
+  // — the values it sent and the catalog it read back — and never compared them, so `markRunBaseline()`
+  // absorbed the difference and the screen declared the results now matched the settings.
+  //
+  // So it is compared, and said out loud. Not fought, not re-sent, and no range rule of our own: the
+  // engine decides, this list only reports what it decided. It stands until the reader's next action.
+  let notHonoured = $state([])
+  /** The POST went through and the catalog re-read did not — see `runYear`. The values ARE live; the
+      controls on screen are the ones the reader typed and may no longer be what the engine holds. */
+  let refreshFailed = $state(false)
+  /** The one action that helps after that: read the whole screen again from the engine. */
+  function reloadScreen() { location.reload() }
+
+  /** Anything the reader does next clears the two after-a-run notices — they described the run before it. */
+  function clearRunNotices() {
+    notHonoured = []
+    refreshFailed = false
   }
 
-  /** The ONE thing on this screen that recomputes the year from a slider change: it sends everything
-      queued as one batch. One press = one run, however many sliders you moved. */
-  async function runQueuedYear() {
-    if (busy || !queuedIds.length) return
-    const values = queued
+  /** A control moved: remember it, and do NOT run. The control itself has already moved through `bind:`. */
+  function onSliderInput(id, value) {
+    pending = { ...pending, [id]: value }
+    runAnnounce = ''
+    clearRunNotices()
+  }
+
+  /** Undo the queue: every control back to where the last run left it. No request. */
+  function discardPending() {
+    const hadScenario = pendingScenario !== null
+    pending = {}
+    pendingScenario = null
+    runError = null
+    runAnnounce = ''
+    clearRunNotices()
+    sliderValues = { ...runValues }
+    // Restore whatever the radio stood on at the last run — INCLUDING null. The old `if (catalog &&
+    // runScenario)` left the radio parked on the abandoned queued scenario whenever the baseline was falsy.
+    if (catalog && hadScenario) catalog.scenario = runScenario
+  }
+
+  /**
+   * Settings INTO THE QUEUE, never into a request. Used by the shared link (`#s=…&sc=…`) and by the
+   * per-dataset hold below: the controls move, the `gewijzigd` marks come up, the band says how many are
+   * waiting, and the reader presses the run button. A hash may restore SETTINGS; it may not start a RUN.
+   */
+  function applyQueue(restore) {
+    if (!restore) return
+    if (restore.values) {
+      const q = {}
+      for (const [id, v] of Object.entries(restore.values)) {
+        if (!(id in sliderValues)) continue                            // a control this project does not serve
+        if (sameValue(v, sliderValues[id], controlSteps[id])) continue // already there: nothing to queue
+        q[id] = v
+      }
+      if (Object.keys(q).length) {
+        pending = q
+        sliderValues = { ...sliderValues, ...q }
+      }
+    }
+    const sc = restore.scenario
+    if (sc && catalog && (catalog.scenarios ?? []).includes(sc) && sc !== catalog.scenario) {
+      pendingScenario = sc
+      catalog.scenario = sc
+    }
+  }
+
+  /**
+   * A run that was NOT started by the run button (the e-hub's Confirm/Remove, the company screen's own
+   * simulate) still lands a fresh whole-model payload. Adopt it — but never overwrite a scenario the
+   * reader has queued and not yet run: that queued choice is theirs until they run it or discard it.
+   *
+   * A-47 defect 3: `token` is the run token of the path that produced this payload. If the number has moved
+   * on — a newer run, or a dataset switch — the payload belongs to a screen that is no longer here and is
+   * DROPPED. The e-hub's two callers check the token themselves before calling and pass nothing.
+   */
+  function adoptRunResult(res, token) {
+    if (!res) return
+    if (token !== undefined && token !== runToken) return
+    data = res
+    if (catalog && pendingScenario === null) {
+      catalog.scenario = res.scenario
+      runScenario = catalog.scenario
+    }
+  }
+
+  // ── A-47 defect 3: THE COMPANY SCREEN'S RUN JOINS THE SAME TOKEN ──────────────────────────────────────
+  // `runYear`, `confirmCapacitySharing` and `removeAllCapacitySharing` all take a token and drop their
+  // answer if it has moved on. The company screen's "Simuleer jaar" did not: `loadDataset` nulls `scopeSel`
+  // and unmounts the panel, but its in-flight promise still landed the OLD project's payload on the NEW
+  // project's screen. These two give it the same protection through its props.
+  //
+  // Taking the token means OWNING `busy` as well — the same bargain the e-hub's two buttons keep. Without
+  // it a company run started while `runYear` was in flight would bump the token, `runYear`'s `finally`
+  // would decline to clear `busy` (it no longer owns the screen), and nothing else would: the app would
+  // stay "recomputing" forever. And it is truthful: POST /company recomputes the whole model, not one
+  // connection.
+  function beginCompanyRun() {
+    const token = newRunToken()
     busy = true
+    return token
+  }
+  function endCompanyRun(token) {
+    if (token === runToken) busy = false
+  }
+
+  // FOCUS IS NOT DROPPED WHEN THE RUN COMES FROM THE LEFT RAIL (defect 9). Pressing the rail's run button
+  // swaps it for a busy line, and a SUCCESSFUL run then empties the queue — which takes the whole bar off
+  // the screen, so there is nothing left in it to hand the focus back to. The flag lives here, where the
+  // page does survive: focus returns to the button when it is still there (a failed run) and otherwise to
+  // the right-hand rail, so the reader lands on the numbers they were waiting for.
+  let railRunPending = false
+  function runYearFromRail() { railRunPending = true; runYear() }
+  $effect(() => {
+    if (busy || !railRunPending) return
+    railRunPending = false
+    tick().then(() => {
+      const el = document.querySelector('[data-testid="rail-run"]') ?? document.querySelector('[data-testid="right-rail"]')
+      el?.focus?.()
+    })
+  })
+
+  /**
+   * The ONE thing on this screen that recomputes the year: it sends everything queued as a single batch.
+   * With an empty queue it still runs — that is the "no year computed yet" case, where the banner is the
+   * first-run button and there is nothing to apply, only something to compute.
+   */
+  async function runYear() {
+    if (busy || !live) return
+    const token = newRunToken()
+    const values = queuedValues
+    const scenario = queuedScenario
+    const body = {}
+    if (scenario) body.scenario = scenario
+    if (Object.keys(values).length) body.values = values
+    busy = true
+    runError = null
+    runAnnounce = ''
+    clearRunNotices()
     try {
-      const res = await postValues(dataset, { values })
+      // ── STAGE 1 — THE RUN. This is the only step whose failure is a FAILED RUN. ──────────────────────
+      let res
+      try {
+        res = await postValues(dataset, body)
+      } catch (e) {
+        if (token !== runToken) return
+        // The queue is KEPT: those values are still the reader's to correct or to discard, and nothing on
+        // screen has moved. The failure gets its OWN line beside the run button — it never reaches the
+        // app-level fatal, which would replace the whole screen with "dataset could not be loaded".
+        runError = e.message
+        runAnnounce = ''
+        return
+      }
+      if (token !== runToken) return
+
+      // ── STAGE 2 — THE RE-READ. THE ENGINE HAS ALREADY ADVANCED. ─────────────────────────────────────
+      // A-47 defect 2: this used to sit in the same `try` as the POST, so a 503 on the catalog printed
+      // "The run failed. Your settings are still there" and kept the queue — while the engine held the new
+      // values. Pressing "Put everything back" then restored the pre-run controls and announced "the
+      // results below match the settings again", leaving the screen, the controls and the engine as three
+      // different things under a green all-clear. A failed re-read is NOT a failed run.
+      //
+      // ORDER, DELIBERATE: the re-read happens AFTER the run, never before it. A scenario preset moves
+      // slider positions inside the engine (and on bedrijventerrein reloads the model outright), so the
+      // catalog only tells the truth once the batch has been applied.
+      //
+      // IT NOW HAPPENS ON EVERY RUN, not only a scenario one. It costs a GET measured at 4-5 ms against a
+      // ~13 s run, and it is the only place the truth about what the engine TOOK exists — a shared link
+      // (`#s=…`) can queue a value the current range does not allow without any scenario in sight.
+      let cat = null
+      for (let attempt = 0; attempt < 2 && !cat; attempt++) {
+        try { cat = await getCatalog(dataset) } catch { /* one retry, then say so */ }
+        if (token !== runToken) return
+      }
+
       data = res
-      queued = {}
-      applied = { ...applied, ...values } // these values ARE what the engine just computed with
-      if (catalog) catalog.scenario = res.scenario // manual edit -> "Custom"
-    } catch (e) {
-      error = e.message
+      captureBaseline(dataset, res)
+      if (cat) {
+        catalog = cat
+        sliderValues = initSliderValues(cat)
+      }
+      if (catalog) catalog.scenario = res.scenario // a manual edit on top of a preset -> "Custom"
+      // WHAT THE ENGINE DID NOT TAKE, before the baseline moves and hides it.
+      notHonoured = unhonouredValues(values, cat)
+      // The queue goes in BOTH cases: these values are live in the engine now. Keeping them would offer an
+      // undo that restores a fiction — controls the engine no longer holds, under a cleared band.
+      pending = {}
+      pendingScenario = null
+      markRunBaseline()
+      if (cat) {
+        runAnnounce = notHonoured.length
+          ? tf('results.notHonoured.announce', { n: notHonoured.length })
+          : t('results.stale.announceDone')
+      } else {
+        refreshFailed = true
+        runAnnounce = t('results.refresh.announce')
+      }
     } finally {
-      busy = false
+      if (token === runToken) busy = false
     }
   }
 
@@ -1192,43 +1466,47 @@
     if (headerWrap !== nextWrap) headerWrap = nextWrap
   }
 
-  async function onScenarioPick(name) {
+  /**
+   * A-47: a scenario is QUEUED like every other setting — it is the most expensive change on the screen
+   * (on bedrijventerrein the engine reloads the whole model for it), so it is the last thing that may run
+   * behind the reader's back. The radio still answers the click at once: `catalog.scenario` is set here, so
+   * the segment fills immediately; only the POST waits for the run button.
+   */
+  function onScenarioPick(name) {
     if (!catalog) return
-    // A-47 — a scenario still runs on the spot ("één bewuste klik en geen gesleep"), and it takes whatever
-    // was queued WITH it in the same request rather than throwing it away. `/values` accepts `{ scenario,
-    // values }` together and applies the preset first, so a slider sent alongside wins — the same rule the
-    // company portal's batch already relies on. One press stays one run.
-    //
-    // If the engine ever applied them the other way round, the queued moves would be overwritten by the
-    // preset — which is exactly what discarding the queue would have done anyway, so this cannot be worse.
-    const carried = queued
-    queued = {}
-    // No need to touch `applied` here: the catalog is re-read below and `adoptSliderValues` resets both.
-    busy = true
-    try {
-      const body = Object.keys(carried).length ? { scenario: name, values: carried } : { scenario: name }
-      const res = await postValues(dataset, body)
-      data = res
-      captureBaseline(dataset, res)
-      const cat = await getCatalog(dataset) // re-read: preset values may have moved the sliders
-      catalog = cat
-      adoptSliderValues(cat)
-    } catch (e) {
-      error = e.message
-    } finally {
-      busy = false
-    }
+    pendingScenario = name
+    catalog.scenario = name
+    runAnnounce = ''
+    clearRunNotices()
   }
 
 </script>
 
 {#if geo}
-  <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
+  <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}
+       data-stale={mapPaintsResults && stale ? 'true' : 'false'}>
     <MapView {geo} {buildings} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
              onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={clearMapSelection}
              {overlayPaint} selection={mapSelection} />
   </div>
 {/if}
+
+<!-- A-47 defect 7: THE MAP IS OUTPUT TOO. lib/overlays.ts:80 documents the AnyLogic pair
+     `v_rapidRunData != null && b_resultsUpToDate`; only the first half was ever built here (`resultsReady`),
+     so a data layer painted the previous run's numbers with no mark at all. The overlays are NOT refused —
+     refusing them is behaviour nobody asked for, and the reader may well want to look at the old picture.
+     What they get is the same word the rest of the screen wears, over the thing it is talking about. -->
+{#if mapPaintsResults && stale}
+  <div class="pointer-events-none fixed bottom-3 left-1/2 z-30 -translate-x-1/2" data-testid="map-stale-tag">
+    <p class="map-stale">{t('results.stale.tag')} — {t('results.stale.mapNote')}</p>
+  </div>
+{/if}
+
+<!-- A-47 defect 9: the ONE polite live region. Nothing on this screen announced staleness at all — the
+     `verouderd` tag is a plain <p> and the queue band is a control, which may not announce itself on every
+     change. This says the count while something is queued, says a run has started, and says when it has
+     ended. It is the only aria-live on the queue story, so nothing is ever announced twice. -->
+<p class="sr-only" role="status" aria-live="polite" data-testid="queue-live">{queueAnnounce}</p>
 
 <!-- WHITE, NOT GREY — AND py-0 (Auke, 27 Jul). The bar was bg-surface/90 with a blur: 90 % opacity over
      the petrol-coloured page reads as grey, while the ask was "top row white instead of grey". It is now
@@ -1576,9 +1854,19 @@
           <p>{t('filter.overlay.blockExplanation')}</p>
         </div>
       {/if}
+      <!-- A-47 defect 4: the run affordance has to be reachable in EVERY view. The banner in the results
+           panel is where Auke asked for it, but that panel is replaced outright by a detail screen after a
+           map click — and then the `gewijzigd` marks below stayed up with no way to run them and no way to
+           undo them. This compact bar stands in only when the results panel is NOT on screen, so there is
+           never a second run button competing with the banner. -->
+      {#if live && catalog && !resultsPanelOnScreen && (stale || busy || runError || !isFullYear || notHonoured.length || refreshFailed)}
+        <RunQueueBar {stale} {pendingCount} {busy} error={runError} firstRun={!isFullYear}
+                     {notHonoured} {refreshFailed} onreload={reloadScreen}
+                     onrun={runYearFromRail} ondiscard={discardPending} ondismisserror={() => (runError = null)} />
+      {/if}
       {#if live && catalog}
         <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} onscenario={onScenarioPick} {busy}
-                      changed={queuedIds}
+                      pending={queuedValues} pendingScenario={queuedScenario}
                       onehub={setEHubOpen} ehubOpen={ehubState.open} {ehubCard}
                       ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')} />
       {:else}
@@ -1589,8 +1877,10 @@
       {/if}
     </div>
 
-    <!-- Right panel: gebiedsresultaten, of (L5.4) het per-scope-detailpaneel na een kaartklik op pand/trafo -->
-    <div class="panel-dock panel-right pointer-events-auto w-full">
+    <!-- Right panel: gebiedsresultaten, of (L5.4) het per-scope-detailpaneel na een kaartklik op pand/trafo.
+         `tabindex="-1"` is not decoration: this dock is the landing place for the focus after a run started
+         from the left rail, whose own button disappears with the queue it emptied (A-47 defect 9). -->
+    <div class="panel-dock panel-right pointer-events-auto w-full" data-testid="right-rail" tabindex="-1">
       {#if live && scopeSel}
         {#if companyAvailable && rightView !== 'company'}
           <!-- Aanzichtkeuze, alleen bij een bedrijfsaansluiting: de aansluiting zelf, of het bedrijfsscherm.
@@ -1610,19 +1900,23 @@
           </div>
         {/if}
         {#if companyAvailable && rightView === 'company'}
-          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {busy}
+          <!-- `areaStale` = the AREA numbers this screen borrows from the whole-model payload are from the
+               previous run. Its own per-company queue is a separate story and stays untouched. -->
+          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {busy} areaStale={stale}
                         onback={() => { rightView = 'scope'; scopeSel = null }}
                         onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
-                        onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
+                        onrunstart={beginCompanyRun} onrunend={endCompanyRun} onresults={adoptRunResult} />
         {:else}
-          <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
+          <ScopePanel {dataset} scope={scopeSel} payload={data} {busy} {stale}
                       onback={() => (scopeSel = null)}
                       onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
         {/if}
       {:else}
         <ResultsPanel {data} {busy} {dataset} {live} highlightId={selectedGcId} {baseline}
-                      {stale} pendingCount={queuedIds.length}
-                      onrunyear={runQueuedYear} ondiscard={discardQueued} />
+                      {stale} {pendingCount} runError={runError}
+                      {notHonoured} {refreshFailed} onreload={reloadScreen}
+                      onrun={live ? runYear : undefined} ondiscard={discardPending}
+                      ondismisserror={() => (runError = null)} />
       {/if}
     </div>
   {/if}
@@ -1648,6 +1942,24 @@
   header > :global([data-headbar='spacer']) { flex: 1 1 0%; }
   header.is-wrapping { flex-wrap: wrap; justify-content: center; }
   header.is-wrapping > :global([data-headbar='spacer']) { flex: 0 0 0%; }
+
+  /* A-47 defect 7 — the map's staleness mark. Same dashed box and the same word as the `verouderd` tag in
+     the results panel and on the company screen, so one shape means one thing everywhere; it sits over the
+     map, between the two rails, where what it is talking about is painted. A solid surface behind it,
+     because it lies over an arbitrary aerial photo or basemap. */
+  .map-stale {
+    margin: 0;
+    padding: var(--lux-space-1) var(--lux-space-3);
+    border: 1px dashed var(--lux-border-strong);
+    border-radius: var(--lux-radius-full);
+    background: var(--lux-surface);
+    box-shadow: var(--lux-shadow-1);
+    font-size: var(--lux-text-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--lux-text-muted);
+  }
 
   /* Indeterminate voortgangsbalk (schuift herhaald over de volle breedte). */
   .progress-bar { width: 35%; will-change: transform; animation: lux-progress 1.15s ease-in-out infinite; }

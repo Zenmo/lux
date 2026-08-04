@@ -1,0 +1,177 @@
+/* ============================================================================
+   MECHANISM P — "Dial". Four wheels, one focus stop each.
+
+   The JavaScript owns every position: it writes `transform` and `opacity` on the
+   icons frame by frame, and this file only says how big the parts are and what
+   colour they take. There is deliberately NO transition on .p__item — a CSS
+   transition fighting a 60 Hz rAF loop is what makes a drum feel like syrup.
+
+   Everything is scoped to [data-mech="p"]. The one thing that cannot carry an
+   attribute selector is @keyframes, so its name is prefixed `p-` instead, which
+   is what keeps it from colliding with the other ten mechanisms.
+
+   The edge fade is a gradient OVERLAY with pointer-events:none, not a CSS mask:
+   an overlay cannot take the click off an icon near the rim, and it is painted
+   in the same token as the drum face so the two can never drift apart.
+   ============================================================================ */
+
+[data-mech="p"] {
+  display: block;
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+
+[data-mech="p"] .p__wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lux-space-2);
+  padding: 10px;
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-lg);
+}
+
+[data-mech="p"] .p__head {
+  display: flex;
+  align-items: center;
+  gap: var(--lux-space-2);
+  min-width: 0;
+}
+
+/* The mode badge. It reports, it does not pick — no tabindex, no role, and it
+   changes only because the chart under the centre changed. */
+[data-mech="p"] .p__hub {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: 50%;
+  background: var(--lux-surface-2);
+  color: var(--lux-accent);
+}
+
+[data-mech="p"] .p__row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--lux-space-2);
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------ a drum -- */
+
+[data-mech="p"] .p__drum {
+  position: relative;
+  min-width: 0;
+  padding: 4px 0 0;
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+  cursor: grab;
+  /* The browser must not claim the sideways gesture for scrolling, or a touch
+     drag scrolls the page instead of turning the drum. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-mech="p"] .p__drum.is-held { cursor: grabbing; }
+[data-mech="p"] .p__drum:hover { border-color: var(--lux-accent-border); }
+[data-mech="p"] .p__drum:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
+
+[data-mech="p"] .p__head .p__drum { flex: 1 1 auto; }
+[data-mech="p"] .p__row .p__drum { flex: 3 1 0; }
+/* Period has four options where the other two have three, so it gets the wider
+   window: at rest all four detents stay on screen and are one click away. */
+[data-mech="p"] .p__row .p__drum[data-axis="period"] { flex: 4 1 0; }
+
+/* No `perspective` and no `transform-style: preserve-3d` here on purpose. The
+   drum's curve is projected into a plain 2D matrix by the script instead: in a
+   3D rendering context this browser hit-tests the track rather than the icon
+   standing on it, which silently takes the hover tooltip off every icon except
+   the centred one. */
+[data-mech="p"] .p__win {
+  position: relative;
+  overflow: hidden;
+}
+[data-mech="p"] .p__drum--big .p__win { height: 56px; }
+[data-mech="p"] .p__drum--sm .p__win { height: 38px; }
+
+/* The fade to the drum's own face colour: the cylinder curving out of sight. */
+[data-mech="p"] .p__win::after,
+[data-mech="p"] .p__notches::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(90deg,
+    var(--lux-surface-2), transparent 16%, transparent 84%, var(--lux-surface-2));
+}
+
+[data-mech="p"] .p__track {
+  position: absolute;
+  inset: 0;
+}
+
+/* The centre bracket: the detent, and the answer. Whatever stands inside it is
+   what the result panel underneath is showing. */
+[data-mech="p"] .p__detent {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 50%;
+  z-index: 0;
+  transform: translateX(-50%);
+  border-left: 1px solid var(--lux-accent-border);
+  border-right: 1px solid var(--lux-accent-border);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-accent-subtle);
+  pointer-events: none;
+}
+[data-mech="p"] .p__drum--big .p__detent { width: 50px; }
+[data-mech="p"] .p__drum--sm .p__detent { width: 30px; }
+
+/* One frame of feedback per detent crossed — the click you would hear on a real
+   dial, and the only cue that a fast sweep passed something. */
+[data-mech="p"] .p__detent.is-tick { animation: p-tick 140ms ease-out; }
+@keyframes p-tick {
+  from { transform: translateX(-50%) scaleY(1.16); border-color: var(--lux-accent); }
+  to   { transform: translateX(-50%) scaleY(1); border-color: var(--lux-accent-border); }
+}
+
+[data-mech="p"] .p__item {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: var(--lux-text-muted);
+  will-change: transform, opacity;
+}
+[data-mech="p"] .p__drum--big .p__item { width: 44px; height: 44px; }
+[data-mech="p"] .p__drum--sm .p__item { width: 30px; height: 30px; }
+/* The icon in the bracket is the selection: accent colour on top of the size
+   and opacity the script is already giving it — three cues, none of them hue
+   on its own. */
+[data-mech="p"] .p__item.is-on { color: var(--lux-accent); }
+
+/* The knurl. It scrolls with the drum, so a half-turn looks like a half-turn
+   even when no detent has been crossed yet. currentColor keeps it in the token
+   system; background-position is written by the script. */
+[data-mech="p"] .p__notches {
+  position: relative;
+  height: 9px;
+  margin-top: 2px;
+  color: var(--lux-border-strong);
+  background-image: repeating-linear-gradient(90deg,
+    currentColor 0 1px, transparent 1px 8px);
+  background-size: 8px 100%;
+  background-repeat: repeat-x;
+}
+[data-mech="p"] .p__drum--sm .p__notches { height: 7px; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-mech="p"] .p__detent.is-tick { animation: none; }
+}

@@ -1,0 +1,157 @@
+/* ============================================================================
+   MECHANISM Q — "Scan". Two rows of icons, nothing hidden.
+
+   Every selector starts with [data-mech="q"] and every keyframe name starts with
+   q-, so nothing here can reach the other ten cards in the A (all eleven side by
+   side) view. No colour is written out: every value is a token from
+   frontend/src/lux/lux-tokens.css, so both themes follow the app without a
+   single hue of this file's own.
+
+   The one layout rule worth stating: the block never changes height. The status
+   line keeps its space when it is empty, and the previewed icon lifts with a
+   transform rather than with margin, so nothing under the chooser — least of all
+   the result panel you are reading — ever moves while you sweep the row.
+   ============================================================================ */
+
+[data-mech="q"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lux-space-2);
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+
+/* ------------------------------------------------------------------- the rows */
+
+/* Nine columns, never six-plus-three: at 440 px each cell is about 45 px wide,
+   which is wider than the 44 px touch floor and far wider than a 20 px icon. */
+[data-mech="q"] .q__band--chart {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 4px;
+}
+
+[data-mech="q"] .q__band--params {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: var(--lux-space-2);
+}
+[data-mech="q"] .q__grp {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
+}
+/* One hairline between period, carrier and resolution. Without it the ten values
+   read as one undifferentiated run of glyphs. */
+[data-mech="q"] .q__sep {
+  flex: none;
+  width: 1px;
+  align-self: stretch;
+  background: var(--lux-border-strong);
+}
+
+/* ---------------------------------------------------------------- the buttons */
+
+[data-mech="q"] .q__btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface);
+  color: var(--lux-text);
+  cursor: pointer;
+  transition:
+    transform var(--lux-transition),
+    box-shadow var(--lux-transition),
+    border-color var(--lux-transition),
+    background-color var(--lux-transition);
+}
+[data-mech="q"] .q__btn--sm {
+  height: 32px;
+  min-width: 30px;              /* short side stays over the 24 px floor */
+  flex: 1 1 0;
+}
+
+/* The bar under an icon is where the two states are told apart without colour:
+   absent at rest, solid when it is the selection, dashed while it is only being
+   looked at. It is drawn inside the button's own box, so switching it on moves
+   nothing. */
+[data-mech="q"] .q__btn::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 3px;
+  height: 0;
+  border-bottom: 2px solid transparent;
+}
+
+[data-mech="q"] .q__btn:hover {
+  border-color: var(--lux-border-strong);
+}
+
+/* SELECTED — a ring plus a solid bar. Two cues, neither of them hue alone.
+   The fill stays var(--lux-surface): tinting a selected button with a
+   translucent accent would put the icon's own colour on top of a near-identical
+   background, which is both harder to read and what the numbers panel measures
+   when it probes the first icon in the block. */
+[data-mech="q"] .q__btn.is-on {
+  border-color: var(--lux-accent-border);
+  box-shadow: 0 0 0 2px var(--lux-accent-border);
+  color: var(--lux-accent-strong);
+}
+[data-mech="q"] .q__btn.is-on::after {
+  border-bottom-color: currentColor;
+  border-bottom-style: solid;
+}
+
+/* PREVIEWING — it lifts off the surface and its bar goes dashed. Both cues are
+   shape and position, so they survive a colour-blind reader and dark mode, and
+   both are obviously temporary in a way a ring is not. */
+[data-mech="q"] .q__btn.is-peek {
+  transform: translateY(-3px);
+  border-color: var(--lux-border-strong);
+  background: var(--lux-surface-2);
+  box-shadow: var(--lux-shadow-2);
+  z-index: 1;
+}
+[data-mech="q"] .q__btn.is-peek::after {
+  border-bottom-color: var(--lux-text-muted);
+  border-bottom-style: dashed;
+}
+/* Selected AND previewed cannot both be true — pointing at the selection clears
+   the preview — so there is no combined state to draw. */
+
+/* ------------------------------------------------------------- the status line */
+/* Words are allowed here: this line picks nothing. It says which icon the panel
+   underneath is currently showing on approval, and it keeps its height when it
+   is empty so that committing does not shift the page. */
+
+[data-mech="q"] .q__status {
+  margin: 0;
+  min-height: 17px;
+  padding-left: 8px;
+  border-left: 2px solid transparent;
+  color: var(--lux-text-muted);
+  font-size: var(--lux-text-xs);
+  line-height: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-mech="q"] .q__status[data-on="yes"] {
+  border-left-color: var(--lux-accent-border);
+  color: var(--lux-text);
+}
+
+/* A sweep is a lot of movement for someone who did not ask for movement. */
+@media (prefers-reduced-motion: reduce) {
+  [data-mech="q"] .q__btn { transition: none; }
+  [data-mech="q"] .q__btn.is-peek { transform: none; }
+}

@@ -1,0 +1,107 @@
+/* ============================================================================
+   MECHANISM 0 — "Now". The shipped control block, transcribed.
+
+   Every rule is scoped to [data-mech="now"] and nothing else on the page is
+   touched. Colour, spacing, radius and type VALUES are not copied: they are read
+   live from frontend/src/lux/lux-tokens.css, so the baseline moves when the app
+   moves.
+   ============================================================================ */
+
+[data-mech="now"] {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+[data-mech="now"] button { font: inherit; cursor: pointer; }
+
+/* ---- the teal tab band, and the open tab merging with the card under it ---- */
+[data-mech="now"] .now__tabbar {
+  display: flex; align-items: stretch; gap: 2px;
+  padding: 3px 3px 0;
+  background: var(--lux-tabbar-bg);
+  border-radius: 10px 10px 0 0;
+  overflow: hidden;
+}
+[data-mech="now"] .now__tab {
+  flex: 1 1 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--lux-tabbar-fg);
+  font: 600 var(--lux-text-sm)/1 var(--lux-font-heading);
+  transition: background var(--lux-transition), color var(--lux-transition);
+}
+[data-mech="now"] .now__tab:hover:not(.is-on) { background: rgb(255 255 255 / 0.18); }
+/* Four cues carry the selection, of which none is hue on its own: the merge with
+   the card below, the lift, weight 800 against 600, and a luminance step. */
+[data-mech="now"] .now__tab.is-on {
+  background: var(--lux-tabrow-bg);
+  color: var(--lux-text);
+  font-weight: 800;
+  box-shadow: 0 -2px 4px rgb(0 0 0 / 0.22);
+}
+
+/* ---- the control card hanging off the band ---- */
+[data-mech="now"] .now__card {
+  display: flex; flex-direction: column;
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-accent-border);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  overflow: hidden;
+}
+[data-mech="now"] .now__band {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: var(--lux-space-2) var(--lux-space-3);
+  background: var(--lux-tabrow-bg);
+}
+/* The second row exists only because the old tool could not fit more than six
+   buttons in a line. The dashed rule and the indent are how it reads today. */
+[data-mech="now"] .now__band--overflow {
+  border-top: 1px dashed var(--lux-border-strong);
+  padding-top: 6px;
+  padding-left: var(--lux-space-5);
+}
+
+/* ---- the connected choice list (SegmentedControl), the app's one list shape ---- */
+[data-mech="now"] .now__seg {
+  display: inline-flex; flex-wrap: wrap; gap: 2px; min-width: 0;
+  padding: 3px;
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+}
+[data-mech="now"] .now__seg-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+  transition: background var(--lux-transition), color var(--lux-transition);
+}
+[data-mech="now"] .now__seg-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-mech="now"] .now__seg-btn:hover:not(.is-on) { color: var(--lux-text); }
+/* Selected: filled + a large luminance step + weight 800 against 600 + a lift. */
+[data-mech="now"] .now__seg-btn.is-on {
+  background: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+  box-shadow: var(--lux-shadow-1);
+}
+
+[data-mech="now"] .now__radios {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: var(--lux-space-3);
+}
+[data-mech="now"] .now__radiorow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+[data-mech="now"] .now__radiolabel {
+  flex: none; min-width: 84px;
+  font-size: var(--lux-text-xs);
+  font-weight: 700;
+  color: var(--lux-text-faint);
+}

@@ -124,12 +124,6 @@
       ]
     },
     {
-      "reason": "Auke, 27 Jul 2026 morning: the caption above the overflow button strip was taken off the screen, and this row was the mouse-over explanation hanging on that caption. IMPORTANT, because the obvious guess is wrong: the caption's own text is NOT dead. The four words removed from the screen that morning ('Past niet in de zes knoppen van het origineel', 'Periode', 'Energiedrager', 'Resolutie') all survive as the spoken name of their button group -- `results.overflow.title` on the strip's ariaLabel (ResultsPanel.svelte:564) and the three `results.prof.group.*` rows through radioRow's `showCaption = false` parameter, which hides the visible word while still passing the full group name to ariaLabel (ResultsPanel.svelte:446-458). Measured with check-key-parity.mjs after the change landed, not assumed: of the five rows involved, exactly ONE fell dead, this one. It is kept rather than deleted because it is reviewed Dutch text explaining a real design decision (why a seventh chart button exists at all), and Auke's icon-plus-tooltip idea of the same morning would give it its anchor back.",
-      "keys": [
-        "results.overflow.note"
-      ]
-    },
-    {
       "reason": "Auke, 27 Jul 2026 morning: the floating sun/simulation panel at the bottom-left of the map was replaced by a stripped play/clock control in the header bar (frontend/src/lib/map/SunClock.svelte, header comment). Three parts of the old panel lost their screen and took these rows with them: the sun-position line ('zon 60 graden hoog, zuid' / 'zon onder de horizon') = `sun.high` and `sun.below`; the year slider = `sun.scrubAria`, its spoken name; and the mouse-over on the neutral-light line = `sun.neutralTitle`. Measured with check-key-parity.mjs after the strip, not assumed: exactly these four fell dead and `sun.neutral` did NOT -- that word moved into the play button's tooltip (SunClock.svelte, playTitle), so the app still says when it is holding the light neutral. The rows are kept rather than deleted because the year slider is a real loss that is written up for a later unit to restore, and the sun-position wording is reviewed Dutch a restored readout should not have to reinvent.",
       "keys": [
         "sun.high",

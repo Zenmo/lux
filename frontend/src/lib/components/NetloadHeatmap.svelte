@@ -93,7 +93,9 @@
   }
 </script>
 
-<div class="hm" bind:this={wrapEl} data-testid="netload-heatmap">
+<!-- `lux-chart-host`: the same handle ChartPanel carries, so A-47's one dimming rule reaches the heatmap
+     too — it is run output like every other plate on this screen. -->
+<div class="hm lux-chart-host" bind:this={wrapEl} data-testid="netload-heatmap">
   {#if scopeLabel}
     <p class="hm__scope">{t('heat.viewing')} <b>{scopeLabel}</b></p>
   {/if}

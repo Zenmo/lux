@@ -4,8 +4,11 @@
   // it flows through the same numeric POST channel as every other control). When value falls OUTSIDE the option
   // range the engine reports a "gemengde" (mixed) fleet — AnyLogic's "Gevarieerd" — shown here as a disabled,
   // non-selectable current value (DESIGN.md: state also carried by text, not colour alone).
-  // `value` is the index via $bindable; `oninput(id, index)` fires on change (App debounces + POSTs like a slider).
-  let { def, value = $bindable(), oninput, disabled = false } = $props()
+  // `value` is the index via $bindable; `oninput(id, index)` fires on change. Since A-47 that change is
+  // QUEUED by App like every other control — nothing recomputes until the run button is pressed.
+  // `describedby` is the id of the `gewijzigd` mark ControlPanel prints beside this control while it is in
+  // that queue, so the mark is read out as part of the control instead of standing loose next to it.
+  let { def, value = $bindable(), oninput, disabled = false, describedby = undefined } = $props()
 
   const options = $derived(def.options ?? [])
   const idx = $derived(Number(value))
@@ -25,6 +28,7 @@
     value={isMixed ? '__mixed__' : String(idx)}
     {disabled}
     aria-label={def.label}
+    aria-describedby={describedby}
     onchange={handle}>
     {#if isMixed}
       <option value="__mixed__" disabled selected>Gevarieerd (gemengd)</option>

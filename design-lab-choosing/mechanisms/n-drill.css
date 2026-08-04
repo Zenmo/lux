@@ -1,0 +1,191 @@
+/* ============================================================================
+   MECHANISM N — "Drill". One question at a time.
+
+   Every rule is scoped to [data-mech="n"], including the ones inside the
+   reduced-motion query; both keyframes are named n-… so two mechanisms cannot
+   collide. No colour is written here: every value is a token read live from
+   frontend/src/lux/lux-tokens.css, so both themes follow the app.
+   ============================================================================ */
+
+[data-mech="n"] {
+  display: block;
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+[data-mech="n"] button { font: inherit; cursor: pointer; }
+
+[data-mech="n"] .n__box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--lux-space-2);
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-lg);
+}
+
+/* ------------------------------------------------------------------- the head */
+/* Words are allowed here and nowhere else in this mechanism: this line is the
+   status line — which question you are on, or that you are on none. */
+
+[data-mech="n"] .n__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+[data-mech="n"] .n__crumb {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--lux-text-xs);
+  color: var(--lux-text-muted);
+}
+[data-mech="n"] .n__back {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-full);
+  background: var(--lux-surface-2);
+  color: var(--lux-text-muted);
+  transition: color var(--lux-transition), border-color var(--lux-transition);
+}
+[data-mech="n"] .n__back:hover {
+  color: var(--lux-accent-strong);
+  border-color: var(--lux-accent-border);
+}
+
+/* Five dots: how far into the five questions you are. Not controls, not words —
+   the only thing on the page that says "this is a sequence" before you start. */
+[data-mech="n"] .n__dots {
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+[data-mech="n"] .n__dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--lux-border-strong);
+}
+[data-mech="n"] .n__dots i.is-done { background: var(--lux-accent-border); }
+/* The current question is the one dot that is both bigger and filled solid, so
+   it does not depend on hue alone. */
+[data-mech="n"] .n__dots i.is-on {
+  width: 8px;
+  height: 8px;
+  background: var(--lux-accent);
+}
+
+/* ------------------------------------------------------------------ the stage */
+/* overflow:hidden keeps the sliding panel from spilling past 440 px. The 4 px of
+   padding with a matching negative margin buys back exactly the room a
+   focus ring needs (2 px outline at 2 px offset), which the clip would
+   otherwise cut off, without moving anything by a pixel. */
+
+[data-mech="n"] .n__stage {
+  position: relative;
+  overflow: hidden;
+  padding: 4px;
+  margin: -4px;
+}
+
+[data-mech="n"] .n__panel {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+[data-mech="n"] .n__panel[data-dir="fwd"] { animation: n-slide-fwd 190ms ease-out; }
+[data-mech="n"] .n__panel[data-dir="back"] { animation: n-slide-back 190ms ease-out; }
+
+@keyframes n-slide-fwd {
+  from { transform: translateX(26px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes n-slide-back {
+  from { transform: translateX(-26px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-mech="n"] .n__panel[data-dir] { animation: none; }
+}
+
+/* ------------------------------------------------------ a question being asked */
+
+[data-mech="n"] .n__opt {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+  background: var(--lux-surface-2);
+  color: var(--lux-text-muted);
+  transition: background var(--lux-transition), color var(--lux-transition),
+    border-color var(--lux-transition);
+}
+[data-mech="n"] .n__opt:hover:not(.is-on) {
+  color: var(--lux-accent-strong);
+  border-color: var(--lux-accent-border);
+  background: var(--lux-accent-subtle);
+}
+/* The answer already in force. Three cues, none of them hue on its own: a fill,
+   a large luminance step against the row, and a bar along the bottom edge. */
+[data-mech="n"] .n__opt.is-on {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  box-shadow: var(--lux-shadow-1);
+}
+[data-mech="n"] .n__opt.is-on::after {
+  content: "";
+  position: absolute;
+  left: 26%;
+  right: 26%;
+  bottom: 5px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+/* --------------------------------------------------------- the resting summary */
+/* Five icons, one per question, each showing the answer in force. They are the
+   whole mechanism at rest — there is nothing else to see or scan. */
+
+[data-mech="n"] .n__seg {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface-2);
+  color: var(--lux-text);
+  transition: background var(--lux-transition), color var(--lux-transition),
+    border-color var(--lux-transition);
+}
+[data-mech="n"] .n__seg:hover {
+  color: var(--lux-accent-strong);
+  border-color: var(--lux-accent-border);
+  background: var(--lux-accent-subtle);
+}
+/* The first two answers (subject and chart) are what the panel is about; the
+   three parameters only qualify them. A slightly quieter box says so without
+   using a word. */
+[data-mech="n"] .n__panel--sum .n__seg:nth-child(n + 3) {
+  background: var(--lux-surface);
+  color: var(--lux-text-muted);
+}
+[data-mech="n"] .n__panel--sum .n__seg:nth-child(n + 3):hover {
+  color: var(--lux-accent-strong);
+  background: var(--lux-accent-subtle);
+}

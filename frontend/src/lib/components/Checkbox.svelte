@@ -3,10 +3,13 @@
   // its metadata (label) — no per-control code. Uses the LUX .lux-toggle markup (DESIGN.md §5) built from
   // var(--lux-*) tokens. Per DESIGN.md §0.3 (never meaning by colour alone) the state is ALSO shown as an
   // "aan"/"uit" text label — the knob position + word both encode it, so it reads in greyscale.
-  // `value` is 0/1 via $bindable; `oninput(id, value)` fires on change (App debounces + POSTs like a slider).
+  // `value` is 0/1 via $bindable; `oninput(id, value)` fires on change. Since A-47 that change is QUEUED by
+  // App like every other control — nothing recomputes until the run button is pressed.
+  // `describedby` is the id of the `gewijzigd` mark ControlPanel prints beside this control while it is in
+  // that queue, so the mark is read out as part of the control instead of standing loose next to it.
   import { t } from '../i18n/labels'
 
-  let { def, value = $bindable(), oninput, disabled = false } = $props()
+  let { def, value = $bindable(), oninput, disabled = false, describedby = undefined } = $props()
 
   const on = $derived(!!value && Number(value) !== 0)
 
@@ -27,6 +30,7 @@
         checked={on}
         {disabled}
         aria-label={def.label}
+        aria-describedby={describedby}
         onchange={handle} />
       <span class="track"></span>
     </label>

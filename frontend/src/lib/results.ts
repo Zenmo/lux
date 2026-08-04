@@ -39,9 +39,6 @@ export const MODES: readonly ModeDef[] = [
   { id: 'sustainability', labelKey: 'results.mode.sustainability', icon: 'leaf' },
 ] as const
 
-/** The header has exactly this many chart buttons, in every mode. Hard rule from the remake. */
-export const MAX_CHART_SLOTS = 6
-
 export interface ChartDef {
   /** stable id, also the key the render layer switches on */
   readonly id: string
@@ -157,16 +154,18 @@ export function chartById(id: string): ChartDef | undefined {
 }
 
 /**
- * The charts actually loaded into a mode's 6 slots — the port of `f_initializeChartSelection_Energy /
- * _Economic / _Sustainability`, rules included:
+ * The charts a mode offers — the port of `f_initializeChartSelection_Energy / _Economic / _Sustainability`,
+ * rules included:
  *  1. unknown ids and charts belonging to another mode are rejected (the original throws a RuntimeException;
  *     a thrown error would blank the screen here, so we drop + log with the same message — deviation noted
  *     for the G2 spec);
- *  2. Energy forces PROFILES ('profielen') into slot 1;
- *  3. never more than MAX_CHART_SLOTS; surplus charts are dropped from the tail with a trace.
+ *  2. Energy forces PROFILES ('profielen') into the first button.
+ *
+ * There is no cap on how many buttons a mode may have. The original had exactly six because its six buttons
+ * were shapes drawn on a canvas and it could not create a seventh while running; that is a property of the
+ * tool it was built in, not of the menu, and nothing here inherits it (A-42).
  */
 const loadedCache = new Map<ResultsMode, readonly ChartDef[]>()
-const overflowCache = new Map<ResultsMode, readonly ChartDef[]>()
 const MODE_TRACE_NAME: Readonly<Record<ResultsMode, string>> = {
   energy: 'Energy', economic: 'Economic', sustainability: 'Sustainability',
 }
@@ -196,36 +195,19 @@ function build(mode: ResultsMode): void {
       if (p) out.unshift(p)
     }
   }
-  // G5-F1 — the 6-slot rule, kept, but no longer a SILENT drop. The original throws away everything past slot 6
-  // with only a trace; this frontend used to reproduce that with a console.info, which meant `apparaten` and
-  // `gto` were selected, invisible, and nobody could tell from the screen. The rule still decides what goes in
-  // the header's six physical buttons — that is faithful and stays — but what falls out is now RETURNED as the
-  // overflow list, and the panel renders it in a second, clearly-labelled row. Deviation, stated on screen:
-  // the original would leave those charts unreachable.
-  const overflow = out.length > MAX_CHART_SLOTS ? out.splice(MAX_CHART_SLOTS) : []
   loadedCache.set(mode, out)
-  overflowCache.set(mode, overflow)
 }
 
-/** The charts in the mode's six header buttons — the original's own selection, unchanged. */
+/** Every chart button a mode shows, in order. */
 export function loadedCharts(mode: ResultsMode): readonly ChartDef[] {
   // Memoised: the selection is static, and the original runs this once at init.
   if (!loadedCache.has(mode)) build(mode)
   return loadedCache.get(mode) ?? []
 }
 
-/**
- * G5-F1 — the charts the 6-slot rule pushed out of the header. Empty for a mode that fits. The panel shows
- * them in a labelled second row, so "the original drops these" is visible instead of console-only.
- */
-export function overflowCharts(mode: ResultsMode): readonly ChartDef[] {
-  if (!overflowCache.has(mode)) build(mode)
-  return overflowCache.get(mode) ?? []
-}
-
-/** Every chart of a mode that the user can actually reach: the six slots plus the overflow row. */
+/** Every chart of a mode the user can reach. Same list — kept as a name callers read better with. */
 export function reachableCharts(mode: ResultsMode): readonly ChartDef[] {
-  return [...loadedCharts(mode), ...overflowCharts(mode)]
+  return loadedCharts(mode)
 }
 
 /**

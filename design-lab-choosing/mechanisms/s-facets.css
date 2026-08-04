@@ -1,0 +1,223 @@
+/* ============================================================================
+   MECHANISM S — "Facets". Every selector below starts with [data-mech="s"];
+   nothing else on the page is touched, and no colour is written by hand — the
+   values all come from frontend/src/lux/lux-tokens.css, so both themes and any
+   future retune of the design system come along for free.
+
+   The one visual idea worth stating: a chip and its ghost must be told apart
+   without reading anything. A ghost is dashed, unfilled and faint; a real chip
+   is solid, filled and carries a second button. Two shapes, not two hues.
+   ============================================================================ */
+
+[data-mech="s"] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+[data-mech="s"] button { font: inherit; cursor: pointer; }
+
+/* ------------------------------------------------------------------ the bar */
+/* Wraps rather than scrolls: in a 440 px rail a sideways scrollbar would hide
+   exactly the chip you were looking for. */
+[data-mech="s"] .s__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+}
+
+/* The mode is not a control here — it is the consequence of the chart chip, so
+   it reads as a label on the bar and never invites a click. */
+[data-mech="s"] .s__mode {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding-right: 7px;
+  border-right: 1px solid var(--lux-border);
+  color: var(--lux-text-muted);
+}
+
+[data-mech="s"] .s__add {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px dashed var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  background: transparent;
+  color: var(--lux-accent);
+  transition: background var(--lux-transition), border-color var(--lux-transition), color var(--lux-transition);
+}
+[data-mech="s"] .s__add:hover {
+  background: var(--lux-accent-subtle);
+  border-color: var(--lux-accent-border);
+  color: var(--lux-accent-strong);
+}
+[data-mech="s"] .s__add[aria-expanded="true"] {
+  border-style: solid;
+  border-color: var(--lux-accent-border);
+  background: var(--lux-accent-subtle);
+  color: var(--lux-accent-strong);
+}
+
+/* ---------------------------------------------------------------- the chips */
+
+[data-mech="s"] .s__chip {
+  flex: none;
+  display: inline-flex;
+  align-items: stretch;
+}
+[data-mech="s"] .s__chip-main {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  border: 1px solid var(--lux-accent-border);
+  border-radius: var(--lux-radius-sm) 0 0 var(--lux-radius-sm);
+  background: var(--lux-accent-subtle);
+  color: var(--lux-accent-strong);
+  transition: background var(--lux-transition), color var(--lux-transition);
+}
+[data-mech="s"] .s__chip-main:hover { background: var(--lux-surface-2); color: var(--lux-accent); }
+
+[data-mech="s"] .s__chip-x {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 32px;
+  margin-left: -1px;
+  border: 1px solid var(--lux-accent-border);
+  border-radius: 0 var(--lux-radius-sm) var(--lux-radius-sm) 0;
+  background: var(--lux-accent-subtle);
+  color: var(--lux-text-muted);
+}
+[data-mech="s"] .s__chip-x:hover { color: var(--lux-danger-fg); background: var(--lux-danger-bg); }
+/* The base rule sets display, so the hidden attribute has to be restated or a
+   ghost chip would keep a dead ✕ and the numbers panel would count it. */
+[data-mech="s"] .s__chip-x[hidden] { display: none; }
+
+/* A facet nobody has touched: dashed, hollow, faint, and a single rounded
+   button because there is nothing to remove. It still shows the icon of the
+   default it is falling back to. */
+[data-mech="s"] .s__chip.is-ghost .s__chip-main {
+  border-style: dashed;
+  border-color: var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  background: transparent;
+  color: var(--lux-text-faint);
+}
+[data-mech="s"] .s__chip.is-ghost .s__chip-main:hover {
+  color: var(--lux-accent-strong);
+  border-color: var(--lux-accent-border);
+  background: var(--lux-accent-subtle);
+}
+
+/* --------------------------------------------------------------- the sheet */
+/* In flow, not floating: an overlay in a 440 px rail would cover the very chart
+   the reader is composing. It pushes the result down instead of hiding it. */
+[data-mech="s"] .s__sheet {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px;
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-accent-border);
+  border-radius: var(--lux-radius-md);
+}
+[data-mech="s"] .s__sheet[hidden] { display: none; }
+
+[data-mech="s"] .s__rail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+[data-mech="s"] .s__rail-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: var(--lux-radius-sm);
+  background: transparent;
+  color: var(--lux-text-muted);
+}
+[data-mech="s"] .s__rail-btn:hover { color: var(--lux-accent-strong); border-color: var(--lux-accent-border); }
+/* Open facet: filled AND outlined AND a luminance step — never hue alone. */
+[data-mech="s"] .s__rail-btn.is-on {
+  background: var(--lux-surface);
+  border-color: var(--lux-accent-border);
+  color: var(--lux-accent-strong);
+  box-shadow: var(--lux-shadow-1);
+}
+/* A facet that already has a chip carries a dot, so the rail says at a glance
+   what is still at its default. */
+[data-mech="s"] .s__rail-btn.is-set::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lux-accent-fill);
+}
+
+[data-mech="s"] .s__pane { flex: 1 1 auto; min-width: 0; }
+[data-mech="s"] .s__list { display: flex; flex-direction: column; gap: 4px; }
+[data-mech="s"] .s__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+/* The mode icon at the head of a chart row is a divider, not a control: it is
+   the only place the three modes are visible at all. */
+[data-mech="s"] .s__rowmark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  color: var(--lux-text-faint);
+}
+
+[data-mech="s"] .s__opt {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 34px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface);
+  color: var(--lux-text-muted);
+  transition: background var(--lux-transition), color var(--lux-transition), border-color var(--lux-transition);
+}
+[data-mech="s"] .s__opt:hover { color: var(--lux-accent-strong); border-color: var(--lux-accent-border); }
+[data-mech="s"] .s__opt.is-on {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  box-shadow: var(--lux-shadow-1);
+}
+
+[data-mech="s"] .s__close {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--lux-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--lux-text-muted);
+}
+[data-mech="s"] .s__close:hover { color: var(--lux-text); border-color: var(--lux-border-strong); }

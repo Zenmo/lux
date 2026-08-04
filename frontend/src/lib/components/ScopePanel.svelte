@@ -58,15 +58,22 @@
     netLoad?: NodeNetLoad | null
   }
 
-  let { dataset, scope, payload, busy = false, onback, onpick }: {
+  let { dataset, scope, payload, busy = false, stale = false, onback, onpick }: {
     dataset: string
     scope: ScopeSel
     /** de bulk-/results-payload — alleen als her-fetch-trigger (objectidentiteit wisselt per herberekening) + fullYear */
     payload: { timeParameters?: { steps?: number; timeStep_h?: number } } | null
     busy?: boolean
+    /** A-47: something is queued in the left rail and has not been computed. These numbers come from the
+        same run as everything else on the screen, so they wear the same word and the same grey. */
+    stale?: boolean
     onback: () => void
     onpick?: (sel: ScopeSel) => void
   } = $props()
+
+  /** A-47 — one flag for "what is on this panel may not match the controls any more". `busy` was already
+      dimming these blocks while a run was in flight; `stale` is the other half of the same statement. */
+  const dimmed = $derived(busy || stale)
 
   /** /coop payload (CatalogServer.handleCoop -> RapidRunSerializer.coopDetailMap). */
   interface CoopDetail {
@@ -171,7 +178,9 @@
   )
 </script>
 
-<div class="flex h-full flex-col gap-3">
+<!-- `is-stale` dims every chart on this panel, the same way and by the same amount as the tile grids above
+     them (A-47 defect 8) — the rule is in the style block at the bottom. -->
+<div class="flex h-full flex-col gap-3" class:is-stale={dimmed}>
   <!-- Kop: terug naar het gebied + scope-titel -->
   <div class="lux-panel px-4 py-3">
     <button type="button" onclick={onback}
@@ -184,7 +193,14 @@
         <div class="text-xs text-faint" data-testid="scope-kicker">{scope.type === 'gc' ? t('common.connection') : scope.type === 'coop' ? t(COOP_KIND_LABEL[scope.kind ?? 'building']) : nodeTypeName(node?.type ?? '')}</div>
         <h2 class="lux-panel-title break-all">{scope.id}</h2>
       </div>
-      {#if busy}<span class="text-xs text-accent">{t('scope.recomputing')}</span>{/if}
+      {#if busy}
+        <span class="text-xs text-accent">{t('scope.recomputing')}</span>
+      {:else if stale}
+        <!-- A-47: these numbers are from the same run as the area's, so they wear the same word. Without it
+             a reader who queued three settings and then clicked a building saw a screen full of previous-run
+             figures with no mark of any kind on them. -->
+        <span class="stale-tag" data-testid="scope-stale-tag">{t('results.stale.tag')}</span>
+      {/if}
     </div>
     {#if gc?.parentId}
       <p class="mt-1 text-xs text-muted">
@@ -224,7 +240,7 @@
   {:else if gc}
     <!-- Zelfde zes kengetallen als de per-GC-samenvatting in de bulk-payload + de twee extra's van gcDetailMap -->
     <Panel title={t('results.chartTitle.kpiSummary')}>
-      <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={busy}>
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={dimmed}>
         <KpiCard label={t('common.production')} value={fmtMWh(gc.kpis?.produced_MWh)} unit="MWh" />
         <KpiCard label={t('common.consumption')} value={fmtMWh(gc.kpis?.consumed_MWh)} unit="MWh" />
         <KpiCard label={t('common.import')} value={fmtMWh(gc.kpis?.import_MWh)} unit="MWh" />
@@ -252,7 +268,7 @@
            this exact rail slot (App.svelte swaps the two on a map click), so a week must not change size when
            you click from the area to one connection. 402 x 300 and 562 x 300 leave a 330 x 258 / 490 x 258 px
            plot, so the week stays wider than it is tall on every window. -->
-      <div class="grid gap-3" class:opacity-60={busy}>
+      <div class="grid gap-3" class:opacity-60={dimmed}>
         <div>
           <p class="mb-1 text-xs text-faint">{t('results.prof.summerWeekPC')}</p>
           <ChartPanel build={() => weekOption(gc?.summerWeek)} height={300} label={`${t('common.summerWeek')} ${scope.id}`} />
@@ -288,7 +304,7 @@
            f_setChartTotalCosts r.6-10): hier is de scope per definitie één aansluiting. -->
       <Panel title={t('results.chartTitle.connectionCosts')}>
         {@const cc = gc.costs?.connection}
-        <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
+        <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={dimmed}>
           <KpiCard label={t('results.conn.physical')} value={fmtEur(cc?.physical_eurpyr)} unit={t('results.unit.perYear')} />
           <KpiCard label={t('results.conn.fixedContract')} value={fmtEur(cc?.contract_eurpyr)} unit={t('results.unit.perYear')} />
           <KpiCard label={t('results.conn.transport')} value={fmtEur(cc?.transport_eur)} unit={t('results.unit.perYear')} context={t('results.conn.transportContext')} />
@@ -302,7 +318,7 @@
       </Panel>
       <Panel title={t('common.totalCosts')}>
         {@const tc = gc.costs?.total}
-        <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
+        <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={dimmed}>
           <KpiCard label={t('chart.totalCosts.energy')} value={fmtEur(tc?.energy_eurpyr)} unit={t('results.unit.perYear')} />
           <KpiCard label={t('common.gridConnectionCosts')} value={fmtEur(tc?.connection_eurpyr)} unit={t('results.unit.perYear')} />
           <KpiCard label="CAPEX & OPEX" value={fmtEur(tc?.capexOpex_eurpyr)} unit={t('results.unit.perYear')} />
@@ -318,7 +334,7 @@
       <p class="mb-2 text-xs text-faint" data-testid="coop-members">
         {tf('scope.coop.members', { n: coop.activeMemberCount ?? coop.memberCount ?? 0 })} · {t('scope.coop.peakNote')}
       </p>
-      <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={busy}>
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={dimmed}>
         <KpiCard label={t('common.production')} value={fmtMWh(coop.kpis?.produced_MWh)} unit="MWh" />
         <KpiCard label={t('common.consumption')} value={fmtMWh(coop.kpis?.consumed_MWh)} unit="MWh" />
         <KpiCard label={t('common.import')} value={fmtMWh(coop.kpis?.import_MWh)} unit="MWh" />
@@ -336,7 +352,7 @@
            dashed consumption line stops being a dash). It has to be the same shape as well: a building total
            is read AGAINST the single connections behind it, and the eye can only do that if both are drawn on
            the same track. -->
-      <div class="grid gap-3" class:opacity-60={busy}>
+      <div class="grid gap-3" class:opacity-60={dimmed}>
         <div>
           <p class="mb-1 text-xs text-faint">{t('results.prof.summerWeekPC')}</p>
           <ChartPanel build={() => weekOption(coop?.summerWeek)} height={300} label={`${t('common.summerWeek')} ${t('chart.name.building')} ${scope.id}`} />
@@ -370,7 +386,7 @@
     {/if}
   {:else if node}
     <Panel title={t('results.chartTitle.kpiSummary')}>
-      <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={busy}>
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={dimmed}>
         <KpiCard label={t('scope.node.capacity')} value={fmt1(node.capacity_kW)} unit="kW"
                  context={node.originalCapacity_kW != null && node.originalCapacity_kW !== node.capacity_kW ? tf('scope.node.originalCapacity', { kW: fmt1(node.originalCapacity_kW) }) : undefined} />
         <KpiCard label={t('scope.node.peakLoad')} value={fmt1(node.peakLoad_kW)} unit="kW" />
@@ -453,3 +469,26 @@
     {/if}
   {/if}
 </div>
+
+<style>
+  /* A-47 — the "verouderd" badge, value for value the same as the one in ResultsPanel and on the company
+     screen, so one shape means one thing on every screen. Dashed border = a SHAPE cue: it survives
+     greyscale, which colour alone would not. */
+  .stale-tag {
+    flex: none;
+    padding: 0 var(--lux-space-1_5);
+    border: 1px dashed var(--lux-border-strong);
+    border-radius: var(--lux-radius-sm);
+    font-size: var(--lux-text-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--lux-text-muted);
+  }
+
+  /* A-47 defect 8 — the charts on this panel grey with its tiles. `.lux-chart-host` is the class ChartPanel
+     puts on its own outer box; the second rule keeps a chart that already sits inside an `opacity-60`
+     wrapper from being dimmed twice (0.6 x 0.6 = 0.36 reads as disabled, not as out of date). */
+  .is-stale :global(.lux-chart-host) { opacity: 0.6; }
+  .is-stale :global(.opacity-60 .lux-chart-host) { opacity: 1; }
+</style>

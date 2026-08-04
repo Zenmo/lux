@@ -10,6 +10,7 @@
   // Both button rows are built from lib/results.ts — registry-driven, never hardcoded markup (issue #5) — and
   // every label comes from lib/i18n/labels.ts. Charts the engine can already feed render live; the rest show an
   // honest "nog geen data" state (the AnyLogic gr_chartBlocker analogue).
+  import { tick } from 'svelte'
   import Panel from './Panel.svelte'
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
@@ -20,6 +21,8 @@
   import SegmentedControl from './SegmentedControl.svelte'
   import CapexConfigModal from './CapexConfigModal.svelte'
   import NetloadHeatmap from './NetloadHeatmap.svelte'
+  import RunNotices from './RunNotices.svelte'
+  import type { Unhonoured } from '../queue'
   import { HEAT_SCALES, type HeatScaleId } from '../netloadHeatmap.js'
   import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../capexAssets'
   import { CHART_INFO } from '../chartInfo.js'
@@ -42,8 +45,7 @@
     type GtoData, type GelijktijdigheidData } from '../charts.js'
   import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../format.js'
   import { getScope } from '../api.js'
-  import { MAX_CHART_SLOTS, activeModes, loadedCharts, overflowCharts,
-    type ResultsMode, type ChartDef } from '../results'
+  import { activeModes, loadedCharts, type ResultsMode, type ChartDef } from '../results'
 
   interface TimeParams { steps: number; timeStep_h: number; runEndTime_h: number }
   interface GridRow { id?: string; scope?: string; [k: string]: unknown }
@@ -67,16 +69,56 @@
   }
 
   let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false,
-        stale = false, pendingCount = 0, onrunyear = undefined, ondiscard = undefined }:
+        stale = false, pendingCount = 0, runError = null, notHonoured = [], refreshFailed = false,
+        onrun = undefined, ondiscard = undefined, ondismisserror = undefined, onreload = undefined }:
     { data: UiData; busy?: boolean; highlightId?: string | null; baseline?: Record<string, number | null | undefined> | null;
-      dataset?: string; live?: boolean;
-      /** A-47: a slider moved and the year has not been recomputed, so nothing below matches the controls. */
-      stale?: boolean; pendingCount?: number;
-      onrunyear?: () => void; ondiscard?: () => void } = $props()
+      dataset?: string; live?: boolean
+      // ── A-47: nothing recomputes by itself ────────────────────────────────────────────────────────────
+      // App owns the queue of moved controls (see "NOTHING RECOMPUTES BY ITSELF" in App.svelte). This panel
+      // gets four things from it: whether anything is queued, how many, whether the last run failed, and the
+      // two buttons to empty the queue.
+      /** the numbers below belong to the previous run; the controls no longer agree with them */
+      stale?: boolean
+      /** how many settings are waiting — the band says the number, the way the company screen does */
+      pendingCount?: number
+      /** the engine's own sentence after a FAILED run; the queue is still standing */
+      runError?: string | null
+      /** A-47: controls the last run's engine took a different value for than the one it was sent */
+      notHonoured?: readonly Unhonoured[]
+      /** A-47: the last run went through but the catalog re-read after it did not — the values are live and
+          the controls may not be showing them */
+      refreshFailed?: boolean
+      /** run the queued batch: exactly one POST /values, one recompute */
+      onrun?: () => void
+      /** put every control back where the last run left it; no request */
+      ondiscard?: () => void
+      /** clear the failure line (the queue and both buttons stay) */
+      ondismisserror?: () => void
+      /** read the whole screen again from the engine — the one action that helps after a failed re-read */
+      onreload?: () => void } = $props()
 
-  /** A-47 — the outputs are greyed whenever they may not match the controls: queued slider moves, or our own
-      run in flight. Until 3 Aug this was `busy` alone, which covered only the second of the two. */
+  /**
+   * A-47 — the outputs are greyed whenever they may not match the controls: our own run is in flight
+   * (`busy`, as before) or something is queued and has not been computed yet (`stale`, new). The dimming is
+   * the THIRD cue, never the only one: the band says it in words and the "verouderd" tag stands above the
+   * results. Colour/opacity alone never carries a meaning in this app.
+   */
   const dimmed = $derived(busy || stale)
+
+  // FOCUS IS NOT DROPPED (defect 9). Pressing the run button swaps it for the busy band, and the browser
+  // parks focus on <body> — measured: `document.activeElement` became BODY for the whole ~11 s run. The
+  // press is remembered and focus is put back when the run ends: on the button if it is still there (a run
+  // that failed, or that was started with an empty queue), otherwise on the results region itself, so the
+  // reader lands on the fresh numbers instead of at the top of the document.
+  let runBtnEl = $state<HTMLButtonElement | null>(null)
+  let resultsRegionEl = $state<HTMLDivElement | null>(null)
+  let restoreFocus = false
+  function startRun(): void { restoreFocus = true; onrun?.() }
+  $effect(() => {
+    if (busy || !restoreFocus) return
+    restoreFocus = false
+    tick().then(() => (runBtnEl ?? resultsRegionEl)?.focus())
+  })
 
   // Verschil t.o.v. de Huidige-situatie-baseline (leeg bij Huidige zelf of ontbrekende baseline). ppMode = het
   // KPI is een fractie -> toon het verschil in procentpunten. Teken via +/−; verwaarloosbaar verschil = leeg.
@@ -100,18 +142,13 @@
   })
 
   // --- Remake header state (f_selectResultsUIMode / f_selectChart) ---------------------------------------
-  // `mode` = the selected OL_ResultsUIMode; `slot` = which of the 6 chart buttons is selected. Switching mode
-  // re-labels the slots from that mode's loaded chart list and jumps back to slot 0 — the original's behavior.
+  // `mode` = the selected OL_ResultsUIMode; `slot` = which chart button is selected. Switching mode re-labels
+  // the buttons from that mode's chart list and jumps back to slot 0 — the original's behavior.
   const modes = $derived(activeModes())
   let mode = $state<ResultsMode>('energy')
   let slot = $state(0)
   const slots = $derived<readonly ChartDef[]>(loadedCharts(mode))
-  // G5-F1: the charts the original's 6-slot rule pushes out of the header. They used to be dropped with a
-  // console message only; now they are a second, labelled row, so no chart is unreachable and the rule is
-  // visible instead of asserted.
-  const overflow = $derived<readonly ChartDef[]>(overflowCharts(mode))
-  const reachable = $derived<readonly ChartDef[]>([...slots, ...overflow])
-  const chart = $derived<ChartDef | null>(reachable[Math.min(slot, reachable.length - 1)] ?? null)
+  const chart = $derived<ChartDef | null>(slots[Math.min(slot, slots.length - 1)] ?? null)
   function selectMode(next: ResultsMode): void {
     mode = next
     slot = 0 // f_selectResultsUIMode ends with f_selectChart(0)
@@ -216,6 +253,18 @@
     id: String(i), label: tf('results.prof.day', { n: i + 1 }),
   })))
   let profDay = $state(0)
+
+  // A-47 defect 8 — AND THE CHARTS GO GREY WITH THE TILES. Auke asked for "the output of the yearly
+  // calculations is greyed out"; until now only the TILES were, because every `opacity-60` wrapper on this
+  // screen sits around a KPI grid, a legend or a gauge pair, and the chart canvas — the biggest thing on the
+  // screen — kept its full strength beside them. Measured while stale: `.gauges` 0.6, chart canvas 1.0.
+  // The dimming is applied to the chart HOSTS by ONE rule in the style block (`.lux-chart-host`, a class
+  // ChartPanel and NetloadHeatmap carry), so no chart can be forgotten and no new chart escapes it.
+  // THE LIVE VIEW IS THE EXCEPTION and keeps its full strength: it is not a picture of the year's results,
+  // it is a cursor playing the previous run back, and it says so in words directly above itself.
+  const liveView = $derived(chart?.id === 'profielen' && profPeriod === 'live')
+  const dimCharts = $derived(dimmed && !liveView)
+
   // "Alle energiedragers" reads the same sankey year totals the Totalen view reads, so the two screens print one
   // set of numbers; the legend below the bars is the same swatch + name + MWh + % row.
   const profAllImportRows = $derived(carrierTotals(data.sankey, 'ALL', 'import'))
@@ -588,37 +637,65 @@
        here the banner sits ABOVE the control block instead of replacing it, so tabs and radios stay usable
        while the engine recomputes - the original greys them out and makes you wait. -->
   {#if busy}
-    <div class="cta cta--busy" role="status" aria-live="polite">
+    <!-- No `aria-live` here since A-47 defect 9: the ONE polite region for the whole queue story lives in
+         App.svelte and announces the count, the start of a run and its end. Two regions saying the same
+         thing is two announcements. -->
+    <div class="cta cta--busy">
       <span class="cta__spinner" aria-hidden="true"></span>
-      <span>{stale || pendingCount ? t('results.stale.running') : tf('results.banner.simulating', { status: t('results.header.recomputing') })}</span>
+      <span>{tf('results.banner.simulating', { status: t('results.header.recomputing') })}</span>
     </div>
-  {:else if stale}
-    <!-- A-47 (Auke, 3 Aug 2026), the same band the company portal has carried since 27 July. It says three
-         things in the order they matter: the numbers below are old, HOW MANY settings changed, and the one
-         button that fixes it. "Zet alles terug" is the way out for someone who moved a slider by accident —
-         without it the only escape from the band is an 11-second run they did not want. -->
-    <div class="cta cta--stale" role="status" aria-live="polite" data-testid="results-stale-banner">
-      <span class="cta__mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 16.5v.5"/></svg>
-      </span>
-      <span>{t('results.stale.title')}
-        <span class="cta__note" data-testid="results-stale-count">{tf('results.stale.body', { n: pendingCount })}</span>
-      </span>
-      <span class="cta__actions">
-        <button type="button" class="cta__run" onclick={() => onrunyear?.()} data-testid="results-stale-run">{t('results.stale.run')}</button>
-        <button type="button" class="cta__undo" onclick={() => ondiscard?.()} data-testid="results-stale-discard">{t('results.stale.discard')}</button>
-      </span>
-    </div>
-  {:else if !isFullYear}
-    <div class="cta">
-      <span class="cta__mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 4 4-4 4"/></svg>
-      </span>
-      <span>{t('results.banner.clickToRun')}
-        <span class="cta__note">{t('results.banner.clickToRunNote')}</span>
-      </span>
+  {:else if stale || !isFullYear}
+    <!-- ── A-47: THE BANNER IS THE BUTTON ─────────────────────────────────────────────────────────────────
+         It kept its words, its play glyph and its place, and it is now a real <button> that starts the run —
+         until today it was a plain <div> telling the reader to go left and pick a scenario, which was the one
+         thing that DID start a run behind their back. It stands up in two cases:
+           · something is queued (`stale`) — then it also says how many settings are waiting, and a ghost
+             "put everything back" sits beside it, exactly as on the company screen;
+           · no full year has been computed yet (`!isFullYear`) — the first-run case it already covered.
+         `aria-live` is not on this: it is a control, and a control that announces itself on every change
+         would talk over the reader. The band that DOES announce is the busy one above. -->
+    <div class="ctarow">
+      <button
+        type="button"
+        class="cta"
+        data-testid="results-run"
+        bind:this={runBtnEl}
+        title={stale ? t('results.stale.runTitle') : t('results.stale.runFirstTitle')}
+        disabled={!onrun}
+        onclick={startRun}>
+        <span class="cta__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 4 4-4 4"/></svg>
+        </span>
+        <span>{t('results.banner.clickToRun')}
+          <span class="cta__note" data-testid="results-stale-count">
+            {#if stale}{tf('results.stale.body', { n: pendingCount })}{:else}{t('results.banner.clickToRunNote')}{/if}
+          </span>
+        </span>
+      </button>
+      {#if stale && ondiscard}
+        <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost cta__discard" data-testid="results-discard"
+                onclick={() => ondiscard?.()}>{t('results.stale.discard')}</button>
+      {/if}
     </div>
   {/if}
+  <!-- A-47 defect 3: A FAILED RUN NEVER REPLACES THE APPLICATION. It used to set the app-level `error`,
+       which swapped the entire screen — map, left rail, results, run button, discard button — for one
+       hard-coded panel saying the DATASET could not be loaded, which was false: only the recompute failed,
+       and the only way back was a reload. It now prints the engine's own sentence right here, beside the
+       button that started it, with the queue and both buttons still standing. Same shape as the company
+       screen's `company-rejected` line. -->
+  {#if runError}
+    <div class="runerr" role="alert" data-testid="results-run-error">
+      <p>{t('results.stale.runFailed')} — {runError}</p>
+      {#if ondismisserror}
+        <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="results-run-error-ok"
+                onclick={() => ondismisserror?.()}>{t('results.stale.dismissError')}</button>
+      {/if}
+    </div>
+  {/if}
+  <!-- A-47 defects 1 and 2: a run that succeeded but did NOT do what was asked still has to say so. Neither
+       of these is a failed run, so neither uses the line above; both sit beside the same button. -->
+  <RunNotices {notHonoured} {refreshFailed} {onreload} />
 
   <!-- ===== 3. THE CONTROL CARD - sub-pills, then the selected chart's radio chains ===========================
        The original's white card with the teal border: a light band carrying the chart pills (Profielen /
@@ -626,48 +703,26 @@
        under Financieel; CO2 uitstoot under Duurzaamheid - all three orders already correct in results.ts),
        and under that band the radios belonging to the PILL YOU PICKED. -->
   <div class="ctrlcard">
-    <!-- The fixed pool of 6 chart-slot buttons: re-labelled per mode, hidden when the mode loads fewer.
-         A2: the loose teal pills became the app's one choice-list shape (SegmentedControl). -->
-    <!-- A-40 (Auke, 27 Jul): ONE ROW. The six slot words are short now, so the strip runs `layout="row"`
-         (no wrapping) and `.pillband--slots` below keeps the six on a single line at the rail width.
-         Labels still come from `t(c.labelKey)` \u2014 nothing is spelled out here. -->
+    <!-- ONE menu, every button equal (A-42, Auke: "we drop the limit and forget it ever existed"). Every chart
+         the mode has is a button here; the strip wraps onto a second line when the words need it. The six-plus-
+         indented-row split this replaces existed only because the original could not draw a seventh button.
+         A2: the loose teal pills became the app's one choice-list shape (SegmentedControl).
+         Labels come from `t(c.labelKey)` \u2014 nothing is spelled out here. -->
     <div class="pillband pillband--slots">
       <SegmentedControl
-        layout="row"
+        layout="wrap"
         size="sm"
         ariaLabel={t('results.header.chartGroup')}
         controls="results-tabpanel"
         idPrefix="chart-slot-"
         value={slot}
         onselect={(v) => (slot = v as number)}
-        options={slots.slice(0, MAX_CHART_SLOTS).map((c, i) => ({
-          value: i, label: t(c.labelKey), title: t(c.titleKey),
+        options={slots.map((c, i) => ({
+          value: i,
+          label: `${t(c.labelKey)}${c.available ? '' : ' \u25CB'}`,
+          title: c.available ? t(c.titleKey) : `${t(c.titleKey)} - ${t('results.blocked.title')}`,
         }))} />
     </div>
-
-    <!-- G5-F1: the overflow row. The original keeps exactly six buttons per mode and silently drops the rest;
-         this frontend keeps the six and shows what fell out, labelled, so nothing is unreachable. -->
-    {#if overflow.length > 0}
-      <div class="pillband pillband--overflow">
-        <!-- A-40: the caption ("Past niet in de zes knoppen van het origineel") is off the screen. The two
-             groups stay TELLABLE APART WITHOUT it and without colour: the overflow strip sits behind a dashed
-             rule, is indented, and is the small size. Its name lives on as the strip's `ariaLabel`, so a
-             screen reader is told exactly what this second group is. -->
-        <SegmentedControl
-          layout="wrap"
-          size="sm"
-          ariaLabel={t('results.overflow.title')}
-          controls="results-tabpanel"
-          idPrefix="chart-slot-"
-          value={slot}
-          onselect={(v) => (slot = v as number)}
-          options={overflow.map((c, j) => ({
-            value: MAX_CHART_SLOTS + j,
-            label: `${t(c.labelKey)}${c.available ? '' : ' \u25CB'}`,
-            title: c.available ? t(c.titleKey) : `${t(c.titleKey)} - ${t('results.blocked.title')}`,
-          }))} />
-      </div>
-    {/if}
 
     <!-- The radio chains of the selected chart. Energiestromen has none in the original either, and neither
          does any Financieel or Duurzaamheid pill - their control card is empty there too
@@ -720,6 +775,12 @@
        verliest rand/schaduw/achtergrond (zie .resultsurface in de stijlen), zodat het echt één
        oppervlak leest en geen kaart-in-kaart. -->
   <div class="resultsurface">
+  <!-- A-47, cue two of three: the WORD above the results, so the grey underneath is never the only thing
+       saying that these numbers are old. Same word and same dashed box as the company screen's tag. It
+       reads `verouderd`, not `fout` — the numbers are not wrong, they are from the previous run. -->
+  {#if dimmed}
+    <p class="stale-tag" data-testid="results-stale-tag">{t('results.stale.tag')}</p>
+  {/if}
   <!-- ===== 4. THE BIG CHART TITLE + info button ============================================================
        (was: blocky display face OUTSIDE the white card, like the original — overruled by Auke 26 Jul) -->
   {#if chart}
@@ -764,8 +825,11 @@
     </div>
   {/if}
 
-  <!-- Large graph area: exactly ONE chart, the selected slot -->
-  <div id="results-tabpanel" role="tabpanel" aria-labelledby={`chart-slot-${slot}`} tabindex="0" class="flex flex-col gap-3">
+  <!-- Large graph area: exactly ONE chart, the selected slot.
+       `is-stale` is what dims every chart canvas inside it (A-47 defect 8) — see `.lux-chart-host` in the
+       style block. It is also the element focus lands on when a run ends and the run button is gone. -->
+  <div id="results-tabpanel" role="tabpanel" aria-labelledby={`chart-slot-${slot}`} tabindex="0"
+       class="flex flex-col gap-3" class:is-stale={dimCharts} bind:this={resultsRegionEl}>
   {#if chart}
     {#if chart.available}
       <!-- The card carries no title of its own any more: the original puts the blocky all-caps chart name and
@@ -822,6 +886,29 @@
                LIVE comes first and stands on its own: it plays the computed year back on a clock, so the
                carrier and resolution rows say nothing about it and are simply not read here. -->
           {#if profPeriod === 'live'}
+            <!-- ── A-47: THE LIVE VIEW IS THE ONE EXCEPTION, AND IT SAYS WHY ──────────────────────────────
+                 Auke's premise for this exception was that the live view "simply calculates the next day on
+                 the new settings", so it may keep going while everything else waits. It does not calculate
+                 anything. Two files in this repo state it outright — LiveSimChart.svelte:2-7 ("wat hier
+                 meeloopt is dus een CURSOR over een jaar dat al berekend is - afspelen, niet rekenen") and
+                 lib/map/sunClock.svelte.js:11-14 — and LiveSimControls.svelte:28-31 already prints it on
+                 screen. Its data is `data.yearBalance_kW`: the very payload the queue has just invalidated.
+                 So the honest version of what was asked:
+                   · it KEEPS RUNNING — not frozen, not disabled, not dimmed away. That half of the ask holds,
+                     and an animation that stops dead is a worse answer than one that admits what it shows;
+                   · it carries a line saying it is playing the PREVIOUS run, because that is what it is.
+                 What is deliberately NOT built here is a forward simulation. Inventing one would mean writing
+                 physics into the frontend that only the engine has, and the engine has no per-day entry
+                 point — `f_runRapidSimulation` computes the whole year in one call (11-16 s measured). -->
+            {#if stale}
+              <p class="livenote" data-testid="results-live-stale-note">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px">
+                  <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+                </svg>
+                <span>{t('results.stale.liveNote')}</span>
+              </p>
+            {/if}
             <LiveSimControls />
             <LiveSimChart yearBalance_kW={data.yearBalance_kW} timeStep_h={timeStep}
                           summerWeek={liveSummerWeek} winterWeek={liveWinterWeek} height={H.main} />
@@ -1482,6 +1569,64 @@
     border: none;
     box-shadow: none;
   }
+
+  /* A-47, cue two: the "verouderd" tag above the results. Copied value for value from CompanyPanel's
+     `.stale-tag`, so the two screens print the same badge. `flex: none` + `align-self` keep it to its own
+     width inside the column, and the dashed border is a SHAPE cue — it survives greyscale. */
+  .stale-tag {
+    flex: none;
+    align-self: flex-start;
+    margin: 0;
+    padding: 0 var(--lux-space-1_5);
+    border: 1px dashed var(--lux-border-strong);
+    border-radius: var(--lux-radius-sm);
+    font-size: var(--lux-text-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--lux-text-muted);
+  }
+
+  /* A-47 defect 8 — THE CHART CANVASES DIM WITH THE TILES. One rule reaches every chart on this screen,
+     because ChartPanel and NetloadHeatmap both carry `.lux-chart-host` on their outer box: no chart can be
+     forgotten, and a chart added tomorrow is covered the day it is added. The live view has no such host,
+     so it never dims — and `is-stale` is not even set while it is on screen (see `dimCharts`).
+     THE SECOND RULE UNDOES A DOUBLE DIM. Five of the existing `opacity-60` wrappers already contain a
+     chart, and 0.6 x 0.6 = 0.36 would make those few charts read as disabled instead of out of date. Inside
+     such a wrapper the host keeps its own opacity at 1 and inherits the wrapper's 0.6 — so every chart on
+     the screen lands on exactly the same 0.6 as every tile, whichever way it got there. */
+  #results-tabpanel.is-stale :global(.lux-chart-host) { opacity: 0.6; }
+  #results-tabpanel.is-stale :global(.opacity-60 .lux-chart-host) { opacity: 1; }
+
+  /* A-47 defect 3 — a failed run's own line, beside the button that started it. Same shape as the company
+     screen's rejection line: the engine's sentence, and a way to dismiss it that leaves the queue alone. */
+  .runerr {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--lux-space-2);
+    margin-bottom: var(--lux-space-3);
+    padding: var(--lux-space-2) var(--lux-space-3);
+    border: 1px solid var(--lux-danger-fg);
+    border-radius: var(--lux-radius-md);
+    background: var(--lux-danger-bg);
+  }
+  .runerr p { margin: 0; font-size: var(--lux-text-xs); color: var(--lux-danger-fg); }
+
+  /* A-47, the live view's exception: it keeps playing, and says which run it is playing. Not dimmed —
+     the reasoning is in the markup, at the LiveSimControls block. */
+  .livenote {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--lux-space-1_5);
+    margin-bottom: var(--lux-space-2);
+    padding: var(--lux-space-1_5) var(--lux-space-2);
+    border: 1px dashed var(--lux-border-strong);
+    border-radius: var(--lux-radius-sm);
+    font-size: var(--lux-text-xs);
+    line-height: 1.35;
+    color: var(--lux-text-muted);
+  }
   /* ...and its INNER PADDING goes with the chrome (Peter, 29 Jul: "de grafieken zijn weer smaller
      geworden", Auke: "200 % eens"). Panel wraps whatever it is given in a `p-4` box. That box made sense
      when Panel was a card of its own; inside .resultsurface it is a SECOND inset on top of this card's own
@@ -1590,32 +1735,28 @@
   .cta__note { display: block; margin-top: 2px; font-size: var(--lux-text-xs); opacity: 0.75; }
   .cta--busy { justify-content: center; }
 
-  /* A-47 — the out-of-date band. The two buttons sit at the far end so the sentence reads first and the
-     action second; they wrap under it when the column is narrow rather than squeezing the text. The band
-     borrows the CTA's own colours, so it is the same object the screen already had, not a new species. */
-  .cta--stale { flex-wrap: wrap; }
-  .cta__actions { margin-left: auto; display: flex; align-items: center; gap: var(--lux-space-2); }
-  .cta__run, .cta__undo {
+  /* ── A-47: the banner is now a button, with the ghost "put everything back" beside it ──────────────────
+     The row carries the negative margin that used to sit on `.cta`, so the block still hangs straight off
+     the tab bar; the button inside it drops that margin and stretches. Everything else about `.cta` is
+     untouched — same fill, same border, same type — because the banner had to keep its look. */
+  .ctarow {
     flex: none;
-    min-height: 32px;
-    padding: 0 var(--lux-space-3);
-    border-radius: var(--lux-radius-sm);
-    font-size: var(--lux-text-sm);
+    display: flex;
+    align-items: stretch;
+    gap: var(--lux-space-2);
+    margin-top: calc(-1 * var(--lux-space-3));
+  }
+  .ctarow .cta {
+    flex: 1 1 auto;
+    margin-top: 0;
+    text-align: left;
     cursor: pointer;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
   }
-  .cta__run {
-    background: var(--lux-accent-fill);
-    color: var(--lux-on-accent);
-    border: 1px solid var(--lux-accent-strong);
-    font-weight: 600;
-  }
-  .cta__undo {
-    background: transparent;
-    color: inherit;
-    border: 1px solid var(--lux-border-strong);
-  }
-  .cta__run:hover, .cta__undo:hover { filter: brightness(1.08); }
-  .cta__run:focus-visible, .cta__undo:focus-visible { outline: 2px solid var(--lux-accent-fill); outline-offset: 2px; }
+  .ctarow .cta:hover { border-color: var(--lux-accent-border); box-shadow: var(--lux-shadow-1); }
+  .ctarow .cta:focus-visible { outline: 2px solid var(--lux-accent); outline-offset: 2px; }
+  .ctarow .cta:disabled { cursor: default; opacity: 0.6; }
+  .cta__discard { flex: none; align-self: center; }
   .cta__spinner {
     flex: none;
     width: 16px; height: 16px;
@@ -1654,19 +1795,17 @@
      fill, and the two are meant to read as one surface — a hairline here would draw the line straight
      under the open tab and undo the merge Auke asked for. */
 
-  /* A-40 — ONE ROW for the six chart slots. The words are short now (Profielen · Totalen · Net · Stromen ·
-     Opslag · Balans; Profiles · Totals · Grid · Flows · Storage · Balance), so the strip is told never to
-     wrap and to shrink-with-ellipsis instead. Natural widths, left-aligned, exactly as the original draws
-     its pill row — NOT stretched to the full width, because a mode with one chart (Duurzaamheid) would
-     then show one segment the width of the rail.
-     Arithmetic at the narrow rail (--lux-rail-right-w 440px): 440 − 2×1 card border − 2×12 band padding =
-     414px of track; the six segments measure 6 labels (≈ 254px at --lux-text-xs) + 6×16px button padding
-     + 5×2px gaps + 6px strip padding + 2px strip border ≈ 380px, so ≈ 34px spare. Should a rename ever
-     overrun that, `min-width: 0` + the label's own ellipsis shorten what is SHOWN and keep the single
-     line; the full text stays in each segment's title attribute. Labels come from t(); none is written here.
-     `> :global(div)` is the per-option wrapper SegmentedControl always renders around its button. */
-  .pillband--slots { flex-wrap: nowrap; }
-  .pillband--slots :global(.seg) { flex: 0 1 auto; min-width: 0; max-width: 100%; flex-wrap: nowrap; }
+  /* A-42 — ONE menu, and it WRAPS. Every chart of the mode is a button of the same size in the same strip;
+     when the words no longer fit the rail the strip runs onto a second line, and every button on that
+     second line is the equal of the ones above it. What this replaced was six buttons plus a separate
+     indented row behind a dashed rule, which existed only to hold the charts a six-button ceiling pushed
+     out — a ceiling the original had because its buttons were canvas shapes it could not add to while
+     running. Nothing here has that ceiling, so the split is gone and the arithmetic that used to keep six
+     labels on one line went with it.
+     Natural widths, left-aligned, exactly as the original draws its pill row — NOT stretched to the full
+     width, because a mode with one chart (Duurzaamheid) would then show one segment the width of the rail.
+     Labels come from t(); none is written here. */
+  .pillband--slots :global(.seg) { flex: 0 1 auto; min-width: 0; max-width: 100%; }
   .pillband--slots :global(.seg > div) { min-width: 0; }
   .pillband--slots :global(.seg .seg__btn) {
     min-width: 0;
@@ -1674,19 +1813,9 @@
     padding-right: var(--lux-space-2);
   }
   .pillband--slots :global(.seg .seg__label) { min-width: 0; }
-
-  /* The overflow group without its caption. It stays tellable apart from the six above by SHAPE and
-     POSITION only — dashed rule above it, indented, and rendered at the small size. */
-  .pillband--overflow {
-    border-top: 1px dashed var(--lux-border-strong);
-    padding-top: var(--lux-space-1_5);
-    padding-left: var(--lux-space-5);
-  }
-  /* A2 (Auke, 26 Jul): the round teal sub-pills are gone. Both rows are now SegmentedControl — the same
+  /* A2 (Auke, 26 Jul): the round teal sub-pills are gone. The row is a SegmentedControl — the same
      connected square choice-list as the header — so .pill / .lradio and their variants have no markup
-     left to style and were deleted rather than left to rot. The two GROUPS are still tellable apart
-     without colour and, since A-40, without a caption either: the overflow row has the dashed rule above
-     it, a 24px indent and the smaller size. */
+     left to style and were deleted rather than left to rot. */
 
   /* ---- The radio chains, in the original's stacked rows: a group word, then the options. */
   .radioarea {

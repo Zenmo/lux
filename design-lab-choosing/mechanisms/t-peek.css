@@ -1,0 +1,188 @@
+/* ============================================================================
+   MECHANISM T — "Peek". Six tiles and one list that is usually not there.
+
+   Every rule is scoped to [data-mech="t"]; the keyframes are named t-… so two
+   mechanisms cannot collide in the all-eleven view. No colour value is written
+   here: everything is a token out of frontend/src/lux/lux-tokens.css, so this
+   card moves when the app moves.
+   ============================================================================ */
+
+/* z-index 1 makes the root a positioned box that paints ABOVE the sentence and
+   the result panel that follow it in the flow — without it the list opens
+   underneath the very panel it is previewing. */
+[data-mech="t"] {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+[data-mech="t"] button { font: inherit; cursor: pointer; }
+
+/* ------------------------------------------------------------- the six tiles */
+
+[data-mech="t"] .t__hub {
+  display: flex;
+  align-items: center;
+  gap: var(--lux-space-1_5, 6px);
+  padding: 5px;
+  max-width: 100%;
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+}
+
+[data-mech="t"] .t__sep {
+  flex: none;
+  width: 1px;
+  height: 26px;
+  margin: 0 2px;
+  background: var(--lux-border-strong);
+}
+
+[data-mech="t"] .t__tile {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 44px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--lux-radius-sm);
+  background: transparent;
+  color: var(--lux-text-muted);
+  transition: background var(--lux-transition), color var(--lux-transition), transform var(--lux-transition);
+}
+[data-mech="t"] .t__tile:hover { color: var(--lux-text); background: var(--lux-surface); }
+/* The open mode is filled rather than tinted: a solid token background is the
+   only one whose contrast against the glyph can actually be measured. */
+[data-mech="t"] .t__tile.is-on {
+  background: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  border-color: var(--lux-accent-fill);
+}
+[data-mech="t"] .t__tile.is-open {
+  border-color: var(--lux-accent-border);
+  background: var(--lux-surface);
+  color: var(--lux-accent-strong);
+}
+[data-mech="t"] .t__tile.is-on.is-open {
+  background: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  border-color: var(--lux-accent-fill);
+}
+[data-mech="t"] .t__tile.is-pressing { transform: scale(0.94); }
+[data-mech="t"] .t__tile:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
+
+[data-mech="t"] .t__ic { display: flex; align-items: center; justify-content: center; height: 20px; }
+
+/* The grip: three dots meaning "there is a list under here". On the open mode
+   tile it is replaced by the current chart's glyph — a reminder of where you
+   are, not a control, so it is aria-hidden and never clickable on its own. */
+[data-mech="t"] .t__grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 14px;
+  pointer-events: none;
+}
+[data-mech="t"] .t__grip::before {
+  content: '';
+  display: block;
+  width: 15px;
+  height: 3px;
+  opacity: 0.55;
+  background-image: radial-gradient(currentColor 42%, transparent 46%);
+  background-size: 5px 3px;
+  background-repeat: repeat-x;
+  transform-origin: 50% 50%;
+}
+[data-mech="t"] .t__grip--chart::before { display: none; }
+[data-mech="t"] .t__grip--chart { opacity: 0.85; }
+
+/* The dots stretch into a bar over exactly the hold window, so the hold has a
+   visible length instead of being a guess. */
+@keyframes t-hold {
+  from { transform: scaleX(0.4); opacity: 0.45; }
+  to { transform: scaleX(1.35); opacity: 1; }
+}
+[data-mech="t"] .t__tile.is-pressing .t__grip::before {
+  animation: t-hold 260ms ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-mech="t"] .t__tile { transition: none; }
+  [data-mech="t"] .t__tile.is-pressing { transform: none; }
+  [data-mech="t"] .t__tile.is-pressing .t__grip::before { animation: none; opacity: 1; }
+}
+
+/* --------------------------------------------------------------- the list -- */
+
+[data-mech="t"] .t__peek {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  top: 100%;
+  min-width: 116px;
+  max-width: 240px;
+  padding: 6px;
+  background: var(--lux-overlay);
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-md);
+  box-shadow: var(--lux-shadow-3);
+}
+[data-mech="t"] .t__peek[hidden] { display: none; }
+
+[data-mech="t"] .t__caret {
+  position: absolute;
+  top: -5px;
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  background: var(--lux-overlay);
+  border-left: 1px solid var(--lux-border-strong);
+  border-top: 1px solid var(--lux-border-strong);
+}
+
+/* A heading, not a label on a control — the buttons under it stay icon-only. */
+[data-mech="t"] .t__cap {
+  margin: 0 0 4px;
+  padding: 2px 6px 4px;
+  border-bottom: 1px solid var(--lux-border);
+  font: 700 var(--lux-text-xs)/1.2 var(--lux-font-body);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-mech="t"] .t__list { display: flex; flex-direction: column; gap: 2px; }
+
+[data-mech="t"] .t__opt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--lux-radius-sm);
+  background: transparent;
+  color: var(--lux-text);
+  transition: background var(--lux-transition), color var(--lux-transition);
+}
+[data-mech="t"] .t__opt:hover { background: var(--lux-surface-2); }
+/* aria-checked follows the LIVE state, so while you are peeking the fill sits
+   on the option you are previewing — the highlight and the panel agree. */
+[data-mech="t"] .t__opt[aria-checked="true"] {
+  background: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  border-color: var(--lux-accent-fill);
+}
+[data-mech="t"] .t__opt:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: -2px; }

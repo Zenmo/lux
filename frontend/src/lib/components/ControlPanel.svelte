@@ -58,6 +58,13 @@
     oninput,
     onscenario,
     busy = false,
+    // ── A-47: which controls are waiting for the next run ──────────────────────────────────────────────
+    // App collects every move instead of sending it (see "NOTHING RECOMPUTES BY ITSELF" in App.svelte).
+    // This component only READS the queue to mark the controls that are in it; it never writes to it.
+    /** control id -> queued value. A key being present is the whole test. */
+    pending = {},
+    /** the queued scenario name, or null. Its own slot: it is one setting, not one per slider. */
+    pendingScenario = null,
     // The original's fourth TYPE button. Auke, 26 Jul: it is a TYPE like the other three, so choosing it
     // fills the context card below with the e-hub content — it does NOT open a floating panel any more.
     // `onehub(on)` tells App the E-hub type was picked (true) or left for another type (false); App owns the
@@ -71,15 +78,7 @@
     ehubCard = undefined,
     /** Blocky card title for the e-hub slot; App varies it with the hub's phase. */
     ehubTitle = 'ENERGY HUB',
-    /**
-     * A-47 — the ids of the controls that have been moved since the last run of the year. App owns the queue;
-     * this component only marks them. Without the mark the out-of-date band can tell you THAT three settings
-     * changed but not WHICH, and on a panel with 23 sliders across several pages that is a hunt.
-     */
-    changed = [],
   } = $props()
-
-  const changedSet = $derived(new Set(changed))
 
   // svelte-ignore state_referenced_locally -- initial value only, on purpose; the $effect below re-validates
   // activeTab on every catalog change, so the live reference the warning asks for exists one line down.
@@ -173,14 +172,22 @@
   //
   // The catalog knowledge stays here as well: only THIS component knows which ids the engine serves right now
   // and what range each one has, so it is here that a saved value is accepted, skipped as gone, or skipped as
-  // out of range — counted, never clamped silently. Writing calls `oninput` per slider, which App collects in
-  // its 220 ms debounce, so one load is ONE POST /values and one recompute.
+  // out of range — counted, never clamped silently. Writing calls `oninput` per slider, which since A-47 App
+  // QUEUES instead of sending: loading a slot fills the queue and marks every slider it touched, and the
+  // reader presses the run button once for the lot. Nothing recomputes on the load itself.
   const sliderDefs = $derived.by(() => {
     /** @type {Record<string, any>} */
     const out = {}
     for (const tab of catalog.tabs ?? []) for (const g of tab.groups ?? []) for (const s of g.sliders ?? []) out[s.id] = s
     return out
   })
+  // A-47, DECIDED AND WRITTEN DOWN: a slot saves WHAT THE CONTROLS SAY, queue included — not the state the
+  // engine last computed. Saving while something is queued therefore stores the queued positions and the
+  // scenario the radio is standing on. That is the symmetric half of `write` below, which loads a slot INTO
+  // the queue: what you save is what you get back, and pressing the run button after either one gives the
+  // same numbers. The alternative — saving the last COMPUTED state — would quietly ignore settings the
+  // reader can see on the screen at the moment they press Save, which is the more surprising of the two.
+  // A slot is a set of control positions to come back to; it never claims to be a set of results.
   $effect(() => {
     registerScenarioSource({
       read: () => ({ scenario: catalog?.scenario ?? null, values: { ...sliderValues } }),
@@ -243,6 +250,16 @@
 
 <!-- The ⓘ that belongs to one scenario segment. Passed to SegmentedControl as its `after` snippet, so the
      button lands beside its own segment and keeps working exactly as before (same InfoPopover, same text). -->
+<!-- A-47: the word next to a control that is waiting for the next run. The WORD, not a colour — this app
+     never lets ink carry a meaning on its own, and the dashed box reads in greyscale too. -->
+<!-- The mark carries an `id` so the control it belongs to can point at it with `aria-describedby`. Without
+     that link it is a loose <span> a screen reader never reads together with the slider it is about. -->
+{#snippet changedTag(id)}
+  {#if id in pending}
+    <span class="z1-chg" id={`chg-${id}`} data-testid="z1-changed-tag" data-control={id}>{t('results.stale.changed')}</span>
+  {/if}
+{/snippet}
+
 {#snippet scenarioInfoBtn(opt)}
   <InfoPopover title={opt.label} info={scenarioInfo(opt.label, catalog.scenarios.indexOf(opt.value))} />
 {/snippet}
@@ -285,16 +302,30 @@
        card below, where the sliders it steers are. `z1-scenario` still names this section, so anything that
        targets it keeps working; it just no longer contains the tablist. ──────────────────────────────── -->
   <section class="lux-panel z1-block" data-testid="z1-scenario">
-    <h2 class="z1-heading">Scenario</h2>
+    <h2 class="z1-heading">Scenario
+      <!-- A queued scenario is ONE setting, so its mark sits on the block, not on each option. It carries an
+           `id` for the same reason the per-slider marks do: the choice list points at it with
+           `aria-describedby`, so entering the group reads "Scenario, gewijzigd". -->
+      {#if pendingScenario !== null}
+        <span class="z1-chg" id="chg-scenario" data-testid="z1-changed-scenario">{t('results.stale.changed')}</span>
+      {/if}
+    </h2>
     <!-- A2 (Auke, 26 Jul): the five ring-and-dot radios are now the header's connected square choice-list,
          stacked (layout="column") because the names are long. The ⓘ per scenario is NOT lost: it rides
          along in the `after` snippet, so it sits immediately right of its own segment, inside the same box
          — the original puts it in exactly that spot (chrome_qj2sOwbncI.png, left rail). -->
     <div class="z1-radios">
+      <!-- LOCKED WHILE THE YEAR RUNS, exactly like every slider, checkbox and dropdown below
+           (`disabled={busy}`). Without it the scenario radio was the ONE control still live during a run:
+           the click landed, the radio moved, and `runYear`'s success path then emptied the whole queue —
+           so an 11-second wait ended with the reader's scenario choice gone, no mark, no band, no message.
+           A control that cannot be queued during a run must not look clickable during one. -->
       <SegmentedControl
         as="radio"
         layout="column"
+        disabled={busy}
         ariaLabel={t('controls.scenarioGroup')}
+        describedby={pendingScenario !== null ? 'chg-scenario' : undefined}
         value={catalog.scenario}
         onselect={(v) => onscenario?.(v)}
         options={catalog.scenarios.map((name) => ({ value: name, label: name }))}
@@ -417,20 +448,19 @@
               <p class="z1-section" data-testid="z1-section">{PAGE_SECTION_TITLE[page.id]}</p>
             {/if}
             {#each page.sliders ?? [] as def (def.id)}
-              <div class="z1-ctl" class:is-changed={changedSet.has(def.id)}>
+              <!-- `chgId` points the control at its own `gewijzigd` mark through `aria-describedby`; it is
+                   undefined while the control is not queued, so nothing dangles. -->
+              {@const chgId = def.id in pending ? `chg-${def.id}` : undefined}
+              <div class="z1-ctl" class:is-changed={def.id in pending}>
                 <div class="z1-ctl-main">
                   {#if def.kind === 'CHECKBOX'}
-                    <Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
+                    <Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} describedby={chgId} />
                   {:else if def.kind === 'ENUM'}
-                    <Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
+                    <Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} describedby={chgId} />
                   {:else}
-                    <Slider {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
+                    <Slider {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} describedby={chgId} />
                   {/if}
-                  <!-- A-47: says WHICH settings the out-of-date band is counting. A word, not only a colour —
-                       Auke is colourblind, so colour is never the only carrier on this panel. -->
-                  {#if changedSet.has(def.id)}
-                    <span class="z1-chg" data-testid="z1-changed-tag" data-control={def.id}>{t('results.stale.changed')}</span>
-                  {/if}
+                  {@render changedTag(def.id)}
                 </div>
                 <div class="z1-ctl-info"><InfoPopover title={def.label} info={sliderInfo(def)} /></div>
               </div>
@@ -611,21 +641,21 @@
   .z1-ctl-main { flex: 1; min-width: 0; }
   .z1-ctl-info { flex: none; padding-top: 2px; }
 
-  /* A-47 — a control whose value is queued but not yet computed. The word does the work; the tint and the
-     rule to its left are only support, because colour is never the only carrier on this panel. */
+  /* ── A-47: the mark on a control that is waiting for the next run ────────────────────────────────────
+     Same recipe as the company screen's `.chg` (CompanyPanel.svelte), so the two screens mark a queued
+     control identically: a dashed box with the WORD in it. Colour carries nothing here — the box shape and
+     the word both survive greyscale, which is the standing rule (Auke is colourblind). */
   .z1-chg {
     display: inline-block;
-    margin-top: 2px;
-    font-size: var(--lux-text-xs);
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    text-transform: lowercase;
-    color: var(--lux-accent-strong);
-  }
-  .z1-ctl.is-changed {
-    border-left: 2px solid var(--lux-accent-strong);
-    margin-left: -6px;
-    padding-left: 4px;
+    margin-left: var(--lux-space-1_5);
+    padding: 0 var(--lux-space-1);
+    border: 1px dashed var(--lux-border-strong);
+    border-radius: var(--lux-radius-sm);
+    font: 700 var(--lux-text-xs)/1.5 var(--lux-font-body);
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--lux-text-muted);
+    vertical-align: middle;
   }
 
   /* The original's sub-heading inside a page ("Regionaal niveau", "Lokaal niveau - Individuele assets

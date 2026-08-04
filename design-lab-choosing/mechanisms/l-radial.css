@@ -1,0 +1,310 @@
+/* ============================================================================
+   MECHANISM L — "Radial". The ring, the hub, and the word in the middle.
+
+   Two things this file has to get right, and nothing else matters much:
+
+   1. The ring must be CENTRED ON THE HUB, exactly, or the geometry in the JS
+      lies. Every position here is measured from the same centre the hit test
+      uses: the stage centres the hub, and the ring is centred on the stage.
+
+   2. The icon buttons must NOT eat pointer events. They carry the icons, the
+      aria labels and the tooltips, but the pointer is handled by angle-and-
+      distance maths on the ring container. pointer-events:none on .l__items is
+      therefore load-bearing, not tidiness — remove it and a wedge shrinks back
+      to the size of its 34-pixel button, which is the exact thing this
+      mechanism exists to avoid.
+
+   Every rule is scoped to [data-mech="l"]. Colour, spacing and radius come from
+   frontend/src/lux/lux-tokens.css; there is no literal colour in this file
+   except currentColor inside the icons themselves.
+   ============================================================================ */
+
+[data-mech="l"] {
+  display: block;
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+[data-mech="l"] button { font: inherit; cursor: pointer; }
+
+/* The resting footprint. It is mostly empty on purpose: at rest this mechanism
+   is one button, and the height is the room the ring needs to open into. */
+[data-mech="l"] .l__stage {
+  position: relative;
+  width: 100%;
+  height: 176px;
+  display: grid;
+  place-items: center;
+}
+
+/* ------------------------------------------------------------------- the hub */
+
+[data-mech="l"] .l__hub {
+  position: relative;
+  z-index: 1;
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--lux-accent-border);
+  border-radius: 50%;
+  background: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  box-shadow: var(--lux-shadow-2);
+  /* A drag must not become a page scroll on a touch screen, and a long press
+     must not become a text selection. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform var(--lux-transition), box-shadow var(--lux-transition);
+}
+[data-mech="l"] .l__hub:hover { box-shadow: var(--lux-shadow-3); }
+[data-mech="l"] .l__stage.is-open .l__hub { transform: scale(0.94); }
+
+/* The resting hint: nine faint dots where the nine charts live, so the ring is
+   half-learned before it has ever been opened. Not controls — no button, no
+   tabindex, no pointer events. */
+[data-mech="l"] .l__ghost {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.8;
+  transition: opacity var(--lux-transition);
+}
+[data-mech="l"] .l__ghost svg { display: block; }
+[data-mech="l"] .l__ghost-ring {
+  fill: none;
+  stroke: var(--lux-border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 2 6;
+}
+[data-mech="l"] .l__dot { fill: var(--lux-text-faint); }
+[data-mech="l"] .l__stage.is-open .l__ghost { opacity: 0; }
+
+/* ------------------------------------------------------------------ the ring */
+
+/* 340 x 340, centred on the hub. It is allowed to be taller than the card and to
+   cover the sentence and the result underneath — it is a transient menu — but at
+   340 px it stays well inside the 440 px column. */
+[data-mech="l"] .l__ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 340px;
+  height: 340px;
+  transform: translate(-50%, -50%);
+  z-index: 40;
+  animation: l-ring-in 120ms ease-out;
+}
+[data-mech="l"] .l__ring[hidden] { display: none; }
+
+[data-mech="l"] .l__svg {
+  display: block;
+  /* Events belong to the container, not to a path: the selection is computed,
+     never hit-tested. */
+  pointer-events: none;
+  filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.28));
+}
+
+[data-mech="l"] .l__disc {
+  fill: var(--lux-overlay);
+  stroke: var(--lux-border-strong);
+  stroke-width: 1;
+}
+/* The wedge fill sits close to the plate under it in both themes, so the wedge
+   BOUNDARY is carried by the stroke and the angular gap, not by a fill step —
+   measured 1.12:1 fill-against-plate in light, 1.08:1 in dark, which is why the
+   stroke is the strong border token and not the quiet one. */
+[data-mech="l"] .l__w {
+  fill: var(--lux-surface-2);
+  stroke: var(--lux-border-strong);
+  stroke-width: 1;
+  transition: fill var(--lux-transition);
+}
+/* SELECTED (this is what is on screen right now) versus LIVE (this is what you
+   will get if you let go). They must never be mistaken for each other, and
+   neither may lean on hue.
+   Selected is a heavy ring around the wedge plus a bigger icon: measured, its
+   FILL is only 1.02:1 against a plain wedge in the light theme, so the fill
+   alone would say nothing at all — the outline and the icon size carry it.
+   Live is a fill flip, a 4.3:1 luminance step, which no eye can miss. */
+[data-mech="l"] .l__w.is-sel {
+  fill: var(--lux-accent-subtle);
+  stroke: var(--lux-accent-fill);
+  stroke-width: 2.4;
+}
+[data-mech="l"] .l__w.is-live {
+  fill: var(--lux-accent-fill);
+  stroke: var(--lux-accent-fill);
+  stroke-width: 2.4;
+}
+[data-mech="l"] .l__tick {
+  stroke: var(--lux-border-strong);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+/* The dead zone. Land here and nothing is selected — the way out of a gesture
+   you have changed your mind about. */
+[data-mech="l"] .l__hole {
+  fill: var(--lux-surface);
+  stroke: var(--lux-border);
+  stroke-width: 1;
+}
+
+/* --------------------------------------------------------------- the icons */
+
+[data-mech="l"] .l__items {
+  position: absolute;
+  inset: 0;
+  /* Load-bearing: see the header. The buttons are for the keyboard, aria and the
+     tooltip; the pointer never touches them. */
+  pointer-events: none;
+}
+[data-mech="l"] .l__it {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--lux-text-muted);
+  transition: color var(--lux-transition), transform var(--lux-transition);
+}
+[data-mech="l"] .l__it--c { width: 34px; height: 34px; }
+[data-mech="l"] .l__it--p { width: 30px; height: 30px; }
+/* The size step is the second, colour-blind-proof half of "this is the one you
+   already have". */
+[data-mech="l"] .l__it.is-sel {
+  color: var(--lux-accent-strong);
+  transform: translate(-50%, -50%) scale(1.16);
+}
+[data-mech="l"] .l__it.is-live { color: var(--lux-on-accent); }
+/* A focused wedge must be visible even though the pointer cannot reach it. */
+[data-mech="l"] .l__it:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 1px; }
+
+/* --------------------------------------------------------------- the how-to */
+
+/* Sits above the stage's own z-index 40 ring, because it replaces it: opening
+   the panel closes the ring, so the two are never drawn at once. */
+[data-mech="l"] .l__help {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 41;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: 50%;
+  background: var(--lux-surface);
+  color: var(--lux-text-muted);
+  font: 700 var(--lux-text-sm)/1 var(--lux-font-body);
+  cursor: pointer;
+}
+[data-mech="l"] .l__help:hover {
+  color: var(--lux-accent-strong);
+  border-color: var(--lux-accent-border);
+  background: var(--lux-accent-subtle);
+}
+[data-mech="l"] .l__help[aria-expanded="true"] {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+}
+
+[data-mech="l"] .l__howto {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 42;
+  width: 400px;
+  max-width: 100%;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: var(--lux-space-4);
+  background: var(--lux-overlay);
+  color: var(--lux-text);
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-md);
+  box-shadow: var(--lux-shadow-3);
+}
+[data-mech="l"] .l__howto[hidden] { display: none; }
+[data-mech="l"] .l__howto-h {
+  margin: var(--lux-space-3) 0 var(--lux-space-1);
+  font: 700 var(--lux-text-xs)/1.3 var(--lux-font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+[data-mech="l"] .l__howto-h:first-child { margin-top: 0; }
+[data-mech="l"] .l__howto-l {
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: var(--lux-text-sm);
+  color: var(--lux-text-muted);
+}
+[data-mech="l"] .l__howto-l li { margin-bottom: var(--lux-space-1); }
+[data-mech="l"] .l__howto-p {
+  margin: 0;
+  font-size: var(--lux-text-sm);
+  color: var(--lux-text-muted);
+}
+[data-mech="l"] .l__howto-p--quiet {
+  margin-top: var(--lux-space-3);
+  padding-top: var(--lux-space-2);
+  border-top: 1px solid var(--lux-border);
+  color: var(--lux-text-faint);
+  font-size: var(--lux-text-xs);
+}
+[data-mech="l"] .l__howto b { color: var(--lux-text); font-weight: 700; }
+
+/* ------------------------------------------------------------- the readout */
+
+/* The word for the live wedge, in the middle of the ring, with no delay at all.
+   During a throw this is the label — the tooltip is what the keyboard gets. */
+[data-mech="l"] .l__read {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: max-content;
+  max-width: 160px;
+  pointer-events: none;
+  color: var(--lux-accent-strong);
+  text-align: center;
+}
+[data-mech="l"] .l__read-ic { display: inline-flex; }
+[data-mech="l"] .l__read-tx {
+  padding: 1px 7px;
+  border-radius: var(--lux-radius-full);
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border);
+  color: var(--lux-text);
+  font: 700 var(--lux-text-xs)/1.35 var(--lux-font-body);
+}
+[data-mech="l"] .l__ring.is-empty .l__read { color: var(--lux-text-faint); }
+[data-mech="l"] .l__ring.is-empty .l__read-tx { color: var(--lux-text-faint); font-weight: 600; }
+
+@keyframes l-ring-in {
+  from { transform: translate(-50%, -50%) scale(0.86); opacity: 0; }
+  to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-mech="l"] .l__ring { animation: none; }
+  [data-mech="l"] .l__hub,
+  [data-mech="l"] .l__ghost,
+  [data-mech="l"] .l__w,
+  [data-mech="l"] .l__it { transition: none; }
+}

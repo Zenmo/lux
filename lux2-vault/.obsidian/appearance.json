@@ -1,6 +1,7 @@
 {
   "cssTheme": "AnuPpuccin",
   "enabledCssSnippets": [
-    "wide-tables"
+    "wide-tables",
+    "kanban-collapsed-cards"
   ]
 }
