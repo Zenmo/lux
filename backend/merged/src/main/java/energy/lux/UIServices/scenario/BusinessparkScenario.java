@@ -1,11 +1,12 @@
-package energy.lux.Loader;
+package energy.lux.UIServices.scenario;
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static java.lang.Math.ceil;
 
 import energy.lux.Engine.*;
+import energy.lux.Engine.DataClasses.*;
 import energy.lux.Engine.GridConnections.*;
-import energy.lux.Loader.DataClasses.*;
+import energy.lux.Loader.LoaderRandom;
 import energy.lux.UIServices.scenario.*;
 
 /**

@@ -13,7 +13,7 @@ import energy.lux.Engine.EnergyAssets.*;
 import energy.lux.Engine.GridConnections.GridConnection;
 import energy.lux.Engine.ManagementClasses.AssetManagements.ChargingManagements.J_ChargingManagementGridBalancing;
 import energy.lux.Engine.OptionLists.*;
-import energy.lux.Utils.GISUtil;
+import energy.lux.Engine.Utils.GISUtil;
 import java.awt.Color;
 import java.lang.reflect.*;
 import java.util.*;

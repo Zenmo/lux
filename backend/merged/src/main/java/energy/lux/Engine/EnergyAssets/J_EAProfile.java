@@ -11,7 +11,7 @@ import energy.lux.Engine.DataClasses.*;
 import energy.lux.Engine.DataStructures.*;
 import energy.lux.Engine.EnergyAssets.I_ProfileAsset;
 import energy.lux.Engine.OptionLists.*;
-import energy.lux.Utils.LUXMath;
+import energy.lux.Engine.Utils.LUXMath;
 
 /**
  * J_EAProfile

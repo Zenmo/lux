@@ -15,7 +15,6 @@ import energy.lux.Engine.GridConnections.*;
 import energy.lux.Engine.ManagementClasses.AssetManagements.BatteryManagements.J_BatteryManagementPeakShaving;
 import energy.lux.Engine.ManagementClasses.AssetManagements.HeatingManagements.I_HeatingManagement;
 import energy.lux.Engine.OptionLists.*;
-import energy.lux.Loader.DataClasses.*;
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.stream.Collectors;

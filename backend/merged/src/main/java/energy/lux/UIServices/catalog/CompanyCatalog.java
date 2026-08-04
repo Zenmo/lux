@@ -1,13 +1,12 @@
 package energy.lux.UIServices.catalog;
 import energy.lux.Engine.*;
-import energy.lux.Engine.DataClasses.J_ConnectionMetaData;
+import energy.lux.Engine.DataClasses.*;
 import energy.lux.Engine.EnergyAssets.I_Vehicle;
 import energy.lux.Engine.GIS.GIS_Building;
 import energy.lux.Engine.GridConnections.*;
 import energy.lux.Engine.ManagementClasses.AssetManagements.ChargingManagements.*;
 import energy.lux.Engine.ManagementClasses.AssetManagements.CurtailManagements.*;
 import energy.lux.Engine.OptionLists.*;
-import energy.lux.Loader.DataClasses.*;
 import energy.lux.UIServices.scenario.*;
 import java.util.*;
 

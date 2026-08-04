@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import energy.lux.Engine.*;
 import energy.lux.Engine.EnergyAssets.*;
 import energy.lux.Engine.OptionLists.*;
-import energy.lux.Utils.LUXMath;
+import energy.lux.Engine.Utils.LUXMath;
 import org.junit.jupiter.api.Test;
 
 /**

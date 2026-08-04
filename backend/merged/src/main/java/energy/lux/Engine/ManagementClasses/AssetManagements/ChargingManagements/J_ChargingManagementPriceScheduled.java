@@ -12,7 +12,7 @@ import energy.lux.Engine.*;
 import energy.lux.Engine.DataClasses.*;
 import energy.lux.Engine.GridConnections.GridConnection;
 import energy.lux.Engine.OptionLists.OL_ChargingAttitude;
-import energy.lux.Utils.DoubleCompare;
+import energy.lux.Engine.Utils.DoubleCompare;
 import java.util.*;
 import zeroPackage.*;
 

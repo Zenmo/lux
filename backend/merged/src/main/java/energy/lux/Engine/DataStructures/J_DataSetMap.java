@@ -9,7 +9,7 @@ import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreType;
 import energy.lux.Engine.DataClasses.*;
 import energy.lux.Engine.OptionLists.OL_EnergyCarriers;
-import energy.lux.Utils.*;
+import energy.lux.Engine.Utils.DataSetConstructor;
 import java.io.*;
 import java.util.*;
 

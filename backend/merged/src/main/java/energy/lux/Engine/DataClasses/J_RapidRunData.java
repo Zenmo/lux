@@ -11,7 +11,7 @@ import energy.lux.Engine.*;
 import energy.lux.Engine.DataStructures.*;
 import energy.lux.Engine.GridConnections.GridConnection;
 import energy.lux.Engine.OptionLists.*;
-import energy.lux.Utils.LUXMath;
+import energy.lux.Engine.Utils.LUXMath;
 import java.util.*;
 
 /**

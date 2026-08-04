@@ -4,12 +4,11 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 import com.anylogic.engine.Utilities;
 import energy.lux.Engine.*;
-import energy.lux.Engine.DataClasses.J_TimeParameters;
+import energy.lux.Engine.DataClasses.*;
 import energy.lux.Engine.EnergyAssets.*;
 import energy.lux.Engine.GridConnections.GridConnection;
 import energy.lux.Engine.ManagementClasses.AssetManagements.BatteryManagements.J_BatteryManagementSelfConsumption;
 import energy.lux.Engine.OptionLists.*;
-import energy.lux.Loader.DataClasses.*;
 import java.util.*;
 
 /**

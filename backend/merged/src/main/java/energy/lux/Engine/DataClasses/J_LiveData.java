@@ -8,7 +8,7 @@ import com.anylogic.engine.analysis.*;
 import energy.lux.Engine.DataStructures.*;
 import energy.lux.Engine.EnergyAssets.J_EA;
 import energy.lux.Engine.OptionLists.*;
-import energy.lux.Utils.*;
+import energy.lux.Engine.Utils.DataSetConstructor;
 import java.util.EnumSet;
 
 /**

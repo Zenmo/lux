@@ -5,8 +5,8 @@ import energy.lux.Engine.EnergyAssets.*;
 import energy.lux.Engine.GridConnections.*;
 import energy.lux.Engine.ManagementClasses.AssetManagements.CurtailManagements.I_CurtailManagement;
 import energy.lux.Engine.OptionLists.*;
+import energy.lux.Engine.Utils.GISUtil;
 import energy.lux.Loader.LoaderRandom;
-import energy.lux.Utils.GISUtil;
 import java.util.*;
 import java.util.stream.Collectors;
 

@@ -7,7 +7,7 @@ import static java.lang.Math.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreType;
-import energy.lux.Utils.*;
+import energy.lux.Engine.Utils.LUXMath;
 import java.io.*;
 
 /**

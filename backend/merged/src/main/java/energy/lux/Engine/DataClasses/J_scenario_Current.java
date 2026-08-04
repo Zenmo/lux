@@ -1,4 +1,4 @@
-package energy.lux.Loader.DataClasses;
+package energy.lux.Engine.DataClasses;
 import com.anylogic.engine.Agent;
 import energy.lux.Engine.GridConnections.GridConnection;
 import energy.lux.Engine.OptionLists.*;

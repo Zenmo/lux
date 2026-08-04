@@ -9,7 +9,7 @@ import energy.lux.Engine.*;
 import energy.lux.Engine.DataClasses.*;
 import energy.lux.Engine.DataStructures.*;
 import energy.lux.Engine.OptionLists.*;
-import energy.lux.Utils.DoubleCompare;
+import energy.lux.Engine.Utils.DoubleCompare;
 
 /**
  * J_EAConversion
