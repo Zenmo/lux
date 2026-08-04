@@ -12,7 +12,7 @@
 // table key itself, so every text on the running app announces the row it comes from (`results.chart.balans`
 // sits on the Balans button). Same idea as i18next's `cimode`. It exists so ONE screenshot per screen is
 // self-annotating: the visible text IS the row in the word list, which answers "which row is this button?"
-// with no OCR and no tagging. See lux-vault\Plans\Research - UI text management (NL-EN).md §4, option C.
+// with no OCR and no tagging. See lux2-vault\Plans\Research - UI text management (NL-EN).md §4, option C.
 
 export type Lang = 'nl' | 'en' | 'key'
 

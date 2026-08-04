@@ -5,7 +5,7 @@
 # or just double-click tools\git-state.cmd
 #
 # It asks git and gh directly and prints the answer, then writes the same report to
-# lux-vault\git-state.md so you can open it in Obsidian. It is READ-ONLY: it changes nothing,
+# lux2-vault\git-state.md so you can open it in Obsidian. It is READ-ONLY: it changes nothing,
 # commits nothing, deletes nothing. It does one network read (git fetch) to know the latest
 # from GitHub; if you are offline it just says so and uses what it last knew.
 #
@@ -138,7 +138,7 @@ if ($last) {
 
 $text = ($L -join "`r`n")
 Write-Output $text
-$outFile = Join-Path $root 'lux-vault\Working now\Git state snapshot.md'
+$outFile = Join-Path $root 'lux2-vault\Working now\Git state snapshot.md'
 Set-Content -Path $outFile -Value $text -Encoding UTF8
 Write-Output ""
 Write-Output "(also written to $outFile - open it in Obsidian)"

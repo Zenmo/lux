@@ -587,7 +587,7 @@ export const LABELS = {
   // of them a row whose Dutch says afname). Renaming the keys would touch a dozen components for no
   // gain, so the key names are now deliberately out of step with the English they carry.
   // Background on why the two scopes are genuinely different numbers, with the measurements:
-  // `lux-vault/Working now/Worksheets/Dossier — Verbruik KPI scope-mix.md`.
+  // `lux2-vault/Working now/Worksheets/Dossier — Verbruik KPI scope-mix.md`.
   'common.offtake': { nl: 'afname', en: 'import' },
   'common.feedin': { nl: 'teruglevering', en: 'feed-in' },
   'common.peakOfftake': { nl: 'Piek afname', en: 'Peak import' },

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Template-driven member reordering - stage 2 of the Track C formatter.
 
-Implements EXACTLY section 3 (M1-M7) of lux-vault/Plans/"Readable Java template - Track C.md" and
+Implements EXACTLY section 3 (M1-M7) of lux2-vault/Plans/"Readable Java template - Track C.md" and
 nothing else. Every rule it does not implement, it refuses to guess at.
 
 The order it produces, top to bottom, inside a top-level type body:

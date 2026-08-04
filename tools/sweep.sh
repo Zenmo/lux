@@ -23,7 +23,7 @@
 set -u
 root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "sweep: not in a git repo"; exit 2; }
 cd "$root" || exit 2
-[ -d lux-vault ] || { echo "sweep: $root does not look like the lux2 repo — stopping"; exit 2; }
+[ -d lux2-vault ] || { echo "sweep: $root does not look like the lux2 repo — stopping"; exit 2; }
 
 # --- 1. stray dev servers: vite, and the design labs' own file servers -----------------
 killed=$(powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { \$_.CommandLine -match 'vite|serve\.mjs' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force; \$_.ProcessId }" | wc -l)
