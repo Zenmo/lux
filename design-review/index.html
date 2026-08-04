@@ -1,296 +1,1856 @@
 <!doctype html>
-<html lang="nl" data-theme="light">
+<html lang="nl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lumi — de rechterkolom, twintig manieren</title>
+<title>Lumi — de rechterkolom, een tentoonstelling</title>
+<!-- ==========================================================================
+  WOORDBUDGET: maximaal 300 zichtbare woorden op de hele pagina.
+    1 wand 52 · 2 podium 47 · 3 kanteling 10 · 4 arena 52 · 5 duel 12
+    6 voorstel 69 · 7 slot 58  — wie een zin toevoegt, schrapt er eerst een.
+  De panelen en mechanismen zelf zijn het werk, niet de tekst; hun woorden
+  tellen als tentoongesteld object, niet als bijschrift.
+  Bouwplan: scratchpad\leren\BOUWPLAN.md — beeld draagt, woord wijst aan.
+=========================================================================== -->
+
+<!-- het echte ontwerpsysteem, live van de server -->
 <link rel="stylesheet" href="/lux/lux-tokens.css">
-<style>
-  :root { --accent: var(--lux-brand-teal, #007e84); --geel: var(--lux-brand-yellow, #fcc200); }
-  html[data-theme="light"] { --bg:#f5f4f0; --surface:#ffffff; --ink:#1d1d1b; --muted:#54524d; --line:#d8d6d0; --tint:#e9f2f2; }
-  html[data-theme="dark"]  { --bg:#0d1b1d; --surface:#152628; --ink:#f2f1ec; --muted:#b9b7b0; --line:#2e4548; --tint:#1b3336; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 "Source Sans 3", "Segoe UI", sans-serif; }
-  header.top { position:sticky; top:0; z-index:5; display:flex; gap:16px; align-items:center; padding:10px 20px;
-    background:var(--surface); border-bottom:2px solid var(--accent); }
-  .wordmark { font-family: var(--lux-font-display, "HolonBLOCK2CAPS"), sans-serif; font-size:22px; letter-spacing:1px; color:var(--accent); }
-  nav { display:flex; gap:14px; flex-wrap:wrap; font-size:14px; }
-  nav a { color:var(--ink); text-decoration:none; border-bottom:2px solid transparent; padding:2px 0; }
-  nav a:hover { border-bottom-color: var(--accent); }
-  .themaknop { margin-left:auto; font:inherit; font-size:14px; padding:6px 14px; border:1.5px solid var(--ink);
-    border-radius:6px 6px 6px 14px; background:var(--surface); color:var(--ink); cursor:pointer; }
-  main { max-width: 980px; margin: 0 auto; padding: 28px 20px 80px; }
-  section { margin: 44px 0; }
-  h1 { font-family: var(--lux-font-display, "HolonBLOCK2CAPS"), sans-serif; font-size:40px; line-height:1.15; margin:18px 0 6px; color:var(--accent); }
-  h2 { font-family: var(--lux-font-heading, "HOLONline2"), sans-serif; font-size:26px; margin:0 0 12px; color:var(--accent); }
-  h3 { font-size:18px; margin:18px 0 8px; }
-  .ondertitel { color:var(--muted); font-size:18px; }
-  .kaart { background:var(--surface); border:1px solid var(--line); border-radius:6px 6px 6px 20px; padding:18px 20px; }
-  .callout { border-left:5px solid var(--geel); background:var(--tint); padding:12px 16px; border-radius:0 6px 6px 0; margin:14px 0; }
-  .rij { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:14px; }
-  .intro { display:grid; grid-template-columns: 240px 1fr; gap:24px; align-items:start; }
-  @media (max-width:720px){ .intro{ grid-template-columns:1fr; } }
-  figure.portret { margin:0; }
-  figure.portret .vlak { width:240px; height:240px; border-radius:6px 6px 6px 28px; background:var(--tint);
-    border:2px solid var(--accent); display:flex; align-items:center; justify-content:center; overflow:hidden; }
-  figure.portret img { width:100%; height:100%; object-fit:cover; display:block; }
-  figure.portret figcaption { font-size:13px; color:var(--muted); margin-top:6px; }
-  ol.rang { list-style:none; padding:0; margin:0; counter-reset: r; }
-  ol.rang > li { counter-increment: r; background:var(--surface); border:1px solid var(--line);
-    border-radius:6px 6px 6px 16px; padding:12px 16px; margin:10px 0; }
-  ol.rang > li::before { content: counter(r); font-family: var(--lux-font-heading, "HOLONline2"), sans-serif;
-    display:inline-block; min-width:30px; font-size:20px; color:var(--accent); }
-  ol.rang .letter { display:inline-block; min-width:26px; text-align:center; font-weight:700; border:1.5px solid var(--ink);
-    border-radius:6px; margin-right:8px; }
-  ol.rang .naam { font-weight:700; margin-right:8px; }
-  ol.rang .regel { color:var(--ink); }
-  ol.rang li.podium { border-left:5px solid var(--accent); }
-  details { margin-top:8px; }
-  summary { cursor:pointer; color:var(--accent); font-weight:600; font-size:14px; }
-  .jury { font-size:14px; border-top:1px dashed var(--line); margin-top:8px; padding-top:8px; }
-  .jury .crit { margin:6px 0; }
-  .jury .score { display:inline-block; min-width:52px; font-weight:700; }
-  .jury .kop { font-weight:700; }
-  .steel { font-size:15px; }
-  iframe.lab { width:100%; height:860px; border:1.5px solid var(--line); border-radius:6px 6px 6px 20px; background:var(--surface); }
-  .labhint { font-size:13px; color:var(--muted); margin:6px 0 0; }
-  footer { border-top:1px solid var(--line); margin-top:60px; padding:20px; font-size:13px; color:var(--muted); }
-  footer code { font-size:12px; }
-  a { color: var(--accent); }
-  .schets { width:100%; max-width:760px; display:block; margin:10px auto; }
-</style>
-</head>
-<body>
-<header class="top">
-  <span class="wordmark">LUMI</span>
-  <nav>
-    <a href="#wie">Wie ik ben</a>
-    <a href="#methode">Criteria en methode</a>
-    <a href="#look">Ronde 1 · de look</a>
-    <a href="#kiezen">Ronde 2 · het kiezen</a>
-    <a href="#advies">Advies</a>
-  </nav>
-  <button class="themaknop" id="thema" aria-pressed="false">◐ Donker</button>
-</header>
-<main>
-
-<section id="wie">
-  <h1>De rechterkolom, twintig manieren</h1>
-  <p class="ondertitel">Eén kolom, tien looks, tien manieren van kiezen — bekeken, gemeten en gewogen door Lumi.</p>
-  <div class="intro" style="margin-top:22px">
-    <figure class="portret">
-      <div class="vlak"><img src="data/portret.png" alt="Portret van Lumi" onerror="this.parentElement.innerHTML='<span style=&quot;font-family:var(--lux-font-display),sans-serif;font-size:64px;color:var(--accent)&quot;>L</span>'"></div>
-      <figcaption>Lumi — beeld en vormgeving bij Zenmo, sinds 4&nbsp;augustus&nbsp;2026.</figcaption>
-    </figure>
-    <div class="kaart">
-      <h2>Wie ik ben, in vijf regels</h2>
-      <p>Ik ben Lumi — licht (Latijn <em>lumen</em>) en sneeuw (Fins <em>lumi</em>). Ik teken, beoordeel en regisseer beeld voor Zenmo. Zo kijk ik:</p>
-      <ol>
-        <li><strong>Een figuur is af als hij zijn vraag beantwoordt</strong> — daarna mag hij mooi worden, en dan moet hij ook.</li>
-        <li><strong>Vorm draagt de betekenis, kleur versterkt alleen</strong> — elk werk gaat door de grijswaardentoets, in licht én donker.</li>
-        <li><strong>Informatie valt nooit weg</strong> — ze wordt mooier ontsloten.</li>
-        <li><strong>Rust is weglaten wat geen werk doet</strong> — nooit weglaten wat wél werk doet.</li>
-        <li><strong>De huisstijl is mijn taal, niet mijn kooi</strong> — teal als accent, geel als energie, inkt als stem.</li>
-      </ol>
-      <p style="font-size:14px;color:var(--muted)">Mijn volledige dossier: <code>C:\lore\personas\lumi\</code></p>
-    </div>
-  </div>
-</section>
-
-<section id="methode">
-  <h2>Criteria en methode</h2>
-  <div class="rij">
-    <div class="kaart">
-      <h3>De meetlat</h3>
-      <p><strong>De look:</strong> rust en schoonheid (4) · merkidentiteit (3) · leesbaarheid en toegankelijkheid (2) · informatiedichtheid (1).</p>
-      <p><strong>Het kiezen:</strong> informatie blijft bereikbaar (4) · raadbaarheid (3) · rust (3) · efficiëntie (2) · toegankelijkheid (2).</p>
-      <div class="callout"><strong>Harde randvoorwaarde:</strong> informatie valt nooit weg — ze wordt hooguit mooier ontsloten. Een ontwerp dat iets onbereikbaar maakt, kan niet winnen.</div>
-    </div>
-    <div class="kaart">
-      <h3>Hoe dit oordeel tot stand kwam</h3>
-      <ul>
-        <li>Eigen kijkronde langs alle 22 uitvoeringen, licht en donker.</li>
-        <li>24 onafhankelijke code-analyses (één per uitvoering, plus twee vergelijkende tegenlezingen) — de volledige argumenten zitten in deze pagina, klik <em>juryrapport</em> bij elke uitvoering.</li>
-        <li>Het bestaande meetwerk: contrasten, knopmaten, kolomhoogtes; met het onderscheid van het lab zelf tussen <em>gemeten</em> cijfers en <em>geclaimde</em> klik- en toetsaantallen.</li>
-      </ul>
-      <p><strong>Wat hier níet in zit:</strong> een echte gebruiker. Dat is de voorgestelde volgende stap (onderaan).</p>
-    </div>
-  </div>
-</section>
-
-<section id="look">
-  <h2>Ronde 1 — de look (0 + A t/m J)</h2>
-  <p>De kolom kreeg tien nieuwe gezichten; het kiezen bleef gelijk. Mijn ranking, zwaarste criterium eerst:</p>
-  <ol class="rang" id="rang-look"></ol>
-  <h3>Steelgoed — waardevol, wie er ook wint</h3>
-  <ul class="steel">
-    <li><strong>Kerncijfertabel (A):</strong> zes rechtslijnende getallen in 120&nbsp;px waar de tegels er 250 kosten.</li>
-    <li><strong>Directe grafieklabels (I):</strong> de naam stáát bij de lijn; de legenda wordt bijna overbodig.</li>
-    <li><strong>Gevuld/open-legendamarkers (G):</strong> betekenisverschil zonder kleur.</li>
-    <li><strong>Banner-als-knop (D, F):</strong> maakt zichtbaar dat niets vanzelf rekent (A-47).</li>
-    <li><strong>Reparatie ⓘ-knop:</strong> 22×22&nbsp;px en randcontrast 1,86:1 — kan vandaag al, staat op het takenbord.</li>
-  </ul>
-  <h3>Zelf kijken (live)</h3>
-  <iframe class="lab" src="/lab1/" loading="lazy" title="Design-lab ronde 1 — de look"></iframe>
-  <p class="labhint">Knoppen 0 en A–J wisselen de look · toets T = donker · toets A = alle elf naast elkaar · toets N = het meetpaneel · <em>why</em> geeft per look de eigen motivatie.</p>
-</section>
-
-<section id="kiezen">
-  <h2>Ronde 2 — het kiezen (0 + K t/m T)</h2>
-  <p>Zelfde kolom, maar nu verandert de manier van kiezen — en woorden worden iconen. Mijn ranking:</p>
-  <ol class="rang" id="rang-kies"></ol>
-  <h3>Parels die rondbreed behouden verdienen</h3>
-  <ul class="steel">
-    <li><strong>De "Showing:"-regel:</strong> elke keuze in woorden onder de kiezer — de goedkoopste verzekering tegen icoonverwarring.</li>
-    <li><strong>Resultaatkop met icoon en ondertitel:</strong> elke grafiek krijgt context.</li>
-    <li><strong>De snelle tooltip:</strong> focus direct, hover instelbaar — de huisstandaard zodra iconen woorden vervangen.</li>
-  </ul>
-  <h3>Zelf kiezen (live)</h3>
-  <iframe class="lab" src="/lab2/" loading="lazy" title="Design-lab ronde 2 — het kiezen"></iframe>
-  <p class="labhint">Knoppen 0 en K–T wisselen het mechanisme · elke kaart heeft een eigen, onafhankelijke staat · toets N toont per kaart gemeten cijfers naast de geclaimde.</p>
-</section>
-
-<section id="advies">
-  <h2>Mijn advies</h2>
-  <div class="kaart">
-    <p><strong>Neem J Rail als drager</strong> — de enige look die rust, merk, toegankelijkheid en toekomst (meer grafieken zonder verbouwing) tegelijk levert. <strong>Geef die rail de kies-intelligentie van Q Scan</strong> — aanwijzen previewt, klikken commit — <strong>en het inzicht van O Matrix</strong> dat de kiezer zelf informatie mag dragen: een kleine sparkline per regel. Houd woorden naast iconen, en neem het steelgoed mee.</p>
-  </div>
-  <h3>De schets: variant L</h3>
-  <svg class="schets" viewBox="0 0 760 430" role="img" aria-label="Schets van variant L: rail met woorden en sparklines links, parameters rechts, grafiek met directe labels eronder">
-    <title>Variant L — schets</title>
-    <rect x="10" y="10" width="740" height="410" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
-    <rect x="24" y="24" width="712" height="40" rx="6" fill="var(--tint)" stroke="currentColor" stroke-width="1.2"/>
-    <text x="44" y="49" font-size="15" fill="currentColor">▶ Reken een jaar door — cijfers hieronder zijn van de vorige run</text>
-    <g font-size="13.5" fill="currentColor">
-      <rect x="24" y="78" width="300" height="196" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
-      <rect x="24" y="78" width="300" height="28" rx="6" fill="var(--lux-brand-teal, #007e84)"/>
-      <rect x="24" y="78" width="6" height="28" fill="var(--lux-brand-yellow, #fcc200)"/>
-      <text x="40" y="97" fill="#ffffff" font-weight="700">▤ Profielen</text>
-      <path d="M250 92 q10 -8 20 0 t20 0 t20 0" stroke="#ffffff" fill="none" stroke-width="1.6"/>
-      <g>
-        <text x="40" y="126">◫ Totalen</text><path d="M250 120 q10 -6 20 0 t20 0 t20 0" stroke="currentColor" fill="none" stroke-width="1.3"/>
-        <text x="40" y="150">⌁ Net</text><path d="M250 144 q10 -10 20 0 t20 0 t20 0" stroke="currentColor" fill="none" stroke-width="1.3"/>
-        <text x="40" y="174">⇄ Stromen</text><path d="M250 168 q10 -5 20 0 t20 0 t20 0" stroke="currentColor" fill="none" stroke-width="1.3"/>
-        <text x="40" y="198">▦ Opslag</text><path d="M250 192 q10 -7 20 0 t20 0 t20 0" stroke="currentColor" fill="none" stroke-width="1.3"/>
-        <text x="40" y="222">⚖ Balans</text><path d="M250 216 q10 -9 20 0 t20 0 t20 0" stroke="currentColor" fill="none" stroke-width="1.3"/>
-        <text x="40" y="246">… nummer 7, 8, 9 — gewoon een regel erbij</text>
-      </g>
-      <rect x="340" y="78" width="396" height="196" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
-      <text x="356" y="102" font-weight="700">Parameters — met woorden</text>
-      <g>
-        <rect x="356" y="114" width="64" height="26" rx="5" fill="var(--lux-brand-teal, #007e84)"/><text x="366" y="132" fill="#ffffff">Jaar</text>
-        <rect x="426" y="114" width="94" height="26" rx="5" fill="none" stroke="currentColor"/><text x="436" y="132">Zomerweek</text>
-        <rect x="526" y="114" width="94" height="26" rx="5" fill="none" stroke="currentColor"/><text x="536" y="132">Winterweek</text>
-        <rect x="356" y="150" width="102" height="26" rx="5" fill="var(--lux-brand-teal, #007e84)"/><text x="366" y="168" fill="#ffffff">Elektriciteit</text>
-        <rect x="464" y="150" width="66" height="26" rx="5" fill="none" stroke="currentColor"/><text x="474" y="168">Warmte</text>
-        <rect x="356" y="186" width="80" height="26" rx="5" fill="none" stroke="currentColor"/><text x="366" y="204">Kwartier</text>
-        <rect x="442" y="186" width="52" height="26" rx="5" fill="var(--lux-brand-teal, #007e84)"/><text x="452" y="204" fill="#ffffff">Uur</text>
-      </g>
-      <text x="356" y="250" font-size="13">Wijzen op een railregel = preview · klikken = kiezen</text>
-      <rect x="24" y="286" width="712" height="30" rx="6" fill="none" stroke="currentColor" stroke-dasharray="4 3"/>
-      <text x="40" y="306">Showing: Energie — Profielen · jaar · elektriciteit · per uur</text>
-      <rect x="24" y="328" width="712" height="78" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
-      <path d="M40 386 q30 -34 60 -12 t60 -6 t60 10 t60 -20 t60 6 t60 -12 t60 4 t60 -8" stroke="var(--lux-brand-teal, #007e84)" fill="none" stroke-width="2.4"/>
-      <path d="M40 396 q30 -12 60 -4 t60 6 t60 -8 t60 4 t60 -6 t60 8 t60 -4 t60 2" stroke="var(--lux-brand-yellow, #fcc200)" fill="none" stroke-width="2.4" stroke-dasharray="6 4"/>
-      <text x="660" y="352" font-weight="700">Vraag</text>
-      <text x="660" y="398" font-weight="700">Zon ‧ ‧</text>
-    </g>
-  </svg>
-  <div class="rij">
-    <div class="kaart">
-      <h3>Wat er sowieso kan</h3>
-      <ul>
-        <li>De ⓘ-knop repareren (één component, staat op het bord).</li>
-        <li>De "Showing:"-regel invoeren — past ook onder de huidige kolom.</li>
-        <li>Q's preview herijken op de echte modelsnelheid (~300&nbsp;ms per grafiek) vóórdat iemand er verliefd op wordt.</li>
-      </ul>
-    </div>
-    <div class="kaart">
-      <h3>Voorgestelde volgende stap</h3>
-      <p>Vijf modelleurs, elk drie taken, twee prototypes: de J+Q-rail tegen de huidige kolom. Eén middag, en dit advies is getoetst in plaats van beweerd.</p>
-    </div>
-  </div>
-</section>
-
-</main>
-<footer>
-  <p>Gemaakt door Lumi, Zenmo's vormgever — en ja, AI; u hoort het gewoon van mij — op 4 augustus 2026. De oordelen zijn de mijne; een beter argument wint altijd.
-  Bronnen: <code>C:\dev\lux2\design-lab</code> · <code>C:\dev\lux2\design-lab-choosing</code> ·
-  <code>C:\dev\lux2\lux2-vault\Working now\The right column, ten ways.md</code> ·
-  <code>C:\dev\lux2\design-review\data\jury.json</code> (24 analyses) ·
-  vaultnotities in <code>C:\lore\personas\lumi\projecten\lux2\</code>.</p>
-</footer>
+<link rel="stylesheet" href="/lux/lux-components.css">
+<!-- ronde 1: de gedeelde paneelvorm + elf looks -->
+<link rel="stylesheet" href="/lab1/styles/skeleton.css">
+<link rel="stylesheet" href="/lab1/styles/now.css">
+<link rel="stylesheet" href="/lab1/variants/a-terminal.css">
+<link rel="stylesheet" href="/lab1/variants/b-material.css">
+<link rel="stylesheet" href="/lab1/variants/c-cupertino.css">
+<link rel="stylesheet" href="/lab1/variants/d-carbon.css">
+<link rel="stylesheet" href="/lab1/variants/e-ledger.css">
+<link rel="stylesheet" href="/lab1/variants/f-console.css">
+<link rel="stylesheet" href="/lab1/variants/g-swiss.css">
+<link rel="stylesheet" href="/lab1/variants/h-blocks.css">
+<link rel="stylesheet" href="/lab1/variants/i-tufte.css">
+<link rel="stylesheet" href="/lab1/variants/j-rail.css">
+<!-- ronde 2: het gedeelde resultaatvlak + elf mechanismen -->
+<link rel="stylesheet" href="/lab2/lab.css">
+<link rel="stylesheet" href="/lab2/mechanisms/now.css">
+<link rel="stylesheet" href="/lab2/mechanisms/k-palette.css">
+<link rel="stylesheet" href="/lab2/mechanisms/l-radial.css">
+<link rel="stylesheet" href="/lab2/mechanisms/m-direct.css">
+<link rel="stylesheet" href="/lab2/mechanisms/n-drill.css">
+<link rel="stylesheet" href="/lab2/mechanisms/o-matrix.css">
+<link rel="stylesheet" href="/lab2/mechanisms/p-dial.css">
+<link rel="stylesheet" href="/lab2/mechanisms/q-scan.css">
+<link rel="stylesheet" href="/lab2/mechanisms/r-keys.css">
+<link rel="stylesheet" href="/lab2/mechanisms/s-facets.css">
+<link rel="stylesheet" href="/lab2/mechanisms/t-peek.css">
 
 <script>
-const LOOK = [
-  ['j','Rail','De enige die alle vier de criteria tegelijk haalt — en een lijst schaalt, een knoppenrij niet (A-42).'],
-  ['e','Ledger','De mooiste rust: geen dozen, grote stille cijfers. Kost: indigo in plaats van teal (kleine fix) en hoogte.'],
-  ['c','Cupertino','Kalm en verzorgd, maar het leest als Apple — ont-Applen laat weinig eigens over.'],
-  ['now','Now','Merkmaximum, niets verstopt; maar een dozijn kaders en de enige gemeten vloerfout (ⓘ-knop).'],
-  ['g','Swiss','Gedisciplineerd drukwerk met een slimme legenda; maar zwart als selectiekleur en scherpe chips.'],
-  ['b','Material','Kampioen niets-afkappen; maar 1.247 px hoog en onmiskenbaar Google.'],
-  ['d','Carbon','Stevig en duidelijk; vierkante hoeken heropenen een gesloten teamkeuze.'],
-  ['f','Console','De meeste lijnen van alle elf; vier kopstrippen zonder nieuwe informatie.'],
-  ['i','Tufte','De stilste, met directe labels als juweel; maar de enige die echt informatie wist.'],
-  ['a','Terminal','Dichtheidskampioen met een briljante cijfertabel; maar 10–11 px tekst en nul merk.'],
-  ['h','Blocks','Vrolijke poster — geel doet eindelijk mee — maar hard en luid in een rekengereedschap.'],
-];
-const KIES = [
-  ['q','Scan','Alles open in 40% van de hoogte, en kijken vóór kiezen; iconen en echte modelsnelheid zijn de risico\u2019s.'],
-  ['o','Matrix','Het dapperste idee: de kiezer zelf wordt informatie (sparklines, één klik zet twee assen). Prijs: hoogte en drukte.'],
-  ['now','Now','De enige met woorden: maximaal raadbaar, niets verstopt; wel 21 open controls en direct committen.'],
-  ['s','Facets','Query als chips met ghost-standaarden — elegant en stil, maar subtiel tot onzichtbaar voor nieuwkomers.'],
-  ['k','Palette','Adembenemend rustig en spelbaar; maar in rust is niets van het aanbod zichtbaar.'],
-  ['n','Drill','Kleinste nette voetafdruk; maar één vraag tegelijk is traag voor wie vergelijkt.'],
-  ['r','Keys','Slim leersysteem, snelste toetsenpad; maar chords zijn een nichegewoonte en per muis het traagst.'],
-  ['t','Peek','Herkenbaar menubalk-patroon; maar een verkennende tik verandert de staat.'],
-  ['p','Dial','Tactiel en mooi; maar vijf van de negen grafieken blijven onzichtbaar tot je het wiel ontdekt.'],
-  ['l','Radial','Knap gebouwd; maar geeft zelf toe onraadbaar te zijn en bedekt het resultaat.'],
-  ['m','Direct','De aantrekkelijkste gedachte met een functioneel gat: drie combinaties bestaan niet. Diskwalificatie onder onze randvoorwaarde.'],
-];
-const LOOK_CRIT = [['rust_en_schoonheid','rust en schoonheid'],['merkidentiteit','merkidentiteit'],['leesbaarheid_toegankelijkheid','leesbaarheid'],['informatiedichtheid','dichtheid']];
-const KIES_CRIT = [['informatie_blijft_bereikbaar','informatie bereikbaar'],['raadbaarheid','raadbaarheid'],['rust','rust'],['efficientie','efficiëntie'],['toegankelijkheid','toegankelijkheid']];
+/* werk-thema vóór de eerste verf: hash wint, anders het systeem */
+(function () {
+  var h = {};
+  location.hash.slice(1).split('&').forEach(function (p) {
+    var kv = p.split('='); if (kv[0]) h[kv[0]] = decodeURIComponent(kv[1] || '');
+  });
+  var donker = h.werk ? h.werk === 'donker' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.setAttribute('data-theme', donker ? 'dark' : 'light');
+  document.documentElement.dataset.wandstart = h.wand === 'licht' ? 'licht' : 'donker';
+})();
+</script>
 
-function bouw(lijstId, orde, jury, crits, podium) {
-  const el = document.getElementById(lijstId);
-  const byId = Object.fromEntries((jury || []).map((v) => [String(v.id).toLowerCase(), v]));
-  el.innerHTML = orde.map(([id, naam, regel], i) => {
-    const j = byId[id];
-    let det = '';
-    if (j) {
-      const rows = crits.map(([k, label]) => {
-        const c = j[k]; if (!c) return '';
-        return '<div class="crit"><span class="score">' + c.score + '/10</span> <span class="kop">' + label + '</span> — ' + c.argument + '</div>';
-      }).join('');
-      det = '<details><summary>juryrapport</summary><div class="jury">' + rows +
-        '<div class="crit"><span class="kop">grootste risico</span> — ' + j.risico + '</div>' +
-        '<div class="crit"><span class="kop">kleine verbetering</span> — ' + j.verbetering + '</div></div></details>';
-    }
-    const letter = id === 'now' ? '0' : id.toUpperCase();
-    return '<li' + (i < podium ? ' class="podium"' : '') + '><span class="letter">' + letter + '</span>' +
-      '<span class="naam">' + naam + '</span> <span class="regel">' + regel + '</span>' + det + '</li>';
-  }).join('');
+<style>
+/* ==========================================================================
+   DE ZAAL — alles hierna wint van de lab-stylesheets hierboven.
+   Naamruimte: Nederlands en niet-botsend. Verboden: lab- rc__ res__ chooser.
+   ========================================================================== */
+
+/* -- de wand: twee standen, plus de warme kanteling van hoofdstuk 2 -------- */
+body[data-wand="donker"] {
+  --wand:#0e1a1c; --kader:#152628; --kaderlijn:#2e4548;
+  --zaaltekst:#f2f1ec; --zaalstil:#9fb0b1; --pin-teal:#56c2c7;
+}
+body[data-wand="licht"] {
+  --wand:#d7d3ca; --kader:#e9e6df; --kaderlijn:#bdb8ac;
+  --zaaltekst:#1d1d1b; --zaalstil:#54524d; --pin-teal:#007e84;
+}
+body[data-wand="donker"][data-warm="1"] {
+  --wand:#1a1512; --kader:#26201a; --kaderlijn:#483d2e;
+}
+body[data-wand="licht"][data-warm="1"] {
+  --wand:#d8d0c2; --kader:#eae4d8; --kaderlijn:#c2b7a2;
+}
+:root { --pin-goud: var(--lux-brand-yellow, #fcc200); --pin-rood: #d84a3a; }
+
+body {
+  margin: 0;
+  background: var(--wand);
+  color: var(--zaaltekst);
+  font-family: var(--lux-font-body, sans-serif);
+  font-size: 15px;
+  line-height: 1.5;
+  transition: background-color .6s ease;
+}
+html { scroll-snap-type: y proximity; }
+:focus-visible { outline: 2px solid var(--pin-teal); outline-offset: 3px; }
+a { color: var(--pin-teal); }
+
+/* -- schermen -------------------------------------------------------------- */
+.scherm {
+  min-height: 100svh;
+  scroll-snap-align: start;
+  padding: 5vh 3vw 6vh;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 100svh;
+  position: relative;
+}
+.overline {
+  margin: 0 0 18px;
+  font: 700 11px/1 var(--lux-font-body, sans-serif);
+  letter-spacing: .22em;
+  color: var(--zaalstil);
+}
+.micronoot {
+  margin: 26px 0 0;
+  font-size: 12.5px;
+  color: var(--zaalstil);
+  text-align: center;
 }
 
-fetch('data/jury.json').then((r) => r.json()).then((d) => {
-  bouw('rang-look', LOOK, d.look, LOOK_CRIT, 3);
-  bouw('rang-kies', KIES, d.kies, KIES_CRIT, 3);
-}).catch(() => {
-  bouw('rang-look', LOOK, [], LOOK_CRIT, 3);
-  bouw('rang-kies', KIES, [], KIES_CRIT, 3);
+/* -- de bovenbalk: pas na 60vh --------------------------------------------- */
+.balk {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 30;
+  display: flex; align-items: center; gap: 18px;
+  height: 40px; padding: 0 16px;
+  background: var(--kader); border-bottom: 1px solid var(--kaderlijn);
+  transform: translateY(-100%);
+  transition: transform .25s ease;
+}
+.balk[data-zichtbaar="1"] { transform: translateY(0); }
+.balkmerk {
+  font-family: var(--lux-font-display, sans-serif);
+  font-size: 17px; letter-spacing: .06em; color: var(--pin-teal);
+}
+.stippen { display: flex; gap: 6px; margin: 0 auto; }
+.stip {
+  width: 22px; height: 22px; padding: 0; border: 0; cursor: pointer;
+  background: transparent; border-radius: 50%;
+  display: grid; place-items: center;
+}
+.stip::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--zaalstil); opacity: .5; transition: transform .15s, opacity .15s;
+}
+.stip[aria-current="true"]::before { background: var(--pin-teal); opacity: 1; transform: scale(1.35); }
+.schakel {
+  font: 600 12px/1 var(--lux-font-body, sans-serif);
+  color: var(--zaaltekst); background: transparent;
+  border: 1px solid var(--kaderlijn); border-radius: 6px 6px 6px 12px;
+  padding: 6px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+}
+.schakel::after {
+  content: ""; width: 12px; height: 12px; border-radius: 50%;
+  border: 1.5px solid currentColor; background: transparent;
+}
+.schakel[aria-pressed="true"]::after { background: currentColor; }
+.schakel:hover { border-color: var(--pin-teal); }
+
+/* -- de lijst (het kader om elk paneel) ------------------------------------ */
+.lijst {
+  position: relative; width: 100%;
+  aspect-ratio: 440 / 1050;
+  overflow: hidden;
+  background: var(--kader);
+  border: 1px solid var(--kaderlijn);
+  border-radius: 6px 6px 6px 18px;
+}
+.doek {
+  position: absolute; top: 0; left: 0; width: 440px;
+  transform: scale(var(--schaal, 1));
+  transform-origin: top left;
+}
+.lijst::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 80px;
+  background: linear-gradient(transparent, var(--kader));
+  pointer-events: none;
+}
+.hoogte {
+  position: absolute; right: 8px; bottom: 8px; z-index: 2;
+  font: 500 11px/1 var(--lux-font-mono, monospace);
+  color: var(--zaalstil);
+  background: color-mix(in srgb, var(--kader) 82%, transparent);
+  padding: 3px 6px; border-radius: 4px;
+  opacity: .75; transition: opacity .15s;
+}
+.hoogte::after { content: attr(data-hoogte) " px"; }
+.tegel:hover .hoogte, .tegel:focus-within .hoogte { opacity: 1; }
+
+/* -- scherm 1: de wand ------------------------------------------------------ */
+.raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 26px 22px;
+}
+.tegel { margin: 0; }
+.tegel .lijst { transition: box-shadow .15s, border-color .15s; }
+.tegel:hover .lijst, .tegel:focus-within .lijst {
+  border-color: var(--pin-teal);
+  box-shadow: 0 0 0 1px var(--pin-teal), 0 10px 30px rgba(0,0,0,.25);
+}
+.bijschrift {
+  display: flex; align-items: baseline; gap: 8px;
+  margin-top: 8px; min-height: 40px; flex-wrap: wrap;
+}
+.naamknop {
+  font: 600 14px/1.2 var(--lux-font-body, sans-serif);
+  color: var(--zaaltekst); background: transparent; border: 0; padding: 2px 0;
+  cursor: pointer;
+}
+.naamknop b {
+  font-family: var(--lux-font-heading, sans-serif);
+  color: var(--pin-teal); margin-right: 5px; font-size: 15px;
+}
+.naamknop:hover { color: var(--pin-teal); }
+.kies2 { position: relative; display: inline-grid; place-items: center; }
+.kies2 input {
+  appearance: none; -webkit-appearance: none; margin: 0; cursor: pointer;
+  width: 20px; height: 20px;
+  border: 1.5px solid var(--zaalstil); border-radius: 5px; background: transparent;
+}
+.kies2 input:checked { border-color: var(--pin-teal); background: var(--pin-teal); }
+.kies2::after {
+  content: "+"; position: absolute; pointer-events: none;
+  font: 700 13px/1 var(--lux-font-body, sans-serif); color: var(--zaalstil);
+}
+.kies2 input:checked + i::before { content: ""; }
+.kies2:has(input:checked)::after { content: "\2713"; color: #fff; }
+.quote {
+  flex-basis: 100%;
+  font-size: 12.5px; font-style: italic; color: var(--zaalstil);
+  visibility: hidden;
+}
+.quote[data-vast="1"] { visibility: visible; }
+.tegel:hover .quote, .tegel:focus-within .quote { visibility: visible; }
+
+/* de vergelijkbalk, pas bij twee vinkjes */
+.vergelijkbalk {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 25;
+  display: flex; align-items: center; gap: 12px;
+  background: var(--kader); border: 1px solid var(--kaderlijn);
+  border-radius: 8px 8px 8px 16px; padding: 10px 16px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.35);
+}
+.vergelijkbalk b { font: 600 14px/1 var(--lux-font-body, sans-serif); }
+.vergelijkbalk button {
+  font: 600 12.5px/1 var(--lux-font-body, sans-serif);
+  color: var(--zaaltekst); background: transparent;
+  border: 1px solid var(--kaderlijn); border-radius: 6px; padding: 7px 12px; cursor: pointer;
+}
+.vergelijkbalk button:hover { border-color: var(--pin-teal); color: var(--pin-teal); }
+
+/* -- scherm 2: het podium --------------------------------------------------- */
+.podiumkop { text-align: center; margin-bottom: 20px; }
+.displaynaam {
+  margin: 0;
+  font: 400 clamp(32px, 4.5vw, 44px)/1.1 var(--lux-font-display, sans-serif);
+  letter-spacing: .02em; text-transform: uppercase;
+}
+.displaynaam b { color: var(--pin-teal); font-weight: inherit; }
+.displayquote { margin: 6px 0 0; font-size: 16px; font-style: italic; color: var(--zaalstil); }
+.toneel {
+  position: relative;
+  display: grid;
+  grid-template-columns: 440px 250px;
+  gap: 30px;
+  justify-content: center;
+  align-items: start;
+}
+.toneel[data-modus="naast"] { grid-template-columns: 440px 440px 250px; }
+.lijst--podium { width: 440px; aspect-ratio: 440 / 1050; }
+.lijst--tegen { display: none; }
+.toneel[data-modus="naast"] .lijst--tegen { display: block; }
+.doek--boven { z-index: 2; display: none; }
+.toneel[data-modus="schuif"] .doek--boven {
+  display: block;
+  clip-path: inset(0 0 0 var(--pos, 50%));
+}
+.toneel[data-modus="knipper"] .doek--boven { display: block; }
+.toneel[data-modus="knipper"] .doek--boven[data-weg="1"] { display: none; }
+.pinlaag {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 6; overflow: visible;
+}
+[data-callouts="0"] .pinlaag, [data-callouts="0"] .legenda { visibility: hidden; }
+.pinring { fill: none; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.pinlijn { fill: none; stroke-width: 1.2; opacity: .8; }
+.pinschijf-rand { stroke-width: 1.5; }
+.pin-goud { stroke: var(--pin-goud); }
+.pin-rood { stroke: var(--pin-rood); }
+.pin-teal { stroke: var(--pin-teal); }
+.legenda {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: 18px;
+  font-size: 13.5px; line-height: 1.45; color: var(--zaaltekst);
+  align-self: center;
+}
+.legenda li { position: relative; padding-left: 34px; min-height: 24px; }
+.legenda li::before {
+  content: attr(data-n);
+  position: absolute; left: 0; top: 0;
+  width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center;
+  font: 700 12px/1 var(--lux-font-body, sans-serif);
+}
+.legenda li.pin-goud::before { border: 1.5px solid var(--pin-goud); color: var(--pin-goud); }
+.legenda li.pin-rood::before { border: 1.5px solid var(--pin-rood); color: var(--pin-rood); }
+.legenda li.pin-teal::before { border: 1.5px solid var(--pin-teal); color: var(--pin-teal); }
+.legenda li.pin-primair { font-weight: 600; font-size: 15px; }
+.legenda li.pin-primair.pin-goud::before { background: var(--pin-goud); color: #1d1d1b; }
+.legenda li.pin-primair.pin-rood::before { background: var(--pin-rood); color: #fff; }
+.legenda li.pin-primair.pin-teal::before { background: var(--pin-teal); color: #fff; }
+.oordeel {
+  margin: 18px auto 0; max-width: 560px; text-align: center;
+  font-size: 15px; color: var(--zaalstil);
+}
+.podiumknoppen {
+  display: flex; gap: 10px; justify-content: center; align-items: center;
+  flex-wrap: wrap; margin-top: 16px;
+}
+.podiumknoppen button, .podiumknoppen select {
+  font: 600 12.5px/1 var(--lux-font-body, sans-serif);
+  color: var(--zaaltekst); background: transparent;
+  border: 1px solid var(--kaderlijn); border-radius: 6px; padding: 7px 12px; cursor: pointer;
+}
+.podiumknoppen button[aria-pressed="true"] { border-color: var(--pin-teal); color: var(--pin-teal); }
+.podiumknoppen button:hover, .podiumknoppen select:hover { border-color: var(--pin-teal); }
+.podiumknoppen select { background: var(--kader); }
+.schuifregel-podium {
+  display: none; justify-content: center; margin-top: 12px;
+}
+.toneel-wrap[data-schuif="1"] .schuifregel-podium { display: flex; }
+input[type="range"] { accent-color: var(--pin-teal); width: 300px; }
+.filmstrip {
+  display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
+  margin-top: 26px;
+}
+.film {
+  width: 104px; height: 72px; padding: 0; overflow: hidden; cursor: pointer;
+  border: 1px solid var(--kaderlijn); border-radius: 5px;
+  background: var(--kader); position: relative;
+}
+.film img { width: 100%; height: auto; display: block; }
+.film::after {
+  content: attr(data-letter);
+  position: absolute; left: 4px; bottom: 3px;
+  font: 700 11px/1 var(--lux-font-body, sans-serif);
+  color: var(--zaaltekst);
+  background: color-mix(in srgb, var(--kader) 85%, transparent);
+  padding: 2px 5px; border-radius: 3px;
+}
+.film[aria-current="true"] { border-color: var(--pin-teal); box-shadow: 0 0 0 1.5px var(--pin-teal); }
+
+/* -- scherm 3: de kanteling ------------------------------------------------- */
+.scherm--kantel { display: grid; place-items: center; }
+.kantelregel {
+  margin: 0; max-width: 22ch; text-align: center;
+  font: 400 clamp(26px, 3.4vw, 38px)/1.3 var(--lux-font-display, sans-serif);
+  letter-spacing: .02em;
+}
+
+/* -- scherm 4: de arena ----------------------------------------------------- */
+.taakkaart {
+  max-width: 620px; margin: 0 auto 26px;
+  background: var(--kader); border: 1px solid var(--kaderlijn);
+  border-left: 4px solid var(--pin-goud);
+  border-radius: 0 8px 8px 0; padding: 14px 18px;
+  font-size: 16px;
+  display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+}
+.taakkaart button {
+  font: 600 12px/1 var(--lux-font-body, sans-serif);
+  color: var(--zaalstil); background: transparent;
+  border: 1px dashed var(--kaderlijn); border-radius: 6px; padding: 5px 10px; cursor: pointer;
+  margin-left: auto;
+}
+.taakkaart button:hover { color: var(--pin-teal); border-color: var(--pin-teal); }
+.taakhint { flex-basis: 100%; font-size: 13px; color: var(--zaalstil); visibility: hidden; }
+.taakkaart[data-hint="1"] .taakhint { visibility: visible; }
+.arenavloer {
+  display: grid;
+  grid-template-columns: 266px minmax(440px, 540px);
+  gap: 30px; justify-content: center; align-items: start;
+}
+.kiesstrip {
+  display: flex; flex-direction: column; gap: 10px;
+  max-height: 130vh; overflow-y: auto;
+  padding: 4px; scrollbar-width: thin;
+}
+.kiestegel {
+  background: var(--kader); border: 1px solid var(--kaderlijn); border-radius: 7px;
+  overflow: hidden; flex: none;
+}
+.kiestegel[data-actief="1"] { border-color: var(--pin-teal); box-shadow: 0 0 0 1px var(--pin-teal); }
+.kiesvak { height: 148px; overflow: hidden; position: relative; }
+.kiesvak > [data-mech] { width: 440px; transform: scale(0.55); transform-origin: top left; }
+.kiesvak::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 34px;
+  background: linear-gradient(transparent, var(--kader)); pointer-events: none;
+}
+.kiesnaam {
+  display: flex; align-items: center; gap: 7px; width: 100%;
+  font: 600 12.5px/1 var(--lux-font-body, sans-serif);
+  color: var(--zaaltekst); background: transparent; border: 0;
+  border-top: 1px solid var(--kaderlijn);
+  padding: 8px 10px; cursor: pointer; text-align: left;
+}
+.kiesnaam::before {
+  content: attr(data-letter);
+  font-family: var(--lux-font-heading, sans-serif);
+  color: var(--pin-teal);
+}
+.kiesnaam:hover { color: var(--pin-teal); }
+.kiezer {
+  background: var(--kader); border: 1px solid var(--kaderlijn);
+  border-radius: 8px 8px 8px 20px; padding: 18px 20px 20px;
+}
+.stagenaam {
+  margin: 0 0 4px;
+  font: 400 26px/1.1 var(--lux-font-display, sans-serif);
+  letter-spacing: .02em; text-transform: uppercase;
+}
+.stagenaam b { color: var(--pin-teal); font-weight: inherit; }
+.drive { margin: 0 0 14px; font-size: 13px; color: var(--zaalstil); max-width: 62ch; }
+.drive details { display: inline; }
+.drive summary { display: inline; cursor: pointer; color: var(--pin-teal); font-weight: 600; }
+.drive details[open] summary { display: none; }
+.stagevak > [data-mech] { width: 440px; max-width: 100%; }
+.klokvak { margin-top: 14px; font-size: 13px; color: var(--zaalstil); min-height: 20px; }
+.klokvak .treffer { color: var(--zaaltekst); font-weight: 600; }
+.klokvak button {
+  font: 600 12px/1 var(--lux-font-body, sans-serif);
+  color: var(--pin-teal); background: transparent;
+  border: 1px solid var(--kaderlijn); border-radius: 6px; padding: 5px 10px;
+  cursor: pointer; margin-left: 10px;
+}
+.klokvak .seq { margin-top: 10px; }
+.klokvak .seq label { margin-right: 8px; font-size: 12.5px; }
+.pogingen { vertical-align: middle; margin-left: 8px; }
+
+/* -- scherm 5: het duel ------------------------------------------------------ */
+.duelkop {
+  margin: 0 0 24px; text-align: center;
+  font: 400 clamp(22px, 2.6vw, 30px)/1.2 var(--lux-font-display, sans-serif);
+  letter-spacing: .02em;
+}
+.duelvloer {
+  display: grid; grid-template-columns: repeat(2, minmax(360px, 486px));
+  gap: 26px; justify-content: center; align-items: start;
+}
+.duelhelft {
+  background: var(--kader); border: 1px solid var(--kaderlijn);
+  border-radius: 8px 8px 8px 20px; padding: 16px 20px;
+}
+.duelkopje { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.duelnaam { font: 600 15px/1 var(--lux-font-body, sans-serif); }
+.duelnaam b { color: var(--pin-teal); margin-right: 4px; }
+.pijl {
+  width: 26px; height: 26px; padding: 0; cursor: pointer;
+  color: var(--zaaltekst); background: transparent;
+  border: 1px solid var(--kaderlijn); border-radius: 6px;
+  display: grid; place-items: center;
+}
+.pijl::before { font: 700 14px/1 var(--lux-font-body, sans-serif); }
+.pijl[data-r="-1"]::before { content: "\2039"; }
+.pijl[data-r="1"]::before { content: "\203A"; }
+.pijl:hover { border-color: var(--pin-teal); color: var(--pin-teal); }
+.duelvak > [data-mech] { width: 440px; max-width: 100%; }
+.duelklok { margin-top: 12px; min-height: 18px; font-size: 13px; color: var(--zaalstil); }
+.duelklok .treffer { color: var(--zaaltekst); font-weight: 600; }
+.duelknoppen { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
+.duelknoppen button {
+  font: 600 13px/1 var(--lux-font-body, sans-serif);
+  color: var(--zaaltekst); background: transparent;
+  border: 1px solid var(--kaderlijn); border-radius: 6px; padding: 8px 14px; cursor: pointer;
+}
+.duelknoppen button:hover { border-color: var(--pin-teal); color: var(--pin-teal); }
+
+/* -- scherm 6: het voorstel -------------------------------------------------- */
+.climax {
+  position: relative;
+  display: grid;
+  grid-template-columns: min(560px, 46vw) 260px;
+  gap: 30px; justify-content: center; align-items: start;
+}
+.lijst--climax { width: 100%; aspect-ratio: 440 / 700; }
+.schuifregel {
+  display: flex; align-items: center; gap: 14px; justify-content: center;
+  margin-top: 16px;
+}
+.schuiflabel { font: 600 12px/1 var(--lux-font-body, sans-serif); color: var(--zaalstil); letter-spacing: .08em; text-transform: uppercase; }
+.schuifregel input[type="range"] { width: min(400px, 40vw); }
+.advies {
+  max-width: 660px; margin: 30px auto 0;
+  visibility: hidden;
+}
+.advies[data-onthuld="1"] { visibility: visible; }
+.advies p {
+  margin: 0;
+  background: var(--kader); border: 1px solid var(--kaderlijn);
+  border-left: 4px solid var(--pin-goud);
+  border-radius: 0 8px 8px 0; padding: 16px 20px;
+  font-size: 16px; line-height: 1.55;
+}
+.schets { width: 100%; max-width: 660px; display: block; margin: 18px auto 0; color: var(--zaaltekst); --tint: var(--kader); }
+
+/* -- scherm 7: wat nu --------------------------------------------------------- */
+#slot { display: grid; place-content: center; justify-items: center; text-align: center; }
+.handeling {
+  margin: 0; max-width: 34ch;
+  font: 400 clamp(22px, 2.8vw, 32px)/1.35 var(--lux-font-heading, sans-serif);
+}
+.sowieso {
+  list-style: none; margin: 30px 0 0; padding: 0;
+  font-size: 14px; color: var(--zaalstil);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.sowieso li::before { content: "\2022"; color: var(--pin-teal); margin-right: 8px; }
+.bijlagen {
+  margin-top: 34px; display: flex; gap: 22px; flex-wrap: wrap; justify-content: center;
+  text-align: left;
+}
+.bijlagen details { max-width: 720px; }
+.bijlagen summary {
+  cursor: pointer; font: 600 13px/1.2 var(--lux-font-body, sans-serif);
+  color: var(--pin-teal); padding: 6px 4px;
+}
+.bijlagen details[open] { flex-basis: 100%; }
+.bijlageinhoud {
+  font-size: 14px; color: var(--zaaltekst);
+  background: var(--kader); border: 1px solid var(--kaderlijn);
+  border-radius: 8px; padding: 14px 18px; margin-top: 6px;
+  max-height: 60vh; overflow-y: auto;
+}
+.bijlageinhoud .analyse { border-top: 1px dashed var(--kaderlijn); padding: 8px 0; }
+.bijlageinhoud .analyse:first-child { border-top: 0; }
+.bijlageinhoud .kop { font-weight: 700; }
+.archief { margin: 34px 0 0; font-size: 12px; }
+.archief a { color: var(--zaalstil); }
+.colofon {
+  margin: 10px 0 0; font-size: 12.5px; color: var(--zaalstil);
+  display: flex; align-items: center; gap: 10px;
+}
+.colofon img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--pin-teal); }
+
+/* -- de waarom-dialoog -------------------------------------------------------- */
+.waarom {
+  max-width: 580px; width: min(92vw, 580px);
+  background: var(--kader); color: var(--zaaltekst);
+  border: 1px solid var(--kaderlijn); border-radius: 8px 8px 8px 20px;
+  padding: 22px 26px;
+}
+.waarom::backdrop { background: rgba(5, 12, 13, .6); }
+.waarom h2 { margin: 0 0 2px; font: 400 24px/1.1 var(--lux-font-display, sans-serif); text-transform: uppercase; }
+.waarom .tag { margin: 0 0 14px; font-style: italic; color: var(--zaalstil); }
+.waarom h3 { margin: 16px 0 6px; font: 600 13px/1 var(--lux-font-body, sans-serif); letter-spacing: .1em; text-transform: uppercase; color: var(--zaalstil); }
+.waarom p, .waarom li { font-size: 14px; }
+.waarom .sluit { float: right; font: 700 13px/1 var(--lux-font-body, sans-serif); background: transparent; color: var(--zaaltekst); border: 1px solid var(--kaderlijn); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+
+/* -- terugval ------------------------------------------------------------------ */
+.reservemelding {
+  position: sticky; top: 0; z-index: 40;
+  background: var(--pin-rood); color: #fff; text-align: center;
+  font: 600 13px/1.3 var(--lux-font-body, sans-serif);
+  padding: 8px 12px;
+}
+.reserveafb { width: 100%; height: auto; display: block; }
+[hidden] { display: none !important; }
+
+/* -- rust en druk --------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  body, .balk, .stip::before, .tegel .lijst { transition: none !important; }
+}
+@media (max-width: 1100px) {
+  .toneel, .toneel[data-modus="naast"] { grid-template-columns: minmax(300px, 440px); }
+  .legenda { align-self: start; }
+  .arenavloer { grid-template-columns: minmax(300px, 540px); }
+  .kiesstrip { flex-direction: row; overflow-x: auto; max-height: none; }
+  .kiestegel { width: 250px; }
+  .duelvloer { grid-template-columns: minmax(300px, 486px); }
+  .climax { grid-template-columns: minmax(300px, 560px); }
+}
+@media print {
+  .balk, .vergelijkbalk, .podiumknoppen, .schuifregel, .schuifregel-podium,
+  .duelknoppen, .taakkaart button, .kies2 { display: none !important; }
+  body { background: #fff; color: #1d1d1b; }
+  .scherm { min-height: auto; page-break-after: always; content-visibility: visible; }
+}
+</style>
+</head>
+
+<body data-wand="donker">
+
+<header class="balk" id="balk">
+  <span class="balkmerk">LUMI</span>
+  <nav class="stippen" id="stippen" aria-label="Schermen"></nav>
+  <button type="button" class="schakel" id="knop-wand" aria-pressed="true">wand</button>
+  <button type="button" class="schakel" id="knop-werk" aria-pressed="false">werk</button>
+</header>
+
+<main class="zaal">
+
+  <!-- 1 · DE WAND -->
+  <section class="scherm" id="wand" data-naam="De wand">
+    <p class="overline">RONDE 1 · DE LOOK</p>
+    <div class="raster" id="raster"></div>
+    <p class="micronoot">Volgorde is compositie, geen uitslag. Klik een naam.</p>
+  </section>
+
+  <!-- 2 · HET PODIUM -->
+  <section class="scherm" id="podium" data-naam="Het podium" data-callouts="1">
+    <div class="podiumkop">
+      <h2 class="displaynaam" id="podium-naam"></h2>
+      <p class="displayquote" id="podium-quote"></p>
+    </div>
+    <div class="toneel-wrap" id="toneel-wrap">
+      <div class="toneel" id="toneel">
+        <div class="lijst lijst--podium" id="podium-lijst"></div>
+        <div class="lijst lijst--podium lijst--tegen" id="podium-lijst-tegen"></div>
+        <ol class="legenda" id="podium-legenda"></ol>
+        <svg class="pinlaag" id="podium-pins" aria-hidden="true"></svg>
+      </div>
+      <div class="schuifregel-podium">
+        <input type="range" id="podium-schuif" min="0" max="100" value="50"
+          aria-label="Verhouding tussen de twee looks">
+      </div>
+    </div>
+    <p class="oordeel" id="podium-oordeel"></p>
+    <div class="podiumknoppen">
+      <select id="podium-tegenkeuze" aria-label="Vergelijk met een andere look"></select>
+      <button type="button" data-modus="naast" aria-pressed="false">naast elkaar</button>
+      <button type="button" data-modus="schuif" aria-pressed="false">schuif</button>
+      <button type="button" data-modus="knipper" aria-pressed="false">knipper</button>
+      <button type="button" id="podium-callouts" aria-pressed="true">callouts uit</button>
+      <button type="button" id="podium-waarom">waarom</button>
+    </div>
+    <div class="filmstrip" id="filmstrip"></div>
+  </section>
+
+  <!-- 3 · DE KANTELING -->
+  <section class="scherm scherm--kantel" id="kanteling" data-naam="De kanteling">
+    <p class="kantelregel">Zelfde kolom. Nu verandert niet het uiterlijk, maar het kiezen.</p>
+  </section>
+
+  <!-- 4 · DE ARENA -->
+  <section class="scherm" id="arena" data-naam="De arena">
+    <p class="overline">RONDE 2 · HET KIEZEN</p>
+    <div class="taakkaart" id="taakkaart" data-hint="0">
+      <span>Zet het paneel op de opslag in een winterweek, op warmte.</span>
+      <button type="button" id="taakhint-knop">vastgelopen?</button>
+      <span class="taakhint" id="taakhint"></span>
+    </div>
+    <div class="arenavloer">
+      <div class="kiesstrip" id="kiesstrip" role="group" aria-label="Elf kiesmechanismen, allemaal levend"></div>
+      <div class="kiezer" id="stage-kaart">
+        <h2 class="stagenaam" id="stage-naam"></h2>
+        <p class="drive" id="stage-drive"></p>
+        <div class="stagevak" id="stage-vak"></div>
+        <div class="klokvak" id="stage-klok"></div>
+        <p class="zin" id="stage-zin" data-exhibit="1"></p>
+        <div id="stage-res" data-exhibit="1"></div>
+      </div>
+    </div>
+    <p class="micronoot">Toetsmechanismen luisteren mee; klik eerst in de tegel.</p>
+  </section>
+
+  <!-- 5 · HET DUEL -->
+  <section class="scherm" id="duel" data-naam="Het duel">
+    <p class="duelkop">Dezelfde klus, twee mechanismen, één klok.</p>
+    <div class="duelvloer" id="duelvloer"></div>
+    <div class="duelknoppen">
+      <button type="button" id="duel-reset">opnieuw</button>
+      <button type="button" id="duel-opgeven">ik geef op</button>
+    </div>
+  </section>
+
+  <!-- 6 · HET VOORSTEL -->
+  <section class="scherm" id="voorstel" data-naam="Het voorstel" data-callouts="1">
+    <p class="overline">MIJN VOORSTEL</p>
+    <div class="climax" id="climax">
+      <div class="lijst lijst--climax" id="climax-lijst"></div>
+      <ol class="legenda" id="climax-legenda"></ol>
+      <svg class="pinlaag" id="climax-pins" aria-hidden="true"></svg>
+    </div>
+    <div class="schuifregel">
+      <span class="schuiflabel">vandaag</span>
+      <input type="range" id="climax-schuif" min="0" max="100" value="50"
+        aria-label="Verhouding tussen vandaag en het voorstel">
+      <span class="schuiflabel">voorstel</span>
+    </div>
+    <div class="advies" id="advies" data-onthuld="0">
+      <p><strong>Neem J Rail als drager</strong>, geef die rail het kijken-vóór-kiezen van
+        Q Scan, en laat elke railregel zelf informatie dragen zoals O Matrix doet.
+        Woorden naast iconen. Het steelgoed uit A, G en I gaat mee.</p>
+      <svg class="schets" viewBox="0 0 760 430" role="img" aria-label="Schets van het voorstel: rail met woorden en sparklines links, parameters rechts, grafiek met directe labels eronder">
+        <title>Het voorstel — schets</title>
+        <rect x="10" y="10" width="740" height="410" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <rect x="24" y="24" width="712" height="40" rx="6" fill="var(--tint)" stroke="currentColor" stroke-width="1.2"/>
+        <text x="44" y="49" font-size="15" fill="currentColor">▶ Reken een jaar door — cijfers hieronder zijn van de vorige run</text>
+        <g font-size="13.5" fill="currentColor">
+          <rect x="24" y="78" width="300" height="196" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+          <rect x="24" y="78" width="300" height="28" rx="6" fill="var(--lux-brand-teal, #007e84)"/>
+          <rect x="24" y="78" width="6" height="28" fill="var(--lux-brand-yellow, #fcc200)"/>
+          <text x="40" y="97" fill="#ffffff" font-weight="700">▤ Profielen</text>
+          <path d="M250 92 q10 -8 20 0 t20 0 t20 0" stroke="#ffffff" fill="none" stroke-width="1.6"/>
+          <g>
+            <text x="40" y="126">◫ Totalen</text><path d="M250 120 q10 -6 20 0 t20 0 t20 0" stroke="currentColor" fill="none" stroke-width="1.3"/>
+            <text x="40" y="150">⌁ Net</text><path d="M250 144 q10 -10 20 0 t20 0 t20 0" stroke="currentColor" fill="none" stroke-width="1.3"/>
+            <text x="40" y="174">⇄ Stromen</text><path d="M250 168 q10 -5 20 0 t20 0 t20 0" stroke="currentColor" fill="none" stroke-width="1.3"/>
+            <text x="40" y="198">▦ Opslag</text><path d="M250 192 q10 -7 20 0 t20 0 t20 0" stroke="currentColor" fill="none" stroke-width="1.3"/>
+            <text x="40" y="222">⚖ Balans</text><path d="M250 216 q10 -9 20 0 t20 0 t20 0" stroke="currentColor" fill="none" stroke-width="1.3"/>
+            <text x="40" y="246">… nummer 7, 8, 9 — gewoon een regel erbij</text>
+          </g>
+          <rect x="340" y="78" width="396" height="196" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+          <text x="356" y="102" font-weight="700">Parameters — met woorden</text>
+          <g>
+            <rect x="356" y="114" width="64" height="26" rx="5" fill="var(--lux-brand-teal, #007e84)"/><text x="366" y="132" fill="#ffffff">Jaar</text>
+            <rect x="426" y="114" width="94" height="26" rx="5" fill="none" stroke="currentColor"/><text x="436" y="132">Zomerweek</text>
+            <rect x="526" y="114" width="94" height="26" rx="5" fill="none" stroke="currentColor"/><text x="536" y="132">Winterweek</text>
+            <rect x="356" y="150" width="102" height="26" rx="5" fill="var(--lux-brand-teal, #007e84)"/><text x="366" y="168" fill="#ffffff">Elektriciteit</text>
+            <rect x="464" y="150" width="66" height="26" rx="5" fill="none" stroke="currentColor"/><text x="474" y="168">Warmte</text>
+            <rect x="356" y="186" width="80" height="26" rx="5" fill="none" stroke="currentColor"/><text x="366" y="204">Kwartier</text>
+            <rect x="442" y="186" width="52" height="26" rx="5" fill="var(--lux-brand-teal, #007e84)"/><text x="452" y="204" fill="#ffffff">Uur</text>
+          </g>
+          <text x="356" y="250" font-size="13">Wijzen op een railregel = preview · klikken = kiezen</text>
+          <rect x="24" y="286" width="712" height="30" rx="6" fill="none" stroke="currentColor" stroke-dasharray="4 3"/>
+          <text x="40" y="306">Showing: Energie — Profielen · jaar · elektriciteit · per uur</text>
+          <rect x="24" y="328" width="712" height="78" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M40 386 q30 -34 60 -12 t60 -6 t60 10 t60 -20 t60 6 t60 -12 t60 4 t60 -8" stroke="var(--lux-brand-teal, #007e84)" fill="none" stroke-width="2.4"/>
+          <path d="M40 396 q30 -12 60 -4 t60 6 t60 -8 t60 4 t60 -6 t60 8 t60 -4 t60 2" stroke="var(--lux-brand-yellow, #fcc200)" fill="none" stroke-width="2.4" stroke-dasharray="6 4"/>
+          <text x="660" y="352" font-weight="700">Vraag</text>
+          <text x="660" y="398" font-weight="700">Zon ‧ ‧</text>
+        </g>
+      </svg>
+    </div>
+  </section>
+
+  <!-- 7 · WAT NU -->
+  <section class="scherm" id="slot" data-naam="Wat nu">
+    <p class="handeling">Vijf modelleurs, drie taken, twee prototypes: de J+Q-rail tegen de
+      kolom van vandaag. Eén middag, en dit advies is getoetst in plaats van beweerd.</p>
+    <ul class="sowieso">
+      <li>de ⓘ-knop vandaag repareren</li>
+      <li>de Showing-regel in de app invoeren</li>
+      <li>Q's preview op echte modelsnelheid testen</li>
+    </ul>
+    <div class="bijlagen">
+      <details>
+        <summary>de labs</summary>
+        <div class="bijlageinhoud">
+          <p><a href="/lab1/">Ronde 1 — de look, elf uitvoeringen, met eigen meetpaneel</a><br>
+             <a href="/lab2/">Ronde 2 — het kiezen, elf mechanismen, elk met eigen staat</a></p>
+          <p>Toets T = donker · A = alle elf naast elkaar · N = het meetpaneel.</p>
+        </div>
+      </details>
+      <details>
+        <summary>steelgoed</summary>
+        <div class="bijlageinhoud">
+          <ul>
+            <li><b>Kerncijfertabel (A):</b> zes rechtslijnende getallen in 120 px waar de tegels er 250 kosten.</li>
+            <li><b>Directe grafieklabels (I):</b> de naam stáát bij de lijn; de legenda wordt bijna overbodig.</li>
+            <li><b>Gevuld/open-legendamarkers (G):</b> betekenisverschil zonder kleur.</li>
+            <li><b>Banner-als-knop (D, F):</b> maakt zichtbaar dat niets vanzelf rekent.</li>
+            <li><b>De "Showing:"-regel (ronde 2):</b> elke keuze in woorden onder de kiezer — de goedkoopste verzekering tegen icoonverwarring.</li>
+            <li><b>De snelle tooltip (ronde 2):</b> focus direct, hover instelbaar — de huisstandaard zodra iconen woorden vervangen.</li>
+          </ul>
+        </div>
+      </details>
+      <details>
+        <summary>afgevallen, met reden</summary>
+        <div class="bijlageinhoud" id="afgevallen"></div>
+      </details>
+      <details>
+        <summary>22 analyses</summary>
+        <div class="bijlageinhoud" id="jury-uit"></div>
+      </details>
+    </div>
+    <p class="archief"><a href="versie-1-tekst.html">ronde 1 van deze presentatie (archief)</a></p>
+    <p class="colofon"><img src="data/portret.png" alt=""> Lumi, 4 augustus 2026 — en ja, AI.</p>
+  </section>
+
+</main>
+
+<div class="vergelijkbalk" id="vergelijkbalk" hidden>
+  <b id="vergelijk-tekst"></b>
+  <button type="button" data-vmodus="naast">naast elkaar</button>
+  <button type="button" data-vmodus="schuif">schuif</button>
+  <button type="button" data-vmodus="knipper">knipper</button>
+</div>
+
+<dialog class="waarom" id="waarom">
+  <button type="button" class="sluit" id="waarom-sluit" aria-label="Sluiten">×</button>
+  <h2 id="waarom-titel"></h2>
+  <p class="tag" id="waarom-tag"></p>
+  <h3>Waarom zo</h3>
+  <div id="waarom-waarom"></div>
+  <h3>Wat er veranderde</h3>
+  <ul id="waarom-veranderd"></ul>
+  <h3>Waar het vandaan komt</h3>
+  <p id="waarom-bron"></p>
+  <p id="waarom-link"></p>
+</dialog>
+
+<script src="/lab1/variants.js"></script>
+<script src="/lab2/model.js"></script>
+<script src="/lab2/tooltip.js"></script>
+<script src="/lab2/mechanisms/now.js"></script>
+<script src="/lab2/mechanisms/k-palette.js"></script>
+<script src="/lab2/mechanisms/l-radial.js"></script>
+<script src="/lab2/mechanisms/m-direct.js"></script>
+<script src="/lab2/mechanisms/n-drill.js"></script>
+<script src="/lab2/mechanisms/o-matrix.js"></script>
+<script src="/lab2/mechanisms/p-dial.js"></script>
+<script src="/lab2/mechanisms/q-scan.js"></script>
+<script src="/lab2/mechanisms/r-keys.js"></script>
+<script src="/lab2/mechanisms/s-facets.js"></script>
+<script src="/lab2/mechanisms/t-peek.js"></script>
+
+<script>
+(function () {
+'use strict';
+
+/* ========================================================================
+   0 · gereedschap en toestand
+   ======================================================================== */
+var LAB = window.LAB || null;
+var MECH = window.LAB_MECH || {};
+var META = window.LAB_META || {};
+var VARIANTEN = window.LAB_VARIANTS || [];
+
+var ORDE_LOOK = ['j', 'e', 'c', 'now', 'g', 'b', 'd', 'f', 'i', 'a', 'h'];
+var ORDE_KIES = ['q', 'o', 'now', 's', 'k', 'n', 'r', 't', 'p', 'l', 'm'];
+var DOEL = { chart: 'storage', period: 'winter', carrier: 'heat' };
+
+var COMMENTAAR = null;
+var KOLOM = null;
+
+var werkDonker = document.documentElement.getAttribute('data-theme') === 'dark';
+document.body.dataset.wand = document.documentElement.dataset.wandstart || 'donker';
+
+var podium = { id: 'j', tegen: 'now', modus: null };
+var stageId = 'q';
+var duelIds = ['q', 'k'];
+var actiefScherm = 'wand';
+var vergelijkKeus = [];
+
+function $(sel, root) { return (root || document).querySelector(sel); }
+function $$(sel, root) { return [].slice.call((root || document).querySelectorAll(sel)); }
+function letterVan(id) { return id === 'now' ? '0' : id.toUpperCase(); }
+function naamLook(id) { return COMMENTAAR ? COMMENTAAR.look[id].naam : id; }
+function naamKies(id) { return META[id] ? META[id].name : id; }
+function fmt(n) { return LAB ? LAB.num(Math.round(n)) : String(Math.round(n)); }
+
+/* toestand in de url — deelbaar, stil genegeerd bij onzin */
+function zetHash() {
+  var d = [];
+  d.push('podium=' + podium.id);
+  if (podium.modus) { d.push('tegen=' + podium.tegen); d.push('modus=' + podium.modus); }
+  d.push('arena=' + stageId);
+  d.push('duel=' + duelIds.join(','));
+  d.push('wand=' + document.body.dataset.wand);
+  d.push('werk=' + (werkDonker ? 'donker' : 'licht'));
+  history.replaceState(null, '', '#' + d.join('&'));
+}
+function leesHash() {
+  var h = {};
+  location.hash.slice(1).split('&').forEach(function (p) {
+    var kv = p.split('='); if (kv[0]) h[kv[0]] = decodeURIComponent(kv[1] || '');
+  });
+  if (h.podium && ORDE_LOOK.indexOf(h.podium) >= 0) podium.id = h.podium;
+  if (h.tegen && ORDE_LOOK.indexOf(h.tegen) >= 0) podium.tegen = h.tegen;
+  if (h.modus && ['naast', 'schuif', 'knipper'].indexOf(h.modus) >= 0) podium.modus = h.modus;
+  if (h.arena && ORDE_KIES.indexOf(h.arena) >= 0) stageId = h.arena;
+  if (h.duel) {
+    var d = h.duel.split(',');
+    if (d.length === 2 && ORDE_KIES.indexOf(d[0]) >= 0 && ORDE_KIES.indexOf(d[1]) >= 0) duelIds = d;
+  }
+}
+
+/* ========================================================================
+   1 · de doekfabriek — één markup, elf jassen  (§3.2)
+   ======================================================================== */
+function maakDoek(id) {
+  var d = document.createElement('div');
+  d.className = 'rc doek';
+  d.dataset.variant = id;
+  d.innerHTML = KOLOM;
+  d.inert = true;               /* ronde 1 is een schilderij, geen knop */
+  return d;
+}
+
+/* schaal zonder liegen: transform, nooit een andere breedte (§3.4) */
+var schaler = new ResizeObserver(function (es) {
+  es.forEach(function (e) {
+    e.target.style.setProperty('--schaal', (e.contentRect.width / 440).toFixed(4));
+  });
+  verzoekHerpin();
 });
 
-const knop = document.getElementById('thema');
-knop.addEventListener('click', () => {
-  const html = document.documentElement;
-  const donker = html.getAttribute('data-theme') !== 'dark';
-  html.setAttribute('data-theme', donker ? 'dark' : 'light');
-  knop.setAttribute('aria-pressed', String(donker));
-  knop.textContent = donker ? '◑ Licht' : '◐ Donker';
-  document.querySelectorAll('iframe.lab').forEach((f) => {
-    try { f.contentDocument.documentElement.setAttribute('data-theme', donker ? 'dark' : 'light'); } catch (e) {}
+/* ========================================================================
+   2 · de pinlaag — het oordeel óp het werk  (§3.6)
+   ======================================================================== */
+function tekenPins(opts) {
+  /* opts: { vlak, svg, legenda, pins, bronVoor(pin) -> element om in te zoeken } */
+  var svg = opts.svg, leg = opts.legenda;
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  leg.innerHTML = '';
+  if (!opts.pins || !opts.pins.length) return;
+
+  var b = opts.vlak.getBoundingClientRect();
+  if (b.width < 10) return;
+  svg.setAttribute('viewBox', '0 0 ' + Math.round(b.width) + ' ' + Math.round(b.height));
+
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(naam, at) {
+    var n = document.createElementNS(NS, naam);
+    for (var k in at) n.setAttribute(k, at[k]);
+    return n;
+  }
+
+  var items = [];
+  opts.pins.forEach(function (p, i) {
+    var bron = opts.bronVoor(p);
+    if (!bron) return;
+    var doel = bron.querySelector(p.op);
+    if (!doel) return;                          /* stille overslag */
+    var a = doel.getBoundingClientRect();
+    if (a.width < 2 || a.height < 2) return;
+    if (a.top - b.top > b.height - 30) return;  /* onder de vouw van de lijst */
+    items.push({
+      n: i + 1,
+      soort: p.soort || (i === 0 ? 'goud' : 'teal'),
+      primair: i === 0,
+      tekst: p.tekst,
+      x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height
+    });
+  });
+  if (!items.length) return;
+
+  /* labels op y gesorteerd, zodat de aanwijslijnen nooit kruisen */
+  var sortering = items.slice().sort(function (p, q) { return (p.y + Math.min(p.h, 52) / 2) - (q.y + Math.min(q.h, 52) / 2); });
+  sortering.forEach(function (it) {
+    var li = document.createElement('li');
+    li.className = 'pin-' + it.soort + (it.primair ? ' pin-primair' : '');
+    li.dataset.n = it.n;
+    li.textContent = it.tekst;
+    leg.appendChild(li);
+  });
+
+  items.forEach(function (it) {
+    svg.appendChild(el('rect', {
+      x: it.x - 5, y: it.y - 5, width: it.w + 10, height: it.h + 10, rx: 7,
+      'class': 'pinring pin-' + it.soort
+    }));
+  });
+
+  /* schijven en lijnen — de schijf staat búiten het element, vast 24 px */
+  var liRects = $$('li', leg).map(function (li) { return li.getBoundingClientRect(); });
+  sortering.forEach(function (it, volg) {
+    var lr = liRects[volg];
+    var cy = it.y + Math.min(it.h, 52) / 2;
+    var cx = Math.min(it.x + it.w + 21, b.width - 14);
+    var kleur = it.soort === 'goud' ? 'var(--pin-goud)' : it.soort === 'rood' ? 'var(--pin-rood)' : 'var(--pin-teal)';
+    var ly = lr.top - b.top + 12;
+    var lx = lr.left - b.left - 10;
+    if (lx > cx + 14) {
+      svg.appendChild(el('path', {
+        d: 'M ' + (cx + 13) + ' ' + cy + ' L ' + (lx - 14) + ' ' + ly + ' L ' + lx + ' ' + ly,
+        'class': 'pinlijn pin-' + it.soort
+      }));
+    }
+    var g = el('g', {});
+    g.appendChild(el('circle', {
+      cx: cx, cy: cy, r: 12,
+      fill: it.primair ? kleur : 'var(--kader)',
+      stroke: kleur, 'class': 'pinschijf-rand'
+    }));
+    var t = el('text', {
+      x: cx, y: cy + 4, 'text-anchor': 'middle',
+      'font-size': '12', 'font-weight': '700',
+      fill: it.primair ? (it.soort === 'goud' ? '#1d1d1b' : '#fff') : kleur
+    });
+    t.textContent = it.n;
+    g.appendChild(t);
+    svg.appendChild(g);
+  });
+}
+
+var herpinGevraagd = false;
+function verzoekHerpin() {
+  if (herpinGevraagd) return;
+  herpinGevraagd = true;
+  requestAnimationFrame(function () {
+    herpinGevraagd = false;
+    herpinPodium();
+    herpinClimax();
+  });
+}
+
+/* ========================================================================
+   3 · scherm 1 — de wand
+   ======================================================================== */
+function bouwWand() {
+  var raster = $('#raster');
+  ORDE_LOOK.forEach(function (id) {
+    var c = COMMENTAAR.look[id];
+    var top3 = c.rang <= 3;
+    var f = document.createElement('figure');
+    f.className = 'tegel';
+    f.dataset.look = id;
+    var lijst = document.createElement('div');
+    lijst.className = 'lijst';
+    lijst.appendChild(maakDoek(id));
+    var badge = document.createElement('span');
+    badge.className = 'hoogte';
+    badge.setAttribute('aria-hidden', 'true');
+    lijst.appendChild(badge);
+    f.appendChild(lijst);
+    var cap = document.createElement('figcaption');
+    cap.className = 'bijschrift';
+    cap.innerHTML =
+      '<button type="button" class="naamknop" data-ga="' + id + '"><b>' + letterVan(id) + '</b> ' + c.naam + '</button>' +
+      '<label class="kies2"><input type="checkbox" data-verg="' + id + '" aria-label="Vergelijk ' + letterVan(id) + ' ' + c.naam + '"><i></i></label>' +
+      '<span class="quote"' + (top3 ? ' data-vast="1"' : '') + '>' + c.kort + '</span>';
+    f.appendChild(cap);
+    raster.appendChild(f);
+    schaler.observe(lijst);
+  });
+
+  raster.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-ga]');
+    if (b) gaNaarPodium(b.dataset.ga, null, null);
+  });
+  raster.addEventListener('change', function (e) {
+    var i = e.target.closest('input[data-verg]');
+    if (!i) return;
+    var id = i.dataset.verg;
+    if (i.checked) {
+      vergelijkKeus.push(id);
+      if (vergelijkKeus.length > 2) {
+        var weg = vergelijkKeus.shift();
+        var oud = $('input[data-verg="' + weg + '"]', raster);
+        if (oud) oud.checked = false;
+      }
+    } else {
+      vergelijkKeus = vergelijkKeus.filter(function (x) { return x !== id; });
+    }
+    toonVergelijkbalk();
+  });
+}
+
+function toonVergelijkbalk() {
+  var balk = $('#vergelijkbalk');
+  if (vergelijkKeus.length === 2) {
+    $('#vergelijk-tekst').textContent =
+      'Vergelijk ' + letterVan(vergelijkKeus[0]) + ' ↔ ' + letterVan(vergelijkKeus[1]);
+    balk.hidden = false;
+  } else {
+    balk.hidden = true;
+  }
+}
+$('#vergelijkbalk').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-vmodus]');
+  if (!b || vergelijkKeus.length !== 2) return;
+  gaNaarPodium(vergelijkKeus[0], vergelijkKeus[1], b.dataset.vmodus);
+});
+
+/* hoogte als informatie (§3.5): gemeten, nooit beweerd */
+function meetHoogtes() {
+  $$('#raster .tegel').forEach(function (t) {
+    var doek = $('.doek', t);
+    var badge = $('.hoogte', t);
+    if (doek && badge) badge.dataset.hoogte = fmt(doek.offsetHeight);
+  });
+}
+
+/* ========================================================================
+   4 · scherm 2 — het podium
+   ======================================================================== */
+var podiumDoek = null, podiumBoven = null, podiumTegenDoek = null;
+
+function bouwPodium() {
+  var lijst = $('#podium-lijst');
+  podiumDoek = maakDoek(podium.id);
+  podiumBoven = maakDoek(podium.tegen);
+  podiumBoven.classList.add('doek--boven');
+  lijst.appendChild(podiumDoek);
+  lijst.appendChild(podiumBoven);
+  var badge = document.createElement('span');
+  badge.className = 'hoogte'; badge.setAttribute('aria-hidden', 'true');
+  lijst.appendChild(badge);
+  podiumTegenDoek = maakDoek(podium.tegen);
+  $('#podium-lijst-tegen').appendChild(podiumTegenDoek);
+  schaler.observe(lijst);
+  schaler.observe($('#podium-lijst-tegen'));
+
+  var strip = $('#filmstrip');
+  ORDE_LOOK.forEach(function (id) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'film';
+    b.dataset.film = id;
+    b.dataset.letter = letterVan(id);
+    b.setAttribute('aria-label', letterVan(id) + ' ' + naamLook(id));
+    var img = document.createElement('img');
+    img.alt = '';
+    img.src = 'data/shots/look/' + id + '-' + (werkDonker ? 'dark' : 'light') + '.png';
+    b.appendChild(img);
+    strip.appendChild(b);
+  });
+  strip.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-film]');
+    if (b) { podium.id = b.dataset.film; renderPodium(); }
+  });
+
+  var keuze = $('#podium-tegenkeuze');
+  vulTegenkeuze();
+  /* de tien opties bestaan alleen zolang de keuzelijst focus heeft: in rust telt
+     hij nul woorden mee op de wand (opties tellen in innerText gewoon mee) */
+  keuze.addEventListener('focus', vulTegenkeuze);
+  keuze.addEventListener('blur', vulTegenkeuze);
+  keuze.addEventListener('change', function () {
+    podium.tegen = keuze.value;
+    if (!podium.modus) podium.modus = 'naast';
+    renderPodium();
+  });
+
+  $$('.podiumknoppen button[data-modus]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      podium.modus = podium.modus === b.dataset.modus ? null : b.dataset.modus;
+      renderPodium();
+    });
+  });
+  $('#podium-callouts').addEventListener('click', function () {
+    var s = $('#podium');
+    s.dataset.callouts = s.dataset.callouts === '1' ? '0' : '1';
+    $('#podium-callouts').setAttribute('aria-pressed', s.dataset.callouts === '1' ? 'true' : 'false');
+  });
+  $('#podium-waarom').addEventListener('click', function () { openWaarom(podium.id); });
+  $('#podium-schuif').addEventListener('input', function (e) {
+    $('#toneel').style.setProperty('--pos', e.target.value + '%');
+  });
+}
+
+function vulTegenkeuze() {
+  var keuze = $('#podium-tegenkeuze');
+  var volledig = document.activeElement === keuze;
+  keuze.innerHTML = '';
+  var lijst = volledig
+    ? ORDE_LOOK.filter(function (x) { return x !== podium.id; })
+    : [podium.tegen];
+  lijst.forEach(function (id) {
+    var o = document.createElement('option');
+    o.value = id;
+    o.textContent = letterVan(id) + ' ' + naamLook(id);
+    if (id === podium.tegen) o.selected = true;
+    keuze.appendChild(o);
+  });
+}
+
+function renderPodium() {
+  var c = COMMENTAAR.look[podium.id];
+  if (podium.tegen === podium.id) podium.tegen = ORDE_LOOK.filter(function (x) { return x !== podium.id; })[0];
+  $('#podium-naam').innerHTML = '<b>' + letterVan(podium.id) + '</b> ' + c.naam;
+  $('#podium-quote').textContent = c.kort;
+  $('#podium-oordeel').textContent = c.oordeel;
+  podiumDoek.dataset.variant = podium.id;
+  podiumBoven.dataset.variant = podium.tegen;
+  podiumBoven.dataset.weg = '0';
+  podiumTegenDoek.dataset.variant = podium.tegen;
+  $('#toneel').dataset.modus = podium.modus || '';
+  $('#toneel-wrap').dataset.schuif = podium.modus === 'schuif' ? '1' : '0';
+  $$('.podiumknoppen button[data-modus]').forEach(function (b) {
+    b.setAttribute('aria-pressed', b.dataset.modus === podium.modus ? 'true' : 'false');
+  });
+  $$('#filmstrip .film').forEach(function (b) {
+    if (b.dataset.film === podium.id) b.setAttribute('aria-current', 'true');
+    else b.removeAttribute('aria-current');
+  });
+  vulTegenkeuze();
+  var badge = $('#podium-lijst .hoogte');
+  requestAnimationFrame(function () { if (badge && podiumDoek) badge.dataset.hoogte = fmt(podiumDoek.offsetHeight); });
+  verzoekHerpin();
+  zetHash();
+}
+
+function herpinPodium() {
+  if (!COMMENTAAR || !podiumDoek) return;
+  var s = $('#podium');
+  if (s.dataset.callouts !== '1') return;
+  tekenPins({
+    vlak: $('#toneel'),
+    svg: $('#podium-pins'),
+    legenda: $('#podium-legenda'),
+    pins: COMMENTAAR.look[podium.id].pins,
+    bronVoor: function () { return podiumDoek; }
+  });
+}
+
+function stapPodium(r) {
+  var i = ORDE_LOOK.indexOf(podium.id);
+  podium.id = ORDE_LOOK[(i + r + ORDE_LOOK.length) % ORDE_LOOK.length];
+  renderPodium();
+}
+
+function gaNaarPodium(id, tegen, modus) {
+  podium.id = id;
+  if (tegen) podium.tegen = tegen;
+  podium.modus = modus || null;
+  renderPodium();
+  $('#podium').scrollIntoView({ behavior: verminderd() ? 'auto' : 'smooth' });
+}
+
+function knipper() {
+  if (podium.modus !== 'knipper') return;
+  podiumBoven.dataset.weg = podiumBoven.dataset.weg === '1' ? '0' : '1';
+}
+
+/* de waarom-dialoog: motivatie achter een klik, buiten het woordbudget */
+function openWaarom(id) {
+  var v = null;
+  for (var i = 0; i < VARIANTEN.length; i++) if (VARIANTEN[i].id === id) v = VARIANTEN[i];
+  if (!v) return;
+  $('#waarom-titel').textContent = letterVan(id) + ' · ' + v.name;
+  $('#waarom-tag').textContent = v.tagline;
+  $('#waarom-waarom').innerHTML = (v.why || []).map(function (p) { return '<p>' + p + '</p>'; }).join('');
+  $('#waarom-veranderd').innerHTML = (v.changed || []).map(function (c) { return '<li>' + c + '</li>'; }).join('');
+  $('#waarom-bron').textContent = v.source || '';
+  $('#waarom-link').innerHTML = v.link && v.link.url
+    ? '<a href="' + v.link.url + '" target="_blank" rel="noopener noreferrer">' + v.link.title + ' ↗</a>' : '';
+  $('#waarom').showModal();
+}
+$('#waarom-sluit').addEventListener('click', function () { $('#waarom').close(); });
+
+/* ========================================================================
+   5 · de taakklok (§3.7) — stil, per bezoeker, nooit gedeeld
+   ======================================================================== */
+var klok = {
+  sporen: {},
+  lees: function (spoor) {
+    try { return JSON.parse(sessionStorage.getItem('klok-' + spoor) || '[]'); }
+    catch (e) { return []; }
+  },
+  bewaar: function (spoor) {
+    try { sessionStorage.setItem('klok-' + spoor, JSON.stringify(this.sporen[spoor].pogingen)); }
+    catch (e) { /* privémodus: dan maar niet */ }
+  },
+  spoor: function (naam) {
+    if (!this.sporen[naam]) this.sporen[naam] = { bezig: null, sets: 0, pogingen: this.lees(naam) };
+    return this.sporen[naam];
+  },
+  wek: function (naam) {
+    var s = this.spoor(naam);
+    if (!s.bezig && s.pogingen.length < 3) { s.bezig = performance.now(); s.sets = 0; }
+  },
+  tik: function (naam, st) {
+    var s = this.spoor(naam);
+    if (!s.bezig) return;
+    s.sets++;
+    if (st.chart === DOEL.chart && st.period === DOEL.period && st.carrier === DOEL.carrier) {
+      var t = (performance.now() - s.bezig) / 1000;
+      s.pogingen.push({ t: Math.round(t * 10) / 10, n: s.sets });
+      s.bezig = null;
+      this.bewaar(naam);
+      if (s.bij) s.bij();
+    }
+  },
+  herstel: function (naam) {
+    var s = this.spoor(naam);
+    s.bezig = null; s.sets = 0;
+  },
+  wis: function (naam) {
+    var s = this.spoor(naam);
+    s.bezig = null; s.sets = 0; s.pogingen = [];
+    this.bewaar(naam);
+  }
+};
+
+function pogingenSvg(pogingen) {
+  /* drie stippen op één as; de helling is interessanter dan het getal */
+  var W = 120, H = 34, max = Math.max.apply(null, pogingen.map(function (p) { return p.t; }).concat([1]));
+  var pts = pogingen.map(function (p, i) {
+    var x = 12 + i * 44;
+    var y = H - 7 - (p.t / max) * (H - 16);
+    return { x: x, y: y, t: p.t };
+  });
+  var lijn = pts.map(function (p, i) { return (i ? 'L' : 'M') + p.x + ' ' + p.y; }).join(' ');
+  return '<svg class="pogingen" width="' + W + '" height="' + H + '" aria-hidden="true">' +
+    (pts.length > 1 ? '<path d="' + lijn + '" fill="none" stroke="var(--pin-teal)" stroke-width="1.5"/>' : '') +
+    pts.map(function (p) {
+      return '<circle cx="' + p.x + '" cy="' + p.y + '" r="4" fill="var(--pin-teal)"/>' +
+        '<text x="' + p.x + '" y="' + (H - 0) + '" text-anchor="middle" font-size="9" fill="var(--zaalstil)">' +
+        String(p.t).replace('.', ',') + '</text>';
+    }).join('') + '</svg>';
+}
+
+function toonKlok(naam, vak, opnieuwKnop) {
+  var s = klok.spoor(naam);
+  var p = s.pogingen;
+  if (!p.length) { vak.innerHTML = ''; return; }
+  var laatste = p[p.length - 1];
+  var html = '<span class="treffer">✓ ' + String(laatste.t).replace('.', ',') + ' s · ' +
+    laatste.n + (laatste.n === 1 ? ' zet' : ' zetten') + '</span>';
+  if (p.length > 1) html += pogingenSvg(p);
+  if (p.length < 3 && opnieuwKnop) html += '<button type="button" data-nogeens="' + naam + '">nog een keer</button>';
+  if (p.length >= 3) {
+    var seq = null;
+    try { seq = sessionStorage.getItem('seq-' + naam); } catch (e) {}
+    if (seq) {
+      html += ' <span>' + seq + '/7</span>';
+    } else {
+      html += '<fieldset class="seq" style="border:0;padding:0;margin:8px 0 0">' +
+        '<legend style="padding:0;font-size:12.5px">Hoe makkelijk of moeilijk was dat?</legend>' +
+        [1, 2, 3, 4, 5, 6, 7].map(function (n) {
+          return '<label><input type="radio" name="seq-' + naam + '" value="' + n + '">' + n + '</label>';
+        }).join('') +
+        '<span style="opacity:.7;margin-left:6px">| 5,4</span>' +
+        '</fieldset>';
+    }
+  }
+  html += ' <span style="opacity:.65">· één persoon, geen meting</span>';
+  vak.innerHTML = html;
+}
+
+document.addEventListener('change', function (e) {
+  var r = e.target.closest('input[type="radio"][name^="seq-"]');
+  if (!r) return;
+  var naam = r.name.slice(4);
+  try { sessionStorage.setItem('seq-' + naam, r.value); } catch (err) {}
+  var vak = naam === 'stage' ? $('#stage-klok') : null;
+  if (vak) toonKlok(naam, vak, true);
+});
+
+/* ========================================================================
+   6 · ctx-fabriek (§3.3) — wij leveren wat het lab anders levert
+   ======================================================================== */
+function maakCtx(o) {
+  /* o: { id, houder:{st}, res, zin, spoor, naKlok } */
+  var luist = [];
+  return {
+    id: o.id,
+    LAB: LAB,
+    get state() { return Object.assign({}, o.houder.st); },
+    set: function (patch) {
+      o.houder.st = LAB.reconcile(o.houder.st, patch);
+      if (o.res) LAB.paintResult(o.res, o.houder.st);
+      if (o.zin) o.zin.innerHTML = '<b>Showing:</b> ' + LAB.esc(LAB.label(o.houder.st));
+      if (o.spoor) klok.tik(o.spoor, o.houder.st);
+      var kopie = Object.assign({}, o.houder.st);
+      luist.slice().forEach(function (f) { f(kopie); });
+    },
+    on: function (f) {
+      luist.push(f);
+      return function () { var i = luist.indexOf(f); if (i >= 0) luist.splice(i, 1); };
+    }
+  };
+}
+
+function monteerMech(id, vak, ctx) {
+  var root = document.createElement('div');
+  root.setAttribute('data-mech', id);
+  vak.appendChild(root);
+  var inst = null;
+  try { inst = MECH[id].mount(root, ctx); }
+  catch (e) { root.textContent = ''; }
+  return { root: root, inst: inst, destroy: function () {
+    try { if (inst && inst.destroy) inst.destroy(); } catch (e) {}
+    if (root.parentNode) root.parentNode.removeChild(root);
+  } };
+}
+
+/* ========================================================================
+   7 · scherm 4 — de arena: strip + stage, gemonteerd bij verschijnen
+   ======================================================================== */
+var arena = { op: false, strip: [], stage: null, states: {}, stageStates: {} };
+ORDE_KIES.forEach(function (id) {
+  arena.states[id] = { st: null };
+  arena.stageStates[id] = { st: null };
+});
+
+function monteerArena() {
+  if (arena.op || !LAB) return;
+  arena.op = true;
+  var stripEl = $('#kiesstrip');
+  ORDE_KIES.forEach(function (id) {
+    if (!arena.states[id].st) arena.states[id].st = Object.assign({}, LAB.DEFAULT);
+    var t = document.createElement('div');
+    t.className = 'kiestegel';
+    t.dataset.kies = id;
+    if (id === stageId) t.dataset.actief = '1';
+    var vak = document.createElement('div');
+    vak.className = 'kiesvak';
+    t.appendChild(vak);
+    var knop = document.createElement('button');
+    knop.type = 'button';
+    knop.className = 'kiesnaam';
+    knop.dataset.ganaar = id;
+    knop.dataset.letter = letterVan(id);
+    knop.setAttribute('aria-label', letterVan(id) + ' ' + naamKies(id));
+    knop.textContent = naamKies(id);
+    t.appendChild(knop);
+    stripEl.appendChild(t);
+    arena.strip.push(monteerMech(id, vak, maakCtx({ id: id, houder: arena.states[id] })));
+  });
+  monteerStage();
+}
+
+function monteerStage() {
+  if (arena.stage) { arena.stage.destroy(); arena.stage = null; }
+  var id = stageId;
+  if (!arena.stageStates[id].st) arena.stageStates[id].st = Object.assign({}, LAB.DEFAULT);
+  var m = META[id] || {};
+  $('#stage-naam').innerHTML = '<b>' + letterVan(id) + '</b> ' + (m.name || id);
+  var drive = m.drive || '';
+  var punt = drive.indexOf('. ');
+  var kop = punt > 0 ? drive.slice(0, punt + 1) : drive;
+  var rest = punt > 0 ? drive.slice(punt + 1).trim() : '';
+  $('#stage-drive').innerHTML = LAB.esc(kop) + (rest
+    ? ' <details><summary>meer</summary> ' + LAB.esc(rest) + '</details>' : '');
+  var hint = COMMENTAAR && COMMENTAAR.kies[id] ? COMMENTAAR.kies[id].taakhint : '';
+  $('#taakhint').textContent = hint;
+  $('#taakkaart').dataset.hint = '0';
+  $$('#kiesstrip .kiestegel').forEach(function (t) {
+    if (t.dataset.kies === id) t.dataset.actief = '1';
+    else t.removeAttribute('data-actief');
+  });
+  var ctx = maakCtx({
+    id: id, houder: arena.stageStates[id],
+    res: $('#stage-res'), zin: $('#stage-zin'), spoor: 'stage'
+  });
+  arena.stage = monteerMech(id, $('#stage-vak'), ctx);
+  arena.stage.ctx = ctx;
+  ctx.set({});               /* eerste verf van resultaat en zin */
+  klok.herstel('stage');
+  toonKlok('stage', $('#stage-klok'), true);
+  zetHash();
+}
+
+function breekArena() {
+  if (!arena.op) return;
+  arena.op = false;
+  arena.strip.forEach(function (h) { h.destroy(); });
+  arena.strip = [];
+  if (arena.stage) { arena.stage.destroy(); arena.stage = null; }
+  $('#kiesstrip').innerHTML = '';
+  if (LAB && LAB.tip) LAB.tip.hide();
+}
+
+function stapArena(r) {
+  var i = ORDE_KIES.indexOf(stageId);
+  stageId = ORDE_KIES[(i + r + ORDE_KIES.length) % ORDE_KIES.length];
+  klok.wis('stage');
+  if (arena.op) monteerStage();
+}
+
+$('#kiesstrip').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-ganaar]');
+  if (!b) return;
+  if (b.dataset.ganaar !== stageId) { stageId = b.dataset.ganaar; klok.wis('stage'); monteerStage(); }
+});
+$('#taakhint-knop').addEventListener('click', function () {
+  var k = $('#taakkaart');
+  k.dataset.hint = k.dataset.hint === '1' ? '0' : '1';
+});
+$('#stage-vak').addEventListener('pointerdown', function () { klok.wek('stage'); }, true);
+$('#stage-vak').addEventListener('keydown', function () { klok.wek('stage'); }, true);
+klok.spoor('stage').bij = function () { toonKlok('stage', $('#stage-klok'), true); };
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-nogeens]');
+  if (!b) return;
+  /* vers hermonteren, niet alleen de staat patchen: een mechanisme met eigen
+     terugsnap-geheugen (Q) zou anders bij de eerste aanraking de oude
+     trefferstand terugzetten en de klok op 0 s laten winnen */
+  if (b.dataset.nogeens === 'stage' && arena.op) {
+    arena.stageStates[stageId].st = Object.assign({}, LAB.DEFAULT);
+    klok.herstel('stage');
+    monteerStage();
+  }
+});
+
+/* ========================================================================
+   8 · scherm 5 — het duel: twee stages, één klok
+   ======================================================================== */
+var duel = { op: false, helften: [null, null], houders: [{ st: null }, { st: null }] };
+
+function bouwDuelHelft(i) {
+  var vloer = $('#duelvloer');
+  var h = document.createElement('div');
+  h.className = 'duelhelft';
+  h.dataset.helft = i;
+  h.innerHTML =
+    '<div class="duelkopje">' +
+    '<button type="button" class="pijl" data-r="-1" aria-label="Vorige mechanisme"></button>' +
+    '<span class="duelnaam"></span>' +
+    '<button type="button" class="pijl" data-r="1" aria-label="Volgende mechanisme"></button>' +
+    '</div>' +
+    '<div class="duelvak"></div>' +
+    '<div class="duelklok" data-exhibit="1"></div>';
+  vloer.appendChild(h);
+  h.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-r]');
+    if (!b) return;
+    var r = Number(b.dataset.r);
+    var idx = ORDE_KIES.indexOf(duelIds[i]);
+    duelIds[i] = ORDE_KIES[(idx + r + ORDE_KIES.length) % ORDE_KIES.length];
+    monteerDuelHelft(i);
+    zetHash();
+  });
+  h.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('.duelvak')) klok.wek('duel' + i);
+  }, true);
+  h.addEventListener('keydown', function (e) {
+    if (e.target.closest('.duelvak')) klok.wek('duel' + i);
+  }, true);
+  return h;
+}
+
+function monteerDuelHelft(i) {
+  var h = $('.duelhelft[data-helft="' + i + '"]');
+  if (duel.helften[i]) { duel.helften[i].destroy(); duel.helften[i] = null; }
+  var id = duelIds[i];
+  duel.houders[i].st = Object.assign({}, LAB.DEFAULT);
+  $('.duelnaam', h).innerHTML = '<b>' + letterVan(id) + '</b> ' + naamKies(id);
+  klok.wis('duel' + i);
+  $('.duelklok', h).innerHTML = '';
+  var ctx = maakCtx({ id: id, houder: duel.houders[i], spoor: 'duel' + i });
+  duel.helften[i] = monteerMech(id, $('.duelvak', h), ctx);
+  duel.helften[i].ctx = ctx;
+  klok.spoor('duel' + i).bij = function () { toonKlok('duel' + i, $('.duelklok', h), false); };
+}
+
+function monteerDuel() {
+  if (duel.op || !LAB) return;
+  duel.op = true;
+  if (!$('#duelvloer').children.length) { bouwDuelHelft(0); bouwDuelHelft(1); }
+  monteerDuelHelft(0);
+  monteerDuelHelft(1);
+}
+function breekDuel() {
+  if (!duel.op) return;
+  duel.op = false;
+  duel.helften.forEach(function (x, i) { if (x) { x.destroy(); duel.helften[i] = null; } });
+}
+$('#duel-reset').addEventListener('click', function () {
+  /* twee bewegingen tegelijk, niet na elkaar — en vers hermonteren, zodat ook
+     mechanismen met eigen geheugen echt op de beginstand staan */
+  if (!duel.op) return;
+  monteerDuelHelft(0);
+  monteerDuelHelft(1);
+});
+$('#duel-opgeven').addEventListener('click', function () {
+  [0, 1].forEach(function (i) {
+    var s = klok.spoor('duel' + i);
+    if (s.bezig) {
+      s.bezig = null;
+      var h = $('.duelhelft[data-helft="' + i + '"]');
+      if (h) $('.duelklok', h).innerHTML = '<span>opgegeven — hoort erbij</span>';
+    }
   });
 });
+
+/* ========================================================================
+   9 · scherm 6 — de climax: vandaag en het voorstel over elkaar
+   ======================================================================== */
+var climaxOnder = null, climaxBoven = null, climaxOnthuld = false;
+
+function bouwClimax() {
+  var spec = COMMENTAAR.voorstel || { basis: 'j', tegen: 'now', pins: [] };
+  var lijst = $('#climax-lijst');
+  climaxOnder = maakDoek(spec.tegen);            /* vandaag, links */
+  climaxBoven = maakDoek(spec.basis);            /* het voorstel, rechts */
+  climaxBoven.classList.add('doek--boven');
+  climaxBoven.style.display = 'block';
+  climaxBoven.style.clipPath = 'inset(0 0 0 var(--pos, 50%))';
+  lijst.appendChild(climaxOnder);
+  lijst.appendChild(climaxBoven);
+  schaler.observe(lijst);
+  var schuif = $('#climax-schuif');
+  schuif.addEventListener('input', function () {
+    $('#climax').style.setProperty('--pos', schuif.value + '%');
+    lijst.style.setProperty('--pos', schuif.value + '%');
+    if (!climaxOnthuld) { climaxOnthuld = true; $('#advies').dataset.onthuld = '1'; }
+  });
+}
+
+function herpinClimax() {
+  if (!COMMENTAAR || !climaxOnder) return;
+  var s = $('#voorstel');
+  if (s.dataset.callouts !== '1') return;
+  tekenPins({
+    vlak: $('#climax'),
+    svg: $('#climax-pins'),
+    legenda: $('#climax-legenda'),
+    pins: COMMENTAAR.voorstel.pins,
+    bronVoor: function (p) { return p.kant === 'vandaag' ? climaxOnder : climaxBoven; }
+  });
+}
+
+function climaxKnipper() {
+  var lijst = $('#climax-lijst');
+  var nu = lijst.style.getPropertyValue('--pos');
+  lijst.dataset.vorig = lijst.dataset.vorig || '50%';
+  if (nu === '0%') { lijst.style.setProperty('--pos', '100%'); }
+  else if (nu === '100%') { lijst.style.setProperty('--pos', '0%'); }
+  else { lijst.dataset.vorig = nu || '50%'; lijst.style.setProperty('--pos', '0%'); }
+  if (!climaxOnthuld) { climaxOnthuld = true; $('#advies').dataset.onthuld = '1'; }
+}
+
+/* ========================================================================
+   10 · scherm 7 — bijlagen: de redenering blijft navolgbaar
+   ======================================================================== */
+var AFGEVALLEN_LOOK = [
+  ['e', 'Ledger', 'de mooiste rust, maar indigo in plaats van teal en de hoogste kosten in hoogte'],
+  ['c', 'Cupertino', 'kalm en verzorgd, maar het leest als Apple — ont-Applen laat weinig eigens over'],
+  ['g', 'Swiss', 'gedisciplineerd drukwerk, maar zwart als selectiekleur en caps overal'],
+  ['b', 'Material', 'kampioen niets-afkappen, maar 1.247 px hoog en onmiskenbaar Google'],
+  ['d', 'Carbon', 'duidelijke aan-indicator, maar scherpe hoeken heropenen een gesloten teamkeuze'],
+  ['f', 'Console', 'de meeste lijnen van alle elf; vier kopstrippen zonder nieuwe informatie'],
+  ['i', 'Tufte', 'directe labels als juweel, maar de enige die echt informatie wist'],
+  ['a', 'Terminal', 'dichtheidskampioen met briljante cijfertabel, maar 10 px tekst en nul merk'],
+  ['h', 'Blocks', 'geel doet eindelijk mee, maar hard en luid in een rekengereedschap']
+];
+var AFGEVALLEN_KIES = [
+  ['o', 'Matrix', 'het dapperste idee — gaat als inzicht mee in het voorstel, niet als blok'],
+  ['s', 'Facets', 'elegant en stil, maar subtiel tot onzichtbaar voor nieuwkomers'],
+  ['k', 'Palette', 'adembenemend rustig, maar in rust is niets van het aanbod zichtbaar'],
+  ['n', 'Drill', 'kleinste nette voetafdruk, maar één vraag tegelijk is traag voor wie vergelijkt'],
+  ['r', 'Keys', 'snelste toetsenpad, maar chords zijn een nichegewoonte en per muis het traagst'],
+  ['t', 'Peek', 'herkenbaar patroon, maar een verkennende tik verandert de staat'],
+  ['p', 'Dial', 'tactiel en mooi, maar vijf van de negen grafieken blijven onzichtbaar'],
+  ['l', 'Radial', 'knap gebouwd, maar geeft zelf toe onraadbaar te zijn en bedekt het resultaat'],
+  ['m', 'Direct', 'de aantrekkelijkste gedachte met een functioneel gat: drie combinaties bestaan niet']
+];
+
+function bouwSlot() {
+  $('#afgevallen').innerHTML =
+    '<p class="kop">Ronde 1 — waarom niet deze look:</p><ul>' +
+    AFGEVALLEN_LOOK.map(function (r) { return '<li><b>' + r[0].toUpperCase() + ' ' + r[1] + '</b> — ' + r[2] + '</li>'; }).join('') +
+    '</ul><p class="kop">Ronde 2 — waarom niet dit mechanisme alleen:</p><ul>' +
+    AFGEVALLEN_KIES.map(function (r) { return '<li><b>' + r[0].toUpperCase() + ' ' + r[1] + '</b> — ' + r[2] + '</li>'; }).join('') + '</ul>';
+
+  var LOOK_CRIT = [['rust_en_schoonheid', 'rust en schoonheid'], ['merkidentiteit', 'merkidentiteit'],
+    ['leesbaarheid_toegankelijkheid', 'leesbaarheid'], ['informatiedichtheid', 'dichtheid']];
+  var KIES_CRIT = [['informatie_blijft_bereikbaar', 'informatie bereikbaar'], ['raadbaarheid', 'raadbaarheid'],
+    ['rust', 'rust'], ['efficientie', 'efficiëntie'], ['toegankelijkheid', 'toegankelijkheid']];
+
+  fetch('data/jury.json').then(function (r) { return r.json(); }).then(function (d) {
+    function blok(titel, lijst, crits) {
+      return '<p class="kop">' + titel + '</p>' + (lijst || []).map(function (j) {
+        var rows = crits.map(function (c) {
+          var v = j[c[0]]; if (!v) return '';
+          return '<div><b>' + c[1] + '</b> — ' + v.argument + '</div>';
+        }).join('');
+        return '<div class="analyse"><p class="kop">' + (String(j.id) === 'now' ? '0' : String(j.id).toUpperCase()) +
+          ' ' + (j.naam || '') + '</p>' + rows +
+          (j.risico ? '<div><b>grootste risico</b> — ' + j.risico + '</div>' : '') +
+          (j.verbetering ? '<div><b>kleine verbetering</b> — ' + j.verbetering + '</div>' : '') + '</div>';
+      }).join('');
+    }
+    $('#jury-uit').innerHTML =
+      '<p>22 onafhankelijke analyses, zonder scores in de samenvatting — het argument telt, niet het cijfer.</p>' +
+      blok('Ronde 1 — de look', d.look, LOOK_CRIT) +
+      blok('Ronde 2 — het kiezen', d.kies, KIES_CRIT);
+  }).catch(function () {
+    $('#jury-uit').innerHTML = '<p>data/jury.json is niet bereikbaar.</p>';
+  });
+}
+
+/* ========================================================================
+   11 · wand en werk — twee onafhankelijke schakelaars (§3.10)
+   ======================================================================== */
+function wisselWand() {
+  document.body.dataset.wand = document.body.dataset.wand === 'donker' ? 'licht' : 'donker';
+  $('#knop-wand').setAttribute('aria-pressed', document.body.dataset.wand === 'donker' ? 'true' : 'false');
+  verzoekHerpin();
+  zetHash();
+}
+function wisselWerk() {
+  werkDonker = !werkDonker;
+  document.documentElement.setAttribute('data-theme', werkDonker ? 'dark' : 'light');
+  $('#knop-werk').setAttribute('aria-pressed', werkDonker ? 'true' : 'false');
+  $$('#filmstrip .film img').forEach(function (img) {
+    img.src = img.src.replace(/-(light|dark)\.png$/, '-' + (werkDonker ? 'dark' : 'light') + '.png');
+  });
+  /* hoogtes en pinposities kunnen per thema een fractie schuiven */
+  requestAnimationFrame(function () { meetHoogtes(); verzoekHerpin(); });
+  zetHash();
+}
+$('#knop-wand').addEventListener('click', wisselWand);
+$('#knop-werk').addEventListener('click', wisselWerk);
+
+function verminderd() {
+  return matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/* ========================================================================
+   12 · schermen volgen: balk, stippen, kanteling, monteren en breken
+   ======================================================================== */
+function bouwStippen() {
+  var nav = $('#stippen');
+  $$('.scherm').forEach(function (s) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'stip';
+    b.dataset.doel = s.id;
+    b.setAttribute('aria-label', s.dataset.naam);
+    b.addEventListener('click', function () {
+      s.scrollIntoView({ behavior: verminderd() ? 'auto' : 'smooth' });
+    });
+    nav.appendChild(b);
+  });
+}
+
+window.addEventListener('scroll', function () {
+  $('#balk').dataset.zichtbaar = window.scrollY > window.innerHeight * 0.6 ? '1' : '0';
+}, { passive: true });
+
+/* welk scherm kijkt de bezoeker naar — het scherm dat de middenband van het
+   venster snijdt; een ratio-drempel faalt op schermen hoger dan het venster */
+var kijker = new IntersectionObserver(function (es) {
+  es.forEach(function (e) {
+    if (!e.isIntersecting) return;
+    actiefScherm = e.target.id;
+    /* de kanteling: de wand zegt zonder woorden dat het hoofdstuk omslaat */
+    var warm = ['kanteling', 'arena', 'duel', 'voorstel'].indexOf(actiefScherm) >= 0;
+    document.body.dataset.warm = warm ? '1' : '';
+    $$('.stip').forEach(function (b) {
+      if (b.dataset.doel === actiefScherm) b.setAttribute('aria-current', 'true');
+      else b.removeAttribute('aria-current');
+    });
+  });
+}, { rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+
+/* monteren bij verschijnen, breken pas als de bezoeker echt weg is (§3.12) */
+var monteur = new IntersectionObserver(function (es) {
+  es.forEach(function (e) {
+    if (e.target.id === 'arena') { if (e.isIntersecting) monteerArena(); else breekArena(); }
+    if (e.target.id === 'duel') { if (e.isIntersecting) monteerDuel(); else breekDuel(); }
+    if (e.target.id === 'podium' && e.isIntersecting) verzoekHerpin();
+    if (e.target.id === 'voorstel' && e.isIntersecting) verzoekHerpin();
+  });
+}, { rootMargin: '200% 0px' });
+
+/* ========================================================================
+   13 · toetsen (§3.9) — en niets daarvan in een kiezer
+   ======================================================================== */
+document.addEventListener('keydown', function (e) {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($('#waarom').open) return;                       /* dialog regelt zichzelf */
+  if (e.target.closest && e.target.closest('[data-mech], input, textarea, select, [contenteditable="true"]')) return;
+  var k = e.key;
+  if (k === 'w' || k === 'W') { wisselWand(); }
+  else if (k === 't' || k === 'T') { wisselWerk(); }
+  else if (k === 'ArrowRight' || k === 'ArrowLeft') {
+    var r = k === 'ArrowRight' ? 1 : -1;
+    if (actiefScherm === 'podium') { stapPodium(r); e.preventDefault(); }
+    else if (actiefScherm === 'arena') { stapArena(r); e.preventDefault(); }
+  }
+  else if (k === ' ') {
+    if (actiefScherm === 'podium' && podium.modus === 'knipper') { knipper(); e.preventDefault(); }
+    else if (actiefScherm === 'voorstel') { climaxKnipper(); e.preventDefault(); }
+  }
+  else if (k === 'Escape') {
+    var s = actiefScherm === 'voorstel' ? $('#voorstel') : $('#podium');
+    s.dataset.callouts = '0';
+    if (s.id === 'podium') $('#podium-callouts').setAttribute('aria-pressed', 'false');
+  }
+});
+
+/* ========================================================================
+   14 · terugvalpad (§3.11) — geen labs, geen paniek
+   ======================================================================== */
+function statischeReserve() {
+  var m = document.createElement('div');
+  m.className = 'reservemelding';
+  m.textContent = 'De labs draaien niet — dit zijn schermafdrukken.';
+  document.body.insertBefore(m, document.body.firstChild);
+  var thema = werkDonker ? 'dark' : 'light';
+  /* de wand is in dit pad nooit gebouwd: teken hem uit de schermafdrukken */
+  var raster = $('#raster');
+  raster.innerHTML = '';
+  ORDE_LOOK.forEach(function (id) {
+    var naam = COMMENTAAR && COMMENTAAR.look[id] ? COMMENTAAR.look[id].naam : id;
+    var f = document.createElement('figure');
+    f.className = 'tegel';
+    f.innerHTML =
+      '<div class="lijst"><img class="reserveafb" src="data/shots/look/' + id + '-' + thema +
+      '.png" alt="Look ' + letterVan(id) + ' ' + naam + '"></div>' +
+      '<figcaption class="bijschrift"><span class="naamknop"><b>' + letterVan(id) + '</b>' + naam + '</span></figcaption>';
+    raster.appendChild(f);
+  });
+  $('#podium-lijst').innerHTML = '<img class="reserveafb" src="data/shots/look/' + podium.id + '-' + thema +
+    '.png" alt="Look ' + letterVan(podium.id) + '">';
+  $('#climax-lijst').innerHTML = '<img class="reserveafb" src="data/shots/look/j-' + thema + '.png" alt="Look J Rail">';
+  var strip = $('#kiesstrip');
+  strip.innerHTML = ORDE_KIES.map(function (id) {
+    return '<div class="kiestegel"><img class="reserveafb" src="data/shots/kies/' + id + '-' + thema +
+      '.png" alt="Mechanisme ' + letterVan(id) + '"></div>';
+  }).join('');
+  $('#stage-kaart').innerHTML = '<p style="margin:0">Aanraken kan alleen met de labs aan.</p>';
+  $('#duelvloer').innerHTML = '';
+  monteur.disconnect();
+}
+
+/* ========================================================================
+   15 · opbouw
+   ======================================================================== */
+function start() {
+  leesHash();
+  document.body.dataset.wand = (function () {
+    var h = location.hash;
+    return /wand=licht/.test(h) ? 'licht' : document.body.dataset.wand;
+  })();
+  $('#knop-wand').setAttribute('aria-pressed', document.body.dataset.wand === 'donker' ? 'true' : 'false');
+  $('#knop-werk').setAttribute('aria-pressed', werkDonker ? 'true' : 'false');
+  bouwStippen();
+  bouwSlot();
+
+  var geenLabs = !LAB || !window.LAB_MECH || /zonderlabs/.test(location.search);
+
+  Promise.all([
+    fetch('data/commentaar.json').then(function (r) { return r.json(); }),
+    geenLabs ? Promise.reject(new Error('zonder labs')) :
+      fetch('data/kolom.html').then(function (r) { if (!r.ok) throw new Error('404'); return r.text(); })
+  ].map(function (p) { return p.catch(function (e) { return e; }); })).then(function (uit) {
+    COMMENTAAR = uit[0] instanceof Error ? null : uit[0];
+    KOLOM = uit[1] instanceof Error ? null : uit[1];
+    if (!COMMENTAAR) { COMMENTAAR = { look: {}, kies: {}, voorstel: { pins: [] } }; }
+
+    if (!KOLOM || geenLabs) {
+      statischeReserve();
+      return;
+    }
+
+    bouwWand();
+    bouwPodium();
+    bouwClimax();
+    renderPodium();
+
+    $$('.scherm').forEach(function (s) { kijker.observe(s); });
+    monteur.observe($('#arena'));
+    monteur.observe($('#duel'));
+    monteur.observe($('#podium'));
+    monteur.observe($('#voorstel'));
+
+    /* meten kan pas als de huisletters er zijn — daarvoor klopt geen enkele meting */
+    document.fonts.ready.then(function () {
+      setTimeout(function () { meetHoogtes(); verzoekHerpin(); }, 120);
+    });
+    window.addEventListener('resize', verzoekHerpin);
+  });
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+else start();
+
+})();
 </script>
 </body>
 </html>
