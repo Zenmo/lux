@@ -1,10 +1,10 @@
 package energy.lux.spike;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import energy.lux.Engine.*;
-import energy.lux.Engine.EnergyAssets.*;
-import energy.lux.Engine.OptionLists.*;
-import energy.lux.Engine.Utils.LUXMath;
+import energy.lux.engine.*;
+import energy.lux.engine.energyassets.*;
+import energy.lux.engine.optionlists.*;
+import energy.lux.engine.utils.LUXMath;
 import org.junit.jupiter.api.Test;
 
 /**

@@ -1,7 +1,7 @@
 package energy.lux.parity;
 
-import energy.lux.Engine.EnergyModel;
-import energy.lux.Loader.ProjectConfig;
+import energy.lux.engine.EnergyModel;
+import energy.lux.loader.ProjectConfig;
 import energy.lux.testsupport.*;
 import org.junit.jupiter.api.Test;
 

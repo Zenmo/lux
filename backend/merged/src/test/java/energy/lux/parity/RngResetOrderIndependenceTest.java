@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.anylogic.engine.Agent;
-import energy.lux.Engine.EnergyModel;
-import energy.lux.Loader.ProjectConfig;
+import energy.lux.engine.EnergyModel;
+import energy.lux.loader.ProjectConfig;
 import energy.lux.testsupport.*;
 import org.junit.jupiter.api.Test;
 

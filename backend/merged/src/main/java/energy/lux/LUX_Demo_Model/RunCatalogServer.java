@@ -1,6 +1,6 @@
 package energy.lux.LUX_Demo_Model;
 
-import energy.lux.UIServices.server.CatalogServer;
+import energy.lux.uiservices.server.CatalogServer;
 
 /**
  * Entry point for the interactive slider-catalog JSON API (docs/ui/ARCHITECTURE.md §2b). Loads the headless

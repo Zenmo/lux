@@ -1,9 +1,9 @@
 package energy.lux.LUX_Demo_Model;
 
-import energy.lux.Engine.EnergyModel;
-import energy.lux.Loader.*;
-import energy.lux.UIServices.catalog.*;
-import energy.lux.Utils.RepoRoot;
+import energy.lux.engine.EnergyModel;
+import energy.lux.loader.*;
+import energy.lux.uiservices.catalog.*;
+import energy.lux.utils.RepoRoot;
 import java.util.*;
 
 /**

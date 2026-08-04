@@ -3,7 +3,7 @@ package energy.lux.testsupport;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import energy.lux.Engine.EnergyModel;
+import energy.lux.engine.EnergyModel;
 
 /**
  * The two things every anchor test asserts: the totals bit-identically, and the energy balance closed.

@@ -1,12 +1,12 @@
 package energy.lux.spike;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import energy.lux.Engine.*;
-import energy.lux.Engine.DataClasses.*;
-import energy.lux.Engine.DataStructures.J_FlowsMap;
-import energy.lux.Engine.EnergyAssets.*;
-import energy.lux.Engine.GridConnections.GridConnection;
-import energy.lux.Engine.OptionLists.*;
+import energy.lux.engine.*;
+import energy.lux.engine.dataclasses.*;
+import energy.lux.engine.datastructures.J_FlowsMap;
+import energy.lux.engine.energyassets.*;
+import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.optionlists.*;
 import java.util.*;
 import java.util.function.DoubleUnaryOperator;
 import org.junit.jupiter.api.Test;

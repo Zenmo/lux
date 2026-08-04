@@ -33,7 +33,7 @@ spotless {
 
         target(
             // ** matches any nesting depth, so new subpackages under Engine are covered automatically.
-            "src/**/Engine/**/*.java",
+            "src/**/engine/**/*.java",
             //"src/**/Engine/J_EAConversionHob.java",
         )
     }

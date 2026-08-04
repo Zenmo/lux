@@ -1,10 +1,10 @@
 package energy.lux.LUX_Demo_Model;
 
-import energy.lux.Engine.DataClasses.J_RapidRunData;
-import energy.lux.Engine.EnergyModel;
-import energy.lux.Loader.*;
-import energy.lux.UIServices.results.RapidRunSerializer;
-import energy.lux.Utils.RepoRoot;
+import energy.lux.engine.EnergyModel;
+import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.loader.*;
+import energy.lux.uiservices.results.RapidRunSerializer;
+import energy.lux.utils.RepoRoot;
 import java.nio.file.*;
 
 /**
