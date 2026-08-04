@@ -66,11 +66,11 @@ jobs:
           java-version: '25'
       - name: Compile (:merged, main + test)
         working-directory: backend
-        run: ./gradlew :merged:compileJava :merged:compileTestJava --no-daemon
+        run: ./gradlew compileJava compileTestJava --no-daemon
       - name: Fast tests (no dataset load)
         working-directory: backend
         run: >
-          ./gradlew :merged:test --no-daemon
+          ./gradlew test --no-daemon
           --tests 'energy.lux.spike.*'
           --tests 'energy.lux.catalog.*'
 
@@ -89,9 +89,9 @@ jobs:
           echo "WOONWIJK      consumed 16923.768896245    produced 4797.0246915259695"
           echo "balance closure tolerance 1e-9 MWh; fixture sha256:"
           sha256sum spike/fixtures/survey_fixture_businesspark.json
-      - name: Full suite (:merged:test) - anchors, balance sentinel, ingest counts
+      - name: Full suite (test) - anchors, balance sentinel, ingest counts
         working-directory: backend
-        run: ./gradlew :merged:test --no-daemon
+        run: ./gradlew test --no-daemon
       - name: Upload the test report when the gate is red
         if: failure()
         uses: actions/upload-artifact@v4

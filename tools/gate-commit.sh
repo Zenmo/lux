@@ -25,7 +25,7 @@ echo "gate-commit: building commit $short as committed ($(git log -1 --format=%s
 git -C "$root" worktree add --detach --quiet "$wt" "$sha" || { echo "could not create worktree"; exit 2; }
 
 start=$(date +%s)
-( cd "$wt/backend" && ./gradlew :merged:compileJava :merged:compileTestJava --console=plain -q )
+( cd "$wt/backend" && ./gradlew compileJava compileTestJava --console=plain -q )
 rc=$?
 echo "gate-commit: $(( $(date +%s) - start )) s"
 

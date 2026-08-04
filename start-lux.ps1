@@ -11,7 +11,7 @@
       1. checks the prerequisites (Java, Node, npm, the project files, the two ports),
       2. compiles the backend -- always, and stops on a compile error instead of running old
          classes (running a stale build is the one failure mode that silently lies to you),
-      3. starts the engine in its own window       (backend\gradlew.bat :merged:runCatalogServer),
+      3. starts the engine in its own window       (backend\gradlew.bat :LUX_Demo:runCatalogServer),
       4. starts the web UI in its own window       (npm run dev), installing packages first if
          node_modules is missing,
       5. waits until both really answer, then opens the browser,
@@ -297,12 +297,12 @@ Write-Info "$checksRun of $checksRun checks passed."
 # ALWAYS compile, never skip: a start script that quietly runs yesterday's classes is worse than
 # one that fails, because the app looks fine and the numbers are old.
 Write-Step "2/5  Compiling the engine (always - so you never run an old build)"
-Write-Info "backend\gradlew.bat :merged:classes   (first run downloads Gradle + the JDK it needs)"
+Write-Info "backend\gradlew.bat :LUX_Demo:classes   (first run downloads Gradle + the JDK it needs)"
 
 $compileStart = Get-Date
 Push-Location $backendDir
 try {
-    & $gradlew ':merged:classes'
+    & $gradlew ':LUX_Demo:classes'
     $compileExit = $LASTEXITCODE
 } finally {
     Pop-Location
@@ -323,7 +323,7 @@ Write-Ok "engine compiled in $compileSeconds s"
 Write-Step "3/5  Starting the engine in its own window"
 
 $backendCommand = '/c title LUX engine - port ' + $BackendPort +
-                  ' & call "' + $gradlew + '" :merged:runCatalogServer --args=' + $BackendPort +
+                  ' & call "' + $gradlew + '" :LUX_Demo:runCatalogServer --args=' + $BackendPort +
                   ' & echo. & echo [LUX engine] this window has stopped - the message above says why. & pause'
 $backendWindow = Start-Process -FilePath 'cmd.exe' -ArgumentList $backendCommand `
                                -WorkingDirectory $backendDir -PassThru
