@@ -1,0 +1,607 @@
+{
+  "look": [
+    {
+      "id": "j",
+      "naam": "Rail",
+      "rust_en_schoonheid": {
+        "score": 8,
+        "argument": "Zeer gedisciplineerd: een selectietaal die op tabs, rail en radiochips identiek is (vulling + 2px-balk + gewicht 700 tegen 500), vier tekstmaten in de hele kolom (12/13/15/19), consequente radii (6px, 8px op de twee grote kaarten) en overal dezelfde 1px-hairline. Wel is de na de reparatie verdonkerde hairline (#949089, 3,1:1) op elke kaartrand vrij zwaar voor een look die van fluisterlijnen leeft, waardoor het net draadiger oogt dan het Linear-origineel; en het tweekoloms-stuurkaartraster is visueel complexer dan de gestapelde rijen van vandaag."
+      },
+      "merkidentiteit": {
+        "score": 5,
+        "argument": "Teal is netjes het enige accent en Zenmo-rood ontbreekt, en met 6-8px radii heeft J de collectief gekozen afgeronde hoeken (geen achterstand). Maar de HOLON-koppen zijn volledig geschrapt - de grafiektitel is 600 15px Source Sans in plaats van de display-uppercase van vandaag - en de teal (#00696e/#56c2c7) plus het warme grijspalet (#f2f1ee) zijn eigen hexwaarden buiten de lux-tokens, terwijl de huisstijl tokens verplicht. Het resultaat voelt als Linear met een teal speldje, niet als LUX."
+      },
+      "leesbaarheid_toegankelijkheid": {
+        "score": 8.5,
+        "argument": "Na de reparatieronde (hairlines van 1,30:1 naar 3,1:1, unselected radiochips kregen een echte rand) haalt J de gemeten vloeren: tekstcontrast laagste 4,86:1, regelranden laagste 3,01:1, alles klikbaar vanaf 24px - en J repareert zelf de 22px-ⓘ naar 24px die look 0 nog fout heeft. Selectie leunt nooit op kleur alleen (drie cues), de tweede grafiekserie is gestreept en de exportmarker is een holle ring: precies de companion cues die het huisstijldossier voor Aukes kleurenblindheid eist. Enige min: de ene bodymaat is 13px waar de app-basis 15px is, en labels zitten op de 12px-ondergrens."
+      },
+      "informatiedichtheid": {
+        "score": 7,
+        "argument": "Aukes harde randvoorwaarde wordt perfect gehaald: alle negen knoppen staan permanent zichtbaar in een rail (de drie overloopknoppen zijn geen tweederangs inspringregel meer), en KPI's, radiokeuzes en legenda blijven volledig open - niets verstopt, dus geen routekosten. Daar staat tegenover dat de rail hoogte koopt (negen rijen van ~30px) die de compressie elders (10px-gaps, kleinere CTA en KPI-tegels) grotendeels maar niet aantoonbaar volledig terugverdient - de vaultnotitie noemt J niet bij de uitersten 653/1247, dus hij zit rond de 910 van vandaag; en de 150px-rail versmalt de radiokolom tot ~287px, waardoor langere formuleringen naar een tweede regel kunnen zakken."
+      },
+      "risico": "Het bestaansrecht van J is structureel, en precies dat argument is vervallen: besluit A-41 bracht de knoppenrij al van negen naar zes, en de metingen tonen dat die zes in alle tien horizontale looks op een regel passen met nul afgekapte labels. Wat overblijft is de grootste verbouwing van het hele veld (geen verflaag maar een herindeling, dus hertraining van bestaande gebruikers en echt bouwwerk) gekocht voor een probleem dat al gekrompen is, in een vormtaal die van Linear is en niet van LUX.",
+      "verbetering": "Geef de grafiektitel zijn LUX-stem terug en haal de kleuren uit de tokens: zet .rc__charttitle op `font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display); text-transform: uppercase; letter-spacing: 0.05em; color: var(--v-accent)` en definieer `--v-accent`/`--v-bar` als afgeleiden van `--lux-brand-teal` (#007e84) in plaats van de eigen #00696e. Twee regels per thema, en de rail leest ineens als LUX-in-Linear-discipline in plaats van als Linear.",
+      "gewogen": 7.1
+    },
+    {
+      "id": "now",
+      "naam": "Now",
+      "rust_en_schoonheid": {
+        "score": 6,
+        "argument": "De uitvoering is consequent op tokens gebouwd en de tab-band die versmelt met de kaart eronder (negatieve marge plus 0 0 10px 10px) is een verzorgd, doordacht gebaar. Maar de maatvoering is onrustig: vijf hoekstralen naast elkaar (4px op seg-btn, 6px op tabs, 10px op band en kaart, radius-lg op surface en kpi, radius-full op de toggle) en schaduw-in-schaduw — kpi-tegels met eigen border plus shadow-1 bínnen een surface die zelf al border plus shadow-1 draagt. Zo telt de kolom ruwweg een dozijn concurrerende kaders (band, banner, kaart, pillen, paneel, zes tegels), en geen daarvan betekent iets."
+      },
+      "merkidentiteit": {
+        "score": 9,
+        "argument": "Dit is per definitie het merk zoals het nu leeft: teal band en teal accent-fill (--lux-accent-fill), charttitel in HolonBLOCK2CAPS via --lux-font-display, tabs en cta in de heading-font, nergens Zenmo-rood, en afgeronde hoeken overal — de collectieve teamkeuze wordt volledig geëerd. Omdat elke waarde live uit lux-tokens.css wordt gelezen, kan deze look niet van de app wegdrijven. Het enige puntje af: de identiteit is geërfd AnyLogic-met-tokens, geen bewust aangescherpte LUX-vormtaal."
+      },
+      "leesbaarheid_toegankelijkheid": {
+        "score": 6,
+        "argument": "De selectiecues zijn voorbeeldig meervoudig: de open tab draagt vier signalen (versmelting, lift-schaduw, gewicht 800 tegen 600, luminantiestap) en de gekozen seg-knop eveneens vier — nergens is tint de enige drager, en tekstcontrast haalt overal minstens 4.86:1. Maar look 0 is de enige met een gemeten harde-vloer-overtreding: de ronde ⓘ-knop is 22×22px waar 24 de vloer is, en zijn rand meet 1.86:1 licht en 2.25:1 donker waar 3.0 de vloer is — en dat is de app zoals hij vandaag op élk scherm verscheept."
+      },
+      "informatiedichtheid": {
+        "score": 7,
+        "argument": "Aukes randvoorwaarde wordt vlekkeloos gehaald: niets is verstopt — de drie overloop-knoppen staan zichtbaar ingesprongen achter een stippelrand, alle zes kerncijfers en drie radiorijen staan open, en de kpi-toggle is gelaagdheid mét zichtbare route. De prijs is de hoogte: 910px zit midden in de range (653 tot 1247), maar de zes omrande tegels kosten circa 250px waar een tabel hetzelfde in 120px toont, dus op een laptop scroll je tussen grafiek en kerncijfers."
+      },
+      "risico": "Het grootste risico van \"laat het staan\" is dat niets wordt beslecht: de gedocumenteerde toegankelijkheidsfout (ⓘ 22px, rand 1.86:1) blijft op elk scherm verschepen, en de twee argumenten waarom dit blok steeds terugkomt — de knoppenrij die uit zijn breedte loopt (kaarten A-41/A-42) en het kadergeruis — blijven open. Kiest de jury 0 uit vertrouwdheid, dan staat deze kolom over een paar maanden opnieuw op de agenda.",
+      "verbetering": "Repareer .lux-info in frontend\\src\\lux\\lux-components.css: maak de ⓘ-knop 24×24px en geef de rand een token dat in beide thema's minstens 3.0:1 haalt. Eén regel of twee, het staat al op het takenbord, het geldt app-breed op elk scherm, en het neemt de enige gemeten vloer-overtreding van look 0 weg zonder iets aan de gekozen vormtaal te veranderen.",
+      "gewogen": 7
+    },
+    {
+      "id": "c",
+      "naam": "Cupertino",
+      "rust_en_schoonheid": {
+        "score": 8.5,
+        "argument": "De meest gedisciplineerde uitvoering van de tien: nul 1px-randen, precies twee schaduwrecepten (kaart en pill), een concentrische radiustrap (20-14-11-9-7px met 2px padding, kloppend gerekend) en een strikte 400/600-gewichtsladder; hairlines bestaan alleen binnen een kaart en springen in tot de tekstrand. De verzonken KPI-tegels in plaats van zes extra kaders lossen precies het randen-stapelprobleem van vandaag op. Het halve punt eraf zit in 'professioneel': ad-hoc paddingwaarden (5px 4px, 5px 3px) en het feit dat het geheel als consumenten-telefoonsoftware leest, niet als meetinstrument."
+      },
+      "merkidentiteit": {
+        "score": 4,
+        "argument": "Teal #007e84 is correct het enige accent (ook netjes thema-aangepast naar #4cc2c7 in dark), er is geen spoor Zenmo-rood, en de overvloedige afronding sluit aan bij de collectieve keuze voor ronde hoeken. Maar beide HOLON-fonts en Source Sans 3 zijn vervangen door de systeemstack (-apple-system), de charttitel verliest de display-font, en de merkvorm-radius (6/6/6/20) komt nergens voor; het why-blok geeft zelf toe dat dit 'almost none of the house style' draagt. Het voelt als Apple met een teal tintje, niet als LUX."
+      },
+      "leesbaarheid_toegankelijkheid": {
+        "score": 8,
+        "argument": "De gedocumenteerde paren (16.9/8.6/5.0:1 licht, 15.4/8.7/5.0:1 donker) zitten ruim boven de 4.5-vloer, en alle klikdoelen halen 24px (segmentknoppen 28px, tabs 52px). Selectie leunt nergens op kleur alleen: opgetilde pill met schaduw, gewichtsflip 400-600, en verdwijnende scheidingsstreepjes als derde vorm-cue; de tweede chartlijn kreeg na de controleronde een dash. Punten eraf voor de 11.5px in .rc__seg--sm (onder de 12px-huisvloer) en voor de subtielere gewichtssprong 400-600 op 12px vergeleken met 600-800 vandaag."
+      },
+      "informatiedichtheid": {
+        "score": 6,
+        "argument": "Aukes harde randvoorwaarde wordt gehaald: er valt niets weg en er wordt niets verstopt - alle zes kerncijfers, de volledige legenda en de overloopregel blijven zichtbaar, en de CTA krijgt er zelfs een disclosure-chevron als route bij. Maar de kalmte is gekocht met hoogte: +24px kolompadding, een tabbalk van ~64px tegen ~35px vandaag, gap 14 i.p.v. 12 en surface-padding 16 i.p.v. 12 tellen op tot naar schatting 70-90px boven de 910px van vandaag, wat het why-blok zelf ook toegeeft."
+      },
+      "risico": "Dat de app zijn gezicht verliest: deze uitvoering ontleent haar kalmte juist aan het schrappen van de huisstijl (systeemfont, geen HOLON-koppen, geen merkvorm), dus wie haar overneemt kiest impliciet voor \"LUX ziet eruit als een iPhone-instelling met teal\". Bovendien hangt alle scheiding aan zachte schaduwen en een subtiele tint (#d7e2e1 tegen wit) - op een goedkoop scherm of onder beamerlicht bij een klantdemo wassen die uit en valt de structuur weg, precies het scenario waarin dit energie-instrument getoond wordt.",
+      "verbetering": "Zet de typografie terug zonder de layout aan te raken: charttitel weer in de display-/headingfont en de body weer in Source Sans 3 (de tokens bestaan al, het is drie regels: de --lux-font-overrides bovenin schrappen en de charttitel-font terugzetten), en trek de 11.5px in .rc__seg--sm op naar 12px. Dat kost nul pixels hoogte, herstelt het grootste merkgemis en heft meteen de enige onderschrijding van de tekstvloer op.",
+      "gewogen": 6.8
+    },
+    {
+      "id": "e",
+      "naam": "Ledger",
+      "rust_en_schoonheid": {
+        "score": 9,
+        "argument": "De kalmste uitvoering van het veld, onderbouwd in de CSS zelf: een kolom als een vlak papier met exact drie haarlijnen, twee selectietalen in plaats van vijf (underline voor tabs, witte chip uit een verzonken groef voor al het overige), en een omgekeerde hierarchie waarin de kerncijfers op 30px gewicht 300 met tabulaire cijfers de enige headline zijn. Het maatritme is consequent (20px kolomgap, 18-22px binnen de resultaten, een uniforme groef op twee formaten). Enige smet: de kleine typografie versplintert in 11, 11.5, 12, 13 en 14px, inclusief halve pixels - net niet de ene schaal die de rest van de uitvoering wel heeft."
+      },
+      "merkidentiteit": {
+        "score": 3.5,
+        "argument": "Dit voelt als Stripe, niet als LUX, en de bronregel zegt dat zelf: het ene accent is indigo #533afd waar Lux green #007e84 het merkaccent is, en beide HOLON-families zijn weg - de charttitel is gedemoveerd naar een caption in het bodyfont, dus nergens een HOLON-kop. Pluspunten die een lager cijfer voorkomen: geen spoor van Zenmo-rood, en afgeronde hoeken overal (10/8/6px), dus geen achterstand op het collectieve hoekbesluit. Maar teal komt alleen nog voor als serieklur s3, niet als identiteit."
+      },
+      "leesbaarheid_toegankelijkheid": {
+        "score": 8,
+        "argument": "De zes gedocumenteerde contrastparen halen alle vloeren met marge (slechtste tekst 4.9:1 tegen vloer 4.5, slechtste rand 3.2:1 tegen vloer 3.0), de i-knop is naar 24x24px getild waar de echte app vandaag op 22x22 en 1.86:1 faalt, en selectie leunt nergens op kleur alleen: tab = underline plus gewicht 600 plus inktstap plus icoonopaciteit, chip = vulflip plus 500-naar-700 plus haarlijnring, legenda = gevuld/hol maal vierkant/rond, delta's = plus- of minteken in plaats van groen/rood. Twee aftrekpunten: veel labels zitten op 11-11.5px onder de huisstijlvloer van 12px, en de twee chartlijnen verschillen alleen in kleur plus een subtiele 0.6px diktestap zonder dash - precies de zwakte waarvoor C en D in de controleronde gerepareerd moesten worden."
+      },
+      "informatiedichtheid": {
+        "score": 4.5,
+        "argument": "Aukes harde randvoorwaarde wordt gehaald: niets is verstopt, alle zes kerncijfers, alle negen knoppen en de volledige legenda blijven direct zichtbaar zonder extra klik. Maar de lucht die de dozen vervangt kost hoogte: het why-blok noemt zelf circa 1000px tegen 910 vandaag, mede doordat de kerncijfers van drie naar twee per rij gaan - de kolom wordt dus zo'n tien procent langer en scrollen begint eerder, terwijl A bewijst dat 653px kan."
+      },
+      "risico": "Het grootste risico is merkverwatering: de rechterkolom gaat eruitzien als een goed uitgevoerd stuk Stripe-dashboard in een verder teal-en-HOLON-product, en dat valt niet met een kleine pleister te verhelpen zolang accent en koppenfont vreemd blijven. Daaronder ligt de fragiliteit die het why-blok zelf benoemt: de hele selectietaal hangt aan de zichtbaarheid van de grijze groef en aan de discipline om nooit een doos terug te plaatsen - een toekomstig thema dat de grijzen vlakt of een collega die een kader toevoegt breekt de look op een manier die bij de omkaderde varianten niet kan.",
+      "verbetering": "Vervang in e-ledger.css de twee accentvariabelen door teal: licht --v-accent (en --v-s1) naar var(--lux-brand-teal) #007e84 - dat meet circa 4.9:1 op wit, dus boven de 4.5-tekstvloer en ruim boven de 3.0 voor de 2px underline en chartlijn - en donker naar een lichte teal zoals het al aanwezige #3fc0b0. Twee regels wijzigen, en het zwaarste merkbezwaar is grotendeels weg zonder dat de subtractie-esthetiek iets verliest; zet in dezelfde beurt de gedemoveerde charttitel in var(--lux-font-heading), dan is er weer een HOLON-kop in de kolom.",
+      "gewogen": 6.7
+    },
+    {
+      "id": "b",
+      "naam": "Material",
+      "rust_en_schoonheid": {
+        "score": 8,
+        "argument": "Zeer verzorgd en consistent: een strikt 8px-ritme (gap: 8px overal), een vierstaps tonale ladder (surface-container low/container/highest) die vrijwel elke rand vervangt zodat er maar een lijn in de hele kolom overblijft, een corner-ladder van 4/8/12/16/full en een coherente M3-typeschaal uit Googles eigen tokenbestanden in plaats van uit het geheugen. Aftrek omdat de kalmte deels met ruimte gekocht is (64px tabrij, alles op 16px padding) en het aandeel-chipje in de legenda een decoratief element toevoegt dat verder nergens terugkomt."
+      },
+      "merkidentiteit": {
+        "score": 4,
+        "argument": "De afgeronde hoeken (16px kaarten, volledig ronde capsules) sluiten aan bij de collectieve teamkeuze en Zenmo-rood is terecht afwezig, maar het accent is Googles gegenereerde #00696e in plaats van merkteal #007e84, en beide HOLON-fonts zijn bewust uitgeschakeld (--lux-font-heading en --lux-font-display worden naar de body-familie omgeleid, de grafiektitel krijgt expliciet text-transform: none). Het why-blok geeft het zelf toe: de kolom leest als een Google-product met een teal-tintje, niet als LUX."
+      },
+      "leesbaarheid_toegankelijkheid": {
+        "score": 9,
+        "argument": "De gedocumenteerde contrastparen lopen van 5.9:1 tot 13.4:1 in beide thema's, ruim boven de 4.5-vloer die de vaultnotitie hanteert, en de knopmaten (tabs 64px, segmenten 38px, tekstknop en info-knop 32px) repareren en passant de 22px-info-knop die de app vandaag laat zakken. Selectie draagt drie cues waarvan geen enkele kleur is (vulling, gewicht 700 tegen 500, vinkje; op de tab de 3px-balk), de tweede grafieklijn is gestreept, en labels boven de controls halen elke afkapping met puntjes weg. Kleine aftrek: het M3-palet zet alle accentkleuren op gelijke helderheid, zodat de vier legendakleuren voor een kleurenblinde lezer als een toon lezen en vorm plus naam dat werk alleen moeten doen."
+      },
+      "informatiedichtheid": {
+        "score": 3,
+        "argument": "Aukes harde randvoorwaarde wordt gehaald: er valt niets weg, de overloop-rij blijft zichtbaar achter de inspringing en de labels winnen zelfs hun volledige woorden terug. Maar op de kernmaat is dit de slechtste van alle elf: 1.247px kolomhoogte tegen 910px vandaag, plus 37 procent, gemeten in de vaultnotitie - als de klacht scrollen is, verergert B die maximaal."
+      },
+      "risico": "B maakt het hoofdprobleem groter in plaats van kleiner: het is de langste kolom van alle elf (1.247px tegen 910px vandaag), en je betaalt die maximale scrollprijs voor een uiterlijk dat onmiskenbaar Googles huisstijl is in plaats van die van LUX. Wie B kiest, kiest dus meer scrollen en minder merk tegelijk.",
+      "verbetering": "Schrap in b-material.css de regel `--lux-font-display: var(--lux-font-body)` (rond regel 78-79) en geef .rc__charttitle zijn HOLON-displayface met uppercase terug: een rule, geen enkel gemeten contrast verandert, en het meest herkenbare LUX-element van de kolom keert terug. Wie daarna nog 16px hoogte wil terugwinnen kan de 64px-primary-tabs vervangen door M3's eigen secondary tabs van 48px met het icoon naast het woord - nog steeds spec-conform.",
+      "gewogen": 6.5
+    },
+    {
+      "id": "g",
+      "naam": "Swiss",
+      "rust_en_schoonheid": {
+        "score": 8,
+        "argument": "Zeer kalm en verzorgd door radicale consistentie: precies twee lijngewichten dragen alle structuur (2px = nieuwe sectie, 1px hairline = rij binnen een sectie), één selectie-idee overal (inktblok plus gewicht 800 tegen 500), één accent dat alleen als lijn of merkteken optreedt, tabular-nums, en een gedeelde 76px-labelkolom die de overflow-inspringing en de radiolabels op dezelfde grid-as legt. De aftrek: de maatvoering belijdt een systeem maar zit er niet op — spacings van 17/13/9/7px op geen enkele ladder en acht lettergroottes (10, 10.5, 11, 12, 13, 17, 24, 28) zijn veel voor een look die drie typetrappen claimt."
+      },
+      "merkidentiteit": {
+        "score": 3,
+        "argument": "Geen Zenmo-rood en teal als enig accent kloppen, maar de teal is een eigen hex (#006b70/#3aacb1) in plaats van --lux-brand-teal #007e84 via tokens, terwijl de huisstijl hex in componentstijlen verbiedt; de HOLON-koppen en Source Sans 3 zijn ingeruild voor een Helvetica-stack. Zwaarst weegt radius 0 overal — 'Square, because nothing here is round' — pal tegen de collectieve keuze voor afgeronde hoeken in, de aangetoonde achterstand. Het why-blok geeft zelf toe dat de kolom niet bij dezelfde familie zal lijken te horen."
+      },
+      "leesbaarheid_toegankelijkheid": {
+        "score": 7,
+        "argument": "Meetbaar sterk: G haalde alle labvloeren zonder reparatie (tekstcontrast lab-breed minimaal 4.86:1; de eigen paren 16:1, 7.4:1 en 5.5:1 in beide thema's), alle klikdoelen vanaf 24px (tabs 34, seg-knoppen 26, en het ⓘ op 24x24 repareert zelfs de 22px-fout van de huidige app), en selectie leunt nergens op kleur: fill-void-flip plus gewichtssprong, dash-patroon op de tweede serie, vier legendavormen. De aftrek: veel tekst op 10-11px getrackte kapitalen tegen de huisstijlvloer van 12px in, en onthoudbaar maar onvriendelijk — ongeselecteerde controls zijn 'void', dus eerste bezoekers krijgen weinig klik-affordance behalve de underlines."
+      },
+      "informatiedichtheid": {
+        "score": 6.5,
+        "argument": "Aukes harde randvoorwaarde wordt volledig gehaald: niets is verstopt — de drie overflow-knoppen blijven zichtbaar (onderstreept, ingesprongen onder een hairline), alle zes kengetallen en de volledige legenda staan open op de pagina. Maar dichtheidswinst tegenover de 910px van vandaag is er per saldo nauwelijks: de gesloopte doos-chrome wordt in de CSS opnieuw uitgegeven aan lucht en groter zetsel (grafiek 168px tegen 150, 28px-titel, 20px rijafstand, 22px marges), zodat de kolom rond de huidige hoogte uitkomt in plaats van eronder."
+      },
+      "risico": "De kolom leest als een gedrukte pagina die op een afgeronde teal-app is geschroefd: eigen font, eigen hexkleuren, nul radius. G werkt alleen als de hele app mee-verzwitsert, en het team besliste op hoeken al collectief de andere kant op — kiezen voor G betekent dus een beslecht besluit heropenen of een permanente stijlbreuk accepteren. Het why-blok noemt bovendien zelf dat een toekomstige feature geen doos heeft om in te wonen: alles moet een plek op het grid verdienen of het oogt fout.",
+      "verbetering": "Geef de solide selectieblokken (gekozen tab, gekozen seg-knop) en het ⓘ-vierkant border-radius: var(--lux-radius-sm) (6px) en vervang #006b70/#3aacb1 door de --lux-accent-tokens: twee regels CSS die het regel-en-typografiesysteem intact laten maar de aangetoonde hoekenachterstand en het hex-verbod in één keer repareren.",
+      "gewogen": 6.2
+    },
+    {
+      "id": "d",
+      "naam": "Carbon",
+      "rust_en_schoonheid": {
+        "score": 8,
+        "argument": "Meetbaar de meest consistente set maten van het lab: een spatieschaal van 16/8/32, precies twee gewichten (400/600), een typetrap met vaste regelhoogtes en tracking (12/16, 14/18, 16/22, 20/28), nul schaduwen en een selectiegrammatica (de 2px-balk) die op tabs, switcher en radio's identiek terugkeert; de zes kpi-tegels worden vlakke blokken gescheiden door 1px-lijnen, een echte opruiming ten opzichte van de vier hoekrondingen en drie schaduwen van nu. Aftrek omdat de lichte lagen (#ffffff op #f4f4f4) zo dicht bij elkaar liggen dat alle scheiding op 1px-haarlijnen leunt - het eigen why-blok noemt dat zelf - en de 64px gevulde knop luid blijft nadat de berekening al gedraaid is."
+      },
+      "merkidentiteit": {
+        "score": 3,
+        "argument": "Het accent is correct en uitsluitend LUX-teal #007e84 (balk, knopvulling, focus), nergens Zenmo-rood. Maar de kern van de uitvoering - '[data-variant=d] * { border-radius: 0 }', inclusief focusring en pill - staat frontaal tegenover het collectief genomen besluit voor afgeronde hoeken, en dat is per opdracht een aangetoonde achterstand. Daarbovenop verdwijnen beide Holon-koppen (.rc__charttitle zet 600 16px in --lux-font-body in plaats van --lux-font-display) en vervangt D de bevroren dataviz-laag door IBM's categorische palet (cyaan/geel/groen/magenta via --v-s1..s4), terwijl huisstijl.md datakleuren exclusief uit lux-dataviz.json voorschrijft."
+      },
+      "leesbaarheid_toegankelijkheid": {
+        "score": 8,
+        "argument": "De gemeten vloeren worden gehaald (laagste tekstcontrast in de hele set 4.86:1 bij vloer 4.5, randen vanaf 3.01:1, elk bedienbaar element minstens 24px) en D's eigen contrasttabel documenteert 17.9:1 voor geselecteerde tab en grote getallen en 7.5:1 voor stille labels; het maakt bovendien als enige het echte app-gebrek goed door de 22px-i-knop op 32px te zetten. Elke geselecteerde staat draagt drie tot vier niet-kleur-cues (2px-balk, laagflip, gewicht 600, bij de chart-knop een vullingsflip van 17.9:1), de delta's dragen bewust geen kleur maar een plus- of minteken, en de tweede grafieklijn kreeg na de controleronde een dash. Aftrek: de asticks staan op 11px waar de huisstijl 12px als vloer stelt, en de dash op lijn 2 was een reparatie achteraf, geen eigen ontwerpkeuze."
+      },
+      "informatiedichtheid": {
+        "score": 5,
+        "argument": "Aan Aukes harde randvoorwaarde wordt netjes voldaan: niets valt weg en niets zit achter een klik - de drie overloopknoppen blijven permanent zichtbaar, 32px ingesprongen achter een verticale lijn die de ondergeschiktheid expliciet uitlegt, en de kpi's staan gewoon open. Maar de kolom groeit: 48px-tabs, een 64px-knop, 40px-switcherrijen en radiolabels die boven hun opties gaan staan tellen vanuit de CSS op tot circa 1030-1070px tegen 910 vandaag, en gap 0 plus het schrappen van de kpi-kaders wint dat niet terug (afgeleid uit d-carbon.css; de vaultnotitie geeft alleen de bandbreedte 653-1247 van de hele set)."
+      },
+      "risico": "Het grootste risico is dat kiezen voor D het hoekenbesluit heropent of de uitvoering haar these ontneemt: 'every corner squares off' is bewuste ingreep nummer 1 en zit met een wildcard-regel op elk element, dus een 'Carbon met ronde hoeken' behoudt wel de 2px-balkgrammatica maar is dit ontwerp niet meer. Tweede front van hetzelfde risico: op een goedkoop scherm of in fel licht vallen de dicht opeenliggende lichte grijzen weg en moeten de 1px-lijnen en 2px-balken al het scheidingswerk alleen doen - het why-blok erkent dit zelf.",
+      "verbetering": "Schrap in d-carbon.css de acht series-overrides (--v-s1..--v-s4 in beide thema's en de vier --lux-series-*/--lux-flow-*-toewijzingen) zodat de grafiek weer de bevroren --dv-*-datakleuren uit lux-dataviz.json gebruikt; de dash op lijn 2 en de vorm-cues in de legenda blijven staan, dus de kleurenblind-veiligheid verliest niets, en de zwaarste huisstijlovertreding naast de hoeken is met een handvol regels weg.",
+      "gewogen": 6.2
+    },
+    {
+      "id": "f",
+      "naam": "Console",
+      "rust_en_schoonheid": {
+        "score": 6,
+        "argument": "De grammatica is streng en verzorgd: een selectie-idee (fill-inversie + 3px-inkeping + gewicht 800) hergebruikt op tabs en chips, en een paneelrecept (1px rand, 4px hoek, kopstrook) vier keer identiek toegepast. Maar het why-blok geeft zelf toe dat dit de meest lijnrijke optie is - vier omlijningen, vier kopstroken, zes omkaderde cijfers en vier tabelregels - en de maatvoering is friemelig: zeven lettergroottes tussen 9 en 13px en paddings van 5 tot 10px plus een losse 22px vormen geen ladder. Ordelijk en professioneel dus, maar druk in plaats van kalm, en de licht-modus is per ontwerp een vertaling van dark."
+      },
+      "merkidentiteit": {
+        "score": 4,
+        "argument": "Teal blijft het enige accent (de lichte fill is exact merkteal #007e84, dark een afgestemde #3aacb1) en Zenmo-rood ontbreekt geheel - dat deel klopt. Maar de HOLON-kop verdwijnt: .rc__charttitle wordt 12px caps in de body-font waar de app de display-font in teal voert, de herkenbare teal tabband wordt een grijze kopstrook, en de 3-4px-hoeken liggen onder de kleinste huistrap van 6px - dicht genoeg bij scherp om de collectief gekozen ronde vormtaal te verliezen. Daarbovenop leggen de eigen --v-s1..s4-hexen een parallelle kleurenlaag naast de bevroren lux-dataviz-tokens; het geheel leest als Grafana met een teal tint, niet als LUX."
+      },
+      "leesbaarheid_toegankelijkheid": {
+        "score": 7.5,
+        "argument": "De sterkste kant: alle contrastparen staan gedocumenteerd en gemeten (laagste 4.9:1 op de geselecteerde chip in licht, randen 3.3/3.6:1 na twee reparaties - de chartknoppen stonden eerst op 1.31:1 en de kopstrooklijn op 2.90:1), elke selectie draagt drie kleurvrije cues, de tweede serie is gestreept naast anders gekleurd, en de ⓘ is hier 24x24px waar de echte app op 22x22 en 1.86:1 zakt. Tegenwicht: veel type onder de eigen 12px-vloer van de huisstijl (KPI-labels 10px, radiolabels en delta's 10.5px, ticks 9px) en ellipsis-afkapping op KPI-labels en legendanamen zonder zichtbare route naar het volledige woord."
+      },
+      "informatiedichtheid": {
+        "score": 7,
+        "argument": "Aukes randvoorwaarde wordt gehaald: niets valt weg en niets zit achter een klik - alle controls, zes kerncijfers en vier legendarijen blijven permanent zichtbaar, en de legenda-als-tabel met rechtslijnende monogetallen maakt de waarden juist beter vergelijkbaar. De KPI-verdichting (3 naast elkaar, 21px, krappe padding) en de 8px-gaps compenseren ruwweg de ~30px die de kopstroken kosten, dus de kolom komt rond of net onder de 910px van vandaag uit - de vaultnotitie geeft voor F geen eigen hoogtemeting. Enige smet: de nowrap-ellipsis op KPI-labels kan bij langere Nederlandse labels stilletjes tekst laten wegvallen."
+      },
+      "risico": "Adoptie maakt de rechterkolom een stilistisch eiland: een dark-first Grafana-idioom met een eigen hexpalet (--v-*) dat lux-tokens.css en de bevroren lux-dataviz-laag omzeilt, zonder HOLON-koppen en onder de huisradius. Overnemen betekent dus of het designsysteem forken, of alles alsnog hertokeniseren - en in het lichte thema, juist het thema voor rapporten en screenshots, is de look naar eigen zeggen tweederangs.",
+      "verbetering": "Twee regels CSS die de merkachterstand grotendeels dichten zonder het panelensysteem te raken: zet .rc__charttitle in var(--lux-font-heading) in plaats van de body-font, en trek de paneelradius op van 4px naar de kleinste huistrap 6px (--lux-radius-sm). Trek in dezelfde beweging de 10-11.5px-labels op naar de 12px-vloer van de huisstijl.",
+      "gewogen": 5.8
+    },
+    {
+      "id": "i",
+      "naam": "Tufte",
+      "rust_en_schoonheid": {
+        "score": 8,
+        "argument": "Zeer kalm en verzorgd, en dat is aanwijsbaar: een selectiegrammatica die letterlijk wordt hergebruikt over tabbar en seg-knoppen (2px onderstreping + gewicht 400 naar 600 + inktstap, regels 103-107 en 153-157), een structuurmiddel (de hairline --v-rule) in plaats van dozen, schaduwen en fills, en zes KPI's op een gedeelde basislijn als booktabs-tabel. De twee themapaletten zijn apart ontworpen in plaats van gefilterd, wat de verzorgdheid ook in dark overeind houdt. Aftrek: de maten vormen een prive-schaal met veel eenmalige waarden (14.5, 15.5, 12.5, 11.5, 10.5, 9.5, 7px) los van de tokenladder, dus consistent binnen zichzelf maar niet binnen enig systeem."
+      },
+      "merkidentiteit": {
+        "score": 2,
+        "argument": "Dit voelt nergens als LUX: er is welbewust nul teal (zelfs de focusring is van teal naar inkt omgekleurd, regel 300-304), alle drie de huisfonts zijn vervangen door een Palatino-serif, en de hoekradius is overal 0 waar het team collectief voor afgeronde hoeken koos - de aangetoonde achterstand geldt hier maximaal. Het enige merkconforme is negatief: geen Zenmo-rood, en de discipline dat kleur nooit alleen draagt. Als ontwerpschool integer, als LUX-uitvoering een gezichtsverlies."
+      },
+      "leesbaarheid_toegankelijkheid": {
+        "score": 6,
+        "argument": "De gemeten vloeren worden overal gehaald: inkt ~15:1, kleine labels ~6.5:1, hairlines ~3.3:1, solar 4.8:1 licht en 8.5:1 donker, alle doelen minstens 24px inclusief de hier gerepareerde 24px i-knop die in de app zelf 22px is; de cues dragen nooit op kleur alleen (onderstreping+gewicht+inkt, dash op de tweede lijn, massief/hol in de legenda). Maar meerdere teksten zitten onder de 12px-huisstijlvloer (labels 10.5, units en delta's 9.5, ticks 7px), wat de dichtheid koopt met leesbaarheid, en het why-blok geeft zelf toe dat niets zich als knop aankondigt - een echte drempel voor nieuwe gebruikers."
+      },
+      "informatiedichtheid": {
+        "score": 6,
+        "argument": "De kolom blijft per saldo rond de 910px van vandaag (grafiek +82px, maar twee rijen KPI-tegels worden een band van circa 60px en alle kaartpaddings vervallen) terwijl een veel groter deel van die hoogte data is, en de directe labels aan de lijneinden voegen informatie toe. Maar twaalf maandletters terug naar vier kwartaalstarts en vier gridlijnen naar twee is informatie die niet gelaagd is ontsloten maar simpelweg weg: in welke maand een piek valt, is niet meer af te lezen en er is in het lab geen route ernaartoe. Dat botst frontaal met Aukes harde randvoorwaarde en kost hier punten."
+      },
+      "risico": "Het grootste risico is systeemvreemdheid: deze uitvoering kan niet worden overgenomen zonder de facto herbranding van de kolom (serif in plaats van de drie huisfonts, geen teal, scherpe hoeken tegen het collectieve besluit in) of een complete herbouw binnen de tokenlaag. Daar bovenop leunt de grafiek op CSS-geplaatste labels tegen vaste mockdata (regels 254-255 geven dit zelf toe) - in de echte app moet de chartcode dat overnemen, anders staan de namen op de verkeerde hoogte.",
+      "verbetering": "Zet de 2px-selectieonderstreping (tabs en seg-knoppen) en de focus-outline in --lux-brand-teal in plaats van inkt: een wijziging van drie selectors die de kolom direct als LUX laat lezen, terwijl de niet-kleurcues (onderstreping, gewicht, inktstap) intact blijven zodat de grammatica ook zonder kleur blijft werken.",
+      "gewogen": 5.6
+    },
+    {
+      "id": "a",
+      "naam": "Terminal",
+      "rust_en_schoonheid": {
+        "score": 6,
+        "argument": "De uitvoering is streng consistent en dat is verzorgd: twee gewichten (400/700), een vaste 3px-snede als selectiecue in tab en seg-knop, een vast labelkolom van 64px en een vaste unitkolom van 30px zodat cijfers uitlijnen, en de 24px-vloer exact geraakt. Maar kalm is het niet: basis 11px met uppercase plus letterspacing op vrijwel elk element, paddings van 3-6px en gap:0 maken de kolom een instrument dat alles tegelijk roept; de rust komt alleen uit het monotone palet, niet uit de dichtheid of hierarchie."
+      },
+      "merkidentiteit": {
+        "score": 2,
+        "argument": "Alle drie de fonttokens worden overschreven naar mono (dus geen HOLON-koppen), het ene accent is amber/oker in plaats van Lux-teal, en --lux-radius-* wordt overal op 0 gezet terwijl het team collectief voor afgeronde hoeken koos - een aangetoonde achterstand. Het why-blok geeft het zelf toe: het leest als een instrument dat op de app is geschroefd. Het enige vinkje is de afwezigheid van Zenmo-rood."
+      },
+      "leesbaarheid_toegankelijkheid": {
+        "score": 7,
+        "argument": "De gemeten contrasten zijn de beste van het veld (inkt 15.8:1/17:1, gedimd 8.2:1/7.2:1, signaal 10.7:1/4.9:1, hairlines 3.4:1/3.8:1 - alles boven de vloer) en de kleurloze cues zijn voorbeeldig: geinverteerd blok plus 400-naar-700 plus 3px-snede, gestreepte tweede serie, gevulde tegen holle legendamarkers. Maar 10px-lopende tekst en 9px-astekst breken de huisstijlvloer van 12px, en elke control zit exact op het 24px-minimum zonder marge - wettig, maar krap voor wie hier niet dagelijks werkt."
+      },
+      "informatiedichtheid": {
+        "score": 9,
+        "argument": "653px tegen 910 vandaag, de kortste van alle elf, en Aukes harde randvoorwaarde wordt gehaald: er valt niets weg en er zit niets achter een laag - alle zes kerncijfers met eenheid en delta blijven zichtbaar, de legenda houdt waarde en aandeel. De tegel-naar-tabel-zet (250px naar 120px) wint zelfs leesbaarheid, want zes rechtslijnende getallen vergelijk je in een oogbeweging. Enige slijtage: de grafiek zakt van 150 naar 132px en kpi-label en legendanaam kunnen bij lange woorden op ellipsis terugvallen."
+      },
+      "risico": "Het grootste risico is dat de merkbreuk het waardevolste idee meesleurt in de afwijzing: omdat de kolom met mono, amber en nul radius als een vreemd instrument leest, gaat de jury hem als geheel afserveren en verdwijnt de kerncijfertabel - de beste dichtheidszet van alle tien - mee in de prullenbak, terwijl juist die zet portable is naar elke andere uitvoering.",
+      "verbetering": "Vervang in beide themablokken --v-signal door het LUX-accent (dark: de teal uit --lux-accent, light: --lux-accent-strong) zodat het ene signaal het merksignaal wordt - twee regels CSS, de dichtheid blijft onaangetast en de grootste identiteitsklacht is meteen gehalveerd. Zet in dezelfde beweging de basis van 11px op 12px om de huisstijlvloer te halen.",
+      "gewogen": 5.3
+    },
+    {
+      "id": "h",
+      "naam": "Blocks",
+      "rust_en_schoonheid": {
+        "score": 3,
+        "argument": "Het bestand is intern opvallend gedisciplineerd - een inktkleur voor alle randen, precies twee schaduwtokens (4px/3px, nul blur), radius 0 een keer gekozen, en een persmetafoor in een regel voor alle knoppen - dus verzorgd is het wel. Maar kalm is het aantoonbaar niet: elk element draagt een 2-3px kader plus harde slagschaduw, vrijwel alle tekst staat in chunky uppercase over zeven ad-hocmaten (9.5, 10, 11, 13, 15, 21, 22px), en niets wijkt terug omdat de stille grijzen bewust zijn geschrapt. Het why-blok zegt het zelf: dit schreeuwt, en tegenover de rustige rest van de app leest het als een ander product."
+      },
+      "merkidentiteit": {
+        "score": 2,
+        "argument": "De kleurhierarchie van de huisstijl staat hier op zijn kop: geel #ffd400 is de hoofdstem (banner, gekozen tab, grafiekkop) waar de huisstijl geel spaarzaam voorschrijft en teal als het accent, en het enige teal (#2ed3c0 op de toggle) is niet het merk-teal #007e84. Radius 0 overal is bovendien de aangetoonde achterstand: het team koos al collectief voor afgeronde hoeken, en H schrapt ze programmatisch. Pluspunten die een 1 voorkomen: geen Zenmo-rood, de HOLON-displayfont op de grafiektitel, en het geel zit tenminste in de merkfamilie."
+      },
+      "leesbaarheid_toegankelijkheid": {
+        "score": 7,
+        "argument": "Dit is Hs sterkste front: de gedeclareerde inktparen halen ~12-17:1 (en ~12:1 op het geel) ver boven de gemeten labvloer van 4,86:1, alle knoppen zitten boven de 24px-vloer (tab 34px, seg-knop 26px plus rand), en H was een van de uitvoeringen die zonder reparatie door de controlepas kwam. Selectie draagt vier cues waarvan geen enkele een kleur is (3px verplaatsing, schaduwverlies, volledige fill-invert, gewicht 700 naar 900), en de twee grafiekcurven verschillen in dikte plus dash in dezelfde inkt - precies wat de regel 'kleur draagt nooit alleen' vraagt. Wat de score drukt: labels op 9.5-10px uppercase zitten onder de 12px-vloer van de huisstijl, en kleinkapitaal met letterspacing op die maat is voor langere woorden gewoon zwaarder lezen."
+      },
+      "informatiedichtheid": {
+        "score": 5,
+        "argument": "Aukes harde randvoorwaarde wordt gehaald: niets is verstopt of achter een laag gewerkt - alle negen grafiekknoppen, de drie radiorijen, zes kerncijfers en de volledige legenda blijven permanent zichtbaar, en de overloopregel houdt drie niet-kleur-cues. Maar de kolom wordt groter dan de 910px van vandaag (het why-blok erkent 'physically bigger': 3px randen, 4px schaduwen en 22px extra kolompadding tellen bij elk blok op), dus er komt scrollen bij in plaats van af. En de toegegeven dot-dot-dot-truncatie op tab- en knoplabels (overflow hidden, text-overflow ellipsis in de CSS, zonder zichtbare route naar het volle woord) is precies de vorm van weggevallen informatie die punten kost."
+      },
+      "risico": "Dat de kolom als een vreemd, gedateerd apparaat in de app komt te hangen: deze stijl werkt alleen als de hele applicatie meegaat, en het why-blok erkent zelf dat neubrutalisme een 2022-2025-stempel draagt. Kies je H, dan koop je of een volledige restyling van de app, of een permanente stijlbreuk op het drukst bekeken paneel - en over drie jaar een zichtbaar verouderde look, waar het huidige rustige paneel neutraal blijft.",
+      "verbetering": "Vervang radius 0 door de huisstijltrap: border-radius var(--lux-radius-sm) (6px) op alle blokken en knoppen in h-blocks.css. De perscue, de harde schaduwen en de dikke randen - alles wat deze uitvoering leesbaar maakt - blijven volledig werken (NN/g's eigen neubrutalisme-voorbeelden zijn deels afgerond), en de aangetoonde achterstand op de collectieve hoekenkeuze van het team verdwijnt met een handvol regels.",
+      "gewogen": 3.7
+    }
+  ],
+  "kies": [
+    {
+      "id": "k",
+      "naam": "Palette",
+      "rust": {
+        "score": 9,
+        "argument": "In ruststand staat er precies een veld van 40 px en een strip van zes iconen die niets kiezen; de lijst is absoluut gepositioneerd en verandert de kaarthoogte nooit, dus de resultaten krijgen de kolom terug. Van 22 controls naar 1 is de kleinste voetafdruk die dit lab kan halen. Een punt eraf omdat de geopende toestand wel 300 px over het resultaat heen legt en het veld plus keycap net iets meer chrome draagt dan strikt nodig."
+      },
+      "raadbaarheid": {
+        "score": 6,
+        "argument": "Het zoekveld met vergrootglas en /-keycap is een herkenbaar patroon, en de beste zet is dat de lege palette de volledige inventaris gegroepeerd toont, zodat klikken alleen al alles onthult. Maar het mechanisme leunt op herinneren in plaats van herkennen: wie het veld niet aanklikt ziet een zwarte doos, en de voetstrook met toetsenbordhints in de popover is een eigen mini-hulppaneel dat de andere mechanismen niet nodig hebben. Het why-blok geeft zelf toe dat het de eerste tien keer traag is."
+      },
+      "efficientie": {
+        "score": 7,
+        "argument": "De geclaimde 10 toetsen zijn narekenbaar (/ + st+Enter + wi+Enter + he+Enter) en waarschijnlijk het beste toetsenbordpad van de elf, mede doordat Enter de palette openhoudt voor de volgende keuze; maar het blijven auteursclaims, niet gemeten. Het muispad is met 4 klikken plus scroll-jacht in een venster van 296 px volgens de auteur zelf het slechtste van de elf. Uitmuntend voor de terugkerende modelleur, duur voor iedereen met een muis."
+      },
+      "informatie_blijft_bereikbaar": {
+        "score": 9,
+        "argument": "Alle negen grafieken en alle tien parameterwaarden staan als losse, direct kiesbare rijen op een plat vlak, periode en resolutie zijn onafhankelijk, dus alle twaalf periode-resolutiecombinaties blijven bereikbaar - het tegendeel van M Direct. Het mechanisme gebruikt de 4/3/2-verdeling nergens voor de lay-out, dus het overleeft de echte app waar alle negen grafieken onder elke mode staan; alleen de View-groep is daar overbodig en de reconcile-sprong bij een mode-keuze zou daar de grafiek onverwacht verwisselen. Alles is bereikbaar maar niets is zichtbaar in rust; de harde randvoorwaarde wordt gehaald, zij het achter een klik."
+      },
+      "toegankelijkheid": {
+        "score": 8,
+        "argument": "Een Tab-stop voor het hele mechanisme, correct combobox-patroon met aria-activedescendant, echte woorden in elke aria-label, LAB.tip in plaats van title, en de /-listener is bewaakt tegen de andere kaarten en wordt in destroy() opgeruimd. Twee smetten: onBlur sluit de popover terwijl mousedown alleen op rijen wordt onderdrukt, dus de schuifbalk van de 296 px hoge lijst vastpakken kan de lijst dichtklappen; en na een Enter leegt het veld zich zonder aria-live-bevestiging, zodat een schermlezer niet hoort dat de keuze is toegepast."
+      },
+      "risico": "Het mechanisme staat of valt met terugroepen in plaats van herkennen: de modelleur die de namen kent vliegt, maar een nieuwe gebruiker ziet een zwarte doos en heeft volgens het eigen why-blok het slechtste muispad van de elf. Als dit het enige keuzemechanisme in de rechterkolom wordt, is de eerste week van elke nieuwe gebruiker aantoonbaar slechter dan vandaag - en de View-groep met reconcile-sprong zou in de echte app (alle negen grafieken onder elke mode) de grafiek stilzwijgend verwisselen.",
+      "verbetering": "Verplaats de mousedown-preventDefault van .k__row naar de hele .k__pop (een regel in onListDown: e.target.closest('.k__pop') in plaats van '.k__row'), zodat het vastpakken van de schuifbalk of een klik naast een rij de input niet blurt en de lijst niet dichtklapt; voeg in dezelfde beurt een visueel verborgen aria-live=\"polite\"-element toe dat na apply() de gekozen rij noemt, zodat het zelflegende veld ook voor schermlezers een bevestiging heeft.",
+      "gewogen": 7.9
+    },
+    {
+      "id": "s",
+      "naam": "Facets",
+      "rust": {
+        "score": 9,
+        "argument": "In ruststand staat er precies een balkje van circa 44 px met vijf open controls (de + en vier ghost-chips), het sheet is dicht en er wordt niets dubbel getekend. De ghosts tonen bovendien de actieve defaults zonder dat daar een klik of extra hoogte voor nodig is. Ruim binnen de contractgrens van 240 px hoogte en 12 controls; vermoedelijk een van de kleinste voetafdrukken in het lab."
+      },
+      "raadbaarheid": {
+        "score": 6,
+        "argument": "Het filterbalk-patroon is bekend uit Jira/GitHub, maar daar dragen chips tekst; hier zijn chips kale iconen, en de conventie gestreept-is-default moet je maar net vatten. De drive-regel (het standaard instructiestrookje, geen eigen hulppaneel, dus geen puntenaftrek daarvoor) is wel echt nodig: dat een lege balk 'alles op default' betekent en dat het sheet na een keuze zelf doorloopt, raadt een nieuwe gebruiker niet. Het why-blok geeft dit zelf eerlijk toe ('de ghosts... zijn er misschien niet genoeg voor')."
+      },
+      "efficientie": {
+        "score": 7,
+        "argument": "De geclaimde cost (4 clicks, 8 keys) is een auteursclaim, geen meting, maar hij klopt bij natrekken in de code: + > Storage > Winterweek > Warmte dankzij het doorlopende sheet, en via toetsenbord Tab, Enter, s, Enter, w, Enter, h, Enter. De keerzijde staat er eerlijk bij: in de stabiele toestand kost elke losse wijziging twee clicks (chip, dan waarde) waar de baseline er een nodig heeft, en modelleurs die vaak tussen de negen grafieken wisselen betalen die indirectie telkens opnieuw. Sterk voor eenmalig samenstellen, middelmatig voor herhaald bijstellen."
+      },
+      "informatie_blijft_bereikbaar": {
+        "score": 9,
+        "argument": "Alle negen grafieken staan in een pane en periode en resolutie zijn onafhankelijke facetten, dus alle twaalf periode-resolutiecombinaties blijven bereikbaar; de ✕ zet een facet alleen terug naar de default en gooit nooit opties weg. Het enige schaduwpunt: mode is bewust geen control, wat binnen het lab onschadelijk is omdat LAB.reconcile mode aan grafiek koppelt, maar het is wel een aanname en geen garantie. Aan Aukes harde randvoorwaarde wordt binnen dit lab volledig voldaan."
+      },
+      "toegankelijkheid": {
+        "score": 8,
+        "argument": "Degelijk: overal aria-labels met het echte woord, LAB.tip in plaats van title, rovende tabindex zodat balk en pane elk een tabstop zijn, Escape/Delete/Home/End, type-ahead, focusherstel na het verwijderen van een chip, en geen enkele outline weggehaald. Aftrek voor het doorlopende sheet dat na een keuze de focus ongevraagd naar een ander pane verplaatst (een contextwissel bij invoer, WCAG-gevoelig), de listbox met role=presentation-rijen ertussen die semantisch wringt, en de tooltip op de niet-focusbare mode-markering die alleen met de muis bereikbaar is."
+      },
+      "risico": "De kernweddenschap - mode is geen facet maar een alleen-lezen gevolg van de grafiekkeuze, en de grafieken groeperen in mode-rijen (4/3/2) - bestaat alleen in het lab. In de echte app toont het scherm alle negen grafieken onder elke mode, dus mode en grafiek zijn daar onafhankelijk: de meelopende mode-markering wordt dan misleidend, mode moet alsnog een chip worden, en het voordeel 'een control minder, geen conflict' verdampt. Daarbovenop wisselt het sheet na elke keuze ongevraagd van pane, ook als je alleen een bestaande chip kwam bewerken - samen met chips die louter icoon zijn kan dat desorienteren.",
+      "verbetering": "Laat het sheet alleen doorlopen naar het volgende ongezette facet wanneer het via de + is geopend (samensteldoel), en blijf staan of sluit wanneer het via een bestaande chip is geopend (bewerkdoel). Dat is een kleine vlag in showPane/choose in s-facets.js en haalt precies de ruwste gewoonte weg - de pane die onder je cursor verandert - zonder de vier-clicks-errand te raken.",
+      "gewogen": 7.9
+    },
+    {
+      "id": "n",
+      "naam": "Drill",
+      "rust": {
+        "score": 9,
+        "argument": "In rust staan er precies vijf controls (de antwoordiconen) plus een statusregel met vijf puntjes, samen zo'n 90-100 px hoog — ruim onder de N-limieten van het contract (max 12 controls, 240 px) en aannemelijk de kleinste voetafdruk van de elf. Er staat in rust geen enkele open keuze op het scherm; de rij is antwoordblad, geen menu. Enige smetje: de puntjesrij staat in rust op 'alles voltooid', wat een sequentie suggereert die op dat moment niet loopt."
+      },
+      "raadbaarheid": {
+        "score": 5,
+        "argument": "Vijf iconen die eruitzien als knoppen maar antwoorden zijn, is niet zelfverklarend; de kruimelregel 'Chosen — click an icon to change that one.' vangt dat deels op, dus een apart hulppaneel is niet nodig. De echte val is dat kiezen doorschuift: wie een middelste parameter wil wijzigen, wordt na zijn antwoord de volgende vraag in gelopen — het why-blok geeft zelf toe dat een onwetende lezer doorklikt door vragen die hij nooit wilde. Ook leert een nieuwe gebruiker de vocabulaire van het scherm traag, omdat de andere opties onzichtbaar zijn tot je de vraag opent."
+      },
+      "efficientie": {
+        "score": 7,
+        "argument": "De geclaimde 4 clicks en 11 keys zijn auteursclaims, geen metingen, maar ze kloppen rekenkundig met de code voor de vaste boodschap (Chart-icoon → Storage → Winter week → Heat; toetsenbord: 1 Tab, 4 pijlen naar de antwoorden, 4 Enters plus 2 pijlen binnen rijen = 11) — mits je meetelt dat vraag vijf dan nog openstaat en het sluiten (Escape of terugpijl) niet is meegeteld, wat why[3] netjes vermeldt. Voor deze boodschap met drie wijzigingen is de doorloop juist gunstig; voor één losse wijziging is hij duurder dan een altijd-open paneel (2 clicks plus afsluiten tegen 1)."
+      },
+      "informatie_blijft_bereikbaar": {
+        "score": 9,
+        "argument": "Niets valt weg: elke vraag toont altijd al haar opties (parameters worden live uit het model gelezen), alle negen grafieken zijn via subject→chart bereikbaar en alle twaalf periode-resolutiecombinaties blijven kiesbaar — het M-Direct-probleem doet zich hier niet voor. De prijs zit niet in bereikbaarheid maar in zichtbaarheid: in rust is geen enkele alternatieve optie te zien, dus scanbaar is het aanbod pas na een klik. Aukes harde randvoorwaarde wordt gehaald, in de letter volledig, in de geest grotendeels."
+      },
+      "toegankelijkheid": {
+        "score": 8,
+        "argument": "Sterk uitgevoerd: roving tabindex in beide rijen, radiogroup/radio met aria-checked, echte woorden in elk aria-label, LAB.tip.attach overal (nooit title), focusring bewust vrijgekocht van de overflow-clip met de 4px-padding-truc, en prefers-reduced-motion gerespecteerd; Enter/Space en zelfs detail===0-activatie voor schermlezers zijn afgedekt. Gaten: Omhoog/Omlaag ontbreken in een radiogroup (WAI-ARIA verwacht die naast Links/Rechts), en de kruimel heeft geen aria-live, dus een schermlezer hoort de nieuwe vraag alleen indirect via het groepslabel van de nieuwe rij."
+      },
+      "risico": "De kernbelofte — de rij is altijd één rij van hoogstens vier — is geleend van de 4/3/2-verdeling in het labmodel, en die bestaat in de echte app niet: daar staan alle negen grafieken onder elke mode. In de echte app wordt de chartvraag dus negen iconen in één 440px-rij (ca. 40 px per knop, krap) of alsnog een tweede rij — precies de zes-plus-drie-splitsing die het why-blok \"onmogelijk gemaakt\" noemt — en verliest de subjectvraag bovendien haar filterfunctie, waarmee stap 1 van de vijf loze ballast wordt. Tweede risico, kleiner maar reëel: het doorschuiven na elk antwoord maakt van \"één ding wijzigen\" een wandeling door vragen die de gebruiker niet stelde.",
+      "verbetering": "Laat een binnenkomst via een samenvattingsicoon na één antwoord terugklappen naar de samenvatting in plaats van door te schuiven: zet in jump() een vlag (bijv. editOnly=true) en laat pick() bij die vlag toSummary() aanroepen in plaats van naar step+1 te gaan. De wizard-doorloop blijft dan bestaan voor wie vooraan begint, maar de grootste raadbaarheidsval — doorgelopen worden na een losse wijziging — verdwijnt met een wijziging van een paar regels in n-drill.js; werk daarna de cost-telling en why[3] bij.",
+      "gewogen": 7.7
+    },
+    {
+      "id": "r",
+      "naam": "Keys",
+      "rust": {
+        "score": 9,
+        "argument": "In rust staan er zes controls (vijf leaders van 38 px die elk het icoon van de huidige keuze dragen, plus een hulpknopje) en één chordregel van 20 px; de trays bestaan alleen terwijl een groep open is. Dat is ruim onder de N-normen van het contract (controls in rust <= 12, hoogte <= 240 px) en veruit de stilste voetafdruk denkbaar: de leader-rij is tegelijk statusdisplay en ingang. Kleine aftrek omdat de chordregel in rust permanent instructietekst toont (\"Type a badge letter · ? key map · ; arms from anywhere\") - zachte ruis die er altijd staat."
+      },
+      "raadbaarheid": {
+        "score": 5,
+        "argument": "Het muispad is redelijk raadbaar: de vijf iconen ogen klikbaar, een klik opent zichtbaar de tray, en de chordregel begeleidt in woorden. Maar de kern-grammatica (prefix-letter dan waarde-letter, de globale wapentoets ;) is zonder de drive-zin niet te raden, en meerdere letters zijn arbitrair (f=money, s=green, i=Simultaneity, c=Duration) - het why-blok geeft dat zelf toe. Er is bovendien een volwaardig eigen hulppaneel (de ?-keymap als role=dialog), en dat kost volgens de maatstaf punten, ook al verzachten de badge-letters op de iconen de leercurve elegant."
+      },
+      "efficientie": {
+        "score": 8,
+        "argument": "De geclaimde cost (6 klikken, 7 toetsen) is een auteursclaim, geen meting, maar hij spoort exact met een codetrace: ; g s p w c h = 7 aanslagen omdat de focus na elke keuze in de pad blijft, en per wijziging leader+optie = 2 klikken maal drie wijzigingen = 6. Zeven toetsen is vermoedelijk het beste toetsenbordpad van het hele lab, en het mechanisme is eerlijk dat het muispad juist het slechtste van de elf is - twee klikken voor elke enkele wijziging, zonder sneller pad voor de incidentele gebruiker."
+      },
+      "informatie_blijft_bereikbaar": {
+        "score": 9,
+        "argument": "Aukes harde randvoorwaarde wordt gehaald: alle negen grafieken zitten in een tray die LAB.CHARTS integraal toont (geen filtering op mode), mode is een eigen groep van drie, en period/carrier/resolution zijn onafhankelijk instelbaar, dus alle twaalf periode-resolutiecombinaties blijven bereikbaar - niets valt weg zoals bij M Direct. Dat het chart-tray alle negen toont ongeacht mode past bovendien beter bij de echte app (alle negen grafieken onder elke mode) dan de 4/3/2-aanname van veel andere mechanismen; alleen de lab-reconcile laat m-f nog stiekem de grafiek meebewegen, maar dat is labgedrag, niet dit mechanisme."
+      },
+      "toegankelijkheid": {
+        "score": 7,
+        "argument": "Veel klopt: rovende tabindex op leaders en trays, aria-labels met het echte woord plus de toets (\"Chart, currently Storage. Press g\"), aria-live op de chordregel, LAB.tip op elk icoon, drie visuele cues voor de aan-stand en geen enkele outline verwijderd. Maar de capture-fase keydown consumeert binnen de pad elke losse letter - ook betekenisloze - waardoor de labsneltoetsen sneuvelen zodra focus in de pad staat, de keymap-dialog heeft geen focus trap of aria-modal, en de 10px-badge in --lux-text-muted is als visueel leermechanisme kwetsbaar voor slechtzienden (aria-hidden dus formeel buiten de contrasteis, maar de badge is wel het hele leersysteem)."
+      },
+      "risico": "Het mechanisme wedt expliciet op de dagelijks terugkerende toetsenbordgebruiker, maar de modelleur die eens per kwartaal komt krijgt het traagste muispad van de elf en - erger - claimt na elke muisklik ongemerkt het toetsenbord: de focus keert terug op de leader-rij, waarna elke letteraanslag wordt opgegeten (T voor donker thema geeft \"not a group letter\"). In de echte app met eigen globale sneltoetsen wordt dat gedrag een structurele botsingsbron in plaats van een lab-eigenaardigheid.",
+      "verbetering": "Consumeer in rust (geen pending chord, geen open tray) alleen de vijf leader-letters g/m/p/c/r en laat alle andere letters doorbubbelen naar het document: dan overleven de labsneltoetsen T/A/D/N terwijl de chord-grammatica volledig intact blijft, en blijft alleen de c (carrier) geclaimd. Het is een wijziging van enkele regels onderin onDocKey - verplaats de consume(e) tot na de resolutie en roep hem alleen aan bij een daadwerkelijke treffer.",
+      "gewogen": 7.7
+    },
+    {
+      "id": "p",
+      "naam": "Dial",
+      "rust": {
+        "score": 9,
+        "argument": "Vier open controls (een wiel per as) plus een passieve modebadge, tegen 22 in de baseline; de tweede ingesprongen rij is weg en de kaart blijft ruim onder de N-limieten van 12 controls en 240 px. In ruststand staat alles stil: geen animatie, alleen de knurl en vervaagde buuriconen als textuur."
+      },
+      "raadbaarheid": {
+        "score": 5,
+        "argument": "Een horizontale trommel is op desktop een onbekend patroon en het why-blok geeft de kernzwakte zelf toe: wie niet doorheeft dat het wiel draait, denkt dat dit scherm vier charts heeft. De redding is dat een tik op een zichtbaar zij-icoon gewoon als knop werkt (arithmetische hit-test, ook tussen de iconen), en er is geen eigen hulppaneel nodig buiten de standaard drive-strip - maar die drive-zin is wel echt nodig om drag, fling en de kleine wielen te vinden."
+      },
+      "efficientie": {
+        "score": 6,
+        "argument": "De geclaimde 3 clicks kan alleen als Storage in rust nog net binnen het venster staat - op ~4 detents afstand staat het icoon precies op de rand onder de fade-overlay, dus dat is een randgeval en geen robuuste route; anders wordt het een sleep, en die telt niet als click. De 8 keys oogt ondergeteld: mijn naloop komt op 9-10 (Tab + ~4 pijlen + Tab + 2 + Tab + 1), al spaart de live commit wel elke Enter uit. Dit zijn nadrukkelijk auteursclaims die het paneel als declared afdrukt, geen metingen - maar juist daarom valt een eerste lezer die het narekent over dat verschil."
+      },
+      "informatie_blijft_bereikbaar": {
+        "score": 9,
+        "argument": "Alle negen charts rijden op een wiel en periode, drager en resolutie zijn onafhankelijke drums, dus alle twaalf periode-resolutiecombinaties blijven bereikbaar - de fout van M Direct maakt P niet. De mode is niet direct kiesbaar maar draagt geen eigen informatie (reconcile leidt hem af van de chart), dus er valt niets weg; een punt aftrek omdat vijf van de negen charts in rust onzichtbaar-maar-bereikbaar zijn, wat tegen de geest van de randvoorwaarde aanschurkt."
+      },
+      "toegankelijkheid": {
+        "score": 8,
+        "argument": "Netjes binnen het contract: role=slider met aria-valuemin/max/now/valuetext, een Tab-stop per as (4 totaal), pijlen/Home/End/PageUp/PageDown/Escape, focus-outline intact, LAB.tip overal en nergens title, decoratie aria-hidden, en het toetsenpad telt vanaf de glide-bestemming zodat snelle pijltjes niet detents inslikken. Aftrek: prefers-reduced-motion schakelt alleen de CSS-tick uit terwijl de JS-fysica (fling, veer, glide) gewoon doorloopt, role=slider is semantisch gerekt voor een categorische keuze, en onWheel met preventDefault kaapt de verticale paginascroll zodra de muis boven een drum hangt."
+      },
+      "risico": "Vindbaarheid: wie niet ontdekt dat het wiel draait, ziet drie a vier van de negen charts en gelooft dat de rest niet bestaat - het mechanisme erkent dit zelf in het why-blok. Daar bovenop komt de overdraagbaarheid naar de echte app: de live commit per gepasseerde detent betekent daar een volledige grafiekhertekening per station, vijf a zes keer per veeg, en het verkoopargument over moeiteloos door modegrenzen rollen verdampt omdat het echte scherm de 4/3/2-verdeling niet kent en alle negen grafieken onder elke mode toont (al breekt er dan niets - P leunt functioneel nauwelijks op die verdeling).",
+      "verbetering": "Vervang de eindeloze knurl onder elke drum door precies een streepje per detent (negen vaste markeringen op het chartwiel, de actieve gevuld in accent): een regel of tien in draw() en .p__notches, en de gebruiker ziet in ruststand dat er negen stations zijn in plaats van vier - de goedkoopste directe aanval op het grootste risico.",
+      "gewogen": 7.6
+    },
+    {
+      "id": "q",
+      "naam": "Scan",
+      "rust": {
+        "score": 6,
+        "argument": "In hoogte is dit een van de zuinigste inzendingen: circa 103 px geclaimd (rij van 38 px, parameterrij van 32 px, statusregel van 17 px die zijn ruimte vasthoudt zodat niets verspringt), ruim onder de 240 px-grens en 40% van de baseline. Maar in aantal is het het drukste eerlijke mechanisme: 19 open controls in ruststand waar het numbers-panel er hoogstens 12 vraagt — het why-blok geeft dat zelf toe. De rust is dus verticaal gewonnen en visueel betaald: twee banden dicht opeengepakte glyphs zonder een enkel woord."
+      },
+      "raadbaarheid": {
+        "score": 7,
+        "argument": "Het valniveau is precies de baseline: wie gewoon op een icoon klikt, kiest — geen deur, geen tweede klik, geen hulppaneel nodig, en de drive-regel is de enige uitleg. De hoverpreview wordt per ongeluk ontdekt (aanwijzen hertekent het paneel na 90 ms) en maakt zichzelf ongedaan, terwijl de statusregel in woorden zegt wat er gebeurt (\"Previewing X — click to keep\"); dat vangt de verwarring grotendeels op. Wat punten kost: een paneel dat verandert onder een blote hover kan als instabiliteit lezen (\"mijn keuze pakte niet\"), en 19 naamloze iconen betekenen tooltiparcheologie op 300 ms per stuk voordat een nieuwkomer weet wat wat is."
+      },
+      "efficientie": {
+        "score": 8,
+        "argument": "De claim clicks: 3 is de aannemelijke bodem — alles staat al open, dus Storage, winter, heat is drie keer raak zonder iets te openen. De claim keys: 18 heb ik nagerekend tegen de echte volgorde in model.js en die klopt intern: storage staat op index 2 (2×ArrowRight+Enter), winter op index 2 (Tab+2×ArrowRight+Enter), heat op index 1 (Tab+ArrowRight+Enter), plus de gedeclareerde 8 Tabs aanloop door de lab-chrome = 18; de drie Enters zijn de eerlijke prijs van kijken-zonder-kiezen. Slag om de arm: dit blijven auteursclaims, geen metingen — de 8-Tabs-aanloop en het gedrag in de browser heb ik niet zelf gedraaid, en het paneel drukt ze terecht als declared af."
+      },
+      "informatie_blijft_bereikbaar": {
+        "score": 8,
+        "argument": "Binnen het lab is dit de sterkste kaart van het mechanisme: alle negen grafieken en alle tien parameterwaarden staan permanent op het scherm, alle 12 periode-resolutiecombinaties blijven bereikbaar (waar M Direct er drie verliest), en elke preview herstelt zichzelf — er kan niets wegvallen, hooguit iets tijdelijk getoond worden. De aftrek zit in de aanname eronder: mode is hier geen control omdat de 4/3/2-verdeling (energy 4, money 3, green 2 in model.js) mode afleidbaar maakt uit de grafiek. In de echte app bestaat die verdeling niet — daar staan alle negen grafieken onder elke mode, mode is dus een onafhankelijke as, en letterlijk geporteerd heeft Q er geen bediening voor: precies het wegvallen dat Aukes harde randvoorwaarde verbiedt."
+      },
+      "toegankelijkheid": {
+        "score": 8,
+        "argument": "Het contract wordt vrijwel voorbeeldig gevolgd: aria-label met het echte woord op alle 19 knoppen, roving tabindex per groep, pijltjes/Home/End, precies een commit-pad voor Enter/Space en klik, Escape dat niet alleen het paneel maar ook de focus terugzet, focusout dat de preview opruimt, LAB.tip overal en nergens een native title, role=status als live-regel, prefers-reduced-motion afgevangen en de focus-outline nergens weggehaald; beide toestandsmarkeringen (ring+balk vs lift+streepjesbalk) zijn vorm, geen kleur. De aftrek: role=radio met handmatige activering wijkt af van het ARIA-radiopatroon (pijltjes horen daar te selecteren), dus een schermlezer hoort tijdens het lopen overal \"not checked\" en moet het uit de statusregel halen; en op touch bestaat de hele preview niet, wat het why-blok zelf toegeeft."
+      },
+      "risico": "Het mechanisme leunt op twee feiten die alleen in het lab waar zijn. Ten eerste de 4/3/2-aanname: \"picking a chart already fixes its mode\" klopt alleen omdat het lab-model de negen grafieken over drie modes verdeelt; in de echte app toont elke mode alle negen grafieken, dus mode is daar een eigen keuze-as en Q heeft er geen control voor — porteren betekent of mode onbereikbaar maken (de harde randvoorwaarde breken) of een derde iconenband toevoegen, waarmee de hoogteclaim (103 px), de tellingclaim (19 controls) en de kernbelofte \"geen mode-tabs\" alle drie sneuvelen. Ten tweede, door de auteur zelf benoemd: de preview is alleen gratis omdat het lab-paneel in een milliseconde hertekent; aan de echte app met grafieken van ~300 ms wordt een veeg een rij verouderde repaints en moet de 90 ms dwell groeien, waarmee \"alle negen in twee seconden\" ophoudt waar te zijn.",
+      "verbetering": "Laat de statusregel in ruststand niet leeg staan maar eenmalig de hint tonen \"Point at an icon to try it — nothing is chosen until you click\" (en na de eerste preview of commit weer leeg). De 17 px is al gereserveerd dus het kost nul hoogte, woorden zijn daar contractueel toegestaan (de regel kiest niets), en het repareert precies het zelf toegegeven gat: de muisgebruiker die meteen klikt en daardoor nooit ontdekt dat aanwijzen eerst had laten zien — voor wie dit mechanisme nu exact de baseline met iconen is.",
+      "gewogen": 7.4
+    },
+    {
+      "id": "l",
+      "naam": "Radial",
+      "rust": {
+        "score": 9,
+        "argument": "In ruststand staan er maar twee controls open: een hub van 76 px en een hulpknopje van 26 px, ver onder de limiet van twaalf, en de stage is 176 px hoog, ruim binnen de 240 px. De negen spookstipjes zijn aria-hidden en pointer-events:none, dus geen controls. Enige minpunt: die 176 px is grotendeels lege lucht die gereserveerd blijft voor een ring die meestal dicht is."
+      },
+      "raadbaarheid": {
+        "score": 3,
+        "argument": "Het mechanisme geeft zelf toe dat het niet raadbaar is: een codecommentaar zegt letterlijk dat de lezer die het niet verteld is dit niet kan uitwerken, en het scheept daarom een eigen how-to-dialoog mee met drie koppen en twee lijsten - precies het hulppaneel dat volgens de jury-instructie punten kost. Niets aan een ronde knop zegt 'houd mij vast', de witte middencirkel lijkt een derde control en is het niet, en dat de ring na elke muispick sluit maakt de driedelige boodschap onvindbaar zonder uitleg. De Drive-regel is bovendien vijf regels lang, wat op zich al verraadt dat het niet vanzelf spreekt."
+      },
+      "efficientie": {
+        "score": 7,
+        "argument": "De geclaimde 3 clicks en 12 toetsen zijn auteursclaims, niet gemeten, en het paneel zegt dat er eerlijk bij; de 12 toetsen zijn plausibel omdat de ring op het toetsenbord na Enter open blijft staan. De 3 clicks verhullen echter dat elke 'click' een druk-sleep-loslaat-gebaar met richtingsprecisie is en dat de standaardboodschap met de muis drie aparte openingen vergt omdat de ring na elke pick sluit. Voor de geoefende gebruiker is de wurp echt snel (Fitts: een wig heeft geen diepte-limiet), maar de modelleur die het paneel af en toe gebruikt bereikt dat expertniveau mogelijk nooit."
+      },
+      "informatie_blijft_bereikbaar": {
+        "score": 9,
+        "argument": "Elke opening toont alle negen grafieken en alle tien parameteropties tegelijk; periode en resolutie zijn onafhankelijke wiggen, dus alle twaalf combinaties blijven bereikbaar - het M-Direct-probleem speelt hier niet. De 4/3/2-modeverdeling die in de echte app niet bestaat is hier alleen cosmetiek (streepjes op groepsgrenzen); de parameterring negeert modes volledig, dus het mechanisme overleeft het echte scherm zonder verbouwing. Kleine smet: een open ring bedekt het resultaatpaneel, waardoor je de grafiek niet ziet veranderen tijdens het kiezen - tijdelijk onzichtbaar is niet onbereikbaar, maar het breekt de verander-en-kijk-lus die het lab juist ondersteunt."
+      },
+      "toegankelijkheid": {
+        "score": 8,
+        "argument": "Het toetsenbordpad is doordacht: roving tabindex, pijltjes langs en tussen de ringen op richting, Home/End, Escape sluit met focusteruggave, en de ring blijft na Enter open zodat een toetsenbordgebruiker niet telkens opnieuw hoeft te openen. Aria klopt grotendeels (menuitemradio met aria-checked, echte woorden als aria-label, aria-haspopup/expanded op de hub, LAB.tip op elk icoon en nergens title, focus-outline en reduced-motion intact). Aftrek voor twee dingen: role=menu terwijl de ring na activatie open blijft is semantisch scheef voor schermlezers, en de how-to met role=dialog verplaatst de focus niet naar binnen bij openen."
+      },
+      "risico": "Het mechanisme is geoptimaliseerd voor de gebruiker die het al kent, terwijl de doelgroep - modelleurs die dit paneel af en toe naast hun model gebruiken - grotendeels uit incidentele gebruikers bestaat; die betalen elke keer opnieuw de leerkosten (eigen hulppaneel nodig, houd-versus-klik-verwarring, dode zone) en bereiken de beloofde wurpsnelheid nooit. Daarbovenop bedekt de open ring precies het resultaatpaneel, zodat de kernlus van een modelleur - een parameter verstellen en direct hetzelfde moment in de grafiek zien verspringen - met de muis niet kan zolang de ring openstaat.",
+      "verbetering": "Laat een muispick op de binnenste parameterring in de vastgezette stand (na klik-en-klik) de ring open laten staan, precies zoals Enter dat op het toetsenbord al doet: dan wordt Storage, winterweek, heat een opening plus drie picks in plaats van drie aparte openingen, gedragen muis en toetsenbord zich hetzelfde, en volstaat een chart-pick of Escape als natuurlijk sluitmoment. Het is een wijziging van enkele regels in onRingClick (na pick op ring p niet closeRing aanroepen) in C:\\dev\\lux2\\design-lab-choosing\\mechanisms\\l-radial.js.",
+      "gewogen": 7.3
+    },
+    {
+      "id": "now",
+      "naam": "0 — Now (baseline)",
+      "rust": {
+        "score": 3,
+        "argument": "In ruststand staan 22 controls open (3 modes + 9 grafieken + 10 parameterknoppen; het eigen why-blok zegt 21, dat is er een te weinig) — bijna het dubbele van het N-paneelbudget van 12, en de hoogte zit tegen het plafond van 240 px. De gestippelde, ingesprongen tweede rij voegt visuele ruis toe die nadrukkelijk als erfstuk wordt gereproduceerd. Het enige rustpunt: er beweegt niets, er klapt niets open."
+      },
+      "raadbaarheid": {
+        "score": 9,
+        "argument": "Elk control draagt zijn eigen woord, niets zit verstopt, en de drive-zin ('Click a word') is vrijwel overbodig — een nieuwe gebruiker kan dit zonder enige uitleg, en er is geen eigen hulppaneel. Punt eraf omdat de ingesprongen tweede rij een hierarchie suggereert die niet bestaat, en omdat een klik op een mode-tab onverwacht de grafiekkeuze verspringt (een lab-koppeling die het echte scherm niet heeft)."
+      },
+      "efficientie": {
+        "score": 7,
+        "argument": "De geclaimde 3 clicks voor de boodschap (Storage, winterweek, warmte) is het theoretische minimum en geloofwaardig, want elk doel staat permanent een klik ver — al blijft het per contract een auteursclaim, geen meting. De 21 keys zijn evenmin naspeelbaar vanaf papier en het toetsenpad is inherent duur: pijltjes selecteren onderweg elke tussenliggende grafiek. De verborgen kostenpost is scannen: een woord vinden tussen 22 nouns kost leestijd die in geen van beide getallen zit."
+      },
+      "informatie_blijft_bereikbaar": {
+        "score": 9,
+        "argument": "Met de muis is dit de gouden standaard: alle negen grafieken en alle 4x3x3 = 36 parametercombinaties (dus ook alle twaalf periode-resolutiecombinaties die M Direct deels laat vallen) staan permanent op het scherm; er valt nooit een keuze weg. Ook de mode-grafiekkoppeling verbergt niets, want beide rijen blijven altijd getekend. Het ene punt eraf: voor een toetsenbord-gebruiker zijn drie grafieken feitelijk onbereikbaar (zie toegankelijkheid), dus 'bereikbaar' geldt daar niet onvoorwaardelijk."
+      },
+      "toegankelijkheid": {
+        "score": 5,
+        "argument": "De botten zijn goed: roving tabindex, aria-selected, echte woorden als accessible name, focus outline intact, pijltjes binnen een rij, en tooltips zijn terecht afwezig (het contract eist ze alleen op icoon-controls). Maar segHtml/paint geven alleen de geselecteerde knop tabindex 0, en de pijltjeshandler blijft binnen btn.parentElement: de overloop-rij (Devices, Simultaneity, Duration) heeft daardoor in elke normale toestand geen Tab-stop en is met toetsenbord onbereikbaar — een directe schending van contractregel 3. Kleiner: role=tab zonder aria-controls/tabpanel, en selectie-volgt-focus dwingt tussenselecties af."
+      },
+      "risico": "Als controlegroep meet dit mechanisme de lat waarlangs K-T worden gelegd, maar hij meet niet helemaal het echte scherm: het toetsenbordgat (drie van de negen grafieken onbereikbaar zonder muis) vleit stilletjes elk icoonmechanisme in de vergelijking, en de mode-grafiekkoppeling bestaat in de echte app niet — daar tonen alle modes alle negen grafieken, dus de 4/3/2-verdeling is hier een lab-artefact. Wint 'laat het zoals het is', dan schuift dit gat ongezien mee naar de conclusie.",
+      "verbetering": "Geef in paint() (en segHtml) elke rij zonder geselecteerde knop een fallback-Tab-stop: als geen enkele knop in de rij is-on is, zet dan tabindex 0 op de eerste knop — het standaard roving-tabindex-patroon. Dat is een handvol regels in now.js, maakt de overloop-rij toetsenbord-bereikbaar en corrigeer meteen '21 controls' naar 22 in why[2].",
+      "gewogen": 6.9
+    },
+    {
+      "id": "t",
+      "naam": "Peek",
+      "rust": {
+        "score": 9,
+        "argument": "Zes tegels van 44x48 px op een rij van ~310 px breed en ~58 px hoog, tegen 262 px chooser-hoogte in de baseline; het lijstpaneel bestaat in rust letterlijk niet (hidden). Zes controls in rust zit ruim onder de N-grens van twaalf, en de grip-stipjes zijn het enige extra pixelgewicht. Kleiner kan een werkende chooser nauwelijks."
+      },
+      "raadbaarheid": {
+        "score": 3,
+        "argument": "Een onzichtbaar menu achter een 260 ms-hold, een 350 ms-hover of pijl-omlaag is precies wat een nieuwe gebruiker niet raadt, en het blinde tik-stappen van parameterwaarden verandert state zonder ooit een lijst te tonen. De drive-regel is een handleiding van vijf zinsdelen - feitelijk het eigen hulppaneel dat hier punten kost - en het why-blok geeft zelf toe dat iemand die nooit vasthoudt zes van de negen grafieken nooit ontdekt. De hover-fallback en de stipjes verzachten dit, maar bewijzen niets."
+      },
+      "efficientie": {
+        "score": 7,
+        "argument": "De geclaimde 3 clicks klopt alleen als een hold-slide-release als een click telt; de pure tik-route voor de errand is 5 (2 voor storage via lijst, 2 tikken naar winterweek, 1 naar heat). De 19 keys is eerder conservatief dan geflatteerd - via het menubar-pad (Down, 2x Down, 3x Right, 2x Down, Right, Down, Enter) kom ik op 12-14 - en de preview-voor-commit bespaart bovendien herstelclicks die in geen enkele telling zitten. Alles nadrukkelijk auteursclaims, geen metingen; de ordegrootte is geloofwaardig."
+      },
+      "informatie_blijft_bereikbaar": {
+        "score": 8,
+        "argument": "Niets valt weg: alle negen grafieken staan in de mode-lijsten, elke parameterlijst is volledig, en het tik-stappen wikkelt met modulo door alle waarden, dus alle twaalf periode-resolutiecombinaties zijn bereikbaar - het M-Direct-probleem speelt hier niet. Twee aftrekpunten: bereikbaar is niet zichtbaar (wie het gebaar niet ontdekt, kan zes grafieken feitelijk niet vinden), en de grafieklijsten hangen aan de 4/3/2-verdeling die in de echte app niet bestaat - daar staan alle negen grafieken onder elke mode, zodat de mode-tegel-bezit-zijn-grafieken-structuur geen directe tegenhanger heeft."
+      },
+      "toegankelijkheid": {
+        "score": 7,
+        "argument": "Het toetsenbordpad is compleet en doordacht: roving tabindex, Down opent, Home/End, Escape herstelt de snapshot, Left/Right als menubar, echte woorden in elk aria-label, aria-expanded/aria-checked bijgehouden, focus-outline intact, LAB.tip in plaats van title en reduced-motion afgevangen. Twee echte smetten: Tab uit een open lijst commit de preview (regel 388, closePeek(true)) waar de menuconventie sluiten-zonder-kiezen is, en de live-preview-bij-focus betekent dat pijltjes-browsen de app-state al muteert - voor een screenreadergebruiker is kijken dan al kiezen. pointercancel dat als pointerup wordt afgehandeld kan bovendien op de valreep een optie committen."
+      },
+      "risico": "Het mechanisme is gebouwd op een mode-grafiekpartitie (4/3/2) die in de echte app niet bestaat: daar toont elke mode alle negen grafieken, dus de kerntruc - het grafiekmenu verstopt onder zijn eigen mode-tegel - heeft daar niets om aan te hangen en degradeert tot een generiek verborgen-menu-patroon. Gecombineerd met de zelf toegegeven ontdekbaarheidskosten is het reele scenario dat een nieuwe modelleur een mode-switcher en een waardestepper ziet en zes van de negen grafieken nooit vindt.",
+      "verbetering": "Laat elke korte tik die nu blind iets doet (mode wisselen, parameterwaarde stappen) het peek-paneel 500-700 ms niet-interactief openflitsen met de nieuwe waarde uitgelicht: elke goedkope tik leert dan terloops dat er een lijst onder de tegel zit, zonder een pixel voetafdruk in rust toe te voegen. Repareer daarbij regel 388 zodat Tab uit de lijst closePeek(false) doet in plaats van committen.",
+      "gewogen": 6.9
+    },
+    {
+      "id": "o",
+      "naam": "Matrix",
+      "rust": {
+        "score": 3,
+        "argument": "Zwaarste ruststand van de elf: 49 open cellen plus 6 stripknoppen en 36 permanente sparklines, en met ~270 px (10 rijen x 24 px plus strip) boven de 240 px-richtlijn van het contract. Het cijferpaneel meldt 7 controls, maar dat is het composietwidget-artefact dat de auteur zelf corrigeert; de werkelijke voetafdruk is de grootste van het veld. Dat is de bewuste prijs van alles-open, maar het criterium meet voetafdruk, niet eerlijkheid."
+      },
+      "raadbaarheid": {
+        "score": 6,
+        "argument": "De kruistabel is een bekend patroon (spreadsheet, fare matrix) en het gemarkeerde kruis plus rij/kolomwas maakt na een klik meteen leesbaar wat er gebeurde. Maar de koppen zijn icoon-only en vergen hover om te ontcijferen, en de gebruiker moet twee regels ontdekken: cel zet beide assen, kop zet er een - de drive-tekst heeft er niet voor niets vier zinnen voor nodig. Geen eigen hulppaneel nodig, dus geen aftrek daarvoor."
+      },
+      "efficientie": {
+        "score": 8,
+        "argument": "De claim clicks=2 is rekenkundig hard te maken uit de code: een cel schrijft chart en periode in een handeling, plus een stripklik voor heat - als enige mechanisme onder de drie klikken voor de vaste boodschap. keys=17 is een auteursclaim, geen meting: het grid-deel zelf kost naar codelezing ~10 aanslagen, dus de rest moet paginachrome zijn en dat kan ik zonder browser niet natrekken. Kanttekening: de winst bestaat alleen als chart en periode samen veranderen; een enkelvoudige wijziging kost evenveel als elders."
+      },
+      "informatie_blijft_bereikbaar": {
+        "score": 8,
+        "argument": "Binnen het lab valt niets weg: alle 36 chart x periode-cellen staan open, de koppen bieden enkelvoudige zetten, en alle 12 periode x resolutie-combinaties blijven bereikbaar - het euvel van M Direct heeft O niet. De aftrek zit bij mode: die is geen control meer maar een afgeleide band, wat alleen klopt onder de lab-fictie dat elke grafiek bij precies een mode hoort (4/3/2). In de echte app, waar alle negen grafieken onder elke mode staan, verdwijnen zonder mode-control 18 van de 27 mode x chart-combinaties - de exacte schending van Aukes harde randvoorwaarde."
+      },
+      "toegankelijkheid": {
+        "score": 8,
+        "argument": "Voorbeeldige uitvoering van het grid-patroon: een rovende Tab-stop, tweedimensionale pijlen met Home/End/Escape, aria-label met het echte woord op elk control, overal LAB.tip in plaats van title, focusring behouden als inzet-ring, radiogroup-strip met wrap, en prefers-reduced-motion afgedekt. Minpunten: aria-readonly=\"true\" op een grid dat juist selecteert is onjuist en kan door schermlezers als alleen-lezen worden aangekondigd, en de 24 px-cellen zitten exact op de contractvloer zonder marge."
+      },
+      "risico": "Het hele ontwerp leunt op de lab-aanname dat mode uit de grafiek volgt (de 4/3/2-banden, de geschrapte modetabs), terwijl het echte scherm alle negen grafieken onder elke mode toont: mode is daar een onafhankelijke derde dimensie. Geport zoals het er staat heeft de matrix geen enkele knop voor mode en vallen 18 van de 27 mode x grafiek-combinaties stil weg - precies de harde randvoorwaarde die Auke stelt. Tweede, door de auteur zelf benoemd: een misklik zet twee slots tegelijk, dus een verkeerde kolom wijzigt ongemerkt ook de periode.",
+      "verbetering": "Voeg onder het grid een derde icoonstrip toe voor mode (bolt/euro/leaf) naast carrier en resolutie: kost ~100 px in een rij die er al staat en ruim binnen 440 px blijft, geeft de mode-eerst-denker zijn ingang terug die het why-blok zelf als verlies benoemt, en laat het mechanisme de echte app overleven waar mode niet uit de grafiek volgt. Schrap in dezelfde beurt aria-readonly=\"true\" van de grid-container.",
+      "gewogen": 6.5
+    },
+    {
+      "id": "m",
+      "naam": "Direct",
+      "rust": {
+        "score": 6,
+        "argument": "Alles staat permanent open (moderij, zes KPI-tegels, een 76px-minigrafiek, legenda) maar blijft compact, ruwweg 220 px en binnen het 240px-budget. Wel telt de ruststand 13 focusbare controls (3 modes + 6 tegels + grafiekregio + 3 chips), net boven de richtlijn van 12, en de minigrafiek is een tweede kopie van het resultaatpaneel dat er direct onder staat - dezelfde tekening twee keer op een kaart is visuele last die het mechanisme zelf veroorzaakt."
+      },
+      "raadbaarheid": {
+        "score": 3,
+        "argument": "Het why-blok geeft het zelf toe: niets op het scherm verraadt dat de cijfers klikbaar zijn en dat je over de as kunt slepen, dus een nieuwe gebruiker ziet een statisch rapport. De drive-zin moet vier verschillende gebaren tegelijk uitleggen (tegel klikken, slepen, chip klikken, terugpijl) en dat is feitelijk een eigen gebruiksaanwijzing. Pluspunt: na ontdekking is de feedback voorbeeldig - de kruimelregel zegt voor elke klik wat die gaat doen (\"January - click for the winter week\")."
+      },
+      "efficientie": {
+        "score": 7,
+        "argument": "De geclaimde 3 clicks / 8 keys zijn auteursclaims, geen metingen, maar ze reconstrueren exact: elk van de drie veranderingen in de standaardboodschap kost precies een handeling, en dat is dicht bij het theoretische minimum. De winst geldt alleen voor boodschappen die de zoomladder toevallig dekt: elke vraag met een resolutie buiten de ladder kost niet meer clicks maar is onmogelijk, en pijltjes-selecteert betekent dat elke tussenstap in het KPI-raster het gedeelde paneel al omschakelt."
+      },
+      "informatie_blijft_bereikbaar": {
+        "score": 2,
+        "argument": "Harde randvoorwaarde geschonden, en erger dan het mechanisme zelf opgeeft: RES_FOR pint een resolutie per periode vast, dus van de twaalf periode-resolutiecombinaties zijn er maar vier bereikbaar - acht vallen weg, niet drie zoals het why-blok claimt. Zelfs de beginstand van de app (Year + Hour) is na de eerste zoom onherstelbaar, want uitzoomen naar Year forceert dagresolutie. Alle negen grafieken en alle drie carriers blijven wel bereikbaar, maar de resolutie-as is geamputeerd en dat mag van Auke nooit."
+      },
+      "toegankelijkheid": {
+        "score": 8,
+        "argument": "Technisch het sterkste onderdeel: roving tabindex per rij, knopen die nooit herbouwd worden zodat focus pijltjestoetsen overleeft, aria-labels met het echte woord plus het gevolg (\"opens Storage\"), aria-live op de kruimel, LAB.tip overal in plaats van title, Escape werkt ook midden in een drag, en de outline wordt nergens gesloopt. Aftrek: selectie-volgt-focus laat elke pijltjestoets de hele appstaat omschakelen (rumoerig voor schermlezers), en de grafiekregio verstopt een compleet eigen toetsmodel achter een lange aria-label op een generieke group-rol."
+      },
+      "risico": "Het mechanisme staat of valt met twee aannames die buiten het lab niet gelden. (1) De resolutie-as wordt stilzwijgend geamputeerd: 8 van de 12 periode-resolutiecombinaties zijn onbereikbaar (het why-blok zegt 3), inclusief de standaardstand Year+Hour, en de enige reparatie - een control terugzetten - is precies wat het mechanisme weigert, dus het is niet te patchen zonder het op te heffen. (2) De 6-tegels-naar-9-grafieken-truc leunt volledig op de 4/3/2-modeverdeling van het lab; in de echte app, waar alle negen grafieken onder elke mode staan, kunnen zes tegels geen negen grafieken adresseren en vervalt de kern van \"je klikt het resultaat zelf aan\".",
+      "verbetering": "Maak van RES_FOR een default in plaats van een dictaat: zoomen zet de resolutie alleen als de gebruiker die nooit zelf aanraakte, en voeg Shift+pijl-omhoog/omlaag (plus scrollwiel) op de grafiekregio toe om de resolutie quarter/hour/day te stappen, getoond als derde segment in de kruimel (\"Year - hourly\"). Dat herstelt alle twaalf combinaties zonder een zichtbare menuknop terug te brengen, corrigeer daarbij meteen de \"three of the twelve\"-claim in het why-blok naar het echte aantal.",
+      "gewogen": 4.6
+    }
+  ],
+  "rang": [
+    {
+      "label": "rang",
+      "volgorde": [
+        "J",
+        "E",
+        "C",
+        "0",
+        "G",
+        "B",
+        "D",
+        "F",
+        "I",
+        "A",
+        "H"
+      ],
+      "toelichting": "Rangorde op de gewogen criteria (rust/schoonheid > merk > leesbaarheid > dichtheid, met de harde randvoorwaarde dat informatie nooit wegvalt).\n\nKop: J wint omdat het als enige op alle vier de criteria tegelijk scoort: stil bijna-monochroom met de eigen teal als enige accent, huisfonten en 6-8px afgeronde hoeken (de teamkeuze) behouden, gerepareerde hairlines op 3.1:1, en de verticale rail maakt de randvoorwaarde structureel waar - knop zeven tot negen worden volwaardige rijen in plaats van een ingesprongen restregel. E en C zijn de twee andere werkelijk rustige looks; 0 staat als merkmaximum in de middenmoot maar is zelf het drukke ding waarover geklaagd wordt, met bovendien de enige gemeten vloerfout van het lab (het i-knopje: 22x22px en 1.86:1). Onderin staan de looks die op het zwaarste criterium omvallen: D koud, F het drukst, I schendt als enige de harde randvoorwaarde (twaalf maandletters teruggebracht tot vier), A is een krappe 10-12px monospaceplaat zonder enige merkverwantschap, en H schreeuwt - precies wat rust verbiedt - en geeft zelf toe woorden te kunnen afkappen.\n\nDe drie scherpste verschillen tussen buren:\n\n1. J tegen E (plaats 1-2): beide kalm en bijna leeg, maar E besteedt zijn ene accent aan Stripe-indigo waar J de eigen teal gebruikt - op het merkcriterium is dat het hele verschil - en E koopt zijn rust met ~1000px kolomhoogte terwijl J compact blijft. Daartegenover is J de enige structurele verbouwing (de rail), dus het enige ontwerp dat bestaande gebruikers iets nieuws moet uitleggen.\n\n2. G tegen B (plaats 5-6): twee tegengestelde filosofieen die allebei op merk zakken, elk in de andere richting. G bouwt alles uit lijnen en typografie - nul dozen, nul afronding, dus tegen de expliciete teamkeuze in - maar is compact en gedisciplineerd; B bouwt alles uit tonale vlakken met overal afronding en is de enige look die afkappen volledig uitbant (kampioen van de randvoorwaarde), maar het is met 1247px de langste kolom van de elf (vandaag 910) en het leest onmiskenbaar als een Google-product.\n\n3. F tegen I (plaats 8-9): het grootste visuele contrast in de hele reeks staat pal naast elkaar. F zet de meeste lijnen van alle elf op het scherm (vier omrande panelen, vier kopstrippen, tabellen) en verspilt ~30px aan koppen zonder nieuwe informatie; I is de stilste van de tien en zou op rust alleen top-vier staan, maar het is de enige look die daadwerkelijk informatie wist - acht maandletters weg - en dat is de harde randvoorwaarde, dus I kan niet boven een look staan die alles toont, hoe onrustig ook."
+    },
+    {
+      "label": "rang",
+      "volgorde": [
+        "Q",
+        "0",
+        "O",
+        "K",
+        "S",
+        "N",
+        "R",
+        "L",
+        "T",
+        "P",
+        "M"
+      ],
+      "toelichting": "Rangorde voor een team modelleurs dat alle negen grafieken en tien parameterwaarden bereikbaar en raadbaar wil houden. Bovenin staan de drie mechanismen waar niets achter een deur zit: Q (Scan) houdt alle 19 keuzes open in 103 px en maakt raden letterlijk gratis - aanwijzen toont de grafiek in 90 ms en weglopen zet alles terug, ook met pijltjestoetsen (preview zonder commit). 0 (Now) is de enige met woorden en dus maximaal raadbaar, maar betaalt daarvoor 21 open controls in 258 px en pijltjes die meteen committen. O (Matrix) toont alles inclusief structuur (sparklines, 4/3/2-banden) en is met 2 klikken de efficientste claim, maar is het hoogste blok (~270 px, 49 cellen) en een misklik zet stilzwijgend twee dingen tegelijk. De middenmoot is bereikbaar-maar-achter-een-deur, geordend op hoe goedkoop de deur opengaat: K (Palette) toont bij openen de volledige gegroepeerde inventaris en modelleurs kunnen spellen (\"st\", \"wi\", \"he\"); S (Facets) houdt de hele query als chips zichtbaar maar elke wijziging kost twee stappen en het sheet loopt ongevraagd door; N (Drill) toont in rust alleen de vijf antwoorden en dwingt een wandeling door vervolgvragen af. De staart verbergt of breekt: R (Keys) is menu-achtig ontdekbaar (klik op een leider opent de tray, badges leren de chords) maar per muis de traagste (6 klikken, eigen claim) en slikt letters in; L (Radial) geeft na een klik wel alles tegelijk, maar geeft zelf toe dat het niet raadbaar is (ingebouwde handleiding) en de ring bedekt het resultaatpaneel; T (Peek) laat een verkennende tik de staat muteren (parameterwaarde stapt door) en toont de negen grafieken nooit samen; P (Dial) laat vijf van de negen grafieken onzichtbaar tot je ontdekt dat het wiel draait. M (Direct) staat los onderaan: resolution heeft geen enkel control en drie van de twaalf period/resolution-combinaties zijn onuitspreekbaar - het enige mechanisme waar bereikbaarheid zelf kapot is, geen weging nodig. Kostenclaims heb ik als auteursclaims gelezen: Q en R tellen zichtbaar eerlijk (18 resp. 6), K geeft zelf toe het slechtste muispad te hebben; dat telde mee, de getallen zelf niet. De drie scherpste buurverschillen: (1) Q-0: hetzelfde alles-open-principe, maar Q kijkt voordat het kiest (90 ms preview, Escape herstelt) waar 0 op elke handeling en elke pijltjestoets meteen commit - en Q doet het in 40% van de hoogte, tegen de prijs van iconen in plaats van woorden en een preview die op touch niet bestaat. (2) O-K: de zichtbaarheidsklif van de hele rangorde - O houdt 36 combinaties plus twee strips permanent op het scherm en verlaagt als enige het aantal handelingen (een cel zet twee dingen), K klapt alles samen tot een veld waar in rust niets van het aanbod zichtbaar is en het muispad het slechtste van de elf is. (3) P-M: verborgen versus onbereikbaar - bij P is alles er nog, je moet alleen ontdekken dat het wiel draait; bij M is er niets meer te ontdekken, want een derde van de period/resolution-ruimte bestaat gewoon niet. Dat is het verschil tussen een leerprobleem en een functioneel gat, en precies de grens die dit team niet over wil."
+    }
+  ],
+  "gewichten": {
+    "look": {
+      "rust_en_schoonheid": 4,
+      "merkidentiteit": 3,
+      "leesbaarheid_toegankelijkheid": 2,
+      "informatiedichtheid": 1
+    },
+    "kies": {
+      "informatie_blijft_bereikbaar": 4,
+      "raadbaarheid": 3,
+      "rust": 3,
+      "efficientie": 2,
+      "toegankelijkheid": 2
+    }
+  }
+}
