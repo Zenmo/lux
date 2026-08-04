@@ -2,7 +2,7 @@
 
 *Read this folder first if you are new here — a person joining the project, or an AI session starting up. It is about how the project is run: the rules, the decisions, the lessons and the background research. **Nothing here is about the app's internals**; that is [[Index - the code notes]].*
 
-Two notes come before all of these and live in the vault root: [[Workflow]] — the working agreement, loaded into every AI session automatically — and [[Start here]], which says where the project stands today.
+Two notes come before all of these and live in the vault root: [[Workflow]] — the working agreement — and [[Start here]], which says where the project stands today. Since 4 August 2026 the rules an AI session must have in mind before it opens anything sit in `C:\dev\lux2\CLAUDE.md` in the repo root, which is short and names the handful of notes worth opening; this folder is what it points at.
 
 | Note | What it answers, and when to open it |
 |---|---|
@@ -13,7 +13,9 @@ Two notes come before all of these and live in the vault root: [[Workflow]] — 
 | [[What must never be claimed about this port]] | The six claims no note, message or PR body may make. Check a draft against it before it reaches the team. |
 | [[What the tooling taught us - lessons from the build]] | The measurement and git traps that already cost a session once, each with the commit that proved it. |
 | [[Decision archive]] | What has been decided and why, and which questions are still open. Read at the start of every session. |
-| [[How to Git]] | The shape of a commit message here. |
+| [[Project dossier - closed decisions]] | In `Dossiers\`: the answers that keep coming back — parity, what needs permission, why the project runs in English. Open it when a settled question resurfaces. |
+| [[Project dossier - the team]] | In `Dossiers\`: who Erik, Ate and the three readers are, how work reaches them, and why the checks exist. Open it before writing anything a teammate will read. |
+| [[How to Git]] | The shape of a commit message here, the route from a branch to `main`, and the local guard that refuses a push to `main`. |
 | [[Proposal — gate the commit, not the desk]] | Why we check the committed code and not the open files, and which check to run when. Implemented; this note is the reasoning. |
 | [[The rebase trap - how a pull request grew behind our back]] | How a pull request quietly picked up another lane's work, and the rule that prevents it. |
 | [[Watching the work — a director's guide]] | The six independent ways to see what is happening, what each one proves, and what it cannot tell you. |

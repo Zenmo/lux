@@ -20,7 +20,7 @@ That is precisely the thing being asked for: a word that makes a session read a 
 
 ## The four shapes
 
-**A — a table in [[Workflow]], the note itself in the vault.** One row per code word: the word, and the note to read. `Workflow.md` is already loaded into every session through the repo's `CLAUDE.md`, so the table arrives for free; the note behind a word is read only when the word is typed.
+**A — a table in `CLAUDE.md`, the note itself in the vault.** One row per code word: the word, and the note to read. `CLAUDE.md` in the repo root is the one file every session reads before anything else, so the table arrives for free; the note behind a word is read only when the word is typed. (Until 4 August 2026 this shape pointed at [[Workflow]], which was loaded whole into every session; it is now read on demand like any other note.)
 
 - Text lives: entirely in `lux2-vault\`. Obsidian sees all of it, links and all.
 - Reaches Erik and Ate: yes, it is committed with the repo.

@@ -10,7 +10,7 @@ This folder is an **Obsidian vault**: plain markdown files that link to each oth
 |---|---|---|
 | `About the code/` | How the app is built, what talks to what, what the API sends, what is still missing from it — the coder-facing half | [[Index - the code notes]] |
 | `Working now/` | The live boards, the open plans and the worksheets: what is being worked on this week | [[Index - working now]] |
-| `How we work/` | The working agreement, the decisions behind it, the lessons and the research | [[Index - how we work]] |
+| `How we work/` | The working agreement, the decisions behind it, the lessons and the research; its `Dossiers/` subfolder holds the two reference notes an AI session opens on demand | [[Index - how we work]] |
 | `Personal (Auke)/` | Auke's own planning space — see below | [[Auke's board]] |
 | `Archive/` | Finished plans, delivered reports, session records. Nobody has to read it | [[Index - the archive]] |
 
@@ -20,7 +20,7 @@ In the root: [[Start here]] (where the work stands right now), [[Workflow]] (the
 
 Auke uses Claude intensively on this project. Claude produces a lot of markdown — plans, analyses, status reports, logs. Without a fixed home those files end up scattered through the repo root and you can lose track of them. This vault is the fixed home: **everything Claude writes that is worth keeping lands here, connected and findable.** Naud uses a similar setup (but using .html files), so it's not a one-person habit.
 
-It is also how Auke steers Claude. Every session starts by reading three notes — [[Auke's board]], [[Task board]] and [[Decision archive]] — and [[Workflow]] is the working agreement that gets loaded automatically via `CLAUDE.md`.
+It is also how Auke steers Claude. Every session starts by reading three notes — [[Auke's board]], [[Task board]] and [[Decision archive]]. What an AI session is told before it opens anything is `CLAUDE.md` in the repo root: one page of rules that are specific to LUX2, which names [[Workflow]] and a few other notes as the places to look things up rather than loading them.
 
 [[Decision archive]] is the record of what was chosen and why; **nothing still open lives there.** Anything actually waiting on a person sits on [[Auke's board]].
 

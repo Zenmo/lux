@@ -2,6 +2,16 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-08-04 — The instructions a session starts with are now one page about LUX2, and nothing else
+
+**Asked**: as part of a clean-up across all of Auke's projects, keep in this repo only what is true of *this* repo. Everything about him personally and everything about how Zenmo works now lives in two instruction layers on his machine, outside any repo, and no longer has to be repeated per project.
+
+- **`CLAUDE.md` went from a four-line loading hook to the actual rules**: 259 characters that pulled in a 17.236-character note, against **6.060 characters that pull in nothing** — the text every session starts with drops **65 %**. It holds a data fence, one named file per kind of truth, the canonical names, the working language, the check to run before a pull request, the untouchable rules on `main`, three pitfalls that already cost us once, and a five-line index of notes to open on demand.
+- **[[Workflow]] was pruned to what is only true here**: **141 lines to 72**, 17.236 characters to 7.819. What went: tone rules, the shape of a decision question, "a proposal is not permission", pvn, time notation, the sign-off sentence and the whole git doctrine — 27 of its 41 rules were graded as belonging to the personal or the Zenmo layer. What stayed: the eight fixed note names, the five folders, the board, the card IDs, the session rhythm, the vault as the team's documentation home. A closing section says where each removed rule went, so nothing reads as dropped.
+- **[[How to Git]] lost the 27 July incident report and kept the rule it produced**: **155 lines to 73**, with Erik's own text at the top untouched. The four resets, the 503-commit gap, the branch survey and the seven read-only checks of that day were a snapshot of a finished week; they stay in this log and in the history. The rule, the routine, the etiquette, what the pre-push hook is and is not, and the open questions all remain.
+- **Two new reference notes** in `How we work\Dossiers\`: [[Project dossier - closed decisions]] (parity, what needs permission, why the project is English) and [[Project dossier - the team]] (who reads what, and why the checks exist). They exist because the 20 session-memory files that used to sit outside this repo, invisible to everyone, were emptied into the vault: 11 of them turned out to be already covered by the two machine layers, 3 became proposals for those layers, and the rest became these notes and five rules in `CLAUDE.md`. The originals are kept in `C:\quarantaine\claude-reset-2026-08-04\`.
+- **Nothing about the code changed.** Documentation and instructions only, on branch `schone-lei-context`, opened as a draft pull request rather than merged — the change is for Erik to read as much as for us.
+
 ## 2026-07-29 — The vault folder is now `lux2-vault`, because a different repo took the old name
 
 **Asked**: rename the vault folder so it stops being confusable with the separate `lux-vault` repository someone else started, and put it in a pull request of its own, apart from the interface work.
