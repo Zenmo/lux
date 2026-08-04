@@ -2,6 +2,15 @@
 
 *What happened when, and how it was checked. Newest on top.*
 
+## 2026-08-04 — The two machines are one branch again
+
+**Asked**: a git pull of `ui-remake-part2` — this machine was behind the laptop.
+
+- **Merged, commit `12704d5`**: 7 local commits and 20 laptop commits had diverged; 7 files conflicted. Both machines had built card A-47 independently. The laptop's build (`2dda8bf` + `b3db43a`, nineteen defects repaired, the one written into [[Delivered]]) is the one kept; the local build (`868007d`) is superseded. Kept from this machine: the A-48 worksheet generator with the Screen column, and the six-entry Energy chart list of A-41 option B.
+- **Reconciled by hand, not by picking sides blindly**: `tools/i18n/screens.json` lost 13 stale entries and gained 17 for the laptop's new label keys, so 1.113 screen entries again cover all 1.113 label rows; both generated mirrors regenerated; the worksheet prose count 1094 → 1113; the two row counts in [[Start here]] likewise.
+- **Checked, all against `12704d5`**: `generate-i18n-docs --check` ok on both mirrors, `freeze-nl --check` ok on 1.113 Dutch rows, key parity ok with 88 known orphans unchanged, `import-worksheet` 0 edits, and `gate-commit` GREEN in 16 s on the committed tree.
+- **What the merge surfaced, now on the central board `C:\spock\dashboard.md`**: Auke answered A-47 on both machines and the answers differ on one point — whether scenario buttons compute immediately (here, 3 Aug) or queue like everything else (laptop, 2 Aug, the version that ships) — that is card **A-61**. The laptop's open questions **A-60** (choose the chart-choosing mechanism) and **A-47-B** (refused values are named only after the run) had no card on any board and have one now. **A-56** and **A-49**, both closed by Auke on the laptop on 2 Aug, moved to *Klaar* there.
+
 ## 2026-08-02 — The year only recomputes when you ask, and stale results say so
 
 **Asked**: card A-47, answered on the board — *"recalculation is ALWAYS achieved by clicking explicitly and NEVER started without asking. What happens however is that the output of the yearly calculations is greyed out because that is now invalid."*
