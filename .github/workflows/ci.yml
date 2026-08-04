@@ -64,15 +64,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Compile (:merged, main + test)
+      - name: Compile (all modules, main + test)
         working-directory: backend
         run: ./gradlew compileJava compileTestJava --no-daemon
       - name: Fast tests (no dataset load)
         working-directory: backend
         run: >
-          ./gradlew test --no-daemon
-          --tests 'energy.lux.spike.*'
-          --tests 'energy.lux.catalog.*'
+          ./gradlew :Engine:test :UIService:test --no-daemon
+          --tests 'energy.lux.engine.*'
+          --tests 'energy.lux.uiservices.catalog.*'
 
   anchors:
     name: anchors (BUSINESSPARK + WOONWIJK, bit-exact + balance)
@@ -96,10 +96,10 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: merged-test-report
+          name: backend-test-report
           path: |
-            backend/merged/build/reports/tests/test
-            backend/merged/build/test-results/test
+            backend/*/build/reports/tests/test
+            backend/*/build/test-results/test
           retention-days: 7
 
   svelte-check:
