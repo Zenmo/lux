@@ -1,0 +1,268 @@
+/* ============================================================================
+   VARIANT 3 — "Bookmarks"
+
+   The year strip at the top IS the period picker; the old presets are flags
+   pinned on it. One pointed corner (a 10 px cut, top right) on exactly two
+   kinds of element — the column itself and the flag buttons — everything else
+   square. Colours are tokens only; both themes come for free.
+
+   Every selector is scoped to [data-var="v3"]. The shared result surface
+   (.res__*) is restyled ONLY under that prefix, as round 3 allows.
+   ============================================================================ */
+
+[data-var="v3"] {
+  --v3-cut: 10px;
+  position: relative;
+  display: block;
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border);
+  color: var(--lux-text);
+  font-family: var(--lux-font-body);
+  /* THE signature: one pointed corner, cut, top right. The clip also eats any
+     outside focus ring near the edges, so edge-hugging controls below draw
+     their ring inside themselves. */
+  clip-path: polygon(0 0, calc(100% - var(--v3-cut)) 0, 100% var(--v3-cut), 100% 100%, 0 100%);
+}
+[data-var="v3"] button { font: inherit; cursor: pointer; }
+
+/* ------------------------------------------------------------- (1) header */
+
+[data-var="v3"] .v3-top {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 32px;
+  padding: 3px 10px;
+  border-bottom: 1px solid var(--lux-border);
+}
+/* The mark is teal and must read in both themes: a quiet paper chip behind it.
+   In light the chip is white on white — invisible, exactly right. */
+[data-var="v3"] .v3-logo {
+  display: inline-flex; align-items: center;
+  padding: 2px 5px;
+  background: var(--lux-tabbar-active-bg);
+}
+[data-var="v3"] .v3-logo img { display: block; height: 16px; width: auto; }
+[data-var="v3"] .v3-tabs { margin-left: auto; display: flex; gap: 2px; }
+[data-var="v3"] .v3-tab {
+  min-height: 26px; padding: 3px 8px;
+  border: 0; border-bottom: 2px solid transparent;
+  background: transparent; color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+}
+[data-var="v3"] .v3-tab:hover:not(.is-on) { color: var(--lux-text); background: var(--lux-surface-2); }
+/* Selected: fill + weight 800 + the teal underline — three cues, never hue alone. */
+[data-var="v3"] .v3-tab.is-on {
+  color: var(--lux-text); font-weight: 800;
+  background: var(--lux-accent-subtle);
+  border-bottom-color: var(--lux-accent);
+}
+
+/* -------------------------------------------------------- (2) year ribbon */
+
+[data-var="v3"] .v3-ribbon {
+  display: flex; gap: 6px; align-items: flex-start;
+  padding: 4px 10px 0;
+}
+[data-var="v3"] .v3-year {
+  flex: none; width: 46px; height: 24px;
+  border: 1px solid var(--lux-border-strong);
+  background: var(--lux-surface-2); color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+}
+[data-var="v3"] .v3-year.is-on,
+[data-var="v3"] .v3-flag.is-on {
+  background: var(--lux-accent-fill); color: var(--lux-on-accent);
+  border-color: var(--lux-accent-fill); font-weight: 800;
+}
+[data-var="v3"] .v3-year:hover:not(.is-on),
+[data-var="v3"] .v3-flag:hover:not(.is-on) { color: var(--lux-text); border-color: var(--lux-accent-border); }
+
+[data-var="v3"] .v3-lintwrap { position: relative; flex: 1 1 auto; min-width: 0; height: 52px; }
+[data-var="v3"] .v3-lint { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; }
+[data-var="v3"] .v3-lint .nav__svg { display: block; width: 100%; height: 44px; }
+/* The interaction layer over the strip: drag = free window, keys = slide it. */
+[data-var="v3"] .v3-slide {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 44px; z-index: 1;
+  cursor: crosshair; touch-action: none;
+  background: transparent; border: 0;
+}
+[data-var="v3"] .v3-slide:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: -2px; }
+/* The flags: 24x24 bookmarks pinned at the preset days, hanging into the strip.
+   Same cut corner as the column — that clipped corner is what makes them read
+   as bookmarks. The letter sits bottom-left, clear of the cut. */
+[data-var="v3"] .v3-flag {
+  position: absolute; top: 0; z-index: 2;
+  width: 24px; height: 24px; margin-left: -12px;
+  display: flex; align-items: flex-end; justify-content: flex-start;
+  padding: 0 0 3px 5px;
+  border: 1px solid var(--lux-border-strong);
+  background: var(--lux-surface-2); color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+  clip-path: polygon(0 0, calc(100% - var(--v3-cut)) 0, 100% var(--v3-cut), 100% 100%, 0 100%);
+}
+/* The clip would eat an outside ring entirely: draw the flag's ring inside. */
+[data-var="v3"] .v3-flag:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: -3px; }
+
+/* ------------------------------------------- the window, spelled out in words */
+
+[data-var="v3"] .v3-showing {
+  margin: 0; padding: 2px 10px 0; min-height: 20px;
+  font-size: var(--lux-text-xs); color: var(--lux-text-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------- (3) chart head */
+
+[data-var="v3"] .v3-charthead {
+  display: flex; align-items: center; gap: 6px;
+  min-height: 28px; padding: 2px 10px;
+}
+[data-var="v3"] .v3-title {
+  margin: 0; min-width: 0;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font: 400 var(--lux-text-base)/1.1 var(--lux-font-heading);
+  text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--lux-accent);
+}
+[data-var="v3"] .v3-info {
+  flex: none; width: 24px; height: 24px;
+  display: inline-grid; place-items: center;
+  border: 1px solid var(--lux-border); background: transparent;
+  color: var(--lux-text-muted);
+}
+[data-var="v3"] .v3-info:hover,
+[data-var="v3"] .v3-info[aria-expanded="true"] { color: var(--lux-accent); border-color: var(--lux-accent-border); }
+[data-var="v3"] .v3-gap { flex: 1 1 auto; }
+[data-var="v3"] .v3-mbtn {
+  flex: none; display: inline-flex; align-items: center; gap: 4px;
+  min-height: 26px; padding: 3px 8px;
+  border: 1px solid var(--lux-border-strong);
+  background: var(--lux-surface); color: var(--lux-text);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+}
+[data-var="v3"] .v3-mbtn:hover,
+[data-var="v3"] .v3-mbtn[aria-expanded="true"] { color: var(--lux-accent-strong); border-color: var(--lux-accent-border); }
+/* screen-reader-only prefix inside the step button ("Step: ") */
+[data-var="v3"] .v3-vh {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+/* -------------------------------------------------------------- popovers */
+
+[data-var="v3"] .v3-pop {
+  position: absolute; z-index: var(--lux-z-popover, 40);
+  min-width: 180px; max-width: calc(100% - 20px);
+  padding: 4px;
+  background: var(--lux-overlay); color: var(--lux-text);
+  border: 1px solid var(--lux-border-strong);
+  box-shadow: var(--lux-shadow-2);
+}
+[data-var="v3"] .v3-pop__group {
+  padding: 6px 10px 2px;
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+[data-var="v3"] .v3-pop button {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  min-height: 28px; padding: 4px 10px;
+  border: 0; background: transparent; color: var(--lux-text);
+  font: 600 var(--lux-text-xs)/1.2 var(--lux-font-body); text-align: left;
+}
+[data-var="v3"] .v3-pop button:hover { background: var(--lux-surface-2); }
+[data-var="v3"] .v3-pop__ic { display: inline-flex; color: var(--lux-text-muted); }
+[data-var="v3"] .v3-pop__word { flex: 1 1 auto; min-width: 0; }
+/* Checked: weight + left bar + fill + a check mark — the check is the cue that
+   survives total colour loss. */
+[data-var="v3"] .v3-pop__check { display: none; color: var(--lux-accent); }
+[data-var="v3"] .v3-pop button[aria-checked="true"] {
+  font-weight: 800;
+  background: var(--lux-accent-subtle);
+  box-shadow: inset 3px 0 0 0 var(--lux-accent);
+}
+[data-var="v3"] .v3-pop button[aria-checked="true"] .v3-pop__check { display: inline-flex; }
+[data-var="v3"] .v3-pop button[aria-checked="true"] .v3-pop__ic { color: var(--lux-accent); }
+[data-var="v3"] .v3-pop--info { max-width: min(340px, calc(100% - 20px)); padding: 10px 12px; }
+[data-var="v3"] .v3-pop__note { margin: 0 0 6px; font-size: var(--lux-text-xs); color: var(--lux-text); }
+[data-var="v3"] .v3-pop__note--faint { margin-bottom: 0; color: var(--lux-text-muted); }
+
+/* ------------------------------------------------ (4) the chart + legend */
+
+[data-var="v3"] .v3-chart { padding: 0 10px; }
+/* The shared surface, flattened: the column is the frame now. */
+[data-var="v3"] .res__panel {
+  padding: 0; border: 0; border-radius: 0;
+  box-shadow: none; background: transparent; gap: 6px;
+}
+[data-var="v3"] .res__head,
+[data-var="v3"] .res__kpis { display: none; }
+/* chartH 260 is set on the state at mount; the box must agree with it. */
+[data-var="v3"] .res__svg { aspect-ratio: 400 / 260; }
+[data-var="v3"] .res__legend-row { line-height: 1.25; }
+
+/* ------------------------------------------------- (5) carrier word chips */
+
+[data-var="v3"] .v3-carriers { display: flex; gap: 6px; padding: 6px 10px 0; }
+[data-var="v3"] .v3-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 24px; padding: 3px 10px;
+  border: 1px solid var(--lux-border-strong);
+  background: var(--lux-surface-2); color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+}
+[data-var="v3"] .v3-chip:hover:not(.is-on) { color: var(--lux-text); border-color: var(--lux-accent-border); }
+[data-var="v3"] .v3-chip__check { display: none; }
+/* Active: fill + weight + a check mark, never hue alone. */
+[data-var="v3"] .v3-chip.is-on {
+  background: var(--lux-accent-fill); color: var(--lux-on-accent);
+  border-color: var(--lux-accent-fill); font-weight: 800;
+}
+[data-var="v3"] .v3-chip.is-on .v3-chip__check { display: inline-flex; }
+
+/* ------------------------------------------------------- (6) key figures */
+
+[data-var="v3"] .v3-kpis {
+  display: flex; flex-direction: column;
+  margin-top: 6px; padding: 3px 10px 5px;
+  border-top: 1px solid var(--lux-border);
+}
+[data-var="v3"] .v3-kpi {
+  display: grid; grid-template-columns: 1fr auto auto;
+  align-items: baseline; gap: 10px;
+  min-height: 21px; font-size: var(--lux-text-xs);
+}
+[data-var="v3"] .v3-kpi__label {
+  color: var(--lux-text-muted); font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+[data-var="v3"] .v3-kpi__val {
+  color: var(--lux-text); font-weight: 700; font-size: var(--lux-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+[data-var="v3"] .v3-kpi__unit {
+  margin-left: 3px; font-weight: 400; font-size: var(--lux-text-xs);
+  color: var(--lux-text-muted);
+}
+[data-var="v3"] .v3-kpi__delta {
+  min-width: 70px; text-align: right;
+  color: var(--lux-text-faint); font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------- (7) the compute band */
+/* The grey banner of today, as a full-width button, with the teal bar and the
+   teal play mark as its accent. Nothing computes by itself. */
+
+[data-var="v3"] .v3-calc {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  min-height: 36px; margin-top: 6px; padding: 6px 12px;
+  border: 0; border-top: 1px solid var(--lux-border);
+  box-shadow: inset 4px 0 0 0 var(--lux-accent-fill);
+  background: var(--lux-cta-bg); color: var(--lux-brand-black);
+  font: 700 var(--lux-text-sm)/1.2 var(--lux-font-body); text-align: left;
+}
+[data-var="v3"] .v3-calc:hover .v3-calc__word { text-decoration: underline; }
+/* --lux-cta-bg stays a light paper in BOTH themes, so the accent-fill teal is
+   the one ring token that keeps >= 3:1 on it in dark too (the theme's own
+   focus token measures under 2:1 there). Inside, because of the column clip. */
+[data-var="v3"] .v3-calc:focus-visible { outline: 2px solid var(--lux-accent-fill); outline-offset: -3px; }
+[data-var="v3"] .v3-calc__ic { display: inline-flex; flex: none; color: var(--lux-accent-fill); }
