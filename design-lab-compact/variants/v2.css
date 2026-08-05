@@ -1,0 +1,293 @@
+/* ============================================================================
+   VARIANT 2 — "Navigator". Chart first; the period is a window on the year.
+
+   Every selector is scoped to [data-var="v2"]. Colours only through the
+   lux tokens; the one yellow surface in the column is the Calculate button.
+   Corner language: uniform var(--lux-radius-md) on every rounded box.
+   ============================================================================ */
+
+[data-var="v2"] {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+[data-var="v2"] button { font: inherit; cursor: pointer; }
+/* .v2-menu etc. set display:flex, which would beat the hidden attribute. */
+[data-var="v2"] [hidden] { display: none !important; }
+[data-var="v2"] :focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
+
+/* ---- row 1 (±34 px): three mode word-tabs + the logo ---------------------- */
+
+[data-var="v2"] .v2-modes {
+  display: flex; align-items: stretch;
+  min-height: 34px;
+  border-bottom: 1px solid var(--lux-border);
+}
+[data-var="v2"] .v2-modes__tabs { display: flex; gap: 2px; align-items: stretch; }
+[data-var="v2"] .v2-mode {
+  border: 0; border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 6px 12px 4px;
+  font: 600 14px/1.2 var(--lux-font-heading);
+  color: var(--lux-text-muted);
+}
+[data-var="v2"] .v2-mode:hover:not(.is-on) { color: var(--lux-text); }
+/* Active: 2 px teal indicator PLUS weight 800 PLUS darker ink — never hue alone. */
+[data-var="v2"] .v2-mode.is-on {
+  color: var(--lux-text);
+  font-weight: 800;
+  border-bottom-color: var(--lux-accent);
+}
+/* The mark is teal, so it sits on a quiet chip that works in both themes. */
+[data-var="v2"] .v2-logo {
+  margin-left: auto; align-self: center;
+  display: inline-flex;
+  padding: 3px 8px;
+  background: var(--lux-surface-2);
+  border-radius: var(--lux-radius-md);
+}
+[data-var="v2"] .v2-logo img { display: block; height: 18px; width: auto; }
+
+/* ---- row 2 (±30 px): chart head — icon + title + i, step word, Chart menu -- */
+
+[data-var="v2"] .v2-head { display: flex; align-items: center; gap: 6px; min-height: 30px; }
+[data-var="v2"] .v2-head__ic { display: inline-flex; flex: none; color: var(--lux-accent); }
+[data-var="v2"] .v2-head__title {
+  margin: 0; min-width: 0;
+  font: 400 16px/1.1 var(--lux-font-display);
+  text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--lux-accent);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+[data-var="v2"] .v2-info {
+  display: inline-grid; place-items: center; flex: none;
+  width: 24px; height: 24px;
+  border: 0; border-radius: var(--lux-radius-md);
+  background: transparent; color: var(--lux-text-muted);
+}
+[data-var="v2"] .v2-info:hover,
+[data-var="v2"] .v2-info[aria-expanded="true"] {
+  color: var(--lux-accent-strong);
+  background: var(--lux-accent-subtle);
+}
+[data-var="v2"] .v2-step { margin-left: auto; font-size: 12px; color: var(--lux-text-muted); white-space: nowrap; }
+[data-var="v2"] .v2-chartbtn {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  min-height: 28px; padding: 4px 10px;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-md);
+  background: var(--lux-surface); color: var(--lux-text);
+  font-size: 13px; font-weight: 600;
+}
+[data-var="v2"] .v2-chartbtn:hover,
+[data-var="v2"] .v2-chartbtn[aria-expanded="true"] {
+  border-color: var(--lux-accent-border);
+  color: var(--lux-accent-strong);
+}
+
+/* ---- the popovers (chart grid, info stub, resolution override) ------------ */
+
+[data-var="v2"] .v2-popwrap,
+[data-var="v2"] .v2-reswrap { position: relative; height: 0; }
+[data-var="v2"] .v2-menu,
+[data-var="v2"] .v2-infopop,
+[data-var="v2"] .v2-resmenu {
+  position: absolute; top: 2px;
+  z-index: var(--lux-z-popover);
+  background: var(--lux-overlay);
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-md);
+  box-shadow: var(--lux-shadow-2);
+}
+[data-var="v2"] .v2-menu { left: 0; right: 0; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+[data-var="v2"] .v2-infopop { left: 0; right: 0; padding: 10px 12px; font-size: 13px; color: var(--lux-text); }
+[data-var="v2"] .v2-infopop__sub { display: block; margin-top: 4px; font-size: 12px; color: var(--lux-text-muted); }
+[data-var="v2"] .v2-resmenu { right: 0; width: 236px; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+
+[data-var="v2"] .v2-menu__h {
+  font-size: 12px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+[data-var="v2"] .v2-menu__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 2px; }
+[data-var="v2"] .v2-menu__item,
+[data-var="v2"] .v2-resmenu__item {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 30px; padding: 4px 8px;
+  border: 0; border-radius: var(--lux-radius-md);
+  background: transparent; color: var(--lux-text);
+  font-size: 13px; font-weight: 600; text-align: left;
+}
+[data-var="v2"] .v2-menu__item:hover,
+[data-var="v2"] .v2-resmenu__item:hover { background: var(--lux-surface-2); }
+[data-var="v2"] .v2-menu__ic { display: inline-flex; flex: none; color: var(--lux-accent); }
+[data-var="v2"] .v2-menu__word { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Selected: subtle fill + weight 800 + a check mark — three cues, none hue alone. */
+[data-var="v2"] .v2-menu__check { visibility: hidden; display: inline-flex; flex: none; color: var(--lux-accent); }
+[data-var="v2"] .v2-menu__item[aria-checked="true"],
+[data-var="v2"] .v2-resmenu__item[aria-checked="true"] { background: var(--lux-accent-subtle); font-weight: 800; }
+[data-var="v2"] .v2-menu__item[aria-checked="true"] .v2-menu__check,
+[data-var="v2"] .v2-resmenu__item[aria-checked="true"] .v2-menu__check { visibility: visible; }
+
+/* ---- the chart (top ±70 px): tall, flush, head and KPI tiles gone --------- */
+
+[data-var="v2"] .res__panel {
+  padding: 0; border: 0; border-radius: 0;
+  box-shadow: none; background: transparent;
+  gap: 4px;
+}
+/* Belt to the JS's braces: the head and KPI nodes are also removed in paint(). */
+[data-var="v2"] .res__head,
+[data-var="v2"] .res__kpis { display: none; }
+[data-var="v2"] .res__svg { aspect-ratio: 400 / 280; }
+[data-var="v2"] .res__legend { gap: 2px; }
+
+/* ---- the navigator strip (±38 px): the year, the window, the brush -------- */
+
+[data-var="v2"] .v2-nav {
+  position: relative;
+  height: 38px;
+  touch-action: none;
+  cursor: ew-resize;
+}
+[data-var="v2"] .v2-nav__svg {
+  height: 100%;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+  overflow: hidden;
+  background: var(--lux-surface);
+}
+[data-var="v2"] .v2-nav__svg svg { display: block; width: 100%; height: 100%; }
+/* The keyboard handles: 24 px of hit/focus area, a slim visible grip. Pointer
+   events stay on the container so the brush logic owns every drag. */
+[data-var="v2"] .v2-handle {
+  position: absolute; top: 0;
+  width: 24px; height: 100%;
+  transform: translateX(-50%);
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+[data-var="v2"] .v2-handle__bar {
+  width: 5px; height: 22px;
+  border-radius: var(--lux-radius-full);
+  background: var(--lux-accent);
+  box-shadow: 0 0 0 1px var(--lux-surface);
+}
+[data-var="v2"] .v2-handle:focus-visible {
+  outline: 2px solid var(--lux-focus);
+  outline-offset: -2px;
+  border-radius: var(--lux-radius-md);
+}
+
+/* ---- preset chips (±28 px): bookmarks into the same year ------------------ */
+
+[data-var="v2"] .v2-presets { display: flex; align-items: center; gap: 4px; min-height: 28px; }
+[data-var="v2"] .v2-chip {
+  min-height: 24px; padding: 3px 10px;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-md);
+  background: var(--lux-surface); color: var(--lux-text-muted);
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+[data-var="v2"] .v2-chip:hover:not(.is-on) { color: var(--lux-text); border-color: var(--lux-accent-border); }
+/* Active: teal fill + white ink + weight 800 — fill PLUS weight, never hue alone. */
+[data-var="v2"] .v2-chip.is-on {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+}
+/* A free window: every chip dims and the window says itself in words. */
+[data-var="v2"] .v2-presets.is-free .v2-chip { color: var(--lux-text-faint); }
+[data-var="v2"] .v2-free {
+  flex: 1 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-align: right;
+  font-size: 12px; font-weight: 800;
+  color: var(--lux-accent);
+}
+
+/* ---- the sentence (±18 px) ------------------------------------------------ */
+
+[data-var="v2"] .v2-status { margin: 0; font-size: 12px; line-height: 1.35; color: var(--lux-text-muted); }
+[data-var="v2"] .v2-status b { color: var(--lux-text); font-weight: 700; }
+
+/* ---- carrier words + automatic resolution (±30 px) ------------------------ */
+
+[data-var="v2"] .v2-carrier { display: flex; align-items: center; gap: 6px; min-height: 30px; }
+[data-var="v2"] .v2-seg {
+  display: inline-flex; gap: 2px; padding: 2px;
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+}
+[data-var="v2"] .v2-seg__btn {
+  min-height: 24px; padding: 3px 10px;
+  border: 0; border-radius: var(--lux-radius-md);
+  background: transparent; color: var(--lux-text-muted);
+  font-size: 12px; font-weight: 600;
+}
+[data-var="v2"] .v2-seg__btn:hover:not(.is-on) { color: var(--lux-text); }
+[data-var="v2"] .v2-seg__btn.is-on {
+  background: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+  box-shadow: var(--lux-shadow-1);
+}
+[data-var="v2"] .v2-resbtn {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 24px; padding: 3px 8px;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-md);
+  background: var(--lux-surface); color: var(--lux-text-muted);
+  font-size: 12px; font-weight: 600;
+}
+[data-var="v2"] .v2-resbtn:hover,
+[data-var="v2"] .v2-resbtn[aria-expanded="true"] {
+  color: var(--lux-accent-strong);
+  border-color: var(--lux-accent-border);
+}
+
+/* ---- six stat rows (±120 px): the key figures, one line each -------------- */
+
+[data-var="v2"] .v2-kpis { display: flex; flex-direction: column; }
+[data-var="v2"] .v2-kpi {
+  display: grid;
+  grid-template-columns: 1fr auto minmax(52px, auto);
+  gap: 8px; align-items: baseline;
+  min-height: 19px; padding: 1px 2px;
+  border-bottom: 1px dashed var(--lux-border);
+  font-size: 13px;
+}
+[data-var="v2"] .v2-kpi:last-child { border-bottom: 0; }
+[data-var="v2"] .v2-kpi__l {
+  color: var(--lux-text-muted);
+  font-size: 12px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+[data-var="v2"] .v2-kpi__v { font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; }
+[data-var="v2"] .v2-kpi__u { margin-left: 3px; font-size: 12px; font-weight: 400; color: var(--lux-text-muted); }
+[data-var="v2"] .v2-kpi__d { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--lux-text-faint); text-align: right; }
+
+/* ---- the one yellow surface (±38 px): the key that computes --------------- */
+/* Braun ET66: on the whole machine, exactly one key is yellow — the one that
+   produces the result. Brand black on brand yellow measures 10.3:1, and both
+   are theme-independent brand constants, so this works identically in dark. */
+
+[data-var="v2"] .v2-calc {
+  margin-top: 2px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 38px; padding: 6px 12px;
+  border: 0; border-radius: var(--lux-radius-md);
+  background: var(--lux-brand-yellow);
+  color: var(--lux-brand-black);
+}
+[data-var="v2"] .v2-calc:hover { box-shadow: var(--lux-shadow-1); }
+[data-var="v2"] .v2-calc__word {
+  font: 800 14px/1 var(--lux-font-heading);
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+[data-var="v2"] .v2-calc__status { font-size: 12px; font-weight: 600; text-align: right; }
