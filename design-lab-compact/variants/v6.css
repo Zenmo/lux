@@ -1,0 +1,298 @@
+/* ============================================================================
+   VARIANT 6 — "Bubble".  Every selector is scoped to [data-var="v6"].
+
+   Form language: the column, the popovers and the key-figure block carry
+   border-radius 0 12px 12px 12px — square only at the top-left, the side the
+   map card sits on, so the column reads as a speech bubble answering it.
+   Soft teal tints come from --lux-accent-subtle; everything else radius-md.
+   Colour never carries a state alone: active = fill PLUS weight (600→800),
+   plus a border step on the minis and a check mark on the resolution chips.
+   ============================================================================ */
+
+[data-var="v6"] {
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+[data-var="v6"] button { font: inherit; cursor: pointer; color: inherit; }
+
+[data-var="v6"] .v6-col {
+  position: relative;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 12px 14px;
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-accent-border);
+  border-radius: 0 12px 12px 12px;
+  box-shadow: var(--lux-shadow-1);
+}
+
+/* ------------------------------------------------------------------- head */
+[data-var="v6"] .v6-head { display: flex; align-items: center; gap: 10px; min-height: 26px; }
+/* The mark is teal; in dark it gets a quiet paper chip — with the bubble corner. */
+[data-var="v6"] .v6-logo {
+  flex: none; display: inline-flex; align-items: center;
+  padding: 4px 7px;
+  background: var(--lux-tabbar-active-bg);
+  border: 1px solid var(--lux-border);
+  border-radius: 0 8px 8px 8px;
+}
+[data-var="v6"] .v6-logo img { display: block; height: 16px; width: auto; }
+[data-var="v6"] .v6-modes { margin-left: auto; display: flex; gap: 4px; }
+[data-var="v6"] .v6-mode {
+  min-height: 26px; padding: 5px 10px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-full);
+  background: transparent;
+  color: var(--lux-text-muted);
+  font-size: var(--lux-text-xs); font-weight: 600; line-height: 1;
+}
+[data-var="v6"] .v6-mode:hover:not(.is-on) { color: var(--lux-text); border-color: var(--lux-accent-border); }
+[data-var="v6"] .v6-mode.is-on {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+}
+
+/* -------------------------------------- the four small multiples + the … */
+[data-var="v6"] .v6-periods { display: flex; gap: 4px; align-items: stretch; }
+[data-var="v6"] .v6-mini {
+  flex: 1 1 0; min-width: 0; min-height: 44px;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 3px 4px 4px;
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+  text-align: center;
+}
+[data-var="v6"] .v6-mini:hover:not(.is-on) { border-color: var(--lux-accent-border); }
+[data-var="v6"] .v6-mini-svg { display: block; height: 22px; overflow: hidden; border-radius: 4px; }
+[data-var="v6"] .v6-mini-svg .nav__svg { display: block; width: 100%; height: 100%; }
+/* The window band is the message of each miniature — make it unmissable. */
+[data-var="v6"] .v6-mini-svg .nav__band { fill-opacity: 0.30; }
+[data-var="v6"] .v6-mini-svg .nav__edge { stroke-width: 2.4; }
+[data-var="v6"] .v6-mini-word {
+  font-size: var(--lux-text-xs); font-weight: 600; line-height: 1.1;
+  color: var(--lux-text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Active: teal fill + 2px teal border + weight 800 — three cues, none hue alone. */
+[data-var="v6"] .v6-mini.is-on {
+  background: var(--lux-accent-subtle);
+  border: 2px solid var(--lux-accent-fill);
+  padding: 2px 3px 3px;
+}
+[data-var="v6"] .v6-mini.is-on .v6-mini-word { font-weight: 800; color: var(--lux-text); }
+[data-var="v6"] .v6-dots {
+  flex: none; width: 32px; min-height: 44px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+  background: var(--lux-surface-2);
+  color: var(--lux-text-muted);
+  font-size: 15px; font-weight: 800; line-height: 1;
+}
+[data-var="v6"] .v6-dots:hover:not(.is-on) { border-color: var(--lux-accent-border); color: var(--lux-text); }
+[data-var="v6"] .v6-dots.is-on {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+}
+
+/* -------------------------------------------------------- chart head row */
+[data-var="v6"] .v6-charthead { display: flex; align-items: center; gap: 7px; min-height: 24px; margin-top: 2px; }
+[data-var="v6"] .v6-title-ic { flex: none; display: inline-flex; color: var(--lux-accent); }
+[data-var="v6"] .v6-title {
+  margin: 0; min-width: 0;
+  font: 600 var(--lux-text-base)/1.15 var(--lux-font-heading);
+  letter-spacing: 0.02em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+[data-var="v6"] .v6-info {
+  flex: none; margin-left: auto;
+  width: 24px; height: 24px;
+  display: inline-grid; place-items: center;
+  border: 1px solid var(--lux-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--lux-text-muted);
+}
+[data-var="v6"] .v6-info:hover, [data-var="v6"] .v6-info[aria-expanded="true"] {
+  color: var(--lux-accent-strong); border-color: var(--lux-accent-border);
+}
+
+/* --------------------------------------------------- chart chips + More */
+[data-var="v6"] .v6-chips { display: flex; gap: 4px; min-width: 0; align-items: center; }
+[data-var="v6"] .v6-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 28px; min-width: 0; padding: 4px 7px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-full);
+  background: var(--lux-surface-2);
+  color: var(--lux-text-muted);
+  font-size: var(--lux-text-xs); font-weight: 600; line-height: 1;
+}
+[data-var="v6"] .v6-chip-ic { flex: none; display: inline-flex; }
+[data-var="v6"] .v6-chip-word { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-var="v6"] .v6-chip:hover:not(.is-on) { color: var(--lux-text); border-color: var(--lux-accent-border); }
+[data-var="v6"] .v6-chip.is-on {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+}
+[data-var="v6"] .v6-morebtn {
+  flex: none; margin-left: auto;
+  display: inline-flex; align-items: center; gap: 2px;
+  min-height: 28px; padding: 4px 7px;
+  border: 1px dashed var(--lux-border-strong);
+  border-radius: var(--lux-radius-full);
+  background: transparent;
+  color: var(--lux-text-muted);
+  font-size: var(--lux-text-xs); font-weight: 600; line-height: 1;
+}
+[data-var="v6"] .v6-morebtn:hover, [data-var="v6"] .v6-morebtn[aria-expanded="true"] {
+  color: var(--lux-accent-strong); border-color: var(--lux-accent-border);
+}
+
+/* ------------------------------------- meta row: resolution words + carrier */
+[data-var="v6"] .v6-meta { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+[data-var="v6"] .v6-resword {
+  font-size: var(--lux-text-xs); color: var(--lux-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+[data-var="v6"] .v6-carrierwrap { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+[data-var="v6"] .v6-metalabel { font-size: var(--lux-text-xs); font-weight: 700; color: var(--lux-text-faint); }
+[data-var="v6"] .v6-select {
+  min-height: 24px; padding: 2px 6px;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface);
+  color: var(--lux-text);
+  font: 600 var(--lux-text-xs)/1.2 var(--lux-font-body);
+}
+
+/* -------------------------------------------- the shared result, re-dressed */
+/* Head and KPI tiles are hidden, not deleted: the title row above re-speaks
+   the head, and the six bubble rows below re-speak the KPIs from LAB.KPIS. */
+[data-var="v6"] .res__panel { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; gap: 6px; }
+[data-var="v6"] .res__head, [data-var="v6"] .res__kpis { display: none; }
+[data-var="v6"] .res__svg { aspect-ratio: 400 / 250; }
+[data-var="v6"] .res__legend { gap: 2px; }
+
+/* ------------------------------------------------- the key-figure bubble */
+[data-var="v6"] .v6-bubble {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 8px 10px;
+  background: var(--lux-accent-subtle);
+  border-radius: 0 12px 12px 12px;
+}
+[data-var="v6"] .v6-sentence { margin: 0; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+[data-var="v6"] .v6-kpis { display: flex; flex-direction: column; }
+[data-var="v6"] .v6-kpi {
+  display: grid; grid-template-columns: 1fr auto auto;
+  gap: 8px; align-items: baseline;
+  min-height: 21px;
+  font-variant-numeric: tabular-nums;
+}
+[data-var="v6"] .v6-kpi-label { min-width: 0; font-size: var(--lux-text-xs); font-weight: 600; color: var(--lux-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-var="v6"] .v6-kpi-delta { font-size: var(--lux-text-xs); color: var(--lux-text-faint); white-space: nowrap; }
+[data-var="v6"] .v6-kpi-val { font-size: var(--lux-text-sm); font-weight: 700; white-space: nowrap; }
+[data-var="v6"] .v6-kpi-unit { font-size: var(--lux-text-xs); font-weight: 400; color: var(--lux-text-muted); }
+
+/* ------------------------------------------------------- calculate band */
+/* Deliberately NO yellow in this variant: solid teal + white word is loud
+   enough when everything else is outline, tint or text. */
+[data-var="v6"] .v6-calc {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--lux-radius-md);
+  background: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font: 700 var(--lux-text-sm)/1.1 var(--lux-font-body);
+  transition: background var(--lux-transition);
+}
+[data-var="v6"] .v6-calc:hover { background: var(--lux-accent-fill-hover); }
+[data-var="v6"] .v6-calc.is-done { background: var(--lux-accent-fill-hover); }
+[data-var="v6"] .v6-calc-ic { display: inline-flex; }
+
+/* ------------------------------------------------------------- popovers */
+[data-var="v6"] .v6-pop {
+  position: absolute; left: 10px; right: 10px;
+  z-index: var(--lux-z-popover);
+  padding: 10px;
+  background: var(--lux-overlay);
+  border: 1px solid var(--lux-accent-border);
+  border-radius: 0 12px 12px 12px;
+  box-shadow: var(--lux-shadow-2);
+}
+[data-var="v6"] .v6-pop[hidden] { display: none; }
+[data-var="v6"] .v6-pop-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+[data-var="v6"] .v6-pop-title { font: 600 var(--lux-text-sm)/1 var(--lux-font-heading); }
+[data-var="v6"] .v6-popclose {
+  margin-left: auto; width: 24px; height: 24px;
+  display: inline-grid; place-items: center;
+  border: 1px solid var(--lux-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--lux-text-muted);
+}
+[data-var="v6"] .v6-popclose:hover { color: var(--lux-text); border-color: var(--lux-border-strong); }
+
+/* the brush: the same year as the minis, one size larger, draggable */
+[data-var="v6"] .v6-brush {
+  min-height: 48px;
+  touch-action: none; cursor: crosshair;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+  overflow: hidden;
+  background: var(--lux-surface-2);
+}
+[data-var="v6"] .v6-brush .nav__svg { display: block; width: 100%; height: 48px; }
+[data-var="v6"] .v6-winword { margin: 6px 0 8px; font-size: var(--lux-text-xs); font-weight: 600; color: var(--lux-text); }
+[data-var="v6"] .v6-resrow { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+[data-var="v6"] .v6-reschip {
+  display: inline-flex; align-items: center; gap: 3px;
+  min-height: 24px; padding: 3px 8px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-full);
+  background: var(--lux-surface-2);
+  color: var(--lux-text-muted);
+  font-size: var(--lux-text-xs); font-weight: 600; line-height: 1;
+}
+[data-var="v6"] .v6-reschip:hover:not(.is-on) { color: var(--lux-text); border-color: var(--lux-accent-border); }
+[data-var="v6"] .v6-reschip .v6-chk { display: none; }
+/* Active: fill + weight + a check mark — the check survives total colour loss. */
+[data-var="v6"] .v6-reschip.is-on {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+}
+[data-var="v6"] .v6-reschip.is-on .v6-chk { display: inline-flex; }
+[data-var="v6"] .v6-pop-hint { margin: 8px 0 0; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+
+/* the More menu */
+[data-var="v6"] .v6-morepop {
+  left: auto; width: 260px; max-width: calc(100% - 20px);
+  padding: 6px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+[data-var="v6"] .v6-morepop[hidden] { display: none; }
+[data-var="v6"] .v6-mitem {
+  display: grid; grid-template-columns: auto 1fr auto;
+  align-items: center; gap: 8px;
+  min-height: 30px; padding: 4px 8px;
+  border: 0; border-radius: var(--lux-radius-sm);
+  background: transparent;
+  color: var(--lux-text);
+  font-size: var(--lux-text-xs); font-weight: 600;
+  text-align: left;
+}
+[data-var="v6"] .v6-mitem:hover { background: var(--lux-accent-subtle); }
+[data-var="v6"] .v6-mitem-ic { display: inline-flex; color: var(--lux-text-muted); }
+[data-var="v6"] .v6-mitem-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-var="v6"] .v6-mitem-mode { color: var(--lux-text-faint); font-weight: 600; }
+
+/* the ⓘ stub */
+[data-var="v6"] .v6-info-lede { margin: 0; font-size: var(--lux-text-sm); color: var(--lux-text); }
+[data-var="v6"] .v6-info-stub { margin: 6px 0 0; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
