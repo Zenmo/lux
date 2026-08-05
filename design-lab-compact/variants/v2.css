@@ -6,10 +6,12 @@
    Corner language: uniform var(--lux-radius-md) on every rounded box.
    ============================================================================ */
 
+/* 2 px between the eleven blocks (ten gaps): the compact round is won in the
+   seams. Height budget: 34+30+chart+38+28+16+30+108+38 + 20 gap ≈ 705 px. */
 [data-var="v2"] {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   font-family: var(--lux-font-body);
   color: var(--lux-text);
 }
@@ -136,7 +138,7 @@
 [data-var="v2"] .res__panel {
   padding: 0; border: 0; border-radius: 0;
   box-shadow: none; background: transparent;
-  gap: 4px;
+  gap: 3px;
 }
 /* Belt to the JS's braces: the head and KPI nodes are also removed in paint(). */
 [data-var="v2"] .res__head,
@@ -251,16 +253,18 @@
   border-color: var(--lux-accent-border);
 }
 
-/* ---- six stat rows (±120 px): the key figures, one line each -------------- */
+/* ---- six stat rows (±108 px): the key figures, one line each -------------- */
+/* 18 px per row: these are read-only lines, not click targets, so the 24 px
+   floor does not apply; the text stays 13/12 px, well above the 12 px floor. */
 
 [data-var="v2"] .v2-kpis { display: flex; flex-direction: column; }
 [data-var="v2"] .v2-kpi {
   display: grid;
   grid-template-columns: 1fr auto minmax(52px, auto);
   gap: 8px; align-items: baseline;
-  min-height: 19px; padding: 1px 2px;
+  min-height: 18px; padding: 0 2px;
   border-bottom: 1px dashed var(--lux-border);
-  font-size: 13px;
+  font-size: 13px; line-height: 1.25;
 }
 [data-var="v2"] .v2-kpi:last-child { border-bottom: 0; }
 [data-var="v2"] .v2-kpi__l {
@@ -278,7 +282,6 @@
    are theme-independent brand constants, so this works identically in dark. */
 
 [data-var="v2"] .v2-calc {
-  margin-top: 2px;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   min-height: 38px; padding: 6px 12px;
   border: 0; border-radius: var(--lux-radius-md);
