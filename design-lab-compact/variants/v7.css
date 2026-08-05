@@ -1,0 +1,380 @@
+/* ============================================================================
+   VARIANT 7 — "Ledger". Typographic quiet: no boxes, radius 0, hairlines and
+   white only. Every selector is scoped to [data-var="v7"]; colours are tokens
+   (plus color-mix OF tokens, the same device lab.css itself uses). Active
+   state is never hue alone: underline + weight everywhere, a check in the
+   chart list, filled/open marker shapes in the legend.
+   ============================================================================ */
+
+[data-var="v7"] {
+  display: block;
+  background: var(--lux-surface);
+  color: var(--lux-text);
+  font-family: var(--lux-font-body);
+  font-size: var(--lux-text-xs);
+  line-height: 1.4;
+  padding: 8px 16px 10px;
+}
+[data-var="v7"] button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+/* [hidden] must win over any display this sheet sets. */
+[data-var="v7"] [hidden] { display: none !important; }
+
+/* ------------------------------------------------------------------ header */
+
+[data-var="v7"] .v7__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--lux-border);
+}
+[data-var="v7"] .v7__eyebrow {
+  font: 400 12px/1 var(--lux-font-heading);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+[data-var="v7"] .v7__modes {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+[data-var="v7"] .v7__mode {
+  min-height: 26px;
+  padding: 2px 6px;
+  font-weight: 600;
+  color: var(--lux-text-muted);
+}
+[data-var="v7"] .v7__mode:hover { color: var(--lux-text); }
+[data-var="v7"] .v7__mode.is-on {
+  color: var(--lux-text);
+  font-weight: 800;
+  text-decoration-line: underline;
+  text-decoration-color: var(--lux-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+[data-var="v7"] .v7__logo {
+  display: block;
+  height: 16px;
+  width: auto;
+  flex: none;
+}
+
+/* -------------------------------------------------------------- chart head */
+
+[data-var="v7"] .v7__charthead {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0 2px;
+}
+[data-var="v7"] .v7__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  font: 400 16px/1.15 var(--lux-font-heading);
+  color: var(--lux-text);
+}
+[data-var="v7"] .v7__title .lab-ic { color: var(--lux-text-faint); }
+[data-var="v7"] .v7__title:hover .lab-ic,
+[data-var="v7"] .v7__title:hover { color: var(--lux-accent); }
+[data-var="v7"] .v7__title[aria-expanded="true"] .lab-ic {
+  transform: rotate(180deg);
+  color: var(--lux-accent);
+}
+[data-var="v7"] .v7__info {
+  margin-left: auto;
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  min-height: 26px;
+  color: var(--lux-text-muted);
+}
+[data-var="v7"] .v7__info:hover { color: var(--lux-accent); }
+
+/* the nine, in words — a quiet sheet over the chart, hairlines between modes */
+[data-var="v7"] .v7__menu {
+  position: absolute;
+  z-index: var(--lux-z-popover, 40);
+  top: 100%;
+  left: 0;
+  width: 250px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--lux-overlay);
+  border: 1px solid var(--lux-border-strong);
+  box-shadow: var(--lux-shadow-2);
+  padding: 4px 0;
+}
+[data-var="v7"] .v7__mitem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 10px;
+  font-weight: 600;
+  color: var(--lux-text-muted);
+}
+[data-var="v7"] .v7__mitem:hover {
+  background: var(--lux-surface-2);
+  color: var(--lux-text);
+}
+[data-var="v7"] .v7__mitem--group {
+  border-top: 1px solid var(--lux-border);
+  margin-top: 4px;
+  padding-top: 8px;
+}
+[data-var="v7"] .v7__mic {
+  display: inline-flex;
+  flex: none;
+  color: var(--lux-accent);
+}
+[data-var="v7"] .v7__mword { flex: 1 1 auto; min-width: 0; }
+[data-var="v7"] .v7__mcheck { display: none; flex: none; color: var(--lux-accent); }
+[data-var="v7"] .v7__mitem.is-on { color: var(--lux-text); font-weight: 800; }
+[data-var="v7"] .v7__mitem.is-on .v7__mcheck { display: inline-flex; }
+
+/* the ⓘ stub popover */
+[data-var="v7"] .v7__pop {
+  position: absolute;
+  z-index: var(--lux-z-popover, 40);
+  top: 100%;
+  right: 0;
+  width: 300px;
+  max-width: 100%;
+  background: var(--lux-overlay);
+  border: 1px solid var(--lux-border-strong);
+  box-shadow: var(--lux-shadow-2);
+  padding: 10px 12px;
+}
+[data-var="v7"] .v7__pop p { margin: 0; }
+[data-var="v7"] .v7__pop-blurb { font-weight: 700; color: var(--lux-text); }
+[data-var="v7"] .v7__pop-sentence { margin-top: 4px; color: var(--lux-text-muted); }
+
+/* ------------------------------------------------------------ the chart(s) */
+
+[data-var="v7"] .v7__chart {
+  position: relative;
+  touch-action: pan-y;          /* horizontal drags are the zoom, vertical stays scroll */
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* The shared surface, undressed: no card, no head, no tiles, no default legend
+   — the ledger sets its own type around the bare plot. */
+[data-var="v7"] .res__panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  gap: 0;
+}
+[data-var="v7"] .res__head,
+[data-var="v7"] .res__kpis,
+[data-var="v7"] .res__legend { display: none; }
+[data-var="v7"] .res__svg { aspect-ratio: 400 / 280; }
+
+/* the drag selection band */
+[data-var="v7"] .v7__band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  background: var(--lux-accent-subtle);
+  border-left: 1px solid var(--lux-accent);
+  border-right: 1px solid var(--lux-accent);
+  pointer-events: none;
+}
+[data-var="v7"] .v7__hint {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--lux-text-faint);
+}
+
+/* ------------------------------------------------- quiet word rows (links) */
+
+[data-var="v7"] .v7__periods {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 26px;
+  margin-top: 2px;
+}
+[data-var="v7"] .v7__word {
+  min-height: 26px;
+  padding: 2px 6px;
+  font-weight: 600;
+  color: var(--lux-text-muted);
+  white-space: nowrap;
+}
+[data-var="v7"] .v7__word:hover { color: var(--lux-text); }
+[data-var="v7"] .v7__word.is-on {
+  color: var(--lux-text);
+  font-weight: 800;
+  text-decoration-line: underline;
+  text-decoration-color: var(--lux-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+[data-var="v7"] .v7__dot { color: var(--lux-text-faint); flex: none; }
+[data-var="v7"] .v7__winlabel {
+  margin-left: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-style: italic;
+  color: var(--lux-text-muted);
+}
+
+/* ------------------------------------------------ legend as direct labels */
+
+[data-var="v7"] .v7__legend {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+[data-var="v7"] .v7__lrow {
+  display: grid;
+  grid-template-columns: 12px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  padding: 1px 0;
+}
+[data-var="v7"] .v7__lrow + .v7__lrow { border-top: 1px solid var(--lux-border); }
+[data-var="v7"] .v7__lname { font-weight: 700; min-width: 0; }
+/* The series colour, mixed toward the theme's own ink so the WORD stays
+   readable on white and on near-black alike; the marker beside it keeps the
+   pure series colour, and its square/open shape is the colour-free cue. */
+[data-var="v7"] .v7__lname--s1 { color: color-mix(in srgb, var(--lux-series-electricity) 45%, var(--lux-text)); }
+[data-var="v7"] .v7__lname--s2 { color: color-mix(in srgb, var(--lux-series-solar) 45%, var(--lux-text)); }
+[data-var="v7"] .v7__lname--s3 { color: color-mix(in srgb, var(--lux-type-heat) 50%, var(--lux-text)); }
+[data-var="v7"] .v7__lval,
+[data-var="v7"] .v7__lshare {
+  color: var(--lux-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* the selection, in one grey sentence */
+[data-var="v7"] .v7__sentence {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--lux-text-faint);
+}
+
+/* --------------------------------------------- carrier row + resolution word */
+
+[data-var="v7"] .v7__carrierline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  margin-top: 2px;
+}
+[data-var="v7"] .v7__carrierrow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+[data-var="v7"] .v7__res {
+  margin-left: auto;
+  min-height: 26px;
+  padding: 2px 6px;
+  font-weight: 600;
+  color: var(--lux-text-muted);
+  white-space: nowrap;
+}
+[data-var="v7"] .v7__res:hover { color: var(--lux-text); }
+
+/* ------------------------------------------------- six large quiet figures */
+
+[data-var="v7"] .v7__kpis {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 16px;
+  margin-top: 6px;
+}
+[data-var="v7"] .v7__kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+[data-var="v7"] .v7__kval {
+  font: 400 18px/1.1 var(--lux-font-heading);
+  color: var(--lux-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+[data-var="v7"] .v7__kunit {
+  margin-left: 4px;
+  font-family: var(--lux-font-body);
+  font-size: 12px;
+  color: var(--lux-text-muted);
+}
+[data-var="v7"] .v7__klabel {
+  font-size: 12px;
+  color: var(--lux-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-var="v7"] .v7__kdelta { color: var(--lux-text-faint); }
+
+/* ------------------------------------------------------------- compute line */
+
+[data-var="v7"] .v7__calc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--lux-border);
+}
+[data-var="v7"] .v7__calcbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 2px 4px 2px 0;
+  font-weight: 800;
+  color: var(--lux-text);
+}
+[data-var="v7"] .v7__calcbtn:hover { color: var(--lux-accent); }
+/* Yellow as a point, not a surface: the house accent, once, eight pixels. */
+[data-var="v7"] .v7__calcdot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--lux-brand-yellow);
+  border: 1px solid var(--lux-border-strong);
+}
+[data-var="v7"] .v7__calcnote {
+  margin-left: auto;
+  min-width: 0;
+  text-align: right;
+  font-size: 12px;
+  color: var(--lux-text-faint);
+}
