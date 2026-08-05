@@ -14,12 +14,11 @@ Project structure
 - [lux-vault](./lux-vault): Documentation vault (plain markdown, best viewed in [Obsidian](https://obsidian.md)). Home for plans, logs and AI-produced docs — see [About this vault](./lux-vault/About%20this%20vault.md) for what it is and why. Can be relocated or removed if the team prefers; nothing in the codebase depends on it.
 - [backend](./backend): Gradle project
     - [anylogicstub](./backend/anylogicstub): Cleanroom implementation of some AnyLogic functionality. This is a holdover of LUX v1.
+    - [Engine](./backend/Engine): core of the simulation which does the calculations.
+    - [Loader](./backend/Loader): logic to load different data sources into the simulation model.
+    - [UIService](./backend/UIService): API server which exposes functionality via HTTP
     - [shared](./backend/shared): Kotlin dataclasses to share between the Java backend and JavaScript frontend.
-    - [merged](./backend/merged): Java components which have yet to be split up:
-        - Engine: core of the simulation which does the calcuations
-        - Loader: logic to load different data sources into the simulation model
-        - API Server
-        - Data and bootstrap code specific to the Neighborhood and Business park model
+    - [LUX_Demo](./backend/LUX_Demo): Data and bootstrap code specific to the Neighborhood and Business park model.
 
 Run locally
 ---
@@ -75,14 +74,14 @@ Linux / Mac OS:
 
 ```bash
 cd backend
-./gradlew :merged:runCatalogServer
+./gradlew :LUX_Demo:runCatalogServer
 ```
 
 Windows:
 
 ```bat
 cd backend
-.\gradlew.bat :merged:runCatalogServer
+.\gradlew.bat :LUX_Demo:runCatalogServer
 ```
 
 ### Start frontend
