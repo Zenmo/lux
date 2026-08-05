@@ -13,9 +13,10 @@ Round 1 (`design-lab`, port 5180) changed only the paint. Round 2
 (`design-lab-choosing`, 5181) changed only the picking. The owner's brief of
 5 August reopened everything at once, with only four hard rules — the four
 brand colours, the three house typefaces, the logo on the page, both themes —
-plus one contest: **compactness**. Today's column is ~910 px tall and its chart
-starts ~420 px down; the brief wants the column under 720 px with the chart top
-within 240 px, because the chart is what the column is *for*.
+plus one contest: **compactness**. Today's column measures 841 px in this lab
+(about 910 px in the shipped app) and its chart starts 384 px down; the brief
+wants the column under 720 px with the chart top within 240 px, because the
+chart is what the column is *for*.
 
 And one reframing: the four period buttons (Year, Summer week, Winter week,
 Day) were never really choices you make in advance — they are four windows on

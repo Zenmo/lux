@@ -1,0 +1,232 @@
+/* ============================================================================
+   VARIANT 0 — "Now". The shipped column's paint, transcribed for round 3.
+
+   Values come from round 1's transcription (design-lab/styles/now.css) of the
+   real component (frontend/src/lib/components/ResultsPanel.svelte +
+   lux-components.css), read live from the tokens so the baseline moves when
+   the app moves. Every selector is scoped to [data-var="now"]; the shared
+   result classes (.res__*) are restyled ONLY under that prefix, and only to
+   put round 1's roomier key-figure cards and today's 320-unit chart height
+   back — this card must measure like today, not like the compact lab.
+
+   Colour literals: none. The one rgb() round 1 used for the tab hover became
+   a color-mix() on the token it was imitating.
+   ============================================================================ */
+
+[data-var="now"] {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+[data-var="now"] button { font: inherit; cursor: pointer; }
+
+/* ---- block 1: the teal tab band ------------------------------------------ */
+/* The active tab takes the fill of the row under it — the grey compute banner
+   — so the two read as one piece. Four cues carry the selection, none of them
+   hue alone: the merge, the luminance step, weight 800 against 600, and the
+   ink flip from white to brand black. */
+
+[data-var="now"] .now0__tabbar {
+  display: flex; align-items: stretch; gap: 2px;
+  padding: 3px 3px 0;
+  background: var(--lux-tabbar-bg);
+  border-radius: 10px 10px 0 0;
+  overflow: hidden;
+}
+[data-var="now"] .now0__tab {
+  flex: 1 1 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 34px;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--lux-tabbar-fg);
+  font: 600 var(--lux-text-sm)/1 var(--lux-font-heading);
+  transition: background var(--lux-transition), color var(--lux-transition);
+}
+[data-var="now"] .now0__tab:hover:not(.is-on) {
+  background: color-mix(in srgb, var(--lux-tabbar-fg) 18%, transparent);
+}
+/* --lux-cta-bg, not --lux-tabrow-bg: the row directly under the band is the
+   banner, and in light the two tokens are the same grey anyway. Ink is
+   brand black — the banner's own ink, AA on this fill in both themes. */
+[data-var="now"] .now0__tab.is-on {
+  background: var(--lux-cta-bg);
+  color: var(--lux-brand-black);
+  font-weight: 800;
+}
+
+/* ---- block 2: the banner that IS the compute button ---------------------- */
+
+[data-var="now"] .now0__ctarow {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: var(--lux-space-2) var(--lux-space-3);
+  background: var(--lux-cta-bg);
+  border: 1px solid var(--lux-border);
+  border-top: 0;
+  color: var(--lux-brand-black);
+}
+[data-var="now"] .now0__cta {
+  flex: 1 1 220px;
+  display: flex; align-items: center; gap: 12px;
+  min-width: 0; min-height: 44px;
+  padding: var(--lux-space-2);
+  border: 0;
+  border-radius: var(--lux-radius-sm);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: 600 var(--lux-text-sm)/1.35 var(--lux-font-heading);
+  transition: background var(--lux-transition);
+}
+[data-var="now"] .now0__cta:hover {
+  background: color-mix(in srgb, var(--lux-brand-black) 7%, transparent);
+}
+[data-var="now"] .now0__cta-mark { flex: none; display: inline-flex; }
+[data-var="now"] .now0__cta-text { min-width: 0; }
+[data-var="now"] .now0__cta-note {
+  display: block; margin-top: 2px;
+  font: 400 var(--lux-text-xs)/1.35 var(--lux-font-body);
+  opacity: 0.8;
+}
+/* The short "calculated" confirmation: heavier note + check mark, no hue. */
+[data-var="now"] .now0__cta.is-done .now0__cta-note { font-weight: 700; opacity: 1; }
+
+[data-var="now"] .now0__reset {
+  flex: none;
+  min-height: 24px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--lux-brand-black) 45%, transparent);
+  border-radius: var(--lux-radius-sm);
+  background: transparent;
+  color: var(--lux-brand-black);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+  white-space: nowrap;
+  transition: background var(--lux-transition);
+}
+[data-var="now"] .now0__reset:hover {
+  background: color-mix(in srgb, var(--lux-brand-black) 8%, transparent);
+}
+
+/* ---- block 3: the control card hanging off the band ---------------------- */
+
+[data-var="now"] .now0__card {
+  display: flex; flex-direction: column;
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-accent-border);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  overflow: hidden;
+}
+[data-var="now"] .now0__band {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: var(--lux-space-2) var(--lux-space-3);
+  background: var(--lux-tabrow-bg);
+}
+
+/* The connected choice list (SegmentedControl), the app's one list shape. */
+[data-var="now"] .now0__seg {
+  display: inline-flex; flex-wrap: wrap; gap: 2px; min-width: 0;
+  padding: 3px;
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+}
+[data-var="now"] .now0__seg-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 0; min-height: 24px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+  transition: background var(--lux-transition), color var(--lux-transition);
+}
+[data-var="now"] .now0__seg-btn:hover:not(.is-on) { color: var(--lux-text); }
+/* Selected: filled + a large luminance step + weight 800 against 600 + a lift. */
+[data-var="now"] .now0__seg-btn.is-on {
+  background: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+  box-shadow: var(--lux-shadow-1);
+}
+
+[data-var="now"] .now0__radios {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: var(--lux-space-3);
+}
+[data-var="now"] .now0__radiorow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+[data-var="now"] .now0__radiolabel {
+  flex: none; min-width: 84px;
+  font-size: var(--lux-text-xs);
+  font-weight: 700;
+  color: var(--lux-text-faint);
+}
+
+/* ---- block 4: the white result surface ----------------------------------- */
+/* lab.css already draws .res__panel as round 1 drew the surface; what is put
+   back here is today's proportions. */
+
+[data-var="now"] .now0__result { margin-top: var(--lux-space-3); }
+
+/* Today's chart head is title + ⓘ only: no chart icon, no blurb line. The
+   blurb is not deleted — it lives in the ⓘ popover. */
+[data-var="now"] .res__mark,
+[data-var="now"] .res__sub { display: none; }
+
+[data-var="now"] .now0__info-btn {
+  flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px;
+  margin-left: 2px;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--lux-text-muted);
+}
+
+/* The stub popover: the app's teal "Extra Informatie" surface, brand corner. */
+[data-var="now"] .now0__infopop {
+  padding: 10px 12px;
+  background: var(--lux-info-popover-bg);
+  color: var(--lux-info-popover-fg);
+  border-radius: var(--lux-radius-brand);
+  font-size: var(--lux-text-sm);
+  line-height: 1.4;
+}
+
+[data-var="now"] .now0__kpitoggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  align-self: flex-start;
+  min-height: 24px;
+  padding: 4px 10px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-full);
+  background: var(--lux-surface);
+  color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-heading);
+}
+[data-var="now"] .now0__kpitoggle:hover {
+  border-color: var(--lux-accent-border);
+  color: var(--lux-accent-strong);
+}
+[data-var="now"] .now0__kpitoggle .lab-ic { transition: transform var(--lux-transition); }
+[data-var="now"] .now0__result.is-kpis-open .now0__kpitoggle .lab-ic { transform: rotate(180deg); }
+
+/* Key figures: closed by default (class set from JS), and when open, round 1's
+   roomier cards — this is the height the baseline honestly spends. */
+[data-var="now"] .now0__result:not(.is-kpis-open) .res__kpis { display: none; }
+[data-var="now"] .res__kpis { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+[data-var="now"] .res__kpi {
+  padding: var(--lux-space-3);
+  border-radius: var(--lux-radius-lg);
+  box-shadow: var(--lux-shadow-1);
+}
+[data-var="now"] .res__kpi-value { font: 600 var(--lux-text-xl)/1.1 var(--lux-font-heading); margin-top: 4px; }
+
+/* The shipped canvas is 380 px tall, and the baseline shows the real thing
+   (chartH is set to 380 at mount, and this box follows it). */
+[data-var="now"] .res__svg { aspect-ratio: 400 / 380; }

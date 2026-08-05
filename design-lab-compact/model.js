@@ -444,7 +444,7 @@
        through reconcile untouched, and because the drawing AND the mouse-over
        both come through here, the hover can never disagree with the pixels.
        Pair it with a scoped aspect-ratio rule: 400 / <chartH>. */
-    const W = 400, H = Math.max(120, Math.min(320, Number(state.chartH) || 150)), P = { l: 6, r: 6, t: 8, b: 16 };
+    const W = 400, H = Math.max(120, Math.min(400, Number(state.chartH) || 150)), P = { l: 6, r: 6, t: 8, b: 16 };
     const ser = seriesFor(state);
     let max = 0;
     ser.forEach(function (s) { s.values.forEach(function (v) { if (v > max) max = v; }); });

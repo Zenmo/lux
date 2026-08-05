@@ -110,6 +110,9 @@
 [data-var="v4"] .v4__figrow[aria-expanded="true"] .v4__figrow-ic { transform: rotate(90deg); }
 
 [data-var="v4"] .v4__figs { display: flex; flex-direction: column; gap: 2px; padding: 2px 4px 4px; }
+/* `display: flex` beats the [hidden] attribute's UA rule, so say it out loud:
+   a hidden drawer is a closed drawer. */
+[data-var="v4"] .v4__figs[hidden] { display: none; }
 [data-var="v4"] .v4__fig {
   display: grid; grid-template-columns: 1fr auto auto; gap: 10px;
   align-items: baseline; min-height: 22px;

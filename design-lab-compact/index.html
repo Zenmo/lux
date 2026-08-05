@@ -111,8 +111,9 @@
     <li><b>A tooltip is not a label.</b> Nothing here proves that an icon-only control is learnable;
       it only lets you feel how fast the word arrives. That question needs people, not a page.</li>
     <li><b>The height thresholds are the brief, not physics.</b> The 720 px ceiling and the 240 px
-      chart-top line come from the owner's ask — column compact, chart up — with today's column
-      (about 910 px, chart around 420 px down) as the measured baseline it must beat.</li>
+      chart-top line come from the owner's ask — column compact, chart up. The baseline to beat is
+      variant 0, which measures 841 px with its chart top at 384 px as drawn here (the shipped app
+      is around 910 px; the lab's mock spacing runs a little tighter).</li>
   </ul>
   <p>Served by <code>design-lab-compact/serve.mjs</code> on port 5182 (rounds 1 and 2 keep 5180 and
     5181). The design system — colours, spacing, both house fonts — is loaded live from
@@ -500,10 +501,20 @@
     }
 
     /* The two numbers this whole round is about. The main chart is the first
-       .res__svg, unless the variant marks one container [data-main-chart]. */
+       VISIBLE chart svg inside [data-main-chart] (or the box) — visible,
+       because a variant that hides the shared result header leaves a
+       zero-sized svg in the tree, and measuring that one reports the top of
+       nothing. */
     const h = Math.round(boxR.height);
-    const anchor = box.querySelector('[data-main-chart] svg') ||
-      box.querySelector('[data-main-chart]') || box.querySelector('.res__svg');
+    const vis = function (el) {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 10 && r.height > 10;
+    };
+    const scope = box.querySelector('[data-main-chart]') || box;
+    let anchor = [].filter.call(scope.querySelectorAll('svg.res__svg'), vis)[0] ||
+      [].filter.call(box.querySelectorAll('svg.res__svg'), vis)[0] ||
+      (scope !== box && vis(scope) ? scope : null);
     const chartTop = anchor ? Math.round(anchor.getBoundingClientRect().top - boxR.top) : null;
 
     const minText = smallestText(box);
@@ -547,6 +558,25 @@
       '<code>LAB_META[id].cost</code>. Every other row was measured off the live page a moment ago. ' +
       'The 720 and 240 px lines are the owner\'s brief; today\'s column (variant 0) is the baseline they beat.</td></tr></tfoot></table>';
   }
+
+  /* Deep links, for reviews and for screenshots:
+     ?v=v3&theme=dark&nums=1&all=1&kaal=1&grijs=1
+     `kaal` strips the lab chrome so only the column remains (screenshots),
+     `grijs` renders the whole page in greyscale (the colour-blind check). */
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const v = q.get('v');
+    if (v && SLOTS.some(function (s) { return s.id === v; })) current = v;
+    if (q.get('theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      themeBtn.setAttribute('aria-pressed', 'true');
+      themeBtn.querySelectorAll('span')[1].textContent = 'Light theme';
+    }
+    if (q.get('nums') === '1') { showNumbers = true; numBtn.setAttribute('aria-pressed', 'true'); }
+    if (q.get('all') === '1') { showAll = true; allBtn.setAttribute('aria-pressed', 'true'); }
+    if (q.get('kaal') === '1') document.body.classList.add('lab-kaal');
+    if (q.get('grijs') === '1') document.documentElement.style.filter = 'grayscale(1)';
+  })();
 
   applyDelay();
   render();

@@ -450,3 +450,8 @@ body {
 .nav__band { fill: var(--lux-accent); fill-opacity: 0.14; stroke: none; }
 .nav__edge { stroke: var(--lux-accent); stroke-width: 1.6; }
 .nav__tick { font-size: 7px; fill: var(--lux-text-faint); font-family: var(--lux-font-body); }
+
+/* ?kaal=1 — bare mode for screenshots: only the column, no lab chrome */
+.lab-kaal .lab-top, .lab-kaal .lab-bar, .lab-kaal .lab-foot,
+.lab-kaal .lab-cardhead, .lab-kaal .lab-drive { display: none; }
+.lab-kaal .lab-stage { padding: 12px; }

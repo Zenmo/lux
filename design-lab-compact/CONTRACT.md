@@ -28,10 +28,11 @@ wide rounded corner (`6px 6px 6px 20px`, the Zenmo mark), a cut corner,
 square — the owner reopened that choice on 5 August. Custom `border-radius`
 and `clip-path` values are allowed for shape (colours stay tokens).
 
-**Compactness is the contest.** Today's column (variant 0) is about 910 px
-tall with the chart starting around 420 px down. The numbers panel measures
-every variant against the brief: **full column ≤ 720 px, main chart top
-≤ 240 px from the column top.** Beat them both, or know exactly why not.
+**Compactness is the contest.** Today's column (variant 0) measures 841 px in
+this lab with the chart starting 384 px down (the shipped app runs ~910 px).
+The numbers panel measures every variant against the brief: **full column
+≤ 720 px, main chart top ≤ 240 px from the column top.** Beat them both, or
+know exactly why not.
 
 ---
 
