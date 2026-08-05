@@ -1,0 +1,360 @@
+/* ============================================================================
+   VARIANT 10 — "Poster". Everything scoped to [data-var="v10"].
+
+   The palette is four brand colours through tokens, restated once here as the
+   poster's own roles so both themes fall out of one set of rules:
+     --v10-band      the brand band (light: New black; dark: the deep petrol
+                     band the app's own pill row uses — black-on-black is no
+                     poster)
+     --v10-fill      the active-state fill (light: black; dark: the paper tone
+                     the app's active tab uses, so active flips luminance in
+                     BOTH themes and never leans on hue)
+     --v10-teal-line the 3 px active underline — the accent fill teal, which
+                     measures ≥3:1 on both the black and the paper fill
+     --v10-rule      the structural line (light: black; dark: strong border)
+   Yellow appears exactly once, at the base, and is the same token in both
+   themes. Corners are 0 everywhere on purpose.
+   ============================================================================ */
+
+[data-var="v10"] {
+  --v10-band: var(--lux-brand-black);
+  --v10-band-ink: var(--lux-tabbar-fg);
+  --v10-fill: var(--lux-brand-black);
+  --v10-fill-ink: var(--lux-tabbar-fg);
+  --v10-teal-line: var(--lux-accent-fill);
+  --v10-rule: var(--lux-brand-black);
+
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  background: var(--lux-surface);
+  border: 2px solid var(--v10-rule);
+  color: var(--lux-text);
+  font-family: var(--lux-font-body);
+}
+[data-theme="dark"] [data-var="v10"] {
+  --v10-band: var(--lux-tabrow-bg);
+  --v10-fill: var(--lux-tabbar-active-bg);
+  --v10-fill-ink: var(--lux-tabbar-active-fg);
+  --v10-rule: var(--lux-border-strong);
+}
+
+[data-var="v10"] *,
+[data-var="v10"] *::before,
+[data-var="v10"] *::after { box-sizing: border-box; }
+[data-var="v10"] button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  cursor: pointer;
+}
+[data-var="v10"] p { margin: 0; }
+
+/* ------------------------------------------------------------ the brand band */
+
+[data-var="v10"] .v10-head {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--v10-band);
+  color: var(--v10-band-ink);
+}
+[data-var="v10"] .v10-logo { display: block; height: 22px; width: auto; flex: none; }
+[data-var="v10"] .v10-title {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: 30px; min-width: 0;
+  padding: 2px 2px;
+  font: 400 19px/1 var(--lux-font-display);
+  text-transform: uppercase; letter-spacing: 0.03em;
+  text-align: right;
+  color: var(--v10-band-ink);
+}
+[data-var="v10"] .v10-title:hover .v10-title-word {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+[data-var="v10"] .v10-title-word { min-width: 0; }
+[data-var="v10"] .v10-title-i { display: inline-flex; flex: none; opacity: 0.85; }
+
+/* The stub popover under the band: same black-and-white voice as the band. */
+[data-var="v10"] .v10-info {
+  position: absolute; z-index: var(--lux-z-popover);
+  top: 48px; left: 14px; right: 14px;
+  padding: 12px 14px;
+  background: var(--v10-band);
+  color: var(--v10-band-ink);
+  box-shadow: var(--lux-shadow-2);
+  font-size: var(--lux-text-sm);
+  line-height: 1.35;
+}
+[data-var="v10"] .v10-info[hidden] { display: none; }
+[data-var="v10"] .v10-info-t {
+  display: block;
+  font: 700 var(--lux-text-base)/1.2 var(--lux-font-heading);
+  text-transform: uppercase; letter-spacing: 0.04em;
+}
+[data-var="v10"] .v10-info-b,
+[data-var="v10"] .v10-info-s,
+[data-var="v10"] .v10-info-n { display: block; margin-top: 6px; }
+[data-var="v10"] .v10-info-n { font-size: var(--lux-text-xs); opacity: 0.78; }
+
+/* ------------------------------------------------------------- the mode tabs */
+
+[data-var="v10"] .v10-modes { display: flex; gap: 6px; margin: 8px 14px 0; }
+[data-var="v10"] .v10-mode {
+  flex: 1 1 0; min-width: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 30px; padding: 2px 4px;
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-heading);
+  text-transform: uppercase; letter-spacing: 0.04em;
+  box-shadow: inset 0 -3px 0 transparent;
+  transition: background var(--lux-transition), color var(--lux-transition), box-shadow var(--lux-transition);
+}
+[data-var="v10"] .v10-mode:hover:not(.is-on) { background: var(--lux-surface-2); }
+/* Active = luminance flip PLUS weight PLUS the teal underline — never hue alone. */
+[data-var="v10"] .v10-mode.is-on {
+  background: var(--v10-fill);
+  color: var(--v10-fill-ink);
+  font-weight: 800;
+  box-shadow: inset 0 -3px 0 var(--v10-teal-line);
+}
+
+/* ------------------------------------------------- chart chips + the More menu */
+
+[data-var="v10"] .v10-chiprow {
+  position: relative;
+  display: flex; align-items: center; gap: 6px;
+  margin: 6px 14px 0;
+}
+[data-var="v10"] .v10-chipset { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+[data-var="v10"] .v10-chip,
+[data-var="v10"] .v10-more {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 30px; padding: 2px 9px;
+  border: 1px solid var(--lux-border-strong);
+  font: 700 var(--lux-text-xs)/1.1 var(--lux-font-body);
+  white-space: nowrap;
+  transition: background var(--lux-transition), color var(--lux-transition), box-shadow var(--lux-transition);
+}
+[data-var="v10"] .v10-chip:hover:not(.is-on),
+[data-var="v10"] .v10-more:hover { background: var(--lux-surface-2); }
+[data-var="v10"] .v10-chip.is-on {
+  background: var(--v10-fill);
+  color: var(--v10-fill-ink);
+  border-color: var(--v10-fill);
+  font-weight: 800;
+  box-shadow: inset 0 -3px 0 var(--v10-teal-line);
+}
+[data-var="v10"] .v10-more { margin-left: auto; flex: none; }
+
+[data-var="v10"] .v10-menu {
+  position: absolute; z-index: var(--lux-z-popover);
+  top: calc(100% + 4px); right: 0;
+  width: 232px; max-width: 100%;
+  padding: 2px 0 6px;
+  background: var(--lux-surface);
+  border: 2px solid var(--v10-rule);
+  box-shadow: var(--lux-shadow-2);
+}
+[data-var="v10"] .v10-menu[hidden] { display: none; }
+[data-var="v10"] .v10-mg-t {
+  display: block;
+  padding: 7px 12px 2px;
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+[data-var="v10"] .v10-mi {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; min-height: 28px;
+  padding: 2px 12px;
+  text-align: left;
+  font: 600 var(--lux-text-sm)/1.2 var(--lux-font-body);
+  color: var(--lux-text);
+}
+[data-var="v10"] .v10-mi:hover { background: var(--lux-surface-2); }
+[data-var="v10"] .v10-mi.is-on { font-weight: 800; }
+/* The check is the second cue beside the weight; hidden, not removed, so the
+   text never shifts sideways. */
+[data-var="v10"] .v10-mi-c {
+  display: inline-flex; width: 14px; flex: none;
+  visibility: hidden;
+  color: var(--lux-accent);
+}
+[data-var="v10"] .v10-mi.is-on .v10-mi-c { visibility: visible; }
+
+/* ---------------------------------------------------- the chart + the legend */
+
+[data-var="v10"] .v10-chart { margin-top: 6px; padding: 0 16px; }
+
+/* The shared surface, flattened into the poster: no card, no head, no KPI
+   tiles (the figures return as rows further down). The legend stays — MWh and
+   share belong under the picture. */
+[data-var="v10"] .res__panel {
+  padding: 0; gap: 6px;
+  background: transparent;
+  border: 0; border-radius: 0;
+  box-shadow: none;
+}
+[data-var="v10"] .res__head,
+[data-var="v10"] .res__kpis { display: none; }
+[data-var="v10"] .res__svg { aspect-ratio: 400 / 260; }
+[data-var="v10"] .res__legend { gap: 1px; }
+[data-var="v10"] .res__legend-row { font-size: var(--lux-text-xs); line-height: 1.2; }
+[data-var="v10"] .res__legend-mark { width: 10px; height: 10px; border-color: var(--v10-rule); }
+[data-var="v10"] .res__legend-mark--square { border-radius: 0; }
+
+/* --------------------------------------------------- the four period buttons */
+
+[data-var="v10"] .v10-period {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  margin: 8px 14px 0;
+}
+[data-var="v10"] .v10-per {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 34px; min-width: 0;
+  padding: 3px 4px;
+  border: 1px solid var(--lux-border-strong);
+  font: 700 var(--lux-text-xs)/1.15 var(--lux-font-body);
+  text-align: center;
+  transition: background var(--lux-transition), color var(--lux-transition), box-shadow var(--lux-transition);
+}
+[data-var="v10"] .v10-per:hover:not(.is-on) { background: var(--lux-surface-2); }
+[data-var="v10"] .v10-per.is-on {
+  background: var(--v10-fill);
+  color: var(--v10-fill-ink);
+  border-color: var(--v10-fill);
+  font-weight: 800;
+  box-shadow: inset 0 -3px 0 var(--v10-teal-line);
+}
+
+/* ----------------------------------- carriers + the automatic resolution word */
+
+[data-var="v10"] .v10-carrow {
+  display: flex; align-items: center; gap: 8px;
+  margin: 6px 14px 0;
+}
+[data-var="v10"] .v10-carrier { display: flex; gap: 6px; flex: 1 1 auto; min-width: 0; }
+[data-var="v10"] .v10-car {
+  flex: 1 1 0; min-width: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 28px; padding: 2px 4px;
+  border: 1px solid var(--lux-border-strong);
+  font: 700 var(--lux-text-xs)/1.1 var(--lux-font-body);
+  white-space: nowrap;
+  transition: background var(--lux-transition), color var(--lux-transition), box-shadow var(--lux-transition);
+}
+[data-var="v10"] .v10-car:hover:not(.is-on) { background: var(--lux-surface-2); }
+[data-var="v10"] .v10-car.is-on {
+  background: var(--v10-fill);
+  color: var(--v10-fill-ink);
+  border-color: var(--v10-fill);
+  font-weight: 800;
+  box-shadow: inset 0 -3px 0 var(--v10-teal-line);
+}
+/* The one teal WORD on the column: the active step, and the override in the
+   same breath. Dotted underline says "clickable" without a border box. */
+[data-var="v10"] .v10-res {
+  flex: none; margin-left: auto;
+  display: inline-flex; align-items: center;
+  min-height: 28px; padding: 2px 4px;
+  font: 800 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--lux-accent);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+[data-var="v10"] .v10-res:hover { color: var(--lux-accent-strong); }
+
+/* ----------------------------------------------- the selection, in words */
+
+[data-var="v10"] .v10-status {
+  margin: 6px 14px 0;
+  font-size: var(--lux-text-xs);
+  line-height: 1.3;
+  color: var(--lux-text-muted);
+}
+[data-var="v10"] .v10-status-k {
+  font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--lux-text);
+}
+[data-var="v10"] .v10-status-h { color: var(--lux-text-faint); }
+
+/* ------------------------------------------------------- the six key figures */
+
+[data-var="v10"] .v10-figures {
+  margin: 8px 14px 0;
+  border-top: 2px solid var(--v10-rule);
+}
+[data-var="v10"] .v10-fig {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(58px, auto);
+  gap: 10px; align-items: baseline;
+  min-height: 19px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--lux-border);
+}
+[data-var="v10"] .v10-fig:last-child { border-bottom: 0; }
+[data-var="v10"] .v10-fig-l {
+  font: 700 var(--lux-text-xs)/1.2 var(--lux-font-body);
+  letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--lux-text-muted);
+  white-space: nowrap; overflow: hidden;
+}
+[data-var="v10"] .v10-fig-v {
+  font: 800 var(--lux-text-sm)/1.2 var(--lux-font-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--lux-text);
+  white-space: nowrap;
+}
+[data-var="v10"] .v10-fig-u {
+  margin-left: 4px;
+  font-weight: 400; font-size: var(--lux-text-xs);
+  color: var(--lux-text-muted);
+}
+[data-var="v10"] .v10-fig-d {
+  font-size: var(--lux-text-xs);
+  color: var(--lux-text-faint);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------- the yellow base */
+/* The poster stands on a yellow plinth, and the plinth is the act. The one
+   yellow surface on the column; black ink on it measures ~10:1 in both themes
+   because both tokens are theme-fixed brand colours. */
+
+[data-var="v10"] .v10-calc {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 100%; min-height: 42px;
+  margin-top: 8px;
+  padding: 5px 14px;
+  background: var(--lux-brand-yellow);
+  color: var(--lux-brand-black);
+  transition: box-shadow var(--lux-transition);
+}
+[data-var="v10"] .v10-calc:hover { box-shadow: inset 0 0 0 2px var(--lux-brand-black); }
+[data-var="v10"] .v10-calc-main {
+  display: inline-flex; align-items: center; gap: 6px;
+  font: 800 var(--lux-text-sm)/1.2 var(--lux-font-heading);
+  text-transform: uppercase; letter-spacing: 0.14em;
+}
+[data-var="v10"] .v10-calc-sub { font: 600 var(--lux-text-xs)/1.2 var(--lux-font-body); }
+
+/* ------------------------------------------------------ the polite announcer */
+
+[data-var="v10"] .v10-live {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  font-size: var(--lux-text-xs);
+}
