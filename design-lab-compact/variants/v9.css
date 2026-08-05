@@ -1,0 +1,334 @@
+/* ============================================================================
+   VARIANT 9 — "Duet". Overview and detail as two real charts.
+
+   Every selector is scoped to [data-var="v9"]. Colours are tokens only; the
+   one yellow surface in the column is the Calculate button at the foot.
+   Corner language: uniformly soft (radius-lg on the column, md/sm inside),
+   with the brand corner reserved for the info popover.
+
+   Height budget (440 px column, light or dark):
+     header 28 · chartbar 26 · year navigator ~127 · chips 24 · detail chart
+     ~253 + legend ~36 · carrier 24 · figures ~96 · calculate 32 · gaps 32
+     ≈ 700 px, detail chart top ≈ 229 px.
+   ============================================================================ */
+
+[data-var="v9"] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  background: var(--lux-surface);
+  color: var(--lux-text);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-lg);
+  box-shadow: var(--lux-shadow-1);
+  font-family: var(--lux-font-body);
+}
+[data-var="v9"] button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* ---- 1 · header: mode line-tabs + the logo ---- */
+[data-var="v9"] .v9__top { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+[data-var="v9"] .v9__modes { display: flex; gap: 2px; }
+[data-var="v9"] .v9__mode {
+  min-height: 26px;
+  padding: 3px 9px 4px;
+  border-bottom: 3px solid transparent;
+  border-radius: 4px 4px 0 0;
+  font: 600 var(--lux-text-sm)/1 var(--lux-font-heading);
+  color: var(--lux-text-muted);
+}
+[data-var="v9"] .v9__mode:hover { color: var(--lux-text); background: var(--lux-surface-2); }
+/* Selected: underline PLUS weight PLUS a luminance step — never hue alone. */
+[data-var="v9"] .v9__mode.is-on {
+  color: var(--lux-accent);
+  font-weight: 800;
+  border-bottom-color: var(--lux-accent-fill);
+}
+[data-var="v9"] .v9__logo { margin-left: auto; height: 18px; display: block; }
+
+/* ---- 2 · chart bar: title, i, Chart-menu, step-in-words ---- */
+[data-var="v9"] .v9__chartbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+}
+[data-var="v9"] .v9__title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 var(--lux-text-base)/1.15 var(--lux-font-heading);
+  color: var(--lux-text);
+}
+[data-var="v9"] .v9__info {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--lux-text-muted);
+}
+[data-var="v9"] .v9__info:hover,
+[data-var="v9"] .v9__info[aria-expanded="true"] { color: var(--lux-accent); background: var(--lux-accent-subtle); }
+[data-var="v9"] .v9__menubtn,
+[data-var="v9"] .v9__stepbtn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+  color: var(--lux-text);
+}
+[data-var="v9"] .v9__menubtn { margin-left: auto; }
+[data-var="v9"] .v9__stepbtn { color: var(--lux-text-muted); }
+[data-var="v9"] .v9__menubtn:hover,
+[data-var="v9"] .v9__stepbtn:hover { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
+[data-var="v9"] .v9__menubtn[aria-expanded="true"] svg:last-child,
+[data-var="v9"] .v9__stepbtn[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+[data-var="v9"] .v9__menubtn svg:last-child,
+[data-var="v9"] .v9__stepbtn svg:last-child { transition: transform var(--lux-transition); }
+
+/* ---- the popovers hanging off the chart bar ---- */
+[data-var="v9"] .v9__pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: var(--lux-z-popover);
+  min-width: 200px;
+  max-width: 100%;
+  padding: 4px;
+  background: var(--lux-overlay);
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-md);
+  box-shadow: var(--lux-shadow-2);
+}
+[data-var="v9"] .v9__pop[hidden] { display: none; }
+[data-var="v9"] .v9__group {
+  padding: 6px 8px 2px;
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+[data-var="v9"] .v9__mi {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 3px 8px;
+  border-radius: var(--lux-radius-sm);
+  font: 600 var(--lux-text-sm)/1.2 var(--lux-font-body);
+  color: var(--lux-text);
+  text-align: left;
+}
+[data-var="v9"] .v9__mi:hover { background: var(--lux-surface-2); }
+/* Checked: fill PLUS weight PLUS the check mark at the end of the row. */
+[data-var="v9"] .v9__mi[aria-checked="true"] { background: var(--lux-accent-subtle); font-weight: 800; }
+[data-var="v9"] .v9__mi-word { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-var="v9"] .v9__mi-check { display: inline-flex; flex: none; color: var(--lux-accent); }
+/* The info popover wears the brand corner and the house info colours. */
+[data-var="v9"] .v9__pop--info {
+  width: 300px;
+  padding: 10px 12px;
+  background: var(--lux-info-popover-bg);
+  color: var(--lux-info-popover-fg);
+  border-radius: var(--lux-radius-brand);
+}
+[data-var="v9"] .v9__pop-h { margin: 0 0 4px; font: 700 var(--lux-text-sm)/1.2 var(--lux-font-heading); }
+[data-var="v9"] .v9__pop-p { margin: 0 0 6px; font-size: var(--lux-text-xs); line-height: 1.4; }
+[data-var="v9"] .v9__pop-p:last-child { margin-bottom: 0; }
+
+/* ---- 3 · the year navigator: a real chart with a brush over it ---- */
+[data-var="v9"] .v9__yearwrap { position: relative; }
+/* Both painted results are flattened: the column itself is the panel. */
+[data-var="v9"] .res__panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  gap: 6px;
+}
+[data-var="v9"] .res__head,
+[data-var="v9"] .res__kpis { display: none; }
+[data-var="v9"] .v9__year .res__legend { display: none; }
+[data-var="v9"] .v9__year .res__svg { aspect-ratio: 400 / 120; }
+/* Dimmed fills: the navigator is context, the detail chart is the message. */
+[data-var="v9"] .v9__year .res__area { opacity: 0.5; }
+[data-var="v9"] .v9__year .res__line { opacity: 0.8; }
+
+/* The brush overlay sits exactly on the plot area of the 400x120 viewBox:
+   6 px padding left/right, 8 px top, 16 px tick strip below. */
+[data-var="v9"] .v9__brush {
+  position: absolute;
+  left: calc(100% * 6 / 400);
+  right: calc(100% * 6 / 400);
+  top: calc(100% * 8 / 120);
+  bottom: calc(100% * 16 / 120);
+  cursor: crosshair;
+  touch-action: none;
+}
+[data-var="v9"] .v9__band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  background: color-mix(in srgb, var(--lux-accent) 16%, transparent);
+  border-left: 2px solid var(--lux-accent);
+  border-right: 2px solid var(--lux-accent);
+  border-radius: 3px;
+  cursor: grab;
+}
+[data-var="v9"] .v9__brush.is-dragging,
+[data-var="v9"] .v9__brush.is-dragging .v9__band { cursor: grabbing; }
+[data-var="v9"] .v9__handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ew-resize;
+}
+[data-var="v9"] .v9__grip {
+  width: 5px;
+  height: 60%;
+  min-height: 24px;
+  border-radius: var(--lux-radius-full);
+  background: var(--lux-accent-fill);
+  border: 1px solid var(--lux-surface);
+  box-shadow: var(--lux-shadow-1);
+}
+[data-var="v9"] .v9__handle:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
+
+/* ---- 4 · the four bookmarks + the free window in words ---- */
+[data-var="v9"] .v9__chips { display: flex; align-items: center; gap: 6px; min-height: 24px; }
+[data-var="v9"] .v9__chiprow { display: flex; gap: 3px; }
+[data-var="v9"] .v9__chip {
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-full);
+  background: var(--lux-surface-2);
+  color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+}
+[data-var="v9"] .v9__chip:hover { color: var(--lux-text); border-color: var(--lux-accent-border); }
+/* Selected: filled PLUS weight 800 — the fill is a large luminance step. */
+[data-var="v9"] .v9__chip.is-on {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+}
+[data-var="v9"] .v9__free {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--lux-text-xs);
+  font-weight: 700;
+  color: var(--lux-accent);
+}
+
+/* ---- 5 · the detail chart (data-main-chart) + its legend ---- */
+[data-var="v9"] [data-main-chart] .res__svg { aspect-ratio: 400 / 240; }
+[data-var="v9"] .res__legend { gap: 2px; }
+[data-var="v9"] .res__legend-row { line-height: 1.25; }
+
+/* ---- 6 · carrier, in words ---- */
+[data-var="v9"] .v9__carrier { display: flex; align-items: center; gap: 3px; min-height: 24px; }
+[data-var="v9"] .v9__rowword {
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+[data-var="v9"] .v9__carrier .v9__rowword { margin-right: 5px; }
+[data-var="v9"] .v9__car {
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface-2);
+  color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+}
+[data-var="v9"] .v9__car:hover { color: var(--lux-text); border-color: var(--lux-accent-border); }
+[data-var="v9"] .v9__car.is-on {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+}
+
+/* ---- 7 · key figures: four rows, the last two behind the toggle ---- */
+[data-var="v9"] .v9__figs { display: flex; flex-direction: column; }
+[data-var="v9"] .v9__figs-head { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
+[data-var="v9"] .v9__figs-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--lux-radius-sm);
+  color: var(--lux-text-muted);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+}
+[data-var="v9"] .v9__figs-toggle:hover { color: var(--lux-text); border-color: var(--lux-border-strong); }
+[data-var="v9"] .v9__figs-toggle svg { transition: transform var(--lux-transition); }
+[data-var="v9"] .v9__figs-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+[data-var="v9"] .v9__fig {
+  display: grid;
+  grid-template-columns: 1fr auto minmax(64px, auto);
+  gap: 10px;
+  align-items: baseline;
+  min-height: 17px;
+  font-size: var(--lux-text-xs);
+  line-height: 1.35;
+}
+[data-var="v9"] .v9__fig + .v9__fig { border-top: 1px dashed var(--lux-border); }
+[data-var="v9"] .v9__fig-label { color: var(--lux-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-var="v9"] .v9__fig-val { font-weight: 700; color: var(--lux-text); font-variant-numeric: tabular-nums; }
+[data-var="v9"] .v9__fig-unit { margin-left: 3px; font-weight: 400; color: var(--lux-text-muted); }
+[data-var="v9"] .v9__fig-delta { text-align: right; color: var(--lux-text-faint); font-variant-numeric: tabular-nums; }
+
+/* ---- 8 · the compute act: the column's ONE yellow surface ---- */
+[data-var="v9"] .v9__calc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: var(--lux-radius-md);
+  background: var(--lux-brand-yellow);
+  color: var(--lux-brand-black);
+  font: 600 var(--lux-text-sm)/1.2 var(--lux-font-body);
+}
+[data-var="v9"] .v9__calc:hover { box-shadow: var(--lux-shadow-1); }
+[data-var="v9"] .v9__calc-ic { display: inline-flex; flex: none; }
+[data-var="v9"] .v9__calc-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-var="v9"] .v9__calc-words b { font-weight: 800; }
+[data-var="v9"] .v9__calc-sub { font-size: var(--lux-text-xs); font-weight: 600; }
+[data-var="v9"] .v9__calc.is-done .v9__calc-sub { font-weight: 800; }
