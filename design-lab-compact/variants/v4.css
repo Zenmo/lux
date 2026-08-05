@@ -1,0 +1,212 @@
+/* ============================================================================
+   VARIANT 4 — "Sentence". Every selector is scoped to [data-var="v4"].
+
+   Corner language: everything on the column is the small radius (or square),
+   EXCEPT the popover, which is the one element carrying the Zenmo brand shape
+   (border-radius: 6px 6px 6px 20px). All colour through tokens; the yellow
+   compute bar is the column's single yellow surface, black text on it.
+   ============================================================================ */
+
+[data-var="v4"] {
+  position: relative;                 /* the popovers position against this */
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+[data-var="v4"] button { font: inherit; cursor: pointer; }
+
+/* ------------------------------------------------------------- the card -- */
+
+[data-var="v4"] .v4 {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 6px 10px 8px;
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+  box-shadow: var(--lux-shadow-1);
+}
+
+/* ------------------------------------------- header: logo + mode line-tabs */
+
+[data-var="v4"] .v4__top {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 28px;
+}
+[data-var="v4"] .v4__logo { display: block; height: 18px; width: auto; flex: none; }
+[data-var="v4"] .v4__modes { display: flex; gap: 2px; }
+[data-var="v4"] .v4__mtab {
+  border: 0; background: transparent;
+  padding: 4px 8px; min-height: 26px;
+  border-bottom: 3px solid transparent;
+  border-radius: 4px 4px 0 0;
+  color: var(--lux-text-muted);
+  font: 600 var(--lux-text-sm)/1 var(--lux-font-body);
+  transition: background var(--lux-transition), color var(--lux-transition);
+}
+[data-var="v4"] .v4__mtab:hover:not(.is-on) { color: var(--lux-text); }
+/* Active: fill PLUS weight PLUS the underline bar — never hue alone. */
+[data-var="v4"] .v4__mtab.is-on {
+  background: var(--lux-accent-subtle);
+  border-bottom-color: var(--lux-accent-fill);
+  color: var(--lux-text);
+  font-weight: 800;
+}
+
+/* --------------------------------------------------------- THE SENTENCE -- */
+
+[data-var="v4"] .v4__line {
+  margin: 0; min-height: 48px;        /* two 24px lines, reserved so the chart top holds still */
+  font-size: 14px; line-height: 24px;
+  color: var(--lux-text-muted);       /* connectors quiet, tokens full ink */
+}
+[data-var="v4"] .v4__tok {
+  display: inline-block; vertical-align: top;
+  min-height: 24px; min-width: 24px; padding: 0 3px;
+  border: 0; border-radius: 4px;
+  background: transparent; color: var(--lux-text);
+  font: 700 14px/24px var(--lux-font-body);
+  text-decoration: underline dotted var(--lux-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  transition: background var(--lux-transition);
+}
+[data-var="v4"] .v4__tok:hover,
+[data-var="v4"] .v4__tok[aria-expanded="true"] {
+  background: var(--lux-accent-subtle);
+  text-decoration-style: solid;
+}
+[data-var="v4"] .v4__info {
+  display: inline-grid; place-items: center; vertical-align: top;
+  width: 24px; height: 24px; margin-left: 4px;
+  border: 0; border-radius: var(--lux-radius-sm);
+  background: transparent; color: var(--lux-text-muted);
+}
+[data-var="v4"] .v4__info:hover,
+[data-var="v4"] .v4__info[aria-expanded="true"] { color: var(--lux-text); background: var(--lux-surface-2); }
+
+/* ------------------------------------------------- the result surface ---- */
+/* The shared markup, reframed: the column card is the frame, so the panel
+   sheds its own chrome; head and KPI tiles are hidden (title lives in the
+   sentence, figures in the drawer). Chart viewBox is 300 — see chartH. */
+
+[data-var="v4"] .res__panel {
+  padding: 0; border: 0; border-radius: 0; box-shadow: none;
+  background: transparent; gap: 4px;
+}
+[data-var="v4"] .res__head, [data-var="v4"] .res__kpis { display: none; }
+[data-var="v4"] .res__svg { aspect-ratio: 400 / 300; }
+[data-var="v4"] .res__legend { gap: 2px; }
+
+/* ------------------------------------------------- key figures drawer ---- */
+
+[data-var="v4"] .v4__figrow {
+  display: flex; align-items: center; gap: 6px;
+  width: 100%; min-height: 26px; padding: 2px 4px; margin-top: 2px;
+  border: 0; border-top: 1px solid var(--lux-border); border-radius: 0;
+  background: transparent; color: var(--lux-text-muted);
+  font: 700 var(--lux-text-sm)/1 var(--lux-font-body); text-align: left;
+}
+[data-var="v4"] .v4__figrow:hover { color: var(--lux-text); }
+[data-var="v4"] .v4__figrow-ic { display: inline-flex; transition: transform var(--lux-transition); }
+[data-var="v4"] .v4__figrow[aria-expanded="true"] .v4__figrow-ic { transform: rotate(90deg); }
+
+[data-var="v4"] .v4__figs { display: flex; flex-direction: column; gap: 2px; padding: 2px 4px 4px; }
+[data-var="v4"] .v4__fig {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 10px;
+  align-items: baseline; min-height: 22px;
+  font-size: var(--lux-text-sm);
+}
+[data-var="v4"] .v4__fig-l { color: var(--lux-text-muted); }
+[data-var="v4"] .v4__fig-v { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--lux-text); }
+[data-var="v4"] .v4__fig-u { margin-left: 3px; font-size: var(--lux-text-xs); font-weight: 400; color: var(--lux-text-muted); }
+[data-var="v4"] .v4__fig-d { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+
+/* --------------------------------------------------- the compute bar ----- */
+/* The column's single yellow surface: brand yellow, black text, both themes. */
+
+[data-var="v4"] .v4__calc {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 36px; margin-top: 2px;
+  border: 0; border-radius: var(--lux-radius-sm);
+  background: var(--lux-brand-yellow); color: var(--lux-brand-black);
+  font: 700 14px/1 var(--lux-font-body);
+  transition: background var(--lux-transition);
+}
+[data-var="v4"] .v4__calc:hover { background: color-mix(in srgb, var(--lux-brand-yellow) 86%, var(--lux-brand-black)); }
+[data-var="v4"] .v4__calc-ic { display: inline-flex; }
+
+/* screen-reader confirmation, zero pixels */
+[data-var="v4"] .v4__live {
+  position: absolute; width: 1px; height: 1px; margin: 0; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* ------------------------------------------------------- the popover ----- */
+/* The ONE element on this column carrying the Zenmo brand shape. */
+
+[data-var="v4"] .v4__pop {
+  position: absolute; z-index: var(--lux-z-popover);
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 6px;
+  background: var(--lux-overlay); color: var(--lux-text);
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-brand);
+  box-shadow: var(--lux-shadow-2);
+  max-width: calc(100% - 8px);
+}
+[data-var="v4"] .v4__pop--mode,
+[data-var="v4"] .v4__pop--carrier,
+[data-var="v4"] .v4__pop--resolution { width: 200px; }
+[data-var="v4"] .v4__pop--chart { width: 236px; }
+[data-var="v4"] .v4__pop--period { width: 330px; }
+[data-var="v4"] .v4__pop--info { width: 250px; padding: 8px 10px; gap: 4px; }
+
+[data-var="v4"] .v4__pop-list { display: flex; flex-direction: column; gap: 1px; }
+[data-var="v4"] .v4__pop-group + .v4__pop-group {
+  margin-top: 3px; padding-top: 3px;
+  border-top: 1px solid var(--lux-border);
+}
+[data-var="v4"] .v4__pop-h {
+  display: block; padding: 3px 6px 1px;
+  font: 700 var(--lux-text-xs)/1.2 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+
+[data-var="v4"] .v4__opt {
+  display: grid; grid-template-columns: 20px 1fr 16px; align-items: center; gap: 7px;
+  width: 100%; min-height: 26px; padding: 3px 6px;
+  border: 0; border-radius: 4px;
+  background: transparent; color: var(--lux-text);
+  font: 600 var(--lux-text-sm)/1.2 var(--lux-font-body); text-align: left;
+  transition: background var(--lux-transition);
+}
+[data-var="v4"] .v4__opt:hover:not(.is-on) { background: var(--lux-surface-2); }
+/* Active: fill PLUS weight PLUS the check mark — never hue alone. */
+[data-var="v4"] .v4__opt.is-on { background: var(--lux-accent-subtle); font-weight: 800; }
+[data-var="v4"] .v4__opt-ic { display: inline-flex; color: var(--lux-accent); }
+[data-var="v4"] .v4__opt-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-var="v4"] .v4__opt-ck { display: inline-flex; visibility: hidden; color: var(--lux-accent); }
+[data-var="v4"] .v4__opt.is-on .v4__opt-ck { visibility: visible; }
+
+/* the year strip inside the period popover — pointer path; presets below are
+   the keyboard path */
+[data-var="v4"] .v4__brush {
+  margin: 2px 2px 0;
+  border: 1px solid var(--lux-border); border-radius: 4px;
+  overflow: hidden;
+  cursor: ew-resize;
+  touch-action: none;
+}
+[data-var="v4"] .v4__brush .nav__svg { height: 40px; }
+[data-var="v4"] .v4__pop-win {
+  margin: 0 2px 2px; padding: 0 4px;
+  font-size: var(--lux-text-xs); color: var(--lux-text-muted);
+}
+
+/* the ⓘ stub */
+[data-var="v4"] .v4__pop-t {
+  margin: 0; display: flex; align-items: center; gap: 6px;
+  font: 800 var(--lux-text-sm)/1.2 var(--lux-font-body); color: var(--lux-text);
+}
+[data-var="v4"] .v4__pop-b { margin: 0; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+[data-var="v4"] .v4__pop-stub { margin: 0; font-size: var(--lux-text-xs); font-style: italic; color: var(--lux-text-faint); }
