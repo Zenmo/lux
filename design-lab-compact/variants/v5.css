@@ -1,0 +1,261 @@
+/* ============================================================================
+   VARIANT 5 — "Bevel". The sober engineer's column.
+
+   Form language: Braun-flat. No shadows, no rounded corners, no filled
+   surfaces except the active state (teal fill + weight). Structure is carried
+   by 1 px hairlines. The signature is ONE cut corner — bottom-left, 12 px,
+   clip-path — on the column and on the calculate band, nowhere else (the
+   HOLON cut). Yellow appears exactly once at rest: the calculate band's 6 px
+   left edge. Focus is the GOV.UK yellow/black construction, and this variant
+   is the demonstration of that recipe.
+
+   Every selector is scoped to [data-var="v5"]. Colours are tokens only.
+   ============================================================================ */
+
+[data-var="v5"] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border-strong);
+  /* the HOLON cut: one bevelled corner, bottom-left, 12 px */
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  padding: 6px 12px 14px;
+}
+[data-var="v5"] button { font: inherit; cursor: pointer; }
+
+/* ---------------------------------------- row 1: mode words left, logo right */
+[data-var="v5"] .bv-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 32px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--lux-border);
+}
+[data-var="v5"] .bv-modes { display: inline-flex; gap: 2px; }
+[data-var="v5"] .bv-mode {
+  min-height: 26px;
+  padding: 3px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--lux-text-muted);
+  font: 600 var(--lux-text-sm)/1 var(--lux-font-body);
+}
+[data-var="v5"] .bv-mode:hover:not(.is-on) { color: var(--lux-text); }
+/* The one fill in the column at rest: teal PLUS weight — never hue alone. */
+[data-var="v5"] .bv-mode.is-on {
+  background: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+}
+/* The mark is teal; in dark it stands on a quiet paper chip (the token is
+   white in light, so the chip vanishes there), never a recolour. */
+[data-var="v5"] .bv-logohold {
+  flex: none;
+  display: inline-flex; align-items: center;
+  padding: 3px 6px;
+  background: var(--lux-tabbar-active-bg);
+}
+[data-var="v5"] .bv-logo { display: block; height: 17px; width: auto; }
+
+/* ------------------------- row 2: title (HOLONline) + i, chart select right */
+[data-var="v5"] .bv-charthead {
+  position: relative;
+  display: flex; align-items: center; gap: 6px;
+  min-height: 34px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--lux-border);
+}
+[data-var="v5"] .bv-title {
+  margin: 0;
+  font: 400 15px/1.15 var(--lux-font-heading);
+  letter-spacing: 0.02em;
+  color: var(--lux-text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+[data-var="v5"] .bv-info {
+  flex: none;
+  display: inline-grid; place-items: center;
+  width: 24px; height: 24px;
+  border: 0;
+  background: transparent;
+  color: var(--lux-text-muted);
+}
+[data-var="v5"] .bv-info:hover { color: var(--lux-text); }
+[data-var="v5"] .bv-info[aria-expanded="true"] {
+  color: var(--lux-text);
+  background: var(--lux-surface-2);
+}
+
+/* the stub popover under the title row — flat, hairline, no shadow */
+[data-var="v5"] .bv-pop {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 5;
+  width: min(320px, 100%);
+  padding: 8px 10px;
+  background: var(--lux-overlay);
+  border: 1px solid var(--lux-border-strong);
+  font-size: var(--lux-text-xs);
+  color: var(--lux-text-muted);
+}
+[data-var="v5"] .bv-pop[hidden] { display: none; }
+[data-var="v5"] .bv-pop__name { margin: 0 0 2px; font-weight: 700; color: var(--lux-text); }
+[data-var="v5"] .bv-pop__blurb { margin: 0; }
+
+/* ------------------------------- the native selects, styled as quiet knobs */
+/* Borders and typography only — the option list stays the OS's own. */
+[data-var="v5"] .bv-select {
+  height: 26px;
+  min-width: 0;
+  padding: 0 4px;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: 0;
+  background: var(--lux-surface);
+  color: var(--lux-text);
+  font: 600 var(--lux-text-xs)/1.2 var(--lux-font-body);
+}
+[data-var="v5"] .bv-select--chart { margin-left: auto; max-width: 170px; }
+[data-var="v5"] .bv-select--res { margin-left: auto; }
+
+/* --------------------- row 3: period select + ‹ › steppers, carrier, resolution */
+[data-var="v5"] .bv-period {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+  min-height: 30px;
+  padding: 2px 0 3px;
+  border-bottom: 1px solid var(--lux-border);
+}
+[data-var="v5"] .bv-step {
+  width: 24px; height: 28px;
+  display: inline-grid; place-items: center;
+  padding: 0;
+  border: 1px solid var(--lux-border-strong);
+  background: var(--lux-surface);
+  color: var(--lux-text);
+  font: 600 16px/1 var(--lux-font-body);
+}
+[data-var="v5"] .bv-step:hover { background: var(--lux-surface-2); }
+
+/* ------------------------------------------------ the chart, high and tall */
+[data-var="v5"] .bv-result { margin-top: 6px; }
+/* The shared result surface, flattened into the column: no card of its own. */
+[data-var="v5"] .res__panel {
+  padding: 0; gap: 6px;
+  background: transparent;
+  border: 0; border-radius: 0; box-shadow: none;
+}
+/* Head and KPI tiles are re-drawn elsewhere in this column, not deleted:
+   the title lives in row 2, the six figures in the ledger below. */
+[data-var="v5"] .res__head { display: none; }
+[data-var="v5"] .res__kpis { display: none; }
+/* Paired with ctx.set({chartH: 260}) at mount. */
+[data-var="v5"] .res__svg { aspect-ratio: 400 / 260; }
+/* Filled square = demand, OPEN circle = production: a weight cue, not a hue. */
+[data-var="v5"] .res__legend-mark--circle {
+  background: transparent;
+  border: 2px solid currentColor;
+}
+
+/* -------------------------------------- the selection in words, then the ledger */
+[data-var="v5"] .bv-showing {
+  margin: 6px 0 0;
+  font-size: var(--lux-text-xs);
+  color: var(--lux-text-muted);
+}
+[data-var="v5"] .bv-showing__key {
+  margin-right: 6px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+
+[data-var="v5"] .bv-kpis { margin-top: 4px; border-top: 1px solid var(--lux-border); }
+[data-var="v5"] .bv-kpi {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  column-gap: 10px;
+  align-items: baseline;
+  min-height: 24px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--lux-border);
+  font-variant-numeric: tabular-nums;
+}
+[data-var="v5"] .bv-kpi__label { font-size: var(--lux-text-xs); font-weight: 600; color: var(--lux-text-muted); }
+[data-var="v5"] .bv-kpi__delta { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+[data-var="v5"] .bv-kpi__value { font-size: var(--lux-text-sm); font-weight: 700; color: var(--lux-text); }
+[data-var="v5"] .bv-kpi__unit { margin-left: 4px; font-size: var(--lux-text-xs); font-weight: 400; color: var(--lux-text-muted); }
+
+/* --------------------------- the calculate band: flat, one yellow edge, cut */
+/* Black-on-white in light, white-on-black in dark — both straight from the
+   surface/text tokens. The 6 px yellow edge is the column's only yellow at
+   rest, and the band carries the same 12 px cut corner as the column. */
+[data-var="v5"] .bv-calc {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  margin-top: 8px;
+  padding: 0 12px 0 14px;
+  border: 1px solid var(--lux-text);
+  border-left: 6px solid var(--lux-brand-yellow);
+  background: var(--lux-surface);
+  color: var(--lux-text);
+  text-align: left;
+  font: 700 var(--lux-text-sm)/1 var(--lux-font-body);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+[data-var="v5"] .bv-calc:hover { background: var(--lux-surface-2); }
+[data-var="v5"] .bv-calc__note {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: var(--lux-text-xs);
+  font-weight: 400;
+  color: var(--lux-text-muted);
+}
+/* The confirmation changes the WORDS and adds a check icon; colour is extra. */
+[data-var="v5"] .bv-calc.is-done .bv-calc__note {
+  color: var(--lux-success-fg);
+  font-weight: 700;
+}
+
+/* the screen-reader confirmation, never a visible pixel */
+[data-var="v5"] .bv-live {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* =================================================== focus: the GOV.UK recipe */
+/* Buttons: yellow fill, black ink, black underline (0 -2px yellow, 0 4px
+   black). Selects and the chart: yellow outline with a black inset. Both
+   read in either theme without depending on hue, and both out-rank the lab's
+   teal floor by specificity. Kept at the end of the file so the focus state
+   also wins over .is-on at equal specificity. */
+[data-var="v5"] .bv-mode:focus-visible,
+[data-var="v5"] .bv-step:focus-visible,
+[data-var="v5"] .bv-info:focus-visible {
+  outline: 3px solid transparent;
+  background: var(--lux-brand-yellow);
+  color: var(--lux-brand-black);
+  box-shadow: 0 -2px 0 0 var(--lux-brand-yellow), 0 4px 0 0 var(--lux-brand-black);
+}
+/* The band is clipped, so its black line is inset — same construction, kept
+   inside its own cut shape. */
+[data-var="v5"] .bv-calc:focus-visible {
+  outline: 3px solid transparent;
+  background: var(--lux-brand-yellow);
+  color: var(--lux-brand-black);
+  box-shadow: inset 0 -4px 0 0 var(--lux-brand-black);
+}
+[data-var="v5"] .bv-calc:focus-visible .bv-calc__note { color: var(--lux-brand-black); }
+[data-var="v5"] .bv-select:focus-visible {
+  outline: 3px solid var(--lux-brand-yellow);
+  outline-offset: 0;
+  box-shadow: inset 0 0 0 2px var(--lux-brand-black);
+}
+[data-var="v5"] .res__svg:focus-visible {
+  outline: 3px solid var(--lux-brand-yellow);
+  outline-offset: 0;
+  box-shadow: 0 4px 0 0 var(--lux-brand-black);
+}
