@@ -1,0 +1,404 @@
+/* ============================================================================
+   VARIANT 8 — "Cockpit". Density with discipline.
+
+   Every selector is scoped to [data-var="v8"]. One corner radius (sm), one
+   secondary text size (12 px), fill PLUS weight on every active state — the
+   owner is colourblind and hue never carries meaning alone. All colour comes
+   from lux-tokens.css, so both themes work without a single override here.
+   ============================================================================ */
+
+[data-var="v8"] {
+  display: block;
+  width: 100%;
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+  /* the one custom value: the figures overlay's see-through surface — token
+     colour, own transparency */
+  --v8-glass: color-mix(in srgb, var(--lux-surface) 86%, transparent);
+}
+[data-var="v8"] button { font: inherit; cursor: pointer; }
+
+[data-var="v8"] .v8__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+  box-shadow: var(--lux-shadow-1);
+}
+
+/* ---- 1. head strip: mode segment + logo ---------------------------------- */
+
+[data-var="v8"] .v8__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+[data-var="v8"] .v8__logo { display: block; height: 18px; width: auto; flex: none; }
+
+[data-var="v8"] .v8__seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+}
+[data-var="v8"] .v8__seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--lux-text-muted);
+  font-size: var(--lux-text-xs);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background var(--lux-transition), color var(--lux-transition);
+}
+[data-var="v8"] .v8__seg-btn:hover:not(.is-on) { color: var(--lux-text); }
+/* active = fill + weight, never hue alone */
+[data-var="v8"] .v8__seg-btn.is-on {
+  background: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+}
+
+/* ---- 2. the chart grid: nine chips, two rows, thin rule per mode group --- */
+
+[data-var="v8"] .v8__charts { display: flex; flex-direction: column; gap: 3px; }
+[data-var="v8"] .v8__chartrow { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+[data-var="v8"] .v8__chartgroup { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+[data-var="v8"] .v8__chartgroup--sep {
+  border-left: 1px solid var(--lux-border-strong);
+  margin-left: 3px;
+  padding-left: 6px;
+}
+[data-var="v8"] .v8__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 6px;
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface);
+  color: var(--lux-text-muted);
+  font-size: var(--lux-text-xs);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background var(--lux-transition), color var(--lux-transition), border-color var(--lux-transition);
+}
+[data-var="v8"] .v8__chip .lab-ic { flex: none; }
+[data-var="v8"] .v8__chip:hover:not(.is-on) { color: var(--lux-text); border-color: var(--lux-border-strong); }
+[data-var="v8"] .v8__chip.is-on {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+}
+
+/* ---- 3. parameter row: carrier left, resolution right -------------------- */
+
+[data-var="v8"] .v8__params {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* ---- 4. the period row: label — dual-handle slider — window in words ----- */
+
+[data-var="v8"] .v8__period {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+[data-var="v8"] .v8__period-name {
+  flex: none;
+  font-size: var(--lux-text-xs);
+  font-weight: 700;
+  color: var(--lux-text-faint);
+}
+[data-var="v8"] .v8__period-label {
+  flex: none;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: var(--lux-text-xs);
+  color: var(--lux-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+[data-var="v8"] .v8__track {
+  position: relative;
+  flex: 1 1 120px;
+  min-width: 120px;
+  height: 24px;
+  touch-action: none;
+}
+[data-var="v8"] .v8__rail {
+  position: absolute;
+  left: 0; right: 0; top: 2px; bottom: 2px;
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+}
+[data-var="v8"] .v8__band {
+  position: absolute;
+  top: 2px; bottom: 2px;
+  background: var(--lux-accent-subtle);
+  border: 1px solid var(--lux-accent-border);
+  border-radius: 3px;
+  pointer-events: none;
+}
+/* the four preset notches: a letter over a tick, 24 px hit, fill + weight when on */
+[data-var="v8"] .v8__notch {
+  position: absolute;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lux-radius-sm);
+  background: transparent;
+  color: var(--lux-text-muted);
+  font-size: var(--lux-text-xs);
+  font-weight: 700;
+  line-height: 1;
+  z-index: 1;
+}
+[data-var="v8"] .v8__notch::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 2px;
+  height: 5px;
+  background: currentColor;
+}
+[data-var="v8"] .v8__notch:hover { color: var(--lux-text); }
+[data-var="v8"] .v8__notch.is-on {
+  background: var(--lux-accent-subtle);
+  color: var(--lux-accent);
+  font-weight: 800;
+  text-decoration: underline;
+}
+/* the two handles: 24 px hit, a 10x22 accent bar drawn inside it */
+[data-var="v8"] .v8__handle {
+  position: absolute;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  transform: translateX(-50%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 2;
+}
+[data-var="v8"] .v8__handle::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 22px;
+  background: var(--lux-accent-fill);
+  border: 1px solid var(--lux-surface);
+  border-radius: 3px;
+  box-shadow: var(--lux-shadow-1);
+}
+[data-var="v8"] .v8__handle:hover::before { background: var(--lux-accent-fill-hover); }
+
+/* ---- 5. the chart, with the figures overlay in its corner ---------------- */
+
+[data-var="v8"] .v8__chartwrap { position: relative; }
+
+/* the shared result surface, flattened: the panel around it is ours, and the
+   head, KPI tiles and stock legend are re-homed elsewhere in this column */
+[data-var="v8"] .res__panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  gap: 0;
+}
+[data-var="v8"] .res__head,
+[data-var="v8"] .res__kpis,
+[data-var="v8"] .res__legend { display: none; }
+[data-var="v8"] .res__svg { aspect-ratio: 400 / 240; }
+
+[data-var="v8"] .v8__figs-toggle {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  background: var(--v8-glass);
+  color: var(--lux-text-muted);
+  font-size: var(--lux-text-xs);
+  font-weight: 600;
+  line-height: 1;
+}
+[data-var="v8"] .v8__figs-toggle:hover { color: var(--lux-text); }
+[data-var="v8"] .v8__figs-check { display: none; }
+/* on = fill + weight + the check mark — three cues */
+[data-var="v8"] .v8__figs-toggle.is-on {
+  background: var(--lux-accent-fill);
+  border-color: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  font-weight: 800;
+}
+[data-var="v8"] .v8__figs-toggle.is-on .v8__figs-check { display: inline; }
+
+[data-var="v8"] .v8__figs {
+  position: absolute;
+  top: 30px;
+  right: 2px;
+  z-index: 2;
+  pointer-events: none;              /* the axis hover passes straight through */
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 250px;
+  padding: 6px 8px;
+  background: var(--v8-glass);
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  font-size: var(--lux-text-xs);
+  line-height: 1.25;
+}
+[data-var="v8"] .v8__figs[hidden] { display: none; }
+[data-var="v8"] .v8__fig {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: baseline;
+  gap: 8px;
+}
+[data-var="v8"] .v8__fig-l { color: var(--lux-text-muted); white-space: nowrap; }
+[data-var="v8"] .v8__fig-v {
+  color: var(--lux-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+[data-var="v8"] .v8__fig-d { color: var(--lux-text-faint); white-space: nowrap; }
+
+/* ---- 6. the legend, one inline row --------------------------------------- */
+
+[data-var="v8"] .v8__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 12px;
+  min-height: 18px;
+  font-size: var(--lux-text-xs);
+}
+[data-var="v8"] .v8__leg { display: inline-flex; align-items: center; gap: 5px; }
+[data-var="v8"] .v8__leg .res__legend-mark { flex: none; }
+[data-var="v8"] .v8__leg-n { color: var(--lux-text); }
+[data-var="v8"] .v8__leg-v { color: var(--lux-text-muted); font-variant-numeric: tabular-nums; }
+[data-var="v8"] .v8__leg-s { color: var(--lux-text-muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ---- 7. the showing line: ⓘ + the whole selection in words --------------- */
+
+[data-var="v8"] .v8__showing {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+[data-var="v8"] .v8__info {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface);
+  color: var(--lux-text-muted);
+}
+[data-var="v8"] .v8__info:hover { color: var(--lux-accent-strong); border-color: var(--lux-accent-border); }
+[data-var="v8"] .v8__info[aria-expanded="true"] {
+  background: var(--lux-accent-subtle);
+  border-color: var(--lux-accent-border);
+  color: var(--lux-accent);
+}
+[data-var="v8"] .v8__showing-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--lux-text-xs);
+  color: var(--lux-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+[data-var="v8"] .v8__pop {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: var(--lux-z-popover);
+  width: 280px;
+  max-width: 100%;
+  padding: 10px 12px;
+  background: var(--lux-info-popover-bg);
+  color: var(--lux-info-popover-fg);
+  border: 1px solid var(--lux-accent-border);
+  border-radius: var(--lux-radius-sm);
+  box-shadow: var(--lux-shadow-2);
+  font-size: var(--lux-text-xs);
+}
+[data-var="v8"] .v8__pop[hidden] { display: none; }
+[data-var="v8"] .v8__pop-t { display: block; font-size: var(--lux-text-sm); font-weight: 800; }
+[data-var="v8"] .v8__pop-b { margin: 4px 0 0; }
+[data-var="v8"] .v8__pop-s { margin: 6px 0 0; opacity: 0.8; }
+
+/* ---- 8. the compute band: the grey banner-as-button, as shipped ---------- */
+
+[data-var="v8"] .v8__cta {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-cta-bg);
+  color: var(--lux-brand-black);
+  font-size: var(--lux-text-xs);
+  font-weight: 700;
+  text-align: center;
+  transition: filter var(--lux-transition);
+}
+[data-var="v8"] .v8__cta:hover { filter: brightness(0.96); }
+
+/* ---- motion --------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  [data-var="v8"] * { transition: none !important; }
+}
