@@ -1,5 +1,5 @@
-# Working agreement
+﻿# Working agreement
 
-The chat is for talking; the overview lives in Obsidian, in the `lux2-vault\` folder of this repo. The agreement itself is a note in the vault, so Auke can read and adjust it there, and is auto-loaded below:
-
-@lux2-vault/Workflow.md
+The chat is for talking; the overview lives in Obsidian. Since 6 August 2026 the notes are no longer
+in this repository: they live in the shared Zenmo knowledge vault, in `C:\lore\projecten\lux2`.
+Why, and where everything else lives: `C:\lore\kennis\repo-en-vault-indeling.md`.
