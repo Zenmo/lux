@@ -1,6 +1,6 @@
 {
-	"name": "svelte-lib",
-	"version": "0.0.1",
+	"name": "lux-frontend",
+	"version": "0.1.0",
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build && npm run prepack",
@@ -30,14 +30,21 @@
 	"peerDependencies": {
 		"svelte": "^5.0.0"
 	},
+	"dependencies": {
+		"echarts": "^6.1.0",
+		"maplibre-gl": "^5.24.0",
+		"three": "^0.185.1"
+	},
 	"devDependencies": {
 		"@sveltejs/adapter-auto": "^7.0.1",
 		"@sveltejs/kit": "^2.63.0",
 		"@sveltejs/package": "^2.5.8",
+		"@tailwindcss/vite": "^4.3.2",
 		"@sveltejs/vite-plugin-svelte": "^7.1.2",
 		"publint": "^0.3.21",
 		"svelte": "^5.56.1",
 		"svelte-check": "^4.6.0",
+		"tailwindcss": "^4.3.2",
 		"typescript": "^6.0.3",
 		"vite": "^8.0.16"
 	},

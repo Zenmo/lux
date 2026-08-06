@@ -1,8 +1,7 @@
 import { mount } from 'svelte'
-import './app.css'
-import App from './App.svelte'
+import DemoProject from './DemoProject.svelte'
 
-const app = mount(App, {
+const app = mount(DemoProject, {
   target: document.getElementById('app')!,
 })
 
