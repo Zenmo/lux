@@ -5,4 +5,17 @@ import tailwindcss from '@tailwindcss/vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [tailwindcss(), svelte()],
+  resolve: {
+    conditions: ['development', 'svelte', 'browser'],
+    dedupe: ['svelte']
+  },
+  server: {
+    fs: {
+      allow: ['../../frontend', '.']
+    }
+  },
+  optimizeDeps: {
+    // make hot reload work for the shared components
+    exclude: ['lux-frontend']
+  }
 })

@@ -1,1 +1,5 @@
-/* The visual system is provided by the lux-frontend library. */
+
+@import 'tailwindcss';
+
+/* This instructs tailwind to search here for classes to generate */
+@source "../../../frontend/src";

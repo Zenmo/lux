@@ -28,6 +28,7 @@
   import { fmtMWh, fmt1 } from './format.js'
   import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing } from './api.js'
   import { themeState } from './theme.svelte.js'
+  import { setFavicon } from './favicon.js'
   import { t, tf } from './i18n/labels'
   import { langState } from './i18n/lang.svelte'
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
@@ -39,6 +40,7 @@
 
   initTheme()
   initLang()
+  setFavicon()
 
   // THE AREA CHOICE AS TWO ICONS (Auke, 27 Jul): "replace bedrijventerrein and woonwijk with a logo
   // showing resp. a factory and a home", with the text appearing on mouse-over. So no visible word any

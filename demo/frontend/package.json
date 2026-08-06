@@ -4,9 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "dependencies": {
-    "lux-frontend": "file:../../frontend",
-    "maplibre-gl": "^5.24.0",
-    "three": "^0.185.1"
+    "lux-frontend": "file:../../frontend"
   },
   "scripts": {
     "dev": "vite",
