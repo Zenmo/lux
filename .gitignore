@@ -63,6 +63,7 @@ node_modules
 dist
 dist-ssr
 *.local
+.svelte-kit
 
 # Editor directories and files
 .vscode/*

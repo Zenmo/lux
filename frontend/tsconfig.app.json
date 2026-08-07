@@ -4,7 +4,7 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
     "target": "es2023",
     "module": "esnext",
-    "types": ["svelte", "vite/client"],
+    "types": ["svelte", "vite/client", "geojson"],
     "allowArbitraryExtensions": true,
     "noEmit": true,
     /**
@@ -14,8 +14,13 @@
      * of JS in `.svelte` files.
      */
     "allowJs": true,
-    "checkJs": true,
+    // Set skipLibCheck to false for deeper type checks
+    "skipLibCheck": false,
+    // Set checkJs to true to type check Svelte markup
+    //"checkJs": true,
+    "isolatedModules": true,
     "moduleDetection": "force",
+    "declaration": true,
     "declarationMap": true
   },
   "include": ["src/**/*.ts", "src/**/*.js", "src/**/*.svelte"]
