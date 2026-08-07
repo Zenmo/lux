@@ -92,7 +92,6 @@ cd backend
 Keep the backend process running and open a new terminal:
 
 ```bash
-cd demo/frontend
 npm install --include=dev
 npm run dev
 ```
