@@ -1,25 +1,24 @@
 plugins {
     id("java")
-    id("com.diffplug.spotless") version "8.9.0"
+    // commented out to prevent the formatter from running accidentally
+//    id("com.diffplug.spotless") version "8.9.0"
 }
+
+//spotless {
+//    java {
+//        princeOfSpace()
+//        target("src/**/*.java")
+//    }
+//}
 
 repositories {
     mavenCentral()
 }
 
 dependencies {
-    // Entry points only: this module sequences the others, nothing depends on it,
-    // so everything here is implementation.
     implementation(project(":Engine"))
     implementation(project(":Loader"))
     implementation(project(":UIService"))
-}
-
-spotless {
-    java {
-        princeOfSpace()
-        target("src/**/*.java")
-    }
 }
 
 tasks.register<JavaExec>("runBusinessparkElectricity") {

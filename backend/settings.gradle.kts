@@ -32,9 +32,6 @@ dependencyResolutionManagement {
     }
 }
 
-//Project file: To be moved from backend
-include(":LUX_Demo")
-
 // Default lux packages
 include(":Loader")
 include(":UIService")

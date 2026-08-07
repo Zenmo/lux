@@ -21,12 +21,12 @@ public final class DemoData {
 
     public static String businessparkDb() {
         return System.getProperty("lux.demo.businesspark.db",
-                RepoRoot.get() + "/backend/LUX_Demo/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db");
+                RepoRoot.get() + "/demo/backend/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db");
     }
 
     public static String woonwijkDb() {
         return System.getProperty("lux.demo.woonwijk.db",
-                RepoRoot.get() + "/backend/LUX_Demo/data/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db");
+                RepoRoot.get() + "/demo/backend/data/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db");
     }
 
     /** Fail with a pointed message when the survey fixture is missing — 223 GCs instead of 225 is not a regression. */
