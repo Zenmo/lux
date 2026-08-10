@@ -76,15 +76,15 @@ Set-ExecutionPolicy -ExecutionPolicy Unrestricted
 Linux / Mac OS:
 
 ```bash
-cd backend
-./gradlew :LUX_Demo:runCatalogServer
+cd demo/backend
+./gradlew :runCatalogServer
 ```
 
 Windows:
 
 ```bat
-cd backend
-.\gradlew.bat :LUX_Demo:runCatalogServer
+cd demo\backend
+.\gradlew.bat :runCatalogServer
 ```
 
 ### Start frontend
