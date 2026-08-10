@@ -13,6 +13,10 @@
   // geworden. Roze wachtwoord-tagline, het beeldmerk en de witte binnenstip blijven exact zoals ze waren.
   // Niets is nagetekend en niets is opnieuw gezet.
   import { themeState } from '../theme.svelte.js'
+  import luxLogo from '../assets/LUX-logo.svg'
+  import luxLogoDark from '../assets/LUX-logo-dark.svg'
+  import zenmoLogo from '../assets/zenmo-logo.svg'
+  import zenmoLogoDark from '../assets/zenmo-logo-dark.svg'
 
   type Brand = 'lux' | 'zenmo'
   let { height = 32, brand = 'lux', alt = undefined }: { height?: number; brand?: Brand; alt?: string } =
@@ -20,9 +24,12 @@
 
   let failed = $state(false)
   const NAME: Record<Brand, string> = { lux: 'LUX energy twin', zenmo: 'Zenmo' }
-  const FILE: Record<Brand, string> = { lux: 'LUX-logo', zenmo: 'zenmo-logo' }
   const label = $derived(alt ?? NAME[brand])
-  const src = $derived(`/${FILE[brand]}${themeState.current === 'dark' ? '-dark' : ''}.svg`)
+  const src = $derived(
+    brand === 'lux'
+      ? (themeState.current === 'dark' ? luxLogoDark : luxLogo)
+      : (themeState.current === 'dark' ? zenmoLogoDark : zenmoLogo),
+  )
 </script>
 
 {#if failed}

@@ -1,0 +1,5 @@
+
+@import 'tailwindcss';
+
+/* This instructs tailwind to search here for classes to generate */
+@source "../../../frontend/src";

@@ -10,15 +10,18 @@ Documentation: [docs.lux.energy](https://docs.lux.energy)
 Project structure
 ---
 
-- [frontend](./frontend): Vite + Svelte based SPA
-- [lux-vault](./lux-vault): Documentation vault (plain markdown, best viewed in [Obsidian](https://obsidian.md)). Home for plans, logs and AI-produced docs — see [About this vault](./lux-vault/About%20this%20vault.md) for what it is and why. Can be relocated or removed if the team prefers; nothing in the codebase depends on it.
-- [backend](./backend): Gradle project
+- [demo](./demo): Demo project of a business park and a residential neighborhood.
+    - [backend](./demo/backend): Project-specific data and backend bootstrap code. (TODO)
+    - [frontend](./demo/frontend): Project-specific frontend components, data and bootstrap code.
+- [frontend](./frontend): Frontend components shared by all simulation models. This is a Svelte NPM library.
+- [backend](./backend): Gradle project.
     - [anylogicstub](./backend/anylogicstub): Cleanroom implementation of some AnyLogic functionality. This is a holdover of LUX v1.
     - [Engine](./backend/Engine): core of the simulation which does the calculations.
     - [Loader](./backend/Loader): logic to load different data sources into the simulation model.
     - [UIService](./backend/UIService): API server which exposes functionality via HTTP
     - [shared](./backend/shared): Kotlin dataclasses to share between the Java backend and JavaScript frontend.
     - [LUX_Demo](./backend/LUX_Demo): Data and bootstrap code specific to the Neighborhood and Business park model.
+- [lux-vault](./lux-vault): Documentation vault (plain markdown, best viewed in [Obsidian](https://obsidian.md)). Home for plans, logs and AI-produced docs — see [About this vault](./lux-vault/About%20this%20vault.md) for what it is and why. Can be relocated or removed if the team prefers; nothing in the codebase depends on it.
 
 Run locally
 ---
@@ -89,7 +92,6 @@ cd backend
 Keep the backend process running and open a new terminal:
 
 ```bash
-cd frontend
 npm install --include=dev
 npm run dev
 ```

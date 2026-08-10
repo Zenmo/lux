@@ -4,11 +4,13 @@
   "private": true,
   "workspaces": [
     "frontend",
+    "demo/frontend",
     "backend/shared/build/dist/js/productionLibrary"
   ],
   "scripts": {
     "build:shared": "cd backend && ./gradlew :shared:jsBrowserProductionLibraryDistribution",
-    "build": "npm run build:shared && npm run build -w frontend",
-    "start": "npm run build:shared && npm run start -w frontend"
+    "build": "npm run build:shared && npm run build --workspace demo/frontend",
+    "dev": "npm run build:shared && npm run dev --workspace demo/frontend",
+    "check": "./tools/npm-check.sh"
   }
 }
