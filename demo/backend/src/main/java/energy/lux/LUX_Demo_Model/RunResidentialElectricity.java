@@ -26,7 +26,7 @@ public final class RunResidentialElectricity {
     public static void main(String[] args) throws Exception {
         String repoRoot = RepoRoot.get();
         String db = args.length > 0 ? args[0]
-                : repoRoot + "/backend/LUX_Demo/data/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db";
+                : repoRoot + "/demo/backend/data/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db";
         String out = args.length > 1 ? args[1]
                 : repoRoot + "/spike/out/woonwijk_huidige_electricity.json";
 

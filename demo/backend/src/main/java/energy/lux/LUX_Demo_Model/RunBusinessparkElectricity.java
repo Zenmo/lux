@@ -18,7 +18,7 @@ public final class RunBusinessparkElectricity {
     public static void main(String[] args) throws Exception {
         String repoRoot = RepoRoot.get();
         String db = args.length > 0 ? args[0]
-                : repoRoot + "/backend/LUX_Demo/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db";
+                : repoRoot + "/demo/backend/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db";
         String out = args.length > 1 ? args[1]
                 : repoRoot + "/spike/out/businesspark_huidige_electricity.json";
 
@@ -42,6 +42,7 @@ public final class RunBusinessparkElectricity {
         Files.writeString(uiOut, serializer.toUiJson(em, "Bedrijventerrein - Huidige situatie (elektriciteit)"));
 
         System.out.println("=== BUSINESSPARK 'Huidige situatie' (electricity, Stage-A production topology) ===");
+        System.out.println("Working directory: " + System.getProperty("user.dir"));
         System.out.printf("build: %d ms   run: %d ms   gridConnections: %d   gridNodes: %d%n",
                 (tBuilt - t0), (tRun - tBuilt), em.c_gridConnections.size(), em.pop_gridNodes.size());
         System.out.println("results JSON: " + out + " (" + full.length() + " chars, includes per-scope balance series)");

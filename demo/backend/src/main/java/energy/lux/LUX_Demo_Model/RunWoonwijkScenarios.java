@@ -37,7 +37,7 @@ public final class RunWoonwijkScenarios {
 
     public static void main(String[] args) throws Exception {
         String db = args.length > 0 ? args[0]
-                : RepoRoot.get() + "/backend/LUX_Demo/data/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db";
+                : RepoRoot.get() + "/demo/backend/data/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db";
 
         System.out.println("=== Demo_Woonwijk: 3 household scenarios (electricity+heat), FRESH load per scenario ===");
         System.out.println("db: " + db);
