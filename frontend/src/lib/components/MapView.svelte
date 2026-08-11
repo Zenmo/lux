@@ -1,5 +1,5 @@
 <script>
-  // Full-screen MapLibre map for the grid + gebouwen (DESIGN.md §7). Mirrors the flex-lab netdata viewer:
+  // Full-screen MapLibre map for the grid + gebouwen (DESIGN.md §7). Mirrors the LUX-NL netdata viewer:
   // a swappable RASTER-ondergrond (donker/licht/PDOK/luchtfoto) with the model drawn on top as GeoJSON —
   // de trafo-knopen als punten, en de GEMODELLEERDE huizen als echte BAG-voetafdrukken (2D fill /
   // 3D fill-extrusion op 3DBAG-hoogte / 3D+ echte LoD2.2-daken). Kleuren komen uit de LUX-tokens.
@@ -21,7 +21,7 @@
   import { sunClock, pause as sunPause, SUN_DEFAULT_HOUR } from '../map/sunClock.svelte.js'
   import { sunAtHour } from '../map/solar.js'
   import { sunLook } from '../map/sunLight.js'
-  // Z3: de LEGENDA hangt BOVENAAN de kaart en klapt uit — het flex-lab-patroon, niet de doos onder de
+  // Z3: de LEGENDA hangt BOVENAAN de kaart en klapt uit — het LUX-NL-patroon, niet de doos onder de
   // kaart die het origineel heeft (plan "Svelte UI in de AnyLogic order", grondregel 3).
   import MapLegend from '../map/MapLegend.svelte'
   // De KAARTLAAG-kleuren: alleen tokennamen, nooit hex. Zie lib/map/overlayPalette.ts voor de meting
@@ -57,7 +57,7 @@
   const dv = (name) => tok(name, DV_GUARD)
 
   // ── Ondergronden (raster). Donker/licht = CARTO no-labels (thema); PDOK = BRT-grijs; luchtfoto = ortho25.
-  //    We zoomen altijd diep in op één gebied, dus het NL-masker uit de flex-lab-viewer is hier onnodig. ──
+  //    We zoomen altijd diep in op één gebied, dus het NL-masker uit de LUX-NL-viewer is hier onnodig. ──
   //    THE FOUR `bg:` LITERALS BELOW STAY LITERAL — do not tokenise them (audit §2.4). They are matched to
   //    the third-party tile imagery, not to the LUX palette; a token would make the map flash the wrong
   //    colour under the PDOK-grijs and luchtfoto basemaps while their tiles load. ──
@@ -69,7 +69,7 @@
   }
   const base = (b) => BASES[b] || BASES.dark
 
-  // ── Spanning-encoding (VCLASS uit de flex-lab-referentie, kleurenblind-veilig: kleur + dikte + dash
+  // ── Spanning-encoding (VCLASS uit de LUX-NL-referentie, kleurenblind-veilig: kleur + dikte + dash
   //    dragen samen het spanningsniveau, DESIGN.md §7). [spanning V, label, kleur-TOKEN, breedte, dash].
   //    Values live in dataviz-tokens.css palette 2; the width and dash columns are the companion cues and
   //    stay here, because they are what rescues the two deuteranopia collapses inside this ramp. ──
@@ -162,7 +162,7 @@
     ['>=', ['get', 'ratio'], 0.6], 2.8,
     2.0]
 
-  // Overlay-lagen van onder naar boven; de ondergrond wordt ONDER de eerste hiervan ingevoegd (net als flex-lab:
+  // Overlay-lagen van onder naar boven; de ondergrond wordt ONDER de eerste hiervan ingevoegd (net als LUX-NL:
   // alleen de 'base'-raster verwisselen, nooit map.setStyle — dat zou alle GeoJSON-lagen wissen).
   const OVERLAY_ORDER = ['houses-fill', 'houses-ovl-hatch', 'houses-line', 'houses-sel', 'houses-ext', 'houses-ext-noroof', 'conns-fallback', 'sel-gc', 'grid-nodes']
   const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
@@ -553,7 +553,7 @@
   }
 
   // ── Verzorgingsgebieden (build_area_feeders.py): LV/MS/HV-fills bottom-up uit de pand→trafo-koppeling.
-  //    De vorm komt UIT de data (flex-lab); de kaart RENDERT alleen — geen berekening hier. Eén niveau
+  //    De vorm komt UIT de data (LUX-NL); de kaart RENDERT alleen — geen berekening hier. Eén niveau
   //    tegelijk (feederLevel); klik licht de geneste keten LV→MS→HV op via de node_id/parent_*-ids. ──
   const feedersFC = (f) => f && f.type === 'FeatureCollection' ? f : { type: 'FeatureCollection', features: [] }
   // Eén definitie voor de app (dataviz-tokens.css palette 6) — App.svelte hield een verbatim kopie.
@@ -686,7 +686,7 @@
     map.addSource('conns-fallback', { type: 'geojson', data: fallbackFC(geo, buildings) })
     map.addSource('grid-nodes', { type: 'geojson', data: nodeFC(geo) })
 
-    // 2D-voetafdruk (fill) — de standaard-weergave; teal accent zoals de flex-lab-referentie.
+    // 2D-voetafdruk (fill) — de standaard-weergave; teal accent zoals de LUX-NL-referentie.
     map.addLayer({
       id: 'houses-fill', type: 'fill', source: 'houses',
       paint: {
@@ -1355,7 +1355,7 @@
 
 <!-- Z3 — DE LEGENDA, BOVENAAN DE KAART EN INGEKLAPT (grondregel 3, Auke's woorden). Het origineel zet
      hem in een doos ONDER de kaart; hier is het een uitklapknop over de kaart, in dezelfde vorm als de
-     lagen-knop, zoals in flex-lab (screenshots-anylogic\firefox_cQWn5NsLAv.png). -->
+     lagen-knop, zoals in LUX-NL (screenshots-anylogic\firefox_cQWn5NsLAv.png). -->
 <MapLegend groups={legendGroups} />
 
 <!-- DE ZONKLOK, linksonder IN de kaart (A-34, letter B). Speelknop + het gesimuleerde moment + een

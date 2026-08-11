@@ -1,6 +1,6 @@
 // roofs.js — 3D+ : echte LoD2.2-daken (3D BAG) als three.js-laag in de MapLibre-kaart zelf.
 //
-// Faithful port van de flex-lab bagThree-laag, aangepast aan onze eigen GLB-conventie: de GLB
+// Faithful port van de LUX-NL bagThree-laag, aangepast aan onze eigen GLB-conventie: de GLB
 // (data/layers/bag/build/build_area_roofs.py) staat in LOKALE meters t.o.v. een anker (gebied-
 // centroïde), z-up = (east, north, up), vloer op 0. De custom-layer plaatst dat anker op maaiveld
 // (mercator) en schaalt meters->mercator; (east,north,up) -> (+x, -y, +z) want mercator-y loopt

@@ -51,7 +51,7 @@ Numbers measured in this repository.
 
 ### The fuller panel, in the sibling project
 
-`C:\dev\flex-lab` runs the same method with more instruments built:
+`C:\dev\luxnl` runs the same method with more instruments built:
 
 - **One gate list, in a register rather than in prose** — eleven named checks in `config\contracts.json`, one runner. Among them: conservation checked bit-for-bit; a **perfusion** test that lifts one part out, replays it alone against its recorded surroundings and requires the identical contribution; a **replay** gate proving the controller adds no physics, carrying a coverage assertion so a *vacuous* pass is impossible; a **freeze** gate requiring that saving and reloading a scenario is byte-identical and that a scrambled file is rejected; and a gate on the gates, which fails the whole run if a check reads a file it did not declare.
 - **A few dozen probes in plain language**, two of them deliberately failing and kept visible. (The source list counts 33 and the last written report counts 45; which is current is unverified.)

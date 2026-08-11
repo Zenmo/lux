@@ -911,7 +911,7 @@
       .then((r) => (r.ok ? r.json() : null))
       .then((b) => { if (!cancelled() && b) buildings = b })
       .catch(() => {})
-    // Elektriciteitsnet: statische laag (flex-lab-net-reconstructie, begrensd tot het gebied); non-blocking.
+    // Elektriciteitsnet: statische laag (LUX-NL-net-reconstructie, begrensd tot het gebied); non-blocking.
     fetch(`data/${set}.net.geojson`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((n) => { if (!cancelled() && n) net = n })
@@ -931,7 +931,7 @@
       .then((r) => (r.ok ? r.json() : null))
       .then((s) => { if (!cancelled() && s) storingen = s })
       .catch(() => {})
-    // Verzorgingsgebieden (bottom-up uit de flex-lab pand→trafo-koppeling): statische laag, verversbaar.
+    // Verzorgingsgebieden (bottom-up uit de LUX-NL pand→trafo-koppeling): statische laag, verversbaar.
     fetch(`data/${set}.feeders.geojson`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((f) => { if (!cancelled() && f) feeders = f })

@@ -21,7 +21,7 @@ You have permission for **exactly one deliverable**: write `lux2-vault\Plans\Pla
 3. Card **A-17** on [[Auke's board]] — the two measured starting points (font rights; no reference screenshots)
 4. The five REMAKE_SPEC notes in `Plans\` — the visual contracts ("Levels") per screen
 5. `frontend\src\` — all components, `app.css` / global styles, `index.html` (what fonts actually load)
-6. The two styleguides available on this machine for comparison: `C:\dev\lux-refactor\styleguide\` and `C:\dev\flex-lab\styleguide\` (+ `styleguide.html`)
+6. The two styleguides available on this machine for comparison: `C:\dev\lux-refactor\styleguide\` and `C:\dev\luxnl\styleguide\` (+ `styleguide.html`)
 
 ## The measured starting position (with sources)
 

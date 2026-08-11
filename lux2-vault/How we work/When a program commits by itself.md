@@ -10,7 +10,7 @@ It was deleted from `ui-remake-part2` on 27 July. **It is alive again on `main`*
 
 Its damage record is in [[How to Git]]: on 27 July Erik reset `main` four times — 12:46, 12:53, 13:00, 13:08 — and the timer pushed it forward again within minutes each time.
 
-**One unexplained saved point** sits on `origin/sun/shadows-c`: `51b98a7` "bewaker: 1 bestand in tools", 1 August 23:25, which deletes `tools/board.sh`. Its message shape matches the naming used by the automation in the flex-lab repository, but no `bewaker` script exists anywhere reachable — zero hits across all eight remote branches and across `C:\dev`. It was made on the desktop, which cannot be inspected from the laptop. Unresolved.
+**One unexplained saved point** sits on `origin/sun/shadows-c`: `51b98a7` "bewaker: 1 bestand in tools", 1 August 23:25, which deletes `tools/board.sh`. Its message shape matches the naming used by the automation in the LUX-NL repository, but no `bewaker` script exists anywhere reachable — zero hits across all eight remote branches and across `C:\dev`. It was made on the desktop, which cannot be inspected from the laptop. Unresolved.
 
 ## What breaks when a program shares a working folder with a session
 

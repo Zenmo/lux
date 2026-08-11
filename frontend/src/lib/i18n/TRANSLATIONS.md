@@ -944,7 +944,7 @@ Reading the table:
 | 891 | `map.readout.hierarchyCertain` | zeker (over echt netpad) | certain (over a real grid path) |
 | 892 | `map.readout.hierarchyEstimated` | geschat (via attach-brug) | estimated (via the attach bridge) |
 | 893 | `map.readout.noTennet` | ␣· bereikt TenneT niet | ␣· does not reach TenneT |
-| 894 | `map.readout.feederShape` | Vorm = optelsom van de gekoppelde panden (flex-lab); hoger niveau = union van het lagere. Klik op de lege kaart om te wissen. | The shape is the sum of the linked buildings (flex-lab); a higher level is the union of the lower one. Click the empty map to clear. |
+| 894 | `map.readout.feederShape` | Vorm = optelsom van de gekoppelde panden (LUX-NL); hoger niveau = union van het lagere. Klik op de lege kaart om te wissen. | The shape is the sum of the linked buildings (LUX-NL); a higher level is the union of the lower one. Click the empty map to clear. |
 | 895 | `map.readout.trafoLoad` | Belasting {pct}% · piek {peak} kW / {kva} kVA | Load {pct}% · peak {peak} kW / {kva} kVA |
 | 896 | `map.readout.estimated` | (geschat) | (estimated) |
 | 897 | `map.readout.noTrafoData` | Geen belastingdata voor deze trafo. | No load data for this transformer. |
@@ -971,7 +971,7 @@ Reading the table:
 | 917 | `app.layers.congOfftake` | afname (LDN) | import (LDN) |
 | 918 | `app.layers.congFeedin` | opwek (ODN) | generation (ODN) |
 | 919 | `app.layers.feeders` | Verzorgingsgebieden (LV/MS/HV) | Supply areas (LV/MV/HV) |
-| 920 | `app.layers.feedersNote` | Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten. | Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain. |
+| 920 | `app.layers.feedersNote` | Bottom-up uit de pand→trafo-koppeling (LUX-NL). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten. | Bottom-up from the building→transformer link (LUX-NL). A higher level is the sum of the lower one. Click an area for the nested chain. |
 | 921 | `app.layers.overlayHeading` | Kaartlaag (kleuring) | Map layer (colouring) |
 | 922 | `app.help.aria` | Uitleg tonen | Show explanation |
 | 923 | `app.gcView.aria` | Aanzicht van deze aansluiting | View of this grid connection |

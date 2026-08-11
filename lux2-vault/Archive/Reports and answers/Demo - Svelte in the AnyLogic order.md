@@ -56,9 +56,9 @@ Two new readings were built from data the app already had - no extra work for th
 
 | the original | the new state |
 |---|---|
-| `C:\dev\lux2\screenshots-anylogic\chrome_qj2sOwbncI.png` (legend box under the map) · `...\chrome_AC6HUITPBQ.png` (building selected) · pattern to copy: `...\firefox_cQWn5NsLAv.png` (your flex-lab map) | `...\assets\anylogic-order\02-legenda-uitgeklapt.png` |
+| `C:\dev\lux2\screenshots-anylogic\chrome_qj2sOwbncI.png` (legend box under the map) · `...\chrome_AC6HUITPBQ.png` (building selected) · pattern to copy: `...\firefox_cQWn5NsLAv.png` (your LUX-NL map) | `...\assets\anylogic-order\02-legenda-uitgeklapt.png` |
 
-**What was reordered, in one line:** the legend left the box under the map and became a **collapsed pill at the top-left over the map, with an expand button** - your flex-lab pattern, rule 3 - and the map gained the original's `+ / −` zoom button (bottom-right) and its grey prompt *"Selecteer een gebouw of trafostation"* (bottom-centre, disappears the moment you select something).
+**What was reordered, in one line:** the legend left the box under the map and became a **collapsed pill at the top-left over the map, with an expand button** - your LUX-NL pattern, rule 3 - and the map gained the original's `+ / −` zoom button (bottom-right) and its grey prompt *"Selecteer een gebouw of trafostation"* (bottom-centre, disappears the moment you select something).
 
 Every legend row carries a **shape** (square, dot, ring, line, dashed line) as well as a colour, plus its name and its count: read off the running app, 162 buildings, 11 connections without a building, 38 transformers.
 

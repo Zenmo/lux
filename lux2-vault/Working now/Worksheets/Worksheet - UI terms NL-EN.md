@@ -939,7 +939,7 @@ How an edit reaches the running app, and what the marks in the cells mean: [[How
 | 891 | `map.readout.hierarchyCertain` | Map | zeker (over echt netpad) | certain (over a real grid path) |
 | 892 | `map.readout.hierarchyEstimated` | Map | geschat (via attach-brug) | estimated (via the attach bridge) |
 | 893 | `map.readout.noTennet` | Map | ␣· bereikt TenneT niet | ␣· does not reach TenneT |
-| 894 | `map.readout.feederShape` | Map | Vorm = optelsom van de gekoppelde panden (flex-lab); hoger niveau = union van het lagere. Klik op de lege kaart om te wissen. | The shape is the sum of the linked buildings (flex-lab); a higher level is the union of the lower one. Click the empty map to clear. |
+| 894 | `map.readout.feederShape` | Map | Vorm = optelsom van de gekoppelde panden (LUX-NL); hoger niveau = union van het lagere. Klik op de lege kaart om te wissen. | The shape is the sum of the linked buildings (LUX-NL); a higher level is the union of the lower one. Click the empty map to clear. |
 | 895 | `map.readout.trafoLoad` | Map | Belasting {pct}% · piek {peak} kW / {kva} kVA | Load {pct}% · peak {peak} kW / {kva} kVA |
 | 896 | `map.readout.estimated` | Map | (geschat) | (estimated) |
 | 897 | `map.readout.noTrafoData` | Map | Geen belastingdata voor deze trafo. | No load data for this transformer. |
@@ -966,7 +966,7 @@ How an edit reaches the running app, and what the marks in the cells mean: [[How
 | 917 | `app.layers.congOfftake` | App header / layers | afname (LDN) | import (LDN) |
 | 918 | `app.layers.congFeedin` | App header / layers | opwek (ODN) | generation (ODN) |
 | 919 | `app.layers.feeders` | App header / layers | Verzorgingsgebieden (LV/MS/HV) | Supply areas (LV/MV/HV) |
-| 920 | `app.layers.feedersNote` | App header / layers | Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten. | Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain. |
+| 920 | `app.layers.feedersNote` | App header / layers | Bottom-up uit de pand→trafo-koppeling (LUX-NL). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten. | Bottom-up from the building→transformer link (LUX-NL). A higher level is the sum of the lower one. Click an area for the nested chain. |
 | 921 | `app.layers.overlayHeading` | App header / layers | Kaartlaag (kleuring) | Map layer (colouring) |
 | 922 | `app.help.aria` | App header / layers | Uitleg tonen | Show explanation |
 | 923 | `app.gcView.aria` | App header / layers | Aanzicht van deze aansluiting | View of this grid connection |
