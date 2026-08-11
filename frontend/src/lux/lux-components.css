@@ -162,7 +162,7 @@
 .lux-kpi-label { display: flex; align-items: center; gap: 6px; font-size: var(--lux-text-xs); font-weight: 600; color: var(--lux-text-faint); }
 .lux-kpi-value { font: 600 var(--lux-text-2xl)/1.1 var(--lux-font-heading); margin-top: 6px; font-variant-numeric: tabular-nums; }
 .lux-kpi-unit { font-size: var(--lux-text-sm); color: var(--lux-text-muted); font-family: var(--lux-font-body); margin-left: 4px; }
-/* Compacte KPI-variant (een maatje kleiner) — voor het Kengetallen-overzicht; zelfde kaart, één stap smaller. */
+/* Dichtheidsvariant voor een KPI-rij die met vier of meer naast elkaar staat. */
 .lux-kpi-grid--sm .lux-kpi { padding: var(--lux-space-3); }
 .lux-kpi-grid--sm .lux-kpi-value { font-size: var(--lux-text-xl); margin-top: 4px; }
 

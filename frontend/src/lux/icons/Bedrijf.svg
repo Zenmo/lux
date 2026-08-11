@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 340 340">
+  <!-- Bedrijf: hal met sheddak en schoorsteen — eigen aanvulling in de huisstijl-vormtaal
+       (lijntekening, streek 4, ronde uiteinden, geen vulling). -->
+  <polygon points="85,260 85,150 128,122 128,150 171,122 171,150 214,122 214,150 255,150 255,260" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></polygon>
+  <polyline points="228,150 228,100 246,100 246,150" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></polyline>
+  <rect x="105" y="215" width="30" height="45" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="152" y="180" width="24" height="18" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="192" y="180" width="24" height="18" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <line x1="60" y1="260" x2="280" y2="260" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+</svg>

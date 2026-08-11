@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 340 340">
+  <!-- Persoon: het individuele groepslid — eigen aanvulling in de huisstijl-vormtaal
+       (lijntekening, streek 4, ronde uiteinden, geen vulling). -->
+  <circle cx="170" cy="118" r="34" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></circle>
+  <path d="M 108 252 Q 108 182 170 182 Q 232 182 232 252" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></path>
+  <line x1="108" y1="252" x2="232" y2="252" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+</svg>

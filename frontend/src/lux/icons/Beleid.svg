@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 340 340">
+  <!-- Beleid: document met tekstregels en een vinkje — eigen aanvulling in de huisstijl-vormtaal
+       (lijntekening, streek 4, ronde uiteinden, geen vulling). -->
+  <path d="M 105 60 L 205 60 L 245 100 L 245 280 L 105 280 Z" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></path>
+  <polyline points="205,60 205,100 245,100" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></polyline>
+  <line x1="128" y1="130" x2="222" y2="130" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+  <line x1="128" y1="158" x2="222" y2="158" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+  <line x1="128" y1="186" x2="185" y2="186" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+  <circle cx="196" cy="234" r="26" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></circle>
+  <polyline points="184,234 193,243 209,225" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></polyline>
+</svg>

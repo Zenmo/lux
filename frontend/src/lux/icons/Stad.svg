@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 340 340">
+  <!-- Stad: skyline van drie panden — eigen aanvulling in de huisstijl-vormtaal
+       (lijntekening, streek 4, ronde uiteinden, geen vulling; raampatroon als Wijk.svg). -->
+  <rect x="80" y="130" width="60" height="130" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="140" y="90" width="65" height="170" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="205" y="155" width="55" height="105" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="94" y="148" width="14" height="12" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="94" y="180" width="14" height="12" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="94" y="212" width="14" height="12" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="156" y="108" width="14" height="12" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="178" y="108" width="14" height="12" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="156" y="140" width="14" height="12" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="178" y="140" width="14" height="12" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="156" y="172" width="14" height="12" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="219" y="172" width="14" height="12" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="219" y="204" width="14" height="12" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="160" y="215" width="26" height="45" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <line x1="60" y1="260" x2="280" y2="260" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+</svg>

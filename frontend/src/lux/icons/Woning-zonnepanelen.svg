@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 340 340">
+  <!-- Woning met zonnepanelen op het dak — huisstijl-vormtaal
+       (lijntekening, streek 4, ronde uiteinden, geen vulling). -->
+  <polygon points="81,45 258.6,45 320,159.8 20,159.8" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="103.5,45 235.4,45 280.1,138 59.2,138" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="147.8" y1="45" x2="132.6" y2="138" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="191.4" y1="45" x2="206.5" y2="138" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="82.7" y1="88.6" x2="256.4" y2="88.6" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="48.3" y="159.8" width="243.2" height="133.6" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="91.2" y="188.6" width="56.3" height="104.8" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="189.8" y="188.6" width="58.4" height="44.5" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+</svg>

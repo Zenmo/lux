@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 340 340">
+  <!-- Bedrijfspand met windturbines op het dak — huisstijl-vormtaal
+       (lijntekening, streek 4, ronde uiteinden, geen vulling). -->
+  <polygon points="227.331,69.6204 205.427,63.1698 189.18,20 230.594,64.6178" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="248.493,65.4744 263.773,49.5107 309.623,56.629 251.36,71.1911" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="242.073,85.8939 246.382,107.743 217.758,142.345 235.132,85.5904" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <circle cx="239.127" cy="73.7489" r="12.4973" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="232.443,123.942 243.108,110.431 247.954,167.362 229.535,167.362" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="87.7195,69.6204 65.8149,63.1698 49.5687,20 90.9825,64.6178" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="108.881,65.4744 124.161,49.5107 170.011,56.629 111.748,71.1911" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="102.462,85.8939 106.77,107.743 78.146,142.345 95.5202,85.5904" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <circle cx="99.5152" cy="73.7489" r="12.4973" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="92.8312,123.942 103.496,110.431 108.342,167.362 89.9227,167.362" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="30.3773,167.362 308.265,167.362 308.265,183.394 30.3773,183.394" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="30.3773,183.394 308.265,183.394 308.265,320 30.3773,320" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="48.4801,202.16 82.8152,202.16 82.8152,237.409 48.4801,237.409" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polyline points="48.4801,320 48.4801,254.191 82.8152,254.191 82.8152,320" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="100.317,202.16 134.652,202.16 134.652,237.409 100.317,237.409" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="100.317,254.191 134.652,254.191 134.652,288.278 100.317,288.278" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="152.154,202.16 186.489,202.16 186.489,237.409 152.154,237.409" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="152.154,254.191 186.489,254.191 186.489,288.278 152.154,288.278" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="203.99,202.16 238.325,202.16 238.325,237.409 203.99,237.409" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="203.99,254.191 238.325,254.191 238.325,288.278 203.99,288.278" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="255.827,202.16 290.162,202.16 290.162,237.409 255.827,237.409" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="255.827,254.191 290.162,254.191 290.162,288.278 255.827,288.278" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+</svg>
