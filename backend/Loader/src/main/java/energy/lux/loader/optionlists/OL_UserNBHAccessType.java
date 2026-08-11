@@ -1,4 +1,4 @@
-package energy.lux.engine.optionlists;
+package energy.lux.loader.optionlists;
 
 /**
  * OL_UserNBHAccessType — the user's neighbourhood-access level (from the AnyLogic User agent).

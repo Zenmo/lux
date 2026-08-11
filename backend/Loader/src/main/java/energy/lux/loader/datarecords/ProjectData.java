@@ -3,7 +3,7 @@ package energy.lux.loader.datarecords;
 import java.util.List;
 
 import energy.lux.engine.optionlists.OL_GridOperator;
-import energy.lux.engine.optionlists.OL_SurveyType;
+import energy.lux.loader.optionlists.OL_SurveyType;
 
 /**
  * ProjectData

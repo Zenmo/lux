@@ -1,4 +1,4 @@
-package energy.lux.engine.optionlists;
+package energy.lux.loader.optionlists;
 
 /** OL_UserGCAccessType — the user's grid-connection access level (from the AnyLogic User agent). */
 public enum OL_UserGCAccessType {

@@ -10,6 +10,7 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.dataclasses.J_RemainingTotals;
 import energy.lux.loader.datarecords.*;
+import energy.lux.loader.optionlists.*;
 import java.util.*;
 
 public class J_RemainingTotalsManager {

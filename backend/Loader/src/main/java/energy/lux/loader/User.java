@@ -1,7 +1,7 @@
 package energy.lux.loader;
 
-import energy.lux.engine.optionlists.OL_UserGCAccessType;
-import energy.lux.engine.optionlists.OL_UserNBHAccessType;
+import energy.lux.loader.optionlists.OL_UserGCAccessType;
+import energy.lux.loader.optionlists.OL_UserNBHAccessType;
 import java.util.List;
 import lombok.Builder;
 import lombok.Data;
