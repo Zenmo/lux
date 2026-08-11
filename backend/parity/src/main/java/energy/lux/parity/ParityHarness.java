@@ -8,6 +8,7 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.*;
+import energy.lux.loader.datarecords.ProjectData;
 import energy.lux.uiservices.catalog.*;
 import energy.lux.uiservices.scenario.BusinessparkScenario;
 import energy.lux.loader.temporary.RepoRoot;
@@ -335,9 +336,11 @@ public final class ParityHarness {
      * @param poolOverride company-electricity pool from a golden's inputs block, or {@code null} for the
      *                     committed demo default
      */
-    public static EnergyModel buildAndRun(String db, ProjectConfig config, boolean isResidential,
+    public static EnergyModel buildAndRun(String db, ProjectData config, boolean isResidential,
                                           String scenario, Double poolOverride) {
-        HeadlessLoader loader = new HeadlessLoader(db, config, poolOverride);
+        ProjectData projectData = poolOverride == null ? config
+                : config.toBuilder().total_electricity_consumption_companies_kWh_p_yr(poolOverride).build();
+        HeadlessLoader loader = new HeadlessLoader(db, projectData, User.builder().build());
         EnergyModel em = loader.loadAndBuild();
 
         // --- RESIDENTIAL "Huidige situatie" scenario presets (f_setSliderPresets_Demo_Woonwijk order:
@@ -436,7 +439,7 @@ public final class ParityHarness {
         // "Toekomstplannen" / "Buurtbatterij" / "Waterstof".
         String scenarioArg = (args.length > 4 && !args[4].isBlank()) ? args[4] : "Huidige situatie";
         boolean isResidential = project.equalsIgnoreCase("residential") || project.equalsIgnoreCase("woonwijk");
-        ProjectConfig config = isResidential ? ProjectConfig.woonwijk() : ProjectConfig.businesspark();
+        ProjectData config = isResidential ? ProjectData.woonwijk() : ProjectData.businesspark();
 
         ParityHarness harness = new ParityHarness();
 

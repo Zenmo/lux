@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.J_ProfilePointer;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
+import energy.lux.loader.datarecords.ProjectData;
 import energy.lux.loader.temporary.DemoData;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ public class IngestTest {
     @Test
     void ingestCountsAndUpsamplerMath() {
         String db = DemoData.businessparkDb();
-        try (ZeroDatabase z = new ZeroDatabase(db, ProjectConfig.businesspark())) {
+        try (ZeroDatabase z = new ZeroDatabase(db, ProjectData.businesspark())) {
             z.readDatabase();
             System.out.println("gridnodes=" + z.c_gridNode_data.size()
                     + " solar=" + z.c_solarfarm_data.size() + " wind=" + z.c_windfarm_data.size()

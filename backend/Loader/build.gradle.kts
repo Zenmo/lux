@@ -8,13 +8,14 @@ repositories {
 }
 
 dependencies {
-    // api: the loader hands back engine types (EnergyModel from loadAndBuild), so consumers
-    // need engine on their compile classpath.
     api(project(":Engine"))
 
-    // com.zenmo.zummon.companysurvey, used by the survey path in HeadlessLoader/SurveyProvider.
     implementation(files("libs/vallum-main-863-c779e37-all.jar"))
     implementation("com.fasterxml.jackson.core:jackson-databind:2.17.1")
+
+    // Lombok generates the datarecords' builders. It must be on the annotationProcessor path. Compile time only.
+    compileOnly("org.projectlombok:lombok:1.18.42")
+    annotationProcessor("org.projectlombok:lombok:1.18.42")
 
     testImplementation(platform("org.junit:junit-bom:6.0.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")

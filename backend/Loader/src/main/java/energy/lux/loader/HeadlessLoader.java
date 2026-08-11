@@ -48,7 +48,7 @@ public final class HeadlessLoader {
 
     public final EnergyModel energyModel = new EnergyModel();
     private final String dbBasePath;
-    private final ProjectConfig project;
+    private final ProjectData project;
     /** Hour of year per month (not leap year) --> Houdt dit rekening met zomer/winter tijd? */
     private static final double[] MONTH_START_HOURS_NON_LEAP =
             {0, 744, 1416, 2160, 2880, 3624, 4344, 5088, 5832, 6552, 7296, 8016, 8760};
@@ -60,9 +60,8 @@ public final class HeadlessLoader {
     // Stage B: RemainingTotals distribution of the project company totals + the project/user value objects +
     // the injectable loader RNG (only CS1 charging draws it for BUSINESSPARK; see LoaderRandom).
     private J_RemainingTotalsManager p_remainingTotals;
-    private final Project_data project_data;
     private final User user;
-    private final LoaderRandom random;
+    private final LoaderRandom random = new LoaderRandom.Seeded();
 
     // f_calculateProbabilitiesForAdditionalCar outputs (Zero_Loader.Variables): the per-house leftover-car
     // probabilities, precomputed once over all house buildings, then read per-house by f_addCarsToHouses.
@@ -90,46 +89,10 @@ public final class HeadlessLoader {
     /** Charging-session (or default-EV) builds skipped for want of the CHARGERPROFILES pool (input-data gap). */
     public int chargingSessionSkips() { return chargingSessionSkips; }
 
-    public HeadlessLoader(String dbBasePath, ProjectConfig project) {
-        this(dbBasePath, project,
-                project.residential() ? Project_data.woonwijk() : Project_data.businesspark(),
-                project.residential() ? User.woonwijk() : User.businesspark(),
-                new LoaderRandom.Seeded());
-    }
-
-    /**
-     * Parity/golden entry point: as the 2-arg ctor, but the company-electricity pool
-     * ({@code total_electricity_consumption_companies_kWh_p_yr}) is taken from
-     * {@code companyElectricityPoolOverride_kWh} when non-null — the value the parity harness READS from a
-     * self-documenting golden's {@code inputs.projectData} block. This turns the single committed demo-fit
-     * (17_023_789 kWh in {@link Project_data#businesspark()}) into a faithful data-read: a golden that records
-     * its own input pool drives the headless loader with the SAME pool. {@code null} -> the committed demo
-     * default (so the pre-self-documenting Huidige goldens, which carry no inputs block, stay byte-identical).
-     */
-    public HeadlessLoader(String dbBasePath, ProjectConfig project, Double companyElectricityPoolOverride_kWh) {
-        this(dbBasePath, project,
-                buildProjectData(project, companyElectricityPoolOverride_kWh),
-                project.residential() ? User.woonwijk() : User.businesspark(),
-                new LoaderRandom.Seeded());
-    }
-
-    /** Base {@code Project_data} for the project, with only the company-electricity pool replaced by a
-     *  golden-sourced value when supplied (faithful data-read; see the 3-arg ctor). Gas/vehicle totals are
-     *  untouched — they inherit the project's committed .alp defaults. */
-    private static Project_data buildProjectData(ProjectConfig project, Double poolOverride_kWh) {
-        Project_data base = project.residential() ? Project_data.woonwijk() : Project_data.businesspark();
-        if (poolOverride_kWh == null) return base;
-        return new Project_data(poolOverride_kWh,
-                base.total_gas_consumption_companies_m3_p_yr(),
-                base.total_cars_companies(), base.total_vans_companies(), base.total_trucks_companies());
-    }
-
-    public HeadlessLoader(String dbBasePath, ProjectConfig project, Project_data projectData, User user, LoaderRandom random) {
+    public HeadlessLoader(String dbBasePath, ProjectData project, User user) {
         this.dbBasePath = dbBasePath;
         this.project = project;
-        this.project_data = projectData;
         this.user = user;
-        this.random = random;
     }
 
     /** Mirrors f_startUpLoader_default up to (not including) the rapid run. Returns the initialized model. */
@@ -156,13 +119,13 @@ public final class HeadlessLoader {
         // summertimeStartHour and pair.getSecond() == winterTimeStartHour.
         // (original comment on AVGC_data.map_yearlySummerWinterTimeStartHour; the daylight-saving correction it
         //  fed - Zero_Loader Functions.java:4552 - is not ported, the headless run takes its window straight
-        //  from ProjectConfig.runStartTime_h/runEndTime_h.)
-        double[] monthStartHours = (project.startYear() % 4 == 0)
+        //  from ProjectData.runStartTime_h/runEndTime_h.)
+        double[] monthStartHours = (project.start_year() % 4 == 0)
                 ? leapYearMonthStartHours() : MONTH_START_HOURS_NON_LEAP;
         energyModel.p_timeParameters = new J_TimeParameters(
-                project.timeStep_h(), project.startYear(), monthStartHours,
-                project.runStartTime_h(), project.runEndTime_h(),
-                project.summerWeekNumber(), project.winterWeekNumber());
+                project.time_step_h(), project.start_year(), monthStartHours,
+                project.run_start_time_h(), project.run_end_time_h(),
+                project.summer_week_number(), project.winter_week_number());
         energyModel.p_timeVariables = new J_TimeVariables();
 
         // avgc_data: the model-wide generic averages (f_setAVGC_data). Populated with the demand-relevant
@@ -187,7 +150,7 @@ public final class HeadlessLoader {
         // company creators; seeds the "Remaining model total" backup from project_data
         // (total_electricity_consumption_companies_kWh_p_yr = 1e7) when User.NBHAccessType == FULL.
         p_remainingTotals = new J_RemainingTotalsManager(avgc_data);
-        p_remainingTotals.initializeModelTotals(project_data, user);
+        p_remainingTotals.initializeModelTotals(project, user);
 
         // --- input pattern files (f_configureEngine_default:44-46: energyModel.p_*Csv = inputCSV*). The AnyLogic
         // embedded TextFile resources point at data_Generic/*.csv (a git submodule; fetched by
@@ -297,7 +260,7 @@ public final class HeadlessLoader {
 
     /** f_setEngineProfiles (Functions.java:3041): build the six pp_* pointers + register the demand profiles. */
     private void setEngineProfiles() {
-        DefaultProfiles_data d = db.defaultProfiles_data;
+        DefaultProfilesData d = db.defaultProfiles_data;
         double[] args = toArr(d.arguments_hr());
         energyModel.pp_ambientTemperature_degC = createEngineProfile("ambient_temperature_degC", args, toArr(d.ambientTemperatureProfile_degC()), OL_ProfileUnits.TEMPERATURE_DEGC);
         energyModel.pp_PVProduction35DegSouth_fr = createEngineProfile("pv_production_35degsouth_fr", args, toArr(d.PVProductionProfile35DegSouth_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
@@ -323,7 +286,7 @@ public final class HeadlessLoader {
 
     /** f_createEngineProfile: upsample to the sim step, then register into c_profiles via f_addProfile. */
     private J_ProfilePointer createEngineProfile(String id, double[] args, double[] vals, OL_ProfileUnits units) {
-        J_ProfilePointer pp = ProfileUpsampler.createProfilePointer(id, args, vals, units, null, project.timeStep_h());
+        J_ProfilePointer pp = ProfileUpsampler.createProfilePointer(id, args, vals, units, null, project.time_step_h());
         energyModel.f_addProfile(pp);
         return pp;
     }
@@ -335,8 +298,8 @@ public final class HeadlessLoader {
         GridOperator go = energyModel.add_pop_gridOperators();
         go.energyModel = energyModel;
         go.onCreate();
-        go.p_actorID = project.gridOperator().toString();
-        go.p_hasCongestionPricing = project.hasCongestionPricing();
+        go.p_actorID = project.grid_operator().toString();
+        go.p_hasCongestionPricing = project.has_congestion_pricing();
     }
 
     // ------------------------------------------------------------------ grid nodes
@@ -344,7 +307,7 @@ public final class HeadlessLoader {
     /** f_createGridNodes (Functions.java:75): pop_gridNodes in creation order; fills c_gridNodeIDsInScope. */
     private void createGridNodes() {
         GridOperator gridOperator = findGridOperator();
-        for (GridNode_data gnd : db.c_gridNode_data) {
+        for (GridNodeData gnd : db.c_gridNode_data) {
             if (!inSubscope(gnd)) continue;
             if (!gnd.status()) continue;
             GridNode GN = energyModel.add_pop_gridNodes();
@@ -380,7 +343,7 @@ public final class HeadlessLoader {
     private void createSolarParks() {
         List<String> existing_actors = new ArrayList<>();
         List<String> existing_solarFields = new ArrayList<>();
-        for (Solarfarm_data d : solarfarmsInSubScope(db.c_solarfarm_data)) {
+        for (SolarfarmData d : solarfarmsInSubScope(db.c_solarfarm_data)) {
             if (existing_solarFields.contains(d.gc_id())) continue; // else-branch is GIS-only (omitted)
             GCEnergyProduction solarpark = energyModel.add_EnergyProductionSites();
             solarpark.energyModel = energyModel;
@@ -407,7 +370,7 @@ public final class HeadlessLoader {
     private void createWindFarms() {
         List<String> existing_actors = new ArrayList<>();
         List<String> existing_windFarms = new ArrayList<>();
-        for (Windfarm_data d : windfarmsInSubScope(db.c_windfarm_data)) {
+        for (WindfarmData d : windfarmsInSubScope(db.c_windfarm_data)) {
             if (existing_windFarms.contains(d.gc_id())) continue; // extra rows for same gc_id are GIS-only
             GCEnergyProduction windfarm = energyModel.add_EnergyProductionSites();
             windfarm.energyModel = energyModel;
@@ -604,7 +567,7 @@ public final class HeadlessLoader {
      * (kept below as the same comment), and their tariff classes (Class.J_GridOperatorTariffsLiander_2025 /
      * ...Stedin_2025.java, 14-line constructor+toString shells that do NOT implement the 4 interface methods)
      * are marked {@code <ExcludeFromBuild>true</ExcludeFromBuild>} in Zero_Interface-Loader.alpx — the original
-     * build does not even compile them. Bug-compat: they are not ported, so WOONWIJK (LIANDER, ProjectConfig)
+     * build does not even compile them. Bug-compat: they are not ported, so WOONWIJK (LIANDER, ProjectData)
      * gets {@code map_gridOperatorTarrifs.get(LIANDER) == null} -> NPE -> the catch-path below -> null tariffs.
      */
     private static final Map<OL_GridOperator, Map<Integer, Class<? extends I_GridOperatorTariffs>>> map_gridOperatorTarrifs = Map.of(
@@ -631,7 +594,7 @@ public final class HeadlessLoader {
     // zero_Interface-Loader-main/_alp/Agents/AVGC_data/Variables.xml (extractiescript, byte-identiek incl.
     // bron-commentaren; alleen trailing whitespace voor de sluitende ';' gestript). Jaar-gelaagde maps
     // blijven jaar-gelaagd (keuze (a) uit de handoff): buildEconomicAvgc() selecteert met .get(year) exact
-    // zoals f_getEconomicAVGC; headless year = ProjectConfig.startYear() = 2025.
+    // zoals f_getEconomicAVGC; headless year = ProjectData.start_year() = 2025.
 
     /** AVGC:3101 (CDATA r.3117-3145) - data_Generic\Sources\EnergyCarrierPrices; jaar-gelaagd 2023/2024/2025. */
     private static final Map<Integer, Map<OL_EnergyCarriers, Double>> map_avgCostOfEnergyCarrier_eurpkWh = Map.of(
@@ -886,7 +849,7 @@ public final class HeadlessLoader {
 
     /**
      * f_getEconomicAVGC(gridOperator, year) (AVGC_data/Code/Functions.java r.150-182, mirrored verbatim):
-     * operator from {@link ProjectConfig#gridOperator()}, year = {@link ProjectConfig#startYear()} (2025).
+     * operator from {@link ProjectData#gridOperator()}, year = {@link ProjectData#startYear()} (2025).
      * All setters of the original (r.154-167) now have their headless equivalent (L4.2); the year-layered
      * catalog maps above are selected with {@code .get(year)} exactly like the original. Filling is data-only:
      * the run reads only {@code getAvgCostOfEnergyCarrier_eurpkWh(HYDROGEN)} (paused PRICE electrolyser), so
@@ -895,8 +858,8 @@ public final class HeadlessLoader {
      * (see {@link #map_gridOperatorTarrifs}).
      */
     private J_AVGC_Economic_data buildEconomicAvgc() {
-        OL_GridOperator gridOperator = project.gridOperator();
-        int year = project.startYear();
+        OL_GridOperator gridOperator = project.grid_operator();
+        int year = project.start_year();
 
         J_AVGC_Economic_data economicAVGC = new J_AVGC_Economic_data();
 
@@ -940,7 +903,7 @@ public final class HeadlessLoader {
      * electricity distribution is GIS-invariant under these conditions (verified), so this is faithful.
      */
     private void createGISRegions() {
-        for (Neighbourhood_data NBH : db.c_neighbourhood_data) {
+        for (NeighbourhoodData NBH : db.c_neighbourhood_data) {
             p_remainingTotals.addNBH(NBH);
         }
     }
@@ -967,11 +930,11 @@ public final class HeadlessLoader {
      * both added (the findFirst nulls are captured before the e-hub inserts, so the main branch still fires).
      */
     private void initializeSpecificSliderGC() {
-        Solarfarm_data sliderSolarfarm_data = findFirst(db.c_solarfarm_data, sf -> sf.isSliderGC());
-        Windfarm_data sliderWindfarm_data = findFirst(db.c_windfarm_data, wf -> wf.isSliderGC());
-        Battery_data sliderBattery_data = findFirst(db.c_battery_data, bat -> bat.isSliderGC());
+        SolarfarmData sliderSolarfarm_data = findFirst(db.c_solarfarm_data, sf -> sf.isSliderGC());
+        WindfarmData sliderWindfarm_data = findFirst(db.c_windfarm_data, wf -> wf.isSliderGC());
+        BatteryData sliderBattery_data = findFirst(db.c_battery_data, bat -> bat.isSliderGC());
 
-        GridNode_data topGridNode = findFirst(db.c_gridNode_data, node -> node.type() == OL_GridNodeType.HVMV);
+        GridNodeData topGridNode = findFirst(db.c_gridNode_data, node -> node.type() == OL_GridNodeType.HVMV);
         if (topGridNode == null) {
             throw new RuntimeException("Unable to find top GridNode of type HVMV to create slider assets.");
         }
@@ -991,24 +954,62 @@ public final class HeadlessLoader {
 
     /** f_addSliderSolarfarm (Functions.java:2911): prepend a 0-capacity, inactive slider solarfarm package. */
     private void addSliderSolarfarm(String sliderGCID, String gridNodeID) {
-        db.c_solarfarm_data.add(0, new Solarfarm_data(
-                sliderGCID, "Slider solarfarm", "Slider solarfarm owner", null, null, null, null, null, null,
-                gridNodeID, false, OL_PVOrientation.SOUTH, true, 0.0, 0.0, 0.0, 0.0, 0, 0, null));
+        db.c_solarfarm_data.add(0, SolarfarmData.builder()
+                .gc_id(sliderGCID)
+                .gc_name("Slider solarfarm")
+                .owner_id("Slider solarfarm owner")
+                // address fields (streetname..city) and polygon stay null, as in the source
+                .gridnode_id(gridNodeID)
+                .initially_active(false)
+                .orientation(OL_PVOrientation.SOUTH)
+                .isSliderGC(true)
+                .capacity_electric_kw(0.0)
+                .connection_capacity_kw(0.0)
+                .contracted_delivery_capacity_kw(0.0)
+                .contracted_feed_in_capacity_kw(0.0)
+                .latitude(0)
+                .longitude(0)
+                .build());
     }
 
     /** f_addSliderWindfarm (Functions.java:2941): prepend a 0-capacity, inactive slider windfarm package. */
     private void addSliderWindfarm(String sliderGCID, String gridNodeID) {
-        db.c_windfarm_data.add(0, new Windfarm_data(
-                sliderGCID, "Slider windfarm", "Slider windfarm owner", null, null, null, null, null, null,
-                gridNodeID, false, true, 0.0, 0.0, 0.0, 0.0, 0, 0, null));
+        db.c_windfarm_data.add(0, WindfarmData.builder()
+                .gc_id(sliderGCID)
+                .gc_name("Slider windfarm")
+                .owner_id("Slider windfarm owner")
+                // address fields (streetname..city) and polygon stay null, as in the source
+                .gridnode_id(gridNodeID)
+                .initially_active(false)
+                .isSliderGC(true)
+                .capacity_electric_kw(0.0)
+                .connection_capacity_kw(0.0)
+                .contracted_delivery_capacity_kw(0.0)
+                .contracted_feed_in_capacity_kw(0.0)
+                .latitude(0)
+                .longitude(0)
+                .build());
     }
 
     /** f_addSliderBattery (Functions.java:2970): prepend a 0-capacity, inactive slider battery package. */
     private void addSliderBattery(String sliderGCID, String gridNodeID) {
-        db.c_battery_data.add(0, new Battery_data(
-                sliderGCID, "Slider battery", "Slider battery owner", null, null, null, null, null, null,
-                gridNodeID, false, true, 0.0, 0.0, 0.0, 0.0, 0.0,
-                OL_BatteryOperationMode.PEAK_SHAVING_PARENT_NODE, 0, 0, null));
+        db.c_battery_data.add(0, BatteryData.builder()
+                .gc_id(sliderGCID)
+                .gc_name("Slider battery")
+                .owner_id("Slider battery owner")
+                // address fields (streetname..city) and polygon stay null, as in the source
+                .gridnode_id(gridNodeID)
+                .initially_active(false)
+                .isSliderGC(true)
+                .storage_capacity_kwh(0.0)
+                .capacity_electric_kw(0.0)
+                .connection_capacity_kw(0.0)
+                .contracted_delivery_capacity_kw(0.0)
+                .contracted_feed_in_capacity_kw(0.0)
+                .operation_mode(OL_BatteryOperationMode.PEAK_SHAVING_PARENT_NODE)
+                .latitude(0)
+                .longitude(0)
+                .build());
     }
 
     // ------------------------------------------------------------------ charging stations (f_createChargingStations)
@@ -1016,7 +1017,7 @@ public final class HeadlessLoader {
     /** f_createChargingStations (Functions.java:1645). CS1 is the single active charger; GIS stripped. */
     private void createChargingStations() {
         int laadpaal_nr = 1;
-        for (Chargingstation_data dataChargingStation : chargingstationsInSubScope(db.c_chargingstation_data)) {
+        for (ChargingstationData dataChargingStation : chargingstationsInSubScope(db.c_chargingstation_data)) {
             GCPublicCharger chargingStation = energyModel.add_PublicChargers();
             chargingStation.energyModel = energyModel;
             chargingStation.onCreate();
@@ -1110,7 +1111,7 @@ public final class HeadlessLoader {
     }
 
     /** f_createNewChargerProfile (Functions.java:3219): one J_ChargingSessionData per session-string. */
-    private List<J_ChargingSessionData> f_createNewChargerProfile(ChargerProfile_data chargerProfileData) {
+    private List<J_ChargingSessionData> f_createNewChargerProfile(ChargerProfileData chargerProfileData) {
         List<String> chargerProfileDataValues = chargerProfileData.valuesList();
         List<J_ChargingSessionData> chargerProfile = new ArrayList<>();
         for (int i = 0; i < chargerProfileDataValues.size(); i++) {
@@ -1184,7 +1185,7 @@ public final class HeadlessLoader {
      *  NO dedupe by gc_id (only owner is deduped). GIS stripped. */
     private void createElectrolysers() {
         List<String> existing_actors = new ArrayList<>();
-        for (Electrolyser_data dataElectrolyser : electrolysersInSubScope(db.c_electrolyser_data)) {
+        for (ElectrolyserData dataElectrolyser : electrolysersInSubScope(db.c_electrolyser_data)) {
             GCEnergyConversion H2Electrolyser = energyModel.add_EnergyConversionSites();
             H2Electrolyser.energyModel = energyModel;
             H2Electrolyser.onCreate();
@@ -1256,7 +1257,7 @@ public final class HeadlessLoader {
     private void createBatteries() {
         List<String> existing_actors = new ArrayList<>();
         List<String> existing_gridbatteries = new ArrayList<>();
-        for (Battery_data dataBattery : batteriesInSubScope(db.c_battery_data)) {
+        for (BatteryData dataBattery : batteriesInSubScope(db.c_battery_data)) {
             GCGridBattery gridbattery;
             if (!existing_gridbatteries.contains(dataBattery.gc_id())) {
                 gridbattery = energyModel.add_GridBatteries();
@@ -1345,11 +1346,6 @@ public final class HeadlessLoader {
      * mutates the shared building pool (removes matched buildings from db.c_companyBuilding_data), and generic then
      * consumes the remainder — so ordering is load-bearing (a survey building not removed first would be
      * double-counted as a generic company; see creation-order constraint #2).
-     *
-     * <p>Headless gates the survey branch on a NON-EMPTY injected survey list (SurveyProvider) rather than
-     * project.survey_type() (ProjectConfig has no survey_type field — reality deviation). Equivalent in effect:
-     * Woonwijk (survey_type NONE) and fixture-less BUSINESSPARK yield an empty list -> strict no-op, leaving the
-     * generic-only build byte-identical.
      */
     private void createCompanies() {
         switch (project.survey_type()) {                 // ZORM for BUSINESSPARK, NONE for Woonwijk
@@ -1378,8 +1374,8 @@ public final class HeadlessLoader {
      */
     private void createGenericCompanies() {
         List<GCUtility> generic_company_GCs = new ArrayList<>();
-        List<Building_data> buildingDataGenericCompanies = buildingsInSubScope(db.c_companyBuilding_data);
-        for (Building_data genericCompany : buildingDataGenericCompanies) {
+        List<BuildingData> buildingDataGenericCompanies = buildingsInSubScope(db.c_companyBuilding_data);
+        for (BuildingData genericCompany : buildingDataGenericCompanies) {
             GCUtility companyGC = findFirst(generic_company_GCs, GC -> GC.p_gridConnectionID.equals(genericCompany.address_id()));
             if (companyGC == null) {
                 companyGC = energyModel.add_UtilityConnections();
@@ -1460,9 +1456,6 @@ public final class HeadlessLoader {
      *       roof redistribution are STRIPPED (feed only unused PV — consistent with the generic-company port).
      *       The bidirectional GC&lt;-&gt;GIS_Building LINK IS kept, so {@code c_connectedGISObjects} is non-empty
      *       and the lat/lon + subscope-pause + gridnode-fallback logic still fires (load-bearing).</li>
-     *   <li>{@link #f_getAccessOfSurveyGC} / {@link #f_isLocatedInActiveNBH} are reconstructed/dormant (the
-     *       settings.isPublicModel / GCAccessType / active-NBH infra is not modelled headless — UI data-masking &
-     *       NBH-subset, out of P3 physics scope; both demos use NBHAccessType=FULL).</li>
      * </ol>
      */
     private void createSurveyCompanies_Zorm(List<Survey> surveys) {
@@ -1485,7 +1478,7 @@ public final class HeadlessLoader {
             survey_owner.p_actorID = survey.getCompanyName();
             survey_owner.p_detailedCompany = true;
             survey_owner.b_dataSharingAgreed = survey.getDataSharingAgreed();
-            survey_owner.b_dataIsAccessible = f_getAccessOfSurveyGC(survey.getDataSharingAgreed(), survey.getId());
+            survey_owner.b_dataIsAccessible = f_getAccessOfSurveyGC(survey.getDataSharingAgreed(), survey.getId(), user, project);
 
             for (Address address : survey.getAddresses()) {
                 for (com.zenmo.zummon.companysurvey.GridConnection gridConnection : address.getGridConnections()) {
@@ -1523,14 +1516,14 @@ public final class HeadlessLoader {
                             address.getCity());
 
                     //Get attached building info
-                    List<Building_data> buildings = f_getSurveyGCBuildingData(companyGC, gridConnection);
+                    List<BuildingData> buildings = f_getSurveyGCBuildingData(companyGC, gridConnection);
 
                     //Total new additional floor/roof surface area
                     double totalNewFloorSurfaceAreaGC_m2 = 0;
                     double totalNewRoofSurfaceAreaGC_m2 = 0;
 
                     //Create the GIS buildings
-                    for (Building_data buildingData : buildings) {
+                    for (BuildingData buildingData : buildings) {
                         GIS_Building gisBuilding = findFirst(energyModel.pop_GIS_Buildings, b -> b.p_id != null && b.p_id.equals(buildingData.building_id())); // Check if building already exists in engine
                         if (gisBuilding != null) {
                             // Connect GC to existing building in engine
@@ -1572,7 +1565,7 @@ public final class HeadlessLoader {
 
                         if (buildings.isEmpty()) { //GC will not have gotten a gridnode assigned,
                             for (PandID PID : gridConnection.getPandIds()) {
-                                Building_data surveyBuildingData = findFirst(db.c_surveyCompanyBuilding_data, b -> b.building_id().equals(PID.getValue()));
+                                BuildingData surveyBuildingData = findFirst(db.c_surveyCompanyBuilding_data, b -> b.building_id().equals(PID.getValue()));
                                 if (surveyBuildingData != null) {
                                     companyGC.p_parentNodeElectricID = surveyBuildingData.gridnode_id();
                                     break;
@@ -1612,7 +1605,7 @@ public final class HeadlessLoader {
     }
 
     /**
-     * f_getSurveyGCBuildingData (Functions.java:3776) — RETURNS_VALUE List&lt;Building_data&gt;. For each pand-id
+     * f_getSurveyGCBuildingData (Functions.java:3776) — RETURNS_VALUE List&lt;BuildingData&gt;. For each pand-id
      * on the survey GridConnection: findAll same-id buildings in the generic pool; take the sole match, else the
      * house-number tiebreak, else the first null-house-number package; on a match REMOVE it from
      * {@code db.c_companyBuilding_data}, ADD to {@code db.c_surveyCompanyBuilding_data}, and set the GC node.
@@ -1620,13 +1613,13 @@ public final class HeadlessLoader {
      * no-pandIds else-branch does the EXCEL {@code gc_id} match + {@code removeAll}. Order is load-bearing
      * (creation-order constraint #3).
      */
-    private List<Building_data> f_getSurveyGCBuildingData(GridConnection companyGC, com.zenmo.zummon.companysurvey.GridConnection vallumGC) {
-        List<Building_data> connectedBuildingsData = new ArrayList<Building_data>();
+    private List<BuildingData> f_getSurveyGCBuildingData(GridConnection companyGC, com.zenmo.zummon.companysurvey.GridConnection vallumGC) {
+        List<BuildingData> connectedBuildingsData = new ArrayList<BuildingData>();
 
         if (vallumGC.getPandIds() != null && !vallumGC.getPandIds().isEmpty()) {
             for (PandID PID : vallumGC.getPandIds()) {
-                List<Building_data> buildingsDataSameID = findAll(db.c_companyBuilding_data, b -> b.building_id().equals(PID.getValue()));
-                Building_data connectedBuildingData = null;
+                List<BuildingData> buildingsDataSameID = findAll(db.c_companyBuilding_data, b -> b.building_id().equals(PID.getValue()));
+                BuildingData connectedBuildingData = null;
                 if (buildingsDataSameID.size() == 1) { // Only one building package with same id, so this building package belongs to this GC
                     connectedBuildingData = buildingsDataSameID.get(0);
                 } else { //Multiple building packages with this building id -> Find the right one based on address, if none are found: pick a package without address
@@ -1665,63 +1658,44 @@ public final class HeadlessLoader {
     }
 
     /**
-     * f_createBuildingData_Vallum (Functions.java:2649) — RETURNS_VALUE Building_data. GERECONSTRUEERD/DORMANT:
+     * f_createBuildingData_Vallum (Functions.java:2649) — RETURNS_VALUE BuildingData. GERECONSTRUEERD/DORMANT:
      * {@code db.map_buildingData_Vallum} is always null headless (no BAG API), so {@link #f_getSurveyGCBuildingData}
      * never calls this. The field mapping is faithful, INCLUDING the source bug {@code city = postalcode}
      * (Functions.java:2668) and the commented-out {@code gridnode_id/latitude/longitude/purpose/extra_info} (stay
      * null). The surface area — AnyLogic derives via {@code zero_Interface.f_createGISObject(...).area()} (a
      * client-side GIS m² projection, unavailable headless) — is reconstructed as the JTS polygon area
      * ({@code Pand.getGeometry().getArea()}); BAG geometries are EPSG:28992 (RD, metres) so this is already ~m².
-     * {@link Building_data} is an immutable record (no {@code .builder()}), so the canonical constructor is used.
      */
-    private Building_data f_createBuildingData_Vallum(GridConnection companyGC, String PandID) {
+    private BuildingData f_createBuildingData_Vallum(GridConnection companyGC, String PandID) {
         com.zenmo.bag.Pand pand_data_vallum = db.map_buildingData_Vallum.get(PandID);
 
-        Building_data building_data_record = null;
+        BuildingData building_data_record = null;
         if (pand_data_vallum != null) { // Only happens if building has been selected in survey, that is no longer available in BAG (Destroyed for example).
             //Calculate surface area (reconstructed: JTS RD-metres area in place of the client-side GIS area()).
             double surfaceArea_m2 = pand_data_vallum.getGeometry().getArea();
 
-            //Create a building_data record (canonical constructor; 37 components in LoaderData.Building_data order)
-            building_data_record = new Building_data(
-                    "verblijfsobject." + PandID,             // address_id
-                    PandID,                                  // building_id
-                    companyGC.p_address.getStreetName(),     // streetname
-                    companyGC.p_address.getHouseNumber(),    // house_number
-                    companyGC.p_address.getHouseLetter(),    // house_letter
-                    companyGC.p_address.getHouseAddition(),  // house_addition
-                    companyGC.p_address.getPostalcode(),     // postalcode
-                    companyGC.p_address.getPostalcode(),     // city  <-- FAITHFUL BUG: city set from postalcode (source l.2668)
-                    pand_data_vallum.getBouwjaar(),          // build_year (int -> Integer)
-                    pand_data_vallum.getStatus(),            // status
-                    null,                                    // purpose (commented out in source)
-                    surfaceArea_m2,                          // address_floor_surface_m2
-                    surfaceArea_m2,                          // polygon_area_m2
-                    null,                                    // gc_id
-                    companyGC.p_owner.p_actorID,             // annotation
-                    null,                                    // extra_info (commented out in source)
-                    null,                                    // contracted_capacity_kw
-                    null,                                    // electricity_consumption_kwhpa
-                    null,                                    // gas_consumption_m3pa
-                    null,                                    // pv_installed_kwp
-                    null,                                    // pv_potential_kwp
-                    null,                                    // pv_orientation
-                    null,                                    // energy_label
-                    null,                                    // has_private_parking
-                    null,                                    // gridnode_id (commented out in source l.2679 -> stays null)
-                    null,                                    // latitude (commented out in source)
-                    null,                                    // longitude (commented out in source)
-                    pand_data_vallum.getGeometry().toString(), // polygon
-                    null,                                    // heating_type
-                    null,                                    // heatnode_id
-                    false,                                   // use_pbl_data (primitive)
-                    null,                                    // dwelling_type
-                    null,                                    // ownership_type
-                    null,                                    // cooking_type
-                    null,                                    // insulation_label
-                    null,                                    // local_factor
-                    null                                     // regional_climate_correction_factor
-            );
+            //Create a building_data record (builder, as in the source; unset fields stay null)
+            building_data_record = BuildingData.builder()
+                    .address_id("verblijfsobject." + PandID)
+                    .building_id(PandID)
+                    .streetname(companyGC.p_address.getStreetName())
+                    .house_number(companyGC.p_address.getHouseNumber())
+                    .house_letter(companyGC.p_address.getHouseLetter())
+                    .house_addition(companyGC.p_address.getHouseAddition())
+                    .postalcode(companyGC.p_address.getPostalcode())
+                    .city(companyGC.p_address.getPostalcode())  // <-- FAITHFUL BUG: city set from postalcode (source l.2668)
+                    .build_year(pand_data_vallum.getBouwjaar())  // int -> Integer
+                    .status(pand_data_vallum.getStatus())
+                    // purpose and extra_info are commented out in the source -> null
+                    .address_floor_surface_m2(surfaceArea_m2)
+                    .polygon_area_m2(surfaceArea_m2)
+                    .annotation(companyGC.p_owner.p_actorID)
+                    // gridnode_id (source l.2679), latitude and longitude are commented out in the source -> null
+                    .polygon(pand_data_vallum.getGeometry().toString())
+                    .use_pbl_data(false)
+                    // gc_id, the contracted/consumption/pv fields, energy_label, has_private_parking,
+                    // heating_type, heatnode_id and the PBL fields are not set by the source -> null
+                    .build();
         } else {
             Utilities.traceln("WARNING: SELECTED BUILDING IN SURVEY IS NO LONGER IN THE BAG DATABASE -> BUILDING CAN/HAS NOT BE(EN) CREATED!");
         }
@@ -1742,7 +1716,7 @@ public final class HeadlessLoader {
      * that arm is a documented stub (0.0) — unreached on both demo databases (every BUILDINGS row carries
      * polygon_area_m2). STRIPPED (genuinely presentation): the GISRegion object and zero_Interface styling.
      */
-    private GIS_Building f_createGISBuilding(Building_data buildingData, GridConnection parentGC) {
+    private GIS_Building f_createGISBuilding(BuildingData buildingData, GridConnection parentGC) {
         GIS_Building b = energyModel.add_pop_GIS_Buildings();
         b.energyModel = energyModel;
         b.onCreate();
@@ -1872,7 +1846,7 @@ public final class HeadlessLoader {
      * BUG-COMPAT KEPT (source :2770): the negative-roof guard constructs a RuntimeException WITHOUT throwing it —
      * a validation no-op, ported as-is.
      */
-    private void f_connectGCToExistingBuilding(GridConnection connectingGC, GIS_Building existingBuilding, Building_data connectingBuildingData) {
+    private void f_connectGCToExistingBuilding(GridConnection connectingGC, GIS_Building existingBuilding, BuildingData connectingBuildingData) {
         //Get the total roof surface of the building
         double buildingRoofSurface = existingBuilding.p_roofSurfaceArea_m2;
 
@@ -1900,22 +1874,22 @@ public final class HeadlessLoader {
         existingBuilding.p_floorSurfaceArea_m2 += connectingBuildingData.address_floor_surface_m2();
     }
 
-    /**
-     * f_getAccessOfSurveyGC (Functions.java:4806) — RETURNS_VALUE boolean. GERECONSTRUEERD: the source branches on
-     * {@code settings.isPublicModel()}, {@code user.GCAccessType} and {@code user.accessibleCompanyIDs}, none of
-     * which the headless loader models (they gate UI data-masking only, not physics/balance — out of P3 scope).
-     * Reduced to the public-model result ({@code == dataSharingAgreed}), which is also the dominant disjunction
-     * term of the private-model path. {@code b_dataIsAccessible} has no run/balance effect.
-     */
-    private boolean f_getAccessOfSurveyGC(boolean dataSharingAgreed, kotlin.uuid.Uuid companyUUID) {
-        return dataSharingAgreed;
+    /** f_getAccessOfSurveyGC (Functions.java:4806) — RETURNS_VALUE boolean. */
+    private boolean f_getAccessOfSurveyGC(boolean dataSharingAgreed, kotlin.uuid.Uuid companyUUID,
+                                          User user, ProjectData project) {
+        // If public model: only dataSharingAgreed matters
+        if (project.is_public_model()) {
+            return dataSharingAgreed;
+        }
+
+        // If private model: several conditions allow access
+        return  user.GCAccessType() == OL_UserGCAccessType.FULL ||
+                dataSharingAgreed ||
+                (user.GCAccessType() == OL_UserGCAccessType.SPECIFIED
+                        && user.accessibleCompanyIDs() != null
+                        && user.accessibleCompanyIDs().contains(companyUUID.toString()));
     }
 
-    /**
-     * f_isLocatedInActiveNBH — STUB. Reached ONLY when {@code user.NBHAccessType != FULL}; both demos use FULL
-     * (ProjectUserData), so this branch is DORMANT. A faithful port needs the active-NBH set + GIS point-in-polygon
-     * (deferred with the NBH-subset feature). Returns true so the (unreached) branch stays a no-op if entered.
-     */
     private boolean f_isLocatedInActiveNBH(double latitude, double longitude) {
         return true;
     }
@@ -2334,7 +2308,7 @@ public final class HeadlessLoader {
      * f_createPetroleumFuelTractors (Functions.java:2692). PARTIAL RECONSTRUCTION. The number/fuel arithmetic and the
      * "missing fuel" guard are ported verbatim. The custom-profile lookup
      * ({@code findFirst(c_customProfiles_data, p -> p.customProfileID().equals("TractorProfile"))}) CANNOT be ported:
-     * the {@code c_customProfiles_data} collection and {@code CustomProfile_data} type are ABSENT from the headless
+     * the {@code c_customProfiles_data} collection and {@code CustomProfileData} type are ABSENT from the headless
      * engine (the "TractorProfile" custom profile is never loaded). Therefore {@code tractorProfile} is effectively
      * always {@code null}, and for any GC with agriculture the source hits its in-loop null-guard and throws — that
      * exact {@link RuntimeException} is replicated below. For both demos (no agriculture -> numTractors==0) this is a
@@ -3065,7 +3039,7 @@ public final class HeadlessLoader {
      * new-building branch always fires, making the assignment unconditional here (equivalent).
      */
     private void createHouses() {
-        List<Building_data> buildingDataHouses = buildingsInSubScope(db.c_houseBuilding_data);
+        List<BuildingData> buildingDataHouses = buildingsInSubScope(db.c_houseBuilding_data);
         int i = 0;
 
         if (buildingDataHouses.size() > 0) {
@@ -3073,7 +3047,7 @@ public final class HeadlessLoader {
             f_calculateProbabilitiesForAdditionalCar(buildingDataHouses);   // precompute leftover-car probs
         }
 
-        for (Building_data houseBuildingData : buildingDataHouses) {
+        for (BuildingData houseBuildingData : buildingDataHouses) {
             GCHouse GCH = energyModel.add_Houses();
             GCH.energyModel = energyModel;
             GCH.onCreate();                                                 // self-registers into c_gridConnections
@@ -3300,10 +3274,10 @@ public final class HeadlessLoader {
      * private- or public-parking category the division is by zero -> NaN (not guarded). For Woonwijk both
      * categories are non-empty (mixed PRIVATE_PARKING), so the NaN case does not arise here.
      */
-    private void f_calculateProbabilitiesForAdditionalCar(List<Building_data> buildingDataHouses) {
+    private void f_calculateProbabilitiesForAdditionalCar(List<BuildingData> buildingDataHouses) {
         int totalNumberOfHouses = 0;
         int numberOfHousesPrivateParking = 0;
-        for (Building_data houseBuildingData : buildingDataHouses) {
+        for (BuildingData houseBuildingData : buildingDataHouses) {
             totalNumberOfHouses++;
             if (houseBuildingData.has_private_parking() != null && houseBuildingData.has_private_parking()) {
                 numberOfHousesPrivateParking++;
@@ -3639,7 +3613,7 @@ public final class HeadlessLoader {
      * is never keyed, and the engine-side {@code map_nrOfResidentsToDHWprofiles} is only ever filled BY the
      * (unreachable) first branch — both stay empty, the source draws NO rng, and returns null so hot water falls
      * back to default_house_hot_water_demand_fr. The pool-hit first branch (loader-map pick +
-     * f_createProfilePointer + DHWProfile_data) is deferred as unreachable-while-the-DHW-read-is-disabled; the
+     * f_createProfilePointer + DHWProfileData) is deferred as unreachable-while-the-DHW-read-is-disabled; the
      * engine-map branch below is kept verbatim (empty -&gt; skipped).
      */
     private J_ProfilePointer f_getDHWProfile(int numberOfResidents) {
@@ -3667,7 +3641,7 @@ public final class HeadlessLoader {
     /**
      * Whether a charger-profile pool exists (CHARGERPROFILES table present + decoded). Empty for Woonwijk —
      * and that is FAITHFUL: AnyLogic Woonwijk loads no charger profiles either (f_setChargerProfiles_data is
-     * commented out, its model DB has no CHARGERPROFILES table, and data_Generic/ChargerProfile_data.xlsx is an
+     * commented out, its model DB has no CHARGERPROFILES table, and data_Generic/ChargerProfileData.xlsx is an
      * orphan the model never opens). NOTE (corrected 2026-07-14): that does NOT mean Woonwijk chargers carry no
      * load in AnyLogic — the demo also skips the USES_CHARGING_SESSIONS column (bug-compat FALSE, see
      * ZeroDatabase.setChargingstation_data), so AnyLogic routes them into the default-EV branch and G1..G8 DO
@@ -3685,25 +3659,25 @@ public final class HeadlessLoader {
 
     // ------------------------------------------------------------------ subscope (full model: no filtering)
 
-    private List<Chargingstation_data> chargingstationsInSubScope(List<Chargingstation_data> all) { return all; }
-    private List<Electrolyser_data> electrolysersInSubScope(List<Electrolyser_data> all) { return all; }
-    private List<Battery_data> batteriesInSubScope(List<Battery_data> all) { return all; }
-    private List<Building_data> buildingsInSubScope(List<Building_data> all) { return all; }
+    private List<ChargingstationData> chargingstationsInSubScope(List<ChargingstationData> all) { return all; }
+    private List<ElectrolyserData> electrolysersInSubScope(List<ElectrolyserData> all) { return all; }
+    private List<BatteryData> batteriesInSubScope(List<BatteryData> all) { return all; }
+    private List<BuildingData> buildingsInSubScope(List<BuildingData> all) { return all; }
 
     // ------------------------------------------------------------------ subscope (full model: no filtering)
 
-    private boolean inSubscope(GridNode_data gnd) {
+    private boolean inSubscope(GridNodeData gnd) {
         return true; // subscopesToSimulate empty for BUSINESSPARK -> full model
     }
 
-    private List<Solarfarm_data> solarfarmsInSubScope(List<Solarfarm_data> all) { return all; }
-    private List<Windfarm_data> windfarmsInSubScope(List<Windfarm_data> all) { return all; }
+    private List<SolarfarmData> solarfarmsInSubScope(List<SolarfarmData> all) { return all; }
+    private List<WindfarmData> windfarmsInSubScope(List<WindfarmData> all) { return all; }
 
     // ------------------------------------------------------------------ helpers
 
     private GridOperator findGridOperator() {
         return energyModel.pop_gridOperators.stream()
-                .filter(p -> p.p_actorID.equals(project.gridOperator().toString()))
+                .filter(p -> p.p_actorID.equals(project.grid_operator().toString()))
                 .findFirst().orElse(null);
     }
 

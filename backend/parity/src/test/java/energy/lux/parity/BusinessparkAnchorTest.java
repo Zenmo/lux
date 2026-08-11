@@ -2,7 +2,7 @@ package energy.lux.parity;
 import energy.lux.loader.temporary.DemoData;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.loader.ProjectConfig;
+import energy.lux.loader.datarecords.ProjectData;
 import energy.lux.testsupport.*;
 import org.junit.jupiter.api.Test;
 
@@ -33,7 +33,7 @@ public class BusinessparkAnchorTest {
         DemoData.assertFixture();
         long t0 = System.currentTimeMillis();
         EnergyModel em = ParityHarness.buildAndRun(
-                DemoData.businessparkDb(), ProjectConfig.businesspark(), false, AnchorCheck.SCENARIO, null);
+                DemoData.businessparkDb(), ProjectData.businesspark(), false, AnchorCheck.SCENARIO, null);
         AnchorCheck.report("BUSINESSPARK", em, t0);
 
         AnchorCheck.assertAnchors("BUSINESSPARK", em, 47786.55129723124, 37983.879497671085);

@@ -2,7 +2,7 @@ package energy.lux.parity;
 import energy.lux.loader.temporary.DemoData;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.loader.ProjectConfig;
+import energy.lux.loader.datarecords.ProjectData;
 import energy.lux.testsupport.*;
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +29,7 @@ public class WoonwijkAnchorTest {
     void anchorsAreBitIdenticalAndBalanceCloses() {
         long t0 = System.currentTimeMillis();
         EnergyModel em = ParityHarness.buildAndRun(
-                DemoData.woonwijkDb(), ProjectConfig.woonwijk(), true, AnchorCheck.SCENARIO, null);
+                DemoData.woonwijkDb(), ProjectData.woonwijk(), true, AnchorCheck.SCENARIO, null);
         AnchorCheck.report("WOONWIJK", em, t0);
 
         AnchorCheck.assertAnchors("WOONWIJK", em, 16923.768896245, 4797.0246915259695);

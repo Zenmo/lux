@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.anylogic.engine.Agent;
 import energy.lux.engine.EnergyModel;
-import energy.lux.loader.ProjectConfig;
+import energy.lux.loader.datarecords.ProjectData;
 import energy.lux.testsupport.*;
 import org.junit.jupiter.api.Test;
 
@@ -49,13 +49,13 @@ public class RngResetOrderIndependenceTest {
                         + " test is the thing it turns off. Flip it back to true, or remove this class with it.");
 
         double[] bpFirst = buildAndCheck("BUSINESSPARK #1 (first in this JVM)",
-                DemoData.businessparkDb(), ProjectConfig.businesspark(), false, BP_CONSUMED, BP_PRODUCED);
+                DemoData.businessparkDb(), ProjectData.businesspark(), false, BP_CONSUMED, BP_PRODUCED);
 
         buildAndCheck("WOONWIJK #2 (second in this JVM)",
-                DemoData.woonwijkDb(), ProjectConfig.woonwijk(), true, WW_CONSUMED, WW_PRODUCED);
+                DemoData.woonwijkDb(), ProjectData.woonwijk(), true, WW_CONSUMED, WW_PRODUCED);
 
         double[] bpAfterWoonwijk = buildAndCheck("BUSINESSPARK #3 (after a WOONWIJK build — the +167.897 MWh case)",
-                DemoData.businessparkDb(), ProjectConfig.businesspark(), false, BP_CONSUMED, BP_PRODUCED);
+                DemoData.businessparkDb(), ProjectData.businesspark(), false, BP_CONSUMED, BP_PRODUCED);
 
         // The anchors above already pin both BP builds to the same number; assert the identity directly too, so
         // a future anchor change cannot quietly turn this into a test of two equal-but-wrong values.
@@ -70,7 +70,7 @@ public class RngResetOrderIndependenceTest {
      * Build + run one model, assert its anchors and its balance, and return its four headline totals. The model
      * itself stays local so it is collectable before the next build starts.
      */
-    private static double[] buildAndCheck(String label, String db, ProjectConfig config, boolean residential,
+    private static double[] buildAndCheck(String label, String db, ProjectData config, boolean residential,
                                           double expectedConsumed, double expectedProduced) {
         DemoData.assertFixture();
         long t0 = System.currentTimeMillis();

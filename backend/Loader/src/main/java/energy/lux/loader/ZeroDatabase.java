@@ -27,33 +27,33 @@ final class ZeroDatabase implements AutoCloseable {
     static { try { Class.forName("org.hsqldb.jdbc.JDBCDriver"); } catch (ClassNotFoundException e) { throw new RuntimeException(e); } }
 
     private final Connection conn;
-    private final ProjectConfig project;
+    private final ProjectData project;
 
     // ---- the c_*_data collections, in creation order ----
-    DefaultProfiles_data defaultProfiles_data;
-    final List<ChargerProfile_data> c_chargerProfiles_data = new ArrayList<>();
-    final List<GridNode_data> c_gridNode_data = new ArrayList<>();
-    final List<Building_data> c_companyBuilding_data = new ArrayList<>();
-    final List<Building_data> c_houseBuilding_data = new ArrayList<>();     // BUSINESSPARK f_setBuilding_data never fills this (2-way split -> houses stay empty; Woonwijk fills it)
-    final List<Building_data> c_remainingBuilding_data = new ArrayList<>();
+    DefaultProfilesData defaultProfiles_data;
+    final List<ChargerProfileData> c_chargerProfiles_data = new ArrayList<>();
+    final List<GridNodeData> c_gridNode_data = new ArrayList<>();
+    final List<BuildingData> c_companyBuilding_data = new ArrayList<>();
+    final List<BuildingData> c_houseBuilding_data = new ArrayList<>();     // BUSINESSPARK f_setBuilding_data never fills this (2-way split -> houses stay empty; Woonwijk fills it)
+    final List<BuildingData> c_remainingBuilding_data = new ArrayList<>();
     // P3 (ZORM survey) pools (Zero_Loader.Variables). f_getSurveyGCBuildingData moves matched buildings out of
     // c_companyBuilding_data into c_surveyCompanyBuilding_data; the BAG/Vallum-created packages go to
     // c_vallumBuilding_data. Empty/no-op unless a survey fixture is present.
-    final List<Building_data> c_surveyCompanyBuilding_data = new ArrayList<>();
-    final List<Building_data> c_vallumBuilding_data = new ArrayList<>();
+    final List<BuildingData> c_surveyCompanyBuilding_data = new ArrayList<>();
+    final List<BuildingData> c_vallumBuilding_data = new ArrayList<>();
     // map_buildingData_Vallum (Zero_Loader.Variables): BAG panden keyed by pand-id, normally populated by
     // com.zenmo.vallum.PandKt.fetchBagPanden(surveys). Headless has NO live BAG API (rules: no external calls),
     // so this stays null -> the f_getSurveyGCBuildingData BAG branch is dormant. Typed faithfully.
     java.util.Map<String, com.zenmo.bag.Pand> map_buildingData_Vallum;
-    final List<Solarfarm_data> c_solarfarm_data = new ArrayList<>();
-    final List<Windfarm_data> c_windfarm_data = new ArrayList<>();
-    final List<Electrolyser_data> c_electrolyser_data = new ArrayList<>();
-    final List<Battery_data> c_battery_data = new ArrayList<>();
-    final List<Chargingstation_data> c_chargingstation_data = new ArrayList<>();
-    final List<Neighbourhood_data> c_neighbourhood_data = new ArrayList<>();
-    final List<Cable_data> c_cable_data = new ArrayList<>();
+    final List<SolarfarmData> c_solarfarm_data = new ArrayList<>();
+    final List<WindfarmData> c_windfarm_data = new ArrayList<>();
+    final List<ElectrolyserData> c_electrolyser_data = new ArrayList<>();
+    final List<BatteryData> c_battery_data = new ArrayList<>();
+    final List<ChargingstationData> c_chargingstation_data = new ArrayList<>();
+    final List<NeighbourhoodData> c_neighbourhood_data = new ArrayList<>();
+    final List<CableData> c_cable_data = new ArrayList<>();
 
-    ZeroDatabase(String dbBasePath, ProjectConfig project) {
+    ZeroDatabase(String dbBasePath, ProjectData project) {
         this.project = project;
         String url = "jdbc:hsqldb:file:" + dbBasePath.replace('\\', '/') + ";readonly=true;shutdown=false";
         try {
@@ -129,7 +129,7 @@ final class ZeroDatabase implements AutoCloseable {
         customProfileSchool_kWh = school;
     }
 
-    /** PROFILES: parallel column lists (hourly, 8760 rows) -> DefaultProfiles_data (alp:636-671). */
+    /** PROFILES: parallel column lists (hourly, 8760 rows) -> DefaultProfilesData (alp:636-671). */
     private void setDefaultProfiles_data() throws SQLException {
         List<Double> tH = new ArrayList<>(), amb = new ArrayList<>(), pvS = new ArrayList<>(), pvEW = new ArrayList<>(),
                 wind = new ArrayList<>(), epex = new ArrayList<>(), co2 = new ArrayList<>(), houseE = new ArrayList<>(),
@@ -145,11 +145,23 @@ final class ZeroDatabase implements AutoCloseable {
                 houseHW.add(rs.getDouble(9)); houseCook.add(rs.getDouble(10)); officeE.add(rs.getDouble(11)); buildingH.add(rs.getDouble(12));
             }
         }
-        defaultProfiles_data = new DefaultProfiles_data(tH, amb, pvS, pvEW, wind, epex, co2,
-                houseE, houseHW, houseCook, officeE, buildingH);
+        defaultProfiles_data = DefaultProfilesData.builder()
+                .arguments_hr(tH)
+                .ambientTemperatureProfile_degC(amb)
+                .PVProductionProfile35DegSouth_fr(pvS)
+                .PVProductionProfile15DegEastWest_fr(pvEW)
+                .windProductionProfile_fr(wind)
+                .epexProfile_eurpMWh(epex)
+                .CO2EmissionFactorElectricityImport_kgpkWh(co2)
+                .defaultHouseElectricityDemandProfile_fr(houseE)
+                .defaultHouseHotWaterDemandProfile_fr(houseHW)
+                .defaultHouseCookingDemandProfile_fr(houseCook)
+                .defaultOfficeElectricityDemandProfile_fr(officeE)
+                .defaultBuildingHeatDemandProfile_fr(buildingH)
+                .build();
     }
 
-    /** CHARGERPROFILES loaded COLUMN-WISE: one ChargerProfile_data per column CS1..CS79 (alp:715-725). */
+    /** CHARGERPROFILES loaded COLUMN-WISE: one ChargerProfileData per column CS1..CS79 (alp:715-725). */
     private void setChargerProfiles_data() throws SQLException {
         for (int i = 1; i < 80; i++) {                          // i<80 => CS1..CS79 (79 columns)
             String col = "CS" + i;
@@ -157,7 +169,10 @@ final class ZeroDatabase implements AutoCloseable {
             try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT " + col + " FROM CHARGERPROFILES")) {
                 while (rs.next()) { String v = rs.getString(1); if (v != null) values.add(v); }  // removeIf(null)
             }
-            c_chargerProfiles_data.add(new ChargerProfile_data("ChargerProfile: " + col, values));
+            c_chargerProfiles_data.add(ChargerProfileData.builder()
+                    .chargerProfileID("ChargerProfile: " + col)
+                    .valuesList(values)
+                    .build());
         }
     }
 
@@ -167,12 +182,19 @@ final class ZeroDatabase implements AutoCloseable {
     private void setGridNode_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM GRIDNODES WHERE STATUS=TRUE")) {
             while (rs.next()) {
-                c_gridNode_data.add(new GridNode_data(
-                        str(rs, "GRIDNODE_ID"), str(rs, "FID"), rs.getBoolean("STATUS"),
-                        enumOf(OL_GridNodeType.class, str(rs, "TYPE")), str(rs, "DESCRIPTION"),
-                        rs.getDouble("LATITUDE"), rs.getDouble("LONGITUDE"), str(rs, "PARENT_NODE_ID"),
-                        rs.getBoolean("IS_CAPACITY_AVAILABLE"), rs.getDouble("CAPACITY_KW"),
-                        null, null, null));                     // subscope, service_area_polygon, profile_data_kWh not loaded
+                c_gridNode_data.add(GridNodeData.builder()
+                        .gridnode_id(str(rs, "GRIDNODE_ID"))
+                        .fid(str(rs, "FID"))
+                        .status(rs.getBoolean("STATUS"))
+                        .type(enumOf(OL_GridNodeType.class, str(rs, "TYPE")))
+                        .description(str(rs, "DESCRIPTION"))
+                        .latitude(rs.getDouble("LATITUDE"))
+                        .longitude(rs.getDouble("LONGITUDE"))
+                        .parent_node_id(str(rs, "PARENT_NODE_ID"))
+                        .is_capacity_available(rs.getBoolean("IS_CAPACITY_AVAILABLE"))
+                        .capacity_kw(rs.getDouble("CAPACITY_KW"))
+                        // subscope, service_area_polygon, profile_data_kWh not loaded -> left null
+                        .build());
             }
         }
     }
@@ -204,15 +226,33 @@ final class ZeroDatabase implements AutoCloseable {
                 String buildingId = str(rs, "BUILDING_ID");
                 if (buildingId != null) buildingId = buildingId.replace("panduid.", "");
                 Double area = dblN(rs, "POLYGON_AREA_M2");
-                Building_data b = new Building_data(
-                        str(rs, "ADDRESS_ID"), buildingId, str(rs, "STREETNAME"), integ(rs, "HOUSE_NUMBER"),
-                        str(rs, "HOUSE_LETTER"), str(rs, "HOUSE_ADDITION"), str(rs, "POSTALCODE"), str(rs, "CITY"),
-                        integ(rs, "BUILD_YEAR"), str(rs, "STATUS"), purpose,
-                        dblN(rs, "ADDRESS_FLOOR_SURFACE_M2"), area, null /*gc_id*/, str(rs, "ANNOTATION"), str(rs, "EXTRA_INFO"),
-                        null, null, null, null, null, null /*contracted/consumption/pv/orientation*/,
-                        null /*energy_label*/, null /*has_private_parking*/, str(rs, "GRIDNODE_ID"),
-                        dblN(rs, "LATITUDE"), dblN(rs, "LONGITUDE"), str(rs, "POLYGON"),
-                        null, null, false, null, null, null, null, null, null /*heating/PBL fields not loaded*/);
+                BuildingData b = BuildingData.builder()
+                        .address_id(str(rs, "ADDRESS_ID"))
+                        .building_id(buildingId)
+                        .streetname(str(rs, "STREETNAME"))
+                        .house_number(integ(rs, "HOUSE_NUMBER"))
+                        .house_letter(str(rs, "HOUSE_LETTER"))
+                        .house_addition(str(rs, "HOUSE_ADDITION"))
+                        .postalcode(str(rs, "POSTALCODE"))
+                        .city(str(rs, "CITY"))
+                        .build_year(integ(rs, "BUILD_YEAR"))
+                        .status(str(rs, "STATUS"))
+                        .purpose(purpose)
+                        .address_floor_surface_m2(dblN(rs, "ADDRESS_FLOOR_SURFACE_M2"))
+                        .polygon_area_m2(area)
+                        .annotation(str(rs, "ANNOTATION"))
+                        .extra_info(str(rs, "EXTRA_INFO"))
+                        .gridnode_id(str(rs, "GRIDNODE_ID"))
+                        .latitude(dblN(rs, "LATITUDE"))
+                        .longitude(dblN(rs, "LONGITUDE"))
+                        .polygon(str(rs, "POLYGON"))
+                        .use_pbl_data(false)
+                        // NOT loaded by the BUSINESSPARK override -> left null: gc_id, contracted_capacity_kw,
+                        // electricity_consumption_kwhpa, gas_consumption_m3pa, pv_installed_kwp, pv_potential_kwp,
+                        // pv_orientation, energy_label, has_private_parking, heating_type, heatnode_id and the PBL
+                        // fields (dwelling_type, ownership_type, cooking_type, insulation_label, local_factor,
+                        // regional_climate_correction_factor)
+                        .build();
                 boolean isCompany = purpose != null && !purpose.contains("woonfunctie") && area != null && area > 150;
                 if (isCompany) c_companyBuilding_data.add(b); else c_remainingBuilding_data.add(b);
             }
@@ -238,26 +278,42 @@ final class ZeroDatabase implements AutoCloseable {
                 String purpose = str(rs, "PURPOSE");
                 String buildingId = str(rs, "BUILDING_ID");
                 if (buildingId != null) buildingId = buildingId.replace("panduid.", "");
-                Building_data b = new Building_data(
-                        str(rs, "ADDRESS_ID"), buildingId, str(rs, "STREETNAME"), integ(rs, "HOUSE_NUMBER"),
-                        str(rs, "HOUSE_LETTER"), str(rs, "HOUSE_ADDITION"), str(rs, "POSTALCODE"), str(rs, "CITY"),
-                        integ(rs, "BUILD_YEAR"), str(rs, "STATUS"), purpose,
-                        dblN(rs, "ADDRESS_FLOOR_SURFACE_M2"), dblN(rs, "POLYGON_AREA_M2"), null /*gc_id*/,
-                        str(rs, "ANNOTATION"), str(rs, "EXTRA_INFO"),
-                        null /*contracted_capacity_kw: builder comments it out*/,
-                        dblN(rs, "ELECTRICITY_CONSUMPTION_KWHPA"), dblN(rs, "GAS_CONSUMPTION_M3PA"),
-                        null /*pv_installed_kwp: builder comments it out*/,
-                        null /*pv_potential_kwp: builder comments it out*/,
-                        pvOrientationN(rs, "PV_ORIENTATION"),
-                        J_PBLUtil.getEnergyLabelOption(str(rs, "ENERGY_LABEL")),   // heat (Phase 2b): "A"->A, "x"/""/null->UNKNOWN
-                        boolN(rs, "PRIVATE_PARKING"), str(rs, "GRIDNODE_ID"),
-                        dblN(rs, "LATITUDE"), dblN(rs, "LONGITUDE"), str(rs, "POLYGON"),
-                        J_PBLUtil.getHeatingTypeOptionFromPBLData(str(rs, "HEATING_TYPE")),  // "HR"->GAS_BURNER (all Woonwijk houses)
-                        null /*heatnode_id*/, false /*use_pbl_data: hardcoded false*/,
-                        null /*dwelling_type: PBL-only, use_pbl_data=false*/, null /*ownership_type: PBL-only*/,
-                        J_PBLUtil.getPBLCookingTypeOptionFromPBLData(str(rs, "COOKING_TYPE")),  // "GAS"->GAS (all Woonwijk houses)
-                        J_PBLUtil.getInsulationLabelOption(str(rs, "INSULATION_LABEL")),  // "A"->A, ""/null->UNKNOWN (307/705)
-                        null /*local_factor: PBL-only*/, null /*regional_climate_correction_factor: PBL-only*/);
+                BuildingData b = BuildingData.builder()
+                        .address_id(str(rs, "ADDRESS_ID"))
+                        .building_id(buildingId)
+                        .streetname(str(rs, "STREETNAME"))
+                        .house_number(integ(rs, "HOUSE_NUMBER"))
+                        .house_letter(str(rs, "HOUSE_LETTER"))
+                        .house_addition(str(rs, "HOUSE_ADDITION"))
+                        .postalcode(str(rs, "POSTALCODE"))
+                        .city(str(rs, "CITY"))
+                        .build_year(integ(rs, "BUILD_YEAR"))
+                        .status(str(rs, "STATUS"))
+                        .purpose(purpose)
+                        .address_floor_surface_m2(dblN(rs, "ADDRESS_FLOOR_SURFACE_M2"))
+                        .polygon_area_m2(dblN(rs, "POLYGON_AREA_M2"))
+                        .annotation(str(rs, "ANNOTATION"))
+                        .extra_info(str(rs, "EXTRA_INFO"))
+                        //.contracted_capacity_kw(...)   builder comments it out
+                        .electricity_consumption_kwhpa(dblN(rs, "ELECTRICITY_CONSUMPTION_KWHPA"))
+                        .gas_consumption_m3pa(dblN(rs, "GAS_CONSUMPTION_M3PA"))
+                        //.pv_installed_kwp(...)         builder comments it out
+                        //.pv_potential_kwp(...)         builder comments it out
+                        .pv_orientation(pvOrientationN(rs, "PV_ORIENTATION"))
+                        .energy_label(J_PBLUtil.getEnergyLabelOption(str(rs, "ENERGY_LABEL")))   // heat (Phase 2b): "A"->A, "x"/""/null->UNKNOWN
+                        .has_private_parking(boolN(rs, "PRIVATE_PARKING"))
+                        .gridnode_id(str(rs, "GRIDNODE_ID"))
+                        .latitude(dblN(rs, "LATITUDE"))
+                        .longitude(dblN(rs, "LONGITUDE"))
+                        .polygon(str(rs, "POLYGON"))
+                        .heating_type(J_PBLUtil.getHeatingTypeOptionFromPBLData(str(rs, "HEATING_TYPE")))  // "HR"->GAS_BURNER (all Woonwijk houses)
+                        // heatnode_id not loaded -> null
+                        .use_pbl_data(false)   // hardcoded false in the builder
+                        // dwelling_type / ownership_type are PBL-only (use_pbl_data=false) -> null
+                        .cooking_type(J_PBLUtil.getPBLCookingTypeOptionFromPBLData(str(rs, "COOKING_TYPE")))  // "GAS"->GAS (all Woonwijk houses)
+                        .insulation_label(J_PBLUtil.getInsulationLabelOption(str(rs, "INSULATION_LABEL")))  // "A"->A, ""/null->UNKNOWN (307/705)
+                        // gc_id, local_factor and regional_climate_correction_factor not loaded -> null
+                        .build();
                 if (purpose != null && !purpose.contains("woonfunctie")) c_companyBuilding_data.add(b);
                 else if (purpose != null && purpose.contains("woonfunctie")) c_houseBuilding_data.add(b);
                 else c_remainingBuilding_data.add(b);
@@ -268,13 +324,27 @@ final class ZeroDatabase implements AutoCloseable {
     private void setSolarfarm_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM SOLARFARMS")) {
             while (rs.next()) {
-                c_solarfarm_data.add(new Solarfarm_data(
-                        str(rs, "GC_ID"), str(rs, "GC_NAME"), str(rs, "OWNER_ID"), str(rs, "STREETNAME"), integ(rs, "HOUSE_NUMBER"),
-                        str(rs, "HOUSE_LETTER"), str(rs, "HOUSE_ADDITION"), str(rs, "POSTALCODE"), str(rs, "CITY"), str(rs, "GRIDNODE_ID"),
-                        rs.getBoolean("INITIALLY_ACTIVE"), null /*orientation not loaded*/, false /*isSliderGC not loaded*/,
-                        rs.getDouble("CAPACITY_ELECTRIC_KW"), rs.getDouble("CONNECTION_CAPACITY_KW"),
-                        dblN(rs, "CONTRACTED_DELIVERY_CAPACITY_KW"), dblN(rs, "CONTRACTED_FEED_IN_CAPACITY_KW"),
-                        rs.getDouble("LATITUDE"), rs.getDouble("LONGITUDE"), str(rs, "POLYGON")));
+                c_solarfarm_data.add(SolarfarmData.builder()
+                        .gc_id(str(rs, "GC_ID"))
+                        .gc_name(str(rs, "GC_NAME"))
+                        .owner_id(str(rs, "OWNER_ID"))
+                        .streetname(str(rs, "STREETNAME"))
+                        .house_number(integ(rs, "HOUSE_NUMBER"))
+                        .house_letter(str(rs, "HOUSE_LETTER"))
+                        .house_addition(str(rs, "HOUSE_ADDITION"))
+                        .postalcode(str(rs, "POSTALCODE"))
+                        .city(str(rs, "CITY"))
+                        .gridnode_id(str(rs, "GRIDNODE_ID"))
+                        .initially_active(rs.getBoolean("INITIALLY_ACTIVE"))
+                        // orientation not loaded -> null; isSliderGC not loaded -> false
+                        .capacity_electric_kw(rs.getDouble("CAPACITY_ELECTRIC_KW"))
+                        .connection_capacity_kw(rs.getDouble("CONNECTION_CAPACITY_KW"))
+                        .contracted_delivery_capacity_kw(dblN(rs, "CONTRACTED_DELIVERY_CAPACITY_KW"))
+                        .contracted_feed_in_capacity_kw(dblN(rs, "CONTRACTED_FEED_IN_CAPACITY_KW"))
+                        .latitude(rs.getDouble("LATITUDE"))
+                        .longitude(rs.getDouble("LONGITUDE"))
+                        .polygon(str(rs, "POLYGON"))
+                        .build());
             }
         }
     }
@@ -282,13 +352,27 @@ final class ZeroDatabase implements AutoCloseable {
     private void setWindfarm_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM WINDFARMS")) {
             while (rs.next()) {
-                c_windfarm_data.add(new Windfarm_data(
-                        str(rs, "GC_ID"), str(rs, "GC_NAME"), str(rs, "OWNER_ID"), str(rs, "STREETNAME"), integ(rs, "HOUSE_NUMBER"),
-                        str(rs, "HOUSE_LETTER"), str(rs, "HOUSE_ADDITION"), str(rs, "POSTALCODE"), str(rs, "CITY"), str(rs, "GRIDNODE_ID"),
-                        rs.getBoolean("INITIALLY_ACTIVE"), false /*isSliderGC not loaded*/,
-                        rs.getDouble("CAPACITY_ELECTRIC_KW"), rs.getDouble("CONNECTION_CAPACITY_KW"),
-                        dblN(rs, "CONTRACTED_DELIVERY_CAPACITY_KW"), dblN(rs, "CONTRACTED_FEED_IN_CAPACITY_KW"),
-                        rs.getDouble("LATITUDE"), rs.getDouble("LONGITUDE"), str(rs, "POLYGON")));
+                c_windfarm_data.add(WindfarmData.builder()
+                        .gc_id(str(rs, "GC_ID"))
+                        .gc_name(str(rs, "GC_NAME"))
+                        .owner_id(str(rs, "OWNER_ID"))
+                        .streetname(str(rs, "STREETNAME"))
+                        .house_number(integ(rs, "HOUSE_NUMBER"))
+                        .house_letter(str(rs, "HOUSE_LETTER"))
+                        .house_addition(str(rs, "HOUSE_ADDITION"))
+                        .postalcode(str(rs, "POSTALCODE"))
+                        .city(str(rs, "CITY"))
+                        .gridnode_id(str(rs, "GRIDNODE_ID"))
+                        .initially_active(rs.getBoolean("INITIALLY_ACTIVE"))
+                        // isSliderGC not loaded -> false
+                        .capacity_electric_kw(rs.getDouble("CAPACITY_ELECTRIC_KW"))
+                        .connection_capacity_kw(rs.getDouble("CONNECTION_CAPACITY_KW"))
+                        .contracted_delivery_capacity_kw(dblN(rs, "CONTRACTED_DELIVERY_CAPACITY_KW"))
+                        .contracted_feed_in_capacity_kw(dblN(rs, "CONTRACTED_FEED_IN_CAPACITY_KW"))
+                        .latitude(rs.getDouble("LATITUDE"))
+                        .longitude(rs.getDouble("LONGITUDE"))
+                        .polygon(str(rs, "POLYGON"))
+                        .build());
             }
         }
     }
@@ -296,15 +380,35 @@ final class ZeroDatabase implements AutoCloseable {
     private void setElectrolyser_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM ELECTROLYSERS")) {
             while (rs.next()) {
-                c_electrolyser_data.add(new Electrolyser_data(
-                        str(rs, "GC_ID"), str(rs, "GC_NAME"), str(rs, "OWNER_ID"), str(rs, "STREETNAME"), integ(rs, "HOUSE_NUMBER"),
-                        str(rs, "HOUSE_LETTER"), str(rs, "HOUSE_ADDITION"), str(rs, "POSTALCODE"), str(rs, "CITY"), str(rs, "GRIDNODE_ID"),
-                        rs.getBoolean("INITIALLY_ACTIVE"), rs.getDouble("CAPACITY_ELECTRIC_KW"), rs.getDouble("CONNECTION_CAPACITY_KW"),
-                        dblN(rs, "CONTRACTED_DELIVERY_CAPACITY_KW"), dblN(rs, "CONTRACTED_FEED_IN_CAPACITY_KW"),
-                        enumOf(OL_ElectrolyserOperationMode.class, str(rs, "DEFAULT_OPERATION_MODE")), rs.getDouble("CONVERSION_EFFICIENCY"),
-                        false /*detailedElectrolyserModel not loaded*/, dblN(rs, "MIN_PRODUCTION_RATIO"), dblN(rs, "IDLE_CONSUMPTION_POWER_RATIO"),
-                        dblN(rs, "START_UP_TIME_SHUTDOWN_H"), dblN(rs, "START_UP_TIME_STANDBY_H"), dblN(rs, "START_UP_TIME_IDLE_H"),
-                        dblN(rs, "LOAD_CHANGE_TIME_H"), rs.getDouble("LATITUDE"), rs.getDouble("LONGITUDE"), str(rs, "POLYGON")));
+                c_electrolyser_data.add(ElectrolyserData.builder()
+                        .gc_id(str(rs, "GC_ID"))
+                        .gc_name(str(rs, "GC_NAME"))
+                        .owner_id(str(rs, "OWNER_ID"))
+                        .streetname(str(rs, "STREETNAME"))
+                        .house_number(integ(rs, "HOUSE_NUMBER"))
+                        .house_letter(str(rs, "HOUSE_LETTER"))
+                        .house_addition(str(rs, "HOUSE_ADDITION"))
+                        .postalcode(str(rs, "POSTALCODE"))
+                        .city(str(rs, "CITY"))
+                        .gridnode_id(str(rs, "GRIDNODE_ID"))
+                        .initially_active(rs.getBoolean("INITIALLY_ACTIVE"))
+                        .capacity_electric_kw(rs.getDouble("CAPACITY_ELECTRIC_KW"))
+                        .connection_capacity_kw(rs.getDouble("CONNECTION_CAPACITY_KW"))
+                        .contracted_delivery_capacity_kw(dblN(rs, "CONTRACTED_DELIVERY_CAPACITY_KW"))
+                        .contracted_feed_in_capacity_kw(dblN(rs, "CONTRACTED_FEED_IN_CAPACITY_KW"))
+                        .default_operation_mode(enumOf(OL_ElectrolyserOperationMode.class, str(rs, "DEFAULT_OPERATION_MODE")))
+                        .conversion_efficiency(rs.getDouble("CONVERSION_EFFICIENCY"))
+                        // detailedElectrolyserModel not loaded -> false
+                        .min_production_ratio(dblN(rs, "MIN_PRODUCTION_RATIO"))
+                        .idle_consumption_power_ratio(dblN(rs, "IDLE_CONSUMPTION_POWER_RATIO"))
+                        .start_up_time_shutdown_h(dblN(rs, "START_UP_TIME_SHUTDOWN_H"))
+                        .start_up_time_standby_h(dblN(rs, "START_UP_TIME_STANDBY_H"))
+                        .start_up_time_idle_h(dblN(rs, "START_UP_TIME_IDLE_H"))
+                        .load_change_time_h(dblN(rs, "LOAD_CHANGE_TIME_H"))
+                        .latitude(rs.getDouble("LATITUDE"))
+                        .longitude(rs.getDouble("LONGITUDE"))
+                        .polygon(str(rs, "POLYGON"))
+                        .build());
             }
         }
     }
@@ -312,14 +416,29 @@ final class ZeroDatabase implements AutoCloseable {
     private void setBattery_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM BATTERIES")) {
             while (rs.next()) {
-                c_battery_data.add(new Battery_data(
-                        str(rs, "GC_ID"), str(rs, "GC_NAME"), str(rs, "OWNER_ID"), str(rs, "STREETNAME"), integ(rs, "HOUSE_NUMBER"),
-                        str(rs, "HOUSE_LETTER"), str(rs, "HOUSE_ADDITION"), str(rs, "POSTALCODE"), str(rs, "CITY"), str(rs, "GRIDNODE_ID"),
-                        rs.getBoolean("INITIALLY_ACTIVE"), false /*isSliderGC not loaded*/, rs.getDouble("STORAGE_CAPACITY_KWH"),
-                        rs.getDouble("CAPACITY_ELECTRIC_KW"), rs.getDouble("CONNECTION_CAPACITY_KW"),
-                        dblN(rs, "CONTRACTED_DELIVERY_CAPACITY_KW"), dblN(rs, "CONTRACTED_FEED_IN_CAPACITY_KW"),
-                        enumOf(OL_BatteryOperationMode.class, str(rs, "OPERATION_MODE")),
-                        rs.getDouble("LATITUDE"), rs.getDouble("LONGITUDE"), str(rs, "POLYGON")));
+                c_battery_data.add(BatteryData.builder()
+                        .gc_id(str(rs, "GC_ID"))
+                        .gc_name(str(rs, "GC_NAME"))
+                        .owner_id(str(rs, "OWNER_ID"))
+                        .streetname(str(rs, "STREETNAME"))
+                        .house_number(integ(rs, "HOUSE_NUMBER"))
+                        .house_letter(str(rs, "HOUSE_LETTER"))
+                        .house_addition(str(rs, "HOUSE_ADDITION"))
+                        .postalcode(str(rs, "POSTALCODE"))
+                        .city(str(rs, "CITY"))
+                        .gridnode_id(str(rs, "GRIDNODE_ID"))
+                        .initially_active(rs.getBoolean("INITIALLY_ACTIVE"))
+                        // isSliderGC not loaded -> false
+                        .storage_capacity_kwh(rs.getDouble("STORAGE_CAPACITY_KWH"))
+                        .capacity_electric_kw(rs.getDouble("CAPACITY_ELECTRIC_KW"))
+                        .connection_capacity_kw(rs.getDouble("CONNECTION_CAPACITY_KW"))
+                        .contracted_delivery_capacity_kw(dblN(rs, "CONTRACTED_DELIVERY_CAPACITY_KW"))
+                        .contracted_feed_in_capacity_kw(dblN(rs, "CONTRACTED_FEED_IN_CAPACITY_KW"))
+                        .operation_mode(enumOf(OL_BatteryOperationMode.class, str(rs, "OPERATION_MODE")))
+                        .latitude(rs.getDouble("LATITUDE"))
+                        .longitude(rs.getDouble("LONGITUDE"))
+                        .polygon(str(rs, "POLYGON"))
+                        .build());
             }
         }
     }
@@ -327,20 +446,34 @@ final class ZeroDatabase implements AutoCloseable {
     private void setChargingstation_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM CHARGINGSTATIONS")) {
             while (rs.next()) {
-                c_chargingstation_data.add(new Chargingstation_data(
-                        str(rs, "GC_ID"), str(rs, "GC_NAME"), str(rs, "OWNER_ID"), str(rs, "STREETNAME"), integ(rs, "HOUSE_NUMBER"),
-                        str(rs, "HOUSE_LETTER"), str(rs, "HOUSE_ADDITION"), str(rs, "POSTALCODE"), str(rs, "CITY"), str(rs, "GRIDNODE_ID"),
-                        dblN(rs, "CONNECTION_CAPACITY_KW"), enumOf(OL_VehicleType.class, str(rs, "VEHICLE_TYPE")),
+                c_chargingstation_data.add(ChargingstationData.builder()
+                        .gc_id(str(rs, "GC_ID"))
+                        .gc_name(str(rs, "GC_NAME"))
+                        .owner_id(str(rs, "OWNER_ID"))
+                        .streetname(str(rs, "STREETNAME"))
+                        .house_number(integ(rs, "HOUSE_NUMBER"))
+                        .house_letter(str(rs, "HOUSE_LETTER"))
+                        .house_addition(str(rs, "HOUSE_ADDITION"))
+                        .postalcode(str(rs, "POSTALCODE"))
+                        .city(str(rs, "CITY"))
+                        .gridnode_id(str(rs, "GRIDNODE_ID"))
+                        .connection_capacity_kw(dblN(rs, "CONNECTION_CAPACITY_KW"))
+                        .vehicle_type(enumOf(OL_VehicleType.class, str(rs, "VEHICLE_TYPE")))
                         // WOONWIJK BUG-COMPAT: the demo's builder never reads this column — LUX_Demo_Woonwijk.alp:569
-                        // comments .uses_charging_sessions(...) out, and Chargingstation_data is a bare boolean in a
-                        // @lombok.Builder class (Class.Chargingstation_data.java:22, no @Builder.Default) -> FALSE,
+                        // comments .uses_charging_sessions(...) out, and ChargingstationData is a bare boolean in a
+                        // @lombok.Builder class (Class.ChargingstationData.java:22, no @Builder.Default) -> FALSE,
                         // even though the db says TRUE for all 20 rows. FALSE routes f_createChargingStations into the
                         // default-EV branch (numberOfSockets x p_defaultNrOfVehiclesPerChargerSocket = 4 EVs per
                         // charger) — exactly what the RESIDENTIAL_Huidige golden shows (G1..G8 nAssets=4, ~54.6
                         // MWh/yr). BUSINESSPARK's .alp DOES read the column (LUX_Demo_Bedrijventerrein.alp:549).
-                        project.residential() ? false : rs.getBoolean("USES_CHARGING_SESSIONS"),
-                        integ(rs, "NUMBER_OF_SOCKETS"), dblN(rs, "POWER_PER_SOCKET_KW"),
-                        rs.getBoolean("INITIALLY_ACTIVE"), rs.getDouble("LATITUDE"), rs.getDouble("LONGITUDE"), str(rs, "POLYGON")));
+                        .uses_charging_sessions(project.residential() ? false : rs.getBoolean("USES_CHARGING_SESSIONS"))
+                        .number_of_sockets(integ(rs, "NUMBER_OF_SOCKETS"))
+                        .power_per_socket_kw(dblN(rs, "POWER_PER_SOCKET_KW"))
+                        .initially_active(rs.getBoolean("INITIALLY_ACTIVE"))
+                        .latitude(rs.getDouble("LATITUDE"))
+                        .longitude(rs.getDouble("LONGITUDE"))
+                        .polygon(str(rs, "POLYGON"))
+                        .build());
             }
         }
     }
@@ -348,11 +481,16 @@ final class ZeroDatabase implements AutoCloseable {
     private void setNeighbourhood_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM NEIGHBOURHOODS")) {
             while (rs.next()) {
-                c_neighbourhood_data.add(new Neighbourhood_data(
-                        str(rs, "NEIGHBOURHOODCODE"), str(rs, "NEIGHBOURHOODNAME"), str(rs, "DISTRICTCODE"),
-                        enumOf(OL_GISObjectType.class, str(rs, "NEIGHBOURHOODTYPE")),
-                        rs.getDouble("LATITUDE"), rs.getDouble("LONGITUDE"), str(rs, "POLYGON"),
-                        null, null, null, null, null, null, null, null));  // energy totals not loaded by the demo override
+                c_neighbourhood_data.add(NeighbourhoodData.builder()
+                        .neighbourhoodcode(str(rs, "NEIGHBOURHOODCODE"))
+                        .neighbourhoodname(str(rs, "NEIGHBOURHOODNAME"))
+                        .districtcode(str(rs, "DISTRICTCODE"))
+                        .neighbourhoodtype(enumOf(OL_GISObjectType.class, str(rs, "NEIGHBOURHOODTYPE")))
+                        .latitude(rs.getDouble("LATITUDE"))
+                        .longitude(rs.getDouble("LONGITUDE"))
+                        .polygon(str(rs, "POLYGON"))
+                        // energy totals not loaded by the demo override -> left null
+                        .build());
             }
         }
     }
@@ -360,10 +498,17 @@ final class ZeroDatabase implements AutoCloseable {
     private void setCable_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM CABLES")) {
             while (rs.next()) {
-                c_cable_data.add(new Cable_data(
-                        str(rs, "FID"), enumOf(OL_GISObjectType.class, str(rs, "TYPE")), rs.getBoolean("STATUS"),
-                        dblN(rs, "NOMINAL_VOLTAGE_V"), str(rs, "LABEL"), str(rs, "DESCRIPTION"),
-                        0, 0, str(rs, "LINE")));  // lat/lon not loaded by the demo override
+                c_cable_data.add(CableData.builder()
+                        .fid(str(rs, "FID"))
+                        .type(enumOf(OL_GISObjectType.class, str(rs, "TYPE")))
+                        .status(rs.getBoolean("STATUS"))
+                        .nominal_voltage_v(dblN(rs, "NOMINAL_VOLTAGE_V"))
+                        .label(str(rs, "LABEL"))
+                        .description(str(rs, "DESCRIPTION"))
+                        .latitude(0)
+                        .longitude(0)   // lat/lon not loaded by the demo override
+                        .line(str(rs, "LINE"))
+                        .build());
             }
         }
     }

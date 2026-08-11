@@ -7,6 +7,7 @@ import energy.lux.engine.gis.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.*;
+import energy.lux.loader.datarecords.ProjectData;
 import energy.lux.uiservices.catalog.*;
 import energy.lux.uiservices.results.RapidRunSerializer;
 import energy.lux.uiservices.scenario.*;
@@ -761,17 +762,17 @@ public final class CatalogServer {
     }
 
     /** db path + config + display label for a dataset id. */
-    private record DatasetSpec(String db, ProjectConfig config, String label) {}
+    private record DatasetSpec(String db, ProjectData config, String label) {}
 
     private static DatasetSpec resolve(String dataset) {
         String root = RepoRoot.get();
         switch (dataset) {
             case "businesspark":
                 return new DatasetSpec(root + "/demo/backend/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db",
-                        ProjectConfig.businesspark(), "Bedrijventerrein");
+                        ProjectData.businesspark(), "Bedrijventerrein");
             case "woonwijk":
                 return new DatasetSpec(root + "/demo/backend/data/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db",
-                        ProjectConfig.woonwijk(), "Woonwijk");
+                        ProjectData.woonwijk(), "Woonwijk");
             default:
                 throw new IllegalArgumentException("unknown dataset: " + dataset);
         }
@@ -783,7 +784,7 @@ public final class CatalogServer {
      */
     private static EnergyModel freshLoad(String dataset) {
         DatasetSpec spec = resolve(dataset);
-        return new HeadlessLoader(spec.db(), spec.config()).loadAndBuild();
+        return new HeadlessLoader(spec.db(), spec.config(), User.builder().build()).loadAndBuild();
     }
 
     /** Lazy-load + initial rapid-run for a dataset. Blocks the first caller (~7-16 s); cached thereafter. */
@@ -791,7 +792,7 @@ public final class CatalogServer {
         DatasetSpec spec = resolve(dataset);
         System.out.println("[CatalogServer] loading dataset '" + dataset + "' ...");
         long t0 = System.currentTimeMillis();
-        EnergyModel em = new HeadlessLoader(spec.db(), spec.config()).loadAndBuild();
+        EnergyModel em = new HeadlessLoader(spec.db(), spec.config(), User.builder().build()).loadAndBuild();
         em.f_runRapidSimulation();
         SliderCatalog catalog = SliderCatalog.forProject(em, spec.config().residential());
         System.out.printf("[CatalogServer] dataset '%s' ready in %d ms (%d active GCs)%n",

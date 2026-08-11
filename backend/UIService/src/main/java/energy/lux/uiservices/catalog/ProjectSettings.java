@@ -11,7 +11,7 @@ import java.util.*;
  * <ul>
  *   <li><b>Simulation (Time)</b> — {@code timeStep_h} 0.25, {@code summerWeekNumber} 18,
  *       {@code winterWeekNumber} 49, {@code simDuration_h} 8760. lux2 already carries these per project
- *       ({@code loader.ProjectConfig}), so they are READ FROM THE LIVE MODEL rather than re-declared: a value
+ *       ({@code loader.ProjectData}), so they are READ FROM THE LIVE MODEL rather than re-declared: a value
  *       served here is a value the engine actually ran with, not a default someone hopes matches.</li>
  *   <li><b>Simulation (Startup)</b> — {@code reloadDatabase}, {@code createCurrentElectricityEA},
  *       {@code runHeadlessAtStartup}, {@code gridNodeProfileLoaderType}. Loader concerns; NOT served (the

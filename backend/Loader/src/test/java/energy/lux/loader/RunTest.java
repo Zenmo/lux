@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
+import energy.lux.loader.datarecords.ProjectData;
 import energy.lux.loader.temporary.DemoData;
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +40,7 @@ public class RunTest {
     @Test
     void businessparkLoadsRunsAndHitsItsAnchors() {
         DemoData.assertFixture();
-        HeadlessLoader loader = new HeadlessLoader(DemoData.businessparkDb(), ProjectConfig.businesspark());
+        HeadlessLoader loader = new HeadlessLoader(DemoData.businessparkDb(), ProjectData.businesspark(), User.builder().build());
         EnergyModel em = loader.loadAndBuild();
 
         System.out.println("=== model built ===");

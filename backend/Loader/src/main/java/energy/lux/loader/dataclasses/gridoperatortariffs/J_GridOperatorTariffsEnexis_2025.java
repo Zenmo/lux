@@ -1,14 +1,10 @@
 package energy.lux.loader.dataclasses.gridoperatortariffs;
 
-import static com.anylogic.engine.Utilities.*;
-import static com.anylogic.engine.UtilitiesArray.*;
-import static com.anylogic.engine.UtilitiesCollection.*;
+import java.util.Map;
 
-import com.anylogic.engine.*;
-import com.anylogic.engine.analysis.*;
-import energy.lux.engine.dataclasses.*;
+import energy.lux.engine.dataclasses.I_GridOperatorTariffs;
+import energy.lux.engine.dataclasses.J_ConnectionMetaData;
 import energy.lux.engine.optionlists.OL_ConnectionSizeType;
-import java.util.*;
 
 /**
  * J_GridOperatorTariffsEnexis_2025
