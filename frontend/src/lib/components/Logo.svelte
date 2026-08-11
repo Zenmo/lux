@@ -6,7 +6,7 @@
   //
   // TWEEDE MERK (27 juli): `brand="zenmo"` toont het Zenmo-logo naast het LUX-logo in de kop.
   // HERKOMST van dat bestand, zodat niemand hoeft te raden: het is het merkbestand uit de Zenmo-huisstijl,
-  // C:\dev\flex-lab\docs\zenmo huisstijl\Iconen en illustraties\svg\zenmo-logo-origineel.svg — dezelfde
+  // C:\dev\luxnl\docs\zenmo huisstijl\Iconen en illustraties\svg\zenmo-logo-origineel.svg — dezelfde
   // Illustrator-export-familie als het LUX-logo dat hier al stond (zelfde `id="a" data-name="Laag 1"`-kop).
   // Ongewijzigd gekopieerd naar public/zenmo-logo.svg. De donkere variant public/zenmo-logo-dark.svg is
   // ÉÉN mechanische vervanging: de 13 keer `#1d1d1b` (het woordmerk, in bijna-zwarte lijnen) is `#ffffff`

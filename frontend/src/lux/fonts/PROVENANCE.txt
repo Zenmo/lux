@@ -11,7 +11,7 @@ jars). The AnyLogic model references the families by NAME only, expecting
 them installed on the machine.
 
 The binaries below come from Zenmo's own house-style package:
-  C:\dev\flex-lab\docs\zenmo huisstijl\HOLON lettertypes\
+  C:\dev\luxnl\docs\zenmo huisstijl\HOLON lettertypes\
 The same two families are embedded in Zenmo's 2026 corporate PowerPoint
 template (Presentatie Powerpoint 2026.pptx -> p:embeddedFontLst lists
 HolonBLOCK2CAPS, HOLONline2, Muli).

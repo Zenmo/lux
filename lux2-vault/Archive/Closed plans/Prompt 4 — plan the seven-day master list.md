@@ -24,7 +24,7 @@ You have permission for **exactly one deliverable**: write `lux2-vault\Plans\Pla
 8. The four Dossier notes in `Plans\` — each lettered choice is a conditional list item ("if Auke picks C: build the thread-local stream…")
 9. All 14 GitHub issues: `gh issue list --repo Zenmo/lux2 --state all` then `gh issue view <n>` each — cross-reference against what PRs #15–#45 already delivered
 10. The predecessor's docs: `C:\dev\lux-refactor\` — root `*.md` (README, HANDOFF_LESSONS, the `*_PROMPT.md` files) and everything under `docs\` (~56 documents; skim all, read gap/plan/handoff docs deeply)
-11. The sibling project's ideas: `C:\dev\flex-lab\` — CLAUDE.md, README, `docs\`, `todo\`, `styleguide\` (patterns and tooling worth porting)
+11. The sibling project's ideas: `C:\dev\luxnl\` — CLAUDE.md, README, `docs\`, `todo\`, `styleguide\` (patterns and tooling worth porting)
 12. The code itself: TODO/FIXME/deprecated markers in `backend\` and `frontend\src`; `Repo map.md` for orientation
 
 ## What the plan must contain

@@ -314,7 +314,7 @@ Re-measured under a marker-insensitive normalisation (strip `//`, `/*`, `*/`, le
 
 ### 8.5 Geo pipeline — **done, bus-factor 1**
 
-20 static files, 6.6 MB in `frontend\public\data\` (14 `.geojson`, 2 `.glb`, 4 `.json`), all committed in one commit. The generators live only in `flex-lab` and nothing in this repo documents that. Two overlays are one serialized field away (`p_energyLabel` exists in the model, is never serialized).
+20 static files, 6.6 MB in `frontend\public\data\` (14 `.geojson`, 2 `.glb`, 4 `.json`), all committed in one commit. The generators live only in `luxnl` and nothing in this repo documents that. Two overlays are one serialized field away (`p_energyLabel` exists in the model, is never serialized).
 
 ### 8.6 Project modularity — **partial**
 

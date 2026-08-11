@@ -32,7 +32,7 @@ Reorder the existing Svelte screens so they sit **where the original AnyLogic ap
 
 1. **Fonts and colours: adopt as well as possible.**
 2. **Layout: rough position and rough logic only.** "Under Duurzaamheid" is the level of fidelity — and a chart that appears after *Energie → Totalen → Alle energiedragers → Week/Weekend* must live behind that same chain here.
-3. **Svelte wins where it is nicer.** The floating panels over the map stay floating (AnyLogic simply can't do that). JS-native widgets stay. The **legend goes at the top with an expand button, like the layers control — the flex-lab pattern** — not AnyLogic's below-the-map box.
+3. **Svelte wins where it is nicer.** The floating panels over the map stay floating (AnyLogic simply can't do that). JS-native widgets stay. The **legend goes at the top with an expand button, like the layers control — the LUX-NL pattern** — not AnyLogic's below-the-map box.
 4. **If copying AnyLogic costs a lot of non-native code: don't.** Write it in the gap list instead.
 5. Standing rule from memory: **colour is never the only carrier** (Auke is colourblind) — shape/label too, whatever the original does.
 
