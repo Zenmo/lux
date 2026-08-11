@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 340 340">
+  <!-- Zonnepark: meerdere panelen onder één zon — huisstijl-vormtaal
+       (lijntekening, streek 4, ronde uiteinden, geen vulling). -->
+  <polygon points="56.48,155.47 162.75,155.47 162.75,219.43 20,219.43" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="91.9033" y1="155.47" x2="67.5833" y2="219.43" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="127.327" y1="155.47" x2="115.167" y2="219.43" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="37.6753" y1="188.44" x2="162.75" y2="188.44" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="93.02" y1="219.43" x2="93.02" y2="242.62" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="75.14" y1="242.62" x2="110.9" y2="242.62" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="177.25,155.47 283.52,155.47 320,219.43 177.25,219.43" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="212.673" y1="155.47" x2="224.833" y2="219.43" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="248.097" y1="155.47" x2="272.417" y2="219.43" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="177.25" y1="188.44" x2="302.325" y2="188.44" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="246.98" y1="219.43" x2="246.98" y2="242.62" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="229.1" y1="242.62" x2="264.86" y2="242.62" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <path d="M143.26,143.28 A27.32,27.32 0 0 1 197.90,143.28" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="143.26" y1="143.28" x2="197.9" y2="143.28" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="203.774" y1="143.28" x2="216.478" y2="143.28" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="199.327" y1="126.683" x2="210.328" y2="120.331" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="187.177" y1="114.533" x2="193.529" y2="103.532" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="170.58" y1="110.086" x2="170.58" y2="97.3824" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="153.983" y1="114.533" x2="147.631" y2="103.532" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="141.833" y1="126.683" x2="130.832" y2="120.331" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="137.386" y1="143.28" x2="124.682" y2="143.28" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+</svg>

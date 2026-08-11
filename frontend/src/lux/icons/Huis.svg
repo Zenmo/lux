@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 340 340">
+  <!-- Huis (Space): woning met één netaansluiting — eigen aanvulling in de huisstijl-vormtaal
+       (lijntekening, streek 4, ronde uiteinden, geen vulling; zie Wijk.svg). -->
+  <polyline points="80,155 170,80 260,155" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></polyline>
+  <rect x="100" y="155" width="140" height="105" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="152" y="205" width="36" height="55" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="118" y="172" width="24" height="20" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="198" y="172" width="24" height="20" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <line x1="70" y1="260" x2="270" y2="260" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+  <line x1="240" y1="232" x2="285" y2="232" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+  <circle cx="292" cy="232" r="7" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></circle>
+</svg>

@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 340 340">
+  <!-- Gebouw (Building): de woning/het pand als asset — eigen aanvulling in de huisstijl-
+       vormtaal (lijntekening, streek 4, ronde uiteinden, geen vulling; raampatroon als Wijk.svg). -->
+  <rect x="105" y="85" width="130" height="175" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <line x1="96" y1="85" x2="244" y2="85" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+  <rect x="125" y="105" width="28" height="20" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="187" y="105" width="28" height="20" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="125" y="140" width="28" height="20" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="187" y="140" width="28" height="20" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="125" y="175" width="28" height="20" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="187" y="175" width="28" height="20" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <rect x="155" y="215" width="30" height="45" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <line x1="75" y1="260" x2="265" y2="260" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+</svg>

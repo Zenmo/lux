@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 340 340">
+  <!-- Elektrische auto (EV): zijaanzicht met laadpaal en kabel — eigen aanvulling in de
+       huisstijl-vormtaal (lijntekening, streek 4, ronde uiteinden, geen vulling). -->
+  <path d="M 72 228 L 72 208 Q 72 197 84 195 L 108 191 L 136 160 Q 141 153 151 153 L 202 153 Q 211 153 216 160 L 240 190 L 256 193 Q 266 195 266 205 L 266 228" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></path>
+  <line x1="72" y1="228" x2="96" y2="228" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+  <line x1="134" y1="228" x2="212" y2="228" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+  <line x1="250" y1="228" x2="266" y2="228" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+  <circle cx="115" cy="228" r="19" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></circle>
+  <circle cx="231" cy="228" r="19" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></circle>
+  <line x1="146" y1="161" x2="126" y2="188" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+  <line x1="176" y1="155" x2="176" y2="190" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+  <rect x="296" y="155" width="22" height="73" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></rect>
+  <line x1="288" y1="228" x2="326" y2="228" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+  <path d="M 266 208 Q 288 206 296 182" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></path>
+</svg>

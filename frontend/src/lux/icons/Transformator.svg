@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 340 340">
+  <!-- Transformator: het IEC-symbool (twee gekoppelde wikkelingen) — eigen aanvulling in de
+       huisstijl-vormtaal (lijntekening, streek 4, ronde uiteinden, geen vulling). -->
+  <circle cx="140" cy="170" r="58" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></circle>
+  <circle cx="200" cy="170" r="58" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></circle>
+  <line x1="42" y1="170" x2="82" y2="170" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+  <line x1="258" y1="170" x2="298" y2="170" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></line>
+</svg>

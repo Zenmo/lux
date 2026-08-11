@@ -12,6 +12,7 @@ them installed on the machine.
 
 The binaries below come from Zenmo's own house-style package:
   C:\dev\luxnl\docs\zenmo huisstijl\HOLON lettertypes\
+  (was C:\dev\flex-lab\... before the rename of 11 Aug 2026)
 The same two families are embedded in Zenmo's 2026 corporate PowerPoint
 template (Presentatie Powerpoint 2026.pptx -> p:embeddedFontLst lists
 HolonBLOCK2CAPS, HOLONline2, Muli).
@@ -25,12 +26,27 @@ are byte-identical to them)
 Internal family names: HolonBLOCK2CAPS / HOLONline2 (Regular, OTTO/CFF,
 1000 upem, 125 / 144 glyphs, Fontself Maker 3.5.13, version 1.006).
 
-vs WHAT THE APP SHIPS TODAY
+vs THE v1 PAIR THAT LUX-NL SHIPPED UNTIL 11 AUG 2026
   HolonBLOCK.otf  16,960 B  sha256 2FCDFB7056AD5915F6A0B2ACD7FC33D11FD20C50AF12F5C0CD70A64DAD4E6086
   HOLONline.otf   35,956 B  sha256 B943ED8882ACE2933388D03B74C1D51A0F809A284CC2BA69FADFFC3BF035AAE2
 DIFFERENT files, not re-versions of the same binary. Character coverage is
 identical (150 / 168 codepoints, zero added, zero removed), so they are
 drop-in replacements; only the outlines changed.
+
+  ^^^ CORRECTION, 11 Aug 2026 (LUX-NL, measured with fontTools) ^^^
+  The last clause is wrong: the outlines did NOT change. A RecordingPen
+  comparison over the FULL glyph set finds 144 of 144 glyphs in
+  HOLONline/HOLONline2 and 125 of 125 in HolonBLOCK/HolonBLOCK2CAPS
+  identical in contours AND in hmtx advance width — zero deviating.
+  Same version 1.006, same head.created, same upem 1000, same cmap.
+  The 7,556 B / 6,944 B size difference is 7,471 B / 6,788 B of CFF
+  recompression plus 90 B / 156 B in the name table (the rename);
+  all ten remaining tables are byte-for-byte equal in size.
+  head.modified shows the LUX-NL files are the LATER derivative
+  (10 Feb 2026) of an untouched original (25 Oct / 13 Dec 2025).
+  So this is ONE typeface pair under two names, not two pairs. LUX-NL
+  keeps the v2 names because Zenmo's own PowerPoint template embeds
+  those, and retired the v1 files on 11 Aug 2026 — git history keeps them.
 
 OPEN POINT FOR E1
 The remake XML names the display font "HolonBLOCK2" 68x and

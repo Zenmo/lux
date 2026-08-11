@@ -21,7 +21,17 @@
    not record its exact normalisation, so BEFORE and AFTER here are both measured by this file's
    method and are therefore comparable to each other).
 
-   FROZEN. After E1 merges, this file is not edited by any later unit of the redesign plan.
+   ---- LUX-NL, 11 Aug 2026 ----
+   This file moved here from C:\dev\lux2\frontend\src\lux\ and styleguide/ is now its single
+   source; lux2 pulls it back with tools/stijlbron.js. Two reasons it came over, both measured:
+     * data\viewer\nl-netdata.html drew "Klantstation" and "Klantstation met medegebruik" in the
+       SAME hex #9ca3af at the SAME radius 2.2 — deuteranopia distance 0.0, i.e. nobody can tell
+       them apart. Section 5 below fixes that to 122.4.
+     * LUX-NL's own tokens carried 2 measured contrast figures; this file carries 29 measured
+       colour-blind distances with the method written down. That habit is the thing worth having.
+   Two blocks were ADDED here (9 and 10) because lux-dataviz.json has them and this file did not:
+   the BrBG diverging ramp and the five grid operators with their SYMBOL SHAPES.
+   No longer frozen: styleguide/ is the source, so changes land here first and travel outward.
    ============================================================ */
 .lux-root, [data-theme] {
   /* ---------------------------------------------------------
@@ -181,4 +191,36 @@
      (#0a0d12 dark, #dfe4ea light, #e8e5dd PDOK grijs, #c2c6b6 luchtfoto). They are matched to
      third-party tile imagery, not to the LUX palette; tokenising them would make the map flash the
      wrong colour under PDOK and aerial. Audit section 2.4: leave them literal, with a comment. */
+
+  /* ---------------------------------------------------------
+     9. DIVERGING RAMP — BrBG. ADDED 11 Aug 2026 (LUX-NL).
+     It was in lux-dataviz.json all along but never had a --dv-* token, so every screen that
+     needed a diverging ramp had to copy the seven stops by hand. Values UNCHANGED from the JSON.
+     Companion cue: a diverging ramp needs its ZERO POINT labelled on the legend — the middle
+     stop is near-neutral by design, so without that label the reader cannot tell which side of
+     zero a cell is on. DESIGN.md §0.5 forbids inventing a red-green diverging ramp; this is the
+     one that is allowed, together with viridis.
+     --------------------------------------------------------- */
+  --dv-brbg-0: #8c510a;  /* bruin, sterk negatief */
+  --dv-brbg-1: #bf812d;
+  --dv-brbg-2: #dfc27d;
+  --dv-brbg-3: #f5f5f4;  /* het nulpunt — LABEL DIT in de legenda */
+  --dv-brbg-4: #80cdc1;
+  --dv-brbg-5: #35978f;
+  --dv-brbg-6: #01665e;  /* blauwgroen, sterk positief */
+
+  /* ---------------------------------------------------------
+     10. GRID OPERATORS — colour AND shape. ADDED 11 Aug 2026 (LUX-NL).
+     lux-dataviz.json assigns every operator a fixed SYMBOL as well as a fixed colour, and that
+     shape is the whole point: on a map full of dots, shape survives greyscale and dichromacy
+     where hue does not. This file had the colours nowhere and the shapes nowhere, so a screen
+     could take the colours and silently drop the shapes — exactly the failure mode DESIGN.md
+     §0.3 warns about. Both live here now, side by side, so they travel together.
+     Values UNCHANGED from lux-dataviz.json.
+     --------------------------------------------------------- */
+  --dv-dso-tennet: #cc3311;   /* symbool: vierkant */
+  --dv-dso-liander: #0077bb;  /* symbool: cirkel */
+  --dv-dso-enexis: #009988;   /* symbool: driehoek */
+  --dv-dso-stedin: #ee7733;   /* symbool: ruit */
+  --dv-dso-overig: #bbbbbb;   /* symbool: cirkel-open */
 }

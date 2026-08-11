@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 340 340">
+  <!-- Bedrijfspand met zonnepanelen op het dak — huisstijl-vormtaal
+       (lijntekening, streek 4, ronde uiteinden, geen vulling). -->
+  <polygon points="74.2777,53.015 150.116,53.015 150.116,103.193 21.4906,103.193" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="99.5572" y1="53.015" x2="64.3658" y2="103.193" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="64.3658" y1="103.193" x2="64.3658" y2="122.026" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="124.837" y1="53.015" x2="107.241" y2="103.193" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="107.241" y1="103.193" x2="107.241" y2="122.026" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="48.9165" y1="77.1227" x2="150.116" y2="77.1227" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polygon points="188.028,53.015 263.866,53.015 316.653,103.193 188.028,103.193" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="213.307" y1="53.015" x2="230.903" y2="103.193" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="230.903" y1="103.193" x2="230.903" y2="122.026" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="238.587" y1="53.015" x2="273.778" y2="103.193" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="273.778" y1="103.193" x2="273.778" y2="122.026" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <line x1="188.028" y1="77.1227" x2="289.227" y2="77.1227" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="20.005" y="122.026" width="300" height="17.1213" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="20.005" y="139.147" width="300" height="147.918" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="40.0696" y="159.523" width="37.1859" height="37.1802" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <polyline points="40.0696,287.065 40.0696,215.5 77.2555,215.5 77.2555,287.065" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="95.7408" y="159.523" width="37.1859" height="37.1802" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="95.7408" y="215.5" width="37.1859" height="37.1802" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="151.412" y="159.523" width="37.1859" height="37.1802" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="151.412" y="215.5" width="37.1859" height="37.1802" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="207.083" y="159.523" width="37.1859" height="37.1802" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="207.083" y="215.5" width="37.1859" height="37.1802" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="262.754" y="159.523" width="37.1859" height="37.1802" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <rect x="262.754" y="215.5" width="37.1859" height="37.1802" fill="none" stroke="#007e84" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+</svg>
