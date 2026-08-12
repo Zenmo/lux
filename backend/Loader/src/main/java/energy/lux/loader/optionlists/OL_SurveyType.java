@@ -1,4 +1,4 @@
-package energy.lux.engine.optionlists;
+package energy.lux.loader.optionlists;
 
 /**
  * OL_SurveyType (Zero_Interface-Loader.alpx OptionList 1726584216682) — the survey-inload structure the loader

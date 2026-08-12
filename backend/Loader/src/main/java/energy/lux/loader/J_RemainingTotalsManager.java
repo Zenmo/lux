@@ -10,21 +10,9 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.dataclasses.J_RemainingTotals;
 import energy.lux.loader.datarecords.*;
+import energy.lux.loader.optionlists.*;
 import java.util.*;
 
-/**
- * PHASE 2 Stage B: faithful port of {@code _alp/Classes/Class.J_RemainingTotalsManager.java} (verbatim; the
- * only adaptations are (a) {@code AVGC_data} agent → engine {@link J_AVGC_data}, (b)
- * {@code Neighbourhood_data.builder()...build()} → the ported record constructor, (c) {@code Project_data} /
- * {@code User} are the ported loader value objects, and (d) {@code roundToInt}/{@code ceil}/{@code findFirst}
- * come from the compat shim / java.lang.Math static imports).
- *
- * <p>Distributes the project-level anonymous-company energy totals over grid connections by neighbourhood
- * (via GIS point-in-polygon) with a "Remaining model total" backup for any GC not inside a loaded NBH. For
- * BUSINESSPARK "Huidige situatie" the NBH energy totals are null and no REGION GIS objects are built headless,
- * so {@link #getNBHIdOfGC} always returns the backup and the electricity intensity reduces to
- * {@code total_electricity_consumption_companies_kWh_p_yr / totalCompanyFloor_m2}. (Confirmed against source.)
- */
 public class J_RemainingTotalsManager {
 
 	//Supported EC and vehicle types
@@ -65,7 +53,7 @@ public class J_RemainingTotalsManager {
     }
 
     //Initialize model totals
-    public void initializeModelTotals(Project_data project_data, User user) {
+    public void initializeModelTotals(ProjectData project_data, User user) {
     	double avg_house_elec_delivery_kwh_p_yr = 0;
     	double avg_house_gas_delivery_m3_p_yr = 0;
     	double avg_number_of_cars_per_house = 0;
@@ -103,23 +91,20 @@ public class J_RemainingTotalsManager {
     	List<String> defaultRemainingModelTotalNames = new ArrayList<>(List.of(this.originalModelTotalName, this.remainingModelTotalName));
     	for(String defaultModelTotalInstance : defaultRemainingModelTotalNames) {
         	remainingTotalsMap.put(defaultModelTotalInstance, new J_RemainingTotals(
-	    	// Neighbourhood_data.builder() in the source; the ported DTO is a record, so build it directly.
-	    	new Neighbourhood_data(
-	    		null,                                    // neighbourhoodcode
-	    		defaultModelTotalInstance,               // neighbourhoodname
-	    		null,                                    // districtcode
-	    		null,                                    // neighbourhoodtype
-	    		0.0,                                     // latitude
-	    		0.0,                                     // longitude
-	    		null,                                    // polygon
-	    		avg_house_elec_delivery_kwh_p_yr,
-	    		avg_house_gas_delivery_m3_p_yr,
-	    		avg_number_of_cars_per_house,
-	    		total_comp_elec_delivery_kwh_p_yr,
-	    		total_comp_gas_delivery_m3_p_yr,
-	    		total_nr_comp_cars,
-	    		total_nr_comp_vans,
-	    		total_nr_comp_trucks),
+	    	NeighbourhoodData.builder()
+	    		// neighbourhoodcode, districtcode, neighbourhoodtype and polygon stay null
+	    		.neighbourhoodname(defaultModelTotalInstance)
+	    		.latitude(0.0)
+	    		.longitude(0.0)
+	    		.avg_house_elec_delivery_kwh_p_yr(avg_house_elec_delivery_kwh_p_yr)
+	    		.avg_house_gas_delivery_m3_p_yr(avg_house_gas_delivery_m3_p_yr)
+	    		.avg_number_of_cars_per_house(avg_number_of_cars_per_house)
+	    		.total_comp_elec_delivery_kwh_p_yr(total_comp_elec_delivery_kwh_p_yr)
+	    		.total_comp_gas_delivery_m3_p_yr(total_comp_gas_delivery_m3_p_yr)
+	    		.total_nr_comp_cars(total_nr_comp_cars)
+	    		.total_nr_comp_vans(total_nr_comp_vans)
+	    		.total_nr_comp_trucks(total_nr_comp_trucks)
+	    		.build(),
 	    	this.avgc_data
         	));
     	}
@@ -127,7 +112,7 @@ public class J_RemainingTotalsManager {
     }
 
     //Initialize remaining totals for each NBH
-    public void addNBH(Neighbourhood_data dataNBH) {
+    public void addNBH(NeighbourhoodData dataNBH) {
     	if(!isInitialized) {
     		throw new RuntimeException("Adding NBH to J_RemainingTotalsManager, while the class has not been initialized, this will cause energy total mismatches and therefor is not allowed!");
     	}
@@ -283,7 +268,7 @@ public class J_RemainingTotalsManager {
     	this.setStartingNumberOfAnonymousCompaniesForVehicleDistribution();
 
     	//Set class state to finalized
-    	this.remainingTotalsMap.values().forEach(remainingTotals -> remainingTotals.finalize());
+    	this.remainingTotalsMap.values().forEach(remainingTotals -> remainingTotals.finalizeTotals());
     	this.isFinalized = true;
     }
 

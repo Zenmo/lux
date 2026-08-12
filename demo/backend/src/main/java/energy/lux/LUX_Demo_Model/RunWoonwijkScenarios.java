@@ -2,6 +2,7 @@ package energy.lux.LUX_Demo_Model;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.loader.*;
+import energy.lux.loader.datarecords.ProjectData;
 import energy.lux.uiservices.catalog.*;
 import energy.lux.loader.temporary.RepoRoot;
 import java.util.*;
@@ -51,7 +52,7 @@ public final class RunWoonwijkScenarios {
             SliderEffects.resetPublicChargersStubFlag(); // per-scenario (fresh load): report charger status honestly
 
             long t0 = System.currentTimeMillis();
-            HeadlessLoader loader = new HeadlessLoader(db, ProjectConfig.woonwijk());
+            HeadlessLoader loader = new HeadlessLoader(db, ProjectData.woonwijk(), User.builder().build());
             EnergyModel em = loader.loadAndBuild();
 
             SliderCatalog catalog = SliderCatalog.forProject(em, true);

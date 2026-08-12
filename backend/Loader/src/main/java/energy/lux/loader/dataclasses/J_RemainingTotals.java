@@ -2,21 +2,9 @@ package energy.lux.loader.dataclasses;
 
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.optionlists.*;
-import energy.lux.loader.datarecords.Neighbourhood_data;
+import energy.lux.loader.datarecords.NeighbourhoodData;
 import java.util.*;
 
-/**
- * PHASE 2 Stage B: faithful port of {@code _alp/Classes/Class.J_RemainingTotals.java} (verbatim; the only
- * adaptations are (a) the AnyLogic {@code AVGC_data} agent reference becomes the engine's {@link J_AVGC_data},
- * and (b) {@code Neighbourhood_data} is the ported loader record). One instance per neighbourhood plus two
- * model-wide "Original model total" / "Remaining model total" buckets; holds the per-NBH remaining company
- * energy totals and, after finalization, the per-m² intensity used to distribute the anonymous-company demand.
- *
- * <p>For BUSINESSPARK "Huidige situatie" the NBH energy-total columns are all null (not loaded), so only the
- * two default buckets carry a non-null remaining electricity total (the project total, seeded in
- * {@link J_RemainingTotalsManager#initializeModelTotals}); every company routes to the "Remaining model total"
- * backup and gets {@code projectTotal / totalCompanyFloor_m2} kWh/m². (Confirmed GIS-invariant.)
- */
 public class J_RemainingTotals {
 	//Parameters
 	private String idNBH;
@@ -37,7 +25,7 @@ public class J_RemainingTotals {
 	//TEMPORARY SOLUTION FOR NOW TO CONVERT GAS IN M3, UNTIL LOMBOK PACKAGE IS IN KWH OR OTHER SOLUTION
 	private J_AVGC_data avgc_data;
 
-	public J_RemainingTotals(Neighbourhood_data dataNBH, J_AVGC_data avgc_data) {
+	public J_RemainingTotals(NeighbourhoodData dataNBH, J_AVGC_data avgc_data) {
 
 		//TEMPORARY
 		this.avgc_data = avgc_data;
@@ -82,7 +70,7 @@ public class J_RemainingTotals {
 		}
 	}
 
-	public void finalize() {
+	public void finalizeTotals() {
 		//Finalize the maps
 		this.remainingECDeliveryCompanies_kWh = Collections.unmodifiableMap(this.remainingECDeliveryCompanies_kWh);
 		this.ECDeliveryOfAnonymousCompanies_kWhpm2 = Collections.unmodifiableMap(this.ECDeliveryOfAnonymousCompanies_kWhpm2);

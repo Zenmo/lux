@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import energy.lux.engine.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.loader.*;
+import energy.lux.loader.datarecords.ProjectData;
 import energy.lux.loader.temporary.DemoData;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -47,7 +48,7 @@ public class CapacitySharingCatalogTest {
     @BeforeAll
     static void loadBusinesspark() {
         DemoData.assertFixture();
-        em = new HeadlessLoader(DemoData.businessparkDb(), ProjectConfig.businesspark()).loadAndBuild();
+        em = new HeadlessLoader(DemoData.businessparkDb(), ProjectData.businesspark(), User.builder().build()).loadAndBuild();
         em.f_runRapidSimulation();
         // Two distinct active company connections with room to move capacity around.
         List<GridConnection> candidates = new ArrayList<>();
