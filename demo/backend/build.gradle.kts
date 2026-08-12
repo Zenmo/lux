@@ -16,9 +16,9 @@ repositories {
 }
 
 dependencies {
-    implementation(project(":Engine"))
-    implementation(project(":Loader"))
-    implementation(project(":UIService"))
+    implementation("energy.lux:Engine:local")
+    implementation("energy.lux:Loader:local")
+    implementation("energy.lux:UIService:local")
 }
 
 val repoRoot = projectDir.parentFile.parentFile

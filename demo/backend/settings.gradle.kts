@@ -1,11 +1,14 @@
 rootProject.name = "lux-demo"
 
-include(":Engine", ":Loader", ":UIService", ":anylogicstub")
-
-project(":Engine").projectDir = file("../../backend/Engine")
-project(":Loader").projectDir = file("../../backend/Loader")
-project(":UIService").projectDir = file("../../backend/UIService")
-project(":anylogicstub").projectDir = file("../../backend/anylogicstub")
+// This creates a composite build
+includeBuild("../../backend") {
+    dependencySubstitution {
+        substitute(module("energy.lux:Engine")).using(project(":Engine"))
+        substitute(module("energy.lux:Loader")).using(project(":Loader"))
+        substitute(module("energy.lux:UIService")).using(project(":UIService"))
+        substitute(module("energy.lux:anylogicstub")).using(project(":anylogicstub"))
+    }
+}
 
 pluginManagement {
     repositories {
