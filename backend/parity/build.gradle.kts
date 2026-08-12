@@ -1,6 +1,5 @@
 plugins {
     id("java")
-    id("com.diffplug.spotless") version "8.9.0"
 }
 
 repositories {
@@ -19,13 +18,6 @@ dependencies {
     testImplementation(platform("org.junit:junit-bom:6.0.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-}
-
-spotless {
-    java {
-        princeOfSpace()
-        target("src/**/*.java")
-    }
 }
 
 tasks.test {
