@@ -12,7 +12,7 @@ import energy.lux.engine.optionlists.*;
  * {@code use_pbl_data=false} in the builder, so none of the PBL-object branches run. The five methods here are
  * copied verbatim (bug-for-bug) from the source.
  */
-final class J_PBLUtil {
+public final class J_PBLUtil {
 
     private J_PBLUtil() {}
 
@@ -43,13 +43,13 @@ final class J_PBLUtil {
 
     /** Source J_PBLUtil.java:80 — worst (lowest) of two insulation labels, via the energy-label logic. Used by
      *  the ZORM survey path (f_createSurveyCompanies_Zorm) to fold each building's label into the GC. */
-    static OL_GridConnectionInsulationLabel getWorstInsulationLabel(OL_GridConnectionInsulationLabel insulationLabel_1, OL_GridConnectionInsulationLabel insulationLabel_2) {
+    public static OL_GridConnectionInsulationLabel getWorstInsulationLabel(OL_GridConnectionInsulationLabel insulationLabel_1, OL_GridConnectionInsulationLabel insulationLabel_2) {
         return convertEnergyToInsulationLabel(getWorstEnergyLabel(convertInsulationToEnergyLabel(insulationLabel_1), convertInsulationToEnergyLabel(insulationLabel_2)));
     }
 
     /** Source J_PBLUtil.java:84 — worst (lowest) of two energy labels. Ported VERBATIM incl. the faithful bugs in
      *  the D/E/F branches ({@code != E || != F || != G} is always true — so D/E/F short-circuit to themselves). */
-    static OL_GridConnectionEnergyLabel getWorstEnergyLabel(OL_GridConnectionEnergyLabel energyLabel_1, OL_GridConnectionEnergyLabel energyLabel_2) {
+    public static OL_GridConnectionEnergyLabel getWorstEnergyLabel(OL_GridConnectionEnergyLabel energyLabel_1, OL_GridConnectionEnergyLabel energyLabel_2) {
         energyLabel_1 = energyLabel_1 != null ? energyLabel_1 : OL_GridConnectionEnergyLabel.UNKNOWN;
         energyLabel_2 = energyLabel_2 != null ? energyLabel_2 : OL_GridConnectionEnergyLabel.UNKNOWN;
 

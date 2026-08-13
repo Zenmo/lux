@@ -224,8 +224,9 @@ public final class CompanyScenario {
                 sourceAssetHeatPower_kW = 0;
                 belowZeroHeatpumpEtaReductionFactor = 1;
 
-                J_EAConversionHeatPump heatPumpHybrid = new J_EAConversionHeatPump(GC, capacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
-                em.c_ambientDependentAssets.add(heatPumpHybrid);
+                // c_ambientDependentAssets registration happens in the engine (GridConnection
+                // .f_connectToJ_EAFlex, :1027) when the J_EA ctor self-attaches — not here.
+                new J_EAConversionHeatPump(GC, capacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
 
                 // Add secondary heating asset (gasburner)
                 efficiency = em.avgc_data.p_avgEfficiencyGasBurner_fr;

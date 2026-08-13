@@ -5,13 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.J_ProfilePointer;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
+import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.loader.datarecords.ProjectData;
 import energy.lux.loader.temporary.DemoData;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * PHASE 2 checkpoint test: verify ZeroDatabase (JDBC ingest) + ProfileUpsampler on the real
+ * PHASE 2 checkpoint test: verify ZeroDatabase (JDBC ingest) + EngineProfileBuilder upsampling on the real
  * BUSINESSPARK dataset, and ASSERT the table counts + upsampler math. Counts pinned 2026-07-14
  * against the in-repo demo db.
  *
@@ -51,7 +52,10 @@ public class IngestTest {
             // ---- upsampler check on the PV 35deg-south profile (hourly -> 0.25h) ----
             double[] argH = toArr(z.defaultProfiles_data.arguments_hr());
             double[] pv = toArr(z.defaultProfiles_data.PVProductionProfile35DegSouth_fr());
-            J_ProfilePointer pp = ProfileUpsampler.createProfilePointer("pv35s", argH, pv, OL_ProfileUnits.NORMALIZEDPOWER, null, 0.25);
+            // f_createProfilePointer now takes the J_TimeParameters rather than a bare step; only getTimeStep_h()
+            // is read, so a minimal 0.25 h instance is enough to exercise the upsampler.
+            J_TimeParameters tp = new J_TimeParameters(0.25, 2023, new double[13], 0, 8760, 0, 0);
+            J_ProfilePointer pp = EngineProfileBuilder.f_createProfilePointer("pv35s", argH, pv, OL_ProfileUnits.NORMALIZEDPOWER, null, tp);
             System.out.println("-- upsampler (PV 35S) --");
             System.out.printf("   args[0]=%.3f args[last]=%.3f n_hourly=%d%n", argH[0], argH[argH.length - 1], argH.length);
             System.out.printf("   noon interp: pv[12]=%.5f pv[13]=%.5f%n", pv[12], pv[13]);

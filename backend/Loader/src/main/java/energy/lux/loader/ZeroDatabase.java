@@ -1,11 +1,33 @@
 package energy.lux.loader;
 
-import energy.lux.engine.*;
-import energy.lux.engine.energyassets.*;
-import energy.lux.engine.optionlists.*;
-import energy.lux.loader.datarecords.*;
-import java.sql.*;
-import java.util.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+
+import energy.lux.engine.optionlists.OL_BatteryOperationMode;
+import energy.lux.engine.optionlists.OL_ElectrolyserOperationMode;
+import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.optionlists.OL_GridNodeType;
+import energy.lux.engine.optionlists.OL_PVOrientation;
+import energy.lux.engine.optionlists.OL_ProfileUnits;
+import energy.lux.engine.optionlists.OL_VehicleType;
+import energy.lux.loader.datarecords.BatteryData;
+import energy.lux.loader.datarecords.BuildingData;
+import energy.lux.loader.datarecords.CableData;
+import energy.lux.loader.datarecords.ChargerProfileData;
+import energy.lux.loader.datarecords.ChargingstationData;
+import energy.lux.loader.datarecords.CustomProfileData;
+import energy.lux.loader.datarecords.DefaultProfilesData;
+import energy.lux.loader.datarecords.ElectrolyserData;
+import energy.lux.loader.datarecords.GridNodeData;
+import energy.lux.loader.datarecords.NeighbourhoodData;
+import energy.lux.loader.datarecords.ProjectData;
+import energy.lux.loader.datarecords.SolarfarmData;
+import energy.lux.loader.datarecords.WindfarmData;
 
 /**
  * PHASE 2: headless faithful port of the loader's data-read path
@@ -22,7 +44,7 @@ import java.util.*;
  *
  * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
-final class ZeroDatabase implements AutoCloseable {
+public final class ZeroDatabase implements AutoCloseable {
 
     static { try { Class.forName("org.hsqldb.jdbc.JDBCDriver"); } catch (ClassNotFoundException e) { throw new RuntimeException(e); } }
 
@@ -30,29 +52,31 @@ final class ZeroDatabase implements AutoCloseable {
     private final ProjectData project;
 
     // ---- the c_*_data collections, in creation order ----
-    DefaultProfilesData defaultProfiles_data;
-    final List<ChargerProfileData> c_chargerProfiles_data = new ArrayList<>();
-    final List<GridNodeData> c_gridNode_data = new ArrayList<>();
-    final List<BuildingData> c_companyBuilding_data = new ArrayList<>();
-    final List<BuildingData> c_houseBuilding_data = new ArrayList<>();     // BUSINESSPARK f_setBuilding_data never fills this (2-way split -> houses stay empty; Woonwijk fills it)
-    final List<BuildingData> c_remainingBuilding_data = new ArrayList<>();
+    public DefaultProfilesData defaultProfiles_data;
+    public final List<ChargerProfileData> c_chargerProfiles_data = new ArrayList<>();
+    public final List<GridNodeData> c_gridNode_data = new ArrayList<>();
+    public final List<BuildingData> c_companyBuilding_data = new ArrayList<>();
+    public final List<BuildingData> c_houseBuilding_data = new ArrayList<>();     // BUSINESSPARK f_setBuilding_data never fills this (2-way split -> houses stay empty; Woonwijk fills it)
+    public final List<BuildingData> c_remainingBuilding_data = new ArrayList<>();
     // P3 (ZORM survey) pools (Zero_Loader.Variables). f_getSurveyGCBuildingData moves matched buildings out of
     // c_companyBuilding_data into c_surveyCompanyBuilding_data; the BAG/Vallum-created packages go to
     // c_vallumBuilding_data. Empty/no-op unless a survey fixture is present.
-    final List<BuildingData> c_surveyCompanyBuilding_data = new ArrayList<>();
-    final List<BuildingData> c_vallumBuilding_data = new ArrayList<>();
+    public final List<BuildingData> c_surveyCompanyBuilding_data = new ArrayList<>();
+    public final List<BuildingData> c_vallumBuilding_data = new ArrayList<>();
     // map_buildingData_Vallum (Zero_Loader.Variables): BAG panden keyed by pand-id, normally populated by
     // com.zenmo.vallum.PandKt.fetchBagPanden(surveys). Headless has NO live BAG API (rules: no external calls),
     // so this stays null -> the f_getSurveyGCBuildingData BAG branch is dormant. Typed faithfully.
-    java.util.Map<String, com.zenmo.bag.Pand> map_buildingData_Vallum;
-    final List<SolarfarmData> c_solarfarm_data = new ArrayList<>();
-    final List<WindfarmData> c_windfarm_data = new ArrayList<>();
-    final List<ElectrolyserData> c_electrolyser_data = new ArrayList<>();
-    final List<BatteryData> c_battery_data = new ArrayList<>();
-    final List<ChargingstationData> c_chargingstation_data = new ArrayList<>();
-    final List<NeighbourhoodData> c_neighbourhood_data = new ArrayList<>();
-    final List<CableData> c_cable_data = new ArrayList<>();
+    public java.util.Map<String, com.zenmo.bag.Pand> map_buildingData_Vallum;
+    public final List<SolarfarmData> c_solarfarm_data = new ArrayList<>();
+    public final List<WindfarmData> c_windfarm_data = new ArrayList<>();
+    public final List<ElectrolyserData> c_electrolyser_data = new ArrayList<>();
+    public final List<BatteryData> c_battery_data = new ArrayList<>();
+    public final List<ChargingstationData> c_chargingstation_data = new ArrayList<>();
+    public final List<NeighbourhoodData> c_neighbourhood_data = new ArrayList<>();
+    public final List<CableData> c_cable_data = new ArrayList<>();
+    public final List<CustomProfileData> c_customProfiles_data = new ArrayList<>();
 
+    
     ZeroDatabase(String dbBasePath, ProjectData project) {
         this.project = project;
         String url = "jdbc:hsqldb:file:" + dbBasePath.replace('\\', '/') + ";readonly=true;shutdown=false";
@@ -110,23 +134,20 @@ final class ZeroDatabase implements AutoCloseable {
     }
 
     // ---------------------------------------------------------------- profiles
-
-    // f_setCustomProfiles_data output (LUX_Demo_Woonwijk.alp:801-811): the school's measured quarter-hourly
-    // demand profile — arguments T_H + values kWh-per-quarter (35 040 rows). Null when the table is absent.
-    List<Double> customProfileArguments_h;
-    List<Double> customProfileSchool_kWh;
-
-    /** f_setCustomProfiles_data (LUX_Demo_Woonwijk.alp:801-811): CUSTOM_PROFILES(T_H, SCHOOL) verbatim. */
     private void setCustomProfiles_data() throws SQLException {
-        List<Double> tH = new ArrayList<>(), school = new ArrayList<>();
+        List<Double> arguments_h = new ArrayList<>(), valuesList = new ArrayList<>();
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT T_H, SCHOOL FROM CUSTOM_PROFILES")) {
             while (rs.next()) {
-                tH.add(rs.getDouble(1));
-                school.add(rs.getDouble(2));
+                arguments_h.add(rs.getDouble(1));
+                valuesList.add(rs.getDouble(2));
             }
         }
-        customProfileArguments_h = tH;
-        customProfileSchool_kWh = school;
+            c_customProfiles_data.add(CustomProfileData.builder().
+            customProfileID("school").
+            argumentsList(arguments_h).
+            valuesList(valuesList).
+            profileUnits(OL_ProfileUnits.KWHPQUARTERHOUR).
+            build());
     }
 
     /** PROFILES: parallel column lists (hourly, 8760 rows) -> DefaultProfilesData (alp:636-671). */
