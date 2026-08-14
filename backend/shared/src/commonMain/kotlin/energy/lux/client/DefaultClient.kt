@@ -8,5 +8,5 @@ import kotlin.js.JsExport
 
 @JsExport
 class DefaultClient(
-    baseUrl: String = "http://localhost:8081",
+    baseUrl: String = "http://localhost:8080",
 ) : Client<DefaultRapidRunResult>(DefaultRapidRunResult.serializer(), baseUrl)
