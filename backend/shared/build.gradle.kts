@@ -1,12 +1,17 @@
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
-
+    alias(libs.plugins.kotlinSerialization)
 }
 
 kotlin {
+    jvm()
     js {
         outputModuleName = "sharedLogic"
-        browser()
+        browser {
+            testTask {
+                enabled = false
+            }
+        }
         binaries.library()
         generateTypeScriptDefinitions()
         compilerOptions {
@@ -15,16 +20,24 @@ kotlin {
         }
     }
 
-
     sourceSets {
-        commonMain.dependencies {
-            // put your Multiplatform dependencies here
+        commonMain {
+            compilerOptions {
+                optIn.add("kotlin.js.ExperimentalJsExport")
+            }
+            dependencies {
+                implementation(libs.kotlinx.serialization.json)
+                implementation(libs.ktor.client.core)
+            }
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
+        jvmMain.dependencies {
+            implementation(libs.ktor.client.cio)
+        }
         jsMain.dependencies {
-            implementation(libs.wrappers.browser)
+            implementation(libs.ktor.client.js)
         }
     }
 }
