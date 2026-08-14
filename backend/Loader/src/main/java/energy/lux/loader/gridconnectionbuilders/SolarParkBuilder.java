@@ -1,55 +1,125 @@
 package energy.lux.loader.gridconnectionbuilders;
 
-import energy.lux.engine.actors.*;
-import energy.lux.engine.dataclasses.*;
-import energy.lux.engine.gridconnections.*;
-import energy.lux.engine.optionlists.*;
-import energy.lux.loader.HeadlessLoader;
-import energy.lux.loader.datarecords.*;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
-/**
- * The solar-park GridConnection branch of the loader, extracted from {@link HeadlessLoader}: one
- * {@link GCEnergyProduction} per SOLARFARMS row (deduped by gc_id) with its PV production asset.
- *
- * <p>The shared machinery (capacity convention, owner dedupe, the PV asset attach) stays on the loader and is
- * reached through the {@link #loader} back-reference, so the ported body keeps its original semantics and its
- * AnyLogic line references.
- *
- * <p><i>PORT-DOC (bucket B) — written for the lux2 port, not AnyLogic-era text.</i>
- */
+import static com.anylogic.engine.UtilitiesCollection.findFirst;
+
+import energy.lux.engine.EnergyModel;
+import energy.lux.engine.GridNode;
+import energy.lux.engine.actors.ConnectionOwner;
+import energy.lux.engine.dataclasses.J_AVGC_data;
+import energy.lux.engine.dataclasses.J_Address;
+import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gridconnections.GCEnergyProduction;
+import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
+import energy.lux.engine.optionlists.OL_PVOrientation;
+import energy.lux.loader.EnergyAssetCreator;
+import energy.lux.loader.GISBuilder;
+import energy.lux.loader.datarecords.SolarfarmData;
+
 public final class SolarParkBuilder {
 
-    private final HeadlessLoader loader;
-
-    public SolarParkBuilder(HeadlessLoader loader) {
-        this.loader = loader;
+    public SolarParkBuilder() {
     }
 
-    /** f_createSolarParks (Functions.java:251): EnergyProductionSites, dedupe by gc_id, PV asset attach. */
-    public void f_createSolarParks() {
+    public void f_createSolarParks(List<SolarfarmData> c_solarfarm_data, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, J_AVGC_data avgc_data, EnergyModel energyModel){
+        GCEnergyProduction solarpark;
+
         List<String> existing_actors = new ArrayList<>();
         List<String> existing_solarFields = new ArrayList<>();
-        for (SolarfarmData d : loader.solarfarmsInSubScope(loader.db.c_solarfarm_data)) {
-            if (existing_solarFields.contains(d.gc_id())) continue; // else-branch is GIS-only (omitted)
-            GCEnergyProduction solarpark = loader.energyModel.add_EnergyProductionSites();
-            solarpark.energyModel = loader.energyModel;
-            solarpark.onCreate();  // registers into c_gridConnections + sets ELECTRICITY carriers
-            solarpark.p_gridConnectionID = d.gc_id();
-            solarpark.p_address = new J_Address(d.streetname(), d.house_number(), d.house_letter(),
-                    d.house_addition(), d.postalcode(), d.city());
-            solarpark.p_isSliderGC = d.isSliderGC();
-            loader.setProductionCapacities(solarpark, d.connection_capacity_kw(),
-                    d.contracted_feed_in_capacity_kw(), d.contracted_delivery_capacity_kw());
-            solarpark.p_ownerID = d.owner_id();
-            solarpark.p_parentNodeElectricID = d.gridnode_id();
-            solarpark.v_isActive = d.initially_active();
-            // Node-profile guard in source is `!= INCLUDE_PV || != NET_LOAD` which is ALWAYS true (faithful):
-            // PV is always attached. Orientation falls back to the AVGC default when the row's is null.
-            OL_PVOrientation pvOrientation = d.orientation() != null ? d.orientation() : loader.avgc_data.p_defaultPVOrientation;
-            loader.energyAssetCreator.f_addPVProductionAsset(solarpark, "Solar farm", d.capacity_electric_kw(), pvOrientation);
-            solarpark.p_owner = loader.resolveOwner(d.owner_id(), existing_actors);
-            existing_solarFields.add(solarpark.p_gridConnectionID);
+
+        for (SolarfarmData dataSolarfarm : c_solarfarm_data) {
+            if (!existing_solarFields.contains( dataSolarfarm.gc_id() )) {
+                solarpark = energyModel.add_EnergyProductionSites();
+                solarpark.energyModel = energyModel;
+                solarpark.onCreate();
+
+                solarpark.p_gridConnectionID = dataSolarfarm.gc_id();
+
+                //Set Address
+                solarpark.p_address = new J_Address(dataSolarfarm.streetname(), 
+                                                    dataSolarfarm.house_number(), 
+                                                    dataSolarfarm.house_letter(), 
+                                                    dataSolarfarm.house_addition(), 
+                                                    dataSolarfarm.postalcode(), 
+                                                    dataSolarfarm.city());
+                
+
+                //Check wether it can be changed using sliders
+                solarpark.p_isSliderGC = dataSolarfarm.isSliderGC();
+                
+                //Grid Capacity
+                double physicalCapacity_kW = dataSolarfarm.connection_capacity_kw();
+                double contractedFeedinCapacity_kW = dataSolarfarm.contracted_feed_in_capacity_kw() != null ? dataSolarfarm.contracted_feed_in_capacity_kw() : physicalCapacity_kW; 
+                double contractedDeliveryCapacity_kW = dataSolarfarm.contracted_delivery_capacity_kw() != null ? dataSolarfarm.contracted_delivery_capacity_kw() : 0; 
+                solarpark.v_liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
+                
+                boolean physicalCapacityKnown = physicalCapacity_kW > 0;
+                boolean contractedFeedinCapacityKnown = dataSolarfarm.contracted_feed_in_capacity_kw() != null;
+                boolean contractedDeliveryCapacityKnown = dataSolarfarm.contracted_delivery_capacity_kw() != null;
+                solarpark.v_liveConnectionMetaData.setCapacitiesKnown(contractedDeliveryCapacityKnown, contractedFeedinCapacityKnown, physicalCapacityKnown);		
+                
+                
+                
+                //solarpark.set_p_heatingType( OL_GridConnectionHeatingType.NONE );	
+                solarpark.p_ownerID = dataSolarfarm.owner_id();	
+                solarpark.p_parentNodeElectricID = dataSolarfarm.gridnode_id();
+                
+                solarpark.v_isActive = dataSolarfarm.initially_active() ;
+                
+                //Add EA
+                //Get GridNode to know if it has a GridNode profile
+                OL_GridNodeProfileLoaderType gridNodeProfileLoaderType = OL_GridNodeProfileLoaderType.NO_PROFILE;
+                if (solarpark.p_parentNodeElectricID != null){
+                    GridNode gn = findFirst(energyModel.pop_gridNodes, GN -> GN.p_gridNodeID.equals(dataSolarfarm.gridnode_id()));
+                    if (gn != null) {
+                        gridNodeProfileLoaderType = gn.p_profileType;
+                    } 
+                }
+                if(gridNodeProfileLoaderType != OL_GridNodeProfileLoaderType.INCLUDE_PV && gridNodeProfileLoaderType != OL_GridNodeProfileLoaderType.NET_LOAD){
+                    OL_PVOrientation pvOrientation = dataSolarfarm.orientation() != null ? dataSolarfarm.orientation() : avgc_data.p_defaultPVOrientation;
+                    energyAssetCreator.f_addPVProductionAsset(solarpark, "Solar farm" , dataSolarfarm.capacity_electric_kw(), pvOrientation);
+                }
+                
+                //Set owner
+                ConnectionOwner owner;
+                if (!existing_actors.contains(solarpark.p_ownerID)){ // check if owner exists already, if not, create new owner.
+                    owner = energyModel.add_pop_connectionOwners();
+                    owner.energyModel = energyModel;
+                    owner.onCreate();   // registers into c_actors + c_connectionOwners; without it f_initialize NPEs
+
+                    owner.p_actorID = dataSolarfarm.owner_id();
+                    owner.b_dataSharingAgreed = true;
+                    existing_actors.add(owner.p_actorID);
+                }
+                else { // Owner exists already: add new GC to existing owner
+                    owner = findFirst(energyModel.f_getConnectionOwners(), p -> p.p_actorID.equals(dataSolarfarm.owner_id()));
+                }
+                
+                solarpark.p_owner = owner;
+                
+                existing_solarFields.add(solarpark.p_gridConnectionID);		
+            }
+            else { // solarpark and its owner exist already, only create new gis building which is added to the park
+                solarpark = findFirst(energyModel.EnergyProductionSites, p -> p.p_gridConnectionID.equals(dataSolarfarm.gc_id()) );
+            }
+            
+            if (dataSolarfarm.polygon() != null) {
+                //Create GIS object for the solar park
+                GIS_Object area = gisBuilder.f_createGISObject( dataSolarfarm.gc_name(), dataSolarfarm.latitude(), dataSolarfarm.longitude(), dataSolarfarm.polygon(), OL_GISObjectType.SOLARFARM);
+                
+                //Add to collections
+                area.c_containedGridConnections.add(solarpark);
+                solarpark.c_connectedGISObjects.add(area);
+                
+                //Style building
+                area.p_defaultFillColor = null; //v_solarParkColor;
+                area.p_defaultLineColor = null; //v_solarParkLineColor ;
+                area.p_defaultLineWidth = 1.0; //v_energyAssetLineWidth;
+            }
         }
     }
 }
+

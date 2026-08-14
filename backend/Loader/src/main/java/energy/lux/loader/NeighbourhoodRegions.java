@@ -23,7 +23,7 @@ import java.util.*;
  *
  * <p><b>Deliberately NOT done here:</b> creating {@code GIS_Object}s on the model. That would be the loader's
  * job, in {@code createGISRegions}, and that file is under review in another PR — so this stays outside it.
- * Polygons are parsed by the loader's own verbatim {@link HeadlessLoader#f_createGISObjectTokens}, so there is
+ * Polygons are parsed by the loader's own verbatim {@link GISBuilder#f_createGISObjectTokens}, so there is
  * still exactly one WKT parser and one coordinate convention in the codebase.
  *
  * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
@@ -56,7 +56,7 @@ public final class NeighbourhoodRegions {
                 double[] points = null;
                 if (polygon != null && !polygon.isBlank()) {
                     try {
-                        points = HeadlessLoader.f_createGISObjectTokens(polygon, type);
+                        points = GISBuilder.f_createGISObjectTokens(polygon, type);
                     } catch (RuntimeException e) {
                         points = null; // malformed WKT: honest null for this one row
                     }

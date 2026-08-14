@@ -571,7 +571,12 @@ public class GridConnection extends Agent implements I_AssetOwner {
             energyModel.c_pausedGridConnections.add(this);
             // Set GIS Region visibility
             for (GIS_Object obj : c_connectedGISObjects) {
-                obj.gisRegion.setVisible(false);
+                // gisRegion is the AnyLogic client-side drawing object; headless never creates one
+                // (GIS geometry is served to the frontend from p_GISRegion_coords instead), so
+                // visibility is a no-op here rather than an NPE.
+                if (obj.gisRegion != null) {
+                    obj.gisRegion.setVisible(false);
+                }
             }
             // update GN parents' wind / solar totals
             p_parentNodeElectric.f_updateTotalInstalledProductionAssets(
@@ -626,7 +631,12 @@ public class GridConnection extends Agent implements I_AssetOwner {
             energyModel.c_pausedGridConnections.remove(this);
             // Set GIS Region visibility
             for (GIS_Object obj : c_connectedGISObjects) {
-                obj.gisRegion.setVisible(true);
+                // gisRegion is the AnyLogic client-side drawing object; headless never creates one
+                // (GIS geometry is served to the frontend from p_GISRegion_coords instead), so
+                // visibility is a no-op here rather than an NPE.
+                if (obj.gisRegion != null) {
+                    obj.gisRegion.setVisible(true);
+                }
             }
             // v_isActive must be true before calling updateActiveAssetData!
             v_isActive = setActive;

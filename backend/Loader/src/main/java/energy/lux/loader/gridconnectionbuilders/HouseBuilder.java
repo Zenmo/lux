@@ -10,6 +10,7 @@ import energy.lux.engine.gis.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.HeadlessLoader;
+import energy.lux.loader.SubScope;
 import energy.lux.loader.datarecords.*;
 import java.util.*;
 
@@ -59,7 +60,7 @@ public final class HouseBuilder {
      * new-building branch always fires, making the assignment unconditional here (equivalent).
      */
     public void f_createHouses() {
-        List<BuildingData> buildingDataHouses = loader.buildingsInSubScope(loader.db.c_houseBuilding_data);
+        List<BuildingData> buildingDataHouses = SubScope.f_getBuildingsInSubScope(loader.db.c_houseBuilding_data);
         int i = 0;
 
         if (buildingDataHouses.size() > 0) {
@@ -141,10 +142,10 @@ public final class HouseBuilder {
             GIS_Building existingHouseBuilding = findFirst(loader.energyModel.pop_GIS_Buildings,
                     gisBuilding -> gisBuilding.p_id != null && gisBuilding.p_id.equals(houseBuildingData.building_id()));
             if (existingHouseBuilding == null) {
-                loader.f_createGISBuilding(houseBuildingData, GCH);
+                loader.gisBuilder.f_createGISBuilding(houseBuildingData, GCH);
                 GCH.p_roofSurfaceArea_m2 = houseBuildingData.polygon_area_m2();
             } else {
-                loader.f_connectGCToExistingBuilding(GCH, existingHouseBuilding, houseBuildingData);
+                loader.gisBuilder.f_connectGCToExistingBuilding(GCH, existingHouseBuilding, houseBuildingData);
             }
 
             GCH.p_floorSurfaceArea_m2 = houseBuildingData.address_floor_surface_m2();
@@ -200,16 +201,7 @@ public final class HouseBuilder {
 
         f_addPVToHouses(house, gn);
 
-        if (loader.vehicleMobilityAvailable()) {
-            f_addCarsToHouses(house);
-        } else {
-            // INPUT-DATA GAP (documented): the car chain creates per-vehicle trip trackers from the
-            // household-trips CSV (data_Generic/AlbatrossProcessedVehicleTrips.csv), which is NOT in the
-            // extracted repo (empty data_Generic; the compat TextFile is a stub). Without it the engine trip
-            // tracker throws on empty trips, so vehicle creation is skipped for now: the house carries its base
-            // electricity + PV load, but NO EV charging / petroleum mobility. See vehicleMobilityAvailable.
-            loader.houseCarSkips++;
-        }
+        f_addCarsToHouses(house);
     }
 
     /** f_addPVToHouses (Functions.java:5144). Woonwijk houses have initialPV_kW = 0 (no installed PV), so no PV
@@ -230,7 +222,7 @@ public final class HouseBuilder {
      * per car, EV iff (private parking AND randomTrue(p_ratioEVHousePersonalCars=0.05)) else petroleum. EVs get
      * SIMPLE charging management. Both car types create an engine-side trip tracker (uniform_discr(0,200) +
      * rejection loop) from the household-trips CSV. Only reached when
-     * {@code HeadlessLoader.vehicleMobilityAvailable()} — see the gap note in f_addEnergyAssetsToHouses.
+     * Petroleum cars add NO electric load (PETROLEUM carrier).
      * Petroleum cars add NO electric load (PETROLEUM carrier).
      */
     public void f_addCarsToHouses(GCHouse house) {

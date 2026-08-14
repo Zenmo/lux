@@ -46,6 +46,36 @@ public class AVGCDataBuilder {
     public J_AVGC_data buildAVGCData(ProjectData project) {
         J_AVGC_data avgc_data = new J_AVGC_data();
         avgc_data.p_defaultPVOrientation = OL_PVOrientation.SOUTH;
+
+        //Hour of year on which each month starts (AVGC_data.monthStartHours / monthStartHours_leapYear).
+        avgc_data.defaultMonthStartHours = new double[] {
+            0,    // Jan
+            744,  // Feb
+            1416, // Mar
+            2160, // Apr
+            2880, // May
+            3624, // Jun
+            4344, // Jul
+            5088, // Aug
+            5832, // Sep
+            6552, // Oct
+            7296, // Nov
+            8016  // Dec
+        };
+        avgc_data.leapYearMonthStartHours = new double[] {
+            0,    // Jan
+            744,  // Feb
+            1440, // Mar   (+24 h from here on: February has 29 days)
+            2184, // Apr
+            2904, // May
+            3648, // Jun
+            4368, // Jul
+            5112, // Aug
+            5856, // Sep
+            6576, // Oct
+            7320, // Nov
+            8040  // Dec
+        };
         avgc_data.p_avgUtilityConnectionCapacity_kW = 55.0;              // company connection-capacity fallback
         avgc_data.p_avgHouseConnectionCapacity_kW = 17.25;              // house connection-capacity fallback (Woonwijk)
         avgc_data.p_avgHouseElectricityConsumption_kWh_yr = 2479.0;     // house base-load mean (Woonwijk)

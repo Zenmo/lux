@@ -8,6 +8,7 @@ import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.*;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.HeadlessLoader;
+import energy.lux.loader.SubScope;
 import energy.lux.loader.datarecords.*;
 import java.util.*;
 
@@ -35,7 +36,7 @@ public final class BatteryBuilder {
     public void f_createBatteries() {
         List<String> existing_actors = new ArrayList<>();
         List<String> existing_gridbatteries = new ArrayList<>();
-        for (BatteryData dataBattery : loader.batteriesInSubScope(loader.db.c_battery_data)) {
+        for (BatteryData dataBattery : SubScope.f_getBatteriesInSubScope(loader.db.c_battery_data)) {
             GCGridBattery gridbattery;
             if (!existing_gridbatteries.contains(dataBattery.gc_id())) {
                 gridbattery = loader.energyModel.add_GridBatteries();

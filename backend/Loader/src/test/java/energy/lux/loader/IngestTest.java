@@ -7,6 +7,7 @@ import energy.lux.engine.J_ProfilePointer;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.loader.datarecords.ProjectData;
+import energy.lux.loader.utils.ConversionUtil;
 import energy.lux.loader.temporary.DemoData;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -50,8 +51,8 @@ public class IngestTest {
             assertTrue(z.c_houseBuilding_data.isEmpty(), "houseBuildings must stay empty for BUSINESSPARK (2-way split)");
 
             // ---- upsampler check on the PV 35deg-south profile (hourly -> 0.25h) ----
-            double[] argH = toArr(z.defaultProfiles_data.arguments_hr());
-            double[] pv = toArr(z.defaultProfiles_data.PVProductionProfile35DegSouth_fr());
+            double[] argH = ConversionUtil.doubleListToArray(z.defaultProfiles_data.arguments_hr());
+            double[] pv = ConversionUtil.doubleListToArray(z.defaultProfiles_data.PVProductionProfile35DegSouth_fr());
             // f_createProfilePointer now takes the J_TimeParameters rather than a bare step; only getTimeStep_h()
             // is read, so a minimal 0.25 h instance is enough to exercise the upsampler.
             J_TimeParameters tp = new J_TimeParameters(0.25, 2023, new double[13], 0, 8760, 0, 0);
@@ -76,5 +77,4 @@ public class IngestTest {
         System.out.println("INGEST OK");
     }
 
-    static double[] toArr(List<Double> l) { double[] a = new double[l.size()]; for (int i = 0; i < a.length; i++) a[i] = l.get(i); return a; }
 }

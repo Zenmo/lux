@@ -3,6 +3,7 @@ package energy.lux.loader;
 import java.util.List;
 
 import energy.lux.engine.EnergyModel;
+import energy.lux.loader.utils.ConversionUtil;
 import energy.lux.engine.J_ProfilePointer;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
@@ -22,26 +23,26 @@ public class EngineProfileBuilder {
     /** f_setEngineProfiles (Functions.java:3041): build the six pp_* pointers + register the demand profiles. */
     public void f_setEngineProfiles() {
         DefaultProfilesData d = db.defaultProfiles_data;
-        double[] args = toArr(d.arguments_hr());
+        double[] args = ConversionUtil.doubleListToArray(d.arguments_hr());
 
         //Weather data
-        energyModel.pp_ambientTemperature_degC = f_createEngineProfile(energyModel, "ambient_temperature_degC", args, toArr(d.ambientTemperatureProfile_degC()), OL_ProfileUnits.TEMPERATURE_DEGC);
-        energyModel.pp_PVProduction35DegSouth_fr = f_createEngineProfile(energyModel, "pv_production_35degsouth_fr", args, toArr(d.PVProductionProfile35DegSouth_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
-        energyModel.pp_PVProduction15DegEastWest_fr = f_createEngineProfile(energyModel, "pv_production_15degeastwest_fr", args, toArr(d.PVProductionProfile15DegEastWest_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
-        energyModel.pp_windProduction_fr = f_createEngineProfile(energyModel, "wind_production_fr", args, toArr(d.windProductionProfile_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
+        energyModel.pp_ambientTemperature_degC = f_createEngineProfile(energyModel, "ambient_temperature_degC", args, ConversionUtil.doubleListToArray(d.ambientTemperatureProfile_degC()), OL_ProfileUnits.TEMPERATURE_DEGC);
+        energyModel.pp_PVProduction35DegSouth_fr = f_createEngineProfile(energyModel, "pv_production_35degsouth_fr", args, ConversionUtil.doubleListToArray(d.PVProductionProfile35DegSouth_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
+        energyModel.pp_PVProduction15DegEastWest_fr = f_createEngineProfile(energyModel, "pv_production_15degeastwest_fr", args, ConversionUtil.doubleListToArray(d.PVProductionProfile15DegEastWest_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
+        energyModel.pp_windProduction_fr = f_createEngineProfile(energyModel, "wind_production_fr", args, ConversionUtil.doubleListToArray(d.windProductionProfile_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
         
         //EPEX data
-        energyModel.pp_dayAheadElectricityPricing_eurpMWh = f_createEngineProfile(energyModel, "epex_price_eurpMWh", args, toArr(d.epexProfile_eurpMWh()), OL_ProfileUnits.PRICE_EURPMWH);
+        energyModel.pp_dayAheadElectricityPricing_eurpMWh = f_createEngineProfile(energyModel, "epex_price_eurpMWh", args, ConversionUtil.doubleListToArray(d.epexProfile_eurpMWh()), OL_ProfileUnits.PRICE_EURPMWH);
 
         //CO2 emission data
-        energyModel.pp_CO2EmissionFactorElectricityImport_kgpkWh = f_createEngineProfile(energyModel, "CO2EmissionFactorElectricityImport_kgpkWh", args, toArr(d.CO2EmissionFactorElectricityImport_kgpkWh()), OL_ProfileUnits.CO2EMISSION_KGPKWH);
+        energyModel.pp_CO2EmissionFactorElectricityImport_kgpkWh = f_createEngineProfile(energyModel, "CO2EmissionFactorElectricityImport_kgpkWh", args, ConversionUtil.doubleListToArray(d.CO2EmissionFactorElectricityImport_kgpkWh()), OL_ProfileUnits.CO2EMISSION_KGPKWH);
         
         //Various demand profile data
-        f_createEngineProfile(energyModel, "default_house_electricity_demand_fr", args, toArr(d.defaultHouseElectricityDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
-        f_createEngineProfile(energyModel, "default_house_hot_water_demand_fr", args, toArr(d.defaultHouseHotWaterDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
-        f_createEngineProfile(energyModel, "default_house_cooking_demand_fr", args, toArr(d.defaultHouseCookingDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
-        f_createEngineProfile(energyModel, "default_office_electricity_demand_fr", args, toArr(d.defaultOfficeElectricityDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
-        f_createEngineProfile(energyModel, "default_building_heat_demand_fr", args, toArr(d.defaultBuildingHeatDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
+        f_createEngineProfile(energyModel, "default_house_electricity_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultHouseElectricityDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
+        f_createEngineProfile(energyModel, "default_house_hot_water_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultHouseHotWaterDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
+        f_createEngineProfile(energyModel, "default_house_cooking_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultHouseCookingDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
+        f_createEngineProfile(energyModel, "default_office_electricity_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultOfficeElectricityDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
+        f_createEngineProfile(energyModel, "default_building_heat_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultBuildingHeatDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
 
         //Create custom engine profiles
         for(CustomProfileData customProfile : db.c_customProfiles_data){
@@ -116,11 +117,5 @@ public class EngineProfileBuilder {
             if (j < 0) j = 0;
         }
         return j;
-    }
-
-    private static double[] toArr(List<Double> l) {
-        double[] a = new double[l.size()];
-        for (int i = 0; i < a.length; i++) a[i] = l.get(i);
-        return a;
     }
 }

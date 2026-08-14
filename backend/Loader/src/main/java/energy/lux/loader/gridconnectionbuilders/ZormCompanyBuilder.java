@@ -16,6 +16,7 @@ import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.*
 import energy.lux.engine.optionlists.*;
 import energy.lux.engine.utils.LUXMath;
 import energy.lux.loader.EngineProfileBuilder;
+import energy.lux.loader.utils.ConversionUtil;
 import energy.lux.loader.HeadlessLoader;
 import energy.lux.loader.J_PBLUtil;
 import energy.lux.loader.SurveyProvider;
@@ -115,9 +116,9 @@ public final class ZormCompanyBuilder {
                         GIS_Building gisBuilding = findFirst(loader.energyModel.pop_GIS_Buildings, b -> b.p_id != null && b.p_id.equals(buildingData.building_id())); // Check if building already exists in engine
                         if (gisBuilding != null) {
                             // Connect GC to existing building in engine
-                            loader.f_connectGCToExistingBuilding(companyGC, gisBuilding, buildingData);
+                            loader.gisBuilder.f_connectGCToExistingBuilding(companyGC, gisBuilding, buildingData);
                         } else {
-                            gisBuilding = loader.f_createGISBuilding(buildingData, companyGC);
+                            gisBuilding = loader.gisBuilder.f_createGISBuilding(buildingData, companyGC);
                         }
 
                         //Set name of building
@@ -333,7 +334,7 @@ public final class ZormCompanyBuilder {
             String profileName = "default_office_electricity_demand_fr";
             boolean createdTimeSeriesAssets = f_createElectricityTimeSeriesAssets(companyGC, gridConnection); // METERED (vallum quarter-hourly)
             if (createdTimeSeriesAssets) {
-                if (!loader.f_createCurrentElectricityEA()) {
+                if (!loader.project.create_current_electricity_ea()) {
                     createElectricEA = false;
                 }
             } else { // NON-METERED branch
@@ -347,11 +348,17 @@ public final class ZormCompanyBuilder {
                     Integer yearlyElectricityProduction_kWh = gridConnection.getElectricity().getAnnualElectricityProduction_kWh();
                     yearlyElectricityConsumption_kWh = loader.energyAssetCreator.f_getPreprocessedElectricityConsumptionTotal(companyGC, yearlyElectricityDelivery_kWh, yearlyElectricityFeedin_kWh, yearlyElectricityProduction_kWh, pvPower_kW);
                     if (yearlyElectricityConsumption_kWh == 0) {
+                        // Peak of the default office demand profile, read off the registered engine profile rather
+                        // than the raw DB list. Same number: upsampling is linear between hourly nodes, so no
+                        // interpolated sample can exceed the nodes it sits between, and every node value is still
+                        // present in the quarter-hourly array (index 4*h).
+                        double defaultOfficeElectricityDemandProfileMaximum_fr = UtilitiesArray.max(
+                                loader.energyModel.f_findProfile("default_office_electricity_demand_fr").getAllValues());
                         yearlyElectricityConsumption_kWh = loader.avgc_data.p_avgCompanyElectricityConsumption_kWhpm2 * companyGC.p_floorSurfaceArea_m2;
-                        if (yearlyElectricityConsumption_kWh * loader.f_getDefaultOfficeElectricityDemandProfileMaximum_fr() > 0.8 * companyGC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW()) {
-                            yearlyElectricityConsumption_kWh = 0.8 * companyGC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW() / loader.f_getDefaultOfficeElectricityDemandProfileMaximum_fr();
+                        if (yearlyElectricityConsumption_kWh * defaultOfficeElectricityDemandProfileMaximum_fr > 0.8 * companyGC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW()) {
+                            yearlyElectricityConsumption_kWh = 0.8 * companyGC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW() / defaultOfficeElectricityDemandProfileMaximum_fr;
                         }
-                    } else if (!loader.f_createCurrentElectricityEA()) {
+                    } else if (!loader.project.create_current_electricity_ea()) {
                         createElectricEA = false;
                     }
                     // adjustRemainingElectricityDeliveryCompanies_kWh (Functions.java:2239/2242)
@@ -384,7 +391,7 @@ public final class ZormCompanyBuilder {
             double[] yearlyElectricityProduction_kWh_array = null;
             var quarterHourlyProduction_kWh = gridConnection.getElectricity().getQuarterHourlyProduction_kWh();
             if (quarterHourlyProduction_kWh != null && quarterHourlyProduction_kWh.hasNumberOfValuesForOneYear()) {
-                yearlyElectricityProduction_kWh_array = loader.f_timeSeriesToQuarterHourlyDoubleArray(quarterHourlyProduction_kWh);
+                yearlyElectricityProduction_kWh_array = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(quarterHourlyProduction_kWh, loader.energyModel.p_timeParameters);
             }
             // Excel comp_elec_consumption "ccid<id>_production" fallback (Functions.java:2280-2288): DORMANT headless
             // (no Excel DB) -> array stays null when there is no metered TimeSeries. [reconstructed-absent]
@@ -684,14 +691,14 @@ public final class ZormCompanyBuilder {
      */
     private boolean f_createElectricityTimeSeriesAssets(GridConnection gridConnection, com.zenmo.zummon.companysurvey.GridConnection gridConnectionSurvey) {
         var electricitySurvey = gridConnectionSurvey.getElectricity();
-        double[] deliveryTimeSeries_kWh = loader.f_timeSeriesToQuarterHourlyDoubleArray(electricitySurvey.getQuarterHourlyDelivery_kWh());
+        double[] deliveryTimeSeries_kWh = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(electricitySurvey.getQuarterHourlyDelivery_kWh(), loader.energyModel.p_timeParameters);
         if (deliveryTimeSeries_kWh == null) {
             return false; // delivery is the minimum requirement
         }
-        double[] feedInTimeSeries_kWh = loader.f_timeSeriesToQuarterHourlyDoubleArray(electricitySurvey.getQuarterHourlyFeedIn_kWh());
-        double[] productionTimeSeries_kWh = loader.f_timeSeriesToQuarterHourlyDoubleArray(electricitySurvey.getQuarterHourlyProduction_kWh());
+        double[] feedInTimeSeries_kWh = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(electricitySurvey.getQuarterHourlyFeedIn_kWh(), loader.energyModel.p_timeParameters);
+        double[] productionTimeSeries_kWh = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(electricitySurvey.getQuarterHourlyProduction_kWh(), loader.energyModel.p_timeParameters);
         Double pvPower_kW = Optional.ofNullable(gridConnectionSurvey.getSupply().getPvInstalledKwp()).map(it -> (double) it).orElse(null);
-        double[] heatPumpElectricityTimeSeries_kWh = loader.f_timeSeriesToQuarterHourlyDoubleArray(gridConnectionSurvey.getHeat().getHeatPumpElectricityConsumptionTimeSeries_kWh());
+        double[] heatPumpElectricityTimeSeries_kWh = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(gridConnectionSurvey.getHeat().getHeatPumpElectricityConsumptionTimeSeries_kWh(), loader.energyModel.p_timeParameters);
         loader.energyAssetCreator.f_createPreprocessedElectricityProfile_PV(gridConnection, deliveryTimeSeries_kWh, feedInTimeSeries_kWh, productionTimeSeries_kWh, pvPower_kW, heatPumpElectricityTimeSeries_kWh);
         gridConnection.v_hasQuarterHourlyValues = true;
         return true;
@@ -796,7 +803,7 @@ public final class ZormCompanyBuilder {
         if (surveyGC.getNaturalGas().checkHasConnection()) {
             switch (heatingType) {
                 case HYBRID_HEATPUMP:
-                    if (!loader.f_createCurrentElectricityEA() && (engineGC.v_hasQuarterHourlyValues || f_surveyHasGasData(surveyGC))) {
+                    if (!loader.project.create_current_electricity_ea() && (engineGC.v_hasQuarterHourlyValues || f_surveyHasGasData(surveyGC))) {
                         f_createGasProfileFromSurvey(engineGC, surveyGC);
                         return null;
                     } else {
@@ -821,7 +828,7 @@ public final class ZormCompanyBuilder {
         } else if (heatingType == OL_GridConnectionHeatingType.NONE) {
             return null;
         } else {
-            if (!loader.f_createCurrentElectricityEA() && engineGC.v_hasQuarterHourlyValues) {
+            if (!loader.project.create_current_electricity_ea() && engineGC.v_hasQuarterHourlyValues) {
                 if (heatingType == OL_GridConnectionHeatingType.HYBRID_HEATPUMP) {
                     return null;
                 }
@@ -857,7 +864,7 @@ public final class ZormCompanyBuilder {
     }
 
     private void f_createGasProfileFromGasTS(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC) {
-        double[] profile_m3pqh = loader.f_timeSeriesToQuarterHourlyDoubleArray(surveyGC.getNaturalGas().getHourlyDelivery_m3());
+        double[] profile_m3pqh = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(surveyGC.getNaturalGas().getHourlyDelivery_m3(), loader.energyModel.p_timeParameters);
         Utilities.traceln("Gas data array length: %s", profile_m3pqh.length);
         double dataTimeStep_h = 0.25;
         double[] a_arguments_hr = new double[profile_m3pqh.length];
@@ -889,7 +896,7 @@ public final class ZormCompanyBuilder {
     }
 
     private double f_createHeatProfileFromGasTS(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC, OL_GridConnectionHeatingType heatingType) {
-        double[] profile_m3pqh = loader.f_timeSeriesToQuarterHourlyDoubleArray(surveyGC.getNaturalGas().getHourlyDelivery_m3());
+        double[] profile_m3pqh = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(surveyGC.getNaturalGas().getHourlyDelivery_m3(), loader.energyModel.p_timeParameters);
         double dataTimeStep_h = 0.25;
         double[] a_arguments_hr = new double[profile_m3pqh.length];
         for (int i = 0; i < profile_m3pqh.length; i++) {
@@ -923,7 +930,7 @@ public final class ZormCompanyBuilder {
 
     private double f_createHeatProfileFromHeatTS(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC) {
         String energyAssetName = engineGC.p_ownerID + " custom heat profile";
-        double[] profile_kWhpqh = loader.f_timeSeriesToQuarterHourlyDoubleArray(surveyGC.getHeat().getHeatDeliveryTimeSeries_kWh());
+        double[] profile_kWhpqh = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(surveyGC.getHeat().getHeatDeliveryTimeSeries_kWh(), loader.energyModel.p_timeParameters);
         double[] a_arguments_hr;
         double dataTimeStep_h;
         if (profile_kWhpqh.length > 10000) {

@@ -6,6 +6,7 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.*;
 import energy.lux.loader.HeadlessLoader;
+import energy.lux.loader.SubScope;
 import energy.lux.loader.datarecords.*;
 import java.util.*;
 
@@ -36,7 +37,7 @@ public final class ChargingStationBuilder {
     /** f_createChargingStations (Functions.java:1645). CS1 is the single active charger; GIS stripped. */
     public void f_createChargingStations() {
         int laadpaal_nr = 1;
-        for (ChargingstationData dataChargingStation : loader.chargingstationsInSubScope(loader.db.c_chargingstation_data)) {
+        for (ChargingstationData dataChargingStation : SubScope.f_getChargingstationsInSubScope(loader.db.c_chargingstation_data)) {
             GCPublicCharger chargingStation = loader.energyModel.add_PublicChargers();
             chargingStation.energyModel = loader.energyModel;
             chargingStation.onCreate();
@@ -93,7 +94,7 @@ public final class ChargingStationBuilder {
                     // read in ZeroDatabase.setChargingstation_data), so it takes the default-EV branch below.
                     loader.chargingSessionSkips++;
                 }
-            } else if (loader.vehicleMobilityAvailable()) {
+            } else {
                 // Default-EV branch (source Functions.java:1717-1721) — THIS is where Woonwijk's public-charger
                 // load comes from: numberOfSockets(2) x p_defaultNrOfVehiclesPerChargerSocket(2) = 4 default EVs
                 // per charger (11 kW / 116 kWh / 0.16 kWh/km), riding trips from the household CSV. Created for
@@ -102,11 +103,6 @@ public final class ChargingStationBuilder {
                 for (int k = 0; k < numberOfSockets * loader.avgc_data.p_defaultNrOfVehiclesPerChargerSocket; k++) {
                     loader.energyAssetCreator.f_addElectricVehicle(chargingStation, dataChargingStation.vehicle_type(), true, 0, maxPowerPerSocket_kW);
                 }
-            } else {
-                // INPUT-DATA GAP (documented): the default-EV fallback needs the household-trips CSV for the
-                // per-vehicle trip tracker (see vehicleMobilityAvailable). Only reached when data_Generic was
-                // never fetched; guarded so the loader degrades instead of crashing.
-                loader.chargingSessionSkips++;
             }
             // GIS object (polygon/styling) stripped — client-side.
         }

@@ -2,6 +2,7 @@ package energy.lux.loader.datarecords;
 
 import java.util.List;
 
+import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.loader.optionlists.OL_SurveyType;
 
@@ -16,7 +17,6 @@ public class ProjectData {
 		//Project settings
 		String project_name;
 		OL_SurveyType survey_type;
-		boolean is_public_model;
 
 		//Zorm project names
 		String[] zorm_project_names;
@@ -48,15 +48,50 @@ public class ProjectData {
 		//Project data parameters
 		Double gridnode_profile_timestep_hr;
 
-		//Simulation experiment settings (headless; no .alp DTO equivalent)
-		int start_year;
-		double time_step_h;
-		double run_start_time_h;
-		double run_end_time_h;
-		int summer_week_number;
-		int winter_week_number;
+		//Simulation settings (Time)
+		@lombok.Builder.Default
+		int start_year = 2025;
+		@lombok.Builder.Default
+		double run_start_time_h = 0.0;
+		@lombok.Builder.Default
+		double run_end_time_h = 8760.0;
+		@lombok.Builder.Default
+		double time_step_h = 0.25; //Length of the simulation timestep in Hr
+		@lombok.Builder.Default
+		int summer_week_number = 18; //Week number of the year where data will be stored for to display a 'default' summerweek
+		@lombok.Builder.Default
+		int winter_week_number = 49; //Week number of the year where data will be stored for to display a 'default' winterweek
+		@lombok.Builder.Default
+		double sim_duration_h = 8760; // (Rapid sim (and Live sim before loop) duration in hours since the start time h.
+		// NOT WIRED YET: the loader builds J_TimeParameters from run_start_time_h/run_end_time_h below, which for
+		// both demos say the same thing (0 -> 8760). Point the loader at start + sim_duration_h to make this live.
+
+		//Simulation settings (Startup)
+		boolean reload_database; // Reloads the excels into the project database
+		boolean create_current_electricity_ea; // Create current Electric assets if a real electricity profile or total is present.
+										//--> Put on 'false' to prevent electric assets from being made on top of real
+										//electricity total or profile, to prevent wrong energy totals.
+		boolean run_headless_at_startup;// Runs year simulation on starting of the model
+		@lombok.Builder.Default
+		OL_GridNodeProfileLoaderType gridnode_profile_loader_type = OL_GridNodeProfileLoaderType.NET_LOAD; // Not working yet -> Move to Gridnode builder.
+
+
+		//Simulation settings (UI)
+		// ArrayList<String> subscopes_to_simulate;	// Selected subscopes to simulate (used for larger models that have memory/speed problems).
+		// List<OL_ChartTypes> results_ui_selected_chart_types_energy; // Selected (Energy) charts setup for the resultsUI.
+		// List<OL_ChartTypes> results_ui_selected_chart_types_economic; // Selected (Economic) charts setup for the resultsUI.
+		// List<OL_ChartTypes> results_ui_selected_chart_types_sustainability; // Selected (Sustainability) charts setup for the resultsUI.
+		// List<OL_MapOverlayTypes> active_map_overlay_types; 	//If defined it will override the default map overlay setup as defined in the generic interface/loader.
+																//Add all map overlays to this list that you want to be usable in the simulation
+
+		boolean is_public_model; // Boolean used to control if the model should be ran in a public version mode. // Not functional yet!
+
+		//Simulation experiment settings (TO be removed!)
 		boolean residential;
 
+
+
+	//TO BE MOVED TO DEMO MODULE
 	/**
 	 * BUSINESSPARK (Demo_Bedrijventerrein) "Huidige situatie".
 	 *
@@ -81,6 +116,7 @@ public class ProjectData {
 			.survey_type(OL_SurveyType.ZORM)
 			.grid_operator(OL_GridOperator.ENEXIS)
 			.has_congestion_pricing(false)
+			.create_current_electricity_ea(false)
 			.total_electricity_consumption_companies_kWh_p_yr(bpCompanyElectricityPool_kWh)
 			.total_gas_consumption_companies_m3_p_yr(1_000_000.0)
 			.start_year(2025)
@@ -114,6 +150,7 @@ public class ProjectData {
 			.survey_type(OL_SurveyType.NONE)
 			.grid_operator(OL_GridOperator.LIANDER)
 			.has_congestion_pricing(false)
+			.create_current_electricity_ea(false)
 			.total_electricity_consumption_companies_kWh_p_yr(280_000.0)
 			.total_gas_consumption_companies_m3_p_yr(40_000.0)
 			.start_year(2025)

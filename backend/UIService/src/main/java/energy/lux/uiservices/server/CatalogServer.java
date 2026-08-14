@@ -668,7 +668,7 @@ public final class CatalogServer {
             List<Object> ring = null;
             if (b.p_GISRegion_coords != null && !b.p_GISRegion_coords.isBlank()) {
                 try {
-                    double[] pts = HeadlessLoader.f_createGISObjectTokens(b.p_GISRegion_coords, b.p_GISObjectType);
+                    double[] pts = GISBuilder.f_createGISObjectTokens(b.p_GISRegion_coords, b.p_GISObjectType);
                     ring = new ArrayList<>(pts.length / 2);
                     for (int i = 0; i + 1 < pts.length; i += 2) {
                         ring.add(new double[] {pts[i], pts[i + 1]});

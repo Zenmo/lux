@@ -9,6 +9,7 @@ import energy.lux.engine.gis.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.HeadlessLoader;
+import energy.lux.loader.SubScope;
 import energy.lux.loader.datarecords.*;
 import java.util.*;
 
@@ -45,7 +46,7 @@ public final class GenericCompanyBuilder {
      */
     public void f_createGenericCompanies() {
         List<GCUtility> generic_company_GCs = new ArrayList<>();
-        List<BuildingData> buildingDataGenericCompanies = loader.buildingsInSubScope(loader.db.c_companyBuilding_data);
+        List<BuildingData> buildingDataGenericCompanies = SubScope.f_getBuildingsInSubScope(loader.db.c_companyBuilding_data);
         for (BuildingData genericCompany : buildingDataGenericCompanies) {
             GCUtility companyGC = findFirst(generic_company_GCs, GC -> GC.p_gridConnectionID.equals(genericCompany.address_id()));
             if (companyGC == null) {
@@ -91,10 +92,10 @@ public final class GenericCompanyBuilder {
             GIS_Building existingBuilding = findFirst(loader.energyModel.pop_GIS_Buildings,
                     gb -> gb.p_id != null && gb.p_id.equals(genericCompany.building_id()));
             if (existingBuilding == null) {
-                GIS_Building b = loader.f_createGISBuilding(genericCompany, companyGC);
+                GIS_Building b = loader.gisBuilder.f_createGISBuilding(genericCompany, companyGC);
                 companyGC.p_roofSurfaceArea_m2 += b.p_roofSurfaceArea_m2;
             } else {
-                loader.f_connectGCToExistingBuilding(companyGC, existingBuilding, genericCompany);
+                loader.gisBuilder.f_connectGCToExistingBuilding(companyGC, existingBuilding, genericCompany);
             }
             companyGC.p_floorSurfaceArea_m2 += genericCompany.address_floor_surface_m2();
         }

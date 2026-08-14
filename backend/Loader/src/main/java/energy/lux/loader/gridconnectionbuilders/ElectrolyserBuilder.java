@@ -10,6 +10,7 @@ import energy.lux.engine.managementclasses.assetmanagements.electrolysermanageme
 import energy.lux.engine.managementclasses.energymanagements.*;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.HeadlessLoader;
+import energy.lux.loader.SubScope;
 import energy.lux.loader.datarecords.*;
 import java.util.*;
 
@@ -36,7 +37,7 @@ public final class ElectrolyserBuilder {
      *  NO dedupe by gc_id (only owner is deduped). GIS stripped. */
     public void f_createElectrolysers() {
         List<String> existing_actors = new ArrayList<>();
-        for (ElectrolyserData dataElectrolyser : loader.electrolysersInSubScope(loader.db.c_electrolyser_data)) {
+        for (ElectrolyserData dataElectrolyser : SubScope.f_getElectrolysersInSubScope(loader.db.c_electrolyser_data)) {
             GCEnergyConversion H2Electrolyser = loader.energyModel.add_EnergyConversionSites();
             H2Electrolyser.energyModel = loader.energyModel;
             H2Electrolyser.onCreate();

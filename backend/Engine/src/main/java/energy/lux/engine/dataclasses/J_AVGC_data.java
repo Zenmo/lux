@@ -235,6 +235,16 @@ public class J_AVGC_data {
     public double p_avgSolarFieldPower_kWppha;
     public OL_PVOrientation p_defaultPVOrientation;
     /**
+     * Hour of year on which each month starts, non-leap year. Feeds {@code J_TimeParameters.monthStartHours},
+     * which the monthly result aggregations index by month.
+     */
+    public double[] defaultMonthStartHours;
+    /**
+     * Hour of year on which each month starts, LEAP year (February gains 24 h, so every month from March on
+     * shifts by 24). Selected over {@link #defaultMonthStartHours} when startYear % 4 == 0.
+     */
+    public double[] leapYearMonthStartHours;
+    /**
      * 50% -> blijkt uit aangeleverde data door "kas als energiebron".
      * (https://www.kasalsenergiebron.nl/) Ook te vinden hier:
      * https://www.kasalsenergiebron.nl/content/nieuws/2023/E22001_Rapport_WKK_Barometer_2023.pdf
