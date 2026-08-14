@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
 
 abstract class Client<T : RapidRunResult>(
     private val deserializer: DeserializationStrategy<T>,
-    private val baseUrl: String = "http://localhost:8081",
+    private val baseUrl: String = "http://localhost:8080",
 ) {
     private val http = createHttpClient()
     private val json = Json { ignoreUnknownKeys = true }
