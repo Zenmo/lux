@@ -1,55 +1,15 @@
-# CI referee for the marathon merge policy (plan v4, 0.3a + 0.3b).
-#
-# Four jobs, running in parallel - none waits on another:
-#   build        compile + the fast tests - feedback in about a minute.
-#   anchors      the WHOLE test suite, including both projects' anchors and the balance sentinel.
-#                This is the job the merge policy means by "anchors green": it deliberately runs
-#                everything rather than a filtered subset, so a newly added test class cannot fall
-#                through the gap between two filters.
-#   svelte-check the frontend's TypeScript/Svelte types. Node only, no Java, no Gradle: a frontend
-#                change learns its types are broken in about a minute instead of waiting out the
-#                7-minute anchors run, and a Java-only change never pays for a node install.
-#   fixed-point  re-runs the Track C formatter pipeline over the committed target lists and requires
-#                the git tree to come back clean. Wave 2, unit U1: the cleanup can never rot.
-#
-# The anchors need the survey fixture (spike/fixtures/, committed) and the two demo databases
-# (backend/merged/data/, committed), so a fresh clone is enough - no goldens, the harness self-diffs.
-#
-# ------------------------------------------------------------------------------------------------
-# COST CONTROL (added 26 Jul 2026, after we spent the whole month's free Actions allowance in a day).
-#
-# Measured from GitHub's own per-job records over the repo's entire 25-26 Jul history: 239 runs,
-# 572 jobs, 2,071 billable minutes. The single biggest slice - 119 runs, 1,067 minutes, 52% of the
-# total - was pushes to main that changed NOTHING but markdown notes in lux-vault/ or Personal (Auke)/.
-# Every one of those recompiled Java and ran the full test suite because a note changed. Two fixes,
-# neither of which changes what actually gets checked on a real code change:
-#
-#   1. paths-ignore below: a push or PR whose files are ALL under the two vault roots starts no job.
-#      A mixed change (any code file alongside notes) is NOT ignored - it still runs everything.
-#      This is safe against the "required check never reports" trap only because this repo has no
-#      required status checks (branch protection is a paid feature and is off here).
-#   2. concurrency below: a newer push to a branch cancels the older run still grinding on that same
-#      branch. Grouped per ref, so main and each PR branch are independent - a burst of pushes to one
-#      branch keeps only the newest run's verdict, which is the head that matters.
-# ------------------------------------------------------------------------------------------------
 name: ci
 on:
-  # Manual referee run (26 Jul): a push whose HEAD commit says [skip ci], or an empty commit, starts
-  # no jobs even when earlier commits in the push carry code - measured that evening, when the
-  # 9-commit AnyLogic-order push landed unchecked and the empty-commit nudge 805ca82 started nothing.
-  # workflow_dispatch lets any session run the referee on main directly: gh workflow run ci.yml --ref main
   workflow_dispatch:
   push:
     branches: [main]
     paths-ignore:
       - 'lux-vault/**'
-      - 'Personal (Auke)/**'
   pull_request:
     paths-ignore:
       - 'lux-vault/**'
-      - 'Personal (Auke)/**'
 
-# One in-flight run per branch; a newer push cancels the older. See COST CONTROL above.
+# One in-flight run per branch; a newer push cancels the older.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -64,6 +24,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
       - name: Compile (all modules, main + test)
         working-directory: backend
         run: ./gradlew compileJava compileTestJava --no-daemon
@@ -81,12 +45,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Show what the anchors are pinned to
-        run: |
-          echo "BUSINESSPARK  consumed 47786.55129723124  produced 37983.879497671085"
-          echo "WOONWIJK      consumed 16923.768896245    produced 4797.0246915259695"
-          echo "balance closure tolerance 1e-9 MWh; fixture sha256:"
-          sha256sum spike/fixtures/survey_fixture_businesspark.json
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
       - name: Full suite (test) - anchors, balance sentinel, ingest counts
         working-directory: backend
         run: ./gradlew test --no-daemon
