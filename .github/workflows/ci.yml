@@ -56,7 +56,7 @@ concurrency:
 
 jobs:
   build:
-    name: compile + fast tests
+    name: compile + tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,12 +67,10 @@ jobs:
       - name: Compile (all modules, main + test)
         working-directory: backend
         run: ./gradlew compileJava compileTestJava --no-daemon
-      - name: Fast tests (no dataset load)
+      - name: Run tests
         working-directory: backend
         run: >
-          ./gradlew :Engine:test :UIService:test --no-daemon
-          --tests 'energy.lux.engine.*'
-          --tests 'energy.lux.uiservices.catalog.*'
+          ./gradlew :Engine:test :UIService:test :shared:allTests --no-daemon
 
   anchors:
     name: anchors (BUSINESSPARK + WOONWIJK, bit-exact + balance)
