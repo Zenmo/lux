@@ -1,7 +1,7 @@
 package energy.lux.server
 
-import energy.lux.service.DefaultEnergyModelService
 import energy.lux.engine.EnergyModel
+import energy.lux.service.testSessionService
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.OK
@@ -16,7 +16,7 @@ class ApiServerTest {
         val energyModel = EnergyModel()
         energyModel.v_totalEnergyConsumed_MWh = 10.0
         energyModel.v_totalEnergyProduced_MWh = 4.0
-        val handler = createHandler(DefaultEnergyModelService(energyModel))
+        val handler = createHandler(testSessionService(energyModel))
 
         val response = handler(Request(GET, "/simulation-result"))
 

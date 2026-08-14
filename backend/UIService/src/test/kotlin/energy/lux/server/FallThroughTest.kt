@@ -1,7 +1,7 @@
 package energy.lux.server
 
-import energy.lux.service.DefaultEnergyModelService
 import energy.lux.engine.EnergyModel
+import energy.lux.service.testSessionService
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.Response
@@ -23,7 +23,7 @@ class FallThroughTest {
             val energyModel = EnergyModel()
             energyModel.v_totalEnergyConsumed_MWh = 10.0
             val handler = createHandler(
-                DefaultEnergyModelService(energyModel),
+                testSessionService(energyModel),
                 catalogFallback("http://127.0.0.1:${catalog.port()}"),
             )
 
