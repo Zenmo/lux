@@ -1,9 +1,9 @@
 package energy.lux.uiservices
 
 import energy.lux.client.DefaultClient
-import energy.lux.server.createServer
-import energy.lux.service.DefaultEnergyModelService
 import energy.lux.engine.EnergyModel
+import energy.lux.server.createServer
+import energy.lux.service.testSessionService
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.Continuation
@@ -19,7 +19,7 @@ class ClientRoundTripTest {
         val energyModel = EnergyModel()
         energyModel.v_totalEnergyConsumed_MWh = 10.0
         energyModel.v_totalEnergyProduced_MWh = 4.0
-        val server = createServer(DefaultEnergyModelService(energyModel), 0).start()
+        val server = createServer(testSessionService(energyModel), 0).start()
         val client = DefaultClient("http://127.0.0.1:${server.port()}")
         try {
             val result = await { client.fetchSimulationResult() }

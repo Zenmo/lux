@@ -97,7 +97,4 @@ public class ProjectSettings {
 
 		//Simulation experiment settings (TO be removed!)
 		boolean residential;
-
-
-
 }
