@@ -1,3 +1,5 @@
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+
 plugins {
     id("java")
     // commented out to prevent the formatter from running accidentally
@@ -10,6 +12,12 @@ plugins {
 //        target("src/**/*.java")
 //    }
 //}
+
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(libs.versions.java.get()))
+    }
+}
 
 repositories {
     mavenCentral()
