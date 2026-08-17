@@ -20,7 +20,7 @@ import java.util.*;
  * questions ("Bron???", "FIND SOURCE!!!") - which are kept exactly as written, because an unsourced
  * number that says so is worth more than a silent one. The AnyLogic export stores them outside the
  * Java, so the port dropped them; nothing else was changed. Eleven further descriptions belong to
- * fields that live in {@link J_AVGC_Economic_data} or in {@code HeadlessLoader}, and sit there.
+ * fields that live in {@link J_AVGC_Economic_data} or in {@code Loader}, and sit there.
  */
 public class J_AVGC_data {
     //// Averages

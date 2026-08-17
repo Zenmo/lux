@@ -86,7 +86,7 @@ public class EnergyModel extends Agent {
 
     // L4.5: reproduceer de AnyLogic-populatie-add-lifecycle (auto-onCreate) verbatim zoals de loader
     // dat
-    // handmatig doet voor elk ander agent (gc-init-flex, HeadlessLoader r.42-44 / r.420-423): zonder
+    // handmatig doet voor elk ander agent (gc-init-flex, Loader r.42-44 / r.420-423): zonder
     // energyModel
     // + onCreate is v_liveData null en NPE't f_addEnergyCoop -> f_initializeCustomCoop ->
     // f_initialize (r.631).
@@ -1181,9 +1181,9 @@ public class EnergyModel extends Agent {
     }
 
     private void f_ensureAvgcVehicleBridges() {
-        // PORT-GAP BRIDGE (avgc EV van/truck defaults) — belongs in HeadlessLoader's f_setAVGC_data
+        // PORT-GAP BRIDGE (avgc EV van/truck defaults) — belongs in Loader's f_setAVGC_data
         // reconstruction
-        // (next to the CAR block at HeadlessLoader.java:460-462), but that file is owned/frozen for
+        // (next to the CAR block at Loader.java:460-462), but that file is owned/frozen for
         // this milestone,
         // so it is bridged here (an ALLOWED file) at first scenario apply. The loader only hardcoded
         // the CAR EV
@@ -1197,7 +1197,7 @@ public class EnergyModel extends Agent {
         // scenario apply,
         // so it cannot change the byte-identical Huidige baseline (Huidige creates no EV vans/trucks)
         // and is never
-        // reached by the residential path. TODO(owner): move these six assignments into HeadlessLoader.
+        // reached by the residential path. TODO(owner): move these six assignments into Loader.
         if (avgc_data.p_avgEVMaxChargePowerVan_kW == 0) {
             avgc_data.p_avgEVMaxChargePowerVan_kW = 11.0;
         }
@@ -1222,7 +1222,7 @@ public class EnergyModel extends Agent {
         // to H2, which
         // calls f_createVehicle for a HYDROGEN TRUCK -> reads
         // avgc_data.p_avgHydrogenConsumptionTruck_kWhpkm.
-        // HeadlessLoader.f_setAVGC_data never set the three hydrogen-consumption fields (no H2 vehicle
+        // Loader.f_setAVGC_data never set the three hydrogen-consumption fields (no H2 vehicle
         // was created in
         // Milestones A/B) -> Java-default 0.0. Unlike J_EAEV (which rejects a 0-capacity vehicle),
         // J_EAFuelVehicle
@@ -1239,7 +1239,7 @@ public class EnergyModel extends Agent {
         // cannot change the byte-identical Huidige baseline (Huidige creates no H2 vehicle) and is
         // never reached by
         // the residential path. TODO(owner): move these three assignments into
-        // HeadlessLoader.f_setAVGC_data.
+        // Loader.f_setAVGC_data.
         if (avgc_data.p_avgHydrogenConsumptionCar_kWhpkm == 0) {
             avgc_data.p_avgHydrogenConsumptionCar_kWhpkm = 0.29;
         }

@@ -1,18 +1,23 @@
 package energy.lux.loader;
 
+import java.util.List;
+import java.util.Set;
+
+import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.actors.GridOperator;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.loader.datarecords.GridNodeData;
+import energy.lux.loader.datarecords.ProjectData;
 
 /**
- * The grid layer, extracted from {@link HeadlessLoader}: the single {@link GridOperator} and the
+ * The grid layer, extracted from {@link Loader}: the single {@link GridOperator} and the
  * {@link GridNode} population it owns.
  *
- * <p><b>ORDER:</b> {@link #createGridOperator()} must run before {@link #f_createGridNodes()} — every node
- * takes its owner from {@link #findGridOperator()}, which looks the operator up in {@code pop_gridOperators}
+ * <p><b>ORDER:</b> {@code createGridOperator} must run before {@code f_createGridNodes} — every node
+ * takes its owner from {@code findGridOperator}, which looks the operator up in {@code pop_gridOperators}
  * by actor id. And the nodes must precede every GridConnection: creation order is the balance-loop order, and
- * {@code c_gridNodeIDsInScope} (filled here) is what the subscope checks read.
+ * the {@code c_gridNodeIDsInScope} set passed in (filled here) is what the subscope checks read.
  *
  * <p><b>NOT PORTED</b> (no headless implementation exists): {@code f_createGISNodesTokens},
  * {@code f_addGridNodeProfile} and {@code f_getGNTotalPV_kWp}. The gridnode-profile path is the reason
@@ -23,31 +28,29 @@ import energy.lux.loader.datarecords.GridNodeData;
  */
 public final class GridNodeBuilder {
 
-    private final HeadlessLoader loader;
-
-    public GridNodeBuilder(HeadlessLoader loader) {
-        this.loader = loader;
+    public GridNodeBuilder() {
     }
 
     /** f_createEnergyActors (Functions.java:746): one GridOperator; coop/supplier only if configured (null here). */
-    public void createGridOperator() {
-        GridOperator go = loader.energyModel.add_pop_gridOperators();
-        go.energyModel = loader.energyModel;
+    public void createGridOperator(ProjectData project, EnergyModel energyModel) {
+        GridOperator go = energyModel.add_pop_gridOperators();
+        go.energyModel = energyModel;
         go.onCreate();
-        go.p_actorID = loader.project.grid_operator().toString();
-        go.p_hasCongestionPricing = loader.project.has_congestion_pricing();
+        go.p_actorID = project.grid_operator().toString();
+        go.p_hasCongestionPricing = project.has_congestion_pricing();
     }
 
     /** f_createGridNodes (Functions.java:75): pop_gridNodes in creation order; fills c_gridNodeIDsInScope. */
-    public void f_createGridNodes() {
-        GridOperator gridOperator = findGridOperator();
-        for (GridNodeData gnd : loader.db.c_gridNode_data) {
+    public void f_createGridNodes(List<GridNodeData> c_gridNode_data, ProjectData project, EnergyModel energyModel,
+                                  Set<String> c_gridNodeIDsInScope) {
+        GridOperator gridOperator = findGridOperator(project, energyModel);
+        for (GridNodeData gnd : c_gridNode_data) {
             if (!SubScope.f_isGridNodeInSubScope(gnd)) continue;
             if (!gnd.status()) continue;
-            GridNode GN = loader.energyModel.add_pop_gridNodes();
-            GN.energyModel = loader.energyModel;
+            GridNode GN = energyModel.add_pop_gridNodes();
+            GN.energyModel = energyModel;
             GN.p_gridNodeID = gnd.gridnode_id();
-            loader.c_gridNodeIDsInScope.add(GN.p_gridNodeID);
+            c_gridNodeIDsInScope.add(GN.p_gridNodeID);
             GN.p_capacity_kW = gnd.capacity_kw();
             GN.p_originalCapacity_kW = GN.p_capacity_kW;
             GN.p_realCapacityAvailable = gnd.is_capacity_available();
@@ -71,9 +74,9 @@ public final class GridNodeBuilder {
         }
     }
 
-    private GridOperator findGridOperator() {
-        return loader.energyModel.pop_gridOperators.stream()
-                .filter(p -> p.p_actorID.equals(loader.project.grid_operator().toString()))
+    private GridOperator findGridOperator(ProjectData project, EnergyModel energyModel) {
+        return energyModel.pop_gridOperators.stream()
+                .filter(p -> p.p_actorID.equals(project.grid_operator().toString()))
                 .findFirst().orElse(null);
     }
 }

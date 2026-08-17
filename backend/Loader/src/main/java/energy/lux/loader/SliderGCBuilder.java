@@ -21,7 +21,7 @@ public class SliderGCBuilder {
     public SliderGCBuilder(){
     }
 
-    public void initializeSpecificSliderGC(ZeroDatabase db) {
+    public void initializeSpecificSliderGC(DataReader db) {
         SolarfarmData sliderSolarfarm_data = findFirst(db.c_solarfarm_data, sf -> sf.isSliderGC());
         WindfarmData sliderWindfarm_data = findFirst(db.c_windfarm_data, wf -> wf.isSliderGC());
         BatteryData sliderBattery_data = findFirst(db.c_battery_data, bat -> bat.isSliderGC());
@@ -44,7 +44,7 @@ public class SliderGCBuilder {
         if (sliderBattery_data == null) addSliderBattery(SLIDER_MAIN_BATTERY, topGridNodeID, db);
     }
 
-    private void addSliderSolarfarm(String sliderGCID, String gridNodeID, ZeroDatabase db) {
+    private void addSliderSolarfarm(String sliderGCID, String gridNodeID, DataReader db) {
         db.c_solarfarm_data.add(0, SolarfarmData.builder()
                 .gc_id(sliderGCID)
                 .gc_name("Slider solarfarm")
@@ -63,7 +63,7 @@ public class SliderGCBuilder {
                 .build());
     }
 
-    private void addSliderWindfarm(String sliderGCID, String gridNodeID, ZeroDatabase db) {
+    private void addSliderWindfarm(String sliderGCID, String gridNodeID, DataReader db) {
         db.c_windfarm_data.add(0, WindfarmData.builder()
                 .gc_id(sliderGCID)
                 .gc_name("Slider windfarm")
@@ -81,7 +81,7 @@ public class SliderGCBuilder {
                 .build());
     }
 
-    private void addSliderBattery(String sliderGCID, String gridNodeID, ZeroDatabase db) {
+    private void addSliderBattery(String sliderGCID, String gridNodeID, DataReader db) {
         db.c_battery_data.add(0, BatteryData.builder()
                 .gc_id(sliderGCID)
                 .gc_name("Slider battery")

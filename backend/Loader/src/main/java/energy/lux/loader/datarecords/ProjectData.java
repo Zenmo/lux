@@ -137,7 +137,7 @@ public class ProjectData {
 	 * METHANE mechanism gap vs the golden (93% of the WW-Huidige consumed delta; the golden's own inputs block
 	 * records the same 40 000). Vehicle totals genuinely have no DefaultValue -> null. Woonwijk's small
 	 * non-residential bulk (6 non-woonfunctie buildings) is distributed over their floor area by
-	 * {@code J_RemainingTotalsManager}, exactly as for BUSINESSPARK's companies.
+	 * {@code RemainingTotalsManager}, exactly as for BUSINESSPARK's companies.
 	 *
 	 * <p><b>survey_type=NONE</b>, so f_createCompanies goes straight to generic — no ZORM branch. The
 	 * year/timestep/week are not overridden in the Woonwijk Main agent; they come from the shared

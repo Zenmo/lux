@@ -9,23 +9,23 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gis.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.*;
-import energy.lux.loader.HeadlessLoader;
-import energy.lux.loader.SubScope;
+import energy.lux.loader.EnergyAssetCreator;
+import energy.lux.loader.GISBuilder;
+import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.loader.datarecords.*;
 import java.util.*;
 
 /**
- * The house GridConnection branch of the loader, extracted from {@link HeadlessLoader}: one {@link GCHouse}
- * per c_houseBuilding_data row with its electricity, residential heat/DHW/cooking, PV and car assets.
+ * The house GridConnection branch of the loader: one {@link GCHouse} per c_houseBuilding_data row with its
+ * electricity, residential heat/DHW/cooking, PV and car assets.
  *
  * <p><b>RNG:</b> the house chain is the heaviest loader-side draw consumer (gas fallback, residents, cooking,
  * heating preferences, building model, the leftover-car Bernoulli and every car's trip tracker). Source draw
  * order is elec → heat → PV → cars and must not be reordered.
  *
  * <p>The shared machinery (GIS building link, electricity-demand profile, building heat model, hot-water and
- * cooking assets, the heat-asset and vehicle creators, the trips-CSV gate) stays on the loader and is reached
- * through the {@link #loader} back-reference, so the ported bodies keep their original semantics and their
- * AnyLogic line references.
+ * cooking assets, the heat-asset and vehicle creators) is handed in by the loader as arguments and threaded
+ * down to the helpers, so the ported bodies keep their original semantics and their AnyLogic line references.
  *
  * <p><b>NOT PORTED (PBL residential demand):</b> {@code f_getPBLObject_spaceHeatingAndResidents},
  * {@code f_getSpaceHeatingDemand_PBL_kWh}, {@code f_getNumberOfResidents_PBL} and
@@ -38,15 +38,15 @@ import java.util.*;
  */
 public final class HouseBuilder {
 
-    private final HeadlessLoader loader;
+    //Counters for debugging and tuning
+    private double totalSpaceHeatDemand_kwhpa;
 
     // f_calculateProbabilitiesForAdditionalCar outputs (Zero_Loader.Variables): the per-house leftover-car
     // probabilities, precomputed once over all house buildings, then read per-house by f_addCarsToHouses.
     private double v_probabilityForAdditionalCar_privateParking;
     private double v_probabilityForAdditionalCar_publicParking;
 
-    public HouseBuilder(HeadlessLoader loader) {
-        this.loader = loader;
+    public HouseBuilder() {
     }
 
     /**
@@ -59,21 +59,22 @@ public final class HouseBuilder {
      * assignment is KEPT (the backfill needs it) — headless has no pop_GIS_Buildings so the source's
      * new-building branch always fires, making the assignment unconditional here (equivalent).
      */
-    public void f_createHouses() {
-        List<BuildingData> buildingDataHouses = SubScope.f_getBuildingsInSubScope(loader.db.c_houseBuilding_data);
+    public void f_createHouses(List<BuildingData> buildingDataHouses, EnergyModel energyModel,
+                               EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder,
+                               J_AVGC_data avgc_data, LoaderRandom random) {
         int i = 0;
 
         if (buildingDataHouses.size() > 0) {
             // zero_Interface legend add stripped (client-side).
-            f_calculateProbabilitiesForAdditionalCar(buildingDataHouses);   // precompute leftover-car probs
+            f_calculateProbabilitiesForAdditionalCar(buildingDataHouses, avgc_data);   // precompute leftover-car probs
         }
 
         for (BuildingData houseBuildingData : buildingDataHouses) {
-            GCHouse GCH = loader.energyModel.add_Houses();
-            GCH.energyModel = loader.energyModel;
+            GCHouse GCH = energyModel.add_Houses();
+            GCH.energyModel = energyModel;
             GCH.onCreate();                                                 // self-registers into c_gridConnections
-            ConnectionOwner COH = loader.energyModel.add_pop_connectionOwners();
-            COH.energyModel = loader.energyModel;
+            ConnectionOwner COH = energyModel.add_pop_connectionOwners();
+            COH.energyModel = energyModel;
             COH.onCreate();
 
             GCH.p_gridConnectionID = houseBuildingData.address_id();
@@ -97,7 +98,7 @@ public final class HouseBuilder {
             }
 
             // Energy/insulation label. For Woonwijk energy_label + insulation_label are left null in the ingest
-            // (heat-only fields; the J_PBLUtil enum-map is deferred with the heat run), so the else-branch fires:
+            // (heat-only fields; the PBLUtil enum-map is deferred with the heat run), so the else-branch fires:
             // f_estimateEnergyLabel(buildYear). Labels feed ONLY the skipped heat assets -> zero electricity
             // impact (a faithful-for-electricity reconstruction).
             if (houseBuildingData.energy_label() != null) {
@@ -115,7 +116,7 @@ public final class HouseBuilder {
 
             // Connection data (contracted_capacity_kw null for Woonwijk -> fallback to avg house capacity 17.25).
             boolean gridConnectionCapacityKnown = houseBuildingData.contracted_capacity_kw() != null && houseBuildingData.contracted_capacity_kw() > 0;
-            double gridConnectionCapacity_kW = gridConnectionCapacityKnown ? houseBuildingData.contracted_capacity_kw() : loader.avgc_data.p_avgHouseConnectionCapacity_kW;
+            double gridConnectionCapacity_kW = gridConnectionCapacityKnown ? houseBuildingData.contracted_capacity_kw() : avgc_data.p_avgHouseConnectionCapacity_kW;
             GCH.v_liveConnectionMetaData.setCapacities_kW(gridConnectionCapacity_kW, gridConnectionCapacity_kW, gridConnectionCapacity_kW);
             GCH.v_liveConnectionMetaData.setCapacitiesKnown(gridConnectionCapacityKnown, gridConnectionCapacityKnown, gridConnectionCapacityKnown);
 
@@ -139,13 +140,13 @@ public final class HouseBuilder {
             // earlier headless strip ("no pop_GIS_Buildings") gave every shared-pand house the FULL roof ->
             // exactly n x too much PV after the backfill (+735.084945 MWh on Woonwijk-Huidige, 13 houses in 5
             // panden). Styling (source :3476-3479) stays stripped — presentation only.
-            GIS_Building existingHouseBuilding = findFirst(loader.energyModel.pop_GIS_Buildings,
+            GIS_Building existingHouseBuilding = findFirst(energyModel.pop_GIS_Buildings,
                     gisBuilding -> gisBuilding.p_id != null && gisBuilding.p_id.equals(houseBuildingData.building_id()));
             if (existingHouseBuilding == null) {
-                loader.gisBuilder.f_createGISBuilding(houseBuildingData, GCH);
+                gisBuilder.f_createGISBuilding(houseBuildingData, GCH, energyModel);
                 GCH.p_roofSurfaceArea_m2 = houseBuildingData.polygon_area_m2();
             } else {
-                loader.gisBuilder.f_connectGCToExistingBuilding(GCH, existingHouseBuilding, houseBuildingData);
+                gisBuilder.f_connectGCToExistingBuilding(GCH, existingHouseBuilding, houseBuildingData);
             }
 
             GCH.p_floorSurfaceArea_m2 = houseBuildingData.address_floor_surface_m2();
@@ -156,19 +157,20 @@ public final class HouseBuilder {
             GCH.v_liveAssetsMetaData.PVPotential_kW = GCH.v_liveAssetsMetaData.initialPV_kW > 0
                     ? GCH.v_liveAssetsMetaData.initialPV_kW : houseBuildingData.pv_potential_kwp();
             GCH.v_liveAssetsMetaData.PVOrientation = houseBuildingData.pv_orientation() != null
-                    ? houseBuildingData.pv_orientation() : loader.avgc_data.p_defaultPVOrientation;
+                    ? houseBuildingData.pv_orientation() : avgc_data.p_defaultPVOrientation;
 
             f_addEnergyAssetsToHouses(GCH, houseBuildingData.electricity_consumption_kwhpa(),
-                    houseBuildingData.gas_consumption_m3pa(), houseBuildingData.heating_type(), houseBuildingData.cooking_type());
+                    houseBuildingData.gas_consumption_m3pa(), houseBuildingData.heating_type(), houseBuildingData.cooking_type(),
+                    energyModel, energyAssetCreator, avgc_data, random);
 
             i++;
         }
 
         // PV-potential backfill (after all houses built, so roof surface is distributed correctly).
-        for (GCHouse GCH : loader.energyModel.Houses) {
+        for (GCHouse GCH : energyModel.Houses) {
             if (GCH.v_liveAssetsMetaData.PVPotential_kW == null) {
                 GCH.v_liveAssetsMetaData.PVPotential_kW =
-                        GCH.p_roofSurfaceArea_m2 * loader.avgc_data.p_avgRatioRoofPotentialPV * loader.avgc_data.p_avgPVPower_kWpm2;
+                        GCH.p_roofSurfaceArea_m2 * avgc_data.p_avgRatioRoofPotentialPV * avgc_data.p_avgPVPower_kWpm2;
             }
         }
     }
@@ -180,16 +182,18 @@ public final class HouseBuilder {
      * (KEEP), then cars (KEEP, gated on the household-trips CSV). For Woonwijk electricityDemand_kwhpa is
      * populated per-house from the DB, so the uniform(2479±1000) fallback is not hit (but is ported faithfully).
      */
-    public void f_addEnergyAssetsToHouses(GCHouse house, Double electricityDemand_kwhpa, Double gasDemand_m3pa,
-                                          OL_GridConnectionHeatingType heatingType, OL_HouseholdCookingMethod cookingType) {
-        GridNode gn = findFirst(loader.energyModel.pop_gridNodes, x -> x.p_gridNodeID.equals(house.p_parentNodeElectricID));
+    private void f_addEnergyAssetsToHouses(GCHouse house, Double electricityDemand_kwhpa, Double gasDemand_m3pa,
+                                          OL_GridConnectionHeatingType heatingType, OL_HouseholdCookingMethod cookingType,
+                                          EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
+                                          J_AVGC_data avgc_data, LoaderRandom random) {
+        GridNode gn = findFirst(energyModel.pop_gridNodes, x -> x.p_gridNodeID.equals(house.p_parentNodeElectricID));
         if (gn.p_profileType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
             if (electricityDemand_kwhpa == null) {
-                electricityDemand_kwhpa = loader.random.uniform(
-                        loader.avgc_data.p_avgHouseElectricityConsumption_kWh_yr - loader.avgc_data.p_maxAvgHouseElectricityConsumptionOffset_kWhpa,
-                        loader.avgc_data.p_avgHouseElectricityConsumption_kWh_yr + loader.avgc_data.p_maxAvgHouseElectricityConsumptionOffset_kWhpa);
+                electricityDemand_kwhpa = random.uniform(
+                        avgc_data.p_avgHouseElectricityConsumption_kWh_yr - avgc_data.p_maxAvgHouseElectricityConsumptionOffset_kWhpa,
+                        avgc_data.p_avgHouseElectricityConsumption_kWh_yr + avgc_data.p_maxAvgHouseElectricityConsumptionOffset_kWhpa);
             }
-            loader.energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, "default_house_electricity_demand_fr");
+            energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, "default_house_electricity_demand_fr");
         }
 
         // Add heating assets: spaceheating, DHW and cooking (Phase 2b — un-short-circuited). This draws MANY
@@ -197,23 +201,23 @@ public final class HouseBuilder {
         // car chain, in the RNG-correct source position (elec -> heat -> PV -> cars, Functions.java:3506-3526),
         // which shifts the seeded EV/car allocation vs the old electricity-only run: self-consistent + balance-
         // closing, but not yet AnyLogic-bit-equal (manifest replay waits on the golden master).
-        f_addHeatAssetsToHouses(house, gasDemand_m3pa, heatingType, cookingType);
+        f_addHeatAssetsToHouses(house, gasDemand_m3pa, heatingType, cookingType, energyAssetCreator, avgc_data, random);
 
-        f_addPVToHouses(house, gn);
+        f_addPVToHouses(house, gn, energyAssetCreator);
 
-        f_addCarsToHouses(house);
+        f_addCarsToHouses(house, energyAssetCreator, avgc_data, random);
     }
 
     /** f_addPVToHouses (Functions.java:5144). Woonwijk houses have initialPV_kW = 0 (no installed PV), so no PV
      *  asset is created; ported faithfully (the INCLUDE_PV/NET_LOAD zero-out never bites — NO_PROFILE nodes). */
-    public void f_addPVToHouses(GCHouse house, GridNode gn) {
+    private void f_addPVToHouses(GCHouse house, GridNode gn, EnergyAssetCreator energyAssetCreator) {
         double installedRooftopSolar_kW = house.v_liveAssetsMetaData.initialPV_kW != null ? house.v_liveAssetsMetaData.initialPV_kW : 0;
         OL_PVOrientation pvOrientation = house.v_liveAssetsMetaData.PVOrientation;
         if (gn.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV || gn.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD) {
             installedRooftopSolar_kW = 0;
         }
         if (installedRooftopSolar_kW > 0) {
-            loader.energyAssetCreator.f_addPVProductionAsset(house, "Residential Solar", installedRooftopSolar_kW, pvOrientation);
+            energyAssetCreator.f_addPVProductionAsset(house, "Residential Solar", installedRooftopSolar_kW, pvOrientation);
         }
     }
 
@@ -225,28 +229,29 @@ public final class HouseBuilder {
      * Petroleum cars add NO electric load (PETROLEUM carrier).
      * Petroleum cars add NO electric load (PETROLEUM carrier).
      */
-    public void f_addCarsToHouses(GCHouse house) {
+    private void f_addCarsToHouses(GCHouse house, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data,
+                                   LoaderRandom random) {
         double probabilityForLeftOverCar = house.p_eigenOprit ? v_probabilityForAdditionalCar_privateParking : v_probabilityForAdditionalCar_publicParking;
-        int amountOfOwnedCars = (int) Math.floor(loader.avgc_data.p_avgNrOfCarsPerHouse) + (loader.random.randomTrue(probabilityForLeftOverCar) ? 1 : 0);
+        int amountOfOwnedCars = (int) Math.floor(avgc_data.p_avgNrOfCarsPerHouse) + (random.randomTrue(probabilityForLeftOverCar) ? 1 : 0);
 
         for (int i = 0; i < amountOfOwnedCars; i++) {
             double tripTrackerScaling = 1;
             if (i > 0) {                                                    // 2+ cars: smaller avg travel distance
-                tripTrackerScaling *= loader.avgc_data.p_avgAnnualTravelDistanceSecondVSFirstCar_fr;
+                tripTrackerScaling *= avgc_data.p_avgAnnualTravelDistanceSecondVSFirstCar_fr;
             }
             if (house.p_eigenOprit) {                                      // oprit -> chance to start with EV
-                if (loader.random.randomTrue(loader.avgc_data.p_ratioEVHousePersonalCars)) { // = agent p_shareOfElectricVehicleOwnership
-                    J_EAEV ev = loader.energyAssetCreator.f_addElectricVehicle(house, OL_VehicleType.CAR, true, 0, 0);
+                if (random.randomTrue(avgc_data.p_ratioEVHousePersonalCars)) { // = agent p_shareOfElectricVehicleOwnership
+                    J_EAEV ev = energyAssetCreator.f_addElectricVehicle(house, OL_VehicleType.CAR, true, 0, 0);
                     ev.getTripTracker().setAnnualDistance_km(ev.getTripTracker().getAnnualDistance_km() * tripTrackerScaling);
                     if (house.f_getCurrentChargingType() == OL_ChargingAttitude.NONE) {
                         house.f_addChargingManagement(OL_ChargingAttitude.SIMPLE);
                     }
                 } else {
-                    J_EAFuelVehicle petroleumFuelVehicle = loader.energyAssetCreator.f_addFuelVehicle(house, OL_VehicleType.CAR, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL);
+                    J_EAFuelVehicle petroleumFuelVehicle = energyAssetCreator.f_addFuelVehicle(house, OL_VehicleType.CAR, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL);
                     petroleumFuelVehicle.getTripTracker().setAnnualDistance_km(petroleumFuelVehicle.getTripTracker().getAnnualDistance_km() * tripTrackerScaling);
                 }
             } else {
-                J_EAFuelVehicle petroleumFuelVehicle = loader.energyAssetCreator.f_addFuelVehicle(house, OL_VehicleType.CAR, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL);
+                J_EAFuelVehicle petroleumFuelVehicle = energyAssetCreator.f_addFuelVehicle(house, OL_VehicleType.CAR, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL);
                 petroleumFuelVehicle.getTripTracker().setAnnualDistance_km(petroleumFuelVehicle.getTripTracker().getAnnualDistance_km() * tripTrackerScaling);
             }
         }
@@ -258,7 +263,7 @@ public final class HouseBuilder {
      * private- or public-parking category the division is by zero -> NaN (not guarded). For Woonwijk both
      * categories are non-empty (mixed PRIVATE_PARKING), so the NaN case does not arise here.
      */
-    public void f_calculateProbabilitiesForAdditionalCar(List<BuildingData> buildingDataHouses) {
+    private void f_calculateProbabilitiesForAdditionalCar(List<BuildingData> buildingDataHouses, J_AVGC_data avgc_data) {
         int totalNumberOfHouses = 0;
         int numberOfHousesPrivateParking = 0;
         for (BuildingData houseBuildingData : buildingDataHouses) {
@@ -267,9 +272,9 @@ public final class HouseBuilder {
                 numberOfHousesPrivateParking++;
             }
         }
-        int totalCars = Utilities.roundToInt(loader.avgc_data.p_avgNrOfCarsPerHouse * totalNumberOfHouses);
+        int totalCars = Utilities.roundToInt(avgc_data.p_avgNrOfCarsPerHouse * totalNumberOfHouses);
         int numberOfHousesPublicParking = totalNumberOfHouses - numberOfHousesPrivateParking;
-        int baseCars = (int) Math.floor(loader.avgc_data.p_avgNrOfCarsPerHouse);
+        int baseCars = (int) Math.floor(avgc_data.p_avgNrOfCarsPerHouse);
         int leftOverCars = totalCars - baseCars * totalNumberOfHouses;
         int leftOverForPrivateParking = Math.min(leftOverCars, numberOfHousesPrivateParking);
         int leftOverForPublicParking = Math.max(0, leftOverCars - leftOverForPrivateParking);
@@ -278,7 +283,7 @@ public final class HouseBuilder {
     }
 
     /** f_estimateEnergyLabel (Functions.java:4976): buildYear -> label (&lt;1980 D, &lt;1996 C, &lt;2008 B, else A). */
-    public OL_GridConnectionEnergyLabel f_estimateEnergyLabel(int constructionYear) {
+    private OL_GridConnectionEnergyLabel f_estimateEnergyLabel(int constructionYear) {
         if (constructionYear < 1980) return OL_GridConnectionEnergyLabel.D;
         else if (constructionYear < 1996) return OL_GridConnectionEnergyLabel.C;
         else if (constructionYear < 2008) return OL_GridConnectionEnergyLabel.B;
@@ -299,15 +304,17 @@ public final class HouseBuilder {
      * For Woonwijk (all houses HR/GAS + gas non-null) this adds METHANE (gas burner input + gas hob) + HEAT
      * (space heating + hot water), NO electricity.
      */
-    public void f_addHeatAssetsToHouses(GCHouse house, Double gasDemand_m3pa, OL_GridConnectionHeatingType heatingType, OL_HouseholdCookingMethod cookingType) {
+    private void f_addHeatAssetsToHouses(GCHouse house, Double gasDemand_m3pa, OL_GridConnectionHeatingType heatingType,
+                                         OL_HouseholdCookingMethod cookingType, EnergyAssetCreator energyAssetCreator,
+                                         J_AVGC_data avgc_data, LoaderRandom random) {
         // Add building heat model and asset
         double annualNaturalGasConsumption_kwhpa;
         if (gasDemand_m3pa != null) {
-            annualNaturalGasConsumption_kwhpa = gasDemand_m3pa * loader.avgc_data.p_gas_kWhpm3;
+            annualNaturalGasConsumption_kwhpa = gasDemand_m3pa * avgc_data.p_gas_kWhpm3;
         } else {
-            annualNaturalGasConsumption_kwhpa = loader.random.uniform(loader.avgc_data.p_avgHouseGasConsumption_m3_yr - loader.avgc_data.p_maxAvgHouseGasConsumptionOffset_m3pa,
-                    loader.avgc_data.p_avgHouseGasConsumption_m3_yr + loader.avgc_data.p_maxAvgHouseGasConsumptionOffset_m3pa)
-                    * loader.avgc_data.p_gas_kWhpm3;
+            annualNaturalGasConsumption_kwhpa = random.uniform(avgc_data.p_avgHouseGasConsumption_m3_yr - avgc_data.p_maxAvgHouseGasConsumptionOffset_m3pa,
+                    avgc_data.p_avgHouseGasConsumption_m3_yr + avgc_data.p_maxAvgHouseGasConsumptionOffset_m3pa)
+                    * avgc_data.p_gas_kWhpm3;
         }
 
         double spaceHeatingDemand_kwhpa;
@@ -321,33 +328,33 @@ public final class HouseBuilder {
             // house ever appears.
             throw new UnsupportedOperationException("PBL residential heat path not ported (use_pbl_data=false; p_PBLParameters should be null)");
         } else {
-            numberOfResidents = f_estimateHouseNmbrResidents();
+            numberOfResidents = f_estimateHouseNmbrResidents(random);
 
-            spaceHeatingDemand_kwhpa = annualNaturalGasConsumption_kwhpa * loader.avgc_data.p_avgSpaceHeatingTotalGasConsumptionShare_fr;
-            hotWaterDemand_kWhpa = annualNaturalGasConsumption_kwhpa * loader.avgc_data.p_avgDHWTotalGasConsumptionShare_fr;
-            cookingDemand_kWhpa = annualNaturalGasConsumption_kwhpa * loader.avgc_data.p_avgCookingTotalGasConsumptionShare_fr;
+            spaceHeatingDemand_kwhpa = annualNaturalGasConsumption_kwhpa * avgc_data.p_avgSpaceHeatingTotalGasConsumptionShare_fr;
+            hotWaterDemand_kWhpa = annualNaturalGasConsumption_kwhpa * avgc_data.p_avgDHWTotalGasConsumptionShare_fr;
+            cookingDemand_kWhpa = annualNaturalGasConsumption_kwhpa * avgc_data.p_avgCookingTotalGasConsumptionShare_fr;
 
             if (cookingDemand_kWhpa <= 0) { // If still 0 -> no gas consumption in house, make estimation for cooking
-                cookingDemand_kWhpa = f_estimateHouseCookingDemand_kWh();
+                cookingDemand_kWhpa = f_estimateHouseCookingDemand_kWh(random);
             }
         }
 
         // Get the house heating preferences
-        J_HeatingPreferences heatingPreferences = f_getHouseHeatingPreferences();
+        J_HeatingPreferences heatingPreferences = f_getHouseHeatingPreferences(random);
 
-        loader.energyAssetCreator.f_addBuildingHeatModel(house, house.p_floorSurfaceArea_m2, spaceHeatingDemand_kwhpa, heatingPreferences);
+        energyAssetCreator.f_addBuildingHeatModel(house, house.p_floorSurfaceArea_m2, spaceHeatingDemand_kwhpa, heatingPreferences);
 
         // Add hot water demand
         double maxHotWaterDemand_kW = 0;
         if (hotWaterDemand_kWhpa > 0) {
-            maxHotWaterDemand_kW = loader.energyAssetCreator.f_addHotWaterDemand(house, hotWaterDemand_kWhpa, numberOfResidents);
+            maxHotWaterDemand_kW = energyAssetCreator.f_addHotWaterDemand(house, hotWaterDemand_kWhpa, numberOfResidents);
         }
 
         // Add cooking demand
         if (cookingType == null || cookingType == OL_HouseholdCookingMethod.UNKNOWN) {
-            cookingType = loader.avgc_data.p_avgHouseCookingMethod;
+            cookingType = avgc_data.p_avgHouseCookingMethod;
         }
-        loader.energyAssetCreator.f_addCookingAsset(house, cookingType, cookingDemand_kWhpa);
+        energyAssetCreator.f_addCookingAsset(house, cookingType, cookingDemand_kWhpa);
 
         // Determine required heating capacity for the heating asset
         double maximalTemperatureDifference_K = 30.0; // Approximation
@@ -355,29 +362,29 @@ public final class HouseBuilder {
 
         // Check if heating type is known: Else: take avgc
         if (heatingType == null || heatingType == OL_GridConnectionHeatingType.UNKNOWN) {
-            heatingType = loader.avgc_data.p_avgHouseHeatingMethod;
+            heatingType = avgc_data.p_avgHouseHeatingMethod;
         }
 
         // Add heating asset
-        loader.energyAssetCreator.f_addHeatAsset(house, heatingType, maxHeatOutputPower_kW);
+        energyAssetCreator.f_addHeatAsset(house, heatingType, maxHeatOutputPower_kW);
 
         // Add heating management and set the heating preferences
         house.f_addHeatManagement(heatingType, false);
         house.f_setHeatingPreferences(heatingPreferences);
 
         // For calibrating AVG data PBL loss factor
-        loader.totalSpaceHeatDemand_kwhpa += spaceHeatingDemand_kwhpa;
+        totalSpaceHeatDemand_kwhpa += spaceHeatingDemand_kwhpa;
     }
 
     /** f_estimateHouseNmbrResidents (Functions.java:5088): uniform_discr(1,5). */
-    public int f_estimateHouseNmbrResidents() {
-        return loader.random.uniformDiscr(1, 5);
+    private int f_estimateHouseNmbrResidents(LoaderRandom random) {
+        return random.uniformDiscr(1, 5);
     }
 
     /** f_estimateHouseCookingDemand_kWh (Functions.java:5094): uniform_discr(70,130) kWh (only when the
      *  gas-derived cooking share is &le; 0 — not hit for Woonwijk, gas is non-null). */
-    public double f_estimateHouseCookingDemand_kWh() {
-        return loader.random.uniformDiscr(70, 130);
+    private double f_estimateHouseCookingDemand_kWh(LoaderRandom random) {
+        return random.uniformDiscr(70, 130);
     }
 
     /**
@@ -386,27 +393,27 @@ public final class HouseBuilder {
      * Left-to-right operand evaluation preserves the two-draw order of {@code uniform_discr(a,b) +
      * uniform_discr(0,4)/4.0}.
      */
-    public J_HeatingPreferences f_getHouseHeatingPreferences() {
+    private J_HeatingPreferences f_getHouseHeatingPreferences(LoaderRandom random) {
         double nightTimeSetPoint_degC = 18;
         double dayTimeSetPoint_degC = 20;
         double startOfDayTime_h = 8;
         double startOfNightTime_h = 23;
 
-        if (loader.random.randomTrue(0.5)) { // 50% kans op ochtend ritme
-            nightTimeSetPoint_degC = loader.random.uniformDiscr(12, 18);
-            dayTimeSetPoint_degC = loader.random.uniformDiscr(18, 24);
-            startOfDayTime_h = loader.random.uniformDiscr(5, 10) + loader.random.uniformDiscr(0, 4) / 4.0;
-            startOfNightTime_h = loader.random.uniformDiscr(21, 23);
-        } else if (loader.random.randomTrue(0.5)) { // 25% kans op hele dag aan
-            nightTimeSetPoint_degC = loader.random.uniformDiscr(18, 21);
+        if (random.randomTrue(0.5)) { // 50% kans op ochtend ritme
+            nightTimeSetPoint_degC = random.uniformDiscr(12, 18);
+            dayTimeSetPoint_degC = random.uniformDiscr(18, 24);
+            startOfDayTime_h = random.uniformDiscr(5, 10) + random.uniformDiscr(0, 4) / 4.0;
+            startOfNightTime_h = random.uniformDiscr(21, 23);
+        } else if (random.randomTrue(0.5)) { // 25% kans op hele dag aan
+            nightTimeSetPoint_degC = random.uniformDiscr(18, 21);
             dayTimeSetPoint_degC = nightTimeSetPoint_degC;
             startOfDayTime_h = -1;
             startOfNightTime_h = 25;
         } else { // 25% kans op smiddags/savonds aan
-            nightTimeSetPoint_degC = loader.random.uniformDiscr(14, 18);
-            dayTimeSetPoint_degC = loader.random.uniformDiscr(18, 24);
-            startOfDayTime_h = loader.random.uniformDiscr(14, 16) + loader.random.uniformDiscr(0, 4) / 4.0;
-            startOfNightTime_h = loader.random.uniformDiscr(21, 23);
+            nightTimeSetPoint_degC = random.uniformDiscr(14, 18);
+            dayTimeSetPoint_degC = random.uniformDiscr(18, 24);
+            startOfDayTime_h = random.uniformDiscr(14, 16) + random.uniformDiscr(0, 4) / 4.0;
+            startOfNightTime_h = random.uniformDiscr(21, 23);
         }
 
         double maxComfortTemperature_degC = dayTimeSetPoint_degC + 2;

@@ -1,7 +1,6 @@
 package energy.lux.loader;
 
 import java.util.List;
-
 import energy.lux.engine.EnergyModel;
 import energy.lux.loader.utils.ConversionUtil;
 import energy.lux.engine.J_ProfilePointer;
@@ -12,17 +11,14 @@ import energy.lux.loader.datarecords.DefaultProfilesData;
 
 public class EngineProfileBuilder {
 
-    protected final EnergyModel energyModel;
-    protected final ZeroDatabase db;
+    public EngineProfileBuilder() {
 
-    public EngineProfileBuilder(EnergyModel energyModel, ZeroDatabase db) {
-        this.energyModel = energyModel;
-        this.db = db;
     }
 
     /** f_setEngineProfiles (Functions.java:3041): build the six pp_* pointers + register the demand profiles. */
-    public void f_setEngineProfiles() {
-        DefaultProfilesData d = db.defaultProfiles_data;
+    public void f_setEngineProfiles(DefaultProfilesData d, List<CustomProfileData> c_customProfiles_data, EnergyModel energyModel) {
+
+        //Arguments
         double[] args = ConversionUtil.doubleListToArray(d.arguments_hr());
 
         //Weather data
@@ -45,9 +41,14 @@ public class EngineProfileBuilder {
         f_createEngineProfile(energyModel, "default_building_heat_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultBuildingHeatDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
 
         //Create custom engine profiles
-        for(CustomProfileData customProfile : db.c_customProfiles_data){
+        for(CustomProfileData customProfile : c_customProfiles_data){
             f_createEngineProfile(energyModel, customProfile.customProfileID(), customProfile.getArgumentsArray(), customProfile.getValuesArray(), customProfile.profileUnits()); // What type of profiles usually in custom profiles?? Custom production profiles?
         }
+
+        //Set trips
+        energyModel.p_truckTripsCsv     = d.truckTripsCSV();
+        energyModel.p_householdTripsCsv = d.householdTripsCSV();
+        energyModel.p_cookingPatternCsv = d.cookingPatternCSV();
     }
 
     public static J_ProfilePointer f_createEngineProfile(EnergyModel energyModel, String id, double[] args,

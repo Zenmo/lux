@@ -11,6 +11,7 @@ import energy.lux.loader.*;
 import energy.lux.loader.datarecords.ProjectData;
 import energy.lux.uiservices.catalog.*;
 import energy.lux.uiservices.scenario.BusinessparkScenario;
+import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.loader.temporary.RepoRoot;
 import java.nio.file.*;
 import java.util.*;
@@ -340,7 +341,7 @@ public final class ParityHarness {
                                           String scenario, Double poolOverride) {
         ProjectData projectData = poolOverride == null ? config
                 : config.toBuilder().total_electricity_consumption_companies_kWh_p_yr(poolOverride).build();
-        HeadlessLoader loader = new HeadlessLoader(db, projectData, User.builder().build());
+        Loader loader = new Loader(db, projectData, User.builder().build());
         EnergyModel em = loader.loadAndBuild();
 
         // --- RESIDENTIAL "Huidige situatie" scenario presets (f_setSliderPresets_Demo_Woonwijk order:

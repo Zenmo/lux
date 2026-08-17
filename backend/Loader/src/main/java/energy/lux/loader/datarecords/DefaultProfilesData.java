@@ -3,6 +3,8 @@ package energy.lux.loader.datarecords;
 import java.util.Collections;
 import java.util.List;
 
+import com.anylogic.engine.TextFile;
+
 /**
  * DefaultProfilesData
  */
@@ -31,6 +33,12 @@ public class DefaultProfilesData {
 	List<Double> defaultHouseCookingDemandProfile_fr;
 	List<Double> defaultOfficeElectricityDemandProfile_fr;
 	List<Double> defaultBuildingHeatDemandProfile_fr;
+
+	//Default trips data
+	TextFile truckTripsCSV;
+    TextFile householdTripsCSV;
+    TextFile cookingPatternCSV;
+
 
 	//Maximum getters
 	public double getDefaultOfficeElectricityDemandProfileMaximum_fr() {

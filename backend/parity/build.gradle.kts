@@ -32,7 +32,7 @@ tasks.test {
     // JVM continued that stream and landed on different totals — measured 2026-07-25 on BUSINESSPARK
     // consumed_MWh: 47786.55129723124 fresh, 47665.876366483215 after an earlier BUSINESSPARK build,
     // 47954.4487810076 after an earlier WOONWIJK build. Since 2026-07-25 that stream is reset at every model
-    // load (Agent.resetRandomStream(), called from HeadlessLoader.loadAndBuild; proof:
+    // load (Agent.resetRandomStream(), called from Loader.loadAndBuild; proof:
     // energy.lux.parity.RngResetOrderIndependenceTest builds BP+WW+BP in ONE JVM, all three on their anchors),
     // so this is no longer load-bearing for correctness. It stays for two reasons that still hold: heap
     // isolation between classes, and defence in depth if the reset is ever rolled back

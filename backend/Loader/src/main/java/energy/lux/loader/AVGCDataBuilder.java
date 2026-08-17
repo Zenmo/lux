@@ -15,12 +15,12 @@ import energy.lux.engine.optionlists.OL_GridConnectionInsulationLabel;
 import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.engine.optionlists.OL_PVOrientation;
-import energy.lux.loader.dataclasses.gridoperatortariffs.J_GridOperatorTariffsEnexis_2025;
+import energy.lux.loader.dataclasses.gridoperatortariffs.GridOperatorTariffsEnexis_2025;
 import energy.lux.loader.datarecords.ProjectData;
 
 /**
  * The model-wide generic averages: builds the engine's {@link J_AVGC_data} from the verbatim
- * AVGC_data/Variables.xml defaults. Extracted from {@link HeadlessLoader}, which calls
+ * AVGC_data/Variables.xml defaults. Extracted from {@link Loader}, which calls
  * {@link #buildAVGCData(ProjectData)} once and assigns the result to both its own field and
  * {@code energyModel.avgc_data}.
  *
@@ -183,9 +183,9 @@ public class AVGCDataBuilder {
     private static final Map<OL_GridOperator, Map<Integer, Class<? extends I_GridOperatorTariffs>>> map_gridOperatorTarrifs = Map.of(
       	OL_GridOperator.ENEXIS, Map.of(
 	       //2026, J_GridOperatorTariffsEnexis_2026.class,
-	       2025, J_GridOperatorTariffsEnexis_2025.class,
-	       2024, J_GridOperatorTariffsEnexis_2025.class,
-	       2023, J_GridOperatorTariffsEnexis_2025.class
+	       2025, GridOperatorTariffsEnexis_2025.class,
+	       2024, GridOperatorTariffsEnexis_2025.class,
+	       2023, GridOperatorTariffsEnexis_2025.class
 		)/*,
 		OL_GridOperator.LIANDER, Map.of(
 	       //2026, J_GridOperatorTariffsStedin_2026.class,
@@ -463,7 +463,7 @@ public class AVGCDataBuilder {
      * All setters of the original (r.154-167) now have their headless equivalent (L4.2); the year-layered
      * catalog maps above are selected with {@code .get(year)} exactly like the original. Filling is data-only:
      * the run reads only {@code getAvgCostOfEnergyCarrier_eurpkWh(HYDROGEN)} (paused PRICE electrolyser), so
-     * simulation outcomes are untouched. BUSINESSPARK (ENEXIS) gets a {@link J_GridOperatorTariffsEnexis_2025};
+     * simulation outcomes are untouched. BUSINESSPARK (ENEXIS) gets a {@link GridOperatorTariffsEnexis_2025};
      * WOONWIJK (LIANDER) lands in the catch-path and keeps null tariffs — faithful
      * (see {@link #map_gridOperatorTarrifs}).
      */

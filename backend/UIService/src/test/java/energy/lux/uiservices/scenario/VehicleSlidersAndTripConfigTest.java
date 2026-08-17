@@ -41,7 +41,7 @@ public class VehicleSlidersAndTripConfigTest {
     @BeforeAll
     static void loadBusinesspark() {
         DemoData.assertFixture();
-        em = new HeadlessLoader(DemoData.businessparkDb(), ProjectData.businesspark(), User.builder().build()).loadAndBuild();
+        em = new Loader(DemoData.businessparkDb(), ProjectData.businesspark(), User.builder().build()).loadAndBuild();
         em.f_runRapidSimulation();
         em.f_ensureVehicleCollectionsInitialized();
         for (GridConnection gc : em.c_gridConnections) {

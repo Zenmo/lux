@@ -13,7 +13,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * PHASE 2 checkpoint test: verify ZeroDatabase (JDBC ingest) + EngineProfileBuilder upsampling on the real
+ * PHASE 2 checkpoint test: verify DataReader (JDBC ingest) + EngineProfileBuilder upsampling on the real
  * BUSINESSPARK dataset, and ASSERT the table counts + upsampler math. Counts pinned 2026-07-14
  * against the in-repo demo db.
  *
@@ -26,8 +26,8 @@ public class IngestTest {
     @Test
     void ingestCountsAndUpsamplerMath() {
         String db = DemoData.businessparkDb();
-        try (ZeroDatabase z = new ZeroDatabase(db, ProjectData.businesspark())) {
-            z.readDatabase();
+        try (DataReader z = new DataReader()) {
+            z.readDatabase(db, ProjectData.businesspark(), User.builder().build());
             System.out.println("gridnodes=" + z.c_gridNode_data.size()
                     + " solar=" + z.c_solarfarm_data.size() + " wind=" + z.c_windfarm_data.size()
                     + " battery=" + z.c_battery_data.size() + " electrolyser=" + z.c_electrolyser_data.size()

@@ -8,120 +8,75 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-import energy.lux.engine.optionlists.OL_BatteryOperationMode;
-import energy.lux.engine.optionlists.OL_ElectrolyserOperationMode;
-import energy.lux.engine.optionlists.OL_GISObjectType;
-import energy.lux.engine.optionlists.OL_GridNodeType;
-import energy.lux.engine.optionlists.OL_PVOrientation;
-import energy.lux.engine.optionlists.OL_ProfileUnits;
-import energy.lux.engine.optionlists.OL_VehicleType;
-import energy.lux.loader.datarecords.BatteryData;
-import energy.lux.loader.datarecords.BuildingData;
-import energy.lux.loader.datarecords.CableData;
-import energy.lux.loader.datarecords.ChargerProfileData;
-import energy.lux.loader.datarecords.ChargingstationData;
-import energy.lux.loader.datarecords.CustomProfileData;
-import energy.lux.loader.datarecords.DefaultProfilesData;
-import energy.lux.loader.datarecords.ElectrolyserData;
-import energy.lux.loader.datarecords.GridNodeData;
-import energy.lux.loader.datarecords.NeighbourhoodData;
-import energy.lux.loader.datarecords.ProjectData;
-import energy.lux.loader.datarecords.SolarfarmData;
-import energy.lux.loader.datarecords.WindfarmData;
+import com.anylogic.engine.TextFile;
+import energy.lux.engine.optionlists.*;
+import energy.lux.loader.datarecords.*;
+import energy.lux.loader.optionlists.OL_UserNBHAccessType;
+import energy.lux.loader.utils.PBLUtil;
 
-/**
- * PHASE 2: headless faithful port of the loader's data-read path
- * ({@code f_readDatabase_Demo_Bedrijventerrein} + the {@code f_set*_data} functions).
- *
- * <p>Ingest strategy (recon: dataset-dto): the demo dataset is a plain HSQLDB {@code db.script}, and
- * AnyLogic itself embeds HSQLDB 2.7.1 to read it. We open the SAME database via JDBC read-only and run the
- * SAME unordered {@code SELECT * FROM <table>} queries the loader's QueryDSL {@code selectFrom(t).list()}
- * runs. HSQLDB returns unordered scans of a MEMORY/IDENTITY-PK table in PK (= insertion = db.script file)
- * order, which is the CREATION ORDER the engine depends on (verified: GRIDNODES AL_IDs 2079..2116 ascending).
- * This is more faithful and robust than hand-parsing the SQL (JDBC handles the {@code E0} literals, NULLs and
- * type coercion for free). {@code settings.reloadDatabase()} is false for this project, so db.script is
- * authoritative and no Excel re-import happens.
- *
- * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
- */
-public final class ZeroDatabase implements AutoCloseable {
+
+public final class DataReader implements AutoCloseable {
 
     static { try { Class.forName("org.hsqldb.jdbc.JDBCDriver"); } catch (ClassNotFoundException e) { throw new RuntimeException(e); } }
 
-    private final Connection conn;
-    private final ProjectData project;
+    private Connection conn;
 
-    // ---- the c_*_data collections, in creation order ----
+    //The data collections
     public DefaultProfilesData defaultProfiles_data;
     public final List<ChargerProfileData> c_chargerProfiles_data = new ArrayList<>();
+    public final List<NeighbourhoodData> c_neighbourhood_data = new ArrayList<>();
     public final List<GridNodeData> c_gridNode_data = new ArrayList<>();
     public final List<BuildingData> c_companyBuilding_data = new ArrayList<>();
-    public final List<BuildingData> c_houseBuilding_data = new ArrayList<>();     // BUSINESSPARK f_setBuilding_data never fills this (2-way split -> houses stay empty; Woonwijk fills it)
+    public final List<BuildingData> c_houseBuilding_data = new ArrayList<>();
     public final List<BuildingData> c_remainingBuilding_data = new ArrayList<>();
-    // P3 (ZORM survey) pools (Zero_Loader.Variables). f_getSurveyGCBuildingData moves matched buildings out of
-    // c_companyBuilding_data into c_surveyCompanyBuilding_data; the BAG/Vallum-created packages go to
-    // c_vallumBuilding_data. Empty/no-op unless a survey fixture is present.
     public final List<BuildingData> c_surveyCompanyBuilding_data = new ArrayList<>();
     public final List<BuildingData> c_vallumBuilding_data = new ArrayList<>();
-    // map_buildingData_Vallum (Zero_Loader.Variables): BAG panden keyed by pand-id, normally populated by
-    // com.zenmo.vallum.PandKt.fetchBagPanden(surveys). Headless has NO live BAG API (rules: no external calls),
-    // so this stays null -> the f_getSurveyGCBuildingData BAG branch is dormant. Typed faithfully.
     public java.util.Map<String, com.zenmo.bag.Pand> map_buildingData_Vallum;
     public final List<SolarfarmData> c_solarfarm_data = new ArrayList<>();
     public final List<WindfarmData> c_windfarm_data = new ArrayList<>();
     public final List<ElectrolyserData> c_electrolyser_data = new ArrayList<>();
     public final List<BatteryData> c_battery_data = new ArrayList<>();
     public final List<ChargingstationData> c_chargingstation_data = new ArrayList<>();
-    public final List<NeighbourhoodData> c_neighbourhood_data = new ArrayList<>();
     public final List<CableData> c_cable_data = new ArrayList<>();
     public final List<CustomProfileData> c_customProfiles_data = new ArrayList<>();
+    public final List<ParcelData> c_parcel_data = new ArrayList<>();
+    public final List<ParkingSpaceData> c_parkingSpace_data = new ArrayList<>();
 
-    
-    ZeroDatabase(String dbBasePath, ProjectData project) {
-        this.project = project;
+    public DataReader() {
+    }
+
+    void readDatabase(String dbBasePath, ProjectData project, User user) {
+
         String url = "jdbc:hsqldb:file:" + dbBasePath.replace('\\', '/') + ";readonly=true;shutdown=false";
         try {
             this.conn = DriverManager.getConnection(url, "SA", "");
         } catch (SQLException e) {
             throw new RuntimeException("Cannot open HSQLDB at " + dbBasePath, e);
         }
-    }
-
-    /**
-     * Mirrors the fixed f_set*_data call sequence in the demo's f_readDatabase (BUSINESSPARK alp:183-205 /
-     * WOONWIJK alp:192-216). The three EA tables SOLARFARMS / ELECTROLYSERS / CHARGERPROFILES are
-     * <b>project-optional</b>: Demo_Woonwijk's db.script has none of them (and its f_readDatabase comments the
-     * matching setters out), so we guard each read on the table actually existing rather than eating a
-     * "table not found" SQLException. DHW_PROFILES is <b>not</b> read — and that is FAITHFUL, not a shortcut:
-     * its loader {@code f_setDHWProfile_data} is {@code ExcludeFromBuild=true} AND commented out at its only
-     * call site (WOONWIJK alp:216), exactly like {@code f_setChargerProfiles_data} — so AnyLogic never populates
-     * {@code map_nrOfResidentsToDHWProfiles_data} either, and DHW hot water falls back to the default profile
-     * (see f_getDHWProfile). CUSTOM_PROFILES <b>IS</b> read for Woonwijk (corrected 2026-07-14): the earlier
-     * "feeds only deferred paths" claim was wrong — the school's measured quarter-hourly demand profile lives
-     * there (35 040 rows, kWh per quarter) and the Woonwijk Main agent routes the school GC onto it via its
-     * f_addElectricityDemandProfile override (LUX_Demo_Woonwijk.alp:886-889); without it the school got the
-     * uniform pool rate (+4.75 MWh vs golden, bit-stable). The two PBL tables stay unread ({@code
-     * use_pbl_data=false}). The per-table row order is PK order (no ORDER BY), i.e. db.script = insertion =
-     * creation order.
-     */
-    void readDatabase() {
         try {
-            setDefaultProfiles_data();
+            setNeighbourhood_data(user); // Has to be first.
+            setDefaultProfiles_data(dbBasePath);
             // f_setCustomProfiles_data (LUX_Demo_Woonwijk.alp:801-811) — Woonwijk-only Main-agent function.
-            if (project.residential() && tableExists("CUSTOM_PROFILES")) setCustomProfiles_data();
+            if (tableExists("CUSTOM_PROFILES")) setCustomProfiles_data();     // absent for Bedrijventerrein
             if (tableExists("CHARGERPROFILES")) setChargerProfiles_data();   // absent for Woonwijk
             setGridNode_data();
-            setBuilding_data();
+            setBuilding_data(project);
             if (tableExists("SOLARFARMS")) setSolarfarm_data();              // absent for Woonwijk
             setWindfarm_data();
             if (tableExists("ELECTROLYSERS")) setElectrolyser_data();        // absent for Woonwijk
             setBattery_data();
-            setChargingstation_data();
-            setNeighbourhood_data();
+            setChargingstation_data(project);
             setCable_data();
         } catch (SQLException e) {
             throw new RuntimeException("f_readDatabase failed", e);
         }
+
+
+        //Remove objects not in active NBH
+        if(user.NBHAccessType != OL_UserNBHAccessType.FULL){
+            f_removeObjectsNotInActiveNBH(user);
+        }
+
     }
 
     /** True iff a base TABLE with this (upper-case) name exists in the PUBLIC schema. */
@@ -151,7 +106,16 @@ public final class ZeroDatabase implements AutoCloseable {
     }
 
     /** PROFILES: parallel column lists (hourly, 8760 rows) -> DefaultProfilesData (alp:636-671). */
-    private void setDefaultProfiles_data() throws SQLException {
+    private void setDefaultProfiles_data(String dbBasePath) throws SQLException {
+
+        //Trips
+        java.nio.file.Path dataGeneric = java.nio.file.Path.of(dbBasePath).getParent().getParent().resolve("data_Generic");
+        TextFile truckTripsCSV = textFileIfPresent(dataGeneric.resolve("inputTruckTripPatterns.csv"));
+        TextFile householdTripsCSV = textFileIfPresent(dataGeneric.resolve("AlbatrossProcessedVehicleTrips.csv"));
+        TextFile cookingPatternCSV = textFileIfPresent(dataGeneric.resolve("inputECookerPatterns.csv"));
+
+        //Profiles
+
         List<Double> tH = new ArrayList<>(), amb = new ArrayList<>(), pvS = new ArrayList<>(), pvEW = new ArrayList<>(),
                 wind = new ArrayList<>(), epex = new ArrayList<>(), co2 = new ArrayList<>(), houseE = new ArrayList<>(),
                 houseHW = new ArrayList<>(), houseCook = new ArrayList<>(), officeE = new ArrayList<>(), buildingH = new ArrayList<>();
@@ -179,8 +143,15 @@ public final class ZeroDatabase implements AutoCloseable {
                 .defaultHouseCookingDemandProfile_fr(houseCook)
                 .defaultOfficeElectricityDemandProfile_fr(officeE)
                 .defaultBuildingHeatDemandProfile_fr(buildingH)
+                .truckTripsCSV(truckTripsCSV)
+                .householdTripsCSV(householdTripsCSV)
+                .cookingPatternCSV(cookingPatternCSV)
                 .build();
     }
+        /** Construct a TextFile from a data_Generic CSV if it exists on disk, else null (gate stays off gracefully). */
+        private static TextFile textFileIfPresent(java.nio.file.Path csv) {
+            return java.nio.file.Files.exists(csv) ? new TextFile(csv.toString()) : null;
+        }
 
     /** CHARGERPROFILES loaded COLUMN-WISE: one ChargerProfileData per column CS1..CS79 (alp:715-725). */
     private void setChargerProfiles_data() throws SQLException {
@@ -233,8 +204,10 @@ public final class ZeroDatabase implements AutoCloseable {
      *       {@code purpose != null && contains("woonfunctie")}; else remaining. This is where the house
      *       chain actually runs.</li>
      * </ul>
+     * The two rules differ in the data they produce (houses vs "remaining", and the 150 m2 threshold), and
+     * nothing in the dataset distinguishes them — hence the {@code project} switch stays.
      */
-    private void setBuilding_data() throws SQLException {
+    private void setBuilding_data(ProjectData project) throws SQLException {
         if (project.residential()) setBuilding_data_residential();
         else setBuilding_data_businesspark();
     }
@@ -288,7 +261,7 @@ public final class ZeroDatabase implements AutoCloseable {
      * {@code PV_ORIENTATION}. Faithful to the builder, {@code pv_installed_kwp}/{@code pv_potential_kwp} are
      * <b>NOT</b> read (commented out in the .alp -> null -> no house PV asset; the PVPotential backfill only
      * writes slider metadata). The <b>heat</b> columns {@code ENERGY_LABEL}/{@code INSULATION_LABEL}/
-     * {@code HEATING_TYPE}/{@code COOKING_TYPE} <b>are</b> read (via the ported {@link J_PBLUtil} mappers, as the
+     * {@code HEATING_TYPE}/{@code COOKING_TYPE} <b>are</b> read (via the ported {@link PBLUtil} mappers, as the
      * builder does) — they feed the residential heat path (Phase 2b); {@code GAS_CONSUMPTION_M3PA} was already
      * read. The PBL-only columns (dwelling/ownership/local/regional) stay null: {@code use_pbl_data} is hardcoded
      * false in the builder, so the PBL branch of f_createHouses / f_addHeatAssetsToHouses never fires.
@@ -321,18 +294,18 @@ public final class ZeroDatabase implements AutoCloseable {
                         //.pv_installed_kwp(...)         builder comments it out
                         //.pv_potential_kwp(...)         builder comments it out
                         .pv_orientation(pvOrientationN(rs, "PV_ORIENTATION"))
-                        .energy_label(J_PBLUtil.getEnergyLabelOption(str(rs, "ENERGY_LABEL")))   // heat (Phase 2b): "A"->A, "x"/""/null->UNKNOWN
+                        .energy_label(PBLUtil.getEnergyLabelOption(str(rs, "ENERGY_LABEL")))   // heat (Phase 2b): "A"->A, "x"/""/null->UNKNOWN
                         .has_private_parking(boolN(rs, "PRIVATE_PARKING"))
                         .gridnode_id(str(rs, "GRIDNODE_ID"))
                         .latitude(dblN(rs, "LATITUDE"))
                         .longitude(dblN(rs, "LONGITUDE"))
                         .polygon(str(rs, "POLYGON"))
-                        .heating_type(J_PBLUtil.getHeatingTypeOptionFromPBLData(str(rs, "HEATING_TYPE")))  // "HR"->GAS_BURNER (all Woonwijk houses)
+                        .heating_type(PBLUtil.getHeatingTypeOptionFromPBLData(str(rs, "HEATING_TYPE")))  // "HR"->GAS_BURNER (all Woonwijk houses)
                         // heatnode_id not loaded -> null
                         .use_pbl_data(false)   // hardcoded false in the builder
                         // dwelling_type / ownership_type are PBL-only (use_pbl_data=false) -> null
-                        .cooking_type(J_PBLUtil.getPBLCookingTypeOptionFromPBLData(str(rs, "COOKING_TYPE")))  // "GAS"->GAS (all Woonwijk houses)
-                        .insulation_label(J_PBLUtil.getInsulationLabelOption(str(rs, "INSULATION_LABEL")))  // "A"->A, ""/null->UNKNOWN (307/705)
+                        .cooking_type(PBLUtil.getPBLCookingTypeOptionFromPBLData(str(rs, "COOKING_TYPE")))  // "GAS"->GAS (all Woonwijk houses)
+                        .insulation_label(PBLUtil.getInsulationLabelOption(str(rs, "INSULATION_LABEL")))  // "A"->A, ""/null->UNKNOWN (307/705)
                         // gc_id, local_factor and regional_climate_correction_factor not loaded -> null
                         .build();
                 if (purpose != null && !purpose.contains("woonfunctie")) c_companyBuilding_data.add(b);
@@ -464,7 +437,7 @@ public final class ZeroDatabase implements AutoCloseable {
         }
     }
 
-    private void setChargingstation_data() throws SQLException {
+    private void setChargingstation_data(ProjectData project) throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM CHARGINGSTATIONS")) {
             while (rs.next()) {
                 c_chargingstation_data.add(ChargingstationData.builder()
@@ -487,6 +460,8 @@ public final class ZeroDatabase implements AutoCloseable {
                         // default-EV branch (numberOfSockets x p_defaultNrOfVehiclesPerChargerSocket = 4 EVs per
                         // charger) — exactly what the RESIDENTIAL_Huidige golden shows (G1..G8 nAssets=4, ~54.6
                         // MWh/yr). BUSINESSPARK's .alp DOES read the column (LUX_Demo_Bedrijventerrein.alp:549).
+                        // Both db.scripts HAVE the column, so this switch cannot be replaced by a tableExists /
+                        // column-presence probe — it is a per-project behaviour difference and must stay.
                         .uses_charging_sessions(project.residential() ? false : rs.getBoolean("USES_CHARGING_SESSIONS"))
                         .number_of_sockets(integ(rs, "NUMBER_OF_SOCKETS"))
                         .power_per_socket_kw(dblN(rs, "POWER_PER_SOCKET_KW"))
@@ -499,9 +474,11 @@ public final class ZeroDatabase implements AutoCloseable {
         }
     }
 
-    private void setNeighbourhood_data() throws SQLException {
+    private void setNeighbourhood_data(User user) throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM NEIGHBOURHOODS")) {
             while (rs.next()) {
+                String NBHCode = str(rs, "NEIGHBOURHOODCODE");
+                if(NBHIsActive(NBHCode, user)){
                 c_neighbourhood_data.add(NeighbourhoodData.builder()
                         .neighbourhoodcode(str(rs, "NEIGHBOURHOODCODE"))
                         .neighbourhoodname(str(rs, "NEIGHBOURHOODNAME"))
@@ -512,9 +489,21 @@ public final class ZeroDatabase implements AutoCloseable {
                         .polygon(str(rs, "POLYGON"))
                         // energy totals not loaded by the demo override -> left null
                         .build());
+                }
             }
         }
     }
+        private boolean NBHIsActive(String NBHCode, User user){
+            if(user.NBHAccessType == OL_UserNBHAccessType.FULL){
+                return true;
+            }
+            else if(user.NBHAccessType == OL_UserNBHAccessType.SPECIFIED && user.accessibleNBH.contains(NBHCode)){
+                return true;
+            }
+            else{
+                return false;
+            }
+        }
 
     private void setCable_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM CABLES")) {
@@ -554,4 +543,87 @@ public final class ZeroDatabase implements AutoCloseable {
     }
 
     @Override public void close() { try { conn.close(); } catch (SQLException ignored) {} }
+
+
+    //NBH filtering
+    private void f_removeObjectsNotInActiveNBH(User user){
+        //GridNodes
+        for(GridNodeData dataGN : new ArrayList<GridNodeData>(c_gridNode_data)){
+            if(!dataGN.gridnode_id().equals("T0") && !f_isLocatedInActiveNBH(dataGN.latitude(), dataGN.longitude(), user)){
+                c_gridNode_data.remove(dataGN);
+            }
+        }
+
+        //Buildings
+        for(BuildingData dataCompanyBuilding : new ArrayList<BuildingData>(c_companyBuilding_data)){
+            if(!f_isLocatedInActiveNBH(dataCompanyBuilding.latitude(), dataCompanyBuilding.longitude(), user)){
+                c_companyBuilding_data.remove(dataCompanyBuilding);
+            }
+        }
+        for(BuildingData dataCompanyBuilding : new ArrayList<BuildingData>(c_houseBuilding_data)){
+            if(!f_isLocatedInActiveNBH(dataCompanyBuilding.latitude(), dataCompanyBuilding.longitude(), user)){
+                c_houseBuilding_data.remove(dataCompanyBuilding);
+            }
+        }
+        for(BuildingData dataCompanyBuilding : new ArrayList<BuildingData>(c_remainingBuilding_data)){
+            if(!f_isLocatedInActiveNBH(dataCompanyBuilding.latitude(), dataCompanyBuilding.longitude(), user)){
+                c_remainingBuilding_data.remove(dataCompanyBuilding);
+            }
+        }
+
+        //EA GCs
+        for(SolarfarmData dataSF : new ArrayList<SolarfarmData>(c_solarfarm_data)){
+            if(!f_isLocatedInActiveNBH(dataSF.latitude(), dataSF.longitude(), user)){
+                c_solarfarm_data.remove(dataSF);
+            }
+        }
+        for(WindfarmData dataWF : new ArrayList<WindfarmData>(c_windfarm_data)){
+            if(!f_isLocatedInActiveNBH(dataWF.latitude(), dataWF.longitude(), user)){
+                c_windfarm_data.remove(dataWF);
+            }
+        }
+        for(BatteryData dataBattery : new ArrayList<BatteryData>(c_battery_data)){
+            if(!f_isLocatedInActiveNBH(dataBattery.latitude(), dataBattery.longitude(), user)){
+                c_battery_data.remove(dataBattery);
+            }
+        }
+        for(ChargingstationData dataCS : new ArrayList<ChargingstationData>(c_chargingstation_data)){
+            if(!f_isLocatedInActiveNBH(dataCS.latitude(), dataCS.longitude(), user)){
+                c_chargingstation_data.remove(dataCS);
+            }
+        }
+
+        //Additional GIS Objects
+        for(ParkingSpaceData dataParking : new ArrayList<ParkingSpaceData>(c_parkingSpace_data)){
+            if(!f_isLocatedInActiveNBH(dataParking.latitude(), dataParking.longitude(), user)){
+                c_parkingSpace_data.remove(dataParking);
+            }
+        }
+        for(ParcelData dataParcel : new ArrayList<ParcelData>(c_parcel_data)){
+            if(!f_isLocatedInActiveNBH(dataParcel.latitude(), dataParcel.longitude(), user)){
+                c_parcel_data.remove(dataParcel);
+            }
+        }
+        for(CableData dataCable : new ArrayList<CableData>(c_cable_data)){
+            if(!f_isLocatedInActiveNBH(dataCable.latitude(), dataCable.longitude(), user)){
+                c_cable_data.remove(dataCable);
+            }
+        }
+    }
+
+    public boolean f_isLocatedInActiveNBH(double lat, double lon, User user){
+        if(user.NBHAccessType == OL_UserNBHAccessType.FULL){
+            return true;
+        }
+        else{
+            for(NeighbourhoodData activeNBH : c_neighbourhood_data){
+                throw new RuntimeException("FIX FOR NEW GIS SETUP");
+                /*
+                if(activeNBH.polygon().contains(lat, lon)){
+                    return true;
+                }*/
+            }
+            return false;
+        }
+    }
 }

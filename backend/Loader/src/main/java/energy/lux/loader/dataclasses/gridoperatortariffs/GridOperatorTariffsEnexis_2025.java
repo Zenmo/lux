@@ -7,9 +7,9 @@ import energy.lux.engine.dataclasses.J_ConnectionMetaData;
 import energy.lux.engine.optionlists.OL_ConnectionSizeType;
 
 /**
- * J_GridOperatorTariffsEnexis_2025
+ * GridOperatorTariffsEnexis_2025
  */
-public class J_GridOperatorTariffsEnexis_2025 implements I_GridOperatorTariffs {
+public class GridOperatorTariffsEnexis_2025 implements I_GridOperatorTariffs {
     // Data source: https://www.enexis.nl/zakelijk/aansluitingen/tarieven/tariefbladen (2025)
     //			&&	https://www.enexis.nl/tarieven/oudere-tarieven    (2025)
     // Additional Info:
@@ -137,7 +137,7 @@ public class J_GridOperatorTariffsEnexis_2025 implements I_GridOperatorTariffs {
     /**
      * Default constructor
      */
-    public J_GridOperatorTariffsEnexis_2025() {
+    public GridOperatorTariffsEnexis_2025() {
     }
 
     public double getPhysicalCapacityCost_eurpyr(J_ConnectionMetaData connectionMetaData) {

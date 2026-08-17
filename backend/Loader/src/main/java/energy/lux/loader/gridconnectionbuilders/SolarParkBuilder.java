@@ -108,7 +108,7 @@ public final class SolarParkBuilder {
             
             if (dataSolarfarm.polygon() != null) {
                 //Create GIS object for the solar park
-                GIS_Object area = gisBuilder.f_createGISObject( dataSolarfarm.gc_name(), dataSolarfarm.latitude(), dataSolarfarm.longitude(), dataSolarfarm.polygon(), OL_GISObjectType.SOLARFARM);
+                GIS_Object area = gisBuilder.f_createGISObject( dataSolarfarm.gc_name(), dataSolarfarm.latitude(), dataSolarfarm.longitude(), dataSolarfarm.polygon(), OL_GISObjectType.SOLARFARM, energyModel);
                 
                 //Add to collections
                 area.c_containedGridConnections.add(solarpark);

@@ -6,7 +6,7 @@ import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I_CurtailManagement;
 import energy.lux.engine.optionlists.*;
 import energy.lux.engine.utils.GISUtil;
-import energy.lux.loader.LoaderRandom;
+import energy.lux.loader.temporary.LoaderRandom;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
  */
 public final class SliderCatalog {
 
-    /** Loader slider-GC identities (HeadlessLoader.initializeSpecificSliderGC / p_defaultMainSliderGCName_*). */
+    /** Loader slider-GC identities (Loader.initializeSpecificSliderGC / p_defaultMainSliderGCName_*). */
     public static final String MAIN_SOLAR_SLIDER   = "Main solarfarm slider";
     public static final String MAIN_WIND_SLIDER    = "Main windfarm slider";
     public static final String MAIN_BATTERY_SLIDER = "Main battery slider";

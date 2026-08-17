@@ -92,7 +92,7 @@ public final class WindFarmBuilder {
 
             //Create GIS object for the windfarm
             if (dataWindfarm.polygon() != null) {
-                GIS_Object area = gisBuilder.f_createGISObject( dataWindfarm.gc_name(), dataWindfarm.latitude(), dataWindfarm.longitude(), dataWindfarm.polygon(), OL_GISObjectType.WINDFARM );
+                GIS_Object area = gisBuilder.f_createGISObject( dataWindfarm.gc_name(), dataWindfarm.latitude(), dataWindfarm.longitude(), dataWindfarm.polygon(), OL_GISObjectType.WINDFARM, energyModel );
 
                 //Add to collections
                 area.c_containedGridConnections.add(windfarm);

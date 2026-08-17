@@ -1,12 +1,14 @@
 package energy.lux.LUX_Demo_Model;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_RapidRunData;
-import energy.lux.loader.*;
+import energy.lux.loader.HeadlessLoader;
+import energy.lux.loader.User;
 import energy.lux.loader.datarecords.ProjectData;
-import energy.lux.uiservices.results.RapidRunSerializer;
 import energy.lux.loader.temporary.RepoRoot;
-import java.nio.file.*;
+import energy.lux.uiservices.results.RapidRunSerializer;
 
 /**
  * PHASE 2 (Demo_Woonwijk) entry point: load the RESIDENTIAL "Huidige situatie" (electricity) headless, run
@@ -52,12 +54,6 @@ public final class RunResidentialElectricity {
         System.out.println("=== RESIDENTIAL 'Huidige situatie' (Demo_Woonwijk, electricity) ===");
         System.out.printf("build: %d ms   run: %d ms   gridConnections: %d   gridNodes: %d   houses: %d%n",
                 (tBuilt - t0), (tRun - tBuilt), em.c_gridConnections.size(), em.pop_gridNodes.size(), em.Houses.size());
-        int carSkips = loader.houseCarSkips();
-        int sessionSkips = loader.chargingSessionSkips();
-        if (carSkips > 0 || sessionSkips > 0) {
-            System.out.printf("INPUT-DATA GAPS (documented): house-car chains skipped=%d (household-trips CSV absent); "
-                    + "charging-session builds skipped=%d (CHARGERPROFILES absent)%n", carSkips, sessionSkips);
-        }
         System.out.println("results JSON: " + out + " (" + full.length() + " chars, includes per-scope balance series)");
         System.out.println();
         System.out.println(serializer.toJson(em, false)); // compact KPI-only view to stdout

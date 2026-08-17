@@ -1,15 +1,15 @@
-package energy.lux.loader;
+package energy.lux.loader.utils;
 
 import energy.lux.engine.optionlists.OL_GridConnectionEnergyLabel;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_GridConnectionInsulationLabel;
 import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 
-public final class J_PBLUtil {
+public final class PBLUtil {
 
-    private J_PBLUtil() {}
+    private PBLUtil() {}
 
-    static OL_HouseholdCookingMethod getPBLCookingTypeOptionFromPBLData(String value) {
+    public static OL_HouseholdCookingMethod getPBLCookingTypeOptionFromPBLData(String value) {
         if (value == null || value.equals("")) {
             return OL_HouseholdCookingMethod.UNKNOWN;
         } else {
@@ -17,7 +17,7 @@ public final class J_PBLUtil {
         }
     }
 
-    static OL_GridConnectionEnergyLabel getEnergyLabelOption(String energyLabel) {
+    public static OL_GridConnectionEnergyLabel getEnergyLabelOption(String energyLabel) {
         if (energyLabel == null || energyLabel.equals("x") || energyLabel.equals("")) {
             return OL_GridConnectionEnergyLabel.UNKNOWN;
         } else if (energyLabel.startsWith("A+")) { // For now all A+, A++, etc. are converted into A
@@ -27,7 +27,7 @@ public final class J_PBLUtil {
         }
     }
 
-    static OL_GridConnectionInsulationLabel getInsulationLabelOption(String insulationLabel) {
+    public static OL_GridConnectionInsulationLabel getInsulationLabelOption(String insulationLabel) {
         return convertEnergyToInsulationLabel(getEnergyLabelOption(insulationLabel));
     }
 
@@ -83,11 +83,11 @@ public final class J_PBLUtil {
         }
     }
 
-    static OL_GridConnectionEnergyLabel convertInsulationToEnergyLabel(OL_GridConnectionInsulationLabel insulationLabel) {
+    private static OL_GridConnectionEnergyLabel convertInsulationToEnergyLabel(OL_GridConnectionInsulationLabel insulationLabel) {
         return insulationLabel != null ? OL_GridConnectionEnergyLabel.valueOf(insulationLabel.toString()) : null;
     }
 
-    static OL_GridConnectionHeatingType getHeatingTypeOptionFromPBLData(String PBLHeatingTypeString) {
+    public static OL_GridConnectionHeatingType getHeatingTypeOptionFromPBLData(String PBLHeatingTypeString) {
         if (PBLHeatingTypeString == null || PBLHeatingTypeString.equals("")) { return OL_GridConnectionHeatingType.UNKNOWN; }
         if (PBLHeatingTypeString.equals("HR")) { return OL_GridConnectionHeatingType.GAS_BURNER; }
         if (PBLHeatingTypeString.equals("gebiedsoptie")) { return OL_GridConnectionHeatingType.UNKNOWN; }
@@ -97,7 +97,7 @@ public final class J_PBLUtil {
         return OL_GridConnectionHeatingType.UNKNOWN;
     }
 
-    static OL_GridConnectionInsulationLabel convertEnergyToInsulationLabel(OL_GridConnectionEnergyLabel energyLabel) {
+    private static OL_GridConnectionInsulationLabel convertEnergyToInsulationLabel(OL_GridConnectionEnergyLabel energyLabel) {
         return energyLabel != null ? OL_GridConnectionInsulationLabel.valueOf(energyLabel.toString()) : null;
     }
 }

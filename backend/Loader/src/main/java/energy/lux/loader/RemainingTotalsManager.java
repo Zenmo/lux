@@ -8,12 +8,12 @@ import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
-import energy.lux.loader.dataclasses.J_RemainingTotals;
+import energy.lux.loader.dataclasses.RemainingTotals;
 import energy.lux.loader.datarecords.*;
 import energy.lux.loader.optionlists.*;
 import java.util.*;
 
-public class J_RemainingTotalsManager {
+public class RemainingTotalsManager {
 
 	//Supported EC and vehicle types
 	List<OL_EnergyCarriers> supportedEnergyCarriers= new ArrayList<>(Arrays.asList(OL_EnergyCarriers.ELECTRICITY,
@@ -29,7 +29,7 @@ public class J_RemainingTotalsManager {
 	private final String remainingModelTotalName = "Remaining model total";
 
 	//Initialize the remainingTotalsMap
-	private Map<String, J_RemainingTotals> remainingTotalsMap = new HashMap<>();
+	private Map<String, RemainingTotals> remainingTotalsMap = new HashMap<>();
 
 	//Class State
 	private boolean isInitialized = false;
@@ -48,7 +48,7 @@ public class J_RemainingTotalsManager {
     /**
      * Default constructor
      */
-    public J_RemainingTotalsManager(J_AVGC_data avgc_data) {
+    public RemainingTotalsManager(J_AVGC_data avgc_data) {
     	this.avgc_data = avgc_data;
     }
 
@@ -90,7 +90,7 @@ public class J_RemainingTotalsManager {
     	//Initialize default remaining model total instances
     	List<String> defaultRemainingModelTotalNames = new ArrayList<>(List.of(this.originalModelTotalName, this.remainingModelTotalName));
     	for(String defaultModelTotalInstance : defaultRemainingModelTotalNames) {
-        	remainingTotalsMap.put(defaultModelTotalInstance, new J_RemainingTotals(
+        	remainingTotalsMap.put(defaultModelTotalInstance, new RemainingTotals(
 	    	NeighbourhoodData.builder()
 	    		// neighbourhoodcode, districtcode, neighbourhoodtype and polygon stay null
 	    		.neighbourhoodname(defaultModelTotalInstance)
@@ -114,17 +114,17 @@ public class J_RemainingTotalsManager {
     //Initialize remaining totals for each NBH
     public void addNBH(NeighbourhoodData dataNBH) {
     	if(!isInitialized) {
-    		throw new RuntimeException("Adding NBH to J_RemainingTotalsManager, while the class has not been initialized, this will cause energy total mismatches and therefor is not allowed!");
+    		throw new RuntimeException("Adding NBH to RemainingTotalsManager, while the class has not been initialized, this will cause energy total mismatches and therefor is not allowed!");
     	}
     	if(remainingTotalsMap.containsKey(dataNBH.neighbourhoodname())) {
-    		throw new RuntimeException("Adding NBH: " + dataNBH.neighbourhoodname() + " to J_RemainingTotalsManager for the second time, This will cause energy total mismatches and therefor is not allowed!");
+    		throw new RuntimeException("Adding NBH: " + dataNBH.neighbourhoodname() + " to RemainingTotalsManager for the second time, This will cause energy total mismatches and therefor is not allowed!");
     	}
     	if(isFinalized) {
-    		throw new RuntimeException("Adding NBH: " + dataNBH.neighbourhoodname() + " to J_RemainingTotalsManager after the J_RemainingTotals has been finalized, This will cause energy total mismatches and therefor is not allowed!");
+    		throw new RuntimeException("Adding NBH: " + dataNBH.neighbourhoodname() + " to RemainingTotalsManager after the RemainingTotals has been finalized, This will cause energy total mismatches and therefor is not allowed!");
     	}
 
     	//Create remaining totals instance for the NBH and add to Map
-    	remainingTotalsMap.put(dataNBH.neighbourhoodname(), new J_RemainingTotals(dataNBH, this.avgc_data));
+    	remainingTotalsMap.put(dataNBH.neighbourhoodname(), new RemainingTotals(dataNBH, this.avgc_data));
 
     	//Manage model totals and backup
     	if(dataNBH.total_comp_elec_delivery_kwh_p_yr() != null && dataNBH.total_comp_elec_delivery_kwh_p_yr() >= 0){
@@ -281,7 +281,7 @@ public class J_RemainingTotalsManager {
     	this.remainingTotalsMap.values().forEach(remainingTotals -> remainingTotals.setStartingNumberOfAnonymousCompaniesForVehicleDistribution());
 
     	//If NBH doesnt have specific vehicle total, add its total anonymous companies to the 'backup'
-		for(J_RemainingTotals remainingTotalsNBH : this.remainingTotalsMap.values()) {
+		for(RemainingTotals remainingTotalsNBH : this.remainingTotalsMap.values()) {
 			for(OL_VehicleType vehicleType : supportedVehicleTypes) {
 				if(remainingTotalsNBH.getRemainingNumberOfVehiclesCompanies(vehicleType) == null) {
 					this.remainingTotalsMap.get(this.remainingModelTotalName).adjustRemainingNumberOfAnonymousCompaniesForVehicleType(vehicleType, remainingTotalsNBH.getTotalNumberOfAnonymousCompanies());
@@ -301,7 +301,7 @@ public class J_RemainingTotalsManager {
     		totalRemainingAnonymousCompaniesFloorSurfacePerEC_m2.put(supportedEC, 0.0);
     	}
 
-    	for(J_RemainingTotals remainingTotalsNBH : this.remainingTotalsMap.values()) {
+    	for(RemainingTotals remainingTotalsNBH : this.remainingTotalsMap.values()) {
     		for(OL_EnergyCarriers EC : totalRemainingAnonymousCompaniesFloorSurfacePerEC_m2.keySet()) {
     			if(remainingTotalsNBH.getRemainingECDeliveryCompanies_kWh(EC) == null) {
     				totalRemainingAnonymousCompaniesFloorSurfacePerEC_m2.put(EC, totalRemainingAnonymousCompaniesFloorSurfacePerEC_m2.get(EC) + remainingTotalsNBH.getTotalFloorSurfaceAnonymousCompanies_m2());
@@ -309,7 +309,7 @@ public class J_RemainingTotalsManager {
     		}
 		}
 
-    	for(J_RemainingTotals remainingTotalsNBH : this.remainingTotalsMap.values()) {
+    	for(RemainingTotals remainingTotalsNBH : this.remainingTotalsMap.values()) {
     		for(OL_EnergyCarriers EC : totalRemainingAnonymousCompaniesFloorSurfacePerEC_m2.keySet()) {
 				if(remainingTotalsNBH.getRemainingECDeliveryCompanies_kWh(EC) != null) {
 					double floorSurfaceAnonymousCompanies_m2 = remainingTotalsNBH.getTotalFloorSurfaceAnonymousCompanies_m2();
@@ -393,7 +393,7 @@ public class J_RemainingTotalsManager {
         }
     }
 
-    ////Get NBH id where GC is located in that has a 'J_RemainingTotals', if not: return backup.
+    ////Get NBH id where GC is located in that has a 'RemainingTotals', if not: return backup.
     private String getNBHIdOfGC(GridConnection GC) {
     	String idNBH = this.remainingModelTotalName;
     	if(GC != null) {
@@ -412,7 +412,7 @@ public class J_RemainingTotalsManager {
     	completeToString += remainingTotalsMap.get(originalModelTotalName).toString();
     	completeToString += "\n" + "\n" + remainingTotalsMap.get(remainingModelTotalName).toString();
 
-    	for(J_RemainingTotals remainingTotalsNBH : this.remainingTotalsMap.values()) {
+    	for(RemainingTotals remainingTotalsNBH : this.remainingTotalsMap.values()) {
     		if(remainingTotalsNBH.getIdNBH().equals(this.originalModelTotalName) || remainingTotalsNBH.getIdNBH().equals(this.remainingModelTotalName)) {
     			continue;
     		}

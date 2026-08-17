@@ -9,9 +9,9 @@ import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementSimple;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 
-public final class DefaultHeatingStrategyDefinition {
+public final class DefaultHeatingStrategySettings {
 
-    public DefaultHeatingStrategyDefinition() {}
+    public DefaultHeatingStrategySettings() {}
 
         public void setDefaultHeatingStrategies(EnergyModel energyModel) {
         // Triples ( heatingType, hasThermalBuilding, hasHeatBuffer )

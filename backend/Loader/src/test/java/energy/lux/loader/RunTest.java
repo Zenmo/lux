@@ -40,7 +40,7 @@ public class RunTest {
     @Test
     void businessparkLoadsRunsAndHitsItsAnchors() {
         DemoData.assertFixture();
-        HeadlessLoader loader = new HeadlessLoader(DemoData.businessparkDb(), ProjectData.businesspark(), User.builder().build());
+        Loader loader = new Loader(DemoData.businessparkDb(), ProjectData.businesspark(), User.builder().build());
         EnergyModel em = loader.loadAndBuild();
 
         System.out.println("=== model built ===");

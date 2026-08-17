@@ -14,7 +14,7 @@ import energy.lux.engine.EnergyModel;
  * numbers: measured 2026-07-25 on BUSINESSPARK consumed_MWh, 47786.55129723124 in a fresh JVM,
  * 47665.876366483215 after one earlier BUSINESSPARK build, 47954.4487810076 after one earlier WOONWIJK build —
  * a 0.35 % spread from execution order alone. Since 2026-07-25 every model load restarts that stream at its
- * seed ({@code Agent.resetRandomStream()} at the top of {@code HeadlessLoader.loadAndBuild}), so build order no
+ * seed ({@code Agent.resetRandomStream()} at the top of {@code Loader.loadAndBuild}), so build order no
  * longer moves any number; {@link energy.lux.parity.RngResetOrderIndependenceTest} builds three models in one
  * JVM to prove it. One class per model + {@code forkEvery = 1} stays as heap isolation and as a second line of
  * defence should the reset be rolled back ({@code Agent.RESET_RNG_PER_MODEL_LOAD = false}).

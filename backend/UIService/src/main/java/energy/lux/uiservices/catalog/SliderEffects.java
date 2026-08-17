@@ -16,7 +16,7 @@ import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.*
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.*;
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.*;
 import energy.lux.engine.optionlists.*;
-import energy.lux.loader.LoaderRandom;
+import energy.lux.loader.temporary.LoaderRandom;
 import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;

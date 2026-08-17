@@ -12,7 +12,7 @@ import java.util.*;
  * energy totals with {@code p_remainingTotals} (engine bookkeeping) AND it creates one REGION/NEIGHBOURHOOD
  * {@code GIS_Object} per row, with the row's polygon, for the map and for the "geselecteerde buurt" filter. The
  * headless loader deliberately keeps ONLY the first half and strips the second as client-side
- * ({@link HeadlessLoader} "neighbourhoods (f_createGISRegions)"), so {@code em.pop_GIS_Objects} contains no
+ * ({@link Loader} "neighbourhoods (f_createGISRegions)"), so {@code em.pop_GIS_Objects} contains no
  * region at run time and the neighbourhood filter has nothing to test membership against.
  *
  * <p>The DATA, however, is right there: {@code NEIGHBOURHOODS} carries a name, a type, a centroid and a WKT

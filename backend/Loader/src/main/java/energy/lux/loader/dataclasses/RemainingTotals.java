@@ -5,7 +5,7 @@ import energy.lux.engine.optionlists.*;
 import energy.lux.loader.datarecords.NeighbourhoodData;
 import java.util.*;
 
-public class J_RemainingTotals {
+public class RemainingTotals {
 	//Parameters
 	private String idNBH;
 	Map<OL_EnergyCarriers, Double> remainingECDeliveryCompanies_kWh = new HashMap<>();
@@ -25,7 +25,7 @@ public class J_RemainingTotals {
 	//TEMPORARY SOLUTION FOR NOW TO CONVERT GAS IN M3, UNTIL LOMBOK PACKAGE IS IN KWH OR OTHER SOLUTION
 	private J_AVGC_data avgc_data;
 
-	public J_RemainingTotals(NeighbourhoodData dataNBH, J_AVGC_data avgc_data) {
+	public RemainingTotals(NeighbourhoodData dataNBH, J_AVGC_data avgc_data) {
 
 		//TEMPORARY
 		this.avgc_data = avgc_data;

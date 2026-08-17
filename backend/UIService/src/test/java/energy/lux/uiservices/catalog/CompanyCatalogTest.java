@@ -56,7 +56,7 @@ public class CompanyCatalogTest {
     @BeforeAll
     static void loadBusinesspark() {
         DemoData.assertFixture();
-        em = new HeadlessLoader(DemoData.businessparkDb(), ProjectData.businesspark(), User.builder().build()).loadAndBuild();
+        em = new Loader(DemoData.businessparkDb(), ProjectData.businesspark(), User.builder().build()).loadAndBuild();
         em.f_runRapidSimulation();
         // A real, active company connection with roof surface — the screen's subject.
         for (GCUtility gc : em.UtilityConnections) {

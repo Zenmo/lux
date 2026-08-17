@@ -11,6 +11,7 @@ import energy.lux.loader.datarecords.ProjectData;
 import energy.lux.uiservices.catalog.*;
 import energy.lux.uiservices.results.RapidRunSerializer;
 import energy.lux.uiservices.scenario.*;
+import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.loader.temporary.RepoRoot;
 import java.io.*;
 import java.net.*;
@@ -784,7 +785,7 @@ public final class CatalogServer {
      */
     private static EnergyModel freshLoad(String dataset) {
         DatasetSpec spec = resolve(dataset);
-        return new HeadlessLoader(spec.db(), spec.config(), User.builder().build()).loadAndBuild();
+        return new Loader(spec.db(), spec.config(), User.builder().build()).loadAndBuild();
     }
 
     /** Lazy-load + initial rapid-run for a dataset. Blocks the first caller (~7-16 s); cached thereafter. */
@@ -792,7 +793,7 @@ public final class CatalogServer {
         DatasetSpec spec = resolve(dataset);
         System.out.println("[CatalogServer] loading dataset '" + dataset + "' ...");
         long t0 = System.currentTimeMillis();
-        EnergyModel em = new HeadlessLoader(spec.db(), spec.config(), User.builder().build()).loadAndBuild();
+        EnergyModel em = new Loader(spec.db(), spec.config(), User.builder().build()).loadAndBuild();
         em.f_runRapidSimulation();
         SliderCatalog catalog = SliderCatalog.forProject(em, spec.config().residential());
         System.out.printf("[CatalogServer] dataset '%s' ready in %d ms (%d active GCs)%n",

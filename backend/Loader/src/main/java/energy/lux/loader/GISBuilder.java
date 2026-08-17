@@ -1,7 +1,9 @@
 package energy.lux.loader;
 
+import java.util.List;
 import com.anylogic.engine.Utilities;
 
+import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gis.GIS_Building;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
@@ -9,61 +11,20 @@ import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.loader.datarecords.BuildingData;
 import energy.lux.loader.datarecords.NeighbourhoodData;
 
-/**
- * The loader's GIS layer, extracted from {@link HeadlessLoader}: the neighbourhood bookkeeping, the
- * per-building {@link GIS_Building} objects that carry the map geometry, and the WKT polygon parser they and
- * the {@code /geo} endpoint share.
- *
- * <p>Most of the AnyLogic GIS surface is client-side and deliberately NOT ported (drawing, styling, the REGION
- * objects). What survives is the state the engine itself reads: the GC&lt;-&gt;building links, roof/floor
- * surface, and lat/lon.
- *
- * <p><b>NOT PORTED</b> (no headless implementation exists): {@code f_getNBHGISObjectType},
- * {@code f_createGISObject}, {@code f_createGISParcels}, {@code f_createRemainingBuildings},
- * {@code f_createGISCables} and {@code f_createChargerPolygon}. The cable rows ARE ingested
- * ({@code ZeroDatabase.c_cable_data}) but nothing consumes them yet.
- *
- * <p><i>PORT-DOC (bucket B) — written for the lux2 port, not AnyLogic-era text.</i>
- */
 public final class GISBuilder {
 
-    private final HeadlessLoader loader;
-
-    public GISBuilder(HeadlessLoader loader) {
-        this.loader = loader;
+    public GISBuilder() {
     }
 
-    // ------------------------------------------------------------------ neighbourhoods (f_createGISRegions)
-
-    /**
-     * f_createGISRegions (Functions.java:1): headless keeps only the {@code loader.p_remainingTotals.addNBH(NBH)}
-     * energy-total bookkeeping; the GIS drawing/styling and the REGION GIS_Object creation are client-side and
-     * stripped. Every NBH energy-total column is null in the demo, so these buckets never carry a company total
-     * and (with no REGION objects) every company falls back to the "Remaining model total" backup. The
-     * electricity distribution is GIS-invariant under these conditions (verified), so this is faithful.
-     */
-    public void f_createGISRegions() {
-        for (NeighbourhoodData NBH : loader.db.c_neighbourhood_data) {
-            loader.p_remainingTotals.addNBH(NBH);
+    public RemainingTotalsManager f_createGISRegions(List<NeighbourhoodData> c_neighbourhood_data, RemainingTotalsManager remainingTotalsManager) {
+        for (NeighbourhoodData NBH : c_neighbourhood_data) {
+            remainingTotalsManager.addNBH(NBH);
         }
+        return remainingTotalsManager;
     }
 
-    /**
-     * f_createGISBuilding (Functions.java:887) — RETURNS_VALUE GIS_Building. MINIMAL headless port (mirrors the
-     * generic-company GIS link, HeadlessLoader.java:1027-1034): create the GIS_Building, set id/type/annotation/
-     * lat-lon, and the bidirectional GC&lt;-&gt;building link (the load-bearing part that makes
-     * {@code c_connectedGISObjects} non-empty). lat/lon = the FIRST POLYGON VERTEX, faithful to source 901-908
-     * ({@link #f_buildingLatLon}) — for the SURVEY companies that call this, that IS the GC's nearest-trafo
-     * coordinate (copied from the first building, Functions.java:1141-1142), so it must be the polygon vertex,
-     * not the building row's own lat/lon. Roof/floor surface per source 914-918 — load-bearing for the
-     * multi-address roof redistribution ({@link #f_connectGCToExistingBuilding}) that the house-PV backfill
-     * depends on. The source's null-roof fallback is {@code b.gisRegion.area()}; headless has no GISRegion, so
-     * that arm is a documented stub (0.0) — unreached on both demo databases (every BUILDINGS row carries
-     * polygon_area_m2). STRIPPED (genuinely presentation): the GISRegion object and zero_Interface styling.
-     */
-
-    public GIS_Object f_createGISObject(String name, double lat, double lon, String polygonString, OL_GISObjectType GISObjectType){
-        GIS_Object gisObject = loader.energyModel.add_pop_GIS_Objects();
+    public GIS_Object f_createGISObject(String name, double lat, double lon, String polygonString, OL_GISObjectType GISObjectType, EnergyModel energyModel){
+        GIS_Object gisObject = energyModel.add_pop_GIS_Objects();
 
         gisObject.p_id = name;
         gisObject.p_annotation = gisObject.p_id;
@@ -80,9 +41,9 @@ public final class GISBuilder {
         return gisObject;
     }
 
-    public GIS_Building f_createGISBuilding(BuildingData buildingData, GridConnection parentGC) {
-        GIS_Building b = loader.energyModel.add_pop_GIS_Buildings();
-        b.energyModel = loader.energyModel;
+    public GIS_Building f_createGISBuilding(BuildingData buildingData, GridConnection parentGC, EnergyModel energyModel) {
+        GIS_Building b = energyModel.add_pop_GIS_Buildings();
+        b.energyModel = energyModel;
         b.onCreate();
 
         b.p_id = buildingData.building_id();

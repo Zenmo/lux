@@ -11,7 +11,7 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.*;
 import energy.lux.engine.utils.LUXMath;
-import energy.lux.loader.dataclasses.gridoperatortariffs.J_GridOperatorTariffsEnexis_2025;
+import energy.lux.loader.dataclasses.gridoperatortariffs.GridOperatorTariffsEnexis_2025;
 import java.util.*;
 
 /**
@@ -785,7 +785,7 @@ public final class RapidRunSerializer {
      * f_calculateMonthlyECCO2Emission_kg (ChartCO2/Functions.java r.86-130) VERBATIM: per tijdstap telt alleen
      * IMPORT (max(0, balans), r.115) mee; factor = de life-cycle-catalogus per drager (r.91) behalve
      * ELECTRICITY, die per tijdstap het NEDU/EnergyOpera-uurprofiel leest (r.120-122,
-     * pp_CO2EmissionFactorElectricityImport_kgpkWh — headless gevuld in HeadlessLoader:285). De maand-bucketing
+     * pp_CO2EmissionFactorElectricityImport_kgpkWh — headless gevuld in Loader:285). De maand-bucketing
      * incl. de jaar-wrap op maand 11 (r.98-113) is letterlijk overgenomen. Het origineel leest ook
      * p_timeParameters.getTimeStep_h() (r.89) maar gebruikt die nergens — dode regel, hier weggelaten
      * (geen gedragsverschil). Retour in kg; de frontend deelt door 1000 naar ton (f_setMonthlyChart r.74).
@@ -885,7 +885,7 @@ public final class RapidRunSerializer {
      * alleen GRIDNODE is daar geblokkeerd, f_setChartEnergyCosts r.6-10 / f_setChartCAPEXAndOPEX r.5-9).
      * {@code tariffsAvailable} meldt of de netbeheerder-tariefmotor bestaat: BUSINESSPARK/ENEXIS wel; WOONWIJK/
      * LIANDER landt in het faithful catch-pad van de loader ("No gridOperatorTariffs sheet found ( LIANDER ) ...
-     * -> Connection costs chart won't be supported.", HeadlessLoader:897 = AVGC_data/Functions.java r.175) en
+     * -> Connection costs chart won't be supported.", Loader:897 = AVGC_data/Functions.java r.175) en
      * heeft dus GEEN aansluit-/totalekosten — de frontend spiegelt die niet-ondersteund-staat.
      */
     private Map<String, Object> modelCostsOf(EnergyModel em, J_RapidRunData r) {
@@ -1079,13 +1079,13 @@ public final class RapidRunSerializer {
 
     /**
      * ChartConnectionCosts (f_setYearlyKPIs r.230-248 + f_setMonthlyChart r.168-228) — de vier
-     * jaarcomponenten via de L4.1-tariefmotor (BYTE-identieke J_GridOperatorTariffsEnexis_2025) op de
+     * jaarcomponenten via de L4.1-tariefmotor (BYTE-identieke GridOperatorTariffsEnexis_2025) op de
      * ELECTRICITY-balans + connectionMetaData van deze scope, plus de maandopbouw van de stapelstaafjes
      * (fysiek/contract = jaarbedrag/12, r.176-177; transport/piek per maand, r.183-186). Transport rekent
      * alleen over LEVERING (f_calculateTotalTransportCosts_eur r.324: MonthlyElectricityDelivery, max(0, .)),
      * piek over de maandelijkse leveringspiek (r.330). Retourneert NULL wanneer de tariefmotor ontbreekt
      * (WOONWIJK/LIANDER-catch-pad) — het origineel zou hier NPE'en; de loader kondigt het faithful gedrag aan:
-     * "Connection costs chart won't be supported" (HeadlessLoader:897).
+     * "Connection costs chart won't be supported" (Loader:897).
      */
     private Map<String, Object> connectionCostsOf(EnergyModel em, J_RapidRunData r) {
         I_GridOperatorTariffs tariffs = em.avgc_data.economicAVGC.getGridOperatorTariffs();

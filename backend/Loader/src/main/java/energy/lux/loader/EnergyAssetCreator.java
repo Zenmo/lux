@@ -12,6 +12,7 @@ import energy.lux.engine.GridNode;
 import energy.lux.engine.J_ProfilePointer;
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.loader.datarecords.ProjectData;
+import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.engine.dataclasses.J_HeatingPreferences;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.energyassets.J_EABuilding;
@@ -41,21 +42,20 @@ import energy.lux.engine.optionlists.OL_VehicleType;
 
 /**
  * The loader's energy-asset creators: every {@code f_add*} / {@code f_create*} that attaches an ENERGY ASSET
- * (or its profile) to an already-built GridConnection. Extracted from {@link HeadlessLoader} because these are
- * leaves — they are called from every GridConnection builder in
- * {@code energy.lux.loader.gridconnectionbuilders} as well as from the loader itself, and grouping them keeps
- * the one shared copy of each asset convention (capacities, profile names, faithful bugs) in a single place.
+ * (or its profile) to an already-built GridConnection. These are leaves — they are called from every
+ * GridConnection builder in {@code energy.lux.loader.gridconnectionbuilders} as well as from the loader
+ * itself, and grouping them keeps the one shared copy of each asset convention (capacities, profile names,
+ * faithful bugs) in a single place.
  *
- * <p>One instance per model build, held by {@link HeadlessLoader#energyAssetCreator} and constructed once the
- * loader's own state is ready. The context the creators read is held as FIELDS ({@code energyModel},
- * {@code timeParameters}, {@code avgcData}, {@code remainingTotalsManager}, {@code projectData}) rather than
- * threaded through every signature, so the method bodies stay verbatim — same AnyLogic line references, same
- * documented bugs. {@code loader} is a TEMPORARY sixth field for the two members with no equivalent yet
- * ({@code random}, {@code createEngineProfile}).
+ * <p>One instance per model build, constructed by the loader once its own state is ready and then handed to
+ * the builders as an argument. The context the creators read is held as FIELDS ({@code energyModel},
+ * {@code timeParameters}, {@code avgcData}, {@code remainingTotalsManager}, {@code projectData},
+ * {@code random}) rather than threaded through every signature, so the method bodies stay verbatim — same
+ * AnyLogic line references, same documented bugs.
  *
  * <p><b>RNG:</b> {@link #f_addFuelVehicle} (PETROLEUM_FUEL CAR branch only), {@link #f_addBuildingHeatModel}
  * (NONE/UNKNOWN insulation) and {@link #f_getDHWProfile} (non-empty pool) draw from the shared
- * {@code loader.random} stream. Call order is fixed by the callers and must not be reordered here.
+ * {@code random} stream. Call order is fixed by the callers and must not be reordered here.
  *
  * <p><b>NOT PORTED</b> (no headless implementation exists to move): {@code f_addPTProductionAsset}
  * (solar-thermal production).
@@ -67,26 +67,24 @@ public final class EnergyAssetCreator {
     private final EnergyModel energyModel;
     private final J_TimeParameters timeParameters;
     private final J_AVGC_data avgcData;
-    private final J_RemainingTotalsManager remainingTotalsManager;
+    private final RemainingTotalsManager remainingTotalsManager;
     private final ProjectData projectData;
-    /** TEMPORARY: still needed for {@code random} and {@code createEngineProfile}
-     *  — the two loader members that have no equivalent on the four constructor arguments yet. */
-    private final HeadlessLoader loader;
+    private final LoaderRandom random;
 
     /**
-     * CONSTRUCTION ORDER: {@code remainingTotalsManager} and {@code projectData} are read off the loader here, so
-     * this must be built AFTER {@code p_remainingTotals} exists (HeadlessLoader.loadAndBuild, right after
-     * {@code initializeModelTotals}) and before the first GridConnection builder runs. Building it earlier
-     * captures a null manager.
+     * CONSTRUCTION ORDER: {@code remainingTotalsManager} is captured here, so this must be built AFTER the
+     * manager exists (Loader.loadAndBuild, right after {@code initializeModelTotals}) and before the
+     * first GridConnection builder runs. Building it earlier captures a null manager.
      */
     public EnergyAssetCreator(EnergyModel energyModel, J_TimeParameters timeParameters, J_AVGC_data avgcData,
-                              HeadlessLoader loader) {
+                              RemainingTotalsManager remainingTotalsManager, ProjectData projectData,
+                              LoaderRandom random) {
         this.energyModel = energyModel;
         this.timeParameters = timeParameters;
         this.avgcData = avgcData;
-        this.loader = loader;
-        this.remainingTotalsManager = loader.p_remainingTotals;
-        this.projectData = loader.project;
+        this.remainingTotalsManager = remainingTotalsManager;
+        this.projectData = projectData;
+        this.random = random;
     }
 
     // ------------------------------------------------------------------ electricity
@@ -392,7 +390,7 @@ public final class EnergyAssetCreator {
             switch (parentGC.p_insulationLabel) {
                 case NONE:
                 case UNKNOWN:
-                    lossFactor_WpK = loader.random.uniform(avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2.get(OL_GridConnectionInsulationLabel.B), avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2.get(OL_GridConnectionInsulationLabel.G)) * floorArea_m2;
+                    lossFactor_WpK = random.uniform(avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2.get(OL_GridConnectionInsulationLabel.B), avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2.get(OL_GridConnectionInsulationLabel.G)) * floorArea_m2;
                     break;
                 default:
                     lossFactor_WpK = avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2.get(parentGC.p_insulationLabel) * floorArea_m2;
@@ -411,7 +409,7 @@ public final class EnergyAssetCreator {
         switch (parentGC.p_insulationLabel) {
             case NONE:
             case UNKNOWN:
-                buildingCooldownPeriod_hr = loader.random.uniform(avgcData.map_insulationLabel_cooldownPeriod_hr.get(OL_GridConnectionInsulationLabel.B), avgcData.map_insulationLabel_cooldownPeriod_hr.get(OL_GridConnectionInsulationLabel.G));
+                buildingCooldownPeriod_hr = random.uniform(avgcData.map_insulationLabel_cooldownPeriod_hr.get(OL_GridConnectionInsulationLabel.B), avgcData.map_insulationLabel_cooldownPeriod_hr.get(OL_GridConnectionInsulationLabel.G));
                 break;
             default:
                 buildingCooldownPeriod_hr = avgcData.map_insulationLabel_cooldownPeriod_hr.get(parentGC.p_insulationLabel);
@@ -455,7 +453,7 @@ public final class EnergyAssetCreator {
         if (energyModel.map_nrOfResidentsToDHWprofiles.containsKey(numberOfResidents)
                 && energyModel.map_nrOfResidentsToDHWprofiles.get(numberOfResidents).size() > 0) {
             List<J_ProfilePointer> assignedProfiles = energyModel.map_nrOfResidentsToDHWprofiles.get(numberOfResidents);
-            int randomIndex = loader.random.uniformDiscr(0, assignedProfiles.size() - 1);
+            int randomIndex = random.uniformDiscr(0, assignedProfiles.size() - 1);
             return assignedProfiles.get(randomIndex);
         }
         return null;
@@ -699,7 +697,7 @@ public final class EnergyAssetCreator {
             case PETROLEUM_FUEL:
                 switch (vehicleType) {
                     case CAR:
-                        energyConsumption_kWhpkm = Utilities.roundToDecimal(loader.random.uniform(0.7, 1.3), 2) * avgcData.p_avgGasolineConsumptionCar_kWhpkm; // Remove randomness after port.
+                        energyConsumption_kWhpkm = Utilities.roundToDecimal(random.uniform(0.7, 1.3), 2) * avgcData.p_avgGasolineConsumptionCar_kWhpkm; // Remove randomness after port.
                         break;
                     case VAN:
                         energyConsumption_kWhpkm = avgcData.p_avgDieselConsumptionVan_kWhpkm;
@@ -766,7 +764,7 @@ public final class EnergyAssetCreator {
         // petroleum UNDER-counted, clearly logged). Unfaithful-pending-port: wire c_customProfiles_data + the
         // TractorProfile load for faithful survey-agriculture parity.
         if (numTractors > 0) {
-            System.out.println("[HeadlessLoader] WARNING: " + numTractors + " tractor(s) NOT modelled for GC "
+            System.out.println("[Loader] WARNING: " + numTractors + " tractor(s) NOT modelled for GC "
                 + companyGridConnection.p_gridConnectionID + " (TractorProfile subsystem not ported) -> tractor petroleum under-counted");
         }
     }

@@ -1,8 +1,7 @@
-package energy.lux.loader;
+package energy.lux.loader.temporary;
 
 import com.zenmo.zummon.JsonDecodeSettingsKt;
 import com.zenmo.zummon.companysurvey.Survey;
-import energy.lux.loader.temporary.RepoRoot;
 import java.nio.file.*;
 import java.util.*;
 import kotlinx.serialization.KSerializer;
