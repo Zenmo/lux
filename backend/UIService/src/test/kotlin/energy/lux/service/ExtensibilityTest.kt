@@ -1,0 +1,44 @@
+package energy.lux.service
+
+import energy.lux.dto.RapidRunResult
+import energy.lux.server.createHandler
+import energy.lux.engine.EnergyModel
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import org.http4k.core.Method.GET
+import org.http4k.core.Request
+import org.http4k.core.Status.Companion.OK
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+class ExtensibilityTest {
+
+    @Serializable
+    data class MyRapidRunResult(
+        override val totalEnergyConsumed_MWh: Double,
+        override val totalEnergyProduced_MWh: Double,
+        val peakConsumptionKw: Double,
+    ) : RapidRunResult()
+
+    class MyEnergyModelService(
+        energyModel: EnergyModel,
+    ) : EnergyModelService<MyRapidRunResult>(energyModel) {
+        override fun getSimulationResult(): MyRapidRunResult {
+            val base = baseSimulationResult()
+            return MyRapidRunResult(
+                totalEnergyConsumed_MWh = base.totalEnergyConsumed_MWh,
+                totalEnergyProduced_MWh = base.totalEnergyProduced_MWh,
+                peakConsumptionKw = 42.0,
+            )
+        }
+    }
+
+    @Test
+    fun extraFieldIsSerialized() {
+        val handler = createHandler(MyEnergyModelService(EnergyModel()))
+        val response = handler(Request(GET, "/simulation-result"))
+        assertEquals(OK, response.status)
+        val decoded = Json.decodeFromString(MyRapidRunResult.serializer(), response.bodyString())
+        assertEquals(42.0, decoded.peakConsumptionKw)
+    }
+}

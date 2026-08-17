@@ -1,6 +1,5 @@
 plugins {
     id("java-library")
-    id("com.diffplug.spotless") version "8.9.0"
 }
 
 repositories {
@@ -17,19 +16,6 @@ dependencies {
     testImplementation(platform("org.junit:junit-bom:6.0.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-}
-
-spotless {
-    java {
-        // enable this to sort methods and properties
-        //eclipse()
-        // .sortMembersEnabled(true).sortMembersDoNotSortFields(false)
-
-        // Our agreed format
-        princeOfSpace()
-
-        target("src/**/*.java")
-    }
 }
 
 tasks.test {

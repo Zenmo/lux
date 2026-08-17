@@ -1,6 +1,7 @@
 plugins {
     id("java-library")
-    id("com.diffplug.spotless") version "8.9.0"
+    alias(libs.plugins.kotlinJvm)
+    alias(libs.plugins.kotlinSerialization)
 }
 
 repositories {
@@ -10,22 +11,21 @@ repositories {
 dependencies {
     // api: the catalog/effects/serializer signatures take EnergyModel and GridConnection.
     api(project(":Engine"))
+    api(project(":shared"))
     // implementation: loader types are used internally (ProjectConfig, HeadlessLoader in
     // CatalogServer's dataset build), not handed back to callers.
     implementation(project(":Loader"))
 
     implementation("com.fasterxml.jackson.core:jackson-databind:2.17.1")
 
+    implementation(platform(libs.http4k.bom))
+    implementation(libs.http4k.core)
+    implementation(libs.http4k.server.netty)
+    implementation(libs.http4k.format.kotlinx.serialization)
+
     testImplementation(platform("org.junit:junit-bom:6.0.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-}
-
-spotless {
-    java {
-        princeOfSpace()
-        target("src/**/*.java")
-    }
 }
 
 tasks.test {

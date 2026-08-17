@@ -60,7 +60,7 @@ You can install the prequisites on Windows using winget:
 
 ```
 winget install Node.js
-winget install Microsoft.OpenJDK.25
+winget install Microsoft.OpenJDK.26
 ```
 
 Open a new terminal after installation.
