@@ -40,4 +40,11 @@ dependencyResolutionManagement {
         }
         mavenCentral()
     }
+    // Import the version catalog of the main LUX project.
+    // This way we sync the Java version.
+    versionCatalogs {
+        create("libs") {
+            from(files("../../backend/gradle/libs.versions.toml"))
+        }
+    }
 }
