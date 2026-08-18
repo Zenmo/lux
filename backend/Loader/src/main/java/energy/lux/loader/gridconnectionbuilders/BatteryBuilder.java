@@ -17,7 +17,7 @@ import java.util.*;
  *
  * <p><i>PORT-DOC (bucket B) — written for the lux2 port, not AnyLogic-era text.</i>
  */
-public final class BatteryBuilder {
+public class BatteryBuilder {
 
     public BatteryBuilder() {
     }

@@ -13,7 +13,7 @@ import energy.lux.loader.SubScope;
 import energy.lux.loader.datarecords.*;
 import java.util.*;
 
-public final class ElectrolyserBuilder {
+public class ElectrolyserBuilder {
 
     public ElectrolyserBuilder() {
     }

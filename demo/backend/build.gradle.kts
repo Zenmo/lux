@@ -27,6 +27,38 @@ dependencies {
     implementation("energy.lux:Engine:local")
     implementation("energy.lux:Loader:local")
     implementation("energy.lux:UIService:local")
+
+    // ZormCompanyBuilderBusinesspark overrides getSurveys, which returns com.zenmo.zummon.companysurvey.Survey.
+    // Declared here rather than exported from :Loader as `api` — this is a fat jar bundling kotlinx-serialization,
+    // and putting it on UIService's compile classpath breaks its serialization plugin ("core version is unknown").
+    implementation(files("../../backend/Loader/libs/vallum-main-863-c779e37-all.jar"))
+
+    // ParityHarness builds its diff documents with ObjectMapper/ObjectNode directly.
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.17.1")
+
+    testImplementation(platform("org.junit:junit-bom:6.0.0"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.test {
+    useJUnitPlatform()
+    // The anchor gate loads both demo datasets and runs a full simulated year. 6 GB is the measured floor:
+    // the WOONWIJK parity path OOMs at 4 GB in ParityHarness's document build. The tests themselves skip that
+    // document, but the heap stays at the CLI's floor so a test that DOES build it cannot fail on memory.
+    maxHeapSize = "6g"
+    // ONE JVM PER TEST CLASS: heap isolation between classes, and defence in depth if the per-model-load RNG
+    // reset is ever rolled back (Agent.RESET_RNG_PER_MODEL_LOAD = false). Costs ~1 s per class.
+    setForkEvery(1)
+    // The gate must MEASURE, not remember. The demo databases and the survey fixture are NOT declared inputs of
+    // this task, so an UP-TO-DATE or FROM-CACHE result could report green for a data set it never read.
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+    testLogging {
+        events("passed", "failed", "skipped")
+        showStandardStreams = true
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }
 
 val repoRoot = projectDir.parentFile.parentFile
@@ -34,21 +66,21 @@ val repoRoot = projectDir.parentFile.parentFile
 tasks.register<JavaExec>("runBusinessparkElectricity") {
     workingDir = repoRoot
     group = "application"
-    mainClass.set("energy.lux.LUX_Demo_Model.RunBusinessparkElectricity")
+    mainClass.set("energy.lux.LUX_Demo_Model.businesspark.RunBusinessparkElectricity")
     classpath = sourceSets["main"].runtimeClasspath
 }
 
 tasks.register<JavaExec>("runResidentialElectricity") {
     workingDir = repoRoot
     group = "application"
-    mainClass.set("energy.lux.LUX_Demo_Model.RunResidentialElectricity")
+    mainClass.set("energy.lux.LUX_Demo_Model.woonwijk.RunResidentialElectricity")
     classpath = sourceSets["main"].runtimeClasspath
 }
 
 tasks.register<JavaExec>("runWoonwijkScenarios") {
     workingDir = repoRoot
     group = "application"
-    mainClass.set("energy.lux.LUX_Demo_Model.RunWoonwijkScenarios")
+    mainClass.set("energy.lux.LUX_Demo_Model.woonwijk.RunWoonwijkScenarios")
     classpath = sourceSets["main"].runtimeClasspath
 }
 

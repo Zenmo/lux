@@ -24,7 +24,7 @@ import energy.lux.loader.temporary.LoaderRandom;
  * you can extend the (helper) loader/builder(s), override them there, and insert the extended classes in the loader. 
  */
 @lombok.Builder
-public final class Loader {
+public class Loader {
 
     //Always creates and builds new instance of EnergyModel
     @lombok.Builder.Default
@@ -113,7 +113,7 @@ public final class Loader {
         defaultHeatingStrategySettings.setDefaultHeatingStrategies(energyModel);
 
         //Read the datasets
-        db.readDatabase(project.dbBasePath(), project, user);
+        db.readDatabase(project.dbBasePath(), user);
         
         // Initialize remaining-totals manager. Must precede the company creators.
         RemainingTotalsManager remainingTotalsManager = new RemainingTotalsManager(avgc_data);
@@ -158,7 +158,7 @@ public final class Loader {
     /**
      * Time parameters/variables on the engine.
      */
-    private void initializeTimeParameters(ProjectSettings project, EnergyModel energyModel, J_AVGC_data avgc_data) {
+    protected void initializeTimeParameters(ProjectSettings project, EnergyModel energyModel, J_AVGC_data avgc_data) {
         double[] monthStartHours = (project.start_year() % 4 == 0) ? avgc_data.leapYearMonthStartHours : avgc_data.defaultMonthStartHours;
         
         energyModel.p_timeParameters = new J_TimeParameters(

@@ -34,7 +34,7 @@ jobs:
       - name: Run tests
         working-directory: backend
         run: >
-          ./gradlew :Engine:test :UIService:test :shared:allTests --no-daemon
+          ./gradlew :Engine:test :Loader:test :UIService:test :shared:allTests --no-daemon
 
   anchors:
     name: anchors (BUSINESSPARK + WOONWIJK, bit-exact + balance)
@@ -50,7 +50,7 @@ jobs:
         with:
           cache-provider: basic
       - name: Full suite (test) - anchors, balance sentinel, ingest counts
-        working-directory: backend
+        working-directory: demo/backend
         run: ./gradlew test --no-daemon
       - name: Upload the test report when the gate is red
         if: failure()
@@ -58,8 +58,8 @@ jobs:
         with:
           name: backend-test-report
           path: |
-            backend/*/build/reports/tests/test
-            backend/*/build/test-results/test
+            demo/backend/build/reports/tests/test
+            demo/backend/build/test-results/test
           retention-days: 7
 
   svelte-check:

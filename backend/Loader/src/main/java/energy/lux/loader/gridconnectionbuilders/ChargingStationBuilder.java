@@ -11,7 +11,7 @@ import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.datarecords.*;
 import java.util.*;
 
-public final class ChargingStationBuilder {
+public class ChargingStationBuilder {
 
     public ChargingStationBuilder() {
     }

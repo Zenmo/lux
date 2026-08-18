@@ -13,7 +13,7 @@ import energy.lux.loader.GISBuilder;
 /**
  * Here it is possible to add custom gcs or adjust existing gcs that are created in the default loader. 
  */
-public final class CustomGCBuilder { // Will become abstract class.
+public class CustomGCBuilder { // Will become abstract class.
 
     public CustomGCBuilder() {
     }

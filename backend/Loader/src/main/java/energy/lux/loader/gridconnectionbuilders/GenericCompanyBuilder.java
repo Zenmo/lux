@@ -15,7 +15,7 @@ import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.loader.datarecords.*;
 import java.util.*;
 
-public final class GenericCompanyBuilder {
+public class GenericCompanyBuilder {
 
 
     public GenericCompanyBuilder() {

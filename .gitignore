@@ -27,12 +27,14 @@ node_modules/
 lux-vault/assets/*
 !lux-vault/assets/remake/
 
-# Engine run artifacts: anchor runs write spike/ui/data/*.json and spike/out/*.json uncontrollably.
-# EXCEPTION: spike/fixtures/ is committed — the survey fixture is an INPUT the BUSINESSPARK anchors need
-# (13 surveys / 225 grid connections; without it the model loads 223 and every anchor shifts), so CI on a
-# fresh clone cannot run the gate without it. See marathon plan Phase 0 (0.1, 0.2, 0.3b).
-spike/*
-!spike/fixtures/
+# Engine run artifacts: the Run* entry points and the ParityHarness CLI write demo/backend/out/*.json and
+# demo/backend/out/ui/*.json uncontrollably. (Was spike/out + spike/ui/data until the spike folder was removed.)
+demo/backend/out/
+# NOT ignored, and must stay committed: the survey fixture at
+# demo/backend/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/data_Demo_Bedrijventerrein/survey_fixture_businesspark.json
+# It is an INPUT the BUSINESSPARK anchors need (13 surveys / 225 grid connections; without it the model loads
+# 223 and every anchor shifts), so CI on a fresh clone cannot run the gate without it. It lived in spike/fixtures/
+# until it moved beside the rest of the Businesspark data.
 # Obsidian per-machine UI state (the shared app/appearance/core-plugins config is committed)
 lux-vault/.obsidian/workspace*
 lux-vault/.obsidian/cache/

@@ -15,11 +15,11 @@ import energy.lux.loader.optionlists.OL_UserNBHAccessType;
 import energy.lux.loader.utils.PBLUtil;
 
 
-public final class DataReader implements AutoCloseable {
+public class DataReader implements AutoCloseable {
 
     static { try { Class.forName("org.hsqldb.jdbc.JDBCDriver"); } catch (ClassNotFoundException e) { throw new RuntimeException(e); } }
 
-    private Connection conn;
+    protected Connection conn;
 
     //The data collections
     public DefaultProfilesData defaultProfiles_data;
@@ -46,7 +46,7 @@ public final class DataReader implements AutoCloseable {
     }
 
     //ProjectSettings als input moet er nog uitgeschreven worden!!!
-    void readDatabase(String dbBasePath, ProjectSettings project, User user) {
+    public void readDatabase(String dbBasePath, User user) {
 
         String url = "jdbc:hsqldb:file:" + dbBasePath.replace('\\', '/') + ";readonly=true;shutdown=false";
         try {
@@ -61,7 +61,7 @@ public final class DataReader implements AutoCloseable {
             if (tableExists("CUSTOM_PROFILES")) setCustomProfiles_data();     // absent for Bedrijventerrein
             if (tableExists("CHARGERPROFILES")) setChargerProfiles_data();   // absent for Woonwijk
             setGridNode_data();
-            setBuilding_data(project);
+            setBuilding_data();
             if (tableExists("SOLARFARMS")) setSolarfarm_data();              // absent for Woonwijk
             setWindfarm_data();
             if (tableExists("ELECTROLYSERS")) setElectrolyser_data();        // absent for Woonwijk
@@ -81,7 +81,7 @@ public final class DataReader implements AutoCloseable {
     }
 
     /** True iff a base TABLE with this (upper-case) name exists in the PUBLIC schema. */
-    private boolean tableExists(String table) {
+    protected boolean tableExists(String table) {
         try (ResultSet rs = conn.getMetaData().getTables(null, "PUBLIC", table, new String[]{"TABLE"})) {
             return rs.next();
         } catch (SQLException e) {
@@ -90,7 +90,7 @@ public final class DataReader implements AutoCloseable {
     }
 
     // ---------------------------------------------------------------- profiles
-    private void setCustomProfiles_data() throws SQLException {
+    protected void setCustomProfiles_data() throws SQLException {
         List<Double> arguments_h = new ArrayList<>(), valuesList = new ArrayList<>();
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT T_H, SCHOOL FROM CUSTOM_PROFILES")) {
             while (rs.next()) {
@@ -107,7 +107,7 @@ public final class DataReader implements AutoCloseable {
     }
 
     /** PROFILES: parallel column lists (hourly, 8760 rows) -> DefaultProfilesData (alp:636-671). */
-    private void setDefaultProfiles_data(String dbBasePath) throws SQLException {
+    protected void setDefaultProfiles_data(String dbBasePath) throws SQLException {
 
         //Trips
         java.nio.file.Path dataGeneric = java.nio.file.Path.of(dbBasePath).getParent().getParent().resolve("data_Generic");
@@ -150,12 +150,12 @@ public final class DataReader implements AutoCloseable {
                 .build();
     }
         /** Construct a TextFile from a data_Generic CSV if it exists on disk, else null (gate stays off gracefully). */
-        private static TextFile textFileIfPresent(java.nio.file.Path csv) {
+        protected static TextFile textFileIfPresent(java.nio.file.Path csv) {
             return java.nio.file.Files.exists(csv) ? new TextFile(csv.toString()) : null;
         }
 
     /** CHARGERPROFILES loaded COLUMN-WISE: one ChargerProfileData per column CS1..CS79 (alp:715-725). */
-    private void setChargerProfiles_data() throws SQLException {
+    protected void setChargerProfiles_data() throws SQLException {
         for (int i = 1; i < 80; i++) {                          // i<80 => CS1..CS79 (79 columns)
             String col = "CS" + i;
             List<String> values = new ArrayList<>();
@@ -172,7 +172,7 @@ public final class DataReader implements AutoCloseable {
     // ---------------------------------------------------------------- topology + assets
 
     /** GRIDNODES: only STATUS=TRUE rows, in PK order (alp:278 selectFrom(gridnodes).where(gridnodes.status)). */
-    private void setGridNode_data() throws SQLException {
+    protected void setGridNode_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM GRIDNODES WHERE STATUS=TRUE")) {
             while (rs.next()) {
                 c_gridNode_data.add(GridNodeData.builder()
@@ -192,131 +192,50 @@ public final class DataReader implements AutoCloseable {
         }
     }
 
-    /**
-     * BUILDINGS split — <b>project-parameterized</b> (the split rule lives in the demo's f_setBuilding_data,
-     * NOT in the generic loader). {@code building_id} has the literal "panduid." prefix stripped in both.
-     * <ul>
-     *   <li><b>BUSINESSPARK</b> (LUX_Demo_Bedrijventerrein.alp:610-620): 2-way. company iff
-     *       {@code purpose != null && !contains("woonfunctie") && polygon_area_m2 > 150}; else remaining.
-     *       {@code c_houseBuilding_data} is never filled (the ~552 residential buildings become GIS-only
-     *       "remaining" buildings with no grid connection / demand).</li>
-     *   <li><b>RESIDENTIAL</b> (LUX_Demo_Woonwijk.alp:634-648): 3-way, <b>NO area threshold</b>. company iff
-     *       {@code purpose != null && !contains("woonfunctie")}; house iff
-     *       {@code purpose != null && contains("woonfunctie")}; else remaining. This is where the house
-     *       chain actually runs.</li>
-     * </ul>
-     * The two rules differ in the data they produce (houses vs "remaining", and the 150 m2 threshold), and
-     * nothing in the dataset distinguishes them — hence the {@code project} switch stays.
-     */
-    private void setBuilding_data(ProjectSettings project) throws SQLException {
-        if (project.residential()) setBuilding_data_residential();
-        else setBuilding_data_businesspark();
-    }
-
-    /** BUSINESSPARK 2-way split (company iff non-woonfunctie AND area>150). Only a subset of columns loaded. */
-    private void setBuilding_data_businesspark() throws SQLException {
+    protected void setBuilding_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM BUILDINGS")) {
             while (rs.next()) {
                 String purpose = str(rs, "PURPOSE");
-                String buildingId = str(rs, "BUILDING_ID");
-                if (buildingId != null) buildingId = buildingId.replace("panduid.", "");
-                Double area = dblN(rs, "POLYGON_AREA_M2");
-                BuildingData b = BuildingData.builder()
-                        .address_id(str(rs, "ADDRESS_ID"))
-                        .building_id(buildingId)
-                        .streetname(str(rs, "STREETNAME"))
-                        .house_number(integ(rs, "HOUSE_NUMBER"))
-                        .house_letter(str(rs, "HOUSE_LETTER"))
-                        .house_addition(str(rs, "HOUSE_ADDITION"))
-                        .postalcode(str(rs, "POSTALCODE"))
-                        .city(str(rs, "CITY"))
-                        .build_year(integ(rs, "BUILD_YEAR"))
-                        .status(str(rs, "STATUS"))
-                        .purpose(purpose)
-                        .address_floor_surface_m2(dblN(rs, "ADDRESS_FLOOR_SURFACE_M2"))
-                        .polygon_area_m2(area)
-                        .annotation(str(rs, "ANNOTATION"))
-                        .extra_info(str(rs, "EXTRA_INFO"))
-                        .gridnode_id(str(rs, "GRIDNODE_ID"))
-                        .latitude(dblN(rs, "LATITUDE"))
-                        .longitude(dblN(rs, "LONGITUDE"))
-                        .polygon(str(rs, "POLYGON"))
-                        .use_pbl_data(false)
-                        // NOT loaded by the BUSINESSPARK override -> left null: gc_id, contracted_capacity_kw,
-                        // electricity_consumption_kwhpa, gas_consumption_m3pa, pv_installed_kwp, pv_potential_kwp,
-                        // pv_orientation, energy_label, has_private_parking, heating_type, heatnode_id and the PBL
-                        // fields (dwelling_type, ownership_type, cooking_type, insulation_label, local_factor,
-                        // regional_climate_correction_factor)
-                        .build();
-                boolean isCompany = purpose != null && !purpose.contains("woonfunctie") && area != null && area > 150;
-                if (isCompany) c_companyBuilding_data.add(b); else c_remainingBuilding_data.add(b);
+                BuildingData b = f_buildingRecord(rs, purpose);
+                if (purpose == null) {
+                    c_remainingBuilding_data.add(b);
+                } else if (purpose.contains("woonfunctie")) {
+                    c_houseBuilding_data.add(b);
+                } else {
+                    c_companyBuilding_data.add(b);
+                }
             }
         }
     }
 
-    /**
-     * RESIDENTIAL (Demo_Woonwijk) 3-way split + column read, faithful to f_buildingRecordBuilder
-     * (LUX_Demo_Woonwijk.alp:232-284). Loads the <b>electricity-relevant</b> extra columns the residential
-     * builder reads: {@code ELECTRICITY_CONSUMPTION_KWHPA} (populated per-house -> deterministic house
-     * demand, so the uniform(2479±1000) fallback is NOT hit), {@code PRIVATE_PARKING} (drives EV-vs-petroleum),
-     * {@code PV_ORIENTATION}. Faithful to the builder, {@code pv_installed_kwp}/{@code pv_potential_kwp} are
-     * <b>NOT</b> read (commented out in the .alp -> null -> no house PV asset; the PVPotential backfill only
-     * writes slider metadata). The <b>heat</b> columns {@code ENERGY_LABEL}/{@code INSULATION_LABEL}/
-     * {@code HEATING_TYPE}/{@code COOKING_TYPE} <b>are</b> read (via the ported {@link PBLUtil} mappers, as the
-     * builder does) — they feed the residential heat path (Phase 2b); {@code GAS_CONSUMPTION_M3PA} was already
-     * read. The PBL-only columns (dwelling/ownership/local/regional) stay null: {@code use_pbl_data} is hardcoded
-     * false in the builder, so the PBL branch of f_createHouses / f_addHeatAssetsToHouses never fires.
-     */
-    private void setBuilding_data_residential() throws SQLException {
-        try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM BUILDINGS")) {
-            while (rs.next()) {
-                String purpose = str(rs, "PURPOSE");
-                String buildingId = str(rs, "BUILDING_ID");
-                if (buildingId != null) buildingId = buildingId.replace("panduid.", "");
-                BuildingData b = BuildingData.builder()
-                        .address_id(str(rs, "ADDRESS_ID"))
-                        .building_id(buildingId)
-                        .streetname(str(rs, "STREETNAME"))
-                        .house_number(integ(rs, "HOUSE_NUMBER"))
-                        .house_letter(str(rs, "HOUSE_LETTER"))
-                        .house_addition(str(rs, "HOUSE_ADDITION"))
-                        .postalcode(str(rs, "POSTALCODE"))
-                        .city(str(rs, "CITY"))
-                        .build_year(integ(rs, "BUILD_YEAR"))
-                        .status(str(rs, "STATUS"))
-                        .purpose(purpose)
-                        .address_floor_surface_m2(dblN(rs, "ADDRESS_FLOOR_SURFACE_M2"))
-                        .polygon_area_m2(dblN(rs, "POLYGON_AREA_M2"))
-                        .annotation(str(rs, "ANNOTATION"))
-                        .extra_info(str(rs, "EXTRA_INFO"))
-                        //.contracted_capacity_kw(...)   builder comments it out
-                        .electricity_consumption_kwhpa(dblN(rs, "ELECTRICITY_CONSUMPTION_KWHPA"))
-                        .gas_consumption_m3pa(dblN(rs, "GAS_CONSUMPTION_M3PA"))
-                        //.pv_installed_kwp(...)         builder comments it out
-                        //.pv_potential_kwp(...)         builder comments it out
-                        .pv_orientation(pvOrientationN(rs, "PV_ORIENTATION"))
-                        .energy_label(PBLUtil.getEnergyLabelOption(str(rs, "ENERGY_LABEL")))   // heat (Phase 2b): "A"->A, "x"/""/null->UNKNOWN
-                        .has_private_parking(boolN(rs, "PRIVATE_PARKING"))
-                        .gridnode_id(str(rs, "GRIDNODE_ID"))
-                        .latitude(dblN(rs, "LATITUDE"))
-                        .longitude(dblN(rs, "LONGITUDE"))
-                        .polygon(str(rs, "POLYGON"))
-                        .heating_type(PBLUtil.getHeatingTypeOptionFromPBLData(str(rs, "HEATING_TYPE")))  // "HR"->GAS_BURNER (all Woonwijk houses)
-                        // heatnode_id not loaded -> null
-                        .use_pbl_data(false)   // hardcoded false in the builder
-                        // dwelling_type / ownership_type are PBL-only (use_pbl_data=false) -> null
-                        .cooking_type(PBLUtil.getPBLCookingTypeOptionFromPBLData(str(rs, "COOKING_TYPE")))  // "GAS"->GAS (all Woonwijk houses)
-                        .insulation_label(PBLUtil.getInsulationLabelOption(str(rs, "INSULATION_LABEL")))  // "A"->A, ""/null->UNKNOWN (307/705)
-                        // gc_id, local_factor and regional_climate_correction_factor not loaded -> null
-                        .build();
-                if (purpose != null && !purpose.contains("woonfunctie")) c_companyBuilding_data.add(b);
-                else if (purpose != null && purpose.contains("woonfunctie")) c_houseBuilding_data.add(b);
-                else c_remainingBuilding_data.add(b);
-            }
-        }
+    protected BuildingData f_buildingRecord(ResultSet rs, String purpose) throws SQLException {
+        String buildingId = str(rs, "BUILDING_ID");
+        if (buildingId != null) buildingId = buildingId.replace("panduid.", "");
+        return BuildingData.builder()
+                .address_id(str(rs, "ADDRESS_ID"))
+                .building_id(buildingId)
+                .streetname(str(rs, "STREETNAME"))
+                .house_number(integ(rs, "HOUSE_NUMBER"))
+                .house_letter(str(rs, "HOUSE_LETTER"))
+                .house_addition(str(rs, "HOUSE_ADDITION"))
+                .postalcode(str(rs, "POSTALCODE"))
+                .city(str(rs, "CITY"))
+                .build_year(integ(rs, "BUILD_YEAR"))
+                .status(str(rs, "STATUS"))
+                .purpose(purpose)
+                .address_floor_surface_m2(dblN(rs, "ADDRESS_FLOOR_SURFACE_M2"))
+                .polygon_area_m2(dblN(rs, "POLYGON_AREA_M2"))
+                .annotation(str(rs, "ANNOTATION"))
+                .extra_info(str(rs, "EXTRA_INFO"))
+                .gridnode_id(str(rs, "GRIDNODE_ID"))
+                .latitude(dblN(rs, "LATITUDE"))
+                .longitude(dblN(rs, "LONGITUDE"))
+                .polygon(str(rs, "POLYGON"))
+                .use_pbl_data(false)
+                .build();
     }
 
-    private void setSolarfarm_data() throws SQLException {
+    protected void setSolarfarm_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM SOLARFARMS")) {
             while (rs.next()) {
                 c_solarfarm_data.add(SolarfarmData.builder()
@@ -344,7 +263,7 @@ public final class DataReader implements AutoCloseable {
         }
     }
 
-    private void setWindfarm_data() throws SQLException {
+    protected void setWindfarm_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM WINDFARMS")) {
             while (rs.next()) {
                 c_windfarm_data.add(WindfarmData.builder()
@@ -372,7 +291,7 @@ public final class DataReader implements AutoCloseable {
         }
     }
 
-    private void setElectrolyser_data() throws SQLException {
+    protected void setElectrolyser_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM ELECTROLYSERS")) {
             while (rs.next()) {
                 c_electrolyser_data.add(ElectrolyserData.builder()
@@ -408,7 +327,7 @@ public final class DataReader implements AutoCloseable {
         }
     }
 
-    private void setBattery_data() throws SQLException {
+    protected void setBattery_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM BATTERIES")) {
             while (rs.next()) {
                 c_battery_data.add(BatteryData.builder()
@@ -438,7 +357,7 @@ public final class DataReader implements AutoCloseable {
         }
     }
 
-    private void setChargingstation_data() throws SQLException {
+    protected void setChargingstation_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM CHARGINGSTATIONS")) {
             while (rs.next()) {
                 c_chargingstation_data.add(ChargingstationData.builder()
@@ -454,23 +373,6 @@ public final class DataReader implements AutoCloseable {
                         .gridnode_id(str(rs, "GRIDNODE_ID"))
                         .connection_capacity_kw(dblN(rs, "CONNECTION_CAPACITY_KW"))
                         .vehicle_type(enumOf(OL_VehicleType.class, str(rs, "VEHICLE_TYPE")))
-                        // Plain column read for BOTH projects. There used to be a `project.residential() ? false :`
-                        // override here, reproducing a WOONWIJK BUG: the demo's builder never reads this column
-                        // (LUX_Demo_Woonwijk.alp:569 comments .uses_charging_sessions(...) out, and
-                        // ChargingstationData is a bare boolean with no @Builder.Default -> FALSE) even though that
-                        // db.script said TRUE for all 20 rows. BUSINESSPARK's .alp DOES read the column
-                        // (LUX_Demo_Bedrijventerrein.alp:549), so the projects genuinely disagreed.
-                        //
-                        // The disagreement now lives in the DATA, not here: Demo_Woonwijk's db.script was changed to
-                        // USES_CHARGING_SESSIONS=FALSE on all 20 CHARGINGSTATIONS rows, which is the value the
-                        // AnyLogic model effectively used. FALSE routes f_createChargingStations into the default-EV
-                        // branch (numberOfSockets x p_defaultNrOfVehiclesPerChargerSocket = 4 EVs per charger) —
-                        // exactly what the RESIDENTIAL_Huidige golden shows (G1..G8 nAssets=4, ~54.6 MWh/yr).
-                        //
-                        // Demo_Woonwijk's db.script AND data_Demo_Woonwijk/Chargingstations_Demo_Woonwijk.xlsx were
-                        // both set to FALSE, so the dataset is self-consistent. TEMPORARY: the pair is to be
-                        // restored to the vendor TRUE later — at which point this read gives TRUE and the
-                        // RESIDENTIAL anchors move, so the override has to come back in some form.
                         .uses_charging_sessions(rs.getBoolean("USES_CHARGING_SESSIONS"))
                         .number_of_sockets(integ(rs, "NUMBER_OF_SOCKETS"))
                         .power_per_socket_kw(dblN(rs, "POWER_PER_SOCKET_KW"))
@@ -483,7 +385,7 @@ public final class DataReader implements AutoCloseable {
         }
     }
 
-    private void setNeighbourhood_data(User user) throws SQLException {
+    protected void setNeighbourhood_data(User user) throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM NEIGHBOURHOODS")) {
             while (rs.next()) {
                 String NBHCode = str(rs, "NEIGHBOURHOODCODE");
@@ -502,7 +404,7 @@ public final class DataReader implements AutoCloseable {
             }
         }
     }
-        private boolean NBHIsActive(String NBHCode, User user){
+        protected boolean NBHIsActive(String NBHCode, User user){
             if(user.NBHAccessType == OL_UserNBHAccessType.FULL){
                 return true;
             }
@@ -514,7 +416,7 @@ public final class DataReader implements AutoCloseable {
             }
         }
 
-    private void setCable_data() throws SQLException {
+    protected void setCable_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM CABLES")) {
             while (rs.next()) {
                 c_cable_data.add(CableData.builder()
@@ -534,17 +436,17 @@ public final class DataReader implements AutoCloseable {
 
     // ---------------------------------------------------------------- typed column helpers
 
-    private static String str(ResultSet rs, String col) throws SQLException { return rs.getString(col); }
-    private static Double dblN(ResultSet rs, String col) throws SQLException { double v = rs.getDouble(col); return rs.wasNull() ? null : v; }
-    private static Integer integ(ResultSet rs, String col) throws SQLException { int v = rs.getInt(col); return rs.wasNull() ? null : v; }
-    private static Boolean boolN(ResultSet rs, String col) throws SQLException { boolean v = rs.getBoolean(col); return rs.wasNull() ? null : v; }
-    private static <E extends Enum<E>> E enumOf(Class<E> type, String name) { return name == null ? null : Enum.valueOf(type, name); }
+    protected static String str(ResultSet rs, String col) throws SQLException { return rs.getString(col); }
+    protected static Double dblN(ResultSet rs, String col) throws SQLException { double v = rs.getDouble(col); return rs.wasNull() ? null : v; }
+    protected static Integer integ(ResultSet rs, String col) throws SQLException { int v = rs.getInt(col); return rs.wasNull() ? null : v; }
+    protected static Boolean boolN(ResultSet rs, String col) throws SQLException { boolean v = rs.getBoolean(col); return rs.wasNull() ? null : v; }
+    protected static <E extends Enum<E>> E enumOf(Class<E> type, String name) { return name == null ? null : Enum.valueOf(type, name); }
 
     /** Null-safe OL_PVOrientation read: the Woonwijk data is "SOUTH"/"EASTWEST"; unknown/null -> null (the
      *  f_createHouses caller then falls back to avgc_data.p_defaultPVOrientation). Orientation only picks a PV
      *  profile pointer, and no house PV asset is created ("Huidige situatie" has no installed house PV), so
      *  this has zero electricity impact — it is kept only for object-graph metadata fidelity. */
-    private static OL_PVOrientation pvOrientationN(ResultSet rs, String col) throws SQLException {
+    protected static OL_PVOrientation pvOrientationN(ResultSet rs, String col) throws SQLException {
         String name = rs.getString(col);
         if (name == null) return null;
         for (OL_PVOrientation o : OL_PVOrientation.values()) if (o.name().equals(name)) return o;
@@ -555,7 +457,7 @@ public final class DataReader implements AutoCloseable {
 
 
     //NBH filtering
-    private void f_removeObjectsNotInActiveNBH(User user){
+    protected void f_removeObjectsNotInActiveNBH(User user){
         //GridNodes
         for(GridNodeData dataGN : new ArrayList<GridNodeData>(c_gridNode_data)){
             if(!dataGN.gridnode_id().equals("T0") && !f_isLocatedInActiveNBH(dataGN.latitude(), dataGN.longitude(), user)){

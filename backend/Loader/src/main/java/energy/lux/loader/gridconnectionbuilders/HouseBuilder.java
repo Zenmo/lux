@@ -36,7 +36,7 @@ import java.util.*;
  *
  * <p><i>PORT-DOC (bucket B) — written for the lux2 port, not AnyLogic-era text.</i>
  */
-public final class HouseBuilder {
+public class HouseBuilder {
 
     //Counters for debugging and tuning
     private double totalSpaceHeatDemand_kwhpa;
@@ -182,7 +182,7 @@ public final class HouseBuilder {
      * (KEEP), then cars (KEEP, gated on the household-trips CSV). For Woonwijk electricityDemand_kwhpa is
      * populated per-house from the DB, so the uniform(2479±1000) fallback is not hit (but is ported faithfully).
      */
-    private void f_addEnergyAssetsToHouses(GCHouse house, Double electricityDemand_kwhpa, Double gasDemand_m3pa,
+    protected void f_addEnergyAssetsToHouses(GCHouse house, Double electricityDemand_kwhpa, Double gasDemand_m3pa,
                                           OL_GridConnectionHeatingType heatingType, OL_HouseholdCookingMethod cookingType,
                                           EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
                                           J_AVGC_data avgc_data, LoaderRandom random) {
@@ -210,7 +210,7 @@ public final class HouseBuilder {
 
     /** f_addPVToHouses (Functions.java:5144). Woonwijk houses have initialPV_kW = 0 (no installed PV), so no PV
      *  asset is created; ported faithfully (the INCLUDE_PV/NET_LOAD zero-out never bites — NO_PROFILE nodes). */
-    private void f_addPVToHouses(GCHouse house, GridNode gn, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator) {
+    protected void f_addPVToHouses(GCHouse house, GridNode gn, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator) {
         double installedRooftopSolar_kW = house.v_liveAssetsMetaData.initialPV_kW != null ? house.v_liveAssetsMetaData.initialPV_kW : 0;
         OL_PVOrientation pvOrientation = house.v_liveAssetsMetaData.PVOrientation;
         if (gn.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV || gn.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD) {
@@ -229,7 +229,7 @@ public final class HouseBuilder {
      * Petroleum cars add NO electric load (PETROLEUM carrier).
      * Petroleum cars add NO electric load (PETROLEUM carrier).
      */
-    private void f_addCarsToHouses(GCHouse house, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data,
+    protected void f_addCarsToHouses(GCHouse house, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data,
                                    LoaderRandom random) {
         double probabilityForLeftOverCar = house.p_eigenOprit ? v_probabilityForAdditionalCar_privateParking : v_probabilityForAdditionalCar_publicParking;
         int amountOfOwnedCars = (int) Math.floor(avgc_data.p_avgNrOfCarsPerHouse) + (random.randomTrue(probabilityForLeftOverCar) ? 1 : 0);
@@ -263,7 +263,7 @@ public final class HouseBuilder {
      * private- or public-parking category the division is by zero -> NaN (not guarded). For Woonwijk both
      * categories are non-empty (mixed PRIVATE_PARKING), so the NaN case does not arise here.
      */
-    private void f_calculateProbabilitiesForAdditionalCar(List<BuildingData> buildingDataHouses, J_AVGC_data avgc_data) {
+    protected void f_calculateProbabilitiesForAdditionalCar(List<BuildingData> buildingDataHouses, J_AVGC_data avgc_data) {
         int totalNumberOfHouses = 0;
         int numberOfHousesPrivateParking = 0;
         for (BuildingData houseBuildingData : buildingDataHouses) {
@@ -283,7 +283,7 @@ public final class HouseBuilder {
     }
 
     /** f_estimateEnergyLabel (Functions.java:4976): buildYear -> label (&lt;1980 D, &lt;1996 C, &lt;2008 B, else A). */
-    private OL_GridConnectionEnergyLabel f_estimateEnergyLabel(int constructionYear) {
+    protected OL_GridConnectionEnergyLabel f_estimateEnergyLabel(int constructionYear) {
         if (constructionYear < 1980) return OL_GridConnectionEnergyLabel.D;
         else if (constructionYear < 1996) return OL_GridConnectionEnergyLabel.C;
         else if (constructionYear < 2008) return OL_GridConnectionEnergyLabel.B;
@@ -304,7 +304,7 @@ public final class HouseBuilder {
      * For Woonwijk (all houses HR/GAS + gas non-null) this adds METHANE (gas burner input + gas hob) + HEAT
      * (space heating + hot water), NO electricity.
      */
-    private void f_addHeatAssetsToHouses(GCHouse house, Double gasDemand_m3pa, OL_GridConnectionHeatingType heatingType,
+    protected void f_addHeatAssetsToHouses(GCHouse house, Double gasDemand_m3pa, OL_GridConnectionHeatingType heatingType,
                                          OL_HouseholdCookingMethod cookingType, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
                                          J_AVGC_data avgc_data, LoaderRandom random) {
         // Add building heat model and asset
@@ -377,13 +377,13 @@ public final class HouseBuilder {
     }
 
     /** f_estimateHouseNmbrResidents (Functions.java:5088): uniform_discr(1,5). */
-    private int f_estimateHouseNmbrResidents(LoaderRandom random) {
+    protected int f_estimateHouseNmbrResidents(LoaderRandom random) {
         return random.uniformDiscr(1, 5);
     }
 
     /** f_estimateHouseCookingDemand_kWh (Functions.java:5094): uniform_discr(70,130) kWh (only when the
      *  gas-derived cooking share is &le; 0 — not hit for Woonwijk, gas is non-null). */
-    private double f_estimateHouseCookingDemand_kWh(LoaderRandom random) {
+    protected double f_estimateHouseCookingDemand_kWh(LoaderRandom random) {
         return random.uniformDiscr(70, 130);
     }
 
@@ -393,7 +393,7 @@ public final class HouseBuilder {
      * Left-to-right operand evaluation preserves the two-draw order of {@code uniform_discr(a,b) +
      * uniform_discr(0,4)/4.0}.
      */
-    private J_HeatingPreferences f_getHouseHeatingPreferences(LoaderRandom random) {
+    protected J_HeatingPreferences f_getHouseHeatingPreferences(LoaderRandom random) {
         double nightTimeSetPoint_degC = 18;
         double dayTimeSetPoint_degC = 20;
         double startOfDayTime_h = 8;

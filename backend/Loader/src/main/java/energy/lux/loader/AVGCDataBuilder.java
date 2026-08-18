@@ -467,7 +467,7 @@ public class AVGCDataBuilder {
      * WOONWIJK (LIANDER) lands in the catch-path and keeps null tariffs — faithful
      * (see {@link #map_gridOperatorTarrifs}).
      */
-    private J_AVGC_Economic_data buildEconomicAvgc(ProjectSettings project) {
+    protected J_AVGC_Economic_data buildEconomicAvgc(ProjectSettings project) {
         OL_GridOperator gridOperator = project.grid_operator();
         int year = project.start_year();
 

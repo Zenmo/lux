@@ -53,7 +53,7 @@ import energy.lux.loader.temporary.LoaderRandom;
  * (NONE/UNKNOWN insulation) and {@link #f_getDHWProfile} (non-empty pool) draw from the {@code random} stream
  * handed in. Call order is fixed by the callers and must not be reordered here.
  */
-public final class EnergyAssetCreator {
+public class EnergyAssetCreator {
 
     public EnergyAssetCreator() {
     }
@@ -551,7 +551,7 @@ public final class EnergyAssetCreator {
 
     /** f_addCustomHeatAsset (Functions.java): multi-asset CUSTOM heating. Real guard — must be overridden by a
      *  model-specific subclass; headless has none, so it throws (verbatim). */
-    private void f_addCustomHeatAsset(GridConnection parentGC, double maxHeatOutputPower_kW) {
+    protected void f_addCustomHeatAsset(GridConnection parentGC, double maxHeatOutputPower_kW) {
         throw new RuntimeException("HeatingType is CUSTOM. You must override the function: f_addCustomHeatAsset!");
     }
 
@@ -560,7 +560,7 @@ public final class EnergyAssetCreator {
      * {@link #f_addHeatAsset} when no HEAT-carrier node exists yet. Capacity is effectively unbounded
      * (1e6 kW) and the location is (0,0) — a district-heat grid has no meaningful trafo position.
      */
-    private GridNode f_createDefaultHeatGridNode(EnergyModel energyModel) {
+    protected GridNode f_createDefaultHeatGridNode(EnergyModel energyModel) {
         GridNode GN_heat = energyModel.add_pop_gridNodes();
         GN_heat.p_gridNodeID = "Heatgrid";
 

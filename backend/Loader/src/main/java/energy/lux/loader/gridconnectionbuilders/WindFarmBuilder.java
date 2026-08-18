@@ -15,7 +15,7 @@ import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.datarecords.WindfarmData;
 
-public final class WindFarmBuilder {
+public class WindFarmBuilder {
 
     public WindFarmBuilder() {
     }

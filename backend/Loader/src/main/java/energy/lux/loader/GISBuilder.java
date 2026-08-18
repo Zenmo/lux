@@ -11,7 +11,7 @@ import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.loader.datarecords.BuildingData;
 import energy.lux.loader.datarecords.NeighbourhoodData;
 
-public final class GISBuilder {
+public class GISBuilder {
 
     public GISBuilder() {
     }
@@ -124,7 +124,7 @@ public final class GISBuilder {
      * own lat/lon only when the polygon is absent (AnyLogic would NPE there; every BUSINESSPARK company building
      * has a polygon, so the fallback is inert on faithful data — it degrades gracefully instead of crashing).
      */
-    private double[] f_buildingLatLon(String polygon, Double rowLat, Double rowLon) {
+    protected double[] f_buildingLatLon(String polygon, Double rowLat, Double rowLon) {
         if (polygon != null && !polygon.isBlank()) {
             double[] pts = f_createGISObjectTokens(polygon, OL_GISObjectType.BUILDING);
             return new double[]{ pts[0], pts[1] };

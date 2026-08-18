@@ -26,7 +26,7 @@ import energy.lux.loader.ProjectSettings;
  *
  * <p><i>PORT-DOC (bucket B) — written for the lux2 port, not AnyLogic-era text.</i>
  */
-public final class GridNodeBuilder {
+public class GridNodeBuilder {
 
     public GridNodeBuilder() {
     }
@@ -74,7 +74,7 @@ public final class GridNodeBuilder {
         }
     }
 
-    private GridOperator findGridOperator(ProjectSettings project, EnergyModel energyModel) {
+    protected GridOperator findGridOperator(ProjectSettings project, EnergyModel energyModel) {
         return energyModel.pop_gridOperators.stream()
                 .filter(p -> p.p_actorID.equals(project.grid_operator().toString()))
                 .findFirst().orElse(null);

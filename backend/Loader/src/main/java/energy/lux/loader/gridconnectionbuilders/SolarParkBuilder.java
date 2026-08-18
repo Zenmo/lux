@@ -19,7 +19,7 @@ import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.datarecords.SolarfarmData;
 
-public final class SolarParkBuilder {
+public class SolarParkBuilder {
 
     public SolarParkBuilder() {
     }

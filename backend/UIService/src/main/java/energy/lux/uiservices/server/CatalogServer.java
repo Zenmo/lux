@@ -51,13 +51,15 @@ public final class CatalogServer {
     private final RapidRunSerializer serializer = new RapidRunSerializer();
     private final ObjectMapper mapper = new ObjectMapper();
     private final Map<String, ModelSession> sessions = new ConcurrentHashMap<>();
+    private final Map<String, DatasetSpec> datasets;
     private final int port;
 
     /** Seed for the BP scenario reload's RNG (threaded through BusinessparkScenario; vehicle-draws only, stable per apply). */
     private static final long BP_SCENARIO_SEED = 20240714L;
 
-    public CatalogServer(int port) {
+    public CatalogServer(int port, Map<String, DatasetSpec> datasets) {
         this.port = port;
+        this.datasets = Map.copyOf(datasets);
     }
 
     /** One loaded project: model + catalog + current scenario/applied-values, guarded by a per-session lock. */
@@ -597,7 +599,7 @@ public final class CatalogServer {
      * <p>Fills {@code regionOfGc} as a side effect (gcId &rarr; region id) so {@code /geo.connections[]} can
      * carry the membership straight on the connection.
      */
-    private static List<Object> regionObjects(EnergyModel em, String dataset, Map<String, String> regionOfGc) {
+    private List<Object> regionObjects(EnergyModel em, String dataset, Map<String, String> regionOfGc) {
         List<Object> out = new ArrayList<>();
         List<NeighbourhoodRegions.Region> rows;
         try {
@@ -760,39 +762,36 @@ public final class CatalogServer {
     }
 
     private ModelSession session(String dataset) {
-        return sessions.computeIfAbsent(dataset, CatalogServer::loadSession);
+        return sessions.computeIfAbsent(dataset, this::loadSession);
     }
 
     /** db path + config + display label for a dataset id. */
     /** The dataset path is no longer duplicated here — it rides along on {@code config.dbBasePath()}. */
-    private record DatasetSpec(ProjectSettings config, String label) {}
+    public record DatasetSpec(ProjectSettings config, String label, java.util.function.Supplier<Loader> loader) {}
 
-    private static DatasetSpec resolve(String dataset) {
-        switch (dataset) {
-            case "businesspark":
-                return new DatasetSpec(ProjectSettings.businesspark(), "Bedrijventerrein");
-            case "woonwijk":
-                return new DatasetSpec(ProjectSettings.woonwijk(), "Woonwijk");
-            default:
-                throw new IllegalArgumentException("unknown dataset: " + dataset);
+    private DatasetSpec resolve(String dataset) {
+        DatasetSpec spec = datasets.get(dataset);
+        if (spec == null) {
+            throw new IllegalArgumentException("unknown dataset: " + dataset + " (known: " + datasets.keySet() + ")");
         }
+        return spec;
     }
 
     /**
      * A FRESH loadAndBuild for a dataset with NO rapid run — used by the BP scenario reload, which must apply the
      * scenario on a fresh model BEFORE the caller batches one {@code f_runRapidSimulation} (BusinessparkScenario:23-25).
      */
-    private static EnergyModel freshLoad(String dataset) {
+    private EnergyModel freshLoad(String dataset) {
         DatasetSpec spec = resolve(dataset);
-        return Loader.builder().project(spec.config()).user(User.builder().build()).build().loadAndBuild();
+        return spec.loader().get().loadAndBuild();
     }
 
     /** Lazy-load + initial rapid-run for a dataset. Blocks the first caller (~7-16 s); cached thereafter. */
-    private static ModelSession loadSession(String dataset) {
+    private ModelSession loadSession(String dataset) {
         DatasetSpec spec = resolve(dataset);
         System.out.println("[CatalogServer] loading dataset '" + dataset + "' ...");
         long t0 = System.currentTimeMillis();
-        EnergyModel em = Loader.builder().project(spec.config()).user(User.builder().build()).build().loadAndBuild();
+        EnergyModel em = spec.loader().get().loadAndBuild();
         em.f_runRapidSimulation();
         SliderCatalog catalog = SliderCatalog.forProject(em, spec.config());
         System.out.printf("[CatalogServer] dataset '%s' ready in %d ms (%d active GCs)%n",
