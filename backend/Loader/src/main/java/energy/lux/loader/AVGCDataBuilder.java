@@ -16,15 +16,15 @@ import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.loader.dataclasses.gridoperatortariffs.GridOperatorTariffsEnexis_2025;
-import energy.lux.loader.datarecords.ProjectData;
+import energy.lux.loader.ProjectSettings;
 
 /**
  * The model-wide generic averages: builds the engine's {@link J_AVGC_data} from the verbatim
  * AVGC_data/Variables.xml defaults. Extracted from {@link Loader}, which calls
- * {@link #buildAVGCData(ProjectData)} once and assigns the result to both its own field and
+ * {@link #buildAVGCData(ProjectSettings)} once and assigns the result to both its own field and
  * {@code energyModel.avgc_data}.
  *
- * <p>{@link ProjectData} is passed to {@link #buildAVGCData(ProjectData)} — {@code grid_operator()} and {@code start_year()} select the
+ * <p>{@link ProjectSettings} is passed to {@link #buildAVGCData(ProjectSettings)} — {@code grid_operator()} and {@code start_year()} select the
  * year-layered economic catalog and the grid-operator tariff class.
  *
  * <p><i>PORT-DOC (bucket B) — written for the lux2 port, not AnyLogic-era text.</i>
@@ -43,7 +43,7 @@ public class AVGCDataBuilder {
      * catalog (L4.2, see the catalog fields below buildEconomicAvgc); the run itself still reads only the
      * HYDROGEN energy price (paused PRICE electrolyser) — filling != using, simulation outcomes untouched.
      */
-    public J_AVGC_data buildAVGCData(ProjectData project) {
+    public J_AVGC_data buildAVGCData(ProjectSettings project) {
         J_AVGC_data avgc_data = new J_AVGC_data();
         avgc_data.p_defaultPVOrientation = OL_PVOrientation.SOUTH;
 
@@ -177,7 +177,7 @@ public class AVGCDataBuilder {
      * (kept below as the same comment), and their tariff classes (Class.J_GridOperatorTariffsLiander_2025 /
      * ...Stedin_2025.java, 14-line constructor+toString shells that do NOT implement the 4 interface methods)
      * are marked {@code <ExcludeFromBuild>true</ExcludeFromBuild>} in Zero_Interface-Loader.alpx — the original
-     * build does not even compile them. Bug-compat: they are not ported, so WOONWIJK (LIANDER, ProjectData)
+     * build does not even compile them. Bug-compat: they are not ported, so WOONWIJK (LIANDER, ProjectSettings)
      * gets {@code map_gridOperatorTarrifs.get(LIANDER) == null} -> NPE -> the catch-path below -> null tariffs.
      */
     private static final Map<OL_GridOperator, Map<Integer, Class<? extends I_GridOperatorTariffs>>> map_gridOperatorTarrifs = Map.of(
@@ -204,7 +204,7 @@ public class AVGCDataBuilder {
     // zero_Interface-Loader-main/_alp/Agents/AVGC_data/Variables.xml (extractiescript, byte-identiek incl.
     // bron-commentaren; alleen trailing whitespace voor de sluitende ';' gestript). Jaar-gelaagde maps
     // blijven jaar-gelaagd (keuze (a) uit de handoff): buildEconomicAvgc() selecteert met .get(year) exact
-    // zoals f_getEconomicAVGC; headless year = ProjectData.start_year() = 2025.
+    // zoals f_getEconomicAVGC; headless year = ProjectSettings.start_year() = 2025.
 
     /** AVGC:3101 (CDATA r.3117-3145) - data_Generic\Sources\EnergyCarrierPrices; jaar-gelaagd 2023/2024/2025. */
     private static final Map<Integer, Map<OL_EnergyCarriers, Double>> map_avgCostOfEnergyCarrier_eurpkWh = Map.of(
@@ -459,7 +459,7 @@ public class AVGCDataBuilder {
 
     /**
      * f_getEconomicAVGC(gridOperator, year) (AVGC_data/Code/Functions.java r.150-182, mirrored verbatim):
-     * operator from {@link ProjectData#gridOperator()}, year = {@link ProjectData#startYear()} (2025).
+     * operator from {@link ProjectSettings#gridOperator()}, year = {@link ProjectSettings#startYear()} (2025).
      * All setters of the original (r.154-167) now have their headless equivalent (L4.2); the year-layered
      * catalog maps above are selected with {@code .get(year)} exactly like the original. Filling is data-only:
      * the run reads only {@code getAvgCostOfEnergyCarrier_eurpkWh(HYDROGEN)} (paused PRICE electrolyser), so
@@ -467,7 +467,7 @@ public class AVGCDataBuilder {
      * WOONWIJK (LIANDER) lands in the catch-path and keeps null tariffs — faithful
      * (see {@link #map_gridOperatorTarrifs}).
      */
-    private J_AVGC_Economic_data buildEconomicAvgc(ProjectData project) {
+    private J_AVGC_Economic_data buildEconomicAvgc(ProjectSettings project) {
         OL_GridOperator gridOperator = project.grid_operator();
         int year = project.start_year();
 

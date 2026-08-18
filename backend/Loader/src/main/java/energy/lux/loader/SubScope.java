@@ -19,7 +19,7 @@ import energy.lux.loader.datarecords.WindfarmData;
  *
  * <p><b>STUBS — not implemented yet.</b> Each method returns its input unchanged, which is the correct answer
  * for an empty {@code subscopesToSimulate} and therefore keeps both demos bit-identical. Wire them to
- * {@code ProjectData.subscopes_to_simulate} (currently commented out on that record) when the subscope feature
+ * {@code ProjectSettings.subscopes_to_simulate} (currently commented out on that record) when the subscope feature
  * is ported. Filtering here changes WHICH GridConnections exist, so it moves creation order, the RNG stream and
  * every anchor.
  *

@@ -1,12 +1,12 @@
 package energy.lux.parity;
-import energy.lux.loader.temporary.DemoData;
+import energy.lux.loader.temporary.SurveyProvider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.anylogic.engine.Agent;
 import energy.lux.engine.EnergyModel;
-import energy.lux.loader.datarecords.ProjectData;
+import energy.lux.loader.ProjectSettings;
 import energy.lux.testsupport.*;
 import org.junit.jupiter.api.Test;
 
@@ -48,14 +48,11 @@ public class RngResetOrderIndependenceTest {
                         + " results depend on build order again. That is a deliberate switch, not a bug; this"
                         + " test is the thing it turns off. Flip it back to true, or remove this class with it.");
 
-        double[] bpFirst = buildAndCheck("BUSINESSPARK #1 (first in this JVM)",
-                DemoData.businessparkDb(), ProjectData.businesspark(), false, BP_CONSUMED, BP_PRODUCED);
+        double[] bpFirst = buildAndCheck("BUSINESSPARK #1 (first in this JVM)", ProjectSettings.businesspark(), false, BP_CONSUMED, BP_PRODUCED);
 
-        buildAndCheck("WOONWIJK #2 (second in this JVM)",
-                DemoData.woonwijkDb(), ProjectData.woonwijk(), true, WW_CONSUMED, WW_PRODUCED);
+        buildAndCheck("WOONWIJK #2 (second in this JVM)", ProjectSettings.woonwijk(), true, WW_CONSUMED, WW_PRODUCED);
 
-        double[] bpAfterWoonwijk = buildAndCheck("BUSINESSPARK #3 (after a WOONWIJK build — the +167.897 MWh case)",
-                DemoData.businessparkDb(), ProjectData.businesspark(), false, BP_CONSUMED, BP_PRODUCED);
+        double[] bpAfterWoonwijk = buildAndCheck("BUSINESSPARK #3 (after a WOONWIJK build — the +167.897 MWh case)", ProjectSettings.businesspark(), false, BP_CONSUMED, BP_PRODUCED);
 
         // The anchors above already pin both BP builds to the same number; assert the identity directly too, so
         // a future anchor change cannot quietly turn this into a test of two equal-but-wrong values.
@@ -70,11 +67,11 @@ public class RngResetOrderIndependenceTest {
      * Build + run one model, assert its anchors and its balance, and return its four headline totals. The model
      * itself stays local so it is collectable before the next build starts.
      */
-    private static double[] buildAndCheck(String label, String db, ProjectData config, boolean residential,
+    private static double[] buildAndCheck(String label, ProjectSettings config, boolean residential,
                                           double expectedConsumed, double expectedProduced) {
-        DemoData.assertFixture();
+        SurveyProvider.assertFixture();
         long t0 = System.currentTimeMillis();
-        EnergyModel em = ParityHarness.buildAndRun(db, config, residential, AnchorCheck.SCENARIO, null);
+        EnergyModel em = ParityHarness.buildAndRun(config, residential, AnchorCheck.SCENARIO, null);
         AnchorCheck.report(label, em, t0);
 
         String project = label.split(" ")[0] + " [" + label + "]";

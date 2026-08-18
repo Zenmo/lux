@@ -8,7 +8,7 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.*;
-import energy.lux.loader.datarecords.ProjectData;
+import energy.lux.loader.ProjectSettings;
 import energy.lux.uiservices.catalog.*;
 import energy.lux.uiservices.scenario.BusinessparkScenario;
 import energy.lux.loader.temporary.LoaderRandom;
@@ -328,24 +328,24 @@ public final class ParityHarness {
     }
 
     /**
-     * Build the model for {@code db}/{@code config}, apply the scenario presets, and run the full year —
-     * the exact code path the anchors are measured on. Lifted verbatim out of {@link #main} (2026-07-25,
-     * marathon plan 0.2) so the JUnit anchor gate ({@code energy.lux.parity.AnchorTest}) measures the SAME
-     * path as the CLI instead of a look-alike copy. No line of the body changed; only the trailing
-     * {@code return em;} is new.
+     * Build the model for {@code config}, apply the scenario presets, and run the full year — the exact code path
+     * the anchors are measured on. Lifted verbatim out of {@link #main} (2026-07-25, marathon plan 0.2) so the
+     * JUnit anchor gate ({@code energy.lux.parity.AnchorTest}) measures the SAME path as the CLI instead of a
+     * look-alike copy. No line of the body changed; only the trailing {@code return em;} is new.
+     *
+     * <p>The dataset comes from {@code config.dbBasePath()}. To replay a golden against a different snapshot,
+     * hand in a config with that path set — which is what {@link #main} does with its optional {@code args[0]}.
      *
      * @param poolOverride company-electricity pool from a golden's inputs block, or {@code null} for the
      *                     committed demo default
      */
-    public static EnergyModel buildAndRun(String db, ProjectData config, boolean isResidential,
-                                          String scenario, Double poolOverride) {
-        // The explicit db argument still wins over whatever the ProjectData carries, so a golden can be replayed
-        // against a different dataset snapshot than the committed demo default.
-        var projectBuilder = config.toBuilder().dbBasePath(db);
+    public static EnergyModel buildAndRun(ProjectSettings config, boolean isResidential, String scenario, Double poolOverride) {
+        var projectBuilder = config.toBuilder();
         if (poolOverride != null) {
             projectBuilder.total_electricity_consumption_companies_kWh_p_yr(poolOverride);
         }
-        Loader loader = new Loader(projectBuilder.build(), User.builder().build());
+        ProjectSettings projectData = projectBuilder.build();
+        Loader loader = Loader.builder().project(projectData).user(User.builder().build()).build();
         EnergyModel em = loader.loadAndBuild();
 
         // --- RESIDENTIAL "Huidige situatie" scenario presets (f_setSliderPresets_Demo_Woonwijk order:
@@ -393,7 +393,7 @@ public final class ParityHarness {
             // used by RunWoonwijkScenarios. NOT byte-identical to a golden by construction: public-charger load is
             // a documented STUB, and cooking/EV house-selection is aggregate-faithful (LoaderRandom != AnyLogic
             // stream). So these DIVERGE on chargers/cooking — declared, not a bug.
-            SliderCatalog.forProject(em, true).applyScenario(em, scenario);
+            SliderCatalog.forProject(em, projectData).applyScenario(em, scenario);
             em.f_updateActiveAssetsMetaData();
         } else {
             // BUSINESSPARK Current<->Future scenario apply (Milestone A). Runs on the freshly-loaded model, before
@@ -428,8 +428,6 @@ public final class ParityHarness {
         }
 
         String repoRoot = RepoRoot.get();
-        String db = args.length > 0 ? args[0]
-                : repoRoot + "/backend/LUX_Demo/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db";
         // optional: golden/<scenario>.json. "-"/""/"NONE" mean "no golden" (a sentinel the runner passes so the
         // trailing project/outDir args keep their positions regardless of PowerShell's empty-arg handling).
         String goldenArg = args.length > 1 ? args[1].trim() : "";
@@ -444,7 +442,13 @@ public final class ParityHarness {
         // "Toekomstplannen" / "Buurtbatterij" / "Waterstof".
         String scenarioArg = (args.length > 4 && !args[4].isBlank()) ? args[4] : "Huidige situatie";
         boolean isResidential = project.equalsIgnoreCase("residential") || project.equalsIgnoreCase("woonwijk");
-        ProjectData config = isResidential ? ProjectData.woonwijk() : ProjectData.businesspark();
+        ProjectSettings config = isResidential ? ProjectSettings.woonwijk() : ProjectSettings.businesspark();
+        // args[0], when given, replays this project against a different dataset snapshot; otherwise the project's
+        // own dbBasePath is used. (The old hardcoded default here pointed at backend/LUX_Demo/data/..., a path that
+        // no longer exists — a no-arg run overrode the good path with a dead one.)
+        if (args.length > 0 && !args[0].isBlank()) {
+            config = config.toBuilder().dbBasePath(args[0]).build();
+        }
 
         ParityHarness harness = new ParityHarness();
 
@@ -486,7 +490,7 @@ public final class ParityHarness {
         // bare no-preset baseline — consumed 17380.15595438114 twice, bit-identical. A harness must never do that.)
         String scenario = normalizeScenario(goldenScenario != null ? goldenScenario : scenarioArg);
 
-        EnergyModel em = buildAndRun(db, config, isResidential, scenario, poolOverride);
+        EnergyModel em = buildAndRun(config, isResidential, scenario, poolOverride);
 
         if (anchorsOnly) {
             if (golden != null) {

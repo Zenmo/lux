@@ -45,8 +45,8 @@ public final class DataReader implements AutoCloseable {
     public DataReader() {
     }
 
-    //ProjectData als input moet er nog uitgeschreven worden!!!
-    void readDatabase(String dbBasePath, ProjectData project, User user) {
+    //ProjectSettings als input moet er nog uitgeschreven worden!!!
+    void readDatabase(String dbBasePath, ProjectSettings project, User user) {
 
         String url = "jdbc:hsqldb:file:" + dbBasePath.replace('\\', '/') + ";readonly=true;shutdown=false";
         try {
@@ -208,7 +208,7 @@ public final class DataReader implements AutoCloseable {
      * The two rules differ in the data they produce (houses vs "remaining", and the 150 m2 threshold), and
      * nothing in the dataset distinguishes them — hence the {@code project} switch stays.
      */
-    private void setBuilding_data(ProjectData project) throws SQLException {
+    private void setBuilding_data(ProjectSettings project) throws SQLException {
         if (project.residential()) setBuilding_data_residential();
         else setBuilding_data_businesspark();
     }

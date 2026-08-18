@@ -8,7 +8,7 @@ import energy.lux.engine.GridNode;
 import energy.lux.engine.actors.GridOperator;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.loader.datarecords.GridNodeData;
-import energy.lux.loader.datarecords.ProjectData;
+import energy.lux.loader.ProjectSettings;
 
 /**
  * The grid layer, extracted from {@link Loader}: the single {@link GridOperator} and the
@@ -32,7 +32,7 @@ public final class GridNodeBuilder {
     }
 
     /** f_createEnergyActors (Functions.java:746): one GridOperator; coop/supplier only if configured (null here). */
-    public void createGridOperator(ProjectData project, EnergyModel energyModel) {
+    public void createGridOperator(ProjectSettings project, EnergyModel energyModel) {
         GridOperator go = energyModel.add_pop_gridOperators();
         go.energyModel = energyModel;
         go.onCreate();
@@ -41,7 +41,7 @@ public final class GridNodeBuilder {
     }
 
     /** f_createGridNodes (Functions.java:75): pop_gridNodes in creation order; fills c_gridNodeIDsInScope. */
-    public void f_createGridNodes(List<GridNodeData> c_gridNode_data, ProjectData project, EnergyModel energyModel,
+    public void f_createGridNodes(List<GridNodeData> c_gridNode_data, ProjectSettings project, EnergyModel energyModel,
                                   Set<String> c_gridNodeIDsInScope) {
         GridOperator gridOperator = findGridOperator(project, energyModel);
         for (GridNodeData gnd : c_gridNode_data) {
@@ -74,7 +74,7 @@ public final class GridNodeBuilder {
         }
     }
 
-    private GridOperator findGridOperator(ProjectData project, EnergyModel energyModel) {
+    private GridOperator findGridOperator(ProjectSettings project, EnergyModel energyModel) {
         return energyModel.pop_gridOperators.stream()
                 .filter(p -> p.p_actorID.equals(project.grid_operator().toString()))
                 .findFirst().orElse(null);

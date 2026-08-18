@@ -1,19 +1,19 @@
-package energy.lux.loader.datarecords;
+package energy.lux.loader;
 
 import java.util.List;
 
 import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.loader.optionlists.OL_SurveyType;
-import energy.lux.loader.temporary.DemoData;
+import energy.lux.loader.temporary.RepoRoot;
 
 /**
- * ProjectData
+ * Class that holds all project specific settings. Mandator to build for each project.
  */
 @lombok.Builder(toBuilder = true)
 @lombok.Value
 @lombok.experimental.Accessors(fluent = true)
-public class ProjectData {
+public class ProjectSettings {
 
 		//Project settings
 		String project_name;
@@ -21,9 +21,6 @@ public class ProjectData {
 
 		//Zorm project names
 		String[] zorm_project_names;
-
-		//Database names
-		List<String[]> databaseNames;
 
 		// Base path of the HSQLDB dataset this project loads ("<...>/database/db", no extension). Read by
 		// DataReader.readDatabase, which also derives the sibling data_Generic folder from it. Was a separate
@@ -74,21 +71,25 @@ public class ProjectData {
 
 		//Simulation settings (Startup)
 		boolean reload_database; // Reloads the excels into the project database
+		List<String[]> databaseNames; // Database names that should be reloaded.
 		boolean create_current_electricity_ea; // Create current Electric assets if a real electricity profile or total is present.
 										//--> Put on 'false' to prevent electric assets from being made on top of real
 										//electricity total or profile, to prevent wrong energy totals.
 		boolean run_headless_at_startup;// Runs year simulation on starting of the model
+		// ArrayList<String> subscopes_to_simulate;	// Selected subscopes to simulate (used for larger models that have memory/speed problems).
 		@lombok.Builder.Default
 		OL_GridNodeProfileLoaderType gridnode_profile_loader_type = OL_GridNodeProfileLoaderType.NET_LOAD; // Not working yet -> Move to Gridnode builder.
 
 
 		//Simulation settings (UI)
-		// ArrayList<String> subscopes_to_simulate;	// Selected subscopes to simulate (used for larger models that have memory/speed problems).
-		// List<OL_ChartTypes> results_ui_selected_chart_types_energy; // Selected (Energy) charts setup for the resultsUI.
-		// List<OL_ChartTypes> results_ui_selected_chart_types_economic; // Selected (Economic) charts setup for the resultsUI.
-		// List<OL_ChartTypes> results_ui_selected_chart_types_sustainability; // Selected (Sustainability) charts setup for the resultsUI.
-		// List<OL_MapOverlayTypes> active_map_overlay_types; 	//If defined it will override the default map overlay setup as defined in the generic interface/loader.
-																//Add all map overlays to this list that you want to be usable in the simulation
+		@lombok.Builder.Default
+		List<String> results_ui_selected_chart_types_energy = List.of("PROFILES", "BAR_TOTALS", "LOAD_DURATION_CURVES", "SANKEY");
+		@lombok.Builder.Default
+		List<String> results_ui_selected_chart_types_economic = List.of("ENERGY_COSTS", "CONNECTION_COSTS", "CAPEX_AND_OPEX", "TOTAL_COSTS");
+		@lombok.Builder.Default
+		List<String> results_ui_selected_chart_types_sustainability = List.of("CO2");
+		@lombok.Builder.Default
+		List<String> active_map_overlay_types = List.of("DEFAULT", "ELECTRICITY_CONSUMPTION", "PV_PRODUCTION", "GRID_NEIGHBOURS", "CONGESTION");
 
 		boolean is_public_model; // Boolean used to control if the model should be ran in a public version mode. // Not functional yet!
 
@@ -107,7 +108,7 @@ public class ProjectData {
 	 * Vehicle totals genuinely have no .alp DefaultValue -> left unset (null). survey_type=ZORM,
 	 * subscopesToSimulate empty (full model), reloadDatabase=false.
 	 */
-	public static ProjectData businesspark() {
+	public static ProjectSettings businesspark() {
 		// Company-electricity pool. The .alp DefaultValue is 10 GWh, but BUSINESSPARK_Huidige.json was captured
 		// with a MANUAL UI OVERRIDE of this field (Auke 2026-07-11, a demo). That override is committed NOWHERE
 		// and matches NO data source (no BUILDINGS electricity column; NEIGHBOURHOODS.*_ELEC all NULL). Recovered
@@ -117,8 +118,8 @@ public class ProjectData {
 		// PERMANENT FIX in progress: DumpGoldenMaster is being extended to record this input INSIDE the golden,
 		// so every future capture reads the real value (no back-fit) and this becomes a faithful data-read.
 		final double bpCompanyElectricityPool_kWh = 17_023_789.0;
-		return ProjectData.builder()
-			.dbBasePath(DemoData.businessparkDb())
+		return ProjectSettings.builder()
+			.dbBasePath(System.getProperty("lux.demo.businesspark.db", RepoRoot.get() + "/demo/backend/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db"))
 			.project_name("Demo_Bedrijventerrein")
 			.survey_type(OL_SurveyType.ZORM)
 			.grid_operator(OL_GridOperator.ENEXIS)
@@ -133,6 +134,7 @@ public class ProjectData {
 			.summer_week_number(18)
 			.winter_week_number(49)
 			.residential(false)
+			.active_map_overlay_types(List.of("DEFAULT", "ELECTRICITY_CONSUMPTION", "PV_PRODUCTION", "GRID_NEIGHBOURS", "CONGESTION"))
 			.build();
 	}
 
@@ -151,9 +153,9 @@ public class ProjectData {
 	 * loader/experiment config (same as BUSINESSPARK). The summer/winter week only slice the UI week-charts and
 	 * do NOT affect the full-year balance.
 	 */
-	public static ProjectData woonwijk() {
-		return ProjectData.builder()
-			.dbBasePath(DemoData.woonwijkDb())
+	public static ProjectSettings woonwijk() {
+		return ProjectSettings.builder()
+			.dbBasePath(System.getProperty("lux.demo.woonwijk.db", RepoRoot.get() + "/demo/backend/data/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db"))
 			.project_name("Demo_Woonwijk")
 			.survey_type(OL_SurveyType.NONE)
 			.grid_operator(OL_GridOperator.LIANDER)
@@ -168,6 +170,8 @@ public class ProjectData {
 			.summer_week_number(18)
 			.winter_week_number(49)
 			.residential(true)
+			// residential adds PARKING_TYPE (f_initializeMapOverlayButtons' project_type == RESIDENTIAL rule)
+			.active_map_overlay_types(List.of("DEFAULT", "ELECTRICITY_CONSUMPTION", "PV_PRODUCTION", "GRID_NEIGHBOURS", "CONGESTION", "PARKING_TYPE"))
 			.build();
 	}
 }

@@ -1,6 +1,7 @@
-package energy.lux.loader;
+package energy.lux.loader.temporary;
 
 import energy.lux.engine.gis.GIS_Object;
+import energy.lux.loader.GISBuilder;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import java.sql.*;
 import java.util.*;

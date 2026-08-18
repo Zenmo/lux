@@ -7,7 +7,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.loader.InterfaceStartup;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
-import energy.lux.loader.datarecords.ProjectData;
+import energy.lux.loader.ProjectSettings;
 import energy.lux.loader.temporary.RepoRoot;
 import energy.lux.uiservices.catalog.SliderCatalog;
 import energy.lux.uiservices.catalog.SliderEffects;
@@ -57,10 +57,11 @@ public final class RunWoonwijkScenarios {
             SliderEffects.resetPublicChargersStubFlag(); // per-scenario (fresh load): report charger status honestly
 
             long t0 = System.currentTimeMillis();
-            Loader loader = new Loader(ProjectData.woonwijk().toBuilder().dbBasePath(db).build(), User.builder().build());
+            ProjectSettings projectData = ProjectSettings.woonwijk().toBuilder().dbBasePath(db).build();
+            Loader loader = Loader.builder().project(projectData).user(User.builder().build()).build();
             EnergyModel em = loader.loadAndBuild();
 
-            SliderCatalog catalog = SliderCatalog.forProject(em, true);
+            SliderCatalog catalog = SliderCatalog.forProject(em, projectData);
             catalog.applyScenario(em, scenario);
             em.f_updateActiveAssetsMetaData();
             em.f_runRapidSimulation();

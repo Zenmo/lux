@@ -56,4 +56,19 @@ public final class SurveyProvider {
     public static List<Survey> loadSurveys() {
         return loadSurveys(DEFAULT_FIXTURE);
     }
+
+    /**
+     * Fail with a pointed message when the fixture is missing, instead of letting a fixture-less run masquerade
+     * as an anchor regression. {@link #loadSurveys} deliberately returns an EMPTY list when the fixture is absent
+     * (Woonwijk always) — which for BUSINESSPARK silently no-ops the survey branch: 223 grid connections instead
+     * of 225, and every anchor shifts. Anchor tests call this first so the cause is named, not hunted.
+     */
+    public static void assertFixture() {
+        Path p = Path.of(DEFAULT_FIXTURE);
+        if (!Files.isReadable(p)) {
+            throw new AssertionError("survey fixture missing at " + p.toAbsolutePath()
+                    + " — the BUSINESSPARK anchors need it (13 surveys / 225 grid connections; without it the model"
+                    + " loads 223 and every anchor shifts). Restore it before reading anything into a red anchor.");
+        }
+    }
 }

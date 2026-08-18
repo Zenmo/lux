@@ -7,11 +7,12 @@ import energy.lux.engine.gis.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.*;
-import energy.lux.loader.datarecords.ProjectData;
+import energy.lux.loader.ProjectSettings;
 import energy.lux.uiservices.catalog.*;
 import energy.lux.uiservices.results.RapidRunSerializer;
 import energy.lux.uiservices.scenario.*;
 import energy.lux.loader.temporary.LoaderRandom;
+import energy.lux.loader.temporary.NeighbourhoodRegions;
 import energy.lux.loader.temporary.RepoRoot;
 import java.io.*;
 import java.net.*;
@@ -714,7 +715,7 @@ public final class CatalogServer {
                             EnergyModel fresh = freshLoad(s.dataset);
                             BusinessparkScenario.applyScenario(fresh, scenario, new LoaderRandom.Seeded(BP_SCENARIO_SEED));
                             s.em = fresh;
-                            s.catalog = SliderCatalog.forProject(fresh, false);
+                            s.catalog = SliderCatalog.forProject(fresh, resolve(s.dataset).config());
                             s.appliedValues.clear(); // manual edits do not survive a fresh reload
                             s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
                             // …and neither do capacity-sharing contracts: they lived on the OLD model's
@@ -764,14 +765,14 @@ public final class CatalogServer {
 
     /** db path + config + display label for a dataset id. */
     /** The dataset path is no longer duplicated here — it rides along on {@code config.dbBasePath()}. */
-    private record DatasetSpec(ProjectData config, String label) {}
+    private record DatasetSpec(ProjectSettings config, String label) {}
 
     private static DatasetSpec resolve(String dataset) {
         switch (dataset) {
             case "businesspark":
-                return new DatasetSpec(ProjectData.businesspark(), "Bedrijventerrein");
+                return new DatasetSpec(ProjectSettings.businesspark(), "Bedrijventerrein");
             case "woonwijk":
-                return new DatasetSpec(ProjectData.woonwijk(), "Woonwijk");
+                return new DatasetSpec(ProjectSettings.woonwijk(), "Woonwijk");
             default:
                 throw new IllegalArgumentException("unknown dataset: " + dataset);
         }
@@ -783,7 +784,7 @@ public final class CatalogServer {
      */
     private static EnergyModel freshLoad(String dataset) {
         DatasetSpec spec = resolve(dataset);
-        return new Loader(spec.config(), User.builder().build()).loadAndBuild();
+        return Loader.builder().project(spec.config()).user(User.builder().build()).build().loadAndBuild();
     }
 
     /** Lazy-load + initial rapid-run for a dataset. Blocks the first caller (~7-16 s); cached thereafter. */
@@ -791,9 +792,9 @@ public final class CatalogServer {
         DatasetSpec spec = resolve(dataset);
         System.out.println("[CatalogServer] loading dataset '" + dataset + "' ...");
         long t0 = System.currentTimeMillis();
-        EnergyModel em = new Loader(spec.config(), User.builder().build()).loadAndBuild();
+        EnergyModel em = Loader.builder().project(spec.config()).user(User.builder().build()).build().loadAndBuild();
         em.f_runRapidSimulation();
-        SliderCatalog catalog = SliderCatalog.forProject(em, spec.config().residential());
+        SliderCatalog catalog = SliderCatalog.forProject(em, spec.config());
         System.out.printf("[CatalogServer] dataset '%s' ready in %d ms (%d active GCs)%n",
                 dataset, System.currentTimeMillis() - t0, em.c_gridConnections.size());
         return new ModelSession(em, catalog, dataset, spec.config().residential(), spec.label());

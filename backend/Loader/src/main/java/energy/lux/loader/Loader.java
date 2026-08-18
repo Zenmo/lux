@@ -6,7 +6,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
-import energy.lux.loader.datarecords.ProjectData;
+import energy.lux.loader.ProjectSettings;
 import energy.lux.loader.gridconnectionbuilders.BatteryBuilder;
 import energy.lux.loader.gridconnectionbuilders.ChargingStationBuilder;
 import energy.lux.loader.gridconnectionbuilders.CustomGCBuilder;
@@ -19,61 +19,82 @@ import energy.lux.loader.gridconnectionbuilders.ZormCompanyBuilder;
 import energy.lux.loader.optionlists.OL_SurveyType;
 import energy.lux.loader.temporary.LoaderRandom;
 
+/**
+ * The Default loader thats builds the energymodel using 'helper builders' To override certain functions, 
+ * you can extend the (helper) loader/builder(s), override them there, and insert the extended classes in the loader. 
+ */
+@lombok.Builder
 public final class Loader {
 
     //Always creates and builds new instance of EnergyModel
+    @lombok.Builder.Default
     private final EnergyModel energyModel = new EnergyModel();
 
-    //Specific project data and settings
-    private final ProjectData project;
+    //Specific project data and settings (no default: must be supplied!)
+    @lombok.NonNull
+    private final ProjectSettings project;
 
-    //User information
+    //User information: access rights per run (no default: must be supplied!)
+    @lombok.NonNull
     private final User user;
 
+    @lombok.Builder.Default
     private final Set<String> c_gridNodeIDsInScope = new LinkedHashSet<>();
 
     //Instance based, so when having multiple loaders in single model (only for parity and testing, can be removed later i think -> will become a global static);
+    @lombok.Builder.Default
     private final LoaderRandom random = new LoaderRandom.Seeded();
 
     //Default heating strategies
+    @lombok.Builder.Default
     private final DefaultHeatingStrategySettings defaultHeatingStrategySettings = new DefaultHeatingStrategySettings();
-    
+
     //Slider gc initializer
+    @lombok.Builder.Default
     private final SliderGCBuilder sliderGCBuilder = new SliderGCBuilder();
 
     //AVGC data builder: Currently contains all hardcoded values used to create the J_AVGC_data class. -> Future will become reader from file.
+    @lombok.Builder.Default
     private final AVGCDataBuilder avgcDataBuilder = new AVGCDataBuilder();
 
     // The grid layer: the single GridOperator + the GridNode population it owns.
+    @lombok.Builder.Default
     private final GridNodeBuilder gridNodeBuilder = new GridNodeBuilder();
 
     // The dataset reader. Its c_*_data collections are handed to the builders as arguments.
+    @lombok.Builder.Default
     private final DataReader db = new DataReader();
 
     //Support builders
+    @lombok.Builder.Default
     private final EnergyAssetCreator energyAssetCreator = new EnergyAssetCreator();
+    @lombok.Builder.Default
     private final GISBuilder gisBuilder = new GISBuilder();
 
     //Sets the default engine profiles that are needed for all models. Also loads in custom profiles if read by the DataReader
+    @lombok.Builder.Default
     private final EngineProfileBuilder engineProfileBuilder = new EngineProfileBuilder();
 
     // The per-GridConnection-type builders (energy.lux.loader.gridconnectionbuilders). Each owns one branch of
     // the build; this loader keeps the shared machinery they call back into and the CREATION ORDER below.
+    @lombok.Builder.Default
     private final ZormCompanyBuilder zormCompanyBuilder = new ZormCompanyBuilder();
+    @lombok.Builder.Default
     private final GenericCompanyBuilder genericCompanyBuilder = new GenericCompanyBuilder();
+    @lombok.Builder.Default
     private final SolarParkBuilder solarParkBuilder = new SolarParkBuilder();
+    @lombok.Builder.Default
     private final WindFarmBuilder windFarmBuilder = new WindFarmBuilder();
+    @lombok.Builder.Default
     private final ChargingStationBuilder chargingStationBuilder = new ChargingStationBuilder();
+    @lombok.Builder.Default
     private final ElectrolyserBuilder electrolyserBuilder = new ElectrolyserBuilder();
+    @lombok.Builder.Default
     private final BatteryBuilder batteryBuilder = new BatteryBuilder();
+    @lombok.Builder.Default
     private final HouseBuilder houseBuilder = new HouseBuilder();
+    @lombok.Builder.Default
     private final CustomGCBuilder customGCBuilder = new CustomGCBuilder();
-
-
-    public Loader(ProjectData project, User user) {
-        this.project = project;
-        this.user = user;
-    }
 
     /** Mirrors f_startUpLoader_default up to (not including) the rapid run. Returns the initialized model. */
     public EnergyModel loadAndBuild() {
@@ -137,7 +158,7 @@ public final class Loader {
     /**
      * Time parameters/variables on the engine.
      */
-    private void initializeTimeParameters(ProjectData project, EnergyModel energyModel, J_AVGC_data avgc_data) {
+    private void initializeTimeParameters(ProjectSettings project, EnergyModel energyModel, J_AVGC_data avgc_data) {
         double[] monthStartHours = (project.start_year() % 4 == 0) ? avgc_data.leapYearMonthStartHours : avgc_data.defaultMonthStartHours;
         
         energyModel.p_timeParameters = new J_TimeParameters(

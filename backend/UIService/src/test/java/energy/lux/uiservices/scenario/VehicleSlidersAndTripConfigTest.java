@@ -13,8 +13,8 @@ import energy.lux.engine.energyassets.I_Vehicle;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.*;
-import energy.lux.loader.datarecords.ProjectData;
-import energy.lux.loader.temporary.DemoData;
+import energy.lux.loader.ProjectSettings;
+import energy.lux.loader.temporary.SurveyProvider;
 import java.util.*;
 import org.junit.jupiter.api.*;
 
@@ -40,8 +40,8 @@ public class VehicleSlidersAndTripConfigTest {
 
     @BeforeAll
     static void loadBusinesspark() {
-        DemoData.assertFixture();
-        em = new Loader(ProjectData.businesspark(), User.builder().build()).loadAndBuild();
+        SurveyProvider.assertFixture();
+        em = Loader.builder().project(ProjectSettings.businesspark()).user(User.builder().build()).build().loadAndBuild();
         em.f_runRapidSimulation();
         em.f_ensureVehicleCollectionsInitialized();
         for (GridConnection gc : em.c_gridConnections) {

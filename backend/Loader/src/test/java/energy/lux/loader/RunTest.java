@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.loader.datarecords.ProjectData;
-import energy.lux.loader.temporary.DemoData;
+import energy.lux.loader.ProjectSettings;
+import energy.lux.loader.temporary.SurveyProvider;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
  *
  * <p>Prerequisite: the survey fixture (SurveyProvider.DEFAULT_FIXTURE, DEMO data committed in-repo at
  * spike/fixtures/) must be present — without it the survey GCs load differently (223 instead of 225 grid
- * connections) and the anchors shift. {@link DemoData#assertFixture()} says so out loud rather than letting
+ * connections) and the anchors shift. {@link SurveyProvider#assertFixture()} says so out loud rather than letting
  * a missing fixture look like a physics regression.
  *
  * <p>Ported 2026-07-25 from the lux-refactor spike gate program
@@ -39,8 +39,8 @@ public class RunTest {
 
     @Test
     void businessparkLoadsRunsAndHitsItsAnchors() {
-        DemoData.assertFixture();
-        Loader loader = new Loader(ProjectData.businesspark(), User.builder().build());
+        SurveyProvider.assertFixture();
+        Loader loader = Loader.builder().project(ProjectSettings.businesspark()).user(User.builder().build()).build();
         EnergyModel em = loader.loadAndBuild();
 
         System.out.println("=== model built ===");

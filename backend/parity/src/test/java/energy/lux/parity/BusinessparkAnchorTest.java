@@ -1,8 +1,8 @@
 package energy.lux.parity;
-import energy.lux.loader.temporary.DemoData;
+import energy.lux.loader.temporary.SurveyProvider;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.loader.datarecords.ProjectData;
+import energy.lux.loader.ProjectSettings;
 import energy.lux.testsupport.*;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
  * presets and legitimately prints 17052.48 / 2462.59 — a different measurement, not a regression.
  *
  * <p>Needs the survey fixture (13 surveys → 225 grid connections / 1491 energy assets). Without it the model
- * loads 223 connections and every anchor shifts; {@link DemoData#assertFixture()} says so instead of letting
+ * loads 223 connections and every anchor shifts; {@link SurveyProvider#assertFixture()} says so instead of letting
  * that look like a physics regression.
  *
  * <p>One model per JVM — see {@link AnchorCheck} for the process-wide-RNG measurement behind that rule, and
@@ -30,10 +30,9 @@ public class BusinessparkAnchorTest {
 
     @Test
     void anchorsAreBitIdenticalAndBalanceCloses() {
-        DemoData.assertFixture();
+        SurveyProvider.assertFixture();
         long t0 = System.currentTimeMillis();
-        EnergyModel em = ParityHarness.buildAndRun(
-                DemoData.businessparkDb(), ProjectData.businesspark(), false, AnchorCheck.SCENARIO, null);
+        EnergyModel em = ParityHarness.buildAndRun(ProjectSettings.businesspark(), false, AnchorCheck.SCENARIO, null);
         AnchorCheck.report("BUSINESSPARK", em, t0);
 
         AnchorCheck.assertAnchors("BUSINESSPARK", em, 47786.55129723124, 37983.879497671085);
