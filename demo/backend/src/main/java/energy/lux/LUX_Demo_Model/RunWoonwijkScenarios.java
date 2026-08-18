@@ -1,11 +1,16 @@
 package energy.lux.LUX_Demo_Model;
 
+import java.util.List;
+import java.util.Locale;
+
 import energy.lux.engine.EnergyModel;
-import energy.lux.loader.*;
+import energy.lux.loader.InterfaceStartup;
+import energy.lux.loader.Loader;
+import energy.lux.loader.User;
 import energy.lux.loader.datarecords.ProjectData;
-import energy.lux.uiservices.catalog.*;
 import energy.lux.loader.temporary.RepoRoot;
-import java.util.*;
+import energy.lux.uiservices.catalog.SliderCatalog;
+import energy.lux.uiservices.catalog.SliderEffects;
 
 /**
  * PHASE 2 (Demo_Woonwijk): run the THREE 2030-Woonwijk household scenarios headless and print a KPI line per
@@ -52,7 +57,7 @@ public final class RunWoonwijkScenarios {
             SliderEffects.resetPublicChargersStubFlag(); // per-scenario (fresh load): report charger status honestly
 
             long t0 = System.currentTimeMillis();
-            HeadlessLoader loader = new HeadlessLoader(db, ProjectData.woonwijk(), User.builder().build());
+            Loader loader = new Loader(db, ProjectData.woonwijk(), User.builder().build());
             EnergyModel em = loader.loadAndBuild();
 
             SliderCatalog catalog = SliderCatalog.forProject(em, true);

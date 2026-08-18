@@ -2,18 +2,15 @@ package energy.lux.loader;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.NationalEnergyMarket;
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
-
 import energy.lux.loader.datarecords.ProjectData;
-import energy.lux.loader.temporary.LoaderRandom;
-
 import energy.lux.loader.gridconnectionbuilders.BatteryBuilder;
 import energy.lux.loader.gridconnectionbuilders.ChargingStationBuilder;
+import energy.lux.loader.gridconnectionbuilders.CustomGCBuilder;
 import energy.lux.loader.gridconnectionbuilders.ElectrolyserBuilder;
 import energy.lux.loader.gridconnectionbuilders.GenericCompanyBuilder;
 import energy.lux.loader.gridconnectionbuilders.HouseBuilder;
@@ -21,6 +18,7 @@ import energy.lux.loader.gridconnectionbuilders.SolarParkBuilder;
 import energy.lux.loader.gridconnectionbuilders.WindFarmBuilder;
 import energy.lux.loader.gridconnectionbuilders.ZormCompanyBuilder;
 import energy.lux.loader.optionlists.OL_SurveyType;
+import energy.lux.loader.temporary.LoaderRandom;
 
 public final class Loader {
 
@@ -75,6 +73,7 @@ public final class Loader {
     private final ElectrolyserBuilder electrolyserBuilder = new ElectrolyserBuilder();
     private final BatteryBuilder batteryBuilder = new BatteryBuilder();
     private final HouseBuilder houseBuilder = new HouseBuilder();
+    private final CustomGCBuilder customGCBuilder = new CustomGCBuilder();
 
 
     public Loader(String dbBasePath, ProjectData project, User user) {
@@ -125,8 +124,7 @@ public final class Loader {
         remainingTotalsManager.initializeModelTotals(project, user);
 
         //Support builder: needs to be created before other builders
-        energyAssetCreator = new EnergyAssetCreator(energyModel, energyModel.p_timeParameters, avgc_data,
-                remainingTotalsManager, project, random);
+        energyAssetCreator = new EnergyAssetCreator(energyModel, energyModel.p_timeParameters, avgc_data, random);
 
         // --- configure engine (f_configureEngine_default order) ---
         engineProfileBuilder.f_setEngineProfiles(db.defaultProfiles_data, db.c_customProfiles_data, energyModel);
@@ -151,6 +149,9 @@ public final class Loader {
         //Create houses
         houseBuilder.f_createHouses(SubScope.f_getBuildingsInSubScope(db.c_houseBuilding_data), energyModel,
                 energyAssetCreator, gisBuilder, avgc_data, random);
+
+        //Create custom GCs: LAST GC builder, so it can look up and change anything the others made.
+        customGCBuilder.buildCustomGC(energyModel, energyAssetCreator, gisBuilder, avgc_data);
 
         //After all 'agents' are created, initialize the engine: Last connections will be made.
         energyModel.f_initializeEngine();

@@ -120,6 +120,9 @@ public final class GenericCompanyBuilder {
                 double yearlyGasDemand_m3 = Remaining_gas_demand_m3_p_m2_yr * companyGC.p_floorSurfaceArea_m2;
                 double ratioGasUsedForHeating = 1;
                 OL_GridConnectionHeatingType heatingType = avgc_data.p_avgCompanyHeatingMethod;
+                // NO gas-pool subtraction here: the source gates it on p_owner.p_detailedCompany, which every
+                // generic company sets false (line 65) and nothing ever flips -> only ZormCompanyBuilder's survey
+                // companies (p_detailedCompany = true) give their gas back to the pool.
                 double maxHeatOutputPower_kW = energyAssetCreator.f_createHeatProfileFromAnnualGasTotal(companyGC, heatingType, yearlyGasDemand_m3, ratioGasUsedForHeating);
                 energyAssetCreator.f_addHeatAsset(companyGC, heatingType, maxHeatOutputPower_kW);
                 companyGC.f_addHeatManagement(heatingType, false);

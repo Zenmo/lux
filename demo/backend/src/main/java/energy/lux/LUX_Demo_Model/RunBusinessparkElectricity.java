@@ -1,12 +1,14 @@
 package energy.lux.LUX_Demo_Model;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_RapidRunData;
-import energy.lux.loader.*;
+import energy.lux.loader.Loader;
+import energy.lux.loader.User;
 import energy.lux.loader.datarecords.ProjectData;
-import energy.lux.uiservices.results.RapidRunSerializer;
 import energy.lux.loader.temporary.RepoRoot;
-import java.nio.file.*;
+import energy.lux.uiservices.results.RapidRunSerializer;
 
 /**
  * PHASE 2 milestone entry point: load BUSINESSPARK "Huidige situatie" (electricity, Stage-A production
@@ -24,7 +26,7 @@ public final class RunBusinessparkElectricity {
                 : repoRoot + "/spike/out/businesspark_huidige_electricity.json";
 
         long t0 = System.currentTimeMillis();
-        HeadlessLoader loader = new HeadlessLoader(db, ProjectData.businesspark(), User.builder().build());
+        Loader loader = new Loader(db, ProjectData.businesspark(), User.builder().build());
         EnergyModel em = loader.loadAndBuild();
         long tBuilt = System.currentTimeMillis();
         em.f_runRapidSimulation();

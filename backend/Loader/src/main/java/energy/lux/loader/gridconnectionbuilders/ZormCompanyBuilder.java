@@ -30,6 +30,27 @@ import java.util.*;
 import energy.lux.loader.RemainingTotalsManager;
 import energy.lux.loader.DataReader;
 
+/**
+ * Builds the survey ("Zorm") companies and their energy assets.
+ *
+ * <p><b>REMAINING TOTALS.</b> Every GC built here hangs off a {@code survey_owner} with
+ * {@code p_detailedCompany = true} (set once per survey, never reassigned), so the source's
+ * {@code if (p_owner.p_detailedCompany)} gate around each gas subtraction is always taken and is NOT written out
+ * below -- the ELECTRICITY and GAS DELIVERY subtractions here run unconditionally. That gate is why this is the
+ * only builder drawing those two pools down: {@code GenericCompanyBuilder} sets {@code p_detailedCompany = false}
+ * (and {@code HouseBuilder} never touches the manager at all).
+ *
+ * <p>The delivery pools are NOT the whole manager, though. The VEHICLE pool
+ * ({@code adjustRemainingNumberOfVehiclesCompanies}) is ungated and both this builder and
+ * {@code GenericCompanyBuilder} draw it down; the anonymous-company and floor-surface DENOMINATORS
+ * ({@code adjustTotalNumberOfAnonymousCompanies}, {@code adjustTotalFloorSurfaceAnonymousCompanies_m2},
+ * {@code adjustRemainingNumberOfAnonymousCompaniesForVehicleType}) are written only by
+ * {@code GenericCompanyBuilder}, which fills them before {@code finalizeRemainingTotalsDistributionCompanies}
+ * and then spreads the leftovers over its companies.
+ *
+ * <p>The delivery subtractions live here rather than in {@code EnergyAssetCreator}: the creators return the
+ * amount they consumed and this builder applies it.
+ */
 public final class ZormCompanyBuilder {
 
     private int v_numberOfSurveyCompanyGC;
@@ -335,7 +356,7 @@ public final class ZormCompanyBuilder {
             current_scenario_list.setCurrentPhysicalConnectionCapacity_kW(companyGC.v_liveConnectionMetaData.getPhysicalCapacity_kW());
 
             String profileName = "default_office_electricity_demand_fr";
-            boolean createdTimeSeriesAssets = f_createElectricityTimeSeriesAssets(companyGC, gridConnection, energyModel, energyAssetCreator); // METERED (vallum quarter-hourly)
+            boolean createdTimeSeriesAssets = f_createElectricityTimeSeriesAssets(companyGC, gridConnection, energyModel, energyAssetCreator, p_remainingTotals); // METERED (vallum quarter-hourly)
             if (createdTimeSeriesAssets) {
                 if (!project.create_current_electricity_ea()) {
                     createElectricEA = false;
@@ -691,8 +712,12 @@ public final class ZormCompanyBuilder {
      * per-GC electricity consumption profile from the survey's quarter-hourly delivery/feed-in/production +
      * heat-pump series. Delivery is the minimum requirement (null -> return false, caller falls back to the
      * annual-total path).
+     *
+     * <p>POOL: the creator returns the NETT delivery (delivery - feedin) and the subtraction happens here
+     * (Functions.java:1936). The source has no {@code p_detailedCompany} gate on this path at all — the gas paths
+     * do, but it is always true for survey companies, so every subtraction in this builder is unconditional.
      */
-    private boolean f_createElectricityTimeSeriesAssets(GridConnection gridConnection, com.zenmo.zummon.companysurvey.GridConnection gridConnectionSurvey, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator) {
+    private boolean f_createElectricityTimeSeriesAssets(GridConnection gridConnection, com.zenmo.zummon.companysurvey.GridConnection gridConnectionSurvey, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, RemainingTotalsManager p_remainingTotals) {
         var electricitySurvey = gridConnectionSurvey.getElectricity();
         double[] deliveryTimeSeries_kWh = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(electricitySurvey.getQuarterHourlyDelivery_kWh(), energyModel.p_timeParameters);
         if (deliveryTimeSeries_kWh == null) {
@@ -702,7 +727,8 @@ public final class ZormCompanyBuilder {
         double[] productionTimeSeries_kWh = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(electricitySurvey.getQuarterHourlyProduction_kWh(), energyModel.p_timeParameters);
         Double pvPower_kW = Optional.ofNullable(gridConnectionSurvey.getSupply().getPvInstalledKwp()).map(it -> (double) it).orElse(null);
         double[] heatPumpElectricityTimeSeries_kWh = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(gridConnectionSurvey.getHeat().getHeatPumpElectricityConsumptionTimeSeries_kWh(), energyModel.p_timeParameters);
-        energyAssetCreator.f_createPreprocessedElectricityProfile_PV(gridConnection, deliveryTimeSeries_kWh, feedInTimeSeries_kWh, productionTimeSeries_kWh, pvPower_kW, heatPumpElectricityTimeSeries_kWh);
+        double nettDelivery_kWh = energyAssetCreator.f_createPreprocessedElectricityProfile_PV(gridConnection, deliveryTimeSeries_kWh, feedInTimeSeries_kWh, productionTimeSeries_kWh, pvPower_kW, heatPumpElectricityTimeSeries_kWh);
+        p_remainingTotals.adjustRemainingElectricityDeliveryCompanies_kWh(gridConnection, -nettDelivery_kWh);
         gridConnection.v_hasQuarterHourlyValues = true;
         return true;
     }
@@ -861,8 +887,12 @@ public final class ZormCompanyBuilder {
         } else if (surveyGC.getNaturalGas().getAnnualDelivery_m3() != null && surveyGC.getNaturalGas().getAnnualDelivery_m3() > 0) {
             double yearlyGasDelivery_m3 = surveyGC.getNaturalGas().getAnnualDelivery_m3();
             energyAssetCreator.f_createGasProfileFromAnnualGasTotal(engineGC, yearlyGasDelivery_m3);
+            p_remainingTotals.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3);
         } else {
-            energyAssetCreator.f_createGasProfileFromEstimates(engineGC);
+            double estimatedGasDelivery_m3 = energyAssetCreator.f_createGasProfileFromEstimates(engineGC);
+            // FAITHFUL BUG (Functions.java:4184): the estimates path subtracts its estimate from the gas pool
+            // TWICE — once itself, once via the annual-total delegate it calls. Replicated as the 2x factor.
+            p_remainingTotals.adjustRemainingGasDeliveryCompanies_m3(engineGC, -2 * estimatedGasDelivery_m3);
         }
     }
 
@@ -881,9 +911,7 @@ public final class ZormCompanyBuilder {
         J_ProfilePointer profilePointer = EngineProfileBuilder.f_createEngineProfile(energyModel, energyAssetName, a_arguments_hr, profile_m3pqh, OL_ProfileUnits.KWHPQUARTERHOUR); // passes RAW m3 array, not profile_kW (bug)
         J_EAProfile j_ea = new J_EAProfile(engineGC, OL_EnergyCarriers.METHANE, profilePointer, null, energyModel.p_timeParameters);
         j_ea.setEnergyAssetName(energyAssetName);
-        if (engineGC.p_owner.p_detailedCompany) {
-            p_remainingTotals.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3pa);
-        }
+        p_remainingTotals.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3pa);
     }
 
     private double f_createHeatProfileFromGasSurvey(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC, OL_GridConnectionHeatingType heatingType, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, RemainingTotalsManager p_remainingTotals) {
@@ -892,7 +920,9 @@ public final class ZormCompanyBuilder {
         } else if (surveyGC.getNaturalGas().getAnnualDelivery_m3() != null && surveyGC.getNaturalGas().getAnnualDelivery_m3() > 0) {
             double yearlyGasDelivery_m3 = surveyGC.getNaturalGas().getAnnualDelivery_m3();
             double ratioGasUsedForHeating = f_getRatioGasUsedForHeating(surveyGC);
-            return energyAssetCreator.f_createHeatProfileFromAnnualGasTotal(engineGC, heatingType, yearlyGasDelivery_m3, ratioGasUsedForHeating);
+            double maxHeatOutputPower_kW = energyAssetCreator.f_createHeatProfileFromAnnualGasTotal(engineGC, heatingType, yearlyGasDelivery_m3, ratioGasUsedForHeating);
+            p_remainingTotals.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3);
+            return maxHeatOutputPower_kW;
         } else {
             return energyAssetCreator.f_createHeatProfileFromEstimates(engineGC);
         }
@@ -913,9 +943,7 @@ public final class ZormCompanyBuilder {
         J_ProfilePointer profilePointer = EngineProfileBuilder.f_createEngineProfile(energyModel, energyAssetName, a_arguments_hr, profile_kWhpqh, OL_ProfileUnits.KWHPQUARTERHOUR);
         J_EAProfile j_ea = new J_EAProfile(engineGC, OL_EnergyCarriers.HEAT, profilePointer, null, energyModel.p_timeParameters);
         j_ea.setEnergyAssetName(energyAssetName);
-        if (engineGC.p_owner.p_detailedCompany) {
-            p_remainingTotals.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3pa);
-        }
+        p_remainingTotals.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3pa);
         return com.anylogic.engine.UtilitiesArray.max(profile_m3pqh) / dataTimeStep_h; // RAW m3 peak/0.25, NOT the kWh heat peak (bug, keep faithful)
     }
 

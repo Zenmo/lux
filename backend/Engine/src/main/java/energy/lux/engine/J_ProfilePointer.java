@@ -1,14 +1,11 @@
 package energy.lux.engine;
 
-import static com.anylogic.engine.Utilities.*;
-import static com.anylogic.engine.UtilitiesArray.*;
-import static com.anylogic.engine.UtilitiesCollection.*;
-
-import com.anylogic.engine.*;
-import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.*;
+import static com.anylogic.engine.Utilities.traceln;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-import energy.lux.engine.energyassets.J_EAProfile;
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
+
 import energy.lux.engine.optionlists.OL_ProfileUnits;
 
 /**

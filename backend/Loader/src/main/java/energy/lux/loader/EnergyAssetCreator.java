@@ -11,8 +11,6 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.J_ProfilePointer;
 import energy.lux.engine.dataclasses.J_AVGC_data;
-import energy.lux.loader.datarecords.ProjectData;
-import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.engine.dataclasses.J_HeatingPreferences;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.energyassets.J_EABuilding;
@@ -33,57 +31,31 @@ import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
-import energy.lux.engine.optionlists.OL_GridNodeType;
 import energy.lux.engine.optionlists.OL_GridConnectionInsulationLabel;
+import energy.lux.engine.optionlists.OL_GridNodeType;
 import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
 import energy.lux.engine.optionlists.OL_VehicleType;
+import energy.lux.loader.temporary.LoaderRandom;
 
-/**
- * The loader's energy-asset creators: every {@code f_add*} / {@code f_create*} that attaches an ENERGY ASSET
- * (or its profile) to an already-built GridConnection. These are leaves — they are called from every
- * GridConnection builder in {@code energy.lux.loader.gridconnectionbuilders} as well as from the loader
- * itself, and grouping them keeps the one shared copy of each asset convention (capacities, profile names,
- * faithful bugs) in a single place.
- *
- * <p>One instance per model build, constructed by the loader once its own state is ready and then handed to
- * the builders as an argument. The context the creators read is held as FIELDS ({@code energyModel},
- * {@code timeParameters}, {@code avgcData}, {@code remainingTotalsManager}, {@code projectData},
- * {@code random}) rather than threaded through every signature, so the method bodies stay verbatim — same
- * AnyLogic line references, same documented bugs.
- *
- * <p><b>RNG:</b> {@link #f_addFuelVehicle} (PETROLEUM_FUEL CAR branch only), {@link #f_addBuildingHeatModel}
- * (NONE/UNKNOWN insulation) and {@link #f_getDHWProfile} (non-empty pool) draw from the shared
- * {@code random} stream. Call order is fixed by the callers and must not be reordered here.
- *
- * <p><b>NOT PORTED</b> (no headless implementation exists to move): {@code f_addPTProductionAsset}
- * (solar-thermal production).
- *
- * <p><i>PORT-DOC (bucket B) — written for the lux2 port, not AnyLogic-era text.</i>
- */
 public final class EnergyAssetCreator {
 
     private final EnergyModel energyModel;
     private final J_TimeParameters timeParameters;
     private final J_AVGC_data avgcData;
-    private final RemainingTotalsManager remainingTotalsManager;
-    private final ProjectData projectData;
     private final LoaderRandom random;
 
     /**
-     * CONSTRUCTION ORDER: {@code remainingTotalsManager} is captured here, so this must be built AFTER the
-     * manager exists (Loader.loadAndBuild, right after {@code initializeModelTotals}) and before the
-     * first GridConnection builder runs. Building it earlier captures a null manager.
+     * CONSTRUCTION ORDER: only engine/config state is captured, so this may be built as soon as
+     * {@code energyModel}, the AVGC data and the project record exist (Loader.loadAndBuild) and before the
+     * first GridConnection builder runs.
      */
     public EnergyAssetCreator(EnergyModel energyModel, J_TimeParameters timeParameters, J_AVGC_data avgcData,
-                              RemainingTotalsManager remainingTotalsManager, ProjectData projectData,
                               LoaderRandom random) {
         this.energyModel = energyModel;
         this.timeParameters = timeParameters;
         this.avgcData = avgcData;
-        this.remainingTotalsManager = remainingTotalsManager;
-        this.projectData = projectData;
         this.random = random;
     }
 
@@ -91,22 +63,20 @@ public final class EnergyAssetCreator {
 
     /** f_addElectricityDemandProfile (Functions.java:928), else branch (hasQuarterlyData=false always for the
      *  generic-company/house base loads). The J_EAConsumption ctor self-attaches to the parent GC.
-     *  WOONWIJK OVERRIDE (LUX_Demo_Woonwijk.alp:32-33 routes to :886-889): a GC whose id contains "school"
-     *  gets a J_EAProfile on the MEASURED "school" custom profile (absolute kWh/quarter) instead — the computed
-     *  pool demand is DISCARDED (verbatim: the source does not give it back to the pool, and the school's floor
-     *  stays in the pool denominator, so the other five utilities are untouched). BUSINESSPARK has no such
-     *  override -> residential-gated. */
-    public void f_addElectricityDemandProfile(GridConnection parentGC, double yearlyElectricityDemand_kWh,
-                                                     Double pvPower_kW, boolean hasQuarterlyData, String profileName) {
-        if (projectData.residential() && parentGC.p_gridConnectionID.contains("school")) {
-            J_ProfilePointer profilePointer = energyModel.f_findProfile("school");
-            new J_EAProfile(parentGC, OL_EnergyCarriers.ELECTRICITY, profilePointer,
-                    OL_AssetFlowCategories.fixedConsumptionElectric_kW, timeParameters);
-            return;
+     *  WOONWIJK OVERRIDE (LUX_Demo_Woonwijk.alp:32-33 routes to :886-889) — the "school" GC swapping its computed
+     *  pool demand for the MEASURED "school" custom profile — used to live here behind a residential gate. It now
+     *  runs as a post-pass in {@code CustomGCBuilder.buildCustomGC}, which lets this leaf stay project-agnostic:
+     *  the consumption asset is built unconditionally here and replaced there. Same result (Woonwijk anchors
+     *  unchanged), but note the asset is now CREATED and then REMOVED rather than never created. */
+    public void f_addElectricityDemandProfile(GridConnection parentGC, double yearlyElectricityDemand_kWh, Double pvPower_kW, boolean hasQuarterlyData, String profileName) {
+        if (hasQuarterlyData) { // Add quarterly electricity data pattern if available 
+           throw new RuntimeException("Loading profile data from excels in loader function itself is no longer supported! -> Add profile data to the survey!");
+        } 
+        else{
+            J_ProfilePointer profilePointer = energyModel.f_findProfile(profileName);
+            new J_EAConsumption(parentGC, OL_EnergyAssetType.ELECTRICITY_DEMAND, profileName, yearlyElectricityDemand_kWh,
+                    OL_EnergyCarriers.ELECTRICITY, timeParameters, profilePointer);
         }
-        J_ProfilePointer profilePointer = energyModel.f_findProfile(profileName);
-        new J_EAConsumption(parentGC, OL_EnergyAssetType.ELECTRICITY_DEMAND, profileName, yearlyElectricityDemand_kWh,
-                OL_EnergyCarriers.ELECTRICITY, timeParameters, profilePointer);
     }
 
     /**
@@ -114,9 +84,11 @@ public final class EnergyAssetCreator {
      * time series from metered delivery/feed-in/production (+PV estimate) and registers it as a per-GC
      * {@code fixedConsumptionElectric_kW} {@link J_EAProfile}; if a heat-pump series is present, it is split into
      * a separate {@code heatPumpElectricityConsumption_kW} asset and subtracted from the default consumption.
-     * The RemainingElectricityDelivery adjustment uses the NETT delivery (delivery - feedin), verbatim.
+     *
+     * <p>Returns the NETT delivery (delivery - feedin) this GC consumed from the pool -- verbatim the amount the
+     * source subtracted here. The caller owns the {@code RemainingElectricityDeliveryCompanies} subtraction.
      */
-    public void f_createPreprocessedElectricityProfile_PV(GridConnection parentGC, double[] yearlyElectricityDelivery_kWh, double[] yearlyElectricityFeedin_kWh, double[] yearlyElectricityProduction_kWh, Double pvPower_kW, double[] yearlyHeatPumpElectricityConsumption_kWh) {
+    public double f_createPreprocessedElectricityProfile_PV(GridConnection parentGC, double[] yearlyElectricityDelivery_kWh, double[] yearlyElectricityFeedin_kWh, double[] yearlyElectricityProduction_kWh, Double pvPower_kW, double[] yearlyHeatPumpElectricityConsumption_kWh) {
         double extraConsumption_kWh = 0;
         double nettDelivery_kWh;
         double[] yearlyElectricityConsumption_kWh = new double[yearlyElectricityDelivery_kWh.length];
@@ -141,7 +113,7 @@ public final class EnergyAssetCreator {
                     yearlyElectricityConsumption_kWh[i] = Math.max(0, estimatedConsumption_kWh);
                 }
             } else { // delivery + pvPower only, no feedin
-                // DEMO TUNING (Auke-authorized 2026-07-13; weekend, no Vallum re-capture). The BUSINESSPARK survey
+                // todo: DEMO TUNING (Auke-authorized 2026-07-13; weekend, no Vallum re-capture). The BUSINESSPARK survey
                 // fixture (2026-07-11) is delivery-only for its 6 PV companies (GC 1115/1120/1121/1126/1128/1133);
                 // it lacks the feed-in/production quarter-hour series the golden (2026-07-10, a DIFFERENT Vallum
                 // snapshot) ran with. The verbatim AnyLogic reconstruction (Functions.java:1921-1935, else-branch
@@ -175,7 +147,6 @@ public final class EnergyAssetCreator {
             yearlyElectricityConsumption_kWh = yearlyElectricityDelivery_kWh;
             nettDelivery_kWh = Arrays.stream(yearlyElectricityDelivery_kWh).sum();
         }
-        remainingTotalsManager.adjustRemainingElectricityDeliveryCompanies_kWh(parentGC, -nettDelivery_kWh);
         if (extraConsumption_kWh > 1) {
             Utilities.traceln("... negative consumption of: %s kWh", extraConsumption_kWh);
             Utilities.traceln("Consumption profile was capped to 0kW");
@@ -198,6 +169,7 @@ public final class EnergyAssetCreator {
         J_ProfilePointer profilePointer = EngineProfileBuilder.f_createEngineProfile(energyModel, energyAssetName, timeAxis_h, yearlyElectricityConsumption_kWh, OL_ProfileUnits.KWHPQUARTERHOUR);
         J_EAProfile profile = new J_EAProfile(parentGC, OL_EnergyCarriers.ELECTRICITY, profilePointer, OL_AssetFlowCategories.fixedConsumptionElectric_kW, timeParameters);
         profile.setEnergyAssetName(energyAssetName);
+        return nettDelivery_kWh;
     }
 
     /**
@@ -290,34 +262,38 @@ public final class EnergyAssetCreator {
      * f_createGasProfileFromAnnualGasTotal (Functions.java:4027) — NEW. METHANE. Annual gas m3 -&gt; METHANE_DEMAND
      * consumption on the default building-heat profile. Distinct from the HEAT-carrier
      * {@link #f_createHeatProfileFromAnnualGasTotal} (overloaded name in source, split here by arity).
+     *
+     * <p>POOL: the source also subtracts {@code yearlyGasDelivery_m3} from RemainingGasDeliveryCompanies; the
+     * caller passes that amount in, so the caller does the subtraction.
      */
     public void f_createGasProfileFromAnnualGasTotal(GridConnection engineGC, double yearlyGasDelivery_m3) {
         double yearlyGasConsumption_kWh = yearlyGasDelivery_m3 * avgcData.p_gas_kWhpm3;
         String profileName = "default_building_heat_demand_fr";
         J_ProfilePointer buildingHeatConsumptionProfile = energyModel.f_findProfile(profileName);
         new J_EAConsumption(engineGC, OL_EnergyAssetType.METHANE_DEMAND, profileName, yearlyGasConsumption_kWh, OL_EnergyCarriers.METHANE, timeParameters, buildingHeatConsumptionProfile);
-        if (engineGC.p_owner.p_detailedCompany) {
-            remainingTotalsManager.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3);
-        }
     }
 
     /**
      * f_createGasProfileFromEstimates (Functions.java:4184) — NEW. METHANE. Floor-area * avg gas intensity, then
-     * annual-total. Bug-faithful: this subtracts from the gas pool AND the delegate
-     * {@link #f_createGasProfileFromAnnualGasTotal} subtracts AGAIN -&gt; DOUBLE subtraction (keep faithful).
+     * annual-total. Returns the ESTIMATED yearly gas delivery (m3) it consumed from the pool.
+     *
+     * <p>POOL / FAITHFUL BUG: the source subtracts this estimate from RemainingGasDeliveryCompanies TWICE — once
+     * here, once in the {@link #f_createGasProfileFromAnnualGasTotal} delegate. The single return value is
+     * per-subtraction, so the caller must apply it TWICE to keep the bug.
      */
-    public void f_createGasProfileFromEstimates(GridConnection engineGC) {
+    public double f_createGasProfileFromEstimates(GridConnection engineGC) {
         double yearlyGasDelivery_m3 = engineGC.p_floorSurfaceArea_m2 * avgcData.p_avgCompanyGasConsumption_m3pm2;
-        f_createGasProfileFromAnnualGasTotal(engineGC, yearlyGasDelivery_m3); // also adjusts the pool ...
-        if (engineGC.p_owner.p_detailedCompany) {
-            remainingTotalsManager.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3); // ... and this adjusts AGAIN -> DOUBLE subtraction (bug, keep faithful)
-        }
+        f_createGasProfileFromAnnualGasTotal(engineGC, yearlyGasDelivery_m3);
+        return yearlyGasDelivery_m3;
     }
 
     // ------------------------------------------------------------------ heat (HEAT) leaves
 
     /** f_createHeatProfileFromAnnualGasTotal (Functions.java:4009-4025): gas m3 -> HEAT demand (default building
-     *  heat profile) via the gas-to-heat efficiency. Returns the peak heat power (kW) sizing the heat asset. */
+     *  heat profile) via the gas-to-heat efficiency. Returns the peak heat power (kW) sizing the heat asset.
+     *  POOL: the source also subtracts {@code yearlyGasDelivery_m3} from RemainingGasDeliveryCompanies, gated on
+     *  {@code p_owner.p_detailedCompany} -- true only for ZormCompanyBuilder's survey companies, so that builder
+     *  does the subtraction (it passes the amount in) and GenericCompanyBuilder deliberately does not. */
     public double f_createHeatProfileFromAnnualGasTotal(GridConnection engineGC, OL_GridConnectionHeatingType heatingType,
                                                                double yearlyGasDelivery_m3, double ratioGasUsedForHeating) {
         double gasToHeatEfficiency = f_getGasToHeatEfficiency(heatingType);
@@ -326,9 +302,6 @@ public final class EnergyAssetCreator {
         J_ProfilePointer profilePointer = energyModel.f_findProfile(profileName);
         new J_EAConsumption(engineGC, OL_EnergyAssetType.HEAT_DEMAND, profileName, yearlyConsumptionHeat_kWh,
                 OL_EnergyCarriers.HEAT, timeParameters, profilePointer);
-        if (engineGC.p_owner.p_detailedCompany) { // false for generic companies -> no-op (survey coupling; P2-P6)
-            remainingTotalsManager.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3);
-        }
         return yearlyConsumptionHeat_kWh * com.anylogic.engine.UtilitiesArray.max(profilePointer.getAllValues())
                 / timeParameters.getTimeStep_h();
     }

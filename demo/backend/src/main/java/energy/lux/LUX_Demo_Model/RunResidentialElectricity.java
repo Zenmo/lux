@@ -4,7 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.loader.HeadlessLoader;
+import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import energy.lux.loader.datarecords.ProjectData;
 import energy.lux.loader.temporary.RepoRoot;
@@ -34,7 +34,7 @@ public final class RunResidentialElectricity {
                 : repoRoot + "/spike/out/woonwijk_huidige_electricity.json";
 
         long t0 = System.currentTimeMillis();
-        HeadlessLoader loader = new HeadlessLoader(db, ProjectData.woonwijk(), User.builder().build());
+        Loader loader = new Loader(db, ProjectData.woonwijk(), User.builder().build());
         EnergyModel em = loader.loadAndBuild();
         long tBuilt = System.currentTimeMillis();
         em.f_runRapidSimulation();
