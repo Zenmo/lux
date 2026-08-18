@@ -5,6 +5,7 @@ import java.util.List;
 import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.loader.optionlists.OL_SurveyType;
+import energy.lux.loader.temporary.DemoData;
 
 /**
  * ProjectData
@@ -23,6 +24,11 @@ public class ProjectData {
 
 		//Database names
 		List<String[]> databaseNames;
+
+		// Base path of the HSQLDB dataset this project loads ("<...>/database/db", no extension). Read by
+		// DataReader.readDatabase, which also derives the sibling data_Generic folder from it. Was a separate
+		// Loader constructor argument until it moved here — a project and its dataset always travelled together.
+		String dbBasePath;
 
 		//Map centre coordinates
 		Double map_centre_latitude;
@@ -112,6 +118,7 @@ public class ProjectData {
 		// so every future capture reads the real value (no back-fit) and this becomes a faithful data-read.
 		final double bpCompanyElectricityPool_kWh = 17_023_789.0;
 		return ProjectData.builder()
+			.dbBasePath(DemoData.businessparkDb())
 			.project_name("Demo_Bedrijventerrein")
 			.survey_type(OL_SurveyType.ZORM)
 			.grid_operator(OL_GridOperator.ENEXIS)
@@ -146,6 +153,7 @@ public class ProjectData {
 	 */
 	public static ProjectData woonwijk() {
 		return ProjectData.builder()
+			.dbBasePath(DemoData.woonwijkDb())
 			.project_name("Demo_Woonwijk")
 			.survey_type(OL_SurveyType.NONE)
 			.grid_operator(OL_GridOperator.LIANDER)

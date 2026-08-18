@@ -45,6 +45,7 @@ public final class DataReader implements AutoCloseable {
     public DataReader() {
     }
 
+    //ProjectData als input moet er nog uitgeschreven worden!!!
     void readDatabase(String dbBasePath, ProjectData project, User user) {
 
         String url = "jdbc:hsqldb:file:" + dbBasePath.replace('\\', '/') + ";readonly=true;shutdown=false";
@@ -65,7 +66,7 @@ public final class DataReader implements AutoCloseable {
             setWindfarm_data();
             if (tableExists("ELECTROLYSERS")) setElectrolyser_data();        // absent for Woonwijk
             setBattery_data();
-            setChargingstation_data(project);
+            setChargingstation_data();
             setCable_data();
         } catch (SQLException e) {
             throw new RuntimeException("f_readDatabase failed", e);
@@ -437,7 +438,7 @@ public final class DataReader implements AutoCloseable {
         }
     }
 
-    private void setChargingstation_data(ProjectData project) throws SQLException {
+    private void setChargingstation_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM CHARGINGSTATIONS")) {
             while (rs.next()) {
                 c_chargingstation_data.add(ChargingstationData.builder()
@@ -453,16 +454,24 @@ public final class DataReader implements AutoCloseable {
                         .gridnode_id(str(rs, "GRIDNODE_ID"))
                         .connection_capacity_kw(dblN(rs, "CONNECTION_CAPACITY_KW"))
                         .vehicle_type(enumOf(OL_VehicleType.class, str(rs, "VEHICLE_TYPE")))
-                        // WOONWIJK BUG-COMPAT: the demo's builder never reads this column — LUX_Demo_Woonwijk.alp:569
-                        // comments .uses_charging_sessions(...) out, and ChargingstationData is a bare boolean in a
-                        // @lombok.Builder class (Class.ChargingstationData.java:22, no @Builder.Default) -> FALSE,
-                        // even though the db says TRUE for all 20 rows. FALSE routes f_createChargingStations into the
-                        // default-EV branch (numberOfSockets x p_defaultNrOfVehiclesPerChargerSocket = 4 EVs per
-                        // charger) — exactly what the RESIDENTIAL_Huidige golden shows (G1..G8 nAssets=4, ~54.6
-                        // MWh/yr). BUSINESSPARK's .alp DOES read the column (LUX_Demo_Bedrijventerrein.alp:549).
-                        // Both db.scripts HAVE the column, so this switch cannot be replaced by a tableExists /
-                        // column-presence probe — it is a per-project behaviour difference and must stay.
-                        .uses_charging_sessions(project.residential() ? false : rs.getBoolean("USES_CHARGING_SESSIONS"))
+                        // Plain column read for BOTH projects. There used to be a `project.residential() ? false :`
+                        // override here, reproducing a WOONWIJK BUG: the demo's builder never reads this column
+                        // (LUX_Demo_Woonwijk.alp:569 comments .uses_charging_sessions(...) out, and
+                        // ChargingstationData is a bare boolean with no @Builder.Default -> FALSE) even though that
+                        // db.script said TRUE for all 20 rows. BUSINESSPARK's .alp DOES read the column
+                        // (LUX_Demo_Bedrijventerrein.alp:549), so the projects genuinely disagreed.
+                        //
+                        // The disagreement now lives in the DATA, not here: Demo_Woonwijk's db.script was changed to
+                        // USES_CHARGING_SESSIONS=FALSE on all 20 CHARGINGSTATIONS rows, which is the value the
+                        // AnyLogic model effectively used. FALSE routes f_createChargingStations into the default-EV
+                        // branch (numberOfSockets x p_defaultNrOfVehiclesPerChargerSocket = 4 EVs per charger) —
+                        // exactly what the RESIDENTIAL_Huidige golden shows (G1..G8 nAssets=4, ~54.6 MWh/yr).
+                        //
+                        // Demo_Woonwijk's db.script AND data_Demo_Woonwijk/Chargingstations_Demo_Woonwijk.xlsx were
+                        // both set to FALSE, so the dataset is self-consistent. TEMPORARY: the pair is to be
+                        // restored to the vendor TRUE later — at which point this read gives TRUE and the
+                        // RESIDENTIAL anchors move, so the override has to come back in some form.
+                        .uses_charging_sessions(rs.getBoolean("USES_CHARGING_SESSIONS"))
                         .number_of_sockets(integ(rs, "NUMBER_OF_SOCKETS"))
                         .power_per_socket_kw(dblN(rs, "POWER_PER_SOCKET_KW"))
                         .initially_active(rs.getBoolean("INITIALLY_ACTIVE"))

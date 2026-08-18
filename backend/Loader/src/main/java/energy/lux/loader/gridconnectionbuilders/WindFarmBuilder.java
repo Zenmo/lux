@@ -65,7 +65,7 @@ public final class WindFarmBuilder {
                 windfarm.v_isActive = dataWindfarm.initially_active();
 
                 //Create EA for the windturbine GC
-                energyAssetCreator.f_addWindProductionAsset(windfarm, "Windmill onshore", dataWindfarm.capacity_electric_kw());
+                energyAssetCreator.f_addWindProductionAsset(windfarm, "Windmill onshore", dataWindfarm.capacity_electric_kw(), energyModel);
 
                 //Set owner
                 ConnectionOwner owner;

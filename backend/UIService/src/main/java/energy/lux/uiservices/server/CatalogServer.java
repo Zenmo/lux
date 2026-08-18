@@ -600,7 +600,7 @@ public final class CatalogServer {
         List<Object> out = new ArrayList<>();
         List<NeighbourhoodRegions.Region> rows;
         try {
-            rows = NeighbourhoodRegions.read(resolve(dataset).db());
+            rows = NeighbourhoodRegions.read(resolve(dataset).config().dbBasePath());
         } catch (RuntimeException e) {
             return out; // unknown dataset / unreadable db: no regions, filter stays blocked-honest
         }
@@ -763,17 +763,15 @@ public final class CatalogServer {
     }
 
     /** db path + config + display label for a dataset id. */
-    private record DatasetSpec(String db, ProjectData config, String label) {}
+    /** The dataset path is no longer duplicated here — it rides along on {@code config.dbBasePath()}. */
+    private record DatasetSpec(ProjectData config, String label) {}
 
     private static DatasetSpec resolve(String dataset) {
-        String root = RepoRoot.get();
         switch (dataset) {
             case "businesspark":
-                return new DatasetSpec(root + "/demo/backend/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db",
-                        ProjectData.businesspark(), "Bedrijventerrein");
+                return new DatasetSpec(ProjectData.businesspark(), "Bedrijventerrein");
             case "woonwijk":
-                return new DatasetSpec(root + "/demo/backend/data/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db",
-                        ProjectData.woonwijk(), "Woonwijk");
+                return new DatasetSpec(ProjectData.woonwijk(), "Woonwijk");
             default:
                 throw new IllegalArgumentException("unknown dataset: " + dataset);
         }
@@ -785,7 +783,7 @@ public final class CatalogServer {
      */
     private static EnergyModel freshLoad(String dataset) {
         DatasetSpec spec = resolve(dataset);
-        return new Loader(spec.db(), spec.config(), User.builder().build()).loadAndBuild();
+        return new Loader(spec.config(), User.builder().build()).loadAndBuild();
     }
 
     /** Lazy-load + initial rapid-run for a dataset. Blocks the first caller (~7-16 s); cached thereafter. */
@@ -793,7 +791,7 @@ public final class CatalogServer {
         DatasetSpec spec = resolve(dataset);
         System.out.println("[CatalogServer] loading dataset '" + dataset + "' ...");
         long t0 = System.currentTimeMillis();
-        EnergyModel em = new Loader(spec.db(), spec.config(), User.builder().build()).loadAndBuild();
+        EnergyModel em = new Loader(spec.config(), User.builder().build()).loadAndBuild();
         em.f_runRapidSimulation();
         SliderCatalog catalog = SliderCatalog.forProject(em, spec.config().residential());
         System.out.printf("[CatalogServer] dataset '%s' ready in %d ms (%d active GCs)%n",

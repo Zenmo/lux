@@ -57,7 +57,7 @@ public final class RunWoonwijkScenarios {
             SliderEffects.resetPublicChargersStubFlag(); // per-scenario (fresh load): report charger status honestly
 
             long t0 = System.currentTimeMillis();
-            Loader loader = new Loader(db, ProjectData.woonwijk(), User.builder().build());
+            Loader loader = new Loader(ProjectData.woonwijk().toBuilder().dbBasePath(db).build(), User.builder().build());
             EnergyModel em = loader.loadAndBuild();
 
             SliderCatalog catalog = SliderCatalog.forProject(em, true);

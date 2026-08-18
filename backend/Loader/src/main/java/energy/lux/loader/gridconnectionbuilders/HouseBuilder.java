@@ -193,7 +193,7 @@ public final class HouseBuilder {
                         avgc_data.p_avgHouseElectricityConsumption_kWh_yr - avgc_data.p_maxAvgHouseElectricityConsumptionOffset_kWhpa,
                         avgc_data.p_avgHouseElectricityConsumption_kWh_yr + avgc_data.p_maxAvgHouseElectricityConsumptionOffset_kWhpa);
             }
-            energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, "default_house_electricity_demand_fr");
+            energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, "default_house_electricity_demand_fr", energyModel);
         }
 
         // Add heating assets: spaceheating, DHW and cooking (Phase 2b — un-short-circuited). This draws MANY
@@ -201,23 +201,23 @@ public final class HouseBuilder {
         // car chain, in the RNG-correct source position (elec -> heat -> PV -> cars, Functions.java:3506-3526),
         // which shifts the seeded EV/car allocation vs the old electricity-only run: self-consistent + balance-
         // closing, but not yet AnyLogic-bit-equal (manifest replay waits on the golden master).
-        f_addHeatAssetsToHouses(house, gasDemand_m3pa, heatingType, cookingType, energyAssetCreator, avgc_data, random);
+        f_addHeatAssetsToHouses(house, gasDemand_m3pa, heatingType, cookingType, energyModel, energyAssetCreator, avgc_data, random);
 
-        f_addPVToHouses(house, gn, energyAssetCreator);
+        f_addPVToHouses(house, gn, energyModel, energyAssetCreator);
 
-        f_addCarsToHouses(house, energyAssetCreator, avgc_data, random);
+        f_addCarsToHouses(house, energyModel, energyAssetCreator, avgc_data, random);
     }
 
     /** f_addPVToHouses (Functions.java:5144). Woonwijk houses have initialPV_kW = 0 (no installed PV), so no PV
      *  asset is created; ported faithfully (the INCLUDE_PV/NET_LOAD zero-out never bites — NO_PROFILE nodes). */
-    private void f_addPVToHouses(GCHouse house, GridNode gn, EnergyAssetCreator energyAssetCreator) {
+    private void f_addPVToHouses(GCHouse house, GridNode gn, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator) {
         double installedRooftopSolar_kW = house.v_liveAssetsMetaData.initialPV_kW != null ? house.v_liveAssetsMetaData.initialPV_kW : 0;
         OL_PVOrientation pvOrientation = house.v_liveAssetsMetaData.PVOrientation;
         if (gn.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV || gn.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD) {
             installedRooftopSolar_kW = 0;
         }
         if (installedRooftopSolar_kW > 0) {
-            energyAssetCreator.f_addPVProductionAsset(house, "Residential Solar", installedRooftopSolar_kW, pvOrientation);
+            energyAssetCreator.f_addPVProductionAsset(house, "Residential Solar", installedRooftopSolar_kW, pvOrientation, energyModel);
         }
     }
 
@@ -229,7 +229,7 @@ public final class HouseBuilder {
      * Petroleum cars add NO electric load (PETROLEUM carrier).
      * Petroleum cars add NO electric load (PETROLEUM carrier).
      */
-    private void f_addCarsToHouses(GCHouse house, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data,
+    private void f_addCarsToHouses(GCHouse house, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data,
                                    LoaderRandom random) {
         double probabilityForLeftOverCar = house.p_eigenOprit ? v_probabilityForAdditionalCar_privateParking : v_probabilityForAdditionalCar_publicParking;
         int amountOfOwnedCars = (int) Math.floor(avgc_data.p_avgNrOfCarsPerHouse) + (random.randomTrue(probabilityForLeftOverCar) ? 1 : 0);
@@ -241,17 +241,17 @@ public final class HouseBuilder {
             }
             if (house.p_eigenOprit) {                                      // oprit -> chance to start with EV
                 if (random.randomTrue(avgc_data.p_ratioEVHousePersonalCars)) { // = agent p_shareOfElectricVehicleOwnership
-                    J_EAEV ev = energyAssetCreator.f_addElectricVehicle(house, OL_VehicleType.CAR, true, 0, 0);
+                    J_EAEV ev = energyAssetCreator.f_addElectricVehicle(house, OL_VehicleType.CAR, true, 0, 0, energyModel, avgc_data);
                     ev.getTripTracker().setAnnualDistance_km(ev.getTripTracker().getAnnualDistance_km() * tripTrackerScaling);
                     if (house.f_getCurrentChargingType() == OL_ChargingAttitude.NONE) {
                         house.f_addChargingManagement(OL_ChargingAttitude.SIMPLE);
                     }
                 } else {
-                    J_EAFuelVehicle petroleumFuelVehicle = energyAssetCreator.f_addFuelVehicle(house, OL_VehicleType.CAR, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL);
+                    J_EAFuelVehicle petroleumFuelVehicle = energyAssetCreator.f_addFuelVehicle(house, OL_VehicleType.CAR, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
                     petroleumFuelVehicle.getTripTracker().setAnnualDistance_km(petroleumFuelVehicle.getTripTracker().getAnnualDistance_km() * tripTrackerScaling);
                 }
             } else {
-                J_EAFuelVehicle petroleumFuelVehicle = energyAssetCreator.f_addFuelVehicle(house, OL_VehicleType.CAR, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL);
+                J_EAFuelVehicle petroleumFuelVehicle = energyAssetCreator.f_addFuelVehicle(house, OL_VehicleType.CAR, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
                 petroleumFuelVehicle.getTripTracker().setAnnualDistance_km(petroleumFuelVehicle.getTripTracker().getAnnualDistance_km() * tripTrackerScaling);
             }
         }
@@ -305,7 +305,7 @@ public final class HouseBuilder {
      * (space heating + hot water), NO electricity.
      */
     private void f_addHeatAssetsToHouses(GCHouse house, Double gasDemand_m3pa, OL_GridConnectionHeatingType heatingType,
-                                         OL_HouseholdCookingMethod cookingType, EnergyAssetCreator energyAssetCreator,
+                                         OL_HouseholdCookingMethod cookingType, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
                                          J_AVGC_data avgc_data, LoaderRandom random) {
         // Add building heat model and asset
         double annualNaturalGasConsumption_kwhpa;
@@ -342,19 +342,19 @@ public final class HouseBuilder {
         // Get the house heating preferences
         J_HeatingPreferences heatingPreferences = f_getHouseHeatingPreferences(random);
 
-        energyAssetCreator.f_addBuildingHeatModel(house, house.p_floorSurfaceArea_m2, spaceHeatingDemand_kwhpa, heatingPreferences);
+        energyAssetCreator.f_addBuildingHeatModel(house, house.p_floorSurfaceArea_m2, spaceHeatingDemand_kwhpa, heatingPreferences, energyModel, avgc_data, random);
 
         // Add hot water demand
         double maxHotWaterDemand_kW = 0;
         if (hotWaterDemand_kWhpa > 0) {
-            maxHotWaterDemand_kW = energyAssetCreator.f_addHotWaterDemand(house, hotWaterDemand_kWhpa, numberOfResidents);
+            maxHotWaterDemand_kW = energyAssetCreator.f_addHotWaterDemand(house, hotWaterDemand_kWhpa, numberOfResidents, energyModel, random);
         }
 
         // Add cooking demand
         if (cookingType == null || cookingType == OL_HouseholdCookingMethod.UNKNOWN) {
             cookingType = avgc_data.p_avgHouseCookingMethod;
         }
-        energyAssetCreator.f_addCookingAsset(house, cookingType, cookingDemand_kWhpa);
+        energyAssetCreator.f_addCookingAsset(house, cookingType, cookingDemand_kWhpa, energyModel);
 
         // Determine required heating capacity for the heating asset
         double maximalTemperatureDifference_K = 30.0; // Approximation
@@ -366,7 +366,7 @@ public final class HouseBuilder {
         }
 
         // Add heating asset
-        energyAssetCreator.f_addHeatAsset(house, heatingType, maxHeatOutputPower_kW);
+        energyAssetCreator.f_addHeatAsset(house, heatingType, maxHeatOutputPower_kW, energyModel, avgc_data);
 
         // Add heating management and set the heating preferences
         house.f_addHeatManagement(heatingType, false);

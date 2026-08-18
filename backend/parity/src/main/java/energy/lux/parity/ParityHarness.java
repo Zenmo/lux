@@ -339,9 +339,13 @@ public final class ParityHarness {
      */
     public static EnergyModel buildAndRun(String db, ProjectData config, boolean isResidential,
                                           String scenario, Double poolOverride) {
-        ProjectData projectData = poolOverride == null ? config
-                : config.toBuilder().total_electricity_consumption_companies_kWh_p_yr(poolOverride).build();
-        Loader loader = new Loader(db, projectData, User.builder().build());
+        // The explicit db argument still wins over whatever the ProjectData carries, so a golden can be replayed
+        // against a different dataset snapshot than the committed demo default.
+        var projectBuilder = config.toBuilder().dbBasePath(db);
+        if (poolOverride != null) {
+            projectBuilder.total_electricity_consumption_companies_kWh_p_yr(poolOverride);
+        }
+        Loader loader = new Loader(projectBuilder.build(), User.builder().build());
         EnergyModel em = loader.loadAndBuild();
 
         // --- RESIDENTIAL "Huidige situatie" scenario presets (f_setSliderPresets_Demo_Woonwijk order:

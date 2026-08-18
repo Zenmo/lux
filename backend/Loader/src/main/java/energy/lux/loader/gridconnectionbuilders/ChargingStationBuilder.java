@@ -73,7 +73,7 @@ public final class ChargingStationBuilder {
                 }
             } else {
                 for (int k = 0; k < numberOfSockets * avgc_data.p_defaultNrOfVehiclesPerChargerSocket; k++) {
-                    energyAssetCreator.f_addElectricVehicle(chargingStation, dataChargingStation.vehicle_type(), true, 0, maxPowerPerSocket_kW);
+                    energyAssetCreator.f_addElectricVehicle(chargingStation, dataChargingStation.vehicle_type(), true, 0, maxPowerPerSocket_kW, energyModel, avgc_data);
                 }
             }
             // GIS object (polygon/styling) stripped — client-side.

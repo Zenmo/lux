@@ -116,7 +116,25 @@ public class EnergyModel extends Agent {
         pop_gridOperators.remove(__e);
     }
 
-    public NationalEnergyMarket nationalEnergyMarket;
+    /**
+     * The single national energy market. AnyLogic auto-instantiated this as an embedded agent; headless gets the
+     * same thing as a field default, so it is non-null from construction — {@link #f_updatePricesForNextTimestep}
+     * and the price-driven battery/supplier managements can read it without the Loader having wired it first.
+     *
+     * <p>(Open question carried over from the Loader: do we keep this? One battery management class uses it for
+     * the EPEX price; most classes read the price straight off the profile pointer.)
+     */
+    public final NationalEnergyMarket nationalEnergyMarket = f_createNationalEnergyMarket();
+
+    /** Back-reference wiring for the {@link #nationalEnergyMarket} field default: the market reads
+     *  {@code energyModel.pp_dayAheadElectricityPricing_eurpMWh} when its price updates, so it needs its owner.
+     *  Safe from a field initializer — the market only STORES the reference here, it reads nothing yet. */
+    private NationalEnergyMarket f_createNationalEnergyMarket() {
+        NationalEnergyMarket market = new NationalEnergyMarket();
+        market.energyModel = this;
+        return market;
+    }
+
     public ArrayList<ZeroAgent> pop_governmentLayer = new ArrayList<ZeroAgent>();
 
     public ZeroAgent add_pop_governmentLayer() {
@@ -499,10 +517,17 @@ public class EnergyModel extends Agent {
     c.toString();*/
     }
 
-    @Override
-    public void onCreate() {
-        super.onCreate();
-
+    /**
+     * Self-initialising: what AnyLogic did in {@code onCreate} happens here instead, so a plain
+     * {@code new EnergyModel()} is fully usable and the Loader has no init call to remember.
+     *
+     * <p>This is the ROOT agent, which is why it can do this and the other agents cannot: every other
+     * {@code onCreate} in the engine (GridConnection, ConnectionOwner, ...) needs its {@code energyModel}
+     * back-reference assigned FIRST, so their builders must construct, wire, then call onCreate. This one
+     * depends on nothing external — only on its own field initialisers, which have already run by the time a
+     * constructor body executes.
+     */
+    public EnergyModel() {
         v_liveData = new J_LiveData();
         v_liveData.activeEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         v_liveData.activeProductionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);

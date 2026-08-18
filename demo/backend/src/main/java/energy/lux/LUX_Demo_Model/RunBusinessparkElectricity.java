@@ -26,7 +26,7 @@ public final class RunBusinessparkElectricity {
                 : repoRoot + "/spike/out/businesspark_huidige_electricity.json";
 
         long t0 = System.currentTimeMillis();
-        Loader loader = new Loader(db, ProjectData.businesspark(), User.builder().build());
+        Loader loader = new Loader(ProjectData.businesspark().toBuilder().dbBasePath(db).build(), User.builder().build());
         EnergyModel em = loader.loadAndBuild();
         long tBuilt = System.currentTimeMillis();
         em.f_runRapidSimulation();

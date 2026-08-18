@@ -80,7 +80,7 @@ public final class SolarParkBuilder {
                 }
                 if(gridNodeProfileLoaderType != OL_GridNodeProfileLoaderType.INCLUDE_PV && gridNodeProfileLoaderType != OL_GridNodeProfileLoaderType.NET_LOAD){
                     OL_PVOrientation pvOrientation = dataSolarfarm.orientation() != null ? dataSolarfarm.orientation() : avgc_data.p_defaultPVOrientation;
-                    energyAssetCreator.f_addPVProductionAsset(solarpark, "Solar farm" , dataSolarfarm.capacity_electric_kw(), pvOrientation);
+                    energyAssetCreator.f_addPVProductionAsset(solarpark, "Solar farm" , dataSolarfarm.capacity_electric_kw(), pvOrientation, energyModel);
                 }
                 
                 //Set owner

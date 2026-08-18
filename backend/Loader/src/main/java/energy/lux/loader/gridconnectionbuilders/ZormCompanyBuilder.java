@@ -28,6 +28,7 @@ import energy.lux.loader.optionlists.*;
 import java.util.*;
 
 import energy.lux.loader.RemainingTotalsManager;
+import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.loader.DataReader;
 
 /**
@@ -58,7 +59,7 @@ public final class ZormCompanyBuilder {
     public ZormCompanyBuilder() {
     }
 
-    public RemainingTotalsManager f_createSurveyCompanies_Zorm(EnergyModel energyModel, DataReader db, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, User user, ProjectData project, RemainingTotalsManager p_remainingTotals, Set<String> c_gridNodeIDsInScope) {
+    public RemainingTotalsManager f_createSurveyCompanies_Zorm(EnergyModel energyModel, DataReader db, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, User user, ProjectData project, RemainingTotalsManager p_remainingTotals, Set<String> c_gridNodeIDsInScope, LoaderRandom random) {
         //Start survey company GC counter
         v_numberOfSurveyCompanyGC = 0;
 
@@ -205,7 +206,7 @@ public final class ZormCompanyBuilder {
                     }
 
                     //Energy asset initialization
-                    f_iEASurveyCompanies_Zorm(companyGC, gridConnection, energyModel, energyAssetCreator, avgc_data, project, p_remainingTotals);
+                    f_iEASurveyCompanies_Zorm(companyGC, gridConnection, energyModel, energyAssetCreator, avgc_data, project, p_remainingTotals, random);
                 }
             }
         }
@@ -311,7 +312,7 @@ public final class ZormCompanyBuilder {
                         && user.accessibleCompanyIDs().contains(companyUUID.toString()));
     }
 
-    private void f_iEASurveyCompanies_Zorm(GridConnection companyGC, com.zenmo.zummon.companysurvey.GridConnection gridConnection, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, ProjectData project, RemainingTotalsManager p_remainingTotals) {
+    private void f_iEASurveyCompanies_Zorm(GridConnection companyGC, com.zenmo.zummon.companysurvey.GridConnection gridConnection, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, ProjectData project, RemainingTotalsManager p_remainingTotals, LoaderRandom random) {
         boolean createElectricEA = true;
 
         J_scenario_Current current_scenario_list = new J_scenario_Current();
@@ -370,7 +371,7 @@ public final class ZormCompanyBuilder {
                     double yearlyElectricityDelivery_kWh = (gridConnection.getElectricity().getAnnualElectricityDemandKwh() != null) ? gridConnection.getElectricity().getAnnualElectricityDemandKwh() : 0;
                     Integer yearlyElectricityFeedin_kWh = gridConnection.getElectricity().getAnnualElectricityFeedIn_kWh();
                     Integer yearlyElectricityProduction_kWh = gridConnection.getElectricity().getAnnualElectricityProduction_kWh();
-                    yearlyElectricityConsumption_kWh = energyAssetCreator.f_getPreprocessedElectricityConsumptionTotal(companyGC, yearlyElectricityDelivery_kWh, yearlyElectricityFeedin_kWh, yearlyElectricityProduction_kWh, pvPower_kW);
+                    yearlyElectricityConsumption_kWh = energyAssetCreator.f_getPreprocessedElectricityConsumptionTotal(companyGC, yearlyElectricityDelivery_kWh, yearlyElectricityFeedin_kWh, yearlyElectricityProduction_kWh, pvPower_kW, avgc_data);
                     if (yearlyElectricityConsumption_kWh == 0) {
                         // Peak of the default office demand profile, read off the registered engine profile rather
                         // than the raw DB list. Same number: upsampling is linear between hourly nodes, so no
@@ -392,7 +393,7 @@ public final class ZormCompanyBuilder {
                         p_remainingTotals.adjustRemainingElectricityDeliveryCompanies_kWh(companyGC, -yearlyElectricityConsumption_kWh);
                     }
                 }
-                energyAssetCreator.f_addElectricityDemandProfile(companyGC, yearlyElectricityConsumption_kWh, pvPower_kW, companyGC.v_hasQuarterHourlyValues, profileName);
+                energyAssetCreator.f_addElectricityDemandProfile(companyGC, yearlyElectricityConsumption_kWh, pvPower_kW, companyGC.v_hasQuarterHourlyValues, profileName, energyModel);
             }
         }
 
@@ -422,14 +423,14 @@ public final class ZormCompanyBuilder {
             if (yearlyElectricityProduction_kWh_array != null
                     && gridConnection.getSupply().getPvInstalledKwp() != null && gridConnection.getSupply().getPvInstalledKwp() > 0
                     && !gridConnection.getHeat().getHeatingTypes().contains(com.zenmo.zummon.companysurvey.HeatingType.COMBINED_HEAT_AND_POWER)) {
-                energyAssetCreator.f_createCustomPVAsset(companyGC, yearlyElectricityProduction_kWh_array, (double) gridConnection.getSupply().getPvInstalledKwp());
+                energyAssetCreator.f_createCustomPVAsset(companyGC, yearlyElectricityProduction_kWh_array, (double) gridConnection.getSupply().getPvInstalledKwp(), energyModel);
                 companyGC.v_liveAssetsMetaData.PVOrientation = OL_PVOrientation.CUSTOM;
                 companyGC.v_liveAssetsMetaData.initialPV_kW = (double) gridConnection.getSupply().getPvInstalledKwp();
                 current_scenario_list.setCurrentPV_kW(gridConnection.getSupply().getPvInstalledKwp()); // Functions.java:2295
                 current_scenario_list.setCurrentPV_orientation(OL_PVOrientation.CUSTOM);
             } else if (gridConnection.getSupply().getPvInstalledKwp() != null && gridConnection.getSupply().getPvInstalledKwp() > 0) {
                 OL_PVOrientation installedPVOrientation = f_getPVOrientationFromZorm(gridConnection.getSupply().getPvOrientation(), avgc_data);
-                energyAssetCreator.f_addPVProductionAsset(companyGC, "Rooftop Solar", (double) gridConnection.getSupply().getPvInstalledKwp(), installedPVOrientation);
+                energyAssetCreator.f_addPVProductionAsset(companyGC, "Rooftop Solar", (double) gridConnection.getSupply().getPvInstalledKwp(), installedPVOrientation, energyModel);
                 companyGC.v_liveAssetsMetaData.initialPV_kW = (double) gridConnection.getSupply().getPvInstalledKwp();
                 companyGC.v_liveAssetsMetaData.PVOrientation = installedPVOrientation;
                 current_scenario_list.setCurrentPV_kW(gridConnection.getSupply().getPvInstalledKwp()); // Functions.java:2305
@@ -442,7 +443,7 @@ public final class ZormCompanyBuilder {
             }
             // Wind
             if (gridConnection.getSupply().getWindInstalledKw() != null && gridConnection.getSupply().getWindInstalledKw() > 0) {
-                energyAssetCreator.f_addWindProductionAsset(companyGC, "Wind mill", gridConnection.getSupply().getWindInstalledKw());
+                energyAssetCreator.f_addWindProductionAsset(companyGC, "Wind mill", gridConnection.getSupply().getWindInstalledKw(), energyModel);
                 current_scenario_list.setCurrentWind_kW(gridConnection.getSupply().getWindInstalledKw()); // Functions.java:2319
             }
         } else {
@@ -489,7 +490,7 @@ public final class ZormCompanyBuilder {
                 battery_capacity_kWh = gridConnection.getStorage().getBatteryCapacityKwh();
             }
             if (battery_power_kW > 0 && battery_capacity_kWh > 0) {
-                energyAssetCreator.f_addStorage(companyGC, battery_power_kW, battery_capacity_kWh, OL_EnergyAssetType.STORAGE_ELECTRIC);
+                energyAssetCreator.f_addStorage(companyGC, battery_power_kW, battery_capacity_kWh, OL_EnergyAssetType.STORAGE_ELECTRIC, energyModel);
                 companyGC.f_setBatteryManagement(new J_BatteryManagementSelfConsumption(companyGC, energyModel.p_timeParameters));
             }
         }
@@ -524,7 +525,7 @@ public final class ZormCompanyBuilder {
             double maxChargingPower_kW = avgc_data.p_avgEVMaxChargePowerCar_kW;
 
             for (int i = 0; i < nbPetroleumFuelCarsComute; i++) {
-                energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, 0, OL_EnergyCarriers.PETROLEUM_FUEL);
+                energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, 0, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
             }
 
             // check if charge power is filled in (getPowerPerChargePointKw() is java.lang.Float -> unbox to double)
@@ -539,7 +540,7 @@ public final class ZormCompanyBuilder {
 
             if (createElectricEA) { // Check if electric demand EA should be created
                 for (int j = 0; j < nbEVCarsComute; j++) {
-                    energyAssetCreator.f_addElectricVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, 0, maxChargingPower_kW);
+                    energyAssetCreator.f_addElectricVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, 0, maxChargingPower_kW, energyModel, avgc_data);
                 }
             }
             // add to scenario: current (Functions.java:2434-2439)
@@ -572,7 +573,7 @@ public final class ZormCompanyBuilder {
                 }
 
                 for (int i = 0; i < nbPetroleumFuelCars; i++) {
-                    energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, annualTravelDistance_km, OL_EnergyCarriers.PETROLEUM_FUEL);
+                    energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, annualTravelDistance_km, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
                 }
 
                 if (nbEVCars > 0 && transport.getCars().getPowerPerChargePointKw() != null) {
@@ -586,7 +587,7 @@ public final class ZormCompanyBuilder {
 
                 if (createElectricEA) { // Check if electric demand EA should be created
                     for (int j = 0; j < nbEVCars; j++) {
-                        energyAssetCreator.f_addElectricVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW);
+                        energyAssetCreator.f_addElectricVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW, energyModel, avgc_data);
                     }
                 }
                 // add to scenario: current + planned (Functions.java:2499-2505)
@@ -617,7 +618,7 @@ public final class ZormCompanyBuilder {
                 }
 
                 for (int i = 0; i < nbPetroleumFuelVans; i++) {
-                    energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.VAN, isDefaultVehicle, annualTravelDistance_km, OL_EnergyCarriers.PETROLEUM_FUEL);
+                    energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.VAN, isDefaultVehicle, annualTravelDistance_km, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
                 }
 
                 // FAITHFUL ASYMMETRY: vans guard on '< 0' (strictly negative), NOT '<= 0' like cars/trucks.
@@ -632,7 +633,7 @@ public final class ZormCompanyBuilder {
 
                 if (createElectricEA) { // Check if electric demand EA should be created
                     for (int j = 0; j < nbEVVans; j++) {
-                        energyAssetCreator.f_addElectricVehicle(companyGC, OL_VehicleType.VAN, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW);
+                        energyAssetCreator.f_addElectricVehicle(companyGC, OL_VehicleType.VAN, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW, energyModel, avgc_data);
                     }
                 }
                 // add to scenario: current + planned (Functions.java:2559-2566)
@@ -663,7 +664,7 @@ public final class ZormCompanyBuilder {
                 }
 
                 for (int i = 0; i < nbPetroleumFuelTrucks; i++) {
-                    energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.TRUCK, isDefaultVehicle, annualTravelDistance_km, OL_EnergyCarriers.PETROLEUM_FUEL);
+                    energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.TRUCK, isDefaultVehicle, annualTravelDistance_km, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
                 }
 
                 if (nbEVTrucks > 0 && transport.getTrucks().getPowerPerChargePointKw() != null) {
@@ -677,7 +678,7 @@ public final class ZormCompanyBuilder {
 
                 if (createElectricEA) { // Check if electric demand EA should be created
                     for (int j = 0; j < nbEVTrucks; j++) {
-                        energyAssetCreator.f_addElectricVehicle(companyGC, OL_VehicleType.TRUCK, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW);
+                        energyAssetCreator.f_addElectricVehicle(companyGC, OL_VehicleType.TRUCK, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW, energyModel, avgc_data);
                     }
                 }
                 // add to scenario: current + planned (Functions.java:2620-2627)
@@ -727,7 +728,7 @@ public final class ZormCompanyBuilder {
         double[] productionTimeSeries_kWh = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(electricitySurvey.getQuarterHourlyProduction_kWh(), energyModel.p_timeParameters);
         Double pvPower_kW = Optional.ofNullable(gridConnectionSurvey.getSupply().getPvInstalledKwp()).map(it -> (double) it).orElse(null);
         double[] heatPumpElectricityTimeSeries_kWh = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(gridConnectionSurvey.getHeat().getHeatPumpElectricityConsumptionTimeSeries_kWh(), energyModel.p_timeParameters);
-        double nettDelivery_kWh = energyAssetCreator.f_createPreprocessedElectricityProfile_PV(gridConnection, deliveryTimeSeries_kWh, feedInTimeSeries_kWh, productionTimeSeries_kWh, pvPower_kW, heatPumpElectricityTimeSeries_kWh);
+        double nettDelivery_kWh = energyAssetCreator.f_createPreprocessedElectricityProfile_PV(gridConnection, deliveryTimeSeries_kWh, feedInTimeSeries_kWh, productionTimeSeries_kWh, pvPower_kW, heatPumpElectricityTimeSeries_kWh, energyModel);
         p_remainingTotals.adjustRemainingElectricityDeliveryCompanies_kWh(gridConnection, -nettDelivery_kWh);
         gridConnection.v_hasQuarterHourlyValues = true;
         return true;
@@ -769,7 +770,7 @@ public final class ZormCompanyBuilder {
         } else {
             Double peakHeatConsumption_kW = f_createSurveyHeatProfiles(engineGC, surveyGC, heatingType, energyModel, energyAssetCreator, avgc_data, project, p_remainingTotals);
             if (peakHeatConsumption_kW != null) {
-                energyAssetCreator.f_addHeatAsset(engineGC, heatingType, peakHeatConsumption_kW);
+                energyAssetCreator.f_addHeatAsset(engineGC, heatingType, peakHeatConsumption_kW, energyModel, avgc_data);
             }
             if (surveyGC.getStorage() != null && surveyGC.getStorage().getHasThermalStorage() != null) {
                 // TODO thermal storage (commented out in source, no-op)
@@ -836,7 +837,7 @@ public final class ZormCompanyBuilder {
                         f_createGasProfileFromSurvey(engineGC, surveyGC, energyModel, energyAssetCreator, avgc_data, p_remainingTotals);
                         return null;
                     } else {
-                        return energyAssetCreator.f_createHeatProfileFromEstimates(engineGC);
+                        return energyAssetCreator.f_createHeatProfileFromEstimates(engineGC, energyModel, avgc_data);
                     }
                 case GAS_BURNER:
                 case GAS_CHP:
@@ -865,7 +866,7 @@ public final class ZormCompanyBuilder {
                     return null;
                 }
             }
-            return energyAssetCreator.f_createHeatProfileFromEstimates(engineGC);
+            return energyAssetCreator.f_createHeatProfileFromEstimates(engineGC, energyModel, avgc_data);
         }
     }
 
@@ -886,10 +887,10 @@ public final class ZormCompanyBuilder {
             f_createGasProfileFromGasTS(engineGC, surveyGC, energyModel, avgc_data, p_remainingTotals);
         } else if (surveyGC.getNaturalGas().getAnnualDelivery_m3() != null && surveyGC.getNaturalGas().getAnnualDelivery_m3() > 0) {
             double yearlyGasDelivery_m3 = surveyGC.getNaturalGas().getAnnualDelivery_m3();
-            energyAssetCreator.f_createGasProfileFromAnnualGasTotal(engineGC, yearlyGasDelivery_m3);
+            energyAssetCreator.f_createGasProfileFromAnnualGasTotal(engineGC, yearlyGasDelivery_m3, energyModel, avgc_data);
             p_remainingTotals.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3);
         } else {
-            double estimatedGasDelivery_m3 = energyAssetCreator.f_createGasProfileFromEstimates(engineGC);
+            double estimatedGasDelivery_m3 = energyAssetCreator.f_createGasProfileFromEstimates(engineGC, energyModel, avgc_data);
             // FAITHFUL BUG (Functions.java:4184): the estimates path subtracts its estimate from the gas pool
             // TWICE — once itself, once via the annual-total delegate it calls. Replicated as the 2x factor.
             p_remainingTotals.adjustRemainingGasDeliveryCompanies_m3(engineGC, -2 * estimatedGasDelivery_m3);
@@ -920,11 +921,11 @@ public final class ZormCompanyBuilder {
         } else if (surveyGC.getNaturalGas().getAnnualDelivery_m3() != null && surveyGC.getNaturalGas().getAnnualDelivery_m3() > 0) {
             double yearlyGasDelivery_m3 = surveyGC.getNaturalGas().getAnnualDelivery_m3();
             double ratioGasUsedForHeating = f_getRatioGasUsedForHeating(surveyGC);
-            double maxHeatOutputPower_kW = energyAssetCreator.f_createHeatProfileFromAnnualGasTotal(engineGC, heatingType, yearlyGasDelivery_m3, ratioGasUsedForHeating);
+            double maxHeatOutputPower_kW = energyAssetCreator.f_createHeatProfileFromAnnualGasTotal(engineGC, heatingType, yearlyGasDelivery_m3, ratioGasUsedForHeating, energyModel, avgc_data);
             p_remainingTotals.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3);
             return maxHeatOutputPower_kW;
         } else {
-            return energyAssetCreator.f_createHeatProfileFromEstimates(engineGC);
+            return energyAssetCreator.f_createHeatProfileFromEstimates(engineGC, energyModel, avgc_data);
         }
     }
 
@@ -937,7 +938,7 @@ public final class ZormCompanyBuilder {
         }
         double yearlyGasDelivery_m3pa = Arrays.stream(profile_m3pqh).sum();
         String energyAssetName = engineGC.p_ownerID + " custom building heat profile";
-        double gasToHeatEfficiency = energyAssetCreator.f_getGasToHeatEfficiency(heatingType);
+        double gasToHeatEfficiency = energyAssetCreator.f_getGasToHeatEfficiency(heatingType, avgc_data);
         double ratioGasUsedForHeating = f_getRatioGasUsedForHeating(surveyGC);
         double[] profile_kWhpqh = LUXMath.multiplyArray(profile_m3pqh, avgc_data.p_gas_kWhpm3 * gasToHeatEfficiency * ratioGasUsedForHeating);
         J_ProfilePointer profilePointer = EngineProfileBuilder.f_createEngineProfile(energyModel, energyAssetName, a_arguments_hr, profile_kWhpqh, OL_ProfileUnits.KWHPQUARTERHOUR);
@@ -953,9 +954,9 @@ public final class ZormCompanyBuilder {
         } else if (surveyGC.getHeat() != null && surveyGC.getHeat().getAnnualDistrictHeatingDelivery_GJ() != null) {
             double yearlyHeatDelivery_kWh = surveyGC.getHeat().getAnnualDistrictHeatingDelivery_GJ() * 277.777778;
             double yearlyHeatConsumption_kWh = yearlyHeatDelivery_kWh * avgc_data.p_avgEfficiencyDistrictHeatingDeliverySet_fr;
-            return energyAssetCreator.f_createHeatProfileFromAnnualHeatTotal(engineGC, yearlyHeatConsumption_kWh);
+            return energyAssetCreator.f_createHeatProfileFromAnnualHeatTotal(engineGC, yearlyHeatConsumption_kWh, energyModel);
         } else {
-            return energyAssetCreator.f_createHeatProfileFromEstimates(engineGC);
+            return energyAssetCreator.f_createHeatProfileFromEstimates(engineGC, energyModel, avgc_data);
         }
     }
 

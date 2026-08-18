@@ -74,7 +74,7 @@ public final class BatteryBuilder {
                 }
                 gridbattery.f_setBatteryManagement(batteryAlgorithm);
                 gridbattery.v_isActive = dataBattery.initially_active();
-                energyAssetCreator.f_addStorage(gridbattery, dataBattery.capacity_electric_kw(), dataBattery.storage_capacity_kwh(), OL_EnergyAssetType.STORAGE_ELECTRIC);
+                energyAssetCreator.f_addStorage(gridbattery, dataBattery.capacity_electric_kw(), dataBattery.storage_capacity_kwh(), OL_EnergyAssetType.STORAGE_ELECTRIC, energyModel);
 
                 ConnectionOwner owner;
                 if (!existing_actors.contains(gridbattery.p_ownerID)) {

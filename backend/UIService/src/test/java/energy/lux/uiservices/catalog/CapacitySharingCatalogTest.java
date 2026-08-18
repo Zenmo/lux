@@ -48,7 +48,7 @@ public class CapacitySharingCatalogTest {
     @BeforeAll
     static void loadBusinesspark() {
         DemoData.assertFixture();
-        em = new Loader(DemoData.businessparkDb(), ProjectData.businesspark(), User.builder().build()).loadAndBuild();
+        em = new Loader(ProjectData.businesspark(), User.builder().build()).loadAndBuild();
         em.f_runRapidSimulation();
         // Two distinct active company connections with room to move capacity around.
         List<GridConnection> candidates = new ArrayList<>();

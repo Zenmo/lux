@@ -11,6 +11,7 @@ import energy.lux.engine.optionlists.*;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.RemainingTotalsManager;
+import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.loader.datarecords.*;
 import java.util.*;
 
@@ -27,7 +28,7 @@ public final class GenericCompanyBuilder {
      * building creation/styling stripped. Faithful bug: {@code p_floorSurfaceArea_m2 += ...} is OUTSIDE the
      * new-GC block (accumulates per building row), while the RemainingTotals floor uses only the first row.
      */
-    public RemainingTotalsManager f_createGenericCompanies(EnergyModel energyModel, List<BuildingData> c_companyBuilding_data, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, RemainingTotalsManager remainingTotals) {
+    public RemainingTotalsManager f_createGenericCompanies(EnergyModel energyModel, List<BuildingData> c_companyBuilding_data, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, RemainingTotalsManager remainingTotals, LoaderRandom random) {
         List<GCUtility> generic_company_GCs = new ArrayList<>();
         List<BuildingData> buildingDataGenericCompanies = c_companyBuilding_data;
         for (BuildingData genericCompany : buildingDataGenericCompanies) {
@@ -80,14 +81,14 @@ public final class GenericCompanyBuilder {
         }
         remainingTotals.finalizeRemainingTotalsDistributionCompanies();
         for (GridConnection GCcompany : generic_company_GCs) {
-            f_iEAGenericCompanies(GCcompany, energyModel, energyAssetCreator, remainingTotals, avgc_data);
+            f_iEAGenericCompanies(GCcompany, energyModel, energyAssetCreator, remainingTotals, avgc_data, random);
         }
         
         //Return updated remaining totals (although no other class uses it after the companies anymore)
         return remainingTotals;
     }
 
-    public void f_iEAGenericCompanies(GridConnection companyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,RemainingTotalsManager remainingTotals, J_AVGC_data avgc_data) {
+    public void f_iEAGenericCompanies(GridConnection companyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,RemainingTotalsManager remainingTotals, J_AVGC_data avgc_data, LoaderRandom random) {
         OL_GridNodeProfileLoaderType gridNodeProfileLoaderType = OL_GridNodeProfileLoaderType.NO_PROFILE;
         if (companyGC.p_parentNodeElectricID != null) {
             GridNode gn = findFirst(energyModel.pop_gridNodes, GN -> GN.p_gridNodeID.equals(companyGC.p_parentNodeElectricID));
@@ -112,7 +113,7 @@ public final class GenericCompanyBuilder {
             if (remainingTotals.getRemainingElectricityDeliveryCompanies_kWh(companyGC) > 0 && gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
                 double Remaining_electricity_demand_kWh_p_m2_yr = remainingTotals.getElectricityDeliveryOfAnonymousCompanies_kWhpm2(companyGC);
                 double yearlyElectricityDemand_kWh = Remaining_electricity_demand_kWh_p_m2_yr * companyGC.p_floorSurfaceArea_m2;
-                energyAssetCreator.f_addElectricityDemandProfile(companyGC, yearlyElectricityDemand_kWh, null, false, "default_office_electricity_demand_fr");
+                energyAssetCreator.f_addElectricityDemandProfile(companyGC, yearlyElectricityDemand_kWh, null, false, "default_office_electricity_demand_fr", energyModel);
             }
 
             if (remainingTotals.getRemainingGasDeliveryCompanies_m3(companyGC) > 0) {
@@ -123,8 +124,8 @@ public final class GenericCompanyBuilder {
                 // NO gas-pool subtraction here: the source gates it on p_owner.p_detailedCompany, which every
                 // generic company sets false (line 65) and nothing ever flips -> only ZormCompanyBuilder's survey
                 // companies (p_detailedCompany = true) give their gas back to the pool.
-                double maxHeatOutputPower_kW = energyAssetCreator.f_createHeatProfileFromAnnualGasTotal(companyGC, heatingType, yearlyGasDemand_m3, ratioGasUsedForHeating);
-                energyAssetCreator.f_addHeatAsset(companyGC, heatingType, maxHeatOutputPower_kW);
+                double maxHeatOutputPower_kW = energyAssetCreator.f_createHeatProfileFromAnnualGasTotal(companyGC, heatingType, yearlyGasDemand_m3, ratioGasUsedForHeating, energyModel, avgc_data);
+                energyAssetCreator.f_addHeatAsset(companyGC, heatingType, maxHeatOutputPower_kW, energyModel, avgc_data);
                 companyGC.f_addHeatManagement(heatingType, false);
 
                 // Set scenario heating type (Functions.java:1481-1482)
@@ -139,7 +140,7 @@ public final class GenericCompanyBuilder {
             pv_installed_kwp = 0.0;
         }
         if (pv_installed_kwp != null && pv_installed_kwp > 0) {
-            energyAssetCreator.f_addPVProductionAsset(companyGC, "Rooftop Solar", pv_installed_kwp, companyGC.v_liveAssetsMetaData.PVOrientation);
+            energyAssetCreator.f_addPVProductionAsset(companyGC, "Rooftop Solar", pv_installed_kwp, companyGC.v_liveAssetsMetaData.PVOrientation, energyModel);
             // Scenario PV (Functions.java:1495-1498) — Current == Future (no PV plan on generic companies).
             current_scenario_list.setCurrentPV_kW(Utilities.roundToInt(pv_installed_kwp));
             current_scenario_list.setCurrentPV_orientation(companyGC.v_liveAssetsMetaData.PVOrientation);
@@ -160,7 +161,7 @@ public final class GenericCompanyBuilder {
             int nbCars = 0;
             int ceiledRemainingNumberOfCarsPerCompany = remainingTotals.getCeiledRemainingNumberOfVehiclesPerCompany(companyGC, OL_VehicleType.CAR);
             for (int k = 0; k < ceiledRemainingNumberOfCarsPerCompany; k++){
-                energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.CAR, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL);
+                energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.CAR, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
                 remainingTotals.adjustRemainingNumberOfVehiclesCompanies(companyGC, OL_VehicleType.CAR, - 1);
                 nbCars++;
             }
@@ -179,7 +180,7 @@ public final class GenericCompanyBuilder {
             int nbVans = 0;
             int ceiledRemainingNumberOfVansPerCompany = remainingTotals.getCeiledRemainingNumberOfVehiclesPerCompany(companyGC, OL_VehicleType.VAN);
             for (int k = 0; k< ceiledRemainingNumberOfVansPerCompany; k++){
-                energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.VAN, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL);
+                energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.VAN, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
                 remainingTotals.adjustRemainingNumberOfVehiclesCompanies(companyGC, OL_VehicleType.VAN, - 1);
                 nbVans++;
             }
@@ -198,7 +199,7 @@ public final class GenericCompanyBuilder {
             int nbTrucks= 0;
             int ceiledRemainingNumberOfTrucksPerCompany = remainingTotals.getCeiledRemainingNumberOfVehiclesPerCompany(companyGC, OL_VehicleType.TRUCK);
             for (int k = 0; k< ceiledRemainingNumberOfTrucksPerCompany; k++){
-                energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.TRUCK, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL);
+                energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.TRUCK, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
                 remainingTotals.adjustRemainingNumberOfVehiclesCompanies(companyGC, OL_VehicleType.TRUCK, - 1);
                 nbTrucks++;
             }
