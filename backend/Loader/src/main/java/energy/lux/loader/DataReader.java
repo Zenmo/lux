@@ -1,16 +1,36 @@
 package energy.lux.loader;
 
-import com.anylogic.engine.TextFile;
-import energy.lux.engine.optionlists.*;
-import energy.lux.loader.datarecords.*;
-import energy.lux.loader.optionlists.OL_UserNBHAccessType;
-import energy.lux.loader.utils.PBLUtil;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+
+import com.anylogic.engine.TextFile;
+
+import energy.lux.engine.optionlists.OL_BatteryOperationMode;
+import energy.lux.engine.optionlists.OL_ElectrolyserOperationMode;
+import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.optionlists.OL_GridNodeType;
+import energy.lux.engine.optionlists.OL_PVOrientation;
+import energy.lux.engine.optionlists.OL_ParkingSpaceType;
+import energy.lux.engine.optionlists.OL_VehicleType;
+import energy.lux.loader.datarecords.BatteryData;
+import energy.lux.loader.datarecords.BuildingData;
+import energy.lux.loader.datarecords.CableData;
+import energy.lux.loader.datarecords.ChargerProfileData;
+import energy.lux.loader.datarecords.ChargingstationData;
+import energy.lux.loader.datarecords.CustomProfileData;
+import energy.lux.loader.datarecords.DefaultProfilesData;
+import energy.lux.loader.datarecords.ElectrolyserData;
+import energy.lux.loader.datarecords.GridNodeData;
+import energy.lux.loader.datarecords.NeighbourhoodData;
+import energy.lux.loader.datarecords.ParcelData;
+import energy.lux.loader.datarecords.ParkingSpaceData;
+import energy.lux.loader.datarecords.SolarfarmData;
+import energy.lux.loader.datarecords.WindfarmData;
+import energy.lux.loader.optionlists.OL_UserNBHAccessType;
+import energy.lux.loader.utils.PBLUtil;
 
 public class DataReader implements AutoCloseable {
 
@@ -42,14 +62,14 @@ public class DataReader implements AutoCloseable {
     protected final String BATTERIES_DATA_FILE_NAME_PREFIX = "Batteries_";
     protected final String BUILDINGS_DATA_FILE_NAME_PREFIX = "Buildings_";
     protected final String CABLES_DATA_FILE_NAME_PREFIX = "Cables_";
-    protected final String CHARGINGSTATIONS_DATA_FILE_NAME_PREFIX = "ChargingStations_";
+    protected final String CHARGINGSTATIONS_DATA_FILE_NAME_PREFIX = "Chargingstations_";
     protected final String ELECTROLYSERS_DATA_FILE_NAME_PREFIX = "Electrolysers_";
     protected final String GRIDNODES_DATA_FILE_NAME_PREFIX = "GridNodes_";
     protected final String NEIGHBOURHOOD_DATA_FILE_NAME_PREFIX = "Neighbourhoods_";
     protected final String PARCELS_DATA_FILE_NAME_PREFIX = "Parcels_";
     protected final String PARKING_SPACES_DATA_FILE_NAME_PREFIX = "ParkingSpaces_";
-    protected final String SOLARFARMS_DATA_FILE_NAME_PREFIX = "SolarFarms_";
-    protected final String WINDFARMS_DATA_FILE_NAME_PREFIX = "WindFarms_";
+    protected final String SOLARFARMS_DATA_FILE_NAME_PREFIX = "Solarfarms_";
+    protected final String WINDFARMS_DATA_FILE_NAME_PREFIX = "Windfarms_";
 
     public DataReader() {}
 

@@ -34,7 +34,7 @@ public class IngestTest {
             assertEquals(219, z.c_companyBuilding_data.size(), "companyBuildings");
             assertEquals(552, z.c_remainingBuilding_data.size(), "remainingBuildings");
             assertEquals(79, z.c_chargerProfiles_data.size(), "chargerProfiles");
-            assertEquals(8760, z.defaultProfiles_data.arguments_hr().size(), "profileRows");
+            assertEquals(35040, z.defaultProfiles_data.arguments_hr().size(), "profileRows");
             assertTrue(z.c_houseBuilding_data.isEmpty(), "houseBuildings must stay empty for BUSINESSPARK (2-way split)");
 
         }

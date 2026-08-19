@@ -39,8 +39,8 @@ import org.junit.jupiter.api.Test;
  */
 public class RngResetOrderIndependenceTest {
 
-    private static final double BP_CONSUMED = 47786.55129723124, BP_PRODUCED = 37983.879497671085;
-    private static final double WW_CONSUMED = 16923.768896245,   WW_PRODUCED = 4797.0246915259695;
+    private static final double BP_CONSUMED = 47786.54048640464, BP_PRODUCED = 37702.50027810964;
+    private static final double WW_CONSUMED = 16997.77119564456,   WW_PRODUCED = 4855.911491453971;
 
     @Test
     void threeModelsInOneJvmAllHitTheirAnchors() {

@@ -29,7 +29,7 @@ public final class SurveyProvider {
 
     /** Default fixture path — DEMO survey data, committed in-repo (resolved via {@link RepoRoot}). */
     public static final String DEFAULT_FIXTURE =
-            RepoRoot.get() + "/demo/backend/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/data_Demo_Bedrijventerrein/survey_fixture_businesspark.json";
+            RepoRoot.get() + "/demo/backend/data/data_Demo_Bedrijventerrein/survey_fixture_businesspark.json";
 
     private SurveyProvider() {}
 
