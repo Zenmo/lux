@@ -17,11 +17,11 @@ constructor(
      * Intended for tests, allowing callers to provide preconstructed
      * sessions without creating the corresponding [DatasetSpec] dependencies.
      */
-    initialSessions: Map<String, ModelSession> = emptyMap(),
+    initialSessions: Map<String, SimulationSession> = emptyMap(),
 ) {
-    private val sessions = ConcurrentHashMap<String, ModelSession>(initialSessions)
+    private val sessions = ConcurrentHashMap<String, SimulationSession>(initialSessions)
 
-    fun getSession(dataset: String): ModelSession =
+    fun getSession(dataset: String): SimulationSession =
         sessions.computeIfAbsent(dataset, ::loadSession)
 
     fun warm(dataset: String) {
@@ -42,7 +42,7 @@ constructor(
         return datasets[datasetName] ?: throw Exception("Unknown dataset $datasetName")
     }
 
-    private fun loadSession(dataset: String): ModelSession {
+    private fun loadSession(dataset: String): SimulationSession {
         val spec = getDatasetSpec(dataset)
         System.out.println("[SessionService] loading dataset '$dataset' ...")
         val t0 = System.currentTimeMillis()
@@ -55,7 +55,7 @@ constructor(
             System.currentTimeMillis() - t0,
             em.c_gridConnections.size,
         )
-        return ModelSession(em, catalog, dataset, spec.config.residential(), spec.label)
+        return SimulationSession(em, catalog, dataset, spec.config.residential(), spec.label)
     }
 
     data class DatasetRef(val id: String, val label: String)
