@@ -11,6 +11,8 @@ dependencies {
 
     implementation(files("libs/vallum-main-863-c779e37-all.jar"))
     implementation("com.fasterxml.jackson.core:jackson-databind:2.17.1")
+    implementation("org.apache.poi:poi:5.2.5")
+    implementation("org.apache.poi:poi-ooxml:5.2.5")
 
     // Lombok generates the datarecords' builders. It must be on the annotationProcessor path. Compile time only.
     compileOnly("org.projectlombok:lombok:1.18.42")

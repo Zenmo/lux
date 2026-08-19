@@ -1,5 +1,6 @@
 package energy.lux.loader;
 
+import java.nio.file.Path;
 import java.util.List;
 
 import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
@@ -25,6 +26,8 @@ public class ProjectSettings {
 		// DataReader.readDatabase, which also derives the sibling data_Generic folder from it. Was a separate
 		// Loader constructor argument until it moved here — a project and its dataset always travelled together.
 		String dbBasePath;
+
+		Path dataPath;
 
 		//Map centre coordinates
 		Double map_centre_latitude;

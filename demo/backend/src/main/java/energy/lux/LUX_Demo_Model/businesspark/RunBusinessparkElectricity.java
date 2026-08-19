@@ -28,7 +28,8 @@ public final class RunBusinessparkElectricity {
                 : repoRoot + "/demo/backend/out/businesspark_huidige_electricity.json";
 
         long t0 = System.currentTimeMillis();
-        Loader loader = Loader.builder().project(project).user(UserBuilder.getUser()).db(new DataReaderBusinesspark()).zormCompanyBuilder(new ZormCompanyBuilderBusinesspark()).build();
+        //Loader loader = Loader.builder().project(project).user(UserBuilder.getUser()).db(new DataReaderBusinesspark()).zormCompanyBuilder(new ZormCompanyBuilderBusinesspark()).build();
+        Loader loader = Loader.builder().project(project).user(UserBuilder.getUser()).zormCompanyBuilder(new ZormCompanyBuilderBusinesspark()).build();
         EnergyModel em = loader.loadAndBuild();
         long tBuilt = System.currentTimeMillis();
         em.f_runRapidSimulation();

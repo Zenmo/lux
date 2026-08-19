@@ -1,16 +1,25 @@
 package energy.lux.LUX_Demo_Model.woonwijk;
 
+import energy.lux.engine.optionlists.OL_ProfileUnits;
+import energy.lux.loader.ColumnReader;
 import energy.lux.loader.DataReader;
+import energy.lux.loader.ProjectSettings;
+import energy.lux.loader.RowReader;
 import energy.lux.loader.datarecords.BuildingData;
 import energy.lux.loader.datarecords.ChargingstationData;
+import energy.lux.loader.datarecords.CustomProfileData;
+import energy.lux.loader.datarecords.DefaultProfilesData;
 import energy.lux.loader.utils.PBLUtil;
 import energy.lux.engine.optionlists.OL_VehicleType;
+
+import java.io.IOException;
+import java.nio.file.Path;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
 public class DataReaderWoonwijk extends DataReader {
-
+    /*
     @Override
     protected void setBuilding_data() throws SQLException {
         try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM BUILDINGS")) {
@@ -54,32 +63,46 @@ public class DataReaderWoonwijk extends DataReader {
             }
         }
     }
+    */
 
     @Override
-    protected void setChargingstation_data() throws SQLException {
-        try (Statement s = conn.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM CHARGINGSTATIONS")) {
-            while (rs.next()) {
+    protected void setChargingstation_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, CHARGINGSTATIONS_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
                 c_chargingstation_data.add(ChargingstationData.builder()
-                        .gc_id(str(rs, "GC_ID"))
-                        .gc_name(str(rs, "GC_NAME"))
-                        .owner_id(str(rs, "OWNER_ID"))
-                        .streetname(str(rs, "STREETNAME"))
-                        .house_number(integ(rs, "HOUSE_NUMBER"))
-                        .house_letter(str(rs, "HOUSE_LETTER"))
-                        .house_addition(str(rs, "HOUSE_ADDITION"))
-                        .postalcode(str(rs, "POSTALCODE"))
-                        .city(str(rs, "CITY"))
-                        .gridnode_id(str(rs, "GRIDNODE_ID"))
-                        .connection_capacity_kw(dblN(rs, "CONNECTION_CAPACITY_KW"))
-                        .vehicle_type(enumOf(OL_VehicleType.class, str(rs, "VEHICLE_TYPE")))
+                        .gc_id(r.getString("gc_id"))
+                        .gc_name(r.getString("gc_name"))
+                        .owner_id(r.getString("owner_id"))
+                        .streetname(r.getString("streetname"))
+                        .house_number(r.getIntN("house_number"))
+                        .house_letter(r.getString("house_letter"))
+                        .house_addition(r.getString("house_addition"))
+                        .postalcode(r.getString("postalcode"))
+                        .city(r.getString("city"))
+                        .gridnode_id(r.getString("gridnode_id"))
+                        .connection_capacity_kw(r.getDoubleN("connection_capacity_kw"))
+                        .vehicle_type(r.getEnum(OL_VehicleType.class, "vehicle_type"))
                         .uses_charging_sessions(false) // LUX_Demo_Woonwijk.alp:569 comments the column read out -> FALSE, whatever the db says
-                        .number_of_sockets(integ(rs, "NUMBER_OF_SOCKETS"))
-                        .power_per_socket_kw(dblN(rs, "POWER_PER_SOCKET_KW"))
-                        .initially_active(rs.getBoolean("INITIALLY_ACTIVE"))
-                        .latitude(rs.getDouble("LATITUDE"))
-                        .longitude(rs.getDouble("LONGITUDE"))
+                        .number_of_sockets(r.getIntN("number_of_sockets"))
+                        .power_per_socket_kw(r.getDoubleN("power_per_socket_kw"))
+                        .initially_active(r.getBoolean("initially_active"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
+                        .polygon(r.getString("polygon"))
                         .build());
             }
+        }
+    }
+
+    @Override
+    protected void setCustomProfiles_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (ColumnReader r = openColumnFile(dataDir, "CustomProfiles_Demo_Woonwijk", "custom_profiles")) {
+            c_customProfiles_data.add(CustomProfileData.builder()
+                    .customProfileID("school")
+                    .argumentsList(r.readQuarterHourlyYearColumn("t_h"))
+                    .valuesList(r.readQuarterHourlyYearColumn("school"))
+                    .profileUnits(OL_ProfileUnits.KWHPQUARTERHOUR)
+                    .build());
         }
     }
 }

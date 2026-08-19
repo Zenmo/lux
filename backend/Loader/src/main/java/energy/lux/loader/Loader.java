@@ -1,4 +1,5 @@
 package energy.lux.loader;
+import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -18,6 +19,7 @@ import energy.lux.loader.gridconnectionbuilders.WindFarmBuilder;
 import energy.lux.loader.gridconnectionbuilders.ZormCompanyBuilder;
 import energy.lux.loader.optionlists.OL_SurveyType;
 import energy.lux.loader.temporary.LoaderRandom;
+import energy.lux.loader.temporary.RepoRoot;
 
 /**
  * The Default loader thats builds the energymodel using 'helper builders' To override certain functions, 
@@ -112,9 +114,9 @@ public class Loader {
         //Set DefaultHeatingStrategies in Engine
         defaultHeatingStrategySettings.setDefaultHeatingStrategies(energyModel);
 
-        //Read the datasets
-        db.readDatabase(project.dbBasePath(), user);
-        
+        //Read the data Excels and CSVs
+        db.read(project, user);
+
         // Initialize remaining-totals manager. Must precede the company creators.
         RemainingTotalsManager remainingTotalsManager = new RemainingTotalsManager(avgc_data);
         remainingTotalsManager.initializeModelTotals(project, user);

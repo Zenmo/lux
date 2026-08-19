@@ -4,6 +4,8 @@ import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.loader.ProjectSettings;
 import energy.lux.loader.optionlists.OL_SurveyType;
 import energy.lux.loader.temporary.RepoRoot;
+
+import java.nio.file.Path;
 import java.util.List;
 
 public final class ProjectSettingsBuilder {
@@ -22,6 +24,7 @@ public final class ProjectSettingsBuilder {
         final double bpCompanyElectricityPool_kWh = 17_023_789.0;
         return ProjectSettings.builder()
             .dbBasePath(System.getProperty("lux.demo.businesspark.db", RepoRoot.get() + "/demo/backend/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db"))
+            .dataPath(Path.of(RepoRoot.get() + "/demo/backend/data/data_Demo_Bedrijventerrein/"))
             .project_name("Demo_Bedrijventerrein")
             .survey_type(OL_SurveyType.ZORM)
             .grid_operator(OL_GridOperator.ENEXIS)
