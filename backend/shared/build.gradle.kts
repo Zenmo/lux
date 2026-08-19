@@ -6,7 +6,7 @@ plugins {
 kotlin {
     jvm()
     js {
-        outputModuleName = "sharedLogic"
+        outputModuleName = "lux-shared"
         browser {
             testTask {
                 enabled = false

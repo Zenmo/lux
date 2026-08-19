@@ -28,8 +28,8 @@ constructor(
         getSession(dataset)
     }
 
-    fun listDatasets(): List<DatasetRef> = datasets.keys.map {
-        DatasetRef(it, it)
+    fun listDatasets(): List<DatasetRef> = datasets.map { (id, spec) ->
+        DatasetRef(id, spec.label)
     }
 
     fun createEnergyModel(dataset: String): EnergyModel {

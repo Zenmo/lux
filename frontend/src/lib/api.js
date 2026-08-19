@@ -3,7 +3,12 @@
 // POST /values -> recompute -> updated KPIs/charts. When it is not reachable, App.svelte falls back to the
 // static frontend/public/data/*.json snapshots (read-only, no sliders).
 
+import { DefaultLuxClient } from 'lux-shared'
+
 const API_BASE = (import.meta.env?.VITE_ENGINE_API ?? 'http://localhost:8080').replace(/\/$/, '')
+
+/** Kotlin/JS API client shared with the JVM backend. */
+export const client = new DefaultLuxClient(API_BASE)
 
 async function json(url, opts) {
   const r = await fetch(url, opts)
@@ -125,7 +130,7 @@ export async function postCapacitySharing(dataset, body) {
 /** Probe whether the engine server is up (used to decide live vs. static-fallback mode). */
 export async function isLive() {
   try {
-    await json(`${API_BASE}/datasets`)
+    await client.fetchDatasets()
     return true
   } catch {
     return false
