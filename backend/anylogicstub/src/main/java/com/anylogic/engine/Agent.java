@@ -35,7 +35,7 @@ public class Agent {
      *
      * <p><b>To roll back, either</b> (a) flip this one word to {@code false} — {@link #resetRandomStream()}
      * then becomes a no-op and nothing else in the codebase changes, or (b) comment out the single
-     * {@code Agent.resetRandomStream()} call at the top of {@code HeadlessLoader.loadAndBuild()}, where the
+     * {@code Agent.resetRandomStream()} call at the top of {@code Loader.loadAndBuild()}, where the
      * pre-2026-07-25 line is preserved as a comment. Either restores the old behaviour exactly.
      *
      * <p><b>What it does NOT fix</b> (deliberately out of scope, still on the Monday dossier — the full call-site
@@ -56,7 +56,7 @@ public class Agent {
 
     /**
      * Restart the process-wide engine stream at its pinned seed, so this model load draws the same numbers a
-     * first-in-a-fresh-JVM load would. Called once at the top of {@code HeadlessLoader.loadAndBuild()}.
+     * first-in-a-fresh-JVM load would. Called once at the top of {@code Loader.loadAndBuild()}.
      * {@code Random.setSeed(s)} puts the generator in exactly the state {@code new Random(s)} would.
      * No-op when {@link #RESET_RNG_PER_MODEL_LOAD} is {@code false}.
      */

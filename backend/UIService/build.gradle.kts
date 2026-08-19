@@ -12,7 +12,7 @@ dependencies {
     // api: the catalog/effects/serializer signatures take EnergyModel and GridConnection.
     api(project(":Engine"))
     api(project(":shared"))
-    // implementation: loader types are used internally (ProjectConfig, HeadlessLoader in
+    // implementation: loader types are used internally (ProjectConfig, Loader in
     // CatalogServer's dataset build), not handed back to callers.
     implementation(project(":Loader"))
 

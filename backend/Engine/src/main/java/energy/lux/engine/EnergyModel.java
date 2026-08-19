@@ -86,7 +86,7 @@ public class EnergyModel extends Agent {
 
     // L4.5: reproduceer de AnyLogic-populatie-add-lifecycle (auto-onCreate) verbatim zoals de loader
     // dat
-    // handmatig doet voor elk ander agent (gc-init-flex, HeadlessLoader r.42-44 / r.420-423): zonder
+    // handmatig doet voor elk ander agent (gc-init-flex, Loader r.42-44 / r.420-423): zonder
     // energyModel
     // + onCreate is v_liveData null en NPE't f_addEnergyCoop -> f_initializeCustomCoop ->
     // f_initialize (r.631).
@@ -116,7 +116,25 @@ public class EnergyModel extends Agent {
         pop_gridOperators.remove(__e);
     }
 
-    public NationalEnergyMarket nationalEnergyMarket;
+    /**
+     * The single national energy market. AnyLogic auto-instantiated this as an embedded agent; headless gets the
+     * same thing as a field default, so it is non-null from construction — {@link #f_updatePricesForNextTimestep}
+     * and the price-driven battery/supplier managements can read it without the Loader having wired it first.
+     *
+     * <p>(Open question carried over from the Loader: do we keep this? One battery management class uses it for
+     * the EPEX price; most classes read the price straight off the profile pointer.)
+     */
+    public final NationalEnergyMarket nationalEnergyMarket = f_createNationalEnergyMarket();
+
+    /** Back-reference wiring for the {@link #nationalEnergyMarket} field default: the market reads
+     *  {@code energyModel.pp_dayAheadElectricityPricing_eurpMWh} when its price updates, so it needs its owner.
+     *  Safe from a field initializer — the market only STORES the reference here, it reads nothing yet. */
+    private NationalEnergyMarket f_createNationalEnergyMarket() {
+        NationalEnergyMarket market = new NationalEnergyMarket();
+        market.energyModel = this;
+        return market;
+    }
+
     public ArrayList<ZeroAgent> pop_governmentLayer = new ArrayList<ZeroAgent>();
 
     public ZeroAgent add_pop_governmentLayer() {
@@ -499,10 +517,17 @@ public class EnergyModel extends Agent {
     c.toString();*/
     }
 
-    @Override
-    public void onCreate() {
-        super.onCreate();
-
+    /**
+     * Self-initialising: what AnyLogic did in {@code onCreate} happens here instead, so a plain
+     * {@code new EnergyModel()} is fully usable and the Loader has no init call to remember.
+     *
+     * <p>This is the ROOT agent, which is why it can do this and the other agents cannot: every other
+     * {@code onCreate} in the engine (GridConnection, ConnectionOwner, ...) needs its {@code energyModel}
+     * back-reference assigned FIRST, so their builders must construct, wire, then call onCreate. This one
+     * depends on nothing external — only on its own field initialisers, which have already run by the time a
+     * constructor body executes.
+     */
+    public EnergyModel() {
         v_liveData = new J_LiveData();
         v_liveData.activeEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         v_liveData.activeProductionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
@@ -1181,9 +1206,9 @@ public class EnergyModel extends Agent {
     }
 
     private void f_ensureAvgcVehicleBridges() {
-        // PORT-GAP BRIDGE (avgc EV van/truck defaults) — belongs in HeadlessLoader's f_setAVGC_data
+        // PORT-GAP BRIDGE (avgc EV van/truck defaults) — belongs in Loader's f_setAVGC_data
         // reconstruction
-        // (next to the CAR block at HeadlessLoader.java:460-462), but that file is owned/frozen for
+        // (next to the CAR block at Loader.java:460-462), but that file is owned/frozen for
         // this milestone,
         // so it is bridged here (an ALLOWED file) at first scenario apply. The loader only hardcoded
         // the CAR EV
@@ -1197,7 +1222,7 @@ public class EnergyModel extends Agent {
         // scenario apply,
         // so it cannot change the byte-identical Huidige baseline (Huidige creates no EV vans/trucks)
         // and is never
-        // reached by the residential path. TODO(owner): move these six assignments into HeadlessLoader.
+        // reached by the residential path. TODO(owner): move these six assignments into Loader.
         if (avgc_data.p_avgEVMaxChargePowerVan_kW == 0) {
             avgc_data.p_avgEVMaxChargePowerVan_kW = 11.0;
         }
@@ -1222,7 +1247,7 @@ public class EnergyModel extends Agent {
         // to H2, which
         // calls f_createVehicle for a HYDROGEN TRUCK -> reads
         // avgc_data.p_avgHydrogenConsumptionTruck_kWhpkm.
-        // HeadlessLoader.f_setAVGC_data never set the three hydrogen-consumption fields (no H2 vehicle
+        // Loader.f_setAVGC_data never set the three hydrogen-consumption fields (no H2 vehicle
         // was created in
         // Milestones A/B) -> Java-default 0.0. Unlike J_EAEV (which rejects a 0-capacity vehicle),
         // J_EAFuelVehicle
@@ -1239,7 +1264,7 @@ public class EnergyModel extends Agent {
         // cannot change the byte-identical Huidige baseline (Huidige creates no H2 vehicle) and is
         // never reached by
         // the residential path. TODO(owner): move these three assignments into
-        // HeadlessLoader.f_setAVGC_data.
+        // Loader.f_setAVGC_data.
         if (avgc_data.p_avgHydrogenConsumptionCar_kWhpkm == 0) {
             avgc_data.p_avgHydrogenConsumptionCar_kWhpkm = 0.29;
         }

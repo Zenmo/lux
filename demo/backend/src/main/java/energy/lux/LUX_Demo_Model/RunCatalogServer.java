@@ -3,7 +3,10 @@ package energy.lux.LUX_Demo_Model;
 import energy.lux.engine.EnergyModel;
 import energy.lux.server.ApiServerKt;
 import energy.lux.service.DefaultEnergyModelService;
+import energy.lux.loader.Loader;
+import energy.lux.loader.ProjectSettings;
 import energy.lux.uiservices.server.CatalogServer;
+import java.util.Map;
 
 /**
  * Starts the public http4k API on port 8080 and the existing CatalogServer on 8081.
@@ -15,7 +18,20 @@ public final class RunCatalogServer {
     public static void main(String[] args) throws Exception {
         int publicPort = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
         int catalogPort = args.length > 1 ? Integer.parseInt(args[1]) : 8081;
-        CatalogServer catalog = new CatalogServer(catalogPort);
+        ProjectSettings businesspark = energy.lux.LUX_Demo_Model.businesspark.ProjectSettingsBuilder.getProjectSettings();
+        ProjectSettings woonwijk = energy.lux.LUX_Demo_Model.woonwijk.ProjectSettingsBuilder.getProjectSettings();
+        CatalogServer catalog = new CatalogServer(catalogPort, Map.of(
+                "businesspark", new CatalogServer.DatasetSpec(businesspark, "Bedrijventerrein", () -> Loader.builder()
+                        .project(businesspark)
+                        .user(energy.lux.LUX_Demo_Model.businesspark.UserBuilder.getUser())
+                        .db(new energy.lux.LUX_Demo_Model.businesspark.DataReaderBusinesspark())
+                        .zormCompanyBuilder(new energy.lux.LUX_Demo_Model.businesspark.ZormCompanyBuilderBusinesspark())
+                        .build()),
+                "woonwijk", new CatalogServer.DatasetSpec(woonwijk, "Woonwijk", () -> Loader.builder()
+                        .project(woonwijk)
+                        .user(energy.lux.LUX_Demo_Model.woonwijk.UserBuilder.getUser())
+                        .db(new energy.lux.LUX_Demo_Model.woonwijk.DataReaderWoonwijk())
+                        .build())));
         catalog.start();
         catalog.warm("businesspark");
         System.out.println("[RunCatalogServer] http4k on http://localhost:" + publicPort

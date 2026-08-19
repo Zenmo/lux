@@ -1,12 +1,5 @@
 package energy.lux.engine;
 
-import static com.anylogic.engine.Utilities.*;
-import static com.anylogic.engine.UtilitiesArray.*;
-import static com.anylogic.engine.UtilitiesCollection.*;
-
-import com.anylogic.engine.*;
-import com.anylogic.engine.analysis.*;
-
 /**
  * J_ProfileForecaster
  */

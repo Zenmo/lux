@@ -1,0 +1,103 @@
+package energy.lux.loader;
+
+import static com.anylogic.engine.UtilitiesCollection.findFirst;
+
+import energy.lux.engine.optionlists.OL_BatteryOperationMode;
+import energy.lux.engine.optionlists.OL_GridNodeType;
+import energy.lux.engine.optionlists.OL_PVOrientation;
+import energy.lux.loader.datarecords.BatteryData;
+import energy.lux.loader.datarecords.GridNodeData;
+import energy.lux.loader.datarecords.SolarfarmData;
+import energy.lux.loader.datarecords.WindfarmData;
+
+public class SliderGCBuilder {
+    private static final String SLIDER_MAIN_SOLAR = "Main solarfarm slider";
+    private static final String SLIDER_MAIN_WIND = "Main windfarm slider";
+    private static final String SLIDER_MAIN_BATTERY = "Main battery slider";
+    private static final String SLIDER_EHUB_SOLAR = "EnergyHub solarfarm slider";
+    private static final String SLIDER_EHUB_WIND = "EnergyHub windfarm slider";
+    private static final String SLIDER_EHUB_BATTERY = "EnergyHub battery slider";
+
+    public SliderGCBuilder(){
+    }
+
+    public void initializeSpecificSliderGC(DataReader db) {
+        SolarfarmData sliderSolarfarm_data = findFirst(db.c_solarfarm_data, sf -> sf.isSliderGC());
+        WindfarmData sliderWindfarm_data = findFirst(db.c_windfarm_data, wf -> wf.isSliderGC());
+        BatteryData sliderBattery_data = findFirst(db.c_battery_data, bat -> bat.isSliderGC());
+
+        GridNodeData topGridNode = findFirst(db.c_gridNode_data, node -> node.type() == OL_GridNodeType.HVMV);
+        if (topGridNode == null) {
+            throw new RuntimeException("Unable to find top GridNode of type HVMV to create slider assets.");
+        }
+        String topGridNodeID = topGridNode.gridnode_id();
+
+        // e-hub dashboard slider GCs
+        if (db.c_companyBuilding_data.size() > 1) {
+            addSliderSolarfarm(SLIDER_EHUB_SOLAR, topGridNodeID, db);
+            addSliderWindfarm(SLIDER_EHUB_WIND, topGridNodeID, db);
+            addSliderBattery(SLIDER_EHUB_BATTERY, topGridNodeID, db);
+        }
+        // main slider GCs (only if none was present yet — the captured nulls above)
+        if (sliderSolarfarm_data == null) addSliderSolarfarm(SLIDER_MAIN_SOLAR, topGridNodeID, db);
+        if (sliderWindfarm_data == null) addSliderWindfarm(SLIDER_MAIN_WIND, topGridNodeID, db);
+        if (sliderBattery_data == null) addSliderBattery(SLIDER_MAIN_BATTERY, topGridNodeID, db);
+    }
+
+    protected void addSliderSolarfarm(String sliderGCID, String gridNodeID, DataReader db) {
+        db.c_solarfarm_data.add(0, SolarfarmData.builder()
+                .gc_id(sliderGCID)
+                .gc_name("Slider solarfarm")
+                .owner_id("Slider solarfarm owner")
+                // address fields (streetname..city) and polygon stay null, as in the source
+                .gridnode_id(gridNodeID)
+                .initially_active(false)
+                .orientation(OL_PVOrientation.SOUTH)
+                .isSliderGC(true)
+                .capacity_electric_kw(0.0)
+                .connection_capacity_kw(0.0)
+                .contracted_delivery_capacity_kw(0.0)
+                .contracted_feed_in_capacity_kw(0.0)
+                .latitude(0)
+                .longitude(0)
+                .build());
+    }
+
+    protected void addSliderWindfarm(String sliderGCID, String gridNodeID, DataReader db) {
+        db.c_windfarm_data.add(0, WindfarmData.builder()
+                .gc_id(sliderGCID)
+                .gc_name("Slider windfarm")
+                .owner_id("Slider windfarm owner")
+                // address fields (streetname..city) and polygon stay null, as in the source
+                .gridnode_id(gridNodeID)
+                .initially_active(false)
+                .isSliderGC(true)
+                .capacity_electric_kw(0.0)
+                .connection_capacity_kw(0.0)
+                .contracted_delivery_capacity_kw(0.0)
+                .contracted_feed_in_capacity_kw(0.0)
+                .latitude(0)
+                .longitude(0)
+                .build());
+    }
+
+    protected void addSliderBattery(String sliderGCID, String gridNodeID, DataReader db) {
+        db.c_battery_data.add(0, BatteryData.builder()
+                .gc_id(sliderGCID)
+                .gc_name("Slider battery")
+                .owner_id("Slider battery owner")
+                // address fields (streetname..city) and polygon stay null, as in the source
+                .gridnode_id(gridNodeID)
+                .initially_active(false)
+                .isSliderGC(true)
+                .storage_capacity_kwh(0.0)
+                .capacity_electric_kw(0.0)
+                .connection_capacity_kw(0.0)
+                .contracted_delivery_capacity_kw(0.0)
+                .contracted_feed_in_capacity_kw(0.0)
+                .operation_mode(OL_BatteryOperationMode.PEAK_SHAVING_PARENT_NODE)
+                .latitude(0)
+                .longitude(0)
+                .build());
+    }
+}

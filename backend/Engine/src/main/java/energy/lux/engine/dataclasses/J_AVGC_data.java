@@ -20,7 +20,7 @@ import java.util.*;
  * questions ("Bron???", "FIND SOURCE!!!") - which are kept exactly as written, because an unsourced
  * number that says so is worth more than a silent one. The AnyLogic export stores them outside the
  * Java, so the port dropped them; nothing else was changed. Eleven further descriptions belong to
- * fields that live in {@link J_AVGC_Economic_data} or in {@code HeadlessLoader}, and sit there.
+ * fields that live in {@link J_AVGC_Economic_data} or in {@code Loader}, and sit there.
  */
 public class J_AVGC_data {
     //// Averages
@@ -234,6 +234,16 @@ public class J_AVGC_data {
      */
     public double p_avgSolarFieldPower_kWppha;
     public OL_PVOrientation p_defaultPVOrientation;
+    /**
+     * Hour of year on which each month starts, non-leap year. Feeds {@code J_TimeParameters.monthStartHours},
+     * which the monthly result aggregations index by month.
+     */
+    public double[] defaultMonthStartHours;
+    /**
+     * Hour of year on which each month starts, LEAP year (February gains 24 h, so every month from March on
+     * shifts by 24). Selected over {@link #defaultMonthStartHours} when startYear % 4 == 0.
+     */
+    public double[] leapYearMonthStartHours;
     /**
      * 50% -> blijkt uit aangeleverde data door "kas als energiebron".
      * (https://www.kasalsenergiebron.nl/) Ook te vinden hier:

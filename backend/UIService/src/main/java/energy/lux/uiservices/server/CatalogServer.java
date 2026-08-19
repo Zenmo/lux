@@ -7,10 +7,12 @@ import energy.lux.engine.gis.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.*;
-import energy.lux.loader.datarecords.ProjectData;
+import energy.lux.loader.ProjectSettings;
 import energy.lux.uiservices.catalog.*;
 import energy.lux.uiservices.results.RapidRunSerializer;
 import energy.lux.uiservices.scenario.*;
+import energy.lux.loader.temporary.LoaderRandom;
+import energy.lux.loader.temporary.NeighbourhoodRegions;
 import energy.lux.loader.temporary.RepoRoot;
 import java.io.*;
 import java.net.*;
@@ -49,13 +51,15 @@ public final class CatalogServer {
     private final RapidRunSerializer serializer = new RapidRunSerializer();
     private final ObjectMapper mapper = new ObjectMapper();
     private final Map<String, ModelSession> sessions = new ConcurrentHashMap<>();
+    private final Map<String, DatasetSpec> datasets;
     private final int port;
 
     /** Seed for the BP scenario reload's RNG (threaded through BusinessparkScenario; vehicle-draws only, stable per apply). */
     private static final long BP_SCENARIO_SEED = 20240714L;
 
-    public CatalogServer(int port) {
+    public CatalogServer(int port, Map<String, DatasetSpec> datasets) {
         this.port = port;
+        this.datasets = Map.copyOf(datasets);
     }
 
     /** One loaded project: model + catalog + current scenario/applied-values, guarded by a per-session lock. */
@@ -595,11 +599,11 @@ public final class CatalogServer {
      * <p>Fills {@code regionOfGc} as a side effect (gcId &rarr; region id) so {@code /geo.connections[]} can
      * carry the membership straight on the connection.
      */
-    private static List<Object> regionObjects(EnergyModel em, String dataset, Map<String, String> regionOfGc) {
+    private List<Object> regionObjects(EnergyModel em, String dataset, Map<String, String> regionOfGc) {
         List<Object> out = new ArrayList<>();
         List<NeighbourhoodRegions.Region> rows;
         try {
-            rows = NeighbourhoodRegions.read(resolve(dataset).db());
+            rows = NeighbourhoodRegions.read(resolve(dataset).config().dbBasePath());
         } catch (RuntimeException e) {
             return out; // unknown dataset / unreadable db: no regions, filter stays blocked-honest
         }
@@ -668,7 +672,7 @@ public final class CatalogServer {
             List<Object> ring = null;
             if (b.p_GISRegion_coords != null && !b.p_GISRegion_coords.isBlank()) {
                 try {
-                    double[] pts = HeadlessLoader.f_createGISObjectTokens(b.p_GISRegion_coords, b.p_GISObjectType);
+                    double[] pts = GISBuilder.f_createGISObjectTokens(b.p_GISRegion_coords, b.p_GISObjectType);
                     ring = new ArrayList<>(pts.length / 2);
                     for (int i = 0; i + 1 < pts.length; i += 2) {
                         ring.add(new double[] {pts[i], pts[i + 1]});
@@ -713,7 +717,7 @@ public final class CatalogServer {
                             EnergyModel fresh = freshLoad(s.dataset);
                             BusinessparkScenario.applyScenario(fresh, scenario, new LoaderRandom.Seeded(BP_SCENARIO_SEED));
                             s.em = fresh;
-                            s.catalog = SliderCatalog.forProject(fresh, false);
+                            s.catalog = SliderCatalog.forProject(fresh, resolve(s.dataset).config());
                             s.appliedValues.clear(); // manual edits do not survive a fresh reload
                             s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
                             // …and neither do capacity-sharing contracts: they lived on the OLD model's
@@ -758,43 +762,38 @@ public final class CatalogServer {
     }
 
     private ModelSession session(String dataset) {
-        return sessions.computeIfAbsent(dataset, CatalogServer::loadSession);
+        return sessions.computeIfAbsent(dataset, this::loadSession);
     }
 
     /** db path + config + display label for a dataset id. */
-    private record DatasetSpec(String db, ProjectData config, String label) {}
+    /** The dataset path is no longer duplicated here — it rides along on {@code config.dbBasePath()}. */
+    public record DatasetSpec(ProjectSettings config, String label, java.util.function.Supplier<Loader> loader) {}
 
-    private static DatasetSpec resolve(String dataset) {
-        String root = RepoRoot.get();
-        switch (dataset) {
-            case "businesspark":
-                return new DatasetSpec(root + "/demo/backend/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/database/db",
-                        ProjectData.businesspark(), "Bedrijventerrein");
-            case "woonwijk":
-                return new DatasetSpec(root + "/demo/backend/data/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db",
-                        ProjectData.woonwijk(), "Woonwijk");
-            default:
-                throw new IllegalArgumentException("unknown dataset: " + dataset);
+    private DatasetSpec resolve(String dataset) {
+        DatasetSpec spec = datasets.get(dataset);
+        if (spec == null) {
+            throw new IllegalArgumentException("unknown dataset: " + dataset + " (known: " + datasets.keySet() + ")");
         }
+        return spec;
     }
 
     /**
      * A FRESH loadAndBuild for a dataset with NO rapid run — used by the BP scenario reload, which must apply the
      * scenario on a fresh model BEFORE the caller batches one {@code f_runRapidSimulation} (BusinessparkScenario:23-25).
      */
-    private static EnergyModel freshLoad(String dataset) {
+    private EnergyModel freshLoad(String dataset) {
         DatasetSpec spec = resolve(dataset);
-        return new HeadlessLoader(spec.db(), spec.config(), User.builder().build()).loadAndBuild();
+        return spec.loader().get().loadAndBuild();
     }
 
     /** Lazy-load + initial rapid-run for a dataset. Blocks the first caller (~7-16 s); cached thereafter. */
-    private static ModelSession loadSession(String dataset) {
+    private ModelSession loadSession(String dataset) {
         DatasetSpec spec = resolve(dataset);
         System.out.println("[CatalogServer] loading dataset '" + dataset + "' ...");
         long t0 = System.currentTimeMillis();
-        EnergyModel em = new HeadlessLoader(spec.db(), spec.config(), User.builder().build()).loadAndBuild();
+        EnergyModel em = spec.loader().get().loadAndBuild();
         em.f_runRapidSimulation();
-        SliderCatalog catalog = SliderCatalog.forProject(em, spec.config().residential());
+        SliderCatalog catalog = SliderCatalog.forProject(em, spec.config());
         System.out.printf("[CatalogServer] dataset '%s' ready in %d ms (%d active GCs)%n",
                 dataset, System.currentTimeMillis() - t0, em.c_gridConnections.size());
         return new ModelSession(em, catalog, dataset, spec.config().residential(), spec.label());

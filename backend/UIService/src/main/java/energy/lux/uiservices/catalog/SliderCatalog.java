@@ -6,7 +6,8 @@ import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I_CurtailManagement;
 import energy.lux.engine.optionlists.*;
 import energy.lux.engine.utils.GISUtil;
-import energy.lux.loader.LoaderRandom;
+import energy.lux.loader.ProjectSettings;
+import energy.lux.loader.temporary.LoaderRandom;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -28,7 +29,7 @@ import java.util.stream.Collectors;
  */
 public final class SliderCatalog {
 
-    /** Loader slider-GC identities (HeadlessLoader.initializeSpecificSliderGC / p_defaultMainSliderGCName_*). */
+    /** Loader slider-GC identities (Loader.initializeSpecificSliderGC / p_defaultMainSliderGCName_*). */
     public static final String MAIN_SOLAR_SLIDER   = "Main solarfarm slider";
     public static final String MAIN_WIND_SLIDER    = "Main windfarm slider";
     public static final String MAIN_BATTERY_SLIDER = "Main battery slider";
@@ -85,13 +86,15 @@ public final class SliderCatalog {
     private final List<String> scenarios;
     private final String defaultScenario;
     /** True for Demo_Woonwijk: enables the scenario named-battery (B1/B2/B3) activation hook in {@link #applyScenario}. */
+    private final ProjectSettings project;
     private final boolean residential;
 
-    private SliderCatalog(List<SliderDef> sliders, List<String> scenarios, String defaultScenario, boolean residential) {
+    private SliderCatalog(List<SliderDef> sliders, List<String> scenarios, String defaultScenario, ProjectSettings project) {
         this.sliders = sliders;
         this.scenarios = scenarios;
         this.defaultScenario = defaultScenario;
-        this.residential = residential;
+        this.project = project;
+        this.residential = project.residential();
     }
 
     /**
@@ -99,7 +102,8 @@ public final class SliderCatalog {
      * (from the demos' f_getScenarioOptions overrides). Sliders whose bound slider-GC is absent are skipped
      * (should not happen: the loader creates all six slider GCs for both demos).
      */
-    public static SliderCatalog forProject(EnergyModel em, boolean residential) {
+    public static SliderCatalog forProject(EnergyModel em, ProjectSettings project) {
+        boolean residential = project.residential();
         List<SliderDef> defs = new ArrayList<>();
 
         GCEnergyProduction solar = findProductionSlider(em, MAIN_SOLAR_SLIDER);
@@ -539,7 +543,7 @@ public final class SliderCatalog {
         List<String> scenarios = residential
                 ? List.of("Huidige situatie", "2030: Netcongestie", "2030: Oplossing", "Custom")
                 : List.of("Huidige situatie", "Toekomstplannen", "Buurtbatterij", "Waterstof", "Custom");
-        return new SliderCatalog(defs, scenarios, "Huidige situatie", residential);
+        return new SliderCatalog(defs, scenarios, "Huidige situatie", project);
     }
 
     /**
@@ -551,10 +555,10 @@ public final class SliderCatalog {
         root.put("scenario", currentScenario != null ? currentScenario : defaultScenario);
         root.put("scenarios", scenarios);
 
-        // G3-U4: the project Settings block + all J_InfoText help texts, served as DATA (see ProjectSettings /
-        // InfoTexts). Additive: two new top-level keys, nothing existing moves. Both move to the middle layer
-        // when Erik's design lands (Track K, standing G3 constraint).
-        root.put("settings", ProjectSettings.toMap(em, residential));
+        // G3-U4: the project settings block + all J_InfoText help texts, served as DATA. Additive: two new
+        // top-level keys, nothing existing moves. Both move to the middle layer when Erik's design lands
+        // (Track K, standing G3 constraint).
+        root.put("settings", settingsMap(em));
         root.put("infoTexts", InfoTexts.all());
 
         // Bucket the catalog's sliders by their real group id (preserving first-seen order within a group).
@@ -1244,4 +1248,44 @@ public final class SliderCatalog {
         return sum;
     }
 
+    /**
+     * The {@code settings} block of {@code GET /catalog}. Time values are read from the LIVE MODEL — a value
+     * served here is one the engine actually ran with, not a default someone hopes matches. The rest comes from
+     * the project's own settings.
+     *
+     * <p><b>Provenance.</b> Each field is tagged in {@code source}. {@code "model"} means read off the running
+     * engine. {@code "project"} means read off {@link ProjectSettings} — but note that its UI fields carry
+     * {@code @Builder.Default} values (the remake's f_setResultsUIPresets lists, marked TEMPORARY upstream), and
+     * a lombok default is INDISTINGUISHABLE at runtime from a project that set the same value deliberately. So
+     * {@code "project"} means "this is what the project object says", not "someone chose this".
+     *
+     * <p>The AnyLogic Settings fields NOT served stay unserved: reloadDatabase, createCurrentElectricityEA,
+     * runHeadlessAtStartup, gridNodeProfileLoaderType are loader concerns the frontend cannot act on, and the
+     * headless server has already made those choices. {@code showKPISummary} is deliberately ABSENT — the
+     * KPI-summary feature is gone end-to-end (REMAKE_DELTA - interface, sections 8/11.6); do not reintroduce it.
+     */
+    private Map<String, Object> settingsMap(EnergyModel em) {
+        LinkedHashMap<String, Object> m = new LinkedHashMap<>();
+        m.put("timeStep_h", em.p_timeParameters.getTimeStep_h());
+        m.put("summerWeekNumber", em.p_timeParameters.getSummerWeekNumber());
+        m.put("winterWeekNumber", em.p_timeParameters.getWinterWeekNumber());
+        m.put("simDuration_h", em.p_timeParameters.getRunEndTime_h() - em.p_timeParameters.getRunStartTime_h());
+        m.put("isPublicModel", project.is_public_model());
+        m.put("resultsUISelectedChartTypes_Energy", project.results_ui_selected_chart_types_energy());
+        m.put("resultsUISelectedChartTypes_Economic", project.results_ui_selected_chart_types_economic());
+        m.put("resultsUISelectedChartTypes_Sustainability", project.results_ui_selected_chart_types_sustainability());
+        m.put("activeMapOverlayTypes", project.active_map_overlay_types());
+        LinkedHashMap<String, Object> source = new LinkedHashMap<>();
+        source.put("timeStep_h", "model");
+        source.put("summerWeekNumber", "model");
+        source.put("winterWeekNumber", "model");
+        source.put("simDuration_h", "model");
+        source.put("isPublicModel", "project");
+        source.put("resultsUISelectedChartTypes_Energy", "project");
+        source.put("resultsUISelectedChartTypes_Economic", "project");
+        source.put("resultsUISelectedChartTypes_Sustainability", "project");
+        source.put("activeMapOverlayTypes", "project");
+        m.put("source", source);
+        return m;
+    }
 }

@@ -16,7 +16,7 @@ import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.*
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.*;
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.*;
 import energy.lux.engine.optionlists.*;
-import energy.lux.loader.LoaderRandom;
+import energy.lux.loader.temporary.LoaderRandom;
 import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -526,8 +526,8 @@ public final class SliderEffects {
      * f_addHeatAsset (tabHeating/Functions.java:1010-1096) — VERBATIM. Constructs the heat-conversion asset(s) for
      * a GC's new heating type, sized at {@code max(minCapacity, 2 * peakHeatDemand_kW)} — the {@code ×2} at source
      * r.1021 is UNCONDITIONAL (tabHeating variant). All five source cases are now ported: GAS_BURNER (output temp
-     * literal 90 °C), HYBRID_HEATPUMP (heatpump at {@code maxHeatOutputPower/3} registered in
-     * {@code c_ambientDependentAssets} + a secondary gas burner), ELECTRIC_HEATPUMP, GAS_CHP, and DISTRICTHEAT (a
+     * literal 90 °C), HYBRID_HEATPUMP (heatpump at {@code maxHeatOutputPower/3} + a secondary gas burner;
+     * {@code c_ambientDependentAssets} registration is the engine's, see below), ELECTRIC_HEATPUMP, GAS_CHP, and DISTRICTHEAT (a
      * delivery set attached to the model's HEAT grid node, created via {@link #createNewHeatGrid} if absent).
      * Faithful to the source there is NO default case: an unmatched type (HYDROGENBURNER / LT_DISTRICTHEAT) creates
      * no asset (bug-compat — the caller still adds heat management). Unstubbed 2026-07-14 (T2.1; was
@@ -544,7 +544,8 @@ public final class SliderEffects {
                 break;
             }
             case HYBRID_HEATPUMP: {
-                // Primary heatpump (/3 want hybride: gasbrander springt bij) — geregistreerd als ambient-dependent.
+                // Primary heatpump (/3 want hybride: gasbrander springt bij) — ambient-dependent registratie
+                // gebeurt in de engine (GridConnection.f_connectToJ_EAFlex, :1027), niet hier.
                 double inputCapacityElectric_kW = max(avgc_data.p_minHeatpumpElectricCapacity_kW, maxHeatOutputPower_kW / 3);
                 double efficiency = avgc_data.p_avgEfficiencyHeatpump_fr;
                 double baseTemperature_degC = em.pp_ambientTemperature_degC.getCurrentValue();
@@ -552,8 +553,7 @@ public final class SliderEffects {
                 OL_AmbientTempType ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
                 double sourceAssetHeatPower_kW = 0;
                 double belowZeroHeatpumpEtaReductionFactor = 1;
-                J_EAConversionHeatPump heatPumpHybrid = new J_EAConversionHeatPump(parentGC, inputCapacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
-                em.c_ambientDependentAssets.add(heatPumpHybrid);
+                new J_EAConversionHeatPump(parentGC, inputCapacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
                 // Secondary gasburner
                 double heatOutputCapacityGasBurner_kW = max(avgc_data.p_minGasBurnerOutputCapacity_kW, maxHeatOutputPower_kW);
                 double gbEfficiency = avgc_data.p_avgEfficiencyGasBurner_fr;

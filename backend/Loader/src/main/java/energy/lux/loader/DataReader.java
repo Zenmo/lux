@@ -1,0 +1,550 @@
+package energy.lux.loader;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.anylogic.engine.TextFile;
+
+import energy.lux.engine.optionlists.OL_BatteryOperationMode;
+import energy.lux.engine.optionlists.OL_ElectrolyserOperationMode;
+import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.optionlists.OL_GridNodeType;
+import energy.lux.engine.optionlists.OL_PVOrientation;
+import energy.lux.engine.optionlists.OL_ParkingSpaceType;
+import energy.lux.engine.optionlists.OL_VehicleType;
+import energy.lux.loader.datarecords.BatteryData;
+import energy.lux.loader.datarecords.BuildingData;
+import energy.lux.loader.datarecords.CableData;
+import energy.lux.loader.datarecords.ChargerProfileData;
+import energy.lux.loader.datarecords.ChargingstationData;
+import energy.lux.loader.datarecords.CustomProfileData;
+import energy.lux.loader.datarecords.DefaultProfilesData;
+import energy.lux.loader.datarecords.ElectrolyserData;
+import energy.lux.loader.datarecords.GridNodeData;
+import energy.lux.loader.datarecords.NeighbourhoodData;
+import energy.lux.loader.datarecords.ParcelData;
+import energy.lux.loader.datarecords.ParkingSpaceData;
+import energy.lux.loader.datarecords.SolarfarmData;
+import energy.lux.loader.datarecords.WindfarmData;
+import energy.lux.loader.optionlists.OL_UserNBHAccessType;
+import energy.lux.loader.utils.PBLUtil;
+
+public class DataReader implements AutoCloseable {
+
+    // Expected sheet name in the profiles Excel workbook.
+    //private static final String PROFILES_SHEET = "profiles_2025";
+
+    // The data collections
+    public DefaultProfilesData defaultProfiles_data;
+    public final List<ChargerProfileData> c_chargerProfiles_data = new ArrayList<>();
+    public final List<NeighbourhoodData> c_neighbourhood_data = new ArrayList<>();
+    public final List<GridNodeData> c_gridNode_data = new ArrayList<>();
+    public final List<BuildingData> c_companyBuilding_data = new ArrayList<>();
+    public final List<BuildingData> c_houseBuilding_data = new ArrayList<>();
+    public final List<BuildingData> c_remainingBuilding_data = new ArrayList<>();
+    public final List<BuildingData> c_surveyCompanyBuilding_data = new ArrayList<>();
+    public final List<BuildingData> c_vallumBuilding_data = new ArrayList<>();
+    public java.util.Map<String, com.zenmo.bag.Pand> map_buildingData_Vallum;
+    public final List<SolarfarmData> c_solarfarm_data = new ArrayList<>();
+    public final List<WindfarmData> c_windfarm_data = new ArrayList<>();
+    public final List<ElectrolyserData> c_electrolyser_data = new ArrayList<>();
+    public final List<BatteryData> c_battery_data = new ArrayList<>();
+    public final List<ChargingstationData> c_chargingstation_data = new ArrayList<>();
+    public final List<CableData> c_cable_data = new ArrayList<>();
+    public final List<CustomProfileData> c_customProfiles_data = new ArrayList<>();
+    public final List<ParcelData> c_parcel_data = new ArrayList<>();
+    public final List<ParkingSpaceData> c_parkingSpace_data = new ArrayList<>();
+
+    protected final String PROFILES_DATA_SHEET_NAME_PREFIX = "profiles_";
+    protected final String BATTERIES_DATA_FILE_NAME_PREFIX = "Batteries_";
+    protected final String BUILDINGS_DATA_FILE_NAME_PREFIX = "Buildings_";
+    protected final String CABLES_DATA_FILE_NAME_PREFIX = "Cables_";
+    protected final String CHARGINGSTATIONS_DATA_FILE_NAME_PREFIX = "Chargingstations_";
+    protected final String ELECTROLYSERS_DATA_FILE_NAME_PREFIX = "Electrolysers_";
+    protected final String GRIDNODES_DATA_FILE_NAME_PREFIX = "GridNodes_";
+    protected final String NEIGHBOURHOOD_DATA_FILE_NAME_PREFIX = "Neighbourhoods_";
+    protected final String PARCELS_DATA_FILE_NAME_PREFIX = "Parcels_";
+    protected final String PARKING_SPACES_DATA_FILE_NAME_PREFIX = "ParkingSpaces_";
+    protected final String SOLARFARMS_DATA_FILE_NAME_PREFIX = "Solarfarms_";
+    protected final String WINDFARMS_DATA_FILE_NAME_PREFIX = "Windfarms_";
+
+    public DataReader() {}
+
+    /**
+     * Reads all simulation data from a directory of Excel (.xlsx) or CSV (.csv) files.
+     * Format is detected per-file by extension; mixing formats across files is allowed.
+     * Missing files produce empty collections rather than errors.
+     *
+     * <p>Expected file names (relative to dataDir):
+     * <ul>
+     *   <li>profiles.xlsx / profiles.csv  — default time-series profiles (sheet: {@value PROFILES_SHEET})</li>
+     *   <li>custom_profiles.xlsx / .csv   — custom demand profiles</li>
+     *   <li>charger_profiles.xlsx / .csv  — charger profiles (one column per profile, dynamic count)</li>
+     *   <li>gridnodes.xlsx / .csv</li>
+     *   <li>neighbourhoods.xlsx / .csv</li>
+     *   <li>buildings.xlsx / .csv</li>
+     *   <li>solarfarms.xlsx / .csv</li>
+     *   <li>windfarms.xlsx / .csv</li>
+     *   <li>electrolysers.xlsx / .csv</li>
+     *   <li>batteries.xlsx / .csv</li>
+     *   <li>chargingstations.xlsx / .csv</li>
+     *   <li>cables.xlsx / .csv</li>
+     *   <li>parcels.xlsx / .csv</li>
+     *   <li>parking_spaces.xlsx / .csv</li>
+     *   <li>inputTruckTripPatterns.csv, AlbatrossProcessedVehicleTrips.csv, inputECookerPatterns.csv</li>
+     * </ul>
+     */
+    public void read(ProjectSettings project, User user) {
+        Path dataDir = project.dataPath();
+        try {
+            setNeighbourhood_data(dataDir, project, user);   // must be first (NBH filtering uses this list)
+            setDefaultProfiles_data(dataDir, project);
+            setCustomProfiles_data(dataDir, project);
+            setChargerProfiles_data(dataDir, project);
+            setGridNode_data(dataDir, project);
+            setBuilding_data(dataDir, project);
+            setSolarfarm_data(dataDir, project);
+            setWindfarm_data(dataDir, project);
+            setElectrolyser_data(dataDir, project);
+            setBattery_data(dataDir, project);
+            setChargingstation_data(dataDir, project);
+            setCable_data(dataDir, project);
+            setParcel_data(dataDir, project);
+            setParkingSpace_data(dataDir, project);
+        } catch (IOException e) {
+            throw new RuntimeException("read() failed reading from " + dataDir, e);
+        }
+
+        if (user.NBHAccessType != OL_UserNBHAccessType.FULL) {
+            f_removeObjectsNotInActiveNBH(user);
+        }
+    }
+
+    // ---------------------------------------------------------------- profiles
+
+    protected void setDefaultProfiles_data(Path dataDir, ProjectSettings project) throws IOException {
+
+        Path genericDataDir = dataDir.resolve("data_Generic");
+
+        TextFile truckTripsCSV    = textFileIfPresent(genericDataDir.resolve("inputTruckTripPatterns.csv"));
+        TextFile householdTripsCSV = textFileIfPresent(genericDataDir.resolve("AlbatrossProcessedVehicleTrips.csv"));
+        TextFile cookingPatternCSV = textFileIfPresent(genericDataDir.resolve("inputECookerPatterns.csv"));
+
+        try (ColumnReader r = openColumnFile(genericDataDir, "db_profiles", PROFILES_DATA_SHEET_NAME_PREFIX + project.start_year())) {
+            defaultProfiles_data = DefaultProfilesData.builder()
+                    .arguments_hr(r.readQuarterHourlyYearColumn("t_h"))
+                    .ambientTemperatureProfile_degC(r.readQuarterHourlyYearColumn("ambientTemperature_degC"))
+                    .PVProductionProfile35DegSouth_fr(r.readQuarterHourlyYearColumn("solar_e_prod_south35deg_normalized"))
+                    .PVProductionProfile15DegEastWest_fr(r.readQuarterHourlyYearColumn("solar_e_prod_eastwest15deg_normalized"))
+                    .windProductionProfile_fr(r.readQuarterHourlyYearColumn("wind_e_prod_normalized"))
+                    .epexProfile_eurpMWh(r.readQuarterHourlyYearColumn("day_ahead_price_eur_p_mwh"))
+                    .CO2EmissionFactorElectricityImport_kgpkWh(r.readQuarterHourlyYearColumn("co2_factor_kg_per_kwh"))
+                    .defaultHouseElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("house_e_demand_other"))
+                    .defaultHouseHotWaterDemandProfile_fr(r.readQuarterHourlyYearColumn("house_h_demand_hot_water"))
+                    .defaultHouseCookingDemandProfile_fr(r.readQuarterHourlyYearColumn("house_cooking_demand"))
+                    .defaultOfficeElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("building_e_demand_other"))
+                    .defaultBuildingHeatDemandProfile_fr(r.readQuarterHourlyYearColumn("building_h_demand"))
+                    .truckTripsCSV(truckTripsCSV)
+                    .householdTripsCSV(householdTripsCSV)
+                    .cookingPatternCSV(cookingPatternCSV)
+                    .build();
+        }
+    }
+
+    protected void setCustomProfiles_data(Path dataDir, ProjectSettings project) throws IOException {
+    }
+
+    /** Reads all columns from the charger profiles file — one ChargerProfileData per column. */
+    protected void setChargerProfiles_data(Path dataDir, ProjectSettings project) throws IOException {
+        Path genericDataDir = dataDir.resolve("data_Generic");
+
+        try (ColumnReader r = openColumnFile(genericDataDir, "ChargerProfile_data", "chargerprofiles")) {
+            for (String col : r.columnNames()) {
+                c_chargerProfiles_data.add(ChargerProfileData.builder()
+                        .chargerProfileID("ChargerProfile: " + col)
+                        .valuesList(r.readStringColumn(col))
+                        .build());
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- topology + assets
+
+    protected void setGridNode_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, GRIDNODES_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                if (!r.getBoolean("status")) continue;   // faithful to the original WHERE STATUS=TRUE
+                c_gridNode_data.add(GridNodeData.builder()
+                        .gridnode_id(r.getString("gridnode_id"))
+                        .fid(r.getString("fid"))
+                        .status(r.getBoolean("status"))
+                        .type(r.getEnum(OL_GridNodeType.class, "type"))
+                        .description(r.getString("description"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
+                        .parent_node_id(r.getString("parent_node_id"))
+                        .is_capacity_available(r.getBoolean("is_capacity_available"))
+                        .capacity_kw(r.getDouble("capacity_kw"))
+                        .build());
+            }
+        }
+    }
+
+    protected void setBuilding_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, BUILDINGS_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                String purpose    = r.getString("purpose");
+                String buildingId = stripPanduid(r.getString("building_id"));
+                BuildingData b = BuildingData.builder()
+                        .address_id(r.getString("address_id"))
+                        .building_id(buildingId)
+                        .streetname(r.getString("streetname"))
+                        .house_number(r.getIntN("house_number"))
+                        .house_letter(r.getString("house_letter"))
+                        .house_addition(r.getString("house_addition"))
+                        .postalcode(r.getString("postalcode"))
+                        .city(r.getString("city"))
+                        .build_year(r.getIntN("build_year"))
+                        .status(r.getString("status"))
+                        .purpose(purpose)
+                        .address_floor_surface_m2(r.getDoubleN("address_floor_surface_m2"))
+                        .polygon_area_m2(r.getDoubleN("polygon_area_m2"))
+                        .annotation(r.getString("annotation"))
+                        .extra_info(r.getString("extra_info"))
+                        .electricity_consumption_kwhpa(r.getDoubleN("electricity_consumption_kwhpa"))
+                        .gas_consumption_m3pa(r.getDoubleN("gas_consumption_m3pa"))
+                        .pv_orientation(pvOrientationN(r.getString("pv_orientation")))
+                        .energy_label(PBLUtil.getEnergyLabelOption(r.getString("energy_label")))
+                        .has_private_parking(r.getBooleanN("private_parking"))
+                        .gridnode_id(r.getString("gridnode_id"))
+                        .latitude(r.getDoubleN("latitude"))
+                        .longitude(r.getDoubleN("longitude"))
+                        .polygon(r.getString("polygon"))
+                        .heating_type(PBLUtil.getHeatingTypeOptionFromPBLData(r.getString("heating_type")))
+                        .use_pbl_data(false)
+                        .cooking_type(PBLUtil.getPBLCookingTypeOptionFromPBLData(r.getString("cooking_type")))
+                        .insulation_label(PBLUtil.getInsulationLabelOption(r.getString("insulation_label")))
+                        .build();
+                if (purpose != null && !purpose.contains("woonfunctie")) {
+                    c_companyBuilding_data.add(b);
+                }
+                else if (purpose != null && purpose.contains("woonfunctie")) {
+                    c_houseBuilding_data.add(b);
+                }
+                else {
+                    c_remainingBuilding_data.add(b);
+                }
+            }
+        }
+    }
+
+    protected void setSolarfarm_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, SOLARFARMS_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                c_solarfarm_data.add(SolarfarmData.builder()
+                        .gc_id(r.getString("gc_id"))
+                        .gc_name(r.getString("gc_name"))
+                        .owner_id(r.getString("owner_id"))
+                        .streetname(r.getString("streetname"))
+                        .house_number(r.getIntN("house_number"))
+                        .house_letter(r.getString("house_letter"))
+                        .house_addition(r.getString("house_addition"))
+                        .postalcode(r.getString("postalcode"))
+                        .city(r.getString("city"))
+                        .gridnode_id(r.getString("gridnode_id"))
+                        .initially_active(r.getBoolean("initially_active"))
+                        .capacity_electric_kw(r.getDouble("capacity_electric_kw"))
+                        .connection_capacity_kw(r.getDouble("connection_capacity_kw"))
+                        .contracted_delivery_capacity_kw(r.getDoubleN("contracted_delivery_capacity_kw"))
+                        .contracted_feed_in_capacity_kw(r.getDoubleN("contracted_feed_in_capacity_kw"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
+                        .polygon(r.getString("polygon"))
+                        .build());
+            }
+        }
+    }
+
+    protected void setWindfarm_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, WINDFARMS_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                c_windfarm_data.add(WindfarmData.builder()
+                        .gc_id(r.getString("gc_id"))
+                        .gc_name(r.getString("gc_name"))
+                        .owner_id(r.getString("owner_id"))
+                        .streetname(r.getString("streetname"))
+                        .house_number(r.getIntN("house_number"))
+                        .house_letter(r.getString("house_letter"))
+                        .house_addition(r.getString("house_addition"))
+                        .postalcode(r.getString("postalcode"))
+                        .city(r.getString("city"))
+                        .gridnode_id(r.getString("gridnode_id"))
+                        .initially_active(r.getBoolean("initially_active"))
+                        .capacity_electric_kw(r.getDouble("capacity_electric_kw"))
+                        .connection_capacity_kw(r.getDouble("connection_capacity_kw"))
+                        .contracted_delivery_capacity_kw(r.getDoubleN("contracted_delivery_capacity_kw"))
+                        .contracted_feed_in_capacity_kw(r.getDoubleN("contracted_feed_in_capacity_kw"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
+                        .polygon(r.getString("polygon"))
+                        .build());
+            }
+        }
+    }
+
+    protected void setElectrolyser_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, ELECTROLYSERS_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                c_electrolyser_data.add(ElectrolyserData.builder()
+                        .gc_id(r.getString("gc_id"))
+                        .gc_name(r.getString("gc_name"))
+                        .owner_id(r.getString("owner_id"))
+                        .streetname(r.getString("streetname"))
+                        .house_number(r.getIntN("house_number"))
+                        .house_letter(r.getString("house_letter"))
+                        .house_addition(r.getString("house_addition"))
+                        .postalcode(r.getString("postalcode"))
+                        .city(r.getString("city"))
+                        .gridnode_id(r.getString("gridnode_id"))
+                        .initially_active(r.getBoolean("initially_active"))
+                        .capacity_electric_kw(r.getDouble("capacity_electric_kw"))
+                        .connection_capacity_kw(r.getDouble("connection_capacity_kw"))
+                        .contracted_delivery_capacity_kw(r.getDoubleN("contracted_delivery_capacity_kw"))
+                        .contracted_feed_in_capacity_kw(r.getDoubleN("contracted_feed_in_capacity_kw"))
+                        .default_operation_mode(r.getEnum(OL_ElectrolyserOperationMode.class, "default_operation_mode"))
+                        .conversion_efficiency(r.getDouble("conversion_efficiency"))
+                        .min_production_ratio(r.getDoubleN("min_production_ratio"))
+                        .idle_consumption_power_ratio(r.getDoubleN("idle_consumption_power_ratio"))
+                        .start_up_time_shutdown_h(r.getDoubleN("start_up_time_shutdown_h"))
+                        .start_up_time_standby_h(r.getDoubleN("start_up_time_standby_h"))
+                        .start_up_time_idle_h(r.getDoubleN("start_up_time_idle_h"))
+                        .load_change_time_h(r.getDoubleN("load_change_time_h"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
+                        .polygon(r.getString("polygon"))
+                        .build());
+            }
+        }
+    }
+
+    protected void setBattery_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, BATTERIES_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                c_battery_data.add(BatteryData.builder()
+                        .gc_id(r.getString("gc_id"))
+                        .gc_name(r.getString("gc_name"))
+                        .owner_id(r.getString("owner_id"))
+                        .streetname(r.getString("streetname"))
+                        .house_number(r.getIntN("house_number"))
+                        .house_letter(r.getString("house_letter"))
+                        .house_addition(r.getString("house_addition"))
+                        .postalcode(r.getString("postalcode"))
+                        .city(r.getString("city"))
+                        .gridnode_id(r.getString("gridnode_id"))
+                        .initially_active(r.getBoolean("initially_active"))
+                        .storage_capacity_kwh(r.getDouble("storage_capacity_kwh"))
+                        .capacity_electric_kw(r.getDouble("capacity_electric_kw"))
+                        .connection_capacity_kw(r.getDouble("connection_capacity_kw"))
+                        .contracted_delivery_capacity_kw(r.getDoubleN("contracted_delivery_capacity_kw"))
+                        .contracted_feed_in_capacity_kw(r.getDoubleN("contracted_feed_in_capacity_kw"))
+                        .operation_mode(r.getEnum(OL_BatteryOperationMode.class, "operation_mode"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
+                        .polygon(r.getString("polygon"))
+                        .build());
+            }
+        }
+    }
+
+    protected void setChargingstation_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, CHARGINGSTATIONS_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                c_chargingstation_data.add(ChargingstationData.builder()
+                        .gc_id(r.getString("gc_id"))
+                        .gc_name(r.getString("gc_name"))
+                        .owner_id(r.getString("owner_id"))
+                        .streetname(r.getString("streetname"))
+                        .house_number(r.getIntN("house_number"))
+                        .house_letter(r.getString("house_letter"))
+                        .house_addition(r.getString("house_addition"))
+                        .postalcode(r.getString("postalcode"))
+                        .city(r.getString("city"))
+                        .gridnode_id(r.getString("gridnode_id"))
+                        .connection_capacity_kw(r.getDoubleN("connection_capacity_kw"))
+                        .vehicle_type(r.getEnum(OL_VehicleType.class, "vehicle_type"))
+                        .uses_charging_sessions(r.getBoolean("uses_charging_sessions"))
+                        .number_of_sockets(r.getIntN("number_of_sockets"))
+                        .power_per_socket_kw(r.getDoubleN("power_per_socket_kw"))
+                        .initially_active(r.getBoolean("initially_active"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
+                        .polygon(r.getString("polygon"))
+                        .build());
+            }
+        }
+    }
+
+    protected void setNeighbourhood_data(Path dataDir, ProjectSettings project, User user) throws IOException {
+        try (RowReader r = openRowFile(dataDir, NEIGHBOURHOOD_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                String code = r.getString("neighbourhoodcode");
+                if (!NBHIsActive(code, user)) continue;
+                c_neighbourhood_data.add(NeighbourhoodData.builder()
+                        .neighbourhoodcode(code)
+                        .neighbourhoodname(r.getString("neighbourhoodname"))
+                        .districtcode(r.getString("districtcode"))
+                        .neighbourhoodtype(r.getEnum(OL_GISObjectType.class, "neighbourhoodtype"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
+                        .polygon(r.getString("polygon"))
+                        .build());
+            }
+        }
+    }
+
+    protected void setCable_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, CABLES_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                c_cable_data.add(CableData.builder()
+                        .fid(r.getString("fid"))
+                        .type(r.getEnum(OL_GISObjectType.class, "type"))
+                        .status(r.getBoolean("status"))
+                        .nominal_voltage_v(r.getDoubleN("nominal_voltage_v"))
+                        .label(r.getString("label"))
+                        .description(r.getString("description"))
+                        .latitude(0)
+                        .longitude(0)   // lat/lon intentionally not loaded
+                        .line(r.getString("line"))
+                        .build());
+            }
+        }
+    }
+
+    protected void setParcel_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, PARCELS_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                c_parcel_data.add(ParcelData.builder()
+                        .parcel_id(r.getString("parcel_id"))
+                        .name(r.getString("name"))
+                        .streetname(r.getString("streetname"))
+                        .house_number(r.getIntN("house_number"))
+                        .house_letter(r.getString("house_letter"))
+                        .house_addition(r.getString("house_addition"))
+                        .postalcode(r.getString("postalcode"))
+                        .city(r.getString("city"))
+                        .polygon_area_m2(r.getDouble("polygon_area_m2"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
+                        .polygon(r.getString("polygon"))
+                        .build());
+            }
+        }
+    }
+
+    protected void setParkingSpace_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, PARKING_SPACES_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                c_parkingSpace_data.add(ParkingSpaceData.builder()
+                        .parking_id(r.getString("parking_id"))
+                        .street(r.getString("street"))
+                        .type(r.getEnum(OL_ParkingSpaceType.class, "type"))
+                        .additional_info(r.getString("additional_info"))
+                        .pv_potential_kwp(r.getDoubleN("pv_potential_kwp"))
+                        .gridnode_id(r.getString("gridnode_id"))
+                        .latitude(r.getDoubleN("latitude"))
+                        .longitude(r.getDoubleN("longitude"))
+                        .polygon(r.getString("polygon"))
+                        .build());
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- file helpers
+
+    /**
+     * Looks for {baseName}.xlsx then {baseName}.csv in dataDir.
+     * Returns an empty reader if neither exists.
+     */
+    protected static RowReader openRowFile(Path dataDir, String baseName) throws IOException {
+        Path xlsx = dataDir.resolve(baseName + ".xlsx");
+        if (Files.exists(xlsx)) return RowReader.open(xlsx);
+        Path csv = dataDir.resolve(baseName + ".csv");
+        if (Files.exists(csv)) return RowReader.open(csv);
+        return RowReader.empty();
+    }
+
+    /**
+     * Looks for {baseName}.xlsx (using sheetName) then {baseName}.csv in dataDir.
+     * Returns an empty reader if neither exists.
+     */
+    protected static ColumnReader openColumnFile(Path dataDir, String baseName, String sheetName) throws IOException {
+        Path xlsx = dataDir.resolve(baseName + ".xlsx");
+        if (Files.exists(xlsx)) return ColumnReader.openExcel(xlsx, sheetName);
+        Path csv = dataDir.resolve(baseName + ".csv");
+        if (Files.exists(csv)) return ColumnReader.openCsv(csv);
+        return ColumnReader.empty();
+    }
+
+    protected static TextFile textFileIfPresent(Path csv) {
+        return Files.exists(csv) ? new TextFile(csv.toString()) : null;
+    }
+
+    // ---------------------------------------------------------------- typed helpers
+
+    /** Strips the "panduid." prefix that historic BAG exports prepend to building IDs. */
+    protected static String stripPanduid(String id) {
+        return (id != null) ? id.replace("panduid.", "") : null;
+    }
+
+    /**
+     * Tolerant OL_PVOrientation parse: "SOUTH" and "EASTWEST" are valid; unknown/null -> null.
+     * Null causes the caller to fall back to the project default PV orientation.
+     */
+    protected static OL_PVOrientation pvOrientationN(String name) {
+        if (name == null) return null;
+        for (OL_PVOrientation o : OL_PVOrientation.values()) if (o.name().equals(name)) return o;
+        return null;
+    }
+
+    // ---------------------------------------------------------------- NBH access
+
+    protected boolean NBHIsActive(String NBHCode, User user) {
+        if (user.NBHAccessType == OL_UserNBHAccessType.FULL) return true;
+        return user.NBHAccessType == OL_UserNBHAccessType.SPECIFIED
+                && user.accessibleNBH.contains(NBHCode);
+    }
+
+    // ---------------------------------------------------------------- NBH filtering
+
+    protected void f_removeObjectsNotInActiveNBH(User user) {
+        c_gridNode_data.removeIf(d ->
+                !d.gridnode_id().equals("T0") && !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+        c_companyBuilding_data.removeIf(d  -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+        c_houseBuilding_data.removeIf(d    -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+        c_remainingBuilding_data.removeIf(d -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+        c_solarfarm_data.removeIf(d        -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+        c_windfarm_data.removeIf(d         -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+        c_battery_data.removeIf(d          -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+        c_chargingstation_data.removeIf(d  -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+        c_parkingSpace_data.removeIf(d     -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+        c_parcel_data.removeIf(d           -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+        c_cable_data.removeIf(d            -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+    }
+
+    public boolean f_isLocatedInActiveNBH(double lat, double lon, User user) {
+        if (user.NBHAccessType == OL_UserNBHAccessType.FULL) return true;
+        for (NeighbourhoodData activeNBH : c_neighbourhood_data) {
+            throw new RuntimeException("FIX FOR NEW GIS SETUP");
+            /*
+            if (activeNBH.polygon().contains(lat, lon)) return true;
+            */
+        }
+        return false;
+    }
+
+    @Override
+    public void close() {} // no resources to release
+}

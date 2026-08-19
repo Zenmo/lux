@@ -6,7 +6,7 @@ import static java.lang.Math.ceil;
 import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.gridconnections.*;
-import energy.lux.loader.LoaderRandom;
+import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.uiservices.scenario.*;
 
 /**
