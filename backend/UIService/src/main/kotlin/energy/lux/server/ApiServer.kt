@@ -1,5 +1,6 @@
 package energy.lux.server
 
+import energy.lux.endpoints.DatasetsEndpoint
 import energy.lux.endpoints.RapidRunResultEndpoint
 import energy.lux.endpoints.SessionSpecificEndpoint
 import energy.lux.service.SessionRegistry
@@ -22,21 +23,24 @@ import org.http4k.server.asServer
 
 val defaultFallback: HttpHandler = { Response(Status.NOT_FOUND) }
 
-fun startServer(
-    sessions: SessionRegistry,
-    port: Int = 8080,
-    fallback: HttpHandler = defaultFallback,
-) {
-    createServer(sessions, port, fallback).start().block()
-}
-
-// Java-friendly entry method
+/**
+ * Main entry point of the new server.
+ * This replaces [energy.lux.uiservices.server.CatalogServer].
+ */
 fun startInFrontOfCatalog(
     sessions: SessionRegistry,
     publicPort: Int,
     catalogBaseUrl: String,
 ) {
     startServer(sessions, publicPort, catalogFallback(catalogBaseUrl))
+}
+
+fun startServer(
+    sessions: SessionRegistry,
+    port: Int = 8080,
+    fallback: HttpHandler = defaultFallback,
+) {
+    createServer(sessions, port, fallback).start().block()
 }
 
 fun createServer(
@@ -58,6 +62,7 @@ fun createHandler(
     return corsFilter.then(
         routes(
             createSessionSpecificRouteHandler(sessions, RapidRunResultEndpoint()),
+            DatasetsEndpoint(sessions).route,
             orElse bind fallback,
         )
     )

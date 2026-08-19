@@ -36,16 +36,9 @@ import java.util.concurrent.*;
  *       map-click detail charts (no recompute; the bulk payload stays small)</li>
  *   <li>{@code GET/POST /capacity-sharing?dataset=...} — the hub configurator's control metadata + contract
  *       state (GET) and its one mutating action, create/clear a capacity-sharing contract (POST)</li>
- *   <li>{@code GET  /datasets} — the available dataset ids</li>
  * </ul>
  *
- * <p>The POST -&gt; recompute -&gt; UI-JSON loop is the headless equivalent of the AnyLogic
- * {@code f_set*} -&gt; {@code f_resetSettings} -&gt; {@code runSimulation} loop (ARCHITECTURE §1d): each slider
- * effect mutates model state, and one batched rapid-run recomputes the year. CORS is wide-open (localhost dev
- * tool). Datasets load lazily on first request and are cached; access is serialized per dataset so a recompute
- * never races a read.
- *
- * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
+ * This is a legacy class. New endpoints should be added through the http4k server.
  */
 public final class CatalogServer {
 
@@ -77,24 +70,14 @@ public final class CatalogServer {
         server.createContext("/geo", this::handleGeo);
         server.createContext("/company", this::handleCompany);
         server.createContext("/capacity-sharing", this::handleCapacitySharing);
-        server.createContext("/datasets", this::handleDatasets);
         server.setExecutor(Executors.newFixedThreadPool(4));
         server.start();
         System.out.println("[CatalogServer] listening on http://localhost:" + port
-                + "  (endpoints: /datasets /catalog /values /results /scope /coop /geo /company /capacity-sharing"
+                + "  (endpoints: /catalog /values /results /scope /coop /geo /company /capacity-sharing"
                 + " ; ?dataset=businesspark|woonwijk)");
     }
 
     // ------------------------------------------------------------------ handlers
-
-    private void handleDatasets(HttpExchange ex) throws IOException {
-        if (preflight(ex)) return;
-        List<Object> out = new ArrayList<>();
-        for (SessionRegistry.DatasetRef dataset : sessions.listDatasets()) {
-            out.add(datasetInfo(dataset.getId(), dataset.getLabel()));
-        }
-        sendJson(ex, 200, mapper.writeValueAsString(Map.of("datasets", out)));
-    }
 
     private void handleCatalog(HttpExchange ex) throws IOException {
         if (preflight(ex)) return;
@@ -733,13 +716,6 @@ public final class CatalogServer {
         payload.put("scenario", s.scenario);
         payload.put("appliedValues", s.appliedValues);
         return payload;
-    }
-
-    private static Map<String, Object> datasetInfo(String id, String label) {
-        LinkedHashMap<String, Object> m = new LinkedHashMap<>();
-        m.put("id", id);
-        m.put("label", label);
-        return m;
     }
 
     // ------------------------------------------------------------------ http helpers
