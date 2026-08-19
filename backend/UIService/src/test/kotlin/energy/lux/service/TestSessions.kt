@@ -9,14 +9,14 @@ fun testSession(
     dataset: String = "businesspark",
     label: String = "test",
     residential: Boolean = false,
-): ModelSession {
+): SimulationSession {
     val settings = ProjectSettings.builder().residential(residential).build()
     val catalog = SliderCatalog.forProject(energyModel, settings)
-    return ModelSession(energyModel, catalog, dataset, residential, label)
+    return SimulationSession(energyModel, catalog, dataset, residential, label)
 }
 
 fun testSessionService(
     energyModel: EnergyModel,
     dataset: String = "businesspark",
-    session: ModelSession = testSession(energyModel, dataset),
+    session: SimulationSession = testSession(energyModel, dataset),
 ): SessionRegistry = SessionRegistry(initialSessions = mapOf(dataset to session))

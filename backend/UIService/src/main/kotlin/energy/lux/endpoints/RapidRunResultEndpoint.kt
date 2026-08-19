@@ -1,7 +1,7 @@
 package energy.lux.endpoints
 
 import energy.lux.dto.RapidRunResult
-import energy.lux.service.ModelSession
+import energy.lux.service.SimulationSession
 import kotlinx.serialization.InternalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -15,7 +15,7 @@ import org.http4k.routing.bind
 class RapidRunResultEndpoint : SessionSpecificEndpoint {
     override val route = "/simulation-result" bind GET
 
-    override fun handle(simulationSession: ModelSession, request: Request): Response {
+    override fun handle(simulationSession: SimulationSession, request: Request): Response {
         val body = encode(simulationSession.getSimulationResult())
         return Response(OK).body(body)
     }

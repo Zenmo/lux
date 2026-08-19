@@ -10,9 +10,9 @@ import energy.lux.uiservices.catalog.SliderCatalog
  * Service layer of the API.
  *
  * All calls of the API for a specific [EnergyModel] should go through this class
- * or a subclass of [ModelSession].
+ * or a subclass of [SimulationSession].
  */
-open class ModelSession(
+open class SimulationSession(
     @JvmField var em: EnergyModel,
     @JvmField var catalog: SliderCatalog,
     @JvmField val dataset: String,

@@ -7,7 +7,7 @@ import energy.lux.engine.gis.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.*;
-import energy.lux.service.ModelSession;
+import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.catalog.*;
 import energy.lux.uiservices.results.RapidRunSerializer;
 import energy.lux.uiservices.scenario.*;
@@ -99,7 +99,7 @@ public final class CatalogServer {
     private void handleCatalog(HttpExchange ex) throws IOException {
         if (preflight(ex)) return;
         try {
-            ModelSession s = sessions.getSession(datasetParam(ex));
+            SimulationSession s = sessions.getSession(datasetParam(ex));
             synchronized (s) {
                 sendJson(ex, 200, mapper.writeValueAsString(s.catalog.toMap(s.em, s.scenario)));
             }
@@ -111,7 +111,7 @@ public final class CatalogServer {
     private void handleResults(HttpExchange ex) throws IOException {
         if (preflight(ex)) return;
         try {
-            ModelSession s = sessions.getSession(datasetParam(ex));
+            SimulationSession s = sessions.getSession(datasetParam(ex));
             synchronized (s) {
                 sendJson(ex, 200, serializer.toJson(resultsPayload(s)));
             }
@@ -137,7 +137,7 @@ public final class CatalogServer {
                 sendJson(ex, 400, "{\"error\":\"missing id parameter\"}");
                 return;
             }
-            ModelSession s = sessions.getSession(datasetParam(ex));
+            SimulationSession s = sessions.getSession(datasetParam(ex));
             synchronized (s) {
                 Map<String, Object> payload = switch (type) {
                     case "gc" -> serializer.gcDetailMap(s.em, id);
@@ -186,7 +186,7 @@ public final class CatalogServer {
                 sendJson(ex, 400, "{\"error\":\"missing ids (query ?ids=a,b or POST body {\\\"ids\\\":[...]})\"}");
                 return;
             }
-            ModelSession s = sessions.getSession(datasetParam(ex));
+            SimulationSession s = sessions.getSession(datasetParam(ex));
             synchronized (s) {
                 sendJson(ex, 200, serializer.toJson(serializer.coopDetailMap(s.em, ids)));
             }
@@ -232,7 +232,7 @@ public final class CatalogServer {
                 sendJson(ex, 400, "{\"error\":\"missing id parameter\"}");
                 return;
             }
-            ModelSession s = sessions.getSession(datasetParam(ex));
+            SimulationSession s = sessions.getSession(datasetParam(ex));
             synchronized (s) {
                 GridConnection gc = findConnection(s.em, id);
                 if (gc == null) {
@@ -290,7 +290,7 @@ public final class CatalogServer {
      * {@link TripConfiguration#confirm} with the source's own message — the caller sees the refusal instead of a
      * silently ignored request. Marks the scenario Custom for the same reason every other company write does.
      */
-    private static Map<String, Object> applyTripConfig(ModelSession s, GridConnection gc, Map<?, ?> tc) {
+    private static Map<String, Object> applyTripConfig(SimulationSession s, GridConnection gc, Map<?, ?> tc) {
         LinkedHashMap<String, Object> out = new LinkedHashMap<>();
         if (Boolean.TRUE.equals(tc.get("reset"))) {
             int n = TripConfiguration.resetToOriginal(s.em, gc);
@@ -375,7 +375,7 @@ public final class CatalogServer {
     private void handleCapacitySharing(HttpExchange ex) throws IOException {
         if (preflight(ex)) return;
         try {
-            ModelSession s = sessions.getSession(datasetParam(ex));
+            SimulationSession s = sessions.getSession(datasetParam(ex));
             if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
                 synchronized (s) {
                     sendJson(ex, 200, mapper.writeValueAsString(capacitySharingState(s)));
@@ -454,7 +454,7 @@ public final class CatalogServer {
     }
 
     /** Control metadata + the contracts this session created + the engine's own has-any-contract flag. */
-    private Map<String, Object> capacitySharingState(ModelSession s) {
+    private Map<String, Object> capacitySharingState(SimulationSession s) {
         LinkedHashMap<String, Object> out = new LinkedHashMap<>();
         out.put("controls", CapacitySharingCatalog.controls());
         out.put("receivingPrompt", CapacitySharingEffects.RECEIVING_GC_PROMPT);
@@ -504,7 +504,7 @@ public final class CatalogServer {
         if (preflight(ex)) return;
         try {
             String dataset = datasetParam(ex);
-            ModelSession s = sessions.getSession(dataset);
+            SimulationSession s = sessions.getSession(dataset);
             synchronized (s) {
                 sendJson(ex, 200, mapper.writeValueAsString(geoPayload(s.em, dataset)));
             }
@@ -672,7 +672,7 @@ public final class CatalogServer {
                 sendJson(ex, 405, "{\"error\":\"POST only\"}");
                 return;
             }
-            ModelSession s = sessions.getSession(datasetParam(ex));
+            SimulationSession s = sessions.getSession(datasetParam(ex));
             Map<String, Object> body = readJsonBody(ex);
 
             synchronized (s) {
@@ -728,7 +728,7 @@ public final class CatalogServer {
     // ------------------------------------------------------------------ payload / session
 
     /** The {@code toUiJson} map + the echoed applied values + the live scenario/catalog values. */
-    private Map<String, Object> resultsPayload(ModelSession s) {
+    private Map<String, Object> resultsPayload(SimulationSession s) {
         Map<String, Object> payload = serializer.toUiMap(s.em, s.scenarioLabel());
         payload.put("scenario", s.scenario);
         payload.put("appliedValues", s.appliedValues);
