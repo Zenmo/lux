@@ -102,23 +102,10 @@ public final class RapidRunSerializer {
         root.put("kpis", kpis);
 
         J_RapidRunData r = em.getRapidRunData();
-        root.put("yearBalance_kW", seriesOf(r.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)));
-        root.put("summerWeek", weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW));
-        root.put("winterWeek", weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW));
-        // ChartSankey: the per-carrier import/export + self-consumption flow aggregates (model scope, whole area).
-        root.put("sankey", sankeyOf(r));
-        // ChartNetbelasting: the (model-scope) net-load duration curves + contracted-capacity envelope + peaks.
-        root.put("netLoad", netLoadOf(r, em.p_timeParameters.getTimeStep_h()));
-        // ChartBatteries (L5.1): batterij-SOC (jaar + piekweken), cycli en de rainflow-levensduur.
-        root.put("batteries", batteriesOf(r, em.p_timeParameters));
-        // ChartCO2 (L5.2): maandelijkse CO2-uitstoot per actieve verbruiks-drager (import x emissiefactor).
-        root.put("co2", co2Of(em, r));
-        // ChartEnergyCosts/ChartCAPEXAndOPEX (L5.3): model-scope kosten. ChartConnectionCosts/ChartTotalCosts
-        // zijn in het origineel ALLEEN GRIDCONNECTION-scope (f_setChartConnectionCosts r.5-9 /
-        // f_setChartTotalCosts r.6-10 -> f_activateChartBlocker) en zitten daarom per GC in gcDetailMap.
-        root.put("costs", modelCostsOf(em, r));
-        // ChartProfielen (L5.5): per-apparaat-uitsplitsing van de stromen — jaartotaal per actieve asset-flow.
-        root.put("assetFlows", assetFlowsOf(r));
+        // The eight scope-agnostic chart blocks. Lifted verbatim into scopeBlocks() so the results column can
+        // ask for the SAME eight over a GridConnection's or an EnergyCoop's rapid-run data; this call keeps
+        // the model-scope payload built by exactly the code it was built by before. See scopeBlocks().
+        root.putAll(scopeBlocks(em, r));
         // G5-B1: ChartGTO + ChartGelijktijdigheid at MODEL scope (the whole area read as one group). The coop
         // scope of both blocks already exists on /coop; these two keys are the same shapes for the area, so the
         // two charts have data the moment the results panel opens, without a selection.
@@ -160,6 +147,138 @@ public final class RapidRunSerializer {
         }
         root.put("gridNodes", nodes);
         return root;
+    }
+
+    /**
+     * THE SCOPE-AGNOSTIC CHART BLOCKS — the eight keys every scope with a {@link J_RapidRunData} can answer.
+     *
+     * <p>Extracted from {@link #toUiMap} unchanged, because that is the whole point: the results column draws
+     * the same charts for the whole area, for one GridConnection and for a building total, and those three
+     * differ ONLY in which rapid-run object they read. {@code em} is passed for CATALOGUE constants alone —
+     * the time step, the CO2 emission factors, the asset price book, the grid-operator tariffs — never for
+     * scope identity. Hand it a different {@code r} and you get the same eight charts for that scope.
+     *
+     * <p>Not included here, because they are not scope-agnostic:
+     * <ul>
+     *   <li>{@code kpis} — model scope reads the {@code EnergyModel.v_*} fields; a GridConnection has no such
+     *       fields and its equivalents come off {@code r} (see {@link #rapidRunKpis}).</li>
+     *   <li>{@code gto} — {@link #modelGtoOf} sums the individual peaks of every GridConnection in the model,
+     *       so it is meaningful for the area and for a coop, and degenerate for a single connection.</li>
+     *   <li>{@code connection}/{@code total} costs — the original defines those at GRIDCONNECTION scope only
+     *       ({@link #gcCostsOf}), which is the mirror image of the same asymmetry.</li>
+     * </ul>
+     *
+     * @param em the model, for catalogue constants only
+     * @param r  the rapid-run data of the scope being drawn
+     */
+    public Map<String, Object> scopeBlocks(EnergyModel em, J_RapidRunData r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("yearBalance_kW", seriesOf(r.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)));
+        m.put("summerWeek", weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW));
+        m.put("winterWeek", weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW));
+        // ChartSankey: the per-carrier import/export + self-consumption flow aggregates.
+        m.put("sankey", sankeyOf(r));
+        // ChartNetbelasting: the net-load duration curves + contracted-capacity envelope + peaks. Per-GC the
+        // contract comes from r.connectionMetaData (set on every rapid-run reset, EnergyModel:572), so this
+        // works unchanged for the GRIDCONNECTION scope.
+        m.put("netLoad", netLoadOf(r, em.p_timeParameters.getTimeStep_h()));
+        // ChartBatteries (L5.1): batterij-SOC (jaar + piekweken), cycli en de rainflow-levensduur.
+        m.put("batteries", batteriesOf(r, em.p_timeParameters));
+        // ChartCO2 (L5.2): maandelijkse CO2-uitstoot per actieve verbruiks-drager (import x emissiefactor).
+        m.put("co2", co2Of(em, r));
+        // ChartEnergyCosts/ChartCAPEXAndOPEX (L5.3): energie- en CAPEX/OPEX-kosten van deze scope.
+        m.put("costs", modelCostsOf(em, r));
+        // ChartProfielen (L5.5): per-apparaat-uitsplitsing van de stromen — jaartotaal per actieve asset-flow.
+        m.put("assetFlows", assetFlowsOf(r));
+        return m;
+    }
+
+    /**
+     * The KPI block of a scope that has no {@code EnergyModel.v_*} fields — a GridConnection or an EnergyCoop.
+     *
+     * <p>Model scope keeps {@link #modelKpis}, which reads those fields directly. The four rows the results
+     * column prints are defined here off {@link J_RapidRunData} instead, which is what
+     * {@code ChartKPISummary.f_setKPIs} does in the original at every scope
+     * ({@code KPIselfsufficiency_pct = getTotalEnergySelfConsumed_MWh() / getTotalEnergyConsumed_MWh() * 100},
+     * r.42). The two definitions differ only by a {@code max(0, -deltaStored)} term and were MEASURED
+     * bit-identical on BUSINESSPARK "Huidige situatie" — see the note in {@link #modelKpis}.
+     *
+     * <p>Keys match {@link #modelKpis} so one frontend reader serves both, plus the six per-scope totals
+     * {@link #gcDetailMap} already emits, so nothing that reads a GC summary today has to change.
+     */
+    public Map<String, Object> rapidRunKpis(J_RapidRunData r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        double consumedElec = r.getTotalElectricityConsumed_MWh();
+        double producedElec = r.getTotalElectricityProduced_MWh();
+        double consumedEnergy = r.getTotalEnergyConsumed_MWh();
+        double selfConsumedEnergy = r.getTotalEnergySelfConsumed_MWh();
+        double selfConsumedElec = r.getTotalElectricitySelfConsumed_MWh();
+        putD(m, "totalEnergyProduced_MWh", r.getTotalEnergyProduced_MWh());
+        putD(m, "totalEnergyConsumed_MWh", consumedEnergy);
+        putD(m, "totalEnergyImport_MWh", r.getTotalEnergyImport_MWh());
+        putD(m, "totalEnergyExport_MWh", r.getTotalEnergyExport_MWh());
+        putD(m, "totalEnergyCurtailed_MWh", r.getTotalEnergyCurtailed_MWh());
+        putD(m, "totalElectricityProduced_MWh", producedElec);
+        putD(m, "totalElectricityConsumed_MWh", consumedElec);
+        putD(m, "totalElectricitySelfConsumed_MWh", selfConsumedElec);
+        putD(m, "totalEnergySelfConsumed_MWh", selfConsumedEnergy);
+        // f_setKPIs r.42 — zelfvoorziening = eigen verbruikte opwek / totaal verbruik.
+        putD(m, "modelSelfSufficiency_fr", consumedEnergy > 0 ? selfConsumedEnergy / consumedEnergy : Double.NaN);
+        // Zelfconsumptie = eigen verbruikte opwek / eigen opwek — de tegenhanger, zelfde bron.
+        putD(m, "collectiveSelfConsumption_fr", producedElec > 0 ? selfConsumedElec / producedElec : Double.NaN);
+        putD(m, "modelSelfConsumption_fr", producedElec > 0 ? selfConsumedElec / producedElec : Double.NaN);
+        // De zes per-scope totalen die gcDetailMap al emitteert, zodat één lezer beide bedient.
+        putD(m, "produced_MWh", producedElec);
+        putD(m, "consumed_MWh", consumedElec);
+        putD(m, "import_MWh", r.getTotalEnergyImport_MWh());
+        putD(m, "export_MWh", r.getTotalEnergyExport_MWh());
+        putD(m, "peakDelivery_kW", r.getPeakDelivery_kW());
+        putD(m, "peakFeedin_kW", r.getPeakFeedin_kW());
+        return m;
+    }
+
+    /** The GRIDCONNECTION-only cost pair: aansluitkosten + totale kosten. Public for the scoped results read. */
+    public Map<String, Object> connectionScopeCosts(EnergyModel em, J_RapidRunData r) {
+        return gcCostsOf(em, r);
+    }
+
+    /** GTO over the WHOLE AREA — sums the individual peak of every active connection in the model. */
+    public Map<String, Object> groupGto(EnergyModel em, J_RapidRunData r) {
+        return modelGtoOf(em, r, em.p_timeParameters);
+    }
+
+    /**
+     * GTO over ONE COOP — a building total or a selection.
+     *
+     * Not {@link #modelGtoOf}: that one sums the individual peaks of every connection in the MODEL, which for
+     * a three-connection building would report the whole area's cumulative peak as "the sum of the individual
+     * peaks" and make the saving look enormous. A coop keeps its own cumulative peaks
+     * ({@code v_cumulativeIndividualPeakDelivery_kW}, filled by {@code f_getCumulativeIndividualGCValues} over
+     * its members), and its group-contract capacity is its own instance method rather than the copy
+     * {@code modelGtoOf} uses. Extracted verbatim from {@link #coopDetailMap}, which now calls it.
+     */
+    public Map<String, Object> coopGto(EnergyCoop coop, J_RapidRunData r, J_TimeParameters tp) {
+        Map<String, Object> gto = new LinkedHashMap<>();
+        gto.put("hasOriginalRun", coop.v_originalRapidRunData != null);
+        putD(gto, "gtoDelivery_kW", coop.f_getGroupContractDeliveryCapacity_kW(r, tp));
+        putD(gto, "gtoFeedin_kW", coop.f_getGroupContractFeedinCapacity_kW(r, tp));
+        putD(gto, "peakIndividualDelivery_kW", coop.v_cumulativeIndividualPeakDelivery_kW);
+        putD(gto, "peakIndividualFeedin_kW", coop.v_cumulativeIndividualPeakFeedin_kW);
+        putD(gto, "peakCollectiveDelivery_kW", r.getPeakDelivery_kW());
+        putD(gto, "peakCollectiveFeedin_kW", r.getPeakFeedin_kW());
+        putD(gto, "contractedDelivery_kW", r.connectionMetaData.getContractedDeliveryCapacity_kW());
+        putD(gto, "contractedFeedin_kW", r.connectionMetaData.getContractedFeedinCapacity_kW());
+        return gto;
+    }
+
+    /** ChartGelijktijdigheid's four totals + the battery flag. Pure {@code r}, so every scope can answer it. */
+    public Map<String, Object> simultaneity(J_RapidRunData r) {
+        return modelGelijktijdigheidOf(r);
+    }
+
+    /** The time-parameter block ({@code timeStep_h}, {@code runStartTime_h}, {@code runEndTime_h}, {@code steps}). */
+    public Map<String, Object> timeParameters(EnergyModel em) {
+        return timeParams(em);
     }
 
     /**
@@ -286,17 +405,7 @@ public final class RapidRunSerializer {
             m.put("kpis", kpi);
 
             // GTO-blok (ChartGTO f_setGTOBarChart_noOriginalRapidRun): afname + teruglevering, geen baseline.
-            Map<String, Object> gto = new LinkedHashMap<>();
-            gto.put("hasOriginalRun", coop.v_originalRapidRunData != null);
-            putD(gto, "gtoDelivery_kW", coop.f_getGroupContractDeliveryCapacity_kW(r, tp));
-            putD(gto, "gtoFeedin_kW", coop.f_getGroupContractFeedinCapacity_kW(r, tp));
-            putD(gto, "peakIndividualDelivery_kW", coop.v_cumulativeIndividualPeakDelivery_kW);
-            putD(gto, "peakIndividualFeedin_kW", coop.v_cumulativeIndividualPeakFeedin_kW);
-            putD(gto, "peakCollectiveDelivery_kW", r.getPeakDelivery_kW());
-            putD(gto, "peakCollectiveFeedin_kW", r.getPeakFeedin_kW());
-            putD(gto, "contractedDelivery_kW", r.connectionMetaData.getContractedDeliveryCapacity_kW());
-            putD(gto, "contractedFeedin_kW", r.connectionMetaData.getContractedFeedinCapacity_kW());
-            m.put("gto", gto);
+            m.put("gto", coopGto(coop, r, tp));
 
             // Gelijktijdigheid-blok (ChartGelijktijdigheid f_setElectricityBalanceChartYear).
             Map<String, Object> gt = new LinkedHashMap<>();

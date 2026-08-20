@@ -261,10 +261,30 @@ export function firstAvailableChart(mode: ResultsMode): string {
 export function modeOptions(): Array<{ id: ResultsMode; labelKey: LabelKey; icon: string; dead: boolean }> {
   return activeModes().map((m) => ({ id: m.id, labelKey: m.labelKey, icon: MODE_ICON[m.id], dead: !modeAvailable(m.id) }))
 }
-export function chartOptions(mode: ResultsMode): Array<{ id: string; labelKey: LabelKey; icon: string; dead: boolean; overflow: boolean }> {
+/**
+ * The chart row for a mode, at a scope.
+ *
+ * `dead` now has two causes and the panel renders both the same way — dimmed and struck through:
+ *  1. the engine does not serialize that chart yet (`available: false`), and
+ *  2. THIS SCOPE cannot answer it (`notApplicable`) — GTO over a single connection, connection costs over
+ *     the whole area. Same treatment on purpose: the row keeps its shape as you click around the map, so
+ *     you can see what a scope cannot say instead of watching buttons appear and disappear.
+ */
+export function chartOptions(
+  mode: ResultsMode,
+  notApplicable: ReadonlySet<string> = EMPTY,
+): Array<{ id: string; labelKey: LabelKey; icon: string; dead: boolean; overflow: boolean }> {
   const over = new Set(overflowCharts(mode).map((c) => c.id))
-  return reachableCharts(mode).map((c) => ({ id: c.id, labelKey: c.labelKey, icon: CHART_ICON[c.id] ?? 'totals', dead: !c.available, overflow: over.has(c.id) }))
+  return reachableCharts(mode).map((c) => ({
+    id: c.id,
+    labelKey: c.labelKey,
+    icon: CHART_ICON[c.id] ?? 'totals',
+    dead: !c.available || notApplicable.has(c.id),
+    overflow: over.has(c.id),
+  }))
 }
+
+const EMPTY: ReadonlySet<string> = new Set()
 
 export function sameSel(a: Sel, b: Sel): boolean {
   return a.mode === b.mode && a.chart === b.chart && a.view === b.view && a.carrier === b.carrier && a.period === b.period

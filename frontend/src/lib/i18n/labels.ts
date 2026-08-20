@@ -1402,6 +1402,11 @@ export const LABELS = {
   'rc.cell.locked': { nl: '{dim}: {value} — vast voor {chart}', en: '{dim}: {value} — fixed for {chart}' },
   'rc.cell.off': { nl: '{dim}: niet van toepassing op {chart}', en: '{dim}: does not apply to {chart}' },
   'rc.opt.notAvailable': { nl: 'Niet beschikbaar', en: 'Not available' },
+  /* remake — de scope-band boven de kolom: WAT deze getallen beschrijven, en de weg terug naar het gebied. */
+  'rc.scope.connection': { nl: 'Aansluiting {id}', en: 'Connection {id}' },
+  'rc.scope.building': { nl: 'Pandtotaal over {count} aansluitingen', en: 'Building total over {count} connections' },
+  'rc.scope.backToArea': { nl: 'Terug naar het hele gebied', en: 'Back to the whole area' },
+  'rc.scope.notHere': { nl: '{label} — niet te beantwoorden voor deze selectie', en: '{label} — cannot be answered for this selection' },
   'rc.opt.noData': { nl: '{label} — nog geen engine-data', en: '{label} — no engine data yet' },
   'rc.mode.dead': { nl: '{label} — niet beschikbaar: nog geen grafieken met data', en: '{label} — not available: no charts with data yet' },
   'rc.search.title': { nl: 'Alles doorzoeken', en: 'Search everything' },

@@ -1,12 +1,19 @@
 package energy.lux.server
 
+import energy.lux.dto.ResultsData
+import energy.lux.dto.ResultsScope
+import energy.lux.dto.ResultsKpis
 import energy.lux.engine.EnergyModel
 import energy.lux.loader.ProjectSettings
+import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.testSession
 import energy.lux.service.testSessionService
 import org.http4k.core.Method.GET
+import org.http4k.core.Method.OPTIONS
 import org.http4k.core.Request
+import org.http4k.core.Status.Companion.BAD_REQUEST
+import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -45,4 +52,115 @@ class ApiServerTest {
         assertTrue(response.bodyString().contains("businesspark"))
         assertTrue(response.bodyString().contains("Bedrijventerrein"))
     }
+
+    @Test
+    fun getResultsDataReturnsTheWholeShape() {
+        val results = ResultsData(
+            scenario = "Custom",
+            kpis = ResultsKpis(totalElectricityConsumed_MWh = 1234.5),
+            yearBalance_kW = arrayOf(10.0, -5.0),
+        )
+        val handler = createHandler(sessionsWith(FixtureSession(results)))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark"))
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"scenario\":\"Custom\""), body)
+        assertTrue(body.contains("\"totalElectricityConsumed_MWh\":1234.5"), body)
+        assertTrue(body.contains("\"yearBalance_kW\":[10.0,-5.0]"), body)
+        // encodeDefaults: an absent block is on the wire as an explicit null, not a missing key.
+        assertTrue(body.contains("\"batteries\":null"), body)
+    }
+
+    @Test
+    fun theSameRouteAnswersTheConnectionScope() {
+        val gc = ResultsData(
+            scope = ResultsScope(kind = ResultsScope.GC, id = "GC-1", label = "GC-1",
+                memberIds = arrayOf("GC-1"), notApplicable = arrayOf("gto", "gridConnections")),
+            kpis = ResultsKpis(totalElectricityConsumed_MWh = 7.5),
+        )
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("gc:GC-1" to gc))))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=gc&id=GC-1"))
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"kind\":\"gc\""), body)
+        assertTrue(body.contains("\"notApplicable\":[\"gto\",\"gridConnections\"]"), body)
+        assertTrue(body.contains("\"totalElectricityConsumed_MWh\":7.5"), body)
+    }
+
+    @Test
+    fun theSameRouteAnswersTheBuildingTotalScope() {
+        val coop = ResultsData(
+            scope = ResultsScope(kind = ResultsScope.COOP, id = "PAND-9", label = "PAND-9",
+                memberIds = arrayOf("A", "B")),
+        )
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("coop:A,B" to coop))))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=coop&id=PAND-9&ids=A,B"))
+
+        assertEquals(OK, response.status)
+        assertTrue(response.bodyString().contains("\"kind\":\"coop\""), response.bodyString())
+    }
+
+    @Test
+    fun anAbsentScopeIsTheArea() {
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(scenario = "Custom"))))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark"))
+
+        assertEquals(OK, response.status)
+        assertTrue(response.bodyString().contains("\"kind\":\"model\""), response.bodyString())
+    }
+
+    @Test
+    fun aMalformedScopeIsRejectedBeforeTheEngineIsTouched() {
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
+
+        // scope=gc without an id, a coop of one, and a scope nobody serves
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=gc")).status)
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=coop&ids=A")).status)
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=coop")).status)
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=node&id=T1")).status)
+    }
+
+    @Test
+    fun anUnknownConnectionIsNotFound() {
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=gc&id=nope"))
+
+        assertEquals(NOT_FOUND, response.status)
+    }
+
+    /**
+     * The browser cannot read a route this server answers itself without this header, and for a long time it
+     * was not actually sent — the filter used `ResponseFilters.Tap`, which drops the response its block
+     * returns, so the immutable `header()` call went nowhere. Nothing caught it because every read the app
+     * made fell through to the catalog server, which sets its own. Pinned here so it cannot come back.
+     */
+    @Test
+    fun everyRouteThisServerAnswersCarriesTheCorsHeader() {
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
+
+        for (path in listOf("/results-data", "/simulation-result", "/datasets")) {
+            val response = handler(Request(GET, "$path?dataset=businesspark"))
+            assertEquals("*", response.header("access-control-allow-origin"), "no CORS header on $path")
+        }
+    }
+
+    @Test
+    fun preflightIsAnswered() {
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
+
+        val response = handler(Request(OPTIONS, "/results-data").header("Origin", "http://localhost:5173"))
+
+        assertEquals(OK, response.status)
+        assertEquals("*", response.header("access-control-allow-origin"))
+    }
+
+    private fun sessionsWith(session: FixtureSession) =
+        testSessionService(session.em, session = session)
 }

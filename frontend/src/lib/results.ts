@@ -149,6 +149,40 @@ export function chartById(id: string): ChartDef | undefined {
 }
 
 /**
+ * Which field of the results payload each chart draws — the join between this registry and the scope block
+ * the server sends (`ResultsData.scope.notApplicable`, which names payload FIELDS, not charts).
+ *
+ * The server describes its own payload; this table turns that into "which buttons go dark". Keeping the
+ * mapping here rather than server-side is the point: the server has no business knowing the chart registry,
+ * and the registry is the one place that decides what a screen offers (issue #5).
+ *
+ * Charts absent from this table draw from blocks every scope has, so no scope can switch them off.
+ */
+const CHART_NEEDS: Readonly<Record<string, string>> = {
+  gto: 'gto',
+  connectionCosts: 'connectionCosts',
+  totalCosts: 'totalCosts',
+  aansluitingen: 'gridConnections',
+}
+
+/**
+ * The charts a scope cannot answer, given the payload fields it says it cannot produce.
+ *
+ * `aansluitingen` (Totals) is the one that needs a second look: it draws carrier totals from `sankey`, which
+ * every scope has — only its CSV export needs the connection table. So a scope without `gridConnections` does
+ * NOT lose the chart; it loses the export. That exception lives in the panel, next to the export button.
+ */
+export function chartsNotApplicable(notApplicableFields: readonly string[]): ReadonlySet<string> {
+  const fields = new Set(notApplicableFields)
+  const out = new Set<string>()
+  for (const [chartId, field] of Object.entries(CHART_NEEDS)) {
+    if (chartId === 'aansluitingen') continue // see the note above: it loses its export, not itself
+    if (fields.has(field)) out.add(chartId)
+  }
+  return out
+}
+
+/**
  * The charts actually loaded into a mode's 6 slots — the port of `f_initializeChartSelection_Energy /
  * _Economic / _Sustainability`, rules included:
  *  1. unknown ids and charts belonging to another mode are rejected (the original throws a RuntimeException;

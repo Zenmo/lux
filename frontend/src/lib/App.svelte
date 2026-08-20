@@ -26,7 +26,8 @@
   import SunClock from './map/SunClock.svelte'
   import { sunClock } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
-  import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing } from './api.js'
+  import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing,
+    getResultsData } from './api.js'
   import { themeState } from './theme.svelte.js'
   import { setFavicon } from './favicon.js'
   import { t, tf } from './i18n/labels'
@@ -99,6 +100,11 @@
   // Eenmalige toe-te-passen gedeelde staat (scenario/sliders) uit de URL; geconsumeerd na de eerste live load.
   let pendingHashApply = hash0.s || hash0.sc ? { sc: hash0.sc, s: hash0.s } : null
   let data = $state(null)        // toUiJson payload (KPIs + series + per-GC)
+  // De resultatenkolom leest NIET meer uit `data`, maar uit de typesafe API (GET /results-data, gedeelde
+  // Kotlin-DTO's). Zie de $effect bij `results` verderop: die herleest na élke herberekening. Zonder engine
+  // (statische snapshot-modus) is er geen nieuwe API om te lezen, en valt hij terug op de snapshot zelf —
+  // dezelfde veldnamen, dus dezelfde component leest beide.
+  let results = $state(null)     // ResultsData (nieuwe API) of de statische snapshot
   let geo = $state(null)         // grid topology for the map (live mode only)
   let buildings = $state(null)   // BAG-voetafdrukken van de gemodelleerde panden (statische laag)
   let net = $state(null)         // elektriciteitsnet (MS/HV-lijnen + stations + boom-omhoog), statische laag
@@ -812,14 +818,73 @@
     return out
   })
 
-  // Baseline voor scenario-vergelijking: de KPI's van "Huidige situatie" per dataset. Deterministisch vastgelegd
-  // (imperatief) telkens als er een Huidige-resultaat binnenkomt — niet reactief, om timing-races (gedeelde
-  // URL-load die meteen een Custom-staat toepast) en effect-loops te vermijden. Blijft staan bij ander scenario.
+  // Baseline voor scenario-vergelijking: de KPI's van "Huidige situatie" per dataset. Vastgelegd zodra er een
+  // Huidige-resultaat binnenkomt, uit dezelfde lezing als de kolom zelf (zie het $effect hieronder) — anders
+  // zou de kolom zijn getallen uit de ene API halen en zijn delta's uit de andere. Idempotent en per dataset
+  // gesleuteld, dus een dubbele of ingehaalde lezing kan hem niet bederven. Blijft staan bij ander scenario.
   let baselines = $state({})
   function captureBaseline(ds, r) {
-    if (r && r.scenario === 'Huidige situatie' && r.kpis) baselines = { ...baselines, [ds]: r.kpis }
+    if (!r || r.scenario !== 'Huidige situatie' || !r.kpis) return
+    // ALLEEN het gebied. De kolom leest sinds de kaartklik ook aansluitingen en pandtotalen, en die dragen
+    // dezelfde KPI-sleutels — zonder deze regel zou de eerstvolgende kaartklik in Huidige situatie de
+    // gebiedsbaseline overschrijven met die van één aansluiting, en zouden alle scenario-delta's verspringen.
+    // De statische snapshot heeft geen scope-blok en IS het gebied, vandaar de default.
+    if ((r.scope?.kind ?? 'model') !== 'model') return
+    // untrack: dit leest `baselines` om hem te kopiëren én schrijft hem terug. Vanuit een $effect zou die
+    // lezing een afhankelijkheid registreren op precies de staat die de schrijving verandert — een
+    // oneindige lus (effect_update_depth_exceeded). De vorige versie ontliep dat door alleen imperatief
+    // aangeroepen te worden; nu de lezing uit één punt komt moet de functie zelf veilig zijn.
+    untrack(() => { baselines = { ...baselines, [ds]: r.kpis } })
   }
   const baseline = $derived(baselines[dataset] ?? null)
+
+  // ── De resultatenkolom op de nieuwe API ───────────────────────────────────────────────────────────────
+  // Eén herlees-punt in plaats van vijf. `data` krijgt een NIEUW object bij élke herberekening (load,
+  // schuifknop, scenario, bedrijfsmutatie, capaciteitsdeling), dus dat object IS het signaal "de motor heeft
+  // gerekend" — daar hangt deze lezing aan, en geen enkel schrijfpad kan hem daarmee omzeilen.
+  // De motor achter beide servers is hetzelfde object in hetzelfde proces, dus wat POST /values zojuist
+  // heeft opgeleverd staat hier al klaar. Zonder engine bestaat de nieuwe API niet: dan is `data` de
+  // statische snapshot en die heeft dezelfde veldnamen, dus die gaat er ongewijzigd doorheen.
+  //
+  // Waar is de kolom dan aan toe? `busy` valt weg zodra POST /values klaar is, maar dán begint deze lezing
+  // pas — en tot ze binnen is staat de kolom nog op de vórige getallen. Ongemarkeerd zou dat een kwart
+  // seconde lang een leugen zijn, dus loopt de "aan het rekenen"-band door tot de kolom zijn eigen cijfers
+  // heeft (zie de `busy`-prop hieronder).
+  let resultsPending = $state(false)
+  // Welke scope de kolom leest. Eén aansluiting en één pandtotaal zijn dezelfde acht grafieken over een
+  // andere rapid-run: de kolom verandert niet, alleen wat hij beschrijft. Een trafo heeft helemaal geen
+  // rapid-run-object en houdt daarom (deze ronde) het oude paneel; de kolom blijft dan op het gebied staan.
+  const resultsScope = $derived.by(() => {
+    const s = scopeSel
+    if (!live || !s) return null
+    if (s.type === 'gc') return { kind: 'gc', id: s.id }
+    if (s.type === 'coop' && (s.ids?.length ?? 0) >= 2) return { kind: 'coop', id: s.id, ids: s.ids }
+    return null
+  })
+  $effect(() => {
+    const d = data
+    const ds = dataset
+    const isLive = live
+    const scope = resultsScope
+    if (!d) { results = null; resultsPending = false; return }
+    if (!isLive) { results = d; captureBaseline(ds, d); resultsPending = false; return }
+    let cancelled = false
+    resultsPending = true
+    getResultsData(ds, scope ?? undefined)
+      .then((r) => {
+        // Buiten de cancel-guard, met opzet: de baseline is idempotent (per dataset, en alleen uit een
+        // Huidige-situatie-lezing), dus een lezing die door een snelle vervolgherberekening wordt ingehaald
+        // moet hem nog steeds vastleggen. Anders zou de gedeelde-URL-route — die meteen na de eerste load een
+        // Custom-staat toepast — de Huidige-baseline verliezen en zouden de delta's stilletjes wegvallen.
+        captureBaseline(ds, r)
+        if (!cancelled) results = r
+      })
+      .catch((e) => { if (!cancelled) console.error('[results-data] read failed', e) })
+      // Alleen de lezing die nog geldig is mag de vlag omlaag zetten: een ingehaalde lezing die later
+      // afrondt zou anders "klaar" melden terwijl de opvolger nog onderweg is.
+      .finally(() => { if (!cancelled) resultsPending = false })
+    return () => { cancelled = true }
+  })
 
   // Schrijf dataset + scenario + sliderwaarden naar de URL-hash zodat de huidige stand deelbaar is.
   // Leest state, schrijft alleen history (geen state) -> geen effect-loop.
@@ -912,7 +977,6 @@
       catalog = cat
       sliderValues = initSliderValues(cat)
       data = res
-      captureBaseline(set, res)
       live = true
       // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
       getGeo(set).then((g) => { if (!cancelled()) geo = g }).catch(() => {})
@@ -946,7 +1010,6 @@
         const d = await r.json()
         if (cancelled()) return
         data = d
-        captureBaseline(set, d)
         catalog = null
         live = false
         // Statische kaart-topologie (optioneel, niet-blokkerend): zo verschijnt de kaart ook zonder engine.
@@ -1046,7 +1109,10 @@
       // An empty body is a deliberate re-run: step 3 of handleValues recomputes whatever the model holds.
       const res = await postValues(dataset, body)
       data = res
-      captureBaseline(dataset, res)
+      // Geen captureBaseline hier: `data = res` hierboven is precies het signaal waar het $effect bij
+      // `results` aan hangt, en dié lezing legt de baseline vast — uit dezelfde payload als de kolom zelf.
+      // Twee vastleg-paden voor één stuk staat is hoe de baseline uit de ene API en de getallen uit de
+      // andere zouden gaan komen.
       if (hadScenario) {
         const cat = await getCatalog(dataset) // preset values may have moved the sliders
         catalog = cat
@@ -1551,9 +1617,15 @@
       {/if}
     </div>
 
-    <!-- Right panel: gebiedsresultaten, of (L5.4) het per-scope-detailpaneel na een kaartklik op pand/trafo -->
+    <!-- Right panel: de resultatenkolom. Sinds de scope-migratie tekent hij ZELF het gebied, één aansluiting
+         en één pandtotaal — dezelfde grafieken, andere rapid-run (zie `resultsScope`). Alleen de trafo houdt
+         het oude detailpaneel: een GridNode heeft geen J_RapidRunData en dus niet dezelfde grafieken. -->
     <div class="panel-dock panel-right pointer-events-auto w-full">
-      {#if live && scopeSel}
+      {#if live && scopeSel?.type === 'node'}
+        <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
+                    onback={() => (scopeSel = null)}
+                    onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
+      {:else}
         {#if companyAvailable && rightView !== 'company'}
           <!-- Aanzichtkeuze, alleen bij een bedrijfsaansluiting: de aansluiting zelf, of het bedrijfsscherm.
                Verborgen zodra het bedrijfsportaal open staat: dat is een volledig scherm en heeft zijn eigen
@@ -1576,13 +1648,18 @@
                         onback={() => { rightView = 'scope'; scopeSel = null }}
                         onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
                         onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
+        {:else if results}
+          <!-- `data` is bewust NIET de bron hier: de kolom leest de typesafe API (zie het $effect bij
+               `results`), en die lezing draagt zijn eigen scope-blok. `staged`/`oncalculate` blijven van
+               `data` afhangen: de rekenknop hoort bij de staat die de motor nog MOET rekenen, niet bij de
+               uitkomst die de kolom tekent. -->
+          <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
+                        highlightId={selectedGcId} {baseline} {staged} oncalculate={runCalculation}
+                        onback={() => { buildingSel = null; selectedGcId = null; scopeSel = null }} />
         {:else}
-          <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
-                      onback={() => (scopeSel = null)}
-                      onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
+          <!-- De eerste lezing loopt nog, of hij is mislukt (dan staat de reden in de console). -->
+          <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
         {/if}
-      {:else}
-        <ResultsPanel {data} {busy} {dataset} {live} highlightId={selectedGcId} {baseline} {staged} oncalculate={runCalculation} />
       {/if}
     </div>
   {/if}

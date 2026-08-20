@@ -21,19 +21,45 @@
     type GtoData, type GelijktijdigheidData } from '../charts.js'
   import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../format.js'
   import { monthsShort } from '../charts.js'
-  import { getScope } from '../api.js'
-  import { chartById, reachableCharts } from '../results'
+  // No `getScope` any more: the per-connection cost block rides on the scope payload itself.
+  import { chartById, chartsNotApplicable, reachableCharts } from '../results'
   import { icon } from '../resultsIcons'
   import { DIM_ORDER, DIM_WORD, DIM_PANEL, PERIOD_OPTS, DEFAULT_SEL, type Dim, type Sel, type DimCtx, type Opt,
     stateOf, optionsOf, currentOpt, ensure, pick, sameSel, modeOptions, chartOptions, optDead } from '../resultsBar'
   import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
     windowBars, flowLegendRows, gridCurveRows, gridMasksFor, type BarSpec, type NetStats } from '../resultsData'
 
+  // ── What this column reads ────────────────────────────────────────────────────────────────────────────
+  // Its data comes from the TYPESAFE API: `GET /results-data`, whose shape is the Kotlin `ResultsData` in
+  // backend/shared/.../dto, compiled to JS and typed in lux-shared's .d.mts. App.svelte does the reading
+  // (one place, after every recompute) and hands the payload down as `data`.
+  //
+  // The interface below is deliberately STRUCTURAL rather than `import type { ResultsData }`, and describes
+  // only the fields this column touches. Two things have to satisfy it: that Kotlin class, and the plain
+  // `public/data/<dataset>.json` snapshot the app falls back to when no engine is running — same field
+  // names, no second shape. A nominal import would reject the snapshot and take offline mode with it.
   interface TimeParams { steps: number; timeStep_h: number; runEndTime_h: number }
   interface GridRow { id?: string; scope?: string; [k: string]: unknown }
+  /** The four KPI rows this column prints — and, in `baseline`, compares against. */
+  interface KpiRows {
+    totalElectricityConsumed_MWh?: number | null
+    totalElectricityProduced_MWh?: number | null
+    collectiveSelfConsumption_fr?: number | null
+    modelSelfSufficiency_fr?: number | null
+  }
+  /** The payload's self-description: which scope it is, and which of its own fields that scope cannot fill. */
+  interface ScopeBlock {
+    kind?: string
+    id?: string | null
+    label?: string
+    memberIds?: readonly string[]
+    notApplicable?: readonly string[]
+  }
   interface UiData {
+    /** Absent on the static snapshot, which is always the whole area — hence the `?? 'model'` reads below. */
+    scope?: ScopeBlock
     scenario: string
-    kpis: Record<string, number | null | undefined>
+    kpis: KpiRows
     yearBalance_kW?: number[]
     summerWeek?: WeekSlice
     winterWeek?: WeekSlice
@@ -51,9 +77,23 @@
   }
 
   let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false,
-    staged = 0, oncalculate = undefined }:
-    { data: UiData; busy?: boolean; highlightId?: string | null; baseline?: Record<string, number | null | undefined> | null;
-      dataset?: string; live?: boolean; staged?: number; oncalculate?: () => void } = $props()
+    staged = 0, oncalculate = undefined, onback = undefined }:
+    { data: UiData; busy?: boolean; highlightId?: string | null; baseline?: KpiRows | null;
+      dataset?: string; live?: boolean; staged?: number; oncalculate?: () => void
+      onback?: (() => void) | undefined } = $props()
+
+  // ---- the scope this column is describing ---------------------------------------------------------------
+  const scopeKind = $derived<string>(data.scope?.kind ?? 'model')
+  const isAreaScope = $derived(scopeKind === 'model')
+  const scopeId = $derived<string>(data.scope?.id ?? '')
+  const scopeMembers = $derived<number>(data.scope?.memberIds?.length ?? 0)
+  /** Charts this scope structurally cannot answer — struck through, exactly like a chart with no data yet. */
+  const scopeDead = $derived<ReadonlySet<string>>(chartsNotApplicable(data.scope?.notApplicable ?? []))
+  const scopeTitle = $derived<string>(
+    scopeKind === 'gc' ? tf('rc.scope.connection', { id: scopeId })
+      : scopeKind === 'coop' ? tf('rc.scope.building', { count: String(scopeMembers) })
+        : '',
+  )
 
   // The design's Calculate band: edits in the left rail are staged, and this is the only thing that runs the
   // engine. The note says which of the four states the picture is in, so a stale result can never look fresh.
@@ -85,7 +125,7 @@
   const co2Carriers = $derived<string[]>((data.co2?.carriers ?? []).map((c) => c.carrier ?? ''))
   const ctx = $derived<DimCtx>({ ecCarriers, co2Carriers, fullYear: isFullYear })
 
-  function deltaText(key: string, fmt: (n: number) => string, ppMode = false): string {
+  function deltaText(key: keyof KpiRows, fmt: (n: number) => string, ppMode = false): string {
     if (!baseline || data.scenario === 'Huidige situatie') return ''
     const cur = k[key], base = baseline[key]
     if (cur == null || base == null) return ''
@@ -107,6 +147,18 @@
     if (!sameSel(s2, sel)) sel = s2
     const c2 = ensure(committed, c)
     if (!sameSel(c2, committed)) committed = c2
+  })
+
+  // Clicking a building while looking at GTO would otherwise leave the column parked on a chart this scope
+  // cannot answer. Step to the mode's first live chart instead — the selection follows the scope, and the
+  // struck-through button stays visible so it is clear WHY it moved.
+  $effect(() => {
+    const dead = scopeDead
+    if (!dead.has(sel.chart) && !dead.has(committed.chart)) return
+    const alive = chartOptions(sel.mode, dead).find((c) => !c.dead)
+    if (!alive) return
+    if (dead.has(sel.chart)) sel = pick('chart', alive.id, sel, ctx)
+    if (dead.has(committed.chart)) committed = pick('chart', alive.id, committed, ctx)
   })
 
   function preview(dim: Dim, id: string): void {
@@ -140,7 +192,7 @@
   const cellHow = (dim: Dim): string => stateOf(dim, sel, ctx)
   function cellIcon(dim: Dim): string {
     if (dim === 'mode') return icon(modeOptions().find((m) => m.id === sel.mode)?.icon ?? 'bolt', 20)
-    if (dim === 'chart') return icon(chartOptions(sel.mode).find((c) => c.id === sel.chart)?.icon ?? 'totals', 20)
+    if (dim === 'chart') return icon(chartOptions(sel.mode, scopeDead).find((c) => c.id === sel.chart)?.icon ?? 'totals', 20)
     const o = currentOpt(dim, sel, ctx)
     return o ? icon(o.icon, 20) : ''
   }
@@ -164,7 +216,7 @@
   const paneOpts = $derived.by<Array<{ id: string; label: string; iconName: string; on: boolean; dead: boolean; overflow: boolean }>>(() => {
     if (openDim === null || openDim === 'search') return []
     if (openDim === 'mode') return modeOptions().map((m) => ({ id: m.id, label: t(m.labelKey), iconName: m.icon, on: committed.mode === m.id, dead: m.dead, overflow: false }))
-    if (openDim === 'chart') return chartOptions(sel.mode).map((c) => ({ id: c.id, label: t(c.labelKey), iconName: c.icon, on: committed.chart === c.id, dead: c.dead, overflow: c.overflow }))
+    if (openDim === 'chart') return chartOptions(sel.mode, scopeDead).map((c) => ({ id: c.id, label: t(c.labelKey), iconName: c.icon, on: committed.chart === c.id, dead: c.dead, overflow: c.overflow }))
     const cur = openDim === 'view' ? committed.view : openDim === 'carrier' ? committed.carrier : committed.period
     const dim = openDim
     return optionsOf(dim, sel, ctx).map((o) => ({ id: o.id, label: optLabel(o), iconName: o.icon, on: cur === o.id, dead: optDead(dim, o.id), overflow: false }))
@@ -313,23 +365,11 @@
   const capexFiltered = $derived(filterCapexOpex(data.costs?.capexOpex, capexIncluded))
   const assetEffective = $derived<string>(assetSel === 'Totaal' || assetTypes.includes(assetSel) ? assetSel : 'Totaal')
 
-  let gcCosts = $state<CostsData | null>(null)
-  let gcCostsFor = $state<string | null>(null)
-  let gcCostsErr = $state<string | null>(null)
-  let gcCostsBusy = $state(false)
-  const gcKnown = $derived<boolean>(!!highlightId && (data.gridConnections ?? []).some((g) => g.id === highlightId))
-  $effect(() => {
-    const id = highlightId
-    const ds = dataset
-    void data.scenario
-    gcCosts = null; gcCostsFor = null; gcCostsErr = null
-    if (!id || !live || !ds || !gcKnown || data.costs?.tariffsAvailable !== true) return
-    gcCostsBusy = true
-    getScope(ds, 'gc', id)
-      .then((detail: { costs?: CostsData | null }) => { gcCosts = detail?.costs ?? null; gcCostsFor = id })
-      .catch((e: unknown) => { gcCostsErr = e instanceof Error ? e.message : String(e) })
-      .finally(() => { gcCostsBusy = false })
-  })
+  // The two GRIDCONNECTION-scope cost charts. No fetch of their own any more: at connection scope the
+  // payload already carries them, because the whole column is one read per scope. When the scope cannot
+  // produce them the `scope` block says so and the chart row strikes them through, so reaching this code
+  // with a null block means "connection selected, but the engine served no costs" — an honest empty state.
+  const gcCosts = $derived<CostsData | null>(data.costs ?? null)
 
   // ---- exports (CSV; the PNG lives on every chart via ChartPanel) ------------------------------------------
   const scenarioStem = $derived((data.scenario || 'export').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, ''))
@@ -370,7 +410,15 @@
     downloadBlobCsv(header + '\r\n' + body, `lux-aansluitingen-${scenarioStem}.csv`)
   }
   const csvAction = $derived.by<{ run: () => void; title: string } | null>(() => {
-    if (sel.chart === 'aansluitingen') return { run: exportGcCsv, title: t('results.export.tableCsv') }
+    // Totals exports the connection table — which only the area HAS. A single connection or a building total
+    // is not a table of connections, so at those scopes the same button exports what that scope does have:
+    // its own quarter-hour balance. The chart itself is unaffected; it draws from `sankey`, which every
+    // scope carries. (See CHART_NEEDS in results.ts for why Totals is the one chart the scope veto skips.)
+    if (sel.chart === 'aansluitingen') {
+      return isAreaScope
+        ? { run: exportGcCsv, title: t('results.export.tableCsv') }
+        : { run: exportQuarterHourCsv, title: t('results.export.quarterCsv') }
+    }
     if (sel.chart === 'balans' || (sel.chart === 'profielen' && sel.view === 'imexp')) return { run: exportQuarterHourCsv, title: t('results.export.quarterCsv') }
     return null
   })
@@ -463,7 +511,7 @@
         { label: 'CAPEX & OPEX', value: fmtEur(co.combined_eurpyr), unit: t('results.unit.perYear') },
       ]
     }
-    if (c === 'connectionCosts' && gcCosts?.connection && gcCostsFor === highlightId) {
+    if (c === 'connectionCosts' && gcCosts?.connection) {
       const cc = gcCosts.connection
       return [
         { label: t('results.conn.physical'), value: fmtEur(cc.physical_eurpyr), unit: t('results.unit.perYear') },
@@ -473,7 +521,7 @@
         { label: t('common.total'), value: fmtEur(cc.total_eur), unit: t('results.unit.perYear') },
       ]
     }
-    if (c === 'totalCosts' && gcCosts?.total && gcCostsFor === highlightId) {
+    if (c === 'totalCosts' && gcCosts?.total) {
       const tc = gcCosts.total
       return [
         { label: t('chart.totalCosts.energy'), value: fmtEur(tc.energy_eurpyr), unit: t('results.unit.perYear') },
@@ -560,11 +608,15 @@
   function reachableAvailable(chartId: string): boolean {
     const def = chartById(chartId)
     if (!def || !def.available || !def.mode) return false
+    // The scope's own veto belongs HERE, at the one place the search row is built — variant 21's search was a
+    // hole straight through variant 21's own guard, and a scope veto that the selector honours but the search
+    // does not would be the same hole again.
+    if (scopeDead.has(chartId)) return false
     return reachableCharts(def.mode).some((c) => c.id === chartId)
   }
   const searchItems = $derived.by<SearchItem[]>(() => {
     const items: SearchItem[] = []
-    for (const c of chartOptions(sel.mode)) {
+    for (const c of chartOptions(sel.mode, scopeDead)) {
       if (c.dead) continue
       items.push({ label: t(c.labelKey), type: t('rc.search.typeChart'), iconName: c.icon, on: committed.chart === c.id, act: () => commitOption('chart', c.id) })
     }
@@ -572,7 +624,7 @@
       if (!h.when() || !reachableAvailable(h.chart)) continue
       items.push({
         label: t(h.labelKey), type: tf('rc.search.typeKf', { where: t(h.whereKey) }),
-        iconName: chartOptions(chartById(h.chart)?.mode ?? sel.mode).find((c) => c.id === h.chart)?.icon,
+        iconName: chartOptions(chartById(h.chart)?.mode ?? sel.mode, scopeDead).find((c) => c.id === h.chart)?.icon,
         on: committed.chart === h.chart && (!h.view || committed.view === h.view),
         act: () => {
           let next = pick('chart', h.chart, committed, ctx)
@@ -917,6 +969,23 @@
     </p>
   </div>
 
+  <!-- The scope band. Only when the column is describing something other than the whole area, because the
+       area is the resting state and does not need announcing. It says WHAT these numbers are about and is
+       the way back — the affordance the old detail panel had, kept. It sits ABOVE the Calculate band: what
+       the column is about outranks what it is waiting for. -->
+  {#if !isAreaScope}
+    <div class="rc-band rc-band--scope">
+      <span class="rc-band__mark" aria-hidden="true">{@html icon(scopeKind === 'coop' ? 'totals' : 'bolt', 18)}</span>
+      <span class="rc-scope__what">{scopeTitle}</span>
+      {#if onback}
+        <button type="button" class="rc-scope__back" onclick={onback}
+                title={t('rc.scope.backToArea')} aria-label={t('rc.scope.backToArea')}>
+          {t('rc.scope.backToArea')}
+        </button>
+      {/if}
+    </div>
+  {/if}
+
   {#if live}
     <button
       type="button"
@@ -948,7 +1017,7 @@
     {#if chartDef}
       {@const ci = CHART_INFO[chartDef.id]}
       <header class="rc-head">
-        <span class="rc-headmark" aria-hidden="true">{@html icon(chartOptions(sel.mode).find((c) => c.id === sel.chart)?.icon ?? 'totals', 22)}</span>
+        <span class="rc-headmark" aria-hidden="true">{@html icon(chartOptions(sel.mode, scopeDead).find((c) => c.id === sel.chart)?.icon ?? 'totals', 22)}</span>
         <span class="rc-heads">
           <h2 class="rc-title">{t(chartDef.labelKey)}</h2>
           <span class="rc-sub">{subLine}</span>
@@ -1169,27 +1238,24 @@
               <p class="rc-empty__title">{t('results.conn.noTariffsTitle')}</p>
               <p class="rc-empty__note">{t('results.conn.noTariffsNote')}</p>
             </div>
-          {:else if !highlightId}
+          <!-- The gate is the PAYLOAD's scope, not `highlightId`: that prop is the map's highlight and can
+               move independently of what this column is describing (a building total clears it while the
+               column still holds a connection's numbers). Reading the payload keeps the two from disagreeing. -->
+          {:else if scopeKind !== 'gc'}
             <div class="rc-empty">
               <p class="rc-empty__title">{t('results.conn.needGcTitle')}</p>
               <p class="rc-empty__note">{tf('results.conn.needGcNote', { what: t(sel.chart === 'totalCosts' ? 'results.conn.whatTotal' : 'results.conn.whatConnection') })}</p>
             </div>
-          {:else if !gcKnown}
-            <p class="rc-empty__note">{tf('results.conn.notAGc', { id: highlightId ?? '' })}</p>
-          {:else if gcCostsBusy}
-            <p class="rc-empty__note">{tf('results.conn.loading', { id: highlightId ?? '' })}</p>
-          {:else if gcCostsErr}
-            <p class="rc-empty__note">{tf('results.conn.loadError', { err: gcCostsErr ?? '' })}</p>
-          {:else if !gcCosts || gcCostsFor !== highlightId || (sel.chart === 'connectionCosts' ? !gcCosts.connection : !gcCosts.total)}
-            <p class="rc-empty__note">{tf('results.conn.noResults', { id: highlightId ?? '' })}</p>
+          {:else if !gcCosts || (sel.chart === 'connectionCosts' ? !gcCosts.connection : !gcCosts.total)}
+            <p class="rc-empty__note">{tf('results.conn.noResults', { id: scopeId })}</p>
           {:else if sel.chart === 'connectionCosts'}
-            <p class="rc-note">{t('results.conn.gcLabel')} <span class="rc-strong">{highlightId}</span></p>
+            <p class="rc-note">{t('results.conn.gcLabel')} <span class="rc-strong">{scopeId}</span></p>
             {#if isFullYear}
-              <ChartPanel build={() => connectionCostsOption(gcCosts?.connection)} height={chartH('connectionCosts')} label={`${t('results.chartTitle.connectionCosts')} ${highlightId}`} />
+              <ChartPanel build={() => connectionCostsOption(gcCosts?.connection)} height={chartH('connectionCosts')} label={`${t('results.chartTitle.connectionCosts')} ${scopeId}`} />
             {/if}
           {:else}
-            <p class="rc-note">{t('results.conn.gcLabel')} <span class="rc-strong">{highlightId}</span></p>
-            <ChartPanel build={() => totalCostsOption(gcCosts?.total)} height={chartH('totalCosts')} label={`${t('common.totalCosts')} ${highlightId}`} />
+            <p class="rc-note">{t('results.conn.gcLabel')} <span class="rc-strong">{scopeId}</span></p>
+            <ChartPanel build={() => totalCostsOption(gcCosts?.total)} height={chartH('totalCosts')} label={`${t('common.totalCosts')} ${scopeId}`} />
           {/if}
         {/if}
 
@@ -1481,6 +1547,29 @@
   .rc-band__mark { flex: none; display: inline-flex; }
   .rc-band__note { display: block; margin-top: 2px; font-size: var(--lux-text-xs); opacity: 0.75; }
   .rc-band--busy { justify-content: center; }
+  /* The scope band reads as a statement about the column, not a call to action, so it drops the CTA fill and
+     sits on the panel's own surface. The way back is the only interactive thing in it. */
+  .rc-band--scope {
+    background: var(--lux-surface-2);
+    color: var(--lux-text);
+    gap: var(--lux-space-2);
+  }
+  .rc-scope__what { flex: 1 1 auto; min-width: 0; }
+  .rc-scope__back {
+    flex: none;
+    background: none;
+    border: 0;
+    padding: 2px 4px;
+    margin: -2px -4px;
+    border-radius: var(--lux-radius-sm);
+    color: var(--lux-accent);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .rc-scope__back:hover { color: var(--lux-accent-strong); }
+  .rc-scope__back:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
   .rc-spinner {
     flex: none;
     width: 16px; height: 16px;
