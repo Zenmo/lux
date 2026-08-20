@@ -45,6 +45,7 @@
     oninput,
     onscenario,
     busy = false,
+    stagedScenario = null, // picked but not calculated yet: the list shows it, the model has not run it
     // The original's fourth TYPE button. Auke, 26 Jul: it is a TYPE like the other three, so choosing it
     // fills the context card below with the e-hub content — it does NOT open a floating panel any more.
     // `onehub(on)` tells App the E-hub type was picked (true) or left for another type (false); App owns the
@@ -274,7 +275,7 @@
         as="radio"
         layout="column"
         ariaLabel={t('controls.scenarioGroup')}
-        value={catalog.scenario}
+        value={stagedScenario ?? catalog.scenario}
         onselect={(v) => onscenario?.(v)}
         options={catalog.scenarios.map((name) => ({ value: name, label: name }))}
         after={scenarioInfoBtn} />

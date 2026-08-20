@@ -1023,22 +1023,39 @@
     return () => cancelAnimationFrame(id)
   })
 
-  // --- Debounced POST on slider moves (absolute setters -> sending the changed sliders is idempotent) ---
-  let pending = {}
-  let timer = null
+  // --- STAGED INPUTS. Touching a slider or picking a scenario no longer runs the engine: every edit is
+  // collected here and nothing reaches the model until the results column's Calculate band is pressed.
+  // That sends ONE POST /values {scenario?, values?} — the server applies the scenario's presets first and
+  // the manual values on top, then does a single batched rapid run (CatalogServer.handleValues step 3).
+  let stagedValues = $state({})     // sliderId -> value, waiting for the Calculate band
+  let stagedScenario = $state(null) // scenario name, waiting for the same press
+  const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
+
   function onSliderInput(id, value) {
-    pending = { ...pending, [id]: value }
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(flushPending, 220)
+    stagedValues = { ...stagedValues, [id]: value }
   }
-  async function flushPending() {
-    const values = pending
-    pending = {}
+
+  async function runCalculation() {
+    if (!catalog || busy) return
+    const body = {}
+    if (stagedScenario) body.scenario = stagedScenario
+    if (Object.keys(stagedValues).length > 0) body.values = stagedValues
+    const hadScenario = !!body.scenario
     busy = true
     try {
-      const res = await postValues(dataset, { values })
+      // An empty body is a deliberate re-run: step 3 of handleValues recomputes whatever the model holds.
+      const res = await postValues(dataset, body)
       data = res
-      if (catalog) catalog.scenario = res.scenario // manual edit -> "Custom"
+      captureBaseline(dataset, res)
+      if (hadScenario) {
+        const cat = await getCatalog(dataset) // preset values may have moved the sliders
+        catalog = cat
+        sliderValues = initSliderValues(cat)
+      } else if (catalog) {
+        catalog.scenario = res.scenario // manual edit -> "Custom"
+      }
+      stagedValues = {}
+      stagedScenario = null
     } catch (e) {
       error = e.message
     } finally {
@@ -1154,21 +1171,12 @@
     if (headerWrap !== nextWrap) headerWrap = nextWrap
   }
 
-  async function onScenarioPick(name) {
+  function onScenarioPick(name) {
     if (!catalog) return
-    busy = true
-    try {
-      const res = await postValues(dataset, { scenario: name })
-      data = res
-      captureBaseline(dataset, res)
-      const cat = await getCatalog(dataset) // re-read: preset values may have moved the sliders
-      catalog = cat
-      sliderValues = initSliderValues(cat)
-    } catch (e) {
-      error = e.message
-    } finally {
-      busy = false
-    }
+    // A scenario writes every slider it owns, so edits staged before it would be overwritten by the presets
+    // on the server anyway; dropping them keeps what the rail shows and what the run will do the same thing.
+    stagedValues = {}
+    stagedScenario = name
   }
 
 </script>
@@ -1534,7 +1542,7 @@
         </div>
       {/if}
       {#if live && catalog}
-        <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} onscenario={onScenarioPick} {busy}
+        <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} onscenario={onScenarioPick} {busy} {stagedScenario}
                       onehub={setEHubOpen} ehubOpen={ehubState.open} {ehubCard}
                       ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')} />
       {:else}
@@ -1576,7 +1584,7 @@
                       onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
         {/if}
       {:else}
-        <ResultsPanel {data} {busy} {dataset} {live} highlightId={selectedGcId} {baseline} />
+        <ResultsPanel {data} {busy} {dataset} {live} highlightId={selectedGcId} {baseline} {staged} oncalculate={runCalculation} />
       {/if}
     </div>
   {/if}

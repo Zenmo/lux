@@ -49,9 +49,32 @@
     engineVersion?: string
   }
 
-  let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false }:
+  let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false,
+    staged = 0, oncalculate = undefined }:
     { data: UiData; busy?: boolean; highlightId?: string | null; baseline?: Record<string, number | null | undefined> | null;
-      dataset?: string; live?: boolean } = $props()
+      dataset?: string; live?: boolean; staged?: number; oncalculate?: () => void } = $props()
+
+  // The design's Calculate band: edits in the left rail are staged, and this is the only thing that runs the
+  // engine. The note says which of the four states the picture is in, so a stale result can never look fresh.
+  let calcFlash = $state(false)
+  let wasBusy = false
+  let flashTimer = 0
+  $effect(() => {
+    const b = busy
+    if (wasBusy && !b) {
+      calcFlash = true
+      clearTimeout(flashTimer)
+      flashTimer = window.setTimeout(() => (calcFlash = false), 1600)
+    }
+    wasBusy = b
+    return () => clearTimeout(flashTimer)
+  })
+  const calcState = $derived(busy ? 'busy' : staged > 0 ? 'stale' : calcFlash ? 'flash' : 'rest')
+  const calcNote = $derived(
+    calcState === 'busy' ? t('rc.calc.busy')
+      : calcState === 'stale' ? tf('rc.calc.stale', { n: staged })
+        : calcState === 'flash' ? t('rc.calc.done')
+          : t('rc.calc.rest'))
 
   const k = $derived(data.kpis)
   const timeStep = $derived(data.timeParameters?.timeStep_h ?? 0.25)
@@ -837,7 +860,22 @@
     </p>
   </div>
 
-  {#if busy}
+  {#if live}
+    <button
+      type="button"
+      class="rc-calc"
+      data-testid="rc-calc"
+      data-state={calcState}
+      disabled={busy}
+      aria-label={t('rc.calc.aria')}
+      onclick={() => oncalculate?.()}>
+      <span class="rc-calc__ic" aria-hidden="true">
+        {#if busy}<span class="rc-spinner"></span>{:else}{@html icon('play', 18)}{/if}
+      </span>
+      <span class="rc-calc__label">{t('rc.calc.run')}</span>
+      <span class="rc-calc__note" aria-live="polite">{calcNote}</span>
+    </button>
+  {:else if busy}
     <div class="rc-band rc-band--busy" role="status" aria-live="polite">
       <span class="rc-spinner" aria-hidden="true"></span>
       <span>{tf('results.banner.simulating', { status: t('results.header.recomputing') })}</span>
@@ -1301,6 +1339,47 @@
   }
   .rc-tok:hover { color: var(--lux-accent-strong); background: var(--lux-accent-subtle); text-decoration-style: solid; }
   .rc-tok--locked { color: var(--lux-text-muted); font-weight: 400; text-decoration: none; cursor: default; }
+
+  /* ---- the Calculate band: the one control that runs the engine ------------------------------------------------ */
+  .rc-calc {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 36px;
+    padding: 6px 12px;
+    background: var(--lux-accent-fill);
+    color: var(--lux-on-accent);
+    border: 0;
+    border-radius: 0;
+    text-align: left;
+  }
+  .rc-calc:hover:not(:disabled) { background: var(--lux-accent-fill-hover); }
+  .rc-calc:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: -3px; }
+  .rc-calc:disabled { cursor: progress; }
+  .rc-calc__ic { display: inline-flex; flex: none; }
+  .rc-calc__label {
+    font: 800 var(--lux-text-sm)/1.2 var(--lux-font-heading);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  /* The note is the honesty of this band: three of its four states say the picture is NOT the inputs. */
+  .rc-calc__note {
+    margin-left: auto;
+    min-width: 0;
+    font-size: var(--lux-text-xs);
+    font-weight: 400;
+    line-height: 1.25;
+    text-align: right;
+  }
+  /* Staged edits make the band the loudest thing in the column — weight and an underline, not hue alone. */
+  .rc-calc[data-state='stale'] {
+    background: var(--lux-accent-fill-hover);
+    box-shadow: inset 0 -3px 0 var(--lux-on-accent);
+  }
+  .rc-calc[data-state='stale'] .rc-calc__note { font-weight: 700; }
+  .rc-calc[data-state='flash'] .rc-calc__note { font-weight: 800; }
+  .rc-calc .rc-spinner { border-color: var(--lux-on-accent); border-top-color: transparent; }
 
   /* ---- the banners, welded into the slab ---------------------------------------------------------------------- */
   .rc-band {
