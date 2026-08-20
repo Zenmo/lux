@@ -41,7 +41,7 @@
   } from '../scenarioSlots.svelte'
 
   let { onstart, onaddnfato, onremoveall, onfinalize, onreconfigure, onexit,
-    onviewpair, ondismisserror, onviewpipes, pipesOn = false }: {
+    onviewpair, ondismisserror }: {
     onstart?: () => void
     onaddnfato?: () => void
     onremoveall?: () => void
@@ -50,11 +50,6 @@
     onexit?: () => void
     onviewpair?: (receivingId: string, sendingId: string) => void
     ondismisserror?: () => void
-    /** The original's circles icon top-right over the map: draw the pipe/cable network (chrome_rmfkl4MNb9.png).
-        The layer itself lives in App.svelte (`showNet`); the control is rendered live only when the integrator
-        wires it and stays a disabled stub with its reason until then. */
-    onviewpipes?: () => void
-    pipesOn?: boolean
   } = $props()
 
   const byId = (id: string) => EHUB_CONTROLS.find((c) => c.id === id)!
@@ -437,28 +432,6 @@
     {/if}
   </div>
 
-  <!-- The original's circles icon, top-right over the map: draw the pipe/cable network (chrome_rmfkl4MNb9.png).
-       It belongs to the E-hub screen, so it rides with the card — visible whenever the E-hub type is chosen.
-       Live when App wires `onviewpipes`; until then a named, disabled stub that says where that layer lives
-       today: a control that is visible and honest beats one that silently is not there. -->
-  <div class="eh__pipes">
-    <button type="button" class="eh__pipe-btn" data-testid="ehub-pipes" disabled={!onviewpipes}
-            aria-pressed={onviewpipes ? pipesOn : undefined} onclick={() => onviewpipes?.()}>
-      <span class="eh__ico" aria-hidden="true">
-        <!-- B1: the original's cable cross-section, re-measured off chrome_rmfkl4MNb9.png — ONE outer ring
-             with THREE cores in a trefoil, each core big enough to almost touch its neighbours and the ring. -->
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
-          <circle cx="12" cy="12" r="9"/><circle cx="12" cy="8.25" r="3.2"/>
-          <circle cx="8.75" cy="13.9" r="3.2"/><circle cx="15.25" cy="13.9" r="3.2"/>
-        </svg>
-      </span>
-      {t('ehub.pipes')}
-    </button>
-    {#if !onviewpipes}
-      <span class="eh__hint">{t('ehub.pipesNote')}</span>
-    {/if}
-  </div>
-
   <!-- Blocked-honest roll-up: the coverage sentence and every registry row whose stack does not exist, named
        with its reason. At the foot of the card: the original opens with its Start button, not with a coverage
        count, and this is a reading instrument, not a control. -->
@@ -619,23 +592,6 @@
     padding: var(--lux-space-2);
     border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
     background: var(--lux-surface);
-  }
-
-  /* The pipes control — the original's circles icon. */
-  .eh__pipes { display: flex; align-items: center; gap: var(--lux-space-2); flex-wrap: wrap; }
-  .eh__pipe-btn {
-    display: inline-flex; align-items: center; gap: var(--lux-space-1_5);
-    padding: var(--lux-space-1) var(--lux-space-2);
-    border: 1px solid var(--lux-border); border-radius: var(--lux-radius-full);
-    background: var(--lux-surface); color: var(--lux-text-muted);
-    font-size: var(--lux-text-xs); font-weight: 600; cursor: pointer;
-  }
-  .eh__pipe-btn:hover:not(:disabled) { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
-  .eh__pipe-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-  /* On-state: fill + border + weight, never hue alone (Auke is colourblind); the button also keeps its word. */
-  .eh__pipe-btn[aria-pressed='true'] {
-    border-color: var(--lux-accent-fill); background: var(--lux-accent-subtle); color: var(--lux-accent-strong);
-    font-weight: 800;
   }
 
   .eh__cs { border-top: 1px solid var(--lux-border); padding-top: var(--lux-space-1_5); }

@@ -1438,8 +1438,6 @@
             onaddnfato={openNfatoSettings}
             onremoveall={removeAllCapacitySharing}
             onviewpair={viewContractPair}
-            onviewpipes={() => (showNet = !showNet)}
-            pipesOn={showNet}
             ondismisserror={() => (ehubState.error = null)} />
 {/snippet}
 
