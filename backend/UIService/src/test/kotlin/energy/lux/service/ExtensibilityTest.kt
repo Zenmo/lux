@@ -1,8 +1,10 @@
 package energy.lux.service
 
 import energy.lux.dto.RapidRunResult
-import energy.lux.server.createHandler
 import energy.lux.engine.EnergyModel
+import energy.lux.loader.ProjectSettings
+import energy.lux.server.createHandler
+import energy.lux.uiservices.catalog.SliderCatalog
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.http4k.core.Method.GET
@@ -20,11 +22,17 @@ class ExtensibilityTest {
         val peakConsumptionKw: Double,
     ) : RapidRunResult()
 
-    class MyEnergyModelService(
+    class MyEnergySimulationService(
         energyModel: EnergyModel,
-    ) : EnergyModelService<MyRapidRunResult>(energyModel) {
+    ) : SimulationSession(
+        energyModel,
+        SliderCatalog.forProject(energyModel, ProjectSettings.builder().residential(false).build()),
+        "businesspark",
+        false,
+        "test",
+    ) {
         override fun getSimulationResult(): MyRapidRunResult {
-            val base = baseSimulationResult()
+            val base = super.getSimulationResult()
             return MyRapidRunResult(
                 totalEnergyConsumed_MWh = base.totalEnergyConsumed_MWh,
                 totalEnergyProduced_MWh = base.totalEnergyProduced_MWh,
@@ -35,7 +43,8 @@ class ExtensibilityTest {
 
     @Test
     fun extraFieldIsSerialized() {
-        val handler = createHandler(MyEnergyModelService(EnergyModel()))
+        val session = MyEnergySimulationService(EnergyModel())
+        val handler = createHandler(testSessionService(session.em, session = session))
         val response = handler(Request(GET, "/simulation-result"))
         assertEquals(OK, response.status)
         val decoded = Json.decodeFromString(MyRapidRunResult.serializer(), response.bodyString())
