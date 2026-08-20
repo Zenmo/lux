@@ -983,7 +983,7 @@ public class ZormCompanyBuilder {
         J_EAProfile j_ea = new J_EAProfile(engineGC, OL_EnergyCarriers.HEAT, profilePointer, null, energyModel.p_timeParameters);
         j_ea.setEnergyAssetName(energyAssetName);
         p_remainingTotals.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3pa);
-        return com.anylogic.engine.UtilitiesArray.max(profile_m3pqh) / dataTimeStep_h; // RAW m3 peak/0.25, NOT the kWh heat peak (bug, keep faithful)
+        return com.anylogic.engine.UtilitiesArray.max(profile_kWhpqh) / dataTimeStep_h;
     }
 
     protected double f_createHeatProfileFromSurvey(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data) {
