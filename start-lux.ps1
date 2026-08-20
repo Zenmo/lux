@@ -9,13 +9,20 @@
 
     What it does, in order:
       1. checks the prerequisites (Java, Node, npm, the project files, the two ports),
-      2. compiles the backend -- always, and stops on a compile error instead of running old
-         classes (running a stale build is the one failure mode that silently lies to you),
-      3. starts the engine in its own window       (backend\gradlew.bat :LUX_Demo:runCatalogServer),
-      4. starts the web UI in its own window       (npm run dev), installing packages first if
-         node_modules is missing,
+      2. compiles the backend AND the shared Kotlin/JS library -- always, and stops on a compile
+         error instead of running old classes (running a stale build is the one failure mode that
+         silently lies to you),
+      3. starts the engine in its own window       (demo\backend\gradlew.bat runCatalogServer),
+      4. starts the web UI in its own window       (npm run dev in demo\frontend), installing the
+         workspace packages first if node_modules is missing,
       5. waits until both really answer, then opens the browser,
       6. stops both cleanly on Ctrl-C or when this window closes.
+
+    WHERE THE TWO HALVES LIVE. The engine's entry point (RunCatalogServer) and its `runCatalogServer`
+    task are declared in demo\backend -- a SEPARATE Gradle build that pulls backend\ in as a composite.
+    The runnable web app is demo\frontend; the repo-root frontend\ is the component library it consumes
+    and has no dev server of its own. Both were wrong here until 20 August 2026, which made this script
+    fail on the very first Gradle call.
 
 .PARAMETER BackendPort
     Port for the engine's JSON API. Default 8080, or the LUX_BACKEND_PORT environment variable.
@@ -58,8 +65,10 @@ $startedAt = Get-Date
 
 $repoRoot    = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backendDir  = Join-Path $repoRoot 'backend'
-$frontendDir = Join-Path $repoRoot 'frontend'
+$demoBackend = Join-Path $repoRoot 'demo\backend'    # the composite build that declares runCatalogServer
+$frontendDir = Join-Path $repoRoot 'demo\frontend'   # the runnable app; repo-root frontend\ is its library
 $gradlew     = Join-Path $backendDir 'gradlew.bat'
+$demoGradlew = Join-Path $demoBackend 'gradlew.bat'
 
 if ($BackendPort -le 0) {
     if ($env:LUX_BACKEND_PORT) { $BackendPort = [int]$env:LUX_BACKEND_PORT } else { $BackendPort = 8080 }
@@ -244,22 +253,26 @@ if (-not $npmCmd) {
     Write-Ok "npm found: $($npmCmd.Source)"
 }
 
-# (6) the backend build wrapper is where we expect it
+# (6) both build wrappers are where we expect them: backend\ builds the shared JS library, demo\backend
+#     builds and runs the engine.
 $checksRun++
-if (Test-Path $gradlew) {
-    Write-Ok "backend build script found: backend\gradlew.bat"
+if ((Test-Path $gradlew) -and (Test-Path $demoGradlew)) {
+    Write-Ok "build scripts found: backend\gradlew.bat and demo\backend\gradlew.bat"
 } else {
-    Add-Problem "backend\gradlew.bat is missing - this script is not sitting in the LUX repository." `
-        "Put start-lux.bat back in the folder that contains 'backend' and 'frontend', and run it there."
+    $missing = @()
+    if (-not (Test-Path $gradlew)) { $missing += 'backend\gradlew.bat' }
+    if (-not (Test-Path $demoGradlew)) { $missing += 'demo\backend\gradlew.bat' }
+    Add-Problem "$($missing -join ' and ') is missing - this script is not sitting in the LUX repository." `
+        "Put start-lux.bat back in the folder that contains 'backend' and 'demo', and run it there."
 }
 
-# (7) the frontend project is where we expect it
+# (7) the runnable web app is where we expect it
 $checksRun++
 if (Test-Path (Join-Path $frontendDir 'package.json')) {
-    Write-Ok "web UI project found: frontend\package.json"
+    Write-Ok "web UI project found: demo\frontend\package.json"
 } else {
-    Add-Problem "frontend\package.json is missing - this script is not sitting in the LUX repository." `
-        "Put start-lux.bat back in the folder that contains 'backend' and 'frontend', and run it there."
+    Add-Problem "demo\frontend\package.json is missing - this script is not sitting in the LUX repository." `
+        "Put start-lux.bat back in the folder that contains 'backend' and 'demo', and run it there."
 }
 
 # (8) engine port free
@@ -296,37 +309,51 @@ Write-Info "$checksRun of $checksRun checks passed."
 
 # ALWAYS compile, never skip: a start script that quietly runs yesterday's classes is worse than
 # one that fails, because the app looks fine and the numbers are old.
-Write-Step "2/5  Compiling the engine (always - so you never run an old build)"
-Write-Info "backend\gradlew.bat :LUX_Demo:classes   (first run downloads Gradle + the JDK it needs)"
+Write-Step "2/5  Compiling the engine and the shared library (always - so you never run an old build)"
+Write-Info "demo\backend\gradlew.bat classes   (first run downloads Gradle + the JDK it needs)"
 
 $compileStart = Get-Date
-Push-Location $backendDir
+Push-Location $demoBackend
 try {
-    & $gradlew ':LUX_Demo:classes'
+    & $demoGradlew 'classes'
     $compileExit = $LASTEXITCODE
 } finally {
     Pop-Location
+}
+
+# The web UI imports `lux-shared` as a file: dependency on this Gradle output, so npm install below cannot
+# even RESOLVE the workspace until it exists -- and a stale one fails at runtime with a missing export
+# rather than at build time. Same rule as the engine: rebuild it every start, never trust yesterday's.
+if ($compileExit -eq 0) {
+    Write-Info "backend\gradlew.bat :shared:jsBrowserProductionLibraryDistribution   (the UI's lux-shared package)"
+    Push-Location $backendDir
+    try {
+        & $gradlew ':shared:jsBrowserProductionLibraryDistribution'
+        $compileExit = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
 }
 $compileSeconds = [math]::Round(((Get-Date) - $compileStart).TotalSeconds, 1)
 
 if ($compileExit -ne 0) {
     Write-Host ""
-    Write-Bad "The engine did not compile (Gradle exit code $compileExit)."
+    Write-Bad "The build failed (Gradle exit code $compileExit)."
     Write-Host "         The compiler errors are printed above, in red, with file and line number." -ForegroundColor Yellow
     Write-Host "         Nothing was started: LUX will not run an old build behind your back." -ForegroundColor Yellow
     exit 1
 }
-Write-Ok "engine compiled in $compileSeconds s"
+Write-Ok "engine and shared library compiled in $compileSeconds s"
 
 # ----------------------------------------------------------------------------- 3. start the engine
 
 Write-Step "3/5  Starting the engine in its own window"
 
 $backendCommand = '/c title LUX engine - port ' + $BackendPort +
-                  ' & call "' + $gradlew + '" :LUX_Demo:runCatalogServer --args=' + $BackendPort +
+                  ' & call "' + $demoGradlew + '" runCatalogServer --args=' + $BackendPort +
                   ' & echo. & echo [LUX engine] this window has stopped - the message above says why. & pause'
 $backendWindow = Start-Process -FilePath 'cmd.exe' -ArgumentList $backendCommand `
-                               -WorkingDirectory $backendDir -PassThru
+                               -WorkingDirectory $demoBackend -PassThru
 Write-Info "window opened (pid $($backendWindow.Id)) - it loads the demo data set, which takes a moment"
 
 # From here on, anything that goes wrong must take the servers down with it.
@@ -337,11 +364,16 @@ try {
 
     Write-Step "4/5  Starting the web UI in its own window"
 
+    # This is an npm WORKSPACE (frontend, demo/frontend and the Gradle-built lux-shared), so the install
+    # runs at the repo root and everything lands in one node_modules there. The lux-shared link is checked
+    # as well as the folder: a checkout can have node_modules from before the Kotlin/JS library existed,
+    # and then the UI dies at import time on a package npm never linked.
     $installSeconds = 0
-    if (-not (Test-Path (Join-Path $frontendDir 'node_modules'))) {
-        Write-Info "frontend\node_modules is missing - installing packages first (one-off, a minute or two)"
+    $rootModules = Join-Path $repoRoot 'node_modules'
+    if ((-not (Test-Path $rootModules)) -or (-not (Test-Path (Join-Path $rootModules 'lux-shared')))) {
+        Write-Info "workspace packages are missing or unlinked - installing first (one-off, a minute or two)"
         $installStart = Get-Date
-        Push-Location $frontendDir
+        Push-Location $repoRoot
         try {
             & npm install --include=dev
             $npmExit = $LASTEXITCODE
@@ -356,7 +388,7 @@ try {
         }
         Write-Ok "packages installed in $installSeconds s"
     } else {
-        Write-Ok "packages already installed (frontend\node_modules) - skipping npm install"
+        Write-Ok "packages already installed (node_modules, lux-shared linked) - skipping npm install"
     }
 
     # VITE_ENGINE_API tells the web UI where the engine is, so a non-default engine port works too.
