@@ -1458,7 +1458,10 @@
      AnyLogic canvas point size and its pixel equivalent is unmeasurable without a screenshot of the
      running model (card A-27), so the step is taken on the LUX scale, not converted. -->
 {#if filterOpen && data}
-  <div class="pointer-events-none fixed left-1/2 top-[var(--lux-header-offset)] z-40 -translate-x-1/2 rounded-full border border-accent bg-accent/10 px-4 py-1.5 font-display text-lg tracking-wide text-accent"
+  <!-- The badge floats over the MAP, so its ground is opaque: a 10 % accent wash let the buildings and the
+       grid lines read straight through the word. Surface + the accent border and ink keeps it legible on any
+       basemap, in both themes (--lux-accent on --lux-surface measures 6.29:1 light, 6.20:1 dark). -->
+  <div class="pointer-events-none fixed left-1/2 top-[var(--lux-header-offset)] z-40 -translate-x-1/2 rounded-full border border-accent bg-surface px-4 py-1.5 font-display text-lg tracking-wide text-accent shadow-md"
        data-testid="filter-mode-title">{t('filter.title.mode')}</div>
   <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds} {regions}
                ontoggleregion={(id) => { filterRegions = filterRegions.includes(id)
