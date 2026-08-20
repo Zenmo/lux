@@ -1,5 +1,10 @@
 
-@import 'tailwindcss';
+/* The design system AND its Tailwind bridge in one import: lux-tokens, tailwindcss, the dataviz tokens,
+   lux-components, and the @theme block that maps --color-* onto var(--lux-*).
+   Without that bridge this entry knows no `surface`/`overlay`/`border` colour, so Tailwind emitted NO rule
+   at all for bg-surface, bg-overlay, border-border and friends — which is why the header, the map overlay
+   menu and the ⓘ popover rendered with no background while layout utilities kept working. */
+@import '../../../frontend/src/lib/app.css';
 
 /* This instructs tailwind to search here for classes to generate */
 @source "../../../frontend/src";

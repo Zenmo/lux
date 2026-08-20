@@ -1341,7 +1341,7 @@
   .rc-tok--locked { color: var(--lux-text-muted); font-weight: 400; text-decoration: none; cursor: default; }
 
   /* ---- the Calculate band: the one control that runs the engine ------------------------------------------------ */
-  .rc-calc {
+  button.rc-calc {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1549,7 +1549,7 @@
   .rc-empty__title { margin: 0; font-size: var(--lux-text-sm); color: var(--lux-text); }
   .rc-empty__note { margin: 0; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
 
-  .rc-cfg {
+  button.rc-cfg {
     display: block;
     width: 100%;
     padding: var(--lux-space-2) var(--lux-space-3);
