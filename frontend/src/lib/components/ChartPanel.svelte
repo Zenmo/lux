@@ -47,6 +47,11 @@
     chart?.setOption(build(), true)
   })
 
+  $effect(() => {
+    height // the aspect-cap fit hands a new height down; the canvas must follow it
+    chart?.resize()
+  })
+
   // PNG export: getDataURL over the live canvas, on a SOLID surface background (so the file is legible when
   // pasted into a light/dark doc, not transparent) at 2× for print/slides. Filename derives from `label`.
   // E5: the fallback used to be two hardcoded colour literals, and the dark one matched no LUX surface at

@@ -322,7 +322,7 @@ export function weekOption(week: WeekSlice | undefined | null) {
 // them. Values are exact engine getters (self-consumption + per-carrier grid import/export). Colours use LUX
 // dataviz tokens (the frontend's own palette) rather than the old AnyLogic colours; the flow VALUES are faithful.
 // The node ids stay English/internal; the DISPLAYED name comes from the string table (A-16 sweep).
-const SANKEY_NODE = {
+export const SANKEY_NODE = {
   ownGeneration: '--dv-pv',
   consumption: '--dv-base',
   importElectricity: '--dv-cat-2',
@@ -1394,10 +1394,10 @@ export interface PeriodBucket {
 }
 
 // De drie gemeten constanten uit de kop hierboven. Uur-van-de-dag > 6 t/m 18 = dag; 1 januari = woensdag.
-const DAY_FROM_H = 6
-const DAY_TO_H = 18
-const JAN1_DOW = 2 // 0 = maandag
-const WEEKEND_FROM_DOW = 5 // zaterdag
+export const DAY_FROM_H = 6
+export const DAY_TO_H = 18
+export const JAN1_DOW = 2 // 0 = maandag
+export const WEEKEND_FROM_DOW = 5 // zaterdag
 
 /**
  * De start-index van de piekweek: het venster van 7x24 uur rond het jaarextreem, geklemd op het jaar (de
@@ -1653,6 +1653,66 @@ export function daySeriesOption(
       lineStyle: isProd ? { width: 1.8, color } : { width: 1.8, color, type: 'dashed' },
       areaStyle: { color, opacity: 0.22 },
     }],
+  }
+}
+
+export function windowBalanceOption(yearBalance_kW: number[] | null | undefined, timeStep_h: number, startIndex: number, samples: number, caps?: NetLoadData) {
+  const bal = yearBalance_kW || []
+  const res = timeStep_h > 0 ? timeStep_h : 0.25
+  const from = Math.max(0, Math.min(startIndex, Math.max(0, bal.length - samples)))
+  const slice = bal.slice(from, from + samples)
+  const hours = slice.length * res
+  const pts = slice.map((v, i) => [i * res, v] as [number, number])
+  const green = cssVar('--dv-batt')
+  const red = cssVar('--dv-cap')
+  const isDay = hours <= 24.01
+  const xAxis = isDay
+    ? dayAxis()
+    : {
+        type: 'value', min: 0, max: hours, interval: 24, ...axisBase(),
+        axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => (h >= hours ? '' : `d${Math.round(h / 24) + 1}`) },
+      }
+  const c = caps || {}
+  const del = c.contractedDeliveryCapacity_kW, feed = c.contractedFeedinCapacity_kW
+  const delKnown = c.deliveryCapacityKnown ?? false, feedKnown = c.feedinCapacityKnown ?? false
+  const capData: Array<Record<string, unknown>> = []
+  if (del != null && isFinite(del) && del > 0) {
+    capData.push({ yAxis: del, lineStyle: { color: red, type: delKnown ? 'solid' : 'dashed', width: delKnown ? 1.2 : 1 },
+      label: { formatter: tf(delKnown ? 'chart.cap.delivery' : 'chart.cap.deliveryEst', { kW: Math.round(del) }), color: red, position: 'insideStartTop', fontSize: chartFontSize() } })
+  }
+  if (feed != null && isFinite(feed) && feed > 0) {
+    capData.push({ yAxis: -feed, lineStyle: { color: red, type: feedKnown ? 'solid' : 'dashed', width: feedKnown ? 1.2 : 1 },
+      label: { formatter: tf(feedKnown ? 'chart.cap.feedin' : 'chart.cap.feedinEst', { kW: Math.round(feed) }), color: red, position: 'insideStartBottom', fontSize: chartFontSize() } })
+  }
+  return {
+    animation: false,
+    textStyle: chartTextStyle(),
+    grid: { left: 60, right: 16, top: 16, bottom: 26 },
+    legend: { show: false },
+    tooltip: {
+      ...tooltipBase(),
+      formatter: (ps: Array<{ value: [number, number] }>) => {
+        const h = ps[0].value[0]
+        const kW = ps.reduce((acc, p) => (Math.abs(p.value[1]) > Math.abs(acc) ? p.value[1] : acc), 0)
+        const d = Math.floor(h / 24) + 1
+        const hh = String(Math.floor(h % 24)).padStart(2, '0')
+        const mm = String(Math.round((h % 1) * 60)).padStart(2, '0')
+        const when = isDay ? `${hh}:${mm}` : `d${d} ${hh}:${mm}`
+        return `${when}<br/>${Math.round(kW)} kW (${t(kW < 0 ? 'common.feedin' : 'common.offtake')})`
+      },
+    },
+    xAxis,
+    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    series: [
+      { name: t('common.feedin'), type: 'line', showSymbol: false, sampling: 'lttb',
+        data: pts.map(([x, y]) => [x, Math.min(y, 0)]),
+        lineStyle: { width: 0.8, color: green }, areaStyle: { color: green, opacity: 0.55 },
+        markLine: { symbol: 'none', silent: true, lineStyle: { color: cssVar('--lux-border-strong'), width: 1 }, data: [{ yAxis: 0 }], label: { show: false } } },
+      { name: t('common.offtake'), type: 'line', showSymbol: false, sampling: 'lttb',
+        data: pts.map(([x, y]) => [x, Math.max(y, 0)]),
+        lineStyle: { width: 0.8, color: red }, areaStyle: { color: red, opacity: 0.5 },
+        ...(capData.length ? { markLine: { symbol: 'none', silent: true, data: capData } } : {}) },
+    ],
   }
 }
 

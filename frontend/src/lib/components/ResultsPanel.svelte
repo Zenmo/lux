@@ -1,46 +1,32 @@
 <script lang="ts">
-  // The right-hand results area, reshaped after the UI-REMAKE's UI_Results header
-  // (zero_results_UI@main_UI-remake — REMAKE_DELTA - results.md §1):
-  //   up to 3 MODE buttons (Energie / Financieel / Duurzaamheid, add-order = Energy mandatory, the others
-  //     only when their chart list is non-empty)
-  //   + a fixed pool of 6 CHART-SLOT buttons that are re-labelled per mode (hard rule: max 6 charts per mode),
-  // replacing the old category tab bar + scrolling stack of chart cards. Exactly ONE chart is shown at a time,
-  // in a large canvas, with the KPI tiles above it behind one toggle button (smaakronde 1, Auke 26 juli: the
-  // remake's always-on tile strip and the header sentence under the title are both gone).
-  // Both button rows are built from lib/results.ts — registry-driven, never hardcoded markup (issue #5) — and
-  // every label comes from lib/i18n/labels.ts. Charts the engine can already feed render live; the rest show an
-  // honest "nog geen data" state (the AnyLogic gr_chartBlocker analogue).
-  import Panel from './Panel.svelte'
-  import KpiCard from './KpiCard.svelte'
+  import { tick } from 'svelte'
   import ChartPanel from './ChartPanel.svelte'
   import InfoPopover from './InfoPopover.svelte'
-  import NotBuiltYet from './NotBuiltYet.svelte'
   import SegmentedControl from './SegmentedControl.svelte'
   import CapexConfigModal from './CapexConfigModal.svelte'
   import NetloadHeatmap from './NetloadHeatmap.svelte'
   import { HEAT_SCALES, type HeatScaleId } from '../netloadHeatmap.js'
   import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../capexAssets'
   import { CHART_INFO } from '../chartInfo.js'
-  import { rovingTabs } from '../tablist.js'
-  import { t, tf, modeName, type LabelKey } from '../i18n/labels'
-  import { yearBalanceOption, weekOption, weekSeriesOption, sankeyOption, netLoadOption,
-    carrierTotalsOption, carrierTotals,
+  import { t, tf, type LabelKey } from '../i18n/labels'
+  import { langState } from '../i18n/lang.svelte'
+  import { yearBalanceOption, windowBalanceOption, weekSeriesOption, daySeriesOption, sankeyOption, netLoadOption,
     batterySocOption, batteryWeekLoadOption, batteryCapacityText,
-    co2MonthlyOption, co2PieOption, co2TotalKg, ecName, assetName,
+    co2MonthlyOption, co2PieOption, co2TotalKg, assetName,
     energyCostsOption, energyCostsTotals, capexOpexKpis, connectionCostsOption, totalCostsOption,
-    monthlyBalanceOption, monthlyBalanceBuckets, assetFlowsOption, hasAssetFlows,
-    gtoOption, gelijktijdigheidOption, gtoSaving, monthsFull,
-    // R1 — de periode-splitsingen van TOTALEN en de dag-resolutie van PROFIELEN
-    electricityPeriodBuckets, periodSplitOption,
-    dayOption, daySeriesOption, dayBalanceOption, peakWeekDayStartIndex,
-    type TotalsPeriod, type PeriodBucket,
-    type SankeyData, type NetLoadData, type NetLoadMode, type WeekSlice, type TotalsCarrier,
+    monthlyBalanceOption, assetFlowsOption, hasAssetFlows, weekDaySlice,
+    gtoOption, gelijktijdigheidOption, gtoSaving,
+    type NetLoadMode, type WeekSlice, type TotalsCarrier, type SankeyData, type NetLoadData,
     type BatteriesData, type BatteryMode, type Co2Data, type CostsData, type AssetFlow,
     type GtoData, type GelijktijdigheidData } from '../charts.js'
   import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../format.js'
   import { getScope } from '../api.js'
-  import { MAX_CHART_SLOTS, activeModes, loadedCharts, overflowCharts,
-    type ResultsMode, type ChartDef } from '../results'
+  import { chartById, reachableCharts } from '../results'
+  import { icon } from '../resultsIcons'
+  import { DIM_ORDER, DIM_WORD, DIM_PANEL, PERIOD_OPTS, DEFAULT_SEL, type Dim, type Sel, type DimCtx, type Opt,
+    stateOf, optionsOf, currentOpt, ensure, pick, sameSel, modeOptions, chartOptions } from '../resultsBar'
+  import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
+    windowBars, flowLegendRows, gridCurveRows, gridMasksFor, type BarSpec, type NetStats } from '../resultsData'
 
   interface TimeParams { steps: number; timeStep_h: number; runEndTime_h: number }
   interface GridRow { id?: string; scope?: string; [k: string]: unknown }
@@ -67,8 +53,14 @@
     { data: UiData; busy?: boolean; highlightId?: string | null; baseline?: Record<string, number | null | undefined> | null;
       dataset?: string; live?: boolean } = $props()
 
-  // Verschil t.o.v. de Huidige-situatie-baseline (leeg bij Huidige zelf of ontbrekende baseline). ppMode = het
-  // KPI is een fractie -> toon het verschil in procentpunten. Teken via +/−; verwaarloosbaar verschil = leeg.
+  const k = $derived(data.kpis)
+  const timeStep = $derived(data.timeParameters?.timeStep_h ?? 0.25)
+  const isFullYear = $derived((data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760)
+  const bal = $derived(data.yearBalance_kW ?? [])
+  const ecCarriers = $derived<string[]>((data.costs?.energy?.carriers ?? []).map((c) => c.carrier ?? ''))
+  const co2Carriers = $derived<string[]>((data.co2?.carriers ?? []).map((c) => c.carrier ?? ''))
+  const ctx = $derived<DimCtx>({ ecCarriers, co2Carriers, fullYear: isFullYear })
+
   function deltaText(key: string, fmt: (n: number) => string, ppMode = false): string {
     if (!baseline || data.scenario === 'Huidige situatie') return ''
     const cur = k[key], base = baseline[key]
@@ -78,293 +70,218 @@
     return (d > 0 ? '+' : '−') + fmt(Math.abs(d)) + (ppMode ? ' pp' : '')
   }
 
-  // Kruislink vanaf de kaart: als een aangeklikte aansluiting in de (zichtbare) tabel staat, markeer + scroll ernaartoe.
+  // ---- selection: preview-then-commit, the variant-14 rule ----------------------------------------------
+  let sel = $state<Sel>({ ...DEFAULT_SEL })
+  let committed = $state<Sel>({ ...DEFAULT_SEL })
+  let openDim = $state<Dim | 'search' | null>(null)
+  const previewing = $derived(!sameSel(sel, committed))
+  const chartDef = $derived(chartById(sel.chart))
+
   $effect(() => {
-    const id = highlightId
-    if (!id) return
-    queueMicrotask(() => {
-      const row = document.querySelector(`tr[data-gcid="${CSS.escape(id)}"]`)
-      row?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    })
+    const c = ctx
+    const s2 = ensure(sel, c)
+    if (!sameSel(s2, sel)) sel = s2
+    const c2 = ensure(committed, c)
+    if (!sameSel(c2, committed)) committed = c2
   })
 
-  // --- Remake header state (f_selectResultsUIMode / f_selectChart) ---------------------------------------
-  // `mode` = the selected OL_ResultsUIMode; `slot` = which of the 6 chart buttons is selected. Switching mode
-  // re-labels the slots from that mode's loaded chart list and jumps back to slot 0 — the original's behavior.
-  const modes = $derived(activeModes())
-  let mode = $state<ResultsMode>('energy')
-  let slot = $state(0)
-  const slots = $derived<readonly ChartDef[]>(loadedCharts(mode))
-  // G5-F1: the charts the original's 6-slot rule pushes out of the header. They used to be dropped with a
-  // console message only; now they are a second, labelled row, so no chart is unreachable and the rule is
-  // visible instead of asserted.
-  const overflow = $derived<readonly ChartDef[]>(overflowCharts(mode))
-  const reachable = $derived<readonly ChartDef[]>([...slots, ...overflow])
-  const chart = $derived<ChartDef | null>(reachable[Math.min(slot, reachable.length - 1)] ?? null)
-  function selectMode(next: ResultsMode): void {
-    mode = next
-    slot = 0 // f_selectResultsUIMode ends with f_selectChart(0)
+  function preview(dim: Dim, id: string): void {
+    const next = pick(dim, id, sel, ctx)
+    if (!sameSel(next, sel)) sel = next
   }
-  // Large graph area: the remake gives the selected chart the full canvas instead of a card in a stack.
-  const H = { main: 380, split: 236, sub: 200 } as const
-  // ChartBalans jaar/maand-subview (het origineel toggelt gr_year <-> gr_monthlyTotals; f_setMonthlyCharts
-  // aggregeert dezelfde jaar-balansreeks naar 12 maandbuckets). Maand alleen zinvol bij een volledige jaarrun.
-  const BALANS_MODES = $derived([
-    { id: 'jaar', label: t('results.balans.mode.year') },
-    { id: 'maand', label: t('results.balans.mode.month') },
-  ] as const)
-  let balansMode = $state<'jaar' | 'maand'>('jaar')
-  // ============================================================================================================
-  // Z2 — the ORIGINAL's radio chains, in the original's place: a control card between the sub-pill row and the
-  // chart, not inside the chart panel. Screenshots (C:\dev\lux2\screenshots-anylogic\):
-  //   Profielen     chrome_qj2sOwbncI.png — 3 rows: periode · energiedrager · resolutie, Export at the right
-  //   Totalen       chrome_p2nu40RPj7.png — 2 rows: energiedrager · periode-splitsing
-  //   Netbelasting  chrome_jq5NvjJznv.png — 1 row: Jaar overzicht / Per seizoen / Heatmap
-  //   Energiestromen chrome_RV8FOxj9kL.png — no radios at all (empty control card)
-  // Options the original offers and this app cannot serve yet render an option-B panel (NotBuiltYet.svelte) in
-  // exactly that spot of the chain — Auke's answer B, plan §8. Each one is flagged `built: false` below, so the
-  // radio stays visible and the gap is stated instead of hidden.
-  // ============================================================================================================
-  interface RadioOpt { readonly id: string; readonly label: string; readonly built?: boolean; readonly gap?: string }
+  function restore(): void {
+    if (!sameSel(sel, committed)) sel = { ...committed }
+  }
+  function commitOption(dim: Dim, id: string): void {
+    sel = pick(dim, id, sel, ctx)
+    committed = { ...sel }
+    closePanel()
+  }
+  function openPanel(dim: Dim | 'search'): void {
+    restore()
+    openDim = dim
+    if (dim === 'search') { searchQ = ''; searchHi = 0 }
+    scheduleFit()
+  }
+  function closePanel(): void {
+    openDim = null
+    scheduleFit()
+  }
+  function onCellClick(dim: Dim | 'search'): void {
+    if (dim !== 'search' && stateOf(dim, sel, ctx) !== 'free') return
+    if (openDim === dim) { restore(); closePanel(); return }
+    openPanel(dim)
+  }
 
-  // --- Energie > Profielen ---------------------------------------------------------------------------------
-  // Periode. "Hoogste afname" = the winter peak week, "Laagste afname" = the summer week — the two slices the
-  // payload carries. "Live simulatie" is the original's stepping clock, which this frontend has no analogue for.
-  const PROF_PERIODS = $derived<readonly RadioOpt[]>([
-    { id: 'live', label: t('results.prof.period.live'), built: false, gap: t('results.prof.period.live.gap') },
-    { id: 'hoogste', label: t('results.prof.period.highest'), built: true },
-    { id: 'laagste', label: t('results.prof.period.lowest'), built: true },
-    { id: 'jaar', label: t('common.yearOverview'), built: true },
-  ])
-  let profPeriod = $state('jaar')
-  // Energiedrager. The week slices are electricity only; "Netto balans" is the year balance we already draw.
-  // R1 DATA CHECK, measured on GET /results (beide datasets): alleen ELEKTRICITEIT heeft een tijdreeks in de
-  // payload — `yearBalance_kW`, 35.040 kwartieren. Gas, diesel & benzine, warmte en waterstof hebben jaartotalen
-  // (sankey), maandbedragen (costs) en maand-kilo's CO2 (co2), en NIETS per kwartier of per week. Er is voor die
-  // dragers dus niets te stapelen; "Alle energiedragers" blijft daarom een option-B-vlak in plaats van een
-  // verzonnen verdeling. Het origineel toont hier per drager een gestapeld vlak (chrome_UEpn2RBwXJ.png).
-  const PROF_CARRIERS = $derived<readonly RadioOpt[]>([
-    { id: 'elek', label: t('common.electricityOnly'), built: true },
-    { id: 'alle', label: t('common.allCarriers'), built: false, gap: t('results.prof.carrier.allGap') },
-    { id: 'netto', label: t('results.prof.carrier.net'), built: true },
-  ])
-  let profCarrier = $state('elek')
-  // Resolutie. Week = de 672-kwartier-slice zoals hij is; Dag = één van de 7 dagen eruit. Dat laatste is zuivere
-  // herindexering (672 = 7 x 96), dus dezelfde kwartierwaarden — geen interpolatie, geen aggregatie.
-  const PROF_RES = $derived<readonly RadioOpt[]>([
-    { id: 'week', label: t('common.week'), built: true },
-    { id: 'dag', label: t('common.day'), built: true },
-  ])
-  let profRes = $state('week')
-  // Welke dag van de 7 de dag-resolutie toont. Geteld vanaf het begin van de weekslice; de payload noemt de
-  // kalenderdatum van die slice niet, dus staat er "Dag 1..7" en geen weekdagnaam.
-  const PROF_DAYS = $derived<readonly RadioOpt[]>(Array.from({ length: 7 }, (_, i) => ({
-    id: String(i), label: tf('results.prof.day', { n: i + 1 }), built: true,
-  })))
-  let profDay = $state(0)
-  const profGap = $derived<RadioOpt | null>(
-    (PROF_PERIODS.find((o) => o.id === profPeriod && o.built === false))
-    ?? (PROF_CARRIERS.find((o) => o.id === profCarrier && o.built === false))
-    ?? (PROF_RES.find((o) => o.id === profRes && o.built === false))
-    ?? null,
-  )
-  const timeStep = $derived<number>(data.timeParameters?.timeStep_h ?? 0.25)
-  // De absolute kwartier-index van het begin van de gekozen dag in de piekweek — 'delivery' = de week rond de
-  // hoogste afname (winter), 'feedin' = rond de hoogste invoeding (zomer). null als de reeks geen hele week
-  // bevat; dan valt de weergave terug op het jaar.
-  const dayStartWinter = $derived<number | null>(
-    peakWeekDayStartIndex(data.yearBalance_kW, timeStep, 'delivery', profDay))
-  const dayStartZomer = $derived<number | null>(
-    peakWeekDayStartIndex(data.yearBalance_kW, timeStep, 'feedin', profDay))
-  /** Het uur-van-het-jaar waar een dagslice begint, zodat het bijschrift controleerbaar is. */
-  const dayHourLabel = (idx: number | null): string =>
-    idx == null ? '' : tf('results.prof.hourOfYear', { h: Math.round(idx * timeStep).toLocaleString('nl-NL') })
+  const cellHow = (dim: Dim): string => stateOf(dim, sel, ctx)
+  function cellIcon(dim: Dim): string {
+    if (dim === 'mode') return icon(modeOptions().find((m) => m.id === sel.mode)?.icon ?? 'bolt', 20)
+    if (dim === 'chart') return icon(chartOptions(sel.mode).find((c) => c.id === sel.chart)?.icon ?? 'totals', 20)
+    const o = currentOpt(dim, sel, ctx)
+    return o ? icon(o.icon, 20) : ''
+  }
+  function optLabel(o: Opt): string { return o.rawLabel ?? t(o.labelKey) }
+  function cellValue(dim: Dim): string {
+    if (dim === 'mode') return t(modeOptions().find((m) => m.id === sel.mode)?.labelKey ?? 'results.mode.energy')
+    if (dim === 'chart') return chartDef ? t(chartDef.labelKey) : ''
+    const o = currentOpt(dim, sel, ctx)
+    return o ? optLabel(o) : ''
+  }
+  function cellAria(dim: Dim): string {
+    const how = cellHow(dim)
+    const word = t(DIM_WORD[dim])
+    const chartName = chartDef ? t(chartDef.labelKey) : ''
+    if (how === 'off') return tf('rc.cell.off', { dim: word, chart: chartName })
+    if (how === 'locked') return tf('rc.cell.locked', { dim: word, value: cellValue(dim), chart: chartName })
+    return tf('rc.cell.change', { dim: word, value: cellValue(dim) })
+  }
 
-  // --- Energie > Totalen -----------------------------------------------------------------------------------
-  const TOT_CARRIERS = $derived<ReadonlyArray<RadioOpt & { id: TotalsCarrier }>>([
-    { id: 'ELECTRICITY', label: t('carrier.electricity'), built: true },
-    { id: 'HEAT', label: t('carrier.heat'), built: true },
-    { id: 'ALL', label: t('common.allCarriers'), built: true },
-  ])
-  let totCarrier = $state<TotalsCarrier>('ALL')
-  // R1 — de drie periode-splitsingen zijn nu LIVE, maar alleen voor elektriciteit. Ze worden client-side uit
-  // `yearBalance_kW` gesneden; dat dat mag is gemeten en niet aangenomen: de positieve kwartieren integreren tot
-  // exact sankey.importElectricity_MWh en de negatieve tot exact sankey.exportElectricity_MWh (relatieve fout 0),
-  // en de periodegrenzen zelf zijn teruggemeten uit de duurkrommes van de engine (maxAbsDiff 0,000e+0 op beide
-  // datasets). De volledige meting staat in de kop van het R1-blok in lib/charts.ts.
-  const TOT_PERIODS = $derived<readonly RadioOpt[]>([
-    { id: 'jaar', label: t('common.yearOverview'), built: true },
-    { id: 'zomerwinter', label: t('results.tot.period.summerWinter'), built: true },
-    { id: 'dagnacht', label: t('results.tot.period.dayNight'), built: true },
-    { id: 'weekweekend', label: t('results.tot.period.weekWeekend'), built: true },
-  ])
-  let totPeriod = $state('jaar')
-  const totBuckets = $derived<PeriodBucket[]>(
-    totPeriod === 'jaar' ? [] : electricityPeriodBuckets(data.yearBalance_kW, timeStep, totPeriod as TotalsPeriod))
-  // De splitsing kan één ding niet: de andere dragers. Die hebben geen tijdreeks in de payload, dus daar blijft
-  // het option-B-vlak staan — met de reden erop, in plaats van een verdeling die niemand kan navertellen.
-  const totGap = $derived.by<RadioOpt | null>(() => {
-    const opt = TOT_PERIODS.find((o) => o.id === totPeriod)
-    if (!opt || totPeriod === 'jaar') return null
-    if (totCarrier !== 'ELECTRICITY') {
-      return { id: opt.id, label: opt.label, built: false, gap: t('results.tot.gap.carrier') }
-    }
-    if (totBuckets.length === 0) {
-      return { id: opt.id, label: opt.label, built: false,
-        gap: tf('results.tot.gap.partialYear', { n: (data.yearBalance_kW?.length ?? 0).toLocaleString('nl-NL') }) }
-    }
-    return null
+  // ---- the panels ----------------------------------------------------------------------------------------
+  const paneOpts = $derived.by<Array<{ id: string; label: string; iconName: string; on: boolean; dead: boolean; overflow: boolean }>>(() => {
+    if (openDim === null || openDim === 'search') return []
+    if (openDim === 'mode') return modeOptions().map((m) => ({ id: m.id, label: t(m.labelKey), iconName: m.icon, on: committed.mode === m.id, dead: m.dead, overflow: false }))
+    if (openDim === 'chart') return chartOptions(sel.mode).map((c) => ({ id: c.id, label: t(c.labelKey), iconName: c.icon, on: committed.chart === c.id, dead: c.dead, overflow: c.overflow }))
+    const cur = openDim === 'view' ? committed.view : openDim === 'carrier' ? committed.carrier : committed.period
+    return optionsOf(openDim, sel, ctx).map((o) => ({ id: o.id, label: optLabel(o), iconName: o.icon, on: cur === o.id, dead: false, overflow: false }))
   })
-  // Dag/Nacht en Week/Weekend verdelen het jaar volledig, dus hun aandelen horen samen 100 % te zijn: dat is een
-  // controle die op het scherm kan staan. De twee piekweken doen dat niet (2 x 168 h van 8.760 h), dus daar niet.
-  // Een richting waarin het jaar NUL beweegt (de woonwijk exporteert niets) levert geen percentage op — daar zou
-  // "0 %" een fout suggereren die er niet is, dus die kant blijft dan weg.
-  const totYear = $derived<PeriodBucket | null>(
-    electricityPeriodBuckets(data.yearBalance_kW, timeStep, 'jaar')[0] ?? null)
-  const totClosure = $derived.by<{ imp: number | null; exp: number | null } | null>(() => {
-    if ((totPeriod !== 'dagnacht' && totPeriod !== 'weekweekend') || totBuckets.length === 0) return null
-    return {
-      imp: (totYear?.import_MWh ?? 0) >= 0.001 ? totBuckets.reduce((a, b) => a + b.importPct, 0) : null,
-      exp: (totYear?.export_MWh ?? 0) >= 0.001 ? totBuckets.reduce((a, b) => a + b.exportPct, 0) : null,
-    }
+  const paneHeading = $derived.by<string>(() => {
+    if (openDim === null || openDim === 'search') return ''
+    let h = t(DIM_PANEL[openDim])
+    if (openDim === 'chart') h += ' — ' + t(sel.mode === 'energy' ? 'results.mode.energy' : sel.mode === 'economic' ? 'results.mode.economic' : 'results.mode.sustainability')
+    if (openDim === 'view' && chartDef) h += ' — ' + t(chartDef.labelKey)
+    return h
   })
-  const totImportRows = $derived(carrierTotals(data.sankey, totCarrier, 'import'))
-  const totExportRows = $derived(carrierTotals(data.sankey, totCarrier, 'export'))
+  const paneOverflowAt = $derived(paneOpts.findIndex((o) => o.overflow))
 
-  // Netbelasting sub-plot toggle. The original's row is Jaar overzicht / Per seizoen / Heatmap; dag-nacht and
-  // week-weekend are kept because this frontend HAS those curves (the original files them under Totalen), and
-  // Heatmap is added at the end as the option-B slot — `grep -i heatmap frontend/src` finds nothing else.
-  const NET_VIEW_OPTS = $derived<readonly RadioOpt[]>([
-    { id: 'jaar', label: t('common.yearOverview'), built: true },
-    { id: 'seizoen', label: t('results.net.view.season'), built: true },
-    { id: 'dagnacht', label: t('results.net.view.dayNight'), built: true },
-    { id: 'week', label: t('results.net.view.weekWeekend'), built: true },
-    { id: 'heatmap', label: 'Heatmap', built: true },
-  ])
-  let netView = $state<NetLoadMode | 'heatmap'>('jaar')
-  // The builder only knows the four real modes; heatmap never reaches it (guarded in the markup as well).
-  const netMode = $derived<NetLoadMode>(netView === 'heatmap' ? 'jaar' : netView)
-  // R4: the three pills above the original's heatmap grid (chrome_7bw5vvwDC5.png "Max waarde",
-  // chrome_qmJXWmlNVE.png "Netcapaciteit", chrome_VgpVcDE14k.png "5 kW huis"). The labels come out of
-  // netloadHeatmap.ts, so this row and the plate can never disagree about what a pill is called; the default
-  // is MAX, which is the source's own start value (Variables.xml r.84).
-  const HEAT_SCALE_OPTS = $derived<readonly RadioOpt[]>(HEAT_SCALES.map((h) => ({ id: h.id, label: t(h.labelKey), built: true })))
+  // ---- data windows for the current selection ------------------------------------------------------------
+  const winSel = $derived(sel.period ? resolveWin(sel.period, bal, timeStep) : null)
+  const maskSel = $derived(sel.period ? maskFor(sel.period, timeStep) : null)
+  const perDay = $derived(Math.round(24 / timeStep))
+  const profWeek = $derived<WeekSlice | undefined>(sel.period === 'pwZomer' || sel.period === 'pdZomer' ? data.summerWeek : data.winterWeek)
+  const profDayIdx = $derived.by<number>(() => {
+    if (sel.period !== 'pdWinter' && sel.period !== 'pdZomer') return 0
+    const dir = sel.period === 'pdWinter' ? 'delivery' : 'feedin'
+    const ws = resolveWin(dir === 'delivery' ? 'pwWinter' : 'pwZomer', bal, timeStep)
+    const ds = peakDayStart(bal, timeStep, dir)
+    if (ws == null || ds == null) return 0
+    return Math.max(0, Math.min(6, Math.floor((ds - ws.from) / perDay)))
+  })
+  const profIsDay = $derived(sel.period === 'pdWinter' || sel.period === 'pdZomer')
+  const imexpStats = $derived<NetStats>(netStats(bal, timeStep, winSel))
+  const windowWord = $derived.by<string>(() => {
+    if (!sel.period) return t('common.year').toLowerCase()
+    const o = PERIOD_OPTS[sel.period]
+    return o ? t(o.labelKey).toLowerCase() : sel.period
+  })
+
+  const sliceMean = (arr: number[] | null | undefined, day: boolean, dayIdx: number): number => {
+    let a = arr ?? []
+    if (day) { const s = weekDaySlice({ production_kW: a, consumption_kW: a }, dayIdx); a = s.production_kW ?? [] }
+    if (!a.length) return 0
+    return a.reduce((x, y) => x + y, 0) / a.length
+  }
+  const consMean = $derived(sliceMean(profWeek?.consumption_kW, profIsDay, profDayIdx))
+  const prodMean = $derived(sliceMean(profWeek?.production_kW, profIsDay, profDayIdx))
+
+  // ---- Totals ---------------------------------------------------------------------------------------------
+  const totSpecs = $derived.by<BarSpec[]>(() => {
+    if (sel.chart !== 'aansluitingen') return []
+    if (sel.carrier === 'ELECTRICITY' && sel.period !== 'jaar') {
+      return windowBars(netStats(bal, timeStep, winSel, maskSel))
+    }
+    if (sel.carrier === 'HEAT' || sel.carrier === 'ALL') return carrierBars(data.sankey, sel.carrier as TotalsCarrier)
+    return sel.view === 'apparaten' ? deviceBars(data.assetFlows) : selfconsBars(data.sankey)
+  })
+  const totMax = $derived(Math.max(1e-9, ...totSpecs.map((b) => b.total_MWh)))
+  const totWindowStats = $derived(sel.chart === 'aansluitingen' && sel.period !== 'jaar' ? netStats(bal, timeStep, winSel, maskSel) : null)
+  function totUnit(maxMwh: number): { div: number; unit: string } {
+    return maxMwh >= 1000 ? { div: 1000, unit: 'GWh' } : { div: 1, unit: 'MWh' }
+  }
+  const totU = $derived(totUnit(totMax))
+
+  // ---- Grid -----------------------------------------------------------------------------------------------
+  const gridPeriod = $derived(sel.chart === 'netbelasting' ? (sel.period ?? 'jaar') : 'jaar')
+  const gridMode = $derived<NetLoadMode>(gridPeriod === 'weekweekend' ? 'week' : (gridPeriod as NetLoadMode))
+  const gridCurves = $derived(sel.chart === 'netbelasting' ? gridCurveRows(data.netLoad, gridPeriod) : [])
+  const capDel = $derived(data.netLoad?.contractedDeliveryCapacity_kW ?? null)
+  const capFeed = $derived(data.netLoad?.contractedFeedinCapacity_kW ?? null)
+  const capDelKnown = $derived(data.netLoad?.deliveryCapacityKnown ?? false)
+  const capFeedKnown = $derived(data.netLoad?.feedinCapacityKnown ?? false)
+  const gridOver = $derived.by<{ del: number; feed: number }>(() => {
+    if (sel.chart !== 'netbelasting') return { del: 0, feed: 0 }
+    let del = 0, feed = 0
+    for (const m of gridMasksFor(gridPeriod, timeStep)) {
+      const w = 'win' in m && m.win ? resolveWin(m.win, bal, timeStep) : null
+      const o = hoursOverLimits(bal, timeStep, capDel, capFeed, w, 'keep' in m ? m.keep : null)
+      del += o.overDel_h; feed += o.overFeed_h
+    }
+    return { del, feed }
+  })
+  const gridPeakDel = $derived(Math.max(0, ...gridCurves.map((c) => c.peakDelivery_kW)))
+  const gridPeakFeed = $derived(Math.max(0, ...gridCurves.map((c) => c.peakFeedin_kW)))
+  const hDec = (v: number): string => (v >= 10 || v <= 0 ? fmtMWh(v) : fmt1f(v))
   let heatScale = $state<HeatScaleId>('max')
 
-  // The CAPEX & OPEX asset-configuration dialog of the original (chrome_T5NZ95YIuS.png): 15 checkboxes behind
-  // "Klik hier om de CAPEX en OPEX berekening te configureren" — BUILT (R2), see CapexConfigModal.svelte.
-  let capexConfigOpen = $state(false)
-  // Which of the 15 assets count in the total. The original's own start state is all 15 ticked
-  // (c_includeAssetSelection, Variables.xml), and the chart works on that list INTERSECTED with the assets the
-  // run actually has (f_setChartCAPEXAndOPEXValues r.146-147) — which is exactly what the helpers below do.
-  let capexIncluded = $state<string[]>(defaultIncludedAssets())
-  // ChartBatteries-periodekeuze (radio_period case 3/1/2; "live" bestaat headless niet). Cycli-KPI volgt de
-  // periode zoals f_addBatteryKPIs_total/_Week; de levensduur is periode-onafhankelijk (jaar-rainflow, r.374).
-  const BAT_MODES = $derived<ReadonlyArray<{ id: BatteryMode; label: string }>>([
-    { id: 'jaar', label: t('common.year') },
-    { id: 'winter', label: t('results.bat.mode.winterWeek') },
-    { id: 'zomer', label: t('results.bat.mode.summerWeek') },
-  ])
-  let batMode = $state<BatteryMode>('jaar')
-  // ChartCO2-selectie: drager of 'Totaal' (cb_energyCarrierSelection; startwaarde v_selectedEnergyCarrier =
-  // "ELECTRICITY") + de subgrafiek-keuze Monthly/Pie (v_selectedSupportChart, alleen relevant bij Totaal).
-  let co2Sel = $state<string>('ELECTRICITY')
-  let co2Support = $state<'Monthly' | 'Pie'>('Monthly')
-  // f_setChartCO2 r.152-158: behoud de vorige selectie als die nog bestaat, anders terug naar ELECTRICITY.
-  const co2Carriers = $derived<string[]>((data.co2?.carriers ?? []).map((c) => c.carrier ?? ''))
-  const co2Effective = $derived<string>(co2Sel === 'Totaal' || co2Carriers.includes(co2Sel) ? co2Sel : 'ELECTRICITY')
-  // Combobox-ActionCode (ChartCO2/Levels r.911-923): een drager kiezen reset de subgrafiek naar Monthly;
-  // Totaal kiezen laat de keuze staan.
-  function co2Select(opt: string): void {
-    co2Sel = opt
-    if (opt !== 'Totaal') co2Support = 'Monthly'
-  }
-  // --- L5.3 kosten-state -------------------------------------------------------------------------------------
-  // ChartEnergyCosts EC-selectie (cb_energyCarrierSelection; startwaarde v_selectedEnergyCarrier = "ELECTRICITY",
-  // Variables.xml) — behoud de vorige selectie als die nog bestaat, anders terug naar ELECTRICITY (r.19-25).
-  let ecSel = $state<string>('ELECTRICITY')
-  const ecCarriers = $derived<string[]>((data.costs?.energy?.carriers ?? []).map((c) => c.carrier ?? ''))
-  const ecEffective = $derived<string>(ecSel === 'Totaal' || ecCarriers.includes(ecSel) ? ecSel : 'ELECTRICITY')
-  // ChartCAPEXAndOPEX asset-selectie (cb_assetSelection; startwaarde v_selectedAsset = p_totalName = "Totaal",
-  // Variables.xml) — terugval naar Totaal als het asset niet (meer) bestaat (f_setChartCAPEXAndOPEX r.22-28).
-  let assetSel = $state<string>('Totaal')
-  // R2: three lists, each with its own job, so un-ticking never reads as "the engine sent nothing".
-  //   capexServed  — what this run really has (entry present AND count > 0). Drives the "is er data" guard.
-  //   assetTypes   — served ∩ ticked. Drives the asset buttons, so un-ticking removes a button and the
-  //                  existing fall-back-to-Totaal line (f_setChartCAPEXAndOPEX r.22-28) does the rest.
-  //   capexFiltered— the same payload block with the un-ticked assets dropped, handed to the EXISTING
-  //                  capexOpexKpis. Un-ticking is therefore a sum over a subset of engine amounts; there is
-  //                  no second cost implementation and no number is computed here.
-  const capexServed = $derived<string[]>(servedAssetKeys(data.costs?.capexOpex?.assets))
-  const assetTypes = $derived<string[]>(includedAssetTypes(data.costs?.capexOpex?.assets, capexIncluded))
-  const capexFiltered = $derived(filterCapexOpex(data.costs?.capexOpex, capexIncluded))
-  const assetEffective = $derived<string>(assetSel === 'Totaal' || assetTypes.includes(assetSel) ? assetSel : 'Totaal')
-  const fullYear = $derived((data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760)
-  // Aansluit-/totalekosten zijn in het origineel GRIDCONNECTION-scope-only (f_setChartConnectionCosts r.5-9 /
-  // f_setChartTotalCosts r.6-10) -> per-GC kostenblok on-demand via GET /scope zodra een aansluiting op de
-  // kaart is aangeklikt (de bestaande onselect -> selectedGcId -> highlightId keten).
-  let gcCosts = $state<CostsData | null>(null)
-  let gcCostsFor = $state<string | null>(null) // id waarvoor gcCosts geldt
-  let gcCostsErr = $state<string | null>(null)
-  let gcCostsBusy = $state(false)
-  // Niet elk BAG-pand op de kaart IS een engine-aansluiting (de BAG-koppeling is ruimer dan de GC-populatie);
-  // alleen fetchen voor ids die de engine kent — zelfde join als de selectedGc-lookup in App.svelte.
-  const gcKnown = $derived<boolean>(!!highlightId && (data.gridConnections ?? []).some((g) => g.id === highlightId))
-  $effect(() => {
-    const id = highlightId
-    const ds = dataset
-    void data.scenario // her-fetch na een scenario/slider-herberekening (payload-identiteit wisselt mee)
-    gcCosts = null; gcCostsFor = null; gcCostsErr = null
-    if (!id || !live || !ds || !gcKnown || data.costs?.tariffsAvailable !== true) return
-    gcCostsBusy = true
-    getScope(ds, 'gc', id)
-      .then((detail: { costs?: CostsData | null }) => {
-        gcCosts = detail?.costs ?? null
-        gcCostsFor = id
-      })
-      .catch((e: unknown) => { gcCostsErr = e instanceof Error ? e.message : String(e) })
-      .finally(() => { gcCostsBusy = false })
-  })
+  // ---- Flows ----------------------------------------------------------------------------------------------
+  const flowRows = $derived(sel.chart === 'sankey' ? flowLegendRows(data.sankey) : [])
 
+  // ---- Batteries / balans / co2 / costs ------------------------------------------------------------------
+  const batMode = $derived<BatteryMode>(sel.period === 'pwZomer' ? 'zomer' : sel.period === 'pwWinter' ? 'winter' : 'jaar')
   const batCycles = $derived.by<number | null | undefined>(() => {
     const b = data.batteries
     if (!b) return null
     return batMode === 'jaar' ? b.cyclesTotal : batMode === 'zomer' ? b.cyclesSummerWeek : b.cyclesWinterWeek
   })
-  const k = $derived(data.kpis)
-  // Smaakronde 1 (Auke, 26 juli): de kerngetallen stonden altijd open — "die moeten daar niet altijd
-  // staan". Ze zitten nu achter één knop erboven en beginnen dicht, zodat de grafiek het scherm krijgt.
-  // Lokale state, met opzet niet onthouden: één klik is goedkoper dan een instelling die iemand beheert.
-  let kpiOpen = $state(false)
-  const num = (v: unknown): string => (v == null ? '—' : fmtMWh(v as number))
+  const co2Effective = $derived<string>(sel.carrier && (sel.carrier === 'Totaal' || co2Carriers.includes(sel.carrier)) ? sel.carrier : 'ELECTRICITY')
+  const ecEffective = $derived<string>(sel.carrier && (sel.carrier === 'Totaal' || ecCarriers.includes(sel.carrier)) ? sel.carrier : 'ELECTRICITY')
+  let capexConfigOpen = $state(false)
+  let capexIncluded = $state<string[]>(defaultIncludedAssets())
+  let assetSel = $state<string>('Totaal')
+  const capexServed = $derived<string[]>(servedAssetKeys(data.costs?.capexOpex?.assets))
+  const assetTypes = $derived<string[]>(includedAssetTypes(data.costs?.capexOpex?.assets, capexIncluded))
+  const capexFiltered = $derived(filterCapexOpex(data.costs?.capexOpex, capexIncluded))
+  const assetEffective = $derived<string>(assetSel === 'Totaal' || assetTypes.includes(assetSel) ? assetSel : 'Totaal')
 
-  // --- Aansluitingen-tabel: zoeken + sorteren + CSV-export (pure UI over data.gridConnections) ---
-  let gcFilter = $state('')
-  let gcSortKey = $state('produced_MWh')
-  let gcSortDir = $state(-1) // -1 = aflopend, 1 = oplopend
-  const gcRows = $derived.by<GridRow[]>(() => {
-    const q = gcFilter.trim().toLowerCase()
-    let rows: GridRow[] = data.gridConnections ?? []
-    if (q) rows = rows.filter((r) => `${r.id ?? ''} ${r.scope ?? ''}`.toLowerCase().includes(q))
-    const key = gcSortKey, dir = gcSortDir
-    return [...rows].sort((a, b) => {
-      const x = a[key], y = b[key]
-      // ascending comparator (negative when x<y); dir === -1 flips it to descending.
-      const asc = (typeof x === 'string' || typeof y === 'string')
-        ? String(x ?? '').localeCompare(String(y ?? ''))
-        : (((x as number) ?? -Infinity) - ((y as number) ?? -Infinity))
-      return dir === -1 ? -asc : asc
-    })
+  let gcCosts = $state<CostsData | null>(null)
+  let gcCostsFor = $state<string | null>(null)
+  let gcCostsErr = $state<string | null>(null)
+  let gcCostsBusy = $state(false)
+  const gcKnown = $derived<boolean>(!!highlightId && (data.gridConnections ?? []).some((g) => g.id === highlightId))
+  $effect(() => {
+    const id = highlightId
+    const ds = dataset
+    void data.scenario
+    gcCosts = null; gcCostsFor = null; gcCostsErr = null
+    if (!id || !live || !ds || !gcKnown || data.costs?.tariffsAvailable !== true) return
+    gcCostsBusy = true
+    getScope(ds, 'gc', id)
+      .then((detail: { costs?: CostsData | null }) => { gcCosts = detail?.costs ?? null; gcCostsFor = id })
+      .catch((e: unknown) => { gcCostsErr = e instanceof Error ? e.message : String(e) })
+      .finally(() => { gcCostsBusy = false })
   })
-  function gcSort(key: string): void {
-    if (gcSortKey === key) gcSortDir = -gcSortDir as 1 | -1
-    else { gcSortKey = key; gcSortDir = -1 }
-  }
-  const gcArrow = (key: string): string => (gcSortKey === key ? (gcSortDir === -1 ? ' ↓' : ' ↑') : '')
-  const gcAriaSort = (key: string): 'descending' | 'ascending' | 'none' =>
-    gcSortKey === key ? (gcSortDir === -1 ? 'descending' : 'ascending') : 'none'
 
-  // CSV of the currently filtered+sorted rows (RFC-4180, UTF-8 BOM so Excel reads it; full column set).
+  // ---- exports (CSV; the PNG lives on every chart via ChartPanel) ------------------------------------------
+  const scenarioStem = $derived((data.scenario || 'export').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, ''))
+  function downloadBlobCsv(rows: string, name: string): void {
+    const BOM = String.fromCharCode(0xfeff)
+    const blob = new Blob([BOM + rows], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url; a.download = name
+    document.body.appendChild(a); a.click(); a.remove()
+    URL.revokeObjectURL(url)
+  }
+  function csvNum(v: number, decimals = 6): string {
+    if (v == null || !isFinite(v)) return ''
+    return String(Math.round(v * 10 ** decimals) / 10 ** decimals)
+  }
+  function exportQuarterHourCsv(): void {
+    const src = data.yearBalance_kW || []
+    const step = timeStep
+    const lines = new Array<string>(src.length)
+    for (let i = 0; i < src.length; i++) lines[i] = `${csvNum(i * step)},${csvNum(src[i])},${src[i] < 0 ? 'teruglevering' : 'afname'}`
+    downloadBlobCsv('uur_van_jaar,netto_kW,richting\r\n' + lines.join('\r\n'), `lux-kwartierwaarden-balans-${scenarioStem}.csv`)
+  }
   function exportGcCsv(): void {
     const cols: ReadonlyArray<[string, string]> = [
       ['id', t('common.connection')], ['scope', t('results.gc.col.type')],
@@ -377,801 +294,732 @@
       const s = String(v)
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
     }
-    const BOM = String.fromCharCode(0xfeff) // Excel needs it to read UTF-8 accents
     const header = cols.map((c) => c[1]).join(',')
-    const body = gcRows.map((r) => cols.map((c) => esc(r[c[0]])).join(',')).join('\r\n')
-    const csv = BOM + header + '\r\n' + body
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    const stem = (data.scenario || 'export').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '')
-    a.href = url
-    a.download = `lux-aansluitingen-${stem}.csv`
-    document.body.appendChild(a); a.click(); a.remove()
-    URL.revokeObjectURL(url)
+    const body = (data.gridConnections ?? []).map((r) => cols.map((c) => esc(r[c[0]])).join(',')).join('\r\n')
+    downloadBlobCsv(header + '\r\n' + body, `lux-aansluitingen-${scenarioStem}.csv`)
+  }
+  const csvAction = $derived.by<{ run: () => void; title: string } | null>(() => {
+    if (sel.chart === 'aansluitingen') return { run: exportGcCsv, title: t('results.export.tableCsv') }
+    if (sel.chart === 'balans' || (sel.chart === 'profielen' && sel.view === 'imexp')) return { run: exportQuarterHourCsv, title: t('results.export.quarterCsv') }
+    return null
+  })
+
+  // ---- key figures ------------------------------------------------------------------------------------------
+  interface KfRow { label: string; value: string; unit?: string; delta?: string }
+  const kfRows = $derived.by<KfRow[]>(() => {
+    const c = sel.chart
+    if (c === 'profielen') {
+      if (sel.view === 'imexp') {
+        const s = imexpStats
+        return [
+          { label: t('rc.kf.imported'), value: fmtMWh(s.import_MWh), unit: 'MWh' },
+          { label: t('rc.kf.exported'), value: fmtMWh(s.export_MWh), unit: 'MWh' },
+          { label: t('common.peakOfftake'), value: fmt1(s.peakDelivery_kW), unit: 'kW' },
+          { label: t('common.peakFeedin'), value: fmt1(s.peakFeedin_kW), unit: 'kW' },
+        ]
+      }
+      if (sel.view === 'consprod') {
+        return [
+          { label: t('results.kpi.consumption'), value: fmtMWh(k.totalElectricityConsumed_MWh), unit: 'MWh', delta: deltaText('totalElectricityConsumed_MWh', fmtMWh) },
+          { label: t('results.kpi.production'), value: fmtMWh(k.totalElectricityProduced_MWh), unit: 'MWh', delta: deltaText('totalElectricityProduced_MWh', fmtMWh) },
+          { label: t('results.kpi.selfConsumption'), value: fmtPct(k.collectiveSelfConsumption_fr), delta: deltaText('collectiveSelfConsumption_fr', fmt1, true) },
+          { label: t('results.kpi.selfSufficiency'), value: fmtPct(k.modelSelfSufficiency_fr), delta: deltaText('modelSelfSufficiency_fr', fmt1, true) },
+        ]
+      }
+      return []
+    }
+    if (c === 'netbelasting' && sel.view === 'duurkromme') {
+      const rows: KfRow[] = [
+        { label: t('common.peakOfftake'), value: fmt1(gridPeakDel), unit: 'kW' },
+        { label: t('common.peakFeedin'), value: fmt1(gridPeakFeed), unit: 'kW' },
+      ]
+      if (gridCurves.length > 1) {
+        for (const cv of gridCurves) {
+          rows.push({ label: tf('rc.grid.curvePeakOfftake', { curve: cv.label }), value: fmt1(cv.peakDelivery_kW), unit: 'kW' })
+          rows.push({ label: tf('rc.grid.curvePeakFeedin', { curve: cv.label }), value: fmt1(cv.peakFeedin_kW), unit: 'kW' })
+        }
+      }
+      const est = (known: boolean): string => (known ? '' : ` (${t('common.estimated')})`)
+      if (capDel != null && capDel > 0) {
+        rows.push({ label: t('rc.grid.importLimit') + est(capDelKnown), value: fmt1(capDel), unit: 'kW' })
+        rows.push({ label: t('rc.grid.importLimitUsed'), value: fmt1((gridPeakDel / capDel) * 100), unit: '%' })
+        rows.push({ label: t('rc.grid.timeOverImport'), value: hDec(gridOver.del), unit: t('chart.ldc.hourSuffix') })
+      }
+      if (capFeed != null && capFeed > 0) {
+        rows.push({ label: t('rc.grid.exportLimit') + est(capFeedKnown), value: fmt1(capFeed), unit: 'kW' })
+        rows.push({ label: t('rc.grid.exportLimitUsed'), value: fmt1((gridPeakFeed / capFeed) * 100), unit: '%' })
+        rows.push({ label: t('rc.grid.timeOverExport'), value: hDec(gridOver.feed), unit: t('chart.ldc.hourSuffix') })
+      }
+      return rows
+    }
+    if (c === 'batteries' && data.batteries && (data.batteries.capacity_MWh ?? 0) > 0) {
+      const cap = batteryCapacityText(data.batteries.capacity_MWh)
+      return [
+        { label: t('results.bat.capacity'), value: cap.value, unit: cap.unit },
+        { label: t('results.bat.cycles'), value: fmt1f(batCycles) },
+        { label: t('common.lifetime'), value: fmt2f(data.batteries.lifetime_yr), unit: t('results.unit.year') },
+      ]
+    }
+    if (c === 'gto' && data.gto) {
+      const sv = gtoSaving(data.gto)
+      return [
+        { label: t('results.gto.delivery'), value: fmt1f(data.gto.gtoDelivery_kW), unit: 'kW' },
+        { label: t('chart.gto.sumIndividual'), value: fmt1f(data.gto.peakIndividualDelivery_kW), unit: 'kW' },
+        { label: t('chart.gto.coincidentPeak'), value: fmt1f(data.gto.peakCollectiveDelivery_kW), unit: 'kW' },
+        { label: t('results.gto.saving'), value: fmt1f(sv.kW), unit: 'kW', delta: tf('results.gto.savingContext', { pct: fmt1f(sv.pct) }) },
+      ]
+    }
+    if (c === 'co2' && co2Carriers.length > 0) {
+      return [{ label: t('results.co2.kpiLabel'), value: fmt2f(co2TotalKg(data.co2, co2Effective) / 1000), unit: 'ton' }]
+    }
+    if (c === 'energyCosts' && ecCarriers.length > 0 && data.costs?.energy) {
+      const tot = energyCostsTotals(data.costs.energy, ecEffective)
+      return [
+        { label: t('results.costs.importCosts'), value: fmtEur(tot.imp) },
+        { label: t('results.costs.exportRevenue'), value: fmtEur(tot.exp) },
+        { label: t('results.costs.netEnergy'), value: fmtEur(tot.net) },
+      ]
+    }
+    if (c === 'capexOpex' && capexServed.length > 0) {
+      const co = capexOpexKpis(capexFiltered, assetEffective)
+      return [
+        { label: t('results.capex.lifetime'), value: fmt2f(co.lifetime_yr), unit: t('results.unit.year') },
+        { label: 'CAPEX', value: fmtEur(co.capex_eurpyr), unit: t('results.unit.perYear') },
+        { label: 'OPEX', value: fmtEur(co.opex_eurpyr), unit: t('results.unit.perYear') },
+        { label: 'CAPEX & OPEX', value: fmtEur(co.combined_eurpyr), unit: t('results.unit.perYear') },
+      ]
+    }
+    if (c === 'connectionCosts' && gcCosts?.connection && gcCostsFor === highlightId) {
+      const cc = gcCosts.connection
+      return [
+        { label: t('results.conn.physical'), value: fmtEur(cc.physical_eurpyr), unit: t('results.unit.perYear') },
+        { label: t('results.conn.fixedContract'), value: fmtEur(cc.contract_eurpyr), unit: t('results.unit.perYear') },
+        { label: t('results.conn.transport'), value: fmtEur(cc.transport_eur), unit: t('results.unit.perYear') },
+        { label: t('results.conn.monthlyPeaks'), value: fmtEur(cc.peak_eur), unit: t('results.unit.perYear') },
+        { label: t('common.total'), value: fmtEur(cc.total_eur), unit: t('results.unit.perYear') },
+      ]
+    }
+    if (c === 'totalCosts' && gcCosts?.total && gcCostsFor === highlightId) {
+      const tc = gcCosts.total
+      return [
+        { label: t('chart.totalCosts.energy'), value: fmtEur(tc.energy_eurpyr), unit: t('results.unit.perYear') },
+        { label: t('common.gridConnectionCosts'), value: fmtEur(tc.connection_eurpyr), unit: t('results.unit.perYear') },
+        { label: 'CAPEX & OPEX', value: fmtEur(tc.capexOpex_eurpyr), unit: t('results.unit.perYear') },
+        { label: t('common.totalCosts'), value: fmtEur(tc.total_eurpyr), unit: t('results.unit.perYear') },
+      ]
+    }
+    return []
+  })
+  const kfWindowWord = $derived.by<string>(() => {
+    if (sel.chart === 'profielen' && sel.view === 'imexp') return windowWord
+    if (sel.chart === 'profielen' && sel.view === 'consprod') return t('common.year').toLowerCase()
+    if (sel.chart === 'netbelasting') return windowWord
+    if (sel.chart === 'batteries') return windowWord
+    return ''
+  })
+
+  // ---- legend rows ------------------------------------------------------------------------------------------
+  interface LegRow { label: string; colorVar?: string; cls?: string; value?: string; share?: string }
+  const legendRows = $derived.by<LegRow[]>(() => {
+    const c = sel.chart
+    if (c === 'profielen') {
+      const rows: LegRow[] = []
+      if (sel.view !== 'imexp') {
+        rows.push({ label: t('common.consumption'), colorVar: '--dv-cat-4', value: tf('rc.legend.mean', { kW: fmt1(consMean) }) })
+        rows.push({ label: t('common.production'), colorVar: '--dv-cat-1', value: tf('rc.legend.mean', { kW: fmt1(prodMean) }) })
+      }
+      if (sel.view !== 'consprod') {
+        rows.push({ label: t('rc.kf.imported'), cls: 'rc-mark--tlimp', value: tf('rc.legend.mean', { kW: fmt1(imexpStats.meanImp_kW) }) })
+        rows.push({ label: t('rc.kf.exported'), cls: 'rc-mark--tlexp', value: tf('rc.legend.mean', { kW: fmt1(imexpStats.meanExp_kW) }) })
+      }
+      return rows
+    }
+    if (c === 'netbelasting' && sel.view === 'duurkromme') {
+      const rows: LegRow[] = gridCurves.map((cv) => ({ label: cv.label, colorVar: cv.colorVar, value: `${fmt1(cv.peakDelivery_kW)} kW`, share: `${fmtMWh((cv.curve?.hours ?? 0))} ${t('chart.ldc.hourSuffix')}` }))
+      if (capDel != null && capDel > 0) rows.push({ label: t('rc.grid.importLimit') + (capDelKnown ? '' : ` (${t('common.estimated')})`), cls: 'rc-mark--dash', value: `${fmt1(capDel)} kW` })
+      if (capFeed != null && capFeed > 0) rows.push({ label: t('rc.grid.exportLimit') + (capFeedKnown ? '' : ` (${t('common.estimated')})`), cls: 'rc-mark--dash', value: `${fmt1(capFeed)} kW` })
+      return rows
+    }
+    if (c === 'sankey') {
+      return flowRows.map((r) => ({ label: r.label, colorVar: r.colorVar, value: `${fmtMWh(r.mwh)} MWh`, share: `${fmt1(r.sharePct)} %` }))
+    }
+    return []
+  })
+
+  // ---- search ------------------------------------------------------------------------------------------------
+  let searchQ = $state('')
+  let searchHi = $state(0)
+  interface SearchItem { label: string; type: string; iconName?: string; colorVar?: string; cls?: string; on: boolean; act: (() => void) | null }
+  interface KfHome { labelKey: LabelKey; chart: string; view: string | null; whereKey: LabelKey; when: () => boolean }
+  const kfHomes = $derived.by<KfHome[]>(() => {
+    const capsOk = (capDel != null && capDel > 0) || (capFeed != null && capFeed > 0)
+    return [
+      { labelKey: 'results.kpi.consumption', chart: 'profielen', view: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      { labelKey: 'results.kpi.production', chart: 'profielen', view: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      { labelKey: 'rc.kf.imported', chart: 'profielen', view: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      { labelKey: 'rc.kf.exported', chart: 'profielen', view: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      { labelKey: 'common.peakOfftake', chart: 'profielen', view: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      { labelKey: 'common.peakFeedin', chart: 'profielen', view: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      { labelKey: 'rc.grid.importLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
+      { labelKey: 'rc.grid.exportLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capFeed != null && capFeed > 0 },
+      { labelKey: 'rc.grid.importLimitUsed', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
+      { labelKey: 'rc.grid.exportLimitUsed', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capFeed != null && capFeed > 0 },
+      { labelKey: 'rc.grid.timeOverImport', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
+      { labelKey: 'rc.grid.timeOverExport', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capFeed != null && capFeed > 0 },
+      { labelKey: 'results.bat.capacity', chart: 'batteries', view: null, whereKey: 'results.chart.batteries', when: () => (data.batteries?.capacity_MWh ?? 0) > 0 },
+      { labelKey: 'results.bat.cycles', chart: 'batteries', view: null, whereKey: 'results.chart.batteries', when: () => (data.batteries?.capacity_MWh ?? 0) > 0 },
+      { labelKey: 'common.lifetime', chart: 'batteries', view: null, whereKey: 'results.chart.batteries', when: () => (data.batteries?.capacity_MWh ?? 0) > 0 },
+      { labelKey: 'results.gto.delivery', chart: 'gto', view: null, whereKey: 'results.chart.gto', when: () => !!data.gto },
+      { labelKey: 'results.gto.saving', chart: 'gto', view: null, whereKey: 'results.chart.gto', when: () => !!data.gto },
+      { labelKey: 'results.costs.importCosts', chart: 'energyCosts', view: null, whereKey: 'results.chart.energyCosts', when: () => ecCarriers.length > 0 },
+      { labelKey: 'results.costs.exportRevenue', chart: 'energyCosts', view: null, whereKey: 'results.chart.energyCosts', when: () => ecCarriers.length > 0 },
+      { labelKey: 'results.costs.netEnergy', chart: 'energyCosts', view: null, whereKey: 'results.chart.energyCosts', when: () => ecCarriers.length > 0 },
+      { labelKey: 'results.capex.lifetime', chart: 'capexOpex', view: null, whereKey: 'results.chart.capexOpex', when: () => capexServed.length > 0 },
+      { labelKey: 'results.co2.kpiLabel', chart: 'co2', view: null, whereKey: 'results.chart.co2', when: () => co2Carriers.length > 0 },
+    ]
+  })
+  function reachableAvailable(chartId: string): boolean {
+    const def = chartById(chartId)
+    if (!def || !def.available || !def.mode) return false
+    return reachableCharts(def.mode).some((c) => c.id === chartId)
+  }
+  const searchItems = $derived.by<SearchItem[]>(() => {
+    const items: SearchItem[] = []
+    for (const c of chartOptions(sel.mode)) {
+      if (c.dead) continue
+      items.push({ label: t(c.labelKey), type: t('rc.search.typeChart'), iconName: c.icon, on: committed.chart === c.id, act: () => commitOption('chart', c.id) })
+    }
+    for (const h of kfHomes) {
+      if (!h.when() || !reachableAvailable(h.chart)) continue
+      items.push({
+        label: t(h.labelKey), type: tf('rc.search.typeKf', { where: t(h.whereKey) }),
+        iconName: chartOptions(chartById(h.chart)?.mode ?? sel.mode).find((c) => c.id === h.chart)?.icon,
+        on: committed.chart === h.chart && (!h.view || committed.view === h.view),
+        act: () => {
+          let next = pick('chart', h.chart, committed, ctx)
+          if (h.view) next = pick('view', h.view, next, ctx)
+          sel = next
+          committed = { ...next }
+          closePanel()
+        },
+      })
+    }
+    for (const r of legendRows) {
+      items.push({ label: r.label, type: t('rc.search.typeSeries'), colorVar: r.colorVar, cls: r.cls, on: true, act: null })
+    }
+    const q = searchQ.trim().toLowerCase()
+    if (!q) return items
+    return items.filter((it) => it.label.toLowerCase().includes(q))
+  })
+  const searchShown = $derived(searchItems)
+  function commitSearch(i: number): void {
+    const it = searchShown[i]
+    if (!it) return
+    if (it.act) it.act()
+    else closePanel()
   }
 
-  // --- L5.5: kwartierwaarden-export (CSV) van de netto elektriciteitsbalans -------------------------------------
-  // De 35.040-kwartier-reeks (yearBalance_kW) staat al in de payload; dit dumpt hem client-side als CSV
-  // (analoog aan de PNG-export), met per rij het uur-van-het-jaar, de netto kW en de richting. Positief = afname,
-  // negatief = teruglevering (zelfde tekenconventie als de balansgrafiek). Geen engine-blocker: pure serialisatie.
-  function downloadBlobCsv(rows: string, name: string): void {
-    const BOM = String.fromCharCode(0xfeff)
-    const blob = new Blob([BOM + rows], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url; a.download = name
-    document.body.appendChild(a); a.click(); a.remove()
-    URL.revokeObjectURL(url)
+  // ---- the sentence -----------------------------------------------------------------------------------------
+  const SHORT_KEY: Readonly<Record<string, LabelKey>> = {
+    consprod: 'rc.short.consprod', imexp: 'rc.short.imexp',
+    pwWinter: 'rc.short.peakWeekOfftake', pwZomer: 'rc.short.peakWeekFeedin',
+    pdWinter: 'rc.short.peakDayOfftake', pdZomer: 'rc.short.peakDayFeedin',
   }
-  // DOT-decimalen (geen locale-komma!) — de komma is het CSV-veldscheidingsteken, exact zoals exportGcCsv doet;
-  // afgekapt op 6 decimalen tegen float-ruis. Excel leest dit met een BOM als UTF-8.
-  function csvNum(v: number, decimals = 6): string {
-    if (v == null || !isFinite(v)) return ''
-    return String(Math.round(v * 10 ** decimals) / 10 ** decimals)
-  }
-  const scenarioStem = $derived((data.scenario || 'export').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, ''))
-  function exportQuarterHourCsv(): void {
-    const src = data.yearBalance_kW || []
-    const step = data.timeParameters?.timeStep_h ?? 0.25
-    const header = 'uur_van_jaar,netto_kW,richting'
-    const lines = new Array<string>(src.length)
-    for (let i = 0; i < src.length; i++) {
-      const kW = src[i]
-      const richting = kW < 0 ? 'teruglevering' : 'afname'
-      lines[i] = `${csvNum(i * step)},${csvNum(kW)},${richting}`
+  const SENT_STEPS = [{ px: 13, short: false }, { px: 12.5, short: false }, { px: 12, short: false }, { px: 12, short: true }] as const
+  let sentStep = $state(0)
+  let sentEl = $state<HTMLParagraphElement | undefined>(undefined)
+  interface SentTok { dim: Dim | null; text: string; sep?: string }
+  const sentToks = $derived.by<SentTok[]>(() => {
+    const short = SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].short
+    const word = (id: string | null, label: string): string => (short && id && SHORT_KEY[id] ? t(SHORT_KEY[id]) : label)
+    const toks: SentTok[] = []
+    toks.push({ dim: 'mode', text: cellValue('mode') })
+    toks.push({ dim: 'chart', text: cellValue('chart'), sep: ' — ' })
+    if (cellHow('view') !== 'off' && sel.view) toks.push({ dim: 'view', text: word(sel.view, cellValue('view')), sep: ' · ' })
+    if (cellHow('carrier') !== 'off' && sel.carrier) toks.push({ dim: 'carrier', text: cellValue('carrier').toLocaleLowerCase(), sep: ', ' })
+    if (cellHow('period') !== 'off' && sel.period) toks.push({ dim: 'period', text: word(sel.period, cellValue('period')).toLocaleLowerCase(), sep: ', ' })
+    return toks
+  })
+  const sentTitle = $derived((previewing ? t('rc.sent.previewing') : t('rc.sent.showing')) + ' ' + sentToks.map((x, i) => (i ? (x.sep ?? ' ') : '') + x.text).join('') + '.')
+  $effect(() => {
+    void sel; void committed; void langState.current; void panelW
+    sentStep = 0
+  })
+  $effect(() => {
+    void sentToks; void sentStep
+    const el = sentEl
+    if (!el) return
+    tick().then(() => {
+      if (!el.isConnected || sentStep >= SENT_STEPS.length - 1) return
+      const cs = getComputedStyle(el)
+      let lh = parseFloat(cs.lineHeight)
+      if (!lh || Number.isNaN(lh)) lh = parseFloat(cs.fontSize) * 1.5
+      const tok = el.querySelector('.rc-tok')
+      if (tok) lh = Math.max(lh, tok.getBoundingClientRect().height)
+      const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
+      if (el.scrollHeight - pad > lh * 2 + 1) sentStep = Math.min(sentStep + 1, SENT_STEPS.length - 1)
+    })
+  })
+
+  // ---- aspect caps and the window fit ------------------------------------------------------------------------
+  let rootEl = $state<HTMLDivElement | undefined>(undefined)
+  let resBodyEl = $state<HTMLDivElement | undefined>(undefined)
+  let panelW = $state(392)
+  let growF = $state(1)
+  interface PanelSpec { key: string; r: number; cap: number }
+  const growSpec = $derived.by<PanelSpec[]>(() => {
+    if (sel.chart === 'profielen') {
+      if (sel.view === 'live') return [{ key: 'dem', r: 0.225, cap: 0.75 }, { key: 'sol', r: 0.16, cap: 0.75 }, { key: 'net', r: 0.185, cap: 0.75 }]
+      if (sel.view === 'imexp') return [{ key: 'net', r: 0.425, cap: 0.75 }]
+      return [{ key: 'dem', r: 0.295, cap: 0.75 }, { key: 'sol', r: 0.23, cap: 0.75 }]
     }
-    downloadBlobCsv(header + '\r\n' + lines.join('\r\n'), `lux-kwartierwaarden-balans-${scenarioStem}.csv`)
+    if (sel.chart === 'netbelasting' && sel.view === 'duurkromme') return [{ key: 'grid', r: 0.525, cap: 0.75 }]
+    if (sel.chart === 'sankey') return [{ key: 'flow', r: 0.625, cap: 1.0 }]
+    return []
+  })
+  const FIXED_R: Readonly<Record<string, number>> = {
+    balans: 0.52, apparaten: 0.52, gto: 0.5, gelijktijdigheid: 0.45, co2: 0.5,
+    energyCosts: 0.5, connectionCosts: 0.5, totalCosts: 0.55, batteries: 0.38, heatmap: 0.6,
   }
-  // Maandtotalen-export (de geaggregeerde maandweergave als CSV): teruglevering + afname per maand in MWh.
-  // The 12 full month names come from the string table (A-16 sweep), so the CSV header follows the UI language.
-  function exportMonthlyBalansCsv(): void {
-    const b = monthlyBalanceBuckets(data.yearBalance_kW, data.timeParameters?.timeStep_h ?? 0.25)
-    const header = 'maand,teruglevering_MWh,afname_MWh'
-    const lines = monthsFull().map((m, i) => `${m},${csvNum(b.export_MWh[i], 3)},${csvNum(b.import_MWh[i], 3)}`)
-    downloadBlobCsv(header + '\r\n' + lines.join('\r\n'), `lux-maandbalans-${scenarioStem}.csv`)
+  function chartH(key: string): number {
+    const spec = growSpec.find((s) => s.key === key)
+    if (spec) return Math.round(panelW * Math.min(spec.cap, spec.r * growF))
+    return Math.round(panelW * Math.min(FIXED_R[key] ?? 0.5, 0.75))
   }
-  const isFullYear = $derived((data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760)
+  let fitTimer = 0
+  function scheduleFit(): void {
+    clearTimeout(fitTimer)
+    fitTimer = window.setTimeout(fit, 60)
+  }
+  function fit(): void {
+    const root = rootEl
+    if (!root || !root.isConnected) return
+    const body = resBodyEl
+    const w = body?.clientWidth || root.clientWidth - 26
+    if (w > 60 && Math.abs(w - panelW) > 1) panelW = w
+    const dock = root.closest('.panel-dock') as HTMLElement | null
+    const railH = dock ? dock.clientHeight : Math.max(420, window.innerHeight - root.getBoundingClientRect().top - 12)
+    const spec = growSpec
+    if (!spec.length) { growF = 1; return }
+    const cur = spec.reduce((a, s) => a + Math.round(panelW * Math.min(s.cap, s.r * growF)), 0)
+    const nonChart = root.scrollHeight - cur
+    const avail = railH - nonChart
+    const baseSum = spec.reduce((a, s) => a + s.r * panelW, 0)
+    let f = avail / Math.max(1, baseSum)
+    for (let pass = 0; pass < 4; pass++) {
+      const capped = spec.filter((s) => s.r * f >= s.cap)
+      const free = spec.filter((s) => s.r * f < s.cap)
+      if (!free.length) { f = Math.max(f, ...spec.map((s) => s.cap / s.r)); break }
+      const f2 = (avail - capped.reduce((a, s) => a + s.cap * panelW, 0)) / Math.max(1, free.reduce((a, s) => a + s.r * panelW, 0))
+      if (Math.abs(f2 - f) < 0.01) { f = f2; break }
+      f = f2
+    }
+    f = Math.max(1, Math.min(f, 40))
+    if (Math.abs(f - growF) * baseSum > 3) growF = f
+  }
+  $effect(() => {
+    void sel; void data; void openDim; void kfRows; void legendRows; void langState.current
+    scheduleFit()
+  })
+  $effect(() => {
+    let tries = 0
+    const poll = (): void => {
+      if (!rootEl) return
+      const w = resBodyEl?.clientWidth || 0
+      if (w > 60) fit()
+      else if (tries++ < 100) setTimeout(poll, 50)
+    }
+    poll()
+    const onResize = (): void => scheduleFit()
+    window.addEventListener('resize', onResize)
+    return () => { window.removeEventListener('resize', onResize); clearTimeout(fitTimer) }
+  })
+
+  // ---- global listeners: outside click closes, Ctrl+K opens search ------------------------------------------
+  $effect(() => {
+    const onDown = (e: PointerEvent): void => {
+      if (!openDim) return
+      const top = rootEl?.querySelector('.rc-top')
+      if (top && e.target instanceof Node && top.contains(e.target)) return
+      restore(); closePanel()
+    }
+    const onKey = (e: KeyboardEvent): void => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault()
+        if (openDim === 'search') (rootEl?.querySelector('.rc-input') as HTMLInputElement | null)?.focus()
+        else { openPanel('search'); tick().then(() => (rootEl?.querySelector('.rc-input') as HTMLInputElement | null)?.focus()) }
+      }
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey) }
+  })
+  function onTopKeydown(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && openDim) { e.preventDefault(); restore(); closePanel(); return }
+    const cell = (e.target as HTMLElement).closest?.('.rc-cell')
+    if (cell && rootEl) {
+      const cells = Array.from(rootEl.querySelectorAll<HTMLButtonElement>('.rc-cell'))
+      const i = cells.indexOf(cell as HTMLButtonElement)
+      let n: HTMLButtonElement | undefined
+      if (e.key === 'ArrowRight') n = cells[(i + 1) % cells.length]
+      else if (e.key === 'ArrowLeft') n = cells[(i + cells.length - 1) % cells.length]
+      else if (e.key === 'Home') n = cells[0]
+      else if (e.key === 'End') n = cells[cells.length - 1]
+      if (n) { e.preventDefault(); cells.forEach((c) => (c.tabIndex = c === n ? 0 : -1)); n.focus() }
+      return
+    }
+    if (openDim === 'search' && (e.target as HTMLElement).classList?.contains('rc-input')) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); searchHi = (searchHi + 1) % Math.max(1, searchShown.length) }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); searchHi = (searchHi - 1 + Math.max(1, searchShown.length)) % Math.max(1, searchShown.length) }
+      else if (e.key === 'Enter') { e.preventDefault(); commitSearch(searchHi) }
+      return
+    }
+    if (openDim && openDim !== 'search') {
+      const opt = (e.target as HTMLElement).closest?.('[data-opt]')
+      if (opt && rootEl) {
+        const list = Array.from(rootEl.querySelectorAll<HTMLButtonElement>('[data-opt]'))
+        const j = list.indexOf(opt as HTMLButtonElement)
+        let nx: HTMLButtonElement | undefined
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nx = list[(j + 1) % list.length]
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') nx = list[(j + list.length - 1) % list.length]
+        else if (e.key === 'Home') nx = list[0]
+        else if (e.key === 'End') nx = list[list.length - 1]
+        if (nx) { e.preventDefault(); list.forEach((f) => (f.tabIndex = -1)); nx.tabIndex = 0; nx.focus() }
+      }
+    }
+  }
+  function onOptsLeave(): void { restore() }
+  function onOptsFocusOut(e: FocusEvent): void {
+    const to = e.relatedTarget as HTMLElement | null
+    if (!to || !to.closest?.('[data-opt]')) restore()
+  }
+
+  const subLine = $derived.by<string>(() => {
+    const mode = t(sel.mode === 'energy' ? 'results.mode.energy' : sel.mode === 'economic' ? 'results.mode.economic' : 'results.mode.sustainability')
+    const vw = cellHow('view') !== 'off' && sel.view ? ' · ' + cellValue('view') : ''
+    return mode + vw
+  })
 </script>
 
-<!-- One radio row of the original's control block: a group label, then its options as radio buttons.
-     Selection is carried by the FILLED DOT (a shape) and by bolder type, never by ink alone; an option the app
-     cannot serve yet says so in words, right on the radio (Auke's option B, plan section 8). -->
-<!-- A2 (Auke, 26 Jul): the ring-and-dot radio chains are gone; every one of them is now the header's
-     connected square choice-list (SegmentedControl). The chain keeps its group word on the left, and an
-     option the original has but this app has not yet keeps its dashed "nog niet gebouwd" chip INSIDE the
-     segment — it stays clickable, because picking it is what opens the option-B panel. layout="wrap"
-     throughout: these chains live in the narrow right column and a segment carrying a chip is wide, so a
-     chain must be allowed onto a second line rather than ellipsing its own labels away. -->
-{#snippet radioRow(groupLabel: string, opts: readonly RadioOpt[], current: string, pick: (id: string) => void,
-                   showCaption = true)}
-  <!-- Auke, 27 Jul: the group words "Periode", "Energiedrager" and "Resolutie" are gone from the screen —
-       the options say what they are. The NAME survives where it does its real work: `ariaLabel` below, so a
-       screen reader still hears which group it is in. `showCaption` is therefore about the VISIBLE word only;
-       every row still passes its full group name in. -->
-  <div class="radiorow" class:radiorow--bare={!showCaption}>
-    {#if showCaption}<span class="radiorow__label">{groupLabel}</span>{/if}
-    <SegmentedControl
-      as="radio"
-      layout="wrap"
-      size="sm"
-      ariaLabel={groupLabel}
-      value={current}
-      onselect={pick}
-      options={opts.map((o) => ({
-        value: o.id,
-        label: o.label,
-        notBuilt: o.built === false,
-        title: o.built === false ? tf('results.radio.notBuiltTitle', { what: o.gap ?? o.label }) : o.label,
-      }))} />
-  </div>
-{/snippet}
-
-<div class="lux-results flex h-full flex-col gap-3">
-  <!-- ===== 1. THE TAB BAR - Energie / Financieel / Duurzaamheid ==============================================
-       The original's top band (screenshot C:\dev\lux2\screenshots-anylogic\chrome_qj2sOwbncI.png, right rail):
-       a solid teal strip with a card cut out of it for the OPEN tab. One deliberate deviation from the
-       original (Auke, 27 Jul): that card is not white but the light grey of the sub-tab row underneath, so
-       the open tab and the row below it merge into a single surface. Selection therefore reads as that merge
-       PLUS a lifted card PLUS bolder type - three cues, of which none is hue
-       (standing rule: colour is never the only carrier).
-       Rows and labels still come from lib/results.ts + i18n/labels.ts: no mode is named in this markup. -->
-  <div class="tabbar" role="tablist" aria-label={t('results.header.modeGroup')} use:rovingTabs>
-    {#each modes as m (m.id)}
+<div class="rc" bind:this={rootEl}>
+  <div class="rc-top" onkeydown={onTopKeydown} role="presentation">
+    <div class="rc-bar" role="toolbar" aria-label={t('results.header.modeGroup')} data-testid="rc-bar">
+      {#each DIM_ORDER as d (d)}
+        {@const how = cellHow(d)}
+        <button
+          type="button"
+          class="rc-cell"
+          class:is-open={openDim === d}
+          data-dim={d}
+          data-how={how}
+          aria-haspopup={how === 'free' ? 'true' : undefined}
+          aria-expanded={how === 'free' ? openDim === d : undefined}
+          aria-disabled={how !== 'free' ? 'true' : undefined}
+          aria-label={cellAria(d)}
+          title={cellAria(d)}
+          tabindex={d === 'mode' ? 0 : -1}
+          onclick={() => onCellClick(d)}>
+          <span class="rc-cell__ic">{#if how !== 'off'}{@html cellIcon(d)}{/if}</span>
+          <span class="rc-cell__word">{t(DIM_WORD[d])}</span>
+        </button>
+      {/each}
       <button
         type="button"
-        role="tab"
-        id={`mode-tab-${m.id}`}
-        aria-selected={mode === m.id}
-        aria-controls="results-tabpanel"
-        class="tabbar__tab"
-        class:tabbar__tab--on={mode === m.id}
-        onclick={() => selectMode(m.id)}>
-        <!-- A-40 (Auke, 27 Jul): the ORIGINAL's three marks, not the outline set this app drew before.
-             Read off the atlas's main-screen band (C:\dev\lux2\screenshots-anylogic\chrome_qj2sOwbncI.png,
-             enlarged 12x to count the pixels):
-               Energie      = a SOLID lightning bolt. This is the SAME mark the left rail already draws on
-                              the Elektriciteit TYPE button — the original uses one bolt in both places —
-                              so the path is ControlPanel's electricity path verbatim, not a second bolt.
-               Financieel   = a euro sign inside a THIN ring: the ring is a hairline, the C-arc is heavier,
-                              and the two bars run right through it.
-               Duurzaamheid = a SOLID leaf: a pointed almond with a knocked-out midrib and a short stem off
-                              the base. Drawn as one path with fill-rule=evenodd, so the rib is a hole and
-                              needs no second (background-coloured, therefore theme-dependent) fill.
-             Ink is `currentColor` throughout, so each mark takes the tab's own token colour: white on the
-             teal band, --lux-text on the active tab's grey. No separate active/inactive icon rule. -->
-        <span class="tabbar__icon" aria-hidden="true">
-          {#if m.icon === 'energy'}
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M13.4 2 4.8 13.1h5.4L9.3 22l8.9-11.4h-5.5L13.4 2Z"/></svg>
-          {:else if m.icon === 'euro'}
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2" stroke-width="1.3"/><path d="M16 8.4a4.6 4.6 0 1 0 0 7.2" stroke-width="1.7"/><path d="M6.9 11.1h6.4M6.9 13.4h6.4" stroke-width="1.4"/></svg>
-          {:else}
-            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3.6 3.6c7.6.4 13.4 6.2 13.8 13.8C9.8 17 4 11.2 3.6 3.6Zm2 2q4 6.3 10.3 10.3Q11.9 9.6 5.6 5.6Z"/><path d="M16.6 16.6 20.3 20.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-          {/if}
-        </span>
-        <span class="tabbar__label">{t(m.labelKey)}</span>
+        class="rc-cell rc-cell--search"
+        class:is-open={openDim === 'search'}
+        data-dim="search"
+        aria-haspopup="true"
+        aria-expanded={openDim === 'search'}
+        aria-label={t('rc.search.tip')}
+        title={t('rc.search.tip')}
+        tabindex="0"
+        onclick={() => onCellClick('search')}>
+        <span class="rc-cell__ic">{@html icon('search', 20)}</span>
+        <span class="rc-cell__word">{t(DIM_WORD.search)}</span>
       </button>
-    {/each}
-  </div>
-
-  <!-- ===== 2. THE STATE BANNERS (atlas rows 3-4) ============================================================
-       The original replaces the whole control block with a grey banner until a year has been computed
-       (chrome_T9twJNl3Yg.png), and with "Jaar wordt gesimuleerd" plus a spinner while it computes
-       (chrome_9AzJeeH98p.png). DELIBERATE DEVIATION, ground rule 3 (the web version wins where it is nicer):
-       here the banner sits ABOVE the control block instead of replacing it, so tabs and radios stay usable
-       while the engine recomputes - the original greys them out and makes you wait. -->
-  {#if busy}
-    <div class="cta cta--busy" role="status" aria-live="polite">
-      <span class="cta__spinner" aria-hidden="true"></span>
-      <span>{tf('results.banner.simulating', { status: t('results.header.recomputing') })}</span>
-    </div>
-  {:else if !isFullYear}
-    <div class="cta">
-      <span class="cta__mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 4 4-4 4"/></svg>
-      </span>
-      <span>{t('results.banner.clickToRun')}
-        <span class="cta__note">{t('results.banner.clickToRunNote')}</span>
-      </span>
-    </div>
-  {/if}
-
-  <!-- ===== 3. THE CONTROL CARD - sub-pills, then the selected chart's radio chains ===========================
-       The original's white card with the teal border: a light band carrying the chart pills (Profielen /
-       Totalen / Netbelasting / Energie stromen under Energie; CAPEX / Aansluiting / Energie kosten / Totaal
-       under Financieel; CO2 uitstoot under Duurzaamheid - all three orders already correct in results.ts),
-       and under that band the radios belonging to the PILL YOU PICKED. -->
-  <div class="ctrlcard">
-    <!-- The fixed pool of 6 chart-slot buttons: re-labelled per mode, hidden when the mode loads fewer.
-         A2: the loose teal pills became the app's one choice-list shape (SegmentedControl). -->
-    <!-- A-40 (Auke, 27 Jul): ONE ROW. The six slot words are short now, so the strip runs `layout="row"`
-         (no wrapping) and `.pillband--slots` below keeps the six on a single line at the rail width.
-         Labels still come from `t(c.labelKey)` \u2014 nothing is spelled out here. -->
-    <div class="pillband pillband--slots">
-      <SegmentedControl
-        layout="row"
-        size="sm"
-        ariaLabel={t('results.header.chartGroup')}
-        controls="results-tabpanel"
-        idPrefix="chart-slot-"
-        value={slot}
-        onselect={(v) => (slot = v as number)}
-        options={slots.slice(0, MAX_CHART_SLOTS).map((c, i) => ({
-          value: i, label: t(c.labelKey), title: t(c.titleKey),
-        }))} />
     </div>
 
-    <!-- G5-F1: the overflow row. The original keeps exactly six buttons per mode and silently drops the rest;
-         this frontend keeps the six and shows what fell out, labelled, so nothing is unreachable. -->
-    {#if overflow.length > 0}
-      <div class="pillband pillband--overflow">
-        <!-- A-40: the caption ("Past niet in de zes knoppen van het origineel") is off the screen. The two
-             groups stay TELLABLE APART WITHOUT it and without colour: the overflow strip sits behind a dashed
-             rule, is indented, and is the small size. Its name lives on as the strip's `ariaLabel`, so a
-             screen reader is told exactly what this second group is. -->
-        <SegmentedControl
-          layout="wrap"
-          size="sm"
-          ariaLabel={t('results.overflow.title')}
-          controls="results-tabpanel"
-          idPrefix="chart-slot-"
-          value={slot}
-          onselect={(v) => (slot = v as number)}
-          options={overflow.map((c, j) => ({
-            value: MAX_CHART_SLOTS + j,
-            label: `${t(c.labelKey)}${c.available ? '' : ' \u25CB'}`,
-            title: c.available ? t(c.titleKey) : `${t(c.titleKey)} - ${t('results.blocked.title')}`,
-          }))} />
+    {#if openDim && openDim !== 'search'}
+      <div class="rc-panelbox">
+        <div class="rc-pane">
+          <h3 class="rc-pane__h">{paneHeading}</h3>
+          <div class="rc-opts" role="listbox" tabindex="-1" aria-label={paneHeading} onmouseleave={onOptsLeave} onfocusout={onOptsFocusOut}>
+            {#each paneOpts as o, i (o.id)}
+              {#if i === paneOverflowAt && paneOverflowAt > 0}
+                <h4 class="rc-pane__sub rc-pane__sub--overflow">{t('results.overflow.title')}</h4>
+              {/if}
+              <button
+                type="button"
+                class="rc-opt"
+                class:rc-opt--wide={openDim === 'chart' || openDim === 'mode'}
+                role="option"
+                data-opt={o.id}
+                data-off={o.dead ? 'yes' : undefined}
+                aria-selected={o.on}
+                aria-disabled={o.dead ? 'true' : undefined}
+                aria-label={o.dead ? tf(openDim === 'mode' ? 'rc.mode.dead' : 'rc.opt.noData', { label: o.label }) : o.label}
+                title={o.dead ? t(openDim === 'mode' ? 'rc.opt.notAvailable' : 'results.blocked.title') : o.label}
+                tabindex="-1"
+                onmouseenter={() => { if (!o.dead && openDim && openDim !== 'search') preview(openDim, o.id) }}
+                onfocus={() => { if (!o.dead && openDim && openDim !== 'search') preview(openDim, o.id) }}
+                onclick={() => { if (!o.dead && openDim && openDim !== 'search') commitOption(openDim, o.id) }}>
+                <span class="rc-opt__ic">{@html icon(o.iconName, 20)}</span>
+                <span class="rc-opt__w">{o.label}{#if o.on}<span class="rc-opt__check">{@html icon('check', 12)}</span>{/if}</span>
+              </button>
+            {/each}
+          </div>
+        </div>
+      </div>
+    {:else if openDim === 'search'}
+      <div class="rc-panelbox">
+        <div class="rc-pane" data-kind="search">
+          <h3 class="rc-pane__h">{t('rc.search.title')}</h3>
+          <div class="rc-field">
+            {@html icon('search', 16)}
+            <input
+              class="rc-input"
+              type="text"
+              role="combobox"
+              aria-expanded="true"
+              aria-autocomplete="list"
+              aria-controls="rc-slist"
+              aria-label={t('rc.search.aria')}
+              placeholder={t('rc.search.placeholder')}
+              autocomplete="off"
+              spellcheck="false"
+              bind:value={searchQ}
+              oninput={() => (searchHi = 0)} />
+          </div>
+          <h4 class="rc-pane__sub">{t('rc.search.results')}</h4>
+          <div class="rc-slist" id="rc-slist" role="listbox" aria-label={t('rc.search.results')}>
+            {#if searchShown.length === 0}
+              <p class="rc-snone">{t('rc.search.none')}</p>
+            {:else}
+              {#each searchShown as it, i (it.type + it.label)}
+                <div
+                  class="rc-srow"
+                  role="option"
+                  tabindex="-1"
+                  data-hi={i === searchHi ? 'yes' : 'no'}
+                  data-committed={it.on ? 'yes' : 'no'}
+                  aria-selected={i === searchHi}
+                  onmouseenter={() => (searchHi = i)}
+                  onpointerdown={(e) => e.preventDefault()}
+                  onclick={() => commitSearch(i)}
+                  onkeydown={(e) => { if (e.key === 'Enter') commitSearch(i) }}>
+                  <span class="rc-srow__ic">
+                    {#if it.iconName}{@html icon(it.iconName, 16)}
+                    {:else}<span class="rc-mark {it.cls ?? ''}" style={it.colorVar ? `background:var(${it.colorVar})` : ''} aria-hidden="true"></span>{/if}
+                  </span>
+                  <span class="rc-srow__name">{it.label}</span>
+                  <span class="rc-srow__type">{it.type}</span>
+                  <span class="rc-srow__check">{#if it.on}{@html icon('check', 13)}{/if}</span>
+                </div>
+              {/each}
+            {/if}
+          </div>
+        </div>
       </div>
     {/if}
 
-    <!-- The radio chains of the selected chart. Energiestromen has none in the original either, and neither
-         does any Financieel or Duurzaamheid pill - their control card is empty there too
-         (chrome_RV8FOxj9kL.png, chrome_T5NZ95YIuS.png, chrome_62VaJpwBKx.png), so an empty area here is
-         faithful rather than a hole. -->
-    <div class="radioarea">
-      {#if chart?.id === 'profielen'}
-        <!-- A-40: last argument `false` = the group WORD is off the screen ("Periode", "Energiedrager",
-             "Resolutie"); the name is still handed in and still becomes the strip's aria-label. -->
-        {@render radioRow(t('results.prof.group.period'), PROF_PERIODS, profPeriod, (id) => (profPeriod = id), false)}
-        {@render radioRow(t('results.prof.group.carrier'), PROF_CARRIERS, profCarrier, (id) => (profCarrier = id), false)}
-        {@render radioRow(t('results.prof.group.resolution'), PROF_RES, profRes, (id) => (profRes = id), false)}
-        {#if profRes === 'dag'}
-          <!-- R1: welke van de 7 dagen. Alleen zichtbaar bij Dag, want bij Week doet hij niets. -->
-          {@render radioRow(t('results.prof.group.whichDay'), PROF_DAYS, String(profDay), (id) => (profDay = Number(id)))}
+    <p class="rc-sent" bind:this={sentEl} style={`font-size:${SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].px}px`} data-preview={previewing ? 'yes' : 'no'} title={sentTitle} aria-label={sentTitle}>
+      <b class="rc-sent__lead">{previewing ? t('rc.sent.previewing') : t('rc.sent.showing')}</b>
+      {#each sentToks as tok, i (i)}
+        {#if tok.sep}<span class="rc-sent__sep">{tok.sep}</span>{/if}
+        {#if tok.dim && cellHow(tok.dim) === 'free'}
+          <button type="button" class="rc-tok" onclick={() => { if (openDim === tok.dim) { restore(); closePanel() } else openPanel(tok.dim as Dim) }} aria-haspopup="true" aria-label={tf('rc.sent.change', { dim: t(DIM_WORD[tok.dim]), value: tok.text })}>{tok.text}</button>
+        {:else}
+          <span class="rc-tok rc-tok--locked">{tok.text}</span>
         {/if}
-      {:else if chart?.id === 'aansluitingen'}
-        <!-- A-40: same two words gone here ("Energiedrager", "Periode"), aria-label kept. -->
-        {@render radioRow(t('results.prof.group.carrier'), TOT_CARRIERS, totCarrier, (id) => (totCarrier = id as TotalsCarrier), false)}
-        {@render radioRow(t('results.prof.group.period'), TOT_PERIODS, totPeriod, (id) => (totPeriod = id), false)}
-        <div class="radioarea__actions">
-          <!-- The original puts Export at the right of the radio block; this is the connections CSV button
-               that used to sit inside the table card. -->
-          <button
-            type="button"
-            onclick={exportGcCsv}
-            title={t('results.export.tableCsv')}
-            class="lux-btn lux-btn--sm lux-btn--primary inline-flex items-center gap-1.5">
-            <!-- B1: the ORIGINAL's export mark, traced off chrome_qj2sOwbncI.png / chrome_p2nu40RPj7.png — a folder
-                 with a raised tab at the top-left, a down arrow with a SOLID head inside it, landing in a shallow
-                 open-top tray. This app drew a plain tray-and-arrow before; the folder and the solid head are the
-                 two parts that were missing. --><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 19V6a1 1 0 0 1 1-1h5l1.6 2h10.4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1Z"/><path d="M12 9v3.4"/><path d="m9.6 12.2 2.4 2.8 2.4-2.8Z" fill="currentColor" stroke="none"/><path d="M8.4 15.7v1.6h7.2v-1.6"/></svg>
-            Export
-          </button>
-        </div>
-      {:else if chart?.id === 'netbelasting'}
-        {@render radioRow(t('common.view'), NET_VIEW_OPTS, netView, (id) => (netView = id as NetLoadMode | 'heatmap'))}
-        {#if netView === 'heatmap'}
-          {@render radioRow(t('common.scale'), HEAT_SCALE_OPTS, heatScale, (id) => (heatScale = id as HeatScaleId))}
-        {/if}
-      {:else}
-        <p class="radioarea__empty">{t('results.radioarea.empty')}</p>
-      {/if}
-    </div>
+      {/each}.
+    </p>
   </div>
 
-  <!-- Smaakronde 2 (Auke, 26 Jul nacht): titel, kerngetallen-knop, kerngetallen en grafiekvenster op
-       ÉÉN wit vlak — "no text whatsoever against a non-white background". Het origineel zette de titel
-       LOS boven de witte kaart; Auke's correctie wint van het origineel. De geneste section.lux-panel
-       verliest rand/schaduw/achtergrond (zie .resultsurface in de stijlen), zodat het echt één
-       oppervlak leest en geen kaart-in-kaart. -->
-  <div class="resultsurface">
-  <!-- ===== 4. THE BIG CHART TITLE + info button ============================================================
-       (was: blocky display face OUTSIDE the white card, like the original — overruled by Auke 26 Jul) -->
-  {#if chart}
-    {@const ci = CHART_INFO[chart.id]}
-    <div class="charthead">
-      <h2 class="charthead__title">{t(chart.titleKey)}</h2>
-      {#if ci}<InfoPopover title={t(chart.titleKey)} info={ci} />{/if}
+  {#if busy}
+    <div class="rc-band rc-band--busy" role="status" aria-live="polite">
+      <span class="rc-spinner" aria-hidden="true"></span>
+      <span>{tf('results.banner.simulating', { status: t('results.header.recomputing') })}</span>
     </div>
-  {/if}
-  <!-- Smaakronde 1: de twee grijze tussenregels onder de titel ("Je bekijkt nu naar resultaten van: …" en
-       de scenario-echo eronder) zijn weg — onleesbaar volgens Auke, en de titel zegt het al. -->
-
-  <!-- De kerngetallen achter één knop. De knop zegt in woorden wat hij doet en draagt aria-expanded +
-       een chevron die meedraait; kleur draagt hier niets (staande regel: nooit kleur alleen). -->
-  <div>
-    <button
-      type="button"
-      class="kpitoggle"
-      aria-expanded={kpiOpen}
-      aria-controls="kpi-strip"
-      data-testid="kpi-toggle"
-      onclick={() => (kpiOpen = !kpiOpen)}>
-      <svg class="kpitoggle__chev" class:kpitoggle__chev--open={kpiOpen} viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-      {kpiOpen ? t('results.kpi.hide') : t('results.kpi.show')}
-    </button>
-  </div>
-  {#if kpiOpen}
-    <div id="kpi-strip" class="lux-kpi-grid--sm grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
-      <KpiCard label={t('results.kpi.production')} value={fmtMWh(k.totalElectricityProduced_MWh)} unit="MWh" deltaText={deltaText('totalElectricityProduced_MWh', fmtMWh)} />
-      <KpiCard label={t('results.kpi.consumption')} value={fmtMWh(k.totalElectricityConsumed_MWh)} unit="MWh" deltaText={deltaText('totalElectricityConsumed_MWh', fmtMWh)} />
-      <KpiCard label={t('results.kpi.import')} value={fmtMWh(k.totalEnergyImport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyImport_MWh', fmtMWh)} />
-      <KpiCard label={t('results.kpi.export')} value={fmtMWh(k.totalEnergyExport_MWh)} unit="MWh" deltaText={deltaText('totalEnergyExport_MWh', fmtMWh)} />
-      <KpiCard label={t('results.kpi.selfConsumption')} value={fmtPct(k.collectiveSelfConsumption_fr)} deltaText={deltaText('collectiveSelfConsumption_fr', fmt1, true)} />
-      <!-- G3-U0: modelSelfSufficiency_fr = de modelbrede zelfvoorziening die de engine zelf logt
-           ("Energy selfsufficiency (via import calc)") en die de AnyLogic-kaart Zelfvoorzienendheid toonde
-           (ChartKPISummary f_setKPIs r.42). Stond hier eerder op individualSelfSufficiency_fr = de SOM VAN DE
-           AANSLUITINGEN (achter-de-meter) — een andere grootheid: BP 1,19 % vs 30,40 %. -->
-      <KpiCard label={t('results.kpi.selfSufficiency')} value={fmtPct(k.modelSelfSufficiency_fr)} deltaText={deltaText('modelSelfSufficiency_fr', fmt1, true)}
-               context={t('results.kpi.selfSufficiencyContext')} />
-      <!-- De Balanssluiting-tegel is hier weg (Auke, 26 juli: "moet er helemaal niet zijn"). De controle
-           zelf blijft draaien in de engine en in de tests; alleen de tegel is verdwenen. -->
+  {:else if !isFullYear}
+    <div class="rc-band">
+      <span class="rc-band__mark" aria-hidden="true">{@html icon('play', 18)}</span>
+      <span>{t('results.banner.clickToRun')} <span class="rc-band__note">{t('results.banner.clickToRunNote')}</span></span>
     </div>
   {/if}
 
-  <!-- Large graph area: exactly ONE chart, the selected slot -->
-  <div id="results-tabpanel" role="tabpanel" aria-labelledby={`chart-slot-${slot}`} tabindex="0" class="flex flex-col gap-3">
-  {#if chart}
-    {#if chart.available}
-      <!-- The card carries no title of its own any more: the original puts the blocky all-caps chart name and
-           its info button ABOVE the card (see block 4), so repeating it here would be a second heading. -->
-      <Panel>
-        {#if chart.id === 'balans'}
-          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <p class="text-xs text-faint">
-              {#if balansMode === 'jaar'}
-                {t('results.balans.perQuarter')} <span class="dv-key dv-key--batt">{t('results.key.belowZero')}</span> ·
-                <span class="dv-key dv-key--cap">{t('results.key.aboveZero')}</span>.
-              {:else}
-                {t('results.balans.perMonth')} <span class="dv-key dv-key--batt dv-key--h1">{t('results.key.feedin')}</span> {t('results.key.vs')} <span class="dv-key dv-key--cap dv-key--h2">{t('results.key.offtake')}</span>.
-              {/if}
-            </p>
-            <div class="flex items-center gap-2">
-              {#if isFullYear}
-                <!-- ChartBalans jaar/maand-subview (gr_year <-> gr_monthlyTotals) -->
-                <SegmentedControl
-                  size="sm"
-                  ariaLabel={t('results.balans.periodGroup')}
-                  controls="balans-panel"
-                  idPrefix="balans-tab-"
-                  value={balansMode}
-                  onselect={(v) => (balansMode = v as 'jaar' | 'maand')}
-                  options={BALANS_MODES.map((m) => ({ value: m.id, label: m.label }))} />
-              {/if}
-              <!-- Kwartierwaarden- (jaar) of maandtotalen- (maand) export, analoog aan de PNG-export -->
-              <button
-                type="button"
-                onclick={() => (balansMode === 'jaar' ? exportQuarterHourCsv() : exportMonthlyBalansCsv())}
-                title={balansMode === 'jaar' ? t('results.export.quarterCsv') : t('results.export.monthCsv')}
-                class="lux-btn lux-btn--sm lux-btn--ghost inline-flex items-center gap-1.5">
-                <!-- B1: the ORIGINAL's export mark, traced off chrome_qj2sOwbncI.png / chrome_p2nu40RPj7.png — a folder
-                 with a raised tab at the top-left, a down arrow with a SOLID head inside it, landing in a shallow
-                 open-top tray. This app drew a plain tray-and-arrow before; the folder and the solid head are the
-                 two parts that were missing. --><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 19V6a1 1 0 0 1 1-1h5l1.6 2h10.4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1Z"/><path d="M12 9v3.4"/><path d="m9.6 12.2 2.4 2.8 2.4-2.8Z" fill="currentColor" stroke="none"/><path d="M8.4 15.7v1.6h7.2v-1.6"/></svg>
-                CSV
-              </button>
-            </div>
+  <div class="rc-result" class:opacity-60={busy}>
+    {#if chartDef}
+      {@const ci = CHART_INFO[chartDef.id]}
+      <header class="rc-head">
+        <span class="rc-headmark" aria-hidden="true">{@html icon(chartOptions(sel.mode).find((c) => c.id === sel.chart)?.icon ?? 'totals', 22)}</span>
+        <span class="rc-heads">
+          <h2 class="rc-title">{t(chartDef.labelKey)}</h2>
+          <span class="rc-sub">{subLine}</span>
+        </span>
+        <span class="rc-tools">
+          {#if csvAction}
+            <button type="button" class="rc-tool" title={csvAction.title} aria-label={csvAction.title} onclick={csvAction.run}>{@html icon('export', 15)}</button>
+          {/if}
+          {#if ci}<InfoPopover title={t(chartDef.titleKey)} info={ci} />{/if}
+        </span>
+      </header>
+
+      <div class="rc-body" bind:this={resBodyEl}>
+        {#if !chartDef.available}
+          <div class="rc-empty" data-testid="chart-blocked">
+            <p class="rc-empty__title">{t(chartDef.titleKey)} — {t('results.blocked.title')}</p>
+            <p class="rc-empty__note">{t(chartDef.noteKey)}</p>
           </div>
-          <div id="balans-panel" role="tabpanel" aria-labelledby={`balans-tab-${balansMode}`} tabindex="0">
-            {#if balansMode === 'jaar'}
-              <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={H.main} label={t('chart.name.yearBalance')} />
-            {:else}
-              <ChartPanel build={() => monthlyBalanceOption(data.yearBalance_kW, data.timeParameters?.timeStep_h ?? 0.25)} height={H.main} label={t('chart.name.monthBalance')} />
-            {/if}
-          </div>
-        {:else if chart.id === 'profielen'}
-          <!-- PROFIELEN, in the original's shape: the radio chain above (Periode / Energiedrager / Resolutie)
-               decides what is drawn, and the original then stacks TWO charts, Consumptie above Productie
-               (chrome_qj2sOwbncI.png). "Hoogste afname" is the winter peak week, "Laagste afname" the summer
-               week — the two slices the payload carries. Anything the chain can ask for that the payload
-               cannot serve lands on the option-B panel, in exactly that spot of the chain. -->
-          {#if profGap}
-            <NotBuiltYet block name={tf('results.prof.viewName', { label: profGap.label })} note={profGap.gap ?? ''} />
-          {:else if profCarrier === 'netto'}
-            <!-- R1: bij resolutie Dag wordt dezelfde nettoreeks tot één dag gesneden. De dag komt uit de
-                 piekweek die bij de gekozen periode hoort, en het bijschrift noemt het uur-van-het-jaar waar
-                 die dag begint — zo is elke getekende waarde terug te vinden in de kwartierreeks. -->
-            {#if profRes === 'dag' && (dayStartWinter != null || dayStartZomer != null)}
-              {#if profPeriod === 'jaar'}
-                <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
-                  <div>
-                    <p class="mb-1 text-xs text-faint">{tf('results.prof.summerDay', { n: profDay + 1 })}
-                      <span class="text-faint">({dayHourLabel(dayStartZomer)})</span>.</p>
-                    <ChartPanel build={() => dayBalanceOption(data.yearBalance_kW, timeStep, dayStartZomer ?? 0)}
-                      height={H.split} label={`${t('results.prof.carrier.net')} ${t('common.summerWeek')} ${t('common.day')} ${profDay + 1}`} />
-                  </div>
-                  <div>
-                    <p class="mb-1 text-xs text-faint">{tf('results.prof.winterDay', { n: profDay + 1 })}
-                      <span class="text-faint">({dayHourLabel(dayStartWinter)})</span>.</p>
-                    <ChartPanel build={() => dayBalanceOption(data.yearBalance_kW, timeStep, dayStartWinter ?? 0)}
-                      height={H.split} label={`${t('results.prof.carrier.net')} ${t('common.winterWeek')} ${t('common.day')} ${profDay + 1}`} />
-                  </div>
-                </div>
-                <p class="mt-2 text-xs text-faint">
-                  <span class="dv-key dv-key--batt">{t('results.key.belowZero')}</span> ·
-                  <span class="dv-key dv-key--cap">{t('results.key.aboveZero')}</span>.
-                </p>
-              {:else}
-                {@const start = profPeriod === 'hoogste' ? dayStartWinter : dayStartZomer}
-                {@const wkName = t(profPeriod === 'hoogste' ? 'results.prof.weekWinter' : 'results.prof.weekSummerFeedin')}
-                <p class="mb-2 text-xs text-faint">
-                  {tf('results.prof.netDayCaption', { week: wkName, n: profDay + 1 })}
-                  ({dayHourLabel(start)}).
-                  <span class="dv-key dv-key--batt">{t('results.key.belowZero')}</span> ·
-                  <span class="dv-key dv-key--cap">{t('results.key.aboveZero')}</span>.
-                </p>
-                <ChartPanel build={() => dayBalanceOption(data.yearBalance_kW, timeStep, start ?? 0)}
-                  height={H.main} label={`${t('results.prof.carrier.net')} ${t('common.day')} ${modeName(profPeriod)} ${profDay + 1}`} />
-              {/if}
-            {:else}
-              <p class="mb-2 text-xs text-faint">
-                {t('results.prof.netYearCaption')}
-                <span class="dv-key dv-key--batt">{t('results.key.belowZero')}</span> ·
-                <span class="dv-key dv-key--cap">{t('results.key.aboveZero')}</span>.
-              </p>
-              <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={H.main} label={t('results.prof.carrier.net')} />
-            {/if}
-          {:else if profPeriod === 'jaar'}
-            <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={busy}>
-              {#if profRes === 'dag'}
-                <!-- R1: dag {n} uit elk van de twee weekslices — dezelfde kwartierwaarden, 96 in plaats van 672. -->
-                <div>
-                  <p class="mb-1 text-xs text-faint">{tf('results.prof.summerDayPC', { n: profDay + 1 })}</p>
-                  <ChartPanel build={() => dayOption(data.summerWeek, profDay)} height={H.split}
-                    label={`${t('common.summerWeek')} ${t('common.day')} ${profDay + 1}`} />
-                </div>
-                <div>
-                  <p class="mb-1 text-xs text-faint">{tf('results.prof.winterDayPC', { n: profDay + 1 })}</p>
-                  <ChartPanel build={() => dayOption(data.winterWeek, profDay)} height={H.split}
-                    label={`${t('common.winterWeek')} ${t('common.day')} ${profDay + 1}`} />
-                </div>
-              {:else}
-                <div>
-                  <p class="mb-1 text-xs text-faint">{t('results.prof.summerWeekPC')}</p>
-                  <ChartPanel build={() => weekOption(data.summerWeek)} height={H.split} label={t('common.summerWeek')} />
-                </div>
-                <div>
-                  <p class="mb-1 text-xs text-faint">{t('results.prof.winterWeekPC')}</p>
-                  <ChartPanel build={() => weekOption(data.winterWeek)} height={H.split} label={t('common.winterWeek')} />
-                </div>
-              {/if}
+        {:else if sel.chart === 'profielen'}
+          {#if sel.view === 'live' || sel.view === 'consprod'}
+            <div class="rc-panelblock">
+              <p class="rc-panel__h">{t('common.consumption')} <span>kW</span></p>
+              <ChartPanel build={() => (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'consumption') : weekSeriesOption(profWeek, 'consumption'))} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} />
             </div>
-          {:else}
-            {@const wk = profPeriod === 'hoogste' ? data.winterWeek : data.summerWeek}
-            {@const wkName = t(profPeriod === 'hoogste' ? 'results.prof.weekWinter' : 'results.prof.weekSummerLowest')}
-            {@const dagName = tf('results.prof.dayName', { week: wkName, n: profDay + 1 })}
-            <div class="flex flex-col gap-3" class:opacity-60={busy}>
-              {#if profRes === 'dag'}
-                <!-- R1: Consumptie boven, Productie eronder — dezelfde stapeling als bij Week, maar over
-                     de 96 kwartieren van één dag uit dezelfde slice. -->
-                <div>
-                  <p class="mb-1 text-xs text-faint">{tf('results.prof.consumptionCaption', { what: dagName })}</p>
-                  <ChartPanel build={() => daySeriesOption(wk, profDay, 'consumption')} height={H.split}
-                    label={`${t('common.consumption')} ${modeName(profPeriod)} ${t('common.day')} ${profDay + 1}`} />
-                </div>
-                <div>
-                  <p class="mb-1 text-xs text-faint">{tf('results.prof.productionCaption', { what: dagName })}</p>
-                  <ChartPanel build={() => daySeriesOption(wk, profDay, 'production')} height={H.split}
-                    label={`${t('common.production')} ${modeName(profPeriod)} ${t('common.day')} ${profDay + 1}`} />
-                </div>
-              {:else}
-                <div>
-                  <p class="mb-1 text-xs text-faint">{tf('results.prof.consumptionCaption', { what: wkName })}</p>
-                  <ChartPanel build={() => weekSeriesOption(wk, 'consumption')} height={H.split} label={`${t('common.consumption')} ${modeName(profPeriod)}`} />
-                </div>
-                <div>
-                  <p class="mb-1 text-xs text-faint">{tf('results.prof.productionCaption', { what: wkName })}</p>
-                  <ChartPanel build={() => weekSeriesOption(wk, 'production')} height={H.split} label={`${t('common.production')} ${modeName(profPeriod)}`} />
-                </div>
+            <div class="rc-panelblock">
+              <p class="rc-panel__h">{t('common.production')} <span>kW</span></p>
+              <ChartPanel build={() => (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'production') : weekSeriesOption(profWeek, 'production'))} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} />
+            </div>
+          {/if}
+          {#if sel.view === 'live' || sel.view === 'imexp'}
+            <div class="rc-panelblock">
+              <p class="rc-panel__h">{t('results.prof.carrier.net')} <span>kW</span></p>
+              {#if sel.view === 'imexp' && sel.period === 'jaar'}
+                <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} />
+              {:else if winSel}
+                <ChartPanel build={() => windowBalanceOption(bal, timeStep, winSel.from, winSel.samples, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} />
               {/if}
             </div>
           {/if}
-        {:else if chart.id === 'apparaten'}
+        {:else if sel.chart === 'aansluitingen'}
+          {#if sel.view === 'apparaten' && !hasAssetFlows(data.assetFlows)}
+            <div class="rc-empty">
+              <p class="rc-empty__title">{t('results.apparaten.emptyTitle')}</p>
+              <p class="rc-empty__note">{t('results.apparaten.emptyNote')}</p>
+            </div>
+          {:else}
+            <div class="rc-tbars">
+              {#each totSpecs as barSpec (barSpec.title)}
+                <div class="rc-tbar">
+                  <div class="rc-tbar__top">
+                    <span class="rc-tbar__name">{barSpec.title}</span>
+                    <span class="rc-tbar__tot">{barSpec.total_MWh / totU.div < 10 ? fmt2f(barSpec.total_MWh / totU.div) : fmt1(barSpec.total_MWh / totU.div)} {totU.unit}</span>
+                  </div>
+                  <div class="rc-tbar__track" role="img" aria-label={`${barSpec.title}: ${barSpec.parts.map((p) => `${p.label} ${fmtMWh(p.mwh)} MWh`).join(', ')}`}>
+                    {#each barSpec.parts as p (p.label)}
+                      <span class="rc-seg" style={`width:${((p.mwh / totMax) * 100).toFixed(3)}%;background:var(${p.colorVar})`} title={`${p.label} — ${fmtMWh(p.mwh)} MWh`} aria-hidden="true"></span>
+                    {/each}
+                  </div>
+                  <div class="rc-tbar__leg">
+                    {#each barSpec.parts as p (p.label)}
+                      <div class="rc-lrow">
+                        <span class="rc-mark" style={`background:var(${p.colorVar})`} aria-hidden="true"></span>
+                        <span class="rc-lname">{p.label}</span>
+                        <span class="rc-lval">{fmtMWh(p.mwh)} MWh</span>
+                        <span class="rc-lshare">{fmt1(p.shareOfBar)} %</span>
+                      </div>
+                    {/each}
+                  </div>
+                </div>
+              {/each}
+              {#if totWindowStats}
+                <p class="rc-note">{tf('rc.tot.windowNote', { what: windowWord, hours: fmtMWh(totWindowStats.hours) })}</p>
+              {/if}
+            </div>
+          {/if}
+        {:else if sel.chart === 'netbelasting'}
+          {#if sel.view === 'heatmap'}
+            <div class="rc-scale">
+              <SegmentedControl
+                size="sm"
+                ariaLabel={t('common.scale')}
+                value={heatScale}
+                onselect={(v) => (heatScale = v as HeatScaleId)}
+                options={HEAT_SCALES.map((h) => ({ value: h.id, label: t(h.labelKey) }))} />
+            </div>
+            <NetloadHeatmap
+              series_kW={data.yearBalance_kW}
+              timeStep_h={timeStep}
+              netLoad={data.netLoad}
+              scale={heatScale}
+              scopeLabel={t('results.net.wholeArea')}
+              height={chartH('heatmap')} />
+          {:else}
+            <ChartPanel build={() => netLoadOption(data.netLoad, gridMode)} height={chartH('grid')} label={`${t('results.chartTitle.netbelasting')} ${windowWord}`} />
+          {/if}
+        {:else if sel.chart === 'sankey'}
+          <ChartPanel build={() => sankeyOption(data.sankey)} height={chartH('flow')} label={t('results.chartTitle.sankey')} />
+        {:else if sel.chart === 'batteries'}
+          {#if !data.batteries || !((data.batteries.capacity_MWh ?? 0) > 0)}
+            <div class="rc-empty">
+              <p class="rc-empty__title">{t('results.bat.emptyTitle')}</p>
+              <p class="rc-empty__note">{t('results.bat.emptyNote')}</p>
+            </div>
+          {:else}
+            <ChartPanel build={() => batterySocOption(data.batteries, batMode)} height={chartH('batteries')} label={`${t('chart.batteries.soc')} ${windowWord}`} />
+            {#if batMode !== 'jaar'}
+              <p class="rc-note">{t('results.bat.weekLoadCaption')}</p>
+              <ChartPanel build={() => batteryWeekLoadOption(batMode === 'zomer' ? data.batteries?.summerWeek : data.batteries?.winterWeek, data.netLoad)} height={chartH('batteries')} label={`${t('asset.storageElectric')} ${windowWord}`} />
+            {/if}
+          {/if}
+        {:else if sel.chart === 'balans'}
+          {#if sel.view === 'maand'}
+            <ChartPanel build={() => monthlyBalanceOption(data.yearBalance_kW, timeStep)} height={chartH('balans')} label={t('chart.name.monthBalance')} />
+          {:else}
+            <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={chartH('balans')} label={t('chart.name.yearBalance')} />
+          {/if}
+        {:else if sel.chart === 'apparaten'}
           {#if !hasAssetFlows(data.assetFlows)}
-            <!-- Geen elektrische asset-flows (bv. productie-only topologie of oudere payload zonder assetFlows) -->
-            <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 shrink-0"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
-              <div>
-                <p class="text-sm text-text">{t('results.apparaten.emptyTitle')}</p>
-                <p class="mt-1 text-xs text-muted">{t('results.apparaten.emptyNote')}</p>
-              </div>
+            <div class="rc-empty">
+              <p class="rc-empty__title">{t('results.apparaten.emptyTitle')}</p>
+              <p class="rc-empty__note">{t('results.apparaten.emptyNote')}</p>
             </div>
           {:else}
-            <p class="mb-2 text-xs text-faint">{t('results.apparaten.caption1')} <span class="dv-key dv-key--cat4 dv-key--h1">{t('chart.series.consumption')}</span> {t('results.apparaten.caption2')} <span class="dv-key dv-key--pv dv-key--h2">{t('chart.series.supply')}</span>{t('results.apparaten.caption3')}</p>
-            <ChartPanel build={() => assetFlowsOption(data.assetFlows)} height={H.main} label={t('results.chartTitle.apparaten')} />
+            <ChartPanel build={() => assetFlowsOption(data.assetFlows)} height={chartH('apparaten')} label={t('results.chartTitle.apparaten')} />
           {/if}
-        {:else if chart.id === 'aansluitingen'}
-          {@const totalGc = data.gridConnections?.length ?? 0}
-          <!-- TOTALEN, in the original's shape: import and export over the year as two horizontal stacked bars,
-               one segment per energy carrier, with the carrier name + MWh + share written out beside them
-               (chrome_p2nu40RPj7.png). The numbers are the sankey block's own per-carrier totals — the same
-               figures Energie stromen draws, read as a table.
-               R1: the period splits (zomer/winter, dag/nacht, week/weekend) are now LIVE for electricity —
-               sliced client-side out of the 35.040-kwartier year series, with the period boundaries measured
-               back off the engine's own duration curves (see the R1 header in lib/charts.ts). For the other
-               carriers there is no time series at all, so THOSE combinations keep the option-B panel. -->
-          {#if totGap}
-            <NotBuiltYet block name={tf('results.tot.splitName', { label: totGap.label })} note={totGap.gap ?? ''} />
+        {:else if sel.chart === 'gto'}
+          {#if !data.gto}
+            <p class="rc-empty__note">{t('results.gto.empty')}</p>
           {:else}
-            <div class="mb-3" class:opacity-60={busy}>
-              {#if totPeriod === 'jaar'}
-                <ChartPanel build={() => carrierTotalsOption(data.sankey, totCarrier)} height={H.sub} label={`${t('company.res.totals')} ${totCarrier}`} />
-                <div class="totlegend">
-                  {#each [{ dir: t('common.import'), rows: totImportRows }, { dir: t('common.export'), rows: totExportRows }] as g (g.dir)}
-                    <div>
-                      <p class="totlegend__dir">{g.dir}</p>
-                      {#each g.rows as r (r.key)}
-                        <!-- swatch + NAME + MWh + % — the original writes all three next to the dot, and that
-                             text is what carries the meaning when the hue is unreadable. -->
-                        <p class="totlegend__row">
-                          <span class="totlegend__dot" style={`background:var(${r.colorVar})`} aria-hidden="true"></span>
-                          <span class="totlegend__name">{r.label}</span>
-                          <span class="totlegend__val">{fmtMWh(r.mwh)} MWh ({fmt1(r.pct)} %)</span>
-                        </p>
-                      {:else}
-                        <p class="totlegend__row totlegend__row--empty">{tf('results.tot.legendEmpty', { dir: g.dir.toLowerCase() })}</p>
-                      {/each}
-                    </div>
-                  {/each}
-                </div>
-              {:else}
-                <!-- R1: de splitsing. Per periodegroep een Import- en een Export-staaf, met daaronder in woorden
-                     wat er gesommeerd is en hoeveel uur dat is — zodat het getal navertelbaar is. Import en
-                     Export staan op eigen asrijen (tekst draagt het verschil) en hebben eigen arcering + eigen
-                     stipvorm; kleur draagt hier niets, want de drager is één en dezelfde. -->
-                <ChartPanel build={() => periodSplitOption(totBuckets)} height={H.sub}
-                  label={`${t('company.res.totals')} ${t('carrier.electricity')} ${modeName(totPeriod)}`} />
-                <div class="totlegend">
-                  {#each totBuckets as b (b.key)}
-                    <div>
-                      <p class="totlegend__dir">{b.label}</p>
-                      <p class="totlegend__row">
-                        <span class="totlegend__dot" style="background:var(--lux-total-electricity)" aria-hidden="true"></span>
-                        <span class="totlegend__name">{t('common.import')}</span>
-                        <span class="totlegend__val">{fmtMWh(b.import_MWh)} MWh ({fmt1(b.importPct)} %)</span>
-                      </p>
-                      <p class="totlegend__row">
-                        <span class="totlegend__dot totlegend__dot--export" style="background:var(--lux-total-electricity)" aria-hidden="true"></span>
-                        <span class="totlegend__name">{t('common.export')}</span>
-                        <span class="totlegend__val">{fmtMWh(b.export_MWh)} MWh ({fmt1(b.exportPct)} %)</span>
-                      </p>
-                      <p class="totlegend__note">{b.note} · {tf('results.tot.hours', { n: Math.round(b.hours).toLocaleString('nl-NL') })}</p>
-                    </div>
-                  {/each}
-                </div>
-                <p class="totlegend__note mt-2">
-                  {t('results.tot.shareNote')}
-                  {#if totClosure && (totClosure.imp != null || totClosure.exp != null)}
-                    {t('results.tot.checkPrefix')}
-                    {#if totClosure.imp != null}{tf('results.tot.checkImport', { pct: fmt1(totClosure.imp) })}{/if}
-                    {#if totClosure.imp != null && totClosure.exp != null}{t('results.tot.checkAnd')}{/if}
-                    {#if totClosure.exp != null}{tf('results.tot.checkExport', { pct: fmt1(totClosure.exp) })}{/if}.
-                  {/if}
-                  <!-- 0,001 MWh = dezelfde verwaarloosbaar-drempel die de sankey aanhoudt, zodat float-ruis
-                       (de warmte-import staat op 6e-15) niet als "er is export" leest. -->
-                  {#if (totYear?.export_MWh ?? 0) < 0.001}{t('results.tot.noExport')}{/if}
-                </p>
-              {/if}
-            </div>
-            <p class="mb-1 text-xs text-faint">
-              {totPeriod === 'jaar' ? t('results.tot.tableSameYear') : t('results.tot.tableWholeYear')}
-            </p>
-          <div class="mb-2 flex flex-wrap items-center gap-2">
-            <label class="relative flex-1 min-w-[160px]">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-              <!-- E5 focus repair (audit §7 row 7): focus was signalled by the border turning accent and
-                   nothing else — a meaning a colourblind user cannot read. outline-none is gone, so the token
-                   ring (2px --lux-focus, 4.19:1 worst case) is back; the accent border stays as reinforcement. -->
-              <input
-                type="search"
-                bind:value={gcFilter}
-                placeholder={t('results.gc.filterPlaceholder')}
-                aria-label={t('results.gc.filterLabel')}
-                class="w-full rounded-md border border-border bg-surface py-1.5 pl-8 pr-2 text-sm text-text placeholder:text-faint focus-visible:border-accent" />
-            </label>
-            <span class="text-xs text-faint tabular-nums">{gcRows.length === totalGc ? totalGc : `${gcRows.length}/${totalGc}`}</span>
-          </div>
-          <div class="lux-scroll max-h-[280px] overflow-auto rounded-md border border-border">
-            <table class="w-full border-collapse text-sm">
-              <thead>
-                <tr>
-                  {#each [['id', t('common.connection'), 'left'], ['produced_MWh', t('results.gc.col.produced'), 'right'], ['consumed_MWh', t('common.consumption'), 'right'], ['import_MWh', t('common.import'), 'right'], ['export_MWh', t('common.export'), 'right']] as [key, label, align] (key)}
-                    <th aria-sort={gcAriaSort(key)} class="sticky top-0 border-b border-border bg-surface p-0 font-semibold text-faint">
-                      <!-- E5 focus repair (audit §7 row 8): focus was signalled by the label text changing
-                           colour and nothing else. outline-none is gone, so the token ring is back; the
-                           colour change stays as reinforcement, and the sort arrow already carries direction. -->
-                      <button
-                        type="button"
-                        onclick={() => gcSort(key)}
-                        class="flex w-full items-center gap-0.5 px-3 py-2 hover:text-text focus-visible:text-text {align === 'right' ? 'justify-end' : 'justify-start'}">
-                        {label}<span class="text-accent">{gcArrow(key)}</span>
-                      </button>
-                    </th>
-                  {/each}
-                </tr>
-              </thead>
-              <tbody>
-                {#each gcRows as g (g.id)}
-                  <tr data-gcid={g.id} class="hover:bg-surface-2 {g.id === highlightId ? 'bg-accent/10' : ''}">
-                    <td class="border-b border-border px-3 py-1.5 text-left tabular-nums {g.id === highlightId ? 'border-l-2 border-l-accent' : ''}">{g.id ?? '—'}</td>
-                    <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{num(g.produced_MWh)}</td>
-                    <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{num(g.consumed_MWh)}</td>
-                    <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{num(g.import_MWh)}</td>
-                    <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{num(g.export_MWh)}</td>
-                  </tr>
-                {:else}
-                  <tr><td colspan="5" class="px-3 py-6 text-center text-xs text-faint">{tf('results.gc.noRows', { q: gcFilter })}</td></tr>
-                {/each}
-              </tbody>
-            </table>
-          </div>
+            <ChartPanel build={() => gtoOption(data.gto)} height={chartH('gto')} label="GTO" />
           {/if}
-        {:else if chart.id === 'sankey'}
-          <p class="mb-2 text-xs text-faint">
-            {t('results.sankey.caption1')} <span class="dv-key dv-key--pv">{t('chart.sankey.ownGeneration')}</span>
-            {t('results.sankey.caption2')} <span class="dv-key dv-key--cat1">{t('common.export').toLowerCase()}</span>.
-          </p>
-          <ChartPanel build={() => sankeyOption(data.sankey)} height={H.main} label="sankey" />
-        {:else if chart.id === 'netbelasting'}
-          <!-- NETBELASTING. The weergave radios moved UP into the control card, where the original has them
-               (chrome_jq5NvjJznv.png); what is left here is the belastingduurkromme itself and, under it, the
-               two ring gauges the original puts below the curve — Max. afname and Max levering. They used to
-               be plain KPI cards labelled "Piek afname"/"Piek teruglevering"; the numbers are unchanged, only
-               the words and the shape now match the original. Each ring carries its own words, which is what
-               keeps it readable when its colour is not. -->
-          <div id="netload-panel" role="tabpanel" aria-labelledby="chart-slot-{slot}" tabindex="0">
-            {#if netView === 'heatmap'}
-              <!-- R4: de plaat van 12 maanden x 24 uur. De pillen staan boven in de keuzekaart (waar het
-                   origineel ze heeft), dus `pills` blijft uit en de schaal komt via de prop. -->
-              <NetloadHeatmap
-                series_kW={data.yearBalance_kW}
-                timeStep_h={data.timeParameters?.timeStep_h ?? 0.25}
-                netLoad={data.netLoad}
-                scale={heatScale}
-                scopeLabel={t('results.net.wholeArea')}
-                height={H.main} />
-            {:else}
-              <p class="mb-2 text-xs text-faint">{t('results.net.sortedCaption')}</p>
-              <ChartPanel build={() => netLoadOption(data.netLoad, netMode)} height={H.main} label={`${t('results.chartTitle.netbelasting')} ${modeName(netMode)}`} />
-              {#if netView === 'jaar'}
-                <div class="gauges" class:opacity-60={busy}>
-                  <div class="gauge">
-                    <p class="gauge__label">{t('results.net.maxOfftake')}</p>
-                    <div class="gauge__ring gauge__ring--delivery">
-                      <span class="gauge__value">{fmt1(data.netLoad?.peakDelivery_kW)}<span class="gauge__unit">kW</span></span>
-                    </div>
-                  </div>
-                  <div class="gauge">
-                    <p class="gauge__label">{t('results.net.maxDelivery')}</p>
-                    <div class="gauge__ring gauge__ring--feedin">
-                      <span class="gauge__value">{fmt1(data.netLoad?.peakFeedin_kW)}<span class="gauge__unit">kW</span></span>
-                    </div>
-                  </div>
-                </div>
-              {/if}
-            {/if}
-          </div>
-        {:else if chart.id === 'batteries'}
-          {@const b = data.batteries}
-          {#if !b || !((b.capacity_MWh ?? 0) > 0)}
-            <!-- f_addSOC_total-guard (capaciteit <= 0 -> geen datasets, cycli "0", levensduur "-"): nette lege staat -->
-            <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 shrink-0"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/></svg>
-              <div>
-                <p class="text-sm text-text">{t('results.bat.emptyTitle')}</p>
-                <p class="mt-1 text-xs text-muted">{t('results.bat.emptyNote')}</p>
-              </div>
-            </div>
+        {:else if sel.chart === 'gelijktijdigheid'}
+          {#if !data.gelijktijdigheid}
+            <p class="rc-empty__note">{t('results.gelijk.empty')}</p>
           {:else}
-            {@const cap = batteryCapacityText(b.capacity_MWh)}
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
-              <KpiCard label={t('results.bat.capacity')} value={cap.value} unit={cap.unit} />
-              <KpiCard label={t('results.bat.cycles')} value={fmt1f(batCycles)} context={batMode === 'jaar' ? t('results.bat.overYear') : t(batMode === 'zomer' ? 'results.bat.inSummerPeakWeek' : 'results.bat.inWinterPeakWeek')} />
-              <KpiCard label={t('common.lifetime')} value={fmt2f(b.lifetime_yr)} unit={t('results.unit.year')} context={t('results.bat.lifetimeContext')} />
-            </div>
-            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p class="text-xs text-faint">
-                {#if batMode === 'jaar'}
-                  {t('results.bat.socCaption')}
-                {:else}
-                  {(batMode === 'zomer' ? b.summerWeek?.label : b.winterWeek?.label) ?? t('results.bat.fixedWeek')}
-                {/if}
-              </p>
-              <SegmentedControl
-                size="sm"
-                ariaLabel={t('results.bat.periodGroup')}
-                controls="batteries-panel"
-                idPrefix="bat-tab-"
-                value={batMode}
-                onselect={(v) => (batMode = v as BatteryMode)}
-                options={BAT_MODES.map((m) => ({ value: m.id, label: m.label }))} />
-            </div>
-            <div id="batteries-panel" role="tabpanel" aria-labelledby={`bat-tab-${batMode}`} tabindex="0">
-              <ChartPanel build={() => batterySocOption(data.batteries, batMode)} height={H.sub} label={`${t('chart.batteries.soc')} ${modeName(batMode)}`} />
-              {#if batMode !== 'jaar'}
-                <p class="mb-1 mt-2 text-xs text-faint">{t('results.bat.weekLoadCaption')}</p>
-                <ChartPanel build={() => batteryWeekLoadOption(batMode === 'zomer' ? data.batteries?.summerWeek : data.batteries?.winterWeek, data.netLoad)} height={H.sub} label={`${t('asset.storageElectric')} ${t('results.chartTitle.netbelasting')} ${modeName(batMode)}`} />
-              {:else}
-                <p class="mt-2 text-xs text-faint">{t('results.bat.yearLoadNote')}</p>
-              {/if}
-            </div>
+            <ChartPanel build={() => gelijktijdigheidOption(data.gelijktijdigheid)} height={chartH('gelijktijdigheid')} label={t('results.chartTitle.gelijktijdigheid')} />
+            <p class="rc-note">{t('results.gelijk.note')} {#if data.gelijktijdigheid.batteryPresent}{t('results.gelijk.battery')}{/if}</p>
           {/if}
-        {:else if chart.id === 'co2'}
+        {:else if sel.chart === 'co2'}
           {#if co2Carriers.length === 0}
-            <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 shrink-0"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 3 4-5"/></svg>
-              <p class="text-sm text-text">{t('results.co2.emptyTitle')}</p>
-            </div>
-          {:else}
-            {@const fullYear = (data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760}
-            {@const showMonthly = fullYear && (co2Effective !== 'Totaal' || co2Support === 'Monthly')}
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2" class:opacity-60={busy}>
-              <!-- f_setYearlyKPIs r.6: DecimalFormat("0.00").format(kg/1000) + " ton" -->
-              <KpiCard label={t('results.co2.kpiLabel')} value={fmt2f(co2TotalKg(data.co2, co2Effective) / 1000)} unit="ton"
-                       context={co2Effective === 'Totaal' ? t('results.co2.contextAll') : tf('results.co2.contextCarrier', { carrier: ecName(co2Effective) })} />
-            </div>
-            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <!-- Drager-keuze = cb_energyCarrierSelection: actieve dragers in c_defaultOrderEC-volgorde + 'Totaal' achteraan -->
-              <SegmentedControl
-                layout="wrap"
-                size="sm"
-                ariaLabel={t('results.co2.carrierGroup')}
-                controls="co2-panel"
-                idPrefix="co2-tab-"
-                value={co2Effective}
-                onselect={(v) => co2Select(v as string)}
-                options={[...co2Carriers, 'Totaal'].map((opt) => ({
-                  value: opt, label: opt === 'Totaal' ? t('common.total') : ecName(opt),
-                }))} />
-              {#if co2Effective === 'Totaal' && fullYear}
-                <!-- button_selectedSupportChart (alleen zichtbaar bij Totaal): wissel maand- <-> verdelingsweergave -->
-                <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost"
-                  onclick={() => (co2Support = co2Support === 'Monthly' ? 'Pie' : 'Monthly')}>
-                  {co2Support === 'Monthly' ? t('results.co2.showPie') : t('results.co2.showMonthly')}
-                </button>
-              {/if}
-            </div>
-            <div id="co2-panel" role="tabpanel" aria-labelledby={`co2-tab-${co2Effective}`} tabindex="0">
-              {#if showMonthly}
-                <p class="mb-1 text-xs text-faint">{tf('results.co2.monthlyCaption', { suffix: co2Effective === 'Totaal' ? t('results.co2.allCarriersSuffix') : '' })}</p>
-                <ChartPanel build={() => co2MonthlyOption(data.co2, co2Effective)} height={H.main} label={`${t('results.chartTitle.co2')} ${co2Effective}`} />
-              {:else if co2Effective === 'Totaal'}
-                <p class="mb-1 text-xs text-faint">{t('results.co2.pieCaption')}</p>
-                <ChartPanel build={() => co2PieOption(data.co2)} height={H.main} label={`${t('results.chartTitle.co2')} ${t('common.allCarriers')}`} />
-              {/if}
-            </div>
+            <p class="rc-empty__note">{t('results.co2.emptyTitle')}</p>
+          {:else if co2Effective === 'Totaal' && sel.view === 'verdeling'}
+            <p class="rc-note">{t('results.co2.pieCaption')}</p>
+            <ChartPanel build={() => co2PieOption(data.co2)} height={chartH('co2')} label={`${t('results.chartTitle.co2')} ${t('common.allCarriers')}`} />
+          {:else if isFullYear}
+            <p class="rc-note">{tf('results.co2.monthlyCaption', { suffix: co2Effective === 'Totaal' ? t('results.co2.allCarriersSuffix') : '' })}</p>
+            <ChartPanel build={() => co2MonthlyOption(data.co2, co2Effective)} height={chartH('co2')} label={`${t('results.chartTitle.co2')} ${co2Effective}`} />
           {/if}
-        {:else if chart.id === 'energyCosts'}
+        {:else if sel.chart === 'energyCosts'}
           {#if !data.costs?.energy || ecCarriers.length === 0}
-            <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
-              <p class="text-sm text-text">{t('results.costs.noCarrierData')}</p>
-            </div>
-          {:else}
-            {@const tot = energyCostsTotals(data.costs?.energy, ecEffective)}
-            <!-- f_setYearlyKPIs r.31-35: "€ " + #,##0 van import / export / netto -->
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
-              <KpiCard label={t('results.costs.importCosts')} value={fmtEur(tot.imp)} context={t('results.costs.importContext')} />
-              <KpiCard label={t('results.costs.exportRevenue')} value={fmtEur(tot.exp)} context={t('results.costs.exportContext')} />
-              <KpiCard label={t('results.costs.netEnergy')} value={fmtEur(tot.net)} context={t('results.costs.netContext')} />
-            </div>
-            <!-- cb_energyCarrierSelection (f_initializeECSelectionComboBox): actieve dragers in vaste volgorde + 'Totaal' -->
-            <div class="mb-2">
-              <SegmentedControl
-                layout="wrap"
-                size="sm"
-                ariaLabel={t('results.costs.carrierGroup')}
-                controls="energycosts-panel"
-                idPrefix="ec-tab-"
-                value={ecEffective}
-                onselect={(v) => (ecSel = v as string)}
-                options={[...ecCarriers, 'Totaal'].map((opt) => ({
-                  value: opt, label: opt === 'Totaal' ? t('common.total') : ecName(opt),
-                }))} />
-            </div>
-            <div id="energycosts-panel" role="tabpanel" aria-labelledby={`ec-tab-${ecEffective}`} tabindex="0">
-              {#if fullYear}
-                <!-- f_setChartEnergyCostsValues r.381: maandgrafiek alleen bij een run van >= 8760 uur -->
-                <p class="mb-1 text-xs text-faint">{t('results.costs.monthlyCaption')}</p>
-                <ChartPanel build={() => energyCostsOption(data.costs?.energy, ecEffective)} height={H.main} label={`${t('results.chartTitle.energyCosts')} ${ecEffective}`} />
-              {/if}
-            </div>
+            <p class="rc-empty__note">{t('results.costs.noCarrierData')}</p>
+          {:else if isFullYear}
+            <p class="rc-note">{t('results.costs.monthlyCaption')}</p>
+            <ChartPanel build={() => energyCostsOption(data.costs?.energy, ecEffective)} height={chartH('energyCosts')} label={`${t('results.chartTitle.energyCosts')} ${ecEffective}`} />
           {/if}
-        {:else if chart.id === 'capexOpex'}
+        {:else if sel.chart === 'capexOpex'}
           {#if !data.costs?.capexOpex || capexServed.length === 0}
-            <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
-              <p class="text-sm text-text">{t('results.costs.noAssetData')}</p>
-            </div>
+            <p class="rc-empty__note">{t('results.costs.noAssetData')}</p>
           {:else}
-            {@const co = capexOpexKpis(capexFiltered, assetEffective)}
-            <!-- The original opens its 15-checkbox asset dialog from this banner ("Klik hier om de CAPEX en
-                 OPEX berekening te configureren", chrome_T5NZ95YIuS.png). R2 built it: CapexConfigModal.svelte.
-                 The banner stays exactly where it was, so the click chain is the original's. -->
-            <button
-              type="button"
-              class="capexcfg"
-              aria-expanded={capexConfigOpen}
-              onclick={() => (capexConfigOpen = !capexConfigOpen)}>
+            <button type="button" class="rc-cfg" aria-expanded={capexConfigOpen} onclick={() => (capexConfigOpen = !capexConfigOpen)}>
               {t('results.capex.configure')}
             </button>
-            <!-- In words, always visible: what the dialog is currently doing to the four KPI cards. Without
-                 this line an un-ticked asset would silently lower a euro amount. -->
             {#if assetTypes.length < capexServed.length}
-              <p class="mb-2 text-xs text-faint" data-testid="capex-filter-note">
+              <p class="rc-note" data-testid="capex-filter-note">
                 {tf('results.capex.filterNote', {
-                  on: assetTypes.length,
-                  total: capexServed.length,
-                  off: capexServed.length - assetTypes.length,
+                  on: assetTypes.length, total: capexServed.length, off: capexServed.length - assetTypes.length,
                   verb: t(assetTypes.length === 1 ? 'results.capex.verbCounts' : 'results.capex.verbCountsPlural'),
                   verb2: t(capexServed.length - assetTypes.length === 1 ? 'results.capex.verbStands' : 'results.capex.verbStandsPlural'),
                 })}
@@ -1185,499 +1033,453 @@
               idPrefix="capexcfg-main"
               onchange={(next) => (capexIncluded = next)}
               onclose={() => (capexConfigOpen = false)} />
-            <!-- cb_assetSelection (f_initializeAssetSelectionButtons): actieve assets in vaste volgorde + 'Totaal'; startselectie = Totaal -->
-            <div class="mb-2">
+            <div class="rc-scale">
               <SegmentedControl
                 layout="wrap"
                 size="sm"
                 ariaLabel={t('results.capex.assetGroup')}
-                controls="capexopex-panel"
-                idPrefix="asset-tab-"
                 value={assetEffective}
                 onselect={(v) => (assetSel = v as string)}
-                options={[...assetTypes, 'Totaal'].map((opt) => ({
-                  value: opt, label: opt === 'Totaal' ? t('common.total') : assetName(opt),
-                }))} />
-            </div>
-            <!-- f_setYearlyKPIs (ChartCAPEXAndOPEX r.204-221): levensduur + CAPEX/OPEX per jaar en over de levensduur;
-                 bij 'Totaal' is de levensduur vast 20 jaar (r.191-197, bewuste keuze origineel) -->
-            <div id="capexopex-panel" role="tabpanel" aria-labelledby={`asset-tab-${assetEffective}`} tabindex="0"
-                 class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={busy}>
-              <KpiCard label={t('results.capex.lifetime')} value={fmt2f(co.lifetime_yr)} unit={t('results.unit.year')}
-                       context={t(assetEffective === 'Totaal' ? 'results.capex.lifetimeTotal' : 'results.capex.lifetimeCatalogue')} />
-              <KpiCard label="CAPEX" value={fmtEur(co.capex_eurpyr)} unit={t('results.unit.perYear')} context={tf('results.capex.overLifetime', { eur: fmtEur(co.capexTotal_eur) })} />
-              <KpiCard label="OPEX" value={fmtEur(co.opex_eurpyr)} unit={t('results.unit.perYear')} context={tf('results.capex.overLifetime', { eur: fmtEur(co.opexTotal_eur) })} />
-              <KpiCard label="CAPEX & OPEX" value={fmtEur(co.combined_eurpyr)} unit={t('results.unit.perYear')} context={tf('results.capex.overLifetime', { eur: fmtEur(co.combinedTotal_eur) })} />
+                options={[...assetTypes, 'Totaal'].map((opt) => ({ value: opt, label: opt === 'Totaal' ? t('common.total') : assetName(opt) }))} />
             </div>
           {/if}
-        {:else if chart.id === 'gto'}
-          <!-- G5-F1 / ChartGTO f_setGTOBarChart_noOriginalRapidRun (r.163-216), model scope: het gebied als
-               ÉÉN groep. hasOriginalRun is getrouw false — er is geen baseline-run op modelniveau, en dat is
-               precies het geval dat deze grafiek tekent. -->
-          {#if !data.gto}
-            <p class="p-4 text-sm text-muted">{t('results.gto.empty')}</p>
-          {:else}
-            {@const sv = gtoSaving(data.gto)}
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2" class:opacity-60={busy}>
-              <KpiCard label={t('results.gto.delivery')} value={fmt1f(data.gto.gtoDelivery_kW)} unit="kW"
-                       context={t('results.gto.deliveryContext')} />
-              <KpiCard label={t('chart.gto.sumIndividual')} value={fmt1f(data.gto.peakIndividualDelivery_kW)} unit="kW"
-                       context={tf('results.gto.members', { n: data.gto.memberCount ?? 0 })} />
-              <KpiCard label={t('chart.gto.coincidentPeak')} value={fmt1f(data.gto.peakCollectiveDelivery_kW)} unit="kW" />
-              <KpiCard label={t('results.gto.saving')} value={fmt1f(sv.kW)} unit="kW"
-                       context={tf('results.gto.savingContext', { pct: fmt1f(sv.pct) })} good={sv.kW > 0} />
-            </div>
-            <ChartPanel build={() => gtoOption(data.gto)} height={H.main} label="GTO" />
-          {/if}
-        {:else if chart.id === 'gelijktijdigheid'}
-          <!-- G5-F1 / ChartGelijktijdigheid f_setElectricityBalanceChartYear (r.487-542). -->
-          {#if !data.gelijktijdigheid}
-            <p class="p-4 text-sm text-muted">{t('results.gelijk.empty')}</p>
-          {:else}
-            <ChartPanel build={() => gelijktijdigheidOption(data.gelijktijdigheid)} height={H.main} label={t('results.chartTitle.gelijktijdigheid')} />
-            <p class="mt-1 text-xs text-faint">
-              {t('results.gelijk.note')}
-              {#if data.gelijktijdigheid.batteryPresent}{t('results.gelijk.battery')}{/if}
-            </p>
-          {/if}
-        {:else if chart.id === 'connectionCosts' || chart.id === 'totalCosts'}
+        {:else if sel.chart === 'connectionCosts' || sel.chart === 'totalCosts'}
           {#if data.costs?.tariffsAvailable !== true}
-            <!-- Faithful WW/LIANDER-gedrag: geen tariefblad voor deze netbeheerder -> chart niet ondersteund
-                 (AVGC_data/Functions.java r.175: "No gridOperatorTariffs sheet found ... -> Connection costs
-                 chart won't be supported."; het tariefblad bestaat alleen voor ENEXIS 2025 = bedrijventerrein). -->
-            <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 shrink-0"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
-              <div>
-                <p class="text-sm text-text">{t('results.conn.noTariffsTitle')}</p>
-                <p class="mt-1 text-xs text-muted">{t('results.conn.noTariffsNote')}</p>
-              </div>
+            <div class="rc-empty">
+              <p class="rc-empty__title">{t('results.conn.noTariffsTitle')}</p>
+              <p class="rc-empty__note">{t('results.conn.noTariffsNote')}</p>
             </div>
           {:else if !highlightId}
-            <!-- f_activateChartBlocker (UI_Results r.1070-1091) met supportedResultScopes = [GRIDCONNECTION]:
-                 "- één aansluiting". Deze grafieken bestaan in het origineel alleen op aansluiting-niveau. -->
-            <div class="flex items-start gap-3 rounded-md border border-dashed border-border p-4">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 shrink-0"><path d="M12 2v20M2 12h20"/></svg>
-              <div>
-                <p class="text-sm text-text">{t('results.conn.needGcTitle')}</p>
-                <p class="mt-1 text-xs text-muted">{tf('results.conn.needGcNote', { what: t(chart.id === 'totalCosts' ? 'results.conn.whatTotal' : 'results.conn.whatConnection') })}</p>
-              </div>
+            <div class="rc-empty">
+              <p class="rc-empty__title">{t('results.conn.needGcTitle')}</p>
+              <p class="rc-empty__note">{tf('results.conn.needGcNote', { what: t(sel.chart === 'totalCosts' ? 'results.conn.whatTotal' : 'results.conn.whatConnection') })}</p>
             </div>
           {:else if !gcKnown}
-            <p class="p-4 text-sm text-muted">{tf('results.conn.notAGc', { id: highlightId ?? '' })}</p>
+            <p class="rc-empty__note">{tf('results.conn.notAGc', { id: highlightId ?? '' })}</p>
           {:else if gcCostsBusy}
-            <p class="p-4 text-sm text-faint">{tf('results.conn.loading', { id: highlightId ?? '' })}</p>
+            <p class="rc-empty__note">{tf('results.conn.loading', { id: highlightId ?? '' })}</p>
           {:else if gcCostsErr}
-            <p class="p-4 text-sm text-muted">{tf('results.conn.loadError', { err: gcCostsErr ?? '' })}</p>
-          {:else if !gcCosts || gcCostsFor !== highlightId || (chart.id === 'connectionCosts' ? !gcCosts.connection : !gcCosts.total)}
-            <p class="p-4 text-sm text-muted">{tf('results.conn.noResults', { id: highlightId ?? '' })}</p>
-          {:else if chart.id === 'connectionCosts'}
-            {@const cc = gcCosts.connection}
-            <!-- f_setYearlyKPIs (ChartConnectionCosts r.230-248): de vier jaarcomponenten + totaal -->
-            <p class="mb-2 text-xs text-faint">{t('results.conn.gcLabel')} <span class="text-text tabular-nums">{highlightId}</span></p>
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
-              <KpiCard label={t('results.conn.physical')} value={fmtEur(cc?.physical_eurpyr)} unit={t('results.unit.perYear')} />
-              <KpiCard label={t('results.conn.fixedContract')} value={fmtEur(cc?.contract_eurpyr)} unit={t('results.unit.perYear')} />
-              <KpiCard label={t('results.conn.transport')} value={fmtEur(cc?.transport_eur)} unit={t('results.unit.perYear')} context={t('results.conn.transportContext')} />
-              <KpiCard label={t('results.conn.monthlyPeaks')} value={fmtEur(cc?.peak_eur)} unit={t('results.unit.perYear')} />
-              <KpiCard label={t('common.total')} value={fmtEur(cc?.total_eur)} unit={t('results.unit.perYear')} />
-            </div>
-            {#if fullYear}
-              <!-- f_setChartConnectionCosts r.35: maandgrafiek alleen bij een run van >= 8760 uur -->
-              <p class="mb-1 text-xs text-faint">{t('results.conn.monthlyCaption')}</p>
-              <ChartPanel build={() => connectionCostsOption(gcCosts?.connection)} height={H.main} label={`${t('results.chartTitle.connectionCosts')} ${highlightId}`} />
+            <p class="rc-empty__note">{tf('results.conn.loadError', { err: gcCostsErr ?? '' })}</p>
+          {:else if !gcCosts || gcCostsFor !== highlightId || (sel.chart === 'connectionCosts' ? !gcCosts.connection : !gcCosts.total)}
+            <p class="rc-empty__note">{tf('results.conn.noResults', { id: highlightId ?? '' })}</p>
+          {:else if sel.chart === 'connectionCosts'}
+            <p class="rc-note">{t('results.conn.gcLabel')} <span class="rc-strong">{highlightId}</span></p>
+            {#if isFullYear}
+              <ChartPanel build={() => connectionCostsOption(gcCosts?.connection)} height={chartH('connectionCosts')} label={`${t('results.chartTitle.connectionCosts')} ${highlightId}`} />
             {/if}
           {:else}
-            {@const tc = gcCosts.total}
-            <!-- f_setChartTotalCosts r.19-35: drie jaarposten + som; pie f_setPieChart r.68-76 -->
-            <p class="mb-2 text-xs text-faint">{t('results.conn.gcLabel')} <span class="text-text tabular-nums">{highlightId}</span></p>
-            <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
-              <KpiCard label={t('chart.totalCosts.energy')} value={fmtEur(tc?.energy_eurpyr)} unit={t('results.unit.perYear')} />
-              <KpiCard label={t('common.gridConnectionCosts')} value={fmtEur(tc?.connection_eurpyr)} unit={t('results.unit.perYear')} />
-              <KpiCard label="CAPEX & OPEX" value={fmtEur(tc?.capexOpex_eurpyr)} unit={t('results.unit.perYear')} />
-              <KpiCard label={t('common.totalCosts')} value={fmtEur(tc?.total_eurpyr)} unit={t('results.unit.perYear')} />
-            </div>
-            <ChartPanel build={() => totalCostsOption(gcCosts?.total)} height={H.main} label={`${t('common.totalCosts')} ${highlightId}`} />
+            <p class="rc-note">{t('results.conn.gcLabel')} <span class="rc-strong">{highlightId}</span></p>
+            <ChartPanel build={() => totalCostsOption(gcCosts?.total)} height={chartH('totalCosts')} label={`${t('common.totalCosts')} ${highlightId}`} />
           {/if}
         {/if}
-      </Panel>
-    {:else}
-      <!-- gr_chartBlocker analogue: the chart exists in the organization, data volgt uit de engine -->
-      <div class="lux-panel flex items-start gap-3 border-dashed p-4 opacity-90" data-testid="chart-blocked">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--lux-text-faint)" stroke-width="2" aria-hidden="true" class="mt-0.5 shrink-0"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 3 4-5"/></svg>
-        <div>
-          <div class="font-heading text-sm font-semibold">{t(chart.titleKey)} — {t('results.blocked.title')}</div>
-          <p class="mt-1 text-xs text-muted">{t(chart.noteKey)}</p>
-          <p class="mt-1 text-xs text-faint">{t('results.chart.sourcePrefix')}{chart.source} · {t('results.chart.noEngineData')}</p>
-        </div>
+
+        {#if legendRows.length > 0}
+          <div class="rc-legend">
+            {#each legendRows as r (r.label)}
+              <div class="rc-lrow">
+                <span class="rc-mark {r.cls ?? ''}" style={r.cls ? (r.cls === 'rc-mark--dash' && r.colorVar ? `color:var(${r.colorVar})` : '') : r.colorVar ? `background:var(${r.colorVar})` : ''} aria-hidden="true"></span>
+                <span class="rc-lname">{r.label}</span>
+                <span class="rc-lval">{r.value ?? ''}</span>
+                <span class="rc-lshare">{r.share ?? ''}</span>
+              </div>
+            {/each}
+          </div>
+        {/if}
+        {#if sel.chart === 'sankey'}
+          <p class="rc-note">{t('rc.flows.note')}</p>
+        {/if}
+        {#if sel.chart === 'netbelasting' && sel.view === 'duurkromme' && (capDel != null || capFeed != null)}
+          <p class="rc-note">{t('rc.grid.limitNote')}</p>
+        {/if}
+
+        {#if kfRows.length > 0}
+          <div class="rc-kf" data-testid="rc-kf">
+            <h3 class="rc-kf__h">{t('rc.kf.title')}{#if kfWindowWord}&nbsp;<span>{kfWindowWord}</span>{/if}</h3>
+            {#each kfRows as r (r.label)}
+              <div class="rc-kf__row">
+                <span class="rc-kf__label">{r.label}</span>
+                <span class="rc-kf__val">{r.value}{#if r.unit}<span class="rc-kf__unit">{r.unit}</span>{/if}</span>
+                {#if r.delta}<span class="rc-kf__delta">{r.delta}</span>{/if}
+              </div>
+            {/each}
+          </div>
+        {/if}
       </div>
     {/if}
-  {/if}
-  </div>
   </div>
 </div>
 
 <style>
-  /* ============================================================================================
-     E5 — results + charts skin. Tokens only; lux-tokens.css / lux-components.css / dataviz-tokens.css
-     are frozen after E1 and none of them is touched from here.
-     ============================================================================================ */
-
-  /* ============================================================================================
-     Z2 — the ORIGINAL's right column, in its own order (plan "Svelte UI in the AnyLogic order").
-     Every colour below is a token; the --lux-tabbar-, --lux-tabrow- and --lux-cta-bg values were
-     measured off the original's pixels and put in lux-tokens.css by the skeleton unit, which is
-     frozen for this zone. Nothing here writes a hex.
-     ============================================================================================ */
-
-  /* ---- Smaakronde 2: één vlak voor titel + kerngetallen-knop + kerngetallen + grafiek. Zelfde recept
-     als .lux-panel (surface + border + radius-lg + shadow-1). De geneste Panel-component
-     (section.lux-panel) verliest zijn eigen chrome zodat er één oppervlak leest; het geblokkeerde-
-     grafiek-blok (div.lux-panel met border-dashed) houdt zijn gestippelde eerlijkheidsrand bewust. */
-  .resultsurface {
-    background: var(--lux-surface);
-    border: 1px solid var(--lux-border);
-    border-radius: var(--lux-radius-lg);
-    box-shadow: var(--lux-shadow-1);
-    padding: var(--lux-space-3);
+  .rc {
     display: flex;
     flex-direction: column;
-    gap: var(--lux-space-3);
+    font-family: var(--lux-font-body);
+    color: var(--lux-text);
   }
-  .resultsurface :global(section.lux-panel) {
-    background: transparent;
-    border: none;
-    box-shadow: none;
-  }
+  .rc button { font: inherit; cursor: pointer; background: none; border: 0; padding: 0; color: inherit; }
 
-  /* ---- The tab bar. A-40, Auke's LIVE correction of 27 Jul, which replaces the earlier reading of the
-     same card. His words: "de ACTIEVE TAB moet dezelfde kleur hebben als de ruimte er onder en de niet
-     actieve tabs moeten Teal blijven. Nu heb je het precies andersom veranderd."
-     So: the BAND stays teal (--lux-tabbar-bg) and the INACTIVE tabs stay teal with white ink, exactly as
-     the original has them; only the ACTIVE tab changes — it drops the white card (--lux-tabbar-active-bg)
-     and takes --lux-tabrow-bg, the SAME fill as the sub-tab row directly beneath it, so the chosen tab and
-     the space under it read as one shape. That merge is the whole point: the hairline that used to sit
-     between band and pill row is gone (see .pillband--slots), so nothing cuts the two apart.
-
-     WHAT CARRIES THE SELECTION (standing rule — colour is never the only carrier):
-       1. the merge itself — the open tab and the row below it are one continuous surface, the classic
-          "this tab is open" cut-out, readable with every hue removed,
-       2. the card lifts off the band (top shadow), so it is a raised shape, not a painted rectangle,
-       3. weight 800 against 600,
-       4. a real luminance step against the band, in both themes.
-     MEASURED (WCAG 2.x, on the exact token hexes; light | dark):
-       band --lux-tabbar-bg                       #008080 | #008080 (dark inherits)
-       inactive label --lux-tabbar-fg on the band #ffffff on #008080 =  4.77:1 | 4.77:1   (AA)
-       active card --lux-tabrow-bg                #efefef | #0b3436
-       active label --lux-text on that card       #1d1d1b on #efefef = 14.68:1 | #f4f3f0 on #0b3436 = 12.14:1 (AAA)
-       active card AGAINST the band (luminance)   4.15:1 | 2.82:1  — a visible step both ways, and cue 1-3
-                                                  stand on their own if it is not seen.
-     --lux-text is used for the active ink rather than --lux-tabbar-active-fg (#1d1d1b, fixed in both
-     themes): on the DARK theme's card (#0b3436) that fixed dark ink would measure 1.24:1, i.e. invisible.
-     --lux-text flips with the theme, so the ink is dark on the light grey and light on the dark petrol —
-     which is also exactly what the sub-tab row under it does, keeping the merge honest.
-     lux-tokens.css is another unit's file and is not touched from here. */
-  .tabbar {
-    /* flex: none — the root is `flex h-full flex-col`, so without this the band is squashed by the chart
-       below it and `overflow: hidden` cuts the tab labels in half (measured: 13.7 px band, 18 px labels). */
-    flex: none;
-    display: flex;
-    align-items: stretch;
-    gap: 2px;
-    padding: 3px 3px 0;
-    background: var(--lux-tabbar-bg);
-    /* House corner shape (A-35, top-right square). Written out: the token is a 4-value shorthand and
-       nesting it inside another shorthand is invalid CSS (see lux-tokens.css). 10px = --lux-radius-md.
-       Attachment — the band's bottom edge butts the card below, so only the top corners were ever
-       rounded, and the top-right one goes square. */
-    border-radius: 10px 0 0 0;
+  /* ---- the header card: bar + panel + sentence, welded into the slab top --------------------------------- */
+  .rc-top {
+    background: var(--lux-surface);
+    border: 1px solid var(--lux-border);
+    border-radius: var(--lux-radius-md) var(--lux-radius-md) 0 0;
     overflow: hidden;
   }
-  .tabbar__tab {
-    flex: 1 1 0;
-    display: inline-flex;
+  .rc-bar {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    border-bottom: 1px solid var(--lux-border);
+  }
+  .rc-cell {
+    display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--lux-space-2);
-    padding: 9px var(--lux-space-2);
-    border: 0;
-    /* House corner shape (A-35) — same de-tokenising as .tabbar, one step smaller (6px =
-       --lux-radius-sm). The band has `padding: 3px 3px 0`, so the last tab's square top-right sits
-       3px inside the band and stays visible; it is not cut off by the band edge. */
-    border-radius: 6px 0 0 0;
-    background: transparent;
-    /* A-40 correction: the band is teal again, so the inactive label and its mark are white — the
-       original's own pair, 4.77:1 = AA, identical in both themes because the band does not flip. */
-    color: var(--lux-tabbar-fg);
-    font: 600 var(--lux-text-sm)/1 var(--lux-font-heading);
-    cursor: pointer;
-    transition: background var(--lux-transition), color var(--lux-transition), box-shadow var(--lux-transition);
+    gap: 2px;
+    min-height: 48px;
+    min-width: 0;
+    padding: 5px 1px 3px;
+    border-bottom: 4px solid transparent;
+    color: var(--lux-text-muted);
+    transition: background var(--lux-transition), color var(--lux-transition);
   }
-  .tabbar__tab:hover:not(.tabbar__tab--on) { background: rgb(255 255 255 / 0.18); }
-  /* A-40 correction (Auke, 27 Jul): the ACTIVE tab takes the fill of the row beneath it, so tab and row
-     become one surface. No ring and no bottom edge — a line there would cut exactly the join he asked
-     for. The lift is a shadow going UP only, which leaves the bottom join clean. */
-  .tabbar__tab--on {
-    background: var(--lux-tabrow-bg);
-    color: var(--lux-text);
-    font-weight: 800;
-    box-shadow: 0 -2px 4px rgb(0 0 0 / 0.22);
+  .rc-cell:not(:last-child) { border-right: 1px solid var(--lux-border); }
+  .rc-cell:hover { background: var(--lux-surface-2); color: var(--lux-text); }
+  .rc-cell.is-open { color: var(--lux-accent); border-bottom-color: var(--lux-accent); }
+  .rc-cell.is-open .rc-cell__word { font-weight: 800; }
+  .rc-cell--search.is-open { background: var(--lux-accent-subtle); }
+  .rc-cell[data-how='locked'] {
+    cursor: not-allowed;
+    color: var(--lux-text-faint);
+    border-bottom-style: dashed;
+    border-bottom-color: var(--lux-border-strong);
   }
-  .tabbar__icon { display: inline-flex; flex: none; }
-  .tabbar__label { white-space: nowrap; }
+  .rc-cell[data-how='locked']:hover { background: none; color: var(--lux-text-faint); }
+  .rc-cell[data-how='off'] { cursor: not-allowed; color: var(--lux-text-faint); opacity: 0.72; }
+  .rc-cell[data-how='off']:hover { background: none; color: var(--lux-text-faint); }
+  .rc-cell[data-how='off'] .rc-cell__ic { width: 20px; height: 20px; }
+  .rc-cell__ic { display: inline-flex; }
+  .rc-cell__word {
+    font-size: var(--lux-text-xs);
+    font-weight: 600;
+    line-height: 1.15;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rc-cell:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: -3px; }
 
-  /* ---- The grey "Klik hier om een jaar door te rekenen" banner and its busy twin. */
-  .cta {
-    flex: none;
+  /* ---- the option panel, opened in the flow --------------------------------------------------------------- */
+  .rc-panelbox { padding: 10px; border-bottom: 1px solid var(--lux-border); }
+  .rc-pane__h {
+    margin: 0 0 8px;
+    font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--lux-text-faint);
+  }
+  .rc-opts { display: flex; flex-wrap: wrap; gap: 4px; }
+  .rc-opt {
+    flex: 1 1 74px;
+    min-width: 74px;
+    max-width: 130px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 7px 4px;
+    border-radius: var(--lux-radius-sm);
+    color: var(--lux-text-muted);
+    transition: background var(--lux-transition), color var(--lux-transition);
+  }
+  .rc-opt--wide { flex: 1 1 92px; min-width: 92px; max-width: none; }
+  .rc-opt:hover { background: var(--lux-surface-2); color: var(--lux-text); }
+  .rc-opt[aria-selected='true'] { background: var(--lux-accent-subtle); color: var(--lux-accent); }
+  .rc-opt[aria-selected='true'] .rc-opt__w { font-weight: 800; }
+  .rc-opt:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 1px; }
+  .rc-opt__ic { display: inline-flex; }
+  .rc-opt__w {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 3px;
+    font-size: var(--lux-text-xs);
+    line-height: 1.2;
+    max-width: 100%;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .rc-opt__check { display: inline-flex; flex: none; align-self: center; }
+  .rc-opt[data-off='yes'] { opacity: 0.45; cursor: not-allowed; }
+  .rc-opt[data-off='yes']:hover { background: var(--lux-surface-2); color: inherit; }
+  .rc-opt[data-off='yes'] .rc-opt__w { text-decoration: line-through; }
+  .rc-pane__sub {
+    margin: 10px 0 4px;
+    font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--lux-text-faint);
+  }
+  .rc-pane__sub--overflow { flex-basis: 100%; border-top: 1px dashed var(--lux-border-strong); padding-top: 6px; }
+
+  /* ---- the search pane -------------------------------------------------------------------------------------- */
+  .rc-field {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 0;
+    color: var(--lux-text-faint);
+  }
+  .rc-field:focus-within { box-shadow: inset 0 -2px 0 var(--lux-accent); }
+  .rc-input {
+    flex: 1;
+    min-width: 0;
+    min-height: 24px;
+    border: 0;
+    background: none;
+    color: var(--lux-text);
+    font: 400 var(--lux-text-sm)/1.4 var(--lux-font-body);
+  }
+  .rc-input::placeholder { color: var(--lux-text-faint); }
+  .rc-input:focus-visible { outline: none; }
+  .rc-slist {
+    max-height: 208px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    scrollbar-width: thin;
+  }
+  .rc-srow {
+    display: grid;
+    grid-template-columns: 18px 1fr auto 14px;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    padding: 4px 8px;
+    border-radius: var(--lux-radius-sm);
+    font-size: var(--lux-text-sm);
+    color: var(--lux-text);
+    cursor: pointer;
+    box-shadow: inset 3px 0 0 transparent;
+  }
+  .rc-srow[data-hi='yes'] { background: var(--lux-surface-2); box-shadow: inset 3px 0 0 var(--lux-accent); }
+  .rc-srow[data-committed='yes'][data-hi='yes'] { background: var(--lux-accent-subtle); }
+  .rc-srow__ic { display: inline-flex; justify-content: center; color: var(--lux-text-muted); }
+  .rc-srow__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rc-srow__type { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+  .rc-srow__check { display: inline-flex; color: var(--lux-accent); }
+  .rc-snone { margin: 4px 0; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+
+  /* ---- the sentence ------------------------------------------------------------------------------------------ */
+  .rc-sent {
+    margin: 0;
+    padding: 6px 7px 8px;
+    line-height: 1.5;
+    color: var(--lux-text-muted);
+    white-space: normal;
+    overflow: hidden;
+  }
+  .rc-sent__lead { color: var(--lux-text); font-weight: 800; }
+  .rc-sent[data-preview='yes'] .rc-sent__lead { color: var(--lux-accent); font-style: italic; }
+  .rc-sent__sep { color: var(--lux-text-faint); }
+  .rc-tok {
+    display: inline-block;
+    padding: 3px 2px;
+    line-height: 18px;
+    color: var(--lux-accent);
+    font-weight: 700;
+    text-decoration: underline dotted;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+  .rc-tok:hover { color: var(--lux-accent-strong); background: var(--lux-accent-subtle); text-decoration-style: solid; }
+  .rc-tok--locked { color: var(--lux-text-muted); font-weight: 400; text-decoration: none; cursor: default; }
+
+  /* ---- the banners, welded into the slab ---------------------------------------------------------------------- */
+  .rc-band {
     display: flex;
     align-items: center;
     gap: var(--lux-space-3);
-    /* cancels the column's 12px flex gap, so the banner hangs straight off the tab bar the way the
-       original's does — it sits in the control card's own slot there. */
-    margin-top: calc(-1 * var(--lux-space-3));
-    padding: var(--lux-space-4);
+    min-height: 36px;
+    padding: 8px 12px;
     background: var(--lux-cta-bg);
     border: 1px solid var(--lux-border);
-    border-radius: var(--lux-radius-md);
+    border-top: 0;
     color: var(--lux-brand-black);
     font-family: var(--lux-font-heading);
     font-size: var(--lux-text-sm);
     line-height: 1.35;
   }
-  .cta__mark { flex: none; display: inline-flex; }
-  .cta__note { display: block; margin-top: 2px; font-size: var(--lux-text-xs); opacity: 0.75; }
-  .cta--busy { justify-content: center; }
-  .cta__spinner {
+  .rc-band__mark { flex: none; display: inline-flex; }
+  .rc-band__note { display: block; margin-top: 2px; font-size: var(--lux-text-xs); opacity: 0.75; }
+  .rc-band--busy { justify-content: center; }
+  .rc-spinner {
     flex: none;
     width: 16px; height: 16px;
     border: 2px solid var(--lux-border-strong);
     border-top-color: var(--lux-accent-fill);
     border-radius: var(--lux-radius-full);
-    animation: lux-spin 900ms linear infinite;
+    animation: rc-spin 900ms linear infinite;
   }
-  @keyframes lux-spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .cta__spinner { animation-duration: 0.01ms; } }
+  @keyframes rc-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .rc-spinner { animation-duration: 0.01ms; } }
 
-  /* ---- The control card: pill band on top, the selected chart's radio chains under it. */
-  .ctrlcard {
-    /* flex: none, same reason as .tabbar: the pill band and the radio chains must never be shrunk away. */
-    flex: none;
+  /* ---- the result surface: last row of the slab ---------------------------------------------------------------- */
+  .rc-result {
     background: var(--lux-surface);
-    border: 1px solid var(--lux-accent-border);
+    border: 1px solid var(--lux-border);
     border-top: 0;
-    /* House corner shape (A-35). Written out (a 4-value token cannot nest in a shorthand).
-       Shape is UNCHANGED by the new style, on purpose: this card hangs off the tab bar above it, so
-       it has no free top-right corner to square — the intent is already carried by the band. */
-    border-radius: 0 0 10px 10px;
-    /* same trick as .cta: cancel the column's 12px flex gap so the card hangs straight off whatever is
-       above it (the tab bar, or the banner when one is showing). */
-    margin-top: calc(-1 * var(--lux-space-3));
-    overflow: hidden;
-  }
-  .pillband {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--lux-space-1_5);
-    padding: var(--lux-space-2) var(--lux-space-3);
-    background: var(--lux-tabrow-bg);
-  }
-  /* A-40 correction: NO rule between the band and this row. The active tab now carries this row's own
-     fill, and the two are meant to read as one surface — a hairline here would draw the line straight
-     under the open tab and undo the merge Auke asked for. */
-
-  /* A-40 — ONE ROW for the six chart slots. The words are short now (Profielen · Totalen · Net · Stromen ·
-     Opslag · Balans; Profiles · Totals · Grid · Flows · Storage · Balance), so the strip is told never to
-     wrap and to shrink-with-ellipsis instead. Natural widths, left-aligned, exactly as the original draws
-     its pill row — NOT stretched to the full width, because a mode with one chart (Duurzaamheid) would
-     then show one segment the width of the rail.
-     Arithmetic at the narrow rail (--lux-rail-right-w 440px): 440 − 2×1 card border − 2×12 band padding =
-     414px of track; the six segments measure 6 labels (≈ 254px at --lux-text-xs) + 6×16px button padding
-     + 5×2px gaps + 6px strip padding + 2px strip border ≈ 380px, so ≈ 34px spare. Should a rename ever
-     overrun that, `min-width: 0` + the label's own ellipsis shorten what is SHOWN and keep the single
-     line; the full text stays in each segment's title attribute. Labels come from t(); none is written here.
-     `> :global(div)` is the per-option wrapper SegmentedControl always renders around its button. */
-  .pillband--slots { flex-wrap: nowrap; }
-  .pillband--slots :global(.seg) { flex: 0 1 auto; min-width: 0; max-width: 100%; flex-wrap: nowrap; }
-  .pillband--slots :global(.seg > div) { min-width: 0; }
-  .pillband--slots :global(.seg .seg__btn) {
-    min-width: 0;
-    padding-left: var(--lux-space-2);
-    padding-right: var(--lux-space-2);
-  }
-  .pillband--slots :global(.seg .seg__label) { min-width: 0; }
-
-  /* The overflow group without its caption. It stays tellable apart from the six above by SHAPE and
-     POSITION only — dashed rule above it, indented, and rendered at the small size. */
-  .pillband--overflow {
-    border-top: 1px dashed var(--lux-border-strong);
-    padding-top: var(--lux-space-1_5);
-    padding-left: var(--lux-space-5);
-  }
-  /* A2 (Auke, 26 Jul): the round teal sub-pills are gone. Both rows are now SegmentedControl — the same
-     connected square choice-list as the header — so .pill / .lradio and their variants have no markup
-     left to style and were deleted rather than left to rot. The two GROUPS are still tellable apart
-     without colour and, since A-40, without a caption either: the overflow row has the dashed rule above
-     it, a 24px indent and the smaller size. */
-
-  /* ---- The radio chains, in the original's stacked rows: a group word, then the options. */
-  .radioarea {
+    border-radius: 0 0 var(--lux-radius-md) var(--lux-radius-md);
+    padding: 10px 12px;
     display: flex;
     flex-direction: column;
-    gap: var(--lux-space-1_5);
-    padding: var(--lux-space-3);
+    gap: 10px;
   }
-  .radioarea__actions { display: flex; justify-content: flex-end; }
-  .radioarea__empty { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
-  .radiorow { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--lux-space-2); }
-  /* A-40: a row whose group word is off the screen. No 84px gutter to reserve, so the strip starts at the
-     left edge of the card and the rows read as one stack of choices. */
-  .radiorow--bare { align-items: center; }
-  .radiorow__label {
+  .rc-head { display: flex; align-items: flex-start; gap: 9px; }
+  .rc-headmark {
     flex: none;
-    min-width: 84px;
-    font-size: var(--lux-text-xs);
-    font-weight: 700;
-    color: var(--lux-text-faint);
+    display: inline-flex;
+    background: var(--lux-accent-subtle);
+    color: var(--lux-accent);
+    border-radius: var(--lux-radius-sm);
+    padding: 5px;
   }
-
-  /* ---- The big blocky chart title, ABOVE the card, as the original writes it.
-     NOTE, measured: HolonBLOCK2CAPS covers 150 codepoints and has no U+2082, so the subscript 2 of
-     "CO₂-uitstoot" falls back per glyph (it already does in HOLONline2 body text — 168 codepoints,
-     also no U+2082). Listed for a later sitting, not fixable from inside this unit. */
-  .charthead {
-    display: flex;
-    align-items: center;
-    gap: var(--lux-space-2);
-    margin-top: var(--lux-space-2);
-  }
-  /* A-40 (Auke, 27 Jul): the right column's chart title must be the SAME SIZE as the left column's
-     section titles (SCENARIO / TYPES) and in the same teal. Those are ControlPanel's `.z1-heading`:
-     `font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display)`, letter-spacing 0.05em, uppercase,
-     colour --lux-accent. Every one of those five values is copied here, so the two columns now write
-     their headings identically. Size therefore drops 24px -> 18px and weight 600 -> 400.
-     Contrast of --lux-accent on --lux-surface, computed on the exact hexes: light #006b70 on #ffffff
-     6.29:1, dark #3aacb1 on #1d1d1b 6.20:1 — both over AA (4.5:1) even judged as normal-size text. */
-  .charthead__title {
+  .rc-heads { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .rc-title {
+    margin: 0;
     font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--lux-accent);
   }
-  /* De knop die de kerngetallen open- en dichtzet. Klein en rustig: hij mag de grafiek niet beconcurreren,
-     maar draagt zijn betekenis volledig in woorden (tonen/verbergen) plus de draaiende chevron. */
-  .kpitoggle {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--lux-space-1_5);
-    padding: var(--lux-space-1) var(--lux-space-2);
-    border: 1px solid var(--lux-border);
-    border-radius: var(--lux-radius-full);
-    background: var(--lux-surface);
-    font-family: var(--lux-font-heading);
-    font-size: var(--lux-text-xs);
-    font-weight: 600;
-    color: var(--lux-text-muted);
-    cursor: pointer;
-  }
-  .kpitoggle:hover { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
-  .kpitoggle:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
-  .kpitoggle__chev { transition: transform var(--lux-transition); }
-  .kpitoggle__chev--open { transform: rotate(180deg); }
-
-  /* ---- The two ring gauges under the belastingduurkromme (Max. afname / Max levering).
-     The ring is a full circle in the original too — decoration, not an arc reading — so the NUMBER and
-     the WORD above it carry the meaning and the colour is the third cue only. */
-  .gauges { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--lux-space-6); margin-top: var(--lux-space-4); }
-  .gauge { text-align: center; }
-  .gauge__label {
-    font-family: var(--lux-font-heading);
-    font-size: var(--lux-text-sm);
-    color: var(--lux-text-muted);
-    margin-bottom: var(--lux-space-2);
-  }
-  .gauge__ring {
-    display: grid;
+  .rc-sub { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+  .rc-tools { margin-left: auto; align-self: flex-start; flex: none; display: flex; align-items: center; gap: 4px; }
+  .rc-tool {
+    display: inline-grid;
     place-items: center;
-    width: 104px; height: 104px;
-    border-radius: var(--lux-radius-full);
-    border: 5px solid var(--lux-border-strong);
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--lux-border-strong);
+    border-radius: var(--lux-radius-sm);
+    color: var(--lux-text-muted);
   }
-  .gauge__ring--delivery { border-color: var(--lux-gauge-delivery); }
-  .gauge__ring--feedin { border-color: var(--lux-gauge-feedin); }
-  .gauge__value {
-    font: 400 var(--lux-text-lg)/1 var(--lux-font-display);
-    font-variant-numeric: tabular-nums;
-    color: var(--lux-text);
-  }
-  .gauge__unit { font-family: var(--lux-font-body); font-size: var(--lux-text-xs); margin-left: 3px; }
+  .rc-tool:hover { color: var(--lux-accent); border-color: var(--lux-accent-border); }
 
-  /* ---- TOTALEN legend: swatch + NAME + MWh + share, exactly the three things the original prints. */
-  .totlegend { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--lux-space-3); margin-top: var(--lux-space-2); }
-  .totlegend__dir { font-size: var(--lux-text-xs); font-weight: 700; color: var(--lux-text-muted); }
-  .totlegend__row { display: flex; align-items: baseline; gap: var(--lux-space-1_5); font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
-  .totlegend__row--empty { color: var(--lux-text-faint); font-style: italic; }
-  /* corner-audit: exempt — legend dot, 9x9px, and its sibling below is a circle. Squaring one corner
-     of a 9px mark reads as a rendering fault, not as the house shape (A-35); and the square-vs-circle
-     contrast between these two IS the cue, so neither may drift. */
-  .totlegend__dot { flex: none; width: 9px; height: 9px; border-radius: 2px; border: 1px solid var(--lux-border-strong); }
-  .totlegend__name { color: var(--lux-text); }
-  .totlegend__val { margin-left: auto; font-variant-numeric: tabular-nums; }
-  /* R1: bij de periode-splitsing is er één drager, dus staan Import en Export in DEZELFDE kleur. Het verschil
-     zit in de tekst ("Import"/"Export"), in de arcering van de staaf, en hier in de VORM van de stip:
-     import = vierkantje, export = rondje. Kleur draagt niets. */
-  .totlegend__dot--export { border-radius: 50%; }
-  .totlegend__note {
-    margin-top: var(--lux-space-1);
-    font-size: var(--lux-text-xs);
+  .rc-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .rc-panelblock { position: relative; }
+  .rc-panel__h {
+    display: flex;
+    justify-content: space-between;
+    margin: 0 0 1px;
+    font: 700 var(--lux-text-xs)/1.2 var(--lux-font-body);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--lux-text-faint);
   }
+  .rc-panel__h span { font-weight: 400; letter-spacing: 0; text-transform: none; }
+  .rc-scale { display: flex; }
+  .rc-strong { color: var(--lux-text); font-variant-numeric: tabular-nums; }
 
-  /* ---- The CAPEX/OPEX configure banner (the original's clickable grey strip). */
-  .capexcfg {
+  /* ---- legends: two-up rows, marks in the colour of the thing they name ---------------------------------------- */
+  .rc-legend { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0; }
+  .rc-lrow { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 1px 0; font-size: var(--lux-text-xs); }
+  .rc-mark { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; align-self: center; }
+  .rc-mark--tlimp { background: color-mix(in srgb, var(--dv-cap) 50%, transparent); }
+  .rc-mark--tlexp { background: color-mix(in srgb, var(--dv-batt) 45%, transparent); }
+  .rc-mark--dash {
+    border-radius: 0;
+    background-color: transparent;
+    background-image: repeating-linear-gradient(to right, currentColor 0 4px, transparent 4px 7px);
+    background-size: 100% 2px;
+    background-position: 0 50%;
+    background-repeat: no-repeat;
+  }
+  .rc-lname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lux-text); }
+  .rc-lval { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--lux-text-muted); white-space: nowrap; }
+  .rc-lshare { font-variant-numeric: tabular-nums; color: var(--lux-text-faint); min-width: 42px; text-align: right; }
+
+  /* ---- Totals: two horizontal bars on one scale ----------------------------------------------------------------- */
+  .rc-tbars { display: flex; flex-direction: column; gap: 14px; }
+  .rc-tbar__top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+  .rc-tbar__name {
+    font: 700 var(--lux-text-xs)/1.2 var(--lux-font-body);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--lux-text-faint);
+  }
+  .rc-tbar__tot { font: 700 var(--lux-text-sm)/1.2 var(--lux-font-body); font-variant-numeric: tabular-nums; color: var(--lux-text); }
+  .rc-tbar__track {
+    position: relative;
+    display: flex;
+    height: 22px;
+    border-radius: var(--lux-radius-sm);
+    background: var(--lux-surface-2);
+    background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(20% - 1px), var(--lux-border) calc(20% - 1px), var(--lux-border) 20%);
+    overflow: hidden;
+  }
+  .rc-seg { display: block; height: 100%; min-width: 1px; flex: none; }
+  .rc-seg + .rc-seg { box-shadow: inset 1px 0 0 var(--lux-surface); }
+  .rc-tbar__leg { margin-top: 4px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+
+  .rc-note { margin: 2px 0 0; font: 400 var(--lux-text-xs)/1.35 var(--lux-font-body); color: var(--lux-text-muted); }
+
+  /* ---- key figures: thin rows, two-up --------------------------------------------------------------------------- */
+  .rc-kf { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+  .rc-kf__h {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 8px;
+    margin: 0 0 2px;
+    font: 700 var(--lux-text-xs)/1.3 var(--lux-font-body);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--lux-text-faint);
+  }
+  .rc-kf__h span { font-weight: 400; letter-spacing: 0; text-transform: none; }
+  .rc-kf__row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--lux-border);
+    font-size: var(--lux-text-sm);
+  }
+  .rc-kf__row:nth-last-of-type(-n + 2) { border-bottom: 0; }
+  .rc-kf__label { color: var(--lux-text-muted); min-width: 0; }
+  .rc-kf__val { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--lux-text); }
+  .rc-kf__unit { margin-left: 4px; font-weight: 400; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+  .rc-kf__delta { font-size: var(--lux-text-xs); color: var(--lux-accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* ---- states ------------------------------------------------------------------------------------------------ */
+  .rc-empty {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border: 1px dashed var(--lux-border-strong);
+    border-radius: var(--lux-radius-md);
+    padding: var(--lux-space-4);
+  }
+  .rc-empty__title { margin: 0; font-size: var(--lux-text-sm); color: var(--lux-text); }
+  .rc-empty__note { margin: 0; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+
+  .rc-cfg {
     display: block;
     width: 100%;
-    margin-bottom: var(--lux-space-2);
     padding: var(--lux-space-2) var(--lux-space-3);
     background: var(--lux-cta-bg);
     border: 1px solid var(--lux-border);
     border-radius: var(--lux-radius-sm);
     color: var(--lux-brand-black);
     font: 600 var(--lux-text-xs)/1.3 var(--lux-font-body);
-    cursor: pointer;
+    text-align: left;
   }
-  .capexcfg:hover { border-color: var(--lux-accent-border); }
-
-  /* The prose that keys a chart series. These eight spans set their --dv-* colour in an inline style
-     attribute (E0 audit §2.6): the token was already right, the inline attribute was the defect. Now classes
-     — and each one also
-     carries a SWATCH, hatched at the same angle as that series' ECharts decal where the series has one
-     (charts.ts DECAL[0] = 45°, DECAL[1] = 135°). So the word is tied to its bar by SHAPE; colour is
-     reinforcement, never the carrier (Auke is colourblind, DESIGN.md §0.3). */
-  .dv-key { font-weight: 600; }
-  .dv-key::before {
-    content: '';
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    margin-right: var(--lux-space-1);
-    vertical-align: -1px;
-    /* corner-audit: exempt — 9x9px chart-key swatch whose hatching has to match the ECharts decal
-       one-for-one. The house corner (A-35) would put a notch on the key that the bar in the chart
-       cannot have, so the shape tie the comment above describes would break. */
-    border-radius: 2px;
-    background-color: currentColor;
-  }
-  /* The stripe is the panel surface, so the chip reads as a cut-out in both themes and no colour literal
-     is introduced. Angle, not ink, is what has to match the bar. */
-  .dv-key--h1::before {
-    background-image: repeating-linear-gradient(45deg, var(--lux-surface) 0 1.5px, transparent 1.5px 4px);
-  }
-  .dv-key--h2::before {
-    background-image: repeating-linear-gradient(-45deg, var(--lux-surface) 0 1.5px, transparent 1.5px 4px);
-  }
-  .dv-key--batt { color: var(--dv-batt); }
-  .dv-key--cap  { color: var(--dv-cap); }
-  .dv-key--cat1 { color: var(--dv-cat-1); }
-  .dv-key--cat4 { color: var(--dv-cat-4); }
-  .dv-key--pv   { color: var(--dv-pv); }
+  .rc-cfg:hover { border-color: var(--lux-accent-border); }
 </style>
