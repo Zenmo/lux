@@ -21,6 +21,16 @@ export function resolveWin(period: string, bal: readonly number[] | null | undef
   const week = Math.round(168 / res)
   const day = Math.round(24 / res)
   if (period === 'jaar') return b.length ? { from: 0, samples: b.length } : null
+  // Live's two windows. The model year has no "now", so the honest week and day to open on are the ones the
+  // reader is looking for anyway: the week and the day of the highest offtake.
+  if (period === 'week') {
+    const s = peakWeekStartIndex(b as number[], res, 'delivery')
+    return s == null ? null : { from: s, samples: week }
+  }
+  if (period === 'oneDay') {
+    const s = peakDayStart(b, res, 'delivery')
+    return s == null ? null : { from: s, samples: day }
+  }
   if (period === 'pwWinter' || period === 'pwZomer') {
     const s = peakWeekStartIndex(b as number[], res, period === 'pwWinter' ? 'delivery' : 'feedin')
     return s == null ? null : { from: s, samples: week }
@@ -30,6 +40,20 @@ export function resolveWin(period: string, bal: readonly number[] | null | undef
     return s == null ? null : { from: s, samples: day }
   }
   return null
+}
+
+// THE TIME BAR'S OWN RANGE. Two grips over the period's window, in absolute quarter-hour indices so the
+// numbers under the picture are read off exactly the samples the picture draws. `t0`/`t1` are fractions of
+// that window (0..1), which is what a grip position is; the window can move under them (a period change
+// drops the trim entirely) without the fractions meaning something different.
+export function trimWin(win: Win | null, t0: number, t1: number): Win | null {
+  if (!win) return null
+  const lo = Math.max(0, Math.min(t0, t1))
+  const hi = Math.min(1, Math.max(t0, t1))
+  const from = win.from + Math.round(lo * win.samples)
+  const to = win.from + Math.round(hi * win.samples)
+  const samples = Math.max(2, to - from)
+  return { from, samples }
 }
 
 export function maskFor(period: string, res: number): ((i: number) => boolean) | null {

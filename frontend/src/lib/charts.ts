@@ -354,9 +354,15 @@ export function sankeyOption(s: SankeyData | undefined | null) {
     .map(([source, target, v]) => ({ source: sankeyName(source), target: sankeyName(target), value: v, srcId: source, tgtId: target }))
   const used = new Set<keyof typeof SANKEY_NODE>()
   for (const l of links) { used.add(l.srcId); used.add(l.tgtId) }
+  // A SINK'S NAME SITS INSIDE THE PICTURE. ECharts labels every node on its right, which puts the last
+  // column's text off the diagram and against the panel edge, where it wraps or is clipped in a rail this
+  // narrow. The nodes that are only ever a target are labelled on their left instead, so both columns read
+  // inward and the diagram keeps its full width. Feedback batch 2.
+  const isSink = (id: keyof typeof SANKEY_NODE): boolean => links.every((l) => l.srcId !== id)
   const data = [...used].map((id) => ({
     name: sankeyName(id),
     itemStyle: { color: cssVar(SANKEY_NODE[id]) },
+    ...(isSink(id) ? { label: { position: 'left' as const } } : {}),
   }))
   return {
     animation: false,

@@ -51,6 +51,8 @@ const VIEW_OPTS: Readonly<Record<string, Opt>> = {
 
 export const PERIOD_OPTS: Readonly<Record<string, Opt>> = {
   jaar: { id: 'jaar', labelKey: 'common.year', icon: 'cal-year' },
+  week: { id: 'week', labelKey: 'common.week', icon: 'cal-week' },
+  oneDay: { id: 'oneDay', labelKey: 'common.day', icon: 'sun-arc' },
   pwWinter: { id: 'pwWinter', labelKey: 'rc.period.peakWeekOfftake', icon: 'peak-week-high' },
   pwZomer: { id: 'pwZomer', labelKey: 'rc.period.peakWeekFeedin', icon: 'peak-week-low' },
   pdWinter: { id: 'pdWinter', labelKey: 'rc.period.peakDayOfftake', icon: 'peak-day-high' },
@@ -105,7 +107,10 @@ export function carrierChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: s
     case 'energyCosts': return { opts: [...ctx.ecCarriers, 'Totaal'].map(carrierOpt), lock: null }
     case 'co2': return { opts: [...ctx.co2Carriers, 'Totaal'].map(carrierOpt), lock: null }
     case 'sankey': return { opts: [carrierOpt('ALL')], lock: 'ALL' }
-    case 'profielen': case 'netbelasting': case 'batteries': case 'balans': case 'apparaten':
+    // Feedback batch 1: Profielen offers all three carriers on every view. Only electricity has a time
+    // series in the payload; the other two are honest empty states rather than an invented curve.
+    case 'profielen': return { opts: ['ELECTRICITY', 'HEAT', 'ALL'].map(carrierOpt), lock: null }
+    case 'netbelasting': case 'batteries': case 'balans': case 'apparaten':
     case 'gto': case 'gelijktijdigheid': return { opts: [carrierOpt('ELECTRICITY')], lock: 'ELECTRICITY' }
     default: return { opts: [], lock: null } // capexOpex, connectionCosts, totalCosts: no carrier at all
   }
@@ -114,8 +119,9 @@ export function carrierChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: s
 export function periodChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: string | null } {
   switch (sel.chart) {
     case 'profielen': {
-      const detail = sel.view === 'imexp' ? ['jaar', 'pwWinter', 'pwZomer', 'pdWinter', 'pdZomer'] : ['pwWinter', 'pwZomer', 'pdWinter', 'pdZomer']
-      return { opts: of(detail, PERIOD_OPTS), lock: null }
+      // Feedback batch 1: Live is a week or a day; the two reading views get the year and the four peaks.
+      const set = sel.view === 'live' ? ['week', 'oneDay'] : ['jaar', 'pwWinter', 'pwZomer', 'pdWinter', 'pdZomer']
+      return { opts: of(set, PERIOD_OPTS), lock: null }
     }
     case 'aansluitingen':
       if (sel.carrier !== 'ELECTRICITY') return { opts: of(['jaar'], PERIOD_OPTS), lock: 'jaar' }
@@ -127,6 +133,18 @@ export function periodChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: st
     default: return { opts: [], lock: null }
   }
 }
+
+// Feedback batch 2: two carriers and one view are drawn, struck through and inert wherever they are offered.
+// They keep their place — a choice that vanishes is one the reader stops looking for — but nothing can land
+// on them: not a click, not a hover preview, and not a fall-back when some other dimension moves.
+const DEAD_OPTS: Readonly<Record<string, ReadonlySet<string>>> = {
+  carrier: new Set(['HEAT', 'ALL']),
+  view: new Set(['heatmap']),
+}
+export function optDead(dim: Dim, id: string): boolean {
+  return DEAD_OPTS[dim]?.has(id) ?? false
+}
+const firstAlive = (opts: Opt[], dim: Dim): Opt | undefined => opts.find((o) => !optDead(dim, o.id)) ?? undefined
 
 export function stateOf(dim: Dim, sel: Sel, ctx: DimCtx): DimState {
   if (dim === 'mode' || dim === 'chart') return 'free'
@@ -159,13 +177,15 @@ export function currentOpt(dim: Dim, sel: Sel, ctx: DimCtx): Opt | null {
 function resolveCarrier(sel: Sel, ctx: DimCtx): string | null {
   const c = carrierChoicesFor(sel, ctx)
   if (c.opts.length === 0) return sel.carrier // dimension is off: the held value stays, out of sight
-  if (c.lock) return c.lock
-  return c.opts.some((o) => o.id === sel.carrier) ? sel.carrier : c.opts[0].id
+  if (c.lock) return c.lock                   // a lock is the chart's own answer, not one of the offered options
+  const held = sel.carrier != null && c.opts.some((o) => o.id === sel.carrier) && !optDead('carrier', sel.carrier)
+  return held ? sel.carrier : (firstAlive(c.opts, 'carrier') ?? c.opts[0]).id
 }
 function resolveView(sel: Sel, ctx: DimCtx): string | null {
   const vs = viewsFor(sel, ctx)
   if (vs.length === 0) return null
-  return vs.some((o) => o.id === sel.view) ? sel.view : vs[0].id
+  const held = sel.view != null && vs.some((o) => o.id === sel.view) && !optDead('view', sel.view)
+  return held ? sel.view : (firstAlive(vs, 'view') ?? vs[0]).id
 }
 function resolvePeriod(sel: Sel, ctx: DimCtx): string | null {
   const p = periodChoicesFor(sel, ctx)
@@ -194,15 +214,32 @@ export function pick(dim: Dim, id: string, sel: Sel, ctx: DimCtx): Sel {
     next.mode = id as ResultsMode
     if (!reachableCharts(next.mode).some((c) => c.id === next.chart && c.available)) {
       next.chart = firstAvailableChart(next.mode)
+      next.period = null
     }
   } else if (dim === 'chart') {
     const def = chartById(id)
     if (!def || !def.available) return sel
+    // A LOCKED value is not a choice, so it does not follow the reader to the next chart. Leaving Flows —
+    // which is always all carriers — used to hand "all carriers" to Profiles, which then opened on an empty
+    // panel for a carrier nobody picked. The freely-choosable dimension starts from its own first option.
+    const wasLocked = carrierChoicesFor(sel, ctx).lock
     next.chart = id
     if (def.mode && def.mode !== next.mode) next.mode = def.mode
+    if (wasLocked && !carrierChoicesFor(next, ctx).lock) next.carrier = null
+    // A NEW CHART OPENS ON ITS OWN FIRST PERIOD. Carrying the held one across looks thrifty and reads as a
+    // fault: arriving on Totalen with "piekweek afname" still set drew the window's import/export bars and
+    // took the Weergave cell away with it, because Totalen's two views are year totals. The period is the
+    // one dimension whose meaning changes completely from chart to chart, so it starts fresh. (Batch 2.)
+    if (next.chart !== sel.chart) next.period = null
   } else if (dim === 'view') {
+    if (optDead('view', id)) return sel
     next.view = id
+    // YOU NEVER LAND ON A VIEW THAT CANNOT DRAW. Consumptie/Productie offers Jaar because it was asked for,
+    // but the payload carries that pair as two week slices only — so arriving there with Jaar held from
+    // Import/Export opened an empty panel. Jaar stays choosable; it is simply not where you are put.
+    if (next.chart === 'profielen' && id === 'consprod' && next.period === 'jaar') next.period = 'pwWinter'
   } else if (dim === 'carrier') {
+    if (optDead('carrier', id)) return sel
     next.carrier = id
   } else {
     next.period = id
@@ -210,8 +247,12 @@ export function pick(dim: Dim, id: string, sel: Sel, ctx: DimCtx): Sel {
   return ensure(next, ctx)
 }
 
+// Feedback batch 1: Financieel and Duurzaamheid are out of service whatever the registry says — they are
+// drawn, struck through and inert, so the reader can see they are coming rather than that they vanished.
+const MODE_OFF: ReadonlySet<ResultsMode> = new Set<ResultsMode>(['economic', 'sustainability'])
+
 export function modeAvailable(mode: ResultsMode): boolean {
-  return availableCount(mode).available > 0
+  return !MODE_OFF.has(mode) && availableCount(mode).available > 0
 }
 export function firstAvailableChart(mode: ResultsMode): string {
   const list = reachableCharts(mode)
@@ -229,4 +270,4 @@ export function sameSel(a: Sel, b: Sel): boolean {
   return a.mode === b.mode && a.chart === b.chart && a.view === b.view && a.carrier === b.carrier && a.period === b.period
 }
 
-export const DEFAULT_SEL: Sel = { mode: 'energy', chart: 'profielen', view: 'live', carrier: 'ELECTRICITY', period: 'pwWinter' }
+export const DEFAULT_SEL: Sel = { mode: 'energy', chart: 'profielen', view: 'live', carrier: 'ELECTRICITY', period: 'week' }

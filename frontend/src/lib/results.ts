@@ -134,8 +134,10 @@ export const CHARTS: readonly ChartDef[] = [
  * merely asserted.
  */
 export const CHART_SELECTION: Readonly<Record<ResultsMode, readonly string[]>> = {
-  energy: ['profielen', 'aansluitingen', 'netbelasting', 'sankey', 'batteries', 'balans', 'apparaten', 'gto',
-    'gelijktijdigheid'],
+  // Feedback batch 1 (Auke, 20 Aug 2026): Opslag, Balans, Apparaten, GTO and Gelijktijdigheid leave the
+  // header. They stay in CHARTS above — the registry still knows them, and re-selecting them here is the
+  // one edit that brings them back — but they are not offered, so Energy is the design's four.
+  energy: ['profielen', 'aansluitingen', 'netbelasting', 'sankey'],
   economic: ['capexOpex', 'connectionCosts', 'energyCosts', 'totalCosts'],
   sustainability: ['co2'],
 } as const
