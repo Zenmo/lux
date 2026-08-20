@@ -11,12 +11,13 @@
 
   // `build` returns an ECharts option object; typed `any` at this boundary because the option builders live in
   // the (still-JS) charts.js. `label` is an optional a11y/debug hint AND the PNG-export filename stem.
-  let { build, height = 260, label = '', pointerMode = 'read', zoomable = false, xWindow = null, onwindow = undefined }:
+  let { build, height = 260, label = '', pointerMode = 'read', zoomable = false, xWindow = null, onwindow = undefined, onrange = undefined }:
     { build: () => any; height?: number; label?: string
-      pointerMode?: 'read' | 'zoom'                    // read = hover the values; zoom = drag the x range
+      pointerMode?: 'read' | 'zoom' | 'pan'            // read = hover; zoom = drag a range; pan = slide the range
       zoomable?: boolean                               // draw the rubber band and accept the two gestures
       xWindow?: { min: number; max: number } | null    // the x range to show; null = the builder's own
-      onwindow?: (w: { min: number; max: number } | null) => void } = $props()
+      onwindow?: (w: { min: number; max: number } | null) => void
+      onrange?: (r: { min: number; max: number } | null) => void } = $props()   // where the time bar stands
   let el: HTMLDivElement | undefined
   let chart: echarts.ECharts | undefined
   let band = $state<{ left: number; width: number; dir: 'in' | 'out' } | null>(null)
@@ -34,30 +35,105 @@
     return Number.isFinite(x) ? x : null
   }
   function axisNow(): { min: number; max: number } | null {
+    const z = dz()
+    if (z && natural) {
+      const span = natural.max - natural.min
+      return { min: natural.min + (z.start / 100) * span, max: natural.min + (z.end / 100) * span }
+    }
     if (xWindow) return xWindow
     const ax = (chart?.getOption() as { xAxis?: Array<{ min?: unknown; max?: unknown }> } | undefined)?.xAxis?.[0]
     if (ax && typeof ax.min === 'number' && typeof ax.max === 'number') return { min: ax.min, max: ax.max }
     return null
   }
+  // The builder's own bounds, remembered while nothing is zoomed: a pan may not slide past the ends of the
+  // data, and once xWindow is set the option no longer remembers where those ends were.
+  let natural: { min: number; max: number } | null = null
+  function rememberNatural(): void {
+    if (!chart || xWindow) return
+    const ax = (chart.getOption() as { xAxis?: Array<{ min?: unknown; max?: unknown }> }).xAxis?.[0]
+    if (ax && typeof ax.min === 'number' && typeof ax.max === 'number') natural = { min: ax.min, max: ax.max }
+  }
   function applyAxis(): void {
     if (!chart || !zoomable) return
-    if (xWindow) chart.setOption({ xAxis: { min: xWindow.min, max: xWindow.max } }, false)
+    rememberNatural()
+    if (xWindow && !hasDz()) chart.setOption({ xAxis: { min: xWindow.min, max: xWindow.max } }, false)
   }
 
-  let drag: { x0: number; v0: number } | null = null
+  // A BUILDER THAT SHIPS ITS OWN TIME BAR OWNS THE RANGE. yearBalanceOption carries a dataZoom slider under
+  // its axis; where that exists it is the one control, so the two pointer tools move IT rather than pinning
+  // the axis behind its back — otherwise the handles said one thing and the picture showed another.
+  function dz(): { start: number; end: number } | null {
+    const d = (chart?.getOption() as { dataZoom?: Array<{ start?: number; end?: number }> } | undefined)?.dataZoom
+    const first = d && d[0]
+    return first && typeof first.start === 'number' && typeof first.end === 'number' ? { start: first.start, end: first.end } : null
+  }
+  const hasDz = (): boolean => dz() !== null
+  function readRange(): { min: number; max: number } | null {
+    const z = dz()
+    if (z && natural) {
+      const span = natural.max - natural.min
+      return { min: natural.min + (z.start / 100) * span, max: natural.min + (z.end / 100) * span }
+    }
+    return axisNow()
+  }
+  function writeRange(min: number, max: number): void {
+    if (!chart) return
+    if (hasDz()) { chart.dispatchAction({ type: 'dataZoom', startValue: min, endValue: max }); return }
+    onwindow?.({ min, max })
+  }
+  // The slider's own position must survive a rebuild: setOption(opt, true) replaces the component and would
+  // otherwise snap the handles back to the full year on every re-render of the column.
+  function preservingZoom(run: () => void): void {
+    const before = dz()
+    run()
+    if (before && (before.start > 0.01 || before.end < 99.99)) {
+      chart?.dispatchAction({ type: 'dataZoom', start: before.start, end: before.end })
+    }
+  }
+  let lastReported: { min: number; max: number } | null = null
+  function reportRange(): void {
+    const z = dz()
+    const r = z && (z.start > 0.01 || z.end < 99.99) ? readRange() : null
+    const same = (!r && !lastReported) ||
+      (!!r && !!lastReported && Math.abs(r.min - lastReported.min) < 1e-6 && Math.abs(r.max - lastReported.max) < 1e-6)
+    if (same) return
+    lastReported = r
+    onrange?.(r)
+  }
+
+  let drag: { x0: number; v0: number; pan?: { min: number; max: number } } | null = null
   function onDown(e: PointerEvent): void {
-    if (!zoomable || pointerMode !== 'zoom' || !el) return
+    if (!zoomable || !el) return
+    if (pointerMode !== 'zoom' && pointerMode !== 'pan') return
     const v = xAt(e.clientX)
     if (v == null) return
     e.preventDefault()
-    drag = { x0: e.clientX - el.getBoundingClientRect().left, v0: v }
-    band = { left: drag.x0, width: 0, dir: 'in' }
+    const x0 = e.clientX - el.getBoundingClientRect().left
+    if (pointerMode === 'pan') {
+      const now = axisNow()
+      if (!now) return
+      drag = { x0, v0: v, pan: now }
+    } else {
+      drag = { x0, v0: v }
+      band = { left: x0, width: 0, dir: 'in' }
+    }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
   }
   function onMove(e: PointerEvent): void {
     if (!drag || !el) return
     const x = e.clientX - el.getBoundingClientRect().left
+    if (drag.pan) {
+      // THE GRABBED MOMENT STAYS UNDER THE POINTER. Written as a shift of the ORIGINAL window rather than of
+      // the current one: the axis is rewritten between moves, so a delta measured against what is on screen
+      // now would compound and the picture would run away from the hand.
+      const width = el.getBoundingClientRect().width
+      const span = drag.pan.max - drag.pan.min
+      let min = drag.pan.min - ((x - drag.x0) / Math.max(1, width)) * span
+      if (natural) min = Math.max(natural.min, Math.min(natural.max - span, min))
+      writeRange(min, min + span)
+      return
+    }
     band = { left: Math.min(drag.x0, x), width: Math.abs(x - drag.x0), dir: x < drag.x0 ? 'out' : 'in' }
   }
   function onUp(e: PointerEvent): void {
@@ -66,23 +142,24 @@
     const d = drag
     drag = null
     band = null
-    if (!d || !el) return
+    if (!d || !el || d.pan) return
     const width = el.getBoundingClientRect().width
     const x1 = e.clientX - el.getBoundingClientRect().left
     if (Math.abs(x1 - d.x0) < 6) return          // a press, not a drag
     const v1 = xAt(e.clientX)
     const now = axisNow()
     if (v1 == null || !now) return
-    if (x1 > d.x0) { onwindow?.({ min: Math.min(d.v0, v1), max: Math.max(d.v0, v1) }); return }
+    if (x1 > d.x0) { writeRange(Math.min(d.v0, v1), Math.max(d.v0, v1)); return }
     // dragging back is the exact inverse: what is on screen shrinks into the distance dragged across
     const span = now.max - now.min
     const frac = Math.max(0.04, Math.abs(x1 - d.x0) / Math.max(1, width))
     const grown = span / frac
     const left = now.min - (Math.min(d.x0, x1) / Math.max(1, width)) * grown
-    onwindow?.({ min: left, max: left + grown })
+    writeRange(left, left + grown)
   }
   function onDblClick(): void {
     if (!zoomable) return
+    if (hasDz()) { chart?.dispatchAction({ type: 'dataZoom', start: 0, end: 100 }); return }
     onwindow?.(null)
   }
 
@@ -95,6 +172,8 @@
         chart = echarts.init(el, null, { renderer: 'canvas' })
         try { chart.setOption(build(), true) } catch (e) { console.error('[ChartPanel] setOption failed:', e) }
         applyAxis()
+        chart.on('dataZoom', reportRange)
+        reportRange()
       } else if (tries++ < 200) {
         setTimeout(tryInit, 50)
       }
@@ -116,8 +195,10 @@
   $effect(() => {
     themeState.current
     build
-    chart?.setOption(build(), true)
-    applyAxis()
+    preservingZoom(() => {
+      chart?.setOption(build(), true)
+      applyAxis()
+    })
   })
 
   $effect(() => {
@@ -128,13 +209,13 @@
   $effect(() => {
     xWindow
     if (!chart || !zoomable) return
-    if (xWindow) chart.setOption({ xAxis: { min: xWindow.min, max: xWindow.max } }, false)
-    else chart.setOption(build(), true)
+    if (xWindow) { if (!hasDz()) chart.setOption({ xAxis: { min: xWindow.min, max: xWindow.max } }, false) }
+    else if (!hasDz()) chart.setOption(build(), true)
   })
 
   $effect(() => {
-    const zooming = zoomable && pointerMode === 'zoom'
-    chart?.setOption({ tooltip: { show: !zooming } }, false)
+    const driving = zoomable && (pointerMode === 'zoom' || pointerMode === 'pan')
+    chart?.setOption({ tooltip: { show: !driving } }, false)
   })
 
   // PNG export: getDataURL over the live canvas, on a SOLID surface background (so the file is legible when
@@ -159,7 +240,7 @@
 
 <!-- role=presentation: the drag is a pointer affordance over a canvas that carries its own aria label, and
      every range it can reach is also reachable from the Period cell, so it adds no keyboard-only path. -->
-<div class="group relative w-full" class:is-zoom={zoomable && pointerMode === 'zoom'}
+<div class="group relative w-full" class:is-zoom={zoomable && pointerMode === 'zoom'} class:is-pan={zoomable && pointerMode === 'pan'}
      role="presentation" onpointerdown={onDown} ondblclick={onDblClick}>
   <div bind:this={el} class="w-full" style="height:{height}px"></div>
   {#if band}
@@ -198,4 +279,6 @@
   }
   .cp-band[data-dir='out'] { background: none; border: 1px dashed var(--lux-accent); }
   .is-zoom { cursor: crosshair; touch-action: none; }
+  .is-pan { cursor: grab; touch-action: none; }
+  .is-pan:active { cursor: grabbing; }
 </style>

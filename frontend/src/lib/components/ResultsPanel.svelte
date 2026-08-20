@@ -26,7 +26,7 @@
   import { icon } from '../resultsIcons'
   import { DIM_ORDER, DIM_WORD, DIM_PANEL, PERIOD_OPTS, DEFAULT_SEL, type Dim, type Sel, type DimCtx, type Opt,
     stateOf, optionsOf, currentOpt, ensure, pick, sameSel, modeOptions, chartOptions, optDead } from '../resultsBar'
-  import { resolveWin, trimWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
+  import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
     windowBars, flowLegendRows, gridCurveRows, gridMasksFor, type BarSpec, type NetStats } from '../resultsData'
 
   interface TimeParams { steps: number; timeStep_h: number; runEndTime_h: number }
@@ -179,14 +179,22 @@
   const paneOverflowAt = $derived(paneOpts.findIndex((o) => o.overflow))
 
   // ---- data windows for the current selection ------------------------------------------------------------
-  // THE TIME BAR (batch 2). Two grips over the period's own window; everything the column prints for
-  // Import/Export — the curve, the key figures and the Showing sentence — reads the trimmed window, so the
-  // numbers can never describe a different stretch than the picture.
-  let trim = $state<{ t0: number; t1: number } | null>(null)
-  $effect(() => { void sel.chart; void sel.view; void sel.carrier; void sel.period; void data; trim = null })
+  // THE RANGE COMES FROM THE CHART'S OWN TIME BAR. yearBalanceOption ships a dataZoom slider under its axis;
+  // that bar is the control, and ChartPanel reports where its handles stand. Everything the column prints for
+  // Import/Export — the key figures and the Showing sentence — reads that range, so the numbers can never
+  // describe a different stretch than the picture. A second bar of our own used to sit under the legend
+  // saying the same thing twice; it is gone.
+  let chartRange = $state<{ min: number; max: number } | null>(null)
+  $effect(() => { void sel.chart; void sel.view; void sel.carrier; void sel.period; void data; chartRange = null })
 
   const winFull = $derived(sel.period ? resolveWin(sel.period, bal, timeStep) : null)
-  const winSel = $derived(trim ? trimWin(winFull, trim.t0, trim.t1) : winFull)
+  // the reported range is in the axis's own units (hours of the year for the year chart)
+  const winSel = $derived.by<ReturnType<typeof resolveWin>>(() => {
+    if (!chartRange || !winFull) return winFull
+    const from = Math.max(winFull.from, Math.round(chartRange.min / timeStep))
+    const to = Math.min(winFull.from + winFull.samples, Math.round(chartRange.max / timeStep))
+    return to - from >= 2 ? { from, samples: to - from } : winFull
+  })
   const maskSel = $derived(sel.period ? maskFor(sel.period, timeStep) : null)
   const perDay = $derived(Math.round(24 / timeStep))
   const profWeek = $derived<WeekSlice | undefined>(sel.period === 'pwZomer' || sel.period === 'pdZomer' ? data.summerWeek : data.winterWeek)
@@ -206,7 +214,6 @@
   // …and Consumptie/Productie over a YEAR has no series either: the payload's production/consumption pairs
   // are the two week slices only. Import/Export over a year is drawn off yearBalance_kW, which does exist.
   const profYearGap = $derived(sel.view === 'consprod' && sel.period === 'jaar')
-  const hasTimeBar = $derived(sel.chart === 'profielen' && sel.view === 'imexp' && profHasSeries && !!winFull)
   const imexpStats = $derived<NetStats>(netStats(bal, timeStep, winSel))
   const windowWord = $derived.by<string>(() => {
     if (!sel.period) return t('common.year').toLowerCase()
@@ -214,31 +221,8 @@
     return o ? t(o.labelKey).toLowerCase() : sel.period
   })
 
-  const TB_N = 200
-  const tbPath = $derived.by<string>(() => {
-    if (!hasTimeBar || !winFull) return ''
-    const step = winFull.samples / TB_N
-    const vals: number[] = []
-    for (let i = 0; i < TB_N; i++) {
-      const a = winFull.from + Math.floor(i * step)
-      const b = Math.max(a + 1, winFull.from + Math.floor((i + 1) * step))
-      let peak = 0, seen = false
-      for (let j = a; j < b && j < bal.length; j++) {
-        const v = bal[j]
-        if (!Number.isFinite(v)) continue
-        if (!seen || Math.abs(v) > Math.abs(peak)) { peak = v; seen = true }
-      }
-      vals.push(seen ? peak : 0)
-    }
-    let lo = Infinity, hi = -Infinity
-    for (const v of vals) { if (v < lo) lo = v; if (v > hi) hi = v }
-    if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi === lo) { lo = -1; hi = 1 }
-    const y = (v: number): number => 31 - ((v - lo) / (hi - lo)) * 28
-    return vals.map((v, i) => (i ? 'L' : 'M') + ((i / (TB_N - 1)) * 400).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ')
-  })
-
-  // A sample index as a moment, so the sentence and the grips can name what is on screen.
   const MONTHS_NL = $derived(monthsShort())
+  // A sample index as a moment, so the sentence can name the stretch the time bar is showing.
   function stampAt(idx: number): string {
     const hour = idx * timeStep
     let d = Math.floor(hour / 24)
@@ -249,64 +233,9 @@
     return `${d + 1} ${MONTHS_NL[m]} ${hh}:00`
   }
   const rangeWords = $derived.by<string>(() => {
-    if (!trim || !winSel) return ''
+    if (!chartRange || !winSel) return ''
     return `${stampAt(winSel.from)} – ${stampAt(winSel.from + winSel.samples)}`
   })
-
-  let tbEl = $state<HTMLDivElement | undefined>(undefined)
-  let tbDrag: 'left' | 'right' | 'move' | null = null
-  let tbGrab = 0
-  const tbFrac = (clientX: number): number => {
-    const r = tbEl?.getBoundingClientRect()
-    if (!r || r.width <= 0) return 0
-    return Math.max(0, Math.min(1, (clientX - r.left) / r.width))
-  }
-  function tbDown(e: PointerEvent): void {
-    if (!hasTimeBar) return
-    const f = tbFrac(e.clientX)
-    const cur = trim ?? { t0: 0, t1: 1 }
-    const dL = Math.abs(f - cur.t0), dR = Math.abs(f - cur.t1)
-    const reach = 0.03
-    tbDrag = dL <= reach || dR <= reach ? (dL <= dR ? 'left' : 'right') : (f > cur.t0 && f < cur.t1 ? 'move' : 'left')
-    if (tbDrag === 'left' && !(dL <= reach || dR <= reach)) { trim = { t0: f, t1: cur.t1 } }
-    tbGrab = f
-    if (!trim) trim = { t0: cur.t0, t1: cur.t1 }
-    e.preventDefault()
-    window.addEventListener('pointermove', tbMove)
-    window.addEventListener('pointerup', tbUp)
-  }
-  function tbMove(e: PointerEvent): void {
-    if (!tbDrag || !trim) return
-    const f = tbFrac(e.clientX)
-    const MIN = 0.01
-    if (tbDrag === 'left') trim = { t0: Math.min(f, trim.t1 - MIN), t1: trim.t1 }
-    else if (tbDrag === 'right') trim = { t0: trim.t0, t1: Math.max(f, trim.t0 + MIN) }
-    else {
-      const span = trim.t1 - trim.t0
-      let t0 = trim.t0 + (f - tbGrab)
-      t0 = Math.max(0, Math.min(1 - span, t0))
-      tbGrab = f
-      trim = { t0, t1: t0 + span }
-    }
-  }
-  function tbUp(): void {
-    window.removeEventListener('pointermove', tbMove)
-    window.removeEventListener('pointerup', tbUp)
-    tbDrag = null
-    if (trim && trim.t0 <= 0.001 && trim.t1 >= 0.999) trim = null // the whole window again: stop claiming a range
-  }
-  function tbKey(e: KeyboardEvent): void {
-    if (!hasTimeBar) return
-    const cur = trim ?? { t0: 0, t1: 1 }
-    const step = e.shiftKey ? 0.05 : 0.01
-    let next: { t0: number; t1: number } | null = null
-    if (e.key === 'ArrowLeft') next = { t0: Math.max(0, cur.t0 - step), t1: Math.max(0.01, cur.t1 - step) }
-    else if (e.key === 'ArrowRight') next = { t0: Math.min(0.99, cur.t0 + step), t1: Math.min(1, cur.t1 + step) }
-    else if (e.key === 'Home') next = null
-    else return
-    e.preventDefault()
-    trim = next
-  }
 
   const sliceMean = (arr: number[] | null | undefined, day: boolean, dayIdx: number): number => {
     let a = arr ?? []
@@ -357,7 +286,7 @@
   let heatScale = $state<HeatScaleId>('max')
 
   // Feedback batch 1: the two pointer tools, on the two Profielen views that draw a curve over time.
-  let pointerMode = $state<'read' | 'zoom'>('read')
+  let pointerMode = $state<'read' | 'zoom' | 'pan'>('read')
   // The zoomed x range lives here, not in the chart, so the two panels of Consumptie/Productie show the same
   // stretch. Any change of what is being drawn drops it — a range from last week's curve means nothing here.
   let xWindow = $state<{ min: number; max: number } | null>(null)
@@ -690,7 +619,7 @@
     if (cellHow('period') !== 'off' && sel.period) toks.push({ dim: 'period', text: word(sel.period, cellValue('period')).toLocaleLowerCase(), sep: ', ' })
     // A range dragged on the time bar is part of what you are looking at, so the sentence carries it — but it
     // is not a dimension with a panel behind it, so it is plain text rather than a door.
-    if (trim && rangeWords) toks.push({ dim: null, text: rangeWords, sep: ', ' })
+    if (chartRange && rangeWords) toks.push({ dim: null, text: rangeWords, sep: ', ' })
     return toks
   })
   const sentTitle = $derived((previewing ? t('rc.sent.previewing') : t('rc.sent.showing')) + ' ' + sentToks.map((x, i) => (i ? (x.sep ?? ' ') : '') + x.text).join('') + '.')
@@ -1033,6 +962,9 @@
               <button type="button" class="rc-mode" aria-pressed={pointerMode === 'zoom'}
                       title={t('rc.tool.zoom')} aria-label={t('rc.tool.zoom')}
                       onclick={() => (pointerMode = 'zoom')}>{@html icon('zoom', 15)}</button>
+              <button type="button" class="rc-mode" aria-pressed={pointerMode === 'pan'}
+                      title={t('rc.tool.pan')} aria-label={t('rc.tool.pan')}
+                      onclick={() => (pointerMode = 'pan')}>{@html icon('pan', 15)}</button>
             </span>
           {/if}
           {#if csvAction}
@@ -1073,8 +1005,8 @@
           {#if sel.view === 'live' || sel.view === 'imexp'}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('results.prof.carrier.net')} <span>kW</span></p>
-              {#if sel.view === 'imexp' && sel.period === 'jaar' && !trim}
-                <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} onwindow={(w) => (xWindow = w)} />
+              {#if sel.view === 'imexp' && sel.period === 'jaar'}
+                <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} onwindow={(w) => (xWindow = w)} onrange={(r) => (chartRange = r)} />
               {:else if winSel}
                 <ChartPanel build={() => windowBalanceOption(bal, timeStep, winSel.from, winSel.samples, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} onwindow={(w) => (xWindow = w)} />
               {/if}
@@ -1278,28 +1210,6 @@
         {/if}
         {#if sel.chart === 'netbelasting' && sel.view === 'duurkromme' && (capDel != null || capFeed != null)}
           <p class="rc-note">{t('rc.grid.limitNote')}</p>
-        {/if}
-
-        {#if hasTimeBar}
-          <!-- Below every graph and every legend, as a ruler for the whole column: the period's window drawn
-               out, with the shown range bright between two grips and the rest under the house backdrop. -->
-          <div class="rc-tb" bind:this={tbEl} role="slider" tabindex="0"
-               aria-label={tf('rc.tb.aria', { range: rangeWords || t('rc.tb.whole') })}
-               aria-valuemin="0" aria-valuemax="100"
-               aria-valuenow={Math.round(((trim?.t0 ?? 0) + (trim?.t1 ?? 1)) * 50)}
-               aria-valuetext={rangeWords || t('rc.tb.whole')}
-               onpointerdown={tbDown} onkeydown={tbKey}>
-            <svg class="rc-tb__svg" viewBox="0 0 400 34" preserveAspectRatio="none" aria-hidden="true">
-              <path class="rc-tb__line" d={tbPath} />
-            </svg>
-            {#if trim}
-              <span class="rc-tb__mask" style={`left:0;width:${(trim.t0 * 100).toFixed(3)}%`} aria-hidden="true"></span>
-              <span class="rc-tb__mask" style={`left:${(trim.t1 * 100).toFixed(3)}%;right:0`} aria-hidden="true"></span>
-            {/if}
-            <span class="rc-tb__grip" style={`left:${((trim?.t0 ?? 0) * 100).toFixed(3)}%`} aria-hidden="true"></span>
-            <span class="rc-tb__grip" style={`left:${((trim?.t1 ?? 1) * 100).toFixed(3)}%`} aria-hidden="true"></span>
-          </div>
-          <p class="rc-note rc-tb__note">{trim ? rangeWords : t('rc.tb.whole')}</p>
         {/if}
 
         {#if kfRows.length > 0}
@@ -1684,34 +1594,6 @@
   .rc-seg { display: block; height: 100%; min-width: 1px; flex: none; }
   .rc-seg + .rc-seg { box-shadow: inset 1px 0 0 var(--lux-surface); }
   .rc-tbar__leg { margin-top: 4px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
-
-  /* ---- the time bar ------------------------------------------------------------------------------------- */
-  .rc-tb {
-    position: relative;
-    display: block;
-    border-radius: var(--lux-radius-sm);
-    overflow: hidden;
-    background: var(--lux-surface-2);
-    touch-action: none;
-    cursor: ew-resize;
-  }
-  .rc-tb:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
-  .rc-tb__svg { display: block; width: 100%; height: 34px; }
-  .rc-tb__line { fill: none; stroke: var(--dv-net); stroke-width: 1; }
-  /* Everything OUTSIDE the range goes under the house backdrop — the same scrim a modal puts over the page —
-     so the range is the lit part and the months you are not looking at stay readable through it. */
-  .rc-tb__mask { position: absolute; top: 0; bottom: 0; background: var(--lux-backdrop); pointer-events: none; }
-  .rc-tb__grip {
-    position: absolute;
-    top: 3px;
-    bottom: 3px;
-    width: 5px;
-    margin-left: -2.5px;
-    border-radius: 3px;
-    background: var(--lux-accent);
-    pointer-events: none;
-  }
-  .rc-tb__note { font-variant-numeric: tabular-nums; }
 
   .rc-note { margin: 2px 0 0; font: 400 var(--lux-text-xs)/1.35 var(--lux-font-body); color: var(--lux-text-muted); }
 

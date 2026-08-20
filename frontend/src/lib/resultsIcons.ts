@@ -38,7 +38,11 @@ const PATHS: Readonly<Record<string, string>> = {
   iron: '<circle cx="8" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="14.5" cy="8" r="1.3" fill="currentColor" stroke="none"/><circle cx="10.5" cy="11.5" r="1.3" fill="currentColor" stroke="none"/><path d="M4 20.4c2.6-2.8 13.4-2.8 16 0"/><path d="M6.4 17.8c2-1.6 9.2-1.6 11.2 0"/>',
 
   'cal-year': '<rect x="3.4" y="4.6" width="17.2" height="16" rx="2"/><path d="M3.4 9.2h17.2M8 2.6v4M16 2.6v4"/><g fill="currentColor" stroke="none"><circle cx="7.6" cy="12.6" r="1"/><circle cx="12" cy="12.6" r="1"/><circle cx="16.4" cy="12.6" r="1"/><circle cx="7.6" cy="16.4" r="1"/><circle cx="12" cy="16.4" r="1"/><circle cx="16.4" cy="16.4" r="1"/></g>',
-  'cal-week': '<rect x="3" y="5" width="18" height="15.4" rx="2"/><path d="M3 9.6h18M8 3.2v3.6M16 3.2v3.6"/><rect x="5.4" y="12.4" width="13.2" height="5.4" rx="1" fill="currentColor" stroke="none"/>',
+  'cal-week': '<rect x="3.4" y="5.4" width="17.2" height="15.2" rx="2"/><path d="M3.4 10.2h17.2M8 3.2v4M16 3.2v4"/>' +
+    '<rect x="6" y="12.2" width="3.4" height="3" rx="0.7"/><rect x="10.3" y="12.2" width="3.4" height="3" rx="0.7"/><rect x="14.6" y="12.2" width="3.4" height="3" rx="0.7"/>' +
+    '<rect x="6" y="16.4" width="3.4" height="3" rx="0.7"/><rect x="10.3" y="16.4" width="3.4" height="3" rx="0.7"/>',
+  'cal-day': '<rect x="3.4" y="5.4" width="17.2" height="15.2" rx="2"/><path d="M3.4 10.2h17.2M8 3.2v4M16 3.2v4"/>' +
+    '<rect x="7.8" y="12.6" width="8.4" height="5.4" rx="1.1" fill="currentColor" stroke="none"/>',
   sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/>',
   snow: '<g fill="currentColor" stroke="none"><circle cx="8.9" cy="11.1" r="3.4"/><circle cx="12.5" cy="8.7" r="4.3"/><circle cx="16.2" cy="11.4" r="3.1"/><rect x="8.9" y="11.1" width="7.3" height="3.4"/></g><path d="M8.2 17.2 L7 20.4M12.4 17.2 L11.2 20.4M16.6 17.2 L15.4 20.4"/>',
   'sun-arc': '<path d="M2.4 19.6h19.2"/><path d="M5.6 19.6a6.4 6.4 0 0 1 12.8 0"/><circle cx="12" cy="13.2" r="2.7" fill="currentColor" stroke="none"/>',
@@ -47,10 +51,15 @@ const PATHS: Readonly<Record<string, string>> = {
   weekdays: '<rect x="3.4" y="5.4" width="17.2" height="15.2" rx="2"/><path d="M3.4 10.2h17.2"/><path d="M8 3.4v4"/><path d="M16 3.4v4"/><path d="M5.8 13.2h9.4v4.6H5.8z" fill="currentColor" stroke="none"/>',
   'peak-week-high': '<path d="M3.4 20.6h17.2"/><g fill="currentColor" stroke="none"><rect x="4" y="15" width="1.9" height="4.2"/><rect x="7" y="13" width="1.9" height="6.2"/><rect x="10" y="9.6" width="1.9" height="9.6"/><rect x="13" y="12.4" width="1.9" height="6.8"/><rect x="16" y="14.4" width="1.9" height="4.8"/></g><path d="m8.4 6.4 2.6-2.8 2.6 2.8"/>',
   'peak-week-low': '<path d="M3.4 20.6h17.2"/><g fill="currentColor" stroke="none"><rect x="4" y="11.6" width="1.9" height="7.6"/><rect x="7" y="13.4" width="1.9" height="5.8"/><rect x="10" y="16.6" width="1.9" height="2.6"/><rect x="13" y="13" width="1.9" height="6.2"/><rect x="16" y="11" width="1.9" height="8.2"/></g><path d="m8.4 6.2 2.6 2.8 2.6-2.8"/>',
-  'peak-day-high': '<path d="M2.6 20.4h18.8"/><path d="M4.4 20.4a7.6 7.6 0 0 1 15.2 0"/><circle cx="12" cy="12.8" r="1.9" fill="currentColor" stroke="none"/><path d="m9.4 6.6 2.6-2.8 2.6 2.8"/>',
-  'peak-day-low': '<path d="M2.6 20.4h18.8"/><path d="M4.4 20.4a7.6 7.6 0 0 1 15.2 0"/><circle cx="12" cy="12.8" r="1.9" fill="currentColor" stroke="none"/><path d="m9.4 4.2 2.6 2.8 2.6-2.8"/>',
+  'peak-day-high': '<path d="M3.4 20.6h17.2"/><rect x="10.4" y="9.6" width="3.2" height="9.6" fill="currentColor" stroke="none"/>' +
+    '<path d="m9.4 6.4 2.6-2.8 2.6 2.8"/>',
+  'peak-day-low': '<path d="M3.4 20.6h17.2"/><rect x="10.4" y="13.6" width="3.2" height="5.6" fill="currentColor" stroke="none"/>' +
+    '<path d="m9.4 3.8 2.6 2.8 2.6-2.8"/>',
   daynight: '<path d="M2.6 19.6h18.8"/><path d="M5 19.6a5.4 5.4 0 0 1 10.8 0"/><path d="M20.6 13.4a4.4 4.4 0 0 1-5.6-5.6 4.4 4.4 0 1 0 5.6 5.6Z"/>',
 
+  read: '<path d="M6.4 3.4v13.2l3.2-3.1 2.1 4.9 2.6-1.1-2-4.7h4.4Z"/><path d="M20.2 3.6v16.8"/>',
+  zoom: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 5.4 5.4"/><path d="M7.6 10.6h6"/><path d="M10.6 7.6v6"/>',
+  pan: '<path d="M3.4 12h17.2"/><path d="m7.2 8.2-3.8 3.8 3.8 3.8"/><path d="m16.8 8.2 3.8 3.8-3.8 3.8"/>',
   search: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 5.4 5.4"/>',
   check: '<path d="m4.6 12.4 5 5.2 9.8-11"/>',
   close: '<path d="m6.2 6.2 11.6 11.6M17.8 6.2 6.2 17.8"/>',
