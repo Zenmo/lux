@@ -528,10 +528,22 @@ public final class CatalogServer {
             // een eigen merk mee, hun AAN/UIT-stand - die de schuif "Actieve laadpalen in gebied" verzet - en de
             // WKT van de rij als die er een heeft. Alleen dat laatste is optioneel: Woonwijk vult de kolom niet,
             // Bedrijventerrein wel (CS1), dus de kaart moet met allebei overweg kunnen.
-            if (gc instanceof GCPublicCharger charger) {
-                m.put("kind", "PUBLIC_CHARGER");
-                m.put("active", charger.v_isActive);
-                m.put("polygon", connectedPolygonRing(charger));
+            // De losse ASSETS met een eigen vorm: laadpaal, zonnepark, windpark en netbatterij. Hun bouwers
+            // hangen er allemaal een GIS_Object aan (OL_GISObjectType CHARGER / SOLARFARM / WINDFARM / BATTERY),
+            // dus het type van DAT object is meteen de soort - de aansluiting hoeft er niet op te worden
+            // uitgevraagd. Panden blijven hier expres buiten: die hebben ook een GIS-object, maar hun omtrekken
+            // staan al in `buildings` en zouden dit antwoord verdubbelen.
+            List<GIS_Object> shapes = assetShapes(gc);
+            if (!shapes.isEmpty()) {
+                // MEERVOUD, niet enkelvoud: een aansluiting kan er meerdere dragen. Het windpark van
+                // Bedrijventerrein is het geval dat dat aantoont - vier rijen in Windfarms_*.xlsx met DEZELFDE
+                // gc_id (WF1), elk met een eigen polygon, dus vier molens aan een aansluiting. De bouwer hangt
+                // ze alle vier aan c_connectedGISObjects; hier kwam er tot nu toe maar een van door.
+                List<Object> rings = new ArrayList<>();
+                for (GIS_Object shape : shapes) rings.add(polygonRing(shape.p_GISRegion_coords, shape.p_GISObjectType));
+                m.put("gisType", shapes.get(0).p_GISObjectType.toString());
+                m.put("active", gc.v_isActive);
+                m.put("polygons", rings);
             }
             conns.add(m);
         }
@@ -627,16 +639,19 @@ public final class CatalogServer {
      * carry their id, centroid and grid-connection ids, and silently losing a clickable object would be worse
      * than an honest null. A malformed WKT is reported the same way instead of taking the whole endpoint down.
      */
-    private static List<Object> connectedPolygonRing(GridConnection gc) {
-        // De omtrek komt van het GIS-object dat de loader aan de aansluiting hangt (c_connectedGISObjects), niet
-        // van de aansluiting zelf: voor laadpalen bouwt f_createChargingStations er een van type CHARGER, met de
-        // WKT uit de rij of - staat die kolom leeg, zoals bij Woonwijk - een zelf gemaakte omtrek rond het
-        // coordinaat. Zo hoeft deze laag niet te weten waar de vorm vandaan komt.
+    /** De GIS-objecttypes die als LOSSE asset op de kaart horen - panden niet, die gaan via `buildings`. */
+    private static final Set<OL_GISObjectType> ASSET_SHAPES = EnumSet.of(
+            OL_GISObjectType.CHARGER, OL_GISObjectType.SOLARFARM, OL_GISObjectType.WINDFARM, OL_GISObjectType.BATTERY);
+
+    private static List<GIS_Object> assetShapes(GridConnection gc) {
+        // ELK aangehaakt GIS-object van een asset-soort met een leesbare omtrek, in de volgorde waarin de loader
+        // ze aanhaakte (= de rijvolgorde van het databestand).
+        List<GIS_Object> out = new ArrayList<>();
         for (GIS_Object obj : gc.c_connectedGISObjects) {
-            List<Object> ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType);
-            if (ring != null) return ring;
+            if (obj.p_GISObjectType == null || !ASSET_SHAPES.contains(obj.p_GISObjectType)) continue;
+            if (polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType) != null) out.add(obj);
         }
-        return null;
+        return out;
     }
 
     private static List<Object> polygonRing(String wkt, OL_GISObjectType type) {
@@ -695,6 +710,7 @@ public final class CatalogServer {
             }
             SimulationSession s = sessions.getSession(datasetParam(ex));
             Map<String, Object> body = readJsonBody(ex);
+            boolean modelWasReloaded = false;
 
             synchronized (s) {
                 // 1. scenario select (applies that scenario's presets), if present
@@ -712,6 +728,7 @@ public final class CatalogServer {
                             EnergyModel fresh = sessions.createEnergyModel(s.dataset);
                             BusinessparkScenario.applyScenario(fresh, scenario, new LoaderRandom.Seeded(BP_SCENARIO_SEED));
                             s.em = fresh;
+                            modelWasReloaded = true;   // een VERS model heeft nog geen doorrekening: zie stap 3
                             s.catalog = SliderCatalog.forProject(fresh, sessions.getDatasetSpec(s.dataset).getConfig());
                             s.appliedValues.clear(); // manual edits do not survive a fresh reload
                             s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
@@ -744,7 +761,11 @@ public final class CatalogServer {
                 //    stand waar de knop is losgelaten. Het jaar doorrekenen is de dure helft en blijft aan de
                 //    knop hangen; tot dan toont de resultatenkolom het laatst doorgerekende beeld, zoals hij
                 //    zelf ook zegt. Antwoord is alleen {scenario, values} - geen KPI's, want die zijn nog oud.
-                if ("false".equals(queryParams(ex.getRequestURI()).get("recompute"))) {
+                // ...maar NOOIT overslaan als het model zojuist is vervangen. De scenario-tak van
+                // Bedrijventerrein laadt een VERS model en dat heeft nog geen enkele doorrekening achter de rug;
+                // /results zou er dan op stuk lopen (waargenomen: HTTP 500 en een leeg scherm). Woonwijk past
+                // zijn scenario in het bestaande, al doorgerekende model toe en mag wel overslaan.
+                if ("false".equals(queryParams(ex.getRequestURI()).get("recompute")) && !modelWasReloaded) {
                     Map<String, Object> applied = new LinkedHashMap<>();
                     applied.put("scenario", s.scenario);
                     applied.put("values", s.catalog.currentValues(s.em));

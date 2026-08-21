@@ -192,7 +192,7 @@
     const connRanks = overlayActive() ? (overlayPaint.connRanks ?? {}) : {}
     return {
       type: 'FeatureCollection',
-      features: (g?.connections ?? []).filter((c) => !covered.has(c.id) && c.kind !== 'PUBLIC_CHARGER').map((c) => {
+      features: (g?.connections ?? []).filter((c) => !covered.has(c.id) && !GIS_ASSET_TYPES.includes(c.gisType)).map((c) => {
         const props = { id: c.id }
         const rank = connRanks[c.id]
         if (rank) props.ovl = rank
@@ -415,6 +415,15 @@
   // numeriek ("1122", de enquête-GC's) als tekstueel serveert, en `in` niet over types heen vergelijkt.
   const isSelPand = () => ['in', ['get', 'pandid'], ['literal', selPandIds()]]
   const isSelConn = () => ['in', ['to-string', ['get', 'id']], ['literal', (selection?.gcIds ?? []).map(String)]]
+  // De asset-vlakken lichten ook op bij een KALE klik op een aansluiting (selection.gcId), niet alleen wanneer
+  // die aansluiting in een pand-, filter- of e-hub-selectie zit. Elke asset is EEN feature (MultiPolygon), dus
+  // de vier molens van WF1 gaan samen aan.
+  const selAssetIds = () => {
+    const ids = (selection?.gcIds ?? []).map(String)
+    if (selection?.gcId && !ids.includes(String(selection.gcId))) ids.push(String(selection.gcId))
+    return ids
+  }
+  const isSelAsset = () => ['in', ['to-string', ['get', 'id']], ['literal', selAssetIds()]]
   const isSelNode = () => ['in', ['to-string', ['get', 'id']], ['literal', selection?.nodeId ? [String(selection.nodeId)] : []]]
   const withSel = (pred, on, off) => ['case', pred, on, off]
 
@@ -430,6 +439,7 @@
     // De ringen hebben wél een eigen bron: welke aansluitingen erin zitten hangt aan de selectie, niet
     // aan de panden. `line-color` hierboven en `circle-stroke-color` hier lezen allebei --lux-accent-strong,
     // dat per thema verschilt — dus zet retokenize() ze via dit pad allebei opnieuw.
+    if (map.getLayer('gis-asset-sel-fill')) map.setFilter('gis-asset-sel-fill', isSelAsset())
     map.getSource('sel-gc')?.setData(selGcFC())
     if (map.getLayer('sel-gc')) {
       map.setPaintProperty('sel-gc', 'circle-stroke-color', tok('--lux-accent-strong', '#6cc5c9'))
@@ -678,60 +688,74 @@
   }
   function refreshChargers() { map.getSource('chargers')?.setData(chargersFC(chargers)) }
 
-  // ── De laadpalen van de MOTOR (niet te verwarren met de Open Charge Map-laag hierboven, die losse
-  //    werkelijkheidscontext is). Deze komen uit /geo.connections met kind === 'PUBLIC_CHARGER' en staan er
-  //    alleen als ze AAN staan: f_setActive(false) haalt een aansluiting uit c_gridConnections, dus een
-  //    uitgezette laadpaal zit niet in het antwoord. De schuif "Actieve laadpalen in gebied" laat ze zo
-  //    verschijnen en verdwijnen. Draagt de rij een polygon (Bedrijventerrein CS1 wel, Woonwijk niet), dan
-  //    wordt de omtrek getekend; anders blijft het de punt. ──
-  const engineChargersOf = (g) => (g?.connections ?? []).filter((c) => c.kind === 'PUBLIC_CHARGER')
-  const engineChargerPointsFC = (g) => ({
+  // ── De LOSSE assets met een eigen omtrek: laadpaal, zonnepark, windpark en netbatterij. Ze komen uit
+  //    /geo.connections met een `gisType` (het type van het GIS-object dat de loader eraan hangt) en een
+  //    `polygon`. Niet te verwarren met de Open Charge Map-laag hierboven, die losse werkelijkheidscontext is.
+  //
+  //    Ze staan er alleen als ze AAN staan: f_setActive(false) haalt een aansluiting uit c_gridConnections, en
+  //    daar loopt /geo overheen. De schuif "Actieve laadpalen in gebied" laat de laadpalen zo verschijnen en
+  //    verdwijnen; App leest /geo opnieuw na elke bewerking.
+  //
+  //    HET VLAK IS HET KLIKDOEL, niet alleen de stip: de stip blijft er als houvast wanneer je ver uitzoomt
+  //    (een laadpaal-omtrek is dan een paar pixels), maar allebei de lagen openen dezelfde aansluiting. ──
+  const GIS_ASSET_TYPES = ['CHARGER', 'SOLARFARM', 'WINDFARM', 'BATTERY']
+  const gisAssetsOf = (g) => (g?.connections ?? []).filter((c) => GIS_ASSET_TYPES.includes(c.gisType) && (c.polygons ?? []).some((r) => (r ?? []).length > 2))
+  // Een aansluiting = EEN feature, desnoods met meerdere vlakken: WF1 draagt vier molens, en die horen bij
+  // elkaar te klikken en samen op te lichten. Vandaar MultiPolygon in plaats van een feature per ring.
+  // /geo levert elke ring als [[lat, lon], …] (de lat-eerste volgorde van de loader-parser); GeoJSON wil
+  // [lon, lat], dus hier draait hij om — dezelfde omkering die de pand-omtrekken ook ondergaan.
+  const gisAreasFC = (g) => ({
     type: 'FeatureCollection',
-    features: engineChargersOf(g).map((c) => ({
-      type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon, c.lat] }, properties: { id: c.id },
-    })),
-  })
-  const engineChargerAreasFC = (g) => ({
-    type: 'FeatureCollection',
-    // /geo levert de ring als [[lat, lon], …] (de lat-eerste volgorde van de loader-parser); GeoJSON wil
-    // [lon, lat], dus hier draait hij om — dezelfde omkering die de pand-omtrekken ook ondergaan.
-    features: engineChargersOf(g).filter((c) => (c.polygon ?? []).length > 2).map((c) => ({
+    features: gisAssetsOf(g).map((c) => ({
       type: 'Feature',
-      geometry: { type: 'Polygon', coordinates: [c.polygon.map(([lat, lon]) => [lon, lat])] },
-      properties: { id: c.id },
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: (c.polygons ?? []).filter((r) => (r ?? []).length > 2).map((r) => [r.map(([lat, lon]) => [lon, lat])]),
+      },
+      properties: { id: c.id, gisType: c.gisType },
     })),
   })
-  function addEngineChargerLayers() {
-    if (!geo || map.getSource('engine-chargers')) return
-    map.addSource('engine-charger-areas', { type: 'geojson', data: engineChargerAreasFC(geo) })
+  // Een kleur per soort, als MapLibre-match op dezelfde property die /geo meestuurt.
+  const byGisType = (suffix, fallback) => ['match', ['get', 'gisType'],
+    'CHARGER', dv('--dv-gis-charger' + suffix),
+    'SOLARFARM', dv('--dv-gis-solarfarm' + suffix),
+    'WINDFARM', dv('--dv-gis-windfarm' + suffix),
+    'BATTERY', dv('--dv-gis-battery' + suffix),
+    dv(fallback)]
+
+  function addGisAssetLayers() {
+    if (!geo || map.getSource('gis-assets')) return
+    map.addSource('gis-assets', { type: 'geojson', data: gisAreasFC(geo) })
     map.addLayer({
-      id: 'engine-charger-areas', type: 'fill', source: 'engine-charger-areas',
-      paint: { 'fill-color': dv('--dv-marker-charger'), 'fill-opacity': 0.35, 'fill-outline-color': dv('--dv-marker-charger-halo') },
+      id: 'gis-asset-fill', type: 'fill', source: 'gis-assets',
+      // 0.45 liet het windpark doorschijnen: wit op 45 % over een donkere ondergrond wordt grijs, niet wit.
+      // Deze vlakken zijn kleine, losse objecten (geen pand-vlakken die het halve scherm vullen), dus ze mogen
+      // dekkend staan - dan draagt elke soort zijn eigen kleur zoals bedoeld.
+      paint: { 'fill-color': byGisType('', '--dv-unknown'), 'fill-opacity': 0.92 },
     })
-    map.addSource('engine-chargers', { type: 'geojson', data: engineChargerPointsFC(geo) })
+    // Gekozen asset: dezelfde gele vulling als een gekozen pand (--lux-map-selected), boven de eigen kleur.
+    // Alleen de FILTER beweegt (applySelection); kleur en dekking staan vast, want dit is een klasse.
     map.addLayer({
-      id: 'engine-chargers', type: 'circle', source: 'engine-chargers',
-      paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 7],
-        'circle-color': dv('--dv-marker-charger'), 'circle-opacity': 0.95,
-        'circle-stroke-width': 2, 'circle-stroke-color': dv('--dv-marker-charger-halo'),
-      },
+      id: 'gis-asset-sel-fill', type: 'fill', source: 'gis-assets',
+      filter: ['in', ['to-string', ['get', 'id']], ['literal', []]],
+      paint: { 'fill-color': dv('--lux-map-selected'), 'fill-opacity': 0.95 },
     })
-    map.on('mouseenter', 'engine-chargers', () => { map.getCanvas().style.cursor = 'pointer' })
-    map.on('mouseleave', 'engine-chargers', () => { map.getCanvas().style.cursor = '' })
-    map.on('click', 'engine-chargers', (e) => {
-      const id = e.features?.[0]?.properties?.id; if (!id) return
-      e.originalEvent._netHit = true
+    map.addLayer({
+      id: 'gis-asset-line', type: 'line', source: 'gis-assets',
+      paint: { 'line-color': byGisType('-line', '--dv-unknown'), 'line-width': 1.5 },
+    })
+    map.on('mouseenter', 'gis-asset-fill', () => { map.getCanvas().style.cursor = 'pointer' })
+    map.on('mouseleave', 'gis-asset-fill', () => { map.getCanvas().style.cursor = '' })
+    map.on('click', 'gis-asset-fill', (e) => {
+      const id = e.features?.[0]?.properties?.id
+      if (!id) return
+      e.originalEvent._netHit = true   // de achtergrond-klik mag de selectie hierna niet weer wissen
       onselect?.(String(id))
     })
   }
-  function refreshEngineChargers() {
-    if (!map.getSource('engine-chargers')) { addEngineChargerLayers(); return }
-    map.getSource('engine-chargers').setData(engineChargerPointsFC(geo))
-    map.getSource('engine-charger-areas').setData(engineChargerAreasFC(geo))
-  }
-  function applyChargerVisibility() {
-    if (map.getLayer('chargers')) map.setLayoutProperty('chargers', 'visibility', showChargers ? 'visible' : 'none')
+  function refreshGisAssets() {
+    if (!map.getSource('gis-assets')) { addGisAssetLayers(); return }
+    map.getSource('gis-assets').setData(gisAreasFC(geo))
   }
 
   function wireNetInteractions() {
@@ -1103,7 +1127,7 @@
       if (feeders) addFeederLayers()
       if (net) addNetLayers()
       if (chargers) addChargerLayers()
-      if (geo) addEngineChargerLayers()
+      if (geo) addGisAssetLayers()
       applyOverlay()
       applySelection()
       if (viewDim !== '2d') setViewDim(viewDim)
@@ -1130,7 +1154,7 @@
     const g = geo, b = buildings // eslint-disable-line no-unused-vars
     if (!map || !loaded || !g) return
     refreshData()
-    refreshEngineChargers()   // /geo is opnieuw gelezen: welke laadpalen AAN staan kan veranderd zijn
+    refreshGisAssets()   // /geo is opnieuw gelezen: welke assets AAN staan kan veranderd zijn
     fitTo(g)
   })
   // Net-laag: bij binnenkomst de lagen aanmaken; daarna alleen de data verversen. Zichtbaarheid apart.

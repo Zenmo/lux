@@ -903,7 +903,11 @@
         : buildingSel
       ? { pandid: buildingSel.pandid, pandids: [String(buildingSel.pandid)], gcIds: buildingSel.knownIds, activeGcId: buildingSel.index > 0 ? (buildingSel.connIds[buildingSel.index - 1] ?? null) : null }
       : { pandid: null, pandids: [], gcIds: [], activeGcId: null })
-  const mapSelection = $derived({ ...mapSelectionScope, nodeId: selectedNodeId })
+  // `gcIds` hierboven wordt alleen gevuld door een PAND-, filter- of e-hub-selectie. Een kale klik op een
+  // aansluiting zet alleen `selectedGcId`, en die haalde de kaart dus nooit — waardoor een aangeklikt zonnepark,
+  // windpark, batterij of laadpaal niet oplichtte terwijl een pand dat wel deed. Hij rijdt hier apart mee zodat
+  // de bestaande lagen (de ringen, de pand-vulling) hun eigen bron houden en alleen de asset-vlakken hem lezen.
+  const mapSelection = $derived({ ...mapSelectionScope, nodeId: selectedNodeId, gcId: selectedGcId })
   // Trafo-belasting voor de kaartkleuring, uit de bulk-/results-scalars (L4.4 gridNodes, 11 scalars per knoop):
   // grootste piek (afname of |teruglevering|) / capaciteit; null zonder capaciteit of doorrekening.
   const nodeLoads = $derived.by(() => {
@@ -1385,12 +1389,20 @@
     if (headerWrap !== nextWrap) headerWrap = nextWrap
   }
 
-  function onScenarioPick(name) {
-    if (!catalog) return
+  async function onScenarioPick(name) {
+    if (!catalog || busy) return
     // A scenario writes every slider it owns, so edits staged before it would be overwritten by the presets
     // on the server anyway; dropping them keeps what the rail shows and what the run will do the same thing.
     stagedValues = {}
     stagedScenario = name
+    // En dan meteen DOORREKENEN, niet pas als de knop wordt ingedrukt. Een scenario zet ASSETS aan en uit - de
+    // buurtbatterij van Bedrijventerrein, B1/B2/B3 van Woonwijk - en zulke aansluitingen gaan via f_setActive de
+    // c_gridConnections in of uit, waar /geo overheen loopt. Wachten zou betekenen dat de kaart tot dat moment
+    // iets anders toont dan het model heeft.
+    // De goedkope apply-en-meld-route kan hier NIET: Bedrijventerrein bouwt bij een scenario een vers model, en
+    // daar is nog niets van doorgerekend - /results geeft dan 500. Dit is dus dezelfde volle route als de knop,
+    // alleen eerder. Extra kosten zijn er niet: dat doorrekenen stond hoe dan ook te wachten.
+    await runCalculation()
   }
 
 </script>

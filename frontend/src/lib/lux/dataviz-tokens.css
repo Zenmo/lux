@@ -271,6 +271,19 @@
   --dv-marker-charger: #a855f7;                   /* laadpunt-dot; radius grows with the number of points */
   --dv-marker-charger-halo: #ffffff;              /* 1.5 px stroke around it, so it reads on any basemap */
   --dv-marker-attach: #9a9a94;                    /* aansluitbrug-lijntje — same hex as --dv-vclass-unknown, on purpose */
+
+  /* De vier LOSSE assets met een eigen omtrek op de kaart (/geo.connections[].gisType). Elk paar is een vulling
+     plus een lijn: de vulling alleen is te zacht om op de lichte en de donkere ondergrond allebei te lezen, de
+     lijn geeft hem op beide een rand. Windpark is met opzet wit-met-zwart (Auke); de andere twee dragen de
+     gebruikelijke kleur van hun soort, iets gedempt zodat ze naast de pand-vlakken niet gaan schreeuwen. */
+  --dv-gis-charger: #a855f7;                      /* laadpaal    — zelfde paars als de losse laadpunt-dot */
+  --dv-gis-charger-line: #6b21a8;
+  --dv-gis-solarfarm: #e8b93a;                    /* zonnepark   — goudgeel, warm en niet fluor */
+  --dv-gis-solarfarm-line: #8a6412;
+  --dv-gis-windfarm: #f4f6f9;                     /* windpark    — wit met een zwarte lijn eromheen */
+  --dv-gis-windfarm-line: #10141a;
+  --dv-gis-battery: #e2504a;                      /* netbatterij — rood, iets naar baksteen zodat het niet gloeit */
+  --dv-gis-battery-line: #7d221e;
   --dv-scrim-hatch: rgba(12, 16, 22, 0.62);       /* hatch fill behind pattern-filled polygons */
   --dv-scrim-station-ring: rgba(6, 10, 15, 0.85); /* dark ring that keeps station dots readable on a light basemap */
 
