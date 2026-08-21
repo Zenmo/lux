@@ -54,18 +54,34 @@
     { value: 'woonwijk', label: t('app.dataset.residential'), icon: 'home', hideLabel: true,
       title: t('app.dataset.residential') },
   ])
-  // Kaart-chrome: aanzicht (2D/3D/3D+) en ondergrond. Donker/licht volgen het thema (guarded, in een effect hieronder).
+  // ── KAART-CHROME: AANZICHT EN ONDERGROND ─────────────────────────────────────────────
+  // TWEE AANZICHTEN (21 aug, op verzoek): 2D en 3D, waarbij "3D" de vóór die dag als "3D+" gelabelde stand
+  // is — de echte LoD2.2-daken. Alleen de KNOP is weg en het LABEL veranderd; de waarde heet in de code nog
+  // steeds `3dplus`, zodat MapView's aanzicht-tak ongemoeid blijft.
+  //
+  // DE OUDE `'3d'` (platte extrusie) BLIJFT EEN WEES: MapView kent hem nog volledig (setViewDim,
+  // extrusionLit, de is3d-tests), maar geen knop kiest hem meer. Weghalen zou meer zijn dan gevraagd én
+  // hij is geen dode tak: als de daken-GLB ontbreekt zet `setViewDim` bij `3dplus` de extrusie wéér
+  // zichtbaar, dus die code draagt nog steeds de terugval — alleen binnen `3dplus`, niet als eigen stand.
   const dims = [
     { value: '2d', label: '2D' },
-    { value: '3d', label: '3D' },
-    { value: '3dplus', label: '3D+' },
+    { value: '3dplus', label: '3D' },
   ]
   // 'kaart' = de thema-ondergrond (donker/licht volgt het thema automatisch) — dus geen aparte
-  // donker/licht-knoppen meer. PDOK en luchtfoto zijn vaste keuzes.
+  // donker/licht-knoppen meer. De luchtfoto staat daarnaast als vaste keuze in de balk.
+  //
+  // PDOK-GRIJS IS KNOPLOOS, NIET WEG (21 aug: eerst helemaal verwijderd, daarna teruggezet zónder knop).
+  // De BRT-achtergrondkaart WERKT nog volledig: de tegelbron staat in MapView (BASES.grijs), de
+  // bronvermelding staat in de labeltabel, en `'grijs'` is hieronder een GELDIGE waarde. Alleen de
+  // kaartbalk biedt hem niet meer aan. Vandaar twee lijsten die niet langer hetzelfde zijn:
+  //   BASEMAP_VALUES — wat de app ACCEPTEERT: de localStorage-sleutel `lux-basemap` wordt hiertegen
+  //                    getoetst, dus wie daar 'grijs' zet krijgt de grijskaart ook echt te zien.
+  //   basemaps       — wat de KNOPPENBALK toont. Zonder 'grijs'.
+  // Het verschil is opzet, geen slordigheid: haal 'grijs' uit BASEMAP_VALUES en de ondergrond is niet
+  // meer bereikbaar; zet hem in `basemaps` terug en de knop is terug.
   const BASEMAP_VALUES = ['kaart', 'grijs', 'luchtfoto']
   const basemaps = $derived([
     { value: 'kaart', label: t('app.basemap.map') },
-    { value: 'grijs', label: 'PDOK' },
     { value: 'luchtfoto', label: t('app.basemap.aerial') },
   ])
   // Deelbare URL: dataset + scenario + sliderwaarden staan in de hash (#ds=..&sc=..&s=<json>). Bij laden
@@ -88,14 +104,15 @@
     return 'businesspark'
   }
   let dataset = $state(initialDataset())
-  let viewDim = $state('2d')           // 2d | 3d | 3dplus
+  let viewDim = $state('2d')           // 2d | 3dplus  ('3d' bestaat nog in MapView, maar is knoploos — zie `dims`)
   // Ondergrond: onthouden over reloads; anders de thema-standaard (donker/licht).
   function initBasemap() {
     try { const s = localStorage.getItem('lux-basemap'); if (BASEMAP_VALUES.includes(s)) return s } catch { /* ignore */ }
     return 'kaart'
   }
   let basemap = $state(initBasemap())
-  // Wat de kaart echt krijgt: 'kaart' vertaalt naar donker/licht volgens het thema; PDOK/luchtfoto vast.
+  // Wat de kaart echt krijgt: 'kaart' vertaalt naar donker/licht volgens het thema; PDOK-grijs en de
+  // luchtfoto zijn vaste keuzes (PDOK alleen nog via `lux-basemap` in localStorage — zie BASEMAP_VALUES).
   const resolvedBasemap = $derived(basemap === 'kaart' ? (themeState.current === 'light' ? 'light' : 'dark') : basemap)
   // Eenmalige toe-te-passen gedeelde staat (scenario/sliders) uit de URL; geconsumeerd na de eerste live load.
   let pendingHashApply = hash0.s || hash0.sc ? { sc: hash0.sc, s: hash0.s } : null
@@ -870,7 +887,14 @@
     return [...s]
   })
 
-  const mapSelection = $derived(ehubState.open && nfatoIds.length
+  /**
+    * De GEKOZEN trafoknoop, voor de kaart. Tot 21 aug kreeg een trafoklik helemaal geen kaartmarkering: hij
+    * opende alleen het scope-paneel rechts, en welke van de knopen je had aangeklikt stond nergens meer.
+    * `scopeSel` is de enige plek waar dat staat, dus die is ook de bron. Alleen live: zonder engine is er
+    * geen /scope en zet onMapSelectNode niets.
+    */
+  const selectedNodeId = $derived(scopeSel?.type === 'node' ? scopeSel.id : null)
+  const mapSelectionScope = $derived(ehubState.open && nfatoIds.length
     ? { pandid: null, pandids: nfatoPandIds, gcIds: nfatoIds, activeGcId: ehubState.sendingGC ?? ehubState.recievingGC }
     : ehubState.open && ehubState.members.length
       ? { pandid: null, pandids: ehubPandIds, gcIds: ehubState.members, activeGcId: null }
@@ -879,6 +903,7 @@
         : buildingSel
       ? { pandid: buildingSel.pandid, pandids: [String(buildingSel.pandid)], gcIds: buildingSel.knownIds, activeGcId: buildingSel.index > 0 ? (buildingSel.connIds[buildingSel.index - 1] ?? null) : null }
       : { pandid: null, pandids: [], gcIds: [], activeGcId: null })
+  const mapSelection = $derived({ ...mapSelectionScope, nodeId: selectedNodeId })
   // Trafo-belasting voor de kaartkleuring, uit de bulk-/results-scalars (L4.4 gridNodes, 11 scalars per knoop):
   // grootste piek (afname of |teruglevering|) / capaciteit; null zonder capaciteit of doorrekening.
   const nodeLoads = $derived.by(() => {

@@ -6,11 +6,14 @@
   //   geo       = { gridNodes, connections }  (GET /geo of statische snapshot)
   //   buildings = FeatureCollection van pand-voetafdrukken (data/<ds>.buildings.geojson), props {pandid,conn_ids,h,bj,gd,...}
   //   viewDim   = '2d' | '3d' | '3dplus'   (aanzicht-toggle; 3d/3d+ kantelen isometrisch)
-  //   basemap   = 'dark' | 'light' | 'grijs' | 'luchtfoto'   (ondergrond; donker/licht volgen het thema in App)
+  //               '3d' is sinds 21 aug KNOPLOOS — App biedt alleen 2D en 3dplus aan; de tak blijft hier
+  //               staan omdat `3dplus` zonder daken-GLB precies op deze extrusie terugvalt (zie setViewDim)
+  //   basemap   = 'dark' | 'light' | 'grijs' | 'luchtfoto'   (ondergrond; donker/licht volgen het thema in
+  //               App. 'grijs' = de PDOK-BRT-kaart: werkend, maar sinds 21 aug zonder knop in de kaartbalk)
   import { onMount } from 'svelte'
   import maplibregl from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors } from '../map/roofs.js'
+  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors, setRoofFootprints, ROOF_LAYER_ID } from '../map/roofs.js'
   // ── DE ZON (kaart A-34, Auke's letter B: de demoversie) ────────────────────────────────────────────
   // solar.js zegt WAAR de zon staat (NOAA-formule, datum+uur+plaats), sunLight.js wat dat moet
   // OPLEVEREN op de drie oppervlakken die we kunnen verlichten, sunClock.svelte.js is de KLOK (één
@@ -56,11 +59,15 @@
   const DV_GUARD = '#6b7280'
   const dv = (name) => tok(name, DV_GUARD)
 
-  // ── Ondergronden (raster). Donker/licht = CARTO no-labels (thema); PDOK = BRT-grijs; luchtfoto = ortho25.
+  // ── Ondergronden (raster). Donker/licht = CARTO no-labels (thema); grijs = PDOK BRT-achtergrondkaart;
+  //    luchtfoto = PDOK ortho25.
   //    We zoomen altijd diep in op één gebied, dus het NL-masker uit de flex-lab-viewer is hier onnodig. ──
   //    THE FOUR `bg:` LITERALS BELOW STAY LITERAL — do not tokenise them (audit §2.4). They are matched to
   //    the third-party tile imagery, not to the LUX palette; a token would make the map flash the wrong
   //    colour under the PDOK-grijs and luchtfoto basemaps while their tiles load. ──
+  //    `grijs` HEEFT SINDS 21 AUG GEEN KNOP MEER, maar wel nog een bron: App biedt hem niet aan in de
+  //    kaartbalk en accepteert hem wél als waarde (localStorage `lux-basemap`), dus komt hij hier gewoon
+  //    binnen als `basemap === 'grijs'`. Deze tabel is de implementatie; de balk is de etalage.
   const BASES = {
     dark:      { tiles: ['https://a.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png'], attr: '© OpenStreetMap © CARTO', bg: '#0a0d12', dim: 0.85 },
     light:     { tiles: ['https://a.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png'], attr: '© OpenStreetMap © CARTO', bg: '#dfe4ea', dim: 1 },
@@ -117,6 +124,9 @@
     ['>=', ['get', 'ratio'], 0.8], dv(KNEL_TOKENS.hoog),
     ['>=', ['get', 'ratio'], 0.6], dv(KNEL_TOKENS.matig),
     dv(KNEL_TOKENS.laag)]
+  // Trafo-straal: normaal, en gekozen (+4 px — de vormcue naast de selectiekleur).
+  const GN_RADIUS = ['match', ['get', 'type'], 'HVMV', 9, 6]
+  const GN_RADIUS_SEL = ['match', ['get', 'type'], 'HVMV', 13, 10]
   // Zelfde niet-kleur-cue op de modelknopen: de halo groeit met de belastingklasse (2.0 -> 4.4 px).
   const gnKnelStroke = ['case',
     ['==', ['get', 'ratio'], null], 2.0,
@@ -127,8 +137,11 @@
 
   // Overlay-lagen van onder naar boven; de ondergrond wordt ONDER de eerste hiervan ingevoegd (net als flex-lab:
   // alleen de 'base'-raster verwisselen, nooit map.setStyle — dat zou alle GeoJSON-lagen wissen).
-  const OVERLAY_ORDER = ['houses-fill', 'houses-ovl-hatch', 'houses-line', 'houses-sel', 'houses-ext', 'conns-fallback', 'sel-gc', 'grid-nodes']
+  const OVERLAY_ORDER = ['houses-fill', 'houses-ovl-hatch', 'houses-sel-fill', 'houses-line', 'houses-sel', 'houses-ext', 'conns-fallback', 'sel-gc', 'grid-nodes']
   const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
+  // DE DRIE PUNT-LAGEN, en waarom ze een eigen lijst hebben: ze moeten ALTIJD bovenop liggen. Zie
+  // `raiseMarkers()` — de 3D+-dakenlaag komt na hen de stapel in en zou ze anders toedekken.
+  const MARKER_LAYERS = ['conns-fallback', 'sel-gc', 'grid-nodes']
 
   // Minimale inline-stijl: een egale LUX-achtergrond zodat 'load' METEEN valt (los van netwerk); de raster-
   // ondergrond en de lagen komen erna async erbovenop.
@@ -258,11 +271,20 @@
   // uitgeschreven als pandid -> kleur omdat een three.js-materiaal geen MapLibre-expressie leest.
   function applyRoofColors() {
     if (!map || !roofsOn) return
-    if (!overlayActive()) { setRoofColors(map, { colors: null, fallback: tok('--lux-accent-fill', '#007e84') }); return }
+    // De SELECTIE wint van de kaartlaagkleur, op alle drie de oppervlakken. Op de daken kan dat niet met
+    // een expressie (een three.js-materiaal leest er geen), dus schrijven we de gekozen panden gewoon als
+    // laatste in dezelfde tabel — één regel, en 3D+ hoeft niets eigens te weten over selectie.
+    const sel = selPandIds()
+    if (!overlayActive()) {
+      const colors = sel.length ? Object.fromEntries(sel.map((pid) => [pid, selColor()])) : null
+      setRoofColors(map, { colors, fallback: tok('--lux-accent-fill', '#007e84') })
+      return
+    }
     const colors = {}
     for (const [pandid, rank] of Object.entries(overlayPaint.ranks ?? {})) {
       colors[pandid] = dv(overlayToken(overlayPaint.id, Number(rank)))
     }
+    for (const pid of sel) colors[pid] = selColor()
     setRoofColors(map, { colors, fallback: overlayUnknown() })
   }
   function ovlMatch(table, fallback) {
@@ -272,7 +294,11 @@
     expr.push(fallback)
     return expr
   }
-  function applyOverlay() {
+  // Splitsing (21 aug): `applyOverlayPaint` zet alleen SCHILDER-eigenschappen, `applyOverlay` doet dat
+  // plus het opnieuw uploaden van de drie bronnen. Nodig omdat de SELECTIE nu in diezelfde drie paints zit
+  // (extrusie, vangnet-stip, trafoknoop): een klik moet ze hertekenen, maar hoeft de geojson niet opnieuw
+  // door de bus te sturen. applySelection roept daarom de paint-helft aan, en niets anders.
+  function applyOverlayPaint() {
     if (!map || !loaded) return
     // Debug-handle naast window.__zeroMap: G5 kan de kaartlaag-staat zo uitlezen zonder screenshot
     // (WebGL-screenshots bevriezen — DOM/queryRenderedFeatures is de betrouwbare route).
@@ -292,7 +318,8 @@
       map.setPaintProperty('houses-line', 'line-opacity', on ? 0.95 : 0.8)
     }
     if (map.getLayer('houses-ext')) {
-      map.setPaintProperty('houses-ext', 'fill-extrusion-color', on ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84'))
+      const extBase = on ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84')
+      map.setPaintProperty('houses-ext', 'fill-extrusion-color', withSel(isSelPand(), selColor(), extBase))
     }
     const is3d = viewDim === '3d' || viewDim === '3dplus'
     if (map.getLayer('houses-ovl-hatch')) {
@@ -303,26 +330,68 @@
     // Trafoknopen kleuren mee bij CONGESTION / GRID_NEIGHBOURS (het origineel kleurt gridnodes daar ook).
     if (map.getLayer('grid-nodes')) {
       const nodeOn = on && overlayPaint.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
-      map.setPaintProperty('grid-nodes', 'circle-color',
-        nodeOn ? ovlMatch(colors, overlayUnknown()) : (knelpunt ? gnKnelColor() : gnTypeColor()))
-      map.setPaintProperty('grid-nodes', 'circle-stroke-width', !nodeOn && knelpunt ? gnKnelStroke : 2)
+      const nodeBase = nodeOn ? ovlMatch(colors, overlayUnknown()) : (knelpunt ? gnKnelColor() : gnTypeColor())
+      map.setPaintProperty('grid-nodes', 'circle-color', withSel(isSelNode(), selColor(), nodeBase))
+      // De gekozen trafo groeit én krijgt een dikkere halo: twee vormcues naast de kleur, want een
+      // kaartlaag of de knelpuntmodus kleurt deze knopen zelf ook al (kleurenblind-regel, DESIGN.md).
+      map.setPaintProperty('grid-nodes', 'circle-radius',
+        withSel(isSelNode(), GN_RADIUS_SEL, GN_RADIUS))
+      map.setPaintProperty('grid-nodes', 'circle-stroke-width',
+        withSel(isSelNode(), 3.5, !nodeOn && knelpunt ? gnKnelStroke : 2))
     }
     // Aansluitingen zonder voetafdruk: kleur mee, en groeien met de rang (tweede, niet-kleur-cue).
     if (map.getLayer('conns-fallback')) {
-      map.setPaintProperty('conns-fallback', 'circle-color', on ? ovlMatch(colors, tok('--lux-text-muted', '#b9b7b0')) : tok('--lux-text-muted', '#b9b7b0'))
-      map.setPaintProperty('conns-fallback', 'circle-radius', on
-        ? ['interpolate', ['linear'], ['zoom'], 12, ['*', 1.4, ovlMatch(widths, 1)], 16, ['*', 2.4, ovlMatch(widths, 1)]]
-        : ['interpolate', ['linear'], ['zoom'], 12, 1.5, 16, 3.5])
-      map.setPaintProperty('conns-fallback', 'circle-opacity', on ? 0.9 : 0.65)
+      const connBase = on ? ovlMatch(colors, tok('--lux-text-muted', '#b9b7b0')) : tok('--lux-text-muted', '#b9b7b0')
+      map.setPaintProperty('conns-fallback', 'circle-color', withSel(isSelConn(), selColor(), connBase))
+      // ÉÉN zoom-`interpolate`, met de keuze in de STOPWAARDEN — niet twee interpolates in een `case`.
+      // MapLibre staat maar één zoom-gestuurde step/interpolate per expressie toe: schrijf je
+      // `['case', gekozen?, interpolate(...), interpolate(...)]`, dan keurt setPaintProperty de hele
+      // waarde af ("Only one zoom-based step or interpolate subexpression may be used") en houdt de laag
+      // stilzwijgend de straal die hij al had. Dat gebeurde hier sinds 21 aug, in álle standen: noch de
+      // rang-dikte van de kaartlaag noch de groei bij selectie kwam nog aan. Zo omgeschreven gelden ze
+      // allebei weer, met exact dezelfde getallen (12 -> 3.4/6.4 gekozen, 1.5/3.5 of rang-breedte niet).
+      map.setPaintProperty('conns-fallback', 'circle-radius', ['interpolate', ['linear'], ['zoom'],
+        12, withSel(isSelConn(), 3.4, on ? ['*', 1.4, ovlMatch(widths, 1)] : 1.5),
+        16, withSel(isSelConn(), 6.4, on ? ['*', 2.4, ovlMatch(widths, 1)] : 3.5)])
+      map.setPaintProperty('conns-fallback', 'circle-opacity', withSel(isSelConn(), 1, on ? 0.9 : 0.65))
+      map.setPaintProperty('conns-fallback', 'circle-stroke-width', withSel(isSelConn(), 1.6, 0))
     }
+  }
+
+  function applyOverlay() {
+    applyOverlayPaint()
+    if (!map || !loaded) return
     map.getSource('houses')?.setData(buildingsFC(buildings))
     map.getSource('conns-fallback')?.setData(fallbackFC(geo, buildings))
     map.getSource('grid-nodes')?.setData(nodeFC(geo))
   }
 
-  // ── Selectie op de kaart (de remake tint het aangeklikte pand + de mede-gevoede panden) ────────────────
-  // selection = { pandid, gcIds:[...], activeGcId }. Het pand krijgt een dikke accent-omtrek (dus niet enkel
-  // een kleurverschil), de aansluitingen van het pand een ring, en de ACTIEVE aansluiting een dikkere ring.
+  // ── Selectie op de kaart: HET OBJECT KLEURT, ÉN DE RING STAAT EROVERHEEN ──────────────────────────────
+  // selection = { pandid, pandids:[...], gcIds:[...], activeGcId, nodeId }.
+  //
+  // TWEE AANWIJZINGEN, NIET ÉÉN (21 aug, in twee stappen). Eerst was de ring vervangen dóór de kleur;
+  // daarna is de ring teruggezet zonder de kleur weer weg te halen. Ze doen namelijk niet hetzelfde:
+  //
+  //   DE KLEUR zegt WELK OBJECT gekozen is. Het object zelf kleurt — het pand (2D-vulling, 3D-extrusie én
+  //   3D+-dak), de trafoknoop, en de vangnet-stip van een aansluiting zonder voetafdruk. Eén selectiekleur
+  //   voor alle vier: `--lux-map-selected`. Dat token stond al in de stijlgids — het is de selectiekleur
+  //   van het origineel — met de aantekening "these tokens have no consumer yet; they are declared for the
+  //   map unit that will wire them" (lux/lux-tokens.css). Dit is die eenheid.
+  //
+  //   DE RING (`sel-gc`) zegt WELK ADRES actief is. Een cirkel met doorzichtige vulling en een accent-rand,
+  //   één per aansluiting van het gekozen pand: radius 8 + rand 3 voor het ACTIEVE adres, 5 + 1.6 voor de
+  //   rest. Dat kan de kleur niet overnemen — een pand is één vlak, ook met vijf aansluitingen erin, dus
+  //   een gekleurde polygoon kan `activeGcId` nergens kwijt. De ring is de enige plek op de kaart waar dat
+  //   staat; het rechterpaneel (spec §8) is de andere.
+  //
+  // Ze liggen dus over elkaar heen en dat is de bedoeling: het vlak eronder is de KEUZE, de ring erop is
+  // het ADRES BINNEN die keuze.
+  //
+  // KLEURENBLIND-REGEL (DESIGN.md): de kleur staat er nooit alleen voor. Het pand houdt zijn dikke omtrek,
+  // de trafo groeit en krijgt een dikkere halo, de stip groeit en krijgt een rand, en de ring is per
+  // definitie vorm. Dat is nodig ook: met een kaartlaag aan kleurt viridis-klasse 1 (#fde725) vlakbij deze
+  // selectiegele (#ffff00), en dan is de VORM het verschil.
+  /** De ringen: één punt per aansluiting van het gekozen pand, `active` = 1 voor het adres dat open staat. */
   function selGcFC() {
     const ids = new Set(selection?.gcIds ?? [])
     if (!ids.size) return { type: 'FeatureCollection', features: [] }
@@ -335,18 +404,39 @@
       })),
     }
   }
-  function applySelection() {
-    if (!map || !loaded) return
-    // G4-③: een FILTER-selectie omvat MEERDERE panden, dus de omtrek-laag krijgt een lijst i.p.v. één id.
-    // `pandid` blijft werken (G4-②'s pandklik) en telt gewoon als lijst van één.
-    const pands = selection?.pandids?.length
+  const selColor = () => dv('--lux-map-selected')
+  /** G4-③: een FILTER-selectie omvat MEERDERE panden; `pandid` (G4-②'s pandklik) telt als lijst van één. */
+  function selPandIds() {
+    return selection?.pandids?.length
       ? selection.pandids.map(String)
       : (selection?.pandid ? [String(selection.pandid)] : [])
+  }
+  // Drie predicaten voor de drie soorten object. `to-string` omdat de engine node- en aansluit-ids zowel
+  // numeriek ("1122", de enquête-GC's) als tekstueel serveert, en `in` niet over types heen vergelijkt.
+  const isSelPand = () => ['in', ['get', 'pandid'], ['literal', selPandIds()]]
+  const isSelConn = () => ['in', ['to-string', ['get', 'id']], ['literal', (selection?.gcIds ?? []).map(String)]]
+  const isSelNode = () => ['in', ['to-string', ['get', 'id']], ['literal', selection?.nodeId ? [String(selection.nodeId)] : []]]
+  const withSel = (pred, on, off) => ['case', pred, on, off]
+
+  function applySelection() {
+    if (!map || !loaded) return
+    const pands = selPandIds()
+    const inPands = ['in', ['get', 'pandid'], ['literal', pands]]
+    if (map.getLayer('houses-sel-fill')) map.setFilter('houses-sel-fill', inPands)
     if (map.getLayer('houses-sel')) {
-      map.setFilter('houses-sel', ['in', ['get', 'pandid'], ['literal', pands]])
+      map.setFilter('houses-sel', inPands)
       map.setPaintProperty('houses-sel', 'line-color', tok('--lux-accent-strong', '#6cc5c9'))
     }
+    // De ringen hebben wél een eigen bron: welke aansluitingen erin zitten hangt aan de selectie, niet
+    // aan de panden. `line-color` hierboven en `circle-stroke-color` hier lezen allebei --lux-accent-strong,
+    // dat per thema verschilt — dus zet retokenize() ze via dit pad allebei opnieuw.
     map.getSource('sel-gc')?.setData(selGcFC())
+    if (map.getLayer('sel-gc')) {
+      map.setPaintProperty('sel-gc', 'circle-stroke-color', tok('--lux-accent-strong', '#6cc5c9'))
+    }
+    // De extrusie, de vangnet-stip en de trafoknoop delen hun schilder-eigenschap met de kaartlaag, dus
+    // die gaan via dezelfde helper — de paint-helft, zonder de bronnen opnieuw te uploaden.
+    applyOverlayPaint()
   }
 
   // ── Net-lagen (elektriciteitsnet): lijnen per spanningsklasse (kleur+dikte+dash). Dash kan MapLibre niet
@@ -647,11 +737,22 @@
         'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.55, 17, 0.85],
       },
     })
+    // DE SELECTIEVULLING — boven de kaartlaagvulling en boven de arcering, zodat een gekozen pand ook met
+    // een kaartlaag aan meteen te zien is. Alleen de FILTER beweegt (applySelection); kleur en dekking
+    // staan vast, want dit is één klasse: gekozen of niet.
+    map.addLayer({
+      id: 'houses-sel-fill', type: 'fill', source: 'houses',
+      filter: ['in', ['get', 'pandid'], ['literal', []]],
+      paint: {
+        'fill-color': dv('--lux-map-selected'),
+        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.55, 16, 0.7, 19, 0.78],
+      },
+    })
     map.addLayer({
       id: 'houses-line', type: 'line', source: 'houses',
       paint: { 'line-color': tok('--lux-accent-strong', '#6cc5c9'), 'line-width': 0.6, 'line-opacity': 0.8 },
     })
-    // Selectie-omtrek van het aangeklikte pand (dik + accent; vorm-cue, niet alleen kleur).
+    // Selectie-omtrek van het aangeklikte pand (dik + accent; vorm-cue naast de vulling hierboven).
     map.addLayer({
       id: 'houses-sel', type: 'line', source: 'houses',
       filter: ['in', ['get', 'pandid'], ['literal', []]],
@@ -675,6 +776,8 @@
       },
     })
     // Aansluitingen van het GESELECTEERDE pand: ring per adres, dikkere ring voor het actieve adres.
+    // Staat BOVEN de extrusie en de vangnet-stip, zodat hij ook in 3D leesbaar blijft; de gekleurde
+    // vulling eronder blijft gewoon staan (zie het selectieblok hierboven — kleur = keuze, ring = adres).
     map.addSource('sel-gc', { type: 'geojson', data: selGcFC() })
     map.addLayer({
       id: 'sel-gc', type: 'circle', source: 'sel-gc',
@@ -689,7 +792,7 @@
     map.addLayer({
       id: 'grid-nodes', type: 'circle', source: 'grid-nodes',
       paint: {
-        'circle-radius': ['match', ['get', 'type'], 'HVMV', 9, 6],
+        'circle-radius': GN_RADIUS,
         'circle-color': knelpunt ? gnKnelColor() : gnTypeColor(),
         'circle-stroke-width': knelpunt ? gnKnelStroke : 2, 'circle-stroke-color': tok('--lux-surface', '#1d1d1b'),
       },
@@ -743,6 +846,24 @@
 
   // ── Aanzicht: 2D (plat), 3D (extrusie + isometrische kanteling), 3D+ (echte LoD2.2-daken) ──
   let roofsOn = false
+  /**
+   * DE PUNT-LAGEN WEER BOVENOP, na een 3D+-mount.
+   *
+   * WAAROM DIT MOET. De dakenlaag is `renderingMode: '3d'` en gaat ACHTERAAN de stijl de kaart in
+   * (roofs.js) — bewust, want de kabellijnen en de congestie-/storingsvlakken worden pas ná
+   * `addLayersOnce()` toegevoegd en staan daarom óók achteraan; grondvlakken horen niet over een gebouw.
+   * Maar daarmee kwamen de daken ook boven de drie PUNT-lagen, en die horen er juist wél overheen.
+   * MapLibre tekent alles na de eerste 3D-laag zonder dieptetest, puur in stijlvolgorde, dus "erboven"
+   * is hier letterlijk "later in de lijst". Met een dakdekking van 0,92 verdween de selectiering onder
+   * het dak zodra je in 3D een pand aanklikte — het zag eruit alsof hij áchter het gebouw zat.
+   *
+   * `moveLayer(id)` zonder tweede argument zet een laag achteraan; in bronvolgorde doorlopen houdt de
+   * onderlinge stapeling van de drie intact (stip < ring < trafoknoop).
+   */
+  function raiseMarkers() {
+    if (!map || !map.getLayer(ROOF_LAYER_ID)) return
+    for (const id of MARKER_LAYERS) if (map.getLayer(id)) map.moveLayer(id)
+  }
   async function setViewDim(dim) {
     if (!map || !loaded) return
     const is3d = dim === '3d' || dim === '3dplus'
@@ -752,10 +873,16 @@
     // (dekking 0) als hover-/klik-doel ónder de daken; faalt het (GLB/asset ontbreekt), val terug op
     // de zichtbare extrusie zodat 3D+ nooit een lege kaart is.
     if (wantRoofs) {
-      // De voetafdrukken gaan mee: zonder die koppeling kan de dakenlaag niet weten welke driehoek bij
-      // welk pand hoort, en valt 3D+ terug op één vlakke kleur (zie roofs.js, DE KAARTLAAG IN 3D+).
-      roofsOn = await roofsShow(map, dataset, tok('--lux-accent-fill', '#007e84'), buildings).catch(() => false)
-      if (roofsOn) applyRoofColors()
+      // GEEN `buildings` in deze aanroep: dan zou dit effect ook aan de statische pandenlaag hangen en
+      // start een gebiedswissel twee mounts tegelijk. De voetafdrukken lopen via hun eigen effect
+      // (setRoofFootprints hieronder), dat de koppeling rechtzet zodra ze binnen zijn.
+      const forDataset = dataset
+      const ok = await roofsShow(map, forDataset, tok('--lux-accent-fill', '#007e84')).catch(() => false)
+      // Wisselt het gebied terwijl de GLB laadt, dan is deze uitkomst verouderd: hem toch in `roofsOn`
+      // schrijven zette een geslaagde nieuwe mount weer op `false`, en 3D+ leek leeg.
+      if (forDataset !== dataset) return
+      roofsOn = ok
+      if (roofsOn) { raiseMarkers(); applyRoofColors() }
     } else if (roofsOn) {
       roofsHide(map); roofsOn = false
     }
@@ -765,6 +892,8 @@
     if (map.getLayer('houses-line')) map.setLayoutProperty('houses-line', 'visibility', is3d ? 'none' : 'visible')
     // De arceerlaag hoort bij de 2D-vulling; in 3D draagt de extrusie de kaartlaagkleur.
     if (map.getLayer('houses-ovl-hatch')) map.setLayoutProperty('houses-ovl-hatch', 'visibility', !is3d && overlayActive() ? 'visible' : 'none')
+    // De twee selectielagen zijn 2D-vlakken; in 3D(+) draagt de extrusie resp. het dak de selectiekleur.
+    if (map.getLayer('houses-sel-fill')) map.setLayoutProperty('houses-sel-fill', 'visibility', is3d ? 'none' : 'visible')
     if (map.getLayer('houses-sel')) map.setLayoutProperty('houses-sel', 'visibility', is3d ? 'none' : 'visible')
     if (map.getLayer('houses-ext')) {
       map.setLayoutProperty('houses-ext', 'visibility', is3d ? 'visible' : 'none')
@@ -939,6 +1068,10 @@
   // Reageer op prop-wijzigingen (elk effect leest alleen zijn eigen state → geen kruis-triggers).
   $effect(() => { const b = basemap; if (map && loaded) applyBase(b) })
   $effect(() => { const d = viewDim; if (map && loaded) setViewDim(d) })
+  // De BAG-voetafdrukken voeden de driehoek->pand-koppeling van de 3D+-daken. Bewust ZONDER `loaded`-poort:
+  // roofs.js onthoudt ze ook als er nog niets gemonteerd is, zodat de eerste mount ze al heeft. Bij een
+  // gebiedswissel komt de nieuwe GLB eerder binnen dan deze laag — dan herbouwt dit de koppeling.
+  $effect(() => { const b = buildings; setRoofFootprints(map, b) })
   $effect(() => {
     const g = geo, b = buildings // eslint-disable-line no-unused-vars
     if (!map || !loaded || !g) return
@@ -1012,11 +1145,18 @@
     return (geo?.connections ?? []).filter((c) => !covered.has(c.id)).length
   })
   const legendNodeCount = $derived((geo?.gridNodes ?? []).length)
-  // Hoeveel panden staan er in de selectie-omtrek (`houses-sel`)? Eén bij een pandklik, meer bij een
-  // filterselectie (G4-③).
+  // Hoeveel panden zijn er gekleurd als selectie (`houses-sel-fill` + `houses-sel`)? Eén bij een pandklik,
+  // meer bij een filterselectie (G4-③).
   const legendSelCount = $derived(
     selection?.pandids?.length ? selection.pandids.length : (selection?.pandid ? 1 : 0),
   )
+  // En hoeveel RINGEN staan er? Niet `gcIds.length`: de ring wordt alleen getekend voor aansluitingen die
+  // ook echt in `geo.connections` staan (met een coördinaat), dus tel precies wat `selGcFC()` bouwt.
+  const legendSelRingCount = $derived.by(() => {
+    const ids = new Set(selection?.gcIds ?? [])
+    if (!ids.size) return 0
+    return (geo?.connections ?? []).filter((c) => ids.has(c.id)).length
+  })
   // `hasMapSelection` stond hier: die vlag bediende alleen de "Selecteer een gebouw of trafostation"-pil,
   // en die is op 26 juli vervallen (Auke). `legendSelCount` blijft — de legenda telt er nog mee.
 
@@ -1028,8 +1168,8 @@
   // dus per definitie in. Daarom mag `attributionControl: false` in de constructor: we vervangen de
   // WEERGAVE, niet de vermelding.
   // Meer bronnen later = één `attribution:` erbij op de bron die je toevoegt; deze lijst pikt hem vanzelf op.
-  // VOLGORDE: de ondergrond ('base') eerst — dat is vandaag de PDOK-regel zodra de PDOK-kaart aanstaat —
-  // daarna de rest in stijlvolgorde, met dubbelen eruit.
+  // VOLGORDE: de ondergrond ('base') eerst — dat is vandaag de PDOK-regel zodra de grijskaart of de
+  // luchtfoto aanstaat — daarna de rest in stijlvolgorde, met dubbelen eruit.
   const BASE_SOURCE_ID = 'base'
   let mapSources = $state([])
   let sourcesOpen = $state(false)
@@ -1129,8 +1269,17 @@
     if (legendSelCount) {
       base.push({
         label: t(legendSelCount > 1 ? 'map.legend.selectionMany' : 'map.legend.selectionOne'),
-        shape: 'ring', color: 'var(--lux-accent-strong)', count: legendSelCount,
+        shape: 'square', color: 'var(--lux-map-selected)', count: legendSelCount,
         note: t('map.legend.selectionNote'),
+      })
+    }
+    // De ring is een TWEEDE rij, geen andere swatch voor dezelfde rij: hij telt iets anders (adressen,
+    // niet panden) en betekent iets anders (welk adres open staat, niet welk object gekozen is).
+    if (legendSelRingCount) {
+      base.push({
+        label: t('map.legend.selectionRing'),
+        shape: 'ring', color: 'var(--lux-accent-strong)', count: legendSelRingCount,
+        note: t('map.legend.selectionRingNote'),
       })
     }
     // Staat er een kaartlaag aan, dan schildert `houses-fill` NIET meer de accentkleur maar de
@@ -1242,7 +1391,8 @@
      vervallen zonder vervanging: wie de kaart ziet, klikt er ook op. Er komt dus GEEN andere hint voor terug. -->
 
 <!-- Z3 — "BRONNEN": ingeklapt één woord, opengeklapt de LIJST met de bronnen van deze kaart. Vervangt de
-     brontekst (het "PDOK"-regeltje) én MapLibre's ⓘ-schakelaar, die hier samen in dezelfde hoek stonden.
+     brontekst (het bronregeltje van de ondergrond) én MapLibre's ⓘ-schakelaar, die hier samen in dezelfde
+     hoek stonden.
      De inhoud komt uit de kaartstijl zelf (zie refreshSources), dus wat MapLibre had getoond staat er ook in.
      Één regel per bron: een bron erbij is een `attribution:` erbij, geen zin die je moet herschrijven. -->
 {#if mapSources.length}

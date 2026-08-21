@@ -242,7 +242,8 @@
          keep that, and give the selected building an outline as well as the yellow. --- */
   --lux-map-detailed: #000080;    /* gedetailleerd bedrijf */
   --lux-map-standard: #008080;    /* standaard bedrijf */
-  --lux-map-selected: #ffff00;    /* selectie — always with an outline as well */
+  --lux-map-selected: #ffff00;    /* selectie — always with an outline as well. CONSUMER: MapView.svelte
+                                     (houses-sel-fill, houses-ext, grid-nodes, conns-fallback, 3D+ roofs). */
   --lux-map-other: #dcdcdc;       /* overige gebouwen */
   --lux-map-marker: #008000;      /* de groene driehoek-markers */
   --lux-map-water: #00ffff;
@@ -444,8 +445,10 @@
          the land, and it keeps 64.8 deuteranopia distance from the standard-bedrijf teal — the
          brighter water candidates that reach 3:1 collapse to 25.6 against that teal, which is worse.
          Worst pair anywhere in the dark map set: 32.8 deuteranopia (standard vs overige), against
-         35.0 in the light set. These six tokens have no consumer yet; they are declared for the map
-         unit that will wire them. --- */
+         35.0 in the light set. WIRED SINCE 21 AUG: --lux-map-selected. MapView.svelte paints the chosen
+         object with it — de pand-vulling (2D), de extrusie (3D), het dak (3D+), de trafoknoop en de
+         vangnet-stip — and each of those keeps a shape cue next to the colour, which is what the
+         "always with an outline as well" note above asks for. The other five still have no consumer. --- */
   --lux-map-detailed: #aecbff;
   --lux-map-other: #5a6068;
   --lux-map-marker: #3fbf63;

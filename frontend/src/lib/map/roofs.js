@@ -9,9 +9,10 @@
 // Faalt veilig: ontbreekt de GLB/meta (of three), dan geeft showRoofs() `false` terug en valt het
 // 3D+-aanzicht in MapView.svelte netjes terug op de 3D-extrusie.
 //
-//   showRoofs(map, dataset, kleur, footprints) -> Promise<boolean>   // true als de daken echt gemount zijn
+//   showRoofs(map, dataset, kleur) -> Promise<boolean>   // true als de daken echt gemount zijn
 //   hideRoofs(map) -> void
 //   setRoofSun(map, sun) -> boolean                      // aim + colour the light; see THE SUN below
+//   setRoofFootprints(map, footprints) -> boolean        // (her)bouw de driehoek->pand-koppeling
 //   setRoofColors(map, spec) -> boolean                  // per-pand kleur; see THE KAARTLAAG IN 3D+ below
 //
 // ── DE KAARTLAAG IN 3D+ (21 aug) ────────────────────────────────────────────────────────────────────
@@ -29,6 +30,14 @@
 // bedrijventerrein 99,4 % van de driehoeken toegewezen aan 150 panden, woonwijk 100 % aan 654 panden.
 // Wat niet toegewezen raakt, houdt de terugvalkleur — nooit stilzwijgend de kleur van een buurpand.
 //
+// DE VOETAFDRUKKEN KOMEN APART BINNEN, NIET VIA showRoofs(). Ze zitten in een statische geojson die
+// ASYNCHROON laadt: bij een gebiedswissel staat de nieuwe GLB er eerder dan de nieuwe voetafdrukken, en
+// een koppeling die op dat moment gebouwd wordt haalt 0 %. Vandaar `setRoofFootprints()`, dat de laatste
+// stand onthoudt én een al gemonteerde mesh opnieuw koppelt. Dat scheelt ook een tweede reden: zou
+// showRoofs() de voetafdrukken als argument nemen, dan hangt MapView's aanzicht-effect óók aan
+// `buildings` en start een gebiedswissel TWEE mounts tegelijk — waarvan de trager afgeronde de laag van
+// de ander weer opruimt. `mountSeq` hieronder dekt de rest van die race af.
+//
 // ── THE SUN (26 Jul) ───────────────────────────────────────────────────────────────────────────────
 // This layer used to carry a light nailed to `position(-0.55, 0.67, 0.5)`. In the model's own axes
 // (east, north, up) that is elevation 30°, azimuth 320.6° — a sun standing high in the NORTH-WEST,
@@ -45,7 +54,9 @@ import maplibregl from 'maplibre-gl'
 
 // three.js is zwaar (~600 kB) en alleen nodig voor 3D+ — dus LUI geladen (eigen chunk) pas bij de
 // eerste keer dat iemand 3D+ kiest. Zo blijft de eerste paint van de app licht.
-const LAYER_ID = 'bag-roofs'
+/** De id van de dakenlaag. Geëxporteerd omdat MapView moet weten of hij gemonteerd is (zie raiseMarkers). */
+export const ROOF_LAYER_ID = 'bag-roofs'
+const LAYER_ID = ROOF_LAYER_ID
 let curLayer = null
 let curDataset = null
 let THREE = null
@@ -60,7 +71,13 @@ let lastSun = null
 // hetzelfde is). `lastColorSpec` onthoudt de laatste kleuropdracht zodat 3D+ ook na een hermontage
 // meteen in de kleuren van de actieve kaartlaag opkomt, net als de zon hierboven.
 let curPaint = null      // { mesh, pandIds: string[], vertPand: Int32Array, colorAttr }
+let curAnchor = null     // het anker van de gemonteerde GLB, nodig om opnieuw te koppelen
+let curFootprints = null // laatst bekende BAG-voetafdrukken (FeatureCollection), ook vóór de mount
 let lastColorSpec = null // { colors: Record<pandid, hex>|null, fallback: hex }
+// Volgnummer van de mount. showRoofs() is async (meta + GLB), dus twee snel opeenvolgende aanroepen —
+// gebied wisselen terwijl 3D+ aanstaat — lopen door elkaar. Alleen de LAATSTE mag nog iets doen: een
+// oudere die daarna terugkomt stopt, en ruimt zeker niet de laag van de nieuwere op.
+let mountSeq = 0
 // Alleen gebruikt als niemand ooit een zon heeft gezet (MapView doet dat bij elke kaart-load): zon
 // in het zuiden op 45°, een stand die op deze breedte tussen maart en september echt voorkomt.
 const FALLBACK_SUN = { azimuth: 180, elevation: 45, ambientHex: '#ffffff', ambientIntensity: 1.7, sunHex: '#fff6ea', sunIntensity: 1.3 }
@@ -72,15 +89,33 @@ async function ensureThree() {
   GLTFLoader = g.GLTFLoader
 }
 
-export async function showRoofs(map, dataset, kleur, footprints) {
+/**
+ * Monteer de daken van één gebied.
+ *
+ * MAG ZO VAAK AANGEROEPEN WORDEN ALS NODIG. MapView's aanzicht-effect draait bij een gebiedswissel
+ * MEERDERE keren — het leest `dataset` én `loaded`, en die bewegen dan allebei — dus overlappende
+ * aanroepen zijn de norm, niet de uitzondering. Twee dingen maken dat onschadelijk:
+ *  1. GEEN hideRoofs() vooraf. Dat was de bron van het lege 3D+ na een gebiedswissel: de oude laag ging
+ *     er meteen af, waarna er secondenlang niets stond én elke laat binnenkomende aanroep via `mountSeq`
+ *     de laag van zijn opvolger sloopte. De wissel gebeurt nu pas als de nieuwe geometrie klaar is.
+ *  2. `mountSeq`: alleen de LAATSTE aanroep mag de kaart aanraken. Een oudere die daarna terugkomt
+ *     haakt af zonder iets te verwijderen.
+ * Bewust GÉÉN samenvoegen van gelijke aanroepen tot één belofte: dat kostte een extra stuk staat dat
+ * bij precies de verkeerde volgorde bleef hangen, waarna élke volgende aanroep die dode belofte kreeg
+ * en 3D+ nooit meer opkwam. Twee keer laden is verspilling; nooit meer laden is een bug.
+ */
+export async function showRoofs(map, dataset, kleur) {
   if (!map) return false
   if (curLayer && curDataset === dataset && map.getLayer(LAYER_ID)) return true // al aan voor dit gebied
-  hideRoofs(map)
+  const my = ++mountSeq
   try {
     await ensureThree()
+    if (my !== mountSeq) return false
     const meta = await fetch(`data/${dataset}.roofs.meta.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
     if (!meta || !meta.anchor_lnglat) return false
+    if (my !== mountSeq) return false
     const gltf = await new GLTFLoader().loadAsync(`data/${dataset}.roofs.glb`)
+    if (my !== mountSeq) return false   // een nieuwere mount is begonnen; deze laat de kaart met rust
     const group = gltf.scene
 
     // Materiaal: dubbelzijdig (een omgedraaid vlak wordt nooit een zwart gat), + dakranden
@@ -101,16 +136,26 @@ export async function showRoofs(map, dataset, kleur, footprints) {
       o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), edgeMat))
       if (!mesh) mesh = o
     })
-    // Puntkleuren + de driehoek->pand-koppeling. Faalt de koppeling (geen voetafdrukken meegegeven, of
-    // een GLB zonder mesh), dan blijft alles één vlakke kleur — precies wat 3D+ hiervoor deed.
-    curPaint = mesh ? preparePaint(mesh, meta.anchor_lnglat, footprints) : null
+    // Puntkleuren + de driehoek->pand-koppeling, met de voetafdrukken die op DIT moment bekend zijn.
+    // Zijn dat er nog geen (of nog die van het vorige gebied), dan zet `setRoofFootprints()` het recht
+    // zodra de juiste binnen zijn. Faalt de koppeling helemaal, dan blijft alles één vlakke kleur —
+    // precies wat 3D+ hiervoor deed.
+    curAnchor = meta.anchor_lnglat
+    curPaint = mesh ? preparePaint(mesh, curAnchor, curFootprints) : null
+    if (typeof window !== 'undefined' && window.__zeroRoofs) window.__zeroRoofs.dataset = dataset
     applyColorSpec(lastColorSpec ?? { colors: null, fallback: kleur || '#007e84' })
 
+    if (my !== mountSeq) return false   // laatste kans om af te haken vóór we de kaart aanraken
+    dropLayer(map)                      // pas nu de vorige weg — zonder mountSeq-bump: dit Ís de nieuwe mount
     curLayer = makeLayer(meta.anchor_lnglat, group)
+    // ACHTERAAN, dus BOVEN de kabellijnen, de congestie- en storingsvlakken (die worden later toegevoegd
+    // en staan daarom bovenaan de stapel). Dat moet ook: het zijn grondvlakken, die horen niet over een
+    // gebouw heen. De PUNT-lagen moeten er juist wél overheen; MapView tilt ze na deze mount weer op.
     map.addLayer(curLayer)
     curDataset = dataset
     return true
   } catch (e) {
+    if (my !== mountSeq) return false   // afgekapt door een nieuwere mount: niet zijn laag opruimen
     console.error('roofs.js: 3D+ daken laden faalde —', e)
     // Opruimen: onAdd kan al halverwege zijn geweest (het maakt de lampen aan vóór de renderer, en
     // juist die renderer valt om als de WebGL-context weg is). Blijven die lampen staan, dan denkt
@@ -120,12 +165,35 @@ export async function showRoofs(map, dataset, kleur, footprints) {
   }
 }
 
-export function hideRoofs(map) {
+/** Alleen de laag uit de kaart halen — zonder de lopende mount af te kappen. */
+function dropLayer(map) {
   if (curLayer && map && map.getLayer(LAYER_ID)) { try { map.removeLayer(LAYER_ID) } catch { /* ignore */ } }
   curLayer = null
   curDataset = null
+}
+
+export function hideRoofs(map) {
+  mountSeq++        // kap een lopende showRoofs() af: die mag hierna niets meer monteren
+  dropLayer(map)
   curLights = null   // de lampen horen bij de verwijderde laag; lastSun blijft, voor de volgende mount
-  curPaint = null    // idem: de mesh is weg, maar lastColorSpec blijft voor de volgende mount
+  curPaint = null    // idem: de mesh is weg, maar lastColorSpec/curFootprints blijven voor de volgende mount
+  curAnchor = null
+}
+
+/**
+ * Geef de dakenlaag de BAG-voetafdrukken van het huidige gebied. Onthoudt ze altijd (ook als 3D+ nog niet
+ * aanstaat, zodat de volgende mount ze meteen heeft) en herbouwt de koppeling van een al gemonteerde mesh.
+ * MapView roept dit bij elke wissel van de statische pandenlaag; op een gebiedswissel is dat precies wat
+ * de eerste, met de oude voetafdrukken gebouwde koppeling rechtzet.
+ * Geeft `false` terug als er niets gemonteerd is — dan is er alleen onthouden, en dat is geen fout.
+ */
+export function setRoofFootprints(map, footprints) {
+  curFootprints = footprints
+  if (!curPaint?.mesh || !curAnchor || !THREE) return false
+  curPaint = preparePaint(curPaint.mesh, curAnchor, footprints)
+  applyColorSpec(lastColorSpec ?? { colors: null, fallback: '#007e84' })
+  map?.triggerRepaint()
+  return true
 }
 
 /**
