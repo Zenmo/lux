@@ -142,6 +142,12 @@ open class SimulationSession(
                         put("memberCount", members.size)
                     })
                     put("gelijktijdigheid", serializer.simultaneity(r))
+                    // Each member's OWN week slices, so the results column can split the profile charts per
+                    // connection. Read INSIDE the same synchronized block and from the same accumulators the
+                    // coop's own slices come from, so the parts and the whole are one run's numbers; read in
+                    // `memberIds` order so slot i is the same connection on every redraw (the palette is
+                    // assigned by position, and a colour that moves when the selection changes is a lie).
+                    put("members", serializer.memberSlices(members))
                 }
             } finally {
                 // Leave no trace, the same two steps `RapidRunSerializer.coopDetailMap` takes: remove the coop

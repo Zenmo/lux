@@ -47,6 +47,31 @@ data class ResultsData(
     val gelijktijdigheid: SimultaneityTotals? = null,
     /** One row per grid connection — the panel's CSV export and its "is this id ours?" test. Area scope only. */
     val gridConnections: Array<GridConnectionSummary> = emptyArray(),
+    /**
+     * Each member's OWN week slices, so the profile charts can be split per connection. COOP scope only;
+     * empty everywhere else, which is also what makes the results column's split toggle appear or not.
+     */
+    val members: Array<MemberSlices> = emptyArray(),
+)
+
+/**
+ * One coop member's contribution, as the two week slices the profile charts draw.
+ *
+ * The members of a coop sum to that coop's own [ResultsData.summerWeek] / [ResultsData.winterWeek] by
+ * construction: both come from the same per-connection accumulators, read once by
+ * `RapidRunSerializer.memberSlices`. So the stacked view and the aggregate view are the same numbers, drawn
+ * two ways — not a second calculation that could drift from the first.
+ *
+ * Only the WEEK slices are carried, not the year balance. See `RapidRunSerializer.memberSlices` for why.
+ */
+@JsExport
+@Serializable
+data class MemberSlices(
+    val id: String = "",
+    /** What the legend prints: owner name, else address, else the id. Never blank. */
+    val label: String = "",
+    val summerWeek: WeekSlice = WeekSlice(),
+    val winterWeek: WeekSlice = WeekSlice(),
 )
 
 /**
