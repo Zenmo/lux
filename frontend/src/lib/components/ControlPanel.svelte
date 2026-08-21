@@ -226,6 +226,10 @@
     return infoOf(infoTexts[`scenario${i + 1}`] ?? fallback)
   }
   function sliderInfo(def) {
+    // Een geblokkeerde rij draagt de reden van de bron zelf (G5-E3 `disabledReason`): waarom hij er wel staat
+    // en toch niet meegeeft. Die gaat voor op de gewone helptekst - bij een vastgezette knop is dat precies
+    // de vraag die de lezer heeft.
+    if (def.disabled && def.disabledReason) return infoOf(def.disabledReason)
     return infoOf((def.infoKey ? infoTexts[def.infoKey] : null) ?? tf('controls.info.slider', { name: def.label }))
   }
 </script>
@@ -396,12 +400,17 @@
           {#each page.sliders ?? [] as def (def.id)}
             <div class="z1-ctl" class:starts-block={BLOCK_STARTS_AT_SLIDER.has(def.id)}>
               <div class="z1-ctl-main">
+                <!-- G5-E3: een rij die de MOTOR als `disabled` aanlevert is zichtbaar maar niet te bedienen -
+                     de bron heeft er geen effect achter (of het effect zou de modelstaat slopen), en een knop
+                     die meegeeft maar niets doet is erger dan een knop die vastzit. De reden staat in de i-tje
+                     ernaast. Tot vandaag werd `def.disabled` hier niet doorgegeven en waren die rijen gewoon
+                     versleepbaar. -->
                 {#if def.kind === 'CHECKBOX'}
-                  <Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
+                  <Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} />
                 {:else if def.kind === 'ENUM'}
-                  <Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
+                  <Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} />
                 {:else}
-                  <Slider {def} bind:value={sliderValues[def.id]} {oninput} {oncommit} disabled={busy} />
+                  <Slider {def} bind:value={sliderValues[def.id]} {oninput} {oncommit} disabled={busy || !!def.disabled} />
                 {/if}
               </div>
               <div class="z1-ctl-info"><InfoPopover title={def.label} info={sliderInfo(def)} /></div>

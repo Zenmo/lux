@@ -233,8 +233,9 @@ public final class SliderCatalog {
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
                     presetsWW(20, 60, 60),
                     m -> houseHeatingTypePct(activeHouses(m), OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP),
-                    (m, v) -> SliderEffects.setHeatingSystems(m, new ArrayList<GridConnection>(activeHouses(m)),
-                            orderedHeatingHouses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, v)));
+                    (m, v) -> setHeatingClamped(m, activeHouses(m), orderedHeatingHouses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, v),
+                    null,
+                    m -> heatingTypeRange(activeHouses(m), OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP)));
 
             // Gas burner (GAS_BURNER target). Geen scenario-preset (de WW-scenario's sturen alleen de warmtepomp;
             // gas% volgt vanzelf uit de conversies). Deterministisch.
@@ -243,8 +244,9 @@ public final class SliderCatalog {
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
                     new LinkedHashMap<>(),
                     m -> houseHeatingTypePct(activeHouses(m), OL_GridConnectionHeatingType.GAS_BURNER),
-                    (m, v) -> SliderEffects.setHeatingSystems(m, new ArrayList<GridConnection>(activeHouses(m)),
-                            orderedHeatingHouses, OL_GridConnectionHeatingType.GAS_BURNER, v)));
+                    (m, v) -> setHeatingClamped(m, activeHouses(m), orderedHeatingHouses, OL_GridConnectionHeatingType.GAS_BURNER, v),
+                    null,
+                    m -> heatingTypeRange(activeHouses(m), OL_GridConnectionHeatingType.GAS_BURNER)));
 
             // Hybrid heat pump (HYBRID_HEATPUMP target — warmtepomp + gasbrander). Geen scenario-preset. Deterministisch.
             defs.add(new SliderDef(
@@ -252,8 +254,9 @@ public final class SliderCatalog {
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
                     new LinkedHashMap<>(),
                     m -> houseHeatingTypePct(activeHouses(m), OL_GridConnectionHeatingType.HYBRID_HEATPUMP),
-                    (m, v) -> SliderEffects.setHeatingSystems(m, new ArrayList<GridConnection>(activeHouses(m)),
-                            orderedHeatingHouses, OL_GridConnectionHeatingType.HYBRID_HEATPUMP, v)));
+                    (m, v) -> setHeatingClamped(m, activeHouses(m), orderedHeatingHouses, OL_GridConnectionHeatingType.HYBRID_HEATPUMP, v),
+                    null,
+                    m -> heatingTypeRange(activeHouses(m), OL_GridConnectionHeatingType.HYBRID_HEATPUMP)));
 
             // G5-E4 - Warmtenet (HT), DISTRICTHEAT. Zelfde vorm als de drie rijen hierboven: f_setHeatingSystems
             // kent DISTRICTHEAT (T2.1) en f_addHeatAsset bouwt er een warmte-afleverset voor, aangehaakt aan het
@@ -264,8 +267,9 @@ public final class SliderCatalog {
                     0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
                     new LinkedHashMap<>(),
                     m -> houseHeatingTypePct(activeHouses(m), OL_GridConnectionHeatingType.DISTRICTHEAT),
-                    (m, v) -> SliderEffects.setHeatingSystems(m, new ArrayList<GridConnection>(activeHouses(m)),
-                            orderedHeatingHouses, OL_GridConnectionHeatingType.DISTRICTHEAT, v)));
+                    (m, v) -> setHeatingClamped(m, activeHouses(m), orderedHeatingHouses, OL_GridConnectionHeatingType.DISTRICTHEAT, v),
+                    null,
+                    m -> heatingTypeRange(activeHouses(m), OL_GridConnectionHeatingType.DISTRICTHEAT)));
 
             // G5-E4 - Warmtenet (LT), LT_DISTRICTHEAT: ZICHTBAAR, NIET BEDIENBAAR, met de waarheid van de bron.
             // f_setHeatingSystems telt LT_DISTRICTHEAT wel mee, maar f_addHeatAsset (tabHeating:1010-1096) heeft er
@@ -391,8 +395,9 @@ public final class SliderCatalog {
                         0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
                         new LinkedHashMap<>(),
                         m -> companyHeatingTypePct(activeUtilities(m), type),
-                        (m, v) -> SliderEffects.setHeatingSystems(m, new ArrayList<GridConnection>(activeUtilities(m)),
-                                orderedHeatingCompanies, type, v)));
+                        (m, v) -> setHeatingClamped(m, activeUtilities(m), orderedHeatingCompanies, type, v),
+                        null,
+                        m -> heatingTypeRange(activeUtilities(m), type)));
             }
 
             // G5-E3 - e-boiler: ZICHTBAAR, NIET BEDIENBAAR, met de waarheid van de bron. De ActionCode van deze
@@ -665,6 +670,16 @@ public final class SliderCatalog {
         return out;
     }
 
+    public Map<String, double[]> currentRanges(EnergyModel em) {
+        // Alleen de schuiven waarvan het BEREIK uit de modelstaat komt. Dat bereik beweegt mee: zet je meer
+        // bedrijven op warmtepomp, dan is er minder over om nog om te zetten en zakt de bovengrens van de
+        // andere warmte-rijen. De interface leest ze terug na elke bewerking, zodat een knop nooit voorbij
+        // kan waar de bron nog kan komen.
+        LinkedHashMap<String, double[]> out = new LinkedHashMap<>();
+        for (SliderDef d : sliders) if (d.range() != null) out.put(d.id(), d.range().read(em));
+        return out;
+    }
+
     /** Apply a map of {@code sliderId -> value}. Unknown ids are ignored. Does NOT recompute (server batches). */
     public void applyValues(EnergyModel em, Map<String, Double> values) {
         for (SliderDef d : sliders) {
@@ -865,6 +880,46 @@ public final class SliderCatalog {
     }
 
     /** Active utility GCs (headless stand-in for uI_Tabs.f_getActiveSliderGridConnections_utilities). */
+    static double[] heatingTypeRange(List<? extends GridConnection> gcList, OL_GridConnectionHeatingType type) {
+        // Het BEREIK dat f_setHeatingSystems voor dit type kan halen, uit dezelfde tellingen die de bron zelf
+        // maakt (SliderEffects.setHeatingSystems r.492-505). Twee dingen zitten wel in de NOEMER maar kunnen
+        // nooit omgezet worden, en die maken 0..100 tot een leugen:
+        //   - SPOOK-installaties (f_getHeatingTypeIsGhost) tellen mee als warmte-installatie maar staan in geen
+        //     enkele pool, dus ze kunnen niet naar een ander type en niet weg van hun eigen type;
+        //   - CUSTOM wordt geteld maar krijgt in de bron helemaal geen pool - f_addHeatAsset kan het niet bouwen.
+        // Vraag je meer dan bereikbaar is, dan gooit de bron "No more GC left to change into raised slider type!"
+        // en bij verlagen onder het spook-aantal loopt hij op een null. Dit bereik is precies de rand daarvoor.
+        int total = 0, ownAll = 0, ownGhost = 0, othersConvertible = 0;
+        for (GridConnection gc : gcList) {
+            if (!gc.v_isActive || gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) continue;
+            total++;
+            OL_GridConnectionHeatingType heating = gc.f_getCurrentHeatingType();
+            boolean ghost = gc.f_getHeatingTypeIsGhost();
+            if (heating == type) { ownAll++; if (ghost) ownGhost++; }
+            else if (!ghost && heating != OL_GridConnectionHeatingType.CUSTOM) othersConvertible++;
+        }
+        if (total == 0) return new double[] {0, 0};
+        return new double[] {reachablePct(ownGhost, total, true), reachablePct(ownAll + othersConvertible, total, false)};
+    }
+
+    private static double reachablePct(int count, int total, boolean floorSide) {
+        // De bron rekent het doel om met roundToInt(total * pct / 100), dus het grootste TOONBARE percentage is
+        // het grootste hele getal waarvan dat doel nog binnen `count` valt (en omgekeerd voor de ondergrens).
+        for (int pct = 0; pct <= 100; pct++) {
+            int goal = (int) Math.floor(total * (floorSide ? pct : 100 - pct) / 100.0 + 0.5);
+            if (floorSide ? goal >= count : goal <= count) return floorSide ? pct : 100 - pct;
+        }
+        return floorSide ? 0 : 100;
+    }
+
+    private static void setHeatingClamped(EnergyModel em, List<? extends GridConnection> gcList, List<GridConnection> ordered, OL_GridConnectionHeatingType type, double pct) {
+        // De interface kent het bereik hierboven en laat de knop er niet voorbij, maar een verzoek kan ook uit
+        // een oud tabblad of met de hand komen. Klemmen in DEZE laag houdt SliderEffects verbatim en zorgt dat
+        // een onbereikbaar percentage het dichtstbijzijnde bereikbare doet in plaats van de server op te blazen.
+        double[] range = heatingTypeRange(gcList, type);
+        SliderEffects.setHeatingSystems(em, new ArrayList<GridConnection>(gcList), ordered, type, Math.min(range[1], Math.max(range[0], pct)));
+    }
+
     private static List<GCUtility> activeUtilities(EnergyModel em) {
         List<GCUtility> out = new ArrayList<>();
         for (GCUtility gc : em.UtilityConnections) if (gc.v_isActive) out.add(gc);
