@@ -33,7 +33,7 @@
   import { t, tf } from './i18n/labels'
   import { langState } from './i18n/lang.svelte'
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
-    ordinalOf, isCategorical, ENERGY_LABEL_ORDER } from './overlays'
+    parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER } from './overlays'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
@@ -226,25 +226,42 @@
   registerMapClickHandler('DEFAULT', (p) => {
     if (p.nodeId) { buildingSel = null; onMapSelectNode(p.nodeId); return }
     if (p.building) { selectBuilding({ ...p.building, connIds: clickedConnIds(p) }); return }
-    if (p.gcId) { buildingSel = null; onMapSelect(p.gcId) }
+    if (p.gcId) { buildingSel = null; onMapSelect(p.gcId); return }
+    clearMapSelection()  // niets geraakt: f_selectEnergyModel() — de staart van f_selectGISRegion
   })
   const onMapBuilding = (b) => dispatchMapClick({ lngLat: b.lngLat, building: { pandid: b.pandid, connIds: b.connIds } })
   const onMapNode = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, nodeId: id })
   const onMapConn = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, gcId: id })
+  // Klik op niets. Vroeger ging deze RECHTSTREEKS naar clearMapSelection, langs de modus-router heen — en dus
+  // wiste hij ook tijdens 'handmatige selectie' de scope, waarna het resultatenpaneel terugviel op het hele
+  // model terwijl de selectie zelf gewoon bleef staan (het $effect dat scope uit `selectionIds` afleidt ziet
+  // geen wijziging en herstelt niets). Nu beslist de MODUS wat een lege klik doet: DEFAULT wist, FILTER en
+  // EHUBSELECTION laten hem vallen op hun eigen `if (!ids.length) return`, EHUB is registry-inert.
+  const onMapBackground = (lngLat) => dispatchMapClick({ lngLat: lngLat ?? { lng: 0, lat: 0 } })
 
   // ── Kaartlagen (OL_MapOverlayTypes) ────────────────────────────────────────────────────────────────────
   let mapOverlay = $state('DEFAULT')
+  // WELKE kaartlagen dit project aanbiedt: `ProjectSettings.active_map_overlay_types`, geserveerd in
+  // `catalog.settings.activeMapOverlayTypes` (SliderCatalog.settingsMap). Alleen deze lagen krijgen een knop
+  // in de kiezer; wat het project niet aanzet, is geen keuze. Zonder engine (statische snapshot) is er geen
+  // settings-blok en dus null — dan valt loadedOverlays terug op zijn eigen volgorde per projecttype.
+  const activeOverlayTypes = $derived(parseActiveMapOverlayTypes(catalog?.settings?.activeMapOverlayTypes))
   // De eigen open/dicht-toggle van de kaartlaag-kiezer is weg: hij zit sinds smaakronde 1 IN de Lagen-popover
   // hierboven, en die popover is zijn toggle.
   let congestionDirection = $state('afname')   // rb_mapOverlayLegend_congestion: Afname/Teruglevering/Beide
   let overlayBlocked = $state(null)            // de verbatim jaarsimulatie-melding, na een geweigerde keuze
   const resultsReady = $derived(!!data && (data.gridConnections?.length ?? 0) > 0)
 
+  // De knoppen die de kiezer toont, in projectvolgorde — één bron voor de strip en voor de bewaking hieronder.
+  const overlaySlots = $derived(loadedOverlays(projectTypeOf(dataset), activeOverlayTypes))
   // f_selectMapOverlayButton: radio-semantiek (geen deselect-bij-herklik) + weigeren wat niet geserveerd is.
   function selectOverlay(id) {
     if (id === mapOverlay) return
     const def = overlayDef(id)
     if (!def.served) return
+    // Wat dit project niet aanbiedt, kan ook niet gekozen worden. Er staat geen knop voor, dus dit is de
+    // vangnetregel voor een aanroep buiten de strip om (gedeelde staat, toekomstige sneltoets).
+    if (!overlaySlots.some((s) => s.def.id === id)) return
     if (def.requiresResults && !resultsReady) {
       overlayBlocked = t('map.overlay.needsYearRun')
       mapOverlay = 'DEFAULT'                                  // auto-fallback, precies zoals f_setMapOverlay
@@ -253,24 +270,49 @@
     overlayBlocked = null
     mapOverlay = id
   }
-  // Dataset-wissel kan een actieve laag onbruikbaar maken -> zelfde terugval, zonder melding.
+  // Dataset-wissel — of een catalogus die pas ná de eerste tekening binnenkomt en een andere lagenlijst
+  // meebrengt — kan een actieve laag onbruikbaar maken. Zelfde terugval, zonder melding.
   $effect(() => {
-    const slots = loadedOverlays(projectTypeOf(dataset))
-    const ok = slots.some((s) => s.def.id === mapOverlay && s.enabled && (!s.def.requiresResults || resultsReady))
+    const ok = overlaySlots.some((s) => s.def.id === mapOverlay && s.enabled && (!s.def.requiresResults || resultsReady))
     if (mapOverlay !== 'DEFAULT' && !ok) mapOverlay = 'DEFAULT'
   })
 
-  // Pand -> zijn aansluitingen. TODO(G3-U5): dit is de STATISCHE BAG-koppeling uit `data/<ds>.buildings.geojson`;
-  // vervang hem door de engine-polygonen met GC-ids zodra /geo v2 die serveert, en deze hele afleiding vervalt.
-  // Gemeten gat op 2026-07-25 (bedrijventerrein): de geojson kent 219 conn_ids, waarvan er 208 een engine-
-  // aansluiting zijn; de engine heeft 225 aansluitingen, waarvan de numerieke ids (o.a. álle PV-opwek) geen
-  // BAG-voetafdruk hebben. Daarom kleuren de kaartlagen ook de losse aansluitings-stippen (connRanks).
+  // G3-U5: de pand→aansluiting-koppeling komt van de ENGINE (`/geo.buildings[].gridConnectionIds` =
+  // c_containedGridConnections). Twee vormen van dezelfde join; alleen `/geo` voedt ze.
+  const engineBuildingOf = $derived.by(() => {
+    const m = new Map()
+    for (const b of geo?.buildings ?? []) for (const id of b.gridConnectionIds ?? []) m.set(String(id), String(b.id))
+    return m
+  })
+  const engineBuildingConns = $derived.by(() => {
+    const m = new Map()
+    for (const b of geo?.buildings ?? []) m.set(String(b.id), (b.gridConnectionIds ?? []).map(String))
+    return m
+  })
+  // ── PAND -> ZIJN AANSLUITINGEN, VOOR DE KAARTLAGEN: EERST DE ENGINE, DAARNA PAS DE GEOJSON ───────────
+  // De kaart TEKENT nog de statische BAG-voetafdrukken uit `data/<ds>.buildings.geojson`, maar welke
+  // aansluitingen in zo'n voetafdruk zitten, zegt de engine — niet het geojson-veld `conn_ids`.
+  //
+  // WAAROM DIT MOEST VERANDEREN (bedrijventerrein, gemeten 2026-08-21). De `conn_ids` in de geojson zijn
+  // Vallum-ids van de vorm `addressuid.05050100000…`, en 11 van de 219 wijzen naar een aansluiting die de
+  // engine niet (meer) onder die naam kent — de engine geeft die elf panden een NUMERIEK aansluitings-id
+  // (`1122`, `1131`, …). Voor die panden vond elke kaartlaag dus géén aansluiting, en Netburen kleurde er
+  // negen ten onrechte als "onbekend". Met de engine-koppeling erbij zakt dat gat naar nul: alle 162
+  // voetafdrukken op het bedrijventerrein vinden hun aansluitingen.
+  //
+  // De geojson blijft de terugval voor een pandid dat de engine niet kent (één geval: de geojson heeft
+  // 0505100000039311 waar de engine 0505100000039313 zegt), zodat zo'n pand niet stilzwijgend leegloopt.
+  // Aansluitingen ZONDER voetafdruk (o.a. álle losse PV-opwek) blijven de kaartlagen apart kleuren als
+  // stip — zie connRanks.
   const pandConns = $derived.by(() => {
     const m = new Map()
     for (const f of buildings?.features ?? []) {
+      const pandid = String(f.properties?.pandid ?? '')
+      const fromEngine = engineBuildingConns.get(pandid)
+      if (fromEngine?.length) { m.set(pandid, fromEngine); continue }
       let ids = f.properties?.conn_ids
       if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
-      m.set(String(f.properties?.pandid ?? ''), (ids ?? []).map(String))
+      m.set(pandid, (ids ?? []).map(String))
     }
     return m
   })
@@ -305,6 +347,31 @@
     }
     return last
   }
+  // ── DE NETLUS VAN DE KAARTLAAG NETBUREN: EEN MS-RING, DUS EEN SUBMV-KNOOP EN NIETS ANDERS ──────
+  // `loopOf` hierboven stopt bij de EERSTE knoop van type SUBMV/MVMV/HVMV en valt anders terug op de
+  // bovenste knoop die hij tegenkwam. Voor de FILTER (f_selectGridLoop) is dat de bestaande afspraak en
+  // die blijft staan; voor de kaartlaag Netburen was het fout. Het bedrijventerrein kent 3 MS-ringen
+  // (T0.1, T0.2, T0.3 — de enige SUBMV-knopen) onder één HS/MS-station T0, maar 15 van de trafo's zijn
+  // MVMV: `loopOf` stopte dus al bij zo'n trafo en de laag tekende 14 "lussen" (11 MVMV-trafo's + T0 +
+  // 2 van de 3 ringen) in plaats van 3. Hier klimmen we door tot een SUBMV-knoop en geven we NIETS terug
+  // als die er niet is: een pand of trafo dat onder geen enkele ring hangt (op het bedrijventerrein de
+  // zeven trafo's die rechtstreeks aan T0 hangen) is ONBEKEND, en krijgt dus geen eigen legenda-rij.
+  const MV_RING_TYPE = 'SUBMV'
+  /** De MS-ring van een netknoop: de knoop zelf als hij SUBMV is, anders zijn eerste SUBMV-voorouder. */
+  function ringOfNode(nodeId) {
+    let id = nodeId ?? null
+    const seen = new Set()
+    while (id && !seen.has(id)) {
+      seen.add(id)
+      const n = nodeById.get(id)
+      if (!n) return null
+      if (n.type === MV_RING_TYPE) return id
+      id = n.parentId ?? null
+    }
+    return null
+  }
+  /** De MS-ring van een aansluiting: die van de trafo waar hij aan hangt. */
+  function ringOfConn(gcId) { return ringOfNode(connParent.get(gcId) ?? null) }
   // Belastingsgraad van een trafo, per richting (rb_mapOverlayLegend_congestion).
   function nodeRatioOf(n, dir) {
     const cap = n?.capacity_kW ?? 0
@@ -328,28 +395,36 @@
     const ranks = {}, ranksInUse = new Set(), widths = {}, nodeRanks = {}, connRanks = {}
 
     if (id === 'GRID_NEIGHBOURS') {
-      const rankByLoop = new Map()
+      // Één klasse per MS-RING (SUBMV), en de rang hangt aan de RING, niet aan de volgorde waarin de
+      // panden toevallig langskomen: gesorteerd op knoop-id is lus 1 altijd T0.1, lus 2 altijd T0.2 en
+      // lus 3 altijd T0.3, ook als er een pand bijkomt of wegvalt. Ringen zonder pand houden hun rang,
+      // want hun knoop en trafo's kleuren wel degelijk mee op de kaart.
+      const ringIds = (geo?.gridNodes ?? []).filter((n) => n.type === MV_RING_TYPE).map((n) => n.id)
+        .sort((a, b) => String(a).localeCompare(String(b), 'en', { numeric: true }))
+      const rankByRing = new Map(ringIds.map((rid, i) => [rid, i + 1]))
+      for (const rank of rankByRing.values()) { ranksInUse.add(rank); widths[rank] = 1.6 }
+      // Geen ring gevonden => GEEN rang. De kaart schildert zo'n object dan in de onbekend-kleur
+      // (MapView's ovlMatch valt terug op OVERLAY_UNKNOWN_TOKEN) en de legenda telt het in de rij
+      // "onbekend" — een trafo die geen lus is, is geen klasse.
       for (const [pandid, ids] of pandConns) {
-        const loop = ids.map(loopOf).find(Boolean)
-        if (!loop) continue
-        if (!rankByLoop.has(loop)) rankByLoop.set(loop, rankByLoop.size + 1)
-        ranks[pandid] = rankByLoop.get(loop)
+        const ring = ids.map(ringOfConn).find(Boolean)
+        if (ring) ranks[pandid] = rankByRing.get(ring)
       }
-      for (const [loop, rank] of rankByLoop) { ranksInUse.add(rank); widths[rank] = 1.6; nodeRanks[loop] = rank }
       for (const c of geo?.connections ?? []) {
-        const loop = loopOf(c.id)
-        if (loop && rankByLoop.has(loop)) connRanks[c.id] = rankByLoop.get(loop)
+        const ring = ringOfConn(c.id)
+        if (ring) connRanks[c.id] = rankByRing.get(ring)
       }
-      // ook de tussenliggende knopen kleuren naar hun lus, zodat de keten zichtbaar is
+      // De ring zelf én elke trafo eronder krijgen de kleur van hun ring, zodat de hele keten zichtbaar is.
       for (const n of geo?.gridNodes ?? []) {
-        if (nodeRanks[n.id]) continue
-        let cur = n, hops = 0
-        while (cur && hops++ < 12) {
-          if (rankByLoop.has(cur.id)) { nodeRanks[n.id] = rankByLoop.get(cur.id); break }
-          cur = cur.parentId ? nodeById.get(cur.parentId) : null
-        }
+        const ring = ringOfNode(n.id)
+        if (ring) nodeRanks[n.id] = rankByRing.get(ring)
       }
-      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
+      // ringByRank: welke SUBMV-knoop hoort bij welke rang. Beide legenda's (het lagen-paneel en de
+      // kaartlegenda) noemen die knoop bij naam, en halen hem hier op in plaats van hem uit nodeRanks
+      // terug te raden — daar staan de trafo's van de ring inmiddels ook in.
+      const ringByRank = {}
+      for (const [rid, rank] of rankByRing) ringByRank[rank] = rid
+      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks, ringByRank }
     }
 
     const buckets = bucketsFor(id, pt)
@@ -433,21 +508,23 @@
     return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
   })
 
-  // Legenda-rijen voor GRID_NEIGHBOURS: één rij per lus, met hoeveel panden erin zitten.
+  // Legenda-rijen voor GRID_NEIGHBOURS: één rij per MS-ring, met hoeveel panden eraan hangen, plus één
+  // rij voor de panden die onder geen enkele ring hangen. Die laatste rij is GEEN lus: hij draagt geen
+  // rangnummer en de strip tekent hem met de onbekend-swatch, precies zoals bij de andere kaartlagen.
   const loopLegend = $derived.by(() => {
     if (mapOverlay !== 'GRID_NEIGHBOURS') return []
     const counts = new Map()
     for (const rank of Object.values(overlayPaint.ranks)) counts.set(rank, (counts.get(rank) ?? 0) + 1)
-    const nodeByRank = new Map()
-    for (const [nodeId, rank] of Object.entries(overlayPaint.nodeRanks ?? {})) {
-      const n = nodeById.get(nodeId)
-      if (!nodeByRank.has(rank) && n && LOOP_TYPES.has(n.type)) nodeByRank.set(rank, nodeId)
-    }
     // Geen `color` meer in de rij: MapOverlayStrip zoekt de swatch zelf op met overlayVar('GRID_NEIGHBOURS',
     // rank) in de stijlgids-tabel, dus een kleurveld hier was een tweede, niet-gelezen waarheid.
-    return [...counts.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([rank, count]) => ({ rank, nodeId: nodeByRank.get(rank) ?? '—', count }))
+    const rows = Object.entries(overlayPaint.ringByRank ?? {})
+      .map(([rank, nodeId]) => ({ rank: Number(rank), nodeId, count: counts.get(Number(rank)) ?? 0 }))
+      .sort((a, b) => a.rank - b.rank)
+    let ranked = 0
+    for (const n of counts.values()) ranked += n
+    const unknown = Math.max(0, (buildings?.features ?? []).length - ranked)
+    if (unknown) rows.push({ rank: 0, nodeId: 'unknown', count: unknown, unknown: true })
+    return rows
   })
 
   // ── G4-③ FILTER-modus: de GC-filter / groepsselectie (spec §6, OL_FilterOptionsGC) ─────────────────────
@@ -463,20 +540,8 @@
   let manualDeselected = $state([])    // c_manualFilterDeselectedGC
   let filterError = $state(null)       // de verbatim "filter geeft geen resultaten"-melding
 
-  // G3-U5: de pand→aansluiting-koppeling komt nu van de ENGINE (`/geo.buildings[].gridConnectionIds` =
-  // c_containedGridConnections), niet meer uit een statisch bestand. Gemeten op 25 juli: 219/219 (bedrijven-
-  // terrein) en 711/711 (woonwijk) gekoppelde ids zijn echte engine-aansluitingen — de statische BAG-koppeling
-  // haalde 208 van 219. De kaart tekent nog de statische voetafdrukken; de FILTER rekent op de engine.
-  const engineBuildingOf = $derived.by(() => {
-    const m = new Map()
-    for (const b of geo?.buildings ?? []) for (const id of b.gridConnectionIds ?? []) m.set(String(id), String(b.id))
-    return m
-  })
-  const engineBuildingConns = $derived.by(() => {
-    const m = new Map()
-    for (const b of geo?.buildings ?? []) m.set(String(b.id), (b.gridConnectionIds ?? []).map(String))
-    return m
-  })
+  // De FILTER rekent op dezelfde engine-koppeling als de kaartlagen; `engineBuildingOf` en
+  // `engineBuildingConns` staan hierboven, naast `pandConns`.
   const geoIds = $derived(new Set((geo?.connections ?? []).map((c) => String(c.id))))
   // G5-F3: aansluiting -> buurt, uit `/geo.connections[].regionId`. De buurtgrenzen zelf staan in
   // `/geo.regions[]`; het toewijzen gebeurt server-side op de coördinaat van de aansluiting (declared).
@@ -1291,7 +1356,7 @@
 {#if geo}
   <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
     <MapView {geo} {buildings} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
-             onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={clearMapSelection}
+             onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={onMapBackground}
              {overlayPaint} selection={mapSelection} />
   </div>
 {/if}
@@ -1387,7 +1452,8 @@
         {#if geo && !portalOpen}
           <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.overlayHeading')}</p>
           <div class="px-2 pb-1">
-            <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} {congestionDirection} {loopLegend}
+            <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} {activeOverlayTypes}
+                             {congestionDirection} {loopLegend}
                              onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} />
           </div>
         {/if}

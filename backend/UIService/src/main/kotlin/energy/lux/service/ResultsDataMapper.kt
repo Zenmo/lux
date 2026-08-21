@@ -14,6 +14,7 @@ import energy.lux.dto.EnergyCostCarrier
 import energy.lux.dto.EnergyCosts
 import energy.lux.dto.GridConnectionSummary
 import energy.lux.dto.GtoTotals
+import energy.lux.dto.MemberSlices
 import energy.lux.dto.NetLoad
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
@@ -55,6 +56,7 @@ object ResultsDataMapper {
         gto = payload.child("gto")?.let(::gto),
         gelijktijdigheid = payload.child("gelijktijdigheid")?.let(::simultaneity),
         gridConnections = payload.children("gridConnections").map(::gridConnection).toTypedArray(),
+        members = payload.children("members").map(::memberSlices).toTypedArray(),
     )
 
     // ---- blocks ------------------------------------------------------------------------------------------
@@ -89,6 +91,20 @@ object ResultsDataMapper {
         production_kW = m.series("production_kW"),
         consumption_kW = m.series("consumption_kW"),
     )
+
+    /**
+     * One coop member. `label` falls back to the id here as well as on the serializer side: the DTO promises
+     * the frontend a non-blank legend name, and a promise that only one of two writers keeps is not a promise.
+     */
+    private fun memberSlices(m: Map<*, *>?): MemberSlices {
+        val id = m.str("id") ?: ""
+        return MemberSlices(
+            id = id,
+            label = m.str("label")?.takeIf { it.isNotBlank() } ?: id,
+            summerWeek = weekSlice(m.child("summerWeek")),
+            winterWeek = weekSlice(m.child("winterWeek")),
+        )
+    }
 
     private fun sankey(m: Map<*, *>?): SankeyTotals = SankeyTotals(
         selfConsumed_MWh = m.num("selfConsumed_MWh"),

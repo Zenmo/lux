@@ -127,7 +127,7 @@ export const LABELS = {
   'map.overlay.pvProduction.note': { nl: 'Jaaropwek per pand. De API serveert geen opgesteld vermogen (kWp), dus de kWp-drempel van het origineel is omgerekend met 0,9 MWh per kWp per jaar.', en: 'Annual generation per building. The API does not serve installed capacity (kWp), so the original kWp threshold is converted using 0.9 MWh per kWp per year.' },
   /** remake — OL_MapOverlayTypes.GRID_NEIGHBOURS */
   'map.overlay.gridNeighbours': { nl: 'Netburen', en: 'Grid neighbours' },
-  'map.overlay.gridNeighbours.note': { nl: 'Eén kleur + één nummer per netlus (ouderketen tot het MS-station).', en: 'One colour + one number per grid loop (parent chain up to the MV substation).' },
+  'map.overlay.gridNeighbours.note': { nl: 'Eén kleur + één nummer per MS-ring (netknoop van type SUBMV): het pand, zijn trafo en alles wat verder aan die ring hangt krijgen dezelfde kleur. Panden en transformatoren die onder geen enkele ring vallen zijn onbekend.', en: 'One colour + one number per MV ring (a grid node of type SUBMV): the building, its transformer and everything else on that ring share one colour. Buildings and transformers that sit under no ring are unknown.' },
   /** remake — OL_MapOverlayTypes.CONGESTION */
   'map.overlay.congestion': { nl: 'Congestie', en: 'Congestion' },
   'map.overlay.congestion.note': { nl: 'Belastingsgraad van de trafo achter het pand: piek gedeeld door capaciteit.', en: 'Load factor of the transformer behind the building: peak divided by capacity.' },
@@ -1453,6 +1453,12 @@ export const LABELS = {
   'rc.grid.limitNote': { nl: 'De uren boven een limiet zijn geteld op de kwartierreeks van de netto elektriciteitsbalans, tegen de gecontracteerde capaciteit.', en: 'The hours over a limit are counted on the quarter-hour series of the net electricity balance, against the contracted capacity.' },
   'rc.legend.mean': { nl: 'gem. {kW} kW', en: 'avg {kW} kW' },
   'rc.legend.hide': { nl: 'Verbergen in de grafiek', en: 'Hide in the chart' },
+  // ── Per-connection profile split (multi-GC selection) ─────────────────────────────────────────────────
+  'rc.prof.split.toggle': { nl: 'Toon onderscheid tussen aansluitingen', en: 'Show the connections separately' },
+  'rc.prof.split.hint': { nl: 'Stapelt dezelfde grafiek per aansluiting in plaats van als één totaal.', en: 'Stacks the same chart per connection instead of as one total.' },
+  'rc.prof.split.tooltipTotal': { nl: 'totaal over {n} aansluitingen', en: 'total over {n} connections' },
+  'rc.prof.split.tooltipMore': { nl: '+ {n} kleinere aansluitingen', en: '+ {n} smaller connections' },
+  'rc.prof.split.repeatNote': { nl: 'Meer dan tien aansluitingen: de kleuren herhalen zich. De legenda houdt ze uit elkaar met de naam en een arcering op de herhaalde vlakjes.', en: 'More than ten connections: the colours repeat. The legend keeps them apart by name and by a hatch on the repeated swatches.' },
   'rc.legend.show': { nl: 'Tonen in de grafiek', en: 'Show in the chart' },
   'rc.export.tip': { nl: 'Grafiek exporteren', en: 'Export this chart' },
   'rc.short.consprod': { nl: 'Cons/Prod', en: 'Cons/Prod' },

@@ -10,7 +10,7 @@
   import { onMount } from 'svelte'
   import maplibregl from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun } from '../map/roofs.js'
+  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors } from '../map/roofs.js'
   // ── DE ZON (kaart A-34, Auke's letter B: de demoversie) ────────────────────────────────────────────
   // solar.js zegt WAAR de zon staat (NOAA-formule, datum+uur+plaats), sunLight.js wat dat moet
   // OPLEVEREN op de drie oppervlakken die we kunnen verlichten, sunClock.svelte.js is de KLOK (één
@@ -251,6 +251,20 @@
     for (const rank of overlayPaint?.rankList ?? []) out[rank] = dv(overlayToken(overlayPaint.id, Number(rank)))
     return out
   }
+  // ── DEZELFDE KAARTLAAGKLEUR OP DE 3D+-DAKEN ─────────────────────────────────────────────────
+  // 2D kleurt `houses-fill`, 3D kleurt `houses-ext`, en 3D+ zet die extrusie op dekking 0 omdat de
+  // three.js-daken eroverheen staan — dus zonder dit blok bleef 3D+ bij elke kaartlaag LUX-teal.
+  // Één bron voor alle drie: dezelfde `overlayPaint.ranks` en dezelfde stijlgids-tabel, hier alleen
+  // uitgeschreven als pandid -> kleur omdat een three.js-materiaal geen MapLibre-expressie leest.
+  function applyRoofColors() {
+    if (!map || !roofsOn) return
+    if (!overlayActive()) { setRoofColors(map, { colors: null, fallback: tok('--lux-accent-fill', '#007e84') }); return }
+    const colors = {}
+    for (const [pandid, rank] of Object.entries(overlayPaint.ranks ?? {})) {
+      colors[pandid] = dv(overlayToken(overlayPaint.id, Number(rank)))
+    }
+    setRoofColors(map, { colors, fallback: overlayUnknown() })
+  }
   function ovlMatch(table, fallback) {
     const expr = ['match', ['get', 'ovl']]
     for (const [rank, val] of Object.entries(table ?? {})) expr.push(Number(rank), val)
@@ -284,6 +298,8 @@
     if (map.getLayer('houses-ovl-hatch')) {
       map.setLayoutProperty('houses-ovl-hatch', 'visibility', on && !is3d ? 'visible' : 'none')
     }
+    // 3D+: de daken dragen de kaartlaagkleur per pand. In 2D/3D doet dit niets (niets gemonteerd).
+    applyRoofColors()
     // Trafoknopen kleuren mee bij CONGESTION / GRID_NEIGHBOURS (het origineel kleurt gridnodes daar ook).
     if (map.getLayer('grid-nodes')) {
       const nodeOn = on && overlayPaint.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
@@ -578,9 +594,15 @@
   function wireNetInteractions() {
     // De station-cirkels zijn weg (zie NET_LAYERS), en met hen hun hover- en klik-afhandeling. Wat blijft is
     // de achtergrond-klik: de model-trafoknopen hebben hun eigen handler in wireInteractions().
-    // Klik op de lege kaart (niet op een feature) wist de lees-uit — het equivalent van de fallback
-    // f_selectEnergyModel() aan het eind van f_selectGISRegion: geen object geraakt => terug naar het gebied.
-    map.on('click', (e) => { if (!e.originalEvent._netHit) { clearSelection(); onbackground?.() } })
+    // Die klik wist de lees-uit van de kaart zelf. Wat hij met de SELECTIE doet, beslist de kaart niet:
+    // `onbackground` gaat door dezelfde modus-router als elke andere klik, want de fallback
+    // f_selectEnergyModel() staat aan het eind van f_selectGISRegion — de DEFAULT-tak van f_clickOnMap. In
+    // FILTER/EHUBSELECTION komt die tak nooit langs, dus daar mag een klik op niets ook niets wissen.
+    map.on('click', (e) => {
+      if (e.originalEvent._netHit) return
+      clearSelection()
+      onbackground?.({ lng: e.lngLat.lng, lat: e.lngLat.lat })
+    })
   }
 
   function fitTo(g) {
@@ -730,7 +752,10 @@
     // (dekking 0) als hover-/klik-doel ónder de daken; faalt het (GLB/asset ontbreekt), val terug op
     // de zichtbare extrusie zodat 3D+ nooit een lege kaart is.
     if (wantRoofs) {
-      roofsOn = await roofsShow(map, dataset, tok('--lux-accent-fill', '#007e84')).catch(() => false)
+      // De voetafdrukken gaan mee: zonder die koppeling kan de dakenlaag niet weten welke driehoek bij
+      // welk pand hoort, en valt 3D+ terug op één vlakke kleur (zie roofs.js, DE KAARTLAAG IN 3D+).
+      roofsOn = await roofsShow(map, dataset, tok('--lux-accent-fill', '#007e84'), buildings).catch(() => false)
+      if (roofsOn) applyRoofColors()
     } else if (roofsOn) {
       roofsHide(map); roofsOn = false
     }
@@ -1042,9 +1067,9 @@
     for (const r of Object.values(overlayPaint?.ranks ?? {})) m.set(r, (m.get(r) ?? 0) + 1)
     return m
   })
-  // Netburen heeft één klasse per netlus — data-gedreven, dus mogelijk tientallen. Meer dan dit worden
-  // er niet uitgeschreven; het restant wordt geteld genoemd, want een legenda die 40 rijen lang is,
-  // legt niets meer uit.
+  // Netburen heeft één klasse per MS-ring (SUBMV) — data-gedreven, dus in een ander project mogelijk
+  // tientallen. Meer dan dit worden er niet uitgeschreven; het restant wordt geteld genoemd, want een
+  // legenda die 40 rijen lang is, legt niets meer uit. (Het bedrijventerrein heeft er 3: T0.1/T0.2/T0.3.)
   const OVERLAY_LEGEND_MAX = 8
   const overlayLegendGroup = $derived.by(() => {
     if (!overlayOn) return null
@@ -1052,15 +1077,13 @@
     const rows = []
     let extra = 0
     if (overlayId === 'GRID_NEIGHBOURS') {
-      const nodeByRank = new Map()
-      for (const [nodeId, rank] of Object.entries(overlayPaint?.nodeRanks ?? {})) {
-        if (!nodeByRank.has(rank)) nodeByRank.set(rank, nodeId)
-      }
-      const ranks = [...counts.keys()].sort((a, b) => a - b)
+      // De ring-knoop per rang komt van App (`ringByRank`), niet uit `nodeRanks`: daar staan de trafo's
+      // van de ring inmiddels ook in, en dan zou de rij de naam van een willekeurige trafo dragen.
+      const ranks = Object.keys(overlayPaint?.ringByRank ?? {}).map(Number).sort((a, b) => a - b)
       extra = Math.max(0, ranks.length - OVERLAY_LEGEND_MAX)
       for (const rank of ranks.slice(0, OVERLAY_LEGEND_MAX)) {
         rows.push({
-          label: `${t('map.overlay.loopPrefix')}${rank} · ${nodeByRank.get(rank) ?? '—'}`,
+          label: `${t('map.overlay.loopPrefix')}${rank} · ${overlayPaint.ringByRank[rank]}`,
           shape: 'square', color: overlayVar(overlayId, rank), count: counts.get(rank) ?? 0,
         })
       }
@@ -1071,12 +1094,15 @@
         rows.push({ label: b.label, shape: 'square', color: overlayVar(overlayId, b.rank), count: counts.get(b.rank) ?? 0 })
       }
     }
-    if (!rows.length) return null
     // "geen waarde" is nooit klasse 1. Alleen tonen als er ook echt panden zonder waarde zijn — een rij
     // met een 0 erachter zou een klasse suggereren die de kaart niet tekent.
     let ranked = 0
     for (const n of counts.values()) ranked += n
     const unknown = Math.max(0, legendBuildingCount - ranked)
+    // De onbekend-rij mag hier ALLEEN staan: een model zonder één enkele MS-ring (de woonwijk kent geen
+    // SUBMV-knoop) kleurt bij Netburen alles grijs, en dan is een legenda die zwijgt erger dan één rij die
+    // zegt waarom het grijs is. Vandaar de test op rows ÓF unknown, niet op rows alleen.
+    if (!rows.length && !unknown) return null
     if (unknown) {
       rows.push({ label: t('map.overlay.unknown'), shape: 'square', color: `var(${OVERLAY_UNKNOWN_TOKEN})`, count: unknown, dashed: true })
     }

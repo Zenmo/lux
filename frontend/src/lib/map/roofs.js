@@ -9,9 +9,25 @@
 // Faalt veilig: ontbreekt de GLB/meta (of three), dan geeft showRoofs() `false` terug en valt het
 // 3D+-aanzicht in MapView.svelte netjes terug op de 3D-extrusie.
 //
-//   showRoofs(map, dataset, kleur) -> Promise<boolean>   // true als de daken echt gemount zijn
+//   showRoofs(map, dataset, kleur, footprints) -> Promise<boolean>   // true als de daken echt gemount zijn
 //   hideRoofs(map) -> void
 //   setRoofSun(map, sun) -> boolean                      // aim + colour the light; see THE SUN below
+//   setRoofColors(map, spec) -> boolean                  // per-pand kleur; see THE KAARTLAAG IN 3D+ below
+//
+// ── DE KAARTLAAG IN 3D+ (21 aug) ────────────────────────────────────────────────────────────────────
+// Deze laag droeg één materiaal met één kleur voor alle panden samen, en 3D+ zet de MapLibre-extrusie
+// (die de kaartlaagkleur wél droeg) op dekking 0. Gevolg: koos je een kaartlaag, dan kleurden 2D en 3D
+// mee en bleef 3D+ overal LUX-teal. `setRoofColors()` geeft elk pand zijn eigen kleur via een
+// VERTEX-KLEUR-attribuut op dezelfde ene mesh — één draw call, geen materiaal per pand.
+//
+// WELKE DRIEHOEK BIJ WELK PAND HOORT, staat niet in de GLB: de export is één naamloze, samengevoegde
+// mesh (bedrijventerrein: 11.978 driehoeken, 1 mesh, 0 namen). Samenhangende componenten helpen niet —
+// panden die tegen elkaar aan staan delen wandpunten en smelten samen (99 componenten voor 150 panden).
+// Daarom koppelt `preparePaint()` elke driehoek aan een BAG-voetafdruk op positie: zwaartepunt in
+// lokale meters, eerst de voetafdruk die hem bevat, anders de dichtstbijzijnde rand binnen 6 m (dat
+// vangt de wanden en de dakoverstek, die net buiten de voetafdruk vallen). Gemeten 21 aug:
+// bedrijventerrein 99,4 % van de driehoeken toegewezen aan 150 panden, woonwijk 100 % aan 654 panden.
+// Wat niet toegewezen raakt, houdt de terugvalkleur — nooit stilzwijgend de kleur van een buurpand.
 //
 // ── THE SUN (26 Jul) ───────────────────────────────────────────────────────────────────────────────
 // This layer used to carry a light nailed to `position(-0.55, 0.67, 0.5)`. In the model's own axes
@@ -39,6 +55,12 @@ let GLTFLoader = null
 // zet 3D+ aan om 21:00 en de daken komen op met een avondzon, niet met een middagzon).
 let curLights = null
 let lastSun = null
+// De gemonteerde mesh + de driehoek->pand-koppeling, zodat een kaartlaagwissel alleen nog het kleur-
+// attribuut hoeft te overschrijven (de koppeling zelf kost werk en verandert niet zolang het gebied
+// hetzelfde is). `lastColorSpec` onthoudt de laatste kleuropdracht zodat 3D+ ook na een hermontage
+// meteen in de kleuren van de actieve kaartlaag opkomt, net als de zon hierboven.
+let curPaint = null      // { mesh, pandIds: string[], vertPand: Int32Array, colorAttr }
+let lastColorSpec = null // { colors: Record<pandid, hex>|null, fallback: hex }
 // Alleen gebruikt als niemand ooit een zon heeft gezet (MapView doet dat bij elke kaart-load): zon
 // in het zuiden op 45°, een stand die op deze breedte tussen maart en september echt voorkomt.
 const FALLBACK_SUN = { azimuth: 180, elevation: 45, ambientHex: '#ffffff', ambientIntensity: 1.7, sunHex: '#fff6ea', sunIntensity: 1.3 }
@@ -50,7 +72,7 @@ async function ensureThree() {
   GLTFLoader = g.GLTFLoader
 }
 
-export async function showRoofs(map, dataset, kleur) {
+export async function showRoofs(map, dataset, kleur, footprints) {
   if (!map) return false
   if (curLayer && curDataset === dataset && map.getLayer(LAYER_ID)) return true // al aan voor dit gebied
   hideRoofs(map)
@@ -61,10 +83,15 @@ export async function showRoofs(map, dataset, kleur) {
     const gltf = await new GLTFLoader().loadAsync(`data/${dataset}.roofs.glb`)
     const group = gltf.scene
 
-    // Materiaal: LUX-accent, dubbelzijdig (een omgedraaid vlak wordt nooit een zwart gat), + dakranden
+    // Materiaal: dubbelzijdig (een omgedraaid vlak wordt nooit een zwart gat), + dakranden
     // (EdgesGeometry, vouwen >= 30°) voor de scherpe LoD2.2-look. Harde vlaknormalen = de kartelige daken.
-    const mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(kleur || '#007e84'), side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: true })
+    //
+    // KLEUR ZIT NU IN DE PUNTEN, NIET IN HET MATERIAAL. `vertexColors` vermenigvuldigt de puntkleur met
+    // `material.color`, dus die moet WIT zijn — anders zou elke pandkleur er nog eens doorheen getint
+    // worden. De meegegeven `kleur` is voortaan de TERUGVALKLEUR (geen kaartlaag = alles LUX-accent).
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: true })
     const edgeMat = new THREE.LineBasicMaterial({ color: 0x0b0f15 })
+    let mesh = null
     group.traverse((o) => {
       if (!o.isMesh) return
       const g = o.geometry.toNonIndexed()
@@ -72,7 +99,12 @@ export async function showRoofs(map, dataset, kleur) {
       o.geometry = g
       o.material = mat
       o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), edgeMat))
+      if (!mesh) mesh = o
     })
+    // Puntkleuren + de driehoek->pand-koppeling. Faalt de koppeling (geen voetafdrukken meegegeven, of
+    // een GLB zonder mesh), dan blijft alles één vlakke kleur — precies wat 3D+ hiervoor deed.
+    curPaint = mesh ? preparePaint(mesh, meta.anchor_lnglat, footprints) : null
+    applyColorSpec(lastColorSpec ?? { colors: null, fallback: kleur || '#007e84' })
 
     curLayer = makeLayer(meta.anchor_lnglat, group)
     map.addLayer(curLayer)
@@ -93,6 +125,55 @@ export function hideRoofs(map) {
   curLayer = null
   curDataset = null
   curLights = null   // de lampen horen bij de verwijderde laag; lastSun blijft, voor de volgende mount
+  curPaint = null    // idem: de mesh is weg, maar lastColorSpec blijft voor de volgende mount
+}
+
+/**
+ * Kleur de 3D+-daken per pand. `spec` = { colors, fallback }:
+ *  • `colors` — pandid -> CSS-kleur (elk formaat dat THREE.Color leest; onze tokens zijn hex). Alles
+ *    wat er niet in staat — een pand zonder klasse, of een driehoek die aan géén voetafdruk te koppelen
+ *    was — krijgt `fallback`. `null` betekent: geen kaartlaag, dus alles `fallback`.
+ *  • `fallback` — de kleur voor precies die gevallen (LUX-accent zonder kaartlaag, de onbekend-kleur
+ *    van de stijlgids met kaartlaag).
+ * Geeft `false` terug als 3D+ niet gemonteerd is (2D/3D, of de GLB ontbreekt) — de opdracht wordt dan
+ * wel ONTHOUDEN, zodat de volgende mount meteen goed opkomt.
+ */
+export function setRoofColors(map, spec) {
+  if (!spec) return false
+  lastColorSpec = spec
+  if (!applyColorSpec(spec)) return false
+  map?.triggerRepaint()   // één frame, net als setRoofSun — geen lus
+  return true
+}
+
+/** Schrijft `spec` in het kleurattribuut van de gemonteerde mesh. false = niets gemonteerd. */
+function applyColorSpec(spec) {
+  if (!curPaint || !THREE) return false
+  const { pandIds, vertPand, colorAttr } = curPaint
+  if (typeof window !== 'undefined' && window.__zeroRoofs) {
+    window.__zeroRoofs.colored = spec.colors ? Object.keys(spec.colors).length : 0
+    window.__zeroRoofs.fallback = spec.fallback
+  }
+  const arr = colorAttr.array
+  const c = new THREE.Color()
+  // Één Color-object per PAND, niet per punt: een gebied met 50.000 driehoekpunten zou anders 50.000
+  // keer dezelfde CSS-string ontleden. `null` in de tabel = dit pand valt terug.
+  const fallback = new THREE.Color()
+  fallback.set(spec.fallback || '#007e84')
+  const rgb = pandIds.map((pid) => {
+    const hex = spec.colors ? spec.colors[pid] : null
+    if (!hex) return null
+    c.set(hex)
+    return [c.r, c.g, c.b]
+  })
+  for (let v = 0; v < vertPand.length; v++) {
+    const p = vertPand[v]
+    const t = p >= 0 ? rgb[p] : null
+    if (t) { arr[v * 3] = t[0]; arr[v * 3 + 1] = t[1]; arr[v * 3 + 2] = t[2] }
+    else { arr[v * 3] = fallback.r; arr[v * 3 + 1] = fallback.g; arr[v * 3 + 2] = fallback.b }
+  }
+  colorAttr.needsUpdate = true
+  return true
 }
 
 /**
@@ -124,6 +205,138 @@ function applySunToLights({ amb, dir }, sun) {
   const el = (sun.elevation * Math.PI) / 180
   const az = (sun.azimuth * Math.PI) / 180
   dir.position.set(Math.cos(el) * Math.sin(az), Math.cos(el) * Math.cos(az), Math.sin(el))
+}
+
+// ── DRIEHOEK -> BAG-PAND ──────────────────────────────────────────────────────────────
+// De GLB staat in LOKALE METERS t.o.v. het anker: x = oost, y = noord (zie de kop). De voetafdrukken
+// komen als GeoJSON in graden binnen, dus die gaan hier één keer naar dezelfde lokale meters — dan is
+// "binnen 6 m" ook echt 6 meter en niet 6 graden. Op deze schaal (één bedrijventerrein, één wijk) is de
+// vlakke benadering rond het anker ruim nauwkeurig genoeg; het gaat om welk pand het dichtst bij is,
+// niet om landmeten.
+const MERCATOR_R = 6371008.8
+const M_PER_DEG_LAT = (2 * Math.PI * MERCATOR_R) / 360
+/** Hoe ver buiten een voetafdruk een driehoek nog bij dat pand mag horen (wanden, dakoverstek). */
+const SNAP_M = 6
+/** Celmaat van het zoekrooster, in meters. */
+const CELL_M = 40
+
+/**
+ * Bouwt het kleurattribuut van de mesh + de punt->pand-tabel.
+ * Geeft { mesh, pandIds, vertPand, colorAttr } terug; `vertPand[v] = -1` als punt v aan geen enkele
+ * voetafdruk te koppelen was.
+ */
+function preparePaint(mesh, anchorLngLat, footprints) {
+  const posAttr = mesh.geometry.getAttribute('position')
+  const n = posAttr.count
+  const colorAttr = new THREE.BufferAttribute(new Float32Array(n * 3), 3)
+  mesh.geometry.setAttribute('color', colorAttr)
+  const rings = ringsInLocalMeters(anchorLngLat, footprints)
+  const vertPand = new Int32Array(n).fill(-1)
+  if (!rings.length) return { mesh, pandIds: [], vertPand, colorAttr }
+
+  const grid = new Map()
+  const cellKey = (gx, gy) => `${gx}|${gy}`
+  rings.forEach((r, i) => {
+    for (let gx = Math.floor((r.x0 - SNAP_M) / CELL_M); gx <= Math.floor((r.x1 + SNAP_M) / CELL_M); gx++) {
+      for (let gy = Math.floor((r.y0 - SNAP_M) / CELL_M); gy <= Math.floor((r.y1 + SNAP_M) / CELL_M); gy++) {
+        const k = cellKey(gx, gy)
+        const list = grid.get(k)
+        if (list) list.push(i); else grid.set(k, [i])
+      }
+    }
+  })
+
+  const pos = posAttr.array
+  // Per DRIEHOEK beslissen (drie punten van hetzelfde vlak horen bij hetzelfde pand), dus in stappen van 3.
+  for (let t = 0; t + 2 < n; t += 3) {
+    const x = (pos[t * 3] + pos[(t + 1) * 3] + pos[(t + 2) * 3]) / 3
+    const y = (pos[t * 3 + 1] + pos[(t + 1) * 3 + 1] + pos[(t + 2) * 3 + 1]) / 3
+    const hit = ringAt(x, y, rings, grid, cellKey)
+    if (hit >= 0) { vertPand[t] = hit; vertPand[t + 1] = hit; vertPand[t + 2] = hit }
+  }
+  // Debug-handle naast window.__zeroMap / __zeroOverlay / __zeroSun: WebGL-screenshots bevriezen, dus
+  // de koppelingsgraad is alleen zo controleerbaar. Wat hier staat is precies wat de kleuring gebruikt.
+  if (typeof window !== 'undefined') {
+    let assigned = 0
+    for (let v = 0; v < vertPand.length; v += 3) if (vertPand[v] >= 0) assigned++
+    const tri = Math.floor(n / 3)
+    window.__zeroRoofs = { rings: rings.length, triangles: tri, assigned, unassigned: tri - assigned }
+  }
+  return { mesh, pandIds: rings.map((r) => r.pandid), vertPand, colorAttr }
+}
+
+/** De voetafdrukken als ringen in lokale meters, met hun omhullende doos erbij. */
+function ringsInLocalMeters(anchorLngLat, footprints) {
+  const [lng0, lat0] = anchorLngLat
+  const mPerDegLng = M_PER_DEG_LAT * Math.cos((lat0 * Math.PI) / 180)
+  const out = []
+  for (const f of footprints?.features ?? []) {
+    const pandid = String(f.properties?.pandid ?? '')
+    const g = f.geometry
+    if (!pandid || !g) continue
+    // Alleen de BUITENRING per vlak: een binnenhof verandert niets aan bij welk pand een dak hoort.
+    const outer = g.type === 'Polygon' ? [g.coordinates?.[0]]
+      : g.type === 'MultiPolygon' ? (g.coordinates ?? []).map((p) => p?.[0])
+      : []
+    for (const ring of outer) {
+      if (!ring || ring.length < 3) continue
+      const xs = new Float64Array(ring.length), ys = new Float64Array(ring.length)
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
+      for (let i = 0; i < ring.length; i++) {
+        const x = (ring[i][0] - lng0) * mPerDegLng
+        const y = (ring[i][1] - lat0) * M_PER_DEG_LAT
+        xs[i] = x; ys[i] = y
+        if (x < x0) x0 = x; if (x > x1) x1 = x
+        if (y < y0) y0 = y; if (y > y1) y1 = y
+      }
+      out.push({ pandid, xs, ys, x0, x1, y0, y1 })
+    }
+  }
+  return out
+}
+
+/** Welke ring hoort bij (x, y): eerst de ring die hem bevat, anders de dichtste rand binnen SNAP_M. */
+function ringAt(x, y, rings, grid, cellKey) {
+  const gx0 = Math.floor((x - SNAP_M) / CELL_M), gx1 = Math.floor((x + SNAP_M) / CELL_M)
+  const gy0 = Math.floor((y - SNAP_M) / CELL_M), gy1 = Math.floor((y + SNAP_M) / CELL_M)
+  let best = -1, bestD = SNAP_M
+  for (let gx = gx0; gx <= gx1; gx++) {
+    for (let gy = gy0; gy <= gy1; gy++) {
+      const list = grid.get(cellKey(gx, gy))
+      if (!list) continue
+      for (const i of list) {
+        const r = rings[i]
+        if (x < r.x0 - SNAP_M || x > r.x1 + SNAP_M || y < r.y0 - SNAP_M || y > r.y1 + SNAP_M) continue
+        if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1 && pointInRing(x, y, r)) return i
+        const d = distToRing(x, y, r)
+        if (d < bestD) { bestD = d; best = i }
+      }
+    }
+  }
+  return best
+}
+
+function pointInRing(x, y, r) {
+  const { xs, ys } = r
+  let inside = false
+  for (let i = 0, j = xs.length - 1; i < xs.length; j = i++) {
+    if ((ys[i] > y) !== (ys[j] > y) && x < ((xs[j] - xs[i]) * (y - ys[i])) / (ys[j] - ys[i]) + xs[i]) inside = !inside
+  }
+  return inside
+}
+
+function distToRing(px, py, r) {
+  const { xs, ys } = r
+  let best = Infinity
+  for (let i = 0, j = xs.length - 1; i < xs.length; j = i++) {
+    const ax = xs[j], ay = ys[j], bx = xs[i], by = ys[i]
+    const dx = bx - ax, dy = by - ay
+    const L = dx * dx + dy * dy
+    const t = L === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L))
+    const d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+    if (d < best) best = d
+  }
+  return best
 }
 
 function makeLayer(anchorLngLat, group) {

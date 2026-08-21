@@ -12,6 +12,11 @@
   // Everything comes from lib/overlays.ts — the slot order is `f_initializeMapOverlayButtons`' add-order, not
   // markup (issue #5). Every string comes from lib/i18n/labels.ts.
   //
+  // WELKE KNOPPEN ER STAAN (21 aug): precies de lagen uit `ProjectSettings.active_map_overlay_types` van dit
+  // project, doorgegeven als `activeOverlayTypes`. De strip toonde tot vandaag alle acht enum-waarden, met de
+  // niet-gekozen lagen grijs erachter — waaronder CUSTOM, de projectspecifieke haak die in de bron letterlijk
+  // "OVERSCHRIJF DIT VELD" heet. Wat het project niet aanzet, is nu geen knop meer.
+  //
   // Colorblind rule: each legend row shows the swatch AND the rank number that is drawn on the building AND a
   // line whose width matches that building's outline width. Three cues, only one of which is colour.
   import CustomButton from './CustomButton.svelte'
@@ -27,17 +32,33 @@
   // de kaart, die dezelfde tabel gebruikt (lib/map/overlayPalette.ts).
   import { overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../map/overlayPalette'
 
-  /** Geen `color` in deze rij: de swatch komt uit overlayVar('GRID_NEIGHBOURS', rank), zie hierboven. */
-  export interface LoopLegendRow { readonly rank: number; readonly nodeId: string; readonly count: number }
+  /**
+   * Geen `color` in deze rij: de swatch komt uit overlayVar('GRID_NEIGHBOURS', rank), zie hierboven.
+   * `unknown` markeert de rij van de panden die onder geen enkele MS-ring hangen: die heeft geen rang en
+   * geen ring-knoop, en wordt met dezelfde gestreepte onbekend-swatch getekend als bij de andere lagen.
+   */
+  export interface LoopLegendRow {
+    readonly rank: number
+    readonly nodeId: string
+    readonly count: number
+    readonly unknown?: boolean
+  }
   export type CongestionDirection = 'afname' | 'teruglevering' | 'beide'
 
   let { dataset = '', overlay = 'DEFAULT' as MapOverlay, resultsReady = false,
-    congestionDirection = 'afname' as CongestionDirection, loopLegend = [] as readonly LoopLegendRow[],
-    onselect, ondirection }: {
+    activeOverlayTypes = null, congestionDirection = 'afname' as CongestionDirection,
+    loopLegend = [] as readonly LoopLegendRow[], onselect, ondirection }: {
     dataset?: string
     overlay?: MapOverlay
     /** does the engine payload carry per-connection results? gates ELECTRICITY_CONSUMPTION / PV / CONGESTION */
     resultsReady?: boolean
+    /**
+     * `ProjectSettings.active_map_overlay_types`, as served in `catalog.settings.activeMapOverlayTypes` and
+     * parsed by `parseActiveMapOverlayTypes`. THIS decides which buttons exist — the strip offers what the
+     * project listed and nothing more. null = no project list (the static-snapshot fallback), which sends
+     * `loadedOverlays` to its per-project-type add-order.
+     */
+    activeOverlayTypes?: readonly MapOverlay[] | null
     congestionDirection?: CongestionDirection
     loopLegend?: readonly LoopLegendRow[]
     onselect?: (id: MapOverlay) => void
@@ -45,7 +66,7 @@
   } = $props()
 
   const projectType = $derived(projectTypeOf(dataset))
-  const slots = $derived<readonly OverlaySlot[]>(loadedOverlays(projectType))
+  const slots = $derived<readonly OverlaySlot[]>(loadedOverlays(projectType, activeOverlayTypes))
   const buckets = $derived(bucketsFor(overlay, projectType))
   const activeDef = $derived(overlayDef(overlay))
 
@@ -119,12 +140,24 @@
       {/if}
 
       {#if overlay === 'GRID_NEIGHBOURS'}
-        {#each loopLegend as row (row.nodeId)}
-          <span class="ovl-row" data-testid="map-overlay-legend-row">
-            <span class="ovl-rank">{row.rank}</span>
-            <span class="ovl-sw" style="background:{overlayVar('GRID_NEIGHBOURS', row.rank)}"></span>
-            <span>{t('map.overlay.loopPrefix')}{row.rank} · {row.nodeId} ({row.count})</span>
-          </span>
+        {#each loopLegend as row (`${row.rank}|${row.nodeId}`)}
+          {#if row.unknown}
+            <!-- Twee vormcues naast het grijs, net als de "geen waarde"-rij hieronder: een streepje in
+                 plaats van een rangnummer en een gestreepte swatch. (De breedtebalk is de derde cue van
+                 die rij; de lus-rijen hierboven dragen er zelf geen, dus hier zou hij niets scheiden.)
+                 Zo leest deze rij ook zonder kleur nooit als lus 1. -->
+            <span class="ovl-row" data-testid="map-overlay-legend-row">
+              <span class="ovl-rank ovl-rank--none">–</span>
+              <span class="ovl-sw ovl-sw--none" style="background:var({OVERLAY_UNKNOWN_TOKEN})"></span>
+              <span>{t('map.overlay.unknown')} ({row.count})</span>
+            </span>
+          {:else}
+            <span class="ovl-row" data-testid="map-overlay-legend-row">
+              <span class="ovl-rank">{row.rank}</span>
+              <span class="ovl-sw" style="background:{overlayVar('GRID_NEIGHBOURS', row.rank)}"></span>
+              <span>{t('map.overlay.loopPrefix')}{row.rank} · {row.nodeId} ({row.count})</span>
+            </span>
+          {/if}
         {/each}
         {#if loopLegend.length}<p class="ovl-legend__hint">{t('map.overlay.rankHint')}</p>{/if}
       {:else if buckets.length}

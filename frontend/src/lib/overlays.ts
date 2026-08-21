@@ -9,16 +9,20 @@
 // (force-inserting DEFAULT at index 0), and only falls back to a fixed list when the project supplies none.
 // `loadedOverlays()` below is that function; the strip component just renders what it returns (issue #5).
 //
-// BLOCKED-HONEST RULE. An overlay is only "served" when the engine's JSON actually carries the numbers it needs.
-// Three of the eight do not, and they are shown DISABLED with the reason on the button instead of being hidden
-// or filled with plausible-looking numbers:
-//   • ENERGY_LABEL  — the engine HAS the field (`GridConnection.p_energyLabel`, enum OL_GridConnectionEnergyLabel
-//     A..G/NONE/UNKNOWN) but `/results` does not serialize it. Backend change, not a frontend one.
-//   • PARKING_TYPE  — likewise: the loader knows `p_eigenOprit` (own driveway) per house; nothing exposes it.
-//   • CUSTOM        — a project override hook by design; its button text in the source is literally
-//     `OVERSCHRIJF DIT VELD`. There is no default data and there is not supposed to be.
-// That is a deliberate deviation from the original, which simply omits unloaded overlays from the strip:
-// showing all 8 with a reason makes the gap auditable on screen. Flip `served` when the data lands.
+// THE STRIP SHOWS THE PROJECT'S OWN LIST, AND NOTHING ELSE (21 aug). `loadedOverlays()` used to return the
+// project's list AND every remaining enum value behind it, greyed out with the reason — a "blocked-honest"
+// deviation from the original, which simply omits what the project did not load. That was written when three
+// of the eight were unserved and those extra rows were the record of a real gap. Since G5-F2 all eight are
+// served, so they no longer documented a gap: they were eight offers where the project made five, and CUSTOM
+// — an override hook whose button text in the source is literally `OVERSCHRIJF DIT VELD`, filled here with an
+// example — sat in the picker of every project that never asked for it. The deviation is withdrawn. What the
+// strip offers is now exactly `ProjectSettings.active_map_overlay_types`, served as
+// `catalog.settings.activeMapOverlayTypes` (SliderCatalog.settingsMap), in that list's own order.
+//
+// BLOCKED-HONEST RULE, what survives of it. `served` still says whether the engine's JSON carries the numbers
+// an overlay paints with, and a slot the project DID list that is unserved still renders DISABLED with the
+// reason on the button, instead of being hidden or filled with plausible-looking numbers. Today no overlay is
+// in that state; the moment a project lists one whose data has not landed, it is visible and explained.
 //
 // COLORBLIND RULE (the lead developer is colorblind, DESIGN.md): no overlay may carry meaning by color alone.
 // Every bucket therefore also gets a RANK (drawn on the building at high zoom), an OUTLINE WIDTH that grows
@@ -129,18 +133,19 @@ export function overlayDef(id: MapOverlay): OverlayDef {
  *  1. a project settings list wins, IN ITS OWN ORDER, with DEFAULT force-inserted at index 0 if absent;
  *  2. otherwise the fallback add-order DEFAULT, ELECTRICITY_CONSUMPTION, PV_PRODUCTION, GRID_NEIGHBOURS,
  *     CONGESTION (+ PARKING_TYPE only for RESIDENTIAL projects);
- *  3. never more than the 8 physical slots.
+ *  3. never more than the 8 physical slots;
+ *  4. what the project did not list is not offered — no slot, no greyed-out row (see the header note).
  *
- * Deviation, stated: the original then hides every slot it did not fill. Here the unfilled enum values are
- * returned too, flagged `enabled: false` with their reason, so the strip can show them greyed out
- * (blocked-honest). `enabled` is the CustomButton `setEnabled` of §1.2.
+ * Rule 2 is the OFFLINE case and only that: `activeMapOverlayTypes` is null exactly when the app falls back to
+ * the static snapshot, which carries no `settings` block. Live, the list always comes from the project.
+ *
+ * `enabled` is the CustomButton `setEnabled` of §1.2: a LISTED overlay whose data the engine does not serve
+ * renders disabled with its reason, rather than vanishing from a list the project did write.
  */
 export interface OverlaySlot {
   readonly def: OverlayDef
-  /** true = in the project's loaded list AND its data is served */
+  /** true = its data is served; a listed-but-unserved overlay renders disabled, with the reason */
   readonly enabled: boolean
-  /** true = part of the loaded list (the original would have shown it) */
-  readonly loaded: boolean
 }
 
 export function loadedOverlays(
@@ -157,22 +162,34 @@ export function loadedOverlays(
   }
   if (ordered.length > MAP_OVERLAY_SLOTS) ordered = ordered.slice(0, MAP_OVERLAY_SLOTS)
 
-  const inList = new Set(ordered)
-  const slots: OverlaySlot[] = ordered.map((id) => {
+  return ordered.map((id) => {
     const def = overlayDef(id)
-    return { def, enabled: def.served, loaded: true }
+    return { def, enabled: def.served }
   })
-  // The rest of the enum: shown, with the reason (this frontend's honesty deviation). G5-F2 fix: `enabled`
-  // follows `served`, exactly as it does for the loaded slots above. It used to be hardcoded false, which meant
-  // an overlay outside this project's fallback list stayed greyed out even after its data landed — the reason
-  // ENERGY_LABEL and CUSTOM still read "the backend does not serve this" on a build where it does.
-  // `loaded: false` still records that the ORIGINAL would not have shown this slot for this project type.
-  for (const def of OVERLAY_REGISTRY) {
-    if (inList.has(def.id)) continue
-    if (slots.length >= MAP_OVERLAY_SLOTS) break
-    slots.push({ def, enabled: def.served, loaded: false })
+}
+
+/**
+ * `catalog.settings.activeMapOverlayTypes` — the raw JSON — to the enum values this frontend knows.
+ *
+ * The backend serves `ProjectSettings.active_map_overlay_types()`, a `List<String>` nothing checks against
+ * `OL_MapOverlayTypes`, so a typo or a value from a newer engine arrives as an ordinary string. Unknown and
+ * duplicate entries are dropped HERE rather than at the render site: one place decides what the project asked
+ * for, and `loadedOverlays()` never has to reason about strings that are not overlays.
+ *
+ * Returns null when there is no usable list at all (block absent, not an array, or nothing recognisable) — the
+ * signal `loadedOverlays()` reads as "no project list, use the fallback add-order".
+ */
+export function parseActiveMapOverlayTypes(raw: unknown): MapOverlay[] | null {
+  if (!Array.isArray(raw)) return null
+  const seen = new Set<MapOverlay>()
+  const out: MapOverlay[] = []
+  for (const v of raw) {
+    const id = String(v) as MapOverlay
+    if (!byId.has(id) || seen.has(id)) continue
+    seen.add(id)
+    out.push(id)
   }
-  return slots
+  return out.length > 0 ? out : null
 }
 
 // ── Buckets ────────────────────────────────────────────────────────────────────────────────────────────────

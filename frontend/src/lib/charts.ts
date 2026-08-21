@@ -294,6 +294,13 @@ export const seriesName = {
       default: return t('chart.ldc.year')
     }
   },
+  /**
+   * One band of a per-connection profile stack, keyed by CONNECTION ID and never by its label: ECharts
+   * addresses a series by name, so the name has to be unique, and two connections of the same owner carry the
+   * same label by design (a survey company with two meters is one "Demo bedrijf C" twice). The prefix keeps
+   * a connection id like "verbruik" from colliding with the aggregate series above.
+   */
+  member: (id: string): string => `gc:${id}`,
 } as const
 
 /**
@@ -1377,6 +1384,102 @@ export function weekSeriesOption(week: WeekSlice | undefined | null, kind: 'cons
       areaStyle: { color, opacity: 0.22 },
     }],
   }
+}
+
+// ── PER-CONNECTION PROFILES ────────────────────────────────────────────────────────────────────────────────
+// When the selection holds more than one grid connection, the engine builds an EnergyCoop and the profile
+// charts draw ITS rapid-run data — one band, the group's. These two builders draw the same quantity as a
+// STACK of the members' own contributions instead: same numbers, two readings. The parts sum to the whole by
+// construction (`/results-data` reads both off the same per-connection accumulators, one pass), so the toggle
+// never changes the total silhouette — only whether you can see who is inside it.
+
+/** One member of the selection, with the week slice the panel already picked (summer or winter). */
+export interface MemberSeries {
+  readonly id: string
+  /** what the legend prints — the owner's name where the engine has one */
+  readonly label: string
+  readonly week?: WeekSlice | null
+}
+
+/** The ten per-connection fills, by POSITION in the selection. See dataviz-tokens.css §7b. */
+const GC_SLOTS = 10
+/** Colour for the i-th member. Beyond the tenth the hues repeat, which the reader asked for. */
+function gcColor(i: number): string {
+  return cssVar(`--dv-gc-${(i % GC_SLOTS) + 1}`)
+}
+
+/**
+ * The stacked option both the week and the day view return. `xy` is the only difference between them, so it
+ * is a parameter rather than a second copy of forty lines.
+ *
+ * NO BAND EDGE (Auke, 21 Aug). The first cut separated the bands with a hairline in the panel's own surface
+ * colour — the dataviz "surface gap between stacked segments". On these series that rule backfires: a
+ * quarter-hourly profile is jagged, so the hairline is not a quiet gap but a bright zigzag that redraws every
+ * sample and out-shouts the fills it was meant to separate. The fills already touch edge-to-edge in ten
+ * distinct hues, which is separation enough; the stroke is off, and the colour does the work alone.
+ *
+ * That also removes the only lap cue the CHART carried (the edge used to switch dash pattern past the tenth
+ * member). ECharts has no texture for an area fill — `AreaStyleOption` is `color` + `opacity`, no `decal`, so
+ * there is no second channel to move it to. Past ten members the hues therefore repeat with nothing on the
+ * chart to tell lap 1 from lap 2; the LEGEND still does, by naming every band and hatching the repeated
+ * swatches, and the stack order is fixed so a band's position identifies it.
+ */
+function stackedMembersOption(
+  members: readonly MemberSeries[],
+  kind: 'consumption' | 'production',
+  xy: (arr: number[] | null | undefined) => Array<[number, number]>,
+  xAxis: Record<string, unknown>,
+) {
+  const isProd = kind === 'production'
+  return {
+    animation: false,
+    textStyle: chartTextStyle(),
+    grid: { left: 56, right: 16, top: 16, bottom: 26 },
+    legend: { show: false },
+    tooltip: {
+      ...tooltipBase(),
+      // Ten stacked bands would otherwise print ten rows over the chart. The total is the number the reader
+      // came for; the members follow, largest first, and a long tail is counted rather than listed.
+      formatter: (ps: Array<{ seriesName: string; value: [number, number] }>) => {
+        const byName = new Map(members.map((m) => [seriesName.member(m.id), m.label]))
+        const rows = ps.map((p) => ({ label: byName.get(p.seriesName) ?? p.seriesName, v: p.value?.[1] ?? 0 }))
+          .filter((r) => Math.abs(r.v) >= 0.05)
+          .sort((a, b) => Math.abs(b.v) - Math.abs(a.v))
+        const total = ps.reduce((s, p) => s + (p.value?.[1] ?? 0), 0)
+        const head = `<b>${Math.round(total)} kW</b> ${tf('rc.prof.split.tooltipTotal', { n: ps.length })}`
+        const shown = rows.slice(0, 8).map((r) => `${r.label}: ${Math.round(r.v)} kW`)
+        if (rows.length > 8) shown.push(tf('rc.prof.split.tooltipMore', { n: rows.length - 8 }))
+        return [head, ...shown].join('<br/>')
+      },
+    },
+    xAxis,
+    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    series: members.map((m, i) => ({
+      name: seriesName.member(m.id),
+      type: 'line',
+      stack: 'gc',
+      data: xy(isProd ? m.week?.production_kW : m.week?.consumption_kW),
+      showSymbol: false,
+      lineStyle: { width: 0, opacity: 0 },   // see the note above: fills only, no band edge
+      areaStyle: { color: gcColor(i), opacity: 1 },
+      emphasis: { focus: 'series' },
+    })),
+  }
+}
+
+/** Consumption or production over the week, stacked per connection. */
+export function weekMembersOption(members: readonly MemberSeries[], kind: 'consumption' | 'production') {
+  const days = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
+  return stackedMembersOption(members, kind, (a) => (a || []).map((v, i) => [i * 0.25, v] as [number, number]), {
+    type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
+    axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => days[Math.round(h / 24) % 7] || '' },
+  })
+}
+
+/** The same stack over one of the week's seven days — the day-zoom counterpart, same slicing as daySeriesOption. */
+export function dayMembersOption(members: readonly MemberSeries[], dayIndex: number, kind: 'consumption' | 'production') {
+  const sliced = members.map((m) => ({ ...m, week: weekDaySlice(m.week, dayIndex) }))
+  return stackedMembersOption(sliced, kind, dayXY, dayAxis())
 }
 
 /** The carrier filter of the original's TOTALEN radio row 1 (Elektriciteit / Warmte / Alle energiedragers). */
