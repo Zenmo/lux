@@ -1042,9 +1042,9 @@
     for (const r of Object.values(overlayPaint?.ranks ?? {})) m.set(r, (m.get(r) ?? 0) + 1)
     return m
   })
-  // Netburen heeft één klasse per netlus — data-gedreven, dus mogelijk tientallen. Meer dan dit worden
-  // er niet uitgeschreven; het restant wordt geteld genoemd, want een legenda die 40 rijen lang is,
-  // legt niets meer uit.
+  // Netburen heeft één klasse per MS-ring (SUBMV) — data-gedreven, dus in een ander project mogelijk
+  // tientallen. Meer dan dit worden er niet uitgeschreven; het restant wordt geteld genoemd, want een
+  // legenda die 40 rijen lang is, legt niets meer uit. (Het bedrijventerrein heeft er 3: T0.1/T0.2/T0.3.)
   const OVERLAY_LEGEND_MAX = 8
   const overlayLegendGroup = $derived.by(() => {
     if (!overlayOn) return null
@@ -1052,15 +1052,13 @@
     const rows = []
     let extra = 0
     if (overlayId === 'GRID_NEIGHBOURS') {
-      const nodeByRank = new Map()
-      for (const [nodeId, rank] of Object.entries(overlayPaint?.nodeRanks ?? {})) {
-        if (!nodeByRank.has(rank)) nodeByRank.set(rank, nodeId)
-      }
-      const ranks = [...counts.keys()].sort((a, b) => a - b)
+      // De ring-knoop per rang komt van App (`ringByRank`), niet uit `nodeRanks`: daar staan de trafo's
+      // van de ring inmiddels ook in, en dan zou de rij de naam van een willekeurige trafo dragen.
+      const ranks = Object.keys(overlayPaint?.ringByRank ?? {}).map(Number).sort((a, b) => a - b)
       extra = Math.max(0, ranks.length - OVERLAY_LEGEND_MAX)
       for (const rank of ranks.slice(0, OVERLAY_LEGEND_MAX)) {
         rows.push({
-          label: `${t('map.overlay.loopPrefix')}${rank} · ${nodeByRank.get(rank) ?? '—'}`,
+          label: `${t('map.overlay.loopPrefix')}${rank} · ${overlayPaint.ringByRank[rank]}`,
           shape: 'square', color: overlayVar(overlayId, rank), count: counts.get(rank) ?? 0,
         })
       }
@@ -1071,12 +1069,15 @@
         rows.push({ label: b.label, shape: 'square', color: overlayVar(overlayId, b.rank), count: counts.get(b.rank) ?? 0 })
       }
     }
-    if (!rows.length) return null
     // "geen waarde" is nooit klasse 1. Alleen tonen als er ook echt panden zonder waarde zijn — een rij
     // met een 0 erachter zou een klasse suggereren die de kaart niet tekent.
     let ranked = 0
     for (const n of counts.values()) ranked += n
     const unknown = Math.max(0, legendBuildingCount - ranked)
+    // De onbekend-rij mag hier ALLEEN staan: een model zonder één enkele MS-ring (de woonwijk kent geen
+    // SUBMV-knoop) kleurt bij Netburen alles grijs, en dan is een legenda die zwijgt erger dan één rij die
+    // zegt waarom het grijs is. Vandaar de test op rows ÓF unknown, niet op rows alleen.
+    if (!rows.length && !unknown) return null
     if (unknown) {
       rows.push({ label: t('map.overlay.unknown'), shape: 'square', color: `var(${OVERLAY_UNKNOWN_TOKEN})`, count: unknown, dashed: true })
     }

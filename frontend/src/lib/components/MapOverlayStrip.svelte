@@ -27,8 +27,17 @@
   // de kaart, die dezelfde tabel gebruikt (lib/map/overlayPalette.ts).
   import { overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../map/overlayPalette'
 
-  /** Geen `color` in deze rij: de swatch komt uit overlayVar('GRID_NEIGHBOURS', rank), zie hierboven. */
-  export interface LoopLegendRow { readonly rank: number; readonly nodeId: string; readonly count: number }
+  /**
+   * Geen `color` in deze rij: de swatch komt uit overlayVar('GRID_NEIGHBOURS', rank), zie hierboven.
+   * `unknown` markeert de rij van de panden die onder geen enkele MS-ring hangen: die heeft geen rang en
+   * geen ring-knoop, en wordt met dezelfde gestreepte onbekend-swatch getekend als bij de andere lagen.
+   */
+  export interface LoopLegendRow {
+    readonly rank: number
+    readonly nodeId: string
+    readonly count: number
+    readonly unknown?: boolean
+  }
   export type CongestionDirection = 'afname' | 'teruglevering' | 'beide'
 
   let { dataset = '', overlay = 'DEFAULT' as MapOverlay, resultsReady = false,
@@ -119,12 +128,24 @@
       {/if}
 
       {#if overlay === 'GRID_NEIGHBOURS'}
-        {#each loopLegend as row (row.nodeId)}
-          <span class="ovl-row" data-testid="map-overlay-legend-row">
-            <span class="ovl-rank">{row.rank}</span>
-            <span class="ovl-sw" style="background:{overlayVar('GRID_NEIGHBOURS', row.rank)}"></span>
-            <span>{t('map.overlay.loopPrefix')}{row.rank} · {row.nodeId} ({row.count})</span>
-          </span>
+        {#each loopLegend as row (`${row.rank}|${row.nodeId}`)}
+          {#if row.unknown}
+            <!-- Twee vormcues naast het grijs, net als de "geen waarde"-rij hieronder: een streepje in
+                 plaats van een rangnummer en een gestreepte swatch. (De breedtebalk is de derde cue van
+                 die rij; de lus-rijen hierboven dragen er zelf geen, dus hier zou hij niets scheiden.)
+                 Zo leest deze rij ook zonder kleur nooit als lus 1. -->
+            <span class="ovl-row" data-testid="map-overlay-legend-row">
+              <span class="ovl-rank ovl-rank--none">–</span>
+              <span class="ovl-sw ovl-sw--none" style="background:var({OVERLAY_UNKNOWN_TOKEN})"></span>
+              <span>{t('map.overlay.unknown')} ({row.count})</span>
+            </span>
+          {:else}
+            <span class="ovl-row" data-testid="map-overlay-legend-row">
+              <span class="ovl-rank">{row.rank}</span>
+              <span class="ovl-sw" style="background:{overlayVar('GRID_NEIGHBOURS', row.rank)}"></span>
+              <span>{t('map.overlay.loopPrefix')}{row.rank} · {row.nodeId} ({row.count})</span>
+            </span>
+          {/if}
         {/each}
         {#if loopLegend.length}<p class="ovl-legend__hint">{t('map.overlay.rankHint')}</p>{/if}
       {:else if buckets.length}
