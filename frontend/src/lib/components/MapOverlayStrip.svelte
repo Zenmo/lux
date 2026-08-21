@@ -12,6 +12,11 @@
   // Everything comes from lib/overlays.ts — the slot order is `f_initializeMapOverlayButtons`' add-order, not
   // markup (issue #5). Every string comes from lib/i18n/labels.ts.
   //
+  // WELKE KNOPPEN ER STAAN (21 aug): precies de lagen uit `ProjectSettings.active_map_overlay_types` van dit
+  // project, doorgegeven als `activeOverlayTypes`. De strip toonde tot vandaag alle acht enum-waarden, met de
+  // niet-gekozen lagen grijs erachter — waaronder CUSTOM, de projectspecifieke haak die in de bron letterlijk
+  // "OVERSCHRIJF DIT VELD" heet. Wat het project niet aanzet, is nu geen knop meer.
+  //
   // Colorblind rule: each legend row shows the swatch AND the rank number that is drawn on the building AND a
   // line whose width matches that building's outline width. Three cues, only one of which is colour.
   import CustomButton from './CustomButton.svelte'
@@ -41,12 +46,19 @@
   export type CongestionDirection = 'afname' | 'teruglevering' | 'beide'
 
   let { dataset = '', overlay = 'DEFAULT' as MapOverlay, resultsReady = false,
-    congestionDirection = 'afname' as CongestionDirection, loopLegend = [] as readonly LoopLegendRow[],
-    onselect, ondirection }: {
+    activeOverlayTypes = null, congestionDirection = 'afname' as CongestionDirection,
+    loopLegend = [] as readonly LoopLegendRow[], onselect, ondirection }: {
     dataset?: string
     overlay?: MapOverlay
     /** does the engine payload carry per-connection results? gates ELECTRICITY_CONSUMPTION / PV / CONGESTION */
     resultsReady?: boolean
+    /**
+     * `ProjectSettings.active_map_overlay_types`, as served in `catalog.settings.activeMapOverlayTypes` and
+     * parsed by `parseActiveMapOverlayTypes`. THIS decides which buttons exist — the strip offers what the
+     * project listed and nothing more. null = no project list (the static-snapshot fallback), which sends
+     * `loadedOverlays` to its per-project-type add-order.
+     */
+    activeOverlayTypes?: readonly MapOverlay[] | null
     congestionDirection?: CongestionDirection
     loopLegend?: readonly LoopLegendRow[]
     onselect?: (id: MapOverlay) => void
@@ -54,7 +66,7 @@
   } = $props()
 
   const projectType = $derived(projectTypeOf(dataset))
-  const slots = $derived<readonly OverlaySlot[]>(loadedOverlays(projectType))
+  const slots = $derived<readonly OverlaySlot[]>(loadedOverlays(projectType, activeOverlayTypes))
   const buckets = $derived(bucketsFor(overlay, projectType))
   const activeDef = $derived(overlayDef(overlay))
 

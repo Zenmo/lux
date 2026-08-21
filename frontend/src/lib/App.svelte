@@ -33,7 +33,7 @@
   import { t, tf } from './i18n/labels'
   import { langState } from './i18n/lang.svelte'
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
-    ordinalOf, isCategorical, ENERGY_LABEL_ORDER } from './overlays'
+    parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER } from './overlays'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
@@ -241,17 +241,27 @@
 
   // ── Kaartlagen (OL_MapOverlayTypes) ────────────────────────────────────────────────────────────────────
   let mapOverlay = $state('DEFAULT')
+  // WELKE kaartlagen dit project aanbiedt: `ProjectSettings.active_map_overlay_types`, geserveerd in
+  // `catalog.settings.activeMapOverlayTypes` (SliderCatalog.settingsMap). Alleen deze lagen krijgen een knop
+  // in de kiezer; wat het project niet aanzet, is geen keuze. Zonder engine (statische snapshot) is er geen
+  // settings-blok en dus null — dan valt loadedOverlays terug op zijn eigen volgorde per projecttype.
+  const activeOverlayTypes = $derived(parseActiveMapOverlayTypes(catalog?.settings?.activeMapOverlayTypes))
   // De eigen open/dicht-toggle van de kaartlaag-kiezer is weg: hij zit sinds smaakronde 1 IN de Lagen-popover
   // hierboven, en die popover is zijn toggle.
   let congestionDirection = $state('afname')   // rb_mapOverlayLegend_congestion: Afname/Teruglevering/Beide
   let overlayBlocked = $state(null)            // de verbatim jaarsimulatie-melding, na een geweigerde keuze
   const resultsReady = $derived(!!data && (data.gridConnections?.length ?? 0) > 0)
 
+  // De knoppen die de kiezer toont, in projectvolgorde — één bron voor de strip en voor de bewaking hieronder.
+  const overlaySlots = $derived(loadedOverlays(projectTypeOf(dataset), activeOverlayTypes))
   // f_selectMapOverlayButton: radio-semantiek (geen deselect-bij-herklik) + weigeren wat niet geserveerd is.
   function selectOverlay(id) {
     if (id === mapOverlay) return
     const def = overlayDef(id)
     if (!def.served) return
+    // Wat dit project niet aanbiedt, kan ook niet gekozen worden. Er staat geen knop voor, dus dit is de
+    // vangnetregel voor een aanroep buiten de strip om (gedeelde staat, toekomstige sneltoets).
+    if (!overlaySlots.some((s) => s.def.id === id)) return
     if (def.requiresResults && !resultsReady) {
       overlayBlocked = t('map.overlay.needsYearRun')
       mapOverlay = 'DEFAULT'                                  // auto-fallback, precies zoals f_setMapOverlay
@@ -260,10 +270,10 @@
     overlayBlocked = null
     mapOverlay = id
   }
-  // Dataset-wissel kan een actieve laag onbruikbaar maken -> zelfde terugval, zonder melding.
+  // Dataset-wissel — of een catalogus die pas ná de eerste tekening binnenkomt en een andere lagenlijst
+  // meebrengt — kan een actieve laag onbruikbaar maken. Zelfde terugval, zonder melding.
   $effect(() => {
-    const slots = loadedOverlays(projectTypeOf(dataset))
-    const ok = slots.some((s) => s.def.id === mapOverlay && s.enabled && (!s.def.requiresResults || resultsReady))
+    const ok = overlaySlots.some((s) => s.def.id === mapOverlay && s.enabled && (!s.def.requiresResults || resultsReady))
     if (mapOverlay !== 'DEFAULT' && !ok) mapOverlay = 'DEFAULT'
   })
 
@@ -1410,7 +1420,8 @@
         {#if geo && !portalOpen}
           <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.overlayHeading')}</p>
           <div class="px-2 pb-1">
-            <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} {congestionDirection} {loopLegend}
+            <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} {activeOverlayTypes}
+                             {congestionDirection} {loopLegend}
                              onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} />
           </div>
         {/if}
