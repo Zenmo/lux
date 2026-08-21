@@ -214,9 +214,18 @@
   }
 
   // DEFAULT-modus: gridnode wint van pand (zelfde volgorde als f_selectGISRegion), dan pand, dan losse stip.
+  // De pand-tak leest zijn aansluitingen via `clickedConnIds` — dus uit de ENGINE (G3-U5), net als de FILTER-
+  // modus hieronder, en niet uit de statische BAG-voetafdruk. Dat verschil is niet cosmetisch: een pand met een
+  // ENQUÊTEBEDRIJF (`p_owner.p_detailedCompany`) heeft in het model géén `addressuid.…`-aansluiting meer. De
+  // Zorm-tak van de loader haalt dat adres uit `c_companyBuilding_data` (ZormCompanyBuilder
+  // f_getSurveyGCBuildingData) zodat GenericCompanyBuilder er nooit een GC voor maakt, en geeft de enquête-GC
+  // het VOLGNUMMER van de enquête als id (`p_gridConnectionID = gridConnection.getSequence()`, dus "1122").
+  // Elke statische id van zo'n pand wijst daardoor naar een aansluiting die de engine niet kent, `knownIds`
+  // bleef leeg en de klik deed niets. Gemeten op bedrijventerrein (225 GC's, 13 detailed): 9 van de 162 panden
+  // waren onklikbaar en 3 gemengde panden misten hun enquêtebedrijf in de adreskeuze.
   registerMapClickHandler('DEFAULT', (p) => {
     if (p.nodeId) { buildingSel = null; onMapSelectNode(p.nodeId); return }
-    if (p.building) { selectBuilding(p.building); return }
+    if (p.building) { selectBuilding({ ...p.building, connIds: clickedConnIds(p) }); return }
     if (p.gcId) { buildingSel = null; onMapSelect(p.gcId) }
   })
   const onMapBuilding = (b) => dispatchMapClick({ lngLat: b.lngLat, building: { pandid: b.pandid, connIds: b.connIds } })
