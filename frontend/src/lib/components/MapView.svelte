@@ -10,7 +10,7 @@
   import { onMount } from 'svelte'
   import maplibregl from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun } from '../map/roofs.js'
+  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors } from '../map/roofs.js'
   // ── DE ZON (kaart A-34, Auke's letter B: de demoversie) ────────────────────────────────────────────
   // solar.js zegt WAAR de zon staat (NOAA-formule, datum+uur+plaats), sunLight.js wat dat moet
   // OPLEVEREN op de drie oppervlakken die we kunnen verlichten, sunClock.svelte.js is de KLOK (één
@@ -251,6 +251,20 @@
     for (const rank of overlayPaint?.rankList ?? []) out[rank] = dv(overlayToken(overlayPaint.id, Number(rank)))
     return out
   }
+  // ── DEZELFDE KAARTLAAGKLEUR OP DE 3D+-DAKEN ─────────────────────────────────────────────────
+  // 2D kleurt `houses-fill`, 3D kleurt `houses-ext`, en 3D+ zet die extrusie op dekking 0 omdat de
+  // three.js-daken eroverheen staan — dus zonder dit blok bleef 3D+ bij elke kaartlaag LUX-teal.
+  // Één bron voor alle drie: dezelfde `overlayPaint.ranks` en dezelfde stijlgids-tabel, hier alleen
+  // uitgeschreven als pandid -> kleur omdat een three.js-materiaal geen MapLibre-expressie leest.
+  function applyRoofColors() {
+    if (!map || !roofsOn) return
+    if (!overlayActive()) { setRoofColors(map, { colors: null, fallback: tok('--lux-accent-fill', '#007e84') }); return }
+    const colors = {}
+    for (const [pandid, rank] of Object.entries(overlayPaint.ranks ?? {})) {
+      colors[pandid] = dv(overlayToken(overlayPaint.id, Number(rank)))
+    }
+    setRoofColors(map, { colors, fallback: overlayUnknown() })
+  }
   function ovlMatch(table, fallback) {
     const expr = ['match', ['get', 'ovl']]
     for (const [rank, val] of Object.entries(table ?? {})) expr.push(Number(rank), val)
@@ -284,6 +298,8 @@
     if (map.getLayer('houses-ovl-hatch')) {
       map.setLayoutProperty('houses-ovl-hatch', 'visibility', on && !is3d ? 'visible' : 'none')
     }
+    // 3D+: de daken dragen de kaartlaagkleur per pand. In 2D/3D doet dit niets (niets gemonteerd).
+    applyRoofColors()
     // Trafoknopen kleuren mee bij CONGESTION / GRID_NEIGHBOURS (het origineel kleurt gridnodes daar ook).
     if (map.getLayer('grid-nodes')) {
       const nodeOn = on && overlayPaint.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
@@ -730,7 +746,10 @@
     // (dekking 0) als hover-/klik-doel ónder de daken; faalt het (GLB/asset ontbreekt), val terug op
     // de zichtbare extrusie zodat 3D+ nooit een lege kaart is.
     if (wantRoofs) {
-      roofsOn = await roofsShow(map, dataset, tok('--lux-accent-fill', '#007e84')).catch(() => false)
+      // De voetafdrukken gaan mee: zonder die koppeling kan de dakenlaag niet weten welke driehoek bij
+      // welk pand hoort, en valt 3D+ terug op één vlakke kleur (zie roofs.js, DE KAARTLAAG IN 3D+).
+      roofsOn = await roofsShow(map, dataset, tok('--lux-accent-fill', '#007e84'), buildings).catch(() => false)
+      if (roofsOn) applyRoofColors()
     } else if (roofsOn) {
       roofsHide(map); roofsOn = false
     }
