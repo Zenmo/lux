@@ -1052,12 +1052,11 @@ export const LABELS = {
   'company.compareNote': { nl: 'Het origineel toont hier dezelfde grafieken voor een tweede stand, zodat je twee scenario\'s naast elkaar leest. Deze app rekent per aansluiting één stand door; de vergelijking is nog niet gebouwd.', en: 'The original shows the same charts here for a second setting, so you read two scenarios side by side. This app computes one setting per grid connection; the comparison has not been built yet.' },
 
   // --- Map — legend groups, layer names and the click read-out (A-16 sweep, 27 Jul) -----------------------------
-  'map.attr.pdokGrey': { nl: '© PDOK / Kadaster — BRT achtergrondkaart', en: '© PDOK / Kadaster — BRT background map' },
   'map.attr.pdokAerial': { nl: '© PDOK / Beeldmateriaal Nederland — luchtfoto 25 cm', en: '© PDOK / Beeldmateriaal Nederland — aerial photo 25 cm' },
   'map.vclass.unknown': { nl: 'onbekend/LV', en: 'unknown/LV' },
   'map.legend.selectionMany': { nl: 'Selectie (gekozen panden)', en: 'Selection (chosen buildings)' },
   'map.legend.selectionOne': { nl: 'Selectie (gekozen pand)', en: 'Selection (chosen building)' },
-  'map.legend.selectionNote': { nl: 'De kaart tekent een dikke omtrek om het pand — vorm, niet alleen kleur.', en: 'The map draws a thick outline around the building — shape, not colour alone.' },
+  'map.legend.selectionNote': { nl: 'Het gekozen object kleurt zelf: pand, trafo of stip. Het pand houdt daarbij zijn dikke omtrek — vorm, niet alleen kleur.', en: 'The chosen object is coloured in: building, transformer or dot. A building also keeps its thick outline — shape, not colour alone.' },
   'map.legend.buildingOverlay': { nl: 'Gebouw (BAG-pand) — kleur komt van de kaartlaag hierboven', en: 'Building (BAG premises) — the colour comes from the map layer above' },
   'map.legend.building': { nl: 'Gebouw (BAG-pand)', en: 'Building (BAG premises)' },
   'map.legend.gcNoBuilding': { nl: 'Aansluiting zonder pand', en: 'Grid connection without a building' },
@@ -1142,14 +1141,17 @@ export const LABELS = {
   // --- App header, layers popover and the small map read-out (A-16 sweep, 27 Jul) -------------------------------
   'app.dataset.businesspark': { nl: 'Bedrijventerrein', en: 'Business park' },
   'app.dataset.residential': { nl: 'Woonwijk', en: 'Residential area' },
-  'app.basemap.map': { nl: 'kaart', en: 'map' },
+  /** SANCTIONED REWORD (Bas, 21 Aug 2026): hoofdletter, zodat de knop bij de andere kopjes past. */
+  'app.basemap.map': { nl: 'Kaart', en: 'Map' },
   /** SANCTIONED REWORD (Auke, 27 Jul 2026): the Dutch was "luchtfoto"; his verbatim ask was to replace that
-   *  text with "foto", so the English follows as "photo". Re-frozen with `freeze-nl.mjs --write`. */
-  'app.basemap.aerial': { nl: 'foto', en: 'photo' },
+   *  text with "foto", so the English follows as "photo". Re-frozen with `freeze-nl.mjs --write`.
+   *  SANCTIONED REWORD (Bas, 21 Aug 2026): hoofdletter, samen met `app.basemap.map`. */
+  'app.basemap.aerial': { nl: 'Foto', en: 'Photo' },
   'app.static.title': { nl: 'Engine-server niet bereikbaar — statische momentopname; start spike/tools/run_server.ps1 voor interactieve sliders', en: 'Engine server unreachable — a static snapshot; start spike/tools/run_server.ps1 for interactive sliders' },
   'app.static.badge': { nl: 'Statisch', en: 'Static' },
   'app.aria.dataset': { nl: 'Kies dataset', en: 'Choose dataset' },
-  'app.aria.view': { nl: 'Aanzicht: 2D, 3D of 3D+', en: 'View: 2D, 3D or 3D+' },
+  /** SANCTIONED REWORD (Bas, 21 Aug 2026): de 3D-knop is weg en 3D+ heet nu 3D, dus twee keuzes. */
+  'app.aria.view': { nl: 'Aanzicht: 2D of 3D', en: 'View: 2D or 3D' },
   'app.aria.basemap': { nl: 'Ondergrond', en: 'Base map' },
   'app.layers.title': { nl: 'Kaartlagen kiezen', en: 'Choose map layers' },
   'app.layers.electricityGrid': { nl: 'Elektriciteitsnet', en: 'Electricity grid' },
