@@ -216,6 +216,7 @@ public class DataReader implements AutoCloseable {
                         .extra_info(r.getString("extra_info"))
                         .electricity_consumption_kwhpa(r.getDoubleN("electricity_consumption_kwhpa"))
                         .gas_consumption_m3pa(r.getDoubleN("gas_consumption_m3pa"))
+                        .pv_installed_kwp(r.getDoubleN("pv_installed_kwp"))
                         .pv_orientation(pvOrientationN(r.getString("pv_orientation")))
                         .energy_label(PBLUtil.getEnergyLabelOption(r.getString("energy_label")))
                         .has_private_parking(r.getBooleanN("private_parking"))
