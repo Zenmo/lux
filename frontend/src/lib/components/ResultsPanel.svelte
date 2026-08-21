@@ -16,6 +16,8 @@
     energyCostsOption, energyCostsTotals, capexOpexKpis, connectionCostsOption, totalCostsOption,
     monthlyBalanceOption, assetFlowsOption, hasAssetFlows, weekDaySlice,
     gtoOption, gelijktijdigheidOption, gtoSaving, seriesName, weekMembersOption, dayMembersOption,
+    yearFlowsOption, yearFlowSeries, hasYearFlows, yearFlowsZoomable, assetFlowLabel, assetFlowColorVar,
+    weekFlowsOption, dayFlowsOption, weekFlowSeries, hasWeekFlows,
     type NetLoadMode, type WeekSlice, type TotalsCarrier, type SankeyData, type NetLoadData,
     type BatteriesData, type BatteryMode, type Co2Data, type CostsData, type AssetFlow,
     type GtoData, type GelijktijdigheidData, type MemberSeries } from '../charts.js'
@@ -276,9 +278,24 @@
   // have year totals and month sums, nothing per quarter hour). The carrier is choosable on all three views,
   // so the two that cannot be drawn say so instead of borrowing the electricity curve.
   const profHasSeries = $derived(sel.carrier === 'ELECTRICITY')
-  // …and Consumptie/Productie over a YEAR has no series either: the payload's production/consumption pairs
-  // are the two week slices only. Import/Export over a year is drawn off yearBalance_kW, which does exist.
-  const profYearGap = $derived(sel.view === 'consprod' && sel.period === 'jaar')
+  // ---- the YEAR profile -----------------------------------------------------------------------------------
+  // Consumptie/Productie over a year used to be blocked outright: "the payload carries consumption and
+  // production as two week slices only". True of those two keys — but not of the payload, which also carries
+  // the ASSET-FLOW accumulators, and those the engine keeps over the WHOLE run. That is the series the
+  // original draws here too (ChartProfielen f_addElectricityFlows_Year), so the year panels stack the devices
+  // rather than borrow a week.
+  //
+  // Only CONSUMPTIE/PRODUCTIE reaches this: `periodChoicesFor` gives the year to the two reading views and
+  // leaves Live on week/day, and of those two reading views only this one draws the dem/sol panels at all
+  // (Import/Export draws the balance panel, off yearBalance_kW, which already worked).
+  const profIsYear = $derived(sel.period === 'jaar')
+  /** Do the two panels draw the YEAR profile rather than a week slice? */
+  const profYearPanels = $derived(profIsYear && sel.view === 'consprod')
+  const yearFlowsAvailable = $derived(hasYearFlows(data.assetFlows))
+  /** Zoom only where the engine kept the full profile — see charts.ts yearFlowsZoomable. */
+  const yearZoomable = $derived(yearFlowsAvailable && yearFlowsZoomable(data.assetFlows))
+  /** The year was asked for and there is no asset-flow series to answer it with. */
+  const profYearGap = $derived(profYearPanels && !yearFlowsAvailable)
   const imexpStats = $derived<NetStats>(netStats(bal, timeStep, winSel))
   const windowWord = $derived.by<string>(() => {
     if (!sel.period) return t('common.year').toLowerCase()
@@ -326,8 +343,10 @@
    * view draws the whole year, and the payload deliberately carries no per-member year series (see
    * RapidRunSerializer.memberSlices).
    */
+  // NOT on the year panels: those already stack, by device, and stacking a stack has no reading. The two
+  // breakdowns answer different questions and the period picks which one is on screen.
   const canSplitGc = $derived(
-    (data.members?.length ?? 0) > 1 && profHasSeries && !profYearGap
+    (data.members?.length ?? 0) > 1 && profHasSeries && !profYearGap && !profYearPanels
     && (sel.chart === 'profielen') && (sel.view === 'consprod' || sel.view === 'live'),
   )
   /**
@@ -350,6 +369,15 @@
     }))
   })
   const splitOn = $derived(canSplitGc && splitByGc)
+  /**
+   * Do the WEEK and DAY panels draw the per-device stack too?
+   *
+   * Same breakdown as the year profile, off the engine's own week accumulators. Three things can take it
+   * away, in this order: the year view has its own stack; the per-connection split is the reader ASKING for a
+   * different breakdown of the same panel and wins over the default; and the static offline snapshot carries
+   * no asset flows at all, in which case `hasWeekFlows` is false and the old aggregate curve stays.
+   */
+  const weekFlowsOn = $derived(!profYearPanels && !splitOn && hasWeekFlows(profWeek))
   // A selection that stops being splittable must not leave the toggle latched on behind the reader's back:
   // the next multi-GC selection would then open split without them asking for it.
   $effect(() => { if (!canSplitGc && splitByGc) splitByGc = false })
@@ -399,7 +427,13 @@
   // stretch. Any change of what is being drawn drops it — a range from last week's curve means nothing here.
   let xWindow = $state<{ min: number; max: number } | null>(null)
   $effect(() => { void sel.chart; void sel.view; void sel.carrier; void sel.period; void data; xWindow = null })
-  const hasPointerTools = $derived(sel.chart === 'profielen' && (sel.view === 'imexp' || sel.view === 'consprod') && profHasSeries && !profYearGap)
+  // The read/zoom/pan tools follow the picture in front of them. On the YEAR profile that means they follow
+  // `storeTotalAssetFlows`: a stack of daily averages has no finer picture to zoom into, so the tools are not
+  // offered rather than offered and inert.
+  const hasPointerTools = $derived(
+    sel.chart === 'profielen' && (sel.view === 'imexp' || sel.view === 'consprod')
+    && profHasSeries && !profYearGap && (!profYearPanels || yearZoomable),
+  )
 
   // ---- Flows ----------------------------------------------------------------------------------------------
   const flowRows = $derived(sel.chart === 'sankey' ? flowLegendRows(data.sankey) : [])
@@ -612,7 +646,24 @@
       if (!profHasSeries || profYearGap) return []
       const rows: LegRow[] = []
       if (sel.view !== 'imexp') {
-        if (splitOn) {
+        if (profYearPanels || weekFlowsOn) {
+          // A device stack names its DEVICES, demand side then supply side, in the serializer's own
+          // (enum-ordinal) order — the same order the two stacks are built in, so a row's swatch is the band
+          // it names. Both sides share the palette because they are two charts, never one stack. The year and
+          // the week draw the same categories from different accumulators, so one branch serves both.
+          for (const kind of ['consumption', 'production'] as const) {
+            const picked = profYearPanels ? yearFlowSeries(data.assetFlows, kind) : weekFlowSeries(profWeek, kind)
+            for (const f of picked) {
+              rows.push({
+                label: assetFlowLabel(f.category as string),
+                // The DEVICE's own token, not a slot — so the swatch matches the band whichever categories
+                // this model happens to have, and there is no lap to hatch: the colours never cycle.
+                colorVar: assetFlowColorVar(f.category),
+                toggle: assetFlowLabel(f.category as string),
+              })
+            }
+          }
+        } else if (splitOn) {
           // One row per connection, in SELECTION order — the same order the stack and the palette use, so a
           // row's swatch is the band directly above it. `lap` repeats the chart's dash cue on the swatch once
           // the ten hues wrap, which is the only thing keeping member 1 and member 11 apart.
@@ -669,9 +720,17 @@
   // Split view: both week panels draw the SAME set of member series, so a panel is gone only when every
   // connection has been switched off — switching off one connection thins both stacks, it does not empty a
   // panel. That is the same rule as the aggregate case, applied to the series the split actually draws.
+  const yearFlowNames = (kind: 'consumption' | 'production'): string[] =>
+    yearFlowSeries(data.assetFlows, kind).map((f) => assetFlowLabel(f.category as string))
+  const weekFlowNames = (kind: 'consumption' | 'production'): string[] =>
+    weekFlowSeries(profWeek, kind).map((f) => assetFlowLabel(f.category as string))
   const PANEL_SERIES: Readonly<Record<string, readonly string[]>> = $derived({
-    dem: splitOn ? profMembers.map((m) => seriesName.member(m.id)) : [seriesName.consumption()],
-    sol: splitOn ? profMembers.map((m) => seriesName.member(m.id)) : [seriesName.production()],
+    dem: profYearPanels ? yearFlowNames('consumption')
+      : splitOn ? profMembers.map((m) => seriesName.member(m.id))
+      : weekFlowsOn ? weekFlowNames('consumption') : [seriesName.consumption()],
+    sol: profYearPanels ? yearFlowNames('production')
+      : splitOn ? profMembers.map((m) => seriesName.member(m.id))
+      : weekFlowsOn ? weekFlowNames('production') : [seriesName.production()],
     net: [seriesName.feedin(), seriesName.offtake(), seriesName.net()],
   })
   const panelOn = (key: string): boolean => (PANEL_SERIES[key] ?? []).some((n) => !isOff(n))
@@ -1227,20 +1286,38 @@
                 <p class="rc-split__note">{t('rc.prof.split.repeatNote')}</p>
               {/if}
             {/if}
+            <!-- The year profile says which of the two it is. Daily averages are not a lesser version of the
+                 same picture — they are a different one, and a reader who is not told will read a smoothed
+                 curve as the real load. Stated once, above both panels, next to the zoom it explains. -->
+            {#if profYearPanels}
+              <p class="rc-split__note" data-testid="year-resolution-note">
+                {t(yearZoomable ? 'rc.prof.year.full' : 'rc.prof.year.daily')}
+              </p>
+            {/if}
             {#if panelOn('dem')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.consumption')} <span>kW</span></p>
-              <ChartPanel build={() => (splitOn
+              <ChartPanel build={() => (profYearPanels
+                    ? yearFlowsOption(data.assetFlows, 'consumption', chartRange)
+                    : splitOn
                     ? (profIsDay ? dayMembersOption(profMembers, profDayIdx, 'consumption') : weekMembersOption(profMembers, 'consumption'))
-                    : (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'consumption') : weekSeriesOption(profWeek, 'consumption')))} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
+                    : weekFlowsOn
+                    ? (profIsDay ? dayFlowsOption(profWeek, profDayIdx, 'consumption') : weekFlowsOption(profWeek, 'consumption'))
+                    : (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'consumption') : weekSeriesOption(profWeek, 'consumption')))} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)}
+                          onrange={profYearPanels ? (r) => (chartRange = r) : undefined} />
             </div>
             {/if}
             {#if panelOn('sol')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.production')} <span>kW</span></p>
-              <ChartPanel build={() => (splitOn
+              <ChartPanel build={() => (profYearPanels
+                    ? yearFlowsOption(data.assetFlows, 'production', chartRange)
+                    : splitOn
                     ? (profIsDay ? dayMembersOption(profMembers, profDayIdx, 'production') : weekMembersOption(profMembers, 'production'))
-                    : (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'production') : weekSeriesOption(profWeek, 'production')))} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
+                    : weekFlowsOn
+                    ? (profIsDay ? dayFlowsOption(profWeek, profDayIdx, 'production') : weekFlowsOption(profWeek, 'production'))
+                    : (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'production') : weekSeriesOption(profWeek, 'production')))} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)}
+                          onrange={profYearPanels ? (r) => (chartRange = r) : undefined} />
             </div>
             {/if}
           {/if}
