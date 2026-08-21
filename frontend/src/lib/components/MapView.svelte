@@ -171,7 +171,11 @@
     const nodeRanks = overlayPaint?.nodeRanks ?? null
     return {
       type: 'FeatureCollection',
-      features: (g?.gridNodes ?? []).map((n) => {
+      // SUBMV-knopen horen niet op de kaart (Auke): op Bedrijventerrein zijn dat T0.1/T0.2/T0.3, de
+      // onderstation-velden achter de HVMV-trafo T0. Ze zitten op dezelfde plek als hun ouder en zijn geen
+      // trafo die je aanklikt. Alleen deze BRON slaat ze over; /geo blijft ze leveren en de rest van de
+      // interface (knelpunt-kleuring, filters, de netlaag) kan er gewoon bij.
+      features: (g?.gridNodes ?? []).filter((n) => n.type !== 'SUBMV').map((n) => {
         const props = { id: n.id, type: n.type ?? '', ratio: nodeLoads?.[n.id] ?? null }
         const rank = nodeRanks?.[n.id]
         if (rank) props.ovl = rank
@@ -1224,7 +1228,8 @@
     for (const f of buildings?.features ?? []) for (const id of connIdsOf(f.properties)) covered.add(id)
     return (geo?.connections ?? []).filter((c) => !covered.has(c.id)).length
   })
-  const legendNodeCount = $derived((geo?.gridNodes ?? []).length)
+  // Telt wat er STAAT, niet wat er in het antwoord zit: de SUBMV-knopen worden niet getekend (zie nodeFC).
+  const legendNodeCount = $derived((geo?.gridNodes ?? []).filter((n) => n.type !== 'SUBMV').length)
   // Hoeveel panden zijn er gekleurd als selectie (`houses-sel-fill` + `houses-sel`)? Eén bij een pandklik,
   // meer bij een filterselectie (G4-③).
   const legendSelCount = $derived(

@@ -227,11 +227,19 @@
     chart?.resize()
   })
 
+  // Het gedeelde venster werkt BEIDE kanten op. Een paneel zonder tijdbalk krijgt het als vaste as; een
+  // paneel MET tijdbalk kreeg het tot nu toe helemaal niet - de effect-tak hieronder deed alleen iets als
+  // `!hasDz()`. Daardoor kon de volger (Verbruik) wel meebewegen met de balk van de leider (Productie), maar
+  // nooit andersom: sleep je boven, dan verzette de leider zijn handles niet en bleef hij het hele jaar tonen.
+  // Nu zet het venster ook de balk, zodat het paar één stuk jaar laat zien ongeacht in welke helft je sleept.
   $effect(() => {
     xWindow
     if (!chart || !zoomable) return
-    if (xWindow) { if (!hasDz()) chart.setOption({ xAxis: { min: xWindow.min, max: xWindow.max } }, false) }
-    else if (!hasDz()) chart.setOption(option(), true)
+    if (xWindow) {
+      if (hasDz()) chart.dispatchAction({ type: 'dataZoom', startValue: xWindow.min, endValue: xWindow.max })
+      else chart.setOption({ xAxis: { min: xWindow.min, max: xWindow.max } }, false)
+    } else if (hasDz()) chart.dispatchAction({ type: 'dataZoom', start: 0, end: 100 })
+    else chart.setOption(option(), true)
   })
 
   $effect(() => {

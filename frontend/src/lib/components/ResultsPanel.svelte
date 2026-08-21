@@ -714,7 +714,10 @@
       return g
     }
     if (c === 'sankey') {
-      g.flow = flowRows.map((r) => ({ label: r.label, colorVar: r.colorVar, value: `${fmtMWh(r.mwh)} MWh`, share: `${fmt1(r.sharePct)} %` }))
+      // Alleen het ABSOLUTE getal (Auke): de procent-kolom is eraf. `FlowRow.sharePct` wordt in resultsData.ts
+      // nog wel berekend, maar door niemand meer gelezen - laten staan is goedkoper dan het datamodel omgooien
+      // voor een kolom die morgen weer terug kan.
+      g.flow = flowRows.map((r) => ({ label: r.label, colorVar: r.colorVar, value: `${fmtMWh(r.mwh)} MWh` }))
       return g
     }
     return g
@@ -1320,17 +1323,23 @@
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.consumption')} <span>kW</span></p>
               <!-- ONE TIME BAR FOR THE PAIR. On the year profile this panel is the FOLLOWER (`bar: false`,
-                   charts.ts yearFlowsOption): no slider under it, no drag of its own, and its axis is
-                   whatever the supply panel's bar below is showing. Two bars used to sit here, one per
-                   panel, and each moved only its own stack — so the two halves of one year could be read
-                   against each other while showing different stretches of it. -->
+                   charts.ts yearFlowsOption): no slider under it, and its axis is whatever the supply panel's
+                   bar below is showing. Two bars used to sit here, one per panel, and each moved only its own
+                   stack — so the two halves of one year could be read against each other while showing
+                   different stretches of it.
+                   SLEPEN MAG HIER WEL (Auke). Dat stond uit (`zoomable={hasPointerTools && !profYearPanels}`),
+                   dus op de jaargrafiek kon je alleen in de PRODUCTIE-helft slepen. Een sleep hier schrijft
+                   naar het gedeelde `xWindow`, en ChartPanel zet daarmee OOK de tijdbalk van de leider
+                   hieronder - anders zou die het hele jaar blijven tonen terwijl deze helft is ingezoomd.
+                   De balk meldt dat venster daarna als `chartRange` terug, en dat is wat de as van deze
+                   volger zet. Eén venster dus, of je nu boven of onder sleept. -->
               <ChartPanel build={() => (profYearPanels
                     ? yearFlowsOption(data.assetFlows, 'consumption', chartRange, false)
                     : splitOn
                     ? (profIsDay ? dayMembersOption(profMembers, profDayIdx, 'consumption') : weekMembersOption(profMembers, 'consumption'))
                     : weekFlowsOn
                     ? (profIsDay ? dayFlowsOption(profWeek, profDayIdx, 'consumption') : weekFlowsOption(profWeek, 'consumption'))
-                    : (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'consumption') : weekSeriesOption(profWeek, 'consumption')))} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools && !profYearPanels} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
+                    : (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'consumption') : weekSeriesOption(profWeek, 'consumption')))} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
               {@render legendFor(legendGroups.dem ?? [])}
             </div>
             {/if}
