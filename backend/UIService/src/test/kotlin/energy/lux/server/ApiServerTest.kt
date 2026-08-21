@@ -45,4 +45,26 @@ class ApiServerTest {
         assertTrue(response.bodyString().contains("businesspark"))
         assertTrue(response.bodyString().contains("Bedrijventerrein"))
     }
+
+    @Test
+    fun getGeoReturnsTopologyShell() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(Request(GET, "/geo?dataset=businesspark"))
+
+        assertEquals(OK, response.status)
+        assertTrue(response.bodyString().contains("gridNodes"))
+        assertTrue(response.bodyString().contains("connections"))
+        assertTrue(response.bodyString().contains("buildings"))
+        assertTrue(response.bodyString().contains("regions"))
+    }
+
+    @Test
+    fun getScopeWithoutIdIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(Request(GET, "/scope?dataset=businesspark&type=gc"))
+
+        assertEquals(org.http4k.core.Status.BAD_REQUEST, response.status)
+    }
 }

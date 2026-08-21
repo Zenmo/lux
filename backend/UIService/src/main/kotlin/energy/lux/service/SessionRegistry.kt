@@ -53,7 +53,13 @@ constructor(
             System.currentTimeMillis() - t0,
             em.c_gridConnections.size,
         )
-        return SimulationSession(em, catalog, dataset, spec.config.residential(), spec.label)
+        return SimulationSession(
+            em,
+            catalog,
+            dataset,
+            spec.config.residential(),
+            spec.label,
+        )
     }
 
     data class DatasetRef(val id: String, val label: String)
