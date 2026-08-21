@@ -11,15 +11,35 @@
 
   // `build` returns an ECharts option object; typed `any` at this boundary because the option builders live in
   // the (still-JS) charts.js. `label` is an optional a11y/debug hint AND the PNG-export filename stem.
-  let { build, height = 260, label = '', pointerMode = 'read', zoomable = false, xWindow = null, onwindow = undefined, onrange = undefined }:
+  let { build, height = 260, label = '', pointerMode = 'read', zoomable = false, xWindow = null, hidden = [], onwindow = undefined, onrange = undefined }:
     { build: () => any; height?: number; label?: string
       pointerMode?: 'read' | 'zoom' | 'pan'            // read = hover; zoom = drag a range; pan = slide the range
       zoomable?: boolean                               // draw the rubber band and accept the two gestures
       xWindow?: { min: number; max: number } | null    // the x range to show; null = the builder's own
+      hidden?: readonly string[]                       // series names the reader switched off in the legend
       onwindow?: (w: { min: number; max: number } | null) => void
       onrange?: (r: { min: number; max: number } | null) => void } = $props()   // where the time bar stands
   let el: HTMLDivElement | undefined
   let chart: echarts.ECharts | undefined
+
+  /**
+   * The builder's option, plus whatever the legend under the chart has switched off.
+   *
+   * ECharts addresses a series BY NAME through `legend.selected`, and it does so whether or not the legend
+   * component is drawn - measured on the running chart, a name set to false under `legend.show: false` stops
+   * being rendered (the PNG of the panel drops from 18.7 kB to 5.0 kB and comes back byte-identical). That is
+   * why the toggling lives here rather than in every builder: one place, every chart, and a builder that knows
+   * nothing about it still gets it. `charts.ts seriesName` is the contract for what those names are.
+   *
+   * A builder that draws its OWN legend keeps it (ChartNetbelasting shows one over the duration curves); only
+   * a builder that has no legend at all gets the silent one that carries the selection.
+   */
+  function option(): any {
+    const o = build()
+    const legend = o.legend ? { ...o.legend } : { show: false }
+    legend.selected = Object.fromEntries(hidden.map((n) => [n, false]))
+    return { ...o, legend }
+  }
   let band = $state<{ left: number; width: number; dir: 'in' | 'out' } | null>(null)
 
   // THE TWO GESTURES. They move the x axis ITSELF, not a dataZoom: every builder here pins its axis
@@ -170,7 +190,7 @@
       if (killed || chart) return
       if (el && el.clientWidth > 100 && el.clientHeight > 40) {
         chart = echarts.init(el, null, { renderer: 'canvas' })
-        try { chart.setOption(build(), true) } catch (e) { console.error('[ChartPanel] setOption failed:', e) }
+        try { chart.setOption(option(), true) } catch (e) { console.error('[ChartPanel] setOption failed:', e) }
         applyAxis()
         chart.on('dataZoom', reportRange)
         reportRange()
@@ -195,8 +215,9 @@
   $effect(() => {
     themeState.current
     build
+    hidden
     preservingZoom(() => {
-      chart?.setOption(build(), true)
+      chart?.setOption(option(), true)
       applyAxis()
     })
   })
@@ -210,7 +231,7 @@
     xWindow
     if (!chart || !zoomable) return
     if (xWindow) { if (!hasDz()) chart.setOption({ xAxis: { min: xWindow.min, max: xWindow.max } }, false) }
-    else if (!hasDz()) chart.setOption(build(), true)
+    else if (!hasDz()) chart.setOption(option(), true)
   })
 
   $effect(() => {

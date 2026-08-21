@@ -85,24 +85,17 @@
     [220000, '220 kV',      '--dv-vclass-220kv',   5.0, [16, 6]],
     [380000, '380 kV',      '--dv-vclass-380kv',   6.0, [16, 6]],
   ]
-  // Station-type -> [kleur-TOKEN, basisstraal, groep, randdikte]. Major = HV/onderstation, minor = MS/LS-trafo.
-  // GEOMETRY IS THE SECOND CUE (audit §7 #4, dataviz-tokens.css palette 3): E1 pulled the seven fills apart
-  // for a deuteranope, but three types still shared a radius — Transport/Distributie both at 4.0 and the two
-  // Klantstation rows both at 2.2. The RING WIDTH column below is the missing carrier: every type now has a
-  // unique (straal, randdikte) pair, so the type survives complete colour loss.
-  //   Hoofdstation 5.0/1.0 · HV 5.5/1.8 · Transport 4.0/1.0 · Distributie 4.0/2.2
-  //   Netstation 2.6/1.0 · Klantstation 2.2/0.8 · Klantstation medegebruik 2.2/2.0
-  const STATION = {
-    'Hoofdstation':                 ['--dv-station-hoofd', 5.0, 'major', 1.0],
-    'HV-station':                   ['--dv-station-hv', 5.5, 'major', 1.8],
-    'Transportverdeelstation':      ['--dv-station-transport', 4.0, 'major', 1.0],
-    'Distributieverdeelstation':    ['--dv-station-distributie', 4.0, 'major', 2.2],
-    'Netstation':                   ['--dv-station-net', 2.6, 'minor', 1.0],
-    'Klantstation':                 ['--dv-station-klant', 2.2, 'minor', 0.8],
-    'Klantstation met medegebruik': ['--dv-station-klant-medegebruik', 2.2, 'minor', 2.0],
-  }
-  // match-expressies op de feature-property 'vc' (spanningsklasse) resp. 'st' (station-type). De kleur-
-  // expressies zijn FUNCTIES: dv() leest de stylesheet, dus ze mogen pas op teken-moment opgebouwd worden.
+  // DE STATIONS ZIJN VAN DE KAART AF (Auke, 20 aug): het vinkje dat ze aanzette heet nu "Kabels & lijnen"
+  // en mag geen netstations meer tonen. Er is geen ander vinkje dat ze aanzet, dus de laag `net-stations`
+  // wordt niet meer gebouwd — en daarmee vielen ook de expressies weg die ALLEEN die cirkels kleurden:
+  // `STATION` (type -> kleur/straal/randdikte, de kleurenblind-veilige (straal, randdikte)-paren uit audit
+  // §7 #4) plus `stColor` / `stRadius` / `stStroke` / `knelColor` / `knelStroke`. Ze staan in de
+  // geschiedenis van dit bestand als de stations ooit een eigen vinkje krijgen; dood in de boom laten staan
+  // zou beweren dat er nog iets mee getekend wordt. `KNEL_TOKENS` bleef: de modelknopen gebruiken dezelfde
+  // ramp, en die tekenen wél door.
+  //
+  // match-expressies op de feature-property 'vc' (spanningsklasse). De kleur-expressie is een FUNCTIE:
+  // dv() leest de stylesheet, dus hij mag pas op teken-moment opgebouwd worden.
   const vcColor = () => {
     const e = ['match', ['get', 'vc']]
     VCLASS.forEach(([v, , c]) => { if (v) e.push(v, dv(c)) }); e.push(dv(VCLASS[0][2]))
@@ -112,39 +105,9 @@
   VCLASS.forEach(([v, , , w]) => { if (v) vcWidthMatch.push(v, w) }); vcWidthMatch.push(VCLASS[0][3])
   // Dikte codeert de spanning óók op de kaart zelf (niet enkel de legenda), geschaald met de zoom.
   const vcWidth = ['interpolate', ['linear'], ['zoom'], 10, ['*', 0.5, vcWidthMatch], 14, ['*', 0.9, vcWidthMatch], 17, ['*', 1.5, vcWidthMatch]]
-  const stColor = () => {
-    const e = ['match', ['get', 'st']]
-    Object.entries(STATION).forEach(([t, [c]]) => e.push(t, dv(c))); e.push(dv('--dv-station-unknown'))
-    return e
-  }
-  const stRadiusMatch = ['match', ['get', 'st']]
-  Object.entries(STATION).forEach(([t, [, r]]) => stRadiusMatch.push(t, r)); stRadiusMatch.push(2.2)
-  const stRadius = ['interpolate', ['linear'], ['zoom'], 11, ['*', 0.7, stRadiusMatch], 15, ['*', 1.1, stRadiusMatch], 18, ['*', 1.7, stRadiusMatch]]
-  // Randdikte per station-type — de niet-kleur-cue hierboven.
-  const stStroke = ['match', ['get', 'st']]
-  Object.entries(STATION).forEach(([t, [, , , sw]]) => stStroke.push(t, sw)); stStroke.push(0.8)
-  // Knelpunt-modus: LS-trafo's kleuren naar belasting (piek/capaciteit, geschat); andere station-types
-  // houden hun type-kleur. Onbekende belasting = grijs (verzin geen '0 = laag belast').
+  // Onbekende belasting = grijs (verzin geen '0 = laag belast').
   // Één ramp voor de hele app (dataviz-tokens.css palette 4) — dit was kopie 1 van 5.
   const KNEL_TOKENS = { onbekend: '--dv-load-unknown', laag: '--dv-load-low', matig: '--dv-load-mid', hoog: '--dv-load-high', over: '--dv-load-over' }
-  const knelColor = () => ['case',
-    ['!=', ['get', 'st'], 'Netstation'], stColor(),
-    ['==', ['get', 'ratio'], null], dv(KNEL_TOKENS.onbekend),
-    ['>=', ['get', 'ratio'], 1.0], dv(KNEL_TOKENS.over),
-    ['>=', ['get', 'ratio'], 0.8], dv(KNEL_TOKENS.hoog),
-    ['>=', ['get', 'ratio'], 0.6], dv(KNEL_TOKENS.matig),
-    dv(KNEL_TOKENS.laag)]
-  // COMPANION CUE for the load ramp (audit §7 #1, dataviz-tokens.css palette 4): in knelpunt-modus the fill
-  // is all a viewer has, because the radius is fixed per type. The ring THICKNESS now steps with the class,
-  // exactly the way overlays.ts carries `lineWidth` next to its ramp — so the four classes stay ordered even
-  // with no colour at all. Non-Netstation types keep their type ring from stStroke.
-  const knelStroke = ['case',
-    ['!=', ['get', 'st'], 'Netstation'], stStroke,
-    ['==', ['get', 'ratio'], null], 0.8,
-    ['>=', ['get', 'ratio'], 1.0], 3.0,
-    ['>=', ['get', 'ratio'], 0.8], 2.2,
-    ['>=', ['get', 'ratio'], 0.6], 1.4,
-    0.8]
   // Model-trafoknopen (engine /geo): type-kleur normaal; in knelpunt-modus de engine-BEREKENDE belasting
   // (ratio uit de gridNodes-scalars), zelfde vier drempels als de netkaart-laag. Zonder ratio: type-kleur.
   const gnTypeColor = () => ['match', ['get', 'type'], 'HVMV', tok('--lux-accent-strong', '#6cc5c9'), tok('--lux-accent-fill', '#007e84')]
@@ -370,9 +333,10 @@
     map.getSource('sel-gc')?.setData(selGcFC())
   }
 
-  // ── Net-lagen (elektriciteitsnet): lijnen per spanningsklasse (kleur+dikte+dash) + stations per type.
-  //    Dash kan MapLibre niet data-gestuurd -> aparte lijnlagen per spanning-tier (LV/MS solid, HV/EHV dash). ──
-  const NET_LAYERS = ['net-line-solid', 'net-line-hv', 'net-line-ehv', 'net-line-attach', 'net-stations']
+  // ── Net-lagen (elektriciteitsnet): lijnen per spanningsklasse (kleur+dikte+dash). Dash kan MapLibre niet
+  //    data-gestuurd -> aparte lijnlagen per spanning-tier (LV/MS solid, HV/EHV dash). GEEN stations meer:
+  //    het vinkje dat deze lagen aanzet heet "Kabels & lijnen" en toont er geen. ──
+  const NET_LAYERS = ['net-line-solid', 'net-line-hv', 'net-line-ehv', 'net-line-attach']
   function addNetLayers() {
     if (!net || map.getSource('net')) return
     map.addSource('net', { type: 'geojson', data: netFC(net) })
@@ -405,29 +369,13 @@
       layout: { 'line-cap': 'round', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
       paint: { 'line-color': dv('--dv-marker-attach'), 'line-width': 1.2, 'line-opacity': 0.7, 'line-dasharray': [1, 2] },
     })
-    // Stations: kleur + straal + RANDDIKTE per type (HV/onderstation groot, MS/LS-trafo klein). De randdikte
-    // is de niet-kleur-cue: geen twee types delen nog een (straal, randdikte)-paar. Zie STATION hierboven.
-    map.addLayer({
-      id: 'net-stations', type: 'circle', source: 'net',
-      filter: ['==', ['get', 'kind'], 'station'],
-      layout: { visibility: showNet ? 'visible' : 'none' },
-      paint: {
-        'circle-radius': stRadius, 'circle-color': stColor(),
-        'circle-stroke-width': stStroke, 'circle-stroke-color': dv('--dv-scrim-station-ring'), 'circle-opacity': 0.95,
-      },
-    })
     applyKnelpunt()
     wireNetInteractions()
   }
   function refreshNet() { map.getSource('net')?.setData(netFC(net)) }
   function applyKnelpunt() {
     if (!map) return
-    if (map.getLayer('net-stations')) {
-      map.setPaintProperty('net-stations', 'circle-color', knelpunt ? knelColor() : stColor())
-      // Knelpunt-modus: de rand codeert de belastingklasse (knelStroke); daarbuiten codeert hij het type.
-      map.setPaintProperty('net-stations', 'circle-stroke-width', knelpunt ? knelStroke : stStroke)
-    }
-    // Ook de model-trafoknopen kleuren mee (engine-berekende ratio uit de gridNodes-scalars) — tenzij een
+    // De model-trafoknopen kleuren (engine-berekende ratio uit de gridNodes-scalars) — tenzij een
     // kaartlaag de knopen al kleurt (CONGESTION / GRID_NEIGHBOURS); die wint, anders vechten twee schalen.
     const nodeOverlay = overlayActive() && overlayPaint?.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
     if (map.getLayer('grid-nodes') && !nodeOverlay) {
@@ -444,9 +392,6 @@
   // Klik op een trafo -> toon zijn belasting-detail (knelpunt). GEEN verzorgingsgebied-bepaling hier:
   // die is een data/engine-ding (optelsom van pand→trafo-koppelingen), niet iets dat de UI zelf verzint.
   let selected = $state(null)
-  function selectStation(props) {
-    selected = { st: props.st, name: props.name, kva: props.kva, afn: props.afn, ter: props.ter, ratio: props.ratio }
-  }
   function clearSelection() { selected = null; clearHighlight() }
 
   // ── Transportschaarste (NBNL-capaciteitskaart): voedingsgebied-choropleet, afname (LDN) of opwek (ODN). ──
@@ -631,16 +576,8 @@
   }
 
   function wireNetInteractions() {
-    // Cursor wordt een handje boven een station; klik toont het belasting-detail van die trafo.
-    const pointer = () => { map.getCanvas().style.cursor = 'pointer' }
-    const clear = () => { map.getCanvas().style.cursor = '' }
-    map.on('mouseenter', 'net-stations', pointer)
-    map.on('mouseleave', 'net-stations', clear)
-    map.on('click', 'net-stations', (e) => {
-      const f = e.features?.[0]; if (!f) return
-      e.originalEvent._netHit = true // markeer: achtergrond-klik hieronder niet laten wissen
-      selectStation(f.properties)
-    })
+    // De station-cirkels zijn weg (zie NET_LAYERS), en met hen hun hover- en klik-afhandeling. Wat blijft is
+    // de achtergrond-klik: de model-trafoknopen hebben hun eigen handler in wireInteractions().
     // Klik op de lege kaart (niet op een feature) wist de lees-uit — het equivalent van de fallback
     // f_selectEnergyModel() aan het eind van f_selectGISRegion: geen object geraakt => terug naar het gebied.
     map.on('click', (e) => { if (!e.originalEvent._netHit) { clearSelection(); onbackground?.() } })
@@ -1205,9 +1142,6 @@
           { label: t('map.legend.hv50150'), shape: 'line', color: 'var(--dv-vclass-150kv)', dashed: true },
           { label: t('map.legend.ehv220380'), shape: 'line', color: 'var(--dv-vclass-380kv)', dashed: true },
           { label: t('map.legend.bridgeEstimated'), shape: 'line', color: 'var(--dv-vclass-unknown)', dashed: true },
-          { label: t('map.legend.hvStation'), shape: 'dot', color: 'var(--dv-station-hv)' },
-          { label: t('map.legend.mainStation'), shape: 'dot', color: 'var(--dv-station-hoofd)' },
-          { label: t('map.legend.lvTrafo'), shape: 'dot', color: 'var(--dv-station-net)' },
         ],
       })
       if (knelpunt) {

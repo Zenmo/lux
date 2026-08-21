@@ -206,8 +206,120 @@ export function monthsFull(): string[] {
   return Array.from({ length: 12 }, (_, i) => t(`common.month.full.${i + 1}` as LabelKey))
 }
 
+/**
+ * Split a signed series at its zero crossings, so the two clamped halves never share a stretch of x.
+ *
+ * Feedback batch 4, "there is import and export in the graph between two samples I can hover over. This
+ * should not be possible": between two neighbouring samples of opposite sign the chart drew BOTH fills over
+ * the WHOLE gap — the afname half ran +700 → 0 across it while the teruglevering half ran 0 → -3000 across
+ * that same stretch. Inserting the point where the line actually crosses zero gives each half its own
+ * sub-interval: left of the crossing only one is non-zero, right of it only the other, and they touch at
+ * exactly one x. The net line is built from the same list, so all three series share one set of x values and
+ * one axis pointer lands on all of them.
+ */
+function withZeroCrossings(pts: ReadonlyArray<readonly [number, number]>): Array<[number, number]> {
+  const out: Array<[number, number]> = []
+  for (let i = 0; i < pts.length; i++) {
+    const [x, y] = pts[i]
+    out.push([x, y])
+    const next = pts[i + 1]
+    if (!next) continue
+    const [x2, y2] = next
+    // Strictly opposite signs only: a sample that already IS zero is the crossing, and needs no help.
+    if ((y < 0 && y2 > 0) || (y > 0 && y2 < 0)) out.push([x + (x2 - x) * (y / (y - y2)), 0])
+  }
+  return out
+}
+
+/**
+ * The net-load line over the two clamped halves (feedback batch 4: "can you draw a line that represents the
+ * net load, besides the import and export in the same graph?"). It carries the SAME numbers as the fills —
+ * above zero it runs along the top of the afname area, below zero along the bottom of the teruglevering one —
+ * but as ONE continuous trace in the theme's own ink, so the balance can be followed straight through zero
+ * instead of being read off two fills that each stop at the axis. It is also the series the tooltip quotes:
+ * it is the only one of the three that holds the true value at every x.
+ */
+function netLineSeries(pts: ReadonlyArray<readonly [number, number]>, width: number) {
+  return {
+    name: seriesName.net(), type: 'line', showSymbol: false, z: 3,
+    data: pts.map(([x, y]) => [x, y]),
+    lineStyle: { width, color: cssVar('--dv-net'), opacity: 0.9 },
+  }
+}
+
+// WHY NO `sampling: 'lttb'` ON THE THREE BALANCE SERIES, measured on the running app (20 Aug 2026):
+// lttb re-samples each series SEPARATELY, on its own y values, and it hands the tooltip the sampled point.
+// With 418 interpolated zero points now in the year series, the bucket that covers a deep export hour could
+// return the CROSSING instead of the trough - hovering hour 2121 (true -15.765 kW) read "0 kW (afname)",
+// which is the very complaint of feedback batch 4. Both builders already downsample in JS before ECharts sees
+// the data (the year one to 3h buckets keyed on the largest |value|, so the sign extreme survives), so lttb
+// was a second, different reducer stacked on a deliberate first one. Dropping it makes the drawn line, the
+// crossings and the quoted number the same numbers: ~3.3k points over three line series, which ECharts draws
+// without breaking a sweat.
+
+/**
+ * THE NAME EVERY TOGGLEABLE SERIES CARRIES, in one place.
+ *
+ * The legend under a chart in the results column is clickable, and a click hides the series it names through
+ * ECharts' `legend.selected`, which addresses a series BY NAME. So the name is now a contract between this
+ * file and ResultsPanel, not an incidental string: read it from here on both sides and the two cannot drift.
+ *
+ * Two of these were drifting already. `yearBalanceOption` hardcoded the Dutch 'teruglevering'/'afname' while
+ * `windowBalanceOption` built the same two names through `t()`, so on the English interface the same two
+ * series were called different things depending only on the chosen period - invisible until something started
+ * addressing them by name. Both read `t()` now.
+ *
+ * The label a legend ROW shows is a separate matter and stays where it was: `gridCurveRows` names the
+ * day/night and week/weekend curves 'Overdag' / 'Weekdagen' while the chart calls those series 'overdag' /
+ * 'weekdagen'. The row keeps its own wording and addresses the series through `ldc(key)`, so no text moves.
+ */
+export const seriesName = {
+  consumption: (): string => 'verbruik',
+  production: (): string => 'productie',
+  feedin: (): string => t('common.feedin'),
+  offtake: (): string => t('common.offtake'),
+  net: (): string => t('results.prof.carrier.net'),
+  /** The contracted-capacity lines of ChartNetbelasting, named exactly as their legend row reads. */
+  capDelivery: (known: boolean): string => t('rc.grid.importLimit') + (known ? '' : ` (${t('common.estimated')})`),
+  capFeedin: (known: boolean): string => t('rc.grid.exportLimit') + (known ? '' : ` (${t('common.estimated')})`),
+  /** One duration curve, keyed the way `gridCurveRows` keys its rows. */
+  ldc: (key: string): string => {
+    switch (key) {
+      case 'summer': return t('chart.ldc.summerWeek')
+      case 'winter': return t('chart.ldc.winterWeek')
+      case 'daytime': return 'overdag'
+      case 'nighttime': return "'s nachts"
+      case 'weekday': return 'weekdagen'
+      case 'weekend': return 'weekenddagen'
+      default: return t('chart.ldc.year')
+    }
+  },
+} as const
+
+/**
+ * The series that carries a chart's REFERENCE lines - the zero rule and the contracted-capacity envelope.
+ *
+ * They used to hang off the 'teruglevering' and 'afname' series, which was harmless until those two became
+ * toggleable: hiding the export half took the zero rule down with it, and hiding the import half took the
+ * capacity envelope. Measured on the running chart: an ECharts series with `data: []` still draws its
+ * markLine, so the reference lines get a carrier of their own. It is never named in a `legend.selected` map,
+ * so no legend row can switch it off - which is right, because a reference line is the frame, not a reading.
+ */
+function decorSeries(lines: Array<Record<string, unknown>>) {
+  return { name: '__decor', type: 'line', data: [] as number[][], silent: true,
+    markLine: { symbol: 'none', silent: true, data: lines, label: { show: false } } }
+}
+
+/** The hovered value, taken from the net line; the clamped halves read 0 on the wrong side of the axis. */
+function netAt(ps: Array<{ seriesName?: string; value: [number, number] }>, netName: string): number {
+  const net = ps.find((p) => p.seriesName === netName)
+  if (net) return net.value[1]
+  return ps.reduce((acc, p) => (Math.abs(p.value[1]) > Math.abs(acc) ? p.value[1] : acc), 0)
+}
+
 // Net electricity balance over the year. Green below 0 = teruglevering, red above 0 = afname (also stated in
-// axis + tooltip so it is not colour-only). 35040 pts → lttb sampling + large mode.
+// axis + tooltip so it is not colour-only). 35040 pts → 3h buckets keyed on the largest |value| (below), which
+// is the only downsampling this chart does; see the note on netLineSeries for why lttb is not stacked on top.
 export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData) {
   // Downsample 35040 quarter-hourly points to ~2920 (one per 3h bucket = the largest-|magnitude| value, so the
   // sign extreme the green/red visualMap keys on is preserved). x-ordered; keeps the option small + fast.
@@ -222,6 +334,9 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData) {
     }
     if (seen) pairs.push([i * 0.25, peak])
   }
+  const pts = withZeroCrossings(pairs)
+  const netSeries = netLineSeries(pts, 1)
+  const netName = netSeries.name
   const green = cssVar('--dv-batt') // #009988 teal/green (Tol Vibrant, colourblind-safe)
   const red = cssVar('--dv-cap')    // #cc3311
   // Gecontracteerde-capaciteit-envelop (zelfde bron/stijl als ChartNetbelasting): +afname / -teruglevering,
@@ -238,7 +353,8 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData) {
     capData.push({ yAxis: -feed, lineStyle: { color: red, type: feedKnown ? 'solid' : 'dashed', width: feedKnown ? 1.2 : 1 },
       label: { formatter: tf(feedKnown ? 'chart.cap.feedin' : 'chart.cap.feedinEst', { kW: Math.round(feed) }), color: red, position: 'insideStartBottom', fontSize: chartFontSize() } })
   }
-  const capMarkLine = capData.length ? { symbol: 'none', silent: true, data: capData } : undefined
+  // The zero rule rides with the capacity envelope on the decoration series, so neither half can take it down.
+  const zeroLine = { yAxis: 0, lineStyle: { color: cssVar('--lux-border-strong'), width: 1 } }
   return {
     animation: false,
     textStyle: chartTextStyle(),
@@ -261,8 +377,11 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData) {
     tooltip: {
       ...tooltipBase(),
       valueFormatter: (v: number) => `${Math.round(v)} kW`,
-      formatter: (ps: Array<{ value: [number, number] }>) => {
-        const p = ps[0]; const h = p.value[0]; const kW = p.value[1]
+      formatter: (ps: Array<{ seriesName?: string; value: [number, number] }>) => {
+        const h = ps[0].value[0]
+        // Feedback batch 4: this read ps[0] — the TERUGLEVERING half — so every import hour was quoted as
+        // "0 kW (afname)", because that half is clamped to 0 above the axis. netAt asks the net line instead.
+        const kW = netAt(ps, netName)
         const dir = t(kW < 0 ? 'common.feedin' : 'common.offtake')
         const day = Math.floor(h / 24) + 1
         return tf('chart.balans.tooltip', { day, time: `${String(Math.floor(h % 24)).padStart(2, '0')}:00`, kW: Math.round(kW), dir })
@@ -279,17 +398,17 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData) {
       // (green), above-zero = afname (red). Meaning is carried by position (above/below zero) + tooltip text +
       // caption, not colour alone (DESIGN.md §0.3).
       {
-        name: 'teruglevering', type: 'line', showSymbol: false, sampling: 'lttb',
-        data: pairs.map(([x, y]) => [x, Math.min(y, 0)]),
+        name: seriesName.feedin(), type: 'line', showSymbol: false,
+        data: pts.map(([x, y]) => [x, Math.min(y, 0)]),
         lineStyle: { width: 0.6, color: green }, areaStyle: { color: green, opacity: 0.55 },
-        markLine: { symbol: 'none', silent: true, lineStyle: { color: cssVar('--lux-border-strong'), width: 1 }, data: [{ yAxis: 0 }], label: { show: false } },
       },
       {
-        name: 'afname', type: 'line', showSymbol: false, sampling: 'lttb',
-        data: pairs.map(([x, y]) => [x, Math.max(y, 0)]),
+        name: seriesName.offtake(), type: 'line', showSymbol: false,
+        data: pts.map(([x, y]) => [x, Math.max(y, 0)]),
         lineStyle: { width: 0.6, color: red }, areaStyle: { color: red, opacity: 0.5 },
-        ...(capMarkLine ? { markLine: capMarkLine } : {}),
       },
+      netSeries,
+      decorSeries([zeroLine, ...capData]),
     ],
   }
 }
@@ -411,7 +530,7 @@ function durationSeries(name: string, curve: DurationCurve | null | undefined, c
   }
 }
 
-export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadMode = 'jaar') {
+export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadMode = 'jaar', hidden: readonly string[] = []) {
   const d = nl || {}
   const netColor = cssVar('--dv-net')
   const blue = cssVar('--dv-cat-2')
@@ -422,52 +541,63 @@ export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadM
   let series: ReturnType<typeof durationSeries>[]
   if (mode === 'seizoen') {
     series = [
-      durationSeries(t('chart.ldc.summerWeek'), d.summer, blue),
-      durationSeries(t('chart.ldc.winterWeek'), d.winter, green),
+      durationSeries(seriesName.ldc('summer'), d.summer, blue),
+      durationSeries(seriesName.ldc('winter'), d.winter, green),
     ]
   } else if (mode === 'dagnacht') {
     series = [
-      durationSeries('overdag', d.daytime, blue),
-      durationSeries("'s nachts", d.nighttime, green),
+      durationSeries(seriesName.ldc('daytime'), d.daytime, blue),
+      durationSeries(seriesName.ldc('nighttime'), d.nighttime, green),
     ]
   } else if (mode === 'week') {
     series = [
-      durationSeries('weekdagen', d.weekday, blue),
-      durationSeries('weekenddagen', d.weekend, green),
+      durationSeries(seriesName.ldc('weekday'), d.weekday, blue),
+      durationSeries(seriesName.ldc('weekend'), d.weekend, green),
     ]
   } else {
-    series = [durationSeries(t('chart.ldc.year'), d.total, netColor)]
+    series = [durationSeries(seriesName.ldc('total'), d.total, netColor)]
   }
 
-  // Contracted-capacity envelope as flat markLines on the first series (only when a finite capacity exists).
+  // Contracted-capacity envelope, one flat line each (only when a finite capacity exists).
   const del = d.contractedDeliveryCapacity_kW
   const feed = d.contractedFeedinCapacity_kW
   const delKnown = d.deliveryCapacityKnown ?? false
   const feedKnown = d.feedinCapacityKnown ?? false
-  const capLines: Array<Record<string, unknown>> = []
-  if (del != null && isFinite(del) && del > 0) {
-    capLines.push({
+  // EACH LIMIT IS ITS OWN SERIES, not a markLine riding on the first curve. Two reasons, both from the
+  // clickable legend: hanging them on curve 0 meant switching that curve off switched the limits off with it,
+  // and a limit that no series carries has no name for a legend row to address. Empty data, markLine only.
+  //
+  // AND A LIMIT IS LEFT OUT, not deselected. `legend.selected` is how every other series here is switched off,
+  // but measured on the running chart it does NOT reach a markLine whose series has no data: the row said OFF,
+  // the option said false, and the dashed line and its label were still drawn - byte-identical PNG. So the
+  // limits are filtered at build time instead, which is why this builder takes `hidden` at all.
+  const capSeries: Array<Record<string, unknown>> = []
+  const capOn = (name: string): boolean => !hidden.includes(name)
+  if (del != null && isFinite(del) && del > 0 && capOn(seriesName.capDelivery(delKnown))) {
+    capSeries.push({ ...decorSeries([{
       yAxis: del,
       lineStyle: { color: cap, type: delKnown ? 'solid' : 'dashed', width: delKnown ? 1.5 : 1 },
       label: { formatter: tf(delKnown ? 'chart.ldc.capDelivery' : 'chart.ldc.capDeliveryEst', { kW: Math.round(del) }), color: cap, position: 'insideEndTop', fontSize: chartFontSize() },
-    })
+    }]), name: seriesName.capDelivery(delKnown) })
   }
-  if (feed != null && isFinite(feed) && feed > 0) {
-    capLines.push({
+  if (feed != null && isFinite(feed) && feed > 0 && capOn(seriesName.capFeedin(feedKnown))) {
+    capSeries.push({ ...decorSeries([{
       yAxis: -feed,
       lineStyle: { color: cap, type: feedKnown ? 'solid' : 'dashed', width: feedKnown ? 1.5 : 1 },
       label: { formatter: tf(feedKnown ? 'chart.ldc.capFeedin' : 'chart.ldc.capFeedinEst', { kW: Math.round(feed) }), color: cap, position: 'insideEndBottom', fontSize: chartFontSize() },
-    })
-  }
-  if (capLines.length && series.length) {
-    ;(series[0] as Record<string, unknown>).markLine = { symbol: 'none', silent: true, data: capLines }
+    }]), name: seriesName.capFeedin(feedKnown) })
   }
 
   return {
     animation: false,
     textStyle: chartTextStyle(),
     grid: { left: 64, right: 16, top: 16, bottom: 30 },
-    legend: mode === 'jaar' ? { show: false } : { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
+    // The chart's OWN legend names the curves only. The two limits are real series now, so without this they
+    // would appear here too; they are switched from the legend UNDER the chart instead, which is where every
+    // other row of this card lives.
+    legend: mode === 'jaar'
+      ? { show: false }
+      : { top: 0, data: series.map((se) => se.name), textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: {
       ...tooltipBase(),
       formatter: (ps: Array<{ seriesName: string; value: [number, number] }>) =>
@@ -480,7 +610,7 @@ export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadM
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => uur(v) },
     },
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
-    series,
+    series: [...series, ...capSeries],
   }
 }
 
@@ -1668,7 +1798,9 @@ export function windowBalanceOption(yearBalance_kW: number[] | null | undefined,
   const from = Math.max(0, Math.min(startIndex, Math.max(0, bal.length - samples)))
   const slice = bal.slice(from, from + samples)
   const hours = slice.length * res
-  const pts = slice.map((v, i) => [i * res, v] as [number, number])
+  const pts = withZeroCrossings(slice.map((v, i) => [i * res, v] as [number, number]))
+  const netSeries = netLineSeries(pts, 1.2)
+  const netName = netSeries.name
   const green = cssVar('--dv-batt')
   const red = cssVar('--dv-cap')
   const isDay = hours <= 24.01
@@ -1697,9 +1829,9 @@ export function windowBalanceOption(yearBalance_kW: number[] | null | undefined,
     legend: { show: false },
     tooltip: {
       ...tooltipBase(),
-      formatter: (ps: Array<{ value: [number, number] }>) => {
+      formatter: (ps: Array<{ seriesName?: string; value: [number, number] }>) => {
         const h = ps[0].value[0]
-        const kW = ps.reduce((acc, p) => (Math.abs(p.value[1]) > Math.abs(acc) ? p.value[1] : acc), 0)
+        const kW = netAt(ps, netName)
         const d = Math.floor(h / 24) + 1
         const hh = String(Math.floor(h % 24)).padStart(2, '0')
         const mm = String(Math.round((h % 1) * 60)).padStart(2, '0')
@@ -1710,14 +1842,14 @@ export function windowBalanceOption(yearBalance_kW: number[] | null | undefined,
     xAxis,
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: [
-      { name: t('common.feedin'), type: 'line', showSymbol: false, sampling: 'lttb',
+      { name: seriesName.feedin(), type: 'line', showSymbol: false,
         data: pts.map(([x, y]) => [x, Math.min(y, 0)]),
-        lineStyle: { width: 0.8, color: green }, areaStyle: { color: green, opacity: 0.55 },
-        markLine: { symbol: 'none', silent: true, lineStyle: { color: cssVar('--lux-border-strong'), width: 1 }, data: [{ yAxis: 0 }], label: { show: false } } },
-      { name: t('common.offtake'), type: 'line', showSymbol: false, sampling: 'lttb',
+        lineStyle: { width: 0.8, color: green }, areaStyle: { color: green, opacity: 0.55 } },
+      { name: seriesName.offtake(), type: 'line', showSymbol: false,
         data: pts.map(([x, y]) => [x, Math.max(y, 0)]),
-        lineStyle: { width: 0.8, color: red }, areaStyle: { color: red, opacity: 0.5 },
-        ...(capData.length ? { markLine: { symbol: 'none', silent: true, data: capData } } : {}) },
+        lineStyle: { width: 0.8, color: red }, areaStyle: { color: red, opacity: 0.5 } },
+      netSeries,
+      decorSeries([{ yAxis: 0, lineStyle: { color: cssVar('--lux-border-strong'), width: 1 } }, ...capData]),
     ],
   }
 }

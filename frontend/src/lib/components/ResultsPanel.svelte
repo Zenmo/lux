@@ -15,7 +15,7 @@
     co2MonthlyOption, co2PieOption, co2TotalKg, assetName,
     energyCostsOption, energyCostsTotals, capexOpexKpis, connectionCostsOption, totalCostsOption,
     monthlyBalanceOption, assetFlowsOption, hasAssetFlows, weekDaySlice,
-    gtoOption, gelijktijdigheidOption, gtoSaving,
+    gtoOption, gelijktijdigheidOption, gtoSaving, seriesName,
     type NetLoadMode, type WeekSlice, type TotalsCarrier, type SankeyData, type NetLoadData,
     type BatteriesData, type BatteryMode, type Co2Data, type CostsData, type AssetFlow,
     type GtoData, type GelijktijdigheidData } from '../charts.js'
@@ -541,28 +541,41 @@
   })
 
   // ---- legend rows ------------------------------------------------------------------------------------------
-  interface LegRow { label: string; colorVar?: string; cls?: string; value?: string; share?: string }
+  /**
+   * `toggle` is the name of the ECharts series this row switches on and off; a row without one is a reading,
+   * not a control, and stays plain text. The Sankey's rows are the case that keeps it honest: they name FLOWS
+   * inside a single series, so hiding one would change the totals the other rows print rather than take a
+   * curve off a chart, and they are deliberately not clickable.
+   */
+  interface LegRow { label: string; colorVar?: string; cls?: string; value?: string; share?: string; toggle?: string }
+  /** Marks drawn as a RULE rather than a filled square: they read `currentColor`, so the row sets `color`. */
+  const LINE_MARKS: ReadonlySet<string> = new Set(['rc-mark--dash', 'rc-mark--line'])
   const legendRows = $derived.by<LegRow[]>(() => {
     const c = sel.chart
     if (c === 'profielen') {
       if (!profHasSeries || profYearGap) return []
       const rows: LegRow[] = []
       if (sel.view !== 'imexp') {
-        rows.push({ label: t('common.consumption'), colorVar: '--dv-cat-4' })
-        rows.push({ label: t('common.production'), colorVar: '--dv-cat-1' })
+        rows.push({ label: t('common.consumption'), colorVar: '--dv-cat-4', toggle: seriesName.consumption() })
+        rows.push({ label: t('common.production'), colorVar: '--dv-cat-1', toggle: seriesName.production() })
       }
       if (sel.view !== 'consprod') {
-        rows.push({ label: t('rc.kf.imported'), cls: 'rc-mark--tlimp' })
-        rows.push({ label: t('rc.kf.exported'), cls: 'rc-mark--tlexp' })
+        // The row's WORDING and the series' NAME are two different things and stay that way: the reader sees
+        // "Geïmporteerd", the chart calls that series "afname". The row carries both.
+        rows.push({ label: t('rc.kf.imported'), cls: 'rc-mark--tlimp', toggle: seriesName.offtake() })
+        rows.push({ label: t('rc.kf.exported'), cls: 'rc-mark--tlexp', toggle: seriesName.feedin() })
+        // Feedback batch 4: the net line added to the balance chart (charts.ts netLineSeries). Its mark is a
+        // solid rule, not a filled square, because that is what it is on the chart — a line over two fills.
+        rows.push({ label: t('results.prof.carrier.net'), cls: 'rc-mark--line', colorVar: '--dv-net', toggle: seriesName.net() })
       }
       return rows
     }
     if (c === 'netbelasting' && sel.view === 'duurkromme') {
       // Feedback batch 2: names only. Every number here is printed under Kengetallen a few rows down, and
       // twice-printed arithmetic is the copy nobody checks against the curve.
-      const rows: LegRow[] = gridCurves.map((cv) => ({ label: cv.label, colorVar: cv.colorVar }))
-      if (capDel != null && capDel > 0) rows.push({ label: t('rc.grid.importLimit') + (capDelKnown ? '' : ` (${t('common.estimated')})`), cls: 'rc-mark--dash' })
-      if (capFeed != null && capFeed > 0) rows.push({ label: t('rc.grid.exportLimit') + (capFeedKnown ? '' : ` (${t('common.estimated')})`), cls: 'rc-mark--dash' })
+      const rows: LegRow[] = gridCurves.map((cv) => ({ label: cv.label, colorVar: cv.colorVar, toggle: seriesName.ldc(cv.key) }))
+      if (capDel != null && capDel > 0) rows.push({ label: seriesName.capDelivery(capDelKnown), cls: 'rc-mark--dash', toggle: seriesName.capDelivery(capDelKnown) })
+      if (capFeed != null && capFeed > 0) rows.push({ label: seriesName.capFeedin(capFeedKnown), cls: 'rc-mark--dash', toggle: seriesName.capFeedin(capFeedKnown) })
       return rows
     }
     if (c === 'sankey') {
@@ -570,6 +583,30 @@
     }
     return []
   })
+
+  // ---- what the legend has switched off ----------------------------------------------------------------------
+  // A click on a legend row hides the series it names. The names live in `charts.ts seriesName`, ChartPanel
+  // turns this list into ECharts' `legend.selected`, and no builder had to learn about any of it.
+  let hiddenSeries = $state<string[]>([])
+  const isOff = (name: string): boolean => hiddenSeries.includes(name)
+  function toggleSeries(name: string): void {
+    hiddenSeries = isOff(name) ? hiddenSeries.filter((n) => n !== name) : [...hiddenSeries, name]
+  }
+  /**
+   * Which series each PROFILE panel draws. Profielen is the one chart that spreads its legend over more than
+   * one panel — "Verbruik" is a whole panel of its own, not a curve inside the panel below it — so switching
+   * it off takes the panel with it rather than leaving an empty framed box half the column wide. The panel is
+   * gone only when EVERY series it would draw is off, which for the balance panel means all three.
+   */
+  const PANEL_SERIES: Readonly<Record<string, readonly string[]>> = $derived({
+    dem: [seriesName.consumption()],
+    sol: [seriesName.production()],
+    net: [seriesName.feedin(), seriesName.offtake(), seriesName.net()],
+  })
+  const panelOn = (key: string): boolean => (PANEL_SERIES[key] ?? []).some((n) => !isOff(n))
+  // Another chart draws other series, so a switch left standing would hide something the reader never chose to
+  // hide. The toggles belong to the picture in front of them and are dropped when it is replaced.
+  $effect(() => { void sel.chart; void sel.view; hiddenSeries = [] })
 
   // ---- search ------------------------------------------------------------------------------------------------
   let searchQ = $state('')
@@ -701,24 +738,64 @@
   let panelW = $state(392)
   let growF = $state(1)
   interface PanelSpec { key: string; r: number; cap: number }
+  /**
+   * The height budget of one VIEW, as a share of the panel width, split EQUALLY over its panels.
+   *
+   * Feedback batch 5: "the charts in Consumptie/Productie seem to be not of the same height". They were not,
+   * and neither were Live's three. The ported prototype hands each panel its own height in 400-wide viewBox
+   * units (new_ui_design/variants/v22.js, `PANEL_H`: split dem 118 / sol 92, full dem 90 / sol 64 / net 74),
+   * and this file carried those straight over as r = 118/400 = 0.295, 92/400 = 0.23, and so on. So Verbruik
+   * stood 28 % taller than Productie, and Live's three panels were all different.
+   *
+   * The prototype never says WHY they differ - it only promises to keep "the ratio the design chose" at any
+   * window size, over heights it inherited ("the heights they had before any of this"). Stacked panels of the
+   * SAME quantity on the SAME x axis are read against each other, and an unequal frame lies about that
+   * comparison: in the reported screenshot production peaks at 8.000 kW against consumption's 4.000, and the
+   * bigger number was drawn in the shorter box, so the eye under-read it. Equal frames, equal reading.
+   *
+   * What is kept is the budget: each group's TOTAL is the prototype's own sum (228/400, 210/400, 170/400,
+   * 210/400, 250/400), so the column asks the fit for exactly as much room as before - only the split between
+   * siblings changes. One number per view, so two panels of one view can never drift apart again.
+   */
+  const evenSpec = (keys: readonly string[], budget: number, cap = 0.75): PanelSpec[] =>
+    keys.map((key) => ({ key, r: budget / keys.length, cap }))
   const growSpec = $derived.by<PanelSpec[]>(() => {
     if (sel.chart === 'profielen') {
-      if (sel.view === 'live') return [{ key: 'dem', r: 0.225, cap: 0.75 }, { key: 'sol', r: 0.16, cap: 0.75 }, { key: 'net', r: 0.185, cap: 0.75 }]
-      if (sel.view === 'imexp') return [{ key: 'net', r: 0.425, cap: 0.75 }]
-      return [{ key: 'dem', r: 0.295, cap: 0.75 }, { key: 'sol', r: 0.23, cap: 0.75 }]
+      // `.filter(panelOn)`: a switched-off panel is not drawn, so it must not claim height either - otherwise
+      // the fit keeps room for it and the panels that ARE drawn stay smaller than the rail allows.
+      if (sel.view === 'live') return evenSpec(['dem', 'sol', 'net'].filter(panelOn), 0.57)
+      if (sel.view === 'imexp') return evenSpec(['net'].filter(panelOn), 0.425)
+      return evenSpec(['dem', 'sol'].filter(panelOn), 0.525)
     }
-    if (sel.chart === 'netbelasting' && sel.view === 'duurkromme') return [{ key: 'grid', r: 0.525, cap: 0.75 }]
-    if (sel.chart === 'sankey') return [{ key: 'flow', r: 0.625, cap: 1.0 }]
+    if (sel.chart === 'netbelasting' && sel.view === 'duurkromme') return evenSpec(['grid'], 0.525)
+    if (sel.chart === 'sankey') return evenSpec(['flow'], 0.625, 1.0)
     return []
   })
   const FIXED_R: Readonly<Record<string, number>> = {
     balans: 0.52, apparaten: 0.52, gto: 0.5, gelijktijdigheid: 0.45, co2: 0.5,
     energyCosts: 0.5, connectionCosts: 0.5, totalCosts: 0.55, batteries: 0.38, heatmap: 0.6,
   }
+  // NO GRAPH IS SHORTER THAN HALF ITS OWN WIDTH.
+  //
+  // Feedback batch 4 asked for a quarter, with the Sankey on a half of its own; batch 6 raised the general
+  // floor to that same half, so the two rules now meet at one number. They keep separate names because they
+  // are separate rules: lowering the general floor again must not quietly take the Sankey's minimum with it,
+  // so the Sankey is given whichever of the two is larger.
+  //
+  // The floor sits on the FINISHED height, not on the growth ratio `r`, so that the budgets above stay the
+  // ones the design chose: raising a view's ratios would change how much rail that view claims at EVERY
+  // window size, where a floor on the finished height only bites when the rail is too short to honour the
+  // budget. At a half it bites often - Live's three panels want 0.19 each and now draw at 0.5, so the whole
+  // view is 1.5 panel widths of chart. That is what the instruction asks for, and `.panel-dock` is
+  // `overflow-y: auto` (App.svelte), so the column scrolls to it rather than clipping.
+  const MIN_R = 0.5
+  const MIN_R_SANKEY = 0.5
   function chartH(key: string): number {
+    const minR = sel.chart === 'sankey' ? Math.max(MIN_R, MIN_R_SANKEY) : MIN_R
+    const floor = Math.round(panelW * minR)
     const spec = growSpec.find((s) => s.key === key)
-    if (spec) return Math.round(panelW * Math.min(spec.cap, spec.r * growF))
-    return Math.round(panelW * Math.min(FIXED_R[key] ?? 0.5, 0.75))
+    if (spec) return Math.max(floor, Math.round(panelW * Math.min(spec.cap, spec.r * growF)))
+    return Math.max(floor, Math.round(panelW * Math.min(FIXED_R[key] ?? 0.5, 0.75)))
   }
   let fitTimer = 0
   function scheduleFit(): void {
@@ -735,7 +812,9 @@
     const railH = dock ? dock.clientHeight : Math.max(420, window.innerHeight - root.getBoundingClientRect().top - 12)
     const spec = growSpec
     if (!spec.length) { growF = 1; return }
-    const cur = spec.reduce((a, s) => a + Math.round(panelW * Math.min(s.cap, s.r * growF)), 0)
+    // Through chartH, so the floor above is part of the sum: measuring un-floored heights here would make
+    // `nonChart` too big, `avail` too small, and the panels grow short of the rail they were fitted to.
+    const cur = spec.reduce((a, s) => a + chartH(s.key), 0)
     const nonChart = root.scrollHeight - cur
     const avail = railH - nonChart
     const baseSum = spec.reduce((a, s) => a + s.r * panelW, 0)
@@ -1062,22 +1141,26 @@
             </div>
           {:else}
           {#if sel.view === 'live' || sel.view === 'consprod'}
+            {#if panelOn('dem')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.consumption')} <span>kW</span></p>
-              <ChartPanel build={() => (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'consumption') : weekSeriesOption(profWeek, 'consumption'))} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} onwindow={(w) => (xWindow = w)} />
+              <ChartPanel build={() => (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'consumption') : weekSeriesOption(profWeek, 'consumption'))} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
             </div>
+            {/if}
+            {#if panelOn('sol')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.production')} <span>kW</span></p>
-              <ChartPanel build={() => (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'production') : weekSeriesOption(profWeek, 'production'))} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} onwindow={(w) => (xWindow = w)} />
+              <ChartPanel build={() => (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'production') : weekSeriesOption(profWeek, 'production'))} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
             </div>
+            {/if}
           {/if}
-          {#if sel.view === 'live' || sel.view === 'imexp'}
+          {#if (sel.view === 'live' || sel.view === 'imexp') && panelOn('net')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('results.prof.carrier.net')} <span>kW</span></p>
               {#if sel.view === 'imexp' && sel.period === 'jaar'}
-                <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} onwindow={(w) => (xWindow = w)} onrange={(r) => (chartRange = r)} />
+                <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} onrange={(r) => (chartRange = r)} />
               {:else if winSel}
-                <ChartPanel build={() => windowBalanceOption(bal, timeStep, winSel.from, winSel.samples, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} onwindow={(w) => (xWindow = w)} />
+                <ChartPanel build={() => windowBalanceOption(bal, timeStep, winSel.from, winSel.samples, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
               {/if}
             </div>
           {/if}
@@ -1136,7 +1219,7 @@
               scopeLabel={t('results.net.wholeArea')}
               height={chartH('heatmap')} />
           {:else}
-            <ChartPanel build={() => netLoadOption(data.netLoad, gridMode)} height={chartH('grid')} label={`${t('results.chartTitle.netbelasting')} ${windowWord}`} />
+            <ChartPanel build={() => netLoadOption(data.netLoad, gridMode, hiddenSeries)} height={chartH('grid')} label={`${t('results.chartTitle.netbelasting')} ${windowWord}`} hidden={hiddenSeries} />
           {/if}
         {:else if sel.chart === 'sankey'}
           <ChartPanel build={() => sankeyOption(data.sankey)} height={chartH('flow')} label={t('results.chartTitle.sankey')} />
@@ -1262,12 +1345,21 @@
         {#if legendRows.length > 0}
           <div class="rc-legend">
             {#each legendRows as r (r.label)}
-              <div class="rc-lrow">
-                <span class="rc-mark {r.cls ?? ''}" style={r.cls ? (r.cls === 'rc-mark--dash' && r.colorVar ? `color:var(${r.colorVar})` : '') : r.colorVar ? `background:var(${r.colorVar})` : ''} aria-hidden="true"></span>
+              {@const tg = r.toggle}
+              {@const off = !!tg && isOff(tg)}
+              <svelte:element this={tg ? 'button' : 'div'}
+                              class="rc-lrow" class:rc-lrow--btn={!!tg} class:rc-lrow--off={off}
+                              type={tg ? 'button' : undefined}
+                              role={tg ? 'button' : undefined}
+                              aria-pressed={tg ? !off : undefined}
+                              title={tg ? t(off ? 'rc.legend.show' : 'rc.legend.hide') : undefined}
+                              aria-label={tg ? `${r.label} — ${t(off ? 'rc.legend.show' : 'rc.legend.hide')}` : undefined}
+                              onclick={tg ? () => toggleSeries(tg) : undefined}>
+                <span class="rc-mark {r.cls ?? ''}" style={r.cls ? (LINE_MARKS.has(r.cls) && r.colorVar ? `color:var(${r.colorVar})` : '') : r.colorVar ? `background:var(${r.colorVar})` : ''} aria-hidden="true"></span>
                 <span class="rc-lname">{r.label}</span>
                 <span class="rc-lval">{r.value ?? ''}</span>
                 <span class="rc-lshare">{r.share ?? ''}</span>
-              </div>
+              </svelte:element>
             {/each}
           </div>
         {/if}
@@ -1656,6 +1748,32 @@
     background-size: 100% 2px;
     background-position: 0 50%;
     background-repeat: no-repeat;
+  }
+  /* The net line: the same rule, unbroken — solid on the chart, solid in the legend. */
+  .rc-mark--line {
+    border-radius: 0;
+    background-color: transparent;
+    background-image: linear-gradient(to right, currentColor 0 100%);
+    background-size: 100% 2px;
+    background-position: 0 50%;
+    background-repeat: no-repeat;
+  }
+  /* A row that switches something carries the affordance; a row that only reads stays plain text. */
+  .rc-lrow--btn {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; margin: 0; border: 0; background: none;
+    font-family: inherit; color: inherit; text-align: left; cursor: pointer;
+    border-radius: var(--lux-radius-sm);
+  }
+  .rc-lrow--btn:hover .rc-lname { color: var(--lux-accent-strong); }
+  .rc-lrow--btn:focus-visible { outline: 2px solid var(--lux-accent); outline-offset: 2px; }
+  /* OFF, never by colour alone (Auke is colourblind): the swatch empties to an outline, the name is struck
+     through, the whole row dims, and `aria-pressed` says it in words to anything that does not see it. */
+  .rc-lrow--off { opacity: 0.6; }
+  .rc-lrow--off .rc-lname { text-decoration: line-through; }
+  .rc-lrow--off .rc-mark {
+    background: transparent; background-image: none;
+    box-shadow: inset 0 0 0 1.5px var(--lux-border-strong);
   }
   .rc-lname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lux-text); }
   .rc-lval { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--lux-text-muted); white-space: nowrap; }

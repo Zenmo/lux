@@ -1324,15 +1324,12 @@
           {t('app.layers.trafoBottlenecks')}
         </label>
         <p class="px-2 pt-1 text-[11px] leading-snug text-faint">{t('app.layers.trafoNote')}</p>
+        <!-- EXTRA LAGEN, nog ÉÉN laag (Auke, 20 aug): "Publieke laadpalen", "Storingen (12 mnd, PC4)" en
+             "Verzorgingsgebieden (LV/MS/HV)" zijn van dit menu af. Alleen de KEUZEKNOPPEN zijn weg — de
+             kaartlagen zelf staan nog in MapView en hun `show*`-vlaggen in de kop van dit bestand, nu
+             onbereikbaar op false. Zo blijft terugzetten één regel markup, en tekent de kaart intussen
+             niets van die drie: elke legenda-groep hangt al aan diezelfde vlag. -->
         <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.extra')}</p>
-        <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
-          <input type="checkbox" bind:checked={showChargers} class="accent-accent" />
-          {t('app.layers.publicChargers')}
-        </label>
-        <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
-          <input type="checkbox" bind:checked={showStoringen} class="accent-accent" />
-          {t('app.layers.outages')}
-        </label>
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
           <input type="checkbox" bind:checked={showCongestie} class="accent-accent" />
           {t('app.layers.congestion')}
@@ -1342,18 +1339,6 @@
             <button type="button" onclick={() => (congMode = 'afname')} class="rounded px-2 py-0.5 text-[11px] {congMode === 'afname' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">{t('app.layers.congOfftake')}</button>
             <button type="button" onclick={() => (congMode = 'opwek')} class="rounded px-2 py-0.5 text-[11px] {congMode === 'opwek' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">{t('app.layers.congFeedin')}</button>
           </div>
-        {/if}
-        <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
-          <input type="checkbox" bind:checked={showFeeders} class="accent-accent" />
-          {t('app.layers.feeders')}
-        </label>
-        {#if showFeeders}
-          <div class="flex items-center gap-1 px-2 pb-1 pt-0.5">
-            {#each [['LV', t('map.level.lvTrafo')], ['MS', t('map.level.mvStation')], ['HV', t('map.level.hvStation')]] as [lvl, lbl]}
-              <button type="button" onclick={() => (feederLevel = lvl)} class="rounded px-2 py-0.5 text-[11px] {feederLevel === lvl ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">{lbl}</button>
-            {/each}
-          </div>
-          <p class="px-2 pb-1 text-[11px] leading-snug text-faint">{t('app.layers.feedersNote')}</p>
         {/if}
         <!-- De kaartlaag-kiezer (f_initializeMapOverlayButtons): waarmee kleurt de kaart de panden? Stond
              tot vandaag in een eigen `Lagen`-tegel linksonder; hier is hij één sectie verder in hetzelfde
