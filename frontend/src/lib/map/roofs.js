@@ -54,7 +54,9 @@ import maplibregl from 'maplibre-gl'
 
 // three.js is zwaar (~600 kB) en alleen nodig voor 3D+ — dus LUI geladen (eigen chunk) pas bij de
 // eerste keer dat iemand 3D+ kiest. Zo blijft de eerste paint van de app licht.
-const LAYER_ID = 'bag-roofs'
+/** De id van de dakenlaag. Geëxporteerd omdat MapView moet weten of hij gemonteerd is (zie raiseMarkers). */
+export const ROOF_LAYER_ID = 'bag-roofs'
+const LAYER_ID = ROOF_LAYER_ID
 let curLayer = null
 let curDataset = null
 let THREE = null
@@ -146,6 +148,9 @@ export async function showRoofs(map, dataset, kleur) {
     if (my !== mountSeq) return false   // laatste kans om af te haken vóór we de kaart aanraken
     dropLayer(map)                      // pas nu de vorige weg — zonder mountSeq-bump: dit Ís de nieuwe mount
     curLayer = makeLayer(meta.anchor_lnglat, group)
+    // ACHTERAAN, dus BOVEN de kabellijnen, de congestie- en storingsvlakken (die worden later toegevoegd
+    // en staan daarom bovenaan de stapel). Dat moet ook: het zijn grondvlakken, die horen niet over een
+    // gebouw heen. De PUNT-lagen moeten er juist wél overheen; MapView tilt ze na deze mount weer op.
     map.addLayer(curLayer)
     curDataset = dataset
     return true

@@ -68,13 +68,18 @@
     { value: '3dplus', label: '3D' },
   ]
   // 'kaart' = de thema-ondergrond (donker/licht volgt het thema automatisch) — dus geen aparte
-  // donker/licht-knoppen meer. De luchtfoto staat daar als enige vaste keuze naast.
+  // donker/licht-knoppen meer. De luchtfoto staat daarnaast als vaste keuze in de balk.
   //
-  // PDOK-GRIJS IS WEG (21 aug, op verzoek): de BRT-achtergrondkaart wordt niet meer gebruikt, dus de knop,
-  // de waarde `'grijs'` én de tegelbron in MapView zijn verdwenen — niet alleen verborgen. Wie de kaart
-  // met `lux-basemap: 'grijs'` in localStorage opent, valt vanzelf terug op 'kaart': `initBasemap()`
-  // toetst tegen BASEMAP_VALUES, en die kent 'grijs' niet meer.
-  const BASEMAP_VALUES = ['kaart', 'luchtfoto']
+  // PDOK-GRIJS IS KNOPLOOS, NIET WEG (21 aug: eerst helemaal verwijderd, daarna teruggezet zónder knop).
+  // De BRT-achtergrondkaart WERKT nog volledig: de tegelbron staat in MapView (BASES.grijs), de
+  // bronvermelding staat in de labeltabel, en `'grijs'` is hieronder een GELDIGE waarde. Alleen de
+  // kaartbalk biedt hem niet meer aan. Vandaar twee lijsten die niet langer hetzelfde zijn:
+  //   BASEMAP_VALUES — wat de app ACCEPTEERT: de localStorage-sleutel `lux-basemap` wordt hiertegen
+  //                    getoetst, dus wie daar 'grijs' zet krijgt de grijskaart ook echt te zien.
+  //   basemaps       — wat de KNOPPENBALK toont. Zonder 'grijs'.
+  // Het verschil is opzet, geen slordigheid: haal 'grijs' uit BASEMAP_VALUES en de ondergrond is niet
+  // meer bereikbaar; zet hem in `basemaps` terug en de knop is terug.
+  const BASEMAP_VALUES = ['kaart', 'grijs', 'luchtfoto']
   const basemaps = $derived([
     { value: 'kaart', label: t('app.basemap.map') },
     { value: 'luchtfoto', label: t('app.basemap.aerial') },
@@ -106,7 +111,8 @@
     return 'kaart'
   }
   let basemap = $state(initBasemap())
-  // Wat de kaart echt krijgt: 'kaart' vertaalt naar donker/licht volgens het thema; de luchtfoto is vast.
+  // Wat de kaart echt krijgt: 'kaart' vertaalt naar donker/licht volgens het thema; PDOK-grijs en de
+  // luchtfoto zijn vaste keuzes (PDOK alleen nog via `lux-basemap` in localStorage — zie BASEMAP_VALUES).
   const resolvedBasemap = $derived(basemap === 'kaart' ? (themeState.current === 'light' ? 'light' : 'dark') : basemap)
   // Eenmalige toe-te-passen gedeelde staat (scenario/sliders) uit de URL; geconsumeerd na de eerste live load.
   let pendingHashApply = hash0.s || hash0.sc ? { sc: hash0.sc, s: hash0.s } : null

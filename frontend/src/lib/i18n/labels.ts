@@ -1052,11 +1052,14 @@ export const LABELS = {
   'company.compareNote': { nl: 'Het origineel toont hier dezelfde grafieken voor een tweede stand, zodat je twee scenario\'s naast elkaar leest. Deze app rekent per aansluiting één stand door; de vergelijking is nog niet gebouwd.', en: 'The original shows the same charts here for a second setting, so you read two scenarios side by side. This app computes one setting per grid connection; the comparison has not been built yet.' },
 
   // --- Map — legend groups, layer names and the click read-out (A-16 sweep, 27 Jul) -----------------------------
+  'map.attr.pdokGrey': { nl: '© PDOK / Kadaster — BRT achtergrondkaart', en: '© PDOK / Kadaster — BRT background map' },
   'map.attr.pdokAerial': { nl: '© PDOK / Beeldmateriaal Nederland — luchtfoto 25 cm', en: '© PDOK / Beeldmateriaal Nederland — aerial photo 25 cm' },
   'map.vclass.unknown': { nl: 'onbekend/LV', en: 'unknown/LV' },
   'map.legend.selectionMany': { nl: 'Selectie (gekozen panden)', en: 'Selection (chosen buildings)' },
   'map.legend.selectionOne': { nl: 'Selectie (gekozen pand)', en: 'Selection (chosen building)' },
   'map.legend.selectionNote': { nl: 'Het gekozen object kleurt zelf: pand, trafo of stip. Het pand houdt daarbij zijn dikke omtrek — vorm, niet alleen kleur.', en: 'The chosen object is coloured in: building, transformer or dot. A building also keeps its thick outline — shape, not colour alone.' },
+  'map.legend.selectionRing': { nl: 'Aansluitingen van het gekozen pand', en: 'Grid connections of the chosen building' },
+  'map.legend.selectionRingNote': { nl: 'Een ring per adres, boven de kleur. De dikke, grote ring is het adres dat het paneel rechts toont.', en: 'One ring per address, on top of the colour. The thick, larger ring is the address shown in the panel on the right.' },
   'map.legend.buildingOverlay': { nl: 'Gebouw (BAG-pand) — kleur komt van de kaartlaag hierboven', en: 'Building (BAG premises) — the colour comes from the map layer above' },
   'map.legend.building': { nl: 'Gebouw (BAG-pand)', en: 'Building (BAG premises)' },
   'map.legend.gcNoBuilding': { nl: 'Aansluiting zonder pand', en: 'Grid connection without a building' },
