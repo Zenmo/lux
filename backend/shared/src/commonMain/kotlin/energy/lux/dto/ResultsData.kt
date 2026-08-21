@@ -144,6 +144,23 @@ data class ResultsKpis(
 data class WeekSlice(
     val production_kW: Array<Double>? = null,
     val consumption_kW: Array<Double>? = null,
+    /**
+     * The same week broken down PER DEVICE — the week counterpart of [AssetFlow.series_kW]. Read from the
+     * engine's own week accumulators, which are always 0.25 h over 168 h (672 samples) whatever
+     * `storeTotalAssetFlows` says, so unlike the year profile these need no resolution or zoom gate.
+     *
+     * Empty on a payload that predates this block AND on the static offline snapshot, which carries no asset
+     * flows at all — which is why the week charts check it before choosing the stacked drawing.
+     */
+    val flows: Array<WeekFlow> = emptyArray(),
+)
+
+/** One device's contribution across a week slice. */
+@JsExport
+@Serializable
+data class WeekFlow(
+    val category: String = "",
+    val series_kW: Array<Double> = emptyArray(),
 )
 
 /** ChartSankey — the whole-area flow aggregates, in MWh. */
@@ -314,6 +331,20 @@ data class Costs(
 data class AssetFlow(
     val category: String = "",
     val integral_MWh: Double? = null,
+    /**
+     * The category's own YEAR series, at whatever resolution the engine kept it — 35 040 samples when the
+     * full profile was stored, 365 daily averages when it was not. Empty on a payload from an engine that
+     * predates this block, which is why the year profile checks the length before drawing.
+     */
+    val series_kW: Array<Double> = emptyArray(),
+    /** Hours per sample of [series_kW]: 0.25 for a full profile, 24.0 for daily averages. */
+    val resolution_h: Double? = null,
+    /**
+     * `J_RapidRunData.storeTotalAssetFlows` — the engine's own word for "this is the full profile, not daily
+     * averages". [resolution_h] is the same fact measured off the data; this is the flag that caused it, and
+     * it is what the results column gates zooming on. They cannot disagree unless the engine changes.
+     */
+    val full: Boolean = false,
 )
 
 /** ChartGTO — the group transport requirement against the sum of the individual peaks. */

@@ -26,7 +26,7 @@
   import SunClock from './map/SunClock.svelte'
   import { sunClock } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
-  import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing,
+  import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
     getResultsData } from './api.js'
   import { themeState } from './theme.svelte.js'
   import { setFavicon } from './favicon.js'
@@ -1187,8 +1187,46 @@
   let stagedScenario = $state(null) // scenario name, waiting for the same press
   const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
 
+  // Een schuif tijdens het SLEPEN alleen lokaal volgen: de motor wordt pas aangesproken als de knop wordt
+  // losgelaten (oncommit), anders zou een sleep over de baan tientallen keren de modelstaat verzetten.
   function onSliderInput(id, value) {
     stagedValues = { ...stagedValues, [id]: value }
+  }
+
+  // Losgelaten knop: de motor VOERT de waarde UIT en meldt terug wat de standen daarna zijn. Er wordt hier
+  // niets voorspeld en niets genormaliseerd - de schuiven nemen over wat de motor zegt. Dat is het verschil
+  // dat ertoe doet bij de voertuigmix: wie het elektrisch-aandeel verzet, laat de bron voertuigen ombouwen,
+  // en welke brandstof daarvoor wijkt (en of het gevraagde percentage haalbaar is - een wagenpark telt in
+  // hele voertuigen) beslist de bron, niet de interface.
+  // Het jaar wordt hier NIET doorgerekend; dat blijft aan "Jaar doorrekenen" hangen, en tot die knop is
+  // ingedrukt toont de resultatenkolom het laatst doorgerekende beeld - wat hij zelf ook meldt.
+  let commitSeq = 0
+  async function onSliderCommit(id, value) {
+    if (!catalog || busy) return
+    const mine = ++commitSeq
+    try {
+      const res = await applyValues(dataset, { [id]: value })
+      if (mine !== commitSeq) return   // een latere knop was er eerder; die telt
+      if (res?.values) sliderValues = { ...sliderValues, ...res.values }
+      // Bereiken die uit de modelstaat komen bewegen mee met wat er net gebeurd is: elk bedrijf dat op
+      // warmtepomp is gezet, is er een minder om nog om te zetten, dus de bovengrens van de andere
+      // warmte-rijen zakt. Zonder deze regel zou de knop nog voorbij kunnen waar de bron kan komen.
+      if (res?.ranges && catalog) {
+        for (const tab of catalog.tabs) for (const group of tab.groups) for (const def of group.sliders) {
+          const range = res.ranges[def.id]
+          if (range) { def.min = range[0]; def.max = range[1] }
+        }
+        catalog = { ...catalog }
+      }
+      if (res?.scenario && catalog) catalog.scenario = res.scenario
+      // De waarde staat nu IN het model. Hem nog eens meesturen met het doorrekenen zou hem opnieuw
+      // toepassen - en 80 % opnieuw vragen aan een wagenpark dat op 80,4 % staat, verzet het weer.
+      const rest = { ...stagedValues }
+      delete rest[id]
+      stagedValues = rest
+    } catch (e) {
+      error = e.message
+    }
   }
 
   async function runCalculation() {
@@ -1196,7 +1234,6 @@
     const body = {}
     if (stagedScenario) body.scenario = stagedScenario
     if (Object.keys(stagedValues).length > 0) body.values = stagedValues
-    const hadScenario = !!body.scenario
     busy = true
     try {
       // An empty body is a deliberate re-run: step 3 of handleValues recomputes whatever the model holds.
@@ -1206,13 +1243,18 @@
       // `results` aan hangt, en dié lezing legt de baseline vast — uit dezelfde payload als de kolom zelf.
       // Twee vastleg-paden voor één stuk staat is hoe de baseline uit de ene API en de getallen uit de
       // andere zouden gaan komen.
-      if (hadScenario) {
-        const cat = await getCatalog(dataset) // preset values may have moved the sliders
-        catalog = cat
-        sliderValues = initSliderValues(cat)
-      } else if (catalog) {
-        catalog.scenario = res.scenario // manual edit -> "Custom"
-      }
+      // BEIDE paden lezen de catalogus terug, niet alleen het scenario-pad. Een scenario verzet de schuiven
+      // via zijn presets, maar een HANDMATIGE bewerking doet dat net zo goed: wie de elektrisch-schuif van een
+      // voertuigklasse verzet, laat de bron voertuigen OMBOUWEN, en daarmee verschuiven de waterstof- en
+      // fossiel-schuiven van diezelfde klasse mee. Ook zonder omzetting kan de motor een gevraagd percentage
+      // niet exact halen - een wagenpark telt in hele voertuigen. Terugelezen waarden zijn de enige die de
+      // MOTORSTAAT tonen in plaats van waar de knop is losgelaten; zonder deze lezing kon het paneel 100%
+      // elektrisch en 100% fossiel tegelijk laten zien terwijl de motor allang iets anders wist.
+      // Het verse document draagt zijn eigen `scenario` ("Custom" na een handmatige bewerking), dus de
+      // losse toewijzing die hier stond is overbodig geworden.
+      const cat = await getCatalog(dataset)
+      catalog = cat
+      sliderValues = initSliderValues(cat)
       stagedValues = {}
       stagedScenario = null
     } catch (e) {
@@ -1688,7 +1730,7 @@
         </div>
       {/if}
       {#if live && catalog}
-        <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} onscenario={onScenarioPick} {busy} {stagedScenario}
+        <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} oncommit={onSliderCommit} onscenario={onScenarioPick} {busy} {stagedScenario}
                       onehub={setEHubOpen} ehubOpen={ehubState.open} {ehubCard}
                       ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')} />
       {:else}

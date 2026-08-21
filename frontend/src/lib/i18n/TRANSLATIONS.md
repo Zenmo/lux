@@ -1,4 +1,4 @@
-# UI strings — Dutch and English, all 1183 rows
+# UI strings — Dutch and English, all 1185 rows
 
 Generated from `frontend/src/lib/i18n/labels.ts` (A-16 · make the interface bilingual).
 It is the review sheet for the English column: the Dutch is frozen, so mark only the EN cells you
@@ -70,7 +70,7 @@ Reading the table:
 | 47 | `map.overlay.pvProduction` | PV opwek | PV generation |
 | 48 | `map.overlay.pvProduction.note` | Jaaropwek per pand. De API serveert geen opgesteld vermogen (kWp), dus de kWp-drempel van het origineel is omgerekend met 0,9 MWh per kWp per jaar. | Annual generation per building. The API does not serve installed capacity (kWp), so the original kWp threshold is converted using 0.9 MWh per kWp per year. |
 | 49 | `map.overlay.gridNeighbours` | Netburen | Grid neighbours |
-| 50 | `map.overlay.gridNeighbours.note` | Eén kleur + één nummer per netlus (ouderketen tot het MS-station). | One colour + one number per grid loop (parent chain up to the MV substation). |
+| 50 | `map.overlay.gridNeighbours.note` | Eén kleur + één nummer per MS-ring (netknoop van type SUBMV): het pand, zijn trafo en alles wat verder aan die ring hangt krijgen dezelfde kleur. Panden en transformatoren die onder geen enkele ring vallen zijn onbekend. | One colour + one number per MV ring (a grid node of type SUBMV): the building, its transformer and everything else on that ring share one colour. Buildings and transformers that sit under no ring are unknown. |
 | 51 | `map.overlay.congestion` | Congestie | Congestion |
 | 52 | `map.overlay.congestion.note` | Belastingsgraad van de trafo achter het pand: piek gedeeld door capaciteit. | Load factor of the transformer behind the building: peak divided by capacity. |
 | 53 | `map.overlay.energyLabel` | Energielabel | Energy label |
@@ -1209,7 +1209,7 @@ Reading the table:
 | 1147 | `rc.prof.noCarrierSeries` | Geen tijdreeks voor {carrier} | No time series for {carrier} |
 | 1148 | `rc.prof.noCarrierSeriesNote` | De engine levert alleen voor elektriciteit een reeks per kwartier. Gas, warmte, brandstof en waterstof hebben jaartotalen en maandbedragen, en niets per kwartier — er valt voor deze drager dus geen profiel te tekenen. | The engine only serves a quarter-hourly series for electricity. Gas, heat, fuel and hydrogen have year totals and monthly amounts, and nothing per quarter hour — so there is no profile to draw for this carrier. |
 | 1149 | `rc.prof.noYearSeries` | Geen jaarreeks voor consumptie en productie | No year series for consumption and production |
-| 1150 | `rc.prof.noYearSeriesNote` | De payload draagt consumptie en productie alleen als twee weekslices (piekweek afname en piekweek invoeding). Kies een piekweek of piekdag, of bekijk Import/Export voor het hele jaar. | The payload carries consumption and production as two week slices only (peak offtake week and peak feed-in week). Pick a peak week or peak day, or use Import/Export for the whole year. |
+| 1150 | `rc.prof.noYearSeriesNote` | Het jaarprofiel wordt per apparaat opgebouwd uit de asset-flow-reeksen van de motor, en deze doorrekening heeft er geen. Kies een piekweek of piekdag, of bekijk Import/Export voor het hele jaar. | The year profile is built per device from the engine asset-flow series, and this run carries none. Pick a peak week or peak day, or use Import/Export for the whole year. |
 | 1151 | `rc.kf.title` | Kengetallen | Key figures |
 | 1152 | `rc.kf.imported` | Geïmporteerd | Imported |
 | 1153 | `rc.kf.exported` | Geëxporteerd | Exported |
@@ -1235,12 +1235,14 @@ Reading the table:
 | 1172 | `rc.prof.split.hint` | Stapelt dezelfde grafiek per aansluiting in plaats van als één totaal. | Stacks the same chart per connection instead of as one total. |
 | 1173 | `rc.prof.split.tooltipTotal` | totaal over {n} aansluitingen | total over {n} connections |
 | 1174 | `rc.prof.split.tooltipMore` | + {n} kleinere aansluitingen | + {n} smaller connections |
-| 1175 | `rc.prof.split.repeatNote` | Meer dan tien aansluitingen: de kleuren herhalen zich. De legenda houdt ze uit elkaar met de naam en een arcering op de herhaalde vlakjes. | More than ten connections: the colours repeat. The legend keeps them apart by name and by a hatch on the repeated swatches. |
-| 1176 | `rc.legend.show` | Tonen in de grafiek | Show in the chart |
-| 1177 | `rc.export.tip` | Grafiek exporteren | Export this chart |
-| 1178 | `rc.short.consprod` | Cons/Prod | Cons/Prod |
-| 1179 | `rc.short.imexp` | Imp/Exp | Imp/Exp |
-| 1180 | `rc.short.peakWeekOfftake` | pw afname | pk wk off |
-| 1181 | `rc.short.peakWeekFeedin` | pw invoeding | pk wk feed |
-| 1182 | `rc.short.peakDayOfftake` | pd afname | pk day off |
-| 1183 | `rc.short.peakDayFeedin` | pd invoeding | pk day feed |
+| 1175 | `rc.prof.year.daily` | Dagwaarden — de motor bewaarde voor deze doorrekening geen kwartierprofiel (storeTotalAssetFlows staat uit), dus inzoomen levert geen fijner beeld op en is uitgeschakeld. | Daily averages — the engine kept no quarter-hour profile for this run (storeTotalAssetFlows is off), so zooming in cannot reveal anything finer and is disabled. |
+| 1176 | `rc.prof.year.full` | Kwartierwaarden over het hele jaar. Versleep de tijdbalk om in te zoomen; hoe smaller de selectie, hoe fijner de grafiek tekent. | Quarter-hour values across the whole year. Drag the time bar to zoom in; the narrower the selection, the finer the chart draws. |
+| 1177 | `rc.prof.split.repeatNote` | Meer dan tien aansluitingen: de kleuren herhalen zich. De legenda houdt ze uit elkaar met de naam en een arcering op de herhaalde vlakjes. | More than ten connections: the colours repeat. The legend keeps them apart by name and by a hatch on the repeated swatches. |
+| 1178 | `rc.legend.show` | Tonen in de grafiek | Show in the chart |
+| 1179 | `rc.export.tip` | Grafiek exporteren | Export this chart |
+| 1180 | `rc.short.consprod` | Cons/Prod | Cons/Prod |
+| 1181 | `rc.short.imexp` | Imp/Exp | Imp/Exp |
+| 1182 | `rc.short.peakWeekOfftake` | pw afname | pk wk off |
+| 1183 | `rc.short.peakWeekFeedin` | pw invoeding | pk wk feed |
+| 1184 | `rc.short.peakDayOfftake` | pd afname | pk day off |
+| 1185 | `rc.short.peakDayFeedin` | pd invoeding | pk day feed |
