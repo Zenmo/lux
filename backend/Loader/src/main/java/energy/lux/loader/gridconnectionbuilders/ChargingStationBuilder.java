@@ -4,10 +4,13 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.*;
+import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.*;
+import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.loader.EnergyAssetCreator;
+import energy.lux.loader.GISBuilder;
 import energy.lux.loader.datarecords.*;
 import java.util.*;
 
@@ -17,7 +20,7 @@ public class ChargingStationBuilder {
     }
 
     /** f_createChargingStations (Functions.java:1645). CS1 is the single active charger; GIS stripped. */
-    public void f_createChargingStations(List<ChargingstationData> c_chargingstation_data, List<ChargerProfileData> c_chargerProfiles_data, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, LoaderRandom random, J_AVGC_data avgc_data) {
+    public void f_createChargingStations(List<ChargingstationData> c_chargingstation_data, List<ChargerProfileData> c_chargerProfiles_data, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, LoaderRandom random, J_AVGC_data avgc_data) {
         int laadpaal_nr = 1;
         for (ChargingstationData dataChargingStation : c_chargingstation_data) {
             GCPublicCharger chargingStation = energyModel.add_PublicChargers();
@@ -45,6 +48,10 @@ public class ChargingStationBuilder {
             }
             chargingStation.p_parentNodeElectricID = dataChargingStation.gridnode_id();
             chargingStation.v_isActive = dataChargingStation.initially_active();
+
+            chargingStation.p_latitude = dataChargingStation.latitude();
+            chargingStation.p_longitude = dataChargingStation.longitude();
+            chargingStation.setLatLon(chargingStation.p_latitude, chargingStation.p_longitude);
 
             double numberOfSockets = dataChargingStation.number_of_sockets() != null ? dataChargingStation.number_of_sockets() : avgc_data.p_defaultNrOfSocketsPerCharger;
             double maxPowerPerSocket_kW = dataChargingStation.power_per_socket_kw() != null ? dataChargingStation.power_per_socket_kw() : avgc_data.p_avgEVMaxChargePowerCar_kW;
@@ -76,7 +83,23 @@ public class ChargingStationBuilder {
                     energyAssetCreator.f_addElectricVehicle(chargingStation, dataChargingStation.vehicle_type(), true, 0, maxPowerPerSocket_kW, energyModel, avgc_data);
                 }
             }
-            // GIS object (polygon/styling) stripped — client-side.
+            //Get polygonString for GIS object	
+            String polygonString = dataChargingStation.polygon();
+            if (polygonString == null || polygonString.equals("")) {
+                polygonString = f_createChargerPolygon(dataChargingStation.latitude(), dataChargingStation.longitude());	
+            }
+
+            //Create EA GIS object (building) for the charging centre
+            GIS_Object gisObject = gisBuilder.f_createGISObject( dataChargingStation.gc_name(), dataChargingStation.latitude(), dataChargingStation.longitude(), polygonString, OL_GISObjectType.CHARGER, energyModel);
+            
+            //Add to collections
+            gisObject.c_containedGridConnections.add(chargingStation);
+            chargingStation.c_connectedGISObjects.add(gisObject);
+            
+            //Style GIS object (to be removed)
+            gisObject.p_defaultFillColor = null;
+            gisObject.p_defaultLineColor = null;
+            gisObject.p_defaultLineWidth = 1.0;
         }
     }
 
@@ -123,4 +146,24 @@ public class ChargingStationBuilder {
         chargingDemand_kWh = Math.min(chargingPower_kW * (endIndex - startIndex) * 0.25, chargingDemand_kWh);
         return new J_ChargingSessionData(startIndex, endIndex, chargingDemand_kWh, batteryCap_kWh, chargingPower_kW, socket, isV2GCapable, timeStep_h);
     }
+
+    private String f_createChargerPolygon(double lat, double lon){
+        //Create shape coords and polygon string, that matches output of QGIS: Polygon(lon,lat,lon,lat, etc.)
+        int nb_points = 6;
+        String chargerPolygon = "POLYGON ((";
+
+        for (int i=0; i < nb_points ; i++){
+            if(i > 0){
+                chargerPolygon += ",";
+            }
+            double size = 0.00004;
+            chargerPolygon += 1.64 * size * Math.sin( i * ( 2 * Math.PI ) / nb_points) + lon;
+            chargerPolygon += ",";
+            chargerPolygon += size * Math.cos( i * ( 2 * Math.PI ) / nb_points) + lat;
+        }
+
+        return chargerPolygon;
+    }
+
+
 }

@@ -2,7 +2,7 @@
   /**
    * THE choice list — one control for every "pick exactly one of these" in the app.
    *
-   * Auke, 26 Jul: the header's switchers (Bedrijventerrein|Woonwijk, 2D|3D|3D+, kaart|PDOK|luchtfoto) are
+   * Auke, 26 Jul: the header's switchers (Bedrijventerrein|Woonwijk, 2D|3D, Kaart|Foto) are
    * the shape he wants everywhere — a connected box of square choices, not a scatter of loose pills and not
    * a chain of ring-and-dot radios. This component IS that shape; both of those older patterns are replaced
    * by it. Anything that is genuinely independent on/off (a checkbox) stays a checkbox and does NOT come here.
