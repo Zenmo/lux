@@ -640,54 +640,69 @@
   interface LegRow { label: string; colorVar?: string; cls?: string; value?: string; share?: string; toggle?: string; lap?: number }
   /** Marks drawn as a RULE rather than a filled square: they read `currentColor`, so the row sets `color`. */
   const LINE_MARKS: ReadonlySet<string> = new Set(['rc-mark--dash', 'rc-mark--line'])
-  const legendRows = $derived.by<LegRow[]>(() => {
+  /**
+   * EVERY LEGEND BELONGS TO ONE PANEL, and is drawn directly under it.
+   *
+   * It used to be one flat list under the LAST chart in the column, which on Profielen meant the names of the
+   * demand stack sat two charts below the demand stack — the reader had to carry a swatch past a whole other
+   * picture to use it. So the rows are grouped by the panel key they name (`dem`, `sol`, `net`, `grid`,
+   * `flow` — the same keys `chartH` and `PANEL_SERIES` use), and the `legendFor` snippet renders each group
+   * right beneath its own chart. `legendRows` below flattens them again for the search index, which has no
+   * panels and only wants the names.
+   */
+  const legendGroups = $derived.by<Record<string, LegRow[]>>(() => {
     const c = sel.chart
+    const g: Record<string, LegRow[]> = {}
     if (c === 'profielen') {
-      if (!profHasSeries || profYearGap) return []
-      const rows: LegRow[] = []
+      if (!profHasSeries || profYearGap) return g
       if (sel.view !== 'imexp') {
         if (profYearPanels || weekFlowsOn) {
-          // A device stack names its DEVICES, demand side then supply side, in the serializer's own
-          // (enum-ordinal) order — the same order the two stacks are built in, so a row's swatch is the band
-          // it names. Both sides share the palette because they are two charts, never one stack. The year and
-          // the week draw the same categories from different accumulators, so one branch serves both.
+          // A device stack names its DEVICES in the serializer's own (enum-ordinal) order — the same order the
+          // stack is built in, so a row's swatch is the band it names. Demand and supply are two charts, never
+          // one stack, so each side is its own group. The year and the week draw the same categories from
+          // different accumulators, so one branch serves both.
           for (const kind of ['consumption', 'production'] as const) {
             const picked = profYearPanels ? yearFlowSeries(data.assetFlows, kind) : weekFlowSeries(profWeek, kind)
-            for (const f of picked) {
-              rows.push({
-                label: assetFlowLabel(f.category as string),
-                // The DEVICE's own token, not a slot — so the swatch matches the band whichever categories
-                // this model happens to have, and there is no lap to hatch: the colours never cycle.
-                colorVar: assetFlowColorVar(f.category),
-                toggle: assetFlowLabel(f.category as string),
-              })
-            }
+            g[kind === 'consumption' ? 'dem' : 'sol'] = picked.map((f) => ({
+              label: assetFlowLabel(f.category as string),
+              // The DEVICE's own token, not a slot — so the swatch matches the band whichever categories
+              // this model happens to have, and there is no lap to hatch: the colours never cycle.
+              colorVar: assetFlowColorVar(f.category),
+              toggle: assetFlowLabel(f.category as string),
+            }))
           }
         } else if (splitOn) {
           // One row per connection, in SELECTION order — the same order the stack and the palette use, so a
           // row's swatch is the band directly above it. `lap` repeats the chart's dash cue on the swatch once
           // the ten hues wrap, which is the only thing keeping member 1 and member 11 apart.
-          rows.push(...profMembers.map((m, i) => ({
+          //
+          // BOTH panels draw the same members, so both carry the same rows. Printing the list twice is the
+          // price of the rule above: a legend that names the picture over it has to be under each picture.
+          const rows: LegRow[] = profMembers.map((m, i) => ({
             label: m.label,
             colorVar: `--dv-gc-${(i % 10) + 1}`,
             lap: Math.floor(i / 10),
             toggle: seriesName.member(m.id),
-          })))
+          }))
+          g.dem = rows
+          g.sol = rows
         } else {
-          rows.push({ label: t('common.consumption'), colorVar: '--dv-cat-4', toggle: seriesName.consumption() })
-          rows.push({ label: t('common.production'), colorVar: '--dv-cat-1', toggle: seriesName.production() })
+          g.dem = [{ label: t('common.consumption'), colorVar: '--dv-cat-4', toggle: seriesName.consumption() }]
+          g.sol = [{ label: t('common.production'), colorVar: '--dv-cat-1', toggle: seriesName.production() }]
         }
       }
       if (sel.view !== 'consprod') {
         // The row's WORDING and the series' NAME are two different things and stay that way: the reader sees
         // "Geïmporteerd", the chart calls that series "afname". The row carries both.
-        rows.push({ label: t('rc.kf.imported'), cls: 'rc-mark--tlimp', toggle: seriesName.offtake() })
-        rows.push({ label: t('rc.kf.exported'), cls: 'rc-mark--tlexp', toggle: seriesName.feedin() })
-        // Feedback batch 4: the net line added to the balance chart (charts.ts netLineSeries). Its mark is a
-        // solid rule, not a filled square, because that is what it is on the chart — a line over two fills.
-        rows.push({ label: t('results.prof.carrier.net'), cls: 'rc-mark--line', colorVar: '--dv-net', toggle: seriesName.net() })
+        g.net = [
+          { label: t('rc.kf.imported'), cls: 'rc-mark--tlimp', toggle: seriesName.offtake() },
+          { label: t('rc.kf.exported'), cls: 'rc-mark--tlexp', toggle: seriesName.feedin() },
+          // Feedback batch 4: the net line added to the balance chart (charts.ts netLineSeries). Its mark is a
+          // solid rule, not a filled square, because that is what it is on the chart — a line over two fills.
+          { label: t('results.prof.carrier.net'), cls: 'rc-mark--line', colorVar: '--dv-net', toggle: seriesName.net() },
+        ]
       }
-      return rows
+      return g
     }
     if (c === 'netbelasting' && sel.view === 'duurkromme') {
       // Feedback batch 2: names only. Every number here is printed under Kengetallen a few rows down, and
@@ -695,12 +710,19 @@
       const rows: LegRow[] = gridCurves.map((cv) => ({ label: cv.label, colorVar: cv.colorVar, toggle: seriesName.ldc(cv.key) }))
       if (capDel != null && capDel > 0) rows.push({ label: seriesName.capDelivery(capDelKnown), cls: 'rc-mark--dash', toggle: seriesName.capDelivery(capDelKnown) })
       if (capFeed != null && capFeed > 0) rows.push({ label: seriesName.capFeedin(capFeedKnown), cls: 'rc-mark--dash', toggle: seriesName.capFeedin(capFeedKnown) })
-      return rows
+      g.grid = rows
+      return g
     }
     if (c === 'sankey') {
-      return flowRows.map((r) => ({ label: r.label, colorVar: r.colorVar, value: `${fmtMWh(r.mwh)} MWh`, share: `${fmt1(r.sharePct)} %` }))
+      g.flow = flowRows.map((r) => ({ label: r.label, colorVar: r.colorVar, value: `${fmtMWh(r.mwh)} MWh`, share: `${fmt1(r.sharePct)} %` }))
+      return g
     }
-    return []
+    return g
+  })
+  /** Every row once, panels flattened away — the search index lists names, not places. */
+  const legendRows = $derived.by<LegRow[]>(() => {
+    const seen = new Set<string>()
+    return Object.values(legendGroups).flat().filter((r) => (seen.has(r.label) ? false : (seen.add(r.label), true)))
   })
 
   // ---- what the legend has switched off ----------------------------------------------------------------------
@@ -1297,19 +1319,25 @@
             {#if panelOn('dem')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.consumption')} <span>kW</span></p>
+              <!-- ONE TIME BAR FOR THE PAIR. On the year profile this panel is the FOLLOWER (`bar: false`,
+                   charts.ts yearFlowsOption): no slider under it, no drag of its own, and its axis is
+                   whatever the supply panel's bar below is showing. Two bars used to sit here, one per
+                   panel, and each moved only its own stack — so the two halves of one year could be read
+                   against each other while showing different stretches of it. -->
               <ChartPanel build={() => (profYearPanels
-                    ? yearFlowsOption(data.assetFlows, 'consumption', chartRange)
+                    ? yearFlowsOption(data.assetFlows, 'consumption', chartRange, false)
                     : splitOn
                     ? (profIsDay ? dayMembersOption(profMembers, profDayIdx, 'consumption') : weekMembersOption(profMembers, 'consumption'))
                     : weekFlowsOn
                     ? (profIsDay ? dayFlowsOption(profWeek, profDayIdx, 'consumption') : weekFlowsOption(profWeek, 'consumption'))
-                    : (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'consumption') : weekSeriesOption(profWeek, 'consumption')))} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)}
-                          onrange={profYearPanels ? (r) => (chartRange = r) : undefined} />
+                    : (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'consumption') : weekSeriesOption(profWeek, 'consumption')))} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools && !profYearPanels} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
+              {@render legendFor(legendGroups.dem ?? [])}
             </div>
             {/if}
             {#if panelOn('sol')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.production')} <span>kW</span></p>
+              <!-- The bar this pair shares lives here, under the lower of the two panels, and drives both. -->
               <ChartPanel build={() => (profYearPanels
                     ? yearFlowsOption(data.assetFlows, 'production', chartRange)
                     : splitOn
@@ -1318,6 +1346,7 @@
                     ? (profIsDay ? dayFlowsOption(profWeek, profDayIdx, 'production') : weekFlowsOption(profWeek, 'production'))
                     : (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'production') : weekSeriesOption(profWeek, 'production')))} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)}
                           onrange={profYearPanels ? (r) => (chartRange = r) : undefined} />
+              {@render legendFor(legendGroups.sol ?? [])}
             </div>
             {/if}
           {/if}
@@ -1329,6 +1358,7 @@
               {:else if winSel}
                 <ChartPanel build={() => windowBalanceOption(bal, timeStep, winSel.from, winSel.samples, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
               {/if}
+              {@render legendFor(legendGroups.net ?? [])}
             </div>
           {/if}
           {/if}
@@ -1387,9 +1417,11 @@
               height={chartH('heatmap')} />
           {:else}
             <ChartPanel build={() => netLoadOption(data.netLoad, gridMode, hiddenSeries)} height={chartH('grid')} label={`${t('results.chartTitle.netbelasting')} ${windowWord}`} hidden={hiddenSeries} />
+            {@render legendFor(legendGroups.grid ?? [])}
           {/if}
         {:else if sel.chart === 'sankey'}
           <ChartPanel build={() => sankeyOption(data.sankey)} height={chartH('flow')} label={t('results.chartTitle.sankey')} />
+          {@render legendFor(legendGroups.flow ?? [])}
         {:else if sel.chart === 'batteries'}
           {#if !data.batteries || !((data.batteries.capacity_MWh ?? 0) > 0)}
             <div class="rc-empty">
@@ -1509,32 +1541,6 @@
           {/if}
         {/if}
 
-        {#if legendRows.length > 0}
-          <div class="rc-legend">
-            {#each legendRows as r (r.label)}
-              {@const tg = r.toggle}
-              {@const off = !!tg && isOff(tg)}
-              <svelte:element this={tg ? 'button' : 'div'}
-                              class="rc-lrow" class:rc-lrow--btn={!!tg} class:rc-lrow--off={off}
-                              type={tg ? 'button' : undefined}
-                              role={tg ? 'button' : undefined}
-                              aria-pressed={tg ? !off : undefined}
-                              title={tg ? t(off ? 'rc.legend.show' : 'rc.legend.hide') : undefined}
-                              aria-label={tg ? `${r.label} — ${t(off ? 'rc.legend.show' : 'rc.legend.hide')}` : undefined}
-                              onclick={tg ? () => toggleSeries(tg) : undefined}>
-                <!-- background-COLOR, not the `background` shorthand: the shorthand resets background-image,
-                     and an inline one beats the stylesheet — which silently killed the lap hatch below. -->
-                <span class="rc-mark {r.cls ?? ''}" class:rc-mark--lap1={r.lap === 1} class:rc-mark--lap2={(r.lap ?? 0) >= 2} style={r.cls ? (LINE_MARKS.has(r.cls) && r.colorVar ? `color:var(${r.colorVar})` : '') : r.colorVar ? `background-color:var(${r.colorVar})` : ''} aria-hidden="true"></span>
-                <span class="rc-lname">{r.label}</span>
-                <span class="rc-lval">{r.value ?? ''}</span>
-                <span class="rc-lshare">{r.share ?? ''}</span>
-              </svelte:element>
-            {/each}
-          </div>
-        {/if}
-        {#if sel.chart === 'sankey'}
-          <p class="rc-note">{t('rc.flows.note')}</p>
-        {/if}
         {#if sel.chart === 'netbelasting' && sel.view === 'duurkromme' && (capDel != null || capFeed != null)}
           <p class="rc-note">{t('rc.grid.limitNote')}</p>
         {/if}
@@ -1555,6 +1561,34 @@
     {/if}
   </div>
 </div>
+
+<!-- ONE LEGEND, RENDERED UNDER THE CHART IT NAMES. Called once per panel with that panel's group out of
+     `legendGroups`; an empty group draws nothing, so a panel with no names to give costs no space. -->
+{#snippet legendFor(rows: LegRow[])}
+  {#if rows.length > 0}
+    <div class="rc-legend">
+      {#each rows as r (r.label)}
+        {@const tg = r.toggle}
+        {@const off = !!tg && isOff(tg)}
+        <svelte:element this={tg ? 'button' : 'div'}
+                        class="rc-lrow" class:rc-lrow--btn={!!tg} class:rc-lrow--off={off}
+                        type={tg ? 'button' : undefined}
+                        role={tg ? 'button' : undefined}
+                        aria-pressed={tg ? !off : undefined}
+                        title={tg ? t(off ? 'rc.legend.show' : 'rc.legend.hide') : undefined}
+                        aria-label={tg ? `${r.label} — ${t(off ? 'rc.legend.show' : 'rc.legend.hide')}` : undefined}
+                        onclick={tg ? () => toggleSeries(tg) : undefined}>
+          <!-- background-COLOR, not the `background` shorthand: the shorthand resets background-image,
+               and an inline one beats the stylesheet — which silently killed the lap hatch below. -->
+          <span class="rc-mark {r.cls ?? ''}" class:rc-mark--lap1={r.lap === 1} class:rc-mark--lap2={(r.lap ?? 0) >= 2} style={r.cls ? (LINE_MARKS.has(r.cls) && r.colorVar ? `color:var(${r.colorVar})` : '') : r.colorVar ? `background-color:var(${r.colorVar})` : ''} aria-hidden="true"></span>
+          <span class="rc-lname">{r.label}</span>
+          <span class="rc-lval">{r.value ?? ''}</span>
+          <span class="rc-lshare">{r.share ?? ''}</span>
+        </svelte:element>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
 
 <style>
   .rc {
@@ -1913,7 +1947,10 @@
   .rc-split__lbl { font-size: var(--lux-text-xs); color: var(--lux-text); }
   .rc-split__hint { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
   .rc-split__note { margin: -4px 0 8px; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
-  .rc-legend { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0; }
+  /* A legend names the chart directly ABOVE it and now sits under that chart rather than under the whole
+     column, so it is pulled tight to it: 4 px up to its own chart against the column's 10 px to the next
+     panel. Read as one block with the picture it labels, not as a divider between two of them. */
+  .rc-legend { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0; margin-top: 4px; }
   .rc-lrow { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 1px 0; font-size: var(--lux-text-xs); }
   .rc-mark { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; align-self: center; }
   .rc-mark--tlimp { background: color-mix(in srgb, var(--dv-cap) 50%, transparent); }

@@ -1357,19 +1357,27 @@ function bucketMean(src: readonly number[], bucket: number): Array<[number, numb
 }
 
 /**
- * One side of the year profile. `range` is the stretch the time bar is showing, in hours — it only picks the
- * bucket; the data always spans the whole year so the slider's own background keeps showing the whole year.
+ * One side of the year profile. `range` is the stretch the time bar is showing, in hours.
+ *
+ * `bar` says whether THIS panel draws the time bar, and that is the whole one-control rule:
+ *  - `bar: true`  — the panel carries the slider, so its axis stays the whole year and the slider windows it.
+ *    `range` then only picks the bucket, and the slider's own background keeps showing the whole year.
+ *  - `bar: false` — the panel is a FOLLOWER of the other one's slider: no bar of its own, and `range` is the
+ *    axis, so the two stacks are always over the same stretch of the year instead of drifting apart.
+ * Consumptie/Productie used to give each of its two panels a bar; they moved independently and said different
+ * things about the same year. The supply panel keeps the bar, the demand panel follows it.
  */
 export function yearFlowsOption(
   flows: AssetFlow[] | null | undefined,
   kind: 'consumption' | 'production',
   range?: { min: number; max: number } | null,
+  bar = true,
 ) {
   const picked = yearFlowSeries(flows, kind)
   const res = yearFlowResolution(picked)
   const samples = Math.max(...picked.map((f) => f.series_kW?.length ?? 0), 1)
   const bucket = yearBucket(samples, res, range)
-  const zoomable = picked.length > 0 && picked.every((f) => f.full === true)
+  const zoomable = bar && picked.length > 0 && picked.every((f) => f.full === true)
   const hours = samples * res
   const accent = cssVar('--lux-accent-fill')
   return {
@@ -1401,7 +1409,12 @@ export function yearFlowsOption(
       },
     },
     xAxis: {
-      type: 'value', min: 0, max: hours, ...axisBase(),
+      type: 'value',
+      // A follower has no bar to window it, so the WINDOW is its axis; the panel that owns the bar keeps the
+      // whole year and lets the handles do the windowing.
+      min: !bar && range ? range.min : 0,
+      max: !bar && range ? range.max : hours,
+      ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
         formatter: (h: number) => MONTHS()[Math.min(11, Math.floor(h / 730))] || '' },
     },

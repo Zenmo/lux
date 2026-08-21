@@ -228,37 +228,53 @@
      apart in hue). So each category keeps the IDEA of its old colour and gets a value that can be drawn.
 
      THE CEILING, stated plainly. Seven demand and eight supply categories is past what categorical colour can
-     separate, and that is not a tuning failure: re-stepping Okabe-Ito (the colour-blind-safe reference set,
-     already in this file as --dv-qual-*) into the same lightness window collapses ITS orange against ITS
-     yellow at dE 4.1 too, because that set spans L 0.50-0.92 and a fill has to stay dark enough to be seen on
-     white. Measured on the set below, all-pairs: worst normal-vision dE ~6-10, worst CVD dE ~1.4-3.7 in the
-     hypothetical full stack. The relief the dataviz rule demands is present and is not optional here: EVERY
-     band is named in the legend beside the chart, and the stack order is fixed, so identity never rests on
-     colour alone.
+     separate on HUE alone, and that is not a tuning failure: re-stepping Okabe-Ito (the colour-blind-safe
+     reference set, already in this file as --dv-qual-*) into a single lightness window collapses ITS orange
+     against ITS yellow at dE 4.1 too.
 
-     WHAT WAS ACTUALLY MEASURED AS GOOD — the pairs these two demo models really draw:
-       basisvraag vs EV-laden   normal dE 18.7 / CVD 14.5 (light), 16.8 / 10.0 (dark)
-       zon vs wind              normal dE 23.6 / CVD 21.4 (light), 24.8 / 23.0 (dark)
-     Both clear the normal-vision floor of 15 and the CVD target of 8 with room. A model that lights up five
-     or six categories at once stays comfortable; only the full fifteen-category case leans on the legend.
+     SO LIGHTNESS CARRIES HALF THE WORK. The first version of this set did not use it: measured, all fifteen
+     values sat between OKLab L 0.61 and 0.73 — one flat ring of hues, and the pairs that share a chart mushed
+     together (worst normal-vision dE 11.6, worst CVD dE 3.5). These are stacked AREAS: adjacent bands touch,
+     so a lightness step between them separates them where a hue step alone cannot, and it survives every
+     dichromacy. Each category therefore has a fixed hue (its inherited idea) AND a fixed lightness step,
+     chosen so that CONSECUTIVE bands in the serializer's stack order alternate light and dark. Colour still
+     follows the device, never its rank — the step is part of the device's colour, not of its slot.
+
+     MEASURED, all-pairs inside each stack, before -> after (this file's own method, both directions):
+                            worst dE          worst CVD dE     touching bands, worst CVD dE
+       dark demand          13.2 -> 24.9      3.5 -> 8.3       3.5 -> 11.8
+       dark supply          12.0 -> 21.0      4.1 -> 6.4       4.6 -> 12.3
+       light demand         14.2 -> 21.7      5.5 -> 12.5      5.5 -> 12.5
+       light supply         11.6 -> 21.0      4.0 -> 6.4       4.9 -> 10.5
+     "Touching bands" is the pair that matters most and improves most: two fills that share an edge. The
+     price is paid against the BACKGROUND, where the worst value falls from 4.30:1 to 3.12:1 — still over
+     WCAG 1.4.11's 3:1 for non-text, and the right side to spend it on, because these fills are read against
+     each other far more than against the panel.
+
+     WHAT THE PAIRS IN THE SHIPPING DEMO MEASURE AT: basisvraag vs EV-laden 35.2 normal / 20.5 CVD (dark),
+     30.3 / 19.8 (light); zon vs wind 47.1 / 47.4 (dark), 48.4 / 55.7 (light). A model that lights up five or
+     six categories at once stays comfortable; only the full fifteen-category case leans on the legend — and
+     the relief the dataviz rule demands is present and is not optional here: EVERY band is named in the
+     legend DIRECTLY UNDER ITS OWN CHART (ResultsPanel legendGroups), and the stack order is fixed, so
+     identity never rests on colour alone.
 
      Dark is SELECTED, not flipped: same hue per category, its own lightness step against #1d1d1b.
      --------------------------------------------------------- */
-  --dv-flow-fixed-consumption:   #27a7b8;  /* basisvraag        — teal      (was lightBlue) */
-  --dv-flow-heat-pump:           #c95cc2;  /* warmtepomp        — magenta   (kept) */
-  --dv-flow-ev-charging:         #8b83f0;  /* EV laden          — violet    (was korenbloem) */
-  --dv-flow-electric-hob:        #e08340;  /* elektrisch koken  — oranje    (was peachPuff) */
-  --dv-flow-batteries-charging:  #63a842;  /* opslag in         — groen */
-  --dv-flow-electrolyser:        #3f92d8;  /* elektrolyser      — azuur     (was dodgerBlue) */
-  --dv-flow-air-conditioning:    #dc6a97;  /* koeling           — roze */
-  --dv-flow-pv:                  #d2a021;  /* zon               — amber     (was gold) */
-  --dv-flow-wind:                #57a8dc;  /* wind              — hemelsblauw (was lightSkyBlue) */
-  --dv-flow-batteries-discharge: #4fae7c;  /* opslag uit        — smaragd   (paar met opslag in) */
-  --dv-flow-chp:                 #17a091;  /* WKK               — diep teal (was forestGreen) */
-  --dv-flow-v2g:                 #b96ccf;  /* vehicle-to-grid   — orchidee  (kept) */
-  --dv-flow-methane-generator:   #ad7647;  /* gasgenerator      — bruin     (was tan) */
-  --dv-flow-diesel-generator:    #94867a;  /* dieselgenerator   — warm grijs (was puur grijs) */
-  --dv-flow-hydrogen-fuelcell:   #d15873;  /* H2-brandstofcel   — karmijn */
+  --dv-flow-fixed-consumption:   #439fa2;  /* basisvraag        — teal          (was lightBlue) */
+  --dv-flow-batteries-charging:  #65e06e;  /* opslag in         — licht groen */
+  --dv-flow-electric-hob:        #d08439;  /* elektrisch koken  — oranje        (was peachPuff) */
+  --dv-flow-electrolyser:        #afcdf5;  /* elektrolyser      — licht azuur   (was dodgerBlue) */
+  --dv-flow-ev-charging:         #9451e8;  /* EV laden          — diep violet   (was korenbloem) */
+  --dv-flow-heat-pump:           #f386cd;  /* warmtepomp        — licht magenta (kept) */
+  --dv-flow-air-conditioning:    #c4334e;  /* koeling           — diep roze */
+  --dv-flow-batteries-discharge: #55bf5d;  /* opslag uit        — groen         (paar met opslag in) */
+  --dv-flow-chp:                 #27868f;  /* WKK               — diep teal     (was forestGreen) */
+  --dv-flow-pv:                  #fcd268;  /* zon               — licht goud    (was gold) */
+  --dv-flow-v2g:                 #bc40ea;  /* vehicle-to-grid   — orchidee      (kept) */
+  --dv-flow-wind:                #9cc6ee;  /* wind              — hemelsblauw   (was lightSkyBlue) */
+  --dv-flow-diesel-generator:    #c6bcaf;  /* dieselgenerator   — licht warm grijs (was puur grijs) */
+  --dv-flow-methane-generator:   #9f5e45;  /* gasgenerator      — diep bruin    (was tan) */
+  --dv-flow-hydrogen-fuelcell:   #f44c6b;  /* H2-brandstofcel   — karmijn */
   --dv-flow-district-heat:       #cf8352;  /* warmtenet         — niet-elektrisch, nooit in deze twee stacks */
   --dv-flow-pt-heat:             #d9736d;  /* zonnecollector    — niet-elektrisch, idem */
 
@@ -294,22 +310,23 @@
   --dv-gc-1: #0ca692; --dv-gc-2:  #d47d2e; --dv-gc-3: #4c469f; --dv-gc-4: #1f843d; --dv-gc-5:  #a9559a;
   --dv-gc-6: #aa9408; --dv-gc-7:  #9d3a68; --dv-gc-8: #939205; --dv-gc-9: #059fd4; --dv-gc-10: #cd5f73;
 
-  /* 7c on white — same hue per device, its own lightness step. All >= 3.8:1 on #ffffff. */
-  --dv-flow-fixed-consumption:   #0f7d8c;
-  --dv-flow-heat-pump:           #a5309f;
-  --dv-flow-ev-charging:         #5b52d6;
-  --dv-flow-electric-hob:        #c05a1e;
-  --dv-flow-batteries-charging:  #3f7f1f;
-  --dv-flow-electrolyser:        #1667b0;
-  --dv-flow-air-conditioning:    #bd3f73;
-  --dv-flow-pv:                  #a8791a;
-  --dv-flow-wind:                #2c7fb8;
-  --dv-flow-batteries-discharge: #2f8555;
-  --dv-flow-chp:                 #0d7a6c;
-  --dv-flow-v2g:                 #9440b0;
-  --dv-flow-methane-generator:   #8a5528;
-  --dv-flow-diesel-generator:    #6e6257;
-  --dv-flow-hydrogen-fuelcell:   #b02d4e;
+  /* 7c on white — same hue AND same lightness ORDER per device as the dark set, re-solved against white.
+     All >= 3.1:1 on #ffffff; see the before/after table in 7c for what that headroom bought. */
+  --dv-flow-fixed-consumption:   #286668;
+  --dv-flow-batteries-charging:  #429949;
+  --dv-flow-electric-hob:        #895522;
+  --dv-flow-electrolyser:        #3f89e8;
+  --dv-flow-ev-charging:         #5c229b;
+  --dv-flow-heat-pump:           #c03498;
+  --dv-flow-air-conditioning:    #7b1b2e;
+  --dv-flow-batteries-discharge: #3d8f44;
+  --dv-flow-chp:                 #104b51;
+  --dv-flow-pv:                  #b28d22;
+  --dv-flow-v2g:                 #722290;
+  --dv-flow-wind:                #448bcb;
+  --dv-flow-diesel-generator:    #867f76;
+  --dv-flow-methane-generator:   #5c3424;
+  --dv-flow-hydrogen-fuelcell:   #b12243;
   --dv-flow-district-heat:       #b06030;
   --dv-flow-pt-heat:             #c0504a;
 }
