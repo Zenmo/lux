@@ -179,7 +179,7 @@
     const connRanks = overlayActive() ? (overlayPaint.connRanks ?? {}) : {}
     return {
       type: 'FeatureCollection',
-      features: (g?.connections ?? []).filter((c) => !covered.has(c.id)).map((c) => {
+      features: (g?.connections ?? []).filter((c) => !covered.has(c.id) && c.kind !== 'PUBLIC_CHARGER').map((c) => {
         const props = { id: c.id }
         const rank = connRanks[c.id]
         if (rank) props.ovl = rank
@@ -587,6 +587,59 @@
     })
   }
   function refreshChargers() { map.getSource('chargers')?.setData(chargersFC(chargers)) }
+
+  // ── De laadpalen van de MOTOR (niet te verwarren met de Open Charge Map-laag hierboven, die losse
+  //    werkelijkheidscontext is). Deze komen uit /geo.connections met kind === 'PUBLIC_CHARGER' en staan er
+  //    alleen als ze AAN staan: f_setActive(false) haalt een aansluiting uit c_gridConnections, dus een
+  //    uitgezette laadpaal zit niet in het antwoord. De schuif "Actieve laadpalen in gebied" laat ze zo
+  //    verschijnen en verdwijnen. Draagt de rij een polygon (Bedrijventerrein CS1 wel, Woonwijk niet), dan
+  //    wordt de omtrek getekend; anders blijft het de punt. ──
+  const engineChargersOf = (g) => (g?.connections ?? []).filter((c) => c.kind === 'PUBLIC_CHARGER')
+  const engineChargerPointsFC = (g) => ({
+    type: 'FeatureCollection',
+    features: engineChargersOf(g).map((c) => ({
+      type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon, c.lat] }, properties: { id: c.id },
+    })),
+  })
+  const engineChargerAreasFC = (g) => ({
+    type: 'FeatureCollection',
+    // /geo levert de ring als [[lat, lon], …] (de lat-eerste volgorde van de loader-parser); GeoJSON wil
+    // [lon, lat], dus hier draait hij om — dezelfde omkering die de pand-omtrekken ook ondergaan.
+    features: engineChargersOf(g).filter((c) => (c.polygon ?? []).length > 2).map((c) => ({
+      type: 'Feature',
+      geometry: { type: 'Polygon', coordinates: [c.polygon.map(([lat, lon]) => [lon, lat])] },
+      properties: { id: c.id },
+    })),
+  })
+  function addEngineChargerLayers() {
+    if (!geo || map.getSource('engine-chargers')) return
+    map.addSource('engine-charger-areas', { type: 'geojson', data: engineChargerAreasFC(geo) })
+    map.addLayer({
+      id: 'engine-charger-areas', type: 'fill', source: 'engine-charger-areas',
+      paint: { 'fill-color': dv('--dv-marker-charger'), 'fill-opacity': 0.35, 'fill-outline-color': dv('--dv-marker-charger-halo') },
+    })
+    map.addSource('engine-chargers', { type: 'geojson', data: engineChargerPointsFC(geo) })
+    map.addLayer({
+      id: 'engine-chargers', type: 'circle', source: 'engine-chargers',
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 7],
+        'circle-color': dv('--dv-marker-charger'), 'circle-opacity': 0.95,
+        'circle-stroke-width': 2, 'circle-stroke-color': dv('--dv-marker-charger-halo'),
+      },
+    })
+    map.on('mouseenter', 'engine-chargers', () => { map.getCanvas().style.cursor = 'pointer' })
+    map.on('mouseleave', 'engine-chargers', () => { map.getCanvas().style.cursor = '' })
+    map.on('click', 'engine-chargers', (e) => {
+      const id = e.features?.[0]?.properties?.id; if (!id) return
+      e.originalEvent._netHit = true
+      onselect?.(String(id))
+    })
+  }
+  function refreshEngineChargers() {
+    if (!map.getSource('engine-chargers')) { addEngineChargerLayers(); return }
+    map.getSource('engine-chargers').setData(engineChargerPointsFC(geo))
+    map.getSource('engine-charger-areas').setData(engineChargerAreasFC(geo))
+  }
   function applyChargerVisibility() {
     if (map.getLayer('chargers')) map.setLayoutProperty('chargers', 'visibility', showChargers ? 'visible' : 'none')
   }
@@ -921,6 +974,7 @@
       if (feeders) addFeederLayers()
       if (net) addNetLayers()
       if (chargers) addChargerLayers()
+      if (geo) addEngineChargerLayers()
       applyOverlay()
       applySelection()
       if (viewDim !== '2d') setViewDim(viewDim)
@@ -943,6 +997,7 @@
     const g = geo, b = buildings // eslint-disable-line no-unused-vars
     if (!map || !loaded || !g) return
     refreshData()
+    refreshEngineChargers()   // /geo is opnieuw gelezen: welke laadpalen AAN staan kan veranderd zijn
     fitTo(g)
   })
   // Net-laag: bij binnenkomst de lagen aanmaken; daarna alleen de data verversen. Zichtbaarheid apart.

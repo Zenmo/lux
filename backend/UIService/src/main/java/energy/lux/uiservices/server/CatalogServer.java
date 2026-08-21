@@ -4,6 +4,7 @@ import com.sun.net.httpserver.*;
 import energy.lux.engine.*;
 import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.gis.*;
+import energy.lux.engine.gridconnections.GCPublicCharger;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.*;
@@ -522,6 +523,16 @@ public final class CatalogServer {
             m.put("lon", gc.p_longitude);
             m.put("parentId", gc.p_parentNodeElectricID);
             m.put("regionId", regionOfGc.get(gc.p_gridConnectionID)); // G5-B1, appended; null = in no region
+            // Publieke laadpalen dragen sinds vandaag hun eigen coordinaat (ChargingStationBuilder las die niet,
+            // dus stonden ze allemaal op (0,0) en vielen ze weg tegen de lat/lon-controle hierboven). Ze krijgen
+            // een eigen merk mee, hun AAN/UIT-stand - die de schuif "Actieve laadpalen in gebied" verzet - en de
+            // WKT van de rij als die er een heeft. Alleen dat laatste is optioneel: Woonwijk vult de kolom niet,
+            // Bedrijventerrein wel (CS1), dus de kaart moet met allebei overweg kunnen.
+            if (gc instanceof GCPublicCharger charger) {
+                m.put("kind", "PUBLIC_CHARGER");
+                m.put("active", charger.v_isActive);
+                m.put("polygon", polygonRing(charger.p_polygon_wkt));
+            }
             conns.add(m);
         }
         LinkedHashMap<String, Object> root = new LinkedHashMap<>();
@@ -616,6 +627,20 @@ public final class CatalogServer {
      * carry their id, centroid and grid-connection ids, and silently losing a clickable object would be worse
      * than an honest null. A malformed WKT is reported the same way instead of taking the whole endpoint down.
      */
+    private static List<Object> polygonRing(String wkt) {
+        // Dezelfde verbatim loader-parser als de pand-omtrekken hierboven, met dezelfde hergroepering naar
+        // [[lat, lon], ...]. Geen WKT (of onleesbare WKT) levert null op - eerlijk leeg, niet verzonnen.
+        if (wkt == null || wkt.isBlank()) return null;
+        try {
+            double[] pts = GISBuilder.f_createGISObjectTokens(wkt, OL_GISObjectType.BUILDING);
+            List<Object> ring = new ArrayList<>(pts.length / 2);
+            for (int i = 0; i + 1 < pts.length; i += 2) ring.add(new double[] {pts[i], pts[i + 1]});
+            return ring;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private static List<Object> buildingPolygons(EnergyModel em) {
         List<Object> out = new ArrayList<>();
         for (GIS_Building b : em.pop_GIS_Buildings) {
