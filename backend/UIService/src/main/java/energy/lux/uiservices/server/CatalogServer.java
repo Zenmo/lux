@@ -531,7 +531,7 @@ public final class CatalogServer {
             if (gc instanceof GCPublicCharger charger) {
                 m.put("kind", "PUBLIC_CHARGER");
                 m.put("active", charger.v_isActive);
-                m.put("polygon", polygonRing(charger.p_polygon_wkt));
+                m.put("polygon", connectedPolygonRing(charger));
             }
             conns.add(m);
         }
@@ -627,12 +627,25 @@ public final class CatalogServer {
      * carry their id, centroid and grid-connection ids, and silently losing a clickable object would be worse
      * than an honest null. A malformed WKT is reported the same way instead of taking the whole endpoint down.
      */
-    private static List<Object> polygonRing(String wkt) {
+    private static List<Object> connectedPolygonRing(GridConnection gc) {
+        // De omtrek komt van het GIS-object dat de loader aan de aansluiting hangt (c_connectedGISObjects), niet
+        // van de aansluiting zelf: voor laadpalen bouwt f_createChargingStations er een van type CHARGER, met de
+        // WKT uit de rij of - staat die kolom leeg, zoals bij Woonwijk - een zelf gemaakte omtrek rond het
+        // coordinaat. Zo hoeft deze laag niet te weten waar de vorm vandaan komt.
+        for (GIS_Object obj : gc.c_connectedGISObjects) {
+            List<Object> ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType);
+            if (ring != null) return ring;
+        }
+        return null;
+    }
+
+    private static List<Object> polygonRing(String wkt, OL_GISObjectType type) {
         // Dezelfde verbatim loader-parser als de pand-omtrekken hierboven, met dezelfde hergroepering naar
-        // [[lat, lon], ...]. Geen WKT (of onleesbare WKT) levert null op - eerlijk leeg, niet verzonnen.
+        // [[lat, lon], ...]. Het TYPE gaat mee omdat de parser er zelf op splitst (ANTI_LAYER voegt ringen samen,
+        // de rest neemt de eerste). Geen WKT (of onleesbare WKT) levert null op - eerlijk leeg, niet verzonnen.
         if (wkt == null || wkt.isBlank()) return null;
         try {
-            double[] pts = GISBuilder.f_createGISObjectTokens(wkt, OL_GISObjectType.BUILDING);
+            double[] pts = GISBuilder.f_createGISObjectTokens(wkt, type != null ? type : OL_GISObjectType.BUILDING);
             List<Object> ring = new ArrayList<>(pts.length / 2);
             for (int i = 0; i + 1 < pts.length; i += 2) ring.add(new double[] {pts[i], pts[i + 1]});
             return ring;
