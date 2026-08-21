@@ -19,6 +19,13 @@ import type { LabelKey } from './i18n/labels.js'
 export interface WeekSlice {
   production_kW?: number[] | null
   consumption_kW?: number[] | null
+  /** The same week per DEVICE. Empty on the static snapshot, which carries no asset flows at all. */
+  flows?: WeekFlow[] | null
+}
+/** One device's contribution across a week slice — always 0.25 h over 168 h, so always 672 samples. */
+export interface WeekFlow {
+  category?: string
+  series_kW?: number[] | null
 }
 interface YearBalanceData {
   yearBalance_kW?: number[] | null
@@ -1128,6 +1135,12 @@ export function monthlyBalanceOption(yearBalance_kW: number[] | null | undefined
 export interface AssetFlow {
   category?: string
   integral_MWh?: number | null
+  /** The category's YEAR series, at the resolution the engine kept it. Empty on a pre-year-profile payload. */
+  series_kW?: number[] | null
+  /** Hours per sample of `series_kW`: 0.25 for a full profile, 24 for daily averages. */
+  resolution_h?: number | null
+  /** `J_RapidRunData.storeTotalAssetFlows` — the engine stored the full profile, not daily averages. */
+  full?: boolean
 }
 
 // lm_assetFlowLabels (UI_Results/AOC.UI_Results.xml r.27-43) — de NL-apparaatlabels, VERBATIM.
@@ -1161,6 +1174,43 @@ export const ASSET_FLOW_LABEL: Readonly<Record<string, LabelKey>> = {
 export function assetFlowLabel(category: string): string {
   const k = ASSET_FLOW_LABEL[category]
   return k ? t(k) : category
+}
+
+/**
+ * The token that paints one asset-flow category — see dataviz-tokens.css §7c for where the values come from
+ * and what they were measured at.
+ *
+ * Colour follows the DEVICE, not its slot in the stack: "zon" is the same amber in the year chart, the week
+ * chart and the day chart, and stays that colour when a filter removes the band above it. That is the
+ * dataviz rule "colour follows the entity, never its rank", and it is why this is a lookup rather than an
+ * index into a palette.
+ */
+const ASSET_FLOW_TOKEN: Readonly<Record<string, string>> = {
+  fixedConsumptionElectric_kW: '--dv-flow-fixed-consumption',
+  heatPumpElectricityConsumption_kW: '--dv-flow-heat-pump',
+  evChargingPower_kW: '--dv-flow-ev-charging',
+  electricHobConsumption_kW: '--dv-flow-electric-hob',
+  batteriesChargingPower_kW: '--dv-flow-batteries-charging',
+  electrolyserElectricityConsumption_kW: '--dv-flow-electrolyser',
+  airConditionersElectricPower_kW: '--dv-flow-air-conditioning',
+  pvProductionElectric_kW: '--dv-flow-pv',
+  windProductionElectric_kW: '--dv-flow-wind',
+  batteriesDischargingPower_kW: '--dv-flow-batteries-discharge',
+  CHPProductionElectric_kW: '--dv-flow-chp',
+  V2GPower_kW: '--dv-flow-v2g',
+  methaneGeneratorProductionElectric_kW: '--dv-flow-methane-generator',
+  dieselGeneratorProductionElectric_kW: '--dv-flow-diesel-generator',
+  hydrogenFuelCellProductionElectric_kW: '--dv-flow-hydrogen-fuelcell',
+  districtHeatDelivery_kW: '--dv-flow-district-heat',
+  ptProductionHeat_kW: '--dv-flow-pt-heat',
+}
+/** Token name for a category — exported so the legend swatch and the band read the same variable. */
+export function assetFlowColorVar(category: string | undefined): string {
+  return (category && ASSET_FLOW_TOKEN[category]) || '--dv-unknown'
+}
+/** Resolved colour for a category. `--dv-unknown` is the honest grey for a category nobody has coloured yet. */
+export function assetFlowColor(category: string | undefined): string {
+  return cssVar(assetFlowColorVar(category))
 }
 
 // v_electricAssetFlows (UI_Results/AOC.UI_Results.xml r.74-89) — de elektrische stromen; ChartProfielen
@@ -1228,6 +1278,245 @@ export function assetFlowsOption(flows: AssetFlow[] | null | undefined) {
       { name: t('chart.series.supply'), type: 'bar', data: supplyData, itemStyle: { color: supplyColor, decal: decal(1) }, barMaxWidth: 16 },
     ],
   }
+}
+
+// ── THE YEAR PROFILE (ChartProfielen f_addElectricityFlows_Year) ────────────────────────────────────────────
+// Verbruik and Productie over the whole year, stacked per asset-flow category — the same categories the
+// Apparaten bars total up, drawn as a time series instead of as one number each.
+//
+// WHERE THE RESOLUTION COMES FROM. `J_RapidRunData.storeTotalAssetFlows` decides how the engine kept these
+// accumulators: 0.25 h (35 040 samples) when it is on, 24 h daily averages (365) when it is off. The payload
+// carries both the flag (`full`) and the measured `resolution_h`, and this file draws whichever it is given.
+// The ZOOM follows from that and nothing else: at 24 h there is no finer picture to zoom into, so the chart
+// ships no time bar and the panel's zoom tool stays away. `yearFlowsZoomable` is that one decision, exported
+// so the panel and the chart cannot disagree about it.
+
+/** The categories one side of the year profile draws, in serializer (enum ordinal) order. */
+export function yearFlowSeries(
+  flows: AssetFlow[] | null | undefined, kind: 'consumption' | 'production',
+): AssetFlow[] {
+  const wantConsumption = kind === 'consumption'
+  return (flows || []).filter((f) => {
+    if (!f.category || !ASSET_FLOW_ELECTRIC.has(f.category)) return false
+    if (ASSET_FLOW_CONSUMPTION.has(f.category) !== wantConsumption) return false
+    return (f.series_kW?.length ?? 0) > 0
+  })
+}
+
+/** Is there anything to draw for the year profile at all? (Either side counts.) */
+export function hasYearFlows(flows: AssetFlow[] | null | undefined): boolean {
+  return yearFlowSeries(flows, 'consumption').length > 0 || yearFlowSeries(flows, 'production').length > 0
+}
+
+/**
+ * May the reader zoom into the year profile? Only when EVERY series it draws is a full profile — a stack of
+ * one full and one daily series has no common finer picture, and offering a zoom that cannot deliver one is
+ * the lie this flag exists to prevent.
+ */
+export function yearFlowsZoomable(flows: AssetFlow[] | null | undefined): boolean {
+  const all = [...yearFlowSeries(flows, 'consumption'), ...yearFlowSeries(flows, 'production')]
+  return all.length > 0 && all.every((f) => f.full === true)
+}
+
+/** Hours per sample of the drawn series (they all share one, being one accumulator set). */
+function yearFlowResolution(picked: AssetFlow[]): number {
+  const r = picked.find((f) => (f.resolution_h ?? 0) > 0)?.resolution_h
+  if (r && isFinite(r)) return r
+  // No resolution on the wire (an older payload): measure it off the longest series against a 8760 h year.
+  const n = Math.max(...picked.map((f) => f.series_kW?.length ?? 0), 1)
+  return 8760 / n
+}
+
+/** How many samples to collapse into one drawn point, given how wide a stretch is on screen. */
+const YEAR_TARGET_POINTS = 2200
+function yearBucket(samples: number, res: number, range?: { min: number; max: number } | null): number {
+  // The bucket follows the ZOOM, not the data: at full-year view a quarter-hourly series is 35 040 samples
+  // and is collapsed ~16:1, and as the reader narrows the time bar the same code hands back finer buckets
+  // until, about a fortnight in, it is drawing the raw quarter-hours. That is what makes the zoom worth
+  // offering — a fixed bucket would let you magnify a smooth line and never reach the profile underneath.
+  const visible = range ? Math.max(1, Math.round((range.max - range.min) / res)) : samples
+  return Math.max(1, Math.ceil(visible / YEAR_TARGET_POINTS))
+}
+
+/**
+ * Mean per bucket, NOT peak. On a stack the parts have to keep summing to the whole: taking each series'
+ * own extreme inside a bucket would pick a different quarter-hour per series and draw a total that never
+ * happened. (The net-balance year chart does take the extreme — it is one signed line, where preserving the
+ * sign extreme is the point, and there is no total to break.)
+ */
+function bucketMean(src: readonly number[], bucket: number): Array<[number, number]> {
+  if (bucket <= 1) return src.map((v, i) => [i, v] as [number, number])
+  const out: Array<[number, number]> = []
+  for (let i = 0; i < src.length; i += bucket) {
+    const to = Math.min(i + bucket, src.length)
+    let sum = 0
+    for (let j = i; j < to; j++) sum += src[j]
+    out.push([i, sum / (to - i)])
+  }
+  return out
+}
+
+/**
+ * One side of the year profile. `range` is the stretch the time bar is showing, in hours — it only picks the
+ * bucket; the data always spans the whole year so the slider's own background keeps showing the whole year.
+ */
+export function yearFlowsOption(
+  flows: AssetFlow[] | null | undefined,
+  kind: 'consumption' | 'production',
+  range?: { min: number; max: number } | null,
+) {
+  const picked = yearFlowSeries(flows, kind)
+  const res = yearFlowResolution(picked)
+  const samples = Math.max(...picked.map((f) => f.series_kW?.length ?? 0), 1)
+  const bucket = yearBucket(samples, res, range)
+  const zoomable = picked.length > 0 && picked.every((f) => f.full === true)
+  const hours = samples * res
+  const accent = cssVar('--lux-accent-fill')
+  return {
+    animation: false,
+    textStyle: chartTextStyle(),
+    grid: { left: 60, right: 16, top: 12, bottom: zoomable ? 46 : 26 },
+    // The time bar exists only where there is something finer to reach — see the header note.
+    dataZoom: zoomable
+      ? [
+          { type: 'slider', xAxisIndex: 0, height: 14, bottom: 6,
+            borderColor: cssVar('--lux-border'), backgroundColor: 'transparent', fillerColor: accent + '22',
+            dataBackground: { lineStyle: { color: cssVar('--lux-border'), width: 0.5 }, areaStyle: { color: cssVar('--lux-surface-2') } },
+            handleStyle: { color: cssVar('--lux-surface-2'), borderColor: cssVar('--lux-border-strong') },
+            textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
+          { type: 'inside', xAxisIndex: 0, zoomOnMouseWheel: false, moveOnMouseWheel: false, moveOnMouseMove: true },
+        ]
+      : undefined,
+    legend: { show: false },
+    tooltip: {
+      ...tooltipBase(),
+      formatter: (ps: Array<{ seriesName: string; value: [number, number] }>) => {
+        const rows = ps.map((p) => ({ label: p.seriesName, v: p.value?.[1] ?? 0 }))
+          .filter((r) => Math.abs(r.v) >= 0.05)
+          .sort((a, b) => Math.abs(b.v) - Math.abs(a.v))
+        const total = ps.reduce((s, p) => s + (p.value?.[1] ?? 0), 0)
+        const when = ps[0]?.value?.[0]
+        const head = `${dayStamp(when ?? 0)} — <b>${Math.round(total)} kW</b>`
+        return [head, ...rows.slice(0, 8).map((r) => `${r.label}: ${Math.round(r.v)} kW`)].join('<br/>')
+      },
+    },
+    xAxis: {
+      type: 'value', min: 0, max: hours, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
+        formatter: (h: number) => MONTHS()[Math.min(11, Math.floor(h / 730))] || '' },
+    },
+    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    series: picked.map((f, i) => ({
+      name: assetFlowLabel(f.category as string),
+      type: 'line',
+      stack: 'flow',
+      data: bucketMean(f.series_kW || [], bucket).map(([i0, v]) => [i0 * res, Math.abs(v)] as [number, number]),
+      showSymbol: false,
+      lineStyle: { width: 0, opacity: 0 },   // fills only, same call as the per-connection stack
+      areaStyle: { color: assetFlowColor(f.category), opacity: 1 },
+      emphasis: { focus: 'series' },
+    })),
+  }
+}
+
+// ── THE WEEK AND DAY PROFILES, per device ───────────────────────────────────────────────────────────────────
+// The same breakdown as the year profile, over a week slice or one of its days. The engine keeps its own week
+// accumulators for these (am_assetFlowsSummerWeek_kW / ...WinterWeek...), and unlike the year pair they are
+// ALWAYS 0.25 h over 168 h — `storeTotalAssetFlows` does not branch them — so there is no resolution question
+// here and no zoom gate: a week slice is 672 samples, full stop.
+
+/** The categories one side of a week profile draws, in serializer (enum ordinal) order. */
+export function weekFlowSeries(
+  week: WeekSlice | undefined | null, kind: 'consumption' | 'production',
+): WeekFlow[] {
+  const wantConsumption = kind === 'consumption'
+  return (week?.flows || []).filter((f) => {
+    if (!f.category || !ASSET_FLOW_ELECTRIC.has(f.category)) return false
+    if (ASSET_FLOW_CONSUMPTION.has(f.category) !== wantConsumption) return false
+    return (f.series_kW?.length ?? 0) > 0
+  })
+}
+
+/**
+ * Can this week slice be drawn per device at all? False on the static offline snapshot — it carries
+ * `summerWeek`/`winterWeek` but no flows — which is exactly when the panel keeps the old aggregate curve.
+ */
+export function hasWeekFlows(week: WeekSlice | undefined | null): boolean {
+  return weekFlowSeries(week, 'consumption').length > 0 || weekFlowSeries(week, 'production').length > 0
+}
+
+/** The stacked body both the week and the day builder return; `xy` and the axis are the only difference. */
+function stackedFlowOption(
+  picked: readonly WeekFlow[],
+  xy: (arr: number[] | null | undefined) => Array<[number, number]>,
+  xAxis: Record<string, unknown>,
+  stamp: (x: number) => string,
+) {
+  return {
+    animation: false,
+    textStyle: chartTextStyle(),
+    grid: { left: 56, right: 16, top: 16, bottom: 26 },
+    legend: { show: false },
+    tooltip: {
+      ...tooltipBase(),
+      formatter: (ps: Array<{ seriesName: string; value: [number, number] }>) => {
+        const rows = ps.map((p) => ({ label: p.seriesName, v: p.value?.[1] ?? 0 }))
+          .filter((r) => Math.abs(r.v) >= 0.05)
+          .sort((a, b) => Math.abs(b.v) - Math.abs(a.v))
+        const total = ps.reduce((s, p) => s + (p.value?.[1] ?? 0), 0)
+        const head = `${stamp(ps[0]?.value?.[0] ?? 0)} — <b>${Math.round(total)} kW</b>`
+        return [head, ...rows.slice(0, 8).map((r) => `${r.label}: ${Math.round(r.v)} kW`)].join('<br/>')
+      },
+    },
+    xAxis,
+    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    series: picked.map((f, i) => ({
+      name: assetFlowLabel(f.category as string),
+      type: 'line',
+      stack: 'flow',
+      data: xy(f.series_kW).map(([x, v]) => [x, Math.abs(v)] as [number, number]),
+      showSymbol: false,
+      lineStyle: { width: 0, opacity: 0 },   // fills only, same call as the other two stacks
+      areaStyle: { color: assetFlowColor(f.category), opacity: 1 },
+      emphasis: { focus: 'series' },
+    })),
+  }
+}
+
+/** Consumption or production over the week slice, stacked per device. */
+export function weekFlowsOption(week: WeekSlice | undefined | null, kind: 'consumption' | 'production') {
+  const days = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
+  const res = 0.25
+  return stackedFlowOption(
+    weekFlowSeries(week, kind),
+    (a) => (a || []).map((v, i) => [i * res, v] as [number, number]),
+    { type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => days[Math.round(h / 24) % 7] || '' } },
+    (h) => `${days[Math.min(6, Math.floor(h / 24))]} ${String(Math.floor(h % 24)).padStart(2, '0')}:00`,
+  )
+}
+
+/** The same stack over one of the week's seven days — same slicing rule as weekDaySlice. */
+export function dayFlowsOption(week: WeekSlice | undefined | null, dayIndex: number, kind: 'consumption' | 'production') {
+  const picked = weekFlowSeries(week, kind).map((f) => {
+    const a = f.series_kW || []
+    const perDay = Math.max(1, Math.round(a.length / 7))
+    const from = Math.max(0, Math.min(dayIndex, 6)) * perDay
+    return { ...f, series_kW: a.slice(from, from + perDay) }
+  })
+  return stackedFlowOption(
+    picked, dayXY, dayAxis(),
+    (h) => `${String(Math.floor(h)).padStart(2, '0')}:00`,
+  )
+}
+
+/** An hour-of-the-year as a date, for the year profile's tooltip. */
+function dayStamp(hour: number): string {
+  const LEN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  let d = Math.floor(hour / 24), m = 0
+  while (m < 11 && d >= LEN[m]) { d -= LEN[m]; m++ }
+  const hh = String(Math.floor(hour % 24)).padStart(2, '0')
+  return `${d + 1} ${MONTHS()[m]} ${hh}:00`
 }
 
 // ── G5-F1: GTO + gelijktijdigheid ────────────────────────────────────────────────────────────────────────────

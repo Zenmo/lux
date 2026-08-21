@@ -23,6 +23,7 @@ import energy.lux.dto.ResultsTimeParameters
 import energy.lux.dto.SankeyTotals
 import energy.lux.dto.SimultaneityTotals
 import energy.lux.dto.TotalCosts
+import energy.lux.dto.WeekFlow
 import energy.lux.dto.WeekSlice
 
 /**
@@ -90,6 +91,12 @@ object ResultsDataMapper {
     private fun weekSlice(m: Map<*, *>?): WeekSlice = WeekSlice(
         production_kW = m.series("production_kW"),
         consumption_kW = m.series("consumption_kW"),
+        flows = m.children("flows").map(::weekFlow).toTypedArray(),
+    )
+
+    private fun weekFlow(m: Map<*, *>): WeekFlow = WeekFlow(
+        category = m.str("category") ?: "",
+        series_kW = m.series("series_kW") ?: emptyArray(),
     )
 
     /**
@@ -229,6 +236,9 @@ object ResultsDataMapper {
     private fun assetFlow(m: Map<*, *>): AssetFlow = AssetFlow(
         category = m.str("category") ?: "",
         integral_MWh = m.num("integral_MWh"),
+        series_kW = m.series("series_kW") ?: emptyArray(),
+        resolution_h = m.num("resolution_h"),
+        full = m.bool("full") ?: false,
     )
 
     private fun gto(m: Map<*, *>): GtoTotals = GtoTotals(
