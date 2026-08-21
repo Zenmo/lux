@@ -92,7 +92,7 @@ const of = (ids: readonly string[], table: Readonly<Record<string, Opt>>): Opt[]
 
 export function viewsFor(sel: Sel, ctx: DimCtx): Opt[] {
   switch (sel.chart) {
-    case 'profielen': return of(['live', 'imexp', 'consprod'], VIEW_OPTS)
+    case 'profielen': return of(['consprod', 'imexp', 'live'], VIEW_OPTS)
     case 'aansluitingen': return sel.carrier === 'ELECTRICITY' && sel.period === 'jaar' ? of(['selfcons', 'apparaten'], VIEW_OPTS) : []
     case 'netbelasting': return of(['duurkromme', 'heatmap'], VIEW_OPTS)
     case 'balans': return ctx.fullYear ? of(['jaar', 'maand'], VIEW_OPTS) : []
@@ -139,7 +139,7 @@ export function periodChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: st
 // on them: not a click, not a hover preview, and not a fall-back when some other dimension moves.
 const DEAD_OPTS: Readonly<Record<string, ReadonlySet<string>>> = {
   carrier: new Set(['HEAT', 'ALL']),
-  view: new Set(['heatmap']),
+  view: new Set(['heatmap', 'live']),
 }
 export function optDead(dim: Dim, id: string): boolean {
   return DEAD_OPTS[dim]?.has(id) ?? false
@@ -234,10 +234,11 @@ export function pick(dim: Dim, id: string, sel: Sel, ctx: DimCtx): Sel {
   } else if (dim === 'view') {
     if (optDead('view', id)) return sel
     next.view = id
-    // YOU NEVER LAND ON A VIEW THAT CANNOT DRAW. Consumptie/Productie offers Jaar because it was asked for,
-    // but the payload carries that pair as two week slices only — so arriving there with Jaar held from
-    // Import/Export opened an empty panel. Jaar stays choosable; it is simply not where you are put.
-    if (next.chart === 'profielen' && id === 'consprod' && next.period === 'jaar') next.period = 'pwWinter'
+    // BOTH READING VIEWS OPEN ON THE YEAR. Asked for directly: picking Consumptie/Productie or Import/Export
+    // puts the Periode cell on Jaar, whatever the previous view was standing on. The year is what these two
+    // are read for — the four peak windows are the zoom you go to next, not the one you arrive in — and the
+    // year panels now have the asset-flow series to draw it with (charts.ts yearFlowsOption).
+    if (next.chart === 'profielen' && (id === 'consprod' || id === 'imexp')) next.period = 'jaar'
   } else if (dim === 'carrier') {
     if (optDead('carrier', id)) return sel
     next.carrier = id
@@ -290,4 +291,4 @@ export function sameSel(a: Sel, b: Sel): boolean {
   return a.mode === b.mode && a.chart === b.chart && a.view === b.view && a.carrier === b.carrier && a.period === b.period
 }
 
-export const DEFAULT_SEL: Sel = { mode: 'energy', chart: 'profielen', view: 'live', carrier: 'ELECTRICITY', period: 'week' }
+export const DEFAULT_SEL: Sel = { mode: 'energy', chart: 'profielen', view: 'consprod', carrier: 'ELECTRICITY', period: 'jaar' }
