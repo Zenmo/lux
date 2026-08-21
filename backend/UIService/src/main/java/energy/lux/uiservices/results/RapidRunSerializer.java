@@ -690,6 +690,64 @@ public final class RapidRunSerializer {
     }
 
     /**
+     * The MEMBERS block of a coop payload — each member's OWN week slices, so the results column can split its
+     * profile charts per connection instead of only drawing the aggregate.
+     *
+     * <p>Why here and not in the session: this reads engine accumulators, and the serializer is the one place
+     * that happens (see {@code ResultsDataMapper}'s class note). It is exactly {@link #weekSlice} over each
+     * member's own {@code J_RapidRunData} — the same two accumulator maps {@link #scopeBlocks} reads for the
+     * scope as a whole, so the members of a coop sum to the coop's own slices by construction rather than by a
+     * second calculation. Nothing is recomputed and no member is aggregated.
+     *
+     * <p>Only the two WEEK slices ride along, deliberately. The full-year balance is 35 040 samples per member
+     * against a week slice's 672, and the results column's year-scale panel (netto balans) draws the coop
+     * total; carrying a per-member year series would grow the payload ~50x per member to feed a chart nothing
+     * splits yet.
+     *
+     * <p>{@code label} is what the legend prints: the owner's name where the engine has one ({@code p_ownerID},
+     * which is the survey company name for a detailed company and the address id for a generic one), else the
+     * formatted address, else the connection id. Never null, so the frontend needs no fallback of its own.
+     *
+     * <p>A member without rapid-run data (inactive: no run has touched it) is emitted with null slices rather
+     * than skipped — the legend then still names it, and the chart draws it as the flat zero line it is.
+     */
+    public List<Object> memberSlices(List<GridConnection> members) {
+        List<Object> out = new ArrayList<>();
+        for (GridConnection gc : members) {
+            J_RapidRunData r = gc.getRapidRunData();
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", gc.p_gridConnectionID);
+            m.put("label", memberLabel(gc));
+            m.put("summerWeek", r == null ? null
+                    : weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW));
+            m.put("winterWeek", r == null ? null
+                    : weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW));
+            out.add(m);
+        }
+        return out;
+    }
+
+    /**
+     * A NAME for the legend: owner name, else address, else the id — see {@link #memberSlices}.
+     *
+     * <p>The owner is only a name for a SURVEY company, where {@code ConnectionOwner.p_actorID} is the company
+     * name ("Demo bedrijf H"). {@code GenericCompanyBuilder} sets that same field to the address id, which is
+     * also the connection id — so for every generic company {@code p_ownerID.equals(p_gridConnectionID)}, and
+     * taking it would print "addressuid.0505010000092894" in a legend. That equality is the exact test for
+     * "this owner is a placeholder, not a name", so the address is preferred whenever it holds.
+     */
+    private static String memberLabel(GridConnection gc) {
+        String owner = gc.p_ownerID;
+        boolean ownerIsName = owner != null && !owner.isBlank() && !owner.equals(gc.p_gridConnectionID);
+        if (ownerIsName) return owner;
+        if (gc.p_address != null) {
+            String a = gc.p_address.getAddress();
+            if (a != null && !a.isBlank()) return a;
+        }
+        return owner != null && !owner.isBlank() ? owner : gc.p_gridConnectionID;
+    }
+
+    /**
      * ChartSankey (AnyLogic {@code ChartSankey/Functions.java f_addFlows}) — the whole-area energy flow diagram:
      * self-consumption (eigen opwek -> verbruik), per-carrier grid import (import -> verbuik) and the two
      * exportable carriers (eigen opwek -> export). Emitted as MWh scalars; the frontend draws an edge only when a

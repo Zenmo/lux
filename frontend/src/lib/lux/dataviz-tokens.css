@@ -166,6 +166,53 @@
   --dv-qual-5: #0072b2; --dv-qual-6: #d55e00; --dv-qual-7: #cc79a7; --dv-qual-8: #999999;
 
   /* ---------------------------------------------------------
+     7b. PER-CONNECTION SERIES (10) — the stacked profile charts, when the reader asks a multi-GC
+     selection to show its members separately ("Toon onderscheid tussen aansluitingen").
+
+     ADDED after the E1 freeze, deliberately and for the same reason the freeze exists: this is a
+     DATA palette, and the alternative was ten literals inside charts.ts. The freeze stops the
+     redesign's own units from re-tuning each other's colours; it is not a ban on ever declaring a
+     new one.
+
+     WHY NOT --dv-qual-*: that set is Okabe-Ito, tuned for MAP polygons at full saturation, and it
+     is 8 not 10. Ten saturated fills stacked on top of each other is a stained-glass window; the
+     eye cannot integrate the total. These are Paul Tol's MUTED hues (his low-saturation set) with
+     the chroma held at C<=0.14 in OKLCH, so a ten-band stack reads as one shape with parts.
+
+     HOW THE VALUES WERE PICKED — computed, not eyeballed. Tol's published hexes are a print/line
+     palette: measured against our two surfaces they fail the lightness band (#332288 at L 0.35,
+     #DDCC77 at L 0.84), the chroma floor (his grey is C 0.00, which reads as "no data" and cannot
+     be a category), and the normal-vision floor (#AA4499 vs #882255 at dE 13.4, below 15). So each
+     hue keeps its OKLCH ANGLE — the thing that makes the set read as Tol Muted — and its RANK in
+     the set's own lightness order, while L and C are re-solved per surface. His grey slot is
+     replaced by the warm orange the set is missing.
+
+     LIGHTNESS IS THE SECOND CARRIER and is deliberately NOT flat: L runs 0.45 to 0.67 in light and
+     0.53 to 0.65 in dark, in Tol's own order, so the stack still separates in greyscale, in print,
+     and for a reader with no colour vision at all. The legend names every band, so colour is never
+     the only carrier (DESIGN.md / dataviz).
+
+     DARK IS SELECTED, NOT FLIPPED: the same ten hue angles re-solved against #1d1d1b, in the dark
+     band (OKLCH L 0.48-0.67). Slot i is the same hue in both themes, so a theme switch never
+     repaints one connection as another's colour.
+
+     MEASURED (skill validator, adjacent pairs, Machado-Oliveira-Fernandes severity 1.0):
+       light on #ffffff — band PASS, chroma PASS, CVD worst 12.0 (deutan), normal worst 22.5, contrast all >=3:1
+       dark  on #1d1d1b — band PASS, chroma PASS, CVD worst 11.6 (deutan), normal worst 21.9, contrast all >=3:1
+     Both clear the CVD target of 8 and the normal-vision floor of 15. Re-run the validator before
+     touching any value here.
+
+     FIXED ORDER, ASSIGNED BY POSITION IN THE SELECTION, never by rank or by value — a filter that
+     changes the member count must not repaint the survivors. Beyond 10 members the order repeats
+     (the reader asked for that); the repeated SWATCHES in the legend carry a hatch, which is where
+     the lap cue lives now — the chart itself has none, because a fill texture is not available for
+     an ECharts area series and the band edge that used to carry it was too loud on a jagged profile
+     (see charts.ts stackedMembersOption).
+     --------------------------------------------------------- */
+  --dv-gc-1: #049583; --dv-gc-2:  #c06a13; --dv-gc-3: #615eba; --dv-gc-4: #21853e; --dv-gc-5:  #a45195;
+  --dv-gc-6: #a58f02; --dv-gc-7:  #a84572; --dv-gc-8: #858405; --dv-gc-9: #0499cb; --dv-gc-10: #bf5367;
+
+  /* ---------------------------------------------------------
      8. SINGLE MARKERS AND SCRIMS — the leftovers that are one colour each, not a ramp.
      VALUES UNCHANGED. `--dv-unknown` is one token for what was written twice (MapView
      OVERLAY_UNKNOWN and overlays.ts OVERLAY_UNKNOWN_COLOR — same hex, two places).
@@ -181,4 +228,19 @@
      (#0a0d12 dark, #dfe4ea light, #e8e5dd PDOK grijs, #c2c6b6 luchtfoto). They are matched to
      third-party tile imagery, not to the LUX palette; tokenising them would make the map flash the
      wrong colour under PDOK and aerial. Audit section 2.4: leave them literal, with a comment. */
+}
+
+/* ============================================================
+   LIGHT THEME — the FIRST theme override in this file, and only for the per-connection series.
+
+   Every other palette above is theme-agnostic on purpose: they paint the MAP, which carries its own
+   basemap underneath, so the surface behind them is not the panel's. The stacked profile charts do
+   sit on the panel, and the panel's surface flips from #1d1d1b to #ffffff — the same fill cannot be
+   >=3:1 on both. Ten steps re-solved against white, same ten hue angles, same slot order.
+
+   This block must stay AFTER the base block: both are specificity 0-1-0, so source order decides.
+   ============================================================ */
+[data-theme="light"] {
+  --dv-gc-1: #0ca692; --dv-gc-2:  #d47d2e; --dv-gc-3: #4c469f; --dv-gc-4: #1f843d; --dv-gc-5:  #a9559a;
+  --dv-gc-6: #aa9408; --dv-gc-7:  #9d3a68; --dv-gc-8: #939205; --dv-gc-9: #059fd4; --dv-gc-10: #cd5f73;
 }
