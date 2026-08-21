@@ -699,7 +699,20 @@ public final class CatalogServer {
                     s.scenario = "Custom";
                 }
 
-                // 3. ONE batched recompute (headless f_resetSettings -> runSimulation), then return the payload
+                // 3. ONE batched recompute (headless f_resetSettings -> runSimulation), then return the payload.
+                //    ?recompute=false slaat die stap over: dan is dit een APPLY-EN-MELD. De interface gebruikt
+                //    dat zodra een schuif wordt losgelaten - de bron bouwt dan al voertuigen om, en de andere
+                //    schuiven van diezelfde klasse moeten meteen de ECHTE motorstaat tonen in plaats van de
+                //    stand waar de knop is losgelaten. Het jaar doorrekenen is de dure helft en blijft aan de
+                //    knop hangen; tot dan toont de resultatenkolom het laatst doorgerekende beeld, zoals hij
+                //    zelf ook zegt. Antwoord is alleen {scenario, values} - geen KPI's, want die zijn nog oud.
+                if ("false".equals(queryParams(ex.getRequestURI()).get("recompute"))) {
+                    Map<String, Object> applied = new LinkedHashMap<>();
+                    applied.put("scenario", s.scenario);
+                    applied.put("values", s.catalog.currentValues(s.em));
+                    sendJson(ex, 200, mapper.writeValueAsString(applied));
+                    return;
+                }
                 s.em.f_runRapidSimulation();
                 sendJson(ex, 200, serializer.toJson(resultsPayload(s)));
             }

@@ -7,6 +7,7 @@ import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I
 import energy.lux.engine.optionlists.*;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.loader.ProjectSettings;
+import energy.lux.uiservices.scenario.VehicleScenario;
 import energy.lux.loader.temporary.LoaderRandom;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -73,14 +74,22 @@ public final class SliderCatalog {
             // GERECONSTRUEERD: de twee bedrijfspagina's dragen in de bron ELK TWEE secties
             // ("Algemeen" + "Verhouding - Auto's" resp. "Verhouding - Vrachtwagens" + "Verhouding - Busjes"),
             // dus er bestaat geen enkelvoudig bronlabel; deze twee zijn in die stijl samengesteld.
-            // mob_companies2 is vandaag LEEG en valt weg door presence-gating: het bevat in de bron alleen
-            // de 5 vracht/bestel-voertuigsliders uit de 7 die LUX bewust niet blootstelt (staande
-            // do-not-expose-beslissing wegens de oneindige lus in de vervangings-while-loops van de bron;
-            // de remake verandert daar niets aan - REMAKE_SPEC - tabMobility + tabEHub, sectie "DE 7 GEBLOKKEERDE").
+            // AFWIJKING VAN DE BRON (Auke): de voertuigmix staat niet meer verdeeld zoals hierboven, maar over
+            // DRIE bedrijfspagina's, omdat de bron-indeling de auto's bij de algemene knoppen zette en de
+            // busjes bij de vrachtwagens. De indeling die de interface nu draait:
+            //   companies1 = alleen de twee algemene bedieningen (slim laden + besparing transport)
+            //   companies2 = "Bedrijven - voertuigmix": de 3 auto-schuiven, daaronder de 2 busjes-schuiven
+            //   companies3 = "Bedrijven - voertuigmix": de 3 vrachtwagen-schuiven, alleen op die pagina
+            // Die twee dragen met opzet DEZELFDE naam: toMap() telt hoeveel groepen op een tab dezelfde naam
+            // hebben en hangt er "(i/n)" achter zodra het er meer dan een zijn. Vult een project maar een van
+            // de twee, dan blijft de naam kaal.
+            // De groep-ID's blijven de sleutel waarop elke schuif hieronder is aangehaakt; presence-gating per
+            // voertuigklasse blijft gelden, dus een project zonder busjes houdt gewoon de auto's op pagina 1/2.
             new GroupDef("mob_households1", "mobility",   "Mobiliteit",    "Privé geparkeerde autos"),
             new GroupDef("mob_households2", "mobility",   "Mobiliteit",    "Publieke laadpalen"),
-            new GroupDef("mob_companies1",  "mobility",   "Mobiliteit",    "Bedrijven — algemeen"),
-            new GroupDef("mob_companies2",  "mobility",   "Mobiliteit",    "Bedrijven — voertuigmix"));
+            new GroupDef("mob_companies1",  "mobility",   "Mobiliteit",    "Bedrijven - algemeen"),
+            new GroupDef("mob_companies2",  "mobility",   "Mobiliteit",    "Bedrijven - voertuigmix"),
+            new GroupDef("mob_companies3",  "mobility",   "Mobiliteit",    "Bedrijven - voertuigmix"));
 
     private final List<SliderDef> sliders;
     private final List<String> scenarios;
@@ -429,6 +438,39 @@ public final class SliderCatalog {
                     presetsHuidige(0),
                     m -> transportSavingsPct(m.UtilityConnections),
                     (m, v) -> SliderEffects.setMobilityDemandReduction(m, v, new ArrayList<>(m.UtilityConnections))));
+
+            // De gebiedsbrede VOERTUIGMIX van tabMobility. Acht schuiven, precies de acht die het origineel
+            // heeft - auto's en vrachtwagens elk drie brandstoffen, busjes twee (de bron heeft geen
+            // waterstof-busjesschuif). Ze stonden tot vandaag niet in deze lijst, waardoor mob_companies2
+            // leeg bleef en door de presence-gating van toMap() helemaal uit /catalog viel; de frontend zette er
+            // een "Nog niet gebouwd"-pagina neer omdat er niets te binden was.
+            //
+            // De VERDELING over de pagina's is die van GROUP_ORDER hierboven, niet die van de bron: auto's en
+            // busjes samen op "voertuigmix (1/2)", vrachtwagens alleen op "voertuigmix (2/2)", en de algemene
+            // pagina houdt alleen slim laden + besparing transport over. Dat raakt alleen WAAR een schuif staat;
+            // welk getal hij zet verandert er niet van.
+            //
+            // GEEN NIEUWE FYSICA: het percentage wordt per aansluiting omgerekend naar een absoluut aantal en
+            // door dezelfde bron-setter geduwd die het bedrijfsscherm al gebruikt (f_setElectric/Hydrogen/
+            // PetroleumFuelVehicleSliders via VehicleScenario.applyCompanySlider), inclusief de [min, max] die
+            // f_set*SliderPresets voor die aansluiting berekent. De reden dat deze acht tot nu toe dicht stonden
+            // - de vervangings-while-loops van de bron konden blijven hangen - is met de VehicleLoopGuard van
+            // G5-B4 afgedekt; datzelfde pad draait al live op het bedrijfsscherm.
+            // Per klasse presence-gated: een project zonder vrachtwagens krijgt ook geen vrachtwagenschuiven.
+            if (hasCompanyVehicles(em, OL_VehicleType.CAR)) {
+                defs.add(new SliderDef("company_cars_electric_pct", "Auto's - Elektrisch", "mob_companies2", 0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(), m -> companyVehicleMixPct(m, OL_VehicleType.CAR, OL_EnergyCarriers.ELECTRICITY), (m, v) -> SliderEffects.setCompanyVehicleMix(m, activeUtilities(m), OL_VehicleType.CAR, OL_EnergyCarriers.ELECTRICITY, v)));
+                defs.add(new SliderDef("company_cars_hydrogen_pct", "Auto's - Waterstof", "mob_companies2", 0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(), m -> companyVehicleMixPct(m, OL_VehicleType.CAR, OL_EnergyCarriers.HYDROGEN), (m, v) -> SliderEffects.setCompanyVehicleMix(m, activeUtilities(m), OL_VehicleType.CAR, OL_EnergyCarriers.HYDROGEN, v)));
+                defs.add(new SliderDef("company_cars_petroleum_pct", "Auto's - Fossiele brandstof", "mob_companies2", 0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(), m -> companyVehicleMixPct(m, OL_VehicleType.CAR, OL_EnergyCarriers.PETROLEUM_FUEL), (m, v) -> SliderEffects.setCompanyVehicleMix(m, activeUtilities(m), OL_VehicleType.CAR, OL_EnergyCarriers.PETROLEUM_FUEL, v)));
+            }
+            if (hasCompanyVehicles(em, OL_VehicleType.TRUCK)) {
+                defs.add(new SliderDef("company_trucks_electric_pct", "Vrachtwagens - Elektrisch", "mob_companies3", 0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(), m -> companyVehicleMixPct(m, OL_VehicleType.TRUCK, OL_EnergyCarriers.ELECTRICITY), (m, v) -> SliderEffects.setCompanyVehicleMix(m, activeUtilities(m), OL_VehicleType.TRUCK, OL_EnergyCarriers.ELECTRICITY, v)));
+                defs.add(new SliderDef("company_trucks_hydrogen_pct", "Vrachtwagens - Waterstof", "mob_companies3", 0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(), m -> companyVehicleMixPct(m, OL_VehicleType.TRUCK, OL_EnergyCarriers.HYDROGEN), (m, v) -> SliderEffects.setCompanyVehicleMix(m, activeUtilities(m), OL_VehicleType.TRUCK, OL_EnergyCarriers.HYDROGEN, v)));
+                defs.add(new SliderDef("company_trucks_petroleum_pct", "Vrachtwagens - Fossiele brandstof", "mob_companies3", 0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(), m -> companyVehicleMixPct(m, OL_VehicleType.TRUCK, OL_EnergyCarriers.PETROLEUM_FUEL), (m, v) -> SliderEffects.setCompanyVehicleMix(m, activeUtilities(m), OL_VehicleType.TRUCK, OL_EnergyCarriers.PETROLEUM_FUEL, v)));
+            }
+            if (hasCompanyVehicles(em, OL_VehicleType.VAN)) {
+                defs.add(new SliderDef("company_vans_electric_pct", "Busjes - Elektrisch", "mob_companies2", 0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(), m -> companyVehicleMixPct(m, OL_VehicleType.VAN, OL_EnergyCarriers.ELECTRICITY), (m, v) -> SliderEffects.setCompanyVehicleMix(m, activeUtilities(m), OL_VehicleType.VAN, OL_EnergyCarriers.ELECTRICITY, v)));
+                defs.add(new SliderDef("company_vans_petroleum_pct", "Busjes - Fossiele brandstof", "mob_companies2", 0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null, new LinkedHashMap<>(), m -> companyVehicleMixPct(m, OL_VehicleType.VAN, OL_EnergyCarriers.PETROLEUM_FUEL), (m, v) -> SliderEffects.setCompanyVehicleMix(m, activeUtilities(m), OL_VehicleType.VAN, OL_EnergyCarriers.PETROLEUM_FUEL, v)));
+            }
         }
 
         // Curtailment large-scale PV + wind (f_setCurtailment over the production slider GCs). The collective
@@ -572,6 +614,17 @@ public final class SliderCatalog {
             byGroup.computeIfAbsent(d.group(), k -> new ArrayList<>()).add(sliderMap);
         }
 
+        // Twee groepen op DEZELFDE tab met DEZELFDE naam zijn twee pagina's van een ding, en krijgen "(i/n)"
+        // achter hun naam; is er maar een van, dan blijft de naam kaal. Alleen de groepen die daadwerkelijk
+        // sliders kregen tellen mee, dus de teller volgt de presence-gating vanzelf. Geen ID staat hier
+        // hardgecodeerd: het geldt voor elk paar dat ooit dezelfde naam deelt.
+        Map<String, Map<String, Integer>> sameNameTotal = new LinkedHashMap<>();
+        for (GroupDef g : GROUP_ORDER) {
+            List<Object> gs = byGroup.get(g.id());
+            if (gs != null && !gs.isEmpty()) sameNameTotal.computeIfAbsent(g.tab(), k -> new LinkedHashMap<>()).merge(g.groupLabel(), 1, Integer::sum);
+        }
+        Map<String, Map<String, Integer>> sameNameSeen = new LinkedHashMap<>();
+
         // Walk GROUP_ORDER, nesting each non-empty group under its tab (tabs appear in first-seen order).
         LinkedHashMap<String, LinkedHashMap<String, Object>> tabsById = new LinkedHashMap<>();
         for (GroupDef g : GROUP_ORDER) {
@@ -584,9 +637,12 @@ public final class SliderCatalog {
                 t.put("groups", new ArrayList<Object>());
                 return t;
             });
+            int sameName = sameNameTotal.get(g.tab()).get(g.groupLabel());
+            String groupLabel = g.groupLabel();
+            if (sameName > 1) groupLabel = groupLabel + " (" + sameNameSeen.computeIfAbsent(g.tab(), k -> new LinkedHashMap<>()).merge(g.groupLabel(), 1, Integer::sum) + "/" + sameName + ")";
             LinkedHashMap<String, Object> group = new LinkedHashMap<>();
             group.put("id", g.id());
-            group.put("label", g.groupLabel());
+            group.put("label", groupLabel);
             group.put("sliders", groupSliders);
             @SuppressWarnings("unchecked")
             List<Object> groups = (List<Object>) tab.get("groups");
@@ -594,6 +650,19 @@ public final class SliderCatalog {
         }
         root.put("tabs", new ArrayList<>(tabsById.values()));
         return root;
+    }
+
+    public Map<String, Double> currentValues(EnergyModel em) {
+        // Alleen de STANDEN, zonder de rest van het catalogusdocument: de interface leest ze terug na elke
+        // bewerking, en dan is de metadata (labels, bereiken, groepen) al bekend en zou opnieuw serialiseren
+        // alleen maar bytes kosten. Zelfde val-terug op defaultValue als toMap voor een reader die geen eindig
+        // getal oplevert, zodat beide paden hetzelfde getal noemen.
+        LinkedHashMap<String, Double> out = new LinkedHashMap<>();
+        for (SliderDef d : sliders) {
+            double v = d.reader().read(em);
+            out.put(d.id(), Double.isFinite(v) ? v : d.defaultValue());
+        }
+        return out;
     }
 
     /** Apply a map of {@code sliderId -> value}. Unknown ids are ignored. Does NOT recompute (server batches). */
@@ -800,6 +869,26 @@ public final class SliderCatalog {
         List<GCUtility> out = new ArrayList<>();
         for (GCUtility gc : em.UtilityConnections) if (gc.v_isActive) out.add(gc);
         return out;
+    }
+
+    private static double companyVehicleMixPct(EnergyModel em, OL_VehicleType type, OL_EnergyCarriers fuel) {
+        // Teller en noemer komen allebei uit companySliders, dus de aflezing gebruikt exact hetzelfde getal per
+        // aansluiting als de schuif zelf zet - inclusief de kwartierwaarde-EV's die f_setSelectedGCSliders bij de
+        // asset-telling optelt en die dus nergens als voertuig-asset bestaan.
+        int inFuel = 0, inClass = 0;
+        for (GCUtility gc : activeUtilities(em)) {
+            for (VehicleScenario.VehicleSlider r : VehicleScenario.companySliders(em, gc)) {
+                if (r.type() != type) continue;
+                inClass += r.value();
+                if (r.fuel() == fuel) inFuel += r.value();
+            }
+        }
+        return inClass > 0 ? 100.0 * inFuel / inClass : 0;
+    }
+
+    private static boolean hasCompanyVehicles(EnergyModel em, OL_VehicleType type) {
+        for (GCUtility gc : em.UtilityConnections) for (I_Vehicle v : gc.c_vehicleAssets) if (v.getVehicleType() == type) return true;
+        return false;
     }
 
     /**
