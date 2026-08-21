@@ -127,7 +127,7 @@ export const LABELS = {
   'map.overlay.pvProduction.note': { nl: 'Jaaropwek per pand. De API serveert geen opgesteld vermogen (kWp), dus de kWp-drempel van het origineel is omgerekend met 0,9 MWh per kWp per jaar.', en: 'Annual generation per building. The API does not serve installed capacity (kWp), so the original kWp threshold is converted using 0.9 MWh per kWp per year.' },
   /** remake — OL_MapOverlayTypes.GRID_NEIGHBOURS */
   'map.overlay.gridNeighbours': { nl: 'Netburen', en: 'Grid neighbours' },
-  'map.overlay.gridNeighbours.note': { nl: 'Eén kleur + één nummer per netlus (ouderketen tot het MS-station).', en: 'One colour + one number per grid loop (parent chain up to the MV substation).' },
+  'map.overlay.gridNeighbours.note': { nl: 'Eén kleur + één nummer per MS-ring (netknoop van type SUBMV): het pand, zijn trafo en alles wat verder aan die ring hangt krijgen dezelfde kleur. Panden en transformatoren die onder geen enkele ring vallen zijn onbekend.', en: 'One colour + one number per MV ring (a grid node of type SUBMV): the building, its transformer and everything else on that ring share one colour. Buildings and transformers that sit under no ring are unknown.' },
   /** remake — OL_MapOverlayTypes.CONGESTION */
   'map.overlay.congestion': { nl: 'Congestie', en: 'Congestion' },
   'map.overlay.congestion.note': { nl: 'Belastingsgraad van de trafo achter het pand: piek gedeeld door capaciteit.', en: 'Load factor of the transformer behind the building: peak divided by capacity.' },
