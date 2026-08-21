@@ -1,15 +1,25 @@
 package energy.lux.loader.gridconnectionbuilders;
+import java.util.ArrayList;
+import java.util.List;
+
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
-import energy.lux.engine.*;
-import energy.lux.engine.actors.*;
-import energy.lux.engine.dataclasses.*;
-import energy.lux.engine.gridconnections.*;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.*;
-import energy.lux.engine.optionlists.*;
+import energy.lux.engine.EnergyModel;
+import energy.lux.engine.GridNode;
+import energy.lux.engine.actors.ConnectionOwner;
+import energy.lux.engine.dataclasses.J_Address;
+import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gridconnections.GCGridBattery;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.I_BatteryManagement;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPeakShaving;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPrice;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumptionGridNode;
+import energy.lux.engine.optionlists.OL_EnergyAssetType;
+import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.optionlists.OL_ResultScope;
 import energy.lux.loader.EnergyAssetCreator;
-import energy.lux.loader.datarecords.*;
-import java.util.*;
+import energy.lux.loader.GISBuilder;
+import energy.lux.loader.datarecords.BatteryData;
 
 /**
  * The grid-battery GridConnection branch of the loader: one {@link GCGridBattery} per BATTERIES row
@@ -24,8 +34,7 @@ public class BatteryBuilder {
 
     /** f_createBatteries (Functions.java:347). GB1 is initially_active=false (paused at init); dedupe by gc_id.
      *  GIS stripped. */
-    public void f_createBatteries(List<BatteryData> c_battery_data, EnergyModel energyModel,
-                                  EnergyAssetCreator energyAssetCreator) {
+    public void f_createBatteries(List<BatteryData> c_battery_data, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder) {
         List<String> existing_actors = new ArrayList<>();
         List<String> existing_gridbatteries = new ArrayList<>();
         for (BatteryData dataBattery : c_battery_data) {
@@ -92,7 +101,20 @@ public class BatteryBuilder {
             } else {
                 gridbattery = findFirst(energyModel.GridBatteries, p -> p.p_gridConnectionID.equals(dataBattery.gc_id()));
             }
-            // GIS object (polygon/styling) stripped.
+            
+            if (dataBattery.polygon() != null) {
+                //Create gis object for the battery
+                GIS_Object gisObject =  gisBuilder.f_createGISObject( dataBattery.gc_name(), dataBattery.latitude(), dataBattery.longitude(), dataBattery.polygon(), OL_GISObjectType.BATTERY, energyModel);
+
+                //Add to collections
+                gridbattery.c_connectedGISObjects.add(gisObject);
+                gisObject.c_containedGridConnections.add(gridbattery);
+                    
+                //Style GIS object (to be removed)
+                gisObject.p_defaultFillColor = null;
+                gisObject.p_defaultLineColor = null;
+                gisObject.p_defaultLineWidth = 1.0;
+            }
         }
     }
 }

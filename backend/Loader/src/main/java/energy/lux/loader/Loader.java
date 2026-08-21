@@ -131,9 +131,9 @@ public class Loader {
         //Create Energy asset GCs
         solarParkBuilder.f_createSolarParks(SubScope.f_getSolarfarmsInSubScope(db.c_solarfarm_data), energyAssetCreator, gisBuilder, avgc_data, energyModel);
         windFarmBuilder.f_createWindFarms(SubScope.f_getWindfarmsInSubScope(db.c_windfarm_data), energyAssetCreator, gisBuilder, energyModel);
-        chargingStationBuilder.f_createChargingStations(SubScope.f_getChargingstationsInSubScope(db.c_chargingstation_data), db.c_chargerProfiles_data, energyModel, energyAssetCreator, random, avgc_data);
+        chargingStationBuilder.f_createChargingStations(SubScope.f_getChargingstationsInSubScope(db.c_chargingstation_data), db.c_chargerProfiles_data, energyModel, energyAssetCreator, gisBuilder, random, avgc_data);
         electrolyserBuilder.f_createElectrolysers(SubScope.f_getElectrolysersInSubScope(db.c_electrolyser_data), energyModel);
-        batteryBuilder.f_createBatteries(SubScope.f_getBatteriesInSubScope(db.c_battery_data), energyModel, energyAssetCreator);
+        batteryBuilder.f_createBatteries(SubScope.f_getBatteriesInSubScope(db.c_battery_data), energyModel, energyAssetCreator, gisBuilder);
 
         //Create companies (Also influence the 'remaining totals'). -> Order matters: Always first zorm, then generic.
         if (project.survey_type() == OL_SurveyType.ZORM) {
