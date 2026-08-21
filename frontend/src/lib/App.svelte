@@ -226,11 +226,18 @@
   registerMapClickHandler('DEFAULT', (p) => {
     if (p.nodeId) { buildingSel = null; onMapSelectNode(p.nodeId); return }
     if (p.building) { selectBuilding({ ...p.building, connIds: clickedConnIds(p) }); return }
-    if (p.gcId) { buildingSel = null; onMapSelect(p.gcId) }
+    if (p.gcId) { buildingSel = null; onMapSelect(p.gcId); return }
+    clearMapSelection()  // niets geraakt: f_selectEnergyModel() — de staart van f_selectGISRegion
   })
   const onMapBuilding = (b) => dispatchMapClick({ lngLat: b.lngLat, building: { pandid: b.pandid, connIds: b.connIds } })
   const onMapNode = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, nodeId: id })
   const onMapConn = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, gcId: id })
+  // Klik op niets. Vroeger ging deze RECHTSTREEKS naar clearMapSelection, langs de modus-router heen — en dus
+  // wiste hij ook tijdens 'handmatige selectie' de scope, waarna het resultatenpaneel terugviel op het hele
+  // model terwijl de selectie zelf gewoon bleef staan (het $effect dat scope uit `selectionIds` afleidt ziet
+  // geen wijziging en herstelt niets). Nu beslist de MODUS wat een lege klik doet: DEFAULT wist, FILTER en
+  // EHUBSELECTION laten hem vallen op hun eigen `if (!ids.length) return`, EHUB is registry-inert.
+  const onMapBackground = (lngLat) => dispatchMapClick({ lngLat: lngLat ?? { lng: 0, lat: 0 } })
 
   // ── Kaartlagen (OL_MapOverlayTypes) ────────────────────────────────────────────────────────────────────
   let mapOverlay = $state('DEFAULT')
@@ -1259,7 +1266,7 @@
 {#if geo}
   <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
     <MapView {geo} {buildings} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
-             onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={clearMapSelection}
+             onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={onMapBackground}
              {overlayPaint} selection={mapSelection} />
   </div>
 {/if}
