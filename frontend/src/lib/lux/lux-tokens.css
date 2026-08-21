@@ -134,10 +134,12 @@
      main screen (screenshots-anylogic\chrome_qj2sOwbncI.png, window 2500 px wide): left rail 0-18 %,
      map 18.7-67 %, right rail 68.8-99 %, and above all three a full-width strip with the clock,
      the weather read-outs and the logos.
-     The two rail widths keep the numbers the app already shipped (336 / 440 px), because three
+     The left rail is 378 px (was 336, widened on request). The floor is the longest card title,
+     "Bedrijven - voertuigmix (2/2)": it needs 306.3 px of text width and wraps below a 372 px rail, so 378
+     keeps ~7 px of slack for font-metric drift. The right rail keeps its shipped 440 px. Three
      components hardcode the value derived from them (see --lux-dock-*-clear below); the ratio only
      moves at >=1600 px, where the right rail grows towards the original's ~30 %. ---- */
-  --lux-rail-left-w: 336px;        /* Z1: scenario + types + the context card with its sliders */
+  --lux-rail-left-w: 378px;        /* Z1: scenario + types + the context card with its sliders */
   --lux-rail-right-w: 440px;       /* Z2: results tabs */
   --lux-rail-right-w-wide: 600px;  /* from 1600px up — the original gives results ~30 % of the window */
   --lux-zone-gap: 12px;            /* gutter between the zones and to the window edge (= --lux-space-3) */
@@ -154,9 +156,9 @@
   /* Where a floating panel has to start to clear a rail. These two are the values FilterPanel,
      EHubPanel, MapOverlayStrip (left: 360px) and CapacitySharingModal (right: 464px) already
      hardcode; named here so those literals can be replaced without re-deriving the arithmetic.
-       left  = gap + left rail  + gap = 12 + 336 + 12 = 360
+       left  = gap + left rail  + gap = 12 + 378 + 12 = 402
        right = gap + right rail + gap = 12 + 440 + 12 = 464   (unchanged below 1600px) */
-  --lux-dock-left-clear: 360px;
+  --lux-dock-left-clear: 402px;
   --lux-dock-right-clear: 464px;
 
   /* Z-lagen */

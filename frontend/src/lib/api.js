@@ -76,6 +76,20 @@ export function postValues(dataset, body) {
 }
 
 /**
+ * Apply slider values WITHOUT recomputing the year, and get back the engine's own slider standings
+ * (`{ scenario, values }`). This is what a released knob calls: the source converts vehicles (or whatever the
+ * slider drives) immediately, so the other sliders of that class have to show the real fleet at once. The
+ * expensive year run stays behind "Jaar doorrekenen".
+ */
+export function applyValues(dataset, values) {
+  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}&recompute=false`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values }),
+  })
+}
+
+/**
  * On-demand per-scope detail (L4.4): one GridConnection (`type: 'gc'`) or GridNode (`type: 'node'`) with its
  * KPIs, week-slices, duurkrommes en (L5.3) het per-GC kostenblok. Throws 404 for an unknown id.
  */

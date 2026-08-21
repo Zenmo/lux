@@ -56,6 +56,7 @@
     /** Is the E-hub the chosen type right now? App owns this (ehubState.open); no second copy lives here. */
     ehubOpen = false,
     /** The e-hub card BODY, rendered by App inside this component's context-card slot. */
+    oncommit = undefined,   // fires when a slider knob is RELEASED (App applies it to the engine)
     ehubCard = undefined,
     /** Blocky card title for the e-hub slot; App varies it with the hub's phase. */
     ehubTitle = 'ENERGY HUB',
@@ -119,6 +120,10 @@
   const PAGE_SECTION_TITLE = {
     get el_collective() { return t('controls.section.regional') }, // chrome_BSqTJprJKl.png, above the four served controls
   }
+  // Sliders die BINNEN een pagina een nieuw blok beginnen. Geen kopje - alleen lucht: de voertuigmix-pagina
+  // draagt eerst de drie auto-schuiven en daarna de twee busjes-schuiven, en zonder die extra ruimte lezen ze
+  // als een lijst van vijf in plaats van twee groepen (Auke). De ruimte komt VOOR de genoemde schuif.
+  const BLOCK_STARTS_AT_SLIDER = new Set(['company_vans_electric_pct'])
   // A section INSIDE a page that the original has and we do not: the three "Lokaal niveau" add-buttons on the
   // COLLECTIEF page (screenshot chrome_BSqTJprJKl). The heading is the original's own; the block underneath
   // says what is missing and what is real.
@@ -232,14 +237,18 @@
 {/snippet}
 
 <!-- One icon set, used twice: in the TYPE button and again in the context card's header, so the card is
-     recognisable as "the card of this type" without reading the colour. -->
+     recognisable as "the card of this type" without reading the colour.
+     Alle vier de vakjes zijn 19x19. De e-hub-ruit vult dat vakje bijna helemaal (fill-ratio 0.946 op de
+     lange as); bliksem, vlam en auto deden dat niet en oogden daardoor kleiner. Daarom dragen die drie een
+     krappere viewBox, zodat hun glyph even groot uitkomt als de e-hub (Auke). De paden zelf zijn niet
+     aangeraakt - alleen het kader eromheen. -->
 {#snippet typeIcon(id)}
   {#if id === 'warmte'}
-    <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+    <svg viewBox="3.12 1.52 17.76 17.76" width="19" height="19" fill="currentColor" aria-hidden="true">
       <path d="M12.6 2c.3 2.6-.6 4.2-2.2 5.7C8.6 9.4 7 11 7 13.5A5 5 0 0 0 17 14c0-3.4-2-5.3-3-7.4-.5 1.3-1.2 2-2 2.5.9-2.3.9-4.7.6-7.1Z"/>
     </svg>
   {:else if id === 'mobility'}
-    <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+    <svg viewBox="2.51 3.01 17.97 17.97" width="19" height="19" fill="currentColor" aria-hidden="true">
       <path d="M5.6 10.2 6.9 6.9A2.2 2.2 0 0 1 9 5.5h6a2.2 2.2 0 0 1 2.1 1.4l1.3 3.3c.9.3 1.6 1.2 1.6 2.2v3.1c0 .6-.5 1-1 1h-1v1.1c0 .5-.4.9-.9.9h-1c-.5 0-.9-.4-.9-.9V16.5h-8v1.1c0 .5-.4.9-.9.9h-1c-.5 0-.9-.4-.9-.9V16.5H4c-.6 0-1-.5-1-1v-3.1c0-1 .7-1.9 1.6-2.2Zm2.1.3h8.6l-1-2.5a.8.8 0 0 0-.7-.5H9.4a.8.8 0 0 0-.7.5l-1 2.5Zm-1.4 2.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm11.4 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"/>
     </svg>
   {:else if id === 'ehub'}
@@ -253,7 +262,7 @@
       <circle cx="19.4" cy="12" r="2.3" fill="currentColor" stroke="none"/><circle cx="12" cy="20" r="2.3" fill="currentColor" stroke="none"/>
     </svg>
   {:else}
-    <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+    <svg viewBox="0.93 1.43 21.14 21.14" width="19" height="19" fill="currentColor" aria-hidden="true">
       <path d="M13.4 2 4.8 13.1h5.4L9.3 22l8.9-11.4h-5.5L13.4 2Z"/>
     </svg>
   {/if}
@@ -373,7 +382,7 @@
         <span>{page.label}</span>
       </h3>
 
-      <div class="z1-card-body" class:is-busy={busy}>
+      <div class="z1-card-body is-controls" class:is-busy={busy}>
         {#if page.placeholder}
           <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
             <p>{page.placeholder}</p>
@@ -385,14 +394,14 @@
             <p class="z1-section" data-testid="z1-section">{PAGE_SECTION_TITLE[page.id]}</p>
           {/if}
           {#each page.sliders ?? [] as def (def.id)}
-            <div class="z1-ctl">
+            <div class="z1-ctl" class:starts-block={BLOCK_STARTS_AT_SLIDER.has(def.id)}>
               <div class="z1-ctl-main">
                 {#if def.kind === 'CHECKBOX'}
                   <Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
                 {:else if def.kind === 'ENUM'}
                   <Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
                 {:else}
-                  <Slider {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy} />
+                  <Slider {def} bind:value={sliderValues[def.id]} {oninput} {oncommit} disabled={busy} />
                 {/if}
               </div>
               <div class="z1-ctl-info"><InfoPopover title={def.label} info={sliderInfo(def)} /></div>
@@ -525,20 +534,29 @@
   .z1-card-icon { display: grid; place-items: center; color: var(--lux-text); }
 
   .z1-card-body { display: flex; flex-direction: column; gap: var(--lux-space-5); }
+  /* The slider card only: the control rows sit closer together than the 24 px default (Auke). Scoped with
+     `is-controls` so the E-hub card, which fills this same shell with its own layout, keeps the old rhythm.
+     Nothing outside this card body moves: the title, the scenario list, the type row and the page
+     indicator all keep the spacing they had. */
+  .z1-card-body.is-controls { gap: var(--lux-space-4); }
   .z1-card-body.is-busy { opacity: 0.6; }
 
   /* One control row = the control itself plus the original's ⓘ. The primitives (Slider / Checkbox /
      Dropdown) are shared and frozen for this unit, so the ⓘ sits beside the row instead of inside the
      label; moving it next to the label is a request in the integration note. */
   .z1-ctl { display: flex; align-items: flex-start; gap: var(--lux-space-1_5); }
+  /* A row that opens a new block inside the page: 12 px on top of the body's own 16 px gap, so the break
+     between two groups of sliders reads as wider than the space between two rows of one group. */
+  .z1-ctl.starts-block { margin-top: var(--lux-space-3); }
   .z1-ctl-main { flex: 1; min-width: 0; }
   .z1-ctl-info { flex: none; padding-top: 2px; }
 
   /* The original's sub-heading inside a page ("Regionaal niveau", "Lokaal niveau - Individuele assets
-     toevoegen"). The card body is a 24 px-gap flex column, so the heading is pulled 12 px down to sit with
-     the block it names instead of floating between two of them. */
+     toevoegen"). The card body is a 16 px-gap flex column, so the heading is pulled 8 px down to sit with
+     the block it names instead of floating between two of them. (Half the body gap, as before: the pull
+     followed the gap from 24/12 to 16/8, so the heading keeps hugging its own block.) */
   .z1-section {
-    margin-bottom: calc(-1 * var(--lux-space-3));
+    margin-bottom: calc(-1 * var(--lux-space-2));
     font: 700 var(--lux-text-sm)/1.3 var(--lux-font-body);
     color: var(--lux-text);
   }
