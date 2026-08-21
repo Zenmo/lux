@@ -1230,6 +1230,11 @@
       const rest = { ...stagedValues }
       delete rest[id]
       stagedValues = rest
+      // Een schuif kan aansluitingen AAN of UIT zetten, en f_setActive haalt een uitgezette aansluiting uit
+      // c_gridConnections — waar /geo overheen loopt. De publieke laadpalen zijn het zichtbare geval: op 0 %
+      // staat er geen enkele op de kaart, op 100 % alle twintig. Daarom de kaartlaag opnieuw lezen na een
+      // bewerking; /geo is een statische lezing van ~16 ms, dus dat mag per knop.
+      getGeo(dataset).then((g) => { if (g) geo = g }).catch(() => {})
     } catch (e) {
       error = e.message
     }
@@ -1261,6 +1266,8 @@
       const cat = await getCatalog(dataset)
       catalog = cat
       sliderValues = initSliderValues(cat)
+      const freshGeo = await getGeo(dataset).catch(() => null)  // scenario-presets zetten laadpalen aan/uit
+      if (freshGeo) geo = freshGeo
       stagedValues = {}
       stagedScenario = null
     } catch (e) {
