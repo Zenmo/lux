@@ -33,7 +33,7 @@
   // contract (`hasAnyCapacitySharingContract`), not — as in the remake — only after a confirm in this session.
   // The remake hides the chip again after a reload even when contracts exist (spec §Behavioral changes 2).
   import { t, tf } from '../i18n/labels'
-  import { EHUB_CONTROLS, ehubCoverage, ehubState } from '../ehub.svelte'
+  import { EHUB_CONTROLS, ehubState } from '../ehub.svelte'
   import { fmt1 } from '../format.js'
   import {
     SCENARIO_SLOT_NAME_MAX, deleteSlot, loadSlot, refreshSlots, saveSlot, slotExists, slotSize, slotState,
@@ -57,7 +57,6 @@
   const loadScenario = byId('gr_scenarioLoadingButton')
   const addNfato = byId('gr_energieHubButton')
   const removeAll = byId('gr_removeCapacitySharingContracts')
-  const coverage = ehubCoverage()
 
   const MEMBERS_SHOWN = 9 // f_initializeEnergyHubMemberNames: 10 slots, "+ N anderen" past 10 with N = size − 9
   const shownMembers = $derived(ehubState.members.slice(0, MEMBERS_SHOWN))
@@ -97,7 +96,6 @@
   // A-16 sweep (27 Jul): the Dutch that was parked here for one night now reads from the string table, so the
   // NL/EN switch reaches it. Nothing here carries meaning by colour alone (Auke is colourblind): the open tab
   // is bold AND underlined AND marked aria-expanded, and every outcome is a sentence.
-  let slotsOpen = $state(false)              // the landing panel's disclosure ("Scenario laden")
   let slotTab = $state<'none' | 'save' | 'load'>('none') // the original opens with both sub-panels collapsed
   let nameField = $state('')
   let pickedName = $state('')
@@ -179,8 +177,12 @@
           <input id={`ehub-slot-name-${where}`} class="eh__input" type="text" data-testid="ehub-slot-name"
                  maxlength={SCENARIO_SLOT_NAME_MAX} placeholder={t('ehub.slots.namePlaceholder')}
                  bind:value={nameField} />
+          <!-- VOORLOPIG UITGEZET (Auke): zichtbaar, grijs, niet in te drukken - zelfde behandeling als de
+               "Scenario laden"-knop op de landingskaart en als een geblokkeerde warmte-schuif. De handler blijft
+               aangehaakt: een disabled knop vuurt hem toch niet, en zo blijft de werkende implementatie staan
+               voor wanneer hij weer aan mag. -->
           <button type="button" class="eh__icon-btn" data-testid="ehub-slot-save"
-                  disabled={!slotState.connected} onclick={doSave}>
+                  disabled title={t('ehub.slots.original')} onclick={doSave}>
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 4h11l3 3v13H5z"/><path d="M9 4v5h6V4"/><path d="M9 20v-5h6v5"/>
@@ -212,7 +214,7 @@
             {/if}
           </select>
           <button type="button" class="eh__icon-btn" data-testid="ehub-slot-load"
-                  disabled={slotCount === 0 || !slotState.connected} onclick={doLoad}>
+                  disabled title={t('ehub.slots.original')} onclick={doLoad}>
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 4v11M7 11l5 5 5-5"/><path d="M5 17.5V20h14v-2.5"/>
@@ -248,12 +250,9 @@
       </p>
     {/if}
 
-    <p class="eh__note" data-testid="ehub-slots-honesty">
-      {t('ehub.slots.honesty')}
-    </p>
-    <p class="eh__note" data-testid="ehub-slots-original">
-      {t('ehub.slots.original')}
-    </p>
+    <!-- WEG VAN HET SCHERM (Auke): de twee alinea's over WAAR deze scenario's staan (alleen in deze browser)
+         en over wat het origineel via AnyLogic-gebruikersbestanden deed. Verhaal over de port, geen bediening.
+         De sleutels blijven in labels.ts staan; er wordt alleen niets meer mee getekend. -->
   </div>
 {/snippet}
 
@@ -322,9 +321,11 @@
     <!-- 2 — gr_scenarioLoadingButton (grey + download.png). It opens the panel here, exactly as
          `f_loadScenarioButtonAction()` toggles `gr_scenarioLoad` open there. Its own words stay; the count
          behind them is this device's, so the closed button already tells the truth about what is there. -->
+    <!-- VOORLOPIG UITGEZET (Auke): zichtbaar, grijs en niet in te drukken - dezelfde behandeling als een
+         warmte-schuif die de motor als `disabled` aanlevert. De reden staat in de titel, zodat een muis erover
+         nog steeds vertelt waarom hij niet meegeeft. -->
     <button type="button" class="eh__big eh__big--grey" data-testid="ehub-load-scenario"
-            data-control-id={loadScenario.id} aria-expanded={slotsOpen} aria-controls="ehub-slots-idle"
-            onclick={() => { slotsOpen = !slotsOpen; if (slotsOpen) refreshSlots() }}>
+            data-control-id={loadScenario.id} disabled title={t(loadScenario.noteKey!)}>
       <span class="eh__big-sign" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5"/><path d="M5 17.5V20h14v-2.5"/></svg>
@@ -335,21 +336,7 @@
           ? t('ehub.slots.noneOnDevice')
           : tf('ehub.slots.countOnDevice', { n: slotCount })}</small>
       </span>
-      <span class="eh__big-caret" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"
-             stroke-linecap="round" stroke-linejoin="round">
-          <path d={slotsOpen ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}/>
-        </svg>
-      </span>
     </button>
-    <!-- Closed and nothing saved: the served note stands where it always stood, word for word — the state its
-         first sentence is about. Open, or once a slot exists, the panel carries the explanation instead. -->
-    {#if !slotsOpen && slotCount === 0}
-      <p class="eh__note" data-testid="ehub-blocked-note">{t(loadScenario.noteKey!)}</p>
-    {/if}
-    {#if slotsOpen}
-      <div id="ehub-slots-idle">{@render slotsPanel('idle')}</div>
-    {/if}
 
     <!-- While the selection runs the card keeps standing (the original dims it), and it says in one line
          where the action is. Same two strings the banner shows, so nothing new is invented. -->
@@ -432,28 +419,10 @@
     {/if}
   </div>
 
-  <!-- Blocked-honest roll-up: the coverage sentence and every registry row whose stack does not exist, named
-       with its reason. At the foot of the card: the original opens with its Start button, not with a coverage
-       count, and this is a reading instrument, not a control. -->
-  <p class="eh__hint" data-testid="ehub-coverage">
-    {tf('ehub.coverage', { live: coverage.live, total: coverage.total, blocked: coverage.blocked })}
-  </p>
-  {#if coverage.blocked > 0}
-    <details class="eh__blocked" data-testid="ehub-blocked">
-      <summary>{t('ehub.blocked.header')} ({coverage.blocked})</summary>
-      {#each EHUB_CONTROLS.filter((c) => !c.served) as c (c.id)}
-        <p class="eh__blocked-row" data-control-id={c.id}>
-          <b>{t(c.labelKey)}</b> — <span>{t(c.noteKey!)}</span>
-          <!-- This one row would otherwise read as a contradiction: the button above it now does something.
-               It is still listed, because the ORIGINAL's control — restoring a whole saved model from AnyLogic
-               user files — is still not ported. So the row says what the button does do instead. -->
-          {#if c.id === 'gr_scenarioLoadingButton'}
-            <span class="eh__blocked-extra" data-testid="ehub-blocked-extra">{t('ehub.blockedExtra')}</span>
-          {/if}
-        </p>
-      {/each}
-    </details>
-  {/if}
+  <!-- WEG VAN HET SCHERM (Auke): de dekkingsregel ("12 van de 14 bedieningen live · 1 uitgeschakeld met
+       reden") en de uitklapper "Nog niet beschikbaar" eronder. Het waren leesinstrumenten over de PORT, geen
+       bediening van het model, en ze hoorden niet in het paneel te staan. De registry (ehub.svelte.ts) houdt
+       `served` en de reden gewoon bij, dus er is niets weggegooid - het wordt alleen niet meer getoond. -->
 </div>
 
 <style>

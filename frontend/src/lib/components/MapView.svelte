@@ -729,9 +729,10 @@
     map.addLayer({
       id: 'gis-asset-fill', type: 'fill', source: 'gis-assets',
       // 0.45 liet het windpark doorschijnen: wit op 45 % over een donkere ondergrond wordt grijs, niet wit.
-      // Deze vlakken zijn kleine, losse objecten (geen pand-vlakken die het halve scherm vullen), dus ze mogen
-      // dekkend staan - dan draagt elke soort zijn eigen kleur zoals bedoeld.
-      paint: { 'fill-color': byGisType('', '--dv-unknown'), 'fill-opacity': 0.92 },
+      // 0.92 was de andere kant op te veel - alles schreeuwde. 0.82 houdt wit herkenbaar wit en haalt tegelijk
+      // de scherpte van de gekleurde vlakken af; voor het windpark is dit de ENIGE knop, want lichter dan wit
+      // bestaat niet.
+      paint: { 'fill-color': byGisType('', '--dv-unknown'), 'fill-opacity': 0.82 },
     })
     // Gekozen asset: dezelfde gele vulling als een gekozen pand (--lux-map-selected), boven de eigen kleur.
     // Alleen de FILTER beweegt (applySelection); kleur en dekking staan vast, want dit is een klasse.

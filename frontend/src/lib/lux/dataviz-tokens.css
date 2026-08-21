@@ -292,13 +292,19 @@
      plus een lijn: de vulling alleen is te zacht om op de lichte en de donkere ondergrond allebei te lezen, de
      lijn geeft hem op beide een rand. Windpark is met opzet wit-met-zwart (Auke); de andere twee dragen de
      gebruikelijke kleur van hun soort, iets gedempt zodat ze naast de pand-vlakken niet gaan schreeuwen. */
-  --dv-gis-charger: #a855f7;                      /* laadpaal    — zelfde paars als de losse laadpunt-dot */
+  /* Alle vier een kwart naar wit toe, zodat ze naast elkaar even hard aankomen. Zonnepark en netbatterij
+     zijn de ijk (Auke: "perfect"); laadpaal en windpark zijn daar naartoe gehaald. Voor het windpark kan dat
+     niet met MEER wit - het WAS al wit - dus daar gaat het de andere kant op: een zachte gebroken-wit in
+     plaats van bijna-papierwit. Het blijft de witte van de vier, alleen zonder de gloed. De lijnen blijven
+     zoals ze waren; die dragen de vorm en zijn juist wat de zachtere vullingen scherp houdt. */
+  --dv-gis-charger: #cea0fa;                      /* laadpaal    — paars, nog een kwart naar wit (was #be80f9) */
   --dv-gis-charger-line: #6b21a8;
-  --dv-gis-solarfarm: #e8b93a;                    /* zonnepark   — goudgeel, warm en niet fluor */
+  --dv-gis-solarfarm: #f2d890;                    /* zonnepark   — goudgeel, nog een kwart naar wit (was #eecb6b) */
   --dv-gis-solarfarm-line: #8a6412;
-  --dv-gis-windfarm: #f4f6f9;                     /* windpark    — wit met een zwarte lijn eromheen */
-  --dv-gis-windfarm-line: #10141a;
-  --dv-gis-battery: #e2504a;                      /* netbatterij — rood, iets naar baksteen zodat het niet gloeit */
+  --dv-gis-windfarm: #eef1f6;                     /* windpark    — wit met net genoeg lucht erin: #f4f6f9 gloeide,
+                                                     #e4e8ee sloeg door naar grijs; dit ligt daartussen */
+  --dv-gis-windfarm-line: #3a4250;                /* was #10141a: puur zwart was harder dan de andere drie lijnen */
+  --dv-gis-battery: #ee9d99;                      /* netbatterij — rood, nog een kwart naar wit (was #e97c77) */
   --dv-gis-battery-line: #7d221e;
   --dv-scrim-hatch: rgba(12, 16, 22, 0.62);       /* hatch fill behind pattern-filled polygons */
   --dv-scrim-station-ring: rgba(6, 10, 15, 0.85); /* dark ring that keeps station dots readable on a light basemap */
