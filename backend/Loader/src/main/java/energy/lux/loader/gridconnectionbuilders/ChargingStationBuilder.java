@@ -52,7 +52,6 @@ public class ChargingStationBuilder {
             chargingStation.p_latitude = dataChargingStation.latitude();
             chargingStation.p_longitude = dataChargingStation.longitude();
             chargingStation.setLatLon(chargingStation.p_latitude, chargingStation.p_longitude);
-            chargingStation.p_polygon_wkt = dataChargingStation.polygon();
 
             double numberOfSockets = dataChargingStation.number_of_sockets() != null ? dataChargingStation.number_of_sockets() : avgc_data.p_defaultNrOfSocketsPerCharger;
             double maxPowerPerSocket_kW = dataChargingStation.power_per_socket_kw() != null ? dataChargingStation.power_per_socket_kw() : avgc_data.p_avgEVMaxChargePowerCar_kW;
