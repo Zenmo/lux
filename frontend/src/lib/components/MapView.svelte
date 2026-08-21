@@ -594,9 +594,15 @@
   function wireNetInteractions() {
     // De station-cirkels zijn weg (zie NET_LAYERS), en met hen hun hover- en klik-afhandeling. Wat blijft is
     // de achtergrond-klik: de model-trafoknopen hebben hun eigen handler in wireInteractions().
-    // Klik op de lege kaart (niet op een feature) wist de lees-uit — het equivalent van de fallback
-    // f_selectEnergyModel() aan het eind van f_selectGISRegion: geen object geraakt => terug naar het gebied.
-    map.on('click', (e) => { if (!e.originalEvent._netHit) { clearSelection(); onbackground?.() } })
+    // Die klik wist de lees-uit van de kaart zelf. Wat hij met de SELECTIE doet, beslist de kaart niet:
+    // `onbackground` gaat door dezelfde modus-router als elke andere klik, want de fallback
+    // f_selectEnergyModel() staat aan het eind van f_selectGISRegion — de DEFAULT-tak van f_clickOnMap. In
+    // FILTER/EHUBSELECTION komt die tak nooit langs, dus daar mag een klik op niets ook niets wissen.
+    map.on('click', (e) => {
+      if (e.originalEvent._netHit) return
+      clearSelection()
+      onbackground?.({ lng: e.lngLat.lng, lat: e.lngLat.lat })
+    })
   }
 
   function fitTo(g) {

@@ -15,10 +15,10 @@
     co2MonthlyOption, co2PieOption, co2TotalKg, assetName,
     energyCostsOption, energyCostsTotals, capexOpexKpis, connectionCostsOption, totalCostsOption,
     monthlyBalanceOption, assetFlowsOption, hasAssetFlows, weekDaySlice,
-    gtoOption, gelijktijdigheidOption, gtoSaving, seriesName,
+    gtoOption, gelijktijdigheidOption, gtoSaving, seriesName, weekMembersOption, dayMembersOption,
     type NetLoadMode, type WeekSlice, type TotalsCarrier, type SankeyData, type NetLoadData,
     type BatteriesData, type BatteryMode, type Co2Data, type CostsData, type AssetFlow,
-    type GtoData, type GelijktijdigheidData } from '../charts.js'
+    type GtoData, type GelijktijdigheidData, type MemberSeries } from '../charts.js'
   import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../format.js'
   import { monthsShort } from '../charts.js'
   // No `getScope` any more: the per-connection cost block rides on the scope payload itself.
@@ -72,8 +72,21 @@
     gto?: GtoData
     gelijktijdigheid?: GelijktijdigheidData
     gridConnections: GridRow[]
+    /**
+     * COOP scope only: each selected connection's own week slices, so the profile charts can be split per
+     * connection. Absent at every other scope AND on the static snapshot, which is why the split toggle is
+     * gated on the array's length rather than on the scope kind — no members, nothing to split.
+     */
+    members?: MemberRow[]
     timeParameters: TimeParams
     engineVersion?: string
+  }
+  /** One row of `members` — the wire shape of `energy.lux.dto.MemberSlices`. */
+  interface MemberRow {
+    id: string
+    label: string
+    summerWeek?: WeekSlice
+    winterWeek?: WeekSlice
   }
 
   let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false,
@@ -297,6 +310,49 @@
   }
   const consMean = $derived(sliceMean(profWeek?.consumption_kW, profIsDay, profDayIdx))
   const prodMean = $derived(sliceMean(profWeek?.production_kW, profIsDay, profDayIdx))
+
+  // ---- per-connection split (multi-GC selection) --------------------------------------------------------
+  // A selection of several connections is drawn as ONE band: the engine builds an EnergyCoop over them and
+  // the profile charts read its rapid-run data. That answers "what does this group do together" and hides
+  // "who inside it does it" — which for a group that exists to be compared is the more interesting half. The
+  // toggle swaps the same two charts for a stack of the members' own contributions.
+  //
+  // The members ride along on the payload (`ResultsData.members`, COOP scope only), read off the same
+  // accumulators the coop's own slices come from, so the stack and the single band are one run's numbers.
+  let splitByGc = $state(false)
+  /**
+   * Whether the toggle is offered at all. Two connections is the floor: a "stack" of one is the aggregate
+   * with extra words. It is also only offered on the two views that draw the week slices — the net-balance
+   * view draws the whole year, and the payload deliberately carries no per-member year series (see
+   * RapidRunSerializer.memberSlices).
+   */
+  const canSplitGc = $derived(
+    (data.members?.length ?? 0) > 1 && profHasSeries && !profYearGap
+    && (sel.chart === 'profielen') && (sel.view === 'consprod' || sel.view === 'live'),
+  )
+  /**
+   * The members, each with the week slice the period picked — the same summer/winter choice `profWeek` makes
+   * for the aggregate, so the stack and the total always describe the same week.
+   *
+   * Labels are disambiguated here rather than on the server: two connections of one owner legitimately carry
+   * the same name (a survey company with two meters is "Demo bedrijf C" twice), and a legend with two
+   * identical rows is unreadable. Only the duplicates get their id appended, so the common case stays clean.
+   */
+  const profMembers = $derived.by<MemberSeries[]>(() => {
+    const src = data.members ?? []
+    const seen = new Map<string, number>()
+    for (const m of src) seen.set(m.label, (seen.get(m.label) ?? 0) + 1)
+    const summer = sel.period === 'pwZomer' || sel.period === 'pdZomer'
+    return src.map((m) => ({
+      id: m.id,
+      label: (seen.get(m.label) ?? 0) > 1 ? `${m.label} (${m.id})` : m.label,
+      week: summer ? m.summerWeek : m.winterWeek,
+    }))
+  })
+  const splitOn = $derived(canSplitGc && splitByGc)
+  // A selection that stops being splittable must not leave the toggle latched on behind the reader's back:
+  // the next multi-GC selection would then open split without them asking for it.
+  $effect(() => { if (!canSplitGc && splitByGc) splitByGc = false })
 
   // ---- Totals ---------------------------------------------------------------------------------------------
   const totSpecs = $derived.by<BarSpec[]>(() => {
@@ -547,7 +603,7 @@
    * inside a single series, so hiding one would change the totals the other rows print rather than take a
    * curve off a chart, and they are deliberately not clickable.
    */
-  interface LegRow { label: string; colorVar?: string; cls?: string; value?: string; share?: string; toggle?: string }
+  interface LegRow { label: string; colorVar?: string; cls?: string; value?: string; share?: string; toggle?: string; lap?: number }
   /** Marks drawn as a RULE rather than a filled square: they read `currentColor`, so the row sets `color`. */
   const LINE_MARKS: ReadonlySet<string> = new Set(['rc-mark--dash', 'rc-mark--line'])
   const legendRows = $derived.by<LegRow[]>(() => {
@@ -556,8 +612,20 @@
       if (!profHasSeries || profYearGap) return []
       const rows: LegRow[] = []
       if (sel.view !== 'imexp') {
-        rows.push({ label: t('common.consumption'), colorVar: '--dv-cat-4', toggle: seriesName.consumption() })
-        rows.push({ label: t('common.production'), colorVar: '--dv-cat-1', toggle: seriesName.production() })
+        if (splitOn) {
+          // One row per connection, in SELECTION order — the same order the stack and the palette use, so a
+          // row's swatch is the band directly above it. `lap` repeats the chart's dash cue on the swatch once
+          // the ten hues wrap, which is the only thing keeping member 1 and member 11 apart.
+          rows.push(...profMembers.map((m, i) => ({
+            label: m.label,
+            colorVar: `--dv-gc-${(i % 10) + 1}`,
+            lap: Math.floor(i / 10),
+            toggle: seriesName.member(m.id),
+          })))
+        } else {
+          rows.push({ label: t('common.consumption'), colorVar: '--dv-cat-4', toggle: seriesName.consumption() })
+          rows.push({ label: t('common.production'), colorVar: '--dv-cat-1', toggle: seriesName.production() })
+        }
       }
       if (sel.view !== 'consprod') {
         // The row's WORDING and the series' NAME are two different things and stay that way: the reader sees
@@ -598,15 +666,18 @@
    * it off takes the panel with it rather than leaving an empty framed box half the column wide. The panel is
    * gone only when EVERY series it would draw is off, which for the balance panel means all three.
    */
+  // Split view: both week panels draw the SAME set of member series, so a panel is gone only when every
+  // connection has been switched off — switching off one connection thins both stacks, it does not empty a
+  // panel. That is the same rule as the aggregate case, applied to the series the split actually draws.
   const PANEL_SERIES: Readonly<Record<string, readonly string[]>> = $derived({
-    dem: [seriesName.consumption()],
-    sol: [seriesName.production()],
+    dem: splitOn ? profMembers.map((m) => seriesName.member(m.id)) : [seriesName.consumption()],
+    sol: splitOn ? profMembers.map((m) => seriesName.member(m.id)) : [seriesName.production()],
     net: [seriesName.feedin(), seriesName.offtake(), seriesName.net()],
   })
   const panelOn = (key: string): boolean => (PANEL_SERIES[key] ?? []).some((n) => !isOff(n))
   // Another chart draws other series, so a switch left standing would hide something the reader never chose to
   // hide. The toggles belong to the picture in front of them and are dropped when it is replaced.
-  $effect(() => { void sel.chart; void sel.view; hiddenSeries = [] })
+  $effect(() => { void sel.chart; void sel.view; void splitOn; hiddenSeries = [] })
 
   // ---- search ------------------------------------------------------------------------------------------------
   let searchQ = $state('')
@@ -1141,16 +1212,35 @@
             </div>
           {:else}
           {#if sel.view === 'live' || sel.view === 'consprod'}
+            <!-- The split switch sits between the chart's own title and the first panel heading, so it reads
+                 as belonging to BOTH week charts below it rather than to either one. Only drawn when the
+                 selection has members to split (canSplitGc). -->
+            {#if canSplitGc}
+              <label class="rc-split" data-testid="prof-split-toggle">
+                <input type="checkbox" bind:checked={splitByGc} />
+                <span class="rc-split__txt">
+                  <span class="rc-split__lbl">{t('rc.prof.split.toggle')}</span>
+                  <span class="rc-split__hint">{t('rc.prof.split.hint')}</span>
+                </span>
+              </label>
+              {#if splitOn && profMembers.length > 10}
+                <p class="rc-split__note">{t('rc.prof.split.repeatNote')}</p>
+              {/if}
+            {/if}
             {#if panelOn('dem')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.consumption')} <span>kW</span></p>
-              <ChartPanel build={() => (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'consumption') : weekSeriesOption(profWeek, 'consumption'))} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
+              <ChartPanel build={() => (splitOn
+                    ? (profIsDay ? dayMembersOption(profMembers, profDayIdx, 'consumption') : weekMembersOption(profMembers, 'consumption'))
+                    : (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'consumption') : weekSeriesOption(profWeek, 'consumption')))} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
             </div>
             {/if}
             {#if panelOn('sol')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.production')} <span>kW</span></p>
-              <ChartPanel build={() => (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'production') : weekSeriesOption(profWeek, 'production'))} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
+              <ChartPanel build={() => (splitOn
+                    ? (profIsDay ? dayMembersOption(profMembers, profDayIdx, 'production') : weekMembersOption(profMembers, 'production'))
+                    : (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'production') : weekSeriesOption(profWeek, 'production')))} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
             </div>
             {/if}
           {/if}
@@ -1355,7 +1445,9 @@
                               title={tg ? t(off ? 'rc.legend.show' : 'rc.legend.hide') : undefined}
                               aria-label={tg ? `${r.label} — ${t(off ? 'rc.legend.show' : 'rc.legend.hide')}` : undefined}
                               onclick={tg ? () => toggleSeries(tg) : undefined}>
-                <span class="rc-mark {r.cls ?? ''}" style={r.cls ? (LINE_MARKS.has(r.cls) && r.colorVar ? `color:var(${r.colorVar})` : '') : r.colorVar ? `background:var(${r.colorVar})` : ''} aria-hidden="true"></span>
+                <!-- background-COLOR, not the `background` shorthand: the shorthand resets background-image,
+                     and an inline one beats the stylesheet — which silently killed the lap hatch below. -->
+                <span class="rc-mark {r.cls ?? ''}" class:rc-mark--lap1={r.lap === 1} class:rc-mark--lap2={(r.lap ?? 0) >= 2} style={r.cls ? (LINE_MARKS.has(r.cls) && r.colorVar ? `color:var(${r.colorVar})` : '') : r.colorVar ? `background-color:var(${r.colorVar})` : ''} aria-hidden="true"></span>
                 <span class="rc-lname">{r.label}</span>
                 <span class="rc-lval">{r.value ?? ''}</span>
                 <span class="rc-lshare">{r.share ?? ''}</span>
@@ -1736,11 +1828,25 @@
   .rc-strong { color: var(--lux-text); font-variant-numeric: tabular-nums; }
 
   /* ---- legends: two-up rows, marks in the colour of the thing they name ---------------------------------------- */
+  /* The per-connection split switch. Sits above the first panel heading, indented to the same left edge as the
+     chart bodies, so it reads as a control ON the two charts and not as a row of the panel chrome above it. */
+  .rc-split { display: flex; align-items: flex-start; gap: 8px; padding: 2px 0 8px; cursor: pointer; }
+  .rc-split input { margin: 2px 0 0; accent-color: var(--lux-accent-fill); flex: none; cursor: pointer; }
+  .rc-split__txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .rc-split__lbl { font-size: var(--lux-text-xs); color: var(--lux-text); }
+  .rc-split__hint { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+  .rc-split__note { margin: -4px 0 8px; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
   .rc-legend { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0; }
   .rc-lrow { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 1px 0; font-size: var(--lux-text-xs); }
   .rc-mark { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; align-self: center; }
   .rc-mark--tlimp { background: color-mix(in srgb, var(--dv-cap) 50%, transparent); }
   .rc-mark--tlexp { background: color-mix(in srgb, var(--dv-batt) 45%, transparent); }
+  /* The lap cue of a per-connection swatch, past the tenth member: the hue repeats, so the swatch is hatched
+     to say so. This is the ONLY lap cue left — the chart draws fills with no band edge (charts.ts
+     stackedMembersOption explains why), and an ECharts area fill takes no texture. */
+  .rc-mark--lap1, .rc-mark--lap2 { background-blend-mode: normal; }
+  .rc-mark--lap1 { background-image: repeating-linear-gradient(45deg, transparent 0 2px, var(--lux-surface) 2px 3px); }
+  .rc-mark--lap2 { background-image: repeating-linear-gradient(45deg, transparent 0 1px, var(--lux-surface) 1px 3px); }
   .rc-mark--dash {
     border-radius: 0;
     background-color: transparent;
