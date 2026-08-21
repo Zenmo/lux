@@ -1189,6 +1189,16 @@
       const res = await applyValues(dataset, { [id]: value })
       if (mine !== commitSeq) return   // een latere knop was er eerder; die telt
       if (res?.values) sliderValues = { ...sliderValues, ...res.values }
+      // Bereiken die uit de modelstaat komen bewegen mee met wat er net gebeurd is: elk bedrijf dat op
+      // warmtepomp is gezet, is er een minder om nog om te zetten, dus de bovengrens van de andere
+      // warmte-rijen zakt. Zonder deze regel zou de knop nog voorbij kunnen waar de bron kan komen.
+      if (res?.ranges && catalog) {
+        for (const tab of catalog.tabs) for (const group of tab.groups) for (const def of group.sliders) {
+          const range = res.ranges[def.id]
+          if (range) { def.min = range[0]; def.max = range[1] }
+        }
+        catalog = { ...catalog }
+      }
       if (res?.scenario && catalog) catalog.scenario = res.scenario
       // De waarde staat nu IN het model. Hem nog eens meesturen met het doorrekenen zou hem opnieuw
       // toepassen - en 80 % opnieuw vragen aan een wagenpark dat op 80,4 % staat, verzet het weer.

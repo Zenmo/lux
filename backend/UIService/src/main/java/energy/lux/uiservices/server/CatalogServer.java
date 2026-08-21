@@ -710,6 +710,7 @@ public final class CatalogServer {
                     Map<String, Object> applied = new LinkedHashMap<>();
                     applied.put("scenario", s.scenario);
                     applied.put("values", s.catalog.currentValues(s.em));
+                    applied.put("ranges", s.catalog.currentRanges(s.em));
                     sendJson(ex, 200, mapper.writeValueAsString(applied));
                     return;
                 }
