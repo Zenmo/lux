@@ -31,13 +31,13 @@
   //    bold label; the active type button has a fill AND a 2px border AND a bolder label AND its own icon
   //    shape AND its own word. Everything reads in greyscale.
   import Slider from './Slider.svelte'
-  import Checkbox from './Checkbox.svelte'
-  import Dropdown from './Dropdown.svelte'
-  import InfoPopover from './InfoPopover.svelte'
-  import SegmentedControl from './SegmentedControl.svelte'
-  import { rovingTabs } from '../tablist.js'
-  import { t, tf } from '../i18n/labels'
-  import { registerScenarioSource } from '../scenarioSlots.svelte'
+  import Checkbox from '../common/Checkbox.svelte'
+  import Dropdown from '../common/Dropdown.svelte'
+  import InfoPopover from '../common/InfoPopover.svelte'
+  import SegmentedControl from '../common/SegmentedControl.svelte'
+  import { rovingTabs } from '../../tablist.js'
+  import { t, tf } from '../../i18n/labels'
+  import { registerScenarioSource } from '../../scenarioSlots.svelte'
 
   let {
     catalog,

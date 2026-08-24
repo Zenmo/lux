@@ -16,10 +16,10 @@
   // things at once: it takes the fill of the row beneath it and MERGES with it into one surface (A-40,
   // 27 Jul), it lifts off the band, and the weight goes 600 -> 800. Remove all colour and the selection
   // still reads — the open tab is the one with no edge between it and the row below.
-  import { rovingTabs } from '../tablist.js'
-  import SegmentedControl from './SegmentedControl.svelte'
-  import { t, type LabelKey } from '../i18n/labels'
-  import { MODES, type ResultsMode } from '../results'
+  import { rovingTabs } from '../../tablist.js'
+  import SegmentedControl from '../common/SegmentedControl.svelte'
+  import { t, type LabelKey } from '../../i18n/labels'
+  import { MODES, type ResultsMode } from '../../results'
 
   let { mode, sub, subs, disabled = false, prefix, panelId, onmode, onsub }: {
     /** which of the three modes is open */

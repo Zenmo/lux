@@ -7,8 +7,8 @@
   //
   // It refuses to render for an element that is not in the register (lib/demoData.ts), so a badge can never be
   // stuck on by hand without the register — and the register is what the build checks.
-  import { t } from '../i18n/labels'
-  import { demoRow } from '../demoData'
+  import { t } from '../../i18n/labels'
+  import { demoRow } from '../../demoData'
 
   let { id, compact = false }: { id: string; compact?: boolean } = $props()
   const row = $derived(demoRow(id))

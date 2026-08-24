@@ -24,10 +24,10 @@
    * owned by the open translation PRs (#42 / #50 / #53) and are off limits, so this joins the i18n batch after.
    */
   import { tick } from 'svelte'
-  import { t, tf } from '../i18n/labels'
-  import { CAPEX_ASSET_ROWS, capexRowModel, defaultIncludedAssets, toggleIncluded } from '../capexAssets'
-  import type { CapexRowModel } from '../capexAssets'
-  import type { CapexOpexAsset } from '../charts'
+  import { t, tf } from '../../i18n/labels'
+  import { CAPEX_ASSET_ROWS, capexRowModel, defaultIncludedAssets, toggleIncluded } from '../../capexAssets'
+  import type { CapexRowModel } from '../../capexAssets'
+  import type { CapexOpexAsset } from '../../charts'
 
   let {
     open = false,

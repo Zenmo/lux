@@ -15,8 +15,8 @@
   // WHAT IS DELIBERATELY NOT COPIED (ground rule 4): the original's refusal is a centred modal that dims the
   // whole screen. Here it is the same dialog but INLINE, next to the button that refused — no backdrop and no
   // click-blocker to build.
-  import { t, tf } from '../i18n/labels'
-  import { ehubState } from '../ehub.svelte'
+  import { t, tf } from '../../i18n/labels'
+  import { ehubState } from '../../ehub.svelte'
 
   let { onfinalize, oncancelselection, ondismisserror }: {
     onfinalize?: () => void
