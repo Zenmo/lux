@@ -65,13 +65,39 @@
     if (ax && typeof ax.min === 'number' && typeof ax.max === 'number') return { min: ax.min, max: ax.max }
     return null
   }
-  // The builder's own bounds, remembered while nothing is zoomed: a pan may not slide past the ends of the
-  // data, and once xWindow is set the option no longer remembers where those ends were.
+  /**
+   * De VOLLE breedte van de reeks: geen gebaar mag daarbuiten uitkomen, want daar staat alleen leegte.
+   *
+   * TWEE BRONNEN, want geen van beide is alleen genoeg. De as van de bouwer is normaal de volle breedte —
+   * elke bouwer hier pint zijn `min`/`max` — behalve bij de VOLGER van de jaargrafiek: die krijgt het VENSTER
+   * als as (charts.ts yearFlowsOption, `bar: false`), en dat is nu juist het bereik dat hier niet onthouden
+   * moet worden. Zijn REEKSEN lopen wel altijd over het hele jaar (bucketMean snijdt niets weg), dus de
+   * ruimste van de twee is in beide gevallen de goede. De reeksen zijn op x geordend, dus het eerste en het
+   * laatste punt volstaan — geen scan over 35 040 punten per hertekening.
+   *
+   * Hier stond `if (xWindow) return`. Dat kwam neer op "een venster betekent dat de as al versmald is", en
+   * dat klopt niet in de twee gevallen waar het uitmaakt: sleep je de handles van de tijdbalk ZELF, dan komt
+   * het versmalde bereik via `chartRange` de as van de volger in terwijl `xWindow` leeg is, en dan werd die
+   * versmalling als volle breedte onthouden; en een paneel dat opkomt terwijl er al gezoomd is (een reeks uit
+   * de legenda geklikt) onthield helemaal niets en had dus nergens grenzen.
+   */
   let natural: { min: number; max: number } | null = null
   function rememberNatural(): void {
-    if (!chart || xWindow) return
-    const ax = (chart.getOption() as { xAxis?: Array<{ min?: unknown; max?: unknown }> }).xAxis?.[0]
-    if (ax && typeof ax.min === 'number' && typeof ax.max === 'number') natural = { min: ax.min, max: ax.max }
+    if (!chart) return
+    const o = chart.getOption() as { xAxis?: Array<{ min?: unknown; max?: unknown }>; series?: Array<{ data?: unknown }> }
+    let min = Infinity
+    let max = -Infinity
+    const ax = o.xAxis?.[0]
+    if (ax && typeof ax.min === 'number' && typeof ax.max === 'number') { min = ax.min; max = ax.max }
+    for (const s of o.series ?? []) {
+      const d = s?.data
+      if (!Array.isArray(d) || d.length === 0) continue
+      const first = d[0]
+      const last = d[d.length - 1]
+      if (Array.isArray(first) && typeof first[0] === 'number' && first[0] < min) min = first[0]
+      if (Array.isArray(last) && typeof last[0] === 'number' && last[0] > max) max = last[0]
+    }
+    if (Number.isFinite(min) && Number.isFinite(max) && min < max) natural = { min, max }
   }
   function applyAxis(): void {
     if (!chart || !zoomable) return
@@ -97,6 +123,25 @@
     return axisNow()
   }
   /**
+   * Het venster binnen de reeks houden. Zowel uitzoomen als verschuiven kan erbuiten mikken — uitzoomen
+   * rekent een breedte uit die groter mag zijn dan het hele jaar, verschuiven telt een verplaatsing op bij
+   * een rand — en achter het einde van de reeks valt niets te zien. De BREEDTE wordt eerst afgetopt en pas
+   * daarna geschoven, zodat een te ver uitgezoomd venster op het volle bereik uitkomt en niet op een
+   * even breed venster dat half naast de data hangt.
+   */
+  function clampToNatural(min: number, max: number): { min: number; max: number } {
+    if (!natural) return { min, max }
+    const span = Math.min(max - min, natural.max - natural.min)
+    const lo = Math.max(natural.min, Math.min(natural.max - span, min))
+    return { min: lo, max: lo + span }
+  }
+  /** Beslaat dit venster het hele bereik? Dan is het geen venster meer — zie writeRange. */
+  function isFullRange(w: { min: number; max: number }): boolean {
+    if (!natural) return false
+    const eps = (natural.max - natural.min) * 1e-6
+    return w.min <= natural.min + eps && w.max >= natural.max - eps
+  }
+  /**
    * Het nieuwe venster wegschrijven. TWEE ontvangers, altijd allebei:
    *  • de eigen tijdbalk, als dit paneel er een heeft — anders zouden de handles iets anders zeggen dan
    *    de grafiek laat zien;
@@ -113,8 +158,19 @@
    */
   function writeRange(min: number, max: number): void {
     if (!chart) return
-    if (hasDz()) chart.dispatchAction({ type: 'dataZoom', startValue: min, endValue: max })
-    onwindow?.({ min, max })
+    const w = clampToNatural(min, max)
+    // Helemaal uitgezoomd is hetzelfde als niet ingezoomd, en moet dus ook dezelfde eindstand geven als de
+    // dubbelklik: geen venster. Anders bleef het paar vastgepind op een venster dat toevallig het volle
+    // bereik beslaat, en tekende de bouwer nooit meer op zijn eigen as.
+    if (isFullRange(w)) { resetRange(); return }
+    if (hasDz()) chart.dispatchAction({ type: 'dataZoom', startValue: w.min, endValue: w.max })
+    onwindow?.(w)
+  }
+  // Terug naar het volle bereik — om dezelfde reden als writeRange beide ontvangers, niet één: anders bleef
+  // het gedeelde venster op de laatste zoom staan terwijl deze helft alweer het hele jaar toonde.
+  function resetRange(): void {
+    if (hasDz()) chart?.dispatchAction({ type: 'dataZoom', start: 0, end: 100 })
+    onwindow?.(null)
   }
   // The slider's own position must survive a rebuild: setOption(opt, true) replaces the component and would
   // otherwise snap the handles back to the full year on every re-render of the column.
@@ -164,9 +220,8 @@
       // now would compound and the picture would run away from the hand.
       const width = el.getBoundingClientRect().width
       const span = drag.pan.max - drag.pan.min
-      let min = drag.pan.min - ((x - drag.x0) / Math.max(1, width)) * span
-      if (natural) min = Math.max(natural.min, Math.min(natural.max - span, min))
-      writeRange(min, min + span)
+      const min = drag.pan.min - ((x - drag.x0) / Math.max(1, width)) * span
+      writeRange(min, min + span)   // writeRange klemt; het deed dat hier ooit apart, en alleen hier
       return
     }
     band = { left: Math.min(drag.x0, x), width: Math.abs(x - drag.x0), dir: x < drag.x0 ? 'out' : 'in' }
@@ -185,19 +240,19 @@
     const now = axisNow()
     if (v1 == null || !now) return
     if (x1 > d.x0) { writeRange(Math.min(d.v0, v1), Math.max(d.v0, v1)); return }
-    // dragging back is the exact inverse: what is on screen shrinks into the distance dragged across
+    // dragging back is the exact inverse: what is on screen shrinks into the distance dragged across.
+    // De uitkomst kan ruimer zijn dan de reeks zelf — writeRange topt dat af op het volle bereik. Dat stond
+    // hier niet, en omdat de VOLGER (Verbruik) geen tijdbalk heeft die het namens hem afkapte, kon je in die
+    // helft voorbij het begin en het einde van de tijdreeks uitzoomen terwijl de andere helft bleef staan.
     const span = now.max - now.min
     const frac = Math.max(0.04, Math.abs(x1 - d.x0) / Math.max(1, width))
     const grown = span / frac
     const left = now.min - (Math.min(d.x0, x1) / Math.max(1, width)) * grown
     writeRange(left, left + grown)
   }
-  // Terug naar het volle bereik — om dezelfde reden als writeRange beide ontvangers, niet één: anders bleef
-  // het gedeelde venster op de laatste zoom staan terwijl deze helft alweer het hele jaar toonde.
   function onDblClick(): void {
     if (!zoomable) return
-    if (hasDz()) chart?.dispatchAction({ type: 'dataZoom', start: 0, end: 100 })
-    onwindow?.(null)
+    resetRange()
   }
 
   onMount(() => {
