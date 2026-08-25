@@ -36,8 +36,6 @@ constructor(
         return datasets[dataset]!!.loader.get().loadAndBuild()
     }
 
-    fun dbPath(dataset: String): String = getDatasetSpec(dataset).config.dbBasePath()
-
     fun getDatasetSpec(datasetName: String): DatasetSpec {
         return datasets[datasetName] ?: throw Exception("Unknown dataset $datasetName")
     }

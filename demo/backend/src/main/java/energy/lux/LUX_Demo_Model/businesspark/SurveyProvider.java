@@ -1,6 +1,5 @@
 package energy.lux.LUX_Demo_Model.businesspark;
 
-import energy.lux.loader.temporary.RepoRoot;
 
 import com.zenmo.zummon.JsonDecodeSettingsKt;
 import com.zenmo.zummon.companysurvey.Survey;
@@ -27,9 +26,9 @@ import kotlinx.serialization.json.Json;
  */
 public final class SurveyProvider {
 
-    /** Default fixture path — DEMO survey data, committed in-repo (resolved via {@link RepoRoot}). */
+    /** Default fixture path — DEMO survey data, committed in-repo (relative to the repo root, the working directory of every run). */
     public static final String DEFAULT_FIXTURE =
-            RepoRoot.get() + "/demo/backend/data/data_Demo_Bedrijventerrein/survey_fixture_businesspark.json";
+            "demo/backend/data/data_Demo_Bedrijventerrein/survey_fixture_businesspark.json";
 
     private SurveyProvider() {}
 

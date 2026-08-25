@@ -7,13 +7,12 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.loader.Loader;
 import energy.lux.loader.ProjectSettings;
 import energy.lux.loader.User;
-import energy.lux.loader.temporary.RepoRoot;
 import energy.lux.uiservices.results.RapidRunSerializer;
 
 /**
  * PHASE 2 (Demo_Woonwijk) entry point: load the RESIDENTIAL "Huidige situatie" (electricity) headless, run
  * {@code f_runRapidSimulation} for a full year, and emit KPIs + the J_RapidRunData results as JSON —
- * AnyLogic-free. Mirrors {@link energy.lux.LUX_Demo_Model.businesspark.RunBusinessparkElectricity}. Args: [dbBasePath] [outputJsonPath].
+ * AnyLogic-free. Mirrors {@link energy.lux.LUX_Demo_Model.businesspark.RunBusinessparkElectricity}. Args: [outputJsonPath].
  *
  * <p><b>Scope of this cut.</b> The dominant residential demand — 705 houses' base electricity (deterministic
  * from the DB) + the small non-residential company bulk (280 000 kWh over 6 buildings) — is faithful and the
@@ -27,13 +26,9 @@ import energy.lux.uiservices.results.RapidRunSerializer;
  */
 public final class RunResidentialElectricity {
     public static void main(String[] args) throws Exception {
-        String repoRoot = RepoRoot.get();
         ProjectSettings project = ProjectSettingsBuilder.getProjectSettings();
-        if (args.length > 0 && !args[0].isBlank()) {
-            project = project.toBuilder().dbBasePath(args[0]).build(); // optional [dbBasePath] arg overrides the project's own
-        }
-        String out = args.length > 1 ? args[1]
-                : repoRoot + "/demo/backend/out/woonwijk_huidige_electricity.json";
+        String out = args.length > 0 ? args[0]
+                : "demo/backend/out/woonwijk_huidige_electricity.json";
 
         long t0 = System.currentTimeMillis();
         Loader loader = Loader.builder().project(project).user(UserBuilder.getUser()).db(new DataReaderWoonwijk()).build();
@@ -49,7 +44,7 @@ public final class RunResidentialElectricity {
         Files.writeString(outPath, full);
 
         // Compact UI payload for the web dashboard (see businesspark.RunBusinessparkElectricity).
-        Path uiOut = Path.of(repoRoot + "/demo/backend/out/ui/woonwijk.json");
+        Path uiOut = Path.of("demo/backend/out/ui/woonwijk.json");
         Files.createDirectories(uiOut.getParent());
         Files.writeString(uiOut, serializer.toUiJson(em, "Woonwijk - Huidige situatie (elektriciteit)"));
 

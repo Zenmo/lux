@@ -24,7 +24,6 @@ public class ProjectSettings {
 		// Base path of the HSQLDB dataset this project loads ("<...>/database/db", no extension). Read by
 		// DataReader.readDatabase, which also derives the sibling data_Generic folder from it. Was a separate
 		// Loader constructor argument until it moved here — a project and its dataset always travelled together.
-		String dbBasePath;
 
 		Path dataPath;
 

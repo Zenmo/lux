@@ -13,9 +13,6 @@ import energy.lux.engine.optionlists.OL_VehicleType;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 public class DataReaderWoonwijk extends DataReader {
 
