@@ -7,8 +7,8 @@
   // KLEUR DRAAGT HIER NIETS (staande regel, Auke is kleurenblind): welk thema actief is lees je aan de
   // VORM van het icoon — een zon (licht thema actief) of een maan (donker thema actief) — en aan de tekst
   // in de tooltip/aria. Er is geen kleurverschil tussen de twee standen.
-  import { themeState, toggleTheme } from '../theme.svelte.js'
-  import { t } from '../i18n/labels'
+  import { themeState, toggleTheme } from '../../theme.svelte.js'
+  import { t } from '../../i18n/labels'
 
   // Eén zin, en die zegt zowel waar je staat als waar je heen gaat: "Schakel naar licht thema" staat op de
   // maan-knop (dus: nu donker), "Schakel naar donker thema" op de zon-knop (dus: nu licht).

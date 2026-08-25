@@ -7,11 +7,11 @@
   // 2.22-2.60:1 — below the WCAG 1.4.11 non-text minimum of 3:1. The third removed it with nothing in its
   // place. Letting lux-tokens.css:229 stand is the compliant indicator and needs no per-component rule.
   import { tick } from 'svelte'
-  import { CONTROL_INFO } from '../chartInfo.js'
-  import type { ChartInfo } from '../chartInfo.js'
-  import { LABELS, t, tf } from '../i18n/labels.js'
-  import type { LabelKey } from '../i18n/labels.js'
-  import { LANGS } from '../i18n/lang.svelte'
+  import { CONTROL_INFO } from '../../chartInfo.js'
+  import type { ChartInfo } from '../../chartInfo.js'
+  import { LABELS, t, tf } from '../../i18n/labels.js'
+  import type { LabelKey } from '../../i18n/labels.js'
+  import { LANGS } from '../../i18n/lang.svelte'
 
   let { title = '', info }: { title?: string; info: ChartInfo } = $props()
 

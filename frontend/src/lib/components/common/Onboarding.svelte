@@ -4,7 +4,7 @@
   // verbatim, niet nagetekend), daarna verschijnt het woordmerk + de tekst gefaseerd, op een levende gloed-
   // achtergrond. Respecteert prefers-reduced-motion. Toegankelijk: role=dialog, Escape/knop sluit.
   import { tick } from 'svelte'
-  import { t, tf } from '../i18n/labels'
+  import { t, tf } from '../../i18n/labels'
   let { open = false, onclose }: { open?: boolean; onclose?: () => void } = $props()
   let primary = $state<HTMLButtonElement | undefined>(undefined)
   $effect(() => { if (open) tick().then(() => primary?.focus()) })

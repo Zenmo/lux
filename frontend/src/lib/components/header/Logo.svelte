@@ -12,11 +12,11 @@
   // ÉÉN mechanische vervanging: de 13 keer `#1d1d1b` (het woordmerk, in bijna-zwarte lijnen) is `#ffffff`
   // geworden. Roze wachtwoord-tagline, het beeldmerk en de witte binnenstip blijven exact zoals ze waren.
   // Niets is nagetekend en niets is opnieuw gezet.
-  import { themeState } from '../theme.svelte.js'
-  import luxLogo from '../assets/LUX-logo.svg'
-  import luxLogoDark from '../assets/LUX-logo-dark.svg'
-  import zenmoLogo from '../assets/zenmo-logo.svg'
-  import zenmoLogoDark from '../assets/zenmo-logo-dark.svg'
+  import { themeState } from '../../theme.svelte.js'
+  import luxLogo from '../../assets/LUX-logo.svg'
+  import luxLogoDark from '../../assets/LUX-logo-dark.svg'
+  import zenmoLogo from '../../assets/zenmo-logo.svg'
+  import zenmoLogoDark from '../../assets/zenmo-logo-dark.svg'
 
   type Brand = 'lux' | 'zenmo'
   let { height = 32, brand = 'lux', alt = undefined }: { height?: number; brand?: Brand; alt?: string } =

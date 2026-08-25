@@ -15,7 +15,7 @@
   // De tooltip is een tweetalige letterlijke tekst, geen woordenlijst-rij: labels.ts wordt op dit
   // moment door een andere sessie herschreven (de NL-EN hernoemronde) en dit bestand mag daar niet
   // doorheen fietsen. Staat in de terugmelding als openstaand i18n-werk.
-  import { sunClock, toggleSun } from '../map/sunClock.svelte.js'
+  import { sunClock, toggleSun } from '../../map/sunClock.svelte.js'
 
   const on = $derived(sunClock.enabled)
   const hint = $derived(on

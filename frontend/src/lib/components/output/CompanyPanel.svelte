@@ -42,23 +42,23 @@
   // removed in smaakronde 1, Auke 26 juli.)
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
-  import Skeleton from './Skeleton.svelte'
-  import Slider from './Slider.svelte'
-  import Checkbox from './Checkbox.svelte'
-  import NotBuiltYet from './NotBuiltYet.svelte'
+  import Skeleton from '../common/Skeleton.svelte'
+  import Slider from '../input/Slider.svelte'
+  import Checkbox from '../common/Checkbox.svelte'
+  import NotBuiltYet from '../common/NotBuiltYet.svelte'
   import CompanyResultTabs from './CompanyResultTabs.svelte'
-  import SegmentedControl from './SegmentedControl.svelte'
-  import CapexConfigModal from './CapexConfigModal.svelte'
-  import { defaultIncludedAssets, filterCapexOpex, servedAssetKeys } from '../capexAssets'
-  import { getCompany, postCompany, getScope } from '../api.js'
-  import { t, tf, modeName, type LabelKey } from '../i18n/labels'
-  import { rovingTabs } from '../tablist.js'
+  import SegmentedControl from '../common/SegmentedControl.svelte'
+  import CapexConfigModal from '../input/CapexConfigModal.svelte'
+  import { defaultIncludedAssets, filterCapexOpex, servedAssetKeys } from '../../capexAssets'
+  import { getCompany, postCompany, getScope } from '../../api.js'
+  import { t, tf, modeName, type LabelKey } from '../../i18n/labels'
+  import { rovingTabs } from '../../tablist.js'
   import { weekOption, sankeyOption, netLoadOption, connectionCostsOption, totalCostsOption,
     energyCostsOption, energyCostsTotals, capexOpexKpis, ecName, assetName,
-    type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData, type CostsData } from '../charts.js'
-  import { fmtMWh, fmt1, fmtEur } from '../format.js'
-  import { allControls, type CompanyDoc, type CompanyControl } from '../company'
-  import type { ResultsMode } from '../results'
+    type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData, type CostsData } from '../../charts.js'
+  import { fmtMWh, fmt1, fmtEur } from '../../format.js'
+  import { allControls, type CompanyDoc, type CompanyControl } from '../../company'
+  import type { ResultsMode } from '../../results'
 
   let { dataset, gcId, payload, busy = false, onback, onpick, onresults }: {
     dataset: string

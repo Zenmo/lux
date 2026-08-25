@@ -15,11 +15,11 @@
   // The two status texts are the source's, including its own inconsistency: the initial receiving prompt reads
   // "Klik het bedrijf …" while `f_resetCapacitySharingSettings` writes back "Klik op een gebouw …". Both strings
   // are in labels.ts; this panel shows the initial one and the reset wording is kept for the record.
-  import SegmentedControl from './SegmentedControl.svelte'
-  import { t, tf } from '../i18n/labels'
-  import { DIRECTION, WEEKEND_DISTINCTION, ehubState } from '../ehub.svelte'
-  import type { CapacitySharingControl, EHubControlDef } from '../ehub.svelte'
-  import { EHUB_CONTROLS } from '../ehub.svelte'
+  import SegmentedControl from '../common/SegmentedControl.svelte'
+  import { t, tf } from '../../i18n/labels'
+  import { DIRECTION, WEEKEND_DISTINCTION, ehubState } from '../../ehub.svelte'
+  import type { CapacitySharingControl, EHubControlDef } from '../../ehub.svelte'
+  import { EHUB_CONTROLS } from '../../ehub.svelte'
 
   let { gcOptions = [] as readonly { id: string; type?: string }[], onconfirm, oncancel }: {
     /** Every connection the engine serves — the dropdown fallback for the map click. */

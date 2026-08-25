@@ -51,7 +51,7 @@
    * @property {string}  [testid]
    */
 
-  import { t } from '../i18n/labels'
+  import { t } from '../../i18n/labels'
 
   /**
    * @type {{

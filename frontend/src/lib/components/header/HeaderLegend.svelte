@@ -20,9 +20,9 @@
   // park) is gone, and the number is out of `aria-label` too — a screen reader should not read out a
   // number nobody asked for either, so the accessible name is now just the legend's own name. The row
   // count is therefore no longer computed anywhere in this file.
-  import LegendBody from '../map/LegendBody.svelte'
-  import { mapChrome } from '../map/mapChrome.svelte.js'
-  import { t } from '../i18n/labels'
+  import LegendBody from '../../map/LegendBody.svelte'
+  import { mapChrome } from '../../map/mapChrome.svelte.js'
+  import { t } from '../../i18n/labels'
 
   let open = $state(false)
 

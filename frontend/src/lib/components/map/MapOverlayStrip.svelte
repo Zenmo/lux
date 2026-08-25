@@ -14,18 +14,18 @@
   //
   // Colorblind rule: each legend row shows the swatch AND the rank number that is drawn on the building AND a
   // line whose width matches that building's outline width. Three cues, only one of which is colour.
-  import CustomButton from './CustomButton.svelte'
-  import SegmentedControl from './SegmentedControl.svelte'
-  import { t, tf } from '../i18n/labels'
+  import CustomButton from '../common/CustomButton.svelte'
+  import SegmentedControl from '../common/SegmentedControl.svelte'
+  import { t, tf } from '../../i18n/labels'
   import DemoBadge from './DemoBadge.svelte'
-  import { isDemoFed, demoRow } from '../demoData'
+  import { isDemoFed, demoRow } from '../../demoData'
   import { loadedOverlays, bucketsFor, overlayDef, projectTypeOf,
-    type MapOverlay, type OverlaySlot } from '../overlays'
+    type MapOverlay, type OverlaySlot } from '../../overlays'
   // De KLEUREN van de schaal komen uit de stijlgids, niet uit de bucket-tabel: `bucketsFor()` levert de
   // grenzen, de teksten, het rangnummer en de lijndikte, maar zijn `color`-kolom is een hex-letterlijk uit
   // lib/overlays.ts en wordt hier niet meer gelezen. Zo tekenen deze swatches gegarandeerd hetzelfde als
   // de kaart, die dezelfde tabel gebruikt (lib/map/overlayPalette.ts).
-  import { overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../map/overlayPalette'
+  import { overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../../map/overlayPalette'
 
   /** Geen `color` in deze rij: de swatch komt uit overlayVar('GRID_NEIGHBOURS', rank), zie hierboven. */
   export interface LoopLegendRow { readonly rank: number; readonly nodeId: string; readonly count: number }
@@ -90,7 +90,7 @@
          is ook wat het flex-lab-patroon doet dat Auke aanwijst (screenshots-anylogic\firefox_cQWn5NsLAv.png):
          elke laag draagt zijn eigen stip in het lagen-paneel zelf. De LEGENDA van de kaart — de klassen
          die het origineel onder de kaart zet — hing tot 27 juli boven-links OVER de kaart en is sindsdien
-         een eigen knop in de kopbalk, direct naast Lagen (components/HeaderLegend.svelte, gevoed via
+         een eigen knop in de kopbalk, direct naast Lagen (components/header/HeaderLegend.svelte, gevoed via
          lib/map/mapChrome.svelte.js). -->
     <div class="ovl-legend" data-testid="map-overlay-legend">
       <p class="ovl-legend__title">{t('map.overlay.legendTitle')}</p>

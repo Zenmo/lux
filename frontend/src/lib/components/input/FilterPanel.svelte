@@ -14,10 +14,10 @@
   // `f_setFilterComboBoxOptions`' add-order + presence gates). This component renders whatever it is given and
   // knows no filter id — issue #5's registry-driven constraint. Blocked rows are shown DISABLED with their
   // reason instead of being hidden, the same honesty deviation MapOverlayStrip makes.
-  import SegmentedControl from './SegmentedControl.svelte'
-  import { t, tf } from '../i18n/labels'
-  import type { ActiveFilter, FilterId, FilterMenuRow, PickerState } from '../filters'
-  import { activeKey, filterDef } from '../filters'
+  import SegmentedControl from '../common/SegmentedControl.svelte'
+  import { t, tf } from '../../i18n/labels'
+  import type { ActiveFilter, FilterId, FilterMenuRow, PickerState } from '../../filters'
+  import { activeKey, filterDef } from '../../filters'
 
   let { menu = [] as readonly FilterMenuRow[], active = [] as readonly ActiveFilter[],
     pickers, manualMode = false, selectionIds = [] as readonly string[], regions = [] as readonly any[],
