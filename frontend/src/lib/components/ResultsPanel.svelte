@@ -759,6 +759,95 @@
     net: [seriesName.feedin(), seriesName.offtake(), seriesName.net()],
   })
   const panelOn = (key: string): boolean => (PANEL_SERIES[key] ?? []).some((n) => !isOff(n))
+
+  // ── ÉÉN Y-AS VOOR VERBRUIK ÉN PRODUCTIE, OF ELK ZIJN EIGEN ─────────────────────────────────
+  // Standaard schaalt elk paneel op zijn eigen maximum. Dat leest de VORM van elke helft het scherpst — een
+  // opwekdag met 30 kW piek vult zijn paneel net zo goed als een verbruiksdag met 300 kW — maar het zegt
+  // niets over hun VERHOUDING, en twee even hoge bergen boven elkaar lezen als twee even grote getallen.
+  // Vergrendeld krijgen beide panelen 0..hetzelfde maximum en is de kleinste helft ook zichtbaar de kleinste.
+  // Geen van beide lezingen is de juiste: het is een schakelaar, en hij staat uit zoals het altijd stond.
+  let yLock = $state(false)
+  /** Alleen te vergrendelen als er ook echt TWEE panelen naast elkaar te zetten zijn. */
+  const canLockY = $derived(
+    sel.chart === 'profielen' && (sel.view === 'consprod' || sel.view === 'live')
+    && panelOn('dem') && panelOn('sol'),
+  )
+  // Zet de laag de panelen weg (legenda uit, andere grafiek), dan mag de schakelaar niet aan blijven staan:
+  // de volgende keer dat het paar verschijnt zou hij vergrendeld opkomen zonder dat iemand erom vroeg.
+  $effect(() => { if (!canLockY && yLock) yLock = false })
+
+  /**
+   * De optie van één profielpaneel — letterlijk de keten die de twee panelen hieronder al gebruikten, nu op
+   * één plek zodat verbruik en productie gegarandeerd door dezelfde tak worden gebouwd. `bar` is alleen op de
+   * jaargrafiek van belang: daar draagt de PRODUCTIE-helft de tijdbalk en volgt verbruik zijn venster.
+   */
+  function profOption(kind: 'consumption' | 'production'): Record<string, unknown> {
+    if (profYearPanels) return yearFlowsOption(data.assetFlows, kind, chartRange, kind === 'production')
+    if (splitOn) {
+      return profIsDay ? dayMembersOption(profMembers, profDayIdx, kind) : weekMembersOption(profMembers, kind)
+    }
+    if (weekFlowsOn) return profIsDay ? dayFlowsOption(profWeek, profDayIdx, kind) : weekFlowsOption(profWeek, kind)
+    return profIsDay ? daySeriesOption(profWeek, profDayIdx, kind) : weekSeriesOption(profWeek, kind)
+  }
+
+  /**
+   * Het hoogste punt dat een optie TEKENT. Niet de hoogste reekswaarde: al deze panelen stapelen (per
+   * apparaat of per aansluiting), en dan is de zichtbare top de SOM per x, niet de grootste band. Reeksen
+   * zonder `stack` tellen los mee. Alle profielreeksen zijn hier ≥ 0 (de stapelbouwers nemen `Math.abs`),
+   * dus de onderkant is altijd 0 en alleen de top hoeft berekend.
+   */
+  function optionTop(o: Record<string, unknown> | null | undefined): number {
+    const series = (o as { series?: Array<Record<string, unknown>> } | null)?.series ?? []
+    let top = 0
+    const stacks = new Map<string, Map<number, number>>()
+    for (const s of series) {
+      const stack = typeof s.stack === 'string' ? s.stack : null
+      for (const p of (s.data as Array<[number, number] | number>) ?? []) {
+        const x = Array.isArray(p) ? p[0] : 0
+        const v = Array.isArray(p) ? p[1] : p
+        if (!Number.isFinite(v)) continue
+        if (stack == null) { if (v > top) top = v; continue }
+        let m = stacks.get(stack)
+        if (!m) { m = new Map(); stacks.set(stack, m) }
+        const sum = (m.get(x) ?? 0) + v
+        m.set(x, sum)
+        if (sum > top) top = sum
+      }
+    }
+    return top
+  }
+
+  /**
+   * Een rond maximum boven `v`, uit dezelfde familie die ECharts zelf kiest (1 / 2 / 2,5 / 5 / 10 maal een
+   * macht van tien). Zomaar `max: top` zetten levert deelstrepen als 287 kW; dit houdt de as leesbaar én
+   * geeft de piek wat lucht.
+   */
+  function niceTop(v: number): number | null {
+    if (!(v > 0) || !Number.isFinite(v)) return null
+    const pow = 10 ** Math.floor(Math.log10(v))
+    const n = v / pow
+    const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10
+    return step * pow
+  }
+
+  /**
+   * De twee profielopties zoals de panelen ze tekenen. Beide worden hier ÉÉN keer gebouwd (de panelen krijgen
+   * het resultaat, niet de bouwer), en staat de vergrendeling aan, dan krijgen ze allebei dezelfde 0..max.
+   */
+  const profPair = $derived.by(() => {
+    if (sel.chart !== 'profielen' || !(sel.view === 'consprod' || sel.view === 'live')) return null
+    const dem = panelOn('dem') ? profOption('consumption') : null
+    const sol = panelOn('sol') ? profOption('production') : null
+    if (yLock && dem && sol) {
+      const max = niceTop(Math.max(optionTop(dem), optionTop(sol)))
+      if (max != null) {
+        for (const o of [dem, sol]) {
+          o.yAxis = { ...(o.yAxis as Record<string, unknown>), min: 0, max }
+        }
+      }
+    }
+    return { dem, sol }
+  })
   // Another chart draws other series, so a switch left standing would hide something the reader never chose to
   // hide. The toggles belong to the picture in front of them and are dropped when it is replaced.
   $effect(() => { void sel.chart; void sel.view; void splitOn; hiddenSeries = [] })
@@ -1270,6 +1359,14 @@
                       onclick={() => (pointerMode = 'pan')}>{@html icon('pan', 15)}</button>
             </span>
           {/if}
+          <!-- Één gedeelde y-as voor het verbruik/productie-paar. Hoort hier en niet boven de panelen: het
+               is een INSTELLING VAN DE BLIK, net als aflezen/zoomen/verschuiven ernaast, en niet iets aan de
+               data. `aria-pressed` draagt de stand, zoals bij de drie muisknoppen. -->
+          {#if canLockY}
+            <button type="button" class="rc-tool" data-testid="prof-ylock-toggle" aria-pressed={yLock}
+                    title={t('rc.tool.ylock')} aria-label={t('rc.tool.ylock')}
+                    onclick={() => (yLock = !yLock)}>{@html icon('ylock', 15)}</button>
+          {/if}
           {#if csvAction}
             <button type="button" class="rc-tool" title={csvAction.title} aria-label={csvAction.title} onclick={csvAction.run}>{@html icon('export', 15)}</button>
           {/if}
@@ -1319,6 +1416,7 @@
                 {t(yearZoomable ? 'rc.prof.year.full' : 'rc.prof.year.daily')}
               </p>
             {/if}
+
             {#if panelOn('dem')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.consumption')} <span>kW</span></p>
@@ -1333,13 +1431,7 @@
                    hieronder - anders zou die het hele jaar blijven tonen terwijl deze helft is ingezoomd.
                    De balk meldt dat venster daarna als `chartRange` terug, en dat is wat de as van deze
                    volger zet. Eén venster dus, of je nu boven of onder sleept. -->
-              <ChartPanel build={() => (profYearPanels
-                    ? yearFlowsOption(data.assetFlows, 'consumption', chartRange, false)
-                    : splitOn
-                    ? (profIsDay ? dayMembersOption(profMembers, profDayIdx, 'consumption') : weekMembersOption(profMembers, 'consumption'))
-                    : weekFlowsOn
-                    ? (profIsDay ? dayFlowsOption(profWeek, profDayIdx, 'consumption') : weekFlowsOption(profWeek, 'consumption'))
-                    : (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'consumption') : weekSeriesOption(profWeek, 'consumption')))} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
+              <ChartPanel build={() => profPair?.dem} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
               {@render legendFor(legendGroups.dem ?? [])}
             </div>
             {/if}
@@ -1347,13 +1439,7 @@
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.production')} <span>kW</span></p>
               <!-- The bar this pair shares lives here, under the lower of the two panels, and drives both. -->
-              <ChartPanel build={() => (profYearPanels
-                    ? yearFlowsOption(data.assetFlows, 'production', chartRange)
-                    : splitOn
-                    ? (profIsDay ? dayMembersOption(profMembers, profDayIdx, 'production') : weekMembersOption(profMembers, 'production'))
-                    : weekFlowsOn
-                    ? (profIsDay ? dayFlowsOption(profWeek, profDayIdx, 'production') : weekFlowsOption(profWeek, 'production'))
-                    : (profIsDay ? daySeriesOption(profWeek, profDayIdx, 'production') : weekSeriesOption(profWeek, 'production')))} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)}
+              <ChartPanel build={() => profPair?.sol} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)}
                           onrange={profYearPanels ? (r) => (chartRange = r) : undefined} />
               {@render legendFor(legendGroups.sol ?? [])}
             </div>
@@ -1915,7 +2001,10 @@
   }
   .rc-sub { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
   .rc-tools { margin-left: auto; align-self: flex-start; flex: none; display: flex; align-items: center; gap: 4px; }
-  .rc-tool {
+  /* `.rc .rc-tool` en niet `.rc-tool`: de kolombrede knop-reset op r.1695 (`.rc button { … border: 0 }`)
+     weegt 0,2,1 en won van een kale `.rc-tool` (0,2,0) — het kadertje stond hier dus wél geschreven maar
+     is nooit getekend, ook niet om de CSV-knop. Met de ouder erbij weegt deze regel 0,4,0 en wint hij. */
+  .rc .rc-tool {
     display: inline-grid;
     place-items: center;
     width: 24px;
@@ -1924,7 +2013,15 @@
     border-radius: var(--lux-radius-sm);
     color: var(--lux-text-muted);
   }
-  .rc-tool:hover { color: var(--lux-accent); border-color: var(--lux-accent-border); }
+  .rc .rc-tool:hover { color: var(--lux-accent); border-color: var(--lux-accent-border); }
+  /* Een rc-tool die AAN kan staan (de y-as-vergrendeling) draagt dezelfde drie cues als de muisknoppen
+     hiernaast: vulling, inkt én een onderstreping — zodat de stand niet alleen aan de tint hangt. */
+  .rc .rc-tool[aria-pressed='true'] {
+    background: var(--lux-accent-subtle);
+    color: var(--lux-accent);
+    border-color: var(--lux-accent-border);
+    box-shadow: inset 0 -2px 0 var(--lux-accent);
+  }
   .rc-modes { display: inline-flex; border: 1px solid var(--lux-border-strong); border-radius: var(--lux-radius-sm); overflow: hidden; }
   .rc-mode { display: inline-grid; place-items: center; width: 26px; height: 24px; color: var(--lux-text-muted); }
   .rc-mode:not(:last-child) { border-right: 1px solid var(--lux-border); }

@@ -96,9 +96,24 @@
     }
     return axisNow()
   }
+  /**
+   * Het nieuwe venster wegschrijven. TWEE ontvangers, altijd allebei:
+   *  • de eigen tijdbalk, als dit paneel er een heeft — anders zouden de handles iets anders zeggen dan
+   *    de grafiek laat zien;
+   *  • `onwindow`, het GEDEELDE venster van het paar.
+   *
+   * Dat tweede stond hier niet: een paneel MÉT balk verzette alleen zijn eigen handles en ging terug
+   * (`return`), in de veronderstelling dat `onrange` de ander wel zou bijwerken. Op de jaargrafiek brak dat
+   * twee keer. Sleep je in de PRODUCTIE-helft (die de balk draagt), dan bleef `xWindow` staan op wat de
+   * VERBRUIK-helft er het laatst in schreef; die helft pint zichzelf bij elke hertekening opnieuw op dat
+   * verouderde venster (zie applyAxis), en overschreef daarmee het verse bereik dat via `chartRange` juist
+   * wel binnenkwam. Gemeten: de balk sprong naar 2000-3000 h en de bovenste helft bleef op 1655-4885 h staan.
+   * En omdat het venster nooit werd bijgewerkt, klopte ook `natural` van de volger niet meer, waardoor een
+   * sleep in de bovenste helft zichzelf helemaal doodklemde. Eén schrijver voor één venster lost beide op.
+   */
   function writeRange(min: number, max: number): void {
     if (!chart) return
-    if (hasDz()) { chart.dispatchAction({ type: 'dataZoom', startValue: min, endValue: max }); return }
+    if (hasDz()) chart.dispatchAction({ type: 'dataZoom', startValue: min, endValue: max })
     onwindow?.({ min, max })
   }
   // The slider's own position must survive a rebuild: setOption(opt, true) replaces the component and would
@@ -177,9 +192,11 @@
     const left = now.min - (Math.min(d.x0, x1) / Math.max(1, width)) * grown
     writeRange(left, left + grown)
   }
+  // Terug naar het volle bereik — om dezelfde reden als writeRange beide ontvangers, niet één: anders bleef
+  // het gedeelde venster op de laatste zoom staan terwijl deze helft alweer het hele jaar toonde.
   function onDblClick(): void {
     if (!zoomable) return
-    if (hasDz()) { chart?.dispatchAction({ type: 'dataZoom', start: 0, end: 100 }); return }
+    if (hasDz()) chart?.dispatchAction({ type: 'dataZoom', start: 0, end: 100 })
     onwindow?.(null)
   }
 

@@ -60,6 +60,8 @@ const PATHS: Readonly<Record<string, string>> = {
   read: '<path d="M6.4 3.4v13.2l3.2-3.1 2.1 4.9 2.6-1.1-2-4.7h4.4Z"/><path d="M20.2 3.6v16.8"/>',
   zoom: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 5.4 5.4"/><path d="M7.6 10.6h6"/><path d="M10.6 7.6v6"/>',
   pan: '<path d="M3.4 12h17.2"/><path d="m7.2 8.2-3.8 3.8 3.8 3.8"/><path d="m16.8 8.2 3.8 3.8-3.8 3.8"/>',
+  // één gedeelde y-as: twee ongelijke staven tussen één vloer en één plafond — het plafond is het punt.
+  ylock: '<path d="M3.4 5.2h17.2M3.4 20.6h17.2"/><rect x="6.2" y="10.4" width="4.8" height="10.2" rx="0.8" fill="currentColor" stroke="none"/><rect x="13" y="14.8" width="4.8" height="5.8" rx="0.8" fill="currentColor" stroke="none"/>',
   search: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 5.4 5.4"/>',
   check: '<path d="m4.6 12.4 5 5.2 9.8-11"/>',
   close: '<path d="m6.2 6.2 11.6 11.6M17.8 6.2 6.2 17.8"/>',

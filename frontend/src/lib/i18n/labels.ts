@@ -1434,6 +1434,7 @@ export const LABELS = {
   'rc.tool.read': { nl: 'Aflezen — waarden lezen door over de grafiek te bewegen', en: 'Read — read values by hovering over the chart' },
   'rc.tool.zoom': { nl: 'Zoomen — sleep naar rechts om in te zoomen, naar links om uit te zoomen; dubbelklik voor het hele bereik', en: 'Zoom — drag right to zoom in, left to zoom out; double-click for the whole range' },
   'rc.tool.pan': { nl: 'Verschuiven — sleep de grafiek door de tijd', en: 'Pan — drag the chart through time' },
+  'rc.tool.ylock': { nl: 'Zelfde y-as — verbruik en productie op één schaal, zodat hun hoogtes te vergelijken zijn; uit schaalt elk paneel op zijn eigen piek', en: 'Same y-axis — consumption and production on one scale, so their heights compare; off, each panel scales to its own peak' },
   'rc.prof.noCarrierSeries': { nl: 'Geen tijdreeks voor {carrier}', en: 'No time series for {carrier}' },
   'rc.prof.noCarrierSeriesNote': { nl: 'De engine levert alleen voor elektriciteit een reeks per kwartier. Gas, warmte, brandstof en waterstof hebben jaartotalen en maandbedragen, en niets per kwartier — er valt voor deze drager dus geen profiel te tekenen.', en: 'The engine only serves a quarter-hourly series for electricity. Gas, heat, fuel and hydrogen have year totals and monthly amounts, and nothing per quarter hour — so there is no profile to draw for this carrier.' },
   'rc.prof.noYearSeries': { nl: 'Geen jaarreeks voor consumptie en productie', en: 'No year series for consumption and production' },
@@ -1461,6 +1462,7 @@ export const LABELS = {
   // ── Per-connection profile split (multi-GC selection) ─────────────────────────────────────────────────
   'rc.prof.split.toggle': { nl: 'Toon onderscheid tussen aansluitingen', en: 'Show the connections separately' },
   'rc.prof.split.hint': { nl: 'Stapelt dezelfde grafiek per aansluiting in plaats van als één totaal.', en: 'Stacks the same chart per connection instead of as one total.' },
+
   'rc.prof.split.tooltipTotal': { nl: 'totaal over {n} aansluitingen', en: 'total over {n} connections' },
   'rc.prof.split.tooltipMore': { nl: '+ {n} kleinere aansluitingen', en: '+ {n} smaller connections' },
   'rc.prof.year.daily': { nl: 'Dagwaarden — de motor bewaarde voor deze doorrekening geen kwartierprofiel (storeTotalAssetFlows staat uit), dus inzoomen levert geen fijner beeld op en is uitgeschakeld.', en: 'Daily averages — the engine kept no quarter-hour profile for this run (storeTotalAssetFlows is off), so zooming in cannot reveal anything finer and is disabled.' },
