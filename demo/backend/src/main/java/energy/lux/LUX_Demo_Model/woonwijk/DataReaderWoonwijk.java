@@ -19,11 +19,12 @@ import java.sql.Statement;
 
 public class DataReaderWoonwijk extends DataReader {
 
-    //Only the PBL flag differs from the default building record; everything else comes from DataReader
+    //Only the PBL flag and the PV potential differ from the default building record; everything else comes from DataReader
     @Override
     protected BuildingData f_buildingRecordBuilder(RowReader r) {
         return super.f_buildingRecordBuilder(r).toBuilder()
                 .use_pbl_data(false) // OVERRIDE
+                .pv_potential_kwp(null) // OVERRIDE: the sheet says 0 for every house, which would suppress the roof-surface PV-potential backfill
                 //.electricity_consumption_kwhpa(f_buildingVaryElectricityConsumption(r.getString("address_id"), r.getDoubleN("electricity_consumption_kwhpa")))
                 .build();
     }
