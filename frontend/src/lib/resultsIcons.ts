@@ -21,6 +21,10 @@ const PATHS: Readonly<Record<string, string>> = {
   co2: '<circle cx="12" cy="12" r="3.8"/><circle cx="4.2" cy="12" r="2.3"/><circle cx="19.8" cy="12" r="2.3"/><path d="M6.5 12h1.7M15.8 12h1.7"/>',
 
   play: '<circle cx="12" cy="12" r="8.8"/><path fill="currentColor" stroke="none" d="m10 7.9 6 4.1-6 4.1V7.9Z"/>',
+  // The one Profielen reading view, and the only glyph in this set that names a CONTAINER rather than a
+  // quantity: a framed panel with a tab strip across the top and a profile drawn in the body — one view,
+  // several pages. Same drawing language as its neighbours (24x24, no fill, currentColor stroke).
+  fullsim: '<rect x="2.8" y="3.8" width="18.4" height="16.4" rx="2"/><path d="M2.8 9.2h18.4"/><rect x="5.2" y="5.6" width="5" height="2" rx="0.8" fill="currentColor" stroke="none"/><path d="M5.6 16.8q2.4-4.6 4.8 0t4.8-3.4"/>',
   imexp: '<path d="M3.4 8.4h14.2"/><path d="m13.8 4.6 3.8 3.8-3.8 3.8"/><path d="M20.6 15.6H6.4"/><path d="m10.2 11.8-3.8 3.8 3.8 3.8"/>',
   consprod: '<path d="M7.6 20.4V4.6"/><path d="m3.8 8.4 3.8-3.8 3.8 3.8"/><path d="M16.4 3.6v15.8"/><path d="m12.6 15.6 3.8 3.8 3.8-3.8"/>',
   selfcons: '<path d="M20 12a8 8 0 1 1-3.2-6.4"/><path d="M20.4 4.4v5h-5"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/>',

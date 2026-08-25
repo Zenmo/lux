@@ -27,7 +27,8 @@
   import { chartById, chartsNotApplicable, reachableCharts } from '../results'
   import { icon } from '../resultsIcons'
   import { DIM_ORDER, DIM_WORD, DIM_PANEL, PERIOD_OPTS, DEFAULT_SEL, type Dim, type Sel, type DimCtx, type Opt,
-    stateOf, optionsOf, currentOpt, ensure, pick, sameSel, modeOptions, chartOptions, optDead } from '../resultsBar'
+    stateOf, optionsOf, currentOpt, ensure, pick, pickPage, pagesFor, pageOpt, sameSel, modeOptions,
+    chartOptions, optDead } from '../resultsBar'
   import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
     windowBars, flowLegendRows, gridCurveRows, gridMasksFor, type BarSpec, type NetStats } from '../resultsData'
 
@@ -188,6 +189,27 @@
     committed = { ...sel }
     closePanel()
   }
+  /**
+   * Turn to another page of the current view. Committed straight away, with no preview step: a page is not a
+   * cell on the bar, so there is no hover to preview from — the strip IS the picture's own control, and a
+   * click on it means the same thing a click on a chart's own toggle means.
+   */
+  function commitPage(id: string): void {
+    sel = pickPage(id, sel, ctx)
+    committed = { ...sel }
+  }
+  /** The pages the current view offers — empty for every view that is not paged. */
+  const profPages = $derived<Opt[]>(pagesFor(sel, ctx))
+  /**
+   * WHAT THE COLUMN IS ACTUALLY DRAWING, for a chart whose view may have pages.
+   *
+   * Consumptie/Productie and Import/Export used to be two `view` ids and are now the two pages of one view,
+   * Full Simulation. Every branch below that used to ask `sel.view === 'consprod'` asks this instead, so the
+   * merge is one substitution rather than a second set of conditions: on a paged view it is the page, and on
+   * every other view (Live, and the views of other charts) it is the view id itself.
+   */
+  const profPage = $derived<string | null>(sel.view === 'fullsim' ? sel.page : sel.view)
+  const pageLabel = (id: string): string => { const o = pageOpt(id); return o ? optLabel(o) : id }
   function openPanel(dim: Dim | 'search'): void {
     restore()
     openDim = dim
@@ -252,7 +274,7 @@
   // describe a different stretch than the picture. A second bar of our own used to sit under the legend
   // saying the same thing twice; it is gone.
   let chartRange = $state<{ min: number; max: number } | null>(null)
-  $effect(() => { void sel.chart; void sel.view; void sel.carrier; void sel.period; void data; chartRange = null })
+  $effect(() => { void sel.chart; void sel.view; void sel.page; void sel.carrier; void sel.period; void data; chartRange = null })
 
   const winFull = $derived(sel.period ? resolveWin(sel.period, bal, timeStep) : null)
   // the reported range is in the axis's own units (hours of the year for the year chart)
@@ -290,7 +312,7 @@
   // (Import/Export draws the balance panel, off yearBalance_kW, which already worked).
   const profIsYear = $derived(sel.period === 'jaar')
   /** Do the two panels draw the YEAR profile rather than a week slice? */
-  const profYearPanels = $derived(profIsYear && sel.view === 'consprod')
+  const profYearPanels = $derived(profIsYear && profPage === 'consprod')
   const yearFlowsAvailable = $derived(hasYearFlows(data.assetFlows))
   /** Zoom only where the engine kept the full profile — see charts.ts yearFlowsZoomable. */
   const yearZoomable = $derived(yearFlowsAvailable && yearFlowsZoomable(data.assetFlows))
@@ -347,7 +369,7 @@
   // breakdowns answer different questions and the period picks which one is on screen.
   const canSplitGc = $derived(
     (data.members?.length ?? 0) > 1 && profHasSeries && !profYearGap && !profYearPanels
-    && (sel.chart === 'profielen') && (sel.view === 'consprod' || sel.view === 'live'),
+    && (sel.chart === 'profielen') && (profPage === 'consprod' || profPage === 'live'),
   )
   /**
    * The members, each with the week slice the period picked — the same summer/winter choice `profWeek` makes
@@ -426,12 +448,12 @@
   // The zoomed x range lives here, not in the chart, so the two panels of Consumptie/Productie show the same
   // stretch. Any change of what is being drawn drops it — a range from last week's curve means nothing here.
   let xWindow = $state<{ min: number; max: number } | null>(null)
-  $effect(() => { void sel.chart; void sel.view; void sel.carrier; void sel.period; void data; xWindow = null })
+  $effect(() => { void sel.chart; void sel.view; void sel.page; void sel.carrier; void sel.period; void data; xWindow = null })
   // The read/zoom/pan tools follow the picture in front of them. On the YEAR profile that means they follow
   // `storeTotalAssetFlows`: a stack of daily averages has no finer picture to zoom into, so the tools are not
   // offered rather than offered and inert.
   const hasPointerTools = $derived(
-    sel.chart === 'profielen' && (sel.view === 'imexp' || sel.view === 'consprod')
+    sel.chart === 'profielen' && (profPage === 'imexp' || profPage === 'consprod')
     && profHasSeries && !profYearGap && (!profYearPanels || yearZoomable),
   )
 
@@ -509,7 +531,7 @@
         ? { run: exportGcCsv, title: t('results.export.tableCsv') }
         : { run: exportQuarterHourCsv, title: t('results.export.quarterCsv') }
     }
-    if (sel.chart === 'balans' || (sel.chart === 'profielen' && sel.view === 'imexp')) return { run: exportQuarterHourCsv, title: t('results.export.quarterCsv') }
+    if (sel.chart === 'balans' || (sel.chart === 'profielen' && profPage === 'imexp')) return { run: exportQuarterHourCsv, title: t('results.export.quarterCsv') }
     return null
   })
 
@@ -519,7 +541,7 @@
     const c = sel.chart
     if (c === 'profielen') {
       if (!profHasSeries || profYearGap) return []
-      if (sel.view === 'imexp') {
+      if (profPage === 'imexp') {
         const s = imexpStats
         return [
           { label: t('rc.kf.imported'), value: fmtMWh(s.import_MWh), unit: 'MWh' },
@@ -528,7 +550,7 @@
           { label: t('common.peakFeedin'), value: fmt1(s.peakFeedin_kW), unit: 'kW' },
         ]
       }
-      if (sel.view === 'consprod') {
+      if (profPage === 'consprod') {
         return [
           { label: t('results.kpi.consumption'), value: fmtMWh(k.totalElectricityConsumed_MWh), unit: 'MWh', delta: deltaText('totalElectricityConsumed_MWh', fmtMWh) },
           { label: t('results.kpi.production'), value: fmtMWh(k.totalElectricityProduced_MWh), unit: 'MWh', delta: deltaText('totalElectricityProduced_MWh', fmtMWh) },
@@ -623,8 +645,8 @@
     return []
   })
   const kfWindowWord = $derived.by<string>(() => {
-    if (sel.chart === 'profielen' && sel.view === 'imexp') return windowWord
-    if (sel.chart === 'profielen' && sel.view === 'consprod') return t('common.year').toLowerCase()
+    if (sel.chart === 'profielen' && profPage === 'imexp') return windowWord
+    if (sel.chart === 'profielen' && profPage === 'consprod') return t('common.year').toLowerCase()
     if (sel.chart === 'netbelasting') return windowWord
     if (sel.chart === 'batteries') return windowWord
     return ''
@@ -655,7 +677,7 @@
     const g: Record<string, LegRow[]> = {}
     if (c === 'profielen') {
       if (!profHasSeries || profYearGap) return g
-      if (sel.view !== 'imexp') {
+      if (profPage !== 'imexp') {
         if (profYearPanels || weekFlowsOn) {
           // A device stack names its DEVICES in the serializer's own (enum-ordinal) order — the same order the
           // stack is built in, so a row's swatch is the band it names. Demand and supply are two charts, never
@@ -691,7 +713,7 @@
           g.sol = [{ label: t('common.production'), colorVar: '--dv-cat-1', toggle: seriesName.production() }]
         }
       }
-      if (sel.view !== 'consprod') {
+      if (profPage !== 'consprod') {
         // The row's WORDING and the series' NAME are two different things and stay that way: the reader sees
         // "Geïmporteerd", the chart calls that series "afname". The row carries both.
         g.net = [
@@ -769,7 +791,7 @@
   let yLock = $state(false)
   /** Alleen te vergrendelen als er ook echt TWEE panelen naast elkaar te zetten zijn. */
   const canLockY = $derived(
-    sel.chart === 'profielen' && (sel.view === 'consprod' || sel.view === 'live')
+    sel.chart === 'profielen' && (profPage === 'consprod' || profPage === 'live')
     && panelOn('dem') && panelOn('sol'),
   )
   // Zet de laag de panelen weg (legenda uit, andere grafiek), dan mag de schakelaar niet aan blijven staan:
@@ -835,7 +857,7 @@
    * het resultaat, niet de bouwer), en staat de vergrendeling aan, dan krijgen ze allebei dezelfde 0..max.
    */
   const profPair = $derived.by(() => {
-    if (sel.chart !== 'profielen' || !(sel.view === 'consprod' || sel.view === 'live')) return null
+    if (sel.chart !== 'profielen' || !(profPage === 'consprod' || profPage === 'live')) return null
     const dem = panelOn('dem') ? profOption('consumption') : null
     const sol = panelOn('sol') ? profOption('production') : null
     if (yLock && dem && sol) {
@@ -850,24 +872,24 @@
   })
   // Another chart draws other series, so a switch left standing would hide something the reader never chose to
   // hide. The toggles belong to the picture in front of them and are dropped when it is replaced.
-  $effect(() => { void sel.chart; void sel.view; void splitOn; hiddenSeries = [] })
+  $effect(() => { void sel.chart; void sel.view; void sel.page; void splitOn; hiddenSeries = [] })
 
   // ---- search ------------------------------------------------------------------------------------------------
   let searchQ = $state('')
   let searchHi = $state(0)
   interface SearchItem { label: string; type: string; iconName?: string; colorVar?: string; cls?: string; on: boolean; act: (() => void) | null }
-  interface KfHome { labelKey: LabelKey; chart: string; view: string | null; whereKey: LabelKey; when: () => boolean }
+  interface KfHome { labelKey: LabelKey; chart: string; view: string | null; page?: string; whereKey: LabelKey; when: () => boolean }
   const kfHomes = $derived.by<KfHome[]>(() => {
     const capsOk = (capDel != null && capDel > 0) || (capFeed != null && capFeed > 0)
     return [
-      { labelKey: 'results.kpi.consumption', chart: 'profielen', view: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.production', chart: 'profielen', view: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'rc.kf.imported', chart: 'profielen', view: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
-      { labelKey: 'rc.kf.exported', chart: 'profielen', view: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
-      { labelKey: 'common.peakOfftake', chart: 'profielen', view: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
-      { labelKey: 'common.peakFeedin', chart: 'profielen', view: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      { labelKey: 'results.kpi.consumption', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      { labelKey: 'results.kpi.production', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      { labelKey: 'rc.kf.imported', chart: 'profielen', view: 'fullsim', page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      { labelKey: 'rc.kf.exported', chart: 'profielen', view: 'fullsim', page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      { labelKey: 'common.peakOfftake', chart: 'profielen', view: 'fullsim', page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      { labelKey: 'common.peakFeedin', chart: 'profielen', view: 'fullsim', page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
       { labelKey: 'rc.grid.importLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
       { labelKey: 'rc.grid.exportLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capFeed != null && capFeed > 0 },
       { labelKey: 'rc.grid.importLimitUsed', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
@@ -886,6 +908,24 @@
       { labelKey: 'results.co2.kpiLabel', chart: 'co2', view: null, whereKey: 'results.chart.co2', when: () => co2Carriers.length > 0 },
     ]
   })
+  /**
+   * The pages, as places the search can send you. They have to be here: the merge took Consumptie/Productie
+   * and Import/Export off the Weergave panel, and a name that is on no list is a name you cannot look up.
+   * Same shape as `kfHomes` — chart, view, page — so one `go` below serves both.
+   */
+  const pageHomes: ReadonlyArray<{ chart: string; view: string; page: string }> = [
+    { chart: 'profielen', view: 'fullsim', page: 'consprod' },
+    { chart: 'profielen', view: 'fullsim', page: 'imexp' },
+  ]
+  /** Land on chart + view + page in one committed step, from wherever the column is standing. */
+  function goTo(chart: string, view: string | null, page: string | undefined): void {
+    let next = pick('chart', chart, committed, ctx)
+    if (view) next = pick('view', view, next, ctx)
+    if (page) next = pickPage(page, next, ctx)
+    sel = next
+    committed = { ...next }
+    closePanel()
+  }
   function reachableAvailable(chartId: string): boolean {
     const def = chartById(chartId)
     if (!def || !def.available || !def.mode) return false
@@ -901,19 +941,23 @@
       if (c.dead) continue
       items.push({ label: t(c.labelKey), type: t('rc.search.typeChart'), iconName: c.icon, on: committed.chart === c.id, act: () => commitOption('chart', c.id) })
     }
+    for (const h of pageHomes) {
+      if (!reachableAvailable(h.chart)) continue
+      const o = pageOpt(h.page)
+      if (!o) continue
+      items.push({
+        label: optLabel(o), type: tf('rc.search.typePage', { where: t('rc.view.fullsim') }), iconName: o.icon,
+        on: committed.chart === h.chart && committed.view === h.view && committed.page === h.page,
+        act: () => goTo(h.chart, h.view, h.page),
+      })
+    }
     for (const h of kfHomes) {
       if (!h.when() || !reachableAvailable(h.chart)) continue
       items.push({
         label: t(h.labelKey), type: tf('rc.search.typeKf', { where: t(h.whereKey) }),
         iconName: chartOptions(chartById(h.chart)?.mode ?? sel.mode, scopeDead).find((c) => c.id === h.chart)?.icon,
-        on: committed.chart === h.chart && (!h.view || committed.view === h.view),
-        act: () => {
-          let next = pick('chart', h.chart, committed, ctx)
-          if (h.view) next = pick('view', h.view, next, ctx)
-          sel = next
-          committed = { ...next }
-          closePanel()
-        },
+        on: committed.chart === h.chart && (!h.view || committed.view === h.view) && (!h.page || committed.page === h.page),
+        act: () => goTo(h.chart, h.view, h.page),
       })
     }
     for (const r of legendRows) {
@@ -947,7 +991,17 @@
     const toks: SentTok[] = []
     toks.push({ dim: 'mode', text: cellValue('mode') })
     toks.push({ dim: 'chart', text: cellValue('chart'), sep: ' — ' })
-    if (cellHow('view') !== 'off' && sel.view) toks.push({ dim: 'view', text: word(sel.view, cellValue('view')), sep: ' · ' })
+    // A PAGED VIEW IS NAMED BY ITS PAGE. "Full Simulation · Consumptie/Productie" spends two tokens saying
+    // one thing — the view half is the same word on every page of it — and measured out at two lines where
+    // one had done, which drops the whole sentence a type size (SENT_STEPS below). So the page stands in for
+    // the view here and the sentence keeps exactly the length it had before the two views were merged. The
+    // view's own name is not lost: it is on the Weergave cell above and in the chart's sub-line, one line
+    // over the strip that turns the page.
+    if (cellHow('view') !== 'off' && sel.view && !sel.page) toks.push({ dim: 'view', text: word(sel.view, cellValue('view')), sep: ' · ' })
+    // Like the dragged time range, the page is PLAIN TEXT rather than a door: it has no cell on the bar and
+    // no panel behind it. Its control is the strip inside the view, where the reader is already looking when
+    // they want to turn the page.
+    if (sel.page) toks.push({ dim: null, text: word(sel.page, pageLabel(sel.page)), sep: ' · ' })
     if (cellHow('carrier') !== 'off' && sel.carrier) toks.push({ dim: 'carrier', text: cellValue('carrier').toLocaleLowerCase(), sep: ', ' })
     if (cellHow('period') !== 'off' && sel.period) toks.push({ dim: 'period', text: word(sel.period, cellValue('period')).toLocaleLowerCase(), sep: ', ' })
     // A range dragged on the time bar is part of what you are looking at, so the sentence carries it — but it
@@ -1007,8 +1061,8 @@
     if (sel.chart === 'profielen') {
       // `.filter(panelOn)`: a switched-off panel is not drawn, so it must not claim height either - otherwise
       // the fit keeps room for it and the panels that ARE drawn stay smaller than the rail allows.
-      if (sel.view === 'live') return evenSpec(['dem', 'sol', 'net'].filter(panelOn), 0.57)
-      if (sel.view === 'imexp') return evenSpec(['net'].filter(panelOn), 0.425)
+      if (profPage === 'live') return evenSpec(['dem', 'sol', 'net'].filter(panelOn), 0.57)
+      if (profPage === 'imexp') return evenSpec(['net'].filter(panelOn), 0.425)
       return evenSpec(['dem', 'sol'].filter(panelOn), 0.525)
     }
     if (sel.chart === 'netbelasting' && sel.view === 'duurkromme') return evenSpec(['grid'], 0.525)
@@ -1381,6 +1435,21 @@
             <p class="rc-empty__note">{t(chartDef.noteKey)}</p>
           </div>
         {:else if sel.chart === 'profielen'}
+          <!-- THE PAGES OF FULL SIMULATION. Consumptie/Productie and Import/Export were two entries on the
+               Weergave panel and are one view with two pages here, so the choice between them moved from the
+               bar into the picture. It sits ABOVE the empty states on purpose: the year gap's own note sends
+               the reader to Import/Export, and a strip hidden behind that gap would be advice with no door. -->
+          {#if profPages.length > 1}
+            <div class="rc-pages">
+              <SegmentedControl
+                size="sm"
+                testid="prof-page-tabs"
+                ariaLabel={t('rc.page.group')}
+                value={sel.page}
+                onselect={(v) => commitPage(v as string)}
+                options={profPages.map((o) => ({ value: o.id, label: optLabel(o), title: tf('rc.page.pick', { value: optLabel(o) }), testid: `prof-page-${o.id}` }))} />
+            </div>
+          {/if}
           {#if !profHasSeries}
             <div class="rc-empty" data-testid="prof-carrier-gap">
               <p class="rc-empty__title">{tf('rc.prof.noCarrierSeries', { carrier: cellValue('carrier') })}</p>
@@ -1392,7 +1461,7 @@
               <p class="rc-empty__note">{t('rc.prof.noYearSeriesNote')}</p>
             </div>
           {:else}
-          {#if sel.view === 'live' || sel.view === 'consprod'}
+          {#if profPage === 'live' || profPage === 'consprod'}
             <!-- The split switch sits between the chart's own title and the first panel heading, so it reads
                  as belonging to BOTH week charts below it rather than to either one. Only drawn when the
                  selection has members to split (canSplitGc). -->
@@ -1445,10 +1514,10 @@
             </div>
             {/if}
           {/if}
-          {#if (sel.view === 'live' || sel.view === 'imexp') && panelOn('net')}
+          {#if (profPage === 'live' || profPage === 'imexp') && panelOn('net')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('results.prof.carrier.net')} <span>kW</span></p>
-              {#if sel.view === 'imexp' && sel.period === 'jaar'}
+              {#if profPage === 'imexp' && sel.period === 'jaar'}
                 <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} onrange={(r) => (chartRange = r)} />
               {:else if winSel}
                 <ChartPanel build={() => windowBalanceOption(bal, timeStep, winSel.from, winSel.samples, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
@@ -2042,6 +2111,15 @@
   }
   .rc-panel__h span { font-weight: 400; letter-spacing: 0; text-transform: none; }
   .rc-scale { display: flex; }
+  /* The page strip spans the body: two pages of one view read as the two halves of that view, not as a small
+     setting parked in a corner. Full width is the only thing overridden — the box, the four chosen-segment
+     cues and the keyboard behaviour are SegmentedControl's, the same control every other choice uses. */
+  .rc-pages { display: flex; }
+  .rc-pages :global(.seg) { flex: 1 1 auto; min-width: 0; }
+  /* SegmentedControl wraps every segment in a presentational div, so the stretch has to be handed down a
+     level before it reaches the button — otherwise the strip is full width with the two pages huddled left. */
+  .rc-pages :global(.seg > div) { flex: 1 1 0; min-width: 0; display: flex; }
+  .rc-pages :global(.seg__btn) { flex: 1 1 auto; min-width: 0; }
   .rc-strong { color: var(--lux-text); font-variant-numeric: tabular-nums; }
 
   /* ---- legends: two-up rows, marks in the colour of the thing they name ---------------------------------------- */

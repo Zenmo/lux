@@ -1385,7 +1385,12 @@ export const LABELS = {
   'rc.panel.view': { nl: 'Kies weergave', en: 'Choose view' },
   'rc.panel.carrier': { nl: 'Kies drager', en: 'Choose carrier' },
   'rc.panel.period': { nl: 'Kies periode', en: 'Choose period' },
+  'rc.page.group': { nl: 'Pagina binnen Full Simulation', en: 'Page within Full Simulation' },
+  'rc.page.pick': { nl: 'Toon {value}', en: 'Show {value}' },
   'rc.view.live': { nl: 'Live', en: 'Live' },
+  /** lux2 — the one Profielen reading view. Consumptie/Productie and Import/Export are its two PAGES;
+      the two rows below now name those pages, in the strip inside the view and in the sentence. */
+  'rc.view.fullsim': { nl: 'Full Simulation', en: 'Full Simulation' },
   'rc.view.imexp': { nl: 'Import/Export', en: 'Import/Export' },
   'rc.view.consprod': { nl: 'Consumptie/Productie', en: 'Consumption/Production' },
   'rc.view.selfcons': { nl: 'Zelfconsumptie', en: 'Self-consumption' },
@@ -1420,6 +1425,7 @@ export const LABELS = {
   'rc.search.none': { nl: 'Geen resultaten.', en: 'No matches.' },
   'rc.search.typeChart': { nl: 'Grafiek', en: 'Chart' },
   'rc.search.typeKf': { nl: 'Kengetal · {where}', en: 'Key figure · {where}' },
+  'rc.search.typePage': { nl: 'Pagina · {where}', en: 'Page · {where}' },
   'rc.search.typeSeries': { nl: 'Grafiekreeks', en: 'Chart series' },
   'rc.search.aria': { nl: 'Zoek grafieken, kengetallen en grafiekreeksen', en: 'Search charts, key figures and chart series' },
   'rc.search.tip': { nl: 'Elke grafiek, plus kengetallen en reeksen — Ctrl+K', en: 'Every chart, plus key figures and series — Ctrl+K' },

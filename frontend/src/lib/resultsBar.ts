@@ -10,6 +10,16 @@ export interface Sel {
   view: string | null
   carrier: string | null
   period: string | null
+  /**
+   * WHICH PAGE OF A PAGED VIEW. Only Profielen's Full Simulation has pages today (Consumptie/Productie and
+   * Import/Export, the two views it replaced), so everywhere else this is null and nothing reads it.
+   *
+   * It is part of `Sel` rather than component state because it is part of WHAT YOU ARE LOOKING AT: the
+   * sentence names it, the search jumps to it, and preview-then-commit has to be able to put it back. It is
+   * deliberately NOT a `Dim`: `DIM_ORDER` is the bar, and the whole point of the merge is that the bar has
+   * one cell for these two and the choice between them lives inside the view.
+   */
+  page: string | null
 }
 
 export interface DimCtx {
@@ -38,8 +48,7 @@ export const DIM_PANEL: Readonly<Record<Dim, LabelKey>> = {
 
 const VIEW_OPTS: Readonly<Record<string, Opt>> = {
   live: { id: 'live', labelKey: 'rc.view.live', icon: 'play' },
-  imexp: { id: 'imexp', labelKey: 'rc.view.imexp', icon: 'imexp' },
-  consprod: { id: 'consprod', labelKey: 'rc.view.consprod', icon: 'consprod' },
+  fullsim: { id: 'fullsim', labelKey: 'rc.view.fullsim', icon: 'fullsim' },
   selfcons: { id: 'selfcons', labelKey: 'rc.view.selfcons', icon: 'selfcons' },
   apparaten: { id: 'apparaten', labelKey: 'results.chart.apparaten', icon: 'devices' },
   duurkromme: { id: 'duurkromme', labelKey: 'rc.view.duurkromme', icon: 'duration' },
@@ -47,6 +56,16 @@ const VIEW_OPTS: Readonly<Record<string, Opt>> = {
   jaar: { id: 'jaar', labelKey: 'rc.view.perQuarter', icon: 'cal-year' },
   maand: { id: 'maand', labelKey: 'rc.view.perMonth', icon: 'cal-month' },
   verdeling: { id: 'verdeling', labelKey: 'rc.view.pie', icon: 'pie' },
+}
+
+/**
+ * The pages of Full Simulation — the two reading views of Profielen, merged into one view that switches
+ * between them. They keep their own names, icons and label rows: what changed is WHERE the choice is made,
+ * not what the reader is choosing between.
+ */
+const PAGE_OPTS: Readonly<Record<string, Opt>> = {
+  consprod: { id: 'consprod', labelKey: 'rc.view.consprod', icon: 'consprod' },
+  imexp: { id: 'imexp', labelKey: 'rc.view.imexp', icon: 'imexp' },
 }
 
 export const PERIOD_OPTS: Readonly<Record<string, Opt>> = {
@@ -92,7 +111,7 @@ const of = (ids: readonly string[], table: Readonly<Record<string, Opt>>): Opt[]
 
 export function viewsFor(sel: Sel, ctx: DimCtx): Opt[] {
   switch (sel.chart) {
-    case 'profielen': return of(['consprod', 'imexp', 'live'], VIEW_OPTS)
+    case 'profielen': return of(['fullsim', 'live'], VIEW_OPTS)
     case 'aansluitingen': return sel.carrier === 'ELECTRICITY' && sel.period === 'jaar' ? of(['selfcons', 'apparaten'], VIEW_OPTS) : []
     case 'netbelasting': return of(['duurkromme', 'heatmap'], VIEW_OPTS)
     case 'balans': return ctx.fullYear ? of(['jaar', 'maand'], VIEW_OPTS) : []
@@ -100,6 +119,13 @@ export function viewsFor(sel: Sel, ctx: DimCtx): Opt[] {
     default: return []
   }
 }
+
+/** The pages the CURRENT view offers, or none — the one place that knows which views are paged. */
+export function pagesFor(sel: Sel, _ctx: DimCtx): Opt[] {
+  if (sel.chart === 'profielen' && sel.view === 'fullsim') return of(['consprod', 'imexp'], PAGE_OPTS)
+  return []
+}
+export function pageOpt(id: string): Opt | null { return PAGE_OPTS[id] ?? null }
 
 export function carrierChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: string | null } {
   switch (sel.chart) {
@@ -119,7 +145,9 @@ export function carrierChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: s
 export function periodChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: string | null } {
   switch (sel.chart) {
     case 'profielen': {
-      // Feedback batch 1: Live is a week or a day; the two reading views get the year and the four peaks.
+      // Feedback batch 1: Live is a week or a day; the reading view gets the year and the four peaks. The
+      // period belongs to the VIEW and not to the page, so turning from Consumptie/Productie to Import/Export
+      // keeps the window you are standing in — that is half of what merging them buys.
       const set = sel.view === 'live' ? ['week', 'oneDay'] : ['jaar', 'pwWinter', 'pwZomer', 'pdWinter', 'pdZomer']
       return { opts: of(set, PERIOD_OPTS), lock: null }
     }
@@ -187,6 +215,11 @@ function resolveView(sel: Sel, ctx: DimCtx): string | null {
   const held = sel.view != null && vs.some((o) => o.id === sel.view) && !optDead('view', sel.view)
   return held ? sel.view : (firstAlive(vs, 'view') ?? vs[0]).id
 }
+function resolvePage(sel: Sel, ctx: DimCtx): string | null {
+  const ps = pagesFor(sel, ctx)
+  if (ps.length === 0) return null
+  return sel.page != null && ps.some((o) => o.id === sel.page) ? sel.page : ps[0].id
+}
 function resolvePeriod(sel: Sel, ctx: DimCtx): string | null {
   const p = periodChoicesFor(sel, ctx)
   if (p.opts.length === 0) return sel.period
@@ -204,6 +237,7 @@ export function ensure(raw: Sel, ctx: DimCtx): Sel {
   sel.view = resolveView(sel, ctx)
   sel.period = resolvePeriod(sel, ctx)
   sel.view = resolveView(sel, ctx) // totals: view exists only on electricity + year, so it follows the period
+  sel.page = resolvePage(sel, ctx)  // after the view: a page only exists inside the view that offers it
   return sel
 }
 
@@ -234,11 +268,12 @@ export function pick(dim: Dim, id: string, sel: Sel, ctx: DimCtx): Sel {
   } else if (dim === 'view') {
     if (optDead('view', id)) return sel
     next.view = id
-    // BOTH READING VIEWS OPEN ON THE YEAR. Asked for directly: picking Consumptie/Productie or Import/Export
-    // puts the Periode cell on Jaar, whatever the previous view was standing on. The year is what these two
-    // are read for — the four peak windows are the zoom you go to next, not the one you arrive in — and the
-    // year panels now have the asset-flow series to draw it with (charts.ts yearFlowsOption).
-    if (next.chart === 'profielen' && (id === 'consprod' || id === 'imexp')) next.period = 'jaar'
+    // THE READING VIEW OPENS ON THE YEAR. Asked for directly, back when Consumptie/Productie and Import/Export
+    // were two views; they are now the two PAGES of Full Simulation and the rule follows the view they were
+    // merged into. The year is what this view is read for — the four peak windows are the zoom you go to
+    // next, not the one you arrive in — and the year panels have the asset-flow series to draw it with
+    // (charts.ts yearFlowsOption).
+    if (next.chart === 'profielen' && id === 'fullsim') next.period = 'jaar'
   } else if (dim === 'carrier') {
     if (optDead('carrier', id)) return sel
     next.carrier = id
@@ -246,6 +281,15 @@ export function pick(dim: Dim, id: string, sel: Sel, ctx: DimCtx): Sel {
     next.period = id
   }
   return ensure(next, ctx)
+}
+
+/**
+ * Turn to another page of the current view. Its own entry point rather than a sixth `Dim`, because a page is
+ * not a cell on the bar: nothing about the view, the carrier or the period moves when you turn the page.
+ */
+export function pickPage(id: string, sel: Sel, ctx: DimCtx): Sel {
+  if (!pagesFor(sel, ctx).some((o) => o.id === id)) return sel
+  return ensure({ ...sel, page: id }, ctx)
 }
 
 // Feedback batch 1: Financieel and Duurzaamheid are out of service whatever the registry says — they are
@@ -288,7 +332,8 @@ export function chartOptions(
 const EMPTY: ReadonlySet<string> = new Set()
 
 export function sameSel(a: Sel, b: Sel): boolean {
-  return a.mode === b.mode && a.chart === b.chart && a.view === b.view && a.carrier === b.carrier && a.period === b.period
+  return a.mode === b.mode && a.chart === b.chart && a.view === b.view && a.carrier === b.carrier
+    && a.period === b.period && a.page === b.page
 }
 
-export const DEFAULT_SEL: Sel = { mode: 'energy', chart: 'profielen', view: 'consprod', carrier: 'ELECTRICITY', period: 'jaar' }
+export const DEFAULT_SEL: Sel = { mode: 'energy', chart: 'profielen', view: 'fullsim', carrier: 'ELECTRICITY', period: 'jaar', page: 'consprod' }
