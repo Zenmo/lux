@@ -12,7 +12,7 @@ import energy.lux.uiservices.catalog.*;
 import energy.lux.uiservices.results.RapidRunSerializer;
 import energy.lux.uiservices.scenario.*;
 import energy.lux.loader.temporary.LoaderRandom;
-import energy.lux.loader.temporary.NeighbourhoodRegions;
+import energy.lux.engine.utils.GISUtil;
 import energy.lux.service.SessionRegistry;
 
 import java.io.*;
@@ -500,7 +500,7 @@ public final class CatalogServer {
         // G5-B1: which region/neighbourhood each connection sits in, so the SELECTED_NEIGHBORHOOD filter has a
         // real membership test instead of a guess. Built once, read below per connection.
         Map<String, String> regionOfGc = new LinkedHashMap<>();
-        List<Object> regions = regionObjects(em, dataset, regionOfGc);
+        List<Object> regions = regionObjects(em, regionOfGc);
         List<Object> nodes = new ArrayList<>();
         for (GridNode n : em.pop_gridNodes) {
             if (n.p_latitude == 0 && n.p_longitude == 0) continue;
@@ -536,62 +536,54 @@ public final class CatalogServer {
      * G5-B1 — the neighbourhood/region polygons the "geselecteerde buurt" filter tests membership against,
      * with the grid connections each one contains.
      *
-     * <p><b>Where the data comes from, and why not from the model.</b> The AnyLogic {@code f_createGISRegions}
-     * builds one REGION/NEIGHBOURHOOD {@code GIS_Object} per {@code NEIGHBOURHOODS} row; the headless loader
-     * keeps only that function's energy-total half and strips the GIS-object half as client-side, so
-     * {@code em.pop_GIS_Objects} is empty here (measured: 0 objects on both datasets). The rows themselves carry
-     * a name, a centroid and a WKT polygon, so this endpoint reads them read-only via
-     * {@link NeighbourhoodRegions} — the client-side half, done in the API layer, with the loader's own verbatim
-     * WKT parser and without touching a single loader file.
+     * <p><b>Where the data comes from.</b> {@code f_createGISRegions} builds one {@code GIS_Object} per
+     * {@code NEIGHBOURHOODS} row, carrying the row's id, name, centroid and WKT polygon, so the regions are
+     * read straight off {@code em.pop_GIS_Objects}. The WKT is parsed with the loader's own verbatim
+     * {@code f_createGISObjectTokens}, so there is exactly one parser and one coordinate convention.
      *
      * <p><b>Membership.</b> AnyLogic fills {@code c_containedGridConnections} with its GIS runtime's containment
      * test; there is no such runtime headless, so containment is an even-odd ray cast over the same ring
-     * ({@link NeighbourhoodRegions#contains}). Stated, not hidden: {@code membership: "point-in-polygon"} rides
+     * ({@link GISUtil#isPointInPolygon}). Stated, not hidden: {@code membership: "point-in-polygon"} rides
      * along on every region so the frontend can say so on screen.
      *
-     * <p><b>Declared fallback.</b> A project whose database has no {@code NEIGHBOURHOODS} table, or whose rows
-     * carry no usable polygon, yields an empty array — and the filter then stays visibly blocked with its true
-     * reason instead of being fed an invented boundary. Nothing here invents geometry.
+     * <p><b>Declared fallback.</b> A project whose rows carry no usable polygon yields {@code polygon: null} and
+     * an empty membership list — the filter then stays visibly blocked with its true reason instead of being fed
+     * an invented boundary. Nothing here invents geometry.
      *
      * <p>Fills {@code regionOfGc} as a side effect (gcId &rarr; region id) so {@code /geo.connections[]} can
      * carry the membership straight on the connection.
      */
-    private List<Object> regionObjects(EnergyModel em, String dataset, Map<String, String> regionOfGc) {
+    private List<Object> regionObjects(EnergyModel em, Map<String, String> regionOfGc) {
         List<Object> out = new ArrayList<>();
-        List<NeighbourhoodRegions.Region> rows;
-        try {
-            rows = NeighbourhoodRegions.read(sessions.dbPath(dataset));
-        } catch (RuntimeException e) {
-            return out; // unknown dataset / unreadable db: no regions, filter stays blocked-honest
-        }
-        for (NeighbourhoodRegions.Region r : rows) {
-            // The NEIGHBOURHOODS table also carries the project's ANTI_LAYER mask (the "Anti-laag" cut-out row,
-            // present in both demo datasets). It is a drawing mask, not a neighbourhood, and offering it as a
-            // selectable area would be wrong — so only real area types are emitted.
-            if ("ANTI_LAYER".equals(r.type())) continue;
-            String id = r.code() != null && !r.code().isBlank() ? r.code() : r.name();
+        for (GIS_Object region : em.pop_GIS_Objects) {
+            // pop_GIS_Objects holds every GIS object the loader makes - cables, chargers, batteries, solar- and
+            // windfarms, parking spaces - and the NEIGHBOURHOODS table's ANTI_LAYER drawing mask on top of that.
+            // Only the two neighbourhood area types are selectable areas, so this is an allowlist, not a skip.
+            if (region.p_GISObjectType != OL_GISObjectType.REGION && region.p_GISObjectType != OL_GISObjectType.NEIGHBOURHOOD) continue;
+            String id = region.p_id;
             if (id == null || id.isBlank()) continue;
+            double[] points = regionRing(region);
             LinkedHashMap<String, Object> m = new LinkedHashMap<>();
             m.put("id", id);
-            m.put("name", r.name());
-            m.put("type", r.type());
-            m.put("lat", r.lat());
-            m.put("lon", r.lon());
+            m.put("name", region.p_annotation);
+            m.put("type", region.p_GISObjectType != null ? region.p_GISObjectType.toString() : null);
+            m.put("lat", region.p_latitude);
+            m.put("lon", region.p_longitude);
             List<Object> ring = null;
-            if (r.points() != null) {
-                ring = new ArrayList<>(r.points().length / 2);
-                for (int i = 0; i + 1 < r.points().length; i += 2) {
-                    ring.add(new double[] {r.points()[i], r.points()[i + 1]});
+            if (points != null) {
+                ring = new ArrayList<>(points.length / 2);
+                for (int i = 0; i + 1 < points.length; i += 2) {
+                    ring.add(new double[] {points[i], points[i + 1]});
                 }
             }
             m.put("polygon", ring);
             m.put("membership", "point-in-polygon");
             List<String> gcIds = new ArrayList<>();
-            if (r.points() != null) {
+            if (points != null) {
                 for (GridConnection gc : em.c_gridConnections) {
                     if (gc.p_latitude == 0 && gc.p_longitude == 0) continue;
                     if (regionOfGc.containsKey(gc.p_gridConnectionID)) continue; // first region wins, stable order
-                    if (NeighbourhoodRegions.contains(r.points(), gc.p_latitude, gc.p_longitude)) {
+                    if (GISUtil.isPointInPolygon(points, gc.p_latitude, gc.p_longitude)) {
                         gcIds.add(gc.p_gridConnectionID);
                         regionOfGc.put(gc.p_gridConnectionID, id);
                     }
@@ -602,6 +594,16 @@ public final class CatalogServer {
             out.add(m);
         }
         return out;
+    }
+
+    // Flat lat-first ring for a region, or null when the row carries no polygon or an unparseable one
+    private static double[] regionRing(GIS_Object region) {
+        if (region.p_GISRegion_coords == null || region.p_GISRegion_coords.isBlank()) { return null; }
+        try {
+            return GISBuilder.f_createGISObjectTokens(region.p_GISRegion_coords, region.p_GISObjectType);
+        } catch (RuntimeException e) {
+            return null; // malformed WKT: honest null for this one region
+        }
     }
 
     /**

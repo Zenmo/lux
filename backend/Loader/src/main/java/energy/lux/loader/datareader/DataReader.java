@@ -1,4 +1,4 @@
-package energy.lux.loader;
+package energy.lux.loader.datareader;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -15,6 +15,8 @@ import energy.lux.engine.optionlists.OL_GridNodeType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.optionlists.OL_ParkingSpaceType;
 import energy.lux.engine.optionlists.OL_VehicleType;
+import energy.lux.loader.ProjectSettings;
+import energy.lux.loader.User;
 import energy.lux.loader.datarecords.BatteryData;
 import energy.lux.loader.datarecords.BuildingData;
 import energy.lux.loader.datarecords.CableData;
@@ -105,7 +107,7 @@ public class DataReader implements AutoCloseable {
             setCustomProfiles_data(dataDir, project);
             setChargerProfiles_data(dataDir, project);
             setGridNode_data(dataDir, project);
-            setBuilding_data(dataDir, project);
+            setBuildingData(dataDir, project);
             setSolarfarm_data(dataDir, project);
             setWindfarm_data(dataDir, project);
             setElectrolyser_data(dataDir, project);
@@ -118,7 +120,7 @@ public class DataReader implements AutoCloseable {
             throw new RuntimeException("read() failed reading from " + dataDir, e);
         }
 
-        if (user.NBHAccessType != OL_UserNBHAccessType.FULL) {
+        if (user.NBHAccessType() != OL_UserNBHAccessType.FULL) {
             f_removeObjectsNotInActiveNBH(user);
         }
     }
@@ -193,45 +195,16 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    protected void setBuilding_data(Path dataDir, ProjectSettings project) throws IOException {
+    protected void setBuildingData(Path dataDir, ProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, BUILDINGS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
-                String purpose    = r.getString("purpose");
-                String buildingId = stripPanduid(r.getString("building_id"));
-                BuildingData b = BuildingData.builder()
-                        .address_id(r.getString("address_id"))
-                        .building_id(buildingId)
-                        .streetname(r.getString("streetname"))
-                        .house_number(r.getIntN("house_number"))
-                        .house_letter(r.getString("house_letter"))
-                        .house_addition(r.getString("house_addition"))
-                        .postalcode(r.getString("postalcode"))
-                        .city(r.getString("city"))
-                        .build_year(r.getIntN("build_year"))
-                        .status(r.getString("status"))
-                        .purpose(purpose)
-                        .address_floor_surface_m2(r.getDoubleN("address_floor_surface_m2"))
-                        .polygon_area_m2(r.getDoubleN("polygon_area_m2"))
-                        .annotation(r.getString("annotation"))
-                        .extra_info(r.getString("extra_info"))
-                        .electricity_consumption_kwhpa(r.getDoubleN("electricity_consumption_kwhpa"))
-                        .gas_consumption_m3pa(r.getDoubleN("gas_consumption_m3pa"))
-                        .pv_orientation(pvOrientationN(r.getString("pv_orientation")))
-                        .energy_label(PBLUtil.getEnergyLabelOption(r.getString("energy_label")))
-                        .has_private_parking(r.getBooleanN("private_parking"))
-                        .gridnode_id(r.getString("gridnode_id"))
-                        .latitude(r.getDoubleN("latitude"))
-                        .longitude(r.getDoubleN("longitude"))
-                        .polygon(r.getString("polygon"))
-                        .heating_type(PBLUtil.getHeatingTypeOptionFromPBLData(r.getString("heating_type")))
-                        .use_pbl_data(false)
-                        .cooking_type(PBLUtil.getPBLCookingTypeOptionFromPBLData(r.getString("cooking_type")))
-                        .insulation_label(PBLUtil.getInsulationLabelOption(r.getString("insulation_label")))
-                        .build();
-                if (purpose != null && !purpose.contains("woonfunctie")) {
+                //Create the building data package
+                BuildingData b = f_buildingRecordBuilder(r);
+                //Determine how each building/address should be loaded in
+                if (b.purpose() != null && !b.purpose().contains("woonfunctie")) {
                     c_companyBuilding_data.add(b);
                 }
-                else if (purpose != null && purpose.contains("woonfunctie")) {
+                else if (b.purpose() != null && b.purpose().contains("woonfunctie")) {
                     c_houseBuilding_data.add(b);
                 }
                 else {
@@ -239,6 +212,53 @@ public class DataReader implements AutoCloseable {
                 }
             }
         }
+    }
+
+    //Used by setBuildingData to read the data and build the data records
+    protected BuildingData f_buildingRecordBuilder(RowReader r) {
+        return  BuildingData.builder()
+                .address_id(r.getString("address_id"))
+                .building_id(stripPanduid(r.getString("building_id")))
+                .streetname(r.getString("streetname"))
+                .house_number(r.getIntN("house_number"))
+                .house_letter(r.getString("house_letter"))
+                .house_addition(r.getString("house_addition"))
+                .postalcode(r.getString("postalcode"))
+                .city(r.getString("city"))
+                .build_year(r.getIntN("build_year"))
+                .status(r.getString("status"))
+                .purpose(r.getString("purpose"))
+                .address_floor_surface_m2(r.getDoubleN("address_floor_surface_m2"))
+                .polygon_area_m2(r.getDoubleN("polygon_area_m2"))
+                .gc_id(r.getString("gc_id"))
+                .annotation(r.getString("annotation"))
+                .extra_info(r.getString("extra_info"))
+                .gridnode_id(r.getString("gridnode_id"))
+                .latitude(r.getDoubleN("latitude"))
+                .longitude(r.getDoubleN("longitude"))
+                .polygon(r.getString("polygon"))
+
+                //Energy information (Currently only used by houses)
+                .electricity_consumption_kwhpa(r.getDoubleN("electricity_consumption_kwhpa"))
+                .gas_consumption_m3pa(r.getDoubleN("gas_consumption_m3pa"))
+                .contracted_capacity_kw(r.getDoubleN("contracted_capacity_kw"))
+                .energy_label(PBLUtil.getEnergyLabelOption(r.getString("energy_label")))
+                .pv_installed_kwp(r.getDoubleN("pv_installed_kwp"))
+                .pv_potential_kwp(r.getDoubleN("pv_potential_kwp"))
+                .pv_orientation(pvOrientationN(r.getString("pv_orientation")))
+                .has_private_parking(r.getBooleanN("private_parking"))
+
+                //For PBL heating
+                .use_pbl_data(!Boolean.FALSE.equals(r.getBooleanN("use_pbl_data"))) // true when the column or the cell is absent
+                .cooking_type(PBLUtil.getPBLCookingTypeOptionFromPBLData(r.getString("cooking_type")))//still needs to be updated
+                .heating_type(PBLUtil.getHeatingTypeOptionFromPBLData(r.getString("heating_type")))
+                .dwelling_type(PBLUtil.getPBLDwellingTypeOption(r.getString("dwelling_type")))
+                .ownership_type(PBLUtil.getPBLOwnershipTypeOption(r.getString("ownership_type")))
+                .insulation_label(PBLUtil.getInsulationLabelOption(r.getString("insulation_label")))
+                .local_factor(r.getDoubleN("local_factor"))
+                .regional_climate_correction_factor(r.getDoubleN("regional_climate_correction_factor"))
+
+                .build();
     }
 
     protected void setSolarfarm_data(Path dataDir, ProjectSettings project) throws IOException {
@@ -512,9 +532,9 @@ public class DataReader implements AutoCloseable {
     // ---------------------------------------------------------------- NBH access
 
     protected boolean NBHIsActive(String NBHCode, User user) {
-        if (user.NBHAccessType == OL_UserNBHAccessType.FULL) return true;
-        return user.NBHAccessType == OL_UserNBHAccessType.SPECIFIED
-                && user.accessibleNBH.contains(NBHCode);
+        if (user.NBHAccessType() == OL_UserNBHAccessType.FULL) return true;
+        return user.NBHAccessType() == OL_UserNBHAccessType.SPECIFIED
+                && user.accessibleNBH().contains(NBHCode);
     }
 
     // ---------------------------------------------------------------- NBH filtering
@@ -535,7 +555,7 @@ public class DataReader implements AutoCloseable {
     }
 
     public boolean f_isLocatedInActiveNBH(double lat, double lon, User user) {
-        if (user.NBHAccessType == OL_UserNBHAccessType.FULL) return true;
+        if (user.NBHAccessType() == OL_UserNBHAccessType.FULL) return true;
         for (NeighbourhoodData activeNBH : c_neighbourhood_data) {
             throw new RuntimeException("FIX FOR NEW GIS SETUP");
             /*

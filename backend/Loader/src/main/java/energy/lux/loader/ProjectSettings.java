@@ -3,7 +3,6 @@ package energy.lux.loader;
 import java.nio.file.Path;
 import java.util.List;
 
-import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.loader.optionlists.OL_SurveyType;
 
@@ -50,9 +49,6 @@ public class ProjectSettings {
 		Integer total_vans_companies;
 		Integer total_trucks_companies;
 
-		//Project data parameters
-		Double gridnode_profile_timestep_hr;
-
 		//Simulation settings (Time)
 		@lombok.Builder.Default
 		int start_year = 2025;
@@ -78,10 +74,7 @@ public class ProjectSettings {
 										//--> Put on 'false' to prevent electric assets from being made on top of real
 										//electricity total or profile, to prevent wrong energy totals.
 		boolean run_headless_at_startup;// Runs year simulation on starting of the model
-		// ArrayList<String> subscopes_to_simulate;	// Selected subscopes to simulate (used for larger models that have memory/speed problems).
-		@lombok.Builder.Default
-		OL_GridNodeProfileLoaderType gridnode_profile_loader_type = OL_GridNodeProfileLoaderType.NET_LOAD; // Not working yet -> Move to Gridnode builder.
-
+		List<String> subscopesToSimulate;	// Selected subscopes to simulate (used for larger models that have memory/speed problems).
 
 		//Simulation settings (UI)
 		@lombok.Builder.Default

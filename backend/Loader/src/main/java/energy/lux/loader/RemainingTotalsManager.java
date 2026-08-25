@@ -7,6 +7,7 @@ import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.utils.GISUtil;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.dataclasses.RemainingTotals;
 import energy.lux.loader.datarecords.*;
@@ -393,11 +394,17 @@ public class RemainingTotalsManager {
         }
     }
 
+    //Headless has no client-side gisRegion, so test the GC against the stored WKT polygon instead
+    private static boolean f_GCIsInGISObject(GIS_Object gisObject, GridConnection GC) {
+    	if (gisObject.p_GISRegion_coords == null || gisObject.p_GISRegion_coords.isBlank()) { return false; }
+    	return GISUtil.isPointInPolygon(GISBuilder.f_createGISObjectTokens(gisObject.p_GISRegion_coords, gisObject.p_GISObjectType), GC.p_latitude, GC.p_longitude);
+    }
+
     ////Get NBH id where GC is located in that has a 'RemainingTotals', if not: return backup.
     private String getNBHIdOfGC(GridConnection GC) {
     	String idNBH = this.remainingModelTotalName;
     	if(GC != null) {
-    		GIS_Object area = findFirst(GC.energyModel.pop_GIS_Objects, nbh -> nbh.p_GISObjectType == OL_GISObjectType.REGION && nbh.gisRegion.contains(GC.p_latitude, GC.p_longitude));
+    		GIS_Object area = findFirst(GC.energyModel.pop_GIS_Objects, nbh -> nbh.p_GISObjectType == OL_GISObjectType.REGION && f_GCIsInGISObject(nbh, GC));
         	if(area != null && remainingTotalsMap.containsKey(area.p_id)){
         		idNBH = area.p_id;
         	}

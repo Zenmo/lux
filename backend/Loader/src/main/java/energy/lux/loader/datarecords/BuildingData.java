@@ -11,7 +11,7 @@ import energy.lux.engine.optionlists.OL_PVOrientation;
 /**
  * BuildingData
  */
-@lombok.Builder
+@lombok.Builder(toBuilder = true)
 @lombok.Value
 @lombok.experimental.Accessors(fluent = true)
 public class BuildingData {
@@ -50,7 +50,7 @@ public class BuildingData {
 	String heatnode_id;
 
 	//PBL data
-	boolean use_pbl_data;
+	boolean use_pbl_data; // Maybe in project settings instead ?
 	OL_PBL_DwellingType dwelling_type;
 	OL_PBL_OwnershipType ownership_type;
 	OL_HouseholdCookingMethod cooking_type;
