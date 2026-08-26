@@ -1,8 +1,8 @@
 package energy.lux.server
 
 import energy.lux.dto.ResultsData
-import energy.lux.dto.ResultsScope
 import energy.lux.dto.ResultsKpis
+import energy.lux.dto.ResultsScope
 import energy.lux.engine.EnergyModel
 import energy.lux.loader.ProjectSettings
 import energy.lux.service.FixtureSession
@@ -159,6 +159,28 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         assertEquals("*", response.header("access-control-allow-origin"))
+    }
+
+    @Test
+    fun getGeoReturnsTopologyShell() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(Request(GET, "/geo?dataset=businesspark"))
+
+        assertEquals(OK, response.status)
+        assertTrue(response.bodyString().contains("gridNodes"))
+        assertTrue(response.bodyString().contains("connections"))
+        assertTrue(response.bodyString().contains("buildings"))
+        assertTrue(response.bodyString().contains("regions"))
+    }
+
+    @Test
+    fun getScopeWithoutIdIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(Request(GET, "/scope?dataset=businesspark&type=gc"))
+
+        assertEquals(BAD_REQUEST, response.status)
     }
 
     private fun sessionsWith(session: FixtureSession) =

@@ -2,9 +2,7 @@ package energy.lux.uiservices.server;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.*;
 import energy.lux.engine.*;
-import energy.lux.engine.actors.EnergyCoop;
-import energy.lux.engine.gis.*;
-import energy.lux.engine.gridconnections.GCPublicCharger;
+import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.*;
@@ -31,10 +29,6 @@ import java.util.concurrent.*;
  *   <li>{@code GET  /catalog?dataset=businesspark|woonwijk} — slider metadata + current values + scenario list</li>
  *   <li>{@code POST /values?dataset=...} — body {@code {scenario?, values?}}; applies a whole batch, runs ONE
  *       {@code f_runRapidSimulation}, returns the {@code toUiJson} payload + {@code appliedValues}</li>
- *   <li>{@code GET  /results?dataset=...} — the current {@code toUiJson} payload (no recompute)</li>
- *   <li>{@code GET  /scope?dataset=...&type=gc|node&id=...} — on-demand per-scope detail (L4.4): one
- *       GridConnection's or GridNode's KPI scalars + week slices + load-duration curves, for the
- *       map-click detail charts (no recompute; the bulk payload stays small)</li>
  *   <li>{@code GET/POST /capacity-sharing?dataset=...} — the hub configurator's control metadata + contract
  *       state (GET) and its one mutating action, create/clear a capacity-sharing contract (POST)</li>
  * </ul>
@@ -65,16 +59,12 @@ public final class CatalogServer {
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         server.createContext("/catalog", this::handleCatalog);
         server.createContext("/values", this::handleValues);
-        server.createContext("/results", this::handleResults);
-        server.createContext("/scope", this::handleScope);
-        server.createContext("/coop", this::handleCoop);
-        server.createContext("/geo", this::handleGeo);
         server.createContext("/company", this::handleCompany);
         server.createContext("/capacity-sharing", this::handleCapacitySharing);
         server.setExecutor(Executors.newFixedThreadPool(4));
         server.start();
         System.out.println("[CatalogServer] listening on http://localhost:" + port
-                + "  (endpoints: /catalog /values /results /scope /coop /geo /company /capacity-sharing"
+                + "  (endpoints: /catalog /values /company /capacity-sharing"
                 + " ; ?dataset=businesspark|woonwijk)");
     }
 
@@ -87,95 +77,6 @@ public final class CatalogServer {
             synchronized (s) {
                 sendJson(ex, 200, mapper.writeValueAsString(s.catalog.toMap(s.em, s.scenario)));
             }
-        } catch (Exception e) {
-            sendError(ex, e);
-        }
-    }
-
-    private void handleResults(HttpExchange ex) throws IOException {
-        if (preflight(ex)) return;
-        try {
-            SimulationSession s = sessions.getSession(datasetParam(ex));
-            synchronized (s) {
-                sendJson(ex, 200, serializer.toJson(resultsPayload(s)));
-            }
-        } catch (Exception e) {
-            sendError(ex, e);
-        }
-    }
-
-    /**
-     * {@code GET /scope?dataset=...&type=gc|node&id=...} — on-demand per-scope detail (L4.4, map click ->
-     * detail charts): {@code type=gc} serves one GridConnection ({@link RapidRunSerializer#gcDetailMap}),
-     * {@code type=node} one GridNode/trafo ({@link RapidRunSerializer#nodeDetailMap}). Reads the accumulators
-     * of the LAST rapid run — no recompute — so the bulk {@code /results} payload can stay scalar-only per
-     * scope. Unknown id or type answers 404.
-     */
-    private void handleScope(HttpExchange ex) throws IOException {
-        if (preflight(ex)) return;
-        try {
-            Map<String, String> q = queryParams(ex.getRequestURI());
-            String type = q.getOrDefault("type", "gc");
-            String id = q.get("id");
-            if (id == null || id.isBlank()) {
-                sendJson(ex, 400, "{\"error\":\"missing id parameter\"}");
-                return;
-            }
-            SimulationSession s = sessions.getSession(datasetParam(ex));
-            synchronized (s) {
-                Map<String, Object> payload = switch (type) {
-                    case "gc" -> serializer.gcDetailMap(s.em, id);
-                    case "node" -> serializer.nodeDetailMap(s.em, id);
-                    default -> throw new IllegalArgumentException("unknown scope type: " + type + " (use gc|node)");
-                };
-                sendJson(ex, 200, serializer.toJson(payload));
-            }
-        } catch (IllegalArgumentException e) {
-            sendJson(ex, 404, "{\"error\":" + mapper.writeValueAsString(e.getMessage()) + "}");
-        } catch (Exception e) {
-            sendError(ex, e);
-        }
-    }
-
-    /**
-     * {@code GET /coop?dataset=...&ids=id1,id2,...} or {@code POST /coop?dataset=...} with body {@code {ids:[...]}}
-     * — on-demand EnergyCoop-aggregatie (L4.5, GTO- + gelijktijdigheid-grafieken). Bouwt een TIJDELIJKE
-     * {@link EnergyCoop} over de opgegeven GridConnections (het headless-equivalent van de
-     * UI-route "selecteer gebouwen -> synthetische coop"), leest de geaggregeerde payload
-     * ({@link RapidRunSerializer#coopDetailMap}) en verwijdert de coop weer — de Huidige-baseline verandert niet
-     * en er wordt niets herrekend. Draait onder de sessie-lock zodat het add/read/remove nooit een recompute of
-     * lees kruist. Minstens 2 bekende id's nodig; een onbekend id of minder dan 2 antwoordt 400. Body/query-ids
-     * komen van de gebruiker (kaartselectie), niet uit waargenomen content.
-     */
-    @SuppressWarnings("unchecked")
-    private void handleCoop(HttpExchange ex) throws IOException {
-        if (preflight(ex)) return;
-        try {
-            List<String> ids = new ArrayList<>();
-            if ("POST".equalsIgnoreCase(ex.getRequestMethod())) {
-                Map<String, Object> body = readJsonBody(ex);
-                if (body.get("ids") instanceof List<?> list) {
-                    for (Object o : list) if (o != null) ids.add(String.valueOf(o));
-                }
-            } else {
-                String idsParam = queryParams(ex.getRequestURI()).get("ids");
-                if (idsParam != null && !idsParam.isBlank()) {
-                    for (String id : idsParam.split(",")) {
-                        String trimmed = id.trim();
-                        if (!trimmed.isEmpty()) ids.add(trimmed);
-                    }
-                }
-            }
-            if (ids.isEmpty()) {
-                sendJson(ex, 400, "{\"error\":\"missing ids (query ?ids=a,b or POST body {\\\"ids\\\":[...]})\"}");
-                return;
-            }
-            SimulationSession s = sessions.getSession(datasetParam(ex));
-            synchronized (s) {
-                sendJson(ex, 200, serializer.toJson(serializer.coopDetailMap(s.em, ids)));
-            }
-        } catch (IllegalArgumentException e) {
-            sendJson(ex, 400, "{\"error\":" + mapper.writeValueAsString(e.getMessage()) + "}");
         } catch (Exception e) {
             sendError(ex, e);
         }
@@ -467,241 +368,6 @@ public final class CatalogServer {
         return o instanceof Number n ? n.doubleValue() : fallback;
     }
 
-    /**
-     * {@code GET /geo?dataset=...} — the geographic topology for the map layer: grid nodes (with lat/lon +
-     * electric parent), active grid connections (with lat/lon + parent node), and — since G3-U5 — the
-     * ENGINE-PROVIDED building outlines with the grid-connection ids they contain. The frontend derives the grid
-     * LINES from each node/connection to its parent. Static per dataset (topology does not change with sliders),
-     * so no recompute. Elements without coordinates (0,0) are skipped.
-     *
-     * <p><b>v2 (G3-U5), issue #14's hard rule — the map uses ONLY engine-provided GIS.</b> The {@code buildings}
-     * array is built from {@code em.pop_GIS_Buildings}: each entry carries the polygon the loader read from the
-     * project database, parsed with the loader's own verbatim {@code f_createGISObjectTokens}, plus
-     * {@code gridConnectionIds} from {@code c_containedGridConnections} — which is exactly the multi-GC picker's
-     * data path (one click on a pand can select several connections). No static file, no re-derived geometry.
-     *
-     * <p><b>PROVISIONAL.</b> This endpoint's SHAPE will be reshaped under Erik's API design (issue #2); it is
-     * additive here (the pre-existing {@code gridNodes} and {@code connections} keys are untouched) so nothing
-     * that already consumes it breaks. Like every G3 addition, it moves to the middle layer when the design lands.
-     */
-    private void handleGeo(HttpExchange ex) throws IOException {
-        if (preflight(ex)) return;
-        try {
-            String dataset = datasetParam(ex);
-            SimulationSession s = sessions.getSession(dataset);
-            synchronized (s) {
-                sendJson(ex, 200, mapper.writeValueAsString(geoPayload(s.em, dataset)));
-            }
-        } catch (Exception e) {
-            sendError(ex, e);
-        }
-    }
-
-    private Map<String, Object> geoPayload(EnergyModel em, String dataset) {
-        // G5-B1: which region/neighbourhood each connection sits in, so the SELECTED_NEIGHBORHOOD filter has a
-        // real membership test instead of a guess. Built once, read below per connection.
-        Map<String, String> regionOfGc = new LinkedHashMap<>();
-        List<Object> regions = regionObjects(em, regionOfGc);
-        List<Object> nodes = new ArrayList<>();
-        for (GridNode n : em.pop_gridNodes) {
-            if (n.p_latitude == 0 && n.p_longitude == 0) continue;
-            LinkedHashMap<String, Object> m = new LinkedHashMap<>();
-            m.put("id", n.p_gridNodeID);
-            m.put("type", n.p_nodeType != null ? n.p_nodeType.toString() : null);
-            m.put("lat", n.p_latitude);
-            m.put("lon", n.p_longitude);
-            m.put("parentId", n.p_parentNodeID);
-            nodes.add(m);
-        }
-        List<Object> conns = new ArrayList<>();
-        for (GridConnection gc : em.c_gridConnections) {
-            if (gc.p_latitude == 0 && gc.p_longitude == 0) continue;
-            LinkedHashMap<String, Object> m = new LinkedHashMap<>();
-            m.put("id", gc.p_gridConnectionID);
-            m.put("scope", gc.getScope() != null ? gc.getScope().toString() : null);
-            m.put("lat", gc.p_latitude);
-            m.put("lon", gc.p_longitude);
-            m.put("parentId", gc.p_parentNodeElectricID);
-            m.put("regionId", regionOfGc.get(gc.p_gridConnectionID)); // G5-B1, appended; null = in no region
-            // Publieke laadpalen dragen sinds vandaag hun eigen coordinaat (ChargingStationBuilder las die niet,
-            // dus stonden ze allemaal op (0,0) en vielen ze weg tegen de lat/lon-controle hierboven). Ze krijgen
-            // een eigen merk mee, hun AAN/UIT-stand - die de schuif "Actieve laadpalen in gebied" verzet - en de
-            // WKT van de rij als die er een heeft. Alleen dat laatste is optioneel: Woonwijk vult de kolom niet,
-            // Bedrijventerrein wel (CS1), dus de kaart moet met allebei overweg kunnen.
-            // De losse ASSETS met een eigen vorm: laadpaal, zonnepark, windpark en netbatterij. Hun bouwers
-            // hangen er allemaal een GIS_Object aan (OL_GISObjectType CHARGER / SOLARFARM / WINDFARM / BATTERY),
-            // dus het type van DAT object is meteen de soort - de aansluiting hoeft er niet op te worden
-            // uitgevraagd. Panden blijven hier expres buiten: die hebben ook een GIS-object, maar hun omtrekken
-            // staan al in `buildings` en zouden dit antwoord verdubbelen.
-            List<GIS_Object> shapes = assetShapes(gc);
-            if (!shapes.isEmpty()) {
-                // MEERVOUD, niet enkelvoud: een aansluiting kan er meerdere dragen. Het windpark van
-                // Bedrijventerrein is het geval dat dat aantoont - vier rijen in Windfarms_*.xlsx met DEZELFDE
-                // gc_id (WF1), elk met een eigen polygon, dus vier molens aan een aansluiting. De bouwer hangt
-                // ze alle vier aan c_connectedGISObjects; hier kwam er tot nu toe maar een van door.
-                List<Object> rings = new ArrayList<>();
-                for (GIS_Object shape : shapes) rings.add(polygonRing(shape.p_GISRegion_coords, shape.p_GISObjectType));
-                m.put("gisType", shapes.get(0).p_GISObjectType.toString());
-                m.put("active", gc.v_isActive);
-                m.put("polygons", rings);
-            }
-            conns.add(m);
-        }
-        LinkedHashMap<String, Object> root = new LinkedHashMap<>();
-        root.put("gridNodes", nodes);
-        root.put("connections", conns);
-        root.put("buildings", buildingPolygons(em)); // G3-U5, appended: engine-provided outlines + GC ids
-        root.put("regions", regions);                // G5-B1, appended: REGION/NEIGHBOURHOOD GIS objects
-        return root;
-    }
-
-    /**
-     * G5-B1 — the neighbourhood/region polygons the "geselecteerde buurt" filter tests membership against,
-     * with the grid connections each one contains.
-     *
-     * <p><b>Where the data comes from.</b> {@code f_createGISRegions} builds one {@code GIS_Object} per
-     * {@code NEIGHBOURHOODS} row, carrying the row's id, name, centroid and WKT polygon, so the regions are
-     * read straight off {@code em.pop_GIS_Objects}. The WKT is parsed with the loader's own verbatim
-     * {@code f_createGISObjectTokens}, so there is exactly one parser and one coordinate convention.
-     *
-     * <p><b>Membership.</b> AnyLogic fills {@code c_containedGridConnections} with its GIS runtime's containment
-     * test; there is no such runtime headless, so containment is an even-odd ray cast over the same ring
-     * ({@link GISUtil#isPointInPolygon}). Stated, not hidden: {@code membership: "point-in-polygon"} rides
-     * along on every region so the frontend can say so on screen.
-     *
-     * <p><b>Declared fallback.</b> A project whose rows carry no usable polygon yields {@code polygon: null} and
-     * an empty membership list — the filter then stays visibly blocked with its true reason instead of being fed
-     * an invented boundary. Nothing here invents geometry.
-     *
-     * <p>Fills {@code regionOfGc} as a side effect (gcId &rarr; region id) so {@code /geo.connections[]} can
-     * carry the membership straight on the connection.
-     */
-    private List<Object> regionObjects(EnergyModel em, Map<String, String> regionOfGc) {
-        List<Object> out = new ArrayList<>();
-        for (GIS_Object region : em.pop_GIS_Objects) {
-            // pop_GIS_Objects holds every GIS object the loader makes - cables, chargers, batteries, solar- and
-            // windfarms, parking spaces - and the NEIGHBOURHOODS table's ANTI_LAYER drawing mask on top of that.
-            // Only the two neighbourhood area types are selectable areas, so this is an allowlist, not a skip.
-            if (region.p_GISObjectType != OL_GISObjectType.REGION && region.p_GISObjectType != OL_GISObjectType.NEIGHBOURHOOD) continue;
-            String id = region.p_id;
-            if (id == null || id.isBlank()) continue;
-            double[] points = regionRing(region);
-            LinkedHashMap<String, Object> m = new LinkedHashMap<>();
-            m.put("id", id);
-            m.put("name", region.p_annotation);
-            m.put("type", region.p_GISObjectType != null ? region.p_GISObjectType.toString() : null);
-            m.put("lat", region.p_latitude);
-            m.put("lon", region.p_longitude);
-            List<Object> ring = null;
-            if (points != null) {
-                ring = new ArrayList<>(points.length / 2);
-                for (int i = 0; i + 1 < points.length; i += 2) {
-                    ring.add(new double[] {points[i], points[i + 1]});
-                }
-            }
-            m.put("polygon", ring);
-            m.put("membership", "point-in-polygon");
-            List<String> gcIds = new ArrayList<>();
-            if (points != null) {
-                for (GridConnection gc : em.c_gridConnections) {
-                    if (gc.p_latitude == 0 && gc.p_longitude == 0) continue;
-                    if (regionOfGc.containsKey(gc.p_gridConnectionID)) continue; // first region wins, stable order
-                    if (GISUtil.isPointInPolygon(points, gc.p_latitude, gc.p_longitude)) {
-                        gcIds.add(gc.p_gridConnectionID);
-                        regionOfGc.put(gc.p_gridConnectionID, id);
-                    }
-                }
-            }
-            m.put("gridConnectionIds", gcIds);
-            m.put("connectionCount", gcIds.size());
-            out.add(m);
-        }
-        return out;
-    }
-
-    // Flat lat-first ring for a region, or null when the row carries no polygon or an unparseable one
-    private static double[] regionRing(GIS_Object region) {
-        if (region.p_GISRegion_coords == null || region.p_GISRegion_coords.isBlank()) { return null; }
-        try {
-            return GISBuilder.f_createGISObjectTokens(region.p_GISRegion_coords, region.p_GISObjectType);
-        } catch (RuntimeException e) {
-            return null; // malformed WKT: honest null for this one region
-        }
-    }
-
-    /**
-     * G3-U5 — the engine's own building outlines. Every {@link GIS_Building} carries the WKT the loader read
-     * from the project database ({@code p_GISRegion_coords}); it is parsed here with the loader's OWN verbatim
-     * {@code f_createGISObjectTokens}, so there is exactly one parser and one coordinate convention in the
-     * codebase. That parser returns AnyLogic's flat lat-first array {@code [lat1, lon1, lat2, lon2, …]} — the
-     * literal value {@code gisRegion.getPoints()} returns; the only thing done here is regrouping it into
-     * {@code [[lat, lon], …]} pairs, which is presentation packaging, not a transform.
-     *
-     * <p>Buildings without a polygon are emitted with {@code polygon: null} rather than dropped: they still
-     * carry their id, centroid and grid-connection ids, and silently losing a clickable object would be worse
-     * than an honest null. A malformed WKT is reported the same way instead of taking the whole endpoint down.
-     */
-    /** De GIS-objecttypes die als LOSSE asset op de kaart horen - panden niet, die gaan via `buildings`. */
-    private static final Set<OL_GISObjectType> ASSET_SHAPES = EnumSet.of(
-            OL_GISObjectType.CHARGER, OL_GISObjectType.SOLARFARM, OL_GISObjectType.WINDFARM, OL_GISObjectType.BATTERY);
-
-    private static List<GIS_Object> assetShapes(GridConnection gc) {
-        // ELK aangehaakt GIS-object van een asset-soort met een leesbare omtrek, in de volgorde waarin de loader
-        // ze aanhaakte (= de rijvolgorde van het databestand).
-        List<GIS_Object> out = new ArrayList<>();
-        for (GIS_Object obj : gc.c_connectedGISObjects) {
-            if (obj.p_GISObjectType == null || !ASSET_SHAPES.contains(obj.p_GISObjectType)) continue;
-            if (polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType) != null) out.add(obj);
-        }
-        return out;
-    }
-
-    private static List<Object> polygonRing(String wkt, OL_GISObjectType type) {
-        // Dezelfde verbatim loader-parser als de pand-omtrekken hierboven, met dezelfde hergroepering naar
-        // [[lat, lon], ...]. Het TYPE gaat mee omdat de parser er zelf op splitst (ANTI_LAYER voegt ringen samen,
-        // de rest neemt de eerste). Geen WKT (of onleesbare WKT) levert null op - eerlijk leeg, niet verzonnen.
-        if (wkt == null || wkt.isBlank()) return null;
-        try {
-            double[] pts = GISBuilder.f_createGISObjectTokens(wkt, type != null ? type : OL_GISObjectType.BUILDING);
-            List<Object> ring = new ArrayList<>(pts.length / 2);
-            for (int i = 0; i + 1 < pts.length; i += 2) ring.add(new double[] {pts[i], pts[i + 1]});
-            return ring;
-        } catch (RuntimeException e) {
-            return null;
-        }
-    }
-
-    private static List<Object> buildingPolygons(EnergyModel em) {
-        List<Object> out = new ArrayList<>();
-        for (GIS_Building b : em.pop_GIS_Buildings) {
-            LinkedHashMap<String, Object> m = new LinkedHashMap<>();
-            m.put("id", b.p_id);
-            m.put("annotation", b.p_annotation);
-            m.put("type", b.p_GISObjectType != null ? b.p_GISObjectType.toString() : null);
-            m.put("lat", b.p_latitude);
-            m.put("lon", b.p_longitude);
-            m.put("roofSurfaceArea_m2", b.p_roofSurfaceArea_m2);
-            List<Object> ring = null;
-            if (b.p_GISRegion_coords != null && !b.p_GISRegion_coords.isBlank()) {
-                try {
-                    double[] pts = GISBuilder.f_createGISObjectTokens(b.p_GISRegion_coords, b.p_GISObjectType);
-                    ring = new ArrayList<>(pts.length / 2);
-                    for (int i = 0; i + 1 < pts.length; i += 2) {
-                        ring.add(new double[] {pts[i], pts[i + 1]});
-                    }
-                } catch (RuntimeException e) {
-                    ring = null; // malformed WKT: honest null for this one building, endpoint stays up
-                }
-            }
-            m.put("polygon", ring);
-            List<String> gcIds = new ArrayList<>();
-            for (GridConnection gc : b.c_containedGridConnections) gcIds.add(gc.p_gridConnectionID);
-            m.put("gridConnectionIds", gcIds); // the multi-GC picker's data path
-            out.add(m);
-        }
-        return out;
-    }
-
     @SuppressWarnings("unchecked")
     private void handleValues(HttpExchange ex) throws IOException {
         if (preflight(ex)) return;
@@ -730,7 +396,7 @@ public final class CatalogServer {
                             EnergyModel fresh = sessions.createEnergyModel(s.dataset);
                             BusinessparkScenario.applyScenario(fresh, scenario, new LoaderRandom.Seeded(BP_SCENARIO_SEED));
                             s.em = fresh;
-                            modelWasReloaded = true;   // een VERS model heeft nog geen doorrekening: zie stap 3
+                            modelWasReloaded = true;
                             s.catalog = SliderCatalog.forProject(fresh, sessions.getDatasetSpec(s.dataset).getConfig());
                             s.appliedValues.clear(); // manual edits do not survive a fresh reload
                             s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
@@ -786,11 +452,13 @@ public final class CatalogServer {
     // ------------------------------------------------------------------ payload / session
 
     /** The {@code toUiJson} map + the echoed applied values + the live scenario/catalog values. */
+    @SuppressWarnings("unchecked")
     private Map<String, Object> resultsPayload(SimulationSession s) {
-        Map<String, Object> payload = serializer.toUiMap(s.em, s.scenarioLabel());
-        payload.put("scenario", s.scenario);
-        payload.put("appliedValues", s.appliedValues);
-        return payload;
+        try {
+            return mapper.readValue(s.getResults().toJsonString(), Map.class);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     // ------------------------------------------------------------------ http helpers

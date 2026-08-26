@@ -1,14 +1,21 @@
 package energy.lux.server
 
+import energy.lux.endpoints.CoopGetEndpoint
+import energy.lux.endpoints.CoopPostEndpoint
 import energy.lux.endpoints.DatasetsEndpoint
+import energy.lux.endpoints.GeoEndpoint
 import energy.lux.endpoints.RapidRunResultEndpoint
 import energy.lux.endpoints.ResultsDataEndpoint
+import energy.lux.endpoints.ResultsEndpoint
+import energy.lux.endpoints.ScopeEndpoint
 import energy.lux.endpoints.SessionSpecificEndpoint
 import energy.lux.service.SessionRegistry
+import energy.lux.service.SimulationSession
 import org.http4k.client.JavaHttpClient
 import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method
+import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status
 import org.http4k.core.Uri
@@ -68,6 +75,11 @@ fun createHandler(
             createSessionSpecificRouteHandler(sessions, RapidRunResultEndpoint()),
             createSessionSpecificRouteHandler(sessions, ResultsDataEndpoint()),
             DatasetsEndpoint(sessions).route,
+            createSessionSpecificRouteHandler(sessions, ResultsEndpoint()),
+            createSessionSpecificRouteHandler(sessions, ScopeEndpoint()),
+            createSessionSpecificRouteHandler(sessions, GeoEndpoint()),
+            createSessionSpecificRouteHandler(sessions, CoopGetEndpoint()),
+            createSessionSpecificRouteHandler(sessions, CoopPostEndpoint()),
             orElse bind fallback,
         )
     )
@@ -76,10 +88,15 @@ fun createHandler(
 fun createSessionSpecificRouteHandler(
     sessions: SessionRegistry,
     endpoint: SessionSpecificEndpoint,
-): RoutingHttpHandler = endpoint.route to { request ->
+): RoutingHttpHandler = endpoint.route to sessionHandler(sessions, endpoint::handle)
+
+private fun sessionHandler(
+    sessions: SessionRegistry,
+    handle: (SimulationSession, Request) -> Response,
+): HttpHandler = { request ->
     val dataset = request.query("dataset") ?: "businesspark"
     val session = sessions.getSession(dataset)
-    endpoint.handle(session, request)
+    handle(session, request)
 }
 
 /**

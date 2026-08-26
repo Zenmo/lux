@@ -12,6 +12,7 @@ import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import org.http4k.routing.bind
 
+/** Example typed rapid-run summary endpoint (`GET /simulation-result`). */
 class RapidRunResultEndpoint : SessionSpecificEndpoint {
     override val route = "/simulation-result" bind GET
 

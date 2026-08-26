@@ -10,8 +10,13 @@ data class Dataset(
     val label: String,
 )
 
+/**
+ * Response body of [energy.lux.endpoints.DatasetsEndpoint] (`GET /datasets`).
+ */
 @JsExport
 @Serializable
 data class DatasetList(
     val datasets: List<Dataset>,
-)
+) {
+    fun toJsonString(): String = encodeDto(serializer())
+}

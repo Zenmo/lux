@@ -54,13 +54,13 @@ export function getCatalog(dataset) {
 }
 
 /** Current toUiJson payload (KPIs + series + per-GC) without recomputing. */
-export function getResults(dataset) {
-  return json(`${API_BASE}/results?dataset=${encodeURIComponent(dataset)}`)
+export async function getResults(dataset) {
+  return JSON.parse((await client.fetchResults(dataset)).toJsonString())
 }
 
 /** Geographic topology for the map layer: grid nodes (lat/lon + parent) + connections (lat/lon). Static per dataset. */
-export function getGeo(dataset) {
-  return json(`${API_BASE}/geo?dataset=${encodeURIComponent(dataset)}`)
+export async function getGeo(dataset) {
+  return JSON.parse((await client.fetchGeo(dataset)).toJsonString())
 }
 
 /**
@@ -93,23 +93,15 @@ export function applyValues(dataset, values) {
  * On-demand per-scope detail (L4.4): one GridConnection (`type: 'gc'`) or GridNode (`type: 'node'`) with its
  * KPIs, week-slices, duurkrommes en (L5.3) het per-GC kostenblok. Throws 404 for an unknown id.
  */
-export function getScope(dataset, type, id) {
-  return json(`${API_BASE}/scope?dataset=${encodeURIComponent(dataset)}&type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`)
+export async function getScope(dataset, type, id) {
+  return JSON.parse((await client.fetchScope(dataset, type, id)).toJsonString())
 }
 
 /**
- * On-demand aggregation over several GridConnections (CatalogServer.handleCoop): the headless equivalent of the
- * remake's "index 0 = the building total", which builds a TEMPORARY EnergyCoop over every connection contained
- * in the clicked building (REMAKE_SPEC - Zero_Interface shell.md §8). The engine adds the coop, reads its
- * aggregated payload and removes it again — nothing is recomputed and the baseline does not move, so the peak
- * that comes back is the real COLLECTIVE peak, not a sum of individual peaks. Needs at least 2 known ids.
+ * On-demand aggregation over several GridConnections: temporary EnergyCoop over the given ids.
  */
-export function getCoop(dataset, ids) {
-  return json(`${API_BASE}/coop?dataset=${encodeURIComponent(dataset)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids }),
-  })
+export async function getCoop(dataset, ids) {
+  return JSON.parse((await client.fetchCoop(dataset, Array.from(ids))).toJsonString())
 }
 
 /**
