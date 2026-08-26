@@ -1,4 +1,4 @@
-package energy.lux.loader;
+package energy.lux.loader.datareader;
 
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;

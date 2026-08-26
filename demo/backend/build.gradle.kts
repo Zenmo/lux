@@ -43,6 +43,9 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // Every data path in the demo is relative to the repo root; the JavaExec tasks below set the same
+    // working directory, so a Gradle test run and a `runX` run resolve them identically.
+    workingDir = projectDir.parentFile.parentFile
     // The anchor gate loads both demo datasets and runs a full simulated year. 6 GB is the measured floor:
     // the WOONWIJK parity path OOMs at 4 GB in ParityHarness's document build. The tests themselves skip that
     // document, but the heap stays at the CLI's floor so a test that DOES build it cannot fail on memory.

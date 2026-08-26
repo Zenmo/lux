@@ -1,25 +1,25 @@
 package energy.lux.loader;
-import java.nio.file.Path;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
-import energy.lux.loader.ProjectSettings;
 import energy.lux.loader.gridconnectionbuilders.BatteryBuilder;
 import energy.lux.loader.gridconnectionbuilders.ChargingStationBuilder;
 import energy.lux.loader.gridconnectionbuilders.CustomGCBuilder;
 import energy.lux.loader.gridconnectionbuilders.ElectrolyserBuilder;
 import energy.lux.loader.gridconnectionbuilders.GenericCompanyBuilder;
 import energy.lux.loader.gridconnectionbuilders.HouseBuilder;
+import energy.lux.loader.gridconnectionbuilders.ParkingSpaceBuilder;
 import energy.lux.loader.gridconnectionbuilders.SolarParkBuilder;
 import energy.lux.loader.gridconnectionbuilders.WindFarmBuilder;
 import energy.lux.loader.gridconnectionbuilders.ZormCompanyBuilder;
 import energy.lux.loader.optionlists.OL_SurveyType;
 import energy.lux.loader.temporary.LoaderRandom;
-import energy.lux.loader.temporary.RepoRoot;
+import energy.lux.loader.datareader.DataReader;
 
 /**
  * The Default loader thats builds the energymodel using 'helper builders' To override certain functions, 
@@ -77,12 +77,7 @@ public class Loader {
     @lombok.Builder.Default
     private final EngineProfileBuilder engineProfileBuilder = new EngineProfileBuilder();
 
-    // The per-GridConnection-type builders (energy.lux.loader.gridconnectionbuilders). Each owns one branch of
-    // the build; this loader keeps the shared machinery they call back into and the CREATION ORDER below.
-    @lombok.Builder.Default
-    private final ZormCompanyBuilder zormCompanyBuilder = new ZormCompanyBuilder();
-    @lombok.Builder.Default
-    private final GenericCompanyBuilder genericCompanyBuilder = new GenericCompanyBuilder();
+    // The per-GridConnection-type builders
     @lombok.Builder.Default
     private final SolarParkBuilder solarParkBuilder = new SolarParkBuilder();
     @lombok.Builder.Default
@@ -94,11 +89,17 @@ public class Loader {
     @lombok.Builder.Default
     private final BatteryBuilder batteryBuilder = new BatteryBuilder();
     @lombok.Builder.Default
+    private final ParkingSpaceBuilder parkingSpaceBuilder = new ParkingSpaceBuilder();    
+    @lombok.Builder.Default
+    private final ZormCompanyBuilder zormCompanyBuilder = new ZormCompanyBuilder();
+    @lombok.Builder.Default
+    private final GenericCompanyBuilder genericCompanyBuilder = new GenericCompanyBuilder();
+    @lombok.Builder.Default
     private final HouseBuilder houseBuilder = new HouseBuilder();
     @lombok.Builder.Default
     private final CustomGCBuilder customGCBuilder = new CustomGCBuilder();
 
-    /** Mirrors f_startUpLoader_default up to (not including) the rapid run. Returns the initialized model. */
+
     public EnergyModel loadAndBuild() {
 
         //Random stream reset
@@ -124,28 +125,37 @@ public class Loader {
         //Configure engine
         engineProfileBuilder.f_setEngineProfiles(db.defaultProfiles_data, db.c_customProfiles_data, energyModel);
         gridNodeBuilder.createGridOperator(project, energyModel);  // 1 GridOperator (coop/supplier null)
-        gisBuilder.f_createGISRegions(db.c_neighbourhood_data, remainingTotalsManager);  // addNBH per neighbourhood (GIS drawing stripped)
+        gisBuilder.f_createGISRegions(db.c_neighbourhood_data, remainingTotalsManager, energyModel);  // addNBH per neighbourhood -> Also fills remaining totals (Needs to always happen before companies are made!).
         sliderGCBuilder.initializeSpecificSliderGC(db); // f_initializeSpecificSliderGC (order: after GISRegions, before gridNodes)
-        gridNodeBuilder.f_createGridNodes(db.c_gridNode_data, project, energyModel, c_gridNodeIDsInScope);   // pop_gridNodes (must precede GCs; fills c_gridNodeIDsInScope)
+        Set<String> GNIDsInScope = gridNodeBuilder.f_createGridNodes(db, project, energyAssetCreator, energyModel);   // pop_gridNodes (must precede GCs; fills gridNodeIDsInScope)
         
         //Create Energy asset GCs
-        solarParkBuilder.f_createSolarParks(SubScope.f_getSolarfarmsInSubScope(db.c_solarfarm_data), energyAssetCreator, gisBuilder, avgc_data, energyModel);
-        windFarmBuilder.f_createWindFarms(SubScope.f_getWindfarmsInSubScope(db.c_windfarm_data), energyAssetCreator, gisBuilder, energyModel);
-        chargingStationBuilder.f_createChargingStations(SubScope.f_getChargingstationsInSubScope(db.c_chargingstation_data), db.c_chargerProfiles_data, energyModel, energyAssetCreator, gisBuilder, random, avgc_data);
-        electrolyserBuilder.f_createElectrolysers(SubScope.f_getElectrolysersInSubScope(db.c_electrolyser_data), energyModel);
-        batteryBuilder.f_createBatteries(SubScope.f_getBatteriesInSubScope(db.c_battery_data), energyModel, energyAssetCreator, gisBuilder);
+        solarParkBuilder.f_createSolarParks(SubScope.f_getSolarfarmsInSubScope(db.c_solarfarm_data, GNIDsInScope, project), energyAssetCreator, gisBuilder, avgc_data, energyModel);
+        windFarmBuilder.f_createWindFarms(SubScope.f_getWindfarmsInSubScope(db.c_windfarm_data, GNIDsInScope, project), energyAssetCreator, gisBuilder, energyModel);
+        chargingStationBuilder.f_createChargingStations(SubScope.f_getChargingstationsInSubScope(db.c_chargingstation_data, GNIDsInScope, project), db.c_chargerProfiles_data, energyModel, energyAssetCreator, gisBuilder, random, avgc_data);
+        electrolyserBuilder.f_createElectrolysers(SubScope.f_getElectrolysersInSubScope(db.c_electrolyser_data, GNIDsInScope, project), energyModel);
+        batteryBuilder.f_createBatteries(SubScope.f_getBatteriesInSubScope(db.c_battery_data, GNIDsInScope, project), energyModel, energyAssetCreator, gisBuilder);
+        parkingSpaceBuilder.f_createParkingSpaces(SubScope.f_getParkingSpacesInSubScope(db.c_parkingSpace_data, GNIDsInScope, project), gisBuilder, energyModel);
 
         //Create companies (Also influence the 'remaining totals'). -> Order matters: Always first zorm, then generic.
         if (project.survey_type() == OL_SurveyType.ZORM) {
-            remainingTotalsManager = zormCompanyBuilder.f_createSurveyCompanies_Zorm(energyModel, db, gisBuilder, energyAssetCreator, avgc_data, user, project, remainingTotalsManager, c_gridNodeIDsInScope, random);
+            remainingTotalsManager = zormCompanyBuilder.f_createSurveyCompanies_Zorm(energyModel, db, gisBuilder, energyAssetCreator, avgc_data, user, project, remainingTotalsManager, GNIDsInScope, random);
         }
-        remainingTotalsManager = genericCompanyBuilder.f_createGenericCompanies(energyModel, SubScope.f_getBuildingsInSubScope(db.c_companyBuilding_data), gisBuilder, energyAssetCreator, avgc_data, remainingTotalsManager, random);
+        remainingTotalsManager = genericCompanyBuilder.f_createGenericCompanies(energyModel, SubScope.f_getBuildingsInSubScope(db.c_companyBuilding_data, GNIDsInScope, project), gisBuilder, energyAssetCreator, avgc_data, remainingTotalsManager, random);
         
         //Create houses
-        houseBuilder.f_createHouses(SubScope.f_getBuildingsInSubScope(db.c_houseBuilding_data), energyModel, energyAssetCreator, gisBuilder, avgc_data, random);
+        // PBL lookup tables: no reader yet (no PBL sheets in the datasets and use_pbl_data is hardcoded false in DataReader),
+        // so the PBL branch in f_addHeatAssetsToHouses never fires. Swap these two for the read lists once the sheets land.
+        houseBuilder.f_createHouses(SubScope.f_getBuildingsInSubScope(db.c_houseBuilding_data, GNIDsInScope, project), energyModel, energyAssetCreator, gisBuilder, avgc_data, random, List.of(), List.of());
 
         //Create custom GCs: LAST GC builder, so it can look up and change anything the others made.
         customGCBuilder.buildCustomGC(energyModel, energyAssetCreator, gisBuilder, avgc_data);
+
+
+        //Create remaining GIS_objects (pure visual)
+        gisBuilder.f_createGISParcels(db.c_parcel_data, energyModel);
+        gisBuilder.f_createRemainingBuildings(db.c_remainingBuilding_data, energyModel);
+        gisBuilder.f_createGISCables(db.c_cable_data, energyModel);
 
         //After all 'agents' are created, initialize the engine: Last connections will be made.
         energyModel.f_initializeEngine();

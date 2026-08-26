@@ -1,5 +1,6 @@
 package energy.lux.loader.datarecords;
 
+import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.engine.optionlists.OL_GridNodeType;
 
 /**
@@ -21,5 +22,9 @@ public class GridNodeData {
 		double capacity_kw;
 		String subscope;
 		String service_area_polygon;
+
+		//Profile information (if present)
 		double[] profile_data_kWh;
+		OL_GridNodeProfileLoaderType gridNodeProfileLoaderType;
+		Double gridnode_profile_timestep_hr;
 }

@@ -9,6 +9,7 @@ import energy.lux.loader.datarecords.BatteryData;
 import energy.lux.loader.datarecords.GridNodeData;
 import energy.lux.loader.datarecords.SolarfarmData;
 import energy.lux.loader.datarecords.WindfarmData;
+import energy.lux.loader.datareader.DataReader;
 
 public class SliderGCBuilder {
     private static final String SLIDER_MAIN_SOLAR = "Main solarfarm slider";

@@ -7,25 +7,20 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.loader.Loader;
 import energy.lux.loader.ProjectSettings;
 import energy.lux.loader.User;
-import energy.lux.loader.temporary.RepoRoot;
 import energy.lux.uiservices.results.RapidRunSerializer;
 
 /**
  * PHASE 2 milestone entry point: load BUSINESSPARK "Huidige situatie" (electricity, Stage-A production
  * topology) headless, run {@code f_runRapidSimulation} for a full year, and emit KPIs + the J_RapidRunData
- * results as JSON — AnyLogic-free. Args: [dbBasePath] [outputJsonPath].
+ * results as JSON — AnyLogic-free. Args: [outputJsonPath].
  *
  * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class RunBusinessparkElectricity {
     public static void main(String[] args) throws Exception {
-        String repoRoot = RepoRoot.get();
         ProjectSettings project = ProjectSettingsBuilder.getProjectSettings();
-        if (args.length > 0 && !args[0].isBlank()) {
-            project = project.toBuilder().dbBasePath(args[0]).build(); // optional [dbBasePath] arg overrides the project's own
-        }
-        String out = args.length > 1 ? args[1]
-                : repoRoot + "/demo/backend/out/businesspark_huidige_electricity.json";
+        String out = args.length > 0 ? args[0]
+                : "demo/backend/out/businesspark_huidige_electricity.json";
 
         long t0 = System.currentTimeMillis();
         //Loader loader = Loader.builder().project(project).user(UserBuilder.getUser()).db(new DataReaderBusinesspark()).zormCompanyBuilder(new ZormCompanyBuilderBusinesspark()).build();
@@ -43,7 +38,7 @@ public final class RunBusinessparkElectricity {
 
         // Compact UI payload for the web dashboard (KPIs + year/week series + per-GC summary) — the JSON-API
         // boundary the frontend consumes, proving the headless engine -> JSON -> web-UI pipeline works AnyLogic-free.
-        Path uiOut = Path.of(repoRoot + "/demo/backend/out/ui/businesspark.json");
+        Path uiOut = Path.of("demo/backend/out/ui/businesspark.json");
         Files.createDirectories(uiOut.getParent());
         Files.writeString(uiOut, serializer.toUiJson(em, "Bedrijventerrein - Huidige situatie (elektriciteit)"));
 

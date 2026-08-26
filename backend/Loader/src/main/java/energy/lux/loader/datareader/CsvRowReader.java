@@ -1,4 +1,4 @@
-package energy.lux.loader;
+package energy.lux.loader.datareader;
 
 import java.io.BufferedReader;
 import java.io.FileReader;

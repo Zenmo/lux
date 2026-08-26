@@ -78,15 +78,6 @@ public class EnergyAssetCreator {
         }
     }
 
-    /**
-     * f_createPreprocessedElectricityProfile_PV (Functions.java:1771) — NEW. Reconstructs the "gross consumption"
-     * time series from metered delivery/feed-in/production (+PV estimate) and registers it as a per-GC
-     * {@code fixedConsumptionElectric_kW} {@link J_EAProfile}; if a heat-pump series is present, it is split into
-     * a separate {@code heatPumpElectricityConsumption_kW} asset and subtracted from the default consumption.
-     *
-     * <p>Returns the NETT delivery (delivery - feedin) this GC consumed from the pool -- verbatim the amount the
-     * source subtracted here. The caller owns the {@code RemainingElectricityDeliveryCompanies} subtraction.
-     */
     public double f_createPreprocessedElectricityProfile_PV(GridConnection parentGC, double[] yearlyElectricityDelivery_kWh, double[] yearlyElectricityFeedin_kWh, double[] yearlyElectricityProduction_kWh, Double pvPower_kW, double[] yearlyHeatPumpElectricityConsumption_kWh, EnergyModel energyModel) {
         double extraConsumption_kWh = 0;
         double nettDelivery_kWh;

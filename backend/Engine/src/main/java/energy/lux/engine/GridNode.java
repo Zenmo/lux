@@ -3,6 +3,8 @@ import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
+import static java.lang.Math.max;
+import static java.lang.Math.min;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
@@ -115,10 +117,10 @@ public class GridNode extends Agent {
     public boolean b_transportBufferValid;
     public double p_longitude;
     public double p_latitude;
-    public GISRegion gisRegion;
+    public String p_GISRegionString;
+    public String p_serviceAreaGisRegionString;
     public String p_description;
     public boolean p_realCapacityAvailable;
-    public GISRegion p_serviceAreaGisRegion;
     public Color p_uniqueColor;
     public double p_localNodalPricingFactor_eurpkWh;
     public Color p_defaultLineColor;

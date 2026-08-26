@@ -3,7 +3,6 @@ package energy.lux.LUX_Demo_Model.woonwijk;
 import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.loader.ProjectSettings;
 import energy.lux.loader.optionlists.OL_SurveyType;
-import energy.lux.loader.temporary.RepoRoot;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -14,8 +13,7 @@ public final class ProjectSettingsBuilder {
 
     public static ProjectSettings getProjectSettings() {
         return ProjectSettings.builder()
-            .dbBasePath(System.getProperty("lux.demo.woonwijk.db", RepoRoot.get() + "/demo/backend/data/Demo_Woonwijk-main/Demo_Woonwijk-main/database/db"))
-            .dataPath(Path.of(RepoRoot.get() + "/demo/backend/data/data_Demo_Woonwijk/"))
+            .dataPath(Path.of("demo/backend/data/data_Demo_Woonwijk/"))
             .project_name("Demo_Woonwijk")
             .survey_type(OL_SurveyType.NONE)
             .grid_operator(OL_GridOperator.LIANDER)
