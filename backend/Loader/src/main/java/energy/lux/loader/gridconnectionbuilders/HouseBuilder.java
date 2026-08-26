@@ -12,6 +12,7 @@ import energy.lux.engine.optionlists.*;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.temporary.LoaderRandom;
+import energy.lux.loader.utils.PBLUtil;
 import energy.lux.loader.datarecords.*;
 import java.util.*;
 
@@ -61,7 +62,9 @@ public class HouseBuilder {
      */
     public void f_createHouses(List<BuildingData> buildingDataHouses, EnergyModel energyModel,
                                EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder,
-                               J_AVGC_data avgc_data, LoaderRandom random) {
+                               J_AVGC_data avgc_data, LoaderRandom random,
+                               List<PBLSpaceHeatingAndResidentsData> lookupTablePBL_spaceHeatingAndResidents,
+                               List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking) {
         int i = 0;
 
         if (buildingDataHouses.size() > 0) {
@@ -161,7 +164,8 @@ public class HouseBuilder {
 
             f_addEnergyAssetsToHouses(GCH, houseBuildingData.electricity_consumption_kwhpa(),
                     houseBuildingData.gas_consumption_m3pa(), houseBuildingData.heating_type(), houseBuildingData.cooking_type(),
-                    energyModel, energyAssetCreator, avgc_data, random);
+                    energyModel, energyAssetCreator, avgc_data, random,
+                    lookupTablePBL_spaceHeatingAndResidents, lookupTablePBL_DHWAndCooking);
 
             i++;
         }
@@ -185,7 +189,9 @@ public class HouseBuilder {
     protected void f_addEnergyAssetsToHouses(GCHouse house, Double electricityDemand_kwhpa, Double gasDemand_m3pa,
                                           OL_GridConnectionHeatingType heatingType, OL_HouseholdCookingMethod cookingType,
                                           EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
-                                          J_AVGC_data avgc_data, LoaderRandom random) {
+                                          J_AVGC_data avgc_data, LoaderRandom random,
+                                          List<PBLSpaceHeatingAndResidentsData> lookupTablePBL_spaceHeatingAndResidents,
+                                          List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking) {
         GridNode gn = findFirst(energyModel.pop_gridNodes, x -> x.p_gridNodeID.equals(house.p_parentNodeElectricID));
         if (gn.p_profileType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
             if (electricityDemand_kwhpa == null) {
@@ -201,7 +207,7 @@ public class HouseBuilder {
         // car chain, in the RNG-correct source position (elec -> heat -> PV -> cars, Functions.java:3506-3526),
         // which shifts the seeded EV/car allocation vs the old electricity-only run: self-consistent + balance-
         // closing, but not yet AnyLogic-bit-equal (manifest replay waits on the golden master).
-        f_addHeatAssetsToHouses(house, gasDemand_m3pa, heatingType, cookingType, energyModel, energyAssetCreator, avgc_data, random);
+        f_addHeatAssetsToHouses(house, gasDemand_m3pa, heatingType, cookingType, energyModel, energyAssetCreator, avgc_data, random, lookupTablePBL_spaceHeatingAndResidents, lookupTablePBL_DHWAndCooking);
 
         f_addPVToHouses(house, gn, energyModel, energyAssetCreator);
 
@@ -226,7 +232,6 @@ public class HouseBuilder {
      * per car, EV iff (private parking AND randomTrue(p_ratioEVHousePersonalCars=0.05)) else petroleum. EVs get
      * SIMPLE charging management. Both car types create an engine-side trip tracker (uniform_discr(0,200) +
      * rejection loop) from the household-trips CSV. Only reached when
-     * Petroleum cars add NO electric load (PETROLEUM carrier).
      * Petroleum cars add NO electric load (PETROLEUM carrier).
      */
     protected void f_addCarsToHouses(GCHouse house, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data,
@@ -282,7 +287,6 @@ public class HouseBuilder {
         v_probabilityForAdditionalCar_publicParking = ((double) leftOverForPublicParking) / numberOfHousesPublicParking;
     }
 
-    /** f_estimateEnergyLabel (Functions.java:4976): buildYear -> label (&lt;1980 D, &lt;1996 C, &lt;2008 B, else A). */
     protected OL_GridConnectionEnergyLabel f_estimateEnergyLabel(int constructionYear) {
         if (constructionYear < 1980) return OL_GridConnectionEnergyLabel.D;
         else if (constructionYear < 1996) return OL_GridConnectionEnergyLabel.C;
@@ -290,23 +294,9 @@ public class HouseBuilder {
         else return OL_GridConnectionEnergyLabel.A;
     }
 
-    // ------------------------------------------------------------------ residential HEAT (Phase 2b)
-
-    /**
-     * f_addHeatAssetsToHouses (Functions.java:5006): the residential spaceheating/DHW/cooking attach. NON-PBL
-     * branch only — Woonwijk hardcodes {@code use_pbl_data=false}, so {@code house.p_PBLParameters} is always
-     * null (the PBL demand-lookup path is deferred with the PBL run; BUSINESSPARK has no houses). Draw order on
-     * the shared LoaderRandom stream, BEFORE PV + the car chain (the documented RNG shift): gas
-     * [{@code uniform}, only if gasDemand==null] -&gt; residents [{@code uniform_discr(1,5)}] -&gt; cooking
-     * [{@code uniform_discr(70,130)}, only if the gas-derived cooking share &le; 0] -&gt; heating prefs
-     * [{@code randomTrue}+3-7 draws] -&gt; building model [0-2 {@code uniform}, only on NONE/UNKNOWN insulation]
-     * -&gt; DHW [0 draws for Woonwijk, empty pool]. VOID in the source (double return, no return statement).
-     * For Woonwijk (all houses HR/GAS + gas non-null) this adds METHANE (gas burner input + gas hob) + HEAT
-     * (space heating + hot water), NO electricity.
-     */
     protected void f_addHeatAssetsToHouses(GCHouse house, Double gasDemand_m3pa, OL_GridConnectionHeatingType heatingType,
                                          OL_HouseholdCookingMethod cookingType, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
-                                         J_AVGC_data avgc_data, LoaderRandom random) {
+                                         J_AVGC_data avgc_data, LoaderRandom random, List<PBLSpaceHeatingAndResidentsData> lookupTablePBL_spaceHeatingAndResidents,  List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking) {
         // Add building heat model and asset
         double annualNaturalGasConsumption_kwhpa;
         if (gasDemand_m3pa != null) {
@@ -322,11 +312,14 @@ public class HouseBuilder {
         double cookingDemand_kWhpa;
         int numberOfResidents = 0;
         if (house.p_PBLParameters != null) {
-            // PBL demand path (f_getPBLObject_spaceHeatingAndResidents / f_getSpaceHeatingDemand_PBL_kWh /
-            // f_getNumberOfResidents_PBL / f_getPBLObject_DHWAndCooking) NOT ported: Woonwijk use_pbl_data=false
-            // -> p_PBLParameters always null -> unreachable. Deferred with the PBL run. Fail loudly if a PBL
-            // house ever appears.
-            throw new UnsupportedOperationException("PBL residential heat path not ported (use_pbl_data=false; p_PBLParameters should be null)");
+            PBLSpaceHeatingAndResidentsData spaceHeatingDataObject = f_getPBLObject_spaceHeatingAndResidents(house.p_PBLParameters.getDwellingType(), house.p_buildYear, house.p_PBLParameters.getOwnershipType(), house.p_insulationLabel, lookupTablePBL_spaceHeatingAndResidents);
+            spaceHeatingDemand_kwhpa = f_getSpaceHeatingDemand_PBL_kWh(house.p_floorSurfaceArea_m2, spaceHeatingDataObject, house.p_PBLParameters.getLocalFactor(), house.p_PBLParameters.getRegionalClimateCorrectionFactor(), avgc_data);
+            
+            numberOfResidents = f_getNumberOfResidents_PBL(spaceHeatingDataObject, house.p_floorSurfaceArea_m2);
+            
+            PBLDHWAndCookingData DHWAndCookingDataObject = f_getPBLObject_DHWAndCooking(house.p_buildYear, house.p_floorSurfaceArea_m2, numberOfResidents, lookupTablePBL_DHWAndCooking);
+            hotWaterDemand_kWhpa = DHWAndCookingDataObject.dhw_gas_demand_m3pa() * avgc_data.p_gas_kWhpm3;
+            cookingDemand_kWhpa = DHWAndCookingDataObject.cooking_gas_demand_m3pa() * avgc_data.p_gas_kWhpm3;
         } else {
             numberOfResidents = f_estimateHouseNmbrResidents(random);
 
@@ -376,23 +369,101 @@ public class HouseBuilder {
         totalSpaceHeatDemand_kwhpa += spaceHeatingDemand_kwhpa;
     }
 
-    /** f_estimateHouseNmbrResidents (Functions.java:5088): uniform_discr(1,5). */
+
+    //PBL functions
+    protected PBLSpaceHeatingAndResidentsData f_getPBLObject_spaceHeatingAndResidents(OL_PBL_DwellingType dwellingType, int buildYear, OL_PBL_OwnershipType ownershipType, OL_GridConnectionInsulationLabel insulationLabel, List<PBLSpaceHeatingAndResidentsData> lookupTablePBL_spaceHeatingAndResidents){
+        int constructionPeriod = PBLUtil.getConstructionPeriodOption_spaceHeatingAndResidents(buildYear);
+        int regressionPopulation = PBLUtil.getPBLRegressionPopulation(insulationLabel, dwellingType);
+
+        PBLSpaceHeatingAndResidentsData PBLObject_spaceHeatingAndResidents = findFirst(lookupTablePBL_spaceHeatingAndResidents, pbl -> pbl.dwelling_type() == dwellingType &&
+                                                                                                    pbl.construction_period() == constructionPeriod &&
+                                                                                                    pbl.ownership_type() == ownershipType &&
+                                                                                                    pbl.insulation_label() == insulationLabel &&
+                                                                                                    pbl.regression_population() == regressionPopulation
+                                                                                                    );
+
+        // Check for no matching pbl object found
+        if (PBLObject_spaceHeatingAndResidents == null) {
+            System.out.println("Error: no matching pbl object found for spaceheating with conditions:");
+            System.out.println(" dwellingType = " + dwellingType);
+            System.out.println(" constructionPeriod = " + constructionPeriod);
+            System.out.println(" ownershipType = " + ownershipType);
+            System.out.println(" insulationLabel = " + insulationLabel);
+            System.out.println(" regressionPopulation = " + regressionPopulation);
+            throw new RuntimeException("No matching PBL object found!");
+        }
+
+        return PBLObject_spaceHeatingAndResidents;
+    }
+
+    protected double f_getSpaceHeatingDemand_PBL_kWh(double floorSurfaceArea_m2, PBLSpaceHeatingAndResidentsData spaceHeatingObjectPBL, double localFactor, double regionalClimateCorrectionFactor, J_AVGC_data avgc_data){
+        //Get the slope and constant from the PBL data
+        double slope_m3pm2pa = spaceHeatingObjectPBL.slope_space_heating_gas_m3pm2a();
+        double constant_m3pa = spaceHeatingObjectPBL.constant_space_heating_gas_m3pa();
+
+        //Determine the space heating gas demand based on the floor surface
+        double functionalSpaceHeatingDemand_m3pa = floorSurfaceArea_m2 * slope_m3pm2pa + constant_m3pa;
+
+        //Convert to kwh and multiply by the local and climate factors
+        double functionalSpaceHeatingDemand_kWh = functionalSpaceHeatingDemand_m3pa * avgc_data.p_gas_kWhpm3 * localFactor * regionalClimateCorrectionFactor ;
+        return functionalSpaceHeatingDemand_kWh;
+    }
+
+    protected int f_getNumberOfResidents_PBL(PBLSpaceHeatingAndResidentsData spaceHeatingObjectPBL, double floorSurfaceArea_m2){
+        // Determine the number of residents
+        int numberOfResidents = (int) Math.round(floorSurfaceArea_m2 * spaceHeatingObjectPBL.slope_residents() + spaceHeatingObjectPBL.constant_residents());
+        if(numberOfResidents < 1){
+            numberOfResidents = 1;
+        }
+        else if(numberOfResidents > 5){	
+            System.out.println("House found with more than 5 residents -> number of residents is capped to 5! Number of residents found: " + numberOfResidents + ", floorSurfaceArea_m2: " + floorSurfaceArea_m2);
+            numberOfResidents = 5;
+        }
+        return numberOfResidents;
+    }
+
+    protected PBLDHWAndCookingData f_getPBLObject_DHWAndCooking(int buildYear, double floorSurfaceArea_m2, int householdSize, List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking){
+        int constructionPeriod = PBLUtil.getConstructionPeriodOption_DHWAndCooking(buildYear);
+        int surfaceCode = PBLUtil.getTNOFloorSurfaceCode(floorSurfaceArea_m2);
+
+        PBLDHWAndCookingData PBLObject_DHWAndCooking = findFirst(lookupTablePBL_DHWAndCooking, pbl -> pbl.construction_period() == constructionPeriod &&
+                                                                                                        pbl.surface_code() == surfaceCode &&
+                                                                                                        pbl.household_size() == householdSize);
+                                                                                                        
+        // Check for no matches
+        if (PBLObject_DHWAndCooking == null) {
+            System.out.println("Error: no matching PBL object found for PBL DHW and Cooking demand with conditions:");
+            System.out.println("  constructionPeriod = " + constructionPeriod);
+            System.out.println("  floorSurfaceArea_m2 = " + floorSurfaceArea_m2);
+            System.out.println("  surfaceCode = " + surfaceCode);
+            System.out.println("  householdSize = " + householdSize);
+            throw new RuntimeException("No matching PBL object found!"); // Misschien wat een te harde error? 
+                                                                // Hij kan altijd nog terug vallen op de backup toch?
+        }
+
+        return PBLObject_DHWAndCooking;
+    }
+
+
+
+
+
+
+
+
+
+
+
+
     protected int f_estimateHouseNmbrResidents(LoaderRandom random) {
         return random.uniformDiscr(1, 5);
     }
 
-    /** f_estimateHouseCookingDemand_kWh (Functions.java:5094): uniform_discr(70,130) kWh (only when the
-     *  gas-derived cooking share is &le; 0 — not hit for Woonwijk, gas is non-null). */
     protected double f_estimateHouseCookingDemand_kWh(LoaderRandom random) {
         return random.uniformDiscr(70, 130);
     }
 
-    /**
-     * f_getHouseHeatingPreferences (Functions.java:3530): draws {@code randomTrue(0.5)} then 3-7
-     * {@code uniform_discr} setpoints across three regimes (morning 50% / all-day 25% / afternoon-evening 25%).
-     * Left-to-right operand evaluation preserves the two-draw order of {@code uniform_discr(a,b) +
-     * uniform_discr(0,4)/4.0}.
-     */
+
     protected J_HeatingPreferences f_getHouseHeatingPreferences(LoaderRandom random) {
         double nightTimeSetPoint_degC = 18;
         double dayTimeSetPoint_degC = 20;

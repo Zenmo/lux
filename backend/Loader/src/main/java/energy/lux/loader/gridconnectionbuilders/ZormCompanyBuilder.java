@@ -31,7 +31,7 @@ import java.time.Instant;
 import energy.lux.loader.ProjectSettings;
 import energy.lux.loader.RemainingTotalsManager;
 import energy.lux.loader.temporary.LoaderRandom;
-import energy.lux.loader.DataReader;
+import energy.lux.loader.datareader.DataReader;
 
 /**
  * Builds the survey ("Zorm") companies and their energy assets.

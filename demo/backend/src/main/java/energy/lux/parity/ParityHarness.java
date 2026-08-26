@@ -13,7 +13,6 @@ import energy.lux.loader.ProjectSettings;
 import energy.lux.uiservices.catalog.*;
 import energy.lux.uiservices.scenario.BusinessparkScenario;
 import energy.lux.loader.temporary.LoaderRandom;
-import energy.lux.loader.temporary.RepoRoot;
 import java.nio.file.*;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -334,8 +333,8 @@ public final class ParityHarness {
      * JUnit anchor gate ({@code energy.lux.parity.AnchorTest}) measures the SAME path as the CLI instead of a
      * look-alike copy. No line of the body changed; only the trailing {@code return em;} is new.
      *
-     * <p>The dataset comes from {@code config.dbBasePath()}. To replay a golden against a different snapshot,
-     * hand in a config with that path set — which is what {@link #main} does with its optional {@code args[0]}.
+     * <p>The dataset comes from {@code config.dataPath()}. To replay a golden against a different snapshot,
+     * hand in a config with that path set.
      *
      * @param poolOverride company-electricity pool from a golden's inputs block, or {@code null} for the
      *                     committed demo default
@@ -431,31 +430,23 @@ public final class ParityHarness {
             args = positional.toArray(new String[0]);
         }
 
-        String repoRoot = RepoRoot.get();
         // optional: golden/<scenario>.json. "-"/""/"NONE" mean "no golden" (a sentinel the runner passes so the
         // trailing project/outDir args keep their positions regardless of PowerShell's empty-arg handling).
-        String goldenArg = args.length > 1 ? args[1].trim() : "";
+        String goldenArg = args.length > 0 ? args[0].trim() : "";
         String goldenPath = (goldenArg.isBlank() || goldenArg.equals("-") || goldenArg.equalsIgnoreCase("NONE")) ? null : goldenArg;
-        // args[2] selects the project (default businesspark); "residential"/"woonwijk" -> Demo_Woonwijk.
+        // args[1] selects the project (default businesspark); "residential"/"woonwijk" -> Demo_Woonwijk.
         // This is what makes the harness ready to diff the RESIDENTIAL_Huidige golden master once captured.
-        String project = args.length > 2 ? args[2] : "businesspark";
-        String outDir = args.length > 3 ? args[3] : repoRoot + "/demo/backend/out";
-        // args[4] selects the BUSINESSPARK scenario (ignored for residential). Default "Huidige situatie" so the
+        String project = args.length > 1 ? args[1] : "businesspark";
+        String outDir = args.length > 2 ? args[2] : "demo/backend/out";
+        // args[3] selects the BUSINESSPARK scenario (ignored for residential). Default "Huidige situatie" so the
         // captured BUSINESSPARK_Huidige golden keeps matching: Huidige -> applyCurrent (idempotent no-op on a
         // Current-loaded model) + GB1/Electrolyser1 stay paused == today's baseline. Others:
         // "Toekomstplannen" / "Buurtbatterij" / "Waterstof".
-        String scenarioArg = (args.length > 4 && !args[4].isBlank()) ? args[4] : "Huidige situatie";
+        String scenarioArg = (args.length > 3 && !args[3].isBlank()) ? args[3] : "Huidige situatie";
         boolean isResidential = project.equalsIgnoreCase("residential") || project.equalsIgnoreCase("woonwijk");
         ProjectSettings config = isResidential
                 ? energy.lux.LUX_Demo_Model.woonwijk.ProjectSettingsBuilder.getProjectSettings()
                 : ProjectSettingsBuilder.getProjectSettings();
-        // args[0], when given, replays this project against a different dataset snapshot; otherwise the project's
-        // own dbBasePath is used. (The old hardcoded default here pointed at backend/LUX_Demo/data/..., a path that
-        // no longer exists — a no-arg run overrode the good path with a dead one.)
-        if (args.length > 0 && !args[0].isBlank()) {
-            config = config.toBuilder().dbBasePath(args[0]).build();
-        }
-
         ParityHarness harness = new ParityHarness();
 
         // Read the golden EARLY (before building the loader) so its self-documenting "inputs" block can DRIVE the
@@ -481,8 +472,8 @@ public final class ParityHarness {
         // measuring the wrong baseline. A recorded value EXACTLY equal to the raw default carries no information
         // -> treat as unrecorded (fall back to the committed fit) and say so out loud.
         // TODO(capture-instrumentation): make the inputs recorder read the LIVE param, then delete this guard.
-        boolean isResidentialEarly = (args.length > 2 ? args[2] : "businesspark").equalsIgnoreCase("residential")
-                || (args.length > 2 ? args[2] : "businesspark").equalsIgnoreCase("woonwijk");
+        boolean isResidentialEarly = (args.length > 1 ? args[1] : "businesspark").equalsIgnoreCase("residential")
+                || (args.length > 1 ? args[1] : "businesspark").equalsIgnoreCase("woonwijk");
         if (poolOverride != null && poolOverride == 1.0E7 && !isResidentialEarly) {
             System.out.println("WARNING: golden records company-pool 1.0E7 = the raw .alp default (the recorder "
                     + "reads the static default, not the live UI override) -> IGNORED; using the committed "

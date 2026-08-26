@@ -16,7 +16,7 @@ import energy.lux.uiservices.catalog.SliderEffects;
  * scenario — AnyLogic-free. Each scenario is a FRESH load + build (never chained in one em), then the scenario's
  * preset percentages are applied through {@link SliderCatalog#applyScenario} (the single source of truth for the
  * faithful slider effects + the buurtbatterij B1/B2/B3 activation hook), then {@code f_runRapidSimulation} runs a
- * full year. Args: [dbBasePath].
+ * full year. Takes no arguments.
  *
  * <p><b>Scenarios</b> (LUX_Demo_Woonwijk.alp:1521-1535 init + :1677-1723 per-scenario):
  * <pre>
@@ -42,12 +42,8 @@ public final class RunWoonwijkScenarios {
 
     public static void main(String[] args) throws Exception {
         ProjectSettings projectData = ProjectSettingsBuilder.getProjectSettings();
-        if (args.length > 0 && !args[0].isBlank()) {
-            projectData = projectData.toBuilder().dbBasePath(args[0]).build(); // optional [dbBasePath] arg overrides the project's own
-        }
 
         System.out.println("=== Demo_Woonwijk: 3 household scenarios (electricity+heat), FRESH load per scenario ===");
-        System.out.println("db: " + projectData.dbBasePath());
         System.out.println();
         System.out.printf(Locale.ROOT, "%-20s | %12s | %12s | %12s | %12s | %14s | %s%n",
                 "scenario", "prod MWh", "consum MWh", "import MWh", "export MWh", "balance MWh", "chargers");

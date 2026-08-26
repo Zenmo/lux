@@ -1,37 +1,28 @@
 package energy.lux.loader;
 
-import java.util.List;
+import java.util.HashSet;
 import java.util.Set;
+
+import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.actors.GridOperator;
+import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
+import energy.lux.engine.optionlists.OL_PVOrientation;
+import energy.lux.engine.utils.GISUtil;
+import energy.lux.loader.datarecords.BuildingData;
 import energy.lux.loader.datarecords.GridNodeData;
-import energy.lux.loader.ProjectSettings;
-
-/**
- * The grid layer, extracted from {@link Loader}: the single {@link GridOperator} and the
- * {@link GridNode} population it owns.
- *
- * <p><b>ORDER:</b> {@code createGridOperator} must run before {@code f_createGridNodes} — every node
- * takes its owner from {@code findGridOperator}, which looks the operator up in {@code pop_gridOperators}
- * by actor id. And the nodes must precede every GridConnection: creation order is the balance-loop order, and
- * the {@code c_gridNodeIDsInScope} set passed in (filled here) is what the subscope checks read.
- *
- * <p><b>NOT PORTED</b> (no headless implementation exists): {@code f_createGISNodesTokens},
- * {@code f_addGridNodeProfile} and {@code f_getGNTotalPV_kWp}. The gridnode-profile path is the reason
- * {@code p_profileType} is always {@code NO_PROFILE} headless — see the branches keyed on it in
- * {@code f_iEAGenericCompanies} / {@code f_addPVToHouses}, which take their non-profile arm for both demos.
- *
- * <p><i>PORT-DOC (bucket B) — written for the lux2 port, not AnyLogic-era text.</i>
- */
+import energy.lux.loader.datarecords.SolarfarmData;
+import energy.lux.loader.datarecords.WindfarmData;
+import energy.lux.loader.datareader.DataReader;
 public class GridNodeBuilder {
 
     public GridNodeBuilder() {
     }
 
-    /** f_createEnergyActors (Functions.java:746): one GridOperator; coop/supplier only if configured (null here). */
     public void createGridOperator(ProjectSettings project, EnergyModel energyModel) {
         GridOperator go = energyModel.add_pop_gridOperators();
         go.energyModel = energyModel;
@@ -40,43 +31,267 @@ public class GridNodeBuilder {
         go.p_hasCongestionPricing = project.has_congestion_pricing();
     }
 
-    /** f_createGridNodes (Functions.java:75): pop_gridNodes in creation order; fills c_gridNodeIDsInScope. */
-    public void f_createGridNodes(List<GridNodeData> c_gridNode_data, ProjectSettings project, EnergyModel energyModel,
-                                  Set<String> c_gridNodeIDsInScope) {
-        GridOperator gridOperator = findGridOperator(project, energyModel);
-        for (GridNodeData gnd : c_gridNode_data) {
-            if (!SubScope.f_isGridNodeInSubScope(gnd)) continue;
-            if (!gnd.status()) continue;
-            GridNode GN = energyModel.add_pop_gridNodes();
-            GN.energyModel = energyModel;
-            GN.p_gridNodeID = gnd.gridnode_id();
-            c_gridNodeIDsInScope.add(GN.p_gridNodeID);
-            GN.p_capacity_kW = gnd.capacity_kw();
-            GN.p_originalCapacity_kW = GN.p_capacity_kW;
-            GN.p_realCapacityAvailable = gnd.is_capacity_available();
-            GN.p_description = gnd.description();
-            GN.p_parentNodeID = gnd.parent_node_id();
-            GN.p_ownerGridOperator = gridOperator;
-            GN.p_nodeType = gnd.type();
-            switch (gnd.type()) {
-                case LVLV: case MVLV: case SUBMV: case MVMV: case HVMV:
-                    GN.p_energyCarrier = OL_EnergyCarriers.ELECTRICITY;
-                    break;
-                default:
-                    // "There is a gridnode in your input file with an incorrect node type" (faithful traceln)
-                    break;
+    public Set<String> f_createGridNodes(DataReader dataReader, ProjectSettings projectSettings, EnergyAssetCreator energyAssetCreator, EnergyModel energyModel) {
+        Set<String> gridNodeIDsInScope = new HashSet<>();
+        // Grid operator (for now only one in the area)
+        GridOperator Grid_Operator = findFirst(energyModel.pop_gridOperators, p->p.p_actorID.equals(projectSettings.grid_operator().toString())) ;
+
+        for (GridNodeData GN_data : dataReader.c_gridNode_data) {
+            //    if no scope selected, or if node has 'all scopes' in input file or if the node specific scope is selected (exists in the arrayList)       
+            if(f_isGridNodeInSubScope(GN_data, projectSettings)){ 
+                if (GN_data.status()) {
+                    GridNode GN = energyModel.add_pop_gridNodes();
+                    GN.energyModel = energyModel;
+                    GN.onCreate();
+                    GN.p_gridNodeID = GN_data.gridnode_id();
+                    gridNodeIDsInScope.add(GN.p_gridNodeID);
+                    
+                    // Check wether transformer capacity is known or estimated
+                    GN.p_capacity_kW = GN_data.capacity_kw();
+                    GN.p_originalCapacity_kW = GN.p_capacity_kW;	
+                    GN.p_realCapacityAvailable = GN_data.is_capacity_available();
+                    
+                    // Basic GN information
+                    //GN.p_nodeStatus = GN_data.status();
+                    GN.p_description = GN_data.description();
+                    
+                    // Connect
+                    GN.p_parentNodeID = GN_data.parent_node_id(); // Needs to be manually defined in the excel file of the nodes!
+                    GN.p_ownerGridOperator = Grid_Operator;
+                    
+                    //Define node type
+                    GN.p_nodeType = GN_data.type();
+                    switch (GN_data.type()) {
+                        case LVLV:
+                        case MVLV:
+                        case SUBMV:
+                        case MVMV:
+                        case HVMV:
+                            GN.p_energyCarrier = OL_EnergyCarriers.ELECTRICITY;
+                            break;
+                        default:
+                            throw new RuntimeException("There is a gridnode in your input file with an incorrect node type");
+                    }
+                    
+                    //Define GN location
+                    GN.p_latitude = GN_data.latitude();
+                    GN.p_longitude = GN_data.longitude();
+                    GN.setLatLon(GN.p_latitude, GN.p_longitude);
+                    
+                    //Create gis region
+                    GN.p_GISRegionString = f_createGridNodePolygonString(GN);
+                    
+                    //Grid operator nodes
+                    Grid_Operator.c_electricityGridNodes.add(GN);
+                    
+                    //Gridnode service area
+                    GN.p_serviceAreaGisRegionString = GN_data.service_area_polygon();
+                    
+                    //Gridnode profile
+                    if(GN_data.profile_data_kWh() != null && GN_data.gridNodeProfileLoaderType() != OL_GridNodeProfileLoaderType.NO_PROFILE){
+                        f_addGridNodeProfile(GN, GN_data, energyAssetCreator, dataReader, energyModel);
+                    }
+                }
             }
-            GN.p_latitude = gnd.latitude();
-            GN.p_longitude = gnd.longitude();
-            GN.setLatLon(GN.p_latitude, GN.p_longitude);   // faithful to loader Functions.java:122 (stores position for nearest-trafo)
-            gridOperator.c_electricityGridNodes.add(GN);
-            // GIS region / service area / gridnode profile: omitted headless (client-side / null in this dataset)
         }
+        return gridNodeIDsInScope;
     }
 
     protected GridOperator findGridOperator(ProjectSettings project, EnergyModel energyModel) {
         return energyModel.pop_gridOperators.stream()
                 .filter(p -> p.p_actorID.equals(project.grid_operator().toString()))
                 .findFirst().orElse(null);
+    }
+
+    public static boolean f_isGridNodeInSubScope(GridNodeData GNdata, ProjectSettings projectSettings){ 
+        return  projectSettings.subscopesToSimulate() == null || 
+                projectSettings.subscopesToSimulate().isEmpty() || 
+                GNdata.subscope() == null || 
+                projectSettings.subscopesToSimulate().indexOf(GNdata.subscope()) > -1 ; 
+    }
+
+    protected String f_createGridNodePolygonString(GridNode GN){
+        double[] GNPolygonTokens;
+        switch( GN.p_nodeType ) {
+                case LVLV:
+                    GNPolygonTokens = GISUtil.calculateTriangleCoordinates(GN.p_latitude, GN.p_longitude, 5.0);
+                    break;
+                case MVLV:
+                    GNPolygonTokens = GISUtil.calculateTriangleCoordinates(GN.p_latitude, GN.p_longitude, 10.0);
+                    break;
+                case SUBMV:
+                    GNPolygonTokens = GISUtil.calculateTriangleCoordinates(GN.p_latitude, GN.p_longitude, 1.0);
+                    break;
+                case MVMV:
+                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 25.0);
+                    break;
+                case HVMV:
+                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 50.0);
+                    break;
+                default:
+                throw new RuntimeException("Unnsupported GRIDNODE found for creating a polygon.");
+        }
+
+        String GNPolygonString = "POLYGON ((";
+
+        for (int i=0; i < GNPolygonTokens.length ; i+=2){
+            if(i > 0){
+                GNPolygonString += ",";
+            }
+            GNPolygonString += GNPolygonTokens[i+1];
+            GNPolygonString += ",";
+            GNPolygonString += GNPolygonTokens[i];
+        }
+
+        return GNPolygonString;
+    }
+
+
+    protected void f_addGridNodeProfile(GridNode GN, GridNodeData GNData, EnergyAssetCreator energyAssetCreator, DataReader dataReader, EnergyModel energyModel){
+        //Create gridconnection where the profile is attached to
+        GridConnection GC_GridNode_profile = energyModel.add_pop_gridConnections();
+
+        //Set GC id
+        GC_GridNode_profile.p_gridConnectionID = "GridNode " + GN.p_gridNodeID + " profile GC";
+
+        //Set gridnode as parent
+        GC_GridNode_profile.p_parentNodeElectricID = GN.p_gridNodeID;
+
+        //Set capacity same as gridnode
+        GC_GridNode_profile.v_liveConnectionMetaData.setCapacities_kW(GN.p_capacity_kW, GN.p_capacity_kW, GN.p_capacity_kW);
+        GC_GridNode_profile.v_liveConnectionMetaData.setCapacitiesKnown(false, false, false);
+
+        //Set lat lon same as gridnode
+        GC_GridNode_profile.p_latitude = GN.p_latitude; // Get latitude of first building (only used to get nearest trafo)
+        GC_GridNode_profile.p_longitude = GN.p_longitude; // Get longitude of first building (only used to get nearest trafo)
+
+        if(GNData.gridnode_profile_timestep_hr() == null){
+            throw new RuntimeException("Trying to load in a gridnode profile, without specifying the timestep of the data");
+        }
+        else if(GNData.gridnode_profile_timestep_hr() < energyModel.p_timeParameters.getTimeStep_h()){
+            throw new RuntimeException("Trying to loadin gridnode profile timestep data with smaller resolution (" + GNData.gridnode_profile_timestep_hr() + ") than simulation model time steps (" + energyModel.p_timeParameters.getTimeStep_h() + "): This is not supported by the preprocessing yet!");
+        }
+
+        double profileTimestep_hr = GNData.gridnode_profile_timestep_hr();
+        double modelToProfileStepsRatio = profileTimestep_hr / energyModel.p_timeParameters.getTimeStep_h();
+
+        int roundedModelToProfileStepsRatio = (int) Math.round(modelToProfileStepsRatio);
+
+        // Check: ratio must be integer
+        if (Math.abs(modelToProfileStepsRatio - roundedModelToProfileStepsRatio) > 1e-9) {
+            throw new RuntimeException("Profile timestep (" + profileTimestep_hr + ") is not an integer multiple of model timestep (" + energyModel.p_timeParameters.getTimeStep_h() + ")");
+        }
+
+        double[] profile_data_kWh = GNData.profile_data_kWh();
+        double[] a_yearlyElectricityDelivery_kWh = new double[profile_data_kWh.length * roundedModelToProfileStepsRatio];
+        double[] a_yearlyElectricityFeedin_kWh = new double[profile_data_kWh.length * roundedModelToProfileStepsRatio];
+
+        double maxFeedin_kWh = 0;
+        int idx = 0;
+        for (double dataStep_kWh : profile_data_kWh) {
+
+            // Energy per model timestep
+            double stepEnergy_kWh = dataStep_kWh * (energyModel.p_timeParameters.getTimeStep_h() / profileTimestep_hr);
+
+            for (int i = 0; i < roundedModelToProfileStepsRatio; i++) {
+                double currentFeedin_kWh;
+                double currentDelivery_kWh;
+
+                if (stepEnergy_kWh >= 0) {
+                    currentDelivery_kWh = stepEnergy_kWh;
+                    currentFeedin_kWh = 0;
+                }
+                else {
+                    currentDelivery_kWh = 0;
+                    currentFeedin_kWh = -stepEnergy_kWh;
+                    if (currentFeedin_kWh > maxFeedin_kWh) {
+                        maxFeedin_kWh = currentFeedin_kWh;
+                    }
+                }
+                a_yearlyElectricityDelivery_kWh[idx] = currentDelivery_kWh;
+                a_yearlyElectricityFeedin_kWh[idx]   = currentFeedin_kWh;
+
+                idx++;
+            }
+        }
+
+        GN.p_profileType = GNData.gridNodeProfileLoaderType();
+
+        if (GN.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD){
+            energyAssetCreator.f_createPreprocessedElectricityProfile_PV(GC_GridNode_profile, a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, a_yearlyElectricityFeedin_kWh, null, null, energyModel);
+            if (maxFeedin_kWh > 0){
+                double pvPower_kW = 2.5 * (maxFeedin_kWh/energyModel.p_timeParameters.getTimeStep_h()); // Estimation needed for pv power
+                energyAssetCreator.f_createCustomPVAsset(GC_GridNode_profile, a_yearlyElectricityFeedin_kWh, pvPower_kW, energyModel);
+            }
+        }
+        else { //INCLUDE_PV or EXCLUDE_PV
+            Double pvPower_kW = f_getGNTotalPV_kWp(GN, dataReader);
+            boolean isPvPowerKnownAndPositive = pvPower_kW != null && pvPower_kW != 0;
+            if (maxFeedin_kWh <= 0 && !isPvPowerKnownAndPositive) {
+                energyAssetCreator.f_createPreprocessedElectricityProfile_PV(GC_GridNode_profile, a_yearlyElectricityDelivery_kWh, null, null, null, null, energyModel);
+            }
+            else if (maxFeedin_kWh > 0 && !isPvPowerKnownAndPositive){
+                if (GN.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV){
+                    pvPower_kW = 2.5 * (maxFeedin_kWh/energyModel.p_timeParameters.getTimeStep_h()); // Estimation needed for pv power
+                    System.out.println("PV Power has been estimated!");
+                    energyAssetCreator.f_createPreprocessedElectricityProfile_PV(GC_GridNode_profile, a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, null, pvPower_kW, null, energyModel);
+                    energyAssetCreator.f_addPVProductionAsset(GC_GridNode_profile, "Total current Solar on GridNode", pvPower_kW, OL_PVOrientation.SOUTH, energyModel);
+                    //f_addEnergyProduction(GC_GridNode_profile, OL_EnergyAssetType.PHOTOVOLTAIC, "Total current Solar on GridNode", pvPower_kW);
+                }
+                else { //EXCLUDE_PV
+                    throw new RuntimeException("Grid node profile contains feed-in but no PV power is found in Building_data for EXCLUDE_PV. This is not allowed.");
+                }
+            }
+            else {
+                if (maxFeedin_kWh > 4*pvPower_kW){
+                    throw new RuntimeException("Max feed-in of grid node profile is higher than Excel building/solarfarm data!");
+                }
+                energyAssetCreator.f_createPreprocessedElectricityProfile_PV(GC_GridNode_profile, a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, null, pvPower_kW, null, energyModel);
+                if (GN.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV){
+                    energyAssetCreator.f_addPVProductionAsset(GC_GridNode_profile, "Total current Solar on GridNode", pvPower_kW, OL_PVOrientation.SOUTH, energyModel);
+                    //f_addEnergyProduction(GC_GridNode_profile, OL_EnergyAssetType.PHOTOVOLTAIC, "Total current Solar on GridNode", pvPower_kW);
+                }
+            }
+        }
+    }
+
+    protected Double f_getGNTotalPV_kWp(GridNode GN, DataReader dataReader){
+        //Function to get the total PV nominal power under grid node
+        Double totalPVPower_kW = null;
+
+        for (BuildingData house : dataReader.c_houseBuilding_data){
+            if(house.pv_installed_kwp() != null && house.gridnode_id() != null && house.gridnode_id().equals(GN.p_gridNodeID)) {
+                if (totalPVPower_kW == null){
+                    totalPVPower_kW = 0.0;
+                }
+                totalPVPower_kW += house.pv_installed_kwp();
+            }
+        }
+
+        for (BuildingData company : dataReader.c_companyBuilding_data){
+            if(company.pv_installed_kwp() != null && company.gridnode_id() != null && company.gridnode_id().equals(GN.p_gridNodeID)) {
+                if (totalPVPower_kW == null){
+                    totalPVPower_kW = 0.0;
+                }
+                totalPVPower_kW += company.pv_installed_kwp();
+            }
+        }
+
+        for (SolarfarmData solarfarm : dataReader.c_solarfarm_data){
+            if(solarfarm.initially_active() && solarfarm.capacity_electric_kw() > 0 && solarfarm.gridnode_id() != null && solarfarm.gridnode_id().equals(GN.p_gridNodeID)) {
+                if (totalPVPower_kW == null){
+                    totalPVPower_kW = 0.0;
+                }
+                totalPVPower_kW += solarfarm.capacity_electric_kw();
+            }
+        }
+
+        for (WindfarmData windpark : dataReader.c_windfarm_data){
+            if(windpark.initially_active() && windpark.capacity_electric_kw() > 0 && windpark.gridnode_id() != null && windpark.gridnode_id().equals(GN.p_gridNodeID)) {
+                throw new RuntimeException("Windfarm found for grid node that is going to contain preprocessed profile data -> not allowed/supported yet.");
+            }
+        }
+
+        return totalPVPower_kW;
     }
 }

@@ -1,23 +1,31 @@
 package energy.lux.loader;
 
 import java.util.List;
+
 import com.anylogic.engine.Utilities;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gis.GIS_Building;
 import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gis.GIS_Parcel;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.loader.datarecords.BuildingData;
+import energy.lux.loader.datarecords.CableData;
 import energy.lux.loader.datarecords.NeighbourhoodData;
+import energy.lux.loader.datarecords.ParcelData;
 
 public class GISBuilder {
 
     public GISBuilder() {
     }
 
-    public RemainingTotalsManager f_createGISRegions(List<NeighbourhoodData> c_neighbourhood_data, RemainingTotalsManager remainingTotalsManager) {
+    public RemainingTotalsManager f_createGISRegions(List<NeighbourhoodData> c_neighbourhood_data, RemainingTotalsManager remainingTotalsManager, EnergyModel energyModel) {
         for (NeighbourhoodData NBH : c_neighbourhood_data) {
+            GIS_Object gisObject = f_createGISObject(NBH.neighbourhoodcode(), NBH.latitude(), NBH.longitude(), NBH.polygon(), NBH.neighbourhoodtype(), energyModel);
+            gisObject.p_annotation = NBH.neighbourhoodname();
+
+	        //Energy totals
             remainingTotalsManager.addNBH(NBH);
         }
         return remainingTotalsManager;
@@ -52,23 +60,19 @@ public class GISBuilder {
         // Adres data
         b.p_annotation = buildingData.annotation();
 
-        // G3-U5: keep the WKT the row carries. GIS_Object DECLARES p_GISRegion_coords (the AnyLogic source fills
-        // it for every GIS object); the headless port parsed the polygon for its first vertex and then dropped it,
-        // so the map had no engine-provided geometry. Storing the string is pure metadata - nothing in the engine
-        // reads this field - and it is what lets /geo serve real building outlines instead of static-file-era data
-        // (issue #14: the map uses ONLY engine-provided GIS).
+        //Store polygon data
         b.p_GISRegion_coords = buildingData.polygon();
 
-        // Source (f_createGISBuilding:901-908): building lat/lon = first polygon vertex.
+        // Lat/lon
         double[] bLatLon = f_buildingLatLon(buildingData.polygon(), buildingData.latitude(), buildingData.longitude());
         b.p_latitude = bLatLon[0];
         b.p_longitude = bLatLon[1];
         b.setLatLon(b.p_latitude, b.p_longitude);
 
-        // Define roof surface area (source :915; gisRegion.area()-fallback is a documented headless stub: 0.0)
+        // Define roof surface area
         b.p_roofSurfaceArea_m2 = buildingData.polygon_area_m2() != null ? buildingData.polygon_area_m2() : 0.0;
 
-        // Define floor surface area (source :918, null -> 0)
+        // Define floor surface area
         b.p_floorSurfaceArea_m2 = buildingData.address_floor_surface_m2() != null ? buildingData.address_floor_surface_m2() : 0;
 
         //Add to collections
@@ -78,14 +82,63 @@ public class GISBuilder {
         return b;
     }
 
-    /**
-     * f_connectGCToExistingBuilding (Functions.java:2759-2787) — VERBATIM port. The roof-surface redistribution
-     * is load-bearing: every GC on a shared building ends at roof/n, and the house-PV backfill turns that share
-     * into PVPotential_kW. (The earlier "feeds only unused PV" strip was wrong for houses: it gave each house in
-     * a multi-address pand the FULL pand roof — measured +735.084945 MWh production on Woonwijk-Huidige.)
-     * BUG-COMPAT KEPT (source :2770): the negative-roof guard constructs a RuntimeException WITHOUT throwing it —
-     * a validation no-op, ported as-is.
-     */
+
+    public void f_createGISParcels(List<ParcelData> c_parcel_data, EnergyModel energyModel){
+        for (ParcelData dataParcel : c_parcel_data) {
+		
+            GIS_Parcel parcel = energyModel.add_pop_GIS_Parcels();
+            
+            parcel.p_id = dataParcel.parcel_id();
+            parcel.p_GISObjectType = OL_GISObjectType.PARCEL;
+
+            parcel.p_latitude = dataParcel.latitude();
+            parcel.p_longitude = dataParcel.longitude();
+            parcel.setLatLon(parcel.p_latitude, parcel.p_longitude);	
+
+            //Storing the polygon data	
+            parcel.p_GISRegion_coords = dataParcel.polygon();
+        }
+    }
+
+    public void f_createRemainingBuildings(List<BuildingData> c_remainingBuilding_data, EnergyModel energyModel){
+        for (BuildingData remainingBuilding_data : c_remainingBuilding_data) {
+	
+            GIS_Building building = energyModel.add_pop_GIS_Buildings();
+            building.p_id = remainingBuilding_data.building_id();
+            building.p_longitude = remainingBuilding_data.longitude();
+            building.p_latitude = remainingBuilding_data.latitude();
+            building.setLatLon(building.p_latitude, building.p_longitude);		
+            building.p_GISObjectType = OL_GISObjectType.REMAINING_BUILDING;
+            
+            //Storing the polygon data	
+            building.p_GISRegion_coords = remainingBuilding_data.polygon();
+        }
+    }
+
+    public void f_createGISCables(List<CableData> c_cable_data, EnergyModel energyModel){
+        //Create cables
+        for (CableData dataCable : c_cable_data) {
+            if(dataCable.line().contains("Multi")){ // Still needed???
+		        continue;
+	        }
+            GIS_Object gisObject = energyModel.add_pop_GIS_Objects();
+
+            gisObject.p_id = dataCable.fid();
+            gisObject.p_annotation = dataCable.label();
+            gisObject.p_GISObjectType = dataCable.type();
+
+            //position and coordinates
+            gisObject.p_latitude = dataCable.latitude();
+            gisObject.p_longitude = dataCable.longitude();
+            gisObject.setLatLon(gisObject.p_latitude, gisObject.p_longitude);		
+
+            //Store GISData
+            gisObject.p_GISRegion_coords = dataCable.line();
+        }
+    }
+
+
+    
     public void f_connectGCToExistingBuilding(GridConnection connectingGC, GIS_Building existingBuilding, BuildingData connectingBuildingData) {
         //Get the total roof surface of the building
         double buildingRoofSurface = existingBuilding.p_roofSurfaceArea_m2;

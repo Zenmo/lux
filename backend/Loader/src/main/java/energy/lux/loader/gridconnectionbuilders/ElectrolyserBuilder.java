@@ -1,17 +1,22 @@
 package energy.lux.loader.gridconnectionbuilders;
+import java.util.ArrayList;
+import java.util.List;
+
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
-import energy.lux.engine.*;
-import energy.lux.engine.actors.*;
-import energy.lux.engine.dataclasses.*;
-import energy.lux.engine.energyassets.*;
-import energy.lux.engine.gridconnections.*;
-import energy.lux.engine.managementclasses.assetmanagements.electrolysermanagements.*;
-import energy.lux.engine.managementclasses.energymanagements.*;
-import energy.lux.engine.optionlists.*;
-import energy.lux.loader.SubScope;
-import energy.lux.loader.datarecords.*;
-import java.util.*;
+import energy.lux.engine.EnergyModel;
+import energy.lux.engine.GridNode;
+import energy.lux.engine.actors.ConnectionOwner;
+import energy.lux.engine.dataclasses.J_Address;
+import energy.lux.engine.energyassets.J_EAConversionElectrolyser;
+import energy.lux.engine.gridconnections.GCEnergyConversion;
+import energy.lux.engine.managementclasses.assetmanagements.electrolysermanagements.I_ElectrolyserManagement;
+import energy.lux.engine.managementclasses.assetmanagements.electrolysermanagements.J_ElectrolyserManagementPowerSurplus;
+import energy.lux.engine.managementclasses.assetmanagements.electrolysermanagements.J_ElectrolyserManagementPrice;
+import energy.lux.engine.managementclasses.energymanagements.J_EnergyManagementElectrolyser;
+import energy.lux.engine.optionlists.OL_ElectrolyserState;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.loader.datarecords.ElectrolyserData;
 
 public class ElectrolyserBuilder {
 
@@ -22,7 +27,7 @@ public class ElectrolyserBuilder {
      *  NO dedupe by gc_id (only owner is deduped). GIS stripped. */
     public void f_createElectrolysers(List<ElectrolyserData> c_electrolyser_data, EnergyModel energyModel) {
         List<String> existing_actors = new ArrayList<>();
-        for (ElectrolyserData dataElectrolyser : SubScope.f_getElectrolysersInSubScope(c_electrolyser_data)) {
+        for (ElectrolyserData dataElectrolyser : c_electrolyser_data) {
             GCEnergyConversion H2Electrolyser = energyModel.add_EnergyConversionSites();
             H2Electrolyser.energyModel = energyModel;
             H2Electrolyser.onCreate();
