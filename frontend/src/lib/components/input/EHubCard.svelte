@@ -32,9 +32,9 @@
   // One deliberate improvement over the remake, stated: "Verwijder alles" appears whenever the ENGINE reports a
   // contract (`hasAnyCapacitySharingContract`), not — as in the remake — only after a confirm in this session.
   // The remake hides the chip again after a reload even when contracts exist (spec §Behavioral changes 2).
-  import { t, tf } from '../i18n/labels'
+  import { t, tf } from '../../i18n/labels'
   import { EHUB_CONTROLS, ehubState } from '../../ehub.svelte'
-  import { fmt1 } from '../format.js'
+  import { fmt1 } from '../../format.js'
   import {
     SCENARIO_SLOT_NAME_MAX, deleteSlot, loadSlot, refreshSlots, saveSlot, slotExists, slotSize, slotState,
     slotWhen,
