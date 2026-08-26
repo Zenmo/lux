@@ -1,3 +1,11 @@
+package energy.lux.loader.dataclasses.gridoperatortariffs;
+
+import java.util.Map;
+
+import energy.lux.engine.dataclasses.I_GridOperatorTariffs;
+import energy.lux.engine.dataclasses.J_ConnectionMetaData;
+import energy.lux.engine.optionlists.OL_ConnectionSizeType;
+
 /**
  * J_GridOperatorTariffsEnexis_2026
  */
