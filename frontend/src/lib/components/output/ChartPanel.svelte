@@ -5,9 +5,9 @@
   // real, foregrounded browsers). The reactive effect re-applies the option on theme switch + data change.
   import * as echarts from 'echarts'
   import { onMount } from 'svelte'
-  import { themeState } from '../theme.svelte.js'
-  import { cssVar } from '../format.js'
-  import { t, tf } from '../i18n/labels'
+  import { themeState } from '../../theme.svelte.js'
+  import { cssVar } from '../../format.js'
+  import { t, tf } from '../../i18n/labels'
 
   // `build` returns an ECharts option object; typed `any` at this boundary because the option builders live in
   // the (still-JS) charts.js. `label` is an optional a11y/debug hint AND the PNG-export filename stem.

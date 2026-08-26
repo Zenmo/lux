@@ -1,15 +1,15 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import ChartPanel from './ChartPanel.svelte'
-  import InfoPopover from './InfoPopover.svelte'
-  import SegmentedControl from './SegmentedControl.svelte'
-  import CapexConfigModal from './CapexConfigModal.svelte'
-  import NetloadHeatmap from './NetloadHeatmap.svelte'
-  import { HEAT_SCALES, type HeatScaleId } from '../netloadHeatmap.js'
-  import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../capexAssets'
-  import { CHART_INFO } from '../chartInfo.js'
-  import { t, tf, type LabelKey } from '../i18n/labels'
-  import { langState } from '../i18n/lang.svelte'
+  import InfoPopover from '../common/InfoPopover.svelte'
+  import SegmentedControl from '../common/SegmentedControl.svelte'
+  import CapexConfigModal from '../input/CapexConfigModal.svelte'
+  import NetloadHeatmap from '../map/NetloadHeatmap.svelte'
+  import { HEAT_SCALES, type HeatScaleId } from '../../netloadHeatmap.js'
+  import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../../capexAssets'
+  import { CHART_INFO } from '../../chartInfo.js'
+  import { t, tf, type LabelKey } from '../../i18n/labels'
+  import { langState } from '../../i18n/lang.svelte'
   import { yearBalanceOption, windowBalanceOption, weekSeriesOption, daySeriesOption, sankeyOption, netLoadOption,
     batterySocOption, batteryWeekLoadOption, batteryCapacityText,
     co2MonthlyOption, co2PieOption, co2TotalKg, assetName,
@@ -20,17 +20,17 @@
     weekFlowsOption, dayFlowsOption, weekFlowSeries, hasWeekFlows,
     type NetLoadMode, type WeekSlice, type TotalsCarrier, type SankeyData, type NetLoadData,
     type BatteriesData, type BatteryMode, type Co2Data, type CostsData, type AssetFlow,
-    type GtoData, type GelijktijdigheidData, type MemberSeries } from '../charts.js'
-  import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../format.js'
-  import { monthsShort } from '../charts.js'
+    type GtoData, type GelijktijdigheidData, type MemberSeries } from '../../charts.js'
+  import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../../format.js'
+  import { monthsShort } from '../../charts.js'
   // No `getScope` any more: the per-connection cost block rides on the scope payload itself.
-  import { chartById, chartsNotApplicable, reachableCharts } from '../results'
-  import { icon } from '../resultsIcons'
+  import { chartById, chartsNotApplicable, reachableCharts } from '../../results'
+  import { icon } from '../../resultsIcons'
   import { DIM_ORDER, DIM_WORD, DIM_PANEL, PERIOD_OPTS, DEFAULT_SEL, type Dim, type Sel, type DimCtx, type Opt,
     stateOf, optionsOf, currentOpt, ensure, pick, pickPage, pagesFor, pageOpt, sameSel, modeOptions,
-    chartOptions, optDead } from '../resultsBar'
+    chartOptions, optDead } from '../../resultsBar'
   import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
-    windowBars, flowLegendRows, gridCurveRows, gridMasksFor, type BarSpec, type NetStats } from '../resultsData'
+    windowBars, flowLegendRows, gridCurveRows, gridMasksFor, type BarSpec, type NetStats } from '../../resultsData'
 
   // ── What this column reads ────────────────────────────────────────────────────────────────────────────
   // Its data comes from the TYPESAFE API: `GET /results-data`, whose shape is the Kotlin `ResultsData` in

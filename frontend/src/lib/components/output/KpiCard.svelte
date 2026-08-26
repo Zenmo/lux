@@ -14,7 +14,7 @@
     good?: boolean
     deltaText?: string
   } = $props()
-  import { t } from '../i18n/labels'
+  import { t } from '../../i18n/labels'
 </script>
 
 <div class="lux-panel lux-kpi">

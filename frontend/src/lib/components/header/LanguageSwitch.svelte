@@ -32,7 +32,7 @@
   // name, so the switch is the one control that still says what it does. Its tooltips are bilingual for the
   // same reason, and they are literals on purpose — a tooltip pulled from the word list would turn into a
   // row name exactly when you need it most. Auke dictated the Dutch off-state sentence verbatim.
-  import { langState, setLanguage, type Lang } from '../i18n/lang.svelte'
+  import { langState, setLanguage, type Lang } from '../../i18n/lang.svelte'
 
   /** The two real languages. `key` is a display mode, not a language — see lib/i18n/lang.svelte.ts. */
   type Base = 'nl' | 'en'

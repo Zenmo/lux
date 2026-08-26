@@ -16,8 +16,8 @@
   // Honest gap: `/results` serves connection IDs, not street addresses, so the "Je kijkt naar: de aansluiting
   // van {address}" branch of the original cannot fire — every entry falls through to the source's own
   // "…het {k}e adres…" fallback. The id is shown as-is next to it.
-  import CustomButton from './CustomButton.svelte'
-  import { t, tf } from '../i18n/labels'
+  import CustomButton from '../common/CustomButton.svelte'
+  import { t, tf } from '../../i18n/labels'
 
   export interface GcEntry {
     readonly id: string

@@ -13,28 +13,28 @@
   import { onMount } from 'svelte'
   import maplibregl from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors, setRoofFootprints, ROOF_LAYER_ID } from '../map/roofs.js'
+  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors, setRoofFootprints, ROOF_LAYER_ID } from '../../map/roofs.js'
   // ── DE ZON (kaart A-34, Auke's letter B: de demoversie) ────────────────────────────────────────────
   // solar.js zegt WAAR de zon staat (NOAA-formule, datum+uur+plaats), sunLight.js wat dat moet
   // OPLEVEREN op de drie oppervlakken die we kunnen verlichten, sunClock.svelte.js is de KLOK (één
   // gedeelde state, het patroon van de thema-toggle) en SunClock.svelte is het knopje in de kaart.
   // Deze component is de enige die de drie aan elkaar knoopt — zie het blok "DE ZON" onderaan het
   // script. Geen bibliotheek toegevoegd: alles bij elkaar ~200 regels rekenwerk.
-  import SunClock from '../map/SunClock.svelte'
-  import { sunClock, pause as sunPause } from '../map/sunClock.svelte.js'
-  import { sunAtHour } from '../map/solar.js'
-  import { sunLook } from '../map/sunLight.js'
+  import SunClock from '../../map/SunClock.svelte'
+  import { sunClock, pause as sunPause } from '../../map/sunClock.svelte.js'
+  import { sunAtHour } from '../../map/solar.js'
+  import { sunLook } from '../../map/sunLight.js'
   // Z3: de LEGENDA hangt BOVENAAN de kaart en klapt uit — het flex-lab-patroon, niet de doos onder de
   // kaart die het origineel heeft (plan "Svelte UI in de AnyLogic order", grondregel 3).
-  import MapLegend from '../map/MapLegend.svelte'
+  import MapLegend from '../../map/MapLegend.svelte'
   // De KAARTLAAG-kleuren: alleen tokennamen, nooit hex. Zie lib/map/overlayPalette.ts voor de meting
   // (24 van de 28 hex-letterlijken in lib/overlays.ts waren al gelijk aan hun token; de 4 die afweken
   // zijn de congestie-ramp, en dat is precies het paar dat een deuteranoop niet kan scheiden).
-  import { overlayToken, overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../map/overlayPalette'
+  import { overlayToken, overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../../map/overlayPalette'
   // Alleen LEZEN uit de kaartlaag-registratie: de klassegrenzen en hun teksten, zodat de legenda
   // hierboven exact dezelfde klassen benoemt als de strip in het lagen-paneel. Eén definitie, twee lezers.
-  import { bucketsFor, overlayDef, projectTypeOf } from '../overlays'
-  import { t, tf } from '../i18n/labels'
+  import { bucketsFor, overlayDef, projectTypeOf } from '../../overlays'
+  import { t, tf } from '../../i18n/labels'
 
   let { geo = null, buildings = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
 
