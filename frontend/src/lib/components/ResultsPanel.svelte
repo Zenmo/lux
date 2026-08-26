@@ -293,9 +293,32 @@
     const ws = resolveWin(dir === 'delivery' ? 'pwWinter' : 'pwZomer', bal, timeStep)
     const ds = peakDayStart(bal, timeStep, dir)
     if (ws == null || ds == null) return 0
-    return Math.max(0, Math.min(6, Math.floor((ds - ws.from) / perDay)))
+    // ROUND, not floor. The peak DAY is a calendar day (peakDayStart snaps to midnight) while the week slice
+    // starts wherever the peak week's own scan put it, so the peak day almost never lines up with one of the
+    // slice's seven days — here it landed 2.98 days in. Flooring took day 2, which overlaps the real peak day
+    // by half an hour; rounding takes day 3, which overlaps it by 23.5. Invisible while the axis said
+    // "00:00..24:00"; the dates on it now name the day out loud, so it has to be the right one.
+    return Math.max(0, Math.min(6, Math.round((ds - ws.from) / perDay)))
   })
   const profIsDay = $derived(sel.period === 'pdWinter' || sel.period === 'pdZomer' || sel.period === 'oneDay')
+  /**
+   * WHERE IN THE YEAR THE DRAWN WEEK SLICE STARTS, in hours — what lets the peak-week and peak-day axes name
+   * a real date instead of counting "ma..zo" or "d1..d7" from their own left edge.
+   *
+   * The slice itself carries no timestamp: `ResultsData.summerWeek` / `winterWeek` are bare arrays. But the
+   * window IS knowable, and this file already knows it — `resolveWin` finds the peak week by scanning the
+   * year balance with `peakWeekStartIndex`, which reproduces the engine's own getPeakWeekStart_h rule, and
+   * that same number already decides which quarter-hours the key figures above are summed over. So the date
+   * on the axis and the numbers beside it describe one and the same week, by construction.
+   *
+   * The four peak PERIODS come in pairs: a peak day is a day inside its own peak week (see profDayIdx), so
+   * both members of a pair resolve to the same week and the day index does the rest.
+   */
+  const profWeekStartH = $derived.by<number>(() => {
+    const summer = sel.period === 'pwZomer' || sel.period === 'pdZomer'
+    const w = resolveWin(summer ? 'pwZomer' : 'pwWinter', bal, timeStep)
+    return w ? w.from * timeStep : 0
+  })
   // Only electricity carries a time series in the payload (charts.ts R1 header: gas, fuel, heat and hydrogen
   // have year totals and month sums, nothing per quarter hour). The carrier is choosable on all three views,
   // so the two that cannot be drawn say so instead of borrowing the electricity curve.
@@ -760,13 +783,11 @@
   }
   /**
    * Which series each PROFILE panel draws. Profielen is the one chart that spreads its legend over more than
-   * one panel — "Verbruik" is a whole panel of its own, not a curve inside the panel below it — so switching
-   * it off takes the panel with it rather than leaving an empty framed box half the column wide. The panel is
-   * gone only when EVERY series it would draw is off, which for the balance panel means all three.
+   * one panel — "Verbruik" is a whole panel of its own, not a curve inside the panel below it — so this
+   * list is also what says whether a panel EXISTS at all: no names, nothing for this run to draw there.
    */
-  // Split view: both week panels draw the SAME set of member series, so a panel is gone only when every
-  // connection has been switched off — switching off one connection thins both stacks, it does not empty a
-  // panel. That is the same rule as the aggregate case, applied to the series the split actually draws.
+  // Split view: both week panels draw the SAME set of member series, so switching one connection off thins
+  // both stacks rather than emptying either of them.
   const yearFlowNames = (kind: 'consumption' | 'production'): string[] =>
     yearFlowSeries(data.assetFlows, kind).map((f) => assetFlowLabel(f.category as string))
   const weekFlowNames = (kind: 'consumption' | 'production'): string[] =>
@@ -780,7 +801,20 @@
       : weekFlowsOn ? weekFlowNames('production') : [seriesName.production()],
     net: [seriesName.feedin(), seriesName.offtake(), seriesName.net()],
   })
-  const panelOn = (key: string): boolean => (PANEL_SERIES[key] ?? []).some((n) => !isOff(n))
+  /**
+   * IS THERE A PANEL HERE — not "is anything in it switched on".
+   *
+   * Switching off the last legend row used to take the panel down with it, and since every legend is drawn
+   * inside its own panel, the legend went with it. That left the reader no row to click back on: the only
+   * way out was to change chart, view or period, and nothing on screen said so. A panel therefore stays for
+   * as long as it HAS series — empty frame, axes and legend and all — and ChartPanel takes the curves out
+   * through `legend.selected`, which is something the reader can undo.
+   *
+   * AN EMPTY LIST IS STILL NO PANEL. That one is not a reader's choice but this run's answer: a year profile
+   * for a model with no production devices has nothing to put in the supply panel, and an empty frame there
+   * would be inventing a picture rather than emptying one.
+   */
+  const panelHas = (key: string): boolean => (PANEL_SERIES[key] ?? []).length > 0
 
   // ── ÉÉN Y-AS VOOR VERBRUIK ÉN PRODUCTIE, OF ELK ZIJN EIGEN ─────────────────────────────────
   // Standaard schaalt elk paneel op zijn eigen maximum. Dat leest de VORM van elke helft het scherpst — een
@@ -792,7 +826,7 @@
   /** Alleen te vergrendelen als er ook echt TWEE panelen naast elkaar te zetten zijn. */
   const canLockY = $derived(
     sel.chart === 'profielen' && (profPage === 'consprod' || profPage === 'live')
-    && panelOn('dem') && panelOn('sol'),
+    && panelHas('dem') && panelHas('sol'),
   )
   // Zet de laag de panelen weg (legenda uit, andere grafiek), dan mag de schakelaar niet aan blijven staan:
   // de volgende keer dat het paar verschijnt zou hij vergrendeld opkomen zonder dat iemand erom vroeg.
@@ -803,13 +837,17 @@
    * één plek zodat verbruik en productie gegarandeerd door dezelfde tak worden gebouwd. `bar` is alleen op de
    * jaargrafiek van belang: daar draagt de PRODUCTIE-helft de tijdbalk en volgt verbruik zijn venster.
    */
+  // `xWindow` is the pair's shared zoom, in the chart's own x units, so the week and day axes step down to
+  // the clock on a drag exactly as the year axis does. The year branch reads `chartRange` instead: its
+  // window comes from the time bar under the supply panel, not from a pinned axis.
   function profOption(kind: 'consumption' | 'production'): Record<string, unknown> {
     if (profYearPanels) return yearFlowsOption(data.assetFlows, kind, chartRange, kind === 'production')
+    const w0 = profWeekStartH
     if (splitOn) {
-      return profIsDay ? dayMembersOption(profMembers, profDayIdx, kind) : weekMembersOption(profMembers, kind)
+      return profIsDay ? dayMembersOption(profMembers, profDayIdx, kind, w0, xWindow) : weekMembersOption(profMembers, kind, w0, xWindow)
     }
-    if (weekFlowsOn) return profIsDay ? dayFlowsOption(profWeek, profDayIdx, kind) : weekFlowsOption(profWeek, kind)
-    return profIsDay ? daySeriesOption(profWeek, profDayIdx, kind) : weekSeriesOption(profWeek, kind)
+    if (weekFlowsOn) return profIsDay ? dayFlowsOption(profWeek, profDayIdx, kind, w0, xWindow) : weekFlowsOption(profWeek, kind, w0, xWindow)
+    return profIsDay ? daySeriesOption(profWeek, profDayIdx, kind, w0, xWindow) : weekSeriesOption(profWeek, kind, w0, xWindow)
   }
 
   /**
@@ -858,8 +896,8 @@
    */
   const profPair = $derived.by(() => {
     if (sel.chart !== 'profielen' || !(profPage === 'consprod' || profPage === 'live')) return null
-    const dem = panelOn('dem') ? profOption('consumption') : null
-    const sol = panelOn('sol') ? profOption('production') : null
+    const dem = panelHas('dem') ? profOption('consumption') : null
+    const sol = panelHas('sol') ? profOption('production') : null
     if (yLock && dem && sol) {
       const max = niceTop(Math.max(optionTop(dem), optionTop(sol)))
       if (max != null) {
@@ -1059,11 +1097,12 @@
     keys.map((key) => ({ key, r: budget / keys.length, cap }))
   const growSpec = $derived.by<PanelSpec[]>(() => {
     if (sel.chart === 'profielen') {
-      // `.filter(panelOn)`: a switched-off panel is not drawn, so it must not claim height either - otherwise
-      // the fit keeps room for it and the panels that ARE drawn stay smaller than the rail allows.
-      if (profPage === 'live') return evenSpec(['dem', 'sol', 'net'].filter(panelOn), 0.57)
-      if (profPage === 'imexp') return evenSpec(['net'].filter(panelOn), 0.425)
-      return evenSpec(['dem', 'sol'].filter(panelOn), 0.525)
+      // `.filter(panelHas)`: a panel this run has no series for is not drawn, so it must not claim height
+      // either - otherwise the fit keeps room for it and the panels that ARE drawn stay smaller than the
+      // rail allows. A panel whose rows are all switched OFF does keep its height: it is still on screen.
+      if (profPage === 'live') return evenSpec(['dem', 'sol', 'net'].filter(panelHas), 0.57)
+      if (profPage === 'imexp') return evenSpec(['net'].filter(panelHas), 0.425)
+      return evenSpec(['dem', 'sol'].filter(panelHas), 0.525)
     }
     if (sel.chart === 'netbelasting' && sel.view === 'duurkromme') return evenSpec(['grid'], 0.525)
     if (sel.chart === 'sankey') return evenSpec(['flow'], 0.625, 1.0)
@@ -1486,7 +1525,7 @@
               </p>
             {/if}
 
-            {#if panelOn('dem')}
+            {#if panelHas('dem')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.consumption')} <span>kW</span></p>
               <!-- ONE TIME BAR FOR THE PAIR. On the year profile this panel is the FOLLOWER (`bar: false`,
@@ -1504,7 +1543,7 @@
               {@render legendFor(legendGroups.dem ?? [])}
             </div>
             {/if}
-            {#if panelOn('sol')}
+            {#if panelHas('sol')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.production')} <span>kW</span></p>
               <!-- The bar this pair shares lives here, under the lower of the two panels, and drives both. -->
@@ -1514,13 +1553,13 @@
             </div>
             {/if}
           {/if}
-          {#if (profPage === 'live' || profPage === 'imexp') && panelOn('net')}
+          {#if (profPage === 'live' || profPage === 'imexp') && panelHas('net')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('results.prof.carrier.net')} <span>kW</span></p>
               {#if profPage === 'imexp' && sel.period === 'jaar'}
-                <ChartPanel build={() => yearBalanceOption(data, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} onrange={(r) => (chartRange = r)} />
+                <ChartPanel build={() => yearBalanceOption(data, data.netLoad, chartRange)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} onrange={(r) => (chartRange = r)} />
               {:else if winSel}
-                <ChartPanel build={() => windowBalanceOption(bal, timeStep, winSel.from, winSel.samples, data.netLoad)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
+                <ChartPanel build={() => windowBalanceOption(bal, timeStep, winSel.from, winSel.samples, data.netLoad, xWindow)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
               {/if}
               {@render legendFor(legendGroups.net ?? [])}
             </div>

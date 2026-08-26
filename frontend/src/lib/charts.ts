@@ -208,9 +208,154 @@ const MONTHS = (): string[] => monthsShort().map((m) => m.toLowerCase())
 export function monthsShort(): string[] {
   return Array.from({ length: 12 }, (_, i) => t(`common.month.short.${i + 1}` as LabelKey))
 }
+/** The 7 short weekday names from the string table (ma … zo), Monday first — see JAN1_DOW. */
+export function dowShort(): string[] {
+  return Array.from({ length: 7 }, (_, i) => t(`common.dow.short.${i + 1}` as LabelKey))
+}
 /** The 12 full month names from the string table (Januari … December). */
 export function monthsFull(): string[] {
   return Array.from({ length: 12 }, (_, i) => t(`common.month.full.${i + 1}` as LabelKey))
+}
+
+// ── HOW PRECISE A YEAR CHART'S X AXIS SHOULD BE ─────────────────────────────────────────────────────────
+/**
+ * The tick spacings a time axis may use, in hours: quarters, hours, parts of a day, days, weeks, and the
+ * ~month the year charts have always used. Each one lands on a round moment — a quarter, a whole hour,
+ * midnight, a multiple of a week — so a tick never falls on 6.37 h.
+ */
+const AXIS_STEPS_H: readonly number[] = [0.25, 0.5, 1, 2, 3, 4, 6, 8, 12, 24, 48, 72, 120, 168, 240, 336, 504, 730]
+/**
+ * About how many ticks a window should carry — two numbers, because the bands' labels are not the same
+ * width. "mrt" and "12 mrt" stand this close together happily; "ma 12 mrt 14:15" needs the room of three.
+ */
+const AXIS_TICKS = 7
+const AXIS_TICKS_FINE = 4
+const MONTH_LEN_D: readonly number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+/** The last minute the flat year has. Past it there is no date to name, and a tick may land exactly on 8760. */
+const YEAR_MIN = 365 * 24 * 60
+
+/**
+ * An hour of the year as the calendar moment it is, on the same flat non-leap year the rest of this file
+ * counts in (dayStamp below, and the engine's own 8760 h run).
+ *
+ * Minutes first, then days: `hour` arrives as a float off the axis, and taking the remainder of it directly
+ * turns 14.999999 into 14:59 instead of 15:00.
+ */
+function calAt(hour: number): { day: number; month: number; hh: number; mm: number; dow: number } {
+  const min = Math.min(Math.max(0, Math.round(hour * 60)), YEAR_MIN - 1)
+  const minOfDay = min % 1440
+  const doy = Math.floor(min / 1440)
+  let d = doy, m = 0
+  while (m < 11 && d >= MONTH_LEN_D[m]) { d -= MONTH_LEN_D[m]; m++ }
+  // Same calendar the weekday/weekend split counts in (JAN1_DOW, below) — one year, one first Monday.
+  return { day: d + 1, month: m, hh: Math.floor(minOfDay / 60), mm: minOfDay % 60, dow: (doy + JAN1_DOW) % 7 }
+}
+const pad2 = (n: number): string => String(n).padStart(2, '0')
+
+/**
+ * THE X AXIS OF A TIME CHART, AT THE PRECISION THE WINDOW IN FRONT OF THE READER DESERVES.
+ *
+ * Zoomed out, a year is read in months, and months were all the axis ever said. The label never followed the
+ * zoom, so a window a fortnight wide printed the same month name over and over: several ticks, one word, and
+ * nothing to say which day was on screen.
+ *
+ * The SPACING is chosen first, so the window carries about AXIS_TICKS of them; the precision then follows the
+ * spacing, because those two cannot be chosen apart. A month name is only a name while the ticks are a month
+ * apart — closer than that and it repeats, which is the whole bug — so the axis steps down to the day, and
+ * then to the minute, exactly as the spacing crosses those units:
+ *
+ *   spacing >= a month   "mrt"              (from about four months on screen)
+ *   spacing >= a day     "12 mrt"           (about 2.5 days .. four months)
+ *   spacing <  a day     "ma 12 mrt 14:15"  (under about 2.5 days)
+ *
+ * THE WEEKDAY RIDES WITH THE CLOCK, in the finest band only. It is what you want once the window is short
+ * enough to be a working day rather than a stretch of the year — and it is also the widest the label may get,
+ * so it cannot be spent a band earlier without pushing "12 mrt" off a week-long window that today fits seven.
+ *
+ * `startHour` is where this chart's x = 0 sits in the year. The year charts count from the year's own start
+ * and leave it at 0; a peak week or peak day re-bases its x to zero and passes the window's absolute start,
+ * which is the only reason those axes can name a date at all.
+ *
+ * The month band keeps the ORIGINAL h / 730 reading instead of the tick's true calendar month. Over the full
+ * year the two differ once — 730 h is 31 January, not February — and the old arithmetic is the one that
+ * prints twelve DIFFERENT month names down the axis, which is the only thing that band is for. Below it,
+ * where a label has to identify a real moment, the calendar answers.
+ */
+export function timeAxis(span: number, full = 8760, startHour = 0): { interval: number; formatter: (h: number) => string } {
+  const width = span > 0 && isFinite(span) ? span : full
+  const pick = (want: number): number =>
+    AXIS_STEPS_H.find((st) => st >= width / want) ?? AXIS_STEPS_H[AXIS_STEPS_H.length - 1]
+  let interval = pick(AXIS_TICKS)
+  if (interval < 24) interval = pick(AXIS_TICKS_FINE)   // the long labels get fewer, wider slots
+  const months = MONTHS()
+  // `Math.min(11, …)` rather than `% 12`: the last tick of a full year sits ON 8760, and a modulo sends it
+  // back round to January — the old axis ended "… nov dec jan". A year has one December and stops there.
+  if (interval >= 730) {
+    // Past the twelfth slot there is no thirteenth month, only the instant the year ends on — and a tick
+    // sits exactly there, at 8760. Blank rather than clamped: clamping printed "dec" twice in a row.
+    return {
+      interval,
+      formatter: (h: number) => {
+        const i = Math.round((h + startHour) / 730)
+        return i > 11 ? '' : months[i] || ''
+      },
+    }
+  }
+  if (interval >= 24) {
+    return { interval, formatter: (h: number) => { const c = calAt(h + startHour); return `${c.day} ${months[c.month]}` } }
+  }
+  const dows = dowShort()
+  return {
+    interval,
+    formatter: (h: number) => {
+      const c = calAt(h + startHour)
+      return `${dows[c.dow]} ${c.day} ${months[c.month]} ${pad2(c.hh)}:${pad2(c.mm)}`
+    },
+  }
+}
+/**
+ * The ticks a window should carry, as MOMENTS rather than as offsets from its own left edge.
+ *
+ * ECharts places its own ticks at `min + k * interval`. On a window that begins at 21:00 — which is exactly
+ * where the peak-week scan tends to begin — that makes every 24 h tick another 21:00, every 8 h tick read
+ * 05:00 / 13:00 / 21:00, and float drift print "10:59". Handing ECharts the list instead (`customValues`)
+ * puts the ticks on the round moments the labels claim: midnights at a day's step, whole hours below it.
+ */
+function tickValues(from: number, to: number, interval: number): number[] {
+  const out: number[] = []
+  const first = Math.ceil(from / interval - 1e-6) * interval
+  for (let v = first; v <= to + 1e-6 && out.length < 400; v += interval) out.push(Math.round(v * 1e6) / 1e6)
+  return out
+}
+
+/**
+ * A whole x axis over a stretch of the year, labelled and ticked to the window the reader is looking at.
+ * `min`/`max` are the axis's own bounds in hours of the year; `range` is the zoom inside them, when there is
+ * one — the ticks follow the zoom, the bounds do not (a time bar keeps its full scale under the picture).
+ */
+function timeXAxis(min: number, max: number, range?: { min: number; max: number } | null) {
+  const ax = timeAxis(range ? range.max - range.min : max - min, max - min)
+  const lo = range ? Math.max(min, range.min) : min
+  const hi = range ? Math.min(max, range.max) : max
+  const values = tickValues(lo, hi, ax.interval)
+  const base = axisBase()
+  return {
+    type: 'value', min, max, interval: ax.interval, ...base,
+    // `hideOverlap`: the finest band's labels are long, and a window that happens to fit five of them side
+    // by side must drop one rather than print them over each other.
+    axisLabel: { ...base.axisLabel, formatter: ax.formatter, hideOverlap: true, customValues: values },
+    splitLine: { ...base.splitLine, customValues: values },
+  }
+}
+
+/** A moment as words, for a tooltip head: the same reading as the finest axis band. */
+export function timeStamp(hour: number): string {
+  const c = calAt(hour)
+  return `${dowShort()[c.dow]} ${c.day} ${MONTHS()[c.month]} ${pad2(c.hh)}:${pad2(c.mm)}`
+}
+export function yearHandleLabel(h: number): string {
+  const c = calAt(h)
+  return `${c.day} ${MONTHS()[c.month]}`
 }
 
 /**
@@ -334,7 +479,7 @@ function netAt(ps: Array<{ seriesName?: string; value: [number, number] }>, netN
 // Net electricity balance over the year. Green below 0 = teruglevering, red above 0 = afname (also stated in
 // axis + tooltip so it is not colour-only). 35040 pts → 3h buckets keyed on the largest |value| (below), which
 // is the only downsampling this chart does; see the note on netLineSeries for why lttb is not stacked on top.
-export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData) {
+export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData, range?: { min: number; max: number } | null) {
   // Downsample 35040 quarter-hourly points to ~2920 (one per 3h bucket = the largest-|magnitude| value, so the
   // sign extreme the green/red visualMap keys on is preserved). x-ordered; keeps the option small + fast.
   const src = data.yearBalance_kW || []
@@ -384,7 +529,7 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData) {
         handleStyle: { color: cssVar('--lux-surface'), borderColor: cssVar('--lux-accent') },
         moveHandleStyle: { color: cssVar('--lux-accent') },
         textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() },
-        labelFormatter: (v: number) => MONTHS()[Math.round(v / 730) % 12] || '',
+        labelFormatter: yearHandleLabel,
       },
       { type: 'inside', xAxisIndex: 0, zoomOnMouseWheel: false, moveOnMouseWheel: false, moveOnMouseMove: true },
     ],
@@ -401,11 +546,7 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData) {
         return tf('chart.balans.tooltip', { day, time: `${String(Math.floor(h % 24)).padStart(2, '0')}:00`, kW: Math.round(kW), dir })
       },
     },
-    xAxis: {
-      type: 'value', min: 0, max: 8760, interval: 730,
-      ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => MONTHS()[Math.round(h / 730) % 12] || '' },
-    },
+    xAxis: timeXAxis(0, 8760, range),
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: [
       // Two clamped area series instead of a visualMap (which crashes on a line): below-zero = teruglevering
@@ -1391,6 +1532,7 @@ export function yearFlowsOption(
             borderColor: cssVar('--lux-border'), backgroundColor: 'transparent', fillerColor: accent + '22',
             dataBackground: { lineStyle: { color: cssVar('--lux-border'), width: 0.5 }, areaStyle: { color: cssVar('--lux-surface-2') } },
             handleStyle: { color: cssVar('--lux-surface-2'), borderColor: cssVar('--lux-border-strong') },
+            labelFormatter: yearHandleLabel,
             textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
           { type: 'inside', xAxisIndex: 0, zoomOnMouseWheel: false, moveOnMouseWheel: false, moveOnMouseMove: true },
         ]
@@ -1404,20 +1546,14 @@ export function yearFlowsOption(
           .sort((a, b) => Math.abs(b.v) - Math.abs(a.v))
         const total = ps.reduce((s, p) => s + (p.value?.[1] ?? 0), 0)
         const when = ps[0]?.value?.[0]
-        const head = `${dayStamp(when ?? 0)} — <b>${Math.round(total)} kW</b>`
+        const head = `${timeStamp(when ?? 0)} — <b>${Math.round(total)} kW</b>`
         return [head, ...rows.slice(0, 8).map((r) => `${r.label}: ${Math.round(r.v)} kW`)].join('<br/>')
       },
     },
-    xAxis: {
-      type: 'value',
-      // A follower has no bar to window it, so the WINDOW is its axis; the panel that owns the bar keeps the
-      // whole year and lets the handles do the windowing.
-      min: !bar && range ? range.min : 0,
-      max: !bar && range ? range.max : hours,
-      ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
-        formatter: (h: number) => MONTHS()[Math.min(11, Math.floor(h / 730))] || '' },
-    },
+    // A follower has no bar to window it, so the WINDOW is its axis; the panel that owns the bar keeps the
+    // whole year and lets the handles do the windowing. Both halves are handed the same `range`, so both
+    // label to the same precision either way.
+    xAxis: timeXAxis(!bar && range ? range.min : 0, !bar && range ? range.max : hours, range),
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: picked.map((f, i) => ({
       name: assetFlowLabel(f.category as string),
@@ -1496,40 +1632,57 @@ function stackedFlowOption(
   }
 }
 
+/**
+ * THE AXIS OF A WINDOW CUT OUT OF THE YEAR, in HOURS OF THAT YEAR — not 0..168 with the start carried
+ * alongside.
+ *
+ * These windows used to re-base their x to zero, which is fine while the labels only count ("d1..d7"): the
+ * numbers mean nothing so their phase means nothing either. Dates are not like that. ECharts puts its ticks
+ * on multiples of `interval` IN AXIS UNITS, so on a re-based axis a 24 h tick lands 24 h after whatever
+ * quarter-hour the peak-week scan happened to start on — 21:00, say — and an 8 h tick lands on 05:00, 13:00,
+ * 21:00, with float drift printing "10:59". Measured on the running chart before this: `do 16 jan 03:00,
+ * 10:59, 18:59`. Counted from the START OF THE YEAR the same multiples are midnights and whole hours, so the
+ * ticks fall where a reader expects to find them and the label needs no offset of its own.
+ *
+ * The series data is shifted to match (each builder adds `startHour` to its x), which also puts the shared
+ * zoom window and ChartPanel's `natural` bounds in the same units as the year charts'.
+ */
+function windowAxis(startHour: number, hours: number, range?: { min: number; max: number } | null) {
+  return timeXAxis(startHour, startHour + hours, range)
+}
+/** A week slice is always exactly 168 h — see the header note on the engine's week accumulators. */
+const weekAxis = (startHour: number, range?: { min: number; max: number } | null) => windowAxis(startHour, 168, range)
+
 /** Consumption or production over the week slice, stacked per device. */
-export function weekFlowsOption(week: WeekSlice | undefined | null, kind: 'consumption' | 'production') {
-  const days = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
+export function weekFlowsOption(
+  week: WeekSlice | undefined | null, kind: 'consumption' | 'production',
+  startHour = 0, range?: { min: number; max: number } | null,
+) {
   const res = 0.25
   return stackedFlowOption(
     weekFlowSeries(week, kind),
-    (a) => (a || []).map((v, i) => [i * res, v] as [number, number]),
-    { type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => days[Math.round(h / 24) % 7] || '' } },
-    (h) => `${days[Math.min(6, Math.floor(h / 24))]} ${String(Math.floor(h % 24)).padStart(2, '0')}:00`,
+    (a) => (a || []).map((v, i) => [startHour + i * res, v] as [number, number]),
+    weekAxis(startHour, range),
+    timeStamp,
   )
 }
 
 /** The same stack over one of the week's seven days — same slicing rule as weekDaySlice. */
-export function dayFlowsOption(week: WeekSlice | undefined | null, dayIndex: number, kind: 'consumption' | 'production') {
+export function dayFlowsOption(
+  week: WeekSlice | undefined | null, dayIndex: number, kind: 'consumption' | 'production',
+  startHour = 0, range?: { min: number; max: number } | null,
+) {
   const picked = weekFlowSeries(week, kind).map((f) => {
     const a = f.series_kW || []
     const perDay = Math.max(1, Math.round(a.length / 7))
     const from = Math.max(0, Math.min(dayIndex, 6)) * perDay
     return { ...f, series_kW: a.slice(from, from + perDay) }
   })
+  const origin = dayOrigin(startHour, dayIndex)
   return stackedFlowOption(
-    picked, dayXY, dayAxis(),
-    (h) => `${String(Math.floor(h)).padStart(2, '0')}:00`,
+    picked, (a) => dayXY(a, origin), dayAxis(origin, range),
+    timeStamp,
   )
-}
-
-/** An hour-of-the-year as a date, for the year profile's tooltip. */
-function dayStamp(hour: number): string {
-  const LEN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-  let d = Math.floor(hour / 24), m = 0
-  while (m < 11 && d >= LEN[m]) { d -= LEN[m]; m++ }
-  const hh = String(Math.floor(hour % 24)).padStart(2, '0')
-  return `${d + 1} ${MONTHS()[m]} ${hh}:00`
 }
 
 // ── G5-F1: GTO + gelijktijdigheid ────────────────────────────────────────────────────────────────────────────
@@ -1660,11 +1813,13 @@ export function gtoSaving(gto: GtoData | null | undefined): { kW: number; pct: n
  * Shape, not colour, keeps them apart when they are read one under the other: productie draws solid,
  * consumptie dashed — exactly the convention weekOption already uses (DESIGN.md §0.3).
  */
-export function weekSeriesOption(week: WeekSlice | undefined | null, kind: 'consumption' | 'production') {
+export function weekSeriesOption(
+  week: WeekSlice | undefined | null, kind: 'consumption' | 'production',
+  startHour = 0, range?: { min: number; max: number } | null,
+) {
   const isProd = kind === 'production'
   const src = (isProd ? week?.production_kW : week?.consumption_kW) || []
-  const pts = src.map((v, i) => [i * 0.25, v])
-  const days = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
+  const pts = src.map((v, i) => [startHour + i * 0.25, v])
   const color = cssVar(isProd ? '--dv-cat-1' : '--dv-cat-4')
   return {
     animation: false,
@@ -1672,10 +1827,7 @@ export function weekSeriesOption(week: WeekSlice | undefined | null, kind: 'cons
     grid: { left: 56, right: 16, top: 16, bottom: 26 },
     legend: { show: false },
     tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
-    xAxis: {
-      type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => days[Math.round(h / 24) % 7] || '' },
-    },
+    xAxis: weekAxis(startHour, range),
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: [{
       name: isProd ? 'productie' : 'verbruik',
@@ -1770,18 +1922,23 @@ function stackedMembersOption(
 }
 
 /** Consumption or production over the week, stacked per connection. */
-export function weekMembersOption(members: readonly MemberSeries[], kind: 'consumption' | 'production') {
-  const days = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
-  return stackedMembersOption(members, kind, (a) => (a || []).map((v, i) => [i * 0.25, v] as [number, number]), {
-    type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
-    axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => days[Math.round(h / 24) % 7] || '' },
-  })
+export function weekMembersOption(
+  members: readonly MemberSeries[], kind: 'consumption' | 'production',
+  startHour = 0, range?: { min: number; max: number } | null,
+) {
+  const xy = (a: number[] | null | undefined): Array<[number, number]> =>
+    (a || []).map((v, i) => [startHour + i * 0.25, v] as [number, number])
+  return stackedMembersOption(members, kind, xy, weekAxis(startHour, range))
 }
 
 /** The same stack over one of the week's seven days — the day-zoom counterpart, same slicing as daySeriesOption. */
-export function dayMembersOption(members: readonly MemberSeries[], dayIndex: number, kind: 'consumption' | 'production') {
+export function dayMembersOption(
+  members: readonly MemberSeries[], dayIndex: number, kind: 'consumption' | 'production',
+  startHour = 0, range?: { min: number; max: number } | null,
+) {
   const sliced = members.map((m) => ({ ...m, week: weekDaySlice(m.week, dayIndex) }))
-  return stackedMembersOption(sliced, kind, dayXY, dayAxis())
+  const origin = dayOrigin(startHour, dayIndex)
+  return stackedMembersOption(sliced, kind, (a) => dayXY(a, origin), dayAxis(origin, range))
 }
 
 /** The carrier filter of the original's TOTALEN radio row 1 (Elektriciteit / Warmte / Alle energiedragers). */
@@ -2134,21 +2291,41 @@ export function weekDaySlice(week: WeekSlice | undefined | null, dayIndex: numbe
 }
 
 /** De 24-uursas van de dag-weergaves: 00:00 - 24:00, label elke 6 uur (de rechterkolom is smal). */
-function dayAxis() {
-  return {
-    type: 'value', min: 0, max: 24, interval: 6, ...axisBase(),
-    axisLabel: {
-      color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
-      formatter: (h: number) => `${String(Math.round(h)).padStart(2, '0')}:00`,
-    },
+/**
+ * THE AXIS OF A ONE-DAY WINDOW. `startHour` is that day's own start in the year, so the ticks can say WHICH
+ * day this is — "wo 12 mrt 06:00" rather than the bare "06:00" the peak-day charts used to print, which told
+ * the reader the clock and left the date to the Periode cell three panels away.
+ *
+ * `null` means the caller cannot say where in the year its day sits — the per-connection panels draw a week
+ * slice the payload gives no date for — and then the axis keeps the plain clock it always had. A day with no
+ * date is better than a wrong one.
+ */
+function dayAxis(startHour: number | null = null, range?: { min: number; max: number } | null) {
+  if (startHour == null) {
+    return {
+      type: 'value', min: 0, max: 24, interval: 6, ...axisBase(),
+      axisLabel: {
+        color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
+        formatter: (h: number) => `${pad2(Math.round(h))}:00`,
+      },
+    }
   }
+  return windowAxis(startHour, 24, range)
 }
 
-/** x-stap uit de reekslengte: een dagslice beslaat altijd exact 24 h, dus 24/lengte = de echte resolutie. */
-function dayXY(arr: number[] | null | undefined): Array<[number, number]> {
+/** Which hour of the year day `dayIndex` of a week slice starts at. Same clamp as weekDaySlice. */
+function dayOrigin(weekStartHour: number, dayIndex: number): number {
+  return weekStartHour + Math.max(0, Math.min(dayIndex, 6)) * 24
+}
+
+/**
+ * x-stap uit de reekslengte: een dagslice beslaat altijd exact 24 h, dus 24/lengte = de echte resolutie.
+ * `origin` is het uur van het jaar waar die dag begint — zie windowAxis; 0 voor de bouwers die dat niet weten.
+ */
+function dayXY(arr: number[] | null | undefined, origin = 0): Array<[number, number]> {
   const a = arr || []
   const res = a.length ? 24 / a.length : 0.25
-  return a.map((v, i) => [i * res, v] as [number, number])
+  return a.map((v, i) => [origin + i * res, v] as [number, number])
 }
 
 /** Productie vs. verbruik over één dag — de dag-tegenhanger van weekOption, zelfde vorm-conventie. */
@@ -2174,22 +2351,24 @@ export function dayOption(week: WeekSlice | undefined | null, dayIndex: number) 
 /** Één reeks over één dag — de dag-tegenhanger van weekSeriesOption (Consumptie boven, Productie eronder). */
 export function daySeriesOption(
   week: WeekSlice | undefined | null, dayIndex: number, kind: 'consumption' | 'production',
+  startHour = 0, range?: { min: number; max: number } | null,
 ) {
   const isProd = kind === 'production'
   const slice = weekDaySlice(week, dayIndex)
   const color = cssVar(isProd ? '--dv-cat-1' : '--dv-cat-4')
+  const origin = dayOrigin(startHour, dayIndex)
   return {
     animation: false,
     textStyle: chartTextStyle(),
     grid: { left: 56, right: 16, top: 16, bottom: 26 },
     legend: { show: false },
     tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
-    xAxis: dayAxis(),
+    xAxis: dayAxis(origin, range),
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: [{
       name: isProd ? 'productie' : 'verbruik',
       type: 'line',
-      data: dayXY(isProd ? slice.production_kW : slice.consumption_kW),
+      data: dayXY(isProd ? slice.production_kW : slice.consumption_kW, origin),
       showSymbol: false,
       lineStyle: isProd ? { width: 1.8, color } : { width: 1.8, color, type: 'dashed' },
       areaStyle: { color, opacity: 0.22 },
@@ -2197,24 +2376,23 @@ export function daySeriesOption(
   }
 }
 
-export function windowBalanceOption(yearBalance_kW: number[] | null | undefined, timeStep_h: number, startIndex: number, samples: number, caps?: NetLoadData) {
+export function windowBalanceOption(yearBalance_kW: number[] | null | undefined, timeStep_h: number, startIndex: number, samples: number, caps?: NetLoadData, range?: { min: number; max: number } | null) {
   const bal = yearBalance_kW || []
   const res = timeStep_h > 0 ? timeStep_h : 0.25
   const from = Math.max(0, Math.min(startIndex, Math.max(0, bal.length - samples)))
   const slice = bal.slice(from, from + samples)
   const hours = slice.length * res
-  const pts = withZeroCrossings(slice.map((v, i) => [i * res, v] as [number, number]))
+  // Where this window starts in the year. `from` is an absolute index into the year balance, so both the axis
+  // and the points can be counted in hours of the year and name real dates, instead of counting "d1..d7" from
+  // the left edge of whatever week the peak scan picked.
+  const startHour = from * res
+  const pts = withZeroCrossings(slice.map((v, i) => [startHour + i * res, v] as [number, number]))
   const netSeries = netLineSeries(pts, 1.2)
   const netName = netSeries.name
   const green = cssVar('--dv-batt')
   const red = cssVar('--dv-cap')
   const isDay = hours <= 24.01
-  const xAxis = isDay
-    ? dayAxis()
-    : {
-        type: 'value', min: 0, max: hours, interval: 24, ...axisBase(),
-        axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => (h >= hours ? '' : `d${Math.round(h / 24) + 1}`) },
-      }
+  const xAxis = isDay ? dayAxis(startHour, range) : windowAxis(startHour, hours, range)
   const c = caps || {}
   const del = c.contractedDeliveryCapacity_kW, feed = c.contractedFeedinCapacity_kW
   const delKnown = c.deliveryCapacityKnown ?? false, feedKnown = c.feedinCapacityKnown ?? false
@@ -2235,13 +2413,8 @@ export function windowBalanceOption(yearBalance_kW: number[] | null | undefined,
     tooltip: {
       ...tooltipBase(),
       formatter: (ps: Array<{ seriesName?: string; value: [number, number] }>) => {
-        const h = ps[0].value[0]
         const kW = netAt(ps, netName)
-        const d = Math.floor(h / 24) + 1
-        const hh = String(Math.floor(h % 24)).padStart(2, '0')
-        const mm = String(Math.round((h % 1) * 60)).padStart(2, '0')
-        const when = isDay ? `${hh}:${mm}` : `d${d} ${hh}:${mm}`
-        return `${when}<br/>${Math.round(kW)} kW (${t(kW < 0 ? 'common.feedin' : 'common.offtake')})`
+        return `${timeStamp(ps[0].value[0])}<br/>${Math.round(kW)} kW (${t(kW < 0 ? 'common.feedin' : 'common.offtake')})`
       },
     },
     xAxis,
