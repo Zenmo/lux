@@ -1,7 +1,7 @@
 {
   "what": "Rows of the UI-string table that no file under frontend/src reads AS A LITERAL. Measured, not guessed: tools/i18n/check-key-parity.mjs. The A-16 sweep of 27 Jul 2026 removed the `map.overlay.toggle` regression (the header button now reads the row) and added one group of 32 rows that ARE read, but through a computed key the checker cannot see.",
   "policy": "This list freezes the debt. A NEW orphan outside a group turns CI red; that is the point. Fixing one (wiring it up, or deleting the row) means deleting its line here in the same commit. A key may only be listed INSIDE a group, so every frozen orphan carries a stated reason.",
-  "cost": "42 truly dead rows plus 47 that are alive but invisible to the checker (89 listed in total, recounted 27 Jul 2026 at the STAP 1 close — the older wording said 35 + 32 and was left behind by two later groups, then 38 + 47 before the sun-panel strip added four); the 42 are text Auke reviews and translates for a screen that never shows it.",
+  "cost": "51 truly dead rows plus 47 that are alive but invisible to the checker (98 listed in total, recounted 20 Aug 2026 when the layers menu was trimmed — the older wording said 35 + 32 and was left behind by two later groups, then 38 + 47 before the sun-panel strip added four, then 42 + 47, then 44 + 47); the 51 are text Auke reviews and translates for a screen that never shows it.",
   "checkedBy": "tools/i18n/check-key-parity.mjs (own workflow, .github/workflows/ui-strings.yml)",
   "groups": [
     {
@@ -136,6 +136,25 @@
         "sun.below",
         "sun.scrubAria",
         "sun.neutralTitle"
+      ]
+    },
+    {
+      "reason": "20 Aug 2026: the cable/pipe-network toggle was taken off the Energy-hub configurator card. It was the original's circles icon (chrome_rmfkl4MNb9.png) redrawn as a labelled button at the foot of frontend/src/lib/components/EHubCard.svelte, flipping App.svelte's `showNet` through an `onviewpipes` prop; `ehub.pipes` was its word and `ehub.pipesNote` the sentence it showed while the control was still a disabled stub. NOTHING IS LOST FROM THE SCREEN, which is why the button could go: the very same layer is switched by the `Netlijnen` checkbox in the Lagen popover of the header bar (`app.layers.netLines`), and that is the control the whole map already uses. `ehub.pipesNote` was in fact stale before it died -- it still said the layers menu sits `linksonder`, and the taste round of 27 Jul had already moved that menu into the header bar (App.svelte comment at the Lagen popover: 'Een lagen-knop, bovenaan'). Measured with check-key-parity.mjs before and after the removal, not assumed: the branch already carried 102 unregistered orphans from the results-UI remake, this change took that to 104, and the two it added are exactly these. Kept rather than deleted from labels.ts because the Dutch column is frozen (tools/i18n/nl-freeze.json): dropping a row needs its own approved `freeze-nl.mjs --write` commit, and this change is a button removal, not a text decision.",
+      "keys": [
+        "ehub.pipes",
+        "ehub.pipesNote"
+      ]
+    },
+    {
+      "reason": "20 Aug 2026, the layers menu lost three choices and the grid stations lost their carrier. Auke: the `Kabels & lijnen` checkbox (renamed from `Net-lijnen & stations`) may no longer draw netstations, and `Publieke laadpalen`, `Storingen (12 mnd, PC4)` and `Verzorgingsgebieden (LV/MS/HV)` are off the menu altogether. `app.layers.publicChargers` / `outages` / `feeders` / `feedersNote` named those three checkboxes; `map.legend.hvStation` / `mainStation` / `lvTrafo` were the three dots in the net legend, which had to go with the circles they described - a legend that promises a symbol the map never draws is worse than a shorter legend. Measured with check-key-parity.mjs before and after, not assumed: exactly these seven fell dead, and `map.level.lvTrafo` / `mvStation` / `hvStation` did NOT - those three words are read elsewhere too, so removing the LV/MS/HV picker did not kill them. Kept rather than deleted because the layers themselves still exist behind their `show*` flags (only the buttons went), so wiring any of them back up is one line of markup and the reviewed Dutch is already there.",
+      "keys": [
+        "app.layers.publicChargers",
+        "app.layers.outages",
+        "app.layers.feeders",
+        "app.layers.feedersNote",
+        "map.legend.hvStation",
+        "map.legend.mainStation",
+        "map.legend.lvTrafo"
       ]
     }
   ]

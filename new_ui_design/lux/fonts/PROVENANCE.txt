@@ -1,0 +1,86 @@
+F2 font extraction — prepared 26 Jul 2026 for unit E1 of
+"Plan - visual redesign of the five screens".
+
+WHERE THESE CAME FROM
+The three remake AnyLogic repos were cloned read-only and searched:
+  Zenmo/zero_Interface-Loader @ main_UI-remake  HEAD 0bd8ce0d342416ba90f049d18a73296e9928d214
+  Zenmo/zero_results_UI       @ main_UI-remake  HEAD fa9bf68d8ea3091970c43d566a86723be5645f79
+  Zenmo/Demo_Bedrijventerrein @ UI_remake       HEAD 82c901f0cbfeee42a03639b93d53aa748934d12d
+They contain NO font binaries (0 .otf/.ttf/.woff, none inside the 9 bundled
+jars). The AnyLogic model references the families by NAME only, expecting
+them installed on the machine.
+
+The binaries below come from Zenmo's own house-style package:
+  C:\dev\flex-lab\docs\zenmo huisstijl\HOLON lettertypes\
+The same two families are embedded in Zenmo's 2026 corporate PowerPoint
+template (Presentatie Powerpoint 2026.pptx -> p:embeddedFontLst lists
+HolonBLOCK2CAPS, HOLONline2, Muli).
+
+FILES
+  HolonBLOCK2CAPS.otf   23,904 B  sha256 CF4DA8B85060CB16A1278512D9DA9E0167FBE0D14849E4964A34D853E820EADD
+  HOLONline2.otf        43,512 B  sha256 70AC246B7B12B9227508AAFFCBFFCACF17B07B732EC01A51CE99013E3B254DAE
+(the "- backup" files are the untouched originals; the short-named copies
+are byte-identical to them)
+
+Internal family names: HolonBLOCK2CAPS / HOLONline2 (Regular, OTTO/CFF,
+1000 upem, 125 / 144 glyphs, Fontself Maker 3.5.13, version 1.006).
+
+vs WHAT THE APP SHIPS TODAY
+  HolonBLOCK.otf  16,960 B  sha256 2FCDFB7056AD5915F6A0B2ACD7FC33D11FD20C50AF12F5C0CD70A64DAD4E6086
+  HOLONline.otf   35,956 B  sha256 B943ED8882ACE2933388D03B74C1D51A0F809A284CC2BA69FADFFC3BF035AAE2
+DIFFERENT files, not re-versions of the same binary. Character coverage is
+identical (150 / 168 codepoints, zero added, zero removed), so they are
+drop-in replacements; only the outlines changed.
+
+OPEN POINT FOR E1
+The remake XML names the display font "HolonBLOCK2" 68x and
+"HolonBLOCK2CAPS" only 1x. No font file called plain "HolonBLOCK2" exists
+anywhere on this machine. HolonBLOCK2CAPS is the only *2 display font that
+exists, and it is the one Zenmo's own template embeds.
+
+============================================================
+SOURCE SANS 3 — added 27 juli 2026
+============================================================
+Auke, 27 juli: "vervang Mulish overal door Source Sans 3; er
+moeten maar drie fonts zijn: HolonBLOCK, HOLONline en Source
+Sans 3." Mulish was already gone (26 juli, letter F2); the real
+change is the BODY font. HOLONline2 at the lowest level (body
+and UI text) is replaced by Source Sans 3. Display titles keep
+HolonBLOCK2CAPS, section headings keep HOLONline2.
+
+WHERE THESE CAME FROM
+Adobe's own repository, release branch, downloaded 27 juli 2026:
+  https://github.com/adobe-fonts/source-sans
+  branch release, HEAD 87b37a2daaed80fcb8e8ccb0085c4d72ddade12e
+  package.json version 3.52.0
+Exact download URLs (the task's WOFF2/VAR/ path 404s; the
+variable woff2 files live in WOFF2/VF/ on this branch):
+  https://raw.githubusercontent.com/adobe-fonts/source-sans/release/WOFF2/VF/SourceSans3VF-Upright.otf.woff2
+  https://raw.githubusercontent.com/adobe-fonts/source-sans/release/WOFF2/VF/SourceSans3VF-Italic.otf.woff2
+Saved here under shorter names; bytes are untouched.
+
+FILES
+  SourceSans3VF-Upright.woff2  164,736 B
+    sha256 F9E4EAC0E8F8FFDAE91CF6EFF3962B96E81417CBA5C728BC1C89EFE9510E7653
+    upstream git blob d1537d81b4b5488baf83c1741ddc26e4046c5e65
+  SourceSans3VF-Italic.woff2   132,332 B
+    sha256 2CAC627E742DEC5B6FA73A0AD243A97E189C362EA11AE85C22B2E52B214D00A3
+    upstream git blob 4a160ff1a5cf025e5a23f79c073ff849b4c025b3
+Both verified after download: first four bytes are the WOFF2
+magic "wOF2", sizes match the GitHub API's byte counts exactly.
+
+WHAT THEY ARE
+Variable fonts (CFF2), one file per style, weight axis wght
+200-900 — so the two @font-face blocks in lux-tokens.css declare
+`font-weight: 200 900` and the browser interpolates any weight
+in between from the single binary. That matches Adobe's own
+source-sans-3VF.css upstream. Only the upright is preloaded in
+frontend/index.html; the italic loads on demand.
+
+LICENCE
+SIL Open Font License 1.1 — free to use, embed and redistribute,
+including in commercial work; the only conditions are that the
+font files keep the licence with them and are not sold on their
+own. Copyright 2010-2024 Adobe (http://www.adobe.com/), with
+Reserved Font Name 'Source'. Licence text:
+https://github.com/adobe-fonts/source-sans/blob/release/LICENSE.md

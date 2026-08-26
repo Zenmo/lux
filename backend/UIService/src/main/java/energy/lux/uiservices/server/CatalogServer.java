@@ -378,6 +378,7 @@ public final class CatalogServer {
             }
             SimulationSession s = sessions.getSession(datasetParam(ex));
             Map<String, Object> body = readJsonBody(ex);
+            boolean modelWasReloaded = false;
 
             synchronized (s) {
                 // 1. scenario select (applies that scenario's presets), if present
@@ -395,6 +396,7 @@ public final class CatalogServer {
                             EnergyModel fresh = sessions.createEnergyModel(s.dataset);
                             BusinessparkScenario.applyScenario(fresh, scenario, new LoaderRandom.Seeded(BP_SCENARIO_SEED));
                             s.em = fresh;
+                            modelWasReloaded = true;
                             s.catalog = SliderCatalog.forProject(fresh, sessions.getDatasetSpec(s.dataset).getConfig());
                             s.appliedValues.clear(); // manual edits do not survive a fresh reload
                             s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
@@ -420,7 +422,25 @@ public final class CatalogServer {
                     s.scenario = "Custom";
                 }
 
-                // 3. ONE batched recompute (headless f_resetSettings -> runSimulation), then return the payload
+                // 3. ONE batched recompute (headless f_resetSettings -> runSimulation), then return the payload.
+                //    ?recompute=false slaat die stap over: dan is dit een APPLY-EN-MELD. De interface gebruikt
+                //    dat zodra een schuif wordt losgelaten - de bron bouwt dan al voertuigen om, en de andere
+                //    schuiven van diezelfde klasse moeten meteen de ECHTE motorstaat tonen in plaats van de
+                //    stand waar de knop is losgelaten. Het jaar doorrekenen is de dure helft en blijft aan de
+                //    knop hangen; tot dan toont de resultatenkolom het laatst doorgerekende beeld, zoals hij
+                //    zelf ook zegt. Antwoord is alleen {scenario, values} - geen KPI's, want die zijn nog oud.
+                // ...maar NOOIT overslaan als het model zojuist is vervangen. De scenario-tak van
+                // Bedrijventerrein laadt een VERS model en dat heeft nog geen enkele doorrekening achter de rug;
+                // /results zou er dan op stuk lopen (waargenomen: HTTP 500 en een leeg scherm). Woonwijk past
+                // zijn scenario in het bestaande, al doorgerekende model toe en mag wel overslaan.
+                if ("false".equals(queryParams(ex.getRequestURI()).get("recompute")) && !modelWasReloaded) {
+                    Map<String, Object> applied = new LinkedHashMap<>();
+                    applied.put("scenario", s.scenario);
+                    applied.put("values", s.catalog.currentValues(s.em));
+                    applied.put("ranges", s.catalog.currentRanges(s.em));
+                    sendJson(ex, 200, mapper.writeValueAsString(applied));
+                    return;
+                }
                 s.em.f_runRapidSimulation();
                 sendJson(ex, 200, serializer.toJson(resultsPayload(s)));
             }

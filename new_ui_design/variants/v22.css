@@ -1,0 +1,1165 @@
+/* ============================================================================
+   VARIANT 11 — "fitted". Variant 10's column with the bar cut to fit the
+   chart: carrier, period and resolution appear, shrink, lock or vanish.
+
+   The rules are in v22.js and in the shared variants/chartset.js. What is here
+   is what they ask of the layout: a bar of three to seven cells that keeps its
+   cells the same size and pins the search to the right edge, the dashed lock,
+   the locked word in the sentence, and — carried over from variant 10 — the
+   gallery's groups inside the search panel and the wrapping option word.
+
+   Everything else is variant 6's: the bar labelled by dimension, the two
+   MINIMAL blocks (a panel card with no frame, a search field with no pill) and
+   the slab at the bottom, all carried over unchanged.
+
+   Colours are tokens only; the teal the reviewer measured (#078b96 accent,
+   #d2e9eb selected fill) maps onto --lux-accent / --lux-accent-subtle, which
+   are the house's own values for exactly those roles.
+
+   Corners: square on every seam, the house radius kept at the outer top and at
+   the foot (owner, 12 August). The slab itself is built in one block at the
+   bottom of this file.
+   ============================================================================ */
+
+[data-var="v22"] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--lux-font-body);
+  color: var(--lux-text);
+}
+[data-var="v22"] button { font: inherit; cursor: pointer; background: none; border: 0; padding: 0; color: inherit; }
+
+/* ---------------------------------------------- the header card: bar + zone */
+
+[data-var="v22"] .v22-top {
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+  overflow: hidden;
+}
+
+/* ---- the value bar: icon above the NAME of the dimension ----
+   In variants 1 to 5 this word was the current value ("Energy", "Winter");
+   here it is the dimension the cell opens ("Mode", "Period"), so only the icon
+   moves when the value changes.
+
+   SEVEN CELLS, ALWAYS (owner, 17 August). Every dimension keeps its place in
+   the row whether or not it applies to the chart on screen, so the bar can be
+   learned once: Mode first, Search last, everything else where it was. What
+   changes is what a cell holds — an icon and a value, an icon it cannot change,
+   or nothing at all.
+
+   The horizontal padding is 1 px because the longest word, "Resolution",
+   measures 56 px at the 12 px floor and has to fit in a 62 px cell without an
+   ellipsis. */
+
+[data-var="v22"] .v22-bar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border-bottom: 1px solid var(--lux-border);
+}
+[data-var="v22"] .v22-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  min-width: 0;
+  padding: 5px 1px 3px;
+  border-bottom: 4px solid transparent;
+  color: var(--lux-text-muted);
+  transition: background var(--lux-transition), color var(--lux-transition);
+}
+[data-var="v22"] .v22-cell:not(:last-child) { border-right: 1px solid var(--lux-border); }
+[data-var="v22"] .v22-cell:hover { background: var(--lux-surface-2); color: var(--lux-text); }
+/* Open: teal icon + teal word + teal underline across the cell width, plus a
+   weight step — the underline and the weight carry it without hue. */
+[data-var="v22"] .v22-cell.is-open {
+  color: var(--lux-accent);
+  border-bottom-color: var(--lux-accent);
+}
+[data-var="v22"] .v22-cell.is-open .v22-cell__word { font-weight: 800; }
+[data-var="v22"] .v22-cell--search.is-open { background: var(--lux-accent-subtle); }
+
+/* THE LOCK (Grid → Electricity, Flows → All carriers). The cell still reports
+   its value and still takes focus; it simply does not open. Drawn where an
+   open cell draws its solid teal underline: a dashed one, so the state is
+   carried by shape and not by lightness alone — the same device variant 8 uses
+   on a locked chart tile. */
+[data-var="v22"] .v22-cell[data-how="locked"] {
+  cursor: not-allowed;
+  color: var(--lux-text-faint);
+  border-bottom-style: dashed;
+  border-bottom-color: var(--lux-border-strong);
+}
+[data-var="v22"] .v22-cell[data-how="locked"]:hover {
+  background: none;
+  color: var(--lux-text-faint);
+}
+
+/* NOT APPLICABLE. The word holds its place in the row; where the icon would be
+   there is nothing at all, and the gap is the message. The empty box keeps the
+   20 px the icon would have taken so the words of a Summary sit on the same
+   line as the words of a Profiles. */
+[data-var="v22"] .v22-cell[data-how="off"] {
+  cursor: not-allowed;
+  color: var(--lux-text-faint);
+  opacity: 0.72;
+}
+[data-var="v22"] .v22-cell[data-how="off"]:hover {
+  background: none;
+  color: var(--lux-text-faint);
+}
+[data-var="v22"] .v22-cell[data-how="off"] .v22-cell__ic {
+  width: 20px;
+  height: 20px;
+}
+[data-var="v22"] .v22-cell__ic { display: inline-flex; }
+[data-var="v22"] .v22-cell__word {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.15;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The card clips at its rounded corners, so the ring moves inside the cell. */
+[data-var="v22"] .v22-cell:focus-visible { outline-offset: -3px; }
+
+/* ------------------------------------ the scoped panel, opened IN THE FLOW */
+
+/* MINIMAL. The panel has no frame of its own: the hairline under the panel box
+   and the heading above the options are what hold it. The 10 px the pane used
+   to spend on its own padding moves to the box, so the options keep the same
+   distance from the edge of the slab as before. */
+[data-var="v22"] .v22-panelbox { padding: 10px; border-bottom: 1px solid var(--lux-border); }
+[data-var="v22"] .v22-panelbox[hidden] { display: none; }
+[data-var="v22"] .v22-pane {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+}
+[data-var="v22"] .v22-pane__h {
+  margin: 0 0 8px;
+  font: 700 12px/1 var(--lux-font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+
+/* icon-above-word options (mode, chart, carrier, PERIOD, resolution) */
+[data-var="v22"] .v22-opts { display: flex; flex-wrap: wrap; gap: 4px; }
+[data-var="v22"] .v22-opt {
+  flex: 1 1 74px;
+  min-width: 74px;
+  max-width: 130px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 4px;
+  border-radius: var(--lux-radius-sm);
+  color: var(--lux-text-muted);
+  transition: background var(--lux-transition), color var(--lux-transition);
+}
+[data-var="v22"] .v22-opt:hover { background: var(--lux-surface-2); color: var(--lux-text); }
+/* Committed: light teal fill + check + weight — three cues, one of them shape. */
+[data-var="v22"] .v22-opt[aria-selected="true"] { background: var(--lux-accent-subtle); color: var(--lux-accent); }
+[data-var="v22"] .v22-opt[aria-selected="true"] .v22-opt__w { font-weight: 800; }
+[data-var="v22"] .v22-opt__ic { display: inline-flex; }
+/* The 2026 names are long — "Conversation guideline companies" is 32
+   characters — so the word under the icon wraps instead of being cut off with
+   an ellipsis. Up to variant 6 it was one nowrap line, which would have shown
+   two tiles both reading "Conversation gu…". Tiles in one row stretch to the
+   tallest of that row, so the grid stays even. */
+[data-var="v22"] .v22-opt__w {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 1.2;
+  max-width: 100%;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-var="v22"] .v22-opt__check { display: inline-flex; flex: none; align-self: center; }
+
+/* the chart tiles are wider than the four-and-three rows of the parameters:
+   four to a row rather than five, wherever they are drawn */
+[data-var="v22"] .v22-pane[data-dim="chart"] .v22-opt,
+[data-var="v22"] .v22-gal .v22-opt { flex: 1 1 92px; min-width: 92px; max-width: none; }
+
+/* ---- THE GALLERY, inside the search panel ------------------------------- */
+/* Variant 9's whole-map panel, moved. Fifteen tiles in three groups do not fit
+   in a column trying to stay under 720 px, so the gallery scrolls inside the
+   panel — the same device the result list underneath it has used since variant
+   1, and the result list keeps its own scroll below. */
+[data-var="v22"] .v22-gal {
+  max-height: 208px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+[data-var="v22"] .v22-gal[hidden] { display: none; }
+[data-var="v22"] .v22-group__h {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 4px;
+  font: 700 12px/1.2 var(--lux-font-body);
+  color: var(--lux-text-muted);
+}
+[data-var="v22"] .v22-group[data-live="yes"] .v22-group__h { color: var(--lux-accent); }
+[data-var="v22"] .v22-group__n {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--lux-text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* A chart from another mode: a door, not a lock. Muted, hovering like any live
+   control, and carrying a small arrow that says pressing it goes somewhere —
+   the mode travels with the chart. Variant 9's mark, unchanged. */
+[data-var="v22"] .v22-gal .v22-opt { position: relative; }
+[data-var="v22"] .v22-opt[data-away="yes"] { color: var(--lux-text-muted); }
+[data-var="v22"] .v22-opt[data-away="yes"] .v22-opt__ic { opacity: 0.8; }
+[data-var="v22"] .v22-opt[data-away="yes"]::after {
+  content: "↗";
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--lux-text-faint);
+}
+[data-var="v22"] .v22-opt[data-away="yes"]:hover,
+[data-var="v22"] .v22-opt[data-away="yes"]:focus-visible {
+  background: var(--lux-surface-2);
+  color: var(--lux-text);
+}
+[data-var="v22"] .v22-opt[data-away="yes"]:hover::after { color: var(--lux-accent); }
+
+/* The period and the resolution both fill their row rather than sit at their
+   natural width: four buttons and three buttons, echoing the six cells of the
+   value bar above them. The rules that used to style a segmented strip with
+   stepper arrows (.v?-seg, .v?-step, .v?-segrow, .v?-segbtn) are gone with it —
+   variant 2 still has them. */
+[data-var="v22"] .v22-pane[data-dim="period"] .v22-opt,
+[data-var="v22"] .v22-pane[data-dim="resolution"] .v22-opt { flex: 1 1 0; min-width: 68px; }
+
+/* the universal search (Choose) — MINIMAL: a line of text you type into, not a
+   box you type into. No pill, no border, no fill; the magnifier and the
+   placeholder are the whole affordance. */
+[data-var="v22"] .v22-field {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--lux-text-faint);
+  box-shadow: none;
+}
+/* Focus is a 2 px teal rule UNDER the field instead of a ring around it. The
+   ring is what was asked to go; the state it announced still has to be
+   visible, or a keyboard user is left with a blinking caret and nothing else.
+   Shape and position carry it, not hue alone — the house rule. */
+[data-var="v22"] .v22-field:focus-within { box-shadow: inset 0 -2px 0 var(--lux-accent); }
+[data-var="v22"] .v22-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 24px;
+  border: 0;
+  background: none;
+  color: var(--lux-text);
+  font: 400 13px/1.4 var(--lux-font-body);
+}
+[data-var="v22"] .v22-input::placeholder { color: var(--lux-text-faint); }
+/* the lab's floor draws a 2 px ring on every :focus-visible inside .chooser;
+   this input is the one element that trades it for the rule above */
+[data-var="v22"] .v22-input:focus-visible { outline: none; }
+[data-var="v22"] .v22-pane__sub {
+  margin: 10px 0 4px;
+  font: 700 12px/1 var(--lux-font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+/* shorter than the 216 px of variants 1 to 9: the charts have left this list
+   for the gallery above it, and the panel now has two scrolling areas — the
+   honest cost of putting both doors in one panel */
+[data-var="v22"] .v22-slist {
+  max-height: 168px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  scrollbar-width: thin;
+}
+[data-var="v22"] .v22-srow {
+  display: grid;
+  grid-template-columns: 18px 1fr auto 14px;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: var(--lux-radius-sm);
+  font-size: 13px;
+  color: var(--lux-text);
+  cursor: pointer;
+  box-shadow: inset 3px 0 0 transparent;
+}
+/* highlighted: a fill plus the 3 px bar on the left edge (position, not hue) */
+[data-var="v22"] .v22-srow[data-hi="yes"] {
+  background: var(--lux-surface-2);
+  box-shadow: inset 3px 0 0 var(--lux-accent);
+}
+/* committed AND highlighted: the light teal fill from their State 3 drawing */
+[data-var="v22"] .v22-srow[data-committed="yes"][data-hi="yes"] { background: var(--lux-accent-subtle); }
+[data-var="v22"] .v22-srow__ic { display: inline-flex; justify-content: center; color: var(--lux-text-muted); }
+[data-var="v22"] .v22-srow__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-var="v22"] .v22-srow__type { font-size: 12px; color: var(--lux-text-faint); }
+[data-var="v22"] .v22-srow__check { display: inline-flex; color: var(--lux-accent); }
+[data-var="v22"] .v22-snone { margin: 4px 0; font-size: 12px; color: var(--lux-text-faint); }
+
+/* --------------------------------------------------- the Showing sentence */
+/* CHANGE 2. nowrap is the guarantee: this line can never become two. The font
+   size is set from JavaScript (13 -> 12.5 -> 12 px) and the words shorten
+   after that; the ellipsis is the last resort and the tooltip holds the full
+   sentence. Padding is tighter than v1's to buy the line another 6 px. */
+
+/* TWO LINES ARE ALLOWED (owner, 17 August). Since variant 2 this line was
+   `nowrap` and the type stepped down and the words shortened to keep it that
+   way. It wraps now, up to two lines — the fit routine in v22.js measures the
+   height instead of the width — so the full words survive at 13 px and only a
+   sentence that would run to a third line is shortened at all. */
+[data-var="v22"] .v22-sent {
+  margin: 0;
+  padding: 6px 7px 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--lux-text-muted);
+  white-space: normal;
+  overflow: hidden;
+}
+[data-var="v22"] .v22-sent__lead { color: var(--lux-text); font-weight: 800; }
+[data-var="v22"] .v22-sent[data-preview="yes"] .v22-sent__lead { color: var(--lux-accent); font-style: italic; }
+[data-var="v22"] .v22-sent__sep { color: var(--lux-text-faint); }
+/* the five tokens: teal, DOTTED underline — dotted is the second cue.
+   The 24 px hit target is kept with padding, not with height, so the tokens
+   cannot push the line taller than one line. */
+[data-var="v22"] .v22-tok {
+  display: inline-block;
+  /* 2 px and not 1 on the sides: the shortest word in the sentence ("Live")
+     measured 23.9 px wide, a tenth of a pixel under the 24 px target floor the
+     numbers panel checks. Every variant from 2 onwards has the same hairline;
+     it is fixed here because these are the columns being worked on. */
+  padding: 3px 2px;
+  line-height: 18px;
+  color: var(--lux-accent);
+  font-weight: 700;
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+[data-var="v22"] .v22-tok:hover {
+  color: var(--lux-accent-strong);
+  background: var(--lux-accent-subtle);
+  text-decoration-style: solid;
+}
+/* a locked value is still reported in the sentence, but it is not a door:
+   no teal, no underline, no hover — it reads as the plain text it is */
+[data-var="v22"] .v22-tok--locked {
+  color: var(--lux-text-muted);
+  font-weight: 400;
+  text-decoration: none;
+  cursor: default;
+}
+
+/* ------------------------------------------------------ the calculate band */
+
+[data-var="v22"] .v22-calc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  background: var(--lux-accent-fill);
+  color: var(--lux-on-accent);
+  border-radius: var(--lux-radius-md);
+  text-align: left;
+}
+[data-var="v22"] .v22-calc:hover { background: var(--lux-accent-fill-hover); }
+[data-var="v22"] .v22-calc__ic { display: inline-flex; flex: none; }
+[data-var="v22"] .v22-calc__label { font: 800 13px/1.2 var(--lux-font-body); letter-spacing: 0.02em; white-space: nowrap; }
+[data-var="v22"] .v22-calc__note { margin-left: auto; font-size: 12px; font-weight: 400; text-align: right; }
+[data-var="v22"] .v22-calc__note[data-state="flash"] { font-weight: 800; }
+
+/* ------------------------------------------------------------ the time bar */
+/* The whole model year under the chart, with the window drawn on it as a band.
+   The drawing is the model's (LAB.navSvg); everything below is the shape of the
+   thing you drag. It is only here when the chart has a period and the reader is
+   on the year or on a range of their own. */
+
+/* One thing on this row and nothing else: the strip keeps the same width from
+   the first press to the last, whatever the range does. A button that came and
+   went beside it used to move every day under the pointer mid-drag. */
+[data-var="v22"] .v22-nav { margin-top: 2px; }
+[data-var="v22"] .v22-nav__strip {
+  position: relative;              /* the two grips are placed against it */
+  display: block;
+  border-radius: var(--lux-radius-sm);
+  overflow: hidden;                /* the white ground stops at the corners */
+  background: var(--lux-surface-2);
+  touch-action: none;              /* a drag across it is not a page scroll */
+}
+[data-var="v22"] .v22-nav__strip svg { display: block; width: 100%; height: 34px; }
+
+/* THE TWO ENDS, drawn as things you can take hold of. The model draws a hairline
+   at each edge of the band; this puts a grip on it, because a 1.6 px line does
+   not look like a handle. They are decoration only — the hit test is on the
+   pointer's day, with 10 px of reach either side — so they never swallow a
+   drag meant for the middle. */
+[data-var="v22"] .v22-nav__grip {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 5px;
+  margin-left: -2.5px;
+  border-radius: 3px;
+  background: var(--lux-accent);
+  pointer-events: none;
+}
+/* THE RANGE IS THE PAPER, not a tint over it (owner, 17 August). Inside the two
+   grips the strip is made of the ground a raised thing gets — white in the
+   light theme, the lifted dark in the dark one — and it is painted BEHIND the
+   year's curves (v22.js moves the rect to the front of the svg), so it is what
+   the chart is drawn on rather than a film over it.
+
+   --lux-overlay and not --lux-surface: in the light theme both are white, but
+   in the dark theme the surface is DARKER than the strip and the overlay is
+   lighter, and the range has to be the lit part in both. */
+[data-var="v22"] .v22-nav__strip .nav__band {
+  fill: var(--lux-overlay);
+  rx: 0;
+}
+
+/* THE MONTHS OUTSIDE THE RANGE ARE DIMMED (owner, 17 August: the first cut, a
+   white ground and nothing else, was invisible — 1.13:1 in light and 1.11:1 in
+   dark, which is no difference at all). This is the house backdrop, the scrim a
+   modal puts over the page, laid over everything the range does not cover: the
+   grey, the two curves and the month letters all go down together and the range
+   stays bright. It never takes a pointer: the drag underneath it is unaffected. */
+[data-var="v22"] .v22-nav__mask {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--lux-backdrop);
+  pointer-events: none;
+}
+/* The dark theme needs the scrim twice. One pass of it takes the strip from
+   38 to 23 out of 255 — a real step, but a small one when everything around it
+   is already dark, and the whole complaint was that the range could not be
+   seen. A second layer of the same token (a flat gradient over the background
+   colour, so no new colour is invented) takes it to 16 against the range's 44:
+   the range is then close to three times the light of what surrounds it. */
+[data-theme="dark"] [data-var="v22"] .v22-nav__mask {
+  background-image: linear-gradient(var(--lux-backdrop), var(--lux-backdrop));
+}
+[data-var="v22"] .v22-nav__strip .nav__edge { stroke-width: 2; }
+/* --------------------------------------------------------- the result card */
+
+[data-var="v22"] .res__panel { border-radius: var(--lux-radius-md); padding: 10px 12px; gap: 10px; }
+/* the KPI tiles are replaced by the six KEY FIGURES rows below the legend */
+[data-var="v22"] .res__kpis { display: none; }
+/* chart height follows chartH: 200 set at mount */
+[data-var="v22"] .res__svg { aspect-ratio: 400 / 200; }
+/* the chart-mark on a light teal tile, as their result header draws it */
+[data-var="v22"] .res__mark {
+  background: var(--lux-accent-subtle);
+  border-radius: var(--lux-radius-sm);
+  padding: 5px;
+}
+
+/* CHANGE 3. The two series colours themselves are repaired in lab.css, for the
+   whole lab. What belongs to THIS variant is the companion cue and the weight:
+   the production band is filled and the demand line is not, so the pair also
+   reads apart in greyscale; the lines are a touch heavier than the lab default
+   so a lighter hue still holds its own against the grid. */
+[data-var="v22"] .res__line { stroke-width: 1.9; }
+[data-var="v22"] .res__area--1 { fill: none; }
+[data-var="v22"] .res__area--2 { fill: color-mix(in srgb, var(--lux-series-solar) 22%, transparent); }
+[data-var="v22"] .res__grid { stroke: color-mix(in srgb, var(--lux-border) 70%, transparent); }
+
+/* the ⓘ affordance at the chart title */
+[data-var="v22"] .v22-info {
+  margin-left: auto;
+  align-self: flex-start;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: 50%;
+  color: var(--lux-text-muted);
+}
+[data-var="v22"] .v22-info:hover { color: var(--lux-accent); border-color: var(--lux-accent-border); }
+[data-var="v22"] .v22-info[aria-expanded="true"] {
+  color: var(--lux-accent);
+  background: var(--lux-accent-subtle);
+  border-color: var(--lux-accent-border);
+}
+/* the stub popover: the house callout shape (one wide corner, brand radius) */
+[data-var="v22"] .v22-infopop {
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-brand);
+  background: var(--lux-info-popover-bg);
+  color: var(--lux-info-popover-fg);
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+/* KEY FIGURES: six thin rows with hairline separators, as drawn */
+[data-var="v22"] .v22-kf { display: flex; flex-direction: column; }
+[data-var="v22"] .v22-kf__h {
+  margin: 0 0 2px;
+  font: 700 12px/1.3 var(--lux-font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+[data-var="v22"] .v22-kf__row {
+  display: grid;
+  grid-template-columns: 1fr auto minmax(56px, auto);
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--lux-border);
+  font-size: 13px;
+  line-height: 1.4;
+}
+/* THE LAST ROW IS TWO CELLS, NOT ONE. The block is a two-column grid, so
+   :last-child is the bottom-RIGHT cell alone - which left the rule hanging
+   under the bottom-left one and took 3 px of padding off only its neighbour.
+   Every builder here emits key figures in pairs, so the final row is always
+   the last two ROWS - counted by type, because the charts that append the two
+   measured peaks also append a footnote <p> after them, and counting children
+   would land on that instead. The rows are the only <div>s in the block. */
+[data-var="v22"] .v22-kf__row:nth-last-of-type(-n+2) { border-bottom: 0; padding-bottom: 0; }
+[data-var="v22"] .v22-kf__label { color: var(--lux-text-muted); min-width: 0; }
+[data-var="v22"] .v22-kf__val {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--lux-text);
+  text-align: right;
+  white-space: nowrap;
+}
+[data-var="v22"] .v22-kf__unit { margin-left: 4px; font-weight: 400; font-size: 12px; color: var(--lux-text-muted); }
+[data-var="v22"] .v22-kf__delta {
+  font-size: 12px;
+  color: var(--lux-text-faint);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   THE SLAB — the only thing that separates variant 4 from variant 3.
+   Delete this block and you have variant 3 back.
+
+   What it does, top to bottom:
+     - the column stops being a stack of cards with 6 px of page between them
+     - the INNER corners go square so the rows weld; the outer top and bottom
+       of the slab keep the house radius, so the column still reads as one
+       object with a beginning and an end (owner, 12 August)
+     - the card shadow goes, because a shadow says "this floats above that"
+     - the seams become hairlines: the value-bar block keeps its bottom border
+       and the result surface gives up its top one, so exactly one line stands
+       between them whether or not the calculate band is showing (C hides it)
+   ============================================================================ */
+
+[data-var="v22"] { gap: 0; }
+
+/* rounded at the top of the slab, square where the next row begins */
+[data-var="v22"] .v22-top {
+  border-radius: var(--lux-radius-md) var(--lux-radius-md) 0 0;
+}
+
+/* The band has no border of its own; its teal fill runs the full width of the
+   slab, so the colour change is the seam above and below it. It sits in the
+   middle of the slab, so both of its ends are square. */
+[data-var="v22"] .v22-calc { border-radius: 0; }
+
+/* the last row: square where it meets the row above, rounded at the foot */
+[data-var="v22"] .res__panel {
+  border-radius: 0 0 var(--lux-radius-md) var(--lux-radius-md);
+  border-top: 0;
+  box-shadow: none;
+}
+
+/* ---- VARIANT 15: the chart's own tools ---------------------------------- */
+/* Top right of the chart's header: what the pointer does, then Export (only on
+   Profiles), then the information icon that has been there since variant 1. */
+[data-var="v22"] .v22-tools {
+  margin-left: auto;
+  align-self: flex-start;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+[data-var="v22"] .v22-modes {
+  display: flex;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  overflow: hidden;
+}
+[data-var="v22"] .v22-mode {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  color: var(--lux-text-muted);
+}
+[data-var="v22"] .v22-mode:not(:last-child) { border-right: 1px solid var(--lux-border); }
+[data-var="v22"] .v22-mode:hover { color: var(--lux-accent); background: var(--lux-surface-2); }
+/* the mode you are in: filled, teal, and heavier - three cues, not hue alone */
+[data-var="v22"] .v22-mode[aria-pressed="true"] {
+  background: var(--lux-accent-subtle);
+  color: var(--lux-accent);
+  box-shadow: inset 0 -2px 0 var(--lux-accent);
+}
+[data-var="v22"] .v22-exp {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  color: var(--lux-text-muted);
+}
+[data-var="v22"] .v22-exp:hover,
+[data-var="v22"] .v22-exp[aria-expanded="true"] {
+  color: var(--lux-accent);
+  border-color: var(--lux-accent-border);
+}
+[data-var="v22"] .v22-exp[aria-expanded="true"] { background: var(--lux-accent-subtle); }
+
+/* the export menu, in the house callout shape the info popover already uses */
+[data-var="v22"] .v22-pop {
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-brand);
+  background: var(--lux-info-popover-bg);
+  color: var(--lux-info-popover-fg);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+[data-var="v22"] .v22-popitem {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  min-height: 24px;
+  border-radius: var(--lux-radius-sm);
+  font: 700 13px/1.3 var(--lux-font-body);
+  text-align: left;
+  color: inherit;
+}
+[data-var="v22"] .v22-popitem span { font-weight: 400; font-size: 12px; opacity: 0.8; }
+[data-var="v22"] .v22-popitem:hover { background: var(--lux-accent-subtle); color: var(--lux-accent); }
+[data-var="v22"] .v22-pop__note { margin: 2px 6px; font-size: 12px; }
+
+/* WHAT THE POINTER DOES TO THE CHART. In read mode the model's own hit area
+   takes the pointer and draws the guide line; in the other two it must not, or
+   a drag would leave a reading behind it. Taking the pointer off that one rect
+   is enough - every event then lands on the chart box, where this variant is
+   listening. */
+[data-var="v22"][data-gmode="zoom"] .res__hit,
+[data-var="v22"][data-gmode="pan"] .res__hit { pointer-events: none; }
+[data-var="v22"][data-gmode="zoom"] .res__chart { cursor: crosshair; }
+[data-var="v22"][data-gmode="pan"] .res__chart { cursor: grab; }
+[data-var="v22"][data-gmode="pan"] .res__chart:active { cursor: grabbing; }
+
+/* THE NET PANEL'S OWN BOX, under the legend. Positioned, because it carries
+   the second half of read mode's guide line; and it is a drag surface in its
+   own right, so it takes the same cursors the chart box takes. */
+[data-var="v22"] .v22-extra { position: relative; margin-top: 6px; }
+/* the net panel's own legend: the surface's legend rows, indented under the
+   panel they belong to so the column shows at a glance which legend reads
+   which picture */
+[data-var="v22"] .v22-netleg { margin-top: 2px; }
+[data-var="v22"][data-gmode="zoom"] .v22-extra { cursor: crosshair; }
+[data-var="v22"][data-gmode="pan"] .v22-extra { cursor: grab; }
+[data-var="v22"][data-gmode="pan"] .v22-extra:active { cursor: grabbing; }
+
+/* the rubber band of a zoom drag: teal for what you are taking, and outlined
+   the other way round when the drag runs backwards and means "zoom out" */
+[data-var="v22"] .v22-zoomband {
+  position: absolute;
+  top: 0;
+  bottom: 18px;
+  z-index: 2;
+  background: var(--lux-accent-subtle);
+  border-left: 1px solid var(--lux-accent);
+  border-right: 1px solid var(--lux-accent);
+  pointer-events: none;
+}
+[data-var="v22"] .v22-zoomband[data-dir="out"] {
+  background: none;
+  border: 1px dashed var(--lux-accent);
+}
+
+/* ---- VARIANT 17: the owner's own year, drawn out --------------------------
+   Two panels for the views about what the site does, one for Import/Export.
+   Colours come from the app's frozen data palette (--dv-*), semantic where the
+   palette has a name for the thing and categorical where it does not. */
+
+[data-var="v22"] .v22-panel { position: relative; }
+[data-var="v22"] .v22-panel + .v22-panel { margin-top: 6px; }
+[data-var="v22"] .v22-panel__h {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 1px;
+  /* 12 px and not 11: the house type scale has a floor and the numbers panel
+     measures it. A panel title is small; it is not allowed to be smaller. */
+  font: 700 12px/1.2 var(--lux-font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+[data-var="v22"] .v22-panel__h span { font-weight: 400; letter-spacing: 0; text-transform: none; }
+[data-var="v22"] .v22-svg { display: block; width: 100%; }
+[data-var="v22"] .v22-panel .v22-svg { height: auto; aspect-ratio: auto; }
+
+[data-var="v22"] .v22-grid { stroke: color-mix(in srgb, var(--lux-border) 70%, transparent); stroke-width: 1; }
+[data-var="v22"] .v22-axis { stroke: var(--lux-border-strong); stroke-width: 1; }
+[data-var="v22"] .v22-tick { fill: var(--lux-text-faint); font-size: 9px; font-family: var(--lux-font-body); }
+[data-var="v22"] .v22-line { fill: none; stroke-width: 1.4; stroke-linejoin: round; }
+[data-var="v22"] .v22-band { stroke: none; }
+
+/* the five that stack, then the one that is production */
+[data-var="v22"] .v22-line--base { stroke: var(--dv-base); }
+[data-var="v22"] .v22-band--base { fill: color-mix(in srgb, var(--dv-base) 55%, transparent); }
+[data-var="v22"] .v22-line--cooking { stroke: var(--dv-cat-4); }
+[data-var="v22"] .v22-band--cooking { fill: color-mix(in srgb, var(--dv-cat-4) 55%, transparent); }
+[data-var="v22"] .v22-line--ev { stroke: var(--dv-ev); }
+[data-var="v22"] .v22-band--ev { fill: color-mix(in srgb, var(--dv-ev) 55%, transparent); }
+[data-var="v22"] .v22-line--heat { stroke: var(--dv-hp); }
+[data-var="v22"] .v22-band--heat { fill: color-mix(in srgb, var(--dv-hp) 55%, transparent); }
+[data-var="v22"] .v22-line--airco { stroke: var(--dv-cat-1); }
+[data-var="v22"] .v22-band--airco { fill: color-mix(in srgb, var(--dv-cat-1) 55%, transparent); }
+[data-var="v22"] .v22-line--solar { stroke: var(--dv-pv); }
+[data-var="v22"] .v22-band--solar { fill: color-mix(in srgb, var(--dv-pv) 55%, transparent); }
+
+/* the net panel: one line, a zero that is an axis and not a grid line, and the
+   two sides of it filled differently */
+[data-var="v22"] .v22-line--net { stroke: var(--dv-net); stroke-width: 1.2; }
+[data-var="v22"] .v22-fill { stroke: none; }
+[data-var="v22"] .v22-fill--import { fill: color-mix(in srgb, var(--dv-cat-5) 40%, transparent); }
+[data-var="v22"] .v22-fill--export { fill: color-mix(in srgb, var(--dv-batt) 45%, transparent); }
+[data-var="v22"] .v22-zero { stroke: var(--lux-text-muted); stroke-width: 1.2; }
+[data-var="v22"] .v22-zerolabel {
+  fill: var(--lux-text-faint);
+  font-size: 8px;
+  font-family: var(--lux-font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* the legend marks and the readout share one set of colour classes */
+[data-var="v22"] .v22-mark {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+[data-var="v22"] .v22-mark--base { background: var(--dv-base); }
+[data-var="v22"] .v22-mark--cooking { background: var(--dv-cat-4); }
+[data-var="v22"] .v22-mark--ev { background: var(--dv-ev); }
+[data-var="v22"] .v22-mark--heat { background: var(--dv-hp); }
+[data-var="v22"] .v22-mark--airco { background: var(--dv-cat-1); }
+[data-var="v22"] .v22-mark--solar { background: var(--dv-pv); }
+[data-var="v22"] .v22-mark--import { background: var(--dv-cat-5); }
+[data-var="v22"] .v22-mark--export { background: var(--dv-batt); }
+
+/* READ MODE: one guide across both panels, one box listing the moment */
+[data-var="v22"] .v22-guide {
+  position: absolute;
+  top: 0;
+  bottom: 15px;
+  width: 1px;
+  background: var(--lux-text-muted);
+  pointer-events: none;
+}
+[data-var="v22"] .v22-read {
+  position: absolute;
+  top: 4px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 7px;
+  max-width: 62%;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-overlay);
+  box-shadow: var(--lux-shadow-1);
+  font-size: 12px;
+  pointer-events: none;
+}
+/* it is built empty and only filled on hover: `display:flex` above beats the
+   UA rule for [hidden], so the empty box has to be switched off by hand */
+[data-var="v22"] .v22-read[hidden] { display: none; }
+[data-var="v22"] .v22-read__when { font-weight: 800; }
+[data-var="v22"] .v22-read__row { display: flex; align-items: center; gap: 5px; }
+[data-var="v22"] .v22-read__name { color: var(--lux-text-muted); min-width: 0; }
+[data-var="v22"] .v22-read__val { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+
+/* key figures off the real slice: two columns, no invented deltas */
+[data-var="v22"] .v22-kf { display: flex; flex-direction: column; }
+[data-var="v22"] .v22-kf__h {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 2px;
+  font: 700 12px/1.3 var(--lux-font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+[data-var="v22"] .v22-kf__h span { font-weight: 400; letter-spacing: 0; text-transform: none; }
+[data-var="v22"] .v22-kf__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--lux-border);
+  font-size: 13px;
+}
+[data-var="v22"] .v22-kf__row:nth-last-of-type(-n+2) { border-bottom: 0; }
+[data-var="v22"] .v22-kf__label { color: var(--lux-text-muted); }
+[data-var="v22"] .v22-kf__val { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+[data-var="v22"] .v22-kf__unit { margin-left: 4px; font-weight: 400; font-size: 12px; color: var(--lux-text-muted); }
+
+/* SIX SERIES AND EIGHT KEY FIGURES DO NOT FIT IN ONE COLUMN OF ROWS. The
+   stand-in has two series and six figures; the real year has six and eight, and
+   left as single columns they cost about 110 px - the difference between a
+   column inside the 720 ceiling and one well past it. Both go two-up. The
+   legend keeps its reading order down each column, which is why the marks stay
+   left-aligned rather than centred in their half. */
+[data-var="v22"] .res__legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 14px;
+  row-gap: 0;
+}
+[data-var="v22"] .res__legend-row { min-width: 0; }
+[data-var="v22"] .res__legend-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-var="v22"] .res__legend-share { display: none; }   /* the share is in the key figures */
+
+[data-var="v22"] .v22-kf {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 14px;
+}
+[data-var="v22"] .v22-kf__h { grid-column: 1 / -1; }
+
+/* ---- VARIANT 18: Totals as horizontal stacked bars -----------------------
+   Two bars on one scale, each with its own legend under it. The bar is HTML
+   rather than SVG because the parts carry labels and tooltips, and because the
+   column's own type scale then applies without a second set of rules. */
+[data-var="v22"] .v22-tbars { display: flex; flex-direction: column; gap: 14px; }
+[data-var="v22"] .v22-tbar__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+[data-var="v22"] .v22-tbar__name {
+  font: 700 12px/1.2 var(--lux-font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lux-text-faint);
+}
+[data-var="v22"] .v22-tbar__tot {
+  font: 700 13px/1.2 var(--lux-font-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--lux-text);
+}
+/* the track carries the scale: four dashed marks, so a bar can be read as a
+   fraction of the taller one without counting pixels */
+[data-var="v22"] .v22-tbar__track {
+  position: relative;
+  display: flex;
+  height: 22px;
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface-2);
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent calc(20% - 1px),
+    var(--lux-border) calc(20% - 1px),
+    var(--lux-border) 20%);
+  overflow: hidden;
+}
+[data-var="v22"] .v22-seg {
+  display: block;
+  height: 100%;
+  min-width: 1px;                  /* a sliver stays findable */
+  flex: none;
+}
+[data-var="v22"] .v22-seg + .v22-seg { box-shadow: inset 1px 0 0 var(--lux-surface); }
+[data-var="v22"] .v22-tbar__leg { margin-top: 4px; }
+[data-var="v22"] .v22-tbar__leg .res__legend-row { padding: 1px 0; }
+/* the star that marks an invented number, in the legend and in the note */
+[data-var="v22"] .v22-fillmark {
+  margin-left: 3px;
+  font-weight: 700;
+  color: var(--lux-text-faint);
+}
+[data-var="v22"] .v22-note {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font: 400 12px/1.35 var(--lux-font-body);
+  color: var(--lux-text-muted);
+}
+
+/* the segment and legend colours: semantic where the data palette names the
+   thing, categorical where it does not - and the same token for the same
+   quantity as the Profiles panels use, so import is one colour in this column.
+
+   VARIANT 22 MOVES THREE OF THEM (owner, 20 August). The palette has fewer
+   colours than it has names: --dv-hp and --dv-cat-2 are both #0077bb, and
+   --dv-ev and --dv-cat-3 are both #33bbee. Six heat rows drawn off those names
+   came out as four colours, and the reader was asked to tell Space heating
+   from Hot water, and Gas from the heat pump's electricity, by position alone.
+
+     Hot water   --dv-cat-2 -> --dv-cat-1   away from Space heating's blue
+     Gas         --dv-cat-3 -> --dv-cat-4   away from the heat pump's cyan,
+                                            and orange is what a flame is
+     Fuel        --dv-cat-7 -> --dv-cat-2   #bbbbbb is all but the DARK theme's
+                                            own --lux-text-muted (#b9b7b0), and
+                                            the Sankey's Consumption node is
+                                            drawn in exactly that
+
+   Measured after the move: in both themes, no two swatches in one chart are
+   closer than dE 24. The one identical pair left - Locally generated and
+   Locally used on Totals - is identical on purpose: it is the same quantity
+   drawn in two bars. */
+[data-var="v22"] .v22-mark {
+  width: 9px; height: 9px; flex: none; border-radius: 2px;
+}
+[data-var="v22"] .v22-seg--base, [data-var="v22"] .v22-mark--base { background: var(--dv-base); }
+[data-var="v22"] .v22-seg--cooking, [data-var="v22"] .v22-mark--cooking { background: var(--dv-cat-4); }
+[data-var="v22"] .v22-seg--ev, [data-var="v22"] .v22-mark--ev { background: var(--dv-ev); }
+[data-var="v22"] .v22-seg--heat, [data-var="v22"] .v22-mark--heat { background: var(--dv-hp); }
+[data-var="v22"] .v22-seg--airco, [data-var="v22"] .v22-mark--airco { background: var(--dv-cat-1); }
+[data-var="v22"] .v22-seg--solar, [data-var="v22"] .v22-mark--solar { background: var(--dv-pv); }
+[data-var="v22"] .v22-seg--import, [data-var="v22"] .v22-mark--import { background: var(--dv-cat-5); }
+[data-var="v22"] .v22-seg--export, [data-var="v22"] .v22-mark--export { background: var(--dv-batt); }
+[data-var="v22"] .v22-seg--gas, [data-var="v22"] .v22-mark--gas { background: var(--dv-cat-4); }
+[data-var="v22"] .v22-seg--fuel, [data-var="v22"] .v22-mark--fuel { background: var(--dv-cat-2); }
+[data-var="v22"] .v22-seg--water, [data-var="v22"] .v22-mark--water { background: var(--dv-cat-1); }
+[data-var="v22"] .v22-seg--loss, [data-var="v22"] .v22-mark--loss { background: var(--dv-cat-6); }
+[data-var="v22"] .v22-seg--ambient, [data-var="v22"] .v22-mark--ambient { background: var(--dv-cap); }
+
+/* ---- VARIANT 19: Flows as a Sankey ---------------------------------------
+   Ribbons under, node bars over. The ribbons are translucent so a crossing
+   reads as a crossing rather than as a new colour; the node bars are solid so
+   the two columns stay legible through whatever passes behind them. */
+[data-var="v22"] .v22-sksvg { display: block; width: 100%; height: auto; aspect-ratio: auto; }
+[data-var="v22"] .v22-rib { stroke: none; }
+[data-var="v22"] .v22-rib--solar { fill: color-mix(in srgb, var(--dv-pv) 62%, transparent); }
+[data-var="v22"] .v22-rib--import { fill: color-mix(in srgb, var(--dv-cat-5) 62%, transparent); }
+[data-var="v22"] .v22-rib--gas { fill: color-mix(in srgb, var(--dv-cat-4) 62%, transparent); }
+[data-var="v22"] .v22-rib--fuel { fill: color-mix(in srgb, var(--dv-cat-2) 62%, transparent); }
+[data-var="v22"] .v22-node { stroke: none; }
+[data-var="v22"] .v22-node--solar { fill: var(--dv-pv); }
+[data-var="v22"] .v22-node--import { fill: var(--dv-cat-5); }
+[data-var="v22"] .v22-node--gas { fill: var(--dv-cat-4); }
+[data-var="v22"] .v22-node--fuel { fill: var(--dv-cat-2); }
+[data-var="v22"] .v22-node--use { fill: var(--lux-text-muted); }
+[data-var="v22"] .v22-node--export { fill: var(--dv-batt); }
+[data-var="v22"] .v22-mark--use { background: var(--lux-text-muted); }
+/* the labels sit on the ribbons, so they take the body face at a size the
+   column already uses elsewhere in an SVG, and never a colour of their own */
+[data-var="v22"] .v22-nlabel {
+  fill: var(--lux-text);
+  font: 700 11px var(--lux-font-body);
+}
+[data-var="v22"] .v22-note {
+  margin: 4px 0 0;
+  font: 400 12px/1.35 var(--lux-font-body);
+  color: var(--lux-text-muted);
+}
+[data-var="v22"] .v22-fillmark { margin-left: 3px; font-weight: 700; color: var(--lux-text-faint); }
+
+/* ---- VARIANT 20: Grid as a load duration curve ---------------------------
+   The curve is filled to the zero line and the two sides are filled
+   differently, the same reading the net panel uses on Profiles. The two limit
+   lines are dashed, because a contract is not a measurement and should not
+   look like one. */
+[data-var="v22"] .v22-ldc { display: block; width: 100%; height: auto; aspect-ratio: auto; }
+[data-var="v22"] .v22-ldcfill { stroke: none; fill: color-mix(in srgb, var(--dv-cat-5) 40%, transparent); }
+[data-var="v22"] .v22-ldcfill--exp { fill: color-mix(in srgb, var(--dv-batt) 45%, transparent); }
+[data-var="v22"] .v22-ldcline { fill: none; stroke: var(--dv-net); stroke-width: 1.4; stroke-linejoin: round; }
+[data-var="v22"] .v22-zero { stroke: var(--lux-text-muted); stroke-width: 1.2; }
+[data-var="v22"] .v22-lim { stroke-width: 1.2; stroke-dasharray: 5 3; fill: none; }
+[data-var="v22"] .v22-lim--imp { stroke: var(--dv-cat-5); }
+[data-var="v22"] .v22-lim--exp { stroke: var(--dv-batt); }
+[data-var="v22"] .v22-limlabel {
+  fill: var(--lux-text-muted);
+  font: 700 9px var(--lux-font-body);
+}
+[data-var="v22"] .v22-tick { fill: var(--lux-text-faint); font-size: 9px; font-family: var(--lux-font-body); }
+/* the legend marks: two fills and two dashes, so a line and an area are told
+   apart in the legend the same way they are told apart in the picture */
+[data-var="v22"] .v22-mark { width: 10px; height: 10px; flex: none; border-radius: 2px; display: inline-block; }
+/* THE NET PANEL'S OWN TWO, and nobody else's: these match the 40 % and 45 %
+   fills either side of its zero line. The solid --import and --export marks
+   further up belong to the Totals bars and the Sankey nodes, which are solid,
+   and a rule down here called .v22-mark--import would quietly repaint those
+   too - which is exactly what it used to do. */
+[data-var="v22"] .v22-mark--netimport { background: color-mix(in srgb, var(--dv-cat-5) 40%, transparent); }
+[data-var="v22"] .v22-mark--netexport { background: color-mix(in srgb, var(--dv-batt) 45%, transparent); }
+[data-var="v22"] .v22-mark--limimp,
+[data-var="v22"] .v22-mark--limexp {
+  border-radius: 0;
+  background-image: repeating-linear-gradient(
+    to right, currentColor 0 4px, transparent 4px 7px);
+  background-size: 100% 2px;
+  background-position: 0 50%;
+  background-repeat: no-repeat;
+}
+[data-var="v22"] .v22-mark--limimp { color: var(--dv-cat-5); }
+[data-var="v22"] .v22-mark--limexp { color: var(--dv-batt); }
+
+/* THE MEASURED ROWS GET NO RULE OF THEIR OWN. There was one here, meant to
+   show where the invented numbers stop, and it was wrong three ways: every row
+   already carries a bottom border, so it drew a SECOND line directly under the
+   one above it; the selector caught only the first of the pair, so the line ran
+   half the width; and its margin pushed that one cell 3 px out of line with its
+   neighbour in the same grid row. The note under the block already says which
+   two are measured, in words, which is the honest signal and costs no pixels. */
+[data-var="v22"] .v22-kfnote {
+  grid-column: 1 / -1;
+  margin: 3px 0 0;
+  font: 400 12px/1.35 var(--lux-font-body);
+  color: var(--lux-text-muted);
+}
+
+/* the y axis: labels in the gutter, and the spine that carries them. Same
+   9 px the x ticks use - an axis is a caption, not a reading. */
+[data-var="v22"] .v22-ylabel {
+  fill: var(--lux-text-faint);
+  font-size: 9px;
+  font-family: var(--lux-font-body);
+  font-variant-numeric: tabular-nums;
+}
+[data-var="v22"] .v22-yaxis { stroke: var(--lux-border-strong); stroke-width: 1; }
+/* THE TIME BAR IS INDENTED TO MATCH. The chart's plot area now starts 30 units
+   into a 400-unit box; the strip is the model's own drawing and still starts at
+   6, so without this the ruler under the picture would not line up with the
+   picture. 24/400 of the width, less the 6 the strip already has. */
+/* The strip keeps its own 6/400 padding inside whatever width it is left, so
+   the indent that lines its plot area up with the chart's is not 24/400 but
+   0.06 / (1 - 0.015) of the width. Measured after: the two plot areas start
+   within a pixel of each other and end within one. */
+[data-var="v22"] .v22-nav__strip { margin-left: 6.1%; }
+
+/* A DASH ON THIS CHART MEANS "LIMIT" AND NOTHING ELSE. The second curve used
+   to be dashed to tell it from the first without relying on hue; the owner has
+   ruled that dashes belong to the connection limits alone, so both curves are
+   solid and the pair is told apart by colour, by the legend, and by the two
+   paths themselves - which is what a reader has in any two-series chart. The
+   lone curve keeps the semantic net-load colour; a PAIR gets two of its own,
+   because one of them being near-black was the thing that read as "the line"
+   rather than "one of two lines". */
+[data-var="v22"] .v22-ldcline--solo { stroke: var(--dv-net); stroke-width: 1.5; }
+[data-var="v22"] .v22-ldcline--a { stroke: var(--dv-cat-4); stroke-width: 1.7; }
+[data-var="v22"] .v22-ldcline--b { stroke: var(--dv-cat-2); stroke-width: 1.7; }
+[data-var="v22"] .v22-mark--curvesolo { background: var(--dv-net); }
+[data-var="v22"] .v22-mark--curvea { background: var(--dv-cat-4); }
+[data-var="v22"] .v22-mark--curveb { background: var(--dv-cat-2); }
+[data-var="v22"] .v22-gread__val--none { color: var(--lux-text-faint); font-weight: 400; }
+/* read mode on the curve: one guide, one box, same shape as the profile's */
+[data-var="v22"] .v22-gguide {
+  position: absolute;
+  top: 0;
+  bottom: 18px;
+  width: 1px;
+  background: var(--lux-text-muted);
+  pointer-events: none;
+}
+[data-var="v22"] .v22-gguide[hidden] { display: none; }
+[data-var="v22"] .v22-gread {
+  position: absolute;
+  top: 4px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 7px;
+  max-width: 66%;
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-overlay);
+  box-shadow: var(--lux-shadow-1);
+  font-size: 12px;
+  pointer-events: none;
+}
+[data-var="v22"] .v22-gread[hidden] { display: none; }
+[data-var="v22"] .v22-gread__when { font-weight: 800; }
+[data-var="v22"] .v22-gread__row { display: flex; align-items: center; gap: 5px; }
+[data-var="v22"] .v22-gread__name { color: var(--lux-text-muted); min-width: 0; }
+[data-var="v22"] .v22-gread__val { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+
+/* A MODE WITH NOTHING TO SHOW YET. It keeps its place, its icon and its word -
+   a mode that vanishes is a mode a reader stops looking for, and these two are
+   coming. Dimmed and struck through the hover, so it is not hue alone that says
+   "dead"; the cursor and the tooltip say the rest. */
+[data-var="v22"] .v22-opt[data-off="yes"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+[data-var="v22"] .v22-opt[data-off="yes"]:hover,
+[data-var="v22"] .v22-opt[data-off="yes"]:focus-visible {
+  border-color: var(--lux-border);
+  background: var(--lux-surface-2);
+  color: inherit;
+}
+[data-var="v22"] .v22-opt[data-off="yes"] .v22-opt__w { text-decoration: line-through; }
+
+/* ---- VARIANT 21: the column fills the window ------------------------------
+   The root claims what is left of the viewport below it (--v22-fill, measured
+   in JS because the lab's own chrome sits above this card), the result card
+   takes the slack, and the graphs inside it are grown to match by the fit loop.
+   Only Profiles, Flows and Grid grow; on Totals the panel simply ends where its
+   bars end. */
+[data-var="v22"] {
+  display: flex;
+  flex-direction: column;
+  min-height: var(--v22-fill, 0);
+}
+[data-var="v22"] .v22-result { flex: 1 1 auto; display: flex; flex-direction: column; }
+[data-var="v22"] .v22-result > .res__panel { flex: 1 1 auto; }

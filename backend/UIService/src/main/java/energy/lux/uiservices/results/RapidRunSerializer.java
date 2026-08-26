@@ -102,23 +102,10 @@ public final class RapidRunSerializer {
         root.put("kpis", kpis);
 
         J_RapidRunData r = em.getRapidRunData();
-        root.put("yearBalance_kW", seriesOf(r.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)));
-        root.put("summerWeek", weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW));
-        root.put("winterWeek", weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW));
-        // ChartSankey: the per-carrier import/export + self-consumption flow aggregates (model scope, whole area).
-        root.put("sankey", sankeyOf(r));
-        // ChartNetbelasting: the (model-scope) net-load duration curves + contracted-capacity envelope + peaks.
-        root.put("netLoad", netLoadOf(r, em.p_timeParameters.getTimeStep_h()));
-        // ChartBatteries (L5.1): batterij-SOC (jaar + piekweken), cycli en de rainflow-levensduur.
-        root.put("batteries", batteriesOf(r, em.p_timeParameters));
-        // ChartCO2 (L5.2): maandelijkse CO2-uitstoot per actieve verbruiks-drager (import x emissiefactor).
-        root.put("co2", co2Of(em, r));
-        // ChartEnergyCosts/ChartCAPEXAndOPEX (L5.3): model-scope kosten. ChartConnectionCosts/ChartTotalCosts
-        // zijn in het origineel ALLEEN GRIDCONNECTION-scope (f_setChartConnectionCosts r.5-9 /
-        // f_setChartTotalCosts r.6-10 -> f_activateChartBlocker) en zitten daarom per GC in gcDetailMap.
-        root.put("costs", modelCostsOf(em, r));
-        // ChartProfielen (L5.5): per-apparaat-uitsplitsing van de stromen — jaartotaal per actieve asset-flow.
-        root.put("assetFlows", assetFlowsOf(r));
+        // The eight scope-agnostic chart blocks. Lifted verbatim into scopeBlocks() so the results column can
+        // ask for the SAME eight over a GridConnection's or an EnergyCoop's rapid-run data; this call keeps
+        // the model-scope payload built by exactly the code it was built by before. See scopeBlocks().
+        root.putAll(scopeBlocks(em, r));
         // G5-B1: ChartGTO + ChartGelijktijdigheid at MODEL scope (the whole area read as one group). The coop
         // scope of both blocks already exists on /coop; these two keys are the same shapes for the area, so the
         // two charts have data the moment the results panel opens, without a selection.
@@ -163,6 +150,138 @@ public final class RapidRunSerializer {
     }
 
     /**
+     * THE SCOPE-AGNOSTIC CHART BLOCKS — the eight keys every scope with a {@link J_RapidRunData} can answer.
+     *
+     * <p>Extracted from {@link #toUiMap} unchanged, because that is the whole point: the results column draws
+     * the same charts for the whole area, for one GridConnection and for a building total, and those three
+     * differ ONLY in which rapid-run object they read. {@code em} is passed for CATALOGUE constants alone —
+     * the time step, the CO2 emission factors, the asset price book, the grid-operator tariffs — never for
+     * scope identity. Hand it a different {@code r} and you get the same eight charts for that scope.
+     *
+     * <p>Not included here, because they are not scope-agnostic:
+     * <ul>
+     *   <li>{@code kpis} — model scope reads the {@code EnergyModel.v_*} fields; a GridConnection has no such
+     *       fields and its equivalents come off {@code r} (see {@link #rapidRunKpis}).</li>
+     *   <li>{@code gto} — {@link #modelGtoOf} sums the individual peaks of every GridConnection in the model,
+     *       so it is meaningful for the area and for a coop, and degenerate for a single connection.</li>
+     *   <li>{@code connection}/{@code total} costs — the original defines those at GRIDCONNECTION scope only
+     *       ({@link #gcCostsOf}), which is the mirror image of the same asymmetry.</li>
+     * </ul>
+     *
+     * @param em the model, for catalogue constants only
+     * @param r  the rapid-run data of the scope being drawn
+     */
+    public Map<String, Object> scopeBlocks(EnergyModel em, J_RapidRunData r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("yearBalance_kW", seriesOf(r.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)));
+        m.put("summerWeek", weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW, r.am_assetFlowsSummerWeek_kW, r));
+        m.put("winterWeek", weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW, r.am_assetFlowsWinterWeek_kW, r));
+        // ChartSankey: the per-carrier import/export + self-consumption flow aggregates.
+        m.put("sankey", sankeyOf(r));
+        // ChartNetbelasting: the net-load duration curves + contracted-capacity envelope + peaks. Per-GC the
+        // contract comes from r.connectionMetaData (set on every rapid-run reset, EnergyModel:572), so this
+        // works unchanged for the GRIDCONNECTION scope.
+        m.put("netLoad", netLoadOf(r, em.p_timeParameters.getTimeStep_h()));
+        // ChartBatteries (L5.1): batterij-SOC (jaar + piekweken), cycli en de rainflow-levensduur.
+        m.put("batteries", batteriesOf(r, em.p_timeParameters));
+        // ChartCO2 (L5.2): maandelijkse CO2-uitstoot per actieve verbruiks-drager (import x emissiefactor).
+        m.put("co2", co2Of(em, r));
+        // ChartEnergyCosts/ChartCAPEXAndOPEX (L5.3): energie- en CAPEX/OPEX-kosten van deze scope.
+        m.put("costs", modelCostsOf(em, r));
+        // ChartProfielen (L5.5): per-apparaat-uitsplitsing van de stromen — jaartotaal per actieve asset-flow.
+        m.put("assetFlows", assetFlowsOf(r, em.p_timeParameters));
+        return m;
+    }
+
+    /**
+     * The KPI block of a scope that has no {@code EnergyModel.v_*} fields — a GridConnection or an EnergyCoop.
+     *
+     * <p>Model scope keeps {@link #modelKpis}, which reads those fields directly. The four rows the results
+     * column prints are defined here off {@link J_RapidRunData} instead, which is what
+     * {@code ChartKPISummary.f_setKPIs} does in the original at every scope
+     * ({@code KPIselfsufficiency_pct = getTotalEnergySelfConsumed_MWh() / getTotalEnergyConsumed_MWh() * 100},
+     * r.42). The two definitions differ only by a {@code max(0, -deltaStored)} term and were MEASURED
+     * bit-identical on BUSINESSPARK "Huidige situatie" — see the note in {@link #modelKpis}.
+     *
+     * <p>Keys match {@link #modelKpis} so one frontend reader serves both, plus the six per-scope totals
+     * {@link #gcDetailMap} already emits, so nothing that reads a GC summary today has to change.
+     */
+    public Map<String, Object> rapidRunKpis(J_RapidRunData r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        double consumedElec = r.getTotalElectricityConsumed_MWh();
+        double producedElec = r.getTotalElectricityProduced_MWh();
+        double consumedEnergy = r.getTotalEnergyConsumed_MWh();
+        double selfConsumedEnergy = r.getTotalEnergySelfConsumed_MWh();
+        double selfConsumedElec = r.getTotalElectricitySelfConsumed_MWh();
+        putD(m, "totalEnergyProduced_MWh", r.getTotalEnergyProduced_MWh());
+        putD(m, "totalEnergyConsumed_MWh", consumedEnergy);
+        putD(m, "totalEnergyImport_MWh", r.getTotalEnergyImport_MWh());
+        putD(m, "totalEnergyExport_MWh", r.getTotalEnergyExport_MWh());
+        putD(m, "totalEnergyCurtailed_MWh", r.getTotalEnergyCurtailed_MWh());
+        putD(m, "totalElectricityProduced_MWh", producedElec);
+        putD(m, "totalElectricityConsumed_MWh", consumedElec);
+        putD(m, "totalElectricitySelfConsumed_MWh", selfConsumedElec);
+        putD(m, "totalEnergySelfConsumed_MWh", selfConsumedEnergy);
+        // f_setKPIs r.42 — zelfvoorziening = eigen verbruikte opwek / totaal verbruik.
+        putD(m, "modelSelfSufficiency_fr", consumedEnergy > 0 ? selfConsumedEnergy / consumedEnergy : Double.NaN);
+        // Zelfconsumptie = eigen verbruikte opwek / eigen opwek — de tegenhanger, zelfde bron.
+        putD(m, "collectiveSelfConsumption_fr", producedElec > 0 ? selfConsumedElec / producedElec : Double.NaN);
+        putD(m, "modelSelfConsumption_fr", producedElec > 0 ? selfConsumedElec / producedElec : Double.NaN);
+        // De zes per-scope totalen die gcDetailMap al emitteert, zodat één lezer beide bedient.
+        putD(m, "produced_MWh", producedElec);
+        putD(m, "consumed_MWh", consumedElec);
+        putD(m, "import_MWh", r.getTotalEnergyImport_MWh());
+        putD(m, "export_MWh", r.getTotalEnergyExport_MWh());
+        putD(m, "peakDelivery_kW", r.getPeakDelivery_kW());
+        putD(m, "peakFeedin_kW", r.getPeakFeedin_kW());
+        return m;
+    }
+
+    /** The GRIDCONNECTION-only cost pair: aansluitkosten + totale kosten. Public for the scoped results read. */
+    public Map<String, Object> connectionScopeCosts(EnergyModel em, J_RapidRunData r) {
+        return gcCostsOf(em, r);
+    }
+
+    /** GTO over the WHOLE AREA — sums the individual peak of every active connection in the model. */
+    public Map<String, Object> groupGto(EnergyModel em, J_RapidRunData r) {
+        return modelGtoOf(em, r, em.p_timeParameters);
+    }
+
+    /**
+     * GTO over ONE COOP — a building total or a selection.
+     *
+     * Not {@link #modelGtoOf}: that one sums the individual peaks of every connection in the MODEL, which for
+     * a three-connection building would report the whole area's cumulative peak as "the sum of the individual
+     * peaks" and make the saving look enormous. A coop keeps its own cumulative peaks
+     * ({@code v_cumulativeIndividualPeakDelivery_kW}, filled by {@code f_getCumulativeIndividualGCValues} over
+     * its members), and its group-contract capacity is its own instance method rather than the copy
+     * {@code modelGtoOf} uses. Extracted verbatim from {@link #coopDetailMap}, which now calls it.
+     */
+    public Map<String, Object> coopGto(EnergyCoop coop, J_RapidRunData r, J_TimeParameters tp) {
+        Map<String, Object> gto = new LinkedHashMap<>();
+        gto.put("hasOriginalRun", coop.v_originalRapidRunData != null);
+        putD(gto, "gtoDelivery_kW", coop.f_getGroupContractDeliveryCapacity_kW(r, tp));
+        putD(gto, "gtoFeedin_kW", coop.f_getGroupContractFeedinCapacity_kW(r, tp));
+        putD(gto, "peakIndividualDelivery_kW", coop.v_cumulativeIndividualPeakDelivery_kW);
+        putD(gto, "peakIndividualFeedin_kW", coop.v_cumulativeIndividualPeakFeedin_kW);
+        putD(gto, "peakCollectiveDelivery_kW", r.getPeakDelivery_kW());
+        putD(gto, "peakCollectiveFeedin_kW", r.getPeakFeedin_kW());
+        putD(gto, "contractedDelivery_kW", r.connectionMetaData.getContractedDeliveryCapacity_kW());
+        putD(gto, "contractedFeedin_kW", r.connectionMetaData.getContractedFeedinCapacity_kW());
+        return gto;
+    }
+
+    /** ChartGelijktijdigheid's four totals + the battery flag. Pure {@code r}, so every scope can answer it. */
+    public Map<String, Object> simultaneity(J_RapidRunData r) {
+        return modelGelijktijdigheidOf(r);
+    }
+
+    /** The time-parameter block ({@code timeStep_h}, {@code runStartTime_h}, {@code runEndTime_h}, {@code steps}). */
+    public Map<String, Object> timeParameters(EnergyModel em) {
+        return timeParams(em);
+    }
+
+    /**
      * L4.4 — on-demand per-connection detail (kaartklik -> detailgrafieken): one GridConnection's KPI scalars,
      * sankey flow aggregates, typical-week slices and load-duration curves, all READ from the same
      * J_RapidRunData accumulators the model-scope payload uses (serialization only, no new physics).
@@ -199,8 +318,8 @@ public final class RapidRunSerializer {
                 putD(kpi, "curtailed_MWh", r.getTotalEnergyCurtailed_MWh());
                 m.put("kpis", kpi);
                 m.put("sankey", sankeyOf(r)); // per-carrier guards in sankeyOf work per scope
-                m.put("summerWeek", weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW));
-                m.put("winterWeek", weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW));
+                m.put("summerWeek", weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW, r.am_assetFlowsSummerWeek_kW, r));
+                m.put("winterWeek", weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW, r.am_assetFlowsWinterWeek_kW, r));
                 // Per-GC contracted capacity comes from r.connectionMetaData (set on every rapid-run reset,
                 // EnergyModel:572), so netLoadOf works unchanged for the GRIDCONNECTION scope.
                 m.put("netLoad", netLoadOf(r, em.p_timeParameters.getTimeStep_h()));
@@ -208,7 +327,7 @@ public final class RapidRunSerializer {
                 // (in het origineel alleen op GRIDCONNECTION-scope beschikbaar, zie gcCostsOf).
                 m.put("costs", gcCostsOf(em, r));
                 // L5.5: per-apparaat-uitsplitsing van deze aansluiting (kaartklik -> apparaten-breakdown).
-                m.put("assetFlows", assetFlowsOf(r));
+                m.put("assetFlows", assetFlowsOf(r, em.p_timeParameters));
                 return m;
             }
         }
@@ -286,17 +405,7 @@ public final class RapidRunSerializer {
             m.put("kpis", kpi);
 
             // GTO-blok (ChartGTO f_setGTOBarChart_noOriginalRapidRun): afname + teruglevering, geen baseline.
-            Map<String, Object> gto = new LinkedHashMap<>();
-            gto.put("hasOriginalRun", coop.v_originalRapidRunData != null);
-            putD(gto, "gtoDelivery_kW", coop.f_getGroupContractDeliveryCapacity_kW(r, tp));
-            putD(gto, "gtoFeedin_kW", coop.f_getGroupContractFeedinCapacity_kW(r, tp));
-            putD(gto, "peakIndividualDelivery_kW", coop.v_cumulativeIndividualPeakDelivery_kW);
-            putD(gto, "peakIndividualFeedin_kW", coop.v_cumulativeIndividualPeakFeedin_kW);
-            putD(gto, "peakCollectiveDelivery_kW", r.getPeakDelivery_kW());
-            putD(gto, "peakCollectiveFeedin_kW", r.getPeakFeedin_kW());
-            putD(gto, "contractedDelivery_kW", r.connectionMetaData.getContractedDeliveryCapacity_kW());
-            putD(gto, "contractedFeedin_kW", r.connectionMetaData.getContractedFeedinCapacity_kW());
-            m.put("gto", gto);
+            m.put("gto", coopGto(coop, r, tp));
 
             // Gelijktijdigheid-blok (ChartGelijktijdigheid f_setElectricityBalanceChartYear).
             Map<String, Object> gt = new LinkedHashMap<>();
@@ -310,8 +419,8 @@ public final class RapidRunSerializer {
 
             // Dezelfde detail-reeksen als gcDetailMap, over de geaggregeerde rapidRunData van de coop.
             m.put("sankey", sankeyOf(r));
-            m.put("summerWeek", weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW));
-            m.put("winterWeek", weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW));
+            m.put("summerWeek", weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW, r.am_assetFlowsSummerWeek_kW, r));
+            m.put("winterWeek", weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW, r.am_assetFlowsWinterWeek_kW, r));
             m.put("netLoad", netLoadOf(r, tp.getTimeStep_h()));
             return m;
         } finally {
@@ -570,6 +679,33 @@ public final class RapidRunSerializer {
         return acc != null ? acc.getTimeSeries_kW() : null;
     }
 
+    /**
+     * A COPY of a kW series, rounded to 0.001 kW — used for the asset-flow year series only.
+     *
+     * <p><b>Copy, never in place.</b> {@link ZeroAccumulator#getTimeSeries_kW()} returns the accumulator's OWN
+     * array when it has one (ZeroAccumulator:254). Rounding that array would round the ENGINE's live state,
+     * and every later read off the same accumulator — the year integral, the KPIs, the week slices — would
+     * quietly inherit it. This allocates.
+     *
+     * <p><b>Why round.</b> Measured on BUSINESSPARK: the five active categories are 175 200 samples, and at
+     * full double precision that is 3.11 MB of a 3.30 MB payload — one the results column re-reads after
+     * every slider move. Three decimals brings the block to 1.48 MB. 0.001 kW is one watt; in that same
+     * measurement the smallest non-zero sample is 0.00067 kW and the 1st percentile is 3.4 kW, so nothing a
+     * chart can draw survives at a finer scale than this. {@code integral_MWh} is read off the accumulator
+     * and not off this array, so the year totals stay exact regardless.
+     *
+     * <p>Non-finite samples pass through untouched rather than becoming 0.0, which is what
+     * {@code Math.round(NaN)} would give.
+     */
+    private static double[] roundedSeries(double[] s) {
+        if (s == null) return null;
+        double[] out = new double[s.length];
+        for (int i = 0; i < s.length; i++) {
+            out[i] = Double.isFinite(s[i]) ? Math.round(s[i] * 1000.0) / 1000.0 : s[i];
+        }
+        return out;
+    }
+
     /** A typical-week slice: paired production/consumption ELECTRICITY series (168 h @ 0.25 h = 672 samples). */
     private Map<String, Object> weekSlice(J_AccumulatorMap production, J_AccumulatorMap consumption) {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -578,6 +714,100 @@ public final class RapidRunSerializer {
         m.put("production_kW", seriesOf((ZeroAccumulator) prod));
         m.put("consumption_kW", seriesOf((ZeroAccumulator) cons));
         return m;
+    }
+
+    /**
+     * The same week slice, plus the PER-DEVICE breakdown of that week — the week counterpart of the year
+     * profile's {@code assetFlows[].series_kW}.
+     *
+     * <p>The engine keeps these as their own accumulators ({@code am_assetFlowsSummerWeek_kW} /
+     * {@code am_assetFlowsWinterWeek_kW}, J_RapidRunData:64/82), metered alongside the year ones (:820/:856).
+     * They are read here rather than sliced out of the year series, which would have been the same numbers
+     * only if the peak week the engine picked and the window we cut happened to line up — the engine's own
+     * accumulator cannot be off by a week.
+     *
+     * <p><b>These are ALWAYS full resolution.</b> Unlike the year accumulator, the week pair is created at
+     * {@code timeStep_h} over 168 h with no {@code storeTotalAssetFlows} branch (J_RapidRunData:251/296), so a
+     * week is 672 samples whatever that flag says, and the week charts need no zoom gate of their own.
+     *
+     * <p>Not rounded, unlike the year series: two weeks x five categories is 6 720 samples against the year's
+     * 175 200, so there is no size pressure here to trade precision for — and precision not spent is
+     * precision kept.
+     */
+    private Map<String, Object> weekSlice(J_AccumulatorMap production, J_AccumulatorMap consumption,
+                                          J_AccumulatorMap<OL_AssetFlowCategories> flows, J_RapidRunData r) {
+        Map<String, Object> m = weekSlice(production, consumption);
+        List<Object> out = new ArrayList<>();
+        if (flows != null && r != null) {
+            for (OL_AssetFlowCategories ac : r.assetsMetaData.activeAssetFlows) {
+                ZeroAccumulator acc = flows.get(ac);
+                if (acc == null) continue;
+                Map<String, Object> f = new LinkedHashMap<>();
+                f.put("category", ac.toString());
+                f.put("series_kW", seriesOf(acc));
+                out.add(f);
+            }
+        }
+        m.put("flows", out);
+        return m;
+    }
+
+    /**
+     * The MEMBERS block of a coop payload — each member's OWN week slices, so the results column can split its
+     * profile charts per connection instead of only drawing the aggregate.
+     *
+     * <p>Why here and not in the session: this reads engine accumulators, and the serializer is the one place
+     * that happens (see {@code ResultsDataMapper}'s class note). It is exactly {@link #weekSlice} over each
+     * member's own {@code J_RapidRunData} — the same two accumulator maps {@link #scopeBlocks} reads for the
+     * scope as a whole, so the members of a coop sum to the coop's own slices by construction rather than by a
+     * second calculation. Nothing is recomputed and no member is aggregated.
+     *
+     * <p>Only the two WEEK slices ride along, deliberately. The full-year balance is 35 040 samples per member
+     * against a week slice's 672, and the results column's year-scale panel (netto balans) draws the coop
+     * total; carrying a per-member year series would grow the payload ~50x per member to feed a chart nothing
+     * splits yet.
+     *
+     * <p>{@code label} is what the legend prints: the owner's name where the engine has one ({@code p_ownerID},
+     * which is the survey company name for a detailed company and the address id for a generic one), else the
+     * formatted address, else the connection id. Never null, so the frontend needs no fallback of its own.
+     *
+     * <p>A member without rapid-run data (inactive: no run has touched it) is emitted with null slices rather
+     * than skipped — the legend then still names it, and the chart draws it as the flat zero line it is.
+     */
+    public List<Object> memberSlices(List<GridConnection> members) {
+        List<Object> out = new ArrayList<>();
+        for (GridConnection gc : members) {
+            J_RapidRunData r = gc.getRapidRunData();
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", gc.p_gridConnectionID);
+            m.put("label", memberLabel(gc));
+            m.put("summerWeek", r == null ? null
+                    : weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW));
+            m.put("winterWeek", r == null ? null
+                    : weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW));
+            out.add(m);
+        }
+        return out;
+    }
+
+    /**
+     * A NAME for the legend: owner name, else address, else the id — see {@link #memberSlices}.
+     *
+     * <p>The owner is only a name for a SURVEY company, where {@code ConnectionOwner.p_actorID} is the company
+     * name ("Demo bedrijf H"). {@code GenericCompanyBuilder} sets that same field to the address id, which is
+     * also the connection id — so for every generic company {@code p_ownerID.equals(p_gridConnectionID)}, and
+     * taking it would print "addressuid.0505010000092894" in a legend. That equality is the exact test for
+     * "this owner is a placeholder, not a name", so the address is preferred whenever it holds.
+     */
+    private static String memberLabel(GridConnection gc) {
+        String owner = gc.p_ownerID;
+        boolean ownerIsName = owner != null && !owner.isBlank() && !owner.equals(gc.p_gridConnectionID);
+        if (ownerIsName) return owner;
+        if (gc.p_address != null) {
+            String a = gc.p_address.getAddress();
+            if (a != null && !a.isBlank()) return a;
+        }
+        return owner != null && !owner.isBlank() ? owner : gc.p_gridConnectionID;
     }
 
     /**
@@ -838,22 +1068,47 @@ public final class RapidRunSerializer {
      * ChartProfielen (AnyLogic {@code ChartProfielen/Functions.java f_addElectricityFlows_Year} r.49-57) — de
      * per-apparaat-uitsplitsing van de energiestromen: per ACTIEVE asset-flow-categorie
      * ({@code r.assetsMetaData.activeAssetFlows}, een EnumSet -> deterministische ordinal-volgorde) het
-     * jaartotaal ({@code getIntegral_MWh}). Alleen bij {@code storeTotalAssetFlows} (headless altijd true,
-     * EnergyModel:613) zijn de accumulatoren gevuld (J_RapidRunData:219-220). De demand/supply-splitsing
+     * jaartotaal ({@code getIntegral_MWh}) EN — sinds de jaar-profielen — de jaarreeks zelf.
+     *
+     * <p>CORRECTIE op de vorige versie van deze noot: die zei dat de accumulatoren alleen bij
+     * {@code storeTotalAssetFlows} gevuld zijn. Dat klopt niet. Beide takken van
+     * {@code initializeAccumulators} maken ze aan (J_RapidRunData:199 resp. :207) en de metering vult ze
+     * onvoorwaardelijk (:741); de vlag bepaalt alleen de RESOLUTIE — 0.25 h (35 040 samples) als hij aan
+     * staat, 24.0 h (365 dagwaarden) als hij uit staat. Headless staat hij overal aan: alle drie de
+     * constructie-plekken geven {@code true} mee (EnergyModel:819/852/872) en de AnyLogic-regel die hem uit
+     * zou zetten staat uitgecommentarieerd in de constructor. De resolutie reist daarom mee in de payload in
+     * plaats van afgeleid te worden uit die vlag alleen. De demand/supply-splitsing
      * ({@code v_consumptionAssetFlows}), het elektrisch-filter ({@code v_electricAssetFlows}), de NL-labels
      * ({@code lm_assetFlowLabels}) en de kleuren ({@code cm_assetFlowColors}) zijn UI_Results-constanten en
      * staan — net als EC_NAME/ASSET_NAME/de co2-kleuren — frontend-zijde; hier alleen de faithful enum-naam +
      * het RAW jaarintegraal (serializer-conventie). Additief: raakt geen bestaande sleutel.
      */
-    private List<Object> assetFlowsOf(J_RapidRunData r) {
+    private List<Object> assetFlowsOf(J_RapidRunData r, J_TimeParameters tp) {
         List<Object> flows = new ArrayList<>();
-        if (r == null || !r.getStoreTotalAssetFlows()) return flows;
+        if (r == null) return flows;
+        // storeTotalAssetFlows does NOT decide whether these accumulators exist — both branches of
+        // J_RapidRunData.initializeAccumulators create them and f_rapidRunMetering fills them unconditionally
+        // (J_RapidRunData:741). What it decides is their RESOLUTION: 0.25 h (35 040 samples) when true,
+        // 24.0 h (365 daily averages) when false. The old early-return here therefore suppressed a chart that
+        // did have data, just coarser data — corrected, and the note above rewritten.
+        boolean full = r.getStoreTotalAssetFlows();
+        double duration_h = tp.getRunEndTime_h() - tp.getRunStartTime_h();
         for (OL_AssetFlowCategories ac : r.assetsMetaData.activeAssetFlows) {
             ZeroAccumulator acc = r.am_assetFlowsAccumulators_kW.get(ac);
             if (acc == null) continue;
             Map<String, Object> f = new LinkedHashMap<>();
             f.put("category", ac.toString());
             putD(f, "integral_MWh", acc.getIntegral_MWh());
+            // The YEAR series, at whatever resolution the accumulator was built with. `resolution_h` is
+            // MEASURED from the array against the run's own duration rather than read off the accumulator:
+            // ZeroAccumulator.signalResolution_h is private and the engine is not ours to change this round,
+            // and measuring it also keeps the number honest if the two ever disagree.
+            double[] s = roundedSeries(seriesOf(acc));
+            f.put("series_kW", s);
+            putD(f, "resolution_h", s != null && s.length > 0 ? duration_h / s.length : Double.NaN);
+            // The flag itself rides along next to its own consequence: the panel enables zooming on exactly
+            // this, and a reader comparing payload to engine should not have to infer which one it was.
+            f.put("full", full);
             flows.add(f);
         }
         return flows;

@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUX new compact lab — today, the hybrid, and the hybrid reworked</title>
+
+<!-- The app's REAL design system, served live out of frontend/src/lux/ by serve.mjs.
+     Not a copy: change a token there and this page changes with it. -->
+<link rel="stylesheet" href="/lux/lux-tokens.css">
+<link rel="stylesheet" href="/lux/lux-components.css">
+<!-- The DATA palette. Round 3 never loaded this file, which is why every chart
+     line in that lab computed to black; see the repair note in lab.css. -->
+<link rel="stylesheet" href="/lux/dataviz-tokens.css">
+
+<!-- The lab's own chrome, the shared result surface, and the shared tooltip. -->
+<link rel="stylesheet" href="lab.css">
+
+<!-- 0 = the column as it works today: the baseline every height is measured against. -->
+
+<!-- 1 = the hybrid as round 3 built it, carried over untouched.
+     2 = the same hybrid with the five changes of 12 August.
+     3 = 2 with the resolution as three plain buttons.
+     4 = 3 welded into one slab: no gaps, square seams.
+     5 = 4 with the frames inside the slab removed.
+     6 = 5 with the bar labelled by dimension instead of by value. -->
+<!-- 7, 8 and 9 = variant 6 on the 2026 chart set, answering the same question
+     three ways: a chart the current mode does not have is not shown (7), shown
+     and locked (8), or shown and travels to its mode when picked (9). -->
+<!-- 10 = 7's scoped Chart panel, 9's whole-map gallery moved into Search, and a
+     View cell that is only in the bar for the charts that have views. -->
+<!-- 11 = 10 with the carrier, the period and the resolution cut to fit the
+     chart: free, limited, locked, or not there at all. -->
+<!-- 12 and 13 = two answers to one flaw in 11: a cell that is alive only
+     while a chart is being previewed could be pressed in that moment. 12
+     takes the click away from the bar (hover and focus open it); 13 takes
+     the bar away while a panel is open. -->
+<!-- 14 = the third answer to the same flaw, and the smallest: the preview
+     is not held at all, so it snaps back the moment the pointer leaves
+     the option it was on. -->
+<!-- 15 = 14 cut back (a search list, no resolution cell, nine charts) and
+     given the chart itself as a control: read, zoom and pan, plus an
+     export button on Profiles. -->
+<!-- 16 = 15 with the inapplicable cells gone from the bar instead of
+     standing in it empty; the rest divide the whole width.
+     17 = 15 with the owner's own model run under Profiles, that chart
+     split into consumption and production, and a net-load panel. -->
+<link rel="stylesheet" href="variants/v22.css">
+</head>
+<body>
+
+<!-- The banner exists for one reason: if the address is wrong you must be able to see at a
+     glance that you are NOT looking at the app. -->
+<header class="lab-top">
+  <div class="lab-top__mark">NEW COMPACT LAB — 12 AUGUST</div>
+  <h1 class="lab-top__title">The hybrid, reworked</h1>
+  <p class="lab-top__sub">Nothing here is the app. Eighteen columns: <b>0</b> the column as it works
+    today, <b>1</b> the hybrid exactly as round 3 built it from the external part-3 proposal,
+    <b>2</b> that same hybrid with the owner's five changes of 12 August — no logo in the column,
+    the Showing sentence on one line, a two-colour chart instead of the black one, no
+    preview/apply/cancel hint row, and the period chosen from buttons shaped like the header bar
+    instead of a stack of lines — <b>3</b> the same with the resolution as three plain buttons
+    rather than a stepper, <b>4</b> all of it welded into one slab with no gaps between the rows,
+    <b>5</b> that slab stripped of the frames inside it: no border around an open Choose panel
+    and no pill around the search field, and <b>6</b> that same slab with the bar labelled by
+    dimension instead of by value — Mode, Chart, Carrier, Period, Resolution, Search, in that
+    order, with only the icons following what is chosen. <b>7</b>, <b>8</b> and <b>9</b> are
+    variant 6 on the chart restructuring of 17 August, in which a chart belongs to a mode — ten
+    under Energy, four under Financial, one under Sustainability.
+    They answer one question three ways: a chart the current mode does not have is
+    <b>7</b> not shown, <b>8</b> shown but greyed and locked, or <b>9</b> shown, greyed and
+    pickable anyway, bringing its mode with it. <b>10</b> takes 7 as its base and moves the map:
+    the Search panel opens on 9's whole gallery, the charts leave the result list under it, and a
+    seventh cell — View — appears in the bar only for the two charts that have views. <b>11</b>
+    does the same to the carrier, the period and the resolution, but without ever taking a cell
+    out of the row: what does not apply keeps its word, loses its icon and cannot be pressed, and
+    what is fixed (Grid is always electricity) says so and stays put. Its periods follow the view
+    — two under Live, nine under Import/Export — and under the chart it draws the whole model year
+    as a time bar you can drag to zoom into any range. <b>12</b> and <b>13</b> answer one flaw in 11 two ways: a cell that comes
+    alive only while a chart is being hovered could be pressed in that moment, landing you in a
+    panel for a chart you never chose. In <b>12</b> the bar takes no clicks at all — cells and the
+    words of the sentence open on hover and on focus — and in <b>13</b> the rest of the bar sleeps
+    until the open panel is closed. <b>14</b> is the third answer and the smallest: the preview is
+    not held at all, so moving the pointer off an option puts the column back to what is committed
+    before it can reach anything else. <b>15</b> takes 14 and cuts it back where it was asked - a
+    search list instead of a gallery, no resolution cell, nine charts instead of fifteen - and
+    gives the chart itself three pointer modes: read, zoom (drag right to zoom in, left to zoom
+    out) and pan, with an export button on Profiles. <b>16</b> is 15 with the cells that do not
+    apply gone from the bar rather than standing in it empty, the rest sharing the full width.
+    <b>17</b> is 15 with the owner's own model run under Profiles: 35 040 quarter hours of 2025,
+    the chart split into a stacked consumption panel and a production panel, and a net-load panel
+    for Import/Export. Press <b>N</b> and the page measures
+    every column's height and how high its chart sits; <b>P</b> pops the current column out into
+    a tab of its own with nothing around it; <b>C</b> hides and shows the calculate row.</p>
+</header>
+
+<nav class="lab-bar" aria-label="Which variant">
+  <div class="lab-tabs" id="lab-tabs" role="tablist" aria-label="Variants"></div>
+  <div class="lab-tools">
+    <button type="button" class="lab-tool" id="lab-solo">
+      <span class="lab-tool__key">P</span> <span>Pop out</span>
+    </button>
+    <button type="button" class="lab-tool" id="lab-calc" aria-pressed="true">
+      <span class="lab-tool__key">C</span> <span>Calculate row</span>
+    </button>
+    <button type="button" class="lab-tool" id="lab-theme" aria-pressed="false">
+      <span class="lab-tool__key">T</span> <span>Dark theme</span>
+    </button>
+    <button type="button" class="lab-tool" id="lab-all" aria-pressed="false">
+      <span class="lab-tool__key">A</span> <span>All eighteen side by side</span>
+    </button>
+    <button type="button" class="lab-tool" id="lab-delay">
+      <span class="lab-tool__key">D</span> <span>Tooltip delay</span> <span class="lab-tool__val" id="lab-delay-val">300 ms</span>
+    </button>
+    <button type="button" class="lab-tool" id="lab-numbers" aria-pressed="false">
+      <span class="lab-tool__key">N</span> <span>Numbers</span>
+    </button>
+  </div>
+</nav>
+
+<main class="lab-stage" id="lab-stage"></main>
+
+<!-- why: what the variant is betting on, how its period works, what changed, and one
+     place in the world doing something like it -->
+<div class="lab-scrim" id="lab-scrim" hidden></div>
+<div class="lab-pop" id="lab-pop" role="dialog" aria-modal="true" aria-labelledby="lab-pop-title" hidden>
+  <button type="button" class="lab-pop__close" id="lab-pop-close" aria-label="Close"></button>
+  <p class="lab-pop__eyebrow" id="lab-pop-eyebrow"></p>
+  <h2 class="lab-pop__title" id="lab-pop-title"></h2>
+  <p class="lab-pop__lede" id="lab-pop-lede"></p>
+  <h3 class="lab-pop__h3">How to drive it</h3>
+  <p class="lab-pop__body" id="lab-pop-drive"></p>
+  <h3 class="lab-pop__h3">How the period works here</h3>
+  <p class="lab-pop__body" id="lab-pop-period"></p>
+  <h3 class="lab-pop__h3">Why it was built this way</h3>
+  <div class="lab-pop__body" id="lab-pop-why"></div>
+  <h3 class="lab-pop__h3">What actually changed</h3>
+  <ul class="lab-pop__list" id="lab-pop-changed"></ul>
+  <h3 class="lab-pop__h3">Where this comes from</h3>
+  <p class="lab-pop__body" id="lab-pop-source"></p>
+  <p class="lab-pop__link"><a id="lab-pop-a" href="#" target="_blank" rel="noopener noreferrer"></a></p>
+</div>
+
+<footer class="lab-foot">
+  <h2>Honest limits</h2>
+  <ul>
+    <li><b>The digits are names, not shortcuts.</b> <code>T</code>, <code>A</code>, <code>D</code>
+      and <code>N</code> on the keyboard drive the four tools. Pick a variant with the mouse, or
+      with the arrow keys inside the picker.</li>
+    <li><b>Clicks and keystrokes are declared by the variant, not counted by this page.</b> Each
+      variant states its own cost for the same errand — reach "Storage, winter week, heat" from the
+      default — in <code>LAB_META[id].cost</code>. The page reprints what the author wrote down; in
+      the numbers panel those are the only rows carrying a <b>claim</b> pill. Check one yourself if
+      it matters — a wrong number is caught by the first reader who tries the errand.</li>
+    <li><b>Every other row in the numbers panel is measured off the live page</b> — the column's
+      full height, how far from the top its main chart starts, the smallest control, the smallest
+      HTML text, icon contrast, how many controls stand open, and whether anything pokes out
+      sideways. Those are arithmetic, not opinion. Measured after the two house fonts have arrived;
+      read straight after a theme switch it can still catch the page mid-change, and pressing
+      <code>N</code> twice fixes it.</li>
+    <li><b>The chart is a stand-in</b>, drawn by hand in <code>model.js</code>. It is deterministic
+      and it follows the selection — and it can draw ANY window of the model year, because the four
+      period presets turned out to be windows all along (winter is day 20–27, summer is day
+      190–197, the single day is day 46).</li>
+    <li><b>Variant 1 is carried over byte for byte</b> from <code>design-lab-compact</code>, so the
+      two hybrids can be put side by side with <code>A</code>. Only its chart looks different here,
+      and that is the lab's repair, not an edit to the variant: the data palette is now loaded, so
+      the lines are no longer black.</li>
+    <li><b>The height thresholds are the brief, not physics.</b> The 720 px ceiling and the 240 px
+      chart-top line come from the owner's ask — column compact, chart up. The baseline to beat is
+      variant 0, which measures about 841 px with its chart top at 384 px as drawn here (the
+      shipped app is around 910 px; the lab's mock spacing runs a little tighter).</li>
+  </ul>
+  <p>Served by <code>new-compact/serve.mjs</code> on port 5184 (rounds 1, 2 and 3 keep 5180, 5181
+    and 5182, and the review site keeps 5183). The design system — colours, spacing, both house
+    fonts, and now the data palette — is loaded live from <code>frontend/src/lux/</code>, so this
+    page cannot drift away from the app's own values. Everything else on this page is the lab's,
+    and none of it is in the app or in what ships. <b>Pop out</b> (<code>P</code>) is the one view
+    without any of it: the column alone in its own tab, which is the only honest way to judge how
+    the design will actually look.</p>
+</footer>
+
+<!-- the owner's model run, for variant 17 only -->
+<script src="data/profile-2025.js"></script>
+<script src="model.js"></script>
+<script src="tooltip.js"></script>
+
+<!-- The 2026 chart catalogue: fifteen charts, which mode owns which, and the
+     nine new icons. Shared by variants 7, 8 and 9, so those three differ only
+     where the design differs. Must load before them. -->
+<script src="variants/chartset.js"></script>
+
+<script src="variants/v22.js"></script>
+
+<script>
+/* ===========================================================================
+   The lab around the six columns.
+
+   It owns: which variant is showing, one INDEPENDENT state per card, the why
+   popup, the four tools and the numbers panel. It owns NOTHING inside a
+   variant's box — the variant draws the entire column, including its own
+   result surface and words. The only way in or out is the ctx contract in
+   CONTRACT.md.
+   =========================================================================== */
+(function () {
+  'use strict';
+
+  const LAB = window.LAB;
+  const VAR = window.LAB_VAR || {};
+  const META = window.LAB_META || {};
+
+  /* The slots, in the order the picker shows them. The file names are
+     fixed; a slot whose file has not been written yet draws an empty box. */
+  const SLOTS = [
+    { id: 'v22', num: '22', file: 'v22' },
+  ];
+
+  const DELAYS = [150, 300, 500, 900];
+  const stage = document.getElementById('lab-stage');
+  const tabsEl = document.getElementById('lab-tabs');
+
+  /* One state per card, kept OUTSIDE the render so that playing with 2 does
+     not move 1, and so that nothing is lost when the page re-renders. */
+  const states = {};
+  SLOTS.forEach(function (s) { states[s.id] = Object.assign({}, LAB.DEFAULT); });
+
+  let current = SLOTS[0].id;
+  let showAll = false;
+  let showNumbers = false;
+  let showCalc = true;
+  let delayIx = 1;
+  let live = [];                    // mounted variant instances, for destroy()
+
+  function metaOf(slot) {
+    const m = META[slot.id];
+    if (m) return m;
+    return {
+      num: slot.num,
+      name: 'Variant ' + slot.num,
+      tagline: 'Not built yet — variants/' + slot.file + '.js is missing.',
+      drive: 'Nothing to drive yet.',
+      period: '—',
+      cost: { clicks: null, keys: null },
+      why: ['This slot is reserved. The agent that writes variants/' + slot.file + '.js fills it in.'],
+      changed: [],
+      source: '',
+      link: { title: '', url: '' },
+    };
+  }
+
+  /* ------------------------------------------------------------ the cards -- */
+
+  function cardHtml(slot) {
+    const meta = metaOf(slot);
+    return '<section class="lab-card" data-card="' + slot.id + '">' +
+      '<header class="lab-cardhead">' +
+      '<span class="lab-cardhead__letter">' + LAB.esc(meta.num) + '</span>' +
+      '<span class="lab-cardhead__names">' +
+      '<span class="lab-cardhead__name">' + LAB.esc(meta.name) + '</span>' +
+      '<span class="lab-cardhead__tag">' + LAB.esc(meta.tagline) + '</span>' +
+      '</span>' +
+      '<button type="button" class="lab-why" data-why="' + slot.id + '"' +
+      ' aria-label="Why variant ' + LAB.esc(meta.num) + ' (' + LAB.esc(meta.name) + ') was built this way">' +
+      '<span class="lab-why__i" aria-hidden="true">i</span><span>why</span></button>' +
+      '</header>' +
+      '<p class="lab-drive"><span class="lab-drive__key">Drive</span><span>' + LAB.esc(meta.drive) + '</span></p>' +
+      '<div class="chooser" data-chooser="' + slot.id + '"></div>' +
+      '<div class="lab-nums" data-nums="' + slot.id + '" hidden></div>' +
+      '</section>';
+  }
+
+  function makeCtx(id) {
+    const listeners = [];
+    return {
+      id: id,
+      LAB: LAB,
+      get state() { return Object.assign({}, states[id]); },
+      set: function (patch) {
+        states[id] = LAB.reconcile(states[id], patch);
+        const snapshot = Object.assign({}, states[id]);
+        listeners.slice().forEach(function (fn) { fn(snapshot); });
+      },
+      on: function (fn) {
+        listeners.push(fn);
+        return function () {
+          const i = listeners.indexOf(fn);
+          if (i >= 0) listeners.splice(i, 1);
+        };
+      },
+    };
+  }
+
+  function render() {
+    live.forEach(function (inst) { try { inst.destroy(); } catch (e) { /* a broken variant must not take the page down */ } });
+    live = [];
+    if (LAB.tip) LAB.tip.hide();
+
+    const list = showAll ? SLOTS : SLOTS.filter(function (s) { return s.id === current; });
+    stage.className = 'lab-stage' + (showAll ? ' lab-stage--all' : '');
+    stage.innerHTML = list.map(cardHtml).join('');
+
+    list.forEach(function (slot) {
+      const box = stage.querySelector('[data-chooser="' + slot.id + '"]');
+      const v = VAR[slot.id];
+      if (!v || typeof v.mount !== 'function') {
+        box.innerHTML = '<div class="chooser__empty">Slot ' + LAB.esc(slot.num) +
+          ' is empty: <code>variants/' + LAB.esc(slot.file) + '.js</code> has not been written yet.</div>';
+      } else {
+        const root = document.createElement('div');
+        root.setAttribute('data-var', slot.id);
+        box.appendChild(root);
+        try {
+          const inst = v.mount(root, makeCtx(slot.id));
+          if (inst && typeof inst.destroy === 'function') live.push(inst);
+        } catch (e) {
+          box.innerHTML = '<div class="chooser__empty">Slot ' + LAB.esc(slot.num) +
+            ' threw while mounting: ' + LAB.esc(e && e.message ? e.message : String(e)) + '</div>';
+        }
+      }
+    });
+
+    [].forEach.call(tabsEl.querySelectorAll('button'), function (b) {
+      const on = !showAll && b.dataset.go === current;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+
+    /* Measure only once the two house fonts have actually arrived AND the page
+       has been laid out with them: before that every control is a few pixels
+       shorter than it will be, and the checks report failures that are not real. */
+    if (showNumbers) {
+      document.fonts.ready.then(function () {
+        setTimeout(function () { list.forEach(function (s) { fillNumbers(s.id); }); }, 250);
+      });
+    }
+  }
+
+  /* --------------------------------------------------------------- picker -- */
+
+  tabsEl.innerHTML = SLOTS.map(function (s) {
+    const meta = metaOf(s);
+    return '<button type="button" role="tab" data-go="' + s.id + '" class="lab-tab" tabindex="-1">' +
+      '<span class="lab-tab__letter">' + LAB.esc(meta.num) + '</span>' +
+      '<span class="lab-tab__name">' + LAB.esc(meta.name) + '</span></button>';
+  }).join('');
+
+  tabsEl.addEventListener('click', function (e) {
+    const b = e.target.closest('button[data-go]');
+    if (!b) return;
+    current = b.dataset.go;
+    showAll = false;
+    document.getElementById('lab-all').setAttribute('aria-pressed', 'false');
+    render();
+  });
+  tabsEl.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const btns = [].slice.call(tabsEl.querySelectorAll('button'));
+    const i = btns.indexOf(e.target.closest('button'));
+    if (i < 0) return;
+    const next = btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length];
+    next.focus();
+    next.click();
+    e.preventDefault();
+  });
+
+  /* ------------------------------------------------------------ why popup -- */
+
+  const pop = document.getElementById('lab-pop');
+  const scrim = document.getElementById('lab-scrim');
+  let lastFocus = null;
+
+  document.getElementById('lab-pop-close').innerHTML = LAB.icon('close', 14);
+
+  function openWhy(id) {
+    const slot = SLOTS.filter(function (s) { return s.id === id; })[0];
+    if (!slot) return;
+    const v = metaOf(slot);
+    lastFocus = document.activeElement;
+    document.getElementById('lab-pop-eyebrow').textContent = 'Variant ' + v.num;
+    document.getElementById('lab-pop-title').textContent = v.name;
+    document.getElementById('lab-pop-lede').textContent = v.tagline;
+    document.getElementById('lab-pop-drive').textContent = v.drive || '';
+    document.getElementById('lab-pop-period').textContent = v.period || '—';
+    document.getElementById('lab-pop-why').innerHTML = (v.why || []).map(function (p) { return '<p>' + LAB.esc(p) + '</p>'; }).join('');
+    document.getElementById('lab-pop-changed').innerHTML = (v.changed || []).map(function (c) { return '<li>' + LAB.esc(c) + '</li>'; }).join('');
+    document.getElementById('lab-pop-source').textContent = v.source || '';
+    const a = document.getElementById('lab-pop-a');
+    a.href = (v.link && v.link.url) || '#';
+    a.textContent = v.link && v.link.title ? v.link.title + ' ↗' : '';
+    pop.hidden = false; scrim.hidden = false;
+    document.getElementById('lab-pop-close').focus();
+  }
+  function closeWhy() {
+    pop.hidden = true; scrim.hidden = true;
+    if (lastFocus) lastFocus.focus();
+  }
+  stage.addEventListener('click', function (e) {
+    const b = e.target.closest('button[data-why]');
+    if (b) openWhy(b.dataset.why);
+  });
+  document.getElementById('lab-pop-close').addEventListener('click', closeWhy);
+  scrim.addEventListener('click', closeWhy);
+
+  /* ---------------------------------------------------------------- tools -- */
+
+  const themeBtn = document.getElementById('lab-theme');
+  const allBtn = document.getElementById('lab-all');
+  const delayBtn = document.getElementById('lab-delay');
+  const numBtn = document.getElementById('lab-numbers');
+  const soloBtn = document.getElementById('lab-solo');
+  const calcBtn = document.getElementById('lab-calc');
+
+  /* Pop out: the current column, alone, in a new tab — no banner, no picker,
+     no footer, no card header. What the address carries is exactly what the
+     new tab needs to reproduce this view: which variant, which theme, and
+     whether the calculate row is showing. */
+  soloBtn.addEventListener('click', function () {
+    const q = new URLSearchParams();
+    q.set('v', current);
+    q.set('solo', '1');
+    if (document.documentElement.getAttribute('data-theme') === 'dark') q.set('theme', 'dark');
+    if (!showCalc) q.set('calc', '0');
+    window.open(location.pathname + '?' + q.toString(), '_blank', 'noopener');
+  });
+
+  /* The calculate row is a body class rather than a variant flag: every column
+     draws its own band, and lab.css names them all in one place. */
+  function applyCalc() {
+    document.body.classList.toggle('lab-nocalc', !showCalc);
+    calcBtn.setAttribute('aria-pressed', String(showCalc));
+    calcBtn.querySelectorAll('span')[1].textContent = showCalc ? 'Calculate row' : 'Calculate row (hidden)';
+    /* the column just changed height, so any open numbers panel is stale */
+    if (showNumbers) {
+      const list = showAll ? SLOTS : SLOTS.filter(function (s) { return s.id === current; });
+      setTimeout(function () { list.forEach(function (s) { fillNumbers(s.id); }); }, 60);
+    }
+  }
+  calcBtn.addEventListener('click', function () {
+    showCalc = !showCalc;
+    applyCalc();
+  });
+
+  themeBtn.addEventListener('click', function () {
+    const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    themeBtn.setAttribute('aria-pressed', String(dark));
+    themeBtn.querySelectorAll('span')[1].textContent = dark ? 'Light theme' : 'Dark theme';
+    /* Re-render rather than let the existing nodes restyle themselves: this browser keeps stale
+       computed values on elements that were already there, which would make the numbers panel
+       report the previous theme's contrast. Fresh nodes always read true. */
+    render();
+  });
+  allBtn.addEventListener('click', function () {
+    showAll = !showAll;
+    allBtn.setAttribute('aria-pressed', String(showAll));
+    render();
+  });
+  numBtn.addEventListener('click', function () {
+    showNumbers = !showNumbers;
+    numBtn.setAttribute('aria-pressed', String(showNumbers));
+    render();
+  });
+  delayBtn.addEventListener('click', function () {
+    delayIx = (delayIx + 1) % DELAYS.length;
+    applyDelay();
+  });
+
+  function applyDelay() {
+    const ms = DELAYS[delayIx];
+    if (LAB.tip) LAB.tip.setDelay(ms);
+    document.getElementById('lab-delay-val').textContent = ms + ' ms';
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !pop.hidden) { closeWhy(); return; }
+    if (!pop.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    const k = e.key.toLowerCase();
+    if (k === 't') themeBtn.click();
+    if (k === 'a') allBtn.click();
+    if (k === 'd') delayBtn.click();
+    if (k === 'n') numBtn.click();
+    if (k === 'p') soloBtn.click();
+    if (k === 'c') calcBtn.click();
+  });
+
+  /* -------------------------------------------------------------- numbers -- */
+  /* The half of the judgement a machine can do. Contrast is the WCAG 2.2
+     formula on the computed colours; everything else is a measurement off the
+     live page. Only the two cost rows are declared rather than measured. */
+
+  function toRgb(s) {
+    s = String(s).trim();
+    if (s.startsWith('#')) {
+      const h = s.slice(1);
+      const parts = h.length === 3 ? h.split('').map(function (c) { return c + c; }) : h.match(/../g);
+      return parts ? parts.map(function (x) { return parseInt(x, 16); }) : null;
+    }
+    const m = s.match(/\d+(\.\d+)?/g);
+    return m ? m.slice(0, 3).map(Number) : null;
+  }
+  function lum(c) {
+    const rgb = toRgb(c);
+    if (!rgb || rgb.length < 3) return null;
+    const v = rgb.map(function (x) {
+      const s = x / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  }
+  function ratio(fg, bg) {
+    const a = lum(fg), b = lum(bg);
+    if (a === null || b === null) return null;
+    const hi = Math.max(a, b), lo = Math.min(a, b);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+  function bgOf(el) {
+    let n = el.nodeType === 1 ? el : el.parentElement;
+    while (n && n !== document.documentElement) {
+      const c = getComputedStyle(n).backgroundColor;
+      /* <body> is skipped on purpose: it is one of the few nodes never re-created when the theme
+         switches, and this browser keeps its previous computed value. The token is the truth. */
+      if (n !== document.body && c && !/rgba?\([^)]*,\s*0\)/.test(c) && c !== 'transparent') return c;
+      n = n.parentElement;
+    }
+    return getComputedStyle(document.documentElement).getPropertyValue('--lux-bg').trim();
+  }
+  function visibleControls(box) {
+    const sel = 'button, [role="button"], [role="tab"], [role="option"], input, select, textarea, a[href], summary, [tabindex]:not([tabindex="-1"])';
+    return [].slice.call(box.querySelectorAll(sel)).filter(function (el) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return false;
+      const cs = getComputedStyle(el);
+      return cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > 0.05;
+    });
+  }
+  /* The smallest HTML text in the box: elements that directly hold a
+     non-empty text node, SVG excluded (the chart's axis letters are part of
+     the stand-in chart, and they scale with it). */
+  function smallestText(box) {
+    let min = null;
+    [].forEach.call(box.querySelectorAll('*'), function (el) {
+      if (el.closest('svg')) return;
+      let hasText = false;
+      [].forEach.call(el.childNodes, function (nd) {
+        if (nd.nodeType === 3 && nd.textContent.trim()) hasText = true;
+      });
+      if (!hasText) return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) <= 0.05) return;
+      const fs = parseFloat(cs.fontSize);
+      if (!Number.isNaN(fs) && (min === null || fs < min)) min = fs;
+    });
+    return min;
+  }
+
+  function fillNumbers(id) {
+    const box = stage.querySelector('[data-chooser="' + id + '"]');
+    const out = stage.querySelector('[data-nums="' + id + '"]');
+    const slot = SLOTS.filter(function (s) { return s.id === id; })[0];
+    if (!box || !out || !slot) return;
+    const meta = metaOf(slot);
+
+    const boxR = box.getBoundingClientRect();
+    const controls = visibleControls(box);
+    let smallest = null;
+    controls.forEach(function (el) {
+      const r = el.getBoundingClientRect();
+      const m = Math.min(r.width, r.height);
+      if (smallest === null || m < smallest) smallest = m;
+    });
+
+    const svg = box.querySelector('svg');
+    let iconContrast = null;
+    if (svg) {
+      const holder = svg.closest('button, [role="button"], [role="tab"], [role="option"], a, label') || svg.parentElement;
+      iconContrast = ratio(getComputedStyle(svg).color || getComputedStyle(holder).color, bgOf(holder));
+    }
+
+    /* The two numbers this whole round is about. The main chart is the first
+       VISIBLE chart svg inside [data-main-chart] (or the box) — visible,
+       because a variant that hides the shared result header leaves a
+       zero-sized svg in the tree, and measuring that one reports the top of
+       nothing. */
+    const h = Math.round(boxR.height);
+    const vis = function (el) {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 10 && r.height > 10;
+    };
+    const scope = box.querySelector('[data-main-chart]') || box;
+    let anchor = [].filter.call(scope.querySelectorAll('svg.res__svg'), vis)[0] ||
+      [].filter.call(box.querySelectorAll('svg.res__svg'), vis)[0] ||
+      (scope !== box && vis(scope) ? scope : null);
+    const chartTop = anchor ? Math.round(anchor.getBoundingClientRect().top - boxR.top) : null;
+
+    const minText = smallestText(box);
+    const overflow = Math.max(0, box.scrollWidth - box.clientWidth);
+    const cost = meta.cost || {};
+
+    /* r = [what, value, floor, how]. `how` is 'declared' or 'measured'. */
+    const rows = [
+      ['Full height of the column (px)', String(h), '≤ 720', 'measured'],
+      ['Main chart top, from the column top (px)', chartTop === null ? '— (no chart found)' : String(chartTop), '≤ 240', 'measured'],
+      ['Smallest control (px, short side)', smallest === null ? '—' : smallest.toFixed(1), '≥ 24', 'measured'],
+      ['Smallest HTML text (px)', minText === null ? '—' : minText.toFixed(1), '≥ 12', 'measured'],
+      ['Icon contrast against its background', iconContrast ? iconContrast.toFixed(2) + ':1' : '— (words, no icon)', '≥ 3:1', 'measured'],
+      ['Controls standing open at rest', String(controls.length), '≤ 18', 'measured'],
+      ['Sideways overflow (px past 440)', String(overflow), '≤ 0', 'measured'],
+      ['Clicks to "Storage, winter week, heat" <i>— author\'s count</i>', cost.clicks === null || cost.clicks === undefined ? '—' : String(cost.clicks), '≤ 4', 'declared'],
+      ['Keystrokes for the same errand <i>— author\'s count</i>', cost.keys === null || cost.keys === undefined ? '—' : String(cost.keys), '≤ 8', 'declared'],
+    ];
+
+    out.hidden = false;
+    out.innerHTML = '<table class="lab-numtable"><thead><tr><th>What</th><th>Value</th><th>Floor</th>' +
+      '<th>Where the number comes from</th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        const declared = r[3] === 'declared';
+        const num = parseFloat(r[1]);
+        const floorNum = parseFloat((r[2].match(/[\d.]+/) || [])[0]);
+        let flag = '';
+        if (!Number.isNaN(num) && !Number.isNaN(floorNum)) {
+          if (r[2].charAt(0) === '≥') flag = num >= floorNum ? ' ok' : ' bad';
+          if (r[2].charAt(0) === '≤') flag = num <= floorNum ? ' ok' : ' bad';
+        }
+        const mark = flag === ' ok' ? ' ✓ pass' : flag === ' bad' ? ' ✕ FAIL' : '';
+        const how = declared
+          ? '<b>declared by the variant</b><br><span class="lab-numhow">not measured here — the page cannot watch you do the errand</span>'
+          : 'measured off this page, just now';
+        return '<tr class="lab-numrow' + flag + (declared ? ' lab-numrow--declared' : '') + '">' +
+          '<td>' + r[0] + '</td><td>' + r[1] + (declared ? '<span class="lab-numflag" aria-hidden="true">claim</span>' : '') +
+          '</td><td>' + r[2] + mark + '</td><td>' + how + '</td></tr>';
+      }).join('') + '</tbody>' +
+      '<tfoot><tr><td colspan="4">The bottom two rows are the author\'s own count for the errand, copied out of ' +
+      '<code>LAB_META[id].cost</code>. Every other row was measured off the live page a moment ago. ' +
+      'The 720 and 240 px lines are the owner\'s brief; today\'s column (variant 0) is the baseline they beat.</td></tr></tfoot></table>';
+  }
+
+  /* Deep links, for reviews and for screenshots:
+     ?v=v2&theme=dark&nums=1&all=1&kaal=1&grijs=1&solo=1&calc=0
+     `kaal` strips the lab chrome so only the column remains (screenshots),
+     `solo` is what Pop out opens: the column alone, centred, nothing else,
+     `calc=0` hides the calculate row,
+     `grijs` renders the whole page in greyscale (the colour-blind check). */
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const v = q.get('v');
+    if (v && SLOTS.some(function (s) { return s.id === v; })) current = v;
+    if (q.get('theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      themeBtn.setAttribute('aria-pressed', 'true');
+      themeBtn.querySelectorAll('span')[1].textContent = 'Light theme';
+    }
+    if (q.get('nums') === '1') { showNumbers = true; numBtn.setAttribute('aria-pressed', 'true'); }
+    if (q.get('all') === '1') { showAll = true; allBtn.setAttribute('aria-pressed', 'true'); }
+    if (q.get('kaal') === '1') document.body.classList.add('lab-kaal');
+    if (q.get('solo') === '1') {
+      document.body.classList.add('lab-solo');
+      document.title = 'LUX — the column';
+    }
+    if (q.get('calc') === '0') showCalc = false;
+    if (q.get('grijs') === '1') document.documentElement.style.filter = 'grayscale(1)';
+  })();
+
+  applyDelay();
+  applyCalc();
+  render();
+})();
+</script>
+</body>
+</html>

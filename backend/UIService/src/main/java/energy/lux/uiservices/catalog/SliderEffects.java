@@ -17,6 +17,7 @@ import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.*;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.temporary.LoaderRandom;
+import energy.lux.uiservices.scenario.VehicleScenario;
 import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -177,6 +178,30 @@ public final class SliderEffects {
         double scalingFactor = 1 - demandReduction_pct / 100;
         for (GridConnection gc : gcList) {
             gc.c_tripTrackers.forEach(tt -> tt.setDistanceScaling_fr(scalingFactor));
+        }
+        // (stripped: f_setScenarioToCustom + f_resetSettings)
+    }
+
+    public static void setCompanyVehicleMix(EnergyModel em, List<? extends GridConnection> gcList, OL_VehicleType type, OL_EnergyCarriers fuel, double share_pct) {
+        // De gebiedsbrede "Verhouding - Auto's / VrachtWagens / Busjes" schuif van tabMobility. De bron heeft
+        // GEEN eigen gebiedsbrede setter: elke schuif zet per aansluiting hetzelfde f_set*VehicleSliders dat het
+        // bedrijfsscherm al gebruikt (VehicleScenario.applyCompanySlider). Het percentage wordt daarom PER
+        // AANSLUITING omgerekend naar een absoluut aantal over het wagenpark van DIE klasse op DIE aansluiting,
+        // met de bron zijn eigen roundToInt en de bron zijn eigen [min, max] uit f_set*SliderPresets.
+        double share = max(0, min(100, share_pct)) / 100;
+        for (GridConnection gc : gcList) {
+            int fleet = 0;
+            VehicleScenario.VehicleSlider row = null;
+            for (VehicleScenario.VehicleSlider r : VehicleScenario.companySliders(em, gc)) {
+                if (r.type() != type) continue;
+                fleet += r.value();
+                if (r.fuel() == fuel) row = r;
+            }
+            if (row == null || fleet == 0) continue;
+            int target = min(row.max(), max(row.min(), roundToInt(share * fleet)));
+            if ("live-fleet".equals(row.boundsSource())) target = min(target, row.value()); // zonder scenario-record heeft f_createVehicle geen voertuiggegevens om een NIEUW voertuig mee te bouwen; omzetten naar beneden kan wel
+            if (target == row.value()) continue;
+            if (!VehicleScenario.applyCompanySlider(em, gc, row.id(), target)) com.anylogic.engine.Utilities.traceln("VEHICLE MIX: " + row.id() + " op " + gc.p_gridConnectionID + " is niet afgemaakt; de guard van G5-B4 stopte de vervangingslus.");
         }
         // (stripped: f_setScenarioToCustom + f_resetSettings)
     }

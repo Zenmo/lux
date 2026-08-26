@@ -5,12 +5,14 @@ import energy.lux.endpoints.CoopPostEndpoint
 import energy.lux.endpoints.DatasetsEndpoint
 import energy.lux.endpoints.GeoEndpoint
 import energy.lux.endpoints.RapidRunResultEndpoint
+import energy.lux.endpoints.ResultsDataEndpoint
 import energy.lux.endpoints.ResultsEndpoint
 import energy.lux.endpoints.ScopeEndpoint
 import energy.lux.endpoints.SessionSpecificEndpoint
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
 import org.http4k.client.JavaHttpClient
+import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method
 import org.http4k.core.Request
@@ -18,10 +20,9 @@ import org.http4k.core.Response
 import org.http4k.core.Status
 import org.http4k.core.Uri
 import org.http4k.core.then
-import org.http4k.filter.AllowAll
+import org.http4k.filter.AllowAllOriginPolicy
 import org.http4k.filter.ClientFilters
 import org.http4k.filter.CorsPolicy
-import org.http4k.filter.OriginPolicy
 import org.http4k.filter.ServerFilters
 import org.http4k.routing.RoutingHttpHandler
 import org.http4k.routing.bind
@@ -72,6 +73,7 @@ fun createHandler(
     return corsFilter.then(
         routes(
             createSessionSpecificRouteHandler(sessions, RapidRunResultEndpoint()),
+            createSessionSpecificRouteHandler(sessions, ResultsDataEndpoint()),
             DatasetsEndpoint(sessions).route,
             createSessionSpecificRouteHandler(sessions, ResultsEndpoint()),
             createSessionSpecificRouteHandler(sessions, ScopeEndpoint()),
@@ -97,10 +99,25 @@ private fun sessionHandler(
     handle(session, request)
 }
 
-val corsFilter = ServerFilters.Cors(
+/**
+ * Allow the browser to read this server's own routes.
+ *
+ * This used to be `ResponseFilters.Tap { it.header("Access-Control-Allow-Origin", "*") }`, which stamped
+ * nothing: http4k messages are immutable, `header()` returns a NEW response, and `Tap` exists for side
+ * effects and drops what the block returns. Nobody noticed because no browser had reached a route this
+ * server answers itself — the app's reads all fell through to the catalog server, which sets its own CORS
+ * headers. `/results-data` is the first one that does not, and it was blocked outright.
+ *
+ * [ServerFilters.Cors] is the intended tool and also answers the `OPTIONS` preflight the old filter ignored.
+ * The policy is the one the original line meant: any origin, no credentials — so the header is a literal
+ * `*`, and it is sent even to a caller that presents no `Origin` at all. The header lens replaces rather
+ * than appends, so a fall-through response that already carries the catalog server's `*` keeps exactly one.
+ */
+val corsFilter: Filter = ServerFilters.Cors(
     CorsPolicy(
-        OriginPolicy.AllowAll(),
-        listOf("content-type"),
-        Method.entries,
-    ),
+        originPolicy = AllowAllOriginPolicy,
+        headers = listOf("content-type"),
+        methods = Method.entries,
+        credentials = false,
+    )
 )

@@ -8,6 +8,7 @@ val dtoJson = Json {
     encodeDefaults = true
     explicitNulls = true
     ignoreUnknownKeys = true
+    allowSpecialFloatingPointValues = true
 }
 
 fun <T> T.encodeDto(serializer: KSerializer<T>): String =

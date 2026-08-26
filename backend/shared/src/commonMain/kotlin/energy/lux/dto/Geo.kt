@@ -36,6 +36,10 @@ data class GeoConnection(
     val lon: Double,
     val parentId: String?,
     val regionId: String? = null,
+    val gisType: String? = null,
+    val active: Boolean? = null,
+    /** Rings as `[lat, lon]` pairs — same wire shape as CatalogServer. */
+    val polygons: List<List<List<Double>>> = emptyList(),
 )
 
 @JsExport

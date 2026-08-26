@@ -1,9 +1,16 @@
 package energy.lux.uiservices
 
 import energy.lux.client.DefaultLuxClient
+import energy.lux.dto.DurationCurve
+import energy.lux.dto.NetLoad
+import energy.lux.dto.ResultsData
+import energy.lux.dto.ResultsKpis
+import energy.lux.dto.ResultsScope
+import energy.lux.dto.WeekSlice
 import energy.lux.engine.EnergyModel
 import energy.lux.loader.ProjectSettings
 import energy.lux.server.createServer
+import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.testSessionService
 import java.util.concurrent.CountDownLatch
@@ -12,6 +19,8 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ClientRoundTripTest {
@@ -48,6 +57,86 @@ class ClientRoundTripTest {
             assertEquals(1, result.datasets.size)
             assertEquals("businesspark", result.datasets[0].id)
             assertEquals("Bedrijventerrein", result.datasets[0].label)
+        } finally {
+            client.close()
+            server.stop()
+        }
+    }
+
+    /**
+     * The results column's whole contract over a real socket. The JS-compiled client shares this source, so a
+     * green run here is what says the frontend and the server agree on the shape.
+     */
+    @Test
+    fun ktorClientFetchesResultsData() {
+        val fixture = ResultsData(
+            scenario = "Custom",
+            engineVersion = "test",
+            kpis = ResultsKpis(totalElectricityConsumed_MWh = 1234.5, modelSelfSufficiency_fr = null),
+            yearBalance_kW = arrayOf(10.0, -5.0, 0.0),
+            summerWeek = WeekSlice(production_kW = arrayOf(1.0, 2.0)),
+            netLoad = NetLoad(
+                total = DurationCurve(kW = arrayOf(9.0, -2.0), hours = 8759.75),
+                contractedDeliveryCapacity_kW = 400.0,
+                deliveryCapacityKnown = true,
+            ),
+        )
+        val session = FixtureSession(fixture)
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            val result = await { client.fetchResultsData("businesspark") }
+
+            assertEquals("Custom", result.scenario)
+            assertEquals(1234.5, result.kpis.totalElectricityConsumed_MWh)
+            assertNull(result.kpis.modelSelfSufficiency_fr)
+            assertEquals(listOf(10.0, -5.0, 0.0), result.yearBalance_kW.toList())
+            assertEquals(listOf(1.0, 2.0), result.summerWeek.production_kW?.toList())
+            assertNull(result.summerWeek.consumption_kW)
+            assertEquals(8759.75, result.netLoad.total.hours)
+            assertEquals(400.0, result.netLoad.contractedDeliveryCapacity_kW)
+            assertTrue(result.netLoad.deliveryCapacityKnown)
+            assertNull(result.batteries)
+            assertEquals(0, result.gridConnections.size)
+        } finally {
+            client.close()
+            server.stop()
+        }
+    }
+
+    /**
+     * The three scopes over a real socket, through the compiled client. The JS build shares this source, so a
+     * green run here is what says the map click and the frontend agree with the server on the shape.
+     */
+    @Test
+    fun ktorClientFetchesEveryScope() {
+        val area = ResultsData(scope = ResultsScope(kind = ResultsScope.MODEL, label = "Bedrijventerrein"))
+        val gc = ResultsData(
+            scope = ResultsScope(kind = ResultsScope.GC, id = "GC-1", label = "GC-1",
+                memberIds = arrayOf("GC-1"), notApplicable = arrayOf("gto", "gridConnections")),
+            kpis = ResultsKpis(totalElectricityConsumed_MWh = 7.5),
+        )
+        val coop = ResultsData(
+            scope = ResultsScope(kind = ResultsScope.COOP, id = "PAND-9", label = "PAND-9",
+                memberIds = arrayOf("A", "B")),
+        )
+        val session = FixtureSession(area, mapOf("gc:GC-1" to gc, "coop:A,B" to coop))
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            val readArea = await { client.fetchResultsData("businesspark") }
+            assertEquals(ResultsScope.MODEL, readArea.scope.kind)
+            assertEquals("Bedrijventerrein", readArea.scope.label)
+
+            val readGc = await { client.fetchConnectionResultsData("businesspark", "GC-1") }
+            assertEquals(ResultsScope.GC, readGc.scope.kind)
+            assertEquals("GC-1", readGc.scope.id)
+            assertEquals(listOf("gto", "gridConnections"), readGc.scope.notApplicable.toList())
+            assertEquals(7.5, readGc.kpis.totalElectricityConsumed_MWh)
+
+            val readCoop = await { client.fetchCoopResultsData("businesspark", "PAND-9", arrayOf("A", "B")) }
+            assertEquals(ResultsScope.COOP, readCoop.scope.kind)
+            assertEquals(listOf("A", "B"), readCoop.scope.memberIds.toList())
         } finally {
             client.close()
             server.stop()

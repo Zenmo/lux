@@ -10,6 +10,38 @@ const API_BASE = (import.meta.env?.VITE_ENGINE_API ?? 'http://localhost:8080').r
 /** Kotlin/JS API client shared with the JVM backend. */
 export const client = new DefaultLuxClient(API_BASE)
 
+// ── The typesafe API (http4k + shared Kotlin DTOs) ────────────────────────────────────────────────────────
+// Everything below this line goes through `client`, so the shape is the one compiled from
+// backend/shared/.../dto — server and browser cannot drift. Everything below the NEXT banner is still raw
+// `fetch` against the legacy CatalogServer, which the new server deliberately falls through to.
+
+/**
+ * The results column's whole payload, for ONE SCOPE, as of the last rapid run (`GET /results-data`).
+ *
+ * The three scopes are one call because they are one screen: the column draws the same charts for the whole
+ * area, for one grid connection and for a building total, and those differ only in which rapid-run object
+ * the engine reads. The payload's own `scope` block says which it is and which charts that scope cannot
+ * answer.
+ *
+ * Nothing is recomputed: the engine model behind this server and behind the legacy catalog server is the same
+ * object in the same process, so this is read AFTER a slider write to pick up what that write produced.
+ *
+ * @param {string} dataset
+ * @param {{ kind?: 'model' | 'gc' | 'coop', id?: string | null, ids?: readonly string[] }} [scope]
+ *   omit for the whole area; `{kind:'gc', id}` for one connection; `{kind:'coop', id, ids}` for a building
+ *   total over at least two connections.
+ * @returns {Promise<import('lux-shared').ResultsData>}
+ */
+export function getResultsData(dataset, scope) {
+  if (scope?.kind === 'gc' && scope.id) return client.fetchConnectionResultsData(dataset, scope.id)
+  if (scope?.kind === 'coop' && (scope.ids?.length ?? 0) >= 2) {
+    return client.fetchCoopResultsData(dataset, scope.id ?? null, [...scope.ids])
+  }
+  return client.fetchResultsData(dataset)
+}
+
+// ── The legacy CatalogServer reads (raw fetch, untyped JSON) ──────────────────────────────────────────────
+
 async function json(url, opts) {
   const r = await fetch(url, opts)
   if (!r.ok) throw new Error(`${r.status} ${r.statusText}`)
@@ -40,6 +72,20 @@ export function postValues(dataset, body) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+  })
+}
+
+/**
+ * Apply slider values WITHOUT recomputing the year, and get back the engine's own slider standings
+ * (`{ scenario, values }`). This is what a released knob calls: the source converts vehicles (or whatever the
+ * slider drives) immediately, so the other sliders of that class have to show the real fleet at once. The
+ * expensive year run stays behind "Jaar doorrekenen".
+ */
+export function applyValues(dataset, values) {
+  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}&recompute=false`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values }),
   })
 }
 

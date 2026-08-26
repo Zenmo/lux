@@ -26,13 +26,14 @@
   import SunClock from './map/SunClock.svelte'
   import { sunClock } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
-  import { getCatalog, getResults, postValues, getGeo, getCapacitySharing, postCapacitySharing } from './api.js'
+  import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
+    getResultsData } from './api.js'
   import { themeState } from './theme.svelte.js'
   import { setFavicon } from './favicon.js'
   import { t, tf } from './i18n/labels'
   import { langState } from './i18n/lang.svelte'
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
-    ordinalOf, isCategorical, ENERGY_LABEL_ORDER } from './overlays'
+    parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER } from './overlays'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
@@ -53,18 +54,34 @@
     { value: 'woonwijk', label: t('app.dataset.residential'), icon: 'home', hideLabel: true,
       title: t('app.dataset.residential') },
   ])
-  // Kaart-chrome: aanzicht (2D/3D/3D+) en ondergrond. Donker/licht volgen het thema (guarded, in een effect hieronder).
+  // ── KAART-CHROME: AANZICHT EN ONDERGROND ─────────────────────────────────────────────
+  // TWEE AANZICHTEN (21 aug, op verzoek): 2D en 3D, waarbij "3D" de vóór die dag als "3D+" gelabelde stand
+  // is — de echte LoD2.2-daken. Alleen de KNOP is weg en het LABEL veranderd; de waarde heet in de code nog
+  // steeds `3dplus`, zodat MapView's aanzicht-tak ongemoeid blijft.
+  //
+  // DE OUDE `'3d'` (platte extrusie) BLIJFT EEN WEES: MapView kent hem nog volledig (setViewDim,
+  // extrusionLit, de is3d-tests), maar geen knop kiest hem meer. Weghalen zou meer zijn dan gevraagd én
+  // hij is geen dode tak: als de daken-GLB ontbreekt zet `setViewDim` bij `3dplus` de extrusie wéér
+  // zichtbaar, dus die code draagt nog steeds de terugval — alleen binnen `3dplus`, niet als eigen stand.
   const dims = [
     { value: '2d', label: '2D' },
-    { value: '3d', label: '3D' },
-    { value: '3dplus', label: '3D+' },
+    { value: '3dplus', label: '3D' },
   ]
   // 'kaart' = de thema-ondergrond (donker/licht volgt het thema automatisch) — dus geen aparte
-  // donker/licht-knoppen meer. PDOK en luchtfoto zijn vaste keuzes.
+  // donker/licht-knoppen meer. De luchtfoto staat daarnaast als vaste keuze in de balk.
+  //
+  // PDOK-GRIJS IS KNOPLOOS, NIET WEG (21 aug: eerst helemaal verwijderd, daarna teruggezet zónder knop).
+  // De BRT-achtergrondkaart WERKT nog volledig: de tegelbron staat in MapView (BASES.grijs), de
+  // bronvermelding staat in de labeltabel, en `'grijs'` is hieronder een GELDIGE waarde. Alleen de
+  // kaartbalk biedt hem niet meer aan. Vandaar twee lijsten die niet langer hetzelfde zijn:
+  //   BASEMAP_VALUES — wat de app ACCEPTEERT: de localStorage-sleutel `lux-basemap` wordt hiertegen
+  //                    getoetst, dus wie daar 'grijs' zet krijgt de grijskaart ook echt te zien.
+  //   basemaps       — wat de KNOPPENBALK toont. Zonder 'grijs'.
+  // Het verschil is opzet, geen slordigheid: haal 'grijs' uit BASEMAP_VALUES en de ondergrond is niet
+  // meer bereikbaar; zet hem in `basemaps` terug en de knop is terug.
   const BASEMAP_VALUES = ['kaart', 'grijs', 'luchtfoto']
   const basemaps = $derived([
     { value: 'kaart', label: t('app.basemap.map') },
-    { value: 'grijs', label: 'PDOK' },
     { value: 'luchtfoto', label: t('app.basemap.aerial') },
   ])
   // Deelbare URL: dataset + scenario + sliderwaarden staan in de hash (#ds=..&sc=..&s=<json>). Bij laden
@@ -87,18 +104,24 @@
     return 'businesspark'
   }
   let dataset = $state(initialDataset())
-  let viewDim = $state('2d')           // 2d | 3d | 3dplus
+  let viewDim = $state('2d')           // 2d | 3dplus  ('3d' bestaat nog in MapView, maar is knoploos — zie `dims`)
   // Ondergrond: onthouden over reloads; anders de thema-standaard (donker/licht).
   function initBasemap() {
     try { const s = localStorage.getItem('lux-basemap'); if (BASEMAP_VALUES.includes(s)) return s } catch { /* ignore */ }
     return 'kaart'
   }
   let basemap = $state(initBasemap())
-  // Wat de kaart echt krijgt: 'kaart' vertaalt naar donker/licht volgens het thema; PDOK/luchtfoto vast.
+  // Wat de kaart echt krijgt: 'kaart' vertaalt naar donker/licht volgens het thema; PDOK-grijs en de
+  // luchtfoto zijn vaste keuzes (PDOK alleen nog via `lux-basemap` in localStorage — zie BASEMAP_VALUES).
   const resolvedBasemap = $derived(basemap === 'kaart' ? (themeState.current === 'light' ? 'light' : 'dark') : basemap)
   // Eenmalige toe-te-passen gedeelde staat (scenario/sliders) uit de URL; geconsumeerd na de eerste live load.
   let pendingHashApply = hash0.s || hash0.sc ? { sc: hash0.sc, s: hash0.s } : null
   let data = $state(null)        // toUiJson payload (KPIs + series + per-GC)
+  // De resultatenkolom leest NIET meer uit `data`, maar uit de typesafe API (GET /results-data, gedeelde
+  // Kotlin-DTO's). Zie de $effect bij `results` verderop: die herleest na élke herberekening. Zonder engine
+  // (statische snapshot-modus) is er geen nieuwe API om te lezen, en valt hij terug op de snapshot zelf —
+  // dezelfde veldnamen, dus dezelfde component leest beide.
+  let results = $state(null)     // ResultsData (nieuwe API) of de statische snapshot
   let geo = $state(null)         // grid topology for the map (live mode only)
   let buildings = $state(null)   // BAG-voetafdrukken van de gemodelleerde panden (statische laag)
   let net = $state(null)         // elektriciteitsnet (MS/HV-lijnen + stations + boom-omhoog), statische laag
@@ -208,28 +231,54 @@
   }
 
   // DEFAULT-modus: gridnode wint van pand (zelfde volgorde als f_selectGISRegion), dan pand, dan losse stip.
+  // De pand-tak leest zijn aansluitingen via `clickedConnIds` — dus uit de ENGINE (G3-U5), net als de FILTER-
+  // modus hieronder, en niet uit de statische BAG-voetafdruk. Dat verschil is niet cosmetisch: een pand met een
+  // ENQUÊTEBEDRIJF (`p_owner.p_detailedCompany`) heeft in het model géén `addressuid.…`-aansluiting meer. De
+  // Zorm-tak van de loader haalt dat adres uit `c_companyBuilding_data` (ZormCompanyBuilder
+  // f_getSurveyGCBuildingData) zodat GenericCompanyBuilder er nooit een GC voor maakt, en geeft de enquête-GC
+  // het VOLGNUMMER van de enquête als id (`p_gridConnectionID = gridConnection.getSequence()`, dus "1122").
+  // Elke statische id van zo'n pand wijst daardoor naar een aansluiting die de engine niet kent, `knownIds`
+  // bleef leeg en de klik deed niets. Gemeten op bedrijventerrein (225 GC's, 13 detailed): 9 van de 162 panden
+  // waren onklikbaar en 3 gemengde panden misten hun enquêtebedrijf in de adreskeuze.
   registerMapClickHandler('DEFAULT', (p) => {
     if (p.nodeId) { buildingSel = null; onMapSelectNode(p.nodeId); return }
-    if (p.building) { selectBuilding(p.building); return }
-    if (p.gcId) { buildingSel = null; onMapSelect(p.gcId) }
+    if (p.building) { selectBuilding({ ...p.building, connIds: clickedConnIds(p) }); return }
+    if (p.gcId) { buildingSel = null; onMapSelect(p.gcId); return }
+    clearMapSelection()  // niets geraakt: f_selectEnergyModel() — de staart van f_selectGISRegion
   })
   const onMapBuilding = (b) => dispatchMapClick({ lngLat: b.lngLat, building: { pandid: b.pandid, connIds: b.connIds } })
   const onMapNode = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, nodeId: id })
   const onMapConn = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, gcId: id })
+  // Klik op niets. Vroeger ging deze RECHTSTREEKS naar clearMapSelection, langs de modus-router heen — en dus
+  // wiste hij ook tijdens 'handmatige selectie' de scope, waarna het resultatenpaneel terugviel op het hele
+  // model terwijl de selectie zelf gewoon bleef staan (het $effect dat scope uit `selectionIds` afleidt ziet
+  // geen wijziging en herstelt niets). Nu beslist de MODUS wat een lege klik doet: DEFAULT wist, FILTER en
+  // EHUBSELECTION laten hem vallen op hun eigen `if (!ids.length) return`, EHUB is registry-inert.
+  const onMapBackground = (lngLat) => dispatchMapClick({ lngLat: lngLat ?? { lng: 0, lat: 0 } })
 
   // ── Kaartlagen (OL_MapOverlayTypes) ────────────────────────────────────────────────────────────────────
   let mapOverlay = $state('DEFAULT')
+  // WELKE kaartlagen dit project aanbiedt: `ProjectSettings.active_map_overlay_types`, geserveerd in
+  // `catalog.settings.activeMapOverlayTypes` (SliderCatalog.settingsMap). Alleen deze lagen krijgen een knop
+  // in de kiezer; wat het project niet aanzet, is geen keuze. Zonder engine (statische snapshot) is er geen
+  // settings-blok en dus null — dan valt loadedOverlays terug op zijn eigen volgorde per projecttype.
+  const activeOverlayTypes = $derived(parseActiveMapOverlayTypes(catalog?.settings?.activeMapOverlayTypes))
   // De eigen open/dicht-toggle van de kaartlaag-kiezer is weg: hij zit sinds smaakronde 1 IN de Lagen-popover
   // hierboven, en die popover is zijn toggle.
   let congestionDirection = $state('afname')   // rb_mapOverlayLegend_congestion: Afname/Teruglevering/Beide
   let overlayBlocked = $state(null)            // de verbatim jaarsimulatie-melding, na een geweigerde keuze
   const resultsReady = $derived(!!data && (data.gridConnections?.length ?? 0) > 0)
 
+  // De knoppen die de kiezer toont, in projectvolgorde — één bron voor de strip en voor de bewaking hieronder.
+  const overlaySlots = $derived(loadedOverlays(projectTypeOf(dataset), activeOverlayTypes))
   // f_selectMapOverlayButton: radio-semantiek (geen deselect-bij-herklik) + weigeren wat niet geserveerd is.
   function selectOverlay(id) {
     if (id === mapOverlay) return
     const def = overlayDef(id)
     if (!def.served) return
+    // Wat dit project niet aanbiedt, kan ook niet gekozen worden. Er staat geen knop voor, dus dit is de
+    // vangnetregel voor een aanroep buiten de strip om (gedeelde staat, toekomstige sneltoets).
+    if (!overlaySlots.some((s) => s.def.id === id)) return
     if (def.requiresResults && !resultsReady) {
       overlayBlocked = t('map.overlay.needsYearRun')
       mapOverlay = 'DEFAULT'                                  // auto-fallback, precies zoals f_setMapOverlay
@@ -238,24 +287,49 @@
     overlayBlocked = null
     mapOverlay = id
   }
-  // Dataset-wissel kan een actieve laag onbruikbaar maken -> zelfde terugval, zonder melding.
+  // Dataset-wissel — of een catalogus die pas ná de eerste tekening binnenkomt en een andere lagenlijst
+  // meebrengt — kan een actieve laag onbruikbaar maken. Zelfde terugval, zonder melding.
   $effect(() => {
-    const slots = loadedOverlays(projectTypeOf(dataset))
-    const ok = slots.some((s) => s.def.id === mapOverlay && s.enabled && (!s.def.requiresResults || resultsReady))
+    const ok = overlaySlots.some((s) => s.def.id === mapOverlay && s.enabled && (!s.def.requiresResults || resultsReady))
     if (mapOverlay !== 'DEFAULT' && !ok) mapOverlay = 'DEFAULT'
   })
 
-  // Pand -> zijn aansluitingen. TODO(G3-U5): dit is de STATISCHE BAG-koppeling uit `data/<ds>.buildings.geojson`;
-  // vervang hem door de engine-polygonen met GC-ids zodra /geo v2 die serveert, en deze hele afleiding vervalt.
-  // Gemeten gat op 2026-07-25 (bedrijventerrein): de geojson kent 219 conn_ids, waarvan er 208 een engine-
-  // aansluiting zijn; de engine heeft 225 aansluitingen, waarvan de numerieke ids (o.a. álle PV-opwek) geen
-  // BAG-voetafdruk hebben. Daarom kleuren de kaartlagen ook de losse aansluitings-stippen (connRanks).
+  // G3-U5: de pand→aansluiting-koppeling komt van de ENGINE (`/geo.buildings[].gridConnectionIds` =
+  // c_containedGridConnections). Twee vormen van dezelfde join; alleen `/geo` voedt ze.
+  const engineBuildingOf = $derived.by(() => {
+    const m = new Map()
+    for (const b of geo?.buildings ?? []) for (const id of b.gridConnectionIds ?? []) m.set(String(id), String(b.id))
+    return m
+  })
+  const engineBuildingConns = $derived.by(() => {
+    const m = new Map()
+    for (const b of geo?.buildings ?? []) m.set(String(b.id), (b.gridConnectionIds ?? []).map(String))
+    return m
+  })
+  // ── PAND -> ZIJN AANSLUITINGEN, VOOR DE KAARTLAGEN: EERST DE ENGINE, DAARNA PAS DE GEOJSON ───────────
+  // De kaart TEKENT nog de statische BAG-voetafdrukken uit `data/<ds>.buildings.geojson`, maar welke
+  // aansluitingen in zo'n voetafdruk zitten, zegt de engine — niet het geojson-veld `conn_ids`.
+  //
+  // WAAROM DIT MOEST VERANDEREN (bedrijventerrein, gemeten 2026-08-21). De `conn_ids` in de geojson zijn
+  // Vallum-ids van de vorm `addressuid.05050100000…`, en 11 van de 219 wijzen naar een aansluiting die de
+  // engine niet (meer) onder die naam kent — de engine geeft die elf panden een NUMERIEK aansluitings-id
+  // (`1122`, `1131`, …). Voor die panden vond elke kaartlaag dus géén aansluiting, en Netburen kleurde er
+  // negen ten onrechte als "onbekend". Met de engine-koppeling erbij zakt dat gat naar nul: alle 162
+  // voetafdrukken op het bedrijventerrein vinden hun aansluitingen.
+  //
+  // De geojson blijft de terugval voor een pandid dat de engine niet kent (één geval: de geojson heeft
+  // 0505100000039311 waar de engine 0505100000039313 zegt), zodat zo'n pand niet stilzwijgend leegloopt.
+  // Aansluitingen ZONDER voetafdruk (o.a. álle losse PV-opwek) blijven de kaartlagen apart kleuren als
+  // stip — zie connRanks.
   const pandConns = $derived.by(() => {
     const m = new Map()
     for (const f of buildings?.features ?? []) {
+      const pandid = String(f.properties?.pandid ?? '')
+      const fromEngine = engineBuildingConns.get(pandid)
+      if (fromEngine?.length) { m.set(pandid, fromEngine); continue }
       let ids = f.properties?.conn_ids
       if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
-      m.set(String(f.properties?.pandid ?? ''), (ids ?? []).map(String))
+      m.set(pandid, (ids ?? []).map(String))
     }
     return m
   })
@@ -290,6 +364,31 @@
     }
     return last
   }
+  // ── DE NETLUS VAN DE KAARTLAAG NETBUREN: EEN MS-RING, DUS EEN SUBMV-KNOOP EN NIETS ANDERS ──────
+  // `loopOf` hierboven stopt bij de EERSTE knoop van type SUBMV/MVMV/HVMV en valt anders terug op de
+  // bovenste knoop die hij tegenkwam. Voor de FILTER (f_selectGridLoop) is dat de bestaande afspraak en
+  // die blijft staan; voor de kaartlaag Netburen was het fout. Het bedrijventerrein kent 3 MS-ringen
+  // (T0.1, T0.2, T0.3 — de enige SUBMV-knopen) onder één HS/MS-station T0, maar 15 van de trafo's zijn
+  // MVMV: `loopOf` stopte dus al bij zo'n trafo en de laag tekende 14 "lussen" (11 MVMV-trafo's + T0 +
+  // 2 van de 3 ringen) in plaats van 3. Hier klimmen we door tot een SUBMV-knoop en geven we NIETS terug
+  // als die er niet is: een pand of trafo dat onder geen enkele ring hangt (op het bedrijventerrein de
+  // zeven trafo's die rechtstreeks aan T0 hangen) is ONBEKEND, en krijgt dus geen eigen legenda-rij.
+  const MV_RING_TYPE = 'SUBMV'
+  /** De MS-ring van een netknoop: de knoop zelf als hij SUBMV is, anders zijn eerste SUBMV-voorouder. */
+  function ringOfNode(nodeId) {
+    let id = nodeId ?? null
+    const seen = new Set()
+    while (id && !seen.has(id)) {
+      seen.add(id)
+      const n = nodeById.get(id)
+      if (!n) return null
+      if (n.type === MV_RING_TYPE) return id
+      id = n.parentId ?? null
+    }
+    return null
+  }
+  /** De MS-ring van een aansluiting: die van de trafo waar hij aan hangt. */
+  function ringOfConn(gcId) { return ringOfNode(connParent.get(gcId) ?? null) }
   // Belastingsgraad van een trafo, per richting (rb_mapOverlayLegend_congestion).
   function nodeRatioOf(n, dir) {
     const cap = n?.capacity_kW ?? 0
@@ -313,28 +412,36 @@
     const ranks = {}, ranksInUse = new Set(), widths = {}, nodeRanks = {}, connRanks = {}
 
     if (id === 'GRID_NEIGHBOURS') {
-      const rankByLoop = new Map()
+      // Één klasse per MS-RING (SUBMV), en de rang hangt aan de RING, niet aan de volgorde waarin de
+      // panden toevallig langskomen: gesorteerd op knoop-id is lus 1 altijd T0.1, lus 2 altijd T0.2 en
+      // lus 3 altijd T0.3, ook als er een pand bijkomt of wegvalt. Ringen zonder pand houden hun rang,
+      // want hun knoop en trafo's kleuren wel degelijk mee op de kaart.
+      const ringIds = (geo?.gridNodes ?? []).filter((n) => n.type === MV_RING_TYPE).map((n) => n.id)
+        .sort((a, b) => String(a).localeCompare(String(b), 'en', { numeric: true }))
+      const rankByRing = new Map(ringIds.map((rid, i) => [rid, i + 1]))
+      for (const rank of rankByRing.values()) { ranksInUse.add(rank); widths[rank] = 1.6 }
+      // Geen ring gevonden => GEEN rang. De kaart schildert zo'n object dan in de onbekend-kleur
+      // (MapView's ovlMatch valt terug op OVERLAY_UNKNOWN_TOKEN) en de legenda telt het in de rij
+      // "onbekend" — een trafo die geen lus is, is geen klasse.
       for (const [pandid, ids] of pandConns) {
-        const loop = ids.map(loopOf).find(Boolean)
-        if (!loop) continue
-        if (!rankByLoop.has(loop)) rankByLoop.set(loop, rankByLoop.size + 1)
-        ranks[pandid] = rankByLoop.get(loop)
+        const ring = ids.map(ringOfConn).find(Boolean)
+        if (ring) ranks[pandid] = rankByRing.get(ring)
       }
-      for (const [loop, rank] of rankByLoop) { ranksInUse.add(rank); widths[rank] = 1.6; nodeRanks[loop] = rank }
       for (const c of geo?.connections ?? []) {
-        const loop = loopOf(c.id)
-        if (loop && rankByLoop.has(loop)) connRanks[c.id] = rankByLoop.get(loop)
+        const ring = ringOfConn(c.id)
+        if (ring) connRanks[c.id] = rankByRing.get(ring)
       }
-      // ook de tussenliggende knopen kleuren naar hun lus, zodat de keten zichtbaar is
+      // De ring zelf én elke trafo eronder krijgen de kleur van hun ring, zodat de hele keten zichtbaar is.
       for (const n of geo?.gridNodes ?? []) {
-        if (nodeRanks[n.id]) continue
-        let cur = n, hops = 0
-        while (cur && hops++ < 12) {
-          if (rankByLoop.has(cur.id)) { nodeRanks[n.id] = rankByLoop.get(cur.id); break }
-          cur = cur.parentId ? nodeById.get(cur.parentId) : null
-        }
+        const ring = ringOfNode(n.id)
+        if (ring) nodeRanks[n.id] = rankByRing.get(ring)
       }
-      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
+      // ringByRank: welke SUBMV-knoop hoort bij welke rang. Beide legenda's (het lagen-paneel en de
+      // kaartlegenda) noemen die knoop bij naam, en halen hem hier op in plaats van hem uit nodeRanks
+      // terug te raden — daar staan de trafo's van de ring inmiddels ook in.
+      const ringByRank = {}
+      for (const [rid, rank] of rankByRing) ringByRank[rank] = rid
+      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks, ringByRank }
     }
 
     const buckets = bucketsFor(id, pt)
@@ -418,21 +525,23 @@
     return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
   })
 
-  // Legenda-rijen voor GRID_NEIGHBOURS: één rij per lus, met hoeveel panden erin zitten.
+  // Legenda-rijen voor GRID_NEIGHBOURS: één rij per MS-ring, met hoeveel panden eraan hangen, plus één
+  // rij voor de panden die onder geen enkele ring hangen. Die laatste rij is GEEN lus: hij draagt geen
+  // rangnummer en de strip tekent hem met de onbekend-swatch, precies zoals bij de andere kaartlagen.
   const loopLegend = $derived.by(() => {
     if (mapOverlay !== 'GRID_NEIGHBOURS') return []
     const counts = new Map()
     for (const rank of Object.values(overlayPaint.ranks)) counts.set(rank, (counts.get(rank) ?? 0) + 1)
-    const nodeByRank = new Map()
-    for (const [nodeId, rank] of Object.entries(overlayPaint.nodeRanks ?? {})) {
-      const n = nodeById.get(nodeId)
-      if (!nodeByRank.has(rank) && n && LOOP_TYPES.has(n.type)) nodeByRank.set(rank, nodeId)
-    }
     // Geen `color` meer in de rij: MapOverlayStrip zoekt de swatch zelf op met overlayVar('GRID_NEIGHBOURS',
     // rank) in de stijlgids-tabel, dus een kleurveld hier was een tweede, niet-gelezen waarheid.
-    return [...counts.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([rank, count]) => ({ rank, nodeId: nodeByRank.get(rank) ?? '—', count }))
+    const rows = Object.entries(overlayPaint.ringByRank ?? {})
+      .map(([rank, nodeId]) => ({ rank: Number(rank), nodeId, count: counts.get(Number(rank)) ?? 0 }))
+      .sort((a, b) => a.rank - b.rank)
+    let ranked = 0
+    for (const n of counts.values()) ranked += n
+    const unknown = Math.max(0, (buildings?.features ?? []).length - ranked)
+    if (unknown) rows.push({ rank: 0, nodeId: 'unknown', count: unknown, unknown: true })
+    return rows
   })
 
   // ── G4-③ FILTER-modus: de GC-filter / groepsselectie (spec §6, OL_FilterOptionsGC) ─────────────────────
@@ -448,20 +557,8 @@
   let manualDeselected = $state([])    // c_manualFilterDeselectedGC
   let filterError = $state(null)       // de verbatim "filter geeft geen resultaten"-melding
 
-  // G3-U5: de pand→aansluiting-koppeling komt nu van de ENGINE (`/geo.buildings[].gridConnectionIds` =
-  // c_containedGridConnections), niet meer uit een statisch bestand. Gemeten op 25 juli: 219/219 (bedrijven-
-  // terrein) en 711/711 (woonwijk) gekoppelde ids zijn echte engine-aansluitingen — de statische BAG-koppeling
-  // haalde 208 van 219. De kaart tekent nog de statische voetafdrukken; de FILTER rekent op de engine.
-  const engineBuildingOf = $derived.by(() => {
-    const m = new Map()
-    for (const b of geo?.buildings ?? []) for (const id of b.gridConnectionIds ?? []) m.set(String(id), String(b.id))
-    return m
-  })
-  const engineBuildingConns = $derived.by(() => {
-    const m = new Map()
-    for (const b of geo?.buildings ?? []) m.set(String(b.id), (b.gridConnectionIds ?? []).map(String))
-    return m
-  })
+  // De FILTER rekent op dezelfde engine-koppeling als de kaartlagen; `engineBuildingOf` en
+  // `engineBuildingConns` staan hierboven, naast `pandConns`.
   const geoIds = $derived(new Set((geo?.connections ?? []).map((c) => String(c.id))))
   // G5-F3: aansluiting -> buurt, uit `/geo.connections[].regionId`. De buurtgrenzen zelf staan in
   // `/geo.regions[]`; het toewijzen gebeurt server-side op de coördinaat van de aansluiting (declared).
@@ -790,7 +887,14 @@
     return [...s]
   })
 
-  const mapSelection = $derived(ehubState.open && nfatoIds.length
+  /**
+    * De GEKOZEN trafoknoop, voor de kaart. Tot 21 aug kreeg een trafoklik helemaal geen kaartmarkering: hij
+    * opende alleen het scope-paneel rechts, en welke van de knopen je had aangeklikt stond nergens meer.
+    * `scopeSel` is de enige plek waar dat staat, dus die is ook de bron. Alleen live: zonder engine is er
+    * geen /scope en zet onMapSelectNode niets.
+    */
+  const selectedNodeId = $derived(scopeSel?.type === 'node' ? scopeSel.id : null)
+  const mapSelectionScope = $derived(ehubState.open && nfatoIds.length
     ? { pandid: null, pandids: nfatoPandIds, gcIds: nfatoIds, activeGcId: ehubState.sendingGC ?? ehubState.recievingGC }
     : ehubState.open && ehubState.members.length
       ? { pandid: null, pandids: ehubPandIds, gcIds: ehubState.members, activeGcId: null }
@@ -799,6 +903,11 @@
         : buildingSel
       ? { pandid: buildingSel.pandid, pandids: [String(buildingSel.pandid)], gcIds: buildingSel.knownIds, activeGcId: buildingSel.index > 0 ? (buildingSel.connIds[buildingSel.index - 1] ?? null) : null }
       : { pandid: null, pandids: [], gcIds: [], activeGcId: null })
+  // `gcIds` hierboven wordt alleen gevuld door een PAND-, filter- of e-hub-selectie. Een kale klik op een
+  // aansluiting zet alleen `selectedGcId`, en die haalde de kaart dus nooit — waardoor een aangeklikt zonnepark,
+  // windpark, batterij of laadpaal niet oplichtte terwijl een pand dat wel deed. Hij rijdt hier apart mee zodat
+  // de bestaande lagen (de ringen, de pand-vulling) hun eigen bron houden en alleen de asset-vlakken hem lezen.
+  const mapSelection = $derived({ ...mapSelectionScope, nodeId: selectedNodeId, gcId: selectedGcId })
   // Trafo-belasting voor de kaartkleuring, uit de bulk-/results-scalars (L4.4 gridNodes, 11 scalars per knoop):
   // grootste piek (afname of |teruglevering|) / capaciteit; null zonder capaciteit of doorrekening.
   const nodeLoads = $derived.by(() => {
@@ -812,14 +921,73 @@
     return out
   })
 
-  // Baseline voor scenario-vergelijking: de KPI's van "Huidige situatie" per dataset. Deterministisch vastgelegd
-  // (imperatief) telkens als er een Huidige-resultaat binnenkomt — niet reactief, om timing-races (gedeelde
-  // URL-load die meteen een Custom-staat toepast) en effect-loops te vermijden. Blijft staan bij ander scenario.
+  // Baseline voor scenario-vergelijking: de KPI's van "Huidige situatie" per dataset. Vastgelegd zodra er een
+  // Huidige-resultaat binnenkomt, uit dezelfde lezing als de kolom zelf (zie het $effect hieronder) — anders
+  // zou de kolom zijn getallen uit de ene API halen en zijn delta's uit de andere. Idempotent en per dataset
+  // gesleuteld, dus een dubbele of ingehaalde lezing kan hem niet bederven. Blijft staan bij ander scenario.
   let baselines = $state({})
   function captureBaseline(ds, r) {
-    if (r && r.scenario === 'Huidige situatie' && r.kpis) baselines = { ...baselines, [ds]: r.kpis }
+    if (!r || r.scenario !== 'Huidige situatie' || !r.kpis) return
+    // ALLEEN het gebied. De kolom leest sinds de kaartklik ook aansluitingen en pandtotalen, en die dragen
+    // dezelfde KPI-sleutels — zonder deze regel zou de eerstvolgende kaartklik in Huidige situatie de
+    // gebiedsbaseline overschrijven met die van één aansluiting, en zouden alle scenario-delta's verspringen.
+    // De statische snapshot heeft geen scope-blok en IS het gebied, vandaar de default.
+    if ((r.scope?.kind ?? 'model') !== 'model') return
+    // untrack: dit leest `baselines` om hem te kopiëren én schrijft hem terug. Vanuit een $effect zou die
+    // lezing een afhankelijkheid registreren op precies de staat die de schrijving verandert — een
+    // oneindige lus (effect_update_depth_exceeded). De vorige versie ontliep dat door alleen imperatief
+    // aangeroepen te worden; nu de lezing uit één punt komt moet de functie zelf veilig zijn.
+    untrack(() => { baselines = { ...baselines, [ds]: r.kpis } })
   }
   const baseline = $derived(baselines[dataset] ?? null)
+
+  // ── De resultatenkolom op de nieuwe API ───────────────────────────────────────────────────────────────
+  // Eén herlees-punt in plaats van vijf. `data` krijgt een NIEUW object bij élke herberekening (load,
+  // schuifknop, scenario, bedrijfsmutatie, capaciteitsdeling), dus dat object IS het signaal "de motor heeft
+  // gerekend" — daar hangt deze lezing aan, en geen enkel schrijfpad kan hem daarmee omzeilen.
+  // De motor achter beide servers is hetzelfde object in hetzelfde proces, dus wat POST /values zojuist
+  // heeft opgeleverd staat hier al klaar. Zonder engine bestaat de nieuwe API niet: dan is `data` de
+  // statische snapshot en die heeft dezelfde veldnamen, dus die gaat er ongewijzigd doorheen.
+  //
+  // Waar is de kolom dan aan toe? `busy` valt weg zodra POST /values klaar is, maar dán begint deze lezing
+  // pas — en tot ze binnen is staat de kolom nog op de vórige getallen. Ongemarkeerd zou dat een kwart
+  // seconde lang een leugen zijn, dus loopt de "aan het rekenen"-band door tot de kolom zijn eigen cijfers
+  // heeft (zie de `busy`-prop hieronder).
+  let resultsPending = $state(false)
+  // Welke scope de kolom leest. Eén aansluiting en één pandtotaal zijn dezelfde acht grafieken over een
+  // andere rapid-run: de kolom verandert niet, alleen wat hij beschrijft. Een trafo heeft helemaal geen
+  // rapid-run-object en houdt daarom (deze ronde) het oude paneel; de kolom blijft dan op het gebied staan.
+  const resultsScope = $derived.by(() => {
+    const s = scopeSel
+    if (!live || !s) return null
+    if (s.type === 'gc') return { kind: 'gc', id: s.id }
+    if (s.type === 'coop' && (s.ids?.length ?? 0) >= 2) return { kind: 'coop', id: s.id, ids: s.ids }
+    return null
+  })
+  $effect(() => {
+    const d = data
+    const ds = dataset
+    const isLive = live
+    const scope = resultsScope
+    if (!d) { results = null; resultsPending = false; return }
+    if (!isLive) { results = d; captureBaseline(ds, d); resultsPending = false; return }
+    let cancelled = false
+    resultsPending = true
+    getResultsData(ds, scope ?? undefined)
+      .then((r) => {
+        // Buiten de cancel-guard, met opzet: de baseline is idempotent (per dataset, en alleen uit een
+        // Huidige-situatie-lezing), dus een lezing die door een snelle vervolgherberekening wordt ingehaald
+        // moet hem nog steeds vastleggen. Anders zou de gedeelde-URL-route — die meteen na de eerste load een
+        // Custom-staat toepast — de Huidige-baseline verliezen en zouden de delta's stilletjes wegvallen.
+        captureBaseline(ds, r)
+        if (!cancelled) results = r
+      })
+      .catch((e) => { if (!cancelled) console.error('[results-data] read failed', e) })
+      // Alleen de lezing die nog geldig is mag de vlag omlaag zetten: een ingehaalde lezing die later
+      // afrondt zou anders "klaar" melden terwijl de opvolger nog onderweg is.
+      .finally(() => { if (!cancelled) resultsPending = false })
+    return () => { cancelled = true }
+  })
 
   // Schrijf dataset + scenario + sliderwaarden naar de URL-hash zodat de huidige stand deelbaar is.
   // Leest state, schrijft alleen history (geen state) -> geen effect-loop.
@@ -912,7 +1080,6 @@
       catalog = cat
       sliderValues = initSliderValues(cat)
       data = res
-      captureBaseline(set, res)
       live = true
       // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
       getGeo(set).then((g) => { if (!cancelled()) geo = g }).catch(() => {})
@@ -946,7 +1113,6 @@
         const d = await r.json()
         if (cancelled()) return
         data = d
-        captureBaseline(set, d)
         catalog = null
         live = false
         // Statische kaart-topologie (optioneel, niet-blokkerend): zo verschijnt de kaart ook zonder engine.
@@ -1023,22 +1189,91 @@
     return () => cancelAnimationFrame(id)
   })
 
-  // --- Debounced POST on slider moves (absolute setters -> sending the changed sliders is idempotent) ---
-  let pending = {}
-  let timer = null
+  // --- STAGED INPUTS. Touching a slider or picking a scenario no longer runs the engine: every edit is
+  // collected here and nothing reaches the model until the results column's Calculate band is pressed.
+  // That sends ONE POST /values {scenario?, values?} — the server applies the scenario's presets first and
+  // the manual values on top, then does a single batched rapid run (CatalogServer.handleValues step 3).
+  let stagedValues = $state({})     // sliderId -> value, waiting for the Calculate band
+  let stagedScenario = $state(null) // scenario name, waiting for the same press
+  const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
+
+  // Een schuif tijdens het SLEPEN alleen lokaal volgen: de motor wordt pas aangesproken als de knop wordt
+  // losgelaten (oncommit), anders zou een sleep over de baan tientallen keren de modelstaat verzetten.
   function onSliderInput(id, value) {
-    pending = { ...pending, [id]: value }
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(flushPending, 220)
+    stagedValues = { ...stagedValues, [id]: value }
   }
-  async function flushPending() {
-    const values = pending
-    pending = {}
+
+  // Losgelaten knop: de motor VOERT de waarde UIT en meldt terug wat de standen daarna zijn. Er wordt hier
+  // niets voorspeld en niets genormaliseerd - de schuiven nemen over wat de motor zegt. Dat is het verschil
+  // dat ertoe doet bij de voertuigmix: wie het elektrisch-aandeel verzet, laat de bron voertuigen ombouwen,
+  // en welke brandstof daarvoor wijkt (en of het gevraagde percentage haalbaar is - een wagenpark telt in
+  // hele voertuigen) beslist de bron, niet de interface.
+  // Het jaar wordt hier NIET doorgerekend; dat blijft aan "Jaar doorrekenen" hangen, en tot die knop is
+  // ingedrukt toont de resultatenkolom het laatst doorgerekende beeld - wat hij zelf ook meldt.
+  let commitSeq = 0
+  async function onSliderCommit(id, value) {
+    if (!catalog || busy) return
+    const mine = ++commitSeq
+    try {
+      const res = await applyValues(dataset, { [id]: value })
+      if (mine !== commitSeq) return   // een latere knop was er eerder; die telt
+      if (res?.values) sliderValues = { ...sliderValues, ...res.values }
+      // Bereiken die uit de modelstaat komen bewegen mee met wat er net gebeurd is: elk bedrijf dat op
+      // warmtepomp is gezet, is er een minder om nog om te zetten, dus de bovengrens van de andere
+      // warmte-rijen zakt. Zonder deze regel zou de knop nog voorbij kunnen waar de bron kan komen.
+      if (res?.ranges && catalog) {
+        for (const tab of catalog.tabs) for (const group of tab.groups) for (const def of group.sliders) {
+          const range = res.ranges[def.id]
+          if (range) { def.min = range[0]; def.max = range[1] }
+        }
+        catalog = { ...catalog }
+      }
+      if (res?.scenario && catalog) catalog.scenario = res.scenario
+      // De waarde staat nu IN het model. Hem nog eens meesturen met het doorrekenen zou hem opnieuw
+      // toepassen - en 80 % opnieuw vragen aan een wagenpark dat op 80,4 % staat, verzet het weer.
+      const rest = { ...stagedValues }
+      delete rest[id]
+      stagedValues = rest
+      // Een schuif kan aansluitingen AAN of UIT zetten, en f_setActive haalt een uitgezette aansluiting uit
+      // c_gridConnections — waar /geo overheen loopt. De publieke laadpalen zijn het zichtbare geval: op 0 %
+      // staat er geen enkele op de kaart, op 100 % alle twintig. Daarom de kaartlaag opnieuw lezen na een
+      // bewerking; /geo is een statische lezing van ~16 ms, dus dat mag per knop.
+      getGeo(dataset).then((g) => { if (g) geo = g }).catch(() => {})
+    } catch (e) {
+      error = e.message
+    }
+  }
+
+  async function runCalculation() {
+    if (!catalog || busy) return
+    const body = {}
+    if (stagedScenario) body.scenario = stagedScenario
+    if (Object.keys(stagedValues).length > 0) body.values = stagedValues
     busy = true
     try {
-      const res = await postValues(dataset, { values })
+      // An empty body is a deliberate re-run: step 3 of handleValues recomputes whatever the model holds.
+      const res = await postValues(dataset, body)
       data = res
-      if (catalog) catalog.scenario = res.scenario // manual edit -> "Custom"
+      // Geen captureBaseline hier: `data = res` hierboven is precies het signaal waar het $effect bij
+      // `results` aan hangt, en dié lezing legt de baseline vast — uit dezelfde payload als de kolom zelf.
+      // Twee vastleg-paden voor één stuk staat is hoe de baseline uit de ene API en de getallen uit de
+      // andere zouden gaan komen.
+      // BEIDE paden lezen de catalogus terug, niet alleen het scenario-pad. Een scenario verzet de schuiven
+      // via zijn presets, maar een HANDMATIGE bewerking doet dat net zo goed: wie de elektrisch-schuif van een
+      // voertuigklasse verzet, laat de bron voertuigen OMBOUWEN, en daarmee verschuiven de waterstof- en
+      // fossiel-schuiven van diezelfde klasse mee. Ook zonder omzetting kan de motor een gevraagd percentage
+      // niet exact halen - een wagenpark telt in hele voertuigen. Terugelezen waarden zijn de enige die de
+      // MOTORSTAAT tonen in plaats van waar de knop is losgelaten; zonder deze lezing kon het paneel 100%
+      // elektrisch en 100% fossiel tegelijk laten zien terwijl de motor allang iets anders wist.
+      // Het verse document draagt zijn eigen `scenario` ("Custom" na een handmatige bewerking), dus de
+      // losse toewijzing die hier stond is overbodig geworden.
+      const cat = await getCatalog(dataset)
+      catalog = cat
+      sliderValues = initSliderValues(cat)
+      const freshGeo = await getGeo(dataset).catch(() => null)  // scenario-presets zetten laadpalen aan/uit
+      if (freshGeo) geo = freshGeo
+      stagedValues = {}
+      stagedScenario = null
     } catch (e) {
       error = e.message
     } finally {
@@ -1155,20 +1390,19 @@
   }
 
   async function onScenarioPick(name) {
-    if (!catalog) return
-    busy = true
-    try {
-      const res = await postValues(dataset, { scenario: name })
-      data = res
-      captureBaseline(dataset, res)
-      const cat = await getCatalog(dataset) // re-read: preset values may have moved the sliders
-      catalog = cat
-      sliderValues = initSliderValues(cat)
-    } catch (e) {
-      error = e.message
-    } finally {
-      busy = false
-    }
+    if (!catalog || busy) return
+    // A scenario writes every slider it owns, so edits staged before it would be overwritten by the presets
+    // on the server anyway; dropping them keeps what the rail shows and what the run will do the same thing.
+    stagedValues = {}
+    stagedScenario = name
+    // En dan meteen DOORREKENEN, niet pas als de knop wordt ingedrukt. Een scenario zet ASSETS aan en uit - de
+    // buurtbatterij van Bedrijventerrein, B1/B2/B3 van Woonwijk - en zulke aansluitingen gaan via f_setActive de
+    // c_gridConnections in of uit, waar /geo overheen loopt. Wachten zou betekenen dat de kaart tot dat moment
+    // iets anders toont dan het model heeft.
+    // De goedkope apply-en-meld-route kan hier NIET: Bedrijventerrein bouwt bij een scenario een vers model, en
+    // daar is nog niets van doorgerekend - /results geeft dan 500. Dit is dus dezelfde volle route als de knop,
+    // alleen eerder. Extra kosten zijn er niet: dat doorrekenen stond hoe dan ook te wachten.
+    await runCalculation()
   }
 
 </script>
@@ -1176,7 +1410,7 @@
 {#if geo}
   <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
     <MapView {geo} {buildings} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
-             onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={clearMapSelection}
+             onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={onMapBackground}
              {overlayPaint} selection={mapSelection} />
   </div>
 {/if}
@@ -1250,15 +1484,12 @@
           {t('app.layers.trafoBottlenecks')}
         </label>
         <p class="px-2 pt-1 text-[11px] leading-snug text-faint">{t('app.layers.trafoNote')}</p>
+        <!-- EXTRA LAGEN, nog ÉÉN laag (Auke, 20 aug): "Publieke laadpalen", "Storingen (12 mnd, PC4)" en
+             "Verzorgingsgebieden (LV/MS/HV)" zijn van dit menu af. Alleen de KEUZEKNOPPEN zijn weg — de
+             kaartlagen zelf staan nog in MapView en hun `show*`-vlaggen in de kop van dit bestand, nu
+             onbereikbaar op false. Zo blijft terugzetten één regel markup, en tekent de kaart intussen
+             niets van die drie: elke legenda-groep hangt al aan diezelfde vlag. -->
         <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.extra')}</p>
-        <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
-          <input type="checkbox" bind:checked={showChargers} class="accent-accent" />
-          {t('app.layers.publicChargers')}
-        </label>
-        <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
-          <input type="checkbox" bind:checked={showStoringen} class="accent-accent" />
-          {t('app.layers.outages')}
-        </label>
         <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
           <input type="checkbox" bind:checked={showCongestie} class="accent-accent" />
           {t('app.layers.congestion')}
@@ -1269,25 +1500,14 @@
             <button type="button" onclick={() => (congMode = 'opwek')} class="rounded px-2 py-0.5 text-[11px] {congMode === 'opwek' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">{t('app.layers.congFeedin')}</button>
           </div>
         {/if}
-        <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
-          <input type="checkbox" bind:checked={showFeeders} class="accent-accent" />
-          {t('app.layers.feeders')}
-        </label>
-        {#if showFeeders}
-          <div class="flex items-center gap-1 px-2 pb-1 pt-0.5">
-            {#each [['LV', t('map.level.lvTrafo')], ['MS', t('map.level.mvStation')], ['HV', t('map.level.hvStation')]] as [lvl, lbl]}
-              <button type="button" onclick={() => (feederLevel = lvl)} class="rounded px-2 py-0.5 text-[11px] {feederLevel === lvl ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">{lbl}</button>
-            {/each}
-          </div>
-          <p class="px-2 pb-1 text-[11px] leading-snug text-faint">{t('app.layers.feedersNote')}</p>
-        {/if}
         <!-- De kaartlaag-kiezer (f_initializeMapOverlayButtons): waarmee kleurt de kaart de panden? Stond
              tot vandaag in een eigen `Lagen`-tegel linksonder; hier is hij één sectie verder in hetzelfde
              paneel. Verborgen zolang het bedrijfsportaal open staat — dat scherm heeft geen kaart. -->
         {#if geo && !portalOpen}
           <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.overlayHeading')}</p>
           <div class="px-2 pb-1">
-            <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} {congestionDirection} {loopLegend}
+            <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} {activeOverlayTypes}
+                             {congestionDirection} {loopLegend}
                              onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} />
           </div>
         {/if}
@@ -1384,7 +1604,10 @@
      AnyLogic canvas point size and its pixel equivalent is unmeasurable without a screenshot of the
      running model (card A-27), so the step is taken on the LUX scale, not converted. -->
 {#if filterOpen && data}
-  <div class="pointer-events-none fixed left-1/2 top-[var(--lux-header-offset)] z-40 -translate-x-1/2 rounded-full border border-accent bg-accent/10 px-4 py-1.5 font-display text-lg tracking-wide text-accent"
+  <!-- The badge floats over the MAP, so its ground is opaque: a 10 % accent wash let the buildings and the
+       grid lines read straight through the word. Surface + the accent border and ink keeps it legible on any
+       basemap, in both themes (--lux-accent on --lux-surface measures 6.29:1 light, 6.20:1 dark). -->
+  <div class="pointer-events-none fixed left-1/2 top-[var(--lux-header-offset)] z-40 -translate-x-1/2 rounded-full border border-accent bg-surface px-4 py-1.5 font-display text-lg tracking-wide text-accent shadow-md"
        data-testid="filter-mode-title">{t('filter.title.mode')}</div>
   <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds} {regions}
                ontoggleregion={(id) => { filterRegions = filterRegions.includes(id)
@@ -1430,8 +1653,6 @@
             onaddnfato={openNfatoSettings}
             onremoveall={removeAllCapacitySharing}
             onviewpair={viewContractPair}
-            onviewpipes={() => (showNet = !showNet)}
-            pipesOn={showNet}
             ondismisserror={() => (ehubState.error = null)} />
 {/snippet}
 
@@ -1534,7 +1755,7 @@
         </div>
       {/if}
       {#if live && catalog}
-        <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} onscenario={onScenarioPick} {busy}
+        <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} oncommit={onSliderCommit} onscenario={onScenarioPick} {busy} {stagedScenario}
                       onehub={setEHubOpen} ehubOpen={ehubState.open} {ehubCard}
                       ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')} />
       {:else}
@@ -1545,9 +1766,15 @@
       {/if}
     </div>
 
-    <!-- Right panel: gebiedsresultaten, of (L5.4) het per-scope-detailpaneel na een kaartklik op pand/trafo -->
+    <!-- Right panel: de resultatenkolom. Sinds de scope-migratie tekent hij ZELF het gebied, één aansluiting
+         en één pandtotaal — dezelfde grafieken, andere rapid-run (zie `resultsScope`). Alleen de trafo houdt
+         het oude detailpaneel: een GridNode heeft geen J_RapidRunData en dus niet dezelfde grafieken. -->
     <div class="panel-dock panel-right pointer-events-auto w-full">
-      {#if live && scopeSel}
+      {#if live && scopeSel?.type === 'node'}
+        <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
+                    onback={() => (scopeSel = null)}
+                    onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
+      {:else}
         {#if companyAvailable && rightView !== 'company'}
           <!-- Aanzichtkeuze, alleen bij een bedrijfsaansluiting: de aansluiting zelf, of het bedrijfsscherm.
                Verborgen zodra het bedrijfsportaal open staat: dat is een volledig scherm en heeft zijn eigen
@@ -1570,13 +1797,18 @@
                         onback={() => { rightView = 'scope'; scopeSel = null }}
                         onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
                         onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
+        {:else if results}
+          <!-- `data` is bewust NIET de bron hier: de kolom leest de typesafe API (zie het $effect bij
+               `results`), en die lezing draagt zijn eigen scope-blok. `staged`/`oncalculate` blijven van
+               `data` afhangen: de rekenknop hoort bij de staat die de motor nog MOET rekenen, niet bij de
+               uitkomst die de kolom tekent. -->
+          <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
+                        highlightId={selectedGcId} {baseline} {staged} oncalculate={runCalculation}
+                        onback={() => { buildingSel = null; selectedGcId = null; scopeSel = null }} />
         {:else}
-          <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
-                      onback={() => (scopeSel = null)}
-                      onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
+          <!-- De eerste lezing loopt nog, of hij is mislukt (dan staat de reden in de console). -->
+          <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
         {/if}
-      {:else}
-        <ResultsPanel {data} {busy} {dataset} {live} highlightId={selectedGcId} {baseline} />
       {/if}
     </div>
   {/if}

@@ -1,4 +1,4 @@
-# UI strings — Dutch and English, all 1087 rows
+# UI strings — Dutch and English, all 1185 rows
 
 Generated from `frontend/src/lib/i18n/labels.ts` (A-16 · make the interface bilingual).
 It is the review sheet for the English column: the Dutch is frozen, so mark only the EN cells you
@@ -70,7 +70,7 @@ Reading the table:
 | 47 | `map.overlay.pvProduction` | PV opwek | PV generation |
 | 48 | `map.overlay.pvProduction.note` | Jaaropwek per pand. De API serveert geen opgesteld vermogen (kWp), dus de kWp-drempel van het origineel is omgerekend met 0,9 MWh per kWp per jaar. | Annual generation per building. The API does not serve installed capacity (kWp), so the original kWp threshold is converted using 0.9 MWh per kWp per year. |
 | 49 | `map.overlay.gridNeighbours` | Netburen | Grid neighbours |
-| 50 | `map.overlay.gridNeighbours.note` | Eén kleur + één nummer per netlus (ouderketen tot het MS-station). | One colour + one number per grid loop (parent chain up to the MV substation). |
+| 50 | `map.overlay.gridNeighbours.note` | Eén kleur + één nummer per MS-ring (netknoop van type SUBMV): het pand, zijn trafo en alles wat verder aan die ring hangt krijgen dezelfde kleur. Panden en transformatoren die onder geen enkele ring vallen zijn onbekend. | One colour + one number per MV ring (a grid node of type SUBMV): the building, its transformer and everything else on that ring share one colour. Buildings and transformers that sit under no ring are unknown. |
 | 51 | `map.overlay.congestion` | Congestie | Congestion |
 | 52 | `map.overlay.congestion.note` | Belastingsgraad van de trafo achter het pand: piek gedeeld door capaciteit. | Load factor of the transformer behind the building: peak divided by capacity. |
 | 53 | `map.overlay.energyLabel` | Energielabel | Energy label |
@@ -462,9 +462,9 @@ Reading the table:
 | 416 | `chart.sankey.importHydrogen` | import waterstof | import hydrogen |
 | 417 | `chart.sankey.exportElectricity` | export stroom | export electricity |
 | 418 | `chart.sankey.exportHydrogen` | export waterstof | export hydrogen |
-| 419 | `chart.ldc.summerWeek` | week laagste afname | week of lowest offtake |
-| 420 | `chart.ldc.winterWeek` | week hoogste afname | week of highest offtake |
-| 421 | `chart.ldc.year` | belasting jaar | load over the year |
+| 419 | `chart.ldc.summerWeek` | Week laagste afname | Week of lowest offtake |
+| 420 | `chart.ldc.winterWeek` | Week hoogste afname | Week of highest offtake |
+| 421 | `chart.ldc.year` | Belasting jaar | Load over the year |
 | 422 | `chart.ldc.capDelivery` | afname {kW} kW | offtake {kW} kW |
 | 423 | `chart.ldc.capDeliveryEst` | geschat afname {kW} kW | estimated offtake {kW} kW |
 | 424 | `chart.ldc.capFeedin` | teruglev. {kW} kW | feed-in {kW} kW |
@@ -947,9 +947,9 @@ Reading the table:
 | 893 | `app.aria.basemap` | Ondergrond | Base map |
 | 894 | `app.layers.title` | Kaartlagen kiezen | Choose map layers |
 | 895 | `app.layers.electricityGrid` | Elektriciteitsnet | Electricity grid |
-| 896 | `app.layers.netLines` | Net-lijnen & stations | Grid lines & stations |
+| 896 | `app.layers.netLines` | Kabels & lijnen | Cables & lines |
 | 897 | `app.layers.trafoBottlenecks` | Trafo-knelpunten (belasting) | Transformer bottlenecks (load) |
-| 898 | `app.layers.trafoNote` | Kleurt de trafo's naar piek/capaciteit — netkaart-laag geschat, modelknopen berekend uit de doorrekening. Klik een trafo voor het belasting-detail. | Colours the transformers by peak/capacity — the grid-map layer is estimated, model nodes are computed from the run. Click a transformer for the load detail. |
+| 898 | `app.layers.trafoNote` | Kleurt de modelknopen naar piek/capaciteit, berekend uit de doorrekening. Klik een trafo voor het belasting-detail. | Colours the model nodes by peak/capacity, computed from the run. Click a transformer for the load detail. |
 | 899 | `app.layers.extra` | Extra lagen | Extra layers |
 | 900 | `app.layers.publicChargers` | Publieke laadpalen | Public charging points |
 | 901 | `app.layers.outages` | Storingen (12 mnd, PC4) | Outages (12 months, PC4) |
@@ -1146,3 +1146,103 @@ Reading the table:
 | 1085 | `mode.dag` | dag | day |
 | 1086 | `mode.weekdagen` | weekdagen | weekdays |
 | 1087 | `mode.weekend` | weekend | weekend |
+| | **The redesigned results column (variant 22 port, 20 Aug 2026). All rows lux2: no remake counterpart.** | | |
+| 1088 | `rc.dim.mode` | Soort | Mode |
+| 1089 | `rc.dim.chart` | Grafiek | Chart |
+| 1090 | `rc.dim.view` | Weergave | View |
+| 1091 | `rc.dim.carrier` | Drager | Carrier |
+| 1092 | `rc.dim.period` | Periode | Period |
+| 1093 | `rc.dim.search` | Zoeken | Search |
+| 1094 | `rc.panel.mode` | Kies soort | Choose mode |
+| 1095 | `rc.panel.chart` | Kies grafiek | Choose chart |
+| 1096 | `rc.panel.view` | Kies weergave | Choose view |
+| 1097 | `rc.panel.carrier` | Kies drager | Choose carrier |
+| 1098 | `rc.panel.period` | Kies periode | Choose period |
+| 1099 | `rc.view.live` | Live | Live |
+| 1100 | `rc.view.imexp` | Import/Export | Import/Export |
+| 1101 | `rc.view.consprod` | Consumptie/Productie | Consumption/Production |
+| 1102 | `rc.view.selfcons` | Zelfconsumptie | Self-consumption |
+| 1103 | `rc.view.duurkromme` | Duurkromme | Duration curve |
+| 1104 | `rc.view.heatmap` | Heatmap | Heatmap |
+| 1105 | `rc.view.perQuarter` | Jaar (kwartier) | Year (quarter-hour) |
+| 1106 | `rc.view.perMonth` | Maandtotalen | Monthly totals |
+| 1107 | `rc.view.pie` | Verdeling | Distribution |
+| 1108 | `rc.period.peakWeekOfftake` | Piekweek afname | Peak week offtake |
+| 1109 | `rc.period.peakWeekFeedin` | Piekweek invoeding | Peak week feed-in |
+| 1110 | `rc.period.peakDayOfftake` | Piekdag afname | Peak day offtake |
+| 1111 | `rc.period.peakDayFeedin` | Piekdag invoeding | Peak day feed-in |
+| 1112 | `rc.period.daytime` | Overdag | Daytime |
+| 1113 | `rc.period.night` | 's Nachts | At night |
+| 1114 | `rc.sent.showing` | Toont: | Showing: |
+| 1115 | `rc.sent.previewing` | Voorbeeld: | Previewing: |
+| 1116 | `rc.sent.change` | {dim} wijzigen — nu {value} | Change {dim} — now {value} |
+| 1117 | `rc.cell.change` | {dim}: {value} — wijzigen | {dim}: {value} — change |
+| 1118 | `rc.cell.locked` | {dim}: {value} — vast voor {chart} | {dim}: {value} — fixed for {chart} |
+| 1119 | `rc.cell.off` | {dim}: niet van toepassing op {chart} | {dim}: does not apply to {chart} |
+| 1120 | `rc.opt.notAvailable` | Niet beschikbaar | Not available |
+| 1121 | `rc.scope.connection` | Aansluiting {id} | Connection {id} |
+| 1122 | `rc.scope.building` | Pandtotaal over {count} aansluitingen | Building total over {count} connections |
+| 1123 | `rc.scope.backToArea` | Terug naar het hele gebied | Back to the whole area |
+| 1124 | `rc.scope.notHere` | {label} — niet te beantwoorden voor deze selectie | {label} — cannot be answered for this selection |
+| 1125 | `rc.opt.noData` | {label} — nog geen engine-data | {label} — no engine data yet |
+| 1126 | `rc.mode.dead` | {label} — niet beschikbaar: nog geen grafieken met data | {label} — not available: no charts with data yet |
+| 1127 | `rc.search.title` | Alles doorzoeken | Search everything |
+| 1128 | `rc.search.placeholder` | Typ om te filteren… | Type to filter… |
+| 1129 | `rc.search.results` | Resultaten | Results |
+| 1130 | `rc.search.none` | Geen resultaten. | No matches. |
+| 1131 | `rc.search.typeChart` | Grafiek | Chart |
+| 1132 | `rc.search.typeKf` | Kengetal · {where} | Key figure · {where} |
+| 1133 | `rc.search.typeSeries` | Grafiekreeks | Chart series |
+| 1134 | `rc.search.aria` | Zoek grafieken, kengetallen en grafiekreeksen | Search charts, key figures and chart series |
+| 1135 | `rc.search.tip` | Elke grafiek, plus kengetallen en reeksen — Ctrl+K | Every chart, plus key figures and series — Ctrl+K |
+| 1136 | `rc.calc.run` | Jaar doorrekenen | Calculate year |
+| 1137 | `rc.calc.aria` | Reken het jaar door met de huidige invoer | Calculate the year with the current inputs |
+| 1138 | `rc.calc.rest` | Toont het laatst doorgerekende resultaat | Showing the last calculated result |
+| 1139 | `rc.calc.stale` | {n} wijziging(en) nog niet doorgerekend | {n} change(s) not calculated yet |
+| 1140 | `rc.calc.busy` | Bezig met doorrekenen… | Calculating… |
+| 1141 | `rc.calc.done` | Doorgerekend ✓ | Calculated ✓ |
+| 1142 | `rc.opt.deadView` | {label} — niet beschikbaar | {label} — not available |
+| 1143 | `rc.tool.group` | Wat de muis in de grafiek doet | What the pointer does on the chart |
+| 1144 | `rc.tool.read` | Aflezen — waarden lezen door over de grafiek te bewegen | Read — read values by hovering over the chart |
+| 1145 | `rc.tool.zoom` | Zoomen — sleep naar rechts om in te zoomen, naar links om uit te zoomen; dubbelklik voor het hele bereik | Zoom — drag right to zoom in, left to zoom out; double-click for the whole range |
+| 1146 | `rc.tool.pan` | Verschuiven — sleep de grafiek door de tijd | Pan — drag the chart through time |
+| 1147 | `rc.prof.noCarrierSeries` | Geen tijdreeks voor {carrier} | No time series for {carrier} |
+| 1148 | `rc.prof.noCarrierSeriesNote` | De engine levert alleen voor elektriciteit een reeks per kwartier. Gas, warmte, brandstof en waterstof hebben jaartotalen en maandbedragen, en niets per kwartier — er valt voor deze drager dus geen profiel te tekenen. | The engine only serves a quarter-hourly series for electricity. Gas, heat, fuel and hydrogen have year totals and monthly amounts, and nothing per quarter hour — so there is no profile to draw for this carrier. |
+| 1149 | `rc.prof.noYearSeries` | Geen jaarreeks voor consumptie en productie | No year series for consumption and production |
+| 1150 | `rc.prof.noYearSeriesNote` | Het jaarprofiel wordt per apparaat opgebouwd uit de asset-flow-reeksen van de motor, en deze doorrekening heeft er geen. Kies een piekweek of piekdag, of bekijk Import/Export voor het hele jaar. | The year profile is built per device from the engine asset-flow series, and this run carries none. Pick a peak week or peak day, or use Import/Export for the whole year. |
+| 1151 | `rc.kf.title` | Kengetallen | Key figures |
+| 1152 | `rc.kf.imported` | Geïmporteerd | Imported |
+| 1153 | `rc.kf.exported` | Geëxporteerd | Exported |
+| 1154 | `rc.tot.locallyGenerated` | Lokaal opgewekt | Locally generated |
+| 1155 | `rc.tot.externalSources` | Externe bronnen | External sources |
+| 1156 | `rc.tot.locallyUsed` | Lokaal gebruikt | Locally used |
+| 1157 | `rc.tot.returnedToGrid` | Teruggeleverd aan het net | Returned to the grid |
+| 1158 | `rc.tot.windowNote` | Gesommeerd over {what}: {hours} uur uit de kwartierreeks van de netto elektriciteitsbalans. | Summed over {what}: {hours} hours out of the quarter-hour series of the net electricity balance. |
+| 1159 | `rc.flows.note` | Altijd het hele jaar — Stromen heeft geen periode. | Always the whole year — Flows has no period. |
+| 1160 | `rc.grid.importLimit` | Afnamelimiet | Offtake limit |
+| 1161 | `rc.grid.exportLimit` | Terugleverlimiet | Feed-in limit |
+| 1162 | `rc.grid.importLimitUsed` | Afnamelimiet benut | Offtake limit used |
+| 1163 | `rc.grid.exportLimitUsed` | Terugleverlimiet benut | Feed-in limit used |
+| 1164 | `rc.grid.timeOverImport` | Tijd boven afnamelimiet | Time over offtake limit |
+| 1165 | `rc.grid.timeOverExport` | Tijd boven terugleverlimiet | Time over feed-in limit |
+| 1166 | `rc.grid.curvePeakOfftake` | {curve} — piek afname | {curve} — peak offtake |
+| 1167 | `rc.grid.curvePeakFeedin` | {curve} — piek invoeding | {curve} — peak feed-in |
+| 1168 | `rc.grid.limitNote` | De uren boven een limiet zijn geteld op de kwartierreeks van de netto elektriciteitsbalans, tegen de gecontracteerde capaciteit. | The hours over a limit are counted on the quarter-hour series of the net electricity balance, against the contracted capacity. |
+| 1169 | `rc.legend.mean` | gem. {kW} kW | avg {kW} kW |
+| 1170 | `rc.legend.hide` | Verbergen in de grafiek | Hide in the chart |
+| | **── Per-connection profile split (multi-GC selection) ─────────────────────────────────────────────────** | | |
+| 1171 | `rc.prof.split.toggle` | Toon onderscheid tussen aansluitingen | Show the connections separately |
+| 1172 | `rc.prof.split.hint` | Stapelt dezelfde grafiek per aansluiting in plaats van als één totaal. | Stacks the same chart per connection instead of as one total. |
+| 1173 | `rc.prof.split.tooltipTotal` | totaal over {n} aansluitingen | total over {n} connections |
+| 1174 | `rc.prof.split.tooltipMore` | + {n} kleinere aansluitingen | + {n} smaller connections |
+| 1175 | `rc.prof.year.daily` | Dagwaarden — de motor bewaarde voor deze doorrekening geen kwartierprofiel (storeTotalAssetFlows staat uit), dus inzoomen levert geen fijner beeld op en is uitgeschakeld. | Daily averages — the engine kept no quarter-hour profile for this run (storeTotalAssetFlows is off), so zooming in cannot reveal anything finer and is disabled. |
+| 1176 | `rc.prof.year.full` | Kwartierwaarden over het hele jaar. Versleep de tijdbalk om in te zoomen; hoe smaller de selectie, hoe fijner de grafiek tekent. | Quarter-hour values across the whole year. Drag the time bar to zoom in; the narrower the selection, the finer the chart draws. |
+| 1177 | `rc.prof.split.repeatNote` | Meer dan tien aansluitingen: de kleuren herhalen zich. De legenda houdt ze uit elkaar met de naam en een arcering op de herhaalde vlakjes. | More than ten connections: the colours repeat. The legend keeps them apart by name and by a hatch on the repeated swatches. |
+| 1178 | `rc.legend.show` | Tonen in de grafiek | Show in the chart |
+| 1179 | `rc.export.tip` | Grafiek exporteren | Export this chart |
+| 1180 | `rc.short.consprod` | Cons/Prod | Cons/Prod |
+| 1181 | `rc.short.imexp` | Imp/Exp | Imp/Exp |
+| 1182 | `rc.short.peakWeekOfftake` | pw afname | pk wk off |
+| 1183 | `rc.short.peakWeekFeedin` | pw invoeding | pk wk feed |
+| 1184 | `rc.short.peakDayOfftake` | pd afname | pk day off |
+| 1185 | `rc.short.peakDayFeedin` | pd invoeding | pk day feed |

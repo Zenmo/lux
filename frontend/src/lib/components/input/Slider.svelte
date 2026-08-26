@@ -4,7 +4,9 @@
   // from var(--lux-*) tokens (DESIGN.md §0.1): a filled accent track, a surface thumb, hover + focus-visible
   // states, and a >=24px hit target. Promote to lux-components.css as `.lux-slider` once it stabilises.
   // Two-way `value` via $bindable; `oninput(id, value)` fires on every move (App debounces the POST).
-  let { def, value = $bindable(), oninput, disabled = false } = $props()
+  // `oncommit(id, value)` fires ONCE, when the knob is let go: that is the moment App asks the engine to
+  // apply the value, so a drag across the track is one request instead of one per pixel.
+  let { def, value = $bindable(), oninput, oncommit, disabled = false } = $props()
 
   const span = $derived(def.max - def.min || 1)
   const pct = $derived(Math.min(100, Math.max(0, ((value - def.min) / span) * 100)))
@@ -16,6 +18,10 @@
   function handle(e) {
     value = parseFloat(e.target.value)
     oninput?.(def.id, value)
+  }
+
+  function commit(e) {
+    oncommit?.(def.id, parseFloat(e.target.value))
   }
 </script>
 
@@ -36,6 +42,7 @@
     aria-label={def.label}
     aria-valuetext={`${readout} ${def.unit}`.trim()}
     oninput={handle}
+    onchange={commit}
   />
 </div>
 

@@ -166,6 +166,119 @@
   --dv-qual-5: #0072b2; --dv-qual-6: #d55e00; --dv-qual-7: #cc79a7; --dv-qual-8: #999999;
 
   /* ---------------------------------------------------------
+     7b. PER-CONNECTION SERIES (10) — the stacked profile charts, when the reader asks a multi-GC
+     selection to show its members separately ("Toon onderscheid tussen aansluitingen").
+
+     ADDED after the E1 freeze, deliberately and for the same reason the freeze exists: this is a
+     DATA palette, and the alternative was ten literals inside charts.ts. The freeze stops the
+     redesign's own units from re-tuning each other's colours; it is not a ban on ever declaring a
+     new one.
+
+     WHY NOT --dv-qual-*: that set is Okabe-Ito, tuned for MAP polygons at full saturation, and it
+     is 8 not 10. Ten saturated fills stacked on top of each other is a stained-glass window; the
+     eye cannot integrate the total. These are Paul Tol's MUTED hues (his low-saturation set) with
+     the chroma held at C<=0.14 in OKLCH, so a ten-band stack reads as one shape with parts.
+
+     HOW THE VALUES WERE PICKED — computed, not eyeballed. Tol's published hexes are a print/line
+     palette: measured against our two surfaces they fail the lightness band (#332288 at L 0.35,
+     #DDCC77 at L 0.84), the chroma floor (his grey is C 0.00, which reads as "no data" and cannot
+     be a category), and the normal-vision floor (#AA4499 vs #882255 at dE 13.4, below 15). So each
+     hue keeps its OKLCH ANGLE — the thing that makes the set read as Tol Muted — and its RANK in
+     the set's own lightness order, while L and C are re-solved per surface. His grey slot is
+     replaced by the warm orange the set is missing.
+
+     LIGHTNESS IS THE SECOND CARRIER and is deliberately NOT flat: L runs 0.45 to 0.67 in light and
+     0.53 to 0.65 in dark, in Tol's own order, so the stack still separates in greyscale, in print,
+     and for a reader with no colour vision at all. The legend names every band, so colour is never
+     the only carrier (DESIGN.md / dataviz).
+
+     DARK IS SELECTED, NOT FLIPPED: the same ten hue angles re-solved against #1d1d1b, in the dark
+     band (OKLCH L 0.48-0.67). Slot i is the same hue in both themes, so a theme switch never
+     repaints one connection as another's colour.
+
+     MEASURED (skill validator, adjacent pairs, Machado-Oliveira-Fernandes severity 1.0):
+       light on #ffffff — band PASS, chroma PASS, CVD worst 12.0 (deutan), normal worst 22.5, contrast all >=3:1
+       dark  on #1d1d1b — band PASS, chroma PASS, CVD worst 11.6 (deutan), normal worst 21.9, contrast all >=3:1
+     Both clear the CVD target of 8 and the normal-vision floor of 15. Re-run the validator before
+     touching any value here.
+
+     FIXED ORDER, ASSIGNED BY POSITION IN THE SELECTION, never by rank or by value — a filter that
+     changes the member count must not repaint the survivors. Beyond 10 members the order repeats
+     (the reader asked for that); the repeated SWATCHES in the legend carry a hatch, which is where
+     the lap cue lives now — the chart itself has none, because a fill texture is not available for
+     an ECharts area series and the band edge that used to carry it was too loud on a jagged profile
+     (see charts.ts stackedMembersOption).
+     --------------------------------------------------------- */
+  --dv-gc-1: #049583; --dv-gc-2:  #c06a13; --dv-gc-3: #615eba; --dv-gc-4: #21853e; --dv-gc-5:  #a45195;
+  --dv-gc-6: #a58f02; --dv-gc-7:  #a84572; --dv-gc-8: #858405; --dv-gc-9: #0499cb; --dv-gc-10: #bf5367;
+
+  /* ---------------------------------------------------------
+     7c. ASSET-FLOW CATEGORIES — the per-device bands of the profile charts.
+
+     Colour here follows the DEVICE, not its position in the stack: "zon" is the same amber in the year
+     chart, the week chart, the day chart and both themes, so a reader learns the band once. That is the whole
+     reason these exist rather than reusing --dv-gc-* by slot.
+
+     PROVENANCE. The MEANINGS come from the AnyLogic original (UI_Results/Variables.xml, cm_assetFlowColors):
+     zon = goud, wind = lichtblauw, warmtepomp = magenta, transport = korenbloem, WKK = groen, and so on. The
+     VALUES do not. Ported verbatim the set fails on both our surfaces and against itself — measured: several
+     of its colours are near-white (peachPuff, thistle, gold at OKLCH L 0.83-0.91, i.e. 1.6-1.9:1 on white),
+     one is a pure grey (dieselgen, chroma 0.00, which reads as "no data" and cannot be a category at all),
+     and pairs that share a chart collapse into each other (zon vs gasgen dE 6.2, wind vs H2-cel 10 degrees
+     apart in hue). So each category keeps the IDEA of its old colour and gets a value that can be drawn.
+
+     THE CEILING, stated plainly. Seven demand and eight supply categories is past what categorical colour can
+     separate on HUE alone, and that is not a tuning failure: re-stepping Okabe-Ito (the colour-blind-safe
+     reference set, already in this file as --dv-qual-*) into a single lightness window collapses ITS orange
+     against ITS yellow at dE 4.1 too.
+
+     SO LIGHTNESS CARRIES HALF THE WORK. The first version of this set did not use it: measured, all fifteen
+     values sat between OKLab L 0.61 and 0.73 — one flat ring of hues, and the pairs that share a chart mushed
+     together (worst normal-vision dE 11.6, worst CVD dE 3.5). These are stacked AREAS: adjacent bands touch,
+     so a lightness step between them separates them where a hue step alone cannot, and it survives every
+     dichromacy. Each category therefore has a fixed hue (its inherited idea) AND a fixed lightness step,
+     chosen so that CONSECUTIVE bands in the serializer's stack order alternate light and dark. Colour still
+     follows the device, never its rank — the step is part of the device's colour, not of its slot.
+
+     MEASURED, all-pairs inside each stack, before -> after (this file's own method, both directions):
+                            worst dE          worst CVD dE     touching bands, worst CVD dE
+       dark demand          13.2 -> 24.9      3.5 -> 8.3       3.5 -> 11.8
+       dark supply          12.0 -> 21.0      4.1 -> 6.4       4.6 -> 12.3
+       light demand         14.2 -> 21.7      5.5 -> 12.5      5.5 -> 12.5
+       light supply         11.6 -> 21.0      4.0 -> 6.4       4.9 -> 10.5
+     "Touching bands" is the pair that matters most and improves most: two fills that share an edge. The
+     price is paid against the BACKGROUND, where the worst value falls from 4.30:1 to 3.12:1 — still over
+     WCAG 1.4.11's 3:1 for non-text, and the right side to spend it on, because these fills are read against
+     each other far more than against the panel.
+
+     WHAT THE PAIRS IN THE SHIPPING DEMO MEASURE AT: basisvraag vs EV-laden 35.2 normal / 20.5 CVD (dark),
+     30.3 / 19.8 (light); zon vs wind 47.1 / 47.4 (dark), 48.4 / 55.7 (light). A model that lights up five or
+     six categories at once stays comfortable; only the full fifteen-category case leans on the legend — and
+     the relief the dataviz rule demands is present and is not optional here: EVERY band is named in the
+     legend DIRECTLY UNDER ITS OWN CHART (ResultsPanel legendGroups), and the stack order is fixed, so
+     identity never rests on colour alone.
+
+     Dark is SELECTED, not flipped: same hue per category, its own lightness step against #1d1d1b.
+     --------------------------------------------------------- */
+  --dv-flow-fixed-consumption:   #439fa2;  /* basisvraag        — teal          (was lightBlue) */
+  --dv-flow-batteries-charging:  #65e06e;  /* opslag in         — licht groen */
+  --dv-flow-electric-hob:        #d08439;  /* elektrisch koken  — oranje        (was peachPuff) */
+  --dv-flow-electrolyser:        #afcdf5;  /* elektrolyser      — licht azuur   (was dodgerBlue) */
+  --dv-flow-ev-charging:         #9451e8;  /* EV laden          — diep violet   (was korenbloem) */
+  --dv-flow-heat-pump:           #f386cd;  /* warmtepomp        — licht magenta (kept) */
+  --dv-flow-air-conditioning:    #c4334e;  /* koeling           — diep roze */
+  --dv-flow-batteries-discharge: #55bf5d;  /* opslag uit        — groen         (paar met opslag in) */
+  --dv-flow-chp:                 #27868f;  /* WKK               — diep teal     (was forestGreen) */
+  --dv-flow-pv:                  #fcd268;  /* zon               — licht goud    (was gold) */
+  --dv-flow-v2g:                 #bc40ea;  /* vehicle-to-grid   — orchidee      (kept) */
+  --dv-flow-wind:                #9cc6ee;  /* wind              — hemelsblauw   (was lightSkyBlue) */
+  --dv-flow-diesel-generator:    #c6bcaf;  /* dieselgenerator   — licht warm grijs (was puur grijs) */
+  --dv-flow-methane-generator:   #9f5e45;  /* gasgenerator      — diep bruin    (was tan) */
+  --dv-flow-hydrogen-fuelcell:   #f44c6b;  /* H2-brandstofcel   — karmijn */
+  --dv-flow-district-heat:       #cf8352;  /* warmtenet         — niet-elektrisch, nooit in deze twee stacks */
+  --dv-flow-pt-heat:             #d9736d;  /* zonnecollector    — niet-elektrisch, idem */
+
+  /* ---------------------------------------------------------
      8. SINGLE MARKERS AND SCRIMS — the leftovers that are one colour each, not a ramp.
      VALUES UNCHANGED. `--dv-unknown` is one token for what was written twice (MapView
      OVERLAY_UNKNOWN and overlays.ts OVERLAY_UNKNOWN_COLOR — same hex, two places).
@@ -174,6 +287,25 @@
   --dv-marker-charger: #a855f7;                   /* laadpunt-dot; radius grows with the number of points */
   --dv-marker-charger-halo: #ffffff;              /* 1.5 px stroke around it, so it reads on any basemap */
   --dv-marker-attach: #9a9a94;                    /* aansluitbrug-lijntje — same hex as --dv-vclass-unknown, on purpose */
+
+  /* De vier LOSSE assets met een eigen omtrek op de kaart (/geo.connections[].gisType). Elk paar is een vulling
+     plus een lijn: de vulling alleen is te zacht om op de lichte en de donkere ondergrond allebei te lezen, de
+     lijn geeft hem op beide een rand. Windpark is met opzet wit-met-zwart (Auke); de andere twee dragen de
+     gebruikelijke kleur van hun soort, iets gedempt zodat ze naast de pand-vlakken niet gaan schreeuwen. */
+  /* Alle vier een kwart naar wit toe, zodat ze naast elkaar even hard aankomen. Zonnepark en netbatterij
+     zijn de ijk (Auke: "perfect"); laadpaal en windpark zijn daar naartoe gehaald. Voor het windpark kan dat
+     niet met MEER wit - het WAS al wit - dus daar gaat het de andere kant op: een zachte gebroken-wit in
+     plaats van bijna-papierwit. Het blijft de witte van de vier, alleen zonder de gloed. De lijnen blijven
+     zoals ze waren; die dragen de vorm en zijn juist wat de zachtere vullingen scherp houdt. */
+  --dv-gis-charger: #cea0fa;                      /* laadpaal    — paars, nog een kwart naar wit (was #be80f9) */
+  --dv-gis-charger-line: #6b21a8;
+  --dv-gis-solarfarm: #f2d890;                    /* zonnepark   — goudgeel, nog een kwart naar wit (was #eecb6b) */
+  --dv-gis-solarfarm-line: #8a6412;
+  --dv-gis-windfarm: #eef1f6;                     /* windpark    — wit met net genoeg lucht erin: #f4f6f9 gloeide,
+                                                     #e4e8ee sloeg door naar grijs; dit ligt daartussen */
+  --dv-gis-windfarm-line: #3a4250;                /* was #10141a: puur zwart was harder dan de andere drie lijnen */
+  --dv-gis-battery: #ee9d99;                      /* netbatterij — rood, nog een kwart naar wit (was #e97c77) */
+  --dv-gis-battery-line: #7d221e;
   --dv-scrim-hatch: rgba(12, 16, 22, 0.62);       /* hatch fill behind pattern-filled polygons */
   --dv-scrim-station-ring: rgba(6, 10, 15, 0.85); /* dark ring that keeps station dots readable on a light basemap */
 
@@ -181,4 +313,39 @@
      (#0a0d12 dark, #dfe4ea light, #e8e5dd PDOK grijs, #c2c6b6 luchtfoto). They are matched to
      third-party tile imagery, not to the LUX palette; tokenising them would make the map flash the
      wrong colour under PDOK and aerial. Audit section 2.4: leave them literal, with a comment. */
+}
+
+/* ============================================================
+   LIGHT THEME — the FIRST theme override in this file, and only for the per-connection series.
+
+   Every other palette above is theme-agnostic on purpose: they paint the MAP, which carries its own
+   basemap underneath, so the surface behind them is not the panel's. The stacked profile charts do
+   sit on the panel, and the panel's surface flips from #1d1d1b to #ffffff — the same fill cannot be
+   >=3:1 on both. Ten steps re-solved against white, same ten hue angles, same slot order.
+
+   This block must stay AFTER the base block: both are specificity 0-1-0, so source order decides.
+   ============================================================ */
+[data-theme="light"] {
+  --dv-gc-1: #0ca692; --dv-gc-2:  #d47d2e; --dv-gc-3: #4c469f; --dv-gc-4: #1f843d; --dv-gc-5:  #a9559a;
+  --dv-gc-6: #aa9408; --dv-gc-7:  #9d3a68; --dv-gc-8: #939205; --dv-gc-9: #059fd4; --dv-gc-10: #cd5f73;
+
+  /* 7c on white — same hue AND same lightness ORDER per device as the dark set, re-solved against white.
+     All >= 3.1:1 on #ffffff; see the before/after table in 7c for what that headroom bought. */
+  --dv-flow-fixed-consumption:   #286668;
+  --dv-flow-batteries-charging:  #429949;
+  --dv-flow-electric-hob:        #895522;
+  --dv-flow-electrolyser:        #3f89e8;
+  --dv-flow-ev-charging:         #5c229b;
+  --dv-flow-heat-pump:           #c03498;
+  --dv-flow-air-conditioning:    #7b1b2e;
+  --dv-flow-batteries-discharge: #3d8f44;
+  --dv-flow-chp:                 #104b51;
+  --dv-flow-pv:                  #b28d22;
+  --dv-flow-v2g:                 #722290;
+  --dv-flow-wind:                #448bcb;
+  --dv-flow-diesel-generator:    #867f76;
+  --dv-flow-methane-generator:   #5c3424;
+  --dv-flow-hydrogen-fuelcell:   #b12243;
+  --dv-flow-district-heat:       #b06030;
+  --dv-flow-pt-heat:             #c0504a;
 }
