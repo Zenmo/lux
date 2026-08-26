@@ -10,19 +10,19 @@
   // Both button rows are built from lib/results.ts — registry-driven, never hardcoded markup (issue #5) — and
   // every label comes from lib/i18n/labels.ts. Charts the engine can already feed render live; the rest show an
   // honest "nog geen data" state (the AnyLogic gr_chartBlocker analogue).
-  import Panel from './Panel.svelte'
+  import Panel from '../common/Panel.svelte'
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
-  import InfoPopover from './InfoPopover.svelte'
-  import NotBuiltYet from './NotBuiltYet.svelte'
-  import SegmentedControl from './SegmentedControl.svelte'
-  import CapexConfigModal from './CapexConfigModal.svelte'
-  import NetloadHeatmap from './NetloadHeatmap.svelte'
-  import { HEAT_SCALES, type HeatScaleId } from '../netloadHeatmap.js'
-  import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../capexAssets'
-  import { CHART_INFO } from '../chartInfo.js'
-  import { rovingTabs } from '../tablist.js'
-  import { t, tf, modeName, type LabelKey } from '../i18n/labels'
+  import InfoPopover from '../common/InfoPopover.svelte'
+  import NotBuiltYet from '../common/NotBuiltYet.svelte'
+  import SegmentedControl from '../common/SegmentedControl.svelte'
+  import CapexConfigModal from '../input/CapexConfigModal.svelte'
+  import NetloadHeatmap from '../map/NetloadHeatmap.svelte'
+  import { HEAT_SCALES, type HeatScaleId } from '../../netloadHeatmap.js'
+  import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../../capexAssets'
+  import { CHART_INFO } from '../../chartInfo.js'
+  import { rovingTabs } from '../../tablist.js'
+  import { t, tf, modeName, type LabelKey } from '../../i18n/labels'
   import { yearBalanceOption, weekOption, weekSeriesOption, sankeyOption, netLoadOption,
     carrierTotalsOption, carrierTotals,
     batterySocOption, batteryWeekLoadOption, batteryCapacityText,
@@ -36,11 +36,11 @@
     type TotalsPeriod, type PeriodBucket,
     type SankeyData, type NetLoadData, type NetLoadMode, type WeekSlice, type TotalsCarrier,
     type BatteriesData, type BatteryMode, type Co2Data, type CostsData, type AssetFlow,
-    type GtoData, type GelijktijdigheidData } from '../charts.js'
-  import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../format.js'
-  import { getScope } from '../api.js'
+    type GtoData, type GelijktijdigheidData } from '../../charts.js'
+  import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../../format.js'
+  import { getScope } from '../../api.js'
   import { MAX_CHART_SLOTS, activeModes, loadedCharts, overflowCharts,
-    type ResultsMode, type ChartDef } from '../results'
+    type ResultsMode, type ChartDef } from '../../results'
 
   interface TimeParams { steps: number; timeStep_h: number; runEndTime_h: number }
   interface GridRow { id?: string; scope?: string; [k: string]: unknown }

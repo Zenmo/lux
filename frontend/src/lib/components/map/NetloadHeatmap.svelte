@@ -24,12 +24,12 @@
    * Nederlandse teksten staan hier hardcoded, net als in NotBuiltYet en de rest van deze ronde: de
    * locale-tabellen zijn vannacht van de openstaande vertaal-PR's (#42 / #50 / #53) en blijven ongemoeid.
    */
-  import ChartPanel from './ChartPanel.svelte'
+  import ChartPanel from '../output/ChartPanel.svelte'
   import {
     HEAT_SCALES, heatMonths, monthHourPeakGrid, heatScaleRef, heatBandsPresent, netloadHeatmapOption,
     fmtCompact, heatCellTextFits, type HeatScaleId, type HeatNetLoad, type HeatCellText,
-  } from '../netloadHeatmap.js'
-  import { t, tf } from '../i18n/labels.js'
+  } from '../../netloadHeatmap.js'
+  import { t, tf } from '../../i18n/labels.js'
 
   let {
     /** De chronologische kwartierreeks over het jaar, kW. `/results.yearBalance_kW` voor het hele gebied. */

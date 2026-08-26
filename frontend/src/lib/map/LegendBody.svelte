@@ -20,7 +20,7 @@
   // (lib/demoData.ts), dan draagt de groep hier hetzelfde DEMO DATA-badge als in het lagen-paneel.
   // DemoBadge weigert zelf te tekenen voor een id die niet in het register staat, dus dit kan niet
   // per ongeluk aan blijven staan — en het mag nooit weg zolang de id er wél in staat.
-  import DemoBadge from '../components/DemoBadge.svelte'
+  import DemoBadge from '../components/map/DemoBadge.svelte'
   import { t } from '../i18n/labels'
 
   let { groups = [] } = $props()

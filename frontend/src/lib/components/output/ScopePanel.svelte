@@ -6,16 +6,16 @@
   // per-scope-payload — geen nieuwe chartlogica, dus dezelfde faithful drempels/kleuren/assen als het gebied.
   // In het origineel is dit de scope-keuze van UI_Results (v_selectedResultScope GRIDCONNECTION/GRIDNODE):
   // dezelfde charts, ander scope-object; f_activateChartBlocker blokkeert wat een scope niet ondersteunt.
-  import Panel from './Panel.svelte'
+  import Panel from '../common/Panel.svelte'
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
-  import Skeleton from './Skeleton.svelte'
-  import SegmentedControl from './SegmentedControl.svelte'
-  import { getScope, getCoop } from '../api.js'
-  import { t, tf, modeName, type LabelKey } from '../i18n/labels'
+  import Skeleton from '../common/Skeleton.svelte'
+  import SegmentedControl from '../common/SegmentedControl.svelte'
+  import { getScope, getCoop } from '../../api.js'
+  import { t, tf, modeName, type LabelKey } from '../../i18n/labels'
   import { weekOption, sankeyOption, netLoadOption, connectionCostsOption, totalCostsOption,
-    type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData, type CostsData } from '../charts.js'
-  import { fmtMWh, fmt1, fmtEur } from '../format.js'
+    type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData, type CostsData } from '../../charts.js'
+  import { fmtMWh, fmt1, fmtEur } from '../../format.js'
 
   // G4-②: a third scope — 'coop' = the BUILDING TOTAL of a multi-connection building (spec §8, index 0).
   // `id` is then the BAG pand id (display only) and `ids` are the connections the engine aggregates.
