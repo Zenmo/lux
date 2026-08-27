@@ -1,7 +1,7 @@
 {
   "what": "Rows of the UI-string table that no file under frontend/src reads AS A LITERAL. Measured, not guessed: tools/i18n/check-key-parity.mjs. The A-16 sweep of 27 Jul 2026 removed the `map.overlay.toggle` regression (the header button now reads the row) and added one group of 32 rows that ARE read, but through a computed key the checker cannot see.",
   "policy": "This list freezes the debt. A NEW orphan outside a group turns CI red; that is the point. Fixing one (wiring it up, or deleting the row) means deleting its line here in the same commit. A key may only be listed INSIDE a group, so every frozen orphan carries a stated reason.",
-  "cost": "51 truly dead rows plus 47 that are alive but invisible to the checker (98 listed in total, recounted 20 Aug 2026 when the layers menu was trimmed — the older wording said 35 + 32 and was left behind by two later groups, then 38 + 47 before the sun-panel strip added four, then 42 + 47, then 44 + 47); the 51 are text Auke reviews and translates for a screen that never shows it.",
+  "cost": "162 truly dead rows plus 54 that are alive but invisible to the checker (216 listed in total, recounted 26 Aug 2026 when the results-control rewrite left 111 rows of the old results column behind and seven weekday rows joined the computed-key group; 98 before that, recounted 20 Aug 2026 when the layers menu was trimmed — the older wording said 35 + 32 and was left behind by two later groups, then 38 + 47 before the sun-panel strip added four, then 42 + 47, then 44 + 47); the 162 are text Auke reviews and translates for a screen that never shows it.",
   "checkedBy": "tools/i18n/check-key-parity.mjs (own workflow, .github/workflows/ui-strings.yml)",
   "groups": [
     {
@@ -60,7 +60,7 @@
       ]
     },
     {
-      "reason": "READ THROUGH A COMPUTED KEY, not a literal, so the checker cannot see them (it matches quoted strings). The 24 month rows are built by `monthsShort()` / `monthsFull()` in frontend/src/lib/charts.ts and `heatMonths()` in frontend/src/lib/netloadHeatmap.ts as `common.month.short.${i+1}` / `common.month.full.${i+1}`; the eight sankey node names by `sankeyName()` in charts.ts as `chart.sankey.${id}`. All 32 are live on screen — a language switch changes them — and none of them is dead. Added by the A-16 sweep, 27 Jul 2026.",
+      "reason": "READ THROUGH A COMPUTED KEY, not a literal, so the checker cannot see them (it matches quoted strings). The 24 month rows are built by `monthsShort()` / `monthsFull()` in frontend/src/lib/charts.ts and `heatMonths()` in frontend/src/lib/netloadHeatmap.ts as `common.month.short.${i+1}` / `common.month.full.${i+1}`; the eight sankey node names by `sankeyName()` in charts.ts as `chart.sankey.${id}`; the seven weekday rows by `dowShort()` in charts.ts as `common.dow.short.${i+1}`, which names the day on the dated peak-week and peak-day axes. All 39 are live on screen — a language switch changes them — and none of them is dead. Added by the A-16 sweep, 27 Jul 2026; the seven weekday rows on 26 Aug 2026, with the dated profile axes.",
       "keys": [
         "common.month.short.1",
         "common.month.short.2",
@@ -93,7 +93,14 @@
         "chart.sankey.importHeatNet",
         "chart.sankey.importHydrogen",
         "chart.sankey.exportElectricity",
-        "chart.sankey.exportHydrogen"
+        "chart.sankey.exportHydrogen",
+        "common.dow.short.1",
+        "common.dow.short.2",
+        "common.dow.short.3",
+        "common.dow.short.4",
+        "common.dow.short.5",
+        "common.dow.short.6",
+        "common.dow.short.7"
       ]
     },
     {
@@ -155,6 +162,137 @@
         "map.legend.hvStation",
         "map.legend.mainStation",
         "map.legend.lvTrafo"
+      ]
+    },
+    {
+      "reason": "Superseded by the results-control rewrite of the results column, which rebuilt the dimension bar, the period names and the panel captions around a new `rc.` namespace: `results.prof.group.*` became `rc.dim.*` and `rc.panel.*`, `results.prof.period.*` and `results.tot.period.*` became `rc.period.*`, `results.prof.*Caption` became the dated axis labels, and the `bat`, `co2`, `costs`, `key` and `balans` rows went with the panels the rewrite renamed. Measured dead on 26 Aug 2026 against every copy of the results column in the tree that day, so none of them died in the folder reorganisation. Listed rather than deleted: the Dutch and English are worth keeping while the rc. port settles, and deleting a row is one line here plus a regenerate.",
+      "keys": [
+        "results.header.chartGroup",
+        "results.kpi.import",
+        "results.kpi.export",
+        "results.kpi.selfSufficiencyContext",
+        "results.chart.sourcePrefix",
+        "results.chart.noEngineData",
+        "results.co2.contextAll",
+        "results.co2.contextCarrier",
+        "results.balans.mode.year",
+        "results.balans.mode.month",
+        "results.balans.periodGroup",
+        "results.prof.group.period",
+        "results.prof.group.carrier",
+        "results.prof.group.resolution",
+        "results.prof.group.whichDay",
+        "results.prof.period.live",
+        "results.prof.period.live.gap",
+        "results.prof.period.highest",
+        "results.prof.period.lowest",
+        "results.prof.carrier.allGap",
+        "results.prof.day",
+        "results.prof.hourOfYear",
+        "results.tot.period.summerWinter",
+        "results.tot.period.dayNight",
+        "results.tot.period.weekWeekend",
+        "results.tot.gap.carrier",
+        "results.tot.gap.partialYear",
+        "results.bat.mode.winterWeek",
+        "results.bat.mode.summerWeek",
+        "results.radio.notBuiltTitle",
+        "results.radioarea.empty",
+        "results.kpi.hide",
+        "results.kpi.show",
+        "results.export.monthCsv",
+        "results.balans.perQuarter",
+        "results.balans.perMonth",
+        "results.key.belowZero",
+        "results.key.aboveZero",
+        "results.key.feedin",
+        "results.key.offtake",
+        "results.key.vs",
+        "results.prof.viewName",
+        "results.tot.splitName",
+        "results.prof.summerDay",
+        "results.prof.winterDay",
+        "results.prof.weekWinter",
+        "results.prof.weekSummerFeedin",
+        "results.prof.weekSummerLowest",
+        "results.prof.netDayCaption",
+        "results.prof.netYearCaption",
+        "results.prof.summerDayPC",
+        "results.prof.winterDayPC",
+        "results.prof.dayName",
+        "results.prof.consumptionCaption",
+        "results.prof.productionCaption",
+        "results.apparaten.caption1",
+        "results.apparaten.caption2",
+        "results.apparaten.caption3",
+        "results.tot.legendEmpty",
+        "results.tot.hours",
+        "results.tot.shareNote",
+        "results.tot.checkPrefix",
+        "results.tot.checkImport",
+        "results.tot.checkExport",
+        "results.tot.checkAnd",
+        "results.tot.noExport",
+        "results.tot.tableSameYear",
+        "results.tot.tableWholeYear",
+        "results.gc.filterPlaceholder",
+        "results.gc.filterLabel",
+        "results.gc.col.produced",
+        "results.gc.noRows",
+        "results.sankey.caption1",
+        "results.sankey.caption2",
+        "results.net.sortedCaption",
+        "results.net.maxOfftake",
+        "results.net.maxDelivery",
+        "results.bat.overYear",
+        "results.bat.inSummerPeakWeek",
+        "results.bat.inWinterPeakWeek",
+        "results.bat.lifetimeContext",
+        "results.bat.socCaption",
+        "results.bat.fixedWeek",
+        "results.bat.periodGroup",
+        "results.bat.yearLoadNote",
+        "results.co2.carrierGroup",
+        "results.co2.showPie",
+        "results.co2.showMonthly",
+        "results.costs.importContext",
+        "results.costs.exportContext",
+        "results.costs.netContext",
+        "results.costs.carrierGroup",
+        "results.capex.lifetimeTotal",
+        "results.capex.lifetimeCatalogue",
+        "results.capex.overLifetime",
+        "results.gto.deliveryContext",
+        "results.gto.members",
+        "results.conn.notAGc",
+        "results.conn.loading",
+        "results.conn.loadError"
+      ]
+    },
+    {
+      "reason": "The blocked-controls disclosure was taken out of the Energy-hub card. `ehub.coverage` was its summary line, `ehub.blocked.header` its heading and `ehub.blockedExtra` the note under each switched-off control; the markup is gone while three of its rules survive unused in the same file's style block (frontend/src/lib/components/input/EHubCard.svelte:611-617, which svelte-check reports as unused CSS selectors). `ehub.slots.honesty` is a single dropped paragraph rather than a dropped screen: it was the note saying the scenario slots live only in this browser, and the other 31 rows of `ehub.slots.*` are all still read. 26 Aug 2026.",
+      "keys": [
+        "ehub.coverage",
+        "ehub.blocked.header",
+        "ehub.slots.honesty",
+        "ehub.blockedExtra"
+      ]
+    },
+    {
+      "reason": "Added ahead of their use by the results-control rewrite: the column reads 99 of its 103 `rc.` rows, and these four name behaviour it does not have yet — a per-selection 'cannot be answered' line, the note that Flows is always a whole year, the mean-value suffix in a legend row, and the chart-export tooltip. Same category as the F1/F2 rows above: the row exists, the code that would render it does not name it. 26 Aug 2026.",
+      "keys": [
+        "rc.scope.notHere",
+        "rc.flows.note",
+        "rc.legend.mean",
+        "rc.export.tip"
+      ]
+    },
+    {
+      "reason": "Three generic words left over from the results-control rewrite, which now names these things in its own namespace: `rc.dim.view` carries 'Weergave', and the year/electricity captions were folded into the period and carrier rows. Kept because they are the kind of plain label a later screen reaches for. 26 Aug 2026.",
+      "keys": [
+        "common.view",
+        "common.yearOverview",
+        "common.electricityOnly"
       ]
     }
   ]
