@@ -1077,8 +1077,11 @@
     try {
       const [cat, res] = await Promise.all([getCatalog(set), getResults(set)])
       if (cancelled()) return
+      // The standings the ENGINE currently holds. Kept aside because the hash application below compares
+      // against them.
+      const engineValues = initSliderValues(cat)
       catalog = cat
-      sliderValues = initSliderValues(cat)
+      sliderValues = engineValues
       data = res
       live = true
       // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
@@ -1091,19 +1094,41 @@
         ehubState.flows = cs.flows ?? []
         ehubState.hasContracts = !!cs.hasContracts
       }).catch(() => {})
-      // Gedeelde staat uit de URL eenmalig toepassen (na het vastleggen van de Huidige-baseline hierboven).
-      if (pendingHashApply && (pendingHashApply.s || pendingHashApply.sc)) {
+      // Apply the shared state from the URL once — but ONLY the DIFFERENCE against the engine state.
+      //
+      // The $effect further down writes the CURRENT standings to the hash continuously, so after an ordinary
+      // reload the hash holds, by construction, exactly what the engine already has. Posting that back
+      // unchanged cost a full rapid run per refresh, and it did not stop at lost time: step 2 of handleValues
+      // flips the scenario to "Custom", and the businesspark scenario branch even loads a FRESH model — which
+      // drops the session's capacity-sharing contracts and company baselines. A REAL share link from a
+      // colleague does differ from the engine state and is applied below exactly as before; only a refresh of
+      // one's own session now does nothing.
+      const hashState = pendingHashApply
+      pendingHashApply = null
+      if (hashState) {
         const body = {}
-        if (pendingHashApply.sc) body.scenario = pendingHashApply.sc
-        if (pendingHashApply.s) body.values = pendingHashApply.s
-        pendingHashApply = null
-        postValues(set, body).then(async (r2) => {
-          if (cancelled()) return
-          data = r2
-          try { const cat2 = await getCatalog(set); if (!cancelled()) { catalog = cat2; sliderValues = initSliderValues(cat2) } } catch { /* ignore */ }
-        }).catch(() => {})
-      } else {
-        pendingHashApply = null
+        if (hashState.sc && hashState.sc !== cat.scenario) body.scenario = hashState.sc
+        if (hashState.s) {
+          const changedValues = {}
+          for (const [id, value] of Object.entries(hashState.s)) {
+            // Skip ids this catalog no longer serves; standings that already match need no reapplying.
+            if (id in engineValues && !Object.is(engineValues[id], value)) changedValues[id] = value
+          }
+          // On a scenario switch ALL values go along: the scenario moves the sliders itself, so a difference
+          // taken before that switch says nothing about what still needs adjusting after the presets land.
+          if (body.scenario) Object.assign(changedValues, hashState.s)
+          if (Object.keys(changedValues).length) body.values = changedValues
+        }
+        if (body.scenario || body.values) {
+          postValues(set, body).then(async (recomputed) => {
+            if (cancelled()) return
+            data = recomputed
+            try {
+              const freshCatalog = await getCatalog(set)
+              if (!cancelled()) { catalog = freshCatalog; sliderValues = initSliderValues(freshCatalog) }
+            } catch { /* ignore */ }
+          }).catch(() => {})
+        }
       }
     } catch {
       // Engine server not running -> static snapshot, read-only.
