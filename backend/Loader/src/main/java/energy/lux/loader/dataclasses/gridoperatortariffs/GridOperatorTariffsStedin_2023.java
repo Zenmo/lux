@@ -101,7 +101,7 @@ public class GridOperatorTariffsStedin_2023 implements I_GridOperatorTariffs {
 	/**
      * Default constructor
      */
-    public J_GridOperatorTariffsStedin_2023() {
+    public GridOperatorTariffsStedin_2023() {
     }
 
     public double getPhysicalCapacityCost_eurpyr(J_ConnectionMetaData connectionMetaData){
