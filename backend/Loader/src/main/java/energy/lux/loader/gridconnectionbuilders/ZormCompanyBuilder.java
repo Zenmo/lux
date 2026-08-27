@@ -219,7 +219,7 @@ public class ZormCompanyBuilder {
 
     protected List<com.zenmo.zummon.companysurvey.Survey> getSurveys(ProjectSettings project, User user){
         //Connect with API to database
-        Vallum vallum = new Vallum(user.PROJECT_CLIENT_ID(), user.PROJECT_CLIENT_SECRET());
+        Vallum vallum = new Vallum(user.VALLUM_CLIENT_ID(), user.VALLUM_CLIENT_SECRET());
 
         List<com.zenmo.zummon.companysurvey.Survey> surveys = new ArrayList<>();
 
