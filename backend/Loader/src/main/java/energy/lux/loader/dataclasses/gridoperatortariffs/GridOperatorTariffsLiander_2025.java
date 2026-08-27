@@ -7,21 +7,9 @@ import energy.lux.engine.dataclasses.J_ConnectionMetaData;
 import energy.lux.engine.optionlists.OL_ConnectionSizeType;
 
 /**
- * J_GridOperatorTariffsLiander_2025
+ * GridOperatorTariffsLiander_2025
  */
-
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-
-@JsonAutoDetect(
-    fieldVisibility = Visibility.ANY,    //
-    getterVisibility = Visibility.NONE,
-    isGetterVisibility = Visibility.NONE,
-    setterVisibility = Visibility.NONE,
-    creatorVisibility = Visibility.NONE
-)
-
-public class J_GridOperatorTariffsLiander_2025 implements I_GridOperatorTariffs {
+public class GridOperatorTariffsLiander_2025 implements I_GridOperatorTariffs {
 	//Data source: https://www.acm.nl/system/files/documents/tarievenblad-liander-elektriciteit-2025.xlsx   (Bijlage 2a + 2b bij Tarievenbesluit Elektriciteit 2025 Liander)
 	//			&& https://www.liander.nl/-/media/files/tarieven/consument/2025/jaarlijkse-netwerkkosten-stroom-2025.pdf   (kleinverbruik, incl. meetdienst)
 	//			&& https://www.liander.nl/-/media/files/tarieven/grootzakelijk/tarieven-2025/tarieven-voor-aansluiting-en-transport-elektriciteit-2025.pdf?v=1&d=20241129T122349Z	(grootverbruik, incl. meetdienst)
@@ -130,7 +118,7 @@ public class J_GridOperatorTariffsLiander_2025 implements I_GridOperatorTariffs 
 	/**
      * Default constructor
      */
-    public J_GridOperatorTariffsLiander_2025() {
+    public GridOperatorTariffsLiander_2025() {
     }
 
     public double getPhysicalCapacityCost_eurpyr(J_ConnectionMetaData connectionMetaData){

@@ -7,25 +7,28 @@ import energy.lux.engine.dataclasses.J_ConnectionMetaData;
 import energy.lux.engine.optionlists.OL_ConnectionSizeType;
 
 /**
- * J_GridOperatorTariffsLiander_2026
+ * GridOperatorTariffsLiander_2026
  */
-
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-
-@JsonAutoDetect(
-    fieldVisibility = Visibility.ANY,    //
-    getterVisibility = Visibility.NONE,
-    isGetterVisibility = Visibility.NONE,
-    setterVisibility = Visibility.NONE,
-    creatorVisibility = Visibility.NONE
-)
-
-public class J_GridOperatorTariffsLiander_2026 implements I_GridOperatorTariffs {
+public class GridOperatorTariffsLiander_2026 implements I_GridOperatorTariffs {
 	//Data source: https://www.acm.nl/system/files/documents/tarievenblad-liander-elektriciteit-2026.xlsx   (Bijlage 2a + 2b bij Tarievenbesluit Elektriciteit 2026 Liander)
 	//			&& https://www.liander.nl/tarieven  (kleinverbruik tariefblad 2026, sectie Meetdienst)
-	//GEGENEREERD uit bovenstaande bronnen; structuur gelijk aan de J_GridOperatorTariffsLiander_2025 klasse.
 
+	//Additional Info:
+	/*
+		Opbouw kleinverbruiktarief (Liander publiceert dit expliciet als 3 delen):
+		aansluitdienst (periodieke aansluitvergoeding) + transportdienst (vastrecht + capaciteitstarief) + meetdienst.
+		Dat is precies de opsplitsing die deze klasse aanhoudt:
+			periodicalPhyscialConnectionCapacityCosts	= aansluitdienst + meetdienst
+			transportCostsTable_smallConnections		= capaciteitstarief transport
+			transportCostsVastRecht_smallConnections	= vastrecht transport
+
+		Verschillen t.o.v. Enexis (deelmarktgrenzen, bijlage 2b):
+		- Liander kent GEEN aparte MS-Transport deelmarkt ("nvt" in bijlage 2b), waar Enexis MS-Transport
+		  en MS-Distributie apart tarifeert. Liander heeft één MS deelmarkt.
+		- Liander kent WEL een eigen HS deelmarkt (110-150 kV), die bij Enexis "n.v.t. ingaande 2009" is.
+		- De grenzen liggen anders: Trafo MS/LS t/m 136 kW (Enexis 125 kW) en MS t/m 2 MW (Enexis 1500 kW).
+	*/
+	
 	double vat_fr = 0.21; // 21% BTW
 
 	double measurementServiceCostSmallConnection_eurpday = 38.0695/365;	//meetdienst 38.0695 EUR/jaar
@@ -97,7 +100,7 @@ public class J_GridOperatorTariffsLiander_2026 implements I_GridOperatorTariffs 
 	/**
      * Default constructor
      */
-    public J_GridOperatorTariffsLiander_2026() {
+    public GridOperatorTariffsLiander_2026() {
     }
 
     public double getPhysicalCapacityCost_eurpyr(J_ConnectionMetaData connectionMetaData){

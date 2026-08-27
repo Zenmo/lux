@@ -7,21 +7,9 @@ import energy.lux.engine.dataclasses.J_ConnectionMetaData;
 import energy.lux.engine.optionlists.OL_ConnectionSizeType;
 
 /**
- * J_GridOperatorTariffsStedin_2025
+ * GridOperatorTariffsStedin_2025
  */
-
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-
-@JsonAutoDetect(
-    fieldVisibility = Visibility.ANY,    //
-    getterVisibility = Visibility.NONE,
-    isGetterVisibility = Visibility.NONE,
-    setterVisibility = Visibility.NONE,
-    creatorVisibility = Visibility.NONE
-)
-
-public class J_GridOperatorTariffsStedin_2025 implements I_GridOperatorTariffs {
+public class GridOperatorTariffsStedin_2025 implements I_GridOperatorTariffs {
 	//Data source: https://www.acm.nl/system/files/documents/tarievenblad-stedin-elektriciteit-2025.xlsx   (Bijlage 2a + 2b bij Tarievenbesluit Elektriciteit 2025 Stedin)
 	//			&&	https://www.stedin.net/-/media/project/online/files/tarieven/tarieven-2025/tarieven-2025-elektriciteit-kleinverbruik.pdf   (kleinverbruik, incl. metertarief)
 
@@ -126,7 +114,7 @@ public class J_GridOperatorTariffsStedin_2025 implements I_GridOperatorTariffs {
 	/**
      * Default constructor
      */
-    public J_GridOperatorTariffsStedin_2025() {
+    public GridOperatorTariffsStedin_2025() {
     }
 
     public double getPhysicalCapacityCost_eurpyr(J_ConnectionMetaData connectionMetaData){

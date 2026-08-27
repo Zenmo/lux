@@ -7,24 +7,27 @@ import energy.lux.engine.dataclasses.J_ConnectionMetaData;
 import energy.lux.engine.optionlists.OL_ConnectionSizeType;
 
 /**
- * J_GridOperatorTariffsEnexis_2023
+ * GridOperatorTariffsEnexis_2023
  */
-
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-
-@JsonAutoDetect(
-    fieldVisibility = Visibility.ANY,    //
-    getterVisibility = Visibility.NONE,
-    isGetterVisibility = Visibility.NONE,
-    setterVisibility = Visibility.NONE,
-    creatorVisibility = Visibility.NONE
-)
-
-public class J_GridOperatorTariffsEnexis_2023 implements I_GridOperatorTariffs {
+public class GridOperatorTariffsEnexis_2023 implements I_GridOperatorTariffs {
 	//Data source: https://www.acm.nl/system/files/documents/tarievenblad-enexis-elektriciteit-2023.xlsx   (Bijlage 2a + 2b bij Tarievenbesluit Elektriciteit 2023 Enexis)
 	//			&& https://www.enexis.nl/tarieven/oudere-tarieven  (kleinverbruik tariefblad 2023, meetdienst EUR/dag)
-	//GEGENEREERD uit bovenstaande bronnen; structuur gelijk aan de J_GridOperatorTariffsEnexis_2025 klasse.
+
+	//Additional Info:
+	/*
+		Opbouw transporttarief
+		Het transporttarief bestaat uit twee delen, een vast en een variabel
+		deel. Het vaste deel, ‘vastrecht transport- dienst’, is een vast
+		bedrag per jaar. Als u zowel afneemt als (terug)levert wordt het
+		vastrecht transportdienst gebaseerd op de contractwaarde
+		levering. Het variabele deel wordt berekend op basis van de totale
+		omvang van de getransporteerde kilowatt-uren, het
+		gecontracteerde transportvermogen en het maandelijks gemeten
+		maximum transportvermogen. Voor het terugleveren van
+		elektriciteit betaalt u geen variabele transportkosten. 
+		
+		//Vraag: Gecontracteerd vermogen kosten dan gelijk aan delivery kW + feedin kW ? Wordt niet vermeld.
+	*/
 
 	double vat_fr = 0.21; // 21% BTW
 
@@ -109,7 +112,7 @@ public class J_GridOperatorTariffsEnexis_2023 implements I_GridOperatorTariffs {
 	/**
      * Default constructor
      */
-    public J_GridOperatorTariffsEnexis_2023() {
+    public GridOperatorTariffsEnexis_2023() {
     }
 
     public double getPhysicalCapacityCost_eurpyr(J_ConnectionMetaData connectionMetaData){

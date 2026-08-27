@@ -7,25 +7,31 @@ import energy.lux.engine.dataclasses.J_ConnectionMetaData;
 import energy.lux.engine.optionlists.OL_ConnectionSizeType;
 
 /**
- * J_GridOperatorTariffsStedin_2023
+ * GridOperatorTariffsStedin_2023
  */
-
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-
-@JsonAutoDetect(
-    fieldVisibility = Visibility.ANY,    //
-    getterVisibility = Visibility.NONE,
-    isGetterVisibility = Visibility.NONE,
-    setterVisibility = Visibility.NONE,
-    creatorVisibility = Visibility.NONE
-)
-
-public class J_GridOperatorTariffsStedin_2023 implements I_GridOperatorTariffs {
+public class GridOperatorTariffsStedin_2023 implements I_GridOperatorTariffs {
 	//Data source: https://www.acm.nl/system/files/documents/tarievenblad-stedin-elektriciteit-2023.xlsx   (Bijlage 2a + 2b bij Tarievenbesluit Elektriciteit 2023 Stedin)
 	//			&& https://www.stedin.net/tarieven/download-tarieven  (kleinverbruik tariefblad 2023, tabel Metertarieven)
-	//GEGENEREERD uit bovenstaande bronnen; structuur gelijk aan de J_GridOperatorTariffsStedin_2025 klasse.
 
+	//Additional Info:
+	/*
+		Opbouw kleinverbruiktarief (Stedin voorbeeldberekening, tabel 5):
+		vastrecht transport + capaciteitstarief transport + periodieke aansluitvergoeding + meettarief.
+		Dat is precies de opsplitsing die deze klasse aanhoudt:
+			periodicalPhyscialConnectionCapacityCosts	= periodieke aansluitvergoeding + meettarief
+			transportCostsTable_smallConnections		= capaciteitstarief transport
+			transportCostsVastRecht_smallConnections	= vastrecht transport
+
+		Stedin tariefblad kleinverbruik: "Bij afnemers die uitsluitend terug leveren over hun aansluiting
+		brengt Stedin geen capaciteitstarief in rekening." -> zelfde systematiek als Enexis.
+
+		Verschillen t.o.v. Enexis (deelmarktgrenzen, bijlage 2b):
+		- Stedin kent GEEN aparte MS-Transport deelmarkt ("NVT" in bijlage 2b), waar Enexis MS-Transport
+		  en MS-Distributie apart tarifeert. Stedin heeft één MS deelmarkt.
+		- Stedin kent geen HS deelmarkt ("NVT").
+		- De grenzen liggen anders: Trafo MS/LS t/m 150 kW (Enexis 125 kW).
+	*/
+	
 	double vat_fr = 0.21; // 21% BTW
 
 	double measurementServiceCostSmallConnection_eurpday = 13.77/365;	//meetdienst 13.77 EUR/jaar
