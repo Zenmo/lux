@@ -11,20 +11,22 @@
 //     same events, same file path, so App.svelte is not touched and the diff against main stays small;
 //   • variant.ts, the three .env.variant-* files, the four dev:variant* scripts, this script and
 //     dev-variants.mjs are deleted;
-//   • the two comparison-only label rows are dropped from the string table.
+//   • every `map.node.*` label row the surviving design does not read is dropped from the string table and
+//     from the frozen-Dutch manifest — which rows those are depends on which design stayed, so it is
+//     measured against the remaining source rather than listed here.
 //
 // The intended flow (the "replicate a single variant into a new branch" half of the issue):
 //
 //   git switch -c FrontendUIfixes_151_variantB FrontendUIfixes_151_gridnode_downstream_list
 //   node tools/pick-node-picker-variant.mjs b
-//   node tools/i18n/generate-i18n-docs.mjs && node tools/i18n/freeze-nl.mjs --write
+//   node tools/i18n/generate-i18n-docs.mjs
 //   npm run check
 //   git commit -am "GridNode downstream pop-up (design B)"
 //
 // It rewrites the working tree and commits nothing: `git diff` is the review, `git checkout .` is the undo.
 //
 // Exit 0 = done. Exit 1 = refused (see the message). Exit 2 = setup problem.
-import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -70,7 +72,7 @@ const read = (path) => readFileSync(path, 'utf8')
 // ── 1. the dispatcher becomes a plain wrapper ────────────────────────────────────────────────────────────
 // It keeps its NAME and its PATH so App.svelte does not change: one import, one mount site, one prop list,
 // whichever design won. What disappears is everything that made it a switch.
-write(join(PICKER, 'NodePicker.svelte'), `<script lang="ts">
+const WRAPPER = `<script lang="ts">
   // The GridNode pop-up (issue #151): what hangs DIRECTLY under the clicked grid node.
   //
   // Design ${UP} — "${VARIANTS[pick]}" — chosen out of the three that ran side by side on
@@ -97,13 +99,16 @@ write(join(PICKER, 'NodePicker.svelte'), `<script lang="ts">
 </script>
 
 <NodePicker${UP} {down} {selectedId} {onpick} {onclose} />
-`)
+`
+write(join(PICKER, 'NodePicker.svelte'), WRAPPER)
 
 // ── 2. the rejected designs, the switch and the two dev harnesses ────────────────────────────────────────
+const gone = new Set()
+const dropSource = (path) => { gone.add(path); remove(path) }
 for (const v of Object.keys(VARIANTS)) {
-  if (v !== pick) remove(join(PICKER, `NodePicker${v.toUpperCase()}.svelte`))
+  if (v !== pick) dropSource(join(PICKER, `NodePicker${v.toUpperCase()}.svelte`))
 }
-remove(join(PICKER, 'variant.ts'))
+dropSource(join(PICKER, 'variant.ts'))
 remove(join(REPO, 'tools', 'dev-variants.mjs'))
 for (const v of Object.keys(VARIANTS)) remove(join(REPO, 'demo', 'frontend', `.env.variant-${v}`))
 // And itself: a branch that carries one design has nothing left to pick. Node has already read this file
@@ -132,43 +137,60 @@ if (existsSync(LAUNCH)) {
   if (launch.configurations.length !== before) write(LAUNCH, JSON.stringify(launch, null, 2) + '\n')
 }
 
-// ── 5. the two comparison-only label rows ────────────────────────────────────────────────────────────────
-// Every other `map.node.*` row is used by the design itself and stays. These three describe the strip that
-// no longer exists, and `check-key-parity.mjs` fails a branch that keeps a dead row.
+// ── 5. the `map.node.*` rows the surviving design does not read ──────────────────────────────────────────
+// Not a fixed list. Three rows describe the comparison strip, and the rest split unevenly over the designs:
+// `map.node.up` and the two fold labels are C's, `map.node.load` is A's and C's, `map.node.search` is B's.
+// Which rows go therefore depends on which design stayed, and hard-coding that per variant is a table that
+// would rot the first time a design gains or loses a line. So: read the tree as it will look after this run
+// and drop every `map.node.*` key that no longer appears in it — the same question `check-key-parity.mjs`
+// asks, asked here first so its answer is already clean.
 {
+  /** Every source file that will still be there afterwards, with the new wrapper standing in for the old one. */
+  const survivingSource = (() => {
+    const parts = [WRAPPER]
+    const walk = (dir) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, entry.name)
+        if (entry.isDirectory()) { walk(p); continue }
+        if (gone.has(p) || p === join(PICKER, 'NodePicker.svelte') || p === LABELS) continue
+        if (/\.(svelte|ts|js)$/.test(p)) parts.push(read(p))
+      }
+    }
+    walk(join(REPO, 'frontend', 'src'))
+    return parts.join('\n')
+  })()
+
   let labels = read(LABELS)
+  /** Cut one row, plus the JSDoc line directly above it when there is one, so no orphan comment is left. */
   const strip = (key) => {
     const line = labels.split('\n').find((l) => l.includes(`'${key}':`))
-    // Loudly, not silently: a row that is not where this script expects it means the table has moved, and a
-    // quiet skip leaves a dead row behind for check-key-parity.mjs to fail on later and further away.
-    if (!line) {
-      console.error(`refusing: no row \`${key}\` in ${LABELS}. The string table has moved; edit by hand.`)
-      process.exit(1)
-    }
+    if (!line) return false
     const idx = labels.indexOf(line)
-    // Take the JSDoc line directly above it too, when there is one, so no orphan comment is left behind.
     const head = labels.lastIndexOf('\n', idx - 2)
     const prev = labels.slice(head + 1, idx)
     const from = /^\s*\/\*\*.*\*\/\s*$/.test(prev) ? head + 1 : idx
     labels = labels.slice(0, from) + labels.slice(idx + line.length + 1)
+    return true
   }
-  // Bottom-up: each `strip` also takes the JSDoc line directly above its row, and starting with the last row
-  // keeps every remaining row's own comment where the next `strip` expects to find it.
-  strip('map.node.variantUrl')
-  strip('map.node.variantHint')
-  strip('map.node.variant')
+
+  const keys = [...labels.matchAll(/^\s*'(map\.node\.[^']+)':/gm)].map((m) => m[1])
+  // Last row first: each cut also takes the comment above it, and going bottom-up keeps every remaining
+  // row's own comment where the next cut expects to find it.
+  const dead = keys.filter((k) => !survivingSource.includes(`'${k}'`)).reverse()
+  for (const k of dead) strip(k)
   write(LABELS, labels)
 
-  // …and out of the frozen-Dutch manifest in the same breath. Removing the rows without this would leave
-  // three REMOVED findings for `freeze-nl.mjs --check`, and the obvious fix for those (`--write`) would
-  // also re-bless every OTHER row that has drifted on main — which is the one thing that guard exists to
-  // prevent. Dropping exactly the three keys this script removed keeps the manifest honest and needs no
-  // approval step.
+  // …and out of the frozen-Dutch manifest in the same breath. Removing rows without this would leave one
+  // REMOVED finding each for `freeze-nl.mjs --check`, and the obvious fix for those (`--write`) would also
+  // re-bless every OTHER row that has drifted on main — the one thing that guard exists to prevent. Dropping
+  // exactly the keys this script removed keeps the manifest honest and needs no approval step.
   const frozenRaw = read(FREEZE)
   const frozen = JSON.parse(frozenRaw)
-  for (const key of ['map.node.variant', 'map.node.variantHint', 'map.node.variantUrl']) delete frozen.rows[key]
+  for (const key of dead) delete frozen.rows[key]
   const eol = frozenRaw.includes('\r\n') ? '\r\n' : '\n'
   write(FREEZE, JSON.stringify(frozen, null, 2).split('\n').join(eol) + eol)
+  console.log(`dropped ${dead.length} label row(s) design ${UP} does not read: ${dead.join(', ')}`)
+  console.log('')
 }
 
 // ── report ───────────────────────────────────────────────────────────────────────────────────────────────

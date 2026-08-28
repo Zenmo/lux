@@ -138,9 +138,10 @@ the diff against `main` is just the feature. The full flow:
 git switch -c FrontendUIfixes_151_variantB FrontendUIfixes_151_gridnode_downstream_list
 ```
 
-Then run the pick command above, `node tools/i18n/generate-i18n-docs.mjs`,
-`node tools/i18n/freeze-nl.mjs --write`, `npm run check`, delete this README section, and commit.
-Add `--dry-run` to the pick command to see the file list without touching anything.
+Then run the pick command above, `node tools/i18n/generate-i18n-docs.mjs`, `npm run check`, delete
+this README section, and commit. The pick command also prunes the label rows and the frozen-Dutch
+manifest, so there is no `freeze-nl.mjs --write` step. Add `--dry-run` to see the file list without
+touching anything.
 
 Run containerized
 ---
