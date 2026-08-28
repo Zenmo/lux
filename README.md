@@ -36,7 +36,7 @@ start-lux.bat
 
 It checks the prerequisites below, compiles the backend — always, and it stops on a compile error
 instead of running an older build — starts backend and frontend each in its own window, waits until
-both really answer, and only then opens <http://localhost:5175/>. Press Ctrl-C in the start window to
+both really answer, and only then opens <http://localhost:5201/>. Press Ctrl-C in the start window to
 stop both again. Expect roughly a minute before the browser opens; most of that is the engine loading
 the demo data set, and the first run also installs the frontend packages.
 
@@ -96,7 +96,51 @@ npm install --include=dev
 npm run dev
 ```
 
-Navigate to [http://localhost:5175/](http://localhost:5175/)
+Navigate to [http://localhost:5201/](http://localhost:5201/)
+
+Comparing the three GridNode pop-up designs (issue #151)
+---
+
+Clicking a grid node on the map opens a pop-up listing what hangs **directly** under it: the netlussen
+(MS-rings, node type `SUBMV`) in their own group, then the transformers and stations, then the grid
+connections. This branch carries **three designs of that pop-up** so they can be compared in a running
+app rather than in screenshots:
+
+| Design | What it tries | URL |
+| --- | --- | --- |
+| **A — Lijst** | The building address-picker's own shape, applied to a node. Familiar, smallest. | <http://localhost:5201/> |
+| **B — Belastingkaarten** | A load bar per child, collapsible groups, a search box on long lists. | <http://localhost:5202/> |
+| **C — Schema** | One hop of the grid drawn instead of listed; connections as chips. | <http://localhost:5203/> |
+
+Start the engine as described above, then all three dev servers at once:
+
+```bash
+npm run dev:variants
+```
+
+Ctrl-C stops all three. `node tools/dev-variants.mjs a c` starts a subset. Every URL also accepts
+`?nodepicker=a|b|c`, and the strip under the pop-up switches design in place — so one port is enough
+when comparing two designs on the same click.
+
+### Lifting the winning design into its own branch
+
+The three designs, the switch, the query parameter, the `.env.variant-*` files and the dev runner all
+belong to this comparison branch. One command removes everything but the chosen design:
+
+```bash
+node tools/pick-node-picker-variant.mjs b
+```
+
+What is left is one component at the same path with the same props, so `App.svelte` is untouched and
+the diff against `main` is just the feature. The full flow:
+
+```bash
+git switch -c FrontendUIfixes_151_variantB FrontendUIfixes_151_gridnode_downstream_list
+```
+
+Then run the pick command above, `node tools/i18n/generate-i18n-docs.mjs`,
+`node tools/i18n/freeze-nl.mjs --write`, `npm run check`, delete this README section, and commit.
+Add `--dry-run` to the pick command to see the file list without touching anything.
 
 Run containerized
 ---

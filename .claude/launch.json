@@ -4,16 +4,51 @@
     {
       "name": "lux-frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "cwd": "demo/frontend",
       "port": 5173
     },
     {
       "name": "design-v22",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["serve.mjs"],
+      "runtimeArgs": [
+        "serve.mjs"
+      ],
       "cwd": "new_ui_design",
       "port": 5184
+    },
+    {
+      "name": "lux-frontend-variant-a",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:variant-a"
+      ],
+      "cwd": "demo/frontend",
+      "port": 5201
+    },
+    {
+      "name": "lux-frontend-variant-b",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:variant-b"
+      ],
+      "cwd": "demo/frontend",
+      "port": 5202
+    },
+    {
+      "name": "lux-frontend-variant-c",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:variant-c"
+      ],
+      "cwd": "demo/frontend",
+      "port": 5203
     }
   ]
 }

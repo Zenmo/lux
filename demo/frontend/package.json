@@ -8,6 +8,10 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:variants": "node ../../tools/dev-variants.mjs",
+    "dev:variant-a": "vite --mode variant-a --port 5201 --strictPort",
+    "dev:variant-b": "vite --mode variant-b --port 5202 --strictPort",
+    "dev:variant-c": "vite --mode variant-c --port 5203 --strictPort",
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json"

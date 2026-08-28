@@ -14,6 +14,7 @@
   import MapView from './components/map/MapView.svelte'
   import MapOverlayStrip from './components/map/MapOverlayStrip.svelte'
   import GcPicker from './components/map/GcPicker.svelte'
+  import NodePicker from './components/map/nodePicker/NodePicker.svelte'
   import FilterPanel from './components/input/FilterPanel.svelte'
   import EHubCard from './components/input/EHubCard.svelte'
   import EHubSelectionBanner from './components/input/EHubSelectionBanner.svelte'
@@ -166,7 +167,32 @@
     if (live && data?.gridConnections?.some((g) => g.id === id)) scopeSel = { type: 'gc', id }
   }
   function onMapSelectNode(id) {
+    // De pop-up van issue #151 gaat OOK zonder engine open: hij leest de topologie uit /geo, en /geo is er in
+    // beide modi. Het detailpaneel rechts blijft live-only — daar hangt wél een /scope-aanroep onder.
+    nodeSel = id
     if (live) scopeSel = { type: 'node', id }
+  }
+
+  // ── De stroomafwaartse lijst van een trafoknoop (issue #151) ────────────────────────────────────────────
+  /** De trafoknoop waarvoor de pop-up open staat. Los van `scopeSel`, dat live-only is. */
+  let nodeSel = $state(null)
+  // Zonder /geo is er geen ouderketen, en dan is er niets te tonen: de pop-up leest de topologie uit /geo en
+  // uit niets anders. MET /geo gaat hij ALTIJD open, ook voor een knoop zonder kinderen — dan zegt hij dat.
+  // Een klik die soms wel en soms geen kader oplevert is erger dan een kader dat "hier hangt niets onder"
+  // zegt; in de demodatasets komt dat geval trouwens niet voor, elke trafo draagt aansluitingen.
+  const showNodePicker = $derived(!!nodeSel && !!geo)
+  /** Welke rij de huidige resultaat-scope is, zodat de lijst laat zien waar je staat. */
+  const nodePickerSelectedId = $derived(scopeSel?.id ?? selectedGcId ?? nodeSel)
+  /**
+   * Een keuze uit de lijst. Een KNOOP is een stap dieper: de pop-up verspringt naar die knoop en toont zijn
+   * eigen kinderen (variant C heeft daar zijn "naar boven"-knop voor als tegenhanger). Een AANSLUITING is een
+   * eindpunt: die zet alleen de scope en laat de pop-up staan op de knoop waar je hem vond — precies zoals de
+   * adreskeuze van een pand blijft staan terwijl je er doorheen loopt.
+   */
+  function pickDownstream(sel) {
+    if (sel.type === 'node') { buildingSel = null; onMapSelectNode(sel.id); return }
+    buildingSel = null
+    onMapSelect(sel.id)
   }
 
   // ── G4-④ Bedrijfsscherm (UI_company): "selecteer een aansluiting" ────────────────────────────────────────
@@ -226,6 +252,7 @@
 
   function clearMapSelection() {
     buildingSel = null
+    nodeSel = null
     selectedGcId = null
     scopeSel = null
   }
@@ -242,8 +269,8 @@
   // waren onklikbaar en 3 gemengde panden misten hun enquêtebedrijf in de adreskeuze.
   registerMapClickHandler('DEFAULT', (p) => {
     if (p.nodeId) { buildingSel = null; onMapSelectNode(p.nodeId); return }
-    if (p.building) { selectBuilding({ ...p.building, connIds: clickedConnIds(p) }); return }
-    if (p.gcId) { buildingSel = null; onMapSelect(p.gcId); return }
+    if (p.building) { nodeSel = null; selectBuilding({ ...p.building, connIds: clickedConnIds(p) }); return }
+    if (p.gcId) { buildingSel = null; nodeSel = null; onMapSelect(p.gcId); return }
     clearMapSelection()  // niets geraakt: f_selectEnergyModel() — de staart van f_selectGISRegion
   })
   const onMapBuilding = (b) => dispatchMapClick({ lngLat: b.lngLat, building: { pandid: b.pandid, connIds: b.connIds } })
@@ -1692,9 +1719,21 @@
   </div>
 {/if}
 
+<!-- Trafoklik: wat er DIRECT onder deze knoop hangt (issue #151). Zelfde plek en zelfde breedte-orde als de
+     adreskeuze hierboven — het zijn twee leden van dezelfde familie, en ze sluiten elkaar uit omdat elke klik
+     de ander wist. Iets breder, want deze lijst draagt drie groepen in plaats van één. -->
+{#if showNodePicker}
+  <div class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(380px,92vw)] -translate-x-1/2">
+    <NodePicker nodeId={nodeSel} {geo} {data}
+                selectedId={nodePickerSelectedId}
+                onpick={pickDownstream}
+                onclose={clearMapSelection} />
+  </div>
+{/if}
+
 <!-- Kaart-detail (mini-kaart): bij klik op een aansluiting ZONDER live detailpaneel (statische modus, of
      detailpaneel gesloten). In live-modus neemt het per-scope-detailpaneel rechts het over (L5.4). -->
-{#if selectedGc && !(live && scopeSel) && !showPicker}
+{#if selectedGc && !(live && scopeSel) && !showPicker && !showNodePicker}
   <div class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(360px,92vw)] -translate-x-1/2 lux-panel p-4">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">

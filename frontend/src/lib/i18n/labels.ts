@@ -173,6 +173,39 @@ export const LABELS = {
   'map.building.close': { nl: 'Sluiten', en: 'Close' },
   'map.selection.clear': { nl: 'Selectie wissen', en: 'Clear selection' },
 
+  // --- GridNode click: what hangs directly under it (lux2, issue #151) --------------------------------------
+  // No remake counterpart: the AnyLogic source has no downstream list for a grid node at all — a trafo click
+  // there only swaps the results scope. These rows are lux2-own and phrased after the building picker above,
+  // so the two pop-ups read as one family. The three designs SHARE this table; a variant that needed its own
+  // wording would be a different feature, not a different design.
+  'map.node.title': { nl: '{type}: {id}', en: '{type}: {id}' },
+  'map.node.hint': { nl: 'Direct aangesloten, één stap stroomafwaarts. Kies er een om zijn resultaten te zien.', en: 'Directly connected, one step downstream. Pick one to see its results.' },
+  'map.node.empty': { nl: 'Er hangt niets onder deze knoop.', en: 'Nothing hangs under this node.' },
+  'map.node.self': { nl: 'Deze knoop zelf', en: 'This node itself' },
+  'map.node.selfSub': { nl: 'Resultaten van {id}', en: 'Results for {id}' },
+  /** SUBMV children. "Netlus" is the team's word for an MS-ring; the group is never merged with the trafos. */
+  'map.node.loops': { nl: 'Netlussen (MS-ringen)', en: 'Grid loops (MV rings)' },
+  'map.node.loopsNote': { nl: 'Een netlus staat op dezelfde plek als deze knoop en wordt niet op de kaart getekend — daarom staat hij hier apart.', en: 'A grid loop sits at this node’s own coordinates and is not drawn on the map — which is why it is listed separately here.' },
+  'map.node.nodes': { nl: 'Trafo’s en stations', en: 'Transformers and stations' },
+  'map.node.conns': { nl: 'Aansluitingen', en: 'Grid connections' },
+  'map.node.childCount': { nl: '{n} onderliggend', en: '{n} downstream' },
+  'map.node.childCountNone': { nl: 'einde van de keten', en: 'end of the chain' },
+  'map.node.load': { nl: 'Belasting {pct}', en: 'Load {pct}' },
+  'map.node.loadUnknown': { nl: 'geen belastingsgraad', en: 'no load ratio' },
+  'map.node.capacity': { nl: '{kW} kW', en: '{kW} kW' },
+  'map.node.inactive': { nl: 'inactief', en: 'inactive' },
+  'map.node.notInEngine': { nl: 'niet in de engine', en: 'not in the engine' },
+  'map.node.up': { nl: 'Naar bovenliggende knoop', en: 'To the upstream node' },
+  'map.node.search': { nl: 'Zoek in deze lijst', en: 'Search this list' },
+  'map.node.noMatch': { nl: 'Niets gevonden voor “{q}”.', en: 'Nothing found for “{q}”.' },
+  'map.node.more': { nl: 'Toon alle {n}', en: 'Show all {n}' },
+  'map.node.less': { nl: 'Toon minder', en: 'Show fewer' },
+  /** The design-comparison badge (issue #151). Removed together with the switch when a variant is lifted out. */
+  'map.node.variant': { nl: 'Ontwerp', en: 'Design' },
+  'map.node.variantHint': { nl: 'Vergelijk de ontwerpen — dit lint hoort bij de vergelijkbranch en verdwijnt met de gekozen variant.', en: 'Compare the designs — this strip belongs to the comparison branch and disappears with the chosen variant.' },
+  /** The query string that pins a design, shown so it can be copied into a bug report or a chat message. */
+  'map.node.variantUrl': { nl: '?{param}={v}', en: '?{param}={v}' },
+
   // --- Building-total (coop) scope in the results panel -----------------------------------------------------
   /** the header sentence's object for a whole building, mirroring results.scope.gridNodePrefix */
   'results.scope.buildingPrefix': { nl: 'pand : ', en: 'building : ' },
@@ -950,6 +983,8 @@ export const LABELS = {
   'scope.nodeType.HVMV': { nl: 'HS/MS-onderstation', en: 'HV/MV substation' },
   'scope.nodeType.HVHV': { nl: 'HS-koppelstation', en: 'HV interconnection station' },
   'scope.nodeType.HT': { nl: 'Warmtenet-knooppunt', en: 'District-heating node' },
+  /** lux2 (#151) — SUBMV is a netlus (MV ring), not a transformer; it needs its own word in the pop-up. */
+  'scope.nodeType.SUBMV': { nl: 'Netlus (MS-ring)', en: 'Grid loop (MV ring)' },
   'scope.nodeType.fallback': { nl: 'Trafo/station', en: 'Transformer/station' },
   'scope.period.summerWeek': { nl: 'Zomerweek', en: 'Summer week' },
   'scope.period.winterWeek': { nl: 'Winterweek', en: 'Winter week' },

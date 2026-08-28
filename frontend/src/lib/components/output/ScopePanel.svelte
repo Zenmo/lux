@@ -16,6 +16,7 @@
   import { weekOption, sankeyOption, netLoadOption, connectionCostsOption, totalCostsOption,
     type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData, type CostsData } from '../../charts.js'
   import { fmtMWh, fmt1, fmtEur } from '../../format.js'
+  import { nodeTypeName } from '../../nodeTypes'
 
   // G4-②: a third scope — 'coop' = the BUILDING TOTAL of a multi-connection building (spec §8, index 0).
   // `id` is then the BAG pand id (display only) and `ids` are the connections the engine aggregates.
@@ -135,20 +136,8 @@
 
   const fullYear = $derived(((payload?.timeParameters?.steps ?? 0) * (payload?.timeParameters?.timeStep_h ?? 0)) >= 8760)
 
-  // OL_GridNodeType → NL (LVLV/MVLV/MVMV/HVMV/HT, model/OL_GridNodeType.java r.4-10).
-  const NODE_TYPE_KEY: Readonly<Record<string, LabelKey>> = {
-    LVLV: 'scope.nodeType.LVLV',
-    MVLV: 'scope.nodeType.MVLV',
-    MVMV: 'scope.nodeType.MVMV',
-    HVMV: 'scope.nodeType.HVMV',
-    // GERECONSTRUEERD: HVHV is nieuw in zero_engine@2c87d49; er bestaat nergens een team-authored NL-tekst voor
-    // grid-node-types (deze hele map is lux2-eigen), dus deze regel is in dezelfde stijl bijgezet zodat een
-    // HVHV-knooppunt geen kale code toont. Geen enkele dataset bevat er vandaag één.
-    HVHV: 'scope.nodeType.HVHV',
-    HT: 'scope.nodeType.HT',
-  }
-  /** The node type in the active language; an unknown type falls back to the generic word. */
-  const nodeTypeName = (code: string): string => t(NODE_TYPE_KEY[code] ?? 'scope.nodeType.fallback')
+  // OL_GridNodeType → NL: the map itself now lives in lib/nodeTypes.ts, because the GridNode pop-up of
+  // issue #151 names the same node types and two copies is how two screens start disagreeing.
 
   // Waar een 'coop'-scope vandaan komt — vier herkomsten, één engine-aanroep (POST /coop over de ids).
   const COOP_KIND_LABEL = {
