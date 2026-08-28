@@ -1537,10 +1537,18 @@
         </span>
       </header>
 
-      <!-- THE READING TOOLS, hard against the graphs they act on rather than off the right of the title.
-           The Consumptie/Productie - Import/Export strip stood here and is gone: those two readings are named
-           on the Weergave list now, each beside the view it sits in, so the choice is made in the one place
-           that decides what the picture is instead of in two. -->
+      <!-- THE READING TOOLS, ON THE FIRST GRAPH'S OWN TITLE LINE.
+           They act on the graphs, so they belong against the graphs and not off the right of the chart
+           title — but a band of their own was a band of mostly nothing. The heading of the top panel is a
+           full-width flex row with its name on the left, and taking the unit off its right end (it was the
+           second `kW` on that picture) left exactly the gap they needed. So the tools are lifted out of the
+           flow into that gap: `.rc-canvas` below is the frame they are pinned to.
+
+           Only when the body OPENS with a panel is there a title line to sit on. Behind an empty state or
+           the per-connection split switch there is none, and the CSS says so in one `:has()` rather than
+           this file guessing at what each chart renders first — get it wrong there and a lone ⓘ button
+           lands on top of an empty-state heading. -->
+      <div class="rc-canvas">
       {#if hasTools}
         <div class="rc-tools" data-testid="rc-tools">
           {#if hasPointerTools}
@@ -1611,7 +1619,7 @@
                  quarter-hour profile for shows no zoom to reach for rather than a zoom that does nothing. -->
             {#if panelHas('dem')}
             <div class="rc-panelblock">
-              <p class="rc-panel__h">{t('common.consumption')} <span>kW</span></p>
+              <p class="rc-panel__h">{t('common.consumption')}</p>
               <!-- ONE TIME BAR FOR THE PAIR. On the year profile this panel is the FOLLOWER (`bar: false`,
                    charts.ts yearFlowsOption): no slider under it, and its axis is whatever the supply panel's
                    bar below is showing. Two bars used to sit here, one per panel, and each moved only its own
@@ -1629,7 +1637,7 @@
             {/if}
             {#if panelHas('sol')}
             <div class="rc-panelblock">
-              <p class="rc-panel__h">{t('common.production')} <span>kW</span></p>
+              <p class="rc-panel__h">{t('common.production')}</p>
               <!-- The bar this pair shares lives here, under the lower of the two panels, and drives both. -->
               <ChartPanel build={() => profPair?.sol} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)}
                           onrange={profYearPanels ? (r) => (chartRange = r) : undefined} />
@@ -1639,7 +1647,7 @@
           {/if}
           {#if profPage === 'imexp' && panelHas('net')}
             <div class="rc-panelblock">
-              <p class="rc-panel__h">{t('results.prof.carrier.net')} <span>kW</span></p>
+              <p class="rc-panel__h">{t('results.prof.carrier.net')}</p>
               {#if profPage === 'imexp' && sel.period === 'jaar'}
                 <ChartPanel build={() => yearBalanceOption(data, data.netLoad, chartRange)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} onrange={(r) => (chartRange = r)} />
               {:else if winSel}
@@ -1845,6 +1853,8 @@
           </div>
         {/if}
       </div>
+      </div><!-- .rc-canvas — deliberately not re-indenting the body it wraps, so adding the frame stayed a
+                    two-line change instead of a 300-line reflow of everything inside it. -->
     {/if}
   </div>
 </div>
@@ -2183,8 +2193,9 @@
   .rc-sub__sep { color: var(--lux-text-faint); }
   .rc-sub[data-preview='yes'] .rc-sub__sep { color: inherit; }
   .rc-tok { white-space: nowrap; }
-  /* The reading tools are their own row under the page strip now, hard against the graphs they act on.
-     Right-aligned so the eye still finds them in the same corner it always did. */
+  /* The reading tools, right-aligned so the eye finds them in the corner it always did. This is where they
+     sit when there is no graph title to sit ON — behind an empty state, say; `.rc-canvas` below lifts them
+     onto that line whenever there is one. */
   .rc-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: -4px; }
   /* `.rc .rc-tool` en niet `.rc-tool`: de kolombrede knop-reset op r.1695 (`.rc button { … border: 0 }`)
      weegt 0,2,1 en won van een kale `.rc-tool` (0,2,0) — het kadertje stond hier dus wél geschreven maar
@@ -2214,8 +2225,30 @@
   /* the tool in force: fill + ink + an underline, so it does not ride on hue alone */
   .rc-mode[aria-pressed='true'] { background: var(--lux-accent-subtle); color: var(--lux-accent); box-shadow: inset 0 -2px 0 var(--lux-accent); }
 
+  /* The frame the reading tools are pinned to: everything below the chart title, tools and graphs together. */
+  .rc-canvas { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  /* ONE CONDITION, ASKED OF THE DOM ITSELF: does the body open with a panel? Only then is there a title line
+     for the tools to ride on, and only then are they lifted out of the flow onto it. Behind an empty state or
+     the split switch the `:has()` does not match, the tools keep their own row above, and nothing lands on
+     top of a heading that was never meant to share its line. */
+  .rc-canvas:has(> .rc-body > .rc-panelblock:first-child) > .rc-tools {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin-top: 0;
+    z-index: 1;
+  }
+  /* …and the line it rides on is given the tools' own height, so the buttons sit centred against the title
+     instead of hanging over the top of the picture. */
+  .rc-canvas:has(> .rc-body > .rc-panelblock:first-child) > .rc-body > .rc-panelblock:first-child > .rc-panel__h {
+    min-height: 26px;
+    align-items: center;
+  }
   .rc-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .rc-panelblock { position: relative; }
+  /* The heading used to carry the unit on its right — `Verbruik … kW` — and the chart says `kW` itself, on
+     its own y axis, where a unit belongs. Twice is once too many, so the right-hand one is gone; what is
+     left of that side is where the reading tools now sit. */
   .rc-panel__h {
     display: flex;
     justify-content: space-between;
@@ -2225,7 +2258,6 @@
     text-transform: uppercase;
     color: var(--lux-text-faint);
   }
-  .rc-panel__h span { font-weight: 400; letter-spacing: 0; text-transform: none; }
   .rc-scale { display: flex; }
   /* `.rc-pages` stood here — the full-width strip that switched between Consumptie/Productie and
      Import/Export. Those two are Weergave options again, so the strip and everything that stretched it are
