@@ -80,13 +80,13 @@
       <p class="np-a__group">{t('map.node.loops')} <span class="np-a__count">{down.loops.length}</span></p>
       <p class="np-a__note">{t('map.node.loopsNote')}</p>
       {#each down.loops as n (n.id)}
-        <button type="button" class="np-row np-row--loop" class:np-row--on={selectedId === n.id} disabled={!n.known}
+        <button type="button" class="np-row np-row--loop" class:np-row--on={selectedId === n.id}
                 data-testid="node-picker-loop" data-nodeid={n.id}
-                onclick={() => n.known && onpick?.({ type: 'node', id: n.id })}>
+                onclick={() => onpick?.({ type: 'node', id: n.id })}>
           <span class="np-row__mark" aria-hidden="true">◍</span>
           <span class="np-row__text">
             <span class="np-row__label">{n.id}</span>
-            <span class="np-row__sub">{n.known ? nodeSub(n) : t('map.node.notInEngine')}</span>
+            <span class="np-row__sub">{nodeSub(n)}</span>
           </span>
         </button>
       {/each}
@@ -95,13 +95,13 @@
     {#if down.nodes.length}
       <p class="np-a__group">{t('map.node.nodes')} <span class="np-a__count">{down.nodes.length}</span></p>
       {#each down.nodes as n (n.id)}
-        <button type="button" class="np-row" class:np-row--on={selectedId === n.id} disabled={!n.known}
+        <button type="button" class="np-row" class:np-row--on={selectedId === n.id}
                 data-testid="node-picker-node" data-nodeid={n.id}
-                onclick={() => n.known && onpick?.({ type: 'node', id: n.id })}>
+                onclick={() => onpick?.({ type: 'node', id: n.id })}>
           <span class="np-row__mark" aria-hidden="true">▣</span>
           <span class="np-row__text">
             <span class="np-row__label">{n.id}<span class="np-row__type"> · {nodeTypeName(n.type)}</span></span>
-            <span class="np-row__sub">{n.known ? nodeSub(n) : t('map.node.notInEngine')}</span>
+            <span class="np-row__sub">{nodeSub(n)}</span>
           </span>
         </button>
       {/each}
@@ -159,8 +159,9 @@
     background: var(--lux-surface-2); color: var(--lux-text-muted); text-align: left; cursor: pointer;
   }
   .np-row:hover:not(:disabled) { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
-  /* Not in the engine: dashed border + faint text rather than a blanket fade, so the row stays readable and
-     its own sub-line says why it cannot be opened. Same treatment as GcPicker's unknown addresses. */
+  /* Not in the engine — CONNECTION rows only; a node row is never refused (see downstream.ts). Dashed
+     border + faint text rather than a blanket fade, so the row stays readable and its own sub-line says
+     why it cannot be opened. Same treatment as GcPicker's unknown addresses. */
   .np-row:disabled { border-style: dashed; border-color: var(--lux-border-strong); color: var(--lux-text-faint); cursor: not-allowed; }
   .np-row:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
   /* Selected: accent fill PLUS a heavier ring and bold type — never colour alone (DESIGN.md 0.3). */

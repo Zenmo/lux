@@ -53,10 +53,17 @@ export interface DownstreamNode {
   readonly childCount: number
   readonly capacity_kW: number | null
   readonly peakLoad_kW: number | null
-  /** Belastingsgraad 0..1 (largest peak / capacity), null without capacity or without a year run. */
+  /**
+   * Belastingsgraad 0..1 (largest peak / capacity). null when the results payload has no row for this node,
+   * no capacity for it, or no year run yet — all three read the same on screen, "geen belastingsgraad".
+   *
+   * NOTE the missing counterpart to the connections' `known` below: a child NODE is never un-pickable. The
+   * list is `/geo`-driven and so is the hop into it, and the static snapshot (`public/data/<set>.json`)
+   * ships NO `gridNodes` at all — 0 rows against `/geo`'s 38 on the business park. Gating a node row on the
+   * results payload would grey out every transformer the moment the engine is not running, which is exactly
+   * when the map is all the user has.
+   */
   readonly ratio: number | null
-  /** Does the engine know it? A `/geo` row with no results row cannot open a scope panel. */
-  readonly known: boolean
 }
 
 export interface DownstreamConn {
@@ -66,6 +73,12 @@ export interface DownstreamConn {
   readonly active: boolean | null
   readonly peakDelivery_kW: number | null
   readonly peakFeedin_kW: number | null
+  /**
+   * Can picking this row actually open something? A connection the results payload does not carry sets no
+   * scope, so the row is shown but not offered — the same treatment GcPicker gives an address the engine
+   * does not have. Unlike the nodes above, this one IS a real gate: both the live payload and the static
+   * snapshot list every connection, so a miss here means a genuine miss.
+   */
   readonly known: boolean
 }
 
@@ -151,9 +164,6 @@ export function downstreamOf(
         capacity_kW: r?.capacity_kW ?? null,
         peakLoad_kW: r?.peakLoad_kW ?? null,
         ratio: ratioOf(r),
-        // Without a results payload (static snapshot) every `/geo` node is as known as it gets: the scope
-        // panel is live-only there anyway, so marking them all unknown would grey out the entire list.
-        known: data == null ? true : resNodes.has(n.id),
       }
     })
     .sort(cmp)
@@ -168,7 +178,9 @@ export function downstreamOf(
         active: r?.active ?? c.active ?? null,
         peakDelivery_kW: r?.peakDelivery_kW ?? null,
         peakFeedin_kW: r?.peakFeedin_kW ?? null,
-        known: data == null ? true : resConns.has(c.id),
+        // Nothing to check against ⇒ nothing to refuse. An empty (or absent) payload means the results have
+        // not arrived yet, not that 224 connections vanished.
+        known: resConns.size === 0 || resConns.has(c.id),
       }
     })
     .sort(cmp)

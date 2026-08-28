@@ -105,15 +105,15 @@
       <p class="np-b__pintitle">{t('map.node.loops')} <span class="np-b__count">{loops.length}</span></p>
       <p class="np-b__note">{t('map.node.loopsNote')}</p>
       {#each loops as n (n.id)}
-        <button type="button" class="np-card np-card--loop" class:np-card--on={selectedId === n.id} disabled={!n.known}
+        <button type="button" class="np-card np-card--loop" class:np-card--on={selectedId === n.id}
                 data-testid="node-picker-loop" data-nodeid={n.id}
-                onclick={() => n.known && onpick?.({ type: 'node', id: n.id })}>
+                onclick={() => onpick?.({ type: 'node', id: n.id })}>
           <span class="np-card__top">
             <span class="np-card__id">{n.id}</span>
             <span class="np-card__pct" data-band={band(n.ratio)}>{pct(n.ratio) ?? '—'}</span>
           </span>
           <span class="np-card__bar" aria-hidden="true"><span class="np-card__fill" data-band={band(n.ratio)} style:width={barWidth(n.ratio)}></span></span>
-          <span class="np-card__meta">{n.known ? nodeMeta(n) : t('map.node.notInEngine')}</span>
+          <span class="np-card__meta">{nodeMeta(n)}</span>
         </button>
       {/each}
     </section>
@@ -128,15 +128,15 @@
       {#if openNodes}
         <div class="np-b__cards">
           {#each nodes as n (n.id)}
-            <button type="button" class="np-card" class:np-card--on={selectedId === n.id} disabled={!n.known}
+            <button type="button" class="np-card" class:np-card--on={selectedId === n.id}
                     data-testid="node-picker-node" data-nodeid={n.id}
-                    onclick={() => n.known && onpick?.({ type: 'node', id: n.id })}>
+                    onclick={() => onpick?.({ type: 'node', id: n.id })}>
               <span class="np-card__top">
                 <span class="np-card__id">{n.id}</span>
                 <span class="np-card__pct" data-band={band(n.ratio)}>{pct(n.ratio) ?? '—'}</span>
               </span>
               <span class="np-card__bar" aria-hidden="true"><span class="np-card__fill" data-band={band(n.ratio)} style:width={barWidth(n.ratio)}></span></span>
-              <span class="np-card__meta">{n.known ? `${nodeTypeName(n.type)} · ${nodeMeta(n)}` : t('map.node.notInEngine')}</span>
+              <span class="np-card__meta">{`${nodeTypeName(n.type)} · ${nodeMeta(n)}`}</span>
             </button>
           {/each}
         </div>

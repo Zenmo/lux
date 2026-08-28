@@ -83,11 +83,11 @@
         <section class="np-c__rail" data-testid="node-picker-loops">
           <p class="np-c__railtitle">{t('map.node.loops')} <span class="np-c__count">{down.loops.length}</span></p>
           {#each down.loops as n (n.id)}
-            <button type="button" class="np-branch np-branch--loop" class:np-branch--on={selectedId === n.id} disabled={!n.known}
+            <button type="button" class="np-branch np-branch--loop" class:np-branch--on={selectedId === n.id}
                     data-testid="node-picker-loop" data-nodeid={n.id}
-                    onclick={() => n.known && onpick?.({ type: 'node', id: n.id })}>
+                    onclick={() => onpick?.({ type: 'node', id: n.id })}>
               <span class="np-branch__id">{n.id}</span>
-              <span class="np-branch__sub">{n.known ? branchSub(n) : t('map.node.notInEngine')}</span>
+              <span class="np-branch__sub">{branchSub(n)}</span>
             </button>
           {/each}
           <p class="np-c__note">{t('map.node.loopsNote')}</p>
@@ -98,12 +98,12 @@
         <section class="np-c__limb">
           <p class="np-c__limbtitle">{t('map.node.nodes')} <span class="np-c__count">{down.nodes.length}</span></p>
           {#each down.nodes as n (n.id)}
-            <button type="button" class="np-branch" class:np-branch--on={selectedId === n.id} disabled={!n.known}
+            <button type="button" class="np-branch" class:np-branch--on={selectedId === n.id}
                     data-testid="node-picker-node" data-nodeid={n.id}
-                    onclick={() => n.known && onpick?.({ type: 'node', id: n.id })}>
+                    onclick={() => onpick?.({ type: 'node', id: n.id })}>
               <span class="np-branch__id">{n.id}<span class="np-branch__type"> · {nodeTypeName(n.type)}</span></span>
               <span class="np-branch__sub">
-                {n.known ? branchSub(n) : t('map.node.notInEngine')}
+                {branchSub(n)}
                 {#if n.ratio != null}<span class="np-branch__dot" data-band={band(n.ratio)} aria-hidden="true"></span>{/if}
               </span>
             </button>
@@ -198,8 +198,9 @@
     border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
     background: var(--lux-surface-2); color: var(--lux-text-muted); text-align: left; cursor: pointer;
   }
-  .np-branch:hover:not(:disabled) { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
-  .np-branch:disabled { border-style: dashed; border-color: var(--lux-border-strong); color: var(--lux-text-faint); cursor: not-allowed; }
+  /* No :disabled state here: in this variant a branch is always a NODE, and a node row is never refused
+     (see downstream.ts). The refusable rows are the connection chips, which carry their own. */
+  .np-branch:hover { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
   .np-branch:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
   .np-branch--on { border-color: var(--lux-accent-fill); background: var(--lux-accent-fill); color: var(--lux-on-accent); box-shadow: inset 0 0 0 2px var(--lux-accent-fill); font-weight: 700; }
   .np-branch--loop { background: var(--lux-surface); }
