@@ -9,6 +9,8 @@ import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsResponse
 import energy.lux.dto.ScopeResponse
 import energy.lux.dto.dtoJson
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.parameter
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -50,7 +52,9 @@ abstract class LuxClient<T : RapidRunResult>(
 
     /** See [energy.lux.endpoints.ResultsEndpoint]. */
     suspend fun fetchResults(dataset: String): ResultsResponse {
-        val response = http.request("$baseUrl/results?dataset=${encode(dataset)}")
+        val response = http.request("$baseUrl/results") {
+            parameter("dataset", dataset)
+        }
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
         }
@@ -63,17 +67,20 @@ abstract class LuxClient<T : RapidRunResult>(
      * so the numbers here are the ones the sliders just produced.
      */
     suspend fun fetchResultsData(dataset: String): ResultsData =
-        results("$baseUrl/results-data?dataset=${encode(dataset)}")
+        fetchResultsData {
+            parameter("dataset", dataset)
+        }
 
     /**
      * The same payload for ONE GRID CONNECTION — the map-click scope. Same shape, same charts; the `scope`
      * block on the way back says which of them a single connection cannot answer.
      */
     suspend fun fetchConnectionResultsData(dataset: String, gridConnectionId: String): ResultsData =
-        results(
-            "$baseUrl/results-data?dataset=${encode(dataset)}" +
-                "&scope=gc&id=${encode(gridConnectionId)}",
-        )
+        fetchResultsData {
+            parameter("dataset", dataset)
+            parameter("scope", "gc")
+            parameter("id", gridConnectionId)
+        }
 
     /**
      * The same payload for A BUILDING TOTAL over several connections. The engine aggregates them into a
@@ -91,14 +98,15 @@ abstract class LuxClient<T : RapidRunResult>(
         dataset: String,
         buildingId: String?,
         memberIds: Array<String>,
-    ): ResultsData {
-        val ids = encode(memberIds.joinToString(","))
-        val building = buildingId?.let { "&id=${encode(it)}" } ?: ""
-        return results("$baseUrl/results-data?dataset=${encode(dataset)}&scope=coop$building&ids=$ids")
+    ): ResultsData = fetchResultsData {
+        parameter("dataset", dataset)
+        parameter("scope", "coop")
+        parameter("id", buildingId)
+        parameter("ids", memberIds.joinToString(","))
     }
 
-    private suspend fun results(url: String): ResultsData {
-        val response = http.request(url)
+    private suspend fun fetchResultsData(block: HttpRequestBuilder.() -> Unit): ResultsData {
+        val response = http.request("$baseUrl/results-data", block)
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
         }
@@ -107,9 +115,11 @@ abstract class LuxClient<T : RapidRunResult>(
 
     /** See [energy.lux.endpoints.ScopeEndpoint]. */
     suspend fun fetchScope(dataset: String, type: String, id: String): ScopeResponse {
-        val response = http.request(
-            "$baseUrl/scope?dataset=${encode(dataset)}&type=${encode(type)}&id=${encode(id)}",
-        )
+        val response = http.request("$baseUrl/scope") {
+            parameter("dataset", dataset)
+            parameter("type", type)
+            parameter("id", id)
+        }
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
         }
@@ -119,8 +129,9 @@ abstract class LuxClient<T : RapidRunResult>(
     /** See [energy.lux.endpoints.CoopPostEndpoint]. */
     suspend fun fetchCoop(dataset: String, ids: Array<String>): CoopResponse {
         val payload = CoopRequest(ids.toList()).toJsonString()
-        val response = http.request("$baseUrl/coop?dataset=${encode(dataset)}") {
+        val response = http.request("$baseUrl/coop") {
             method = HttpMethod.Post
+            parameter("dataset", dataset)
             contentType(ContentType.Application.Json)
             setBody(payload)
         }
@@ -132,7 +143,9 @@ abstract class LuxClient<T : RapidRunResult>(
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */
     suspend fun fetchGeo(dataset: String): GeoResponse {
-        val response = http.request("$baseUrl/geo?dataset=${encode(dataset)}")
+        val response = http.request("$baseUrl/geo") {
+            parameter("dataset", dataset)
+        }
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
         }
@@ -141,24 +154,5 @@ abstract class LuxClient<T : RapidRunResult>(
 
     fun close() {
         http.close()
-    }
-
-    private fun encode(value: String): String =
-        value.encodeURLParameter()
-}
-
-private fun String.encodeURLParameter(): String = buildString(length) {
-    for (ch in this@encodeURLParameter) {
-        when {
-            ch.isLetterOrDigit() || ch in "-_.~" -> append(ch)
-            else -> {
-                val bytes = ch.toString().encodeToByteArray()
-                for (b in bytes) {
-                    append('%')
-                    append(((b.toInt() shr 4) and 0xF).toString(16).uppercase())
-                    append((b.toInt() and 0xF).toString(16).uppercase())
-                }
-            }
-        }
     }
 }
