@@ -3,6 +3,8 @@
   import './app.css'
   import { initTheme } from './theme.svelte.js'
   import { initLang } from './i18n/lang.svelte'
+  import { initKfVariant } from './kfVariant.svelte'  // KF-VARIANTS #150
+  import KfVariantSwitcher from './components/output/KfVariantSwitcher.svelte'  // KF-VARIANTS #150
   import ThemeToggle from './components/header/ThemeToggle.svelte'
   import LanguageSwitch from './components/header/LanguageSwitch.svelte'
   import SegmentedControl from './components/common/SegmentedControl.svelte'
@@ -41,6 +43,7 @@
 
   initTheme()
   initLang()
+  initKfVariant()  // KF-VARIANTS #150
   setFavicon()
 
   // THE AREA CHOICE AS TWO ICONS (Auke, 27 Jul): "replace bedrijventerrein and woonwijk with a logo
@@ -1838,6 +1841,11 @@
     </div>
   {/if}
 </main>
+
+<!-- KF-VARIANTS #150  de vergelijkings-schakelaar. Buiten <main> omdat hij `position: fixed` is en over -->
+<!-- KF-VARIANTS #150  de kaart zweeft, niet in de kolomindeling meedoet. Elke regel met de sentinel   -->
+<!-- KF-VARIANTS #150  hierboven wordt door tools/kf-promote.sh geschrapt zodra er een ontwerp wint.   -->
+<KfVariantSwitcher />  <!-- KF-VARIANTS #150 -->
 
 <style>
   /* ── THE TOP BAR STAYS ONE ROW (Auke, 27 Jul) ────────────────────────────────────────────────────

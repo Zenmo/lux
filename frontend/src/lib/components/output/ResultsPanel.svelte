@@ -1,6 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import ChartPanel from './ChartPanel.svelte'
+  import KeyFigures from './KeyFigures.svelte'
+  import type { KfRow } from './keyFigures'
   import InfoPopover from '../common/InfoPopover.svelte'
   import SegmentedControl from '../common/SegmentedControl.svelte'
   import CapexConfigModal from '../input/CapexConfigModal.svelte'
@@ -559,7 +561,6 @@
   })
 
   // ---- key figures ------------------------------------------------------------------------------------------
-  interface KfRow { label: string; value: string; unit?: string; delta?: string }
   const kfRows = $derived.by<KfRow[]>(() => {
     const c = sel.chart
     if (c === 'profielen') {
@@ -1468,6 +1469,7 @@
       </header>
 
       <div class="rc-body" bind:this={resBodyEl}>
+        <KeyFigures rows={kfRows} windowWord={kfWindowWord} place="above" title={t('rc.kf.title')} />
         {#if !chartDef.available}
           <div class="rc-empty" data-testid="chart-blocked">
             <p class="rc-empty__title">{t(chartDef.titleKey)} — {t('results.blocked.title')}</p>
@@ -1748,18 +1750,10 @@
           <p class="rc-note">{t('rc.grid.limitNote')}</p>
         {/if}
 
-        {#if kfRows.length > 0}
-          <div class="rc-kf" data-testid="rc-kf">
-            <h3 class="rc-kf__h">{t('rc.kf.title')}{#if kfWindowWord}&nbsp;<span>{kfWindowWord}</span>{/if}</h3>
-            {#each kfRows as r (r.label)}
-              <div class="rc-kf__row">
-                <span class="rc-kf__label">{r.label}</span>
-                <span class="rc-kf__val">{r.value}{#if r.unit}<span class="rc-kf__unit">{r.unit}</span>{/if}</span>
-                {#if r.delta}<span class="rc-kf__delta">{r.delta}</span>{/if}
-              </div>
-            {/each}
-          </div>
-        {/if}
+        <!-- Onderaan het blok, waar het altijd stond. `KeyFigures` tekent hier alleen als het gekozen
+             ontwerp deze sleuf wil; de variant `strip` staat boven (zie de tweelingaanroep bovenin
+             .rc-body). Issue #150 — na de variantkeuze blijven beide aanroepen ongewijzigd staan. -->
+        <KeyFigures rows={kfRows} windowWord={kfWindowWord} place="below" title={t('rc.kf.title')} />
       </div>
     {/if}
   </div>
@@ -2247,33 +2241,10 @@
 
   .rc-note { margin: 2px 0 0; font: 400 var(--lux-text-xs)/1.35 var(--lux-font-body); color: var(--lux-text-muted); }
 
-  /* ---- key figures: thin rows, two-up --------------------------------------------------------------------------- */
-  .rc-kf { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
-  .rc-kf__h {
-    grid-column: 1 / -1;
-    display: flex;
-    gap: 8px;
-    margin: 0 0 2px;
-    font: 700 var(--lux-text-xs)/1.3 var(--lux-font-body);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--lux-text-faint);
-  }
-  .rc-kf__h span { font-weight: 400; letter-spacing: 0; text-transform: none; }
-  .rc-kf__row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 10px;
-    padding: 3px 0;
-    border-bottom: 1px solid var(--lux-border);
-    font-size: var(--lux-text-sm);
-  }
-  .rc-kf__row:nth-last-of-type(-n + 2) { border-bottom: 0; }
-  .rc-kf__label { color: var(--lux-text-muted); min-width: 0; }
-  .rc-kf__val { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--lux-text); }
-  .rc-kf__unit { margin-left: 4px; font-weight: 400; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
-  .rc-kf__delta { font-size: var(--lux-text-xs); color: var(--lux-accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* De kengetallen-stijl is verhuisd naar de variant-componenten (`KeyFigures.svelte` -> `kf/*.svelte`),
+     issue #150. Svelte scopeert CSS per component, dus die stijl KAN hier niet blijven staan: hij zou
+     de markup van het kind niet meer raken. Het ontwerp van vóór #150 staat ongewijzigd in
+     `kf/KfCurrent.svelte` — dat is daar de controle-variant. */
 
   /* ---- states ------------------------------------------------------------------------------------------------ */
   .rc-empty {
