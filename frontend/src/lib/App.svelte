@@ -26,8 +26,8 @@
   import SunClock from './map/SunClock.svelte'
   import { sunClock } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
-  import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
-    getResultsData } from './api.js'
+  import { getCatalog, getResults, postValues, applyValues, applyScenario, getGeo, getCapacitySharing,
+    postCapacitySharing, getResultsData } from './api.js'
   import { themeState } from './theme.svelte.js'
   import { setFavicon } from './favicon.js'
   import { t, tf } from './i18n/labels'
@@ -1271,39 +1271,48 @@
 
   async function runCalculation() {
     if (!catalog || busy) return
-    const body = {}
-    if (stagedScenario) body.scenario = stagedScenario
-    if (Object.keys(stagedValues).length > 0) body.values = stagedValues
     busy = true
     try {
-      // An empty body is a deliberate re-run: step 3 of handleValues recomputes whatever the model holds.
-      const res = await postValues(dataset, body)
-      data = res
-      // Geen captureBaseline hier: `data = res` hierboven is precies het signaal waar het $effect bij
-      // `results` aan hangt, en dié lezing legt de baseline vast — uit dezelfde payload als de kolom zelf.
-      // Twee vastleg-paden voor één stuk staat is hoe de baseline uit de ene API en de getallen uit de
-      // andere zouden gaan komen.
-      // BEIDE paden lezen de catalogus terug, niet alleen het scenario-pad. Een scenario verzet de schuiven
-      // via zijn presets, maar een HANDMATIGE bewerking doet dat net zo goed: wie de elektrisch-schuif van een
-      // voertuigklasse verzet, laat de bron voertuigen OMBOUWEN, en daarmee verschuiven de waterstof- en
-      // fossiel-schuiven van diezelfde klasse mee. Ook zonder omzetting kan de motor een gevraagd percentage
-      // niet exact halen - een wagenpark telt in hele voertuigen. Terugelezen waarden zijn de enige die de
-      // MOTORSTAAT tonen in plaats van waar de knop is losgelaten; zonder deze lezing kon het paneel 100%
-      // elektrisch en 100% fossiel tegelijk laten zien terwijl de motor allang iets anders wist.
-      // Het verse document draagt zijn eigen `scenario` ("Custom" na een handmatige bewerking), dus de
-      // losse toewijzing die hier stond is overbodig geworden.
-      const cat = await getCatalog(dataset)
-      catalog = cat
-      sliderValues = initSliderValues(cat)
-      const freshGeo = await getGeo(dataset).catch(() => null)  // scenario-presets zetten laadpalen aan/uit
-      if (freshGeo) geo = freshGeo
-      stagedValues = {}
-      stagedScenario = null
+      await runStaged()
     } catch (e) {
       error = e.message
     } finally {
       busy = false
     }
+  }
+
+  // De motor-helft van "Jaar doorrekenen", zonder de wacht (`busy`) en zonder de wacht-bewaking: ÉÉN POST
+  // /values met wat er klaarstaat, en daarna teruglezen wat het model ervan gemaakt heeft. Apart van
+  // runCalculation omdat het scenario-pad hieronder zijn eigen, LANGERE wachtvenster heeft — het zet eerst de
+  // schuiven en rekent pas daarna door, en die twee stappen moeten onder één `busy` vallen. Wie hem aanroept,
+  // bezit `busy` en vangt de fout.
+  async function runStaged(onlyIfNeeded = false) {
+    const body = {}
+    if (stagedScenario) body.scenario = stagedScenario
+    if (Object.keys(stagedValues).length > 0) body.values = stagedValues
+    // An empty body is a deliberate re-run: step 3 of handleValues recomputes whatever the model holds.
+    const res = await postValues(dataset, body, onlyIfNeeded)
+    data = res
+    // Geen captureBaseline hier: `data = res` hierboven is precies het signaal waar het $effect bij
+    // `results` aan hangt, en dié lezing legt de baseline vast — uit dezelfde payload als de kolom zelf.
+    // Twee vastleg-paden voor één stuk staat is hoe de baseline uit de ene API en de getallen uit de
+    // andere zouden gaan komen.
+    // BEIDE paden lezen de catalogus terug, niet alleen het scenario-pad. Een scenario verzet de schuiven
+    // via zijn presets, maar een HANDMATIGE bewerking doet dat net zo goed: wie de elektrisch-schuif van een
+    // voertuigklasse verzet, laat de bron voertuigen OMBOUWEN, en daarmee verschuiven de waterstof- en
+    // fossiel-schuiven van diezelfde klasse mee. Ook zonder omzetting kan de motor een gevraagd percentage
+    // niet exact halen - een wagenpark telt in hele voertuigen. Terugelezen waarden zijn de enige die de
+    // MOTORSTAAT tonen in plaats van waar de knop is losgelaten; zonder deze lezing kon het paneel 100%
+    // elektrisch en 100% fossiel tegelijk laten zien terwijl de motor allang iets anders wist.
+    // Het verse document draagt zijn eigen `scenario` ("Custom" na een handmatige bewerking), dus de
+    // losse toewijzing die hier stond is overbodig geworden.
+    const cat = await getCatalog(dataset)
+    catalog = cat
+    sliderValues = initSliderValues(cat)
+    const freshGeo = await getGeo(dataset).catch(() => null)  // scenario-presets zetten laadpalen aan/uit
+    if (freshGeo) geo = freshGeo
+    stagedValues = {}
+    stagedScenario = null
   }
 
   // ── HEADER HEIGHT AND LOGO HEIGHT (Auke, 27 Jul) ───────────────────────────────────────────────
@@ -1414,20 +1423,53 @@
     if (headerWrap !== nextWrap) headerWrap = nextWrap
   }
 
+  // EERST DE SCHUIVEN, DAN DE DOORREKENING (issue #158). Een scenario deed het tot nu toe andersom: één volle
+  // POST /values met het scenario erin, dus de motor rekende het hele jaar door en pas als dát klaar was
+  // sprongen de schuiven en hun getallen naar de standen die het scenario allang had gezet. De hele rekenslag
+  // lang (seconden, bij Bedrijventerrein inclusief een verse modellading) toonde de rail dus iets anders dan
+  // het model waar hij op wachtte.
+  //
+  // Het is nu twee stappen onder ÉÉN wachtvenster:
+  //   1. POST /values?recompute=false {scenario} — de presets landen in de motor, het jaar wordt NIET
+  //      doorgerekend. Daarna GET /catalog: de schuiven, hun bereiken en de scenario-keuze nemen over wat de
+  //      MOTOR nu zegt, niet wat de interface hoopte. Dit is het moment dat de rail klopt.
+  //   2. POST /values met een LEEG lichaam — de bewuste her-doorrekening van stap 3 in handleValues, over wat
+  //      het model al draagt.
+  //
+  // GEEN TWEEDE RAPID RUN. Dat is de hele reden dat `stagedScenario` vóór stap 2 wordt leeggemaakt: stond hij
+  // er nog, dan stuurde runStaged het scenario opnieuw mee, paste de server het opnieuw toe (Bedrijventerrein
+  // laadt daarvoor zélfs een tweede vers model) en rekende een tweede keer door. `busy` staat over allebei de
+  // stappen aan, dus een tweede klik op de scenariolijst kan er ook niet tussendoor glippen.
+  //
+  // Waarom er meteen wordt doorgerekend en niet pas op de knop: een scenario zet ASSETS aan en uit - de
+  // buurtbatterij van Bedrijventerrein, B1/B2/B3 van Woonwijk - en zulke aansluitingen gaan via f_setActive de
+  // c_gridConnections in of uit, waar /geo overheen loopt. Wachten zou betekenen dat de kaart tot dat moment
+  // iets anders toont dan het model heeft.
   async function onScenarioPick(name) {
     if (!catalog || busy) return
     // A scenario writes every slider it owns, so edits staged before it would be overwritten by the presets
     // on the server anyway; dropping them keeps what the rail shows and what the run will do the same thing.
     stagedValues = {}
     stagedScenario = name
-    // En dan meteen DOORREKENEN, niet pas als de knop wordt ingedrukt. Een scenario zet ASSETS aan en uit - de
-    // buurtbatterij van Bedrijventerrein, B1/B2/B3 van Woonwijk - en zulke aansluitingen gaan via f_setActive de
-    // c_gridConnections in of uit, waar /geo overheen loopt. Wachten zou betekenen dat de kaart tot dat moment
-    // iets anders toont dan het model heeft.
-    // De goedkope apply-en-meld-route kan hier NIET: Bedrijventerrein bouwt bij een scenario een vers model, en
-    // daar is nog niets van doorgerekend - /results geeft dan 500. Dit is dus dezelfde volle route als de knop,
-    // alleen eerder. Extra kosten zijn er niet: dat doorrekenen stond hoe dan ook te wachten.
-    await runCalculation()
+    busy = true
+    try {
+      // 1. DE SCHUIVEN. Bedrijventerrein bouwt hier een vers model; dat heeft nog geen doorrekening achter de
+      //    rug, maar de sessie weet dat van zichzelf (pendingRapidRun) en /catalog leest geen resultaten.
+      await applyScenario(dataset, name)
+      const cat = await getCatalog(dataset)
+      catalog = cat
+      sliderValues = initSliderValues(cat)
+      // Het scenario ZIT nu in het model. Vanaf hier is het geen wachtende bewerking meer, en mág het niet
+      // meer meegestuurd worden - zie "GEEN TWEEDE RAPID RUN" hierboven.
+      stagedScenario = null
+      // 2. EN DAN PAS REKENEN. Leeg lichaam + ?recompute=ifneeded: precies één rapid run over de staat die er
+      //    nu al staat, ook als een lezing die tussen stap 1 en 2 landde die doorrekening al betaald had.
+      await runStaged(true)
+    } catch (e) {
+      error = e.message
+    } finally {
+      busy = false
+    }
   }
 
 </script>

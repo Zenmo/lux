@@ -66,9 +66,30 @@ export async function getGeo(dataset) {
 /**
  * Apply slider values and/or a scenario, recompute once, and return the fresh toUiJson payload
  * (with `scenario` + `appliedValues`). `body` is `{ scenario?, values? }`.
+ *
+ * `onlyIfNeeded` sends `?recompute=ifneeded`: the year is run only if this session still OWES a run — which
+ * it does after an {@link applyScenario}, and does not once any results read has already paid for it. That is
+ * what keeps a scenario pick at exactly one rapid run even when a map click lands between the two halves.
  */
-export function postValues(dataset, body) {
-  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}`, {
+export function postValues(dataset, body, onlyIfNeeded = false) {
+  const mode = onlyIfNeeded ? '&recompute=ifneeded' : ''
+  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}${mode}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+/**
+ * APPLY-EN-MELD: land a `{scenario?, values?}` batch in the engine WITHOUT recomputing the year, and get back
+ * the engine's own standings afterwards — `{ scenario, values, ranges }`. No KPIs: those are still the old
+ * ones until someone asks for a run.
+ *
+ * @param {string} dataset
+ * @param {{ scenario?: string, values?: Record<string, number> }} body
+ */
+function applyChange(dataset, body) {
+  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}&recompute=false`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -82,11 +103,18 @@ export function postValues(dataset, body) {
  * expensive year run stays behind "Jaar doorrekenen".
  */
 export function applyValues(dataset, values) {
-  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}&recompute=false`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ values }),
-  })
+  return applyChange(dataset, { values })
+}
+
+/**
+ * Apply a SCENARIO's presets without recomputing the year, and get back the standings they produced.
+ *
+ * This is the first half of picking a scenario (issue #158): the presets land, the controls move to the
+ * engine's own numbers, and only THEN does the caller ask for the one rapid run — with an empty body, so the
+ * scenario is never applied twice and the run never happens twice.
+ */
+export function applyScenario(dataset, scenario) {
+  return applyChange(dataset, { scenario })
 }
 
 /**

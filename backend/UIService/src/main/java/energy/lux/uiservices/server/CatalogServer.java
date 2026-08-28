@@ -28,7 +28,11 @@ import java.util.concurrent.*;
  * <ul>
  *   <li>{@code GET  /catalog?dataset=businesspark|woonwijk} — slider metadata + current values + scenario list</li>
  *   <li>{@code POST /values?dataset=...} — body {@code {scenario?, values?}}; applies a whole batch, runs ONE
- *       {@code f_runRapidSimulation}, returns the {@code toUiJson} payload + {@code appliedValues}</li>
+ *       {@code f_runRapidSimulation}, returns the {@code toUiJson} payload + {@code appliedValues}.
+ *       {@code &recompute=false} makes it an APPLY-AND-REPORT instead: the batch lands, the year run does not,
+ *       and the answer is {@code {scenario, values, ranges}} — the engine's own standings, so the interface can
+ *       move its controls before it asks for the run. {@code &recompute=ifneeded} is the other half of that
+ *       pair: it runs only if the session still owes one, so the two calls together cost exactly one run</li>
  *   <li>{@code GET/POST /capacity-sharing?dataset=...} — the hub configurator's control metadata + contract
  *       state (GET) and its one mutating action, create/clear a capacity-sharing contract (POST)</li>
  * </ul>
@@ -154,7 +158,7 @@ public final class CatalogServer {
                     applied = CompanyCatalog.applyValues(s.em, gc, values);
                     if (!applied.isEmpty()) s.scenario = "Custom";
                 }
-                s.em.f_runRapidSimulation(); // ONE batched recompute, exactly like /values
+                s.runRapidRun(); // ONE batched recompute, exactly like /values
                 Map<String, Object> payload = resultsPayload(s);
                 payload.put("company", CompanyCatalog.toMap(s.em, gc, baseline, s.scenario));
                 payload.put("appliedCompanyValues", applied);
@@ -276,7 +280,7 @@ public final class CatalogServer {
                     // Both ActionCodes end in f_setScenarioToCustom; the server marks the same thing the manual
                     // slider path marks (handleValues step 2) — the model no longer matches the named scenario.
                     s.scenario = "Custom";
-                    s.em.f_runRapidSimulation();
+                    s.runRapidRun();
                     Map<String, Object> out = new LinkedHashMap<>(capacitySharingState(s));
                     out.put("results", resultsPayload(s));
                     sendJson(ex, 200, serializer.toJson(out));
@@ -321,7 +325,7 @@ public final class CatalogServer {
                 s.capacitySharingContracts.add(contract);
                 s.scenario = "Custom"; // f_setScenarioToCustom, same convention as the manual slider path
 
-                s.em.f_runRapidSimulation();
+                s.runRapidRun();
 
                 Map<String, Object> out = new LinkedHashMap<>(capacitySharingState(s));
                 out.put("contract", contract);
@@ -378,13 +382,14 @@ public final class CatalogServer {
             }
             SimulationSession s = sessions.getSession(datasetParam(ex));
             Map<String, Object> body = readJsonBody(ex);
-            boolean modelWasReloaded = false;
+            boolean scenarioWasApplied = false;
 
             synchronized (s) {
                 // 1. scenario select (applies that scenario's presets), if present
                 Object scenarioObj = body.get("scenario");
                 if (scenarioObj instanceof String scenario && !scenario.isBlank()) {
                     s.scenario = scenario;
+                    scenarioWasApplied = true;
                     if (!"Custom".equals(scenario)) {
                         if (s.residential) {
                             // Woonwijk: household presets apply in place on the live model (set-to-target effects).
@@ -396,7 +401,6 @@ public final class CatalogServer {
                             EnergyModel fresh = sessions.createEnergyModel(s.dataset);
                             BusinessparkScenario.applyScenario(fresh, scenario, new LoaderRandom.Seeded(BP_SCENARIO_SEED));
                             s.em = fresh;
-                            modelWasReloaded = true;
                             s.catalog = SliderCatalog.forProject(fresh, sessions.getDatasetSpec(s.dataset).getConfig());
                             s.appliedValues.clear(); // manual edits do not survive a fresh reload
                             s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
@@ -429,11 +433,20 @@ public final class CatalogServer {
                 //    stand waar de knop is losgelaten. Het jaar doorrekenen is de dure helft en blijft aan de
                 //    knop hangen; tot dan toont de resultatenkolom het laatst doorgerekende beeld, zoals hij
                 //    zelf ook zegt. Antwoord is alleen {scenario, values} - geen KPI's, want die zijn nog oud.
-                // ...maar NOOIT overslaan als het model zojuist is vervangen. De scenario-tak van
-                // Bedrijventerrein laadt een VERS model en dat heeft nog geen enkele doorrekening achter de rug;
-                // /results zou er dan op stuk lopen (waargenomen: HTTP 500 en een leeg scherm). Woonwijk past
-                // zijn scenario in het bestaande, al doorgerekende model toe en mag wel overslaan.
-                if ("false".equals(queryParams(ex.getRequestURI()).get("recompute")) && !modelWasReloaded) {
+                // OOK EEN SCENARIO mag hier overslaan, en daar hangt de volgorde in de interface aan: een
+                // gekozen scenario zet EERST de schuiven (dit antwoord draagt de nieuwe standen) en pas daarna
+                // stuurt de interface zijn ene doorrekening. Zonder deze overslag stond het omgekeerd - eerst
+                // een rekenslag van seconden, dan pas schuiven die verspringen (issue #158).
+                // Bedrijventerrein laadt bij een scenario een VERS model en dat heeft nog geen enkele
+                // doorrekening achter de rug; /results liep daar vroeger op stuk (HTTP 500, leeg scherm) en dat
+                // is waarom deze tak toen NOOIT mocht overslaan. Nu schrijft de sessie die schuld op:
+                // pendingRapidRun laat de eerstvolgende resultaat-lezing hem alsnog inlossen
+                // (SimulationSession.ensureRapidRun), dus een lezing die ertussen landt WACHT in plaats van te
+                // breken. Een kale schuif-batch schrijft niets op - die bewerkingen wachten met opzet op
+                // "Jaar doorrekenen".
+                String recompute = queryParams(ex.getRequestURI()).get("recompute");
+                if ("false".equals(recompute)) {
+                    if (scenarioWasApplied) s.pendingRapidRun = true;
                     Map<String, Object> applied = new LinkedHashMap<>();
                     applied.put("scenario", s.scenario);
                     applied.put("values", s.catalog.currentValues(s.em));
@@ -441,7 +454,13 @@ public final class CatalogServer {
                     sendJson(ex, 200, mapper.writeValueAsString(applied));
                     return;
                 }
-                s.em.f_runRapidSimulation();
+                // ?recompute=ifneeded — de tweede helft van diezelfde scenario-keuze: reken door ALS de sessie
+                // nog een doorrekening schuldig is, en lever hoe dan ook het verse resultaat. Precies EEN rapid
+                // run per scenario-keuze, ook als er tussen de twee helften een resultaat-lezing landde die de
+                // schuld al had ingelost (een kaartklik tijdens het wachten). Zonder dit onderscheid zou deze
+                // tweede aanroep er onvoorwaardelijk nog een bovenop doen.
+                if ("ifneeded".equals(recompute)) s.ensureRapidRun();
+                else s.runRapidRun();
                 sendJson(ex, 200, serializer.toJson(resultsPayload(s)));
             }
         } catch (Exception e) {

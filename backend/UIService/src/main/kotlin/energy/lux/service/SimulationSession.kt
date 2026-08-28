@@ -33,14 +33,50 @@ open class SimulationSession(
     @JvmField val companyBaselines = LinkedHashMap<String, CompanyCatalog.Baseline>()
     @JvmField val capacitySharingContracts = ArrayList<MutableMap<String, Any?>>()
 
+    /**
+     * This model has MOVED and OWES a rapid run: whatever it holds now has not been computed yet.
+     *
+     * One path sets it: `POST /values?recompute=false` carrying a SCENARIO (`CatalogServer.handleValues`).
+     * That reply is an apply-and-report — the presets land, the year run does not, and the caller gets the
+     * new slider standings so it can move its controls FIRST and ask for the run second. Picking a scenario
+     * always runs, so between those two calls the debt is real, and this is where it is written down.
+     *
+     * Two things read it. [ensureRapidRun] pays it before any results read, which is what keeps the
+     * businesspark branch safe at all: that one REPLACES the model, and a freshly loaded model has no
+     * rapid-run data, so a read landing in the window used to answer HTTP 500 with an empty screen. And
+     * `?recompute=ifneeded` pays it at most once, so the caller's own follow-up cannot run the year a second
+     * time when a read got there first.
+     *
+     * A plain slider batch (`?recompute=false` with only `values`) does NOT set it: those edits are STAGED
+     * on purpose, and until "Jaar doorrekenen" is pressed the results column shows the last computed picture
+     * and says so.
+     *
+     * Only ever touched inside `synchronized(this)`, which is the same guard every run and every read takes.
+     */
+    @JvmField var pendingRapidRun: Boolean = false
+
     private val resultsMapper = ResultsMapper()
 
     fun scenarioLabel(): String = "$label - $scenario (elektriciteit)"
 
-    open fun getSimulationResult(): RapidRunResult = DefaultRapidRunResult(
-        totalEnergyConsumed_MWh = em.v_totalEnergyConsumed_MWh,
-        totalEnergyProduced_MWh = em.v_totalEnergyProduced_MWh,
-    )
+    /** THE one rapid run. Everything that recomputes goes through here, so nothing can leave [pendingRapidRun] set. */
+    fun runRapidRun(): Unit = synchronized(this) {
+        em.f_runRapidSimulation()
+        pendingRapidRun = false
+    }
+
+    /** Run first if this model still owes one. A no-op — one flag read — in every other case. */
+    fun ensureRapidRun(): Unit = synchronized(this) {
+        if (pendingRapidRun) runRapidRun()
+    }
+
+    open fun getSimulationResult(): RapidRunResult = synchronized(this) {
+        ensureRapidRun()
+        DefaultRapidRunResult(
+            totalEnergyConsumed_MWh = em.v_totalEnergyConsumed_MWh,
+            totalEnergyProduced_MWh = em.v_totalEnergyProduced_MWh,
+        )
+    }
 
     /**
      * Everything the results column draws, for ONE SCOPE of this session's model as of the last rapid run.
@@ -50,9 +86,11 @@ open class SimulationSession(
      * is the one place those eight are built, so the scopes cannot drift from each other or from the legacy
      * `GET /results`, which calls it too.
      *
-     * Nothing is recomputed at any scope. `synchronized` on this session is the same guard `CatalogServer`
-     * takes around a run, so a read cannot land halfway through one — and it is what makes the coop scope
-     * safe, since that one briefly adds an aggregate to the model and removes it again.
+     * Nothing is recomputed at any scope — with the one exception [ensureRapidRun] names: a model that was
+     * REPLACED and not run yet is run here, once, before it is read. `synchronized` on this session is the
+     * same guard `CatalogServer` takes around a run, so a read cannot land halfway through one — and it is
+     * what makes the coop scope safe, since that one briefly adds an aggregate to the model and removes it
+     * again.
      *
      * `scenarioLabel()` decorates for a chart title ("Bedrijventerrein - Custom (elektriciteit)"); the panel
      * compares against the scenario NAME to decide whether to show deltas, so [scenario] is what travels —
@@ -60,12 +98,14 @@ open class SimulationSession(
      *
      * @throws IllegalArgumentException for an unknown connection id, or a coop of fewer than two connections
      */
-    open fun getResultsData(request: ResultsScopeRequest = ResultsScopeRequest.Model): ResultsData =
-        when (request) {
+    open fun getResultsData(request: ResultsScopeRequest = ResultsScopeRequest.Model): ResultsData {
+        ensureRapidRun()
+        return when (request) {
             is ResultsScopeRequest.Model -> modelResults()
             is ResultsScopeRequest.Connection -> connectionResults(request.id)
             is ResultsScopeRequest.Coop -> coopResults(request.id, request.memberIds)
         }
+    }
 
     /** The whole area. Built by `toUiMap`, so this payload is the legacy `GET /results` one, typed. */
     private fun modelResults(): ResultsData {
@@ -178,11 +218,13 @@ open class SimulationSession(
 
     /** See [energy.lux.endpoints.ResultsEndpoint]. */
     open fun getResults(): ResultsResponse = synchronized(this) {
+        ensureRapidRun()
         resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues)
     }
 
     /** See [energy.lux.endpoints.ScopeEndpoint]. */
     open fun getScope(type: ScopeType, id: String): ScopeResponse = synchronized(this) {
+        ensureRapidRun()
         when (type) {
             ScopeType.gc -> resultsMapper.toGcScope(em, id)
             ScopeType.node -> resultsMapper.toNodeScope(em, id)
@@ -191,6 +233,7 @@ open class SimulationSession(
 
     /** See [energy.lux.endpoints.CoopGetEndpoint] / [energy.lux.endpoints.CoopPostEndpoint]. */
     open fun getCoop(ids: List<String>): CoopResponse = synchronized(this) {
+        ensureRapidRun()
         if (ids.isEmpty()) {
             throw IllegalArgumentException("missing ids (query ?ids=a,b or POST body {\"ids\":[...]})")
         }
