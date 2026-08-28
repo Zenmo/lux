@@ -1,7 +1,7 @@
 {
   "what": "Rows of the UI-string table that no file under frontend/src reads AS A LITERAL. Measured, not guessed: tools/i18n/check-key-parity.mjs. The A-16 sweep of 27 Jul 2026 removed the `map.overlay.toggle` regression (the header button now reads the row) and added one group of 32 rows that ARE read, but through a computed key the checker cannot see.",
   "policy": "This list freezes the debt. A NEW orphan outside a group turns CI red; that is the point. Fixing one (wiring it up, or deleting the row) means deleting its line here in the same commit. A key may only be listed INSIDE a group, so every frozen orphan carries a stated reason.",
-  "cost": "51 truly dead rows plus 47 that are alive but invisible to the checker (98 listed in total, recounted 20 Aug 2026 when the layers menu was trimmed — the older wording said 35 + 32 and was left behind by two later groups, then 38 + 47 before the sun-panel strip added four, then 42 + 47, then 44 + 47); the 51 are text Auke reviews and translates for a screen that never shows it.",
+  "cost": "52 truly dead rows plus 47 that are alive but invisible to the checker (99 listed in total, recounted 20 Aug 2026 when the layers menu was trimmed — the older wording said 35 + 32 and was left behind by two later groups, then 38 + 47 before the sun-panel strip added four, then 42 + 47, then 44 + 47, then 51 + 47 until the grey-dot legend row died with its layer on 28 Aug 2026); the 52 are text Auke reviews and translates for a screen that never shows it.",
   "checkedBy": "tools/i18n/check-key-parity.mjs (own workflow, .github/workflows/ui-strings.yml)",
   "groups": [
     {
@@ -155,6 +155,12 @@
         "map.legend.hvStation",
         "map.legend.mainStation",
         "map.legend.lvTrafo"
+      ]
+    },
+    {
+      "reason": "28 Aug 2026, issue #157 (Auke): the grey dots for grid connections without a building are off the map, and this row was their legend line. The dots were the layer conns-fallback in MapView.svelte — one per /geo connection that fell inside no BAG footprint — and they claimed something the engine does not say: \"inside a footprint\" was measured against the STATIC geojson field conn_ids, while the building->connection join comes from the engine (/geo.buildings[].gridConnectionIds, the pandConns block in App.svelte). On the business park eleven of the 219 geojson ids name a connection the engine knows under a different, numeric id, so those eleven got a loose grey dot next to the very building the engine had put them in. The layer went, and the legend row had to go with it — a legend that promises a symbol the map never draws is worse than a shorter legend, the same reason the three net-station rows died on 20 Aug. Kept rather than deleted from labels.ts because the Dutch column is frozen (tools/i18n/nl-freeze.json): dropping a row needs its own approved freeze-nl.mjs --write commit, and this change is a map decision, not a text decision. NOTE for that text pass: map.legend.selectionNote still says the chosen object may be a \"stip\", which after this change can only mean the transformer dot.",
+      "keys": [
+        "map.legend.gcNoBuilding"
       ]
     }
   ]

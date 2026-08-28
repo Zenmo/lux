@@ -319,8 +319,9 @@
   //
   // De geojson blijft de terugval voor een pandid dat de engine niet kent (één geval: de geojson heeft
   // 0505100000039311 waar de engine 0505100000039313 zegt), zodat zo'n pand niet stilzwijgend leegloopt.
-  // Aansluitingen ZONDER voetafdruk (o.a. álle losse PV-opwek) blijven de kaartlagen apart kleuren als
-  // stip — zie connRanks.
+  // Aansluitingen ZONDER voetafdruk kregen tot #157 een eigen grijze stip op de kaart (`connRanks` gaf die
+  // stip de kleur van de actieve kaartlaag). Die laag is weg — de kaart tekent alleen nog wat de engine in
+  // een pand plaatst — en `connRanks` is met de stip meegegaan.
   const pandConns = $derived.by(() => {
     const m = new Map()
     for (const f of buildings?.features ?? []) {
@@ -406,10 +407,11 @@
   // alleen de sleutels, dus wat overblijft is precies dat: de LIJST van gebruikte rangen.
   const overlayPaint = $derived.by(() => {
     const id = mapOverlay
-    if (id === 'DEFAULT') return { id, ranks: {}, rankList: [], widths: {}, nodeRanks: {}, connRanks: {} }
+    if (id === 'DEFAULT') return { id, ranks: {}, rankList: [], widths: {}, nodeRanks: {} }
     const pt = projectTypeOf(dataset)
-    // ranks = per BAG-pand, connRanks = per aansluiting zonder pand (stip), nodeRanks = per trafoknoop.
-    const ranks = {}, ranksInUse = new Set(), widths = {}, nodeRanks = {}, connRanks = {}
+    // ranks = per BAG-pand, nodeRanks = per trafoknoop. (Een derde tabel, connRanks, kleurde de grijze
+    // stip van een aansluiting zonder pand; die stip bestaat sinds #157 niet meer.)
+    const ranks = {}, ranksInUse = new Set(), widths = {}, nodeRanks = {}
 
     if (id === 'GRID_NEIGHBOURS') {
       // Één klasse per MS-RING (SUBMV), en de rang hangt aan de RING, niet aan de volgorde waarin de
@@ -427,10 +429,6 @@
         const ring = ids.map(ringOfConn).find(Boolean)
         if (ring) ranks[pandid] = rankByRing.get(ring)
       }
-      for (const c of geo?.connections ?? []) {
-        const ring = ringOfConn(c.id)
-        if (ring) connRanks[c.id] = rankByRing.get(ring)
-      }
       // De ring zelf én elke trafo eronder krijgen de kleur van hun ring, zodat de hele keten zichtbaar is.
       for (const n of geo?.gridNodes ?? []) {
         const ring = ringOfNode(n.id)
@@ -441,7 +439,7 @@
       // terug te raden — daar staan de trafo's van de ring inmiddels ook in.
       const ringByRank = {}
       for (const [rid, rank] of rankByRing) ringByRank[rank] = rid
-      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks, ringByRank }
+      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, ringByRank }
     }
 
     const buckets = bucketsFor(id, pt)
@@ -463,11 +461,7 @@
         const b = bucketOf(worst, buckets)
         if (b) ranks[pandid] = b.rank
       }
-      for (const [gcId, nodeId] of connParent) {
-        const r = nodeRanks[nodeId]
-        if (r) connRanks[gcId] = r
-      }
-      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
+      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
     }
 
     // G5-F2 — de drie CATEGORISCHE lagen. Per pand geldt de regel van de bron: het SLECHTSTE (hoogste)
@@ -482,7 +476,7 @@
           const b = bucketOf(ordinalOf(id, f.properties?.bj), buckets)
           if (b) ranks[String(f.properties?.pandid ?? '')] = b.rank
         }
-        return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
+        return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
       }
       for (const [pandid, ids] of pandConns) {
         let worst = null
@@ -493,11 +487,7 @@
         const b = bucketOf(worst, buckets)
         if (b) ranks[pandid] = b.rank
       }
-      for (const c of geo?.connections ?? []) {
-        const b = bucketOf(ordinalOf(id, valueOf(gcRows.get(c.id))), buckets)
-        if (b) connRanks[c.id] = b.rank
-      }
-      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
+      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
     }
 
     // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: pand = som van de jaartotalen van zijn aansluitingen.
@@ -514,15 +504,7 @@
       const b = bucketOf(toKWh ? sum * 1000 : sum, buckets)
       if (b) ranks[pandid] = b.rank
     }
-    // Aansluitingen zonder BAG-pand krijgen hun eigen waarde — in dit gebied hangt daar juist de PV aan.
-    for (const c of geo?.connections ?? []) {
-      const row = gcRows.get(c.id)
-      if (!row) continue
-      const v = row[field] ?? 0
-      const b = bucketOf(toKWh ? v * 1000 : v, buckets)
-      if (b) connRanks[c.id] = b.rank
-    }
-    return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
+    return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
   })
 
   // Legenda-rijen voor GRID_NEIGHBOURS: één rij per MS-ring, met hoeveel panden eraan hangen, plus één
