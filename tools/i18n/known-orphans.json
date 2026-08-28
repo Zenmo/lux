@@ -1,7 +1,7 @@
 {
   "what": "Rows of the UI-string table that no file under frontend/src reads AS A LITERAL. Measured, not guessed: tools/i18n/check-key-parity.mjs. The A-16 sweep of 27 Jul 2026 removed the `map.overlay.toggle` regression (the header button now reads the row) and added one group of 32 rows that ARE read, but through a computed key the checker cannot see.",
   "policy": "This list freezes the debt. A NEW orphan outside a group turns CI red; that is the point. Fixing one (wiring it up, or deleting the row) means deleting its line here in the same commit. A key may only be listed INSIDE a group, so every frozen orphan carries a stated reason.",
-  "cost": "54 truly dead rows plus 47 that are alive but invisible to the checker (101 listed in total, recounted 28 Aug 2026 when the results menu was redesigned — the older wording said 35 + 32 and was left behind by two later groups, then 38 + 47 before the sun-panel strip added four, then 42 + 47, then 44 + 47, then 51 + 47); the 54 are text Auke reviews and translates for a screen that never shows it.",
+  "cost": "56 truly dead rows plus 47 that are alive but invisible to the checker (103 listed in total, recounted 29 Aug 2026 when the results menu was redesigned — the older wording said 35 + 32 and was left behind by two later groups, then 38 + 47 before the sun-panel strip added four, then 42 + 47, then 44 + 47, then 51 + 47, then 54 + 47); the 56 are text Auke reviews and translates for a screen that never shows it.",
   "checkedBy": "tools/i18n/check-key-parity.mjs (own workflow, .github/workflows/ui-strings.yml)",
   "groups": [
     {
@@ -163,6 +163,13 @@
         "rc.sent.showing",
         "rc.sent.previewing",
         "rc.sent.change"
+      ]
+    },
+    {
+      "reason": "29 Aug 2026, follow-up to issue #154: the year-resolution note was taken off the screen — the one line of prose that stood between the reading tools and the first graph, saying whether the year profile is quarter-hour values you can zoom into (`.full`) or daily averages you cannot (`.daily`). NOTHING IS LOST FROM THE BEHAVIOUR, which is why the line could go: `yearZoomable` still gates `hasPointerTools` (ResultsPanel.svelte), so on a run the engine kept no quarter-hour profile for there is no zoom tool offered to reach for — the app shows the absence instead of explaining it. Measured with check-key-parity.mjs before and after, not assumed: exactly these two fell dead. Kept rather than deleted from labels.ts because the Dutch column is frozen (tools/i18n/nl-freeze.json) and because a later unit that wants the distinction back — as a tooltip on the zoom tool, say — should not have to reinvent reviewed text for it.",
+      "keys": [
+        "rc.prof.year.full",
+        "rc.prof.year.daily"
       ]
     }
   ]

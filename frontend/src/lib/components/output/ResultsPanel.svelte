@@ -1158,20 +1158,21 @@
     balans: 0.52, apparaten: 0.52, gto: 0.5, gelijktijdigheid: 0.45, co2: 0.5,
     energyCosts: 0.5, connectionCosts: 0.5, totalCosts: 0.55, batteries: 0.38, heatmap: 0.6,
   }
-  // NO GRAPH IS SHORTER THAN HALF ITS OWN WIDTH.
+  // NO GRAPH IS SHORTER THAN 0.4 OF ITS OWN WIDTH.
   //
   // Feedback batch 4 asked for a quarter, with the Sankey on a half of its own; batch 6 raised the general
-  // floor to that same half, so the two rules now meet at one number. They keep separate names because they
-  // are separate rules: lowering the general floor again must not quietly take the Sankey's minimum with it,
-  // so the Sankey is given whichever of the two is larger.
+  // floor to that same half, and this round lowers it again to 0.4 — so the two numbers have come apart
+  // once more. That is exactly why they keep separate names: lowering the general floor must not quietly
+  // take the Sankey's minimum with it, so the Sankey is given whichever of the two is larger and stays at
+  // its own half.
   //
   // The floor sits on the FINISHED height, not on the growth ratio `r`, so that the budgets above stay the
   // ones the design chose: raising a view's ratios would change how much rail that view claims at EVERY
   // window size, where a floor on the finished height only bites when the rail is too short to honour the
-  // budget. At a half it bites often - Live's three panels want 0.19 each and now draw at 0.5, so the whole
-  // view is 1.5 panel widths of chart. That is what the instruction asks for, and `.panel-dock` is
-  // `overflow-y: auto` (App.svelte), so the column scrolls to it rather than clipping.
-  const MIN_R = 0.5
+  // budget. It still bites often - Live's three panels want 0.19 each and now draw at 0.4, so the whole
+  // view is 1.2 panel widths of chart where it was 1.5. `.panel-dock` is `overflow-y: auto` (App.svelte),
+  // so the column scrolls to it rather than clipping.
+  const MIN_R = 0.4
   const MIN_R_SANKEY = 0.5
   function chartH(key: string): number {
     const minR = sel.chart === 'sankey' ? Math.max(MIN_R, MIN_R_SANKEY) : MIN_R
@@ -1604,15 +1605,10 @@
                 <p class="rc-split__note">{t('rc.prof.split.repeatNote')}</p>
               {/if}
             {/if}
-            <!-- The year profile says which of the two it is. Daily averages are not a lesser version of the
-                 same picture — they are a different one, and a reader who is not told will read a smoothed
-                 curve as the real load. Stated once, above both panels, next to the zoom it explains. -->
-            {#if profYearPanels}
-              <p class="rc-split__note" data-testid="year-resolution-note">
-                {t(yearZoomable ? 'rc.prof.year.full' : 'rc.prof.year.daily')}
-              </p>
-            {/if}
-
+            <!-- The year-resolution note stood here, between the reading tools and the first picture, and is
+                 off the screen on request. What it said is not gone from the app: `yearZoomable` still
+                 governs whether the pointer tools are offered at all, so a run the engine kept no
+                 quarter-hour profile for shows no zoom to reach for rather than a zoom that does nothing. -->
             {#if panelHas('dem')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.consumption')} <span>kW</span></p>
@@ -2255,7 +2251,13 @@
      column, so it is pulled tight to it: 4 px up to its own chart against the column's 10 px to the next
      panel. Read as one block with the picture it labels, not as a divider between two of them. */
   .rc-legend { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0; margin-top: 4px; }
-  .rc-lrow { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 1px 0; font-size: var(--lux-text-xs); }
+  /* `.rc .rc-lrow` en niet `.rc-lrow`: dezelfde valstrik als bij `.rc-tool` hierboven. De kolombrede
+     knop-reset `.rc button { font: inherit; … }` (klasse + type, 0-1-1) won van een kale `.rc-lrow`
+     (één klasse, 0-1-0) — en `font: inherit` zet OOK de font-size terug. Een legenda-regel die iets
+     schakelt is een <button>, een regel die alleen leest een <div>, dus stond dezelfde legenda op twee
+     maten: de knoppen op de 15 px van de kolom, de rest op de 12 px die hier altijd al geschreven stond.
+     Met de ouder erbij weegt deze regel 0-2-0, wint hij, en staat de hele legenda op de bedoelde maat. */
+  .rc .rc-lrow { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 1px 0; font-size: var(--lux-text-xs); }
   .rc-mark { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; align-self: center; }
   .rc-mark--tlimp { background: color-mix(in srgb, var(--dv-cap) 50%, transparent); }
   .rc-mark--tlexp { background: color-mix(in srgb, var(--dv-batt) 45%, transparent); }
