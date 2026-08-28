@@ -33,7 +33,8 @@
   import { t, tf } from './i18n/labels'
   import { langState } from './i18n/lang.svelte'
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
-    parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER } from './overlays'
+    parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER,
+    parkingSpaceBuckets, parkingSpaceOrdinalOf } from './overlays'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
@@ -541,6 +542,30 @@
     for (const n of counts.values()) ranked += n
     const unknown = Math.max(0, (buildings?.features ?? []).length - ranked)
     if (unknown) rows.push({ rank: 0, nodeId: 'unknown', count: unknown, unknown: true })
+    return rows
+  })
+
+  // Legenda-rijen voor de PARKEERVLAKKEN van de laag Parkeertype (issue #129). Dit is het analogon van
+  // `c_modelActiveParkingSpaceTypes` in de bron: die verzamelt tijdens het laden wélke parkeersoorten dit
+  // project daadwerkelijk kent, en de legenda toont alleen die. Hier tellen we ze uit /geo.parkingSpaces,
+  // zodat een project zonder gehandicaptenplekken die rij ook niet krijgt. Vlakken zonder type vallen in de
+  // onbekend-rij — nooit stilzwijgend in klasse 1.
+  const parkingLegend = $derived.by(() => {
+    if (mapOverlay !== 'PARKING_TYPE') return []
+    const spaces = geo?.parkingSpaces ?? []
+    if (!spaces.length) return []
+    const counts = new Map()
+    let unknown = 0
+    for (const p of spaces) {
+      const ordinal = parkingSpaceOrdinalOf(p.type)
+      if (ordinal == null) { unknown++; continue }
+      const rank = ordinal + 1
+      counts.set(rank, (counts.get(rank) ?? 0) + 1)
+    }
+    const rows = parkingSpaceBuckets()
+      .filter((b) => counts.has(b.rank))
+      .map((b) => ({ rank: b.rank, label: b.label, lineWidth: b.lineWidth, count: counts.get(b.rank) }))
+    if (unknown) rows.push({ rank: 0, label: t('map.overlay.unknown'), lineWidth: 0, count: unknown, unknown: true })
     return rows
   })
 
@@ -1532,7 +1557,7 @@
           <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.overlayHeading')}</p>
           <div class="px-2 pb-1">
             <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} {activeOverlayTypes}
-                             {congestionDirection} {loopLegend}
+                             {congestionDirection} {loopLegend} {parkingLegend}
                              onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} />
           </div>
         {/if}

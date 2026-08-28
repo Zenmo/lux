@@ -293,6 +293,62 @@ export function bucketsFor(overlay: MapOverlay, projectType: ProjectType): reado
 /** `OL_GridConnectionEnergyLabel` A..G - the paintable classes, in the enum's own order. */
 export const ENERGY_LABEL_ORDER = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const
 
+// ── PARKING SPACES — the second half of the Parkeertype overlay (issue #129) ─────────────────────────────
+// The overlay above paints BUILDINGS from `p_eigenOprit`; that is the source's
+// `f_setColorsBasedOnParkingType_objects`. The source ALSO carries parking-space polygons
+// (`ParkingSpaces_<project>.xlsx` -> `OL_GISObjectType.PARKING`), and gives them a colour of their own in
+// `f_createParkingSpaces`:
+//
+//     case PRIVATE: case DISABLED: case KISS_AND_RIDE: -> v_parkingSpaceColor_private
+//     case PUBLIC:                                     -> v_parkingSpaceColor_public
+//     case ELECTRIC:                                   -> v_parkingSpaceColor_electric
+//
+// SAME STRUCTURE, MISSING CATEGORIES ADDED. The three the source names keep their identity and lead this
+// list, in the order its own legend prints them (`f_setParkingSpaceLegendItem`: PUBLIC, PRIVATE, ELECTRIC).
+// What follows are the two that switch silently folded into private: a disabled bay and a kiss-and-ride bay
+// were loadable types that the map then drew as if they were someone's driveway. They are their own class
+// here, so the five values of `OL_ParkingSpaceType` map one-to-one onto five classes.
+//
+// A row whose `type` column is empty is NOT class 1: `parkingSpaceOrdinalOf` returns null and the map paints
+// it with the unknown token, the same rule every other categorical overlay follows — and the same thing the
+// source did with `v_parkingSpaceColor_unkown`.
+export const PARKING_SPACE_TYPES = ['PUBLIC', 'PRIVATE', 'ELECTRIC', 'DISABLED', 'KISS_AND_RIDE'] as const
+
+export type ParkingSpaceType = (typeof PARKING_SPACE_TYPES)[number]
+
+const PARKING_SPACE_LABEL_KEYS: Readonly<Record<ParkingSpaceType, LabelKey>> = {
+  PUBLIC: 'map.overlay.bucket.parking.public',
+  PRIVATE: 'map.overlay.bucket.parking.private',
+  ELECTRIC: 'map.overlay.bucket.parking.electric',
+  DISABLED: 'map.overlay.bucket.parking.disabled',
+  KISS_AND_RIDE: 'map.overlay.bucket.parking.kissAndRide',
+}
+
+/**
+ * The parking-space classes, as ordinary `OverlayBucket`s — same record, same rank/lineWidth/label contract
+ * as `bucketsFor()`, so the legend renderer and the map's rank->colour lookup need nothing new.
+ *
+ * They are NOT returned by `bucketsFor('PARKING_TYPE')`: those ranks key the BUILDING classes, and the two
+ * sets are drawn at the same time, on the same map, under the same overlay. Sharing a rank space would mean
+ * a private parking space and a home with its own driveway resolving to one colour. They therefore have
+ * their own palette row (`PARKING_SPACE` in lib/map/overlayPalette.ts) and their own legend block.
+ */
+export function parkingSpaceBuckets(): readonly OverlayBucket[] {
+  return PARKING_SPACE_TYPES.map((type, i) => ({
+    rank: i + 1,
+    min: i,
+    max: i + 1,
+    lineWidth: widthFor(i + 1),
+    label: t(PARKING_SPACE_LABEL_KEYS[type]),
+  }))
+}
+
+/** `/geo.parkingSpaces[].type` -> ordinal, or null for a space whose type the project left empty. */
+export function parkingSpaceOrdinalOf(value: unknown): number | null {
+  const i = PARKING_SPACE_TYPES.indexOf(String(value ?? '') as ParkingSpaceType)
+  return i < 0 ? null : i
+}
+
 /** Which construction era a building year falls in - the CUSTOM example fill's five classes. */
 const BUILD_YEAR_CUTS = [1945, 1975, 1992, 2005] as const
 
