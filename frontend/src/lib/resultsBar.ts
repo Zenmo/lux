@@ -35,7 +35,19 @@ export interface Opt {
   readonly rawLabel?: string      // for options named by the payload (carrier enums) instead of the table
 }
 
-export const DIM_ORDER: readonly Dim[] = ['mode', 'chart', 'view', 'carrier', 'period']
+/**
+ * THE CELLS OF THE BAR — and `view` is no longer one of them (issue #154).
+ *
+ * Weergave was never a dimension you choose on its own: every list it can offer is a list the CHART decides
+ * (`viewsFor`), and half the charts offer none at all, so the cell spent most of its life switched off while
+ * still taking a fifth of the bar. It is now a SECOND SECTION INSIDE THE CHART PANEL: pick a chart, and its
+ * views appear under the chart row — or, when the chart has no views to offer, the panel closes and the chart
+ * is simply shown.
+ *
+ * `'view'` stays a `Dim` everywhere else: `stateOf`, `optionsOf`, `pick` and `DIM_WORD`/`DIM_PANEL` are what
+ * that second section is built from, and the sub-line under the chart title still names the view.
+ */
+export const DIM_ORDER: readonly Dim[] = ['mode', 'chart', 'carrier', 'period']
 
 export const DIM_WORD: Readonly<Record<Dim | 'search', LabelKey>> = {
   mode: 'rc.dim.mode', chart: 'rc.dim.chart', view: 'rc.dim.view',

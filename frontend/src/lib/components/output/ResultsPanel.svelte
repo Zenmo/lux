@@ -28,7 +28,7 @@
   import { icon } from '../../resultsIcons'
   import { DIM_ORDER, DIM_WORD, DIM_PANEL, PERIOD_OPTS, DEFAULT_SEL, type Dim, type Sel, type DimCtx, type Opt,
     stateOf, optionsOf, currentOpt, ensure, pick, pickPage, pagesFor, pageOpt, sameSel, modeOptions,
-    chartOptions, optDead } from '../../resultsBar'
+    chartOptions, optDead, viewsFor } from '../../resultsBar'
   import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
     windowBars, flowLegendRows, gridCurveRows, gridMasksFor, type BarSpec, type NetStats } from '../../resultsData'
 
@@ -190,6 +190,20 @@
     closePanel()
   }
   /**
+   * A CHART IS PICKED IN TWO BREATHS NOW, OR ONE (issue #154).
+   *
+   * Weergave lost its cell on the bar, so the views of the chart you just picked are the second section of
+   * this same panel. Which means the chart click cannot close the panel the way every other option does: it
+   * commits the chart — the picture behind changes at once, on the view `ensure` resolves for it — and then
+   * either hands the reader the view row, or, when the chart has no views to offer, gets out of the way.
+   */
+  function commitChart(id: string): void {
+    sel = pick('chart', id, sel, ctx)
+    committed = { ...sel }
+    if (viewsFor(sel, ctx).length === 0) closePanel()
+    else scheduleFit()
+  }
+  /**
    * Turn to another page of the current view. Committed straight away, with no preview step: a page is not a
    * cell on the bar, so there is no hover to preview from — the strip IS the picture's own control, and a
    * click on it means the same thing a click on a chart's own toggle means.
@@ -266,6 +280,24 @@
     return h
   })
   const paneOverflowAt = $derived(paneOpts.findIndex((o) => o.overflow))
+  /**
+   * THE SECOND SECTION OF THE CHART PANEL — the views of the chart the reader is standing on.
+   *
+   * Built from `sel`, not from `committed`, and that is the point: hovering a chart above previews it, and
+   * this row follows, so you can see what a chart offers to read it AS before choosing it. Both sections
+   * share one hover fence in the markup (`.rc-secs`), so walking down from a hovered chart into its views
+   * does not snap the preview back — click a view there and chart plus view commit together.
+   *
+   * Empty for every chart that offers no view at all; the markup then renders nothing, and `commitChart`
+   * has already closed the panel.
+   */
+  const viewOpts = $derived.by<Array<{ id: string; label: string; iconName: string; on: boolean; dead: boolean }>>(() => {
+    if (openDim !== 'chart') return []
+    return optionsOf('view', sel, ctx).map((o) => ({
+      id: o.id, label: optLabel(o), iconName: o.icon, on: sel.view === o.id, dead: optDead('view', o.id),
+    }))
+  })
+  const viewHeading = $derived(t(DIM_PANEL.view) + (chartDef ? ' — ' + t(chartDef.labelKey) : ''))
 
   // ---- data windows for the current selection ------------------------------------------------------------
   // THE RANGE COMES FROM THE CHART'S OWN TIME BAR. yearBalanceOption ships a dataZoom slider under its axis;
@@ -1013,15 +1045,30 @@
     else closePanel()
   }
 
-  // ---- the sentence -----------------------------------------------------------------------------------------
+  // ---- the sentence, which is now the chart's sub-line ------------------------------------------------------
+  //
+  // Issue #154: the "Toont: … / Voorbeeld: …" paragraph under the bar is gone. It said, in a band of its own,
+  // exactly what the grey line under the chart title was there to say — and the two disagreed, because the
+  // sub-line only ever carried the mode and the view. So the sentence MOVED into that sub-line, minus its two
+  // lead words: `Toont:` and `Voorbeeld:` are not information, they are a label on a box that no longer
+  // exists. What is left of the preview state is carried the way the rest of this column carries state — by
+  // how it is drawn (`data-preview`), not by a word.
+  //
+  // The tokens are plain text here rather than the doors they were on the band. A door in the results header
+  // opened a panel one line above it; a door in the chart's own sub-line would open a panel a whole card away,
+  // and Weergave — one of the five — no longer has a cell to open at all (see DIM_ORDER). The bar above is the
+  // way in, and it is the one way in.
   const SHORT_KEY: Readonly<Record<string, LabelKey>> = {
     consprod: 'rc.short.consprod', imexp: 'rc.short.imexp',
     pwWinter: 'rc.short.peakWeekOfftake', pwZomer: 'rc.short.peakWeekFeedin',
     pdWinter: 'rc.short.peakDayOfftake', pdZomer: 'rc.short.peakDayFeedin',
   }
-  const SENT_STEPS = [{ px: 13, short: false }, { px: 12.5, short: false }, { px: 12, short: false }, { px: 12, short: true }] as const
+  // One size smaller than the band it came from: this is a sub-line under a title now, not a paragraph of its
+  // own. Same ladder, same last rung — when even the smallest size still wraps past two lines, the six long
+  // names fall back to their short forms.
+  const SENT_STEPS = [{ px: 12, short: false }, { px: 11.5, short: false }, { px: 11, short: false }, { px: 11, short: true }] as const
   let sentStep = $state(0)
-  let sentEl = $state<HTMLParagraphElement | undefined>(undefined)
+  let sentEl = $state<HTMLElement | undefined>(undefined)
   interface SentTok { dim: Dim | null; text: string; sep?: string }
   const sentToks = $derived.by<SentTok[]>(() => {
     const short = SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].short
@@ -1033,21 +1080,20 @@
     // one thing — the view half is the same word on every page of it — and measured out at two lines where
     // one had done, which drops the whole sentence a type size (SENT_STEPS below). So the page stands in for
     // the view here and the sentence keeps exactly the length it had before the two views were merged. The
-    // view's own name is not lost: it is on the Weergave cell above and in the chart's sub-line, one line
-    // over the strip that turns the page.
+    // view's own name is not lost: it is the second section of the Chart panel (issue #154), and it is in
+    // this same line one token later whenever the view is not a paged one.
     if (cellHow('view') !== 'off' && sel.view && !sel.page) toks.push({ dim: 'view', text: word(sel.view, cellValue('view')), sep: ' · ' })
-    // Like the dragged time range, the page is PLAIN TEXT rather than a door: it has no cell on the bar and
-    // no panel behind it. Its control is the strip inside the view, where the reader is already looking when
-    // they want to turn the page.
+    // The page's own control is the strip inside the view, where the reader is already looking when they
+    // want to turn the page.
     if (sel.page) toks.push({ dim: null, text: word(sel.page, pageLabel(sel.page)), sep: ' · ' })
     if (cellHow('carrier') !== 'off' && sel.carrier) toks.push({ dim: 'carrier', text: cellValue('carrier').toLocaleLowerCase(), sep: ', ' })
     if (cellHow('period') !== 'off' && sel.period) toks.push({ dim: 'period', text: word(sel.period, cellValue('period')).toLocaleLowerCase(), sep: ', ' })
-    // A range dragged on the time bar is part of what you are looking at, so the sentence carries it — but it
-    // is not a dimension with a panel behind it, so it is plain text rather than a door.
+    // A range dragged on the time bar is part of what you are looking at, so the line carries it too.
     if (chartRange && rangeWords) toks.push({ dim: null, text: rangeWords, sep: ', ' })
     return toks
   })
-  const sentTitle = $derived((previewing ? t('rc.sent.previewing') : t('rc.sent.showing')) + ' ' + sentToks.map((x, i) => (i ? (x.sep ?? ' ') : '') + x.text).join('') + '.')
+  /** The whole line as one string — the sub-line's own `title` and spoken name. No lead word (issue #154). */
+  const sentTitle = $derived(sentToks.map((x, i) => (i ? (x.sep ?? ' ') : '') + x.text).join('') + '.')
   $effect(() => {
     void sel; void committed; void langState.current; void panelW
     sentStep = 0
@@ -1244,11 +1290,16 @@
     if (!to || !to.closest?.('[data-opt]')) restore()
   }
 
-  const subLine = $derived.by<string>(() => {
-    const mode = t(sel.mode === 'energy' ? 'results.mode.energy' : sel.mode === 'economic' ? 'results.mode.economic' : 'results.mode.sustainability')
-    const vw = cellHow('view') !== 'off' && sel.view ? ' · ' + cellValue('view') : ''
-    return mode + vw
-  })
+  /**
+   * THE READING TOOLS — the row that used to hang off the right of the chart title.
+   *
+   * Issue #154 puts them where they are used: under the strip that turns the page, directly over the first
+   * graph. `chartInfo` moves out of the markup's `{@const}` for the same reason the rest is derived here —
+   * the row has to know in advance whether it would be empty, because an empty toolbar is a gap in the
+   * column, not a toolbar.
+   */
+  const chartInfo = $derived(chartDef ? CHART_INFO[chartDef.id] : undefined)
+  const hasTools = $derived(hasPointerTools || canLockY || csvAction != null || chartInfo != null)
 </script>
 
 <div class="rc" bind:this={rootEl}>
@@ -1293,30 +1344,66 @@
       <div class="rc-panelbox">
         <div class="rc-pane">
           <h3 class="rc-pane__h">{paneHeading}</h3>
-          <div class="rc-opts" role="listbox" tabindex="-1" aria-label={paneHeading} onmouseleave={onOptsLeave} onfocusout={onOptsFocusOut}>
-            {#each paneOpts as o, i (o.id)}
-              {#if i === paneOverflowAt && paneOverflowAt > 0}
-                <h4 class="rc-pane__sub rc-pane__sub--overflow">{t('results.overflow.title')}</h4>
-              {/if}
-              <button
-                type="button"
-                class="rc-opt"
-                class:rc-opt--wide={openDim === 'chart' || openDim === 'mode'}
-                role="option"
-                data-opt={o.id}
-                data-off={o.dead ? 'yes' : undefined}
-                aria-selected={o.on}
-                aria-disabled={o.dead ? 'true' : undefined}
-                aria-label={o.dead ? tf(openDim === 'mode' ? 'rc.mode.dead' : openDim === 'carrier' ? 'rc.opt.noData' : 'rc.opt.deadView', { label: o.label }) : o.label}
-                title={o.dead ? t('rc.opt.notAvailable') : o.label}
-                tabindex="-1"
-                onmouseenter={() => { if (!o.dead && openDim && openDim !== 'search') preview(openDim, o.id) }}
-                onfocus={() => { if (!o.dead && openDim && openDim !== 'search') preview(openDim, o.id) }}
-                onclick={() => { if (!o.dead && openDim && openDim !== 'search') commitOption(openDim, o.id) }}>
-                <span class="rc-opt__ic">{@html icon(o.iconName, 20)}</span>
-                <span class="rc-opt__w">{o.label}{#if o.on}<span class="rc-opt__check">{@html icon('check', 12)}</span>{/if}</span>
-              </button>
-            {/each}
+          <!-- ONE HOVER FENCE AROUND BOTH SECTIONS (issue #154). `restore()` on leaving is what undoes a
+               hover preview, and the Chart panel now has a SECOND section under the first: fencing each
+               section on its own would snap the preview back the moment the pointer crossed the gap between
+               them, which is exactly the move "pick a chart, then pick how to read it" is made of. -->
+          <div class="rc-secs" role="presentation" onmouseleave={onOptsLeave} onfocusout={onOptsFocusOut}>
+            <div class="rc-opts" role="listbox" tabindex="-1" aria-label={paneHeading}>
+              {#each paneOpts as o, i (o.id)}
+                {#if i === paneOverflowAt && paneOverflowAt > 0}
+                  <h4 class="rc-pane__sub rc-pane__sub--overflow">{t('results.overflow.title')}</h4>
+                {/if}
+                <button
+                  type="button"
+                  class="rc-opt"
+                  class:rc-opt--wide={openDim === 'chart' || openDim === 'mode'}
+                  role="option"
+                  data-opt={o.id}
+                  data-off={o.dead ? 'yes' : undefined}
+                  aria-selected={o.on}
+                  aria-disabled={o.dead ? 'true' : undefined}
+                  aria-label={o.dead ? tf(openDim === 'mode' ? 'rc.mode.dead' : openDim === 'carrier' ? 'rc.opt.noData' : 'rc.opt.deadView', { label: o.label }) : o.label}
+                  title={o.dead ? t('rc.opt.notAvailable') : o.label}
+                  tabindex="-1"
+                  onmouseenter={() => { if (!o.dead && openDim && openDim !== 'search') preview(openDim, o.id) }}
+                  onfocus={() => { if (!o.dead && openDim && openDim !== 'search') preview(openDim, o.id) }}
+                  onclick={() => { if (o.dead || !openDim || openDim === 'search') return
+                                   if (openDim === 'chart') commitChart(o.id)
+                                   else commitOption(openDim, o.id) }}>
+                  <span class="rc-opt__ic">{@html icon(o.iconName, 20)}</span>
+                  <span class="rc-opt__w">{o.label}{#if o.on}<span class="rc-opt__check">{@html icon('check', 12)}</span>{/if}</span>
+                </button>
+              {/each}
+            </div>
+            <!-- WEERGAVE, WHERE IT BELONGS: under the chart it belongs to. It was a cell of its own on the
+                 bar, switched off on every chart that offers no view — which is most of them. The row is
+                 drawn only when there is something in it, and a chart with nothing in it closes the panel
+                 instead (commitChart). -->
+            {#if openDim === 'chart' && viewOpts.length > 0}
+              <h4 class="rc-pane__sub rc-pane__sub--views" data-testid="rc-view-section">{viewHeading}</h4>
+              <div class="rc-opts" role="listbox" tabindex="-1" aria-label={viewHeading}>
+                {#each viewOpts as o (o.id)}
+                  <button
+                    type="button"
+                    class="rc-opt rc-opt--wide"
+                    role="option"
+                    data-opt={o.id}
+                    data-off={o.dead ? 'yes' : undefined}
+                    aria-selected={o.on}
+                    aria-disabled={o.dead ? 'true' : undefined}
+                    aria-label={o.dead ? tf('rc.opt.deadView', { label: o.label }) : o.label}
+                    title={o.dead ? t('rc.opt.notAvailable') : o.label}
+                    tabindex="-1"
+                    onmouseenter={() => { if (!o.dead) preview('view', o.id) }}
+                    onfocus={() => { if (!o.dead) preview('view', o.id) }}
+                    onclick={() => { if (!o.dead) commitOption('view', o.id) }}>
+                    <span class="rc-opt__ic">{@html icon(o.iconName, 20)}</span>
+                    <span class="rc-opt__w">{o.label}{#if o.on}<span class="rc-opt__check">{@html icon('check', 12)}</span>{/if}</span>
+                  </button>
+                {/each}
+              </div>
+            {/if}
           </div>
         </div>
       </div>
@@ -1371,18 +1458,6 @@
         </div>
       </div>
     {/if}
-
-    <p class="rc-sent" bind:this={sentEl} style={`font-size:${SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].px}px`} data-preview={previewing ? 'yes' : 'no'} title={sentTitle} aria-label={sentTitle}>
-      <b class="rc-sent__lead">{previewing ? t('rc.sent.previewing') : t('rc.sent.showing')}</b>
-      {#each sentToks as tok, i (i)}
-        {#if tok.sep}<span class="rc-sent__sep">{tok.sep}</span>{/if}
-        {#if tok.dim && cellHow(tok.dim) === 'free'}
-          <button type="button" class="rc-tok" onclick={() => { if (openDim === tok.dim) { restore(); closePanel() } else openPanel(tok.dim as Dim) }} aria-haspopup="true" aria-label={tf('rc.sent.change', { dim: t(DIM_WORD[tok.dim]), value: tok.text })}>{tok.text}</button>
-        {:else}
-          <span class="rc-tok rc-tok--locked">{tok.text}</span>
-        {/if}
-      {/each}.
-    </p>
   </div>
 
   <!-- The scope band. Only when the column is describing something other than the whole area, because the
@@ -1431,14 +1506,42 @@
 
   <div class="rc-result" class:opacity-60={busy}>
     {#if chartDef}
-      {@const ci = CHART_INFO[chartDef.id]}
       <header class="rc-head">
         <span class="rc-headmark" aria-hidden="true">{@html icon(chartOptions(sel.mode, scopeDead).find((c) => c.id === sel.chart)?.icon ?? 'totals', 22)}</span>
         <span class="rc-heads">
           <h2 class="rc-title">{t(chartDef.labelKey)}</h2>
-          <span class="rc-sub">{subLine}</span>
+          <!-- THE SUB-LINE IS THE SENTENCE NOW (issue #154). Everything the "Toont: …" band under the bar
+               used to say, minus the two words that only named the band. `data-preview` is what is left of
+               "Voorbeeld:": a hovered option is shown here in the accent, italic, before it is committed. -->
+          <span class="rc-sub" bind:this={sentEl}
+                style={`font-size:${SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].px}px`}
+                data-preview={previewing ? 'yes' : 'no'} title={sentTitle} aria-label={sentTitle}>
+            {#each sentToks as tok, i (i)}
+              {#if tok.sep}<span class="rc-sub__sep">{tok.sep}</span>{/if}<span class="rc-tok">{tok.text}</span>
+            {/each}.
+          </span>
         </span>
-        <span class="rc-tools">
+      </header>
+
+      <!-- THE PAGES OF FULL SIMULATION, and the reading tools under them.
+           The pages were two entries on the Weergave panel and are one view with two pages here, so the
+           choice between them lives in the picture. They sit ABOVE the empty states on purpose: the year
+           gap's own note sends the reader to Import/Export, and a strip hidden behind that gap would be
+           advice with no door. Issue #154 then put the reading tools directly under that strip — they act
+           on the graphs, so they belong against the graphs and not off the right of the title. -->
+      {#if profPages.length > 1}
+        <div class="rc-pages">
+          <SegmentedControl
+            size="sm"
+            testid="prof-page-tabs"
+            ariaLabel={t('rc.page.group')}
+            value={sel.page}
+            onselect={(v) => commitPage(v as string)}
+            options={profPages.map((o) => ({ value: o.id, label: optLabel(o), title: tf('rc.page.pick', { value: optLabel(o) }), testid: `prof-page-${o.id}` }))} />
+        </div>
+      {/if}
+      {#if hasTools}
+        <div class="rc-tools" data-testid="rc-tools">
           {#if hasPointerTools}
             <span class="rc-modes" role="group" aria-label={t('rc.tool.group')}>
               <button type="button" class="rc-mode" aria-pressed={pointerMode === 'read'}
@@ -1463,9 +1566,9 @@
           {#if csvAction}
             <button type="button" class="rc-tool" title={csvAction.title} aria-label={csvAction.title} onclick={csvAction.run}>{@html icon('export', 15)}</button>
           {/if}
-          {#if ci}<InfoPopover title={t(chartDef.titleKey)} info={ci} />{/if}
-        </span>
-      </header>
+          {#if chartInfo}<InfoPopover title={t(chartDef.titleKey)} info={chartInfo} />{/if}
+        </div>
+      {/if}
 
       <div class="rc-body" bind:this={resBodyEl}>
         {#if !chartDef.available}
@@ -1474,21 +1577,6 @@
             <p class="rc-empty__note">{t(chartDef.noteKey)}</p>
           </div>
         {:else if sel.chart === 'profielen'}
-          <!-- THE PAGES OF FULL SIMULATION. Consumptie/Productie and Import/Export were two entries on the
-               Weergave panel and are one view with two pages here, so the choice between them moved from the
-               bar into the picture. It sits ABOVE the empty states on purpose: the year gap's own note sends
-               the reader to Import/Export, and a strip hidden behind that gap would be advice with no door. -->
-          {#if profPages.length > 1}
-            <div class="rc-pages">
-              <SegmentedControl
-                size="sm"
-                testid="prof-page-tabs"
-                ariaLabel={t('rc.page.group')}
-                value={sel.page}
-                onselect={(v) => commitPage(v as string)}
-                options={profPages.map((o) => ({ value: o.id, label: optLabel(o), title: tf('rc.page.pick', { value: optLabel(o) }), testid: `prof-page-${o.id}` }))} />
-            </div>
-          {/if}
           {#if !profHasSeries}
             <div class="rc-empty" data-testid="prof-carrier-gap">
               <p class="rc-empty__title">{tf('rc.prof.noCarrierSeries', { carrier: cellValue('carrier') })}</p>
@@ -1909,6 +1997,9 @@
     color: var(--lux-text-faint);
   }
   .rc-pane__sub--overflow { flex-basis: 100%; border-top: 1px dashed var(--lux-border-strong); padding-top: 6px; }
+  /* The Weergave section of the Chart panel. A solid rule rather than the overflow row's dashed one: that
+     one marks charts the six-slot rule pushed out, this one starts a second question. */
+  .rc-pane__sub--views { border-top: 1px solid var(--lux-border); padding-top: 8px; }
 
   /* ---- the search pane -------------------------------------------------------------------------------------- */
   .rc-field {
@@ -1959,32 +2050,7 @@
   .rc-srow__check { display: inline-flex; color: var(--lux-accent); }
   .rc-snone { margin: 4px 0; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
 
-  /* ---- the sentence ------------------------------------------------------------------------------------------ */
-  .rc-sent {
-    margin: 0;
-    padding: 6px 7px 8px;
-    line-height: 1.5;
-    color: var(--lux-text-muted);
-    white-space: normal;
-    overflow: hidden;
-  }
-  .rc-sent__lead { color: var(--lux-text); font-weight: 800; }
-  .rc-sent[data-preview='yes'] .rc-sent__lead { color: var(--lux-accent); font-style: italic; }
-  .rc-sent__sep { color: var(--lux-text-faint); }
-  .rc-tok {
-    display: inline-block;
-    padding: 3px 2px;
-    line-height: 18px;
-    color: var(--lux-accent);
-    font-weight: 700;
-    text-decoration: underline dotted;
-    text-decoration-thickness: 1.5px;
-    text-underline-offset: 3px;
-    border-radius: 3px;
-    white-space: nowrap;
-  }
-  .rc-tok:hover { color: var(--lux-accent-strong); background: var(--lux-accent-subtle); text-decoration-style: solid; }
-  .rc-tok--locked { color: var(--lux-text-muted); font-weight: 400; text-decoration: none; cursor: default; }
+  /* ---- the sentence, which is the chart's sub-line: see `.rc-sub` in the result card ----------------------- */
 
   /* ---- the Calculate band: the one control that runs the engine ------------------------------------------------ */
   button.rc-calc {
@@ -2107,8 +2173,23 @@
     letter-spacing: 0.05em;
     color: var(--lux-accent);
   }
-  .rc-sub { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
-  .rc-tools { margin-left: auto; align-self: flex-start; flex: none; display: flex; align-items: center; gap: 4px; }
+  /* The sub-line carries the whole "what you are looking at" sentence now (issue #154), so it has to be able
+     to wrap and to be measured — the inline font-size on the element is the shrink ladder's own doing. */
+  .rc-sub {
+    display: block;
+    min-width: 0;
+    line-height: 1.45;
+    color: var(--lux-text-muted);
+    white-space: normal;
+    overflow: hidden;
+  }
+  .rc-sub[data-preview='yes'] { color: var(--lux-accent); font-style: italic; }
+  .rc-sub__sep { color: var(--lux-text-faint); }
+  .rc-sub[data-preview='yes'] .rc-sub__sep { color: inherit; }
+  .rc-tok { white-space: nowrap; }
+  /* The reading tools are their own row under the page strip now, hard against the graphs they act on.
+     Right-aligned so the eye still finds them in the same corner it always did. */
+  .rc-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: -4px; }
   /* `.rc .rc-tool` en niet `.rc-tool`: de kolombrede knop-reset op r.1695 (`.rc button { … border: 0 }`)
      weegt 0,2,1 en won van een kale `.rc-tool` (0,2,0) — het kadertje stond hier dus wél geschreven maar
      is nooit getekend, ook niet om de CSV-knop. Met de ouder erbij weegt deze regel 0,4,0 en wint hij. */

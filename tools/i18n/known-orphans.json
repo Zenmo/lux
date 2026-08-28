@@ -1,7 +1,7 @@
 {
   "what": "Rows of the UI-string table that no file under frontend/src reads AS A LITERAL. Measured, not guessed: tools/i18n/check-key-parity.mjs. The A-16 sweep of 27 Jul 2026 removed the `map.overlay.toggle` regression (the header button now reads the row) and added one group of 32 rows that ARE read, but through a computed key the checker cannot see.",
   "policy": "This list freezes the debt. A NEW orphan outside a group turns CI red; that is the point. Fixing one (wiring it up, or deleting the row) means deleting its line here in the same commit. A key may only be listed INSIDE a group, so every frozen orphan carries a stated reason.",
-  "cost": "51 truly dead rows plus 47 that are alive but invisible to the checker (98 listed in total, recounted 20 Aug 2026 when the layers menu was trimmed — the older wording said 35 + 32 and was left behind by two later groups, then 38 + 47 before the sun-panel strip added four, then 42 + 47, then 44 + 47); the 51 are text Auke reviews and translates for a screen that never shows it.",
+  "cost": "54 truly dead rows plus 47 that are alive but invisible to the checker (101 listed in total, recounted 28 Aug 2026 when the results menu was redesigned — the older wording said 35 + 32 and was left behind by two later groups, then 38 + 47 before the sun-panel strip added four, then 42 + 47, then 44 + 47, then 51 + 47); the 54 are text Auke reviews and translates for a screen that never shows it.",
   "checkedBy": "tools/i18n/check-key-parity.mjs (own workflow, .github/workflows/ui-strings.yml)",
   "groups": [
     {
@@ -155,6 +155,14 @@
         "map.legend.hvStation",
         "map.legend.mainStation",
         "map.legend.lvTrafo"
+      ]
+    },
+    {
+      "reason": "28 Aug 2026, issue #154 (menu redesign): the `Toont: … / Voorbeeld: …` band under the results bar was taken off the screen. What it said was not lost — the sentence itself MOVED into the grey sub-line under the chart title, which until then only carried the mode and the view — but its two lead words did not come along: `Toont:` and `Voorbeeld:` named the band, and there is no band any more (the preview state is now carried by how the sub-line is drawn, `data-preview` in ResultsPanel.svelte). `rc.sent.change` was the spoken name of a token in that band ('Periode wijzigen — nu jaar'): the tokens are plain text in the sub-line, because the panel a token used to open sits a whole card away from it now, and one of the five — Weergave — no longer has a cell on the bar to open at all. Measured with check-key-parity.mjs before and after, not assumed: the branch already carried 110 unregistered orphans from earlier work, this change took that to 113, and the three it added are exactly these. Kept rather than deleted from labels.ts because the Dutch column is frozen (tools/i18n/nl-freeze.json): dropping a row needs its own approved `freeze-nl.mjs --write` commit, and this change is a layout decision, not a text one.",
+      "keys": [
+        "rc.sent.showing",
+        "rc.sent.previewing",
+        "rc.sent.change"
       ]
     }
   ]
