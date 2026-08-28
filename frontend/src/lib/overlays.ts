@@ -110,8 +110,15 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
     requiresResults: false, inFallbackFor: ['RESIDENTIAL'], sourceNoteKey: 'map.overlay.energyLabel.note2' },
   // G5-F2: LIVE. `/results.gridConnections[].eigenOprit` is GCHouse.p_eigenOprit - the same boolean the
   // private-parking EV slider has been load-bearing on since G3.
+  //
+  // NOT A RESIDENTIAL-ONLY LAYER (issue #129). It used to be `inFallbackFor: ['RESIDENTIAL']`, mirroring the
+  // source's `project_type == RESIDENTIAL` rule in `f_initializeMapOverlayButtons`. That rule was written when
+  // the layer only had the p_eigenOprit half, which is per HOUSE and therefore says nothing on a business
+  // park. Since the layer also paints the parking-space polygons — and a company car park is a parking space
+  // like any other — a business park has as much to show here as a neighbourhood. Withdrawn deliberately:
+  // this is a deviation from the source's add-order, not an oversight.
   { id: 'PARKING_TYPE', labelKey: 'map.overlay.parkingType', imageIndex: 4, icon: 'parking', served: true,
-    requiresResults: false, inFallbackFor: ['RESIDENTIAL'], sourceNoteKey: 'map.overlay.parkingType.note2' },
+    requiresResults: false, inFallbackFor: ['BUSINESSPARK', 'RESIDENTIAL'], sourceNoteKey: 'map.overlay.parkingType.note2' },
   // G5-F2: LIVE as an EXAMPLE FILL, and badged as such (lib/demoData.ts, the single row of the register).
   // CUSTOM is an override hook by design - its button text in the source is literally "OVERSCHRIJF DIT VELD"
   // and it ships with no data. It is painted here from the building year the project's own geojson carries:
@@ -132,7 +139,9 @@ export function overlayDef(id: MapOverlay): OverlayDef {
  * `f_initializeMapOverlayButtons` (§3.2), verbatim rules:
  *  1. a project settings list wins, IN ITS OWN ORDER, with DEFAULT force-inserted at index 0 if absent;
  *  2. otherwise the fallback add-order DEFAULT, ELECTRICITY_CONSUMPTION, PV_PRODUCTION, GRID_NEIGHBOURS,
- *     CONGESTION (+ PARKING_TYPE only for RESIDENTIAL projects);
+ *     CONGESTION, PARKING_TYPE (+ ENERGY_LABEL only for RESIDENTIAL projects);
+ *     PARKING_TYPE carried the same RESIDENTIAL-only condition until issue #129 — see its registry row for
+ *     why that condition was withdrawn;
  *  3. never more than the 8 physical slots;
  *  4. what the project did not list is not offered — no slot, no greyed-out row (see the header note).
  *
