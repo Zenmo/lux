@@ -123,7 +123,9 @@
   // dezelfde veldnamen, dus dezelfde component leest beide.
   let results = $state(null)     // ResultsData (nieuwe API) of de statische snapshot
   let geo = $state(null)         // grid topology for the map (live mode only)
-  let buildings = $state(null)   // BAG-voetafdrukken van de gemodelleerde panden (statische laag)
+  // (`buildings` stond hier: de statische BAG-voetafdrukken uit `data/<ds>.buildings.geojson`. WP1 heeft
+  // die laag opgeheven — de kaart tekent de panden uit `/geo.buildings[]`, en het bouwjaar voor CUSTOM
+  // komt uit `/results.gridConnections[].buildYear`. Het bestand is verwijderd, niet enkel losgekoppeld.)
   let net = $state(null)         // elektriciteitsnet (MS/HV-lijnen + stations + boom-omhoog), statische laag
   let showNet = $state(true)     // net-laag aan/uit
   let knelpunt = $state(false)   // trafo's kleuren naar belasting (piek/capaciteit) i.p.v. station-type
@@ -240,6 +242,10 @@
   // Elke statische id van zo'n pand wijst daardoor naar een aansluiting die de engine niet kent, `knownIds`
   // bleef leeg en de klik deed niets. Gemeten op bedrijventerrein (225 GC's, 13 detailed): 9 van de 162 panden
   // waren onklikbaar en 3 gemengde panden misten hun enquêtebedrijf in de adreskeuze.
+  //
+  // SINDS WP1 IS ER GEEN STATISCHE LIJST MEER om tegen af te wijken — de kaart tekent uit `/geo` en draagt
+  // de engine-ids ook op de feature. De bovenstaande fout kán dus niet meer terugkomen langs die weg. Wat
+  // hierboven staat blijft de reden dat `clickedConnIds` bestaat, niet een nog levende bug.
   registerMapClickHandler('DEFAULT', (p) => {
     if (p.nodeId) { buildingSel = null; onMapSelectNode(p.nodeId); return }
     if (p.building) { selectBuilding({ ...p.building, connIds: clickedConnIds(p) }); return }
@@ -306,33 +312,28 @@
     for (const b of geo?.buildings ?? []) m.set(String(b.id), (b.gridConnectionIds ?? []).map(String))
     return m
   })
-  // ── PAND -> ZIJN AANSLUITINGEN, VOOR DE KAARTLAGEN: EERST DE ENGINE, DAARNA PAS DE GEOJSON ───────────
-  // De kaart TEKENT nog de statische BAG-voetafdrukken uit `data/<ds>.buildings.geojson`, maar welke
-  // aansluitingen in zo'n voetafdruk zitten, zegt de engine — niet het geojson-veld `conn_ids`.
+  // ── PAND -> ZIJN AANSLUITINGEN, VOOR DE KAARTLAGEN: ALLEEN NOG DE ENGINE ─────────────────────────────
+  // WP1 heeft de tweede bron weggehaald. Tot dan tekende de kaart de statische BAG-voetafdrukken uit
+  // `data/<ds>.buildings.geojson` en liep deze koppeling langs díé lijst, met het geojson-veld `conn_ids`
+  // als terugval; nu levert `/geo.buildings[]` de voetafdrukken zélf, en dan is `engineBuildingConns` niet
+  // meer een voorkeursbron naast een andere — het is de enige. Deze afleiding is daarmee een hernoeming.
   //
-  // WAAROM DIT MOEST VERANDEREN (bedrijventerrein, gemeten 2026-08-21). De `conn_ids` in de geojson zijn
-  // Vallum-ids van de vorm `addressuid.05050100000…`, en 11 van de 219 wijzen naar een aansluiting die de
-  // engine niet (meer) onder die naam kent — de engine geeft die elf panden een NUMERIEK aansluitings-id
-  // (`1122`, `1131`, …). Voor die panden vond elke kaartlaag dus géén aansluiting, en Netburen kleurde er
-  // negen ten onrechte als "onbekend". Met de engine-koppeling erbij zakt dat gat naar nul: alle 162
-  // voetafdrukken op het bedrijventerrein vinden hun aansluitingen.
+  // WAT DE TERUGVAL DEED, EN WAAROM HIJ WEG KAN (gemeten 2026-08-28 tegen de draaiende engine). De
+  // `conn_ids` in de geojson zijn Vallum-ids van de vorm `addressuid.05050100000…`; op het
+  // bedrijventerrein wijzen 11 van de 219 naar een aansluiting die de engine niet onder die naam kent (de
+  // engine geeft die panden een NUMERIEK id — `1122`, `1131`, …, het volgnummer van de enquête). Precies
+  // díé 11 zijn de ids die niet oplossen tegen `/results.gridConnections`; de 220 die de engine zelf
+  // meegeeft lossen alle 220 op. De terugval kon dus alleen nog ONJUISTE ids aandragen.
   //
-  // De geojson blijft de terugval voor een pandid dat de engine niet kent (één geval: de geojson heeft
-  // 0505100000039311 waar de engine 0505100000039313 zegt), zodat zo'n pand niet stilzwijgend leegloopt.
+  // NAAMVERSCHILLEN ZIJN GEEN GATEN. Op het bedrijventerrein noemt de geojson één pand 0505100000039311
+  // waar de engine 0505100000039313 zegt; op de woonwijk dragen 9 panden in de engine hun enquête-label
+  // (`school`, `1`…`8`) waar de geojson het BAG-pandid resolveerde. Nagemeten op de zwaartepunten: het
+  // gaat om dezelfde gebouwen (0,5–2,1 m uit elkaar, gelijke omtrek). Nu de kaart óók uit `/geo` tekent,
+  // is de engine-naam de enige naam en valt er niets meer naast elkaar te leggen.
+  //
   // Aansluitingen ZONDER voetafdruk (o.a. álle losse PV-opwek) blijven de kaartlagen apart kleuren als
   // stip — zie connRanks.
-  const pandConns = $derived.by(() => {
-    const m = new Map()
-    for (const f of buildings?.features ?? []) {
-      const pandid = String(f.properties?.pandid ?? '')
-      const fromEngine = engineBuildingConns.get(pandid)
-      if (fromEngine?.length) { m.set(pandid, fromEngine); continue }
-      let ids = f.properties?.conn_ids
-      if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
-      m.set(pandid, (ids ?? []).map(String))
-    }
-    return m
-  })
+  const pandConns = $derived(engineBuildingConns)
   const gcRows = $derived.by(() => {
     const m = new Map()
     for (const g of data?.gridConnections ?? []) m.set(g.id, g)
@@ -472,18 +473,21 @@
 
     // G5-F2 — de drie CATEGORISCHE lagen. Per pand geldt de regel van de bron: het SLECHTSTE (hoogste)
     // klasse-nummer van zijn aansluitingen wint, zodat een pand met één G-label niet als A kleurt.
-    // ENERGY_LABEL en PARKING_TYPE lezen een echt engine-veld; CUSTOM leest het bouwjaar uit de geojson van
-    // het project zelf en draagt daarom de DEMO DATA-badge (lib/demoData.ts).
+    //
+    // ALLE DRIE LEZEN NU EEN ENGINE-VELD. CUSTOM had hier een eigen tak, omdat het bouwjaar alleen in de
+    // statische geojson stond: een aparte lus langs een aparte lijst, met een aparte kans om mis te lopen.
+    // `p_buildYear` is inmiddels van GCHouse naar GridConnection verhuisd en de twee bedrijven-builders
+    // zetten hem ook, dus `/results.gridConnections[].buildYear` bestaat en CUSTOM is gewoon een van de
+    // drie geworden — één lus, één regel, en het pand met meerdere aansluitingen krijgt dezelfde
+    // slechtste-wint-behandeling als bij de labels (voor een bouwjaar is dat het OUDSTE, wat de builders
+    // al per aansluiting samenvoegen).
+    //
+    // De DEMO DATA-badge blijft (lib/demoData.ts): die zit er niet omdat het getal onecht was, maar omdat
+    // de KEUZE voor dit veld van ons is en niet van het project. Dat verandert hier niet.
     if (isCategorical(id)) {
       const valueOf = (row) => (id === 'ENERGY_LABEL' ? row?.energyLabel
-        : id === 'PARKING_TYPE' ? row?.eigenOprit : null)
-      if (id === 'CUSTOM') {
-        for (const f of buildings?.features ?? []) {
-          const b = bucketOf(ordinalOf(id, f.properties?.bj), buckets)
-          if (b) ranks[String(f.properties?.pandid ?? '')] = b.rank
-        }
-        return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
-      }
+        : id === 'PARKING_TYPE' ? row?.eigenOprit
+        : id === 'CUSTOM' ? row?.buildYear : null)
       for (const [pandid, ids] of pandConns) {
         let worst = null
         for (const gcId of ids) {
@@ -539,7 +543,10 @@
       .sort((a, b) => a.rank - b.rank)
     let ranked = 0
     for (const n of counts.values()) ranked += n
-    const unknown = Math.max(0, (buildings?.features ?? []).length - ranked)
+    // Tel af tegen de panden die deze laag ÓÓK gerangschikt heeft — `ranks` wordt uit `pandConns` gevuld,
+    // dus dat is per constructie hetzelfde geheel. Tot WP1 stond hier het aantal features van de statische
+    // geojson: een derde lijst, die noch met `ranks` noch met de getekende kaart hoefde overeen te komen.
+    const unknown = Math.max(0, pandConns.size - ranked)
     if (unknown) rows.push({ rank: 0, nodeId: 'unknown', count: unknown, unknown: true })
     return rows
   })
@@ -633,7 +640,15 @@
     else commitFilters(next, true)
   }
 
-  /** Which connections a click hit — the engine's own building membership wins over the static footprint list. */
+  /**
+   * Which connections a click hit.
+   *
+   * Both branches are the engine now: `p.building.connIds` is what MapView put on the feature, and since
+   * WP1 that comes from `/geo.buildings[].gridConnectionIds` — the same source as `engineBuildingConns`.
+   * The lookup still goes first, because MapLibre hands composite properties back as JSON text (see
+   * `connIdsOf` there) and this path is the unmangled one. Before WP1 the difference was bigger: the
+   * feature then carried the static geojson's own `conn_ids`.
+   */
   function clickedConnIds(p) {
     if (p.building) {
       const fromEngine = engineBuildingConns.get(String(p.building.pandid))
@@ -1038,17 +1053,11 @@
     ehubState.hasContracts = false
     ehubState.error = null
     geo = null
-    buildings = null
     net = null
     chargers = null
     congestie = null
     storingen = null
     feeders = null
-    // BAG-voetafdrukken zijn een statische laag (los van de engine); laad ze non-blocking naast de topologie.
-    fetch(`data/${set}.buildings.geojson`, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b) => { if (!cancelled() && b) buildings = b })
-      .catch(() => {})
     // Elektriciteitsnet: statische laag (flex-lab-net-reconstructie, begrensd tot het gebied); non-blocking.
     fetch(`data/${set}.net.geojson`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
@@ -1434,7 +1443,7 @@
 
 {#if geo}
   <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
-    <MapView {geo} {buildings} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
+    <MapView {geo} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
              onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={onMapBackground}
              {overlayPaint} selection={mapSelection} />
   </div>

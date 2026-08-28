@@ -3,17 +3,22 @@
   // a swappable RASTER-ondergrond (donker/licht/PDOK/luchtfoto) with the model drawn on top as GeoJSON —
   // de trafo-knopen als punten, en de GEMODELLEERDE huizen als echte BAG-voetafdrukken (2D fill /
   // 3D fill-extrusion op 3DBAG-hoogte / 3D+ echte LoD2.2-daken). Kleuren komen uit de LUX-tokens.
-  //   geo       = { gridNodes, connections }  (GET /geo of statische snapshot)
-  //   buildings = FeatureCollection van pand-voetafdrukken (data/<ds>.buildings.geojson), props {pandid,conn_ids,h,bj,gd,...}
+  //   geo       = { gridNodes, connections, buildings }  (GET /geo of statische snapshot)
+  //               `buildings[]` DRAAGT SINDS WP1 DE VOETAFDRUKKEN. Ze kwamen tot dan uit een statisch
+  //               bestand naast de app (`data/<ds>.buildings.geojson`); nu bouwt `buildingsFC` ze uit
+  //               `geo.buildings[].polygon`, dezelfde ring die `gisAreasFC` voor de assets gebruikt en
+  //               met dezelfde lat/lon-omkering. Eén bron voor WELKE panden er zijn, WAAR ze liggen en
+  //               WELKE aansluitingen erin zitten — die drie konden daarvoor los van elkaar verlopen.
   //   viewDim   = '2d' | '3d' | '3dplus'   (aanzicht-toggle; 3d/3d+ kantelen isometrisch)
-  //               '3d' is sinds 21 aug KNOPLOOS — App biedt alleen 2D en 3dplus aan; de tak blijft hier
-  //               staan omdat `3dplus` zonder daken-GLB precies op deze extrusie terugvalt (zie setViewDim)
+  //               '3d' is sinds 21 aug KNOPLOOS — App biedt alleen 2D en 3dplus aan. De tak blijft staan
+  //               omdat `3dplus` dezelfde extrusie gebruikt: niet meer als terugval (die is met WP1 leeg
+  //               komen te staan) maar als het KLIKDOEL onder de daken — zie `houses-ext` in addLayersOnce
   //   basemap   = 'dark' | 'light' | 'grijs' | 'luchtfoto'   (ondergrond; donker/licht volgen het thema in
   //               App. 'grijs' = de PDOK-BRT-kaart: werkend, maar sinds 21 aug zonder knop in de kaartbalk)
   import { onMount } from 'svelte'
   import maplibregl from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors, setRoofFootprints, ROOF_LAYER_ID } from '../../map/roofs.js'
+  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors, roofHeights, ROOF_LAYER_ID } from '../../map/roofs.js'
   // ── DE ZON (kaart A-34, Auke's letter B: de demoversie) ────────────────────────────────────────────
   // solar.js zegt WAAR de zon staat (NOAA-formule, datum+uur+plaats), sunLight.js wat dat moet
   // OPLEVEREN op de drie oppervlakken die we kunnen verlichten, sunClock.svelte.js is de KLOK (één
@@ -36,7 +41,7 @@
   import { bucketsFor, overlayDef, projectTypeOf } from '../../overlays'
   import { t, tf } from '../../i18n/labels'
 
-  let { geo = null, buildings = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
+  let { geo = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
 
   let container
   let map = null
@@ -186,17 +191,15 @@
   // Aansluitingen die GEEN voetafdruk kregen (synthetisch id, of pand niet gevonden) blijven een stip.
   // Ze krijgen dezelfde kaartlaag-rang als de panden — anders zou een kaartlaag ze stilzwijgend weglaten,
   // en juist daar zit in dit gebied de PV (de opwek hangt aan aansluitingen zonder BAG-pand).
-  function fallbackFC(g, b) {
+  function fallbackFC(g) {
+    // "Gedekt" = zit in een pand DAT WE OOK TEKENEN. Een pand zonder bruikbare ring bestaat voor de kaart
+    // niet, dus zijn aansluitingen horen hier wél een stip te krijgen — anders vallen ze tussen wal en schip.
     const covered = new Set()
-    for (const f of b?.features ?? []) {
-      let ids = f.properties?.conn_ids
-      if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
-      for (const id of ids ?? []) covered.add(id)
-    }
+    for (const b of drawnBuildings(g)) for (const id of b.gridConnectionIds ?? []) covered.add(String(id))
     const connRanks = overlayActive() ? (overlayPaint.connRanks ?? {}) : {}
     return {
       type: 'FeatureCollection',
-      features: (g?.connections ?? []).filter((c) => !covered.has(c.id) && !GIS_ASSET_TYPES.includes(c.gisType)).map((c) => {
+      features: (g?.connections ?? []).filter((c) => !covered.has(String(c.id)) && !GIS_ASSET_TYPES.includes(c.gisType)).map((c) => {
         const props = { id: c.id }
         const rank = connRanks[c.id]
         if (rank) props.ovl = rank
@@ -215,18 +218,45 @@
   const hatchOf = (rank) => HATCH_KINDS[(rank - 1) % HATCH_KINDS.length]
   const overlayActive = () => !!overlayPaint && overlayPaint.id && overlayPaint.id !== 'DEFAULT'
 
+  // ── DE PANDEN DIE DEZE KAART TEKENT ──────────────────────────────────────────────────────────────────
+  // WELKE panden bestaan is een engine-vraag, en `/geo` beantwoordt hem: de server past dezelfde `isDrawn`
+  // toe als `/buildings-3d` (een pand telt zolang één van zijn aansluitingen actief is), dus 2D en 3D+
+  // kunnen niet meer van mening verschillen over de verzameling. Hier blijft één filter over: een ring die
+  // te weinig punten heeft om een vlak te zijn. `/geo` levert `polygon: null` als de WKT ontbrak of
+  // onleesbaar was, en zo'n pand is niet te tekenen — maar zijn aansluitingen bestaan wél, en die vangt
+  // `fallbackFC` dan als stip op.
+  const drawnBuildings = (g) => (g?.buildings ?? []).filter((b) => (b.polygon?.length ?? 0) > 2)
+
   // Voegt de rang + het patroon als feature-property toe; MapLibre kan feature-state niet in layout-props
   // gebruiken, dus de eigenschap gaat mee in de data (162 resp. 658 features — verwaarloosbaar).
-  function buildingsFC(b) {
-    const fc = b && b.type === 'FeatureCollection' ? b : { type: 'FeatureCollection', features: [] }
-    if (!overlayActive()) return fc
-    const ranks = overlayPaint.ranks ?? {}
+  //
+  // `pandid` EN `conn_ids` HEten NOG ZO, maar komen nu uit `/geo`: `b.id` is hetzelfde BAG-pandid dat de
+  // geojson droeg (`GIS_Building.p_id`), en `b.gridConnectionIds` is `c_containedGridConnections` — de
+  // koppeling die App al sinds G3-U5 als primaire bron gebruikte. De NAMEN blijven omdat de hele app dit
+  // ding een pandid noemt (selection.pandid, overlayPaint.ranks, GcPicker); alleen de BRON is veranderd.
+  // Een pandid dat de engine anders spelt dan de oude geojson wint nu dus — dat was de bedoeling.
+  //
+  // `/geo` levert elke ring als [[lat, lon], …]; GeoJSON wil [lon, lat]. Exact dezelfde omkering als
+  // `gisAreasFC` verderop doet, en om dezelfde reden: het is de lat-eerste volgorde van de loader-parser.
+  // De ringen komen GESLOTEN binnen (gemeten: 162/162 en 658/658), zoals WKT-polygonen horen te zijn.
+  function buildingsFC(g) {
+    const ranks = overlayActive() ? (overlayPaint.ranks ?? {}) : null
+    // `h` = nokhoogte, en die komt uit het 3D+-antwoord dat roofs.js toch al heeft (zie `roofHeights`
+    // daar). Alleen gevuld zolang de daken staan; `houses-ext` filtert er zelf op met ['has','h'].
+    const heights = roofHeights()
     return {
       type: 'FeatureCollection',
-      features: fc.features.map((f) => {
-        const rank = ranks[f.properties?.pandid]
-        if (!rank) return f
-        return { ...f, properties: { ...f.properties, ovl: rank, hatch: hatchOf(rank) } }
+      features: drawnBuildings(g).map((b) => {
+        const props = { pandid: String(b.id), conn_ids: (b.gridConnectionIds ?? []).map(String) }
+        const rank = ranks?.[String(b.id)]
+        if (rank) { props.ovl = rank; props.hatch = hatchOf(rank) }
+        const h = heights?.[String(b.id)]
+        if (h) props.h = h
+        return {
+          type: 'Feature',
+          geometry: { type: 'Polygon', coordinates: [b.polygon.map(([lat, lon]) => [lon, lat])] },
+          properties: props,
+        }
       }),
     }
   }
@@ -365,8 +395,8 @@
   function applyOverlay() {
     applyOverlayPaint()
     if (!map || !loaded) return
-    map.getSource('houses')?.setData(buildingsFC(buildings))
-    map.getSource('conns-fallback')?.setData(fallbackFC(geo, buildings))
+    map.getSource('houses')?.setData(buildingsFC(geo))
+    map.getSource('conns-fallback')?.setData(fallbackFC(geo))
     map.getSource('grid-nodes')?.setData(nodeFC(geo))
   }
 
@@ -779,12 +809,35 @@
 
   function fitTo(g) {
     const pts = [...(g?.gridNodes ?? []), ...(g?.connections ?? [])]
-    if (!pts.length) return
+    if (!pts.length) return false
     const bnds = new maplibregl.LngLatBounds()
     for (const p of pts) bnds.extend([p.lon, p.lat])
     map.fitBounds(bnds, { padding: 80, duration: 0, maxZoom: 17 })
+    return true
+  }
+  /** Het gebied waarop de camera al is ingesteld. Zie `fitIfNewArea`. */
+  let fittedDataset = null
+  /**
+   * Zet de camera op het gebied — MAAR ALLEEN ALS HET EEN ANDER GEBIED IS.
+   *
+   * `/geo` wordt na élke bewerking opnieuw gelezen (een scenario, een schuif), en `getGeo` levert telkens
+   * een vers object op, dus het effect hieronder draait dan opnieuw. Werd daar onvoorwaardelijk
+   * `fitBounds` aangeroepen, dan sprong de kaart bij elke scenariowissel terug naar het hele gebied en
+   * was je gedraaide, ingezoomde aanzicht weg. Inkaderen hoort bij een NIEUW gebied, niet bij nieuwe
+   * getallen over hetzelfde gebied.
+   *
+   * Pas als er echt ingekaderd is telt het gebied als gedaan: een leeg `/geo` (nog geen punten) mag de
+   * echte inkadering die erna komt niet wegnemen.
+   */
+  function fitIfNewArea(g) {
+    if (fittedDataset === dataset) return
+    if (fitTo(g)) fittedDataset = dataset
   }
 
+  // De string-tak blijft nodig, óók nu `buildingsFC` de features zelf bouwt en `conn_ids` er als ECHTE
+  // array in stopt: MapLibre draait een geojson-bron door zijn eigen vectortegel-codering, en die geeft
+  // een samengestelde property als JSON-tekst terug in `e.features`. Wat erin gaat is dus niet altijd wat
+  // eruit komt — dit is de plek die dat opvangt.
   const connIdsOf = (props) => {
     let ids = props?.conn_ids
     if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
@@ -794,8 +847,8 @@
 
   function addLayersOnce() {
     if (map.getSource('houses')) return
-    map.addSource('houses', { type: 'geojson', data: buildingsFC(buildings), promoteId: 'pandid' })
-    map.addSource('conns-fallback', { type: 'geojson', data: fallbackFC(geo, buildings) })
+    map.addSource('houses', { type: 'geojson', data: buildingsFC(geo), promoteId: 'pandid' })
+    map.addSource('conns-fallback', { type: 'geojson', data: fallbackFC(geo) })
     map.addSource('grid-nodes', { type: 'geojson', data: nodeFC(geo) })
 
     // 2D-voetafdruk (fill) — de standaard-weergave; teal accent zoals de flex-lab-referentie.
@@ -841,6 +894,18 @@
       paint: { 'line-color': tok('--lux-accent-strong', '#6cc5c9'), 'line-width': 3, 'line-opacity': 1 },
     })
     // 3D-extrusie op 3DBAG-hoogte (verborgen tot 3D/3D+). filter ['has','h'] = alleen panden met hoogte.
+    //
+    // IN 3D+ IS DIT HET KLIKDOEL, niet de weergave: de daken staan erboven en deze laag ligt eronder op
+    // dekking 0 (zie setViewDim). Dat is geen bijvangst maar de enige manier waarop een pand in 3D+ aan
+    // te klikken is — roofs.js heeft geen raycaster, en `houses-fill` staat in 3D uit.
+    //
+    // WAAR `h` VANDAAN KOMT, sinds WP1. Vroeger uit de statische geojson (3DBAG-hoogte per pand). Die is
+    // weg en `/geo` draagt geen hoogte, dus komt hij nu uit `/buildings-3d` — het antwoord dat in 3D+ toch
+    // al binnen is — via `roofHeights()` in roofs.js. Geen tweede bron, geen extra verzoek, geen verzonnen
+    // constante. GEVOLG: het klikdoel bestaat precies voor de panden met een dak, wat de juiste verzameling
+    // is, maar de oude terugval "3D+ zonder daken toont de zichtbare extrusie" bestaat niet meer — geen
+    // daken is nu geen hoogtes. Op de twee demoprojecten onzichtbaar; op een project zonder 3DBAG is 3D+
+    // vanaf nu leeg. Dat is WP6a in docs/gis-data-from-backend.md.
     map.addLayer({
       id: 'houses-ext', type: 'fill-extrusion', source: 'houses', filter: ['has', 'h'],
       layout: { visibility: 'none' },
@@ -921,8 +986,8 @@
   }
 
   function refreshData() {
-    map.getSource('houses')?.setData(buildingsFC(buildings))
-    map.getSource('conns-fallback')?.setData(fallbackFC(geo, buildings))
+    map.getSource('houses')?.setData(buildingsFC(geo))
+    map.getSource('conns-fallback')?.setData(fallbackFC(geo))
     map.getSource('grid-nodes')?.setData(nodeFC(geo))
   }
 
@@ -946,25 +1011,44 @@
     if (!map || !map.getLayer(ROOF_LAYER_ID)) return
     for (const id of MARKER_LAYERS) if (map.getLayer(id)) map.moveLayer(id)
   }
+  /**
+   * Monteer de 3D+-daken en zet `roofsOn`. Geeft `false` terug als het gebied tijdens het laden wisselde
+   * — die uitkomst is dan verouderd en de aanroeper moet er niets meer mee doen.
+   *
+   * `force` haalt de geometrie opnieuw op ook al staat de laag er al: dat is wat een scenariowissel nodig
+   * heeft, want daar verandert WELKE panden getekend worden zonder dat het aanzicht wijzigt.
+   */
+  async function mountRoofs(force = false) {
+    const forDataset = dataset
+    const ok = await roofsShow(map, forDataset, tok('--lux-accent-fill', '#007e84'), force).catch(() => false)
+    // Wisselt het gebied terwijl de geometrie laadt, dan is deze uitkomst verouderd: hem toch in
+    // `roofsOn` schrijven zette een geslaagde nieuwe mount weer op `false`, en 3D+ leek leeg.
+    if (forDataset !== dataset) return false
+    roofsOn = ok
+    // De hoogtes bestaan pas ná deze mount, en `houses-ext` — het klikdoel van 3D+ — leest ze uit de
+    // feature-property `h`. Dus de bron opnieuw schrijven, in beide richtingen: bij een geslaagde mount
+    // komen ze erbij, bij een mislukte horen ze eruit. Zonder dit blijft de eerste 3D+-wissel klikloos.
+    if (map.getSource('houses')) map.getSource('houses').setData(buildingsFC(geo))
+    if (roofsOn) { raiseMarkers(); applyRoofColors() }
+    return true
+  }
+
   async function setViewDim(dim) {
     if (!map || !loaded) return
     const is3d = dim === '3d' || dim === '3dplus'
     const wantRoofs = dim === '3dplus'
 
     // Daken (3D+): probeer te tonen. Lukt dat, dan blijft de extrusie in de stack maar onzichtbaar
-    // (dekking 0) als hover-/klik-doel ónder de daken; faalt het (GLB/asset ontbreekt), val terug op
-    // de zichtbare extrusie zodat 3D+ nooit een lege kaart is.
+    // (dekking 0) als hover-/klik-doel ónder de daken — sinds WP1 haalt zij haar hoogte uit datzelfde
+    // antwoord (zie `houses-ext` in addLayersOnce).
+    //
+    // DE TERUGVAL HIERONDER IS EEN LEGE HULS GEWORDEN. "Levert het gebied geen 3D, val terug op de
+    // zichtbare extrusie zodat 3D+ nooit een lege kaart is" — dat kon toen de hoogte uit een ANDER
+    // bestand kwam dan de daken. Nu komen ze uit hetzelfde antwoord, dus geen daken = geen hoogtes =
+    // een lege extrusie. De regels blijven staan omdat ze kloppen zodra WP6a de hoogte ergens anders
+    // vandaan haalt; wat er niet meer staat, is de belofte.
     if (wantRoofs) {
-      // GEEN `buildings` in deze aanroep: dan zou dit effect ook aan de statische pandenlaag hangen en
-      // start een gebiedswissel twee mounts tegelijk. De voetafdrukken lopen via hun eigen effect
-      // (setRoofFootprints hieronder), dat de koppeling rechtzet zodra ze binnen zijn.
-      const forDataset = dataset
-      const ok = await roofsShow(map, forDataset, tok('--lux-accent-fill', '#007e84')).catch(() => false)
-      // Wisselt het gebied terwijl de GLB laadt, dan is deze uitkomst verouderd: hem toch in `roofsOn`
-      // schrijven zette een geslaagde nieuwe mount weer op `false`, en 3D+ leek leeg.
-      if (forDataset !== dataset) return
-      roofsOn = ok
-      if (roofsOn) { raiseMarkers(); applyRoofColors() }
+      if (!(await mountRoofs())) return   // gebied gewisseld tijdens het laden; deze uitkomst is oud
     } else if (roofsOn) {
       roofsHide(map); roofsOn = false
     }
@@ -1126,7 +1210,7 @@
       addLayersOnce()      // overlays eerst...
       applyBase(basemap)   // ...dan de ondergrond eronder
       refreshSources()
-      if (geo) { refreshData(); fitTo(geo) }
+      if (geo) { refreshData(); fitIfNewArea(geo) }
       if (congestie) addCongestieLayers()
       if (storingen) addStoringenLayers()
       if (feeders) addFeederLayers()
@@ -1151,16 +1235,20 @@
   // Reageer op prop-wijzigingen (elk effect leest alleen zijn eigen state → geen kruis-triggers).
   $effect(() => { const b = basemap; if (map && loaded) applyBase(b) })
   $effect(() => { const d = viewDim; if (map && loaded) setViewDim(d) })
-  // De BAG-voetafdrukken voeden de driehoek->pand-koppeling van de 3D+-daken. Bewust ZONDER `loaded`-poort:
-  // roofs.js onthoudt ze ook als er nog niets gemonteerd is, zodat de eerste mount ze al heeft. Bij een
-  // gebiedswissel komt de nieuwe GLB eerder binnen dan deze laag — dan herbouwt dit de koppeling.
-  $effect(() => { const b = buildings; setRoofFootprints(map, b) })
+  // (Hier stond een effect dat de BAG-voetafdrukken naar roofs.js duwde, omdat de 3D+-laag daarmee moest
+  // terugrekenen welke driehoek bij welk pand hoorde. `/buildings-3d` levert de vlakken per pand, dus die
+  // koppeling — en deze tweede databron ervoor — bestaat niet meer.)
   $effect(() => {
-    const g = geo, b = buildings // eslint-disable-line no-unused-vars
+    const g = geo
     if (!map || !loaded || !g) return
     refreshData()
     refreshGisAssets()   // /geo is opnieuw gelezen: welke assets AAN staan kan veranderd zijn
-    fitTo(g)
+    // ...en dat geldt net zo goed voor de PANDEN. Een scenario kan een aansluiting pauzeren; de server
+    // tekent een pand alleen zolang er één actief is, dus staat 3D+ aan dan moet de geometrie opnieuw
+    // opgehaald worden. App leest /geo na elke bewerking, dus dit effect is precies het moment. `force`
+    // omzeilt de "al gemonteerd"-poort, die anders juist deze wissel zou wegfilteren.
+    if (roofsOn) mountRoofs(true)
+    fitIfNewArea(g)   // alleen bij een ANDER gebied — zie fitIfNewArea
   })
   // Net-laag: bij binnenkomst de lagen aanmaken; daarna alleen de data verversen. Zichtbaarheid apart.
   $effect(() => {
@@ -1221,13 +1309,14 @@
   // in dit paneel.
   //
   // De tellingen zijn afgeleid, niet geteld tijdens het tekenen: één keer per datawissel.
-  const legendBuildingCount = $derived((buildings?.features ?? []).length)
-  // Aansluitingen zonder BAG-voetafdruk = precies de features van de laag `conns-fallback` (grijze stip).
-  const legendFallbackCount = $derived.by(() => {
-    const covered = new Set()
-    for (const f of buildings?.features ?? []) for (const id of connIdsOf(f.properties)) covered.add(id)
-    return (geo?.connections ?? []).filter((c) => !covered.has(c.id)).length
-  })
+  const legendBuildingCount = $derived(drawnBuildings(geo).length)
+  // Aansluitingen zonder BAG-voetafdruk = precies de features van de laag `conns-fallback` (grijze stip),
+  // dus wordt die laag hier GETELD in plaats van nagerekend. De hertelling die hier stond liet de
+  // asset-aansluitingen staan die `fallbackFC` juist weglaat (die tekenen hun eigen vlak, zie
+  // `gis-asset-fill`), en met de engine als bron zat ALLE overgebleven ruimte in precies die groep:
+  // gemeten 4 resp. 8 aansluitingen die de legenda als stip zou aankondigen terwijl de kaart er geen
+  // tekent. Eén definitie, twee lezers.
+  const legendFallbackCount = $derived(fallbackFC(geo).features.length)
   // Telt wat er STAAT, niet wat er in het antwoord zit: de SUBMV-knopen worden niet getekend (zie nodeFC).
   const legendNodeCount = $derived((geo?.gridNodes ?? []).filter((n) => n.type !== 'SUBMV').length)
   // Hoeveel panden zijn er gekleurd als selectie (`houses-sel-fill` + `houses-sel`)? Eén bij een pandklik,

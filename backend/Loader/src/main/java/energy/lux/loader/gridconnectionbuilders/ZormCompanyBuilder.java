@@ -160,6 +160,17 @@ public class ZormCompanyBuilder {
                         //Energylabel and InsulationLabel
                         companyGC.p_energyLabel = PBLUtil.getWorstEnergyLabel(companyGC.p_energyLabel, buildingData.energy_label());
                         companyGC.p_insulationLabel = PBLUtil.getWorstInsulationLabel(companyGC.p_insulationLabel, buildingData.insulation_label());
+                        // Bouwjaar, same rule as the two labels above: a GC spanning several panden keeps the
+                        // OLDEST. 0 is "unset" (p_buildYear is a primitive), so it only ever loses. The year
+                        // was already being read here — f_createBuildingData_Vallum fills it from
+                        // `pand_data_vallum.getBouwjaar()` — it just had nowhere on the connection to go until
+                        // p_buildYear moved from GCHouse up to GridConnection. Nothing in the calc loop reads
+                        // it: its three readers all sit in HouseBuilder on a house reference.
+                        Integer bouwjaar = buildingData.build_year();
+                        if (bouwjaar != null && bouwjaar > 0
+                                && (companyGC.p_buildYear <= 0 || bouwjaar < companyGC.p_buildYear)) {
+                            companyGC.p_buildYear = bouwjaar;
+                        }
 
                         //Style building (client-side zero_Interface) stripped.
                     }
@@ -323,6 +334,12 @@ public class ZormCompanyBuilder {
                     .annotation(companyGC.p_owner.p_actorID)
                     // gridnode_id (source l.2679), latitude and longitude are commented out in the source -> null
                     .polygon(pand_data_vallum.getGeometry().toString())
+                    // 3D geometry and roof planes are keyed on the pand id, not on the survey, so they are
+                    // looked up here rather than carried in. Without this a survey-selected building keeps
+                    // its 2D footprint but silently loses its 3D shell: measured on businesspark, pand
+                    // 0505100000069428 sat in Buildings3D with 85 surfaces and never reached the map.
+                    .polygon_3d(db.map_building3D.get(PandID))
+                    .roof_surfaces(db.map_roofSurfaces.getOrDefault(PandID, java.util.List.of()))
                     .use_pbl_data(false)
                     // gc_id, the contracted/consumption/pv fields, energy_label, has_private_parking,
                     // heating_type, heatnode_id and the PBL fields are not set by the source -> null
