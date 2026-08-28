@@ -1,7 +1,7 @@
 {
   "what": "Rows of the UI-string table that no file under frontend/src reads AS A LITERAL. Measured, not guessed: tools/i18n/check-key-parity.mjs. The A-16 sweep of 27 Jul 2026 removed the `map.overlay.toggle` regression (the header button now reads the row) and added one group of 32 rows that ARE read, but through a computed key the checker cannot see.",
   "policy": "This list freezes the debt. A NEW orphan outside a group turns CI red; that is the point. Fixing one (wiring it up, or deleting the row) means deleting its line here in the same commit. A key may only be listed INSIDE a group, so every frozen orphan carries a stated reason.",
-  "cost": "56 truly dead rows plus 47 that are alive but invisible to the checker (103 listed in total, recounted 29 Aug 2026 when the results menu was redesigned — the older wording said 35 + 32 and was left behind by two later groups, then 38 + 47 before the sun-panel strip added four, then 42 + 47, then 44 + 47, then 51 + 47, then 54 + 47); the 56 are text Auke reviews and translates for a screen that never shows it.",
+  "cost": "59 truly dead rows plus 47 that are alive but invisible to the checker (106 listed in total, recounted 29 Aug 2026 when the results menu was redesigned — the older wording said 35 + 32 and was left behind by two later groups, then 38 + 47 before the sun-panel strip added four, then 42 + 47, then 44 + 47, then 51 + 47, then 54 + 47, then 56 + 47); the 59 are text Auke reviews and translates for a screen that never shows it.",
   "checkedBy": "tools/i18n/check-key-parity.mjs (own workflow, .github/workflows/ui-strings.yml)",
   "groups": [
     {
@@ -170,6 +170,14 @@
       "keys": [
         "rc.prof.year.full",
         "rc.prof.year.daily"
+      ]
+    },
+    {
+      "reason": "29 Aug 2026, follow-up to issue #154: the Consumptie/Productie - Import/Export strip inside the picture was taken off the screen. Those two readings are Weergave options again, one per combination with the view they sit in ('Jaarsimulatie - Import/Export'), so the strip has nothing left to switch. Three rows named the strip and only the strip: `rc.page.group` was its spoken name ('Pagina binnen Full Simulation'), `rc.page.pick` the mouse-over on each segment ('Toon {value}'), and `rc.search.typePage` the kind-of-thing label the search put on those two rows ('Pagina · {where}') — the search calls them Weergave now, through the `rc.dim.view` row it already had. IMPORTANT, because the obvious guess is wrong: `rc.view.consprod` and `rc.view.imexp` did NOT die with the strip, nor did `rc.short.consprod` / `rc.short.imexp` — those four words are the page half of the new button and of the chart's sub-line, which is exactly why the strip could go without a single new row of Dutch. Measured with check-key-parity.mjs before and after: exactly these three fell dead.",
+      "keys": [
+        "rc.page.group",
+        "rc.page.pick",
+        "rc.search.typePage"
       ]
     }
   ]

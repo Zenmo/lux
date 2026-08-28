@@ -27,8 +27,8 @@
   import { chartById, chartsNotApplicable, reachableCharts } from '../../results'
   import { icon } from '../../resultsIcons'
   import { DIM_ORDER, DIM_WORD, DIM_PANEL, PERIOD_OPTS, DEFAULT_SEL, type Dim, type Sel, type DimCtx, type Opt,
-    stateOf, optionsOf, currentOpt, ensure, pick, pickPage, pagesFor, pageOpt, sameSel, modeOptions,
-    chartOptions, optDead, viewsFor } from '../../resultsBar'
+    stateOf, optionsOf, currentOpt, ensure, pick, pickPage, pickViewPage, pageOpt, sameSel, modeOptions,
+    chartOptions, optDead, viewsFor, viewOptionsFor, viewOptId } from '../../resultsBar'
   import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
     windowBars, flowLegendRows, gridCurveRows, gridMasksFor, type BarSpec, type NetStats } from '../../resultsData'
 
@@ -204,25 +204,27 @@
     else scheduleFit()
   }
   /**
-   * Turn to another page of the current view. Committed straight away, with no preview step: a page is not a
-   * cell on the bar, so there is no hover to preview from — the strip IS the picture's own control, and a
-   * click on it means the same thing a click on a chart's own toggle means.
+   * A Weergave row names a view and, where the view has pages, the page inside it — so hovering and clicking
+   * one moves both halves at once. Otherwise the same preview-then-commit as every other option.
    */
-  function commitPage(id: string): void {
-    sel = pickPage(id, sel, ctx)
-    committed = { ...sel }
+  function previewViewPage(view: string, page: string | null): void {
+    const next = pickViewPage(view, page, sel, ctx)
+    if (!sameSel(next, sel)) sel = next
   }
-  /** The pages the current view offers — empty for every view that is not paged. */
-  const profPages = $derived<Opt[]>(pagesFor(sel, ctx))
+  function commitViewPage(view: string, page: string | null): void {
+    sel = pickViewPage(view, page, sel, ctx)
+    committed = { ...sel }
+    closePanel()
+  }
   /**
    * WHAT THE COLUMN IS ACTUALLY DRAWING, for a chart whose view may have pages.
    *
-   * Consumptie/Productie and Import/Export used to be two `view` ids and are now the two pages of one view,
-   * Full Simulation. Every branch below that used to ask `sel.view === 'consprod'` asks this instead, so the
-   * merge is one substitution rather than a second set of conditions: on a paged view it is the page, and on
-   * every other view (Live, and the views of other charts) it is the view id itself.
+   * On Profielen this is always the PAGE — the consumption/production pair or the net line — because both of
+   * its views are paged now and the two halves are chosen together on one Weergave button. On every other
+   * chart there are no pages and it is the view id itself. So every branch below asks this one question
+   * rather than picking apart a view and a page each time.
    */
-  const profPage = $derived<string | null>(sel.view === 'fullsim' ? sel.page : sel.view)
+  const profPage = $derived<string | null>(sel.page ?? sel.view)
   const pageLabel = (id: string): string => { const o = pageOpt(id); return o ? optLabel(o) : id }
   function openPanel(dim: Dim | 'search'): void {
     restore()
@@ -290,11 +292,20 @@
    *
    * Empty for every chart that offers no view at all; the markup then renders nothing, and `commitChart`
    * has already closed the panel.
+   *
+   * ONE BUTTON PER THING YOU CAN BE LOOKING AT. Profielen's two readings — the consumption/production pair
+   * and the net import/export line — used to be a segmented strip inside the picture; they are named here
+   * instead, beside the view they sit in, so the four rows read "Jaarsimulatie - Consumptie/Productie",
+   * "Jaarsimulatie - Import/Export", "Live - Consumptie/Productie", "Live - Import/Export". The two halves
+   * are separate rows of the string table and joined here, the way `paneHeading` joins its two.
    */
-  const viewOpts = $derived.by<Array<{ id: string; label: string; iconName: string; on: boolean; dead: boolean }>>(() => {
+  const viewOpts = $derived.by<Array<{ id: string; view: string; page: string | null; label: string; iconName: string; on: boolean; dead: boolean }>>(() => {
     if (openDim !== 'chart') return []
-    return optionsOf('view', sel, ctx).map((o) => ({
-      id: o.id, label: optLabel(o), iconName: o.icon, on: sel.view === o.id, dead: optDead('view', o.id),
+    const here = viewOptId(sel)
+    return viewOptionsFor(sel, ctx).map((o) => ({
+      id: o.id, view: o.view, page: o.page,
+      label: t(o.viewKey) + (o.pageKey ? ' - ' + t(o.pageKey) : ''),
+      iconName: o.icon, on: here === o.id, dead: o.dead,
     }))
   })
   const viewHeading = $derived(t(DIM_PANEL.view) + (chartDef ? ' — ' + t(chartDef.labelKey) : ''))
@@ -424,7 +435,7 @@
   // breakdowns answer different questions and the period picks which one is on screen.
   const canSplitGc = $derived(
     (data.members?.length ?? 0) > 1 && profHasSeries && !profYearGap && !profYearPanels
-    && (sel.chart === 'profielen') && (profPage === 'consprod' || profPage === 'live'),
+    && (sel.chart === 'profielen') && profPage === 'consprod',
   )
   /**
    * The members, each with the week slice the period picked — the same summer/winter choice `profWeek` makes
@@ -857,7 +868,7 @@
   let yLock = $state(false)
   /** Alleen te vergrendelen als er ook echt TWEE panelen naast elkaar te zetten zijn. */
   const canLockY = $derived(
-    sel.chart === 'profielen' && (profPage === 'consprod' || profPage === 'live')
+    sel.chart === 'profielen' && profPage === 'consprod'
     && panelHas('dem') && panelHas('sol'),
   )
   // Zet de laag de panelen weg (legenda uit, andere grafiek), dan mag de schakelaar niet aan blijven staan:
@@ -927,7 +938,7 @@
    * het resultaat, niet de bouwer), en staat de vergrendeling aan, dan krijgen ze allebei dezelfde 0..max.
    */
   const profPair = $derived.by(() => {
-    if (sel.chart !== 'profielen' || !(profPage === 'consprod' || profPage === 'live')) return null
+    if (sel.chart !== 'profielen' || profPage !== 'consprod') return null
     const dem = panelHas('dem') ? profOption('consumption') : null
     const sol = panelHas('sol') ? profOption('production') : null
     if (yLock && dem && sol) {
@@ -979,14 +990,17 @@
     ]
   })
   /**
-   * The pages, as places the search can send you. They have to be here: the merge took Consumptie/Productie
-   * and Import/Export off the Weergave panel, and a name that is on no list is a name you cannot look up.
-   * Same shape as `kfHomes` — chart, view, page — so one `go` below serves both.
+   * The Weergave rows of Profielen, as places the search can send you — all four combinations, named the
+   * way the buttons name them. Built from the same `viewOptionsFor` the panel draws, so a row can never
+   * appear here that is not on that list, and the dead ones (Live) are left out: the search sends you
+   * somewhere, and there is no sending you to a view that is inert.
    */
-  const pageHomes: ReadonlyArray<{ chart: string; view: string; page: string }> = [
-    { chart: 'profielen', view: 'fullsim', page: 'consprod' },
-    { chart: 'profielen', view: 'fullsim', page: 'imexp' },
-  ]
+  const viewHomes = $derived(
+    viewOptionsFor({ ...committed, chart: 'profielen' }, ctx)
+      .filter((o) => !o.dead)
+      .map((o) => ({ chart: 'profielen', view: o.view, page: o.page ?? undefined,
+                     label: t(o.viewKey) + (o.pageKey ? ' - ' + t(o.pageKey) : ''), icon: o.icon })),
+  )
   /** Land on chart + view + page in one committed step, from wherever the column is standing. */
   function goTo(chart: string, view: string | null, page: string | undefined): void {
     let next = pick('chart', chart, committed, ctx)
@@ -1011,13 +1025,11 @@
       if (c.dead) continue
       items.push({ label: t(c.labelKey), type: t('rc.search.typeChart'), iconName: c.icon, on: committed.chart === c.id, act: () => commitOption('chart', c.id) })
     }
-    for (const h of pageHomes) {
+    for (const h of viewHomes) {
       if (!reachableAvailable(h.chart)) continue
-      const o = pageOpt(h.page)
-      if (!o) continue
       items.push({
-        label: optLabel(o), type: tf('rc.search.typePage', { where: t('rc.view.fullsim') }), iconName: o.icon,
-        on: committed.chart === h.chart && committed.view === h.view && committed.page === h.page,
+        label: h.label, type: t(DIM_WORD.view), iconName: h.icon,
+        on: committed.chart === h.chart && committed.view === h.view && committed.page === (h.page ?? null),
         act: () => goTo(h.chart, h.view, h.page),
       })
     }
@@ -1076,16 +1088,16 @@
     const toks: SentTok[] = []
     toks.push({ dim: 'mode', text: cellValue('mode') })
     toks.push({ dim: 'chart', text: cellValue('chart'), sep: ' — ' })
-    // A PAGED VIEW IS NAMED BY ITS PAGE. "Full Simulation · Consumptie/Productie" spends two tokens saying
-    // one thing — the view half is the same word on every page of it — and measured out at two lines where
-    // one had done, which drops the whole sentence a type size (SENT_STEPS below). So the page stands in for
-    // the view here and the sentence keeps exactly the length it had before the two views were merged. The
-    // view's own name is not lost: it is the second section of the Chart panel (issue #154), and it is in
-    // this same line one token later whenever the view is not a paged one.
-    if (cellHow('view') !== 'off' && sel.view && !sel.page) toks.push({ dim: 'view', text: word(sel.view, cellValue('view')), sep: ' · ' })
-    // The page's own control is the strip inside the view, where the reader is already looking when they
-    // want to turn the page.
-    if (sel.page) toks.push({ dim: null, text: word(sel.page, pageLabel(sel.page)), sep: ' · ' })
+    // THE LINE NAMES THE WEERGAVE BUTTON THE READER PRESSED, both halves of it and joined the same way:
+    // "… · Jaarsimulatie - Import/Export, elektriciteit, jaar". Naming only the page was right while the
+    // page was chosen inside the picture and the view on a cell of its own; now that one button carries
+    // both, a sub-line that dropped half of it would name something that is on no list.
+    //
+    // The page keeps its own token rather than being folded into the view's text, because only the token
+    // machinery can shorten it: at the last rung of SENT_STEPS the six long names fall back to their short
+    // forms, and "Imp/Exp" is how this line survives a narrow rail.
+    if (cellHow('view') !== 'off' && sel.view) toks.push({ dim: 'view', text: word(sel.view, cellValue('view')), sep: ' · ' })
+    if (sel.page) toks.push({ dim: null, text: word(sel.page, pageLabel(sel.page)), sep: sel.view ? ' - ' : ' · ' })
     if (cellHow('carrier') !== 'off' && sel.carrier) toks.push({ dim: 'carrier', text: cellValue('carrier').toLocaleLowerCase(), sep: ', ' })
     if (cellHow('period') !== 'off' && sel.period) toks.push({ dim: 'period', text: word(sel.period, cellValue('period')).toLocaleLowerCase(), sep: ', ' })
     // A range dragged on the time bar is part of what you are looking at, so the line carries it too.
@@ -1146,7 +1158,8 @@
       // `.filter(panelHas)`: a panel this run has no series for is not drawn, so it must not claim height
       // either - otherwise the fit keeps room for it and the panels that ARE drawn stay smaller than the
       // rail allows. A panel whose rows are all switched OFF does keep its height: it is still on screen.
-      if (profPage === 'live') return evenSpec(['dem', 'sol', 'net'].filter(panelHas), 0.57)
+      // Live had a third budget of its own, for the three panels it used to stack at once. It has the same
+      // two readings as Jaarsimulatie now — the pair, or the net line — so it has the same two budgets.
       if (profPage === 'imexp') return evenSpec(['net'].filter(panelHas), 0.425)
       return evenSpec(['dem', 'sol'].filter(panelHas), 0.525)
     }
@@ -1396,9 +1409,9 @@
                     aria-label={o.dead ? tf('rc.opt.deadView', { label: o.label }) : o.label}
                     title={o.dead ? t('rc.opt.notAvailable') : o.label}
                     tabindex="-1"
-                    onmouseenter={() => { if (!o.dead) preview('view', o.id) }}
-                    onfocus={() => { if (!o.dead) preview('view', o.id) }}
-                    onclick={() => { if (!o.dead) commitOption('view', o.id) }}>
+                    onmouseenter={() => { if (!o.dead) previewViewPage(o.view, o.page) }}
+                    onfocus={() => { if (!o.dead) previewViewPage(o.view, o.page) }}
+                    onclick={() => { if (!o.dead) commitViewPage(o.view, o.page) }}>
                     <span class="rc-opt__ic">{@html icon(o.iconName, 20)}</span>
                     <span class="rc-opt__w">{o.label}{#if o.on}<span class="rc-opt__check">{@html icon('check', 12)}</span>{/if}</span>
                   </button>
@@ -1524,23 +1537,10 @@
         </span>
       </header>
 
-      <!-- THE PAGES OF FULL SIMULATION, and the reading tools under them.
-           The pages were two entries on the Weergave panel and are one view with two pages here, so the
-           choice between them lives in the picture. They sit ABOVE the empty states on purpose: the year
-           gap's own note sends the reader to Import/Export, and a strip hidden behind that gap would be
-           advice with no door. Issue #154 then put the reading tools directly under that strip — they act
-           on the graphs, so they belong against the graphs and not off the right of the title. -->
-      {#if profPages.length > 1}
-        <div class="rc-pages">
-          <SegmentedControl
-            size="sm"
-            testid="prof-page-tabs"
-            ariaLabel={t('rc.page.group')}
-            value={sel.page}
-            onselect={(v) => commitPage(v as string)}
-            options={profPages.map((o) => ({ value: o.id, label: optLabel(o), title: tf('rc.page.pick', { value: optLabel(o) }), testid: `prof-page-${o.id}` }))} />
-        </div>
-      {/if}
+      <!-- THE READING TOOLS, hard against the graphs they act on rather than off the right of the title.
+           The Consumptie/Productie - Import/Export strip stood here and is gone: those two readings are named
+           on the Weergave list now, each beside the view it sits in, so the choice is made in the one place
+           that decides what the picture is instead of in two. -->
       {#if hasTools}
         <div class="rc-tools" data-testid="rc-tools">
           {#if hasPointerTools}
@@ -1589,7 +1589,7 @@
               <p class="rc-empty__note">{t('rc.prof.noYearSeriesNote')}</p>
             </div>
           {:else}
-          {#if profPage === 'live' || profPage === 'consprod'}
+          {#if profPage === 'consprod'}
             <!-- The split switch sits between the chart's own title and the first panel heading, so it reads
                  as belonging to BOTH week charts below it rather than to either one. Only drawn when the
                  selection has members to split (canSplitGc). -->
@@ -1637,7 +1637,7 @@
             </div>
             {/if}
           {/if}
-          {#if (profPage === 'live' || profPage === 'imexp') && panelHas('net')}
+          {#if profPage === 'imexp' && panelHas('net')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('results.prof.carrier.net')} <span>kW</span></p>
               {#if profPage === 'imexp' && sel.period === 'jaar'}
@@ -2227,15 +2227,9 @@
   }
   .rc-panel__h span { font-weight: 400; letter-spacing: 0; text-transform: none; }
   .rc-scale { display: flex; }
-  /* The page strip spans the body: two pages of one view read as the two halves of that view, not as a small
-     setting parked in a corner. Full width is the only thing overridden — the box, the four chosen-segment
-     cues and the keyboard behaviour are SegmentedControl's, the same control every other choice uses. */
-  .rc-pages { display: flex; }
-  .rc-pages :global(.seg) { flex: 1 1 auto; min-width: 0; }
-  /* SegmentedControl wraps every segment in a presentational div, so the stretch has to be handed down a
-     level before it reaches the button — otherwise the strip is full width with the two pages huddled left. */
-  .rc-pages :global(.seg > div) { flex: 1 1 0; min-width: 0; display: flex; }
-  .rc-pages :global(.seg__btn) { flex: 1 1 auto; min-width: 0; }
+  /* `.rc-pages` stood here — the full-width strip that switched between Consumptie/Productie and
+     Import/Export. Those two are Weergave options again, so the strip and everything that stretched it are
+     gone with it. */
   .rc-strong { color: var(--lux-text); font-variant-numeric: tabular-nums; }
 
   /* ---- legends: two-up rows, marks in the colour of the thing they name ---------------------------------------- */

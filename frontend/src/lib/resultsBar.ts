@@ -71,9 +71,12 @@ const VIEW_OPTS: Readonly<Record<string, Opt>> = {
 }
 
 /**
- * The pages of Full Simulation — the two reading views of Profielen, merged into one view that switches
- * between them. They keep their own names, icons and label rows: what changed is WHERE the choice is made,
- * not what the reader is choosing between.
+ * The two readings of Profielen: the consumption/production pair, or the net import/export line.
+ *
+ * They have been a lot of things — two views, then two pages behind a strip inside the picture, and now
+ * pages again but named on the Weergave list beside the view they sit in ("Jaarsimulatie - Import/Export").
+ * Through all of it they kept their own ids, icons and label rows, and that is why each move was a small
+ * one: what changes is WHERE the choice is made, never what the reader is choosing between.
  */
 const PAGE_OPTS: Readonly<Record<string, Opt>> = {
   consprod: { id: 'consprod', labelKey: 'rc.view.consprod', icon: 'consprod' },
@@ -132,11 +135,69 @@ export function viewsFor(sel: Sel, ctx: DimCtx): Opt[] {
   }
 }
 
-/** The pages the CURRENT view offers, or none — the one place that knows which views are paged. */
+/**
+ * The pages the CURRENT view offers, or none — the one place that knows which views are paged.
+ *
+ * BOTH of Profielen's views are paged now. Consumptie/Productie and Import/Export are back on the Weergave
+ * list as one option per combination, and "Live" without a page would be the odd one out on a list of four:
+ * it used to stack all three panels at once, which is a third reading of the same run and not a view the
+ * reader asked for. Live now reads like Jaarsimulatie does — the pair, or the net line.
+ */
 export function pagesFor(sel: Sel, _ctx: DimCtx): Opt[] {
-  if (sel.chart === 'profielen' && sel.view === 'fullsim') return of(['consprod', 'imexp'], PAGE_OPTS)
+  if (sel.chart === 'profielen') return of(['consprod', 'imexp'], PAGE_OPTS)
   return []
 }
+
+/** One row of the Weergave list: a view, and the page inside it when that view has pages. */
+export interface ViewOpt {
+  /** `view` or `view|page` — unique within the list, and what the markup keys on. */
+  readonly id: string
+  readonly view: string
+  readonly page: string | null
+  readonly viewKey: LabelKey
+  readonly pageKey: LabelKey | null
+  readonly icon: string
+  readonly dead: boolean
+}
+
+/**
+ * THE WEERGAVE LIST, FLATTENED — one button per thing you can actually be looking at.
+ *
+ * Profielen has two views and two pages inside each, and offering them as two lists one above the other
+ * asks the reader to hold a product in their head. So the product is drawn: four buttons, each naming both
+ * halves ("Jaarsimulatie - Consumptie/Productie"). Every other chart has no pages, so its list is exactly
+ * its views and this function is the identity on them.
+ *
+ * The label is composed by the CALLER out of `viewKey` and `pageKey` — this file never calls `t()`, and the
+ * two halves are separate rows of the string table on purpose: the view names appear on their own in the
+ * chart's sub-line.
+ *
+ * Deadness is the VIEW's (`optDead`): Live is struck through and inert, so both of its pages are too.
+ */
+export function viewOptionsFor(sel: Sel, ctx: DimCtx): ViewOpt[] {
+  const out: ViewOpt[] = []
+  for (const v of viewsFor(sel, ctx)) {
+    const dead = optDead('view', v.id)
+    const pages = pagesFor({ ...sel, view: v.id }, ctx)
+    if (pages.length === 0) {
+      out.push({ id: v.id, view: v.id, page: null, viewKey: v.labelKey, pageKey: null, icon: v.icon, dead })
+      continue
+    }
+    // The PAGE's icon, not the view's: the page is what changes the picture (the consumption/production pair
+    // against the net line), and these two icons were drawn for exactly that distinction.
+    for (const p of pages) {
+      out.push({ id: `${v.id}|${p.id}`, view: v.id, page: p.id, viewKey: v.labelKey, pageKey: p.labelKey, icon: p.icon, dead })
+    }
+  }
+  return out
+}
+
+/** The id `viewOptionsFor` gives to whatever the selection is standing on right now. */
+export function viewOptId(sel: Sel): string | null {
+  if (sel.view == null) return null
+  return sel.page == null ? sel.view : `${sel.view}|${sel.page}`
+}
+
 export function pageOpt(id: string): Opt | null { return PAGE_OPTS[id] ?? null }
 
 export function carrierChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: string | null } {
@@ -281,10 +342,10 @@ export function pick(dim: Dim, id: string, sel: Sel, ctx: DimCtx): Sel {
     if (optDead('view', id)) return sel
     next.view = id
     // THE READING VIEW OPENS ON THE YEAR. Asked for directly, back when Consumptie/Productie and Import/Export
-    // were two views; they are now the two PAGES of Full Simulation and the rule follows the view they were
-    // merged into. The year is what this view is read for — the four peak windows are the zoom you go to
-    // next, not the one you arrive in — and the year panels have the asset-flow series to draw it with
-    // (charts.ts yearFlowsOption).
+    // were two views; they are pages of it now, named alongside it on one Weergave button, and the rule
+    // belongs to the view half either way. The year is what this view is read for — the four peak windows
+    // are the zoom you go to next, not the one you arrive in — and the year panels have the asset-flow
+    // series to draw it with (charts.ts yearFlowsOption).
     if (next.chart === 'profielen' && id === 'fullsim') next.period = 'jaar'
   } else if (dim === 'carrier') {
     if (optDead('carrier', id)) return sel
@@ -302,6 +363,19 @@ export function pick(dim: Dim, id: string, sel: Sel, ctx: DimCtx): Sel {
 export function pickPage(id: string, sel: Sel, ctx: DimCtx): Sel {
   if (!pagesFor(sel, ctx).some((o) => o.id === id)) return sel
   return ensure({ ...sel, page: id }, ctx)
+}
+
+/**
+ * Land on one row of the Weergave list — both halves in one move.
+ *
+ * The two halves are still set through `pick` and `pickPage`, so everything they carry comes along: the
+ * reading view opening on the year, the period falling back to what the new view offers, `ensure` closing
+ * over the rest. Passing `null` for the page is what every unpaged view does.
+ */
+export function pickViewPage(viewId: string, pageId: string | null, sel: Sel, ctx: DimCtx): Sel {
+  if (optDead('view', viewId)) return sel
+  const next = pick('view', viewId, sel, ctx)
+  return pageId == null ? next : pickPage(pageId, next, ctx)
 }
 
 // Feedback batch 1: Financieel and Duurzaamheid are out of service whatever the registry says — they are

@@ -1398,7 +1398,7 @@ export const LABELS = {
   'rc.view.live': { nl: 'Live', en: 'Live' },
   /** lux2 — the one Profielen reading view. Consumptie/Productie and Import/Export are its two PAGES;
       the two rows below now name those pages, in the strip inside the view and in the sentence. */
-  'rc.view.fullsim': { nl: 'Full Simulation', en: 'Full Simulation' },
+  'rc.view.fullsim': { nl: 'Jaarsimulatie', en: 'Full Simulation' },
   'rc.view.imexp': { nl: 'Import/Export', en: 'Import/Export' },
   'rc.view.consprod': { nl: 'Consumptie/Productie', en: 'Consumption/Production' },
   'rc.view.selfcons': { nl: 'Zelfconsumptie', en: 'Self-consumption' },
