@@ -279,13 +279,14 @@ export function bucketsFor(overlay: MapOverlay, projectType: ProjectType): reado
     case 'PARKING_TYPE':
       // The five `OL_ParkingSpaceType` classes of the PARKING SPACES — see PARKING_SPACE_TYPES below.
       //
-      // THIS REPLACED THE BUILDING CLASSES (issue #129, second pass). Until then this overlay bucketed
-      // GCHouse.p_eigenOprit into own driveway / public parking / not a house, and painted the BUILDINGS with
-      // it. That is not what the layer is for: it colours the parking space of a house or a company, which is
-      // what the source's own `f_createParkingSpaces` does. The eigenOprit trio is withdrawn rather than kept
-      // alongside — two class sets under one overlay meant two legends and two meanings for "rank 1", and on
-      // a business park the building half had nothing to say at all (p_eigenOprit exists only on GCHouse, so
-      // every building fell into its third class).
+      // ONE SCALE FOR BOTH KINDS OF OBJECT, which is the source's own design and what this overlay
+      // replaced its first two shapes with. `f_createParkingSpaces` paints a parking POLYGON with
+      // v_parkingSpaceColor_private/public/electric; `f_setColorsBasedOnParkingType_objects` paints a
+      // BUILDING with those same three variables — a house with its own driveway is drawn as private
+      // parking, a house without as public parking. So a building is not a separate class set with its own
+      // legend (which is what "eigen oprit / openbaar parkeren / geen woning" was): it lands on these very
+      // classes, via `parkingOrdinalOfBuilding` below. Buildings come from the project's Buildings sheet
+      // (`private_parking` -> GCHouse.p_eigenOprit), parking polygons from its ParkingSpaces sheet.
       return PARKING_SPACE_TYPES.map((type, i) => ({
         rank: i + 1,
         min: i,
@@ -343,6 +344,34 @@ const PARKING_SPACE_LABEL_KEYS: Readonly<Record<ParkingSpaceType, LabelKey>> = {
 }
 
 
+/**
+ * A BUILDING's class on the same scale, from the `p_eigenOprit` of the houses it contains — the field the
+ * loader fills from the `private_parking` column of the project's Buildings sheet.
+ *
+ * `f_setColorsBasedOnParkingType_objects`, verbatim: a building holding at least one house WITHOUT a
+ * driveway is public parking; a building whose houses all have one is private parking; a building with no
+ * houses in it at all keeps the unknown colour. Note which way the dominance runs — ONE public-parking house
+ * makes the whole building public, so this is not the "worst class wins" reduction the other categorical
+ * overlays use, and it does not fall out of the class ORDER either. It lives here rather than at the call
+ * site so there is one place that decides it.
+ *
+ * Returns null for "no house said anything" — painted as onbekend, never as a class. That is also the
+ * answer for every building on a project without houses (a business park), where the sheet has no
+ * `private_parking` to read: the layer then says nothing about buildings rather than inventing a class for
+ * them, and its parking polygons carry what there is to know.
+ */
+export function parkingOrdinalOfBuilding(eigenOpritValues: readonly unknown[]): number | null {
+  let sawHouse = false
+  let sawPublic = false
+  for (const v of eigenOpritValues) {
+    if (v == null) continue          // not a house, or the row says nothing
+    sawHouse = true
+    if (v === false) sawPublic = true
+  }
+  if (!sawHouse) return null
+  return PARKING_SPACE_TYPES.indexOf(sawPublic ? 'PUBLIC' : 'PRIVATE')
+}
+
 /** Which construction era a building year falls in - the CUSTOM example fill's five classes. */
 const BUILD_YEAR_CUTS = [1945, 1975, 1992, 2005] as const
 
@@ -372,19 +401,6 @@ export function ordinalOf(overlay: MapOverlay, value: unknown): number | null {
     default:
       return null
   }
-}
-
-/**
- * Does this overlay colour the BUILDINGS?
- *
- * Every overlay but one does: the classes land on the pand footprints, the extrusion and the 3D+ roofs.
- * PARKING_TYPE is the exception — it colours the parking-space polygons and leaves the buildings in their
- * ordinary accent colour, because "which kind of parking space is this" is not a property a building has.
- * Painting them anyway would have to invent a class for every building in the project, which is exactly the
- * eigenOprit behaviour this overlay replaced.
- */
-export function paintsBuildings(overlay: MapOverlay): boolean {
-  return overlay !== 'PARKING_TYPE'
 }
 
 /** Is this overlay painted from categories rather than from a measured quantity? */

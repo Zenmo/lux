@@ -34,7 +34,7 @@
   import { langState } from './i18n/lang.svelte'
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
     parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER,
-    paintsBuildings } from './overlays'
+    parkingOrdinalOfBuilding } from './overlays'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
@@ -471,10 +471,23 @@
       return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
     }
 
-    // PARKEERTYPE kleurt geen panden (#129, tweede ronde): zijn klassen zitten op de PARKEERVLAKKEN, en
-    // die leest MapView rechtstreeks uit /geo.parkingSpaces. Deze functie levert dus lege rangtabellen —
-    // niet een klasse per pand, want "welke soort parkeerplek is dit" is geen eigenschap van een pand.
+    // PARKEERTYPE kleurt PANDEN én PARKEERVLAKKEN op dezelfde schaal (#129). De vlakken leest MapView
+    // rechtstreeks uit /geo.parkingSpaces; de panden krijgen hier hun klasse uit p_eigenOprit van de
+    // woningen die erin zitten — het veld dat de loader uit de kolom `private_parking` van het
+    // Buildings-blad van het project vult. De regel zelf (één woning zonder oprit maakt het hele pand
+    // openbaar parkeren) staat in lib/overlays.ts, niet hier: hij is NIET de "slechtste klasse wint"-
+    // reductie van de andere categorische lagen, en dat verschil hoort op één plek te staan.
     if (id === 'PARKING_TYPE') {
+      for (const [pandid, ids] of pandConns) {
+        const o = parkingOrdinalOfBuilding(ids.map((gcId) => gcRows.get(gcId)?.eigenOprit))
+        const b = bucketOf(o, buckets)
+        if (b) ranks[pandid] = b.rank
+      }
+      // Aansluitingen zonder pand: dezelfde regel, op die ene aansluiting.
+      for (const c of geo?.connections ?? []) {
+        const b = bucketOf(parkingOrdinalOfBuilding([gcRows.get(c.id)?.eigenOprit]), buckets)
+        if (b) connRanks[c.id] = b.rank
+      }
       return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
     }
 

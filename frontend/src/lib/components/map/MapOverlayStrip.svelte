@@ -179,7 +179,6 @@
         </span>
         <p class="ovl-legend__hint">{t('map.overlay.rankHint')}</p>
       {/if}
-
     </div>
 </div>
 
