@@ -13,8 +13,16 @@
   //
   //   PLACE, NEW. Top centre of the screen, directly under the header. It is not a statement about
   //   the results column, it is what produces the whole screen, so it no longer lives inside one
-  //   panel. Which screens it appears on did NOT change with the move — App.svelte still decides
+  //   panel. Which SCREENS it can appear on did not change with the move — App.svelte still decides
   //   that, and `showCalcBar` there spells out the same set the button always had.
+  //
+  //   WHEN, NEW TOO. At rest the module draws nothing at all. It is offered when there is something
+  //   to run — an edit the picture on screen has not been simulated with — and it stays through the
+  //   run and the 1.6 s that confirm it, then takes itself off the screen. That last part is why the
+  //   rule lives HERE and not in `showCalcBar`: "Doorgerekend ✓" outlives the edit that caused it,
+  //   so a gate in App would unmount the module before it could say so. Floating over the map, a
+  //   button that is only there when it has work is worth more than a button that is always there;
+  //   the cost is that a bare re-run with nothing changed is no longer reachable from the screen.
   //
   // This file owns the brain and the dock, and nothing else. The FACE it draws is a separate
   // component with a single job: turn the six props below into pixels — CalcBarPill.svelte, whose
@@ -29,7 +37,8 @@
 
   let { busy = false, staged = 0, onrun }:
     { /** The engine is running. */ busy?: boolean
-      /** Edits made in the left rail that no run has picked up yet. */ staged?: number
+      /** Edits the picture on screen has not been through a year run with. Zero means nothing to do,
+       *  and the module draws nothing at all — see `hasSomethingToSay` below. */ staged?: number
       /** Run the engine with the staged inputs. */ onrun: () => void } = $props()
 
   // ---- the four states, moved verbatim out of ResultsPanel ---------------------------------------
@@ -66,12 +75,28 @@
     ariaLabel: t('rc.calc.aria'),
     onrun: () => onrun(),
   })
+
+  /**
+   * NOTHING TO RUN, NOTHING ON SCREEN.
+   *
+   * `rest` is the state whose whole content is "the picture is the last calculated result" — true,
+   * and not worth a control floating over the map. The other three all have something to offer or
+   * to report, so the module is drawn for exactly those: it arrives when an edit needs simulating,
+   * survives the run, confirms it, and goes.
+   *
+   * Written against `calcState` rather than `staged` on purpose: the flash has already outlived the
+   * edit count by the time it is drawn, and busy outlives it too when a run is started from
+   * somewhere else (a scenario pick runs the year itself).
+   */
+  const hasSomethingToSay = $derived(calcState !== 'rest')
 </script>
 
 <!-- The dock, and the one face it draws. -->
-<div class="calcbar" data-testid="calcbar">
-  <CalcBarPill {...view} />
-</div>
+{#if hasSomethingToSay}
+  <div class="calcbar" data-testid="calcbar">
+    <CalcBarPill {...view} />
+  </div>
+{/if}
 
 <style>
   /* ---- where the module sits ---------------------------------------------------------------------

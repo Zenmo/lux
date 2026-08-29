@@ -1437,7 +1437,7 @@ export const LABELS = {
   'rc.search.typeSeries': { nl: 'Grafiekreeks', en: 'Chart series' },
   'rc.search.aria': { nl: 'Zoek grafieken, kengetallen en grafiekreeksen', en: 'Search charts, key figures and chart series' },
   'rc.search.tip': { nl: 'Elke grafiek, plus kengetallen en reeksen — Ctrl+K', en: 'Every chart, plus key figures and series — Ctrl+K' },
-  'rc.calc.run': { nl: 'Jaar doorrekenen', en: 'Calculate year' },
+  'rc.calc.run': { nl: 'Jaar simuleren', en: 'Calculate year' },
   'rc.calc.aria': { nl: 'Reken het jaar door met de huidige invoer', en: 'Calculate the year with the current inputs' },
   'rc.calc.rest': { nl: 'Toont het laatst doorgerekende resultaat', en: 'Showing the last calculated result' },
   'rc.calc.stale': { nl: '{n} wijziging(en) nog niet doorgerekend', en: '{n} change(s) not calculated yet' },
