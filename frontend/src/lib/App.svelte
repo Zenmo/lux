@@ -34,7 +34,8 @@
   import { t, tf } from './i18n/labels'
   import { langState } from './i18n/lang.svelte'
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
-    parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER } from './overlays'
+    parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER,
+    parkingOrdinalOfBuilding } from './overlays'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
@@ -471,13 +472,32 @@
       return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
     }
 
-    // G5-F2 — de drie CATEGORISCHE lagen. Per pand geldt de regel van de bron: het SLECHTSTE (hoogste)
+    // PARKEERTYPE kleurt PANDEN én PARKEERVLAKKEN op dezelfde schaal (#129). De vlakken leest MapView
+    // rechtstreeks uit /geo.parkingSpaces; de panden krijgen hier hun klasse uit p_eigenOprit van de
+    // woningen die erin zitten — het veld dat de loader uit de kolom `private_parking` van het
+    // Buildings-blad van het project vult. De regel zelf (één woning zonder oprit maakt het hele pand
+    // openbaar parkeren) staat in lib/overlays.ts, niet hier: hij is NIET de "slechtste klasse wint"-
+    // reductie van de andere categorische lagen, en dat verschil hoort op één plek te staan.
+    if (id === 'PARKING_TYPE') {
+      for (const [pandid, ids] of pandConns) {
+        const o = parkingOrdinalOfBuilding(ids.map((gcId) => gcRows.get(gcId)?.eigenOprit))
+        const b = bucketOf(o, buckets)
+        if (b) ranks[pandid] = b.rank
+      }
+      // Aansluitingen zonder pand: dezelfde regel, op die ene aansluiting.
+      for (const c of geo?.connections ?? []) {
+        const b = bucketOf(parkingOrdinalOfBuilding([gcRows.get(c.id)?.eigenOprit]), buckets)
+        if (b) connRanks[c.id] = b.rank
+      }
+      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
+    }
+
+    // G5-F2 — de CATEGORISCHE lagen. Per pand geldt de regel van de bron: het SLECHTSTE (hoogste)
     // klasse-nummer van zijn aansluitingen wint, zodat een pand met één G-label niet als A kleurt.
-    // ENERGY_LABEL en PARKING_TYPE lezen een echt engine-veld; CUSTOM leest het bouwjaar uit de geojson van
-    // het project zelf en draagt daarom de DEMO DATA-badge (lib/demoData.ts).
+    // ENERGY_LABEL leest een echt engine-veld; CUSTOM leest het bouwjaar uit de geojson van het project
+    // zelf en draagt daarom de DEMO DATA-badge (lib/demoData.ts).
     if (isCategorical(id)) {
-      const valueOf = (row) => (id === 'ENERGY_LABEL' ? row?.energyLabel
-        : id === 'PARKING_TYPE' ? row?.eigenOprit : null)
+      const valueOf = (row) => (id === 'ENERGY_LABEL' ? row?.energyLabel : null)
       if (id === 'CUSTOM') {
         for (const f of buildings?.features ?? []) {
           const b = bucketOf(ordinalOf(id, f.properties?.bj), buckets)

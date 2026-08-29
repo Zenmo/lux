@@ -37,7 +37,9 @@ public final class ProjectSettingsBuilder {
             .summer_week_number(18)
             .winter_week_number(49)
             .residential(false)
-            .active_map_overlay_types(List.of("DEFAULT", "ELECTRICITY_CONSUMPTION", "PV_PRODUCTION", "GRID_NEIGHBOURS", "CONGESTION"))
+            // PARKING_TYPE is no longer residential-only (issue #129): a company car park is a parking space
+            // like any other, so the business park offers the layer too.
+            .active_map_overlay_types(List.of("DEFAULT", "ELECTRICITY_CONSUMPTION", "PV_PRODUCTION", "GRID_NEIGHBOURS", "CONGESTION", "PARKING_TYPE"))
             .build();
     }
 }

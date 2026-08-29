@@ -33,7 +33,7 @@
   import { overlayToken, overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../../map/overlayPalette'
   // Alleen LEZEN uit de kaartlaag-registratie: de klassegrenzen en hun teksten, zodat de legenda
   // hierboven exact dezelfde klassen benoemt als de strip in het lagen-paneel. Eén definitie, twee lezers.
-  import { bucketsFor, overlayDef, projectTypeOf } from '../../overlays'
+  import { bucketsFor, overlayDef, projectTypeOf, ordinalOf } from '../../overlays'
   import { t, tf } from '../../i18n/labels'
 
   let { geo = null, buildings = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
@@ -137,7 +137,7 @@
 
   // Overlay-lagen van onder naar boven; de ondergrond wordt ONDER de eerste hiervan ingevoegd (net als flex-lab:
   // alleen de 'base'-raster verwisselen, nooit map.setStyle — dat zou alle GeoJSON-lagen wissen).
-  const OVERLAY_ORDER = ['houses-fill', 'houses-ovl-hatch', 'houses-sel-fill', 'houses-line', 'houses-sel', 'houses-ext', 'conns-fallback', 'sel-gc', 'grid-nodes']
+  const OVERLAY_ORDER = ['parking-fill', 'parking-hatch', 'parking-line', 'houses-fill', 'houses-ovl-hatch', 'houses-sel-fill', 'houses-line', 'houses-sel', 'houses-ext', 'conns-fallback', 'sel-gc', 'grid-nodes']
   const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
   // DE DRIE PUNT-LAGEN, en waarom ze een eigen lijst hebben: ze moeten ALTIJD bovenop liggen. Zie
   // `raiseMarkers()` — de 3D+-dakenlaag komt na hen de stapel in en zou ze anders toedekken.
@@ -365,6 +365,7 @@
   function applyOverlay() {
     applyOverlayPaint()
     if (!map || !loaded) return
+    applyParking()
     map.getSource('houses')?.setData(buildingsFC(buildings))
     map.getSource('conns-fallback')?.setData(fallbackFC(geo, buildings))
     map.getSource('grid-nodes')?.setData(nodeFC(geo))
@@ -763,6 +764,112 @@
     map.getSource('gis-assets').setData(gisAreasFC(geo))
   }
 
+  // ── PARKEERVLAKKEN (issue #129) ────────────────────────────────────────────────────────────────────
+  //    DE PARKEERVLAKKEN-HELFT van de kaartlaag Parkeertype. Ze dragen hun eigen `OL_ParkingSpaceType`,
+  //    net als in de bron: daar zette de loader de kleur meteen op het GIS-object
+  //    (`f_createParkingSpaces`), hier reist het TYPE mee in /geo.parkingSpaces en beslist de stijlgids de
+  //    kleur. Vijf klassen: de drie die de bron bij naam kent plus de twee die hij stil bij privé optelde.
+  //
+  //    DE PANDEN kleuren op DEZELFDE schaal, uit p_eigenOprit (Buildings-blad, kolom `private_parking`) —
+  //    zie lib/overlays.ts parkingOrdinalOfBuilding. Eén legenda, twee soorten object: precies wat de bron
+  //    doet, die een pand met oprit met v_parkingSpaceColor_private tekent, dezelfde kleurvariabele als
+  //    een privé parkeervlak. Dat pand-deel loopt via `overlayPaint.ranks`, net als bij elke andere laag.
+  //
+  //    ALLEEN ONDER DEZE KAARTLAAG. In de bron staan de parkeervlakken altijd gekleurd op de kaart; hier
+  //    horen ze bij de laag die ze verklaart, zoals elke andere klasse-kleuring in dit scherm. Zonder de
+  //    laag zijn er geen vlakken — geen legenda, geen kleur zonder uitleg.
+  //
+  //    DRIE CUES, één ervan kleur (kleurenblind-regel): de vulling, hetzelfde arceerpatroon per rang dat de
+  //    panden dragen, en een omtrek die met de rang meegroeit. Een vlak zonder type krijgt de onbekend-
+  //    kleur, nooit klasse 1 — dezelfde regel als bij alle andere categorische lagen.
+  const PARKING_OVERLAY = 'PARKING_TYPE'
+  const parkingOn = () => overlayPaint?.id === PARKING_OVERLAY
+  const parkingBuckets = () => bucketsFor(PARKING_OVERLAY, projectTypeOf(dataset))
+
+  const parkingFC = (g) => ({
+    type: 'FeatureCollection',
+    features: (g?.parkingSpaces ?? [])
+      .filter((p) => (p.polygon ?? []).length > 2)
+      .map((p) => {
+        // /geo levert de ring als [[lat, lon], …]; GeoJSON wil [lon, lat] — dezelfde omkering als overal.
+        const ordinal = ordinalOf(PARKING_OVERLAY, p.type)
+        const rank = ordinal == null ? null : ordinal + 1
+        return {
+          type: 'Feature',
+          geometry: { type: 'Polygon', coordinates: [p.polygon.map(([lat, lon]) => [lon, lat])] },
+          properties: {
+            id: p.id, type: p.type ?? null, annotation: p.annotation ?? null,
+            ...(rank ? { ovl: rank, hatch: hatchOf(rank) } : {}),
+          },
+        }
+      }),
+  })
+
+  /** rang -> kleur, uit de stijlgids-tabel; identiek van vorm aan `ovlColors()`, ander rijtje. */
+  const parkingColors = () => {
+    const out = {}
+    for (const b of parkingBuckets()) out[b.rank] = dv(overlayToken(PARKING_OVERLAY, b.rank))
+    return out
+  }
+  const parkingWidths = () => {
+    const out = {}
+    for (const b of parkingBuckets()) out[b.rank] = b.lineWidth
+    return out
+  }
+
+  function addParkingLayers() {
+    if (!map || map.getSource('parking')) return
+    map.addSource('parking', { type: 'geojson', data: parkingFC(geo) })
+    addHatchImages()
+    map.addLayer({
+      id: 'parking-fill', type: 'fill', source: 'parking',
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-color': ovlMatch(parkingColors(), overlayUnknown()),
+        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.55, 16, 0.72, 19, 0.8],
+      },
+    })
+    map.addLayer({
+      id: 'parking-hatch', type: 'fill', source: 'parking',
+      filter: ['all', ['has', 'hatch'], ['!=', ['get', 'hatch'], 'solid']],
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-pattern': ['match', ['get', 'hatch'],
+          'vertical', 'lux-hatch-vertical', 'horizontal', 'lux-hatch-horizontal',
+          'diagonal', 'lux-hatch-diagonal', 'cross', 'lux-hatch-cross', 'lux-hatch-vertical'],
+        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.55, 17, 0.85],
+      },
+    })
+    map.addLayer({
+      id: 'parking-line', type: 'line', source: 'parking',
+      layout: { visibility: 'none' },
+      paint: {
+        'line-color': ovlMatch(parkingColors(), overlayUnknown()),
+        'line-width': ovlMatch(parkingWidths(), 0.6),
+        'line-opacity': 0.95,
+      },
+    })
+  }
+
+  /** Zichtbaar zolang Parkeertype de gekozen laag is; verder staan de drie lagen uit. */
+  function applyParking() {
+    if (!map || !loaded || !map.getLayer('parking-fill')) return
+    const on = parkingOn()
+    for (const id of ['parking-fill', 'parking-hatch', 'parking-line']) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+    }
+    if (!on) return
+    map.setPaintProperty('parking-fill', 'fill-color', ovlMatch(parkingColors(), overlayUnknown()))
+    map.setPaintProperty('parking-line', 'line-color', ovlMatch(parkingColors(), overlayUnknown()))
+    map.setPaintProperty('parking-line', 'line-width', ovlMatch(parkingWidths(), 0.6))
+  }
+
+  function refreshParking() {
+    if (!map) return
+    if (!map.getSource('parking')) { addParkingLayers(); return }
+    map.getSource('parking').setData(parkingFC(geo))
+  }
+
   function wireNetInteractions() {
     // De station-cirkels zijn weg (zie NET_LAYERS), en met hen hun hover- en klik-afhandeling. Wat blijft is
     // de achtergrond-klik: de model-trafoknopen hebben hun eigen handler in wireInteractions().
@@ -794,6 +901,8 @@
 
   function addLayersOnce() {
     if (map.getSource('houses')) return
+    // Grondvlakken eerst: de parkeervlakken horen ONDER de panden, en stijlvolgorde is tekenvolgorde.
+    addParkingLayers()
     map.addSource('houses', { type: 'geojson', data: buildingsFC(buildings), promoteId: 'pandid' })
     map.addSource('conns-fallback', { type: 'geojson', data: fallbackFC(geo, buildings) })
     map.addSource('grid-nodes', { type: 'geojson', data: nodeFC(geo) })
@@ -924,6 +1033,7 @@
     map.getSource('houses')?.setData(buildingsFC(buildings))
     map.getSource('conns-fallback')?.setData(fallbackFC(geo, buildings))
     map.getSource('grid-nodes')?.setData(nodeFC(geo))
+    refreshParking()
   }
 
   // ── Aanzicht: 2D (plat), 3D (extrusie + isometrische kanteling), 3D+ (echte LoD2.2-daken) ──
@@ -1290,8 +1400,20 @@
   const overlayCounts = $derived.by(() => {
     const m = new Map()
     for (const r of Object.values(overlayPaint?.ranks ?? {})) m.set(r, (m.get(r) ?? 0) + 1)
+    // PARKEERTYPE kleurt óók de parkeervlakken, en die staan niet in `ranks` (dat zijn panden). De legenda
+    // telt wat de laag TEKENT, dus allebei — anders zou een klasse die alleen op vlakken voorkomt
+    // (elektrisch, gehandicapt, kiss & ride) altijd een 0 achter zich krijgen terwijl de kaart hem tekent.
+    if (overlayId === 'PARKING_TYPE') {
+      for (const sp of geo?.parkingSpaces ?? []) {
+        const o = ordinalOf('PARKING_TYPE', sp.type)
+        if (o != null) m.set(o + 1, (m.get(o + 1) ?? 0) + 1)
+      }
+    }
     return m
   })
+  /** Waar de "geen waarde"-rij tegen afgezet wordt: alles wat deze laag kan kleuren. */
+  const legendUnitCount = $derived(legendBuildingCount
+    + (overlayId === 'PARKING_TYPE' ? (geo?.parkingSpaces ?? []).length : 0))
   // Netburen heeft één klasse per MS-ring (SUBMV) — data-gedreven, dus in een ander project mogelijk
   // tientallen. Meer dan dit worden er niet uitgeschreven; het restant wordt geteld genoemd, want een
   // legenda die 40 rijen lang is, legt niets meer uit. (Het bedrijventerrein heeft er 3: T0.1/T0.2/T0.3.)
@@ -1323,7 +1445,7 @@
     // met een 0 erachter zou een klasse suggereren die de kaart niet tekent.
     let ranked = 0
     for (const n of counts.values()) ranked += n
-    const unknown = Math.max(0, legendBuildingCount - ranked)
+    const unknown = Math.max(0, legendUnitCount - ranked)
     // De onbekend-rij mag hier ALLEEN staan: een model zonder één enkele MS-ring (de woonwijk kent geen
     // SUBMV-knoop) kleurt bij Netburen alles grijs, en dan is een legenda die zwijgt erger dan één rij die
     // zegt waarom het grijs is. Vandaar de test op rows ÓF unknown, niet op rows alleen.
