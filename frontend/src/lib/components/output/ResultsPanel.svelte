@@ -1149,28 +1149,58 @@
     balans: 0.52, apparaten: 0.52, gto: 0.5, gelijktijdigheid: 0.45, co2: 0.5,
     energyCosts: 0.5, connectionCosts: 0.5, totalCosts: 0.55, batteries: 0.38, heatmap: 0.6,
   }
-  // NO GRAPH IS SHORTER THAN 0.4 OF ITS OWN WIDTH.
+  // THE COLUMN FITS THE WINDOW; THE GRAPHS ARE WHAT GIVES.
   //
-  // Feedback batch 4 asked for a quarter, with the Sankey on a half of its own; batch 6 raised the general
-  // floor to that same half, and this round lowers it again to 0.4 — so the two numbers have come apart
-  // once more. That is exactly why they keep separate names: lowering the general floor must not quietly
-  // take the Sankey's minimum with it, so the Sankey is given whichever of the two is larger and stays at
-  // its own half.
+  // 0.4 of the panel's own width is what a graph gets WHEN THE RAIL CAN CARRY IT. It used to be a hard
+  // floor, and a hard floor is a decision to overflow: at a 560 px window the two profile panels sat at
+  // their 164 px minimum, the column came to 686 px against a 478 px rail, and `.panel-dock`
+  // (`overflow-y: auto` in App.svelte) scrolled the difference. Asked for the other way round now — the
+  // window is the fixed thing, so the floor yields before the scrollbar appears.
   //
-  // The floor sits on the FINISHED height, not on the growth ratio `r`, so that the budgets above stay the
-  // ones the design chose: raising a view's ratios would change how much rail that view claims at EVERY
-  // window size, where a floor on the finished height only bites when the rail is too short to honour the
-  // budget. It still bites often - Live's three panels want 0.19 each and now draw at 0.4, so the whole
-  // view is 1.2 panel widths of chart where it was 1.5. `.panel-dock` is `overflow-y: auto` (App.svelte),
-  // so the column scrolls to it rather than clipping.
+  // Three numbers, in the order they give way:
+  //   MIN_R / MIN_R_SANKEY  the design's floor. Honoured whenever honouring it still fits (`tight`).
+  //                         They keep separate names because they are separate rules: lowering the
+  //                         general floor must not quietly take the Sankey's minimum with it.
+  //   the fit itself        `growF` now goes BELOW 1, which is the whole change. It is solved so the
+  //                         panels take exactly the height the rest of the column leaves.
+  //   MIN_CHART_PX          the one that never yields. Under this a time series is a smear, and a
+  //                         scrollbar is the better answer — see the note on `tight` below.
   const MIN_R = 0.4
   const MIN_R_SANKEY = 0.5
+  const MIN_CHART_PX = 88
+  /**
+   * The rail cannot carry the design's floor, so the floor is off and the graphs are on the fit alone.
+   *
+   * Read this as the honest limit of "no scrolling": the graphs can only absorb what is left after
+   * everything else in the column — the bar, the title, the sub-line, the tools, the panel headings, the
+   * legends and the key figures. Measured on Profielen that furniture is ~360 px, so under roughly a
+   * 615 px window even two graphs at MIN_CHART_PX do not fit and the column scrolls again. Shrinking the
+   * furniture is a separate question from making the graphs adjustable.
+   */
+  let tight = $state(false)
+  /** The soft floor for the chart on screen — the Sankey is given whichever of the two is larger. */
+  const softR = $derived(sel.chart === 'sankey' ? Math.max(MIN_R, MIN_R_SANKEY) : MIN_R)
+  /**
+   * EVERY panel the current chart draws, growable or fixed, in one list — so the fit can see all of them.
+   *
+   * `growSpec` covers the charts that stack several panels of one quantity; the rest draw a single panel
+   * at a fixed ratio, and used to sit outside the fit entirely, which meant they could not shrink at all.
+   * A fixed chart that ever draws TWO panels needs its own `growSpec` branch the way Profielen has one;
+   * none does today.
+   */
+  const fitSpec = $derived.by<PanelSpec[]>(() => {
+    if (growSpec.length) return growSpec
+    const key = sel.view === 'heatmap' ? 'heatmap' : sel.chart
+    const r = FIXED_R[key]
+    return r ? [{ key, r, cap: 0.75 }] : []
+  })
   function chartH(key: string): number {
-    const minR = sel.chart === 'sankey' ? Math.max(MIN_R, MIN_R_SANKEY) : MIN_R
-    const floor = Math.round(panelW * minR)
-    const spec = growSpec.find((s) => s.key === key)
-    if (spec) return Math.max(floor, Math.round(panelW * Math.min(spec.cap, spec.r * growF)))
-    return Math.max(floor, Math.round(panelW * Math.min(FIXED_R[key] ?? 0.5, 0.75)))
+    const spec = fitSpec.find((s) => s.key === key)
+    const r = spec ? spec.r : (FIXED_R[key] ?? 0.5)
+    const cap = spec ? spec.cap : 0.75
+    const want = panelW * Math.min(cap, r * growF)
+    // The design's floor, then the one that never moves.
+    return Math.max(MIN_CHART_PX, Math.round(tight ? want : Math.max(panelW * softR, want)))
   }
   let fitTimer = 0
   function scheduleFit(): void {
@@ -1185,14 +1215,19 @@
     if (w > 60 && Math.abs(w - panelW) > 1) panelW = w
     const dock = root.closest('.panel-dock') as HTMLElement | null
     const railH = dock ? dock.clientHeight : Math.max(420, window.innerHeight - root.getBoundingClientRect().top - 12)
-    const spec = growSpec
-    if (!spec.length) { growF = 1; return }
-    // Through chartH, so the floor above is part of the sum: measuring un-floored heights here would make
+    const spec = fitSpec
+    if (!spec.length) { growF = 1; tight = false; return }
+    // Through chartH, so the floors above are part of the sum: measuring un-floored heights here would make
     // `nonChart` too big, `avail` too small, and the panels grow short of the rail they were fitted to.
     const cur = spec.reduce((a, s) => a + chartH(s.key), 0)
+    // Everything in the column that is NOT a graph, by subtraction — so it stays right whatever the graphs
+    // are currently drawn at, and cannot feed back into its own measurement.
     const nonChart = root.scrollHeight - cur
     const avail = railH - nonChart
     const baseSum = spec.reduce((a, s) => a + s.r * panelW, 0)
+    // Can the rail still carry the design's floor? Decided here, off `avail` alone, so it does not depend on
+    // what the graphs happen to be drawn at this frame and cannot oscillate.
+    tight = spec.length * panelW * softR > avail
     let f = avail / Math.max(1, baseSum)
     for (let pass = 0; pass < 4; pass++) {
       const capped = spec.filter((s) => s.r * f >= s.cap)
@@ -1202,7 +1237,11 @@
       if (Math.abs(f2 - f) < 0.01) { f = f2; break }
       f = f2
     }
-    f = Math.max(1, Math.min(f, 40))
+    // BELOW 1 IS ALLOWED NOW, and that is the change. `Math.max(1, …)` stood here, which meant the fit could
+    // grow a panel but never shrink one: on a short rail every graph sat at its floor and the column
+    // overflowed by whatever was left over. The bottom of the range is the pixel floor in `chartH`, not this
+    // number, so f may go to 0 and the panels simply land on MIN_CHART_PX.
+    f = Math.max(0, Math.min(f, 40))
     if (Math.abs(f - growF) * baseSum > 3) growF = f
   }
   $effect(() => {
@@ -1220,7 +1259,15 @@
     poll()
     const onResize = (): void => scheduleFit()
     window.addEventListener('resize', onResize)
-    return () => { window.removeEventListener('resize', onResize); clearTimeout(fitTimer) }
+    // THE RAIL IS WHAT THE FIT IS AGAINST, so watch the rail and not only the window. The two are not the
+    // same event: the rail also changes height when a band above it appears or goes (the scope band, the
+    // engine banners), when the browser's own chrome grows, and on a zoom — and a window `resize` is not
+    // fired for any of those. Without this the column keeps the height it was fitted to and scrolls, which
+    // is exactly the failure the pixel floor above is meant to be the only cause of.
+    const dock = rootEl?.closest('.panel-dock') ?? null
+    const ro = dock ? new ResizeObserver(() => scheduleFit()) : null
+    ro?.observe(dock as Element)
+    return () => { window.removeEventListener('resize', onResize); ro?.disconnect(); clearTimeout(fitTimer) }
   })
 
   // ---- global listeners: outside click closes, Ctrl+K opens search ------------------------------------------
