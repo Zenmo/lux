@@ -9,6 +9,7 @@
   import Panel from './components/common/Panel.svelte'
   import ControlPanel from './components/input/ControlPanel.svelte'
   import ResultsPanel from './components/output/ResultsPanel.svelte'
+  import CalculateBar from './components/calcbar/CalculateBar.svelte'
   import ScopePanel from './components/output/ScopePanel.svelte'
   import CompanyPanel from './components/output/CompanyPanel.svelte'
   import MapView from './components/map/MapView.svelte'
@@ -1222,6 +1223,23 @@
   let stagedScenario = $state(null) // scenario name, waiting for the same press
   const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
 
+  // WHERE THE CALCULATE BAND IS NOW (issue #160, PR #164's variant 2). The button that spends `staged`
+  // used to be the first row of the results column; it is its own module under the header since this
+  // change, so App hands it `staged`, `busy` and `runCalculation` directly instead of routing them
+  // through ResultsPanel.
+  //
+  // The condition below is not "live". It is EXACTLY the set of screens on which the button used to be
+  // drawn, spelled out: the engine answers, the first read has landed, and the right rail is showing the
+  // results column - not the trafo detail panel and not the company portal, neither of which ever carried
+  // it (the portal has its own gr_simulateYearToCalculateKPIs button). The move was about WHERE the one
+  // control sits, not about giving it screens it never had; widening it to all of them is a separate
+  // decision, and components/calcbar/README.md is where that argument is written down.
+  const showCalcBar = $derived(!!(
+    live && !error && !loading && data && results
+    && !(scopeSel?.type === 'node')
+    && !(companyAvailable && rightView === 'company')
+  ))
+
   // Een schuif tijdens het SLEPEN alleen lokaal volgen: de motor wordt pas aangesproken als de knop wordt
   // losgelaten (oncommit), anders zou een sleep over de baan tientallen keren de modelstaat verzetten.
   function onSliderInput(id, value) {
@@ -1608,6 +1626,15 @@
   {/if}
 </header>
 
+<!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the
+     screen, directly under the menu bar. It is a sibling of the <header> and not a child of <main> on
+     purpose - below lg both are in normal flow, so this lands under the bar without any positioning at
+     all, and from lg up (where the header is `fixed` and <main> pads itself clear of it) the module
+     fixes itself to the same gap. -->
+{#if showCalcBar}
+  <CalculateBar {busy} {staged} onrun={runCalculation} />
+{/if}
+
 <Onboarding open={showIntro} onclose={closeIntro} />
 
 <!-- Kaartlaag geweigerd (verbatim melding van f_setMapOverlay; de kaart valt terug op Standaard). -->
@@ -1824,11 +1851,13 @@
                         onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
         {:else if results}
           <!-- `data` is bewust NIET de bron hier: de kolom leest de typesafe API (zie het $effect bij
-               `results`), en die lezing draagt zijn eigen scope-blok. `staged`/`oncalculate` blijven van
-               `data` afhangen: de rekenknop hoort bij de staat die de motor nog MOET rekenen, niet bij de
-               uitkomst die de kolom tekent. -->
+               `results`), en die lezing draagt zijn eigen scope-blok.
+               `staged`/`oncalculate` staan hier niet meer (issue #160): de rekenknop hoort bij de staat die
+               de motor nog MOET rekenen, niet bij de uitkomst die deze kolom tekent - en sinds die
+               scheiding is hij een eigen module onder de kop, die `staged` en `runCalculation` rechtstreeks
+               van App krijgt. Zie `showCalcBar` hierboven. -->
           <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
-                        highlightId={selectedGcId} {baseline} {staged} oncalculate={runCalculation}
+                        highlightId={selectedGcId} {baseline}
                         onback={() => { buildingSel = null; selectedGcId = null; scopeSel = null }} />
         {:else}
           <!-- De eerste lezing loopt nog, of hij is mislukt (dan staat de reden in de console). -->
