@@ -3,15 +3,19 @@
   // zoveel woorden zegt wat er aan de hand is en er zijn eigen "Jaar doorrekenen"-knop naast zet.
   //
   // WAAROM EEN TWEEDE KNOP NAAST DIE VAN DE REKENBALK: de balk is de plek waar de gebruiker het PROBLEEM
-  // leest, en dan moet de oplossing daar ook staan. Beide knoppen roepen dezelfde `oncalculate` aan — dit is
-  // geen tweede weg de motor in, alleen een tweede aangrijpingspunt op dezelfde.
+  // leest, en dan moet de oplossing daar ook staan. Beide knoppen roepen dezelfde `runCalculation` aan — dit
+  // is geen tweede weg de motor in, alleen een tweede aangrijpingspunt op dezelfde.
+  //
+  // DIT IS DE PRIJS VAN DIT ONTWERP, en de enige van de vijf die er een heeft: sinds #160 is de rekenknop een
+  // eigen module bovenaan het scherm, en dit face zet er een tweede naast. Wie dit kiest, kiest daar dus voor —
+  // vandaar dat `onrun` optioneel is in het contract en de andere vier hem laten liggen.
   //
   // DE BALK STAAT IN DE STROOM, niet erover: hij duwt de grafiek omlaag in plaats van er een stuk van af te
   // dekken. Dat kost ruimte — de prijs van deze variant — maar er valt niets achter weg.
   import { t, tf } from '../../../i18n/labels'
-  import type { StaleChromeProps } from '../../../staleVariants.svelte'
+  import type { StaleChromeViewProps } from './types'
 
-  let { count = 0, oncalculate = undefined }: StaleChromeProps = $props()
+  let { count = 0, onrun = undefined }: StaleChromeViewProps = $props()
 </script>
 
 <div class="bnv-band">
@@ -27,8 +31,8 @@
     <strong class="bnv-band__what">{t('stale.title')}</strong>
     <span class="bnv-band__why">{count > 0 ? tf('stale.whyCount', { n: count }) : t('stale.why')}</span>
   </span>
-  {#if oncalculate}
-    <button type="button" class="bnv-band__go" onclick={() => oncalculate?.()}>{t('rc.calc.run')}</button>
+  {#if onrun}
+    <button type="button" class="bnv-band__go" onclick={() => onrun?.()}>{t('rc.calc.run')}</button>
   {/if}
 </div>
 
@@ -71,7 +75,7 @@
   .bnv-band__go:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
 
   /* De grafiekkaart houdt dezelfde amber lijn, anders zou de strook op een kaart van een andere kleur staan. */
-  :global(.stale-host[data-stale-variant='banner'][data-stale='yes'] .rc-result) {
+  :global(.stale-host[data-stale-face='banner'][data-stale='yes'] .rc-result) {
     border-color: var(--lux-warning-fg);
   }
 </style>

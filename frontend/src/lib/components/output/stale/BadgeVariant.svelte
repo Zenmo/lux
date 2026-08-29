@@ -9,9 +9,9 @@
   //
   // KLEUR IS NOOIT HET ENIGE SIGNAAL (WCAG 1.4.1): het label draagt tekst, een driehoekje en een streepjesrand.
   import { t } from '../../../i18n/labels'
-  import type { StaleChromeProps } from '../../../staleVariants.svelte'
+  import type { StaleChromeViewProps } from './types'
 
-  let { count = 0 }: StaleChromeProps = $props()
+  let { count = 0 }: StaleChromeViewProps = $props()
 </script>
 
 <span class="bv-badge" title={count > 0 ? undefined : t('stale.why')}>
@@ -47,7 +47,7 @@
 
   /* De kaart zelf krijgt dezelfde amber lijn, zodat het label ergens BIJ hoort in plaats van los te zweven.
      Alleen de kleur van de bestaande rand verandert; breedte en radius blijven, dus niets verspringt. */
-  :global(.stale-host[data-stale-variant='badge'][data-stale='yes'] .rc-result) {
+  :global(.stale-host[data-stale-face='badge'][data-stale='yes'] .rc-result) {
     border-color: var(--lux-warning-fg);
   }
 </style>

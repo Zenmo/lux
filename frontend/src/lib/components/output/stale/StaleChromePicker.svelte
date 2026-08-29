@@ -1,8 +1,9 @@
 <script lang="ts">
-  // DE VERGELIJKINGSSCHAKELAAR — het harnas van issue #140, en het enige stuk van deze tak dat NIET bedoeld is
-  // om ooit in main te staan. `tools/pick-stale-variant.mjs` gooit hem er samen met zijn twee regels in
-  // App.svelte uit zodra er één ontwerp gekozen is; hij houdt zichzelf ook stil als `FORCED_VARIANT` gezet is,
-  // zodat een half opgeschoonde tak nooit een keuzelijst toont bij iets wat niet meer te kiezen valt.
+  // DE PICKER — het lab van issue #140, en het enige stuk van deze tak dat NIET bedoeld is om ooit in main te
+  // staan. Zelfde rol als de picker die PR #164 voor de rekenbalk had. `tools/stalechrome-pick.mjs` gooit hem
+  // er samen met zijn twee regels in App.svelte uit zodra er één ontwerp gekozen is; hij houdt zichzelf ook
+  // stil als `FORCED_FACE` gezet is, zodat een half opgeschoonde tak nooit een keuzelijst toont bij iets wat
+  // niet meer te kiezen valt.
   //
   // ELK ONTWERP IS EEN ECHTE `<a href>`. Dat is de vraag uit de issue: één URL per ontwerp, om door te sturen of
   // naast elkaar in twee tabbladen te zetten. De klik zelf wordt afgevangen en wisselt ZONDER herladen, want
@@ -10,32 +11,32 @@
   // schuiven, verouderd beeld). Ctrl/Cmd/middenklik laten we met rust — dat is "open in een nieuw tabblad", en
   // dan hoort de browser zijn gewone werk te doen.
   //
-  // De teksten hier zijn ontwikkelaarstekst en lopen bewust niet via de string-tabel; zie staleVariants.svelte.ts.
-  import { STALE_VARIANTS, staleVariantState, staleVariantUrl, setStaleVariant,
-    staleVariantsSelectable } from '../../../staleVariants.svelte'
+  // De teksten hier zijn ontwikkelaarstekst en lopen bewust niet via de string-tabel; zie variants.svelte.ts.
+  import { STALE_FACES, staleFaceState, staleFaceUrl, setStaleFace,
+    staleFacesSelectable } from './variants.svelte'
 
   let open = $state(true)
 
   function choose(e: MouseEvent, id: string): void {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
     e.preventDefault()
-    setStaleVariant(id)
+    setStaleFace(id)
   }
 </script>
 
-{#if staleVariantsSelectable}
-  <aside class="sw" data-testid="stale-variant-switcher" class:sw--closed={!open}>
+{#if staleFacesSelectable}
+  <aside class="sw" data-testid="stalechrome-picker" class:sw--closed={!open}>
     <button type="button" class="sw__head" aria-expanded={open} onclick={() => (open = !open)}>
       <span class="sw__dot" aria-hidden="true"></span>
-      <span class="sw__title">#140 · verouderd-ontwerp</span>
+      <span class="sw__title">#140 · verouderd resultaat</span>
       <span class="sw__chev" aria-hidden="true">{open ? '▾' : '▴'}</span>
     </button>
     {#if open}
       <ul class="sw__list">
-        {#each STALE_VARIANTS as v (v.id)}
-          {@const on = v.id === staleVariantState.current}
+        {#each STALE_FACES as v (v.id)}
+          {@const on = v.id === staleFaceState.current}
           <li>
-            <a class="sw__item" class:sw__item--on={on} href={staleVariantUrl(v.id)}
+            <a class="sw__item" class:sw__item--on={on} href={staleFaceUrl(v.id)}
                aria-current={on ? 'true' : undefined} title={v.note}
                onclick={(e) => choose(e, v.id)}>
               <span class="sw__name">{v.name}</span>

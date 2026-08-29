@@ -28,8 +28,8 @@
   import { chartById, chartsNotApplicable, reachableCharts } from '../../results'
   import { icon } from '../../resultsIcons'
   import { DIM_ORDER, DIM_WORD, DIM_PANEL, PERIOD_OPTS, DEFAULT_SEL, type Dim, type Sel, type DimCtx, type Opt,
-    stateOf, optionsOf, currentOpt, ensure, pick, pickPage, pagesFor, pageOpt, sameSel, modeOptions,
-    chartOptions, optDead } from '../../resultsBar'
+    stateOf, optionsOf, currentOpt, ensure, pick, pickPage, pickViewPage, pageOpt, sameSel, modeOptions,
+    chartOptions, optDead, viewsFor, viewOptionsFor, viewOptId } from '../../resultsBar'
   import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
     windowBars, flowLegendRows, gridCurveRows, gridMasksFor, type BarSpec, type NetStats } from '../../resultsData'
 
@@ -94,9 +94,13 @@
   }
 
   let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false,
-    staged = 0, stale = false, oncalculate = undefined, onback = undefined }:
+    unrun = 0, onrun = undefined, onback = undefined }:
     { data: UiData; busy?: boolean; highlightId?: string | null; baseline?: KpiRows | null;
-      dataset?: string; live?: boolean; staged?: number; stale?: boolean; oncalculate?: () => void
+      dataset?: string; live?: boolean
+      /** #140 — App's `unrun`: bewerkingen waar dit beeld nog geen jaarrun mee heeft gehad. Dezelfde
+       *  teller die de rekenbalk voedt, zodat de twee nooit iets anders zeggen. */ unrun?: number
+      /** #140 — App's `runCalculation`, alleen voor het ene ontwerp dat een eigen knop aanbiedt. */
+      onrun?: (() => void) | undefined
       onback?: (() => void) | undefined } = $props()
 
   // ---- the scope this column is describing ---------------------------------------------------------------
@@ -111,34 +115,6 @@
       : scopeKind === 'coop' ? tf('rc.scope.building', { count: String(scopeMembers) })
         : '',
   )
-
-  // The design's Calculate band: edits in the left rail are staged, and this is the only thing that runs the
-  // engine. The note says which of the four states the picture is in, so a stale result can never look fresh.
-  let calcFlash = $state(false)
-  let wasBusy = false
-  let flashTimer = 0
-  $effect(() => {
-    const b = busy
-    if (wasBusy && !b) {
-      calcFlash = true
-      clearTimeout(flashTimer)
-      flashTimer = window.setTimeout(() => (calcFlash = false), 1600)
-    }
-    wasBusy = b
-    return () => clearTimeout(flashTimer)
-  })
-  // #140 — WAAROM `stale` EN NIET ALLEEN `staged`. Een schuif die wordt LOSGELATEN gaat meteen naar de motor
-  // (`applyValues`, zonder doorrekenen) en verdwijnt daarna uit `stagedValues`. De teller stond dan weer op 0
-  // en deze band viel terug op zijn ruststand — "Toont het laatst doorgerekende resultaat", in de rustige
-  // uitvoering — terwijl het beeld op dat moment juist NIET meer bij de invoer hoorde. App.svelte houdt die
-  // stand nu apart bij en geeft hem door als `stale`; `staged` telt alleen nog wat er nog te tellen valt.
-  const staleNow = $derived(!busy && (stale || staged > 0))
-  const calcState = $derived(busy ? 'busy' : staleNow ? 'stale' : calcFlash ? 'flash' : 'rest')
-  const calcNote = $derived(
-    calcState === 'busy' ? t('rc.calc.busy')
-      : calcState === 'stale' ? (staged > 0 ? tf('rc.calc.stale', { n: staged }) : t('rc.calc.staleApplied'))
-        : calcState === 'flash' ? t('rc.calc.done')
-          : t('rc.calc.rest'))
 
   const k = $derived(data.kpis)
   const timeStep = $derived(data.timeParameters?.timeStep_h ?? 0.25)
@@ -197,25 +173,41 @@
     closePanel()
   }
   /**
-   * Turn to another page of the current view. Committed straight away, with no preview step: a page is not a
-   * cell on the bar, so there is no hover to preview from — the strip IS the picture's own control, and a
-   * click on it means the same thing a click on a chart's own toggle means.
+   * A CHART IS PICKED IN TWO BREATHS NOW, OR ONE (issue #154).
+   *
+   * Weergave lost its cell on the bar, so the views of the chart you just picked are the second section of
+   * this same panel. Which means the chart click cannot close the panel the way every other option does: it
+   * commits the chart — the picture behind changes at once, on the view `ensure` resolves for it — and then
+   * either hands the reader the view row, or, when the chart has no views to offer, gets out of the way.
    */
-  function commitPage(id: string): void {
-    sel = pickPage(id, sel, ctx)
+  function commitChart(id: string): void {
+    sel = pick('chart', id, sel, ctx)
     committed = { ...sel }
+    if (viewsFor(sel, ctx).length === 0) closePanel()
+    else scheduleFit()
   }
-  /** The pages the current view offers — empty for every view that is not paged. */
-  const profPages = $derived<Opt[]>(pagesFor(sel, ctx))
+  /**
+   * A Weergave row names a view and, where the view has pages, the page inside it — so hovering and clicking
+   * one moves both halves at once. Otherwise the same preview-then-commit as every other option.
+   */
+  function previewViewPage(view: string, page: string | null): void {
+    const next = pickViewPage(view, page, sel, ctx)
+    if (!sameSel(next, sel)) sel = next
+  }
+  function commitViewPage(view: string, page: string | null): void {
+    sel = pickViewPage(view, page, sel, ctx)
+    committed = { ...sel }
+    closePanel()
+  }
   /**
    * WHAT THE COLUMN IS ACTUALLY DRAWING, for a chart whose view may have pages.
    *
-   * Consumptie/Productie and Import/Export used to be two `view` ids and are now the two pages of one view,
-   * Full Simulation. Every branch below that used to ask `sel.view === 'consprod'` asks this instead, so the
-   * merge is one substitution rather than a second set of conditions: on a paged view it is the page, and on
-   * every other view (Live, and the views of other charts) it is the view id itself.
+   * On Profielen this is always the PAGE — the consumption/production pair or the net line — because both of
+   * its views are paged now and the two halves are chosen together on one Weergave button. On every other
+   * chart there are no pages and it is the view id itself. So every branch below asks this one question
+   * rather than picking apart a view and a page each time.
    */
-  const profPage = $derived<string | null>(sel.view === 'fullsim' ? sel.page : sel.view)
+  const profPage = $derived<string | null>(sel.page ?? sel.view)
   const pageLabel = (id: string): string => { const o = pageOpt(id); return o ? optLabel(o) : id }
   function openPanel(dim: Dim | 'search'): void {
     restore()
@@ -273,6 +265,33 @@
     return h
   })
   const paneOverflowAt = $derived(paneOpts.findIndex((o) => o.overflow))
+  /**
+   * THE SECOND SECTION OF THE CHART PANEL — the views of the chart the reader is standing on.
+   *
+   * Built from `sel`, not from `committed`, and that is the point: hovering a chart above previews it, and
+   * this row follows, so you can see what a chart offers to read it AS before choosing it. Both sections
+   * share one hover fence in the markup (`.rc-secs`), so walking down from a hovered chart into its views
+   * does not snap the preview back — click a view there and chart plus view commit together.
+   *
+   * Empty for every chart that offers no view at all; the markup then renders nothing, and `commitChart`
+   * has already closed the panel.
+   *
+   * ONE BUTTON PER THING YOU CAN BE LOOKING AT. Profielen's two readings — the consumption/production pair
+   * and the net import/export line — used to be a segmented strip inside the picture; they are named here
+   * instead, beside the view they sit in, so the four rows read "Jaarsimulatie - Consumptie/Productie",
+   * "Jaarsimulatie - Import/Export", "Live - Consumptie/Productie", "Live - Import/Export". The two halves
+   * are separate rows of the string table and joined here, the way `paneHeading` joins its two.
+   */
+  const viewOpts = $derived.by<Array<{ id: string; view: string; page: string | null; label: string; iconName: string; on: boolean; dead: boolean }>>(() => {
+    if (openDim !== 'chart') return []
+    const here = viewOptId(sel)
+    return viewOptionsFor(sel, ctx).map((o) => ({
+      id: o.id, view: o.view, page: o.page,
+      label: t(o.viewKey) + (o.pageKey ? ' - ' + t(o.pageKey) : ''),
+      iconName: o.icon, on: here === o.id, dead: o.dead,
+    }))
+  })
+  const viewHeading = $derived(t(DIM_PANEL.view) + (chartDef ? ' — ' + t(chartDef.labelKey) : ''))
 
   // ---- data windows for the current selection ------------------------------------------------------------
   // THE RANGE COMES FROM THE CHART'S OWN TIME BAR. yearBalanceOption ships a dataZoom slider under its axis;
@@ -399,7 +418,7 @@
   // breakdowns answer different questions and the period picks which one is on screen.
   const canSplitGc = $derived(
     (data.members?.length ?? 0) > 1 && profHasSeries && !profYearGap && !profYearPanels
-    && (sel.chart === 'profielen') && (profPage === 'consprod' || profPage === 'live'),
+    && (sel.chart === 'profielen') && profPage === 'consprod',
   )
   /**
    * The members, each with the week slice the period picked — the same summer/winter choice `profWeek` makes
@@ -832,7 +851,7 @@
   let yLock = $state(false)
   /** Alleen te vergrendelen als er ook echt TWEE panelen naast elkaar te zetten zijn. */
   const canLockY = $derived(
-    sel.chart === 'profielen' && (profPage === 'consprod' || profPage === 'live')
+    sel.chart === 'profielen' && profPage === 'consprod'
     && panelHas('dem') && panelHas('sol'),
   )
   // Zet de laag de panelen weg (legenda uit, andere grafiek), dan mag de schakelaar niet aan blijven staan:
@@ -902,7 +921,7 @@
    * het resultaat, niet de bouwer), en staat de vergrendeling aan, dan krijgen ze allebei dezelfde 0..max.
    */
   const profPair = $derived.by(() => {
-    if (sel.chart !== 'profielen' || !(profPage === 'consprod' || profPage === 'live')) return null
+    if (sel.chart !== 'profielen' || profPage !== 'consprod') return null
     const dem = panelHas('dem') ? profOption('consumption') : null
     const sol = panelHas('sol') ? profOption('production') : null
     if (yLock && dem && sol) {
@@ -954,14 +973,17 @@
     ]
   })
   /**
-   * The pages, as places the search can send you. They have to be here: the merge took Consumptie/Productie
-   * and Import/Export off the Weergave panel, and a name that is on no list is a name you cannot look up.
-   * Same shape as `kfHomes` — chart, view, page — so one `go` below serves both.
+   * The Weergave rows of Profielen, as places the search can send you — all four combinations, named the
+   * way the buttons name them. Built from the same `viewOptionsFor` the panel draws, so a row can never
+   * appear here that is not on that list, and the dead ones (Live) are left out: the search sends you
+   * somewhere, and there is no sending you to a view that is inert.
    */
-  const pageHomes: ReadonlyArray<{ chart: string; view: string; page: string }> = [
-    { chart: 'profielen', view: 'fullsim', page: 'consprod' },
-    { chart: 'profielen', view: 'fullsim', page: 'imexp' },
-  ]
+  const viewHomes = $derived(
+    viewOptionsFor({ ...committed, chart: 'profielen' }, ctx)
+      .filter((o) => !o.dead)
+      .map((o) => ({ chart: 'profielen', view: o.view, page: o.page ?? undefined,
+                     label: t(o.viewKey) + (o.pageKey ? ' - ' + t(o.pageKey) : ''), icon: o.icon })),
+  )
   /** Land on chart + view + page in one committed step, from wherever the column is standing. */
   function goTo(chart: string, view: string | null, page: string | undefined): void {
     let next = pick('chart', chart, committed, ctx)
@@ -986,13 +1008,11 @@
       if (c.dead) continue
       items.push({ label: t(c.labelKey), type: t('rc.search.typeChart'), iconName: c.icon, on: committed.chart === c.id, act: () => commitOption('chart', c.id) })
     }
-    for (const h of pageHomes) {
+    for (const h of viewHomes) {
       if (!reachableAvailable(h.chart)) continue
-      const o = pageOpt(h.page)
-      if (!o) continue
       items.push({
-        label: optLabel(o), type: tf('rc.search.typePage', { where: t('rc.view.fullsim') }), iconName: o.icon,
-        on: committed.chart === h.chart && committed.view === h.view && committed.page === h.page,
+        label: h.label, type: t(DIM_WORD.view), iconName: h.icon,
+        on: committed.chart === h.chart && committed.view === h.view && committed.page === (h.page ?? null),
         act: () => goTo(h.chart, h.view, h.page),
       })
     }
@@ -1020,15 +1040,30 @@
     else closePanel()
   }
 
-  // ---- the sentence -----------------------------------------------------------------------------------------
+  // ---- the sentence, which is now the chart's sub-line ------------------------------------------------------
+  //
+  // Issue #154: the "Toont: … / Voorbeeld: …" paragraph under the bar is gone. It said, in a band of its own,
+  // exactly what the grey line under the chart title was there to say — and the two disagreed, because the
+  // sub-line only ever carried the mode and the view. So the sentence MOVED into that sub-line, minus its two
+  // lead words: `Toont:` and `Voorbeeld:` are not information, they are a label on a box that no longer
+  // exists. What is left of the preview state is carried the way the rest of this column carries state — by
+  // how it is drawn (`data-preview`), not by a word.
+  //
+  // The tokens are plain text here rather than the doors they were on the band. A door in the results header
+  // opened a panel one line above it; a door in the chart's own sub-line would open a panel a whole card away,
+  // and Weergave — one of the five — no longer has a cell to open at all (see DIM_ORDER). The bar above is the
+  // way in, and it is the one way in.
   const SHORT_KEY: Readonly<Record<string, LabelKey>> = {
     consprod: 'rc.short.consprod', imexp: 'rc.short.imexp',
     pwWinter: 'rc.short.peakWeekOfftake', pwZomer: 'rc.short.peakWeekFeedin',
     pdWinter: 'rc.short.peakDayOfftake', pdZomer: 'rc.short.peakDayFeedin',
   }
-  const SENT_STEPS = [{ px: 13, short: false }, { px: 12.5, short: false }, { px: 12, short: false }, { px: 12, short: true }] as const
+  // One size smaller than the band it came from: this is a sub-line under a title now, not a paragraph of its
+  // own. Same ladder, same last rung — when even the smallest size still wraps past two lines, the six long
+  // names fall back to their short forms.
+  const SENT_STEPS = [{ px: 12, short: false }, { px: 11.5, short: false }, { px: 11, short: false }, { px: 11, short: true }] as const
   let sentStep = $state(0)
-  let sentEl = $state<HTMLParagraphElement | undefined>(undefined)
+  let sentEl = $state<HTMLElement | undefined>(undefined)
   interface SentTok { dim: Dim | null; text: string; sep?: string }
   const sentToks = $derived.by<SentTok[]>(() => {
     const short = SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].short
@@ -1036,25 +1071,24 @@
     const toks: SentTok[] = []
     toks.push({ dim: 'mode', text: cellValue('mode') })
     toks.push({ dim: 'chart', text: cellValue('chart'), sep: ' — ' })
-    // A PAGED VIEW IS NAMED BY ITS PAGE. "Full Simulation · Consumptie/Productie" spends two tokens saying
-    // one thing — the view half is the same word on every page of it — and measured out at two lines where
-    // one had done, which drops the whole sentence a type size (SENT_STEPS below). So the page stands in for
-    // the view here and the sentence keeps exactly the length it had before the two views were merged. The
-    // view's own name is not lost: it is on the Weergave cell above and in the chart's sub-line, one line
-    // over the strip that turns the page.
-    if (cellHow('view') !== 'off' && sel.view && !sel.page) toks.push({ dim: 'view', text: word(sel.view, cellValue('view')), sep: ' · ' })
-    // Like the dragged time range, the page is PLAIN TEXT rather than a door: it has no cell on the bar and
-    // no panel behind it. Its control is the strip inside the view, where the reader is already looking when
-    // they want to turn the page.
-    if (sel.page) toks.push({ dim: null, text: word(sel.page, pageLabel(sel.page)), sep: ' · ' })
+    // THE LINE NAMES THE WEERGAVE BUTTON THE READER PRESSED, both halves of it and joined the same way:
+    // "… · Jaarsimulatie - Import/Export, elektriciteit, jaar". Naming only the page was right while the
+    // page was chosen inside the picture and the view on a cell of its own; now that one button carries
+    // both, a sub-line that dropped half of it would name something that is on no list.
+    //
+    // The page keeps its own token rather than being folded into the view's text, because only the token
+    // machinery can shorten it: at the last rung of SENT_STEPS the six long names fall back to their short
+    // forms, and "Imp/Exp" is how this line survives a narrow rail.
+    if (cellHow('view') !== 'off' && sel.view) toks.push({ dim: 'view', text: word(sel.view, cellValue('view')), sep: ' · ' })
+    if (sel.page) toks.push({ dim: null, text: word(sel.page, pageLabel(sel.page)), sep: sel.view ? ' - ' : ' · ' })
     if (cellHow('carrier') !== 'off' && sel.carrier) toks.push({ dim: 'carrier', text: cellValue('carrier').toLocaleLowerCase(), sep: ', ' })
     if (cellHow('period') !== 'off' && sel.period) toks.push({ dim: 'period', text: word(sel.period, cellValue('period')).toLocaleLowerCase(), sep: ', ' })
-    // A range dragged on the time bar is part of what you are looking at, so the sentence carries it — but it
-    // is not a dimension with a panel behind it, so it is plain text rather than a door.
+    // A range dragged on the time bar is part of what you are looking at, so the line carries it too.
     if (chartRange && rangeWords) toks.push({ dim: null, text: rangeWords, sep: ', ' })
     return toks
   })
-  const sentTitle = $derived((previewing ? t('rc.sent.previewing') : t('rc.sent.showing')) + ' ' + sentToks.map((x, i) => (i ? (x.sep ?? ' ') : '') + x.text).join('') + '.')
+  /** The whole line as one string — the sub-line's own `title` and spoken name. No lead word (issue #154). */
+  const sentTitle = $derived(sentToks.map((x, i) => (i ? (x.sep ?? ' ') : '') + x.text).join('') + '.')
   $effect(() => {
     void sel; void committed; void langState.current; void panelW
     sentStep = 0
@@ -1107,7 +1141,8 @@
       // `.filter(panelHas)`: a panel this run has no series for is not drawn, so it must not claim height
       // either - otherwise the fit keeps room for it and the panels that ARE drawn stay smaller than the
       // rail allows. A panel whose rows are all switched OFF does keep its height: it is still on screen.
-      if (profPage === 'live') return evenSpec(['dem', 'sol', 'net'].filter(panelHas), 0.57)
+      // Live had a third budget of its own, for the three panels it used to stack at once. It has the same
+      // two readings as Jaarsimulatie now — the pair, or the net line — so it has the same two budgets.
       if (profPage === 'imexp') return evenSpec(['net'].filter(panelHas), 0.425)
       return evenSpec(['dem', 'sol'].filter(panelHas), 0.525)
     }
@@ -1119,27 +1154,58 @@
     balans: 0.52, apparaten: 0.52, gto: 0.5, gelijktijdigheid: 0.45, co2: 0.5,
     energyCosts: 0.5, connectionCosts: 0.5, totalCosts: 0.55, batteries: 0.38, heatmap: 0.6,
   }
-  // NO GRAPH IS SHORTER THAN HALF ITS OWN WIDTH.
+  // THE COLUMN FITS THE WINDOW; THE GRAPHS ARE WHAT GIVES.
   //
-  // Feedback batch 4 asked for a quarter, with the Sankey on a half of its own; batch 6 raised the general
-  // floor to that same half, so the two rules now meet at one number. They keep separate names because they
-  // are separate rules: lowering the general floor again must not quietly take the Sankey's minimum with it,
-  // so the Sankey is given whichever of the two is larger.
+  // 0.4 of the panel's own width is what a graph gets WHEN THE RAIL CAN CARRY IT. It used to be a hard
+  // floor, and a hard floor is a decision to overflow: at a 560 px window the two profile panels sat at
+  // their 164 px minimum, the column came to 686 px against a 478 px rail, and `.panel-dock`
+  // (`overflow-y: auto` in App.svelte) scrolled the difference. Asked for the other way round now — the
+  // window is the fixed thing, so the floor yields before the scrollbar appears.
   //
-  // The floor sits on the FINISHED height, not on the growth ratio `r`, so that the budgets above stay the
-  // ones the design chose: raising a view's ratios would change how much rail that view claims at EVERY
-  // window size, where a floor on the finished height only bites when the rail is too short to honour the
-  // budget. At a half it bites often - Live's three panels want 0.19 each and now draw at 0.5, so the whole
-  // view is 1.5 panel widths of chart. That is what the instruction asks for, and `.panel-dock` is
-  // `overflow-y: auto` (App.svelte), so the column scrolls to it rather than clipping.
-  const MIN_R = 0.5
+  // Three numbers, in the order they give way:
+  //   MIN_R / MIN_R_SANKEY  the design's floor. Honoured whenever honouring it still fits (`tight`).
+  //                         They keep separate names because they are separate rules: lowering the
+  //                         general floor must not quietly take the Sankey's minimum with it.
+  //   the fit itself        `growF` now goes BELOW 1, which is the whole change. It is solved so the
+  //                         panels take exactly the height the rest of the column leaves.
+  //   MIN_CHART_PX          the one that never yields. Under this a time series is a smear, and a
+  //                         scrollbar is the better answer — see the note on `tight` below.
+  const MIN_R = 0.4
   const MIN_R_SANKEY = 0.5
+  const MIN_CHART_PX = 88
+  /**
+   * The rail cannot carry the design's floor, so the floor is off and the graphs are on the fit alone.
+   *
+   * Read this as the honest limit of "no scrolling": the graphs can only absorb what is left after
+   * everything else in the column — the bar, the title, the sub-line, the tools, the panel headings, the
+   * legends and the key figures. Measured on Profielen that furniture is ~360 px, so under roughly a
+   * 615 px window even two graphs at MIN_CHART_PX do not fit and the column scrolls again. Shrinking the
+   * furniture is a separate question from making the graphs adjustable.
+   */
+  let tight = $state(false)
+  /** The soft floor for the chart on screen — the Sankey is given whichever of the two is larger. */
+  const softR = $derived(sel.chart === 'sankey' ? Math.max(MIN_R, MIN_R_SANKEY) : MIN_R)
+  /**
+   * EVERY panel the current chart draws, growable or fixed, in one list — so the fit can see all of them.
+   *
+   * `growSpec` covers the charts that stack several panels of one quantity; the rest draw a single panel
+   * at a fixed ratio, and used to sit outside the fit entirely, which meant they could not shrink at all.
+   * A fixed chart that ever draws TWO panels needs its own `growSpec` branch the way Profielen has one;
+   * none does today.
+   */
+  const fitSpec = $derived.by<PanelSpec[]>(() => {
+    if (growSpec.length) return growSpec
+    const key = sel.view === 'heatmap' ? 'heatmap' : sel.chart
+    const r = FIXED_R[key]
+    return r ? [{ key, r, cap: 0.75 }] : []
+  })
   function chartH(key: string): number {
-    const minR = sel.chart === 'sankey' ? Math.max(MIN_R, MIN_R_SANKEY) : MIN_R
-    const floor = Math.round(panelW * minR)
-    const spec = growSpec.find((s) => s.key === key)
-    if (spec) return Math.max(floor, Math.round(panelW * Math.min(spec.cap, spec.r * growF)))
-    return Math.max(floor, Math.round(panelW * Math.min(FIXED_R[key] ?? 0.5, 0.75)))
+    const spec = fitSpec.find((s) => s.key === key)
+    const r = spec ? spec.r : (FIXED_R[key] ?? 0.5)
+    const cap = spec ? spec.cap : 0.75
+    const want = panelW * Math.min(cap, r * growF)
+    // The design's floor, then the one that never moves.
+    return Math.max(MIN_CHART_PX, Math.round(tight ? want : Math.max(panelW * softR, want)))
   }
   let fitTimer = 0
   function scheduleFit(): void {
@@ -1154,14 +1220,19 @@
     if (w > 60 && Math.abs(w - panelW) > 1) panelW = w
     const dock = root.closest('.panel-dock') as HTMLElement | null
     const railH = dock ? dock.clientHeight : Math.max(420, window.innerHeight - root.getBoundingClientRect().top - 12)
-    const spec = growSpec
-    if (!spec.length) { growF = 1; return }
-    // Through chartH, so the floor above is part of the sum: measuring un-floored heights here would make
+    const spec = fitSpec
+    if (!spec.length) { growF = 1; tight = false; return }
+    // Through chartH, so the floors above are part of the sum: measuring un-floored heights here would make
     // `nonChart` too big, `avail` too small, and the panels grow short of the rail they were fitted to.
     const cur = spec.reduce((a, s) => a + chartH(s.key), 0)
+    // Everything in the column that is NOT a graph, by subtraction — so it stays right whatever the graphs
+    // are currently drawn at, and cannot feed back into its own measurement.
     const nonChart = root.scrollHeight - cur
     const avail = railH - nonChart
     const baseSum = spec.reduce((a, s) => a + s.r * panelW, 0)
+    // Can the rail still carry the design's floor? Decided here, off `avail` alone, so it does not depend on
+    // what the graphs happen to be drawn at this frame and cannot oscillate.
+    tight = spec.length * panelW * softR > avail
     let f = avail / Math.max(1, baseSum)
     for (let pass = 0; pass < 4; pass++) {
       const capped = spec.filter((s) => s.r * f >= s.cap)
@@ -1171,7 +1242,11 @@
       if (Math.abs(f2 - f) < 0.01) { f = f2; break }
       f = f2
     }
-    f = Math.max(1, Math.min(f, 40))
+    // BELOW 1 IS ALLOWED NOW, and that is the change. `Math.max(1, …)` stood here, which meant the fit could
+    // grow a panel but never shrink one: on a short rail every graph sat at its floor and the column
+    // overflowed by whatever was left over. The bottom of the range is the pixel floor in `chartH`, not this
+    // number, so f may go to 0 and the panels simply land on MIN_CHART_PX.
+    f = Math.max(0, Math.min(f, 40))
     if (Math.abs(f - growF) * baseSum > 3) growF = f
   }
   $effect(() => {
@@ -1189,7 +1264,15 @@
     poll()
     const onResize = (): void => scheduleFit()
     window.addEventListener('resize', onResize)
-    return () => { window.removeEventListener('resize', onResize); clearTimeout(fitTimer) }
+    // THE RAIL IS WHAT THE FIT IS AGAINST, so watch the rail and not only the window. The two are not the
+    // same event: the rail also changes height when a band above it appears or goes (the scope band, the
+    // engine banners), when the browser's own chrome grows, and on a zoom — and a window `resize` is not
+    // fired for any of those. Without this the column keeps the height it was fitted to and scrolls, which
+    // is exactly the failure the pixel floor above is meant to be the only cause of.
+    const dock = rootEl?.closest('.panel-dock') ?? null
+    const ro = dock ? new ResizeObserver(() => scheduleFit()) : null
+    ro?.observe(dock as Element)
+    return () => { window.removeEventListener('resize', onResize); ro?.disconnect(); clearTimeout(fitTimer) }
   })
 
   // ---- global listeners: outside click closes, Ctrl+K opens search ------------------------------------------
@@ -1251,11 +1334,16 @@
     if (!to || !to.closest?.('[data-opt]')) restore()
   }
 
-  const subLine = $derived.by<string>(() => {
-    const mode = t(sel.mode === 'energy' ? 'results.mode.energy' : sel.mode === 'economic' ? 'results.mode.economic' : 'results.mode.sustainability')
-    const vw = cellHow('view') !== 'off' && sel.view ? ' · ' + cellValue('view') : ''
-    return mode + vw
-  })
+  /**
+   * THE READING TOOLS — the row that used to hang off the right of the chart title.
+   *
+   * Issue #154 puts them where they are used: under the strip that turns the page, directly over the first
+   * graph. `chartInfo` moves out of the markup's `{@const}` for the same reason the rest is derived here —
+   * the row has to know in advance whether it would be empty, because an empty toolbar is a gap in the
+   * column, not a toolbar.
+   */
+  const chartInfo = $derived(chartDef ? CHART_INFO[chartDef.id] : undefined)
+  const hasTools = $derived(hasPointerTools || canLockY || csvAction != null || chartInfo != null)
 </script>
 
 <div class="rc" bind:this={rootEl}>
@@ -1300,30 +1388,66 @@
       <div class="rc-panelbox">
         <div class="rc-pane">
           <h3 class="rc-pane__h">{paneHeading}</h3>
-          <div class="rc-opts" role="listbox" tabindex="-1" aria-label={paneHeading} onmouseleave={onOptsLeave} onfocusout={onOptsFocusOut}>
-            {#each paneOpts as o, i (o.id)}
-              {#if i === paneOverflowAt && paneOverflowAt > 0}
-                <h4 class="rc-pane__sub rc-pane__sub--overflow">{t('results.overflow.title')}</h4>
-              {/if}
-              <button
-                type="button"
-                class="rc-opt"
-                class:rc-opt--wide={openDim === 'chart' || openDim === 'mode'}
-                role="option"
-                data-opt={o.id}
-                data-off={o.dead ? 'yes' : undefined}
-                aria-selected={o.on}
-                aria-disabled={o.dead ? 'true' : undefined}
-                aria-label={o.dead ? tf(openDim === 'mode' ? 'rc.mode.dead' : openDim === 'carrier' ? 'rc.opt.noData' : 'rc.opt.deadView', { label: o.label }) : o.label}
-                title={o.dead ? t('rc.opt.notAvailable') : o.label}
-                tabindex="-1"
-                onmouseenter={() => { if (!o.dead && openDim && openDim !== 'search') preview(openDim, o.id) }}
-                onfocus={() => { if (!o.dead && openDim && openDim !== 'search') preview(openDim, o.id) }}
-                onclick={() => { if (!o.dead && openDim && openDim !== 'search') commitOption(openDim, o.id) }}>
-                <span class="rc-opt__ic">{@html icon(o.iconName, 20)}</span>
-                <span class="rc-opt__w">{o.label}{#if o.on}<span class="rc-opt__check">{@html icon('check', 12)}</span>{/if}</span>
-              </button>
-            {/each}
+          <!-- ONE HOVER FENCE AROUND BOTH SECTIONS (issue #154). `restore()` on leaving is what undoes a
+               hover preview, and the Chart panel now has a SECOND section under the first: fencing each
+               section on its own would snap the preview back the moment the pointer crossed the gap between
+               them, which is exactly the move "pick a chart, then pick how to read it" is made of. -->
+          <div class="rc-secs" role="presentation" onmouseleave={onOptsLeave} onfocusout={onOptsFocusOut}>
+            <div class="rc-opts" role="listbox" tabindex="-1" aria-label={paneHeading}>
+              {#each paneOpts as o, i (o.id)}
+                {#if i === paneOverflowAt && paneOverflowAt > 0}
+                  <h4 class="rc-pane__sub rc-pane__sub--overflow">{t('results.overflow.title')}</h4>
+                {/if}
+                <button
+                  type="button"
+                  class="rc-opt"
+                  class:rc-opt--wide={openDim === 'chart' || openDim === 'mode'}
+                  role="option"
+                  data-opt={o.id}
+                  data-off={o.dead ? 'yes' : undefined}
+                  aria-selected={o.on}
+                  aria-disabled={o.dead ? 'true' : undefined}
+                  aria-label={o.dead ? tf(openDim === 'mode' ? 'rc.mode.dead' : openDim === 'carrier' ? 'rc.opt.noData' : 'rc.opt.deadView', { label: o.label }) : o.label}
+                  title={o.dead ? t('rc.opt.notAvailable') : o.label}
+                  tabindex="-1"
+                  onmouseenter={() => { if (!o.dead && openDim && openDim !== 'search') preview(openDim, o.id) }}
+                  onfocus={() => { if (!o.dead && openDim && openDim !== 'search') preview(openDim, o.id) }}
+                  onclick={() => { if (o.dead || !openDim || openDim === 'search') return
+                                   if (openDim === 'chart') commitChart(o.id)
+                                   else commitOption(openDim, o.id) }}>
+                  <span class="rc-opt__ic">{@html icon(o.iconName, 20)}</span>
+                  <span class="rc-opt__w">{o.label}{#if o.on}<span class="rc-opt__check">{@html icon('check', 12)}</span>{/if}</span>
+                </button>
+              {/each}
+            </div>
+            <!-- WEERGAVE, WHERE IT BELONGS: under the chart it belongs to. It was a cell of its own on the
+                 bar, switched off on every chart that offers no view — which is most of them. The row is
+                 drawn only when there is something in it, and a chart with nothing in it closes the panel
+                 instead (commitChart). -->
+            {#if openDim === 'chart' && viewOpts.length > 0}
+              <h4 class="rc-pane__sub rc-pane__sub--views" data-testid="rc-view-section">{viewHeading}</h4>
+              <div class="rc-opts" role="listbox" tabindex="-1" aria-label={viewHeading}>
+                {#each viewOpts as o (o.id)}
+                  <button
+                    type="button"
+                    class="rc-opt rc-opt--wide"
+                    role="option"
+                    data-opt={o.id}
+                    data-off={o.dead ? 'yes' : undefined}
+                    aria-selected={o.on}
+                    aria-disabled={o.dead ? 'true' : undefined}
+                    aria-label={o.dead ? tf('rc.opt.deadView', { label: o.label }) : o.label}
+                    title={o.dead ? t('rc.opt.notAvailable') : o.label}
+                    tabindex="-1"
+                    onmouseenter={() => { if (!o.dead) previewViewPage(o.view, o.page) }}
+                    onfocus={() => { if (!o.dead) previewViewPage(o.view, o.page) }}
+                    onclick={() => { if (!o.dead) commitViewPage(o.view, o.page) }}>
+                    <span class="rc-opt__ic">{@html icon(o.iconName, 20)}</span>
+                    <span class="rc-opt__w">{o.label}{#if o.on}<span class="rc-opt__check">{@html icon('check', 12)}</span>{/if}</span>
+                  </button>
+                {/each}
+              </div>
+            {/if}
           </div>
         </div>
       </div>
@@ -1378,18 +1502,6 @@
         </div>
       </div>
     {/if}
-
-    <p class="rc-sent" bind:this={sentEl} style={`font-size:${SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].px}px`} data-preview={previewing ? 'yes' : 'no'} title={sentTitle} aria-label={sentTitle}>
-      <b class="rc-sent__lead">{previewing ? t('rc.sent.previewing') : t('rc.sent.showing')}</b>
-      {#each sentToks as tok, i (i)}
-        {#if tok.sep}<span class="rc-sent__sep">{tok.sep}</span>{/if}
-        {#if tok.dim && cellHow(tok.dim) === 'free'}
-          <button type="button" class="rc-tok" onclick={() => { if (openDim === tok.dim) { restore(); closePanel() } else openPanel(tok.dim as Dim) }} aria-haspopup="true" aria-label={tf('rc.sent.change', { dim: t(DIM_WORD[tok.dim]), value: tok.text })}>{tok.text}</button>
-        {:else}
-          <span class="rc-tok rc-tok--locked">{tok.text}</span>
-        {/if}
-      {/each}.
-    </p>
   </div>
 
   <!-- The scope band. Only when the column is describing something other than the whole area, because the
@@ -1409,47 +1521,65 @@
     </div>
   {/if}
 
-  {#if live}
-    <button
-      type="button"
-      class="rc-calc"
-      data-testid="rc-calc"
-      data-state={calcState}
-      disabled={busy}
-      aria-label={t('rc.calc.aria')}
-      onclick={() => oncalculate?.()}>
-      <span class="rc-calc__ic" aria-hidden="true">
-        {#if busy}<span class="rc-spinner"></span>{:else}{@html icon('play', 18)}{/if}
-      </span>
-      <span class="rc-calc__label">{t('rc.calc.run')}</span>
-      <span class="rc-calc__note" aria-live="polite">{calcNote}</span>
-    </button>
-  {:else if busy}
-    <div class="rc-band rc-band--busy" role="status" aria-live="polite">
-      <span class="rc-spinner" aria-hidden="true"></span>
-      <span>{tf('results.banner.simulating', { status: t('results.header.recomputing') })}</span>
-    </div>
-  {:else if !isFullYear}
-    <div class="rc-band">
-      <span class="rc-band__mark" aria-hidden="true">{@html icon('play', 18)}</span>
-      <span>{t('results.banner.clickToRun')} <span class="rc-band__note">{t('results.banner.clickToRunNote')}</span></span>
-    </div>
+  <!-- THE CALCULATE BAND HAS LEFT THIS COLUMN (issue #160, PR #164's variant 2). The one control that
+       runs the engine now stands on its own, top centre of the screen under the header:
+       components/calcbar/CalculateBar.svelte owns the button, its four states and the words for them.
+       It is not a statement ABOUT these charts, it is what produces them. `staged` and `oncalculate`
+       went with it, straight from App.svelte, so nothing about running a year passes through here.
+       The two banners below stayed, and inherited the `live` guard the button used to give them by
+       standing in front of them: without an engine there is no button, and these are then the only
+       things that can say what the column is waiting for. -->
+  {#if !live}
+    {#if busy}
+      <div class="rc-band rc-band--busy" role="status" aria-live="polite">
+        <span class="rc-spinner" aria-hidden="true"></span>
+        <span>{tf('results.banner.simulating', { status: t('results.header.recomputing') })}</span>
+      </div>
+    {:else if !isFullYear}
+      <div class="rc-band">
+        <span class="rc-band__mark" aria-hidden="true">{@html icon('play', 18)}</span>
+        <span>{t('results.banner.clickToRun')} <span class="rc-band__note">{t('results.banner.clickToRunNote')}</span></span>
+      </div>
+    {/if}
   {/if}
 
-  <!-- #140 — de ENIGE plek waar de "verouderd"-ontwerpen deze kolom raken. Wat StaleChrome eromheen tekent,
-       staat in components/output/stale/; deze kolom weet alleen DAT het beeld verouderd is, niet hoe dat
-       eruitziet. `count` is de teller van de rekenbalk, zodat beide hetzelfde getal noemen. -->
-  <StaleChrome stale={staleNow} count={staged} {oncalculate}>
+  <!-- #140 — de ENIGE plek waar de "verouderd resultaat"-ontwerpen deze kolom raken. Wat StaleChrome
+       eromheen tekent, staat in components/output/stale/; deze kolom geeft alleen de teller door en weet
+       niet hoe het resultaat eruitziet. De rekenbalk van #160 telt hetzelfde getal, boven in beeld. -->
+  <StaleChrome count={unrun} {busy} {onrun}>
   <div class="rc-result" class:opacity-60={busy}>
     {#if chartDef}
-      {@const ci = CHART_INFO[chartDef.id]}
       <header class="rc-head">
         <span class="rc-headmark" aria-hidden="true">{@html icon(chartOptions(sel.mode, scopeDead).find((c) => c.id === sel.chart)?.icon ?? 'totals', 22)}</span>
         <span class="rc-heads">
           <h2 class="rc-title">{t(chartDef.labelKey)}</h2>
-          <span class="rc-sub">{subLine}</span>
+          <!-- THE SUB-LINE IS THE SENTENCE NOW (issue #154). Everything the "Toont: …" band under the bar
+               used to say, minus the two words that only named the band. `data-preview` is what is left of
+               "Voorbeeld:": a hovered option is shown here in the accent, italic, before it is committed. -->
+          <span class="rc-sub" bind:this={sentEl}
+                style={`font-size:${SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].px}px`}
+                data-preview={previewing ? 'yes' : 'no'} title={sentTitle} aria-label={sentTitle}>
+            {#each sentToks as tok, i (i)}
+              {#if tok.sep}<span class="rc-sub__sep">{tok.sep}</span>{/if}<span class="rc-tok">{tok.text}</span>
+            {/each}.
+          </span>
         </span>
-        <span class="rc-tools">
+      </header>
+
+      <!-- THE READING TOOLS, ON THE FIRST GRAPH'S OWN TITLE LINE.
+           They act on the graphs, so they belong against the graphs and not off the right of the chart
+           title — but a band of their own was a band of mostly nothing. The heading of the top panel is a
+           full-width flex row with its name on the left, and taking the unit off its right end (it was the
+           second `kW` on that picture) left exactly the gap they needed. So the tools are lifted out of the
+           flow into that gap: `.rc-canvas` below is the frame they are pinned to.
+
+           Only when the body OPENS with a panel is there a title line to sit on. Behind an empty state or
+           the per-connection split switch there is none, and the CSS says so in one `:has()` rather than
+           this file guessing at what each chart renders first — get it wrong there and a lone ⓘ button
+           lands on top of an empty-state heading. -->
+      <div class="rc-canvas">
+      {#if hasTools}
+        <div class="rc-tools" data-testid="rc-tools">
           {#if hasPointerTools}
             <span class="rc-modes" role="group" aria-label={t('rc.tool.group')}>
               <button type="button" class="rc-mode" aria-pressed={pointerMode === 'read'}
@@ -1474,9 +1604,9 @@
           {#if csvAction}
             <button type="button" class="rc-tool" title={csvAction.title} aria-label={csvAction.title} onclick={csvAction.run}>{@html icon('export', 15)}</button>
           {/if}
-          {#if ci}<InfoPopover title={t(chartDef.titleKey)} info={ci} />{/if}
-        </span>
-      </header>
+          {#if chartInfo}<InfoPopover title={t(chartDef.titleKey)} info={chartInfo} />{/if}
+        </div>
+      {/if}
 
       <div class="rc-body" bind:this={resBodyEl}>
         {#if !chartDef.available}
@@ -1485,21 +1615,6 @@
             <p class="rc-empty__note">{t(chartDef.noteKey)}</p>
           </div>
         {:else if sel.chart === 'profielen'}
-          <!-- THE PAGES OF FULL SIMULATION. Consumptie/Productie and Import/Export were two entries on the
-               Weergave panel and are one view with two pages here, so the choice between them moved from the
-               bar into the picture. It sits ABOVE the empty states on purpose: the year gap's own note sends
-               the reader to Import/Export, and a strip hidden behind that gap would be advice with no door. -->
-          {#if profPages.length > 1}
-            <div class="rc-pages">
-              <SegmentedControl
-                size="sm"
-                testid="prof-page-tabs"
-                ariaLabel={t('rc.page.group')}
-                value={sel.page}
-                onselect={(v) => commitPage(v as string)}
-                options={profPages.map((o) => ({ value: o.id, label: optLabel(o), title: tf('rc.page.pick', { value: optLabel(o) }), testid: `prof-page-${o.id}` }))} />
-            </div>
-          {/if}
           {#if !profHasSeries}
             <div class="rc-empty" data-testid="prof-carrier-gap">
               <p class="rc-empty__title">{tf('rc.prof.noCarrierSeries', { carrier: cellValue('carrier') })}</p>
@@ -1511,7 +1626,7 @@
               <p class="rc-empty__note">{t('rc.prof.noYearSeriesNote')}</p>
             </div>
           {:else}
-          {#if profPage === 'live' || profPage === 'consprod'}
+          {#if profPage === 'consprod'}
             <!-- The split switch sits between the chart's own title and the first panel heading, so it reads
                  as belonging to BOTH week charts below it rather than to either one. Only drawn when the
                  selection has members to split (canSplitGc). -->
@@ -1527,18 +1642,13 @@
                 <p class="rc-split__note">{t('rc.prof.split.repeatNote')}</p>
               {/if}
             {/if}
-            <!-- The year profile says which of the two it is. Daily averages are not a lesser version of the
-                 same picture — they are a different one, and a reader who is not told will read a smoothed
-                 curve as the real load. Stated once, above both panels, next to the zoom it explains. -->
-            {#if profYearPanels}
-              <p class="rc-split__note" data-testid="year-resolution-note">
-                {t(yearZoomable ? 'rc.prof.year.full' : 'rc.prof.year.daily')}
-              </p>
-            {/if}
-
+            <!-- The year-resolution note stood here, between the reading tools and the first picture, and is
+                 off the screen on request. What it said is not gone from the app: `yearZoomable` still
+                 governs whether the pointer tools are offered at all, so a run the engine kept no
+                 quarter-hour profile for shows no zoom to reach for rather than a zoom that does nothing. -->
             {#if panelHas('dem')}
             <div class="rc-panelblock">
-              <p class="rc-panel__h">{t('common.consumption')} <span>kW</span></p>
+              <p class="rc-panel__h">{t('common.consumption')}</p>
               <!-- ONE TIME BAR FOR THE PAIR. On the year profile this panel is the FOLLOWER (`bar: false`,
                    charts.ts yearFlowsOption): no slider under it, and its axis is whatever the supply panel's
                    bar below is showing. Two bars used to sit here, one per panel, and each moved only its own
@@ -1556,7 +1666,7 @@
             {/if}
             {#if panelHas('sol')}
             <div class="rc-panelblock">
-              <p class="rc-panel__h">{t('common.production')} <span>kW</span></p>
+              <p class="rc-panel__h">{t('common.production')}</p>
               <!-- The bar this pair shares lives here, under the lower of the two panels, and drives both. -->
               <ChartPanel build={() => profPair?.sol} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)}
                           onrange={profYearPanels ? (r) => (chartRange = r) : undefined} />
@@ -1564,9 +1674,9 @@
             </div>
             {/if}
           {/if}
-          {#if (profPage === 'live' || profPage === 'imexp') && panelHas('net')}
+          {#if profPage === 'imexp' && panelHas('net')}
             <div class="rc-panelblock">
-              <p class="rc-panel__h">{t('results.prof.carrier.net')} <span>kW</span></p>
+              <p class="rc-panel__h">{t('results.prof.carrier.net')}</p>
               {#if profPage === 'imexp' && sel.period === 'jaar'}
                 <ChartPanel build={() => yearBalanceOption(data, data.netLoad, chartRange)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} onrange={(r) => (chartRange = r)} />
               {:else if winSel}
@@ -1772,6 +1882,8 @@
           </div>
         {/if}
       </div>
+      </div><!-- .rc-canvas — deliberately not re-indenting the body it wraps, so adding the frame stayed a
+                    two-line change instead of a 300-line reflow of everything inside it. -->
     {/if}
   </div>
   </StaleChrome>
@@ -1921,6 +2033,9 @@
     color: var(--lux-text-faint);
   }
   .rc-pane__sub--overflow { flex-basis: 100%; border-top: 1px dashed var(--lux-border-strong); padding-top: 6px; }
+  /* The Weergave section of the Chart panel. A solid rule rather than the overflow row's dashed one: that
+     one marks charts the six-slot rule pushed out, this one starts a second question. */
+  .rc-pane__sub--views { border-top: 1px solid var(--lux-border); padding-top: 8px; }
 
   /* ---- the search pane -------------------------------------------------------------------------------------- */
   .rc-field {
@@ -1971,73 +2086,10 @@
   .rc-srow__check { display: inline-flex; color: var(--lux-accent); }
   .rc-snone { margin: 4px 0; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
 
-  /* ---- the sentence ------------------------------------------------------------------------------------------ */
-  .rc-sent {
-    margin: 0;
-    padding: 6px 7px 8px;
-    line-height: 1.5;
-    color: var(--lux-text-muted);
-    white-space: normal;
-    overflow: hidden;
-  }
-  .rc-sent__lead { color: var(--lux-text); font-weight: 800; }
-  .rc-sent[data-preview='yes'] .rc-sent__lead { color: var(--lux-accent); font-style: italic; }
-  .rc-sent__sep { color: var(--lux-text-faint); }
-  .rc-tok {
-    display: inline-block;
-    padding: 3px 2px;
-    line-height: 18px;
-    color: var(--lux-accent);
-    font-weight: 700;
-    text-decoration: underline dotted;
-    text-decoration-thickness: 1.5px;
-    text-underline-offset: 3px;
-    border-radius: 3px;
-    white-space: nowrap;
-  }
-  .rc-tok:hover { color: var(--lux-accent-strong); background: var(--lux-accent-subtle); text-decoration-style: solid; }
-  .rc-tok--locked { color: var(--lux-text-muted); font-weight: 400; text-decoration: none; cursor: default; }
+  /* ---- the sentence, which is the chart's sub-line: see `.rc-sub` in the result card ----------------------- */
 
-  /* ---- the Calculate band: the one control that runs the engine ------------------------------------------------ */
-  button.rc-calc {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    min-height: 36px;
-    padding: 6px 12px;
-    background: var(--lux-accent-fill);
-    color: var(--lux-on-accent);
-    border: 0;
-    border-radius: 0;
-    text-align: left;
-  }
-  .rc-calc:hover:not(:disabled) { background: var(--lux-accent-fill-hover); }
-  .rc-calc:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: -3px; }
-  .rc-calc:disabled { cursor: progress; }
-  .rc-calc__ic { display: inline-flex; flex: none; }
-  .rc-calc__label {
-    font: 800 var(--lux-text-sm)/1.2 var(--lux-font-heading);
-    letter-spacing: 0.02em;
-    white-space: nowrap;
-  }
-  /* The note is the honesty of this band: three of its four states say the picture is NOT the inputs. */
-  .rc-calc__note {
-    margin-left: auto;
-    min-width: 0;
-    font-size: var(--lux-text-xs);
-    font-weight: 400;
-    line-height: 1.25;
-    text-align: right;
-  }
-  /* Staged edits make the band the loudest thing in the column — weight and an underline, not hue alone. */
-  .rc-calc[data-state='stale'] {
-    background: var(--lux-accent-fill-hover);
-    box-shadow: inset 0 -3px 0 var(--lux-on-accent);
-  }
-  .rc-calc[data-state='stale'] .rc-calc__note { font-weight: 700; }
-  .rc-calc[data-state='flash'] .rc-calc__note { font-weight: 800; }
-  .rc-calc .rc-spinner { border-color: var(--lux-on-accent); border-top-color: transparent; }
+  /* `.rc-calc` stood here — the full-width slab that ran the engine. It is the Pill under the header
+     now; its styling went with it to components/calcbar/CalcBarPill.svelte. */
 
   /* ---- the banners, welded into the slab ---------------------------------------------------------------------- */
   .rc-band {
@@ -2119,8 +2171,24 @@
     letter-spacing: 0.05em;
     color: var(--lux-accent);
   }
-  .rc-sub { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
-  .rc-tools { margin-left: auto; align-self: flex-start; flex: none; display: flex; align-items: center; gap: 4px; }
+  /* The sub-line carries the whole "what you are looking at" sentence now (issue #154), so it has to be able
+     to wrap and to be measured — the inline font-size on the element is the shrink ladder's own doing. */
+  .rc-sub {
+    display: block;
+    min-width: 0;
+    line-height: 1.45;
+    color: var(--lux-text-muted);
+    white-space: normal;
+    overflow: hidden;
+  }
+  .rc-sub[data-preview='yes'] { color: var(--lux-accent); font-style: italic; }
+  .rc-sub__sep { color: var(--lux-text-faint); }
+  .rc-sub[data-preview='yes'] .rc-sub__sep { color: inherit; }
+  .rc-tok { white-space: nowrap; }
+  /* The reading tools, right-aligned so the eye finds them in the corner it always did. This is where they
+     sit when there is no graph title to sit ON — behind an empty state, say; `.rc-canvas` below lifts them
+     onto that line whenever there is one. */
+  .rc-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: -4px; }
   /* `.rc .rc-tool` en niet `.rc-tool`: de kolombrede knop-reset op r.1695 (`.rc button { … border: 0 }`)
      weegt 0,2,1 en won van een kale `.rc-tool` (0,2,0) — het kadertje stond hier dus wél geschreven maar
      is nooit getekend, ook niet om de CSV-knop. Met de ouder erbij weegt deze regel 0,4,0 en wint hij. */
@@ -2149,8 +2217,30 @@
   /* the tool in force: fill + ink + an underline, so it does not ride on hue alone */
   .rc-mode[aria-pressed='true'] { background: var(--lux-accent-subtle); color: var(--lux-accent); box-shadow: inset 0 -2px 0 var(--lux-accent); }
 
+  /* The frame the reading tools are pinned to: everything below the chart title, tools and graphs together. */
+  .rc-canvas { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  /* ONE CONDITION, ASKED OF THE DOM ITSELF: does the body open with a panel? Only then is there a title line
+     for the tools to ride on, and only then are they lifted out of the flow onto it. Behind an empty state or
+     the split switch the `:has()` does not match, the tools keep their own row above, and nothing lands on
+     top of a heading that was never meant to share its line. */
+  .rc-canvas:has(> .rc-body > .rc-panelblock:first-child) > .rc-tools {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin-top: 0;
+    z-index: 1;
+  }
+  /* …and the line it rides on is given the tools' own height, so the buttons sit centred against the title
+     instead of hanging over the top of the picture. */
+  .rc-canvas:has(> .rc-body > .rc-panelblock:first-child) > .rc-body > .rc-panelblock:first-child > .rc-panel__h {
+    min-height: 26px;
+    align-items: center;
+  }
   .rc-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .rc-panelblock { position: relative; }
+  /* The heading used to carry the unit on its right — `Verbruik … kW` — and the chart says `kW` itself, on
+     its own y axis, where a unit belongs. Twice is once too many, so the right-hand one is gone; what is
+     left of that side is where the reading tools now sit. */
   .rc-panel__h {
     display: flex;
     justify-content: space-between;
@@ -2160,17 +2250,10 @@
     text-transform: uppercase;
     color: var(--lux-text-faint);
   }
-  .rc-panel__h span { font-weight: 400; letter-spacing: 0; text-transform: none; }
   .rc-scale { display: flex; }
-  /* The page strip spans the body: two pages of one view read as the two halves of that view, not as a small
-     setting parked in a corner. Full width is the only thing overridden — the box, the four chosen-segment
-     cues and the keyboard behaviour are SegmentedControl's, the same control every other choice uses. */
-  .rc-pages { display: flex; }
-  .rc-pages :global(.seg) { flex: 1 1 auto; min-width: 0; }
-  /* SegmentedControl wraps every segment in a presentational div, so the stretch has to be handed down a
-     level before it reaches the button — otherwise the strip is full width with the two pages huddled left. */
-  .rc-pages :global(.seg > div) { flex: 1 1 0; min-width: 0; display: flex; }
-  .rc-pages :global(.seg__btn) { flex: 1 1 auto; min-width: 0; }
+  /* `.rc-pages` stood here — the full-width strip that switched between Consumptie/Productie and
+     Import/Export. Those two are Weergave options again, so the strip and everything that stretched it are
+     gone with it. */
   .rc-strong { color: var(--lux-text); font-variant-numeric: tabular-nums; }
 
   /* ---- legends: two-up rows, marks in the colour of the thing they name ---------------------------------------- */
@@ -2186,7 +2269,13 @@
      column, so it is pulled tight to it: 4 px up to its own chart against the column's 10 px to the next
      panel. Read as one block with the picture it labels, not as a divider between two of them. */
   .rc-legend { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0; margin-top: 4px; }
-  .rc-lrow { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 1px 0; font-size: var(--lux-text-xs); }
+  /* `.rc .rc-lrow` en niet `.rc-lrow`: dezelfde valstrik als bij `.rc-tool` hierboven. De kolombrede
+     knop-reset `.rc button { font: inherit; … }` (klasse + type, 0-1-1) won van een kale `.rc-lrow`
+     (één klasse, 0-1-0) — en `font: inherit` zet OOK de font-size terug. Een legenda-regel die iets
+     schakelt is een <button>, een regel die alleen leest een <div>, dus stond dezelfde legenda op twee
+     maten: de knoppen op de 15 px van de kolom, de rest op de 12 px die hier altijd al geschreven stond.
+     Met de ouder erbij weegt deze regel 0-2-0, wint hij, en staat de hele legenda op de bedoelde maat. */
+  .rc .rc-lrow { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 1px 0; font-size: var(--lux-text-xs); }
   .rc-mark { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; align-self: center; }
   .rc-mark--tlimp { background: color-mix(in srgb, var(--dv-cap) 50%, transparent); }
   .rc-mark--tlexp { background: color-mix(in srgb, var(--dv-batt) 45%, transparent); }

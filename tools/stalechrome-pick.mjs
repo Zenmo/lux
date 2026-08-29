@@ -1,24 +1,27 @@
 #!/usr/bin/env node
 // ÉÉN "VEROUDERD RESULTAAT"-ONTWERP OOGSTEN — issue #140.
 //
-// De vergelijkingstak (FrontendUIfixes_stale-results-140) draagt vijf ontwerpen naast elkaar plus de
-// schakelaar om ertussen te wisselen. Naar main mag daar precies één van, zonder harnas. Dit script maakt die
-// tak: het zet het gekozen ontwerp vast, gooit de andere vier weg en haalt de schakelaar uit App.svelte.
+// Zelfde rol, en met opzet dezelfde vorm, als `tools/calcbar-pick.mjs` voor issue #160 (PR #164).
 //
-//   node tools/pick-stale-variant.mjs veil
-//   node tools/pick-stale-variant.mjs veil --branch FrontendUIfixes_stale-veil   (eigen taknaam)
-//   node tools/pick-stale-variant.mjs veil --no-branch                           (alleen bewerken)
-//   node tools/pick-stale-variant.mjs --list                                     (wat valt er te kiezen)
+// De vergelijkingstak (FrontendUIfixes_stale-results-140) draagt vijf ontwerpen naast elkaar plus de
+// picker om ertussen te wisselen. Naar main mag daar precies één van, zonder lab. Dit script maakt die
+// tak: het zet het gekozen ontwerp vast, gooit de andere vier weg en haalt de picker uit App.svelte.
+//
+//   node tools/stalechrome-pick.mjs veil
+//   node tools/stalechrome-pick.mjs veil --branch FrontendUIfixes_stale-veil   (eigen taknaam)
+//   node tools/stalechrome-pick.mjs veil --no-branch                           (alleen bewerken)
+//   node tools/stalechrome-pick.mjs --list                                     (wat valt er te kiezen)
 //
 // HOE HET ZO SAAI BLIJFT. Alles wat dit script aanraakt, is per ontwerp op ZIJN EIGEN REGEL gezet en draagt een
-// merk: `// variant-import: <id>` bij de imports, `// variant-row: <id>` bij de registry-rijen (die over
-// meerdere regels lopen — daarom telt het script daar accolades) en `stale-variants:switcher` bij de twee
-// regels van de schakelaar in App.svelte. Er wordt dus niets geraden en niets herschreven wat een mens niet
+// merk: `// face-import: <id>` bij de imports, `// face-row: <id>` bij de registry-rijen (die over
+// meerdere regels lopen — daarom telt het script daar accolades) en `stalechrome:picker` bij de twee
+// regels van de picker in App.svelte. Er wordt dus niets geraden en niets herschreven wat een mens niet
 // zelf in vijf minuten zou doen; het script doet het alleen zonder een regel over te slaan.
 //
-// WAT ER BLIJFT STAAN, en met opzet: `staleVariants.svelte.ts` (nu met één rij en een vastgezet `FORCED_VARIANT`)
-// en `StaleChrome.svelte`. Die twee zijn samen 40 regels en houden het ontwerp los van de resultatenkolom —
-// ResultsPanel raakt er precies één component mee aan in plaats van vijf stijlblokken erin te krijgen.
+// WAT ER BLIJFT STAAN, en met opzet: `types.ts`, `variants.svelte.ts` (nu met één rij en een vastgezet
+// `FORCED_FACE`) en `StaleChrome.svelte` — dezelfde driedeling die `components/calcbar/` na zijn keuze
+// overhield: module, contract, face. ResultsPanel raakt er precies één component mee aan in plaats van vijf
+// stijlblokken erin te krijgen.
 
 import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -26,7 +29,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const REGISTRY = join(ROOT, 'frontend/src/lib/staleVariants.svelte.ts')
+const REGISTRY = join(ROOT, 'frontend/src/lib/components/output/stale/variants.svelte.ts')
 const APP = join(ROOT, 'frontend/src/lib/App.svelte')
 const STALE_DIR = join(ROOT, 'frontend/src/lib/components/output/stale')
 
@@ -35,14 +38,14 @@ const write = (p, s) => writeFileSync(p, s, 'utf8')
 const die = (msg) => { console.error(`\n  ✗ ${msg}\n`); process.exit(1) }
 
 // ---------------------------------------------------------------- welke ontwerpen staan er in de registry?
-/** Leest de ids uit de `// variant-row:`-merken, zodat de registry de enige waarheid blijft. */
+/** Leest de ids uit de `// face-row:`-merken, zodat de registry de enige waarheid blijft. */
 function variantIds(src) {
-  return [...src.matchAll(/\/\/ variant-row: ([\w-]+)/g)].map((m) => m[1])
+  return [...src.matchAll(/\/\/ face-row: ([\w-]+)/g)].map((m) => m[1])
 }
 
-/** Het bestand achter één `// variant-import:`-merk, zodat het script niet hoeft te raden hoe het heet. */
+/** Het bestand achter één `// face-import:`-merk, zodat het script niet hoeft te raden hoe het heet. */
 function importFileOf(src, id) {
-  const re = new RegExp(`^import\\s+\\w+\\s+from\\s+'[^']*\\/stale\\/([\\w.]+\\.svelte)'.*\\/\\/ variant-import: ${id}\\s*$`, 'm')
+  const re = new RegExp(`^import\\s+\\w+\\s+from\\s+'\\.\\/([\\w.]+\\.svelte)'.*\\/\\/ face-import: ${id}\\s*$`, 'm')
   return src.match(re)?.[1] ?? null
 }
 
@@ -53,8 +56,8 @@ function importFileOf(src, id) {
  * laatste import hoort te blijven staan.
  */
 function dropImport(src, id) {
-  const re = new RegExp(`^import .*\\/\\/ variant-import: ${id}[ \\t]*\\r?\\n`, 'm')
-  if (!re.test(src)) die(`geen importregel met merk "variant-import: ${id}" gevonden in ${REGISTRY}`)
+  const re = new RegExp(`^import .*\\/\\/ face-import: ${id}[ \\t]*\\r?\\n`, 'm')
+  if (!re.test(src)) die(`geen importregel met merk "face-import: ${id}" gevonden in ${REGISTRY}`)
   return src.replace(re, '')
 }
 
@@ -64,8 +67,8 @@ function dropImport(src, id) {
  * het herschikken of opnieuw uitvullen van de rijen.
  */
 function dropRow(src, id) {
-  const mark = src.indexOf(`// variant-row: ${id}`)
-  if (mark < 0) die(`geen registry-rij met merk "variant-row: ${id}" gevonden in ${REGISTRY}`)
+  const mark = src.indexOf(`// face-row: ${id}`)
+  if (mark < 0) die(`geen registry-rij met merk "face-row: ${id}" gevonden in ${REGISTRY}`)
   const start = src.lastIndexOf('{', mark)
   if (start < 0) die(`kon het begin van de rij "${id}" niet vinden`)
   let depth = 0
@@ -93,10 +96,10 @@ const registry0 = existsSync(REGISTRY) ? read(REGISTRY) : die(`${REGISTRY} besta
 const ids = variantIds(registry0)
 
 if (args.includes('--list') || args.length === 0) {
-  const forced = registry0.match(/export const FORCED_VARIANT: string \| null = (.+)$/m)?.[1] ?? '?'
-  console.log(`\n  ontwerpen in ${'staleVariants.svelte.ts'}: ${ids.join(', ') || '(geen)'}`)
-  console.log(`  FORCED_VARIANT staat nu op: ${forced}`)
-  console.log(`\n  gebruik: node tools/pick-stale-variant.mjs <id> [--branch <naam>] [--no-branch]\n`)
+  const forced = registry0.match(/export const FORCED_FACE: string \| null = (.+)$/m)?.[1] ?? '?'
+  console.log(`\n  ontwerpen in ${'variants.svelte.ts'}: ${ids.join(', ') || '(geen)'}`)
+  console.log(`  FORCED_FACE staat nu op: ${forced}`)
+  console.log(`\n  gebruik: node tools/stalechrome-pick.mjs <id> [--branch <naam>] [--no-branch]\n`)
   process.exit(args.includes('--list') ? 0 : 1)
 }
 
@@ -125,26 +128,26 @@ for (const id of dropped) {
   registry = dropRow(registry, id)
   registry = dropImport(registry, id)
 }
-const forcedRe = /export const FORCED_VARIANT: string \| null = .*$/m
-if (!forcedRe.test(registry)) die('kon FORCED_VARIANT niet vinden in de registry')
-registry = registry.replace(forcedRe, `export const FORCED_VARIANT: string | null = '${pick}'`)
+const forcedRe = /export const FORCED_FACE: string \| null = .*$/m
+if (!forcedRe.test(registry)) die('kon FORCED_FACE niet vinden in de registry')
+registry = registry.replace(forcedRe, `export const FORCED_FACE: string | null = '${pick}'`)
 write(REGISTRY, registry)
 
-// 3. de bestanden van de weggegooide ontwerpen, plus de schakelaar zelf.
+// 3. de bestanden van de weggegooide ontwerpen, plus de picker zelf.
 for (const file of removedFiles) rmSync(join(STALE_DIR, file), { force: true })
-rmSync(join(STALE_DIR, 'StaleVariantSwitcher.svelte'), { force: true })
+rmSync(join(STALE_DIR, 'StaleChromePicker.svelte'), { force: true })
 
-// 4. de twee regels van de schakelaar in App.svelte.
+// 4. de twee regels van de picker in App.svelte.
 const app = read(APP)
-const appOut = app.split('\n').filter((l) => !l.includes('stale-variants:switcher')).join('\n')
-if (appOut === app) die('geen regel met merk "stale-variants:switcher" gevonden in App.svelte')
+const appOut = app.split('\n').filter((l) => !l.includes('stalechrome:picker')).join('\n')
+if (appOut === app) die('geen regel met merk "stalechrome:picker" gevonden in App.svelte')
 write(APP, appOut)
 
 // 5. en dit script — het hoort bij het harnas, niet bij het ontwerp.
 rmSync(fileURLToPath(import.meta.url), { force: true })
 
 console.log(`\n  ✓ ontwerp "${pick}" vastgezet${noBranch ? '' : ` op tak ${branch}`}`)
-console.log(`    weg: ${dropped.join(', ')} (${removedFiles.length} componenten + de schakelaar + dit script)`)
-console.log(`    blijft: staleVariants.svelte.ts (één rij), StaleChrome.svelte, ${removedFiles.length ? importFileOf(registry, pick) ?? '' : ''}`)
+console.log(`    weg: ${dropped.join(', ')} (${removedFiles.length} componenten + de picker + dit script)`)
+console.log(`    blijft: variants.svelte.ts (één rij), StaleChrome.svelte, ${removedFiles.length ? importFileOf(registry, pick) ?? '' : ''}`)
 console.log(`\n  controleer met:  npm run check --workspace frontend`)
 console.log(`  en commit dan de tak.\n`)

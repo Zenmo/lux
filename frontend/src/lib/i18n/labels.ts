@@ -1398,7 +1398,7 @@ export const LABELS = {
   'rc.view.live': { nl: 'Live', en: 'Live' },
   /** lux2 — the one Profielen reading view. Consumptie/Productie and Import/Export are its two PAGES;
       the two rows below now name those pages, in the strip inside the view and in the sentence. */
-  'rc.view.fullsim': { nl: 'Full Simulation', en: 'Full Simulation' },
+  'rc.view.fullsim': { nl: 'Jaarsimulatie', en: 'Full Simulation' },
   'rc.view.imexp': { nl: 'Import/Export', en: 'Import/Export' },
   'rc.view.consprod': { nl: 'Consumptie/Productie', en: 'Consumption/Production' },
   'rc.view.selfcons': { nl: 'Zelfconsumptie', en: 'Self-consumption' },
@@ -1437,29 +1437,27 @@ export const LABELS = {
   'rc.search.typeSeries': { nl: 'Grafiekreeks', en: 'Chart series' },
   'rc.search.aria': { nl: 'Zoek grafieken, kengetallen en grafiekreeksen', en: 'Search charts, key figures and chart series' },
   'rc.search.tip': { nl: 'Elke grafiek, plus kengetallen en reeksen — Ctrl+K', en: 'Every chart, plus key figures and series — Ctrl+K' },
-  'rc.calc.run': { nl: 'Jaar doorrekenen', en: 'Calculate year' },
-  'rc.calc.aria': { nl: 'Reken het jaar door met de huidige invoer', en: 'Calculate the year with the current inputs' },
-  'rc.calc.rest': { nl: 'Toont het laatst doorgerekende resultaat', en: 'Showing the last calculated result' },
-  'rc.calc.stale': { nl: '{n} wijziging(en) nog niet doorgerekend', en: '{n} change(s) not calculated yet' },
-  // #140: een LOSGELATEN schuif zit niet meer in `stagedValues` — de motor heeft hem al toegepast — maar het
-  // jaar is nog niet opnieuw gerekend. Die stand had geen eigen zin en viel terug op `rc.calc.rest`, dat het
-  // tegenovergestelde suggereert. Zonder telling, want er valt niets meer te tellen.
-  'rc.calc.staleApplied': { nl: 'Invoer gewijzigd, nog niet doorgerekend', en: 'Inputs changed, not calculated yet' },
-  'rc.calc.busy': { nl: 'Bezig met doorrekenen…', en: 'Calculating…' },
-  'rc.calc.done': { nl: 'Doorgerekend ✓', en: 'Calculated ✓' },
+  'rc.calc.run': { nl: 'Jaar simuleren', en: 'Calculate year' },
+  'rc.calc.aria': { nl: 'Simuleer het jaar met de huidige invoer', en: 'Calculate the year with the current inputs' },
+  'rc.calc.rest': { nl: 'Toont het laatst gesimuleerde resultaat', en: 'Showing the last calculated result' },
+  'rc.calc.stale': { nl: '{n} wijziging(en) nog niet gesimuleerd', en: '{n} change(s) not calculated yet' },
+  'rc.calc.busy': { nl: 'Bezig met simuleren…', en: 'Calculating…' },
+  'rc.calc.done': { nl: 'Gesimuleerd ✓', en: 'Calculated ✓' },
 
-  // --- "Het beeld is verouderd" (#140) --------------------------------------------------------------------
-  // De vijf ontwerpvarianten in components/output/stale/ delen deze rijen: welk ontwerp ook aanstaat, de
-  // WOORDEN zijn dezelfde, zodat een vergelijking over de vorm gaat en niet over de formulering.
-  'stale.badge': { nl: 'Niet doorgerekend', en: 'Not calculated' },
+  // --- "Dit beeld is verouderd" (#140) --------------------------------------------------------------------
+  // De rekenknop zegt sinds #160 al dát er iets te simuleren valt, maar hij staat bovenaan het scherm en gaat
+  // over de INVOER. #140 gaat over de andere kant: de grafieken rechts tekenen nog het laatst gesimuleerde
+  // jaar, en niets aan die grafieken zelf zegt dat. Deze rijen zijn de woorden die de vijf ontwerpen in
+  // components/output/stale/ daarvoor gebruiken — welk ontwerp ook aanstaat, de TEKST is dezelfde, zodat een
+  // vergelijking over de vorm gaat en niet over de formulering.
+  //
+  // Woordkeuze volgt `rc.calc.*` hierboven: "simuleren", niet "doorrekenen".
+  'stale.badge': { nl: 'Niet gesimuleerd', en: 'Not calculated' },
   'stale.title': { nl: 'Verouderd resultaat', en: 'Outdated result' },
-  'stale.why': { nl: 'Deze grafieken tonen het laatst doorgerekende jaar, niet de instellingen die nu links staan.',
-    en: 'These charts show the last calculated year, not the settings currently on the left.' },
-  'stale.whyCount': { nl: '{n} wijziging(en) nog niet doorgerekend — deze grafieken tonen het laatst doorgerekende jaar.',
-    en: '{n} change(s) not calculated yet — these charts show the last calculated year.' },
+  'stale.why': { nl: 'Deze grafieken tonen het laatst gesimuleerde jaar, niet de instellingen die nu links staan.', en: 'These charts show the last calculated year, not the settings currently on the left.' },
+  'stale.whyCount': { nl: '{n} wijziging(en) nog niet gesimuleerd — deze grafieken tonen het laatst gesimuleerde jaar.', en: '{n} change(s) not calculated yet — these charts show the last calculated year.' },
   /** Wat een schermlezer hoort zodra het beeld veroudert; de vorm-signalen hebben zelf geen tekst. */
-  'stale.status': { nl: 'Let op: de getoonde resultaten zijn verouderd. Reken het jaar door om ze bij te werken.',
-    en: 'Note: the results shown are outdated. Calculate the year to bring them up to date.' },
+  'stale.status': { nl: 'Let op: de getoonde resultaten zijn verouderd. Simuleer het jaar om ze bij te werken.', en: 'Note: the results shown are outdated. Calculate the year to bring them up to date.' },
   'stale.veilHint': { nl: 'Wijs het beeld aan om het scherp te zien', en: 'Point at the picture to see it sharp' },
   'stale.watermark': { nl: 'VEROUDERD', en: 'OUTDATED' },
   'rc.opt.deadView': { nl: '{label} — niet beschikbaar', en: '{label} — not available' },

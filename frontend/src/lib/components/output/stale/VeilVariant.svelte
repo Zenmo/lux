@@ -10,9 +10,9 @@
   // DE HINT VERDWIJNT BIJ AANWIJZEN: zodra het beeld scherp is, is de pil in de weg — dan heeft de gebruiker
   // het al begrepen. Hij blijft wél in de boom staan, zodat de tekst niet uit de toegankelijkheidsboom valt.
   import { t, tf } from '../../../i18n/labels'
-  import type { StaleChromeProps } from '../../../staleVariants.svelte'
+  import type { StaleChromeViewProps } from './types'
 
-  let { count = 0 }: StaleChromeProps = $props()
+  let { count = 0 }: StaleChromeViewProps = $props()
 </script>
 
 <div class="vv-pill" aria-hidden="true">
@@ -24,14 +24,14 @@
 <style>
   /* De sluier zelf. `filter` en niet `opacity`: opacity alleen zou de grafiek even vaal maken als de tekst
      eromheen, terwijl juist de KLEUREN van de reeksen het onderscheid moeten dragen. */
-  :global(.stale-host[data-stale-variant='veil'][data-stale='yes'] .rc-result) {
+  :global(.stale-host[data-stale-face='veil'][data-stale='yes'] .rc-result) {
     filter: grayscale(0.62) opacity(0.66);
     transition: filter 220ms ease;
   }
   /* Aanwijzen of ergens binnenin focus krijgen zet hem uit. `:focus-within` is niet optioneel: wie met het
      toetsenbord door de grafiekknoppen loopt, heeft geen muis om de sluier mee weg te halen. */
-  :global(.stale-host[data-stale-variant='veil'][data-stale='yes']:hover .rc-result),
-  :global(.stale-host[data-stale-variant='veil'][data-stale='yes']:focus-within .rc-result) {
+  :global(.stale-host[data-stale-face='veil'][data-stale='yes']:hover .rc-result),
+  :global(.stale-host[data-stale-face='veil'][data-stale='yes']:focus-within .rc-result) {
     filter: none;
   }
 
@@ -64,15 +64,15 @@
   .vv-pill__hint { font-size: var(--lux-text-xs); line-height: 1.3; color: var(--lux-text-faint); font-style: italic; }
 
   /* Weg zodra het beeld scherp is — zie de kop van dit bestand. */
-  :global(.stale-host[data-stale-variant='veil'][data-stale='yes']:hover) .vv-pill,
-  :global(.stale-host[data-stale-variant='veil'][data-stale='yes']:focus-within) .vv-pill {
+  :global(.stale-host[data-stale-face='veil'][data-stale='yes']:hover) .vv-pill,
+  :global(.stale-host[data-stale-face='veil'][data-stale='yes']:focus-within) .vv-pill {
     opacity: 0;
   }
 
   /* Wie beweging heeft uitgezet, krijgt de sluier zonder overgang: het EINDBEELD is het signaal, de fade was
      alleen de aankleding. De sluier zelf blijft dus staan — hem hier weghalen zou het signaal weghalen. */
   @media (prefers-reduced-motion: reduce) {
-    :global(.stale-host[data-stale-variant='veil'][data-stale='yes'] .rc-result) { transition: none; }
+    :global(.stale-host[data-stale-face='veil'][data-stale='yes'] .rc-result) { transition: none; }
     .vv-pill { transition: none; }
   }
 </style>

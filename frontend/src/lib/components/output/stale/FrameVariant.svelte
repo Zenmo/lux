@@ -9,9 +9,9 @@
   // het beeld veroudert, en een outline die naar BUITEN steekt wordt afgeknipt door de rail — `.panel-dock` heeft
   // `overflow-y: auto`, en dat maakt van de horizontale as volgens de spec ook `auto`.
   import { t, tf } from '../../../i18n/labels'
-  import type { StaleChromeProps } from '../../../staleVariants.svelte'
+  import type { StaleChromeViewProps } from './types'
 
-  let { count = 0 }: StaleChromeProps = $props()
+  let { count = 0 }: StaleChromeViewProps = $props()
 </script>
 
 <span class="fv-flag" title={count > 0 ? tf('stale.whyCount', { n: count }) : t('stale.why')}>
@@ -47,7 +47,7 @@
 
   /* Het kader: 3 px NAAR BINNEN, zodat het niets breder maakt en niets buiten de rail steekt. De rand van de
      kaart zelf kleurt mee, anders staan er twee lijnen van verschillende families om hetzelfde ding. */
-  :global(.stale-host[data-stale-variant='frame'][data-stale='yes'] .rc-result) {
+  :global(.stale-host[data-stale-face='frame'][data-stale='yes'] .rc-result) {
     outline: 2px dashed var(--lux-warning-fg);
     outline-offset: -5px;
     border-color: var(--lux-warning-fg);

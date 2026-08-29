@@ -10,13 +10,13 @@
   // GEEN ANIMATIE EN GEEN OVERGANG: een bewegend watermerk over een grafiek die je aan het aflezen bent, is
   // hinder. Het is er of het is er niet.
   import { t } from '../../../i18n/labels'
-  import type { StaleChromeProps } from '../../../staleVariants.svelte'
+  import type { StaleChromeViewProps } from './types'
 
   // De props worden AANGENOMEN maar niet gebruikt: dit is het enige van de vijf dat noch de teller noch de
   // rekenknop nodig heeft — het zegt WAT er mis is, niet hoeveel of wat eraan te doen valt. Ze staan hier toch,
   // omdat `StaleVariantDef.component` alle vijf op één type vastlegt en een component zónder props daar niet
   // in past. Uitpakken en niets doen is goedkoper dan een cast in StaleChrome.
-  let { count: _count, oncalculate: _oncalculate }: StaleChromeProps = $props()
+  let { count: _count, onrun: _onrun }: StaleChromeViewProps = $props()
 
   // Genoeg herhalingen om ook de langste kolom (Profielen met vier panelen onder elkaar) vol te maken.
   const ROWS = 9
@@ -66,7 +66,7 @@
 
   /* Eén amber lijn om de kaart, zodat het watermerk niet het enige is dat het zegt: op een druk gekleurde
      grafiek (Sankey, heatmap) verdwijnt 8 % dekking bijna, en dan draagt de rand het signaal. */
-  :global(.stale-host[data-stale-variant='watermark'][data-stale='yes'] .rc-result) {
+  :global(.stale-host[data-stale-face='watermark'][data-stale='yes'] .rc-result) {
     border-color: var(--lux-warning-fg);
   }
 </style>

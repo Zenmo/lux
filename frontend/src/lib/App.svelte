@@ -9,6 +9,7 @@
   import Panel from './components/common/Panel.svelte'
   import ControlPanel from './components/input/ControlPanel.svelte'
   import ResultsPanel from './components/output/ResultsPanel.svelte'
+  import CalculateBar from './components/calcbar/CalculateBar.svelte'
   import ScopePanel from './components/output/ScopePanel.svelte'
   import CompanyPanel from './components/output/CompanyPanel.svelte'
   import MapView from './components/map/MapView.svelte'
@@ -19,7 +20,7 @@
   import EHubSelectionBanner from './components/input/EHubSelectionBanner.svelte'
   import CapacitySharingModal from './components/input/CapacitySharingModal.svelte'
   import Skeleton from './components/common/Skeleton.svelte'
-  import StaleVariantSwitcher from './components/output/stale/StaleVariantSwitcher.svelte' // stale-variants:switcher
+  import StaleChromePicker from './components/output/stale/StaleChromePicker.svelte' // stalechrome:picker
   import Onboarding from './components/common/Onboarding.svelte'
   import Logo from './components/header/Logo.svelte'
   import HeaderLegend from './components/header/HeaderLegend.svelte'
@@ -38,12 +39,12 @@
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
-  import { initStaleVariant } from './staleVariants.svelte'
+  import { initStaleFace } from './components/output/stale/variants.svelte'
   import { applyControls, contractRequest, ehubState, pickCapacitySharingGc, resetCapacitySharingSettings, validateContract } from './ehub.svelte'
 
   initTheme()
   initLang()
-  initStaleVariant()   // #140: welk "verouderd resultaat"-ontwerp staat aan (?variant=…)
+  initStaleFace()   // #140: welk "verouderd resultaat"-ontwerp staat aan (?stalechrome=…)
   setFavicon()
 
   // THE AREA CHOICE AS TWO ICONS (Auke, 27 Jul): "replace bedrijventerrein and woonwijk with a logo
@@ -805,7 +806,6 @@
       if (res.results) {
         data = res.results
         if (catalog) catalog.scenario = res.results.scenario
-        inputsChangedSinceRun = false   // #140: deze route herrekent aan de serverkant, dus het beeld is vers
       }
       resetCapacitySharingSettings()                       // f_resetCapacitySharingSettings na Voltooi
       setUiMode(ehubState.phase === 'ACTIVE' ? 'EHUB' : 'DEFAULT')
@@ -832,7 +832,6 @@
       if (res.results) {
         data = res.results
         if (catalog) catalog.scenario = res.results.scenario
-        inputsChangedSinceRun = false   // #140: deze route herrekent aan de serverkant, dus het beeld is vers
       }
       if (scopeSel?.kind === 'contract') { scopeSel = null; selectedGcId = null }
     } catch (e) {
@@ -1020,7 +1019,6 @@
     error = null
     selectedGcId = null
     scopeSel = null
-    inputsChangedSinceRun = false   // #140: een ander project begint met een vers doorgerekend beeld
     // A dataset switch is a MODEL RELOAD in the original, so every filter collection resets with it. Without
     // this, loop ids and manual picks from the previous project survive, match nothing, and the next filter is
     // rejected by f_applyFilter's zero rule — measured on 25 July switching bedrijventerrein → woonwijk.
@@ -1228,27 +1226,54 @@
   let stagedScenario = $state(null) // scenario name, waiting for the same press
   const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
 
-  // ── IS HET GETOONDE RESULTAAT NOG VAN DE HUIDIGE INVOER? (#140) ──────────────────────────────────────
-  // `staged` alleen kan die vraag NIET beantwoorden, en dat is de kern van issue #140. Een schuif die wordt
-  // losgelaten gaat via `onSliderCommit` meteen de motor in — met `recompute=false`, want het jaar rekenen
-  // hangt aan "Jaar doorrekenen" — en wordt daarna uit `stagedValues` GEHAALD (zie de uitleg daar: hem nog
-  // eens meesturen zou hem dubbel toepassen). Vanaf dat moment is `staged` weer 0 terwijl de modelstaat is
-  // veranderd en de grafieken nog het vorige jaar tekenen. De rekenbalk meldde dan "toont het laatst
-  // doorgerekende resultaat" in zijn RUSTSTAND, wat precies de verkeerde indruk geeft.
+  // --- WHAT THE SIMULATE BUTTON COUNTS, and it is NOT `staged`.
   //
-  // Deze vlag houdt die stand apart bij: aan zodra er invoer verzet is, uit zodra er een verse doorrekening
-  // binnen is. Alleen paden die een NIEUWE volledige uitkomst opleveren zetten hem uit — `runCalculation`
-  // (de knop), de twee capaciteitsdeel-routes (die herrekenen aan de serverkant) en het laden van een
-  // dataset. Het bedrijfsscherm rekent zijn eigen aansluiting door, niet het gebied, en raakt hem dus niet.
-  let inputsChangedSinceRun = $state(false)
-  /** Wat de resultatenkolom krijgt: nog niet verstuurde bewerkingen ÓF verstuurde-maar-niet-doorgerekende. */
-  const resultsStale = $derived(staged > 0 || inputsChangedSinceRun)
+  // The button is only offered once something has been changed that the picture on screen has not been
+  // through a year run with. `staged` cannot answer that, because it is a different question: it counts
+  // edits that have not reached the MODEL yet, and a released slider reaches it at once — `onSliderCommit`
+  // applies the value through the cheap no-recompute route and un-stages it in the same breath. So `staged`
+  // is back to 0 the instant you let go, while the charts still show the year from before you touched it.
+  // Keying the button off it would put it on screen only while the mouse is down.
+  //
+  // This set is the honest one: every edit goes in, and only a COMPLETED run empties it. Ids rather than a
+  // counter so that dragging the same slider four times still reads "1 change not simulated yet".
+  let unrunIds = $state(new Set())
+  const unrun = $derived(unrunIds.size)
+  /** `id` is a slider id, or SCENARIO_EDIT for a scenario pick — one thing changed, one entry. */
+  const SCENARIO_EDIT = '(scenario)'
+  function markUnrun(id) {
+    if (unrunIds.has(id)) return
+    const next = new Set(unrunIds)
+    next.add(id)
+    unrunIds = next
+  }
+
+  // WHERE THE CALCULATE BAND IS NOW (issue #160, PR #164's variant 2). The button that spends the staged
+  // edits used to be the first row of the results column; it is its own module under the header since this
+  // change, so App hands it `unrun`, `busy` and `runCalculation` directly instead of routing them
+  // through ResultsPanel.
+  //
+  // The condition below is not "live". It is EXACTLY the set of screens on which the button used to be
+  // drawn, spelled out: the engine answers, the first read has landed, and the right rail is showing the
+  // results column - not the trafo detail panel and not the company portal, neither of which ever carried
+  // it (the portal has its own gr_simulateYearToCalculateKPIs button). The move was about WHERE the one
+  // control sits, not about giving it screens it never had; widening it to all of them is a separate
+  // decision, and components/calcbar/README.md is where that argument is written down.
+  //
+  // This decides WHICH SCREENS only. WHETHER there is anything to say on those screens is the module's own
+  // call, off `unrun` and its four states — it has to be, because the "done ✓" moment outlives the last
+  // unrun edit by 1.6 s and a gate here would take the module down before it could say so.
+  const showCalcBar = $derived(!!(
+    live && !error && !loading && data && results
+    && !(scopeSel?.type === 'node')
+    && !(companyAvailable && rightView === 'company')
+  ))
 
   // Een schuif tijdens het SLEPEN alleen lokaal volgen: de motor wordt pas aangesproken als de knop wordt
   // losgelaten (oncommit), anders zou een sleep over de baan tientallen keren de modelstaat verzetten.
   function onSliderInput(id, value) {
     stagedValues = { ...stagedValues, [id]: value }
-    inputsChangedSinceRun = true
+    markUnrun(id)
   }
 
   // Losgelaten knop: de motor VOERT de waarde UIT en meldt terug wat de standen daarna zijn. Er wordt hier
@@ -1261,6 +1286,11 @@
   let commitSeq = 0
   async function onSliderCommit(id, value) {
     if (!catalog || busy) return
+    // The value is about to reach the model, and leave the year behind: applyValues does not recompute.
+    // So the button has to stay on offer after the button is released, which is the whole reason `unrunIds`
+    // exists next to `stagedValues`. Marked here as well as on input, because a slider can be moved by
+    // keyboard or by a click on the track without a drag ever starting.
+    markUnrun(id)
     const mine = ++commitSeq
     try {
       const res = await applyValues(dataset, { [id]: value })
@@ -1282,10 +1312,6 @@
       const rest = { ...stagedValues }
       delete rest[id]
       stagedValues = rest
-      // ...en juist DAAROM moet #140's vlag hier omhoog: de waarde staat in het model, hij staat niet meer in
-      // de teller, en het jaar is nog niet gerekend. Zonder deze regel is dit het gat waar het beeld verouderd
-      // is terwijl niets op het scherm dat nog zegt.
-      inputsChangedSinceRun = true
       // Een schuif kan aansluitingen AAN of UIT zetten, en f_setActive haalt een uitgezette aansluiting uit
       // c_gridConnections — waar /geo overheen loopt. De publieke laadpalen zijn het zichtbare geval: op 0 %
       // staat er geen enkele op de kaart, op 100 % alle twintig. Daarom de kaartlaag opnieuw lezen na een
@@ -1326,7 +1352,10 @@
       if (freshGeo) geo = freshGeo
       stagedValues = {}
       stagedScenario = null
-      inputsChangedSinceRun = false   // #140: het beeld en de invoer horen weer bij elkaar
+      // The picture on screen has now been through a year run with every edit made so far, so the button
+      // has nothing left to offer and takes itself off the screen. Only a COMPLETED run clears this: the
+      // catch below leaves it standing, which is right — a failed run has simulated nothing.
+      unrunIds = new Set()
     } catch (e) {
       error = e.message
     } finally {
@@ -1448,6 +1477,7 @@
     // on the server anyway; dropping them keeps what the rail shows and what the run will do the same thing.
     stagedValues = {}
     stagedScenario = name
+    markUnrun(SCENARIO_EDIT)
     // En dan meteen DOORREKENEN, niet pas als de knop wordt ingedrukt. Een scenario zet ASSETS aan en uit - de
     // buurtbatterij van Bedrijventerrein, B1/B2/B3 van Woonwijk - en zulke aansluitingen gaan via f_setActive de
     // c_gridConnections in of uit, waar /geo overheen loopt. Wachten zou betekenen dat de kaart tot dat moment
@@ -1635,6 +1665,15 @@
     <div class="flex" data-headbar="zenmo"><Logo brand="zenmo" height={LOGO_H} /></div>
   {/if}
 </header>
+
+<!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the
+     screen, directly under the menu bar. It is a sibling of the <header> and not a child of <main> on
+     purpose - below lg both are in normal flow, so this lands under the bar without any positioning at
+     all, and from lg up (where the header is `fixed` and <main> pads itself clear of it) the module
+     fixes itself to the same gap. -->
+{#if showCalcBar}
+  <CalculateBar {busy} staged={unrun} onrun={runCalculation} />
+{/if}
 
 <Onboarding open={showIntro} onclose={closeIntro} />
 
@@ -1852,11 +1891,13 @@
                         onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
         {:else if results}
           <!-- `data` is bewust NIET de bron hier: de kolom leest de typesafe API (zie het $effect bij
-               `results`), en die lezing draagt zijn eigen scope-blok. `staged`/`oncalculate` blijven van
-               `data` afhangen: de rekenknop hoort bij de staat die de motor nog MOET rekenen, niet bij de
-               uitkomst die de kolom tekent. -->
+               `results`), en die lezing draagt zijn eigen scope-blok.
+               `staged`/`oncalculate` staan hier niet meer (issue #160): de rekenknop hoort bij de staat die
+               de motor nog MOET rekenen, niet bij de uitkomst die deze kolom tekent - en sinds die
+               scheiding is hij een eigen module onder de kop, die `staged` en `runCalculation` rechtstreeks
+               van App krijgt. Zie `showCalcBar` hierboven. -->
           <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
-                        highlightId={selectedGcId} {baseline} {staged} stale={resultsStale} oncalculate={runCalculation}
+                        highlightId={selectedGcId} {baseline} {unrun} onrun={runCalculation}
                         onback={() => { buildingSel = null; selectedGcId = null; scopeSel = null }} />
         {:else}
           <!-- De eerste lezing loopt nog, of hij is mislukt (dan staat de reden in de console). -->
@@ -1867,7 +1908,7 @@
   {/if}
 </main>
 
-<StaleVariantSwitcher /><!-- stale-variants:switcher — het vergelijkingsharnas van #140, gaat niet mee naar main -->
+<StaleChromePicker /><!-- stalechrome:picker — het lab van #140, gaat niet mee naar main -->
 
 <style>
   /* ── THE TOP BAR STAYS ONE ROW (Auke, 27 Jul) ────────────────────────────────────────────────────
