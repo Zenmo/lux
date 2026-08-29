@@ -103,11 +103,11 @@ Reading the table:
 | | **GridNode click: what hangs directly under it (lux2, issue #151)** | | |
 | 79 | `map.node.title` | {type}: {id} | {type}: {id} |
 | 80 | `map.node.hint` | Direct aangesloten, één stap stroomafwaarts. Kies er een om zijn resultaten te zien. | Directly connected, one step downstream. Pick one to see its results. |
-| 81 | `map.node.empty` | Er hangt niets onder deze knoop. | Nothing hangs under this node. |
-| 82 | `map.node.self` | Deze knoop zelf | This node itself |
+| 81 | `map.node.empty` | Er hangt niets onder deze trafo. | Nothing hangs under this node. |
+| 82 | `map.node.self` | Deze trafo zelf | This node itself |
 | 83 | `map.node.selfSub` | Resultaten van {id} | Results for {id} |
 | 84 | `map.node.loops` | Netlussen (MS-ringen) | Grid loops (MV rings) |
-| 85 | `map.node.loopsNote` | Een netlus staat op dezelfde plek als deze knoop en wordt niet op de kaart getekend — daarom staat hij hier apart. | A grid loop sits at this node’s own coordinates and is not drawn on the map — which is why it is listed separately here. |
+| 85 | `map.node.loopsNote` | Een netlus staat op dezelfde plek als deze trafo en wordt niet op de kaart getekend — daarom staat hij hier apart. | A grid loop sits at this node’s own coordinates and is not drawn on the map — which is why it is listed separately here. |
 | 86 | `map.node.nodes` | Trafo’s en stations | Transformers and stations |
 | 87 | `map.node.conns` | Aansluitingen | Grid connections |
 | 88 | `map.node.childCount` | {n} onderliggend | {n} downstream |
@@ -117,7 +117,7 @@ Reading the table:
 | 92 | `map.node.capacity` | {kW} kW | {kW} kW |
 | 93 | `map.node.inactive` | inactief | inactive |
 | 94 | `map.node.notInEngine` | niet in de engine | not in the engine |
-| 95 | `map.node.up` | Naar bovenliggende knoop | To the upstream node |
+| 95 | `map.node.up` | Naar bovenliggende trafo | To the upstream node |
 | 96 | `map.node.search` | Zoek in deze lijst | Search this list |
 | 97 | `map.node.noMatch` | Niets gevonden voor “{q}”. | Nothing found for “{q}”. |
 | 98 | `map.node.more` | Toon alle {n} | Show all {n} |
