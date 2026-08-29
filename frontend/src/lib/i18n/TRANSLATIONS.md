@@ -1197,7 +1197,7 @@ Reading the table:
 | 1133 | `rc.page.group` | Pagina binnen Full Simulation | Page within Full Simulation |
 | 1134 | `rc.page.pick` | Toon {value} | Show {value} |
 | 1135 | `rc.view.live` | Live | Live |
-| 1136 | `rc.view.fullsim` | Full Simulation | Full Simulation |
+| 1136 | `rc.view.fullsim` | Jaarsimulatie | Full Simulation |
 | 1137 | `rc.view.imexp` | Import/Export | Import/Export |
 | 1138 | `rc.view.consprod` | Consumptie/Productie | Consumption/Production |
 | 1139 | `rc.view.selfcons` | Zelfconsumptie | Self-consumption |
@@ -1235,12 +1235,12 @@ Reading the table:
 | 1171 | `rc.search.typeSeries` | Grafiekreeks | Chart series |
 | 1172 | `rc.search.aria` | Zoek grafieken, kengetallen en grafiekreeksen | Search charts, key figures and chart series |
 | 1173 | `rc.search.tip` | Elke grafiek, plus kengetallen en reeksen — Ctrl+K | Every chart, plus key figures and series — Ctrl+K |
-| 1174 | `rc.calc.run` | Jaar doorrekenen | Calculate year |
-| 1175 | `rc.calc.aria` | Reken het jaar door met de huidige invoer | Calculate the year with the current inputs |
-| 1176 | `rc.calc.rest` | Toont het laatst doorgerekende resultaat | Showing the last calculated result |
-| 1177 | `rc.calc.stale` | {n} wijziging(en) nog niet doorgerekend | {n} change(s) not calculated yet |
-| 1178 | `rc.calc.busy` | Bezig met doorrekenen… | Calculating… |
-| 1179 | `rc.calc.done` | Doorgerekend ✓ | Calculated ✓ |
+| 1174 | `rc.calc.run` | Jaar simuleren | Calculate year |
+| 1175 | `rc.calc.aria` | Simuleer het jaar met de huidige invoer | Calculate the year with the current inputs |
+| 1176 | `rc.calc.rest` | Toont het laatst gesimuleerde resultaat | Showing the last calculated result |
+| 1177 | `rc.calc.stale` | {n} wijziging(en) nog niet gesimuleerd | {n} change(s) not calculated yet |
+| 1178 | `rc.calc.busy` | Bezig met simuleren… | Calculating… |
+| 1179 | `rc.calc.done` | Gesimuleerd ✓ | Calculated ✓ |
 | 1180 | `rc.opt.deadView` | {label} — niet beschikbaar | {label} — not available |
 | 1181 | `rc.tool.group` | Wat de muis in de grafiek doet | What the pointer does on the chart |
 | 1182 | `rc.tool.read` | Aflezen — waarden lezen door over de grafiek te bewegen | Read — read values by hovering over the chart |
