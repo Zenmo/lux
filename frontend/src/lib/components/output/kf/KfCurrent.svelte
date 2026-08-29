@@ -1,5 +1,5 @@
 <script lang="ts">
-  // VARIANT `current` — het ontwerp zoals het vandaag in main staat. De CONTROLE van issue #150.
+  // ONTWERP `current` — het ontwerp zoals het vandaag in main staat. De CONTROLE van issue #150.
   //
   // Markup en CSS zijn ongewijzigd overgenomen uit ResultsPanel (het `.rc-kf`-blok en zijn stijlblok), tot en
   // met de 14px kolomruimte, die niet op de 4px-schaal ligt maar wel is wat er draait. Dat is expres: een
@@ -7,18 +7,19 @@
   // die verbetering naar één van de vier voorstellen.
   import type { KfRow, KfPlace } from '../keyFigures'
 
-  const MY_PLACE: KfPlace = 'below'
-
-  let { rows, windowWord = '', place, title }: {
+  let { rows, windowWord = '', place, title, homePlace = 'below' }: {
     rows: readonly KfRow[]
     windowWord?: string
+    /** Welke sleuf ResultsPanel op dit moment tekent. */
     place: KfPlace
     title: string
+    /** Waar DIT ontwerp hoort. De schakelaar geeft hem mee; na promotie is de default hiernaast het antwoord. */
+    homePlace?: KfPlace
   } = $props()
 </script>
 
-{#if place === MY_PLACE && rows.length > 0}
-  <div class="kf" data-testid="rc-kf" data-kf-variant="current">
+{#if place === homePlace && rows.length > 0}
+  <div class="kf" data-testid="rc-kf" data-kf-design="current" data-kf-place={place}>
     <h3 class="kf__h">{title}{#if windowWord}&nbsp;<span>{windowWord}</span>{/if}</h3>
     {#each rows as r (r.label)}
       <div class="kf__row">

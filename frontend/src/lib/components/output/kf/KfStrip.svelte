@@ -1,33 +1,34 @@
 <script lang="ts">
-  // VARIANT `strip` — de as POSITIE. Dezelfde getallen, maar als band BOVEN de grafiek in plaats van als
-  // tekst eronder. De andere drie voorstellen maken het blok zwaarder zodat je het vindt; deze legt het op de
-  // route die je toch al aflegt, zodat je er niet naar hoeft te zoeken. Dat is de meest directe lezing van
-  // issue #150 ("I need to search for them"), en tegelijk de enige variant die de LEESVOLGORDE verandert —
-  // vandaar dat hij apart in de vergelijking hoort en niet als een detail van de andere drie.
+  // ONTWERP `strip` — de as DICHTHEID. Label boven getal, naast elkaar in een raster, in plaats van label en
+  // getal naast elkaar op regels onder elkaar. Dat is de compactste van de vier: vier kengetallen passen op
+  // één band van ~76 px, waar het huidige ontwerp er 70 px voor gebruikt en de kaarten 147 px.
   //
-  // DIT IS DE ENIGE VARIANT MET place 'above'. ResultsPanel rendert het kengetallen-blok op beide plekken en
-  // geeft de plek mee; alle andere varianten blijven in 'above' leeg, deze in 'below'. Zo kost de verhuizing
-  // geen enkele wijziging in ResultsPanel — ook niet nadat deze variant is uitgedraaid naar zijn eigen branch.
+  // DIT ONTWERP HEETTE EERST "Balk boven" EN WAS DE POSITIE-VARIANT. Dat klopte niet: boven-of-onder is een
+  // keuze die voor ALLE vier de ontwerpen geldt, niet een eigenschap van dit ene. Sinds het kruisproduct is
+  // de positie een losse knop in de schakelaar (`homePlace` hieronder) en houdt dit ontwerp over wat het
+  // altijd al was — de dichtste manier om dezelfde getallen neer te zetten. Als band bóven de grafiek is
+  // dat een streep die je meeneemt naar de grafiek; eronder is het een compacte voet.
   //
   // DE KOP STAAT BOVEN DE GETALLEN, niet ernaast. Eerst stond hij als eerste item ín de band, met een
   // scheiding erachter; op de rail van 410 px kostte dat 100 px — een kwart van de breedte voor één woord —
   // en dan paste het vierde kengetal niet meer naast de andere drie. Het viel als wees op een tweede regel
   // met de rest van die regel leeg. Een caption van één regel kost minder hoogte dan die weesregel, en de
-  // getallen delen de volle breedte. De band blijft daarmee de laagste van de vier voorstellen.
+  // getallen delen de volle breedte.
   import type { KfRow, KfPlace } from '../keyFigures'
 
-  const MY_PLACE: KfPlace = 'above'
-
-  let { rows, windowWord = '', place, title }: {
+  let { rows, windowWord = '', place, title, homePlace = 'above' }: {
     rows: readonly KfRow[]
     windowWord?: string
+    /** Welke sleuf ResultsPanel op dit moment tekent. */
     place: KfPlace
     title: string
+    /** Waar DIT ontwerp hoort. De schakelaar geeft hem mee; na promotie is de default hiernaast het antwoord. */
+    homePlace?: KfPlace
   } = $props()
 </script>
 
-{#if place === MY_PLACE && rows.length > 0}
-  <div class="kf" data-testid="rc-kf" data-kf-variant="strip">
+{#if place === homePlace && rows.length > 0}
+  <div class="kf" data-testid="rc-kf" data-kf-design="strip" data-kf-place={place}>
     <h3 class="kf__h">{title}{#if windowWord}&nbsp;<span>{windowWord}</span>{/if}</h3>
     <div class="kf__items">
       {#each rows as r (r.label)}

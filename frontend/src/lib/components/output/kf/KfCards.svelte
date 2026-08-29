@@ -1,30 +1,31 @@
 <script lang="ts">
-  // VARIANT `cards` — de as VORM. Elk kengetal wordt een eigen kaartje met een groot cijfer, in een grid dat
-  // zich naar de railbreedte voegt. De sprong in opvallendheid is hier het grootst: een rij cijfers van 18px
-  // op eigen vlakken lees je vóór de grafiek, niet erna.
+  // ONTWERP `cards` — de as VORM. Elk kengetal wordt een eigen kaartje met een groot cijfer, in een grid dat
+  // zich naar de railbreedte voegt. De sprong in opvallendheid is hier het grootst — en de prijs in hoogte
+  // ook: op een kengetal-rijke grafiek is dit het duurste van de vier.
   //
   // WAAROM DIT ONTWERP ER TOCH BIJ HOORT (issue #150: "still make them fit in with the results section"):
   // dit is niet nieuw. `ScopePanel` en `CompanyPanel` tonen hun kengetallen al zo, via `KpiCard` — label
   // boven, waarde groot, eenheid klein ernaast. Deze variant trekt het grafiekblok naar diezelfde vormtaal,
   // dus hij maakt de app CONSISTENTER in plaats van bonter. Wel dichter opgezet dan KpiCard zelf: die staat
-  // in een paneel van 8 kaarten, dit blok hangt onder een grafiek in een rail van 440px.
+  // in een paneel van 8 kaarten, dit blok hangt bij een grafiek in een rail van 440px.
   //
   // Bewust GEEN aparte kleur per kaart: de kaarten dragen betekenis met hun label en hun getal, en de app
   // heeft een staande regel dat kleur nooit de enige drager is. Uniforme kaarten lezen hier ook rustiger.
   import type { KfRow, KfPlace } from '../keyFigures'
 
-  const MY_PLACE: KfPlace = 'below'
-
-  let { rows, windowWord = '', place, title }: {
+  let { rows, windowWord = '', place, title, homePlace = 'below' }: {
     rows: readonly KfRow[]
     windowWord?: string
+    /** Welke sleuf ResultsPanel op dit moment tekent. */
     place: KfPlace
     title: string
+    /** Waar DIT ontwerp hoort. De schakelaar geeft hem mee; na promotie is de default hiernaast het antwoord. */
+    homePlace?: KfPlace
   } = $props()
 </script>
 
-{#if place === MY_PLACE && rows.length > 0}
-  <div class="kf" data-testid="rc-kf" data-kf-variant="cards">
+{#if place === homePlace && rows.length > 0}
+  <div class="kf" data-testid="rc-kf" data-kf-design="cards" data-kf-place={place}>
     <h3 class="kf__h">{title}{#if windowWord}&nbsp;<span>{windowWord}</span>{/if}</h3>
     <div class="kf__grid">
       {#each rows as r (r.label)}

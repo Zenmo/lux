@@ -1,8 +1,8 @@
 <script lang="ts">
-  // VARIANT `panel` — de as GEWICHT. Zelfde regels, zelfde volgorde, zelfde plek; alleen krijgt het blok een
-  // eigen vlak, een rand en een accentstreep voor de kop. Het is nu een OBJECT onder de grafiek in plaats van
-  // tekst die in de grafiek doorloopt, en dat is precies de klacht uit issue #150: niet dat de getallen
-  // ontbreken, maar dat je ze moet zoeken.
+  // ONTWERP `panel` — de as GEWICHT. Zelfde regels en zelfde volgorde; alleen krijgt het blok een
+  // eigen vlak, een rand en een accentstreep voor de kop. Het is nu een OBJECT in plaats van tekst die in de
+  // grafiek doorloopt, en dat is precies de klacht uit issue #150: niet dat de getallen ontbreken, maar dat
+  // je ze moet zoeken.
   //
   // Het minst ingrijpende voorstel van de vier: wie dit kiest verandert geen enkele leesgewoonte en geen
   // enkele maat — alleen de omlijsting. Vandaar ook de kleinste sprong in opvallendheid.
@@ -12,18 +12,19 @@
   // klapt dan uit tot tien waarden en de browser gooit de hele declaratie weg).
   import type { KfRow, KfPlace } from '../keyFigures'
 
-  const MY_PLACE: KfPlace = 'below'
-
-  let { rows, windowWord = '', place, title }: {
+  let { rows, windowWord = '', place, title, homePlace = 'below' }: {
     rows: readonly KfRow[]
     windowWord?: string
+    /** Welke sleuf ResultsPanel op dit moment tekent. */
     place: KfPlace
     title: string
+    /** Waar DIT ontwerp hoort. De schakelaar geeft hem mee; na promotie is de default hiernaast het antwoord. */
+    homePlace?: KfPlace
   } = $props()
 </script>
 
-{#if place === MY_PLACE && rows.length > 0}
-  <div class="kf" data-testid="rc-kf" data-kf-variant="panel">
+{#if place === homePlace && rows.length > 0}
+  <div class="kf" data-testid="rc-kf" data-kf-design="panel" data-kf-place={place}>
     <h3 class="kf__h">{title}{#if windowWord}&nbsp;<span>{windowWord}</span>{/if}</h3>
     <div class="kf__rows">
       {#each rows as r (r.label)}
