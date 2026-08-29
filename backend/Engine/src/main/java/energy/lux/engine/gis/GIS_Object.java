@@ -8,6 +8,7 @@ import com.anylogic.engine.analysis.*;
 import energy.lux.engine.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.optionlists.OL_ParkingSpaceType;
 import java.awt.Color;
 import java.lang.reflect.*;
 import java.util.*;
@@ -19,6 +20,16 @@ public class GIS_Object extends Agent {
     public double p_longitude;
     public double p_latitude;
     public OL_GISObjectType p_GISObjectType;
+    /**
+     * Only set on a {@link OL_GISObjectType#PARKING} object: which kind of parking space this is.
+     *
+     * The AnyLogic original never stored it. Its loader switched on {@code dataParkingSpace.type()} and wrote
+     * the RESULT — two {@code java.awt.Color}s — straight into {@code p_defaultFillColor}/{@code
+     * p_defaultLineColor}, so after loading, the type itself was gone and PRIVATE, DISABLED and KISS_AND_RIDE
+     * were indistinguishable (one colour, three types). LUX 2.0 keeps the fact and leaves the colour to the
+     * frontend, which is why the map can give those three their own class.
+     */
+    public OL_ParkingSpaceType p_parkingSpaceType;
     public String p_GISRegion_coords;
     public String p_id;
     public Color p_defaultLineColor;
