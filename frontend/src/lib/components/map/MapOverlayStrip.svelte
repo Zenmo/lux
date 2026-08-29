@@ -45,23 +45,9 @@
   }
   export type CongestionDirection = 'afname' | 'teruglevering' | 'beide'
 
-  /**
-   * Eén rij per parkeersoort die dit project ECHT laadt (issue #129) — App telt ze uit /geo.parkingSpaces,
-   * zoals de bron `c_modelActiveParkingSpaceTypes` tijdens het laden vult en zijn legenda daaruit opbouwt.
-   * `unknown` markeert de vlakken zonder type: geen rang, geen breedtebalk, gestreepte swatch.
-   */
-  export interface ParkingLegendRow {
-    readonly rank: number
-    readonly label: string
-    readonly lineWidth: number
-    readonly count: number
-    readonly unknown?: boolean
-  }
-
   let { dataset = '', overlay = 'DEFAULT' as MapOverlay, resultsReady = false,
     activeOverlayTypes = null, congestionDirection = 'afname' as CongestionDirection,
-    loopLegend = [] as readonly LoopLegendRow[], parkingLegend = [] as readonly ParkingLegendRow[],
-    onselect, ondirection }: {
+    loopLegend = [] as readonly LoopLegendRow[], onselect, ondirection }: {
     dataset?: string
     overlay?: MapOverlay
     /** does the engine payload carry per-connection results? gates ELECTRICITY_CONSUMPTION / PV / CONGESTION */
@@ -75,8 +61,6 @@
     activeOverlayTypes?: readonly MapOverlay[] | null
     congestionDirection?: CongestionDirection
     loopLegend?: readonly LoopLegendRow[]
-    /** de parkeervlak-klassen van PARKING_TYPE; leeg als het project geen parkeervlakken laadt */
-    parkingLegend?: readonly ParkingLegendRow[]
     onselect?: (id: MapOverlay) => void
     ondirection?: (d: CongestionDirection) => void
   } = $props()
@@ -196,32 +180,6 @@
         <p class="ovl-legend__hint">{t('map.overlay.rankHint')}</p>
       {/if}
 
-      <!-- issue #129 — TWEEDE BLOK van Parkeertype: de parkeervlakken zelf, op hun eigen OL_ParkingSpaceType.
-           Het staat apart en niet tussen de rijen hierboven, want dat zijn de PANDEN (eigen oprit / openbaar
-           parkeren) en dit zijn de VLAKKEN. Twee klassenverzamelingen, twee kleurenrijtjes, twee kopjes —
-           anders zou rang 1 in de ene lijst dezelfde swatch krijgen als rang 1 in de andere. Ontbreekt het
-           project een soort, dan ontbreekt zijn rij: precies wat c_modelActiveParkingSpaceTypes doet. -->
-      {#if overlay === 'PARKING_TYPE' && parkingLegend.length}
-        <p class="ovl-legend__sub">{t('map.overlay.parkingSpaces.legend')}</p>
-        <p class="ovl-legend__note">{t('map.overlay.parkingSpaces.note')}</p>
-        {#each parkingLegend as row (row.unknown ? 'unknown' : row.rank)}
-          {#if row.unknown}
-            <span class="ovl-row" data-testid="map-overlay-parking-row">
-              <span class="ovl-rank ovl-rank--none">–</span>
-              <span class="ovl-sw ovl-sw--none" style="background:var({OVERLAY_UNKNOWN_TOKEN})"></span>
-              <span class="ovl-w ovl-w--none"></span>
-              <span>{row.label} ({row.count})</span>
-            </span>
-          {:else}
-            <span class="ovl-row" data-testid="map-overlay-parking-row">
-              <span class="ovl-rank">{row.rank}</span>
-              <span class="ovl-sw" style="background:{overlayVar('PARKING_SPACE', row.rank)}"></span>
-              <span class="ovl-w" style="height:{row.lineWidth}px;background:{overlayVar('PARKING_SPACE', row.rank)}"></span>
-              <span>{row.label} ({row.count})</span>
-            </span>
-          {/if}
-        {/each}
-      {/if}
     </div>
 </div>
 

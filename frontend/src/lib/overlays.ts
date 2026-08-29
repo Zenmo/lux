@@ -277,13 +277,22 @@ export function bucketsFor(overlay: MapOverlay, projectType: ProjectType): reado
         rank: i + 1, min: i, max: i + 1, lineWidth: widthFor(i + 1), label,
       }))
     case 'PARKING_TYPE':
-      // GCHouse.p_eigenOprit: own driveway / public parking / not a house (or unknown). Three unordered
-      // classes; overlayPalette.ts points them at three Okabe-Ito tokens for exactly that reason.
-      return [
-        { rank: 1, min: 0, max: 1, lineWidth: widthFor(1), label: t('map.overlay.bucket.ownDriveway') },
-        { rank: 2, min: 1, max: 2, lineWidth: widthFor(2), label: t('map.overlay.bucket.publicParking') },
-        { rank: 3, min: 2, max: 3, lineWidth: widthFor(3), label: t('map.overlay.bucket.notAHome') },
-      ]
+      // The five `OL_ParkingSpaceType` classes of the PARKING SPACES — see PARKING_SPACE_TYPES below.
+      //
+      // THIS REPLACED THE BUILDING CLASSES (issue #129, second pass). Until then this overlay bucketed
+      // GCHouse.p_eigenOprit into own driveway / public parking / not a house, and painted the BUILDINGS with
+      // it. That is not what the layer is for: it colours the parking space of a house or a company, which is
+      // what the source's own `f_createParkingSpaces` does. The eigenOprit trio is withdrawn rather than kept
+      // alongside — two class sets under one overlay meant two legends and two meanings for "rank 1", and on
+      // a business park the building half had nothing to say at all (p_eigenOprit exists only on GCHouse, so
+      // every building fell into its third class).
+      return PARKING_SPACE_TYPES.map((type, i) => ({
+        rank: i + 1,
+        min: i,
+        max: i + 1,
+        lineWidth: widthFor(i + 1),
+        label: t(PARKING_SPACE_LABEL_KEYS[type]),
+      }))
     case 'CUSTOM':
       // The example fill: building year, five classes on the Dutch construction eras. Badged (see demoData.ts).
       // Oldest = darkest: overlayPalette.ts lists CUSTOM's viridis tokens REVERSED for that.
@@ -318,7 +327,7 @@ export const ENERGY_LABEL_ORDER = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const
 // were loadable types that the map then drew as if they were someone's driveway. They are their own class
 // here, so the five values of `OL_ParkingSpaceType` map one-to-one onto five classes.
 //
-// A row whose `type` column is empty is NOT class 1: `parkingSpaceOrdinalOf` returns null and the map paints
+// A row whose `type` column is empty is NOT class 1: `ordinalOf` returns null and the map paints
 // it with the unknown token, the same rule every other categorical overlay follows — and the same thing the
 // source did with `v_parkingSpaceColor_unkown`.
 export const PARKING_SPACE_TYPES = ['PUBLIC', 'PRIVATE', 'ELECTRIC', 'DISABLED', 'KISS_AND_RIDE'] as const
@@ -333,30 +342,6 @@ const PARKING_SPACE_LABEL_KEYS: Readonly<Record<ParkingSpaceType, LabelKey>> = {
   KISS_AND_RIDE: 'map.overlay.bucket.parking.kissAndRide',
 }
 
-/**
- * The parking-space classes, as ordinary `OverlayBucket`s — same record, same rank/lineWidth/label contract
- * as `bucketsFor()`, so the legend renderer and the map's rank->colour lookup need nothing new.
- *
- * They are NOT returned by `bucketsFor('PARKING_TYPE')`: those ranks key the BUILDING classes, and the two
- * sets are drawn at the same time, on the same map, under the same overlay. Sharing a rank space would mean
- * a private parking space and a home with its own driveway resolving to one colour. They therefore have
- * their own palette row (`PARKING_SPACE` in lib/map/overlayPalette.ts) and their own legend block.
- */
-export function parkingSpaceBuckets(): readonly OverlayBucket[] {
-  return PARKING_SPACE_TYPES.map((type, i) => ({
-    rank: i + 1,
-    min: i,
-    max: i + 1,
-    lineWidth: widthFor(i + 1),
-    label: t(PARKING_SPACE_LABEL_KEYS[type]),
-  }))
-}
-
-/** `/geo.parkingSpaces[].type` -> ordinal, or null for a space whose type the project left empty. */
-export function parkingSpaceOrdinalOf(value: unknown): number | null {
-  const i = PARKING_SPACE_TYPES.indexOf(String(value ?? '') as ParkingSpaceType)
-  return i < 0 ? null : i
-}
 
 /** Which construction era a building year falls in - the CUSTOM example fill's five classes. */
 const BUILD_YEAR_CUTS = [1945, 1975, 1992, 2005] as const
@@ -371,10 +356,12 @@ export function ordinalOf(overlay: MapOverlay, value: unknown): number | null {
       const i = ENERGY_LABEL_ORDER.indexOf(String(value ?? '') as (typeof ENERGY_LABEL_ORDER)[number])
       return i < 0 ? null : i        // NONE / UNKNOWN / missing -> onbekend, never a class
     }
-    case 'PARKING_TYPE':
-      if (value === true) return 0
-      if (value === false) return 1
-      return 2                        // not a house, or the field is absent: its own visible class
+    case 'PARKING_TYPE': {
+      // `/geo.parkingSpaces[].type`. A space whose type column the project left empty is NOT class 1: it
+      // returns null and paints as "onbekend", the rule every other categorical overlay follows.
+      const i = PARKING_SPACE_TYPES.indexOf(String(value ?? '') as ParkingSpaceType)
+      return i < 0 ? null : i
+    }
     case 'CUSTOM': {
       const y = typeof value === 'number' ? value : Number(value)
       if (!Number.isFinite(y) || y <= 0) return null
@@ -385,6 +372,19 @@ export function ordinalOf(overlay: MapOverlay, value: unknown): number | null {
     default:
       return null
   }
+}
+
+/**
+ * Does this overlay colour the BUILDINGS?
+ *
+ * Every overlay but one does: the classes land on the pand footprints, the extrusion and the 3D+ roofs.
+ * PARKING_TYPE is the exception — it colours the parking-space polygons and leaves the buildings in their
+ * ordinary accent colour, because "which kind of parking space is this" is not a property a building has.
+ * Painting them anyway would have to invent a class for every building in the project, which is exactly the
+ * eigenOprit behaviour this overlay replaced.
+ */
+export function paintsBuildings(overlay: MapOverlay): boolean {
+  return overlay !== 'PARKING_TYPE'
 }
 
 /** Is this overlay painted from categories rather than from a measured quantity? */

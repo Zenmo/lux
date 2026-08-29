@@ -52,29 +52,21 @@ export type DvToken = `--dv-${string}`
  *  • CONGESTION — SEVERITY. The app's one load ramp (palette 4), shared with the knelpunt layer, the
  *    transportschaarste layer and the read-out dots. This is the layer whose four values change.
  *  • ENERGY_LABEL — sequential viridis over A..G, best = light.
- *  • PARKING_TYPE — CATEGORICAL (unordered classes), three picks out of Okabe-Ito. These are the BUILDING
- *    classes (own driveway / public parking / not a home).
- *  • PARKING_SPACE — CATEGORICAL, the five `OL_ParkingSpaceType` classes of the parking POLYGONS, drawn
- *    under the same Parkeertype overlay. Not a `MapOverlay`: it is a second class set inside one overlay,
- *    which is why it needs its own row. The five tokens are the five Okabe-Ito entries PARKING_TYPE does
- *    NOT use (3, 5 and 8 are taken by the buildings) — the two sets share a screen, so no token may appear
- *    in both, or a private bay and a driveway home would come out the same colour.
+ *  • PARKING_TYPE — CATEGORICAL (unordered classes), the five `OL_ParkingSpaceType` classes of the parking
+ *    polygons: public, private, electric, disabled, kiss-and-ride. It briefly carried a second, separate row
+ *    (`PARKING_SPACE`) while the overlay painted BOTH these polygons and the buildings' eigenOprit classes;
+ *    the building half is gone (issue #129, second pass), so there is one class set again and one row.
  *  • CUSTOM — sequential viridis REVERSED (oldest building = dark), as it already shipped.
  *  • DEFAULT — absent on purpose: it has no value coding, so MapView keeps --lux-accent-fill for it.
  */
-
-/** A class set that is not an overlay of its own — see PARKING_SPACE above. */
-export type PaletteKey = MapOverlay | 'PARKING_SPACE'
-
-const OVERLAY_TOKENS: Readonly<Partial<Record<PaletteKey, readonly DvToken[]>>> = {
+const OVERLAY_TOKENS: Readonly<Partial<Record<MapOverlay, readonly DvToken[]>>> = {
   ELECTRICITY_CONSUMPTION: ['--dv-viridis5-1', '--dv-viridis5-2', '--dv-viridis5-3', '--dv-viridis5-4', '--dv-viridis5-5'],
   PV_PRODUCTION: ['--dv-viridis3-1', '--dv-viridis3-2', '--dv-viridis3-3'],
   CONGESTION: ['--dv-load-low', '--dv-load-mid', '--dv-load-high', '--dv-load-over'],
   ENERGY_LABEL: ['--dv-viridis7-1', '--dv-viridis7-2', '--dv-viridis7-3', '--dv-viridis7-4',
     '--dv-viridis7-5', '--dv-viridis7-6', '--dv-viridis7-7'],
-  PARKING_TYPE: ['--dv-qual-3', '--dv-qual-5', '--dv-qual-8'],
   // PUBLIC, PRIVATE, ELECTRIC, DISABLED, KISS_AND_RIDE — the order of lib/overlays.ts PARKING_SPACE_TYPES.
-  PARKING_SPACE: ['--dv-qual-2', '--dv-qual-1', '--dv-qual-4', '--dv-qual-7', '--dv-qual-6'],
+  PARKING_TYPE: ['--dv-qual-2', '--dv-qual-1', '--dv-qual-4', '--dv-qual-7', '--dv-qual-6'],
   CUSTOM: ['--dv-viridis5-5', '--dv-viridis5-4', '--dv-viridis5-3', '--dv-viridis5-2', '--dv-viridis5-1'],
 }
 
@@ -92,18 +84,18 @@ export const OVERLAY_UNKNOWN_TOKEN: DvToken = '--dv-unknown'
  * a rank past the end of a listed layer, or a layer with no list (GRID_NEIGHBOURS and anything a later
  * project adds), cycles the categorical set.
  */
-export function overlayToken(id: PaletteKey | string | null | undefined, rank: number): DvToken {
-  const table = id ? OVERLAY_TOKENS[id as PaletteKey] : undefined
+export function overlayToken(id: MapOverlay | string | null | undefined, rank: number): DvToken {
+  const table = id ? OVERLAY_TOKENS[id as MapOverlay] : undefined
   if (table && rank >= 1 && rank <= table.length) return table[rank - 1]
   return QUAL_CYCLE[(Math.max(1, Math.trunc(rank)) - 1) % QUAL_CYCLE.length]
 }
 
 /** The same token as a CSS value, for a DOM swatch: `var(--dv-…)`. */
-export function overlayVar(id: PaletteKey | string | null | undefined, rank: number): string {
+export function overlayVar(id: MapOverlay | string | null | undefined, rank: number): string {
   return `var(${overlayToken(id, rank)})`
 }
 
 /** How many classes this layer's token list declares; 0 = data-driven (GRID_NEIGHBOURS). */
-export function overlayClassCount(id: PaletteKey | string | null | undefined): number {
-  return (id ? OVERLAY_TOKENS[id as PaletteKey]?.length : 0) ?? 0
+export function overlayClassCount(id: MapOverlay | string | null | undefined): number {
+  return (id ? OVERLAY_TOKENS[id as MapOverlay]?.length : 0) ?? 0
 }

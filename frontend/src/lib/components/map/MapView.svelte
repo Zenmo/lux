@@ -33,7 +33,7 @@
   import { overlayToken, overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../../map/overlayPalette'
   // Alleen LEZEN uit de kaartlaag-registratie: de klassegrenzen en hun teksten, zodat de legenda
   // hierboven exact dezelfde klassen benoemt als de strip in het lagen-paneel. Eén definitie, twee lezers.
-  import { bucketsFor, overlayDef, projectTypeOf, parkingSpaceBuckets, parkingSpaceOrdinalOf } from '../../overlays'
+  import { bucketsFor, overlayDef, projectTypeOf, ordinalOf, paintsBuildings } from '../../overlays'
   import { t, tf } from '../../i18n/labels'
 
   let { geo = null, buildings = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
@@ -307,7 +307,10 @@
     // Debug-handle naast window.__zeroMap: G5 kan de kaartlaag-staat zo uitlezen zonder screenshot
     // (WebGL-screenshots bevriezen — DOM/queryRenderedFeatures is de betrouwbare route).
     if (typeof window !== 'undefined') window.__zeroOverlay = overlayPaint
-    const on = overlayActive()
+    // `on` gates the BUILDING paints below. PARKING_TYPE is active but paints no buildings (it colours the
+    // parking polygons in applyParking), so for that layer the panden keep their ordinary accent colour
+    // instead of all resolving to the onbekend-grijs of an empty rank table.
+    const on = overlayActive() && paintsBuildings(overlayPaint.id)
     const colors = on ? ovlColors() : null
     const widths = on ? overlayPaint.widths : null
     if (map.getLayer('houses-fill')) {
@@ -765,11 +768,12 @@
   }
 
   // ── PARKEERVLAKKEN (issue #129) ────────────────────────────────────────────────────────────────────
-  //    De tweede helft van de kaartlaag Parkeertype. De PANDEN kleuren op p_eigenOprit (dat doet
-  //    `overlayPaint.ranks` hierboven); de PARKEERVLAKKEN zelf kleuren op hun eigen `OL_ParkingSpaceType`,
-  //    net als in de bron — daar zette de loader de kleur meteen op het GIS-object
-  //    (`f_createParkingSpaces`), hier reist het TYPE mee in /geo.parkingSpaces en beslist de stijlgids de
-  //    kleur. Vijf klassen: de drie die de bron bij naam kent plus de twee die hij stil bij privé optelde.
+  //    WAT DE KAARTLAAG PARKEERTYPE KLEURT — en sinds de tweede ronde van #129 het enige wat hij kleurt.
+  //    De parkeervlakken dragen hun eigen `OL_ParkingSpaceType`, net als in de bron: daar zette de loader de
+  //    kleur meteen op het GIS-object (`f_createParkingSpaces`), hier reist het TYPE mee in
+  //    /geo.parkingSpaces en beslist de stijlgids de kleur. Vijf klassen: de drie die de bron bij naam kent
+  //    plus de twee die hij stil bij privé optelde. De PANDEN blijven hun gewone accentkleur — deze laag
+  //    kleurde ze eerst op p_eigenOprit, en dat is vervallen (zie lib/overlays.ts paintsBuildings).
   //
   //    ALLEEN ONDER DEZE KAARTLAAG. In de bron staan de parkeervlakken altijd gekleurd op de kaart; hier
   //    horen ze bij de laag die ze verklaart, zoals elke andere klasse-kleuring in dit scherm. Zonder de
@@ -779,9 +783,8 @@
   //    panden dragen, en een omtrek die met de rang meegroeit. Een vlak zonder type krijgt de onbekend-
   //    kleur, nooit klasse 1 — dezelfde regel als bij alle andere categorische lagen.
   const PARKING_OVERLAY = 'PARKING_TYPE'
-  const PARKING_PALETTE = 'PARKING_SPACE'   // eigen rijtje in overlayPalette.ts, zie daar waarom
   const parkingOn = () => overlayPaint?.id === PARKING_OVERLAY
-  const parkingBuckets = () => parkingSpaceBuckets()
+  const parkingBuckets = () => bucketsFor(PARKING_OVERLAY, projectTypeOf(dataset))
 
   const parkingFC = (g) => ({
     type: 'FeatureCollection',
@@ -789,7 +792,7 @@
       .filter((p) => (p.polygon ?? []).length > 2)
       .map((p) => {
         // /geo levert de ring als [[lat, lon], …]; GeoJSON wil [lon, lat] — dezelfde omkering als overal.
-        const ordinal = parkingSpaceOrdinalOf(p.type)
+        const ordinal = ordinalOf(PARKING_OVERLAY, p.type)
         const rank = ordinal == null ? null : ordinal + 1
         return {
           type: 'Feature',
@@ -805,7 +808,7 @@
   /** rang -> kleur, uit de stijlgids-tabel; identiek van vorm aan `ovlColors()`, ander rijtje. */
   const parkingColors = () => {
     const out = {}
-    for (const b of parkingBuckets()) out[b.rank] = dv(overlayToken(PARKING_PALETTE, b.rank))
+    for (const b of parkingBuckets()) out[b.rank] = dv(overlayToken(PARKING_OVERLAY, b.rank))
     return out
   }
   const parkingWidths = () => {
@@ -1396,9 +1399,22 @@
   // dan wat er staat.
   const overlayCounts = $derived.by(() => {
     const m = new Map()
+    // PARKEERTYPE telt PARKEERVLAKKEN, geen panden: zijn klassen zitten niet in `overlayPaint.ranks` (die
+    // tabel blijft leeg voor deze laag) maar op de vlakken zelf, in /geo.parkingSpaces.
+    if (overlayId === 'PARKING_TYPE') {
+      for (const sp of geo?.parkingSpaces ?? []) {
+        const o = ordinalOf('PARKING_TYPE', sp.type)
+        if (o != null) m.set(o + 1, (m.get(o + 1) ?? 0) + 1)
+      }
+      return m
+    }
     for (const r of Object.values(overlayPaint?.ranks ?? {})) m.set(r, (m.get(r) ?? 0) + 1)
     return m
   })
+  /** Waar de "geen waarde"-rij tegen afgezet wordt: vlakken bij Parkeertype, panden bij de rest. */
+  const legendUnitCount = $derived(overlayId === 'PARKING_TYPE'
+    ? (geo?.parkingSpaces ?? []).length
+    : legendBuildingCount)
   // Netburen heeft één klasse per MS-ring (SUBMV) — data-gedreven, dus in een ander project mogelijk
   // tientallen. Meer dan dit worden er niet uitgeschreven; het restant wordt geteld genoemd, want een
   // legenda die 40 rijen lang is, legt niets meer uit. (Het bedrijventerrein heeft er 3: T0.1/T0.2/T0.3.)
@@ -1430,7 +1446,7 @@
     // met een 0 erachter zou een klasse suggereren die de kaart niet tekent.
     let ranked = 0
     for (const n of counts.values()) ranked += n
-    const unknown = Math.max(0, legendBuildingCount - ranked)
+    const unknown = Math.max(0, legendUnitCount - ranked)
     // De onbekend-rij mag hier ALLEEN staan: een model zonder één enkele MS-ring (de woonwijk kent geen
     // SUBMV-knoop) kleurt bij Netburen alles grijs, en dan is een legenda die zwijgt erger dan één rij die
     // zegt waarom het grijs is. Vandaar de test op rows ÓF unknown, niet op rows alleen.
@@ -1441,39 +1457,13 @@
     const def = overlayDef(overlayId)
     return {
       title: 'KAARTLAAG',
-      note: `(${t(def.labelKey)}) ${t('map.overlay.rankHint')}${extra ? ` Nog ${extra} lus${extra === 1 ? '' : 'sen'} meer — zie het lagen-paneel.` : ''}`,
+      note: `(${t(def.labelKey)}) ${t(overlayId === 'PARKING_TYPE' ? 'map.overlay.parkingCueHint' : 'map.overlay.rankHint')}${extra ? ` Nog ${extra} lus${extra === 1 ? '' : 'sen'} meer — zie het lagen-paneel.` : ''}`,
       // De DEMO DATA-markering reist mee met de laag: staat hij in het register (lib/demoData.ts), dan
       // draagt óók deze legenda het badge. Een eerlijkheidsmarkering hoort op elke plek waar de klassen
       // gelezen worden, niet alleen in het paneel waar je de laag kiest.
       demoId: `map.overlay.${overlayId}`,
       rows,
     }
-  })
-
-  // ── EN DE PARKEERVLAKKEN VAN DIE LAAG (issue #129) ────────────────────────────────────────────────
-  // Een eigen groep, om dezelfde reden als in het lagen-paneel: de rijen hierboven tellen PANDEN op
-  // p_eigenOprit, deze tellen VLAKKEN op OL_ParkingSpaceType. Eén groep van beide zou twee klassen
-  // met rang 1 naast elkaar zetten, elk met een andere kleur. Alleen de soorten die er echt liggen
-  // krijgen een rij — het analogon van c_modelActiveParkingSpaceTypes in de bron.
-  const parkingLegendGroup = $derived.by(() => {
-    if (overlayId !== 'PARKING_TYPE') return null
-    const spaces = geo?.parkingSpaces ?? []
-    if (!spaces.length) return null
-    const counts = new Map()
-    let unknown = 0
-    for (const p of spaces) {
-      const ordinal = parkingSpaceOrdinalOf(p.type)
-      if (ordinal == null) { unknown++; continue }
-      counts.set(ordinal + 1, (counts.get(ordinal + 1) ?? 0) + 1)
-    }
-    const rows = parkingSpaceBuckets()
-      .filter((b) => counts.has(b.rank))
-      .map((b) => ({ label: b.label, shape: 'square', color: overlayVar('PARKING_SPACE', b.rank), count: counts.get(b.rank) }))
-    if (unknown) {
-      rows.push({ label: t('map.overlay.unknown'), shape: 'square', color: `var(${OVERLAY_UNKNOWN_TOKEN})`, count: unknown, dashed: true })
-    }
-    if (!rows.length) return null
-    return { title: 'PARKEERVLAKKEN', note: t('map.overlay.parkingSpaces.note'), rows }
   })
 
   // Elke kleur komt binnen als CSS-variabele — dezelfde tokens die de kaartlagen hierboven via dv()
@@ -1483,7 +1473,6 @@
     // De gekozen kaartlaag staat BOVENAAN: het is het enige blok dat verandert als je een andere laag
     // kiest, dus het hoort waar je het meteen ziet.
     if (overlayLegendGroup) out.push(overlayLegendGroup)
-    if (parkingLegendGroup) out.push(parkingLegendGroup)
     const base = []
     if (legendSelCount) {
       base.push({
@@ -1501,10 +1490,11 @@
         note: t('map.legend.selectionRingNote'),
       })
     }
-    // Staat er een kaartlaag aan, dan schildert `houses-fill` NIET meer de accentkleur maar de
-    // klassekleur van die laag. Deze rij zegt dat dan ook, want een teal swatch zou hier een kleur
-    // beloven die de kaart op dat moment nergens tekent.
-    base.push(overlayOn
+    // Staat er een kaartlaag aan die de PANDEN kleurt, dan schildert `houses-fill` niet meer de
+    // accentkleur maar de klassekleur van die laag, en zegt deze rij dat ook — een teal swatch zou hier
+    // een kleur beloven die de kaart op dat moment nergens tekent. Parkeertype kleurt de panden NIET
+    // (paintsBuildings), dus daar blijft de gewone rij mét swatch staan; dat is wat de kaart dan tekent.
+    base.push(overlayOn && paintsBuildings(overlayId)
       ? { label: t('map.legend.buildingOverlay'), shape: 'square', count: legendBuildingCount }
       : { label: t('map.legend.building'), shape: 'square', color: 'var(--lux-accent-fill)', count: legendBuildingCount })
     if (legendFallbackCount) {

@@ -34,7 +34,7 @@
   import { langState } from './i18n/lang.svelte'
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
     parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER,
-    parkingSpaceBuckets, parkingSpaceOrdinalOf } from './overlays'
+    paintsBuildings } from './overlays'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
@@ -471,13 +471,19 @@
       return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
     }
 
-    // G5-F2 — de drie CATEGORISCHE lagen. Per pand geldt de regel van de bron: het SLECHTSTE (hoogste)
+    // PARKEERTYPE kleurt geen panden (#129, tweede ronde): zijn klassen zitten op de PARKEERVLAKKEN, en
+    // die leest MapView rechtstreeks uit /geo.parkingSpaces. Deze functie levert dus lege rangtabellen —
+    // niet een klasse per pand, want "welke soort parkeerplek is dit" is geen eigenschap van een pand.
+    if (id === 'PARKING_TYPE') {
+      return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, connRanks }
+    }
+
+    // G5-F2 — de CATEGORISCHE lagen. Per pand geldt de regel van de bron: het SLECHTSTE (hoogste)
     // klasse-nummer van zijn aansluitingen wint, zodat een pand met één G-label niet als A kleurt.
-    // ENERGY_LABEL en PARKING_TYPE lezen een echt engine-veld; CUSTOM leest het bouwjaar uit de geojson van
-    // het project zelf en draagt daarom de DEMO DATA-badge (lib/demoData.ts).
+    // ENERGY_LABEL leest een echt engine-veld; CUSTOM leest het bouwjaar uit de geojson van het project
+    // zelf en draagt daarom de DEMO DATA-badge (lib/demoData.ts).
     if (isCategorical(id)) {
-      const valueOf = (row) => (id === 'ENERGY_LABEL' ? row?.energyLabel
-        : id === 'PARKING_TYPE' ? row?.eigenOprit : null)
+      const valueOf = (row) => (id === 'ENERGY_LABEL' ? row?.energyLabel : null)
       if (id === 'CUSTOM') {
         for (const f of buildings?.features ?? []) {
           const b = bucketOf(ordinalOf(id, f.properties?.bj), buckets)
@@ -542,30 +548,6 @@
     for (const n of counts.values()) ranked += n
     const unknown = Math.max(0, (buildings?.features ?? []).length - ranked)
     if (unknown) rows.push({ rank: 0, nodeId: 'unknown', count: unknown, unknown: true })
-    return rows
-  })
-
-  // Legenda-rijen voor de PARKEERVLAKKEN van de laag Parkeertype (issue #129). Dit is het analogon van
-  // `c_modelActiveParkingSpaceTypes` in de bron: die verzamelt tijdens het laden wélke parkeersoorten dit
-  // project daadwerkelijk kent, en de legenda toont alleen die. Hier tellen we ze uit /geo.parkingSpaces,
-  // zodat een project zonder gehandicaptenplekken die rij ook niet krijgt. Vlakken zonder type vallen in de
-  // onbekend-rij — nooit stilzwijgend in klasse 1.
-  const parkingLegend = $derived.by(() => {
-    if (mapOverlay !== 'PARKING_TYPE') return []
-    const spaces = geo?.parkingSpaces ?? []
-    if (!spaces.length) return []
-    const counts = new Map()
-    let unknown = 0
-    for (const p of spaces) {
-      const ordinal = parkingSpaceOrdinalOf(p.type)
-      if (ordinal == null) { unknown++; continue }
-      const rank = ordinal + 1
-      counts.set(rank, (counts.get(rank) ?? 0) + 1)
-    }
-    const rows = parkingSpaceBuckets()
-      .filter((b) => counts.has(b.rank))
-      .map((b) => ({ rank: b.rank, label: b.label, lineWidth: b.lineWidth, count: counts.get(b.rank) }))
-    if (unknown) rows.push({ rank: 0, label: t('map.overlay.unknown'), lineWidth: 0, count: unknown, unknown: true })
     return rows
   })
 
@@ -1557,7 +1539,7 @@
           <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.overlayHeading')}</p>
           <div class="px-2 pb-1">
             <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} {activeOverlayTypes}
-                             {congestionDirection} {loopLegend} {parkingLegend}
+                             {congestionDirection} {loopLegend}
                              onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} />
           </div>
         {/if}

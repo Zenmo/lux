@@ -465,9 +465,6 @@ export const LABELS = {
   'map.overlay.parkingType.public': { nl: 'openbaar parkeren', en: 'public parking' },
   'map.overlay.parkingType.unknown': { nl: 'geen woning / onbekend', en: 'not a home / unknown' },
   'map.overlay.custom.legend': { nl: 'Bouwjaar (voorbeeldvulling)', en: 'Year built (example fill)' },
-  /** issue #129 — kop boven het tweede legendablok van Parkeertype: de parkeerplekken zelf. */
-  'map.overlay.parkingSpaces.legend': { nl: 'Parkeerplekken', en: 'Parking spaces' },
-  'map.overlay.parkingSpaces.note': { nl: 'De parkeervlakken uit ParkingSpaces_<project>.xlsx, elk in de kleur van zijn eigen soort. Alleen de soorten die dit project laadt staan hieronder.', en: 'The parking polygons from ParkingSpaces_<project>.xlsx, each in the colour of its own type. Only the types this project loads are listed below.' },
   /** lux2 — the DEMO-DATA badge text (decision A1). Text, never colour alone. */
   'badge.demoData': { nl: 'DEMO DATA', en: 'DEMO DATA' },
   /** lux2 — what the badge means, shown as its tooltip/aside */
@@ -483,7 +480,9 @@ export const LABELS = {
   // the old rows go when #42 has landed. Rule 3 of the plan says a stale reason on screen is a bug — these six
   // said "the backend does not serve this field" about fields the backend now serves.
   'map.overlay.energyLabel.note2': { nl: 'Energielabel per pand, uit p_energyLabel (A t/m G) — het veld dat de loader uit het projectbestand vult. Panden zonder label krijgen hun eigen klasse "onbekend", nooit die van een gelabeld pand.', en: 'Energy label per building, from p_energyLabel (A to G) — the field the loader fills from the project file. Buildings without a label get their own class "unknown", never that of a labelled building.' },
-  'map.overlay.parkingType.note2': { nl: 'Panden: eigen oprit of openbaar parkeren, uit p_eigenOprit per woning — hetzelfde veld waar de laadslider voor privé-parkeren al op draait. Alles wat geen woning is, krijgt de derde, zichtbare klasse. Laadt het project parkeervlakken, dan kleuren die daarnaast op hun eigen soort.', en: 'Buildings: own driveway or public parking, from p_eigenOprit per home — the same field the charging slider for private parking already runs on. Anything that is not a home gets the third, visible class. If the project loads parking polygons, those are coloured by their own type alongside.' },
+  /** issue #129 — de niet-kleur-cues van Parkeertype zijn arcering en omtrekdikte, geen nummer op een pand. */
+  'map.overlay.parkingCueHint': { nl: 'Elk soort parkeervlak draagt naast zijn kleur een eigen arcering en omtrekdikte (niet alleen kleur).', en: 'Each kind of parking polygon carries its own hatch pattern and outline width next to its colour (not colour alone).' },
+  'map.overlay.parkingType.note2': { nl: 'De parkeervlakken van dit project, elk in de kleur van zijn eigen soort (OL_ParkingSpaceType, uit ParkingSpaces_<project>.xlsx). Panden houden hun gewone kleur: welke soort parkeerplek iets is, zegt niets over het gebouw ernaast. Laadt het project geen parkeervlakken, dan kleurt deze laag niets — en dat is wat er dan te weten valt.', en: 'The parking polygons of this project, each in the colour of its own type (OL_ParkingSpaceType, from ParkingSpaces_<project>.xlsx). Buildings keep their ordinary colour: which kind of parking space something is says nothing about the building next to it. If the project loads no parking polygons this layer colours nothing — which is exactly what there is to know.' },
   'map.overlay.custom.note2': { nl: 'Lege haak voor projectspecifieke kleuring ("OVERSCHRIJF DIT VELD" in de bron). Hier gevuld met het bouwjaar uit de gebouwgegevens van dit project, als voorbeeld van wat een project erin kan zetten — daarom draagt hij het label DEMO DATA.', en: 'An empty hook for project-specific colouring ("OVERWRITE THIS FIELD" in the source). Filled here with the year built from this project\'s building data, as an example of what a project can put in it — which is why it carries the DEMO DATA label.' },
   'filter.option.detailed.note2': { nl: 'Aansluitingen waarvan de eigenaar enquêtegegevens heeft ingevuld (p_owner.p_detailedCompany).', en: 'Grid connections whose owner filled in survey data (p_owner.p_detailedCompany).' },
   'filter.option.nonDetailed.note2': { nl: 'De keerzijde: alles waarvan de eigenaar géén enquêtegegevens heeft, of geen eigenaarsrecord.', en: 'The flip side: everything whose owner has no survey data, or no owner record at all.' },
@@ -1284,9 +1283,6 @@ export const LABELS = {
   'heat.strongestInCell': { nl: 'sterkste kwartier in dit vak', en: 'strongest quarter-hour in this cell' },
   'heat.axisHourOfDay': { nl: 'uur van de dag', en: 'hour of the day' },
   'map.overlay.bucket.noPv': { nl: 'geen opwek', en: 'no generation' },
-  'map.overlay.bucket.ownDriveway': { nl: 'eigen oprit', en: 'own driveway' },
-  'map.overlay.bucket.publicParking': { nl: 'openbaar parkeren', en: 'public parking' },
-  'map.overlay.bucket.notAHome': { nl: 'geen woning / onbekend', en: 'not a home / unknown' },
   'map.overlay.bucket.before1945': { nl: 'voor 1945', en: 'before 1945' },
   'map.overlay.bucket.from2005': { nl: 'vanaf 2005', en: 'from 2005' },
   /** issue #129 — de vijf soorten parkeerplek (OL_ParkingSpaceType), als eigen klassen op de kaart.
