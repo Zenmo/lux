@@ -81,23 +81,31 @@ Op de duurkromme (8 lange labels naast elkaar) breken de labels in **Balk** naar
 die rij daar bijna gelijk uitkomt met Huidig: de band is op zijn best bij een handvol korte namen en wordt
 op een kengetal-rijke grafiek gewoon een tweede blok. Meeweegpunt, geen fout.
 
-## Wisselwerking met de nieuwe resultaten-menubalk (#166)
+## De leesknoppen blijven bij de grafieken (#166)
 
-`main` heeft sinds #166 een regel die de leesknoppen (aflezen / zoomen / verschuiven) uit de flow tilt en
-rechtsboven vastzet — maar alleen als `.rc-body` met een grafiekpaneel *begint*:
+Staande regel: **de analyseknoppen (aflezen / zoomen / verschuiven) horen bij de grafieken zelf.** #166
+regelt dat door ze uit de flow te tillen en op de titelregel van de eerste grafiek te zetten, maar alleen
+als `.rc-body` met een grafiekpaneel begint:
 
 ```css
 .rc-canvas:has(> .rc-body > .rc-panelblock:first-child) > .rc-tools { position: absolute; … }
 ```
 
-Met een kengetallen-blok op plek **Boven** is dat blok het eerste kind, dus die `:has()` matcht niet en de
-knoppen houden hun eigen regel bóven de balk. Dat is de terugval die #166 zelf beschrijft voor de lege staat
-en de split-schakelaar, en hier is hij ook het juiste gedrag: vastgezet op `top: 0` zouden de knoppen over de
-kengetallen landen in plaats van op een grafiektitel — precies de overlap die die voorwaarde moet voorkomen.
+**Daarom hangt het blok op plek `above` bóven `.rc-canvas`, niet als eerste kind van `.rc-body`.** Die
+tweede opzet leek logisch en was fout: `.rc-body` opende dan niet meer met een paneel, de `:has()` matchte
+niet, en de knoppen vielen terug naar een eigen regel *boven* de kengetallen — los van de grafieken waar ze
+bij horen. Eén niveau hoger opgehangen klopt alles: de kengetallen staan bovenaan, de canvas eronder begint
+weer met een paneel, en de knoppen zitten op de titelregel van de eerste grafiek — onder de kengetallen.
 
-Dus geen bug, maar wél iets om te weten bij het kiezen: **alle vier de vormen op plek Boven kosten één extra
-regel voor de leesknoppen.** Wie Boven kiest en de knoppen tóch op de titelregel wil, lost dat op in #166's
-voorwaarde en niet hier.
+De volgorde in de kolom is daarmee op élke plek dezelfde en klopt met de regel:
+
+| plek | volgorde in de resultatenkolom |
+|---|---|
+| `below` | grafiektitel → **leesknoppen op de eerste grafiek** → grafieken → kengetallen |
+| `above` | grafiektitel → kengetallen → **leesknoppen op de eerste grafiek** → grafieken |
+
+Gemeten in de draaiende app: in alle acht de combinaties staat `.rc-tools` op de titelregel van de eerste
+`.rc-panelblock`, en op `above` begint hij precies 10 px (de gap van `.rc-result`) onder het kengetallen-blok.
 
 ## Eén combinatie naar `main`
 

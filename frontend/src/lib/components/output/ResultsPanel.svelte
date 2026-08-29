@@ -1558,6 +1558,17 @@
         </span>
       </header>
 
+      <!-- KENGETALLEN BOVEN DE GRAFIEK — buiten `.rc-canvas`, en dat is de hele truc (issue #150).
+           De leesknoppen horen bij de GRAFIEKEN (zie de toelichting hieronder, en de regel die #166 daarvoor
+           schreef), dus het kengetallen-blok mag er niet tussen komen. Stond dit blok binnen `.rc-body` als
+           eerste kind — waar het eerst stond — dan gebeurde precies dat: `.rc-body` opende niet meer met een
+           paneel, de `:has()` van #166 matchte niet, en de knoppen vielen terug naar een eigen regel BOVEN de
+           kengetallen. De knoppen raakten daarmee van hun grafieken los.
+           Eén niveau hoger opgehangen klopt alles weer: de kengetallen staan bovenaan, de canvas eronder
+           begint weer met een paneel, en de knoppen zitten waar ze horen — op de titelregel van de eerste
+           grafiek, onder de kengetallen. Elke variant die deze plek niet wil, tekent hier niets. -->
+      <KeyFigures rows={kfRows} windowWord={kfWindowWord} place="above" title={t('rc.kf.title')} />
+
       <!-- THE READING TOOLS, ON THE FIRST GRAPH'S OWN TITLE LINE.
            They act on the graphs, so they belong against the graphs and not off the right of the chart
            title — but a band of their own was a band of mostly nothing. The heading of the top panel is a
@@ -1601,7 +1612,6 @@
       {/if}
 
       <div class="rc-body" bind:this={resBodyEl}>
-        <KeyFigures rows={kfRows} windowWord={kfWindowWord} place="above" title={t('rc.kf.title')} />
         {#if !chartDef.available}
           <div class="rc-empty" data-testid="chart-blocked">
             <p class="rc-empty__title">{t(chartDef.titleKey)} — {t('results.blocked.title')}</p>
@@ -1862,9 +1872,9 @@
           <p class="rc-note">{t('rc.grid.limitNote')}</p>
         {/if}
 
-        <!-- Onderaan het blok, waar het altijd stond. `KeyFigures` tekent hier alleen als het gekozen
-             ontwerp deze sleuf wil; de variant `strip` staat boven (zie de tweelingaanroep bovenin
-             .rc-body). Issue #150 — na de variantkeuze blijven beide aanroepen ongewijzigd staan. -->
+        <!-- Onderaan het blok, waar het altijd stond. `KeyFigures` tekent hier alleen als de gekozen plek
+             'below' is; op 'above' tekent de tweelingaanroep bóven `.rc-canvas` en blijft deze leeg.
+             Issue #150 — na de variantkeuze blijven beide aanroepen ongewijzigd staan. -->
         <KeyFigures rows={kfRows} windowWord={kfWindowWord} place="below" title={t('rc.kf.title')} />
       </div>
       </div><!-- .rc-canvas — deliberately not re-indenting the body it wraps, so adding the frame stayed a
