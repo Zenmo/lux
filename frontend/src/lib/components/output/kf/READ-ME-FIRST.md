@@ -81,6 +81,24 @@ Op de duurkromme (8 lange labels naast elkaar) breken de labels in **Balk** naar
 die rij daar bijna gelijk uitkomt met Huidig: de band is op zijn best bij een handvol korte namen en wordt
 op een kengetal-rijke grafiek gewoon een tweede blok. Meeweegpunt, geen fout.
 
+## Wisselwerking met de nieuwe resultaten-menubalk (#166)
+
+`main` heeft sinds #166 een regel die de leesknoppen (aflezen / zoomen / verschuiven) uit de flow tilt en
+rechtsboven vastzet — maar alleen als `.rc-body` met een grafiekpaneel *begint*:
+
+```css
+.rc-canvas:has(> .rc-body > .rc-panelblock:first-child) > .rc-tools { position: absolute; … }
+```
+
+Met een kengetallen-blok op plek **Boven** is dat blok het eerste kind, dus die `:has()` matcht niet en de
+knoppen houden hun eigen regel bóven de balk. Dat is de terugval die #166 zelf beschrijft voor de lege staat
+en de split-schakelaar, en hier is hij ook het juiste gedrag: vastgezet op `top: 0` zouden de knoppen over de
+kengetallen landen in plaats van op een grafiektitel — precies de overlap die die voorwaarde moet voorkomen.
+
+Dus geen bug, maar wél iets om te weten bij het kiezen: **alle vier de vormen op plek Boven kosten één extra
+regel voor de leesknoppen.** Wie Boven kiest en de knoppen tóch op de titelregel wil, lost dat op in #166's
+voorwaarde en niet hier.
+
 ## Eén combinatie naar `main`
 
 ```bash
