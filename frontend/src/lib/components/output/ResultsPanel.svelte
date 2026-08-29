@@ -5,6 +5,7 @@
   import SegmentedControl from '../common/SegmentedControl.svelte'
   import CapexConfigModal from '../input/CapexConfigModal.svelte'
   import NetloadHeatmap from '../map/NetloadHeatmap.svelte'
+  import StaleChrome from './stale/StaleChrome.svelte'
   import { HEAT_SCALES, type HeatScaleId } from '../../netloadHeatmap.js'
   import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../../capexAssets'
   import { CHART_INFO } from '../../chartInfo.js'
@@ -93,9 +94,9 @@
   }
 
   let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false,
-    staged = 0, oncalculate = undefined, onback = undefined }:
+    staged = 0, stale = false, oncalculate = undefined, onback = undefined }:
     { data: UiData; busy?: boolean; highlightId?: string | null; baseline?: KpiRows | null;
-      dataset?: string; live?: boolean; staged?: number; oncalculate?: () => void
+      dataset?: string; live?: boolean; staged?: number; stale?: boolean; oncalculate?: () => void
       onback?: (() => void) | undefined } = $props()
 
   // ---- the scope this column is describing ---------------------------------------------------------------
@@ -126,10 +127,16 @@
     wasBusy = b
     return () => clearTimeout(flashTimer)
   })
-  const calcState = $derived(busy ? 'busy' : staged > 0 ? 'stale' : calcFlash ? 'flash' : 'rest')
+  // #140 — WAAROM `stale` EN NIET ALLEEN `staged`. Een schuif die wordt LOSGELATEN gaat meteen naar de motor
+  // (`applyValues`, zonder doorrekenen) en verdwijnt daarna uit `stagedValues`. De teller stond dan weer op 0
+  // en deze band viel terug op zijn ruststand — "Toont het laatst doorgerekende resultaat", in de rustige
+  // uitvoering — terwijl het beeld op dat moment juist NIET meer bij de invoer hoorde. App.svelte houdt die
+  // stand nu apart bij en geeft hem door als `stale`; `staged` telt alleen nog wat er nog te tellen valt.
+  const staleNow = $derived(!busy && (stale || staged > 0))
+  const calcState = $derived(busy ? 'busy' : staleNow ? 'stale' : calcFlash ? 'flash' : 'rest')
   const calcNote = $derived(
     calcState === 'busy' ? t('rc.calc.busy')
-      : calcState === 'stale' ? tf('rc.calc.stale', { n: staged })
+      : calcState === 'stale' ? (staged > 0 ? tf('rc.calc.stale', { n: staged }) : t('rc.calc.staleApplied'))
         : calcState === 'flash' ? t('rc.calc.done')
           : t('rc.calc.rest'))
 
@@ -1429,6 +1436,10 @@
     </div>
   {/if}
 
+  <!-- #140 — de ENIGE plek waar de "verouderd"-ontwerpen deze kolom raken. Wat StaleChrome eromheen tekent,
+       staat in components/output/stale/; deze kolom weet alleen DAT het beeld verouderd is, niet hoe dat
+       eruitziet. `count` is de teller van de rekenbalk, zodat beide hetzelfde getal noemen. -->
+  <StaleChrome stale={staleNow} count={staged} {oncalculate}>
   <div class="rc-result" class:opacity-60={busy}>
     {#if chartDef}
       {@const ci = CHART_INFO[chartDef.id]}
@@ -1763,6 +1774,7 @@
       </div>
     {/if}
   </div>
+  </StaleChrome>
 </div>
 
 <!-- ONE LEGEND, RENDERED UNDER THE CHART IT NAMES. Called once per panel with that panel's group out of

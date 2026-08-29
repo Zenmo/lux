@@ -1441,8 +1441,27 @@ export const LABELS = {
   'rc.calc.aria': { nl: 'Reken het jaar door met de huidige invoer', en: 'Calculate the year with the current inputs' },
   'rc.calc.rest': { nl: 'Toont het laatst doorgerekende resultaat', en: 'Showing the last calculated result' },
   'rc.calc.stale': { nl: '{n} wijziging(en) nog niet doorgerekend', en: '{n} change(s) not calculated yet' },
+  // #140: een LOSGELATEN schuif zit niet meer in `stagedValues` — de motor heeft hem al toegepast — maar het
+  // jaar is nog niet opnieuw gerekend. Die stand had geen eigen zin en viel terug op `rc.calc.rest`, dat het
+  // tegenovergestelde suggereert. Zonder telling, want er valt niets meer te tellen.
+  'rc.calc.staleApplied': { nl: 'Invoer gewijzigd, nog niet doorgerekend', en: 'Inputs changed, not calculated yet' },
   'rc.calc.busy': { nl: 'Bezig met doorrekenen…', en: 'Calculating…' },
   'rc.calc.done': { nl: 'Doorgerekend ✓', en: 'Calculated ✓' },
+
+  // --- "Het beeld is verouderd" (#140) --------------------------------------------------------------------
+  // De vijf ontwerpvarianten in components/output/stale/ delen deze rijen: welk ontwerp ook aanstaat, de
+  // WOORDEN zijn dezelfde, zodat een vergelijking over de vorm gaat en niet over de formulering.
+  'stale.badge': { nl: 'Niet doorgerekend', en: 'Not calculated' },
+  'stale.title': { nl: 'Verouderd resultaat', en: 'Outdated result' },
+  'stale.why': { nl: 'Deze grafieken tonen het laatst doorgerekende jaar, niet de instellingen die nu links staan.',
+    en: 'These charts show the last calculated year, not the settings currently on the left.' },
+  'stale.whyCount': { nl: '{n} wijziging(en) nog niet doorgerekend — deze grafieken tonen het laatst doorgerekende jaar.',
+    en: '{n} change(s) not calculated yet — these charts show the last calculated year.' },
+  /** Wat een schermlezer hoort zodra het beeld veroudert; de vorm-signalen hebben zelf geen tekst. */
+  'stale.status': { nl: 'Let op: de getoonde resultaten zijn verouderd. Reken het jaar door om ze bij te werken.',
+    en: 'Note: the results shown are outdated. Calculate the year to bring them up to date.' },
+  'stale.veilHint': { nl: 'Wijs het beeld aan om het scherp te zien', en: 'Point at the picture to see it sharp' },
+  'stale.watermark': { nl: 'VEROUDERD', en: 'OUTDATED' },
   'rc.opt.deadView': { nl: '{label} — niet beschikbaar', en: '{label} — not available' },
   'rc.tool.group': { nl: 'Wat de muis in de grafiek doet', en: 'What the pointer does on the chart' },
   'rc.tool.read': { nl: 'Aflezen — waarden lezen door over de grafiek te bewegen', en: 'Read — read values by hovering over the chart' },

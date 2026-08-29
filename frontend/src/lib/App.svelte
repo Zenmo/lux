@@ -19,6 +19,7 @@
   import EHubSelectionBanner from './components/input/EHubSelectionBanner.svelte'
   import CapacitySharingModal from './components/input/CapacitySharingModal.svelte'
   import Skeleton from './components/common/Skeleton.svelte'
+  import StaleVariantSwitcher from './components/output/stale/StaleVariantSwitcher.svelte' // stale-variants:switcher
   import Onboarding from './components/common/Onboarding.svelte'
   import Logo from './components/header/Logo.svelte'
   import HeaderLegend from './components/header/HeaderLegend.svelte'
@@ -37,10 +38,12 @@
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
+  import { initStaleVariant } from './staleVariants.svelte'
   import { applyControls, contractRequest, ehubState, pickCapacitySharingGc, resetCapacitySharingSettings, validateContract } from './ehub.svelte'
 
   initTheme()
   initLang()
+  initStaleVariant()   // #140: welk "verouderd resultaat"-ontwerp staat aan (?variant=…)
   setFavicon()
 
   // THE AREA CHOICE AS TWO ICONS (Auke, 27 Jul): "replace bedrijventerrein and woonwijk with a logo
@@ -802,6 +805,7 @@
       if (res.results) {
         data = res.results
         if (catalog) catalog.scenario = res.results.scenario
+        inputsChangedSinceRun = false   // #140: deze route herrekent aan de serverkant, dus het beeld is vers
       }
       resetCapacitySharingSettings()                       // f_resetCapacitySharingSettings na Voltooi
       setUiMode(ehubState.phase === 'ACTIVE' ? 'EHUB' : 'DEFAULT')
@@ -828,6 +832,7 @@
       if (res.results) {
         data = res.results
         if (catalog) catalog.scenario = res.results.scenario
+        inputsChangedSinceRun = false   // #140: deze route herrekent aan de serverkant, dus het beeld is vers
       }
       if (scopeSel?.kind === 'contract') { scopeSel = null; selectedGcId = null }
     } catch (e) {
@@ -1015,6 +1020,7 @@
     error = null
     selectedGcId = null
     scopeSel = null
+    inputsChangedSinceRun = false   // #140: een ander project begint met een vers doorgerekend beeld
     // A dataset switch is a MODEL RELOAD in the original, so every filter collection resets with it. Without
     // this, loop ids and manual picks from the previous project survive, match nothing, and the next filter is
     // rejected by f_applyFilter's zero rule — measured on 25 July switching bedrijventerrein → woonwijk.
@@ -1222,10 +1228,27 @@
   let stagedScenario = $state(null) // scenario name, waiting for the same press
   const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
 
+  // ── IS HET GETOONDE RESULTAAT NOG VAN DE HUIDIGE INVOER? (#140) ──────────────────────────────────────
+  // `staged` alleen kan die vraag NIET beantwoorden, en dat is de kern van issue #140. Een schuif die wordt
+  // losgelaten gaat via `onSliderCommit` meteen de motor in — met `recompute=false`, want het jaar rekenen
+  // hangt aan "Jaar doorrekenen" — en wordt daarna uit `stagedValues` GEHAALD (zie de uitleg daar: hem nog
+  // eens meesturen zou hem dubbel toepassen). Vanaf dat moment is `staged` weer 0 terwijl de modelstaat is
+  // veranderd en de grafieken nog het vorige jaar tekenen. De rekenbalk meldde dan "toont het laatst
+  // doorgerekende resultaat" in zijn RUSTSTAND, wat precies de verkeerde indruk geeft.
+  //
+  // Deze vlag houdt die stand apart bij: aan zodra er invoer verzet is, uit zodra er een verse doorrekening
+  // binnen is. Alleen paden die een NIEUWE volledige uitkomst opleveren zetten hem uit — `runCalculation`
+  // (de knop), de twee capaciteitsdeel-routes (die herrekenen aan de serverkant) en het laden van een
+  // dataset. Het bedrijfsscherm rekent zijn eigen aansluiting door, niet het gebied, en raakt hem dus niet.
+  let inputsChangedSinceRun = $state(false)
+  /** Wat de resultatenkolom krijgt: nog niet verstuurde bewerkingen ÓF verstuurde-maar-niet-doorgerekende. */
+  const resultsStale = $derived(staged > 0 || inputsChangedSinceRun)
+
   // Een schuif tijdens het SLEPEN alleen lokaal volgen: de motor wordt pas aangesproken als de knop wordt
   // losgelaten (oncommit), anders zou een sleep over de baan tientallen keren de modelstaat verzetten.
   function onSliderInput(id, value) {
     stagedValues = { ...stagedValues, [id]: value }
+    inputsChangedSinceRun = true
   }
 
   // Losgelaten knop: de motor VOERT de waarde UIT en meldt terug wat de standen daarna zijn. Er wordt hier
@@ -1259,6 +1282,10 @@
       const rest = { ...stagedValues }
       delete rest[id]
       stagedValues = rest
+      // ...en juist DAAROM moet #140's vlag hier omhoog: de waarde staat in het model, hij staat niet meer in
+      // de teller, en het jaar is nog niet gerekend. Zonder deze regel is dit het gat waar het beeld verouderd
+      // is terwijl niets op het scherm dat nog zegt.
+      inputsChangedSinceRun = true
       // Een schuif kan aansluitingen AAN of UIT zetten, en f_setActive haalt een uitgezette aansluiting uit
       // c_gridConnections — waar /geo overheen loopt. De publieke laadpalen zijn het zichtbare geval: op 0 %
       // staat er geen enkele op de kaart, op 100 % alle twintig. Daarom de kaartlaag opnieuw lezen na een
@@ -1299,6 +1326,7 @@
       if (freshGeo) geo = freshGeo
       stagedValues = {}
       stagedScenario = null
+      inputsChangedSinceRun = false   // #140: het beeld en de invoer horen weer bij elkaar
     } catch (e) {
       error = e.message
     } finally {
@@ -1828,7 +1856,7 @@
                `data` afhangen: de rekenknop hoort bij de staat die de motor nog MOET rekenen, niet bij de
                uitkomst die de kolom tekent. -->
           <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
-                        highlightId={selectedGcId} {baseline} {staged} oncalculate={runCalculation}
+                        highlightId={selectedGcId} {baseline} {staged} stale={resultsStale} oncalculate={runCalculation}
                         onback={() => { buildingSel = null; selectedGcId = null; scopeSel = null }} />
         {:else}
           <!-- De eerste lezing loopt nog, of hij is mislukt (dan staat de reden in de console). -->
@@ -1838,6 +1866,8 @@
     </div>
   {/if}
 </main>
+
+<StaleVariantSwitcher /><!-- stale-variants:switcher — het vergelijkingsharnas van #140, gaat niet mee naar main -->
 
 <style>
   /* ── THE TOP BAR STAYS ONE ROW (Auke, 27 Jul) ────────────────────────────────────────────────────
