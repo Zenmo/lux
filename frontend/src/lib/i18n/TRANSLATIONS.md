@@ -768,7 +768,7 @@ Reading the table:
 | | **Scope panel — one grid connection, one building/selection, one substation (A-16 sweep, 27 Jul)** | | |
 | 716 | `scope.net.season` | Seizoen | Season |
 | 717 | `scope.net.dayNight` | Dag/nacht | Day/night |
-| 718 | `scope.nodeType.LVLV` | LS-knooppunt | LV node |
+| 718 | `scope.nodeType.LVLV` | LS-verdeelkast | LV distribution cabinet |
 | 719 | `scope.nodeType.MVLV` | MS/LS-transformator | MV/LV transformer |
 | 720 | `scope.nodeType.MVMV` | MS-verdeelstation | MV distribution station |
 | 721 | `scope.nodeType.HVMV` | HS/MS-onderstation | HV/MV substation |

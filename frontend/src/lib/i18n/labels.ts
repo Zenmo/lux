@@ -977,7 +977,10 @@ export const LABELS = {
   // --- Scope panel — one grid connection, one building/selection, one substation (A-16 sweep, 27 Jul) -----------
   'scope.net.season': { nl: 'Seizoen', en: 'Season' },
   'scope.net.dayNight': { nl: 'Dag/nacht', en: 'Day/night' },
-  'scope.nodeType.LVLV': { nl: 'LS-knooppunt', en: 'LV node' },
+  /** SANCTIONED RENAME (Bas, 29 Aug 2026): was 'LS-knooppunt'. An LVLV node is the cabinet the low-voltage
+   *  legs fan out from, and 'verdeelkast' is what the team calls it; hyphenated like its MS sibling two
+   *  rows down. Re-frozen with the targeted equivalent of `freeze-nl.mjs --write` — not a silent edit. */
+  'scope.nodeType.LVLV': { nl: 'LS-verdeelkast', en: 'LV distribution cabinet' },
   'scope.nodeType.MVLV': { nl: 'MS/LS-transformator', en: 'MV/LV transformer' },
   'scope.nodeType.MVMV': { nl: 'MS-verdeelstation', en: 'MV distribution station' },
   'scope.nodeType.HVMV': { nl: 'HS/MS-onderstation', en: 'HV/MV substation' },
