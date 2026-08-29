@@ -137,11 +137,11 @@
 
   // Overlay-lagen van onder naar boven; de ondergrond wordt ONDER de eerste hiervan ingevoegd (net als flex-lab:
   // alleen de 'base'-raster verwisselen, nooit map.setStyle — dat zou alle GeoJSON-lagen wissen).
-  const OVERLAY_ORDER = ['parking-fill', 'parking-hatch', 'parking-line', 'houses-fill', 'houses-ovl-hatch', 'houses-sel-fill', 'houses-line', 'houses-sel', 'houses-ext', 'conns-fallback', 'sel-gc', 'grid-nodes']
+  const OVERLAY_ORDER = ['parking-fill', 'parking-hatch', 'parking-line', 'houses-fill', 'houses-ovl-hatch', 'houses-sel-fill', 'houses-line', 'houses-sel', 'houses-ext', 'sel-gc', 'grid-nodes']
   const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
-  // DE DRIE PUNT-LAGEN, en waarom ze een eigen lijst hebben: ze moeten ALTIJD bovenop liggen. Zie
+  // DE TWEE PUNT-LAGEN, en waarom ze een eigen lijst hebben: ze moeten ALTIJD bovenop liggen. Zie
   // `raiseMarkers()` — de 3D+-dakenlaag komt na hen de stapel in en zou ze anders toedekken.
-  const MARKER_LAYERS = ['conns-fallback', 'sel-gc', 'grid-nodes']
+  const MARKER_LAYERS = ['sel-gc', 'grid-nodes']
 
   // Minimale inline-stijl: een egale LUX-achtergrond zodat 'load' METEEN valt (los van netwerk); de raster-
   // ondergrond en de lagen komen erna async erbovenop.
@@ -164,7 +164,7 @@
     applySun()
   }
 
-  // ── GeoJSON-bronnen: trafo-knopen (punten) + huis-voetafdrukken + vangnet-stippen (huizen zonder pand) ──
+  // ── GeoJSON-bronnen: trafo-knopen (punten) + huis-voetafdrukken ────────────────────────────────────────
   // ratio = engine-BEREKENDE belasting (grootste piek / capaciteit) uit de bulk-/results-gridNodes-scalars
   // (L4.4); null zonder capaciteit of doorrekening — de knelpunt-modus kleurt er de modelknopen mee.
   function nodeFC(g) {
@@ -183,27 +183,20 @@
       }),
     }
   }
-  // Aansluitingen die GEEN voetafdruk kregen (synthetisch id, of pand niet gevonden) blijven een stip.
-  // Ze krijgen dezelfde kaartlaag-rang als de panden — anders zou een kaartlaag ze stilzwijgend weglaten,
-  // en juist daar zit in dit gebied de PV (de opwek hangt aan aansluitingen zonder BAG-pand).
-  function fallbackFC(g, b) {
-    const covered = new Set()
-    for (const f of b?.features ?? []) {
-      let ids = f.properties?.conn_ids
-      if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
-      for (const id of ids ?? []) covered.add(id)
-    }
-    const connRanks = overlayActive() ? (overlayPaint.connRanks ?? {}) : {}
-    return {
-      type: 'FeatureCollection',
-      features: (g?.connections ?? []).filter((c) => !covered.has(c.id) && !GIS_ASSET_TYPES.includes(c.gisType)).map((c) => {
-        const props = { id: c.id }
-        const rank = connRanks[c.id]
-        if (rank) props.ovl = rank
-        return { type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon, c.lat] }, properties: props }
-      }),
-    }
-  }
+  // GEEN VANGNET-STIP MEER VOOR AANSLUITINGEN ZONDER VOETAFDRUK (#157, Auke).
+  //
+  // Tot hier stond `fallbackFC()`: elke aansluiting uit /geo die in geen enkele BAG-voetafdruk viel, kreeg
+  // een grijze stip in de laag `conns-fallback`, plus een eigen legenda-rij. Die stip beweerde iets wat de
+  // engine niet zegt. "In geen voetafdruk" werd hier namelijk gemeten aan het GEOJSON-veld `conn_ids` van
+  // de statische pandenlaag, terwijl de pand->aansluiting-koppeling van de ENGINE komt
+  // (/geo.buildings[].gridConnectionIds; zie het blok `pandConns` in App.svelte, dat sinds 21 aug precies
+  // daarom de engine vóór de geojson zet). Op het bedrijventerrein wijzen elf van die 219 geojson-ids naar
+  // een aansluiting die de engine onder een ANDER, numeriek id kent — die elf aansluitingen zitten volgens
+  // de engine wel degelijk in een pand, en kregen hier tóch een losse grijze stip naast dat pand.
+  //
+  // De kaart volgt de engine: wat de engine in een pand plaatst, is dat pand op de kaart, en verder tekent
+  // deze laag niets. De GIS-assets (laadpaal/zonneveld/windpark/batterij) hielden hun eigen VLAK-lagen
+  // (`gis-assets`, hieronder) en zijn dus niet van de kaart verdwenen; ze stonden ook nooit in dit vangnet.
   const netFC = (n) => n && n.type === 'FeatureCollection' ? n : { type: 'FeatureCollection', features: [] }
 
   // ── Kaartlagen van de remake (OL_MapOverlayTypes, G4-②) ────────────────────────────────────────────────
@@ -299,8 +292,8 @@
     return expr
   }
   // Splitsing (21 aug): `applyOverlayPaint` zet alleen SCHILDER-eigenschappen, `applyOverlay` doet dat
-  // plus het opnieuw uploaden van de drie bronnen. Nodig omdat de SELECTIE nu in diezelfde drie paints zit
-  // (extrusie, vangnet-stip, trafoknoop): een klik moet ze hertekenen, maar hoeft de geojson niet opnieuw
+  // plus het opnieuw uploaden van de twee bronnen. Nodig omdat de SELECTIE nu in diezelfde paints zit
+  // (extrusie, trafoknoop): een klik moet ze hertekenen, maar hoeft de geojson niet opnieuw
   // door de bus te sturen. applySelection roept daarom de paint-helft aan, en niets anders.
   function applyOverlayPaint() {
     if (!map || !loaded) return
@@ -343,23 +336,7 @@
       map.setPaintProperty('grid-nodes', 'circle-stroke-width',
         withSel(isSelNode(), 3.5, !nodeOn && knelpunt ? gnKnelStroke : 2))
     }
-    // Aansluitingen zonder voetafdruk: kleur mee, en groeien met de rang (tweede, niet-kleur-cue).
-    if (map.getLayer('conns-fallback')) {
-      const connBase = on ? ovlMatch(colors, tok('--lux-text-muted', '#b9b7b0')) : tok('--lux-text-muted', '#b9b7b0')
-      map.setPaintProperty('conns-fallback', 'circle-color', withSel(isSelConn(), selColor(), connBase))
-      // ÉÉN zoom-`interpolate`, met de keuze in de STOPWAARDEN — niet twee interpolates in een `case`.
-      // MapLibre staat maar één zoom-gestuurde step/interpolate per expressie toe: schrijf je
-      // `['case', gekozen?, interpolate(...), interpolate(...)]`, dan keurt setPaintProperty de hele
-      // waarde af ("Only one zoom-based step or interpolate subexpression may be used") en houdt de laag
-      // stilzwijgend de straal die hij al had. Dat gebeurde hier sinds 21 aug, in álle standen: noch de
-      // rang-dikte van de kaartlaag noch de groei bij selectie kwam nog aan. Zo omgeschreven gelden ze
-      // allebei weer, met exact dezelfde getallen (12 -> 3.4/6.4 gekozen, 1.5/3.5 of rang-breedte niet).
-      map.setPaintProperty('conns-fallback', 'circle-radius', ['interpolate', ['linear'], ['zoom'],
-        12, withSel(isSelConn(), 3.4, on ? ['*', 1.4, ovlMatch(widths, 1)] : 1.5),
-        16, withSel(isSelConn(), 6.4, on ? ['*', 2.4, ovlMatch(widths, 1)] : 3.5)])
-      map.setPaintProperty('conns-fallback', 'circle-opacity', withSel(isSelConn(), 1, on ? 0.9 : 0.65))
-      map.setPaintProperty('conns-fallback', 'circle-stroke-width', withSel(isSelConn(), 1.6, 0))
-    }
+    // Hier stond de kleuring van de vangnet-stippen (`conns-fallback`) — die laag bestaat niet meer, zie #157.
   }
 
   function applyOverlay() {
@@ -367,7 +344,6 @@
     if (!map || !loaded) return
     applyParking()
     map.getSource('houses')?.setData(buildingsFC(buildings))
-    map.getSource('conns-fallback')?.setData(fallbackFC(geo, buildings))
     map.getSource('grid-nodes')?.setData(nodeFC(geo))
   }
 
@@ -378,10 +354,11 @@
   // daarna is de ring teruggezet zonder de kleur weer weg te halen. Ze doen namelijk niet hetzelfde:
   //
   //   DE KLEUR zegt WELK OBJECT gekozen is. Het object zelf kleurt — het pand (2D-vulling, 3D-extrusie én
-  //   3D+-dak), de trafoknoop, en de vangnet-stip van een aansluiting zonder voetafdruk. Eén selectiekleur
-  //   voor alle vier: `--lux-map-selected`. Dat token stond al in de stijlgids — het is de selectiekleur
-  //   van het origineel — met de aantekening "these tokens have no consumer yet; they are declared for the
-  //   map unit that will wire them" (lux/lux-tokens.css). Dit is die eenheid.
+  //   3D+-dak) en de trafoknoop. Eén selectiekleur voor allebei: `--lux-map-selected`. Dat token stond al
+  //   in de stijlgids — het is de selectiekleur van het origineel — met de aantekening "these tokens have
+  //   no consumer yet; they are declared for the map unit that will wire them" (lux/lux-tokens.css). Dit
+  //   is die eenheid. (De vangnet-stip van een aansluiting zonder voetafdruk kleurde hier tot #157 mee;
+  //   die laag is weg, dus de selectie heeft er niets meer te kleuren.)
   //
   //   DE RING (`sel-gc`) zegt WELK ADRES actief is. Een cirkel met doorzichtige vulling en een accent-rand,
   //   één per aansluiting van het gekozen pand: radius 8 + rand 3 voor het ACTIEVE adres, 5 + 1.6 voor de
@@ -393,9 +370,9 @@
   // het ADRES BINNEN die keuze.
   //
   // KLEURENBLIND-REGEL (DESIGN.md): de kleur staat er nooit alleen voor. Het pand houdt zijn dikke omtrek,
-  // de trafo groeit en krijgt een dikkere halo, de stip groeit en krijgt een rand, en de ring is per
-  // definitie vorm. Dat is nodig ook: met een kaartlaag aan kleurt viridis-klasse 1 (#fde725) vlakbij deze
-  // selectiegele (#ffff00), en dan is de VORM het verschil.
+  // de trafo groeit en krijgt een dikkere halo, en de ring is per definitie vorm. Dat is nodig ook: met een
+  // kaartlaag aan kleurt viridis-klasse 1 (#fde725) vlakbij deze selectiegele (#ffff00), en dan is de VORM
+  // het verschil.
   /** De ringen: één punt per aansluiting van het gekozen pand, `active` = 1 voor het adres dat open staat. */
   function selGcFC() {
     const ids = new Set(selection?.gcIds ?? [])
@@ -416,10 +393,9 @@
       ? selection.pandids.map(String)
       : (selection?.pandid ? [String(selection.pandid)] : [])
   }
-  // Drie predicaten voor de drie soorten object. `to-string` omdat de engine node- en aansluit-ids zowel
+  // Predicaten per soort object. `to-string` omdat de engine node- en aansluit-ids zowel
   // numeriek ("1122", de enquête-GC's) als tekstueel serveert, en `in` niet over types heen vergelijkt.
   const isSelPand = () => ['in', ['get', 'pandid'], ['literal', selPandIds()]]
-  const isSelConn = () => ['in', ['to-string', ['get', 'id']], ['literal', (selection?.gcIds ?? []).map(String)]]
   // De asset-vlakken lichten ook op bij een KALE klik op een aansluiting (selection.gcId), niet alleen wanneer
   // die aansluiting in een pand-, filter- of e-hub-selectie zit. Elke asset is EEN feature (MultiPolygon), dus
   // de vier molens van WF1 gaan samen aan.
@@ -449,7 +425,7 @@
     if (map.getLayer('sel-gc')) {
       map.setPaintProperty('sel-gc', 'circle-stroke-color', tok('--lux-accent-strong', '#6cc5c9'))
     }
-    // De extrusie, de vangnet-stip en de trafoknoop delen hun schilder-eigenschap met de kaartlaag, dus
+    // De extrusie en de trafoknoop delen hun schilder-eigenschap met de kaartlaag, dus
     // die gaan via dezelfde helper — de paint-helft, zonder de bronnen opnieuw te uploaden.
     applyOverlayPaint()
   }
@@ -530,7 +506,7 @@
     if (!congestie || map.getSource('congestie')) return
     map.addSource('congestie', { type: 'geojson', data: congestieFC(congestie) })
     // onderop (net boven de ondergrond, onder de panden/net) zodat lijnen/stations leesbaar blijven.
-    const before = ['houses-fill', 'conns-fallback', 'grid-nodes'].find((id) => map.getLayer(id))
+    const before = ['houses-fill', 'grid-nodes'].find((id) => map.getLayer(id))
     map.addLayer({
       id: 'congestie-fill', type: 'fill', source: 'congestie',
       layout: { visibility: showCongestie ? 'visible' : 'none' },
@@ -574,7 +550,7 @@
   function addStoringenLayers() {
     if (!storingen || map.getSource('storingen')) return
     map.addSource('storingen', { type: 'geojson', data: storingenFC(storingen) })
-    const before = ['houses-fill', 'conns-fallback', 'grid-nodes'].find((id) => map.getLayer(id))
+    const before = ['houses-fill', 'grid-nodes'].find((id) => map.getLayer(id))
     map.addLayer({
       id: 'storingen-fill', type: 'fill', source: 'storingen',
       layout: { visibility: showStoringen ? 'visible' : 'none' },
@@ -615,7 +591,7 @@
     if (!feeders || map.getSource('feeders')) return
     map.addSource('feeders', { type: 'geojson', data: feedersFC(feeders) })
     // onder de panden/net (net boven congestie/storingen) zodat gebouwen en netlijnen leesbaar blijven.
-    const before = ['houses-fill', 'conns-fallback', 'grid-nodes'].find((id) => map.getLayer(id))
+    const before = ['houses-fill', 'grid-nodes'].find((id) => map.getLayer(id))
     const vis = showFeeders ? 'visible' : 'none'
     map.addLayer({
       id: 'feeders-fill', type: 'fill', source: 'feeders',
@@ -904,7 +880,6 @@
     // Grondvlakken eerst: de parkeervlakken horen ONDER de panden, en stijlvolgorde is tekenvolgorde.
     addParkingLayers()
     map.addSource('houses', { type: 'geojson', data: buildingsFC(buildings), promoteId: 'pandid' })
-    map.addSource('conns-fallback', { type: 'geojson', data: fallbackFC(geo, buildings) })
     map.addSource('grid-nodes', { type: 'geojson', data: nodeFC(geo) })
 
     // 2D-voetafdruk (fill) — de standaard-weergave; teal accent zoals de flex-lab-referentie.
@@ -958,16 +933,8 @@
         'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.9,
       },
     })
-    // Vangnet-stippen voor aansluitingen zonder voetafdruk.
-    map.addLayer({
-      id: 'conns-fallback', type: 'circle', source: 'conns-fallback',
-      paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 1.5, 16, 3.5],
-        'circle-color': tok('--lux-text-muted', '#b9b7b0'), 'circle-opacity': 0.65,
-      },
-    })
     // Aansluitingen van het GESELECTEERDE pand: ring per adres, dikkere ring voor het actieve adres.
-    // Staat BOVEN de extrusie en de vangnet-stip, zodat hij ook in 3D leesbaar blijft; de gekleurde
+    // Staat BOVEN de extrusie, zodat hij ook in 3D leesbaar blijft; de gekleurde
     // vulling eronder blijft gewoon staan (zie het selectieblok hierboven — kleur = keuze, ring = adres).
     map.addSource('sel-gc', { type: 'geojson', data: selGcFC() })
     map.addLayer({
@@ -1015,9 +982,6 @@
       map.on('mouseleave', lyr, clear)
       map.on('click', lyr, clickHouse)
     }
-    map.on('mouseenter', 'conns-fallback', pointer)
-    map.on('mouseleave', 'conns-fallback', clear)
-    map.on('click', 'conns-fallback', (e) => { const f = e.features?.[0]; if (f) onselect?.(f.properties.id) })
     // Model-trafoknoop: klik opent het per-scope-detailpaneel (L5.4). Ná de pand-handlers geregistreerd,
     // zodat bij overlap (knoop óp een pand) de trafo wint; _netHit voorkomt dat de achtergrond-klik wist.
     map.on('mouseenter', 'grid-nodes', pointer)
@@ -1031,7 +995,6 @@
 
   function refreshData() {
     map.getSource('houses')?.setData(buildingsFC(buildings))
-    map.getSource('conns-fallback')?.setData(fallbackFC(geo, buildings))
     map.getSource('grid-nodes')?.setData(nodeFC(geo))
     refreshParking()
   }
@@ -1044,13 +1007,13 @@
    * WAAROM DIT MOET. De dakenlaag is `renderingMode: '3d'` en gaat ACHTERAAN de stijl de kaart in
    * (roofs.js) — bewust, want de kabellijnen en de congestie-/storingsvlakken worden pas ná
    * `addLayersOnce()` toegevoegd en staan daarom óók achteraan; grondvlakken horen niet over een gebouw.
-   * Maar daarmee kwamen de daken ook boven de drie PUNT-lagen, en die horen er juist wél overheen.
+   * Maar daarmee kwamen de daken ook boven de PUNT-lagen, en die horen er juist wél overheen.
    * MapLibre tekent alles na de eerste 3D-laag zonder dieptetest, puur in stijlvolgorde, dus "erboven"
    * is hier letterlijk "later in de lijst". Met een dakdekking van 0,92 verdween de selectiering onder
    * het dak zodra je in 3D een pand aanklikte — het zag eruit alsof hij áchter het gebouw zat.
    *
    * `moveLayer(id)` zonder tweede argument zet een laag achteraan; in bronvolgorde doorlopen houdt de
-   * onderlinge stapeling van de drie intact (stip < ring < trafoknoop).
+   * onderlinge stapeling intact (ring < trafoknoop).
    */
   function raiseMarkers() {
     if (!map || !map.getLayer(ROOF_LAYER_ID)) return
@@ -1203,7 +1166,6 @@
 
   function retokenize() {
     if (!map) return
-    if (map.getLayer('conns-fallback')) map.setPaintProperty('conns-fallback', 'circle-color', tok('--lux-text-muted', '#b9b7b0'))
     if (map.getLayer('grid-nodes')) map.setPaintProperty('grid-nodes', 'circle-stroke-color', tok('--lux-surface', '#1d1d1b'))
     // De pand- en knoopkleuren zitten in applyOverlay: die kiest tussen de LUX-tokens (DEFAULT) en de
     // kaartlaag-schaal, zodat een thema-wissel een actieve kaartlaag niet overschrijft.
@@ -1332,12 +1294,9 @@
   //
   // De tellingen zijn afgeleid, niet geteld tijdens het tekenen: één keer per datawissel.
   const legendBuildingCount = $derived((buildings?.features ?? []).length)
-  // Aansluitingen zonder BAG-voetafdruk = precies de features van de laag `conns-fallback` (grijze stip).
-  const legendFallbackCount = $derived.by(() => {
-    const covered = new Set()
-    for (const f of buildings?.features ?? []) for (const id of connIdsOf(f.properties)) covered.add(id)
-    return (geo?.connections ?? []).filter((c) => !covered.has(c.id)).length
-  })
+  // Hier stond `legendFallbackCount`: het aantal aansluitingen zonder BAG-voetafdruk, oftewel het aantal
+  // grijze stippen. De rij is met de stippen meegegaan (#157) — een legenda die een symbool belooft dat de
+  // kaart niet tekent, is erger dan een kortere legenda (zelfde reden als de drie net-stations op 20 aug).
   // Telt wat er STAAT, niet wat er in het antwoord zit: de SUBMV-knopen worden niet getekend (zie nodeFC).
   const legendNodeCount = $derived((geo?.gridNodes ?? []).filter((n) => n.type !== 'SUBMV').length)
   // Hoeveel panden zijn er gekleurd als selectie (`houses-sel-fill` + `houses-sel`)? Eén bij een pandklik,
@@ -1495,9 +1454,7 @@
     base.push(overlayOn
       ? { label: t('map.legend.buildingOverlay'), shape: 'square', count: legendBuildingCount }
       : { label: t('map.legend.building'), shape: 'square', color: 'var(--lux-accent-fill)', count: legendBuildingCount })
-    if (legendFallbackCount) {
-      base.push({ label: t('map.legend.gcNoBuilding'), shape: 'dot', color: 'var(--lux-text-muted)', count: legendFallbackCount })
-    }
+    // Hier stond de rij "Aansluiting zonder pand" (de grijze stip). Weg met de laag zelf, #157.
     if (legendNodeCount) {
       base.push({
         label: t(knelpunt ? 'map.legend.trafoByLoad' : 'map.legend.trafoByType'),
