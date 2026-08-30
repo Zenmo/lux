@@ -1,17 +1,16 @@
 <script>
-  // ICOON ALLEEN (Auke, 27 juli). De knop toonde het WOORD "Licht" / "Donker" naast het icoon; in een kop
-  // die inmiddels drie keuzelijsten, vier knoppen en twee logo's draagt is dat woord de duurste pixel van
-  // de rij. Het woord is niet weg — het staat in de tooltip én in het aria-label, dus muisgebruiker en
-  // schermlezer horen precies hetzelfde als eerst.
+  // Icon only, no visible word: the tooltip and aria-label carry the word instead, since a header
+  // carrying three choice lists, four buttons and two logos has no room to spare for it. Mouse users
+  // and screen readers still hear exactly the same thing as before.
   //
-  // KLEUR DRAAGT HIER NIETS (staande regel, Auke is kleurenblind): welk thema actief is lees je aan de
-  // VORM van het icoon — een zon (licht thema actief) of een maan (donker thema actief) — en aan de tekst
-  // in de tooltip/aria. Er is geen kleurverschil tussen de twee standen.
+  // Colour carries nothing here (colourblind-safe): which theme is active reads from the icon's
+  // SHAPE — a sun (light theme active) or a moon (dark theme active) — and from the tooltip/aria text.
+  // There is no colour difference between the two states.
   import { themeState, toggleTheme } from '../../theme.svelte.js'
   import { t } from '../../i18n/labels'
 
-  // Eén zin, en die zegt zowel waar je staat als waar je heen gaat: "Schakel naar licht thema" staat op de
-  // maan-knop (dus: nu donker), "Schakel naar donker thema" op de zon-knop (dus: nu licht).
+  // One sentence says both where you are and where you're going: "Switch to light theme" appears on
+  // the moon button (so: currently dark), "Switch to dark theme" on the sun button (so: currently light).
   const hint = $derived(t(themeState.current === 'dark' ? 'theme.toLight' : 'theme.toDark'))
 </script>
 
@@ -33,7 +32,7 @@
 </button>
 
 <style>
-  /* Zonder label is de 6/10-padding van .nd-theme-toggle scheef; dit maakt er een vierkantje van dat
-     naast de ronde ?-knop (32 px) en de LEGENDA/Lagen-pillen (32 px) op dezelfde lijn staat. */
+  /* Without a text label, .nd-theme-toggle's asymmetric padding looks off; this makes it a square
+     that lines up with the round ? button and the LEGEND/Layers pills (all 32px). */
   .nd-theme-toggle--icon { padding: 0; width: 29px; height: 29px; justify-content: center; gap: 0; }
 </style>
