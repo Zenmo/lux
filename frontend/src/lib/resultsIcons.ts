@@ -21,9 +21,7 @@ const PATHS: Readonly<Record<string, string>> = {
   co2: '<circle cx="12" cy="12" r="3.8"/><circle cx="4.2" cy="12" r="2.3"/><circle cx="19.8" cy="12" r="2.3"/><path d="M6.5 12h1.7M15.8 12h1.7"/>',
 
   play: '<circle cx="12" cy="12" r="8.8"/><path fill="currentColor" stroke="none" d="m10 7.9 6 4.1-6 4.1V7.9Z"/>',
-  // The one Profielen reading view, and the only glyph in this set that names a CONTAINER rather than a
-  // quantity: a framed panel with a tab strip across the top and a profile drawn in the body — one view,
-  // several pages. Same drawing language as its neighbours (24x24, no fill, currentColor stroke).
+  // A framed panel with a tab strip and a profile line — the only glyph here for a container view rather than a quantity.
   fullsim: '<rect x="2.8" y="3.8" width="18.4" height="16.4" rx="2"/><path d="M2.8 9.2h18.4"/><rect x="5.2" y="5.6" width="5" height="2" rx="0.8" fill="currentColor" stroke="none"/><path d="M5.6 16.8q2.4-4.6 4.8 0t4.8-3.4"/>',
   imexp: '<path d="M3.4 8.4h14.2"/><path d="m13.8 4.6 3.8 3.8-3.8 3.8"/><path d="M20.6 15.6H6.4"/><path d="m10.2 11.8-3.8 3.8 3.8 3.8"/>',
   consprod: '<path d="M7.6 20.4V4.6"/><path d="m3.8 8.4 3.8-3.8 3.8 3.8"/><path d="M16.4 3.6v15.8"/><path d="m12.6 15.6 3.8 3.8 3.8-3.8"/>',
@@ -64,7 +62,7 @@ const PATHS: Readonly<Record<string, string>> = {
   read: '<path d="M6.4 3.4v13.2l3.2-3.1 2.1 4.9 2.6-1.1-2-4.7h4.4Z"/><path d="M20.2 3.6v16.8"/>',
   zoom: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 5.4 5.4"/><path d="M7.6 10.6h6"/><path d="M10.6 7.6v6"/>',
   pan: '<path d="M3.4 12h17.2"/><path d="m7.2 8.2-3.8 3.8 3.8 3.8"/><path d="m16.8 8.2 3.8 3.8-3.8 3.8"/>',
-  // één gedeelde y-as: twee ongelijke staven tussen één vloer en één plafond — het plafond is het punt.
+  // Shared y-axis: two mismatched bars between one floor and one ceiling — the ceiling is the point.
   ylock: '<path d="M3.4 5.2h17.2M3.4 20.6h17.2"/><rect x="6.2" y="10.4" width="4.8" height="10.2" rx="0.8" fill="currentColor" stroke="none"/><rect x="13" y="14.8" width="4.8" height="5.8" rx="0.8" fill="currentColor" stroke="none"/>',
   search: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 5.4 5.4"/>',
   check: '<path d="m4.6 12.4 5 5.2 9.8-11"/>',
