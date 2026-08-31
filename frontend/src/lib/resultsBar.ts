@@ -26,6 +26,8 @@ export interface DimCtx {
   ecCarriers: readonly string[]   // active energy-cost carriers off the payload
   co2Carriers: readonly string[]  // active CO2 carriers off the payload
   fullYear: boolean               // run covers >= 8760 h
+  /** `J_RapidRunData.storeTotalAssetFlows` off the payload (charts.ts) — see `periodChoicesFor`. */
+  storeTotalAssetFlows: boolean
 }
 
 export interface Opt {
@@ -91,6 +93,14 @@ export const PERIOD_OPTS: Readonly<Record<string, Opt>> = {
   pwZomer: { id: 'pwZomer', labelKey: 'rc.period.peakWeekFeedin', icon: 'peak-week-low' },
   pdWinter: { id: 'pdWinter', labelKey: 'rc.period.peakDayOfftake', icon: 'peak-day-high' },
   pdZomer: { id: 'pdZomer', labelKey: 'rc.period.peakDayFeedin', icon: 'peak-day-low' },
+  // THE SAME FOUR WINDOWS WHEN THE ENGINE STORED NO PER-DEVICE PROFILE (`storeTotalAssetFlows` off): the
+  // engine's own FIXED summer and winter week (`am_assetFlowsSummerWeek_kW` / `...WinterWeek...`, always
+  // 0.25 h over 168 h) instead of a peak week searched for in the year. A calendar icon rather than a peak
+  // one, for the same reason the name changes: nothing was searched for. See `periodChoicesFor`.
+  wZomer: { id: 'wZomer', labelKey: 'common.summerWeek', icon: 'cal-week' },
+  wWinter: { id: 'wWinter', labelKey: 'common.winterWeek', icon: 'cal-week' },
+  dZomer: { id: 'dZomer', labelKey: 'rc.period.summerDay', icon: 'cal-day' },
+  dWinter: { id: 'dWinter', labelKey: 'rc.period.winterDay', icon: 'cal-day' },
   dag: { id: 'dag', labelKey: 'rc.period.daytime', icon: 'sun' },
   nacht: { id: 'nacht', labelKey: 'rc.period.night', icon: 'moon' },
   weekdagen: { id: 'weekdagen', labelKey: 'common.weekdays', icon: 'weekdays' },
@@ -215,13 +225,42 @@ export function carrierChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: s
   }
 }
 
+/**
+ * THE PERIODE LIST, AND WHY TWO OF THE FOUR CHARTS HAVE TWO OF THEM (issue #153).
+ *
+ * A period may only be offered where the engine kept data that can answer it, and for two charts that is a
+ * question about `J_RapidRunData.storeTotalAssetFlows` — the flag that decides whether the per-device
+ * accumulators were kept per quarter-hour (35 040 samples) or as 365 daily averages. What each period needs:
+ *
+ *   Net year balance          `am_totalBalanceAccumulators_kW[ELECTRICITY]`, always 0.25 h    NOT flag-bound
+ *   Per-device YEAR series    `am_assetFlowsAccumulators_kW`, 0.25 h on / 24 h off            FLAG-BOUND
+ *   Per-device WEEK series    `am_assetFlowsSummerWeek_kW` / `...WinterWeek...`, always 0.25 h over 168 h
+ *                                                                                             NOT flag-bound
+ *   Battery week slice        serializer `batteryWeekOf` — peak week on, FIXED week off        FLAG-BOUND
+ *
+ * So the flag never takes a period away; it changes WHICH WEEK two of them name. With the profile stored,
+ * the four windows are peaks searched for in the year (Piekweek/Piekdag, afname and invoeding). Without it,
+ * a per-device peak cannot be searched for — daily averages have no peak quarter-hour — and what the engine
+ * does have is its own fixed summer and winter week, which is what those options are then called.
+ *
+ * TOTALEN and NETBELASTING do not move: both read `yearBalance_kW`, which is always full resolution, so
+ * their peak weeks and duration curves are as findable with the flag off as with it on.
+ *
+ * As it stands the right-hand column is unreachable: the engine passes `true` at all three construction
+ * sites and the rule that would set it false is commented out in the `J_RapidRunData` constructor. The check
+ * is here for when that changes — and reading it off the payload (charts.ts `storeTotalAssetFlows`) is what
+ * makes the list follow the engine rather than a second opinion held here.
+ */
 export function periodChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: string | null } {
   switch (sel.chart) {
     case 'profielen': {
       // Feedback batch 1: Live is a week or a day; the reading view gets the year and the four peaks. The
       // period belongs to the VIEW and not to the page, so turning from Consumptie/Productie to Import/Export
       // keeps the window you are standing in — that is half of what merging them buys.
-      const set = sel.view === 'live' ? ['week', 'oneDay'] : ['jaar', 'pwWinter', 'pwZomer', 'pdWinter', 'pdZomer']
+      const windows = ctx.storeTotalAssetFlows
+        ? ['jaar', 'pwWinter', 'pwZomer', 'pdWinter', 'pdZomer']
+        : ['jaar', 'wZomer', 'wWinter', 'dZomer', 'dWinter']
+      const set = sel.view === 'live' ? ['week', 'oneDay'] : windows
       return { opts: of(set, PERIOD_OPTS), lock: null }
     }
     case 'aansluitingen':
@@ -230,7 +269,10 @@ export function periodChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: st
     case 'netbelasting':
       if (sel.view === 'heatmap') return { opts: [], lock: null }
       return { opts: of(['jaar', 'seizoen', 'dagnacht', 'weekweekend'], PERIOD_OPTS), lock: null }
-    case 'batteries': return { opts: of(['jaar', 'pwWinter', 'pwZomer'], PERIOD_OPTS), lock: null }
+    // Opslag branches on the flag in the SERIALIZER, not here: `batteryWeekOf` fills the same two slots from
+    // the peak week or from the fixed week depending on it. These two names follow that choice.
+    case 'batteries':
+      return { opts: of(ctx.storeTotalAssetFlows ? ['jaar', 'pwWinter', 'pwZomer'] : ['jaar', 'wZomer', 'wWinter'], PERIOD_OPTS), lock: null }
     default: return { opts: [], lock: null }
   }
 }

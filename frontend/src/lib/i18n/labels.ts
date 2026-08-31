@@ -1416,6 +1416,8 @@ export const LABELS = {
   'rc.period.peakWeekFeedin': { nl: 'Piekweek invoeding', en: 'Peak week feed-in' },
   'rc.period.peakDayOfftake': { nl: 'Piekdag afname', en: 'Peak day offtake' },
   'rc.period.peakDayFeedin': { nl: 'Piekdag invoeding', en: 'Peak day feed-in' },
+  'rc.period.summerDay': { nl: 'Zomerdag', en: 'Summer day' },
+  'rc.period.winterDay': { nl: 'Winterdag', en: 'Winter day' },
   'rc.period.daytime': { nl: 'Overdag', en: 'Daytime' },
   'rc.period.night': { nl: "'s Nachts", en: 'At night' },
   'rc.sent.showing': { nl: 'Toont:', en: 'Showing:' },

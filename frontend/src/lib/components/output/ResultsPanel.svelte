@@ -16,7 +16,7 @@
     energyCostsOption, energyCostsTotals, capexOpexKpis, connectionCostsOption, totalCostsOption,
     monthlyBalanceOption, assetFlowsOption, hasAssetFlows, weekDaySlice,
     gtoOption, gelijktijdigheidOption, gtoSaving, seriesName, weekMembersOption, dayMembersOption,
-    yearFlowsOption, yearFlowSeries, hasYearFlows, yearFlowsZoomable, assetFlowLabel, assetFlowColorVar,
+    yearFlowsOption, yearFlowSeries, hasYearFlows, yearFlowsZoomable, storeTotalAssetFlows, assetFlowLabel, assetFlowColorVar,
     weekFlowsOption, dayFlowsOption, weekFlowSeries, hasWeekFlows,
     type NetLoadMode, type WeekSlice, type TotalsCarrier, type SankeyData, type NetLoadData,
     type BatteriesData, type BatteryMode, type Co2Data, type CostsData, type AssetFlow,
@@ -30,7 +30,8 @@
     stateOf, optionsOf, currentOpt, ensure, pick, pickPage, pickViewPage, pageOpt, sameSel, modeOptions,
     chartOptions, optDead, viewsFor, viewOptionsFor, viewOptId } from '../../resultsBar'
   import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
-    windowBars, flowLegendRows, gridCurveRows, gridMasksFor, type BarSpec, type NetStats } from '../../resultsData'
+    windowBars, flowLegendRows, gridCurveRows, gridMasksFor, periodShape, fixedWeeksOf, fixedDayIndex,
+    type BarSpec, type NetStats } from '../../resultsData'
 
   // ── What this column reads ────────────────────────────────────────────────────────────────────────────
   // Its data comes from the TYPESAFE API: `GET /results-data`, whose shape is the Kotlin `ResultsData` in
@@ -117,7 +118,16 @@
   const bal = $derived(data.yearBalance_kW ?? [])
   const ecCarriers = $derived<string[]>((data.costs?.energy?.carriers ?? []).map((c) => c.carrier ?? ''))
   const co2Carriers = $derived<string[]>((data.co2?.carriers ?? []).map((c) => c.carrier ?? ''))
-  const ctx = $derived<DimCtx>({ ecCarriers, co2Carriers, fullYear: isFullYear })
+  /**
+   * What the engine kept for THIS run — the flag the Periode list is built from (resultsBar
+   * `periodChoicesFor`). It is a property of the payload in front of us, so it is re-read on every scope the
+   * reader clicks: a connection whose asset flows came back as daily averages gets the fixed-week names, one
+   * with the full profile gets the peak names, without either list being decided here.
+   */
+  const fullAssetFlows = $derived(storeTotalAssetFlows(data.assetFlows))
+  /** Where the engine's fixed summer/winter week start, when this payload can say — see `fixedWeeksOf`. */
+  const fixedWeeks = $derived(fixedWeeksOf(data.batteries))
+  const ctx = $derived<DimCtx>({ ecCarriers, co2Carriers, fullYear: isFullYear, storeTotalAssetFlows: fullAssetFlows })
 
   function deltaText(key: keyof KpiRows, fmt: (n: number) => string, ppMode = false): string {
     if (!baseline || data.scenario === 'Huidige situatie') return ''
@@ -297,7 +307,7 @@
   let chartRange = $state<{ min: number; max: number } | null>(null)
   $effect(() => { void sel.chart; void sel.view; void sel.page; void sel.carrier; void sel.period; void data; chartRange = null })
 
-  const winFull = $derived(sel.period ? resolveWin(sel.period, bal, timeStep) : null)
+  const winFull = $derived(sel.period ? resolveWin(sel.period, bal, timeStep, fixedWeeks) : null)
   // the reported range is in the axis's own units (hours of the year for the year chart)
   const winSel = $derived.by<ReturnType<typeof resolveWin>>(() => {
     if (!chartRange || !winFull) return winFull
@@ -307,10 +317,22 @@
   })
   const maskSel = $derived(sel.period ? maskFor(sel.period, timeStep) : null)
   const perDay = $derived(Math.round(24 / timeStep))
-  const profWeek = $derived<WeekSlice | undefined>(sel.period === 'pwZomer' || sel.period === 'pdZomer' ? data.summerWeek : data.winterWeek)
+  /**
+   * WHAT THE CURRENT PERIOD NAMES — which of the two weeks, whether it is the engine's fixed one, whether a
+   * day of it (resultsData `periodShape`). Read once here; everything below asks this instead of the period
+   * id, which is what let the fixed-week pair join without a second set of string comparisons (issue #153).
+   */
+  const profShape = $derived(periodShape(sel.period))
+  const profWeek = $derived<WeekSlice | undefined>(profShape.side === 'summer' ? data.summerWeek : data.winterWeek)
   const profDayIdx = $derived.by<number>(() => {
-    if (sel.period !== 'pdWinter' && sel.period !== 'pdZomer' && sel.period !== 'oneDay') return 0
-    const dir = sel.period === 'pdZomer' ? 'feedin' : 'delivery'
+    if (!profShape.day) return 0
+    const dir = profShape.side === 'summer' ? 'feedin' : 'delivery'
+    // A FIXED week's day is the extreme of that week, and `resolveWin` windows the same day off the same
+    // number — the week is one of fifty-two and has no year-wide peak to be mapped onto.
+    if (profShape.fixed) {
+      const w = resolveWin(profShape.week ?? '', bal, timeStep, fixedWeeks)
+      return w ? fixedDayIndex(bal, timeStep, w.from, dir) : 0
+    }
     const ws = resolveWin(dir === 'delivery' ? 'pwWinter' : 'pwZomer', bal, timeStep)
     const ds = peakDayStart(bal, timeStep, dir)
     if (ws == null || ds == null) return 0
@@ -321,7 +343,7 @@
     // "00:00..24:00"; the dates on it now name the day out loud, so it has to be the right one.
     return Math.max(0, Math.min(6, Math.round((ds - ws.from) / perDay)))
   })
-  const profIsDay = $derived(sel.period === 'pdWinter' || sel.period === 'pdZomer' || sel.period === 'oneDay')
+  const profIsDay = $derived(profShape.day)
   /**
    * WHERE IN THE YEAR THE DRAWN WEEK SLICE STARTS, in hours — what lets the peak-week and peak-day axes name
    * a real date instead of counting "ma..zo" or "d1..d7" from their own left edge.
@@ -332,12 +354,11 @@
    * that same number already decides which quarter-hours the key figures above are summed over. So the date
    * on the axis and the numbers beside it describe one and the same week, by construction.
    *
-   * The four peak PERIODS come in pairs: a peak day is a day inside its own peak week (see profDayIdx), so
-   * both members of a pair resolve to the same week and the day index does the rest.
+   * The PERIODS come in pairs: a day is a day inside its own week (see profDayIdx), so both members of a
+   * pair resolve to the same week — `profShape.week` — and the day index does the rest.
    */
   const profWeekStartH = $derived.by<number>(() => {
-    const summer = sel.period === 'pwZomer' || sel.period === 'pdZomer'
-    const w = resolveWin(summer ? 'pwZomer' : 'pwWinter', bal, timeStep)
+    const w = profShape.week ? resolveWin(profShape.week, bal, timeStep, fixedWeeks) : null
     return w ? w.from * timeStep : 0
   })
   // Only electricity carries a time series in the payload (charts.ts R1 header: gas, fuel, heat and hydrogen
@@ -427,11 +448,10 @@
     const src = data.members ?? []
     const seen = new Map<string, number>()
     for (const m of src) seen.set(m.label, (seen.get(m.label) ?? 0) + 1)
-    const summer = sel.period === 'pwZomer' || sel.period === 'pdZomer'
     return src.map((m) => ({
       id: m.id,
       label: (seen.get(m.label) ?? 0) > 1 ? `${m.label} (${m.id})` : m.label,
-      week: summer ? m.summerWeek : m.winterWeek,
+      week: profShape.side === 'summer' ? m.summerWeek : m.winterWeek,
     }))
   })
   const splitOn = $derived(canSplitGc && splitByGc)
@@ -505,7 +525,14 @@
   const flowRows = $derived(sel.chart === 'sankey' ? flowLegendRows(data.sankey) : [])
 
   // ---- Batteries / balans / co2 / costs ------------------------------------------------------------------
-  const batMode = $derived<BatteryMode>(sel.period === 'pwZomer' ? 'zomer' : sel.period === 'pwWinter' ? 'winter' : 'jaar')
+  // Two slots, four names. `batteryWeekOf` fills `summerWeek`/`winterWeek` from the peak week or from the
+  // engine's fixed week depending on `storeTotalAssetFlows`, and the Periode list is named after whichever
+  // it did (resultsBar `periodChoicesFor`) — so both names of a side land on the same slot and the engine
+  // stays the only thing that decides which week that is.
+  const batMode = $derived<BatteryMode>(
+    sel.period === 'pwZomer' || sel.period === 'wZomer' ? 'zomer'
+      : sel.period === 'pwWinter' || sel.period === 'wWinter' ? 'winter' : 'jaar',
+  )
   const batCycles = $derived.by<number | null | undefined>(() => {
     const b = data.batteries
     if (!b) return null

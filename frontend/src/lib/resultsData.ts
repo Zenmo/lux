@@ -4,6 +4,64 @@ import type { SankeyData, NetLoadData, AssetFlow, DurationCurve, TotalsCarrier }
 
 export interface Win { from: number; samples: number }
 
+/**
+ * WHAT A PERIOD ID MEANS TO THE DATA — the one table the whole column asks, instead of eight string
+ * comparisons spread over four files (issue #153).
+ *
+ * Three questions, and every caller wants a different pair of them: which of the two weeks the period names
+ * (`side`), whether that is the engine's FIXED week or a peak week searched for in the year balance
+ * (`fixed`), and whether the reader is looking at one day of it (`day`). `week` names the week-long period
+ * on the same side, which is what the axis dates are read off for a day.
+ *
+ * A period that names no week at all — `jaar`, the Totalen masks, the Netbelasting splits — is not in the
+ * table and comes back as the all-null shape, which is exactly what "this is not a week" reads like.
+ */
+export interface PeriodShape {
+  readonly side: 'summer' | 'winter' | null
+  readonly fixed: boolean
+  readonly day: boolean
+  readonly week: string | null
+}
+const NO_WEEK: PeriodShape = { side: null, fixed: false, day: false, week: null }
+const PERIOD_SHAPE: Readonly<Record<string, PeriodShape>> = {
+  // The peaks, searched for in `yearBalance_kW`: winter = highest offtake, summer = highest feed-in.
+  pwWinter: { side: 'winter', fixed: false, day: false, week: 'pwWinter' },
+  pwZomer: { side: 'summer', fixed: false, day: false, week: 'pwZomer' },
+  pdWinter: { side: 'winter', fixed: false, day: true, week: 'pwWinter' },
+  pdZomer: { side: 'summer', fixed: false, day: true, week: 'pwZomer' },
+  // The engine's own fixed weeks, offered instead of the peaks when `storeTotalAssetFlows` is off.
+  wWinter: { side: 'winter', fixed: true, day: false, week: 'wWinter' },
+  wZomer: { side: 'summer', fixed: true, day: false, week: 'wZomer' },
+  dWinter: { side: 'winter', fixed: true, day: true, week: 'wWinter' },
+  dZomer: { side: 'summer', fixed: true, day: true, week: 'wZomer' },
+  // Live's two windows are the peak-OFFTAKE week and day — the same side as the winter pair, unnamed.
+  week: { side: 'winter', fixed: false, day: false, week: 'week' },
+  oneDay: { side: 'winter', fixed: false, day: true, week: 'week' },
+}
+export function periodShape(period: string | null | undefined): PeriodShape {
+  return (period && PERIOD_SHAPE[period]) || NO_WEEK
+}
+
+/**
+ * WHERE THE ENGINE'S FIXED SUMMER AND WINTER WEEK BEGIN, in hours of the run — the one fact the fixed-week
+ * periods need and `ResultsData` has no field for.
+ *
+ * `startOfSummerWeek_h` / `startOfWinterWeek_h` are `J_TimeParameters`, and `ResultsTimeParameters` does not
+ * carry them. The one place they reach the frontend is the battery block: `RapidRunSerializer.batteryWeekOf`
+ * puts the week it sliced into `weekStart_h`, and that is the fixed week's start in exactly the branch these
+ * periods exist for (`storeTotalAssetFlows` off) — the peak week's start in the other, which is the same
+ * number `peakWeekStartIndex` derives, verified against it on businesspark (charts.ts R1 header).
+ *
+ * A scope with no battery capacity has no battery block and so no week start; `resolveWin` then falls back
+ * to the peak week, which is the closest this payload gets. Nothing more is derivable here: the fixed weeks
+ * are week numbers on the model (18 and 49 by default, `EnergyModel:1105-1106`), not something the series
+ * betray.
+ */
+export interface FixedWeeks { summer_h: number | null; winter_h: number | null }
+export function fixedWeeksOf(batteries: { summerWeek?: { weekStart_h?: number | null } | null; winterWeek?: { weekStart_h?: number | null } | null } | null | undefined): FixedWeeks {
+  return { summer_h: batteries?.summerWeek?.weekStart_h ?? null, winter_h: batteries?.winterWeek?.weekStart_h ?? null }
+}
+
 export function peakDayStart(bal: readonly number[], res: number, dir: 'delivery' | 'feedin'): number | null {
   const perDay = Math.round(24 / res)
   if (bal.length < perDay) return null
@@ -16,11 +74,57 @@ export function peakDayStart(bal: readonly number[], res: number, dir: 'delivery
   return Math.min(Math.floor(best / perDay) * perDay, bal.length - perDay)
 }
 
-export function resolveWin(period: string, bal: readonly number[] | null | undefined, res: number): Win | null {
+/**
+ * WHICH DAY OF A FIXED WEEK the `dZomer`/`dWinter` periods name: the day inside that week carrying its
+ * highest offtake (winter) or its highest feed-in (summer), as an index 0..6.
+ *
+ * The peak pair deliberately does NOT work this way. `pdWinter`/`pdZomer` window the YEAR's peak day, which
+ * `profDayIdx` then maps into the peak week by rounding, and those two can legitimately land on different
+ * days (see the note there). A fixed week has no year-wide claim to make — it is one of fifty-two — so its
+ * day is simply the extreme of that week, and the Import/Export window and the Consumptie/Productie slice
+ * index both read this number, so they cannot name different days.
+ */
+export function fixedDayIndex(bal: readonly number[] | null | undefined, res: number, weekFrom: number, dir: 'delivery' | 'feedin'): number {
+  const b = bal || []
+  const perDay = Math.round(24 / res)
+  let best = 0, bestV: number | null = null
+  for (let d = 0; d < 7; d++) {
+    for (let i = weekFrom + d * perDay; i < weekFrom + (d + 1) * perDay && i < b.length; i++) {
+      const v = b[i]
+      if (v == null || !isFinite(v)) continue
+      if (bestV == null || (dir === 'delivery' ? v > bestV : v < bestV)) { bestV = v; best = d }
+    }
+  }
+  return best
+}
+
+/** The start index of the week a fixed-week period names, clamped to the year. */
+function fixedWeekStart(side: 'summer' | 'winter', bal: readonly number[] | null | undefined, res: number, fixed: FixedWeeks | null | undefined): number | null {
+  const b = bal || []
+  const week = Math.round(168 / res)
+  const h = side === 'summer' ? fixed?.summer_h : fixed?.winter_h
+  // No battery block on this scope, so no week start on the wire (see `fixedWeeksOf`): the peak week is then
+  // the closest the payload gets, and it is what the same option showed before the flag was read at all.
+  if (h == null || !isFinite(h)) return peakWeekStartIndex(b as number[], res, side === 'summer' ? 'feedin' : 'delivery')
+  if (b.length < week) return null
+  return Math.max(0, Math.min(Math.round(h / res), b.length - week))
+}
+
+export function resolveWin(period: string, bal: readonly number[] | null | undefined, res: number, fixed?: FixedWeeks | null): Win | null {
   const b = bal || []
   const week = Math.round(168 / res)
   const day = Math.round(24 / res)
   if (period === 'jaar') return b.length ? { from: 0, samples: b.length } : null
+  // The engine's FIXED summer/winter week, and one day of it — the pair offered instead of the peaks when
+  // `storeTotalAssetFlows` is off. Sits above the peak branches because it answers a different question with
+  // the same year balance: not "where is the extreme" but "where is week 18".
+  const shape = periodShape(period)
+  if (shape.fixed && shape.side) {
+    const s = fixedWeekStart(shape.side, b, res, fixed)
+    if (s == null) return null
+    if (!shape.day) return { from: s, samples: week }
+    return { from: s + fixedDayIndex(b, res, s, shape.side === 'summer' ? 'feedin' : 'delivery') * day, samples: day }
+  }
   // Live's two windows. The model year has no "now", so the honest week and day to open on are the ones the
   // reader is looking for anyway: the week and the day of the highest offtake.
   if (period === 'week') {
