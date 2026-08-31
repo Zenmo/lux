@@ -155,7 +155,9 @@ abstract class LuxClient<T : RapidRunResult>(
 
     /** See [energy.lux.endpoints.Buildings3dEndpoint]. Only call this when the 3D view is actually on. */
     suspend fun fetchBuildings3d(dataset: String): Buildings3dResponse {
-        val response = http.request("$baseUrl/buildings-3d?dataset=${encode(dataset)}")
+        val response = http.request("$baseUrl/buildings-3d") {
+            parameter("dataset", dataset)
+        }
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
         }
