@@ -26,6 +26,7 @@ export interface DimCtx {
   ecCarriers: readonly string[]   // active energy-cost carriers off the payload
   co2Carriers: readonly string[]  // active CO2 carriers off the payload
   fullYear: boolean               // run covers >= 8760 h
+  storeTotalAssetFlows: boolean
 }
 
 export interface Opt {
@@ -91,6 +92,10 @@ export const PERIOD_OPTS: Readonly<Record<string, Opt>> = {
   pwZomer: { id: 'pwZomer', labelKey: 'rc.period.peakWeekFeedin', icon: 'peak-week-low' },
   pdWinter: { id: 'pdWinter', labelKey: 'rc.period.peakDayOfftake', icon: 'peak-day-high' },
   pdZomer: { id: 'pdZomer', labelKey: 'rc.period.peakDayFeedin', icon: 'peak-day-low' },
+  wZomer: { id: 'wZomer', labelKey: 'common.summerWeek', icon: 'cal-week' },
+  wWinter: { id: 'wWinter', labelKey: 'common.winterWeek', icon: 'cal-week' },
+  dZomer: { id: 'dZomer', labelKey: 'rc.period.summerDay', icon: 'cal-day' },
+  dWinter: { id: 'dWinter', labelKey: 'rc.period.winterDay', icon: 'cal-day' },
   dag: { id: 'dag', labelKey: 'rc.period.daytime', icon: 'sun' },
   nacht: { id: 'nacht', labelKey: 'rc.period.night', icon: 'moon' },
   weekdagen: { id: 'weekdagen', labelKey: 'common.weekdays', icon: 'weekdays' },
@@ -221,7 +226,10 @@ export function periodChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: st
       // Feedback batch 1: Live is a week or a day; the reading view gets the year and the four peaks. The
       // period belongs to the VIEW and not to the page, so turning from Consumptie/Productie to Import/Export
       // keeps the window you are standing in — that is half of what merging them buys.
-      const set = sel.view === 'live' ? ['week', 'oneDay'] : ['jaar', 'pwWinter', 'pwZomer', 'pdWinter', 'pdZomer']
+      const windows = ctx.storeTotalAssetFlows
+        ? ['jaar', 'pwWinter', 'pwZomer', 'pdWinter', 'pdZomer']
+        : ['jaar', 'wZomer', 'wWinter', 'dZomer', 'dWinter']
+      const set = sel.view === 'live' ? ['week', 'oneDay'] : windows
       return { opts: of(set, PERIOD_OPTS), lock: null }
     }
     case 'aansluitingen':
@@ -230,7 +238,8 @@ export function periodChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: st
     case 'netbelasting':
       if (sel.view === 'heatmap') return { opts: [], lock: null }
       return { opts: of(['jaar', 'seizoen', 'dagnacht', 'weekweekend'], PERIOD_OPTS), lock: null }
-    case 'batteries': return { opts: of(['jaar', 'pwWinter', 'pwZomer'], PERIOD_OPTS), lock: null }
+    case 'batteries':
+      return { opts: of(ctx.storeTotalAssetFlows ? ['jaar', 'pwWinter', 'pwZomer'] : ['jaar', 'wZomer', 'wWinter'], PERIOD_OPTS), lock: null }
     default: return { opts: [], lock: null }
   }
 }
