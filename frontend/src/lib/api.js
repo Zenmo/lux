@@ -48,9 +48,27 @@ async function json(url, opts) {
   return r.json()
 }
 
-/** Slider metadata + current values + scenario list for a dataset. Throws if the server is unreachable. */
-export function getCatalog(dataset) {
-  return json(`${API_BASE}/catalog?dataset=${encodeURIComponent(dataset)}`)
+/**
+ * `?ids=a,b,c` — de ENERGIEHUB-scope van issue #155, op `/catalog` en `/values`.
+ *
+ * Leeg of weggelaten betekent het HELE MODEL, wat elke aanroep is die er vóór #155 al was. De motor bouwt bij
+ * een gevulde lijst dezelfde catalogus over alleen die aansluitingen (`SliderScope`), precies zoals de bron een
+ * tweede `UI_Tabs` bouwt voor het hub-dashboard.
+ */
+function scopeQuery(ids) {
+  return ids && ids.length ? `&ids=${encodeURIComponent(ids.join(','))}` : ''
+}
+
+/**
+ * Slider metadata + current values + scenario list for a dataset. Throws if the server is unreachable.
+ *
+ * Met `ids` (de leden van een energiehub) komt dezelfde catalogus terug over alleen die aansluitingen, plus
+ * twee sleutels die alleen daar betekenis hebben: `scopeIds` (wat de motor er echt van maakte) en
+ * `sliderGcIds` (de eigen collectieve slider-aansluitingen van de hub die op dit moment ACTIEF zijn — die
+ * horen bij de groep waarvan de resultatenkolom de uitkomst tekent).
+ */
+export function getCatalog(dataset, ids = null) {
+  return json(`${API_BASE}/catalog?dataset=${encodeURIComponent(dataset)}${scopeQuery(ids)}`)
 }
 
 /** Current toUiJson payload (KPIs + series + per-GC) without recomputing. */
@@ -66,9 +84,13 @@ export async function getGeo(dataset) {
 /**
  * Apply slider values and/or a scenario, recompute once, and return the fresh toUiJson payload
  * (with `scenario` + `appliedValues`). `body` is `{ scenario?, values? }`.
+ *
+ * Met `ids` gaan de waarden door de hub-catalogus in plaats van die van het model. Een `scenario` is daar
+ * NIET toegestaan (de motor antwoordt 400): een scenario is een model-brede voorinstelling — "pas
+ * Toekomstplannen toe op deze zes aansluitingen" bestaat in de bron niet.
  */
-export function postValues(dataset, body) {
-  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}`, {
+export function postValues(dataset, body, ids = null) {
+  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}${scopeQuery(ids)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -81,8 +103,8 @@ export function postValues(dataset, body) {
  * slider drives) immediately, so the other sliders of that class have to show the real fleet at once. The
  * expensive year run stays behind "Jaar doorrekenen".
  */
-export function applyValues(dataset, values) {
-  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}&recompute=false`, {
+export function applyValues(dataset, values, ids = null) {
+  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}&recompute=false${scopeQuery(ids)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ values }),

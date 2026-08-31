@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Z5 — EHUB SELECTIE, the forced-click state, as a BANNER ACROSS THE TOP OF THE MAP.
+  // Z5 — EHUB SELECTIE, the forced-click state, as the TOP CARD OF THE COLUMN OVER THE MAP.
   //
   // This is the one part of the e-hub flow that the original does NOT put in the left column. Measured on the
   // capture the atlas lists as row 12, screenshots-anylogic\chrome_O9iu5k57BT.png: the ENERGY HUB card stays
@@ -7,7 +7,14 @@
   // and the prompt on the left and START ENERGIEHUB big on the right with Annuleren under it. The rest of the
   // e-hub content lives in EHubCard.svelte, in ControlPanel's context-card slot.
   //
-  // Clicks on the map share FILTER's case (spec §7.1), which is why nothing else of the panel is shown here.
+  // WHERE IT SITS SINCE #155: at the very top of the working canvas, directly under the menu bar, with the
+  // FILTER PANEL docked immediately beneath it — "deze box kan helemaal naar de bovenkant van de webpagina,
+  // onder de menubalk (…) dit filterkader moet er direct onder". Both live in App.svelte's
+  // `.left-overlay-stack`, which is what does the anchoring now; this component only draws its own card.
+  //
+  // Clicks on the map share FILTER's case (spec §7.1) — since #155 literally so: App registers ONE handler for
+  // both modes, the filter builds the selection, and `ehubState.members` mirrors it while the phase is
+  // SELECTING. That is why nothing else of the panel is shown here: the panel itself is right below.
   // The dimming of the left rail is App.svelte's filter blocker, which already fires on phase === 'SELECTING'.
   //
   // The refusal (atlas row 13, chrome_chQK4LaEcr.png) belongs HERE and not on the card, because the button
@@ -77,20 +84,18 @@
 
 <style>
   /* The original draws this as a solid teal band across the top of the map, title and prompt on the left, a
-     WHITE "START ENERGIEHUB" button on the right with Annuleren under it. Here it is a floating band in the
-     same place, with the same inversion. It starts 44 px below the top of the working canvas so it clears the
-     mode-title pill App.svelte draws there, and it is capped in width so the map's top-right corner stays free
-     for the layers/legend control.
+     WHITE "START ENERGIEHUB" button on the right with Annuleren under it. Here it is the same band with the
+     same inversion, but it no longer positions ITSELF.
      Ink: --lux-on-accent on --lux-accent-fill is the pair lux-tokens.css measured at 4.86:1, and both tokens
-     are the same hex in either theme, so this band reads identically in light and dark. */
+     are the same hex in either theme, so this band reads identically in light and dark.
+
+     ISSUE #155: "deze box kan helemaal naar de bovenkant van de webpagina, onder de menubalk", and the filter
+     box has to sit DIRECTLY UNDERNEATH it. Two independently `fixed` panels can only be stacked by hand-tuned
+     top offsets - which is exactly what the 44 px above was, a hardcoded clearance for the FILTERMODUS pill
+     that this same issue deletes. So the positioning moved OUT of this component and out of FilterPanel, into
+     the one `.left-overlay-stack` column App.svelte draws: it anchors at --lux-header-offset and lays its
+     children out with a flex gap. This band is a plain block inside it. Nothing else here changed. */
   .ehb {
-    position: fixed;
-    left: var(--lux-space-3);
-    right: var(--lux-space-3);
-    top: calc(var(--lux-header-offset) + 44px);
-    z-index: 26;
-    max-height: min(46vh, calc(100vh - var(--lux-header-offset) - 88px));
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: var(--lux-space-1_5);
@@ -99,14 +104,6 @@
     border-radius: var(--lux-radius-md);
     background: color-mix(in srgb, var(--lux-accent-fill) 94%, transparent);
     backdrop-filter: blur(8px);
-  }
-  /* Clear of the docked rails, like the filter panel and the overlay strip. */
-  @media (min-width: 1024px) {
-    .ehb {
-      left: var(--lux-dock-left-clear);
-      right: auto;
-      width: min(560px, calc(100vw - var(--lux-dock-left-clear) - var(--lux-dock-right-clear) - 2 * var(--lux-zone-gap)));
-    }
   }
 
   .ehb__head {

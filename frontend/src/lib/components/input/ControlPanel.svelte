@@ -60,19 +60,48 @@
     ehubCard = undefined,
     /** Blocky card title for the e-hub slot; App varies it with the hub's phase. */
     ehubTitle = 'ENERGY HUB',
+    // ── #155 — DE SCHUIVEN VAN DE ENERGIEHUB ────────────────────────────────────────────────────────────
+    // "Als ik mijn E-hub heb gemaakt moet ik naar een ander tabblad kunnen zonder uit de Ehub gegooid te
+    // worden. Maar in plaats van de originele schuiven voor het hele model komt er een nieuwe, identieke set
+    // schuiven die alleen voor de geconfigureerde EHub werkt."
+    //
+    // IDENTIEK IS LETTERLIJK BEDOELD: `hubCatalog` is hetzelfde document uit dezelfde bouwer, alleen over de
+    // leden van de hub (GET /catalog?ids=…, backend SliderScope). Deze component tekent dus geen tweede
+    // scherm; hij tekent hetzelfde scherm uit een andere catalogus. Dat is ook wat de bron doet: één
+    // `UI_Tabs`-agent, twee keer geïnitialiseerd met een andere verzameling aansluitingen.
+    //
+    // Welke groepen erin zitten beslist de MOTOR, niet deze component: een hub zonder woningen krijgt geen
+    // woning-groepen geserveerd en dus ook geen woning-schuiven — de andere helft van dezelfde vraag.
+    /** De catalogus van de staande hub, of null. */
+    hubCatalog = null,
+    /** De standen van die catalogus. Eigen object, zodat de model-standen blijven staan waar ze stonden. */
+    hubSliderValues = $bindable({}),
+    /** Staat er een hub, en is er een schuif-type gekozen (dus niet de E-hub-kaart zelf)? */
+    hubSliders = false,
+    /** Hoeveel aansluitingen die hub telt — de kaartkop zegt het in woorden. */
+    hubMemberCount = 0,
   } = $props()
+
+  /**
+   * Welke catalogus dit paneel tekent. Eén instantie, twee bronnen: door van catalogus te WISSELEN in plaats
+   * van een tweede paneel te monteren, blijven `activeTab` en `pageIndex` staan — je klikt op Warmte en je
+   * krijgt Warmte, niet het eerste tabblad opnieuw.
+   */
+  const shown = $derived(hubSliders && hubCatalog ? hubCatalog : catalog)
+  /** Tekent dit paneel op dit moment de hub-schuiven? (Alleen waar als er ook echt een hub-catalogus is.) */
+  const onHub = $derived(!!(hubSliders && hubCatalog))
 
   // svelte-ignore state_referenced_locally -- initial value only, on purpose; the $effect below re-validates
   // activeTab on every catalog change, so the live reference the warning asks for exists one line down.
   let activeTab = $state(catalog.tabs?.[0]?.id)
   // Keep the active tab valid across dataset/scenario reloads (tabs can differ per project).
   $effect(() => {
-    if (!catalog.tabs?.some((t) => t.id === activeTab)) activeTab = catalog.tabs?.[0]?.id
+    if (!shown.tabs?.some((t) => t.id === activeTab)) activeTab = shown.tabs?.[0]?.id
   })
   /** The E-hub is not one of the catalog's tabs (it serves no sliders), so its selection rides on `ehubOpen`
       and `activeTab` keeps remembering which SLIDER type to return to when the hub is left. */
   const ehubSelected = $derived(!!onehub && ehubOpen)
-  const current = $derived(catalog.tabs?.find((tab) => tab.id === activeTab) ?? catalog.tabs?.[0])
+  const current = $derived(shown.tabs?.find((tab) => tab.id === activeTab) ?? shown.tabs?.[0])
 
   // --- The four TYPE buttons -------------------------------------------------------------------------------
   // The catalog serves three tabs (electricity / warmte / mobility). The original's row has FOUR buttons and
@@ -300,7 +329,7 @@
          its aria-label, so the group is still named for a screen reader and still readable in greyscale.
          The hairline rule on `.z1-types` is what now says "a second thing starts here". -->
     <div class="z1-types" role="tablist" aria-label={t('controls.typeAria')} use:rovingTabs data-testid="z1-types">
-      {#each catalog.tabs ?? [] as tab (tab.id)}
+      {#each shown.tabs ?? [] as tab (tab.id)}
         <button
           type="button"
           role="tab"
@@ -328,10 +357,15 @@
         class="z1-type"
         data-type="ehub"
         data-testid="z1-type-ehub"
+        data-hub-standing={hubSliders}
         title={t(onehub ? 'controls.ehub.show' : 'controls.ehub.notWired')}
         onclick={() => onehub?.(true)}>
         <span class="z1-type-icon">{@render typeIcon('ehub')}</span>
         <span class="z1-type-label">E-hub</span>
+        <!-- #155: er STAAT een hub, maar je kijkt naar een ander type. Zonder dit merkje zegt de knoppenrij
+             precies hetzelfde als wanneer er helemaal geen hub is, terwijl de schuiven ernaast wél op die hub
+             werken. Vorm, geen kleur alleen: een stip die er is of niet is (Auke is kleurenblind). -->
+        {#if hubSliders}<span class="z1-type-dot" aria-hidden="true"></span>{/if}
       </button>
     </div>
 
@@ -380,14 +414,30 @@
       tabindex="0"
       class="z1-card"
       data-type={activeTab}
-      data-page={page.id}>
+      data-page={page.id}
+      data-scope={onHub ? 'ehub' : 'model'}>
       <h3 class="z1-card-title">
         <span class="z1-card-icon">{@render typeIcon(activeTab)}</span>
         <span>{page.label}</span>
       </h3>
 
+      <!-- #155: EEN HUB-SCHUIF MAG NOOIT VOOR EEN MODEL-SCHUIF DOORGAAN. Ze zien er identiek uit — dat is de
+           bedoeling — dus zegt de kaart in woorden op wie ze werken, met het aantal erbij. De ruit-glyph van de
+           E-hub staat ernaast, dezelfde vorm als op de typeknop, zodat het ook zonder kleur leest. -->
+      {#if onHub}
+        <p class="z1-scope" data-testid="z1-hub-scope">
+          <span class="z1-scope-icon">{@render typeIcon('ehub')}</span>
+          <span>{tf('controls.scope.ehub', { n: hubMemberCount })}</span>
+        </p>
+      {/if}
+
       <div class="z1-card-body is-controls" class:is-busy={busy}>
-        {#if page.placeholder}
+        <!-- #155: hub staat, catalogus nog onderweg. Terugvallen op de model-schuiven zou hier het ergste
+             van twee kwaden zijn: ze zien er identiek uit en werken op het hele gebied. Dus liever één regel
+             die zegt wat er gebeurt. -->
+        {#if hubSliders && !hubCatalog}
+          <div class="z1-gap" data-testid="z1-hub-loading"><p>{t('controls.scope.ehubLoading')}</p></div>
+        {:else if page.placeholder}
           <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
             <p>{page.placeholder}</p>
             {#if page.detail}<p class="z1-gap-detail">{page.detail}</p>{/if}
@@ -405,12 +455,27 @@
                      die meegeeft maar niets doet is erger dan een knop die vastzit. De reden staat in de i-tje
                      ernaast. Tot vandaag werd `def.disabled` hier niet doorgegeven en waren die rijen gewoon
                      versleepbaar. -->
+                <!-- #155: dezelfde drie primitieven, alleen uit een ander standen-object zodra de hub-schuiven
+                     op het scherm staan. De takken zijn hier uitgeschreven en niet samengevat in één
+                     uitdrukking, omdat `bind:` een echte plek in het geheugen wil - een `?:` is dat niet. -->
                 {#if def.kind === 'CHECKBOX'}
-                  <Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} />
+                  {#if onHub}
+                    <Checkbox {def} bind:value={hubSliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} />
+                  {:else}
+                    <Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} />
+                  {/if}
                 {:else if def.kind === 'ENUM'}
-                  <Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} />
+                  {#if onHub}
+                    <Dropdown {def} bind:value={hubSliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} />
+                  {:else}
+                    <Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} />
+                  {/if}
                 {:else}
-                  <Slider {def} bind:value={sliderValues[def.id]} {oninput} {oncommit} disabled={busy || !!def.disabled} />
+                  {#if onHub}
+                    <Slider {def} bind:value={hubSliderValues[def.id]} {oninput} {oncommit} disabled={busy || !!def.disabled} />
+                  {:else}
+                    <Slider {def} bind:value={sliderValues[def.id]} {oninput} {oncommit} disabled={busy || !!def.disabled} />
+                  {/if}
                 {/if}
               </div>
               <div class="z1-ctl-info"><InfoPopover title={def.label} info={sliderInfo(def)} /></div>
@@ -441,6 +506,28 @@
 
   .z1-block { padding: var(--lux-space-4); }
 
+  /* #155 — de regel die zegt op WIE de schuiven van deze kaart werken. Alleen zichtbaar bij een staande hub;
+     accentrand + accent-ink, want hij moet als een uitspraak lezen en niet als een gewone tussenkop. */
+  .z1-scope {
+    display: flex; align-items: center; gap: var(--lux-space-1_5);
+    margin: 0 0 var(--lux-space-3);
+    padding: var(--lux-space-1_5) var(--lux-space-2);
+    border: 1px solid var(--lux-accent-border);
+    border-radius: var(--lux-radius-sm);
+    background: color-mix(in srgb, var(--lux-accent-fill) 12%, transparent);
+    font: 700 var(--lux-text-xs)/1.35 var(--lux-font-heading);
+    color: var(--lux-accent-strong);
+  }
+  .z1-scope-icon { display: inline-flex; flex: none; align-items: center; }
+  /* Het "er staat een hub"-merkje op de vierde typeknop. Hij hangt in de hoek van de knop, zoals het
+     aantal op de filterknop in de bovenbalk. */
+  .z1-type-dot {
+    position: absolute; top: 4px; right: 4px;
+    width: 7px; height: 7px; border-radius: var(--lux-radius-full);
+    background: var(--lux-accent-fill);
+  }
+  .z1-scope-icon :global(svg) { width: 14px; height: 14px; }
+
   /* The original writes SCENARIO in its blocky display face, in caps, in the LUX teal. (It writes TYPES the
      same way; that heading is gone since 27 juli — Auke — so this rule now dresses one heading, not two.
      ResultsPanel's `.charthead__title` copies these five values on purpose, so they are not free to drift.) */
@@ -469,6 +556,7 @@
     border-top: 1px solid var(--lux-border);
   }
   .z1-type {
+    position: relative;              /* het "er staat een hub"-merkje hangt in de hoek van deze knop (#155) */
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     gap: var(--lux-space-1_5);
     min-height: 66px; padding: var(--lux-space-2) 2px;

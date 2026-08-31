@@ -350,6 +350,12 @@ export const LABELS = {
   /** remake — f_cancelEnergyHubConfiguration */
   'ehub.selection.cancel': { nl: 'Annuleer configuratie', en: 'Cancel configuration' },
   'ehub.selection.needTwo': { nl: 'Een energiehub vraagt minstens twee aansluitingen.', en: 'An energy hub needs at least two grid connections.' },
+  /** lux2 (#155) — hoe de resultatenkolom de nog-niet-voltooide selectie noemt, in plaats van de filteropsomming */
+  'ehub.selection.scopeLabel': { nl: 'de energiehub in aanbouw', en: 'the energy hub being built' },
+  /** lux2 (#155) — de regel boven de schuiven zodra ze op de hub werken in plaats van op het hele model */
+  'controls.scope.ehub': { nl: 'Deze schuiven werken alleen op de energiehub — {n} aansluitingen', en: 'These sliders act on the energy hub only — {n} grid connections' },
+  /** lux2 (#155) — de kaart zegt zelf waarom hij geen schuiven kan tonen zolang de motor ze niet levert */
+  'controls.scope.ehubLoading': { nl: 'De schuiven van deze energiehub worden opgehaald…', en: 'Loading this energy hub’s sliders…' },
   /** remake — txt_energyHubTitle (spatie toegevoegd t.o.v. de oude 'EnergyHub Configurator') */
   'ehub.dashboard.title': { nl: 'Energy Hub Configurator', en: 'Energy Hub Configurator' },
   'ehub.dashboard.members': { nl: 'Deelnemers', en: 'Participants' },

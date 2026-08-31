@@ -142,6 +142,17 @@
   let layersOpen = $state(false) // 'Lagen'-popover open?
   let catalog = $state(null)     // slider catalog (live mode only)
   let sliderValues = $state({})  // id -> current value (drives the controls)
+  // ── #155 — DE TWEEDE CATALOGUS: die van de staande energiehub ─────────────────────────────────────────
+  // Dezelfde catalogus uit dezelfde bouwer, alleen over de LEDEN van de hub (GET /catalog?ids=…). De bron
+  // doet precies dit: `UI_EnergyHub.f_initializeEnergyHubTabs` bouwt een tweede `UI_Tabs` met
+  // `v_energyHubCoop.f_getMemberGridConnectionsCollectionPointer()` in plaats van het hele model.
+  // Aparte standen-objecten, zodat de model-schuiven blijven staan waar ze stonden terwijl je in de hub werkt.
+  let hubCatalog = $state(null)
+  let hubSliderValues = $state({})
+  // De eigen collectieve slider-aansluitingen van de hub die op dit moment ACTIEF zijn (zon/wind/batterij van
+  // het hub-dashboard). De motor noemt ze in het catalogus-antwoord; de resultatenkolom telt ze mee bij de
+  // groep, zoals `f_addSliderEAGridConnections` ze in de bron aan de hub-coöperatie toevoegt.
+  let hubSliderGcIds = $state([])
   let live = $state(false)       // engine server reachable?
   let loading = $state(true)
   let busy = $state(false)       // a recompute is in flight
@@ -666,28 +677,71 @@
 
   // The mode's map-click case (spec §7.1, FILTER shares its body with EHUBSELECTION): manual picker first,
   // then the loop picker; every other filter is panel-only and a click does nothing.
-  registerMapClickHandler('FILTER', (p) => {
+  //
+  // #155 — EHUBSELECTION IS NOW LITERALLY THAT SHARED CASE, not a copy of it. Until this change the hub had
+  // its own handler that toggled `ehubState.members` straight from a click, next to a filter panel the hub
+  // had just force-closed. The issue asks for the source's own arrangement instead: "de filtermodus moet ook
+  // automatisch geactiveerd worden en gebruikt worden voor het selecteren van de huizen/bedrijven". So the
+  // filter builds the selection and the hub reads it (see the mirror below `selectionIds`), and both modes
+  // register ONE function — spec §7.1's "deelt de switch-case met EHUBSELECTION" is now true in the code and
+  // not only in the comment.
+  function onFilterMapClick(p) {
     const ids = clickedConnIds(p)
     if (!ids.length) return
     if (manualMode) { toggleManualIds(ids); return }
     if (activeFilters.some((a) => a.id === 'GRIDTOPOLOGY_SELECTEDLOOP')) toggleLoopOfIds(ids)
-  })
+  }
+  registerMapClickHandler('FILTER', onFilterMapClick)
+  registerMapClickHandler('EHUBSELECTION', onFilterMapClick)
 
   // v_filterButton: selected => panel visible + v_currentUIMode = FILTER; deselected => back to DEFAULT.
+  //
+  // #155 — DE FILTERKNOP MOET TIJDENS DE EHUB-MODUS BRUIKBAAR ZIJN. Sluiten viel altijd terug op DEFAULT en
+  // wiste alle filters; met een staande hub is dat verkeerd: de hub is dan de modus waar je in zit, en het
+  // resultatenpaneel hoort terug te vallen op de hub in plaats van op niets. Tijdens het AANWIJZEN is deze
+  // knop onbereikbaar (de balk staat op `inert`), dus die tak kan de selectie niet meer onderbreken.
   function toggleFilterPanel() {
+    // #155: tijdens het AANWIJZEN is dit paneel het selectiegereedschap zelf. Het wegklikken zou de selectie
+    // wissen én de kaartmodus op DEFAULT zetten, terwijl de band erboven nog om gebouwen vraagt — precies de
+    // vastloper die de issue over de bovenbalk beschrijft. Het paneel toont daar dan ook geen ✕ (`closable`);
+    // dit is het slot op de deur voor elke andere weg hierheen.
+    if (ehubState.phase === 'SELECTING') return
     filterOpen = !filterOpen
-    if (filterOpen) { clearMapSelection(); setUiMode('FILTER') } else { setUiMode('DEFAULT'); clearAllFilters() }
+    if (filterOpen) { clearMapSelection(); setUiMode('FILTER'); return }
+    clearAllFilters()
+    if (ehubState.phase === 'ACTIVE') { setUiMode('EHUB'); showHubScope() } else setUiMode('DEFAULT')
   }
 
   // f_applyFilter's tail: >1 connection => an ad-hoc EnergyCoop over the selection (the engine's COLLECTIVE
   // aggregation via POST /coop, not a sum of peaks); exactly 1 => that single connection; 0 => the area.
+  //
+  // #155: dit geldt óók tijdens het samenstellen van een hub — dan IS de filterselectie de hub-in-wording, en
+  // de kolom rechts laat vast zien wat die groep doet. Alleen het label verschilt: "de hub in aanbouw" leest
+  // beter dan de opsomming van filters waarmee je hem aanwees.
   $effect(() => {
     if (!filterOpen || !live) return
     const ids = selectionIds
-    const label = filterSummary
+    const label = ehubState.phase === 'SELECTING' ? t('ehub.selection.scopeLabel') : filterSummary
     if (ids.length > 1) { selectedGcId = null; scopeSel = { type: 'coop', id: label, ids, kind: 'selection' } }
     else if (ids.length === 1) { selectedGcId = ids[0]; scopeSel = { type: 'gc', id: ids[0] } }
     else if (scopeSel?.kind === 'selection') { selectedGcId = null; scopeSel = null }
+  })
+
+  /**
+   * #155 — DE HUB-LEDEN ZIJN DE FILTERSELECTIE, zolang je aan het aanwijzen bent.
+   *
+   * Eén spiegel in plaats van een tweede selectie-administratie: de band telt `ehubState.members`, de kaart
+   * omlijnt ze, de kaart in de linkerkolom somt ze op en `finalizeEnergyHubConfiguration` leest ze — dat
+   * blijft allemaal ongewijzigd werken, alleen de BRON is nu het filterpaneel.
+   *
+   * Alleen tijdens SELECTING: na "Energiehub voltooien" staat de hub vast en mag een latere filteractie hem
+   * niet meer van onderen verbouwen. Dat is precies wat #155 vraagt met "de filterknop moet tijdens de
+   * EHub-modus aanklikbaar zijn" — bruikbaar, maar niet meer aan de hub geknoopt.
+   */
+  $effect(() => {
+    if (ehubState.phase !== 'SELECTING') return
+    const ids = [...selectionIds]
+    untrack(() => { ehubState.members = ids })
   })
 
   // ── G4-⑤ De ENERGIEHUB-CONFIGURATOR (tabEHub, spec §gr_hubSliders/§gr_nfatoSettings) ────────────────────
@@ -720,44 +774,142 @@
     if (ehubState.open === !!on) return
     ehubState.open = !!on
     if (ehubState.open) {
-      if (filterOpen) toggleFilterPanel()          // beide staan links; één tegelijk
+      // #155: het filter wordt HIER niet meer dichtgeslagen. Tot deze wijziging stond er `if (filterOpen)
+      // toggleFilterPanel()` met de reden "beide staan links; één tegelijk" — dat klopte toen ze allebei
+      // hun eigen vaste plek op dezelfde rand opeisten. Ze staan nu in één kolom onder elkaar
+      // (`.left-overlay-stack`), en het filter IS het selectiegereedschap van de hub.
       clearMapSelection()
       refreshCapacitySharing(true)
-    } else {
-      exitEnergyHub()
+      return
     }
+    // #155 — EEN ANDER TYPE KIEZEN IS NIET DE HUB VERLATEN. "Als ik mijn E-hub heb gemaakt moet ik naar een
+    // ander tabblad kunnen zonder uit de Ehub gegooid te worden." Tot deze wijziging viel élke manier om de
+    // E-hub-kaart te verlaten hier op `exitEnergyHub()`, dus één klik op Elektriciteit sloopte de hub. Met een
+    // STAANDE hub sluit dit alleen de kaart: de hub blijft, en de linkerkolom tekent voortaan zijn schuiven
+    // (zie `hubSliders`). Weggaan doe je met "Terug naar Hoofdscherm" of met Annuleren — die roepen
+    // `exitEnergyHub` rechtstreeks aan.
+    if (ehubState.phase !== 'ACTIVE') exitEnergyHub()
   }
   /** De kopknop naast de filter: springt naar het E-hub-type en terug. Heet niet meer *Panel*, want er is
       geen paneel meer — hij zet hetzelfde type aan dat de vierde typeknop links aanzet. */
   function toggleEHubType() { setEHubOpen(!ehubState.open) }
 
-  // f_startEnergyHubConfiguration: pauzeert de simulatie, zet EHUBSELECTION, toont het forced-click scherm.
+  /**
+   * Wat de resultatenkolom laat zien zolang de hub staat: de COLLECTIEVE doorrekening over zijn leden —
+   * PLUS de eigen slider-aansluitingen van de hub.
+   *
+   * Die laatste zijn geen willekeurige toevoeging: het zonnepark, windpark en de batterij die de collectieve
+   * hub-schuiven aansturen hangen aan hun eigen aansluitingen (`EnergyHub * slider`, door de loader gemaakt).
+   * Staan die buiten de groep, dan zet je de hub-zonschuif open en verandert er niets aan het beeld dat je
+   * ervan bekijkt. De bron lost het op dezelfde manier op: `f_addSliderEAGridConnections` voegt ze aan de
+   * hub-coöperatie toe, met in de code de opmerking dat dat vóór het maken van de coöperatie moet gebeuren.
+   * Alleen ACTIEVE ids reizen mee (de motor levert ze zo aan): een uitgezette aansluiting zit niet in
+   * `c_gridConnections` en een coöperatie-lezing eroverheen antwoordt 400.
+   */
+  const hubScopeIds = $derived([...ehubState.members, ...hubSliderGcIds.filter((id) => !ehubState.members.includes(id))])
+  function showHubScope() {
+    selectedGcId = null
+    scopeSel = live && ehubState.members.length >= 2
+      ? { type: 'coop', id: 'ehub', ids: hubScopeIds, kind: 'hub' }
+      : null
+  }
+
+  /**
+   * #155 — DE SCHUIVEN VAN DE HUB OPHALEN.
+   *
+   * Eén lezing per hub-samenstelling, en opnieuw na elke bewerking, want de standen van deze schuiven zijn
+   * afgeleide getallen: "welk percentage van de woningen in deze hub heeft een warmtepomp" beweegt zodra de
+   * motor er één omzet. Zonder engine bestaat het eindpunt niet en blijft de kaart zeggen wat er aan de hand is.
+   */
+  async function refreshHubCatalog() {
+    if (!live || ehubState.members.length < 2) { hubCatalog = null; hubSliderGcIds = []; return }
+    try {
+      const cat = await getCatalog(dataset, ehubState.members)
+      hubCatalog = cat
+      hubSliderValues = initSliderValues(cat)
+      hubSliderGcIds = cat.sliderGcIds ?? []
+    } catch (e) {
+      hubCatalog = null
+      hubSliderGcIds = []
+      ehubState.error = { key: 'ehub.error.request', detail: e.message }
+    }
+  }
+
+  /**
+   * Staat er een hub én is er een schuif-type gekozen? Dan tekent de linkerkolom de HUB-schuiven.
+   *
+   * Bewust ZONDER `hubCatalog` in de voorwaarde: is die er nog niet, dan hoort de kaart te zeggen dat hij
+   * hem ophaalt — niet stilletjes terug te vallen op de schuiven van het hele model, want die zien er
+   * identiek uit en zouden op iets heel anders werken dan je denkt.
+   */
+  const hubSliders = $derived(ehubState.phase === 'ACTIVE' && !ehubState.open)
+  /** De aansluitingen waar een schuifbewerking naartoe gaat: de hub, of het hele model (null). */
+  const sliderScopeIds = $derived(hubSliders && hubCatalog ? ehubState.members : null)
+
+  /**
+   * f_startEnergyHubConfiguration: pauzeert de simulatie, zet EHUBSELECTION, toont het forced-click scherm.
+   *
+   * #155 — HET FILTER GAAT MEE OPEN, EN HANDMATIG STAAT UIT. "De filtermodus moet ook automatisch geactiveerd
+   * worden en gebruikt worden voor het selecteren van de huizen/bedrijven. (…) De knop Handmatige selectie in
+   * het filterkader moet de handmatige selectie activeren, dus handmatig selecteren moet niet meteen mogelijk
+   * zijn als je begint met het maken van een energiehub." Dus: schoon beginnen (geen filter van een vorige
+   * ronde), paneel open, `manualMode` uit — hij gaat pas aan als de gebruiker zelf op Handmatige selectie
+   * drukt, wat `toggleManualMode` al doet.
+   */
   function startEnergyHubConfiguration() {
+    clearAllFilters()                 // wist ook de lus-, buurt- en handmatige verzamelingen én manualMode
     ehubState.members = []
     ehubState.phase = 'SELECTING'
     ehubState.error = null
+    filterOpen = true
     setUiMode('EHUBSELECTION')
   }
   // f_finalizeEnergyHubConfiguration: EHUBSELECTION -> EHUB, en het dashboard leest de coop van de engine.
+  // Het filterpaneel gaat dicht: het was het gereedschap waarmee je de hub aanwees, en die staat nu. De
+  // filters zelf blijven NIET staan — `clearAllFilters` zou de spiegel hierboven nog leeg trekken als hij
+  // vóór de faseovergang liep, dus hij loopt erna.
   function finalizeEnergyHubConfiguration() {
     if (ehubState.members.length < 2) { ehubState.error = { key: 'ehub.selection.needTwo' }; return }
     ehubState.phase = 'ACTIVE'
     setUiMode('EHUB')
-    selectedGcId = null
-    scopeSel = live ? { type: 'coop', id: 'ehub', ids: [...ehubState.members], kind: 'hub' } : null
+    filterOpen = false
+    clearAllFilters()
+    showHubScope()
+    // De schuiven van deze hub ophalen; als ze binnen zijn draagt de kolom ook de eigen slider-aansluitingen
+    // van de hub, dus daarna de scope nog eens zetten.
+    refreshHubCatalog().then(showHubScope)
   }
-  // gr_button_reconfigureEhub: terug naar EHUBSELECTION met de leden nog in de hand.
+  /**
+   * gr_button_reconfigureEhub: terug naar EHUBSELECTION met de leden nog in de hand.
+   *
+   * "In de hand" is sinds #155 letterlijk het filter: de huidige leden gaan als handmatige selectie terug het
+   * paneel in, zodat je ze ziet staan, ze kunt afvinken en er nieuwe bij kunt klikken. Zonder deze seeding
+   * zou herconfigureren met een lege selectie beginnen en waren de leden juist wél kwijt.
+   */
   function reconfigureEnergyHub() {
+    const keep = [...ehubState.members]
+    hubCatalog = null                 // hoort bij de oude samenstelling; komt terug bij Voltooien
+    hubSliderGcIds = []
+    clearAllFilters()
+    manualSelected = keep
     ehubState.phase = 'SELECTING'
+    filterOpen = true
     setUiMode('EHUBSELECTION')
+    if (keep.length) commitFilters([{ id: 'MANUAL_SELECTION' }], true)
     scopeSel = null
   }
   // gr_buttonExit / f_cancelEnergyHubConfiguration: alles terug naar DEFAULT.
   function exitEnergyHub() {
     ehubState.phase = 'IDLE'
+    ehubState.open = false
     ehubState.members = []
     ehubState.tab = 'HUB'
+    hubCatalog = null
+    hubSliderValues = {}
+    hubSliderGcIds = []
     resetCapacitySharingSettings()
+    // Het paneel dat de hub samenstelde hoort met de hub mee te verdwijnen (#155).
+    if (filterOpen) { filterOpen = false; clearAllFilters() }
     setUiMode('DEFAULT')
     if (scopeSel?.kind === 'hub') { scopeSel = null; selectedGcId = null }
   }
@@ -845,15 +997,10 @@
     scopeSel = { type: 'coop', id: `${sendingId} → ${receivingId}`, ids: [receivingId, sendingId], kind: 'contract' }
   }
 
-  // EHUBSELECTION deelt FILTER's klik-case: een klik zet alle aansluitingen van het aangeklikte object aan/uit.
-  registerMapClickHandler('EHUBSELECTION', (p) => {
-    const ids = clickedConnIds(p)
-    if (!ids.length) return
-    const s = new Set(ehubState.members)
-    const on = ids.some((id) => s.has(id))
-    for (const id of ids) { if (on) s.delete(id); else if (gcIds.has(id)) s.add(id) }
-    ehubState.members = [...s]
-  })
+  // (De eigen EHUBSELECTION-klikafhandeling die hier stond is weg — #155. Hij zette `ehubState.members`
+  //  rechtstreeks vanuit een kaartklik, náást een filterpaneel dat de hub zojuist had dichtgeslagen. De
+  //  registratie staat nu bij FILTER zelf: één functie, twee modi, en de spiegel onder `selectionIds` maakt
+  //  van die selectie de leden. Zie `onFilterMapClick` hierboven.)
 
   // CAPACITY_SHARING_SELECTION -> f_checkGISRegion: eerst de ontvanger, dan de leverancier; de tweede keuze
   // zet de modus zelf terug op DEFAULT (dat doet de bron ook, binnen f_checkGISRegion).
@@ -1029,10 +1176,15 @@
     // zelf horen bij de sessie van dat project (de server houdt er één per dataset), dus die worden na de load
     // opnieuw opgehaald in plaats van weggegooid.
     ehubState.phase = 'IDLE'
+    ehubState.open = false
     ehubState.members = []
     ehubState.tab = 'HUB'
     ehubState.recievingGC = null
     ehubState.sendingGC = null
+    // De hub-catalogus hoort bij de leden van het VORIGE project (#155): andere aansluiting-ids, ander model.
+    hubCatalog = null
+    hubSliderValues = {}
+    hubSliderGcIds = []
     ehubState.contracts = []
     ehubState.flows = []
     ehubState.hasContracts = false
@@ -1267,8 +1419,15 @@
 
   // Een schuif tijdens het SLEPEN alleen lokaal volgen: de motor wordt pas aangesproken als de knop wordt
   // losgelaten (oncommit), anders zou een sleep over de baan tientallen keren de modelstaat verzetten.
+  // #155 — WELKE AANSLUITINGEN EEN GEPARKEERDE BEWERKING AANGAAT. Een bewerking hoort altijd bij precies één
+  // scope: zolang de hub staat en er een schuif-type is gekozen zijn de model-schuiven onbereikbaar en
+  // andersom, dus mengen kan niet. Dit onthoudt aan welke kant het geparkeerde werk hoort, zodat "Jaar
+  // doorrekenen" het naar dezelfde catalogus stuurt als waar het vandaan kwam.
+  let stagedScopeIds = $state(null)
+
   function onSliderInput(id, value) {
     stagedValues = { ...stagedValues, [id]: value }
+    stagedScopeIds = sliderScopeIds
     markUnrun(id)
   }
 
@@ -1282,6 +1441,8 @@
   let commitSeq = 0
   async function onSliderCommit(id, value) {
     if (!catalog || busy) return
+    const ids = sliderScopeIds
+    stagedScopeIds = ids
     // The value is about to reach the model, and leave the year behind: applyValues does not recompute.
     // So the button has to stay on offer after the button is released, which is the whole reason `unrunIds`
     // exists next to `stagedValues`. Marked here as well as on input, because a slider can be moved by
@@ -1289,19 +1450,28 @@
     markUnrun(id)
     const mine = ++commitSeq
     try {
-      const res = await applyValues(dataset, { [id]: value })
+      const res = await applyValues(dataset, { [id]: value }, ids)
       if (mine !== commitSeq) return   // een latere knop was er eerder; die telt
-      if (res?.values) sliderValues = { ...sliderValues, ...res.values }
+      // De motor leest terug door DEZELFDE catalogus als waar de schrijving doorheen ging, dus de standen die
+      // terugkomen horen bij de schuiven die op het scherm staan — model of hub, nooit door elkaar.
+      if (res?.values) {
+        if (ids) hubSliderValues = { ...hubSliderValues, ...res.values }
+        else sliderValues = { ...sliderValues, ...res.values }
+      }
       // Bereiken die uit de modelstaat komen bewegen mee met wat er net gebeurd is: elk bedrijf dat op
       // warmtepomp is gezet, is er een minder om nog om te zetten, dus de bovengrens van de andere
       // warmte-rijen zakt. Zonder deze regel zou de knop nog voorbij kunnen waar de bron kan komen.
-      if (res?.ranges && catalog) {
-        for (const tab of catalog.tabs) for (const group of tab.groups) for (const def of group.sliders) {
+      const edited = ids ? hubCatalog : catalog
+      if (res?.ranges && edited) {
+        for (const tab of edited.tabs) for (const group of tab.groups) for (const def of group.sliders) {
           const range = res.ranges[def.id]
           if (range) { def.min = range[0]; def.max = range[1] }
         }
-        catalog = { ...catalog }
+        if (ids) hubCatalog = { ...hubCatalog }
+        else catalog = { ...catalog }
       }
+      // Het scenario is model-breed en staat alleen op de model-catalogus; een hub-bewerking zet hem net zo
+      // goed op "Custom", want de motor is er één.
       if (res?.scenario && catalog) catalog.scenario = res.scenario
       // De waarde staat nu IN het model. Hem nog eens meesturen met het doorrekenen zou hem opnieuw
       // toepassen - en 80 % opnieuw vragen aan een wagenpark dat op 80,4 % staat, verzet het weer.
@@ -1323,10 +1493,16 @@
     const body = {}
     if (stagedScenario) body.scenario = stagedScenario
     if (Object.keys(stagedValues).length > 0) body.values = stagedValues
+    // #155 — waar het geparkeerde werk naartoe gaat. Een SCENARIO is model-breed (de motor weigert het met
+    // ?ids=, want "pas Toekomstplannen toe op deze zes aansluitingen" bestaat in de bron niet), dus zodra er
+    // een scenario meegaat is dit een model-brede aanroep. Anders volgt hij de scope waarin de bewerking is
+    // gemaakt. In de praktijk is `stagedValues` bij het indrukken meestal al leeg — een losgelaten knop is
+    // door `onSliderCommit` al toegepast — en is dit een kale herberekening van het jaar.
+    const ids = stagedScenario ? null : stagedScopeIds
     busy = true
     try {
       // An empty body is a deliberate re-run: step 3 of handleValues recomputes whatever the model holds.
-      const res = await postValues(dataset, body)
+      const res = await postValues(dataset, body, ids)
       data = res
       // Geen captureBaseline hier: `data = res` hierboven is precies het signaal waar het $effect bij
       // `results` aan hangt, en dié lezing legt de baseline vast — uit dezelfde payload als de kolom zelf.
@@ -1344,10 +1520,14 @@
       const cat = await getCatalog(dataset)
       catalog = cat
       sliderValues = initSliderValues(cat)
+      // Staat er een hub, dan hoort zijn catalogus net zo goed opnieuw gelezen te worden: de motor is er één,
+      // dus een model-brede doorrekening verzet ook de percentages die de hub-schuiven aflezen.
+      if (ehubState.phase === 'ACTIVE') await refreshHubCatalog()
       const freshGeo = await getGeo(dataset).catch(() => null)  // scenario-presets zetten laadpalen aan/uit
       if (freshGeo) geo = freshGeo
       stagedValues = {}
       stagedScenario = null
+      stagedScopeIds = null
       // The picture on screen has now been through a year run with every edit made so far, so the button
       // has nothing left to offer and takes itself off the screen. Only a COMPLETED run clears this: the
       // catch below leaves it standing, which is right — a failed run has simulated nothing.
@@ -1505,8 +1685,15 @@
      and `is-wrapping` (last resort, both logos already gone) turns wrapping back on, both in the <style>
      block at the bottom. min-height is LOGO_H + the 1 px bottom border, so the bar keeps the exact 57 px
      it has today when the logos drop out and nothing underneath it jumps. -->
+<!-- #155: TIJDENS HET AANWIJZEN DOET DE BALK NIET MEE. Elke knop hierboven (dataset, aanzicht, ondergrond,
+     lagen, legenda, filter, zon, taal, thema) grijpt in op de staat waar het selectiegereedschap op staat,
+     dus één klik erop tijdens EHUB-selectie liet alleen "Annuleer configuratie" over. `inert` haalt de hele
+     balk uit muis, toetsenbord én schermlezer in één attribuut; het dimmen zit in `header[inert]` onderaan.
+     ALLEEN in phase SELECTING: staat de hub eenmaal, dan is de balk weer volledig levend — inclusief de
+     filterknop, die daar sinds deze wijziging veilig is omdat het filter openen de hub niet meer verlaat. -->
 <header class="sticky inset-x-0 top-0 z-30 flex items-center gap-3 border-b border-border bg-surface px-4 py-0 lg:fixed lg:gap-4 lg:px-6"
-        class:is-wrapping={headerWrap} style="min-height:{LOGO_H + 1}px">
+        class:is-wrapping={headerWrap} style="min-height:{LOGO_H + 1}px"
+        inert={ehubState.phase === 'SELECTING'}>
   <!-- TWEE MERKEN, één maat (Auke, 27 juli): LUX groter, en Zenmo ernaast onder dezelfde regel. Het
        Zenmo-bestand is het merkbestand uit de huisstijl, niet nagetekend — de herkomst staat in
        lib/components/header/Logo.svelte.
@@ -1684,59 +1871,63 @@
   </div>
 {/if}
 
-<!-- gr_filterInterface (§6) + de FILTERMODUS-titel van f_setForcedClickScreenTitleText. -->
-<!-- E2, measured in the remake's own Level.level.xml (Zero_Interface, read-only clone): the mode title
-     txt_forcedClickTitle is one of only 7 shapes on the whole shell set in the DISPLAY face HolonBLOCK2,
-     and at 28 pt it is the largest text there. LUX2 had it at 12 px in the heading face — the smallest
-     step on the scale. Now display face, --lux-text-lg. Named deviation: the remake's 28 pt is an
-     AnyLogic canvas point size and its pixel equivalent is unmeasurable without a screenshot of the
-     running model (card A-27), so the step is taken on the LUX scale, not converted. -->
-{#if filterOpen && data}
-  <!-- The badge floats over the MAP, so its ground is opaque: a 10 % accent wash let the buildings and the
-       grid lines read straight through the word. Surface + the accent border and ink keeps it legible on any
-       basemap, in both themes (--lux-accent on --lux-surface measures 6.29:1 light, 6.20:1 dark). -->
-  <div class="pointer-events-none fixed left-1/2 top-[var(--lux-header-offset)] z-40 -translate-x-1/2 rounded-full border border-accent bg-surface px-4 py-1.5 font-display text-lg tracking-wide text-accent shadow-md"
-       data-testid="filter-mode-title">{t('filter.title.mode')}</div>
-  <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds} {regions}
-               ontoggleregion={(id) => { filterRegions = filterRegions.includes(id)
-                 ? filterRegions.filter((r) => r !== id) : [...filterRegions, id]
-                 commitFilters([...activeFilters], true) }}
-               typeCensus={presence.types} total={gcFacts.length}
-               errorText={filterError} promptText={filterPrompt}
-               onpick={pickFilter} onremove={removeFilter} onclearall={clearAllFilters}
-               ontogglemanual={toggleManualMode} onclearmanual={clearManualSelection}
-               onthreshold={setThreshold} onclose={toggleFilterPanel}
-               onpickgc={(id) => { selectedGcId = id; if (live) scopeSel = { type: 'gc', id } }} />
+<!-- ── DE KOLOM OVER DE KAART: de e-hub-band bovenop, gr_filterInterface (§6) eronder (#155) ─────────────
+     Tot deze wijziging plaatsten die twee zichzelf, allebei `position: fixed` op dezelfde linkerrand: het
+     filterpaneel op --lux-header-offset, de e-hub-band 44 px lager. Dat kon alleen omdat ze elkaar uitsloten —
+     de e-hub openen sloot het filter. #155 draait dat om: je BOUWT de hub met het filter, dus staan ze samen op
+     het scherm, band eerst en het filter er direct onder. Twee los-gepositioneerde panelen zijn niet te stapelen
+     zonder de hoogte van de één in de `top` van de ander te bakken, dus is de plaatsing hierheen verhuisd: één
+     kolom, één anker, en een flex-gap doet de stapeling. De componenten zelf tekenen alleen nog hun eigen kaart.
+
+     WEG, EN NIET VERVANGEN (#155): de FILTERMODUS-titel (`txt_forcedClickTitle`, testid `filter-mode-title`)
+     die hier midden boven de kaart hing. "De box Filtermodus in het midden van het scherm kan er helemaal uit,
+     zowel voor de ehub-creatiemodus als voor de filtermodus." De regel filter.title.mode blijft in labels.ts
+     staan (bevroren Nederlands) en is als wees vastgelegd in tools/i18n/known-orphans.json.
+     (Die sleutel staat hier BEWUST zonder aanhalingstekens of backticks: check-key-parity.mjs zoekt een
+     sleutel als GECITEERDE tekst waar dan ook in frontend/src, dus een genoemde sleutel in een commentaar
+     telt daar als gebruik en zou de wees weer levend verklaren.) -->
+{#if data && (filterOpen || ehubState.phase === 'SELECTING')}
+  <div class="left-overlay-stack" data-testid="left-overlay-stack">
+    {#if ehubState.phase === 'SELECTING'}
+      <EHubSelectionBanner onfinalize={finalizeEnergyHubConfiguration}
+                           oncancelselection={exitEnergyHub}
+                           ondismisserror={() => (ehubState.error = null)} />
+    {/if}
+    {#if filterOpen}
+      <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds} {regions}
+                   ontoggleregion={(id) => { filterRegions = filterRegions.includes(id)
+                     ? filterRegions.filter((r) => r !== id) : [...filterRegions, id]
+                     commitFilters([...activeFilters], true) }}
+                   typeCensus={presence.types} total={gcFacts.length}
+                   errorText={filterError} promptText={filterPrompt}
+                   onpick={pickFilter} onremove={removeFilter} onclearall={clearAllFilters}
+                   ontogglemanual={toggleManualMode} onclearmanual={clearManualSelection}
+                   onthreshold={setThreshold} onclose={toggleFilterPanel}
+                   closable={ehubState.phase !== 'SELECTING'}
+                   onpickgc={(id) => { selectedGcId = id; if (live) scopeSel = { type: 'gc', id } }} />
+    {/if}
+  </div>
 {/if}
 
-<!-- tabEHub gr_hubSliders + gr_nfatoSettings: de 2-standen configurator.
-     Het ZWEVENDE e-hub-paneel is weg (Auke, 26 juli): de inhoud is de contextkaart onder de typeknoppen
-     geworden — zie de `ehubCard`-snippet verderop, die ControlPanel in die sleuf tekent.
-     Wat WEL over de kaart blijft hangen is de EHUB SELECTIE-band, want dat is waar het origineel hem zet
-     (screenshots-anylogic\chrome_O9iu5k57BT.png: kaart in de linkerkolom blijft staan én dimt, band over de
-     kaart). De NFATO-modal ligt daarnaast, zoals de bron ze met f_setTab wisselt op dezelfde XCode/YCode-plek. -->
-{#if ehubState.open && data}
-  {#if ehubState.phase === 'SELECTING'}
-    <EHubSelectionBanner onfinalize={finalizeEnergyHubConfiguration}
-                         oncancelselection={exitEnergyHub}
-                         ondismisserror={() => (ehubState.error = null)} />
-  {/if}
-  {#if ehubState.tab === 'NFATO'}
-    <CapacitySharingModal {gcOptions} onconfirm={confirmCapacitySharing} oncancel={cancelNfato} />
-  {/if}
+<!-- tabEHub gr_nfatoSettings: de capaciteitsdeling-modal. De 2-standen configurator zelf (gr_hubSliders) is
+     sinds 26 juli de contextkaart onder de typeknoppen — zie de `ehubCard`-snippet verderop, die ControlPanel
+     in die sleuf tekent. De modal ligt daarnaast, zoals de bron ze met f_setTab wisselt op dezelfde
+     XCode/YCode-plek. -->
+{#if ehubState.open && data && ehubState.tab === 'NFATO'}
+  <CapacitySharingModal {gcOptions} onconfirm={confirmCapacitySharing} oncancel={cancelNfato} />
 {/if}
 
 <!-- De BODY van de e-hub-contextkaart. Hij staat hier, in App, zodat elke binding en elke handler op precies
      dezelfde plek blijft staan als toen het nog een zwevend paneel was; ControlPanel krijgt hem als snippet
      binnen en weet verder niets van de e-hub. -->
 {#snippet ehubCard()}
-  <!-- "Terug naar Hoofdscherm" verlaat nu ook het TYPE — de kaart is een type geworden, dus terug naar het
-       hoofdscherm betekent: terug naar de schuifjes van het laatst gekozen type. "Annuleer configuratie" op de
-       band doet dat juist NIET: die stopt alleen de selectie en laat de ENERGY HUB-kaart staan, zoals het
-       origineel. -->
+  <!-- "Terug naar Hoofdscherm" verlaat de HUB, niet alleen het type. Sinds #155 zijn dat twee verschillende
+       dingen: een ander type kiezen laat de hub staan (en tekent zijn eigen schuiven), en alleen deze knop —
+       plus "Annuleer configuratie" op de band — breekt hem af. Vandaar `exitEnergyHub` in plaats van
+       `setEHubOpen(false)`: die laatste doet met een staande hub bewust niets meer dan de kaart sluiten. -->
   <EHubCard onstart={startEnergyHubConfiguration}
             onreconfigure={reconfigureEnergyHub}
-            onexit={() => setEHubOpen(false)}
+            onexit={exitEnergyHub}
             onfinalize={finalizeEnergyHubConfiguration}
             onaddnfato={openNfatoSettings}
             onremoveall={removeAllCapacitySharing}
@@ -1834,24 +2025,30 @@
   {:else if data}
     <!-- Left panel: interactive controls (floats over the map from lg up, stacks on narrow screens) -->
     <div class="panel-dock panel-left pointer-events-auto relative w-full">
-      <!-- gr_filterOverlay (§6): in FILTER-modus slikken rect_filterModusSettingClickBlocker /
-           ...SettingBlocker de kliks op het slider-gebied, met de verbatim uitleg erbij. -->
-      <!-- EHUBSELECTION deelt deze blokkade: de bron toont daar hetzelfde filter-interface (spec §7.1). -->
-      {#if filterOpen || ehubState.phase === 'SELECTING'}
-        <div class="filter-blocker" data-testid="filter-blocker" aria-hidden="true">
-          <p>{t('filter.overlay.blockExplanation')}</p>
-        </div>
-      {/if}
-      {#if live && catalog}
-        <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} oncommit={onSliderCommit} onscenario={onScenarioPick} {busy} {stagedScenario}
-                      onehub={setEHubOpen} ehubOpen={ehubState.open} {ehubCard}
-                      ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')} />
-      {:else}
-        <Panel title="Interactieve sliders">
-          <p class="text-sm text-muted">De engine-server draait niet, dus dit is een statische momentopname.</p>
-          <p class="mt-3 text-xs text-faint">Start <code>powershell spike/tools/run_server.ps1</code> en herlaad om de sliders live het jaar te laten herrekenen.</p>
-        </Panel>
-      {/if}
+      <!-- `.rail-stack`: een gewone doos ín de scroller, zodat de blokkade hieronder de VOLLE inhoud kan
+           afdekken en niet alleen het stukje dat toevallig in beeld staat (#155 — zie `.filter-blocker`
+           in het style-blok onderaan dit bestand voor waarom `.panel-dock` zelf dat niet kon). -->
+      <div class="rail-stack">
+        <!-- gr_filterOverlay (§6): in FILTER-modus slikken rect_filterModusSettingClickBlocker /
+             ...SettingBlocker de kliks op het slider-gebied, met de verbatim uitleg erbij. -->
+        <!-- EHUBSELECTION deelt deze blokkade: de bron toont daar hetzelfde filter-interface (spec §7.1). -->
+        {#if filterOpen || ehubState.phase === 'SELECTING'}
+          <div class="filter-blocker" data-testid="filter-blocker" aria-hidden="true">
+            <p>{t('filter.overlay.blockExplanation')}</p>
+          </div>
+        {/if}
+        {#if live && catalog}
+          <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} oncommit={onSliderCommit} onscenario={onScenarioPick} {busy} {stagedScenario}
+                        onehub={setEHubOpen} ehubOpen={ehubState.open} {ehubCard}
+                        ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')}
+                        {hubCatalog} bind:hubSliderValues {hubSliders} hubMemberCount={ehubState.members.length} />
+        {:else}
+          <Panel title="Interactieve sliders">
+            <p class="text-sm text-muted">De engine-server draait niet, dus dit is een statische momentopname.</p>
+            <p class="mt-3 text-xs text-faint">Start <code>powershell spike/tools/run_server.ps1</code> en herlaad om de sliders live het jaar te laten herrekenen.</p>
+          </Panel>
+        {/if}
+      </div>
     </div>
 
     <!-- Right panel: de resultatenkolom. Sinds de scope-migratie tekent hij ZELF het gebied, één aansluiting
@@ -2001,19 +2198,53 @@
   .panel-dock { scrollbar-width: none; }
   .panel-dock::-webkit-scrollbar { display: none; }
 
-  /* gr_filterOverlay: de klik-blokkade over het scenario/slider-gebied tijdens FILTER-modus. */
+  /* ── DE KOLOM OVER DE KAART (#155): e-hub-band + filterpaneel, in die volgorde ──────────────────────
+     Het anker dat EHubSelectionBanner en FilterPanel tot vandaag ieder voor zich droegen, staat nu één keer
+     hier. De waarden zijn die van het filterpaneel, ongewijzigd overgenomen (left/top/z-index/max-height/
+     overflow); de band verliest zijn hardgecodeerde +44 px, die alleen de FILTERMODUS-pil ontweek die met
+     deze wijziging weg is. De breedte is die van het filterpaneel: de band was breder (560 px), maar twee
+     verschillende breedtes onder elkaar lezen als twee losse dingen in plaats van als één kolom. */
+  .left-overlay-stack {
+    position: fixed;
+    left: var(--lux-space-3);
+    right: var(--lux-space-3);
+    top: var(--lux-header-offset);
+    z-index: 26;
+    max-height: calc(100vh - var(--lux-header-offset) - var(--lux-space-5));
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--lux-space-2);
+    pointer-events: auto;
+  }
+  /* Vrij van de gedokte linkerkolom — --lux-dock-left-clear (= gap + --lux-rail-left-w + gap) draagt die
+     rekensom, zodat een bredere kolom deze stapel meeneemt in plaats van eronder te schuiven. */
+  @media (min-width: 1024px) {
+    .left-overlay-stack { left: var(--lux-dock-left-clear); right: auto; width: 300px; }
+  }
+
+  /* gr_filterOverlay: de klik-blokkade over het scenario/slider-gebied tijdens FILTER-modus.
+     #155: "de semi-transparante blur-box is niet zo lang als de hele linkerkant — hij is zo lang als je
+     schermhoogte, maar als ik scroll is hij niet meer geblurd." Dat klopte en de oorzaak stond hier:
+     `inset: 0` rekende tegen `.panel-dock`, en die is de SCROLLER. Een absoluut kind van een scroll-container
+     spant de PADDING-box op, oftewel precies één schermhoogte, niet de scroll-hoogte. De blokkade hangt nu in
+     `.rail-stack` — een gewone, meegroeiende doos ín de scroller — dus `inset: 0` is de volle inhoud.
+     De uitleg blijft in beeld terwijl je scrollt: sticky in plaats van gecentreerd in een doos die nu veel
+     hoger is dan het venster. */
+  .rail-stack { position: relative; }
   .filter-blocker {
     position: absolute;
     inset: 0;
     z-index: 5;
-    display: grid;
-    place-items: center;
     padding: var(--lux-space-4);
     border-radius: var(--lux-radius-md);
     background: color-mix(in srgb, var(--lux-surface) 78%, transparent);
     backdrop-filter: blur(2px);
   }
   .filter-blocker p {
+    position: sticky;
+    top: 40vh;
+    margin-inline: auto;
     max-width: 15rem;
     text-align: center;
     font-size: var(--lux-text-xs);
@@ -2021,6 +2252,15 @@
     line-height: 1.4;
     color: var(--lux-text-muted);
   }
+
+  /* #155: "als ik de EHub-creatiemodus start, moet er niets in de bovenbalk in te drukken zijn — anders
+     breekt het selectiegereedschap en kan ik alleen nog de configuratie annuleren." Alleen tijdens het
+     AANWIJZEN (phase SELECTING): zodra de hub staat is de balk weer volledig levend, inclusief de
+     filterknop. `inert` op de <header> haalt hem uit muis, toetsenbord én schermlezer; deze regel is de
+     zichtbare helft daarvan, zodat je ziet dat de balk even niet meedoet in plaats van erop te blijven
+     klikken. `pointer-events` staat er los bij: `inert` is breed ondersteund, maar dit is de eigenschap
+     die het klikken hoe dan ook stopt. */
+  header[inert] { opacity: 0.45; pointer-events: none; filter: saturate(0.6); }
 
   /* De .lg-*-swatches stonden hier voor de Legenda-popover in de kop; die popover is weg (smaakronde 1).
      MapView heeft zijn eigen kopie voor de kaart-uitleesvensters — die blijft daar staan. */

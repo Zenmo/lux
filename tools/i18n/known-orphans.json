@@ -185,6 +185,12 @@
       "keys": [
         "map.legend.gcNoBuilding"
       ]
+    },
+    {
+      "reason": "Issue #155 (Auke): \"de box Filtermodus in het midden van het scherm kan er helemaal uit, zowel voor de ehub-creatiemodus als voor de filtermodus\". That box was one <div> in App.svelte (testid filter-mode-title) hanging over the top-centre of the map whenever the filter panel was open, and this row was the only text in it. It is the remake's txt_forcedClickTitle, the mode title f_setForcedClickScreenTitleText writes — but in a web app the panel is ALREADY on screen saying what it is (its own header reads MAAK EEN SELECTIE VAN GEBOUWEN), so the title only repeated the panel next to it and cost the map its top-centre. Nothing else read the key: measured with check-key-parity.mjs before and after, exactly this one row fell dead. Kept rather than deleted from labels.ts because the Dutch column is frozen (tools/i18n/nl-freeze.json) — removing a row needs its own approved freeze-nl.mjs --write commit, and this is a layout decision, not a text decision.",
+      "keys": [
+        "filter.title.mode"
+      ]
     }
   ]
 }

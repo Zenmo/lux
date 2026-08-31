@@ -24,6 +24,7 @@
     ontoggleregion = undefined as ((id: string) => void) | undefined,
     typeCensus = [] as readonly (readonly [string, number])[], total = 0,
     errorText = null as string | null, promptText = null as string | null,
+    closable = true,
     onpick, onremove, onclearall, ontogglemanual, onclearmanual, onthreshold, onclose, onpickgc }: {
     menu?: readonly FilterMenuRow[]
     /** `c_selectedFilterOptions`, in the order they were switched on */
@@ -45,6 +46,12 @@
     errorText?: string | null
     /** the verbatim forced-click prompt of an interactive filter with an empty picker set */
     promptText?: string | null
+    /**
+     * #155 — mag dit paneel weg? Tijdens het SAMENSTELLEN van een energiehub niet: het paneel IS daar het
+     * selectiegereedschap, en het wegklikken zou de selectie wissen en de kaartmodus terugzetten naar DEFAULT
+     * terwijl de band erboven nog om gebouwen vraagt. Afsluiten doe je daar met Annuleer configuratie.
+     */
+    closable?: boolean
     onpick?: (id: FilterId, arg?: string) => void
     onremove?: (key: string) => void
     onclearall?: () => void
@@ -94,8 +101,10 @@
        data-manual-mode={manualMode}>
   <div class="fp__head">
     <h2 class="fp__title">{t('filter.panel.title')}</h2>
-    <button type="button" class="fp__x" aria-label={t('filter.panel.close')} title={t('filter.panel.close')}
-            data-testid="filter-close" onclick={() => onclose?.()}>✕</button>
+    {#if closable}
+      <button type="button" class="fp__x" aria-label={t('filter.panel.close')} title={t('filter.panel.close')}
+              data-testid="filter-close" onclick={() => onclose?.()}>✕</button>
+    {/if}
   </div>
 
   <!-- The census the options are built from: the engine's own GC classes, counted. Data, not assumption. -->
@@ -258,14 +267,16 @@
         0.01em, --lux-text) one step down the scale at --lux-text-base, and a 22 px square close button.
         The audit found five title sizes, three weights and four letter-spacings over the five screens;
         the two docked panels take the same recipe from Panel.svelte / .lux-panel-title verbatim. */
+  /* ISSUE #155 — THE PANEL NO LONGER POSITIONS ITSELF. It used to be `position: fixed` at
+     --lux-header-offset, left --lux-dock-left-clear; the e-hub selection band was fixed at the SAME left with
+     a hand-tuned +44 px top, and the two were kept apart by never being on screen together (opening the hub
+     closed the filter). #155 asks for the opposite: the hub is BUILT with the filter, so the band and this
+     panel are stacked, band first. Two independently-fixed panels cannot be stacked without hardcoding one
+     panel's height into the other's `top`, so the anchoring moved into ONE owner — `.left-overlay-stack` in
+     App.svelte, which carries the old left/top/z-index/max-height/overflow verbatim and lays its children out
+     with a flex gap. This panel is a plain block in that column now; the width is the column's.
+     Everything below this rule is untouched. */
   .fp {
-    position: fixed;
-    left: var(--lux-space-3);
-    top: var(--lux-header-offset);
-    z-index: 26;
-    width: 300px;
-    max-height: calc(100vh - var(--lux-header-offset) - var(--lux-space-5));
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: var(--lux-space-1_5);
@@ -275,10 +286,6 @@
     background: color-mix(in srgb, var(--lux-surface) 95%, transparent);
     backdrop-filter: blur(8px);
   }
-  /* Clear of the docked left panel. The literal 360px is gone: the zone grid decides the rail width now, and
-     --lux-dock-left-clear (= gap + --lux-rail-left-w + gap) is the token that carries that arithmetic, so a
-     rail-width change moves this panel with it instead of leaving it overlapping. Same number today. */
-  @media (min-width: 1024px) { .fp { left: var(--lux-dock-left-clear); } }
 
   .fp__head {
     display: flex; align-items: center; justify-content: space-between; gap: var(--lux-space-3);
