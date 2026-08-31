@@ -1,16 +1,9 @@
-// The content register for the ⓘ info system (docs/ui STEP 3). Three levels per chart/card:
+// Register for the ⓘ info popovers: which chart owns which three string-table rows —
 //   what   — one sentence: WHAT the chart shows.
 //   read   — HOW you read it (axes, signs, definitions).
-//   source — ORIGIN + FAITHFULNESS: which AnyLogic Chart* agent, and what is faithful vs reconstructed.
-//
-// A-16 sweep (27 Jul 2026): the texts themselves moved into the string table (`lib/i18n/labels.ts`,
-// keys `info.<chart>.what|read|source`), so they switch with the NL/EN header switch like every other
-// label. What is left here is the register: which chart owns which three rows. `InfoPopover.svelte`
-// resolves them with `t()`.
-//
-// The texts are deliberately CONSERVATIVE and verifiable: they describe what the code mechanically does
-// and where the data comes from (from spike/PHASE2_RESULTS.md + docs/ui/STAGE1_VERTICAL_SLICE.md), and
-// they invent NO physics interpretations.
+//   source — where the data comes from and what is faithful vs reconstructed.
+// The actual texts live in `lib/i18n/labels.ts` under `info.<chart>.what|read|source`, resolved via
+// `t()` in InfoPopover.svelte. They describe mechanically what the code does, without physics interpretation.
 
 import type { LabelKey } from './i18n/labels.js'
 
@@ -39,21 +32,14 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
 }
 
 /**
- * THE LEFT COLUMN'S ⓘ — the scenarios and the sliders (Auke, 27 juli: "voeg overal waar er een i is de tekst
- * toe"). Same idea as CHART_INFO above: a register, one row of the string table per control, no text here.
+ * Fallback ⓘ text for scenarios and sliders the engine itself doesn't supply help text for.
  *
- * WHY IT IS KEYED ON THE NAME. The engine already serves a help text for most sliders (GET /catalog →
- * `infoTexts`, the slider carries the key in `infoKey`), and `InfoPopover` receives that text already
- * resolved — it never sees the slider id. What it does receive is the control's own name, which the catalog
- * serves in Dutch and never translates, so that name is the stable handle. Counted on the catalog of
- * 27 juli 2026: 38 slider rows, 29 of them served by the engine, 9 not; and 0 of the 5 (businesspark) /
- * 4 (woonwijk) scenario rows served — the six `scenario1..6` slots the remake added are empty in the source
- * class and were never carried over (backend InfoTexts.java, "Not carried over"). Those 9 + 6 are the rows
- * below. THE ENGINE STILL WINS: InfoPopover only falls back to this register when the text it was handed is
- * the "nog niet gebouwd" placeholder.
+ * Keyed on the control's display name rather than an id: the engine serves most sliders' help text
+ * directly (GET /catalog → `infoTexts`), and InfoPopover receives that text already resolved, never
+ * the slider's id — only its name, which the catalog always serves in Dutch. The engine's text still
+ * wins; InfoPopover only falls back to this register when the engine's placeholder is empty.
  *
- * NOT LISTED, on purpose: the scenario "Custom" — its ⓘ is written in the same round by the unit that moves
- * the "Een handmatige schuif zet het scenario op Custom" sentence into it.
+ * The "Custom" scenario is intentionally not listed here — its ⓘ text lives in the string table directly.
  */
 export const CONTROL_INFO: Readonly<Record<string, LabelKey>> = {
   // --- Scenarios (businesspark: the first four; woonwijk: Huidige situatie + the two 2030 rows) -----------

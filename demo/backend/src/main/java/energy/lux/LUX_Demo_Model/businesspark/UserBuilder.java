@@ -10,6 +10,8 @@ public final class UserBuilder {
 
     public static User getUser() {
         return User.builder()
+                .VALLUM_CLIENT_ID(System.getenv("VALLUM_CLIENT_ID"))
+                .VALLUM_CLIENT_SECRET(System.getenv("VALLUM_CLIENT_SECRET"))
                 .NBHAccessType(OL_UserNBHAccessType.FULL)   // every neighbourhood
                 .GCAccessType(OL_UserGCAccessType.FULL)     // every company
                 .build();

@@ -18,6 +18,7 @@ data class ScopeResponse(
     val isSliderGC: Boolean? = null,
     val energyLabel: String? = null,
     val eigenOprit: Boolean? = null,
+    val buildYear: Int? = null,
     val detailed: Boolean? = null,
     val vehicleCount: Int? = null,
     val evCount: Int? = null,

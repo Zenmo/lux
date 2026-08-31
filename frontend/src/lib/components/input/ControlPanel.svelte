@@ -1,40 +1,21 @@
 <script>
-  // ── Z1 — the LEFT COLUMN of the main screen, in the ORIGINAL AnyLogic order ────────────────────────────
-  // Plan: "Svelte UI in the AnyLogic order" (vault), zone Z1. Measured against Auke's own capture of the
-  // original app: screenshots-anylogic\chrome_qj2sOwbncI.png (opening screen), chrome_BSqTJprJKl.png
-  // (Elektriciteit page 2 = COLLECTIEF), chrome_5XzbSMjL9p.png (Warmte), chrome_O3VnQiOMv0.png +
-  // chrome_99yncCPgz7.png (Transport pages 1 and 2), chrome_nJ9BPgvLTa.png (the ⓘ popover).
+  // ── Z1 — the LEFT COLUMN: three stacked blocks — a SCENARIO radio list (each row with an info
+  // button), four TYPE buttons (Electricity / Heat / Transport / E-hub) with a page pager below them,
+  // and a tinted CONTEXT CARD whose body is that page's sliders. Scenario and type share one panel
+  // card with a hairline rule between them.
   //
-  // The original stacks three blocks, top to bottom, and that is now exactly what this component renders:
-  //   1. SCENARIO   — a vertical RADIO list (Huidige situatie / Toekomstplannen / Buurtbatterij / Waterstof /
-  //                   Custom for the businesspark), every row with an ⓘ button on the far right.
-  //   2. TYPES      — four square buttons in one row (Elektriciteit / Warmte / Transport / E-hub), each with
-  //                   its own icon AND its own colour, with the "Pagina i/n" pager directly underneath.
-  //   3. the CONTEXT CARD — a tinted card (pale yellow / pink / lavender) whose blocky header is the group
-  //                   name (BEDRIJVEN, COLLECTIEF) and whose body is that page's sliders.
+  // Data comes entirely from GET /catalog (tab → group → slider); paging wraps at both ends.
   //
-  // CHANGED 27 juli (Auke: "de blokken Scenario en types tot 1 blok maken en de tekst 'TYPES' verwijderen"):
-  // blocks 1 and 2 now share ONE lux-panel card and the word "TYPES" is off the screen. The order in which
-  // things appear is untouched — only the two card shells became one, with a hairline rule where the gap
-  // between the cards used to be. The same sitting moved the grey "Een handmatige schuif…" note off the panel
-  // and into the ⓘ of the Custom scenario (see `scenarioInfo` below).
-  //
-  // WHAT DID NOT CHANGE: the data. Everything still comes from GET /catalog (tab → group → slider, recovered
-  // from the tab-agents' presentation XML), every binding is the same, the page system is the same
-  // (`c_loadedPageGroups` + `v_currentPageIndex` + `gr_pageIndicator`, wrapping at both ends via modulo),
-  // and the same three primitives render the controls. This unit REORDERED and RESTYLED; it rewrote no logic.
-  //
-  // GROUND RULES HONOURED (plan §3):
-  //  - colours are the ORIGINAL's, from lux-tokens.css (--lux-type-*), measured off the PNG pixels;
-  //  - rough position + rough click chain only — not a pixel clone;
-  //  - COLOUR IS NEVER THE ONLY CARRIER (Auke is colourblind): the selected scenario has a filled dot AND a
-  //    bold label; the active type button has a fill AND a 2px border AND a bolder label AND its own icon
-  //    shape AND its own word. Everything reads in greyscale.
+  // Colour is never the only cue: the selected scenario has a filled dot AND a bold label; the active
+  // type button has a fill AND a border AND bold text AND its own icon shape. Everything must still
+  // read in greyscale.
   import Slider from './Slider.svelte'
   import Checkbox from '../common/Checkbox.svelte'
   import Dropdown from '../common/Dropdown.svelte'
   import InfoPopover from '../common/InfoPopover.svelte'
   import SegmentedControl from '../common/SegmentedControl.svelte'
+  import TypeIcon from '../common/TypeIcon.svelte'
+  import PagerControl from '../common/PagerControl.svelte'
   import { rovingTabs } from '../../tablist.js'
   import { t, tf } from '../../i18n/labels'
   import { registerScenarioSource } from '../../scenarioSlots.svelte'
@@ -46,12 +27,11 @@
     onscenario,
     busy = false,
     stagedScenario = null, // picked but not calculated yet: the list shows it, the model has not run it
-    // The original's fourth TYPE button. Auke, 26 Jul: it is a TYPE like the other three, so choosing it
-    // fills the context card below with the e-hub content — it does NOT open a floating panel any more.
-    // `onehub(on)` tells App the E-hub type was picked (true) or left for another type (false); App owns the
-    // state and hands the card body back in as the `ehubCard` snippet, so this component stays ignorant of
-    // the whole e-hub wiring. Optional on purpose: without the prop the button still stands in its right
-    // place in the row but says so instead of pretending.
+    // E-hub is a TYPE like the other three: choosing it fills the context card with e-hub content
+    // instead of opening a separate panel. `onehub(on)` tells App the type was picked (true) or left
+    // (false); App owns the e-hub state and hands the card body back in via the `ehubCard` snippet, so
+    // this component never touches e-hub state directly. Optional: without the prop the button still
+    // renders, just disabled.
     onehub = undefined,
     /** Is the E-hub the chosen type right now? App owns this (ehubState.open); no second copy lives here. */
     ehubOpen = false,
@@ -60,35 +40,28 @@
     ehubCard = undefined,
     /** Blocky card title for the e-hub slot; App varies it with the hub's phase. */
     ehubTitle = 'ENERGY HUB',
-    // ── #155 — DE SCHUIVEN VAN DE ENERGIEHUB ────────────────────────────────────────────────────────────
-    // "Als ik mijn E-hub heb gemaakt moet ik naar een ander tabblad kunnen zonder uit de Ehub gegooid te
-    // worden. Maar in plaats van de originele schuiven voor het hele model komt er een nieuwe, identieke set
-    // schuiven die alleen voor de geconfigureerde EHub werkt."
-    //
-    // IDENTIEK IS LETTERLIJK BEDOELD: `hubCatalog` is hetzelfde document uit dezelfde bouwer, alleen over de
-    // leden van de hub (GET /catalog?ids=…, backend SliderScope). Deze component tekent dus geen tweede
-    // scherm; hij tekent hetzelfde scherm uit een andere catalogus. Dat is ook wat de bron doet: één
-    // `UI_Tabs`-agent, twee keer geïnitialiseerd met een andere verzameling aansluitingen.
-    //
-    // Welke groepen erin zitten beslist de MOTOR, niet deze component: een hub zonder woningen krijgt geen
-    // woning-groepen geserveerd en dus ook geen woning-schuiven — de andere helft van dezelfde vraag.
-    /** De catalogus van de staande hub, of null. */
+    // #155 — THE ENERGY HUB'S OWN SLIDERS. Once a hub stands, picking another type shows a second set of
+    // sliders that acts only on that hub. "Identical" is literal: `hubCatalog` is the same document from the
+    // same builder over the hub's members (SliderScope on the engine side), so this component draws no second
+    // screen — it draws the same screen from a different catalog, exactly as the source initialises one
+    // `UI_Tabs` agent twice with two different connection collections. Which groups it contains is the
+    // ENGINE's answer, not this component's: a hub with no houses is served no household groups.
+    /** The standing hub's catalog, or null. */
     hubCatalog = null,
-    /** De standen van die catalogus. Eigen object, zodat de model-standen blijven staan waar ze stonden. */
+    /** Its slider values. Its own object, so the model's standings stay where they were. */
     hubSliderValues = $bindable({}),
-    /** Staat er een hub, en is er een schuif-type gekozen (dus niet de E-hub-kaart zelf)? */
+    /** Does a hub stand AND is a slider type chosen (i.e. not the E-hub card itself)? */
     hubSliders = false,
-    /** Hoeveel aansluitingen die hub telt — de kaartkop zegt het in woorden. */
+    /** How many connections that hub holds — the card says it in words. */
     hubMemberCount = 0,
   } = $props()
 
   /**
-   * Welke catalogus dit paneel tekent. Eén instantie, twee bronnen: door van catalogus te WISSELEN in plaats
-   * van een tweede paneel te monteren, blijven `activeTab` en `pageIndex` staan — je klikt op Warmte en je
-   * krijgt Warmte, niet het eerste tabblad opnieuw.
+   * Which catalog this panel draws. One instance, two sources: SWAPPING the catalog rather than mounting a
+   * second panel keeps `activeTab` and `pageIndex` alive — click Warmte and you get Warmte, not tab one again.
    */
   const shown = $derived(hubSliders && hubCatalog ? hubCatalog : catalog)
-  /** Tekent dit paneel op dit moment de hub-schuiven? (Alleen waar als er ook echt een hub-catalogus is.) */
+  /** Is this panel drawing the hub's sliders right now? (Only once its catalog has actually arrived.) */
   const onHub = $derived(!!(hubSliders && hubCatalog))
 
   // svelte-ignore state_referenced_locally -- initial value only, on purpose; the $effect below re-validates
@@ -104,65 +77,39 @@
   const current = $derived(shown.tabs?.find((tab) => tab.id === activeTab) ?? shown.tabs?.[0])
 
   // --- The four TYPE buttons -------------------------------------------------------------------------------
-  // The catalog serves three tabs (electricity / warmte / mobility). The original's row has FOUR buttons and
-  // calls the third one "Transport", not "Mobiliteit" — so the word is overridden here, in the view, and the
-  // catalog label stays the fallback. Hardcoded Dutch, listed in the integration note for the i18n batch.
+  // The catalog labels the third tab "Mobiliteit"; the UI calls it "Transport" instead — overridden here in
+  // the view, catalog label kept as fallback.
   const TYPE_LABEL_KEY = { electricity: 'controls.type.electricity', warmte: 'controls.type.heat', mobility: 'controls.type.transport' }
   const typeLabel = (tab) => (TYPE_LABEL_KEY[tab.id] ? t(TYPE_LABEL_KEY[tab.id]) : tab.label)
 
-  // --- Remake page system (tabArea, REMAKE_DELTA - interface.md §3) -------------------------------------------
-  // Every tab in the remake splits its sliders over PAGES (`c_loadedPageGroups` + `v_currentPageIndex`) and
-  // navigates with `gr_pageIndicator`: "Pagina i/n" between a left and a right arrow, wrapping at both ends
-  // (f_nextPage/f_previousPage use modulo), and hidden entirely when a tab has one page or none.
-  // Page membership comes from the catalog's own groups in add-order — data-driven, no hardcoded page lists.
+  // --- Page system -------------------------------------------------------------------------------
+  // Sliders are split into PAGES per tab (one page per catalog group, in catalog order), with a
+  // "prev · i/n · next" pager that wraps and hides itself when a tab has one page or none.
   //
-  // OPTION B (Auke, 26 Jul): a page the ORIGINAL has and we do not build yet gets an EMPTY page in the right
-  // place in the click chain, labelled "Nog niet gebouwd — hier komt …". One such page exists in Z1:
-  // Transport page 2/2 ("Verhouding - VrachtWagens" + "Verhouding - Busjes", screenshot chrome_99yncCPgz7).
-  //
-  // MEASURED AGAINST THE LIVE ENGINE, 26 Jul, GET http://localhost:8080/catalog (24 642 bytes, HTTP 200): the
-  // mobility tab serves ONE group, `mob_companies1` "Bedrijven — algemeen", with 2 controls
-  // (company_spread_charging, company_mobility_demand_reduction_pct). `mob_companies2` is not in the payload,
-  // so the five truck/van ratio sliders do not exist to bind — hence this page, not a fake one. The filter in
-  // `pages` below keys on the group ID, so the day the catalog does serve `mob_companies2` the real page takes
-  // this one's place automatically and the placeholder disappears with it. Checked 26 Jul by running that
-  // filter over the live payload twice: as served → 2 pages, page 2 is this placeholder; with a
-  // `mob_companies2` group spliced into the same payload → 2 pages, page 2 is the real group and the
-  // placeholder is gone. (There is no test runner in this frontend yet, so that is a harness over the real
-  // JSON, not a committed unit test — the rendering of the served state below IS verified in the browser.)
+  // A page the app doesn't have real data for yet renders as a placeholder rather than being hidden or
+  // faked. `PLACEHOLDER_PAGES` below is keyed by group id, so the day the catalog actually serves that
+  // group, the real page takes its place automatically.
   const PLACEHOLDER_PAGES = {
     mobility: [{
       id: 'mob_companies2',
-      // The label the ENGINE already has for this group (SliderCatalog.GROUP_ORDER declares
-      // `new GroupDef("mob_companies2", "mobility", "Mobiliteit", "Bedrijven — voertuigmix")`), so the header
-      // does not rename itself on the day the group starts arriving. The ORIGINAL's own blocky header on this
-      // page is "BEDRIJVEN", the same word as page 1/2 — but the app already shows the engine's composed label
-      // on page 1 ("Bedrijven — algemeen"), and matching that is what keeps the two pages apart here.
+      // Label matches the engine's own name for this group, so the header won't rename itself once
+      // the group starts being served.
       get label() { return t('controls.page.companiesVehicleMix') },
       get placeholder() { return t('controls.page.companiesVehicleMix.placeholder') },
       get detail() { return t('controls.page.companiesVehicleMix.detail') },
     }],
   }
-  // Sub-headings the ORIGINAL draws INSIDE a page, above a run of sliders. They are presentation text in the
-  // AnyLogic model, not catalog data, so they are transcribed here from Auke's own captures and keyed by group
-  // id. A heading names controls that are ALREADY served — it invents no control and no number.
+  // Sub-headings shown above a run of sliders inside a page; presentation-only, keyed by group id. A
+  // heading only labels controls that are already served — it never implies a control that isn't there.
   const PAGE_SECTION_TITLE = {
-    get el_collective() { return t('controls.section.regional') }, // chrome_BSqTJprJKl.png, above the four served controls
+    get el_collective() { return t('controls.section.regional') },
   }
-  // Sliders die BINNEN een pagina een nieuw blok beginnen. Geen kopje - alleen lucht: de voertuigmix-pagina
-  // draagt eerst de drie auto-schuiven en daarna de twee busjes-schuiven, en zonder die extra ruimte lezen ze
-  // als een lijst van vijf in plaats van twee groepen (Auke). De ruimte komt VOOR de genoemde schuif.
+  // Sliders that start a new visual block within a page (extra spacing before them, no heading) — so a
+  // page mixing two slider groups reads as two groups instead of one long list.
   const BLOCK_STARTS_AT_SLIDER = new Set(['company_vans_electric_pct'])
-  // A section INSIDE a page that the original has and we do not: the three "Lokaal niveau" add-buttons on the
-  // COLLECTIEF page (screenshot chrome_BSqTJprJKl). The heading is the original's own; the block underneath
-  // says what is missing and what is real.
-  //
-  // MEASURED, same catalog read: the electricity tab DOES serve `el_collective` "Collectief" with all four of
-  // the original's "Regionaal niveau" controls — large_scale_pv_ha (11.8–61.8 ha), large_scale_wind_mw
-  // (9.2–29.2 MW), grid_batteries_mwh (10–30 MWh) and the grid_curtailment checkbox — so those render live and
-  // are NOT placeholders. Only the three yellow add-buttons are missing, and they are not sliders at all:
-  // they drop a single park or battery onto the map, which needs f_createGridConnectionDuringRuntime plus the
-  // GIS polygons. No catalog group can ever fill them, so this one has no auto-replace guard by design.
+  // The "add a local park/battery" section on the collective page: these place a new object directly
+  // on the map rather than binding a slider, so no catalog group can ever fill them in — unlike
+  // PLACEHOLDER_PAGES, this placeholder has no auto-replace guard by design.
   const PLACEHOLDER_SECTIONS = {
     el_collective: {
       get title() { return t('controls.section.local') },
@@ -183,16 +130,14 @@
   function nextPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) + 1) % pages.length }
   function previousPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) - 1 + pages.length) % pages.length }
 
-  // --- R5 — the source end of the e-hub card's on-device scenario slots -------------------------------------
-  // The slots themselves live in ../scenarioSlots.svelte.ts (localStorage, this device only) and the UI for
-  // them sits in the e-hub card. This component is the one that can both READ the live slider values and write
-  // them BACK through the app's own path, because it holds `bind:sliderValues` and `oninput`. So it registers
-  // itself as the source; the card never touches slider state, and no component reaches into another's state.
+  // Registers this component as the read/write source for the on-device scenario slots (UI lives in
+  // the e-hub card, storage in scenarioSlots.svelte.ts) — this is the only component holding both
+  // `sliderValues` and `oninput`, so no other component reaches into slider state directly.
   //
-  // The catalog knowledge stays here as well: only THIS component knows which ids the engine serves right now
-  // and what range each one has, so it is here that a saved value is accepted, skipped as gone, or skipped as
-  // out of range — counted, never clamped silently. Writing calls `oninput` per slider, which App collects in
-  // its 220 ms debounce, so one load is ONE POST /values and one recompute.
+  // Only this component knows which ids the engine currently serves and their ranges, so loading a
+  // saved slot accepts, skips (missing) or skips (out of range) each value here — never clamps
+  // silently. Values are written one `oninput` call at a time; App debounces them into a single
+  // POST /values.
   const sliderDefs = $derived.by(() => {
     /** @type {Record<string, any>} */
     const out = {}
@@ -241,11 +186,9 @@
       hardcoded word, and asks BOTH columns — today they both say "Custom", and in the header switch's
       key-display mode `t()` hands back the key, which would match neither. */
   const isCustomScenario = (name) => name === t('controls.custom', 'nl') || name === t('controls.custom', 'en')
-  /** The sentence that stood as grey note text under the scenario list until 27 juli (Auke: "verwijder de
-      tekst 'Een handmatige schuif… het jaar.' van de huidige plek op de interface en koppel het aan het
-      'i-tje' van Custom"). Same three table rows as before, joined here instead of in the template. The word
-      Custom is no longer bold: the popover body is one plain <p>, and bolding a word inside it would mean
-      injecting HTML into a translated string — plain text beats injected markup. */
+  /** Text for the Custom scenario's info popover (previously shown as a note under the scenario list).
+      Kept as three joined string-table rows rather than raw HTML, since bolding "Custom" would mean
+      injecting markup into a translated string. */
   const customNote = () => `${t('controls.customNote.a')}${t('controls.custom')}${t('controls.customNote.b')}`
   /** Scenario help: the remake's dynamic `scenario1..6` slots. Absent today ⇒ the honest placeholder — except
       for Custom, which gets the note above instead. Precedence is unchanged: a text the ENGINE serves for this
@@ -255,9 +198,8 @@
     return infoOf(infoTexts[`scenario${i + 1}`] ?? fallback)
   }
   function sliderInfo(def) {
-    // Een geblokkeerde rij draagt de reden van de bron zelf (G5-E3 `disabledReason`): waarom hij er wel staat
-    // en toch niet meegeeft. Die gaat voor op de gewone helptekst - bij een vastgezette knop is dat precies
-    // de vraag die de lezer heeft.
+    // A disabled slider's own `disabledReason` (why it's shown but inert) takes priority over the
+    // generic help text — that's the question a locked control actually raises.
     if (def.disabled && def.disabledReason) return infoOf(def.disabledReason)
     return infoOf((def.infoKey ? infoTexts[def.infoKey] : null) ?? tf('controls.info.slider', { name: def.label }))
   }
@@ -269,49 +211,13 @@
   <InfoPopover title={opt.label} info={scenarioInfo(opt.label, catalog.scenarios.indexOf(opt.value))} />
 {/snippet}
 
-<!-- One icon set, used twice: in the TYPE button and again in the context card's header, so the card is
-     recognisable as "the card of this type" without reading the colour.
-     Alle vier de vakjes zijn 19x19. De e-hub-ruit vult dat vakje bijna helemaal (fill-ratio 0.946 op de
-     lange as); bliksem, vlam en auto deden dat niet en oogden daardoor kleiner. Daarom dragen die drie een
-     krappere viewBox, zodat hun glyph even groot uitkomt als de e-hub (Auke). De paden zelf zijn niet
-     aangeraakt - alleen het kader eromheen. -->
-{#snippet typeIcon(id)}
-  {#if id === 'warmte'}
-    <svg viewBox="3.12 1.52 17.76 17.76" width="19" height="19" fill="currentColor" aria-hidden="true">
-      <path d="M12.6 2c.3 2.6-.6 4.2-2.2 5.7C8.6 9.4 7 11 7 13.5A5 5 0 0 0 17 14c0-3.4-2-5.3-3-7.4-.5 1.3-1.2 2-2 2.5.9-2.3.9-4.7.6-7.1Z"/>
-    </svg>
-  {:else if id === 'mobility'}
-    <svg viewBox="2.51 3.01 17.97 17.97" width="19" height="19" fill="currentColor" aria-hidden="true">
-      <path d="M5.6 10.2 6.9 6.9A2.2 2.2 0 0 1 9 5.5h6a2.2 2.2 0 0 1 2.1 1.4l1.3 3.3c.9.3 1.6 1.2 1.6 2.2v3.1c0 .6-.5 1-1 1h-1v1.1c0 .5-.4.9-.9.9h-1c-.5 0-.9-.4-.9-.9V16.5h-8v1.1c0 .5-.4.9-.9.9h-1c-.5 0-.9-.4-.9-.9V16.5H4c-.6 0-1-.5-1-1v-3.1c0-1 .7-1.9 1.6-2.2Zm2.1.3h8.6l-1-2.5a.8.8 0 0 0-.7-.5H9.4a.8.8 0 0 0-.7.5l-1 2.5Zm-1.4 2.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm11.4 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"/>
-    </svg>
-  {:else if id === 'ehub'}
-    <!-- B1: the original's E-hub glyph (chrome_qj2sOwbncI.png, TYPE button 4) is FOUR SOLID dots in a
-         diamond — top, left, right, bottom — joined by three links running top→left→right→bottom. The links
-         closing the diamond at the top and the bottom are deliberately absent there, so they are absent here.
-         The app drew three outlined circles with two links, which is a different figure. -->
-    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
-      <path d="M10.6 5.4 6 10.4M6.9 12h10.2M17.4 13.6l-4.6 5"/>
-      <circle cx="12" cy="4" r="2.3" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="2.3" fill="currentColor" stroke="none"/>
-      <circle cx="19.4" cy="12" r="2.3" fill="currentColor" stroke="none"/><circle cx="12" cy="20" r="2.3" fill="currentColor" stroke="none"/>
-    </svg>
-  {:else}
-    <svg viewBox="0.93 1.43 21.14 21.14" width="19" height="19" fill="currentColor" aria-hidden="true">
-      <path d="M13.4 2 4.8 13.1h5.4L9.3 22l8.9-11.4h-5.5L13.4 2Z"/>
-    </svg>
-  {/if}
-{/snippet}
-
 <div class="z1">
-  <!-- ── 1+2. SCENARIO and TYPES — ONE card since 27 juli (Auke). The scenario radio list with its ⓘ per row
-       sits on top, the four type buttons and the "Pagina i/n" pager underneath, inside the same lux-panel.
-       BOTH data-testids survive the merge, so nothing that targets either one breaks: `z1-scenario` on the
-       card, `z1-types` on the tablist div that holds the buttons. ─────────────────────────────────────── -->
+  <!-- Scenario radio list and the four type buttons share one panel card, with a hairline rule between
+       them. Both data-testids are kept: `z1-scenario` on the card, `z1-types` on the tablist div. -->
   <section class="lux-panel z1-block" data-testid="z1-scenario">
     <h2 class="z1-heading">Scenario</h2>
-    <!-- A2 (Auke, 26 Jul): the five ring-and-dot radios are now the header's connected square choice-list,
-         stacked (layout="column") because the names are long. The ⓘ per scenario is NOT lost: it rides
-         along in the `after` snippet, so it sits immediately right of its own segment, inside the same box
-         — the original puts it in exactly that spot (chrome_qj2sOwbncI.png, left rail). -->
+    <!-- Long scenario names, so the choice list stacks vertically; each row's info button rides along
+         in the `after` snippet so it stays inside the same box as its segment. -->
     <div class="z1-radios">
       <SegmentedControl
         as="radio"
@@ -323,11 +229,8 @@
         after={scenarioInfoBtn} />
     </div>
 
-    <!-- ── 2. TYPES — the four square buttons, then the "Pagina i/n" pager, exactly as in the original, but
-         since 27 juli inside the card above and WITHOUT its "TYPES" heading (Auke). Nothing is lost by
-         dropping the <h2>: every button carries its own word AND its own icon shape, and the tablist keeps
-         its aria-label, so the group is still named for a screen reader and still readable in greyscale.
-         The hairline rule on `.z1-types` is what now says "a second thing starts here". -->
+    <!-- Four type buttons, then the page pager. Dropping the "TYPES" heading loses nothing: each
+         button still carries its own word and icon shape, and the tablist keeps its aria-label. -->
     <div class="z1-types" role="tablist" aria-label={t('controls.typeAria')} use:rovingTabs data-testid="z1-types">
       {#each shown.tabs ?? [] as tab (tab.id)}
         <button
@@ -339,14 +242,12 @@
           class="z1-type"
           data-type={tab.id}
           onclick={() => pickType(tab.id)}>
-          <span class="z1-type-icon">{@render typeIcon(tab.id)}</span>
+          <span class="z1-type-icon"><TypeIcon id={tab.id} /></span>
           <span class="z1-type-label">{typeLabel(tab)}</span>
         </button>
       {/each}
-      <!-- The original's fourth type — and since 26 Jul (Auke) a type like any other: choosing it fills the
-           context card below with the e-hub content, in the same slot where BEDRIJVEN's sliders appear.
-           Measured against screenshots-anylogic\chrome_wmmQptXJqX.png, where the teal ENERGY HUB card sits
-           directly under this row of four buttons. -->
+      <!-- E-hub: a type like the other three — selecting it fills the context card below with e-hub
+           content in the same slot where a tab's sliders would appear. -->
       <button
         type="button"
         role="tab"
@@ -360,34 +261,25 @@
         data-hub-standing={hubSliders}
         title={t(onehub ? 'controls.ehub.show' : 'controls.ehub.notWired')}
         onclick={() => onehub?.(true)}>
-        <span class="z1-type-icon">{@render typeIcon('ehub')}</span>
+        <span class="z1-type-icon"><TypeIcon id="ehub" /></span>
         <span class="z1-type-label">E-hub</span>
-        <!-- #155: er STAAT een hub, maar je kijkt naar een ander type. Zonder dit merkje zegt de knoppenrij
-             precies hetzelfde als wanneer er helemaal geen hub is, terwijl de schuiven ernaast wél op die hub
-             werken. Vorm, geen kleur alleen: een stip die er is of niet is (Auke is kleurenblind). -->
+        <!-- #155: a hub STANDS but you are looking at another type. Without this marker the button row says
+             exactly what it says when there is no hub at all, while the sliders beside it act on that hub.
+             Shape, not colour alone: a dot that is either there or not. -->
         {#if hubSliders}<span class="z1-type-dot" aria-hidden="true"></span>{/if}
       </button>
     </div>
 
-    <!-- gr_pageIndicator: arrow · "Pagina i/n" · arrow — hidden when the tab has one page (or none).
-         In the original it sits between the TYPE buttons and the card; that is where it sits now. -->
+    <!-- Pager: arrow · "Page i/n" · arrow — hidden when the tab has one page or none. Sits between the
+         type buttons and the card. -->
     {#if !ehubSelected && pages.length > 1}
-      <div class="z1-pager">
-        <button type="button" onclick={previousPage} aria-label={t('controls.page.previous')} title={t('controls.page.previous')} class="z1-pager-btn">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-        </button>
-        <span class="z1-pager-label">{t('controls.page.prefix')}{pageNumber}/{pages.length}</span>
-        <button type="button" onclick={nextPage} aria-label={t('controls.page.next')} title={t('controls.page.next')} class="z1-pager-btn">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-        </button>
-      </div>
+      <PagerControl page={pageNumber} total={pages.length} onprevious={previousPage} onnext={nextPage}
+          previousLabel={t('controls.page.previous')} nextLabel={t('controls.page.next')} prefix={t('controls.page.prefix')} />
     {/if}
   </section>
 
-  <!-- ── 3. The CONTEXT CARD — tinted by the active type, blocky group name, then the sliders ─────────── -->
-  <!-- The E-hub type fills this same slot with its own card: same shell, same tint recipe, same blocky
-       title, only the body differs (App hands it in as `ehubCard`). That is exactly what the original does —
-       there is no floating e-hub panel there, and there is none here any more. -->
+  <!-- The CONTEXT CARD: tinted by the active type, blocky title, then that page's sliders. E-hub fills
+       the same shell with its own body (passed in as `ehubCard`) instead of a separate floating panel. -->
   {#if ehubSelected && ehubCard}
     <div
       id="subj-panel"
@@ -399,7 +291,7 @@
       data-page="ehub"
       data-testid="z1-card-ehub">
       <h3 class="z1-card-title">
-        <span class="z1-card-icon">{@render typeIcon('ehub')}</span>
+        <span class="z1-card-icon"><TypeIcon id="ehub" /></span>
         <span>{ehubTitle}</span>
       </h3>
       <div class="z1-card-body" class:is-busy={busy}>{@render ehubCard()}</div>
@@ -417,24 +309,23 @@
       data-page={page.id}
       data-scope={onHub ? 'ehub' : 'model'}>
       <h3 class="z1-card-title">
-        <span class="z1-card-icon">{@render typeIcon(activeTab)}</span>
+        <span class="z1-card-icon"><TypeIcon id={activeTab} /></span>
         <span>{page.label}</span>
       </h3>
 
-      <!-- #155: EEN HUB-SCHUIF MAG NOOIT VOOR EEN MODEL-SCHUIF DOORGAAN. Ze zien er identiek uit — dat is de
-           bedoeling — dus zegt de kaart in woorden op wie ze werken, met het aantal erbij. De ruit-glyph van de
-           E-hub staat ernaast, dezelfde vorm als op de typeknop, zodat het ook zonder kleur leest. -->
+      <!-- #155: A HUB SLIDER MUST NEVER PASS FOR A MODEL SLIDER. They look identical — that is the point —
+           so the card says in words whose they are, with the count. The E-hub glyph sits beside it, the same
+           shape as on the type button, so it reads without colour too. -->
       {#if onHub}
         <p class="z1-scope" data-testid="z1-hub-scope">
-          <span class="z1-scope-icon">{@render typeIcon('ehub')}</span>
+          <span class="z1-scope-icon"><TypeIcon id="ehub" /></span>
           <span>{tf('controls.scope.ehub', { n: hubMemberCount })}</span>
         </p>
       {/if}
 
       <div class="z1-card-body is-controls" class:is-busy={busy}>
-        <!-- #155: hub staat, catalogus nog onderweg. Terugvallen op de model-schuiven zou hier het ergste
-             van twee kwaden zijn: ze zien er identiek uit en werken op het hele gebied. Dus liever één regel
-             die zegt wat er gebeurt. -->
+        <!-- #155: the hub stands but its catalog is still in flight. Falling back to the model sliders would
+             be the worst of both: they look identical and act on the whole area. One honest line instead. -->
         {#if hubSliders && !hubCatalog}
           <div class="z1-gap" data-testid="z1-hub-loading"><p>{t('controls.scope.ehubLoading')}</p></div>
         {:else if page.placeholder}
@@ -443,21 +334,18 @@
             {#if page.detail}<p class="z1-gap-detail">{page.detail}</p>{/if}
           </div>
         {:else}
-          <!-- The original's own sub-heading above the served controls, when this page has one. -->
+          <!-- Sub-heading above the served controls, when this page has one. -->
           {#if PAGE_SECTION_TITLE[page.id]}
             <p class="z1-section" data-testid="z1-section">{PAGE_SECTION_TITLE[page.id]}</p>
           {/if}
           {#each page.sliders ?? [] as def (def.id)}
             <div class="z1-ctl" class:starts-block={BLOCK_STARTS_AT_SLIDER.has(def.id)}>
               <div class="z1-ctl-main">
-                <!-- G5-E3: een rij die de MOTOR als `disabled` aanlevert is zichtbaar maar niet te bedienen -
-                     de bron heeft er geen effect achter (of het effect zou de modelstaat slopen), en een knop
-                     die meegeeft maar niets doet is erger dan een knop die vastzit. De reden staat in de i-tje
-                     ernaast. Tot vandaag werd `def.disabled` hier niet doorgegeven en waren die rijen gewoon
-                     versleepbaar. -->
-                <!-- #155: dezelfde drie primitieven, alleen uit een ander standen-object zodra de hub-schuiven
-                     op het scherm staan. De takken zijn hier uitgeschreven en niet samengevat in één
-                     uitdrukking, omdat `bind:` een echte plek in het geheugen wil - een `?:` is dat niet. -->
+                <!-- A control the engine marks `disabled` is shown but inert — enabling it would have no
+                     effect (or would corrupt model state). The reason lives in its info popover. -->
+                <!-- #155: the same three primitives, only reading a different values object once the hub's
+                     sliders are on screen. The branches are written out rather than folded into one
+                     expression because `bind:` needs a real assignable place — a ternary is not one. -->
                 {#if def.kind === 'CHECKBOX'}
                   {#if onHub}
                     <Checkbox {def} bind:value={hubSliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} />
@@ -483,8 +371,8 @@
           {/each}
 
           {#if PLACEHOLDER_SECTIONS[page.id]}
-            <!-- Heading in the ORIGINAL's words, then the honest block: the reader sees the same two-section
-                 page the original has, and reads inside the block which half is real. -->
+            <!-- Same two-section layout as the reference page; the placeholder block below the heading
+                 says plainly what's missing. -->
             <p class="z1-section" data-testid="z1-section">{PLACEHOLDER_SECTIONS[page.id].title}</p>
             <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
               <p>{PLACEHOLDER_SECTIONS[page.id].placeholder}</p>
@@ -498,16 +386,14 @@
 </div>
 
 <style>
-  /* Z1's own look. Every value is a token; the four type colours are the ORIGINAL's, measured off the
-     screenshots (lux-tokens.css "THE ORIGINAL APP'S OWN PALETTE"). Those measured hexes are light-theme
-     values and do not flip with the theme, so the one place where that matters — the big tinted card —
-     mixes them into --lux-surface in dark mode (bottom of this file). */
+  /* All values are tokens. The four type colours are fixed light-theme hexes (lux-tokens.css), so the
+     tinted context card mixes them into --lux-surface for dark mode instead of using them directly. */
   .z1 { display: flex; flex-direction: column; gap: var(--lux-space-3); }
 
   .z1-block { padding: var(--lux-space-4); }
 
-  /* #155 — de regel die zegt op WIE de schuiven van deze kaart werken. Alleen zichtbaar bij een staande hub;
-     accentrand + accent-ink, want hij moet als een uitspraak lezen en niet als een gewone tussenkop. */
+  /* #155 — the line that says WHOSE sliders this card is showing. Only while a hub stands; accent border and
+     accent ink, so it reads as a statement rather than as another sub-heading. */
   .z1-scope {
     display: flex; align-items: center; gap: var(--lux-space-1_5);
     margin: 0 0 var(--lux-space-3);
@@ -519,18 +405,16 @@
     color: var(--lux-accent-strong);
   }
   .z1-scope-icon { display: inline-flex; flex: none; align-items: center; }
-  /* Het "er staat een hub"-merkje op de vierde typeknop. Hij hangt in de hoek van de knop, zoals het
-     aantal op de filterknop in de bovenbalk. */
+  .z1-scope-icon :global(svg) { width: 14px; height: 14px; }
+  /* #155 — the "a hub is standing" marker on the fourth type button, in its corner like the count on the
+     filter button in the top bar. */
   .z1-type-dot {
     position: absolute; top: 4px; right: 4px;
     width: 7px; height: 7px; border-radius: var(--lux-radius-full);
     background: var(--lux-accent-fill);
   }
-  .z1-scope-icon :global(svg) { width: 14px; height: 14px; }
 
-  /* The original writes SCENARIO in its blocky display face, in caps, in the LUX teal. (It writes TYPES the
-     same way; that heading is gone since 27 juli — Auke — so this rule now dresses one heading, not two.
-     ResultsPanel's `.charthead__title` copies these five values on purpose, so they are not free to drift.) */
+  /* ResultsPanel's `.charthead__title` intentionally copies these five values — keep them in sync. */
   .z1-heading {
     margin: 0 0 var(--lux-space-3);
     font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
@@ -539,16 +423,12 @@
     color: var(--lux-accent);
   }
 
-  /* ---- 1. SCENARIO — the choice list (SegmentedControl, layout="column"). The ring-and-dot radio and
-     its three state cues moved INTO the primitive, where every choice list in the app now gets them. */
+  /* SCENARIO — SegmentedControl (layout="column"); its ring-and-dot radio styling is shared by every
+     choice list in the app. */
   .z1-radios { display: flex; flex-direction: column; }
-  /* The grey "Een handmatige schuif…" note that used to close this block is gone from the panel (Auke,
-     27 juli); its text now lives in the ⓘ of the Custom scenario, so `.z1-note` / `.z1-strong` went with it. */
 
-  /* ---- 2. TYPES — four buttons in one row, icon over word. Since 27 juli this half shares the scenario
-     card, so it carries its own separation: a hairline rule plus, above and below it, the same amount of
-     space the two separate cards used to have between them. Merging the cards must not turn the rail into
-     one soup of controls — the rule and the two space-4 gaps are what keep them reading as two things. */
+  /* TYPES — four buttons in one row, icon over word. Shares a panel with the scenario list above, so a
+     hairline rule plus matching space-4 gaps keep the two from reading as one undifferentiated block. */
   .z1-types {
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--lux-space-2);
     margin-top: var(--lux-space-4);
@@ -556,7 +436,7 @@
     border-top: 1px solid var(--lux-border);
   }
   .z1-type {
-    position: relative;              /* het "er staat een hub"-merkje hangt in de hoek van deze knop (#155) */
+    position: relative;              /* the "a hub stands" marker hangs in this button's corner (#155) */
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     gap: var(--lux-space-1_5);
     min-height: 66px; padding: var(--lux-space-2) 2px;
@@ -571,8 +451,8 @@
   .z1-type-icon { display: grid; place-items: center; height: 20px; }
   .z1-type-label { text-align: center; overflow-wrap: anywhere; }
 
-  /* Inactive: the icon already carries the type's own colour, so the row reads as four different things
-     before anything is selected — the original does the same. */
+  /* Inactive: the icon carries the type's own colour, so the row reads as four different things before
+     anything is selected. */
   .z1-type[data-type='electricity'] .z1-type-icon { color: var(--lux-type-electricity); }
   .z1-type[data-type='warmte'] .z1-type-icon { color: var(--lux-type-heat); }
   .z1-type[data-type='mobility'] .z1-type-icon { color: var(--lux-type-transport); }
@@ -589,21 +469,8 @@
   .z1-type[data-type='mobility'][aria-selected='true'] { background: var(--lux-type-transport); border-color: var(--lux-type-transport); }
   .z1-type[data-type='ehub'][aria-selected='true'] { background: var(--lux-type-ehub); border-color: var(--lux-type-ehub); }
 
-  /* Pager — the original's "‹ Pagina 1/2 ›", centred under the four buttons. */
-  .z1-pager { display: flex; align-items: center; justify-content: center; gap: var(--lux-space-3); margin-top: var(--lux-space-3); }
-  .z1-pager-btn {
-    display: grid; place-items: center; width: 28px; height: 28px;
-    border: 1px solid var(--lux-border); border-radius: var(--lux-radius-full);
-    background: transparent; color: var(--lux-text-muted); cursor: pointer;
-    transition: border-color var(--lux-transition), color var(--lux-transition);
-  }
-  .z1-pager-btn:hover { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
-  .z1-pager-label {
-    font: 600 var(--lux-text-xs)/1 var(--lux-font-heading);
-    font-variant-numeric: tabular-nums; color: var(--lux-text-muted);
-  }
 
-  /* ---- 3. The tinted context card ---- */
+  /* ---- The tinted context card ---- */
   .z1-card {
     --z1-tint: var(--lux-type-electricity-card);
     --z1-accent: var(--lux-type-electricity);
@@ -615,11 +482,10 @@
   }
   .z1-card[data-type='warmte'] { --z1-tint: var(--lux-type-heat-card); --z1-accent: var(--lux-type-heat); }
   .z1-card[data-type='mobility'] { --z1-tint: var(--lux-type-transport-card); --z1-accent: var(--lux-type-transport); }
-  /* The e-hub card's pale teal, measured off chrome_wmmQptXJqX.png (--lux-type-ehub-card #bae5e1) — the same
-     tint the floating panel wore, now on the shell all four types share. */
+  /* E-hub's pale teal tint, on the same card shell the other three types share. */
   .z1-card[data-type='ehub'] { --z1-tint: var(--lux-type-ehub-card); --z1-accent: var(--lux-type-ehub); }
-  /* The measured card tints are LIGHT-theme pixels (plan §4: light first). In dark mode the same hue is
-     mixed into the dark surface instead, so the card stays a card and every text token keeps working. */
+  /* Card tints are light-theme colours; dark mode mixes the same hue into the dark surface instead so
+     text tokens keep working. */
   :global([data-theme='dark']) .z1-card { background: color-mix(in srgb, var(--z1-tint) 18%, var(--lux-surface)); }
 
   .z1-card-title {
@@ -631,34 +497,29 @@
   .z1-card-icon { display: grid; place-items: center; color: var(--lux-text); }
 
   .z1-card-body { display: flex; flex-direction: column; gap: var(--lux-space-5); }
-  /* The slider card only: the control rows sit closer together than the 24 px default (Auke). Scoped with
-     `is-controls` so the E-hub card, which fills this same shell with its own layout, keeps the old rhythm.
-     Nothing outside this card body moves: the title, the scenario list, the type row and the page
-     indicator all keep the spacing they had. */
+  /* Slider rows sit tighter than the card body's default gap; scoped to `is-controls` so the e-hub
+     card, which reuses this shell, keeps its own spacing. */
   .z1-card-body.is-controls { gap: var(--lux-space-4); }
   .z1-card-body.is-busy { opacity: 0.6; }
 
-  /* One control row = the control itself plus the original's ⓘ. The primitives (Slider / Checkbox /
-     Dropdown) are shared and frozen for this unit, so the ⓘ sits beside the row instead of inside the
-     label; moving it next to the label is a request in the integration note. */
+  /* One control row = the control plus its info button, placed beside the row rather than inside the
+     control's own label. */
   .z1-ctl { display: flex; align-items: flex-start; gap: var(--lux-space-1_5); }
-  /* A row that opens a new block inside the page: 12 px on top of the body's own 16 px gap, so the break
-     between two groups of sliders reads as wider than the space between two rows of one group. */
+  /* A row that opens a new block inside the page: extra margin on top of the body's own gap, so the
+     break between two groups of sliders reads wider than the space between two rows of one group. */
   .z1-ctl.starts-block { margin-top: var(--lux-space-3); }
   .z1-ctl-main { flex: 1; min-width: 0; }
   .z1-ctl-info { flex: none; padding-top: 2px; }
 
-  /* The original's sub-heading inside a page ("Regionaal niveau", "Lokaal niveau - Individuele assets
-     toevoegen"). The card body is a 16 px-gap flex column, so the heading is pulled 8 px down to sit with
-     the block it names instead of floating between two of them. (Half the body gap, as before: the pull
-     followed the gap from 24/12 to 16/8, so the heading keeps hugging its own block.) */
+  /* Sub-heading inside a page. Pulled up by half the body's gap so it hugs the block of sliders it
+     names instead of floating evenly between two blocks. */
   .z1-section {
     margin-bottom: calc(-1 * var(--lux-space-2));
     font: 700 var(--lux-text-sm)/1.3 var(--lux-font-body);
     color: var(--lux-text);
   }
 
-  /* Option B: a screen the original has and we do not yet, named, in the right place in the click chain. */
+  /* A page/section the app doesn't build yet, shown honestly in place rather than hidden. */
   .z1-gap {
     padding: var(--lux-space-4);
     border: 1px dashed var(--lux-border-strong); border-radius: var(--lux-radius-md);

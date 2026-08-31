@@ -83,6 +83,7 @@ public class GridConnection extends Agent implements I_AssetOwner {
     public ConnectionOwner p_owner;
     public double p_roofSurfaceArea_m2;
     public String p_purposeBAG;
+    public int p_buildYear;
     public String p_annotation;
     // A Java class that contains all the relevant information about the grid connection address. The
     // class

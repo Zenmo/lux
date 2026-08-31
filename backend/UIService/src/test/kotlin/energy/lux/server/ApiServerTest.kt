@@ -4,6 +4,7 @@ import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
 import energy.lux.dto.ResultsScope
 import energy.lux.engine.EnergyModel
+import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.loader.ProjectSettings
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
@@ -173,6 +174,39 @@ class ApiServerTest {
         assertTrue(response.bodyString().contains("buildings"))
         assertTrue(response.bodyString().contains("regions"))
         assertTrue(response.bodyString().contains("parkingSpaces"))
+    }
+
+    @Test
+    fun geoServesOnlyBuildingsThatAreDrawn() {
+        // The same rule `/buildings-3d` applies, so the two routes cannot disagree about which buildings
+        // exist. It settles REMAINING_BUILDING on its own too: those carry no connections at all.
+        val em = EnergyModel()
+
+        val drawn = em.add_pop_GIS_Buildings()
+        drawn.p_id = "PAND-DRAWN"
+        drawn.p_GISObjectType = OL_GISObjectType.BUILDING
+        val liveGc = em.add_pop_gridConnections()
+        liveGc.p_gridConnectionID = "GC-LIVE"
+        liveGc.v_isActive = true
+        drawn.c_containedGridConnections.add(liveGc)
+
+        val paused = em.add_pop_GIS_Buildings()
+        paused.p_id = "PAND-PAUSED"
+        paused.p_GISObjectType = OL_GISObjectType.BUILDING
+        val deadGc = em.add_pop_gridConnections()
+        deadGc.p_gridConnectionID = "GC-PAUSED"
+        deadGc.v_isActive = false
+        paused.c_containedGridConnections.add(deadGc)
+
+        val remaining = em.add_pop_GIS_Buildings()
+        remaining.p_id = "PAND-REMAINING"
+        remaining.p_GISObjectType = OL_GISObjectType.REMAINING_BUILDING
+
+        val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
+
+        assertTrue(body.contains("PAND-DRAWN"))
+        assertTrue(!body.contains("PAND-PAUSED"), "a building with only paused connections is not drawn")
+        assertTrue(!body.contains("PAND-REMAINING"), "a building with no connections is not drawn")
     }
 
     @Test

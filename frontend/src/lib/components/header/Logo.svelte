@@ -1,17 +1,4 @@
 <script lang="ts">
-  // LUX energy twin — het OFFICIELE logo (frontend/public/LUX-logo.svg), 1-op-1 als afbeelding. In dark mode
-  // wisselt het naar LUX-logo-dark.svg: daar zijn alleen de zwarte "LUX"-letters licht gemaakt (anders
-  // onzichtbaar op de donkere header); de teal tagline + het beeldmerk blijven identiek. Valt terug op de
-  // merknaam als tekst als het bestand ontbreekt.
-  //
-  // TWEEDE MERK (27 juli): `brand="zenmo"` toont het Zenmo-logo naast het LUX-logo in de kop.
-  // HERKOMST van dat bestand, zodat niemand hoeft te raden: het is het merkbestand uit de Zenmo-huisstijl,
-  // C:\dev\flex-lab\docs\zenmo huisstijl\Iconen en illustraties\svg\zenmo-logo-origineel.svg — dezelfde
-  // Illustrator-export-familie als het LUX-logo dat hier al stond (zelfde `id="a" data-name="Laag 1"`-kop).
-  // Ongewijzigd gekopieerd naar public/zenmo-logo.svg. De donkere variant public/zenmo-logo-dark.svg is
-  // ÉÉN mechanische vervanging: de 13 keer `#1d1d1b` (het woordmerk, in bijna-zwarte lijnen) is `#ffffff`
-  // geworden. Roze wachtwoord-tagline, het beeldmerk en de witte binnenstip blijven exact zoals ze waren.
-  // Niets is nagetekend en niets is opnieuw gezet.
   import { themeState } from '../../theme.svelte.js'
   import luxLogo from '../../assets/LUX-logo.svg'
   import luxLogoDark from '../../assets/LUX-logo-dark.svg'
