@@ -26,9 +26,12 @@ import java.util.concurrent.*;
  * memory per dataset and exposes the slider catalog + a recompute loop:
  *
  * <ul>
- *   <li>{@code GET  /catalog?dataset=businesspark|woonwijk} — slider metadata + current values + scenario list</li>
+ *   <li>{@code GET  /catalog?dataset=businesspark|woonwijk} — slider metadata + current values + scenario list.
+ *       With {@code &ids=a,b,c} the SAME document for one energy hub's member connections instead of the whole
+ *       model (issue #155; see {@code SliderScope})</li>
  *   <li>{@code POST /values?dataset=...} — body {@code {scenario?, values?}}; applies a whole batch, runs ONE
- *       {@code f_runRapidSimulation}, returns the {@code toUiJson} payload + {@code appliedValues}</li>
+ *       {@code f_runRapidSimulation}, returns the {@code toUiJson} payload + {@code appliedValues}. Takes the
+ *       same {@code &ids=} to address one energy hub; a {@code scenario} is refused there, being model-wide</li>
  *   <li>{@code GET/POST /capacity-sharing?dataset=...} — the hub configurator's control metadata + contract
  *       state (GET) and its one mutating action, create/clear a capacity-sharing contract (POST)</li>
  * </ul>
@@ -70,16 +73,79 @@ public final class CatalogServer {
 
     // ------------------------------------------------------------------ handlers
 
+    /**
+     * {@code GET /catalog?dataset=…} — the whole model's sliders, and, with {@code &ids=a,b,c}, the ENERGY HUB's.
+     *
+     * <p>Issue #155: "instead of the original sliders for the entire model, there should be a new identical set
+     * of sliders, operating only for the configured EHub." Identical is meant literally — this is the same
+     * document, from the same builder, over a different population ({@link SliderScope}), which is what the
+     * source does by handing a second {@code UI_Tabs} the hub's member collection. So the frontend renders the
+     * hub's sliders with the component it already has, and nothing here knows a hub from a model.
+     *
+     * <p>WHICH SLIDERS COME BACK IS THE ANSWER TO THE ISSUE'S OTHER HALF: a group whose population is empty
+     * gets no sliders and {@link SliderCatalog#toMap} drops it, so a hub of companies serves no household
+     * sliders and a hub of houses serves no company sliders. Nothing is filtered here; it falls out.
+     *
+     * <p>The scoped document carries two extra keys the model one has no use for:
+     * <ul>
+     *   <li>{@code scopeIds} — the member ids the catalog was actually built for, sorted and de-duplicated, so
+     *       the caller can see what it addressed rather than what it asked for;</li>
+     *   <li>{@code sliderGcIds} — this hub's own collective slider-GCs THAT ARE CURRENTLY ACTIVE. The source
+     *       adds them to the hub's coop ({@code f_addSliderEAGridConnections}, "needs to happen before
+     *       EnergyCoop creation"), and the frontend needs the same: without them the hub's own solar park would
+     *       be outside the group whose results it is looking at. Only ACTIVE ones travel — an inactive
+     *       connection is not in {@code c_gridConnections} and a coop read over it would 400.</li>
+     * </ul>
+     */
     private void handleCatalog(HttpExchange ex) throws IOException {
         if (preflight(ex)) return;
         try {
             SimulationSession s = sessions.getSession(datasetParam(ex));
+            List<String> ids = idsParam(ex);
             synchronized (s) {
-                sendJson(ex, 200, mapper.writeValueAsString(s.catalog.toMap(s.em, s.scenario)));
+                if (ids.isEmpty()) {
+                    sendJson(ex, 200, mapper.writeValueAsString(s.catalog.toMap(s.em, s.scenario)));
+                    return;
+                }
+                SliderScope.Members scope = SliderScope.members(ids);
+                SliderCatalog scoped = s.catalogForMembers(ids, sessions.getDatasetSpec(s.dataset).getConfig());
+                Map<String, Object> out = new LinkedHashMap<>(scoped.toMap(s.em, s.scenario));
+                out.put("scopeIds", new ArrayList<>(scope.ids()));
+                out.put("sliderGcIds", activeSliderGcIds(s.em, scope));
+                sendJson(ex, 200, mapper.writeValueAsString(out));
             }
         } catch (Exception e) {
             sendError(ex, e);
         }
+    }
+
+    /**
+     * {@code ?ids=a,b,c} — the ENERGY HUB's member connections, on {@code /catalog} and {@code /values}.
+     * Absent or blank means the whole model, which is every caller that existed before issue #155.
+     */
+    private List<String> idsParam(HttpExchange ex) {
+        String raw = queryParams(ex.getRequestURI()).get("ids");
+        if (raw == null || raw.isBlank()) return List.of();
+        List<String> out = new ArrayList<>();
+        for (String part : raw.split(",")) {
+            String id = part.trim();
+            if (!id.isEmpty()) out.add(id);
+        }
+        return out;
+    }
+
+    /**
+     * Which of a scope's own collective slider-GCs are ACTIVE right now. {@code c_gridConnections} holds the
+     * active ones only ({@code GridConnection.f_setActive} moves a paused connection to
+     * {@code c_pausedGridConnections}), so this is exactly the set a coop read can be given.
+     */
+    private static List<String> activeSliderGcIds(EnergyModel em, SliderScope scope) {
+        Set<String> wanted = new LinkedHashSet<>(List.of(scope.solarSliderId(), scope.windSliderId(), scope.batterySliderId()));
+        List<String> out = new ArrayList<>();
+        for (GridConnection gc : em.c_gridConnections) {
+            if (wanted.contains(gc.p_gridConnectionID)) out.add(gc.p_gridConnectionID);
+        }
+        return out;
     }
 
     /**
@@ -379,6 +445,17 @@ public final class CatalogServer {
             SimulationSession s = sessions.getSession(datasetParam(ex));
             Map<String, Object> body = readJsonBody(ex);
             boolean modelWasReloaded = false;
+            // Issue #155 — `?ids=` addresses ONE ENERGY HUB instead of the whole model. Same batch, same single
+            // recompute, same answer; only the catalog the values go through is a different one.
+            List<String> scopeIds = idsParam(ex);
+            if (!scopeIds.isEmpty() && body.get("scenario") instanceof String sc && !sc.isBlank()) {
+                // A scenario is a whole-MODEL preset (f_setScenario walks every household/company slider of the
+                // project, and on Bedrijventerrein it reloads the model outright). "Apply Toekomstplannen to
+                // these six connections" is not a thing the source can do, and pretending it is would silently
+                // move the other connections too. Refused with the reason instead.
+                sendJson(ex, 400, "{\"error\":\"a scenario is model-wide; drop ?ids= to apply one\"}");
+                return;
+            }
 
             synchronized (s) {
                 // 1. scenario select (applies that scenario's presets), if present
@@ -400,6 +477,10 @@ public final class CatalogServer {
                             s.catalog = SliderCatalog.forProject(fresh, sessions.getDatasetSpec(s.dataset).getConfig());
                             s.appliedValues.clear(); // manual edits do not survive a fresh reload
                             s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
+                            // …and so do the e-hub catalogs (#155): each one captured GridConnection objects of
+                            // the model this fresh load just replaced, so keeping them would drive sliders at
+                            // connections nothing in the running model carries any more.
+                            s.scopedCatalogs.clear();
                             // …and neither do capacity-sharing contracts: they lived on the OLD model's
                             // connections, which this fresh load just replaced. Dropping the list keeps
                             // /capacity-sharing honest instead of listing contracts nothing carries any more.
@@ -417,8 +498,19 @@ public final class CatalogServer {
                             values.put(String.valueOf(e.getKey()), n.doubleValue());
                         }
                     }
-                    s.catalog.applyValues(s.em, values);
-                    s.appliedValues.putAll(values);
+                    if (scopeIds.isEmpty()) {
+                        s.catalog.applyValues(s.em, values);
+                        // `appliedValues` is the MODEL-scope record `GET /results` serves back. A hub write is
+                        // not a model-slider standing, so it does not belong in it: an id like
+                        // household_rooftop_pv_pct would read as "the area's houses are at 40 %" when what
+                        // happened is that six of them are. The engine state itself is of course shared — both
+                        // catalogs read the same live model, which is exactly why the model's own sliders show
+                        // the hub's edit the next time they are read.
+                        s.appliedValues.putAll(values);
+                    } else {
+                        s.catalogForMembers(scopeIds, sessions.getDatasetSpec(s.dataset).getConfig())
+                                .applyValues(s.em, values);
+                    }
                     s.scenario = "Custom";
                 }
 
@@ -434,10 +526,15 @@ public final class CatalogServer {
                 // /results zou er dan op stuk lopen (waargenomen: HTTP 500 en een leeg scherm). Woonwijk past
                 // zijn scenario in het bestaande, al doorgerekende model toe en mag wel overslaan.
                 if ("false".equals(queryParams(ex.getRequestURI()).get("recompute")) && !modelWasReloaded) {
+                    // Read back through the SAME catalog the write went through: a hub slider that was released
+                    // must report the hub's percentage, not the area's, or the knob would jump to a number that
+                    // is not the answer to what it asked.
+                    SliderCatalog readBack = scopeIds.isEmpty() ? s.catalog
+                            : s.catalogForMembers(scopeIds, sessions.getDatasetSpec(s.dataset).getConfig());
                     Map<String, Object> applied = new LinkedHashMap<>();
                     applied.put("scenario", s.scenario);
-                    applied.put("values", s.catalog.currentValues(s.em));
-                    applied.put("ranges", s.catalog.currentRanges(s.em));
+                    applied.put("values", readBack.currentValues(s.em));
+                    applied.put("ranges", readBack.currentRanges(s.em));
                     sendJson(ex, 200, mapper.writeValueAsString(applied));
                     return;
                 }

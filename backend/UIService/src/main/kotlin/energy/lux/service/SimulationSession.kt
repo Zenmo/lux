@@ -11,7 +11,9 @@ import energy.lux.engine.utils.GISUtil
 import energy.lux.loader.GISBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CompanyCatalog
+import energy.lux.loader.ProjectSettings
 import energy.lux.uiservices.catalog.SliderCatalog
+import energy.lux.uiservices.catalog.SliderScope
 import energy.lux.uiservices.results.RapidRunSerializer
 
 
@@ -32,6 +34,25 @@ open class SimulationSession(
     @JvmField val appliedValues = LinkedHashMap<String, Double>()
     @JvmField val companyBaselines = LinkedHashMap<String, CompanyCatalog.Baseline>()
     @JvmField val capacitySharingContracts = ArrayList<MutableMap<String, Any?>>()
+
+    /**
+     * Issue #155 — one built [SliderCatalog] per ENERGY-HUB member set, next to [catalog] (the whole model).
+     *
+     * The source builds a second `UI_Tabs` for the hub dashboard and keeps it for as long as the hub stands;
+     * this map is that, per hub. Keyed by [SliderScope.cacheKey] (the sorted member ids), so re-reading the same
+     * hub is one catalog and not a fresh one per request — which matters because a catalog captures the seeded
+     * per-slider RNGs whose stream must not restart under the user's hand.
+     *
+     * Dropped wherever [companyBaselines] is: a catalog built against a model that has been swapped out would
+     * hold `GridConnection` references nothing in the new model carries.
+     */
+    @JvmField val scopedCatalogs = LinkedHashMap<String, SliderCatalog>()
+
+    /** The catalog for one energy hub's members, built on first sight and kept for as long as the model stands. */
+    fun catalogForMembers(memberIds: List<String>, project: ProjectSettings): SliderCatalog {
+        val scope = SliderScope.members(memberIds)
+        return scopedCatalogs.getOrPut(scope.cacheKey()) { SliderCatalog.forScope(em, project, scope) }
+    }
 
     private val resultsMapper = ResultsMapper()
 
