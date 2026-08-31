@@ -3,7 +3,7 @@
 .gradle
 **/build/
 
-//Secrets
+# Secrets
 secrets.env
 
 # VS Code Java language server (JDT.LS/Buildship) compiles each Gradle module to <module>/bin/main
