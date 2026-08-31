@@ -25,11 +25,10 @@
   /**
    * The builder's option, plus whatever the legend under the chart has switched off.
    *
-   * ECharts addresses a series BY NAME through `legend.selected`, and it does so whether or not the legend
-   * component is drawn - measured on the running chart, a name set to false under `legend.show: false` stops
-   * being rendered (the PNG of the panel drops from 18.7 kB to 5.0 kB and comes back byte-identical). That is
-   * why the toggling lives here rather than in every builder: one place, every chart, and a builder that knows
-   * nothing about it still gets it. `charts.ts seriesName` is the contract for what those names are.
+   * ECharts addresses a series BY NAME through `legend.selected`, and honours it even with the legend
+   * component hidden (`legend.show: false`) — a name set to false there still stops being rendered. That
+   * is why the toggling lives here rather than in every builder: one place, every chart, and a builder
+   * that knows nothing about it still gets it. `charts.ts seriesName` is the contract for those names.
    *
    * A builder that draws its OWN legend keeps it (ChartNetbelasting shows one over the duration curves); only
    * a builder that has no legend at all gets the silent one that carries the selection.
@@ -42,11 +41,11 @@
   }
   let band = $state<{ left: number; width: number; dir: 'in' | 'out' } | null>(null)
 
-  // THE TWO GESTURES. They move the x axis ITSELF, not a dataZoom: every builder here pins its axis
+  // The two gestures move the x axis ITSELF, not a dataZoom: every builder here pins its axis
   // (`xAxis: { type: 'value', min: 0, max: 168 }` and friends), and an explicit min/max wins over a
-  // dataZoom window — measured, the dataZoom moved to 23.8-47.6 % and the picture did not budge.
-  // The chosen range lives in the PARENT, so the two panels of Consumptie/Productie always show the
-  // same stretch of the week instead of drifting apart.
+  // dataZoom window, so a dataZoom call alone would not move the picture.
+  // The chosen range lives in the PARENT, so a pair of panels (e.g. Consumptie/Productie) always shows
+  // the same stretch of the week instead of drifting apart.
   function xAt(clientX: number): number | null {
     if (!chart || !el) return null
     const r = el.getBoundingClientRect()
@@ -66,20 +65,13 @@
     return null
   }
   /**
-   * De VOLLE breedte van de reeks: geen gebaar mag daarbuiten uitkomen, want daar staat alleen leegte.
+   * The series' full x-range: no gesture may reach outside it, since there's only empty space there.
    *
-   * TWEE BRONNEN, want geen van beide is alleen genoeg. De as van de bouwer is normaal de volle breedte —
-   * elke bouwer hier pint zijn `min`/`max` — behalve bij de VOLGER van de jaargrafiek: die krijgt het VENSTER
-   * als as (charts.ts yearFlowsOption, `bar: false`), en dat is nu juist het bereik dat hier niet onthouden
-   * moet worden. Zijn REEKSEN lopen wel altijd over het hele jaar (bucketMean snijdt niets weg), dus de
-   * ruimste van de twee is in beide gevallen de goede. De reeksen zijn op x geordend, dus het eerste en het
-   * laatste punt volstaan — geen scan over 35 040 punten per hertekening.
-   *
-   * Hier stond `if (xWindow) return`. Dat kwam neer op "een venster betekent dat de as al versmald is", en
-   * dat klopt niet in de twee gevallen waar het uitmaakt: sleep je de handles van de tijdbalk ZELF, dan komt
-   * het versmalde bereik via `chartRange` de as van de volger in terwijl `xWindow` leeg is, en dan werd die
-   * versmalling als volle breedte onthouden; en een paneel dat opkomt terwijl er al gezoomd is (een reeks uit
-   * de legenda geklikt) onthield helemaal niets en had dus nergens grenzen.
+   * Two sources are combined because neither alone is enough. A builder's axis is normally already the
+   * full range (every builder here pins `min`/`max`) — except the year chart's follower, whose axis is
+   * the WINDOW (charts.ts yearFlowsOption, `bar: false`), which is exactly the range that must not be
+   * remembered here. Its series always span the full year regardless, so the wider of the two is always
+   * the right answer. Series are x-ordered, so only the first and last point need checking, not a scan.
    */
   let natural: { min: number; max: number } | null = null
   function rememberNatural(): void {
@@ -123,11 +115,10 @@
     return axisNow()
   }
   /**
-   * Het venster binnen de reeks houden. Zowel uitzoomen als verschuiven kan erbuiten mikken — uitzoomen
-   * rekent een breedte uit die groter mag zijn dan het hele jaar, verschuiven telt een verplaatsing op bij
-   * een rand — en achter het einde van de reeks valt niets te zien. De BREEDTE wordt eerst afgetopt en pas
-   * daarna geschoven, zodat een te ver uitgezoomd venster op het volle bereik uitkomt en niet op een
-   * even breed venster dat half naast de data hangt.
+   * Keeps the window inside the series. Both zooming out and panning can overshoot — zooming out can
+   * compute a width wider than the whole year, panning can add an offset past an edge — and there's
+   * nothing to show past the end of the series. Width is clamped first and only then shifted, so an
+   * over-zoomed window lands on the full range rather than an equally-wide window hanging off the data.
    */
   function clampToNatural(min: number, max: number): { min: number; max: number } {
     if (!natural) return { min, max }
@@ -135,39 +126,34 @@
     const lo = Math.max(natural.min, Math.min(natural.max - span, min))
     return { min: lo, max: lo + span }
   }
-  /** Beslaat dit venster het hele bereik? Dan is het geen venster meer — zie writeRange. */
+  /** Does this window cover the whole range? Then it's not a window any more — see writeRange. */
   function isFullRange(w: { min: number; max: number }): boolean {
     if (!natural) return false
     const eps = (natural.max - natural.min) * 1e-6
     return w.min <= natural.min + eps && w.max >= natural.max - eps
   }
   /**
-   * Het nieuwe venster wegschrijven. TWEE ontvangers, altijd allebei:
-   *  • de eigen tijdbalk, als dit paneel er een heeft — anders zouden de handles iets anders zeggen dan
-   *    de grafiek laat zien;
-   *  • `onwindow`, het GEDEELDE venster van het paar.
+   * Writes the new window to both receivers, always:
+   *  • this panel's own time bar, if it has one — otherwise its handles would say something different
+   *    from the chart;
+   *  • `onwindow`, the pair's shared window.
    *
-   * Dat tweede stond hier niet: een paneel MÉT balk verzette alleen zijn eigen handles en ging terug
-   * (`return`), in de veronderstelling dat `onrange` de ander wel zou bijwerken. Op de jaargrafiek brak dat
-   * twee keer. Sleep je in de PRODUCTIE-helft (die de balk draagt), dan bleef `xWindow` staan op wat de
-   * VERBRUIK-helft er het laatst in schreef; die helft pint zichzelf bij elke hertekening opnieuw op dat
-   * verouderde venster (zie applyAxis), en overschreef daarmee het verse bereik dat via `chartRange` juist
-   * wel binnenkwam. Gemeten: de balk sprong naar 2000-3000 h en de bovenste helft bleef op 1655-4885 h staan.
-   * En omdat het venster nooit werd bijgewerkt, klopte ook `natural` van de volger niet meer, waardoor een
-   * sleep in de bovenste helft zichzelf helemaal doodklemde. Eén schrijver voor één venster lost beide op.
+   * Both must fire, or a paired chart (e.g. Productie/Verbruik) can drift apart: the panel that owns the
+   * bar re-pins itself to its own window on every redraw (see applyAxis), which would silently overwrite
+   * a fresh range the other panel just wrote through `onwindow` alone.
    */
   function writeRange(min: number, max: number): void {
     if (!chart) return
     const w = clampToNatural(min, max)
-    // Helemaal uitgezoomd is hetzelfde als niet ingezoomd, en moet dus ook dezelfde eindstand geven als de
-    // dubbelklik: geen venster. Anders bleef het paar vastgepind op een venster dat toevallig het volle
-    // bereik beslaat, en tekende de bouwer nooit meer op zijn eigen as.
+    // Fully zoomed out is the same as not zoomed at all, and must end in the same state as a double-click:
+    // no window. Otherwise the pair stays pinned to a window that happens to cover the full range, and the
+    // builder never draws on its own axis again.
     if (isFullRange(w)) { resetRange(); return }
     if (hasDz()) chart.dispatchAction({ type: 'dataZoom', startValue: w.min, endValue: w.max })
     onwindow?.(w)
   }
-  // Terug naar het volle bereik — om dezelfde reden als writeRange beide ontvangers, niet één: anders bleef
-  // het gedeelde venster op de laatste zoom staan terwijl deze helft alweer het hele jaar toonde.
+  // Resets both receivers for the same reason as writeRange: otherwise the shared window would stay on
+  // the last zoom while this half already shows the full year again.
   function resetRange(): void {
     if (hasDz()) chart?.dispatchAction({ type: 'dataZoom', start: 0, end: 100 })
     onwindow?.(null)
@@ -221,7 +207,7 @@
       const width = el.getBoundingClientRect().width
       const span = drag.pan.max - drag.pan.min
       const min = drag.pan.min - ((x - drag.x0) / Math.max(1, width)) * span
-      writeRange(min, min + span)   // writeRange klemt; het deed dat hier ooit apart, en alleen hier
+      writeRange(min, min + span)
       return
     }
     band = { left: Math.min(drag.x0, x), width: Math.abs(x - drag.x0), dir: x < drag.x0 ? 'out' : 'in' }
@@ -240,10 +226,8 @@
     const now = axisNow()
     if (v1 == null || !now) return
     if (x1 > d.x0) { writeRange(Math.min(d.v0, v1), Math.max(d.v0, v1)); return }
-    // dragging back is the exact inverse: what is on screen shrinks into the distance dragged across.
-    // De uitkomst kan ruimer zijn dan de reeks zelf — writeRange topt dat af op het volle bereik. Dat stond
-    // hier niet, en omdat de VOLGER (Verbruik) geen tijdbalk heeft die het namens hem afkapte, kon je in die
-    // helft voorbij het begin en het einde van de tijdreeks uitzoomen terwijl de andere helft bleef staan.
+    // Dragging back is the exact inverse: what's on screen shrinks into the distance dragged across.
+    // The result can be wider than the series itself; writeRange clamps that to the full range.
     const span = now.max - now.min
     const frac = Math.max(0.04, Math.abs(x1 - d.x0) / Math.max(1, width))
     const grown = span / frac
@@ -299,11 +283,9 @@
     chart?.resize()
   })
 
-  // Het gedeelde venster werkt BEIDE kanten op. Een paneel zonder tijdbalk krijgt het als vaste as; een
-  // paneel MET tijdbalk kreeg het tot nu toe helemaal niet - de effect-tak hieronder deed alleen iets als
-  // `!hasDz()`. Daardoor kon de volger (Verbruik) wel meebewegen met de balk van de leider (Productie), maar
-  // nooit andersom: sleep je boven, dan verzette de leider zijn handles niet en bleef hij het hele jaar tonen.
-  // Nu zet het venster ook de balk, zodat het paar één stuk jaar laat zien ongeacht in welke helft je sleept.
+  // The shared window works both ways: a panel without its own time bar takes it as a fixed axis, and a
+  // panel WITH a time bar also follows it, so dragging either half of a pair moves both to the same
+  // stretch of the year.
   $effect(() => {
     xWindow
     if (!chart || !zoomable) return
@@ -319,12 +301,10 @@
     chart?.setOption({ tooltip: { show: !driving } }, false)
   })
 
-  // PNG export: getDataURL over the live canvas, on a SOLID surface background (so the file is legible when
-  // pasted into a light/dark doc, not transparent) at 2× for print/slides. Filename derives from `label`.
-  // E5: the fallback used to be two hardcoded colour literals, and the dark one matched no LUX surface at
-  // all (the E0 audit, §2.2, measured it against --lux-surface and found no such colour in the palette).
-  // Both themes now fall back to --lux-bg; if even that resolves empty the stylesheet did not load, and
-  // ECharts' own transparent default is then the honest answer rather than an invented colour.
+  // PNG export: getDataURL over the live canvas, on a solid background (so the file is legible pasted
+  // into a light/dark doc, not transparent) at 2x for print/slides. Filename derives from `label`.
+  // Falls back to --lux-surface, then --lux-bg; if even that resolves empty the stylesheet failed to
+  // load, and ECharts' own transparent default is the honest answer rather than an invented colour.
   function download() {
     if (!chart) return
     const bg = cssVar('--lux-surface') || cssVar('--lux-bg') || undefined
@@ -347,10 +327,9 @@
   {#if band}
     <span class="cp-band" data-dir={band.dir} style={`left:${band.left}px;width:${band.width}px`} aria-hidden="true"></span>
   {/if}
-  <!-- E5 focus repair (E0 audit §6.2 variant 5): this button removed the token focus ring and replaced it with
-       ring-accent/50, which measures 2.22-2.60:1 against the surfaces it lands on — below WCAG 1.4.11's 3:1
-       non-text minimum. Dropping outline-none + ring lets the token rule stand (4.19:1 worst case);
-       focus-visible:opacity-100 still fades the button in when it is reached by keyboard. -->
+  <!-- Uses the token focus ring rather than ring-accent/50, which measures 2.22-2.60:1 against the
+       surfaces it lands on — below WCAG 1.4.11's 3:1 non-text minimum; the token ring measures 4.19:1
+       worst case. focus-visible:opacity-100 still fades the button in when reached by keyboard. -->
   <button
     type="button"
     onclick={download}

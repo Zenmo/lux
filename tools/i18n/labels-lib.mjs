@@ -1,10 +1,12 @@
 // Shared library for the UI-string loop (unit A-19-B, option B of
 // `lux-vault/Plans/Research - UI text management (NL-EN).md` §3).
 //
-// One master, two generated mirrors:
+// One master, one generated mirror:
 //   frontend/src/lib/i18n/labels.ts                 THE MASTER (261 rows, nl + en)
-//   frontend/src/lib/i18n/TRANSLATIONS.md           generated mirror, for the team, in the repo
 //   lux-vault/Plans/Worksheet - UI terms NL-EN.md   generated table body, Auke's editing surface
+//
+// A second mirror, `frontend/src/lib/i18n/TRANSLATIONS.md`, was dropped on 31 Aug 2026 — it re-rendered
+// the master for readers who can read the master.
 //
 // The master is parsed line by line on purpose: no TypeScript toolchain, no `npm install`, so the
 // generator and every check run on a bare `node` in CI in well under a second.
@@ -35,7 +37,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const REPO_ROOT = path.resolve(HERE, '..', '..')
 
 export const LABELS_PATH = 'frontend/src/lib/i18n/labels.ts'
-export const MIRROR_PATH = 'frontend/src/lib/i18n/TRANSLATIONS.md'
 export const WORKSHEET_PATH = 'lux-vault/Plans/Worksheet - UI terms NL-EN.md'
 export const FREEZE_PATH = 'tools/i18n/nl-freeze.json'
 

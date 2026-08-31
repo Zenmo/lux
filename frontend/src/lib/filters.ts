@@ -1,36 +1,17 @@
-// The remake's GC FILTER / group-select machine, as DATA: `OL_FilterOptionsGC` + `f_applyFilter`'s stacking
-// semantics, expressed over the facts this frontend actually has per grid connection.
+// The grid-connection filter / group-select machine, as data: the available filter options plus the
+// stacking semantics for applying more than one at once.
 //
-// Source: REMAKE_SPEC - Zero_Interface shell.md §6 ("GC filter / group select flow") and §7 (FILTER mode), read
-// back against the AnyLogic bodies themselves in
-// `zero_Interface-Loader-main\_alp\Agents\Zero_Interface\Code\Functions.java`:
-//   f_setFilterComboBoxOptions (r.3634)  — WHICH options exist, and in which ADD-ORDER
-//   f_setFilter (r.1095)                 — toggle on/off; picking a non-manual filter first clears manual
-//   f_applyFilter (r.955)                — stacking: intersect with the running selection, else all active GCs
-//   f_removeFilter (r.1222)              — drop one, then re-apply the remainder FROM SCRATCH
-//   f_filterCompanies/Houses/Detailed/Estimated/HasPV/HasTransport/HasEV/GridLoops/ManualSelection (r.1180+)
-//   f_selectManualFilteredGC (r.1435)    — the map-click toggle, selected/deselected as two sets
-// The enum DEFINITION is not in the `_alp` export (same as OL_UIMode — it is results-repo-owned), so this file
-// does not invent values: it carries exactly the **10 values attested in the source** plus 3 rows of this
-// frontend's own, marked `origin: 'lux2'` and never presented as remake behaviour.
-//
-// BLOCKED-HONEST RULE, as in overlays.ts. A filter is only `dataSource: 'engine'` when the engine's JSON carries
-// the field the AnyLogic predicate reads. Since G3-U6 `/results.gridConnections[]` carries `type` (the GC class
-// name — GCHouse / GCUtility / GridConnection) and `isSliderGC`, and since G3-U5 `/geo` carries the engine's own
-// building outlines with their `gridConnectionIds`. What it still does NOT carry: the owner record
-// (`p_owner.p_detailedCompany`), the asset lists (`c_vehicleAssets` / `c_electricVehicles`) and the REGION GIS
-// objects. So:
-//   • 'engine'  — the predicate runs on the field the AnyLogic predicate itself reads.
-//   • 'derived' — a stated PROXY stands in for one half of the original test; the substitution is on screen,
-//                 not hidden in a comment.
-//   • 'blocked' — no proxy exists that would not be a guess; the row is shown DISABLED with its reason.
-// Flip a row to 'engine' the moment the field lands — nothing else in this file has to change.
+// Blocked-honest rule (also used in overlays.ts): a filter is only `dataSource: 'engine'` when the
+// engine's JSON actually carries the field its predicate needs.
+//   • 'engine'  — the predicate reads a field the engine serves directly.
+//   • 'derived' — a stated proxy stands in for part of the real test; the substitution is visible on screen.
+//   • 'blocked' — no proxy exists that wouldn't be a guess; the row shows disabled with its reason.
+// Flip a row to 'engine' the moment the field is served — nothing else in this file has to change.
 
 import type { LabelKey } from './i18n/labels'
 
-/** `OL_FilterOptionsGC` — the 10 values attested in `Zero_Interface/Code/Functions.java`, plus 3 lux2 rows. */
 export const FILTER_IDS = [
-  // --- attested in the AnyLogic source ---
+  // --- original filter set ---
   'HOUSES',
   'COMPANIES',
   'DETAILED',
@@ -41,7 +22,7 @@ export const FILTER_IDS = [
   'HAS_EV',
   'NONDETAILED',
   'MANUAL_SELECTION',
-  // --- this frontend's own, driven by the data /results actually serves per connection ---
+  // --- added here, driven by data /results actually serves per connection ---
   'GC_TYPE',
   'CONSUMPTION_ABOVE',
   'PEAK_ABOVE',
@@ -64,17 +45,15 @@ export interface ThresholdSpec {
 
 export interface FilterDef {
   readonly id: FilterId
-  /** menu text — always through the string table (remake: `map_filterOptionUINames`, verbatim Dutch) */
+  /** menu text, always through the string table */
   readonly labelKey: LabelKey
-  /** `remake` = attested in the AnyLogic source; `lux2` = this frontend added it */
+  /** `remake` = part of the original filter set; `lux2` = added in this frontend */
   readonly origin: 'remake' | 'lux2'
   readonly dataSource: FilterDataSource
-  /**
-   * Interactive filters are driven by a MAP PICKER and may legally return zero connections — the original then
-   * shows a forced-click prompt instead of the "filter gives no results" error (f_applyFilter, r.1003-1043).
-   */
+  /** Interactive filters are driven by a map picker and may legally return zero connections — they show
+   *  a forced-click prompt instead of the "filter gives no results" error. */
   readonly interactive: boolean
-  /** the forced-click prompt of an interactive filter with an empty picker set (verbatim) */
+  /** the forced-click prompt of an interactive filter with an empty picker set */
   readonly promptKey: LabelKey | null
   /** one line: what the predicate reads, or exactly which field is missing */
   readonly noteKey: LabelKey
@@ -83,46 +62,39 @@ export interface FilterDef {
 }
 
 /**
- * The registry — one row per value, in `f_setFilterComboBoxOptions` ADD-ORDER for the ten attested values
- * (HOUSES → COMPANIES → DETAILED → SELECTED_NEIGHBORHOOD → GRIDTOPOLOGY_SELECTEDLOOP → HAS_PV → HAS_TRANSPORT
- * → HAS_EV → NONDETAILED), then MANUAL_SELECTION (never in the dropdown — it is the `Handmatige selectie`
- * button), then the lux2 rows. Menu ORDER is decided by `filterMenu()`; this list is the catalogue.
+ * One row per filter, in menu add-order (HOUSES through NONDETAILED, then MANUAL_SELECTION — never in the
+ * dropdown itself, it's the manual-selection button — then the lux2-added rows). `filterMenu()` decides
+ * the actual displayed order; this list is the catalogue.
  */
 export const FILTER_REGISTRY: readonly FilterDef[] = [
   { id: 'HOUSES', labelKey: 'filter.option.houses', origin: 'remake', dataSource: 'engine', interactive: false,
     promptKey: null, noteKey: 'filter.option.houses.note', threshold: null },
   { id: 'COMPANIES', labelKey: 'filter.option.companies', origin: 'remake', dataSource: 'engine', interactive: false,
     promptKey: null, noteKey: 'filter.option.companies.note', threshold: null },
-  // G5-F3: LIVE. `/results.gridConnections[].detailed` is p_owner.p_detailedCompany - the exact boolean
-  // f_filterDetailed / f_filterEstimated test.
   { id: 'DETAILED', labelKey: 'filter.option.detailed', origin: 'remake', dataSource: 'engine', interactive: false,
     promptKey: null, noteKey: 'filter.option.detailed.note2', threshold: null },
-  // G5-F3: LIVE, with a stated substitution. The membership test is the project's own neighbourhood polygon
-  // (/geo.regions[]) and the connection's own coordinate, because the headless loader does not build the
-  // REGION GIS objects AnyLogic's own containment test would have used. Same boundary, stated method.
+  // Substitution: membership uses the project's own neighbourhood polygon plus the connection's coordinate,
+  // since the engine has no region-containment object of its own — same boundary, a stated alternate method.
   { id: 'SELECTED_NEIGHBORHOOD', labelKey: 'filter.option.neighbourhood', origin: 'remake', dataSource: 'derived',
     interactive: true, promptKey: 'filter.prompt.neighbourhood', noteKey: 'filter.option.neighbourhood.note2', threshold: null },
   { id: 'GRIDTOPOLOGY_SELECTEDLOOP', labelKey: 'filter.option.gridLoop', origin: 'remake', dataSource: 'engine',
     interactive: true, promptKey: 'filter.prompt.loop', noteKey: 'filter.option.gridLoop.note', threshold: null },
   { id: 'HAS_PV', labelKey: 'filter.option.hasPv', origin: 'remake', dataSource: 'derived', interactive: false,
     promptKey: null, noteKey: 'filter.option.hasPv.note', threshold: null },
-  // G5-F3: LIVE. vehicleCount = c_vehicleAssets.size(), the collection f_filterHasTransport reads.
   { id: 'HAS_TRANSPORT', labelKey: 'filter.option.hasTransport', origin: 'remake', dataSource: 'engine',
     interactive: false, promptKey: null, noteKey: 'filter.option.hasTransport.note2', threshold: null },
-  // G5-F3: LIVE. evCount = c_electricVehicles.size(). Upstream counts only J_EAEV instances here, so an EV that
-  // is baked into a quarter-hourly profile is not in it - a property of the source, kept and declared, not a
-  // gap in this wiring.
+  // Counts only fleet vehicle assets — an EV folded into a quarter-hourly load profile isn't counted here,
+  // a property of the underlying data this filter inherits rather than a gap in this wiring.
   { id: 'HAS_EV', labelKey: 'filter.option.hasEv', origin: 'remake', dataSource: 'engine', interactive: false,
     promptKey: null, noteKey: 'filter.option.hasEv.note2', threshold: null },
-  // G5-F3: LIVE - the complement of DETAILED, on the same field.
+  // The complement of DETAILED, on the same field.
   { id: 'NONDETAILED', labelKey: 'filter.option.nonDetailed', origin: 'remake', dataSource: 'engine',
     interactive: false, promptKey: null, noteKey: 'filter.option.nonDetailed.note2', threshold: null },
   { id: 'MANUAL_SELECTION', labelKey: 'filter.option.manual', origin: 'remake', dataSource: 'engine',
     interactive: true, promptKey: 'filter.prompt.manual', noteKey: 'filter.option.manual.note', threshold: null },
 
-  // One row that the menu EXPANDS into one entry per GC class the dataset actually contains — the remake's enum
-  // has values for GCHouse and GCUtility only, and the engine reports four classes (GCEnergyProduction and
-  // GCPublicCharger are the other two). Data-driven: a fifth class appears in the menu without a code change.
+  // Expands into one menu entry per grid-connection class the dataset actually contains (beyond the
+  // house/company classes above) — a new class appears in the menu with no code change.
   { id: 'GC_TYPE', labelKey: 'filter.option.gcType', origin: 'lux2', dataSource: 'engine', interactive: false,
     promptKey: null, noteKey: 'filter.option.gcType.note', threshold: null },
   { id: 'CONSUMPTION_ABOVE', labelKey: 'filter.option.consumptionAbove', origin: 'lux2', dataSource: 'engine',
@@ -146,18 +118,16 @@ export function filterDef(id: FilterId): FilterDef {
 // ── The per-connection facts a predicate may read ───────────────────────────────────────────────────────────
 
 /**
- * Everything this frontend knows about one grid connection, joined from the two ENGINE endpoints:
- *  • `/results.gridConnections[]` — id, active, `type`, `isSliderGC` (both G3-U6) and the six energy scalars;
- *  • `/geo` — the parent node, hence the grid loop, plus the engine's own building outlines with the
- *    connection ids they contain (`buildings[].gridConnectionIds`, G3-U5).
- * No static file feeds this: the building↔connection join is the engine's `c_containedGridConnections`.
+ * Everything this frontend knows about one grid connection, joined from two engine endpoints:
+ * `/results.gridConnections[]` (id, active, type, energy scalars) and `/geo` (parent node → grid loop,
+ * plus building outlines with the connection ids they contain). No static file feeds this.
  */
 export interface GcFacts {
   readonly id: string
   readonly active: boolean
-  /** G3-U6 `/results.type` — the GC class name the engine reports: `GCHouse`, `GCUtility`, `GridConnection`, … */
+  /** the grid-connection class the engine reports: `GCHouse`, `GCUtility`, `GridConnection`, … */
   readonly type: string
-  /** G3-U6 `/results.isSliderGC` — `p_isSliderGC`, the area-level slider connection (solar/wind farm, battery) */
+  /** area-level slider connection (solar/wind farm, battery) rather than an individual building */
   readonly isSliderGC: boolean
   readonly produced_MWh: number
   readonly consumed_MWh: number
@@ -165,24 +135,18 @@ export interface GcFacts {
   readonly export_MWh: number
   readonly peakDelivery_kW: number
   readonly peakFeedin_kW: number
-  /** engine building (GIS_Building `p_id`) this connection sits in, or null when it has no outline */
+  /** engine building this connection sits in, or null when it has no outline */
   readonly buildingId: string | null
-  /** id of the loop node the parent chain ends in (SUBMV/MVMV/HVMV), null without a `/geo` entry */
+  /** id of the loop node the parent chain ends in, null without a `/geo` entry */
   readonly loopId: string | null
-  /**
-   * `GC.c_connectedGISObjects.size() > 0` — does the engine give this connection a GIS object at all?
-   * `f_filterHasPV` (r.1206) uses exactly that test "to prevent selecting slider PVGC"; here it is the union of
-   * "has an engine building" and "`/geo` gave it coordinates".
-   */
+  /** does the engine give this connection a GIS object at all — the union of "has a building" and
+   *  "`/geo` gave it coordinates" */
   readonly hasGisObject: boolean
-  // ── G5-F3: the four attribute keys the engine now serves per connection ────────────────────────────────────
-  /** `p_owner.p_detailedCompany` - the owner filled in a survey. null = no owner record (slider GCs). */
+  /** the owner filled in a survey; null = no owner record (slider connections) */
   readonly detailed: boolean | null
-  /** `c_vehicleAssets.size()` */
   readonly vehicleCount: number
-  /** `c_electricVehicles.size()` */
   readonly evCount: number
-  /** `/geo.connections[].regionId` - which neighbourhood polygon this connection's coordinate falls in. */
+  /** which neighbourhood polygon this connection's coordinate falls in */
   readonly regionId: string | null
 }
 
@@ -190,9 +154,7 @@ export interface GcFacts {
 export interface ResultsGcRow {
   id: string
   active?: boolean
-  /** G3-U6 */
   type?: string | null
-  /** G3-U6 */
   isSliderGC?: boolean
   produced_MWh?: number | null
   consumed_MWh?: number | null
@@ -200,31 +162,26 @@ export interface ResultsGcRow {
   export_MWh?: number | null
   peakDelivery_kW?: number | null
   peakFeedin_kW?: number | null
-  /** G5-B1 */
   energyLabel?: string | null
-  /** G5-B1 */
   eigenOprit?: boolean | null
-  /** G5-B1 */
   detailed?: boolean | null
-  /** G5-B1 */
   vehicleCount?: number | null
-  /** G5-B1 */
   evCount?: number | null
 }
 
-/** The engine GC class names this frontend distinguishes (`gcType()` = `getClass().getSimpleName()`). */
+/** The engine grid-connection class names this frontend distinguishes. */
 export const GC_TYPE_HOUSE = 'GCHouse'
 export const GC_TYPE_UTILITY = 'GCUtility'
 
 export interface FactsInput {
   readonly rows: readonly ResultsGcRow[]
-  /** gcId → engine building id, from `/geo.buildings[].gridConnectionIds` */
+  /** gcId → engine building id */
   readonly buildingOf: ReadonlyMap<string, string>
-  /** gcId → loop node id (App.svelte's `loopOf`, the port of f_selectGridLoop's parent walk) */
+  /** gcId → loop node id (App.svelte's `loopOf`, the parent-chain walk) */
   readonly loopOf: (gcId: string) => string | null
   /** ids `/geo.connections[]` carries, i.e. the connections the engine gave coordinates */
   readonly geoIds: ReadonlySet<string>
-  /** G5-F3: gcId -> neighbourhood id, from `/geo.connections[].regionId` */
+  /** gcId → neighbourhood id */
   readonly regionOf?: ReadonlyMap<string, string>
 }
 
@@ -257,28 +214,20 @@ export function buildFacts(input: FactsInput): readonly GcFacts[] {
 // ── Which options the menu offers ───────────────────────────────────────────────────────────────────────────
 
 /**
- * The presence gates of `f_setFilterComboBoxOptions` (r.3634), measured off the facts instead of asserted:
- * the source adds HOUSES only when `energyModel.Houses` is non-empty, COMPANIES only for `UtilityConnections`,
- * DETAILED only when a survey company exists, SELECTED_NEIGHBORHOOD only above one REGION GIS object,
- * GRIDTOPOLOGY_SELECTEDLOOP only when grid loops are defined, and HAS_TRANSPORT/HAS_EV only with companies or
- * a vehicle asset present.
+ * Presence gates for the menu, measured off the actual facts: HOUSES only shows when there's at least
+ * one house, COMPANIES only with at least one company, DETAILED only when a surveyed company exists,
+ * SELECTED_NEIGHBORHOOD only with at least one region, GRIDTOPOLOGY_SELECTEDLOOP only with grid loops
+ * defined, and HAS_TRANSPORT/HAS_EV only when at least one connection has that asset.
  */
 export interface PresenceFacts {
-  /** `energyModel.Houses.size()` — measured off the engine's own `type` field */
   readonly houses: number
-  /** `energyModel.UtilityConnections.size()` */
   readonly companies: number
-  /** every GC class the dataset contains, with its count, in descending order — the census the panel shows */
+  /** every grid-connection class the dataset contains, with its count, descending — the panel's census */
   readonly types: readonly (readonly [string, number])[]
   readonly loops: number
-  // ── G5-F3: the gates f_setFilterComboBoxOptions actually applies for the five rows that went live ──────────
-  /** how many connections have an owner with survey data (the source adds DETAILED only above zero) */
   readonly detailed: number
-  /** how many own at least one vehicle */
   readonly withTransport: number
-  /** how many own at least one EV */
   readonly withEv: number
-  /** how many distinct neighbourhood polygons the project supplies */
   readonly regions: number
 }
 
@@ -305,10 +254,8 @@ export interface FilterMenuRow {
   readonly def: FilterDef
   /** can the user pick it right now? */
   readonly enabled: boolean
-  /**
-   * Why not, when disabled: `blocked` = the engine does not serve the field; `absent` = the source's own
-   * presence gate says this project has nothing to filter on (the original hides the row entirely).
-   */
+  /** why not, when disabled: `blocked` = the engine doesn't serve the field; `absent` = this project has
+   *  nothing to filter on */
   readonly disabledReason: 'blocked' | 'absent' | null
   /** for the expanded GC_TYPE rows: which class this entry filters on, and how many carry it */
   readonly arg?: string
@@ -316,9 +263,9 @@ export interface FilterMenuRow {
 }
 
 /**
- * The dropdown, in ADD-ORDER. DEVIATION, stated (same one overlays.ts makes): the original OMITS every option
- * whose gate fails, so a missing filter is invisible. Here every attested value is returned, disabled, with its
- * reason — the gap is auditable on screen. `MANUAL_SELECTION` is deliberately NOT here: it is the panel button.
+ * The dropdown, in add-order. Every filter is always returned, disabled with its reason when its presence
+ * gate fails, rather than omitted — so a missing filter is visible on screen. `MANUAL_SELECTION` is
+ * deliberately not here: it's the panel's own button, not a dropdown row.
  */
 export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
   const row = (id: FilterId, gate: boolean): FilterMenuRow => {
@@ -328,14 +275,13 @@ export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
     return { def, enabled: true, disabledReason: null }
   }
   const gcTypeDef = filterDef('GC_TYPE')
-  // One entry per class the remake's enum has NO value for (GCHouse/GCUtility are HOUSES/COMPANIES above).
+  // One entry per class not already covered by HOUSES/COMPANIES above.
   const typeRows: FilterMenuRow[] = presence.types
     .filter(([t]) => t !== GC_TYPE_HOUSE && t !== GC_TYPE_UTILITY && t !== '')
     .map(([t, n]) => ({ def: gcTypeDef, enabled: true, disabledReason: null, arg: t, count: n }))
   return [
     row('HOUSES', presence.houses > 0),
     row('COMPANIES', presence.companies > 0),
-    // G5-F3: the source's own presence gates, measured off the facts instead of hardcoded to false.
     row('DETAILED', presence.detailed > 0),
     row('SELECTED_NEIGHBORHOOD', presence.regions > 0),
     row('GRIDTOPOLOGY_SELECTEDLOOP', presence.loops > 0),
@@ -389,14 +335,11 @@ export interface SelectionResult {
 
 function matches(f: GcFacts, af: ActiveFilter): boolean {
   switch (af.id) {
-    // f_filterHouses / f_filterCompanies: `GC instanceof GCHouse` / `GCUtility` — G3-U6 serves that class name.
     case 'HOUSES': return f.type === GC_TYPE_HOUSE
     case 'COMPANIES': return f.type === GC_TYPE_UTILITY
-    // f_filterHasPV: an active PV asset flow AND a GIS object (the guard that keeps the slider PV farms out).
-    // Second half exact (`isSliderGC` + `hasGisObject`); first half a stated proxy — /results carries yearly
-    // production per connection, not the asset-flow list.
+    // An active PV asset AND a real GIS object, excluding slider-driven PV farms. The GIS-object and
+    // slider checks are exact; yearly production is a stated proxy for "has an active PV asset flow".
     case 'HAS_PV': return f.produced_MWh > 0 && f.hasGisObject && !f.isSliderGC
-    // G5-F3 — the four rows that went live. Each reads exactly the field its AnyLogic predicate reads.
     case 'DETAILED': return f.detailed === true
     case 'NONDETAILED': return f.detailed !== true
     case 'HAS_TRANSPORT': return f.vehicleCount > 0
@@ -410,16 +353,16 @@ function matches(f: GcFacts, af: ActiveFilter): boolean {
 }
 
 /**
- * `f_applyFilter` (r.955) for a whole stack, re-applied FROM SCRATCH — which is exactly what `f_removeFilter`
- * (r.1222) does after dropping a row, so one function covers add, remove and reorder. Rules kept verbatim:
- *  1. the first filter starts from ALL ACTIVE connections; every later filter INTERSECTS with the running
- *     selection (`c_selectedFilterOptions.size() > 1 && c_selectedGridConnections.size() > 0`);
- *  2. an interactive filter with an empty picker set does not filter — it raises its prompt, and keeps the
- *     running selection when it is not the only filter (`filterCanReturnZero`);
- *  3. MANUAL_SELECTION starts EMPTY when it is the only filter, then adds `c_manualFilterSelectedGC` and
- *     subtracts `c_manualFilterDeselectedGC` (f_filterManualSelection, r.1410);
- *  4. a non-interactive filter that yields zero is not allowed to stand: the caller gets `revertedId` and shows
- *     `Geselecteerde filter geeft geen resultaten. De filter is gedeactiveerd.`
+ * Applies a whole filter stack, re-applied from scratch each time (so dropping one row is just applying
+ * the rest again — no separate remove path).
+ *  1. the first filter starts from all active connections; every later filter intersects with the running
+ *     selection;
+ *  2. an interactive filter with an empty picker set doesn't filter — it raises its prompt, and keeps the
+ *     running selection when it isn't the only filter;
+ *  3. MANUAL_SELECTION starts empty when it's the only filter, then adds the manually-selected ids and
+ *     subtracts the manually-deselected ones;
+ *  4. a non-interactive filter that yields zero isn't allowed to stand: the caller gets `revertedId` and
+ *     shows a "this filter returned no results and was turned off" message.
  */
 export function applyFilters(
   facts: readonly GcFacts[],
@@ -443,8 +386,8 @@ export function applyFilters(
     let canReturnZero = false
 
     if (af.id === 'SELECTED_NEIGHBORHOOD') {
-      // G5-F3 — an interactive filter: same shape as the grid-loop one. With no neighbourhood picked it does
-      // not filter, it raises its forced-click prompt (f_applyFilter r.1003-1043).
+      // An interactive filter, same shape as the grid-loop one below: with nothing picked it doesn't
+      // filter, it raises its forced-click prompt.
       const regions = new Set(pickers.regions ?? [])
       if (regions.size > 0) {
         selected = pool.filter((f) => f.regionId != null && regions.has(f.regionId))
@@ -462,7 +405,6 @@ export function applyFilters(
         else { selected = []; canReturnZero = true }
       }
     } else if (af.id === 'MANUAL_SELECTION') {
-      // f_filterManualSelection: start from the running selection when stacking, otherwise from nothing.
       const out = stacking ? [...pool] : []
       const have = new Set(out.map((f) => f.id))
       for (const f of allActive) {
@@ -480,7 +422,7 @@ export function applyFilters(
     }
 
     if (selected.length === 0 && !canReturnZero) {
-      // f_applyFilter r.1060-1067: revert this filter and tell the user, instead of showing an empty area.
+      // Revert this filter and tell the user, instead of showing an empty area.
       return { ids: [], promptKey, revertedId: af.id, revertedKey: activeKey(af) }
     }
   }

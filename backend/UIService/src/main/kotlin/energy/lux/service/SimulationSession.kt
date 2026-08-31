@@ -347,7 +347,40 @@ open class SimulationSession(
             connections = conns,
             buildings = buildingPolygons(),
             regions = regions,
+            parkingSpaces = parkingSpaces(),
         )
+    }
+
+    /**
+     * The `OL_GISObjectType.PARKING` GIS objects, with the type the loader read from the project's
+     * `ParkingSpaces_<project>.xlsx`.
+     *
+     * They are NOT in [assetShapes]: a parking space hangs off a shared carport connection (one
+     * `GCEnergyProduction` per grid node, `ParkingSpaceBuilder`), so a dozen spaces of three different types
+     * can share one `id`. Serving them per connection would collapse exactly the distinction the Parkeertype
+     * overlay draws, so they travel as their own list, one entry per space.
+     *
+     * A space whose WKT will not parse is dropped rather than served without a shape — the map has nothing to
+     * paint for it, and a shapeless entry would only inflate the legend counts.
+     */
+    private fun parkingSpaces(): List<GeoParkingSpace> {
+        val out = ArrayList<GeoParkingSpace>()
+        for (obj: GIS_Object in em.pop_GIS_Objects) {
+            if (obj.p_GISObjectType != OL_GISObjectType.PARKING) continue
+            val ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType) ?: continue
+            out.add(
+                GeoParkingSpace(
+                    id = obj.p_id,
+                    type = obj.p_parkingSpaceType?.toString(),
+                    annotation = obj.p_annotation,
+                    lat = obj.p_latitude,
+                    lon = obj.p_longitude,
+                    polygon = ring,
+                    gridConnectionIds = obj.c_containedGridConnections.map { it.p_gridConnectionID },
+                ),
+            )
+        }
+        return out
     }
 
     private fun regionObjects(regionOfGc: MutableMap<String, String>): List<GeoRegion> {

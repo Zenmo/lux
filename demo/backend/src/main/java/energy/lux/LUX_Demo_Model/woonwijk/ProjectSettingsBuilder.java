@@ -28,7 +28,6 @@ public final class ProjectSettingsBuilder {
             .summer_week_number(18)
             .winter_week_number(49)
             .residential(true)
-            // residential adds PARKING_TYPE (f_initializeMapOverlayButtons' project_type == RESIDENTIAL rule)
             .active_map_overlay_types(List.of("DEFAULT", "ELECTRICITY_CONSUMPTION", "PV_PRODUCTION", "GRID_NEIGHBOURS", "CONGESTION", "PARKING_TYPE"))
             .build();
     }
