@@ -1,5 +1,7 @@
 package energy.lux.loader.datareader;
 
+import org.apache.poi.openxml4j.opc.OPCPackage;
+import org.apache.poi.openxml4j.opc.PackageAccess;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
@@ -27,7 +29,10 @@ class ExcelRowReader implements RowReader {
 
     ExcelRowReader(Path file) throws IOException {
         try {
-            workbook = new XSSFWorkbook(file.toFile());
+            // READ access: with the default READ_WRITE, close() re-serialises the whole
+            // workbook back over the source file, which changes its bytes without changing
+            // any data and shows up as a spurious git diff.
+            workbook = new XSSFWorkbook(OPCPackage.open(file.toFile(), PackageAccess.READ));
         } catch (org.apache.poi.openxml4j.exceptions.InvalidFormatException e) {
             throw new IOException("Invalid Excel format: " + file, e);
         }
