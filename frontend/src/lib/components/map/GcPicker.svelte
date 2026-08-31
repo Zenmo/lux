@@ -1,21 +1,16 @@
 <script lang="ts">
-  // The multi-GC building picker — REMAKE_SPEC - Zero_Interface shell.md §8 ("Multi-GC building click flow").
+  // The multi-GC building picker: opens when a clicked building has more than one grid connection.
   //
-  // In the AnyLogic remake, clicking a building with more than one grid connection sets
-  // `v_nbGridConnectionsInSelectedBuilding` and reveals `gr_multipleBuildingInfo` with `Volgend adres` /
-  // `Vorig adres`. The INDEX SEMANTICS are the load-bearing part and are reproduced exactly:
-  //   index 0   = the building TOTAL — a temporary energy coop over ALL contained connections, status text
-  //               "Je kijkt naar de som van alle N addressen in dit pand" (source spelling kept);
-  //   index k≥1 = the k-th contained connection (`f_switchSelectedGCInBuilding`).
-  // Index 0 is the default the remake lands on, which is why the picker opens on it.
+  // Index semantics are load-bearing:
+  //   index 0   = the building TOTAL — a temporary engine coop over ALL contained connections;
+  //   index k≥1 = the k-th contained connection.
+  // Index 0 is the default the picker opens on.
   //
-  // Addition on top of the original: the addresses are also a LIST, not only a prev/next cycle — the remake's
-  // two cycle buttons are fine for 2 addresses and unusable for the 21-address building this dataset contains.
-  // Both routes drive the same index, so the behaviour is identical.
+  // Addresses are also a scrollable LIST, not only a prev/next cycle — a cycle alone is unusable for a
+  // building with many connections. Both routes drive the same index.
   //
-  // Honest gap: `/results` serves connection IDs, not street addresses, so the "Je kijkt naar: de aansluiting
-  // van {address}" branch of the original cannot fire — every entry falls through to the source's own
-  // "…het {k}e adres…" fallback. The id is shown as-is next to it.
+  // Honest gap: /results serves connection IDs, not street addresses, so entries show "the k-th address"
+  // with the raw id next to it, rather than a real street address.
   import CustomButton from '../common/CustomButton.svelte'
   import { t, tf } from '../../i18n/labels'
 
@@ -35,7 +30,6 @@
   } = $props()
 
   const knownCount = $derived(entries.filter((e) => e.known).length)
-  // button_nextBuilding / button_previousBuilding enable-expressions (spec §2.1 rows 4–5).
   const canPrev = $derived(index > 0)
   const canNext = $derived(index < entries.length)
 
@@ -50,7 +44,6 @@
      role="dialog" aria-label={tf('map.building.multiTitle', { n: entries.length, id: pandid })}>
   <div class="gc-picker__head">
     <div class="min-w-0">
-      <!-- f_selectBuilding, >1 GC: "Pand met " + N + " adressen: " + b.p_id -->
       <p class="gc-picker__title" data-testid="gc-picker-title">{tf('map.building.multiTitle', { n: entries.length, id: pandid })}</p>
       <p class="gc-picker__status" data-testid="gc-picker-status">{statusText}</p>
     </div>
@@ -92,9 +85,6 @@
 </div>
 
 <style>
-  /* Type: three declarations sat at 10 and 11 px, under the token file's own 12 px floor — all three now
-     read --lux-text-xs. Spacing: 2/3/5/7 px moved onto the 4 px scale (6 px is the one legal in-between
-     step, --lux-space-1_5). Colour: the one `#fff` on the accent fill is now --lux-on-accent (E1). */
   .gc-picker { display: flex; flex-direction: column; gap: var(--lux-space-2); padding: var(--lux-space-3); }
   .gc-picker__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--lux-space-2); }
   .gc-picker__title { font-family: var(--lux-font-heading); font-size: var(--lux-text-sm); font-weight: 700; color: var(--lux-text); overflow-wrap: anywhere; }
@@ -110,9 +100,8 @@
   .gc-picker__cycle { display: flex; gap: var(--lux-space-1_5); }
   .gc-picker__list { display: flex; flex-direction: column; gap: var(--lux-space-1); max-height: 240px; overflow-y: auto; }
 
-  /* The two cycle buttons are CustomButtons and get the same disabled treatment as the overlay strip's
-     slots (REMAKE_SPEC - Zero_Interface shell §1.1, state 3): dashed line instead of a blanket 45 % fade,
-     because `Vorig adres` / `Volgend adres` are disabled at both ends of the list and must stay readable. */
+  /* Dashed line instead of a blanket opacity fade — Previous/Next must stay legible even when disabled
+     at the ends of the list. */
   .gc-picker__cycle :global(.cbtn:disabled) {
     opacity: 1;
     background: var(--lux-surface);
