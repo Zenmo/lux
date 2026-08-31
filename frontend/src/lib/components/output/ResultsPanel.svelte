@@ -119,14 +119,7 @@
   const bal = $derived(data.yearBalance_kW ?? [])
   const ecCarriers = $derived<string[]>((data.costs?.energy?.carriers ?? []).map((c) => c.carrier ?? ''))
   const co2Carriers = $derived<string[]>((data.co2?.carriers ?? []).map((c) => c.carrier ?? ''))
-  /**
-   * What the engine kept for THIS run — the flag the Periode list is built from (resultsBar
-   * `periodChoicesFor`). It is a property of the payload in front of us, so it is re-read on every scope the
-   * reader clicks: a connection whose asset flows came back as daily averages gets the fixed-week names, one
-   * with the full profile gets the peak names, without either list being decided here.
-   */
   const fullAssetFlows = $derived(storeTotalAssetFlows(data.assetFlows))
-  /** Where the engine's fixed summer/winter week start, when this payload can say — see `fixedWeeksOf`. */
   const fixedWeeks = $derived(fixedWeeksOf(data.batteries))
   const ctx = $derived<DimCtx>({ ecCarriers, co2Carriers, fullYear: isFullYear, storeTotalAssetFlows: fullAssetFlows })
 
@@ -315,18 +308,11 @@
   })
   const maskSel = $derived(sel.period ? maskFor(sel.period, timeStep) : null)
   const perDay = $derived(Math.round(24 / timeStep))
-  /**
-   * WHAT THE CURRENT PERIOD NAMES — which of the two weeks, whether it is the engine's fixed one, whether a
-   * day of it (resultsData `periodShape`). Read once here; everything below asks this instead of the period
-   * id, which is what let the fixed-week pair join without a second set of string comparisons (issue #153).
-   */
   const profShape = $derived(periodShape(sel.period))
   const profWeek = $derived<WeekSlice | undefined>(profShape.side === 'summer' ? data.summerWeek : data.winterWeek)
   const profDayIdx = $derived.by<number>(() => {
     if (!profShape.day) return 0
     const dir = profShape.side === 'summer' ? 'feedin' : 'delivery'
-    // A FIXED week's day is the extreme of that week, and `resolveWin` windows the same day off the same
-    // number — the week is one of fifty-two and has no year-wide peak to be mapped onto.
     if (profShape.fixed) {
       const w = resolveWin(profShape.week ?? '', bal, timeStep, fixedWeeks)
       return w ? fixedDayIndex(bal, timeStep, w.from, dir) : 0
@@ -352,8 +338,8 @@
    * that same number already decides which quarter-hours the key figures above are summed over. So the date
    * on the axis and the numbers beside it describe one and the same week, by construction.
    *
-   * The PERIODS come in pairs: a day is a day inside its own week (see profDayIdx), so both members of a
-   * pair resolve to the same week — `profShape.week` — and the day index does the rest.
+   * The four peak PERIODS come in pairs: a peak day is a day inside its own peak week (see profDayIdx), so
+   * both members of a pair resolve to the same week and the day index does the rest.
    */
   const profWeekStartH = $derived.by<number>(() => {
     const w = profShape.week ? resolveWin(profShape.week, bal, timeStep, fixedWeeks) : null
@@ -521,10 +507,6 @@
   const flowRows = $derived(sel.chart === 'sankey' ? flowLegendRows(data.sankey) : [])
 
   // ---- Batteries / balans / co2 / costs ------------------------------------------------------------------
-  // Two slots, four names. `batteryWeekOf` fills `summerWeek`/`winterWeek` from the peak week or from the
-  // engine's fixed week depending on `storeTotalAssetFlows`, and the Periode list is named after whichever
-  // it did (resultsBar `periodChoicesFor`) — so both names of a side land on the same slot and the engine
-  // stays the only thing that decides which week that is.
   const batMode = $derived<BatteryMode>(
     sel.period === 'pwZomer' || sel.period === 'wZomer' ? 'zomer'
       : sel.period === 'pwWinter' || sel.period === 'wWinter' ? 'winter' : 'jaar',

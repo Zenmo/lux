@@ -1397,30 +1397,9 @@ export function yearFlowsZoomable(flows: AssetFlow[] | null | undefined): boolea
   return all.length > 0 && all.every((f) => f.full === true)
 }
 
-/**
- * `J_RapidRunData.storeTotalAssetFlows`, READ BACK OFF THE PAYLOAD — the one place the frontend decides what
- * the engine kept for this run, and the thing the Periode list is built from (issue #153).
- *
- * The flag is not a field of its own on `ResultsData`: it rides on every `AssetFlow` row as `full`, because
- * that is where it has its consequence — 0.25 h and 35 040 samples when it is on, 24 h daily averages (365)
- * when it is off (RapidRunSerializer.assetFlowsOf). Every row comes out of one accumulator set, so they
- * cannot disagree; `every` rather than `some` is what makes a half-filled payload read as "not the full
- * profile" instead of as one.
- *
- * NO ROWS, NO ANSWER — AND THEN IT IS TRUE. A payload carrying no year series at all says nothing about the
- * flag: the static offline snapshot has no asset flows, and neither does a run older than that block. The
- * engine's own default is true (`J_RapidRunData:23`, and EnergyModel passes true at all three construction
- * sites), so "cannot tell" opens the column the reader has today rather than a degraded one nobody asked for.
- *
- * Note this is a WIDER question than `yearFlowsZoomable`, which asks whether the two panels in front of the
- * reader may be zoomed and so looks only at the electric categories they draw. This one asks what the RUN
- * stored, and the Periode list has to be the same list on every carrier and on both pages.
- */
 export function storeTotalAssetFlows(flows: AssetFlow[] | null | undefined): boolean {
   const withSeries = (flows || []).filter((f) => (f.series_kW?.length ?? 0) > 0)
   if (withSeries.length === 0) return true
-  // `full` IS the flag; `resolution_h` is the same fact measured off the data, and is what answers for a
-  // payload old enough to carry the series but not the flag beside it (ResultsData.AssetFlow).
   return withSeries.every((f) => f.full === true || (f.resolution_h != null && f.resolution_h < 24))
 }
 
