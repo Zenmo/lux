@@ -1,11 +1,10 @@
 <script lang="ts">
-  // Exact LUX KPI DOM (DESIGN.md §5 / dc.html §04): .lux-panel > .lux-kpi > (label, value[+unit], context).
-  // `deltaText` = optioneel verschil t.o.v. de Huidige situatie (al voorzien van +/− teken); neutraal getoond
-  // (geen goed/fout-kleur, want "meer export" is niet universeel goed) — het teken draagt de richting.
+  // DOM shape matches DESIGN.md §5: .lux-panel > .lux-kpi > (label, value[+unit], context).
+  // `deltaText` is the signed delta vs. the baseline scenario, shown in a neutral colour since a bigger
+  // number isn't always "good" (e.g. more export) — the +/- sign alone carries the direction.
   //
-  // COLOURBLIND RULE (E2, audit §7 row 6). `good` used to turn the value green and change nothing else, so
-  // the meaning "this number is on target" rode on colour alone. It now also carries a check glyph — the
-  // same mark and the same reasoning as CustomButton's selected state. Remove all colour and it still reads.
+  // Colourblind rule: "good" must not rely on colour alone, so it also renders a check glyph (same mark
+  // and reasoning as CustomButton's selected state). Strip all colour and it still reads.
   let { label, value, unit = '', context = '', good = false, deltaText = '' }: {
     label: string
     value: string | number

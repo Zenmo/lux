@@ -13,6 +13,8 @@ data class GeoResponse(
     val connections: List<GeoConnection>,
     val buildings: List<GeoBuilding>,
     val regions: List<GeoRegion>,
+    /** `OL_GISObjectType.PARKING` GIS objects — the Parkeertype overlay paints these by their own type. */
+    val parkingSpaces: List<GeoParkingSpace> = emptyList(),
 ) {
     fun toJsonString(): String = encodeDto(serializer())
 }
@@ -53,6 +55,29 @@ data class GeoBuilding(
     val roofSurfaceArea_m2: Double,
     /** Ring as `[lat, lon]` pairs — same wire shape as CatalogServer. */
     val polygon: List<List<Double>>? = null,
+    val gridConnectionIds: List<String> = emptyList(),
+)
+
+/**
+ * One parking space, as the loader built it from `ParkingSpaces_<project>.xlsx`
+ * (`energy.lux.loader.gridconnectionbuilders.ParkingSpaceBuilder`).
+ *
+ * [type] is `OL_ParkingSpaceType` as a string — PUBLIC / PRIVATE / ELECTRIC / DISABLED / KISS_AND_RIDE, or
+ * null when the row left the column empty. The frontend maps it to a class and a colour; nothing here
+ * decides how it looks, which is exactly what the AnyLogic original got wrong (it stored two Colors and
+ * dropped the type).
+ */
+@JsExport
+@Serializable
+data class GeoParkingSpace(
+    val id: String?,
+    val type: String?,
+    val annotation: String?,
+    val lat: Double,
+    val lon: Double,
+    /** Ring as `[lat, lon]` pairs — same wire shape as the other geo objects. */
+    val polygon: List<List<Double>>? = null,
+    /** The carport energy-production connection this space feeds into, if the loader made one. */
     val gridConnectionIds: List<String> = emptyList(),
 )
 

@@ -868,13 +868,15 @@ public class ZormCompanyBuilder {
     }
 
     protected Double f_createSurveyHeatProfiles(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC, OL_GridConnectionHeatingType heatingType, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, ProjectSettings project, RemainingTotalsManager p_remainingTotals) {
+        //First check if has gas connection
         if (surveyGC.getNaturalGas().checkHasConnection()) {
             switch (heatingType) {
                 case HYBRID_HEATPUMP:
                     if (!project.create_current_electricity_ea() && (engineGC.v_hasQuarterHourlyValues || f_surveyHasGasData(surveyGC))) {
                         f_createGasProfileFromSurvey(engineGC, surveyGC, energyModel, energyAssetCreator, avgc_data, p_remainingTotals);
                         return null;
-                    } else {
+                    } 
+                    else {
                         return energyAssetCreator.f_createHeatProfileFromEstimates(engineGC, energyModel, avgc_data);
                     }
                 case GAS_BURNER:
@@ -886,16 +888,21 @@ public class ZormCompanyBuilder {
                             return null;
                         }
                         throw new RuntimeException("Gas data used for heating in survey, but no corresponding heating type");
-                    } else {
+                    } 
+                    else {
                         f_createGasProfileFromSurvey(engineGC, surveyGC, energyModel, energyAssetCreator, avgc_data, p_remainingTotals);
-                        return null;
+                        //No return here, because apparently there is a differnt heating type present together with a gas connection not used for heating.
                     }
             }
-        } else if (heatingType == OL_GridConnectionHeatingType.DISTRICTHEAT || heatingType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
+        }
+        // Then check if company maybe has other heating types (possible if has gas connection, but gas is not used for heating)
+        if (heatingType == OL_GridConnectionHeatingType.DISTRICTHEAT || heatingType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
             return f_createHeatProfileFromSurvey(engineGC, surveyGC, energyModel, energyAssetCreator, avgc_data);
-        } else if (heatingType == OL_GridConnectionHeatingType.NONE) {
+        } 
+        else if (heatingType == OL_GridConnectionHeatingType.NONE) {
             return null;
-        } else {
+        } 
+        else {
             if (!project.create_current_electricity_ea() && engineGC.v_hasQuarterHourlyValues) {
                 if (heatingType == OL_GridConnectionHeatingType.HYBRID_HEATPUMP) {
                     return null;
@@ -1001,6 +1008,21 @@ public class ZormCompanyBuilder {
     protected double f_createHeatProfileFromHeatTS(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC, EnergyModel energyModel, J_AVGC_data avgc_data) {
         String energyAssetName = engineGC.p_ownerID + " custom heat profile";
         double[] profile_kWhpqh = ConversionUtil.f_timeSeriesToQuarterHourlyDoubleArray(surveyGC.getHeat().getHeatDeliveryTimeSeries_kWh(), energyModel.p_timeParameters);
+        
+        //Make data at least 0: negative heat flow is not supported (yet).
+        int numberOfNegativeValues = 0;
+        for(int j = 0; j < profile_kWhpqh.length; j++){
+            if(profile_kWhpqh[j] < 0){
+                numberOfNegativeValues++;
+                profile_kWhpqh[j] = Math.max(0, profile_kWhpqh[j]);
+            }
+        }
+
+        if(numberOfNegativeValues > 0){
+            //logger.warn("GC: " + engineGC.p_gridConnectionID + " has " + numberOfNegativeValues + " negative values in its heat delivery time series: Capped at 0.");
+            System.out.println("Warning!: GC: " + engineGC.p_gridConnectionID + " has " + numberOfNegativeValues + " negative values in its heat delivery time series: Capped at 0.");
+        }
+        
         double[] a_arguments_hr;
         double dataTimeStep_h;
         if (profile_kWhpqh.length > 10000) {
