@@ -1,38 +1,26 @@
 <script>
-  // ── DE ZONKLOK — AFGESLANKT NAAR DE KOPBALK (Auke, 27 juli) ───────────────────────────────────────
-  // Het zwevende zon-/simulatiepaneeltje linksonder in de kaart is weg. Wat overblijft is de LINKERKANT
-  // ervan — de speel/pauze-knop met de tijd- en datumuitlezing — als compact element in de kopbalk,
-  // naast de zon-schakelaar, en alleen zichtbaar zolang die schakelaar aan staat.
+  // SunClock — the play/pause control plus time/date readout for the playback clock, shown in the
+  // header while the sun switch is on.
   //
-  // WAT ER MET DE REST GEBEURDE, zodat niemand hoeft te zoeken:
-  //   · de jaarschuif (`sunclk__scrub`) is vervallen — met alleen spelen/pauzeren is het jaar nog
-  //     bereikbaar, maar niet meer aan te wijzen. Dat is een echt verlies en het staat in de
-  //     terugmelding van deze sessie, niet verstopt hier;
-  //   · de regel met de dagfase en de zonnestand ("dag · zon 60° hoog · zuid") is vervallen;
-  //   · de instrumentregel "laag actief - licht neutraal" is vervallen ALS REGEL, maar niet als
-  //     mededeling: hij staat nu in de tooltip van de speelknop, zodat de app nog steeds zegt wanneer
-  //     zij het licht neutraal houdt. De REGEL zelf (sunLight.js) is ongewijzigd.
+  // TWO RENDERINGS, ONE COMPONENT:
+  //   · `variant="map"` (default): renders nothing. It only publishes the current moment and day phase
+  //     into the shared map-chrome state, so the header (which knows nothing about the map) can read
+  //     where the sun stands.
+  //   · `variant="bar"`: the header element. It computes nothing itself — it reads the same moment
+  //     from that shared state.
   //
-  // TWEE VERSCHIJNINGSVORMEN, één component:
-  //   · `variant="map"` (standaard) is wat MapView nog rendert. Die TEKENT NIETS meer; hij publiceert
-  //     alleen het moment en de dagfase in de gedeelde kaart-chrome-state, zodat de kopbalk — die geen
-  //     kaart kent — kan uitlezen waar de zon staat. MapView.svelte hoort bij een andere unit en is
-  //     deze sessie niet aangeraakt; de opruiming staat in mapChrome.svelte.js beschreven.
-  //   · `variant="bar"` is het element in de kopbalk. Dat rekent zelf niets: het leest hetzelfde
-  //     moment uit diezelfde state.
-  //
-  // KLEUR DRAAGT HIER NERGENS DE BETEKENIS (staande regel): spelen/pauze leest als de VORM van het
-  // icoon (driehoek vs. twee balken) plus `aria-pressed`, nooit als tint.
+  // Colour never carries meaning here: play/pause reads as the ICON SHAPE (triangle vs. two bars) plus
+  // `aria-pressed`, never as tint.
   import { sunClock, togglePlay, HOURS_PER_SECOND } from './sunClock.svelte.js'
   import { publishSun, mapChrome } from './mapChrome.svelte.js'
   import { formatMoment } from './solar.js'
   import { t, tf } from '../i18n/labels'
 
-  // `sun` = de uitkomst van sunAtHour(): het moment (hour/step/kalender) plus elevation/azimuth.
-  // `phase` = het woord uit sunLight.js. Beide alleen gevuld door de kaart (variant="map").
+  // `sun` is sunAtHour()'s result: the moment (hour/step/calendar) plus elevation/azimuth.
+  // `phase` is sunLight.js's phase word. Both are only set by the map (variant="map").
   let { sun = null, phase = '', variant = 'map' } = $props()
 
-  // variant="map": doorgeefluik naar de gedeelde state, en verder niets.
+  // variant="map": pass-through into the shared state, nothing else.
   $effect(() => {
     if (variant === 'map') publishSun(sun, phase)
   })
@@ -42,8 +30,8 @@
   const step = $derived(now ? now.step : 0)
   const dayNumber = $derived(now ? now.dayOfYear : 0)
 
-  // De instrumentmededeling reist mee in de tooltip: staat er een kaartlaag aan, dan houdt sunLight.js
-  // het licht neutraal, en dat mag de app niet verzwijgen omdat de regel uit beeld is.
+  // The instrument notice travels in the tooltip: when a map layer is active, sunLight.js holds the
+  // light neutral, and the app must still say so even with the on-screen line gone.
   const playTitle = $derived(
     (sunClock.playing
       ? tf('sun.pause', { speed: t('sun.speedLabel') })
@@ -60,7 +48,7 @@
             title={playTitle}
             aria-label={t(sunClock.playing ? 'sun.pauseAria' : 'sun.playAria')}>
       {#if sunClock.playing}
-        <!-- twee balken = pauze; de VORM zegt het, niet de kleur -->
+        <!-- two bars = pause; the SHAPE says it, not colour -->
         <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
       {:else}
         <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
@@ -75,9 +63,8 @@
 {/if}
 
 <style>
-  /* PLAATS: geen. Dit element staat in de flexrij van de kopbalk en heeft daarom geen eigen positie,
-     geen achtergrond en geen blur meer — die kwamen van het zwevende paneel dat het niet meer is.
-     Het blijft compact: één knop plus twee regeltjes cijfers, samen zo hoog als een kopbalk-knop. */
+  /* Sits in the header's flex row, so no position/background/blur of its own — stays compact: one
+     button plus two lines of text, the height of a header button. */
   .sunclk {
     display: flex;
     align-items: center;
@@ -86,9 +73,8 @@
     color: var(--lux-text);
   }
 
-  /* De speelknop in de vormtaal van het origineel: donkerteal rondje met een wit teken erin — zoals
-     zijn "Lagen"-knop en zijn zoompil. --lux-brand-teal is thema-onafhankelijk, dus dit blijft in
-     beide thema's hetzelfde; wit op #007e84 meet 4.87:1 en dat is AA. */
+  /* Dark teal circle with a white glyph, matching the Lagen button and the zoom pill.
+      */
   .sunclk__play {
     flex: none;
     display: grid; place-items: center;
@@ -103,7 +89,7 @@
   .sunclk__play:hover { background: var(--lux-accent-fill-hover); }
   .sunclk__play:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
 
-  /* De uitlezing: het origineel zet de tijd groot en de datum eronder klein. */
+  /* Time large, date small beneath it. */
   .sunclk__read { display: flex; flex-direction: column; line-height: 1.15; }
   .sunclk__time {
     font-family: var(--lux-font-heading);

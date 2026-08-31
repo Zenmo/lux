@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Pulserende placeholder-balk voor laadstaten (LUX surface-2 + animate-pulse). Decoratief (aria-hidden).
+  // Pulsing placeholder bar for loading states (LUX surface-2 + animate-pulse). Decorative (aria-hidden).
   let { h = '1rem', w = '100%', rounded = 'rounded-md', extra = '' }:
     { h?: string; w?: string; rounded?: string; extra?: string } = $props()
 </script>
