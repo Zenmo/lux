@@ -28,9 +28,6 @@ public class ParkingSpaceBuilder {
             //Create parking gis object	
             GIS_Object parkingSpace = gisBuilder.f_createGISObject(dataParkingSpace.parking_id(), dataParkingSpace.latitude(), dataParkingSpace.longitude(), dataParkingSpace.polygon(), OL_GISObjectType.PARKING, energyModel);
             parkingSpace.p_parkingSpaceType = dataParkingSpace.type();
-            // A blank `type` column is a row we cannot classify, not a reason to fail the whole load: it used to
-            // NPE here on `type().toString()`. It travels as a null type and the map paints it "onbekend",
-            // the same treatment every other unset category gets.
             String parkingSpaceType = dataParkingSpace.type() == null
                     ? "Onbekend"
                     : dataParkingSpace.type().toString().substring(0, 1).toUpperCase() + dataParkingSpace.type().toString().substring(1).toLowerCase();
