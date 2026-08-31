@@ -1397,6 +1397,12 @@ export function yearFlowsZoomable(flows: AssetFlow[] | null | undefined): boolea
   return all.length > 0 && all.every((f) => f.full === true)
 }
 
+export function storeTotalAssetFlows(flows: AssetFlow[] | null | undefined): boolean {
+  const withSeries = (flows || []).filter((f) => (f.series_kW?.length ?? 0) > 0)
+  if (withSeries.length === 0) return true
+  return withSeries.every((f) => f.full === true || (f.resolution_h != null && f.resolution_h < 24))
+}
+
 /** Hours per sample of the drawn series (they all share one, being one accumulator set). */
 function yearFlowResolution(picked: AssetFlow[]): number {
   const r = picked.find((f) => (f.resolution_h ?? 0) > 0)?.resolution_h

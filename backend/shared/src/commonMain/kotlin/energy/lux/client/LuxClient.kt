@@ -1,5 +1,6 @@
 package energy.lux.client
 
+import energy.lux.dto.Buildings3dResponse
 import energy.lux.dto.CoopRequest
 import energy.lux.dto.CoopResponse
 import energy.lux.dto.CustomGcRequest
@@ -237,6 +238,17 @@ abstract class LuxClient<T : RapidRunResult>(
             throw Exception("HTTP error! status: ${response.status}")
         }
         return json.decodeFromString(GeoResponse.serializer(), response.bodyAsText())
+    }
+
+    /** See [energy.lux.endpoints.Buildings3dEndpoint]. Only call this when the 3D view is actually on. */
+    suspend fun fetchBuildings3d(dataset: String): Buildings3dResponse {
+        val response = http.request("$baseUrl/buildings-3d") {
+            parameter("dataset", dataset)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(Buildings3dResponse.serializer(), response.bodyAsText())
     }
 
     fun close() {

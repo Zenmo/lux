@@ -1,5 +1,6 @@
 package energy.lux.server
 
+import energy.lux.endpoints.Buildings3dEndpoint
 import energy.lux.endpoints.CoopGetEndpoint
 import energy.lux.endpoints.CoopPostEndpoint
 import energy.lux.endpoints.CustomGcGetEndpoint
@@ -80,6 +81,7 @@ fun createHandler(
             createSessionSpecificRouteHandler(sessions, ResultsEndpoint()),
             createSessionSpecificRouteHandler(sessions, ScopeEndpoint()),
             createSessionSpecificRouteHandler(sessions, GeoEndpoint()),
+            createSessionSpecificRouteHandler(sessions, Buildings3dEndpoint()),
             createSessionSpecificRouteHandler(sessions, CoopGetEndpoint()),
             createSessionSpecificRouteHandler(sessions, CoopPostEndpoint()),
             createSessionSpecificRouteHandler(sessions, CustomGcGetEndpoint()),
