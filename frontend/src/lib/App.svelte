@@ -3,8 +3,6 @@
   import './app.css'
   import { initTheme } from './theme.svelte.js'
   import { initLang } from './i18n/lang.svelte'
-  import ThemeToggle from './components/header/ThemeToggle.svelte'
-  import LanguageSwitch from './components/header/LanguageSwitch.svelte'
   import SegmentedControl from './components/common/SegmentedControl.svelte'
   import Panel from './components/common/Panel.svelte'
   import ControlPanel from './components/input/ControlPanel.svelte'
@@ -13,7 +11,6 @@
   import ScopePanel from './components/output/ScopePanel.svelte'
   import CompanyPanel from './components/output/CompanyPanel.svelte'
   import MapView from './components/map/MapView.svelte'
-  import MapOverlayStrip from './components/map/MapOverlayStrip.svelte'
   import GcPicker from './components/map/GcPicker.svelte'
   import FilterPanel from './components/input/FilterPanel.svelte'
   import EHubCard from './components/input/EHubCard.svelte'
@@ -21,17 +18,14 @@
   import CapacitySharingModal from './components/input/CapacitySharingModal.svelte'
   import Skeleton from './components/common/Skeleton.svelte'
   import Onboarding from './components/common/Onboarding.svelte'
-  import Logo from './components/header/Logo.svelte'
-  import HeaderLegend from './components/header/HeaderLegend.svelte'
-  import SunToggle from './components/header/SunToggle.svelte'
-  import SunClock from './map/SunClock.svelte'
+  import AppHeader from './components/header/AppHeader.svelte'
   import { sunClock } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
   import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
     getResultsData } from './api.js'
   import { themeState } from './theme.svelte.js'
   import { setFavicon } from './favicon.js'
-  import { t, tf } from './i18n/labels'
+  import { t } from './i18n/labels'
   import { langState } from './i18n/lang.svelte'
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
     parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER,
@@ -45,49 +39,30 @@
   initLang()
   setFavicon()
 
-  // THE AREA CHOICE AS TWO ICONS (Auke, 27 Jul): "replace bedrijventerrein and woonwijk with a logo
-  // showing resp. a factory and a home", with the text appearing on mouse-over. So no visible word any
-  // more (hideLabel), but the text stays in TWO places that never disappear — the tooltip (`title`) and
-  // a screen-reader-only span inside the button. Which one is chosen still reads as fill + weight +
-  // `aria-selected`, exactly as in the other choice lists; the icon is a shape cue, never a colour one.
+  // Dataset picker: icon-only (factory/home), no visible label. The name lives in the tooltip and a
+  // screen-reader-only span; selection reads via fill/weight/aria-selected, never colour alone.
   const datasets = $derived([
     { value: 'businesspark', label: t('app.dataset.businesspark'), icon: 'factory', hideLabel: true,
       title: t('app.dataset.businesspark') },
     { value: 'woonwijk', label: t('app.dataset.residential'), icon: 'home', hideLabel: true,
       title: t('app.dataset.residential') },
   ])
-  // ── KAART-CHROME: AANZICHT EN ONDERGROND ─────────────────────────────────────────────
-  // TWEE AANZICHTEN (21 aug, op verzoek): 2D en 3D, waarbij "3D" de vóór die dag als "3D+" gelabelde stand
-  // is — de echte LoD2.2-daken. Alleen de KNOP is weg en het LABEL veranderd; de waarde heet in de code nog
-  // steeds `3dplus`, zodat MapView's aanzicht-tak ongemoeid blijft.
-  //
-  // DE OUDE `'3d'` (platte extrusie) BLIJFT EEN WEES: MapView kent hem nog volledig (setViewDim,
-  // extrusionLit, de is3d-tests), maar geen knop kiest hem meer. Weghalen zou meer zijn dan gevraagd én
-  // hij is geen dode tak: als de daken-GLB ontbreekt zet `setViewDim` bij `3dplus` de extrusie wéér
-  // zichtbaar, dus die code draagt nog steeds de terugval — alleen binnen `3dplus`, niet als eigen stand.
   const dims = [
     { value: '2d', label: '2D' },
     { value: '3dplus', label: '3D' },
   ]
-  // 'kaart' = de thema-ondergrond (donker/licht volgt het thema automatisch) — dus geen aparte
-  // donker/licht-knoppen meer. De luchtfoto staat daarnaast als vaste keuze in de balk.
-  //
-  // PDOK-GRIJS IS KNOPLOOS, NIET WEG (21 aug: eerst helemaal verwijderd, daarna teruggezet zónder knop).
-  // De BRT-achtergrondkaart WERKT nog volledig: de tegelbron staat in MapView (BASES.grijs), de
-  // bronvermelding staat in de labeltabel, en `'grijs'` is hieronder een GELDIGE waarde. Alleen de
-  // kaartbalk biedt hem niet meer aan. Vandaar twee lijsten die niet langer hetzelfde zijn:
-  //   BASEMAP_VALUES — wat de app ACCEPTEERT: de localStorage-sleutel `lux-basemap` wordt hiertegen
-  //                    getoetst, dus wie daar 'grijs' zet krijgt de grijskaart ook echt te zien.
-  //   basemaps       — wat de KNOPPENBALK toont. Zonder 'grijs'.
-  // Het verschil is opzet, geen slordigheid: haal 'grijs' uit BASEMAP_VALUES en de ondergrond is niet
-  // meer bereikbaar; zet hem in `basemaps` terug en de knop is terug.
+  // 'kaart' resolves to the theme's dark/light basemap (see resolvedBasemap); the aerial photo is a fixed
+  // choice alongside it. PDOK grey ('grijs') is a valid, fully working basemap (tile source in MapView,
+  // attribution in the label table) that simply has no button in the picker — reachable only by setting
+  // the `lux-basemap` localStorage key directly. BASEMAP_VALUES is what the app accepts; `basemaps` below
+  // is only what the picker shows, which is why the two lists differ on purpose.
   const BASEMAP_VALUES = ['kaart', 'grijs', 'luchtfoto']
   const basemaps = $derived([
     { value: 'kaart', label: t('app.basemap.map') },
     { value: 'luchtfoto', label: t('app.basemap.aerial') },
   ])
-  // Deelbare URL: dataset + scenario + sliderwaarden staan in de hash (#ds=..&sc=..&s=<json>). Bij laden
-  // gelezen (heeft voorrang op localStorage); de scenario/slider-staat wordt na de eerste load eenmalig toegepast.
+  // Shareable URL: dataset + scenario + slider values live in the hash (#ds=..&sc=..&s=<json>). Read once
+  // at load (wins over localStorage); the scenario/slider state is applied once after the first live load.
   function parseHash() {
     try {
       const p = new URLSearchParams(location.hash.replace(/^#/, ''))
@@ -96,7 +71,7 @@
     } catch { return {} }
   }
   const hash0 = parseHash()
-  // Onthoud de laatst gekozen dataset over reloads (zoals het thema); de URL wint van localStorage.
+  // Remember the last chosen dataset across reloads (like the theme); the URL wins over localStorage.
   function initialDataset() {
     if (datasets.some((d) => d.value === hash0.ds)) return hash0.ds
     try {
@@ -106,40 +81,40 @@
     return 'businesspark'
   }
   let dataset = $state(initialDataset())
-  let viewDim = $state('2d')           // 2d | 3dplus  ('3d' bestaat nog in MapView, maar is knoploos — zie `dims`)
-  // Ondergrond: onthouden over reloads; anders de thema-standaard (donker/licht).
+  let viewDim = $state('2d')           // 2d | 3dplus ('3d' still exists in MapView but has no button — see `dims`)
+  // Basemap: remembered across reloads, otherwise the theme default (dark/light).
   function initBasemap() {
     try { const s = localStorage.getItem('lux-basemap'); if (BASEMAP_VALUES.includes(s)) return s } catch { /* ignore */ }
     return 'kaart'
   }
   let basemap = $state(initBasemap())
-  // Wat de kaart echt krijgt: 'kaart' vertaalt naar donker/licht volgens het thema; PDOK-grijs en de
-  // luchtfoto zijn vaste keuzes (PDOK alleen nog via `lux-basemap` in localStorage — zie BASEMAP_VALUES).
+  // What the map actually gets: 'kaart' resolves to dark/light by theme; PDOK grey and the aerial photo
+  // are fixed choices (grey reachable only via the `lux-basemap` localStorage key — see BASEMAP_VALUES).
   const resolvedBasemap = $derived(basemap === 'kaart' ? (themeState.current === 'light' ? 'light' : 'dark') : basemap)
-  // Eenmalige toe-te-passen gedeelde staat (scenario/sliders) uit de URL; geconsumeerd na de eerste live load.
+  // Shared state (scenario/sliders) from the URL, applied once after the first live load.
   let pendingHashApply = hash0.s || hash0.sc ? { sc: hash0.sc, s: hash0.s } : null
   let data = $state(null)        // toUiJson payload (KPIs + series + per-GC)
-  // De resultatenkolom leest NIET meer uit `data`, maar uit de typesafe API (GET /results-data, gedeelde
-  // Kotlin-DTO's). Zie de $effect bij `results` verderop: die herleest na élke herberekening. Zonder engine
-  // (statische snapshot-modus) is er geen nieuwe API om te lezen, en valt hij terug op de snapshot zelf —
-  // dezelfde veldnamen, dus dezelfde component leest beide.
-  let results = $state(null)     // ResultsData (nieuwe API) of de statische snapshot
+  // results comes from the typesafe API (GET /results-data) — see the $effect near `results` below, which
+  // re-reads after every recompute. Without a live engine there is no such API, so it falls back to the
+  // static snapshot (same field names, so the same component reads either).
+  let results = $state(null)     // ResultsData (new API) or the static snapshot
   let geo = $state(null)         // grid topology for the map (live mode only)
-  let buildings = $state(null)   // BAG-voetafdrukken van de gemodelleerde panden (statische laag)
+  // (`buildings` used to live here: the static BAG footprints from `data/<ds>.buildings.geojson`. WP1
+  // retired that layer — the map draws its buildings from `/geo.buildings[]`, and the build year for
+  // CUSTOM comes from `/results.gridConnections[].buildYear`. The file is deleted, not just unhooked.)
   let net = $state(null)         // elektriciteitsnet (MS/HV-lijnen + stations + boom-omhoog), statische laag
   let showNet = $state(true)     // net-laag aan/uit
   let knelpunt = $state(false)   // trafo's kleuren naar belasting (piek/capaciteit) i.p.v. station-type
   let chargers = $state(null)    // publieke laadpalen (Open Charge Map), statische laag
   let showChargers = $state(false)
-  let congestie = $state(null)   // transportschaarste (NBNL-capaciteitskaart), voedingsgebied-choropleet
+  let congestie = $state(null)   // grid congestion (national capacity map), feeder-area choropleth
   let showCongestie = $state(false)
-  let congMode = $state('afname') // 'afname' (LDN) | 'opwek' (ODN)
-  let storingen = $state(null)   // elektriciteitsstoringen (Liander iStoringen, PC4, rollend 12 mnd)
+  let congMode = $state('afname') // 'afname' (offtake) | 'opwek' (feed-in)
+  let storingen = $state(null)   // grid outages (Liander iStoringen, PC4, rolling 12mo)
   let showStoringen = $state(false)
-  let feeders = $state(null)     // verzorgingsgebieden LV/MS/HV (bottom-up uit de pand→trafo-koppeling)
+  let feeders = $state(null)     // feeder areas LV/MV/HV (derived bottom-up from building→transformer links)
   let showFeeders = $state(false)
-  let feederLevel = $state('LV') // welk niveau tonen: LV (LS-trafo) / MS / HV
-  let layersOpen = $state(false) // 'Lagen'-popover open?
+  let feederLevel = $state('LV') // which level to show: LV (LV transformer) / MV / HV
   let catalog = $state(null)     // slider catalog (live mode only)
   let sliderValues = $state({})  // id -> current value (drives the controls)
   let live = $state(false)       // engine server reachable?
@@ -147,15 +122,15 @@
   let busy = $state(false)       // a recompute is in flight
   let error = $state(null)
 
-  // Welkomst-/splashscherm: toont bij ELKE start (Auke wil het als opstart-scherm); herbereikbaar via de ?-knop.
+  // Splash screen: shown on every start; reachable again via the ? button.
   let showIntro = $state(true)
   function closeIntro() {
     showIntro = false
   }
 
-  // Kaart-selectie: klik op een aansluiting -> tabel-highlight (kruislink) + in live-modus het per-scope-
-  // detailpaneel (L5.4, GET /scope). scopeSel = {type:'gc'|'node', id} bestuurt het detailpaneel; selectedGcId
-  // blijft de bestaande keten (highlight + per-GC kosten in het gebiedspaneel) — uitgebreid, niet gebroken.
+  // Map selection: click on a connection -> table highlight (cross-link) + in live mode the per-scope
+  // detail panel (GET /scope). scopeSel = {type:'gc'|'node', id} drives the detail panel; selectedGcId
+  // is the older highlight/per-GC-cost chain, kept alongside it.
   let selectedGcId = $state(null)
   let scopeSel = $state(null)
   const selectedGc = $derived(
@@ -163,38 +138,35 @@
   )
   function onMapSelect(id) {
     selectedGcId = id
-    // Detailpaneel alleen live (statische snapshot heeft geen /scope) en alleen voor ids die de engine kent
-    // (de BAG-koppeling is ruimer dan de GC-populatie); anders blijft de mini-kaart het gedrag.
+    // Detail panel only in live mode (static snapshot has no /scope) and only for ids the engine knows
+    // (the BAG linkage is broader than the GC population); otherwise the mini-card stays the behaviour.
     if (live && data?.gridConnections?.some((g) => g.id === id)) scopeSel = { type: 'gc', id }
   }
   function onMapSelectNode(id) {
     if (live) scopeSel = { type: 'node', id }
   }
 
-  // ── G4-④ Bedrijfsscherm (UI_company): "selecteer een aansluiting" ────────────────────────────────────────
-  // Het rechterpaneel toont voor een BEDRIJFSaansluiting (GCUtility, type-sleutel sinds G3-U6) een tweede
-  // aanzicht: het per-bedrijf scherm met zijn eigen knoppen. Additief — de bestaande scope-keten verandert niet,
-  // er komt alleen een keuze bij, en alleen waar de engine er een bedrijf ziet.
+  // Company screen: for a company connection (GCUtility) the right panel offers a second view — the
+  // per-company screen with its own controls. Additive: the existing scope chain is unchanged, this
+  // only adds a choice, and only where the engine reports a company.
   let rightView = $state('scope') // 'scope' | 'company'
   const selectedGcType = $derived(
     scopeSel?.type === 'gc' ? (data?.gridConnections ?? []).find((g) => g.id === scopeSel.id)?.type ?? null : null,
   )
   const companyAvailable = $derived(live && isCompanyGc(selectedGcType))
-  // Het bedrijvenportaal is een heel SCHERM over de kaart (AnyLogic-volgorde, Z4): zolang het open staat
-  // heeft de kaartbediening linksonder niets te bedienen en stond die er alleen maar overheen.
+  // The company portal is a full screen over the map: while it's open the map's own controls have
+  // nothing to operate on underneath it.
   const portalOpen = $derived(!!(live && scopeSel && companyAvailable && rightView === 'company'))
-  // Een andere selectie valt terug op het scope-aanzicht: het bedrijfsscherm hoort bij één aansluiting.
+  // A different selection falls back to the scope view — the company screen belongs to one connection.
   $effect(() => {
     void scopeSel
     if (!companyAvailable && rightView === 'company') rightView = 'scope'
   })
 
-  // ── G4-② Kaartinteracties: OL_UIMode + de multi-GC pand-klik (spec §7 en §8) ────────────────────────────
-  // Elke kaartklik gaat door dispatchMapClick — de registry-versie van f_clickOnMap. DEFAULT is de enige modus
-  // die deze sessie implementeert; FILTER/EHUB(SELECTION)/ADD_/REMOVE_CUSTOMGC/CAPACITY_SHARING registreren
-  // hun eigen handler zodra hun scherm er is. Niets hieronder kent een modus-literal buiten DEFAULT.
+  // Every map click goes through dispatchMapClick, a per-mode handler registry. DEFAULT is the base
+  // mode; FILTER/EHUB(SELECTION)/CAPACITY_SHARING register their own handler once their screen is open.
   const gcIds = $derived(new Set((data?.gridConnections ?? []).map((g) => g.id)))
-  /** { pandid, connIds, knownIds, index } — index 0 = het pandtotaal, k = connIds[k-1] (spec §8). */
+  /** { pandid, connIds, knownIds, index } — index 0 = the building total, k = connIds[k-1]. */
   let buildingSel = $state(null)
   const showPicker = $derived(!!buildingSel && buildingSel.knownIds.length > 1)
 
@@ -203,7 +175,7 @@
     const b = { ...buildingSel, index: i }
     buildingSel = b
     if (i === 0) {
-      // Pandtotaal: de engine bouwt er een tijdelijke coop over (GET/POST /coop) — echte collectieve pieken.
+      // Building total: the engine builds a temporary co-op over it (GET/POST /coop) — real collective peaks.
       selectedGcId = null
       scopeSel = live && b.knownIds.length > 1 ? { type: 'coop', id: b.pandid, ids: b.knownIds } : null
       return
@@ -217,12 +189,12 @@
     const knownIds = connIds.filter((id) => gcIds.has(id))
     if (knownIds.length > 1) {
       buildingSel = { pandid, connIds, knownIds, index: 0 }
-      applyBuildingIndex(0)                                   // f_selectBuilding: >1 GC start op het pandtotaal
+      applyBuildingIndex(0)
       return
     }
     const only = knownIds[0] ?? null
     buildingSel = { pandid, connIds, knownIds, index: only ? connIds.indexOf(only) + 1 : 0 }
-    if (only) onMapSelect(only)                               // 1 GC: direct selecteren (kopzin reageert)
+    if (only) onMapSelect(only)
     else { selectedGcId = null; scopeSel = null }
   }
 
@@ -232,72 +204,71 @@
     scopeSel = null
   }
 
-  // DEFAULT-modus: gridnode wint van pand (zelfde volgorde als f_selectGISRegion), dan pand, dan losse stip.
-  // De pand-tak leest zijn aansluitingen via `clickedConnIds` — dus uit de ENGINE (G3-U5), net als de FILTER-
-  // modus hieronder, en niet uit de statische BAG-voetafdruk. Dat verschil is niet cosmetisch: een pand met een
-  // ENQUÊTEBEDRIJF (`p_owner.p_detailedCompany`) heeft in het model géén `addressuid.…`-aansluiting meer. De
-  // Zorm-tak van de loader haalt dat adres uit `c_companyBuilding_data` (ZormCompanyBuilder
-  // f_getSurveyGCBuildingData) zodat GenericCompanyBuilder er nooit een GC voor maakt, en geeft de enquête-GC
-  // het VOLGNUMMER van de enquête als id (`p_gridConnectionID = gridConnection.getSequence()`, dus "1122").
-  // Elke statische id van zo'n pand wijst daardoor naar een aansluiting die de engine niet kent, `knownIds`
-  // bleef leeg en de klik deed niets. Gemeten op bedrijventerrein (225 GC's, 13 detailed): 9 van de 162 panden
-  // waren onklikbaar en 3 gemengde panden misten hun enquêtebedrijf in de adreskeuze.
+  // DEFAULT mode: grid node wins over building (same order as f_selectGISRegion), then building, then a bare
+  // connection. The building branch reads its connections through `clickedConnIds` — so from the ENGINE
+  // (G3-U5), like the FILTER mode below, and not from the static BAG footprint. That difference is not
+  // cosmetic: a building with a SURVEY COMPANY (`p_owner.p_detailedCompany`) no longer has an
+  // `addressuid.…` connection in the model. The loader's Zorm branch takes that address from
+  // `c_companyBuilding_data` (ZormCompanyBuilder f_getSurveyGCBuildingData) so GenericCompanyBuilder never
+  // makes a GC for it, and gives the survey GC the survey's SEQUENCE NUMBER as its id
+  // (`p_gridConnectionID = gridConnection.getSequence()`, so "1122"). Every static id of such a building
+  // therefore points at a connection the engine doesn't know, `knownIds` stayed empty and the click did
+  // nothing. Measured on the business park (225 GCs, 13 detailed): 9 of the 162 buildings were unclickable
+  // and 3 mixed buildings were missing their survey company in the address picker.
+  //
+  // SINCE WP1 THERE IS NO STATIC LIST LEFT to diverge from — the map draws from `/geo` and carries the
+  // engine ids on the feature too. The fault above can no longer come back along that route. What stands
+  // here remains the reason `clickedConnIds` exists, not a still-live bug.
   registerMapClickHandler('DEFAULT', (p) => {
     if (p.nodeId) { buildingSel = null; onMapSelectNode(p.nodeId); return }
     if (p.building) { selectBuilding({ ...p.building, connIds: clickedConnIds(p) }); return }
     if (p.gcId) { buildingSel = null; onMapSelect(p.gcId); return }
-    clearMapSelection()  // niets geraakt: f_selectEnergyModel() — de staart van f_selectGISRegion
+    clearMapSelection()
   })
   const onMapBuilding = (b) => dispatchMapClick({ lngLat: b.lngLat, building: { pandid: b.pandid, connIds: b.connIds } })
   const onMapNode = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, nodeId: id })
   const onMapConn = (id) => dispatchMapClick({ lngLat: { lng: 0, lat: 0 }, gcId: id })
-  // Klik op niets. Vroeger ging deze RECHTSTREEKS naar clearMapSelection, langs de modus-router heen — en dus
-  // wiste hij ook tijdens 'handmatige selectie' de scope, waarna het resultatenpaneel terugviel op het hele
-  // model terwijl de selectie zelf gewoon bleef staan (het $effect dat scope uit `selectionIds` afleidt ziet
-  // geen wijziging en herstelt niets). Nu beslist de MODUS wat een lege klik doet: DEFAULT wist, FILTER en
-  // EHUBSELECTION laten hem vallen op hun eigen `if (!ids.length) return`, EHUB is registry-inert.
+  // An empty click's behaviour depends on the active mode: DEFAULT clears the selection; FILTER and
+  // EHUBSELECTION ignore it via their own `if (!ids.length) return`; EHUB registers no handler at all.
   const onMapBackground = (lngLat) => dispatchMapClick({ lngLat: lngLat ?? { lng: 0, lat: 0 } })
 
-  // ── Kaartlagen (OL_MapOverlayTypes) ────────────────────────────────────────────────────────────────────
+  // Map overlays (colour-coded layers)
   let mapOverlay = $state('DEFAULT')
-  // WELKE kaartlagen dit project aanbiedt: `ProjectSettings.active_map_overlay_types`, geserveerd in
-  // `catalog.settings.activeMapOverlayTypes` (SliderCatalog.settingsMap). Alleen deze lagen krijgen een knop
-  // in de kiezer; wat het project niet aanzet, is geen keuze. Zonder engine (statische snapshot) is er geen
-  // settings-blok en dus null — dan valt loadedOverlays terug op zijn eigen volgorde per projecttype.
+  // Which overlays this project offers comes from `catalog.settings.activeMapOverlayTypes` — only those
+  // get a button in the picker. Without a live engine (static snapshot) there is no settings block, so
+  // `loadedOverlays` falls back to its own per-project-type order.
   const activeOverlayTypes = $derived(parseActiveMapOverlayTypes(catalog?.settings?.activeMapOverlayTypes))
-  // De eigen open/dicht-toggle van de kaartlaag-kiezer is weg: hij zit sinds smaakronde 1 IN de Lagen-popover
-  // hierboven, en die popover is zijn toggle.
-  let congestionDirection = $state('afname')   // rb_mapOverlayLegend_congestion: Afname/Teruglevering/Beide
-  let overlayBlocked = $state(null)            // de verbatim jaarsimulatie-melding, na een geweigerde keuze
+  let congestionDirection = $state('afname')   // offtake / feed-in / both
+  let overlayBlocked = $state(null)            // the exact refusal message, after a blocked overlay pick
   const resultsReady = $derived(!!data && (data.gridConnections?.length ?? 0) > 0)
 
-  // De knoppen die de kiezer toont, in projectvolgorde — één bron voor de strip en voor de bewaking hieronder.
+  // The buttons the picker shows, in project order — one source for both the strip and the guard below.
   const overlaySlots = $derived(loadedOverlays(projectTypeOf(dataset), activeOverlayTypes))
-  // f_selectMapOverlayButton: radio-semantiek (geen deselect-bij-herklik) + weigeren wat niet geserveerd is.
+  // Radio semantics (no deselect on re-click); refuses anything the project doesn't serve.
   function selectOverlay(id) {
     if (id === mapOverlay) return
     const def = overlayDef(id)
     if (!def.served) return
-    // Wat dit project niet aanbiedt, kan ook niet gekozen worden. Er staat geen knop voor, dus dit is de
-    // vangnetregel voor een aanroep buiten de strip om (gedeelde staat, toekomstige sneltoets).
+    // Guards against picking an overlay this project doesn't serve even via a call that bypasses the
+    // strip (shared state, a future shortcut) — there is no button for it either way.
     if (!overlaySlots.some((s) => s.def.id === id)) return
     if (def.requiresResults && !resultsReady) {
       overlayBlocked = t('map.overlay.needsYearRun')
-      mapOverlay = 'DEFAULT'                                  // auto-fallback, precies zoals f_setMapOverlay
+      mapOverlay = 'DEFAULT'
       return
     }
     overlayBlocked = null
     mapOverlay = id
   }
-  // Dataset-wissel — of een catalogus die pas ná de eerste tekening binnenkomt en een andere lagenlijst
-  // meebrengt — kan een actieve laag onbruikbaar maken. Zelfde terugval, zonder melding.
+  // A dataset switch — or a catalog that arrives after the first paint with a different overlay list —
+  // can make the active overlay invalid. Same fallback, no message.
   $effect(() => {
     const ok = overlaySlots.some((s) => s.def.id === mapOverlay && s.enabled && (!s.def.requiresResults || resultsReady))
     if (mapOverlay !== 'DEFAULT' && !ok) mapOverlay = 'DEFAULT'
   })
 
-  // G3-U5: de pand→aansluiting-koppeling komt van de ENGINE (`/geo.buildings[].gridConnectionIds` =
-  // c_containedGridConnections). Twee vormen van dezelfde join; alleen `/geo` voedt ze.
+  // Building-to-connection links come from the engine (`/geo.buildings[].gridConnectionIds`); two lookup
+  // shapes of the same data, both fed only by `/geo`.
   const engineBuildingOf = $derived.by(() => {
     const m = new Map()
     for (const b of geo?.buildings ?? []) for (const id of b.gridConnectionIds ?? []) m.set(String(id), String(b.id))
@@ -308,34 +279,29 @@
     for (const b of geo?.buildings ?? []) m.set(String(b.id), (b.gridConnectionIds ?? []).map(String))
     return m
   })
-  // ── PAND -> ZIJN AANSLUITINGEN, VOOR DE KAARTLAGEN: EERST DE ENGINE, DAARNA PAS DE GEOJSON ───────────
-  // De kaart TEKENT nog de statische BAG-voetafdrukken uit `data/<ds>.buildings.geojson`, maar welke
-  // aansluitingen in zo'n voetafdruk zitten, zegt de engine — niet het geojson-veld `conn_ids`.
+  // ── BUILDING -> ITS CONNECTIONS, FOR THE MAP LAYERS: THE ENGINE AND NOTHING ELSE ────────────────────
+  // WP1 removed the second source. Until then the map drew the static BAG footprints from
+  // `data/<ds>.buildings.geojson` and this link walked THAT list, with the geojson field `conn_ids` as a
+  // fallback; now `/geo.buildings[]` delivers the footprints itself, and `engineBuildingConns` is no longer
+  // a preferred source alongside another — it is the only one. This derivation is therefore a rename.
   //
-  // WAAROM DIT MOEST VERANDEREN (bedrijventerrein, gemeten 2026-08-21). De `conn_ids` in de geojson zijn
-  // Vallum-ids van de vorm `addressuid.05050100000…`, en 11 van de 219 wijzen naar een aansluiting die de
-  // engine niet (meer) onder die naam kent — de engine geeft die elf panden een NUMERIEK aansluitings-id
-  // (`1122`, `1131`, …). Voor die panden vond elke kaartlaag dus géén aansluiting, en Netburen kleurde er
-  // negen ten onrechte als "onbekend". Met de engine-koppeling erbij zakt dat gat naar nul: alle 162
-  // voetafdrukken op het bedrijventerrein vinden hun aansluitingen.
+  // WHAT THE FALLBACK DID, AND WHY IT CAN GO (measured 2026-08-28 against the running engine). The
+  // `conn_ids` in the geojson are Vallum ids of the form `addressuid.05050100000…`; on the business park
+  // 11 of the 219 point at a connection the engine doesn't know under that name (the engine gives those
+  // buildings a NUMERIC id — `1122`, `1131`, …, the survey's sequence number). Exactly those 11 are the
+  // ids that fail to resolve against `/results.gridConnections`; the 220 the engine supplies itself all
+  // 220 resolve. So the fallback could only ever contribute INCORRECT ids.
   //
-  // De geojson blijft de terugval voor een pandid dat de engine niet kent (één geval: de geojson heeft
-  // 0505100000039311 waar de engine 0505100000039313 zegt), zodat zo'n pand niet stilzwijgend leegloopt.
-  // Aansluitingen ZONDER voetafdruk kregen tot #157 een eigen grijze stip op de kaart (`connRanks` gaf die
-  // stip de kleur van de actieve kaartlaag). Die laag is weg — de kaart tekent alleen nog wat de engine in
-  // een pand plaatst — en `connRanks` is met de stip meegegaan.
-  const pandConns = $derived.by(() => {
-    const m = new Map()
-    for (const f of buildings?.features ?? []) {
-      const pandid = String(f.properties?.pandid ?? '')
-      const fromEngine = engineBuildingConns.get(pandid)
-      if (fromEngine?.length) { m.set(pandid, fromEngine); continue }
-      let ids = f.properties?.conn_ids
-      if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
-      m.set(pandid, (ids ?? []).map(String))
-    }
-    return m
-  })
+  // NAME DIFFERENCES ARE NOT GAPS. On the business park the geojson calls one building 0505100000039311
+  // where the engine says 0505100000039313; in the residential area 9 buildings carry their survey label in
+  // the engine (`school`, `1`…`8`) where the geojson resolved the BAG building id. Checked against the
+  // centroids: these are the same buildings (0.5–2.1 m apart, equal outline). Now that the map draws from
+  // `/geo` as well, the engine's name is the only name and there is nothing left to line up side by side.
+  //
+  // Connections WITHOUT a footprint (among them all standalone PV) are no longer drawn at all: the grey
+  // fallback dot and its `connRanks` table were removed in #157, so a connection the engine doesn't place
+  // in a building has no mark on the map.
+  const pandConns = $derived(engineBuildingConns)
   const gcRows = $derived.by(() => {
     const m = new Map()
     for (const g of data?.gridConnections ?? []) m.set(g.id, g)
@@ -351,7 +317,7 @@
     for (const c of geo?.connections ?? []) m.set(c.id, c.parentId)
     return m
   })
-  // De netlus van een aansluiting = klim de ouderketen op tot een SUBMV/MVMV/HVMV-knoop (f_selectGridLoop).
+  // A connection's grid loop: walk up the parent chain to the first SUBMV/MVMV/HVMV node.
   const LOOP_TYPES = new Set(['SUBMV', 'MVMV', 'HVMV'])
   function loopOf(gcId) {
     let id = connParent.get(gcId) ?? null
@@ -367,17 +333,13 @@
     }
     return last
   }
-  // ── DE NETLUS VAN DE KAARTLAAG NETBUREN: EEN MS-RING, DUS EEN SUBMV-KNOOP EN NIETS ANDERS ──────
-  // `loopOf` hierboven stopt bij de EERSTE knoop van type SUBMV/MVMV/HVMV en valt anders terug op de
-  // bovenste knoop die hij tegenkwam. Voor de FILTER (f_selectGridLoop) is dat de bestaande afspraak en
-  // die blijft staan; voor de kaartlaag Netburen was het fout. Het bedrijventerrein kent 3 MS-ringen
-  // (T0.1, T0.2, T0.3 — de enige SUBMV-knopen) onder één HS/MS-station T0, maar 15 van de trafo's zijn
-  // MVMV: `loopOf` stopte dus al bij zo'n trafo en de laag tekende 14 "lussen" (11 MVMV-trafo's + T0 +
-  // 2 van de 3 ringen) in plaats van 3. Hier klimmen we door tot een SUBMV-knoop en geven we NIETS terug
-  // als die er niet is: een pand of trafo dat onder geen enkele ring hangt (op het bedrijventerrein de
-  // zeven trafo's die rechtstreeks aan T0 hangen) is ONBEKEND, en krijgt dus geen eigen legenda-rij.
+  // The GRID_NEIGHBOURS overlay needs the MV ring specifically (a SUBMV node) — `loopOf` above stops at
+  // the first SUBMV/MVMV/HVMV node, which is correct for the FILTER mode but too loose here: an MVMV
+  // transformer that isn't part of a ring would otherwise be miscounted as its own loop. Walking through
+  // to an actual SUBMV node and returning nothing when there is none keeps a building/transformer that
+  // hangs under no ring as unknown, with no legend row of its own.
   const MV_RING_TYPE = 'SUBMV'
-  /** De MS-ring van een netknoop: de knoop zelf als hij SUBMV is, anders zijn eerste SUBMV-voorouder. */
+  /** A grid node's MV ring: the node itself if it's SUBMV, otherwise its first SUBMV ancestor. */
   function ringOfNode(nodeId) {
     let id = nodeId ?? null
     const seen = new Set()
@@ -390,9 +352,9 @@
     }
     return null
   }
-  /** De MS-ring van een aansluiting: die van de trafo waar hij aan hangt. */
+  /** A connection's MV ring: that of the transformer it hangs from. */
   function ringOfConn(gcId) { return ringOfNode(connParent.get(gcId) ?? null) }
-  // Belastingsgraad van een trafo, per richting (rb_mapOverlayLegend_congestion).
+  // A transformer's load ratio, per direction (offtake / feed-in / both).
   function nodeRatioOf(n, dir) {
     const cap = n?.capacity_kW ?? 0
     if (!(cap > 0)) return null
@@ -402,43 +364,39 @@
     return v / cap
   }
 
-  // Wat de kaart moet schilderen: rang per pand (+ per trafoknoop), WELKE rangen er zijn, en de dikte per rang.
-  // Alle drempels komen uit lib/overlays.ts. GEEN KLEUREN: welke kleur een rang krijgt beslist de stijlgids-
-  // tabel lib/map/overlayPalette.ts, die zowel de kaart als de legenda leest. Dit blok gaf tot 26 juli ook nog
-  // een `colors`-tabel door met de oude hex-letterlijken erin; MapView gooide die waarden al weg en gebruikte
-  // alleen de sleutels, dus wat overblijft is precies dat: de LIJST van gebruikte rangen.
+  // What the map should paint: rank per building (+ per transformer node), which ranks exist, and each
+  // rank's line width. Thresholds come from lib/overlays.ts; colours are decided separately by the
+  // style-guide table lib/map/overlayPalette.ts (read by both the map and the legend) — this block only
+  // produces the list of ranks in use.
   const overlayPaint = $derived.by(() => {
     const id = mapOverlay
     if (id === 'DEFAULT') return { id, ranks: {}, rankList: [], widths: {}, nodeRanks: {} }
     const pt = projectTypeOf(dataset)
-    // ranks = per BAG-pand, nodeRanks = per trafoknoop. (Een derde tabel, connRanks, kleurde de grijze
-    // stip van een aansluiting zonder pand; die stip bestaat sinds #157 niet meer.)
+    // ranks = per BAG building, nodeRanks = per transformer node. (A third table, connRanks, used to
+    // colour a connection without a building as a dot — removed in #157.)
     const ranks = {}, ranksInUse = new Set(), widths = {}, nodeRanks = {}
 
     if (id === 'GRID_NEIGHBOURS') {
-      // Één klasse per MS-RING (SUBMV), en de rang hangt aan de RING, niet aan de volgorde waarin de
-      // panden toevallig langskomen: gesorteerd op knoop-id is lus 1 altijd T0.1, lus 2 altijd T0.2 en
-      // lus 3 altijd T0.3, ook als er een pand bijkomt of wegvalt. Ringen zonder pand houden hun rang,
-      // want hun knoop en trafo's kleuren wel degelijk mee op de kaart.
+      // One class per MS ring (SUBMV node); ranks are keyed to the ring's node id (sorted), not to
+      // iteration order, so a ring keeps its rank as buildings come and go. Empty rings still get a
+      // rank, since their node and transformers still colour on the map.
       const ringIds = (geo?.gridNodes ?? []).filter((n) => n.type === MV_RING_TYPE).map((n) => n.id)
         .sort((a, b) => String(a).localeCompare(String(b), 'en', { numeric: true }))
       const rankByRing = new Map(ringIds.map((rid, i) => [rid, i + 1]))
       for (const rank of rankByRing.values()) { ranksInUse.add(rank); widths[rank] = 1.6 }
-      // Geen ring gevonden => GEEN rang. De kaart schildert zo'n object dan in de onbekend-kleur
-      // (MapView's ovlMatch valt terug op OVERLAY_UNKNOWN_TOKEN) en de legenda telt het in de rij
-      // "onbekend" — een trafo die geen lus is, is geen klasse.
+      // No ring found => no rank; the map paints it as unknown and the legend counts it there — a
+      // transformer that isn't part of a ring isn't a class.
       for (const [pandid, ids] of pandConns) {
         const ring = ids.map(ringOfConn).find(Boolean)
         if (ring) ranks[pandid] = rankByRing.get(ring)
       }
-      // De ring zelf én elke trafo eronder krijgen de kleur van hun ring, zodat de hele keten zichtbaar is.
+      // A ring and every transformer under it share the ring's colour, so the whole chain is visible.
       for (const n of geo?.gridNodes ?? []) {
         const ring = ringOfNode(n.id)
         if (ring) nodeRanks[n.id] = rankByRing.get(ring)
       }
-      // ringByRank: welke SUBMV-knoop hoort bij welke rang. Beide legenda's (het lagen-paneel en de
-      // kaartlegenda) noemen die knoop bij naam, en halen hem hier op in plaats van hem uit nodeRanks
-      // terug te raden — daar staan de trafo's van de ring inmiddels ook in.
+      // Which SUBMV node corresponds to each rank — both legends name that node directly, read here
+      // rather than reverse-engineered from nodeRanks (which by now also holds the ring's transformers).
       const ringByRank = {}
       for (const [rid, rank] of rankByRing) ringByRank[rank] = rid
       return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks, ringByRank }
@@ -466,36 +424,37 @@
       return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
     }
 
-    // PARKEERTYPE kleurt PANDEN én PARKEERVLAKKEN op dezelfde schaal (#129). De vlakken leest MapView
-    // rechtstreeks uit /geo.parkingSpaces; de panden krijgen hier hun klasse uit p_eigenOprit van de
-    // woningen die erin zitten — het veld dat de loader uit de kolom `private_parking` van het
-    // Buildings-blad van het project vult. De regel zelf (één woning zonder oprit maakt het hele pand
-    // openbaar parkeren) staat in lib/overlays.ts, niet hier: hij is NIET de "slechtste klasse wint"-
-    // reductie van de andere categorische lagen, en dat verschil hoort op één plek te staan.
+    // PARKING_TYPE colours both buildings and parking areas on the same scale (#129). MapView reads the
+    // areas directly from /geo.parkingSpaces; a building gets its class here from the `eigenOprit` field
+    // of the homes inside it (loaded from the project's Buildings sheet, column `private_parking`). The
+    // rule itself (one home without a driveway makes the whole building public parking) lives in
+    // lib/overlays.ts, not here — it is NOT the same "worst class wins" reduction the other categorical
+    // layers use below, and that difference belongs in one place.
     if (id === 'PARKING_TYPE') {
       for (const [pandid, ids] of pandConns) {
         const o = parkingOrdinalOfBuilding(ids.map((gcId) => gcRows.get(gcId)?.eigenOprit))
         const b = bucketOf(o, buckets)
         if (b) ranks[pandid] = b.rank
       }
-      // (Aansluitingen zonder pand kregen hier dezelfde regel op die ene aansluiting, om hun grijze stip
-      // mee te kleuren. Die stip tekent de kaart sinds #157 niet meer, dus er valt niets te kleuren.)
       return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
     }
 
-    // G5-F2 — de CATEGORISCHE lagen. Per pand geldt de regel van de bron: het SLECHTSTE (hoogste)
-    // klasse-nummer van zijn aansluitingen wint, zodat een pand met één G-label niet als A kleurt.
-    // ENERGY_LABEL leest een echt engine-veld; CUSTOM leest het bouwjaar uit de geojson van het project
-    // zelf en draagt daarom de DEMO DATA-badge (lib/demoData.ts).
+    // G5-F2 — the remaining CATEGORICAL layers. Per building the source's rule applies: the WORST
+    // (highest) class number of its connections wins, so a building with one G label doesn't colour as A.
+    //
+    // BOTH NOW READ AN ENGINE FIELD. CUSTOM used to have its own branch here, because the build year only
+    // existed in the static geojson: a separate loop over a separate list, with a separate chance of
+    // going wrong. `p_buildYear` has since moved from GCHouse to GridConnection and the two company
+    // builders set it as well, so `/results.gridConnections[].buildYear` exists and CUSTOM has become
+    // just one of the two — one loop, one rule, and a building with several connections gets the same
+    // worst-wins treatment as it does for the labels (for a build year that is the OLDEST, which the
+    // builders already fold together per connection).
+    //
+    // The DEMO DATA badge stays (lib/demoData.ts): it is not there because the number was fake, but
+    // because the CHOICE of this field is ours and not the project's. That doesn't change here.
     if (isCategorical(id)) {
-      const valueOf = (row) => (id === 'ENERGY_LABEL' ? row?.energyLabel : null)
-      if (id === 'CUSTOM') {
-        for (const f of buildings?.features ?? []) {
-          const b = bucketOf(ordinalOf(id, f.properties?.bj), buckets)
-          if (b) ranks[String(f.properties?.pandid ?? '')] = b.rank
-        }
-        return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
-      }
+      const valueOf = (row) => (id === 'ENERGY_LABEL' ? row?.energyLabel
+        : id === 'CUSTOM' ? row?.buildYear : null)
       for (const [pandid, ids] of pandConns) {
         let worst = null
         for (const gcId of ids) {
@@ -508,7 +467,7 @@
       return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
     }
 
-    // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: pand = som van de jaartotalen van zijn aansluitingen.
+    // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: a building's value is the sum of its connections' yearly totals.
     const field = id === 'PV_PRODUCTION' ? 'produced_MWh' : 'consumed_MWh'
     const toKWh = id === 'ELECTRICITY_CONSUMPTION' && pt === 'RESIDENTIAL'
     for (const [pandid, ids] of pandConns) {
@@ -525,43 +484,45 @@
     return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
   })
 
-  // Legenda-rijen voor GRID_NEIGHBOURS: één rij per MS-ring, met hoeveel panden eraan hangen, plus één
-  // rij voor de panden die onder geen enkele ring hangen. Die laatste rij is GEEN lus: hij draagt geen
-  // rangnummer en de strip tekent hem met de onbekend-swatch, precies zoals bij de andere kaartlagen.
+  // Legend rows for GRID_NEIGHBOURS: one row per MS ring (with its building count), plus one row for
+  // buildings under no ring — that row carries no rank and paints with the unknown swatch, like the
+  // other overlays.
   const loopLegend = $derived.by(() => {
     if (mapOverlay !== 'GRID_NEIGHBOURS') return []
     const counts = new Map()
     for (const rank of Object.values(overlayPaint.ranks)) counts.set(rank, (counts.get(rank) ?? 0) + 1)
-    // Geen `color` meer in de rij: MapOverlayStrip zoekt de swatch zelf op met overlayVar('GRID_NEIGHBOURS',
-    // rank) in de stijlgids-tabel, dus een kleurveld hier was een tweede, niet-gelezen waarheid.
+    // No `color` field here: MapOverlayStrip looks up the swatch itself via overlayVar('GRID_NEIGHBOURS',
+    // rank) in the style-guide table, so a colour here would just be a second, unread source of truth.
     const rows = Object.entries(overlayPaint.ringByRank ?? {})
       .map(([rank, nodeId]) => ({ rank: Number(rank), nodeId, count: counts.get(Number(rank)) ?? 0 }))
       .sort((a, b) => a.rank - b.rank)
     let ranked = 0
     for (const n of counts.values()) ranked += n
-    const unknown = Math.max(0, (buildings?.features ?? []).length - ranked)
+    // Count against the buildings this layer ALSO ranked — `ranks` is filled from `pandConns`, so by
+    // construction that is the same set. Until WP1 this used the feature count of the static geojson: a
+    // third list, which had to agree with neither `ranks` nor the map as drawn.
+    const unknown = Math.max(0, pandConns.size - ranked)
     if (unknown) rows.push({ rank: 0, nodeId: 'unknown', count: unknown, unknown: true })
     return rows
   })
 
-  // ── G4-③ FILTER-modus: de GC-filter / groepsselectie (spec §6, OL_FilterOptionsGC) ─────────────────────
-  // Alle regels zitten in lib/filters.ts; hier alleen de STAAT die het origineel in Zero_Interface aanhoudt:
-  // v_filterButton (paneel open + modus), c_selectedFilterOptions, b_inManualFilterSelectionMode,
-  // c_filterSelectedGridLoops en de twee handmatige collecties.
+  // FILTER mode: the connection filter / group-selection screen. All the rules live in lib/filters.ts;
+  // the state kept here is just what's active — filter panel open + mode, selected filter options,
+  // manual-selection mode, and the two manual picker collections.
   let filterOpen = $state(false)
-  let activeFilters = $state([])       // c_selectedFilterOptions (met arg/threshold per rij)
-  let manualMode = $state(false)       // b_inManualFilterSelectionMode
-  let filterLoops = $state([])         // c_filterSelectedGridLoops
-  let filterRegions = $state([])       // G5-F3: c_filterSelectedNeighborhoods (buurtkeuze van de gebruiker)
-  let manualSelected = $state([])      // c_manualFilterSelectedGC
-  let manualDeselected = $state([])    // c_manualFilterDeselectedGC
-  let filterError = $state(null)       // de verbatim "filter geeft geen resultaten"-melding
+  let activeFilters = $state([])       // active filter rows (with arg/threshold per row)
+  let manualMode = $state(false)       // manual-selection mode on/off
+  let filterLoops = $state([])         // selected grid loops
+  let filterRegions = $state([])       // selected neighbourhoods (user's area picks)
+  let manualSelected = $state([])      // manually selected connections
+  let manualDeselected = $state([])    // manually deselected connections
+  let filterError = $state(null)       // the exact "filter returns nothing" message
 
-  // De FILTER rekent op dezelfde engine-koppeling als de kaartlagen; `engineBuildingOf` en
-  // `engineBuildingConns` staan hierboven, naast `pandConns`.
+  // The filter uses the same engine linkage as the map layers; `engineBuildingOf` and
+  // `engineBuildingConns` are defined above, next to `pandConns`.
   const geoIds = $derived(new Set((geo?.connections ?? []).map((c) => String(c.id))))
-  // G5-F3: aansluiting -> buurt, uit `/geo.connections[].regionId`. De buurtgrenzen zelf staan in
-  // `/geo.regions[]`; het toewijzen gebeurt server-side op de coördinaat van de aansluiting (declared).
+  // Connection -> neighbourhood, from `/geo.connections[].regionId`; the boundaries themselves are in
+  // `/geo.regions[]` and are assigned server-side by the connection's coordinate.
   const regionOf = $derived.by(() => {
     const m = new Map()
     for (const c of geo?.connections ?? []) if (c.regionId) m.set(String(c.id), String(c.regionId))
@@ -579,14 +540,13 @@
   const filterResult = $derived(applyFilters(gcFacts, activeFilters, pickers))
   const selectionIds = $derived(filterResult.ids)
   const filterPrompt = $derived(filterResult.promptKey ? t(filterResult.promptKey) : null)
-  /** Waar de groepsresultaten naar heten: de actieve filters, in de volgorde waarin ze aan gingen. */
+  /** What the group results are named after: the active filters, in the order they were turned on. */
   const filterSummary = $derived(activeFilters.map((a) => (a.arg ? `${t(filterDef(a.id).labelKey)}: ${a.arg}` : t(filterDef(a.id).labelKey))).join(' + '))
 
   /**
-   * f_applyFilter's revert rule: a filter that is not allowed to return zero and does is NOT applied — the
-   * user gets the verbatim error instead of an empty screen. `allowZero` is the one stated deviation: while
-   * dragging a lux2 threshold every keystroke would otherwise revert the row, so there the zero stands and only
-   * the message appears.
+   * A filter that isn't allowed to return zero and does is NOT applied — the user gets the exact error
+   * instead of an empty screen. `allowZero` is the one exception: while dragging a threshold, every
+   * keystroke would otherwise revert, so the zero stands and only the message shows.
    */
   function commitFilters(next, allowZero = false) {
     const res = applyFilters(gcFacts, next, { loops: filterLoops, manualSelected, manualDeselected, regions: filterRegions })
@@ -595,7 +555,7 @@
     activeFilters = next
     return true
   }
-  // f_setFilter: picking any non-manual filter first clicks button_removeManualSelection.
+  // Picking any non-manual filter first clears the manual selection.
   function pickFilter(id, arg) {
     const key = arg ? `${id}:${arg}` : id
     if (activeFilters.some((a) => activeKey(a) === key)) return
@@ -603,13 +563,13 @@
     const base = id === 'MANUAL_SELECTION' ? [...activeFilters] : activeFilters.filter((a) => a.id !== 'MANUAL_SELECTION')
     commitFilters([...base, { id, arg, threshold: def.threshold?.initial }])
   }
-  // f_removeFilter: drop one, re-apply the rest from scratch (that is what applyFilters always does).
+  // Drop one filter, re-apply the rest from scratch (applyFilters always starts over).
   function removeFilter(key) {
     const next = activeFilters.filter((a) => activeKey(a) !== key)
     if (next.length === 0) { clearAllFilters(); return }
     commitFilters(next, true)
   }
-  // button_clearFilters: clears grid-loop/manual collections, un-sets MANUAL_SELECTION, f_removeAllFilters.
+  // Clears grid-loop/manual collections and turns off manual-selection mode.
   function clearAllFilters() {
     activeFilters = []; filterLoops = []; filterRegions = []; manualSelected = []; manualDeselected = []
     manualMode = false; filterError = null
@@ -618,14 +578,14 @@
   function setThreshold(key, value) {
     commitFilters(activeFilters.map((a) => (activeKey(a) === key ? { ...a, threshold: value } : a)), true)
   }
-  // button_manualFilterSelection: toggles the mode and sets the MANUAL_SELECTION filter (which may return zero).
+  // Toggles manual mode and, the first time, adds the MANUAL_SELECTION filter (which may return zero).
   function toggleManualMode() {
     manualMode = !manualMode
     if (manualMode && !activeFilters.some((a) => a.id === 'MANUAL_SELECTION')) {
       commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
     }
   }
-  // button_removeManualSelection: clears both collections and un-sets the filter.
+  // Clears both manual collections and turns the filter off.
   function clearManualSelection() {
     manualSelected = []; manualDeselected = []; manualMode = false; filterError = null
     const next = activeFilters.filter((a) => a.id !== 'MANUAL_SELECTION')
@@ -633,7 +593,15 @@
     else commitFilters(next, true)
   }
 
-  /** Which connections a click hit — the engine's own building membership wins over the static footprint list. */
+  /**
+   * Which connections a click hit.
+   *
+   * Both branches are the engine now: `p.building.connIds` is what MapView put on the feature, and since
+   * WP1 that comes from `/geo.buildings[].gridConnectionIds` — the same source as `engineBuildingConns`.
+   * The lookup still goes first, because MapLibre hands composite properties back as JSON text (see
+   * `connIdsOf` there) and this path is the unmangled one. Before WP1 the difference was bigger: the
+   * feature then carried the static geojson's own `conn_ids`.
+   */
   function clickedConnIds(p) {
     if (p.building) {
       const fromEngine = engineBuildingConns.get(String(p.building.pandid))
@@ -642,8 +610,8 @@
     if (p.gcId) return [String(p.gcId)]
     return []
   }
-  // f_selectManualFilteredGC: one click toggles ALL connections of the clicked object; already-selected =>
-  // deselect (they land in c_manualFilterDeselectedGC, which works subtractively on top of the other filters).
+  // One click toggles ALL connections of the clicked object; already-selected means deselect (into
+  // manualDeselected, which subtracts on top of the other filters).
   function toggleManualIds(ids) {
     const sel = new Set(selectionIds)
     const wasSelected = ids.some((id) => sel.has(id))
@@ -655,7 +623,7 @@
       commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
     }
   }
-  // f_selectGridLoop: walk the clicked building's parent chain to the loop node and toggle it.
+  // Walk the clicked building's parent chain to its loop node and toggle it.
   function toggleLoopOfIds(ids) {
     const loop = ids.map((id) => loopOf(id)).find(Boolean)
     if (!loop) return
@@ -664,8 +632,8 @@
     filterLoops = [...s]
   }
 
-  // The mode's map-click case (spec §7.1, FILTER shares its body with EHUBSELECTION): manual picker first,
-  // then the loop picker; every other filter is panel-only and a click does nothing.
+  // Map click in FILTER mode (shared with EHUBSELECTION): the manual picker first, then the loop picker;
+  // every other filter is panel-only and a click does nothing.
   registerMapClickHandler('FILTER', (p) => {
     const ids = clickedConnIds(p)
     if (!ids.length) return
@@ -673,14 +641,14 @@
     if (activeFilters.some((a) => a.id === 'GRIDTOPOLOGY_SELECTEDLOOP')) toggleLoopOfIds(ids)
   })
 
-  // v_filterButton: selected => panel visible + v_currentUIMode = FILTER; deselected => back to DEFAULT.
+  // Opening shows the panel and switches to FILTER mode; closing clears filters and returns to DEFAULT.
   function toggleFilterPanel() {
     filterOpen = !filterOpen
     if (filterOpen) { clearMapSelection(); setUiMode('FILTER') } else { setUiMode('DEFAULT'); clearAllFilters() }
   }
 
-  // f_applyFilter's tail: >1 connection => an ad-hoc EnergyCoop over the selection (the engine's COLLECTIVE
-  // aggregation via POST /coop, not a sum of peaks); exactly 1 => that single connection; 0 => the area.
+  // >1 connection selected => an ad-hoc energy co-op over the selection (the engine's real collective
+  // aggregation via POST /coop, not a sum of peaks); exactly 1 => that connection; 0 => the whole area.
   $effect(() => {
     if (!filterOpen || !live) return
     const ids = selectionIds
@@ -690,14 +658,13 @@
     else if (scopeSel?.kind === 'selection') { selectedGcId = null; scopeSel = null }
   })
 
-  // ── G4-⑤ De ENERGIEHUB-CONFIGURATOR (tabEHub, spec §gr_hubSliders/§gr_nfatoSettings) ────────────────────
-  // Drie OL_UIMode-waarden horen bij dit scherm: EHUBSELECTION (panden voor de hub aanwijzen, deelt FILTER's
-  // klik-case), EHUB (het dashboard; de kaart-case is bewust leeg) en CAPACITY_SHARING_SELECTION (twee
-  // aansluitingen aanwijzen voor een contract). De staat zelf zit in lib/ehub.svelte.ts; hier alleen de
-  // koppeling aan de kaart, de engine en het resultatenpaneel.
+  // The energy-hub configurator has three modes: EHUBSELECTION (pick buildings for the hub — shares
+  // FILTER's click case), EHUB (the dashboard; the map click case is deliberately empty), and
+  // CAPACITY_SHARING_SELECTION (pick two connections for a contract). State lives in lib/ehub.svelte.ts;
+  // this file only wires it to the map, the engine and the results panel.
   const gcOptions = $derived((data?.gridConnections ?? []).map((g) => ({ id: g.id, type: g.type })))
 
-  /** GET /capacity-sharing: de 8 bedieningen met de bereiken van de bron + de contracten die er al staan. */
+  /** Fetches the capacity-sharing controls (with their source ranges) and the contracts already in place. */
   async function refreshCapacitySharing(seedControls = false) {
     if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
     try {
@@ -711,34 +678,31 @@
     }
   }
 
-  // De E-hub is sinds 26 juli (Auke) een TYPE in de linkerkolom, niet meer een zwevend paneel: `ehubState.open`
-  // betekent nu "E-hub is het gekozen type", en de inhoud staat als contextkaart onder de vier typeknoppen —
-  // precies waar het origineel hem zet (screenshots-anylogic\chrome_wmmQptXJqX.png). De aan/uit-keten eromheen
-  // is ongewijzigd: openen ruimt de filter en de kaartselectie op en haalt de capaciteitsdeling op, sluiten
-  // draait de hub terug naar DEFAULT.
+  // `ehubState.open` means the energy-hub type is selected (the hub content is a context card under the
+  // type buttons, not a floating panel). Opening it clears the filter and map selection and refreshes
+  // capacity sharing; closing it resets the hub back to DEFAULT.
   function setEHubOpen(on) {
     if (ehubState.open === !!on) return
     ehubState.open = !!on
     if (ehubState.open) {
-      if (filterOpen) toggleFilterPanel()          // beide staan links; één tegelijk
+      if (filterOpen) toggleFilterPanel()          // filter and hub both live on the left; only one open at a time
       clearMapSelection()
       refreshCapacitySharing(true)
     } else {
       exitEnergyHub()
     }
   }
-  /** De kopknop naast de filter: springt naar het E-hub-type en terug. Heet niet meer *Panel*, want er is
-      geen paneel meer — hij zet hetzelfde type aan dat de vierde typeknop links aanzet. */
+  /** Switches to the energy-hub type and back. */
   function toggleEHubType() { setEHubOpen(!ehubState.open) }
 
-  // f_startEnergyHubConfiguration: pauzeert de simulatie, zet EHUBSELECTION, toont het forced-click scherm.
+  // Begins building selection for the hub.
   function startEnergyHubConfiguration() {
     ehubState.members = []
     ehubState.phase = 'SELECTING'
     ehubState.error = null
     setUiMode('EHUBSELECTION')
   }
-  // f_finalizeEnergyHubConfiguration: EHUBSELECTION -> EHUB, en het dashboard leest de coop van de engine.
+  // Moves from selection to the active hub dashboard once at least two members are picked.
   function finalizeEnergyHubConfiguration() {
     if (ehubState.members.length < 2) { ehubState.error = { key: 'ehub.selection.needTwo' }; return }
     ehubState.phase = 'ACTIVE'
@@ -746,13 +710,13 @@
     selectedGcId = null
     scopeSel = live ? { type: 'coop', id: 'ehub', ids: [...ehubState.members], kind: 'hub' } : null
   }
-  // gr_button_reconfigureEhub: terug naar EHUBSELECTION met de leden nog in de hand.
+  // Back to selection, keeping the current members.
   function reconfigureEnergyHub() {
     ehubState.phase = 'SELECTING'
     setUiMode('EHUBSELECTION')
     scopeSel = null
   }
-  // gr_buttonExit / f_cancelEnergyHubConfiguration: alles terug naar DEFAULT.
+  // Resets everything back to DEFAULT.
   function exitEnergyHub() {
     ehubState.phase = 'IDLE'
     ehubState.members = []
@@ -762,21 +726,21 @@
     if (scopeSel?.kind === 'hub') { scopeSel = null; selectedGcId = null }
   }
 
-  // gr_energieHubButton: zet CAPACITY_SHARING_SELECTION, opent de modal, en pre-seedt de ontvangende
-  // aansluiting uit een al geselecteerd gebouw — precies de optionele pre-seed van de OnClickCode.
+  // Opens the capacity-sharing modal, pre-filling the receiving connection from an already-selected
+  // building, if any.
   function openNfatoSettings() {
     ehubState.tab = 'NFATO'
     ehubState.error = null
     if (!ehubState.recievingGC && selectedGcId) ehubState.recievingGC = selectedGcId
     setUiMode('CAPACITY_SHARING_SELECTION')
   }
-  // button_cancelCapacitySharging: f_setTab(HUB) + f_resetCapacitySharingSettings (die zet ook de modus terug).
+  // Cancels the modal and resets capacity-sharing state.
   function cancelNfato() {
     resetCapacitySharingSettings()
     setUiMode(ehubState.phase === 'ACTIVE' ? 'EHUB' : 'DEFAULT')
   }
 
-  /** De engine-weigering vertalen naar een regel uit de tabel; de letterlijke zin reist mee als detail. */
+  /** Maps an engine refusal to a table row; the literal message travels along as detail. */
   function ehubErrorFor(res) {
     const key = res.kind === 'capacity' ? 'ehub.error.capacity'
       : res.kind === 'guard' ? 'ehub.error.needTwo'
@@ -784,8 +748,8 @@
     return { key, detail: res.error }
   }
 
-  // button_confirmCapacitySharingContract: eerst de drie guards (zie validateContract — de bron laat er twee
-  // stilletjes falen), dan één POST die het hele wizard-drieluik draait en één keer herrekent.
+  // Runs the three validation guards first (see validateContract), then a single POST that both commits
+  // the contract and recomputes.
   async function confirmCapacitySharing() {
     const bad = validateContract()
     if (bad) { ehubState.error = bad; return }
@@ -803,9 +767,9 @@
         data = res.results
         if (catalog) catalog.scenario = res.results.scenario
       }
-      resetCapacitySharingSettings()                       // f_resetCapacitySharingSettings na Voltooi
+      resetCapacitySharingSettings()
       setUiMode(ehubState.phase === 'ACTIVE' ? 'EHUB' : 'DEFAULT')
-      viewContractPair(pair.receiving, pair.sending)       // de stromen meteen zichtbaar maken
+      viewContractPair(pair.receiving, pair.sending)       // show the new flows immediately
     } catch (e) {
       ehubState.error = { key: 'ehub.error.request', detail: e.message }
     } finally {
@@ -814,7 +778,7 @@
     }
   }
 
-  // gr_removeCapacitySharingContracts: clearSharedCapacityManagers() over alle actieve aansluitingen.
+  // Clears every active capacity-sharing contract.
   async function removeAllCapacitySharing() {
     if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
     ehubState.busy = true
@@ -838,14 +802,14 @@
     }
   }
 
-  /** De twee partijen van een contract als één groep tonen — de engine telt ze collectief op (POST /coop). */
+  /** Shows both parties of a contract as one group — the engine sums them collectively (POST /coop). */
   function viewContractPair(receivingId, sendingId) {
     if (!live || !receivingId || !sendingId || receivingId === sendingId) return
     selectedGcId = null
     scopeSel = { type: 'coop', id: `${sendingId} → ${receivingId}`, ids: [receivingId, sendingId], kind: 'contract' }
   }
 
-  // EHUBSELECTION deelt FILTER's klik-case: een klik zet alle aansluitingen van het aangeklikte object aan/uit.
+  // EHUBSELECTION shares FILTER's click case: a click toggles all connections of the clicked object.
   registerMapClickHandler('EHUBSELECTION', (p) => {
     const ids = clickedConnIds(p)
     if (!ids.length) return
@@ -855,15 +819,14 @@
     ehubState.members = [...s]
   })
 
-  // CAPACITY_SHARING_SELECTION -> f_checkGISRegion: eerst de ontvanger, dan de leverancier; de tweede keuze
-  // zet de modus zelf terug op DEFAULT (dat doet de bron ook, binnen f_checkGISRegion).
+  // First click picks the receiver, second the sender; picking the sender returns the mode to DEFAULT.
   registerMapClickHandler('CAPACITY_SHARING_SELECTION', (p) => {
     const ids = clickedConnIds(p)
     const id = ids.find((x) => gcIds.has(x)) ?? null
     if (pickCapacitySharingGc(id) === 'sending') setUiMode('DEFAULT')
   })
 
-  /** De panden die de hub-leden beslaan — de kaart omlijnt ze allemaal tijdens EHUBSELECTION. */
+  /** Buildings the hub members belong to — the map outlines all of them during EHUBSELECTION. */
   const ehubPandIds = $derived.by(() => {
     if (ehubState.members.length === 0) return []
     const s = new Set()
@@ -871,7 +834,7 @@
     return [...s]
   })
 
-  /** The panden the current filter selection covers — the map outlines all of them, not just one. */
+  /** The buildings the current filter selection covers — the map outlines all of them, not just one. */
   const selectedPandIds = $derived.by(() => {
     if (!filterOpen || selectionIds.length === 0) return []
     const s = new Set()
@@ -879,7 +842,7 @@
     return [...s]
   })
 
-  /** De twee aansluitingen van een lopende capaciteitsdeling-keuze (ontvanger + leverancier). */
+  /** The two connections of an in-progress capacity-sharing pick (receiver + sender). */
   const nfatoIds = $derived([ehubState.recievingGC, ehubState.sendingGC].filter(Boolean))
   const nfatoPandIds = $derived.by(() => {
     const s = new Set()
@@ -888,10 +851,8 @@
   })
 
   /**
-    * De GEKOZEN trafoknoop, voor de kaart. Tot 21 aug kreeg een trafoklik helemaal geen kaartmarkering: hij
-    * opende alleen het scope-paneel rechts, en welke van de knopen je had aangeklikt stond nergens meer.
-    * `scopeSel` is de enige plek waar dat staat, dus die is ook de bron. Alleen live: zonder engine is er
-    * geen /scope en zet onMapSelectNode niets.
+    * The selected transformer node, for the map. `scopeSel` is the only place this is tracked, so it's
+    * also the source; live mode only, since there's no /scope without an engine.
     */
   const selectedNodeId = $derived(scopeSel?.type === 'node' ? scopeSel.id : null)
   const mapSelectionScope = $derived(ehubState.open && nfatoIds.length
@@ -903,13 +864,13 @@
         : buildingSel
       ? { pandid: buildingSel.pandid, pandids: [String(buildingSel.pandid)], gcIds: buildingSel.knownIds, activeGcId: buildingSel.index > 0 ? (buildingSel.connIds[buildingSel.index - 1] ?? null) : null }
       : { pandid: null, pandids: [], gcIds: [], activeGcId: null })
-  // `gcIds` hierboven wordt alleen gevuld door een PAND-, filter- of e-hub-selectie. Een kale klik op een
-  // aansluiting zet alleen `selectedGcId`, en die haalde de kaart dus nooit — waardoor een aangeklikt zonnepark,
-  // windpark, batterij of laadpaal niet oplichtte terwijl een pand dat wel deed. Hij rijdt hier apart mee zodat
-  // de bestaande lagen (de ringen, de pand-vulling) hun eigen bron houden en alleen de asset-vlakken hem lezen.
+  // `gcIds` above is only filled by a building/filter/hub selection. A bare click on a connection only
+  // sets `selectedGcId`, which never reached the map — so a clicked solar/wind/battery/charger asset
+  // wouldn't light up even though a building would. It rides along separately here so the existing
+  // layers (rings, building fill) keep their own source and only the asset dots read it.
   const mapSelection = $derived({ ...mapSelectionScope, nodeId: selectedNodeId, gcId: selectedGcId })
-  // Trafo-belasting voor de kaartkleuring, uit de bulk-/results-scalars (L4.4 gridNodes, 11 scalars per knoop):
-  // grootste piek (afname of |teruglevering|) / capaciteit; null zonder capaciteit of doorrekening.
+  // Transformer load for map colouring, from the bulk results scalars: worst peak (offtake or
+  // |feed-in|) over capacity; null without capacity or a computed result.
   const nodeLoads = $derived.by(() => {
     const out = {}
     for (const n of data?.gridNodes ?? []) {
@@ -921,42 +882,38 @@
     return out
   })
 
-  // Baseline voor scenario-vergelijking: de KPI's van "Huidige situatie" per dataset. Vastgelegd zodra er een
-  // Huidige-resultaat binnenkomt, uit dezelfde lezing als de kolom zelf (zie het $effect hieronder) — anders
-  // zou de kolom zijn getallen uit de ene API halen en zijn delta's uit de andere. Idempotent en per dataset
-  // gesleuteld, dus een dubbele of ingehaalde lezing kan hem niet bederven. Blijft staan bij ander scenario.
+  // Baseline for scenario comparison: the KPIs of "Huidige situatie" (current situation) per dataset.
+  // Captured from the same read as the results column itself (see the $effect below) so the column's
+  // numbers and its deltas never come from two different APIs. Idempotent and keyed per dataset, so a
+  // duplicate or overtaken read can't corrupt it; it survives a scenario switch.
   let baselines = $state({})
   function captureBaseline(ds, r) {
     if (!r || r.scenario !== 'Huidige situatie' || !r.kpis) return
-    // ALLEEN het gebied. De kolom leest sinds de kaartklik ook aansluitingen en pandtotalen, en die dragen
-    // dezelfde KPI-sleutels — zonder deze regel zou de eerstvolgende kaartklik in Huidige situatie de
-    // gebiedsbaseline overschrijven met die van één aansluiting, en zouden alle scenario-delta's verspringen.
-    // De statische snapshot heeft geen scope-blok en IS het gebied, vandaar de default.
+    // Area only: since the map-click scope migration the column also reads single connections and
+    // building totals, which carry the same KPI keys — without this guard the next map click during
+    // "Huidige situatie" would overwrite the area baseline with one connection's. The static snapshot
+    // has no scope block and IS the area, hence the default.
     if ((r.scope?.kind ?? 'model') !== 'model') return
-    // untrack: dit leest `baselines` om hem te kopiëren én schrijft hem terug. Vanuit een $effect zou die
-    // lezing een afhankelijkheid registreren op precies de staat die de schrijving verandert — een
-    // oneindige lus (effect_update_depth_exceeded). De vorige versie ontliep dat door alleen imperatief
-    // aangeroepen te worden; nu de lezing uit één punt komt moet de functie zelf veilig zijn.
+    // untrack: this reads `baselines` to copy it and writes it back. A plain reactive read would
+    // register a dependency on the very state it changes — an infinite update loop. The function must
+    // be safe to call directly since the read now comes from one place.
     untrack(() => { baselines = { ...baselines, [ds]: r.kpis } })
   }
   const baseline = $derived(baselines[dataset] ?? null)
 
-  // ── De resultatenkolom op de nieuwe API ───────────────────────────────────────────────────────────────
-  // Eén herlees-punt in plaats van vijf. `data` krijgt een NIEUW object bij élke herberekening (load,
-  // schuifknop, scenario, bedrijfsmutatie, capaciteitsdeling), dus dat object IS het signaal "de motor heeft
-  // gerekend" — daar hangt deze lezing aan, en geen enkel schrijfpad kan hem daarmee omzeilen.
-  // De motor achter beide servers is hetzelfde object in hetzelfde proces, dus wat POST /values zojuist
-  // heeft opgeleverd staat hier al klaar. Zonder engine bestaat de nieuwe API niet: dan is `data` de
-  // statische snapshot en die heeft dezelfde veldnamen, dus die gaat er ongewijzigd doorheen.
+  // One re-read point instead of five. `data` gets a NEW object on every recompute (load, slider,
+  // scenario, company change, capacity sharing), so that object IS the "the engine has computed" signal
+  // every write path funnels through. Both servers share the same in-process engine, so what POST
+  // /values just returned is already available here. Without a live engine there is no typesafe API:
+  // `data` is the static snapshot, which shares the same field names and passes through unchanged.
   //
-  // Waar is de kolom dan aan toe? `busy` valt weg zodra POST /values klaar is, maar dán begint deze lezing
-  // pas — en tot ze binnen is staat de kolom nog op de vórige getallen. Ongemarkeerd zou dat een kwart
-  // seconde lang een leugen zijn, dus loopt de "aan het rekenen"-band door tot de kolom zijn eigen cijfers
-  // heeft (zie de `busy`-prop hieronder).
+  // The column keeps showing its previous numbers until this read lands, even though `busy` already
+  // clears when POST /values finishes — so the "computing" indicator stays up until the column has its
+  // own numbers (see the `busy` prop below).
   let resultsPending = $state(false)
-  // Welke scope de kolom leest. Eén aansluiting en één pandtotaal zijn dezelfde acht grafieken over een
-  // andere rapid-run: de kolom verandert niet, alleen wat hij beschrijft. Een trafo heeft helemaal geen
-  // rapid-run-object en houdt daarom (deze ronde) het oude paneel; de kolom blijft dan op het gebied staan.
+  // Which scope the column reads. A single connection and a building total are the same charts over a
+  // different rapid-run — the column doesn't change, only what it describes. A transformer has no
+  // rapid-run object and keeps the old panel instead.
   const resultsScope = $derived.by(() => {
     const s = scopeSel
     if (!live || !s) return null
@@ -975,22 +932,23 @@
     resultsPending = true
     getResultsData(ds, scope ?? undefined)
       .then((r) => {
-        // Buiten de cancel-guard, met opzet: de baseline is idempotent (per dataset, en alleen uit een
-        // Huidige-situatie-lezing), dus een lezing die door een snelle vervolgherberekening wordt ingehaald
-        // moet hem nog steeds vastleggen. Anders zou de gedeelde-URL-route — die meteen na de eerste load een
-        // Custom-staat toepast — de Huidige-baseline verliezen en zouden de delta's stilletjes wegvallen.
+        // Outside the cancel guard on purpose: the baseline capture is idempotent (per dataset, only
+        // from a current-situation read), so a read that gets overtaken by a fast follow-up recompute
+        // must still capture it — otherwise the shared-link flow, which applies a Custom state right
+        // after the first load, would lose the current-situation baseline and every delta would
+        // silently disappear.
         captureBaseline(ds, r)
         if (!cancelled) results = r
       })
       .catch((e) => { if (!cancelled) console.error('[results-data] read failed', e) })
-      // Alleen de lezing die nog geldig is mag de vlag omlaag zetten: een ingehaalde lezing die later
-      // afrondt zou anders "klaar" melden terwijl de opvolger nog onderweg is.
+      // Only the still-valid read may clear the busy flag — an overtaken read finishing later would
+      // otherwise report "done" while its successor is still in flight.
       .finally(() => { if (!cancelled) resultsPending = false })
     return () => { cancelled = true }
   })
 
-  // Schrijf dataset + scenario + sliderwaarden naar de URL-hash zodat de huidige stand deelbaar is.
-  // Leest state, schrijft alleen history (geen state) -> geen effect-loop.
+  // Writes dataset + scenario + slider values to the URL hash so the current view is shareable. Reads
+  // state, writes only history (not state) — so no effect loop.
   $effect(() => {
     const ds = dataset
     const sc = catalog?.scenario
@@ -1015,9 +973,9 @@
     error = null
     selectedGcId = null
     scopeSel = null
-    // A dataset switch is a MODEL RELOAD in the original, so every filter collection resets with it. Without
-    // this, loop ids and manual picks from the previous project survive, match nothing, and the next filter is
-    // rejected by f_applyFilter's zero rule — measured on 25 July switching bedrijventerrein → woonwijk.
+    // A dataset switch is a full model reload, so every filter collection resets with it — otherwise
+    // loop ids and manual picks from the previous project would match nothing and the next filter would
+    // be rejected by the zero-result guard.
     activeFilters = []
     filterLoops = []
     filterRegions = []
@@ -1025,9 +983,9 @@
     manualDeselected = []
     manualMode = false
     filterError = null
-    // Idem voor de energiehub: leden en de lopende contract-keuze horen bij het vorige project. De CONTRACTEN
-    // zelf horen bij de sessie van dat project (de server houdt er één per dataset), dus die worden na de load
-    // opnieuw opgehaald in plaats van weggegooid.
+    // Same for the energy hub: members and any in-progress contract pick belong to the previous project.
+    // Contracts themselves belong to that project's session (the server keeps one per dataset), so
+    // they're re-fetched after the load rather than discarded.
     ehubState.phase = 'IDLE'
     ehubState.members = []
     ehubState.tab = 'HUB'
@@ -1038,38 +996,32 @@
     ehubState.hasContracts = false
     ehubState.error = null
     geo = null
-    buildings = null
     net = null
     chargers = null
     congestie = null
     storingen = null
     feeders = null
-    // BAG-voetafdrukken zijn een statische laag (los van de engine); laad ze non-blocking naast de topologie.
-    fetch(`data/${set}.buildings.geojson`, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b) => { if (!cancelled() && b) buildings = b })
-      .catch(() => {})
-    // Elektriciteitsnet: statische laag (flex-lab-net-reconstructie, begrensd tot het gebied); non-blocking.
+    // Electricity grid: static layer (grid reconstruction, bounded to the area); non-blocking.
     fetch(`data/${set}.net.geojson`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((n) => { if (!cancelled() && n) net = n })
       .catch(() => {})
-    // Publieke laadpalen (Open Charge Map): statische laag.
+    // Public EV chargers (Open Charge Map): static layer.
     fetch(`data/${set}.chargers.geojson`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((c) => { if (!cancelled() && c) chargers = c })
       .catch(() => {})
-    // Transportschaarste (NBNL-capaciteitskaart): voedingsgebied-choropleet, statische laag.
+    // Grid congestion (national capacity map): feeder-area choropleth, static layer.
     fetch(`data/${set}.congestie.geojson`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((c) => { if (!cancelled() && c) congestie = c })
       .catch(() => {})
-    // Storingen (Liander iStoringen, PC4, rollend 12 mnd): statische laag.
+    // Grid outages (Liander iStoringen, PC4, rolling 12mo): static layer.
     fetch(`data/${set}.storingen.geojson`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((s) => { if (!cancelled() && s) storingen = s })
       .catch(() => {})
-    // Verzorgingsgebieden (bottom-up uit de flex-lab pand→trafo-koppeling): statische laag, verversbaar.
+    // Feeder areas (bottom-up from the building→transformer linkage): static layer, refreshable.
     fetch(`data/${set}.feeders.geojson`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((f) => { if (!cancelled() && f) feeders = f })
@@ -1077,7 +1029,7 @@
     try {
       const [cat, res] = await Promise.all([getCatalog(set), getResults(set)])
       if (cancelled()) return
-      // The standings the ENGINE currently holds. Kept aside because the hash application below compares
+      // The standings the engine currently holds — kept aside because the hash-apply step below diffs
       // against them.
       const engineValues = initSliderValues(cat)
       catalog = cat
@@ -1086,7 +1038,7 @@
       live = true
       // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
       getGeo(set).then((g) => { if (!cancelled()) geo = g }).catch(() => {})
-      // Capaciteitsdeling-staat van DIT project (bedieningen + contracten) — ook niet-blokkerend.
+      // This project's capacity-sharing state (controls + contracts) — also non-blocking.
       getCapacitySharing(set).then((cs) => {
         if (cancelled()) return
         applyControls(cs.controls ?? [])
@@ -1094,15 +1046,12 @@
         ehubState.flows = cs.flows ?? []
         ehubState.hasContracts = !!cs.hasContracts
       }).catch(() => {})
-      // Apply the shared state from the URL once — but ONLY the DIFFERENCE against the engine state.
-      //
-      // The $effect further down writes the CURRENT standings to the hash continuously, so after an ordinary
-      // reload the hash holds, by construction, exactly what the engine already has. Posting that back
-      // unchanged cost a full rapid run per refresh, and it did not stop at lost time: step 2 of handleValues
-      // flips the scenario to "Custom", and the businesspark scenario branch even loads a FRESH model — which
-      // drops the session's capacity-sharing contracts and company baselines. A REAL share link from a
-      // colleague does differ from the engine state and is applied below exactly as before; only a refresh of
-      // one's own session now does nothing.
+      // Apply the shared URL state once, but only the DIFFERENCE against what the engine already holds:
+      // the $effect further down continuously writes the current standings to the hash, so after an
+      // ordinary reload the hash already matches the engine — posting it back unchanged would cost a
+      // full rapid run and, on the businesspark scenario branch, load a fresh model that drops the
+      // session's capacity-sharing contracts and baselines. A real share link from someone else still
+      // differs and is applied as before; only refreshing your own session is now a no-op.
       const hashState = pendingHashApply
       pendingHashApply = null
       if (hashState) {
@@ -1140,7 +1089,7 @@
         data = d
         catalog = null
         live = false
-        // Statische kaart-topologie (optioneel, niet-blokkerend): zo verschijnt de kaart ook zonder engine.
+        // Static map topology (optional, non-blocking) so the map still appears without an engine.
         fetch(`data/${set}.geo.json`, { cache: 'no-store' })
           .then((g) => (g.ok ? g.json() : null))
           .then((gj) => { if (!cancelled() && gj) geo = gj })
@@ -1161,23 +1110,14 @@
     return () => { cancelled = true }
   })
 
-  // Onthoud de ondergrond-keuze over reloads. 'kaart' volgt het thema vanzelf (zie resolvedBasemap),
-  // dus geen aparte thema->ondergrond-koppeling meer nodig.
+  // Remember the basemap choice across reloads; 'kaart' already follows the theme (see resolvedBasemap).
   $effect(() => { const b = basemap; try { localStorage.setItem('lux-basemap', b) } catch { /* ignore */ } })
 
-  // The header could grow to two rows on a narrow window — measured on this machine, 59px at a 1600px
-  // window and 107px at 1280px — and then every fixed number underneath it is wrong. E1 named this
-  // ResizeObserver as the follow-up and left --lux-header-gap at a flat 72px; the top strip is what
-  // makes it visible, because with a flat 72px the strip disappears behind a wrapped header. (Since
-  // 27 July two rows are the LAST resort — dropping the logos comes first — but the bar can still grow,
-  // so the measurement is needed exactly as before.)
-  // This only READS the existing <header> element and writes the measured height + 13px of air to
-  // --lux-header-gap on <html>; --lux-header-offset follows on its own. Without the observer the flat
-  // 72px from lux-tokens.css simply stays.
-  //
-  // SINCE 27 JULY the same observer also decides WHICH LOGOS FIT — see the "ONE ROW" block below. Both
-  // jobs live in one `apply()` so there is a single observer story in this file: one measurement, then
-  // the height token and the logo decision fall out of it.
+  // The header can wrap to two rows on a narrow window, which changes every fixed size below it. This
+  // effect only reads the <header> element's own height and writes it (+13px) to --lux-header-gap on
+  // <html>; --lux-header-offset derives from that. Without the observer the flat fallback in
+  // lux-tokens.css is used. The same observer also decides which logos fit — see the drop-order comment
+  // near HEADER_FIT_MARGIN below — so one measurement drives both the height token and the logo decision.
   $effect(() => {
     if (typeof ResizeObserver === 'undefined') {
       // No observer, no measurement: fall back to the old behaviour (two rows are allowed) rather than
@@ -1222,17 +1162,13 @@
   let stagedScenario = $state(null) // scenario name, waiting for the same press
   const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
 
-  // --- WHAT THE SIMULATE BUTTON COUNTS, and it is NOT `staged`.
-  //
-  // The button is only offered once something has been changed that the picture on screen has not been
-  // through a year run with. `staged` cannot answer that, because it is a different question: it counts
-  // edits that have not reached the MODEL yet, and a released slider reaches it at once — `onSliderCommit`
-  // applies the value through the cheap no-recompute route and un-stages it in the same breath. So `staged`
-  // is back to 0 the instant you let go, while the charts still show the year from before you touched it.
-  // Keying the button off it would put it on screen only while the mouse is down.
-  //
-  // This set is the honest one: every edit goes in, and only a COMPLETED run empties it. Ids rather than a
-  // counter so that dragging the same slider four times still reads "1 change not simulated yet".
+  // What the Calculate button counts, which is NOT `staged`. The button offers itself once something has
+  // changed that the on-screen picture hasn't been through a year run with. `staged` can't answer that —
+  // it counts edits that haven't reached the model yet, and a released slider reaches it at once
+  // (`onSliderCommit` applies it through the cheap no-recompute route and un-stages it in the same
+  // breath), so `staged` is back to 0 the instant you let go while the charts still show the old year.
+  // This set is the honest one: every edit goes in, and only a completed run empties it. Ids rather than
+  // a counter, so dragging the same slider four times still reads "1 change not simulated yet".
   let unrunIds = $state(new Set())
   const unrun = $derived(unrunIds.size)
   /** `id` is a slider id, or SCENARIO_EDIT for a scenario pick — one thing changed, one entry. */
@@ -1244,41 +1180,32 @@
     unrunIds = next
   }
 
-  // WHERE THE CALCULATE BAND IS NOW (issue #160, PR #164's variant 2). The button that spends the staged
-  // edits used to be the first row of the results column; it is its own module under the header since this
-  // change, so App hands it `unrun`, `busy` and `runCalculation` directly instead of routing them
-  // through ResultsPanel.
-  //
-  // The condition below is not "live". It is EXACTLY the set of screens on which the button used to be
-  // drawn, spelled out: the engine answers, the first read has landed, and the right rail is showing the
-  // results column - not the trafo detail panel and not the company portal, neither of which ever carried
-  // it (the portal has its own gr_simulateYearToCalculateKPIs button). The move was about WHERE the one
-  // control sits, not about giving it screens it never had; widening it to all of them is a separate
-  // decision, and components/calcbar/README.md is where that argument is written down.
-  //
-  // This decides WHICH SCREENS only. WHETHER there is anything to say on those screens is the module's own
-  // call, off `unrun` and its four states — it has to be, because the "done ✓" moment outlives the last
-  // unrun edit by 1.6 s and a gate here would take the module down before it could say so.
+  // The Calculate band is its own module under the header (components/calcbar/), fed `unrun`, `busy` and
+  // `runCalculation` directly rather than routed through ResultsPanel. The condition below picks the
+  // screens it may appear on: the engine has answered, the first read has landed, and the right rail is
+  // showing the results column — not the transformer detail panel, and not the company portal (which has
+  // its own calculate button). Whether it actually shows anything on those screens is the module's own
+  // call, off `unrun` and its own states — a "done" state that outlives the last unrun edit needs to
+  // survive past when this condition would otherwise take the module down.
   const showCalcBar = $derived(!!(
     live && !error && !loading && data && results
     && !(scopeSel?.type === 'node')
     && !(companyAvailable && rightView === 'company')
   ))
 
-  // Een schuif tijdens het SLEPEN alleen lokaal volgen: de motor wordt pas aangesproken als de knop wordt
-  // losgelaten (oncommit), anders zou een sleep over de baan tientallen keren de modelstaat verzetten.
+  // Track a slider locally while dragging; the engine is only called on release (oncommit), or a drag
+  // would restate the model dozens of times.
   function onSliderInput(id, value) {
     stagedValues = { ...stagedValues, [id]: value }
     markUnrun(id)
   }
 
-  // Losgelaten knop: de motor VOERT de waarde UIT en meldt terug wat de standen daarna zijn. Er wordt hier
-  // niets voorspeld en niets genormaliseerd - de schuiven nemen over wat de motor zegt. Dat is het verschil
-  // dat ertoe doet bij de voertuigmix: wie het elektrisch-aandeel verzet, laat de bron voertuigen ombouwen,
-  // en welke brandstof daarvoor wijkt (en of het gevraagde percentage haalbaar is - een wagenpark telt in
-  // hele voertuigen) beslist de bron, niet de interface.
-  // Het jaar wordt hier NIET doorgerekend; dat blijft aan "Jaar doorrekenen" hangen, en tot die knop is
-  // ingedrukt toont de resultatenkolom het laatst doorgerekende beeld - wat hij zelf ook meldt.
+  // On release the engine applies the value and reports back the resulting standings — nothing here
+  // predicts or normalises, the sliders take whatever the engine says. That matters for the vehicle mix
+  // specifically: moving the electric share makes the source convert vehicles, and which fuel yields
+  // (and whether the requested percentage is even reachable — a fleet counts whole vehicles) is the
+  // engine's call, not the UI's. The year itself is not recomputed here — that stays behind "Calculate",
+  // and until that's pressed the results column keeps showing its last computed picture.
   let commitSeq = 0
   async function onSliderCommit(id, value) {
     if (!catalog || busy) return
@@ -1290,11 +1217,11 @@
     const mine = ++commitSeq
     try {
       const res = await applyValues(dataset, { [id]: value })
-      if (mine !== commitSeq) return   // een latere knop was er eerder; die telt
+      if (mine !== commitSeq) return   // a later commit already landed; it wins
       if (res?.values) sliderValues = { ...sliderValues, ...res.values }
-      // Bereiken die uit de modelstaat komen bewegen mee met wat er net gebeurd is: elk bedrijf dat op
-      // warmtepomp is gezet, is er een minder om nog om te zetten, dus de bovengrens van de andere
-      // warmte-rijen zakt. Zonder deze regel zou de knop nog voorbij kunnen waar de bron kan komen.
+      // Ranges derived from model state move with whatever just happened: every business switched to a
+      // heat pump is one less candidate for the other heat sliders, so their upper bound drops. Without
+      // this the slider could move past what the engine can actually reach.
       if (res?.ranges && catalog) {
         for (const tab of catalog.tabs) for (const group of tab.groups) for (const def of group.sliders) {
           const range = res.ranges[def.id]
@@ -1303,15 +1230,15 @@
         catalog = { ...catalog }
       }
       if (res?.scenario && catalog) catalog.scenario = res.scenario
-      // De waarde staat nu IN het model. Hem nog eens meesturen met het doorrekenen zou hem opnieuw
-      // toepassen - en 80 % opnieuw vragen aan een wagenpark dat op 80,4 % staat, verzet het weer.
+      // The value is already applied in the model — resending it with the recompute would apply it
+      // again, and asking a fleet already at 80.4% for 80% moves it again.
       const rest = { ...stagedValues }
       delete rest[id]
       stagedValues = rest
-      // Een schuif kan aansluitingen AAN of UIT zetten, en f_setActive haalt een uitgezette aansluiting uit
-      // c_gridConnections — waar /geo overheen loopt. De publieke laadpalen zijn het zichtbare geval: op 0 %
-      // staat er geen enkele op de kaart, op 100 % alle twintig. Daarom de kaartlaag opnieuw lezen na een
-      // bewerking; /geo is een statische lezing van ~16 ms, dus dat mag per knop.
+      // A slider can switch connections on/off, and the engine drops a switched-off one from the grid
+      // topology — public EV chargers are the visible case (0% shows none, 100% shows all twenty).
+      // Re-read the map layer after every edit; /geo is a cheap static read (~16ms), so this is fine
+      // per slider.
       getGeo(dataset).then((g) => { if (g) geo = g }).catch(() => {})
     } catch (e) {
       error = e.message
@@ -1328,23 +1255,18 @@
       // An empty body is a deliberate re-run: step 3 of handleValues recomputes whatever the model holds.
       const res = await postValues(dataset, body)
       data = res
-      // Geen captureBaseline hier: `data = res` hierboven is precies het signaal waar het $effect bij
-      // `results` aan hangt, en dié lezing legt de baseline vast — uit dezelfde payload als de kolom zelf.
-      // Twee vastleg-paden voor één stuk staat is hoe de baseline uit de ene API en de getallen uit de
-      // andere zouden gaan komen.
-      // BEIDE paden lezen de catalogus terug, niet alleen het scenario-pad. Een scenario verzet de schuiven
-      // via zijn presets, maar een HANDMATIGE bewerking doet dat net zo goed: wie de elektrisch-schuif van een
-      // voertuigklasse verzet, laat de bron voertuigen OMBOUWEN, en daarmee verschuiven de waterstof- en
-      // fossiel-schuiven van diezelfde klasse mee. Ook zonder omzetting kan de motor een gevraagd percentage
-      // niet exact halen - een wagenpark telt in hele voertuigen. Terugelezen waarden zijn de enige die de
-      // MOTORSTAAT tonen in plaats van waar de knop is losgelaten; zonder deze lezing kon het paneel 100%
-      // elektrisch en 100% fossiel tegelijk laten zien terwijl de motor allang iets anders wist.
-      // Het verse document draagt zijn eigen `scenario` ("Custom" na een handmatige bewerking), dus de
-      // losse toewijzing die hier stond is overbodig geworden.
+      // No captureBaseline call here: `data = res` above is exactly the signal the `results` $effect
+      // reacts to, and that read captures the baseline — from the same payload the column itself uses.
+      // Both paths re-read the catalog, not just the scenario path: a manual edit can convert vehicles
+      // too (moving the electric slider of a class shifts that class's hydrogen/fossil sliders along
+      // with it), and the engine may not hit a requested percentage exactly (a fleet counts whole
+      // vehicles). Reading the standings back is the only way to show what the engine actually holds,
+      // rather than where the slider was released. The result carries its own `scenario` (e.g. "Custom"
+      // after a manual edit), so no separate assignment is needed here.
       const cat = await getCatalog(dataset)
       catalog = cat
       sliderValues = initSliderValues(cat)
-      const freshGeo = await getGeo(dataset).catch(() => null)  // scenario-presets zetten laadpalen aan/uit
+      const freshGeo = await getGeo(dataset).catch(() => null)  // scenario presets can turn chargers on/off
       if (freshGeo) geo = freshGeo
       stagedValues = {}
       stagedScenario = null
@@ -1359,34 +1281,15 @@
     }
   }
 
-  // ── HEADER HEIGHT AND LOGO HEIGHT (Auke, 27 Jul) ───────────────────────────────────────────────
-  // SUPERSEDED RULE. What stood here derived the logo from a ratio: "the air above and below the logo
-  // must be HALF the air above and below the buttons" (py-3 · h-8 ⇒ L = 56). Auke's later ask on the
-  // same day replaces that ratio with a plain instruction — the top row has to get about 30 % shorter,
-  // and the logos have to sit CLOSER to the edge of the row than the buttons do. So the padding goes,
-  // not the logo:
-  //
-  //   · the header is py-0        -> the tallest child decides the height;
-  //   · the logo stays LOGO_H=56  -> 56 px of logo + 1 px bottom border = 57 px, where it was 81 px
-  //                                  with py-3 (12 px above and below). That is −29,6 %: the ~30 %
-  //                                  that was asked for;
-  //   · the logo then has ~0-1 px of air — it effectively touches the edge of the row;
-  //   · a header button is h-8 = 32 px and is centred, so it keeps (56 − 32) / 2 = 12 px of air.
-  //
-  // Logo air ~0-1 px against button air 12 px is exactly the asked-for relation: the logos read as
-  // closer to the edge than the buttons. No second number in the app is tuned to this — the
-  // ResizeObserver above measures the header itself and writes --lux-header-gap.
-  //
-  // THE ZENMO LOGO sits beside it under the SAME rule: equal height, so equal air.
+  // Header height derives from LOGO_H, not fixed padding: the header uses py-0 so the tallest child
+  // sets the height, giving 56px of logo + 1px border = 57px (vs 81px with 12px of padding above and
+  // below). A header button is 32px and stays centred, keeping (56-32)/2 = 12px of air — so the logo
+  // reads flush with the row edge while the buttons keep visible padding. No other measurement in the
+  // app depends on this; the ResizeObserver above measures the real header height directly. The Zenmo
+  // logo sits beside it under the same rule: equal height, so equal air.
   const LOGO_H = 56
 
-  // ── ONE ROW UNTIL BOTH LOGOS ARE GONE (Auke, 27 Jul) ──────────────────────────────────────────────
-  // Auke's instruction, verbatim: "Plaats Zenmo aan het einde van de witregel bovenaan en laat het logo
-  // wegvallen als het niet op het scherm past in plaats van het scherm twee regels te maken. Laat dan
-  // het logo links wegvallen in plaats van het scherm twee regels te maken. Centreer de overige buttons
-  // en ga over op twee regels als het ondanks het weglaten van de twee logo's echt niet meer past."
-  //
-  // THE DROP ORDER, in exactly this sequence — never shrink a logo, never wrap early:
+  // Logo drop order (never shrink a logo, never wrap early):
   //   1. Zenmo moves to the far RIGHT end of the row (it used to stand next to LUX on the left);
   //   2. the row no longer fits on one line  -> the ZENMO logo goes;
   //   3. it still does not fit               -> the LUX logo goes as well;
@@ -1474,13 +1377,12 @@
     stagedValues = {}
     stagedScenario = name
     markUnrun(SCENARIO_EDIT)
-    // En dan meteen DOORREKENEN, niet pas als de knop wordt ingedrukt. Een scenario zet ASSETS aan en uit - de
-    // buurtbatterij van Bedrijventerrein, B1/B2/B3 van Woonwijk - en zulke aansluitingen gaan via f_setActive de
-    // c_gridConnections in of uit, waar /geo overheen loopt. Wachten zou betekenen dat de kaart tot dat moment
-    // iets anders toont dan het model heeft.
-    // De goedkope apply-en-meld-route kan hier NIET: Bedrijventerrein bouwt bij een scenario een vers model, en
-    // daar is nog niets van doorgerekend - /results geeft dan 500. Dit is dus dezelfde volle route als de knop,
-    // alleen eerder. Extra kosten zijn er niet: dat doorrekenen stond hoe dan ook te wachten.
+    // Recomputes immediately rather than waiting for the Calculate button: a scenario switches assets
+    // on/off (e.g. a neighbourhood battery, or B1/B2/B3), and those go through the grid topology the map
+    // reads — waiting would show the map out of sync with the model. The cheap apply-and-report route
+    // can't be used here either: some scenarios build a fresh model with nothing computed yet (/results
+    // would 500), so this takes the same full path as the Calculate button, just triggered earlier — no
+    // extra cost, since that recompute was going to happen regardless.
     await runCalculation()
   }
 
@@ -1488,179 +1390,23 @@
 
 {#if geo}
   <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
-    <MapView {geo} {buildings} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
+    <MapView {geo} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
              onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={onMapBackground}
              {overlayPaint} selection={mapSelection} />
   </div>
 {/if}
 
-<!-- WHITE, NOT GREY — AND py-0 (Auke, 27 Jul). The bar was bg-surface/90 with a blur: 90 % opacity over
-     the petrol-coloured page reads as grey, while the ask was "top row white instead of grey". It is now
-     solid bg-surface — in the light theme --lux-surface is #ffffff, so actually white; the dark theme
-     keeps its own dark surface. The blur went with it: there is nothing to blur behind an opaque bar.
-     py-0 belongs to the logo sizing above — the header shrinks from 81 px to 57 px. -->
-<!-- THE ROW ITSELF NEVER WRAPS while a logo is still on it (Auke, 27 Jul) — the drop order, the
-     measurement and the anti-flap margin are written out at `ONE ROW UNTIL BOTH LOGOS ARE GONE` in the
-     script above. `flex-wrap` therefore no longer lives in this class list: nowrap is the normal state
-     and `is-wrapping` (last resort, both logos already gone) turns wrapping back on, both in the <style>
-     block at the bottom. min-height is LOGO_H + the 1 px bottom border, so the bar keeps the exact 57 px
-     it has today when the logos drop out and nothing underneath it jumps. -->
-<header class="sticky inset-x-0 top-0 z-30 flex items-center gap-3 border-b border-border bg-surface px-4 py-0 lg:fixed lg:gap-4 lg:px-6"
-        class:is-wrapping={headerWrap} style="min-height:{LOGO_H + 1}px">
-  <!-- TWEE MERKEN, één maat (Auke, 27 juli): LUX groter, en Zenmo ernaast onder dezelfde regel. Het
-       Zenmo-bestand is het merkbestand uit de huisstijl, niet nagetekend — de herkomst staat in
-       lib/components/header/Logo.svelte.
-       SINDS 27 JULI STAAN ZE NIET MEER NAAST ELKAAR: LUX blijft vooraan, Zenmo is naar het eind van de
-       balk verhuisd (onderaan dit blok) en valt als eerste weg als de regel te smal wordt. Een
-       weggevallen logo staat niet in de DOM, dus het laat ook geen gat en geen schermlezer-tekst achter. -->
-  {#if showLux}
-    <h1 class="flex" data-headbar="lux"><Logo height={LOGO_H} /></h1>
-  {/if}
-  <!-- Smaakronde 1 (Auke, 26 juli): de badges "AnyLogic-vrij" en "Live engine" zijn weg — die vertellen de
-       kijker iets over onze bouw, niet over zijn gebied. De WAARSCHUWING blijft staan: als de engine niet
-       draait kijk je naar een bevroren momentopname, en dat mag het scherm niet verzwijgen. -->
-  {#if !live}
-    <span class="lux-status lux-status--warning" title={t('app.static.title')}>
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
-      {t('app.static.badge')}
-    </span>
-  {/if}
-  <!-- TWO SPACERS, one on each side of the button block: both grow from zero, so the leftover space is
-       split in two equal halves and the buttons sit in the middle of whatever is left — centred outright
-       once both logos are gone, and centred in the remaining space when only LUX is still there. They
-       are marked `spacer` because the fit measurement must count their gap but never their width. -->
-  <div data-headbar="spacer" aria-hidden="true"></div>
-  <SegmentedControl options={datasets} bind:value={dataset} ariaLabel={t('app.aria.dataset')} />
-  <SegmentedControl options={dims} bind:value={viewDim} ariaLabel={t('app.aria.view')} />
-  <SegmentedControl options={basemaps} bind:value={basemap} ariaLabel={t('app.aria.basemap')} />
-  <!-- Lagen-popover: aan/uit per kaartlaag, PLUS (smaakronde 1) de kaartlaag-kiezer die tot vandaag als
-       tweede `Lagen`-tegel linksonder over de kaart hing. Eén lagen-knop, bovenaan. -->
-  <div class="relative">
-    <!-- ROUND, ICON ONLY (Auke, 27 Jul): the word "Lagen" is gone from the bar and now lives in the
-         tooltip and the aria-label — the same move the theme toggle already made. The button is the
-         32 px circle the ?-button uses, so Lagen, Legenda, Filters and ? are one family of circles.
-         Open/active is NOT carried by colour alone: `aria-expanded` says it to a screen reader, the
-         tooltip says it in words, and the fill is the third cue on top of those. -->
-    <button
-      type="button"
-      onclick={() => (layersOpen = !layersOpen)}
-      aria-expanded={layersOpen}
-      aria-label={t('map.overlay.toggle')}
-      title={t('app.layers.title')}
-      class="grid h-8 w-8 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {layersOpen || knelpunt ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
-    </button>
-    {#if layersOpen}
-      <button type="button" class="fixed inset-0 z-20 cursor-default" aria-label={t('common.close')} onclick={() => (layersOpen = false)}></button>
-      <div class="absolute right-0 top-9 z-30 max-h-[calc(100vh-5rem)] w-72 overflow-y-auto rounded-lg border border-border bg-surface p-2 shadow-lg lux-scroll">
-        <p class="px-2 pb-1 pt-1 font-heading text-xs font-semibold text-faint">{t('app.layers.electricityGrid')}</p>
-        <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
-          <input type="checkbox" bind:checked={showNet} class="accent-accent" />
-          {t('app.layers.netLines')}
-        </label>
-        <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs {showNet ? 'text-text' : 'text-faint'} hover:bg-border/40">
-          <input type="checkbox" bind:checked={knelpunt} disabled={!showNet} class="accent-accent" />
-          {t('app.layers.trafoBottlenecks')}
-        </label>
-        <p class="px-2 pt-1 text-[11px] leading-snug text-faint">{t('app.layers.trafoNote')}</p>
-        <!-- EXTRA LAGEN, nog ÉÉN laag (Auke, 20 aug): "Publieke laadpalen", "Storingen (12 mnd, PC4)" en
-             "Verzorgingsgebieden (LV/MS/HV)" zijn van dit menu af. Alleen de KEUZEKNOPPEN zijn weg — de
-             kaartlagen zelf staan nog in MapView en hun `show*`-vlaggen in de kop van dit bestand, nu
-             onbereikbaar op false. Zo blijft terugzetten één regel markup, en tekent de kaart intussen
-             niets van die drie: elke legenda-groep hangt al aan diezelfde vlag. -->
-        <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.extra')}</p>
-        <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-text hover:bg-border/40">
-          <input type="checkbox" bind:checked={showCongestie} class="accent-accent" />
-          {t('app.layers.congestion')}
-        </label>
-        {#if showCongestie}
-          <div class="flex items-center gap-1 px-2 pb-1 pt-0.5">
-            <button type="button" onclick={() => (congMode = 'afname')} class="rounded px-2 py-0.5 text-[11px] {congMode === 'afname' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">{t('app.layers.congOfftake')}</button>
-            <button type="button" onclick={() => (congMode = 'opwek')} class="rounded px-2 py-0.5 text-[11px] {congMode === 'opwek' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-text'}">{t('app.layers.congFeedin')}</button>
-          </div>
-        {/if}
-        <!-- De kaartlaag-kiezer (f_initializeMapOverlayButtons): waarmee kleurt de kaart de panden? Stond
-             tot vandaag in een eigen `Lagen`-tegel linksonder; hier is hij één sectie verder in hetzelfde
-             paneel. Verborgen zolang het bedrijfsportaal open staat — dat scherm heeft geen kaart. -->
-        {#if geo && !portalOpen}
-          <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.overlayHeading')}</p>
-          <div class="px-2 pb-1">
-            <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} {activeOverlayTypes}
-                             {congestionDirection} {loopLegend}
-                             onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} />
-          </div>
-        {/if}
-      </div>
-    {/if}
-  </div>
-  <!-- DE LEGENDA-KNOP (Auke, 27 juli): stond als zwevende LEGENDA-tegel boven-links over de kaart en
-       staat nu naast Lagen, met hetzelfde soort uitklap onder de balk. Zelfde inhoud, zelfde
-       swatch-vormen, zelfde aantallen — die komen uit lib/map/mapChrome.svelte.js, waar MapView ze in
-       publiceert. Verborgen zonder kaart en tijdens het bedrijfsportaal, net als de kaartlaag-kiezer. -->
-  {#if geo && !portalOpen}
-    <HeaderLegend />
-  {/if}
-  <!-- v_filterButton (gr_additionalOptionsButtons): opent gr_filterInterface en zet v_currentUIMode op FILTER.
-       ROUND, ICON ONLY (Auke, 27 Jul), like Lagen and Legenda beside it. The word "Filters" moved to the
-       aria-label; the tooltip already carried it. The COUNT survives: it used to sit inside the pill as a
-       chip and now hangs over the corner of the circle, so "you have a selection" is still a number you
-       can read and not a shade of the button. -->
-  <button
-    type="button"
-    onclick={toggleFilterPanel}
-    aria-pressed={filterOpen}
-    aria-label={filterOpen && selectionIds.length ? `${t('filter.panel.open')} (${selectionIds.length})` : t('filter.panel.open')}
-    data-testid="filter-button"
-    title={t('filter.panel.title')}
-    class="relative grid h-8 w-8 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {filterOpen ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
-    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/></svg>
-    {#if filterOpen && selectionIds.length}
-      <span class="pointer-events-none absolute -right-1 -top-1 grid h-4 min-w-[16px] place-items-center rounded-full bg-accent px-1 text-[10px] font-bold leading-none text-on-accent" aria-hidden="true">{selectionIds.length}</span>
-    {/if}
-  </button>
-  <!-- De Energiehub-knop die hier stond is weg (dezelfde smaakronde, Auke 26 juli, nacht van de integratie):
-       hij zette PRECIES hetzelfde type aan als de vierde typeknop links — twee knoppen voor één ding, net als
-       bij de twee legenda-knoppen hieronder. De ingang is nu de vierde typeknop in de linker tabstrip, waar
-       de e-hub-inhoud sinds 26 juli óók staat (als contextkaart onder die knoppen). Het aantal contracten dat
-       dit knopje als badge liet zien, staat op die kaart zelf.
-       TERUGDRAAIEN = deze knop terugzetten met onclick={toggleEHubType}; die functie blijft bestaan. -->
-  <!-- DE ZON (Auke, 27 juli). Twee bedieningen, allebei klein, en de tweede hangt aan de eerste:
-       1. de SCHAKELAAR zet de zonverlichting van de kaart helemaal aan of uit, en staat STANDAARD UIT
-          — uit de doos mag er niets flikkeren, want uit betekent hier: het licht dat de app had vóór
-          de zon-unit bestond (sunLight.js geeft dan zijn neutrale rij terug);
-       2. de KLOK — speel/pauze plus de tijd- en datumuitlezing — is wat er over is van het zwevende
-          zonpaneel linksonder in de kaart. Alleen zichtbaar zolang de schakelaar aan staat. -->
-  {#if geo && !portalOpen}
-    <SunToggle />
-    {#if sunClock.enabled}<SunClock variant="bar" />{/if}
-  {/if}
-  <button
-    type="button"
-    onclick={() => (showIntro = true)}
-    aria-label={t('app.help.aria')}
-    title={t('app.help.aria')}
-    class="grid h-8 w-8 place-items-center rounded-full border border-border text-muted transition hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
-    <span class="font-heading text-base font-semibold">?</span>
-  </button>
-  <!-- A-16: NL/EN, reachable from every screen (the header is global). Sinds 27 juli één toggle die de
-       HUIDIGE taal toont (NL of EN) plus de eigen KEY-toggle ernaast; de staat leest als tekst, niet
-       als kleur. -->
-  <!-- EQUAL GAPS BETWEEN THE THREE SQUARES (Auke, 27 Jul): language, # and sun/moon are the same 29x29
-       box, so the air between them has to be the same too. LanguageSwitch already spaces its own two
-       buttons with gap-1 (4 px); this wrapper gives #↔sun that same 4 px instead of the header's 12-16 px,
-       and the trio reads as one control block instead of two loose things. -->
-  <div class="flex items-center gap-1">
-    <LanguageSwitch />
-    <ThemeToggle />
-  </div>
-  <div data-headbar="spacer" aria-hidden="true"></div>
-  <!-- ZENMO AAN HET EIND VAN DE REGEL (Auke, 27 juli): "Plaats Zenmo aan het einde van de witregel
-       bovenaan". Het is nu het LAATSTE kind van de balk, na de thema-knop, en het eerste dat wegvalt
-       als de regel te smal wordt — liever geen tweede merk dan een tweede regel. -->
-  {#if showZenmo}
-    <div class="flex" data-headbar="zenmo"><Logo brand="zenmo" height={LOGO_H} /></div>
-  {/if}
-</header>
+<AppHeader
+  logoHeight={LOGO_H} {showLux} {showZenmo} {headerWrap} {live}
+  {datasets} {dims} {basemaps}
+  bind:dataset bind:viewDim bind:basemap
+  bind:showNet bind:knelpunt bind:showCongestie bind:congMode
+  {geo} {portalOpen}
+  {mapOverlay} {resultsReady} {activeOverlayTypes}
+  bind:congestionDirection {loopLegend}
+  onselectoverlay={selectOverlay}
+  {filterOpen} onclickfilter={toggleFilterPanel} {selectionIds}
+  onhelp={() => (showIntro = true)} />
 
 <!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the
      screen, directly under the menu bar. It is a sibling of the <header> and not a child of <main> on
@@ -1673,7 +1419,7 @@
 
 <Onboarding open={showIntro} onclose={closeIntro} />
 
-<!-- Kaartlaag geweigerd (verbatim melding van f_setMapOverlay; de kaart valt terug op Standaard). -->
+<!-- Exact refusal message from the engine; the map falls back to Default. -->
 {#if overlayBlocked}
   <div class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-40 w-[min(460px,92vw)] -translate-x-1/2 lux-panel p-3 text-xs" role="alert" data-testid="overlay-blocked">
     <div class="flex items-start justify-between gap-2">
@@ -1684,17 +1430,9 @@
   </div>
 {/if}
 
-<!-- gr_filterInterface (§6) + de FILTERMODUS-titel van f_setForcedClickScreenTitleText. -->
-<!-- E2, measured in the remake's own Level.level.xml (Zero_Interface, read-only clone): the mode title
-     txt_forcedClickTitle is one of only 7 shapes on the whole shell set in the DISPLAY face HolonBLOCK2,
-     and at 28 pt it is the largest text there. LUX2 had it at 12 px in the heading face — the smallest
-     step on the scale. Now display face, --lux-text-lg. Named deviation: the remake's 28 pt is an
-     AnyLogic canvas point size and its pixel equivalent is unmeasurable without a screenshot of the
-     running model (card A-27), so the step is taken on the LUX scale, not converted. -->
 {#if filterOpen && data}
-  <!-- The badge floats over the MAP, so its ground is opaque: a 10 % accent wash let the buildings and the
-       grid lines read straight through the word. Surface + the accent border and ink keeps it legible on any
-       basemap, in both themes (--lux-accent on --lux-surface measures 6.29:1 light, 6.20:1 dark). -->
+  <!-- Floats over the map, so needs an opaque ground: solid surface + accent border/text keeps it
+       legible over any basemap, in both themes (contrast checked). -->
   <div class="pointer-events-none fixed left-1/2 top-[var(--lux-header-offset)] z-40 -translate-x-1/2 rounded-full border border-accent bg-surface px-4 py-1.5 font-display text-lg tracking-wide text-accent shadow-md"
        data-testid="filter-mode-title">{t('filter.title.mode')}</div>
   <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds} {regions}
@@ -1709,12 +1447,9 @@
                onpickgc={(id) => { selectedGcId = id; if (live) scopeSel = { type: 'gc', id } }} />
 {/if}
 
-<!-- tabEHub gr_hubSliders + gr_nfatoSettings: de 2-standen configurator.
-     Het ZWEVENDE e-hub-paneel is weg (Auke, 26 juli): de inhoud is de contextkaart onder de typeknoppen
-     geworden — zie de `ehubCard`-snippet verderop, die ControlPanel in die sleuf tekent.
-     Wat WEL over de kaart blijft hangen is de EHUB SELECTIE-band, want dat is waar het origineel hem zet
-     (screenshots-anylogic\chrome_O9iu5k57BT.png: kaart in de linkerkolom blijft staan én dimt, band over de
-     kaart). De NFATO-modal ligt daarnaast, zoals de bron ze met f_setTab wisselt op dezelfde XCode/YCode-plek. -->
+<!-- The energy-hub configurator: the selection banner floats over the map (map stays visible, dimmed,
+     banner on top); the capacity-sharing modal sits alongside it, and only one of the two shows at a
+     time. -->
 {#if ehubState.open && data}
   {#if ehubState.phase === 'SELECTING'}
     <EHubSelectionBanner onfinalize={finalizeEnergyHubConfiguration}
@@ -1726,14 +1461,12 @@
   {/if}
 {/if}
 
-<!-- De BODY van de e-hub-contextkaart. Hij staat hier, in App, zodat elke binding en elke handler op precies
-     dezelfde plek blijft staan als toen het nog een zwevend paneel was; ControlPanel krijgt hem als snippet
-     binnen en weet verder niets van de e-hub. -->
+<!-- The hub card's body lives here in App so every binding/handler stays in one place; ControlPanel
+     receives it as a snippet and knows nothing about the hub itself. -->
 {#snippet ehubCard()}
-  <!-- "Terug naar Hoofdscherm" verlaat nu ook het TYPE — de kaart is een type geworden, dus terug naar het
-       hoofdscherm betekent: terug naar de schuifjes van het laatst gekozen type. "Annuleer configuratie" op de
-       band doet dat juist NIET: die stopt alleen de selectie en laat de ENERGY HUB-kaart staan, zoals het
-       origineel. -->
+  <!-- "Back to main screen" also exits the hub type entirely (back to whatever type's sliders were last
+       shown); "Cancel configuration" on the selection banner only stops the selection and leaves the hub
+       card in place. -->
   <EHubCard onstart={startEnergyHubConfiguration}
             onreconfigure={reconfigureEnergyHub}
             onexit={() => setEHubOpen(false)}
@@ -1744,7 +1477,7 @@
             ondismisserror={() => (ehubState.error = null)} />
 {/snippet}
 
-<!-- Multi-GC pandklik: de adres-keuze van §8 (index 0 = pandtotaal). -->
+<!-- Multi-connection building click: address picker (index 0 = building total). -->
 {#if showPicker}
   <div class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2">
     <GcPicker pandid={buildingSel.pandid}
@@ -1755,8 +1488,8 @@
   </div>
 {/if}
 
-<!-- Kaart-detail (mini-kaart): bij klik op een aansluiting ZONDER live detailpaneel (statische modus, of
-     detailpaneel gesloten). In live-modus neemt het per-scope-detailpaneel rechts het over (L5.4). -->
+<!-- Connection detail (mini card): shown on click when there's no live detail panel (static mode, or
+     panel closed). Live mode uses the per-scope detail panel on the right instead. -->
 {#if selectedGc && !(live && scopeSel) && !showPicker}
   <div class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(360px,92vw)] -translate-x-1/2 lux-panel p-4">
     <div class="flex items-start justify-between gap-2">
@@ -1780,16 +1513,14 @@
   </div>
 {/if}
 
-<!-- Indeterminate voortgangsbalk tijdens de eerste load en tijdens een recompute (~10s) -->
+<!-- Indeterminate progress bar during the first load and any recompute (~10s) -->
 {#if loading || busy}
   <div class="fixed inset-x-0 top-0 z-40 h-[2px] overflow-hidden bg-accent/15" aria-hidden="true">
     <div class="progress-bar h-full bg-accent"></div>
   </div>
 {/if}
 
-<!-- The zones of the original: left rail / map / right rail. The strip that used to run across the top
-     (Z6: klok, weer, logo's) is gone — smaakronde 1, Auke 26 juli — and its grid row with it.
-     The grid itself is in the <style> block at the bottom of this file. -->
+<!-- Three zones: left rail / map / right rail. Grid layout is in the <style> block below. -->
 <main aria-busy={loading || busy} class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0">
   {#if error}
     <div class="pointer-events-auto mx-auto mt-4 w-[min(560px,92vw)] lux-panel p-4 text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2">
@@ -1798,7 +1529,7 @@
       <code>run_loader.ps1</code> / <code>run_woonwijk.ps1</code>.
     </div>
   {:else if loading}
-    <!-- Skeleton van de echte layout, zodat de dataset lijkt te materialiseren i.p.v. een lege 'Laden…' -->
+    <!-- Skeleton of the real layout, so the dataset looks like it's materializing rather than a blank "Loading…" -->
     <div class="panel-dock panel-left pointer-events-auto w-full">
       <section class="lux-panel p-4">
         <Skeleton h="1.25rem" w="55%" />
@@ -1834,9 +1565,8 @@
   {:else if data}
     <!-- Left panel: interactive controls (floats over the map from lg up, stacks on narrow screens) -->
     <div class="panel-dock panel-left pointer-events-auto relative w-full">
-      <!-- gr_filterOverlay (§6): in FILTER-modus slikken rect_filterModusSettingClickBlocker /
-           ...SettingBlocker de kliks op het slider-gebied, met de verbatim uitleg erbij. -->
-      <!-- EHUBSELECTION deelt deze blokkade: de bron toont daar hetzelfde filter-interface (spec §7.1). -->
+      <!-- In FILTER mode (and EHUBSELECTION, which shares this screen) a blocker intercepts clicks over
+           the slider area, with an explanation. -->
       {#if filterOpen || ehubState.phase === 'SELECTING'}
         <div class="filter-blocker" data-testid="filter-blocker" aria-hidden="true">
           <p>{t('filter.overlay.blockExplanation')}</p>
@@ -1854,9 +1584,9 @@
       {/if}
     </div>
 
-    <!-- Right panel: de resultatenkolom. Sinds de scope-migratie tekent hij ZELF het gebied, één aansluiting
-         en één pandtotaal — dezelfde grafieken, andere rapid-run (zie `resultsScope`). Alleen de trafo houdt
-         het oude detailpaneel: een GridNode heeft geen J_RapidRunData en dus niet dezelfde grafieken. -->
+    <!-- Right panel: results column. Since the scope migration it draws the area, one connection, or one
+         building total itself (same charts, different rapid-run — see `resultsScope`). Only a
+         transformer keeps the old detail panel, since a grid node has no rapid-run data. -->
     <div class="panel-dock panel-right pointer-events-auto w-full">
       {#if live && scopeSel?.type === 'node'}
         <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
@@ -1864,12 +1594,8 @@
                     onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
       {:else}
         {#if companyAvailable && rightView !== 'company'}
-          <!-- Aanzichtkeuze, alleen bij een bedrijfsaansluiting: de aansluiting zelf, of het bedrijfsscherm.
-               Verborgen zodra het bedrijfsportaal open staat: dat is een volledig scherm en heeft zijn eigen
-               "Terug naar hoofdscherm" (Z4, AnyLogic-volgorde). -->
-          <!-- A2 (Auke, 26 juli): de laatste losse keuzerij van de app staat nu in dezelfde vierkante
-               keuzelijst als alle andere. Zelfde rol (tablist), zelfde aria-label, zelfde testid, zelfde
-               waarden — alleen de vorm verandert. -->
+          <!-- View picker, only for a company connection: the connection itself, or the company screen.
+               Hidden once the company portal is open, since that's a full screen with its own back button. -->
           <div class="mb-3">
             <SegmentedControl
               size="sm"
@@ -1886,17 +1612,16 @@
                         onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
                         onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
         {:else if results}
-          <!-- `data` is bewust NIET de bron hier: de kolom leest de typesafe API (zie het $effect bij
-               `results`), en die lezing draagt zijn eigen scope-blok.
-               `staged`/`oncalculate` staan hier niet meer (issue #160): de rekenknop hoort bij de staat die
-               de motor nog MOET rekenen, niet bij de uitkomst die deze kolom tekent - en sinds die
-               scheiding is hij een eigen module onder de kop, die `staged` en `runCalculation` rechtstreeks
-               van App krijgt. Zie `showCalcBar` hierboven. -->
+          <!-- `data` is deliberately NOT the source here: the column reads the typesafe API (see the
+               `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here
+               any more: the Calculate button belongs to what the engine still needs to compute, not to
+               what this column is currently showing, so it's its own module under the header, fed
+               `unrun` and `runCalculation` directly from App — see `showCalcBar` above. -->
           <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
                         highlightId={selectedGcId} {baseline}
                         onback={() => { buildingSel = null; selectedGcId = null; scopeSel = null }} />
         {:else}
-          <!-- De eerste lezing loopt nog, of hij is mislukt (dan staat de reden in de console). -->
+          <!-- The first read is still in flight, or it failed (the reason is in the console). -->
           <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
         {/if}
       {/if}
@@ -1905,27 +1630,7 @@
 </main>
 
 <style>
-  /* ── THE TOP BAR STAYS ONE ROW (Auke, 27 Jul) ────────────────────────────────────────────────────
-     The reasoning, the drop order and the anti-flap margin are in the script, at `ONE ROW UNTIL BOTH
-     LOGOS ARE GONE`. Three rules is all it takes here:
-
-     1. nowrap is the NORMAL state. Wrapping is what the instruction wants to avoid, so it is only
-        switched on by `.is-wrapping`, which the fit only sets once both logos have already gone.
-     2. every direct child keeps its natural width (`flex: 0 0 auto`). Without this the buttons would
-        quietly squeeze themselves on a narrow window instead of overflowing, the row would always
-        "fit", and no logo would ever be dropped — and the width measurement would be measuring the
-        squeezed sizes, not the real ones.
-     3. the two spacers are the exception: they grow from zero, split the free space evenly and so
-        centre the button block. In the two-row fallback they collapse to nothing (the rows are centred
-        by justify-content there) but they stay in the DOM, so the measured row cost does not change
-        between the two modes. */
-  header { flex-wrap: nowrap; }
-  header > :global(*) { flex: 0 0 auto; }
-  header > :global([data-headbar='spacer']) { flex: 1 1 0%; }
-  header.is-wrapping { flex-wrap: wrap; justify-content: center; }
-  header.is-wrapping > :global([data-headbar='spacer']) { flex: 0 0 0%; }
-
-  /* Indeterminate voortgangsbalk (schuift herhaald over de volle breedte). */
+  /* Indeterminate progress bar (repeats across the full width). */
   .progress-bar { width: 35%; will-change: transform; animation: lux-progress 1.15s ease-in-out infinite; }
   @keyframes lux-progress {
     0%   { transform: translateX(-110%); }
@@ -1935,38 +1640,15 @@
     .progress-bar { animation-duration: 0.01ms; width: 100%; opacity: 0.6; }
   }
 
-  /* ── THE ZONE GRID — the original's rough order (plan "Svelte UI in the AnyLogic order", phase 1) ──
-     The original app lays its screens out like this (measured off screenshots-anylogic\chrome_qj2sOwbncI.png,
-     a 2500 px window: left rail 0-18 %, map 18.7-67 %, right rail 68.8-99 %):
+  /* Three zones, roughly matching the original's layout: left rail (scenario/types/card), map, right
+     rail (results tabs). --lux-header-offset clears more than the rails' own padding-top, since it also
+     covers things that float OVER the map (notices, the mode title, the building picker); that token
+     lives in lux-tokens.css.
 
-         ┌──────────┬─────────────────────┬─────────────────────┐
-         │ Z1 rail  │ Z3 map              │ Z2 rail             │
-         │ scenario │ (shows through)     │ results tabs        │
-         │ + types  │                     │                     │
-         │ + card   │                     │                     │
-         └──────────┴─────────────────────┴─────────────────────┘
-
-     THE TOP STRIP (Z6) IS GONE — smaakronde 1, Auke 26 juli. Its grid row went with it, so the rails now
-     start directly under the header (padding-top = --lux-header-gap) and no empty band is left behind.
-     --lux-header-offset still counts the old strip in, so the things that float OVER the map (meldingen,
-     de modus-titel, de pand-kiezer) clear 52 px more than the rails do; that token lives in lux-tokens.css
-     and is left alone. The legenda and the sun clock are no longer among them — since 27 July (Auke) they
-     are buttons IN the top bar, not controls floating over the map.
-
-     From lg up this <main> IS that grid; the column widths are the --lux-rail-* tokens, so one place
-     decides them and the components that have to clear a rail can read --lux-dock-left-clear /
-     --lux-dock-right-clear instead of hardcoding 360 / 464 px.
-
-     WHAT STAYS DIFFERENT ON PURPOSE (ground rule 3 — the web version wins where it is nicer): the map
-     is NOT inside the middle column. It is full-bleed behind the whole grid and the two rails float
-     over it, which AnyLogic cannot do. The grid only decides where the rails sit and how wide they
-     are; the middle column is the air between them, and that air is where the map shows through.
-     Nothing that floats today was un-floated. Below lg everything stacks in document order, unchanged.
-
-     Replaces the previous absolute docking (top/bottom/left/right + fixed widths). The rails start at
-     padding-top = --lux-header-gap (72px with an unwrapped header), directly under the header.
-     Measured on a 1600x900 window before the strip was removed: strip at y=72, rails at y=124, columns
-     336 / 776 / 440; the columns are unchanged, only the strip row is gone. */
+     The map is intentionally NOT a grid column: it's full-bleed behind the whole grid, with both rails
+     floating over it — the grid only decides the rails' width via the --lux-rail-* tokens, which
+     components that need to clear a rail read as --lux-dock-left-clear / --lux-dock-right-clear. Below
+     `lg` everything stacks in document order instead. */
   @media (min-width: 1024px) {
     .zone-grid {
       display: grid;
@@ -1985,23 +1667,18 @@
     .panel-dock.panel-left { grid-area: rail-left; padding-right: var(--lux-space-1); }
     .panel-dock.panel-right { grid-area: rail-right; padding-left: var(--lux-space-1); }
   }
-  /* Wide screens give the results rail more width, so the chosen chart gets something like the roomy
-     canvas the original has — there the right column is ~30 % of the window. Was 560px from 1600px up;
-     now --lux-rail-right-w-wide (600px) from 1700px up, because at exactly 1600 the map column was left
-     with 616px against 600px of results, and then the map is no longer the middle of anything.
-     Measured: 1600px window -> columns 336 / 776 / 440; 1700px -> 336 / 716 / 600. */
+  /* Wide screens give the results rail more width, for a roomier chart canvas, matching the original's
+     ~30% right column. */
   @media (min-width: 1700px) {
     .zone-grid { grid-template-columns: var(--lux-rail-left-w) minmax(0, 1fr) var(--lux-rail-right-w-wide); }
   }
 
-  /* Auke, 27 Jul: the rails scroll, but show no scrollbar — the thin bar on the inner edge of each rail
-     was reading as a seam down the middle of the screen. Wheel, trackpad, keyboard and drag-select all
-     keep working; only the visible track is gone. Popovers keep their `lux-scroll` bar, because there
-     the bar is the only hint that the list continues. */
+  /* Rails scroll without a visible scrollbar — wheel/trackpad/keyboard/drag-select all still work.
+     Popovers keep their scrollbar since it's the only hint a list continues. */
   .panel-dock { scrollbar-width: none; }
   .panel-dock::-webkit-scrollbar { display: none; }
 
-  /* gr_filterOverlay: de klik-blokkade over het scenario/slider-gebied tijdens FILTER-modus. */
+  /* Click-blocker over the scenario/slider area during FILTER mode. */
   .filter-blocker {
     position: absolute;
     inset: 0;
@@ -2021,7 +1698,4 @@
     line-height: 1.4;
     color: var(--lux-text-muted);
   }
-
-  /* De .lg-*-swatches stonden hier voor de Legenda-popover in de kop; die popover is weg (smaakronde 1).
-     MapView heeft zijn eigen kopie voor de kaart-uitleesvensters — die blijft daar staan. */
 </style>

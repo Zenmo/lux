@@ -78,6 +78,16 @@ public class GenericCompanyBuilder {
                 gisBuilder.f_connectGCToExistingBuilding(companyGC, existingBuilding, genericCompany);
             }
             companyGC.p_floorSurfaceArea_m2 += genericCompany.address_floor_surface_m2();
+            // Bouwjaar, OLDEST wins — same rule as ZormCompanyBuilder applies to its survey panden, and 0 is
+            // "unset" so it only ever loses. Sits OUTSIDE the new-GC block on purpose, next to the floor-area
+            // accumulator: this loop runs once per building row and several rows can share one connection
+            // (the findFirst dedupe above), so the year has to be combined per row rather than set once at
+            // creation.
+            Integer bouwjaar = genericCompany.build_year();
+            if (bouwjaar != null && bouwjaar > 0
+                    && (companyGC.p_buildYear <= 0 || bouwjaar < companyGC.p_buildYear)) {
+                companyGC.p_buildYear = bouwjaar;
+            }
         }
         remainingTotals.finalizeRemainingTotalsDistributionCompanies();
         for (GridConnection GCcompany : generic_company_GCs) {

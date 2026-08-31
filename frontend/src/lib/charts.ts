@@ -1,19 +1,15 @@
-// ECharts option builders from the toUiJson payload, themed with LUX dataviz tokens + DESIGN.md §8 rules:
-// grid = --lux-border, axis labels = --lux-text-faint (12px), series colours from dataviz, series differ in
-// SHAPE (solid vs dashed) not colour alone, capacity = red dashed line + right-edge label.
+// ECharts option builders from the toUiJson payload, themed with LUX dataviz tokens (DESIGN.md §8): grid =
+// --lux-border, axis labels = --lux-text-faint, series differ in SHAPE (solid vs dashed) not colour alone,
+// capacity = a red dashed line with a right-edge label.
 //
-// The builders return ECharts option objects; ChartPanel consumes them via `build: () => option` and reuses the
-// instance (setOption), so switching a chart's mode just re-runs the builder. Return type is left as the
-// inferred option literal (assignable to ChartPanel's `() => any`); the JS↔TS boundary import of `cssVar` from
-// format.js is fine under moduleResolution:bundler.
+// ChartPanel consumes a builder's return via `build: () => option` and calls setOption again on re-render, so
+// switching a chart's mode just re-runs the builder.
 import { cssVar } from './format.js'
 import { t, tf } from './i18n/labels.js'
 import type { LabelKey } from './i18n/labels.js'
 
-// A-16 sweep (27 Jul 2026): every user-visible text in this file reads from the string table, so the NL/EN
-// header switch reaches the chart internals too (series names, axis names, capacity markers, tooltips). The
-// option builders are called from `$derived` in the panels, and `t()` reads the reactive language state on
-// every call, so a switch re-renders the charts without a reload.
+// Every user-visible string reads from the string table via t()/tf(), which reads the reactive language state
+// on every call, so an NL/EN switch re-renders the charts without a reload.
 
 // ---- payload shapes (subset of the toUiMap contract we plot) --------------------------------------------------
 export interface WeekSlice {
@@ -61,7 +57,7 @@ export interface NetLoadData {
   peakFeedin_kW?: number | null
 }
 export type NetLoadMode = 'jaar' | 'seizoen' | 'dagnacht' | 'week'
-/** ChartBatteries: één weekslice uit de serializer (piekweek bij storeTotalAssetFlows, anders vaste week). */
+/** One week slice from the serializer: the peak week when storeTotalAssetFlows is on, otherwise a fixed week. */
 export interface BatteryWeek {
   label?: string | null
   weekStart_h?: number | null
@@ -81,9 +77,9 @@ export interface BatteriesData {
   summerWeek?: BatteryWeek | null
   winterWeek?: BatteryWeek | null
 }
-/** Periode-keuze van ChartBatteries (radio_period case 3/1/2; "live" bestaat headless niet). */
+/** ChartBatteries' period choice; "live" does not exist headless. */
 export type BatteryMode = 'jaar' | 'winter' | 'zomer'
-/** ChartCO2: één drager uit het co2-serializerblok (maandreeks + jaartotaal, in kg). */
+/** One carrier from the CO2 serializer block: a monthly series plus a year total, in kg. */
 export interface Co2Carrier {
   carrier?: string
   monthly_kg?: number[] | null
@@ -92,10 +88,10 @@ export interface Co2Carrier {
 export interface Co2Data {
   carriers?: Co2Carrier[] | null
 }
-/** Drager-selectie van ChartCO2 (cb_energyCarrierSelection): een enum-naam of p_totalName = 'Totaal'. */
+/** ChartCO2's carrier selection: an enum name, or 'Totaal' for the sum across all carriers. */
 export type Co2Selection = string
-// ---- L5.3: kosten-payloadvormen (serializer modelCostsOf/gcCostsOf) ---------------------------------------------
-/** ChartEnergyCosts: één drager uit het energy-kostenblok (maandreeksen + jaartotalen, in euro's). */
+// ---- cost payload shapes ----------------------------------------------------------------------------
+/** One carrier from the energy-costs block: monthly series plus year totals, in euros. */
 export interface EnergyCostCarrier {
   carrier?: string
   monthlyImport_eur?: number[] | null
@@ -106,7 +102,7 @@ export interface EnergyCostCarrier {
 export interface EnergyCostsData {
   carriers?: EnergyCostCarrier[] | null
 }
-/** ChartCAPEXAndOPEX: één actief asset-type met catalogus-levensduur en jaarlijkse CAPEX/OPEX. */
+/** One active asset type: its catalog lifetime and yearly CAPEX/OPEX. */
 export interface CapexOpexAsset {
   asset?: string
   count?: number | null
@@ -118,7 +114,7 @@ export interface CapexOpexAsset {
 export interface CapexOpexData {
   assets?: CapexOpexAsset[] | null
 }
-/** ChartConnectionCosts: de vier jaarcomponenten + de maandopbouw van de stapelstaafjes. */
+/** The four yearly connection-cost components, plus their monthly breakdown for the stacked bars. */
 export interface ConnectionCostsData {
   physical_eurpyr?: number | null
   contract_eurpyr?: number | null
@@ -130,14 +126,14 @@ export interface ConnectionCostsData {
   monthlyTransport_eur?: number[] | null
   monthlyPeak_eur?: number[] | null
 }
-/** ChartTotalCosts: de drie jaarposten + som. */
+/** The three yearly cost totals, plus their sum. */
 export interface TotalCostsData {
   energy_eurpyr?: number | null
   connection_eurpyr?: number | null
   capexOpex_eurpyr?: number | null
   total_eurpyr?: number | null
 }
-/** Het kostenblok: model-scope (energy+capexOpex) of per-GC (ook connection+total). */
+/** The costs block: model-scope carries energy + capexOpex; per-connection also carries connection + total. */
 export interface CostsData {
   tariffsAvailable?: boolean
   energy?: EnergyCostsData | null
@@ -146,17 +142,10 @@ export interface CostsData {
   total?: TotalCostsData | null
 }
 
-// ---- E5: type scale and font, read from the tokens ------------------------------------------------------------
-// ECharts draws to a canvas and cannot read CSS custom properties, so the tokens are resolved here at build
-// time — exactly the way every colour in this file already is (cssVar). Two rules from lux-tokens.css apply:
-//   - the type scale is 12/13/15/18/24/34/48 px and text is NEVER smaller than 12 px (lux-tokens.css:42).
-//     The E0 audit counted 17 values below that floor in this file (3 x 10 px, 14 x 11 px); they all land on
-//     --lux-text-xs, and every other fontSize in the file reads the same token instead of a literal 12.
-//   - all chart text follows --lux-font-body, which is Source Sans 3 since 27 juli (Auke: three fonts only —
-//     the Holon faces stay for display titles and headings, body and UI text moved to Source Sans 3). It read
-//     HOLONline2 until then. Nothing set fontFamily before, so every label rendered in the canvas default
-//     sans-serif; the token is what is read here, so this line follows the token wherever it goes next.
-// STYLE VALUES ONLY: the strings of this file are A-19 ground; the two token names below are the only ones added.
+// ---- Type scale and font, read from the design tokens -----------------------------------------------------
+// ECharts draws to a canvas and cannot read CSS custom properties, so tokens are resolved here at build time,
+// the same way every colour in this file is (cssVar). Chart text is never smaller than --lux-text-xs and
+// always follows --lux-font-body, matching the rest of the UI.
 function chartFontSize(): number {
   return parseFloat(cssVar('--lux-text-xs')) || 12
 }
@@ -164,12 +153,10 @@ function chartTextStyle() {
   return { fontFamily: cssVar('--lux-font-body'), fontSize: chartFontSize() }
 }
 
-// Non-colour cue for the bar / stacked-bar / pie series (E0 audit §7 row 9: those series carried the "which
-// series is this" distinction in the legend swatch COLOUR alone, which a colourblind reader cannot use — the
-// line charts were already correct, solid vs dashed). ECharts paints a decal over the fill AND repeats it on
-// the legend symbol, so one hatch keys the legend, the bar and the prose chip in ResultsPanel at once.
-// Numbers only: symbol ('rect') and ink (20 % black) are ECharts' own defaults, so no string literal enters
-// this file. Angle is the discriminator, and it survives complete colour loss.
+// Non-colour cue for bar / stacked-bar / pie series, so a colourblind reader isn't relying on legend swatch
+// colour alone (line charts already differ by solid vs dashed). ECharts paints this decal over the fill and
+// repeats it on the legend symbol, keying the legend, the bar and the ResultsPanel chip together. The angle is
+// the discriminator; symbol and ink are ECharts' own defaults.
 const DECAL: ReadonlyArray<Record<string, unknown>> = [
   { dashArrayX: [1, 0], dashArrayY: [4, 4], rotation: Math.PI / 4 },   // 0  hatch, 45 degrees
   { dashArrayX: [1, 0], dashArrayY: [4, 4], rotation: -Math.PI / 4 },  // 1  hatch, 135 degrees
@@ -361,13 +348,12 @@ export function yearHandleLabel(h: number): string {
 /**
  * Split a signed series at its zero crossings, so the two clamped halves never share a stretch of x.
  *
- * Feedback batch 4, "there is import and export in the graph between two samples I can hover over. This
- * should not be possible": between two neighbouring samples of opposite sign the chart drew BOTH fills over
- * the WHOLE gap — the afname half ran +700 → 0 across it while the teruglevering half ran 0 → -3000 across
- * that same stretch. Inserting the point where the line actually crosses zero gives each half its own
- * sub-interval: left of the crossing only one is non-zero, right of it only the other, and they touch at
- * exactly one x. The net line is built from the same list, so all three series share one set of x values and
- * one axis pointer lands on all of them.
+ * Without this, two neighbouring samples of opposite sign would have both fills drawn over the whole gap
+ * between them — e.g. the afname half running +700 → 0 across it while the teruglevering half runs 0 → -3000
+ * across that same stretch, so a hover between them could show both at once. Inserting the point where the
+ * line actually crosses zero gives each half its own sub-interval: left of the crossing only one is non-zero,
+ * right of it only the other, and they touch at exactly one x. The net line is built from the same list, so
+ * all three series share one set of x values and one axis pointer lands on all of them.
  */
 function withZeroCrossings(pts: ReadonlyArray<readonly [number, number]>): Array<[number, number]> {
   const out: Array<[number, number]> = []
@@ -384,12 +370,11 @@ function withZeroCrossings(pts: ReadonlyArray<readonly [number, number]>): Array
 }
 
 /**
- * The net-load line over the two clamped halves (feedback batch 4: "can you draw a line that represents the
- * net load, besides the import and export in the same graph?"). It carries the SAME numbers as the fills —
- * above zero it runs along the top of the afname area, below zero along the bottom of the teruglevering one —
- * but as ONE continuous trace in the theme's own ink, so the balance can be followed straight through zero
- * instead of being read off two fills that each stop at the axis. It is also the series the tooltip quotes:
- * it is the only one of the three that holds the true value at every x.
+ * The net-load line over the two clamped halves. It carries the SAME numbers as the fills — above zero it
+ * runs along the top of the afname area, below zero along the bottom of the teruglevering one — but as ONE
+ * continuous trace, so the balance can be followed straight through zero instead of being read off two fills
+ * that each stop at the axis. It is also the series the tooltip quotes: the only one of the three that holds
+ * the true value at every x.
  */
 function netLineSeries(pts: ReadonlyArray<readonly [number, number]>, width: number) {
   return {
@@ -399,31 +384,23 @@ function netLineSeries(pts: ReadonlyArray<readonly [number, number]>, width: num
   }
 }
 
-// WHY NO `sampling: 'lttb'` ON THE THREE BALANCE SERIES, measured on the running app (20 Aug 2026):
-// lttb re-samples each series SEPARATELY, on its own y values, and it hands the tooltip the sampled point.
-// With 418 interpolated zero points now in the year series, the bucket that covers a deep export hour could
-// return the CROSSING instead of the trough - hovering hour 2121 (true -15.765 kW) read "0 kW (afname)",
-// which is the very complaint of feedback batch 4. Both builders already downsample in JS before ECharts sees
-// the data (the year one to 3h buckets keyed on the largest |value|, so the sign extreme survives), so lttb
-// was a second, different reducer stacked on a deliberate first one. Dropping it makes the drawn line, the
-// crossings and the quoted number the same numbers: ~3.3k points over three line series, which ECharts draws
-// without breaking a sweat.
+// No `sampling: 'lttb'` on the three balance series: lttb re-samples each series SEPARATELY on its own y
+// values and hands the tooltip the sampled point, so a bucket covering a deep export hour could return the
+// zero-crossing instead of the trough. Both builders already downsample in JS before ECharts sees the data
+// (the year one to 3h buckets keyed on the largest |value|, preserving the sign extreme), so lttb would be a
+// second, conflicting reducer on top of a deliberate first one — dropped so the drawn line, the crossings and
+// the quoted tooltip value agree.
 
 /**
- * THE NAME EVERY TOGGLEABLE SERIES CARRIES, in one place.
+ * The name every toggleable series carries, in one place.
  *
  * The legend under a chart in the results column is clickable, and a click hides the series it names through
- * ECharts' `legend.selected`, which addresses a series BY NAME. So the name is now a contract between this
- * file and ResultsPanel, not an incidental string: read it from here on both sides and the two cannot drift.
+ * ECharts' `legend.selected`, which addresses a series BY NAME. The name is a contract between this file and
+ * ResultsPanel: both sides read it from here so they cannot drift apart.
  *
- * Two of these were drifting already. `yearBalanceOption` hardcoded the Dutch 'teruglevering'/'afname' while
- * `windowBalanceOption` built the same two names through `t()`, so on the English interface the same two
- * series were called different things depending only on the chosen period - invisible until something started
- * addressing them by name. Both read `t()` now.
- *
- * The label a legend ROW shows is a separate matter and stays where it was: `gridCurveRows` names the
- * day/night and week/weekend curves 'Overdag' / 'Weekdagen' while the chart calls those series 'overdag' /
- * 'weekdagen'. The row keeps its own wording and addresses the series through `ldc(key)`, so no text moves.
+ * The label a legend ROW shows is a separate matter: `gridCurveRows` names the day/night and week/weekend
+ * curves 'Overdag' / 'Weekdagen' while the chart calls those series 'overdag' / 'weekdagen'. The row keeps its
+ * own wording and addresses the series through `ldc(key)`, so no text moves.
  */
 export const seriesName = {
   consumption: (): string => 'verbruik',
@@ -456,13 +433,11 @@ export const seriesName = {
 } as const
 
 /**
- * The series that carries a chart's REFERENCE lines - the zero rule and the contracted-capacity envelope.
- *
- * They used to hang off the 'teruglevering' and 'afname' series, which was harmless until those two became
- * toggleable: hiding the export half took the zero rule down with it, and hiding the import half took the
- * capacity envelope. Measured on the running chart: an ECharts series with `data: []` still draws its
- * markLine, so the reference lines get a carrier of their own. It is never named in a `legend.selected` map,
- * so no legend row can switch it off - which is right, because a reference line is the frame, not a reading.
+ * The series that carries a chart's REFERENCE lines — the zero rule and the contracted-capacity envelope.
+ * It gets its own empty-data series (ECharts still draws a markLine on `data: []`) rather than hanging off the
+ * 'teruglevering'/'afname' series, so toggling either of those off in the legend cannot take the reference
+ * lines down with it. It is never named in `legend.selected`, so no legend row can switch it off either — a
+ * reference line is the frame, not a reading.
  */
 function decorSeries(lines: Array<Record<string, unknown>>) {
   return { name: '__decor', type: 'line', data: [] as number[][], silent: true,
@@ -498,8 +473,8 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData, ran
   const netName = netSeries.name
   const green = cssVar('--dv-batt') // #009988 teal/green (Tol Vibrant, colourblind-safe)
   const red = cssVar('--dv-cap')    // #cc3311
-  // Gecontracteerde-capaciteit-envelop (zelfde bron/stijl als ChartNetbelasting): +afname / -teruglevering,
-  // gestreept = geschat. Betekenis via SHAPE (streeplijn) + label, niet kleur alleen.
+  // Contracted-capacity envelope (same source/style as ChartNetbelasting): +offtake / -feedin, dashed =
+  // estimated. Meaning via SHAPE (dashed line) + label, not colour alone.
   const c = caps || {}
   const del = c.contractedDeliveryCapacity_kW, feed = c.contractedFeedinCapacity_kW
   const delKnown = c.deliveryCapacityKnown ?? false, feedKnown = c.feedinCapacityKnown ?? false
@@ -518,7 +493,7 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData, ran
     animation: false,
     textStyle: chartTextStyle(),
     grid: { left: 60, right: 16, top: 12, bottom: 46 },
-    // Sleepbare periode-selector (geen wheel-zoom -> kaapt de pagina-scroll niet); binnen-drag pant wanneer ingezoomd.
+    // Draggable period selector (no wheel-zoom, so it doesn't hijack page scroll); dragging inside pans once zoomed in.
     dataZoom: [
       {
         type: 'slider', xAxisIndex: 0, height: 14, bottom: 6,
@@ -538,8 +513,8 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData, ran
       valueFormatter: (v: number) => `${Math.round(v)} kW`,
       formatter: (ps: Array<{ seriesName?: string; value: [number, number] }>) => {
         const h = ps[0].value[0]
-        // Feedback batch 4: this read ps[0] — the TERUGLEVERING half — so every import hour was quoted as
-        // "0 kW (afname)", because that half is clamped to 0 above the axis. netAt asks the net line instead.
+        // ps[0] would be the feedin half, clamped to 0 above the axis — every import hour would read "0 kW".
+        // netAt reads the net line instead, which holds the true value on both sides of zero.
         const kW = netAt(ps, netName)
         const dir = t(kW < 0 ? 'common.feedin' : 'common.offtake')
         const day = Math.floor(h / 24) + 1
@@ -591,11 +566,9 @@ export function weekOption(week: WeekSlice | undefined | null) {
   }
 }
 
-// ChartSankey — the whole-area energy flow diagram. Faithful port of ChartSankey/Functions.java f_addFlows: an
-// edge is drawn only when its MWh value exceeds AnyLogic's 0.001 threshold; nodes appear only if an edge touches
-// them. Values are exact engine getters (self-consumption + per-carrier grid import/export). Colours use LUX
-// dataviz tokens (the frontend's own palette) rather than the old AnyLogic colours; the flow VALUES are faithful.
-// The node ids stay English/internal; the DISPLAYED name comes from the string table (A-16 sweep).
+// ChartSankey — the whole-area energy flow diagram. An edge is drawn only when its value exceeds a 0.001 MWh
+// threshold; nodes appear only if an edge touches them. Node ids stay English/internal; the displayed name
+// comes from the string table.
 export const SANKEY_NODE = {
   ownGeneration: '--dv-pv',
   consumption: '--dv-base',
@@ -611,8 +584,8 @@ const sankeyName = (id: keyof typeof SANKEY_NODE): string => t(`chart.sankey.${i
 
 export function sankeyOption(s: SankeyData | undefined | null) {
   const d = s || {}
-  const EPS = 0.001 // AnyLogic threshold: only draw a flow above 0.001 MWh
-  // [source, target, value] in the AnyLogic f_addFlows order.
+  const EPS = 0.001 // only draw a flow above 0.001 MWh
+  // [source, target, value]
   const candidates: Array<[keyof typeof SANKEY_NODE, keyof typeof SANKEY_NODE, number]> = [
     ['ownGeneration', 'consumption', d.selfConsumed_MWh ?? 0],
     ['importElectricity', 'consumption', d.importElectricity_MWh ?? 0],
@@ -628,10 +601,9 @@ export function sankeyOption(s: SankeyData | undefined | null) {
     .map(([source, target, v]) => ({ source: sankeyName(source), target: sankeyName(target), value: v, srcId: source, tgtId: target }))
   const used = new Set<keyof typeof SANKEY_NODE>()
   for (const l of links) { used.add(l.srcId); used.add(l.tgtId) }
-  // A SINK'S NAME SITS INSIDE THE PICTURE. ECharts labels every node on its right, which puts the last
-  // column's text off the diagram and against the panel edge, where it wraps or is clipped in a rail this
-  // narrow. The nodes that are only ever a target are labelled on their left instead, so both columns read
-  // inward and the diagram keeps its full width. Feedback batch 2.
+  // A sink's name sits inside the picture. ECharts labels every node on its right by default, which would put
+  // the last column's text off the diagram against the panel edge, where it wraps or clips in a rail this
+  // narrow. Nodes that are only ever a target are labelled on their left instead, so both columns read inward.
   const isSink = (id: keyof typeof SANKEY_NODE): boolean => links.every((l) => l.srcId !== id)
   const data = [...used].map((id) => ({
     name: sankeyName(id),
@@ -665,19 +637,18 @@ export function sankeyOption(s: SankeyData | undefined | null) {
   }
 }
 
-// ChartNetbelasting — net-load duration curves (belastingduurkrommes). Faithful port of ChartNetbelasting/
-// Functions.java f_addDataToPlots: the ELECTRICITY balance sorted from peak delivery (+kW, left) down to peak
-// feed-in (-kW, right). `mode` selects the AnyLogic sub-plot (jaar / zomer+winter / dag+nacht / weekdag+weekend).
-// The curves are already engine-sorted + downsampled in the serializer; x is the duration as a % of the period.
-// Contracted-capacity envelope: +delivery / -feed-in reference lines, dashed+faint when the capacity is estimated
-// (AnyLogic: "Geschatte ..." vs "Gecontracteerde ..."), matching the known/estimated styling of the original.
+// ChartNetbelasting — net-load duration curves: the electricity balance sorted from peak delivery (+kW, left)
+// down to peak feed-in (-kW, right). `mode` selects the sub-plot (year / summer+winter / day+night /
+// weekday+weekend). The curves are already sorted and downsampled in the serializer; x is the duration as a %
+// of the period. Contracted-capacity envelope: +delivery / -feed-in reference lines, dashed+faint when the
+// capacity is estimated rather than contracted.
 function durationSeries(name: string, curve: DurationCurve | null | undefined, color: string, dashed = false) {
   const arr = curve?.kW || []
   const hours = curve?.hours || 0
   const n = arr.length
-  // x = the point's position on the AnyLogic hour-axis; the samples are uniformly index-sampled, so map the
-  // downsampled index back onto [0, hours]. Different-length sub-curves (weekday vs weekend) thus keep their
-  // true relative widths instead of both being stretched to full width.
+  // x = the point's position on the hour axis; samples are uniformly index-sampled, so map the downsampled
+  // index back onto [0, hours]. Different-length sub-curves (weekday vs weekend) keep their true relative
+  // widths instead of both being stretched to full width.
   return {
     name, type: 'line', showSymbol: false, sampling: 'lttb',
     data: arr.map((y, i) => [n > 1 ? (i / (n - 1)) * hours : 0, y]),
@@ -692,7 +663,7 @@ export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadM
   const green = cssVar('--dv-cat-1')
   const cap = cssVar('--dv-cap')
 
-  // AnyLogic ChartNetbelasting colours the first plotted curve blue, the second green (setColor 0/1).
+  // The first plotted curve is blue, the second green.
   let series: ReturnType<typeof durationSeries>[]
   if (mode === 'seizoen') {
     series = [
@@ -718,14 +689,13 @@ export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadM
   const feed = d.contractedFeedinCapacity_kW
   const delKnown = d.deliveryCapacityKnown ?? false
   const feedKnown = d.feedinCapacityKnown ?? false
-  // EACH LIMIT IS ITS OWN SERIES, not a markLine riding on the first curve. Two reasons, both from the
-  // clickable legend: hanging them on curve 0 meant switching that curve off switched the limits off with it,
-  // and a limit that no series carries has no name for a legend row to address. Empty data, markLine only.
+  // Each limit is its own series (empty data, markLine only) rather than a markLine riding on the first curve:
+  // hanging it on curve 0 would switch the limit off along with that curve, and a limit with no series has no
+  // name for a legend row to address.
   //
-  // AND A LIMIT IS LEFT OUT, not deselected. `legend.selected` is how every other series here is switched off,
-  // but measured on the running chart it does NOT reach a markLine whose series has no data: the row said OFF,
-  // the option said false, and the dashed line and its label were still drawn - byte-identical PNG. So the
-  // limits are filtered at build time instead, which is why this builder takes `hidden` at all.
+  // A limit is left out at build time rather than deselected through `legend.selected`: ECharts does not apply
+  // `legend.selected` to a markLine whose series carries no data, so that route silently keeps drawing the
+  // dashed line and its label. Filtering `hidden` here is why this builder takes that argument at all.
   const capSeries: Array<Record<string, unknown>> = []
   const capOn = (name: string): boolean => !hidden.includes(name)
   if (del != null && isFinite(del) && del > 0 && capOn(seriesName.capDelivery(delKnown))) {
@@ -777,10 +747,8 @@ function uur(h: number): string {
 
 // ---- ChartBatteries (L5.1) ------------------------------------------------------------------------------------
 
-// Batterij-SOC. Jaar = de daggemiddelde/kwartier-SOC-reeks uit getBatteriesSOCts_fr (f_addSOC_total r.4-7);
-// zomer/winter = de piekweek-slice (f_addSOC_Week r.20-49: zomer rond de hoogste invoeding, winter rond de
-// hoogste afname). Y = SOC-fractie 0..1, als % gelabeld. Kleur --dv-batt (origineel:
-// uI_Results.v_electricityBaseloadDemandColor — LUX-palet i.p.v. de AnyLogic-kleur; de WAARDEN zijn faithful).
+// Battery SOC. Year = the quarter-hourly SOC series; summer/winter = the peak-week slice (summer around the
+// highest feed-in, winter around the highest offtake). Y = SOC fraction 0..1, labelled as %.
 export function batterySocOption(b: BatteriesData | undefined | null, mode: BatteryMode = 'jaar') {
   const d = b || {}
   const batt = cssVar('--dv-batt')
@@ -791,8 +759,8 @@ export function batterySocOption(b: BatteriesData | undefined | null, mode: Batt
   if (mode === 'jaar') {
     const res = d.socResolution_h || 0.25
     const src = d.socYear_fr || []
-    // 35.040 kwartierpunten -> per 3-uur-bucket het min- ÉN maxpunt behouden (SOC-excursies mogen niet
-    // wegmiddelen; zelfde payload-motief als de 3h-bucketing van de jaarbalans-grafiek hierboven).
+    // Keep both the min and max point per 3h bucket so SOC excursions don't get averaged away — same
+    // reasoning as the year-balance chart's 3h bucketing above.
     const bucket = Math.max(1, Math.round(3 / res))
     pairs = []
     for (let i = 0; i < src.length; i += bucket) {
@@ -810,8 +778,8 @@ export function batterySocOption(b: BatteriesData | undefined | null, mode: Batt
   } else {
     const week = mode === 'zomer' ? d.summerWeek : d.winterWeek
     const soc = week?.soc_fr || []
-    // x-stap uit de reekslengte: de slice is door de getPeakWeekStart_h-clamp (J_RapidRunData r.760-763)
-    // altijd exact 7*24 h, dus 168/lengte = de echte signaalresolutie (0,25 h bij kwartierdata).
+    // x-step from the series length: the slice is always exactly 7*24 h, so 168/length is the true signal
+    // resolution (0.25 h for quarter-hourly data).
     const wres = soc.length ? 168 / soc.length : 0.25
     pairs = soc.map((v, i) => [i * wres, v])
     xMax = 168; interval = 24
@@ -847,10 +815,8 @@ export function batterySocOption(b: BatteriesData | undefined | null, mode: Batt
   }
 }
 
-// "Netto belasting net" in de batterij-piekweek (f_addElectricityGridLoad_Week r.266-366): netto vermogen
-// (origineel lijndikte 4.0) + de leverings-/terugleveringscapaciteits-envelop (dikte 1). Labels verbatim
-// r.268-280: "Piek leveringscapaciteit" wanneer gecontracteerd bekend, anders "Geschatte piek ...capaciteit";
-// het origineel wisselt daarvoor van kleur (known/estimated) — hier gestreept = geschat, zoals de andere kaarten.
+// Net grid load in the battery peak week: the net-power line plus the delivery/feed-in capacity envelope.
+// Dashed = estimated, matching the other capacity charts.
 export function batteryWeekLoadOption(week: BatteryWeek | undefined | null, caps?: NetLoadData) {
   const w = week || {}
   const net = cssVar('--dv-net')
@@ -859,7 +825,7 @@ export function batteryWeekLoadOption(week: BatteryWeek | undefined | null, caps
   const feedKnown = caps?.feedinCapacityKnown ?? false
   const delLabel = t(delKnown ? 'chart.batteries.peakDelivery' : 'chart.batteries.peakDeliveryEst')
   const feedLabel = t(feedKnown ? 'chart.batteries.peakFeedin' : 'chart.batteries.peakFeedinEst')
-  // x-stap per reeks uit de lengte (slices/weekaccumulatoren beslaan altijd exact 168 h — zie batterySocOption).
+  // x-step per series from its length — slices always cover exactly 168 h, see batterySocOption.
   const toXY = (arr: number[] | null | undefined) => {
     const a = arr || []
     const res = a.length ? 168 / a.length : 0.25
@@ -876,7 +842,7 @@ export function batteryWeekLoadOption(week: BatteryWeek | undefined | null, caps
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => (h >= 168 ? '' : `d${Math.round(h / 24) + 1}`) },
     },
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
-    // Reeks-volgorde als het origineel (r.315-321): eerst de envelop, dan het (dikkere) netto vermogen.
+    // Series order: the capacity envelope first, then the (thicker) net-power line on top.
     series: [
       { name: delLabel, type: 'line', showSymbol: false, data: toXY(w.deliveryCapacity_kW),
         lineStyle: { width: 1, color: cap, type: delKnown ? 'solid' : 'dashed' } },
@@ -890,7 +856,7 @@ export function batteryWeekLoadOption(week: BatteryWeek | undefined | null, caps
 
 // ---- ChartCO2 (L5.2) --------------------------------------------------------------------------------------------
 
-// f_getECName (UI_Results/Functions.java r.289-306) — de NL-dragernamen, verbatim.
+// The carrier display names, one string-table key per enum value.
 export const EC_NAME: Readonly<Record<string, LabelKey>> = {
   ELECTRICITY: 'carrier.electricity',
   HEAT: 'carrier.heat',
@@ -905,9 +871,8 @@ export function ecName(carrier: string): string {
   return k ? t(k) : carrier
 }
 
-// Dragerkleuren: LUX-tokens, per drager DEZELFDE toewijzing als de sankey-importknopen (consistentie binnen het
-// panel). Origineel: uI_Results.cm_consumptionColors (lightGreen/peru/(212,186,157)/(132,132,132)/dodgerBlue/
-// (170,39,4)) — kleuren zijn LUX-palet, de WAARDEN zijn faithful. IRON_POWDER zit niet in de sankey -> --dv-cat-6.
+// Carrier colours: the same token assignment as the sankey import nodes, for consistency within the panel.
+// IRON_POWDER has no sankey counterpart, so it gets its own token.
 const CO2_CARRIER_COLOR: Readonly<Record<string, string>> = {
   ELECTRICITY: '--dv-cat-2',
   METHANE: '--dv-cat-4',
@@ -917,12 +882,9 @@ const CO2_CARRIER_COLOR: Readonly<Record<string, string>> = {
   IRON_POWDER: '--dv-cat-6',
 }
 
-// c_monthsOfTheYear (ChartCO2/Variables.xml) — verbatim, incl. "Mar" (niet "mrt").
-// A-16 sweep: this now reads the shared 12 short-month rows, which spell March "Mrt" — the one Dutch
-// character this sweep changed (the source's "Mar" was a typo the remake carried).
 const CO2_MONTHS = monthsShort
 
-/** Maandreeks (kg) voor de selectie: één drager, of 'Totaal' = de elementgewijze som (f_setChartCO2Values r.216-218). */
+/** Monthly series (kg) for the selection: one carrier, or 'Totaal' for the sum across all carriers. */
 export function co2MonthlyKg(co2: Co2Data | undefined | null, selected: Co2Selection): number[] {
   const carriers = co2?.carriers || []
   const sum = new Array<number>(12).fill(0)
@@ -934,18 +896,16 @@ export function co2MonthlyKg(co2: Co2Data | undefined | null, selected: Co2Selec
   return sum
 }
 
-/** Jaartotaal (kg) voor de selectie — de KPI-input van f_setYearlyKPIs (r.222: sumArray over de maanden). */
+/** Year total (kg) for the selection — the KPI input, summed across months. */
 export function co2TotalKg(co2: Co2Data | undefined | null, selected: Co2Selection): number {
   return co2MonthlyKg(co2, selected).reduce((a, b) => a + b, 0)
 }
 
-// Maandelijkse CO2-uitstoot, faithful f_setMonthlyChart (ChartCO2/Functions.java r.65-84): waarden in ton
-// (kg/1000, r.74), vaste y-schaal 0..max*1,2 (r.81-82), maandlabels c_monthsOfTheYear. Eén staafkleur voor
-// alle maanden én alle drager-selecties — zo doet het origineel het ook (r.75: altijd v_electricityDemandColor,
-// lightGreen); hier --dv-cat-1 uit het LUX-palet.
+// Monthly CO2 emissions, in tonnes, fixed y-scale 0..max*1.2. One bar colour for all months and all carrier
+// selections.
 export function co2MonthlyOption(co2: Co2Data | undefined | null, selected: Co2Selection) {
   const ton = co2MonthlyKg(co2, selected).map((kg) => kg / 1000)
-  const maxTon = Math.max(...ton, 0) * 1.2 // r.81-82: setFixedScale(0, max*1.2)
+  const maxTon = Math.max(...ton, 0) * 1.2 // fixed scale headroom
   const bar = cssVar('--dv-cat-1')
   return {
     animation: false,
@@ -968,10 +928,8 @@ export function co2MonthlyOption(co2: Co2Data | undefined | null, selected: Co2S
   }
 }
 
-// Totaalverdeling per drager, faithful f_setPieChart (r.328-346): per drager het jaartotaal in ton
-// (sumArray/1000, r.332) met de dragernaam (f_getECName). Alleen zichtbaar bij selectie 'Totaal', zoals het
-// origineel (button_selectedSupportChart: VisibleCode v_selectedEnergyCarrier == p_totalName). De
-// custom-CO2-toevoegingen (r.336-342) bestaan headless niet (map altijd leeg — geen aanroeper in de demo's).
+// Total distribution per carrier: each carrier's year total in tonnes with its display name. Only shown for
+// the 'Totaal' selection.
 export function co2PieOption(co2: Co2Data | undefined | null) {
   const carriers = co2?.carriers || []
   const data = carriers.map((c, i) => ({
@@ -1005,8 +963,7 @@ export function co2PieOption(co2: Co2Data | undefined | null) {
 
 // ---- L5.3: de 4 kosten-charts ----------------------------------------------------------------------------------
 
-// f_getAssetName (UI_Results/Functions.java r.1024-1059) — de NL-assetnamen, verbatim (incl. de spelling
-// "Elektrische autos" en "Electrolyser" van het origineel).
+// The asset display names, one string-table key per enum value.
 export const ASSET_NAME: Readonly<Record<string, LabelKey>> = {
   STORAGE_ELECTRIC: 'asset.storageElectric',
   PHOTOVOLTAIC: 'asset.photovoltaic',
@@ -1031,8 +988,8 @@ export function assetName(asset: string): string {
 }
 
 /**
- * Maandreeksen (euro) voor de EC-selectie: één drager of 'Totaal' = elementgewijze som over de dragers —
- * exact f_setChartEnergyCostsValues r.325-331 (som per EC, daarna netto = import − export per maand).
+ * Monthly series (euro) for the carrier selection: one carrier, or 'Totaal' for the sum across carriers.
+ * Net = import − export per month.
  */
 export function energyCostsMonthly(costs: EnergyCostsData | undefined | null, selected: string):
   { imp: number[]; exp: number[]; net: number[] } {
@@ -1046,7 +1003,7 @@ export function energyCostsMonthly(costs: EnergyCostsData | undefined | null, se
   return { imp, exp, net: imp.map((v, i) => v - exp[i]) }
 }
 
-/** Jaartotalen (euro) voor de selectie — de KPI-input van f_setYearlyKPIs (r.333-335: sumArray per reeks). */
+/** Year totals (euro) for the selection — the KPI input, summed per series. */
 export function energyCostsTotals(costs: EnergyCostsData | undefined | null, selected: string):
   { imp: number; exp: number; net: number } {
   const m = energyCostsMonthly(costs, selected)
@@ -1054,18 +1011,16 @@ export function energyCostsTotals(costs: EnergyCostsData | undefined | null, sel
   return { imp: sum(m.imp), exp: sum(m.exp), net: sum(m.net) }
 }
 
-// Maandelijkse energiekosten, faithful f_setMonthlyChart (ChartEnergyCosts r.121-158): importkosten- en
-// exportopbrengst-staafjes (afgerond op 2 decimalen, r.130/135) met vaste schaal 0..max*1,2+1 (r.149-152) en
-// de netto-kostenlijn op een symmetrische as −max..max (r.153, plot_netEnergyCostsMonthly). Kleuren: import =
-// v_electricityDemandColor (lightGreen) → --dv-cat-1; export = v_electricitySupplyColor (yellow) → --dv-pv;
-// netto = v_netECCostColor (black) → --dv-net (flipt met het thema). LUX-palet, waarden faithful.
+// Monthly energy costs: import-cost and export-revenue bars (rounded to 2 decimals) on a fixed scale, plus the
+// net-cost line on its own symmetric axis (−max..max). Colours: import --dv-cat-1, export --dv-pv, net --dv-net
+// (flips with the theme).
 export function energyCostsOption(costs: EnergyCostsData | undefined | null, selected: string) {
   const m = energyCostsMonthly(costs, selected)
-  const r2 = (v: number) => Math.round(v * 100) / 100 // roundToDecimal(x, 2), r.124/130/135/139
+  const r2 = (v: number) => Math.round(v * 100) / 100
   const imp = m.imp.map(r2), exp = m.exp.map(r2), net = m.net.map(r2)
   let maxChart = 0
-  for (let i = 0; i < 12; i++) maxChart = Math.max(maxChart, m.imp[i], m.exp[i]) // r.142
-  maxChart = maxChart * 1.2 + 1 // r.149-150 (+1 tegen [0 0]-asfouten bij een inactieve drager)
+  for (let i = 0; i < 12; i++) maxChart = Math.max(maxChart, m.imp[i], m.exp[i])
+  maxChart = maxChart * 1.2 + 1 // +1 avoids a [0,0] axis when the selected carrier is inactive
   const impColor = cssVar('--dv-cat-1')
   const expColor = cssVar('--dv-pv')
   const netColor = cssVar('--dv-net')
@@ -1078,12 +1033,12 @@ export function energyCostsOption(costs: EnergyCostsData | undefined | null, sel
     tooltip: { ...tooltipBase(), valueFormatter: (v: number) => eur(v) },
     xAxis: { type: 'category', data: MONTHS, ...axisBase(), splitLine: { show: false } },
     yAxis: [
-      { // staafjes-as: vaste schaal 0..max*1,2+1 (r.151-152)
+      { // bar axis: fixed scale
         type: 'value', min: 0, max: maxChart, name: '€', nameTextStyle: { color: cssVar('--lux-text-faint') },
         ...axisBase(),
         axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
       },
-      { // netto-lijn-as: symmetrisch −max..max (r.153, setFixedVerticalScale)
+      { // net-cost line axis: symmetric −max..max
         type: 'value', min: -maxChart, max: maxChart, name: t('chart.axis.netEur'), nameTextStyle: { color: cssVar('--lux-text-faint') },
         ...axisBase(), splitLine: { show: false },
         axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
@@ -1093,16 +1048,14 @@ export function energyCostsOption(costs: EnergyCostsData | undefined | null, sel
       { name: 'Importkosten', type: 'bar', data: imp, itemStyle: { color: impColor, decal: decal(0) }, barMaxWidth: 16 },
       { name: 'Exportopbrengst', type: 'bar', data: exp, itemStyle: { color: expColor, decal: decal(1) }, barMaxWidth: 16 },
       { name: t('chart.series.netEnergyCosts'), type: 'line', yAxisIndex: 1, data: net, showSymbol: true, symbolSize: 5,
-        lineStyle: { width: 2, color: netColor }, itemStyle: { color: netColor } }, // r.146: lineWidth 2, POINT_CIRCLE
+        lineStyle: { width: 2, color: netColor }, itemStyle: { color: netColor } },
     ],
   }
 }
 
 /**
- * KPI's van ChartCAPEXAndOPEX voor een asset-selectie of 'Totaal', faithful f_setChartCAPEXAndOPEXValues
- * r.144-197 + f_setYearlyKPIs r.209-212: per asset de catalogus-levensduur; bij 'Totaal' een VASTE levensduur
- * van 20 jaar (r.191-193, zodat alle totalen over dezelfde periode gaan — bewuste keuze van het origineel);
- * lifetime-totalen = jaarbedrag × levensduur.
+ * CAPEX/OPEX KPIs for an asset selection or 'Totaal'. Per asset, its catalog lifetime; for 'Totaal', a fixed
+ * 20-year lifetime so all totals cover the same period. Lifetime totals = yearly amount × lifetime.
  */
 export function capexOpexKpis(costs: CapexOpexData | undefined | null, selected: string): {
   lifetime_yr: number; capex_eurpyr: number; opex_eurpyr: number
@@ -1111,13 +1064,13 @@ export function capexOpexKpis(costs: CapexOpexData | undefined | null, selected:
   let lifetime = 0, capex = 0, opex = 0
   for (const a of costs?.assets || []) {
     if (selected !== 'Totaal' && a.asset !== selected) continue
-    if ((a.count ?? 0) > 0) { // r.166-170: alleen assets met aantal > 0 tellen mee / zetten de levensduur
+    if ((a.count ?? 0) > 0) { // only assets with count > 0 contribute and set the lifetime
       lifetime = a.lifetime_yr ?? 0
       capex += a.capex_eurpyr ?? 0
       opex += a.opex_eurpyr ?? 0
     }
   }
-  if (selected === 'Totaal') lifetime = 20 // r.192-193
+  if (selected === 'Totaal') lifetime = 20 // fixed lifetime so totals share one period
   return {
     lifetime_yr: lifetime, capex_eurpyr: capex, opex_eurpyr: opex,
     capexTotal_eur: capex * lifetime, opexTotal_eur: opex * lifetime,
@@ -1125,11 +1078,8 @@ export function capexOpexKpis(costs: CapexOpexData | undefined | null, selected:
   }
 }
 
-// Maandelijkse aansluitkosten, faithful f_setMonthlyChart (ChartConnectionCosts r.168-228): 12 stapelstaafjes
-// met vier componenten — fysiek en contract als jaarbedrag/12 (r.176-177), transport en piek per maand
-// (r.183-186) — en vaste schaal 0..max*1,2 (r.221). Serienamen verbatim r.194-209. Kleuren origineel
-// purple/red/orange/green → LUX: --dv-cat-6 (magenta), --dv-cap (rood), --dv-cat-4 (oranje), --dv-cat-1
-// (groen); waarden faithful.
+// Monthly connection costs: 12 stacked bars with four components — physical and contract as yearly amount/12,
+// transport and peak per month — on a fixed scale.
 export function connectionCostsOption(conn: ConnectionCostsData | undefined | null) {
   const c = conn || {}
   const phys = new Array<number>(12).fill(c.monthlyPhysical_eur ?? 0)
@@ -1137,8 +1087,8 @@ export function connectionCostsOption(conn: ConnectionCostsData | undefined | nu
   const transport = Array.from({ length: 12 }, (_, i) => c.monthlyTransport_eur?.[i] ?? 0)
   const peak = Array.from({ length: 12 }, (_, i) => c.monthlyPeak_eur?.[i] ?? 0)
   let maxChart = 0
-  for (let i = 0; i < 12; i++) maxChart = Math.max(maxChart, phys[i] + contract[i] + transport[i] + peak[i]) // r.212-217
-  maxChart *= 1.2 // r.221
+  for (let i = 0; i < 12; i++) maxChart = Math.max(maxChart, phys[i] + contract[i] + transport[i] + peak[i])
+  maxChart *= 1.2 // headroom
   const eur = (v: number) => `€ ${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })}`
   const bar = (name: string, data: number[], token: string, i: number) => ({
     name, type: 'bar', stack: 'kosten', data: data.map((v) => Math.round(v * 100) / 100),
@@ -1156,7 +1106,7 @@ export function connectionCostsOption(conn: ConnectionCostsData | undefined | nu
       nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
     },
-    series: [ // stapel-volgorde verbatim r.191-209
+    series: [
       bar(t('chart.connCosts.physical'), phys, '--dv-cat-6', 0),
       bar(t('chart.connCosts.fixedContract'), contract, '--dv-cap', 1),
       bar(t('chart.connCosts.transport'), transport, '--dv-cat-4', 2),
@@ -1165,9 +1115,7 @@ export function connectionCostsOption(conn: ConnectionCostsData | undefined | nu
   }
 }
 
-// Totale-kostenverdeling, faithful f_setPieChart (ChartTotalCosts r.68-76): de drie jaarposten als pie, waarden
-// roundToInt (r.72), labels + "[€/yr]" verbatim r.73. Kleuren origineel mediumSeaGreen/deepPink/darkOrange
-// (map_catagoryToColor, Variables.xml r.20-24) → LUX: --dv-cat-1 / --dv-cat-6 / --dv-cat-4; waarden faithful.
+// Total cost distribution: the three yearly cost categories as a pie, values rounded to whole numbers.
 export function totalCostsOption(total: TotalCostsData | undefined | null) {
   const tc = total || {}
   const slices: Array<[string, number | null | undefined, string]> = [
@@ -1202,8 +1150,8 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
   }
 }
 
-// Batterijcapaciteit-weergave, verbatim f_addBatteryCapacity (ChartBatteries r.211-252): eenheid-schaling
-// kWh (<1 MWh) / MWh / GWh (>1000 MWh), daarna afronding: >100 -> geheel, >10 -> 1 decimaal, anders 2 decimalen.
+// Battery capacity display: unit scaling kWh (<1 MWh) / MWh / GWh (>1000 MWh), then rounding — >100 whole
+// number, >10 one decimal, else two decimals.
 export function batteryCapacityText(cap_MWh: number | null | undefined): { value: string; unit: string } {
   let v = cap_MWh ?? 0
   let unit = 'MWh'
@@ -1217,34 +1165,31 @@ export function batteryCapacityText(cap_MWh: number | null | undefined): { value
 
 // ---- L5.5 maandweergave (ChartBalans) ---------------------------------------------------------------------------
 
-// Maandelijkse netto-elektriciteitsbalans, faithful f_setMonthlyCharts (ChartBalans/Functions.java r.1158-1207):
-// de bestaande jaar-balansreeks (yearBalance_kW, 35.040 kwartierpunten) wordt CLIENT-SIDE naar 12 maandbuckets
-// geaggregeerd — teruglevering (balans < 0) en afname (balans >= 0) apart, in kWh (r.1189-1194), /1000 -> MWh
-// (r.1202/1205). De dagen-per-maand-tabel + de DODE schrikkeljaar-conditie (r.1176-1179: `%100!=0 && %400==0`
-// kan nooit beide waar zijn -> februari blijft altijd 28) zijn bug-compat overgenomen; steps-per-maand =
-// roundToInt(dagen*24/resolutie) (r.1187). Kleuren: teruglevering --dv-batt (groen), afname --dv-cap (rood),
-// zoals de jaarbalans-envelop; betekenis via positie/legenda, niet kleur alleen.
+// Monthly net-electricity balance: the year balance series (35,040 quarter-hour points) is aggregated
+// client-side into 12 month buckets — feed-in (balance < 0) and offtake (balance >= 0) separately, in kWh,
+// then /1000 to MWh. February is always 28 days; this does not account for leap years. Colours: feed-in
+// --dv-batt (green), offtake --dv-cap (red), matching the year-balance envelope — meaning via position/legend,
+// not colour alone.
 const BALANS_MONTHS = monthsShort
 export function monthlyBalanceBuckets(yearBalance_kW: number[] | null | undefined, timeStep_h: number):
   { export_MWh: number[]; import_MWh: number[] } {
   const bal = yearBalance_kW || []
   const res = timeStep_h > 0 ? timeStep_h : 0.25
-  // r.1176: vaste dagen-per-maand; de schrikkeljaar-tak (r.1177-1179) vuurt nooit -> hier weggelaten, feb = 28.
   const daysPerMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
   const exp = new Array<number>(12).fill(0)
   const imp = new Array<number>(12).fill(0)
   let stepsInPreviousMonths = 0
   for (let i = 0; i < 12; i++) {
-    const stepsInThisMonth = Math.round((daysPerMonth[i] * 24) / res) // roundToInt, r.1187
+    const stepsInThisMonth = Math.round((daysPerMonth[i] * 24) / res)
     for (let j = stepsInPreviousMonths; j < stepsInPreviousMonths + stepsInThisMonth; j++) {
       const v = bal[j]
-      if (v == null) continue // array-guard (het origineel loopt exact tot 35.040; defensief bij deelruns)
-      if (v < 0) exp[i] += -v * res // r.1189-1190 (kWh)
-      else imp[i] += v * res         // r.1192-1193
+      if (v == null) continue // defensive guard for a partial run
+      if (v < 0) exp[i] += -v * res
+      else imp[i] += v * res
     }
     stepsInPreviousMonths += stepsInThisMonth
   }
-  return { export_MWh: exp.map((v) => v / 1000), import_MWh: imp.map((v) => v / 1000) } // r.1202/1205
+  return { export_MWh: exp.map((v) => v / 1000), import_MWh: imp.map((v) => v / 1000) }
 }
 
 export function monthlyBalanceOption(yearBalance_kW: number[] | null | undefined, timeStep_h: number) {
@@ -1272,7 +1217,7 @@ export function monthlyBalanceOption(yearBalance_kW: number[] | null | undefined
 
 // ---- L5.5 apparaten-uitsplitsing (ChartProfielen) ---------------------------------------------------------------
 
-/** Eén asset-flow uit het serializer-blok: de faithful enum-naam + het jaartotaal (MWh). */
+/** One asset-flow entry from the serializer: its enum name plus the year total (MWh). */
 export interface AssetFlow {
   category?: string
   integral_MWh?: number | null
@@ -1284,7 +1229,7 @@ export interface AssetFlow {
   full?: boolean
 }
 
-// lm_assetFlowLabels (UI_Results/AOC.UI_Results.xml r.27-43) — de NL-apparaatlabels, VERBATIM.
+// The device display labels, one string-table key per enum value.
 export const ASSET_FLOW_LABEL: Readonly<Record<string, LabelKey>> = {
   fixedConsumptionElectric_kW: 'flow.fixedConsumptionElectric',
   batteriesChargingPower_kW: 'flow.batteriesCharging',
@@ -1303,11 +1248,8 @@ export const ASSET_FLOW_LABEL: Readonly<Record<string, LabelKey>> = {
   dieselGeneratorProductionElectric_kW: 'flow.dieselGeneratorElectric',
   methaneGeneratorProductionElectric_kW: 'flow.methaneGeneratorElectric',
   hydrogenFuelCellProductionElectric_kW: 'flow.hydrogenFuelCellElectric',
-  // GERECONSTRUEERD: de twee categorieën die zero_engine@6b95330 (PR #309) aan OL_AssetFlowCategories
-  // toevoegde hebben in de UI-remake NOG GEEN label — lm_assetFlowLabels (UI_Results/AOC.UI_Results.xml
-  // r.27-43) en cm_assetFlowColors (r.45-62) stoppen bij hydrogenFuelCellProductionElectric_kW. Deze twee
-  // NL-teksten zijn dus niet team-authored maar in de stijl van de bestaande labels gereconstrueerd, zodat
-  // de reeks een naam heeft zodra hij verschijnt in plaats van de kale enum-naam.
+  // hydrogenForTransport_kW and petroleumFuelForTransport_kW have no source label; these two names were
+  // reconstructed in the style of the others so the series has a name instead of a bare enum key.
   hydrogenForTransport_kW: 'flow.hydrogenForTransport',
   petroleumFuelForTransport_kW: 'flow.petroleumForTransport',
 }
@@ -1354,8 +1296,7 @@ export function assetFlowColor(category: string | undefined): string {
   return cssVar(assetFlowColorVar(category))
 }
 
-// v_electricAssetFlows (UI_Results/AOC.UI_Results.xml r.74-89) — de elektrische stromen; ChartProfielen
-// f_addElectricityFlows_Year (r.49-57) tekent alléén deze categorieën in de elektriciteits-uitsplitsing.
+// The electrical asset-flow categories — only these appear in the electricity device breakdown.
 const ASSET_FLOW_ELECTRIC: ReadonlySet<string> = new Set([
   'fixedConsumptionElectric_kW', 'batteriesChargingPower_kW', 'batteriesDischargingPower_kW',
   'CHPProductionElectric_kW', 'electricHobConsumption_kW', 'electrolyserElectricityConsumption_kW',
@@ -1364,32 +1305,29 @@ const ASSET_FLOW_ELECTRIC: ReadonlySet<string> = new Set([
   'dieselGeneratorProductionElectric_kW', 'methaneGeneratorProductionElectric_kW',
 ])
 
-// v_consumptionAssetFlows (UI_Results/AOC.UI_Results.xml r.64-72) — de verbruiks-stromen; f_addElectricityFlows_Year
-// r.51-55 stuurt deze naar de vraag-grafiek en de rest (opwek/teruglevering) naar de aanbod-grafiek.
+// The consumption-side flows — these go to the demand chart; the rest (generation/feed-in) goes to the supply chart.
 const ASSET_FLOW_CONSUMPTION: ReadonlySet<string> = new Set([
   'fixedConsumptionElectric_kW', 'batteriesChargingPower_kW', 'districtHeatDelivery_kW',
   'electricHobConsumption_kW', 'electrolyserElectricityConsumption_kW', 'evChargingPower_kW',
   'heatPumpElectricityConsumption_kW', 'airConditionersElectricPower_kW',
 ])
 
-/** Zijn er elektrische asset-flows om uit te splitsen? (lege staat = geen apparaat-detail). */
+/** Are there electrical asset flows to break down? (Empty means no device detail is available.) */
 export function hasAssetFlows(flows: AssetFlow[] | null | undefined): boolean {
   return (flows || []).some((f) => f.category && ASSET_FLOW_ELECTRIC.has(f.category))
 }
 
-// Apparaten-uitsplitsing: horizontale staven van het jaartotaal (MWh) per actief ELEKTRISCH apparaat, gesplitst
-// in verbruik (v_consumptionAssetFlows) en opwek/teruglevering — faithful ChartProfielen f_addElectricityFlows_Year
-// (r.49-57). Categorie-volgorde = de enum-/serializer-volgorde (activeAssetFlows is een EnumSet -> ordinal). Twee
-// series geven een nette legenda; kleuren uit het LUX-palet (--dv-cat-4 verbruik, --dv-pv opwek) i.p.v. de
-// AnyLogic cm_assetFlowColors — de WAARDEN (jaarintegralen) zijn faithful.
+// Device breakdown: horizontal bars of the year total (MWh) per active electrical device, split into
+// consumption and generation/feed-in. Category order follows the serializer's enum order. Two series keep the
+// legend tidy; colours are --dv-cat-4 for consumption, --dv-pv for generation.
 export function assetFlowsOption(flows: AssetFlow[] | null | undefined) {
   const electric = (flows || []).filter((f) => f.category && ASSET_FLOW_ELECTRIC.has(f.category))
   const cats = electric.map((f) => f.category as string)
   const labels = cats.map((c) => assetFlowLabel(c))
   const consumeColor = cssVar('--dv-cat-4')
   const supplyColor = cssVar('--dv-pv')
-  // yAxis category: staven van boven naar beneden in serializer-volgorde -> array omdraaien (ECharts tekent
-  // de eerste categorie onderaan).
+  // yAxis category: bars run top-to-bottom in serializer order, so reverse the array — ECharts draws the
+  // first category at the bottom.
   const idx = cats.map((_, i) => i).reverse()
   const yLabels = idx.map((i) => labels[i])
   const consumeData = idx.map((i) => (ASSET_FLOW_CONSUMPTION.has(cats[i]) ? Math.abs(electric[i].integral_MWh ?? 0) : null))
@@ -1421,9 +1359,9 @@ export function assetFlowsOption(flows: AssetFlow[] | null | undefined) {
   }
 }
 
-// ── THE YEAR PROFILE (ChartProfielen f_addElectricityFlows_Year) ────────────────────────────────────────────
-// Verbruik and Productie over the whole year, stacked per asset-flow category — the same categories the
-// Apparaten bars total up, drawn as a time series instead of as one number each.
+// ── THE YEAR PROFILE ─────────────────────────────────────────────────────────────────────────────────────────
+// Consumption and production over the whole year, stacked per asset-flow category — the same categories the
+// device-breakdown bars total up, drawn as a time series instead of one number each.
 //
 // WHERE THE RESOLUTION COMES FROM. `J_RapidRunData.storeTotalAssetFlows` decides how the engine kept these
 // accumulators: 0.25 h (35 040 samples) when it is on, 24 h daily averages (365) when it is off. The payload
@@ -1712,12 +1650,11 @@ export function dayFlowsOption(
   )
 }
 
-// ── G5-F1: GTO + gelijktijdigheid ────────────────────────────────────────────────────────────────────────────
-// Twee grafieken die tot nu toe in het register stonden met `available: false`. De engine serialiseert hun
-// getallen nu ook op MODEL-scope (`/results.gto` en `/results.gelijktijdigheid`), met exact dezelfde sleutels
-// als het coop-blok op `/coop` — één bouwer bedient dus beide scopes.
+// ── GTO and gelijktijdigheid ─────────────────────────────────────────────────────────────────────────────────
+// The engine serializes both at MODEL scope (`/results.gto` and `/results.gelijktijdigheid`), with the same
+// keys as the coop block on `/coop` — one builder serves both scopes.
 
-/** `/results.gto` — ChartGTO f_setGTOBarChart_noOriginalRapidRun (r.163-216). */
+/** `/results.gto` payload shape. */
 export interface GtoData {
   hasOriginalRun?: boolean
   scope?: string
@@ -1732,7 +1669,7 @@ export interface GtoData {
   contractedFeedin_kW?: number | null
 }
 
-/** `/results.gelijktijdigheid` — ChartGelijktijdigheid f_setElectricityBalanceChartYear (r.487-542). */
+/** `/results.gelijktijdigheid` payload shape. */
 export interface GelijktijdigheidData {
   productionTotal_MWh?: number | null
   import_MWh?: number | null
@@ -1744,10 +1681,9 @@ export interface GelijktijdigheidData {
 const num = (v: number | null | undefined): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 
 /**
- * ChartGTO: vier grootheden naast elkaar, per richting (afname / teruglevering). De volgorde is die van het
- * origineel: de groepsopgave (GTO), de som van de individuele pieken, de gelijktijdige piek en de
- * gecontracteerde capaciteit. Het verschil tussen de eerste twee IS het punt van de grafiek — hoeveel
- * capaciteit je bespaart door de aansluitingen als één groep te contracteren.
+ * GTO: four quantities side by side, per direction (offtake / feed-in) — the group assignment (GTO), the sum
+ * of individual peaks, the coincident peak, and the contracted capacity. The difference between the first two
+ * IS the point of the chart: how much capacity is saved by contracting the connections as one group.
  */
 export function gtoOption(gto: GtoData | null | undefined) {
   const g = gto ?? {}
@@ -1781,10 +1717,9 @@ export function gtoOption(gto: GtoData | null | undefined) {
 }
 
 /**
- * ChartGelijktijdigheid: de elektriciteitsbalans van het jaar als staafjes — opwek, import, export en
- * klantlevering. `totalCustomerDelivery_MWh` is getrouw 0 (de accumulator wordt alleen in het live-step-pad
- * gevuld, nooit in het rapid-run-pad; EnergyCoop.java:793) en wordt daarom mét die uitleg getoond in plaats van
- * weggelaten.
+ * The year's electricity balance as bars — generation, import, export and customer delivery.
+ * `totalCustomerDelivery_MWh` is genuinely 0 in this mode (its accumulator is only filled on the live-step
+ * path, never on the rapid-run path), so it is shown with that explanation rather than hidden.
  */
 export function gelijktijdigheidOption(g: GelijktijdigheidData | null | undefined) {
   const d = g ?? {}
@@ -1814,8 +1749,8 @@ export function gelijktijdigheidOption(g: GelijktijdigheidData | null | undefine
 }
 
 /**
- * De aflezing die de GTO-grafiek waard maakt: hoeveel kW (en %) de groepsopgave scheelt met de som van de
- * losse pieken. Positief = besparing door gelijktijdigheid.
+ * The reading that makes the GTO chart worth having: how many kW (and %) the group assignment saves versus
+ * the sum of the individual peaks. Positive = a saving from coincidence.
  */
 export function gtoSaving(gto: GtoData | null | undefined): { kW: number; pct: number } {
   const g = gto ?? {}
@@ -1825,12 +1760,8 @@ export function gtoSaving(gto: GtoData | null | undefined): { kW: number; pct: n
 }
 
 // ==============================================================================================================
-// Z2 — the two readings the ORIGINAL's right column shows and this file did not have yet.
-// (plan "Svelte UI in the AnyLogic order", zone Z2; screenshots chrome_qj2sOwbncI.png = PROFIELEN and
-//  chrome_p2nu40RPj7.png = TOTALEN, both in C:\dev\lux2\screenshots-anylogic\.)
-// Neither adds an engine call or a serializer field: both are thin re-readings of blocks the payload already
-// carries (the week slices, and the sankey's per-carrier import/export totals). Guards, tokens and style follow
-// the builders above verbatim.
+// PROFIELEN and TOTALEN, as two thin re-readings of blocks the payload already carries (the week slices, and
+// the sankey's per-carrier import/export totals) — neither needs a new engine call or serializer field.
 // ==============================================================================================================
 
 /**
@@ -1893,11 +1824,10 @@ function gcColor(i: number): string {
  * The stacked option both the week and the day view return. `xy` is the only difference between them, so it
  * is a parameter rather than a second copy of forty lines.
  *
- * NO BAND EDGE (Auke, 21 Aug). The first cut separated the bands with a hairline in the panel's own surface
- * colour — the dataviz "surface gap between stacked segments". On these series that rule backfires: a
- * quarter-hourly profile is jagged, so the hairline is not a quiet gap but a bright zigzag that redraws every
- * sample and out-shouts the fills it was meant to separate. The fills already touch edge-to-edge in ten
- * distinct hues, which is separation enough; the stroke is off, and the colour does the work alone.
+ * No band edge: a hairline between stacked bands (the usual dataviz rule for a surface gap) backfires here — a
+ * quarter-hourly profile is jagged, so the hairline becomes a bright zigzag that redraws every sample and
+ * out-shouts the fills it was meant to separate. The ten distinct hues already give edge-to-edge separation
+ * without a stroke; colour does the work alone.
  *
  * That also removes the only lap cue the CHART carried (the edge used to switch dash pattern past the tenth
  * member). ECharts has no texture for an area fill — `AreaStyleOption` is `color` + `opacity`, no `decal`, so
@@ -1968,7 +1898,7 @@ export function dayMembersOption(
   return stackedMembersOption(sliced, kind, (a) => dayXY(a, origin), dayAxis(origin, range))
 }
 
-/** The carrier filter of the original's TOTALEN radio row 1 (Elektriciteit / Warmte / Alle energiedragers). */
+/** The carrier filter of TOTALEN's radio row 1 (Elektriciteit / Warmte / Alle energiedragers). */
 export type TotalsCarrier = 'ELECTRICITY' | 'HEAT' | 'ALL'
 
 /** One legend row of TOTALEN: the carrier's name, its MWh and its share — the original prints all three. */
@@ -1983,10 +1913,9 @@ export interface CarrierTotalRow {
   readonly decalIndex: number
 }
 
-// Order and naming follow the original's own legend (chrome_p2nu40RPj7.png: Elektriciteit, Gas,
-// Diesel & Benzine). The first three colours are the ORIGINAL's measured totals-bar palette
-// (--lux-total-*, atlas "Measured palette"); Warmte and Waterstof have no measured counterpart there —
-// they never appear in that screenshot — so they fall back to LUX's own series tokens.
+// Order: Elektriciteit, Gas, Diesel & Benzine, Warmte, Waterstof. The first three use the measured totals-bar
+// palette (--lux-total-*); Warmte and Waterstof have no measured counterpart, so they fall back to LUX's own
+// series tokens.
 const TOTALS_ORDER: ReadonlyArray<{
   key: string; labelKey: LabelKey; colorVar: string; imp: keyof SankeyData; exp?: keyof SankeyData
 }> = [
@@ -2023,14 +1952,14 @@ export function carrierTotals(
 }
 
 /**
- * TOTALEN: import and export as two horizontal stacked bars, one segment per energy carrier — the original's
- * own shape (chrome_p2nu40RPj7.png). Every segment carries a decal, so the stack is readable without colour;
- * the panel prints the carrier name, its MWh and its % next to the bars, which is what the original does too.
+ * TOTALEN: import and export as two horizontal stacked bars, one segment per energy carrier. Every segment
+ * carries a decal so the stack is readable without colour; the panel prints the carrier name, its MWh and its
+ * % next to the bars.
  */
 export function carrierTotalsOption(s: SankeyData | undefined | null, carrier: TotalsCarrier) {
   const imp = carrierTotals(s, carrier, 'import')
   const exp = carrierTotals(s, carrier, 'export')
-  // ECharts stacks a category axis bottom-up, so Export first puts Import on the top row — the original's order.
+  // ECharts stacks a category axis bottom-up, so listing Export first puts Import on the top row.
   const cats = ['Export', 'Import']
   const keys: string[] = []
   for (const r of [...imp, ...exp]) if (!keys.includes(r.key)) keys.push(r.key)
@@ -2067,70 +1996,55 @@ export function carrierTotalsOption(s: SankeyData | undefined | null, carrier: T
 }
 
 // ================================================================================================================
-// R1 — TOTALEN's period splits (Zomer/Winter week · Dag/Nacht · Week/Weekend) and PROFIELEN's day resolution.
+// TOTALEN's period splits (Zomer/Winter week · Dag/Nacht · Week/Weekend) and PROFIELEN's day resolution are
+// pure client-side re-readings of `yearBalance_kW` — neither needs a new engine call or serializer field.
 //
-// Both are pure client-side re-readings of series the payload already carries; neither adds an engine call or a
-// serializer field. What made them buildable is ONE measured fact plus THREE measured definitions.
+// Slicing and integrating `yearBalance_kW` reproduces the sankey's electricity import/export totals exactly,
+// so a period slice is the same quantity over less time, not an estimate.
 //
-// THE FACT — measured on GET /results?dataset=businesspark (35.040 kwartieren, timeStep_h = 0,25):
-//   som van de POSITIEVE kwartieren x 0,25 / 1000 =  2.500,6200 MWh = sankey.importElectricity_MWh (rel. fout 0)
-//   som van de NEGATIEVE kwartieren x 0,25 / 1000 = 25.682,0407 MWh = sankey.exportElectricity_MWh (rel. fout 0)
-// `yearBalance_kW` is dus niet zomaar "een" nettoreeks: gesneden en geïntegreerd levert hij EXACT de twee
-// dragergetallen op die de Jaar-weergave voor elektriciteit afdrukt. Een periode-slice ervan is daarmee dezelfde
-// grootheid over minder tijd — geen schatting.
+// The three period definitions are measured against the engine's own duration curves rather than chosen
+// arbitrarily, and match them exactly on both datasets:
+//   DAY        hour-of-day in (6, 18] is day, else night — checked against netLoad.daytime/nighttime
+//   WEEKEND    Saturday+Sunday, with 1 January = Wednesday — checked against netLoad.weekday/weekend
+//   PEAK WEEK  the 672 quarter-hours around the year's extreme, clamped to the year: winter around the
+//              maximum (highest offtake), summer around the minimum (highest feed-in) — checked against
+//              netLoad.winter/summer
 //
-// THE DEFINITIONS zijn niet gekozen maar TERUGGEMETEN uit de eigen duurkrommes van de engine, en daarna
-// element-voor-element gecontroleerd: eigen slice -> aflopend sorteren -> zelfde index-downsampling -> vergelijken.
-// Alle drie komen uit op maxAbsDiff = 0,000e+0, op BEIDE datasets (businesspark én woonwijk):
-//   DAG      uur-van-de-dag in (6, 18]  -> 48 van de 96 kwartieren (18:00 is dag, 18:15 is nacht)
-//            getoetst aan netLoad.daytime.kW / nighttime.kW (elk 2000 punten)
-//   WEEKEND  dag-van-de-week zaterdag+zondag, met 1 januari = woensdag (index 2, 0 = maandag)
-//            getoetst aan netLoad.weekday.kW / weekend.kW (elk 2000 punten)
-//   PIEKWEEK de 672 kwartieren rond het jaarextreem, geklemd op het jaar (de AnyLogic getPeakWeekStart_h-clamp):
-//            winter rond het maximum (hoogste afname), zomer rond het minimum (hoogste invoeding). Getoetst aan
-//            netLoad.winter.kW / summer.kW (672 punten, niet gedownsampled). Op businesspark landt de afleiding
-//            op index 1176 en 8160 = exact de weekStart_h die het batterijblok zelf meldt (294 h en 2040 h); op
-//            woonwijk staat die weekStart_h op null, dus daar is de afleiding de ENIGE route — en ook daar 0,000e+0.
-//
-// WAT HIER NIET STAAT, en waarom: de splitsingen dienen ALLEEN elektriciteit. Gas, diesel & benzine, warmte en
-// waterstof hebben jaartotalen (sankey), maandbedragen (costs) en maand-kilo's CO2 (co2) — en geen tijdreeks op
-// welke resolutie dan ook. Er is voor die dragers niets te snijden, dus houdt het paneel daar het
-// "nog niet gebouwd"-vlak aan in plaats van een verdeling te verzinnen.
+// Scope: electricity only. Gas, diesel & petrol, heat and hydrogen have year totals, monthly amounts and
+// monthly CO2 figures but no time series at any resolution, so there is nothing to slice for those carriers —
+// the panel shows "not yet built" there instead of fabricating a split.
 // ================================================================================================================
 
-/** De periode-splitsing van de originele TOTALEN-radiorij 2 (chrome_p2nu40RPj7.png). */
+/** TOTALEN's period-split choice (radio row 2). */
 export type TotalsPeriod = 'jaar' | 'zomerwinter' | 'dagnacht' | 'weekweekend'
 
-/** Eén periodegroep van de splitsing: wat er gesommeerd is, en hoeveel import/export daarin zat. */
+/** One period group of the split: what was summed, and how much import/export it held. */
 export interface PeriodBucket {
   readonly key: string
-  /** groepsnaam op de as en in de legenda */
+  /** group name on the axis and in the legend */
   readonly label: string
-  /** wat precies gesommeerd is, in woorden — het paneel zet dit onder de grafiek */
+  /** what exactly was summed, in words — the panel puts this under the chart */
   readonly note: string
   readonly import_MWh: number
   readonly export_MWh: number
-  /** aandeel van de JAARimport resp. -export (%), zodat "hoe groot is dit stuk" leesbaar is */
+  /** share of the YEAR import/export (%), so "how big is this slice" is readable */
   readonly importPct: number
   readonly exportPct: number
-  /** hoeveel kwartieren de groep bevat, en de urenspanne die dat is */
+  /** how many quarter-hours the group holds, and the hour span that is */
   readonly samples: number
   readonly hours: number
 }
 
-// De drie gemeten constanten uit de kop hierboven. Uur-van-de-dag > 6 t/m 18 = dag; 1 januari = woensdag.
+// Hour-of-day (6, 18] is day; 1 January = Wednesday.
 export const DAY_FROM_H = 6
 export const DAY_TO_H = 18
-export const JAN1_DOW = 2 // 0 = maandag
-export const WEEKEND_FROM_DOW = 5 // zaterdag
+export const JAN1_DOW = 2 // 0 = Monday
+export const WEEKEND_FROM_DOW = 5 // Saturday
 
 /**
- * De start-index van de piekweek: het venster van 7x24 uur rond het jaarextreem, geklemd op het jaar (de
- * AnyLogic getPeakWeekStart_h-clamp). `dir` = 'delivery' -> rond het maximum (hoogste afname), 'feedin' -> rond
- * het minimum (hoogste invoeding). null als de reeks geen hele week bevat.
- *
- * Geverifieerd: op businesspark levert dit 1176 (winter) en 8160 (zomer) = exact de weekStart_h van het
- * batterijblok, en de gesorteerde slices vallen samen met netLoad.winter/summer (maxAbsDiff 0,000e+0).
+ * The start index of the peak week: the 7×24 h window around the year's extreme, clamped to the year. `dir` =
+ * 'delivery' centres on the maximum (highest offtake), 'feedin' on the minimum (highest feed-in). Returns null
+ * if the series doesn't hold a full week.
  */
 export function peakWeekStartIndex(
   yearBalance_kW: number[] | null | undefined,
@@ -2150,7 +2064,7 @@ export function peakWeekStartIndex(
   return Math.max(0, Math.min(best - Math.round(week / 2), bal.length - week))
 }
 
-/** De absolute index van het begin van dag `dayIndex` (0-based) in de piekweek. */
+/** The absolute index of the start of day `dayIndex` (0-based) in the peak week. */
 export function peakWeekDayStartIndex(
   yearBalance_kW: number[] | null | undefined,
   timeStep_h: number,
@@ -2164,7 +2078,7 @@ export function peakWeekDayStartIndex(
   return start + Math.max(0, Math.min(dayIndex, 6)) * perDay
 }
 
-/** Import/export (MWh) van de nettobalans over een half-open index-venster. */
+/** Import/export (MWh) of the net balance over a half-open index window. */
 function balanceWindow(bal: number[], from: number, to: number, res: number):
   { import_MWh: number; export_MWh: number; samples: number } {
   let imp = 0, exp = 0, n = 0
@@ -2179,7 +2093,7 @@ function balanceWindow(bal: number[], from: number, to: number, res: number):
   return { import_MWh: (imp * res) / 1000, export_MWh: (exp * res) / 1000, samples: n }
 }
 
-/** Import/export (MWh) over de kwartieren waarvoor `keep(i)` waar is. */
+/** Import/export (MWh) over the quarter-hours for which `keep(i)` is true. */
 function balanceMask(bal: number[], res: number, keep: (i: number) => boolean):
   { import_MWh: number; export_MWh: number; samples: number } {
   let imp = 0, exp = 0, n = 0
@@ -2194,14 +2108,14 @@ function balanceMask(bal: number[], res: number, keep: (i: number) => boolean):
 }
 
 /**
- * De periodegroepen van TOTALEN voor ELEKTRICITEIT, gesneden uit `yearBalance_kW`.
+ * The period groups of TOTALEN for electricity, sliced from `yearBalance_kW`.
  *
- * Geeft een LEGE lijst terug als de reeks de splitsing niet kan dragen — dan houdt het paneel het
- * "nog niet gebouwd"-vlak aan in plaats van een half getal te tonen:
- *   • zomerwinter  vereist minstens één hele week aan kwartieren;
- *   • dagnacht     vereist hele dagen (de uur-van-de-dag-regel gaat anders schuiven);
- *   • weekweekend  vereist exact een jaar van 365 dagen, want de weekendregel hangt aan de kalender
- *                  (1 januari = woensdag) en die is alleen op dat jaar teruggemeten.
+ * Returns an empty list when the series can't support the split, so the panel shows "not yet built" rather
+ * than a half-formed number:
+ *   • zomerwinter  needs at least one full week of quarter-hours
+ *   • dagnacht     needs whole days (otherwise the hour-of-day rule would shift)
+ *   • weekweekend  needs exactly a 365-day year, since the weekend rule is pinned to that calendar
+ *                  (1 January = Wednesday)
  */
 export function electricityPeriodBuckets(
   yearBalance_kW: number[] | null | undefined,
@@ -2244,7 +2158,7 @@ export function electricityPeriodBuckets(
   }
 
   if (period === 'dagnacht') {
-    if (bal.length % perDay !== 0) return [] // geen hele dagen -> de uur-van-de-dag-regel zou schuiven
+    if (bal.length % perDay !== 0) return [] // not whole days -> the hour-of-day rule would shift
     const isDay = (i: number): boolean => {
       const h = (i % perDay) * res
       return h > DAY_FROM_H && h <= DAY_TO_H
@@ -2256,7 +2170,7 @@ export function electricityPeriodBuckets(
   }
 
   // weekweekend
-  if (bal.length !== 365 * perDay) return [] // de weekendregel hangt aan de kalender van dit jaar
+  if (bal.length !== 365 * perDay) return [] // the weekend rule is pinned to this year's calendar
   const isWeekend = (i: number): boolean => ((Math.floor(i / perDay) + JAN1_DOW) % 7) >= WEEKEND_FROM_DOW
   return [
     pack('weekdagen', t('common.weekdays'), t('period.weekdays.note'), balanceMask(bal, res, (i) => !isWeekend(i))),
@@ -2265,10 +2179,10 @@ export function electricityPeriodBuckets(
 }
 
 /**
- * De splitsing als liggende staven — het origineel zet per periodegroep een Import- en een Export-staaf onder
- * elkaar met de MWh/%-legenda ernaast (chrome_p2nu40RPj7.png).
- * Import en Export staan op EIGEN asrijen, dus de as-tekst draagt het verschil; daarbovenop krijgen ze een eigen
- * arcering (decal 0 vs 1). Kleur draagt hier niets — de drager is één en dezelfde (elektriciteit).
+ * The split as horizontal bars: each period group gets an Import and an Export bar with the MWh/% legend next
+ * to it. Import and Export sit on their own axis rows, so the axis text carries the difference; each also
+ * gets its own hatch (decal 0 vs 1). Colour carries nothing here — the carrier is the same throughout
+ * (electricity).
  */
 export function periodSplitOption(buckets: readonly PeriodBucket[]) {
   const rows: Array<{ cat: string; dir: 'import' | 'export'; mwh: number }> = []
@@ -2276,7 +2190,7 @@ export function periodSplitOption(buckets: readonly PeriodBucket[]) {
     rows.push({ cat: `${b.label} · Import`, dir: 'import', mwh: b.import_MWh })
     rows.push({ cat: `${b.label} · Export`, dir: 'export', mwh: b.export_MWh })
   }
-  const shown = rows.slice().reverse() // ECharts vult een category-as van onder naar boven
+  const shown = rows.slice().reverse() // ECharts fills a category axis from the bottom up
   const color = cssVar('--lux-total-electricity')
   const fmtMwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
   const bar = (name: string, dir: 'import' | 'export', decalIndex: number) => ({
@@ -2302,11 +2216,11 @@ export function periodSplitOption(buckets: readonly PeriodBucket[]) {
   }
 }
 
-// ---- R1: PROFIELEN resolutie "Dag" ------------------------------------------------------------------------------
-// Het origineel biedt onder Resolutie naast Week ook Dag. Een weekslice is 7 gelijke dagen (672 kwartieren = 7x96),
-// dus een dag eruit halen is zuivere herindexering: geen interpolatie, geen aggregatie, dezelfde kwartierwaarden.
+// ---- PROFIELEN day resolution -----------------------------------------------------------------------------------
+// A week slice is 7 equal days (672 quarter-hours = 7×96), so pulling out one day is pure re-indexing: no
+// interpolation, no aggregation, the same quarter-hour values.
 
-/** Eén dag (0-based, geklemd op 0..6) uit een weekslice van 7 dagen. Pure herindexering. */
+/** One day (0-based, clamped to 0..6) from a 7-day week slice. Pure re-indexing. */
 export function weekDaySlice(week: WeekSlice | undefined | null, dayIndex: number): WeekSlice {
   const prod = week?.production_kW || []
   const cons = week?.consumption_kW || []
@@ -2317,7 +2231,6 @@ export function weekDaySlice(week: WeekSlice | undefined | null, dayIndex: numbe
   return { production_kW: prod.slice(from, to), consumption_kW: cons.slice(from, to) }
 }
 
-/** De 24-uursas van de dag-weergaves: 00:00 - 24:00, label elke 6 uur (de rechterkolom is smal). */
 /**
  * THE AXIS OF A ONE-DAY WINDOW. `startHour` is that day's own start in the year, so the ticks can say WHICH
  * day this is — "wo 12 mrt 06:00" rather than the bare "06:00" the peak-day charts used to print, which told
@@ -2346,8 +2259,8 @@ function dayOrigin(weekStartHour: number, dayIndex: number): number {
 }
 
 /**
- * x-stap uit de reekslengte: een dagslice beslaat altijd exact 24 h, dus 24/lengte = de echte resolutie.
- * `origin` is het uur van het jaar waar die dag begint — zie windowAxis; 0 voor de bouwers die dat niet weten.
+ * x-step from the series length: a day slice always covers exactly 24 h, so 24/length is the true resolution.
+ * `origin` is the hour of the year this day starts at — see windowAxis; 0 for callers that don't know it.
  */
 function dayXY(arr: number[] | null | undefined, origin = 0): Array<[number, number]> {
   const a = arr || []
@@ -2355,7 +2268,7 @@ function dayXY(arr: number[] | null | undefined, origin = 0): Array<[number, num
   return a.map((v, i) => [origin + i * res, v] as [number, number])
 }
 
-/** Productie vs. verbruik over één dag — de dag-tegenhanger van weekOption, zelfde vorm-conventie. */
+/** Production vs. consumption over one day — the day counterpart of weekOption, same shape convention. */
 export function dayOption(week: WeekSlice | undefined | null, dayIndex: number) {
   const slice = weekDaySlice(week, dayIndex)
   return {
@@ -2375,7 +2288,7 @@ export function dayOption(week: WeekSlice | undefined | null, dayIndex: number) 
   }
 }
 
-/** Één reeks over één dag — de dag-tegenhanger van weekSeriesOption (Consumptie boven, Productie eronder). */
+/** One series over one day — the day counterpart of weekSeriesOption (Consumptie on top, Productie below). */
 export function daySeriesOption(
   week: WeekSlice | undefined | null, dayIndex: number, kind: 'consumption' | 'production',
   startHour = 0, range?: { min: number; max: number } | null,
@@ -2460,8 +2373,8 @@ export function windowBalanceOption(yearBalance_kW: number[] | null | undefined,
 }
 
 /**
- * Één dag uit de netto-elektriciteitsbalans, vanaf een absolute kwartier-index. Zelfde tekenconventie als de
- * jaarbalans: onder nul = teruglevering, boven nul = afname, betekenis via positie + tooltip-tekst, niet kleur.
+ * One day from the net-electricity balance, from an absolute quarter-hour index. Same sign convention as the
+ * year balance: below zero = feed-in, above zero = offtake, meaning via position + tooltip text, not colour.
  */
 export function dayBalanceOption(
   yearBalance_kW: number[] | null | undefined, timeStep_h: number, startIndex: number,
@@ -2482,7 +2395,7 @@ export function dayBalanceOption(
       ...tooltipBase(),
       formatter: (ps: Array<{ value: [number, number] }>) => {
         const h = ps[0].value[0]
-        // beide reeksen zijn geklemd; de niet-nul is de echte waarde op dit kwartier
+        // both series are clamped; the non-zero one is the true value at this quarter-hour
         const kW = ps.reduce((acc, p) => (Math.abs(p.value[1]) > Math.abs(acc) ? p.value[1] : acc), 0)
         const hh = String(Math.floor(h)).padStart(2, '0')
         const mm = String(Math.round((h % 1) * 60)).padStart(2, '0')

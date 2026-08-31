@@ -3,6 +3,9 @@
 .gradle
 **/build/
 
+# Secrets
+secrets.env
+
 # VS Code Java language server (JDT.LS/Buildship) compiles each Gradle module to <module>/bin/main
 # for IntelliSense, in parallel to Gradle's own build/. Regenerated on every rebuild, never committed.
 bin/

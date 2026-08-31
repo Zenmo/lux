@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import ChartPanel from './ChartPanel.svelte'
+  import ChartLegend from './ChartLegend.svelte'
   import InfoPopover from '../common/InfoPopover.svelte'
   import SegmentedControl from '../common/SegmentedControl.svelte'
   import CapexConfigModal from '../input/CapexConfigModal.svelte'
@@ -138,7 +139,7 @@
     return (d > 0 ? '+' : '−') + fmt(Math.abs(d)) + (ppMode ? ' pp' : '')
   }
 
-  // ---- selection: preview-then-commit, the variant-14 rule ----------------------------------------------
+  // ---- selection: preview-then-commit ----------------------------------------------------------------
   let sel = $state<Sel>({ ...DEFAULT_SEL })
   let committed = $state<Sel>({ ...DEFAULT_SEL })
   let openDim = $state<Dim | 'search' | null>(null)
@@ -205,12 +206,10 @@
     closePanel()
   }
   /**
-   * WHAT THE COLUMN IS ACTUALLY DRAWING, for a chart whose view may have pages.
-   *
-   * On Profielen this is always the PAGE — the consumption/production pair or the net line — because both of
-   * its views are paged now and the two halves are chosen together on one Weergave button. On every other
-   * chart there are no pages and it is the view id itself. So every branch below asks this one question
-   * rather than picking apart a view and a page each time.
+   * What the column is actually drawing, for a chart whose view may have pages. On Profiles this is
+   * always the page — the consumption/production pair or the net line, since both its views are paged
+   * and chosen together on one View button. On every other chart there are no pages and it is the view
+   * id itself, so every branch below asks this one question rather than picking apart a view and a page.
    */
   const profPage = $derived<string | null>(sel.page ?? sel.view)
   const pageLabel = (id: string): string => { const o = pageOpt(id); return o ? optLabel(o) : id }
@@ -299,11 +298,10 @@
   const viewHeading = $derived(t(DIM_PANEL.view) + (chartDef ? ' — ' + t(chartDef.labelKey) : ''))
 
   // ---- data windows for the current selection ------------------------------------------------------------
-  // THE RANGE COMES FROM THE CHART'S OWN TIME BAR. yearBalanceOption ships a dataZoom slider under its axis;
-  // that bar is the control, and ChartPanel reports where its handles stand. Everything the column prints for
-  // Import/Export — the key figures and the Showing sentence — reads that range, so the numbers can never
-  // describe a different stretch than the picture. A second bar of our own used to sit under the legend
-  // saying the same thing twice; it is gone.
+  // The range comes from the chart's own time bar. yearBalanceOption ships a dataZoom slider under its
+  // axis; that bar is the control, and ChartPanel reports where its handles stand. Everything the column
+  // prints for Import/Export — the key figures and the Showing sentence — reads that range, so the
+  // numbers can never describe a different stretch than the picture.
   let chartRange = $state<{ min: number; max: number } | null>(null)
   $effect(() => { void sel.chart; void sel.view; void sel.page; void sel.carrier; void sel.period; void data; chartRange = null })
 
@@ -366,11 +364,9 @@
   // so the two that cannot be drawn say so instead of borrowing the electricity curve.
   const profHasSeries = $derived(sel.carrier === 'ELECTRICITY')
   // ---- the YEAR profile -----------------------------------------------------------------------------------
-  // Consumptie/Productie over a year used to be blocked outright: "the payload carries consumption and
-  // production as two week slices only". True of those two keys — but not of the payload, which also carries
-  // the ASSET-FLOW accumulators, and those the engine keeps over the WHOLE run. That is the series the
-  // original draws here too (ChartProfielen f_addElectricityFlows_Year), so the year panels stack the devices
-  // rather than borrow a week.
+  // Consumptie/Productie over a year draws from the payload's ASSET-FLOW accumulators, which the engine
+  // keeps over the whole run — not from `summerWeek`/`winterWeek`, which are only ever one week each. So
+  // the year panels stack the devices rather than borrow a week.
   //
   // Only CONSUMPTIE/PRODUCTIE reaches this: `periodChoicesFor` gives the year to the two reading views and
   // leaves Live on week/day, and of those two reading views only this one draws the dem/sol panels at all
@@ -507,7 +503,7 @@
   const hDec = (v: number): string => (v >= 10 || v <= 0 ? fmtMWh(v) : fmt1f(v))
   let heatScale = $state<HeatScaleId>('max')
 
-  // Feedback batch 1: the two pointer tools, on the two Profielen views that draw a curve over time.
+  // The two pointer tools, on the two Profielen views that draw a curve over time.
   let pointerMode = $state<'read' | 'zoom' | 'pan'>('read')
   // The zoomed x range lives here, not in the chart, so the two panels of Consumptie/Productie show the same
   // stretch. Any change of what is being drawn drops it — a range from last week's curve means nothing here.
@@ -642,10 +638,8 @@
           rows.push({ label: tf('rc.grid.curvePeakFeedin', { curve: cv.label }), value: fmt1(cv.peakFeedin_kW), unit: 'kW' })
         }
       }
-      // Feedback batch 2: the six limit rows are PAIRED, so they are emitted pair by pair — the block is a
-      // two-column grid that fills by row, so this puts afname in the left column and teruglevering in the
-      // right one, on every period. They used to run limit/used/time per direction, which interleaved the
-      // two directions down the grid.
+      // The six limit rows are PAIRED and emitted pair by pair: the block is a two-column grid that fills
+      // by row, so this puts afname in the left column and teruglevering in the right one, on every period.
       const est = (known: boolean): string => (known ? '' : ` (${t('common.estimated')})`)
       const hasDel = capDel != null && capDel > 0
       const hasFeed = capFeed != null && capFeed > 0
@@ -731,14 +725,10 @@
    * curve off a chart, and they are deliberately not clickable.
    */
   interface LegRow { label: string; colorVar?: string; cls?: string; value?: string; share?: string; toggle?: string; lap?: number }
-  /** Marks drawn as a RULE rather than a filled square: they read `currentColor`, so the row sets `color`. */
-  const LINE_MARKS: ReadonlySet<string> = new Set(['rc-mark--dash', 'rc-mark--line'])
   /**
-   * EVERY LEGEND BELONGS TO ONE PANEL, and is drawn directly under it.
-   *
-   * It used to be one flat list under the LAST chart in the column, which on Profielen meant the names of the
-   * demand stack sat two charts below the demand stack — the reader had to carry a swatch past a whole other
-   * picture to use it. So the rows are grouped by the panel key they name (`dem`, `sol`, `net`, `grid`,
+   * EVERY LEGEND BELONGS TO ONE PANEL, and is drawn directly under it — never as one flat list under the
+   * last chart in the column, which would put a swatch several panels away from the picture it names.
+   * The rows are grouped by the panel key they name (`dem`, `sol`, `net`, `grid`,
    * `flow` — the same keys `chartH` and `PANEL_SERIES` use), and the `legendFor` snippet renders each group
    * right beneath its own chart. `legendRows` below flattens them again for the search index, which has no
    * panels and only wants the names.
@@ -790,16 +780,16 @@
         g.net = [
           { label: t('rc.kf.imported'), cls: 'rc-mark--tlimp', toggle: seriesName.offtake() },
           { label: t('rc.kf.exported'), cls: 'rc-mark--tlexp', toggle: seriesName.feedin() },
-          // Feedback batch 4: the net line added to the balance chart (charts.ts netLineSeries). Its mark is a
-          // solid rule, not a filled square, because that is what it is on the chart — a line over two fills.
+          // The net line's mark is a solid rule, not a filled square, because that's what it is on the
+          // chart (charts.ts netLineSeries) — a line over two fills.
           { label: t('results.prof.carrier.net'), cls: 'rc-mark--line', colorVar: '--dv-net', toggle: seriesName.net() },
         ]
       }
       return g
     }
     if (c === 'netbelasting' && sel.view === 'duurkromme') {
-      // Feedback batch 2: names only. Every number here is printed under Kengetallen a few rows down, and
-      // twice-printed arithmetic is the copy nobody checks against the curve.
+      // Names only: every number here is printed under Kengetallen a few rows down, and twice-printed
+      // arithmetic is copy nobody checks against the curve.
       const rows: LegRow[] = gridCurves.map((cv) => ({ label: cv.label, colorVar: cv.colorVar, toggle: seriesName.ldc(cv.key) }))
       if (capDel != null && capDel > 0) rows.push({ label: seriesName.capDelivery(capDelKnown), cls: 'rc-mark--dash', toggle: seriesName.capDelivery(capDelKnown) })
       if (capFeed != null && capFeed > 0) rows.push({ label: seriesName.capFeedin(capFeedKnown), cls: 'rc-mark--dash', toggle: seriesName.capFeedin(capFeedKnown) })
@@ -807,9 +797,9 @@
       return g
     }
     if (c === 'sankey') {
-      // Alleen het ABSOLUTE getal (Auke): de procent-kolom is eraf. `FlowRow.sharePct` wordt in resultsData.ts
-      // nog wel berekend, maar door niemand meer gelezen - laten staan is goedkoper dan het datamodel omgooien
-      // voor een kolom die morgen weer terug kan.
+      // Only the absolute number — the percentage column is off. `FlowRow.sharePct` is still computed in
+      // resultsData.ts but read by nothing here; cheaper to leave it than to reshape the data model for a
+      // column that could come back.
       g.flow = flowRows.map((r) => ({ label: r.label, colorVar: r.colorVar, value: `${fmtMWh(r.mwh)} MWh` }))
       return g
     }
@@ -864,26 +854,25 @@
    */
   const panelHas = (key: string): boolean => (PANEL_SERIES[key] ?? []).length > 0
 
-  // ── ÉÉN Y-AS VOOR VERBRUIK ÉN PRODUCTIE, OF ELK ZIJN EIGEN ─────────────────────────────────
-  // Standaard schaalt elk paneel op zijn eigen maximum. Dat leest de VORM van elke helft het scherpst — een
-  // opwekdag met 30 kW piek vult zijn paneel net zo goed als een verbruiksdag met 300 kW — maar het zegt
-  // niets over hun VERHOUDING, en twee even hoge bergen boven elkaar lezen als twee even grote getallen.
-  // Vergrendeld krijgen beide panelen 0..hetzelfde maximum en is de kleinste helft ook zichtbaar de kleinste.
-  // Geen van beide lezingen is de juiste: het is een schakelaar, en hij staat uit zoals het altijd stond.
+  // One y-axis for consumption and production, or each its own. By default each panel scales to its own
+  // maximum, which reads the SHAPE of each half most sharply, but says nothing about their ratio relative
+  // to each other — two equally tall peaks can represent very different numbers. Locked, both panels get
+  // 0..the same maximum, so the smaller half is visibly smaller. Neither reading is "correct"; it's a
+  // toggle, off by default.
   let yLock = $state(false)
-  /** Alleen te vergrendelen als er ook echt TWEE panelen naast elkaar te zetten zijn. */
+  /** Only lockable when there really are two panels to line up. */
   const canLockY = $derived(
     sel.chart === 'profielen' && profPage === 'consprod'
     && panelHas('dem') && panelHas('sol'),
   )
-  // Zet de laag de panelen weg (legenda uit, andere grafiek), dan mag de schakelaar niet aan blijven staan:
-  // de volgende keer dat het paar verschijnt zou hij vergrendeld opkomen zonder dat iemand erom vroeg.
+  // If a change takes one of the panels away (legend off, chart switched), the lock must not stay on:
+  // otherwise the pair would come back locked next time with nobody having asked for it.
   $effect(() => { if (!canLockY && yLock) yLock = false })
 
   /**
-   * De optie van één profielpaneel — letterlijk de keten die de twee panelen hieronder al gebruikten, nu op
-   * één plek zodat verbruik en productie gegarandeerd door dezelfde tak worden gebouwd. `bar` is alleen op de
-   * jaargrafiek van belang: daar draagt de PRODUCTIE-helft de tijdbalk en volgt verbruik zijn venster.
+   * One profile panel's option — the chain the two panels below already used, now in one place so
+   * consumption and production are guaranteed to build through the same branch. `bar` only matters on the
+   * year chart, where the production half carries the time bar and consumption follows its window.
    */
   // `xWindow` is the pair's shared zoom, in the chart's own x units, so the week and day axes step down to
   // the clock on a drag exactly as the year axis does. The year branch reads `chartRange` instead: its
@@ -899,10 +888,10 @@
   }
 
   /**
-   * Het hoogste punt dat een optie TEKENT. Niet de hoogste reekswaarde: al deze panelen stapelen (per
-   * apparaat of per aansluiting), en dan is de zichtbare top de SOM per x, niet de grootste band. Reeksen
-   * zonder `stack` tellen los mee. Alle profielreeksen zijn hier ≥ 0 (de stapelbouwers nemen `Math.abs`),
-   * dus de onderkant is altijd 0 en alleen de top hoeft berekend.
+   * The highest point an option actually DRAWS — not the highest series value: these panels stack (per
+   * device or per connection), so the visible top is the SUM per x, not the tallest single band. Series
+   * without a `stack` count on their own. All profile series here are >= 0 (the stacking builders take
+   * `Math.abs`), so the bottom is always 0 and only the top needs computing.
    */
   function optionTop(o: Record<string, unknown> | null | undefined): number {
     const series = (o as { series?: Array<Record<string, unknown>> } | null)?.series ?? []
@@ -926,9 +915,9 @@
   }
 
   /**
-   * Een rond maximum boven `v`, uit dezelfde familie die ECharts zelf kiest (1 / 2 / 2,5 / 5 / 10 maal een
-   * macht van tien). Zomaar `max: top` zetten levert deelstrepen als 287 kW; dit houdt de as leesbaar én
-   * geeft de piek wat lucht.
+   * A round number above `v`, from the same family ECharts itself picks from (1 / 2 / 2.5 / 5 / 10 times
+   * a power of ten). Setting `max: top` directly would produce tick labels like "287 kW"; this keeps the
+   * axis readable and gives the peak a little headroom.
    */
   function niceTop(v: number): number | null {
     if (!(v > 0) || !Number.isFinite(v)) return null
@@ -939,8 +928,8 @@
   }
 
   /**
-   * De twee profielopties zoals de panelen ze tekenen. Beide worden hier ÉÉN keer gebouwd (de panelen krijgen
-   * het resultaat, niet de bouwer), en staat de vergrendeling aan, dan krijgen ze allebei dezelfde 0..max.
+   * The two profile options as the panels draw them. Both are built here exactly once (the panels get the
+   * result, not the builder), and when the lock is on, both get the same 0..max.
    */
   const profPair = $derived.by(() => {
     if (sel.chart !== 'profielen' || profPage !== 'consprod') return null
@@ -995,8 +984,8 @@
     ]
   })
   /**
-   * The Weergave rows of Profielen, as places the search can send you — all four combinations, named the
-   * way the buttons name them. Built from the same `viewOptionsFor` the panel draws, so a row can never
+   * The View rows of Profiles, as places the search can send you — all four combinations, named the way
+   * the buttons name them. Built from the same `viewOptionsFor` the panel draws, so a row can never
    * appear here that is not on that list, and the dead ones (Live) are left out: the search sends you
    * somewhere, and there is no sending you to a view that is inert.
    */
@@ -1018,9 +1007,8 @@
   function reachableAvailable(chartId: string): boolean {
     const def = chartById(chartId)
     if (!def || !def.available || !def.mode) return false
-    // The scope's own veto belongs HERE, at the one place the search row is built — variant 21's search was a
-    // hole straight through variant 21's own guard, and a scope veto that the selector honours but the search
-    // does not would be the same hole again.
+    // The scope's own veto belongs HERE, at the one place the search row is built — a scope veto that the
+    // selector honours but the search does not would let search reach a chart the scope can't answer.
     if (scopeDead.has(chartId)) return false
     return reachableCharts(def.mode).some((c) => c.id === chartId)
   }
@@ -1093,14 +1081,13 @@
     const toks: SentTok[] = []
     toks.push({ dim: 'mode', text: cellValue('mode') })
     toks.push({ dim: 'chart', text: cellValue('chart'), sep: ' — ' })
-    // THE LINE NAMES THE WEERGAVE BUTTON THE READER PRESSED, both halves of it and joined the same way:
-    // "… · Jaarsimulatie - Import/Export, elektriciteit, jaar". Naming only the page was right while the
-    // page was chosen inside the picture and the view on a cell of its own; now that one button carries
-    // both, a sub-line that dropped half of it would name something that is on no list.
+    // The line names the View button the reader pressed, both halves of it, joined the same way the
+    // button itself does: "… · Full Simulation - Import/Export, electricity, year". Since one button now
+    // carries both view and page, a sub-line that dropped either half would name something on no list.
     //
     // The page keeps its own token rather than being folded into the view's text, because only the token
-    // machinery can shorten it: at the last rung of SENT_STEPS the six long names fall back to their short
-    // forms, and "Imp/Exp" is how this line survives a narrow rail.
+    // machinery can shorten it: at the last rung of SENT_STEPS the six long names fall back to their
+    // short forms, and "Imp/Exp" is how this line survives a narrow rail.
     if (cellHow('view') !== 'off' && sel.view) toks.push({ dim: 'view', text: word(sel.view, cellValue('view')), sep: ' · ' })
     if (sel.page) toks.push({ dim: null, text: word(sel.page, pageLabel(sel.page)), sep: sel.view ? ' - ' : ' · ' })
     if (cellHow('carrier') !== 'off' && sel.carrier) toks.push({ dim: 'carrier', text: cellValue('carrier').toLocaleLowerCase(), sep: ', ' })
@@ -1140,21 +1127,12 @@
   /**
    * The height budget of one VIEW, as a share of the panel width, split EQUALLY over its panels.
    *
-   * Feedback batch 5: "the charts in Consumptie/Productie seem to be not of the same height". They were not,
-   * and neither were Live's three. The ported prototype hands each panel its own height in 400-wide viewBox
-   * units (new_ui_design/variants/v22.js, `PANEL_H`: split dem 118 / sol 92, full dem 90 / sol 64 / net 74),
-   * and this file carried those straight over as r = 118/400 = 0.295, 92/400 = 0.23, and so on. So Verbruik
-   * stood 28 % taller than Productie, and Live's three panels were all different.
+   * Sibling panels that stack the SAME quantity on the SAME x axis are read against each other, so an
+   * unequal frame misleads the eye: a bigger number drawn in a shorter box reads as the smaller one.
+   * Panels here therefore never get an independent height — equal frames, equal reading.
    *
-   * The prototype never says WHY they differ - it only promises to keep "the ratio the design chose" at any
-   * window size, over heights it inherited ("the heights they had before any of this"). Stacked panels of the
-   * SAME quantity on the SAME x axis are read against each other, and an unequal frame lies about that
-   * comparison: in the reported screenshot production peaks at 8.000 kW against consumption's 4.000, and the
-   * bigger number was drawn in the shorter box, so the eye under-read it. Equal frames, equal reading.
-   *
-   * What is kept is the budget: each group's TOTAL is the prototype's own sum (228/400, 210/400, 170/400,
-   * 210/400, 250/400), so the column asks the fit for exactly as much room as before - only the split between
-   * siblings changes. One number per view, so two panels of one view can never drift apart again.
+   * The budget is kept per view (one number, not one per panel), so its panels can never drift apart
+   * from each other again; only the split between siblings changes with how many panels are shown.
    */
   const evenSpec = (keys: readonly string[], budget: number, cap = 0.75): PanelSpec[] =>
     keys.map((key) => ({ key, r: budget / keys.length, cap }))
@@ -1178,18 +1156,16 @@
   }
   // THE COLUMN FITS THE WINDOW; THE GRAPHS ARE WHAT GIVES.
   //
-  // 0.4 of the panel's own width is what a graph gets WHEN THE RAIL CAN CARRY IT. It used to be a hard
-  // floor, and a hard floor is a decision to overflow: at a 560 px window the two profile panels sat at
-  // their 164 px minimum, the column came to 686 px against a 478 px rail, and `.panel-dock`
-  // (`overflow-y: auto` in App.svelte) scrolled the difference. Asked for the other way round now — the
-  // window is the fixed thing, so the floor yields before the scrollbar appears.
+  // 0.4 of the panel's own width is what a graph gets when the rail can carry it — the window is the
+  // fixed thing, so this floor yields before a scrollbar appears. `.panel-dock` is `overflow-y: auto`
+  // (App.svelte), so the column scrolls to whatever the floor can't fit.
   //
   // Three numbers, in the order they give way:
   //   MIN_R / MIN_R_SANKEY  the design's floor. Honoured whenever honouring it still fits (`tight`).
   //                         They keep separate names because they are separate rules: lowering the
   //                         general floor must not quietly take the Sankey's minimum with it.
-  //   the fit itself        `growF` now goes BELOW 1, which is the whole change. It is solved so the
-  //                         panels take exactly the height the rest of the column leaves.
+  //   the fit itself        `growF` can go below 1; solved so the panels take exactly the height the
+  //                         rest of the column leaves.
   //   MIN_CHART_PX          the one that never yields. Under this a time series is a smear, and a
   //                         scrollbar is the better answer — see the note on `tight` below.
   const MIN_R = 0.4
@@ -1679,7 +1655,7 @@
                    De balk meldt dat venster daarna als `chartRange` terug, en dat is wat de as van deze
                    volger zet. Eén venster dus, of je nu boven of onder sleept. -->
               <ChartPanel build={() => profPair?.dem} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
-              {@render legendFor(legendGroups.dem ?? [])}
+              <ChartLegend rows={legendGroups.dem ?? []} {hiddenSeries} ontoggle={toggleSeries} />
             </div>
             {/if}
             {#if panelHas('sol')}
@@ -1688,7 +1664,7 @@
               <!-- The bar this pair shares lives here, under the lower of the two panels, and drives both. -->
               <ChartPanel build={() => profPair?.sol} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)}
                           onrange={profYearPanels ? (r) => (chartRange = r) : undefined} />
-              {@render legendFor(legendGroups.sol ?? [])}
+              <ChartLegend rows={legendGroups.sol ?? []} {hiddenSeries} ontoggle={toggleSeries} />
             </div>
             {/if}
           {/if}
@@ -1700,7 +1676,7 @@
               {:else if winSel}
                 <ChartPanel build={() => windowBalanceOption(bal, timeStep, winSel.from, winSel.samples, data.netLoad, xWindow)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
               {/if}
-              {@render legendFor(legendGroups.net ?? [])}
+              <ChartLegend rows={legendGroups.net ?? []} {hiddenSeries} ontoggle={toggleSeries} />
             </div>
           {/if}
           {/if}
@@ -1759,11 +1735,11 @@
               height={chartH('heatmap')} />
           {:else}
             <ChartPanel build={() => netLoadOption(data.netLoad, gridMode, hiddenSeries)} height={chartH('grid')} label={`${t('results.chartTitle.netbelasting')} ${windowWord}`} hidden={hiddenSeries} />
-            {@render legendFor(legendGroups.grid ?? [])}
+            <ChartLegend rows={legendGroups.grid ?? []} {hiddenSeries} ontoggle={toggleSeries} />
           {/if}
         {:else if sel.chart === 'sankey'}
           <ChartPanel build={() => sankeyOption(data.sankey)} height={chartH('flow')} label={t('results.chartTitle.sankey')} />
-          {@render legendFor(legendGroups.flow ?? [])}
+          <ChartLegend rows={legendGroups.flow ?? []} {hiddenSeries} ontoggle={toggleSeries} />
         {:else if sel.chart === 'batteries'}
           {#if !data.batteries || !((data.batteries.capacity_MWh ?? 0) > 0)}
             <div class="rc-empty">
@@ -1905,34 +1881,6 @@
     {/if}
   </div>
 </div>
-
-<!-- ONE LEGEND, RENDERED UNDER THE CHART IT NAMES. Called once per panel with that panel's group out of
-     `legendGroups`; an empty group draws nothing, so a panel with no names to give costs no space. -->
-{#snippet legendFor(rows: LegRow[])}
-  {#if rows.length > 0}
-    <div class="rc-legend">
-      {#each rows as r (r.label)}
-        {@const tg = r.toggle}
-        {@const off = !!tg && isOff(tg)}
-        <svelte:element this={tg ? 'button' : 'div'}
-                        class="rc-lrow" class:rc-lrow--btn={!!tg} class:rc-lrow--off={off}
-                        type={tg ? 'button' : undefined}
-                        role={tg ? 'button' : undefined}
-                        aria-pressed={tg ? !off : undefined}
-                        title={tg ? t(off ? 'rc.legend.show' : 'rc.legend.hide') : undefined}
-                        aria-label={tg ? `${r.label} — ${t(off ? 'rc.legend.show' : 'rc.legend.hide')}` : undefined}
-                        onclick={tg ? () => toggleSeries(tg) : undefined}>
-          <!-- background-COLOR, not the `background` shorthand: the shorthand resets background-image,
-               and an inline one beats the stylesheet — which silently killed the lap hatch below. -->
-          <span class="rc-mark {r.cls ?? ''}" class:rc-mark--lap1={r.lap === 1} class:rc-mark--lap2={(r.lap ?? 0) >= 2} style={r.cls ? (LINE_MARKS.has(r.cls) && r.colorVar ? `color:var(${r.colorVar})` : '') : r.colorVar ? `background-color:var(${r.colorVar})` : ''} aria-hidden="true"></span>
-          <span class="rc-lname">{r.label}</span>
-          <span class="rc-lval">{r.value ?? ''}</span>
-          <span class="rc-lshare">{r.share ?? ''}</span>
-        </svelte:element>
-      {/each}
-    </div>
-  {/if}
-{/snippet}
 
 <style>
   .rc {
@@ -2188,8 +2136,8 @@
     letter-spacing: 0.05em;
     color: var(--lux-accent);
   }
-  /* The sub-line carries the whole "what you are looking at" sentence now (issue #154), so it has to be able
-     to wrap and to be measured — the inline font-size on the element is the shrink ladder's own doing. */
+  /* The sub-line carries the whole "what you are looking at" sentence, so it has to wrap and be measured
+     — the inline font-size on the element is the shrink ladder's own doing. */
   .rc-sub {
     display: block;
     min-width: 0;
@@ -2202,13 +2150,12 @@
   .rc-sub__sep { color: var(--lux-text-faint); }
   .rc-sub[data-preview='yes'] .rc-sub__sep { color: inherit; }
   .rc-tok { white-space: nowrap; }
-  /* The reading tools, right-aligned so the eye finds them in the corner it always did. This is where they
-     sit when there is no graph title to sit ON — behind an empty state, say; `.rc-canvas` below lifts them
-     onto that line whenever there is one. */
+  /* The reading tools, right-aligned. This is where they sit when there is no graph title to sit on —
+     behind an empty state, say; `.rc-canvas` below lifts them onto that line whenever there is one. */
   .rc-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: -4px; }
-  /* `.rc .rc-tool` en niet `.rc-tool`: de kolombrede knop-reset op r.1695 (`.rc button { … border: 0 }`)
-     weegt 0,2,1 en won van een kale `.rc-tool` (0,2,0) — het kadertje stond hier dus wél geschreven maar
-     is nooit getekend, ook niet om de CSV-knop. Met de ouder erbij weegt deze regel 0,4,0 en wint hij. */
+  /* `.rc .rc-tool`, not a bare `.rc-tool`: the column-wide button reset (`.rc button { … border: 0 }`)
+     has higher specificity than an unscoped `.rc-tool` and would otherwise win, leaving this border
+     unrendered. Including the parent gives this rule the specificity it needs to win instead. */
   .rc .rc-tool {
     display: inline-grid;
     place-items: center;
@@ -2219,8 +2166,8 @@
     color: var(--lux-text-muted);
   }
   .rc .rc-tool:hover { color: var(--lux-accent); border-color: var(--lux-accent-border); }
-  /* Een rc-tool die AAN kan staan (de y-as-vergrendeling) draagt dezelfde drie cues als de muisknoppen
-     hiernaast: vulling, inkt én een onderstreping — zodat de stand niet alleen aan de tint hangt. */
+  /* A rc-tool that can be toggled on (the y-axis lock) carries the same three cues as the mode buttons
+     next to it: fill, ink and an underline — so the state never rides on hue alone. */
   .rc .rc-tool[aria-pressed='true'] {
     background: var(--lux-accent-subtle);
     color: var(--lux-accent);
@@ -2282,60 +2229,14 @@
   .rc-split__lbl { font-size: var(--lux-text-xs); color: var(--lux-text); }
   .rc-split__hint { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
   .rc-split__note { margin: -4px 0 8px; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
-  /* A legend names the chart directly ABOVE it and now sits under that chart rather than under the whole
-     column, so it is pulled tight to it: 4 px up to its own chart against the column's 10 px to the next
-     panel. Read as one block with the picture it labels, not as a divider between two of them. */
-  .rc-legend { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0; margin-top: 4px; }
-  /* `.rc .rc-lrow` en niet `.rc-lrow`: dezelfde valstrik als bij `.rc-tool` hierboven. De kolombrede
-     knop-reset `.rc button { font: inherit; … }` (klasse + type, 0-1-1) won van een kale `.rc-lrow`
-     (één klasse, 0-1-0) — en `font: inherit` zet OOK de font-size terug. Een legenda-regel die iets
-     schakelt is een <button>, een regel die alleen leest een <div>, dus stond dezelfde legenda op twee
-     maten: de knoppen op de 15 px van de kolom, de rest op de 12 px die hier altijd al geschreven stond.
-     Met de ouder erbij weegt deze regel 0-2-0, wint hij, en staat de hele legenda op de bedoelde maat. */
+  /* Used directly by the totals bars' own inline legend below (ChartLegend.svelte owns the per-chart
+     legend styling — .rc-legend, the --btn/--off modifiers, the mark variants).
+     `.rc .rc-lrow`, not a bare `.rc-lrow`: the same trap as `.rc-tool` above — the column-wide button
+     reset (`.rc button { font: inherit; … }`) also resets font-size and would otherwise win over an
+     unscoped `.rc-lrow` for a row that is a <button>. Including the parent gives this rule the
+     specificity it needs to win instead, so every row lands on the same size. */
   .rc .rc-lrow { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 1px 0; font-size: var(--lux-text-xs); }
   .rc-mark { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; align-self: center; }
-  .rc-mark--tlimp { background: color-mix(in srgb, var(--dv-cap) 50%, transparent); }
-  .rc-mark--tlexp { background: color-mix(in srgb, var(--dv-batt) 45%, transparent); }
-  /* The lap cue of a per-connection swatch, past the tenth member: the hue repeats, so the swatch is hatched
-     to say so. This is the ONLY lap cue left — the chart draws fills with no band edge (charts.ts
-     stackedMembersOption explains why), and an ECharts area fill takes no texture. */
-  .rc-mark--lap1, .rc-mark--lap2 { background-blend-mode: normal; }
-  .rc-mark--lap1 { background-image: repeating-linear-gradient(45deg, transparent 0 2px, var(--lux-surface) 2px 3px); }
-  .rc-mark--lap2 { background-image: repeating-linear-gradient(45deg, transparent 0 1px, var(--lux-surface) 1px 3px); }
-  .rc-mark--dash {
-    border-radius: 0;
-    background-color: transparent;
-    background-image: repeating-linear-gradient(to right, currentColor 0 4px, transparent 4px 7px);
-    background-size: 100% 2px;
-    background-position: 0 50%;
-    background-repeat: no-repeat;
-  }
-  /* The net line: the same rule, unbroken — solid on the chart, solid in the legend. */
-  .rc-mark--line {
-    border-radius: 0;
-    background-color: transparent;
-    background-image: linear-gradient(to right, currentColor 0 100%);
-    background-size: 100% 2px;
-    background-position: 0 50%;
-    background-repeat: no-repeat;
-  }
-  /* A row that switches something carries the affordance; a row that only reads stays plain text. */
-  .rc-lrow--btn {
-    -webkit-appearance: none; appearance: none;
-    width: 100%; margin: 0; border: 0; background: none;
-    font-family: inherit; color: inherit; text-align: left; cursor: pointer;
-    border-radius: var(--lux-radius-sm);
-  }
-  .rc-lrow--btn:hover .rc-lname { color: var(--lux-accent-strong); }
-  .rc-lrow--btn:focus-visible { outline: 2px solid var(--lux-accent); outline-offset: 2px; }
-  /* OFF, never by colour alone (Auke is colourblind): the swatch empties to an outline, the name is struck
-     through, the whole row dims, and `aria-pressed` says it in words to anything that does not see it. */
-  .rc-lrow--off { opacity: 0.6; }
-  .rc-lrow--off .rc-lname { text-decoration: line-through; }
-  .rc-lrow--off .rc-mark {
-    background: transparent; background-image: none;
-    box-shadow: inset 0 0 0 1.5px var(--lux-border-strong);
-  }
   .rc-lname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lux-text); }
   .rc-lval { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--lux-text-muted); white-space: nowrap; }
   .rc-lshare { font-variant-numeric: tabular-nums; color: var(--lux-text-faint); min-width: 42px; text-align: right; }

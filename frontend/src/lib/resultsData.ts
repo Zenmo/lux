@@ -49,8 +49,8 @@ export function periodShape(period: string | null | undefined): PeriodShape {
  * `startOfSummerWeek_h` / `startOfWinterWeek_h` are `J_TimeParameters`, and `ResultsTimeParameters` does not
  * carry them. The one place they reach the frontend is the battery block: `RapidRunSerializer.batteryWeekOf`
  * puts the week it sliced into `weekStart_h`, and that is the fixed week's start in exactly the branch these
- * periods exist for (`storeTotalAssetFlows` off) — the peak week's start in the other, which is the same
- * number `peakWeekStartIndex` derives, verified against it on businesspark (charts.ts R1 header).
+ * periods exist for (`storeTotalAssetFlows` off) — and the peak week's start in the other, which is the same
+ * number `peakWeekStartIndex` (charts.ts) derives from the year balance.
  *
  * A scope with no battery capacity has no battery block and so no week start; `resolveWin` then falls back
  * to the peak week, which is the closest this payload gets. Nothing more is derivable here: the fixed weeks

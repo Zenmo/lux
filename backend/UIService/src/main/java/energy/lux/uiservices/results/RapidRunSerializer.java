@@ -496,7 +496,7 @@ public final class RapidRunSerializer {
     }
 
     /**
-     * G5-B1 — the five per-connection ATTRIBUTE keys the map overlays and the selection filters read. All five
+     * G5-B1 — the six per-connection ATTRIBUTE keys the map overlays and the selection filters read. All six
      * are fields the engine already carries; nothing is computed, converted or invented here, and every key is
      * APPENDED (no existing key moves):
      *
@@ -506,6 +506,11 @@ public final class RapidRunSerializer {
      *       ENERGY_LABEL overlay can paint "onbekend" as its own class instead of a bucket.</li>
      *   <li>{@code eigenOprit} — {@code GCHouse.p_eigenOprit} (own driveway). Only houses have the field; every
      *       other class emits {@code null}, which is exactly the PARKING_TYPE overlay's third class.</li>
+     *   <li>{@code buildYear} — {@code GridConnection.p_buildYear}, the pand's construction year as BAG
+     *       records it. {@code null} rather than {@code 0} when unset, so the CUSTOM overlay can leave that
+     *       connection uncoloured instead of bucketing it into its oldest class. A connection spanning
+     *       several panden carries the OLDEST of their years (the builders combine it that way, like the
+     *       labels above). Feeds the CUSTOM overlay, which read it from a static geojson until WP1.</li>
      *   <li>{@code detailed} — {@code p_owner.p_detailedCompany}, the boolean {@code f_filterDetailed} /
      *       {@code f_filterEstimated} test. {@code null} for a connection without an owner record (slider GCs).</li>
      *   <li>{@code vehicleCount} — {@code c_vehicleAssets.size()}, the {@code f_filterHasTransport} test.</li>
@@ -517,6 +522,7 @@ public final class RapidRunSerializer {
     private static void gcAttributes(Map<String, Object> m, GridConnection gc) {
         m.put("energyLabel", gc.p_energyLabel != null ? gc.p_energyLabel.toString() : null);
         m.put("eigenOprit", gc instanceof GCHouse h ? Boolean.valueOf(h.p_eigenOprit) : null);
+        m.put("buildYear", gc.p_buildYear > 0 ? Integer.valueOf(gc.p_buildYear) : null);
         m.put("detailed", gc.p_owner != null ? Boolean.valueOf(gc.p_owner.p_detailedCompany) : null);
         m.put("vehicleCount", gc.c_vehicleAssets.size());
         m.put("evCount", gc.c_electricVehicles.size());

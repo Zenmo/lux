@@ -29,6 +29,7 @@ import energy.lux.loader.datarecords.GridNodeData;
 import energy.lux.loader.datarecords.NeighbourhoodData;
 import energy.lux.loader.datarecords.ParcelData;
 import energy.lux.loader.datarecords.ParkingSpaceData;
+import energy.lux.loader.datarecords.RoofSurfaceData;
 import energy.lux.loader.datarecords.SolarfarmData;
 import energy.lux.loader.datarecords.WindfarmData;
 import energy.lux.loader.optionlists.OL_UserNBHAccessType;
@@ -50,6 +51,10 @@ public class DataReader implements AutoCloseable {
     public final List<BuildingData> c_surveyCompanyBuilding_data = new ArrayList<>();
     public final List<BuildingData> c_vallumBuilding_data = new ArrayList<>();
     public java.util.Map<String, com.zenmo.bag.Pand> map_buildingData_Vallum;
+    /** building_id -> LoD2.2 shell as MULTIPOLYGON Z WKT. Empty when the project ships no 3D data. */
+    public final java.util.Map<String, String> map_building3D = new java.util.HashMap<>();
+    /** building_id -> its roof planes. Empty when the project ships no roof data. */
+    public final java.util.Map<String, List<RoofSurfaceData>> map_roofSurfaces = new java.util.HashMap<>();
     public final List<SolarfarmData> c_solarfarm_data = new ArrayList<>();
     public final List<WindfarmData> c_windfarm_data = new ArrayList<>();
     public final List<ElectrolyserData> c_electrolyser_data = new ArrayList<>();
@@ -63,6 +68,8 @@ public class DataReader implements AutoCloseable {
     protected final String PROFILES_DATA_SHEET_NAME_PREFIX = "profiles_";
     protected final String BATTERIES_DATA_FILE_NAME_PREFIX = "Batteries_";
     protected final String BUILDINGS_DATA_FILE_NAME_PREFIX = "Buildings_";
+    protected final String BUILDINGS3D_DATA_FILE_NAME_PREFIX = "Buildings3D_";
+    protected final String ROOFSURFACES_DATA_FILE_NAME_PREFIX = "RoofSurfaces_";
     protected final String CABLES_DATA_FILE_NAME_PREFIX = "Cables_";
     protected final String CHARGINGSTATIONS_DATA_FILE_NAME_PREFIX = "Chargingstations_";
     protected final String ELECTROLYSERS_DATA_FILE_NAME_PREFIX = "Electrolysers_";
@@ -107,6 +114,8 @@ public class DataReader implements AutoCloseable {
             setCustomProfiles_data(dataDir, project);
             setChargerProfiles_data(dataDir, project);
             setGridNode_data(dataDir, project);
+            setBuilding3D_data(dataDir, project);            // must precede setBuildingData
+            setRoofSurface_data(dataDir, project);           // must precede setBuildingData
             setBuildingData(dataDir, project);
             setSolarfarm_data(dataDir, project);
             setWindfarm_data(dataDir, project);
@@ -195,6 +204,46 @@ public class DataReader implements AutoCloseable {
         }
     }
 
+    /**
+     * 3D building shells, keyed on building_id, from an OPTIONAL Buildings3D_<project> file.
+     * In its own file since Excel caps a cell at 32,767 characters and this geometry outgrows that.
+     */
+    protected void setBuilding3D_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, BUILDINGS3D_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                String id = stripPanduid(r.getString("building_id"));
+                String wkt = r.getString("polygon_3d");
+                if (id != null && wkt != null) map_building3D.put(id, wkt);
+            }
+        }
+    }
+
+    /**
+     * Roof planes, grouped by building_id, from an OPTIONAL RoofSurfaces_<project> file.
+     * Its own file rather than columns on the Buildings sheet because a building has several roof
+     * planes and that sheet is one row per address.
+     * Rows arrive in file order and are kept in it. `plane_index` is read for traceability but the
+     * engine identifies a plane by its position in the building's list.
+     */
+    protected void setRoofSurface_data(Path dataDir, ProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, ROOFSURFACES_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                String id = stripPanduid(r.getString("building_id"));
+                if (id == null) continue;
+                map_roofSurfaces
+                        .computeIfAbsent(id, k -> new ArrayList<>())
+                        .add(RoofSurfaceData.builder()
+                                .building_id(id)
+                                .plane_index(r.getIntN("plane_index"))
+                                .area_m2(r.getDoubleN("area_m2"))
+                                .azimuth_deg(r.getDoubleN("azimuth_deg"))
+                                .tilt_deg(r.getDoubleN("tilt_deg"))
+                                .height_m(r.getDoubleN("height_m"))
+                                .build());
+            }
+        }
+    }
+
     protected void setBuildingData(Path dataDir, ProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, BUILDINGS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
@@ -216,9 +265,12 @@ public class DataReader implements AutoCloseable {
 
     //Used by setBuildingData to read the data and build the data records
     protected BuildingData f_buildingRecordBuilder(RowReader r) {
+        String buildingId = stripPanduid(r.getString("building_id"));
         return  BuildingData.builder()
                 .address_id(r.getString("address_id"))
-                .building_id(stripPanduid(r.getString("building_id")))
+                .building_id(buildingId)
+                .polygon_3d(map_building3D.get(buildingId))
+                .roof_surfaces(buildingId == null ? List.of() : map_roofSurfaces.getOrDefault(buildingId, List.of()))
                 .streetname(r.getString("streetname"))
                 .house_number(r.getIntN("house_number"))
                 .house_letter(r.getString("house_letter"))
