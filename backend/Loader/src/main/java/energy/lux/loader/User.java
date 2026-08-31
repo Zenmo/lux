@@ -17,12 +17,12 @@ import lombok.experimental.Accessors;
 public class User {
 
     // Vallum
-    String PROJECT_CLIENT_ID;
-    String PROJECT_CLIENT_SECRET;
+    String VALLUM_CLIENT_ID;
+    String VALLUM_CLIENT_SECRET;
 
     public void clearVallumUser() {
-        this.PROJECT_CLIENT_ID = null;
-        this.PROJECT_CLIENT_SECRET = null;
+        this.VALLUM_CLIENT_ID = null;
+        this.VALLUM_CLIENT_SECRET = null;
     }
 
     // User id token (Used for storing scenarios for example)
