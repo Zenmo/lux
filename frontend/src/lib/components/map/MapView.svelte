@@ -821,13 +821,33 @@
     // click, and only the DEFAULT mode falls back to clearing it — FILTER/EHUBSELECTION never reach that
     // branch, so a click on nothing there clears nothing.
     map.on('click', (e) => {
+      // `_netHit` alone is not enough to know this click hit nothing. MapLibre delegates `map.on('click',
+      // layerId, …)` through a map-level listener registered at the moment that call is made, and this
+      // handler is registered FIRST — before the layers even exist, since they arrive with the data. So on a
+      // click that DID hit a layer, this runs BEFORE the layer handler that sets `_netHit`, and reads it as
+      // still unset. In DEFAULT that was invisible: the spurious "background" dispatch cleared the
+      // selection and the layer handler set it again a moment later, which looks like nothing happened.
+      // REMOVE_CUSTOMGC is where it stopped being invisible — the empty dispatch ended the mode, and the
+      // real hit then arrived in DEFAULT and merely selected the asset instead of removing it.
+      // So ask the map itself, which does not care what order anything was registered in.
       if (e.originalEvent._netHit) return
+      // Only layers that are ALLOWED to answer in this mode count as a hit — which is what keeps the drawing
+      // phases working: there every layer is silenced, so a corner clicked on top of a building still has to
+      // arrive here as a raw coordinate.
+      const hitLayers = HIT_TEST_LAYERS.filter(([id, kind]) => map.getLayer(id) && layerClickAllowed(kind))
+        .map(([id]) => id)
+      if (hitLayers.length && map.queryRenderedFeatures(e.point, { layers: hitLayers }).length) return
       // While drawing this is the MAIN route, not the leftover click: every corner arrives through it. And
       // clearing the read-out here would close the settings page of the asset that was just selected.
       if (!drawing?.mode) clearSelection()
       onbackground?.({ lng: e.lngLat.lng, lat: e.lngLat.lat })
     })
   }
+
+  /** The layers that answer a click themselves, with the `layerClickAllowed` kind each one belongs to. */
+  const HIT_TEST_LAYERS = [
+    ['houses-fill', 'building'], ['houses-ext', 'building'], ['grid-nodes', 'node'], ['gis-asset-fill', 'asset'],
+  ]
 
   function fitTo(g) {
     const pts = [...(g?.gridNodes ?? []), ...(g?.connections ?? [])]
