@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="nl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bedrijfsportaal — ontwerpstudie</title>
+<link rel="preload" href="/lux/fonts/SourceSans3VF-Upright.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/lux/lux-tokens.css">
+<link rel="stylesheet" href="/lux/dataviz-tokens.css">
+<link rel="stylesheet" href="/lab.css">
+<style>
+  /* The hub is the lab's own furniture, so it uses .hub-* and nothing a variant can reach. */
+  .hub { max-width: 1400px; margin: 0 auto; padding: var(--lux-space-5) var(--lux-space-4) var(--lux-space-8); }
+  .hub__head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--lux-space-4); }
+  .hub__kicker { display: flex; align-items: center; gap: var(--lux-space-2);
+    margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-sm);
+    text-transform: uppercase; letter-spacing: 0.12em; color: var(--lux-text-muted); }
+  /* The mark is never recoloured; on a dark page the white cut is swapped in, file for file. */
+  .hub__logo { height: 26px; width: auto; display: block; }
+  [data-theme='dark'] .hub__logo { content: url('/assets/LUX-logo-dark.svg'); }
+  .hub__h1 { margin: 2px 0 0; font-family: var(--lux-font-display); font-size: var(--lux-text-3xl); line-height: 1.05; }
+  .hub__lead { max-width: 62ch; margin: var(--lux-space-3) 0 0; color: var(--lux-text-muted); }
+  .hub__tools { margin-inline-start: auto; display: flex; gap: var(--lux-space-2); }
+  .hub__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: var(--lux-space-3); margin-top: var(--lux-space-5); }
+  .hub__card { display: flex; flex-direction: column; gap: var(--lux-space-2);
+    padding: var(--lux-space-4); background: var(--lux-surface);
+    border: 1px solid var(--lux-border); border-radius: var(--lux-radius-md); }
+  .hub__num { font-family: var(--lux-font-display); font-size: var(--lux-text-2xl);
+    color: var(--lux-accent-strong); line-height: 1; }
+  .hub__name { margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-xl); }
+  .hub__tag { margin: 0; font-size: var(--lux-text-sm); color: var(--lux-text-muted); flex: 1 1 auto; }
+  .hub__url { font-family: var(--lux-font-mono); font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+  .hub__go { align-self: flex-start; }
+  .hub__cmp { margin-top: var(--lux-space-7); }
+  .hub__cmph { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lux-space-2); }
+  .hub__cmph h2 { margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-xl); flex: 1 1 auto; }
+  .hub__frames { display: grid; grid-template-columns: 1fr 1fr; gap: var(--lux-space-2); margin-top: var(--lux-space-3); }
+  .hub__pane { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .hub__pane iframe { width: 100%; height: 74vh; border: 1px solid var(--lux-border);
+    border-radius: var(--lux-radius-md); background: var(--lux-surface); }
+  .hub__note { margin-top: var(--lux-space-6); padding: var(--lux-space-3) var(--lux-space-4);
+    border-inline-start: 4px solid var(--lux-warning-fg); background: var(--lux-warning-bg);
+    color: var(--lux-warning-fg); border-radius: var(--lux-radius-sm); }
+  .hub__note p { margin: 0 0 6px; }
+  .hub__note p:last-child { margin-bottom: 0; }
+  .hub__docs { display: flex; flex-wrap: wrap; gap: var(--lux-space-2); margin-top: var(--lux-space-4); }
+  @media (max-width: 900px) { .hub__frames { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="hub">
+  <header class="hub__head">
+    <div>
+      <p class="hub__kicker"><img class="hub__logo" src="/assets/LUX-logo.svg" alt="LUX Energy Twin"> ontwerpstudie · issue #143</p>
+      <h1 class="hub__h1">Bedrijfsportaal</h1>
+      <p class="hub__lead">
+        Vier ontwerpen voor het bedrijfsportaal van LUX 2.0, elk op een eigen poort zodat je ze naast
+        elkaar kunt zetten. Alle vier dragen minstens alles wat het AnyLogic-origineel had — de 43
+        bedieningen, de capaciteitstabel met NFATO, de rijtijdenconfigurator, de negen grafieken — en
+        alle vier beantwoorden de vraag “meer grafieken tegelijk” op hun eigen manier.
+      </p>
+    </div>
+    <div class="hub__tools">
+      <select class="w-combo__i" id="lang" aria-label="Taal / Language">
+        <option value="nl">NL</option><option value="en">EN</option>
+      </select>
+      <button class="w-btn" id="theme" type="button">Donker</button>
+    </div>
+  </header>
+
+  <div class="hub__cards" id="cards"></div>
+
+  <section class="hub__cmp">
+    <div class="hub__cmph">
+      <h2>Naast elkaar</h2>
+      <label for="left">Links</label><select class="w-combo__i" id="left"></select>
+      <label for="right">Rechts</label><select class="w-combo__i" id="right"></select>
+      <button class="w-btn" id="swap" type="button">Wisselen</button>
+    </div>
+    <div class="hub__frames">
+      <div class="hub__pane"><span class="hub__url" id="lurl"></span><iframe id="lframe" title="links"></iframe></div>
+      <div class="hub__pane"><span class="hub__url" id="rurl"></span><iframe id="rframe" title="rechts"></iframe></div>
+    </div>
+  </section>
+
+  <div class="hub__note">
+    <p><strong>Dit is een skelet.</strong> Niets hier praat met de engine of met een API. Elk getal op elk
+      scherm is verzonnen en deterministisch opgewekt, alleen zodat de plaatjes een geloofwaardige vorm hebben.</p>
+    <p>Wat wél echt is: de 43 bedieningen met hun id’s, groepen, bereiken en blokkade-redenen; de
+      grafiekregistratie met haar drie modi; en de kleuren en fonts, die rechtstreeks uit
+      <code>frontend/src/lib/lux</code> komen.</p>
+  </div>
+
+  <div class="hub__docs">
+    <a class="w-btn" href="/README.md">README</a>
+    <a class="w-btn" href="/INVENTORY.md">INVENTORY — wat het origineel kon</a>
+    <a class="w-btn" href="/CONTRACT.md">CONTRACT — de regels per variant</a>
+  </div>
+</div>
+
+<script type="module">
+const res = await fetch('/variants.json')
+const { hub, variants } = await res.json()
+const origin = (v) => location.protocol + '//' + location.hostname + ':' + (v.port + (hub - 5190))
+
+let lang = 0
+const cards = document.getElementById('cards')
+function paintCards() {
+  cards.textContent = ''
+  for (const v of variants) {
+    const url = origin(v)
+    const card = document.createElement('article')
+    card.className = 'hub__card'
+    card.innerHTML =
+      '<span class="hub__num">' + v.id.slice(1) + '</span>' +
+      '<h2 class="hub__name"></h2><p class="hub__tag"></p>' +
+      '<span class="hub__url"></span>' +
+      '<a class="w-btn hub__go" data-variant="accent" target="_blank" rel="noopener"></a>'
+    card.querySelector('.hub__name').textContent = lang ? v.nameEn : v.name
+    card.querySelector('.hub__tag').textContent = v.tagline[lang]
+    card.querySelector('.hub__url').textContent = url
+    const a = card.querySelector('a')
+    a.href = url + (lang ? '/?lang=en' : '/')
+    a.textContent = lang ? 'Open on its own port' : 'Open op eigen poort'
+    cards.appendChild(card)
+  }
+}
+
+const left = document.getElementById('left'), right = document.getElementById('right')
+for (const sel of [left, right]) {
+  for (const v of variants) {
+    const o = document.createElement('option')
+    o.value = v.id; o.textContent = v.id.toUpperCase() + ' · ' + v.name
+    sel.appendChild(o)
+  }
+}
+left.value = variants[0].id
+right.value = variants[1].id
+
+function paintFrames() {
+  for (const [sel, frame, label] of [[left, 'lframe', 'lurl'], [right, 'rframe', 'rurl']]) {
+    const v = variants.find((x) => x.id === sel.value)
+    const url = origin(v) + '/?bare=1' + (lang ? '&lang=en' : '') +
+      (document.documentElement.getAttribute('data-theme') === 'dark' ? '&theme=dark' : '&theme=light')
+    document.getElementById(frame).src = url
+    document.getElementById(label).textContent = origin(v) + '/'
+  }
+}
+left.addEventListener('change', paintFrames)
+right.addEventListener('change', paintFrames)
+document.getElementById('swap').addEventListener('click', () => {
+  const a = left.value; left.value = right.value; right.value = a; paintFrames()
+})
+document.getElementById('lang').addEventListener('change', (e) => {
+  lang = e.target.value === 'en' ? 1 : 0
+  document.documentElement.setAttribute('lang', e.target.value)
+  paintCards(); paintFrames()
+})
+document.getElementById('theme').addEventListener('click', (e) => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark'
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark')
+  e.target.textContent = dark ? 'Donker' : 'Licht'
+  paintFrames()
+})
+
+paintCards()
+paintFrames()
+</script>
+</body>
+</html>

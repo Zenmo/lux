@@ -1,0 +1,456 @@
+/* ===========================================================================
+   The lab's own furniture and the shared atoms.
+
+   Two families of selector live here and they never mix:
+     .lab-*   the strip above the design, the notes drawer, the page frame.
+              NOT part of any design; a variant may not restyle it.
+     .w-*     the shared atoms (widgets.js). A variant MAY restyle these, but
+              only under its own scope:  [data-var="v2"] .w-card { … }
+              An unprefixed override would leak into the hub's side-by-side
+              view, which is the view the whole study is judged in.
+
+   Colour is tokens only. Not one hex below, except `currentColor` inside SVG.
+   Both themes come free from lux/lux-tokens.css: light is the bare :root-ish
+   `[data-theme="light"]` block there, dark is `.lux-root, [data-theme="dark"]`.
+   =========================================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+
+body {
+  background: var(--lux-bg);
+  color: var(--lux-text);
+  font-family: var(--lux-font-body);
+  font-size: var(--lux-text-base);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Focus is never removed. Everything focusable gets the house ring. */
+:focus-visible {
+  outline: 2px solid var(--lux-focus);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* ===========================================================================
+   THE LAB STRIP
+   =========================================================================== */
+.lab-page { display: flex; flex-direction: column; min-height: 100%; }
+.lab-page[data-bare] .lab-bar { display: none; }
+
+/* THE SAME PER-THEME INK TRAP the variant headers have, and it bit here too because the
+   measurement deliberately scans only `.lab-root *` — the strip is the lab's furniture, not part
+   of any design, so it sits outside the audit and nothing flagged it. --lux-canvas-petrol flips
+   from #5fbcbf (light) to #0f2f31 (dark) while --lux-canvas-petrol-ink stays #1d1d1b, so the dark
+   theme was near-black on near-black. Measured after the fix: 7.58:1 light, 13.9:1 dark. */
+.lab-bar {
+  --ink: var(--lux-canvas-petrol-ink);
+  --sheen: rgb(0 0 0 / 0.07);
+  --sheen-2: rgb(0 0 0 / 0.14);
+  --edge: rgb(0 0 0 / 0.22);
+  display: flex; align-items: center; gap: var(--lux-space-3);
+  padding: var(--lux-space-1_5) var(--lux-space-3);
+  background: var(--lux-canvas-petrol);
+  color: var(--ink);
+  font-size: var(--lux-text-sm);
+  flex: none;
+}
+[data-theme='dark'] .lab-bar {
+  --ink: var(--lux-text);
+  --sheen: rgb(255 255 255 / 0.1);
+  --sheen-2: rgb(255 255 255 / 0.2);
+  --edge: rgb(255 255 255 / 0.28);
+}
+.lab-home {
+  display: inline-flex; align-items: center;
+  background: var(--lux-surface);
+  padding: 4px 8px; border-radius: var(--lux-radius-sm);
+  text-decoration: none;
+}
+.lab-home:hover { box-shadow: 0 0 0 2px var(--lux-focus); }
+.lab-name { font-family: var(--lux-font-heading); opacity: 0.95; }
+.lab-warn { font-size: var(--lux-text-xs); opacity: 0.8; margin-inline-start: auto; }
+.lab-right { display: flex; align-items: center; gap: var(--lux-space-1_5); }
+.lab-b, .lab-sel {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 26px; padding: 3px 8px;
+  background: var(--sheen);
+  color: inherit;
+  border: 1px solid var(--edge);
+  border-radius: var(--lux-radius-sm);
+  font: inherit; font-size: var(--lux-text-xs);
+  cursor: pointer;
+}
+.lab-b:hover, .lab-sel:hover { background: var(--sheen-2); }
+.lab-sel { padding-block: 2px; }
+.lab-missing { padding: var(--lux-space-4); color: var(--lux-danger-fg); }
+
+.lab-notes {
+  position: fixed; inset-block: 0; inset-inline-end: 0; width: min(420px, 92vw);
+  z-index: var(--lux-z-drawer);
+  background: var(--lux-surface);
+  border-inline-start: 1px solid var(--lux-border);
+  box-shadow: var(--lux-shadow-3);
+  overflow: auto; padding: var(--lux-space-4);
+}
+.lab-notes[hidden] { display: none; }
+.lab-notes__h { display: flex; align-items: flex-start; gap: var(--lux-space-2); justify-content: space-between; }
+.lab-notes__h h2 { font-family: var(--lux-font-heading); font-size: var(--lux-text-xl); margin: 0; }
+.lab-notes__h .lab-b { background: var(--lux-surface-2); color: var(--lux-text); border-color: var(--lux-border); }
+.lab-notes__tag { color: var(--lux-text-muted); margin: var(--lux-space-2) 0 var(--lux-space-4); }
+.lab-notes__s h3 {
+  font-family: var(--lux-font-heading); font-size: var(--lux-text-sm);
+  text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--lux-text-muted); margin: var(--lux-space-4) 0 var(--lux-space-1_5);
+}
+.lab-notes__s ul { margin: 0; padding-inline-start: 1.1em; }
+.lab-notes__s li { margin-block: 4px; font-size: var(--lux-text-sm); }
+
+.lab-root { flex: 1 1 auto; min-height: 0; display: flex; }
+.lab-root > * { flex: 1 1 auto; min-width: 0; }
+
+/* ===========================================================================
+   ATOMS
+   =========================================================================== */
+
+/* ── buttons ─────────────────────────────────────────────────────────────── */
+.w-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 30px; padding: 5px 12px;
+  border-radius: var(--lux-radius-sm);
+  border: 1px solid var(--lux-border);
+  background: var(--lux-surface);
+  color: var(--lux-text);
+  font: inherit; font-size: var(--lux-text-sm); font-weight: 600;
+  cursor: pointer;
+  transition: background var(--lux-transition), border-color var(--lux-transition);
+}
+.w-btn:hover:not(:disabled) { background: var(--lux-surface-2); border-color: var(--lux-border-strong); }
+.w-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.w-btn[data-variant='cta'] {
+  background: var(--lux-cta-bg); color: var(--lux-brand-black);
+  border-color: transparent; font-weight: 800;
+}
+.w-btn[data-variant='cta']:hover:not(:disabled) { filter: brightness(1.06); }
+.w-btn[data-variant='accent'] {
+  background: var(--lux-accent-fill); color: var(--lux-on-accent); border-color: transparent;
+}
+
+.w-ib {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0;
+  border: 1px solid transparent; border-radius: var(--lux-radius-sm);
+  background: transparent; color: var(--lux-text-muted);
+  cursor: pointer;
+}
+.w-ib:hover { background: var(--lux-surface-2); color: var(--lux-text); border-color: var(--lux-border); }
+.w-ib:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── segmented ───────────────────────────────────────────────────────────── */
+.w-seg {
+  display: inline-flex; flex-wrap: wrap; gap: 3px;
+  padding: 3px; border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface-2);
+}
+.w-seg__b {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 24px; padding: 3px 9px;
+  border: 1px solid transparent; border-radius: 5px;
+  background: transparent; color: var(--lux-text-muted);
+  font: inherit; font-size: var(--lux-text-xs); font-weight: 600;
+  cursor: pointer; white-space: nowrap;
+}
+.w-seg__b:hover:not(:disabled) { color: var(--lux-text); }
+/* Selection changes THREE things: fill, ink and weight. Remove the colour and it still reads. */
+.w-seg__b[data-on] {
+  background: var(--lux-surface); color: var(--lux-text); font-weight: 800;
+  border-color: var(--lux-border); box-shadow: var(--lux-shadow-1);
+}
+.w-seg__b:disabled { opacity: 0.45; cursor: not-allowed; text-decoration: line-through; }
+
+/* ── control rows ────────────────────────────────────────────────────────── */
+.w-row { display: flex; align-items: flex-start; gap: var(--lux-space-2); }
+.w-row > :first-child { flex: 1 1 auto; min-width: 0; }
+.w-row[data-blocked] > :first-child { opacity: 0.55; }
+
+.w-blocked {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 6px; min-height: 22px;
+  border-radius: var(--lux-radius-full);
+  background: var(--lux-warning-bg); color: var(--lux-warning-fg);
+  font-size: var(--lux-text-xs); font-weight: 700; white-space: nowrap;
+  cursor: help;
+}
+
+.w-sl { display: block; }
+.w-sl__h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--lux-space-2); }
+.w-sl__l { font-size: var(--lux-text-sm); font-weight: 600; }
+.w-sl__v {
+  font-family: var(--lux-font-mono); font-size: var(--lux-text-sm); font-weight: 700;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.w-sl__i { width: 100%; height: 24px; margin: 4px 0 0; accent-color: var(--lux-accent); }
+.w-sl__r {
+  display: flex; justify-content: space-between; gap: var(--lux-space-2);
+  font-size: var(--lux-text-xs); color: var(--lux-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.w-sl__src { font-style: italic; }
+
+/* The row is the <label>, so the target is 28 px tall even though the native glyph is 18 px.
+   WCAG 2.2 target size is met through its spacing exception; NUMBERS.md measures both. */
+.w-cb { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
+.w-cb input { width: 18px; height: 18px; flex: none; accent-color: var(--lux-accent); }
+.w-cb > span { font-size: var(--lux-text-sm); }
+
+.w-rb { border: 0; margin: 0; padding: 0; min-width: 0; }
+.w-rb legend { font-size: var(--lux-text-sm); font-weight: 600; padding: 0 0 4px; }
+.w-rb__g { display: flex; flex-direction: column; gap: 2px; }
+.w-rb__o { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
+.w-rb__o input { width: 18px; height: 18px; flex: none; accent-color: var(--lux-accent); }
+.w-rb__o > span { font-size: var(--lux-text-sm); }
+/* A refused option loses colour AND gets a line through it AND keeps its reason beside it. */
+.w-rb__o[data-off] { cursor: not-allowed; }
+.w-rb__o[data-off] > span { opacity: 0.55; text-decoration: line-through; }
+
+.w-combo, .w-eb { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.w-combo label, .w-eb label { font-size: var(--lux-text-sm); font-weight: 600; }
+.w-combo__i, .w-eb input {
+  flex: 1 1 140px; min-width: 0; min-height: 30px;
+  padding: 4px 8px; border-radius: var(--lux-radius-sm);
+  border: 1px solid var(--lux-border);
+  background: var(--lux-surface); color: var(--lux-text);
+  font: inherit; font-size: var(--lux-text-sm);
+}
+.w-eb__u { font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+
+/* ── capacity table ──────────────────────────────────────────────────────── */
+.w-cap { border-collapse: collapse; width: 100%; font-size: var(--lux-text-sm); }
+.w-cap th, .w-cap td { padding: 4px 8px; text-align: start; }
+.w-cap thead th {
+  font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
+  text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--lux-text-muted); border-bottom: 1px solid var(--lux-border);
+}
+.w-cap tbody th { font-weight: 600; }
+.w-cap .num { text-align: end; font-variant-numeric: tabular-nums; font-family: var(--lux-font-mono); }
+.w-cap tbody tr + tr th, .w-cap tbody tr + tr td { border-top: 1px solid var(--lux-border); }
+.w-cap__nfato th { display: flex; align-items: center; gap: 6px; }
+/* Sign is carried by the leading + / − in the text as well as by the colour. */
+.w-cap__nfato td[data-sign='up'] { color: var(--lux-success-fg); font-weight: 700; }
+.w-cap__nfato td[data-sign='down'] { color: var(--lux-danger-fg); font-weight: 700; }
+.w-cap__why { display: inline-flex; color: var(--lux-text-muted); cursor: help; }
+
+/* ── chart card ──────────────────────────────────────────────────────────── */
+.w-card {
+  display: flex; flex-direction: column; gap: var(--lux-space-2);
+  min-width: 0;
+  padding: var(--lux-space-3);
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+}
+.w-card__h { display: flex; align-items: center; gap: 6px; }
+.w-card__t {
+  margin: 0; flex: 1 1 auto; min-width: 0;
+  font-family: var(--lux-font-heading); font-size: var(--lux-text-base); font-weight: 700;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.w-card__tools { display: flex; gap: 2px; flex: none; }
+.w-card__sel { display: flex; flex-wrap: wrap; gap: var(--lux-space-1_5); }
+/* The chart box is measured, then drawn at that pixel width (draw.js). The svg therefore carries
+   real width/height attributes and must NOT be re-scaled by CSS, or the 12 px floor moves again. */
+.w-card__fig { width: 100%; min-height: 150px; }
+.w-card__fig .cx { display: block; max-width: 100%; height: auto; }
+/* Same measured fix as the compute bar: the tint marks the state, the page ink carries the words. */
+.w-card__stale {
+  margin: 0; padding: 5px 8px; border-radius: var(--lux-radius-sm);
+  background: var(--lux-warning-bg); color: var(--lux-text);
+  border-inline-start: 3px solid var(--lux-warning-fg);
+  font-size: var(--lux-text-xs); font-weight: 600;
+}
+
+/* Chart text: the two sizes the SVG uses. The viewBox is drawn at the box's MEASURED pixel width,
+   so one viewBox unit is one CSS pixel and 12px here really is 12px on screen — at every card
+   width, in every column count. Keep FS in draw.js in step with this number. */
+.cx-t { font-family: var(--lux-font-body); font-size: 12px; }
+.cx-big { font-family: var(--lux-font-heading); font-size: 22px; font-weight: 700; }
+.cx-ax text { paint-order: stroke; }
+
+.w-legend { display: flex; flex-wrap: wrap; gap: var(--lux-space-1) var(--lux-space-3); list-style: none; margin: 0; padding: 0; }
+.w-legend__i { display: inline-flex; align-items: center; gap: 5px; font-size: var(--lux-text-xs); }
+/* One swatch element, three marks. `--sw` is the series colour; the shape says what kind of mark
+   it is, so colour is never the only thing telling two series apart. */
+.w-legend__s { width: 12px; height: 12px; flex: none; background: var(--sw); border-radius: 2px; }
+.w-legend__s[data-mark='dash'] {
+  height: 0; border-radius: 0; background: none;
+  border-top: 3px dashed var(--sw); align-self: center;
+}
+.w-legend__s[data-mark='hatch'] {
+  background: repeating-linear-gradient(45deg, var(--sw) 0 2px, transparent 2px 5px);
+  outline: 1px solid var(--sw); outline-offset: -1px;
+}
+.w-legend__n { color: var(--lux-text-muted); }
+.w-legend__v { font-variant-numeric: tabular-nums; font-weight: 700; }
+
+.w-kpis {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: var(--lux-space-2); margin: 0;
+}
+.w-kpis dt { font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+.w-kpis dd {
+  margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-lg); font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* The grid must keep dt/dd paired in a column, so each pair is its own cell stack. */
+.w-kpis { grid-auto-flow: column; grid-template-rows: auto auto; grid-template-columns: none;
+  grid-auto-columns: minmax(92px, 1fr); overflow-x: auto; }
+
+.w-filler {
+  color: var(--lux-warning-fg); font-weight: 800; cursor: help;
+  text-decoration: none; margin-inline-start: 2px;
+}
+
+/* ── picker ──────────────────────────────────────────────────────────────── */
+.w-pick { display: flex; flex-direction: column; gap: var(--lux-space-2); width: min(360px, 90vw); }
+.w-pick__q {
+  min-height: 32px; padding: 5px 9px;
+  border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface); color: var(--lux-text); font: inherit; font-size: var(--lux-text-sm);
+}
+.w-pick__l { display: flex; flex-direction: column; gap: 2px; max-height: 46vh; overflow: auto; }
+.w-pick__m {
+  display: flex; align-items: center; gap: 6px; margin: var(--lux-space-2) 0 2px;
+  font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--lux-text-muted);
+}
+.w-pick__i {
+  display: grid; grid-template-columns: 16px 1fr auto; align-items: center;
+  gap: 4px 8px; text-align: start;
+  min-height: 34px; padding: 5px 8px;
+  border: 1px solid transparent; border-radius: var(--lux-radius-sm);
+  background: transparent; color: var(--lux-text); font: inherit; cursor: pointer;
+}
+.w-pick__i:hover { background: var(--lux-highlight-subtle); border-color: var(--lux-border); }
+.w-pick__n { font-size: var(--lux-text-sm); font-weight: 600; }
+.w-pick__d { grid-column: 2 / -1; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+.w-pick__new {
+  grid-row: 1; font-size: var(--lux-text-xs); font-weight: 800;
+  color: var(--lux-accent-strong);
+}
+.w-pick__none { font-size: var(--lux-text-sm); color: var(--lux-text-muted); }
+.w-presets { display: flex; flex-wrap: wrap; gap: var(--lux-space-1_5); }
+
+/* ── compute bar ─────────────────────────────────────────────────────────── */
+.w-run {
+  display: flex; align-items: center; gap: var(--lux-space-2); flex-wrap: wrap;
+  padding: var(--lux-space-2) var(--lux-space-3);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-border);
+}
+.w-run__msg { flex: 1 1 auto; min-width: 0; font-size: var(--lux-text-sm); }
+/* State changes the words AND the fill AND a left edge — three carriers.
+   MEASURED FIX: the ink used to be --lux-warning-fg on --lux-warning-bg, which composites to
+   4.25:1 over --lux-surface-2 — under AA, on the single most important sentence in the portal
+   ("these results are older than the settings above them"). The tint and the edge carry the
+   state; the sentence itself takes the page ink and measures 13.9:1. The same applies to the
+   busy state, which had the same shape of problem in --lux-info-*. */
+.w-run[data-state='stale'] {
+  background: var(--lux-warning-bg); color: var(--lux-text);
+  border-inline-start: 4px solid var(--lux-warning-fg);
+}
+.w-run[data-state='busy'] {
+  background: var(--lux-info-bg); color: var(--lux-text);
+  border-inline-start: 4px solid var(--lux-info-fg);
+}
+.w-cov { margin: 0; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+
+/* ── trip configurator ───────────────────────────────────────────────────── */
+.w-trip { display: flex; flex-direction: column; gap: var(--lux-space-3); min-width: 0; }
+.w-trip__h1 { display: flex; align-items: center; justify-content: space-between; gap: var(--lux-space-2); }
+.w-trip__h1 h2 { margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-lg); }
+.w-trip__body { display: flex; flex-direction: column; gap: var(--lux-space-2); }
+.w-trip__hours, .w-trip__row { display: grid; grid-template-columns: 34px repeat(24, 1fr); gap: 2px; align-items: center; }
+.w-trip__grid { display: flex; flex-direction: column; gap: 2px; }
+.w-trip__day { font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+.w-trip__h { font-size: var(--lux-text-xs); color: var(--lux-text-faint); text-align: center; }
+.w-trip__c {
+  height: 24px; min-width: 0; padding: 0;
+  border: 1px solid var(--lux-border); border-radius: 3px;
+  background: var(--lux-surface-2); cursor: pointer;
+}
+/* On/off is fill AND a check-mark glyph, so the grid reads without colour. */
+.w-trip__c[data-on] { background: var(--dv-ev); border-color: var(--dv-ev); }
+.w-trip__c[data-on]::after { content: '·'; color: var(--lux-on-accent); font-weight: 900; }
+.w-trip__c[data-off] { opacity: 0.35; cursor: not-allowed; }
+.w-trip__days { display: flex; flex-wrap: wrap; gap: var(--lux-space-2) var(--lux-space-3); }
+.w-trip__f { display: flex; flex-wrap: wrap; gap: var(--lux-space-2); justify-content: flex-end; }
+
+/* ── paused ──────────────────────────────────────────────────────────────── */
+.w-paused {
+  display: flex; flex-direction: column; gap: var(--lux-space-2); align-items: flex-start;
+  padding: var(--lux-space-3);
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-warning-dialog-bg); color: var(--lux-warning-dialog-fg);
+}
+.w-paused p { margin: 0; font-size: var(--lux-text-sm); }
+
+/* ── tooltip and popover ─────────────────────────────────────────────────── */
+.w-tip {
+  position: fixed; z-index: var(--lux-z-popover);
+  transform: translate(-50%, -100%);
+  max-width: 280px; padding: 5px 8px;
+  border-radius: var(--lux-radius-sm);
+  background: var(--lux-info-popover-bg); color: var(--lux-info-popover-fg);
+  font-size: var(--lux-text-xs); line-height: 1.35;
+  pointer-events: none; opacity: 0; transition: opacity var(--lux-transition);
+}
+.w-tip[data-on] { opacity: 1; }
+.w-pop {
+  position: fixed; z-index: var(--lux-z-popover);
+  max-width: min(420px, 92vw); padding: var(--lux-space-3) var(--lux-space-5) var(--lux-space-3) var(--lux-space-3);
+  border-radius: var(--lux-radius-md);
+  background: var(--lux-surface); color: var(--lux-text);
+  border: 1px solid var(--lux-border); box-shadow: var(--lux-shadow-2);
+  font-size: var(--lux-text-sm);
+}
+.w-pop p { margin: 0; }
+.w-pop__x { position: absolute; inset-block-start: 4px; inset-inline-end: 4px;
+  width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: var(--lux-text-muted); cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* ── the map backdrop (variants 2 and 3) ─────────────────────────────────── */
+.w-map { position: absolute; inset: 0; overflow: hidden; }
+.w-map svg { width: 100%; height: 100%; display: block; }
+/* A wash over the basemap, so the portal in front is what the eye lands on. The wash is the
+   page background at partial alpha, which means it follows the theme with no second colour. */
+.w-map[data-dim]::after {
+  content: ''; position: absolute; inset: 0;
+  background: var(--lux-bg); opacity: 0.68;
+}
+
+/* ── the error screen (gr_errorScreen) ───────────────────────────────────── */
+.w-err {
+  position: fixed; inset: 0; z-index: var(--lux-z-popover);
+  display: grid; place-items: center; padding: var(--lux-space-4);
+  background: var(--lux-backdrop);
+}
+.w-err__box {
+  width: min(460px, 94vw);
+  padding: var(--lux-space-4);
+  background: var(--lux-warning-dialog-bg); color: var(--lux-warning-dialog-fg);
+  border-radius: var(--lux-radius-md);
+  box-shadow: var(--lux-shadow-3);
+}
+.w-err__t { margin: 0 0 var(--lux-space-2); font-family: var(--lux-font-heading); font-size: var(--lux-text-lg); }
+.w-err__m { margin: 0; font-size: var(--lux-text-sm); }
+.w-err__f { display: flex; justify-content: flex-end; margin-top: var(--lux-space-4); }
+
+/* The LUX mark, on its own quiet surface. Never filtered, never recoloured. */
+.lab-logo { display: block; height: 18px; width: auto; }

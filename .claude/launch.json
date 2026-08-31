@@ -14,6 +14,13 @@
       "runtimeArgs": ["serve.mjs"],
       "cwd": "new_ui_design",
       "port": 5184
+    },
+    {
+      "name": "bedrijfsportaal-lab",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["serve.mjs"],
+      "cwd": "design-lab-bedrijfsportaal",
+      "port": 5190
     }
   ]
 }

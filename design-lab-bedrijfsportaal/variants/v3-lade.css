@@ -1,0 +1,190 @@
+/* ===========================================================================
+   Variant 3 — Lade. Scoped to [data-var="v3"]; tokens only.
+
+   The three widths are one custom property, so every rule that cares reads the
+   same number and the steps cannot drift apart.
+   =========================================================================== */
+
+[data-var='v3'] .v3 {
+  --drawer-w: 420px;
+  position: relative;
+  width: 100%; min-height: 0;
+  display: flex;
+  background: var(--lux-bg);
+}
+[data-var='v3'] .v3[data-w='work'] { --drawer-w: 760px; }
+[data-var='v3'] .v3[data-w='full'] { --drawer-w: 100%; }
+
+[data-var='v3'] .v3__drawer {
+  position: relative;
+  margin-inline-start: auto;
+  width: var(--drawer-w);
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  display: flex; flex-direction: column; gap: var(--lux-space-2);
+  padding: var(--lux-space-3);
+  background: var(--lux-surface);
+  border-inline-start: 1px solid var(--lux-border-strong);
+  box-shadow: var(--lux-shadow-3);
+  transition: width var(--lux-transition);
+}
+
+/* ── head ────────────────────────────────────────────────────────────────── */
+[data-var='v3'] .v3__head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--lux-space-2);
+  align-items: start;
+  padding-bottom: var(--lux-space-2);
+  border-bottom: 1px solid var(--lux-border);
+}
+[data-var='v3'] .v3__id { min-width: 0; }
+[data-var='v3'] .v3__kicker {
+  display: block; font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
+  text-transform: uppercase; letter-spacing: 0.1em; color: var(--lux-text-muted);
+}
+[data-var='v3'] .v3__name {
+  margin: 0; font-family: var(--lux-font-display); font-size: var(--lux-text-xl); line-height: 1.1;
+}
+[data-var='v3'] .v3__addr { font-size: var(--lux-text-sm); color: var(--lux-text-muted); }
+[data-var='v3'] .v3__headtools { display: flex; gap: 2px; }
+[data-var='v3'] .v3__gc, [data-var='v3'] .v3__cap { grid-column: 1 / -1; }
+[data-var='v3'] .v3__gclab {
+  display: block; font-size: var(--lux-text-xs); text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--lux-text-muted); margin-bottom: 3px;
+}
+[data-var='v3'] .v3__gc .w-combo__i { width: 100%; }
+
+/* ── quick bar: sticky, because the compute button must never scroll away ── */
+[data-var='v3'] .v3__quick {
+  position: sticky; top: 0; z-index: 3;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--lux-space-2);
+  padding: var(--lux-space-2);
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+}
+[data-var='v3'] .v3[data-w='work'] .v3__quick,
+[data-var='v3'] .v3[data-w='full'] .v3__quick {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+[data-var='v3'] .v3[data-w='work'] .v3__quick .w-run,
+[data-var='v3'] .v3[data-w='full'] .v3__quick .w-run { grid-column: 1 / -1; }
+
+/* ── shelf ───────────────────────────────────────────────────────────────── */
+[data-var='v3'] .v3__shelf {
+  display: flex; flex-direction: column; gap: var(--lux-space-1_5);
+  padding: var(--lux-space-2);
+  border: 1px solid var(--lux-border); border-radius: var(--lux-radius-md);
+}
+[data-var='v3'] .v3__shelflab {
+  font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--lux-text-muted);
+}
+[data-var='v3'] .v3__shelfgrp,
+[data-var='v3'] .v3__shelfsets { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+[data-var='v3'] .v3__shelfm {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: var(--lux-text-xs); font-weight: 700; color: var(--lux-text-muted);
+  min-width: 88px;
+}
+[data-var='v3'] .v3__chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 26px; padding: 3px 9px;
+  border: 1px solid var(--lux-border); border-radius: var(--lux-radius-full);
+  background: var(--lux-surface); color: var(--lux-text-muted);
+  font: inherit; font-size: var(--lux-text-xs); font-weight: 600; cursor: pointer;
+}
+[data-var='v3'] .v3__chip:hover { border-color: var(--lux-border-strong); color: var(--lux-text); }
+/* On = filled AND heavier AND the icon flips from + to −. Three carriers, no colour needed. */
+[data-var='v3'] .v3__chip[aria-pressed='true'] {
+  background: var(--lux-accent-fill); color: var(--lux-on-accent);
+  border-color: var(--lux-accent-border); font-weight: 800;
+}
+
+/* ── feed ────────────────────────────────────────────────────────────────── */
+[data-var='v3'] .v3__feed {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--lux-space-2);
+  align-content: start;
+}
+[data-var='v3'] .v3[data-w='work'] .v3__feed,
+[data-var='v3'] .v3[data-w='full'] .v3__feed {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+[data-var='v3'] .v3[data-w='work'] .v3__feed .w-card[data-size='2'],
+[data-var='v3'] .v3[data-w='full'] .v3__feed .w-card[data-size='2'] { grid-column: span 2; }
+[data-var='v3'] .v3__empty {
+  margin: 0; padding: var(--lux-space-6); text-align: center; color: var(--lux-text-muted);
+  border: 1px dashed var(--lux-border-strong); border-radius: var(--lux-radius-md);
+}
+
+/* ── settings ────────────────────────────────────────────────────────────── */
+[data-var='v3'] .v3__set {
+  border: 1px solid var(--lux-border); border-radius: var(--lux-radius-md);
+  background: var(--lux-surface-2);
+}
+[data-var='v3'] .v3__sethead {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  min-height: 40px; padding: var(--lux-space-2) var(--lux-space-3);
+  border: 0; background: transparent; color: var(--lux-text);
+  font: inherit; font-family: var(--lux-font-heading); font-weight: 700;
+  cursor: pointer; text-align: start;
+}
+[data-var='v3'] .v3__sethead > span:nth-of-type(1) { flex: 1 1 auto; }
+/* MEASURED FIX. This badge first used --lux-warning-fg on --lux-warning-bg, which composites to
+   4.32:1 over --lux-surface-2 in the light theme — under AA for 12 px text. The tint stays (it is
+   what makes the badge read as "watch out, not everything works"); the ink becomes the page ink,
+   which measures 13.9:1 on the same composite. */
+[data-var='v3'] .v3__setn {
+  font-family: var(--lux-font-mono); font-size: var(--lux-text-xs); font-weight: 700;
+  padding: 2px 7px; border-radius: var(--lux-radius-full);
+  background: var(--lux-warning-bg); color: var(--lux-text);
+  box-shadow: inset 0 0 0 1px var(--lux-warning-fg);
+}
+[data-var='v3'] .v3__chev { display: inline-flex; transition: transform var(--lux-transition); }
+[data-var='v3'] .v3__chev[data-open] { transform: rotate(180deg); }
+[data-var='v3'] .v3__setbody {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--lux-space-3);
+  padding: 0 var(--lux-space-3) var(--lux-space-3);
+}
+[data-var='v3'] .v3[data-w='full'] .v3__setbody { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+[data-var='v3'] .v3[data-w='work'] .v3__setbody { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+[data-var='v3'] .v3__grp {
+  display: flex; flex-direction: column; gap: var(--lux-space-2);
+  padding: var(--lux-space-2) var(--lux-space-3);
+  background: var(--lux-surface); border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+}
+[data-var='v3'] .v3__grph {
+  margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-sm);
+  text-transform: uppercase; letter-spacing: 0.05em; color: var(--lux-text-muted);
+}
+[data-var='v3'] .v3__veh {
+  border-top: 1px dashed var(--lux-border); padding-top: var(--lux-space-2);
+  display: flex; flex-direction: column; gap: var(--lux-space-1_5);
+}
+[data-var='v3'] .v3__vehh {
+  display: flex; justify-content: space-between; gap: var(--lux-space-2); margin: 0;
+  font-family: var(--lux-font-heading); font-size: var(--lux-text-sm); font-weight: 700;
+}
+[data-var='v3'] .v3__vehn { color: var(--lux-text-muted); font-weight: 400; }
+
+/* ── trip dialog ─────────────────────────────────────────────────────────── */
+[data-var='v3'] .v3__scrim {
+  position: fixed; inset: 0; z-index: var(--lux-z-drawer);
+  display: grid; place-items: center; padding: var(--lux-space-4);
+  background: var(--lux-backdrop);
+}
+[data-var='v3'] .v3__dialog {
+  width: min(760px, 96vw); max-height: 88vh; overflow: auto;
+  padding: var(--lux-space-4);
+  background: var(--lux-surface); color: var(--lux-text);
+  border-radius: var(--lux-radius-md); box-shadow: var(--lux-shadow-3);
+}
+
+@media (max-width: 900px) {
+  [data-var='v3'] .v3 { --drawer-w: 100%; }
+  [data-var='v3'] .v3[data-w='work'] .v3__feed { grid-template-columns: minmax(0, 1fr); }
+  [data-var='v3'] .v3[data-w='work'] .v3__setbody,
+  [data-var='v3'] .v3[data-w='full'] .v3__setbody { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,0 +1,192 @@
+/* ===========================================================================
+   Variant 4 — Vergelijker. Scoped to [data-var="v4"]; tokens only.
+
+   The matrix is ONE css grid, not a grid of grids: rows must line up across
+   columns or the whole premise fails, and nested flex containers drift.
+   =========================================================================== */
+
+[data-var='v4'] .v4 {
+  display: flex; flex-direction: column;
+  width: 100%; min-height: 0;
+  background: var(--lux-bg);
+}
+
+/* ── header ──────────────────────────────────────────────────────────────── */
+[data-var='v4'] .v4__top {
+  --ink: var(--lux-canvas-petrol-ink);
+  --sheen: rgb(0 0 0 / 0.07);
+  --edge: rgb(0 0 0 / 0.22);
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr) minmax(180px, auto) minmax(240px, auto);
+  align-items: center; gap: var(--lux-space-3) var(--lux-space-5);
+  padding: var(--lux-space-3) var(--lux-space-4);
+  background: var(--lux-canvas-petrol); color: var(--ink);
+}
+[data-theme='dark'] [data-var='v4'] .v4__top {
+  --ink: var(--lux-text); --sheen: rgb(255 255 255 / 0.1); --edge: rgb(255 255 255 / 0.28);
+}
+[data-var='v4'] .v4__top .w-btn { background: var(--sheen); color: inherit; border-color: var(--edge); }
+[data-var='v4'] .v4__kicker {
+  margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
+  text-transform: uppercase; letter-spacing: 0.1em;
+}
+[data-var='v4'] .v4__name {
+  margin: 0; font-family: var(--lux-font-display); font-size: var(--lux-text-2xl); line-height: 1.05;
+}
+[data-var='v4'] .v4__addr { margin: 2px 0 0; font-size: var(--lux-text-sm); }
+[data-var='v4'] .v4__gclab {
+  display: block; font-size: var(--lux-text-xs); text-transform: uppercase;
+  letter-spacing: 0.06em; margin-bottom: 3px;
+}
+[data-var='v4'] .v4__gc .w-combo__i {
+  width: 100%; background: var(--lux-surface); color: var(--lux-text); border-color: var(--edge);
+}
+[data-var='v4'] .v4__cap {
+  background: var(--lux-surface); color: var(--lux-text);
+  border-radius: var(--lux-radius-sm); padding: var(--lux-space-1_5) var(--lux-space-2);
+  box-shadow: var(--lux-shadow-1);
+}
+
+/* ── body ────────────────────────────────────────────────────────────────── */
+[data-var='v4'] .v4__body {
+  display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+  gap: var(--lux-zone-gap, 12px);
+  padding: var(--lux-space-3);
+  align-items: start; min-height: 0;
+}
+[data-var='v4'] .v4__rail {
+  display: flex; flex-direction: column; gap: var(--lux-space-2);
+  position: sticky; top: var(--lux-space-3);
+  max-height: calc(100vh - 168px); overflow: auto;
+}
+[data-var='v4'] .v4__runwrap {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; flex-direction: column; gap: var(--lux-space-2);
+  padding-bottom: var(--lux-space-1_5);
+  background: var(--lux-bg);
+}
+[data-var='v4'] .v4__grp {
+  display: flex; flex-direction: column; gap: var(--lux-space-2);
+  padding: var(--lux-space-2) var(--lux-space-3);
+  background: var(--lux-surface); border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+}
+[data-var='v4'] .v4__grph {
+  margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-sm);
+  text-transform: uppercase; letter-spacing: 0.05em; color: var(--lux-text-muted);
+}
+[data-var='v4'] .v4__veh {
+  border-top: 1px dashed var(--lux-border); padding-top: var(--lux-space-2);
+  display: flex; flex-direction: column; gap: var(--lux-space-1_5);
+}
+[data-var='v4'] .v4__vehh {
+  display: flex; justify-content: space-between; gap: var(--lux-space-2); margin: 0;
+  font-family: var(--lux-font-heading); font-size: var(--lux-text-sm); font-weight: 700;
+}
+[data-var='v4'] .v4__vehn { color: var(--lux-text-muted); font-weight: 400; }
+
+/* ── main ────────────────────────────────────────────────────────────────── */
+[data-var='v4'] .v4__main { display: flex; flex-direction: column; gap: var(--lux-space-2); min-width: 0; }
+[data-var='v4'] .v4__tools {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--lux-space-2);
+  padding: var(--lux-space-2) var(--lux-space-3);
+  background: var(--lux-surface); border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-md);
+  position: sticky; top: var(--lux-space-3); z-index: 3;
+}
+[data-var='v4'] .v4__spacer { flex: 1 1 auto; }
+[data-var='v4'] .v4__count { font-size: var(--lux-text-xs); color: var(--lux-text-muted); font-variant-numeric: tabular-nums; }
+
+/* THE MATRIX. One grid: a row-header column, one column per subject, and a trailing
+   column that holds the "add a column" button so it never overlaps a cell. */
+[data-var='v4'] .v4__grid {
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) repeat(var(--cols, 1), minmax(0, 1fr)) auto;
+  gap: var(--lux-space-2);
+  align-items: start;
+  overflow-x: auto;
+}
+[data-var='v4'] .v4__corner, [data-var='v4'] .v4__rowend, [data-var='v4'] .v4__colend { min-width: 0; }
+[data-var='v4'] .v4__colh {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  padding: var(--lux-space-1_5) var(--lux-space-2);
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+}
+/* The live column carries a word as well as a heavier edge — never the edge alone. */
+[data-var='v4'] .v4__colh[data-live] {
+  border-color: var(--lux-accent-border);
+  box-shadow: inset 0 0 0 1px var(--lux-accent-border);
+}
+[data-var='v4'] .v4__coln {
+  flex: 1 1 auto; min-width: 0;
+  font-family: var(--lux-font-heading); font-size: var(--lux-text-sm); font-weight: 700;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* MEASURED FIX. --lux-accent-strong on --lux-accent-subtle composites to 3.79:1 in the light
+   theme — under AA for 12 px text. The solid accent pair is the one the house designed to pass,
+   so the badge takes that instead: --lux-on-accent on --lux-accent-fill. */
+[data-var='v4'] .v4__collive {
+  flex: none; font-size: var(--lux-text-xs); font-weight: 700;
+  padding: 1px 7px; border-radius: var(--lux-radius-full);
+  background: var(--lux-accent-fill); color: var(--lux-on-accent);
+}
+[data-var='v4'] .v4__addcol {
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  min-height: 32px; padding: 4px 10px;
+  border: 1px dashed var(--lux-border-strong); border-radius: var(--lux-radius-sm);
+  background: transparent; color: var(--lux-text-muted);
+  font: inherit; font-size: var(--lux-text-xs); font-weight: 700; cursor: pointer;
+}
+[data-var='v4'] .v4__addcol:hover { color: var(--lux-text); border-color: var(--lux-accent-border); }
+
+[data-var='v4'] .v4__rowh {
+  display: flex; flex-direction: column; gap: var(--lux-space-1_5);
+  padding: var(--lux-space-2);
+  background: var(--lux-surface-2);
+  border: 1px solid var(--lux-border);
+  border-radius: var(--lux-radius-sm);
+  position: sticky; inset-inline-start: 0;
+}
+[data-var='v4'] .v4__rown {
+  display: flex; align-items: center; gap: 4px; margin: 0;
+  font-family: var(--lux-font-heading); font-size: var(--lux-text-sm); font-weight: 700;
+}
+[data-var='v4'] .v4__rown > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+[data-var='v4'] .v4__rowh .w-seg { flex-wrap: wrap; }
+
+/* A cell is a card without its own tools: the row owns the window, the column owns the subject. */
+[data-var='v4'] .v4__grid .w-card { padding: var(--lux-space-2); }
+[data-var='v4'] .v4__grid .w-card[data-size='2'] { grid-column: auto; }
+[data-var='v4'] .v4__grid .w-card__t {
+  font-size: var(--lux-text-sm); color: var(--lux-text-muted); font-weight: 600;
+}
+
+[data-var='v4'] .v4__empty {
+  grid-column: 1 / -1; margin: 0; padding: var(--lux-space-6);
+  text-align: center; color: var(--lux-text-muted);
+  border: 1px dashed var(--lux-border-strong); border-radius: var(--lux-radius-md);
+}
+[data-var='v4'] .v4__pickcol { display: flex; flex-direction: column; gap: var(--lux-space-1_5); min-width: 220px; }
+[data-var='v4'] .v4__pickh { margin: 0 0 2px; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+
+/* ── trip dialog ─────────────────────────────────────────────────────────── */
+[data-var='v4'] .v4__scrim {
+  position: fixed; inset: 0; z-index: var(--lux-z-drawer);
+  display: grid; place-items: center; padding: var(--lux-space-4);
+  background: var(--lux-backdrop);
+}
+[data-var='v4'] .v4__dialog {
+  width: min(760px, 96vw); max-height: 88vh; overflow: auto;
+  padding: var(--lux-space-4);
+  background: var(--lux-surface); color: var(--lux-text);
+  border-radius: var(--lux-radius-md); box-shadow: var(--lux-shadow-3);
+}
+
+@media (max-width: 980px) {
+  [data-var='v4'] .v4__top { grid-template-columns: 1fr; }
+  [data-var='v4'] .v4__body { grid-template-columns: minmax(0, 1fr); }
+  [data-var='v4'] .v4__rail { position: static; max-height: none; }
+  [data-var='v4'] .v4__grid { grid-template-columns: minmax(130px, 160px) repeat(var(--cols, 1), minmax(220px, 1fr)) auto; }
+}

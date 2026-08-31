@@ -1,0 +1,203 @@
+/* ===========================================================================
+   Variant 2 — Overlay. Scoped to [data-var="v2"]; tokens only.
+   =========================================================================== */
+
+[data-var='v2'] .v2 {
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  display: flex; flex-direction: column;
+  background: var(--lux-bg);
+}
+
+/* ── the map behind everything ───────────────────────────────────────────── */
+/* The scrim is the app's own backdrop token, so "the map is behind this" reads the same
+   here as it does everywhere else in the product. */
+[data-var='v2'] .v2__scrim { position: absolute; inset: 0; background: var(--lux-backdrop); }
+
+/* ── the window ──────────────────────────────────────────────────────────── */
+[data-var='v2'] .v2__win {
+  position: relative;
+  width: min(1180px, calc(100% - 48px));
+  height: min(820px, calc(100vh - 150px));
+  margin: var(--lux-space-4) auto var(--lux-space-2);
+  display: flex; flex-direction: column;
+  background: var(--lux-surface);
+  border: 1px solid var(--lux-border-strong);
+  /* The house corner shape (A-35): one square corner, top-right, so the window reads as
+     the product's own and not as a generic modal. */
+  border-radius: var(--lux-radius-md) 0 var(--lux-radius-md) var(--lux-radius-md);
+  box-shadow: var(--lux-shadow-3);
+  overflow: hidden;
+}
+[data-var='v2'] .v2[data-size='big'] .v2__win {
+  width: calc(100% - 24px); height: calc(100vh - 108px);
+}
+
+[data-var='v2'] .v2__bar {
+  --ink: var(--lux-canvas-petrol-ink);
+  --sheen: rgb(0 0 0 / 0.07);
+  --edge: rgb(0 0 0 / 0.22);
+  display: flex; align-items: center; gap: var(--lux-space-4);
+  padding: var(--lux-space-2) var(--lux-space-3);
+  background: var(--lux-canvas-petrol); color: var(--ink);
+  flex: none;
+}
+[data-theme='dark'] [data-var='v2'] .v2__bar {
+  --ink: var(--lux-text); --sheen: rgb(255 255 255 / 0.1); --edge: rgb(255 255 255 / 0.28);
+}
+[data-var='v2'] .v2__id { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+[data-var='v2'] .v2__kicker {
+  font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
+  text-transform: uppercase; letter-spacing: 0.1em;
+}
+[data-var='v2'] .v2__name {
+  margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-xl);
+  line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+[data-var='v2'] .v2__addr { font-size: var(--lux-text-xs); }
+[data-var='v2'] .v2__barsel { display: flex; flex-direction: column; gap: 2px; min-width: 180px; }
+[data-var='v2'] .v2__barlab { font-size: var(--lux-text-xs); text-transform: uppercase; letter-spacing: 0.06em; }
+/* The atom's `flex: 1 1 140px` is a WIDTH basis and this is a column flex container, where the
+   same declaration becomes a 140 px HEIGHT basis and the select grows into a slab. Reset it. */
+[data-var='v2'] .v2__barsel .w-combo__i {
+  flex: none; width: 100%;
+  background: var(--lux-surface); color: var(--lux-text); border-color: var(--edge);
+}
+[data-var='v2'] .v2__bartools { display: flex; gap: 2px; flex: none; }
+[data-var='v2'] .v2__bartools .w-ib { color: var(--ink); }
+[data-var='v2'] .v2__bartools .w-ib:hover { background: var(--sheen); border-color: var(--edge); color: var(--ink); }
+
+[data-var='v2'] .v2__cols {
+  display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  flex: 1 1 auto; min-height: 0;
+}
+
+/* ── settings side ───────────────────────────────────────────────────────── */
+[data-var='v2'] .v2__side {
+  display: flex; flex-direction: column; min-height: 0;
+  border-inline-end: 1px solid var(--lux-border);
+  background: var(--lux-surface-2);
+}
+[data-var='v2'] .v2__tabs {
+  display: flex; flex-wrap: wrap; gap: 2px; padding: var(--lux-space-1_5);
+  border-bottom: 1px solid var(--lux-border); flex: none;
+}
+[data-var='v2'] .v2__tab {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 28px; padding: 4px 8px;
+  border: 1px solid transparent; border-radius: var(--lux-radius-sm);
+  background: transparent; color: var(--lux-text-muted);
+  font: inherit; font-size: var(--lux-text-xs); font-weight: 600; cursor: pointer;
+}
+[data-var='v2'] .v2__tab:hover { color: var(--lux-text); }
+/* Open tab: fill, ink, weight and a bottom edge that merges it into the panel below. */
+[data-var='v2'] .v2__tab[aria-selected='true'] {
+  background: var(--lux-surface); color: var(--lux-text); font-weight: 800;
+  border-color: var(--lux-border); border-bottom-color: var(--lux-surface);
+  margin-bottom: -1px;
+}
+[data-var='v2'] .v2__panel {
+  flex: 1 1 auto; min-height: 0; overflow: auto;
+  display: flex; flex-direction: column; gap: var(--lux-space-3);
+  padding: var(--lux-space-3);
+  background: var(--lux-surface);
+}
+[data-var='v2'] .v2__cap { border-top: 1px solid var(--lux-border); padding-top: var(--lux-space-2); }
+[data-var='v2'] .v2__devnav { display: flex; flex-direction: column; gap: var(--lux-space-2); }
+[data-var='v2'] .v2__veh {
+  border-top: 1px dashed var(--lux-border); padding-top: var(--lux-space-2);
+  display: flex; flex-direction: column; gap: var(--lux-space-1_5);
+}
+[data-var='v2'] .v2__vehh {
+  display: flex; justify-content: space-between; gap: var(--lux-space-2); margin: 0;
+  font-family: var(--lux-font-heading); font-size: var(--lux-text-sm); font-weight: 700;
+}
+[data-var='v2'] .v2__vehn { color: var(--lux-text-muted); font-weight: 400; }
+[data-var='v2'] .v2__foot {
+  flex: none; display: flex; flex-direction: column; gap: 6px;
+  padding: var(--lux-space-2) var(--lux-space-3);
+  border-top: 1px solid var(--lux-border); background: var(--lux-surface-2);
+}
+
+/* ── results side ────────────────────────────────────────────────────────── */
+[data-var='v2'] .v2__res { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+[data-var='v2'] .v2__restools {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--lux-space-2);
+  padding: var(--lux-space-2) var(--lux-space-3);
+  border-bottom: 1px solid var(--lux-border); flex: none;
+}
+[data-var='v2'] .v2__toollab {
+  font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--lux-text-muted);
+}
+[data-var='v2'] .v2__spacer { flex: 1 1 auto; }
+[data-var='v2'] .v2__count { font-size: var(--lux-text-xs); color: var(--lux-text-muted); font-variant-numeric: tabular-nums; }
+
+[data-var='v2'] .v2__panes {
+  flex: 1 1 auto; min-height: 0; overflow: auto;
+  display: grid; gap: var(--lux-space-2); padding: var(--lux-space-3);
+  align-content: start;
+}
+[data-var='v2'] .v2__panes[data-n='1'] { grid-template-columns: minmax(0, 1fr); }
+[data-var='v2'] .v2__panes[data-n='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+[data-var='v2'] .v2__panes[data-n='3'],
+[data-var='v2'] .v2__panes[data-n='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Panes are equal by design — that is the whole point of a split — so a card's own
+   width toggle is overruled here rather than quietly ignored. */
+[data-var='v2'] .v2__panes .w-card[data-size='2'] { grid-column: span 1; }
+
+/* ── the dock ────────────────────────────────────────────────────────────── */
+[data-var='v2'] .v2__dock {
+  position: relative;
+  display: flex; align-items: center; gap: var(--lux-space-2); flex-wrap: wrap;
+  padding: var(--lux-space-2) var(--lux-space-3);
+  background: var(--lux-surface); border-top: 1px solid var(--lux-border);
+  flex: none;
+}
+[data-var='v2'] .v2__docklab {
+  font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--lux-text-muted);
+}
+[data-var='v2'] .v2__chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 30px; padding: 4px 10px;
+  border: 1px solid var(--lux-border); border-radius: var(--lux-radius-full);
+  background: var(--lux-surface-2); color: var(--lux-text);
+  font: inherit; font-size: var(--lux-text-xs); font-weight: 600; cursor: pointer;
+}
+[data-var='v2'] .v2__chip:hover { border-color: var(--lux-border-strong); }
+/* The open one is filled AND heavier AND keeps a ring — colour is never alone. */
+[data-var='v2'] .v2__chip[data-on] {
+  background: var(--lux-accent-fill); color: var(--lux-on-accent);
+  border-color: var(--lux-accent-border); font-weight: 800;
+  box-shadow: 0 0 0 2px var(--lux-accent-subtle);
+}
+[data-var='v2'] .v2__chipm { font-weight: 400; opacity: 0.85; }
+[data-var='v2'] .v2__dockhint { font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+
+[data-var='v2'] .v2__restorewrap {
+  position: relative; display: flex; justify-content: center;
+  padding: var(--lux-space-6) var(--lux-space-3);
+}
+
+/* ── trip dialog ─────────────────────────────────────────────────────────── */
+[data-var='v2'] .v2__scrim2 {
+  position: fixed; inset: 0; z-index: var(--lux-z-drawer);
+  display: grid; place-items: center; padding: var(--lux-space-4);
+  background: var(--lux-backdrop);
+}
+[data-var='v2'] .v2__dialog {
+  width: min(760px, 96vw); max-height: 88vh; overflow: auto;
+  padding: var(--lux-space-4);
+  background: var(--lux-surface); color: var(--lux-text);
+  border-radius: var(--lux-radius-md); box-shadow: var(--lux-shadow-3);
+}
+
+@media (max-width: 900px) {
+  [data-var='v2'] .v2__win { width: calc(100% - 16px); height: calc(100vh - 132px); }
+  [data-var='v2'] .v2__cols { grid-template-columns: minmax(0, 1fr); }
+  [data-var='v2'] .v2__side { border-inline-end: 0; border-bottom: 1px solid var(--lux-border); }
+  [data-var='v2'] .v2__panes[data-n='2'],
+  [data-var='v2'] .v2__panes[data-n='4'] { grid-template-columns: minmax(0, 1fr); }
+}
