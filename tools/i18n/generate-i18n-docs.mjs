@@ -1,60 +1,28 @@
-// A-19-B — regenerate both mirrors of the UI-string table from the master.
+// A-19-B — regenerate the vault worksheet's table from the master.
 //
-//   usage:  node tools/i18n/generate-i18n-docs.mjs            rewrite both mirrors
-//           node tools/i18n/generate-i18n-docs.mjs --check     exit 1 if either has drifted
+//   usage:  node tools/i18n/generate-i18n-docs.mjs            rewrite the worksheet table
+//           node tools/i18n/generate-i18n-docs.mjs --check     exit 1 if it has drifted
 //
-// Master  : frontend/src/lib/i18n/labels.ts
-// Mirror  : frontend/src/lib/i18n/TRANSLATIONS.md               (whole file is generated)
+// Master   : frontend/src/lib/i18n/labels.ts
 // Worksheet: lux-vault/Plans/Worksheet - UI terms NL-EN.md      (ONLY the table is generated —
 //            everything above the `| # | Key | ... |` header line is Auke's prose and is copied
 //            through byte for byte; the generator never touches it)
+//
+// The frontend mirror `frontend/src/lib/i18n/TRANSLATIONS.md` was dropped on 31 Aug 2026. It was a
+// second rendering of `labels.ts`, which already reads as one line per label with both languages on
+// it, and nothing but this generator ever touched it. With it went `--skip-frontend`, which only
+// existed for the `frontend/**` write fence that `.claude/settings.json` no longer has.
 //
 // Deterministic: same `labels.ts` in, same bytes out. That is what lets CI regenerate and fail on
 // `git diff --exit-code`. Exit 0 = in sync / written. Exit 1 = drift (--check). Exit 2 = setup problem.
 
 import {
   parseLabels, renderTable, readText, writeText, detectEol, exists,
-  LABELS_PATH, MIRROR_PATH, WORKSHEET_PATH, GENERATOR, IMPORTER, TABLE_HEAD,
+  LABELS_PATH, WORKSHEET_PATH, GENERATOR, TABLE_HEAD,
 } from './labels-lib.mjs'
 
 const args = process.argv.slice(2)
 const check = args.includes('--check')
-// For a session working under the `frontend/**` write fence of `.claude/settings.json`: regenerate
-// the vault sheet only, and leave the mirror alone. CI never passes this — it must see both.
-const skipFrontend = args.includes('--skip-frontend')
-
-// The mirror's prose, reproduced byte for byte as A-16 hand-wrote it in PR #42.
-//
-// FENCED, 25 Jul 2026: `.claude/settings.json` (Auke's own commit cf7bb81) denies Edit/Write on
-// `frontend/**`, so this unit could not change a single byte of the mirror. The deliverable asked
-// for a header that NAMES THIS GENERATOR — the two commented lines below are that header, and
-// switching them on is the whole of the follow-up commit once Auke lifts the fence. Until then the
-// prose stays exactly as committed, which is what keeps CI's regenerate-and-diff green rather than
-// red for a reason that has nothing to do with the strings.
-const MIRROR_PROSE = [
-  (rows) => `# UI strings — Dutch and English, all ${rows.length} rows`,
-  '',
-  // --- once frontend/** is writable again, these three lines replace the three below --------------
-  // `GENERATED FILE — do not edit by hand. Written by \`${GENERATOR}\` from the master \`${LABELS_PATH}\`;`,
-  // `CI regenerates it and fails on \`git diff --exit-code\`. Edit \`${WORKSHEET_PATH}\``,
-  // `in the vault instead and let a session run \`${IMPORTER}\`.`,
-  'Generated from `frontend/src/lib/i18n/labels.ts` (A-16 · make the interface bilingual).',
-  'It is the review sheet for the English column: the Dutch is frozen, so mark only the EN cells you',
-  'want changed and the change lands in `labels.ts` at the same key.',
-  '',
-  'Reading the table:',
-  '',
-  '- **`␣`** marks a leading or trailing SPACE that the string really has — those rows are glued to a',
-  '  value at runtime (`Page ␣` + `3/7`), so the space must survive translation.',
-  '- `{n}`, `{id}`, `{start}` … are placeholders the code fills in; they must appear in the English too.',
-  '- Units (kW, kWh, MWh, kWp), function names (`f_setMapOverlay`) and endpoints (`/results`) are not',
-  '  translated on purpose.',
-  '',
-]
-
-function renderMirror(rows) {
-  return MIRROR_PROSE.map((l) => (typeof l === 'function' ? l(rows) : l)).concat(renderTable(rows))
-}
 
 /** The worksheet keeps its prose; only the table below the header line is replaced. */
 function renderWorksheet(existing, rows) {
@@ -99,12 +67,6 @@ try {
 
 const { rows } = parseLabels(master)
 const targets = []
-
-if (skipFrontend) {
-  console.log(`skip   ${MIRROR_PATH} — --skip-frontend (the .claude/settings.json write fence)`)
-} else {
-  targets.push(settle(MIRROR_PATH, renderMirror(rows), exists(MIRROR_PATH) ? readText(MIRROR_PATH) : master))
-}
 
 if (exists(WORKSHEET_PATH)) {
   const existing = readText(WORKSHEET_PATH)

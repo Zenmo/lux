@@ -1,44 +1,17 @@
 <script lang="ts">
-  // Z5 — the E-HUB CONTENT, as the CONTEXT CARD of the left column.
+  // The e-hub content, rendered as the BODY of ControlPanel's context card (the card shell draws the header
+  // and icon, same as every other type card). While a selection is running, the map keeps its own banner
+  // (EHubSelectionBanner) and this rail is dimmed by App.svelte's filter blocker.
   //
-  // WHERE THIS CAME FROM (Auke, 26 Jul): until tonight this content was a FLOATING panel over the map
-  // (EHubPanel.svelte, mounted from App.svelte). The original AnyLogic app does not float it: it puts the
-  // teal ENERGY HUB card in the LEFT COLUMN, directly under the four TYPE buttons — the very slot where
-  // BEDRIJVEN's sliders appear when Elektriciteit is the chosen type. Measured on the capture the atlas
-  // lists as row 11, screenshots-anylogic\chrome_wmmQptXJqX.png: E-hub type active, and the card sits under
-  // the TYPES row at the same x and the same width as the scenario block above it.
-  // So this component is now the BODY of ControlPanel's context card. It draws no header and no ✕: the card
-  // shell around it (ControlPanel `.z1-card`) draws the blocky "ENERGY HUB" title with the E-hub icon, the
-  // same way every other type's card does, and you leave the hub by picking another type.
-  //
-  // WHAT STAYED OVER THE MAP, and why: the EHUB SELECTIE state. The original keeps the card in the left
-  // column (dimmed) and puts the selection banner across the top of the map — atlas row 12,
-  // screenshots-anylogic\chrome_O9iu5k57BT.png. That banner is EHubSelectionBanner.svelte. The dimming is
-  // already there: App.svelte draws the filter blocker over this whole rail while phase === 'SELECTING'.
-  //
-  // Panel order is the source's own top-to-bottom (REMAKE_SPEC - tabMobility + tabEHub §gr_hubSliders):
-  //   1  button_startEHub                    "Start een energiehub" / "Groepeer bedrijven, verken GTO's …"
-  //   2  gr_scenarioLoadingButton            "Scenario laden" / "Laad een opgeslagen scenario in"
-  //   3  txt_capacitySharing                 "Capaciteitsdeling"   (+ share icon, as im_capacitySharing)
-  //   4  gr_ATObutton   ├ gr_energieHubButton               "Voeg non-firm ATO toe"
-  //                     └ gr_removeCapacitySharingContracts "Verwijder alles"  (hidden until a contract exists)
-  // ACTIVE order follows §3.2's visual order: reconfigure/exit → save/load panel → gr_ehubMembers.
-  //
-  // Every row is rendered from `EHUB_CONTROLS` in lib/ehub.svelte.ts — no control id appears in this markup's
-  // logic, so a row that becomes servable flips one field in the registry (issue #5). Rows whose stack does not
-  // exist are shown DISABLED with the reason on screen, the deviation G4-② and G4-③ established. Every honesty
-  // text is unchanged from the floating panel: same keys, same words, same place in the click chain.
-  //
-  // One deliberate improvement over the remake, stated: "Verwijder alles" appears whenever the ENGINE reports a
-  // contract (`hasAnyCapacitySharingContract`), not — as in the remake — only after a confirm in this session.
-  // The remake hides the chip again after a reload even when contracts exist (spec §Behavioral changes 2).
+  // Every row renders from the `EHUB_CONTROLS` registry in lib/ehub.svelte.ts — no control id is hardcoded in
+  // this markup's logic, so an unservable row just shows disabled with its reason. The "Remove all" chip
+  // reflects the engine's own has-any-contract flag rather than local session state, so it survives a reload.
   import { t, tf } from '../../i18n/labels'
   import { EHUB_CONTROLS, ehubState } from '../../ehub.svelte'
-  import { fmt1 } from '../../format.js'
-  import {
-    SCENARIO_SLOT_NAME_MAX, deleteSlot, loadSlot, refreshSlots, saveSlot, slotExists, slotSize, slotState,
-    slotWhen,
-  } from '../../scenarioSlots.svelte'
+  import { slotState } from '../../scenarioSlots.svelte'
+  import BigActionButton from '../common/BigActionButton.svelte'
+  import ScenarioSlotsPanel from './ScenarioSlotsPanel.svelte'
+  import CapacitySharingContractsList from './CapacitySharingContractsList.svelte'
 
   let { onstart, onaddnfato, onremoveall, onfinalize, onreconfigure, onexit,
     onviewpair, ondismisserror }: {
@@ -58,212 +31,22 @@
   const addNfato = byId('gr_energieHubButton')
   const removeAll = byId('gr_removeCapacitySharingContracts')
 
-  const MEMBERS_SHOWN = 9 // f_initializeEnergyHubMemberNames: 10 slots, "+ N anderen" past 10 with N = size − 9
+  const MEMBERS_SHOWN = 9 // shows up to 9 names, then "+ N others"
   const shownMembers = $derived(ehubState.members.slice(0, MEMBERS_SHOWN))
   const otherMembers = $derived(Math.max(0, ehubState.members.length - MEMBERS_SHOWN))
-  /** The largest hour of a 24-value shared-capacity profile — "how much did this contract actually move?" */
-  const peakOf = (a: readonly number[] | undefined) => (a?.length ? Math.max(...a) : 0)
 
-  /** While the selection runs, the REFUSAL belongs next to the button that refused — and that button is on
-      the banner over the map, not here. One error, one place. */
+  /** While a selection is running, its own refusal banner lives on the map, not here. */
   const selecting = $derived(ehubState.phase === 'SELECTING')
 
-  // ── R5 — SAVE AND LOAD A SCENARIO, on THIS device ────────────────────────────────────────────────────────
-  // Until tonight "Scenario laden" was honestly dead: the button stood in its right place and said, in the
-  // registry note, that the original's store (AnyLogic user files, `f_saveScenario` /
-  // `f_initializeUserSavedScenarios` / `f_loadScenario`) is not ported. That note stays exactly as it was —
-  // both in the blocked roll-up at the foot of this card and in the panel below — because it is still true.
-  //
-  // What is NEW is a smaller thing that does work: the sliders and the selected scenario's name, written into
-  // THIS BROWSER on THIS DEVICE under a name the user types (../scenarioSlots.svelte.ts, localStorage). No
-  // engine call, no server, no pretence that the original's saved-model store came back. Every screen that
-  // offers it says so in words, and the panel names what a slot does NOT contain.
-  //
-  // The SHAPE is the original's own inline panel `gr_saveAndLoadScenarios` (REMAKE_SPEC §3.1/3.2): two tab
-  // buttons "Bewaar een scenario" / "Laad een scenario in", each opening one sub-panel and collapsing again
-  // when its own tab is clicked a second time; the save side is an edit box plus an icon button
-  // (`eb_scenarioName` + `image_saveScenario`, instruction text verbatim); the load side is a picker plus an
-  // icon button (`combobox_selectScenario` + `image_loadScenario`, default item "Geen Saves Beschikbaar",
-  // instruction text verbatim). Deliberate deviations, both stated on screen: a slot can be DELETED (the
-  // original has no delete, and on-device slots need housekeeping somewhere), and with an empty list the load
-  // button is disabled with the original's own sentence next to it instead of raising the original's error
-  // screen — no dead click.
-  //
-  // Placement follows the original: inline on the ACTIVE dashboard (where `gr_saveAndLoadScenarios` sits), and
-  // behind the pre-hub "Scenario laden" button on the landing panel (where `gr_scenarioLoadingButton` sits).
-  // One snippet renders both, so the two can never drift apart.
-  //
-  // A-16 sweep (27 Jul): the Dutch that was parked here for one night now reads from the string table, so the
-  // NL/EN switch reaches it. Nothing here carries meaning by colour alone (Auke is colourblind): the open tab
-  // is bold AND underlined AND marked aria-expanded, and every outcome is a sentence.
-  let slotTab = $state<'none' | 'save' | 'load'>('none') // the original opens with both sub-panels collapsed
-  let nameField = $state('')
-  let pickedName = $state('')
-  let saidGood = $state('')                  // last outcome sentence, measured off what actually happened
-  let confirmDelete = $state('')             // the slot name awaiting a second click, so nothing is lost by one
-
-  /** The selected slot: what the picker shows, falling back to the newest. */
-  const pickedSlot = $derived(slotState.slots.find((s) => s.name === pickedName) ?? slotState.slots[0])
   const slotCount = $derived(slotState.slots.length)
-  const willOverwrite = $derived(slotExists(nameField))
-
-  function openTab(tab: 'save' | 'load') {
-    slotTab = slotTab === tab ? 'none' : tab
-    saidGood = ''
-    slotState.error = ''
-    confirmDelete = ''
-    if (slotTab !== 'none') refreshSlots() // another browser tab may have written since we last looked
-  }
-
-  /** "1 schuif" / "16 schuiven" — the count is measured, and the word agrees with it. */
-  const schuiven = (n: number) => tf(n === 1 ? 'ehub.slots.slider' : 'ehub.slots.sliders', { n })
-
-  function doSave() {
-    const slot = saveSlot(nameField)
-    saidGood = slot ? tf('ehub.slots.saved', { name: slot.name, sliders: schuiven(slotSize(slot)), when: slotWhen(slot) }) : ''
-    if (slot) pickedName = slot.name
-  }
-
-  function doLoad() {
-    const target = pickedSlot
-    if (!target) return
-    const report = loadSlot(target.name)
-    if (!report) { saidGood = ''; return }
-    const total = report.applied + report.missing.length + report.outOfRange.length
-    const parts = [tf('ehub.slots.setCount', { applied: report.applied, sliders: schuiven(total) })]
-    // Named, not just counted: a skipped slider that stays nameless is a number nobody can check.
-    if (report.missing.length > 0) {
-      parts.push(tf('ehub.slots.skippedMissing', { n: report.missing.length, names: report.missing.join(', ') }))
-    }
-    if (report.outOfRange.length > 0) {
-      parts.push(tf('ehub.slots.skippedRange', { n: report.outOfRange.length, names: report.outOfRange.join(', ') }))
-    }
-    // Only claim a recompute when something was actually posted; with nothing applied, nothing was sent.
-    const tail = t(report.applied > 0 ? 'ehub.slots.tailRecomputed' : 'ehub.slots.tailNothing')
-    saidGood = tf('ehub.slots.loaded', { name: target.name, parts: parts.join(' · '), tail })
-  }
-
-  function doDelete() {
-    const target = pickedSlot
-    if (!target) return
-    if (confirmDelete !== target.name) { confirmDelete = target.name; return }
-    deleteSlot(target.name)
-    confirmDelete = ''
-    pickedName = ''
-    saidGood = tf('ehub.slots.deleted', { name: target.name })
-  }
 </script>
-
-<!-- R5 — the on-device scenario slots, in the ORIGINAL's own two-tab shape (`gr_saveAndLoadScenarios`).
-     Rendered twice from this one snippet: inline on the ACTIVE dashboard, and behind the landing panel's
-     "Scenario laden" button. `where` only keeps the two copies' input ids apart. -->
-{#snippet slotsPanel(where: string)}
-  <div class="eh__slots" data-testid="ehub-slots" data-where={where}
-       data-slots={slotCount} data-slot-tab={slotTab}>
-    <!-- The original's two tab rects. Clicking the open one closes it again, as `button_saveScenario`'s
-         OnClick does there. Open state = bold + underline + aria-expanded, never hue alone. -->
-    <div class="eh__slot-tabs">
-      <button type="button" class="eh__slot-tab" data-testid="ehub-slot-tab-save"
-              aria-expanded={slotTab === 'save'} onclick={() => openTab('save')}>{t('ehub.slots.tabSave')}</button>
-      <button type="button" class="eh__slot-tab" data-testid="ehub-slot-tab-load"
-              aria-expanded={slotTab === 'load'} onclick={() => openTab('load')}>{t('ehub.slots.tabLoad')}</button>
-    </div>
-
-    {#if slotTab === 'save'}
-      <!-- gr_saveScenario: eb_scenarioName + image_saveScenario. Instruction text verbatim. -->
-      <div class="eh__slot-body">
-        <label class="eh__hint" for={`ehub-slot-name-${where}`}>{t('ehub.slots.nameHint')}</label>
-        <div class="eh__field">
-          <input id={`ehub-slot-name-${where}`} class="eh__input" type="text" data-testid="ehub-slot-name"
-                 maxlength={SCENARIO_SLOT_NAME_MAX} placeholder={t('ehub.slots.namePlaceholder')}
-                 bind:value={nameField} />
-          <!-- VOORLOPIG UITGEZET (Auke): zichtbaar, grijs, niet in te drukken - zelfde behandeling als de
-               "Scenario laden"-knop op de landingskaart en als een geblokkeerde warmte-schuif. De handler blijft
-               aangehaakt: een disabled knop vuurt hem toch niet, en zo blijft de werkende implementatie staan
-               voor wanneer hij weer aan mag. -->
-          <button type="button" class="eh__icon-btn" data-testid="ehub-slot-save"
-                  disabled title={t('ehub.slots.original')} onclick={doSave}>
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 4h11l3 3v13H5z"/><path d="M9 4v5h6V4"/><path d="M9 20v-5h6v5"/>
-            </svg>
-            {t(willOverwrite ? 'ehub.slots.overwrite' : 'ehub.slots.save')}
-          </button>
-        </div>
-        {#if willOverwrite}
-          <p class="eh__hint" data-testid="ehub-slot-overwrite">
-            {t('ehub.slots.overwriteNote')}
-          </p>
-        {/if}
-      </div>
-    {/if}
-
-    {#if slotTab === 'load'}
-      <!-- gr_scenarioLoad: combobox_selectScenario + image_loadScenario. Both the instruction and the
-           empty-list item are the original's own words. -->
-      <div class="eh__slot-body">
-        <label class="eh__hint" for={`ehub-slot-pick-${where}`}>{t('ehub.slots.pickHint')}</label>
-        <div class="eh__field">
-          <select id={`ehub-slot-pick-${where}`} class="eh__select" data-testid="ehub-slot-pick"
-                  disabled={slotCount === 0} value={pickedSlot?.name ?? ''}
-                  onchange={(e) => { pickedName = e.currentTarget.value; confirmDelete = '' }}>
-            {#if slotCount === 0}
-              <option value="">{t('ehub.slots.none')}</option>
-            {:else}
-              {#each slotState.slots as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
-            {/if}
-          </select>
-          <button type="button" class="eh__icon-btn" data-testid="ehub-slot-load"
-                  disabled title={t('ehub.slots.original')} onclick={doLoad}>
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 4v11M7 11l5 5 5-5"/><path d="M5 17.5V20h14v-2.5"/>
-            </svg>
-            {t('ehub.slots.load')}
-          </button>
-        </div>
-        {#if pickedSlot}
-          <p class="eh__slot-meta" data-testid="ehub-slot-meta">
-            {tf('ehub.slots.meta', { when: slotWhen(pickedSlot), sliders: schuiven(slotSize(pickedSlot)), scenario: pickedSlot.scenario ?? t('ehub.slots.unknownScenario') })}
-          </p>
-          <button type="button" class="eh__btn eh__btn--danger eh__btn--wide" data-testid="ehub-slot-delete"
-                  onclick={doDelete}>
-            {t(confirmDelete === pickedSlot.name ? 'ehub.slots.confirmDelete' : 'ehub.slots.delete')}
-          </button>
-        {:else}
-          <p class="eh__hint" data-testid="ehub-slot-empty">{t('ehub.slots.empty')}</p>
-        {/if}
-      </div>
-    {/if}
-
-    {#if saidGood}
-      <p class="eh__said" data-testid="ehub-slot-said"><b>{t('ehub.slots.ok')}</b> {saidGood}</p>
-    {/if}
-    {#if slotState.error}
-      <p class="eh__said eh__said--bad" role="alert" data-testid="ehub-slot-error">
-        <b>{t('ehub.slots.failed')}</b> {slotState.error}
-      </p>
-    {/if}
-    {#if !slotState.connected}
-      <p class="eh__note" data-testid="ehub-slots-disconnected">
-        {t('ehub.slots.disconnected')}
-      </p>
-    {/if}
-
-    <!-- WEG VAN HET SCHERM (Auke): de twee alinea's over WAAR deze scenario's staan (alleen in deze browser)
-         en over wat het origineel via AnyLogic-gebruikersbestanden deed. Verhaal over de port, geen bediening.
-         De sleutels blijven in labels.ts staan; er wordt alleen niets meer mee getekend. -->
-  </div>
-{/snippet}
 
 <div class="eh" data-testid="ehub-card"
      data-phase={ehubState.phase} data-tab={ehubState.tab}
      data-contracts={ehubState.contracts.length} data-has-contracts={ehubState.hasContracts}
      data-members={ehubState.members.length}>
-  <!-- A refusal, always with the engine's own sentence underneath when there is one. The skin is the
-       original's own dialog: pink #f7d9cf with black ink (--lux-warning-dialog-*, measured off
-       chrome_chQK4LaEcr.png) and its word for the dismiss, "Bevestig". Both tokens are theme-independent,
-       so the pair stays readable in the dark theme too. -->
+  <!-- A refusal, with the engine's own detail sentence underneath when there is one. Both dialog colour
+       tokens are theme-independent, so it reads the same in dark mode. -->
   {#if ehubState.error && !selecting}
     <div class="eh__error" role="alert" data-testid="ehub-error" data-error-key={ehubState.error.key}>
       <p>{t(ehubState.error.key)}</p>
@@ -279,8 +62,7 @@
   {/if}
 
   {#if ehubState.phase === 'ACTIVE'}
-    <!-- EHUB: the dashboard. §3.2's own order — the two actions first (they sit at the top of the original's
-         dashboard), then the save/load panel, then the member names. -->
+    <!-- Dashboard: actions first, then save/load, then member names. -->
     <div class="eh__row">
       <button type="button" class="eh__btn" data-testid="ehub-reconfigure"
               onclick={() => onreconfigure?.()}>{t('ehub.dashboard.reconfigure')}</button>
@@ -288,12 +70,8 @@
               onclick={() => onexit?.()}>{t('ehub.dashboard.exit')}</button>
     </div>
 
-    <!-- gr_saveAndLoadScenarios (§3.2 row 3): the original's dashboard has its two-tab save/load panel right
-         here, inline — so that is where this one sits too. It was an empty option-B block until tonight; now
-         the two tabs work, on this device, and the panel itself says what the original did instead and what a
-         slot does not contain. -->
     <p class="eh__sub">{t('ehub.dashboard.saveLoad')}</p>
-    {@render slotsPanel('dash')}
+    <ScenarioSlotsPanel where="dash" />
 
     <p class="eh__sub">{t('ehub.dashboard.members')}</p>
     <ul class="eh__chips" data-testid="ehub-members">
@@ -302,44 +80,32 @@
     </ul>
     <p class="eh__hint">{t('ehub.dashboard.collective')}</p>
   {:else}
-    <!-- 1 — button_startEHub (composite: teal rect + plus.png). Enters OL_UIMode.EHUBSELECTION.
-         Filled teal here, not a tint: in the original this is the one solid button on the card.
-         Shown in IDLE *and* while the selection runs: the original keeps the card standing during
-         EHUBSELECTION and only dims it, which App.svelte's filter blocker does over this whole rail. -->
-    <button type="button" class="eh__big eh__big--go" data-testid="ehub-start" data-control-id={start.id}
-            disabled={!start.served || selecting} onclick={() => onstart?.()}>
-      <span class="eh__big-sign" aria-hidden="true">
+    <!-- Shown both idle and while a selection is running; the running state is dimmed by App.svelte's filter
+         blocker, not hidden. -->
+    <BigActionButton variant="go" testid="ehub-start" controlId={start.id}
+        disabled={!start.served || selecting} onclick={() => onstart?.()}
+        label={t(start.labelKey)} sublabel={t(start.subLabelKey!)}>
+      {#snippet icon()}
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"
              stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-      </span>
-      <span class="eh__big-text">
-        <b>{t(start.labelKey)}</b>
-        <small>{t(start.subLabelKey!)}</small>
-      </span>
-    </button>
+      {/snippet}
+    </BigActionButton>
 
-    <!-- 2 — gr_scenarioLoadingButton (grey + download.png). It opens the panel here, exactly as
-         `f_loadScenarioButtonAction()` toggles `gr_scenarioLoad` open there. Its own words stay; the count
-         behind them is this device's, so the closed button already tells the truth about what is there. -->
-    <!-- VOORLOPIG UITGEZET (Auke): zichtbaar, grijs en niet in te drukken - dezelfde behandeling als een
-         warmte-schuif die de motor als `disabled` aanlevert. De reden staat in de titel, zodat een muis erover
-         nog steeds vertelt waarom hij niet meegeeft. -->
-    <button type="button" class="eh__big eh__big--grey" data-testid="ehub-load-scenario"
-            data-control-id={loadScenario.id} disabled title={t(loadScenario.noteKey!)}>
-      <span class="eh__big-sign" aria-hidden="true">
+    <!-- Disabled for now; the reason is in the title so hovering still explains it. The subtitle already
+         names this device's slot count. -->
+    <BigActionButton variant="grey" testid="ehub-load-scenario" controlId={loadScenario.id}
+        disabled title={t(loadScenario.noteKey!)}
+        label={t(loadScenario.labelKey)}
+        sublabel={`${t(loadScenario.subLabelKey!)} — ${slotCount === 0
+          ? t('ehub.slots.noneOnDevice')
+          : tf('ehub.slots.countOnDevice', { n: slotCount })}`}>
+      {#snippet icon()}
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5"/><path d="M5 17.5V20h14v-2.5"/></svg>
-      </span>
-      <span class="eh__big-text">
-        <b>{t(loadScenario.labelKey)}</b>
-        <small>{t(loadScenario.subLabelKey!)} — {slotCount === 0
-          ? t('ehub.slots.noneOnDevice')
-          : tf('ehub.slots.countOnDevice', { n: slotCount })}</small>
-      </span>
-    </button>
+      {/snippet}
+    </BigActionButton>
 
-    <!-- While the selection runs the card keeps standing (the original dims it), and it says in one line
-         where the action is. Same two strings the banner shows, so nothing new is invented. -->
+    <!-- Same two strings as the map banner, so nothing new is invented here. -->
     {#if selecting}
       <p class="eh__note" data-testid="ehub-card-selecting">
         {t('ehub.selection.prompt')} — {tf('ehub.selection.count', { n: ehubState.members.length })}
@@ -347,8 +113,6 @@
     {/if}
   {/if}
 
-  <!-- 3/4 — txt_capacitySharing + gr_ATObutton. The two buttons sit inside the light container the source
-       draws around them (gr_ATObutton, rect 360×75). -->
   <div class="eh__cs">
     <p class="eh__sub">
       <span class="eh__ico" aria-hidden="true">
@@ -364,7 +128,7 @@
                 disabled={!addNfato.served || ehubState.busy || selecting} onclick={() => onaddnfato?.()}>
           + {t(addNfato.labelKey)}
         </button>
-        <!-- PresentationFlag=false in the source; here derived from the engine's has-any-contract flag. -->
+        <!-- Visible whenever the engine reports any contract, not just this session's own actions. -->
         {#if ehubState.hasContracts}
           <button type="button" class="eh__btn eh__btn--danger" data-testid="ehub-remove-all"
                   data-control-id={removeAll.id} disabled={ehubState.busy || selecting} onclick={() => onremoveall?.()}>
@@ -375,62 +139,12 @@
     </div>
   </div>
 
-  <!-- The contracts and the capacity they actually moved — measured from the engine, not echoed from the form. -->
-  <div class="eh__cs">
-    <p class="eh__sub">{t('ehub.contracts.header')}</p>
-    {#if ehubState.contracts.length === 0}
-      <p class="eh__hint" data-testid="ehub-no-contracts">{t('ehub.contracts.none')}</p>
-    {:else}
-      <ul class="eh__contracts" data-testid="ehub-contracts">
-        {#each ehubState.contracts as c, i (c.receivingId + '→' + c.sendingId + i)}
-          <li class="eh__contract" data-testid="ehub-contract">
-            <b>{tf('ehub.contracts.row', { sending: c.sendingId, receiving: c.receivingId })}</b>
-            <span class="eh__hint">{tf('ehub.contracts.mode', { mode: c.mode })}</span>
-            <span class="eh__hint" data-testid="ehub-contract-peak">
-              {t('ehub.flows.peak')}: {fmt1(peakOf(c.weekCapacities_kW))} kW
-            </span>
-            {#if ehubState.flows[i]}
-              <table class="eh__flows" data-testid="ehub-flows">
-                <thead>
-                  <tr><th></th><th>{t('ehub.flows.own')}</th><th>{t('ehub.flows.now')}</th><th>{t('ehub.flows.shared')}</th></tr>
-                </thead>
-                <tbody>
-                  <tr data-testid="ehub-flow-receiving">
-                    <th scope="row">{t('ehub.flows.receiving')} · {ehubState.flows[i].receiving.id}</th>
-                    <td>{fmt1(ehubState.flows[i].receiving.defaultContractedDelivery_kW)}</td>
-                    <td>{fmt1(ehubState.flows[i].receiving.contractedDelivery_kW)}</td>
-                    <td>{fmt1(ehubState.flows[i].receiving.currentSharedDelivery_kW)}</td>
-                  </tr>
-                  <tr data-testid="ehub-flow-sending">
-                    <th scope="row">{t('ehub.flows.sending')} · {ehubState.flows[i].sending.id}</th>
-                    <td>{fmt1(ehubState.flows[i].sending.defaultContractedDelivery_kW)}</td>
-                    <td>{fmt1(ehubState.flows[i].sending.contractedDelivery_kW)}</td>
-                    <td>{fmt1(ehubState.flows[i].sending.currentSharedDelivery_kW)}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <p class="eh__hint">{t('ehub.flows.note')}</p>
-              <button type="button" class="eh__btn eh__btn--wide" data-testid="ehub-view-pair"
-                      onclick={() => onviewpair?.(c.receivingId, c.sendingId)}>{t('ehub.flows.viewCollective')}</button>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </div>
-
-  <!-- WEG VAN HET SCHERM (Auke): de dekkingsregel ("12 van de 14 bedieningen live · 1 uitgeschakeld met
-       reden") en de uitklapper "Nog niet beschikbaar" eronder. Het waren leesinstrumenten over de PORT, geen
-       bediening van het model, en ze hoorden niet in het paneel te staan. De registry (ehub.svelte.ts) houdt
-       `served` en de reden gewoon bij, dus er is niets weggegooid - het wordt alleen niet meer getoond. -->
+  <CapacitySharingContractsList contracts={ehubState.contracts} flows={ehubState.flows} onviewpair={onviewpair} />
 </div>
 
 <style>
-  /* The card's own look. What CHANGED when this stopped being a floating panel (Auke, 26 Jul): the fixed
-     positioning, the width, the max-height, the backdrop blur, the border, the teal tint and the ✕ are all
-     gone — ControlPanel's `.z1-card` supplies the shell, the tint (--lux-type-ehub-card) and the blocky
-     ENERGY HUB title, exactly as it does for the Elektriciteit / Warmte / Transport cards. What did NOT
-     change: every row, every string, every state cue below. */
+  /* This card has no shell of its own — ControlPanel's `.z1-card` supplies the border, background tint and
+     title, the same as the other type cards. */
   .eh {
     display: flex;
     flex-direction: column;
@@ -451,94 +165,6 @@
     border-left: 2px solid var(--lux-border); padding-left: var(--lux-space-1_5);
   }
 
-  /* button_startEHub / gr_scenarioLoadingButton: the source's 360×60 composite with its sign square
-     (REMAKE_SPEC - tabMobility + tabEHub §gr_hubSliders rows 1-2, "rect 360×60 teal" / "rect 360×60 grey"). */
-  .eh__big {
-    display: flex; align-items: center; gap: var(--lux-space-2); width: 100%; max-width: 360px;
-    min-height: 60px;
-    padding: var(--lux-space-2);
-    border: 1px solid var(--lux-accent-border); border-radius: var(--lux-radius-sm);
-    background: color-mix(in srgb, var(--lux-accent-fill) 14%, transparent);
-    color: var(--lux-text); text-align: left; cursor: pointer;
-  }
-  .eh__big:hover:not(:disabled) { border-color: var(--lux-accent-fill); }
-  .eh__big:disabled { opacity: 0.5; cursor: not-allowed; }
-  /* The solid one. White on --lux-accent-fill measures 4.86:1 (lux-tokens.css), so the subtitle keeps the
-     same ink instead of a faded tint — a 12 px line at 3.9:1 would not have passed AA. */
-  .eh__big--go {
-    background: var(--lux-accent-fill); border-color: var(--lux-accent-fill); color: var(--lux-on-accent);
-  }
-  .eh__big--go:hover:not(:disabled) { background: var(--lux-accent-fill-hover); border-color: var(--lux-accent-fill-hover); }
-  .eh__big--go .eh__big-sign { background: color-mix(in srgb, var(--lux-on-accent) 22%, transparent); color: var(--lux-on-accent); }
-  .eh__big--go .eh__big-text small { color: var(--lux-on-accent); }
-  .eh__big--grey { border-color: var(--lux-border); background: var(--lux-surface); }
-  .eh__big-sign {
-    display: grid; place-items: center; width: 26px; height: 26px; flex: none;
-    border-radius: var(--lux-radius-sm); background: var(--lux-surface-2);
-    color: var(--lux-text); font-size: var(--lux-text-base); font-weight: 800;
-  }
-  .eh__big-text { display: flex; flex-direction: column; gap: var(--lux-space-1); min-width: 0; }
-  .eh__big-text b { font-size: var(--lux-text-sm); font-weight: 700; }
-  .eh__big-text small { font-size: var(--lux-text-xs); color: var(--lux-text-faint); line-height: 1.3; }
-
-  .eh__big-caret { flex: none; margin-left: auto; color: var(--lux-text-muted); display: grid; place-items: center; }
-
-  /* R5 — the on-device scenario slots, in the shape of the original's inline gr_saveAndLoadScenarios. */
-  .eh__slots {
-    display: flex; flex-direction: column; gap: var(--lux-space-1_5);
-    margin-top: var(--lux-space-1);
-    padding: var(--lux-space-2);
-    border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
-    background: var(--lux-surface);
-  }
-  .eh__slot-tabs { display: flex; gap: var(--lux-space-1); }
-  /* The original marks the open tab with teal text plus the underline `line_scenarioSaveLoadSelection`. Here
-     the underline is 2 px and the weight jumps to 800, so the open tab reads in greyscale as well. */
-  .eh__slot-tab {
-    flex: 1; padding: var(--lux-space-1_5) var(--lux-space-2);
-    border: 1px solid var(--lux-border); border-bottom: 2px solid transparent;
-    /* House corner shape (A-35, top-right square). MUST stay written out: `var(--lux-radius-sm)
-       var(--lux-radius-sm) 0 0` expands to ten values, which makes the browser drop the whole
-       declaration and square all four corners — see the trap note in lux-tokens.css. 6px =
-       --lux-radius-sm. Tab: bottom edge joins the body below, so only the top corners round, and the
-       free top-right one goes square. */
-    border-radius: 6px 0 0 0;
-    background: transparent; color: var(--lux-text-muted);
-    font-size: var(--lux-text-xs); font-weight: 600; cursor: pointer;
-  }
-  .eh__slot-tab:hover { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
-  .eh__slot-tab[aria-expanded='true'] {
-    border-bottom-color: var(--lux-accent-fill); background: var(--lux-accent-subtle);
-    color: var(--lux-accent-strong); font-weight: 800;
-  }
-  .eh__slot-body { display: flex; flex-direction: column; gap: var(--lux-space-1_5); }
-  .eh__field { display: flex; gap: var(--lux-space-1); align-items: stretch; }
-  .eh__input, .eh__select {
-    flex: 1; min-width: 0; padding: var(--lux-space-1) var(--lux-space-1_5);
-    border: 1px solid var(--lux-border-strong); border-radius: var(--lux-radius-sm);
-    background: var(--lux-surface); color: var(--lux-text); font-size: var(--lux-text-xs);
-  }
-  .eh__input:focus-visible, .eh__select:focus-visible { outline: 2px solid var(--lux-accent-fill); outline-offset: 1px; }
-  .eh__select:disabled { opacity: 0.55; }
-  /* The original's save/load icon buttons — icon AND word, so the action never rests on a glyph alone. */
-  .eh__icon-btn {
-    display: inline-flex; align-items: center; gap: var(--lux-space-1); flex: none;
-    padding: var(--lux-space-1) var(--lux-space-2);
-    border: 1px solid var(--lux-accent-fill); border-radius: var(--lux-radius-sm);
-    background: var(--lux-accent-fill); color: var(--lux-on-accent);
-    font-size: var(--lux-text-xs); font-weight: 800; cursor: pointer;
-  }
-  .eh__icon-btn:hover:not(:disabled) { background: var(--lux-accent-fill-hover); border-color: var(--lux-accent-fill-hover); }
-  .eh__icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .eh__slot-meta { font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text-muted); }
-  /* An outcome sentence. The cue is the word ("Gelukt:" / "Niet gelukt:") plus the bar's thickness — the hue
-     is decoration only, so the pair still reads apart in greyscale. */
-  .eh__said {
-    padding-left: var(--lux-space-1_5); border-left: 3px solid var(--lux-accent-fill);
-    font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text-muted);
-  }
-  .eh__said--bad { border-left-color: var(--lux-danger-fg); border-left-style: double; border-left-width: 4px; }
-
   .eh__row { display: flex; gap: var(--lux-space-1); }
   .eh__btn {
     flex: 1; padding: var(--lux-space-1_5) var(--lux-space-2);
@@ -548,13 +174,12 @@
   }
   .eh__btn:hover:not(:disabled) { border-color: var(--lux-accent-border); color: var(--lux-accent-strong); }
   .eh__btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  /* On-state: fill + border + weight 600->800, three cues, so it reads without colour (DESIGN.md §0.3). */
+  /* On-state: fill + border + weight jump, three cues, so it reads without colour. */
   .eh__btn--on { background: var(--lux-accent-fill); border-color: var(--lux-accent-fill); color: var(--lux-on-accent); font-weight: 800; }
   .eh__btn--on:hover:not(:disabled) { background: var(--lux-accent-fill-hover); color: var(--lux-on-accent); }
   .eh__btn--danger { border-color: var(--lux-danger-fg); color: var(--lux-danger-fg); background: transparent; }
-  .eh__btn--wide { width: 100%; flex: none; margin-top: var(--lux-space-1); }
 
-  /* gr_ATObutton: the light container the source draws around the two capacity-sharing buttons. */
+  /* Light container around the two capacity-sharing buttons. */
   .eh__ato {
     display: flex; flex-direction: column; gap: var(--lux-space-1_5);
     margin-top: var(--lux-space-1);
@@ -573,20 +198,7 @@
   }
   .eh__chip--more { border-style: dashed; color: var(--lux-text-faint); }
 
-  .eh__contracts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--lux-space-1_5); }
-  .eh__contract {
-    display: flex; flex-direction: column; gap: var(--lux-space-1);
-    padding: var(--lux-space-1_5); border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
-    background: var(--lux-surface); font-size: var(--lux-text-xs);
-  }
-  .eh__flows { width: 100%; margin-top: var(--lux-space-1); border-collapse: collapse; font-size: var(--lux-text-xs); }
-  .eh__flows th, .eh__flows td { padding: var(--lux-space-1); text-align: right; }
-  .eh__flows thead th { color: var(--lux-text-faint); font-weight: 600; }
-  .eh__flows tbody th { text-align: left; font-weight: 600; color: var(--lux-text-muted); }
-  .eh__flows td { font-variant-numeric: tabular-nums; }
-
-  /* The refusal, in the original's own dialog colours (chrome_chQK4LaEcr.png). Both tokens are
-     theme-independent, so this block is deliberately the same in light and dark. */
+  /* Both dialog colour tokens are theme-independent, so this reads the same in light and dark. */
   .eh__error {
     padding: var(--lux-space-2);
     border: 1px solid color-mix(in srgb, var(--lux-warning-dialog-fg) 25%, var(--lux-warning-dialog-bg));

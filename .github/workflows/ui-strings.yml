@@ -2,13 +2,15 @@
 # `lux-vault/Plans/Research - UI text management (NL-EN).md`).
 #
 # The 261-row Dutch/English table of the interface lives in `frontend/src/lib/i18n/labels.ts` and is
-# mirrored into two places a human reads: `frontend/src/lib/i18n/TRANSLATIONS.md` for the team, and
-# `lux-vault/Plans/Worksheet - UI terms NL-EN.md` in the Obsidian vault, which is Auke's editing
-# surface. Until this job existed, nothing stopped the three from drifting apart, and PR #42's claim
-# that the Dutch column never moved was held up by care alone.
+# mirrored into `lux-vault/Plans/Worksheet - UI terms NL-EN.md` in the Obsidian vault, which is
+# Auke's editing surface. Until this job existed, nothing stopped the two from drifting apart, and
+# PR #42's claim that the Dutch column never moved was held up by care alone.
+#
+# A second mirror, `frontend/src/lib/i18n/TRANSLATIONS.md`, was dropped on 31 Aug 2026: it rendered
+# the master a second time for readers who can read the master.
 #
 # Four checks, in the order they catch things:
-#   1+2  regenerate both mirrors from the master and fail on `git diff --exit-code` - a hand-edited
+#   1+2  regenerate the mirror from the master and fail on `git diff --exit-code` - a hand-edited
 #        mirror, a lost row or a stale sheet is red, and the fix is one command.
 #   3    every one of the 261 Dutch texts still hashes to what `tools/i18n/nl-freeze.json` froze.
 #   4    every key the code reads exists in the table, and no NEW row is dead (36 already are; they
@@ -34,9 +36,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Regenerate both mirrors from labels.ts
+      - name: Regenerate the vault worksheet from labels.ts
         run: node tools/i18n/generate-i18n-docs.mjs
-      - name: No drift - the committed mirrors ARE what the generator produces
+      - name: No drift - the committed mirror IS what the generator produces
         run: git diff --exit-code
       - name: The Dutch column is byte-identical to the frozen manifest (PR #42's parity claim)
         run: node tools/i18n/freeze-nl.mjs --check
