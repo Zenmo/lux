@@ -32,6 +32,9 @@ import org.http4k.routing.bind
  *
  * No recompute happens at any scope. The model behind this server and behind the legacy catalog server is the
  * same object in the same process, so a `POST /values` there is already visible to the next read here.
+ *
+ * [ResultsDataPostEndpoint] is the same three scopes with the parameters in a JSON body, for a coop whose
+ * member list does not fit on a query string — see [energy.lux.dto.ResultsDataRequest].
  */
 class ResultsDataEndpoint : SessionSpecificEndpoint {
     override val route = "/results-data" bind GET
@@ -53,23 +56,30 @@ class ResultsDataEndpoint : SessionSpecificEndpoint {
 
     /** Reads `scope`, `id` and `ids` into the sealed request the session takes. Absent `scope` = the area. */
     private fun parseScope(request: Request): ResultsScopeRequest =
-        when (val kind = request.query("scope") ?: ResultsScope.MODEL) {
-            ResultsScope.MODEL -> ResultsScopeRequest.Model
-            ResultsScope.GC -> ResultsScopeRequest.Connection(
-                request.query("id") ?: throw IllegalArgumentException("scope=gc needs 'id'"),
-            )
-            ResultsScope.COOP -> {
-                val ids = request.query("ids")
-                    ?.split(',')
-                    ?.map(String::trim)
-                    ?.filter(String::isNotEmpty)
-                    ?: throw IllegalArgumentException("scope=coop needs 'ids'")
-                if (ids.size < 2) throw IllegalArgumentException("scope=coop needs at least 2 ids, got ${ids.size}")
-                ResultsScopeRequest.Coop(request.query("id"), ids)
-            }
-            else -> throw IllegalArgumentException("unknown scope: $kind")
-        }
+        scopeRequest(
+            kind = request.query("scope") ?: ResultsScope.MODEL,
+            id = request.query("id"),
+            ids = request.query("ids")?.split(',')?.map(String::trim)?.filter(String::isNotEmpty),
+        )
 }
+
+/**
+ * The one place `scope`/`id`/`ids` becomes a [ResultsScopeRequest], shared by the GET and the POST form so
+ * the two cannot answer the same question differently.
+ */
+internal fun scopeRequest(kind: String, id: String?, ids: List<String>?): ResultsScopeRequest =
+    when (kind) {
+        ResultsScope.MODEL -> ResultsScopeRequest.Model
+        ResultsScope.GC -> ResultsScopeRequest.Connection(
+            id ?: throw IllegalArgumentException("scope=gc needs 'id'"),
+        )
+        ResultsScope.COOP -> {
+            val members = ids ?: throw IllegalArgumentException("scope=coop needs 'ids'")
+            if (members.size < 2) throw IllegalArgumentException("scope=coop needs at least 2 ids, got ${members.size}")
+            ResultsScopeRequest.Coop(id, members)
+        }
+        else -> throw IllegalArgumentException("unknown scope: $kind")
+    }
 
 /**
  * Mirrors the client's reader (`LuxClient.json`). `encodeDefaults` keeps every key on the wire even when it

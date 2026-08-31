@@ -738,7 +738,14 @@
       // with the reason "filter and hub both live on the left; only one open at a time" — true when each
       // claimed its own fixed spot on the same edge. They now sit in one column, one above the other
       // (`.left-overlay-stack`), and the filter IS the hub's selection tool.
-      clearMapSelection()
+      //
+      // AND `clearMapSelection()` IS NOT UNCONDITIONAL ANY MORE. It nulls `scopeSel`, which is what the
+      // results column reads. That was right while opening this card always meant "start fresh"; since #155
+      // you can leave the card for another type WITHOUT leaving the hub, so coming back ran this line and
+      // threw the column from the hub's collective figures back to the whole model's. With a hub standing,
+      // re-opening its card re-asserts the hub scope instead of clearing it.
+      if (ehubState.phase === 'ACTIVE') showHubScope()
+      else clearMapSelection()
       refreshCapacitySharing(true)
       return
     }
@@ -799,6 +806,13 @@
    * something else entirely.
    */
   const hubSliders = $derived(ehubState.phase === 'ACTIVE' && !ehubState.open)
+  /**
+   * Does a hub EXIST — being assembled or standing? Not the same question as "is its card the visible type"
+   * (`ehubState.open`), which is only about the left column. Everything that belongs to the hub itself — its
+   * outline on the map, its sliders, its results — keys off this, so leaving the card for another type
+   * changes what you SEE in the left column and nothing else.
+   */
+  const hubStanding = $derived(ehubState.phase !== 'IDLE')
   /** Where a slider edit goes: the hub, or the whole model (null). */
   const sliderScopeIds = $derived(hubSliders && hubCatalog ? ehubState.members : null)
 
@@ -992,9 +1006,14 @@
     * also the source; live mode only, since there's no /scope without an engine.
     */
   const selectedNodeId = $derived(scopeSel?.type === 'node' ? scopeSel.id : null)
-  const mapSelectionScope = $derived(ehubState.open && nfatoIds.length
+  // A STANDING HUB STAYS OUTLINED ON THE MAP, whichever type is chosen. These two branches used to be gated
+  // on `ehubState.open` — "is the E-hub card the visible type" — which is a fact about the LEFT COLUMN, not
+  // about whether a hub exists. Since #155 let you leave the card without leaving the hub, that gate made the
+  // members lose their colour the moment you clicked Elektriciteit and get it back when you clicked E-hub.
+  // `hubStanding` is the real question, and it is the same one the sliders and the results column ask.
+  const mapSelectionScope = $derived(hubStanding && nfatoIds.length
     ? { pandid: null, pandids: nfatoPandIds, gcIds: nfatoIds, activeGcId: ehubState.sendingGC ?? ehubState.recievingGC }
-    : ehubState.open && ehubState.members.length
+    : hubStanding && ehubState.members.length
       ? { pandid: null, pandids: ehubPandIds, gcIds: ehubState.members, activeGcId: null }
       : filterOpen && selectionIds.length
         ? { pandid: null, pandids: selectedPandIds, gcIds: selectionIds, activeGcId: null }

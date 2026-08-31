@@ -7,6 +7,8 @@ import energy.lux.dto.DatasetList
 import energy.lux.dto.GeoResponse
 import energy.lux.dto.RapidRunResult
 import energy.lux.dto.ResultsData
+import energy.lux.dto.ResultsDataRequest
+import energy.lux.dto.ResultsScope
 import energy.lux.dto.ResultsResponse
 import energy.lux.dto.ScopeResponse
 import energy.lux.dto.dtoJson
@@ -100,10 +102,20 @@ abstract class LuxClient<T : RapidRunResult>(
         buildingId: String?,
         memberIds: Array<String>,
     ): ResultsData = fetchResultsData {
+        method = HttpMethod.Post
         parameter("dataset", dataset)
-        parameter("scope", "coop")
-        parameter("id", buildingId)
-        parameter("ids", memberIds.joinToString(","))
+        // POST, not GET: the member list has no upper bound and a query string does. Measured on the business
+        // park — an energy hub of 221 connections whose ids are BAG address uids made a ~9 600-character URL
+        // and the server answered 404, which the results column showed as "the whole model came back". See
+        // ResultsDataPostEndpoint.
+        contentType(ContentType.Application.Json)
+        setBody(
+            ResultsDataRequest(
+                scope = ResultsScope.COOP,
+                id = buildingId,
+                ids = memberIds.toList(),
+            ).toJsonString(),
+        )
     }
 
     private suspend fun fetchResultsData(block: HttpRequestBuilder.() -> Unit): ResultsData {
