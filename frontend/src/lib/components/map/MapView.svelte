@@ -1,19 +1,24 @@
 <script>
-  // Full-screen MapLibre map for the grid + buildings. A swappable raster basemap (dark/light/PDOK/aerial)
-  // with the model drawn on top as GeoJSON — transformer nodes as points, modelled buildings as real BAG
-  // footprints (2D fill / 3D fill-extrusion at 3DBAG height / 3D+ real LoD2.2 roofs). Colours come from
-  // the LUX tokens.
-  //   geo       = { gridNodes, connections }  (GET /geo or a static snapshot)
-  //   buildings = FeatureCollection of building footprints (data/<ds>.buildings.geojson), props {pandid,conn_ids,h,bj,gd,...}
+  // Full-screen MapLibre map for the grid + buildings (DESIGN.md §7). A swappable raster basemap
+  // (dark/light/PDOK/aerial) with the model drawn on top as GeoJSON — transformer nodes as points, and the
+  // MODELLED buildings as real BAG footprints (2D fill / 3D fill-extrusion at 3DBAG height / 3D+ real
+  // LoD2.2 roofs). Colours come from the LUX tokens.
+  //   geo       = { gridNodes, connections, buildings }  (GET /geo or a static snapshot)
+  //               `buildings[]` HAS CARRIED THE FOOTPRINTS SINCE WP1. Until then they came from a static
+  //               file alongside the app (`data/<ds>.buildings.geojson`); now `buildingsFC` builds them
+  //               from `geo.buildings[].polygon`, the same ring `gisAreasFC` uses for the assets and with
+  //               the same lat/lon swap. One source for WHICH buildings exist, WHERE they are and WHICH
+  //               connections sit in them — those three could previously drift apart.
   //   viewDim   = '2d' | '3d' | '3dplus'   (view toggle; 3d/3d+ tilt isometric)
-  //               '3d' has no button of its own — the picker only offers 2D and 3dplus; the branch stays
-  //               because `3dplus` falls back to this exact extrusion when the roof GLB is missing (setViewDim)
+  //               '3d' has had no button since 21 Aug — App only offers 2D and 3dplus. The branch stays
+  //               because `3dplus` uses the same extrusion: no longer as a fallback (WP1 left that empty)
+  //               but as the CLICK TARGET under the roofs — see `houses-ext` in addLayersOnce
   //   basemap   = 'dark' | 'light' | 'grijs' | 'luchtfoto'   (dark/light follow the app theme; 'grijs' is
-  //               the PDOK BRT map — working, just without a button in the map bar)
+  //               the PDOK BRT map — working, just without a button in the map bar since 21 Aug)
   import { onMount } from 'svelte'
   import maplibregl from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors, setRoofFootprints, ROOF_LAYER_ID } from '../../map/roofs.js'
+  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors, roofHeights, ROOF_LAYER_ID } from '../../map/roofs.js'
   // The sun: solar.js says WHERE the sun is (NOAA formula, date+hour+place), sunLight.js says what that
   // should PRODUCE on the three surfaces we can light, sunClock.svelte.js is the clock (one shared state,
   // same pattern as the theme toggle), and SunClock.svelte is the on-map button. This component is the
@@ -30,7 +35,7 @@
   import { bucketsFor, overlayDef, projectTypeOf, ordinalOf } from '../../overlays'
   import { t, tf } from '../../i18n/labels'
 
-  let { geo = null, buildings = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
+  let { geo = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
 
   let container
   let map = null
@@ -184,18 +189,45 @@
   const hatchOf = (rank) => HATCH_KINDS[(rank - 1) % HATCH_KINDS.length]
   const overlayActive = () => !!overlayPaint && overlayPaint.id && overlayPaint.id !== 'DEFAULT'
 
+  // ── THE BUILDINGS THIS MAP DRAWS ────────────────────────────────────────────────────────────────────
+  // WHICH buildings exist is an engine question, and `/geo` answers it: the server applies the same
+  // `isDrawn` as `/buildings-3d` (a building counts as long as one of its connections is active), so 2D
+  // and 3D+ can no longer disagree about the set. One filter remains here: a ring with too few points to
+  // be a surface. `/geo` returns `polygon: null` when the WKT was missing or unreadable, and such a
+  // building can't be drawn — its connections do still exist, but since #157 nothing draws them either.
+  const drawnBuildings = (g) => (g?.buildings ?? []).filter((b) => (b.polygon?.length ?? 0) > 2)
+
   // Adds rank + hatch as a feature property; MapLibre can't use feature-state in layout props, so the
-  // property travels with the data instead (a few hundred features — negligible).
-  function buildingsFC(b) {
-    const fc = b && b.type === 'FeatureCollection' ? b : { type: 'FeatureCollection', features: [] }
-    if (!overlayActive()) return fc
-    const ranks = overlayPaint.ranks ?? {}
+  // property travels with the data (162 and 658 features respectively — negligible).
+  //
+  // `pandid` AND `conn_ids` STILL CARRY THOSE NAMES, but now come from `/geo`: `b.id` is the same BAG
+  // building id the geojson carried (`GIS_Building.p_id`), and `b.gridConnectionIds` is
+  // `c_containedGridConnections` — the link App has used as its primary source since G3-U5. The NAMES stay
+  // because the whole app calls this thing a pandid (selection.pandid, overlayPaint.ranks, GcPicker); only
+  // the SOURCE changed. So a pandid the engine spells differently from the old geojson now wins — which
+  // was the intention.
+  //
+  // `/geo` delivers every ring as [[lat, lon], …]; GeoJSON wants [lon, lat]. Exactly the same swap
+  // `gisAreasFC` does further down, and for the same reason: it is the loader parser's lat-first order.
+  // The rings arrive CLOSED (measured: 162/162 and 658/658), as WKT polygons are supposed to be.
+  function buildingsFC(g) {
+    const ranks = overlayActive() ? (overlayPaint.ranks ?? {}) : null
+    // `h` = ridge height, taken from the 3D+ response roofs.js already holds (see `roofHeights` there).
+    // Only filled while the roofs are up; `houses-ext` filters on it itself with ['has','h'].
+    const heights = roofHeights()
     return {
       type: 'FeatureCollection',
-      features: fc.features.map((f) => {
-        const rank = ranks[f.properties?.pandid]
-        if (!rank) return f
-        return { ...f, properties: { ...f.properties, ovl: rank, hatch: hatchOf(rank) } }
+      features: drawnBuildings(g).map((b) => {
+        const props = { pandid: String(b.id), conn_ids: (b.gridConnectionIds ?? []).map(String) }
+        const rank = ranks?.[String(b.id)]
+        if (rank) { props.ovl = rank; props.hatch = hatchOf(rank) }
+        const h = heights?.[String(b.id)]
+        if (h) props.h = h
+        return {
+          type: 'Feature',
+          geometry: { type: 'Polygon', coordinates: [b.polygon.map(([lat, lon]) => [lon, lat])] },
+          properties: props,
+        }
       }),
     }
   }
@@ -316,7 +348,7 @@
     applyOverlayPaint()
     if (!map || !loaded) return
     applyParking()
-    map.getSource('houses')?.setData(buildingsFC(buildings))
+    map.getSource('houses')?.setData(buildingsFC(geo))
     map.getSource('grid-nodes')?.setData(nodeFC(geo))
   }
 
@@ -821,12 +853,34 @@
 
   function fitTo(g) {
     const pts = [...(g?.gridNodes ?? []), ...(g?.connections ?? [])]
-    if (!pts.length) return
+    if (!pts.length) return false
     const bnds = new maplibregl.LngLatBounds()
     for (const p of pts) bnds.extend([p.lon, p.lat])
     map.fitBounds(bnds, { padding: 80, duration: 0, maxZoom: 17 })
+    return true
+  }
+  /** The area the camera has already been set to. See `fitIfNewArea`. */
+  let fittedDataset = null
+  /**
+   * Point the camera at the area — BUT ONLY IF IT IS A DIFFERENT AREA.
+   *
+   * `/geo` is re-read after EVERY edit (a scenario, a slider), and `getGeo` returns a fresh object each
+   * time, so the effect below runs again. If that called `fitBounds` unconditionally, the map would jump
+   * back to the whole area on every scenario switch and your rotated, zoomed-in view would be gone.
+   * Framing belongs to a NEW area, not to new numbers about the same area.
+   *
+   * The area only counts as done once it has actually been framed: an empty `/geo` (no points yet) must
+   * not cancel the real framing that comes after it.
+   */
+  function fitIfNewArea(g) {
+    if (fittedDataset === dataset) return
+    if (fitTo(g)) fittedDataset = dataset
   }
 
+  // The string branch is still needed, even now that `buildingsFC` builds the features itself and puts
+  // `conn_ids` in as a REAL array: MapLibre runs a geojson source through its own vector-tile encoding,
+  // which hands a composite property back as JSON text in `e.features`. What goes in is therefore not
+  // always what comes out — this is the place that absorbs that.
   const connIdsOf = (props) => {
     let ids = props?.conn_ids
     if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
@@ -838,7 +892,7 @@
     if (map.getSource('houses')) return
     // Ground shapes first: parking spaces belong UNDER buildings, and style order is draw order.
     addParkingLayers()
-    map.addSource('houses', { type: 'geojson', data: buildingsFC(buildings), promoteId: 'pandid' })
+    map.addSource('houses', { type: 'geojson', data: buildingsFC(geo), promoteId: 'pandid' })
     map.addSource('grid-nodes', { type: 'geojson', data: nodeFC(geo) })
 
     // 2D footprint (fill) — the default view; teal accent.
@@ -884,6 +938,18 @@
       paint: { 'line-color': tok('--lux-accent-strong', '#6cc5c9'), 'line-width': 3, 'line-opacity': 1 },
     })
     // 3D extrusion at 3DBAG height (hidden until 3D/3D+). filter ['has','h'] = buildings with a height only.
+    //
+    // IN 3D+ THIS IS THE CLICK TARGET, not the display: the roofs sit above it and this layer lies beneath
+    // them at opacity 0 (see setViewDim). That is not a side effect but the only way a building can be
+    // clicked in 3D+ — roofs.js has no raycaster, and `houses-fill` is off in 3D.
+    //
+    // WHERE `h` COMES FROM, since WP1. It used to come from the static geojson (3DBAG height per building).
+    // That is gone and `/geo` carries no height, so it now comes from `/buildings-3d` — the response that
+    // has arrived in 3D+ anyway — through `roofHeights()` in roofs.js. No second source, no extra request,
+    // no invented constant. CONSEQUENCE: the click target exists for exactly the buildings that have a
+    // roof, which is the right set, but the old fallback "3D+ without roofs shows the visible extrusion"
+    // no longer exists — no roofs now means no heights. Invisible on the two demo projects; on a project
+    // without 3DBAG, 3D+ is empty from now on. That is WP6a in docs/gis-data-from-backend.md.
     map.addLayer({
       id: 'houses-ext', type: 'fill-extrusion', source: 'houses', filter: ['has', 'h'],
       layout: { visibility: 'none' },
@@ -953,7 +1019,7 @@
   }
 
   function refreshData() {
-    map.getSource('houses')?.setData(buildingsFC(buildings))
+    map.getSource('houses')?.setData(buildingsFC(geo))
     map.getSource('grid-nodes')?.setData(nodeFC(geo))
     refreshParking()
   }
@@ -976,25 +1042,44 @@
     if (!map || !map.getLayer(ROOF_LAYER_ID)) return
     for (const id of MARKER_LAYERS) if (map.getLayer(id)) map.moveLayer(id)
   }
+  /**
+   * Mount the 3D+ roofs and set `roofsOn`. Returns `false` if the area changed while loading — that result
+   * is then stale and the caller must do nothing further with it.
+   *
+   * `force` re-fetches the geometry even though the layer is already up: that is what a scenario switch
+   * needs, because there WHICH buildings are drawn changes without the view changing.
+   */
+  async function mountRoofs(force = false) {
+    const forDataset = dataset
+    const ok = await roofsShow(map, forDataset, tok('--lux-accent-fill', '#007e84'), force).catch(() => false)
+    // If the area changes while the geometry loads, this result is stale: writing it into `roofsOn` anyway
+    // turned a successful new mount back to `false`, and 3D+ looked empty.
+    if (forDataset !== dataset) return false
+    roofsOn = ok
+    // The heights only exist AFTER this mount, and `houses-ext` — 3D+'s click target — reads them from the
+    // feature property `h`. So rewrite the source, in both directions: on a successful mount they are added,
+    // on a failed one they belong out. Without this the first 3D+ switch stays click-less.
+    if (map.getSource('houses')) map.getSource('houses').setData(buildingsFC(geo))
+    if (roofsOn) { raiseMarkers(); applyRoofColors() }
+    return true
+  }
+
   async function setViewDim(dim) {
     if (!map || !loaded) return
     const is3d = dim === '3d' || dim === '3dplus'
     const wantRoofs = dim === '3dplus'
 
-    // Roofs (3D+): try to show them. If it works, the extrusion stays in the stack but invisible
-    // (opacity 0) as a hover/click target under the roofs; if it fails (GLB/asset missing), fall back to
-    // the visible extrusion so 3D+ is never an empty map.
+    // Roofs (3D+): try to show them. If that works, the extrusion stays in the stack but invisible
+    // (opacity 0) as the hover/click target UNDER the roofs — since WP1 it takes its height from that same
+    // response (see `houses-ext` in addLayersOnce).
+    //
+    // THE FALLBACK BELOW HAS BECOME AN EMPTY SHELL. "If the area has no 3D, fall back to the visible
+    // extrusion so 3D+ is never an empty map" — that worked when the height came from a DIFFERENT file than
+    // the roofs. Now they come from the same response, so no roofs = no heights = an empty extrusion. The
+    // lines stay because they will be correct again as soon as WP6a sources the height elsewhere; what is
+    // gone is the promise.
     if (wantRoofs) {
-      // No `buildings` in this call — that would also tie this effect to the static building layer and
-      // a dataset switch would start two mounts at once. Footprints run through their own effect
-      // (setRoofFootprints below), which fixes up the link once they arrive.
-      const forDataset = dataset
-      const ok = await roofsShow(map, forDataset, tok('--lux-accent-fill', '#007e84')).catch(() => false)
-      // If the dataset changed while the GLB was loading, this result is stale — writing it into
-      // `roofsOn` anyway would turn a successful new mount back to `false`, making 3D+ look empty.
-      if (forDataset !== dataset) return
-      roofsOn = ok
-      if (roofsOn) { raiseMarkers(); applyRoofColors() }
+      if (!(await mountRoofs())) return   // gebied gewisseld tijdens het laden; deze uitkomst is oud
     } else if (roofsOn) {
       roofsHide(map); roofsOn = false
     }
@@ -1150,7 +1235,7 @@
       addLayersOnce()      // overlays first...
       applyBase(basemap)   // ...then the basemap underneath them
       refreshSources()
-      if (geo) { refreshData(); fitTo(geo) }
+      if (geo) { refreshData(); fitIfNewArea(geo) }
       if (congestie) addCongestieLayers()
       if (storingen) addStoringenLayers()
       if (feeders) addFeederLayers()
@@ -1175,16 +1260,20 @@
   // React to prop changes (each effect reads only its own state -> no cross-triggers).
   $effect(() => { const b = basemap; if (map && loaded) applyBase(b) })
   $effect(() => { const d = viewDim; if (map && loaded) setViewDim(d) })
-  // BAG footprints feed the triangle->building link for the 3D+ roofs. Deliberately without a `loaded`
-  // gate: roofs.js remembers them even before anything is mounted, so the first mount already has them.
-  // On a dataset switch the new GLB can arrive before this layer does, in which case this rebuilds the link.
-  $effect(() => { const b = buildings; setRoofFootprints(map, b) })
+  // (An effect used to sit here that pushed the BAG footprints into roofs.js, because the 3D+ layer had to
+  // reconstruct from them which triangle belonged to which building. `/buildings-3d` delivers the surfaces
+  // per building, so that link — and this second data source for it — no longer exists.)
   $effect(() => {
-    const g = geo, b = buildings // eslint-disable-line no-unused-vars
+    const g = geo
     if (!map || !loaded || !g) return
     refreshData()
-    refreshGisAssets()   // /geo was re-read: which assets are active may have changed
-    fitTo(g)
+    refreshGisAssets()   // /geo is opnieuw gelezen: welke assets AAN staan kan veranderd zijn
+    // ...and that applies just as much to the BUILDINGS. A scenario can pause a connection; the server only
+    // draws a building while one is active, so if 3D+ is on the geometry has to be fetched again. App reads
+    // /geo after every edit, so this effect is exactly the moment. `force` bypasses the "already mounted"
+    // gate, which would otherwise filter out precisely this change.
+    if (roofsOn) mountRoofs(true)
+    fitIfNewArea(g)   // alleen bij een ANDER gebied — zie fitIfNewArea
   })
   // Grid layer: create the layers on first arrival, refresh only the data after that. Visibility is separate.
   $effect(() => {
@@ -1233,9 +1322,17 @@
   // that into the shared clock for the control to read.
   $effect(() => { sunClock.neutral = overlayActive() })
 
-  // What the legend above the map shows: class + name + count, but only for classes this map actually
-  // draws. Counts are derived, not tallied during drawing — once per data change.
-  const legendBuildingCount = $derived((buildings?.features ?? []).length)
+  // ── Z3 — WHAT THE LEGEND ABOVE THE MAP SHOWS ──────────────────────────────────────────────────────
+  // The original puts a "LEGENDA" box under the map with four rows and their counts:
+  // Selection · Detailed company: 13 · Standard company: 208 · Other buildings
+  // (screenshots-anylogic\chrome_qj2sOwbncI.png). We take over its SHAPE — class + name + count — but
+  // only for the classes this map actually draws. The detailed/standard company split doesn't exist
+  // here: `houses-fill` paints ALL buildings with the same --lux-accent-fill. A legend that showed that
+  // split anyway would claim something the map doesn't do — exactly the fault unit E3b had to repair.
+  // So it sits on the gap list, not in this panel.
+  //
+  // The counts are derived, not tallied during drawing: once per data change.
+  const legendBuildingCount = $derived(drawnBuildings(geo).length)
   // Counts what's actually drawn, not what's in the response: SUBMV nodes aren't drawn (see nodeFC).
   const legendNodeCount = $derived((geo?.gridNodes ?? []).filter((n) => n.type !== 'SUBMV').length)
   // How many buildings are coloured as selection (`houses-sel-fill` + `houses-sel`)? One for a building

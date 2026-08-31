@@ -63,6 +63,22 @@ export async function getGeo(dataset) {
 }
 
 /**
+ * LoD2.2 building shells for the 3D view (`GET /buildings-3d`) — a SIBLING of `/geo`, not part of it.
+ *
+ * Deliberately not fetched with the rest of the map data. This runs to megabytes on a large model and the
+ * 3D view is off by default, so it is read the first time someone switches to it and never on a plain
+ * dataset switch. `lib/map/roofs.js` is the only caller.
+ *
+ * Returns `{ anchorLat, anchorLon, buildings: [{ id, surfaces }] }`. Each surface is
+ * `{ outer, holes }` — an outline plus any openings in it, both as rings of `[lat, lon, height_m]`.
+ * Holes are usually empty and never decorative: a roof measured without them is overstated. The anchor
+ * is the model's scene origin — see the server-side DTO for why the payload carries one.
+ */
+export async function getBuildings3d(dataset) {
+  return JSON.parse((await client.fetchBuildings3d(dataset)).toJsonString())
+}
+
+/**
  * Apply slider values and/or a scenario, recompute once, and return the fresh toUiJson payload
  * (with `scenario` + `appliedValues`). `body` is `{ scenario?, values? }`.
  */

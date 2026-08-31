@@ -35,8 +35,10 @@ export const DEMO_DATA_REGISTRY = [
   {
     id: 'map.overlay.CUSTOM',
     screen: 'kaart',
-    source: "the `bj` (bouwjaar) property of the project's own building geojson — a real field of the real "
-      + 'project data, bucketed into five year classes.',
+    source: '`/results.gridConnections[].buildYear` — `GridConnection.p_buildYear`, the pand construction '
+      + 'year the loader reads from the project database, bucketed into five year classes. (Until WP1 this '
+      + "was the `bj` property of a static geojson shipped beside the app; the field is the same, the "
+      + 'source is now the engine. That did not retire this row — see `why`.)',
     why: 'CUSTOM is an override hook by design: its button text in the AnyLogic source is literally '
       + '"OVERSCHRIJF DIT VELD" and it ships with no data, because each project decides what it means. '
       + 'Leaving it empty would have left an overlay that does nothing; filling it with an invented number '
