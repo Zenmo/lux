@@ -1437,6 +1437,81 @@ public class EnergyModel extends Agent {
         );
     }
 
+    /**
+     * f_createGridConnectionDuringRuntime (zero_engine EnergyModel/Code/Functions.java:1270) - the ONE way a
+     * GridConnection comes into being after the model is loaded. Everything else in this engine toggles
+     * connections the loader already built ({@code f_setActive}); this genuinely instantiates one.
+     *
+     * <p>Its only callers are the custom-GC flows of the remake's {@code tabElectricity} - the user drawing a
+     * solar park, wind park or neighbourhood battery onto the map - which is why it sat unported until issue
+     * #156. Ported verbatim: dispatch to the population that belongs to {@code gcClassType}, set the four ids,
+     * zero the capacities and mark all three UNKNOWN (the caller sets the real ones straight after), then
+     * initialize.
+     *
+     * <p>TWO THINGS THE SOURCE GETS FOR FREE and this port has to say out loud:
+     * <ul>
+     *   <li>{@code energyModel} + {@code onCreate()} - AnyLogic's {@code add_*} wires the agent to its owner
+     *       and fires {@code onCreate} itself. Here the loader's own builders do it by hand
+     *       ({@link energy.lux.loader.gridconnectionbuilders.SolarParkBuilder}), and so does this. Without it
+     *       {@code f_initialize} dereferences a null {@code energyModel}.</li>
+     *   <li>{@code f_initialize} adds this connection's production capacity to its parent node's
+     *       {@code v_totalInstalledPVPower_kW}. The source initializes BEFORE the caller creates the energy
+     *       asset, so that sum is 0 here and the node total never sees it. Kept: moving the call would change
+     *       grid-node numbers that nothing else in the port disagrees about.</li>
+     * </ul>
+     *
+     * @param gcClassType          which GridConnection subtype to create; must be one of the eight populations
+     * @param id                   {@code p_gridConnectionID}
+     * @param ownerID              {@code p_ownerID}; {@code f_connectToParents} resolves it against
+     *                             {@code pop_connectionOwners} and leaves {@code p_owner} null when none matches
+     * @param parentNodeElectricID the transformer to hang off
+     * @param parentNodeHeatID     heat-side parent, or null
+     */
+    public GridConnection f_createGridConnectionDuringRuntime(
+            Class<? extends GridConnection> gcClassType,
+            String id,
+            String ownerID,
+            String parentNodeElectricID,
+            String parentNodeHeatID
+    ) {
+        GridConnection gc;
+        if (gcClassType == GCDistrictHeating.class) {
+            gc = add_DistrictHeatingSystems();
+        } else if (gcClassType == GCEnergyConversion.class) {
+            gc = add_EnergyConversionSites();
+        } else if (gcClassType == GCEnergyProduction.class) {
+            gc = add_EnergyProductionSites();
+        } else if (gcClassType == GCGridBattery.class) {
+            gc = add_GridBatteries();
+        } else if (gcClassType == GCHouse.class) {
+            gc = add_Houses();
+        } else if (gcClassType == GCNeighborhood.class) {
+            gc = add_Neighborhoods();
+        } else if (gcClassType == GCPublicCharger.class) {
+            gc = add_PublicChargers();
+        } else if (gcClassType == GCUtility.class) {
+            gc = add_UtilityConnections();
+        } else {
+            throw new RuntimeException("gcClassType needs to be a child of the abstract GridConnection");
+        }
+
+        gc.energyModel = this;
+        gc.onCreate();
+
+        gc.p_gridConnectionID = id;
+        gc.p_ownerID = ownerID;
+
+        gc.p_parentNodeElectricID = parentNodeElectricID;
+        gc.p_parentNodeHeatID = parentNodeHeatID;
+
+        gc.v_liveConnectionMetaData.setCapacities_kW(0, 0, 0);
+        gc.v_liveConnectionMetaData.setCapacitiesKnown(false, false, false);
+
+        gc.f_initialize(p_timeParameters, p_timeVariables);
+
+        return gc;
+    }
+
     public EnergyCoop f_addEnergyCoop(ArrayList<GridConnection> gcList, J_TimeParameters timeParameters) {
         // Add energyCoop
         EnergyCoop energyCoop = add_pop_energyCoops();

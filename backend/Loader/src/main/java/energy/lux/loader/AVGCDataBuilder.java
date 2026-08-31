@@ -93,6 +93,9 @@ public class AVGCDataBuilder {
         // Previously unset (0.0) -> PV slider produced 0 kW and battery slider divided by 0. See docs/ui.
         avgc_data.p_avgSolarFieldPower_kWppha = 1000.0;                // grootschalig zon: kWp per hectare
         avgc_data.p_avgRatioBatteryCapacity_v_Power = 2.0;            // battery: kWh storage / kW power
+        // Largest onshore turbine (AVGC_data/Variables.xml, description: windparkwieringermeer.nl). Read only by
+        // the custom wind-park settings slider's max (issue #156).
+        avgc_data.p_largestWindTurbine_land_MW = 7.5;
         avgc_data.p_avgRatioHouseBatteryStorageCapacity_v_PVPower = 1.25; // home battery: kWh storage / kWp PV
         avgc_data.p_avgPTPanelSize_m2 = 4.0;                          // PVT panel area (PV-potential compensation)
         avgc_data.p_v1gProbability = 0.8;

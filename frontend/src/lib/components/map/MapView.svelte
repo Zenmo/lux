@@ -30,7 +30,12 @@
   import { bucketsFor, overlayDef, projectTypeOf, ordinalOf } from '../../overlays'
   import { t, tf } from '../../i18n/labels'
 
-  let { geo = null, buildings = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
+  let { geo = null, buildings = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null,
+    // Issue #156 — the drawing state. `{ mode: 'ADD'|'REMOVE'|null, phase: 'polygon'|'transformer',
+    // vertices, preview }`, with vertices/preview as `{lat, lng}` lists. The map draws the red corners and
+    // the translucent preview shape, and silences the layers that have nothing to say in this mode — see
+    // `layerClickAllowed`. App owns the state; MapView decides nothing about it.
+    drawing = null } = $props()
 
   let container
   let map = null
@@ -695,6 +700,9 @@
     map.on('click', 'gis-asset-fill', (e) => {
       const id = e.features?.[0]?.properties?.id
       if (!id) return
+      // While ADDing, this layer stays quiet — an asset can sit under a corner being clicked. While REMOVing
+      // it is exactly the layer that supplies the id f_removeCustomGCSelection needs.
+      if (!layerClickAllowed('asset')) return
       e.originalEvent._netHit = true   // the background click below must not clear this selection again
       onselect?.(String(id))
     })
@@ -814,7 +822,9 @@
     // branch, so a click on nothing there clears nothing.
     map.on('click', (e) => {
       if (e.originalEvent._netHit) return
-      clearSelection()
+      // While drawing this is the MAIN route, not the leftover click: every corner arrives through it. And
+      // clearing the read-out here would close the settings page of the asset that was just selected.
+      if (!drawing?.mode) clearSelection()
       onbackground?.({ lng: e.lngLat.lng, lat: e.lngLat.lat })
     })
   }
@@ -916,6 +926,84 @@
     })
 
     wireInteractions()
+    addDrawingLayers()
+  }
+
+  // ── Issue #156 — THE DRAWING IN PROGRESS ─────────────────────────────────────────────────────────────
+  // Per click the source drops a red 25 m2 square on the map (`c_tempSavedDotGISRegionsCustomGC`) and, from
+  // three corners on, draws a translucent red preview shape with a red outline (`previewGISRegionCustomGC`,
+  // fill rgba(255,0,0,50)). The same thing, but as two geojson sources that stay empty while nothing is
+  // being drawn — no shapes created and destroyed per click.
+  //
+  // RED HERE IS A MODE, NOT A CLASS: it says "this is you, right now, drawing", and there is nothing else
+  // red on the map to confuse it with. The shape also carries a dashed outline, so in greyscale it still
+  // stands apart from every real asset shape — those are all solid.
+  /** The source's Color.RED, literally. Not a token: this is a passing mode, not a class in the legend. */
+  const DRAW_RED = '#ff0000'
+  const vertexFC = () => ({
+    type: 'FeatureCollection',
+    features: (drawing?.vertices ?? []).map((v, i) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [v.lng, v.lat] },
+      properties: { i },
+    })),
+  })
+  const previewFC = () => {
+    const ring = (drawing?.preview ?? []).map((v) => [v.lng, v.lat])
+    if (ring.length < 3) return { type: 'FeatureCollection', features: [] }
+    return {
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature',
+        geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
+        properties: {},
+      }],
+    }
+  }
+
+  function addDrawingLayers() {
+    if (map.getSource('cgc-preview')) return
+    map.addSource('cgc-preview', { type: 'geojson', data: previewFC() })
+    map.addSource('cgc-vertices', { type: 'geojson', data: vertexFC() })
+    map.addLayer({
+      id: 'cgc-preview-fill', type: 'fill', source: 'cgc-preview',
+      paint: { 'fill-color': DRAW_RED, 'fill-opacity': 0.2 },
+    })
+    map.addLayer({
+      id: 'cgc-preview-line', type: 'line', source: 'cgc-preview',
+      paint: { 'line-color': DRAW_RED, 'line-width': 1.5, 'line-dasharray': [2, 1.5] },
+    })
+    // Corners on top, so the first point stays visible when the shape falls over it.
+    map.addLayer({
+      id: 'cgc-vertices', type: 'circle', source: 'cgc-vertices',
+      paint: {
+        'circle-radius': 4,
+        'circle-color': DRAW_RED,
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': tok('--lux-on-accent', '#ffffff'),
+      },
+    })
+  }
+
+  function refreshDrawing() {
+    if (!map || !loaded) return
+    if (!map.getSource('cgc-preview')) { addDrawingLayers(); return }
+    map.getSource('cgc-preview').setData(previewFC())
+    map.getSource('cgc-vertices').setData(vertexFC())
+  }
+
+  // ── Issue #156 — which layers may answer a click while drawing ───────────────────────────────────────
+  // In the source a click during ADD_CUSTOMGC/REMOVE_CUSTOMGC goes STRAIGHT to f_clickOnMap with raw
+  // coordinates; the ordinary selection chain never runs. Here the layers do their own hit test, so in this
+  // mode they have to keep quiet — otherwise a building swallows the corner that lands on top of it.
+  //   ADD + collecting corners   -> no layer at all; every click is a corner (through `onbackground`).
+  //   ADD + picking a substation -> the grid nodes only.
+  //   REMOVE                     -> the asset shapes only; a click beside one ends the mode.
+  function layerClickAllowed(layer) {
+    const mode = drawing?.mode ?? null
+    if (!mode) return true
+    if (mode === 'REMOVE') return layer === 'asset'
+    return (drawing?.phase ?? 'polygon') === 'transformer' && layer === 'node'
   }
 
   function wireInteractions() {
@@ -929,6 +1017,8 @@
     const clickHouse = (e) => {
       const f = e.features?.[0]
       if (!f) return
+      // While drawing, a building is not a target: the click has to travel on as a raw coordinate.
+      if (!layerClickAllowed('building')) return
       e.originalEvent._netHit = true
       const ids = connIdsOf(f.properties).map(String)
       const pandid = String(f.properties?.pandid ?? '')
@@ -947,6 +1037,9 @@
     map.on('mouseleave', 'grid-nodes', clear)
     map.on('click', 'grid-nodes', (e) => {
       const f = e.features?.[0]; if (!f) return
+      // In the substation phase this is exactly THE layer that counts: it supplies the node id that
+      // f_addCustomGCTransformerSelection looks for itself in the source.
+      if (!layerClickAllowed('node')) return
       e.originalEvent._netHit = true
       onselectnode?.(f.properties.id)
     })
@@ -1222,6 +1315,14 @@
   $effect(() => { const l = nodeLoads; if (map && loaded && geo) map.getSource('grid-nodes')?.setData(nodeFC(geo)) }) // eslint-disable-line no-unused-vars
   // Map-layer choice: re-set colour + pattern + outline width in one go.
   $effect(() => { const o = overlayPaint; if (map && loaded) applyOverlay() }) // eslint-disable-line no-unused-vars
+  // Issue #156 — the drawing in progress, and the cursor that goes with it. A crosshair says "click exactly
+  // here", which is what this mode asks of the user; outside it the layer underneath decides the cursor.
+  $effect(() => {
+    const d = drawing // eslint-disable-line no-unused-vars
+    if (!map || !loaded) return
+    refreshDrawing()
+    map.getCanvas().style.cursor = drawing?.mode ? 'crosshair' : ''
+  })
   // Selection (building + its connections + the active address).
   $effect(() => { const s = selection, g = geo; if (map && loaded) applySelection() }) // eslint-disable-line no-unused-vars
   // The sun: one effect for all three surfaces. It reads the computed position and its look, so it runs

@@ -387,6 +387,12 @@ public final class CatalogServer {
                     s.scenario = scenario;
                     if (!"Custom".equals(scenario)) {
                         if (s.residential) {
+                            // f_setScenario_Current/_Future both open with f_resetSpecialSlidersAndButtons(),
+                            // whose whole electricity half is f_deleteAllCustomGCs() — picking a named scenario
+                            // clears the energy assets the user drew (issue #156). Woonwijk applies its presets
+                            // to the LIVE model, so they have to come off it here; the Bedrijventerrein branch
+                            // below throws the model away instead and only needs the registry dropped.
+                            s.customGcs.removeAll(s.em);
                             // Woonwijk: household presets apply in place on the live model (set-to-target effects).
                             s.catalog.applyScenario(s.em, scenario);
                         } else {
@@ -404,6 +410,10 @@ public final class CatalogServer {
                             // connections, which this fresh load just replaced. Dropping the list keeps
                             // /capacity-sharing honest instead of listing contracts nothing carries any more.
                             s.capacitySharingContracts.clear();
+                            // …nor the custom energy assets: they were connections of the OLD model, which
+                            // this fresh load just replaced. forget() drops the registry without walking a
+                            // model nobody holds any more (issue #156).
+                            s.customGcs.forget();
                         }
                     }
                 }

@@ -40,7 +40,36 @@
     ehubCard = undefined,
     /** Blocky card title for the e-hub slot; App varies it with the hub's phase. */
     ehubTitle = 'ENERGY HUB',
+    // --- Issue #156: drawing energy assets onto the map ----------------------------------------------------
+    // The five "Lokaal niveau" buttons and, when a self-drawn asset is selected, its own settings page in
+    // this tab's pager. App owns the state and the network traffic; this component only draws. Without these
+    // props the section is absent — it belongs to a live engine.
+    /** The Zonnepark/Windpark/Buurtbatterij button: `startAdd(kind)`. */
+    onaddcustomgc = undefined,
+    /** The Verwijderen button: `startRemove()`. */
+    onremovecustomgc = undefined,
+    /** The Verwijder alles button: `f_deleteAllCustomGCs`. */
+    onremoveallcustomgc = undefined,
+    /** Everything this session has drawn — decides whether the two remove buttons are shown. */
+    customGcAssets = [],
+    /** The settings page of the SELECTED self-drawn asset, or null. */
+    customGcSettings = null,
+    /** A row of that page was FINALLY moved (id, value) — App sends it to the engine. */
+    oncustomgccommit = undefined,
   } = $props()
+
+  // The settings page's values are kept APART from `sliderValues`: that one belongs to the catalog and goes
+  // through POST /values, while these rows belong to one connection and go through POST /custom-gc. They are
+  // overwritten every time the engine returns a fresh page, which is the point: two of these rows move
+  // another row's range AND value (power per hectare re-contracts; storage capacity drags charge power).
+  let customGcValues = $state({})
+  $effect(() => {
+    if (!customGcSettings) return
+    /** @type {Record<string, number>} */
+    const next = {}
+    for (const def of customGcSettings.controls ?? []) next[def.id] = def.value
+    customGcValues = next
+  })
 
   // svelte-ignore state_referenced_locally -- initial value only, on purpose; the $effect below re-validates
   // activeTab on every catalog change, so the live reference the warning asks for exists one line down.
@@ -85,28 +114,61 @@
   // Sliders that start a new visual block within a page (extra spacing before them, no heading) — so a
   // page mixing two slider groups reads as two groups instead of one long list.
   const BLOCK_STARTS_AT_SLIDER = new Set(['company_vans_electric_pct'])
-  // The "add a local park/battery" section on the collective page: these place a new object directly
-  // on the map rather than binding a slider, so no catalog group can ever fill them in — unlike
-  // PLACEHOLDER_PAGES, this placeholder has no auto-replace guard by design.
-  const PLACEHOLDER_SECTIONS = {
-    el_collective: {
-      get title() { return t('controls.section.local') },
-      get placeholder() { return t('controls.section.local.placeholder') },
-      get detail() { return t('controls.section.local.detail') },
-    },
+  // The "Lokaal niveau" section on the collective page (issue #156): five buttons that place ONE park or
+  // battery directly on the map rather than binding a slider, so no catalog group can ever serve them.
+  // They are rendered below from their own props.
+  const LOCAL_SECTION_PAGE = 'el_collective'
+
+  // The custom-asset SETTINGS PAGE (f_addCustomGCSettingsPage). Selecting a self-drawn asset ADDS its
+  // settings group to `c_loadedPageGroups` and jumps to it; deselecting removes it again. So the page hangs
+  // off the SELECTION, not off the catalog, which is why it is spliced in here rather than arriving with the
+  // tabs — on the electricity tab, exactly as `gr_customGC*Settings` does.
+  const CUSTOM_GC_TAB = 'electricity'
+  const CUSTOM_GC_PAGE_TITLE = {
+    SOLARFARM: () => t('customgc.page.SOLARFARM'),
+    WINDFARM: () => t('customgc.page.WINDFARM'),
+    BATTERY: () => t('customgc.page.BATTERY'),
   }
+  const customGcPage = $derived(
+    customGcSettings && current?.id === CUSTOM_GC_TAB
+      ? {
+        id: `customgc:${customGcSettings.id}`,
+        label: (CUSTOM_GC_PAGE_TITLE[customGcSettings.kind] ?? (() => customGcSettings.name))(),
+        custom: customGcSettings,
+      }
+      : null)
 
   let pageIndex = $state(0)
   const pages = $derived.by(() => {
     const real = current?.groups ?? []
-    if (real.length === 0) return real
-    const extra = (PLACEHOLDER_PAGES[current?.id] ?? []).filter((p) => !real.some((g) => g.id === p.id))
-    return extra.length ? [...real, ...extra] : real
+    const extra = real.length === 0
+      ? []
+      : (PLACEHOLDER_PAGES[current?.id] ?? []).filter((p) => !real.some((g) => g.id === p.id))
+    const base = extra.length ? [...real, ...extra] : real
+    return customGcPage ? [...base, customGcPage] : base
   })
   const page = $derived(pages[Math.min(pageIndex, pages.length - 1)])
   const pageNumber = $derived(pages.length ? Math.min(pageIndex, pages.length - 1) + 1 : 0)
   function nextPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) + 1) % pages.length }
   function previousPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) - 1 + pages.length) % pages.length }
+
+  // f_addCustomGCSettingsPage's navigation half: jump to the settings page when one appears, and go back to
+  // the page you were on (`v_previousPageIndex`) when the selection is dropped. Each branch writes `pageIndex`
+  // only when it is not already there, so the effect settles after one extra pass instead of looping.
+  let pageIndexBeforeCustomGc = $state(null)
+  $effect(() => {
+    if (customGcPage) {
+      const target = pages.length - 1
+      if (pageIndex !== target) {
+        if (pageIndexBeforeCustomGc === null) pageIndexBeforeCustomGc = pageIndex
+        pageIndex = target
+      }
+    } else if (pageIndexBeforeCustomGc !== null) {
+      const back = Math.min(pageIndexBeforeCustomGc, Math.max(0, pages.length - 1))
+      pageIndexBeforeCustomGc = null
+      if (pageIndex !== back) pageIndex = back
+    }
+  })
 
   // Registers this component as the read/write source for the on-device scenario slots (UI lives in
   // the e-hub card, storage in scenarioSlots.svelte.ts) — this is the only component holding both
@@ -286,7 +348,46 @@
       </h3>
 
       <div class="z1-card-body is-controls" class:is-busy={busy}>
-        {#if page.placeholder}
+        {#if page.custom}
+          <!-- Issue #156 — the settings page of one self-drawn asset (gr_customGC*Settings). Same row layout
+               as every other page: the engine serves these rows in the same shape as a catalog slider, so
+               they go through the same three primitives. What the source shows as TEXT (name, area,
+               installed capacity) sits as read-out lines above the controls. -->
+          <dl class="z1-readouts" data-testid="customgc-readouts">
+            <div class="z1-readout">
+              <dt>{t('customgc.readout.name')}</dt>
+              <dd>{page.custom.name}</dd>
+            </div>
+            {#if page.custom.readouts?.area_ha !== undefined}
+              <div class="z1-readout">
+                <dt>{t('customgc.readout.area')}</dt>
+                <dd>{(Math.round(page.custom.readouts.area_ha * 10) / 10).toLocaleString('nl-NL')} ha</dd>
+              </div>
+            {/if}
+            {#if page.custom.readouts?.installedCapacity_kW !== undefined}
+              <div class="z1-readout">
+                <dt>{t('customgc.readout.installed')}</dt>
+                <dd>{Math.round(page.custom.readouts.installedCapacity_kW).toLocaleString('nl-NL')} kW</dd>
+              </div>
+            {/if}
+          </dl>
+          {#each page.custom.controls ?? [] as def (def.id)}
+            <div class="z1-ctl">
+              <div class="z1-ctl-main">
+                <!-- A checkbox and a dropdown have no drag phase, so they reach the engine at once. A slider
+                     does not: it sends on release, exactly like the catalog sliders above, because every edit
+                     re-reads the page and two of these rows move another row's range. -->
+                {#if def.kind === 'CHECKBOX'}
+                  <Checkbox {def} bind:value={customGcValues[def.id]} oninput={oncustomgccommit} disabled={busy} />
+                {:else if def.kind === 'ENUM'}
+                  <Dropdown {def} bind:value={customGcValues[def.id]} oninput={oncustomgccommit} disabled={busy} />
+                {:else}
+                  <Slider {def} bind:value={customGcValues[def.id]} oncommit={oncustomgccommit} disabled={busy} />
+                {/if}
+              </div>
+            </div>
+          {/each}
+        {:else if page.placeholder}
           <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
             <p>{page.placeholder}</p>
             {#if page.detail}<p class="z1-gap-detail">{page.detail}</p>{/if}
@@ -313,14 +414,61 @@
             </div>
           {/each}
 
-          {#if PLACEHOLDER_SECTIONS[page.id]}
-            <!-- Same two-section layout as the reference page; the placeholder block below the heading
-                 says plainly what's missing. -->
-            <p class="z1-section" data-testid="z1-section">{PLACEHOLDER_SECTIONS[page.id].title}</p>
-            <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
-              <p>{PLACEHOLDER_SECTIONS[page.id].placeholder}</p>
-              <p class="z1-gap-detail">{PLACEHOLDER_SECTIONS[page.id].detail}</p>
+          {#if page.id === LOCAL_SECTION_PAGE && onaddcustomgc}
+            <!-- Issue #156 — "Lokaal niveau": the five buttons that put one park or one battery on the map.
+                 Heading in the original's words; the three place-buttons in the source's order (Zonnepark,
+                 Windpark, Buurtbatterij), the two remove-buttons under them.
+                 COLOUR IS NEVER THE ONLY CARRIER: every button carries its own word and its own icon, and the
+                 two remove-buttons sit on their own row behind a rule. It reads the same in greyscale. -->
+            <p class="z1-section" data-testid="z1-section">{t('controls.section.local')}</p>
+            <div class="z1-local" role="group" aria-label={t('customgc.add.aria')} data-testid="customgc-buttons">
+              <button type="button" class="z1-local-btn" data-kind="SOLARFARM" disabled={busy}
+                      data-testid="customgc-add-solarfarm" onclick={() => onaddcustomgc('SOLARFARM')}>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 17h18l-2.4-9H5.4L3 17ZM9.3 8 8 17M14.7 8 16 17M4.2 12.5h15.6"/>
+                </svg>
+                <span>{t('customgc.add.solarpark')}</span>
+              </button>
+              <button type="button" class="z1-local-btn" data-kind="WINDFARM" disabled={busy}
+                      data-testid="customgc-add-windfarm" onclick={() => onaddcustomgc('WINDFARM')}>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 12V21M12 12 5.5 9M12 12l6-4.5M12 12l1.6 7"/><circle cx="12" cy="12" r="1.6"/>
+                </svg>
+                <span>{t('customgc.add.windpark')}</span>
+              </button>
+              <button type="button" class="z1-local-btn" data-kind="BATTERY" disabled={busy}
+                      data-testid="customgc-add-battery" onclick={() => onaddcustomgc('BATTERY')}>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="8" width="15" height="9" rx="1.6"/><path d="M21 11v3M7 11v3M11 11v3"/>
+                </svg>
+                <span>{t('customgc.add.battery')}</span>
+              </button>
             </div>
+            <!-- The source shows Verwijderen only while something of your own is on the map (VisibleCode on
+                 button_DeleteCustomGC); with no assets there is nothing to point at. -->
+            {#if customGcAssets.length > 0}
+              <div class="z1-local z1-local--danger" data-testid="customgc-delete-buttons">
+                <button type="button" class="z1-local-btn is-danger" disabled={busy}
+                        data-testid="customgc-delete" onclick={() => onremovecustomgc?.()}>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>
+                  </svg>
+                  <span>{t('customgc.delete')}</span>
+                </button>
+                <button type="button" class="z1-local-btn is-danger" disabled={busy}
+                        data-testid="customgc-delete-all" onclick={() => onremoveallcustomgc?.()}>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/>
+                  </svg>
+                  <span>{t('customgc.deleteAll')}</span>
+                </button>
+              </div>
+            {/if}
           {/if}
         {/if}
       </div>
@@ -438,6 +586,53 @@
     font: 700 var(--lux-text-sm)/1.3 var(--lux-font-body);
     color: var(--lux-text);
   }
+
+  /* ---- Issue #156, "Lokaal niveau": the buttons that put an asset on the map. The original draws them as
+     three rounded yellow boxes side by side with an icon left of the word. Here that is a grid of three, so
+     the three words never collide on a narrow rail, with the same borders and radius as the rest of this
+     panel. */
+  .z1-local {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--lux-space-2);
+  }
+  /* The two remove-buttons sit on their own row behind a hairline: they TAKE SOMETHING AWAY and must not
+     read as part of the same sweep as the three that add something. */
+  .z1-local--danger {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: var(--lux-space-2);
+    padding-top: var(--lux-space-2);
+    border-top: 1px solid var(--lux-border);
+  }
+  /* Yellow fill, black ink — the pair the selected TYPE button above already carries
+     (--lux-type-electricity + --lux-type-ink), and the colour the original uses for these three. Both tokens
+     are theme-independent, so these buttons read the same in light and dark. */
+  .z1-local-btn {
+    display: flex; flex-direction: column; align-items: center; gap: var(--lux-space-1);
+    padding: var(--lux-space-2) var(--lux-space-1);
+    border: 1px solid var(--lux-type-electricity); border-radius: var(--lux-radius-sm);
+    background: var(--lux-type-electricity);
+    font: 600 var(--lux-text-xs)/1.2 var(--lux-font-body); color: var(--lux-type-ink);
+    text-align: center; cursor: pointer;
+  }
+  .z1-local-btn:hover:not(:disabled) { filter: brightness(0.93); }
+  .z1-local-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  /* Remove carries this theme's warning colour AND its own bin icon — two cues, as everywhere on this
+     screen. */
+  .z1-local-btn.is-danger {
+    border-color: color-mix(in srgb, var(--lux-danger-fg) 55%, transparent);
+    background: var(--lux-danger-bg);
+    color: var(--lux-danger-fg);
+  }
+  .z1-local-btn.is-danger:hover:not(:disabled) {
+    filter: none;
+    background: color-mix(in srgb, var(--lux-danger-fg) 18%, var(--lux-danger-bg));
+  }
+
+  /* The figures a self-drawn asset's settings page shows as TEXT (name, area, installed capacity): read-out
+     lines, not controls, so no button shape. */
+  .z1-readouts { display: flex; flex-direction: column; gap: var(--lux-space-1); margin: 0; }
+  .z1-readout { display: flex; align-items: baseline; justify-content: space-between; gap: var(--lux-space-2); }
+  .z1-readout dt { font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+  .z1-readout dd { margin: 0; font: 700 var(--lux-text-sm)/1.2 var(--lux-font-body); color: var(--lux-text); }
 
   /* A page/section the app doesn't build yet, shown honestly in place rather than hidden. */
   .z1-gap {

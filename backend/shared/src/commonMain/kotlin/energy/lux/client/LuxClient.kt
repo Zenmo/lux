@@ -2,6 +2,8 @@ package energy.lux.client
 
 import energy.lux.dto.CoopRequest
 import energy.lux.dto.CoopResponse
+import energy.lux.dto.CustomGcRequest
+import energy.lux.dto.CustomGcResponse
 import energy.lux.dto.DatasetList
 import energy.lux.dto.GeoResponse
 import energy.lux.dto.RapidRunResult
@@ -13,6 +15,7 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.parameter
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
@@ -139,6 +142,90 @@ abstract class LuxClient<T : RapidRunResult>(
             throw Exception("HTTP error! status: ${response.status}")
         }
         return json.decodeFromString(CoopResponse.serializer(), response.bodyAsText())
+    }
+
+    /**
+     * Issue #156 — the custom energy assets of a session (`GET /custom-gc`), and with [gridConnectionId] the
+     * settings page of one of them. See [energy.lux.endpoints.CustomGcGetEndpoint].
+     */
+    suspend fun fetchCustomGcs(dataset: String, gridConnectionId: String? = null): CustomGcResponse {
+        val response = http.request("$baseUrl/custom-gc") {
+            parameter("dataset", dataset)
+            if (gridConnectionId != null) parameter("id", gridConnectionId)
+        }
+        return decodeCustomGc(response)
+    }
+
+    /**
+     * Place a custom energy asset on the map. A `SOLARFARM` carries the ring the user drew as a FLAT
+     * `[lat, lon, lat, lon, ...]` array; a `WINDFARM` or `BATTERY` carries the clicked [lat]/[lon] and
+     * generates its own footprint, as the source does.
+     *
+     * Flat `Array<Double>` rather than a list of pairs for the reason [fetchCoopResultsData] spells out:
+     * Kotlin/JS exports `List` as a `KtList`, which a plain JS array does not implement.
+     */
+    suspend fun addCustomGc(
+        dataset: String,
+        kind: String,
+        gridNodeId: String,
+        polygon: Array<Double> = emptyArray(),
+        lat: Double? = null,
+        lon: Double? = null,
+    ): CustomGcResponse = postCustomGc(
+        dataset,
+        CustomGcRequest(
+            action = "add",
+            kind = kind,
+            gridNodeId = gridNodeId,
+            polygon = polygon.toList().chunked(2).filter { it.size == 2 },
+            lat = lat,
+            lon = lon,
+        ),
+    )
+
+    /** Remove ONE custom energy asset. Refuses an id that is not one. */
+    suspend fun removeCustomGc(dataset: String, gridConnectionId: String): CustomGcResponse =
+        postCustomGc(dataset, CustomGcRequest(action = "remove", id = gridConnectionId))
+
+    /** f_deleteAllCustomGCs — the "Verwijder alles" button. */
+    suspend fun removeAllCustomGcs(dataset: String): CustomGcResponse =
+        postCustomGc(dataset, CustomGcRequest(action = "removeAll"))
+
+    /**
+     * Apply values from one custom asset's settings page. [controlIds] and [values] are parallel arrays for
+     * the same Kotlin/JS reason [addCustomGc] uses a flat array; a longer [values] is ignored past the ids.
+     */
+    suspend fun applyCustomGcValues(
+        dataset: String,
+        gridConnectionId: String,
+        controlIds: Array<String>,
+        values: Array<Double>,
+    ): CustomGcResponse = postCustomGc(
+        dataset,
+        CustomGcRequest(
+            action = "apply",
+            id = gridConnectionId,
+            values = controlIds.indices
+                .filter { it < values.size }
+                .associate { controlIds[it] to values[it] },
+        ),
+    )
+
+    private suspend fun postCustomGc(dataset: String, body: CustomGcRequest): CustomGcResponse {
+        val response = http.request("$baseUrl/custom-gc") {
+            method = HttpMethod.Post
+            parameter("dataset", dataset)
+            contentType(ContentType.Application.Json)
+            setBody(body.toJsonString())
+        }
+        return decodeCustomGc(response)
+    }
+
+    private suspend fun decodeCustomGc(response: HttpResponse): CustomGcResponse {
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(CustomGcResponse.serializer(), response.bodyAsText())
     }
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */

@@ -12,6 +12,7 @@ import energy.lux.loader.GISBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CompanyCatalog
 import energy.lux.uiservices.catalog.SliderCatalog
+import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.results.RapidRunSerializer
 
 
@@ -32,6 +33,15 @@ open class SimulationSession(
     @JvmField val appliedValues = LinkedHashMap<String, Double>()
     @JvmField val companyBaselines = LinkedHashMap<String, CompanyCatalog.Baseline>()
     @JvmField val capacitySharingContracts = ArrayList<MutableMap<String, Any?>>()
+
+    /**
+     * Issue #156 — the custom energy assets a user drew onto the map, and the operations on them.
+     *
+     * Lives here for the same reason [capacitySharingContracts] does: it is state the user created during
+     * this session that the loaded model cannot rebuild for itself. In AnyLogic it hangs off the
+     * `tabElectricity` agent; there is no such agent here.
+     */
+    @JvmField val customGcs = CustomGcService()
 
     private val resultsMapper = ResultsMapper()
 
@@ -196,6 +206,134 @@ open class SimulationSession(
         }
         resultsMapper.toCoop(em, ids)
     }
+
+    // ---- Issue #156: the energy assets a user draws onto the map -----------------------------------------
+
+    /**
+     * See [energy.lux.endpoints.CustomGcGetEndpoint]. Without [id] this is the list of custom assets; with one
+     * it also carries that asset's settings page.
+     *
+     * @throws IllegalArgumentException when [id] names something that is not a custom asset
+     */
+    open fun getCustomGcs(id: String? = null): CustomGcResponse = synchronized(this) {
+        customGcResponse(id)
+    }
+
+    /**
+     * See [energy.lux.endpoints.CustomGcPostEndpoint] — the four mutating actions of the custom-asset flow.
+     *
+     * Every one of them flips the session scenario to `Custom`, for the reason a slider edit does: the model
+     * no longer matches a named preset (`f_setScenarioToCustom`, which each of the source's own ActionCodes
+     * calls). None of them recomputes: the source ends in `f_resetSettings()`, which invalidates results
+     * until the next rapid run, and here that run sits behind the frontend's own button.
+     *
+     * @throws IllegalArgumentException for an unknown action, a missing argument, or an id that is not a
+     *         custom asset
+     */
+    open fun mutateCustomGcs(request: CustomGcRequest): CustomGcResponse = synchronized(this) {
+        // Which asset the answer should carry the settings page of, and — for `apply` — which control ids
+        // actually landed.
+        var touchedId: String? = null
+        var applied: List<String> = emptyList()
+        when (request.action) {
+            "add" -> touchedId = addCustomGc(request)
+            "remove" -> {
+                val id = request.id ?: throw IllegalArgumentException("remove needs an id")
+                if (!customGcs.remove(em, id)) {
+                    throw IllegalArgumentException("not a custom energy asset: $id")
+                }
+            }
+            "removeAll" -> customGcs.removeAll(em)
+            "apply" -> {
+                val id = request.id ?: throw IllegalArgumentException("apply needs an id")
+                if (customGcs.kindOf(id) == null) {
+                    throw IllegalArgumentException("not a custom energy asset: $id")
+                }
+                applied = customGcs.apply(em, id, request.values)
+                touchedId = id
+            }
+            else -> throw IllegalArgumentException(
+                "unknown action: ${request.action} (use add|remove|removeAll|apply)"
+            )
+        }
+        scenario = "Custom"
+        // The settings block is always RE-READ from the model, never echoed back, because two of these
+        // controls move another control's range: a solar park's power per hectare re-contracts it, and a
+        // battery's storage capacity drags its charge power along.
+        customGcResponse(touchedId).copy(applied = applied)
+    }
+
+    private fun addCustomGc(request: CustomGcRequest): String {
+        val gridNodeId = request.gridNodeId
+            ?: throw IllegalArgumentException("add needs a gridNodeId — the transformer to connect to")
+        val gc = when (request.kind) {
+            "SOLARFARM" -> {
+                val ring = request.polygon
+                    .filter { it.size >= 2 }
+                    .flatMap { listOf(it[0], it[1]) }
+                    .toDoubleArray()
+                customGcs.addSolarfarm(em, ring, gridNodeId)
+            }
+            "WINDFARM" -> customGcs.addWindfarm(em, requireLat(request), requireLon(request), gridNodeId)
+            "BATTERY" -> customGcs.addBattery(em, requireLat(request), requireLon(request), gridNodeId)
+            else -> throw IllegalArgumentException(
+                "unknown kind: ${request.kind} (use SOLARFARM|WINDFARM|BATTERY)"
+            )
+        }
+        return gc.p_gridConnectionID
+    }
+
+    private fun requireLat(request: CustomGcRequest): Double =
+        request.lat ?: throw IllegalArgumentException("adding a ${request.kind} needs lat/lon")
+
+    private fun requireLon(request: CustomGcRequest): Double =
+        request.lon ?: throw IllegalArgumentException("adding a ${request.kind} needs lat/lon")
+
+    private fun customGcResponse(id: String?): CustomGcResponse {
+        val settings = id?.let {
+            customGcs.settings(em, it) ?: throw IllegalArgumentException("not a custom energy asset: $it")
+        }
+        return CustomGcResponse(
+            scenario = scenario,
+            assets = customGcs.list().map { entry ->
+                CustomGcEntry(
+                    id = entry.str("id") ?: "",
+                    kind = entry.str("kind") ?: "",
+                    name = entry.str("name") ?: "",
+                )
+            },
+            settings = settings?.let(::customGcSettings),
+        )
+    }
+
+    private fun customGcSettings(raw: Map<*, *>): CustomGcSettings = CustomGcSettings(
+        id = raw.str("id") ?: "",
+        kind = raw.str("kind") ?: "",
+        name = raw.str("name") ?: "",
+        gridNodeId = raw.str("gridNodeId"),
+        readouts = (raw["readouts"] as? Map<*, *>).orEmpty()
+            .mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toDouble() } } }
+            .toMap(),
+        controls = (raw["controls"] as? List<*>).orEmpty()
+            .filterIsInstance<Map<*, *>>()
+            .map { control ->
+                CustomGcControl(
+                    id = control.str("id") ?: "",
+                    label = control.str("label") ?: "",
+                    kind = control.str("kind") ?: "SLIDER",
+                    unit = control.str("unit") ?: "",
+                    min = control.num("min"),
+                    max = control.num("max"),
+                    step = control.num("step"),
+                    value = control.num("value"),
+                    options = (control["options"] as? List<*>).orEmpty().filterIsInstance<String>(),
+                )
+            },
+    )
+
+    private fun Map<*, *>?.str(key: String): String? = this?.get(key) as? String
+
+    private fun Map<*, *>?.num(key: String): Double = (this?.get(key) as? Number)?.toDouble() ?: 0.0
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */
     open fun getGeo(): GeoResponse = synchronized(this) {

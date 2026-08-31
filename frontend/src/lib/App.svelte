@@ -16,13 +16,14 @@
   import EHubCard from './components/input/EHubCard.svelte'
   import EHubSelectionBanner from './components/input/EHubSelectionBanner.svelte'
   import CapacitySharingModal from './components/input/CapacitySharingModal.svelte'
+  import CustomGcBanner from './components/input/CustomGcBanner.svelte'
   import Skeleton from './components/common/Skeleton.svelte'
   import Onboarding from './components/common/Onboarding.svelte'
   import AppHeader from './components/header/AppHeader.svelte'
   import { sunClock } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
   import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
-    getResultsData } from './api.js'
+    getResultsData, getCustomGcs, addCustomGc, removeCustomGc, removeAllCustomGcs, applyCustomGcValues } from './api.js'
   import { themeState } from './theme.svelte.js'
   import { setFavicon } from './favicon.js'
   import { t } from './i18n/labels'
@@ -34,6 +35,9 @@
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
   import { applyControls, contractRequest, ehubState, pickCapacitySharingGc, resetCapacitySharingSettings, validateContract } from './ehub.svelte'
+  import { customGcState, startAdd as startAddCustomGc, startRemove as startRemoveCustomGc, stopDrawing,
+    addVertex, finishPolygon, canFinishPolygon, previewRing, applyServerState, isCustomAsset,
+    isSingleClick } from './customGc.svelte'
 
   initTheme()
   initLang()
@@ -797,6 +801,149 @@
     if (pickCapacitySharingGc(id) === 'sending') setUiMode('DEFAULT')
   })
 
+  // ── Issue #156 — DRAWING AN ENERGY ASSET ONTO THE MAP ─────────────────────────────────────────────────
+  // The five "Lokaal niveau" buttons on the COLLECTIEF page, the drawing on the map, and the settings page
+  // that opens as soon as such an asset is clicked. The state machine itself lives in customGc.svelte.ts;
+  // what talks to the engine lives here.
+  //
+  // NO RECOMPUTE on an edit: the source ends every one of these actions with f_resetSettings(), which
+  // invalidates the results until the next rapid run. In this app that is exactly `markUnrun` plus the
+  // "Jaar doorrekenen" button. What DOES happen at once is a fresh /geo read — the asset has to be on the
+  // map the moment it is placed, not only after a year run.
+  const customGcDrawing = $derived(
+    customGcState.mode
+      ? {
+        mode: customGcState.mode,
+        phase: customGcState.phase,
+        vertices: customGcState.vertices,
+        preview: previewRing(),
+      }
+      : null)
+
+  /** The settings page belongs to the SELECTED connection — and only when that one is your own. */
+  const customGcSettings = $derived(
+    isCustomAsset(selectedGcId) && customGcState.settings?.id === selectedGcId ? customGcState.settings : null)
+
+  /** Every edit re-reads the map and the sliders; the year waits for the button. */
+  async function afterCustomGcChange(response, unrunId) {
+    applyServerState(response)
+    if (response?.scenario && catalog) catalog.scenario = response.scenario
+    markUnrun(unrunId)
+    const [freshGeo, freshCatalog] = await Promise.all([
+      getGeo(dataset).catch(() => null),
+      // The three collective sliders count a self-drawn asset towards their floor, so their range moves with
+      // it. Without this read the slider would sit below its own new minimum.
+      getCatalog(dataset).catch(() => null),
+    ])
+    if (freshGeo) geo = freshGeo
+    if (freshCatalog) {
+      catalog = freshCatalog
+      sliderValues = initSliderValues(freshCatalog)
+    }
+  }
+
+  /** One place where a failure of this flow lands: in the band above the map, in the engine's own words. */
+  async function runCustomGc(work, unrunId) {
+    if (customGcState.busy) return
+    customGcState.busy = true
+    customGcState.error = null
+    try {
+      await afterCustomGcChange(await work(), unrunId)
+      return true
+    } catch (e) {
+      customGcState.error = tf('customgc.err.failed', { message: e?.message ?? String(e) })
+      return false
+    } finally {
+      customGcState.busy = false
+    }
+  }
+
+  /** Select the connection that was just drawn — the source does this with f_selectBuilding. */
+  function selectNewCustomGc(response) {
+    const id = response?.settings?.id
+    if (!id) return
+    buildingSel = null
+    onMapSelect(id)
+  }
+
+  /** ADD_CUSTOMGC. Phase 1 collects corners; phase 2 creates the connection once a substation is picked. */
+  registerMapClickHandler('ADD_CUSTOMGC', (p) => {
+    if (customGcState.phase === 'polygon') {
+      addVertex(p.lngLat.lat, p.lngLat.lng)
+      return
+    }
+    // f_addCustomGCTransformerSelection: only a click on a substation counts; anything else is ignored, just
+    // as in the source, where the loop over pop_gridNodes then simply finds nothing.
+    if (!p.nodeId) return
+    const kind = customGcState.kind
+    const first = customGcState.vertices[0]
+    const where = isSingleClick(kind)
+      ? { lat: first?.lat ?? p.lngLat.lat, lon: first?.lng ?? p.lngLat.lng }
+      : { polygon: customGcState.vertices.flatMap((v) => [v.lat, v.lng]) }
+    const gridNodeId = p.nodeId
+    runCustomGc(async () => {
+      const response = await addCustomGc(dataset, kind, gridNodeId, where)
+      stopDrawing()
+      selectNewCustomGc(response)
+      return response
+    }, '(custom-gc:add)')
+  })
+
+  /** REMOVE_CUSTOMGC — f_removeCustomGCSelection: your own asset goes, a click beside one ends the mode. */
+  registerMapClickHandler('REMOVE_CUSTOMGC', (p) => {
+    const id = [p.gcId, ...clickedConnIds(p)].find((x) => isCustomAsset(x)) ?? null
+    if (!id) { stopDrawing(); return }
+    runCustomGc(async () => {
+      const response = await removeCustomGc(dataset, id)
+      stopDrawing()
+      clearMapSelection()
+      return response
+    }, '(custom-gc:remove)')
+  })
+
+  /** The 'Voltooien' button: accept the shape and move on to the substation. */
+  function finishCustomGcPolygon() {
+    finishPolygon()
+  }
+
+  /** The 'Verwijder alles' button — f_deleteAllCustomGCs. Asks nothing, just like the source. */
+  function removeAllCustomGc() {
+    runCustomGc(async () => {
+      const response = await removeAllCustomGcs(dataset)
+      stopDrawing()
+      clearMapSelection()
+      return response
+    }, '(custom-gc:remove-all)')
+  }
+
+  /** One row of the settings page was released. */
+  function commitCustomGcValue(controlId, value) {
+    const id = customGcState.settings?.id
+    if (!id) return
+    runCustomGc(() => applyCustomGcValues(dataset, id, { [controlId]: value }), `(custom-gc:${controlId})`)
+  }
+
+  /** What was already drawn when a dataset opened, plus the page of the selected asset. */
+  async function loadCustomGcs(id) {
+    try {
+      applyServerState(await getCustomGcs(dataset, id))
+    } catch { /* without an engine there is nothing to draw, and the buttons are not shown either */ }
+  }
+
+  // f_updateCustomGCSettings: the settings page follows the SELECTION. Pick one of your own assets and its
+  // page is fetched and appears in the electricity tab's pager; pick anything else (or nothing) and it goes
+  // again. Each branch writes only when there is something to change, so this effect settles after one extra
+  // pass instead of going round.
+  $effect(() => {
+    const id = selectedGcId
+    if (!live) return
+    if (id && isCustomAsset(id)) {
+      if (customGcState.settings?.id !== id) loadCustomGcs(id)
+    } else if (customGcState.settings) {
+      customGcState.settings = null
+    }
+  })
+
   /** Buildings the hub members belong to — the map outlines all of them during EHUBSELECTION. */
   const ehubPandIds = $derived.by(() => {
     if (ehubState.members.length === 0) return []
@@ -1016,6 +1163,9 @@
       live = true
       // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
       getGeo(set).then((g) => { if (!cancelled()) geo = g }).catch(() => {})
+      // What this session has already drawn on the map (issue #156) — also optional: without an engine
+      // there is nothing to draw and the buttons are not shown.
+      getCustomGcs(set).then((c) => { if (!cancelled()) applyServerState(c) }).catch(() => {})
       // This project's capacity-sharing state (controls + contracts) — also non-blocking.
       getCapacitySharing(set).then((cs) => {
         if (cancelled()) return
@@ -1370,7 +1520,7 @@
   <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
     <MapView {geo} {buildings} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
              onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={onMapBackground}
-             {overlayPaint} selection={mapSelection} />
+             {overlayPaint} selection={mapSelection} drawing={customGcDrawing} />
   </div>
 {/if}
 
@@ -1437,6 +1587,13 @@
   {#if ehubState.tab === 'NFATO'}
     <CapacitySharingModal {gcOptions} onconfirm={confirmCapacitySharing} oncancel={cancelNfato} />
   {/if}
+{/if}
+
+<!-- Issue #156 — the forced-click screen of the custom-asset flow, in the same place and the same shape as
+     the EHUB SELECTIE band above: in the source it is literally the same screen (gr_forcedClickScreen), with
+     a different instruction in it. -->
+{#if customGcState.mode}
+  <CustomGcBanner onfinish={finishCustomGcPolygon} oncancel={stopDrawing} />
 {/if}
 
 <!-- The hub card's body lives here in App so every binding/handler stays in one place; ControlPanel
@@ -1553,7 +1710,10 @@
       {#if live && catalog}
         <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} oncommit={onSliderCommit} onscenario={onScenarioPick} {busy} {stagedScenario}
                       onehub={setEHubOpen} ehubOpen={ehubState.open} {ehubCard}
-                      ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')} />
+                      ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')}
+                      onaddcustomgc={startAddCustomGc} onremovecustomgc={startRemoveCustomGc}
+                      onremoveallcustomgc={removeAllCustomGc} customGcAssets={customGcState.assets}
+                      {customGcSettings} oncustomgccommit={commitCustomGcValue} />
       {:else}
         <Panel title="Interactieve sliders">
           <p class="text-sm text-muted">De engine-server draait niet, dus dit is een statische momentopname.</p>

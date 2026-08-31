@@ -1283,8 +1283,58 @@ export const LABELS = {
   'controls.page.companiesVehicleMix.detail': { nl: 'In het origineel staan hier "Verhouding - VrachtWagens" (Elektrisch, Waterstof, Fossiele brandstof) en "Verhouding - Busjes" (Elektrisch, Fossiele brandstof): vijf schuiven van 0 tot 100%. De rekenmachine kent deze pagina wél — de groep mob_companies2 staat in haar lijst — maar geeft hem leeg terug: die vijf schuiven staan met opzet dicht, omdat de vervangingslus in de bron erop kan blijven hangen. Gaan ze open, dan vult deze pagina zichzelf en verdwijnt dit blok.', en: 'In the original this page carries "Ratio - Trucks" (Electric, Hydrogen, Fossil fuel) and "Ratio - Vans" (Electric, Fossil fuel): five sliders from 0 to 100%. The engine does know this page — the group mob_companies2 is in its list — but returns it empty: those five sliders are deliberately closed, because the replacement loop in the source can hang on them. Once they open, this page fills itself and this block disappears.' },
   'controls.section.regional': { nl: 'Regionaal niveau', en: 'Regional level' },
   'controls.section.local': { nl: 'Lokaal niveau - Individuele assets toevoegen', en: 'Local level - adding individual assets' },
-  'controls.section.local.placeholder': { nl: 'Nog niet gebouwd — hier komt het blok met de knoppen Zonnepark, Windpark en Buurtbatterij', en: 'Not built yet — the block with the Solar park, Wind park and Neighbourhood battery buttons goes here' },
-  'controls.section.local.detail': { nl: 'Die drie knoppen zetten in het origineel één park of één batterij los op de kaart; dat vraagt een netaansluiting tijdens de run (f_createGridConnectionDuringRuntime) en de GIS-polygonen, en die laag is niet geport. De vier schuiven hierboven zijn wél echt: die komen rechtstreeks uit de rekenmachine.', en: 'In the original those three buttons drop a single park or battery onto the map; that needs a grid connection during the run (f_createGridConnectionDuringRuntime) and the GIS polygons, and that layer is not ported. The four sliders above are real: they come straight from the engine.' },
+
+  // --- Zelf energie-assets op de kaart tekenen (issue #156, remake tabElectricity custom-GC) --------------------
+  // De vijf knoppen van "Lokaal niveau" en het gedwongen-klik-scherm dat erop volgt. De Nederlandse teksten
+  // zijn VERBATIM uit de bron: de knoplabels uit tabElectricity/Levels/Level.level.xml en de meldingen uit
+  // f_addCustomGCLocationSelection, de drie OnClickCodes en de OnClickCode van 'Voltooien'.
+  /** remake — txt_AddCustomSolarfarmGC */
+  'customgc.add.solarpark': { nl: 'Zonnepark', en: 'Solar park' },
+  /** remake — txt_AddCustomWindparkGC */
+  'customgc.add.windpark': { nl: 'Windpark', en: 'Wind park' },
+  /** remake — txt_AddCustomGridBatteryGC */
+  'customgc.add.battery': { nl: 'Buurtbatterij', en: 'Neighbourhood battery' },
+  /** remake — txt_DeleteCustomGC */
+  'customgc.delete': { nl: 'Verwijderen', en: 'Remove' },
+  /** remake — txt_DeleteAllCustomGCs */
+  'customgc.deleteAll': { nl: 'Verwijder alles', en: 'Remove all' },
+  'customgc.add.aria': { nl: 'Een energieasset op de kaart tekenen', en: 'Draw an energy asset on the map' },
+  /** remake — f_setForcedClickScreenTextBoxes, the three add buttons */
+  'customgc.add.title': { nl: 'ENERGIEASSETS TOEVOEGEN', en: 'ADDING ENERGY ASSETS' },
+  /** remake — f_setForcedClickScreenTextBoxes, button_DeleteCustomGC */
+  'customgc.remove.title': { nl: 'ENERGIEASSETS VERWIJDEREN', en: 'REMOVING ENERGY ASSETS' },
+  /** remake — button_DeleteCustomGC's own prompt */
+  'customgc.remove.prompt': { nl: 'Kies een energieasset op de kaart', en: 'Pick an energy asset on the map' },
+  /** remake — the wind/battery buttons' prompt: one click is enough, the footprint is generated */
+  'customgc.pick.location': { nl: 'Kies een locatie op de kaart', en: 'Pick a location on the map' },
+  /** remake — f_addCustomGCLocationSelection, phase 2 */
+  'customgc.pick.transformer': { nl: 'Kies een trafo op de kaart', en: 'Pick a substation on the map' },
+  /** remake — f_addCustomGCLocationSelection, more than one corner still to go */
+  'customgc.draw.needMore': { nl: 'Teken je locatie op de kaart. Kies nog minimaal {n} hoekpunten.', en: 'Draw your location on the map. Pick at least {n} more corners.' },
+  /** remake — f_addCustomGCLocationSelection, exactly one corner still to go */
+  'customgc.draw.needOne': { nl: 'Teken je locatie op de kaart. Kies nog minimaal 1 hoekpunt.', en: 'Draw your location on the map. Pick at least 1 more corner.' },
+  /** remake — f_addCustomGCLocationSelection, enough corners to finish */
+  'customgc.draw.ready': { nl: "Huidig aantal hoekpunten: {n}. Klik op 'Voltooien' om te bevestigen.", en: "Corners so far: {n}. Click 'Finish' to confirm." },
+  /** remake — gr_completeAddingCustomEAToMap's refusal (GISUtil.arePolygonEdgesSelfIntersecting) */
+  'customgc.draw.selfIntersecting': { nl: 'De getekende lijnen mogen elkaar niet snijden! Begin opnieuw.', en: 'The lines you drew may not cross! Start again.' },
+  /** remake — txt_completeAddingCustomEAToMap */
+  'customgc.finish': { nl: 'Voltooien', en: 'Finish' },
+  /** remake — gr_cancelAddingCustomEAToMap */
+  'customgc.cancel': { nl: 'Annuleren', en: 'Cancel' },
+  /** remake — txt_customGCSettingsSolarfarm */
+  'customgc.page.SOLARFARM': { nl: 'INSTELLINGEN - ZONNEPARK', en: 'SETTINGS - SOLAR PARK' },
+  /** remake — txt_customGCSettingsWindfarm */
+  'customgc.page.WINDFARM': { nl: 'INSTELLINGEN - WINDPARK', en: 'SETTINGS - WIND PARK' },
+  /** remake — txt_customGCSettingsGridBattery */
+  'customgc.page.BATTERY': { nl: 'INSTELLINGEN - BUURTBATTERIJ', en: 'SETTINGS - NEIGHBOURHOOD BATTERY' },
+  /** remake — txt_customGCSettings*Name */
+  'customgc.readout.name': { nl: 'Naam', en: 'Name' },
+  /** remake — txt_customGCSettingsSolarfarmInstalledCapacityPerHectare_kWpha1 */
+  'customgc.readout.area': { nl: 'Totaal oppervlak', en: 'Total area' },
+  /** remake — txt_customGCSettingsSolarfarmInstalledCapacity_ha */
+  'customgc.readout.installed': { nl: 'Geïnstalleerd vermogen', en: 'Installed capacity' },
+  'customgc.err.failed': { nl: 'Dat lukte niet: {message}', en: 'That did not work: {message}' },
+  'customgc.busy': { nl: 'Bezig…', en: 'Working…' },
   'controls.info.scenario': { nl: 'Nog niet gebouwd — hier komt de uitleg bij het scenario "{name}".', en: 'Not built yet — the explanation for the scenario "{name}" goes here.' },
   'controls.info.slider': { nl: 'Nog niet gebouwd — hier komt de uitleg bij "{name}".', en: 'Not built yet — the explanation for "{name}" goes here.' },
   'controls.scenarioGroup': { nl: 'Kies scenario', en: 'Choose scenario' },

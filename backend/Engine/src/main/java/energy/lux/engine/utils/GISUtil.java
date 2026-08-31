@@ -117,6 +117,49 @@ public class GISUtil {
 		return polyCoords;
 	}
 	
+
+	/**
+	 * Area of a closed polygon in square metres, from a flat {@code [lat, lon, lat, lon, ...]} array — the
+	 * shape every {@code calculate*Coordinates} helper above returns and the shape
+	 * {@code GISBuilder.f_createGISObjectTokens} parses a stored WKT string into.
+	 *
+	 * <p>This stands in for AnyLogic's {@code GISRegion.area()}, which the custom solar-park flow uses to turn a
+	 * drawn shape into an installed capacity (issue #156). Headless lux2 has no {@code GISRegion}, so the
+	 * measurement lives here instead.
+	 *
+	 * <p>Shoelace on a local equirectangular projection, using the SAME flat-earth conversion the helpers above
+	 * use (111320 m per degree of latitude, times cos(lat) for longitude) so a square this class generates
+	 * measures back to the area it was asked for. Latitude scaling is taken at the polygon's mean latitude,
+	 * which is exact enough for a parcel and wrong only over spans far larger than anything drawable here.
+	 * The ring need not be explicitly closed; the last vertex wraps to the first either way, and a repeated
+	 * closing vertex contributes zero. Fewer than three vertices is not a polygon and measures 0.
+	 */
+	public static double polygonArea_m2(double[] latLonPairs) {
+		if (latLonPairs == null || latLonPairs.length < 6) {
+			return 0.0;
+		}
+		int n = latLonPairs.length / 2;
+
+		double meanLat = 0.0;
+		for (int i = 0; i < n; i++) {
+			meanLat += latLonPairs[2 * i];
+		}
+		meanLat /= n;
+
+		double metersPerDegLat = 111320.0;
+		double metersPerDegLon = 111320.0 * Math.cos(Math.toRadians(meanLat));
+
+		double twiceArea = 0.0;
+		for (int i = 0; i < n; i++) {
+			int j = (i + 1) % n;
+			double xi = latLonPairs[2 * i + 1] * metersPerDegLon;
+			double yi = latLonPairs[2 * i] * metersPerDegLat;
+			double xj = latLonPairs[2 * j + 1] * metersPerDegLon;
+			double yj = latLonPairs[2 * j] * metersPerDegLat;
+			twiceArea += (xi * yj) - (xj * yi);
+		}
+		return Math.abs(twiceArea) / 2.0;
+	}
 	public static boolean isPointInPolygon(double[] polyCoords, double lat, double lon) {
 		/**
 		 * Even-odd ray cast: does (lat, lon) lie inside the ring described by 'polyCoords'?
