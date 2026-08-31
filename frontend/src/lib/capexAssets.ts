@@ -1,37 +1,13 @@
 /**
- * R2 — the 15 tick-boxes of the original's CAPEX/OPEX configuration window.
+ * The CAPEX/OPEX configuration dialog's 15 asset tick-boxes, all ticked by default, in two columns.
  *
- * WHAT THIS IS. The AnyLogic app opens a dialog behind "Klik hier om de CAPEX en OPEX berekening te
- * configureren": "Welke assets moeten meegenomen worden in de totaal berekening?", 15 check-boxes in two
- * columns (screenshots `C:\dev\lux2\screenshots-anylogic\chrome_T5NZ95YIuS.png` = main screen, Financieel >
- * CAPEX; `...\chrome_GbaQkUBXQh.png` = the company portal, Financieel > CAPEX). In the source those boxes are
- * `c_includeAssetSelection` (ChartCAPEXAndOPEX/Variables.xml) and every one of them starts TICKED. The chart
- * then works on `c_includeAssetSelection ∩ activeAssets` (f_setChartCAPEXAndOPEXValues r.146-147).
+ * The engine only ever reports a subset of the 15 asset types for a given run. Rows the engine has no
+ * entry for, or reports with a zero count, show disabled with a written reason instead of a number —
+ * unticking a row never invents a number, it only narrows the sum over what the engine actually served.
  *
- * WHERE THE 15 KEYS COME FROM — checked, not assumed. The headless engine keeps the same list under the same
- * name: `ASSET_ORDER` in `C:\dev\lux2\backend\merged\src\main\java\energy\lux\results\RapidRunSerializer.java`
- * lines 874-879, with the comment "c_defaultOrderAssets == c_includeAssetSelection … identieke 15-lijsten,
- * alle checkboxen standaard aangevinkt". The order below is that array's order, and the two columns are its
- * first 8 / last 7 — which is exactly how the original splits them on screen. So no tick-box here is invented:
- * all 15 map 1:1 onto an `OL_EnergyAssetType` the engine iterates.
- *
- * WHAT THE ENGINE ACTUALLY SENDS PER RUN is a subset: `capexOpexOf` (same file, r.1051-1052) skips any type not
- * in `getActiveAssets()`, and zeroes CAPEX/OPEX when the count is 0 (r.1058). Measured on the running engine
- * (`GET /results`, 26 Jul): businesspark serves 7 of the 15 (STORAGE_ELECTRIC, PHOTOVOLTAIC, WINDMILL,
- * GAS_BURNER, ELECTRIC_VEHICLE, ELECTRIC_VAN, ELECTRIC_TRUCK), woonwijk serves 2 (GAS_BURNER,
- * ELECTRIC_VEHICLE). The other rows therefore have NO engine numbers to include or exclude, and the modal
- * shows them disabled with the reason written out — never a zero standing in for a missing number.
- *
- * THE ARITHMETIC IS HONEST. Un-ticking does not compute anything new: `capexOpexKpis` (charts.ts:783-802) sums
- * the engine's own per-asset `capex_eurpyr` / `opex_eurpyr`, so leaving an asset out is a sum over a subset of
- * engine-served amounts — the same intersection the original does. `filterCapexOpex` below builds that subset
- * and hands it to the existing function unchanged; there is no second cost implementation.
- *
- * The Dutch captions are the dialog's own (they differ from `f_getAssetName` / `ASSET_NAME` in charts.ts —
- * "Zonnepanelen" here vs "PV" there, "Warmtepompen" vs "Warmtepomp"), copied verbatim off the screenshots
- * including the original's own capitalisation. They are hardcoded for the same reason NotBuiltYet.svelte
- * hardcodes its sentence: the locale tables are owned by the open translation PRs (#42 / #50 / #53) and are
- * off limits, so this goes into the i18n batch afterwards.
+ * Captions are hardcoded rather than routed through the i18n table because they're the dialog's own
+ * wording verbatim, which differs from the asset names used elsewhere in the app (e.g. "Zonnepanelen"
+ * here vs "PV" in charts.ts).
  */
 import type { CapexOpexAsset, CapexOpexData } from './charts'
 
@@ -40,15 +16,15 @@ import { t } from './i18n/labels.js'
 import type { LabelKey } from './i18n/labels.js'
 
 export interface CapexAssetRow {
-  /** `OL_EnergyAssetType.toString()` — the same string the payload's `asset` field carries. */
+  /** The same string the payload's `asset` field carries. */
   key: string
-  /** The string-table row with the check-box caption, verbatim from the original dialog (A-16 sweep). */
+  /** The string-table row with the check-box caption, verbatim from the original dialog. */
   labelKey: LabelKey
   /** 1 = left column (the first 8 of ASSET_ORDER), 2 = right column (the last 7). */
   column: 1 | 2
 }
 
-/** The 15 rows, in the engine's ASSET_ORDER (RapidRunSerializer.java:874-879) = the dialog's reading order. */
+/** The 15 rows in the engine's asset order, matching the dialog's reading order. */
 export const CAPEX_ASSET_ROWS: readonly CapexAssetRow[] = [
   { key: 'STORAGE_ELECTRIC', labelKey: 'capex.asset.storageElectric', column: 1 },
   { key: 'PHOTOVOLTAIC', labelKey: 'capex.asset.photovoltaic', column: 1 },
@@ -67,14 +43,10 @@ export const CAPEX_ASSET_ROWS: readonly CapexAssetRow[] = [
   { key: 'HYDROGEN_TRUCK', labelKey: 'capex.asset.hydrogenTruck', column: 2 },
 ]
 
-/** The 15 keys in ASSET_ORDER order — the sort key for anything that has to stay in the original's order. */
+/** The 15 keys in canonical order — the sort key for anything that must match the dialog's order. */
 export const CAPEX_ASSET_KEYS: readonly string[] = CAPEX_ASSET_ROWS.map((r) => r.key)
 
-/**
- * The start state of the dialog: all 15 ticked (Variables.xml, quoted at RapidRunSerializer.java:870-871).
- * A fresh array per call, so each mounting screen keeps its own selection — the original has one dialog per
- * result panel too.
- */
+/** Default state: all 15 ticked. A fresh array per call, so each mounted screen keeps its own selection. */
 export function defaultIncludedAssets(): string[] {
   return [...CAPEX_ASSET_KEYS]
 }
@@ -129,9 +101,8 @@ export function servedAssetKeys(assets: readonly CapexOpexAsset[] | null | undef
 }
 
 /**
- * The asset-pick list for the existing segmented control / dropdown: served ∩ ticked, in ASSET_ORDER order.
- * Un-ticking an asset therefore removes its button, and the panels' existing "fall back to Totaal when the
- * pick no longer exists" line (f_setChartCAPEXAndOPEX r.22-28) does the rest — no new fallback logic.
+ * served ∩ ticked, in canonical order — feeds the chart-type picker. Unticking an asset removes its
+ * button; the panel's existing fallback-to-total logic handles a pick that no longer exists.
  */
 export function includedAssetTypes(
   assets: readonly CapexOpexAsset[] | null | undefined,

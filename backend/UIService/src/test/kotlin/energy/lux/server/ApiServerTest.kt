@@ -172,6 +172,7 @@ class ApiServerTest {
         assertTrue(response.bodyString().contains("connections"))
         assertTrue(response.bodyString().contains("buildings"))
         assertTrue(response.bodyString().contains("regions"))
+        assertTrue(response.bodyString().contains("parkingSpaces"))
     }
 
     @Test

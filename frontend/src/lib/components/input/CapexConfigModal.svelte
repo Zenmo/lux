@@ -1,27 +1,15 @@
 <script lang="ts">
   /**
-   * R2 — "Welke assets moeten meegenomen worden in de totaal berekening?"
+   * CAPEX/OPEX asset selection dialog: 15 checkboxes in two columns (8 left, 7 right), a close button, no
+   * OK/Cancel — a tick takes effect immediately, so this component reports every change up and keeps no
+   * copy of the state.
    *
-   * The original's CAPEX/OPEX configuration window, the last dialog behind the click chain "Financieel > CAPEX >
-   * Klik hier om de CAPEX en OPEX berekening te configureren". Two screenshots are the ground truth:
-   *   C:\dev\lux2\screenshots-anylogic\chrome_T5NZ95YIuS.png  — over the main screen's CAPEX & OPEX panel
-   *   C:\dev\lux2\screenshots-anylogic\chrome_GbaQkUBXQh.png  — over the company portal's CAPEX & OPEX panel
-   * Both show the same card: a centred two-line title, one small line of instruction, then 15 check-boxes in
-   * two columns (8 left, 7 right), and a single close button in the top-right corner. There is no OK/Cancel —
-   * a tick takes effect immediately, so this component reports every change up and keeps no copy of the state.
+   * Rows come from `capexAssets.ts`, mapped onto the engine's own 15-entry asset order. Which rows have
+   * numbers is read off the payload the engine already sent: a row it didn't send, or sent with count 0, is
+   * disabled with its reason in words — never drawn as a zero to fill a hole.
    *
-   * WHAT IS DATA, WHAT IS LOCAL. The rows come from `capexAssets.ts`, which maps each caption onto the engine's
-   * own `ASSET_ORDER` (RapidRunSerializer.java:874-879 — the same 15-entry list the source calls
-   * `c_includeAssetSelection`). Which of the 15 have numbers is read off the payload the engine already sent:
-   * a row the engine did not send, or sent with count 0, is DISABLED and says why in words. Nothing is drawn as
-   * a zero to fill a hole.
-   *
-   * COLOUR CARRIES NOTHING (standing rule — Auke is colourblind). A ticked row is: the check-mark shape, the
-   * label in bold, and the words in the footer count. A disabled row is: an empty box, the label in the faint
-   * text colour, AND its written reason next to it. Every state is readable in greyscale.
-   *
-   * The Dutch strings are hardcoded on purpose, exactly as NotBuiltYet.svelte explains: the locale tables are
-   * owned by the open translation PRs (#42 / #50 / #53) and are off limits, so this joins the i18n batch after.
+   * Colour carries nothing: a ticked row is the check-mark shape plus a bold label; a disabled row is an
+   * empty box, a faint label, and its written reason.
    */
   import { tick } from 'svelte'
   import { t, tf } from '../../i18n/labels'
@@ -43,15 +31,14 @@
     /** The payload's CAPEX/OPEX asset list — `costs.capexOpex.assets`, exactly as the engine sent it. */
     assets?: readonly CapexOpexAsset[] | null
     /**
-     * The keys that count in the total right now. The caller owns this state; the default is the original's
-     * own start state (all 15 ticked, Variables.xml), so a mount that forgets to pass it shows the payload
-     * unfiltered instead of silently drawing every asset as left out.
+     * The keys that count in the total right now. The caller owns this state; the default is all 15 ticked,
+     * so a mount that forgets to pass it shows the payload unfiltered instead of silently excluding assets.
      */
     included?: readonly string[]
     /** Fires with the complete new key list on every tick; the caller owns the state. */
     onchange?: (next: string[]) => void
     onclose?: () => void
-    /** Optional: whose numbers these are ("het hele model", a connection id) — shown under the title. */
+    /** Optional: whose numbers these are ("the whole model", a connection id) — shown under the title. */
     scopeLabel?: string
     /** Set a second value when two of these live on one screen, so the element ids stay unique. */
     idPrefix?: string
@@ -173,8 +160,7 @@
 {/if}
 
 <style>
-  /* Tokens only — no literal colour, size or radius in this file. The card is the original's white dialog with
-     a thin outline; on the dark theme --lux-surface is the near-black panel, so it flips with the app. */
+  /* Tokens only. --lux-surface flips to near-black in the dark theme, so this dialog follows the app. */
   .cx__scrim {
     position: fixed;
     inset: 0;
@@ -236,8 +222,8 @@
     text-align: center;
   }
 
-  /* 8 left / 7 right, the original's split. Under 460 px the two columns become one — the labels are long
-     enough that side-by-side would truncate. */
+  /* 8 left / 7 right. Under 460px the two columns become one — the labels are long enough that side-by-side
+     would truncate. */
   .cx__cols {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -247,8 +233,7 @@
   @media (max-width: 460px) { .cx__cols { grid-template-columns: 1fr; } }
   .cx__col { display: flex; flex-direction: column; gap: var(--lux-space-1); min-width: 0; }
 
-  /* 30 px = the remake's native CheckBox height (measured in the remake clone's Levels XML) and clears the
-     >=24 px hit target of DESIGN.md §0.8 — the same number Checkbox.svelte stands on. */
+  /* 30px clears the >=24px hit-target minimum — the same number Checkbox.svelte stands on. */
   .cx__row {
     display: flex;
     align-items: flex-start;
