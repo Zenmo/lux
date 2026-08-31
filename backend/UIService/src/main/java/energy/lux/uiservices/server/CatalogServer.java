@@ -26,12 +26,12 @@ import java.util.concurrent.*;
  * memory per dataset and exposes the slider catalog + a recompute loop:
  *
  * <ul>
- *   <li>{@code GET  /catalog?dataset=businesspark|woonwijk} — slider metadata + current values + scenario list.
- *       With {@code &ids=a,b,c} the SAME document for one energy hub's member connections instead of the whole
- *       model (issue #155; see {@code SliderScope})</li>
- *   <li>{@code POST /values?dataset=...} — body {@code {scenario?, values?}}; applies a whole batch, runs ONE
- *       {@code f_runRapidSimulation}, returns the {@code toUiJson} payload + {@code appliedValues}. Takes the
- *       same {@code &ids=} to address one energy hub; a {@code scenario} is refused there, being model-wide</li>
+ *   <li>{@code GET  /catalog?dataset=businesspark|woonwijk} — slider metadata + current values + scenario list;
+ *       {@code POST /catalog?dataset=...} with body {@code {ids:[...]}} returns the SAME document for one
+ *       energy hub's member connections instead of the whole model (issue #155; see {@code SliderScope})</li>
+ *   <li>{@code POST /values?dataset=...} — body {@code {scenario?, values?, ids?}}; applies a whole batch, runs
+ *       ONE {@code f_runRapidSimulation}, returns the {@code toUiJson} payload + {@code appliedValues}. An
+ *       {@code ids} list addresses one energy hub; a {@code scenario} is refused there, being model-wide</li>
  *   <li>{@code GET/POST /capacity-sharing?dataset=...} — the hub configurator's control metadata + contract
  *       state (GET) and its one mutating action, create/clear a capacity-sharing contract (POST)</li>
  * </ul>
@@ -74,7 +74,8 @@ public final class CatalogServer {
     // ------------------------------------------------------------------ handlers
 
     /**
-     * {@code GET /catalog?dataset=…} — the whole model's sliders, and, with {@code &ids=a,b,c}, the ENERGY HUB's.
+     * {@code GET /catalog?dataset=…} — the whole model's sliders. {@code POST} with {@code {ids:[...]}} — the
+     * ENERGY HUB's.
      *
      * <p>Issue #155: "instead of the original sliders for the entire model, there should be a new identical set
      * of sliders, operating only for the configured EHub." Identical is meant literally — this is the same
@@ -101,7 +102,9 @@ public final class CatalogServer {
         if (preflight(ex)) return;
         try {
             SimulationSession s = sessions.getSession(datasetParam(ex));
-            List<String> ids = idsParam(ex);
+            List<String> ids = "POST".equalsIgnoreCase(ex.getRequestMethod())
+                    ? idsFrom(readJsonBody(ex).get("ids"))
+                    : List.of();
             synchronized (s) {
                 if (ids.isEmpty()) {
                     sendJson(ex, 200, mapper.writeValueAsString(s.catalog.toMap(s.em, s.scenario)));
@@ -120,15 +123,23 @@ public final class CatalogServer {
     }
 
     /**
-     * {@code ?ids=a,b,c} — the ENERGY HUB's member connections, on {@code /catalog} and {@code /values}.
-     * Absent or blank means the whole model, which is every caller that existed before issue #155.
+     * {@code ids} — the ENERGY HUB's member connections. Absent or empty means the whole model, which is every
+     * caller that existed before issue #155.
+     *
+     * <p><b>IN THE BODY, NOT THE QUERY STRING, and that is not a style choice.</b> The first cut of this took
+     * {@code ?ids=a,b,c}. Measured against the running engine: a hub built by picking "Bedrijfspanden" in the
+     * filter — the flow issue #155 asks for — is 221 connections, and their ids are BAG address uids
+     * ({@code addressuid.0505010000050506}), so the query string came to ~9 600 characters. {@code
+     * com.sun.net.httpserver} caps the request line well below that and answers 404, which is what the browser
+     * got. A hub is a SET, and a set of unbounded size belongs in a body. {@code POST /coop} already takes its
+     * member list the same way.
      */
-    private List<String> idsParam(HttpExchange ex) {
-        String raw = queryParams(ex.getRequestURI()).get("ids");
-        if (raw == null || raw.isBlank()) return List.of();
+    private static List<String> idsFrom(Object raw) {
+        if (!(raw instanceof List<?> list)) return List.of();
         List<String> out = new ArrayList<>();
-        for (String part : raw.split(",")) {
-            String id = part.trim();
+        for (Object o : list) {
+            if (o == null) continue;
+            String id = String.valueOf(o).trim();
             if (!id.isEmpty()) out.add(id);
         }
         return out;
@@ -445,15 +456,15 @@ public final class CatalogServer {
             SimulationSession s = sessions.getSession(datasetParam(ex));
             Map<String, Object> body = readJsonBody(ex);
             boolean modelWasReloaded = false;
-            // Issue #155 — `?ids=` addresses ONE ENERGY HUB instead of the whole model. Same batch, same single
-            // recompute, same answer; only the catalog the values go through is a different one.
-            List<String> scopeIds = idsParam(ex);
+            // Issue #155 — an `ids` list in the body addresses ONE ENERGY HUB instead of the whole model. Same
+            // batch, same single recompute, same answer; only the catalog the values go through differs.
+            List<String> scopeIds = idsFrom(body.get("ids"));
             if (!scopeIds.isEmpty() && body.get("scenario") instanceof String sc && !sc.isBlank()) {
                 // A scenario is a whole-MODEL preset (f_setScenario walks every household/company slider of the
                 // project, and on Bedrijventerrein it reloads the model outright). "Apply Toekomstplannen to
                 // these six connections" is not a thing the source can do, and pretending it is would silently
                 // move the other connections too. Refused with the reason instead.
-                sendJson(ex, 400, "{\"error\":\"a scenario is model-wide; drop ?ids= to apply one\"}");
+                sendJson(ex, 400, "{\"error\":\"a scenario is model-wide; drop \\\"ids\\\" to apply one\"}");
                 return;
             }
 

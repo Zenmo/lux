@@ -49,15 +49,20 @@ async function json(url, opts) {
 }
 
 /**
- * `?ids=a,b,c` — de ENERGIEHUB-scope van issue #155, op `/catalog` en `/values`.
+ * De ENERGIEHUB-scope van issue #155: de leden van de hub, op `/catalog` en `/values`.
  *
  * Leeg of weggelaten betekent het HELE MODEL, wat elke aanroep is die er vóór #155 al was. De motor bouwt bij
  * een gevulde lijst dezelfde catalogus over alleen die aansluitingen (`SliderScope`), precies zoals de bron een
  * tweede `UI_Tabs` bouwt voor het hub-dashboard.
+ *
+ * IN DE BODY, NIET IN DE URL — gemeten, niet uit voorzorg. De eerste versie hing de lijst als `?ids=a,b,c`
+ * achter de URL. Een hub die je met het filter samenstelt door "Bedrijfspanden" te kiezen — precies de weg die
+ * #155 vraagt — is op het bedrijventerrein 221 aansluitingen, en hun ids zijn BAG-adres-uids
+ * (`addressuid.0505010000050506`), dus die URL werd ~9 600 tekens en de motor antwoordde 404: de
+ * request-regel is bij `com.sun.net.httpserver` veel korter begrensd. Een hub is een VERZAMELING zonder
+ * bovengrens, en die hoort in een body. `POST /coop` doet dat met zijn ledenlijst al net zo.
  */
-function scopeQuery(ids) {
-  return ids && ids.length ? `&ids=${encodeURIComponent(ids.join(','))}` : ''
-}
+const hasScope = (ids) => Array.isArray(ids) && ids.length > 0
 
 /**
  * Slider metadata + current values + scenario list for a dataset. Throws if the server is unreachable.
@@ -68,7 +73,13 @@ function scopeQuery(ids) {
  * horen bij de groep waarvan de resultatenkolom de uitkomst tekent).
  */
 export function getCatalog(dataset, ids = null) {
-  return json(`${API_BASE}/catalog?dataset=${encodeURIComponent(dataset)}${scopeQuery(ids)}`)
+  const url = `${API_BASE}/catalog?dataset=${encodeURIComponent(dataset)}`
+  if (!hasScope(ids)) return json(url)
+  return json(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
 }
 
 /** Current toUiJson payload (KPIs + series + per-GC) without recomputing. */
@@ -85,15 +96,15 @@ export async function getGeo(dataset) {
  * Apply slider values and/or a scenario, recompute once, and return the fresh toUiJson payload
  * (with `scenario` + `appliedValues`). `body` is `{ scenario?, values? }`.
  *
- * Met `ids` gaan de waarden door de hub-catalogus in plaats van die van het model. Een `scenario` is daar
- * NIET toegestaan (de motor antwoordt 400): een scenario is een model-brede voorinstelling — "pas
- * Toekomstplannen toe op deze zes aansluitingen" bestaat in de bron niet.
+ * Met `ids` (in de body) gaan de waarden door de hub-catalogus in plaats van die van het model. Een
+ * `scenario` is daar NIET toegestaan (de motor antwoordt 400): een scenario is een model-brede
+ * voorinstelling — "pas Toekomstplannen toe op deze zes aansluitingen" bestaat in de bron niet.
  */
 export function postValues(dataset, body, ids = null) {
-  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}${scopeQuery(ids)}`, {
+  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify(hasScope(ids) ? { ...body, ids } : body),
   })
 }
 
@@ -104,10 +115,10 @@ export function postValues(dataset, body, ids = null) {
  * expensive year run stays behind "Jaar doorrekenen".
  */
 export function applyValues(dataset, values, ids = null) {
-  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}&recompute=false${scopeQuery(ids)}`, {
+  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}&recompute=false`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ values }),
+    body: JSON.stringify(hasScope(ids) ? { values, ids } : { values }),
   })
 }
 

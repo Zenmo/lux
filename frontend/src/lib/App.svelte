@@ -1522,7 +1522,16 @@
       sliderValues = initSliderValues(cat)
       // Staat er een hub, dan hoort zijn catalogus net zo goed opnieuw gelezen te worden: de motor is er één,
       // dus een model-brede doorrekening verzet ook de percentages die de hub-schuiven aflezen.
-      if (ehubState.phase === 'ACTIVE') await refreshHubCatalog()
+      //
+      // En daarna de scope opnieuw zetten, want die lezing kan hem verbreed hebben: de eigen zon-, wind- en
+      // batterij-aansluitingen van de hub staan bij het aanmaken op PAUZE en komen pas in `c_gridConnections`
+      // zodra een collectieve hub-schuif ze aanzet. `scopeSel.ids` is een kopie uit het moment dat hij werd
+      // gezet, dus zonder deze regel bleef het net aangezette hub-zonnepark buiten de groep waarvan je de
+      // uitkomst bekijkt — precies de schuif waar je net aan hebt getrokken.
+      if (ehubState.phase === 'ACTIVE') {
+        await refreshHubCatalog()
+        if (scopeSel?.kind === 'hub') showHubScope()
+      }
       const freshGeo = await getGeo(dataset).catch(() => null)  // scenario-presets zetten laadpalen aan/uit
       if (freshGeo) geo = freshGeo
       stagedValues = {}
