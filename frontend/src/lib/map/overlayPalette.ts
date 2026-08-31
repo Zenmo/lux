@@ -52,7 +52,10 @@ export type DvToken = `--dv-${string}`
  *  • CONGESTION — SEVERITY. The app's one load ramp (palette 4), shared with the knelpunt layer, the
  *    transportschaarste layer and the read-out dots. This is the layer whose four values change.
  *  • ENERGY_LABEL — sequential viridis over A..G, best = light.
- *  • PARKING_TYPE — CATEGORICAL (unordered classes), three picks out of Okabe-Ito.
+ *  • PARKING_TYPE — CATEGORICAL (unordered classes), the five `OL_ParkingSpaceType` classes of the parking
+ *    polygons: public, private, electric, disabled, kiss-and-ride. It briefly carried a second, separate row
+ *    (`PARKING_SPACE`) while the overlay painted BOTH these polygons and the buildings' eigenOprit classes;
+ *    the building half is gone (issue #129, second pass), so there is one class set again and one row.
  *  • CUSTOM — sequential viridis REVERSED (oldest building = dark), as it already shipped.
  *  • DEFAULT — absent on purpose: it has no value coding, so MapView keeps --lux-accent-fill for it.
  */
@@ -62,7 +65,8 @@ const OVERLAY_TOKENS: Readonly<Partial<Record<MapOverlay, readonly DvToken[]>>> 
   CONGESTION: ['--dv-load-low', '--dv-load-mid', '--dv-load-high', '--dv-load-over'],
   ENERGY_LABEL: ['--dv-viridis7-1', '--dv-viridis7-2', '--dv-viridis7-3', '--dv-viridis7-4',
     '--dv-viridis7-5', '--dv-viridis7-6', '--dv-viridis7-7'],
-  PARKING_TYPE: ['--dv-qual-3', '--dv-qual-5', '--dv-qual-8'],
+  // PUBLIC, PRIVATE, ELECTRIC, DISABLED, KISS_AND_RIDE — the order of lib/overlays.ts PARKING_SPACE_TYPES.
+  PARKING_TYPE: ['--dv-qual-2', '--dv-qual-1', '--dv-qual-4', '--dv-qual-7', '--dv-qual-6'],
   CUSTOM: ['--dv-viridis5-5', '--dv-viridis5-4', '--dv-viridis5-3', '--dv-viridis5-2', '--dv-viridis5-1'],
 }
 

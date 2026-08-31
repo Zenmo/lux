@@ -480,7 +480,7 @@ export const LABELS = {
   // the old rows go when #42 has landed. Rule 3 of the plan says a stale reason on screen is a bug — these six
   // said "the backend does not serve this field" about fields the backend now serves.
   'map.overlay.energyLabel.note2': { nl: 'Energielabel per pand, uit p_energyLabel (A t/m G) — het veld dat de loader uit het projectbestand vult. Panden zonder label krijgen hun eigen klasse "onbekend", nooit die van een gelabeld pand.', en: 'Energy label per building, from p_energyLabel (A to G) — the field the loader fills from the project file. Buildings without a label get their own class "unknown", never that of a labelled building.' },
-  'map.overlay.parkingType.note2': { nl: 'Eigen oprit of openbaar parkeren, uit p_eigenOprit per woning — hetzelfde veld waar de laadslider voor privé-parkeren al op draait. Alles wat geen woning is, krijgt de derde, zichtbare klasse.', en: 'Own driveway or public parking, from p_eigenOprit per home — the same field the charging slider for private parking already runs on. Anything that is not a home gets the third, visible class.' },
+  'map.overlay.parkingType.note2': { nl: 'Eén schaal, twee soorten object. Panden: uit private_parking in het Buildings-blad (p_eigenOprit) — alle woningen een oprit is privé, één woning zonder oprit maakt het pand openbaar parkeren, en een pand zonder woningen blijft onbekend. Parkeervlakken: hun eigen soort uit het ParkingSpaces-blad. Een woning met oprit krijgt dus dezelfde kleur als een privé parkeerplek, precies zoals in de bron.', en: 'One scale, two kinds of object. Buildings: from private_parking in the Buildings sheet (p_eigenOprit) — all homes with a driveway is private, one home without makes the building public parking, and a building with no homes stays unknown. Parking polygons: their own type from the ParkingSpaces sheet. A home with a driveway therefore gets the same colour as a private parking space, exactly as in the source.' },
   'map.overlay.custom.note2': { nl: 'Lege haak voor projectspecifieke kleuring ("OVERSCHRIJF DIT VELD" in de bron). Hier gevuld met het bouwjaar uit de gebouwgegevens van dit project, als voorbeeld van wat een project erin kan zetten — daarom draagt hij het label DEMO DATA.', en: 'An empty hook for project-specific colouring ("OVERWRITE THIS FIELD" in the source). Filled here with the year built from this project\'s building data, as an example of what a project can put in it — which is why it carries the DEMO DATA label.' },
   'filter.option.detailed.note2': { nl: 'Aansluitingen waarvan de eigenaar enquêtegegevens heeft ingevuld (p_owner.p_detailedCompany).', en: 'Grid connections whose owner filled in survey data (p_owner.p_detailedCompany).' },
   'filter.option.nonDetailed.note2': { nl: 'De keerzijde: alles waarvan de eigenaar géén enquêtegegevens heeft, of geen eigenaarsrecord.', en: 'The flip side: everything whose owner has no survey data, or no owner record at all.' },
@@ -1281,11 +1281,16 @@ export const LABELS = {
   'heat.strongestInCell': { nl: 'sterkste kwartier in dit vak', en: 'strongest quarter-hour in this cell' },
   'heat.axisHourOfDay': { nl: 'uur van de dag', en: 'hour of the day' },
   'map.overlay.bucket.noPv': { nl: 'geen opwek', en: 'no generation' },
-  'map.overlay.bucket.ownDriveway': { nl: 'eigen oprit', en: 'own driveway' },
-  'map.overlay.bucket.publicParking': { nl: 'openbaar parkeren', en: 'public parking' },
-  'map.overlay.bucket.notAHome': { nl: 'geen woning / onbekend', en: 'not a home / unknown' },
   'map.overlay.bucket.before1945': { nl: 'voor 1945', en: 'before 1945' },
   'map.overlay.bucket.from2005': { nl: 'vanaf 2005', en: 'from 2005' },
+  /** issue #129 — de vijf soorten parkeerplek (OL_ParkingSpaceType), als eigen klassen op de kaart.
+      De bron kent de eerste drie bij naam ("Parkeerplek: publiek/privé/electrisch"); DISABLED en
+      KISS_AND_RIDE bestonden daar wel als type maar kregen de kleur van privé. Hier hebben ze hun eigen. */
+  'map.overlay.bucket.parking.public': { nl: 'publiek', en: 'public' },
+  'map.overlay.bucket.parking.private': { nl: 'privé', en: 'private' },
+  'map.overlay.bucket.parking.electric': { nl: 'elektrisch', en: 'electric' },
+  'map.overlay.bucket.parking.disabled': { nl: 'gehandicaptenplek', en: 'disabled' },
+  'map.overlay.bucket.parking.kissAndRide': { nl: 'kiss & ride', en: 'kiss & ride' },
 
   // --- Left rail (ControlPanel), onboarding splash and the scenario-slot messages -------------------------------
   'controls.type.electricity': { nl: 'Elektriciteit', en: 'Electricity' },
@@ -1398,7 +1403,7 @@ export const LABELS = {
   'rc.view.live': { nl: 'Live', en: 'Live' },
   /** lux2 — the one Profielen reading view. Consumptie/Productie and Import/Export are its two PAGES;
       the two rows below now name those pages, in the strip inside the view and in the sentence. */
-  'rc.view.fullsim': { nl: 'Full Simulation', en: 'Full Simulation' },
+  'rc.view.fullsim': { nl: 'Jaarsimulatie', en: 'Full Simulation' },
   'rc.view.imexp': { nl: 'Import/Export', en: 'Import/Export' },
   'rc.view.consprod': { nl: 'Consumptie/Productie', en: 'Consumption/Production' },
   'rc.view.selfcons': { nl: 'Zelfconsumptie', en: 'Self-consumption' },
@@ -1437,12 +1442,12 @@ export const LABELS = {
   'rc.search.typeSeries': { nl: 'Grafiekreeks', en: 'Chart series' },
   'rc.search.aria': { nl: 'Zoek grafieken, kengetallen en grafiekreeksen', en: 'Search charts, key figures and chart series' },
   'rc.search.tip': { nl: 'Elke grafiek, plus kengetallen en reeksen — Ctrl+K', en: 'Every chart, plus key figures and series — Ctrl+K' },
-  'rc.calc.run': { nl: 'Jaar doorrekenen', en: 'Calculate year' },
-  'rc.calc.aria': { nl: 'Reken het jaar door met de huidige invoer', en: 'Calculate the year with the current inputs' },
-  'rc.calc.rest': { nl: 'Toont het laatst doorgerekende resultaat', en: 'Showing the last calculated result' },
-  'rc.calc.stale': { nl: '{n} wijziging(en) nog niet doorgerekend', en: '{n} change(s) not calculated yet' },
-  'rc.calc.busy': { nl: 'Bezig met doorrekenen…', en: 'Calculating…' },
-  'rc.calc.done': { nl: 'Doorgerekend ✓', en: 'Calculated ✓' },
+  'rc.calc.run': { nl: 'Jaar simuleren', en: 'Calculate year' },
+  'rc.calc.aria': { nl: 'Simuleer het jaar met de huidige invoer', en: 'Calculate the year with the current inputs' },
+  'rc.calc.rest': { nl: 'Toont het laatst gesimuleerde resultaat', en: 'Showing the last calculated result' },
+  'rc.calc.stale': { nl: '{n} wijziging(en) nog niet gesimuleerd', en: '{n} change(s) not calculated yet' },
+  'rc.calc.busy': { nl: 'Bezig met simuleren…', en: 'Calculating…' },
+  'rc.calc.done': { nl: 'Gesimuleerd ✓', en: 'Calculated ✓' },
   'rc.opt.deadView': { nl: '{label} — niet beschikbaar', en: '{label} — not available' },
   'rc.tool.group': { nl: 'Wat de muis in de grafiek doet', en: 'What the pointer does on the chart' },
   'rc.tool.read': { nl: 'Aflezen — waarden lezen door over de grafiek te bewegen', en: 'Read — read values by hovering over the chart' },
