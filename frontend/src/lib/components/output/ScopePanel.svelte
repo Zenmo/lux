@@ -1,30 +1,22 @@
 <script lang="ts">
-  // L5.4 — kaartklik → per-scope-resultaten. Detailpaneel voor één aansluiting (GridConnection) of één
-  // trafo/station (GridNode), gevoed door GET /scope?type=gc|node&id=... (CatalogServer.handleScope; payload =
-  // RapidRunSerializer.gcDetailMap r.155-192 / nodeDetailMap r.204-234). Het paneel HERGEBRUIKT de bestaande
-  // chart-builders (weekOption, sankeyOption, netLoadOption, connectionCostsOption, totalCostsOption) op de
-  // per-scope-payload — geen nieuwe chartlogica, dus dezelfde faithful drempels/kleuren/assen als het gebied.
-  // In het origineel is dit de scope-keuze van UI_Results (v_selectedResultScope GRIDCONNECTION/GRIDNODE):
-  // dezelfde charts, ander scope-object; f_activateChartBlocker blokkeert wat een scope niet ondersteunt.
+  // Map-click detail panel for one connection (GridConnection) or one transformer/station (GridNode), fed by
+  // GET /scope?type=gc|node&id=.... Reuses the same chart builders as the area panel on the per-scope payload
+  // — same thresholds, colours and axes, no separate chart logic.
   import Panel from '../common/Panel.svelte'
   import KpiCard from './KpiCard.svelte'
   import ChartPanel from './ChartPanel.svelte'
   import Skeleton from '../common/Skeleton.svelte'
-  import SegmentedControl from '../common/SegmentedControl.svelte'
+  import GridLoadModePanel from './GridLoadModePanel.svelte'
   import { getScope, getCoop } from '../../api.js'
   import { t, tf, modeName, type LabelKey } from '../../i18n/labels'
   import { weekOption, sankeyOption, netLoadOption, connectionCostsOption, totalCostsOption,
     type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData, type CostsData } from '../../charts.js'
   import { fmtMWh, fmt1, fmtEur } from '../../format.js'
 
-  // G4-②: a third scope — 'coop' = the BUILDING TOTAL of a multi-connection building (spec §8, index 0).
-  // `id` is then the BAG pand id (display only) and `ids` are the connections the engine aggregates.
-  // G4-③: the same 'coop' scope carries a FILTER SELECTION (`kind: 'selection'`), which is what f_applyFilter
-  // does too — `c_selectedGridConnections.size() > 1` ⇒ `f_addEnergyCoop(...)` ⇒ `f_updateResultsUI(coop)`.
-  // G4-⑤: and two more origins for the SAME scope — `kind: 'hub'` (the energy hub's members, what
-  // `f_finalizeEnergyHubConfiguration` copies into `v_energyHubCoop`) and `kind: 'contract'` (the two
-  // connections of one capacity-sharing contract). All four are one engine call: POST /coop over the ids.
-  // One scope, four origins; only the heading differs.
+  // 'coop' is a third scope kind: an aggregate over multiple connections, computed by one shared engine call
+  // (POST /coop over the ids). It has four origins — a multi-connection building total (`kind: 'building'`,
+  // `id` = the building id), a manual filter selection, an energy hub's members, or one capacity-sharing
+  // contract's two connections — only the heading differs between them.
   export interface ScopeSel {
     type: 'gc' | 'node' | 'coop'
     id: string
@@ -32,7 +24,7 @@
     kind?: 'building' | 'selection' | 'hub' | 'contract'
   }
 
-  // ---- /scope-payloadvormen (subset die we tonen; contract = RapidRunSerializer) --------------------------------
+  // /scope payload shapes (subset shown here).
   interface GcKpis {
     produced_MWh?: number | null; consumed_MWh?: number | null
     import_MWh?: number | null; export_MWh?: number | null
@@ -61,14 +53,14 @@
   let { dataset, scope, payload, busy = false, onback, onpick }: {
     dataset: string
     scope: ScopeSel
-    /** de bulk-/results-payload — alleen als her-fetch-trigger (objectidentiteit wisselt per herberekening) + fullYear */
+    /** the bulk results payload — used only as a re-fetch trigger and for fullYear */
     payload: { timeParameters?: { steps?: number; timeStep_h?: number } } | null
     busy?: boolean
     onback: () => void
     onpick?: (sel: ScopeSel) => void
   } = $props()
 
-  /** /coop payload (CatalogServer.handleCoop -> RapidRunSerializer.coopDetailMap). */
+  /** /coop payload shape. */
   interface CoopDetail {
     memberIds?: string[] | null; memberCount?: number | null; activeMemberCount?: number | null
     kpis?: GcKpis | null; sankey?: SankeyData | null
@@ -78,14 +70,14 @@
   let detail = $state<GcDetail | NodeDetail | CoopDetail | null>(null)
   let err = $state<string | null>(null)
   let loading = $state(false)
-  let seq = 0 // verouderde responses (snel doorklikken) niet meer toepassen
+  let seq = 0 // ignore stale responses from fast repeated clicks
 
   $effect(() => {
     const ds = dataset
     const type = scope?.type
     const id = scope?.id
     const ids = scope?.ids
-    void payload // her-fetch na elke herberekening: de accumulators achter /scope zijn dan ververst
+    void payload // re-fetch after every recompute: the accumulators behind /scope have changed
     detail = null; err = null
     if (!ds || !type || !id) return
     const my = ++seq
@@ -102,17 +94,10 @@
   const coop = $derived<CoopDetail | null>(scope?.type === 'coop' ? (detail as CoopDetail | null) : null)
   const coopHasFlows = $derived<boolean>(!!coop?.sankey && Object.values(coop.sankey).some((v) => typeof v === 'number' && v > 0.001))
 
-  // Netbelasting-periodekeuze — zelfde vier sub-plots als het gebiedspaneel (ChartNetbelasting).
-  const NET_MODES = $derived<ReadonlyArray<{ id: NetLoadMode; label: string }>>([
-    { id: 'jaar', label: t('common.year') },
-    { id: 'seizoen', label: t('scope.net.season') },
-    { id: 'dagnacht', label: t('scope.net.dayNight') },
-    { id: 'week', label: t('common.week') },
-  ])
   let netMode = $state<NetLoadMode>('jaar')
 
-  // Trafo-duurkromme: zelfde zeven krommes, maar de envelop is de FYSIEKE capaciteit van de trafo (±, uit de
-  // netdata — geen contract-schatting), dus 'known' = doorgetrokken lijn (nodeLoadOf: capacity_kW).
+  // Transformer load-duration curve: the envelope is the transformer's physical capacity (from grid data, not
+  // a contract estimate), so it always renders as a known, solid line.
   const nodeNetLoad = $derived<NetLoadData | null>(
     node?.netLoad
       ? { ...node.netLoad,
@@ -122,42 +107,39 @@
       : null,
   )
 
-  // Belastingsgraad = grootste piek (afname of teruglevering, |kW|) / capaciteit — zelfde definitie als de
-  // knelpunt-kaartlaag. peakFeedin_kW is de min van de balans (negatief bij teruglevering).
+  // Load factor = larger of the two peaks (offtake or feed-in, |kW|) / capacity — same definition as the
+  // congestion map layer. peakFeedin_kW is negative for feed-in.
   const nodeRatio = $derived<number | null>(
     node && (node.capacity_kW ?? 0) > 0 && (node.peakLoad_kW != null || node.peakFeedin_kW != null)
       ? Math.max(node.peakLoad_kW ?? 0, -(node.peakFeedin_kW ?? 0), 0) / (node.capacity_kW as number)
       : null,
   )
 
-  // Sankey alleen tonen als er een stroom boven de AnyLogic-drempel (0.001 MWh) is — anders is de kaart leeg.
+  // Only show the Sankey diagram above a small flow threshold (0.001 MWh) — otherwise it's empty.
   const gcHasFlows = $derived<boolean>(!!gc?.sankey && Object.values(gc.sankey).some((v) => typeof v === 'number' && v > 0.001))
 
   const fullYear = $derived(((payload?.timeParameters?.steps ?? 0) * (payload?.timeParameters?.timeStep_h ?? 0)) >= 8760)
 
-  // OL_GridNodeType → NL (LVLV/MVLV/MVMV/HVMV/HT, model/OL_GridNodeType.java r.4-10).
+  // Grid node type labels.
   const NODE_TYPE_KEY: Readonly<Record<string, LabelKey>> = {
     LVLV: 'scope.nodeType.LVLV',
     MVLV: 'scope.nodeType.MVLV',
     MVMV: 'scope.nodeType.MVMV',
     HVMV: 'scope.nodeType.HVMV',
-    // GERECONSTRUEERD: HVHV is nieuw in zero_engine@2c87d49; er bestaat nergens een team-authored NL-tekst voor
-    // grid-node-types (deze hele map is lux2-eigen), dus deze regel is in dezelfde stijl bijgezet zodat een
-    // HVHV-knooppunt geen kale code toont. Geen enkele dataset bevat er vandaag één.
+    // No dataset has an HVHV node today; the label exists so a future one doesn't show a bare code.
     HVHV: 'scope.nodeType.HVHV',
     HT: 'scope.nodeType.HT',
   }
   /** The node type in the active language; an unknown type falls back to the generic word. */
   const nodeTypeName = (code: string): string => t(NODE_TYPE_KEY[code] ?? 'scope.nodeType.fallback')
 
-  // Waar een 'coop'-scope vandaan komt — vier herkomsten, één engine-aanroep (POST /coop over de ids).
   const COOP_KIND_LABEL = {
     building: 'scope.coop.title',
     selection: 'scope.selection.title',
     hub: 'scope.hub.title',
     contract: 'scope.contract.title',
   } as const
-  // Periodes-splits van f_nodeMetering/f_calculateKPIs, in serializer-volgorde (nodeDetailMap r.209-222).
+  // Period splits, in the order the API returns them.
   const PERIOD_ROWS: ReadonlyArray<[string, LabelKey]> = [
     ['summerWeek', 'scope.period.summerWeek'],
     ['winterWeek', 'scope.period.winterWeek'],
@@ -172,7 +154,7 @@
 </script>
 
 <div class="flex h-full flex-col gap-3">
-  <!-- Kop: terug naar het gebied + scope-titel -->
+  <!-- Header: back button + scope title. -->
   <div class="lux-panel px-4 py-3">
     <button type="button" onclick={onback}
             class="lux-btn lux-btn--sm lux-btn--ghost -ml-1 inline-flex items-center gap-1.5">
@@ -217,12 +199,12 @@
       <p class="mt-1 text-xs text-muted">{t('scope.loadErrorNote')}</p>
     </section>
   {:else if gc && !gc.kpis}
-    <!-- gcDetailMap r.164-167: inactieve aansluiting -> geen rapid-run-resultaten (kpis = null) -->
+    <!-- Inactive connection: no computed results (kpis = null). -->
     <section class="lux-panel p-4">
       <p class="text-sm text-text">{t('scope.gcInactive')}</p>
     </section>
   {:else if gc}
-    <!-- Zelfde zes kengetallen als de per-GC-samenvatting in de bulk-payload + de twee extra's van gcDetailMap -->
+    <!-- Same KPIs as the bulk-payload summary, plus two extras only /scope provides. -->
     <Panel title={t('results.chartTitle.kpiSummary')}>
       <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={busy}>
         <KpiCard label={t('common.production')} value={fmtMWh(gc.kpis?.produced_MWh)} unit="MWh" />
@@ -249,17 +231,9 @@
       </div>
     </Panel>
 
-    <Panel title={t('results.chartTitle.netbelasting')}>
-      <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p class="text-xs text-faint">{t('scope.ldc.gc')}</p>
-        <SegmentedControl size="sm" ariaLabel={t('common.period')} controls="scope-netload-panel" idPrefix="scope-net-tab-"
-                          value={netMode} onselect={(v) => (netMode = v)}
-                          options={NET_MODES.map((m) => ({ value: m.id, label: m.label }))} />
-      </div>
-      <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0">
-        <ChartPanel build={() => netLoadOption(gc?.netLoad, netMode)} height={200} label={`${t('results.chartTitle.netbelasting')} ${scope.id} ${modeName(netMode)}`} />
-      </div>
-    </Panel>
+    <GridLoadModePanel caption={t('scope.ldc.gc')} {netMode} onselect={(v) => (netMode = v)}
+                       build={() => netLoadOption(gc?.netLoad, netMode)}
+                       chartLabel={`${t('results.chartTitle.netbelasting')} ${scope.id} ${modeName(netMode)}`} />
 
     {#if gcHasFlows}
       <Panel title={t('results.chartTitle.sankey')}>
@@ -269,8 +243,7 @@
     {/if}
 
     {#if gc.costs?.tariffsAvailable === true}
-      <!-- De twee GRIDCONNECTION-only kosten-charts van het origineel (f_setChartConnectionCosts r.5-9 /
-           f_setChartTotalCosts r.6-10): hier is de scope per definitie één aansluiting. -->
+      <!-- Connection-only cost charts — this scope is always a single connection. -->
       <Panel title={t('results.chartTitle.connectionCosts')}>
         {@const cc = gc.costs?.connection}
         <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
@@ -297,8 +270,8 @@
       </Panel>
     {/if}
   {:else if coop}
-    <!-- Pandtotaal (spec §8, index 0): de engine bouwt een TIJDELIJKE coop over de aansluitingen van dit pand,
-         leest de geaggregeerde payload en gooit hem weg. De piek is dus de COLLECTIEVE piek, niet de som. -->
+    <!-- Building total: the engine aggregates this building's connections on the fly, so the peak shown is
+         the collective peak, not a sum of individual peaks. -->
     <Panel title={t('results.chartTitle.kpiSummary')}>
       <p class="mb-2 text-xs text-faint" data-testid="coop-members">
         {tf('scope.coop.members', { n: coop.activeMemberCount ?? coop.memberCount ?? 0 })} · {t('scope.coop.peakNote')}
@@ -329,17 +302,9 @@
     </Panel>
 
     {#if coop.netLoad}
-      <Panel title={t('results.chartTitle.netbelasting')}>
-        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <p class="text-xs text-faint">{t('scope.ldc.building')}</p>
-          <SegmentedControl size="sm" ariaLabel={t('common.period')} controls="scope-netload-panel" idPrefix="scope-net-tab-"
-                            value={netMode} onselect={(v) => (netMode = v)}
-                            options={NET_MODES.map((m) => ({ value: m.id, label: m.label }))} />
-        </div>
-        <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0">
-          <ChartPanel build={() => netLoadOption(coop?.netLoad ?? null, netMode)} height={200} label={`${t('results.chartTitle.netbelasting')} ${t('chart.name.building')} ${scope.id} ${modeName(netMode)}`} />
-        </div>
-      </Panel>
+      <GridLoadModePanel caption={t('scope.ldc.building')} {netMode} onselect={(v) => (netMode = v)}
+                         build={() => netLoadOption(coop?.netLoad ?? null, netMode)}
+                         chartLabel={`${t('results.chartTitle.netbelasting')} ${t('chart.name.building')} ${scope.id} ${modeName(netMode)}`} />
     {/if}
 
     {#if coopHasFlows}
@@ -380,17 +345,9 @@
     </Panel>
 
     {#if node.netLoad}
-      <Panel title={t('results.chartTitle.netbelasting')}>
-        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <p class="text-xs text-faint">{tf('scope.ldc.node', { cap: fmt1(node.netLoad?.capacity_kW) })}</p>
-          <SegmentedControl size="sm" ariaLabel={t('common.period')} controls="scope-netload-panel" idPrefix="scope-net-tab-"
-                            value={netMode} onselect={(v) => (netMode = v)}
-                            options={NET_MODES.map((m) => ({ value: m.id, label: m.label }))} />
-        </div>
-        <div id="scope-netload-panel" role="tabpanel" aria-labelledby={`scope-net-tab-${netMode}`} tabindex="0">
-          <ChartPanel build={() => netLoadOption(nodeNetLoad, netMode)} height={200} label={`${t('results.chartTitle.netbelasting')} ${scope.id} ${modeName(netMode)}`} />
-        </div>
-      </Panel>
+      <GridLoadModePanel caption={tf('scope.ldc.node', { cap: fmt1(node.netLoad?.capacity_kW) })} {netMode} onselect={(v) => (netMode = v)}
+                         build={() => netLoadOption(nodeNetLoad, netMode)}
+                         chartLabel={`${t('results.chartTitle.netbelasting')} ${scope.id} ${modeName(netMode)}`} />
     {:else}
       <section class="lux-panel p-4">
         <p class="text-sm text-muted">{t('scope.node.noLoadData')}</p>
@@ -399,7 +356,6 @@
 
     {#if node.periods}
       <Panel title={t('scope.node.periodsTitle')}>
-        <!-- De zes metering-splits van GridNode f_nodeMetering/f_calculateKPIs (nodeDetailMap r.209-222). -->
         <div class="lux-scroll overflow-auto rounded-md border border-border">
           <table class="w-full border-collapse text-sm">
             <thead>
