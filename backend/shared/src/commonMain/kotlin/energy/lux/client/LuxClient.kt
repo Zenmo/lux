@@ -14,6 +14,7 @@ import energy.lux.dto.ScopeResponse
 import energy.lux.dto.dtoJson
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -23,6 +24,17 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlin.js.JsExport
 import kotlinx.serialization.DeserializationStrategy
+
+/**
+ * `HttpMethod.Post` read as a companion PROPERTY throws at runtime on the JVM:
+ * `IllegalAccessError: class LuxClient tried to access private field io.ktor.http.HttpMethod.Post`.
+ * `parse` is an ordinary public function, so this holds the same value without reaching for that field.
+ *
+ * NOTE for whoever touches [LuxClient.fetchCoop]: it still reads that property directly and carries the same
+ * latent fault. It has never been exercised from the JVM client — only from the JS build, where this does not
+ * arise — so it has never thrown. Left alone here rather than fixed blind, since #155 has no way to test it.
+ */
+private val POST = HttpMethod.parse("POST")
 
 /**
  * API Client that is compiled to JavaScript to connect the front-end
@@ -101,21 +113,33 @@ abstract class LuxClient<T : RapidRunResult>(
         dataset: String,
         buildingId: String?,
         memberIds: Array<String>,
-    ): ResultsData = fetchResultsData {
-        method = HttpMethod.Post
-        parameter("dataset", dataset)
+    ): ResultsData {
         // POST, not GET: the member list has no upper bound and a query string does. Measured on the business
         // park — an energy hub of 221 connections whose ids are BAG address uids made a ~9 600-character URL
         // and the server answered 404, which the results column showed as "the whole model came back". See
         // ResultsDataPostEndpoint.
-        contentType(ContentType.Application.Json)
-        setBody(
-            ResultsDataRequest(
-                scope = ResultsScope.COOP,
-                id = buildingId,
-                ids = memberIds.toList(),
-            ).toJsonString(),
-        )
+        //
+        // `http.post(…)` rather than `http.request(…) { method = HttpMethod.Post }`. The latter compiles and
+        // then throws at runtime on the JVM: `IllegalAccessError: class LuxClient tried to access private
+        // field io.ktor.http.HttpMethod.Post` — reading that companion property from this module does not get
+        // an accessor generated. `fetchCoop` below is written the same way and carries the same latent fault;
+        // it has simply never been exercised from the JVM client, only from the JS build where this does not
+        // arise. The `post` extension takes the method itself, so there is no field to reach for.
+        val payload = ResultsDataRequest(
+            scope = ResultsScope.COOP,
+            id = buildingId,
+            ids = memberIds.toList(),
+        ).toJsonString()
+        val response = http.request("$baseUrl/results-data") {
+            method = POST
+            parameter("dataset", dataset)
+            contentType(ContentType.Application.Json)
+            setBody(payload)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(ResultsData.serializer(), response.bodyAsText())
     }
 
     private suspend fun fetchResultsData(block: HttpRequestBuilder.() -> Unit): ResultsData {
