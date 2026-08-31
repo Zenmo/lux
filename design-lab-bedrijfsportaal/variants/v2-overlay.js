@@ -31,7 +31,9 @@ import { t, tf } from '../lab/i18n.js'
 import { COMPANY, OWNED, GROUPS, STACKS, CHARTS } from '../lab/model.js'
 import { S, set, replaceChart, setPanes } from '../lab/state.js'
 import {
-  el, icon, iconButton, segmented, controlRow, capacityTable, chartCard, chartPicker, runBar, coverageNote, tripDialog, pausedNotice, popover, mapBackdrop, errorDialog, pauseButton,
+  el, icon, iconButton, button, segmented, controlRow, capacityTable, chartCard, chartPicker,
+  runBar, coverageNote, tripDialog, pausedNotice, popover, mapBackdrop, errorDialog,
+  pauseButton,
 } from '../lab/widgets.js'
 
 const ID = 'v2'
@@ -48,7 +50,7 @@ function bar() {
     ]),
     el('div.v2__barsel', null, [
       el('label.v2__barlab', { for: 'v2-gc', text: t('portal.selectGc') }),
-      el('select.w-combo__i', { id: 'v2-gc', 'data-control': 'cb_selectGC', onchange: (e) => set({ gc: e.target.value }) },
+      el('select.lux-input', { id: 'v2-gc', 'data-control': 'cb_selectGC', onchange: (e) => set({ gc: e.target.value }) },
         OWNED.map((c) => el('option', { value: c.id, selected: c.id === S.gc, text: c.label }))),
     ]),
     el('div.v2__bartools', null, [
@@ -87,7 +89,7 @@ function settings() {
           el('span.v2__vehn', { text: tf('veh.count', { n: COMPANY.fleet[v.type] }) }),
         ]),
         ...v.ids.map((id) => controlRow(id, { disabled: off })),
-        controlRow(v.button, { variant: 'quiet', disabled: off, onclick: () => set({ tripDialog: v.type }) }),
+        controlRow(v.button, { variant: 'ghost', disabled: off, onclick: () => set({ tripDialog: v.type }) }),
       ]))
     })
   } else {
@@ -134,10 +136,10 @@ function results() {
       split,
       el('div.v2__spacer'),
       el('span.v2__count', { text: tf('board.count', { n: S.board.length, total: CHARTS.length }) }),
-      el('button.w-btn', {
-        type: 'button', 'data-variant': 'quiet', 'aria-pressed': S.showKpis ? 'true' : 'false',
-        onclick: () => set({ showKpis: !S.showKpis }),
-      }, [el('span', { text: S.showKpis ? t('kpi.hide') : t('kpi.show') })]),
+      button(S.showKpis ? t('kpi.hide') : t('kpi.show'), 'secondary', {
+        small: true, onclick: () => set({ showKpis: !S.showKpis }),
+        attrs: { 'aria-pressed': S.showKpis ? 'true' : 'false' },
+      }),
     ]),
     el('div.v2__panes', { 'data-n': n }, S.board.map(pane)),
   ])
@@ -174,9 +176,10 @@ window.LAB_VAR[ID] = {
           el('div.v2__cols', null, [settings(), results()]),
         ]))
       } else {
-        page.appendChild(el('div.v2__restorewrap', null, [el('button.w-btn', {
-          type: 'button', 'data-variant': 'cta', onclick: () => set({ v2docked: false }),
-        }, [icon('expand', 14), el('span', { text: t('portal.restore') + ' — ' + COMPANY.owner })])]))
+        page.appendChild(el('div.v2__restorewrap', null, [
+          button(t('portal.restore') + ' — ' + COMPANY.owner, 'primary',
+            { icon: 'expand', onclick: () => set({ v2docked: false }) }),
+        ]))
       }
       page.appendChild(dock())
       root.appendChild(page)

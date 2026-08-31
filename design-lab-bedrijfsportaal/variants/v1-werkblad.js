@@ -32,7 +32,8 @@ import { t, tf } from '../lab/i18n.js'
 import { COMPANY, OWNED, STACKS, CHARTS, controlById } from '../lab/model.js'
 import { S, set, setBoard } from '../lab/state.js'
 import {
-  el, icon, segmented, controlRow, capacityTable, chartCard, chartPicker, presetRow, runBar, coverageNote, tripDialog, pausedNotice, popover, errorDialog, pauseButton,
+  el, icon, button, segmented, controlRow, capacityTable, chartCard, chartPicker, presetRow,
+  runBar, coverageNote, tripDialog, pausedNotice, popover, errorDialog, pauseButton,
 } from '../lab/widgets.js'
 
 const ID = 'v1'
@@ -42,9 +43,10 @@ function header() {
   const gc = OWNED.find((c) => c.id === S.gc) || OWNED[0]
   // Tagged with its SOURCE id: this button is the original's button_returnToMainUI, even though
   // it is drawn as the screen's own affordance rather than as a control row.
-  const back = el('button.w-btn', {
-    type: 'button', 'data-variant': 'quiet', 'data-control': 'button_returnToMainUI',
-  }, [icon('left', 14), el('span', { text: t('portal.back') })])
+  // Tagged with its SOURCE id: this is the original's button_returnToMainUI, drawn as the
+  // screen's own affordance rather than as a control row.
+  const back = button(t('portal.back'), 'secondary',
+    { icon: 'left', onclick: () => {}, attrs: { 'data-control': 'button_returnToMainUI' } })
 
   const who = el('div.v1__who', null, [
     el('p.v1__kicker', { text: t('portal.title') }),
@@ -54,7 +56,7 @@ function header() {
 
   const pick = el('div.v1__pick', null, [
     el('label.v1__picklab', { for: 'v1-gc', text: t('portal.selectGc') }),
-    el('select.w-combo__i', {
+    el('select.lux-input', {
       id: 'v1-gc', 'data-control': 'cb_selectGC',
       onchange: (e) => set({ gc: e.target.value }),
     }, OWNED.map((c) => el('option', {
@@ -84,13 +86,16 @@ function stack(def) {
         ]),
         ...v.ids.map((id) => controlRow(id, { disabled: !S.values.gr_GCisPausedScreenText })),
         controlRow(v.button, {
-          variant: 'quiet', icon: 'right',
+          variant: 'ghost', icon: 'right',
           disabled: !S.values.gr_GCisPausedScreenText,
           onclick: () => set({ tripDialog: v.type }),
         }),
       ]))
     })
   }
+  // .z1-card-title out of the left rail: the display face, uppercase, with the type's icon in
+  // front. The card underneath is .w-tint — the rail's own tinted carrier card — so a Warmte
+  // block here is the same colour a Warmte block is on the main screen.
   const head = el('button.v1__stackh', {
     type: 'button', 'aria-expanded': open ? 'true' : 'false',
     onclick: () => {
@@ -98,11 +103,11 @@ function stack(def) {
       set({ openStacks: cur.includes(def.id) ? cur.filter((x) => x !== def.id) : cur.concat([def.id]) })
     },
   }, [
-    icon(def.icon, 15),
+    el('span.w-h2__ic', null, [icon(def.icon, 17)]),
     el('span.v1__stackt', { text: t(def.labelKey) }),
     el('span.v1__chev', { 'data-open': open || null }, [icon('down', 14)]),
   ])
-  return el('section.v1__stack', { 'data-open': open || null, style: '--spine:var(' + def.tokenVar + ')' },
+  return el('section.v1__stack.w-tint', { 'data-type': def.id, 'data-open': open || null },
     open ? [head, body] : [head])
 }
 
@@ -113,9 +118,11 @@ function rail() {
   r.appendChild(el('div.v1__runwrap', null, [runBar()]))
   const paused = pausedNotice()
   if (paused) r.appendChild(paused)
-  r.appendChild(el('section.v1__scenario', null, [controlRow(scenario.id)]))
+  r.appendChild(el('section.v1__scenario.lux-panel', null, [
+    el('h2.w-h1', { text: t('grp.scenario') }), controlRow(scenario.id),
+  ]))
   STACKS.forEach((s) => r.appendChild(stack(s)))
-  r.appendChild(el('details.v1__other', null, [
+  r.appendChild(el('details.v1__other.lux-panel', null, [
     el('summary', { text: t('grp.identity') }),
     controlRow('button1'), controlRow('button2'), controlRow('button3'),
     el('div.v1__pausebtn', null, [pauseButton()]),
@@ -126,19 +133,18 @@ function rail() {
 
 /* ── the board toolbar ───────────────────────────────────────────────────── */
 function toolbar() {
-  const addBtn = el('button.w-btn', {
-    type: 'button', 'data-variant': 'accent',
-    onclick: (e) => popover(e.currentTarget, null, chartPicker(() => {})),
-  }, [icon('plus', 14), el('span', { text: t('board.add') })])
+  const addBtn = button(t('board.add'), 'primary', {
+    icon: 'plus', onclick: (e) => popover(e.currentTarget, null, chartPicker(() => {})),
+  })
 
   const layout = segmented(
     [1, 2, 3].map((n) => ({ value: n, label: t('board.layout.' + n) })),
     S.columns, (n) => set({ columns: n }), { ariaLabel: t('board.layout') })
 
-  const kpi = el('button.w-btn', {
-    type: 'button', 'data-variant': 'quiet', 'aria-pressed': S.showKpis ? 'true' : 'false',
-    onclick: () => set({ showKpis: !S.showKpis }),
-  }, [el('span', { text: S.showKpis ? t('kpi.hide') : t('kpi.show') })])
+  const kpi = button(S.showKpis ? t('kpi.hide') : t('kpi.show'), 'secondary', {
+    small: true, onclick: () => set({ showKpis: !S.showKpis }),
+    attrs: { 'aria-pressed': S.showKpis ? 'true' : 'false' },
+  })
 
   return el('div.v1__tools', null, [
     addBtn,

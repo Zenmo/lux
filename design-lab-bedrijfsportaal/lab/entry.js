@@ -2,7 +2,7 @@
    The page's one entry point.
 
    Which design to draw is decided in this order:
-     1. ?v=v3            — an explicit request, so one window can flip designs
+     1. ?v=v2            — an explicit request, so one window can flip designs
      2. /variant-id.js   — what THIS PORT stands for (the server generates it)
      3. the first variant, so a hand-typed URL still shows something
 

@@ -7,7 +7,7 @@
    or under it is not an answer to "how should the Bedrijfsportaal work"; where
    the sliders LIVE, how many charts you can see at once and what happens when
    you change something are. Sharing the atoms keeps the variants comparable
-   and stops four rounds of accidental slider redesign from drowning the four
+   and stops three rounds of accidental slider redesign from drowning the three
    deliberate layout arguments.
 
    RULES THESE ATOMS ALREADY OBEY, so a variant cannot break them by accident:
@@ -97,6 +97,45 @@ export function iconButton(name, label, onclick, extra) {
   return b
 }
 
+/**
+ * A text button, in the app's own recipe (.lux-btn from lux-components.css).
+ * `kind` is one of the house's three: 'primary' (accent fill), 'secondary'
+ * (bordered) and 'ghost'. There is no fourth, because the rails have no fourth.
+ */
+export function button(label, kind, o) {
+  const cfg = o || {}
+  const cls = 'lux-btn lux-btn--' + (kind || 'secondary') + (cfg.small ? ' lux-btn--sm' : '')
+  return el('button', Object.assign({ type: 'button', class: cls, onclick: cfg.onclick }, cfg.attrs || {}),
+    [cfg.icon ? icon(cfg.icon, 14) : null, el('span', { text: label })])
+}
+
+/**
+ * The ⓘ, in the app's own recipe: a 22 px ring with an italic serif i
+ * (.lux-info). NOT an svg glyph — this mark appears on every slider row in the
+ * left rail and beside every chart title in the right one, and it is one of the
+ * few things a returning user recognises instantly.
+ */
+export function infoButton(label, onclick) {
+  const b = el('button.lux-info', {
+    type: 'button', 'aria-label': label, 'aria-expanded': 'false', onclick, text: 'i',
+  })
+  tip(b, label)
+  return b
+}
+
+/**
+ * `aria-expanded` on a disclosure button MUST move, or it is a lie — and a lie that costs.
+ * The first cut set it to "false" and never changed it, so the reachability walk (which opens
+ * everything still reporting itself closed) clicked the same ⓘ forty times in a row and hung
+ * the page. popover() now flips it on the anchor and puts it back on close, which also makes
+ * the app's own .lux-info[aria-expanded="true"] rule do its job.
+ */
+function markExpanded(anchor, on) {
+  if (anchor && anchor.hasAttribute('aria-expanded')) {
+    anchor.setAttribute('aria-expanded', on ? 'true' : 'false')
+  }
+}
+
 /* ── tooltip ─────────────────────────────────────────────────────────────── */
 let tipNode = null
 export function tip(node, text) {
@@ -116,17 +155,26 @@ export function tip(node, text) {
 }
 
 /* ── segmented control: the app's one choice-list shape ──────────────────── */
+/**
+ * The choice list, in the app's own recipe (.lux-seg). The chosen option takes
+ * --lux-accent-fill / --lux-on-accent and weight 800 — the same treatment
+ * .rc-opt[aria-selected] wears in the right rail — instead of the white card
+ * this lab used before. Note the buttons' 4px 0 4px 4px corner comes from
+ * lux-components.css: the house shape has a square top-right corner, and every
+ * --lux-radius-* token is a four-value shorthand that carries it.
+ */
 export function segmented(options, value, onselect, o) {
   const cfg = o || {}
-  const wrap = el('div.w-seg', { role: 'tablist', 'aria-label': cfg.ariaLabel || '' })
+  const wrap = el('div.lux-seg', { role: 'tablist', 'aria-label': cfg.ariaLabel || '' })
   options.forEach((opt) => {
     const on = opt.value === value
-    const b = el('button.w-seg__b', {
+    const b = el('button', {
       type: 'button', role: 'tab', 'aria-selected': on ? 'true' : 'false',
-      tabindex: on ? '0' : '-1', disabled: opt.disabled, 'data-on': on || null,
+      class: on ? 'is-active' : null,
+      tabindex: on ? '0' : '-1', disabled: opt.disabled,
       onclick: () => !opt.disabled && onselect(opt.value),
     }, [opt.icon ? icon(opt.icon, 13) : null, el('span', { text: opt.label })])
-    if (opt.disabled && opt.reason) { tip(b, opt.reason); b.setAttribute('aria-describedby', 'why') }
+    if (opt.disabled && opt.reason) tip(b, opt.reason)
     wrap.appendChild(b)
   })
   roving(wrap)
@@ -155,7 +203,7 @@ export function roving(container) {
 /** The badge a blocked control wears. Words, not just a grey. */
 function blockedBadge(reason) {
   const b = el('span.w-blocked', { tabindex: '0', role: 'note' }, [
-    icon('info', 12), el('span', { text: t('honest.blocked') }),
+    icon('info', 11), el('span', { text: t('honest.blocked') }),
   ])
   tip(b, reason)
   return b
@@ -238,7 +286,7 @@ function radioCtl(c, disabled) {
     const label = el('span', { text: t(k) })
     const line = el('label.w-rb__o', { for: id, 'data-off': off || null }, [input, label])
     if (off && c.optionReason) {
-      const why = el('span.w-blocked', { tabindex: '0' }, [icon('info', 12), el('span', { text: t('honest.blocked') })])
+      const why = el('span.w-blocked', { tabindex: '0' }, [icon('info', 11), el('span', { text: t('honest.blocked') })])
       tip(why, c.optionReason)
       line.appendChild(why)
     }
@@ -250,7 +298,7 @@ function radioCtl(c, disabled) {
 
 function comboCtl(c, disabled) {
   const id = 'cbx-' + c.id
-  const sel = el('select.w-combo__i', {
+  const sel = el('select.lux-input', {
     id, disabled,
     onchange: (e) => setValue(c.id, Number(e.target.value)),
   }, c.options.map((o, i) => el('option', { value: i, selected: S.values[c.id] === i, text: o })))
@@ -261,7 +309,7 @@ function editboxCtl(c, disabled) {
   const id = 'eb-' + c.id
   return el('div.w-eb', null, [
     el('label', { for: id, text: t('c.' + c.id) }),
-    el('input', {
+    el('input.lux-input', {
       id, type: 'number', value: S.values[c.id], disabled, inputmode: 'numeric',
       onchange: (e) => setValue(c.id, Number(e.target.value)),
     }),
@@ -270,10 +318,10 @@ function editboxCtl(c, disabled) {
 }
 
 function buttonCtl(c, disabled, cfg) {
-  return el('button.w-btn', {
-    type: 'button', disabled, 'data-variant': cfg.variant || 'quiet',
-    onclick: cfg.onclick || (() => {}),
-  }, [cfg.icon ? icon(cfg.icon, 14) : null, el('span', { text: t('c.' + c.id) })])
+  const b = button(t('c.' + c.id), cfg.variant || 'secondary',
+    { icon: cfg.icon, small: true, onclick: cfg.onclick || (() => {}) })
+  if (disabled) b.disabled = true
+  return b
 }
 
 /* ===========================================================================
@@ -336,8 +384,10 @@ export function chartCard(chartId, o) {
     'data-chart': chartId, 'data-size': cs.size, 'aria-label': t('chart.' + chartId),
   })
 
-  // ── head: title, ⓘ, and the card's own tools
-  const info = iconButton('info', t('info.open'), (e) => popover(e.currentTarget, t('note.' + chartId)))
+  // ── head: the mode's mark in its accent chip, the title in the display face, then the tools.
+  //    This is .rc-head / .rc-headmark / .rc-title out of the right rail, unchanged.
+  const mode = MODES.find((m) => m.id === def.mode) || MODES[0]
+  const info = infoButton(t('info.open'), (e) => popover(e.currentTarget, t('note.' + chartId)))
   const tools = el('div.w-card__tools')
   for (const extra of cfg.extraTools || []) tools.appendChild(extra)
   if (cfg.removable !== false) {
@@ -350,7 +400,9 @@ export function chartCard(chartId, o) {
     )
   }
   card.appendChild(el('header.w-card__h', null, [
-    el('h3.w-card__t', { text: cfg.title || t('chart.' + chartId) }), info, tools,
+    el('span.w-card__mark', null, [icon(mode.icon, 15)]),
+    el('h3.w-card__t', { text: cfg.title || t('chart.' + chartId) }),
+    info, tools,
   ]))
 
   // ── the card's own selectors, only the ones this chart actually has
@@ -390,13 +442,18 @@ export function chartCard(chartId, o) {
     ]))))
   }
 
-  // ── key figures, only where the picture cannot say it
+  // ── key figures, only where the picture cannot say it. The right rail's own row shape:
+  //    label left in --lux-text-muted, value right in weight 800 and tabular figures, on a
+  //    hairline that stops before the last pair.
   const kpis = kpisOf(def, st)
   if (S.showKpis && kpis.length) {
-    card.appendChild(el('dl.w-kpis', null, kpis.flatMap((k) => [
-      el('dt', { text: t(k.k) }),
-      el('dd', null, [el('span', { text: k.v }), k.filler ? fillerMark() : null]),
+    const box = el('div.w-kpis')
+    box.appendChild(el('h4.w-kpis__h', { text: t('kpi.title') }))
+    kpis.forEach((k) => box.appendChild(el('div.w-kpi', null, [
+      el('span.w-kpi__l', { text: t(k.k) }),
+      el('span.w-kpi__v', null, [el('span', { text: k.v }), k.filler ? fillerMark() : null]),
     ])))
+    card.appendChild(box)
   }
   if (S.dirty) card.appendChild(el('p.w-card__stale', { text: t('run.stale') }))
   return card
@@ -438,6 +495,7 @@ export function fillerMark() {
 
 /* ── popover ─────────────────────────────────────────────────────────────── */
 let openPop = null
+let popAnchor = null
 export function popover(anchor, text, node) {
   closePopover()
   const p = el('div.w-pop', { role: 'dialog' }, [
@@ -450,6 +508,8 @@ export function popover(anchor, text, node) {
   p.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px'
   p.style.top = (r.bottom + 6) + 'px'
   openPop = p
+  popAnchor = anchor
+  markExpanded(anchor, true)
   setTimeout(() => document.addEventListener('pointerdown', outside), 0)
   document.addEventListener('keydown', onEsc)
   return p
@@ -459,6 +519,7 @@ function onEsc(e) { if (e.key === 'Escape') closePopover() }
 export function closePopover() {
   if (!openPop) return
   openPop.remove(); openPop = null
+  markExpanded(popAnchor, false); popAnchor = null
   document.removeEventListener('pointerdown', outside)
   document.removeEventListener('keydown', onEsc)
 }
@@ -470,7 +531,7 @@ export function closePopover() {
    =========================================================================== */
 export function chartPicker(onpick) {
   const box = el('div.w-pick')
-  const q = el('input.w-pick__q', { type: 'search', placeholder: t('search.placeholder'), 'aria-label': t('search.placeholder') })
+  const q = el('input.lux-input', { type: 'search', placeholder: t('search.placeholder'), 'aria-label': t('search.placeholder') })
   const list = el('div.w-pick__l')
   const paint = () => {
     list.textContent = ''
@@ -503,10 +564,8 @@ export function chartPicker(onpick) {
 
 /** The four ready-made boards. One click to a whole working set. */
 export function presetRow(onset) {
-  return el('div.w-presets', null, PRESETS.map((p) => el('button.w-btn', {
-    type: 'button', 'data-variant': 'quiet',
-    onclick: () => onset(p.charts),
-  }, [el('span', { text: t(p.labelKey) })])))
+  return el('div.w-presets', null, PRESETS.map((p) =>
+    button(t(p.labelKey), 'ghost', { small: true, onclick: () => onset(p.charts) })))
 }
 
 /* ===========================================================================
@@ -519,10 +578,10 @@ export function runBar() {
   }))
   // This button IS gr_simulateYearToCalculateKPIs. Tagged as such so the reachability check can
   // see it: a control that is present as an affordance but not as a row is still present.
-  bar.appendChild(el('button.w-btn', {
-    type: 'button', 'data-variant': 'cta', 'data-control': 'gr_simulateYearToCalculateKPIs',
-    disabled: S.busy || !S.dirty, onclick: compute,
-  }, [icon('play', 14), el('span', { text: t('run.button') })]))
+  const go = button(t('run.button'), 'primary', { icon: 'play', small: true, onclick: compute,
+    attrs: { 'data-control': 'gr_simulateYearToCalculateKPIs' } })
+  go.disabled = S.busy || !S.dirty
+  bar.appendChild(go)
   return bar
 }
 
@@ -537,10 +596,8 @@ export function errorDialog() {
       el('h2.w-err__t', { text: t('err.title') }),
       el('p.w-err__m', { text: t(S.error) }),
       el('div.w-err__f', null, [
-        el('button.w-btn', {
-          type: 'button', 'data-variant': 'cta', 'data-control': 'button_errorOK',
-          onclick: dismissError,
-        }, [el('span', { text: t('c.button_errorOK') })]),
+        button(t('c.button_errorOK'), 'primary',
+          { onclick: dismissError, attrs: { 'data-control': 'button_errorOK' } }),
       ]),
     ]),
   ])
@@ -549,10 +606,11 @@ export function errorDialog() {
 /** gr_GCisPausedScreenText — pause or activate this connection, labelled from the state it is in. */
 export function pauseButton() {
   const on = !!S.values.gr_GCisPausedScreenText
-  return el('button.w-btn', {
-    type: 'button', 'data-variant': 'quiet', 'data-control': 'gr_GCisPausedScreenText',
+  return button(on ? t('portal.pause') : t('portal.activate'), 'secondary', {
+    icon: on ? 'pause' : 'play', small: true,
     onclick: () => setValue('gr_GCisPausedScreenText', on ? 0 : 1),
-  }, [icon(on ? 'pause' : 'play', 14), el('span', { text: on ? t('portal.pause') : t('portal.activate') })])
+    attrs: { 'data-control': 'gr_GCisPausedScreenText' },
+  })
 }
 
 /** The coverage sentence — how many of the original's 43 controls actually work. */
@@ -665,9 +723,7 @@ export function pausedNotice() {
   return el('div.w-paused', { role: 'status' }, [
     el('strong', { text: t('portal.paused') }),
     el('p', { text: t('portal.pausedBody') }),
-    el('button.w-btn', {
-      type: 'button', 'data-variant': 'cta', onclick: () => setValue('gr_GCisPausedScreenText', 1),
-    }, [el('span', { text: t('portal.activate') })]),
+    button(t('portal.activate'), 'primary', { small: true, onclick: () => setValue('gr_GCisPausedScreenText', 1) }),
   ])
 }
 

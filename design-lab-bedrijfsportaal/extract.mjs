@@ -1,13 +1,13 @@
 /* ===========================================================================
    extract.mjs — lift ONE variant out of the lab as a self-contained bundle.
 
-       node extract.mjs v3
-       node extract.mjs v3 --out ../chosen_design
-       node extract.mjs v3 --branch FrontendUIfixes_143_lade
+       node extract.mjs v2
+       node extract.mjs v2 --out ../chosen_design
+       node extract.mjs v2 --branch FrontendUIfixes_143_overlay
 
    WHY THIS EXISTS. From the issue: "make it also such that I can easily
    replicate a single variant into a new branch, so I can merge that branch
-   into the main." Handing someone a four-variant lab and telling them to
+   into the main." Handing someone a multi-variant lab and telling them to
    delete three of them is not that. This writes a folder that contains the
    chosen design AND NOTHING ELSE — no other variant's code, no hub, no
    comparison machinery — runnable on its own port with `start.bat`, in the
@@ -65,7 +65,7 @@ await cp(join(HERE, 'NUMBERS.md'), join(out, 'NUMBERS.md'))
 
 /* variants/index.mjs, cut down to this one variant on one port. */
 await writeFile(join(out, 'variants', 'index.mjs'),
-  '/* Cut out of the four-variant lab by extract.mjs. One variant, one port. */\n' +
+  '/* Cut out of the multi-variant lab by extract.mjs. One variant, one port. */\n' +
   'export const VARIANTS = ' + JSON.stringify([{ ...v, port: 5195 }], null, 2) + '\n' +
   'export const HUB_PORT = 5195\n')
 

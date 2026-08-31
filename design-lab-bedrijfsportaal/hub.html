@@ -7,6 +7,7 @@
 <link rel="preload" href="/lux/fonts/SourceSans3VF-Upright.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/lux/lux-tokens.css">
 <link rel="stylesheet" href="/lux/dataviz-tokens.css">
+<link rel="stylesheet" href="/lux/lux-components.css">
 <link rel="stylesheet" href="/lab.css">
 <style>
   /* The hub is the lab's own furniture, so it uses .hub-* and nothing a variant can reach. */
@@ -20,21 +21,28 @@
   [data-theme='dark'] .hub__logo { content: url('/assets/LUX-logo-dark.svg'); }
   .hub__h1 { margin: 2px 0 0; font-family: var(--lux-font-display); font-size: var(--lux-text-3xl); line-height: 1.05; }
   .hub__lead { max-width: 62ch; margin: var(--lux-space-3) 0 0; color: var(--lux-text-muted); }
-  .hub__tools { margin-inline-start: auto; display: flex; gap: var(--lux-space-2); }
+  .hub__tools { margin-inline-start: auto; display: flex; align-items: center; gap: var(--lux-space-2); }
+  .hub__tools .lux-input, .hub__cmph .lux-input { width: auto; min-width: 84px; }
+  .hub__cmph label { font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--lux-text-faint); }
   .hub__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: var(--lux-space-3); margin-top: var(--lux-space-5); }
   .hub__card { display: flex; flex-direction: column; gap: var(--lux-space-2);
     padding: var(--lux-space-4); background: var(--lux-surface);
-    border: 1px solid var(--lux-border); border-radius: var(--lux-radius-md); }
+    border: 1px solid var(--lux-border); border-radius: var(--lux-radius-lg);
+    box-shadow: var(--lux-shadow-1); }
   .hub__num { font-family: var(--lux-font-display); font-size: var(--lux-text-2xl);
     color: var(--lux-accent-strong); line-height: 1; }
-  .hub__name { margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-xl); }
+  .hub__name { margin: 0; font: 400 var(--lux-text-xl)/1.1 var(--lux-font-display);
+    letter-spacing: 0.04em; text-transform: uppercase; color: var(--lux-text); }
   .hub__tag { margin: 0; font-size: var(--lux-text-sm); color: var(--lux-text-muted); flex: 1 1 auto; }
   .hub__url { font-family: var(--lux-font-mono); font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
   .hub__go { align-self: flex-start; }
   .hub__cmp { margin-top: var(--lux-space-7); }
   .hub__cmph { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lux-space-2); }
-  .hub__cmph h2 { margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-xl); flex: 1 1 auto; }
+  .hub__cmph h2 { margin: 0; flex: 1 1 auto;
+    font: 400 var(--lux-text-xl)/1.1 var(--lux-font-display);
+    letter-spacing: 0.05em; text-transform: uppercase; color: var(--lux-accent); }
   .hub__frames { display: grid; grid-template-columns: 1fr 1fr; gap: var(--lux-space-2); margin-top: var(--lux-space-3); }
   .hub__pane { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .hub__pane iframe { width: 100%; height: 74vh; border: 1px solid var(--lux-border);
@@ -55,17 +63,19 @@
       <p class="hub__kicker"><img class="hub__logo" src="/assets/LUX-logo.svg" alt="LUX Energy Twin"> ontwerpstudie · issue #143</p>
       <h1 class="hub__h1">Bedrijfsportaal</h1>
       <p class="hub__lead">
-        Vier ontwerpen voor het bedrijfsportaal van LUX 2.0, elk op een eigen poort zodat je ze naast
-        elkaar kunt zetten. Alle vier dragen minstens alles wat het AnyLogic-origineel had — de 43
+        Drie ontwerpen voor het bedrijfsportaal van LUX 2.0, elk op een eigen poort zodat je ze naast
+        elkaar kunt zetten. Alle drie dragen minstens alles wat het AnyLogic-origineel had — de 43
         bedieningen, de capaciteitstabel met NFATO, de rijtijdenconfigurator, de negen grafieken — en
-        alle vier beantwoorden de vraag “meer grafieken tegelijk” op hun eigen manier.
+        alle drie beantwoorden de vraag “meer grafieken tegelijk” op hun eigen manier. Ze zijn
+        opgebouwd uit dezelfde onderdelen als het hoofddashboard — .lux-panel, .lux-btn,
+        .lux-seg, .lux-info — en niet nagemaakt.
       </p>
     </div>
     <div class="hub__tools">
-      <select class="w-combo__i" id="lang" aria-label="Taal / Language">
+      <select class="lux-input" id="lang" aria-label="Taal / Language">
         <option value="nl">NL</option><option value="en">EN</option>
       </select>
-      <button class="w-btn" id="theme" type="button">Donker</button>
+      <button class="lux-btn lux-btn--secondary" id="theme" type="button">Donker</button>
     </div>
   </header>
 
@@ -74,9 +84,9 @@
   <section class="hub__cmp">
     <div class="hub__cmph">
       <h2>Naast elkaar</h2>
-      <label for="left">Links</label><select class="w-combo__i" id="left"></select>
-      <label for="right">Rechts</label><select class="w-combo__i" id="right"></select>
-      <button class="w-btn" id="swap" type="button">Wisselen</button>
+      <label for="left">Links</label><select class="lux-input" id="left"></select>
+      <label for="right">Rechts</label><select class="lux-input" id="right"></select>
+      <button class="lux-btn lux-btn--secondary" id="swap" type="button">Wisselen</button>
     </div>
     <div class="hub__frames">
       <div class="hub__pane"><span class="hub__url" id="lurl"></span><iframe id="lframe" title="links"></iframe></div>
@@ -93,9 +103,10 @@
   </div>
 
   <div class="hub__docs">
-    <a class="w-btn" href="/README.md">README</a>
-    <a class="w-btn" href="/INVENTORY.md">INVENTORY — wat het origineel kon</a>
-    <a class="w-btn" href="/CONTRACT.md">CONTRACT — de regels per variant</a>
+    <a class="lux-btn lux-btn--secondary" href="/README.md">README</a>
+    <a class="lux-btn lux-btn--secondary" href="/INVENTORY.md">INVENTORY — wat het origineel kon</a>
+    <a class="lux-btn lux-btn--secondary" href="/NUMBERS.md">NUMBERS — wat er gemeten is</a>
+    <a class="lux-btn lux-btn--secondary" href="/CONTRACT.md">CONTRACT — de regels per variant</a>
   </div>
 </div>
 
@@ -116,7 +127,7 @@ function paintCards() {
       '<span class="hub__num">' + v.id.slice(1) + '</span>' +
       '<h2 class="hub__name"></h2><p class="hub__tag"></p>' +
       '<span class="hub__url"></span>' +
-      '<a class="w-btn hub__go" data-variant="accent" target="_blank" rel="noopener"></a>'
+      '<a class="lux-btn lux-btn--primary hub__go" target="_blank" rel="noopener"></a>'
     card.querySelector('.hub__name').textContent = lang ? v.nameEn : v.name
     card.querySelector('.hub__tag').textContent = v.tagline[lang]
     card.querySelector('.hub__url').textContent = url

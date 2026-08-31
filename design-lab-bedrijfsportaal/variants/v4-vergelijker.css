@@ -25,25 +25,31 @@
 [data-theme='dark'] [data-var='v4'] .v4__top {
   --ink: var(--lux-text); --sheen: rgb(255 255 255 / 0.1); --edge: rgb(255 255 255 / 0.28);
 }
-[data-var='v4'] .v4__top .w-btn { background: var(--sheen); color: inherit; border-color: var(--edge); }
-[data-var='v4'] .v4__kicker {
-  margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
-  text-transform: uppercase; letter-spacing: 0.1em;
+[data-var='v4'] .v4__top .lux-btn--secondary {
+  background: var(--sheen); color: inherit; border-color: var(--edge);
 }
+[data-var='v4'] .v4__top .lux-btn--secondary:hover { background: rgb(0 0 0 / 0.14); color: inherit; }
+[data-var='v4'] .v4__kicker {
+  margin: 0; font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85;
+}
+/* The display face is BLOCK CAPS and very wide; --lux-text-xl keeps a real company name to one
+   or two lines in this column, where --lux-text-2xl took three. */
 [data-var='v4'] .v4__name {
-  margin: 0; font-family: var(--lux-font-display); font-size: var(--lux-text-2xl); line-height: 1.05;
+  margin: 2px 0 0; font: 400 var(--lux-text-xl)/1.1 var(--lux-font-display);
+  letter-spacing: 0.03em; text-transform: uppercase;
 }
 [data-var='v4'] .v4__addr { margin: 2px 0 0; font-size: var(--lux-text-sm); }
 [data-var='v4'] .v4__gclab {
-  display: block; font-size: var(--lux-text-xs); text-transform: uppercase;
-  letter-spacing: 0.06em; margin-bottom: 3px;
+  display: block; margin-bottom: 3px;
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85;
 }
-[data-var='v4'] .v4__gc .w-combo__i {
-  width: 100%; background: var(--lux-surface); color: var(--lux-text); border-color: var(--edge);
-}
+[data-var='v4'] .v4__gc .lux-input { width: 100%; border-color: var(--edge); }
+/* A card ON the band, not text on it: the NFATO signs need a surface to measure against. */
 [data-var='v4'] .v4__cap {
   background: var(--lux-surface); color: var(--lux-text);
-  border-radius: var(--lux-radius-sm); padding: var(--lux-space-1_5) var(--lux-space-2);
+  border-radius: var(--lux-radius-md); padding: var(--lux-space-2) var(--lux-space-3);
   box-shadow: var(--lux-shadow-1);
 }
 
@@ -55,9 +61,9 @@
   align-items: start; min-height: 0;
 }
 [data-var='v4'] .v4__rail {
-  display: flex; flex-direction: column; gap: var(--lux-space-2);
+  display: flex; flex-direction: column; gap: var(--lux-space-3);
   position: sticky; top: var(--lux-space-3);
-  max-height: calc(100vh - 168px); overflow: auto;
+  max-height: calc(100vh - 168px); overflow-y: auto; scrollbar-width: thin;
 }
 [data-var='v4'] .v4__runwrap {
   position: sticky; top: 0; z-index: 2;
@@ -65,23 +71,25 @@
   padding-bottom: var(--lux-space-1_5);
   background: var(--lux-bg);
 }
+/* .lux-panel with the left rail padding, and .z1-heading for the title. */
 [data-var='v4'] .v4__grp {
-  display: flex; flex-direction: column; gap: var(--lux-space-2);
-  padding: var(--lux-space-2) var(--lux-space-3);
+  display: flex; flex-direction: column; gap: var(--lux-space-3);
+  padding: var(--lux-space-4);
   background: var(--lux-surface); border: 1px solid var(--lux-border);
-  border-radius: var(--lux-radius-md);
+  border-radius: var(--lux-radius-lg); box-shadow: var(--lux-shadow-1);
 }
 [data-var='v4'] .v4__grph {
-  margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-sm);
-  text-transform: uppercase; letter-spacing: 0.05em; color: var(--lux-text-muted);
+  margin: 0 0 var(--lux-space-1);
+  font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
+  letter-spacing: 0.05em; text-transform: uppercase; color: var(--lux-accent);
 }
 [data-var='v4'] .v4__veh {
-  border-top: 1px dashed var(--lux-border); padding-top: var(--lux-space-2);
-  display: flex; flex-direction: column; gap: var(--lux-space-1_5);
+  border-top: 1px solid var(--lux-border); padding-top: var(--lux-space-3);
+  display: flex; flex-direction: column; gap: var(--lux-space-3);
 }
 [data-var='v4'] .v4__vehh {
   display: flex; justify-content: space-between; gap: var(--lux-space-2); margin: 0;
-  font-family: var(--lux-font-heading); font-size: var(--lux-text-sm); font-weight: 700;
+  font: 700 var(--lux-text-sm)/1.3 var(--lux-font-body); color: var(--lux-text);
 }
 [data-var='v4'] .v4__vehn { color: var(--lux-text-muted); font-weight: 400; }
 
@@ -91,17 +99,17 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--lux-space-2);
   padding: var(--lux-space-2) var(--lux-space-3);
   background: var(--lux-surface); border: 1px solid var(--lux-border);
-  border-radius: var(--lux-radius-md);
+  border-radius: var(--lux-radius-lg); box-shadow: var(--lux-shadow-1);
   position: sticky; top: var(--lux-space-3); z-index: 3;
 }
 [data-var='v4'] .v4__spacer { flex: 1 1 auto; }
-[data-var='v4'] .v4__count { font-size: var(--lux-text-xs); color: var(--lux-text-muted); font-variant-numeric: tabular-nums; }
+[data-var='v4'] .v4__count { font-size: var(--lux-text-xs); color: var(--lux-text-faint); font-variant-numeric: tabular-nums; }
 
 /* THE MATRIX. One grid: a row-header column, one column per subject, and a trailing
    column that holds the "add a column" button so it never overlaps a cell. */
 [data-var='v4'] .v4__grid {
   display: grid;
-  grid-template-columns: minmax(150px, 190px) repeat(var(--cols, 1), minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(170px, 210px) repeat(var(--cols, 1), minmax(0, 1fr)) auto;
   gap: var(--lux-space-2);
   align-items: start;
   overflow-x: auto;
@@ -121,7 +129,7 @@
 }
 [data-var='v4'] .v4__coln {
   flex: 1 1 auto; min-width: 0;
-  font-family: var(--lux-font-heading); font-size: var(--lux-text-sm); font-weight: 700;
+  font: 700 var(--lux-text-sm)/1.3 var(--lux-font-body); color: var(--lux-text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 /* MEASURED FIX. --lux-accent-strong on --lux-accent-subtle composites to 3.79:1 in the light
@@ -151,17 +159,27 @@
 }
 [data-var='v4'] .v4__rown {
   display: flex; align-items: center; gap: 4px; margin: 0;
-  font-family: var(--lux-font-heading); font-size: var(--lux-text-sm); font-weight: 700;
+  font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--lux-accent);
 }
 [data-var='v4'] .v4__rown > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-[data-var='v4'] .v4__rowh .w-seg { flex-wrap: wrap; }
+/* The choice lists in a row header sit in a 200px column, so they MUST wrap. .lux-seg is
+   `display: inline-flex` with no wrap of its own — without this the pills ran out of the header
+   and printed on top of the first chart cell. (This selector said `.w-seg` until the atoms moved
+   onto the app's own classes; a stale selector is a rule that silently stops existing.) */
+[data-var='v4'] .v4__rowh .lux-seg { display: flex; flex-wrap: wrap; }
 
 /* A cell is a card without its own tools: the row owns the window, the column owns the subject. */
-[data-var='v4'] .v4__grid .w-card { padding: var(--lux-space-2); }
+[data-var='v4'] .v4__grid .w-card { padding: var(--lux-space-3); }
 [data-var='v4'] .v4__grid .w-card[data-size='2'] { grid-column: auto; }
+/* In the matrix the CARD title names the SUBJECT (the column), not the chart — the row header
+   already names the chart. So it drops to a quiet pane label and leaves the display face to the
+   row, where the chart name belongs. */
 [data-var='v4'] .v4__grid .w-card__t {
-  font-size: var(--lux-text-sm); color: var(--lux-text-muted); font-weight: 600;
+  font: 700 var(--lux-text-xs)/1.2 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--lux-text-faint);
 }
+[data-var='v4'] .v4__grid .w-card__mark { display: none; }
 
 [data-var='v4'] .v4__empty {
   grid-column: 1 / -1; margin: 0; padding: var(--lux-space-6);
@@ -169,7 +187,10 @@
   border: 1px dashed var(--lux-border-strong); border-radius: var(--lux-radius-md);
 }
 [data-var='v4'] .v4__pickcol { display: flex; flex-direction: column; gap: var(--lux-space-1_5); min-width: 220px; }
-[data-var='v4'] .v4__pickh { margin: 0 0 2px; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+[data-var='v4'] .v4__pickh {
+  margin: 0 0 4px; font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--lux-text-faint);
+}
 
 /* ── trip dialog ─────────────────────────────────────────────────────────── */
 [data-var='v4'] .v4__scrim {
@@ -178,15 +199,15 @@
   background: var(--lux-backdrop);
 }
 [data-var='v4'] .v4__dialog {
-  width: min(760px, 96vw); max-height: 88vh; overflow: auto;
-  padding: var(--lux-space-4);
+  width: min(760px, 96vw); max-height: 88vh; overflow-y: auto;
+  padding: var(--lux-space-5);
   background: var(--lux-surface); color: var(--lux-text);
-  border-radius: var(--lux-radius-md); box-shadow: var(--lux-shadow-3);
+  border-radius: var(--lux-radius-brand); box-shadow: var(--lux-shadow-3);
 }
 
 @media (max-width: 980px) {
   [data-var='v4'] .v4__top { grid-template-columns: 1fr; }
   [data-var='v4'] .v4__body { grid-template-columns: minmax(0, 1fr); }
   [data-var='v4'] .v4__rail { position: static; max-height: none; }
-  [data-var='v4'] .v4__grid { grid-template-columns: minmax(130px, 160px) repeat(var(--cols, 1), minmax(220px, 1fr)) auto; }
+  [data-var='v4'] .v4__grid { grid-template-columns: minmax(150px, 180px) repeat(var(--cols, 1), minmax(230px, 1fr)) auto; }
 }

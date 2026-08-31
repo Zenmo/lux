@@ -234,9 +234,12 @@ export async function reach() {
      iterated a snapshot of the openers twice and so closed everything it had just opened —
      which reported variants 2 and 3 as missing twelve controls they in fact have. Toggles are
      the reason to re-query rather than to loop over a list. */
+  // `:not(.lux-info)` — the ⓘ is a disclosure too, but it opens a popover, not a section, and
+  // clicking every one of them on every pass is both pointless and (before the anchor started
+  // flipping its own aria-expanded) an infinite loop.
   const openCollapsed = async () => {
     for (let i = 0; i < 40; i++) {
-      const c = document.querySelector('.lab-root [aria-expanded="false"]')
+      const c = document.querySelector('.lab-root [aria-expanded="false"]:not(.lux-info)')
       if (!c) break
       c.click(); await wait(110); harvest()
     }

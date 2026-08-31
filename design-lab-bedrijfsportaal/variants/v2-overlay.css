@@ -24,9 +24,11 @@
   display: flex; flex-direction: column;
   background: var(--lux-surface);
   border: 1px solid var(--lux-border-strong);
-  /* The house corner shape (A-35): one square corner, top-right, so the window reads as
-     the product's own and not as a generic modal. */
-  border-radius: var(--lux-radius-md) 0 var(--lux-radius-md) var(--lux-radius-md);
+  /* The house corner shape comes from the TOKEN, not from a hand-written shorthand:
+     --lux-radius-lg is itself "14px 0 14px 14px" — square top-right. Writing
+     `var(--lux-radius-lg) 0 …` would expand to ten values and be invalid CSS;
+     lux-tokens.css warns about exactly that and tools/corner-audit.mjs fails on it. */
+  border-radius: var(--lux-radius-lg);
   box-shadow: var(--lux-shadow-3);
   overflow: hidden;
 }
@@ -48,22 +50,27 @@
 }
 [data-var='v2'] .v2__id { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
 [data-var='v2'] .v2__kicker {
-  font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
-  text-transform: uppercase; letter-spacing: 0.1em;
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85;
 }
+/* The display face, as the rails write their headings. */
 [data-var='v2'] .v2__name {
-  margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-xl);
-  line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  margin: 2px 0 0;
+  font: 400 var(--lux-text-xl)/1.1 var(--lux-font-display);
+  letter-spacing: 0.03em; text-transform: uppercase;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 [data-var='v2'] .v2__addr { font-size: var(--lux-text-xs); }
 [data-var='v2'] .v2__barsel { display: flex; flex-direction: column; gap: 2px; min-width: 180px; }
-[data-var='v2'] .v2__barlab { font-size: var(--lux-text-xs); text-transform: uppercase; letter-spacing: 0.06em; }
+[data-var='v2'] .v2__barlab {
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85;
+}
 /* The atom's `flex: 1 1 140px` is a WIDTH basis and this is a column flex container, where the
    same declaration becomes a 140 px HEIGHT basis and the select grows into a slab. Reset it. */
-[data-var='v2'] .v2__barsel .w-combo__i {
-  flex: none; width: 100%;
-  background: var(--lux-surface); color: var(--lux-text); border-color: var(--edge);
-}
+/* The atom's `flex: 1 1 140px` is a WIDTH basis and this is a column flex container, where the
+   same declaration becomes a 140px HEIGHT basis and the select grows into a slab. Reset it. */
+[data-var='v2'] .v2__barsel .lux-input { flex: none; width: 100%; border-color: var(--edge); }
 [data-var='v2'] .v2__bartools { display: flex; gap: 2px; flex: none; }
 [data-var='v2'] .v2__bartools .w-ib { color: var(--ink); }
 [data-var='v2'] .v2__bartools .w-ib:hover { background: var(--sheen); border-color: var(--edge); color: var(--ink); }
@@ -83,35 +90,35 @@
   display: flex; flex-wrap: wrap; gap: 2px; padding: var(--lux-space-1_5);
   border-bottom: 1px solid var(--lux-border); flex: none;
 }
+/* The chosen tab wears exactly what a chosen option wears in the right rail
+   (.rc-opt[aria-selected]): --lux-accent-subtle, --lux-accent, weight 800.
+   Three carriers at once, so the selection still reads with no colour at all. */
 [data-var='v2'] .v2__tab {
   display: inline-flex; align-items: center; gap: 5px;
-  min-height: 28px; padding: 4px 8px;
-  border: 1px solid transparent; border-radius: var(--lux-radius-sm);
+  min-height: 30px; padding: 5px 10px;
+  border: 0; border-radius: var(--lux-radius-sm);
   background: transparent; color: var(--lux-text-muted);
-  font: inherit; font-size: var(--lux-text-xs); font-weight: 600; cursor: pointer;
+  font: 600 var(--lux-text-xs)/1.2 var(--lux-font-body); cursor: pointer;
 }
-[data-var='v2'] .v2__tab:hover { color: var(--lux-text); }
-/* Open tab: fill, ink, weight and a bottom edge that merges it into the panel below. */
+[data-var='v2'] .v2__tab:hover { background: var(--lux-surface-2); color: var(--lux-text); }
 [data-var='v2'] .v2__tab[aria-selected='true'] {
-  background: var(--lux-surface); color: var(--lux-text); font-weight: 800;
-  border-color: var(--lux-border); border-bottom-color: var(--lux-surface);
-  margin-bottom: -1px;
+  background: var(--lux-accent-subtle); color: var(--lux-accent); font-weight: 800;
 }
 [data-var='v2'] .v2__panel {
-  flex: 1 1 auto; min-height: 0; overflow: auto;
-  display: flex; flex-direction: column; gap: var(--lux-space-3);
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin;
+  display: flex; flex-direction: column; gap: var(--lux-space-4);
   padding: var(--lux-space-3);
   background: var(--lux-surface);
 }
 [data-var='v2'] .v2__cap { border-top: 1px solid var(--lux-border); padding-top: var(--lux-space-2); }
 [data-var='v2'] .v2__devnav { display: flex; flex-direction: column; gap: var(--lux-space-2); }
 [data-var='v2'] .v2__veh {
-  border-top: 1px dashed var(--lux-border); padding-top: var(--lux-space-2);
-  display: flex; flex-direction: column; gap: var(--lux-space-1_5);
+  border-top: 1px solid var(--lux-border); padding-top: var(--lux-space-3);
+  display: flex; flex-direction: column; gap: var(--lux-space-3);
 }
 [data-var='v2'] .v2__vehh {
   display: flex; justify-content: space-between; gap: var(--lux-space-2); margin: 0;
-  font-family: var(--lux-font-heading); font-size: var(--lux-text-sm); font-weight: 700;
+  font: 700 var(--lux-text-sm)/1.3 var(--lux-font-body); color: var(--lux-text);
 }
 [data-var='v2'] .v2__vehn { color: var(--lux-text-muted); font-weight: 400; }
 [data-var='v2'] .v2__foot {
@@ -128,15 +135,15 @@
   border-bottom: 1px solid var(--lux-border); flex: none;
 }
 [data-var='v2'] .v2__toollab {
-  font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
-  text-transform: uppercase; letter-spacing: 0.06em; color: var(--lux-text-muted);
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--lux-text-faint);
 }
 [data-var='v2'] .v2__spacer { flex: 1 1 auto; }
 [data-var='v2'] .v2__count { font-size: var(--lux-text-xs); color: var(--lux-text-muted); font-variant-numeric: tabular-nums; }
 
 [data-var='v2'] .v2__panes {
-  flex: 1 1 auto; min-height: 0; overflow: auto;
-  display: grid; gap: var(--lux-space-2); padding: var(--lux-space-3);
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin;
+  display: grid; gap: var(--lux-space-3); padding: var(--lux-space-3);
   align-content: start;
 }
 [data-var='v2'] .v2__panes[data-n='1'] { grid-template-columns: minmax(0, 1fr); }
@@ -156,8 +163,8 @@
   flex: none;
 }
 [data-var='v2'] .v2__docklab {
-  font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
-  text-transform: uppercase; letter-spacing: 0.06em; color: var(--lux-text-muted);
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--lux-text-faint);
 }
 [data-var='v2'] .v2__chip {
   display: inline-flex; align-items: center; gap: 6px;
@@ -188,10 +195,10 @@
   background: var(--lux-backdrop);
 }
 [data-var='v2'] .v2__dialog {
-  width: min(760px, 96vw); max-height: 88vh; overflow: auto;
-  padding: var(--lux-space-4);
+  width: min(760px, 96vw); max-height: 88vh; overflow-y: auto;
+  padding: var(--lux-space-5);
   background: var(--lux-surface); color: var(--lux-text);
-  border-radius: var(--lux-radius-md); box-shadow: var(--lux-shadow-3);
+  border-radius: var(--lux-radius-brand); box-shadow: var(--lux-shadow-3);
 }
 
 @media (max-width: 900px) {

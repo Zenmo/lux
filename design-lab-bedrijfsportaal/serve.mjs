@@ -1,11 +1,10 @@
 /* ===========================================================================
-   The lab's server. One node process, five listeners.
+   The lab's server. One node process, one listener per design plus the hub.
 
      http://localhost:5190/   the hub — every variant side by side
      http://localhost:5191/   variant 1  Werkblad
      http://localhost:5192/   variant 2  Overlay
-     http://localhost:5193/   variant 3  Lade
-     http://localhost:5194/   variant 4  Vergelijker
+     http://localhost:5193/   variant 4  Vergelijker
 
    WHY A PORT PER VARIANT and not ?v=. The issue asks for "different local host
    URLs so someone can easily compare the difference": a port is a URL you can

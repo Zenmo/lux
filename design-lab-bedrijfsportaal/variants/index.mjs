@@ -14,8 +14,8 @@ export const VARIANTS = [
     name: 'Werkblad',
     nameEn: 'Workbench',
     tagline: [
-      'Het portaal is een eigen scherm. Links de instellingen als stapels, rechts een bord met grafiekkaarten die je zelf samenstelt.',
-      'The portal is a screen of its own. Settings as stacks on the left, a board of chart cards you compose yourself on the right.',
+      'Het portaal is een eigen scherm. Links de instellingen als de gekleurde dragerkaarten van het hoofdscherm, rechts een bord met grafiekkaarten die je zelf samenstelt.',
+      'The portal is a screen of its own. Settings as the main screen own tinted carrier cards on the left, a board of chart cards you compose yourself on the right.',
     ],
   },
   {
@@ -28,16 +28,7 @@ export const VARIANTS = [
     ],
   },
   {
-    id: 'v3', file: 'v3-lade', port: 5193,
-    name: 'Lade',
-    nameEn: 'Drawer',
-    tagline: [
-      'Een brede lade naast de kaart die in drie stappen groeit. Grafieken komen van een plank en stapelen als een feed.',
-      'A wide drawer beside the map that grows in three steps. Charts come off a shelf and stack as a feed.',
-    ],
-  },
-  {
-    id: 'v4', file: 'v4-vergelijker', port: 5194,
+    id: 'v4', file: 'v4-vergelijker', port: 5193,
     name: 'Vergelijker',
     nameEn: 'Comparer',
     tagline: [

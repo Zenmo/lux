@@ -1,14 +1,14 @@
 # The variant contract
 
 Every design in `variants/` obeys this. It is short on purpose: the point of the study is that the
-four variants disagree, so the rules cover only the things that must be true of all of them for the
+three variants disagree, so the rules cover only the things that must be true of all of them for the
 comparison to mean anything.
 
 ## The two files you own
 
 ```
-variants/<file>.js      e.g. variants/v3-lade.js
-variants/<file>.css     e.g. variants/v3-lade.css
+variants/<file>.js      e.g. variants/v2-overlay.js
+variants/<file>.css     e.g. variants/v2-overlay.css
 ```
 
 Plus one row in `variants/index.mjs` (id, file, port, name, tagline). Nothing else in the lab is
@@ -18,11 +18,11 @@ shared property.
 ## The JavaScript shape
 
 ```js
-window.LAB_VAR['v3'] = {
+window.LAB_VAR['v2'] = {
   mount(root) { …build…; return { paint() { …rebuild… } } },
 }
-window.LAB_META['v3'] = {
-  num: '3', name: 'Lade',
+window.LAB_META['v2'] = {
+  num: '2', name: 'Overlay',
   tagline: '…',        // what it IS, one sentence
   drive: '…',          // how to operate it, for a first-time reader
   why: ['…'],          // the design arguments — the part worth keeping
@@ -30,9 +30,9 @@ window.LAB_META['v3'] = {
 }
 ```
 
-`root` is an empty `div[data-var="v3"]`, and it is yours entirely: the shell paints nothing inside
+`root` is an empty `div[data-var="v2"]`, and it is yours entirely: the shell paints nothing inside
 it. `paint()` is called after every state change and on resize; rebuilding the whole subtree is fine
-and is what all four do.
+and is what all three do.
 
 ## Hard rules
 
@@ -48,23 +48,33 @@ and is what all four do.
 3. **Colour is tokens only** — `var(--lux-*)` and `var(--dv-*)`. No hex anywhere except
    `currentColor` inside SVG. Both `data-theme="light"` and `"dark"` must be legible; if a surface
    flips between themes (the petrol band does), declare a local `--ink` rather than guessing.
-4. **Colour is never the only carrier.** Every state must change at least two things — fill *and*
+   Anything that can land on a **tinted carrier card** must be measured there too: the warning
+   badge and the slider range numbers both passed on `--lux-surface` and failed on the heat tint.
+4. **Use the app's parts, do not re-draw them.** The page links `lux/lux-components.css`, so a
+   button is `.lux-btn`, a choice list is `.lux-seg`, a panel is `.lux-panel`, the ⓘ is
+   `.lux-info`, a field is `.lux-input`, and a carrier block is the left rail's tinted `.z1-card`
+   (here `.w-tint`). Headings are the rails' own two: the display face in `--lux-accent` for a
+   panel, in `--lux-text` for a card. Write a new component only where the app genuinely has no
+   recipe — and then say so, in `lab.css`, next to it.
+5. **Colour is never the only carrier.** Every state must change at least two things — fill *and*
    weight, or fill *and* a word, or fill *and* a shape. Auke is colourblind; this is a standing rule
    of the codebase, not a nicety.
-5. **CSS is scoped.** Every selector starts with `[data-var="v3"]`. You MAY restyle the shared `.w-*`
+6. **CSS is scoped.** Every selector starts with `[data-var="v2"]`. You MAY restyle the shared `.w-*`
    atoms, but only under your own scope. An unprefixed rule leaks into the hub's side-by-side view,
    which is the view the study is judged in.
-6. **Everything the original had, somewhere.** `INVENTORY.md` is the checklist. A variant may present
+7. **Everything the original had, somewhere.** `INVENTORY.md` is the checklist. A variant may present
    the 43 controls in any order, in any container, at any depth — but not one may be missing, and a
    blocked one is rendered disabled WITH its reason, never hidden.
-7. **Nothing computes by itself.** A visible compute act, and results that say when they are older
+8. **Nothing computes by itself.** A visible compute act, and results that say when they are older
    than the settings above them.
-8. **Accessibility floor.** Text ≥ 12 px, hit targets ≥ 24 px (or WCAG 2.2's spacing exception, and
+9. **Accessibility floor.** Text ≥ 12 px, hit targets ≥ 24 px (or WCAG 2.2's spacing exception, and
    then say so in `NUMBERS.md`), focus outline never removed, everything reachable by keyboard
    alone, icon-only controls carry an `aria-label` and a real tooltip — never the native `title`.
-9. **No network.** No CDN, no remote font, no remote image, no `fetch`. `node --check` passes on your
+   And any `aria-expanded` you write MUST move when the thing opens: one that never flips is a lie
+   that cost this lab a 45-second hang, because the reachability walk kept re-opening it.
+10. **No network.** No CDN, no remote font, no remote image, no `fetch`. `node --check` passes on your
    JS. The lab must run from a folder on a stick.
-10. **Nothing overflows sideways.** `document.documentElement.scrollWidth` may not exceed
+11. **Nothing overflows sideways.** `document.documentElement.scrollWidth` may not exceed
     `clientWidth` at 1280 px, 1024 px and 768 px wide. Wide content scrolls inside its own box.
 
 ## Free — and this is where the variants are supposed to fight
@@ -80,5 +90,5 @@ collapsed or ranked. Corner language, density, what is one click deep and what i
 - open its port, drive it, then press the theme switch and look again
 - switch the language to EN and back; Dutch compounds are the longer of the two and they must fit
 - tab through the whole design with the mouse untouched, and reach every chart and every control
-- open the hub and check nothing of yours leaked into the other three
+- open the hub and check nothing of yours leaked into the others
 - run the measurement snippet in `NUMBERS.md` and put your numbers in that file

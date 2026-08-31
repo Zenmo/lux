@@ -1,17 +1,53 @@
 /* ===========================================================================
    The lab's own furniture and the shared atoms.
 
+   ── THIS FILE IS DELIBERATELY THIN, AND THAT IS THE POINT ──────────────────
+   The page already links the app's real stylesheets:
+       lux/lux-tokens.css      the tokens
+       lux/lux-components.css  the COMPONENT RECIPES — .lux-panel, .lux-btn,
+                               .lux-seg, .lux-info, .lux-input, .lux-kpi,
+                               .lux-badge, .lux-status, .lux-popover, .lux-hr
+   So the atoms below do not re-invent a button or a panel. They USE the app's
+   classes, and this file only adds what the app has no recipe for: the chart
+   figure, the 7x24 trip grid, the chart board's own tools, and the lab strip.
+
+   That is the whole answer to "make it fit the main dashboard": the portal is
+   not styled to LOOK like the rails, it is built out of the same parts.
+
+   ── WHAT WAS COPIED FROM THE RAILS, AND WHERE IT CAME FROM ─────────────────
+   Z1, the left rail (components/input/ControlPanel.svelte):
+     • a column of --lux-space-3 gaps, each block a .lux-panel with
+       --lux-space-4 padding
+     • headings in the DISPLAY face, 400 / --lux-text-lg / .05em / UPPERCASE —
+       --lux-accent for a panel heading (.z1-heading), --lux-text for a card
+       title with an icon (.z1-card-title)
+     • carrier cards are TINTED: --lux-type-{heat,electricity,transport,ehub}-card
+       in light, color-mix(in srgb, tint 18%, --lux-surface) in dark
+     • a control row is content + an .lux-info button, the button 2px down
+   Z2, the right rail (components/output/ResultsPanel.svelte):
+     • a chosen option is --lux-accent-subtle / --lux-accent with weight 800,
+       never a white card (.rc-opt[aria-selected])
+     • pane labels are 700 / --lux-text-xs / .08em / UPPERCASE / --lux-text-faint
+     • the chart title is the display face in --lux-accent, with the mark in an
+       --lux-accent-subtle chip beside it (.rc-title + .rc-headmark)
+     • key figures are label-left / value-right rows on a hairline, value 800
+       and tabular (.rc-kf__row)
+     • legend marks are 10x10, and a limit is a DASHED rule and a line is a
+       SOLID rule, drawn as background gradients (.rc-mark--dash / --line)
+     • the compute band is --lux-cta-bg on --lux-brand-black (.rc-band)
+
+   THE CORNER SHAPE IS A TOKEN AND IT IS NOT A SINGLE VALUE.
+   --lux-radius-sm/md/lg are FOUR-value shorthands ("6px 0 6px 6px"): the house
+   shape has a square top-right corner. Nesting one inside another shorthand
+   expands to ten values and is invalid CSS — lux-tokens.css says so at length,
+   and tools/corner-audit.mjs fails the build over it. So: use the token bare,
+   or write the four numbers out. Never `var(--lux-radius-md) … 0 0`.
+
    Two families of selector live here and they never mix:
-     .lab-*   the strip above the design, the notes drawer, the page frame.
-              NOT part of any design; a variant may not restyle it.
+     .lab-*   the strip above the design and the notes drawer. NOT part of any
+              design; a variant may not restyle it.
      .w-*     the shared atoms (widgets.js). A variant MAY restyle these, but
               only under its own scope:  [data-var="v2"] .w-card { … }
-              An unprefixed override would leak into the hub's side-by-side
-              view, which is the view the whole study is judged in.
-
-   Colour is tokens only. Not one hex below, except `currentColor` inside SVG.
-   Both themes come free from lux/lux-tokens.css: light is the bare :root-ish
-   `[data-theme="light"]` block there, dark is `.lux-root, [data-theme="dark"]`.
    =========================================================================== */
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -30,20 +66,19 @@ body {
 :focus-visible {
   outline: 2px solid var(--lux-focus);
   outline-offset: 2px;
-  border-radius: 3px;
 }
 
 /* ===========================================================================
-   THE LAB STRIP
+   THE LAB STRIP  (lab furniture — not part of any design)
    =========================================================================== */
 .lab-page { display: flex; flex-direction: column; min-height: 100%; }
 .lab-page[data-bare] .lab-bar { display: none; }
 
-/* THE SAME PER-THEME INK TRAP the variant headers have, and it bit here too because the
-   measurement deliberately scans only `.lab-root *` — the strip is the lab's furniture, not part
-   of any design, so it sits outside the audit and nothing flagged it. --lux-canvas-petrol flips
-   from #5fbcbf (light) to #0f2f31 (dark) while --lux-canvas-petrol-ink stays #1d1d1b, so the dark
-   theme was near-black on near-black. Measured after the fix: 7.58:1 light, 13.9:1 dark. */
+/* THE PER-THEME INK TRAP, and it bit here first. --lux-canvas-petrol flips from
+   #5fbcbf (light) to #0f2f31 (dark) while --lux-canvas-petrol-ink stays #1d1d1b —
+   lux-tokens.css says in as many words that the ink token is "deliberately NOT
+   flipped and is NOT the ink for this dark petrol". Any surface on that token
+   has to declare a per-theme ink. Measured: 7.58:1 light, 13.9:1 dark. */
 .lab-bar {
   --ink: var(--lux-canvas-petrol-ink);
   --sheen: rgb(0 0 0 / 0.07);
@@ -62,6 +97,9 @@ body {
   --sheen-2: rgb(255 255 255 / 0.2);
   --edge: rgb(255 255 255 / 0.28);
 }
+/* The LUX mark, on its own quiet surface. Never filtered, never recoloured:
+   the teal cut measures 2.5:1 on the light petrol and the white cut 2.2:1, so
+   neither reads directly on it. */
 .lab-home {
   display: inline-flex; align-items: center;
   background: var(--lux-surface);
@@ -69,16 +107,15 @@ body {
   text-decoration: none;
 }
 .lab-home:hover { box-shadow: 0 0 0 2px var(--lux-focus); }
+.lab-logo { display: block; height: 18px; width: auto; }
 .lab-name { font-family: var(--lux-font-heading); opacity: 0.95; }
 .lab-warn { font-size: var(--lux-text-xs); opacity: 0.8; margin-inline-start: auto; }
 .lab-right { display: flex; align-items: center; gap: var(--lux-space-1_5); }
 .lab-b, .lab-sel {
   display: inline-flex; align-items: center; gap: 6px;
   min-height: 26px; padding: 3px 8px;
-  background: var(--sheen);
-  color: inherit;
-  border: 1px solid var(--edge);
-  border-radius: var(--lux-radius-sm);
+  background: var(--sheen); color: inherit;
+  border: 1px solid var(--edge); border-radius: var(--lux-radius-sm);
   font: inherit; font-size: var(--lux-text-xs);
   cursor: pointer;
 }
@@ -86,103 +123,103 @@ body {
 .lab-sel { padding-block: 2px; }
 .lab-missing { padding: var(--lux-space-4); color: var(--lux-danger-fg); }
 
+/* The notes drawer is the app's own .lux-drawer recipe, in the lab's namespace. */
 .lab-notes {
-  position: fixed; inset-block: 0; inset-inline-end: 0; width: min(420px, 92vw);
+  position: fixed; inset-block: 0; inset-inline-end: 0; width: 420px; max-width: 92vw;
   z-index: var(--lux-z-drawer);
+  overflow-y: auto; padding: var(--lux-space-5);
   background: var(--lux-surface);
   border-inline-start: 1px solid var(--lux-border);
   box-shadow: var(--lux-shadow-3);
-  overflow: auto; padding: var(--lux-space-4);
 }
 .lab-notes[hidden] { display: none; }
 .lab-notes__h { display: flex; align-items: flex-start; gap: var(--lux-space-2); justify-content: space-between; }
-.lab-notes__h h2 { font-family: var(--lux-font-heading); font-size: var(--lux-text-xl); margin: 0; }
+.lab-notes__h h2 { margin: 0 0 var(--lux-space-3); font: 600 var(--lux-text-xl)/1.2 var(--lux-font-heading); }
 .lab-notes__h .lab-b { background: var(--lux-surface-2); color: var(--lux-text); border-color: var(--lux-border); }
-.lab-notes__tag { color: var(--lux-text-muted); margin: var(--lux-space-2) 0 var(--lux-space-4); }
+.lab-notes__tag { color: var(--lux-text-muted); margin: 0 0 var(--lux-space-4); font-size: var(--lux-text-sm); }
+/* .lux-drawer h3, verbatim. */
 .lab-notes__s h3 {
-  font-family: var(--lux-font-heading); font-size: var(--lux-text-sm);
-  text-transform: uppercase; letter-spacing: 0.06em;
-  color: var(--lux-text-muted); margin: var(--lux-space-4) 0 var(--lux-space-1_5);
+  margin: var(--lux-space-5) 0 var(--lux-space-2);
+  font: 700 var(--lux-text-sm)/1.3 var(--lux-font-body);
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--lux-text-faint);
 }
 .lab-notes__s ul { margin: 0; padding-inline-start: 1.1em; }
-.lab-notes__s li { margin-block: 4px; font-size: var(--lux-text-sm); }
+.lab-notes__s li { margin-block: 4px; font-size: var(--lux-text-sm); color: var(--lux-text-muted); }
 
 .lab-root { flex: 1 1 auto; min-height: 0; display: flex; }
 .lab-root > * { flex: 1 1 auto; min-width: 0; }
 
 /* ===========================================================================
-   ATOMS
+   HEADINGS — the rails' own two, and nothing else.
+   .w-h1  = .z1-heading   : a panel's heading, display face, --lux-accent
+   .w-h2  = .z1-card-title: a card's title, display face, --lux-text, with icon
+   .w-lab = .rc-pane__h   : a pane label, 700/xs/.08em/upper/--lux-text-faint
    =========================================================================== */
+.w-h1 {
+  margin: 0 0 var(--lux-space-3);
+  font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
+  letter-spacing: 0.05em; text-transform: uppercase; color: var(--lux-accent);
+}
+.w-h2 {
+  display: flex; align-items: center; gap: var(--lux-space-2);
+  margin: 0 0 var(--lux-space-4);
+  font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--lux-text);
+}
+.w-h2__ic { display: grid; place-items: center; color: var(--lux-text); }
+.w-h2__n { margin-inline-start: auto; font-family: var(--lux-font-body); font-size: var(--lux-text-xs);
+  font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--lux-text-muted); }
+.w-lab {
+  margin: 0 0 8px;
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--lux-text-faint);
+}
+/* .z1-section — a break inside a card, at body weight, not a pane label. */
+.w-sec { margin: 0; font: 700 var(--lux-text-sm)/1.3 var(--lux-font-body); color: var(--lux-text); }
 
-/* ── buttons ─────────────────────────────────────────────────────────────── */
-.w-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 30px; padding: 5px 12px;
-  border-radius: var(--lux-radius-sm);
+/* ===========================================================================
+   THE TINTED CARRIER CARD — .z1-card, verbatim.
+   The measured tints are LIGHT-theme pixels; in dark the same hue is mixed into
+   the dark surface so the card stays a card and every text token keeps working.
+   =========================================================================== */
+.w-tint {
+  --tint: var(--lux-type-electricity-card);
+  padding: var(--lux-space-4);
   border: 1px solid var(--lux-border);
-  background: var(--lux-surface);
-  color: var(--lux-text);
-  font: inherit; font-size: var(--lux-text-sm); font-weight: 600;
-  cursor: pointer;
-  transition: background var(--lux-transition), border-color var(--lux-transition);
+  border-radius: var(--lux-radius-lg);
+  box-shadow: var(--lux-shadow-1);
+  background: var(--tint);
 }
-.w-btn:hover:not(:disabled) { background: var(--lux-surface-2); border-color: var(--lux-border-strong); }
-.w-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.w-btn[data-variant='cta'] {
-  background: var(--lux-cta-bg); color: var(--lux-brand-black);
-  border-color: transparent; font-weight: 800;
-}
-.w-btn[data-variant='cta']:hover:not(:disabled) { filter: brightness(1.06); }
-.w-btn[data-variant='accent'] {
-  background: var(--lux-accent-fill); color: var(--lux-on-accent); border-color: transparent;
-}
+.w-tint[data-type='heat'] { --tint: var(--lux-type-heat-card); }
+.w-tint[data-type='transport'] { --tint: var(--lux-type-transport-card); }
+.w-tint[data-type='grid'] { --tint: var(--lux-type-ehub-card); }
+[data-theme='dark'] .w-tint { background: color-mix(in srgb, var(--tint) 18%, var(--lux-surface)); }
 
-.w-ib {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 26px; height: 26px; padding: 0;
-  border: 1px solid transparent; border-radius: var(--lux-radius-sm);
-  background: transparent; color: var(--lux-text-muted);
-  cursor: pointer;
-}
-.w-ib:hover { background: var(--lux-surface-2); color: var(--lux-text); border-color: var(--lux-border); }
-.w-ib:disabled { opacity: 0.4; cursor: not-allowed; }
-
-/* ── segmented ───────────────────────────────────────────────────────────── */
-.w-seg {
-  display: inline-flex; flex-wrap: wrap; gap: 3px;
-  padding: 3px; border-radius: var(--lux-radius-sm);
-  background: var(--lux-surface-2);
-}
-.w-seg__b {
-  display: inline-flex; align-items: center; gap: 5px;
-  min-height: 24px; padding: 3px 9px;
-  border: 1px solid transparent; border-radius: 5px;
-  background: transparent; color: var(--lux-text-muted);
-  font: inherit; font-size: var(--lux-text-xs); font-weight: 600;
-  cursor: pointer; white-space: nowrap;
-}
-.w-seg__b:hover:not(:disabled) { color: var(--lux-text); }
-/* Selection changes THREE things: fill, ink and weight. Remove the colour and it still reads. */
-.w-seg__b[data-on] {
-  background: var(--lux-surface); color: var(--lux-text); font-weight: 800;
-  border-color: var(--lux-border); box-shadow: var(--lux-shadow-1);
-}
-.w-seg__b:disabled { opacity: 0.45; cursor: not-allowed; text-decoration: line-through; }
-
-/* ── control rows ────────────────────────────────────────────────────────── */
-.w-row { display: flex; align-items: flex-start; gap: var(--lux-space-2); }
+/* ===========================================================================
+   CONTROL ROWS — .z1-ctl: content, then the ⓘ, the ⓘ two pixels down.
+   =========================================================================== */
+.w-row { display: flex; align-items: flex-start; gap: var(--lux-space-1_5); }
 .w-row > :first-child { flex: 1 1 auto; min-width: 0; }
 .w-row[data-blocked] > :first-child { opacity: 0.55; }
+.w-row .lux-info, .w-row .w-blocked { flex: none; margin-top: 2px; }
 
+/* A blocked control wears the house warning status pill (.lux-status--warning), with ONE change:
+   the fill is opaque. --lux-warning-bg is rgba(230,159,0,0.14), and the pill now lands on the
+   left rail TINTED cards as well as on plain surfaces — measured 4.07:1 on the heat tint, under
+   AA. An opaque surface behind it makes the badge measure the same wherever it is put: 6.9:1
+   light, 11.4:1 dark. The ring keeps it reading as a warning rather than as a plain chip. */
 .w-blocked {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 2px 6px; min-height: 22px;
-  border-radius: var(--lux-radius-full);
-  background: var(--lux-warning-bg); color: var(--lux-warning-fg);
-  font-size: var(--lux-text-xs); font-weight: 700; white-space: nowrap;
-  cursor: help;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: var(--lux-radius-full);
+  background: var(--lux-surface); color: var(--lux-warning-fg);
+  box-shadow: inset 0 0 0 1px var(--lux-warning-fg);
+  font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
+  white-space: nowrap; cursor: help;
 }
 
+/* Sliders. The app draws these in Slider.svelte; the shape below is that row's:
+   label left, value right in tabular figures, the track under it, the range
+   beneath in --lux-text-faint. */
 .w-sl { display: block; }
 .w-sl__h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--lux-space-2); }
 .w-sl__l { font-size: var(--lux-text-sm); font-weight: 600; }
@@ -191,172 +228,188 @@ body {
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .w-sl__i { width: 100%; height: 24px; margin: 4px 0 0; accent-color: var(--lux-accent); }
+/* --lux-text-muted, not --lux-text-faint: these two numbers are the slider RANGE, and the range
+   is the thing that tells you a slider can only move a little and why. On a plain surface faint
+   measures 5.57:1, but on the left rail tinted cards it drops to 4.08:1 — under AA. */
 .w-sl__r {
   display: flex; justify-content: space-between; gap: var(--lux-space-2);
-  font-size: var(--lux-text-xs); color: var(--lux-text-faint);
+  font-size: var(--lux-text-xs); color: var(--lux-text-muted);
   font-variant-numeric: tabular-nums;
 }
 .w-sl__src { font-style: italic; }
 
-/* The row is the <label>, so the target is 28 px tall even though the native glyph is 18 px.
-   WCAG 2.2 target size is met through its spacing exception; NUMBERS.md measures both. */
+/* The row is the <label>, so the target is 28px even though the native glyph is
+   18px. WCAG 2.2 target size is met through its spacing exception; NUMBERS.md
+   measures both. */
 .w-cb { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
 .w-cb input { width: 18px; height: 18px; flex: none; accent-color: var(--lux-accent); }
 .w-cb > span { font-size: var(--lux-text-sm); }
 
 .w-rb { border: 0; margin: 0; padding: 0; min-width: 0; }
-.w-rb legend { font-size: var(--lux-text-sm); font-weight: 600; padding: 0 0 4px; }
+.w-rb legend { padding: 0 0 4px; font-size: var(--lux-text-sm); font-weight: 600; }
 .w-rb__g { display: flex; flex-direction: column; gap: 2px; }
 .w-rb__o { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
 .w-rb__o input { width: 18px; height: 18px; flex: none; accent-color: var(--lux-accent); }
 .w-rb__o > span { font-size: var(--lux-text-sm); }
-/* A refused option loses colour AND gets a line through it AND keeps its reason beside it. */
+/* A refused option loses colour AND is struck through AND keeps its reason beside it. */
 .w-rb__o[data-off] { cursor: not-allowed; }
 .w-rb__o[data-off] > span { opacity: 0.55; text-decoration: line-through; }
 
 .w-combo, .w-eb { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .w-combo label, .w-eb label { font-size: var(--lux-text-sm); font-weight: 600; }
-.w-combo__i, .w-eb input {
-  flex: 1 1 140px; min-width: 0; min-height: 30px;
-  padding: 4px 8px; border-radius: var(--lux-radius-sm);
-  border: 1px solid var(--lux-border);
-  background: var(--lux-surface); color: var(--lux-text);
-  font: inherit; font-size: var(--lux-text-sm);
-}
+.w-combo .lux-input, .w-eb .lux-input { flex: 1 1 140px; min-width: 0; }
 .w-eb__u { font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
 
-/* ── capacity table ──────────────────────────────────────────────────────── */
+/* ===========================================================================
+   CONNECTION CAPACITY TABLE — gr_TableConnectionCapacity + gr_table_nfato
+   =========================================================================== */
 .w-cap { border-collapse: collapse; width: 100%; font-size: var(--lux-text-sm); }
 .w-cap th, .w-cap td { padding: 4px 8px; text-align: start; }
 .w-cap thead th {
-  font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
-  text-transform: uppercase; letter-spacing: 0.05em;
-  color: var(--lux-text-muted); border-bottom: 1px solid var(--lux-border);
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--lux-text-faint); border-bottom: 1px solid var(--lux-border);
+  padding-bottom: 6px;
 }
 .w-cap tbody th { font-weight: 600; }
 .w-cap .num { text-align: end; font-variant-numeric: tabular-nums; font-family: var(--lux-font-mono); }
 .w-cap tbody tr + tr th, .w-cap tbody tr + tr td { border-top: 1px solid var(--lux-border); }
 .w-cap__nfato th { display: flex; align-items: center; gap: 6px; }
-/* Sign is carried by the leading + / − in the text as well as by the colour. */
+/* The sign is carried by the leading + / − as well as by the colour. */
 .w-cap__nfato td[data-sign='up'] { color: var(--lux-success-fg); font-weight: 700; }
 .w-cap__nfato td[data-sign='down'] { color: var(--lux-danger-fg); font-weight: 700; }
 .w-cap__why { display: inline-flex; color: var(--lux-text-muted); cursor: help; }
 
-/* ── chart card ──────────────────────────────────────────────────────────── */
+/* ===========================================================================
+   THE CHART CARD — the shape of .rc-canvas / .rc-head / .rc-body.
+   =========================================================================== */
 .w-card {
-  display: flex; flex-direction: column; gap: var(--lux-space-2);
+  display: flex; flex-direction: column; gap: 10px;
   min-width: 0;
-  padding: var(--lux-space-3);
+  padding: var(--lux-space-4);
   background: var(--lux-surface);
   border: 1px solid var(--lux-border);
-  border-radius: var(--lux-radius-md);
+  border-radius: var(--lux-radius-lg);
+  box-shadow: var(--lux-shadow-1);
 }
-.w-card__h { display: flex; align-items: center; gap: 6px; }
+/* .rc-head: the mark in its accent chip, then the title, then the tools. */
+.w-card__h { display: flex; align-items: center; gap: 9px; }
+.w-card__mark {
+  flex: none; display: inline-flex; padding: 5px;
+  background: var(--lux-accent-subtle); color: var(--lux-accent);
+  border-radius: var(--lux-radius-sm);
+}
+/* .rc-title, verbatim: the display face, uppercase, in the accent. */
 .w-card__t {
   margin: 0; flex: 1 1 auto; min-width: 0;
-  font-family: var(--lux-font-heading); font-size: var(--lux-text-base); font-weight: 700;
+  font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
+  text-transform: uppercase; letter-spacing: 0.05em; color: var(--lux-accent);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .w-card__tools { display: flex; gap: 2px; flex: none; }
 .w-card__sel { display: flex; flex-wrap: wrap; gap: var(--lux-space-1_5); }
-/* The chart box is measured, then drawn at that pixel width (draw.js). The svg therefore carries
-   real width/height attributes and must NOT be re-scaled by CSS, or the 12 px floor moves again. */
+/* The chart box is measured, then drawn at that pixel width (draw.js). The svg
+   carries real width/height attributes and must NOT be re-scaled by CSS, or the
+   12px text floor moves with it. */
 .w-card__fig { width: 100%; min-height: 150px; }
 .w-card__fig .cx { display: block; max-width: 100%; height: auto; }
-/* Same measured fix as the compute bar: the tint marks the state, the page ink carries the words. */
+/* The stale line is the scope band's shape: a statement about the card, on the
+   panel's own surface, with the warning edge to say which kind of statement. */
 .w-card__stale {
-  margin: 0; padding: 5px 8px; border-radius: var(--lux-radius-sm);
+  margin: 0; padding: 6px 10px;
   background: var(--lux-warning-bg); color: var(--lux-text);
   border-inline-start: 3px solid var(--lux-warning-fg);
+  border-radius: var(--lux-radius-sm);
   font-size: var(--lux-text-xs); font-weight: 600;
 }
 
-/* Chart text: the two sizes the SVG uses. The viewBox is drawn at the box's MEASURED pixel width,
-   so one viewBox unit is one CSS pixel and 12px here really is 12px on screen — at every card
-   width, in every column count. Keep FS in draw.js in step with this number. */
+/* Chart text: the two sizes the SVG uses. The viewBox is drawn at the box's
+   MEASURED pixel width, so one viewBox unit is one CSS pixel and 12px here
+   really is 12px on screen. Keep FS in draw.js in step with this number. */
 .cx-t { font-family: var(--lux-font-body); font-size: 12px; }
 .cx-big { font-family: var(--lux-font-heading); font-size: 22px; font-weight: 700; }
 .cx-ax text { paint-order: stroke; }
 
-.w-legend { display: flex; flex-wrap: wrap; gap: var(--lux-space-1) var(--lux-space-3); list-style: none; margin: 0; padding: 0; }
-.w-legend__i { display: inline-flex; align-items: center; gap: 5px; font-size: var(--lux-text-xs); }
-/* One swatch element, three marks. `--sw` is the series colour; the shape says what kind of mark
-   it is, so colour is never the only thing telling two series apart. */
-.w-legend__s { width: 12px; height: 12px; flex: none; background: var(--sw); border-radius: 2px; }
+/* ── legend — .rc-legend / .rc-mark / .rc-lname / .rc-lval ────────────────── */
+.w-legend {
+  display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0;
+  margin: 4px 0 0; padding: 0; list-style: none;
+}
+.w-legend__i { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 1px 0; font-size: var(--lux-text-xs); }
+/* One element, three marks — .rc-mark and its --dash / --line variants. A limit
+   is a dashed rule and an area is a filled square, so two series stay tellable
+   apart with no colour difference at all. */
+.w-legend__s {
+  display: inline-block; width: 10px; height: 10px; flex: none; align-self: center;
+  border-radius: 2px; background: var(--sw); color: var(--sw);
+}
 .w-legend__s[data-mark='dash'] {
-  height: 0; border-radius: 0; background: none;
-  border-top: 3px dashed var(--sw); align-self: center;
+  border-radius: 0; background-color: transparent;
+  background-image: repeating-linear-gradient(to right, currentColor 0 4px, transparent 4px 7px);
+  background-size: 100% 2px; background-position: 0 50%; background-repeat: no-repeat;
 }
 .w-legend__s[data-mark='hatch'] {
-  background: repeating-linear-gradient(45deg, var(--sw) 0 2px, transparent 2px 5px);
-  outline: 1px solid var(--sw); outline-offset: -1px;
+  background-image: repeating-linear-gradient(45deg, transparent 0 2px, var(--lux-surface) 2px 3px);
 }
-.w-legend__n { color: var(--lux-text-muted); }
-.w-legend__v { font-variant-numeric: tabular-nums; font-weight: 700; }
+.w-legend__n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lux-text); }
+.w-legend__v { margin-inline-start: auto; font-variant-numeric: tabular-nums; color: var(--lux-text-muted); white-space: nowrap; }
 
-.w-kpis {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: var(--lux-space-2); margin: 0;
+/* ── key figures — .rc-kf: label left, value right, on a hairline ─────────── */
+.w-kpis { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; margin: 0; }
+.w-kpis__h {
+  grid-column: 1 / -1; margin: 0 0 2px;
+  font: 700 var(--lux-text-xs)/1.3 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--lux-text-faint);
 }
-.w-kpis dt { font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
-.w-kpis dd {
-  margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-lg); font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.w-kpi {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  padding: 3px 0; border-bottom: 1px solid var(--lux-border);
+  font-size: var(--lux-text-sm);
 }
-/* The grid must keep dt/dd paired in a column, so each pair is its own cell stack. */
-.w-kpis { grid-auto-flow: column; grid-template-rows: auto auto; grid-template-columns: none;
-  grid-auto-columns: minmax(92px, 1fr); overflow-x: auto; }
+.w-kpi:nth-last-of-type(-n + 2) { border-bottom: 0; }
+.w-kpi__l { color: var(--lux-text-muted); min-width: 0; }
+.w-kpi__v { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--lux-text); }
 
-.w-filler {
-  color: var(--lux-warning-fg); font-weight: 800; cursor: help;
-  text-decoration: none; margin-inline-start: 2px;
-}
+.w-filler { color: var(--lux-warning-fg); font-weight: 800; cursor: help; text-decoration: none; margin-inline-start: 2px; }
 
-/* ── picker ──────────────────────────────────────────────────────────────── */
+/* ===========================================================================
+   THE CHART PICKER — the search pane's shape (.rc-field / .rc-slist / .rc-srow)
+   =========================================================================== */
 .w-pick { display: flex; flex-direction: column; gap: var(--lux-space-2); width: min(360px, 90vw); }
-.w-pick__q {
-  min-height: 32px; padding: 5px 9px;
-  border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
-  background: var(--lux-surface); color: var(--lux-text); font: inherit; font-size: var(--lux-text-sm);
-}
-.w-pick__l { display: flex; flex-direction: column; gap: 2px; max-height: 46vh; overflow: auto; }
+.w-pick__l { display: flex; flex-direction: column; gap: 1px; max-height: 46vh; overflow-y: auto; scrollbar-width: thin; }
 .w-pick__m {
-  display: flex; align-items: center; gap: 6px; margin: var(--lux-space-2) 0 2px;
-  font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
-  text-transform: uppercase; letter-spacing: 0.06em; color: var(--lux-text-muted);
+  display: flex; align-items: center; gap: 6px; margin: var(--lux-space-3) 0 2px;
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--lux-text-faint);
 }
 .w-pick__i {
-  display: grid; grid-template-columns: 16px 1fr auto; align-items: center;
-  gap: 4px 8px; text-align: start;
-  min-height: 34px; padding: 5px 8px;
-  border: 1px solid transparent; border-radius: var(--lux-radius-sm);
+  display: grid; grid-template-columns: 18px 1fr auto; align-items: center;
+  gap: 3px 8px; text-align: start;
+  min-height: 30px; padding: 4px 8px;
+  border: 0; border-radius: var(--lux-radius-sm);
   background: transparent; color: var(--lux-text); font: inherit; cursor: pointer;
 }
-.w-pick__i:hover { background: var(--lux-highlight-subtle); border-color: var(--lux-border); }
+.w-pick__i:hover { background: var(--lux-surface-2); }
 .w-pick__n { font-size: var(--lux-text-sm); font-weight: 600; }
-.w-pick__d { grid-column: 2 / -1; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
-.w-pick__new {
-  grid-row: 1; font-size: var(--lux-text-xs); font-weight: 800;
-  color: var(--lux-accent-strong);
-}
-.w-pick__none { font-size: var(--lux-text-sm); color: var(--lux-text-muted); }
+.w-pick__d { grid-column: 2 / -1; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+.w-pick__new { grid-row: 1; font-size: var(--lux-text-xs); font-weight: 800; color: var(--lux-accent); }
+.w-pick__none { margin: 4px 0; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
 .w-presets { display: flex; flex-wrap: wrap; gap: var(--lux-space-1_5); }
 
-/* ── compute bar ─────────────────────────────────────────────────────────── */
+/* ===========================================================================
+   THE COMPUTE BAND — .rc-band, welded to the top of the results.
+   =========================================================================== */
 .w-run {
-  display: flex; align-items: center; gap: var(--lux-space-2); flex-wrap: wrap;
-  padding: var(--lux-space-2) var(--lux-space-3);
-  border-radius: var(--lux-radius-sm);
-  background: var(--lux-surface-2);
-  border: 1px solid var(--lux-border);
+  display: flex; align-items: center; gap: var(--lux-space-3); flex-wrap: wrap;
+  min-height: 36px; padding: 8px 12px;
+  background: var(--lux-cta-bg); color: var(--lux-brand-black);
+  border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
 }
-.w-run__msg { flex: 1 1 auto; min-width: 0; font-size: var(--lux-text-sm); }
+.w-run__msg { flex: 1 1 auto; min-width: 0; font-size: var(--lux-text-sm); font-weight: 600; }
 /* State changes the words AND the fill AND a left edge — three carriers.
-   MEASURED FIX: the ink used to be --lux-warning-fg on --lux-warning-bg, which composites to
-   4.25:1 over --lux-surface-2 — under AA, on the single most important sentence in the portal
-   ("these results are older than the settings above them"). The tint and the edge carry the
-   state; the sentence itself takes the page ink and measures 13.9:1. The same applies to the
-   busy state, which had the same shape of problem in --lux-info-*. */
+   MEASURED: the ink used to be --lux-warning-fg on --lux-warning-bg, which
+   composites to 4.25:1 — under AA, on the most important sentence in the
+   portal. The tint and the edge carry the state; the words take the page ink. */
 .w-run[data-state='stale'] {
   background: var(--lux-warning-bg); color: var(--lux-text);
   border-inline-start: 4px solid var(--lux-warning-fg);
@@ -365,12 +418,18 @@ body {
   background: var(--lux-info-bg); color: var(--lux-text);
   border-inline-start: 4px solid var(--lux-info-fg);
 }
-.w-cov { margin: 0; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
+.w-cov { margin: 0; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
 
-/* ── trip configurator ───────────────────────────────────────────────────── */
+/* ===========================================================================
+   THE TRIP CONFIGURATOR — 7 x 24. The app has no recipe for this; the original
+   drew 168 rectangles by hand.
+   =========================================================================== */
 .w-trip { display: flex; flex-direction: column; gap: var(--lux-space-3); min-width: 0; }
 .w-trip__h1 { display: flex; align-items: center; justify-content: space-between; gap: var(--lux-space-2); }
-.w-trip__h1 h2 { margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-lg); }
+.w-trip__h1 h2 {
+  margin: 0; font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
+  text-transform: uppercase; letter-spacing: 0.05em; color: var(--lux-accent);
+}
 .w-trip__body { display: flex; flex-direction: column; gap: var(--lux-space-2); }
 .w-trip__hours, .w-trip__row { display: grid; grid-template-columns: 34px repeat(24, 1fr); gap: 2px; align-items: center; }
 .w-trip__grid { display: flex; flex-direction: column; gap: 2px; }
@@ -381,59 +440,61 @@ body {
   border: 1px solid var(--lux-border); border-radius: 3px;
   background: var(--lux-surface-2); cursor: pointer;
 }
-/* On/off is fill AND a check-mark glyph, so the grid reads without colour. */
-.w-trip__c[data-on] { background: var(--dv-ev); border-color: var(--dv-ev); }
+/* On/off is fill AND a glyph, so the grid reads without colour. */
+.w-trip__c[data-on] { background: var(--lux-accent-fill); border-color: var(--lux-accent-fill); }
 .w-trip__c[data-on]::after { content: '·'; color: var(--lux-on-accent); font-weight: 900; }
 .w-trip__c[data-off] { opacity: 0.35; cursor: not-allowed; }
 .w-trip__days { display: flex; flex-wrap: wrap; gap: var(--lux-space-2) var(--lux-space-3); }
 .w-trip__f { display: flex; flex-wrap: wrap; gap: var(--lux-space-2); justify-content: flex-end; }
 
-/* ── paused ──────────────────────────────────────────────────────────────── */
+/* ── the paused connection — the scope band's shape ──────────────────────── */
 .w-paused {
   display: flex; flex-direction: column; gap: var(--lux-space-2); align-items: flex-start;
   padding: var(--lux-space-3);
+  background: var(--lux-warning-bg); color: var(--lux-text);
+  border-inline-start: 4px solid var(--lux-warning-fg);
   border-radius: var(--lux-radius-sm);
-  background: var(--lux-warning-dialog-bg); color: var(--lux-warning-dialog-fg);
 }
 .w-paused p { margin: 0; font-size: var(--lux-text-sm); }
-
-/* ── tooltip and popover ─────────────────────────────────────────────────── */
-.w-tip {
-  position: fixed; z-index: var(--lux-z-popover);
-  transform: translate(-50%, -100%);
-  max-width: 280px; padding: 5px 8px;
-  border-radius: var(--lux-radius-sm);
-  background: var(--lux-info-popover-bg); color: var(--lux-info-popover-fg);
-  font-size: var(--lux-text-xs); line-height: 1.35;
-  pointer-events: none; opacity: 0; transition: opacity var(--lux-transition);
-}
-.w-tip[data-on] { opacity: 1; }
-.w-pop {
-  position: fixed; z-index: var(--lux-z-popover);
-  max-width: min(420px, 92vw); padding: var(--lux-space-3) var(--lux-space-5) var(--lux-space-3) var(--lux-space-3);
-  border-radius: var(--lux-radius-md);
-  background: var(--lux-surface); color: var(--lux-text);
-  border: 1px solid var(--lux-border); box-shadow: var(--lux-shadow-2);
-  font-size: var(--lux-text-sm);
-}
-.w-pop p { margin: 0; }
-.w-pop__x { position: absolute; inset-block-start: 4px; inset-inline-end: 4px;
-  width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
-  border: 0; background: transparent; color: var(--lux-text-muted); cursor: pointer; }
-
-@media (prefers-reduced-motion: reduce) {
-  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
-}
+.w-paused strong { font-weight: 700; }
 
 /* ── the map backdrop (variants 2 and 3) ─────────────────────────────────── */
 .w-map { position: absolute; inset: 0; overflow: hidden; }
 .w-map svg { width: 100%; height: 100%; display: block; }
-/* A wash over the basemap, so the portal in front is what the eye lands on. The wash is the
-   page background at partial alpha, which means it follows the theme with no second colour. */
-.w-map[data-dim]::after {
-  content: ''; position: absolute; inset: 0;
-  background: var(--lux-bg); opacity: 0.68;
+/* A wash over the basemap, so the portal in front is what the eye lands on. The
+   wash is the page background at partial alpha, so it follows the theme. */
+.w-map[data-dim]::after { content: ''; position: absolute; inset: 0; background: var(--lux-bg); opacity: 0.68; }
+
+/* ── tooltip and popover — .lux-maptip and .lux-popover ──────────────────── */
+.w-tip {
+  position: fixed; z-index: var(--lux-z-popover); pointer-events: none;
+  transform: translate(-50%, -100%);
+  max-width: 260px; padding: 8px 10px;
+  background: var(--lux-overlay); color: var(--lux-text);
+  border: 1px solid var(--lux-border-strong); border-radius: var(--lux-radius-sm);
+  box-shadow: var(--lux-shadow-2);
+  font-size: var(--lux-text-xs); line-height: 1.45;
+  opacity: 0; transition: opacity var(--lux-transition);
 }
+.w-tip[data-on] { opacity: 1; }
+/* .lux-popover, with the brand corner: one wide rounded corner, bottom-left. */
+.w-pop {
+  position: fixed; z-index: var(--lux-z-popover);
+  width: 300px; max-width: 90vw;
+  padding: var(--lux-space-4) var(--lux-space-5) var(--lux-space-4) var(--lux-space-4);
+  background: var(--lux-overlay); color: var(--lux-text);
+  border: 1px solid var(--lux-border-strong);
+  border-radius: var(--lux-radius-brand);
+  box-shadow: var(--lux-shadow-2);
+  font-size: var(--lux-text-sm);
+}
+.w-pop p { margin: 0; color: var(--lux-text-muted); }
+.w-pop__x {
+  position: absolute; inset-block-start: 6px; inset-inline-end: 6px;
+  width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: var(--lux-text-faint); cursor: pointer;
+}
+.w-pop__x:hover { color: var(--lux-text); }
 
 /* ── the error screen (gr_errorScreen) ───────────────────────────────────── */
 .w-err {
@@ -442,15 +503,27 @@ body {
   background: var(--lux-backdrop);
 }
 .w-err__box {
-  width: min(460px, 94vw);
-  padding: var(--lux-space-4);
+  width: min(460px, 94vw); padding: var(--lux-space-5);
   background: var(--lux-warning-dialog-bg); color: var(--lux-warning-dialog-fg);
-  border-radius: var(--lux-radius-md);
+  border-radius: var(--lux-radius-brand);
   box-shadow: var(--lux-shadow-3);
 }
-.w-err__t { margin: 0 0 var(--lux-space-2); font-family: var(--lux-font-heading); font-size: var(--lux-text-lg); }
+.w-err__t { margin: 0 0 var(--lux-space-2); font: 600 var(--lux-text-lg)/1.2 var(--lux-font-heading); }
 .w-err__m { margin: 0; font-size: var(--lux-text-sm); }
 .w-err__f { display: flex; justify-content: flex-end; margin-top: var(--lux-space-4); }
 
-/* The LUX mark, on its own quiet surface. Never filtered, never recoloured. */
-.lab-logo { display: block; height: 18px; width: auto; }
+/* ── icon button — small, quiet, the reading tools' shape (.rc-tool) ─────── */
+.w-ib {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0;
+  border: 1px solid transparent; border-radius: var(--lux-radius-sm);
+  background: transparent; color: var(--lux-text-faint);
+  cursor: pointer;
+  transition: color var(--lux-transition), border-color var(--lux-transition), background var(--lux-transition);
+}
+.w-ib:hover { color: var(--lux-accent-strong); border-color: var(--lux-accent-border); background: var(--lux-accent-subtle); }
+.w-ib:disabled { opacity: 0.4; cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

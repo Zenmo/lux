@@ -1,8 +1,8 @@
 @echo off
 REM ===========================================================================
 REM  Bedrijfsportaal - ontwerpstudie (issue #143). Double-click this file.
-REM  Starts one small local server with five listeners and opens the hub:
-REM      5190 hub   5191 Werkblad   5192 Overlay   5193 Lade   5194 Vergelijker
+REM  Starts one small local server, one listener per design plus the hub:
+REM      5190 hub   5191 Werkblad   5192 Overlay   5193 Vergelijker
 REM  It touches nothing in the app: no build, no dev server, no engine, no network.
 REM  Close this black window to stop it.
 REM ===========================================================================

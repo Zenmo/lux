@@ -38,7 +38,8 @@ import {
   S, set, removeChart, addSubject, removeSubject, takeSnapshot, optsFor, subjectLabel, cardOf, cardSet,
 } from '../lab/state.js'
 import {
-  el, icon, iconButton, segmented, controlRow, capacityTable, chartCard, chartPicker, runBar, coverageNote, tripDialog, pausedNotice, popover, errorDialog, pauseButton,
+  el, icon, iconButton, button, segmented, controlRow, capacityTable, chartCard, chartPicker,
+  runBar, coverageNote, tripDialog, pausedNotice, popover, errorDialog, pauseButton,
 } from '../lab/widgets.js'
 
 const ID = 'v4'
@@ -56,9 +57,8 @@ function subjectChoices() {
 function header() {
   const gc = OWNED.find((c) => c.id === S.gc) || OWNED[0]
   return el('header.v4__top', null, [
-    el('button.w-btn', {
-      type: 'button', 'data-variant': 'quiet', 'data-control': 'button_returnToMainUI',
-    }, [icon('left', 14), el('span', { text: t('portal.back') })]),
+    button(t('portal.back'), 'secondary',
+      { icon: 'left', onclick: () => {}, attrs: { 'data-control': 'button_returnToMainUI' } }),
     el('div.v4__who', null, [
       el('p.v4__kicker', { text: t('portal.title') + ' · ' + t('cmp.title') }),
       el('h1.v4__name', { text: COMPANY.owner }),
@@ -66,7 +66,7 @@ function header() {
     ]),
     el('div.v4__gc', null, [
       el('label.v4__gclab', { for: 'v4-gc', text: t('portal.selectGc') }),
-      el('select.w-combo__i', { id: 'v4-gc', 'data-control': 'cb_selectGC', onchange: (e) => set({ gc: e.target.value }) },
+      el('select.lux-input', { id: 'v4-gc', 'data-control': 'cb_selectGC', onchange: (e) => set({ gc: e.target.value }) },
         OWNED.map((c) => el('option', { value: c.id, selected: c.id === S.gc, text: c.label }))),
     ]),
     el('div.v4__cap', null, [capacityTable()]),
@@ -79,9 +79,7 @@ function rail() {
   const r = el('aside.v4__rail', { 'aria-label': t('portal.settings') })
   r.appendChild(el('div.v4__runwrap', null, [
     runBar(),
-    el('button.w-btn', {
-      type: 'button', 'data-variant': 'accent', onclick: takeSnapshot,
-    }, [icon('pin', 14), el('span', { text: t('cmp.takeSnapshot') })]),
+    button(t('cmp.takeSnapshot'), 'primary', { icon: 'pin', onclick: takeSnapshot }),
   ]))
   const paused = pausedNotice()
   if (paused) r.appendChild(paused)
@@ -97,7 +95,7 @@ function rail() {
             el('span.v4__vehn', { text: tf('veh.count', { n: COMPANY.fleet[v.type] }) }),
           ]),
           ...v.ids.map((id) => controlRow(id, { disabled: off })),
-          controlRow(v.button, { variant: 'quiet', disabled: off, onclick: () => set({ tripDialog: v.type }) }),
+          controlRow(v.button, { variant: 'ghost', disabled: off, onclick: () => set({ tripDialog: v.type }) }),
         ]))
       })
     } else if (g.id === 'run') {
@@ -129,14 +127,11 @@ function addColumnButton() {
       const box = el('div.v4__pickcol')
       box.appendChild(el('p.v4__pickh', { text: t('cmp.pickSubject') }))
       subjectChoices().filter((c) => !S.compare.includes(c.id)).forEach((c) => {
-        box.appendChild(el('button.w-btn', {
-          type: 'button', 'data-variant': 'quiet',
-          onclick: () => { addSubject(c.id) },
-        }, [el('span', { text: c.label || t(c.labelKey) })]))
+        box.appendChild(button(c.label || t(c.labelKey), 'secondary',
+          { small: true, onclick: () => { addSubject(c.id) } }))
       })
-      box.appendChild(el('button.w-btn', {
-        type: 'button', 'data-variant': 'accent', onclick: takeSnapshot,
-      }, [icon('pin', 14), el('span', { text: t('cmp.takeSnapshot') })]))
+      box.appendChild(button(t('cmp.takeSnapshot'), 'primary',
+        { icon: 'pin', small: true, onclick: takeSnapshot }))
       popover(e.currentTarget, null, box)
     },
   }, [icon('plus', 14), el('span', { text: t('cmp.addColumn') })])
@@ -195,18 +190,16 @@ function matrix() {
 
 function tools() {
   return el('div.v4__tools', null, [
-    el('button.w-btn', {
-      type: 'button', 'data-variant': 'accent',
-      onclick: (e) => popover(e.currentTarget, null, chartPicker(() => {})),
-    }, [icon('plus', 14), el('span', { text: t('cmp.addRow') })]),
+    button(t('cmp.addRow'), 'primary',
+      { icon: 'plus', onclick: (e) => popover(e.currentTarget, null, chartPicker(() => {})) }),
     el('div.v4__spacer'),
     el('span.v4__count', {
       text: tf('board.count', { n: S.board.length, total: CHARTS.length }) + ' × ' + S.compare.length,
     }),
-    el('button.w-btn', {
-      type: 'button', 'data-variant': 'quiet', 'aria-pressed': S.showKpis ? 'true' : 'false',
-      onclick: () => set({ showKpis: !S.showKpis }),
-    }, [el('span', { text: S.showKpis ? t('kpi.hide') : t('kpi.show') })]),
+    button(S.showKpis ? t('kpi.hide') : t('kpi.show'), 'secondary', {
+      small: true, onclick: () => set({ showKpis: !S.showKpis }),
+      attrs: { 'aria-pressed': S.showKpis ? 'true' : 'false' },
+    }),
   ])
 }
 

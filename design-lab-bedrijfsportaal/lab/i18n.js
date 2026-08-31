@@ -245,6 +245,7 @@ const S = {
   'kpi.overContract':     ['Boven contract', 'Over contract'],
   'kpi.co2':              ['CO₂-uitstoot', 'CO₂ emissions'],
   'kpi.totalCost':        ['Totale kosten', 'Total cost'],
+  'kpi.title':            ['Kengetallen', 'Key figures'],
   'kpi.hide':             ['Kengetallen verbergen', 'Hide key figures'],
   'kpi.show':             ['Kengetallen tonen', 'Show key figures'],
 

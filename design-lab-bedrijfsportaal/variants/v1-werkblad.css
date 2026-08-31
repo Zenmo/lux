@@ -1,7 +1,11 @@
 /* ===========================================================================
-   Variant 1 — Werkblad. Every selector is scoped to [data-var="v1"], so
-   nothing here can reach the other three designs in the hub's side-by-side
-   view. Colour is tokens only.
+   Variant 1 — Werkblad. Scoped to [data-var="v1"]; tokens only.
+
+   Almost everything visual now comes from the app itself: .lux-panel for the
+   blocks, .lux-btn for the buttons, .lux-seg for the choice lists, .lux-info
+   for the ⓘ, and .w-tint (= the left rail's .z1-card) for the carrier cards.
+   What is left here is LAYOUT — where the rail sits, how wide the board is,
+   how the header is composed — which is the part this variant is arguing about.
    =========================================================================== */
 
 [data-var='v1'] .v1 {
@@ -10,13 +14,14 @@
   background: var(--lux-bg);
 }
 
-/* ── header ──────────────────────────────────────────────────────────────── */
-/* THE BAND'S INK IS PER THEME, and that is not a detail.
-   --lux-canvas-petrol is #5fbcbf in the light theme and #0f2f31 in the dark one — the SAME token
-   flips from a light surface to a dark one. Its companion --lux-canvas-petrol-ink (#1d1d1b) is AA
-   on the light petrol only; lux-tokens.css says in as many words that text on the dark petrol uses
-   --lux-text instead. So the band declares its own --ink and --sheen and everything on it inherits
-   them, rather than each rule guessing. Measured, exact token hexes:
+/* ── header ──────────────────────────────────────────────────────────────────
+   THE BAND'S INK IS PER THEME, and that is not a detail. --lux-canvas-petrol is
+   #5fbcbf in the light theme and #0f2f31 in the dark one — the SAME token flips
+   from a light surface to a dark one. Its companion --lux-canvas-petrol-ink
+   (#1d1d1b) is AA on the light petrol only; lux-tokens.css says in as many words
+   that text on the dark petrol uses --lux-text instead. So the band declares its
+   own --ink and everything on it inherits, rather than each rule guessing.
+   MEASURED, exact token hexes:
      light  #1d1d1b on #5fbcbf = 7.58:1     dark  #f4f3f0 on #0f2f31 = 13.9:1  */
 [data-var='v1'] .v1__top {
   --ink: var(--lux-canvas-petrol-ink);
@@ -24,7 +29,7 @@
   --sheen-2: rgb(0 0 0 / 0.14);
   --edge: rgb(0 0 0 / 0.22);
   display: grid;
-  grid-template-columns: auto minmax(200px, 1fr) minmax(190px, auto) minmax(240px, auto);
+  grid-template-columns: auto minmax(260px, 1.6fr) minmax(200px, 1fr) minmax(250px, auto);
   align-items: center;
   gap: var(--lux-space-3) var(--lux-space-5);
   padding: var(--lux-space-3) var(--lux-space-4);
@@ -37,123 +42,118 @@
   --sheen-2: rgb(255 255 255 / 0.2);
   --edge: rgb(255 255 255 / 0.28);
 }
-[data-var='v1'] .v1__top .w-btn {
+[data-var='v1'] .v1__top .lux-btn--secondary {
   background: var(--sheen); color: inherit; border-color: var(--edge);
 }
-[data-var='v1'] .v1__top .w-btn:hover { background: var(--sheen-2); }
-[data-var='v1'] .v1__kicker {
-  margin: 0; font-family: var(--lux-font-heading); font-size: var(--lux-text-xs);
-  text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.82;
-}
-[data-var='v1'] .v1__name {
-  margin: 0; font-family: var(--lux-font-display); font-size: var(--lux-text-2xl);
-  line-height: 1.05; letter-spacing: 0.01em;
-}
-[data-var='v1'] .v1__addr { margin: 2px 0 0; font-size: var(--lux-text-sm); opacity: 0.88; }
-[data-var='v1'] .v1__picklab {
-  display: block; font-size: var(--lux-text-xs); text-transform: uppercase;
-  letter-spacing: 0.06em; opacity: 0.82; margin-bottom: 3px;
-}
-[data-var='v1'] .v1__pick .w-combo__i {
-  width: 100%; background: var(--lux-surface); color: var(--lux-text);
-  border-color: var(--edge);
-}
+[data-var='v1'] .v1__top .lux-btn--secondary:hover { background: var(--sheen-2); color: inherit; }
 
-/* The capacity table is a CARD ON the band, not text on it. Putting the table's own ink straight
-   on the petrol would put --lux-success-fg / --lux-danger-fg (the NFATO signs) at ~2.6:1 against
-   #5fbcbf, and those two are the numbers the row exists for. On a surface they are the app's own
-   pairing and measure as they do everywhere else. */
+/* The kicker and the name are the left rail's heading pair, one size up: the
+   display face in caps for the name, a pane label above it. */
+[data-var='v1'] .v1__kicker {
+  margin: 0;
+  font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+  letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85;
+}
+/* The display face is BLOCK CAPS and very wide; at --lux-text-2xl a normal company name took
+   three lines in this column. --lux-text-xl is the size the rails' own headings use one step up
+   from .z1-heading, and it fits a real name on one or two. */
+[data-var='v1'] .v1__name {
+  margin: 2px 0 0;
+  font: 400 var(--lux-text-xl)/1.1 var(--lux-font-display);
+  letter-spacing: 0.03em; text-transform: uppercase;
+}
+[data-var='v1'] .v1__addr { margin: 2px 0 0; font-size: var(--lux-text-sm); }
+[data-var='v1'] .v1__picklab { color: inherit; opacity: 0.85; }
+[data-var='v1'] .v1__pick .lux-input { width: 100%; border-color: var(--edge); }
+
+/* The capacity table is a CARD ON the band, not text on it. Its own ink on the
+   petrol would put --lux-success-fg / --lux-danger-fg (the NFATO signs) at
+   ~2.6:1 against #5fbcbf, and those two are the numbers the row exists for. */
 [data-var='v1'] .v1__cap {
   background: var(--lux-surface); color: var(--lux-text);
-  border-radius: var(--lux-radius-sm);
-  padding: var(--lux-space-1_5) var(--lux-space-2);
+  border-radius: var(--lux-radius-md);
+  padding: var(--lux-space-2) var(--lux-space-3);
   box-shadow: var(--lux-shadow-1);
 }
 
-/* ── body ────────────────────────────────────────────────────────────────── */
+/* ── body: the two rails of the main screen, at the portal's own widths ───── */
 [data-var='v1'] .v1__body {
   display: grid;
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  grid-template-columns: minmax(280px, var(--lux-rail-left-w, 340px)) minmax(0, 1fr);
   gap: var(--lux-zone-gap, 12px);
-  padding: var(--lux-space-3);
+  padding: var(--lux-zone-gap, 12px);
   align-items: start;
   min-height: 0;
 }
 
+/* .z1: a column of --lux-space-3 gaps. */
 [data-var='v1'] .v1__rail {
-  display: flex; flex-direction: column; gap: var(--lux-space-2);
+  display: flex; flex-direction: column; gap: var(--lux-space-3);
   position: sticky; top: var(--lux-space-3);
-  max-height: calc(100vh - 168px); overflow: auto;
+  max-height: calc(100vh - 168px); overflow-y: auto;
+  scrollbar-width: thin;
   padding-inline-end: 2px;
 }
 [data-var='v1'] .v1__runwrap { position: sticky; top: 0; z-index: 2; }
-[data-var='v1'] .v1__scenario,
-[data-var='v1'] .v1__stack,
-[data-var='v1'] .v1__other {
-  background: var(--lux-surface);
-  border: 1px solid var(--lux-border);
-  border-radius: var(--lux-radius-md);
-  padding: var(--lux-space-2) var(--lux-space-3);
-}
+[data-var='v1'] .v1__scenario, [data-var='v1'] .v1__other { padding: var(--lux-space-4); }
 
-/* The coloured spine is the carrier's own token — the same one the map uses for that type. */
-[data-var='v1'] .v1__stack { position: relative; padding-inline-start: calc(var(--lux-space-3) + 4px); }
-[data-var='v1'] .v1__stack::before {
-  content: ''; position: absolute; inset-block: 6px; inset-inline-start: 0;
-  width: 4px; border-radius: 4px; background: var(--spine, var(--lux-border-strong));
-}
+/* The carrier card is .w-tint (= .z1-card). Only the collapse affordance is new. */
+[data-var='v1'] .v1__stack { padding: var(--lux-space-4); }
+[data-var='v1'] .v1__stack[data-open] .v1__stackh { margin-bottom: var(--lux-space-4); }
 [data-var='v1'] .v1__stackh {
-  display: flex; align-items: center; gap: 8px; width: 100%;
-  min-height: 34px; padding: 4px 0;
-  border: 0; background: transparent; color: var(--lux-text);
-  font: inherit; font-family: var(--lux-font-heading); font-size: var(--lux-text-base);
-  font-weight: 700; cursor: pointer; text-align: start;
+  display: flex; align-items: center; gap: var(--lux-space-2); width: 100%;
+  margin: 0; padding: 0; min-height: 28px;
+  border: 0; background: transparent; cursor: pointer; text-align: start;
+  font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--lux-text);
 }
 [data-var='v1'] .v1__stackt { flex: 1 1 auto; }
-[data-var='v1'] .v1__chev { display: inline-flex; transition: transform var(--lux-transition); }
+[data-var='v1'] .v1__chev { display: inline-flex; color: var(--lux-text-muted); transition: transform var(--lux-transition); }
 [data-var='v1'] .v1__chev[data-open] { transform: rotate(180deg); }
-[data-var='v1'] .v1__stackbody { display: flex; flex-direction: column; gap: var(--lux-space-2); padding-bottom: var(--lux-space-2); }
+[data-var='v1'] .v1__stackbody { display: flex; flex-direction: column; gap: var(--lux-space-4); }
+
+/* A vehicle block inside the Transport card: the rail's .z1-section break. */
 [data-var='v1'] .v1__veh {
-  border-top: 1px dashed var(--lux-border);
-  padding-top: var(--lux-space-2);
-  display: flex; flex-direction: column; gap: var(--lux-space-1_5);
+  border-top: 1px solid var(--lux-border);
+  padding-top: var(--lux-space-3);
+  display: flex; flex-direction: column; gap: var(--lux-space-3);
 }
 [data-var='v1'] .v1__vehh {
   display: flex; justify-content: space-between; gap: var(--lux-space-2); margin: 0;
-  font-family: var(--lux-font-heading); font-size: var(--lux-text-sm); font-weight: 700;
+  font: 700 var(--lux-text-sm)/1.3 var(--lux-font-body); color: var(--lux-text);
 }
 [data-var='v1'] .v1__vehn { color: var(--lux-text-muted); font-weight: 400; }
 [data-var='v1'] .v1__other summary {
-  cursor: pointer; font-family: var(--lux-font-heading); font-size: var(--lux-text-sm);
-  font-weight: 700; min-height: 26px;
+  cursor: pointer; min-height: 26px;
+  font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
+  letter-spacing: 0.05em; text-transform: uppercase; color: var(--lux-accent);
 }
-[data-var='v1'] .v1__other .w-row { margin-top: var(--lux-space-2); }
-[data-var='v1'] .v1__pausebtn { margin-top: var(--lux-space-2); }
+[data-var='v1'] .v1__other .w-row { margin-top: var(--lux-space-3); }
+[data-var='v1'] .v1__pausebtn { margin-top: var(--lux-space-3); }
 
 /* ── board ───────────────────────────────────────────────────────────────── */
-[data-var='v1'] .v1__board { display: flex; flex-direction: column; gap: var(--lux-space-2); min-width: 0; }
+[data-var='v1'] .v1__board { display: flex; flex-direction: column; gap: var(--lux-space-3); min-width: 0; }
 [data-var='v1'] .v1__tools {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--lux-space-2);
   padding: var(--lux-space-2) var(--lux-space-3);
   background: var(--lux-surface); border: 1px solid var(--lux-border);
-  border-radius: var(--lux-radius-md);
+  border-radius: var(--lux-radius-lg);
+  box-shadow: var(--lux-shadow-1);
   position: sticky; top: var(--lux-space-3); z-index: 3;
 }
 [data-var='v1'] .v1__presets { display: flex; align-items: center; gap: var(--lux-space-1_5); flex-wrap: wrap; }
-[data-var='v1'] .v1__toollab {
-  font-size: var(--lux-text-xs); text-transform: uppercase; letter-spacing: 0.06em;
-  color: var(--lux-text-muted);
-}
+[data-var='v1'] .v1__toollab { margin: 0; }
 [data-var='v1'] .v1__spacer { flex: 1 1 auto; }
-[data-var='v1'] .v1__count { font-size: var(--lux-text-xs); color: var(--lux-text-muted); font-variant-numeric: tabular-nums; }
+[data-var='v1'] .v1__count { font-size: var(--lux-text-xs); color: var(--lux-text-faint); font-variant-numeric: tabular-nums; }
 
 [data-var='v1'] .v1__grid {
   display: grid;
   grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
-  gap: var(--lux-space-2);
+  gap: var(--lux-space-3);
   align-items: start;
 }
 [data-var='v1'] .v1__grid .w-card[data-size='2'] { grid-column: span 2; }
+/* The app's own empty state — .rc-empty: a dashed box, not a grey slab. */
 [data-var='v1'] .v1__empty {
   grid-column: 1 / -1; margin: 0; padding: var(--lux-space-7);
   text-align: center; color: var(--lux-text-muted);
@@ -167,10 +167,10 @@
   background: var(--lux-backdrop);
 }
 [data-var='v1'] .v1__dialog {
-  width: min(760px, 96vw); max-height: 88vh; overflow: auto;
-  padding: var(--lux-space-4);
+  width: min(760px, 96vw); max-height: 88vh; overflow-y: auto;
+  padding: var(--lux-space-5);
   background: var(--lux-surface); color: var(--lux-text);
-  border-radius: var(--lux-radius-md); box-shadow: var(--lux-shadow-3);
+  border-radius: var(--lux-radius-brand); box-shadow: var(--lux-shadow-3);
 }
 
 /* ── narrow windows: the rail stops being a rail ─────────────────────────── */
