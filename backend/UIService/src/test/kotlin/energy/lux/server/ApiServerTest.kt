@@ -120,7 +120,6 @@ class ApiServerTest {
         assertEquals(OK, response.status)
         val body = response.bodyString()
         assertTrue(body.contains("\"kind\":\"node\""), body)
-        // The carrier the column locks its Drager cell to — a transformer meters exactly one.
         assertTrue(body.contains("\"carrier\":\"ELECTRICITY\""), body)
         assertTrue(body.contains("\"yearBalance_kW\":[12.0,-3.0]"), body)
     }

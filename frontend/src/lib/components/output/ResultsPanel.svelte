@@ -59,7 +59,6 @@
     label?: string
     memberIds?: readonly string[]
     notApplicable?: readonly string[]
-    /** The one carrier this scope meters, when it meters one. A transformer does; nothing else here does. */
     carrier?: string | null
   }
   interface UiData {
@@ -109,13 +108,7 @@
   const scopeMembers = $derived<number>(data.scope?.memberIds?.length ?? 0)
   /** Charts this scope structurally cannot answer — struck through, exactly like a chart with no data yet. */
   const scopeDead = $derived<ReadonlySet<string>>(chartsNotApplicable(data.scope?.notApplicable ?? []))
-  /**
-   * The carrier this scope METERS, when it meters exactly one — a transformer (issue #149). Not a default
-   * and not a preference: every number in the payload is this carrier's, so the Drager cell is locked to it
-   * on every chart and `yearBalance_kW` is read as its balance rather than as electricity's.
-   */
   const scopeCarrier = $derived<string | null>(data.scope?.carrier ?? null)
-  /** Does this scope have a consumption/production reading at all, or only the net line? */
   const consProd = $derived<boolean>(consProdAvailable(data.scope?.notApplicable ?? []))
   const scopeTitle = $derived<string>(
     scopeKind === 'gc' ? tf('rc.scope.connection', { id: scopeId })
@@ -360,10 +353,6 @@
   // Only electricity carries a time series in the payload (charts.ts R1 header: gas, fuel, heat and hydrogen
   // have year totals and month sums, nothing per quarter hour). The carrier is choosable on all three views,
   // so the two that cannot be drawn say so instead of borrowing the electricity curve.
-  //
-  // A scope with a carrier OF ITS OWN is tested against that instead: a heat transformer meters into
-  // `acc_annualHeatBalance_kW`, and `yearBalance_kW` then IS that heat balance, so refusing to draw it
-  // because it is not electricity would be refusing to draw the only series this scope has.
   const profHasSeries = $derived(scopeCarrier ? sel.carrier === scopeCarrier : sel.carrier === 'ELECTRICITY')
   // ---- the YEAR profile -----------------------------------------------------------------------------------
   // Consumptie/Productie over a year draws from the payload's ASSET-FLOW accumulators, which the engine
@@ -955,8 +944,6 @@
   const kfHomes = $derived.by<KfHome[]>(() => {
     const capsOk = (capDel != null && capDel > 0) || (capFeed != null && capFeed > 0)
     return [
-      // The pair's four key figures are only reachable where the scope HAS the pair — a transformer's
-      // Profielen has one page, and search must not offer a Kengetal it cannot then jump to.
       { labelKey: 'results.kpi.consumption', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => consProd },
       { labelKey: 'results.kpi.production', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => consProd },
       { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => consProd },

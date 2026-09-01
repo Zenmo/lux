@@ -133,12 +133,9 @@ export function chartById(id: string): ChartDef | undefined {
  * `aansluitingen` (Totals) is the entry that needs a second look: it draws carrier totals from `sankey`, and
  * only its CSV export needs `gridConnections`. So a scope without the connection table (a connection, a
  * building total) does NOT lose the chart, it loses the export — which is why `gridConnections` names no
- * chart here at all; that swap lives in the panel, next to the export button. A scope without `sankey` (a
- * transformer, which meters a net flow and nothing else) does lose the chart.
+ * chart here at all; that swap lives in the panel, next to the export button.
  *
- * Charts absent from this table draw from blocks every scope has, so no scope can switch them off —
- * `profielen` and `netbelasting` are both built from `yearBalance_kW` / `netLoad`, which is exactly what a
- * transformer can still answer.
+ * Charts absent from this table draw from blocks every scope has, so no scope can switch them off.
  */
 const CHART_NEEDS: Readonly<Record<string, readonly string[]>> = {
   aansluitingen: ['sankey'],
@@ -163,14 +160,6 @@ export function chartsNotApplicable(notApplicableFields: readonly string[]): Rea
   return out
 }
 
-/**
- * Can this scope draw the CONSUMPTION/PRODUCTION pair at all, or only the net import/export line?
- *
- * The pair is drawn from the week slices (a week or a day) and from the asset flows (the year). A
- * transformer meters neither — it has one net balance per time step and no idea which device or which
- * direction produced it — so `summerWeek` in `notApplicable` is the payload saying that reading does not
- * exist here. `resultsBar.pagesFor` reads this and offers Profielen only its Import/Export page.
- */
 export function consProdAvailable(notApplicableFields: readonly string[]): boolean {
   return !notApplicableFields.includes('summerWeek')
 }

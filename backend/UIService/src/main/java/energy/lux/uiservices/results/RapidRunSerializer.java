@@ -662,12 +662,6 @@ public final class RapidRunSerializer {
         return m;
     }
 
-    /**
-     * The seven duration curves of a node's own balance accumulator, keyed as both node payloads key them.
-     * The two callers differ only in what they hang the ENVELOPE on: {@code /scope} reports the node's
-     * capacity as {@code capacity_kW}, the results column wants it as the {@code NetLoad} DTO's contracted
-     * pair. The curves themselves are one calculation, in one place.
-     */
     private Map<String, Object> nodeCurves(ZeroAccumulator acc, J_TimeParameters tp) {
         J_LoadDurationCurves ldc = new J_LoadDurationCurves(acc.getTimeSeries_kW(), tp);
         Map<String, Object> m = new LinkedHashMap<>();
@@ -681,32 +675,6 @@ public final class RapidRunSerializer {
         return m;
     }
 
-    /**
-     * The blocks a GridNode can fill of the RESULTS-COLUMN payload ({@code GET /results-data?scope=node}).
-     *
-     * <p>The counterpart of {@link #scopeBlocks}, and deliberately not part of it: those eight are the blocks
-     * every scope with a {@link J_RapidRunData} can answer, and a node has none — its rapid-run results are
-     * its own fields plus one balance accumulator (see {@link #nodeBalanceAcc}). What that accumulator DOES
-     * carry is a net flow over the year, which is exactly the two blocks below. Everything else the column
-     * draws needs a production/consumption split the node never meters, and the caller names those in
-     * {@code scope.notApplicable} so the column strikes them through instead of drawing an empty picture.
-     *
-     * <ul>
-     *   <li>{@code yearBalance_kW} — the accumulator's raw series (+ = afname, − = teruglevering). Empty when
-     *       no rapid run has filled it yet, which is an honest empty chart rather than a 404.</li>
-     *   <li>{@code netLoad} — the seven duration curves of {@link #nodeLoadOf}, re-keyed onto the
-     *       {@code NetLoad} DTO. The envelope is the node's PHYSICAL capacity (grid data, not a contract
-     *       estimate), so {@code deliveryCapacityKnown}/{@code feedinCapacityKnown} are true and the frontend
-     *       draws it as a solid line. That reshaping used to live in the results panel; it belongs here, so
-     *       the column needs no node-shaped special case.</li>
-     * </ul>
-     *
-     * <p>{@link #nodeLoadOf} keeps its own shape and its own caller: {@code GET /scope?type=node} still
-     * serves the map and the legacy detail payload with {@code capacity_kW}/{@code peakLoad_kW}.
-     *
-     * @param em the model, for the time parameters only
-     * @param gn the node being drawn
-     */
     public Map<String, Object> nodeResultsBlocks(EnergyModel em, GridNode gn) {
         Map<String, Object> m = new LinkedHashMap<>();
         ZeroAccumulator acc = nodeBalanceAcc(gn);
@@ -715,18 +683,15 @@ public final class RapidRunSerializer {
         return m;
     }
 
-    /** The same curves under the {@code NetLoad} DTO's key names. Empty map before the first rapid run. */
     private Map<String, Object> nodeNetLoadOf(GridNode gn, ZeroAccumulator acc, J_TimeParameters tp) {
         if (acc == null) return new LinkedHashMap<>();
         Map<String, Object> m = nodeCurves(acc, tp);
-        // One capacity, both directions: a transformer's rating is symmetric, and it is a measured property of
-        // the grid rather than a contract the engine had to estimate — hence "known" on both sides.
         putD(m, "contractedDeliveryCapacity_kW", gn.p_capacity_kW);
         putD(m, "contractedFeedinCapacity_kW", gn.p_capacity_kW);
         m.put("deliveryCapacityKnown", true);
         m.put("feedinCapacityKnown", true);
         putD(m, "peakDelivery_kW", acc.getMaxPower_kW());
-        putD(m, "peakFeedin_kW", acc.getMinPower_kW()); // negative, the node's own convention (nodeSummary)
+        putD(m, "peakFeedin_kW", acc.getMinPower_kW());
         return m;
     }
 

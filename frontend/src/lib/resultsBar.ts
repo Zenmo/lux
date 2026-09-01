@@ -27,13 +27,7 @@ export interface DimCtx {
   co2Carriers: readonly string[]  // active CO2 carriers off the payload
   fullYear: boolean               // run covers >= 8760 h
   storeTotalAssetFlows: boolean
-  /**
-   * The ONE carrier this scope meters (`ResultsData.scope.carrier`), or null when it meters several.
-   * A transformer is the case that has one, and then it is not a choice on any chart — see
-   * `carrierChoicesFor`.
-   */
   scopeCarrier: string | null
-  /** Can this scope draw the consumption/production pair, or only the net line? (`results.consProdAvailable`) */
   consProd: boolean
 }
 
@@ -158,10 +152,6 @@ export function viewsFor(sel: Sel, ctx: DimCtx): Opt[] {
  */
 export function pagesFor(sel: Sel, ctx: DimCtx): Opt[] {
   if (sel.chart !== 'profielen') return []
-  // A SCOPE THAT METERS A NET FLOW HAS ONE READING, NOT TWO (issue #149). A transformer knows what crossed
-  // it and in which direction, never which device on which side produced it, so Consumptie/Productie is not
-  // a page it can turn to — and a choice that cannot be answered is worse than no choice. `resolvePage`
-  // lands the reader on Import/Export on arrival, and the Weergave list names only that one.
   if (!ctx.consProd) return of(['imexp'], PAGE_OPTS)
   return of(['consprod', 'imexp'], PAGE_OPTS)
 }
@@ -219,11 +209,6 @@ export function viewOptId(sel: Sel): string | null {
 export function pageOpt(id: string): Opt | null { return PAGE_OPTS[id] ?? null }
 
 export function carrierChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: string | null } {
-  // THE SCOPE'S OWN CARRIER OUTRANKS EVERY CHART'S LIST (issue #149). A transformer transforms exactly one
-  // carrier (`GridNode.p_energyCarrier`) and every number in its payload is that carrier's, so offering the
-  // reader another one would be offering a question the scope cannot answer. A lock, not a short list: it
-  // is not a choice with one option, it is the scope's own answer — which is what makes the Drager cell
-  // inert (`stateOf`) on EVERY chart rather than chart by chart.
   if (ctx.scopeCarrier) return { opts: [carrierOpt(ctx.scopeCarrier)], lock: ctx.scopeCarrier }
   switch (sel.chart) {
     case 'aansluitingen': return { opts: ['ELECTRICITY', 'HEAT', 'ALL'].map(carrierOpt), lock: null }
