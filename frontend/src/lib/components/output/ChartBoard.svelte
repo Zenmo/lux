@@ -195,7 +195,8 @@
     min-width: 0;
     padding: 5px 8px;
     border: 0;
-    border-left: 1px solid var(--lux-border);
+    /* No border-left: the search cell to its left already draws that seam (`.rc-cell:not(:last-child)`),
+       and it stopped being the last cell the moment this one appeared. */
     border-bottom: 4px solid transparent;
     background: var(--lux-accent-subtle);
     color: var(--lux-accent);
