@@ -7,7 +7,22 @@
 
 import type { LabelKey } from './i18n/labels.js'
 
-export interface ChartInfo {
+/**
+ * What `InfoPopover` accepts: a string-table ROW NAME, or text the caller already resolved.
+ *
+ * Both really happen and the component says so (`say()`): the chart registry hands it row names, while
+ * ControlPanel and the Bedrijfsportaal hand it the engine's own served help text — or a sentence with a
+ * name interpolated into it, which no row name can be. Typing the prop as `ChartInfo` said only the first
+ * was allowed, which was true of neither the code nor the comment above `say()`.
+ */
+export interface InfoText {
+  readonly what: string
+  readonly read: string
+  readonly source: string
+}
+
+/** The registry's own rows: every one of them IS a row name, and that stays checked. */
+export interface ChartInfo extends InfoText {
   readonly what: LabelKey
   readonly read: LabelKey
   readonly source: LabelKey

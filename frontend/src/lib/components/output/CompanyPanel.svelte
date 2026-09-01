@@ -48,6 +48,8 @@
   import NotBuiltYet from '../common/NotBuiltYet.svelte'
   import CompanyResultTabs from './CompanyResultTabs.svelte'
   import SegmentedControl from '../common/SegmentedControl.svelte'
+  import TypeIcon from '../common/TypeIcon.svelte'
+  import InfoPopover from '../common/InfoPopover.svelte'
   import CapexConfigModal from '../input/CapexConfigModal.svelte'
   import { defaultIncludedAssets, filterCapexOpex, servedAssetKeys } from '../../capexAssets'
   import { getCompany, postCompany, getScope } from '../../api.js'
@@ -135,17 +137,22 @@
   interface RailStack {
     readonly id: string
     readonly labelKey: LabelKey
-    readonly icon: 'flame' | 'bolt' | 'car'
+    /** A `TypeIcon` id — the main screen's own four type glyphs, so a Warmte block reads the same on both. */
+    readonly icon: 'warmte' | 'electricity' | 'mobility' | 'ehub'
     readonly ids: readonly string[]
     readonly vehicles?: readonly VehicleBlock[]
   }
   const STACKS: readonly RailStack[] = [
-    { id: 'warmte', labelKey: 'company.stack.heat', icon: 'flame',
+    { id: 'warmte', labelKey: 'company.stack.heat', icon: 'warmte',
       ids: ['sl_heatDemandCompanyReduction', 'rb_heatingTypePrivateUI'] },
-    { id: 'elektriciteit', labelKey: 'company.stack.electricity', icon: 'bolt',
-      ids: ['sl_electricityDemandCompanyReduction', 'sl_GCCapacityCompany', 'sl_GCCapacityCompany_Feedin',
-        'sl_batteryCompany', 'sl_rooftopPVCompany', 'cb_curtailmentCompany'] },
-    { id: 'transport', labelKey: 'company.stack.transport', icon: 'car',
+    { id: 'elektriciteit', labelKey: 'company.stack.electricity', icon: 'electricity',
+      ids: ['sl_electricityDemandCompanyReduction', 'sl_batteryCompany', 'sl_rooftopPVCompany'] },
+    // The connection's own three controls, which used to sit at the top of ELEKTRICITEIT. They are the
+    // server's own `grid` group (CompanyCatalog: "Aansluiting"), and they are what the two lines in the
+    // capacity table above them describe — so they read as one thing, not as an electricity setting.
+    { id: 'aansluiting', labelKey: 'company.stack.connection', icon: 'ehub',
+      ids: ['sl_GCCapacityCompany', 'sl_GCCapacityCompany_Feedin', 'cb_curtailmentCompany'] },
+    { id: 'transport', labelKey: 'company.stack.transport', icon: 'mobility',
       ids: ['sl_mobilityDemandCompanyReduction', 'cb_smartChargingCompany'],
       vehicles: [
         { labelKey: 'company.vehicles.cars', type: 'CAR',
@@ -159,6 +166,22 @@
   const SCENARIO_ID = 'rb_scenariosPrivateUI'
   const RAIL_IDS = new Set<string>([SCENARIO_ID, ...STACKS.flatMap((s) =>
     [...s.ids, ...(s.vehicles ?? []).flatMap((v) => v.ids)])])
+
+  // ── The rail FOLDS (issue #197) ────────────────────────────────────────────────────────────────────────────
+  // The original showed all 43 controls at once, which for a company with no vehicles is nine empty rows of
+  // nothing. Every card in the rail folds; which ones start open is the reading order's own answer — the
+  // connection you picked and its scenario, then the two carriers most companies have something to set.
+  // Transport starts shut because it is the longest stack and the one most often empty.
+  //
+  // Folding is never colour: the header is a button carrying `aria-expanded`, a chevron that turns, and the
+  // stack's own type icon, and the body is simply not there when it is shut.
+  let openCards = $state<Set<string>>(new Set(['connection', 'scenario', 'warmte', 'elektriciteit', 'aansluiting']))
+  const isOpen = (id: string): boolean => openCards.has(id)
+  function toggleCard(id: string): void {
+    const next = new Set(openCards)
+    if (!next.delete(id)) next.add(id)
+    openCards = next
+  }
 
   /** The served controls of one id list, in the list's order; ids the server did not send are skipped. */
   function pick(ids: readonly string[]): CompanyControl[] {
@@ -461,71 +484,56 @@
   {/if}
 {/snippet}
 
-{#snippet stackIcon(kind: 'flame' | 'bolt' | 'car')}
-  <span class="stack__icon" aria-hidden="true">
-    {#if kind === 'flame'}
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2c1 4-3 5-3 9a3 3 0 0 0 6 0c0-1-.5-2-.5-2 2 1 3.5 3 3.5 5a6 6 0 0 1-12 0c0-5 6-6 6-12z"/></svg>
-    {:else if kind === 'bolt'}
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
-    {:else}
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 16v2M19 16v2M3 13l2-5a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 5v3H3z"/><circle cx="7.5" cy="13.5" r="1"/><circle cx="16.5" cy="13.5" r="1"/></svg>
-    {/if}
+{#snippet scenarioInfoBtn(opt: { label: string })}
+  <!-- The ⓘ per scenario row, exactly as ControlPanel places it: inside the segment's own box, so it stays
+       with the row it explains. The text is the same fallback sentence the main screen falls back to; the
+       portal's catalogue serves no per-scenario help of its own, and inventing one would be worse. -->
+  <InfoPopover title={opt.label} info={{ what: tf('controls.info.scenario', { name: opt.label }), read: '', source: '' }} />
+{/snippet}
+
+{#snippet chevron(open: boolean)}
+  <!-- The one thing the first round of this design was missing: a mark that says the card folds. `>` when
+       shut, `v` when open — the same two glyphs a <details> triangle draws, but turned by CSS so the change
+       is a movement and not a swap. -->
+  <span class="fold__chev" class:is-open={open} aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4"
+         stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
   </span>
 {/snippet}
 
+<!-- One foldable card header: chevron · icon · name. The whole row is the button, so the hit target is the
+     header and not a 13 px glyph, and `aria-expanded` carries the state for anyone not looking at it. -->
+{#snippet foldHead(id: string, label: string, icon: RailStack['icon'] | null, blocky: boolean)}
+  <button type="button" class="fold__head" class:fold__head--plain={!blocky}
+          aria-expanded={isOpen(id)} data-testid="company-fold" data-card={id}
+          onclick={() => toggleCard(id)}>
+    {@render chevron(isOpen(id))}
+    {#if icon}<span class="stack__icon" aria-hidden="true"><TypeIcon id={icon} /></span>{/if}
+    <span class="fold__name">{label}</span>
+  </button>
+{/snippet}
+
 <div class="portal" data-testid="company-panel">
-  <!-- ── De kop van het origineel: capaciteitstabel · bedrijfsnaam+adres · Terug naar hoofdscherm ──────────── -->
+  <!-- ── De kop: alleen wie dit is ──────────────────────────────────────────────────────────────────────────
+       Het origineel (en de eerste ontwerpronde) zette hier ook de capaciteitstabel, de aansluitingskeuze en
+       de terugknop. Die zijn alle drie naar de kaart "Geselecteerde aansluiting" in de linkerkolom verhuisd:
+       ze horen bij de aansluiting die je gekozen hebt, niet bij de titel van het scherm. Wat overblijft is
+       een dunne balk — de smalle bovenbalk van variant Overlay, die Auke's voorkeur had. -->
   <header class="portal__top">
-    <section class="lux-panel cap" aria-label={t('company.cap.aria')}>
-      <table class="cap__table">
-        <thead>
-          <tr><th scope="col">{t('company.cap.colType')}</th><th scope="col">{t('company.cap.colStatus')}</th><th scope="col">{t('company.cap.colValue')}</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">{t('company.capacity.physical')}</th>
-            <td>{capStatus(doc?.physicalCapacity_kW)}</td>
-            <td class="cap__num">{fmt1(doc?.physicalCapacity_kW)} kW</td>
-          </tr>
-          <tr>
-            <th scope="row">{t('company.capacity.delivery')}</th>
-            <td>{capStatus(doc?.contractedDelivery_kW)}</td>
-            <td class="cap__num">{fmt1(doc?.contractedDelivery_kW)} kW</td>
-          </tr>
-          <tr>
-            <th scope="row">{t('company.capacity.feedin')}</th>
-            <td>{capStatus(doc?.contractedFeedin_kW)}</td>
-            <td class="cap__num">{fmt1(doc?.contractedFeedin_kW)} kW</td>
-          </tr>
-        </tbody>
-      </table>
-      {#if doc}
-        <p class="cap__coverage" data-testid="company-coverage">
-          {tf('company.coverage', { live: doc.coverage.live, total: doc.coverage.total, blocked: doc.coverage.blocked })}
-        </p>
-      {/if}
-    </section>
-
-    <section class="lux-panel who">
-      <p class="who__kicker">{t('company.title')}</p>
-      <!-- t_companyName = p_companyName = GC.p_ownerID (UI_company:1338). Voor de BAG-afgeleide bedrijven IS
-           die eigenaar-id gelijk aan de aansluitings-id; die twee keer tonen is ruis, dus dan staat het adres
-           boven. De twaalf enquête-bedrijven hebben wel een echte naam ("Demo bedrijf A") en tonen die. -->
-      <h2 class="who__name" class:who__name--plain={!hasOwnName} data-testid="company-owner">
-        {hasOwnName ? doc?.owner : (doc?.address ?? gcId)}
-      </h2>
-      <p class="who__addr" data-testid="company-address">
-        {doc?.address ?? '—'} <span class="text-faint">· {gcId}</span>
-      </p>
-    </section>
-
-    <div class="portal__back">
-      {#if working}<span class="text-xs font-semibold text-accent">{t('company.recomputing')}</span>{/if}
-      <button type="button" onclick={onback} class="lux-btn lux-btn--secondary" data-testid="company-back">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-        {t('company.back')}
-      </button>
-    </div>
+    <p class="who__kicker">{t('company.title')}</p>
+    <!-- t_companyName = p_companyName = GC.p_ownerID (UI_company:1338). Voor de BAG-afgeleide bedrijven IS
+         die eigenaar-id gelijk aan de aansluitings-id; die twee keer tonen is ruis, dus dan staat het adres
+         boven. De twaalf enquête-bedrijven hebben wel een echte naam ("Demo bedrijf A") en tonen die. -->
+    <h2 class="who__name" class:who__name--plain={!hasOwnName} data-testid="company-owner">
+      {hasOwnName ? doc?.owner : (doc?.address ?? gcId)}
+    </h2>
+    <!-- Op één regel leest "adres · adres · id" als een fout. Een aansluiting ZONDER eigen eigenaarsnaam
+         draagt het adres al als naam hierboven, dus dan blijft hier alleen de id over. -->
+    <p class="who__addr" data-testid="company-address">
+      {#if hasOwnName}{doc?.address ?? '—'} <span class="text-faint">· {gcId}</span>
+      {:else}<span class="text-faint">{gcId}</span>{/if}
+    </p>
+    {#if working}<span class="portal__busy">{t('company.recomputing')}</span>{/if}
   </header>
 
   {#if rejected}
@@ -561,64 +569,134 @@
     {:else if doc && doc.type !== 'GCUtility'}
       <section class="portal__wide lux-panel p-4"><p class="text-sm text-text">{t('company.notACompany')}</p></section>
     {:else if doc}
-      <!-- ── LINKS: scenario, de aansluitingskeuze, en de drie schuifstapels in de volgorde van het origineel ── -->
+      <!-- ── LINKS: de gekozen aansluiting, het scenario, en de schuifstapels in de volgorde van het origineel ── -->
       <aside class="portal__rail lux-scroll">
+        <!-- GESELECTEERDE AANSLUITING — de kaart die het portaal opent.
+             Hier staat alles wat over DEZE aansluiting gaat en niet over een instelling ervan: welke
+             aansluiting je bekijkt (cb_selectGC), de weg terug, en de tabel met de fysieke en de
+             gecontracteerde grenzen waar de twee schuiven van de stapel "Aansluiting" tegenaan lopen.
+             Alle drie stonden eerder in de blauwe bovenbalk; die is nu de titel en niets meer.
+
+             cb_selectGC wordt ALTIJD getoond, ook met één optie: gemeten op 2026-07-25 heeft in het
+             bedrijventerrein ELKE van de 221 bedrijfsaansluitingen precies één aansluiting per eigenaar, dus
+             deze keuzelijst is wél bedraad maar wordt door deze dataset nooit verder gevuld. Verbergen zou
+             dat gat onzichtbaar maken. -->
+        <section class="lux-panel fold" data-testid="company-connection-card">
+          {@render foldHead('connection', t('company.module.connection'), null, false)}
+          {#if isOpen('connection')}
+            <div class="fold__body">
+              <label class="fold__lbl" for="company-gc-select">{t('company.selectConnection')}</label>
+              <select id="company-gc-select"
+                      class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text"
+                      data-testid="company-gc-select"
+                      value={gcId}
+                      onchange={(e) => onpick?.((e.currentTarget as HTMLSelectElement).value)}>
+                {#each doc.ownedConnections as o (o.id)}
+                  <option value={o.id}>{o.label}</option>
+                {/each}
+              </select>
+              {#if doc.ownedConnections.length <= 1}
+                <p class="mt-1.5 text-xs leading-snug text-faint" data-testid="company-single-connection">
+                  {t('company.singleConnection')}
+                </p>
+              {/if}
+
+              <button type="button" onclick={onback} class="lux-btn lux-btn--secondary mt-3 w-full"
+                      data-testid="company-back">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                {t('company.back')}
+              </button>
+
+              <table class="cap__table mt-3" aria-label={t('company.cap.aria')}>
+                <thead>
+                  <tr><th scope="col">{t('company.cap.colType')}</th><th scope="col">{t('company.cap.colStatus')}</th><th scope="col">{t('company.cap.colValue')}</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">{t('company.capacity.physical')}</th>
+                    <td>{capStatus(doc?.physicalCapacity_kW)}</td>
+                    <td class="cap__num">{fmt1(doc?.physicalCapacity_kW)} kW</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">{t('company.capacity.delivery')}</th>
+                    <td>{capStatus(doc?.contractedDelivery_kW)}</td>
+                    <td class="cap__num">{fmt1(doc?.contractedDelivery_kW)} kW</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">{t('company.capacity.feedin')}</th>
+                    <td>{capStatus(doc?.contractedFeedin_kW)}</td>
+                    <td class="cap__num">{fmt1(doc?.contractedFeedin_kW)} kW</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p class="cap__coverage" data-testid="company-coverage">
+                {tf('company.coverage', { live: doc.coverage.live, total: doc.coverage.total, blocked: doc.coverage.blocked })}
+              </p>
+
+              <!-- G5-B3: de twee draai-knoppen. Beide waren served:true zonder iets op het scherm om in te
+                   drukken — een schijnbaar bedrade knop die niets doet is erger dan een eerlijk uitgezette. -->
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                {#if simulateCtl?.served}
+                  <button type="button" class="lux-btn lux-btn--sm lux-btn--primary" data-testid="company-simulate"
+                          disabled={working} onclick={simulateYear}>{simulateCtl.label}</button>
+                {/if}
+                {#if pausedCtl?.served}
+                  <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-toggle-active"
+                          disabled={working} aria-pressed={doc?.active ?? false}
+                          onclick={() => onControlInput('gr_GCisPausedScreenText', doc?.active ? 0 : 1)}>
+                    {pausedCtl.label}
+                  </button>
+                  <span class="text-xs text-faint" data-testid="company-active-state"
+                    >{t(doc?.active ? 'company.active' : 'company.paused')}</span>
+                {/if}
+              </div>
+            </div>
+          {/if}
+        </section>
+
+        <!-- SCENARIO — dezelfde vorm als op het hoofdscherm (ControlPanel z1-radios): één keuze per regel,
+             volle breedte, met de ⓘ van die regel ernaast in dezelfde doos. Het is dezelfde keuze, dus het
+             is dezelfde knop. Wat het origineel hier heeft is een radiolijst; wat de app hier had was een
+             strip van pillen. -->
         {#if scenarioCtl}
-          <section class="lux-panel stack" data-testid="company-scenario">
-            <h3 class="stack__title stack__title--plain">{t('company.selectScenario')}</h3>
-            {@render controlRow(scenarioCtl, scenarioCtl.label)}
-            {#if scenarioCtl.scenarioTracked === false}
-              <p class="mt-1 text-xs text-faint">{t('company.customScenarioNote')}</p>
+          <section class="lux-panel fold" data-testid="company-scenario">
+            {@render foldHead('scenario', t('company.selectScenario'), null, false)}
+            {#if isOpen('scenario')}
+              <div class="fold__body">
+                <SegmentedControl
+                  as="radio"
+                  layout="column"
+                  ariaLabel={scenarioCtl.label}
+                  testid="company-radio"
+                  value={values[scenarioCtl.id] ?? scenarioCtl.value ?? 0}
+                  onselect={(v) => onControlInput(scenarioCtl.id, v)}
+                  options={(scenarioCtl.options ?? []).map((o, i) => ({
+                    value: i,
+                    label: o,
+                    disabled: (scenarioCtl.disabledOptions ?? []).includes(i),
+                    testid: 'company-radio-option',
+                  }))}
+                  after={scenarioInfoBtn} />
+                {#if scenarioCtl.optionReason}
+                  <p class="mt-1 text-xs leading-snug text-muted" data-testid="company-option-reason">{scenarioCtl.optionReason}</p>
+                {/if}
+                {#if scenarioCtl.scenarioTracked === false}
+                  <p class="mt-1 text-xs text-faint">{t('company.customScenarioNote')}</p>
+                {/if}
+              </div>
             {/if}
           </section>
         {/if}
 
-        <!-- cb_selectGC: de andere aansluitingen van dezelfde eigenaar, in de volgorde en schrijfwijze van de
-             bron. ALTIJD getoond, ook met één optie: gemeten op 2026-07-25 heeft in het bedrijventerrein ELKE
-             van de 221 bedrijfsaansluitingen precies één aansluiting per eigenaar, dus deze keuzelijst is wél
-             bedraad maar wordt door deze dataset nooit verder gevuld. Verbergen zou dat gat onzichtbaar maken. -->
-        <section class="lux-panel stack">
-          <label class="stack__title stack__title--plain" for="company-gc-select">{t('company.selectConnection')}</label>
-          <select id="company-gc-select"
-                  class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text"
-                  data-testid="company-gc-select"
-                  value={gcId}
-                  onchange={(e) => onpick?.((e.currentTarget as HTMLSelectElement).value)}>
-            {#each doc.ownedConnections as o (o.id)}
-              <option value={o.id}>{o.label}</option>
-            {/each}
-          </select>
-          {#if doc.ownedConnections.length <= 1}
-            <p class="mt-1.5 text-xs leading-snug text-faint" data-testid="company-single-connection">
-              {t('company.singleConnection')}
-            </p>
-          {/if}
-          <!-- G5-B3: de twee draai-knoppen. Beide waren served:true zonder iets op het scherm om in te
-               drukken — een schijnbaar bedrade knop die niets doet is erger dan een eerlijk uitgezette. -->
-          <div class="mt-3 flex flex-wrap items-center gap-2">
-            {#if simulateCtl?.served}
-              <button type="button" class="lux-btn lux-btn--sm lux-btn--primary" data-testid="company-simulate"
-                      disabled={working} onclick={simulateYear}>{simulateCtl.label}</button>
-            {/if}
-            {#if pausedCtl?.served}
-              <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-toggle-active"
-                      disabled={working} aria-pressed={doc?.active ?? false}
-                      onclick={() => onControlInput('gr_GCisPausedScreenText', doc?.active ? 0 : 1)}>
-                {pausedCtl.label}
-              </button>
-              <span class="text-xs text-faint" data-testid="company-active-state"
-                >{t(doc?.active ? 'company.active' : 'company.paused')}</span>
-            {/if}
-          </div>
-        </section>
-
-        <!-- WARMTE → ELEKTRICITEIT → TRANSPORT, de volgorde van het origineel. Elke kop draagt een icoon én
-             het woord — nooit kleur alleen. -->
+        <!-- WARMTE → ELEKTRICITEIT → AANSLUITING → TRANSPORT. Elke kop draagt de chevron, het type-icoon van
+             het hoofdscherm én het woord — nooit kleur alleen, en nooit een vouw zonder mark. -->
         {#each STACKS as st (st.id)}
           {@const rows = pick(st.ids)}
           {#if rows.length || (st.vehicles ?? []).some((v) => pick(v.ids).length)}
-            <section class="lux-panel stack" data-testid="company-stack" data-stack={st.id}>
-              <h3 class="stack__title">{@render stackIcon(st.icon)}{t(st.labelKey)}</h3>
+            <section class="lux-panel fold" data-testid="company-stack" data-stack={st.id}>
+              {@render foldHead(st.id, t(st.labelKey), st.icon, true)}
+              {#if isOpen(st.id)}
+              <div class="fold__body">
               <div class="space-y-4" class:opacity-60={working}>
                 {#each rows as c (c.id)}
                   {@render controlRow(c, c.label)}
@@ -651,6 +729,8 @@
                   </div>
                 {/if}
               {/each}
+              </div>
+              {/if}
             </section>
           {/if}
         {/each}
@@ -1012,16 +1092,25 @@
     }
   }
 
-  /* De kop: capaciteitstabel · naam+adres · terugknop. Wikkelt op smalle vensters. */
+  /* DE DUNNE BOVENBALK (variant Overlay, Auke's voorkeur). Ze draagt alleen nog wie dit is: het woord
+     Bedrijfsportaal, de naam en het adres. De tabel, de aansluitingskeuze en de terugknop staan in de
+     kaart "Geselecteerde aansluiting" links — daar horen ze bij. Zonder die drie is dit één regel hoog. */
   .portal__top {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
-    align-items: stretch;
-    gap: var(--lux-space-3);
+    align-items: baseline;
+    justify-content: center;
+    gap: var(--lux-space-1) var(--lux-space-3);
     flex: none;
+    padding: var(--lux-space-1_5) var(--lux-space-3);
+    border-radius: var(--lux-radius-md);
+    background: var(--lux-surface);
+    border: 1px solid var(--lux-border);
+    text-align: center;
   }
-  .cap { padding: var(--lux-space-2) var(--lux-space-3); min-width: 260px; }
-  .cap__table { border-collapse: collapse; font-size: var(--lux-text-xs); }
+  .portal__busy { font-size: var(--lux-text-xs); font-weight: 700; color: var(--lux-accent); }
+  .cap__table { border-collapse: collapse; font-size: var(--lux-text-xs); width: 100%; }
   .cap__table th, .cap__table td {
     padding: 2px var(--lux-space-2);
     text-align: left;
@@ -1037,36 +1126,78 @@
   .cap__num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .cap__coverage { margin-top: var(--lux-space-1_5); font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
 
-  .who {
-    flex: 1 1 320px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-    padding: var(--lux-space-2) var(--lux-space-3);
-  }
   .who__kicker { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
   /* The blocky display face is the original's own heading font for the company name (HolonBLOCK2CAPS is a
      caps-only face, hence the uppercase). A connection WITHOUT a real owner name shows its address here, and
      an address full of lowercase and digits reads badly in a caps face — so that case uses the body font. */
   .who__name {
+    margin: 0;
     font-family: var(--lux-font-display);
-    font-size: var(--lux-text-xl);
+    font-size: var(--lux-text-lg);
     line-height: 1.15;
     text-transform: uppercase;
     word-break: break-word;
   }
   .who__name--plain {
     font-family: var(--lux-font-heading);
-    font-size: var(--lux-text-lg);
+    font-size: var(--lux-text-base);
     font-weight: 600;
     text-transform: none;
   }
-  .who__addr { margin-top: 2px; font-size: var(--lux-text-xs); color: var(--lux-text-muted); word-break: break-word; }
+  .who__addr { font-size: var(--lux-text-xs); color: var(--lux-text-muted); word-break: break-word; }
 
-  .portal__back { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: var(--lux-space-1_5); }
+  /* ── EEN INKLAPBARE KAART ───────────────────────────────────────────────────────────────────────────────
+     Kop = knop. De hele regel is het doel, niet het chevron van 13 px, en `aria-expanded` draagt de stand
+     voor wie het scherm niet ziet. Het chevron draait van > naar v; dat is een beweging en geen wissel, dus
+     hij leest ook als je hem niet aan ziet komen. */
+  /* `flex: none` is load-bearing, not tidiness. The rail is a flex COLUMN, and a flex item with
+     `overflow: hidden` loses its automatic minimum size — so in an overflowing rail these cards would
+     shrink to their borders while the two that have no `overflow` keep their height. The overflow is what
+     clips the header's hover fill at the rounded corners, so the answer is to refuse the shrink. */
+  .fold { padding: 0; overflow: hidden; flex: none; }
+  .fold__head {
+    display: flex;
+    align-items: center;
+    gap: var(--lux-space-2);
+    width: 100%;
+    padding: var(--lux-space-2) var(--lux-space-3);
+    background: none;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+    color: inherit;
+  }
+  .fold__head:hover { background: var(--lux-surface-2); }
+  .fold__head:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: -3px; }
+  .fold__chev { display: inline-flex; flex: none; color: var(--lux-text-muted); transition: transform var(--lux-transition); }
+  .fold__chev.is-open { transform: rotate(90deg); }
+  .fold__name {
+    min-width: 0;
+    font-family: var(--lux-font-display);
+    font-size: var(--lux-text-lg);
+    line-height: 1.1;
+    text-transform: uppercase;
+    color: var(--lux-text);
+  }
+  /* Koppen die geen stapelnaam zijn (de aansluiting, het scenario) blijven in de bodyfont: de blokletter is
+     voor de vier stapels van het origineel. */
+  .fold__head--plain .fold__name {
+    font-family: var(--lux-font-heading);
+    font-size: var(--lux-text-sm);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--lux-text-muted);
+  }
+  .fold__body { padding: 0 var(--lux-space-3) var(--lux-space-3); }
+  .fold__lbl {
+    display: block;
+    margin-bottom: var(--lux-space-1);
+    font-size: var(--lux-text-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--lux-text-muted);
+  }
 
   /* Het scherm: links de rail, rechts de twee panelen. Onder lg stapelt alles. */
   .portal__body { display: flex; flex-direction: column; gap: var(--lux-space-3); min-height: 0; }

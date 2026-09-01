@@ -977,6 +977,8 @@ export const LABELS = {
   'company.stack.heat': { nl: 'Warmte', en: 'Heat' },
   'company.stack.electricity': { nl: 'Elektriciteit', en: 'Electricity' },
   'company.stack.transport': { nl: 'Transport', en: 'Transport' },
+  'company.stack.connection': { nl: 'Aansluiting', en: 'Connection' },
+  'company.module.connection': { nl: 'Geselecteerde aansluiting', en: 'Selected connection' },
   'company.vehicles.cars': { nl: 'Auto\'s', en: 'Cars' },
   'company.vehicles.vans': { nl: 'Busjes', en: 'Vans' },
   'company.vehicles.trucks': { nl: 'Trucks', en: 'Trucks' },
