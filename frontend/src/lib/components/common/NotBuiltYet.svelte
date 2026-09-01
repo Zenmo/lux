@@ -15,6 +15,8 @@
    * Colour carries nothing here (standing rule — Auke is colourblind): the cue is the dashed outline
    * plus the words themselves.
    */
+  import { tf } from '../../i18n/labels'
+
   let {
     /** What belongs here, in Auke's words — completes "… hier komt {name}". */
     name,
