@@ -1335,6 +1335,8 @@ export const LABELS = {
   'customgc.readout.installed': { nl: 'Geïnstalleerd vermogen', en: 'Installed capacity' },
   'customgc.err.failed': { nl: 'Dat lukte niet: {message}', en: 'That did not work: {message}' },
   'customgc.busy': { nl: 'Bezig…', en: 'Working…' },
+  'customgc.results.title': { nl: 'Nog geen resultaten', en: 'No results yet' },
+  'customgc.results.body': { nl: "{name} staat op de kaart, maar is nog niet doorgerekend. Klik op '{action}' om de resultaten te berekenen.", en: "{name} is on the map, but has not been calculated yet. Click '{action}' to compute its results." },
   'controls.info.scenario': { nl: 'Nog niet gebouwd — hier komt de uitleg bij het scenario "{name}".', en: 'Not built yet — the explanation for the scenario "{name}" goes here.' },
   'controls.info.slider': { nl: 'Nog niet gebouwd — hier komt de uitleg bij "{name}".', en: 'Not built yet — the explanation for "{name}" goes here.' },
   'controls.scenarioGroup': { nl: 'Kies scenario', en: 'Choose scenario' },

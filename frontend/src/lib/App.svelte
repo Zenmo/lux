@@ -26,7 +26,7 @@
     getResultsData, getCustomGcs, addCustomGc, removeCustomGc, removeAllCustomGcs, applyCustomGcValues } from './api.js'
   import { themeState } from './theme.svelte.js'
   import { setFavicon } from './favicon.js'
-  import { t } from './i18n/labels'
+  import { t, tf } from './i18n/labels'
   import { langState } from './i18n/lang.svelte'
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
     parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER,
@@ -145,6 +145,10 @@
     // Detail panel only in live mode (static snapshot has no /scope) and only for ids the engine knows
     // (the BAG linkage is broader than the GC population); otherwise the mini-card stays the behaviour.
     if (live && data?.gridConnections?.some((g) => g.id === id)) scopeSel = { type: 'gc', id }
+    // A just-drawn asset is in the model but in no rapid run yet, so the engine knows no scope for it.
+    // Dropping the old scope is what stops the previously selected object's numbers from standing there
+    // as if they were its own; `customGcAwaitingResults` puts a message in their place.
+    else if (live && isCustomAsset(id)) scopeSel = null
   }
   function onMapSelectNode(id) {
     if (live) scopeSel = { type: 'node', id }
@@ -853,6 +857,20 @@
   const customGcSettings = $derived(
     isCustomAsset(selectedGcId) && customGcState.settings?.id === selectedGcId ? customGcState.settings : null)
 
+  /** Drawn, but no year has been run since — so the results column has nothing of its own to show yet. */
+  const customGcAwaitingResults = $derived(
+    live && isCustomAsset(selectedGcId) && !(data?.gridConnections ?? []).some((g) => g.id === selectedGcId))
+  const customGcName = $derived(
+    customGcState.assets.find((a) => a.id === selectedGcId)?.name ?? selectedGcId ?? '')
+
+  // The moment a rapid run does include the selected asset, give it the scope it was waiting for, so the
+  // column swaps the message for its own numbers without a second click.
+  $effect(() => {
+    const id = selectedGcId
+    if (!live || !id || !isCustomAsset(id)) return
+    if ((data?.gridConnections ?? []).some((g) => g.id === id) && scopeSel?.id !== id) scopeSel = { type: 'gc', id }
+  })
+
   /** Every edit re-reads the map and the sliders; the year waits for the button. */
   async function afterCustomGcChange(response, unrunId) {
     applyServerState(response)
@@ -891,6 +909,11 @@
   function selectNewCustomGc(response) {
     const id = response?.settings?.id
     if (!id) return
+    // Take the new list in BEFORE selecting: everything that treats this id as one of ours — the settings
+    // page, the results message, the map's remove mode — asks `isCustomAsset`, which answers off this list.
+    // Selecting first would ask that question one beat too early, and get "no" about an asset we just drew.
+    // `afterCustomGcChange` applies the same response again a moment later; it is idempotent.
+    applyServerState(response)
     buildingSel = null
     onMapSelect(id)
   }
@@ -1771,6 +1794,11 @@
                         onback={() => { rightView = 'scope'; scopeSel = null }}
                         onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
                         onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
+        {:else if customGcAwaitingResults}
+          <section class="lux-panel p-4" data-testid="customgc-no-results">
+            <div class="font-heading text-sm font-semibold">{t('customgc.results.title')}</div>
+            <p class="mt-2 text-sm text-muted">{tf('customgc.results.body', { name: customGcName, action: t('rc.calc.run') })}</p>
+          </section>
         {:else if results}
           <!-- `data` is deliberately NOT the source here: the column reads the typesafe API (see the
                `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here

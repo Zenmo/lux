@@ -687,13 +687,23 @@
   // click and light up together. Hence MultiPolygon instead of one feature per ring. /geo delivers each
   // ring as [[lat, lon], …]; GeoJSON wants [lon, lat], so it's flipped here — same flip the building
   // footprints get.
+  // /geo serves rings both closed and open — the loader's WKT writers don't repeat the first point. An open
+  // ring tessellates as half the shape: the outline loses its last edge and the fill, which is what answers a
+  // click, covers only part of the polygon. Closing it here fixes both, for served and drawn shapes alike.
+  const closedRing = (r) => {
+    const ring = r.map(([lat, lon]) => [lon, lat])
+    const first = ring[0]
+    const last = ring[ring.length - 1]
+    if (first[0] !== last[0] || first[1] !== last[1]) ring.push([first[0], first[1]])
+    return ring
+  }
   const gisAreasFC = (g) => ({
     type: 'FeatureCollection',
     features: gisAssetsOf(g).map((c) => ({
       type: 'Feature',
       geometry: {
         type: 'MultiPolygon',
-        coordinates: (c.polygons ?? []).filter((r) => (r ?? []).length > 2).map((r) => [r.map(([lat, lon]) => [lon, lat])]),
+        coordinates: (c.polygons ?? []).filter((r) => (r ?? []).length > 2).map((r) => [closedRing(r)]),
       },
       properties: { id: c.id, gisType: c.gisType },
     })),

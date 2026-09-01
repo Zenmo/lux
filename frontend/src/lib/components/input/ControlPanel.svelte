@@ -16,6 +16,7 @@
   import SegmentedControl from '../common/SegmentedControl.svelte'
   import TypeIcon from '../common/TypeIcon.svelte'
   import PagerControl from '../common/PagerControl.svelte'
+  import { untrack } from 'svelte'
   import { rovingTabs } from '../../tablist.js'
   import { t, tf } from '../../i18n/labels'
   import { registerScenarioSource } from '../../scenarioSlots.svelte'
@@ -152,21 +153,25 @@
   function nextPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) + 1) % pages.length }
   function previousPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) - 1 + pages.length) % pages.length }
 
-  // f_addCustomGCSettingsPage's navigation half: jump to the settings page when one appears, and go back to
-  // the page you were on (`v_previousPageIndex`) when the selection is dropped. Each branch writes `pageIndex`
-  // only when it is not already there, so the effect settles after one extra pass instead of looping.
+  // f_addCustomGCSettingsPage's navigation half: jump to the settings page when one APPEARS — once per asset,
+  // keyed on its id — and then leave the pager alone, so every other page stays reachable while the asset is
+  // selected. Returning to the page you came from (`v_previousPageIndex`) applies only when the settings page
+  // vanishes from under you; a tab switch has already picked its own page and must not be overruled.
   let pageIndexBeforeCustomGc = $state(null)
+  let shownCustomGcPageId = $state(null)
   $effect(() => {
-    if (customGcPage) {
-      const target = pages.length - 1
-      if (pageIndex !== target) {
-        if (pageIndexBeforeCustomGc === null) pageIndexBeforeCustomGc = pageIndex
-        pageIndex = target
-      }
-    } else if (pageIndexBeforeCustomGc !== null) {
-      const back = Math.min(pageIndexBeforeCustomGc, Math.max(0, pages.length - 1))
+    const id = customGcPage?.id ?? null
+    const lastIndex = Math.max(0, pages.length - 1)
+    if (id === shownCustomGcPageId) return
+    if (id) {
+      if (shownCustomGcPageId === null) pageIndexBeforeCustomGc = untrack(() => pageIndex)
+      shownCustomGcPageId = id
+      pageIndex = lastIndex
+    } else {
+      const back = pageIndexBeforeCustomGc
+      shownCustomGcPageId = null
       pageIndexBeforeCustomGc = null
-      if (pageIndex !== back) pageIndex = back
+      if (back !== null && untrack(() => pageIndex) > lastIndex) pageIndex = Math.min(back, lastIndex)
     }
   })
 
