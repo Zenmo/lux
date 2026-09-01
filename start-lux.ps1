@@ -113,13 +113,16 @@ function Get-ProcessCommandLine ([int]$ProcessId) {
     } catch { return "" }
 }
 
-# A LUX server is one we can attribute: the engine's main class, or a vite dev server, or a
-# gradle/npm wrapper for them. Anything else on the port is left alone -- we never kill a
-# process we cannot name.
+# A LUX server is one we can attribute: the engine's main class, or a vite dev server. Anything
+# else on the port is left alone -- we never kill a process we cannot name.
+#
+# Gradle's wrapper and daemon are deliberately NOT matched here. Neither of them ever listens on
+# our ports, so they could only be hit by accident, and killing a daemon throws away the warm
+# build state that makes the next start fast: a cold daemon recompiles from scratch.
 function Test-IsLuxProcess ([int]$ProcessId) {
     $cmdLine = Get-ProcessCommandLine $ProcessId
     if (-not $cmdLine) { return $false }
-    return ($cmdLine -match 'RunCatalogServer|energy\.lux|[\\/]vite[\\/]|vite\.js|GradleWrapperMain|GradleDaemon')
+    return ($cmdLine -match 'RunCatalogServer|energy\.lux|[\\/]vite[\\/]|vite\.js')
 }
 
 function Stop-Tree ([int]$ProcessId) {
