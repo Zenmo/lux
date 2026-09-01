@@ -40,33 +40,30 @@
   // THE CLOCK of the original's header is deliberately NOT rebuilt here: this app computes a whole year in
   // one go, so there is no simulation clock to show. (The top strip that used to carry the run period was
   // removed in smaakronde 1, Auke 26 juli.)
-  import KpiCard from './KpiCard.svelte'
-  import ChartPanel from './ChartPanel.svelte'
+  import ChartBoard from './ChartBoard.svelte'
   import Skeleton from '../common/Skeleton.svelte'
   import Slider from '../input/Slider.svelte'
   import Checkbox from '../common/Checkbox.svelte'
-  import NotBuiltYet from '../common/NotBuiltYet.svelte'
-  import CompanyResultTabs from './CompanyResultTabs.svelte'
   import SegmentedControl from '../common/SegmentedControl.svelte'
   import TypeIcon from '../common/TypeIcon.svelte'
   import InfoPopover from '../common/InfoPopover.svelte'
-  import CapexConfigModal from '../input/CapexConfigModal.svelte'
-  import { defaultIncludedAssets, filterCapexOpex, servedAssetKeys } from '../../capexAssets'
-  import { getCompany, postCompany, getScope } from '../../api.js'
-  import { t, tf, modeName, type LabelKey } from '../../i18n/labels'
-  import { rovingTabs } from '../../tablist.js'
-  import { weekOption, sankeyOption, netLoadOption, connectionCostsOption, totalCostsOption,
-    energyCostsOption, energyCostsTotals, capexOpexKpis, ecName, assetName,
-    type NetLoadMode, type NetLoadData, type WeekSlice, type SankeyData, type CostsData } from '../../charts.js'
-  import { fmtMWh, fmt1, fmtEur } from '../../format.js'
+  import { getCompany, postCompany } from '../../api.js'
+  import { t, tf, type LabelKey } from '../../i18n/labels'
+  import { fmt1 } from '../../format.js'
   import { allControls, type CompanyDoc, type CompanyControl } from '../../company'
-  import type { ResultsMode } from '../../results'
+  import type { UiData } from '../../resultsUi'
 
-  let { dataset, gcId, payload, busy = false, onback, onpick, onresults }: {
+  let { dataset, gcId, payload, results = null, busy = false, onback, onpick, onresults }: {
     dataset: string
     gcId: string
     /** the bulk results payload — used only as a re-fetch trigger (its identity changes per recompute) */
     payload: unknown
+    /**
+     * THE CHARTS OF THIS CONNECTION, and no second read to get them: the portal only opens for a connection
+     * the map has selected, so App's `resultsScope` is already `{kind:'gc', id}` for exactly this one and
+     * `results` is its `ResultsData`. Null in the static snapshot, where there is no portal anyway.
+     */
+    results?: UiData | null
     busy?: boolean
     onback: () => void
     /** switch to another connection of the same owner (cb_selectGC) */
@@ -75,22 +72,7 @@
     onresults?: (results: unknown) => void
   } = $props()
 
-  interface GcKpis {
-    produced_MWh?: number | null; consumed_MWh?: number | null
-    import_MWh?: number | null; export_MWh?: number | null
-    peakDelivery_kW?: number | null; peakFeedin_kW?: number | null
-    selfConsumed_MWh?: number | null; curtailed_MWh?: number | null
-  }
-  interface GcDetail {
-    id: string; active?: boolean; type?: string | null
-    kpis?: GcKpis | null; sankey?: SankeyData | null
-    summerWeek?: WeekSlice | null; winterWeek?: WeekSlice | null; netLoad?: NetLoadData | null
-    /** L5.3 — the per-GC cost block (energy + capexOpex + connection + total). Feeds the Financieel tab. */
-    costs?: CostsData | null
-  }
-
   let doc = $state<CompanyDoc | null>(null)
-  let detail = $state<GcDetail | null>(null)
   let err = $state<string | null>(null)
   let rejected = $state<string | null>(null)   // the engine refused a value (e.g. contract > physical)
   let loading = $state(false)
@@ -211,14 +193,14 @@
     const ds = dataset
     const id = gcId
     void payload // re-read after every recompute: the catalogue's values and the /scope accumulators moved
-    doc = null; detail = null; err = null; rejected = null
+    doc = null; err = null; rejected = null
     if (!ds || !id) return
     const my = ++seq
     loading = true
-    Promise.all([getCompany(ds, id), getScope(ds, 'gc', id)])
-      .then(([c, s]: [CompanyDoc, GcDetail]) => {
+    getCompany(ds, id)
+      .then((c: CompanyDoc) => {
         if (my !== seq) return
-        doc = c; detail = s; syncValues(c)
+        doc = c; syncValues(c)
       })
       .catch((e: unknown) => { if (my === seq) err = e instanceof Error ? e.message : String(e) })
       .finally(() => { if (my === seq) loading = false })
@@ -247,7 +229,6 @@
       const c = (res as { company?: CompanyDoc }).company
       if (c) { doc = c; syncValues(c) }
       onresults?.(res)
-      detail = await getScope(dataset, 'gc', gcId)
     } catch (e: unknown) {
       // A 400 here is the server refusing an impossible value (all-or-nothing, nothing was applied).
       rejected = e instanceof Error ? e.message : String(e)
@@ -266,7 +247,6 @@
       const c = (res as { company?: CompanyDoc }).company
       if (c) { doc = c; syncValues(c) }
       onresults?.(res)
-      detail = await getScope(dataset, 'gc', gcId)
     } catch (e: unknown) {
       rejected = e instanceof Error ? e.message : String(e)
     } finally {
@@ -331,7 +311,6 @@
       const c = (res as { company?: CompanyDoc }).company
       if (c) { doc = c; syncValues(c) }
       onresults?.(res)
-      detail = await getScope(dataset, 'gc', gcId)
       tripMsg = tf('company.trip.applied', { n: applied?.vehiclesChanged ?? 0 })
     } catch (e: unknown) {
       tripMsg = e instanceof Error ? e.message : String(e)
@@ -349,7 +328,6 @@
       const c = (res as { company?: CompanyDoc }).company
       if (c) { doc = c; syncValues(c) }
       onresults?.(res)
-      detail = await getScope(dataset, 'gc', gcId)
       tripMsg = tf('company.trip.reset', { n: applied?.vehiclesChanged ?? 0 })
       if (tripOpen) openTrips(ctl(`button_openVehicleTripsConfigurationMenu_${tripOpen.toLowerCase()}`)!)
     } catch (e: unknown) {
@@ -359,79 +337,7 @@
     }
   }
 
-  const NET_MODES = $derived<ReadonlyArray<{ id: NetLoadMode; label: string }>>([
-    { id: 'jaar', label: t('common.year') },
-    { id: 'seizoen', label: t('scope.net.season') },
-    { id: 'dagnacht', label: t('scope.net.dayNight') },
-    { id: 'week', label: t('common.week') },
-  ])
-  let netMode = $state<NetLoadMode>('jaar')
-  const hasFlows = $derived<boolean>(
-    !!detail?.sankey && Object.values(detail.sankey).some((v) => typeof v === 'number' && v > 0.001))
   const working = $derived(busy || posting)
-
-  // ── The result panels' tab set — the original's Energie / Financieel / Duurzaamheid with its sub-pills ────
-  // The three MODES come from the shared registry (lib/results.ts) via CompanyResultTabs; the sub-pill lists
-  // are the PORTAL's own (chrome_Elv7YV692v.png for Energie, chrome_uKhijmnJBX.png for Financieel), which is
-  // why they are named here and not taken from the area screen's six chart slots.
-  const SUBS: Readonly<Record<ResultsMode, readonly { id: string; labelKey: LabelKey }[]>> = {
-    energy: [
-      { id: 'profielen', labelKey: 'results.chart.profielen' },
-      { id: 'totalen', labelKey: 'results.chart.aansluitingen' },
-      { id: 'netbelasting', labelKey: 'results.chart.netbelasting' },
-      { id: 'stromen', labelKey: 'results.chart.sankey' },
-    ],
-    economic: [
-      { id: 'energiekosten', labelKey: 'results.chart.energyCosts' },
-      { id: 'aansluiting', labelKey: 'results.chart.connectionCosts' },
-      { id: 'capex', labelKey: 'results.chart.capexOpex' },
-      { id: 'totaal', labelKey: 'results.chart.totalCosts' },
-    ],
-    sustainability: [
-      { id: 'co2', labelKey: 'results.chart.co2' },
-    ],
-  }
-  let mode = $state<ResultsMode>('energy')
-  let sub = $state<string>('profielen')
-  function pickMode(m: ResultsMode) { mode = m; sub = SUBS[m][0].id }
-  /** What the (not yet built) compare panel shows on its inert tab set — the mode the original opens on. */
-  const COMPARE_MODE: ResultsMode = 'energy'
-  const COMPARE_SUB = 'profielen'
-
-  // Financieel — all four sub-pills read the SAME per-GC cost block the map-click panel reads (/scope.costs),
-  // with the same chart builders. No second cost implementation, and no invented numbers: without tariffs in
-  // the dataset the block says so instead of drawing zeros.
-  const costs = $derived<CostsData | null>(detail?.costs ?? null)
-  const tariffs = $derived(costs?.tariffsAvailable === true)
-  const ecCarriers = $derived((costs?.energy?.carriers ?? [])
-    .map((c) => c.carrier ?? '').filter((c): c is string => !!c))
-  let ecPick = $state<string>('ELECTRICITY')   // the original opens on Elektriciteit
-  const ecSel = $derived(ecPick === 'Totaal' || ecCarriers.includes(ecPick) ? ecPick : 'Totaal')
-  const ecTotals = $derived(energyCostsTotals(costs?.energy, ecSel))
-  // R2: the same three lists as on the main screen. `capexIncluded` is the dialog's tick state (all 15 to
-  // start, the original's own Variables.xml value); `assets` is served ∩ ticked, so un-ticking removes the
-  // option from the dropdown and the existing fall-back to Totaal handles the rest; `capexFiltered` is the
-  // engine's own block minus the un-ticked entries, handed to the EXISTING capexOpexKpis.
-  let capexIncluded = $state<string[]>(defaultIncludedAssets())
-  const capexServed = $derived(servedAssetKeys(costs?.capexOpex?.assets))
-  const assets = $derived((costs?.capexOpex?.assets ?? [])
-    .filter((a) => (a.count ?? 0) > 0 && capexIncluded.includes(a.asset ?? '')))
-  let assetPick = $state<string>('Totaal')     // the original opens on "Geselecteerde asset: Totaal"
-  const assetSel = $derived(assetPick === 'Totaal' || assets.some((a) => a.asset === assetPick) ? assetPick : 'Totaal')
-  const capexFiltered = $derived(filterCapexOpex(costs?.capexOpex, capexIncluded))
-  const capex = $derived(capexOpexKpis(capexFiltered, assetSel))
-  /** The monthly connection-cost bars only mean something over a full simulated year (same guard as ScopePanel). */
-  const fullYear = $derived.by(() => {
-    const tp = (payload as { timeParameters?: { steps?: number; timeStep_h?: number } } | null)?.timeParameters
-    return (tp?.steps ?? 0) * (tp?.timeStep_h ?? 0) >= 8760
-  })
-
-  // Option B (Auke, 26 Jul): what the original has and this app does not gets an EMPTY panel in the right
-  // place in the click chain, with the sentence "Nog niet gebouwd — hier komt …". Three of them live on this
-  // screen: the heatmap behind "Bekijk heatmap", the CAPEX/OPEX asset dialog behind its configure button, and
-  // the whole second (compare) result panel.
-  let heatmapOpen = $state(false)
-  let capexConfigOpen = $state(false)
 </script>
 
 {#snippet controlRow(c: CompanyControl, label: string)}
@@ -862,198 +768,20 @@
         </section>
       </aside>
 
-      <!-- ── RECHTS: de twee resultatenpanelen naast elkaar (de vergelijking van het origineel) ─────────────── -->
-      <div class="portal__results">
-        <!-- Paneel A — de echte resultaten van DEZE aansluiting: dezelfde /scope-payload en dezelfde
-             grafiekbouwers als het kaartklik-detailpaneel, dus geen tweede grafiekimplementatie. -->
-        <section class="portal__col" data-testid="company-result-panel-a">
-          <CompanyResultTabs {mode} {sub} subs={SUBS[mode]} prefix="company-a" panelId="company-panel-a"
-                             onmode={pickMode} onsub={(s) => (sub = s)} />
-          <div id="company-panel-a" class="portal__body-card lux-scroll" role="tabpanel"
-               aria-labelledby={`company-a-sub-${sub}`} tabindex="0">
-            {#if detail && !detail.kpis}
-              <p class="text-sm text-text">{t('company.inactive')}</p>
-            {:else if !detail}
-              <Skeleton h="11rem" w="100%" />
-            {:else if mode === 'energy'}
-              {#if sub === 'profielen'}
-                <h3 class="res__title">{t('company.res.profiles')}</h3>
-                <div class="grid gap-3 sm:grid-cols-2" class:opacity-60={working}>
-                  <div>
-                    <p class="mb-1 text-xs text-faint">{t('results.prof.summerWeekPC')}</p>
-                    <ChartPanel build={() => weekOption(detail?.summerWeek)} height={150} label={`${t('common.summerWeek')} ${gcId}`} />
-                  </div>
-                  <div>
-                    <p class="mb-1 text-xs text-faint">{t('results.prof.winterWeekPC')}</p>
-                    <ChartPanel build={() => weekOption(detail?.winterWeek)} height={150} label={`${t('common.winterWeek')} ${gcId}`} />
-                  </div>
-                </div>
-              {:else if sub === 'totalen'}
-                <h3 class="res__title">{t('company.res.totals')}</h3>
-                <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" class:opacity-60={working} data-testid="company-kpis">
-                  <KpiCard label={t('common.production')} value={fmtMWh(detail?.kpis?.produced_MWh)} unit="MWh" />
-                  <KpiCard label={t('common.consumption')} value={fmtMWh(detail?.kpis?.consumed_MWh)} unit="MWh" />
-                  <KpiCard label={t('common.import')} value={fmtMWh(detail?.kpis?.import_MWh)} unit="MWh" />
-                  <KpiCard label={t('common.export')} value={fmtMWh(detail?.kpis?.export_MWh)} unit="MWh" />
-                  <KpiCard label={t('common.peakOfftake')} value={fmt1(detail?.kpis?.peakDelivery_kW)} unit="kW" />
-                  <KpiCard label={t('common.peakFeedin')} value={fmt1(detail?.kpis?.peakFeedin_kW)} unit="kW" />
-                  <KpiCard label={t('scope.kpi.selfConsumption')} value={fmtMWh(detail?.kpis?.selfConsumed_MWh)} unit="MWh" context={t('scope.kpi.selfConsumptionContext')} />
-                  <KpiCard label={t('scope.kpi.curtailed')} value={fmtMWh(detail?.kpis?.curtailed_MWh)} unit="MWh" context={t('scope.kpi.curtailedContext')} />
-                </div>
-              {:else if sub === 'netbelasting'}
-                <h3 class="res__title">{t('company.res.gridLoad')}</h3>
-                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <p class="text-xs text-faint">{t('scope.ldc.gc')}</p>
-                  <SegmentedControl
-                    size="sm"
-                    ariaLabel={t('common.period')}
-                    controls="company-netload-panel"
-                    idPrefix="company-net-tab-"
-                    value={netMode}
-                    onselect={(v) => (netMode = v)}
-                    options={NET_MODES.map((m) => ({ value: m.id, label: m.label }))} />
-                </div>
-                <div id="company-netload-panel" role="tabpanel" aria-labelledby={`company-net-tab-${netMode}`} tabindex="0">
-                  <ChartPanel build={() => netLoadOption(detail?.netLoad ?? null, netMode)} height={200} label={`${t('results.chartTitle.netbelasting')} ${gcId} ${modeName(netMode)}`} />
-                </div>
-                <!-- Het origineel zet hier rechtsonder "Bekijk heatmap" (chrome_UEpn2RBwXJ.png). De heatmap
-                     bestaat in deze app nog niet — optie B: de knop staat op zijn plek in de klikketen en
-                     opent het lege vak met de zin erin. -->
-                <div class="mt-3 flex justify-end">
-                  <button type="button" class="lux-btn lux-btn--sm lux-btn--secondary"
-                          data-testid="company-heatmap-open" aria-expanded={heatmapOpen}
-                          onclick={() => (heatmapOpen = !heatmapOpen)}>{t('company.viewHeatmap')}</button>
-                </div>
-                {#if heatmapOpen}
-                  <!-- R4: voor het HELE GEBIED is deze plaat er nu wel (Energie > Netbelasting > Heatmap).
-                       Per aansluiting kan hij niet, en dat is gemeten, niet vermoed — zie de zin hieronder. -->
-                  <div class="mt-2">
-                    <NotBuiltYet block name={t('company.heatmapName')} note={t('company.heatmapNote')} />
-                  </div>
-                {/if}
-              {:else}
-                <h3 class="res__title">{t('company.res.flows')}</h3>
-                {#if hasFlows}
-                  <p class="mb-2 text-xs text-faint">{t('scope.sankey.gc')}</p>
-                  <ChartPanel build={() => sankeyOption(detail?.sankey)} height={220} label={`${t('results.chartTitle.sankey')} ${gcId}`} />
-                {:else}
-                  <p class="text-sm text-muted">{t('company.noFlows')}</p>
-                {/if}
-              {/if}
-            {:else if mode === 'economic'}
-              {#if !tariffs}
-                <h3 class="res__title">{t('company.res.financial')}</h3>
-                <p class="text-sm text-muted">{tf('company.noTariffs', { field: 'tariffsAvailable' })}</p>
-              {:else if sub === 'energiekosten'}
-                <h3 class="res__title">{t('company.res.energyCosts')}</h3>
-                <label class="mb-2 flex flex-wrap items-center gap-2 text-xs text-text">
-                  {t('company.selectedCarrier')}
-                  <select class="rounded-md border border-border bg-surface px-2 py-1 text-sm text-text"
-                          data-testid="company-ec-select" value={ecSel}
-                          onchange={(e) => (ecPick = (e.currentTarget as HTMLSelectElement).value)}>
-                    {#each ecCarriers as c (c)}<option value={c}>{ecName(c)}</option>{/each}
-                    <option value="Totaal">{t('common.total')}</option>
-                  </select>
-                </label>
-                <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={working}>
-                  <KpiCard label={t('results.costs.importCosts')} value={fmtEur(ecTotals.imp)} unit={t('results.unit.perYear')} />
-                  <KpiCard label={t('company.exportRevenues')} value={fmtEur(ecTotals.exp)} unit={t('results.unit.perYear')} />
-                  <KpiCard label={t('company.netCosts')} value={fmtEur(ecTotals.net)} unit={t('results.unit.perYear')} />
-                </div>
-                <ChartPanel build={() => energyCostsOption(costs?.energy, ecSel)} height={200} label={`${t('results.chartTitle.energyCosts')} ${gcId} ${ecSel}`} />
-              {:else if sub === 'aansluiting'}
-                <h3 class="res__title">{t('company.res.connectionCosts')}</h3>
-                <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={working}>
-                  <KpiCard label={t('results.conn.physical')} value={fmtEur(costs?.connection?.physical_eurpyr)} unit={t('results.unit.perYear')} />
-                  <KpiCard label={t('results.conn.fixedContract')} value={fmtEur(costs?.connection?.contract_eurpyr)} unit={t('results.unit.perYear')} />
-                  <KpiCard label={t('results.conn.transport')} value={fmtEur(costs?.connection?.transport_eur)} unit={t('results.unit.perYear')} context={t('results.conn.transportContext')} />
-                  <KpiCard label={t('results.conn.monthlyPeaks')} value={fmtEur(costs?.connection?.peak_eur)} unit={t('results.unit.perYear')} />
-                  <KpiCard label={t('common.total')} value={fmtEur(costs?.connection?.total_eur)} unit={t('results.unit.perYear')} />
-                </div>
-                {#if fullYear}
-                  <p class="mb-1 text-xs text-faint">{t('results.conn.monthlyCaption')}</p>
-                  <ChartPanel build={() => connectionCostsOption(costs?.connection)} height={200} label={`${t('results.chartTitle.connectionCosts')} ${gcId}`} />
-                {:else}
-                  <p class="text-xs text-muted">{t('company.monthlyAfterYear')}</p>
-                {/if}
-              {:else if sub === 'capex'}
-                <h3 class="res__title">CAPEX &amp; OPEX</h3>
-                <label class="mb-2 flex flex-wrap items-center gap-2 text-xs text-text">
-                  {t('company.selectedAsset')}
-                  <select class="rounded-md border border-border bg-surface px-2 py-1 text-sm text-text"
-                          data-testid="company-asset-select" value={assetSel}
-                          onchange={(e) => (assetPick = (e.currentTarget as HTMLSelectElement).value)}>
-                    <option value="Totaal">{t('common.total')}</option>
-                    {#each assets as a, i (a.asset ?? i)}<option value={a.asset}>{assetName(a.asset ?? '')}</option>{/each}
-                  </select>
-                </label>
-                <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={working}>
-                  <KpiCard label={t('common.lifetime')} value={fmt1(capex.lifetime_yr)} unit={t('results.unit.year')} />
-                  <KpiCard label="CAPEX" value={fmtEur(capex.capex_eurpyr)} unit={t('results.unit.perYear')} />
-                  <KpiCard label="OPEX" value={fmtEur(capex.opex_eurpyr)} unit={t('results.unit.perYear')} />
-                  <KpiCard label={t('company.capexTotal')} value={fmtEur(capex.capexTotal_eur)} context={t('company.overLifetime')} />
-                  <KpiCard label={t('company.opexTotal')} value={fmtEur(capex.opexTotal_eur)} context={t('company.overLifetime')} />
-                </div>
-                <!-- Het origineel opent hier hetzelfde venster met 15 vinkjes ("Welke assets moeten meegenomen
-                     worden in de totaal berekening?", chrome_GbaQkUBXQh.png). R2 heeft het gebouwd; de knop en
-                     zijn plek in de klikketen blijven precies zoals ze waren. -->
-                <button type="button" class="lux-btn lux-btn--sm lux-btn--secondary"
-                        data-testid="company-capex-config" aria-expanded={capexConfigOpen}
-                        onclick={() => (capexConfigOpen = !capexConfigOpen)}>
-                  {t('results.capex.configure')}
-                </button>
-                {#if assets.length < capexServed.length}
-                  <p class="mt-2 text-xs text-faint" data-testid="company-capex-filter-note">
-                    {tf('company.capexFilterNote', {
-                      on: assets.length,
-                      total: capexServed.length,
-                      off: capexServed.length - assets.length,
-                      verb: t(assets.length === 1 ? 'results.capex.verbCounts' : 'results.capex.verbCountsPlural'),
-                      verb2: t(capexServed.length - assets.length === 1 ? 'results.capex.verbStands' : 'results.capex.verbStandsPlural'),
-                    })}
-                  </p>
-                {/if}
-                <CapexConfigModal
-                  open={capexConfigOpen}
-                  assets={costs?.capexOpex?.assets}
-                  included={capexIncluded}
-                  scopeLabel={tf('company.capexScopeLabel', { id: gcId })}
-                  idPrefix="capexcfg-portal"
-                  onchange={(next) => (capexIncluded = next)}
-                  onclose={() => (capexConfigOpen = false)} />
-              {:else}
-                <h3 class="res__title">{t('company.res.totalCosts')}</h3>
-                <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={working}>
-                  <KpiCard label={t('chart.totalCosts.energy')} value={fmtEur(costs?.total?.energy_eurpyr)} unit={t('results.unit.perYear')} />
-                  <KpiCard label={t('common.gridConnectionCosts')} value={fmtEur(costs?.total?.connection_eurpyr)} unit={t('results.unit.perYear')} />
-                  <KpiCard label="CAPEX & OPEX" value={fmtEur(costs?.total?.capexOpex_eurpyr)} unit={t('results.unit.perYear')} />
-                  <KpiCard label={t('common.totalCosts')} value={fmtEur(costs?.total?.total_eurpyr)} unit={t('results.unit.perYear')} />
-                </div>
-                <ChartPanel build={() => totalCostsOption(costs?.total)} height={200} label={`${t('common.totalCosts')} ${gcId}`} />
-              {/if}
-            {:else}
-              <!-- Duurzaamheid. De CO2-grafiek van het origineel (chrome_4gYB2QDa60.png) bestaat wél voor het
-                   GEBIED, maar /scope levert per aansluiting geen co2-blok — dus optie B, op zijn plek. -->
-              <h3 class="res__title">{t('company.res.co2')}</h3>
-              <NotBuiltYet name={t('company.co2Name')} block />
-              <p class="mt-2 text-xs text-faint">{tf('company.co2Note', { field: '/scope' })}</p>
-            {/if}
-          </div>
-        </section>
+      <!-- ── RECHTS: HET GRAFIEKBORD ────────────────────────────────────────────────────────────────────────
+           Waar het origineel twee vaste resultatenpanelen had, staat nu een bord: net zoveel grafieken als je
+           wilt, waar je ze wilt, elk met eigen grafiek, drager en periode. Twee kaarten naast elkaar ZIJN die
+           twee panelen — het plafond is weg, en de tweede is niet langer een lege plek met een zin erin.
 
-        <!-- Paneel B — de vergelijking. In het origineel staat hier een tweede, volledig eigen resultatenset
-             (chrome_Elv7YV692v.png: twee identieke tabsets naast elkaar). Deze app heeft één resultatenset per
-             aansluiting, dus optie B: de tabset staat er, uitgezet, met de zin erin. -->
-        <section class="portal__col" data-testid="company-result-panel-b">
-          <CompanyResultTabs mode={COMPARE_MODE} sub={COMPARE_SUB} subs={SUBS.energy} disabled
-                             prefix="company-b" panelId="company-panel-b"
-                             onmode={() => {}} onsub={() => {}} />
-          <div id="company-panel-b" class="portal__body-card lux-scroll">
-            <NotBuiltYet name={t('company.compareName')} block />
-            <p class="mt-3 text-xs leading-snug text-faint">{t('company.compareNote')}</p>
-          </div>
-        </section>
-      </div>
+           De grafieken zelf komen uit `results`: dat is de ResultsData van DEZE aansluiting, die App al leest
+           zodra je er een aanklikt (`resultsScope`), dus het bord haalt niets extra's op. Zolang die er niet
+           is (statische momentopname, of de eerste lezing is nog onderweg) blijft het bord weg in plaats van
+           een leeg raster te tekenen. -->
+      {#if results}
+        <ChartBoard data={results} busy={working} />
+      {:else}
+        <div class="portal__col lux-panel p-4"><Skeleton h="11rem" w="100%" /></div>
+      {/if}
     {/if}
   </div>
 </div>
@@ -1269,29 +997,6 @@
     line-height: 1.1;
   }
 
-  /* Het paneelvlak onder een tabset: het witte blad waar de gekozen grafiek op staat. */
-  .portal__body-card {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    padding: var(--lux-space-4);
-    background: var(--lux-surface);
-    border: 1px solid var(--lux-border);
-    border-top: 0;
-    /* House corner shape (A-35). Written out because a 4-value token cannot nest in a shorthand
-       (see lux-tokens.css). 14px = --lux-radius-lg. Shape is UNCHANGED, on purpose: this card hangs
-       under the tab band, so its top corners were already square and there is no free top-right
-       corner to take away. */
-    border-radius: 0 0 14px 14px;
-    box-shadow: var(--lux-shadow-1);
-  }
-  .res__title {
-    margin-bottom: var(--lux-space-2);
-    font-family: var(--lux-font-display);
-    font-size: var(--lux-text-lg);
-    line-height: 1.1;
-    text-transform: uppercase;
-  }
 
   /* E4 — the trip grid, the one place in this file where colour was the only thing that said "on".
      It used to be an accent background with a hardcoded fallback versus `bg-transparent` on a 12x12 px

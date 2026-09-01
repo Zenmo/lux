@@ -19,15 +19,16 @@
   import { chartById, reachableCharts } from '../../results'
   import { icon } from '../../resultsIcons'
   import { cellAria, cellHow, cellIcon, cellValue, optLabel } from '../../resultsCells'
-  import { DIM_ORDER, DIM_WORD, DIM_PANEL, type Dim, type Sel, type DimCtx,
+  import { DIM_ORDER, DIM_WORD, DIM_PANEL, MODE_OFF, type Dim, type Sel, type DimCtx,
     optionsOf, pick, pickPage, pickViewPage, sameSel, modeOptions, stateOf,
     chartOptions, optDead, viewsFor, viewOptionsFor, viewOptId } from '../../resultsBar'
+  import type { ResultsMode } from '../../results'
   import type { UiData } from '../../resultsUi'
 
   const EMPTY: ReadonlySet<string> = new Set()
 
   let { sel, committed, ctx, data, scopeDead = EMPTY, legendRows = [], shortcuts = true,
-        onpreview, oncommit, onrestore, onlayout = undefined }: {
+        modesOff = MODE_OFF, extra = undefined, onpreview, oncommit, onrestore, onlayout = undefined }: {
     /** What is being previewed right now -- the hovered option, or `committed` when nothing is hovered. */
     sel: Sel
     /** What the reader actually chose. The ticks and the `on` states are read off this, never off `sel`. */
@@ -48,6 +49,17 @@
     onrestore: () => void
     /** The bar changed height -- whatever is underneath may need re-fitting. */
     onlayout?: (() => void) | undefined
+    /**
+     * One more cell at the end of the row. The chart board's `+` lives here rather than beside the bar:
+     * adding a chart is the fifth thing you do with these four dimensions, not a separate control.
+     */
+    extra?: import('svelte').Snippet | undefined
+    /**
+     * Which Soort buttons are out of service on THIS screen. The area screen keeps Financieel and
+     * Duurzaamheid struck through (feedback batch 1); the Bedrijfsportaal has drawn this connection's cost
+     * charts since G4 and passes an empty set, so it does not lose them to a resemblance.
+     */
+    modesOff?: ReadonlySet<ResultsMode>
   } = $props()
 
   let openDim = $state<Dim | 'search' | null>(null)
@@ -68,14 +80,14 @@
 
 
   function preview(dim: Dim, id: string): void {
-    const next = pick(dim, id, sel, ctx)
+    const next = pick(dim, id, sel, ctx, modesOff)
     if (!sameSel(next, sel)) onpreview(next)
   }
   function restore(): void {
     if (!sameSel(sel, committed)) onrestore()
   }
   function commitOption(dim: Dim, id: string): void {
-    oncommit(pick(dim, id, sel, ctx))
+    oncommit(pick(dim, id, sel, ctx, modesOff))
     closePanel()
   }
   /**
@@ -124,7 +136,7 @@
   // ---- the panels ----------------------------------------------------------------------------------------
   const paneOpts = $derived.by<Array<{ id: string; label: string; iconName: string; on: boolean; dead: boolean; overflow: boolean }>>(() => {
     if (openDim === null || openDim === 'search') return []
-    if (openDim === 'mode') return modeOptions().map((m) => ({ id: m.id, label: t(m.labelKey), iconName: m.icon, on: committed.mode === m.id, dead: m.dead, overflow: false }))
+    if (openDim === 'mode') return modeOptions(modesOff).map((m) => ({ id: m.id, label: t(m.labelKey), iconName: m.icon, on: committed.mode === m.id, dead: m.dead, overflow: false }))
     if (openDim === 'chart') return chartOptions(sel.mode, scopeDead).map((c) => ({ id: c.id, label: t(c.labelKey), iconName: c.icon, on: committed.chart === c.id, dead: c.dead, overflow: c.overflow }))
     const cur = openDim === 'view' ? committed.view : openDim === 'carrier' ? committed.carrier : committed.period
     const dim = openDim
@@ -361,6 +373,7 @@
         <span class="rc-cell__ic">{@html icon('search', 20)}</span>
         <span class="rc-cell__word">{t(DIM_WORD.search)}</span>
       </button>
+      {@render extra?.()}
     </div>
 
     {#if openDim && openDim !== 'search'}

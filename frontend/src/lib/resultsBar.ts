@@ -323,10 +323,11 @@ export function ensure(raw: Sel, ctx: DimCtx): Sel {
   return sel
 }
 
-export function pick(dim: Dim, id: string, sel: Sel, ctx: DimCtx): Sel {
+export function pick(dim: Dim, id: string, sel: Sel, ctx: DimCtx,
+                    modesOff: ReadonlySet<ResultsMode> = MODE_OFF): Sel {
   const next: Sel = { ...sel }
   if (dim === 'mode') {
-    if (!modeAvailable(id as ResultsMode)) return sel
+    if (!modeAvailable(id as ResultsMode, modesOff)) return sel
     next.mode = id as ResultsMode
     if (!reachableCharts(next.mode).some((c) => c.id === next.chart && c.available)) {
       next.chart = firstAvailableChart(next.mode)
@@ -387,19 +388,28 @@ export function pickViewPage(viewId: string, pageId: string | null, sel: Sel, ct
   return pageId == null ? next : pickPage(pageId, next, ctx)
 }
 
-// Feedback batch 1: Financieel and Duurzaamheid are out of service whatever the registry says — they are
-// drawn, struck through and inert, so the reader can see they are coming rather than that they vanished.
-const MODE_OFF: ReadonlySet<ResultsMode> = new Set<ResultsMode>(['economic', 'sustainability'])
+/**
+ * Feedback batch 1: Financieel and Duurzaamheid are out of service on the AREA screen whatever the registry
+ * says — they are drawn, struck through and inert, so the reader can see they are coming rather than that
+ * they vanished.
+ *
+ * It is a per-SCREEN answer, not a per-registry one, which is why every reader of it takes an override
+ * (issue #197). The Bedrijfsportaal has drawn this connection's four cost charts since G4 and the AnyLogic
+ * original had them too, so the portal passes an empty set: taking them away in the name of matching the
+ * area screen would be losing a feature to gain a resemblance.
+ */
+export const MODE_OFF: ReadonlySet<ResultsMode> = new Set<ResultsMode>(['economic', 'sustainability'])
 
-export function modeAvailable(mode: ResultsMode): boolean {
-  return !MODE_OFF.has(mode) && availableCount(mode).available > 0
+export function modeAvailable(mode: ResultsMode, off: ReadonlySet<ResultsMode> = MODE_OFF): boolean {
+  return !off.has(mode) && availableCount(mode).available > 0
 }
 export function firstAvailableChart(mode: ResultsMode): string {
   const list = reachableCharts(mode)
   return (list.find((c) => c.available) ?? list[0])?.id ?? 'profielen'
 }
-export function modeOptions(): Array<{ id: ResultsMode; labelKey: LabelKey; icon: string; dead: boolean }> {
-  return activeModes().map((m) => ({ id: m.id, labelKey: m.labelKey, icon: MODE_ICON[m.id], dead: !modeAvailable(m.id) }))
+export function modeOptions(off: ReadonlySet<ResultsMode> = MODE_OFF):
+Array<{ id: ResultsMode; labelKey: LabelKey; icon: string; dead: boolean }> {
+  return activeModes().map((m) => ({ id: m.id, labelKey: m.labelKey, icon: MODE_ICON[m.id], dead: !modeAvailable(m.id, off) }))
 }
 /**
  * The chart row for a mode, at a scope.

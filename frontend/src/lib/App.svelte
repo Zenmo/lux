@@ -1607,7 +1607,10 @@
           </div>
         {/if}
         {#if companyAvailable && rightView === 'company'}
-          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {busy}
+          <!-- `results` is this connection's own ResultsData: `resultsScope` is already `{kind:'gc', id}`
+               whenever the portal can be open, so its chart board reads what this column would have drawn
+               and nothing is fetched twice. -->
+          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {results} {busy}
                         onback={() => { rightView = 'scope'; scopeSel = null }}
                         onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
                         onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
