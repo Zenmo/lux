@@ -1,5 +1,6 @@
 package energy.lux.loader;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.anylogic.engine.Utilities;
@@ -8,12 +9,14 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gis.GIS_Building;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gis.GIS_Parcel;
+import energy.lux.engine.gis.RoofSurface;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.loader.datarecords.BuildingData;
 import energy.lux.loader.datarecords.CableData;
 import energy.lux.loader.datarecords.NeighbourhoodData;
 import energy.lux.loader.datarecords.ParcelData;
+import energy.lux.loader.datarecords.RoofSurfaceData;
 
 public class GISBuilder {
 
@@ -62,6 +65,8 @@ public class GISBuilder {
 
         //Store polygon data
         b.p_GISRegion_coords = buildingData.polygon();
+        b.GISRegion_coords_3D = buildingData.polygon_3d();
+        f_addRoofSurfaces(b, buildingData);
 
         // Lat/lon
         double[] bLatLon = f_buildingLatLon(buildingData.polygon(), buildingData.latitude(), buildingData.longitude());
@@ -82,6 +87,22 @@ public class GISBuilder {
         return b;
     }
 
+
+    private void f_addRoofSurfaces(GIS_Building building, BuildingData buildingData) {
+        List<RoofSurfaceData> planes = buildingData.roof_surfaces();
+        if (planes == null) return;
+        for (RoofSurfaceData p : planes) {
+            if (p.area_m2() == null || p.azimuth_deg() == null || p.tilt_deg() == null || p.height_m() == null) {
+                continue;
+            }
+            RoofSurface surface = new RoofSurface();
+            surface.area_m2 = p.area_m2();
+            surface.azimuth_deg = p.azimuth_deg();
+            surface.tilt_deg = p.tilt_deg();
+            surface.height_m = p.height_m();
+            building.roofSurfaces.add(surface);
+        }
+    }
 
     public void f_createGISParcels(List<ParcelData> c_parcel_data, EnergyModel energyModel){
         for (ParcelData dataParcel : c_parcel_data) {
@@ -109,9 +130,9 @@ public class GISBuilder {
             building.p_latitude = remainingBuilding_data.latitude();
             building.setLatLon(building.p_latitude, building.p_longitude);		
             building.p_GISObjectType = OL_GISObjectType.REMAINING_BUILDING;
-            
-            //Storing the polygon data	
             building.p_GISRegion_coords = remainingBuilding_data.polygon();
+            building.GISRegion_coords_3D = remainingBuilding_data.polygon_3d();
+            f_addRoofSurfaces(building, remainingBuilding_data);
         }
     }
 
@@ -250,5 +271,94 @@ public class GISBuilder {
             }
         }
         return GISCoords;
+    }
+
+    /**
+     * The 3D sibling of f_createGISObjectTokens: parses a MULTIPOLYGON Z or
+     * POLYGON Z into ONE LIST OF RINGS PER SURFACE, each ring a flat double[] of
+     * [lat1, lon1, z1, lat2, lon2, z2, ...]. The first ring of a surface is its outline; any
+     * further rings are holes in it.
+     *
+     * WKT IS LON-FIRST, THE REST OF THIS CODEBASE IS LAT-FIRST. Every point is reordered from
+     * {lon lat z} to {lat, lon, z} here, exactly as the 2D function reorders its pairs — the
+     * difference is that the swap happens within TRIPLES, not pairs. Reusing the pair loop on 3D input
+     * yields mirrored geometry at nonsense heights.
+     */
+    public static List<List<double[]>> f_createGISObject3DTokens(String RegionCoords) {
+        if (RegionCoords == null || RegionCoords.isBlank()) {
+            return new ArrayList<>();
+        }
+        String wkt = RegionCoords.trim();
+        String upper = wkt.toUpperCase();
+
+        // Coordinates sit one level deeper in a MULTIPOLYGON than in a POLYGON:
+        //   MULTIPOLYGON Z ( ( ( pts ) ) )   -> depth 3
+        //   POLYGON Z      ( ( pts ) )       -> depth 2
+        final int coordDepth;
+        if (upper.startsWith("MULTIPOLYGON")) {
+            coordDepth = 3;
+        } else if (upper.startsWith("POLYGON")) {
+            coordDepth = 2;
+        } else {
+            throw new RuntimeException("Not a POLYGON or MULTIPOLYGON: " + head(wkt));
+        }
+        int open = wkt.indexOf('(');
+        if (open < 0) {
+            throw new RuntimeException("No coordinate list in: " + head(wkt));
+        }
+
+        List<List<double[]>> surfaces = new ArrayList<>();
+        List<double[]> current = null;
+        StringBuilder ring = new StringBuilder();
+        int depth = 0;
+
+        for (int i = open; i < wkt.length(); i++) {
+            char ch = wkt.charAt(i);
+            if (ch == '(') {
+                depth++;
+                if (depth == coordDepth - 1) current = new ArrayList<>();  // a new surface starts
+                if (depth == coordDepth) ring.setLength(0);                // a new ring starts
+            } else if (ch == ')') {
+                if (depth == coordDepth) {
+                    double[] pts = parseRing(ring.toString(), wkt);
+                    // A ring needs 3 points to bound anything. A hole that does not is simply absent;
+                    // an OUTLINE that does not means the whole surface is dropped, below.
+                    if (pts.length >= 9 && current != null) current.add(pts);
+                } else if (depth == coordDepth - 1 && current != null) {
+                    // Surface closed. Keep it only if its outline survived — a hole without an outline
+                    // has nothing to be a hole in.
+                    if (!current.isEmpty()) surfaces.add(current);
+                    current = null;
+                }
+                depth--;
+                if (depth == 0) break;
+            } else if (depth == coordDepth) {
+                ring.append(ch);
+            }
+        }
+        return surfaces;
+    }
+
+    /** One ring's inner text ({@code "lon lat z, lon lat z, ..."}) to a flat lat-first triple array. */
+    private static double[] parseRing(String ringText, String whole) {
+        String[] points = ringText.split(",");
+        double[] out = new double[points.length * 3];
+        int n = 0;
+        for (String point : points) {
+            String[] parts = point.trim().split("\\s+");
+            if (parts.length < 3) {
+                throw new RuntimeException(
+                        "Expected a 3D coordinate 'lon lat z' but found '" + point.trim() + "' in " + head(whole));
+            }
+            out[n++] = Double.parseDouble(parts[1]);   // lat
+            out[n++] = Double.parseDouble(parts[0]);   // lon
+            out[n++] = Double.parseDouble(parts[2]);   // z
+        }
+        return out;
+    }
+
+    /** First 60 characters of a WKT string, for error messages that would otherwise be megabytes long. */
+    private static String head(String s) {
+        return s.length() <= 60 ? s : s.substring(0, 60) + "...";
     }
 }

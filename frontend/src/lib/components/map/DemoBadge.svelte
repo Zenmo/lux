@@ -1,12 +1,11 @@
 <script lang="ts">
-  // G5-F5 — the one badge that marks an element as NOT fed by real engine output (decision A1: "DEMO DATA").
+  // The badge that marks an element as NOT fed by real engine output ("DEMO DATA").
   //
-  // COLOURBLIND RULE (Auke is colourblind, and this is a shipped-UI rule, not a note-taking one): the badge
-  // carries its meaning in TEXT and in SHAPE — a dashed outline and a warning glyph. The colour is decoration;
-  // remove all colour and the badge still reads. No element anywhere may be marked demo-fed by colour alone.
+  // Colourblind rule: meaning lives in TEXT and SHAPE — a dashed outline and a warning glyph. Remove
+  // all colour and the badge still reads.
   //
-  // It refuses to render for an element that is not in the register (lib/demoData.ts), so a badge can never be
-  // stuck on by hand without the register — and the register is what the build checks.
+  // Refuses to render for an element not in the register (lib/demoData.ts), so a badge can never be
+  // stuck on by hand without going through it.
   import { t } from '../../i18n/labels'
   import { demoRow } from '../../demoData'
 

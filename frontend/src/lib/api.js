@@ -1,7 +1,6 @@
-// Client for the headless-engine slider-catalog JSON API (spike/.../server/CatalogServer, docs/ui/ARCHITECTURE.md §2b).
-// When the engine server is running (powershell spike/tools/run_server.ps1) the app is LIVE: sliders drive
-// POST /values -> recompute -> updated KPIs/charts. When it is not reachable, App.svelte falls back to the
-// static frontend/public/data/*.json snapshots (read-only, no sliders).
+// Client for the headless engine's slider-catalog JSON API. When the engine server is reachable the app
+// is LIVE: sliders drive POST /values -> recompute -> updated KPIs/charts. When it isn't, App.svelte falls
+// back to the static frontend/public/data/*.json snapshots (read-only, no sliders).
 
 import { DefaultLuxClient } from 'lux-shared'
 
@@ -10,10 +9,10 @@ const API_BASE = (import.meta.env?.VITE_ENGINE_API ?? 'http://localhost:8080').r
 /** Kotlin/JS API client shared with the JVM backend. */
 export const client = new DefaultLuxClient(API_BASE)
 
-// ── The typesafe API (http4k + shared Kotlin DTOs) ────────────────────────────────────────────────────────
-// Everything below this line goes through `client`, so the shape is the one compiled from
-// backend/shared/.../dto — server and browser cannot drift. Everything below the NEXT banner is still raw
-// `fetch` against the legacy CatalogServer, which the new server deliberately falls through to.
+// ── The typesafe API (shared Kotlin DTOs) ─────────────────────────────────────────────────────────────────
+// Everything below this line goes through `client`, so the shape is compiled from backend/shared/.../dto —
+// server and browser cannot drift. Everything below the next banner is raw `fetch` against the legacy
+// catalog endpoints, which the typed server deliberately falls through to.
 
 /**
  * The results column's whole payload, for ONE SCOPE, as of the last rapid run (`GET /results-data`).
@@ -64,6 +63,22 @@ export async function getGeo(dataset) {
 }
 
 /**
+ * LoD2.2 building shells for the 3D view (`GET /buildings-3d`) — a SIBLING of `/geo`, not part of it.
+ *
+ * Deliberately not fetched with the rest of the map data. This runs to megabytes on a large model and the
+ * 3D view is off by default, so it is read the first time someone switches to it and never on a plain
+ * dataset switch. `lib/map/roofs.js` is the only caller.
+ *
+ * Returns `{ anchorLat, anchorLon, buildings: [{ id, surfaces }] }`. Each surface is
+ * `{ outer, holes }` — an outline plus any openings in it, both as rings of `[lat, lon, height_m]`.
+ * Holes are usually empty and never decorative: a roof measured without them is overstated. The anchor
+ * is the model's scene origin — see the server-side DTO for why the payload carries one.
+ */
+export async function getBuildings3d(dataset) {
+  return JSON.parse((await client.fetchBuildings3d(dataset)).toJsonString())
+}
+
+/**
  * Apply slider values and/or a scenario, recompute once, and return the fresh toUiJson payload
  * (with `scenario` + `appliedValues`). `body` is `{ scenario?, values? }`.
  *
@@ -100,7 +115,7 @@ function applyChange(dataset, body) {
  * Apply slider values WITHOUT recomputing the year, and get back the engine's own slider standings
  * (`{ scenario, values }`). This is what a released knob calls: the source converts vehicles (or whatever the
  * slider drives) immediately, so the other sliders of that class have to show the real fleet at once. The
- * expensive year run stays behind "Jaar doorrekenen".
+ * expensive year run stays behind the separate recompute action.
  */
 export function applyValues(dataset, values) {
   return applyChange(dataset, { values })
@@ -118,8 +133,8 @@ export function applyScenario(dataset, scenario) {
 }
 
 /**
- * On-demand per-scope detail (L4.4): one GridConnection (`type: 'gc'`) or GridNode (`type: 'node'`) with its
- * KPIs, week-slices, duurkrommes en (L5.3) het per-GC kostenblok. Throws 404 for an unknown id.
+ * On-demand per-scope detail: one GridConnection (`type: 'gc'`) or GridNode (`type: 'node'`) with its
+ * KPIs, week-slices, duration curves, and per-connection cost block. Throws 404 for an unknown id.
  */
 export async function getScope(dataset, type, id) {
   return JSON.parse((await client.fetchScope(dataset, type, id)).toJsonString())
@@ -133,29 +148,27 @@ export async function getCoop(dataset, ids) {
 }
 
 /**
- * G4-④ — the per-connection CONTROL CATALOGUE of the company screen (CatalogServer.handleCompany):
- * all 43 controls of the remake's UI_company with, per control, either a live value or the reason it is not
- * served yet. Built per grid connection, so it is re-read after every company mutation. 404 for an unknown id.
+ * The company screen's per-connection control catalogue: every control with either a live value or the
+ * reason it isn't served yet. Built per grid connection, so it's re-read after every company mutation.
+ * Throws 404 for an unknown id.
  */
 export function getCompany(dataset, id) {
   return json(`${API_BASE}/company?dataset=${encodeURIComponent(dataset)}&id=${encodeURIComponent(id)}`)
 }
 
 /**
- * G4-④ — the GC-ADDRESSED mutation: apply company-control values to ONE connection, recompute the year once,
- * and return the normal results payload PLUS `company` (the refreshed catalogue) and `appliedCompanyValues`
- * (the ids that were actually applied). Values whose control is blocked-honest are ignored by the server, so
- * this cannot reach unported physics. `values` is `{ controlId: number }`.
+ * Apply company-control values to ONE connection, recompute the year once, and return the normal results
+ * payload plus `company` (the refreshed catalogue) and `appliedCompanyValues` (the ids actually applied).
+ * The server ignores values for any control that isn't served, so this can't reach unimplemented behavior.
  *
  * @param {string} dataset
  * @param {string} id
  * @param {Record<string, number>} values
- * @param {Record<string, unknown> | null} [tripConfig] G5-B5 — the trip configurator's own write
+ * @param {Record<string, unknown> | null} [tripConfig] The trip configurator's own write — kept as a
+ *   separate key because `values` is number-only by contract and can't carry its 7x24 boolean grid.
  */
 export function postCompany(dataset, id, values, tripConfig = null) {
   const body = { id, values }
-  // G5-B5: the trip configurator's write. `values` is Number-only by contract, so a 7x24 boolean grid could
-  // never have travelled through it; `tripConfig` is its own additive key next to it.
   if (tripConfig) body.tripConfig = tripConfig
   return json(`${API_BASE}/company?dataset=${encodeURIComponent(dataset)}`, {
     method: 'POST',
@@ -165,22 +178,21 @@ export function postCompany(dataset, id, values, tripConfig = null) {
 }
 
 /**
- * G4-⑤ — the hub configurator's control metadata + contract state (CatalogServer.handleCapacitySharing):
- * the 8 live `gr_nfatoSettings` controls with the source's own ranges, the contracts this session created, and
- * the per-connection capacity picture (own capacity vs. what the contract added).
+ * The energy-hub configurator's control metadata and contract state: the live controls with their ranges,
+ * the contracts this session created, and the per-connection capacity picture (own capacity vs. what the
+ * contract added).
  */
 export function getCapacitySharing(dataset) {
   return json(`${API_BASE}/capacity-sharing?dataset=${encodeURIComponent(dataset)}`)
 }
 
 /**
- * The hub configurator's ONE mutating call — `{action:'create', …}` runs the ported wizard
- * (`f_constructCapacitySharingArrays` → `f_checkCapacitySharingContract` → `f_setCapacitySharingContract`) and
- * one rapid run; `{action:'clear'}` removes every contract. Unlike POST /coop this LEAVES STATE BEHIND: a
- * contract is real capacity on both connections until it is cleared.
+ * The hub configurator's one mutating call — `{action:'create', …}` validates and creates a contract plus
+ * one rapid run; `{action:'clear'}` removes every contract. Unlike POST /coop this leaves state behind: a
+ * contract is real capacity on both connections until it's cleared.
  *
- * The engine's refusals travel back as JSON with their verbatim message, so a 400/422 is not an exception here:
- * it resolves to `{ok:false, status, kind, error}` and the caller shows the engine's own sentence.
+ * The engine's refusals come back as JSON with their own message rather than an HTTP exception: a 400/422
+ * resolves to `{ok:false, status, kind, error}` so the caller can show the engine's own sentence.
  */
 export async function postCapacitySharing(dataset, body) {
   const r = await fetch(`${API_BASE}/capacity-sharing?dataset=${encodeURIComponent(dataset)}`, {

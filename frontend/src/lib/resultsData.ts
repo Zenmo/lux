@@ -4,6 +4,34 @@ import type { SankeyData, NetLoadData, AssetFlow, DurationCurve, TotalsCarrier }
 
 export interface Win { from: number; samples: number }
 
+export interface PeriodShape {
+  readonly side: 'summer' | 'winter' | null
+  readonly fixed: boolean
+  readonly day: boolean
+  readonly week: string | null
+}
+const NO_WEEK: PeriodShape = { side: null, fixed: false, day: false, week: null }
+const PERIOD_SHAPE: Readonly<Record<string, PeriodShape>> = {
+  pwWinter: { side: 'winter', fixed: false, day: false, week: 'pwWinter' },
+  pwZomer: { side: 'summer', fixed: false, day: false, week: 'pwZomer' },
+  pdWinter: { side: 'winter', fixed: false, day: true, week: 'pwWinter' },
+  pdZomer: { side: 'summer', fixed: false, day: true, week: 'pwZomer' },
+  wWinter: { side: 'winter', fixed: true, day: false, week: 'wWinter' },
+  wZomer: { side: 'summer', fixed: true, day: false, week: 'wZomer' },
+  dWinter: { side: 'winter', fixed: true, day: true, week: 'wWinter' },
+  dZomer: { side: 'summer', fixed: true, day: true, week: 'wZomer' },
+  week: { side: 'winter', fixed: false, day: false, week: 'week' },
+  oneDay: { side: 'winter', fixed: false, day: true, week: 'week' },
+}
+export function periodShape(period: string | null | undefined): PeriodShape {
+  return (period && PERIOD_SHAPE[period]) || NO_WEEK
+}
+
+export interface FixedWeeks { summer_h: number | null; winter_h: number | null }
+export function fixedWeeksOf(batteries: { summerWeek?: { weekStart_h?: number | null } | null; winterWeek?: { weekStart_h?: number | null } | null } | null | undefined): FixedWeeks {
+  return { summer_h: batteries?.summerWeek?.weekStart_h ?? null, winter_h: batteries?.winterWeek?.weekStart_h ?? null }
+}
+
 export function peakDayStart(bal: readonly number[], res: number, dir: 'delivery' | 'feedin'): number | null {
   const perDay = Math.round(24 / res)
   if (bal.length < perDay) return null
@@ -16,11 +44,41 @@ export function peakDayStart(bal: readonly number[], res: number, dir: 'delivery
   return Math.min(Math.floor(best / perDay) * perDay, bal.length - perDay)
 }
 
-export function resolveWin(period: string, bal: readonly number[] | null | undefined, res: number): Win | null {
+export function fixedDayIndex(bal: readonly number[] | null | undefined, res: number, weekFrom: number, dir: 'delivery' | 'feedin'): number {
+  const b = bal || []
+  const perDay = Math.round(24 / res)
+  let best = 0, bestV: number | null = null
+  for (let d = 0; d < 7; d++) {
+    for (let i = weekFrom + d * perDay; i < weekFrom + (d + 1) * perDay && i < b.length; i++) {
+      const v = b[i]
+      if (v == null || !isFinite(v)) continue
+      if (bestV == null || (dir === 'delivery' ? v > bestV : v < bestV)) { bestV = v; best = d }
+    }
+  }
+  return best
+}
+
+function fixedWeekStart(side: 'summer' | 'winter', bal: readonly number[] | null | undefined, res: number, fixed: FixedWeeks | null | undefined): number | null {
+  const b = bal || []
+  const week = Math.round(168 / res)
+  const h = side === 'summer' ? fixed?.summer_h : fixed?.winter_h
+  if (h == null || !isFinite(h)) return peakWeekStartIndex(b as number[], res, side === 'summer' ? 'feedin' : 'delivery')
+  if (b.length < week) return null
+  return Math.max(0, Math.min(Math.round(h / res), b.length - week))
+}
+
+export function resolveWin(period: string, bal: readonly number[] | null | undefined, res: number, fixed?: FixedWeeks | null): Win | null {
   const b = bal || []
   const week = Math.round(168 / res)
   const day = Math.round(24 / res)
   if (period === 'jaar') return b.length ? { from: 0, samples: b.length } : null
+  const shape = periodShape(period)
+  if (shape.fixed && shape.side) {
+    const s = fixedWeekStart(shape.side, b, res, fixed)
+    if (s == null) return null
+    if (!shape.day) return { from: s, samples: week }
+    return { from: s + fixedDayIndex(b, res, s, shape.side === 'summer' ? 'feedin' : 'delivery') * day, samples: day }
+  }
   // Live's two windows. The model year has no "now", so the honest week and day to open on are the ones the
   // reader is looking for anyway: the week and the day of the highest offtake.
   if (period === 'week') {

@@ -1,171 +1,158 @@
-// roofs.js — 3D+ : echte LoD2.2-daken (3D BAG) als three.js-laag in de MapLibre-kaart zelf.
+// roofs.js — 3D+ real LoD2.2 roofs, rendered as a three.js layer inside the MapLibre map.
 //
-// Faithful port van de flex-lab bagThree-laag, aangepast aan onze eigen GLB-conventie: de GLB
-// (data/layers/bag/build/build_area_roofs.py) staat in LOKALE meters t.o.v. een anker (gebied-
-// centroïde), z-up = (east, north, up), vloer op 0. De custom-layer plaatst dat anker op maaiveld
-// (mercator) en schaalt meters->mercator; (east,north,up) -> (+x, -y, +z) want mercator-y loopt
-// naar het zuiden. MapLibre-5-recept: projectie = args.defaultProjectionData.mainMatrix.
+// THE GEOMETRY COMES FROM THE ENGINE (`GET /buildings-3d`), no longer from a static GLB. Per building a
+// list of SURFACES, each a ring of [lat, lon, height_m], plus one anchor for the whole model. They are
+// converted here to LOCAL metres relative to that anchor, z-up = (east, north, up). The custom layer
+// places the anchor on the ground (mercator) and scales metres -> mercator; (east, north, up) becomes
+// (+x, -y, +z) because mercator y runs south. Per MapLibre 5: projection =
+// args.defaultProjectionData.mainMatrix.
 //
-// Faalt veilig: ontbreekt de GLB/meta (of three), dan geeft showRoofs() `false` terug en valt het
-// 3D+-aanzicht in MapView.svelte netjes terug op de 3D-extrusie.
+// Fails safe: if the area has no 3D (or three.js is missing), showRoofs() returns false and the 3D+ view
+// in MapView.svelte falls back to the 3D extrusion.
 //
-//   showRoofs(map, dataset, kleur) -> Promise<boolean>   // true als de daken echt gemount zijn
+//   showRoofs(map, dataset, color) -> Promise<boolean>   // true once the roofs are actually mounted
 //   hideRoofs(map) -> void
 //   setRoofSun(map, sun) -> boolean                      // aim + colour the light; see THE SUN below
-//   setRoofFootprints(map, footprints) -> boolean        // (her)bouw de driehoek->pand-koppeling
-//   setRoofColors(map, spec) -> boolean                  // per-pand kleur; see THE KAARTLAAG IN 3D+ below
+//   setRoofColors(map, spec) -> boolean                  // per-building colour; see THE MAP LAYER IN 3D+ below
 //
-// ── DE KAARTLAAG IN 3D+ (21 aug) ────────────────────────────────────────────────────────────────────
-// Deze laag droeg één materiaal met één kleur voor alle panden samen, en 3D+ zet de MapLibre-extrusie
-// (die de kaartlaagkleur wél droeg) op dekking 0. Gevolg: koos je een kaartlaag, dan kleurden 2D en 3D
-// mee en bleef 3D+ overal LUX-teal. `setRoofColors()` geeft elk pand zijn eigen kleur via een
-// VERTEX-KLEUR-attribuut op dezelfde ene mesh — één draw call, geen materiaal per pand.
+// ── THE MAP LAYER IN 3D+ ───────────────────────────────────────────────────────────────────────────
+// All buildings share one mesh and one material; each building gets its own colour through a
+// per-vertex colour attribute on that shared mesh, so the whole layer still draws in a single call.
 //
-// WELKE DRIEHOEK BIJ WELK PAND HOORT, staat niet in de GLB: de export is één naamloze, samengevoegde
-// mesh (bedrijventerrein: 11.978 driehoeken, 1 mesh, 0 namen). Samenhangende componenten helpen niet —
-// panden die tegen elkaar aan staan delen wandpunten en smelten samen (99 componenten voor 150 panden).
-// Daarom koppelt `preparePaint()` elke driehoek aan een BAG-voetafdruk op positie: zwaartepunt in
-// lokale meters, eerst de voetafdruk die hem bevat, anders de dichtstbijzijnde rand binnen 6 m (dat
-// vangt de wanden en de dakoverstek, die net buiten de voetafdruk vallen). Gemeten 21 aug:
-// bedrijventerrein 99,4 % van de driehoeken toegewezen aan 150 panden, woonwijk 100 % aan 654 panden.
-// Wat niet toegewezen raakt, houdt de terugvalkleur — nooit stilzwijgend de kleur van een buurpand.
+// ── WHICH TRIANGLE BELONGS TO WHICH BUILDING (used to be the hardest part of this file) ─────────────
+// The old GLB was one unnamed, merged mesh (business park: 11,978 triangles, 1 mesh, 0 names) — glTF is
+// a DRAWING format and has nowhere to put a building id. The link was therefore RECONSTRUCTED from the
+// geometry on every mount: centroid of the triangle in local metres, first the footprint containing it,
+// otherwise the nearest edge within 6 m. That cost ~120 lines plus a search grid, reached 99.4 %
+// (business park), and on top of that hung on a SEPARATELY loading geojson — hence a
+// `setRoofFootprints()` that corrected the link afterwards, and an area-switch race that needed its own
+// cover.
 //
-// DE VOETAFDRUKKEN KOMEN APART BINNEN, NIET VIA showRoofs(). Ze zitten in een statische geojson die
-// ASYNCHROON laadt: bij een gebiedswissel staat de nieuwe GLB er eerder dan de nieuwe voetafdrukken, en
-// een koppeling die op dat moment gebouwd wordt haalt 0 %. Vandaar `setRoofFootprints()`, dat de laatste
-// stand onthoudt én een al gemonteerde mesh opnieuw koppelt. Dat scheelt ook een tweede reden: zou
-// showRoofs() de voetafdrukken als argument nemen, dan hangt MapView's aanzicht-effect óók aan
-// `buildings` en start een gebiedswissel TWEE mounts tegelijk — waarvan de trager afgeronde de laag van
-// de ander weer opruimt. `mountSeq` hieronder dekt de rest van die race af.
+// All of that is gone. `/buildings-3d` delivers the surfaces PER BUILDING, so the link is written at the
+// moment the vertices are written and is correct by definition — no heuristic, no 0.6 % remainder, no
+// second source that has to arrive in time.
 //
-// ── THE SUN (26 Jul) ───────────────────────────────────────────────────────────────────────────────
-// This layer used to carry a light nailed to `position(-0.55, 0.67, 0.5)`. In the model's own axes
-// (east, north, up) that is elevation 30°, azimuth 320.6° — a sun standing high in the NORTH-WEST,
-// which at 52.5° N never happens: in high summer the sun only reaches azimuth ~310° at the instant it
-// sets, at elevation 0. It was a styling choice, not a position. `setRoofSun()` replaces it with a
-// real one, computed per moment in lib/map/solar.js and shaped into a look in lib/map/sunLight.js;
-// MapView owns the clock and pushes both. Because the whole scene lives in the model's axes, an
-// azimuth measured from north clockwise converts with three lines and no mirroring.
+// ── THE SUN ────────────────────────────────────────────────────────────────────────────────────────
+// Sun direction and colour are computed per moment in lib/map/solar.js and shaped into a look in
+// lib/map/sunLight.js; MapView owns the clock and pushes both via setRoofSun(). Because the whole
+// scene lives in the model's own axes, an azimuth measured clockwise from north converts with three
+// lines and no mirroring.
 //
-// NO REPAINT LOOP, STILL. render() below deliberately does not call triggerRepaint(); a moving sun
-// needs new frames, so setRoofSun() asks for EXACTLY ONE frame per change. Nothing is playing =
-// nothing is requested, which is what keeps the documented flicker and battery drain away.
+// NO REPAINT LOOP, ON PURPOSE. render() below never calls triggerRepaint() itself; a moving sun needs
+// new frames, so setRoofSun() asks for exactly one frame per change. Nothing animating means nothing
+// requested, which is what keeps flicker and battery drain away.
 import maplibregl from 'maplibre-gl'
+import { getBuildings3d } from '../api.js'
 
-// three.js is zwaar (~600 kB) en alleen nodig voor 3D+ — dus LUI geladen (eigen chunk) pas bij de
-// eerste keer dat iemand 3D+ kiest. Zo blijft de eerste paint van de app licht.
-/** De id van de dakenlaag. Geëxporteerd omdat MapView moet weten of hij gemonteerd is (zie raiseMarkers). */
+// three.js is heavy (~600 kB) and only needed for 3D+, so it is lazy-loaded (its own chunk) the first
+// time someone picks 3D+. That keeps the app's first paint light.
+/** Id of the roof layer. Exported so MapView can tell whether it is mounted (see raiseMarkers). */
 export const ROOF_LAYER_ID = 'bag-roofs'
 const LAYER_ID = ROOF_LAYER_ID
 let curLayer = null
 let curDataset = null
 let THREE = null
-let GLTFLoader = null
-// De twee lampen van de gemonteerde laag, zodat de zon per tik opnieuw gericht kan worden zonder de
-// laag aan te raken; en de laatst gezette zon, zodat 3D+ ALTIJD op de stand van de klok mount (je
-// zet 3D+ aan om 21:00 en de daken komen op met een avondzon, niet met een middagzon).
+// The mounted layer's two lights, so the sun can be re-aimed on every tick without touching the layer;
+// and the last sun that was set, so 3D+ ALWAYS mounts at the clock's position (switch 3D+ on at 21:00
+// and the roofs come up under an evening sun, not a midday one).
 let curLights = null
 let lastSun = null
-// De gemonteerde mesh + de driehoek->pand-koppeling, zodat een kaartlaagwissel alleen nog het kleur-
-// attribuut hoeft te overschrijven (de koppeling zelf kost werk en verandert niet zolang het gebied
-// hetzelfde is). `lastColorSpec` onthoudt de laatste kleuropdracht zodat 3D+ ook na een hermontage
-// meteen in de kleuren van de actieve kaartlaag opkomt, net als de zon hierboven.
+// The mounted mesh plus the vertex -> building table, so a map-layer switch only has to overwrite the
+// colour attribute. `lastColorSpec` remembers the last colour assignment so 3D+ also comes up already
+// coloured for the active map layer after a re-mount, just like the sun above.
 let curPaint = null      // { mesh, pandIds: string[], vertPand: Int32Array, colorAttr }
-let curAnchor = null     // het anker van de gemonteerde GLB, nodig om opnieuw te koppelen
-let curFootprints = null // laatst bekende BAG-voetafdrukken (FeatureCollection), ook vóór de mount
+let curAnchor = null     // [lon, lat] of the mounted layer
 let lastColorSpec = null // { colors: Record<pandid, hex>|null, fallback: hex }
-// Volgnummer van de mount. showRoofs() is async (meta + GLB), dus twee snel opeenvolgende aanroepen —
-// gebied wisselen terwijl 3D+ aanstaat — lopen door elkaar. Alleen de LAATSTE mag nog iets doen: een
-// oudere die daarna terugkomt stopt, en ruimt zeker niet de laag van de nieuwere op.
+let curHeights = null    // { [pandid]: ridgeHeight_m } for the mounted area — see roofHeights()
+// Sequence number of the current mount. showRoofs() is async (one API call), so two calls in quick
+// succession — switching area while 3D+ is on — can overlap. Only the LAST one may still act: an older
+// call that resolves later stops, and certainly never tears down the newer call's layer.
 let mountSeq = 0
-// Alleen gebruikt als niemand ooit een zon heeft gezet (MapView doet dat bij elke kaart-load): zon
-// in het zuiden op 45°, een stand die op deze breedte tussen maart en september echt voorkomt.
+// Used only if nobody has ever set a sun (MapView does, on every map load): sun in the south at 45°,
+// a position that genuinely occurs at this latitude between March and September.
 const FALLBACK_SUN = { azimuth: 180, elevation: 45, ambientHex: '#ffffff', ambientIntensity: 1.7, sunHex: '#fff6ea', sunIntensity: 1.3 }
 
 async function ensureThree() {
   if (THREE) return
-  const [t, g] = await Promise.all([import('three'), import('three/examples/jsm/loaders/GLTFLoader.js')])
-  THREE = t
-  GLTFLoader = g.GLTFLoader
+  // Just the core now: the GLTFLoader went with the GLB, since the geometry is built here instead.
+  THREE = await import('three')
 }
 
 /**
- * Monteer de daken van één gebied.
+ * Mount one area's roofs.
  *
- * MAG ZO VAAK AANGEROEPEN WORDEN ALS NODIG. MapView's aanzicht-effect draait bij een gebiedswissel
- * MEERDERE keren — het leest `dataset` én `loaded`, en die bewegen dan allebei — dus overlappende
- * aanroepen zijn de norm, niet de uitzondering. Twee dingen maken dat onschadelijk:
- *  1. GEEN hideRoofs() vooraf. Dat was de bron van het lege 3D+ na een gebiedswissel: de oude laag ging
- *     er meteen af, waarna er secondenlang niets stond én elke laat binnenkomende aanroep via `mountSeq`
- *     de laag van zijn opvolger sloopte. De wissel gebeurt nu pas als de nieuwe geometrie klaar is.
- *  2. `mountSeq`: alleen de LAATSTE aanroep mag de kaart aanraken. Een oudere die daarna terugkomt
- *     haakt af zonder iets te verwijderen.
- * Bewust GÉÉN samenvoegen van gelijke aanroepen tot één belofte: dat kostte een extra stuk staat dat
- * bij precies de verkeerde volgorde bleef hangen, waarna élke volgende aanroep die dode belofte kreeg
- * en 3D+ nooit meer opkwam. Twee keer laden is verspilling; nooit meer laden is een bug.
+ * SAFE TO CALL AS OFTEN AS NEEDED. MapView's view effect runs several times on an area switch — it
+ * reads both `dataset` and `loaded`, and both move — so overlapping calls are the norm, not the
+ * exception. Two things make that harmless:
+ *  1. NO hideRoofs() up front. An eager removal used to leave 3D+ empty for a moment after an area
+ *     switch, and any late-arriving call would then tear down its successor's layer via `mountSeq`.
+ *     The swap now only happens once the new geometry is ready.
+ *  2. `mountSeq`: only the LAST call may touch the map. An older call that resolves later backs off
+ *     without removing anything.
+ * Deliberately does NOT coalesce identical calls into one promise: that added a piece of state that
+ * could get stuck in exactly the wrong order, after which every later call received that dead promise
+ * and 3D+ never came up again. Loading twice is waste; never loading again is a bug.
  */
-export async function showRoofs(map, dataset, kleur) {
+export async function showRoofs(map, dataset, kleur, force = false) {
   if (!map) return false
-  if (curLayer && curDataset === dataset && map.getLayer(LAYER_ID)) return true // al aan voor dit gebied
+  // Already on for this area? Then there is nothing to do — UNLESS the caller knows the data itself
+  // changed. A scenario can pause or resume a connection, and the building should then disappear from
+  // or appear on the map without anyone touching the view. The server decides that (`isDrawn`), so the
+  // only way to notice is to fetch again.
+  if (!force && curLayer && curDataset === dataset && map.getLayer(LAYER_ID)) return true
   const my = ++mountSeq
   try {
     await ensureThree()
     if (my !== mountSeq) return false
-    const meta = await fetch(`data/${dataset}.roofs.meta.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
-    if (!meta || !meta.anchor_lnglat) return false
-    if (my !== mountSeq) return false
-    const gltf = await new GLTFLoader().loadAsync(`data/${dataset}.roofs.glb`)
-    if (my !== mountSeq) return false   // een nieuwere mount is begonnen; deze laat de kaart met rust
-    const group = gltf.scene
+    const payload = await getBuildings3d(dataset)
+    if (my !== mountSeq) return false   // a newer mount has started; this one leaves the map alone
+    const built = buildGeometry(payload)
+    if (!built) return false            // this area has no 3D geometry: 3D+ falls back to the extrusion
+    const { group, mesh: builtMesh, pandIds, vertPand, anchor, fanFallbacks, heights } = built
 
-    // Materiaal: dubbelzijdig (een omgedraaid vlak wordt nooit een zwart gat), + dakranden
-    // (EdgesGeometry, vouwen >= 30°) voor de scherpe LoD2.2-look. Harde vlaknormalen = de kartelige daken.
+    // Material: double-sided (a flipped face never becomes a black hole), plus roof edges
+    // (EdgesGeometry, folds >= 30°) for the crisp LoD2.2 look. Hard face normals give the faceted roofs.
     //
-    // KLEUR ZIT NU IN DE PUNTEN, NIET IN HET MATERIAAL. `vertexColors` vermenigvuldigt de puntkleur met
-    // `material.color`, dus die moet WIT zijn — anders zou elke pandkleur er nog eens doorheen getint
-    // worden. De meegegeven `kleur` is voortaan de TERUGVALKLEUR (geen kaartlaag = alles LUX-accent).
+    // COLOUR LIVES IN THE VERTICES, NOT THE MATERIAL. `vertexColors` multiplies the vertex colour by
+    // `material.color`, so that must be WHITE — otherwise every building colour would be tinted again
+    // on top of it. The `kleur` argument is now the FALLBACK colour (no map layer = everything accent).
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: true })
     const edgeMat = new THREE.LineBasicMaterial({ color: 0x0b0f15 })
-    let mesh = null
-    group.traverse((o) => {
-      if (!o.isMesh) return
-      const g = o.geometry.toNonIndexed()
-      g.computeVertexNormals()
-      o.geometry = g
-      o.material = mat
-      o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), edgeMat))
-      if (!mesh) mesh = o
-    })
-    // Puntkleuren + de driehoek->pand-koppeling, met de voetafdrukken die op DIT moment bekend zijn.
-    // Zijn dat er nog geen (of nog die van het vorige gebied), dan zet `setRoofFootprints()` het recht
-    // zodra de juiste binnen zijn. Faalt de koppeling helemaal, dan blijft alles één vlakke kleur —
-    // precies wat 3D+ hiervoor deed.
-    curAnchor = meta.anchor_lnglat
-    curPaint = mesh ? preparePaint(mesh, curAnchor, curFootprints) : null
-    if (typeof window !== 'undefined' && window.__zeroRoofs) window.__zeroRoofs.dataset = dataset
+    builtMesh.material = mat
+    builtMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(builtMesh.geometry, 30), edgeMat))
+
+    // The triangle -> building link now COMES FROM THE DATA: every surface arrived under its own building
+    // id, so `vertPand` was already filled while the vertices were written. What used to stand here —
+    // RECONSTRUCTING that link from the geometry, with a search grid and a 6 m radius, on every mount — is gone.
+    curAnchor = anchor
+    curHeights = heights
+    curPaint = { mesh: builtMesh, pandIds, vertPand, colorAttr: builtMesh.geometry.getAttribute('color') }
+    if (typeof window !== 'undefined') {
+      window.__zeroRoofs = { dataset, panden: pandIds.length, triangles: vertPand.length / 3, fanFallbacks }
+    }
     applyColorSpec(lastColorSpec ?? { colors: null, fallback: kleur || '#007e84' })
 
-    if (my !== mountSeq) return false   // laatste kans om af te haken vóór we de kaart aanraken
-    dropLayer(map)                      // pas nu de vorige weg — zonder mountSeq-bump: dit Ís de nieuwe mount
-    curLayer = makeLayer(meta.anchor_lnglat, group)
-    // ACHTERAAN, dus BOVEN de kabellijnen, de congestie- en storingsvlakken (die worden later toegevoegd
-    // en staan daarom bovenaan de stapel). Dat moet ook: het zijn grondvlakken, die horen niet over een
-    // gebouw heen. De PUNT-lagen moeten er juist wél overheen; MapView tilt ze na deze mount weer op.
+    if (my !== mountSeq) return false   // last chance to back off before touching the map
+    dropLayer(map)                      // only now remove the previous layer — no mountSeq bump: this IS the new mount
+    curLayer = makeLayer(anchor, group)
+    // Added LAST, so ABOVE the cable lines and the congestion/outage overlays (which are added later and
+    // therefore sit at the top of the stack). That is right: those are ground planes and shouldn't run
+    // over a building. The POINT layers should sit above; MapView re-raises them after this mount.
     map.addLayer(curLayer)
     curDataset = dataset
     return true
   } catch (e) {
-    if (my !== mountSeq) return false   // afgekapt door een nieuwere mount: niet zijn laag opruimen
-    console.error('roofs.js: 3D+ daken laden faalde —', e)
-    // Opruimen: onAdd kan al halverwege zijn geweest (het maakt de lampen aan vóór de renderer, en
-    // juist die renderer valt om als de WebGL-context weg is). Blijven die lampen staan, dan denkt
-    // setRoofSun dat er iets te verlichten is en vraagt hij frames voor een laag die er niet is.
+    if (my !== mountSeq) return false   // superseded by a newer mount: don't clean up its layer
+    console.error('roofs.js: loading 3D+ roofs failed —', e)
+    // Clean up: onAdd may have been half-done (it creates the lights before the renderer, and the
+    // renderer is exactly what fails if the WebGL context is gone). Leaving the lights in place would
+    // make setRoofSun think there's something to light and keep requesting frames for a missing layer.
     hideRoofs(map)
     return false
   }
 }
 
-/** Alleen de laag uit de kaart halen — zonder de lopende mount af te kappen. */
+/** Remove just the layer from the map, without cutting off an in-flight mount. */
 function dropLayer(map) {
   if (curLayer && map && map.getLayer(LAYER_ID)) { try { map.removeLayer(LAYER_ID) } catch { /* ignore */ } }
   curLayer = null
@@ -173,48 +160,54 @@ function dropLayer(map) {
 }
 
 export function hideRoofs(map) {
-  mountSeq++        // kap een lopende showRoofs() af: die mag hierna niets meer monteren
+  mountSeq++        // cut off an in-flight showRoofs(): it may not mount anything after this
   dropLayer(map)
-  curLights = null   // de lampen horen bij de verwijderde laag; lastSun blijft, voor de volgende mount
-  curPaint = null    // idem: de mesh is weg, maar lastColorSpec/curFootprints blijven voor de volgende mount
+  curLights = null   // the lights belong to the removed layer; lastSun stays, for the next mount
+  curPaint = null    // same: the mesh is gone, but lastColorSpec stays for the next mount
   curAnchor = null
+  curHeights = null  // no roofs left, so no heights to build a click target from either
 }
 
 /**
- * Geef de dakenlaag de BAG-voetafdrukken van het huidige gebied. Onthoudt ze altijd (ook als 3D+ nog niet
- * aanstaat, zodat de volgende mount ze meteen heeft) en herbouwt de koppeling van een al gemonteerde mesh.
- * MapView roept dit bij elke wissel van de statische pandenlaag; op een gebiedswissel is dat precies wat
- * de eerste, met de oude voetafdrukken gebouwde koppeling rechtzet.
- * Geeft `false` terug als er niets gemonteerd is — dan is er alleen onthouden, en dat is geen fout.
+ * RIDGE HEIGHT PER BUILDING for the mounted area — `{ [pandid]: metres }`, or `null` when 3D+ is off.
+ *
+ * WHY THIS EXISTS. In 3D+, MapLibre's `houses-ext` is the invisible CLICK TARGET underneath these roofs:
+ * the three.js layer does no picking of its own (no raycaster), and `houses-fill` is off in 3D. Without a
+ * height to extrude, that target doesn't exist and buildings in 3D+ stop being clickable.
+ *
+ * Until WP1 the height came from the static geojson (`h`, from 3DBAG). That is gone, and `/geo` carries no
+ * height. `/buildings-3d` does — every vertex of every roof surface is `[lat, lon, height_m]` — and in 3D+
+ * that response has by definition already arrived. So no second source and no second request: the height
+ * falls out of building the geometry that runs through it anyway.
+ *
+ * CONSEQUENCE WORTH KNOWING: the click target exists for exactly the buildings that also have a roof. That
+ * is the right set — 3D+ doesn't draw a building without a roof, so there is nothing to click either. But it
+ * also means the old fallback "3D+ without roofs falls back to the visible extrusion" no longer exists: no
+ * roofs now means no heights, and therefore an empty 3D+ map. See WP6a.
  */
-export function setRoofFootprints(map, footprints) {
-  curFootprints = footprints
-  if (!curPaint?.mesh || !curAnchor || !THREE) return false
-  curPaint = preparePaint(curPaint.mesh, curAnchor, footprints)
-  applyColorSpec(lastColorSpec ?? { colors: null, fallback: '#007e84' })
-  map?.triggerRepaint()
-  return true
+export function roofHeights() {
+  return curHeights
 }
 
 /**
- * Kleur de 3D+-daken per pand. `spec` = { colors, fallback }:
- *  • `colors` — pandid -> CSS-kleur (elk formaat dat THREE.Color leest; onze tokens zijn hex). Alles
- *    wat er niet in staat — een pand zonder klasse, of een driehoek die aan géén voetafdruk te koppelen
- *    was — krijgt `fallback`. `null` betekent: geen kaartlaag, dus alles `fallback`.
- *  • `fallback` — de kleur voor precies die gevallen (LUX-accent zonder kaartlaag, de onbekend-kleur
- *    van de stijlgids met kaartlaag).
- * Geeft `false` terug als 3D+ niet gemonteerd is (2D/3D, of de GLB ontbreekt) — de opdracht wordt dan
- * wel ONTHOUDEN, zodat de volgende mount meteen goed opkomt.
+ * Colour the 3D+ roofs per building. `spec` = { colors, fallback }:
+ *  • `colors` — pandid -> CSS colour (any format THREE.Color reads; our tokens are hex). Anything
+ *    missing — a building with no class, or a triangle that couldn't be matched to any footprint —
+ *    gets `fallback`. `null` means: no map layer, so everything is `fallback`.
+ *  • `fallback` — the colour for exactly those cases (accent colour with no map layer, the unknown
+ *    colour from the style guide when a map layer is active).
+ * Returns `false` if 3D+ isn't mounted (2D/3D, or the GLB is missing) — the assignment is still
+ * remembered, so the next mount comes up correctly right away.
  */
 export function setRoofColors(map, spec) {
   if (!spec) return false
   lastColorSpec = spec
   if (!applyColorSpec(spec)) return false
-  map?.triggerRepaint()   // één frame, net als setRoofSun — geen lus
+  map?.triggerRepaint()   // one frame, same as setRoofSun — no loop
   return true
 }
 
-/** Schrijft `spec` in het kleurattribuut van de gemonteerde mesh. false = niets gemonteerd. */
+/** Writes `spec` into the mounted mesh's colour attribute. false = nothing mounted. */
 function applyColorSpec(spec) {
   if (!curPaint || !THREE) return false
   const { pandIds, vertPand, colorAttr } = curPaint
@@ -224,8 +217,8 @@ function applyColorSpec(spec) {
   }
   const arr = colorAttr.array
   const c = new THREE.Color()
-  // Één Color-object per PAND, niet per punt: een gebied met 50.000 driehoekpunten zou anders 50.000
-  // keer dezelfde CSS-string ontleden. `null` in de tabel = dit pand valt terug.
+  // One Color object per BUILDING, not per vertex: an area with 50,000 triangle vertices would
+  // otherwise parse the same CSS string 50,000 times. `null` in the table = this building falls back.
   const fallback = new THREE.Color()
   fallback.set(spec.fallback || '#007e84')
   const rgb = pandIds.map((pid) => {
@@ -245,19 +238,19 @@ function applyColorSpec(spec) {
 }
 
 /**
- * Richt en verkleur de zon van de 3D+-daken. `sun` = { azimuth, elevation (graden), ambientHex,
- * ambientIntensity, sunHex, sunIntensity } — precies wat sunLight.js' `roof`-blok teruggeeft plus de
- * twee hoeken uit solar.js. Azimut wordt gemeten VANAF NOORD, KLOKSGEWIJS.
- * Geeft `false` terug als 3D+ niet gemonteerd is (2D/3D, of de GLB ontbreekt) — dan is er niets te
- * verlichten en is dat geen fout.
+ * Aim and colour the 3D+ roofs' sun. `sun` = { azimuth, elevation (degrees), ambientHex,
+ * ambientIntensity, sunHex, sunIntensity } — exactly what sunLight.js' `roof` block returns plus the
+ * two angles from solar.js. Azimuth is measured FROM NORTH, CLOCKWISE.
+ * Returns `false` if 3D+ isn't mounted (2D/3D, or the GLB is missing) — there is nothing to light,
+ * which is not an error.
  */
 export function setRoofSun(map, sun) {
   if (!sun) return false
   lastSun = sun
   if (!curLights || !THREE) return false
   applySunToLights(curLights, sun)
-  // ÉÉN frame, geen lus. MapLibre tekent alle lagen (ook custom) in die ene frame opnieuw, dus de
-  // daken staan meteen in het nieuwe licht; is er niets veranderd, dan wordt er niets gevraagd.
+  // ONE frame, no loop. MapLibre redraws every layer (including custom ones) in that one frame, so the
+  // roofs pick up the new light immediately; if nothing changed, nothing gets requested.
   map?.triggerRepaint()
   return true
 }
@@ -267,145 +260,191 @@ function applySunToLights({ amb, dir }, sun) {
   amb.intensity = sun.ambientIntensity
   dir.color.set(sun.sunHex)
   dir.intensity = sun.sunIntensity
-  // (east, north, up) = (x, y, z) in dit model, dus: azimut vanaf noord kloksgewijs, hoogte erboven.
-  // three.js laat een DirectionalLight schijnen VAN `position` NAAR de oorsprong, dus dit is de
-  // richting waarin de zon STAAT — dezelfde betekenis die de oude vaste vector had.
+  // (east, north, up) = (x, y, z) in this model, so: azimuth from north clockwise, elevation above it.
+  // three.js points a DirectionalLight FROM `position` TOWARD the origin, so this is the direction the
+  // sun STANDS IN — the same meaning the old fixed vector had.
   const el = (sun.elevation * Math.PI) / 180
   const az = (sun.azimuth * Math.PI) / 180
   dir.position.set(Math.cos(el) * Math.sin(az), Math.cos(el) * Math.cos(az), Math.sin(el))
 }
 
-// ── DRIEHOEK -> BAG-PAND ──────────────────────────────────────────────────────────────
-// De GLB staat in LOKALE METERS t.o.v. het anker: x = oost, y = noord (zie de kop). De voetafdrukken
-// komen als GeoJSON in graden binnen, dus die gaan hier één keer naar dezelfde lokale meters — dan is
-// "binnen 6 m" ook echt 6 meter en niet 6 graden. Op deze schaal (één bedrijventerrein, één wijk) is de
-// vlakke benadering rond het anker ruim nauwkeurig genoeg; het gaat om welk pand het dichtst bij is,
-// niet om landmeten.
+// ── FROM /buildings-3d TO A MESH ───────────────────────────────────────────────────────────────────
+// The engine delivers per building a list of SURFACES, each a ring of [lat, lon, height_m]. They are
+// converted here to the LOCAL METRES the layer draws in (x = east, y = north, z = up, origin at the
+// anchor) and turned into triangles. At this scale — one business park, one neighbourhood — the flat
+// approximation around the anchor is accurate enough by a wide margin.
 const MERCATOR_R = 6371008.8
 const M_PER_DEG_LAT = (2 * Math.PI * MERCATOR_R) / 360
-/** Hoe ver buiten een voetafdruk een driehoek nog bij dat pand mag horen (wanden, dakoverstek). */
-const SNAP_M = 6
-/** Celmaat van het zoekrooster, in meters. */
-const CELL_M = 40
+// The ground faces sit at height 0, exactly on the basemap, and that flickers (z-fighting). The whole
+// stack therefore drops half a metre — the same `sink_m` the old GLB builder already applied.
+const SINK_M = 0.5
+// Lower bound for a surface still worth drawing. 1 cm2 is far below anything that could be a real part
+// of a building, and far above the degenerate scraps an outline reconstruction leaves behind.
+const MIN_SURFACE_M2 = 0.01
 
 /**
- * Bouwt het kleurattribuut van de mesh + de punt->pand-tabel.
- * Geeft { mesh, pandIds, vertPand, colorAttr } terug; `vertPand[v] = -1` als punt v aan geen enkele
- * voetafdruk te koppelen was.
+ * Builds the three.js geometry from the `/buildings-3d` response.
+ *
+ * WHY THIS IS ONLY ~40 LINES. The most expensive code in this file used to live here: the GLB was one
+ * unnamed soup of triangles with no building identity, so on EVERY mount it was reconstructed which
+ * triangle belonged to which building — point-in-polygon against the BAG footprints, with a search grid
+ * and a 6 m radius for the walls. That reached 99.4 % (business park). Now every surface arrives UNDER
+ * ITS OWN building id, so the link is written while the vertices are written, and is correct by definition.
+ *
+ * Returns `{ group, mesh, pandIds, vertPand, anchor }`, or `null` if this area has no 3D — 3D+ then falls
+ * back cleanly to the MapLibre extrusion, exactly as it did for a missing GLB.
  */
-function preparePaint(mesh, anchorLngLat, footprints) {
-  const posAttr = mesh.geometry.getAttribute('position')
-  const n = posAttr.count
-  const colorAttr = new THREE.BufferAttribute(new Float32Array(n * 3), 3)
-  mesh.geometry.setAttribute('color', colorAttr)
-  const rings = ringsInLocalMeters(anchorLngLat, footprints)
-  const vertPand = new Int32Array(n).fill(-1)
-  if (!rings.length) return { mesh, pandIds: [], vertPand, colorAttr }
+function buildGeometry(payload) {
+  const buildings = payload?.buildings ?? []
+  if (!buildings.length) return null
+  const lat0 = payload.anchorLat
+  const lon0 = payload.anchorLon
+  const mPerDegLon = M_PER_DEG_LAT * Math.cos((lat0 * Math.PI) / 180)
 
-  const grid = new Map()
-  const cellKey = (gx, gy) => `${gx}|${gy}`
-  rings.forEach((r, i) => {
-    for (let gx = Math.floor((r.x0 - SNAP_M) / CELL_M); gx <= Math.floor((r.x1 + SNAP_M) / CELL_M); gx++) {
-      for (let gy = Math.floor((r.y0 - SNAP_M) / CELL_M); gy <= Math.floor((r.y1 + SNAP_M) / CELL_M); gy++) {
-        const k = cellKey(gx, gy)
-        const list = grid.get(k)
-        if (list) list.push(i); else grid.set(k, [i])
+  const positions = []
+  const pandIds = []
+  const pandOfVertex = []
+  // RIDGE HEIGHT PER BUILDING, picked up while we walk every vertex anyway. Not for this layer — that
+  // draws the real surfaces — but for MapLibre's `houses-ext`, which in 3D+ sits under the roofs as the
+  // invisible CLICK TARGET. See `roofHeights()` below.
+  const heights = {}
+
+  // One ring to local metres. The closing last vertex (equal to the first) is dropped: it has no place in
+  // a triangle, and the ear clipper below would strip it itself — after which the indices it returns would
+  // no longer line up with our vertex list.
+  const toLocal = (ring) => {
+    const closed = ring.length > 3 && samePoint(ring[0], ring[ring.length - 1])
+    return (closed ? ring.slice(0, -1) : ring)
+      .map((p) => [(p[1] - lon0) * mPerDegLon, (p[0] - lat0) * M_PER_DEG_LAT, p[2] - SINK_M])
+  }
+
+  let fanFallbacks = 0
+  for (const b of buildings) {
+    const surfaces = b?.surfaces ?? []
+    if (!surfaces.length) continue
+    const pandIndex = pandIds.length
+    let wrote = false
+    let top = 0
+    for (const surface of surfaces) {
+      // THE HIGHEST VERTEX, not a representative height. The geojson carried 3DBAG's own `h`, which is a
+      // MEASURE OF THE ROOF — compared across the buildings that have both: median difference +0.14 m
+      // (business park) and +0.02 m (residential), so the same number for ordinary buildings. They diverge
+      // on buildings with a protrusion: 0505100000063930 has 60 surfaces with median 6.8 m and top 18.0 m,
+      // where 3DBAG said 6.9 m. For a CLICK TARGET the top wins: a target that stops at 6.9 m leaves the
+      // part you can see unclickable. And on 22 buildings 3DBAG's `h` sat ABOVE this geometry — this number
+      // comes from the surfaces that are actually drawn, so target and image can no longer drift apart.
+      //
+      // The height comes from the RAW ring: `toLocal` subtracts SINK_M to avoid z-fighting, and that is a
+      // drawing trick with no business being in a building height.
+      for (const p of surface.outer ?? []) if (p[2] > top) top = p[2]
+      // To local metres first, only then triangulate: that way the split happens in a space where both
+      // axes share a unit. In degrees x is squeezed ~1.6x relative to y at this latitude, which skews the
+      // angles the ear clipping decides on.
+      const outer = toLocal(surface.outer ?? [])
+      if (outer.length < 3) continue
+      // SKIP DEGENERATE SURFACES. A ring whose vertices are all collinear has no area but does have
+      // length, and the roof-edge lines then draw a streak along it straight across a roof. The normal
+      // that follows from it is also a division by near-zero.
+      if (area3d(outer) < MIN_SURFACE_M2) continue
+      // HOLES. A roof surface with installations on it arrives as outline + openings; without them it
+      // would be paved over. `pts` is the outline followed by each hole, because that is the order the ear
+      // clipper returns its indices in.
+      const holes = (surface.holes ?? []).map(toLocal).filter((h) => h.length >= 3)
+      const pts = holes.length ? [...outer, ...holes.flat()] : outer
+      const tris = triangulate(outer, holes)
+      if (!tris) fanFallbacks++
+      // The fan fallback knows no holes: better a paved-over roof than a hole in the building.
+      for (const [a, c, d] of tris ?? fan(outer)) {
+        positions.push(pts[a][0], pts[a][1], pts[a][2])
+        positions.push(pts[c][0], pts[c][1], pts[c][2])
+        positions.push(pts[d][0], pts[d][1], pts[d][2])
+        pandOfVertex.push(pandIndex, pandIndex, pandIndex)
+        wrote = true
       }
     }
-  })
+    if (wrote) {
+      pandIds.push(String(b.id ?? ''))
+      if (top > 0) heights[String(b.id ?? '')] = top
+    }
+  }
+  if (!positions.length) return null
 
-  const pos = posAttr.array
-  // Per DRIEHOEK beslissen (drie punten van hetzelfde vlak horen bij hetzelfde pand), dus in stappen van 3.
-  for (let t = 0; t + 2 < n; t += 3) {
-    const x = (pos[t * 3] + pos[(t + 1) * 3] + pos[(t + 2) * 3]) / 3
-    const y = (pos[t * 3 + 1] + pos[(t + 1) * 3 + 1] + pos[(t + 2) * 3 + 1]) / 3
-    const hit = ringAt(x, y, rings, grid, cellKey)
-    if (hit >= 0) { vertPand[t] = hit; vertPand[t + 1] = hit; vertPand[t + 2] = hit }
-  }
-  // Debug-handle naast window.__zeroMap / __zeroOverlay / __zeroSun: WebGL-screenshots bevriezen, dus
-  // de koppelingsgraad is alleen zo controleerbaar. Wat hier staat is precies wat de kleuring gebruikt.
-  if (typeof window !== 'undefined') {
-    let assigned = 0
-    for (let v = 0; v < vertPand.length; v += 3) if (vertPand[v] >= 0) assigned++
-    const tri = Math.floor(n / 3)
-    window.__zeroRoofs = { rings: rings.length, triangles: tri, assigned, unassigned: tri - assigned }
-  }
-  return { mesh, pandIds: rings.map((r) => r.pandid), vertPand, colorAttr }
+  const geom = new THREE.BufferGeometry()
+  geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3))
+  // Hard face normals on non-indexed vertices = the faceted LoD2.2 look the GLB branch gave too.
+  geom.computeVertexNormals()
+  geom.setAttribute('color', new THREE.BufferAttribute(new Float32Array(positions.length), 3))
+
+  const mesh = new THREE.Mesh(geom)
+  const group = new THREE.Group()
+  group.add(mesh)
+  return { group, mesh, pandIds, vertPand: Int32Array.from(pandOfVertex), anchor: [lon0, lat0], fanFallbacks, heights }
 }
 
-/** De voetafdrukken als ringen in lokale meters, met hun omhullende doos erbij. */
-function ringsInLocalMeters(anchorLngLat, footprints) {
-  const [lng0, lat0] = anchorLngLat
-  const mPerDegLng = M_PER_DEG_LAT * Math.cos((lat0 * Math.PI) / 180)
-  const out = []
-  for (const f of footprints?.features ?? []) {
-    const pandid = String(f.properties?.pandid ?? '')
-    const g = f.geometry
-    if (!pandid || !g) continue
-    // Alleen de BUITENRING per vlak: een binnenhof verandert niets aan bij welk pand een dak hoort.
-    const outer = g.type === 'Polygon' ? [g.coordinates?.[0]]
-      : g.type === 'MultiPolygon' ? (g.coordinates ?? []).map((p) => p?.[0])
-      : []
-    for (const ring of outer) {
-      if (!ring || ring.length < 3) continue
-      const xs = new Float64Array(ring.length), ys = new Float64Array(ring.length)
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
-      for (let i = 0; i < ring.length; i++) {
-        const x = (ring[i][0] - lng0) * mPerDegLng
-        const y = (ring[i][1] - lat0) * M_PER_DEG_LAT
-        xs[i] = x; ys[i] = y
-        if (x < x0) x0 = x; if (x > x1) x1 = x
-        if (y < y0) y0 = y; if (y > y1) y1 = y
-      }
-      out.push({ pandid, xs, ys, x0, x1, y0, y1 })
-    }
+/**
+ * Split one surface into triangles. Returns index triples into `pts`, or `null` if it failed.
+ *
+ * WHY NOT A FAN FROM VERTEX 0. That was the first version and it was visibly wrong. A fan is only correct
+ * for CONVEX rings, and these are often not: measured on the real data, 18.6 % of the surfaces on the
+ * business park are concave and 28.3 % in the residential area, with rings up to 88 vertices. On a concave
+ * ring the fan lays triangles OUTSIDE the surface, with flipped normals — those shade wrongly and the
+ * roof-edge lines (EdgesGeometry, folds >= 30°) draw black streaks straight across the building.
+ *
+ * three.js ships an ear clipper of its own (`ShapeUtils.triangulateShape`, earcut), so this costs no extra
+ * package. It works in 2D, so the surface is flattened first: determine the normal (Newell, robust for
+ * near-planar rings), then drop the largest component of that normal. That is the projection which
+ * squashes the surface least — along the other two axes the shape, and so the concavity, is preserved.
+ */
+function triangulate(pts, holes = []) {
+  const n = pts.length
+  if (n === 3 && !holes.length) return [[0, 1, 2]]
+  // Newell: sum the edges; works even when the ring isn't exactly planar (and it never entirely is).
+  let nx = 0, ny = 0, nz = 0
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n]
+    nx += (a[1] - b[1]) * (a[2] + b[2])
+    ny += (a[2] - b[2]) * (a[0] + b[0])
+    nz += (a[0] - b[0]) * (a[1] + b[1])
   }
+  const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz)
+  if (ax + ay + az < 1e-12) return null   // degenerate surface with no area
+  // Drop the axis with the largest normal component; the other two carry the shape. Outline and holes must
+  // go through the SAME projection, or they no longer lie in the same flat plane.
+  const project = az >= ax && az >= ay
+    ? (p) => new THREE.Vector2(p[0], p[1])
+    : ax >= ay
+      ? (p) => new THREE.Vector2(p[1], p[2])
+      : (p) => new THREE.Vector2(p[2], p[0])
+  try {
+    // The indices this returns run over the outline FOLLOWED BY each hole, in this order — the caller
+    // builds its vertex list exactly that way.
+    const tris = THREE.ShapeUtils.triangulateShape(pts.map(project), holes.map((h) => h.map(project)))
+    return tris.length ? tris : null
+  } catch {
+    return null   // the caller falls back to the fan: better something rough than a hole in the building
+  }
+}
+
+/** Area of a ring in 3D (Newell). Zero for vertices that are all collinear. */
+function area3d(pts) {
+  let nx = 0, ny = 0, nz = 0
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length]
+    nx += (a[1] - b[1]) * (a[2] + b[2])
+    ny += (a[2] - b[2]) * (a[0] + b[0])
+    nz += (a[0] - b[0]) * (a[1] + b[1])
+  }
+  return Math.hypot(nx, ny, nz) / 2
+}
+
+/** Fallback when triangulation fails. Rough on a concave ring, but better than a missing surface. */
+function fan(pts) {
+  const out = []
+  for (let i = 1; i + 1 < pts.length; i++) out.push([0, i, i + 1])
   return out
 }
 
-/** Welke ring hoort bij (x, y): eerst de ring die hem bevat, anders de dichtste rand binnen SNAP_M. */
-function ringAt(x, y, rings, grid, cellKey) {
-  const gx0 = Math.floor((x - SNAP_M) / CELL_M), gx1 = Math.floor((x + SNAP_M) / CELL_M)
-  const gy0 = Math.floor((y - SNAP_M) / CELL_M), gy1 = Math.floor((y + SNAP_M) / CELL_M)
-  let best = -1, bestD = SNAP_M
-  for (let gx = gx0; gx <= gx1; gx++) {
-    for (let gy = gy0; gy <= gy1; gy++) {
-      const list = grid.get(cellKey(gx, gy))
-      if (!list) continue
-      for (const i of list) {
-        const r = rings[i]
-        if (x < r.x0 - SNAP_M || x > r.x1 + SNAP_M || y < r.y0 - SNAP_M || y > r.y1 + SNAP_M) continue
-        if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1 && pointInRing(x, y, r)) return i
-        const d = distToRing(x, y, r)
-        if (d < bestD) { bestD = d; best = i }
-      }
-    }
-  }
-  return best
-}
-
-function pointInRing(x, y, r) {
-  const { xs, ys } = r
-  let inside = false
-  for (let i = 0, j = xs.length - 1; i < xs.length; j = i++) {
-    if ((ys[i] > y) !== (ys[j] > y) && x < ((xs[j] - xs[i]) * (y - ys[i])) / (ys[j] - ys[i]) + xs[i]) inside = !inside
-  }
-  return inside
-}
-
-function distToRing(px, py, r) {
-  const { xs, ys } = r
-  let best = Infinity
-  for (let i = 0, j = xs.length - 1; i < xs.length; j = i++) {
-    const ax = xs[j], ay = ys[j], bx = xs[i], by = ys[i]
-    const dx = bx - ax, dy = by - ay
-    const L = dx * dx + dy * dy
-    const t = L === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L))
-    const d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
-    if (d < best) best = d
-  }
-  return best
-}
+const samePoint = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9 && Math.abs(a[2] - b[2]) < 1e-6
 
 function makeLayer(anchorLngLat, group) {
   const mc = maplibregl.MercatorCoordinate.fromLngLat({ lng: anchorLngLat[0], lat: anchorLngLat[1] }, 0)
@@ -415,9 +454,9 @@ function makeLayer(anchorLngLat, group) {
     onAdd(m, gl) {
       this.camera = new THREE.Camera()
       this.scene = new THREE.Scene()
-      // De twee lampen worden hier AANGEMAAKT maar niet meer hier INGESTELD: hun kleur, sterkte en
-      // richting komen van setRoofSun(), en de laatst gezette stand wordt meteen toegepast zodat 3D+
-      // opkomt op de stand van de klok. Zonder klok: FALLBACK_SUN (zuiden, 45°).
+      // The two lights are CREATED here but no longer AIMED here: their colour, strength and direction
+      // come from setRoofSun(), and the last sun that was set is applied immediately so 3D+ comes up at
+      // the clock's current position. With no clock yet: FALLBACK_SUN (south, 45°).
       const amb = new THREE.AmbientLight(0xffffff, 1.7)
       const zon = new THREE.DirectionalLight(0xfff6ea, 1.3)
       curLights = { amb, dir: zon }
@@ -430,7 +469,7 @@ function makeLayer(anchorLngLat, group) {
       this.map = m
     },
     render(gl, args) {
-      // model: anker in mercator + meters->mercator-schaal; (east,north,up) -> (+x, -y, +z)
+      // model: anchor in mercator + metres->mercator scale; (east, north, up) -> (+x, -y, +z)
       const model = new THREE.Matrix4()
         .makeTranslation(mc.x, mc.y, mc.z)
         .multiply(new THREE.Matrix4().makeScale(s, -s, s))
@@ -439,9 +478,6 @@ function makeLayer(anchorLngLat, group) {
       this.camera.projectionMatrix = proj.multiply(model)
       this.renderer.resetState()
       this.renderer.render(this.scene, this.camera)
-      // GEEN this.map.triggerRepaint(): de daken zijn statische geometrie. MapLibre roept render()
-      // vanzelf aan bij elke kaart-render (pan/zoom/pitch-animatie); een oneindige repaint-lus 60x/sec
-      // was overbodig en gaf een subtiele flikker onder de half-transparante panelen (+ vrat accu).
     },
   }
 }
