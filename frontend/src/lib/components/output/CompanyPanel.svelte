@@ -86,39 +86,39 @@
 
     let doc = $state<CompanyDoc | null>(null)
     let detail = $state<GcDetail | null>(null)
-    let err = $state<string | null>(null)
+    let loadError = $state<string | null>(null)
     let rejected = $state<string | null>(null)   // the engine refused a value (e.g. contract > physical)
     let loading = $state(false)
     let posting = $state(false)
     let showSources = $state(false)
     /** control id -> knob position while the user drags (the server is the truth after each POST) */
     let values = $state<Record<string, number>>({})
-    let seq = 0
+    let requestSeq = 0
 
-    const live = $derived<readonly CompanyControl[]>(allControls(doc).filter((c) => c.served))
-    const blocked = $derived<readonly CompanyControl[]>(allControls(doc).filter((c) => !c.served))
+    const live = $derived<readonly CompanyControl[]>(allControls(doc).filter((control) => control.served))
+    const blocked = $derived<readonly CompanyControl[]>(allControls(doc).filter((control) => !control.served))
     // Only the controls rendered as generic input rows; live buttons/composites (back, simulate-year, error-OK)
     // are drawn as their own affordances below. Anything the server marks served must render somewhere — a
     // served-but-unrendered control would look wired up while doing nothing.
     const INPUT_KINDS = new Set(['slider', 'checkbox', 'radio'])
-    const liveInputs = $derived<readonly CompanyControl[]>(live.filter((c) => INPUT_KINDS.has(c.kind)))
+    const liveInputs = $derived<readonly CompanyControl[]>(live.filter((control) => INPUT_KINDS.has(control.kind)))
     const byId = $derived.by(() => {
-        const m = new Map<string, CompanyControl>()
-        for (const c of liveInputs) m.set(c.id, c)
-        return m
+        const map = new Map<string, CompanyControl>()
+        for (const control of liveInputs) map.set(control.id, control)
+        return map
     })
 
     /** One control by its source id — used only by the screen's own affordances (buttons, the dialog). */
-    function ctl(id: string): CompanyControl | undefined {
-        return allControls(doc).find((c) => c.id === id)
+    function findControl(id: string): CompanyControl | undefined {
+        return allControls(doc).find((control) => control.id === id)
     }
 
-    const simulateCtl = $derived(ctl('gr_simulateYearToCalculateKPIs'))
-    const okCtl = $derived(ctl('button_errorOK'))
-    const pausedCtl = $derived(ctl('gr_GCisPausedScreenText'))
-    const tripOpenCtls = $derived(allControls(doc)
-        .filter((c) => c.id.startsWith('button_openVehicleTripsConfigurationMenu_') && c.served))
-    const tripResetCtl = $derived(ctl('button_configureVehicleTrips_reset'))
+    const simulateControl = $derived(findControl('gr_simulateYearToCalculateKPIs'))
+    const okControl = $derived(findControl('button_errorOK'))
+    const pausedControl = $derived(findControl('gr_GCisPausedScreenText'))
+    const tripOpenControls = $derived(allControls(doc)
+        .filter((control) => control.id.startsWith('button_openVehicleTripsConfigurationMenu_') && control.served))
+    const tripResetControl = $derived(findControl('button_configureVehicleTrips_reset'))
 
     // Rail order mirrors the original screen's three stacks (heat, electricity, transport with its vehicle
     // sub-blocks), not the server's own group order — the original's electricity stack spans two server groups
@@ -168,60 +168,60 @@
         },
     ]
     const SCENARIO_ID = 'rb_scenariosPrivateUI'
-    const RAIL_IDS = new Set<string>([SCENARIO_ID, ...STACKS.flatMap((s) =>
-        [...s.ids, ...(s.vehicles ?? []).flatMap((v) => v.ids)])])
+    const RAIL_IDS = new Set<string>([SCENARIO_ID, ...STACKS.flatMap((stack) =>
+        [...stack.ids, ...(stack.vehicles ?? []).flatMap((vehicle) => vehicle.ids)])])
 
     /** The served controls of one id list, in the list's order; ids the server did not send are skipped. */
     function pick(ids: readonly string[]): CompanyControl[] {
         const out: CompanyControl[] = []
         for (const id of ids) {
-            const c = byId.get(id)
-            if (c) out.push(c)
+            const control = byId.get(id)
+            if (control) out.push(control)
         }
         return out
     }
 
-    const scenarioCtl = $derived(byId.get(SCENARIO_ID))
+    const scenarioControl = $derived(byId.get(SCENARIO_ID))
     /** Everything the order above does not name — rendered at the bottom so nothing can silently vanish. */
-    const restControls = $derived(liveInputs.filter((c) => !RAIL_IDS.has(c.id)))
+    const restControls = $derived(liveInputs.filter((control) => !RAIL_IDS.has(control.id)))
 
     /** "Auto's — Elektrisch" inside a block already titled "Auto's" reads as just "Elektrisch". */
     function shortLabel(label: string): string {
-        const i = label.indexOf('\u2014')
-        return i >= 0 ? label.slice(i + 1).trim() : label
+        const dashIndex = label.indexOf('\u2014')
+        return dashIndex >= 0 ? label.slice(dashIndex + 1).trim() : label
     }
 
     const hasOwnName = $derived(doc != null && doc.owner != null && doc.owner !== gcId)
 
-    function syncValues(d: CompanyDoc | null) {
-        const v: Record<string, number> = {}
-        for (const c of allControls(d)) if (c.served && typeof c.value === 'number') v[c.id] = c.value
-        values = v
+    function syncValues(companyDoc: CompanyDoc | null) {
+        const next: Record<string, number> = {}
+        for (const control of allControls(companyDoc)) if (control.served && typeof control.value === 'number') next[control.id] = control.value
+        values = next
     }
 
     $effect(() => {
-        const ds = dataset
-        const id = gcId
+        const capturedDataset = dataset
+        const capturedGcId = gcId
         void payload // re-read after every recompute: the catalogue's values and the /scope accumulators moved
         doc = null
         detail = null
-        err = null
+        loadError = null
         rejected = null
-        if (!ds || !id) return
-        const my = ++seq
+        if (!capturedDataset || !capturedGcId) return
+        const myRequestSeq = ++requestSeq
         loading = true
-        Promise.all([getCompany(ds, id), getScope(ds, 'gc', id)])
-            .then(([c, s]: [CompanyDoc, GcDetail]) => {
-                if (my !== seq) return
-                doc = c
-                detail = s
-                syncValues(c)
+        Promise.all([getCompany(capturedDataset, capturedGcId), getScope(capturedDataset, 'gc', capturedGcId)])
+            .then(([companyDoc, scopeDetail]: [CompanyDoc, GcDetail]) => {
+                if (myRequestSeq !== requestSeq) return
+                doc = companyDoc
+                detail = scopeDetail
+                syncValues(companyDoc)
             })
-            .catch((e: unknown) => {
-                if (my === seq) err = e instanceof Error ? e.message : String(e)
+            .catch((error: unknown) => {
+                if (myRequestSeq === requestSeq) loadError = error instanceof Error ? error.message : String(error)
             })
             .finally(() => {
-                if (my === seq) loading = false
+                if (myRequestSeq === requestSeq) loading = false
             })
     })
 
@@ -243,23 +243,23 @@
         posting = true
         rejected = null
         try {
-            const res = await postCompany(dataset, gcId, batch)
+            const response = await postCompany(dataset, gcId, batch)
             // The response IS the fresh whole-model payload plus the re-read company block, so one round trip
             // updates this panel and the area panels together.
-            const c = (res as { company?: CompanyDoc }).company
-            if (c) {
-                doc = c
-                syncValues(c)
+            const updatedDoc = (response as { company?: CompanyDoc }).company
+            if (updatedDoc) {
+                doc = updatedDoc
+                syncValues(updatedDoc)
             }
-            onresults?.(res)
+            onresults?.(response)
             detail = await getScope(dataset, 'gc', gcId)
-        } catch (e: unknown) {
+        } catch (error: unknown) {
             // A 400 here is the server refusing an impossible value (all-or-nothing, nothing was applied).
-            rejected = e instanceof Error ? e.message : String(e)
+            rejected = error instanceof Error ? error.message : String(error)
             try {
-                const c = await getCompany(dataset, gcId)
-                doc = c
-                syncValues(c)
+                const fallbackDoc = await getCompany(dataset, gcId)
+                doc = fallbackDoc
+                syncValues(fallbackDoc)
             } catch { /* keep what we have */
             }
         } finally {
@@ -272,16 +272,16 @@
         posting = true
         rejected = null
         try {
-            const res = await postCompany(dataset, gcId, {})
-            const c = (res as { company?: CompanyDoc }).company
-            if (c) {
-                doc = c
-                syncValues(c)
+            const response = await postCompany(dataset, gcId, {})
+            const updatedDoc = (response as { company?: CompanyDoc }).company
+            if (updatedDoc) {
+                doc = updatedDoc
+                syncValues(updatedDoc)
             }
-            onresults?.(res)
+            onresults?.(response)
             detail = await getScope(dataset, 'gc', gcId)
-        } catch (e: unknown) {
-            rejected = e instanceof Error ? e.message : String(e)
+        } catch (error: unknown) {
+            rejected = error instanceof Error ? error.message : String(error)
         } finally {
             posting = false
         }
@@ -293,8 +293,8 @@
     let tripOpen = $state<string | null>(null)          // the vehicle class whose dialog is open
     let tripMsg = $state<string | null>(null)
 
-    function openTrips(c: CompanyControl) {
-        tripOpen = c.vehicleType ?? 'CAR'
+    function openTrips(control: CompanyControl) {
+        tripOpen = control.vehicleType ?? 'CAR'
         tripMsg = null
     }
 
@@ -310,18 +310,18 @@
         posting = true
         tripMsg = null
         try {
-            const res = await postCompany(dataset, gcId, {}, {vehicleType: tripOpen, ...payload})
-            const applied = (res as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
-            const c = (res as { company?: CompanyDoc }).company
-            if (c) {
-                doc = c
-                syncValues(c)
+            const response = await postCompany(dataset, gcId, {}, {vehicleType: tripOpen, ...payload})
+            const applied = (response as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
+            const updatedDoc = (response as { company?: CompanyDoc }).company
+            if (updatedDoc) {
+                doc = updatedDoc
+                syncValues(updatedDoc)
             }
-            onresults?.(res)
+            onresults?.(response)
             detail = await getScope(dataset, 'gc', gcId)
             tripMsg = tf('company.trip.applied', {n: applied?.vehiclesChanged ?? 0})
-        } catch (e: unknown) {
-            tripMsg = e instanceof Error ? e.message : String(e)
+        } catch (error: unknown) {
+            tripMsg = error instanceof Error ? error.message : String(error)
         } finally {
             posting = false
         }
@@ -331,20 +331,20 @@
         posting = true
         tripMsg = null
         try {
-            const res = await postCompany(dataset, gcId, {}, {reset: true})
-            const applied = (res as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
-            const c = (res as { company?: CompanyDoc }).company
-            if (c) {
-                doc = c
-                syncValues(c)
+            const response = await postCompany(dataset, gcId, {}, {reset: true})
+            const applied = (response as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
+            const updatedDoc = (response as { company?: CompanyDoc }).company
+            if (updatedDoc) {
+                doc = updatedDoc
+                syncValues(updatedDoc)
             }
-            onresults?.(res)
+            onresults?.(response)
             detail = await getScope(dataset, 'gc', gcId)
             tripMsg = tf('company.trip.reset', {n: applied?.vehiclesChanged ?? 0})
-            // tripOpenCtls (derived from doc) now carries the reset `stored` blob; TripConfigDialog re-seeds
+            // tripOpenControls (derived from doc) now carries the reset `stored` blob; TripConfigDialog re-seeds
             // its grid from that prop automatically, no manual re-open needed.
-        } catch (e: unknown) {
-            tripMsg = e instanceof Error ? e.message : String(e)
+        } catch (error: unknown) {
+            tripMsg = error instanceof Error ? error.message : String(error)
         } finally {
             posting = false
         }
@@ -358,7 +358,7 @@
     ])
     let netMode = $state<NetLoadMode>('jaar')
     const hasFlows = $derived<boolean>(
-        !!detail?.sankey && Object.values(detail.sankey).some((v) => typeof v === 'number' && v > 0.001))
+        !!detail?.sankey && Object.values(detail.sankey).some((value) => typeof value === 'number' && value > 0.001))
     const working = $derived(busy || posting)
 
     // Top-level modes (Energy/Financial/Sustainability) come from the shared results registry via
@@ -383,9 +383,9 @@
     let mode = $state<ResultsMode>('energy')
     let sub = $state<string>('profielen')
 
-    function pickMode(m: ResultsMode) {
-        mode = m
-        sub = SUBS[m][0].id
+    function pickMode(nextMode: ResultsMode) {
+        mode = nextMode
+        sub = SUBS[nextMode][0].id
     }
 
     /** What the (not yet built) compare panel shows on its inert tab set — the mode the original opens on. */
@@ -398,7 +398,7 @@
     const costs = $derived<CostsData | null>(detail?.costs ?? null)
     const tariffs = $derived(costs?.tariffsAvailable === true)
     const ecCarriers = $derived((costs?.energy?.carriers ?? [])
-        .map((c) => c.carrier ?? '').filter((c): c is string => !!c))
+        .map((carrierEntry) => carrierEntry.carrier ?? '').filter((carrierName): carrierName is string => !!carrierName))
     let ecPick = $state<string>('ELECTRICITY')   // the original opens on Elektriciteit
     const ecSel = $derived(ecPick === 'Totaal' || ecCarriers.includes(ecPick) ? ecPick : 'Totaal')
     const ecTotals = $derived(energyCostsTotals(costs?.energy, ecSel))
@@ -408,15 +408,15 @@
     let capexIncluded = $state<string[]>(defaultIncludedAssets())
     const capexServed = $derived(servedAssetKeys(costs?.capexOpex?.assets))
     const assets = $derived((costs?.capexOpex?.assets ?? [])
-        .filter((a) => (a.count ?? 0) > 0 && capexIncluded.includes(a.asset ?? '')))
+        .filter((asset) => (asset.count ?? 0) > 0 && capexIncluded.includes(asset.asset ?? '')))
     let assetPick = $state<string>('Totaal')     // the original opens on "Geselecteerde asset: Totaal"
-    const assetSel = $derived(assetPick === 'Totaal' || assets.some((a) => a.asset === assetPick) ? assetPick : 'Totaal')
+    const assetSel = $derived(assetPick === 'Totaal' || assets.some((asset) => asset.asset === assetPick) ? assetPick : 'Totaal')
     const capexFiltered = $derived(filterCapexOpex(costs?.capexOpex, capexIncluded))
     const capex = $derived(capexOpexKpis(capexFiltered, assetSel))
     /** The monthly connection-cost bars only mean something over a full simulated year (same guard as ScopePanel). */
     const fullYear = $derived.by(() => {
-        const tp = (payload as { timeParameters?: { steps?: number; timeStep_h?: number } } | null)?.timeParameters
-        return (tp?.steps ?? 0) * (tp?.timeStep_h ?? 0) >= 8760
+        const timeParameters = (payload as { timeParameters?: { steps?: number; timeStep_h?: number } } | null)?.timeParameters
+        return (timeParameters?.steps ?? 0) * (timeParameters?.timeStep_h ?? 0) >= 8760
     })
 
     // Features the original has that this app doesn't yet get a placeholder panel in their exact click-chain
@@ -459,9 +459,9 @@
         <div class="lux-panel flex items-start justify-between gap-2 px-3 py-2" role="alert"
              data-testid="company-rejected">
             <p class="text-xs text-danger-fg">{t('company.rejected')} — {rejected}</p>
-            {#if okCtl?.served}
+            {#if okControl?.served}
                 <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost shrink-0"
-                        data-testid="company-error-ok" onclick={() => (rejected = null)}>{okCtl.label}</button>
+                        data-testid="company-error-ok" onclick={() => (rejected = null)}>{okControl.label}</button>
             {/if}
         </div>
     {/if}
@@ -472,7 +472,7 @@
             <aside class="portal__rail lux-panel lux-scroll">
                 <Skeleton h="1.1rem" w="45%"/>
                 <div class="mt-4 space-y-4">
-                    {#each Array(6) as _, i (i)}
+                    {#each Array(6) as _, index (index)}
                         <div class="space-y-2">
                             <Skeleton h="0.7rem" w="45%"/>
                             <Skeleton h="0.5rem" w="100%" rounded="rounded-full"/>
@@ -488,9 +488,9 @@
                     <Skeleton h="11rem" w="100%"/>
                 </div>
             </div>
-        {:else if err}
+        {:else if loadError}
             <section class="portal__wide lux-panel p-4">
-                <p class="text-sm text-danger-fg">{err}</p>
+                <p class="text-sm text-danger-fg">{loadError}</p>
                 <p class="mt-1 text-xs text-muted">{t('company.loadErrorNote')}</p>
             </section>
         {:else if doc && doc.type !== 'GCUtility'}
@@ -499,13 +499,13 @@
         {:else if doc}
             <!-- Scenario, connection picker, then the three slider stacks. -->
             <aside class="portal__rail lux-scroll">
-                {#if scenarioCtl}
+                {#if scenarioControl}
                     <section class="lux-panel stack" data-testid="company-scenario">
                         <h3 class="stack__title stack__title--plain">{t('company.selectScenario')}</h3>
-                        <CompanyControlRow c={scenarioCtl} label={scenarioCtl.label}
-                                           value={values[scenarioCtl.id] ?? scenarioCtl.value ?? 0} {showSources}
+                        <CompanyControlRow control={scenarioControl} label={scenarioControl.label}
+                                           value={values[scenarioControl.id] ?? scenarioControl.value ?? 0} {showSources}
                                            oninput={onControlInput}/>
-                        {#if scenarioCtl.scenarioTracked === false}
+                        {#if scenarioControl.scenarioTracked === false}
                             <p class="mt-1 text-xs text-faint">{t('company.customScenarioNote')}</p>
                         {/if}
                     </section>
@@ -520,9 +520,9 @@
                             class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text"
                             data-testid="company-gc-select"
                             value={gcId}
-                            onchange={(e) => onpick?.((e.currentTarget as HTMLSelectElement).value)}>
-                        {#each doc.ownedConnections as o (o.id)}
-                            <option value={o.id}>{o.label}</option>
+                            onchange={(event) => onpick?.((event.currentTarget as HTMLSelectElement).value)}>
+                        {#each doc.ownedConnections as connection (connection.id)}
+                            <option value={connection.id}>{connection.label}</option>
                         {/each}
                     </select>
                     {#if doc.ownedConnections.length <= 1}
@@ -531,17 +531,17 @@
                         </p>
                     {/if}
                     <div class="mt-3 flex flex-wrap items-center gap-2">
-                        {#if simulateCtl?.served}
+                        {#if simulateControl?.served}
                             <button type="button" class="lux-btn lux-btn--sm lux-btn--primary"
                                     data-testid="company-simulate"
-                                    disabled={working} onclick={simulateYear}>{simulateCtl.label}</button>
+                                    disabled={working} onclick={simulateYear}>{simulateControl.label}</button>
                         {/if}
-                        {#if pausedCtl?.served}
+                        {#if pausedControl?.served}
                             <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost"
                                     data-testid="company-toggle-active"
                                     disabled={working} aria-pressed={doc?.active ?? false}
                                     onclick={() => onControlInput('gr_GCisPausedScreenText', doc?.active ? 0 : 1)}>
-                                {pausedCtl.label}
+                                {pausedControl.label}
                             </button>
                             <span class="text-xs text-faint" data-testid="company-active-state"
                             >{t(doc?.active ? 'company.active' : 'company.paused')}</span>
@@ -550,42 +550,42 @@
                 </section>
 
                 <!-- Each stack heading carries an icon and a word — never colour alone. -->
-                {#each STACKS as st (st.id)}
-                    {@const rows = pick(st.ids)}
-                    {#if rows.length || (st.vehicles ?? []).some((v) => pick(v.ids).length)}
-                        <section class="lux-panel stack" data-testid="company-stack" data-stack={st.id}>
+                {#each STACKS as stack (stack.id)}
+                    {@const rows = pick(stack.ids)}
+                    {#if rows.length || (stack.vehicles ?? []).some((vehicle) => pick(vehicle.ids).length)}
+                        <section class="lux-panel stack" data-testid="company-stack" data-stack={stack.id}>
                             <h3 class="stack__title">
-                                <StackIcon kind={st.icon}/>{t(st.labelKey)}</h3>
+                                <StackIcon kind={stack.icon}/>{t(stack.labelKey)}</h3>
                             <div class="space-y-4" class:opacity-60={working}>
-                                {#each rows as c (c.id)}
-                                    <CompanyControlRow {c} label={c.label} value={values[c.id] ?? c.value ?? 0}
+                                {#each rows as control (control.id)}
+                                    <CompanyControlRow {control} label={control.label} value={values[control.id] ?? control.value ?? 0}
                                                        {showSources} oninput={onControlInput}/>
                                 {/each}
                             </div>
 
-                            {#each st.vehicles ?? [] as v (v.type)}
-                                {@const vrows = pick(v.ids)}
-                                {@const openCtl = tripOpenCtls.find((c) => c.vehicleType === v.type)}
-                                {#if vrows.length}
-                                    <div class="veh" data-testid="company-vehicle-block" data-vehicle={v.type}>
+                            {#each stack.vehicles ?? [] as vehicle (vehicle.type)}
+                                {@const vehicleRows = pick(vehicle.ids)}
+                                {@const openControl = tripOpenControls.find((control) => control.vehicleType === vehicle.type)}
+                                {#if vehicleRows.length}
+                                    <div class="veh" data-testid="company-vehicle-block" data-vehicle={vehicle.type}>
                                         <div class="veh__head">
-                                            <h4 class="veh__title">{t(v.labelKey)}</h4>
-                                            {#if openCtl}
+                                            <h4 class="veh__title">{t(vehicle.labelKey)}</h4>
+                                            {#if openControl}
                                                 <button type="button"
-                                                        class="lux-btn lux-btn--sm {tripOpen === v.type ? 'lux-btn--primary' : 'lux-btn--secondary'}"
-                                                        data-testid="company-trip-open" data-vehicle={v.type}
-                                                        disabled={(openCtl.vehicleCount ?? 0) === 0}
-                                                        title={(openCtl.vehicleCount ?? 0) === 0 ? t('company.trip.noVehicles') : openCtl.label}
-                                                        onclick={() => openTrips(openCtl)}>
-                                                    {tf('company.trip.configure', {n: openCtl.vehicleCount ?? 0})}
-                                                    {#if openCtl.stored} ·{/if}
+                                                        class="lux-btn lux-btn--sm {tripOpen === vehicle.type ? 'lux-btn--primary' : 'lux-btn--secondary'}"
+                                                        data-testid="company-trip-open" data-vehicle={vehicle.type}
+                                                        disabled={(openControl.vehicleCount ?? 0) === 0}
+                                                        title={(openControl.vehicleCount ?? 0) === 0 ? t('company.trip.noVehicles') : openControl.label}
+                                                        onclick={() => openTrips(openControl)}>
+                                                    {tf('company.trip.configure', {n: openControl.vehicleCount ?? 0})}
+                                                    {#if openControl.stored} ·{/if}
                                                 </button>
                                             {/if}
                                         </div>
                                         <div class="mt-2 space-y-3" class:opacity-60={working}>
-                                            {#each vrows as c (c.id)}
-                                                <CompanyControlRow {c} label={shortLabel(c.label)}
-                                                                   value={values[c.id] ?? c.value ?? 0} {showSources}
+                                            {#each vehicleRows as control (control.id)}
+                                                <CompanyControlRow {control} label={shortLabel(control.label)}
+                                                                   value={values[control.id] ?? control.value ?? 0} {showSources}
                                                                    oninput={onControlInput}/>
                                             {/each}
                                         </div>
@@ -599,9 +599,9 @@
                 {#if tripOpen}
                     <TripConfigDialog
                             vehicleType={tripOpen}
-                            stored={tripOpenCtls.find((c) => c.vehicleType === tripOpen)?.stored}
-                            resetAvailable={!!(tripResetCtl?.served && tripResetCtl.value)}
-                            resetLabel={tripResetCtl?.label ?? ''}
+                            stored={tripOpenControls.find((control) => control.vehicleType === tripOpen)?.stored}
+                            resetAvailable={!!(tripResetControl?.served && tripResetControl.value)}
+                            resetLabel={tripResetControl?.label ?? ''}
                             {working}
                             message={tripMsg}
                             onconfirm={confirmTrips}
@@ -615,8 +615,8 @@
                     <section class="lux-panel stack" data-testid="company-rest">
                         <h3 class="stack__title stack__title--plain">{t('company.restHeading')}</h3>
                         <div class="space-y-3" class:opacity-60={working}>
-                            {#each restControls as c (c.id)}
-                                <CompanyControlRow {c} label={c.label} value={values[c.id] ?? c.value ?? 0}
+                            {#each restControls as control (control.id)}
+                                <CompanyControlRow {control} label={control.label} value={values[control.id] ?? control.value ?? 0}
                                                    {showSources} oninput={onControlInput}/>
                             {/each}
                         </div>
@@ -633,7 +633,7 @@
                      map-click detail panel — no second implementation. -->
                 <section class="portal__col" data-testid="company-result-panel-a">
                     <CompanyResultTabs {mode} {sub} subs={SUBS[mode]} prefix="company-a" panelId="company-panel-a"
-                                       onmode={pickMode} onsub={(s) => (sub = s)}/>
+                                       onmode={pickMode} onsub={(nextSub) => (sub = nextSub)}/>
                     <div id="company-panel-a" class="portal__body-card lux-scroll" role="tabpanel"
                          aria-labelledby={`company-a-sub-${sub}`} tabindex="0">
                         {#if detail && !detail.kpis}
@@ -688,8 +688,8 @@
                                             controls="company-netload-panel"
                                             idPrefix="company-net-tab-"
                                             value={netMode}
-                                            onselect={(v) => (netMode = v)}
-                                            options={NET_MODES.map((m) => ({ value: m.id, label: m.label }))}/>
+                                            onselect={(value) => (netMode = value)}
+                                            options={NET_MODES.map((netModeOption) => ({ value: netModeOption.id, label: netModeOption.label }))}/>
                                 </div>
                                 <div id="company-netload-panel" role="tabpanel"
                                      aria-labelledby={`company-net-tab-${netMode}`} tabindex="0">
@@ -731,9 +731,9 @@
                                     {t('company.selectedCarrier')}
                                     <select class="rounded-md border border-border bg-surface px-2 py-1 text-sm text-text"
                                             data-testid="company-ec-select" value={ecSel}
-                                            onchange={(e) => (ecPick = (e.currentTarget as HTMLSelectElement).value)}>
-                                        {#each ecCarriers as c (c)}
-                                            <option value={c}>{ecName(c)}</option>
+                                            onchange={(event) => (ecPick = (event.currentTarget as HTMLSelectElement).value)}>
+                                        {#each ecCarriers as carrier (carrier)}
+                                            <option value={carrier}>{ecName(carrier)}</option>
                                         {/each}
                                         <option value="Totaal">{t('common.total')}</option>
                                     </select>
@@ -782,10 +782,10 @@
                                     {t('company.selectedAsset')}
                                     <select class="rounded-md border border-border bg-surface px-2 py-1 text-sm text-text"
                                             data-testid="company-asset-select" value={assetSel}
-                                            onchange={(e) => (assetPick = (e.currentTarget as HTMLSelectElement).value)}>
+                                            onchange={(event) => (assetPick = (event.currentTarget as HTMLSelectElement).value)}>
                                         <option value="Totaal">{t('common.total')}</option>
-                                        {#each assets as a, i (a.asset ?? i)}
-                                            <option value={a.asset}>{assetName(a.asset ?? '')}</option>
+                                        {#each assets as asset, index (asset.asset ?? index)}
+                                            <option value={asset.asset}>{assetName(asset.asset ?? '')}</option>
                                         {/each}
                                     </select>
                                 </label>
