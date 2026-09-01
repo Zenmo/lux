@@ -1521,7 +1521,12 @@
 {/if}
 
 <!-- Three zones: left rail / map / right rail. Grid layout is in the <style> block below. -->
-<main aria-busy={loading || busy} class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0">
+<!-- `zone-grid--over` while the Bedrijfsportaal is open: <main> is a stacking context (z-20), so the
+     portal's own z-index cannot reach past the header (z-30) from inside it however high it is set. The
+     portal is a SCREEN and covers the whole window, header included, so the context it lives in has to
+     rise with it. -->
+<main aria-busy={loading || busy} class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0"
+      class:zone-grid--over={portalOpen}>
   {#if error}
     <div class="pointer-events-auto mx-auto mt-4 w-[min(560px,92vw)] lux-panel p-4 text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2">
       Kon dataset <code>{dataset}</code> niet laden ({error}). Start de engine-server met
@@ -1652,6 +1657,9 @@
      floating over it — the grid only decides the rails' width via the --lux-rail-* tokens, which
      components that need to clear a rail read as --lux-dock-left-clear / --lux-dock-right-clear. Below
      `lg` everything stacks in document order instead. */
+  /* Above the header, but only while the portal is up — see the note on <main>. */
+  .zone-grid--over { z-index: var(--lux-z-drawer); }
+
   @media (min-width: 1024px) {
     .zone-grid {
       display: grid;

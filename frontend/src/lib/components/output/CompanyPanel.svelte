@@ -77,13 +77,11 @@
   let rejected = $state<string | null>(null)   // the engine refused a value (e.g. contract > physical)
   let loading = $state(false)
   let posting = $state(false)
-  let showSources = $state(false)
   /** control id -> knob position while the user drags (the server is the truth after each POST) */
   let values = $state<Record<string, number>>({})
   let seq = 0
 
   const live = $derived<readonly CompanyControl[]>(allControls(doc).filter((c) => c.served))
-  const blocked = $derived<readonly CompanyControl[]>(allControls(doc).filter((c) => !c.served))
   // Only the controls this panel can actually render as an input; the live buttons/composites are chrome
   // (back, simulate-year, error-OK) and are drawn as the screen's own affordances, not as rows.
   // G5-B3: `radio` joined the list the moment the scenario and heating radios stopped being blocked. A control
@@ -103,7 +101,6 @@
   }
   const simulateCtl = $derived(ctl('gr_simulateYearToCalculateKPIs'))
   const okCtl = $derived(ctl('button_errorOK'))
-  const pausedCtl = $derived(ctl('gr_GCisPausedScreenText'))
   const tripOpenCtls = $derived(allControls(doc)
     .filter((c) => c.id.startsWith('button_openVehicleTripsConfigurationMenu_') && c.served))
   const tripResetCtl = $derived(ctl('button_configureVehicleTrips_reset'))
@@ -125,15 +122,10 @@
     readonly vehicles?: readonly VehicleBlock[]
   }
   const STACKS: readonly RailStack[] = [
-    { id: 'warmte', labelKey: 'company.stack.heat', icon: 'warmte',
-      ids: ['sl_heatDemandCompanyReduction', 'rb_heatingTypePrivateUI'] },
     { id: 'elektriciteit', labelKey: 'company.stack.electricity', icon: 'electricity',
       ids: ['sl_electricityDemandCompanyReduction', 'sl_batteryCompany', 'sl_rooftopPVCompany'] },
-    // The connection's own three controls, which used to sit at the top of ELEKTRICITEIT. They are the
-    // server's own `grid` group (CompanyCatalog: "Aansluiting"), and they are what the two lines in the
-    // capacity table above them describe — so they read as one thing, not as an electricity setting.
-    { id: 'aansluiting', labelKey: 'company.stack.connection', icon: 'ehub',
-      ids: ['sl_GCCapacityCompany', 'sl_GCCapacityCompany_Feedin', 'cb_curtailmentCompany'] },
+    { id: 'warmte', labelKey: 'company.stack.heat', icon: 'warmte',
+      ids: ['sl_heatDemandCompanyReduction', 'rb_heatingTypePrivateUI'] },
     { id: 'transport', labelKey: 'company.stack.transport', icon: 'mobility',
       ids: ['sl_mobilityDemandCompanyReduction', 'cb_smartChargingCompany'],
       vehicles: [
@@ -144,6 +136,11 @@
         { labelKey: 'company.vehicles.trucks', type: 'TRUCK',
           ids: ['sl_electricTrucksCompany', 'sl_hydrogenTrucksCompany', 'sl_petroleumFuelTrucksCompany'] },
       ] },
+    // The connection's own three controls, which used to sit at the top of ELEKTRICITEIT. They are the
+    // server's own `grid` group (CompanyCatalog: "Aansluiting"), and they are what the two lines of the
+    // capacity table further up describe — so they read as one thing, not as an electricity setting.
+    { id: 'aansluiting', labelKey: 'company.stack.connection', icon: 'ehub',
+      ids: ['sl_GCCapacityCompany', 'sl_GCCapacityCompany_Feedin', 'cb_curtailmentCompany'] },
   ]
   const SCENARIO_ID = 'rb_scenariosPrivateUI'
   const RAIL_IDS = new Set<string>([SCENARIO_ID, ...STACKS.flatMap((s) =>
@@ -157,7 +154,7 @@
   //
   // Folding is never colour: the header is a button carrying `aria-expanded`, a chevron that turns, and the
   // stack's own type icon, and the body is simply not there when it is shut.
-  let openCards = $state<Set<string>>(new Set(['connection', 'scenario', 'warmte', 'elektriciteit', 'aansluiting']))
+  let openCards = $state<Set<string>>(new Set(['connection', 'scenario', 'elektriciteit', 'warmte', 'aansluiting']))
   const isOpen = (id: string): boolean => openCards.has(id)
   function toggleCard(id: string): void {
     const next = new Set(openCards)
@@ -189,11 +186,18 @@
     values = v
   }
 
+  /** Which connection the catalogue on screen belongs to. Not `$state`: only the effect below reads it. */
+  let docGc = ''
   $effect(() => {
     const ds = dataset
     const id = gcId
-    void payload // re-read after every recompute: the catalogue's values and the /scope accumulators moved
-    doc = null; err = null; rejected = null
+    void payload // re-read after every recompute: the catalogue's values moved with it
+    err = null; rejected = null
+    // BLANK ONLY WHEN THE CONNECTION CHANGES. A recompute re-reads the same catalogue for the same
+    // connection, and dropping `doc` for the length of that read tore the whole screen down and built it
+    // again — which threw away the arrangement of the chart board and every fold in the rail, on every
+    // slider move. The `seq` guard below already keeps an overtaken read from landing.
+    if (docGc !== id) { doc = null; docGc = id }
     if (!ds || !id) return
     const my = ++seq
     loading = true
@@ -210,7 +214,16 @@
   //     changed controls is idempotent and one batch = one rapid run. ---
   let pending: Record<string, number> = {}
   let timer: ReturnType<typeof setTimeout> | null = null
+  /**
+   * HAS ANYTHING BEEN TOUCHED SINCE THE LAST EXPLICIT RUN.
+   *
+   * Not "the results are stale" — the portal already recomputes after every write. This is what puts
+   * "Jaar simuleren" on the top bar and takes it away again.
+   */
+  let dirty = $state(false)
+
   function onControlInput(id: string, value: number) {
+    dirty = true
     values = { ...values, [id]: value }
     pending = { ...pending, [id]: value }
     if (timer) clearTimeout(timer)
@@ -242,6 +255,7 @@
   async function simulateYear() {
     posting = true
     rejected = null
+    dirty = false
     try {
       const res = await postCompany(dataset, gcId, {})
       const c = (res as { company?: CompanyDoc }).company
@@ -283,18 +297,49 @@
   /** Dialog row (Monday-first) -> OL_Days ordinal (SUNDAY=0). One place decides the mapping. */
   const DAY_INDEX = [1, 2, 3, 4, 5, 6, 0]
 
-  function toggleCell(row: number, hour: number) {
+  /** Set one hour, and — with "Verschil per dag" off — every day's copy of it, like f_activateDailyDifferenceButtons. */
+  function setCell(row: number, hour: number, on: boolean) {
+    if (!tripDays.includes(DAY_NAMES[row])) return
+    if ((tripGrid[row]?.[hour] ?? false) === on) return
     const next = tripGrid.map((r) => [...r])
-    next[row][hour] = !next[row][hour]
-    // "Verschil per dag" off = every day follows Monday, exactly like f_activateDailyDifferenceButtons.
-    if (!tripDaily) for (let r = 0; r < 7; r++) next[r][hour] = next[row][hour]
+    next[row][hour] = on
+    if (!tripDaily) for (let r = 0; r < 7; r++) next[r][hour] = on
     tripGrid = next
   }
+
+  /**
+   * PAINTING THE WEEK. A week pattern is drawn in runs of hours, not one hour at a time — "weekdays, 7 to
+   * 6" is five drags, or one with the daily difference off. So the pointer that opens a run decides what
+   * the whole run does (`paintTo`: an ON cell starts an erase, an OFF cell starts a fill) and every cell it
+   * crosses is set to that, which is how every calendar and spreadsheet behaves.
+   *
+   * `setPointerCapture` on the first cell is what makes the drag survive leaving that button; the cells it
+   * passes over are found with `elementFromPoint`, so this works with a mouse, a trackpad and a finger.
+   * Each cell stays a real <button> with `aria-pressed`, so a click and the keyboard are untouched.
+   */
+  let paintTo = $state<boolean | null>(null)
+  function paintStart(e: PointerEvent, row: number, hour: number) {
+    if (e.button !== 0 && e.pointerType === 'mouse') return
+    paintTo = !(tripGrid[row]?.[hour] ?? false)
+    setCell(row, hour, paintTo)
+    ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+  }
+  function paintOver(e: PointerEvent) {
+    if (paintTo == null) return
+    const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null
+    const cell = el?.closest?.('[data-testid="company-trip-cell"]') as HTMLElement | null
+    if (!cell) return
+    const row = Number(cell.dataset.row)
+    const hour = Number(cell.dataset.hour)
+    if (Number.isFinite(row) && Number.isFinite(hour)) setCell(row, hour, paintTo)
+  }
+  const paintEnd = () => { paintTo = null }
 
   async function confirmTrips() {
     if (!tripOpen) return
     posting = true
     tripMsg = null
+    dirty = true
     try {
       // Back to OL_Days order for the engine.
       const matrix = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => false))
@@ -322,6 +367,7 @@
   async function resetTrips() {
     posting = true
     tripMsg = null
+    dirty = true
     try {
       const res = await postCompany(dataset, gcId, {}, { reset: true })
       const applied = (res as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
@@ -346,7 +392,6 @@
       <Slider def={{ id: c.id, label, unit: c.unit ?? '', min: c.min ?? 0, max: c.max ?? 1, step: c.step ?? 1 }}
               value={values[c.id] ?? c.value ?? 0}
               oninput={onControlInput} />
-      {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
     </div>
   {:else if c.kind === 'radio'}
     <!-- G5-B3: a LIVE radio. An option the engine cannot build is disabled INSIDE the live control,
@@ -359,7 +404,7 @@
              lock glyph and its hatched fill inside the strip, and the reason stays underneath. -->
         <SegmentedControl
           as="radio"
-          layout="wrap"
+          layout="column"
           size="sm"
           ariaLabel={label}
           testid="company-radio"
@@ -372,20 +417,12 @@
             testid: 'company-radio-option',
           }))} />
       </div>
-      {#if c.optionReason}
-        <p class="mt-1 text-xs leading-snug text-muted" data-testid="company-option-reason">{c.optionReason}</p>
-      {/if}
-      {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
     </div>
   {:else}
     <div>
       <Checkbox def={{ id: c.id, label }}
                 value={values[c.id] ?? c.value ?? 0}
                 oninput={onControlInput} />
-      {#if c.boundsSource}
-        <p class="mt-0.5 text-xs text-faint">bereik: {c.boundsSource}</p>
-      {/if}
-      {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
     </div>
   {/if}
 {/snippet}
@@ -426,20 +463,40 @@
        ze horen bij de aansluiting die je gekozen hebt, niet bij de titel van het scherm. Wat overblijft is
        een dunne balk — de smalle bovenbalk van variant Overlay, die Auke's voorkeur had. -->
   <header class="portal__top">
-    <p class="who__kicker">{t('company.title')}</p>
-    <!-- t_companyName = p_companyName = GC.p_ownerID (UI_company:1338). Voor de BAG-afgeleide bedrijven IS
+    <!-- LINKS, DRIE REGELS, RECHT OP DE PETROL. Geen witte kaart eromheen: de balk IS de kop.
+         t_companyName = p_companyName = GC.p_ownerID (UI_company:1338). Voor de BAG-afgeleide bedrijven IS
          die eigenaar-id gelijk aan de aansluitings-id; die twee keer tonen is ruis, dus dan staat het adres
          boven. De twaalf enquête-bedrijven hebben wel een echte naam ("Demo bedrijf A") en tonen die. -->
-    <h2 class="who__name" class:who__name--plain={!hasOwnName} data-testid="company-owner">
-      {hasOwnName ? doc?.owner : (doc?.address ?? gcId)}
-    </h2>
-    <!-- Op één regel leest "adres · adres · id" als een fout. Een aansluiting ZONDER eigen eigenaarsnaam
-         draagt het adres al als naam hierboven, dus dan blijft hier alleen de id over. -->
-    <p class="who__addr" data-testid="company-address">
-      {#if hasOwnName}{doc?.address ?? '—'} <span class="text-faint">· {gcId}</span>
-      {:else}<span class="text-faint">{gcId}</span>{/if}
-    </p>
-    {#if working}<span class="portal__busy">{t('company.recomputing')}</span>{/if}
+    <div class="who">
+      <p class="who__kicker">{t('company.title')}</p>
+      <h2 class="who__name" class:who__name--plain={!hasOwnName} data-testid="company-owner">
+        {hasOwnName ? doc?.owner : (doc?.address ?? gcId)}
+      </h2>
+      <!-- Op één regel leest "adres · adres · id" als een fout. Een aansluiting ZONDER eigen eigenaarsnaam
+           draagt het adres al als naam hierboven, dus dan blijft hier alleen de id over. -->
+      <p class="who__addr" data-testid="company-address">
+        {#if hasOwnName}{doc?.address ?? '—'} · {gcId}{:else}{gcId}{/if}
+      </p>
+    </div>
+
+    <!-- MIDDEN: doorrekenen, en alleen zodra er iets versteld is — want alleen dan is er iets te rekenen.
+         Een knop die er altijd staat zegt niets over de stand van het scherm; deze verschijnt zodra je een
+         schuif aanraakt en verdwijnt weer als het jaar gedraaid is. Bron: gr_simulateYearToCalculateKPIs. -->
+    <div class="portal__run">
+      {#if working}
+        <span class="portal__busy" data-testid="company-recomputing">{t('company.recomputing')}</span>
+      {:else if dirty && simulateCtl?.served}
+        <button type="button" class="lux-btn lux-btn--primary" data-testid="company-simulate"
+                onclick={simulateYear}>{t('company.simulateYearShort')}</button>
+      {/if}
+    </div>
+
+    <!-- RECHTS: de weg terug, helemaal aan het eind van de balk. -->
+    <button type="button" onclick={onback} class="lux-btn lux-btn--secondary portal__back"
+            data-testid="company-back">
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      {t('company.back')}
+    </button>
   </header>
 
   {#if rejected}
@@ -503,17 +560,6 @@
                   <option value={o.id}>{o.label}</option>
                 {/each}
               </select>
-              {#if doc.ownedConnections.length <= 1}
-                <p class="mt-1.5 text-xs leading-snug text-faint" data-testid="company-single-connection">
-                  {t('company.singleConnection')}
-                </p>
-              {/if}
-
-              <button type="button" onclick={onback} class="lux-btn lux-btn--secondary mt-3 w-full"
-                      data-testid="company-back">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-                {t('company.back')}
-              </button>
 
               <table class="cap__table mt-3" aria-label={t('company.cap.aria')}>
                 <thead>
@@ -537,27 +583,6 @@
                   </tr>
                 </tbody>
               </table>
-              <p class="cap__coverage" data-testid="company-coverage">
-                {tf('company.coverage', { live: doc.coverage.live, total: doc.coverage.total, blocked: doc.coverage.blocked })}
-              </p>
-
-              <!-- G5-B3: de twee draai-knoppen. Beide waren served:true zonder iets op het scherm om in te
-                   drukken — een schijnbaar bedrade knop die niets doet is erger dan een eerlijk uitgezette. -->
-              <div class="mt-3 flex flex-wrap items-center gap-2">
-                {#if simulateCtl?.served}
-                  <button type="button" class="lux-btn lux-btn--sm lux-btn--primary" data-testid="company-simulate"
-                          disabled={working} onclick={simulateYear}>{simulateCtl.label}</button>
-                {/if}
-                {#if pausedCtl?.served}
-                  <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-toggle-active"
-                          disabled={working} aria-pressed={doc?.active ?? false}
-                          onclick={() => onControlInput('gr_GCisPausedScreenText', doc?.active ? 0 : 1)}>
-                    {pausedCtl.label}
-                  </button>
-                  <span class="text-xs text-faint" data-testid="company-active-state"
-                    >{t(doc?.active ? 'company.active' : 'company.paused')}</span>
-                {/if}
-              </div>
             </div>
           {/if}
         </section>
@@ -585,9 +610,6 @@
                     testid: 'company-radio-option',
                   }))}
                   after={scenarioInfoBtn} />
-                {#if scenarioCtl.optionReason}
-                  <p class="mt-1 text-xs leading-snug text-muted" data-testid="company-option-reason">{scenarioCtl.optionReason}</p>
-                {/if}
                 {#if scenarioCtl.scenarioTracked === false}
                   <p class="mt-1 text-xs text-faint">{t('company.customScenarioNote')}</p>
                 {/if}
@@ -643,138 +665,79 @@
           {/if}
         {/each}
 
-        <!-- G5-B5: de rijtijden-configurator zelf. Het 7x24-weekrooster IS het besturingselement: elk vakje is
-             een uur. In het origineel klapt dit venster linksonder open — hier dus onder de Transport-stapel. -->
-        {#if tripOpen}
-          <section class="lux-panel stack" data-testid="company-trip-dialog" data-vehicle={tripOpen}>
-            <h3 class="stack__title stack__title--plain">{t('company.trip.heading')}</h3>
-            <p class="text-xs text-muted">{t('company.trip.explain')}</p>
-            <label class="mt-2 flex items-center gap-2 text-xs text-text">
-              <input type="checkbox" bind:checked={tripDaily} data-testid="company-trip-daily" />
-              {t('company.trip.perDay')}
-            </label>
-            <div class="mt-2 overflow-x-auto">
-              <table class="border-separate border-spacing-[1px] text-xs">
-                <thead>
-                  <tr><th class="pr-1 text-right font-normal text-faint"></th>
-                    {#each Array(24) as _, h (h)}<th class="w-3 font-normal text-faint">{h % 6 === 0 ? h : ''}</th>{/each}
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each DAY_LABELS as d, row (d)}
-                    <tr>
-                      <th class="pr-1 text-right font-normal text-faint">
-                        <label class="flex items-center justify-end gap-1">
-                          <input type="checkbox" class="scale-75" data-testid="company-trip-day" data-day={DAY_NAMES[row]}
-                                 checked={tripDays.includes(DAY_NAMES[row])} disabled={!tripDaily}
-                                 onchange={() => (tripDays = tripDays.includes(DAY_NAMES[row])
-                                   ? tripDays.filter((x) => x !== DAY_NAMES[row]) : [...tripDays, DAY_NAMES[row]])} />
-                          {d}
-                        </label>
-                      </th>
-                      {#each Array(24) as _, h (h)}
-                        <td>
-                          <button type="button" aria-label={`${d} ${h}:00`} aria-pressed={tripGrid[row]?.[h] ?? false}
-                                  data-testid="company-trip-cell" data-row={row} data-hour={h}
-                                  disabled={!tripDays.includes(DAY_NAMES[row])}
-                                  class="trip-cell" class:is-on={tripGrid[row]?.[h] ?? false}
-                                  onclick={() => toggleCell(row, h)}></button>
-                        </td>
-                      {/each}
-                    </tr>
-                  {/each}
-                </tbody>
-              </table>
-            </div>
-            <div class="mt-2 flex flex-wrap items-end gap-2">
-              <label class="text-xs text-text">{t('company.trip.weekKm')}
-                <input type="number" min="0" step="10" bind:value={tripKm} data-testid="company-trip-km"
-                       class="ml-1 w-24 rounded-md border border-border bg-surface px-2 py-1 text-sm text-text" />
-              </label>
-              <button type="button" class="lux-btn lux-btn--sm lux-btn--primary" data-testid="company-trip-confirm"
-                      disabled={working || tripKm <= 0} onclick={confirmTrips}>{t('company.trip.confirm')}</button>
-              {#if tripResetCtl?.served && tripResetCtl.value}
-                <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-trip-reset"
-                        disabled={working} onclick={resetTrips}>{tripResetCtl.label}</button>
-              {/if}
-              <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-trip-cancel"
-                      onclick={() => { tripOpen = null; tripMsg = null }}>{t('company.trip.cancel')}</button>
-            </div>
-            {#if tripKm <= 0}
-              <p class="mt-1 text-xs text-muted">{t('company.trip.zeroKm')}</p>
-            {/if}
-            {#if tripMsg}<p class="mt-1 text-xs text-text" data-testid="company-trip-msg">{tripMsg}</p>{/if}
-          </section>
-        {/if}
-
-        <!-- Alles wat de bovenstaande volgorde niet noemt (o.a. de dag-vinkjes van de rijtijden-bron) — zodat
-             een knop die de server wél serveert nooit stilletjes van het scherm verdwijnt. -->
-        {#if restControls.length}
-          <section class="lux-panel fold" data-testid="company-rest">
-            {@render foldHead('rest', t('company.restHeading'), null, false)}
-            {#if isOpen('rest')}
-              <div class="fold__body space-y-3" class:opacity-60={working}>
-                {#each restControls as c (c.id)}
-                  {@render controlRow(c, c.label)}
-                {/each}
-              </div>
-            {/if}
-          </section>
-        {/if}
-
-        <!-- Blocked-honest: getoond, uitgezet, met de reden. Nooit kleur alleen — elke rij draagt het woord
-             "uit", een slot-icoon en de reden als tekst, dus hij leest ook zonder kleur. -->
-        <section class="lux-panel fold" data-testid="company-blocked">
-          {@render foldHead('blocked', t('company.blockedHeading'), null, false)}
-          {#if isOpen('blocked')}
-          <div class="fold__body">
-          <p class="mb-2 text-xs text-faint">
-            {tf('company.coverage', { live: doc.coverage.live, total: doc.coverage.total, blocked: doc.coverage.blocked })}
-          </p>
-          <ul class="space-y-2" data-testid="company-blocked-list">
-            {#each blocked as c (c.id)}
-              <li class="rounded-md border border-border px-2.5 py-2">
-                <!-- Elke geblokkeerde knop wordt in zijn EIGEN vorm getekend en uitgezet — een uitgezette
-                     schuif blijft herkenbaar een schuif. Nooit kleur alleen: slot + het woord "uit" + reden. -->
-                <div class="flex items-start gap-2">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" class="mt-1 shrink-0 text-faint" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                  <div class="min-w-0 flex-1">
-                    {#if c.kind === 'slider'}
-                      <Slider def={{ id: `blocked-${c.id}`, label: c.label, unit: c.unit ?? '', min: c.min ?? 0, max: c.max ?? 1, step: c.step ?? 1 }}
-                              value={c.value ?? c.min ?? 0} oninput={() => {}} disabled />
-                    {:else if c.kind === 'checkbox'}
-                      <Checkbox def={{ id: `blocked-${c.id}`, label: c.label }} value={c.value ?? 0} oninput={() => {}} disabled />
-                    {:else if c.kind === 'radio'}
-                      <div class="text-xs font-semibold text-text">{c.label}</div>
-                      <div class="mt-1">
-                        <!-- A blocked control keeps its OWN shape (a switched-off choice list is still
-                             recognisably a choice list); the word "uit" and the reason sit underneath. -->
-                        <SegmentedControl
-                          as="radio" layout="wrap" size="sm" ariaLabel={c.label} value={c.value}
-                          options={(c.options ?? []).map((o, i) => ({ value: i, label: o, disabled: true }))} />
-                      </div>
-                    {:else if c.kind === 'editbox'}
-                      <label class="text-xs font-semibold text-text" for={`blocked-${c.id}`}>{c.label}</label>
-                      <input id={`blocked-${c.id}`} type="text" disabled value="" placeholder={c.unit ?? ''}
-                             class="mt-1 w-full rounded-md border border-border bg-surface px-2 py-1 text-sm text-muted" />
-                    {:else}
-                      <button type="button" disabled class="lux-btn lux-btn--sm lux-btn--ghost">{c.label}</button>
-                    {/if}
-                    <div class="mt-1 text-xs font-semibold text-faint">{t('company.off')}</div>
-                    <p class="mt-0.5 text-xs leading-snug text-muted" data-testid="company-blocked-reason">{c.reason}</p>
-                    {#if showSources}<p class="mt-0.5 font-mono text-xs text-faint">{c.id} → {c.source}</p>{/if}
-                  </div>
-                </div>
-              </li>
-            {/each}
-          </ul>
-          <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost mt-3"
-                  aria-pressed={showSources}
-                  onclick={() => (showSources = !showSources)}>{t('company.showSources')}</button>
-          </div>
-          {/if}
-        </section>
       </aside>
+
+        <!-- G5-B5: DE RIJTIJDEN-CONFIGURATOR, NAAST DE RAIL. Het 7x24-weekrooster IS het besturingselement:
+             elk vakje is een uur, en je verft een reeks door met ingedrukte muisknop over de vakjes te slepen.
+             Hij stond ONDER de Transport-stapel, waar hij de halve kolom wegduwde en zelf onder de vouw viel;
+             hij hoort naast de knop die hem opent, over het bord heen — zoals het origineel hem ook los van
+             de schuiven zet. -->
+          {#if tripOpen}
+          <section class="lux-panel trip lux-scroll" data-testid="company-trip-dialog" data-vehicle={tripOpen}
+                   aria-label={t('company.trip.heading')}>
+              <h3 class="stack__title stack__title--plain">{t('company.trip.heading')}</h3>
+              <p class="text-xs text-muted">{t('company.trip.explain')}</p>
+              <label class="mt-2 flex items-center gap-2 text-xs text-text">
+                <input type="checkbox" bind:checked={tripDaily} data-testid="company-trip-daily" />
+                {t('company.trip.perDay')}
+              </label>
+              <div class="mt-2 overflow-x-auto">
+                <table class="border-separate border-spacing-[1px] text-xs">
+                  <thead>
+                    <tr><th class="pr-1 text-right font-normal text-faint"></th>
+                      {#each Array(24) as _, h (h)}<th class="w-3 font-normal text-faint">{h % 6 === 0 ? h : ''}</th>{/each}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {#each DAY_LABELS as d, row (d)}
+                      <tr>
+                        <th class="pr-1 text-right font-normal text-faint">
+                          <label class="flex items-center justify-end gap-1">
+                            <input type="checkbox" class="scale-75" data-testid="company-trip-day" data-day={DAY_NAMES[row]}
+                                   checked={tripDays.includes(DAY_NAMES[row])} disabled={!tripDaily}
+                                   onchange={() => (tripDays = tripDays.includes(DAY_NAMES[row])
+                                     ? tripDays.filter((x) => x !== DAY_NAMES[row]) : [...tripDays, DAY_NAMES[row]])} />
+                            {d}
+                          </label>
+                        </th>
+                        {#each Array(24) as _, h (h)}
+                          <td>
+                            <button type="button" aria-label={`${d} ${h}:00`} aria-pressed={tripGrid[row]?.[h] ?? false}
+                                    data-testid="company-trip-cell" data-row={row} data-hour={h}
+                                    disabled={!tripDays.includes(DAY_NAMES[row])}
+                                    class="trip-cell" class:is-on={tripGrid[row]?.[h] ?? false}
+                                    onpointerdown={(e) => paintStart(e, row, h)}
+                                    onpointermove={paintOver}
+                                    onpointerup={paintEnd}
+                                    onpointercancel={paintEnd}
+                                    onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCell(row, h, !(tripGrid[row]?.[h] ?? false)) } }}></button>
+                          </td>
+                        {/each}
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+              <div class="mt-2 flex flex-wrap items-end gap-2">
+                <label class="text-xs text-text">{t('company.trip.weekKm')}
+                  <input type="number" min="0" step="10" bind:value={tripKm} data-testid="company-trip-km"
+                         class="ml-1 w-24 rounded-md border border-border bg-surface px-2 py-1 text-sm text-text" />
+                </label>
+                <button type="button" class="lux-btn lux-btn--sm lux-btn--primary" data-testid="company-trip-confirm"
+                        disabled={working || tripKm <= 0} onclick={confirmTrips}>{t('company.trip.confirm')}</button>
+                {#if tripResetCtl?.served && tripResetCtl.value}
+                  <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-trip-reset"
+                          disabled={working} onclick={resetTrips}>{tripResetCtl.label}</button>
+                {/if}
+                <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-trip-cancel"
+                        onclick={() => { tripOpen = null; tripMsg = null }}>{t('company.trip.cancel')}</button>
+              </div>
+              {#if tripKm <= 0}
+                <p class="mt-1 text-xs text-muted">{t('company.trip.zeroKm')}</p>
+              {/if}
+              {#if tripMsg}<p class="mt-1 text-xs text-text" data-testid="company-trip-msg">{tripMsg}</p>{/if}
+            </section>
+          {/if}
 
       <!-- ── RECHTS: HET GRAFIEKBORD ────────────────────────────────────────────────────────────────────────
            Waar het origineel twee vaste resultatenpanelen had, staat nu een bord: net zoveel grafieken als je
@@ -816,36 +779,41 @@
     min-height: 0;
   }
   @media (min-width: 1024px) {
+    /* THE WHOLE WINDOW, app header included. The portal used to start at --lux-header-offset and leave the
+       header showing above it, which made it read as a panel inside the app; it is a screen of its own and
+       now says so. `--lux-z-drawer` (60) is above the header's own z-30. The way back is the button at the
+       right of its top bar — the same one the original has, and the only way out. */
     .portal {
       position: fixed;
-      inset: var(--lux-header-offset) var(--lux-zone-gap) var(--lux-zone-gap);
-      z-index: 30;
+      inset: 0;
+      z-index: var(--lux-z-drawer);
       padding: var(--lux-space-3);
-      border-radius: var(--lux-radius-lg);
       background: var(--lux-canvas-petrol);
-      box-shadow: var(--lux-shadow-3);
       overflow: hidden;
     }
   }
 
-  /* DE DUNNE BOVENBALK (variant Overlay, Auke's voorkeur). Ze draagt alleen nog wie dit is: het woord
-     Bedrijfsportaal, de naam en het adres. De tabel, de aansluitingskeuze en de terugknop staan in de
-     kaart "Geselecteerde aansluiting" links — daar horen ze bij. Zonder die drie is dit één regel hoog. */
+  /* DE BOVENBALK IS DE PETROL ZELF. Geen witte kaart eromheen: drie regels links, doorrekenen in het
+     midden, de weg terug rechts. --lux-canvas-petrol-ink is de enige kleur die AA haalt op deze petrol
+     (7.58:1) — muted en faint niet — dus alle drie de regels dragen die ene inkt en verschillen in grootte
+     en gewicht, niet in kleur. */
   .portal__top {
-    position: relative;
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: center;
-    gap: var(--lux-space-1) var(--lux-space-3);
+    align-items: center;
+    gap: var(--lux-space-3);
     flex: none;
-    padding: var(--lux-space-1_5) var(--lux-space-3);
-    border-radius: var(--lux-radius-md);
-    background: var(--lux-surface);
-    border: 1px solid var(--lux-border);
-    text-align: center;
+    padding: var(--lux-space-1_5) var(--lux-space-2) var(--lux-space-3);
+    /* --lux-text, not --lux-canvas-petrol-ink: the ink token is deliberately NOT flipped for the dark
+       theme (lux-tokens.css says so at the dark petrol) and would be near-invisible on it. --lux-text is
+       the right answer in both — 7.58:1 on the light petrol, 12.86:1 on the dark one. The three lines
+       differ in size and weight, never in colour, because muted and faint do not clear AA on the light
+       petrol at all. */
+    color: var(--lux-text);
   }
-  .portal__busy { font-size: var(--lux-text-xs); font-weight: 700; color: var(--lux-accent); }
+  .who { min-width: 0; flex: 0 1 auto; }
+  .portal__run { flex: 1 1 auto; display: flex; justify-content: center; min-width: 0; }
+  .portal__back { flex: none; }
+  .portal__busy { font-size: var(--lux-text-xs); font-weight: 700; }
   .cap__table { border-collapse: collapse; font-size: var(--lux-text-xs); width: 100%; }
   .cap__table th, .cap__table td {
     padding: 2px var(--lux-space-2);
@@ -860,16 +828,20 @@
   }
   .cap__table tbody th { font-weight: 400; color: var(--lux-text); }
   .cap__num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-  .cap__coverage { margin-top: var(--lux-space-1_5); font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
 
-  .who__kicker { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+  .who__kicker {
+    font-size: var(--lux-text-xs);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
   /* The blocky display face is the original's own heading font for the company name (HolonBLOCK2CAPS is a
      caps-only face, hence the uppercase). A connection WITHOUT a real owner name shows its address here, and
      an address full of lowercase and digits reads badly in a caps face — so that case uses the body font. */
   .who__name {
     margin: 0;
     font-family: var(--lux-font-display);
-    font-size: var(--lux-text-lg);
+    font-size: var(--lux-text-xl);
     line-height: 1.15;
     text-transform: uppercase;
     word-break: break-word;
@@ -880,7 +852,7 @@
     font-weight: 600;
     text-transform: none;
   }
-  .who__addr { font-size: var(--lux-text-xs); color: var(--lux-text-muted); word-break: break-word; }
+  .who__addr { font-size: var(--lux-text-xs); word-break: break-word; }
 
   /* ── EEN INKLAPBARE KAART ───────────────────────────────────────────────────────────────────────────────
      Kop = knop. De hele regel is het doel, niet het chevron van 13 px, en `aria-expanded` draagt de stand
@@ -933,8 +905,26 @@
   .portal__col { display: flex; flex-direction: column; min-height: 0; }
   .portal__wide { padding: var(--lux-space-4); }
 
+  /* DE RIJTIJDEN-CONFIGURATOR. Hij hangt naast de rail, over het bord heen: de knop die hem opent staat in
+     de Transport-stapel links, dus daar moet hij ook opengaan. Onder `lg` is er geen rail om naast te
+     hangen en valt hij terug in de kolom, waar alles stapelt. */
+  .trip { padding: var(--lux-space-3); }
+  @media (min-width: 1024px) {
+    .trip {
+      position: absolute;
+      left: calc(var(--lux-rail-left-w) + var(--lux-space-3));
+      top: 0;
+      z-index: 2;
+      width: min(560px, calc(100% - var(--lux-rail-left-w) - var(--lux-space-4)));
+      max-height: 100%;
+      overflow-y: auto;
+      box-shadow: var(--lux-shadow-3);
+    }
+  }
+
   @media (min-width: 1024px) {
     .portal__body {
+      position: relative;
       display: grid;
       grid-template-columns: var(--lux-rail-left-w) minmax(0, 1fr);
       gap: var(--lux-space-3);
@@ -949,8 +939,6 @@
     .portal__wide { grid-column: 1 / -1; }
   }
 
-  /* Eén schuifstapel = één witte kaart met een kop die een icoon én een woord draagt (nooit kleur alleen). */
-  .stack { padding: var(--lux-space-3); }
   .stack__title {
     display: flex;
     align-items: center;

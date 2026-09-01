@@ -284,11 +284,8 @@ export const LABELS = {
   /** lux2 — the screen is only offered for company (GCUtility) connections */
   'company.notACompany': { nl: 'Dit is geen bedrijfsaansluiting — het bedrijfsscherm geldt alleen voor bedrijven.', en: 'This is not a business connection — the business screen applies to companies only.' },
   /** lux2 — the honest coverage sentence, shown on the screen itself and not only in the PR */
-  'company.coverage': { nl: '{live} van {total} knoppen van dit scherm werken; {blocked} staan uit met reden.', en: '{live} of {total} controls on this screen work; {blocked} are switched off with a reason.' },
   /** lux2 — heading above the disabled controls */
-  'company.blockedHeading': { nl: 'Nog niet beschikbaar', en: 'Not available yet' },
   /** lux2 — the audit toggle that reveals the source function behind every control */
-  'company.showSources': { nl: 'Toon bronfuncties', en: 'Show source functions' },
   /** lux2 — recompute is running after a company edit */
   'company.recomputing': { nl: 'jaar wordt herrekend…', en: 'recomputing the year…' },
   /** remake — t_simulateYearToCalculateCostsSmall, verbatim */
@@ -978,6 +975,7 @@ export const LABELS = {
   'company.stack.transport': { nl: 'Transport', en: 'Transport' },
   'company.stack.connection': { nl: 'Aansluiting', en: 'Connection' },
   'company.module.connection': { nl: 'Geselecteerde aansluiting', en: 'Selected connection' },
+  'company.simulateYearShort': { nl: 'Jaar simuleren', en: 'Simulate the year' },
 
   // The chart board of the Bedrijfsportaal (issue #197). Every icon-only button on a card has two rows: the
   // short one for the tooltip, and an `…Aria` one that names the chart it acts on, because a screen reader
@@ -985,10 +983,10 @@ export const LABELS = {
   'board.add': { nl: 'Grafiek toevoegen', en: 'Add a chart' },
   'board.remove': { nl: 'Grafiek verwijderen', en: 'Remove chart' },
   'board.removeAria': { nl: '{title} van het bord halen', en: 'Take {title} off the board' },
-  'board.wider': { nl: 'Breder maken', en: 'Make wider' },
-  'board.widerAria': { nl: '{title} breder maken', en: 'Make {title} wider' },
-  'board.narrower': { nl: 'Smaller maken', en: 'Make narrower' },
-  'board.narrowerAria': { nl: '{title} smaller maken', en: 'Make {title} narrower' },
+  'board.ownRow': { nl: 'Eigen rij, volle breedte', en: 'Its own row, full width' },
+  'board.ownRowAria': { nl: '{title} een eigen rij geven', en: 'Give {title} a row of its own' },
+  'board.share': { nl: 'Naast de buur zetten', en: 'Put it beside its neighbour' },
+  'board.shareAria': { nl: '{title} naast de buurgrafiek zetten', en: 'Put {title} beside the next chart' },
   'board.moveLeft': { nl: 'Naar links', en: 'Move left' },
   'board.moveLeftAria': { nl: '{title} naar links verplaatsen', en: 'Move {title} left' },
   'board.moveRight': { nl: 'Naar rechts', en: 'Move right' },
@@ -996,11 +994,8 @@ export const LABELS = {
   'board.drag': { nl: 'Versleep om te herschikken', en: 'Drag to rearrange' },
   'board.dragAria': { nl: '{title} verslepen om te herschikken', en: 'Drag {title} to rearrange' },
   'board.cardAria': { nl: '{title}, grafiek {i} van {n}', en: '{title}, chart {i} of {n}' },
-  'board.active': { nl: 'de balk verandert deze', en: 'the bar changes this one' },
-  'board.columns': { nl: 'Kolommen', en: 'Columns' },
-  'board.columns.1': { nl: '1 kolom', en: '1 column' },
-  'board.columns.2': { nl: '2 kolommen', en: '2 columns' },
-  'board.columns.3': { nl: '3 kolommen', en: '3 columns' },
+  'board.addClose': { nl: 'Sluiten', en: 'Close' },
+  'board.addHint': { nl: 'Kies een grafiek: die komt op het bord. Soort, drager en periode stel je hiervoor in.', en: 'Pick a chart and it lands on the board. Set kind, carrier and period first.' },
   'board.count': { nl: '{n} van {total} grafieken', en: '{n} of {total} charts' },
   'board.empty': { nl: 'Nog geen grafieken op het bord. Voeg er een toe met “Grafiek toevoegen”.', en: 'No charts on the board yet. Add one with “Add a chart”.' },
   'board.region': { nl: 'Grafiekbord', en: 'Chart board' },
@@ -1018,9 +1013,6 @@ export const LABELS = {
   'company.loadErrorNote': { nl: 'Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent.', en: 'Available in live mode only; “404” means the engine does not know this id.' },
   'company.selectScenario': { nl: 'Selecteer een scenario', en: 'Select a scenario' },
   'company.customScenarioNote': { nl: 'Deze aansluiting staat op Custom omdat het projectbestand er geen scenario-record voor heeft.', en: 'This grid connection is set to Custom because the project file has no scenario record for it.' },
-  'company.singleConnection': { nl: 'Deze eigenaar heeft één bedrijfsaansluiting in deze dataset.', en: 'This owner has one business connection in this dataset.' },
-  'company.active': { nl: 'aansluiting is actief', en: 'grid connection is active' },
-  'company.paused': { nl: 'aansluiting staat op pauze', en: 'grid connection is paused' },
   'company.trip.noVehicles': { nl: 'Deze aansluiting heeft geen voertuigen van dit type', en: 'This grid connection has no vehicles of this type' },
   'company.trip.configure': { nl: 'Configureer rijtijden ({n})', en: 'Configure driving times ({n})' },
   'company.trip.heading': { nl: 'Wanneer zijn deze voertuigen onderweg?', en: 'When are these vehicles on the road?' },
@@ -1037,8 +1029,6 @@ export const LABELS = {
   'company.day.fri': { nl: 'vr', en: 'Fri' },
   'company.day.sat': { nl: 'za', en: 'Sat' },
   'company.day.sun': { nl: 'zo', en: 'Sun' },
-  'company.restHeading': { nl: 'Overige bedieningen van dit scherm', en: 'Other controls of this screen' },
-  'company.off': { nl: 'uit', en: 'off' },
 
   // --- Map — legend groups, layer names and the click read-out -----------------------------
   'map.attr.pdokGrey': { nl: '© PDOK / Kadaster — BRT achtergrondkaart', en: '© PDOK / Kadaster — BRT background map' },
