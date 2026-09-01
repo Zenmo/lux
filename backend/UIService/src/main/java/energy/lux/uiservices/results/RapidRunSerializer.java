@@ -655,6 +655,20 @@ public final class RapidRunSerializer {
     private Map<String, Object> nodeLoadOf(GridNode gn, J_TimeParameters tp) {
         ZeroAccumulator acc = nodeBalanceAcc(gn);
         if (acc == null) return null;
+        Map<String, Object> m = nodeCurves(acc, tp);
+        putD(m, "capacity_kW", gn.p_capacity_kW);
+        putD(m, "peakLoad_kW", acc.getMaxPower_kW());
+        putD(m, "peakFeedin_kW", acc.getMinPower_kW());
+        return m;
+    }
+
+    /**
+     * The seven duration curves of a node's own balance accumulator, keyed as both node payloads key them.
+     * The two callers differ only in what they hang the ENVELOPE on: {@code /scope} reports the node's
+     * capacity as {@code capacity_kW}, the results column wants it as the {@code NetLoad} DTO's contracted
+     * pair. The curves themselves are one calculation, in one place.
+     */
+    private Map<String, Object> nodeCurves(ZeroAccumulator acc, J_TimeParameters tp) {
         J_LoadDurationCurves ldc = new J_LoadDurationCurves(acc.getTimeSeries_kW(), tp);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("total", curveOf(ldc.loadDuractionCurveTotal_kW, tp.getTimeStep_h()));
@@ -664,9 +678,6 @@ public final class RapidRunSerializer {
         m.put("nighttime", curveOf(ldc.ds_loadDurationCurveNighttime_kW));
         m.put("weekday", curveOf(ldc.ds_loadDurationCurveWeekday_kW));
         m.put("weekend", curveOf(ldc.ds_loadDurationCurveWeekend_kW));
-        putD(m, "capacity_kW", gn.p_capacity_kW);
-        putD(m, "peakLoad_kW", acc.getMaxPower_kW());
-        putD(m, "peakFeedin_kW", acc.getMinPower_kW());
         return m;
     }
 
@@ -704,18 +715,10 @@ public final class RapidRunSerializer {
         return m;
     }
 
-    /** {@link #nodeLoadOf}'s curves under the {@code NetLoad} DTO's key names. Empty map when no run yet. */
+    /** The same curves under the {@code NetLoad} DTO's key names. Empty map before the first rapid run. */
     private Map<String, Object> nodeNetLoadOf(GridNode gn, ZeroAccumulator acc, J_TimeParameters tp) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        if (acc == null) return m;
-        J_LoadDurationCurves ldc = new J_LoadDurationCurves(acc.getTimeSeries_kW(), tp);
-        m.put("total", curveOf(ldc.loadDuractionCurveTotal_kW, tp.getTimeStep_h()));
-        m.put("summer", curveOf(ldc.ds_loadDurationCurveSummer_kW));
-        m.put("winter", curveOf(ldc.ds_loadDurationCurveWinter_kW));
-        m.put("daytime", curveOf(ldc.ds_loadDurationCurveDaytime_kW));
-        m.put("nighttime", curveOf(ldc.ds_loadDurationCurveNighttime_kW));
-        m.put("weekday", curveOf(ldc.ds_loadDurationCurveWeekday_kW));
-        m.put("weekend", curveOf(ldc.ds_loadDurationCurveWeekend_kW));
+        if (acc == null) return new LinkedHashMap<>();
+        Map<String, Object> m = nodeCurves(acc, tp);
         // One capacity, both directions: a transformer's rating is symmetric, and it is a measured property of
         // the grid rather than a contract the engine had to estimate — hence "known" on both sides.
         putD(m, "contractedDeliveryCapacity_kW", gn.p_capacity_kW);

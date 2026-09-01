@@ -145,7 +145,9 @@ export function netStats(bal: readonly number[] | null | undefined, res: number,
   }
   return {
     import_MWh: (imp * res) / 1000, export_MWh: (exp * res) / 1000,
-    peakDelivery_kW: pk, peakFeedin_kW: -tr,
+    // `tr` never rises above 0, so a window that never fed in negates to -0 — which prints as "-0 kW".
+    // Rare on a connection, normal on a transformer that only ever takes off (issue #149).
+    peakDelivery_kW: pk, peakFeedin_kW: tr < 0 ? -tr : 0,
     meanImp_kW: n ? imp / n : 0, meanExp_kW: n ? exp / n : 0,
     hours: n * res, samples: n,
   }
