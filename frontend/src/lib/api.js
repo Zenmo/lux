@@ -177,54 +177,24 @@ export async function postCapacitySharing(dataset, body) {
   return { ok: true, ...payload }
 }
 
-
-/**
- * Issue #156 — this session's self-drawn energy assets (`GET /custom-gc`), and with `id` the settings page
- * of one of them. Goes through the typed client, so the shape cannot drift from the server's;
- * `toJsonString()` afterwards because Kotlin/JS exports a `List` as a `KtList` while the rest of this app
- * reads plain arrays — the same detour as `getGeo`.
- *
- * @param {string} dataset
- * @param {string} [id] one self-drawn connection
- */
 export async function getCustomGcs(dataset, id) {
   return JSON.parse((await client.fetchCustomGcs(dataset, id ?? null)).toJsonString())
 }
 
-/**
- * Put an energy asset on the map. A solar park carries the drawn shape along as a FLAT
- * `[lat, lon, lat, lon, …]` array; a wind park or neighbourhood battery carries only the clicked point,
- * because the engine draws their shape itself (a 1000 m2 circle, a 400 m2 square).
- *
- * @param {string} dataset
- * @param {'SOLARFARM'|'WINDFARM'|'BATTERY'} kind
- * @param {string} gridNodeId the substation that was clicked
- * @param {{ polygon?: number[], lat?: number|null, lon?: number|null }} [where]
- */
 export async function addCustomGc(dataset, kind, gridNodeId, where = {}) {
   const res = await client.addCustomGc(
     dataset, kind, gridNodeId, where.polygon ?? [], where.lat ?? null, where.lon ?? null)
   return JSON.parse(res.toJsonString())
 }
 
-/** Remove ONE self-drawn asset. Refuses anything that was not drawn here. */
 export async function removeCustomGc(dataset, id) {
   return JSON.parse((await client.removeCustomGc(dataset, id)).toJsonString())
 }
 
-/** f_deleteAllCustomGCs — the "Verwijder alles" button. */
 export async function removeAllCustomGcs(dataset) {
   return JSON.parse((await client.removeAllCustomGcs(dataset)).toJsonString())
 }
 
-/**
- * Apply values from one asset's settings page. Does NOT recompute the year: that stays behind
- * "Jaar doorrekenen", exactly as it does for a released slider.
- *
- * @param {string} dataset
- * @param {string} id
- * @param {Record<string, number>} values
- */
 export async function applyCustomGcValues(dataset, id, values) {
   const ids = Object.keys(values)
   const res = await client.applyCustomGcValues(dataset, id, ids, ids.map((k) => values[k]))

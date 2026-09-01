@@ -233,13 +233,6 @@ public class J_AVGC_data {
      * 1000
      */
     public double p_avgSolarFieldPower_kWppha;
-    /**
-     * Nameplate power of the largest ONSHORE wind turbine, in MW. AnyLogic default 7.5, sourced there from
-     * windparkwieringermeer.nl. Only reader: the custom wind-park settings slider's upper bound (issue #156),
-     * which the AnyLogic tabElectricity writes as
-     * {@code sl_customGCWindfarmInstalledCapacity_MW.setRange(0.1, p_largestWindTurbine_land_MW)} - one custom
-     * park is one turbine, so it cannot be built bigger than the biggest turbine that exists.
-     */
     public double p_largestWindTurbine_land_MW;
     public OL_PVOrientation p_defaultPVOrientation;
     /**

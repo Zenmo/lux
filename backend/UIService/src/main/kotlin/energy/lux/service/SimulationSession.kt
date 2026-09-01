@@ -15,7 +15,6 @@ import energy.lux.uiservices.catalog.SliderCatalog
 import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.results.RapidRunSerializer
 
-
 /**
  * Service layer of the API.
  *
@@ -34,13 +33,6 @@ open class SimulationSession(
     @JvmField val companyBaselines = LinkedHashMap<String, CompanyCatalog.Baseline>()
     @JvmField val capacitySharingContracts = ArrayList<MutableMap<String, Any?>>()
 
-    /**
-     * Issue #156 — the custom energy assets a user drew onto the map, and the operations on them.
-     *
-     * Lives here for the same reason [capacitySharingContracts] does: it is state the user created during
-     * this session that the loaded model cannot rebuild for itself. In AnyLogic it hangs off the
-     * `tabElectricity` agent; there is no such agent here.
-     */
     @JvmField val customGcs = CustomGcService()
 
     private val resultsMapper = ResultsMapper()
@@ -207,32 +199,11 @@ open class SimulationSession(
         resultsMapper.toCoop(em, ids)
     }
 
-    // ---- Issue #156: the energy assets a user draws onto the map -----------------------------------------
-
-    /**
-     * See [energy.lux.endpoints.CustomGcGetEndpoint]. Without [id] this is the list of custom assets; with one
-     * it also carries that asset's settings page.
-     *
-     * @throws IllegalArgumentException when [id] names something that is not a custom asset
-     */
     open fun getCustomGcs(id: String? = null): CustomGcResponse = synchronized(this) {
         customGcResponse(id)
     }
 
-    /**
-     * See [energy.lux.endpoints.CustomGcPostEndpoint] — the four mutating actions of the custom-asset flow.
-     *
-     * Every one of them flips the session scenario to `Custom`, for the reason a slider edit does: the model
-     * no longer matches a named preset (`f_setScenarioToCustom`, which each of the source's own ActionCodes
-     * calls). None of them recomputes: the source ends in `f_resetSettings()`, which invalidates results
-     * until the next rapid run, and here that run sits behind the frontend's own button.
-     *
-     * @throws IllegalArgumentException for an unknown action, a missing argument, or an id that is not a
-     *         custom asset
-     */
     open fun mutateCustomGcs(request: CustomGcRequest): CustomGcResponse = synchronized(this) {
-        // Which asset the answer should carry the settings page of, and — for `apply` — which control ids
-        // actually landed.
         var touchedId: String? = null
         var applied: List<String> = emptyList()
         when (request.action) {
@@ -257,9 +228,6 @@ open class SimulationSession(
             )
         }
         scenario = "Custom"
-        // The settings block is always RE-READ from the model, never echoed back, because two of these
-        // controls move another control's range: a solar park's power per hectare re-contracts it, and a
-        // battery's storage capacity drags its charge power along.
         customGcResponse(touchedId).copy(applied = applied)
     }
 

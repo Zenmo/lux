@@ -1,16 +1,4 @@
 <script lang="ts">
-  // Issue #156 — THE FORCED-CLICK SCREEN of the custom-asset flow, as a band above the map.
-  //
-  // The source puts `gr_forcedClickScreen` here: a teal band with a heading ("ENERGIEASSETS TOEVOEGEN" or
-  // "ENERGIEASSETS VERWIJDEREN"), below it the sentence saying what to click now, and on the right the
-  // 'Voltooien' button (only for a drawn shape, from three corners on) with 'Annuleren' under it. See
-  // tabElectricity/Levels/Level.level.xml (the three OnClickCodes) and
-  // Zero_Interface/Levels/Level.level.xml r.9023-9130 (gr_completeAddingCustomEAToMap /
-  // gr_cancelAddingCustomEAToMap).
-  //
-  // This is the same band as EHubSelectionBanner.svelte, with the same tokens in the same place: both are
-  // the source's forced-click screen with a different instruction in them. The styling is copied from there
-  // on purpose — two screens that do the same thing should look the same.
   import { t } from '../../i18n/labels'
   import {
     customGcState, promptText, bannerTitle, canFinishPolygon, MIN_VERTICES, isSingleClick,
@@ -29,11 +17,9 @@
   <div class="cgc__head">
     <span class="cgc__ico" aria-hidden="true">
       {#if customGcState.mode === 'REMOVE'}
-        <!-- Removing: the source's own bin (delete-bin-icon_pink.png). -->
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>
       {:else}
-        <!-- Adding: the source's own plus (plus.png). -->
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
       {/if}
@@ -42,8 +28,6 @@
   </div>
 
   {#if customGcState.error}
-    <!-- The source's refusal: crossing lines, or whatever the engine sent back. Same pink dialog colours
-         as every other refusal on this screen. -->
     <div class="cgc__error" role="alert" data-testid="customgc-error">
       <p>{customGcState.error}</p>
     </div>
@@ -60,9 +44,6 @@
     </div>
     <div class="cgc__act">
       {#if showFinish}
-        <!-- gr_completeAddingCustomEAToMap: in the source this button APPEARS only from three corners on.
-             Here it stands from the start but disabled, so its place does not jump at the moment you need
-             it — not being able to press it says the same thing. -->
         <button type="button" class="cgc__btn cgc__btn--go" data-testid="customgc-finish"
                 disabled={!canFinishPolygon() || customGcState.busy}
                 onclick={() => onfinish?.()}>
@@ -77,9 +58,6 @@
 </aside>
 
 <style>
-  /* Every value comes from EHubSelectionBanner.svelte: the same band, the same place, the same inversion.
-     Ink: --lux-on-accent on --lux-accent-fill is the pair lux-tokens.css measured at 4.86:1, and both tokens
-     are the same hex in either theme, so this band reads identically in light and dark. */
   .cgc {
     position: fixed;
     left: var(--lux-space-3);
@@ -140,8 +118,6 @@
     border-color: var(--lux-on-accent);
   }
   .cgc__btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  /* Voltooien: white fill, teal ink — the inversion the original uses to make this screen's main button
-     the loudest thing on it. Must come after .cgc__btn: same specificity, source order wins. */
   .cgc__btn--go {
     padding: var(--lux-space-2) var(--lux-space-3);
     background: var(--lux-on-accent); border-color: var(--lux-on-accent); color: var(--lux-accent-fill);

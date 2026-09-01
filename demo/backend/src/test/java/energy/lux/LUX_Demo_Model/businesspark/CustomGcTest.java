@@ -41,35 +41,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/**
- * Issue #156 gate test — the energy assets a user draws onto the map, from the click to what the engine ends
- * up holding. Same pinning discipline as {@link CapacitySharingCatalogTest}: one model load for the class,
- * every test cleans up after itself.
- *
- * <p>What it pins, and why each one is worth pinning:
- * <ul>
- *   <li><b>A drawn shape becomes a real connection.</b> The park lands in {@code EnergyProductionSites},
- *       active, with a PV asset sized off its own area, an owner, and coordinates. The last two are not
- *       decoration: a null owner is an NPE on the congestion-tariff path, and a connection at (0, 0) is
- *       dropped by {@code /geo}, so the asset would exist and be invisible on the map that just placed it.</li>
- *   <li><b>The shape survives the round trip.</b> The polygon is written as WKT and measures back to the area
- *       it was drawn with, through the loader's own parser — that is what the map draws and what the capacity
- *       was computed from.</li>
- *   <li><b>The settings page carries the source's ranges.</b> A drifted bound here silently changes what every
- *       user can ask for, and no anchor would notice.</li>
- *   <li><b>Every control really moves the model.</b> Read back from the engine's own getters, never echoed
- *       from the request — including the two that drag another control's range with them.</li>
- *   <li><b>The collective sliders count it.</b> AnyLogic adds the custom capacity to their minimum by hand;
- *       lux2 gets the same sum out of a scope-based loop, and this is what says the two agree.</li>
- *   <li><b>Removing really removes.</b> Nothing the engine walks still holds a deleted connection — the whole
- *       point of the registry is that only custom assets can be deleted, and only once.</li>
- * </ul>
- */
 public class CustomGcTest {
 
-    /** One hectare, so the expected capacity is exactly {@code p_avgSolarFieldPower_kWppha}. */
     private static final double ONE_HECTARE_M2 = 10_000;
-    /** The engine's flat-earth projection is an approximation; 1 % on an area is well inside it. */
     private static final double AREA_TOLERANCE = 0.01;
 
     private static EnergyModel em;
@@ -102,13 +76,10 @@ public class CustomGcTest {
         service = new CustomGcService();
     }
 
-    /** Every test leaves the model as it found it — the class shares one load. */
     @AfterEach
     void removeWhatThisTestDrew() {
         service.removeAll(em);
     }
-
-    // ------------------------------------------------------------------ creating
 
     @Test
     void aDrawnSolarParkBecomesALiveConnectionSizedOffItsOwnArea() {
@@ -123,14 +94,12 @@ public class CustomGcTest {
         assertTrue(park.v_isActive, "a freshly drawn asset is on");
         assertEquals(CustomGcKind.SOLARFARM, service.kindOf(park.p_gridConnectionID));
 
-        // Sized off the shape: one hectare at the project's own kWp/ha.
         J_EAProduction pv = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC);
         assertNotNull(pv, "a solar park has a PV asset");
         assertEquals(em.avgc_data.p_avgSolarFieldPower_kWppha, pv.getCapacityElectric_kW(),
                 em.avgc_data.p_avgSolarFieldPower_kWppha * AREA_TOLERANCE);
         assertEquals(OL_PVOrientation.SOUTH, park.v_liveAssetsMetaData.PVOrientation);
 
-        // Contracted at the next whole 10 kW above installed, feed-in and physical alike; delivery at 0.
         double expectedContracted_kW = Math.ceil(pv.getCapacityElectric_kW() / 10.0) * 10.0;
         assertEquals(expectedContracted_kW, park.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(), 1e-9);
         assertEquals(expectedContracted_kW, park.v_liveConnectionMetaData.getPhysicalCapacity_kW(), 1e-9);
@@ -139,10 +108,6 @@ public class CustomGcTest {
         assertEquals(node, park.p_parentNodeElectric, "hung off the transformer that was clicked");
     }
 
-    /**
-     * The source hands the custom connection a GC id where an ACTOR id belongs, so its {@code p_owner} stays
-     * null. lux2 cannot import that: {@code GridNode.f_setCongestionTariff} dereferences it without a guard.
-     */
     @Test
     void aCustomAssetHasARealOwner() {
         GridConnection park = service.addSolarfarm(em, oneHectareRing, node.p_gridNodeID);
@@ -154,10 +119,6 @@ public class CustomGcTest {
         assertNotNull(battery.p_owner, "a custom battery must be owned");
     }
 
-    /**
-     * {@code f_initialize} runs before the shape exists, so the connection would otherwise sit at (0, 0) —
-     * which {@code /geo} skips, leaving the asset invisible on the map that just placed it.
-     */
     @Test
     void aCustomAssetCarriesTheCoordinatesOfItsOwnShape() {
         GridConnection park = service.addSolarfarm(em, oneHectareRing, node.p_gridNodeID);
@@ -167,7 +128,6 @@ public class CustomGcTest {
         assertFalse(park.p_latitude == 0 && park.p_longitude == 0, "/geo drops a connection at (0, 0)");
     }
 
-    /** The WKT the map is served has to measure back to the shape the capacity was computed from. */
     @Test
     void theDrawnShapeSurvivesTheWktRoundTrip() {
         GridConnection park = service.addSolarfarm(em, oneHectareRing, node.p_gridNodeID);
@@ -220,8 +180,6 @@ public class CustomGcTest {
         assertThrows(IllegalArgumentException.class,
                 () -> service.addWindfarm(em, node.p_latitude, node.p_longitude, "no such transformer"));
     }
-
-    // ------------------------------------------------------------------ the settings page
 
     @Test
     void theSolarSettingsPageCarriesTheSourcesOwnRanges() {
@@ -276,7 +234,6 @@ public class CustomGcTest {
         assertEquals(0.0, num(algorithm, "value"), 1e-9, "a new battery runs on self-consumption");
     }
 
-    /** An id that is not a custom asset has no settings page — the endpoint turns this into a 404. */
     @Test
     void onlyACustomAssetHasASettingsPage() {
         GridConnection anyExisting = em.c_gridConnections.get(0);
@@ -285,8 +242,6 @@ public class CustomGcTest {
         assertTrue(service.apply(em, anyExisting.p_gridConnectionID,
                 Map.of(CustomGcService.SOLAR_CONTRACTED_KW, 10.0)).isEmpty());
     }
-
-    // ------------------------------------------------------------------ what the controls do
 
     @Test
     void solarPowerPerHectareResizesThePanelAndDragsTheContractWithIt() {
@@ -330,7 +285,6 @@ public class CustomGcTest {
         assertFalse(park.f_isAssetManagementActive(I_CurtailManagement.class));
     }
 
-    /** The source turns a park by destroying its panel and building a new one on the other profile. */
     @Test
     void turningAParkEastWestKeepsItsPowerAndSwapsItsProfile() {
         GridConnection park = service.addSolarfarm(em, oneHectareRing, node.p_gridNodeID);
@@ -377,7 +331,6 @@ public class CustomGcTest {
         assertTrue(battery.f_getBatteryManagement() instanceof J_BatteryManagementPrice);
     }
 
-    /** A control of another kind's page is ignored rather than silently swallowed. */
     @Test
     void aControlFromAnotherKindsPageDoesNotApply() {
         GridConnection park = service.addSolarfarm(em, oneHectareRing, node.p_gridNodeID);
@@ -388,13 +341,6 @@ public class CustomGcTest {
         assertTrue(applied.isEmpty(), "a battery slider is not on a solar park's page");
     }
 
-    // ------------------------------------------------------------------ the collective sliders
-
-    /**
-     * AnyLogic computes the collective slider's minimum as {@code p_initialPVOnLand_ha + custom_ha}, excluding
-     * custom parks from the first term and adding them back as the second. lux2's loop is scope-based and
-     * picks a custom park up on its own; this is what says the two arrive at the same number.
-     */
     @Test
     void aCustomSolarParkRaisesTheCollectiveSlidersFloorAndItsReading() {
         SliderCatalog catalog = SliderCatalog.forProject(em, ProjectSettingsBuilder.getProjectSettings());
@@ -422,8 +368,6 @@ public class CustomGcTest {
         assertEquals(minBefore + added_MWh, num(collectiveSlider(catalog, "grid_batteries_mwh"), "min"), 1e-6);
     }
 
-    // ------------------------------------------------------------------ removing
-
     @Test
     void removingLeavesNothingBehindInAnyCollectionTheEngineWalks() {
         int productionSitesBefore = em.EnergyProductionSites.size();
@@ -443,7 +387,6 @@ public class CustomGcTest {
         assertFalse(service.remove(em, park.p_gridConnectionID), "and it cannot be removed twice");
     }
 
-    /** The source's own guard: a connection the loader built is not the user's to delete. */
     @Test
     void aLoadedConnectionCannotBeRemoved() {
         GridConnection anyExisting = em.c_gridConnections.get(0);
@@ -471,7 +414,6 @@ public class CustomGcTest {
         assertEquals(gisObjectsBefore, em.pop_GIS_Objects.size());
     }
 
-    /** Counters never rewind, so a deleted name is not handed out again inside a session. */
     @Test
     void aDeletedNameIsNotReused() {
         GridConnection first = service.addSolarfarm(em, oneHectareRing, node.p_gridNodeID);
@@ -481,7 +423,6 @@ public class CustomGcTest {
         assertEquals("Custom_Solarfarm_2", second.p_gridConnectionID);
     }
 
-    /** The Bedrijventerrein scenario branch drops the registry without walking a model it no longer holds. */
     @Test
     void forgetDropsTheRegistryWithoutTouchingTheModel() {
         service.addSolarfarm(em, oneHectareRing, node.p_gridNodeID);
@@ -491,7 +432,6 @@ public class CustomGcTest {
 
         assertTrue(service.isEmpty());
         assertEquals(productionSites, em.EnergyProductionSites.size(), "the model is left exactly as it was");
-        // …which is why the caller must be throwing that model away. Put it back by hand for the next test.
         List<GridConnection> strays = new ArrayList<>();
         for (GCEnergyProduction gc : em.EnergyProductionSites) {
             if (gc.p_gridConnectionID.startsWith("Custom_")) strays.add(gc);
@@ -505,12 +445,6 @@ public class CustomGcTest {
         }
     }
 
-    // ------------------------------------------------------------------ through the session and the API
-
-    /**
-     * The whole point of placing an asset is that the map shows it. {@code /geo} skips connections at (0, 0)
-     * and shapes it cannot parse, so this is the end-to-end check that neither happens.
-     */
     @Test
     void aDrawnParkReachesTheMapThroughSlashGeo() {
         SimulationSession session = session();
@@ -528,7 +462,6 @@ public class CustomGcTest {
         assertEquals(4, served.getPolygons().get(0).size(), "a square has four corners");
     }
 
-    /** Every mutating action flips the scenario, for the reason a slider edit does (f_setScenarioToCustom). */
     @Test
     void placingAnAssetPutsTheSessionOnTheCustomScenario() {
         SimulationSession session = session();
@@ -545,7 +478,6 @@ public class CustomGcTest {
         assertEquals("Custom_Grid_Battery_1", response.getSettings().getId());
     }
 
-    /** An apply answers with the ids that landed and with the settings RE-READ, not echoed. */
     @Test
     void anApplyAnswersWithWhatTheModelNowHolds() {
         SimulationSession session = session();
@@ -577,18 +509,11 @@ public class CustomGcTest {
                 new CustomGcRequest("nonsense", null, null, List.of(), null, null, null, Map.of())));
     }
 
-    // ------------------------------------------------------------------ helpers
-
-    /**
-     * A session over the shared model. Cheap — it wraps what is already loaded; the catalog is rebuilt per
-     * call so a test that adds an asset reads its own ranges rather than a neighbour's.
-     */
     private static SimulationSession session() {
         return new SimulationSession(em, SliderCatalog.forProject(em, ProjectSettingsBuilder.getProjectSettings()),
                 "businesspark", false, "Bedrijventerrein");
     }
 
-    /** The wire shape of a drawn ring: {@code [[lat, lon], ...]}, from the engine's flat array. */
     private static List<List<Double>> ringAsPairs(double[] ring) {
         List<List<Double>> pairs = new ArrayList<>();
         for (int i = 0; i < ring.length; i += 2) {
@@ -630,7 +555,6 @@ public class CustomGcTest {
         return ((Number) control.get(key)).doubleValue();
     }
 
-    /** One slider out of the catalog document, re-read so its live range is the one being asserted. */
     @SuppressWarnings("unchecked")
     private static Map<String, Object> collectiveSlider(SliderCatalog catalog, String sliderId) {
         Map<String, Object> document = catalog.toMap(em, "Custom");

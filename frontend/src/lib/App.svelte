@@ -145,9 +145,6 @@
     // Detail panel only in live mode (static snapshot has no /scope) and only for ids the engine knows
     // (the BAG linkage is broader than the GC population); otherwise the mini-card stays the behaviour.
     if (live && data?.gridConnections?.some((g) => g.id === id)) scopeSel = { type: 'gc', id }
-    // A just-drawn asset is in the model but in no rapid run yet, so the engine knows no scope for it.
-    // Dropping the old scope is what stops the previously selected object's numbers from standing there
-    // as if they were its own; `customGcAwaitingResults` puts a message in their place.
     else if (live && isCustomAsset(id)) scopeSel = null
   }
   function onMapSelectNode(id) {
@@ -834,15 +831,7 @@
     if (pickCapacitySharingGc(id) === 'sending') setUiMode('DEFAULT')
   })
 
-  // ── Issue #156 — DRAWING AN ENERGY ASSET ONTO THE MAP ─────────────────────────────────────────────────
-  // The five "Lokaal niveau" buttons on the COLLECTIEF page, the drawing on the map, and the settings page
-  // that opens as soon as such an asset is clicked. The state machine itself lives in customGc.svelte.ts;
-  // what talks to the engine lives here.
   //
-  // NO RECOMPUTE on an edit: the source ends every one of these actions with f_resetSettings(), which
-  // invalidates the results until the next rapid run. In this app that is exactly `markUnrun` plus the
-  // "Jaar doorrekenen" button. What DOES happen at once is a fresh /geo read — the asset has to be on the
-  // map the moment it is placed, not only after a year run.
   const customGcDrawing = $derived(
     customGcState.mode
       ? {
@@ -853,33 +842,26 @@
       }
       : null)
 
-  /** The settings page belongs to the SELECTED connection — and only when that one is your own. */
   const customGcSettings = $derived(
     isCustomAsset(selectedGcId) && customGcState.settings?.id === selectedGcId ? customGcState.settings : null)
 
-  /** Drawn, but no year has been run since — so the results column has nothing of its own to show yet. */
   const customGcAwaitingResults = $derived(
     live && isCustomAsset(selectedGcId) && !(data?.gridConnections ?? []).some((g) => g.id === selectedGcId))
   const customGcName = $derived(
     customGcState.assets.find((a) => a.id === selectedGcId)?.name ?? selectedGcId ?? '')
 
-  // The moment a rapid run does include the selected asset, give it the scope it was waiting for, so the
-  // column swaps the message for its own numbers without a second click.
   $effect(() => {
     const id = selectedGcId
     if (!live || !id || !isCustomAsset(id)) return
     if ((data?.gridConnections ?? []).some((g) => g.id === id) && scopeSel?.id !== id) scopeSel = { type: 'gc', id }
   })
 
-  /** Every edit re-reads the map and the sliders; the year waits for the button. */
   async function afterCustomGcChange(response, unrunId) {
     applyServerState(response)
     if (response?.scenario && catalog) catalog.scenario = response.scenario
     markUnrun(unrunId)
     const [freshGeo, freshCatalog] = await Promise.all([
       getGeo(dataset).catch(() => null),
-      // The three collective sliders count a self-drawn asset towards their floor, so their range moves with
-      // it. Without this read the slider would sit below its own new minimum.
       getCatalog(dataset).catch(() => null),
     ])
     if (freshGeo) geo = freshGeo
@@ -889,7 +871,6 @@
     }
   }
 
-  /** One place where a failure of this flow lands: in the band above the map, in the engine's own words. */
   async function runCustomGc(work, unrunId) {
     if (customGcState.busy) return
     customGcState.busy = true
@@ -905,27 +886,19 @@
     }
   }
 
-  /** Select the connection that was just drawn — the source does this with f_selectBuilding. */
   function selectNewCustomGc(response) {
     const id = response?.settings?.id
     if (!id) return
-    // Take the new list in BEFORE selecting: everything that treats this id as one of ours — the settings
-    // page, the results message, the map's remove mode — asks `isCustomAsset`, which answers off this list.
-    // Selecting first would ask that question one beat too early, and get "no" about an asset we just drew.
-    // `afterCustomGcChange` applies the same response again a moment later; it is idempotent.
     applyServerState(response)
     buildingSel = null
     onMapSelect(id)
   }
 
-  /** ADD_CUSTOMGC. Phase 1 collects corners; phase 2 creates the connection once a substation is picked. */
   registerMapClickHandler('ADD_CUSTOMGC', (p) => {
     if (customGcState.phase === 'polygon') {
       addVertex(p.lngLat.lat, p.lngLat.lng)
       return
     }
-    // f_addCustomGCTransformerSelection: only a click on a substation counts; anything else is ignored, just
-    // as in the source, where the loop over pop_gridNodes then simply finds nothing.
     if (!p.nodeId) return
     const kind = customGcState.kind
     const first = customGcState.vertices[0]
@@ -941,7 +914,6 @@
     }, '(custom-gc:add)')
   })
 
-  /** REMOVE_CUSTOMGC — f_removeCustomGCSelection: your own asset goes, a click beside one ends the mode. */
   registerMapClickHandler('REMOVE_CUSTOMGC', (p) => {
     const id = [p.gcId, ...clickedConnIds(p)].find((x) => isCustomAsset(x)) ?? null
     if (!id) { stopDrawing(); return }
@@ -953,12 +925,10 @@
     }, '(custom-gc:remove)')
   })
 
-  /** The 'Voltooien' button: accept the shape and move on to the substation. */
   function finishCustomGcPolygon() {
     finishPolygon()
   }
 
-  /** The 'Verwijder alles' button — f_deleteAllCustomGCs. Asks nothing, just like the source. */
   function removeAllCustomGc() {
     runCustomGc(async () => {
       const response = await removeAllCustomGcs(dataset)
@@ -968,24 +938,18 @@
     }, '(custom-gc:remove-all)')
   }
 
-  /** One row of the settings page was released. */
   function commitCustomGcValue(controlId, value) {
     const id = customGcState.settings?.id
     if (!id) return
     runCustomGc(() => applyCustomGcValues(dataset, id, { [controlId]: value }), `(custom-gc:${controlId})`)
   }
 
-  /** What was already drawn when a dataset opened, plus the page of the selected asset. */
   async function loadCustomGcs(id) {
     try {
       applyServerState(await getCustomGcs(dataset, id))
-    } catch { /* without an engine there is nothing to draw, and the buttons are not shown either */ }
+    } catch { }
   }
 
-  // f_updateCustomGCSettings: the settings page follows the SELECTION. Pick one of your own assets and its
-  // page is fetched and appears in the electricity tab's pager; pick anything else (or nothing) and it goes
-  // again. Each branch writes only when there is something to change, so this effect settles after one extra
-  // pass instead of going round.
   $effect(() => {
     const id = selectedGcId
     if (!live) return
@@ -1208,8 +1172,6 @@
       live = true
       // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
       getGeo(set).then((g) => { if (!cancelled()) geo = g }).catch(() => {})
-      // What this session has already drawn on the map (issue #156) — also optional: without an engine
-      // there is nothing to draw and the buttons are not shown.
       getCustomGcs(set).then((c) => { if (!cancelled()) applyServerState(c) }).catch(() => {})
       // This project's capacity-sharing state (controls + contracts) — also non-blocking.
       getCapacitySharing(set).then((cs) => {
@@ -1634,9 +1596,6 @@
   {/if}
 {/if}
 
-<!-- Issue #156 — the forced-click screen of the custom-asset flow, in the same place and the same shape as
-     the EHUB SELECTIE band above: in the source it is literally the same screen (gr_forcedClickScreen), with
-     a different instruction in it. -->
 {#if customGcState.mode}
   <CustomGcBanner onfinish={finishCustomGcPolygon} oncancel={stopDrawing} />
 {/if}

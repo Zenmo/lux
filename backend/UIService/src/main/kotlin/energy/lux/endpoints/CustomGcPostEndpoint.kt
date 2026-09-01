@@ -11,13 +11,6 @@ import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.OK
 import org.http4k.routing.bind
 
-/**
- * Issue #156 — the mutating half of the custom-asset flow (`POST /custom-gc`): add one, remove one, remove
- * them all, or apply its settings page. See [CustomGcRequest] for the body.
- *
- * Nothing here recomputes the year; the response is the fresh standings and the frontend's "Jaar doorrekenen"
- * spends them, exactly as it does after a released slider.
- */
 class CustomGcPostEndpoint : SessionSpecificEndpoint {
     override val route = "/custom-gc" bind POST
 

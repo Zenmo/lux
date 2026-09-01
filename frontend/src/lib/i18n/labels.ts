@@ -1284,54 +1284,28 @@ export const LABELS = {
   'controls.section.regional': { nl: 'Regionaal niveau', en: 'Regional level' },
   'controls.section.local': { nl: 'Lokaal niveau - Individuele assets toevoegen', en: 'Local level - adding individual assets' },
 
-  // --- Zelf energie-assets op de kaart tekenen (issue #156, remake tabElectricity custom-GC) --------------------
-  // De vijf knoppen van "Lokaal niveau" en het gedwongen-klik-scherm dat erop volgt. De Nederlandse teksten
-  // zijn VERBATIM uit de bron: de knoplabels uit tabElectricity/Levels/Level.level.xml en de meldingen uit
-  // f_addCustomGCLocationSelection, de drie OnClickCodes en de OnClickCode van 'Voltooien'.
-  /** remake — txt_AddCustomSolarfarmGC */
   'customgc.add.solarpark': { nl: 'Zonnepark', en: 'Solar park' },
-  /** remake — txt_AddCustomWindparkGC */
   'customgc.add.windpark': { nl: 'Windpark', en: 'Wind park' },
-  /** remake — txt_AddCustomGridBatteryGC */
   'customgc.add.battery': { nl: 'Buurtbatterij', en: 'Neighbourhood battery' },
-  /** remake — txt_DeleteCustomGC */
   'customgc.delete': { nl: 'Verwijderen', en: 'Remove' },
-  /** remake — txt_DeleteAllCustomGCs */
   'customgc.deleteAll': { nl: 'Verwijder alles', en: 'Remove all' },
   'customgc.add.aria': { nl: 'Een energieasset op de kaart tekenen', en: 'Draw an energy asset on the map' },
-  /** remake — f_setForcedClickScreenTextBoxes, the three add buttons */
   'customgc.add.title': { nl: 'ENERGIEASSETS TOEVOEGEN', en: 'ADDING ENERGY ASSETS' },
-  /** remake — f_setForcedClickScreenTextBoxes, button_DeleteCustomGC */
   'customgc.remove.title': { nl: 'ENERGIEASSETS VERWIJDEREN', en: 'REMOVING ENERGY ASSETS' },
-  /** remake — button_DeleteCustomGC's own prompt */
   'customgc.remove.prompt': { nl: 'Kies een energieasset op de kaart', en: 'Pick an energy asset on the map' },
-  /** remake — the wind/battery buttons' prompt: one click is enough, the footprint is generated */
   'customgc.pick.location': { nl: 'Kies een locatie op de kaart', en: 'Pick a location on the map' },
-  /** remake — f_addCustomGCLocationSelection, phase 2 */
   'customgc.pick.transformer': { nl: 'Kies een trafo op de kaart', en: 'Pick a substation on the map' },
-  /** remake — f_addCustomGCLocationSelection, more than one corner still to go */
   'customgc.draw.needMore': { nl: 'Teken je locatie op de kaart. Kies nog minimaal {n} hoekpunten.', en: 'Draw your location on the map. Pick at least {n} more corners.' },
-  /** remake — f_addCustomGCLocationSelection, exactly one corner still to go */
   'customgc.draw.needOne': { nl: 'Teken je locatie op de kaart. Kies nog minimaal 1 hoekpunt.', en: 'Draw your location on the map. Pick at least 1 more corner.' },
-  /** remake — f_addCustomGCLocationSelection, enough corners to finish */
   'customgc.draw.ready': { nl: "Huidig aantal hoekpunten: {n}. Klik op 'Voltooien' om te bevestigen.", en: "Corners so far: {n}. Click 'Finish' to confirm." },
-  /** remake — gr_completeAddingCustomEAToMap's refusal (GISUtil.arePolygonEdgesSelfIntersecting) */
   'customgc.draw.selfIntersecting': { nl: 'De getekende lijnen mogen elkaar niet snijden! Begin opnieuw.', en: 'The lines you drew may not cross! Start again.' },
-  /** remake — txt_completeAddingCustomEAToMap */
   'customgc.finish': { nl: 'Voltooien', en: 'Finish' },
-  /** remake — gr_cancelAddingCustomEAToMap */
   'customgc.cancel': { nl: 'Annuleren', en: 'Cancel' },
-  /** remake — txt_customGCSettingsSolarfarm */
   'customgc.page.SOLARFARM': { nl: 'INSTELLINGEN - ZONNEPARK', en: 'SETTINGS - SOLAR PARK' },
-  /** remake — txt_customGCSettingsWindfarm */
   'customgc.page.WINDFARM': { nl: 'INSTELLINGEN - WINDPARK', en: 'SETTINGS - WIND PARK' },
-  /** remake — txt_customGCSettingsGridBattery */
   'customgc.page.BATTERY': { nl: 'INSTELLINGEN - BUURTBATTERIJ', en: 'SETTINGS - NEIGHBOURHOOD BATTERY' },
-  /** remake — txt_customGCSettings*Name */
   'customgc.readout.name': { nl: 'Naam', en: 'Name' },
-  /** remake — txt_customGCSettingsSolarfarmInstalledCapacityPerHectare_kWpha1 */
   'customgc.readout.area': { nl: 'Totaal oppervlak', en: 'Total area' },
-  /** remake — txt_customGCSettingsSolarfarmInstalledCapacity_ha */
   'customgc.readout.installed': { nl: 'Geïnstalleerd vermogen', en: 'Installed capacity' },
   'customgc.err.failed': { nl: 'Dat lukte niet: {message}', en: 'That did not work: {message}' },
   'customgc.busy': { nl: 'Bezig…', en: 'Working…' },

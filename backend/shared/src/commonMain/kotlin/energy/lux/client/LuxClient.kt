@@ -145,10 +145,6 @@ abstract class LuxClient<T : RapidRunResult>(
         return json.decodeFromString(CoopResponse.serializer(), response.bodyAsText())
     }
 
-    /**
-     * Issue #156 — the custom energy assets of a session (`GET /custom-gc`), and with [gridConnectionId] the
-     * settings page of one of them. See [energy.lux.endpoints.CustomGcGetEndpoint].
-     */
     suspend fun fetchCustomGcs(dataset: String, gridConnectionId: String? = null): CustomGcResponse {
         val response = http.request("$baseUrl/custom-gc") {
             parameter("dataset", dataset)
@@ -157,14 +153,6 @@ abstract class LuxClient<T : RapidRunResult>(
         return decodeCustomGc(response)
     }
 
-    /**
-     * Place a custom energy asset on the map. A `SOLARFARM` carries the ring the user drew as a FLAT
-     * `[lat, lon, lat, lon, ...]` array; a `WINDFARM` or `BATTERY` carries the clicked [lat]/[lon] and
-     * generates its own footprint, as the source does.
-     *
-     * Flat `Array<Double>` rather than a list of pairs for the reason [fetchCoopResultsData] spells out:
-     * Kotlin/JS exports `List` as a `KtList`, which a plain JS array does not implement.
-     */
     suspend fun addCustomGc(
         dataset: String,
         kind: String,
@@ -184,18 +172,12 @@ abstract class LuxClient<T : RapidRunResult>(
         ),
     )
 
-    /** Remove ONE custom energy asset. Refuses an id that is not one. */
     suspend fun removeCustomGc(dataset: String, gridConnectionId: String): CustomGcResponse =
         postCustomGc(dataset, CustomGcRequest(action = "remove", id = gridConnectionId))
 
-    /** f_deleteAllCustomGCs — the "Verwijder alles" button. */
     suspend fun removeAllCustomGcs(dataset: String): CustomGcResponse =
         postCustomGc(dataset, CustomGcRequest(action = "removeAll"))
 
-    /**
-     * Apply values from one custom asset's settings page. [controlIds] and [values] are parallel arrays for
-     * the same Kotlin/JS reason [addCustomGc] uses a flat array; a longer [values] is ignored past the ids.
-     */
     suspend fun applyCustomGcValues(
         dataset: String,
         gridConnectionId: String,

@@ -27,69 +27,25 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Issue #156 — the custom energy assets a user draws onto the map: the ported {@code tabElectricity}
- * custom-GC family ({@code f_addCustomSolarfarmGC} / {@code f_addCustomWindfarmGC} /
- * {@code f_addCustomGridBatteryGC}, {@code f_createAndLinkGISObjectCustomGC}, {@code f_removeCustomGC},
- * {@code f_deleteAllCustomGCs}, {@code f_updateCustomGC*Settings} and the six settings {@code ActionCode}s).
- *
- * <p>In the AnyLogic model this state hangs off the {@code tabElectricity} agent, because that is where the
- * buttons are drawn. There is no such agent here, so the three collections and their counters live on the
- * session instead ({@code SimulationSession.customGcs}) and every method takes the model it works on. That
- * matters on a Bedrijventerrein scenario switch, which swaps the whole {@link EnergyModel}: the registry is
- * dropped there rather than left pointing at connections of a model nobody holds any more.
- *
- * <p><b>Why a registry at all</b> — these are ordinary {@code GCEnergyProduction} / {@code GCGridBattery}
- * connections once created, indistinguishable from the ones the loader built. The lists are what makes
- * "custom" a fact rather than a guess: only a connection in one of them may be removed from the map or opened
- * on a settings page. The source does exactly this and for exactly this reason
- * ({@code f_removeCustomGCSelection}: <i>"Only allow deletion of custom created GCs"</i>).
- *
- * <p><b>Threading</b> — every caller holds the session monitor, as the other endpoints do.
- *
- * <p><i>PORT-DOC (bucket B) — written for the lux2 port, not AnyLogic-era text.</i>
- */
 public final class CustomGcService {
 
-    // ---- The owner each custom connection is hung under -------------------------------------------------
-    // The source passes p_defaultMainSliderGCName_solarfarm here — the string "Main solarfarm slider", which is
-    // a GRID CONNECTION id, not an actor id. So f_connectToParents finds no ConnectionOwner for it and the
-    // custom park is left with p_owner == null. That is a bug in the source, and one lux2 cannot import:
-    // GridNode.f_setCongestionTariff dereferences gc.p_owner without a guard, so a null owner is an NPE
-    // waiting on the congestion-tariff path. These are the actor ids the loader gives the three main slider
-    // GCs (SliderGCBuilder), so a custom asset ends up under the same owner as the slider asset of its kind —
-    // which is evidently what the source meant to write.
     private static final String OWNER_SOLARFARM = "Slider solarfarm owner";
     private static final String OWNER_WINDFARM = "Slider windfarm owner";
     private static final String OWNER_BATTERY = "Slider battery owner";
 
-    /** Rule-of-thumb footprint of a custom wind park (f_createAndLinkGISObjectCustomGC): 1000 m2, circular. */
     private static final double WINDFARM_AREA_M2 = 1000;
-    /** Rule-of-thumb footprint of a custom grid battery (same function): 400 m2, square. */
     private static final double BATTERY_AREA_M2 = 400;
-    /** Both non-drawn kinds start at 1 MW (f_addCustomWindfarmGC / f_addCustomGridBatteryGC). */
     private static final double DEFAULT_CAPACITY_KW = 1000;
-    /** A custom solar park needs at least this many corners before it is a shape (f_addCustomGCLocationSelection). */
     public static final int MIN_POLYGON_VERTICES = 3;
 
-    // Slider bounds the source states inline in f_updateCustomGCGridBatterySettings, with its own reasons.
     private static final double MIN_BATTERY_STORAGE_MWH = 0.2;
     private static final double MAX_BATTERY_STORAGE_MWH = 20;
-    /**
-     * "Anylogic sliders dont round to int, but floor the numbers" — the source adds this to a computed slider
-     * maximum so the bound it asked for is the bound it gets. Kept so a value read back from the engine still
-     * validates against the range served with it: without it, setting a contracted capacity to exactly the
-     * installed capacity can land a hair above its own max after the double round-trip.
-     */
     private static final double SLIDER_FP_EPSILON = 1E-10;
 
-    // The two label sets the source's combo boxes carry, verbatim, in their own order. They are the wire
-    // contract of the two ENUM controls (value = index), so they may not be reordered without moving the UI.
     private static final List<String> PV_ORIENTATION_OPTIONS = List.of("Zuid (15°)", "Oost/West (35°)");
     private static final List<String> BATTERY_ALGORITHM_OPTIONS =
             List.of("Zelfverbruik", "Peak shaving", "Prijssturing");
 
-    // ---- Control ids. The source's shape names minus their sl_/cb_ prefix, so every row is auditable. -----
     public static final String SOLAR_CAPACITY_KWPHA = "customGCSolarfarmInstalledCapacity_kWpha";
     public static final String SOLAR_CONTRACTED_KW = "customGCSolarfarmContractedCapacity_kW";
     public static final String SOLAR_CURTAILMENT = "customGCSolarfarmCurtailment";
@@ -105,15 +61,10 @@ public final class CustomGcService {
     private final List<GCEnergyProduction> windfarms = new ArrayList<>();
     private final List<GCGridBattery> batteries = new ArrayList<>();
 
-    // v_customSolarfarmGCCounter and friends: they only ever go up, so a name is never reused inside a session
-    // even after a delete. Same as the source.
     private int solarfarmCounter = 0;
     private int windfarmCounter = 0;
     private int batteryCounter = 0;
 
-    // ------------------------------------------------------------------ queries
-
-    /** Which kind this connection is, or null when it is not a custom asset at all. */
     public CustomGcKind kindOf(String gcId) {
         if (gcId == null) return null;
         if (contains(solarfarms, gcId)) return CustomGcKind.SOLARFARM;
@@ -126,7 +77,6 @@ public final class CustomGcService {
         return solarfarms.isEmpty() && windfarms.isEmpty() && batteries.isEmpty();
     }
 
-    /** Every custom connection, as {@code {id, kind, name}} — the button block's "is there anything to delete". */
     public List<Map<String, Object>> list() {
         List<Map<String, Object>> out = new ArrayList<>();
         for (GCEnergyProduction gc : solarfarms) out.add(entry(gc, CustomGcKind.SOLARFARM));
@@ -135,16 +85,6 @@ public final class CustomGcService {
         return out;
     }
 
-    // ------------------------------------------------------------------ create
-
-    /**
-     * f_addCustomSolarfarmGC — the drawn one. [ring] is the polygon the user clicked out, as a flat
-     * {@code [lat, lon, lat, lon, ...]} array in click order, already validated as non-self-intersecting.
-     *
-     * <p>Installed capacity follows the shape: area in hectares times the project's own
-     * {@code p_avgSolarFieldPower_kWppha}. The connection is contracted at the next whole 10 kW above that,
-     * feed-in and physical alike, and delivery at 0 — a park takes nothing off the grid.
-     */
     public GridConnection addSolarfarm(EnergyModel em, double[] ring, String gridNodeId) {
         GridNode gn = requireGridNode(em, gridNodeId);
         requireRing(ring);
@@ -174,7 +114,6 @@ public final class CustomGcService {
         return solarpark;
     }
 
-    /** f_addCustomWindfarmGC — one click, one turbine of 1 MW, on a circular 1000 m2 footprint. */
     public GridConnection addWindfarm(EnergyModel em, double lat, double lon, String gridNodeId) {
         GridNode gn = requireGridNode(em, gridNodeId);
 
@@ -198,7 +137,6 @@ public final class CustomGcService {
         return windpark;
     }
 
-    /** f_addCustomGridBatteryGC — one click, 1 MW / (ratio x 1 MW) kWh, self-consumption, square 400 m2. */
     public GridConnection addBattery(EnergyModel em, double lat, double lon, String gridNodeId) {
         GridNode gn = requireGridNode(em, gridNodeId);
 
@@ -224,9 +162,6 @@ public final class CustomGcService {
         return battery;
     }
 
-    // ------------------------------------------------------------------ remove
-
-    /** f_removeCustomGC. Returns false when the id is not one of ours — the source's "only custom" guard. */
     public boolean remove(EnergyModel em, String gcId) {
         GridConnection gc = find(gcId);
         if (gc == null) return false;
@@ -243,8 +178,6 @@ public final class CustomGcService {
         }
         gc.c_connectedGISObjects.clear();
 
-        // f_setActive(false) moved it into the paused pool; both lists are cleared so no collection the
-        // engine walks still holds a connection the user just deleted.
         em.c_pausedGridConnections.remove(gc);
         em.c_gridConnections.remove(gc);
         if (gc instanceof GCEnergyProduction production) {
@@ -258,36 +191,18 @@ public final class CustomGcService {
         return true;
     }
 
-    /** f_deleteAllCustomGCs — also what a named scenario does to them before applying its own presets. */
     public void removeAll(EnergyModel em) {
         while (!solarfarms.isEmpty()) remove(em, solarfarms.get(0).p_gridConnectionID);
         while (!windfarms.isEmpty()) remove(em, windfarms.get(0).p_gridConnectionID);
         while (!batteries.isEmpty()) remove(em, batteries.get(0).p_gridConnectionID);
     }
 
-    /**
-     * Drop the registry WITHOUT touching a model — for the Bedrijventerrein scenario branch, which throws the
-     * whole {@link EnergyModel} away and loads a fresh one. The connections these lists point at went with it;
-     * calling {@link #removeAll} instead would walk a model nobody holds any more.
-     */
     public void forget() {
         solarfarms.clear();
         windfarms.clear();
         batteries.clear();
     }
 
-    // ------------------------------------------------------------------ settings page
-
-    /**
-     * f_updateCustomGCSolarfarmSettings / ...Windfarm... / ...GridBattery... — the settings page of ONE custom
-     * asset: its read-outs and its controls, each with the range the source computes for it at that moment.
-     *
-     * <p>Controls travel in the same shape {@code GET /catalog} uses for a slider ({@code id, label, kind,
-     * unit, min, max, step, value}, and {@code options} + an index {@code value} for an ENUM), so the settings
-     * page renders with the same three primitives as every other row in the left rail.
-     *
-     * @return null when [gcId] is not a custom asset — the caller answers 404
-     */
     public Map<String, Object> settings(EnergyModel em, String gcId) {
         CustomGcKind kind = kindOf(gcId);
         if (kind == null) return null;
@@ -340,8 +255,6 @@ public final class CustomGcService {
                 double storage_MWh = asset != null ? asset.getStorageCapacity_kWh() / 1000.0 : 0.0;
                 double power_MW = asset != null ? asset.getCapacityElectric_kW() / 1000.0 : 0.0;
                 double ratio = em.avgc_data.p_avgRatioBatteryCapacity_v_Power;
-                // "Divided by two, cause otherwise, at storage capacity minimum, the charge slider can not
-                // slide -> anylogic error." — the source's own reason, kept because the bound is the contract.
                 double minPower_MW = MIN_BATTERY_STORAGE_MWH / ratio / 2;
 
                 controls.add(slider(BATTERY_STORAGE_MWH, "Opslagcapaciteit", "MWh",
@@ -358,15 +271,6 @@ public final class CustomGcService {
         return out;
     }
 
-    /**
-     * The six settings {@code ActionCode}s, applied as one batch. Returns the ids that actually landed, so an
-     * id this page does not serve is visible in the response instead of silently swallowed — the same
-     * discipline as {@code POST /company}'s {@code appliedCompanyValues}.
-     *
-     * <p>Two of these controls move ANOTHER control's range, exactly as in the source: raising a solar park's
-     * power per hectare re-contracts it at the new maximum, and a battery's storage capacity drags its charge
-     * power along. So the caller re-reads {@link #settings} afterwards rather than trusting what it sent.
-     */
     public List<String> apply(EnergyModel em, String gcId, Map<String, Double> values) {
         CustomGcKind kind = kindOf(gcId);
         List<String> applied = new ArrayList<>();
@@ -394,13 +298,6 @@ public final class CustomGcService {
         return applied;
     }
 
-    // ------------------------------------------------------------------ the individual effects
-
-    /**
-     * sl_customGCSolarfarmInstalledCapacity_kWpha's ActionCode. The park's area is fixed by the shape the user
-     * drew, so this slider is the only thing that can change its power — and the contract follows the power up
-     * or down with it, re-set to the next whole 10 kW above the new installed capacity.
-     */
     private boolean setSolarCapacity_kWpha(EnergyModel em, GridConnection gc, double capacity_kWpha) {
         J_EAProduction pv = productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
         if (pv == null) return false;
@@ -411,7 +308,6 @@ public final class CustomGcService {
         return true;
     }
 
-    /** sl_customGCWindfarmInstalledCapacity_MW's ActionCode: capacity and contract move together. */
     private boolean setWindCapacity_MW(GridConnection gc, double capacity_MW) {
         J_EAProduction turbine = productionAsset(gc, OL_EnergyAssetType.WINDMILL);
         if (turbine == null) return false;
@@ -421,14 +317,12 @@ public final class CustomGcService {
         return true;
     }
 
-    /** The two contracted-capacity ActionCodes: the contract moves, physical capacity stays where it is. */
     private boolean setContractedFeedin_kW(GridConnection gc, double contracted_kW) {
         double physicalCapacity_kW = gc.v_liveConnectionMetaData.getPhysicalCapacity_kW();
         gc.v_liveConnectionMetaData.setCapacities_kW(0, contracted_kW, physicalCapacity_kW);
         return true;
     }
 
-    /** cb_customGCSolarfarmCurtailment / cb_customGCWindfarmCurtailment. */
     private boolean setCurtailment(EnergyModel em, GridConnection gc, boolean on) {
         if (on) {
             gc.f_setExternalAssetManagement(new J_CurtailManagementContractCapacity(gc, em.p_timeParameters));
@@ -438,18 +332,10 @@ public final class CustomGcService {
         return true;
     }
 
-    /**
-     * cb_customGCSolarfarmPVOrientation's ActionCode. A production asset's profile is fixed at construction,
-     * so the source turns a park south by DESTROYING its panel and building a new one at the same capacity on
-     * the other profile. Kept: the alternative is a setter the engine does not have.
-     */
     private boolean setPvOrientation(EnergyModel em, GridConnection gc, int index) {
         if (index < 0 || index >= PV_ORIENTATION_OPTIONS.size()) return false;
         J_EAProduction pv = productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
         if (pv == null) return false;
-        // The source's switch reads "Zuid (15 deg)" -> pp_PVProduction35DegSouth_fr and "Oost/West (35 deg)" ->
-        // pp_PVProduction15DegEastWest_fr. The degrees in the two LABELS are swapped relative to the two
-        // PROFILE names; the pairing itself (south / east-west) is what matters and is reproduced as written.
         boolean south = index == 0;
         double installedCapacity_kW = pv.getCapacityElectric_kW();
         pv.removeEnergyAsset();
@@ -460,7 +346,6 @@ public final class CustomGcService {
         return true;
     }
 
-    /** sl_customGCGridBatteryInstalledCapacity_MWh: storage moves, and charge power follows it at the ratio. */
     private boolean setBatteryStorage_MWh(EnergyModel em, GridConnection gc, double storage_MWh) {
         J_EAStorageElectric asset = gc.p_batteryAsset;
         if (asset == null) return false;
@@ -472,7 +357,6 @@ public final class CustomGcService {
         return true;
     }
 
-    /** sl_customGCGridBatteryInstalledCapacity_MW: charge power alone, storage untouched. */
     private boolean setBatteryPower_MW(GridConnection gc, double power_MW) {
         J_EAStorageElectric asset = gc.p_batteryAsset;
         if (asset == null) return false;
@@ -482,7 +366,6 @@ public final class CustomGcService {
         return true;
     }
 
-    /** cb_customGCGridBatteryAlgorithm's ActionCode: swap the management class behind the battery. */
     private boolean setBatteryAlgorithm(EnergyModel em, GridConnection gc, int index) {
         if (index < 0 || index >= BATTERY_ALGORITHM_OPTIONS.size()) return false;
         I_BatteryManagement algorithm = switch (index) {
@@ -499,20 +382,6 @@ public final class CustomGcService {
         return true;
     }
 
-    // ------------------------------------------------------------------ helpers
-
-    /**
-     * f_createAndLinkGISObjectCustomGC. The one place this port diverges in mechanism rather than behaviour:
-     * AnyLogic hands the vertex array to {@code f_createGISObject} and gets a drawable {@code GISRegion} back,
-     * while headless lux2 stores geometry as the WKT string {@code p_GISRegion_coords} and serves it to the
-     * frontend through {@code /geo}. So the array is written out as WKT here, in the same
-     * {@code "POLYGON ((lon,lat,..."} form the loader's own builders write
-     * ({@code GridNodeBuilder.f_createGridNodePolygon}), and read back by the same parser.
-     *
-     * <p>Styling is dropped with the same reasoning: {@code p_defaultFillColor} and friends are AnyLogic
-     * client-side drawing state, and the loader's asset builders already leave them null — the frontend colours
-     * a shape by its {@code gisType}.
-     */
     private GIS_Object createAndLinkGisObject(EnergyModel em, GridConnection gc, String id,
                                               OL_GISObjectType gisType, double[] ring, String annotation) {
         GIS_Object area = em.add_pop_GIS_Objects();
@@ -520,8 +389,6 @@ public final class CustomGcService {
         area.p_id = id;
         area.p_GISObjectType = gisType;
         area.p_annotation = annotation;
-        // The source takes the FIRST drawn vertex as the object's position (getX() is the latitude in its Point
-        // convention); a generated circle or square is centred on the click, so its first vertex serves as well.
         area.p_latitude = ring[0];
         area.p_longitude = ring[1];
         area.setLatLon(area.p_latitude, area.p_longitude);
@@ -532,22 +399,12 @@ public final class CustomGcService {
         return area;
     }
 
-    /**
-     * Give the connection the coordinates of its own shape.
-     *
-     * <p>{@code f_initialize} does this itself — but only for a connection that ALREADY has a GIS object, and
-     * {@code f_createGridConnectionDuringRuntime} runs before the shape exists, so its {@code lat/lon} are
-     * still 0. That is harmless in AnyLogic, where the map draws {@code GISRegion}s directly. Here it is not:
-     * {@code /geo} skips every connection sitting at (0, 0), so without this the asset would exist in the
-     * model and be invisible on the map that just placed it.
-     */
     private static void placeOnMap(GridConnection gc, GIS_Object area) {
         gc.p_latitude = area.p_latitude;
         gc.p_longitude = area.p_longitude;
         gc.setLatLon(gc.p_latitude, gc.p_longitude);
     }
 
-    /** {@code [lat, lon, ...]} -> {@code "POLYGON ((lon,lat,..."}, the form GISBuilder parses back. */
     private static String toWkt(double[] ring) {
         StringBuilder wkt = new StringBuilder("POLYGON ((");
         for (int i = 0; i < ring.length; i += 2) {
@@ -557,7 +414,6 @@ public final class CustomGcService {
         return wkt.append("))").toString();
     }
 
-    /** The park's own area, measured back off the shape that was stored for it. */
     private static double solarfarmArea_ha(GridConnection gc) {
         if (gc.c_connectedGISObjects.isEmpty()) return 0.0;
         GIS_Object area = gc.c_connectedGISObjects.get(0);
@@ -610,11 +466,6 @@ public final class CustomGcService {
         return m;
     }
 
-    /**
-     * f_addCustomGCTransformerSelection's hit test, done the other way round. The source walks every grid node
-     * asking which polygon contains the click; the frontend map has already answered that with the node it
-     * drew, so the id travels instead of the coordinate — and a click on nothing is simply never sent.
-     */
     private static GridNode requireGridNode(EnergyModel em, String gridNodeId) {
         for (GridNode gn : em.pop_gridNodes) {
             if (gn.p_gridNodeID != null && gn.p_gridNodeID.equals(gridNodeId)) return gn;
@@ -622,13 +473,6 @@ public final class CustomGcService {
         throw new IllegalArgumentException("unknown gridNode: " + gridNodeId);
     }
 
-    /**
-     * The two things a drawn shape has to be before it can become a park: enough corners, and not tied in a
-     * knot. Both are the source's own guards — {@code f_addCustomGCLocationSelection} counts the corners and
-     * the 'Voltooien' button runs {@code GISUtil.arePolygonEdgesSelfIntersecting} — and the frontend applies
-     * them at the moment the user can still fix the shape. They are repeated here because the endpoint is
-     * reachable without that frontend, and a self-intersecting ring measures an area no map would draw.
-     */
     private static void requireRing(double[] ring) {
         if (ring == null || ring.length < MIN_POLYGON_VERTICES * 2 || ring.length % 2 != 0) {
             throw new IllegalArgumentException(
@@ -642,8 +486,6 @@ public final class CustomGcService {
             throw new IllegalArgumentException("the drawn lines may not cross each other");
         }
     }
-
-    // ---- control rows, in the wire shape SliderDef.toMap uses ------------------------------------------
 
     private static Map<String, Object> slider(String id, String label, String unit,
                                               double min, double max, double step, double value) {

@@ -1437,36 +1437,6 @@ public class EnergyModel extends Agent {
         );
     }
 
-    /**
-     * f_createGridConnectionDuringRuntime (zero_engine EnergyModel/Code/Functions.java:1270) - the ONE way a
-     * GridConnection comes into being after the model is loaded. Everything else in this engine toggles
-     * connections the loader already built ({@code f_setActive}); this genuinely instantiates one.
-     *
-     * <p>Its only callers are the custom-GC flows of the remake's {@code tabElectricity} - the user drawing a
-     * solar park, wind park or neighbourhood battery onto the map - which is why it sat unported until issue
-     * #156. Ported verbatim: dispatch to the population that belongs to {@code gcClassType}, set the four ids,
-     * zero the capacities and mark all three UNKNOWN (the caller sets the real ones straight after), then
-     * initialize.
-     *
-     * <p>TWO THINGS THE SOURCE GETS FOR FREE and this port has to say out loud:
-     * <ul>
-     *   <li>{@code energyModel} + {@code onCreate()} - AnyLogic's {@code add_*} wires the agent to its owner
-     *       and fires {@code onCreate} itself. Here the loader's own builders do it by hand
-     *       ({@link energy.lux.loader.gridconnectionbuilders.SolarParkBuilder}), and so does this. Without it
-     *       {@code f_initialize} dereferences a null {@code energyModel}.</li>
-     *   <li>{@code f_initialize} adds this connection's production capacity to its parent node's
-     *       {@code v_totalInstalledPVPower_kW}. The source initializes BEFORE the caller creates the energy
-     *       asset, so that sum is 0 here and the node total never sees it. Kept: moving the call would change
-     *       grid-node numbers that nothing else in the port disagrees about.</li>
-     * </ul>
-     *
-     * @param gcClassType          which GridConnection subtype to create; must be one of the eight populations
-     * @param id                   {@code p_gridConnectionID}
-     * @param ownerID              {@code p_ownerID}; {@code f_connectToParents} resolves it against
-     *                             {@code pop_connectionOwners} and leaves {@code p_owner} null when none matches
-     * @param parentNodeElectricID the transformer to hang off
-     * @param parentNodeHeatID     heat-side parent, or null
-     */
     public GridConnection f_createGridConnectionDuringRuntime(
             Class<? extends GridConnection> gcClassType,
             String id,

@@ -117,22 +117,6 @@ public class GISUtil {
 	}
 	
 
-	/**
-	 * Area of a closed polygon in square metres, from a flat {@code [lat, lon, lat, lon, ...]} array — the
-	 * shape every {@code calculate*Coordinates} helper above returns and the shape
-	 * {@code GISBuilder.f_createGISObjectTokens} parses a stored WKT string into.
-	 *
-	 * <p>This stands in for AnyLogic's {@code GISRegion.area()}, which the custom solar-park flow uses to turn a
-	 * drawn shape into an installed capacity (issue #156). Headless lux2 has no {@code GISRegion}, so the
-	 * measurement lives here instead.
-	 *
-	 * <p>Shoelace on a local equirectangular projection, using the SAME flat-earth conversion the helpers above
-	 * use (111320 m per degree of latitude, times cos(lat) for longitude) so a square this class generates
-	 * measures back to the area it was asked for. Latitude scaling is taken at the polygon's mean latitude,
-	 * which is exact enough for a parcel and wrong only over spans far larger than anything drawable here.
-	 * The ring need not be explicitly closed; the last vertex wraps to the first either way, and a repeated
-	 * closing vertex contributes zero. Fewer than three vertices is not a polygon and measures 0.
-	 */
 	public static double polygonArea_m2(double[] latLonPairs) {
 		if (latLonPairs == null || latLonPairs.length < 6) {
 			return 0.0;
@@ -255,7 +239,6 @@ public class GISUtil {
         if (DoubleCompare.equalsZero(val)) return 0;
         return (val > 0) ? 1 : 2;
     }
-
 
     public static record GISPoint(double x, double y, double z){
         public double getX(){return x;}
