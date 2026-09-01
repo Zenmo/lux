@@ -16,15 +16,16 @@ import org.http4k.routing.bind
 /**
  * `GET /results-data?dataset=…&scope=…` — everything the results column draws, as one typed [ResultsData].
  *
- * Three scopes, one shape, one route:
+ * Four scopes, one shape, one route:
  * ```
  * /results-data                                  the whole area (the default)
  * /results-data?scope=gc&id=SF1                  one grid connection
  * /results-data?scope=coop&id=<pand>&ids=A,B,C   a building total over several connections
+ * /results-data?scope=node&id=T-1                one transformer/station
  * ```
- * They are one route rather than three because they are one screen: the results column redraws itself around
+ * They are one route rather than four because they are one screen: the results column redraws itself around
  * whichever scope was last picked, and the charts, the key figures and the selector are identical in all
- * three. What differs is which rapid-run object the engine reads and which blocks that scope can produce —
+ * of them. What differs is which object the engine reads and which blocks that scope can produce —
  * and the payload says both, in its `scope` block.
  *
  * One endpoint per chart would also have been wrong for the same reason as before: the column re-reads after
@@ -57,6 +58,9 @@ class ResultsDataEndpoint : SessionSpecificEndpoint {
             ResultsScope.MODEL -> ResultsScopeRequest.Model
             ResultsScope.GC -> ResultsScopeRequest.Connection(
                 request.query("id") ?: throw IllegalArgumentException("scope=gc needs 'id'"),
+            )
+            ResultsScope.NODE -> ResultsScopeRequest.Node(
+                request.query("id") ?: throw IllegalArgumentException("scope=node needs 'id'"),
             )
             ResultsScope.COOP -> {
                 val ids = request.query("ids")

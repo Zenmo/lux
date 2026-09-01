@@ -107,6 +107,34 @@ class ApiServerTest {
     }
 
     @Test
+    fun theSameRouteAnswersTheTransformerScope() {
+        val node = ResultsData(
+            scope = ResultsScope(kind = ResultsScope.NODE, id = "T-1", label = "T-1",
+                carrier = "ELECTRICITY", notApplicable = arrayOf("summerWeek", "sankey", "gridConnections")),
+            yearBalance_kW = arrayOf(12.0, -3.0),
+        )
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("node:T-1" to node))))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=node&id=T-1"))
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"kind\":\"node\""), body)
+        // The carrier the column locks its Drager cell to — a transformer meters exactly one.
+        assertTrue(body.contains("\"carrier\":\"ELECTRICITY\""), body)
+        assertTrue(body.contains("\"yearBalance_kW\":[12.0,-3.0]"), body)
+    }
+
+    @Test
+    fun anUnknownTransformerIsNotFound() {
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=node&id=nope"))
+
+        assertEquals(NOT_FOUND, response.status)
+    }
+
+    @Test
     fun anAbsentScopeIsTheArea() {
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData(scenario = "Custom"))))
 
@@ -120,11 +148,12 @@ class ApiServerTest {
     fun aMalformedScopeIsRejectedBeforeTheEngineIsTouched() {
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
 
-        // scope=gc without an id, a coop of one, and a scope nobody serves
+        // scope=gc and scope=node without an id, a coop of one, and a scope nobody serves
         assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=gc")).status)
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=node")).status)
         assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=coop&ids=A")).status)
         assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=coop")).status)
-        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=node&id=T1")).status)
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=trafo&id=T1")).status)
     }
 
     @Test

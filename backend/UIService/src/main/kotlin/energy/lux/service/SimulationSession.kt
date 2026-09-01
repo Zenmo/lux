@@ -45,10 +45,12 @@ open class SimulationSession(
     /**
      * Everything the results column draws, for ONE SCOPE of this session's model as of the last rapid run.
      *
-     * The three scopes are the same eight charts over three different rapid-run objects — the whole area's,
-     * one connection's, or a temporary coop's over a building's connections. [RapidRunSerializer.scopeBlocks]
-     * is the one place those eight are built, so the scopes cannot drift from each other or from the legacy
-     * `GET /results`, which calls it too.
+     * Three of the four scopes are the same eight charts over three different rapid-run objects — the whole
+     * area's, one connection's, or a temporary coop's over a building's connections.
+     * [RapidRunSerializer.scopeBlocks] is the one place those eight are built, so the scopes cannot drift
+     * from each other or from the legacy `GET /results`, which calls it too. The fourth, a transformer, has
+     * no rapid-run object at all and answers with the two blocks a balance accumulator can fill — see
+     * [nodeResults].
      *
      * Nothing is recomputed at any scope. `synchronized` on this session is the same guard `CatalogServer`
      * takes around a run, so a read cannot land halfway through one — and it is what makes the coop scope
@@ -58,13 +60,15 @@ open class SimulationSession(
      * compares against the scenario NAME to decide whether to show deltas, so [scenario] is what travels —
      * the same substitution `CatalogServer.resultsPayload` makes.
      *
-     * @throws IllegalArgumentException for an unknown connection id, or a coop of fewer than two connections
+     * @throws IllegalArgumentException for an unknown connection or node id, or a coop of fewer than two
+     *   connections
      */
     open fun getResultsData(request: ResultsScopeRequest = ResultsScopeRequest.Model): ResultsData =
         when (request) {
             is ResultsScopeRequest.Model -> modelResults()
             is ResultsScopeRequest.Connection -> connectionResults(request.id)
             is ResultsScopeRequest.Coop -> coopResults(request.id, request.memberIds)
+            is ResultsScopeRequest.Node -> nodeResults(request.id)
         }
 
     /** The whole area. Built by `toUiMap`, so this payload is the legacy `GET /results` one, typed. */
@@ -172,6 +176,51 @@ open class SimulationSession(
             label = buildingId ?: "",
             memberIds = memberIds.distinct().toTypedArray(),
             notApplicable = arrayOf("connectionCosts", "totalCosts", "gridConnections"),
+        )
+        return ResultsDataMapper.toResultsData(payload, scenario, scope)
+    }
+
+    /**
+     * ONE TRANSFORMER/STATION — the other half of the map click, and the scope that is not a rapid-run
+     * object.
+     *
+     * A GridNode meters a NET FLOW of one carrier and nothing else: no production, no consumption, no
+     * devices, no contract. So it answers the two blocks made of that flow — the year balance and the
+     * load-duration curves against its physical capacity ([RapidRunSerializer.nodeResultsBlocks]) — and
+     * names every other block of the payload in [ResultsScope.notApplicable], which is what makes the
+     * results column strike those charts through rather than draw an empty picture.
+     *
+     * `carrier` travels for the same reason: every number here is that carrier's, so the column locks its
+     * carrier choice to it instead of offering a list this scope cannot answer.
+     *
+     * Nothing is recomputed and nothing is built: unlike the coop scope this only reads fields.
+     *
+     * @throws IllegalArgumentException for an unknown node id
+     */
+    private fun nodeResults(nodeId: String): ResultsData {
+        val (payload, carrier) = synchronized(this) {
+            val gn: GridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == nodeId }
+                ?: throw IllegalArgumentException("unknown gridNode: $nodeId")
+            val blocks = LinkedHashMap<String, Any?>().apply {
+                put("engineVersion", ENGINE_VERSION)
+                put("timeParameters", serializer.timeParameters(em))
+                putAll(serializer.nodeResultsBlocks(em, gn))
+            }
+            blocks to gn.p_energyCarrier?.toString()
+        }
+        val scope = ResultsScope(
+            kind = ResultsScope.NODE,
+            id = nodeId,
+            label = nodeId,
+            carrier = carrier,
+            // Everything a net flow cannot say. `summerWeek`/`winterWeek`/`assetFlows` are what the
+            // consumption/production pair is drawn from, so naming them is also what tells the column that
+            // Profielen has only its import/export reading here.
+            notApplicable = arrayOf(
+                "kpis", "summerWeek", "winterWeek", "assetFlows", "sankey", "batteries", "co2",
+                "energyCosts", "capexOpex", "connectionCosts", "totalCosts", "gto", "gelijktijdigheid",
+                "gridConnections",
+            ),
         )
         return ResultsDataMapper.toResultsData(payload, scenario, scope)
     }
@@ -528,4 +577,5 @@ sealed interface ResultsScopeRequest {
     data object Model : ResultsScopeRequest
     data class Connection(val id: String) : ResultsScopeRequest
     data class Coop(val id: String?, val memberIds: List<String>) : ResultsScopeRequest
+    data class Node(val id: String) : ResultsScopeRequest
 }

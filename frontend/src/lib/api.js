@@ -17,22 +17,23 @@ export const client = new DefaultLuxClient(API_BASE)
 /**
  * The results column's whole payload, for ONE SCOPE, as of the last rapid run (`GET /results-data`).
  *
- * The three scopes are one call because they are one screen: the column draws the same charts for the whole
- * area, for one grid connection and for a building total, and those differ only in which rapid-run object
- * the engine reads. The payload's own `scope` block says which it is and which charts that scope cannot
- * answer.
+ * The four scopes are one call because they are one screen: the column draws the same charts for the whole
+ * area, for one grid connection, for a building total and for one transformer. The first three differ only
+ * in which rapid-run object the engine reads; a transformer has none and answers with the blocks a net flow
+ * can fill. The payload's own `scope` block says which it is and which charts that scope cannot answer.
  *
  * Nothing is recomputed: the engine model behind this server and behind the legacy catalog server is the same
  * object in the same process, so this is read AFTER a slider write to pick up what that write produced.
  *
  * @param {string} dataset
- * @param {{ kind?: 'model' | 'gc' | 'coop', id?: string | null, ids?: readonly string[] }} [scope]
+ * @param {{ kind?: 'model' | 'gc' | 'coop' | 'node', id?: string | null, ids?: readonly string[] }} [scope]
  *   omit for the whole area; `{kind:'gc', id}` for one connection; `{kind:'coop', id, ids}` for a building
- *   total over at least two connections.
+ *   total over at least two connections; `{kind:'node', id}` for one transformer/station.
  * @returns {Promise<import('lux-shared').ResultsData>}
  */
 export function getResultsData(dataset, scope) {
   if (scope?.kind === 'gc' && scope.id) return client.fetchConnectionResultsData(dataset, scope.id)
+  if (scope?.kind === 'node' && scope.id) return client.fetchNodeResultsData(dataset, scope.id)
   if (scope?.kind === 'coop' && (scope.ids?.length ?? 0) >= 2) {
     return client.fetchCoopResultsData(dataset, scope.id ?? null, [...scope.ids])
   }

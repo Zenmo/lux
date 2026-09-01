@@ -170,9 +170,7 @@ export const LABELS = {
   // --- Building-total (coop) scope in the results panel -----------------------------------------------------
   /** the header sentence's object for a whole building, mirroring results.scope.gridNodePrefix */
   'results.scope.buildingPrefix': { nl: 'pand : ', en: 'building : ' },
-  'scope.coop.title': { nl: 'Pand (alle aansluitingen)', en: 'Building (all grid connections)' },
   'scope.coop.members': { nl: '{n} aansluitingen samengeteld door de engine', en: '{n} grid connections aggregated by the engine' },
-  'scope.coop.peakNote': { nl: 'De piek is de collectieve piek van de engine, niet de som van de losse pieken.', en: 'The peak is the collective peak of the engine, not the sum of the individual peaks.' },
 
   // --- GC filter / group select (remake: gr_filterInterface, spec §6; OL_FilterOptionsGC) -------------------
   // The ten option names are VERBATIM from `Zero_Interface/Variables.xml` → `map_filterOptionUINames`;
@@ -266,7 +264,6 @@ export const LABELS = {
   'filter.option.netExporter.note': { nl: 'lux2-eigen: aansluitingen die over het jaar meer teruggeven dan afnemen.', en: 'lux2-own: grid connections that feed back more over the year than they take off.' },
 
   // --- Grouped results (the ad-hoc coop f_applyFilter builds over a selection of >1 connections) ------------
-  'scope.selection.title': { nl: 'Selectie (groep aansluitingen)', en: 'Selection (group of grid connections)' },
   'results.scope.selectionPrefix': { nl: 'selectie : ', en: 'selection : ' },
   'filter.selection.header': { nl: 'Selectie', en: 'Selection' },
   'filter.selection.empty': { nl: 'Nog geen aansluitingen geselecteerd.', en: 'No grid connections selected yet.' },
@@ -304,9 +301,6 @@ export const LABELS = {
   /** lux2 — the server refused the batch (e.g. a contract above the physical capacity) */
   'company.rejected': { nl: 'De engine heeft deze waarde geweigerd', en: 'The engine refused this value' },
 
-  // --- Grouped results with a hub origin (the same 'coop' scope, a different heading) -----------------------
-  'scope.hub.title': { nl: 'Energiehub (deelnemers)', en: 'Energy hub (participants)' },
-  'scope.contract.title': { nl: 'Capaciteitsdeling (twee aansluitingen)', en: 'Capacity sharing (two grid connections)' },
 
   // --- G4-⑤ Energy-hub configurator (remake: tabEHub gr_hubSliders + gr_nfatoSettings, UI_EnergyHub) --------
   // Rows marked "remake" are VERBATIM from `_alp/Agents/tabEHub/Levels/Level.level.xml` and
@@ -923,55 +917,15 @@ export const LABELS = {
   'results.chartNote.totalCosts': { nl: 'Som van energiekosten, aansluitkosten en CAPEX & OPEX per jaar — alleen per individuele aansluiting.', en: 'Sum of energy costs, connection costs and CAPEX & OPEX per year — only per individual connection.' },
   'results.chartNote.co2': { nl: 'CO₂ door energie-import: per maand en per drager (elektriciteit via het uurlijkse emissieprofiel, overige dragers via de life-cycle-factoren).', en: 'CO₂ from energy import: per month and per carrier (electricity via the hourly emission profile, other carriers via the life-cycle factors).' },
 
-  // --- Scope panel — one grid connection, one building/selection, one substation -----------
+  // --- Company-portal readings (CompanyPanel) — what is left of the deleted detail panel's rows -----------
   'scope.net.season': { nl: 'Seizoen', en: 'Season' },
   'scope.net.dayNight': { nl: 'Dag/nacht', en: 'Day/night' },
-  'scope.nodeType.LVLV': { nl: 'LS-knooppunt', en: 'LV node' },
-  'scope.nodeType.MVLV': { nl: 'MS/LS-transformator', en: 'MV/LV transformer' },
-  'scope.nodeType.MVMV': { nl: 'MS-verdeelstation', en: 'MV distribution station' },
-  'scope.nodeType.HVMV': { nl: 'HS/MS-onderstation', en: 'HV/MV substation' },
-  'scope.nodeType.HVHV': { nl: 'HS-koppelstation', en: 'HV interconnection station' },
-  'scope.nodeType.HT': { nl: 'Warmtenet-knooppunt', en: 'District-heating node' },
-  'scope.nodeType.fallback': { nl: 'Trafo/station', en: 'Transformer/station' },
-  'scope.period.summerWeek': { nl: 'Zomerweek', en: 'Summer week' },
-  'scope.period.winterWeek': { nl: 'Winterweek', en: 'Winter week' },
-  'scope.period.daytime': { nl: 'Overdag', en: 'Daytime' },
-  'scope.period.nighttime': { nl: '\'s Nachts', en: 'At night' },
-  'scope.period.weekday': { nl: 'Weekdagen', en: 'Weekdays' },
-  'scope.period.weekend': { nl: 'Weekend', en: 'Weekend' },
-  'scope.back': { nl: 'Terug naar gebied', en: 'Back to the area' },
-  'scope.recomputing': { nl: 'herrekenen…', en: 'recomputing…' },
-  'scope.behind': { nl: 'Achter', en: 'Behind' },
-  'scope.showTrafoResults': { nl: 'Toon de resultaten van deze trafo', en: 'Show the results of this transformer' },
-  'scope.feedsInto': { nl: 'Voedt door naar', en: 'Feeds into' },
-  'scope.showParentResults': { nl: 'Toon de resultaten van het bovenliggende station', en: 'Show the results of the parent station' },
-  'scope.showStationResults': { nl: 'Toon de resultaten van dit station', en: 'Show the results of this station' },
-  'scope.loadError': { nl: 'Kon de scope-resultaten niet laden ({err}).', en: 'Could not load the scope results ({err}).' },
-  'scope.loadErrorNote': { nl: 'Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent.', en: 'Available in live mode only; “404” means the engine does not know this id.' },
-  'scope.gcInactive': { nl: 'Deze aansluiting is inactief in dit scenario — geen resultaten.', en: 'This grid connection is inactive in this scenario — no results.' },
   'scope.kpi.selfConsumption': { nl: 'Zelfverbruik', en: 'Self-consumption' },
   'scope.kpi.selfConsumptionContext': { nl: 'eigen opwek direct verbruikt', en: 'own generation used directly' },
   'scope.kpi.curtailed': { nl: 'Afgeregeld', en: 'Curtailed' },
   'scope.kpi.curtailedContext': { nl: 'opwek die niet weg kon', en: 'generation that could not get out' },
-  'scope.kpi.collective': { nl: 'collectief', en: 'collective' },
   'scope.ldc.gc': { nl: 'Duurkromme van deze aansluiting, met de gecontracteerde capaciteit.', en: 'Load-duration curve of this grid connection, with the contracted capacity.' },
-  'scope.ldc.building': { nl: 'Duurkromme van alle aansluitingen in dit pand samen.', en: 'Load-duration curve of all grid connections in this building together.' },
-  'scope.ldc.node': { nl: 'Duurkromme van dit station; rode lijn = fysieke capaciteit (±{cap} kW).', en: 'Load-duration curve of this station; the red line is the physical capacity (±{cap} kW).' },
   'scope.sankey.gc': { nl: 'Jaarstromen van deze aansluiting (MWh): eigen opwek, import per drager, export.', en: 'Year flows of this grid connection (MWh): own generation, import per carrier, export.' },
-  'scope.sankey.building': { nl: 'Jaarstromen van dit pand (MWh): eigen opwek, import per drager, export.', en: 'Year flows of this building (MWh): own generation, import per carrier, export.' },
-  'scope.node.capacity': { nl: 'Capaciteit', en: 'Capacity' },
-  'scope.node.originalCapacity': { nl: 'oorspronkelijk {kW} kW', en: 'originally {kW} kW' },
-  'scope.node.peakLoad': { nl: 'Piek belasting', en: 'Peak load' },
-  'scope.node.loadFactor': { nl: 'Belastingsgraad', en: 'Load factor' },
-  'scope.node.loadFactorContext': { nl: 'grootste piek / capaciteit', en: 'largest peak / capacity' },
-  'scope.node.excessImport': { nl: 'Boven capaciteit (afname)', en: 'Above capacity (offtake)' },
-  'scope.node.excessExport': { nl: 'Boven capaciteit (teruglev.)', en: 'Above capacity (feed-in)' },
-  'scope.node.directCount': { nl: '{n} aansluitingen direct op dit station', en: '{n} grid connections directly on this station' },
-  'scope.node.feedsCount': { nl: ' · voedt {n} onderliggende stations', en: ' · feeds {n} downstream stations' },
-  'scope.node.noLoadData': { nl: 'Nog geen belastingdata voor dit station (geen doorrekening geweest).', en: 'No load data for this station yet (no run has been computed).' },
-  'scope.node.periodsTitle': { nl: 'Periodes (import / export)', en: 'Periods (import / export)' },
-  'scope.node.colExcessImport': { nl: 'Boven cap. afname', en: 'Above cap. offtake' },
-  'scope.node.colExcessExport': { nl: 'Boven cap. teruglev.', en: 'Above cap. feed-in' },
 
   // --- Company portal — rails, trip configurator, result panels ----------------------------
   'company.stack.heat': { nl: 'Warmte', en: 'Heat' },
@@ -1347,7 +1301,6 @@ export const LABELS = {
   // --- Chart download names — the id in the PNG file name and the download aria-label ---------------------------
   'chart.name.monthBalance': { nl: 'maandbalans', en: 'month balance' },
   'chart.name.yearBalance': { nl: 'jaarbalans', en: 'year balance' },
-  'chart.name.building': { nl: 'pand', en: 'building' },
   'common.on': { nl: 'aan', en: 'on' },
   'mapLegend.title': { nl: 'LEGENDA', en: 'LEGEND' },
 
@@ -1412,6 +1365,7 @@ export const LABELS = {
   /* remake — the scope band above the column: WHAT these numbers describe, and the way back to the area. */
   'rc.scope.connection': { nl: 'Aansluiting {id}', en: 'Connection {id}' },
   'rc.scope.building': { nl: 'Pandtotaal over {count} aansluitingen', en: 'Building total over {count} connections' },
+  'rc.scope.node': { nl: 'Trafo/station {id}', en: 'Transformer/station {id}' },
   'rc.scope.backToArea': { nl: 'Terug naar het hele gebied', en: 'Back to the whole area' },
   'rc.scope.notHere': { nl: '{label} — niet te beantwoorden voor deze selectie', en: '{label} — cannot be answered for this selection' },
   'rc.opt.noData': { nl: '{label} — nog geen engine-data', en: '{label} — no engine data yet' },

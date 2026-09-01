@@ -105,7 +105,7 @@ class ClientRoundTripTest {
     }
 
     /**
-     * The three scopes over a real socket, through the compiled client. The JS build shares this source, so a
+     * The four scopes over a real socket, through the compiled client. The JS build shares this source, so a
      * green run here is what says the map click and the frontend agree with the server on the shape.
      */
     @Test
@@ -120,7 +120,12 @@ class ClientRoundTripTest {
             scope = ResultsScope(kind = ResultsScope.COOP, id = "PAND-9", label = "PAND-9",
                 memberIds = arrayOf("A", "B")),
         )
-        val session = FixtureSession(area, mapOf("gc:GC-1" to gc, "coop:A,B" to coop))
+        val node = ResultsData(
+            scope = ResultsScope(kind = ResultsScope.NODE, id = "T-1", label = "T-1",
+                carrier = "ELECTRICITY", notApplicable = arrayOf("summerWeek", "sankey")),
+            yearBalance_kW = arrayOf(12.0, -3.0),
+        )
+        val session = FixtureSession(area, mapOf("gc:GC-1" to gc, "coop:A,B" to coop, "node:T-1" to node))
         val server = createServer(testSessionService(session.em, session = session), 0).start()
         val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
         try {
@@ -137,6 +142,12 @@ class ClientRoundTripTest {
             val readCoop = await { client.fetchCoopResultsData("businesspark", "PAND-9", arrayOf("A", "B")) }
             assertEquals(ResultsScope.COOP, readCoop.scope.kind)
             assertEquals(listOf("A", "B"), readCoop.scope.memberIds.toList())
+
+            val readNode = await { client.fetchNodeResultsData("businesspark", "T-1") }
+            assertEquals(ResultsScope.NODE, readNode.scope.kind)
+            assertEquals("T-1", readNode.scope.id)
+            assertEquals("ELECTRICITY", readNode.scope.carrier)
+            assertEquals(listOf(12.0, -3.0), readNode.yearBalance_kW.toList())
         } finally {
             client.close()
             server.stop()

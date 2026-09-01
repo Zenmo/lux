@@ -123,37 +123,56 @@ export function chartById(id: string): ChartDef | undefined {
 }
 
 /**
- * Which field of the results payload each chart draws — the join between this registry and the scope block
+ * Which fields of the results payload each chart draws — the join between this registry and the scope block
  * the server sends (`ResultsData.scope.notApplicable`, which names payload FIELDS, not charts).
  *
  * The server describes its own payload; this table turns that into "which buttons go dark". Keeping the
  * mapping here rather than server-side is the point: the server has no business knowing the chart registry,
  * and the registry is the one place that decides what a screen offers (issue #5).
  *
- * Charts absent from this table draw from blocks every scope has, so no scope can switch them off.
+ * `aansluitingen` (Totals) is the entry that needs a second look: it draws carrier totals from `sankey`, and
+ * only its CSV export needs `gridConnections`. So a scope without the connection table (a connection, a
+ * building total) does NOT lose the chart, it loses the export — which is why `gridConnections` names no
+ * chart here at all; that swap lives in the panel, next to the export button. A scope without `sankey` (a
+ * transformer, which meters a net flow and nothing else) does lose the chart.
+ *
+ * Charts absent from this table draw from blocks every scope has, so no scope can switch them off —
+ * `profielen` and `netbelasting` are both built from `yearBalance_kW` / `netLoad`, which is exactly what a
+ * transformer can still answer.
  */
-const CHART_NEEDS: Readonly<Record<string, string>> = {
-  gto: 'gto',
-  connectionCosts: 'connectionCosts',
-  totalCosts: 'totalCosts',
-  aansluitingen: 'gridConnections',
+const CHART_NEEDS: Readonly<Record<string, readonly string[]>> = {
+  aansluitingen: ['sankey'],
+  sankey: ['sankey'],
+  batteries: ['batteries'],
+  gto: ['gto'],
+  gelijktijdigheid: ['gelijktijdigheid'],
+  capexOpex: ['capexOpex'],
+  connectionCosts: ['connectionCosts'],
+  energyCosts: ['energyCosts'],
+  totalCosts: ['totalCosts'],
+  co2: ['co2'],
 }
 
-/**
- * The charts a scope cannot answer, given the payload fields it says it cannot produce.
- *
- * `aansluitingen` (Totals) is the one that needs a second look: it draws carrier totals from `sankey`, which
- * every scope has — only its CSV export needs the connection table. So a scope without `gridConnections` does
- * NOT lose the chart; it loses the export. That exception lives in the panel, next to the export button.
- */
+/** The charts a scope cannot answer, given the payload fields it says it cannot produce. */
 export function chartsNotApplicable(notApplicableFields: readonly string[]): ReadonlySet<string> {
   const fields = new Set(notApplicableFields)
   const out = new Set<string>()
-  for (const [chartId, field] of Object.entries(CHART_NEEDS)) {
-    if (chartId === 'aansluitingen') continue // see the note above: it loses its export, not itself
-    if (fields.has(field)) out.add(chartId)
+  for (const [chartId, needs] of Object.entries(CHART_NEEDS)) {
+    if (needs.some((field) => fields.has(field))) out.add(chartId)
   }
   return out
+}
+
+/**
+ * Can this scope draw the CONSUMPTION/PRODUCTION pair at all, or only the net import/export line?
+ *
+ * The pair is drawn from the week slices (a week or a day) and from the asset flows (the year). A
+ * transformer meters neither — it has one net balance per time step and no idea which device or which
+ * direction produced it — so `summerWeek` in `notApplicable` is the payload saying that reading does not
+ * exist here. `resultsBar.pagesFor` reads this and offers Profielen only its Import/Export page.
+ */
+export function consProdAvailable(notApplicableFields: readonly string[]): boolean {
+  return !notApplicableFields.includes('summerWeek')
 }
 
 /**

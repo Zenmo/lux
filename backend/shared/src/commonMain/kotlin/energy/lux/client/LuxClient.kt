@@ -84,6 +84,18 @@ abstract class LuxClient<T : RapidRunResult>(
         }
 
     /**
+     * The same payload for ONE TRANSFORMER/STATION — the other map-click scope. A GridNode has no
+     * `J_RapidRunData`; its results are its own fields and one balance accumulator, so the payload carries
+     * the two blocks made of a net flow over time and names the rest in `scope.notApplicable`.
+     */
+    suspend fun fetchNodeResultsData(dataset: String, gridNodeId: String): ResultsData =
+        fetchResultsData {
+            parameter("dataset", dataset)
+            parameter("scope", "node")
+            parameter("id", gridNodeId)
+        }
+
+    /**
      * The same payload for A BUILDING TOTAL over several connections. The engine aggregates them into a
      * temporary coop, reads it and removes it again, so nothing is recomputed and the model is left as found.
      *

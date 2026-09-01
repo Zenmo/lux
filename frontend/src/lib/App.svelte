@@ -8,7 +8,6 @@
   import ControlPanel from './components/input/ControlPanel.svelte'
   import ResultsPanel from './components/output/ResultsPanel.svelte'
   import CalculateBar from './components/calcbar/CalculateBar.svelte'
-  import ScopePanel from './components/output/ScopePanel.svelte'
   import CompanyPanel from './components/output/CompanyPanel.svelte'
   import MapView from './components/map/MapView.svelte'
   import GcPicker from './components/map/GcPicker.svelte'
@@ -913,11 +912,13 @@
   let resultsPending = $state(false)
   // Which scope the column reads. A single connection and a building total are the same charts over a
   // different rapid-run — the column doesn't change, only what it describes. A transformer has no
-  // rapid-run object and keeps the old panel instead.
+  // rapid-run object at all, but it has a balance accumulator, and since #149 the server serves that as the
+  // same payload shape: the column draws what a net flow can say and strikes the rest through.
   const resultsScope = $derived.by(() => {
     const s = scopeSel
     if (!live || !s) return null
     if (s.type === 'gc') return { kind: 'gc', id: s.id }
+    if (s.type === 'node') return { kind: 'node', id: s.id }
     if (s.type === 'coop' && (s.ids?.length ?? 0) >= 2) return { kind: 'coop', id: s.id, ids: s.ids }
     return null
   })
@@ -1183,13 +1184,12 @@
   // The Calculate band is its own module under the header (components/calcbar/), fed `unrun`, `busy` and
   // `runCalculation` directly rather than routed through ResultsPanel. The condition below picks the
   // screens it may appear on: the engine has answered, the first read has landed, and the right rail is
-  // showing the results column — not the transformer detail panel, and not the company portal (which has
-  // its own calculate button). Whether it actually shows anything on those screens is the module's own
-  // call, off `unrun` and its own states — a "done" state that outlives the last unrun edit needs to
-  // survive past when this condition would otherwise take the module down.
+  // showing the results column — so every map scope, including a transformer since #149, and not the
+  // company portal (which has its own calculate button). Whether it actually shows anything on those
+  // screens is the module's own call, off `unrun` and its own states — a "done" state that outlives the
+  // last unrun edit needs to survive past when this condition would otherwise take the module down.
   const showCalcBar = $derived(!!(
     live && !error && !loading && data && results
-    && !(scopeSel?.type === 'node')
     && !(companyAvailable && rightView === 'company')
   ))
 
@@ -1584,46 +1584,40 @@
       {/if}
     </div>
 
-    <!-- Right panel: results column. Since the scope migration it draws the area, one connection, or one
-         building total itself (same charts, different rapid-run — see `resultsScope`). Only a
-         transformer keeps the old detail panel, since a grid node has no rapid-run data. -->
+    <!-- Right panel: results column. Since the scope migration it draws every scope itself — the area, one
+         connection, one building total and, since #149, one transformer (same charts, different source —
+         see `resultsScope`). There is no second results screen left. -->
     <div class="panel-dock panel-right pointer-events-auto w-full">
-      {#if live && scopeSel?.type === 'node'}
-        <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
-                    onback={() => (scopeSel = null)}
-                    onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
+      {#if companyAvailable && rightView !== 'company'}
+        <!-- View picker, only for a company connection: the connection itself, or the company screen.
+             Hidden once the company portal is open, since that's a full screen with its own back button. -->
+        <div class="mb-3">
+          <SegmentedControl
+            size="sm"
+            ariaLabel={t('app.gcView.aria')}
+            testid="company-view-switch"
+            value={rightView}
+            onselect={(v) => (rightView = v)}
+            options={[{ value: 'scope', label: t('app.gcView.connection') }, { value: 'company', label: t('app.gcView.company') }]} />
+        </div>
+      {/if}
+      {#if companyAvailable && rightView === 'company'}
+        <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {busy}
+                      onback={() => { rightView = 'scope'; scopeSel = null }}
+                      onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
+                      onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
+      {:else if results}
+        <!-- `data` is deliberately NOT the source here: the column reads the typesafe API (see the
+             `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here
+             any more: the Calculate button belongs to what the engine still needs to compute, not to
+             what this column is currently showing, so it's its own module under the header, fed
+             `unrun` and `runCalculation` directly from App — see `showCalcBar` above. -->
+        <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
+                      highlightId={selectedGcId} {baseline}
+                      onback={() => { buildingSel = null; selectedGcId = null; scopeSel = null }} />
       {:else}
-        {#if companyAvailable && rightView !== 'company'}
-          <!-- View picker, only for a company connection: the connection itself, or the company screen.
-               Hidden once the company portal is open, since that's a full screen with its own back button. -->
-          <div class="mb-3">
-            <SegmentedControl
-              size="sm"
-              ariaLabel={t('app.gcView.aria')}
-              testid="company-view-switch"
-              value={rightView}
-              onselect={(v) => (rightView = v)}
-              options={[{ value: 'scope', label: t('app.gcView.connection') }, { value: 'company', label: t('app.gcView.company') }]} />
-          </div>
-        {/if}
-        {#if companyAvailable && rightView === 'company'}
-          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {busy}
-                        onback={() => { rightView = 'scope'; scopeSel = null }}
-                        onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
-                        onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
-        {:else if results}
-          <!-- `data` is deliberately NOT the source here: the column reads the typesafe API (see the
-               `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here
-               any more: the Calculate button belongs to what the engine still needs to compute, not to
-               what this column is currently showing, so it's its own module under the header, fed
-               `unrun` and `runCalculation` directly from App — see `showCalcBar` above. -->
-          <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
-                        highlightId={selectedGcId} {baseline}
-                        onback={() => { buildingSel = null; selectedGcId = null; scopeSel = null }} />
-        {:else}
-          <!-- The first read is still in flight, or it failed (the reason is in the console). -->
-          <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
-        {/if}
+        <!-- The first read is still in flight, or it failed (the reason is in the console). -->
+        <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
       {/if}
     </div>
   {/if}

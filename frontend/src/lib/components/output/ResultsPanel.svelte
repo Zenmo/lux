@@ -25,7 +25,7 @@
   import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../../format.js'
   import { monthsShort } from '../../charts.js'
   // No `getScope` any more: the per-connection cost block rides on the scope payload itself.
-  import { chartById, chartsNotApplicable, reachableCharts } from '../../results'
+  import { chartById, chartsNotApplicable, consProdAvailable, reachableCharts } from '../../results'
   import { icon } from '../../resultsIcons'
   import { DIM_ORDER, DIM_WORD, DIM_PANEL, PERIOD_OPTS, DEFAULT_SEL, type Dim, type Sel, type DimCtx, type Opt,
     stateOf, optionsOf, currentOpt, ensure, pick, pickPage, pickViewPage, pageOpt, sameSel, modeOptions,
@@ -59,6 +59,8 @@
     label?: string
     memberIds?: readonly string[]
     notApplicable?: readonly string[]
+    /** The one carrier this scope meters, when it meters one. A transformer does; nothing else here does. */
+    carrier?: string | null
   }
   interface UiData {
     /** Absent on the static snapshot, which is always the whole area — hence the `?? 'model'` reads below. */
@@ -107,10 +109,19 @@
   const scopeMembers = $derived<number>(data.scope?.memberIds?.length ?? 0)
   /** Charts this scope structurally cannot answer — struck through, exactly like a chart with no data yet. */
   const scopeDead = $derived<ReadonlySet<string>>(chartsNotApplicable(data.scope?.notApplicable ?? []))
+  /**
+   * The carrier this scope METERS, when it meters exactly one — a transformer (issue #149). Not a default
+   * and not a preference: every number in the payload is this carrier's, so the Drager cell is locked to it
+   * on every chart and `yearBalance_kW` is read as its balance rather than as electricity's.
+   */
+  const scopeCarrier = $derived<string | null>(data.scope?.carrier ?? null)
+  /** Does this scope have a consumption/production reading at all, or only the net line? */
+  const consProd = $derived<boolean>(consProdAvailable(data.scope?.notApplicable ?? []))
   const scopeTitle = $derived<string>(
     scopeKind === 'gc' ? tf('rc.scope.connection', { id: scopeId })
       : scopeKind === 'coop' ? tf('rc.scope.building', { count: String(scopeMembers) })
-        : '',
+        : scopeKind === 'node' ? tf('rc.scope.node', { id: scopeId })
+          : '',
   )
 
   const k = $derived(data.kpis)
@@ -121,7 +132,8 @@
   const co2Carriers = $derived<string[]>((data.co2?.carriers ?? []).map((c) => c.carrier ?? ''))
   const fullAssetFlows = $derived(storeTotalAssetFlows(data.assetFlows))
   const fixedWeeks = $derived(fixedWeeksOf(data.batteries))
-  const ctx = $derived<DimCtx>({ ecCarriers, co2Carriers, fullYear: isFullYear, storeTotalAssetFlows: fullAssetFlows })
+  const ctx = $derived<DimCtx>({ ecCarriers, co2Carriers, fullYear: isFullYear, storeTotalAssetFlows: fullAssetFlows,
+                                scopeCarrier, consProd })
 
   function deltaText(key: keyof KpiRows, fmt: (n: number) => string, ppMode = false): string {
     if (!baseline || data.scenario === 'Huidige situatie') return ''
@@ -348,7 +360,11 @@
   // Only electricity carries a time series in the payload (charts.ts R1 header: gas, fuel, heat and hydrogen
   // have year totals and month sums, nothing per quarter hour). The carrier is choosable on all three views,
   // so the two that cannot be drawn say so instead of borrowing the electricity curve.
-  const profHasSeries = $derived(sel.carrier === 'ELECTRICITY')
+  //
+  // A scope with a carrier OF ITS OWN is tested against that instead: a heat transformer meters into
+  // `acc_annualHeatBalance_kW`, and `yearBalance_kW` then IS that heat balance, so refusing to draw it
+  // because it is not electricity would be refusing to draw the only series this scope has.
+  const profHasSeries = $derived(scopeCarrier ? sel.carrier === scopeCarrier : sel.carrier === 'ELECTRICITY')
   // ---- the YEAR profile -----------------------------------------------------------------------------------
   // Consumptie/Productie over a year draws from the payload's ASSET-FLOW accumulators, which the engine
   // keeps over the whole run — not from `summerWeek`/`winterWeek`, which are only ever one week each. So
@@ -939,10 +955,12 @@
   const kfHomes = $derived.by<KfHome[]>(() => {
     const capsOk = (capDel != null && capDel > 0) || (capFeed != null && capFeed > 0)
     return [
-      { labelKey: 'results.kpi.consumption', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.production', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      // The pair's four key figures are only reachable where the scope HAS the pair — a transformer's
+      // Profielen has one page, and search must not offer a Kengetal it cannot then jump to.
+      { labelKey: 'results.kpi.consumption', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => consProd },
+      { labelKey: 'results.kpi.production', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => consProd },
+      { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => consProd },
+      { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => consProd },
       { labelKey: 'rc.kf.imported', chart: 'profielen', view: 'fullsim', page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
       { labelKey: 'rc.kf.exported', chart: 'profielen', view: 'fullsim', page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
       { labelKey: 'common.peakOfftake', chart: 'profielen', view: 'fullsim', page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
@@ -1490,7 +1508,7 @@
        the column is about outranks what it is waiting for. -->
   {#if !isAreaScope}
     <div class="rc-band rc-band--scope">
-      <span class="rc-band__mark" aria-hidden="true">{@html icon(scopeKind === 'coop' ? 'totals' : 'bolt', 18)}</span>
+      <span class="rc-band__mark" aria-hidden="true">{@html icon(scopeKind === 'coop' ? 'totals' : scopeKind === 'node' ? 'grid' : 'bolt', 18)}</span>
       <span class="rc-scope__what">{scopeTitle}</span>
       {#if onback}
         <button type="button" class="rc-scope__back" onclick={onback}
