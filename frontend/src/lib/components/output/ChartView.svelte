@@ -1352,6 +1352,9 @@
      its own component now and Svelte scopes styles per component; the two `.cv `-prefixed rules further down
      exist for the same reason they existed as `.rc `-prefixed ones -- to out-specify this reset. */
   .cv button { font: inherit; cursor: pointer; background: none; border: 0; padding: 0; color: inherit; }
+  /* Inherited from the column when this card sits in one; written out because on the portal's board it does
+     not sit in one, and a card has to look the same wherever it is put. */
+  .cv { font-family: var(--lux-font-body); color: var(--lux-text); }
   /* ---- the result surface: last row of the slab ---------------------------------------------------------------- */
   .rc-result {
     background: var(--lux-surface);
