@@ -491,9 +491,11 @@
           {@render foldHead('connection', t('company.module.connection'), null, false)}
           {#if isOpen('connection')}
             <div class="fold__body">
-              <label class="fold__lbl" for="company-gc-select">{t('company.selectConnection')}</label>
+              <!-- The card's own header already names this list, so a visible label under it would print
+                   "Geselecteerde aansluiting" twice; the row stays as the select's accessible name. -->
               <select id="company-gc-select"
                       class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text"
+                      aria-label={t('company.selectConnection')}
                       data-testid="company-gc-select"
                       value={gcId}
                       onchange={(e) => onpick?.((e.currentTarget as HTMLSelectElement).value)}>
@@ -708,20 +710,24 @@
         <!-- Alles wat de bovenstaande volgorde niet noemt (o.a. de dag-vinkjes van de rijtijden-bron) — zodat
              een knop die de server wél serveert nooit stilletjes van het scherm verdwijnt. -->
         {#if restControls.length}
-          <section class="lux-panel stack" data-testid="company-rest">
-            <h3 class="stack__title stack__title--plain">{t('company.restHeading')}</h3>
-            <div class="space-y-3" class:opacity-60={working}>
-              {#each restControls as c (c.id)}
-                {@render controlRow(c, c.label)}
-              {/each}
-            </div>
+          <section class="lux-panel fold" data-testid="company-rest">
+            {@render foldHead('rest', t('company.restHeading'), null, false)}
+            {#if isOpen('rest')}
+              <div class="fold__body space-y-3" class:opacity-60={working}>
+                {#each restControls as c (c.id)}
+                  {@render controlRow(c, c.label)}
+                {/each}
+              </div>
+            {/if}
           </section>
         {/if}
 
         <!-- Blocked-honest: getoond, uitgezet, met de reden. Nooit kleur alleen — elke rij draagt het woord
              "uit", een slot-icoon en de reden als tekst, dus hij leest ook zonder kleur. -->
-        <section class="lux-panel stack">
-          <h3 class="stack__title stack__title--plain">{t('company.blockedHeading')}</h3>
+        <section class="lux-panel fold" data-testid="company-blocked">
+          {@render foldHead('blocked', t('company.blockedHeading'), null, false)}
+          {#if isOpen('blocked')}
+          <div class="fold__body">
           <p class="mb-2 text-xs text-faint">
             {tf('company.coverage', { live: doc.coverage.live, total: doc.coverage.total, blocked: doc.coverage.blocked })}
           </p>
@@ -765,6 +771,8 @@
           <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost mt-3"
                   aria-pressed={showSources}
                   onclick={() => (showSources = !showSources)}>{t('company.showSources')}</button>
+          </div>
+          {/if}
         </section>
       </aside>
 
@@ -917,15 +925,6 @@
     color: var(--lux-text-muted);
   }
   .fold__body { padding: 0 var(--lux-space-3) var(--lux-space-3); }
-  .fold__lbl {
-    display: block;
-    margin-bottom: var(--lux-space-1);
-    font-size: var(--lux-text-xs);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--lux-text-muted);
-  }
 
   /* Het scherm: links de rail, rechts de twee panelen. Onder lg stapelt alles. */
   .portal__body { display: flex; flex-direction: column; gap: var(--lux-space-3); min-height: 0; }
