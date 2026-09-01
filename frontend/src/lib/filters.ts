@@ -107,7 +107,7 @@ export const FILTER_REGISTRY: readonly FilterDef[] = [
     interactive: false, promptKey: null, noteKey: 'filter.option.netExporter.note', threshold: null },
 ] as const
 
-const byId: ReadonlyMap<FilterId, FilterDef> = new Map(FILTER_REGISTRY.map((f) => [f.id, f]))
+const byId: ReadonlyMap<FilterId, FilterDef> = new Map(FILTER_REGISTRY.map((def) => [def.id, def]))
 
 export function filterDef(id: FilterId): FilterDef {
   const def = byId.get(id)
@@ -186,27 +186,27 @@ export interface FactsInput {
 }
 
 export function buildFacts(input: FactsInput): readonly GcFacts[] {
-  const n = (v: number | null | undefined): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
-  return input.rows.map((r) => {
-    const buildingId = input.buildingOf.get(r.id) ?? null
+  const toNumber = (value: number | null | undefined): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
+  return input.rows.map((row) => {
+    const buildingId = input.buildingOf.get(row.id) ?? null
     return {
-      id: r.id,
-      active: r.active !== false,
-      type: r.type ?? '',
-      isSliderGC: r.isSliderGC === true,
-      produced_MWh: n(r.produced_MWh),
-      consumed_MWh: n(r.consumed_MWh),
-      import_MWh: n(r.import_MWh),
-      export_MWh: n(r.export_MWh),
-      peakDelivery_kW: n(r.peakDelivery_kW),
-      peakFeedin_kW: n(r.peakFeedin_kW),
+      id: row.id,
+      active: row.active !== false,
+      type: row.type ?? '',
+      isSliderGC: row.isSliderGC === true,
+      produced_MWh: toNumber(row.produced_MWh),
+      consumed_MWh: toNumber(row.consumed_MWh),
+      import_MWh: toNumber(row.import_MWh),
+      export_MWh: toNumber(row.export_MWh),
+      peakDelivery_kW: toNumber(row.peakDelivery_kW),
+      peakFeedin_kW: toNumber(row.peakFeedin_kW),
       buildingId,
-      loopId: input.geoIds.has(r.id) ? input.loopOf(r.id) : null,
-      hasGisObject: buildingId != null || input.geoIds.has(r.id),
-      detailed: typeof r.detailed === 'boolean' ? r.detailed : null,
-      vehicleCount: n(r.vehicleCount),
-      evCount: n(r.evCount),
-      regionId: input.regionOf?.get(r.id) ?? null,
+      loopId: input.geoIds.has(row.id) ? input.loopOf(row.id) : null,
+      hasGisObject: buildingId != null || input.geoIds.has(row.id),
+      detailed: typeof row.detailed === 'boolean' ? row.detailed : null,
+      vehicleCount: toNumber(row.vehicleCount),
+      evCount: toNumber(row.evCount),
+      regionId: input.regionOf?.get(row.id) ?? null,
     }
   })
 }
@@ -237,15 +237,15 @@ export function presenceOf(
   regionIds: ReadonlySet<string> = new Set(),
 ): PresenceFacts {
   const counts = new Map<string, number>()
-  for (const f of facts) counts.set(f.type, (counts.get(f.type) ?? 0) + 1)
+  for (const fact of facts) counts.set(fact.type, (counts.get(fact.type) ?? 0) + 1)
   return {
     houses: counts.get(GC_TYPE_HOUSE) ?? 0,
     companies: counts.get(GC_TYPE_UTILITY) ?? 0,
-    types: [...counts.entries()].sort((a, b) => b[1] - a[1]),
+    types: [...counts.entries()].sort((left, right) => right[1] - left[1]),
     loops: loopIds.size,
-    detailed: facts.filter((f) => f.detailed === true).length,
-    withTransport: facts.filter((f) => f.vehicleCount > 0).length,
-    withEv: facts.filter((f) => f.evCount > 0).length,
+    detailed: facts.filter((fact) => fact.detailed === true).length,
+    withTransport: facts.filter((fact) => fact.vehicleCount > 0).length,
+    withEv: facts.filter((fact) => fact.evCount > 0).length,
     regions: regionIds.size,
   }
 }
@@ -277,8 +277,8 @@ export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
   const gcTypeDef = filterDef('GC_TYPE')
   // One entry per class not already covered by HOUSES/COMPANIES above.
   const typeRows: FilterMenuRow[] = presence.types
-    .filter(([t]) => t !== GC_TYPE_HOUSE && t !== GC_TYPE_UTILITY && t !== '')
-    .map(([t, n]) => ({ def: gcTypeDef, enabled: true, disabledReason: null, arg: t, count: n }))
+    .filter(([type]) => type !== GC_TYPE_HOUSE && type !== GC_TYPE_UTILITY && type !== '')
+    .map(([type, count]) => ({ def: gcTypeDef, enabled: true, disabledReason: null, arg: type, count }))
   return [
     row('HOUSES', presence.houses > 0),
     row('COMPANIES', presence.companies > 0),
@@ -307,8 +307,8 @@ export interface ActiveFilter {
 }
 
 /** Stable key of an active row — GC_TYPE appears once per class, so the id alone is not unique. */
-export function activeKey(a: ActiveFilter): string {
-  return a.arg ? `${a.id}:${a.arg}` : a.id
+export function activeKey(activeFilter: ActiveFilter): string {
+  return activeFilter.arg ? `${activeFilter.id}:${activeFilter.arg}` : activeFilter.id
 }
 
 /** The picker state the interactive filters read (`c_filterSelectedGridLoops`, the two manual collections). */
@@ -333,21 +333,21 @@ export interface SelectionResult {
   readonly revertedKey?: string
 }
 
-function matches(f: GcFacts, af: ActiveFilter): boolean {
-  switch (af.id) {
-    case 'HOUSES': return f.type === GC_TYPE_HOUSE
-    case 'COMPANIES': return f.type === GC_TYPE_UTILITY
+function matches(fact: GcFacts, activeFilter: ActiveFilter): boolean {
+  switch (activeFilter.id) {
+    case 'HOUSES': return fact.type === GC_TYPE_HOUSE
+    case 'COMPANIES': return fact.type === GC_TYPE_UTILITY
     // An active PV asset AND a real GIS object, excluding slider-driven PV farms. The GIS-object and
     // slider checks are exact; yearly production is a stated proxy for "has an active PV asset flow".
-    case 'HAS_PV': return f.produced_MWh > 0 && f.hasGisObject && !f.isSliderGC
-    case 'DETAILED': return f.detailed === true
-    case 'NONDETAILED': return f.detailed !== true
-    case 'HAS_TRANSPORT': return f.vehicleCount > 0
-    case 'HAS_EV': return f.evCount > 0
-    case 'GC_TYPE': return f.type === af.arg
-    case 'CONSUMPTION_ABOVE': return f.consumed_MWh >= (af.threshold ?? 0)
-    case 'PEAK_ABOVE': return f.peakDelivery_kW >= (af.threshold ?? 0)
-    case 'NET_EXPORTER': return f.export_MWh > f.import_MWh
+    case 'HAS_PV': return fact.produced_MWh > 0 && fact.hasGisObject && !fact.isSliderGC
+    case 'DETAILED': return fact.detailed === true
+    case 'NONDETAILED': return fact.detailed !== true
+    case 'HAS_TRANSPORT': return fact.vehicleCount > 0
+    case 'HAS_EV': return fact.evCount > 0
+    case 'GC_TYPE': return fact.type === activeFilter.arg
+    case 'CONSUMPTION_ABOVE': return fact.consumed_MWh >= (activeFilter.threshold ?? 0)
+    case 'PEAK_ABOVE': return fact.peakDelivery_kW >= (activeFilter.threshold ?? 0)
+    case 'NET_EXPORTER': return fact.export_MWh > fact.import_MWh
     default: return false
   }
 }
@@ -369,7 +369,7 @@ export function applyFilters(
   active: readonly ActiveFilter[],
   pickers: PickerState = EMPTY_PICKERS,
 ): SelectionResult {
-  const allActive = facts.filter((f) => f.active)
+  const allActive = facts.filter((fact) => fact.active)
   if (active.length === 0) return { ids: [], promptKey: null, revertedId: null }
 
   let selected: GcFacts[] = []
@@ -379,38 +379,38 @@ export function applyFilters(
   const manualDes = new Set(pickers.manualDeselected)
 
   for (let i = 0; i < active.length; i++) {
-    const af = active[i]
-    const def = filterDef(af.id)
+    const activeFilter = active[i]
+    const def = filterDef(activeFilter.id)
     const stacking = i > 0 && selected.length > 0
     const pool = stacking ? selected : allActive
     let canReturnZero = false
 
-    if (af.id === 'SELECTED_NEIGHBORHOOD') {
+    if (activeFilter.id === 'SELECTED_NEIGHBORHOOD') {
       // An interactive filter, same shape as the grid-loop one below: with nothing picked it doesn't
       // filter, it raises its forced-click prompt.
       const regions = new Set(pickers.regions ?? [])
       if (regions.size > 0) {
-        selected = pool.filter((f) => f.regionId != null && regions.has(f.regionId))
+        selected = pool.filter((fact) => fact.regionId != null && regions.has(fact.regionId))
       } else {
         promptKey = def.promptKey
         if (stacking) selected = [...pool]
         else { selected = []; canReturnZero = true }
       }
-    } else if (af.id === 'GRIDTOPOLOGY_SELECTEDLOOP') {
+    } else if (activeFilter.id === 'GRIDTOPOLOGY_SELECTEDLOOP') {
       if (loops.size > 0) {
-        selected = pool.filter((f) => f.loopId != null && loops.has(f.loopId))
+        selected = pool.filter((fact) => fact.loopId != null && loops.has(fact.loopId))
       } else {
         promptKey = def.promptKey
         if (stacking) selected = [...pool]
         else { selected = []; canReturnZero = true }
       }
-    } else if (af.id === 'MANUAL_SELECTION') {
+    } else if (activeFilter.id === 'MANUAL_SELECTION') {
       const out = stacking ? [...pool] : []
-      const have = new Set(out.map((f) => f.id))
-      for (const f of allActive) {
-        if (manualSel.has(f.id) && !have.has(f.id)) { out.push(f); have.add(f.id) }
+      const have = new Set(out.map((fact) => fact.id))
+      for (const fact of allActive) {
+        if (manualSel.has(fact.id) && !have.has(fact.id)) { out.push(fact); have.add(fact.id) }
       }
-      selected = out.filter((f) => !manualDes.has(f.id))
+      selected = out.filter((fact) => !manualDes.has(fact.id))
       if (manualSel.size === 0 && !stacking) { promptKey = def.promptKey; canReturnZero = true }
     } else if (def.dataSource === 'blocked') {
       // Never reachable through the UI (blocked rows cannot be picked) — but if one ever is, it must not
@@ -418,25 +418,25 @@ export function applyFilters(
       selected = []
       canReturnZero = true
     } else {
-      selected = pool.filter((f) => matches(f, af))
+      selected = pool.filter((fact) => matches(fact, activeFilter))
     }
 
     if (selected.length === 0 && !canReturnZero) {
       // Revert this filter and tell the user, instead of showing an empty area.
-      return { ids: [], promptKey, revertedId: af.id, revertedKey: activeKey(af) }
+      return { ids: [], promptKey, revertedId: activeFilter.id, revertedKey: activeKey(activeFilter) }
     }
   }
-  return { ids: selected.map((f) => f.id), promptKey, revertedId: null }
+  return { ids: selected.map((fact) => fact.id), promptKey, revertedId: null }
 }
 
 /** Honest counter for the session report: how many rows this frontend can actually run today. */
 export function liveFilterCount(): { total: number; live: number; remake: number; remakeLive: number } {
-  const live = FILTER_REGISTRY.filter((f) => f.dataSource !== 'blocked')
-  const remake = FILTER_REGISTRY.filter((f) => f.origin === 'remake')
+  const live = FILTER_REGISTRY.filter((def) => def.dataSource !== 'blocked')
+  const remake = FILTER_REGISTRY.filter((def) => def.origin === 'remake')
   return {
     total: FILTER_REGISTRY.length,
     live: live.length,
     remake: remake.length,
-    remakeLive: remake.filter((f) => f.dataSource !== 'blocked').length,
+    remakeLive: remake.filter((def) => def.dataSource !== 'blocked').length,
   }
 }
