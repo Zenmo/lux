@@ -32,70 +32,70 @@ export function fixedWeeksOf(batteries: { summerWeek?: { weekStart_h?: number | 
   return { summer_h: batteries?.summerWeek?.weekStart_h ?? null, winter_h: batteries?.winterWeek?.weekStart_h ?? null }
 }
 
-export function peakDayStart(bal: readonly number[], res: number, dir: 'delivery' | 'feedin'): number | null {
-  const perDay = Math.round(24 / res)
-  if (bal.length < perDay) return null
+export function peakDayStart(balance: readonly number[], resolution: number, direction: 'delivery' | 'feedin'): number | null {
+  const perDay = Math.round(24 / resolution)
+  if (balance.length < perDay) return null
   let best = 0
-  for (let i = 1; i < bal.length; i++) {
-    const v = bal[i]
-    if (!isFinite(v)) continue
-    if (dir === 'delivery' ? v > bal[best] : v < bal[best]) best = i
+  for (let i = 1; i < balance.length; i++) {
+    const value = balance[i]
+    if (!isFinite(value)) continue
+    if (direction === 'delivery' ? value > balance[best] : value < balance[best]) best = i
   }
-  return Math.min(Math.floor(best / perDay) * perDay, bal.length - perDay)
+  return Math.min(Math.floor(best / perDay) * perDay, balance.length - perDay)
 }
 
-export function fixedDayIndex(bal: readonly number[] | null | undefined, res: number, weekFrom: number, dir: 'delivery' | 'feedin'): number {
-  const b = bal || []
-  const perDay = Math.round(24 / res)
-  let best = 0, bestV: number | null = null
-  for (let d = 0; d < 7; d++) {
-    for (let i = weekFrom + d * perDay; i < weekFrom + (d + 1) * perDay && i < b.length; i++) {
-      const v = b[i]
-      if (v == null || !isFinite(v)) continue
-      if (bestV == null || (dir === 'delivery' ? v > bestV : v < bestV)) { bestV = v; best = d }
+export function fixedDayIndex(balance: readonly number[] | null | undefined, resolution: number, weekFrom: number, direction: 'delivery' | 'feedin'): number {
+  const series = balance || []
+  const perDay = Math.round(24 / resolution)
+  let best = 0, bestValue: number | null = null
+  for (let day = 0; day < 7; day++) {
+    for (let sampleIndex = weekFrom + day * perDay; sampleIndex < weekFrom + (day + 1) * perDay && sampleIndex < series.length; sampleIndex++) {
+      const value = series[sampleIndex]
+      if (value == null || !isFinite(value)) continue
+      if (bestValue == null || (direction === 'delivery' ? value > bestValue : value < bestValue)) { bestValue = value; best = day }
     }
   }
   return best
 }
 
-function fixedWeekStart(side: 'summer' | 'winter', bal: readonly number[] | null | undefined, res: number, fixed: FixedWeeks | null | undefined): number | null {
-  const b = bal || []
-  const week = Math.round(168 / res)
+function fixedWeekStart(side: 'summer' | 'winter', balance: readonly number[] | null | undefined, resolution: number, fixed: FixedWeeks | null | undefined): number | null {
+  const series = balance || []
+  const week = Math.round(168 / resolution)
   const h = side === 'summer' ? fixed?.summer_h : fixed?.winter_h
-  if (h == null || !isFinite(h)) return peakWeekStartIndex(b as number[], res, side === 'summer' ? 'feedin' : 'delivery')
-  if (b.length < week) return null
-  return Math.max(0, Math.min(Math.round(h / res), b.length - week))
+  if (h == null || !isFinite(h)) return peakWeekStartIndex(series as number[], resolution, side === 'summer' ? 'feedin' : 'delivery')
+  if (series.length < week) return null
+  return Math.max(0, Math.min(Math.round(h / resolution), series.length - week))
 }
 
-export function resolveWin(period: string, bal: readonly number[] | null | undefined, res: number, fixed?: FixedWeeks | null): Win | null {
-  const b = bal || []
-  const week = Math.round(168 / res)
-  const day = Math.round(24 / res)
-  if (period === 'jaar') return b.length ? { from: 0, samples: b.length } : null
+export function resolveWin(period: string, balance: readonly number[] | null | undefined, resolution: number, fixed?: FixedWeeks | null): Win | null {
+  const series = balance || []
+  const week = Math.round(168 / resolution)
+  const day = Math.round(24 / resolution)
+  if (period === 'jaar') return series.length ? { from: 0, samples: series.length } : null
   const shape = periodShape(period)
   if (shape.fixed && shape.side) {
-    const s = fixedWeekStart(shape.side, b, res, fixed)
-    if (s == null) return null
-    if (!shape.day) return { from: s, samples: week }
-    return { from: s + fixedDayIndex(b, res, s, shape.side === 'summer' ? 'feedin' : 'delivery') * day, samples: day }
+    const start = fixedWeekStart(shape.side, series, resolution, fixed)
+    if (start == null) return null
+    if (!shape.day) return { from: start, samples: week }
+    return { from: start + fixedDayIndex(series, resolution, start, shape.side === 'summer' ? 'feedin' : 'delivery') * day, samples: day }
   }
   // Live's two windows. The model year has no "now", so the honest week and day to open on are the ones the
   // reader is looking for anyway: the week and the day of the highest offtake.
   if (period === 'week') {
-    const s = peakWeekStartIndex(b as number[], res, 'delivery')
-    return s == null ? null : { from: s, samples: week }
+    const start = peakWeekStartIndex(series as number[], resolution, 'delivery')
+    return start == null ? null : { from: start, samples: week }
   }
   if (period === 'oneDay') {
-    const s = peakDayStart(b, res, 'delivery')
-    return s == null ? null : { from: s, samples: day }
+    const start = peakDayStart(series, resolution, 'delivery')
+    return start == null ? null : { from: start, samples: day }
   }
   if (period === 'pwWinter' || period === 'pwZomer') {
-    const s = peakWeekStartIndex(b as number[], res, period === 'pwWinter' ? 'delivery' : 'feedin')
-    return s == null ? null : { from: s, samples: week }
+    const start = peakWeekStartIndex(series as number[], resolution, period === 'pwWinter' ? 'delivery' : 'feedin')
+    return start == null ? null : { from: start, samples: week }
   }
   if (period === 'pdWinter' || period === 'pdZomer') {
-    const s = peakDayStart(b, res, period === 'pdWinter' ? 'delivery' : 'feedin')
-    return s == null ? null : { from: s, samples: day }
+    const start = peakDayStart(series, resolution, period === 'pdWinter' ? 'delivery' : 'feedin')
+    return start == null ? null : { from: start, samples: day }
   }
   return null
 }
@@ -106,18 +106,18 @@ export function resolveWin(period: string, bal: readonly number[] | null | undef
 // drops the trim entirely) without the fractions meaning something different.
 export function trimWin(win: Win | null, t0: number, t1: number): Win | null {
   if (!win) return null
-  const lo = Math.max(0, Math.min(t0, t1))
-  const hi = Math.min(1, Math.max(t0, t1))
-  const from = win.from + Math.round(lo * win.samples)
-  const to = win.from + Math.round(hi * win.samples)
+  const low = Math.max(0, Math.min(t0, t1))
+  const high = Math.min(1, Math.max(t0, t1))
+  const from = win.from + Math.round(low * win.samples)
+  const to = win.from + Math.round(high * win.samples)
   const samples = Math.max(2, to - from)
   return { from, samples }
 }
 
-export function maskFor(period: string, res: number): ((i: number) => boolean) | null {
-  const perDay = Math.round(24 / res)
-  if (period === 'dag') return (i) => { const h = (i % perDay) * res; return h > DAY_FROM_H && h <= DAY_TO_H }
-  if (period === 'nacht') return (i) => { const h = (i % perDay) * res; return !(h > DAY_FROM_H && h <= DAY_TO_H) }
+export function maskFor(period: string, resolution: number): ((i: number) => boolean) | null {
+  const perDay = Math.round(24 / resolution)
+  if (period === 'dag') return (i) => { const hour = (i % perDay) * resolution; return hour > DAY_FROM_H && hour <= DAY_TO_H }
+  if (period === 'nacht') return (i) => { const hour = (i % perDay) * resolution; return !(hour > DAY_FROM_H && hour <= DAY_TO_H) }
   if (period === 'weekdagen') return (i) => ((Math.floor(i / perDay) + JAN1_DOW) % 7) < WEEKEND_FROM_DOW
   if (period === 'weekend') return (i) => ((Math.floor(i / perDay) + JAN1_DOW) % 7) >= WEEKEND_FROM_DOW
   return null
@@ -130,63 +130,63 @@ export interface NetStats {
   hours: number; samples: number
 }
 
-export function netStats(bal: readonly number[] | null | undefined, res: number, win: Win | null, keep?: ((i: number) => boolean) | null): NetStats {
-  const b = bal || []
+export function netStats(balance: readonly number[] | null | undefined, resolution: number, win: Win | null, keep?: ((i: number) => boolean) | null): NetStats {
+  const series = balance || []
   const from = win ? Math.max(0, win.from) : 0
-  const to = win ? Math.min(b.length, win.from + win.samples) : b.length
-  let imp = 0, exp = 0, pk = 0, tr = 0, n = 0
+  const to = win ? Math.min(series.length, win.from + win.samples) : series.length
+  let imported = 0, exported = 0, peak = 0, trough = 0, count = 0
   for (let i = from; i < to; i++) {
-    const v = b[i]
-    if (v == null || !isFinite(v) || (keep && !keep(i))) continue
-    if (v > 0) imp += v; else exp -= v
-    if (v > pk) pk = v
-    if (v < tr) tr = v
-    n++
+    const value = series[i]
+    if (value == null || !isFinite(value) || (keep && !keep(i))) continue
+    if (value > 0) imported += value; else exported -= value
+    if (value > peak) peak = value
+    if (value < trough) trough = value
+    count++
   }
   return {
-    import_MWh: (imp * res) / 1000, export_MWh: (exp * res) / 1000,
-    peakDelivery_kW: pk, peakFeedin_kW: -tr,
-    meanImp_kW: n ? imp / n : 0, meanExp_kW: n ? exp / n : 0,
-    hours: n * res, samples: n,
+    import_MWh: (imported * resolution) / 1000, export_MWh: (exported * resolution) / 1000,
+    peakDelivery_kW: peak, peakFeedin_kW: -trough,
+    meanImp_kW: count ? imported / count : 0, meanExp_kW: count ? exported / count : 0,
+    hours: count * resolution, samples: count,
   }
 }
 
-export function hoursOverLimits(bal: readonly number[] | null | undefined, res: number, del: number | null | undefined, feed: number | null | undefined, win?: Win | null, keep?: ((i: number) => boolean) | null): { overDel_h: number; overFeed_h: number } {
-  const b = bal || []
+export function hoursOverLimits(balance: readonly number[] | null | undefined, resolution: number, deliveryLimit: number | null | undefined, feedinLimit: number | null | undefined, win?: Win | null, keep?: ((i: number) => boolean) | null): { overDel_h: number; overFeed_h: number } {
+  const series = balance || []
   const from = win ? Math.max(0, win.from) : 0
-  const to = win ? Math.min(b.length, win.from + win.samples) : b.length
-  let od = 0, of_ = 0
+  const to = win ? Math.min(series.length, win.from + win.samples) : series.length
+  let overDeliveryCount = 0, overFeedinCount = 0
   for (let i = from; i < to; i++) {
-    const v = b[i]
-    if (v == null || !isFinite(v) || (keep && !keep(i))) continue
-    if (del != null && del > 0 && v > del) od++
-    if (feed != null && feed > 0 && -v > feed) of_++
+    const value = series[i]
+    if (value == null || !isFinite(value) || (keep && !keep(i))) continue
+    if (deliveryLimit != null && deliveryLimit > 0 && value > deliveryLimit) overDeliveryCount++
+    if (feedinLimit != null && feedinLimit > 0 && -value > feedinLimit) overFeedinCount++
   }
-  return { overDel_h: od * res, overFeed_h: of_ * res }
+  return { overDel_h: overDeliveryCount * resolution, overFeed_h: overFeedinCount * resolution }
 }
 
 export interface BarPart { label: string; mwh: number; colorVar: string; shareOfBar: number }
 export interface BarSpec { title: string; total_MWh: number; parts: BarPart[] }
 
 function withShares(title: string, parts: Array<{ label: string; mwh: number; colorVar: string }>): BarSpec {
-  const kept = parts.filter((p) => p.mwh > 0.0005)
-  const total = kept.reduce((a, p) => a + p.mwh, 0)
-  return { title, total_MWh: total, parts: kept.map((p) => ({ ...p, shareOfBar: total > 0 ? (p.mwh / total) * 100 : 0 })) }
+  const kept = parts.filter((part) => part.mwh > 0.0005)
+  const total = kept.reduce((sum, part) => sum + part.mwh, 0)
+  return { title, total_MWh: total, parts: kept.map((part) => ({ ...part, shareOfBar: total > 0 ? (part.mwh / total) * 100 : 0 })) }
 }
 
-export function selfconsBars(s: SankeyData | null | undefined): BarSpec[] {
-  const d = s || {}
-  const self = Math.max(0, d.selfConsumed_MWh ?? 0)
-  const imp = Math.max(0, d.importElectricity_MWh ?? 0)
-  const exp = Math.max(0, d.exportElectricity_MWh ?? 0)
+export function selfconsBars(sankey: SankeyData | null | undefined): BarSpec[] {
+  const data = sankey || {}
+  const self = Math.max(0, data.selfConsumed_MWh ?? 0)
+  const imported = Math.max(0, data.importElectricity_MWh ?? 0)
+  const exported = Math.max(0, data.exportElectricity_MWh ?? 0)
   return [
     withShares(t('common.consumption'), [
       { label: t('rc.tot.locallyGenerated'), mwh: self, colorVar: '--dv-pv' },
-      { label: t('rc.tot.externalSources'), mwh: imp, colorVar: '--dv-cat-5' },
+      { label: t('rc.tot.externalSources'), mwh: imported, colorVar: '--dv-cat-5' },
     ]),
     withShares(t('common.production'), [
       { label: t('rc.tot.locallyUsed'), mwh: self, colorVar: '--dv-pv' },
-      { label: t('rc.tot.returnedToGrid'), mwh: exp, colorVar: '--dv-batt' },
+      { label: t('rc.tot.returnedToGrid'), mwh: exported, colorVar: '--dv-batt' },
     ]),
   ]
 }
@@ -206,23 +206,23 @@ const DEVICE_ELECTRIC: ReadonlySet<string> = new Set([
 ])
 
 export function deviceBars(flows: AssetFlow[] | null | undefined): BarSpec[] {
-  const electric = (flows || []).filter((f) => f.category && DEVICE_ELECTRIC.has(f.category))
-  const cons: Array<{ label: string; mwh: number; colorVar: string }> = []
-  const prod: Array<{ label: string; mwh: number; colorVar: string }> = []
-  let ci = 0, pi = 0
-  for (const f of electric) {
-    const cat = f.category as string
-    const mwh = Math.abs(f.integral_MWh ?? 0)
-    if (DEVICE_CONSUMPTION.has(cat)) cons.push({ label: assetFlowLabel(cat), mwh, colorVar: QUAL[ci++ % QUAL.length] })
-    else prod.push({ label: assetFlowLabel(cat), mwh, colorVar: QUAL[pi++ % QUAL.length] })
+  const electric = (flows || []).filter((flow) => flow.category && DEVICE_ELECTRIC.has(flow.category))
+  const consumptionParts: Array<{ label: string; mwh: number; colorVar: string }> = []
+  const productionParts: Array<{ label: string; mwh: number; colorVar: string }> = []
+  let consumptionIndex = 0, productionIndex = 0
+  for (const flow of electric) {
+    const category = flow.category as string
+    const mwh = Math.abs(flow.integral_MWh ?? 0)
+    if (DEVICE_CONSUMPTION.has(category)) consumptionParts.push({ label: assetFlowLabel(category), mwh, colorVar: QUAL[consumptionIndex++ % QUAL.length] })
+    else productionParts.push({ label: assetFlowLabel(category), mwh, colorVar: QUAL[productionIndex++ % QUAL.length] })
   }
-  return [withShares(t('common.consumption'), cons), withShares(t('common.production'), prod)]
+  return [withShares(t('common.consumption'), consumptionParts), withShares(t('common.production'), productionParts)]
 }
 
-export function carrierBars(s: SankeyData | null | undefined, carrier: TotalsCarrier): BarSpec[] {
-  const imp = carrierTotals(s, carrier, 'import').map((r) => ({ label: r.label, mwh: r.mwh, colorVar: r.colorVar }))
-  const exp = carrierTotals(s, carrier, 'export').map((r) => ({ label: r.label, mwh: r.mwh, colorVar: r.colorVar }))
-  return [withShares(t('common.import'), imp), withShares(t('common.export'), exp)]
+export function carrierBars(sankey: SankeyData | null | undefined, carrier: TotalsCarrier): BarSpec[] {
+  const imported = carrierTotals(sankey, carrier, 'import').map((row) => ({ label: row.label, mwh: row.mwh, colorVar: row.colorVar }))
+  const exported = carrierTotals(sankey, carrier, 'export').map((row) => ({ label: row.label, mwh: row.mwh, colorVar: row.colorVar }))
+  return [withShares(t('common.import'), imported), withShares(t('common.export'), exported)]
 }
 
 export function windowBars(stats: NetStats): BarSpec[] {
@@ -234,46 +234,46 @@ export function windowBars(stats: NetStats): BarSpec[] {
 
 export interface FlowRow { label: string; mwh: number; sharePct: number; colorVar: string }
 
-export function flowLegendRows(s: SankeyData | null | undefined): FlowRow[] {
-  const d = s || {}
+export function flowLegendRows(sankey: SankeyData | null | undefined): FlowRow[] {
+  const data = sankey || {}
   const EPS = 0.001
-  const own = Math.max(0, d.selfConsumed_MWh ?? 0) + Math.max(0, d.exportElectricity_MWh ?? 0) + Math.max(0, d.exportHydrogen_MWh ?? 0)
+  const own = Math.max(0, data.selfConsumed_MWh ?? 0) + Math.max(0, data.exportElectricity_MWh ?? 0) + Math.max(0, data.exportHydrogen_MWh ?? 0)
   const src: Array<[string, number, string]> = [
     [t('chart.sankey.ownGeneration'), own, SANKEY_NODE.ownGeneration],
-    [t('chart.sankey.importElectricity'), d.importElectricity_MWh ?? 0, SANKEY_NODE.importElectricity],
-    [t('chart.sankey.importGas'), d.importMethane_MWh ?? 0, SANKEY_NODE.importGas],
-    [t('chart.sankey.importFuel'), d.importPetroleum_MWh ?? 0, SANKEY_NODE.importFuel],
-    [t('chart.sankey.importHeatNet'), d.importHeat_MWh ?? 0, SANKEY_NODE.importHeatNet],
-    [t('chart.sankey.importHydrogen'), d.importHydrogen_MWh ?? 0, SANKEY_NODE.importHydrogen],
+    [t('chart.sankey.importElectricity'), data.importElectricity_MWh ?? 0, SANKEY_NODE.importElectricity],
+    [t('chart.sankey.importGas'), data.importMethane_MWh ?? 0, SANKEY_NODE.importGas],
+    [t('chart.sankey.importFuel'), data.importPetroleum_MWh ?? 0, SANKEY_NODE.importFuel],
+    [t('chart.sankey.importHeatNet'), data.importHeat_MWh ?? 0, SANKEY_NODE.importHeatNet],
+    [t('chart.sankey.importHydrogen'), data.importHydrogen_MWh ?? 0, SANKEY_NODE.importHydrogen],
   ]
-  const use = Math.max(0, d.selfConsumed_MWh ?? 0) + Math.max(0, d.importElectricity_MWh ?? 0) + Math.max(0, d.importMethane_MWh ?? 0) + Math.max(0, d.importPetroleum_MWh ?? 0) + Math.max(0, d.importHeat_MWh ?? 0) + Math.max(0, d.importHydrogen_MWh ?? 0)
+  const use = Math.max(0, data.selfConsumed_MWh ?? 0) + Math.max(0, data.importElectricity_MWh ?? 0) + Math.max(0, data.importMethane_MWh ?? 0) + Math.max(0, data.importPetroleum_MWh ?? 0) + Math.max(0, data.importHeat_MWh ?? 0) + Math.max(0, data.importHydrogen_MWh ?? 0)
   const dst: Array<[string, number, string]> = [
     [t('chart.sankey.consumption'), use, SANKEY_NODE.consumption],
-    [t('chart.sankey.exportElectricity'), d.exportElectricity_MWh ?? 0, SANKEY_NODE.exportElectricity],
-    [t('chart.sankey.exportHydrogen'), d.exportHydrogen_MWh ?? 0, SANKEY_NODE.exportHydrogen],
+    [t('chart.sankey.exportElectricity'), data.exportElectricity_MWh ?? 0, SANKEY_NODE.exportElectricity],
+    [t('chart.sankey.exportHydrogen'), data.exportHydrogen_MWh ?? 0, SANKEY_NODE.exportHydrogen],
   ]
-  const totalIn = src.reduce((a, [, v]) => a + Math.max(0, v), 0) || 1
-  return [...src, ...dst].filter(([, v]) => v > EPS).map(([label, mwh, colorVar]) => ({ label, mwh, sharePct: (Math.max(0, mwh) / totalIn) * 100, colorVar }))
+  const totalIn = src.reduce((sum, [, value]) => sum + Math.max(0, value), 0) || 1
+  return [...src, ...dst].filter(([, value]) => value > EPS).map(([label, mwh, colorVar]) => ({ label, mwh, sharePct: (Math.max(0, mwh) / totalIn) * 100, colorVar }))
 }
 
 export interface GridCurveRow { key: string; label: string; colorVar: string; curve: DurationCurve | undefined; peakDelivery_kW: number; peakFeedin_kW: number }
 
-export function gridCurveRows(nl: NetLoadData | null | undefined, period: string): GridCurveRow[] {
-  const d = nl || {}
-  const peaks = (c: DurationCurve | undefined) => {
-    const arr = c?.kW || []
+export function gridCurveRows(netLoad: NetLoadData | null | undefined, period: string): GridCurveRow[] {
+  const data = netLoad || {}
+  const peaks = (curve: DurationCurve | undefined) => {
+    const arr = curve?.kW || []
     return { peakDelivery_kW: arr.length ? Math.max(arr[0], 0) : 0, peakFeedin_kW: arr.length ? Math.max(-arr[arr.length - 1], 0) : 0 }
   }
   const row = (key: string, label: string, colorVar: string, curve: DurationCurve | undefined): GridCurveRow => ({ key, label, colorVar, curve, ...peaks(curve) })
-  if (period === 'seizoen') return [row('summer', t('chart.ldc.summerWeek'), '--dv-cat-2', d.summer), row('winter', t('chart.ldc.winterWeek'), '--dv-cat-1', d.winter)]
-  if (period === 'dagnacht') return [row('daytime', t('rc.period.daytime'), '--dv-cat-2', d.daytime), row('nighttime', t('rc.period.night'), '--dv-cat-1', d.nighttime)]
-  if (period === 'weekweekend') return [row('weekday', t('common.weekdays'), '--dv-cat-2', d.weekday), row('weekend', t('common.weekend'), '--dv-cat-1', d.weekend)]
-  return [row('total', t('chart.ldc.year'), '--dv-net', d.total)]
+  if (period === 'seizoen') return [row('summer', t('chart.ldc.summerWeek'), '--dv-cat-2', data.summer), row('winter', t('chart.ldc.winterWeek'), '--dv-cat-1', data.winter)]
+  if (period === 'dagnacht') return [row('daytime', t('rc.period.daytime'), '--dv-cat-2', data.daytime), row('nighttime', t('rc.period.night'), '--dv-cat-1', data.nighttime)]
+  if (period === 'weekweekend') return [row('weekday', t('common.weekdays'), '--dv-cat-2', data.weekday), row('weekend', t('common.weekend'), '--dv-cat-1', data.weekend)]
+  return [row('total', t('chart.ldc.year'), '--dv-net', data.total)]
 }
 
-export function gridMasksFor(period: string, res: number): Array<{ key: string; keep: ((i: number) => boolean) | null; win?: undefined } | { key: string; keep?: undefined; win: 'pwZomer' | 'pwWinter' }> {
-  if (period === 'dagnacht') return [{ key: 'daytime', keep: maskFor('dag', res) }, { key: 'nighttime', keep: maskFor('nacht', res) }]
-  if (period === 'weekweekend') return [{ key: 'weekday', keep: maskFor('weekdagen', res) }, { key: 'weekend', keep: maskFor('weekend', res) }]
+export function gridMasksFor(period: string, resolution: number): Array<{ key: string; keep: ((i: number) => boolean) | null; win?: undefined } | { key: string; keep?: undefined; win: 'pwZomer' | 'pwWinter' }> {
+  if (period === 'dagnacht') return [{ key: 'daytime', keep: maskFor('dag', resolution) }, { key: 'nighttime', keep: maskFor('nacht', resolution) }]
+  if (period === 'weekweekend') return [{ key: 'weekday', keep: maskFor('weekdagen', resolution) }, { key: 'weekend', keep: maskFor('weekend', resolution) }]
   if (period === 'seizoen') return [{ key: 'summer', win: 'pwZomer' }, { key: 'winter', win: 'pwWinter' }]
   return [{ key: 'total', keep: null }]
 }

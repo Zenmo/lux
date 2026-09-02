@@ -56,28 +56,28 @@
   } = $props()
 
   const activeKeys = $derived(new Set(active.map(activeKey)))
-  const keyOfRow = (r: FilterMenuRow): string => (r.arg ? `${r.def.id}:${r.arg}` : r.def.id)
+  const keyOfRow = (row: FilterMenuRow): string => (row.arg ? `${row.def.id}:${row.arg}` : row.def.id)
   /** Menu entries carry the class name for the expanded GC_TYPE rows; everything else is just the label. */
-  const rowLabel = (r: FilterMenuRow): string => (r.arg ? `${r.arg} (${r.count ?? 0})` : t(r.def.labelKey))
-  const chipLabel = (a: ActiveFilter): string =>
-    a.arg ? `${t(filterDef(a.id).labelKey)}: ${a.arg}` : t(filterDef(a.id).labelKey)
+  const rowLabel = (row: FilterMenuRow): string => (row.arg ? `${row.arg} (${row.count ?? 0})` : t(row.def.labelKey))
+  const chipLabel = (filter: ActiveFilter): string =>
+    filter.arg ? `${t(filterDef(filter.id).labelKey)}: ${filter.arg}` : t(filterDef(filter.id).labelKey)
 
   /** cb_filterOptions is a plain select whose value is always reset to the placeholder (`setValueIndex(0,false)`). */
   let comboValue = $state('')
   function onCombo(e: Event) {
-    const el = e.currentTarget as HTMLSelectElement
-    const raw = el.value
-    el.value = '' // snap back to `-`, exactly like the source
+    const select = e.currentTarget as HTMLSelectElement
+    const raw = select.value
+    select.value = '' // snap back to `-`, exactly like the source
     comboValue = ''
     if (!raw) return
-    const i = raw.indexOf(':')
-    if (i < 0) onpick?.(raw as FilterId)
-    else onpick?.(raw.slice(0, i) as FilterId, raw.slice(i + 1))
+    const colonIndex = raw.indexOf(':')
+    if (colonIndex < 0) onpick?.(raw as FilterId)
+    else onpick?.(raw.slice(0, colonIndex) as FilterId, raw.slice(colonIndex + 1))
   }
 
-  const remakeRows = $derived(menu.filter((r) => r.def.origin === 'remake'))
-  const luxRows = $derived(menu.filter((r) => r.def.origin === 'lux2'))
-  const blockedRows = $derived(menu.filter((r) => r.disabledReason === 'blocked'))
+  const remakeRows = $derived(menu.filter((row) => row.def.origin === 'remake'))
+  const luxRows = $derived(menu.filter((row) => row.def.origin === 'lux2'))
+  const blockedRows = $derived(menu.filter((row) => row.disabledReason === 'blocked'))
 
   /** t_selectedGridLoop's TextCode, all three branches. */
   const loopStatus = $derived(
@@ -98,7 +98,7 @@
   <!-- The census the options are built from: the engine's own GC classes, counted. Data, not assumption. -->
   {#if typeCensus.length}
     <p class="fp__hint" data-testid="filter-type-census">
-      {tf('filter.panel.census', { n: total })} · {typeCensus.map(([k, n]) => `${n}× ${k}`).join(' · ')}
+      {tf('filter.panel.census', { n: total })} · {typeCensus.map(([type, count]) => `${count}× ${type}`).join(' · ')}
     </p>
   {/if}
 
@@ -107,15 +107,15 @@
   <select class="fp__combo" data-testid="filter-combo" bind:value={comboValue} onchange={onCombo}
           aria-label={t('filter.panel.optionsHeader')}>
     <option value="">{t('filter.panel.placeholder')}</option>
-    {#each remakeRows as r (keyOfRow(r))}
-      <option value={keyOfRow(r)} disabled={!r.enabled || activeKeys.has(keyOfRow(r))}
-              data-source={r.def.dataSource}>{rowLabel(r)}{r.enabled ? '' : ' — ✕'}</option>
+    {#each remakeRows as row (keyOfRow(row))}
+      <option value={keyOfRow(row)} disabled={!row.enabled || activeKeys.has(keyOfRow(row))}
+              data-source={row.def.dataSource}>{rowLabel(row)}{row.enabled ? '' : ' — ✕'}</option>
     {/each}
     {#if luxRows.length}
       <optgroup label={t('filter.panel.extraHeader')}>
-        {#each luxRows as r (keyOfRow(r))}
-          <option value={keyOfRow(r)} disabled={!r.enabled || activeKeys.has(keyOfRow(r))}
-                  data-source={r.def.dataSource}>{rowLabel(r)}</option>
+        {#each luxRows as row (keyOfRow(row))}
+          <option value={keyOfRow(row)} disabled={!row.enabled || activeKeys.has(keyOfRow(row))}
+                  data-source={row.def.dataSource}>{rowLabel(row)}</option>
         {/each}
       </optgroup>
     {/if}
@@ -125,7 +125,7 @@
        it asks for a click. Boundaries come from the project file (/geo.regions[]); which connection
        falls in which neighbourhood is resolved by coordinate here, since there's no GIS runtime
        available headless. -->
-  {#if regions.length && active.some((a) => a.id === 'SELECTED_NEIGHBORHOOD')}
+  {#if regions.length && active.some((filter) => filter.id === 'SELECTED_NEIGHBORHOOD')}
     <p class="fp__sub">{t('filter.neighbourhood.pick')}</p>
     <!-- Same choice-list shape as elsewhere, but as="multi": several neighbourhoods can be on at once,
          so these are aria-pressed toggles in a role=group, not radios. -->
@@ -137,9 +137,9 @@
         ariaLabel={t('filter.neighbourhood.pick')}
         value={pickers.regions ?? []}
         onselect={(v) => ontoggleregion?.(v)}
-        options={regions.map((r) => ({
-          value: String(r.id),
-          label: `${r.name || r.id} (${r.connectionCount})`,
+        options={regions.map((region) => ({
+          value: String(region.id),
+          label: `${region.name || region.id} (${region.connectionCount})`,
           testid: 'filter-region',
         }))} />
     </div>
@@ -169,21 +169,21 @@
   <p class="fp__sub">{active.length ? t('filter.panel.activeHeader') : t('filter.panel.noneActive')}</p>
   {#if active.length}
     <ul class="fp__chips" data-testid="filter-active-list">
-      {#each active as a (activeKey(a))}
-        {@const def = filterDef(a.id)}
-        <li class="fp__chip" data-filter-key={activeKey(a)} data-source={def.dataSource}>
-          <span class="fp__chip-label" title={t(def.noteKey)}>{chipLabel(a)}</span>
+      {#each active as filter (activeKey(filter))}
+        {@const def = filterDef(filter.id)}
+        <li class="fp__chip" data-filter-key={activeKey(filter)} data-source={def.dataSource}>
+          <span class="fp__chip-label" title={t(def.noteKey)}>{chipLabel(filter)}</span>
           {#if def.threshold}
-            <input class="fp__num" type="number" data-testid="filter-threshold" data-filter-key={activeKey(a)}
-                   min={def.threshold.min} step={def.threshold.step} value={a.threshold ?? def.threshold.initial}
+            <input class="fp__num" type="number" data-testid="filter-threshold" data-filter-key={activeKey(filter)}
+                   min={def.threshold.min} step={def.threshold.step} value={filter.threshold ?? def.threshold.initial}
                    aria-label={`${t(def.labelKey)} (${def.threshold.unit})`}
-                   oninput={(e) => onthreshold?.(activeKey(a), Number((e.currentTarget as HTMLInputElement).value))} />
+                   oninput={(e) => onthreshold?.(activeKey(filter), Number((e.currentTarget as HTMLInputElement).value))} />
             <span class="fp__unit">{def.threshold.unit}</span>
           {/if}
           {#if def.dataSource === 'derived'}<span class="fp__tag" title={t(def.noteKey)}>afgeleid</span>{/if}
-          <button type="button" class="fp__chip-x" data-testid="filter-remove" data-filter-key={activeKey(a)}
-                  aria-label={`${chipLabel(a)} — ${t('map.building.close')}`}
-                  onclick={() => onremove?.(activeKey(a))}>✕</button>
+          <button type="button" class="fp__chip-x" data-testid="filter-remove" data-filter-key={activeKey(filter)}
+                  aria-label={`${chipLabel(filter)} — ${t('map.building.close')}`}
+                  onclick={() => onremove?.(activeKey(filter))}>✕</button>
         </li>
       {/each}
     </ul>
@@ -232,9 +232,9 @@
   {#if blockedRows.length}
     <details class="fp__blocked" data-testid="filter-blocked">
       <summary>{t('filter.panel.blockedHeader')} ({blockedRows.length})</summary>
-      {#each blockedRows as r (keyOfRow(r))}
-        <p class="fp__blocked-row" data-filter-id={r.def.id}>
-          <b>{t(r.def.labelKey)}</b> — <span data-testid="filter-blocked-note">{t(r.def.noteKey)}</span>
+      {#each blockedRows as row (keyOfRow(row))}
+        <p class="fp__blocked-row" data-filter-id={row.def.id}>
+          <b>{t(row.def.labelKey)}</b> — <span data-testid="filter-blocked-note">{t(row.def.noteKey)}</span>
         </p>
       {/each}
     </details>
