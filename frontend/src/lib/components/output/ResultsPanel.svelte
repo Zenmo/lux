@@ -6,6 +6,7 @@
   import SegmentedControl from '../common/SegmentedControl.svelte'
   import CapexConfigModal from '../input/CapexConfigModal.svelte'
   import NetloadHeatmap from '../map/NetloadHeatmap.svelte'
+  import StaleChrome from './stale/StaleChrome.svelte'
   import { HEAT_SCALES, type HeatScaleId } from '../../netloadHeatmap.js'
   import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../../capexAssets'
   import { CHART_INFO } from '../../chartInfo.js'
@@ -95,9 +96,11 @@
   }
 
   let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false,
-    onback = undefined }:
+    unrun = 0, onback = undefined }:
     { data: UiData; busy?: boolean; highlightId?: string | null; baseline?: KpiRows | null;
       dataset?: string; live?: boolean
+      /** #213 — App's `unrun`: edits this picture has not been through a year run with. The same count
+       *  that feeds the Calculate bar, so the two can never say different things. */ unrun?: number
       onback?: (() => void) | undefined } = $props()
 
   // ---- the scope this column is describing ---------------------------------------------------------------
@@ -1523,6 +1526,10 @@
     {/if}
   {/if}
 
+  <!-- #213 — the ONLY place the outdated-results design touches this column. What StaleChrome draws
+       around it lives in components/output/stale/; this column passes the count on and does not know what
+       the result looks like. The Calculate bar of #160 counts the same number, at the top of the screen. -->
+  <StaleChrome count={unrun} {busy}>
   <div class="rc-result" class:opacity-60={busy}>
     {#if chartDef}
       <header class="rc-head">
@@ -1860,6 +1867,7 @@
                     two-line change instead of a 300-line reflow of everything inside it. -->
     {/if}
   </div>
+  </StaleChrome>
 </div>
 
 <style>
