@@ -73,22 +73,24 @@ fun createHandler(
     sessions: SessionRegistry,
     fallback: HttpHandler = defaultFallback,
 ): HttpHandler {
-    return corsFilter.then(
-        routes(
-            createSessionSpecificRouteHandler(sessions, RapidRunResultEndpoint()),
-            createSessionSpecificRouteHandler(sessions, ResultsDataEndpoint()),
-            DatasetsEndpoint(sessions).route,
-            createSessionSpecificRouteHandler(sessions, ResultsEndpoint()),
-            createSessionSpecificRouteHandler(sessions, ScopeEndpoint()),
-            createSessionSpecificRouteHandler(sessions, GeoEndpoint()),
-            createSessionSpecificRouteHandler(sessions, Buildings3dEndpoint()),
-            createSessionSpecificRouteHandler(sessions, CoopGetEndpoint()),
-            createSessionSpecificRouteHandler(sessions, CoopPostEndpoint()),
-            createSessionSpecificRouteHandler(sessions, CustomGcGetEndpoint()),
-            createSessionSpecificRouteHandler(sessions, CustomGcPostEndpoint()),
-            orElse bind fallback,
+    return accessLogFilter
+        .then(corsFilter)
+        .then(
+            routes(
+                createSessionSpecificRouteHandler(sessions, RapidRunResultEndpoint()),
+                createSessionSpecificRouteHandler(sessions, ResultsDataEndpoint()),
+                DatasetsEndpoint(sessions).route,
+                createSessionSpecificRouteHandler(sessions, ResultsEndpoint()),
+                createSessionSpecificRouteHandler(sessions, ScopeEndpoint()),
+                createSessionSpecificRouteHandler(sessions, GeoEndpoint()),
+                createSessionSpecificRouteHandler(sessions, Buildings3dEndpoint()),
+                createSessionSpecificRouteHandler(sessions, CoopGetEndpoint()),
+                createSessionSpecificRouteHandler(sessions, CoopPostEndpoint()),
+                createSessionSpecificRouteHandler(sessions, CustomGcGetEndpoint()),
+                createSessionSpecificRouteHandler(sessions, CustomGcPostEndpoint()),
+                orElse bind fallback,
+            )
         )
-    )
 }
 
 fun createSessionSpecificRouteHandler(
