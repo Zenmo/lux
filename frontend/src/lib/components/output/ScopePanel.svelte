@@ -68,25 +68,25 @@
   }
 
   let detail = $state<GcDetail | NodeDetail | CoopDetail | null>(null)
-  let err = $state<string | null>(null)
+  let error = $state<string | null>(null)
   let loading = $state(false)
   let seq = 0 // ignore stale responses from fast repeated clicks
 
   $effect(() => {
-    const ds = dataset
+    const datasetId = dataset
     const type = scope?.type
     const id = scope?.id
     const ids = scope?.ids
     void payload // re-fetch after every recompute: the accumulators behind /scope have changed
-    detail = null; err = null
-    if (!ds || !type || !id) return
-    const my = ++seq
+    detail = null; error = null
+    if (!datasetId || !type || !id) return
+    const mySeq = ++seq
     loading = true
-    const req = type === 'coop' ? getCoop(ds, [...(ids ?? [])]) : getScope(ds, type, id)
-    req
-      .then((d: GcDetail | NodeDetail | CoopDetail) => { if (my === seq) detail = d })
-      .catch((e: unknown) => { if (my === seq) err = e instanceof Error ? e.message : String(e) })
-      .finally(() => { if (my === seq) loading = false })
+    const request = type === 'coop' ? getCoop(datasetId, [...(ids ?? [])]) : getScope(datasetId, type, id)
+    request
+      .then((d: GcDetail | NodeDetail | CoopDetail) => { if (mySeq === seq) detail = d })
+      .catch((e: unknown) => { if (mySeq === seq) error = e instanceof Error ? e.message : String(e) })
+      .finally(() => { if (mySeq === seq) loading = false })
   })
 
   const gc = $derived<GcDetail | null>(scope?.type === 'gc' ? (detail as GcDetail | null) : null)
@@ -193,9 +193,9 @@
       </div>
       <div class="mt-4"><Skeleton h="9rem" w="100%" /></div>
     </section>
-  {:else if err}
+  {:else if error}
     <section class="lux-panel p-4">
-      <p class="text-sm text-danger-fg">{tf('scope.loadError', { err: err ?? '' })}</p>
+      <p class="text-sm text-danger-fg">{tf('scope.loadError', { err: error ?? '' })}</p>
       <p class="mt-1 text-xs text-muted">{t('scope.loadErrorNote')}</p>
     </section>
   {:else if gc && !gc.kpis}
@@ -245,13 +245,13 @@
     {#if gc.costs?.tariffsAvailable === true}
       <!-- Connection-only cost charts — this scope is always a single connection. -->
       <Panel title={t('results.chartTitle.connectionCosts')}>
-        {@const cc = gc.costs?.connection}
+        {@const connectionCosts = gc.costs?.connection}
         <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
-          <KpiCard label={t('results.conn.physical')} value={fmtEur(cc?.physical_eurpyr)} unit={t('results.unit.perYear')} />
-          <KpiCard label={t('results.conn.fixedContract')} value={fmtEur(cc?.contract_eurpyr)} unit={t('results.unit.perYear')} />
-          <KpiCard label={t('results.conn.transport')} value={fmtEur(cc?.transport_eur)} unit={t('results.unit.perYear')} context={t('results.conn.transportContext')} />
-          <KpiCard label={t('results.conn.monthlyPeaks')} value={fmtEur(cc?.peak_eur)} unit={t('results.unit.perYear')} />
-          <KpiCard label={t('common.total')} value={fmtEur(cc?.total_eur)} unit={t('results.unit.perYear')} />
+          <KpiCard label={t('results.conn.physical')} value={fmtEur(connectionCosts?.physical_eurpyr)} unit={t('results.unit.perYear')} />
+          <KpiCard label={t('results.conn.fixedContract')} value={fmtEur(connectionCosts?.contract_eurpyr)} unit={t('results.unit.perYear')} />
+          <KpiCard label={t('results.conn.transport')} value={fmtEur(connectionCosts?.transport_eur)} unit={t('results.unit.perYear')} context={t('results.conn.transportContext')} />
+          <KpiCard label={t('results.conn.monthlyPeaks')} value={fmtEur(connectionCosts?.peak_eur)} unit={t('results.unit.perYear')} />
+          <KpiCard label={t('common.total')} value={fmtEur(connectionCosts?.total_eur)} unit={t('results.unit.perYear')} />
         </div>
         {#if fullYear}
           <p class="mb-1 text-xs text-faint">{t('results.conn.monthlyCaption')}</p>
@@ -259,12 +259,12 @@
         {/if}
       </Panel>
       <Panel title={t('common.totalCosts')}>
-        {@const tc = gc.costs?.total}
+        {@const totalCosts = gc.costs?.total}
         <div class="mb-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2" class:opacity-60={busy}>
-          <KpiCard label={t('chart.totalCosts.energy')} value={fmtEur(tc?.energy_eurpyr)} unit={t('results.unit.perYear')} />
-          <KpiCard label={t('common.gridConnectionCosts')} value={fmtEur(tc?.connection_eurpyr)} unit={t('results.unit.perYear')} />
-          <KpiCard label="CAPEX & OPEX" value={fmtEur(tc?.capexOpex_eurpyr)} unit={t('results.unit.perYear')} />
-          <KpiCard label={t('common.totalCosts')} value={fmtEur(tc?.total_eurpyr)} unit={t('results.unit.perYear')} />
+          <KpiCard label={t('chart.totalCosts.energy')} value={fmtEur(totalCosts?.energy_eurpyr)} unit={t('results.unit.perYear')} />
+          <KpiCard label={t('common.gridConnectionCosts')} value={fmtEur(totalCosts?.connection_eurpyr)} unit={t('results.unit.perYear')} />
+          <KpiCard label="CAPEX & OPEX" value={fmtEur(totalCosts?.capexOpex_eurpyr)} unit={t('results.unit.perYear')} />
+          <KpiCard label={t('common.totalCosts')} value={fmtEur(totalCosts?.total_eurpyr)} unit={t('results.unit.perYear')} />
         </div>
         <ChartPanel build={() => totalCostsOption(gc?.costs?.total)} height={200} label={`${t('common.totalCosts')} ${scope.id}`} />
       </Panel>
@@ -371,14 +371,14 @@
             </thead>
             <tbody>
               {#each PERIOD_ROWS as [key, labelKey] (key)}
-                {@const p = node.periods?.[key]}
+                {@const period = node.periods?.[key]}
                 <tr class="hover:bg-surface-2">
                   <td class="border-b border-border px-3 py-1.5 text-left">{t(labelKey)}</td>
-                  <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{fmt1(p?.import_MWh)}</td>
-                  <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{fmt1(p?.export_MWh)}</td>
+                  <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{fmt1(period?.import_MWh)}</td>
+                  <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{fmt1(period?.export_MWh)}</td>
                   {#if hasExcess}
-                    <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{fmt1(p?.excessImport_MWh)}</td>
-                    <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{fmt1(p?.excessExport_MWh)}</td>
+                    <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{fmt1(period?.excessImport_MWh)}</td>
+                    <td class="border-b border-border px-3 py-1.5 text-right tabular-nums">{fmt1(period?.excessExport_MWh)}</td>
                   {/if}
                 </tr>
               {/each}
