@@ -177,6 +177,30 @@ export async function postCapacitySharing(dataset, body) {
   return { ok: true, ...payload }
 }
 
+export async function getCustomGcs(dataset, id) {
+  return JSON.parse((await client.fetchCustomGcs(dataset, id ?? null)).toJsonString())
+}
+
+export async function addCustomGc(dataset, kind, gridNodeId, where = {}) {
+  const res = await client.addCustomGc(
+    dataset, kind, gridNodeId, where.polygon ?? [], where.lat ?? null, where.lon ?? null)
+  return JSON.parse(res.toJsonString())
+}
+
+export async function removeCustomGc(dataset, id) {
+  return JSON.parse((await client.removeCustomGc(dataset, id)).toJsonString())
+}
+
+export async function removeAllCustomGcs(dataset) {
+  return JSON.parse((await client.removeAllCustomGcs(dataset)).toJsonString())
+}
+
+export async function applyCustomGcValues(dataset, id, values) {
+  const ids = Object.keys(values)
+  const res = await client.applyCustomGcValues(dataset, id, ids, ids.map((k) => values[k]))
+  return JSON.parse(res.toJsonString())
+}
+
 /** Probe whether the engine server is up (used to decide live vs. static-fallback mode). */
 export async function isLive() {
   try {

@@ -131,10 +131,14 @@ public final class SliderCatalog {
         //     UI-staart gestript en GEDECLAREERD: setValue(..., false)/setRange zijn shape-calls; hier komt het
         //     bereik uit SliderDef.RangeReader en de waarde uit de reader, zodat GET /catalog hetzelfde
         //     contract levert zonder shapes.
-        //     De custom-GC-termen (c_customSolarfarmGCs/…Windfarm…/…GridBattery…) zijn in lux2 STRUCTUREEL 0:
-        //     het custom-GC-plaatsen op de kaart is niet geport (het vraagt f_createGridConnectionDuringRuntime +
-        //     GISUtil-polygonen, beide ONgeport per REMAKE_DELTA - engine, en de kaartklik-routing van G4-2).
-        //     Zodra die landt, tellen de collecties mee in exact deze drie plaatsen.
+        //     DE CUSTOM-GC-TERMEN STAAN ER NIET, EN DAT IS GOED (issue #156, sinds het tekenen op de kaart is
+        //     geport). De bron rekent de ondergrens uit als `p_initialPVOnLand_ha + totalCustomPVOnLand_kW/…`:
+        //     f_getInitialPVOnLandAndWindturbineValues SLUIT de custom-GC's expliciet uit van de eerste term en
+        //     f_updateElectricitySliders_collective telt ze als tweede term weer op. Dat kan hier niet
+        //     uiteenlopen, want initialProductionCapacity_kW hieronder kent geen lijsten: het somt ELKE actieve
+        //     productie-GC behalve de main-slider-GC, dus een zelfgetekend park zit er vanzelf in. Ondergrens,
+        //     getoonde waarde en effect verschuiven daardoor alle drie met exact hetzelfde bedrag, precies zoals
+        //     in de bron. Vastgelegd in CustomGcCollectiveSliderTest.
         //     CLAMP GEDECLAREERD: de effecten nemen max(0, absoluut - ondergrens). In AnyLogic kan de slider
         //     nooit onder zijn eigen min komen, dus de clamp is een gevolg van het bereik, geen nieuw gedrag —
         //     hij houdt de scenario-presets ("Huidige situatie" = verstelbaar deel op 0) exact zoals ze waren.
@@ -1351,7 +1355,9 @@ public final class SliderCatalog {
     // dus f_getAllSliderGridConnections_production() = ALLE GCEnergyProduction van het model (actief; batterijen
     // ook de gepauzeerde pool) en c_electricityTabEASliderGCs = de drie main-slider-GC's. De uitsluiting in de
     // bron ("!c_electricityTabEASliderGCs.contains(...)") vertaalt daarom naar: alles behalve de main slider-GC.
-    // De custom-GC-uitsluiting is in lux2 leeg (feature niet geport, zie de callsites hierboven).
+    // De custom-GC-uitsluiting van de bron is hier BEWUST niet nagebouwd: die bestaat daar alleen om de
+    // custom-GC's een regel later weer op te tellen, en dat saldo is precies wat deze lus al levert (#156,
+    // zie de callsites hierboven).
     //
     // Deze drie horen in de middenlaag zodra Erik's ontwerp landt (Track K, staande G3-randvoorwaarde).
 

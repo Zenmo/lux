@@ -16,16 +16,17 @@
   import EHubCard from './components/input/EHubCard.svelte'
   import EHubSelectionBanner from './components/input/EHubSelectionBanner.svelte'
   import CapacitySharingModal from './components/input/CapacitySharingModal.svelte'
+  import CustomGcBanner from './components/input/CustomGcBanner.svelte'
   import Skeleton from './components/common/Skeleton.svelte'
   import Onboarding from './components/common/Onboarding.svelte'
   import AppHeader from './components/header/AppHeader.svelte'
   import { sunClock } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
   import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
-    getResultsData } from './api.js'
+    getResultsData, getCustomGcs, addCustomGc, removeCustomGc, removeAllCustomGcs, applyCustomGcValues } from './api.js'
   import { themeState } from './theme.svelte.js'
   import { setFavicon } from './favicon.js'
-  import { t } from './i18n/labels'
+  import { t, tf } from './i18n/labels'
   import { langState } from './i18n/lang.svelte'
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
     parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER,
@@ -34,6 +35,9 @@
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
   import { applyControls, contractRequest, ehubState, pickCapacitySharingGc, resetCapacitySharingSettings, validateContract } from './ehub.svelte'
+  import { customGcState, startAdd as startAddCustomGc, startRemove as startRemoveCustomGc, stopDrawing,
+    addVertex, finishPolygon, canFinishPolygon, previewRing, applyServerState, isCustomAsset,
+    isSingleClick } from './customGc.svelte'
 
   initTheme()
   initLang()
@@ -141,6 +145,7 @@
     // Detail panel only in live mode (static snapshot has no /scope) and only for ids the engine knows
     // (the BAG linkage is broader than the GC population); otherwise the mini-card stays the behaviour.
     if (live && data?.gridConnections?.some((conn) => conn.id === id)) scopeSel = { type: 'gc', id }
+    else if (live && isCustomAsset(id)) scopeSel = null
   }
   function onMapSelectNode(id) {
     if (live) scopeSel = { type: 'node', id }
@@ -686,7 +691,9 @@
     ehubState.open = !!on
     if (ehubState.open) {
       if (filterOpen) toggleFilterPanel()          // filter and hub both live on the left; only one open at a time
-      clearMapSelection()
+      // A self-drawn asset survives the trip: its settings page is the reason it is selected, and picking
+      // the hub type should not throw that away. Any other selection still goes, as before.
+      if (!isCustomAsset(selectedGcId)) clearMapSelection()
       refreshCapacitySharing(true)
     } else {
       exitEnergyHub()
@@ -824,6 +831,136 @@
     const ids = clickedConnIds(click)
     const id = ids.find((gcId) => gcIds.has(gcId)) ?? null
     if (pickCapacitySharingGc(id) === 'sending') setUiMode('DEFAULT')
+  })
+
+  //
+  const customGcDrawing = $derived(
+    customGcState.mode
+      ? {
+        mode: customGcState.mode,
+        kind: customGcState.kind,
+        phase: customGcState.phase,
+        vertices: customGcState.vertices,
+        preview: previewRing(),
+      }
+      : null)
+
+  const customGcSettings = $derived(
+    isCustomAsset(selectedGcId) && customGcState.settings?.id === selectedGcId ? customGcState.settings : null)
+
+  const customGcAwaitingResults = $derived(
+    live && isCustomAsset(selectedGcId) && !(data?.gridConnections ?? []).some((g) => g.id === selectedGcId))
+  const customGcName = $derived(
+    customGcState.assets.find((a) => a.id === selectedGcId)?.name ?? selectedGcId ?? '')
+
+  $effect(() => {
+    const id = selectedGcId
+    if (!live || !id || !isCustomAsset(id)) return
+    if ((data?.gridConnections ?? []).some((g) => g.id === id) && scopeSel?.id !== id) scopeSel = { type: 'gc', id }
+  })
+
+  async function afterCustomGcChange(response, unrunId) {
+    applyServerState(response)
+    if (response?.scenario && catalog) catalog.scenario = response.scenario
+    markUnrun(unrunId)
+    const [freshGeo, freshCatalog] = await Promise.all([
+      getGeo(dataset).catch(() => null),
+      getCatalog(dataset).catch(() => null),
+    ])
+    if (freshGeo) geo = freshGeo
+    if (freshCatalog) {
+      catalog = freshCatalog
+      sliderValues = initSliderValues(freshCatalog)
+    }
+  }
+
+  async function runCustomGc(work, unrunId) {
+    if (customGcState.busy) return
+    customGcState.busy = true
+    customGcState.error = null
+    try {
+      await afterCustomGcChange(await work(), unrunId)
+      return true
+    } catch (e) {
+      customGcState.error = tf('customgc.err.failed', { message: e?.message ?? String(e) })
+      return false
+    } finally {
+      customGcState.busy = false
+    }
+  }
+
+  function selectNewCustomGc(response) {
+    const id = response?.settings?.id
+    if (!id) return
+    applyServerState(response)
+    buildingSel = null
+    onMapSelect(id)
+  }
+
+  registerMapClickHandler('ADD_CUSTOMGC', (p) => {
+    if (customGcState.phase === 'polygon') {
+      addVertex(p.lngLat.lat, p.lngLat.lng)
+      return
+    }
+    if (!p.nodeId) return
+    const kind = customGcState.kind
+    const first = customGcState.vertices[0]
+    const where = isSingleClick(kind)
+      ? { lat: first?.lat ?? p.lngLat.lat, lon: first?.lng ?? p.lngLat.lng }
+      : { polygon: customGcState.vertices.flatMap((v) => [v.lat, v.lng]) }
+    const gridNodeId = p.nodeId
+    runCustomGc(async () => {
+      const response = await addCustomGc(dataset, kind, gridNodeId, where)
+      stopDrawing()
+      selectNewCustomGc(response)
+      return response
+    }, '(custom-gc:add)')
+  })
+
+  registerMapClickHandler('REMOVE_CUSTOMGC', (p) => {
+    const id = [p.gcId, ...clickedConnIds(p)].find((x) => isCustomAsset(x)) ?? null
+    if (!id) { stopDrawing(); return }
+    runCustomGc(async () => {
+      const response = await removeCustomGc(dataset, id)
+      stopDrawing()
+      clearMapSelection()
+      return response
+    }, '(custom-gc:remove)')
+  })
+
+  function finishCustomGcPolygon() {
+    finishPolygon()
+  }
+
+  function removeAllCustomGc() {
+    runCustomGc(async () => {
+      const response = await removeAllCustomGcs(dataset)
+      stopDrawing()
+      clearMapSelection()
+      return response
+    }, '(custom-gc:remove-all)')
+  }
+
+  function commitCustomGcValue(controlId, value) {
+    const id = customGcState.settings?.id
+    if (!id) return
+    runCustomGc(() => applyCustomGcValues(dataset, id, { [controlId]: value }), `(custom-gc:${controlId})`)
+  }
+
+  async function loadCustomGcs(id) {
+    try {
+      applyServerState(await getCustomGcs(dataset, id))
+    } catch { }
+  }
+
+  $effect(() => {
+    const id = selectedGcId
+    if (!live) return
+    if (id && isCustomAsset(id)) {
+      if (customGcState.settings?.id !== id) loadCustomGcs(id)
+    } else if (customGcState.settings) {
+      customGcState.settings = null
+    }
   })
 
   /** Buildings the hub members belong to — the map outlines all of them during EHUBSELECTION. */
@@ -1038,6 +1175,7 @@
       live = true
       // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
       getGeo(datasetId).then((geoData) => { if (!cancelled()) geo = geoData }).catch(() => {})
+      getCustomGcs(datasetId).then((response) => { if (!cancelled()) applyServerState(response) }).catch(() => {})
       // This project's capacity-sharing state (controls + contracts) — also non-blocking.
       getCapacitySharing(datasetId).then((sharing) => {
         if (cancelled()) return
@@ -1392,7 +1530,7 @@
   <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
     <MapView {geo} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
              onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={onMapBackground}
-             {overlayPaint} selection={mapSelection} />
+             {overlayPaint} selection={mapSelection} drawing={customGcDrawing} />
   </div>
 {/if}
 
@@ -1459,6 +1597,10 @@
   {#if ehubState.tab === 'NFATO'}
     <CapacitySharingModal {gcOptions} onconfirm={confirmCapacitySharing} oncancel={cancelNfato} />
   {/if}
+{/if}
+
+{#if customGcState.mode}
+  <CustomGcBanner onfinish={finishCustomGcPolygon} oncancel={stopDrawing} />
 {/if}
 
 <!-- The hub card's body lives here in App so every binding/handler stays in one place; ControlPanel
@@ -1575,7 +1717,11 @@
       {#if live && catalog}
         <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} oncommit={onSliderCommit} onscenario={onScenarioPick} {busy} {stagedScenario}
                       onehub={setEHubOpen} ehubOpen={ehubState.open} {ehubCard}
-                      ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')} />
+                      ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')}
+                      onaddcustomgc={startAddCustomGc} onremovecustomgc={startRemoveCustomGc}
+                      onremoveallcustomgc={removeAllCustomGc} customGcAssets={customGcState.assets}
+                      {customGcSettings} customGcDrawing={customGcDrawing}
+                      oncustomgccommit={commitCustomGcValue} />
       {:else}
         <Panel title="Interactieve sliders">
           <p class="text-sm text-muted">De engine-server draait niet, dus dit is een statische momentopname.</p>
@@ -1611,6 +1757,11 @@
                         onback={() => { rightView = 'scope'; scopeSel = null }}
                         onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
                         onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
+        {:else if customGcAwaitingResults}
+          <section class="lux-panel p-4" data-testid="customgc-no-results">
+            <div class="font-heading text-sm font-semibold">{t('customgc.results.title')}</div>
+            <p class="mt-2 text-sm text-muted">{tf('customgc.results.body', { name: customGcName, action: t('rc.calc.run') })}</p>
+          </section>
         {:else if results}
           <!-- `data` is deliberately NOT the source here: the column reads the typesafe API (see the
                `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here
