@@ -42,9 +42,12 @@
   // removed in smaakronde 1, Auke 26 juli.)
   import ChartBoard from './ChartBoard.svelte'
   import Skeleton from '../common/Skeleton.svelte'
-  import Slider from '../input/Slider.svelte'
-  import Checkbox from '../common/Checkbox.svelte'
   import SegmentedControl from '../common/SegmentedControl.svelte'
+  // Three pieces main extracted out of this file (#188) while this branch was out. They are adopted rather
+  // than re-inlined; what the second round of feedback changed about each of them moved INTO them.
+  import CompanyCapacityTable from './CompanyCapacityTable.svelte'
+  import CompanyControlRow from './CompanyControlRow.svelte'
+  import TripConfigDialog from './TripConfigDialog.svelte'
   import TypeIcon from '../common/TypeIcon.svelte'
   import InfoPopover from '../common/InfoPopover.svelte'
   import { getCompany, postCompany } from '../../api.js'
@@ -271,90 +274,26 @@
   // ── G5-B5: the trip configurator dialog ──────────────────────────────────────────────────────────────────
   // The AnyLogic screen paints a 7x24 grid of buttons plus a weekly distance. The engine work behind it
   // (f_confirmVehicleTripsConfiguration and the reset) rides on POST /company's `tripConfig` key.
-  const DAY_NAMES = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const
-  const DAY_LABEL_KEYS = ['company.day.mon', 'company.day.tue', 'company.day.wed', 'company.day.thu',
-    'company.day.fri', 'company.day.sat', 'company.day.sun'] as const satisfies readonly LabelKey[]
-  const DAY_LABELS = $derived(DAY_LABEL_KEYS.map((k) => t(k)))
-  let tripOpen = $state<string | null>(null)          // the vehicle class whose dialog is open
-  let tripGrid = $state<boolean[][]>([])
-  let tripKm = $state(0)
-  let tripDaily = $state(false)
-  let tripDays = $state<string[]>([...DAY_NAMES])
+  let tripOpen = $state<string | null>(null)          // the vehicle class whose panel is open
   let tripMsg = $state<string | null>(null)
 
-  function openTrips(c: CompanyControl) {
-    tripOpen = c.vehicleType ?? 'CAR'
+  function openTrips(control: CompanyControl) {
+    tripOpen = control.vehicleType ?? 'CAR'
     tripMsg = null
-    const st = c.stored
-    // The stored matrix is day-of-week 0..6 in OL_Days order (SUNDAY first); the dialog shows Monday first, so
-    // the two are mapped through DAY_INDEX rather than assumed equal.
-    tripGrid = Array.from({ length: 7 }, (_, row) =>
-      Array.from({ length: 24 }, (_, h) => !!st?.matrix?.[DAY_INDEX[row]]?.[h]))
-    tripKm = st?.weeklyTravelDistance_km ?? 0
-    tripDaily = st?.dailyDistinctionEnabled ?? false
-    tripDays = st?.activeDays?.length ? [...st.activeDays] : [...DAY_NAMES]
-  }
-  /** Dialog row (Monday-first) -> OL_Days ordinal (SUNDAY=0). One place decides the mapping. */
-  const DAY_INDEX = [1, 2, 3, 4, 5, 6, 0]
-
-  /** Set one hour, and — with "Verschil per dag" off — every day's copy of it, like f_activateDailyDifferenceButtons. */
-  function setCell(row: number, hour: number, on: boolean) {
-    if (!tripDays.includes(DAY_NAMES[row])) return
-    if ((tripGrid[row]?.[hour] ?? false) === on) return
-    const next = tripGrid.map((r) => [...r])
-    next[row][hour] = on
-    if (!tripDaily) for (let r = 0; r < 7; r++) next[r][hour] = on
-    tripGrid = next
   }
 
-  /**
-   * PAINTING THE WEEK. A week pattern is drawn in runs of hours, not one hour at a time — "weekdays, 7 to
-   * 6" is five drags, or one with the daily difference off. So the pointer that opens a run decides what
-   * the whole run does (`paintTo`: an ON cell starts an erase, an OFF cell starts a fill) and every cell it
-   * crosses is set to that, which is how every calendar and spreadsheet behaves.
-   *
-   * `setPointerCapture` on the first cell is what makes the drag survive leaving that button; the cells it
-   * passes over are found with `elementFromPoint`, so this works with a mouse, a trackpad and a finger.
-   * Each cell stays a real <button> with `aria-pressed`, so a click and the keyboard are untouched.
-   */
-  let paintTo = $state<boolean | null>(null)
-  function paintStart(e: PointerEvent, row: number, hour: number) {
-    if (e.button !== 0 && e.pointerType === 'mouse') return
-    paintTo = !(tripGrid[row]?.[hour] ?? false)
-    setCell(row, hour, paintTo)
-    ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
-  }
-  function paintOver(e: PointerEvent) {
-    if (paintTo == null) return
-    const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null
-    const cell = el?.closest?.('[data-testid="company-trip-cell"]') as HTMLElement | null
-    if (!cell) return
-    const row = Number(cell.dataset.row)
-    const hour = Number(cell.dataset.hour)
-    if (Number.isFinite(row) && Number.isFinite(hour)) setCell(row, hour, paintTo)
-  }
-  const paintEnd = () => { paintTo = null }
-
-  async function confirmTrips() {
+  /** The week the panel drew, on its way to the engine. `tripConfig` rides on POST /company. */
+  async function confirmTrips(payload: { matrix: boolean[][]; weeklyTravelDistance_km: number;
+                                         dailyDistinction: boolean; activeDays: string[] }) {
     if (!tripOpen) return
     posting = true
     tripMsg = null
     dirty = true
     try {
-      // Back to OL_Days order for the engine.
-      const matrix = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => false))
-      for (let row = 0; row < 7; row++) {
-        for (let h = 0; h < 24; h++) {
-          if (tripDays.includes(DAY_NAMES[row])) matrix[DAY_INDEX[row]][h] = tripGrid[row][h]
-        }
-      }
-      const res = await postCompany(dataset, gcId, {}, {
-        vehicleType: tripOpen, matrix, weeklyTravelDistance_km: tripKm,
-        dailyDistinction: tripDaily, activeDays: tripDays,
-      })
+      const res = await postCompany(dataset, gcId, {}, { vehicleType: tripOpen, ...payload })
       const applied = (res as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
-      const c = (res as { company?: CompanyDoc }).company
-      if (c) { doc = c; syncValues(c) }
+      const doc2 = (res as { company?: CompanyDoc }).company
+      if (doc2) { doc = doc2; syncValues(doc2) }
       onresults?.(res)
       tripMsg = tf('company.trip.applied', { n: applied?.vehiclesChanged ?? 0 })
     } catch (e: unknown) {
@@ -371,11 +310,10 @@
     try {
       const res = await postCompany(dataset, gcId, {}, { reset: true })
       const applied = (res as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
-      const c = (res as { company?: CompanyDoc }).company
-      if (c) { doc = c; syncValues(c) }
+      const doc2 = (res as { company?: CompanyDoc }).company
+      if (doc2) { doc = doc2; syncValues(doc2) }
       onresults?.(res)
       tripMsg = tf('company.trip.reset', { n: applied?.vehiclesChanged ?? 0 })
-      if (tripOpen) openTrips(ctl(`button_openVehicleTripsConfigurationMenu_${tripOpen.toLowerCase()}`)!)
     } catch (e: unknown) {
       tripMsg = e instanceof Error ? e.message : String(e)
     } finally {
@@ -385,47 +323,6 @@
 
   const working = $derived(busy || posting)
 </script>
-
-{#snippet controlRow(c: CompanyControl, label: string)}
-  {#if c.kind === 'slider'}
-    <div>
-      <Slider def={{ id: c.id, label, unit: c.unit ?? '', min: c.min ?? 0, max: c.max ?? 1, step: c.step ?? 1 }}
-              value={values[c.id] ?? c.value ?? 0}
-              oninput={onControlInput} />
-    </div>
-  {:else if c.kind === 'radio'}
-    <!-- G5-B3: a LIVE radio. An option the engine cannot build is disabled INSIDE the live control,
-         with its reason spelled out underneath — the control works, that one choice does not. Never
-         colour alone: the refused option carries a lock glyph and the reason as text. -->
-    <div>
-      <div class="text-xs font-semibold text-text">{label}</div>
-      <div class="mt-1">
-        <!-- A2: the loose pill row became the app's one choice-list shape. The refused option keeps its
-             lock glyph and its hatched fill inside the strip, and the reason stays underneath. -->
-        <SegmentedControl
-          as="radio"
-          layout="column"
-          size="sm"
-          ariaLabel={label}
-          testid="company-radio"
-          value={values[c.id] ?? c.value ?? 0}
-          onselect={(v) => onControlInput(c.id, v)}
-          options={(c.options ?? []).map((o, i) => ({
-            value: i,
-            label: o,
-            disabled: (c.disabledOptions ?? []).includes(i),
-            testid: 'company-radio-option',
-          }))} />
-      </div>
-    </div>
-  {:else}
-    <div>
-      <Checkbox def={{ id: c.id, label }}
-                value={values[c.id] ?? c.value ?? 0}
-                oninput={onControlInput} />
-    </div>
-  {/if}
-{/snippet}
 
 {#snippet scenarioInfoBtn(opt: { label: string })}
   <!-- The ⓘ per scenario row, exactly as ControlPanel places it: inside the segment's own box, so it stays
@@ -561,28 +458,7 @@
                 {/each}
               </select>
 
-              <table class="cap__table mt-3" aria-label={t('company.cap.aria')}>
-                <thead>
-                  <tr><th scope="col">{t('company.cap.colType')}</th><th scope="col">{t('company.cap.colStatus')}</th><th scope="col">{t('company.cap.colValue')}</th></tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <th scope="row">{t('company.capacity.physical')}</th>
-                    <td>{capStatus(doc?.physicalCapacity_kW)}</td>
-                    <td class="cap__num">{fmt1(doc?.physicalCapacity_kW)} kW</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{t('company.capacity.delivery')}</th>
-                    <td>{capStatus(doc?.contractedDelivery_kW)}</td>
-                    <td class="cap__num">{fmt1(doc?.contractedDelivery_kW)} kW</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{t('company.capacity.feedin')}</th>
-                    <td>{capStatus(doc?.contractedFeedin_kW)}</td>
-                    <td class="cap__num">{fmt1(doc?.contractedFeedin_kW)} kW</td>
-                  </tr>
-                </tbody>
-              </table>
+              <div class="mt-3"><CompanyCapacityTable {doc} /></div>
             </div>
           {/if}
         </section>
@@ -629,7 +505,7 @@
               <div class="fold__body">
               <div class="space-y-4" class:opacity-60={working}>
                 {#each rows as c (c.id)}
-                  {@render controlRow(c, c.label)}
+                  <CompanyControlRow control={c} label={c.label} value={values[c.id] ?? c.value ?? 0} oninput={onControlInput} />
                 {/each}
               </div>
 
@@ -653,7 +529,7 @@
                     </div>
                     <div class="mt-2 space-y-3" class:opacity-60={working}>
                       {#each vrows as c (c.id)}
-                        {@render controlRow(c, shortLabel(c.label))}
+                        <CompanyControlRow control={c} label={shortLabel(c.label)} value={values[c.id] ?? c.value ?? 0} oninput={onControlInput} />
                       {/each}
                     </div>
                   </div>
@@ -667,77 +543,24 @@
 
       </aside>
 
-        <!-- G5-B5: DE RIJTIJDEN-CONFIGURATOR, NAAST DE RAIL. Het 7x24-weekrooster IS het besturingselement:
-             elk vakje is een uur, en je verft een reeks door met ingedrukte muisknop over de vakjes te slepen.
-             Hij stond ONDER de Transport-stapel, waar hij de halve kolom wegduwde en zelf onder de vouw viel;
-             hij hoort naast de knop die hem opent, over het bord heen — zoals het origineel hem ook los van
-             de schuiven zet. -->
-          {#if tripOpen}
-          <section class="lux-panel trip lux-scroll" data-testid="company-trip-dialog" data-vehicle={tripOpen}
-                   aria-label={t('company.trip.heading')}>
-              <h3 class="stack__title stack__title--plain">{t('company.trip.heading')}</h3>
-              <p class="text-xs text-muted">{t('company.trip.explain')}</p>
-              <label class="mt-2 flex items-center gap-2 text-xs text-text">
-                <input type="checkbox" bind:checked={tripDaily} data-testid="company-trip-daily" />
-                {t('company.trip.perDay')}
-              </label>
-              <div class="mt-2 overflow-x-auto">
-                <table class="border-separate border-spacing-[1px] text-xs">
-                  <thead>
-                    <tr><th class="pr-1 text-right font-normal text-faint"></th>
-                      {#each Array(24) as _, h (h)}<th class="w-3 font-normal text-faint">{h % 6 === 0 ? h : ''}</th>{/each}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {#each DAY_LABELS as d, row (d)}
-                      <tr>
-                        <th class="pr-1 text-right font-normal text-faint">
-                          <label class="flex items-center justify-end gap-1">
-                            <input type="checkbox" class="scale-75" data-testid="company-trip-day" data-day={DAY_NAMES[row]}
-                                   checked={tripDays.includes(DAY_NAMES[row])} disabled={!tripDaily}
-                                   onchange={() => (tripDays = tripDays.includes(DAY_NAMES[row])
-                                     ? tripDays.filter((x) => x !== DAY_NAMES[row]) : [...tripDays, DAY_NAMES[row]])} />
-                            {d}
-                          </label>
-                        </th>
-                        {#each Array(24) as _, h (h)}
-                          <td>
-                            <button type="button" aria-label={`${d} ${h}:00`} aria-pressed={tripGrid[row]?.[h] ?? false}
-                                    data-testid="company-trip-cell" data-row={row} data-hour={h}
-                                    disabled={!tripDays.includes(DAY_NAMES[row])}
-                                    class="trip-cell" class:is-on={tripGrid[row]?.[h] ?? false}
-                                    onpointerdown={(e) => paintStart(e, row, h)}
-                                    onpointermove={paintOver}
-                                    onpointerup={paintEnd}
-                                    onpointercancel={paintEnd}
-                                    onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCell(row, h, !(tripGrid[row]?.[h] ?? false)) } }}></button>
-                          </td>
-                        {/each}
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
-              </div>
-              <div class="mt-2 flex flex-wrap items-end gap-2">
-                <label class="text-xs text-text">{t('company.trip.weekKm')}
-                  <input type="number" min="0" step="10" bind:value={tripKm} data-testid="company-trip-km"
-                         class="ml-1 w-24 rounded-md border border-border bg-surface px-2 py-1 text-sm text-text" />
-                </label>
-                <button type="button" class="lux-btn lux-btn--sm lux-btn--primary" data-testid="company-trip-confirm"
-                        disabled={working || tripKm <= 0} onclick={confirmTrips}>{t('company.trip.confirm')}</button>
-                {#if tripResetCtl?.served && tripResetCtl.value}
-                  <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-trip-reset"
-                          disabled={working} onclick={resetTrips}>{tripResetCtl.label}</button>
-                {/if}
-                <button type="button" class="lux-btn lux-btn--sm lux-btn--ghost" data-testid="company-trip-cancel"
-                        onclick={() => { tripOpen = null; tripMsg = null }}>{t('company.trip.cancel')}</button>
-              </div>
-              {#if tripKm <= 0}
-                <p class="mt-1 text-xs text-muted">{t('company.trip.zeroKm')}</p>
-              {/if}
-              {#if tripMsg}<p class="mt-1 text-xs text-text" data-testid="company-trip-msg">{tripMsg}</p>{/if}
-            </section>
-          {/if}
+        <!-- DE RIJTIJDEN-CONFIGURATOR, NAAST DE RAIL. Het 7x24-weekrooster IS het besturingselement: elk
+           vakje is een uur, en je verft een reeks door met ingedrukte muisknop over de vakjes te slepen.
+           Hij stond ONDER de Transport-stapel, waar hij de halve kolom wegduwde en zelf onder de vouw viel;
+           hij hoort naast de knop die hem opent, over het bord heen — zoals het origineel hem ook los van
+           de schuiven zet. Het paneel tekent zichzelf; dit bestand zegt alleen waar het hangt. -->
+      {#if tripOpen}
+        <div class="tripwrap">
+          <TripConfigDialog vehicleType={tripOpen}
+                            stored={tripOpenCtls.find((c) => c.vehicleType === tripOpen)?.stored}
+                            resetAvailable={!!(tripResetCtl?.served && tripResetCtl.value)}
+                            resetLabel={tripResetCtl?.label ?? ''}
+                            {working}
+                            message={tripMsg}
+                            onconfirm={confirmTrips}
+                            onreset={resetTrips}
+                            onclose={() => { tripOpen = null; tripMsg = null }} />
+        </div>
+      {/if}
 
       <!-- ── RECHTS: HET GRAFIEKBORD ────────────────────────────────────────────────────────────────────────
            Waar het origineel twee vaste resultatenpanelen had, staat nu een bord: net zoveel grafieken als je
@@ -814,20 +637,6 @@
   .portal__run { flex: 1 1 auto; display: flex; justify-content: center; min-width: 0; }
   .portal__back { flex: none; }
   .portal__busy { font-size: var(--lux-text-xs); font-weight: 700; }
-  .cap__table { border-collapse: collapse; font-size: var(--lux-text-xs); width: 100%; }
-  .cap__table th, .cap__table td {
-    padding: 2px var(--lux-space-2);
-    text-align: left;
-    border-bottom: 1px solid var(--lux-border);
-  }
-  .cap__table thead th {
-    font-weight: 700;
-    color: var(--lux-text-muted);
-    background: var(--lux-surface-2);
-    white-space: nowrap;
-  }
-  .cap__table tbody th { font-weight: 400; color: var(--lux-text); }
-  .cap__num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 
   .who__kicker {
     font-size: var(--lux-text-xs);
@@ -887,15 +696,6 @@
     text-transform: uppercase;
     color: var(--lux-text);
   }
-  /* Koppen die geen stapelnaam zijn (de aansluiting, het scenario) blijven in de bodyfont: de blokletter is
-     voor de vier stapels van het origineel. */
-  .fold__head--plain .fold__name {
-    font-family: var(--lux-font-heading);
-    font-size: var(--lux-text-sm);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: var(--lux-text-muted);
-  }
   .fold__body { padding: 0 var(--lux-space-3) var(--lux-space-3); }
 
   /* Het scherm: links de rail, rechts de twee panelen. Onder lg stapelt alles. */
@@ -908,17 +708,16 @@
   /* DE RIJTIJDEN-CONFIGURATOR. Hij hangt naast de rail, over het bord heen: de knop die hem opent staat in
      de Transport-stapel links, dus daar moet hij ook opengaan. Onder `lg` is er geen rail om naast te
      hangen en valt hij terug in de kolom, waar alles stapelt. */
-  .trip { padding: var(--lux-space-3); }
   @media (min-width: 1024px) {
-    .trip {
+    .tripwrap {
       position: absolute;
       left: calc(var(--lux-rail-left-w) + var(--lux-space-3));
       top: 0;
       z-index: 2;
       width: min(560px, calc(100% - var(--lux-rail-left-w) - var(--lux-space-4)));
       max-height: 100%;
-      overflow-y: auto;
-      box-shadow: var(--lux-shadow-3);
+      display: flex;
+      filter: drop-shadow(0 8px 24px rgb(0 0 0 / 0.35));
     }
   }
 
@@ -939,28 +738,8 @@
     .portal__wide { grid-column: 1 / -1; }
   }
 
-  .stack__title {
-    display: flex;
-    align-items: center;
-    gap: var(--lux-space-2);
-    margin-bottom: var(--lux-space-2);
-    font-family: var(--lux-font-display);
-    font-size: var(--lux-text-lg);
-    line-height: 1.1;
-    text-transform: uppercase;
-    color: var(--lux-text);
-  }
   /* Koppen die geen stapelnaam zijn (scenario, aansluitingskeuze, rijtijden, overige) blijven in de bodyfont:
      de blokletter is voor de drie stapels van het origineel. */
-  .stack__title--plain {
-    display: block;
-    font-family: var(--lux-font-heading);
-    font-size: var(--lux-text-sm);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--lux-text-muted);
-  }
   .stack__icon {
     display: inline-flex;
     align-items: center;
@@ -985,34 +764,4 @@
   }
 
 
-  /* E4 — the trip grid, the one place in this file where colour was the only thing that said "on".
-     It used to be an accent background with a hardcoded fallback versus `bg-transparent` on a 12x12 px
-     cell; the E0 audit listed it as colour-only defect 11, and that fallback was Tailwind's default blue,
-     a colour that exists nowhere in LUX. Now an ON hour carries three cues — accent fill, a diagonal hatch,
-     and a stronger border — so the week pattern reads in greyscale and under every CVD type; aria-pressed
-     already carried it for screen readers.
-     Cells are 14 px (were 12): 24 columns at a 15 px pitch = 360 px, which still fits the 440 px right
-     dock next to the day-label column. The 2 px corner is deliberately off the radius scale — the smallest
-     token step (6 px) is 43 % of a 14 px cell and would turn the hour grid into a row of dots. */
-  .trip-cell {
-    width: 14px;
-    height: 14px;
-    padding: 0;
-    border: 1px solid var(--lux-border);
-    /* House corner shape (A-35). These are real clickable buttons (24x7 hour grid), so they follow
-       the rule; at a 2px radius on a 14px cell the notch is near-invisible, which is the intent. */
-    border-radius: 2px 0 2px 2px;
-    background: transparent;
-    cursor: pointer;
-  }
-  .trip-cell:disabled { opacity: 0.4; cursor: not-allowed; }
-  .trip-cell.is-on {
-    background-color: var(--lux-accent-fill);
-    background-image: repeating-linear-gradient(
-      45deg,
-      transparent 0 2px,
-      color-mix(in srgb, var(--lux-on-accent) 70%, transparent) 2px 3px
-    );
-    border-color: var(--lux-accent-strong);
-  }
 </style>

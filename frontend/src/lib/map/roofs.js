@@ -93,19 +93,19 @@ async function ensureThree() {
  * could get stuck in exactly the wrong order, after which every later call received that dead promise
  * and 3D+ never came up again. Loading twice is waste; never loading again is a bug.
  */
-export async function showRoofs(map, dataset, kleur, force = false) {
+export async function showRoofs(map, dataset, color, force = false) {
   if (!map) return false
   // Already on for this area? Then there is nothing to do — UNLESS the caller knows the data itself
   // changed. A scenario can pause or resume a connection, and the building should then disappear from
   // or appear on the map without anyone touching the view. The server decides that (`isDrawn`), so the
   // only way to notice is to fetch again.
   if (!force && curLayer && curDataset === dataset && map.getLayer(LAYER_ID)) return true
-  const my = ++mountSeq
+  const mySeq = ++mountSeq
   try {
     await ensureThree()
-    if (my !== mountSeq) return false
+    if (mySeq !== mountSeq) return false
     const payload = await getBuildings3d(dataset)
-    if (my !== mountSeq) return false   // a newer mount has started; this one leaves the map alone
+    if (mySeq !== mountSeq) return false   // a newer mount has started; this one leaves the map alone
     const built = buildGeometry(payload)
     if (!built) return false            // this area has no 3D geometry: 3D+ falls back to the extrusion
     const { group, mesh: builtMesh, pandIds, vertPand, anchor, fanFallbacks, heights } = built
@@ -115,7 +115,7 @@ export async function showRoofs(map, dataset, kleur, force = false) {
     //
     // COLOUR LIVES IN THE VERTICES, NOT THE MATERIAL. `vertexColors` multiplies the vertex colour by
     // `material.color`, so that must be WHITE — otherwise every building colour would be tinted again
-    // on top of it. The `kleur` argument is now the FALLBACK colour (no map layer = everything accent).
+    // on top of it. The `color` argument is now the FALLBACK colour (no map layer = everything accent).
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: true })
     const edgeMat = new THREE.LineBasicMaterial({ color: 0x0b0f15 })
     builtMesh.material = mat
@@ -130,9 +130,9 @@ export async function showRoofs(map, dataset, kleur, force = false) {
     if (typeof window !== 'undefined') {
       window.__zeroRoofs = { dataset, panden: pandIds.length, triangles: vertPand.length / 3, fanFallbacks }
     }
-    applyColorSpec(lastColorSpec ?? { colors: null, fallback: kleur || '#007e84' })
+    applyColorSpec(lastColorSpec ?? { colors: null, fallback: color || '#007e84' })
 
-    if (my !== mountSeq) return false   // last chance to back off before touching the map
+    if (mySeq !== mountSeq) return false   // last chance to back off before touching the map
     dropLayer(map)                      // only now remove the previous layer — no mountSeq bump: this IS the new mount
     curLayer = makeLayer(anchor, group)
     // Added LAST, so ABOVE the cable lines and the congestion/outage overlays (which are added later and
@@ -141,9 +141,9 @@ export async function showRoofs(map, dataset, kleur, force = false) {
     map.addLayer(curLayer)
     curDataset = dataset
     return true
-  } catch (e) {
-    if (my !== mountSeq) return false   // superseded by a newer mount: don't clean up its layer
-    console.error('roofs.js: loading 3D+ roofs failed —', e)
+  } catch (error) {
+    if (mySeq !== mountSeq) return false   // superseded by a newer mount: don't clean up its layer
+    console.error('roofs.js: loading 3D+ roofs failed —', error)
     // Clean up: onAdd may have been half-done (it creates the lights before the renderer, and the
     // renderer is exactly what fails if the WebGL context is gone). Leaving the lights in place would
     // make setRoofSun think there's something to light and keep requesting frames for a missing layer.
@@ -216,7 +216,7 @@ function applyColorSpec(spec) {
     window.__zeroRoofs.fallback = spec.fallback
   }
   const arr = colorAttr.array
-  const c = new THREE.Color()
+  const color = new THREE.Color()
   // One Color object per BUILDING, not per vertex: an area with 50,000 triangle vertices would
   // otherwise parse the same CSS string 50,000 times. `null` in the table = this building falls back.
   const fallback = new THREE.Color()
@@ -224,14 +224,14 @@ function applyColorSpec(spec) {
   const rgb = pandIds.map((pid) => {
     const hex = spec.colors ? spec.colors[pid] : null
     if (!hex) return null
-    c.set(hex)
-    return [c.r, c.g, c.b]
+    color.set(hex)
+    return [color.r, color.g, color.b]
   })
-  for (let v = 0; v < vertPand.length; v++) {
-    const p = vertPand[v]
-    const t = p >= 0 ? rgb[p] : null
-    if (t) { arr[v * 3] = t[0]; arr[v * 3 + 1] = t[1]; arr[v * 3 + 2] = t[2] }
-    else { arr[v * 3] = fallback.r; arr[v * 3 + 1] = fallback.g; arr[v * 3 + 2] = fallback.b }
+  for (let vertexIndex = 0; vertexIndex < vertPand.length; vertexIndex++) {
+    const pandIndex = vertPand[vertexIndex]
+    const rgbTriple = pandIndex >= 0 ? rgb[pandIndex] : null
+    if (rgbTriple) { arr[vertexIndex * 3] = rgbTriple[0]; arr[vertexIndex * 3 + 1] = rgbTriple[1]; arr[vertexIndex * 3 + 2] = rgbTriple[2] }
+    else { arr[vertexIndex * 3] = fallback.r; arr[vertexIndex * 3 + 1] = fallback.g; arr[vertexIndex * 3 + 2] = fallback.b }
   }
   colorAttr.needsUpdate = true
   return true
@@ -255,17 +255,17 @@ export function setRoofSun(map, sun) {
   return true
 }
 
-function applySunToLights({ amb, dir }, sun) {
-  amb.color.set(sun.ambientHex)
-  amb.intensity = sun.ambientIntensity
-  dir.color.set(sun.sunHex)
-  dir.intensity = sun.sunIntensity
+function applySunToLights({ ambient, directional }, sun) {
+  ambient.color.set(sun.ambientHex)
+  ambient.intensity = sun.ambientIntensity
+  directional.color.set(sun.sunHex)
+  directional.intensity = sun.sunIntensity
   // (east, north, up) = (x, y, z) in this model, so: azimuth from north clockwise, elevation above it.
   // three.js points a DirectionalLight FROM `position` TOWARD the origin, so this is the direction the
   // sun STANDS IN — the same meaning the old fixed vector had.
-  const el = (sun.elevation * Math.PI) / 180
-  const az = (sun.azimuth * Math.PI) / 180
-  dir.position.set(Math.cos(el) * Math.sin(az), Math.cos(el) * Math.cos(az), Math.sin(el))
+  const elevationRad = (sun.elevation * Math.PI) / 180
+  const azimuthRad = (sun.azimuth * Math.PI) / 180
+  directional.position.set(Math.cos(elevationRad) * Math.sin(azimuthRad), Math.cos(elevationRad) * Math.cos(azimuthRad), Math.sin(elevationRad))
 }
 
 // ── FROM /buildings-3d TO A MESH ───────────────────────────────────────────────────────────────────
@@ -315,12 +315,12 @@ function buildGeometry(payload) {
   const toLocal = (ring) => {
     const closed = ring.length > 3 && samePoint(ring[0], ring[ring.length - 1])
     return (closed ? ring.slice(0, -1) : ring)
-      .map((p) => [(p[1] - lon0) * mPerDegLon, (p[0] - lat0) * M_PER_DEG_LAT, p[2] - SINK_M])
+      .map((point) => [(point[1] - lon0) * mPerDegLon, (point[0] - lat0) * M_PER_DEG_LAT, point[2] - SINK_M])
   }
 
   let fanFallbacks = 0
-  for (const b of buildings) {
-    const surfaces = b?.surfaces ?? []
+  for (const building of buildings) {
+    const surfaces = building?.surfaces ?? []
     if (!surfaces.length) continue
     const pandIndex = pandIds.length
     let wrote = false
@@ -336,7 +336,7 @@ function buildGeometry(payload) {
       //
       // The height comes from the RAW ring: `toLocal` subtracts SINK_M to avoid z-fighting, and that is a
       // drawing trick with no business being in a building height.
-      for (const p of surface.outer ?? []) if (p[2] > top) top = p[2]
+      for (const point of surface.outer ?? []) if (point[2] > top) top = point[2]
       // To local metres first, only then triangulate: that way the split happens in a space where both
       // axes share a unit. In degrees x is squeezed ~1.6x relative to y at this latitude, which skews the
       // angles the ear clipping decides on.
@@ -349,22 +349,22 @@ function buildGeometry(payload) {
       // HOLES. A roof surface with installations on it arrives as outline + openings; without them it
       // would be paved over. `pts` is the outline followed by each hole, because that is the order the ear
       // clipper returns its indices in.
-      const holes = (surface.holes ?? []).map(toLocal).filter((h) => h.length >= 3)
+      const holes = (surface.holes ?? []).map(toLocal).filter((hole) => hole.length >= 3)
       const pts = holes.length ? [...outer, ...holes.flat()] : outer
-      const tris = triangulate(outer, holes)
-      if (!tris) fanFallbacks++
+      const triangles = triangulate(outer, holes)
+      if (!triangles) fanFallbacks++
       // The fan fallback knows no holes: better a paved-over roof than a hole in the building.
-      for (const [a, c, d] of tris ?? fan(outer)) {
-        positions.push(pts[a][0], pts[a][1], pts[a][2])
-        positions.push(pts[c][0], pts[c][1], pts[c][2])
-        positions.push(pts[d][0], pts[d][1], pts[d][2])
+      for (const [i0, i1, i2] of triangles ?? fan(outer)) {
+        positions.push(pts[i0][0], pts[i0][1], pts[i0][2])
+        positions.push(pts[i1][0], pts[i1][1], pts[i1][2])
+        positions.push(pts[i2][0], pts[i2][1], pts[i2][2])
         pandOfVertex.push(pandIndex, pandIndex, pandIndex)
         wrote = true
       }
     }
     if (wrote) {
-      pandIds.push(String(b.id ?? ''))
-      if (top > 0) heights[String(b.id ?? '')] = top
+      pandIds.push(String(building.id ?? ''))
+      if (top > 0) heights[String(building.id ?? '')] = top
     }
   }
   if (!positions.length) return null
@@ -396,30 +396,30 @@ function buildGeometry(payload) {
  * squashes the surface least — along the other two axes the shape, and so the concavity, is preserved.
  */
 function triangulate(pts, holes = []) {
-  const n = pts.length
-  if (n === 3 && !holes.length) return [[0, 1, 2]]
+  const count = pts.length
+  if (count === 3 && !holes.length) return [[0, 1, 2]]
   // Newell: sum the edges; works even when the ring isn't exactly planar (and it never entirely is).
   let nx = 0, ny = 0, nz = 0
-  for (let i = 0; i < n; i++) {
-    const a = pts[i], b = pts[(i + 1) % n]
-    nx += (a[1] - b[1]) * (a[2] + b[2])
-    ny += (a[2] - b[2]) * (a[0] + b[0])
-    nz += (a[0] - b[0]) * (a[1] + b[1])
+  for (let index = 0; index < count; index++) {
+    const point1 = pts[index], point2 = pts[(index + 1) % count]
+    nx += (point1[1] - point2[1]) * (point1[2] + point2[2])
+    ny += (point1[2] - point2[2]) * (point1[0] + point2[0])
+    nz += (point1[0] - point2[0]) * (point1[1] + point2[1])
   }
   const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz)
   if (ax + ay + az < 1e-12) return null   // degenerate surface with no area
   // Drop the axis with the largest normal component; the other two carry the shape. Outline and holes must
   // go through the SAME projection, or they no longer lie in the same flat plane.
   const project = az >= ax && az >= ay
-    ? (p) => new THREE.Vector2(p[0], p[1])
+    ? (point) => new THREE.Vector2(point[0], point[1])
     : ax >= ay
-      ? (p) => new THREE.Vector2(p[1], p[2])
-      : (p) => new THREE.Vector2(p[2], p[0])
+      ? (point) => new THREE.Vector2(point[1], point[2])
+      : (point) => new THREE.Vector2(point[2], point[0])
   try {
     // The indices this returns run over the outline FOLLOWED BY each hole, in this order — the caller
     // builds its vertex list exactly that way.
-    const tris = THREE.ShapeUtils.triangulateShape(pts.map(project), holes.map((h) => h.map(project)))
-    return tris.length ? tris : null
+    const triangles = THREE.ShapeUtils.triangulateShape(pts.map(project), holes.map((hole) => hole.map(project)))
+    return triangles.length ? triangles : null
   } catch {
     return null   // the caller falls back to the fan: better something rough than a hole in the building
   }
@@ -428,11 +428,11 @@ function triangulate(pts, holes = []) {
 /** Area of a ring in 3D (Newell). Zero for vertices that are all collinear. */
 function area3d(pts) {
   let nx = 0, ny = 0, nz = 0
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i], b = pts[(i + 1) % pts.length]
-    nx += (a[1] - b[1]) * (a[2] + b[2])
-    ny += (a[2] - b[2]) * (a[0] + b[0])
-    nz += (a[0] - b[0]) * (a[1] + b[1])
+  for (let index = 0; index < pts.length; index++) {
+    const point1 = pts[index], point2 = pts[(index + 1) % pts.length]
+    nx += (point1[1] - point2[1]) * (point1[2] + point2[2])
+    ny += (point1[2] - point2[2]) * (point1[0] + point2[0])
+    nz += (point1[0] - point2[0]) * (point1[1] + point2[1])
   }
   return Math.hypot(nx, ny, nz) / 2
 }
@@ -440,42 +440,42 @@ function area3d(pts) {
 /** Fallback when triangulation fails. Rough on a concave ring, but better than a missing surface. */
 function fan(pts) {
   const out = []
-  for (let i = 1; i + 1 < pts.length; i++) out.push([0, i, i + 1])
+  for (let index = 1; index + 1 < pts.length; index++) out.push([0, index, index + 1])
   return out
 }
 
-const samePoint = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9 && Math.abs(a[2] - b[2]) < 1e-6
+const samePoint = (point1, point2) => Math.abs(point1[0] - point2[0]) < 1e-9 && Math.abs(point1[1] - point2[1]) < 1e-9 && Math.abs(point1[2] - point2[2]) < 1e-6
 
 function makeLayer(anchorLngLat, group) {
-  const mc = maplibregl.MercatorCoordinate.fromLngLat({ lng: anchorLngLat[0], lat: anchorLngLat[1] }, 0)
-  const s = mc.meterInMercatorCoordinateUnits()
+  const mercatorCoord = maplibregl.MercatorCoordinate.fromLngLat({ lng: anchorLngLat[0], lat: anchorLngLat[1] }, 0)
+  const scale = mercatorCoord.meterInMercatorCoordinateUnits()
   return {
     id: LAYER_ID, type: 'custom', renderingMode: '3d',
-    onAdd(m, gl) {
+    onAdd(map, gl) {
       this.camera = new THREE.Camera()
       this.scene = new THREE.Scene()
       // The two lights are CREATED here but no longer AIMED here: their colour, strength and direction
       // come from setRoofSun(), and the last sun that was set is applied immediately so 3D+ comes up at
       // the clock's current position. With no clock yet: FALLBACK_SUN (south, 45°).
-      const amb = new THREE.AmbientLight(0xffffff, 1.7)
-      const zon = new THREE.DirectionalLight(0xfff6ea, 1.3)
-      curLights = { amb, dir: zon }
+      const ambientLight = new THREE.AmbientLight(0xffffff, 1.7)
+      const directionalLight = new THREE.DirectionalLight(0xfff6ea, 1.3)
+      curLights = { ambient: ambientLight, directional: directionalLight }
       applySunToLights(curLights, lastSun || FALLBACK_SUN)
-      this.scene.add(amb)
-      this.scene.add(zon)
+      this.scene.add(ambientLight)
+      this.scene.add(directionalLight)
       this.scene.add(group)
-      this.renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true })
+      this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true })
       this.renderer.autoClear = false
-      this.map = m
+      this.map = map
     },
     render(gl, args) {
       // model: anchor in mercator + metres->mercator scale; (east, north, up) -> (+x, -y, +z)
       const model = new THREE.Matrix4()
-        .makeTranslation(mc.x, mc.y, mc.z)
-        .multiply(new THREE.Matrix4().makeScale(s, -s, s))
-      const arr = args && args.defaultProjectionData ? args.defaultProjectionData.mainMatrix : args
-      const proj = new THREE.Matrix4().fromArray(arr)
-      this.camera.projectionMatrix = proj.multiply(model)
+        .makeTranslation(mercatorCoord.x, mercatorCoord.y, mercatorCoord.z)
+        .multiply(new THREE.Matrix4().makeScale(scale, -scale, scale))
+      const matrixArray = args && args.defaultProjectionData ? args.defaultProjectionData.mainMatrix : args
+      const projectionMatrix = new THREE.Matrix4().fromArray(matrixArray)
+      this.camera.projectionMatrix = projectionMatrix.multiply(model)
       this.renderer.resetState()
       this.renderer.render(this.scene, this.camera)
     },

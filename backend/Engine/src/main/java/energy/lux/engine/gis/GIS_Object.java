@@ -32,7 +32,8 @@ public class GIS_Object extends Agent {
     public String p_defaultLineColorString;
     public String p_defaultLineStyleString;
     public ArrayList<GridConnection> c_containedGridConnections = new ArrayList<>();
-
+    public List<GridNode> containedGridNodes = new ArrayList<>();
+    
     // ---- AdditionalClassCode ----
     public static void forceSetOwner(Agent agent, AgentArrayList pop) throws Exception {
         Agent owner = pop.getOwner();

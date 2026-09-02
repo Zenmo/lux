@@ -35,7 +35,8 @@
   import { bucketsFor, overlayDef, projectTypeOf, ordinalOf } from '../../overlays'
   import { t, tf } from '../../i18n/labels'
 
-  let { geo = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
+  let { geo = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null,
+    drawing = null } = $props()
 
   let container
   let map = null
@@ -44,8 +45,8 @@
   const currentTheme = () => document.documentElement.getAttribute('data-theme') || 'dark'
 
   function tok(name, fallback) {
-    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-    return v || fallback
+    const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+    return value || fallback
   }
 
   // Every map layer colour comes from a named palette in lux/dataviz-tokens.css: one definition per ramp,
@@ -70,7 +71,7 @@
     grijs:     { tiles: ['https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png'], attr: t('map.attr.pdokGrey'), bg: '#e8e5dd', dim: 1 },
     luchtfoto: { tiles: ['https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_ortho25/EPSG:3857/{z}/{x}/{y}.jpeg'], attr: t('map.attr.pdokAerial'), bg: '#c2c6b6', dim: 1 },
   }
-  const base = (b) => BASES[b] || BASES.dark
+  const base = (basemapKey) => BASES[basemapKey] || BASES.dark
 
   // Voltage encoding, colourblind-safe: colour + width + dash together carry the voltage class.
   // [voltage V, label, colour token, width, dash]. Values live in dataviz-tokens.css palette 2; width and
@@ -94,12 +95,12 @@
   // Match expressions on the feature property 'vc' (voltage class). The colour expression is a FUNCTION:
   // dv() reads the stylesheet, so it may only be built at draw time.
   const vcColor = () => {
-    const e = ['match', ['get', 'vc']]
-    VCLASS.forEach(([v, , c]) => { if (v) e.push(v, dv(c)) }); e.push(dv(VCLASS[0][2]))
-    return e
+    const expr = ['match', ['get', 'vc']]
+    VCLASS.forEach(([voltage, , colorToken]) => { if (voltage) expr.push(voltage, dv(colorToken)) }); expr.push(dv(VCLASS[0][2]))
+    return expr
   }
   const vcWidthMatch = ['match', ['get', 'vc']]
-  VCLASS.forEach(([v, , , w]) => { if (v) vcWidthMatch.push(v, w) }); vcWidthMatch.push(VCLASS[0][3])
+  VCLASS.forEach(([voltage, , , width]) => { if (voltage) vcWidthMatch.push(voltage, width) }); vcWidthMatch.push(VCLASS[0][3])
   // Width encodes voltage on the map itself too (not just the legend), scaled with zoom.
   const vcWidth = ['interpolate', ['linear'], ['zoom'], 10, ['*', 0.5, vcWidthMatch], 14, ['*', 0.9, vcWidthMatch], 17, ['*', 1.5, vcWidthMatch]]
   // Unknown load = grey (never invent "0 = low load"). One ramp for the whole app (dataviz-tokens.css palette 4).
@@ -138,14 +139,14 @@
     return { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': base(basemap).bg } }] }
   }
 
-  function applyBase(b) {
+  function applyBase(basemapKey) {
     if (!map) return
-    const s = base(b)
+    const spec = base(basemapKey)
     if (map.getLayer('base')) map.removeLayer('base')
     if (map.getSource('base')) map.removeSource('base')
-    map.addSource('base', { type: 'raster', tiles: s.tiles, tileSize: 256, attribution: s.attr })
-    map.addLayer({ id: 'base', type: 'raster', source: 'base', paint: { 'raster-opacity': s.dim } }, firstOverlayId())
-    if (map.getLayer('bg')) map.setPaintProperty('bg', 'background-color', s.bg)
+    map.addSource('base', { type: 'raster', tiles: spec.tiles, tileSize: 256, attribution: spec.attr })
+    map.addLayer({ id: 'base', type: 'raster', source: 'base', paint: { 'raster-opacity': spec.dim } }, firstOverlayId())
+    if (map.getLayer('bg')) map.setPaintProperty('bg', 'background-color', spec.bg)
     // The basemap was just re-created, so its paint properties reset to default: day/night light needs
     // reapplying (see applySun, point 3) or a basemap swap at night would snap back to full daylight.
     lastGround = null
@@ -155,18 +156,18 @@
   // GeoJSON sources: transformer nodes (points) + building footprints.
   // ratio = engine-computed load (largest peak / capacity) from the bulk/results gridNodes scalars; null
   // without capacity or a computed run — congestion mode colours the model nodes with it.
-  function nodeFC(g) {
+  function nodeFC(geo) {
     const nodeRanks = overlayPaint?.nodeRanks ?? null
     return {
       type: 'FeatureCollection',
       // SUBMV nodes don't belong on the map: they sit at the same location as their parent transformer
       // and aren't something you'd click. Only this source skips them; /geo still delivers them, so the
       // rest of the interface (congestion colouring, filters, the grid layer) can still use them.
-      features: (g?.gridNodes ?? []).filter((n) => n.type !== 'SUBMV').map((n) => {
-        const props = { id: n.id, type: n.type ?? '', ratio: nodeLoads?.[n.id] ?? null }
-        const rank = nodeRanks?.[n.id]
+      features: (geo?.gridNodes ?? []).filter((node) => node.type !== 'SUBMV').map((node) => {
+        const props = { id: node.id, type: node.type ?? '', ratio: nodeLoads?.[node.id] ?? null }
+        const rank = nodeRanks?.[node.id]
         if (rank) props.ovl = rank
-        return { type: 'Feature', geometry: { type: 'Point', coordinates: [n.lon, n.lat] }, properties: props }
+        return { type: 'Feature', geometry: { type: 'Point', coordinates: [node.lon, node.lat] }, properties: props }
       }),
     }
   }
@@ -179,7 +180,7 @@
   // a building is that building on the map, and this layer draws nothing else. The GIS assets (charger,
   // solar farm, wind farm, battery) keep their own fill layers (`gis-assets`, below) and were never part
   // of this fallback.
-  const netFC = (n) => n && n.type === 'FeatureCollection' ? n : { type: 'FeatureCollection', features: [] }
+  const netFC = (net) => net && net.type === 'FeatureCollection' ? net : { type: 'FeatureCollection', features: [] }
 
   // Map layers: App supplies `overlayPaint` = { id, ranks:{pandid->rank}, rankList:[rank…],
   // widths:{rank->lineWidth}, nodeRanks?:{nodeId->rank} }. Rank is 1..n from lib/overlays.ts; a missing
@@ -195,7 +196,7 @@
   // and 3D+ can no longer disagree about the set. One filter remains here: a ring with too few points to
   // be a surface. `/geo` returns `polygon: null` when the WKT was missing or unreadable, and such a
   // building can't be drawn — its connections do still exist, but since #157 nothing draws them either.
-  const drawnBuildings = (g) => (g?.buildings ?? []).filter((b) => (b.polygon?.length ?? 0) > 2)
+  const drawnBuildings = (geo) => (geo?.buildings ?? []).filter((building) => (building.polygon?.length ?? 0) > 2)
 
   // Adds rank + hatch as a feature property; MapLibre can't use feature-state in layout props, so the
   // property travels with the data (162 and 658 features respectively — negligible).
@@ -210,22 +211,22 @@
   // `/geo` delivers every ring as [[lat, lon], …]; GeoJSON wants [lon, lat]. Exactly the same swap
   // `gisAreasFC` does further down, and for the same reason: it is the loader parser's lat-first order.
   // The rings arrive CLOSED (measured: 162/162 and 658/658), as WKT polygons are supposed to be.
-  function buildingsFC(g) {
+  function buildingsFC(geo) {
     const ranks = overlayActive() ? (overlayPaint.ranks ?? {}) : null
-    // `h` = ridge height, taken from the 3D+ response roofs.js already holds (see `roofHeights` there).
+    // `height` = ridge height, taken from the 3D+ response roofs.js already holds (see `roofHeights` there).
     // Only filled while the roofs are up; `houses-ext` filters on it itself with ['has','h'].
     const heights = roofHeights()
     return {
       type: 'FeatureCollection',
-      features: drawnBuildings(g).map((b) => {
-        const props = { pandid: String(b.id), conn_ids: (b.gridConnectionIds ?? []).map(String) }
-        const rank = ranks?.[String(b.id)]
+      features: drawnBuildings(geo).map((building) => {
+        const props = { pandid: String(building.id), conn_ids: (building.gridConnectionIds ?? []).map(String) }
+        const rank = ranks?.[String(building.id)]
         if (rank) { props.ovl = rank; props.hatch = hatchOf(rank) }
-        const h = heights?.[String(b.id)]
-        if (h) props.h = h
+        const height = heights?.[String(building.id)]
+        if (height) props.h = height
         return {
           type: 'Feature',
-          geometry: { type: 'Polygon', coordinates: [b.polygon.map(([lat, lon]) => [lon, lat])] },
+          geometry: { type: 'Polygon', coordinates: [building.polygon.map(([lat, lon]) => [lon, lat])] },
           properties: props,
         }
       }),
@@ -235,26 +236,26 @@
   // Hatch tiles (8x8) as map images; MapLibre tiles them over the fill itself.
   // NB: addImage rejects a canvas element ("mismatched image size") — it needs ImageData.
   function hatchImage(kind) {
-    const s = 8
-    const c = document.createElement('canvas')
-    c.width = s; c.height = s
-    const g = c.getContext('2d')
-    g.clearRect(0, 0, s, s)
-    g.strokeStyle = dv('--dv-scrim-hatch')
-    g.lineWidth = 1.4
-    g.beginPath()
-    if (kind === 'vertical') { g.moveTo(2, -1); g.lineTo(2, s + 1); g.moveTo(6, -1); g.lineTo(6, s + 1) }
-    else if (kind === 'horizontal') { g.moveTo(-1, 2); g.lineTo(s + 1, 2); g.moveTo(-1, 6); g.lineTo(s + 1, 6) }
-    else if (kind === 'diagonal') { g.moveTo(-2, s + 2); g.lineTo(s + 2, -2); g.moveTo(-2, 2); g.lineTo(2, -2); g.moveTo(s - 2, s + 2); g.lineTo(s + 2, s - 2) }
-    else if (kind === 'cross') { g.moveTo(2, -1); g.lineTo(2, s + 1); g.moveTo(6, -1); g.lineTo(6, s + 1); g.moveTo(-1, 2); g.lineTo(s + 1, 2); g.moveTo(-1, 6); g.lineTo(s + 1, 6) }
-    g.stroke()
-    return g.getImageData(0, 0, s, s)
+    const size = 8
+    const canvas = document.createElement('canvas')
+    canvas.width = size; canvas.height = size
+    const ctx = canvas.getContext('2d')
+    ctx.clearRect(0, 0, size, size)
+    ctx.strokeStyle = dv('--dv-scrim-hatch')
+    ctx.lineWidth = 1.4
+    ctx.beginPath()
+    if (kind === 'vertical') { ctx.moveTo(2, -1); ctx.lineTo(2, size + 1); ctx.moveTo(6, -1); ctx.lineTo(6, size + 1) }
+    else if (kind === 'horizontal') { ctx.moveTo(-1, 2); ctx.lineTo(size + 1, 2); ctx.moveTo(-1, 6); ctx.lineTo(size + 1, 6) }
+    else if (kind === 'diagonal') { ctx.moveTo(-2, size + 2); ctx.lineTo(size + 2, -2); ctx.moveTo(-2, 2); ctx.lineTo(2, -2); ctx.moveTo(size - 2, size + 2); ctx.lineTo(size + 2, size - 2) }
+    else if (kind === 'cross') { ctx.moveTo(2, -1); ctx.lineTo(2, size + 1); ctx.moveTo(6, -1); ctx.lineTo(6, size + 1); ctx.moveTo(-1, 2); ctx.lineTo(size + 1, 2); ctx.moveTo(-1, 6); ctx.lineTo(size + 1, 6) }
+    ctx.stroke()
+    return ctx.getImageData(0, 0, size, size)
   }
   function addHatchImages() {
     for (const kind of HATCH_KINDS) {
       const id = `lux-hatch-${kind}`
       if (kind === 'solid' || map.hasImage(id)) continue
-      try { map.addImage(id, hatchImage(kind), { pixelRatio: 1 }) } catch (e) { console.warn('hatch image failed', kind, e) }
+      try { map.addImage(id, hatchImage(kind), { pixelRatio: 1 }) } catch (error) { console.warn('hatch image failed', kind, error) }
     }
   }
   // ['match', ['get','ovl'], 1, colour1, ...] with an explicit 'unknown' colour as fallback.
@@ -278,9 +279,9 @@
     // Selection wins over the map-layer colour, on all three surfaces. A three.js material can't read an
     // expression, so the selected buildings are just written last into the same table — one rule, and
     // 3D+ needs no selection logic of its own.
-    const sel = selPandIds()
+    const selectedIds = selPandIds()
     if (!overlayActive()) {
-      const colors = sel.length ? Object.fromEntries(sel.map((pid) => [pid, selColor()])) : null
+      const colors = selectedIds.length ? Object.fromEntries(selectedIds.map((pandid) => [pandid, selColor()])) : null
       setRoofColors(map, { colors, fallback: tok('--lux-accent-fill', '#007e84') })
       return
     }
@@ -288,7 +289,7 @@
     for (const [pandid, rank] of Object.entries(overlayPaint.ranks ?? {})) {
       colors[pandid] = dv(overlayToken(overlayPaint.id, Number(rank)))
     }
-    for (const pid of sel) colors[pid] = selColor()
+    for (const pandid of selectedIds) colors[pandid] = selColor()
     setRoofColors(map, { colors, fallback: overlayUnknown() })
   }
   function ovlMatch(table, fallback) {
@@ -306,33 +307,33 @@
     // Debug handle next to window.__zeroMap: lets map-layer state be read without a screenshot
     // (WebGL screenshots freeze — DOM/queryRenderedFeatures is the reliable route).
     if (typeof window !== 'undefined') window.__zeroOverlay = overlayPaint
-    const on = overlayActive()
-    const colors = on ? ovlColors() : null
-    const widths = on ? overlayPaint.widths : null
+    const overlayIsActive = overlayActive()
+    const colors = overlayIsActive ? ovlColors() : null
+    const widths = overlayIsActive ? overlayPaint.widths : null
     if (map.getLayer('houses-fill')) {
-      map.setPaintProperty('houses-fill', 'fill-color', on ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84'))
-      map.setPaintProperty('houses-fill', 'fill-opacity', on
+      map.setPaintProperty('houses-fill', 'fill-color', overlayIsActive ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84'))
+      map.setPaintProperty('houses-fill', 'fill-opacity', overlayIsActive
         ? ['interpolate', ['linear'], ['zoom'], 13, 0.5, 16, 0.62, 19, 0.68]
         : ['interpolate', ['linear'], ['zoom'], 13, 0.45, 16, 0.62, 19, 0.7])
     }
     if (map.getLayer('houses-line')) {
-      map.setPaintProperty('houses-line', 'line-color', on ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-strong', '#6cc5c9'))
-      map.setPaintProperty('houses-line', 'line-width', on ? ovlMatch(widths, 0.6) : 0.6)
-      map.setPaintProperty('houses-line', 'line-opacity', on ? 0.95 : 0.8)
+      map.setPaintProperty('houses-line', 'line-color', overlayIsActive ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-strong', '#6cc5c9'))
+      map.setPaintProperty('houses-line', 'line-width', overlayIsActive ? ovlMatch(widths, 0.6) : 0.6)
+      map.setPaintProperty('houses-line', 'line-opacity', overlayIsActive ? 0.95 : 0.8)
     }
     if (map.getLayer('houses-ext')) {
-      const extBase = on ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84')
+      const extBase = overlayIsActive ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84')
       map.setPaintProperty('houses-ext', 'fill-extrusion-color', withSel(isSelPand(), selColor(), extBase))
     }
     const is3d = viewDim === '3d' || viewDim === '3dplus'
     if (map.getLayer('houses-ovl-hatch')) {
-      map.setLayoutProperty('houses-ovl-hatch', 'visibility', on && !is3d ? 'visible' : 'none')
+      map.setLayoutProperty('houses-ovl-hatch', 'visibility', overlayIsActive && !is3d ? 'visible' : 'none')
     }
     // 3D+: the roofs carry the map-layer colour per building. In 2D/3D this does nothing (nothing mounted).
     applyRoofColors()
     // Transformer nodes colour too under CONGESTION / GRID_NEIGHBOURS.
     if (map.getLayer('grid-nodes')) {
-      const nodeOn = on && overlayPaint.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
+      const nodeOn = overlayIsActive && overlayPaint.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
       const nodeBase = nodeOn ? ovlMatch(colors, overlayUnknown()) : (knelpunt ? gnKnelColor() : gnTypeColor())
       map.setPaintProperty('grid-nodes', 'circle-color', withSel(isSelNode(), selColor(), nodeBase))
       // The selected transformer grows and gets a thicker halo: two shape cues alongside colour, since a
@@ -380,9 +381,9 @@
     const active = selection?.activeGcId ?? null
     return {
       type: 'FeatureCollection',
-      features: (geo?.connections ?? []).filter((c) => ids.has(c.id)).map((c) => ({
-        type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
-        properties: { id: c.id, active: c.id === active ? 1 : 0 },
+      features: (geo?.connections ?? []).filter((conn) => ids.has(conn.id)).map((conn) => ({
+        type: 'Feature', geometry: { type: 'Point', coordinates: [conn.lon, conn.lat] },
+        properties: { id: conn.id, active: conn.id === active ? 1 : 0 },
       })),
     }
   }
@@ -406,7 +407,7 @@
   }
   const isSelAsset = () => ['in', ['to-string', ['get', 'id']], ['literal', selAssetIds()]]
   const isSelNode = () => ['in', ['to-string', ['get', 'id']], ['literal', selection?.nodeId ? [String(selection.nodeId)] : []]]
-  const withSel = (pred, on, off) => ['case', pred, on, off]
+  const withSel = (pred, whenSelected, whenNot) => ['case', pred, whenSelected, whenNot]
 
   function applySelection() {
     if (!map || !loaded) return
@@ -492,7 +493,7 @@
   function clearSelection() { selected = null; clearHighlight() }
 
   // Grid congestion (national capacity map): feeder-area choropleth, offtake or feed-in.
-  const congestieFC = (c) => c && c.type === 'FeatureCollection' ? c : { type: 'FeatureCollection', features: [] }
+  const congestieFC = (congestie) => congestie && congestie.type === 'FeatureCollection' ? congestie : { type: 'FeatureCollection', features: [] }
   // Same four classes as the congestion layer, one definition: dataviz-tokens.css palette 4 (3 = queue/over, 0 = ample).
   const congColor = (mode) => ['match', ['get', mode],
     3, dv(KNEL_TOKENS.over), 2, dv(KNEL_TOKENS.hoog), 1, dv(KNEL_TOKENS.matig), 0, dv(KNEL_TOKENS.laag),
@@ -519,9 +520,9 @@
     map.on('mouseenter', 'congestie-fill', () => { map.getCanvas().style.cursor = 'pointer' })
     map.on('mouseleave', 'congestie-fill', () => { map.getCanvas().style.cursor = '' })
     map.on('click', 'congestie-fill', (e) => {
-      const p = e.features?.[0]?.properties; if (!p) return
+      const props = e.features?.[0]?.properties; if (!props) return
       e.originalEvent._netHit = true
-      selected = { congestie: p }
+      selected = { congestie: props }
     })
   }
   function refreshCongestie() { map.getSource('congestie')?.setData(congestieFC(congestie)) }
@@ -539,7 +540,7 @@
   }
 
   // Grid outages (Liander iStoringen, PC4, rolling 12 months): choropleth by outage count.
-  const storingenFC = (s) => s && s.type === 'FeatureCollection' ? s : { type: 'FeatureCollection', features: [] }
+  const storingenFC = (storingen) => storingen && storingen.type === 'FeatureCollection' ? storingen : { type: 'FeatureCollection', features: [] }
   // 'rgba(0,0,0,0)' is MapLibre's transparent sentinel for '0 outages' — not a palette colour, stays literal.
   const storColor = () => ['step', ['get', 'n12'], 'rgba(0,0,0,0)',
     1, dv('--dv-outage-low'), 5, dv('--dv-outage-mid'), 10, dv('--dv-outage-high')]
@@ -563,9 +564,9 @@
     map.on('mouseenter', 'storingen-fill', () => { map.getCanvas().style.cursor = 'pointer' })
     map.on('mouseleave', 'storingen-fill', () => { map.getCanvas().style.cursor = '' })
     map.on('click', 'storingen-fill', (e) => {
-      const p = e.features?.[0]?.properties; if (!p) return
+      const props = e.features?.[0]?.properties; if (!props) return
       e.originalEvent._netHit = true
-      selected = { storing: p }
+      selected = { storing: props }
     })
   }
   function refreshStoringen() { map.getSource('storingen')?.setData(storingenFC(storingen)) }
@@ -577,7 +578,7 @@
   // Feeder areas: LV/MV/HV fills built bottom-up from the building->transformer link. The shape comes
   // from the data; the map only renders it, no computation here. One level at a time (feederLevel); a
   // click highlights the nested LV->MV->HV chain via the node_id/parent_*-ids.
-  const feedersFC = (f) => f && f.type === 'FeatureCollection' ? f : { type: 'FeatureCollection', features: [] }
+  const feedersFC = (feeders) => feeders && feeders.type === 'FeatureCollection' ? feeders : { type: 'FeatureCollection', features: [] }
   // One definition for the app (dataviz-tokens.css palette 6). `feederVar` gives the CSS variable for the
   // read-out card below, `feederColor` the resolved string MapLibre needs — same token, two forms.
   const FEEDER_TOKENS = { LV: '--dv-feeder-lv', MS: '--dv-feeder-ms', HV: '--dv-feeder-hv' } // sky / violet / pink
@@ -616,18 +617,18 @@
     map.on('mouseenter', 'feeders-fill', () => { map.getCanvas().style.cursor = 'pointer' })
     map.on('mouseleave', 'feeders-fill', () => { map.getCanvas().style.cursor = '' })
     map.on('click', 'feeders-fill', (e) => {
-      const p = e.features?.[0]?.properties; if (!p) return
+      const props = e.features?.[0]?.properties; if (!props) return
       e.originalEvent._netHit = true
-      selected = { feeder: p }
-      highlightChain(p)
+      selected = { feeder: props }
+      highlightChain(props)
     })
   }
   function refreshFeeders() { map.getSource('feeders')?.setData(feedersFC(feeders)) }
-  function highlightChain(p) {
+  function highlightChain(props) {
     if (!map?.getLayer('feeders-hl')) return
     // Chain nodes: LV -> its parent_MS + parent_HV; MV -> its parent_HV; HV -> itself.
-    const ids = p.level === 'LV' ? [p.node_id, p.parent_MS, p.parent_HV]
-      : p.level === 'MS' ? [p.node_id, p.parent_HV] : [p.node_id]
+    const ids = props.level === 'LV' ? [props.node_id, props.parent_MS, props.parent_HV]
+      : props.level === 'MS' ? [props.node_id, props.parent_HV] : [props.node_id]
     map.setFilter('feeders-hl', ['in', ['get', 'node_id'], ['literal', ids.filter(Boolean).map(String)]])
   }
   function clearHighlight() { if (map?.getLayer('feeders-hl')) map.setFilter('feeders-hl', ['in', ['get', 'node_id'], ['literal', []]]) }
@@ -635,14 +636,14 @@
     const vis = showFeeders ? 'visible' : 'none'
     for (const id of FEEDER_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis)
     if (!map.getLayer('feeders-fill')) return
-    const c = feederColor(feederLevel)
-    map.setFilter('feeders-fill', lvlFilter(feederLevel)); map.setPaintProperty('feeders-fill', 'fill-color', c)
-    map.setFilter('feeders-line', ['all', lvlFilter(feederLevel), ['==', ['get', 'zeker'], true]]); map.setPaintProperty('feeders-line', 'line-color', c)
-    map.setFilter('feeders-line-est', ['all', lvlFilter(feederLevel), ['!=', ['get', 'zeker'], true]]); map.setPaintProperty('feeders-line-est', 'line-color', c)
+    const color = feederColor(feederLevel)
+    map.setFilter('feeders-fill', lvlFilter(feederLevel)); map.setPaintProperty('feeders-fill', 'fill-color', color)
+    map.setFilter('feeders-line', ['all', lvlFilter(feederLevel), ['==', ['get', 'zeker'], true]]); map.setPaintProperty('feeders-line', 'line-color', color)
+    map.setFilter('feeders-line-est', ['all', lvlFilter(feederLevel), ['!=', ['get', 'zeker'], true]]); map.setPaintProperty('feeders-line-est', 'line-color', color)
   }
 
   // Public EV chargers (Open Charge Map): point layer, radius ~ number of charge points.
-  const chargersFC = (c) => c && c.type === 'FeatureCollection' ? c : { type: 'FeatureCollection', features: [] }
+  const chargersFC = (chargers) => chargers && chargers.type === 'FeatureCollection' ? chargers : { type: 'FeatureCollection', features: [] }
   function addChargerLayers() {
     if (!chargers || map.getSource('chargers')) return
     map.addSource('chargers', { type: 'geojson', data: chargersFC(chargers) })
@@ -660,9 +661,9 @@
     map.on('mouseenter', 'chargers', () => { map.getCanvas().style.cursor = 'pointer' })
     map.on('mouseleave', 'chargers', () => { map.getCanvas().style.cursor = '' })
     map.on('click', 'chargers', (e) => {
-      const p = e.features?.[0]?.properties; if (!p) return
+      const props = e.features?.[0]?.properties; if (!props) return
       e.originalEvent._netHit = true
-      selected = { charger: { title: p.title, town: p.town, kw: p.kw, totkw: p.totkw, points: p.points } }
+      selected = { charger: { title: props.title, town: props.town, kw: props.kw, totkw: props.totkw, points: props.points } }
     })
   }
   function refreshChargers() { map.getSource('chargers')?.setData(chargersFC(chargers)) }
@@ -677,20 +678,27 @@
   // The shape is the click target, not just the dot: the dot stays as a handle when zoomed far out (a
   // charger outline is then a couple of pixels), but both layers open the same connection.
   const GIS_ASSET_TYPES = ['CHARGER', 'SOLARFARM', 'WINDFARM', 'BATTERY']
-  const gisAssetsOf = (g) => (g?.connections ?? []).filter((c) => GIS_ASSET_TYPES.includes(c.gisType) && (c.polygons ?? []).some((r) => (r ?? []).length > 2))
+  const gisAssetsOf = (geo) => (geo?.connections ?? []).filter((conn) => GIS_ASSET_TYPES.includes(conn.gisType) && (conn.polygons ?? []).some((ring) => (ring ?? []).length > 2))
   // A connection is ONE feature, even with multiple shapes: a wind farm carries four turbines that should
   // click and light up together. Hence MultiPolygon instead of one feature per ring. /geo delivers each
   // ring as [[lat, lon], …]; GeoJSON wants [lon, lat], so it's flipped here — same flip the building
   // footprints get.
-  const gisAreasFC = (g) => ({
+  const closedRing = (rawRing) => {
+    const ring = rawRing.map(([lat, lon]) => [lon, lat])
+    const first = ring[0]
+    const last = ring[ring.length - 1]
+    if (first[0] !== last[0] || first[1] !== last[1]) ring.push([first[0], first[1]])
+    return ring
+  }
+  const gisAreasFC = (geo) => ({
     type: 'FeatureCollection',
-    features: gisAssetsOf(g).map((c) => ({
+    features: gisAssetsOf(geo).map((conn) => ({
       type: 'Feature',
       geometry: {
         type: 'MultiPolygon',
-        coordinates: (c.polygons ?? []).filter((r) => (r ?? []).length > 2).map((r) => [r.map(([lat, lon]) => [lon, lat])]),
+        coordinates: (conn.polygons ?? []).filter((ring) => (ring ?? []).length > 2).map((ring) => [closedRing(ring)]),
       },
-      properties: { id: c.id, gisType: c.gisType },
+      properties: { id: conn.id, gisType: conn.gisType },
     })),
   })
   // One colour per kind, as a MapLibre match on the same property /geo sends along.
@@ -727,6 +735,7 @@
     map.on('click', 'gis-asset-fill', (e) => {
       const id = e.features?.[0]?.properties?.id
       if (!id) return
+      if (!layerClickAllowed('asset')) return
       e.originalEvent._netHit = true   // the background click below must not clear this selection again
       onselect?.(String(id))
     })
@@ -754,19 +763,19 @@
   const parkingOn = () => overlayPaint?.id === PARKING_OVERLAY
   const parkingBuckets = () => bucketsFor(PARKING_OVERLAY, projectTypeOf(dataset))
 
-  const parkingFC = (g) => ({
+  const parkingFC = (geo) => ({
     type: 'FeatureCollection',
-    features: (g?.parkingSpaces ?? [])
-      .filter((p) => (p.polygon ?? []).length > 2)
-      .map((p) => {
+    features: (geo?.parkingSpaces ?? [])
+      .filter((space) => (space.polygon ?? []).length > 2)
+      .map((space) => {
         // /geo delivers the ring as [[lat, lon], …]; GeoJSON wants [lon, lat] — same flip as elsewhere.
-        const ordinal = ordinalOf(PARKING_OVERLAY, p.type)
+        const ordinal = ordinalOf(PARKING_OVERLAY, space.type)
         const rank = ordinal == null ? null : ordinal + 1
         return {
           type: 'Feature',
-          geometry: { type: 'Polygon', coordinates: [p.polygon.map(([lat, lon]) => [lon, lat])] },
+          geometry: { type: 'Polygon', coordinates: [space.polygon.map(([lat, lon]) => [lon, lat])] },
           properties: {
-            id: p.id, type: p.type ?? null, annotation: p.annotation ?? null,
+            id: space.id, type: space.type ?? null, annotation: space.annotation ?? null,
             ...(rank ? { ovl: rank, hatch: hatchOf(rank) } : {}),
           },
         }
@@ -822,11 +831,11 @@
   /** Visible only while PARKING_TYPE is the chosen layer; otherwise all three layers stay off. */
   function applyParking() {
     if (!map || !loaded || !map.getLayer('parking-fill')) return
-    const on = parkingOn()
+    const parkingIsOn = parkingOn()
     for (const id of ['parking-fill', 'parking-hatch', 'parking-line']) {
-      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', parkingIsOn ? 'visible' : 'none')
     }
-    if (!on) return
+    if (!parkingIsOn) return
     map.setPaintProperty('parking-fill', 'fill-color', ovlMatch(parkingColors(), overlayUnknown()))
     map.setPaintProperty('parking-line', 'line-color', ovlMatch(parkingColors(), overlayUnknown()))
     map.setPaintProperty('parking-line', 'line-width', ovlMatch(parkingWidths(), 0.6))
@@ -846,17 +855,24 @@
     // branch, so a click on nothing there clears nothing.
     map.on('click', (e) => {
       if (e.originalEvent._netHit) return
-      clearSelection()
+      const hitLayers = HIT_TEST_LAYERS.filter(([id, kind]) => map.getLayer(id) && layerClickAllowed(kind))
+        .map(([id]) => id)
+      if (hitLayers.length && map.queryRenderedFeatures(e.point, { layers: hitLayers }).length) return
+      if (!drawing?.mode) clearSelection()
       onbackground?.({ lng: e.lngLat.lng, lat: e.lngLat.lat })
     })
   }
 
-  function fitTo(g) {
-    const pts = [...(g?.gridNodes ?? []), ...(g?.connections ?? [])]
-    if (!pts.length) return false
-    const bnds = new maplibregl.LngLatBounds()
-    for (const p of pts) bnds.extend([p.lon, p.lat])
-    map.fitBounds(bnds, { padding: 80, duration: 0, maxZoom: 17 })
+  const HIT_TEST_LAYERS = [
+    ['houses-fill', 'building'], ['houses-ext', 'building'], ['grid-nodes', 'node'], ['gis-asset-fill', 'asset'],
+  ]
+
+  function fitTo(geo) {
+    const points = [...(geo?.gridNodes ?? []), ...(geo?.connections ?? [])]
+    if (!points.length) return false
+    const bounds = new maplibregl.LngLatBounds()
+    for (const point of points) bounds.extend([point.lon, point.lat])
+    map.fitBounds(bounds, { padding: 80, duration: 0, maxZoom: 17 })
     return true
   }
   /** The area the camera has already been set to. See `fitIfNewArea`. */
@@ -872,9 +888,9 @@
    * The area only counts as done once it has actually been framed: an empty `/geo` (no points yet) must
    * not cancel the real framing that comes after it.
    */
-  function fitIfNewArea(g) {
+  function fitIfNewArea(geo) {
     if (fittedDataset === dataset) return
-    if (fitTo(g)) fittedDataset = dataset
+    if (fitTo(geo)) fittedDataset = dataset
   }
 
   // The string branch is still needed, even now that `buildingsFC` builds the features itself and puts
@@ -982,6 +998,67 @@
     })
 
     wireInteractions()
+    addDrawingLayers()
+  }
+
+  //
+  const DRAW_RED = '#ff0000'
+  const vertexFC = () => ({
+    type: 'FeatureCollection',
+    features: (drawing?.vertices ?? []).map((v, i) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [v.lng, v.lat] },
+      properties: { i },
+    })),
+  })
+  const previewFC = () => {
+    const ring = (drawing?.preview ?? []).map((v) => [v.lng, v.lat])
+    if (ring.length < 3) return { type: 'FeatureCollection', features: [] }
+    return {
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature',
+        geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
+        properties: {},
+      }],
+    }
+  }
+
+  function addDrawingLayers() {
+    if (map.getSource('cgc-preview')) return
+    map.addSource('cgc-preview', { type: 'geojson', data: previewFC() })
+    map.addSource('cgc-vertices', { type: 'geojson', data: vertexFC() })
+    map.addLayer({
+      id: 'cgc-preview-fill', type: 'fill', source: 'cgc-preview',
+      paint: { 'fill-color': DRAW_RED, 'fill-opacity': 0.2 },
+    })
+    map.addLayer({
+      id: 'cgc-preview-line', type: 'line', source: 'cgc-preview',
+      paint: { 'line-color': DRAW_RED, 'line-width': 1.5, 'line-dasharray': [2, 1.5] },
+    })
+    map.addLayer({
+      id: 'cgc-vertices', type: 'circle', source: 'cgc-vertices',
+      paint: {
+        'circle-radius': 4,
+        'circle-color': DRAW_RED,
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': tok('--lux-on-accent', '#ffffff'),
+      },
+    })
+  }
+
+  function refreshDrawing() {
+    if (!map || !loaded) return
+    if (!map.getSource('cgc-preview')) { addDrawingLayers(); return }
+    map.getSource('cgc-preview').setData(previewFC())
+    map.getSource('cgc-vertices').setData(vertexFC())
+  }
+
+  function layerClickAllowed(layer) {
+    const mode = drawing?.mode ?? null
+    if (!mode) return true
+    if (mode === 'REMOVE') return layer === 'asset'
+    return (drawing?.phase ?? 'polygon') === 'transformer' && layer === 'node'
   }
 
   function wireInteractions() {
@@ -993,28 +1070,30 @@
     // directly; more than one => the address picker. The hit test stays MapLibre's; MapView decides
     // nothing about the selection itself.
     const clickHouse = (e) => {
-      const f = e.features?.[0]
-      if (!f) return
+      const feature = e.features?.[0]
+      if (!feature) return
+      if (!layerClickAllowed('building')) return
       e.originalEvent._netHit = true
-      const ids = connIdsOf(f.properties).map(String)
-      const pandid = String(f.properties?.pandid ?? '')
+      const ids = connIdsOf(feature.properties).map(String)
+      const pandid = String(feature.properties?.pandid ?? '')
       if (onbuilding) { onbuilding({ pandid, connIds: ids, lngLat: { lng: e.lngLat.lng, lat: e.lngLat.lat } }); return }
       const id = ids[0] ?? null
       if (id) onselect?.(id)
     }
-    for (const lyr of ['houses-fill', 'houses-ext']) {
-      map.on('mouseenter', lyr, pointer)
-      map.on('mouseleave', lyr, clear)
-      map.on('click', lyr, clickHouse)
+    for (const layerId of ['houses-fill', 'houses-ext']) {
+      map.on('mouseenter', layerId, pointer)
+      map.on('mouseleave', layerId, clear)
+      map.on('click', layerId, clickHouse)
     }
     // Model transformer node: click opens its per-scope detail panel. Registered after the building
     // handlers so a transformer wins on overlap; _netHit stops the background click from clearing it.
     map.on('mouseenter', 'grid-nodes', pointer)
     map.on('mouseleave', 'grid-nodes', clear)
     map.on('click', 'grid-nodes', (e) => {
-      const f = e.features?.[0]; if (!f) return
+      const feature = e.features?.[0]; if (!feature) return
+      if (!layerClickAllowed('node')) return
       e.originalEvent._netHit = true
-      onselectnode?.(f.properties.id)
+      onselectnode?.(feature.properties.id)
     })
   }
 
@@ -1051,11 +1130,11 @@
    */
   async function mountRoofs(force = false) {
     const forDataset = dataset
-    const ok = await roofsShow(map, forDataset, tok('--lux-accent-fill', '#007e84'), force).catch(() => false)
+    const mounted = await roofsShow(map, forDataset, tok('--lux-accent-fill', '#007e84'), force).catch(() => false)
     // If the area changes while the geometry loads, this result is stale: writing it into `roofsOn` anyway
     // turned a successful new mount back to `false`, and 3D+ looked empty.
     if (forDataset !== dataset) return false
-    roofsOn = ok
+    roofsOn = mounted
     // The heights only exist AFTER this mount, and `houses-ext` — 3D+'s click target — reads them from the
     // feature property `h`. So rewrite the source, in both directions: on a successful mount they are added,
     // on a failed one they belong out. Without this the first 3D+ switch stays click-less.
@@ -1136,11 +1215,11 @@
   // Over the few kilometres of one area the sun position differs ~0.01°, so the centroid is accurate
   // enough, and it's a measured number, not an assumption.
   const sunSite = $derived.by(() => {
-    const pts = [...(geo?.gridNodes ?? []), ...(geo?.connections ?? [])]
-    if (!pts.length) return { lon: 4.705, lat: 52.514 } // = the map's initial centre below
+    const points = [...(geo?.gridNodes ?? []), ...(geo?.connections ?? [])]
+    if (!points.length) return { lon: 4.705, lat: 52.514 } // = the map's initial centre below
     let lon = 0, lat = 0
-    for (const p of pts) { lon += p.lon; lat += p.lat }
-    return { lon: lon / pts.length, lat: lat / pts.length }
+    for (const point of points) { lon += point.lon; lat += point.lat }
+    return { lon: lon / points.length, lat: lat / points.length }
   })
   const sunNow = $derived.by(() => sunAtHour(sunClock.hour, sunSite.lat, sunSite.lon))
   const sunLookNow = $derived.by(() => sunLook(sunNow.elevation, { neutral: overlayActive() }))
@@ -1156,16 +1235,16 @@
 
   function applySun() {
     if (!map || !loaded) return
-    const s = sunNow
+    const sun = sunNow
     const look = sunLookNow
     // 1. the 3D+ roofs
-    setRoofSun(map, { azimuth: s.azimuth, elevation: s.elevation, ...look.roof })
+    setRoofSun(map, { azimuth: sun.azimuth, elevation: sun.elevation, ...look.roof })
     // 2. MapLibre's light on the extrusion
     if (extrusionLit()) {
-      const azimuth = Math.round(s.azimuth * 10) / 10
+      const azimuth = Math.round(sun.azimuth * 10) / 10
       // Polar = 90 - elevation, clamped to the horizon: the library has no sun below the horizon (that
       // would light the undersides). How dark the night gets is the intensity's job.
-      const polar = Math.min(90, Math.round((90 - s.elevation) * 10) / 10)
+      const polar = Math.min(90, Math.round((90 - sun.elevation) * 10) / 10)
       const changed = !lastMapLight
         || !same(lastMapLight.azimuth, azimuth, 0.15) || !same(lastMapLight.polar, polar, 0.15)
         || !same(lastMapLight.intensity, look.mapLight.intensity, 0.01)
@@ -1180,14 +1259,14 @@
     }
     // 3. the basemap (raster). With a map layer active these are exactly MapLibre's defaults.
     if (map.getLayer('base')) {
-      const g = look.ground
-      const bri = Math.round(g.brightnessMax * 100) / 100
-      const sat = Math.round(g.saturation * 100) / 100
-      const hue = Math.round(g.hueRotate * 10) / 10
-      if (!lastGround || !same(lastGround.bri, bri, 0.005) || !same(lastGround.sat, sat, 0.005) || !same(lastGround.hue, hue, 0.05)) {
-        lastGround = { bri, sat, hue }
-        map.setPaintProperty('base', 'raster-brightness-max', bri)
-        map.setPaintProperty('base', 'raster-saturation', sat)
+      const ground = look.ground
+      const brightness = Math.round(ground.brightnessMax * 100) / 100
+      const saturation = Math.round(ground.saturation * 100) / 100
+      const hue = Math.round(ground.hueRotate * 10) / 10
+      if (!lastGround || !same(lastGround.bri, brightness, 0.005) || !same(lastGround.sat, saturation, 0.005) || !same(lastGround.hue, hue, 0.05)) {
+        lastGround = { bri: brightness, sat: saturation, hue }
+        map.setPaintProperty('base', 'raster-brightness-max', brightness)
+        map.setPaintProperty('base', 'raster-saturation', saturation)
         map.setPaintProperty('base', 'raster-hue-rotate', hue)
       }
     }
@@ -1195,9 +1274,9 @@
     // screenshot (WebGL screenshots freeze — see applyOverlay).
     if (typeof window !== 'undefined') {
       window.__zeroSun = {
-        hour: s.hour, step: s.step, dayOfYear: s.dayOfYear, offsetHours: s.offsetHours,
-        local: `${String(s.date).padStart(2, '0')}-${String(s.month + 1).padStart(2, '0')}-2025 ${String(s.hours).padStart(2, '0')}:${String(s.minutes).padStart(2, '0')}`,
-        elevation: s.elevation, azimuth: s.azimuth, phase: look.phase, neutral: look.neutral,
+        hour: sun.hour, step: sun.step, dayOfYear: sun.dayOfYear, offsetHours: sun.offsetHours,
+        local: `${String(sun.date).padStart(2, '0')}-${String(sun.month + 1).padStart(2, '0')}-2025 ${String(sun.hours).padStart(2, '0')}:${String(sun.minutes).padStart(2, '0')}`,
+        elevation: sun.elevation, azimuth: sun.azimuth, phase: look.phase, neutral: look.neutral,
         site: sunSite, playing: sunClock.playing, viewDim, roofsOn,
         roof: look.roof, mapLight: look.mapLight, ground: look.ground,
       }
@@ -1246,26 +1325,26 @@
       applySelection()
       if (viewDim !== '2d') setViewDim(viewDim)
     })
-    const ro = new ResizeObserver(() => map?.resize())
-    ro.observe(container)
+    const resizeObserver = new ResizeObserver(() => map?.resize())
+    resizeObserver.observe(container)
     setTimeout(() => map?.resize(), 300)
     // Follow the theme toggle: re-tokenise vector colours (App handles the basemap swap via the basemap prop).
-    const obs = new MutationObserver(() => retokenize())
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    const themeObserver = new MutationObserver(() => retokenize())
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     // The clock timer lives in the store so the button can start it without knowing about the map, so it
     // must be stopped here too: once the map is gone there's nothing left to light.
-    return () => { sunPause(); obs.disconnect(); ro.disconnect(); map?.remove() }
+    return () => { sunPause(); themeObserver.disconnect(); resizeObserver.disconnect(); map?.remove() }
   })
 
   // React to prop changes (each effect reads only its own state -> no cross-triggers).
-  $effect(() => { const b = basemap; if (map && loaded) applyBase(b) })
-  $effect(() => { const d = viewDim; if (map && loaded) setViewDim(d) })
+  $effect(() => { const nextBasemap = basemap; if (map && loaded) applyBase(nextBasemap) })
+  $effect(() => { const nextViewDim = viewDim; if (map && loaded) setViewDim(nextViewDim) })
   // (An effect used to sit here that pushed the BAG footprints into roofs.js, because the 3D+ layer had to
   // reconstruct from them which triangle belonged to which building. `/buildings-3d` delivers the surfaces
   // per building, so that link — and this second data source for it — no longer exists.)
   $effect(() => {
-    const g = geo
-    if (!map || !loaded || !g) return
+    const nextGeo = geo
+    if (!map || !loaded || !nextGeo) return
     refreshData()
     refreshGisAssets()   // /geo is opnieuw gelezen: welke assets AAN staan kan veranderd zijn
     // ...and that applies just as much to the BUILDINGS. A scenario can pause a connection; the server only
@@ -1273,51 +1352,57 @@
     // /geo after every edit, so this effect is exactly the moment. `force` bypasses the "already mounted"
     // gate, which would otherwise filter out precisely this change.
     if (roofsOn) mountRoofs(true)
-    fitIfNewArea(g)   // alleen bij een ANDER gebied — zie fitIfNewArea
+    fitIfNewArea(nextGeo)   // alleen bij een ANDER gebied — zie fitIfNewArea
   })
   // Grid layer: create the layers on first arrival, refresh only the data after that. Visibility is separate.
   $effect(() => {
-    const n = net // eslint-disable-line no-unused-vars
-    if (!map || !loaded || !n) return
+    const netDep = net // eslint-disable-line no-unused-vars
+    if (!map || !loaded || !netDep) return
     if (map.getSource('net')) refreshNet(); else addNetLayers()
   })
   $effect(() => {
-    const c = chargers // eslint-disable-line no-unused-vars
-    if (!map || !loaded || !c) return
+    const chargersDep = chargers // eslint-disable-line no-unused-vars
+    if (!map || !loaded || !chargersDep) return
     if (map.getSource('chargers')) refreshChargers(); else addChargerLayers()
   })
-  $effect(() => { const s = showChargers; if (map && loaded) applyChargerVisibility() }) // eslint-disable-line no-unused-vars
+  $effect(() => { const showChargersDep = showChargers; if (map && loaded) applyChargerVisibility() }) // eslint-disable-line no-unused-vars
   $effect(() => {
-    const c = congestie // eslint-disable-line no-unused-vars
-    if (!map || !loaded || !c) return
+    const congestieDep = congestie // eslint-disable-line no-unused-vars
+    if (!map || !loaded || !congestieDep) return
     if (map.getSource('congestie')) refreshCongestie(); else addCongestieLayers()
   })
-  $effect(() => { const s = showCongestie, mo = congMode; if (map && loaded) applyCongestie() }) // eslint-disable-line no-unused-vars
+  $effect(() => { const showCongestieDep = showCongestie, congModeDep = congMode; if (map && loaded) applyCongestie() }) // eslint-disable-line no-unused-vars
   $effect(() => {
-    const s = storingen // eslint-disable-line no-unused-vars
-    if (!map || !loaded || !s) return
+    const storingenDep = storingen // eslint-disable-line no-unused-vars
+    if (!map || !loaded || !storingenDep) return
     if (map.getSource('storingen')) refreshStoringen(); else addStoringenLayers()
   })
-  $effect(() => { const s = showStoringen; if (map && loaded) applyStoringenVisibility() }) // eslint-disable-line no-unused-vars
+  $effect(() => { const showStoringenDep = showStoringen; if (map && loaded) applyStoringenVisibility() }) // eslint-disable-line no-unused-vars
   $effect(() => {
-    const f = feeders // eslint-disable-line no-unused-vars
-    if (!map || !loaded || !f) return
+    const feedersDep = feeders // eslint-disable-line no-unused-vars
+    if (!map || !loaded || !feedersDep) return
     if (map.getSource('feeders')) refreshFeeders(); else addFeederLayers()
   })
-  $effect(() => { const s = showFeeders, l = feederLevel; if (map && loaded) applyFeeders() }) // eslint-disable-line no-unused-vars
-  $effect(() => { const s = showNet; if (map && loaded) applyNetVisibility() }) // eslint-disable-line no-unused-vars
-  $effect(() => { const k = knelpunt; if (map && loaded) applyKnelpunt() }) // eslint-disable-line no-unused-vars
+  $effect(() => { const showFeedersDep = showFeeders, feederLevelDep = feederLevel; if (map && loaded) applyFeeders() }) // eslint-disable-line no-unused-vars
+  $effect(() => { const showNetDep = showNet; if (map && loaded) applyNetVisibility() }) // eslint-disable-line no-unused-vars
+  $effect(() => { const knelpuntDep = knelpunt; if (map && loaded) applyKnelpunt() }) // eslint-disable-line no-unused-vars
   // Load ratios refresh with every computed run (nodeLoads is derived from the /results payload).
-  $effect(() => { const l = nodeLoads; if (map && loaded && geo) map.getSource('grid-nodes')?.setData(nodeFC(geo)) }) // eslint-disable-line no-unused-vars
+  $effect(() => { const nodeLoadsDep = nodeLoads; if (map && loaded && geo) map.getSource('grid-nodes')?.setData(nodeFC(geo)) }) // eslint-disable-line no-unused-vars
   // Map-layer choice: re-set colour + pattern + outline width in one go.
-  $effect(() => { const o = overlayPaint; if (map && loaded) applyOverlay() }) // eslint-disable-line no-unused-vars
+  $effect(() => { const overlayPaintDep = overlayPaint; if (map && loaded) applyOverlay() }) // eslint-disable-line no-unused-vars
+  $effect(() => {
+    const drawingDep = drawing // eslint-disable-line no-unused-vars
+    if (!map || !loaded) return
+    refreshDrawing()
+    map.getCanvas().style.cursor = drawing?.mode ? 'crosshair' : ''
+  })
   // Selection (building + its connections + the active address).
-  $effect(() => { const s = selection, g = geo; if (map && loaded) applySelection() }) // eslint-disable-line no-unused-vars
+  $effect(() => { const selectionDep = selection, geoDep = geo; if (map && loaded) applySelection() }) // eslint-disable-line no-unused-vars
   // The sun: one effect for all three surfaces. It reads the computed position and its look, so it runs
   // on every clock tick, every slider drag, every view switch, and whenever a map layer toggles.
   // `sunClock.playing` is included only so the debug handle window.__zeroSun is correct right after a
   // play/pause click; applySun only writes what actually changes, so this costs nothing when idle.
-  $effect(() => { const s = sunNow, l = sunLookNow, p = sunClock.playing; if (map && loaded) applySun() }) // eslint-disable-line no-unused-vars
+  $effect(() => { const sunNowDep = sunNow, sunLookNowDep = sunLookNow, sunPlayingDep = sunClock.playing; if (map && loaded) applySun() }) // eslint-disable-line no-unused-vars
   // Only this component knows whether the light should stay neutral (it has overlayPaint), so it writes
   // that into the shared clock for the control to read.
   $effect(() => { sunClock.neutral = overlayActive() })
@@ -1334,7 +1419,7 @@
   // The counts are derived, not tallied during drawing: once per data change.
   const legendBuildingCount = $derived(drawnBuildings(geo).length)
   // Counts what's actually drawn, not what's in the response: SUBMV nodes aren't drawn (see nodeFC).
-  const legendNodeCount = $derived((geo?.gridNodes ?? []).filter((n) => n.type !== 'SUBMV').length)
+  const legendNodeCount = $derived((geo?.gridNodes ?? []).filter((node) => node.type !== 'SUBMV').length)
   // How many buildings are coloured as selection (`houses-sel-fill` + `houses-sel`)? One for a building
   // click, more for a filter selection.
   const legendSelCount = $derived(
@@ -1345,7 +1430,7 @@
   const legendSelRingCount = $derived.by(() => {
     const ids = new Set(selection?.gcIds ?? [])
     if (!ids.size) return 0
-    return (geo?.connections ?? []).filter((c) => ids.has(c.id)).length
+    return (geo?.connections ?? []).filter((conn) => ids.has(conn.id)).length
   })
 
   // "Sources": the source text and MapLibre's own ⓘ toggle are replaced by one collapsed "sources"
@@ -1363,17 +1448,17 @@
     let style
     try { style = map.getStyle() } catch { return }   // style not ready yet: the next styledata picks it up
     const entries = Object.entries(style?.sources ?? {})
-    const out = []
-    for (const [id, src] of entries) {
-      const text = typeof src?.attribution === 'string' ? src.attribution.trim() : ''
+    const result = []
+    for (const [id, source] of entries) {
+      const text = typeof source?.attribution === 'string' ? source.attribution.trim() : ''
       if (!text) continue
-      out.push({ id, text, isBase: id === BASE_SOURCE_ID })
+      result.push({ id, text, isBase: id === BASE_SOURCE_ID })
     }
-    out.sort((a, b) => Number(b.isBase) - Number(a.isBase))
+    result.sort((a, b) => Number(b.isBase) - Number(a.isBase))
     const seen = new Set()
-    const deduped = out.filter((s) => (seen.has(s.text) ? false : (seen.add(s.text), true)))
+    const deduped = result.filter((entry) => (seen.has(entry.text) ? false : (seen.add(entry.text), true)))
     // Only write if something actually changed: `styledata` fires often.
-    if (deduped.length !== mapSources.length || deduped.some((s, i) => s.text !== mapSources[i]?.text)) {
+    if (deduped.length !== mapSources.length || deduped.some((entry, index) => entry.text !== mapSources[index]?.text)) {
       mapSources = deduped
     }
   }
@@ -1387,18 +1472,18 @@
   // Counted from the same rank table the map paints with, so the legend can't quote a different number
   // than what's on screen.
   const overlayCounts = $derived.by(() => {
-    const m = new Map()
-    for (const r of Object.values(overlayPaint?.ranks ?? {})) m.set(r, (m.get(r) ?? 0) + 1)
+    const counts = new Map()
+    for (const rank of Object.values(overlayPaint?.ranks ?? {})) counts.set(rank, (counts.get(rank) ?? 0) + 1)
     // PARKING_TYPE also colours parking spaces, which aren't in `ranks` (that's buildings). The legend
     // counts what the layer draws, so both — otherwise a class that only occurs on shapes would always
     // show a 0 while the map still draws it.
     if (overlayId === 'PARKING_TYPE') {
-      for (const sp of geo?.parkingSpaces ?? []) {
-        const o = ordinalOf('PARKING_TYPE', sp.type)
-        if (o != null) m.set(o + 1, (m.get(o + 1) ?? 0) + 1)
+      for (const space of geo?.parkingSpaces ?? []) {
+        const ordinal = ordinalOf('PARKING_TYPE', space.type)
+        if (ordinal != null) counts.set(ordinal + 1, (counts.get(ordinal + 1) ?? 0) + 1)
       }
     }
-    return m
+    return counts
   })
   /** What the "no value" row is measured against: everything this layer can colour. */
   const legendUnitCount = $derived(legendBuildingCount
@@ -1433,7 +1518,7 @@
     // "No value" is never class 1 — only shown if buildings without a value actually exist, since a row
     // with a 0 would suggest a class the map doesn't draw.
     let ranked = 0
-    for (const n of counts.values()) ranked += n
+    for (const count of counts.values()) ranked += count
     const unknown = Math.max(0, legendUnitCount - ranked)
     // The unknown row may appear here on its own: a model with no MS ring at all colours everything grey
     // under grid-neighbours, and a silent legend is worse than one row explaining why. Hence testing
@@ -1615,39 +1700,39 @@
         <span class="text-muted">{selected.charger.town || ''}{selected.charger.points ? tf(selected.charger.points > 1 ? 'map.readout.chargePoints' : 'map.readout.chargePoint', { n: selected.charger.points }) : ''}</span>
         {#if selected.charger.kw}<span class="text-muted">{tf('map.readout.chargerKw', { kw: selected.charger.kw })}{selected.charger.totkw ? tf('map.readout.chargerTotKw', { kw: selected.charger.totkw }) : ''}</span>{/if}
       {:else if selected.congestie}
-        {@const c = selected.congestie}
-        {@const lbl = (s) => t(s >= 3 ? 'map.readout.congQueue' : s === 2 ? 'map.readout.congFull' : s === 1 ? 'map.readout.congLimited' : s === 0 ? 'map.readout.congAmple' : 'map.readout.congUnknown')}
+        {@const congestieProps = selected.congestie}
+        {@const lbl = (state) => t(state >= 3 ? 'map.readout.congQueue' : state === 2 ? 'map.readout.congFull' : state === 1 ? 'map.readout.congLimited' : state === 0 ? 'map.readout.congAmple' : 'map.readout.congUnknown')}
         <!-- Same ramp as the map (dataviz palette 4) and the same second cue: ring width steps with the
              class, so the dot reads without colour too. -->
-        {@const dot = (s) => s >= 3 ? 'var(--dv-load-over)' : s === 2 ? 'var(--dv-load-high)' : s === 1 ? 'var(--dv-load-mid)' : s === 0 ? 'var(--dv-load-low)' : 'var(--dv-load-unknown)'}
-        {@const ring = (s) => s >= 3 ? 2.6 : s === 2 ? 1.8 : s === 1 ? 1.2 : s === 0 ? 0.6 : 0}
+        {@const dot = (state) => state >= 3 ? 'var(--dv-load-over)' : state === 2 ? 'var(--dv-load-high)' : state === 1 ? 'var(--dv-load-mid)' : state === 0 ? 'var(--dv-load-low)' : 'var(--dv-load-unknown)'}
+        {@const ring = (state) => state >= 3 ? 2.6 : state === 2 ? 1.8 : state === 1 ? 1.2 : state === 0 ? 0.6 : 0}
         <div class="flex items-start justify-between gap-2">
-          <span class="font-heading font-semibold text-text">{c.naam || c.vg}</span>
+          <span class="font-heading font-semibold text-text">{congestieProps.naam || congestieProps.vg}</span>
           <button type="button" onclick={() => (selected = null)} aria-label={t('common.close')} class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
         </div>
-        <span class="text-muted">{tf('map.readout.supplyArea', { rnb: c.rnb || '—' })}{c.jaar ? ` · ${c.jaar}` : ''}</span>
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(c.afname)};box-shadow:0 0 0 {ring(c.afname)}px var(--lux-text-muted)"></span>{tf('map.readout.offtakeLabel', { state: lbl(c.afname) })}{c.cap_af != null ? tf('map.readout.capMw', { used: Math.round(c.ben_af), cap: Math.round(c.cap_af) }) + (c.wacht_af ? tf('map.readout.queueMw', { mw: Math.round(c.wacht_af) }) : '') : ''}</span>
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(c.opwek)};box-shadow:0 0 0 {ring(c.opwek)}px var(--lux-text-muted)"></span>{tf('map.readout.feedinLabel', { state: lbl(c.opwek) })}{c.cap_op != null ? tf('map.readout.capMw', { used: Math.round(c.ben_op), cap: Math.round(c.cap_op) }) + (c.wacht_op ? tf('map.readout.queueMw', { mw: Math.round(c.wacht_op) }) : '') : ''}</span>
+        <span class="text-muted">{tf('map.readout.supplyArea', { rnb: congestieProps.rnb || '—' })}{congestieProps.jaar ? ` · ${congestieProps.jaar}` : ''}</span>
+        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(congestieProps.afname)};box-shadow:0 0 0 {ring(congestieProps.afname)}px var(--lux-text-muted)"></span>{tf('map.readout.offtakeLabel', { state: lbl(congestieProps.afname) })}{congestieProps.cap_af != null ? tf('map.readout.capMw', { used: Math.round(congestieProps.ben_af), cap: Math.round(congestieProps.cap_af) }) + (congestieProps.wacht_af ? tf('map.readout.queueMw', { mw: Math.round(congestieProps.wacht_af) }) : '') : ''}</span>
+        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(congestieProps.opwek)};box-shadow:0 0 0 {ring(congestieProps.opwek)}px var(--lux-text-muted)"></span>{tf('map.readout.feedinLabel', { state: lbl(congestieProps.opwek) })}{congestieProps.cap_op != null ? tf('map.readout.capMw', { used: Math.round(congestieProps.ben_op), cap: Math.round(congestieProps.cap_op) }) + (congestieProps.wacht_op ? tf('map.readout.queueMw', { mw: Math.round(congestieProps.wacht_op) }) : '') : ''}</span>
         <span class="text-faint">{t('map.readout.nbnlSource')}</span>
       {:else if selected.storing}
-        {@const s = selected.storing}
+        {@const storingProps = selected.storing}
         <div class="flex items-start justify-between gap-2">
-          <span class="font-heading font-semibold text-text">{tf('map.readout.postcodeArea', { pc4: s.pc4 })}</span>
+          <span class="font-heading font-semibold text-text">{tf('map.readout.postcodeArea', { pc4: storingProps.pc4 })}</span>
           <button type="button" onclick={() => (selected = null)} aria-label={t('common.close')} class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
         </div>
         <!-- Outages ramp (dataviz palette 5) + ring width as a second cue; the count is also shown in digits. -->
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{s.n12 >= 10 ? 'var(--dv-outage-high)' : s.n12 >= 5 ? 'var(--dv-outage-mid)' : s.n12 >= 1 ? 'var(--dv-outage-low)' : 'var(--dv-load-unknown)'};box-shadow:0 0 0 {s.n12 >= 10 ? 2.6 : s.n12 >= 5 ? 1.6 : s.n12 >= 1 ? 0.8 : 0}px var(--lux-text-muted)"></span>{tf(s.n12 === 1 ? 'map.readout.outageLineOne' : 'map.readout.outageLine', { n12: s.n12, ntot: s.ntot })}</span>
+        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{storingProps.n12 >= 10 ? 'var(--dv-outage-high)' : storingProps.n12 >= 5 ? 'var(--dv-outage-mid)' : storingProps.n12 >= 1 ? 'var(--dv-outage-low)' : 'var(--dv-load-unknown)'};box-shadow:0 0 0 {storingProps.n12 >= 10 ? 2.6 : storingProps.n12 >= 5 ? 1.6 : storingProps.n12 >= 1 ? 0.8 : 0}px var(--lux-text-muted)"></span>{tf(storingProps.n12 === 1 ? 'map.readout.outageLineOne' : 'map.readout.outageLine', { n12: storingProps.n12, ntot: storingProps.ntot })}</span>
         <span class="text-faint">{t('map.readout.outageSource')}</span>
       {:else if selected.feeder}
-        {@const f = selected.feeder}
-        {@const lvlLabel = t(f.level === 'LV' ? 'map.readout.feederLv' : f.level === 'MS' ? 'map.readout.feederMv' : 'map.readout.feederHv')}
+        {@const feederProps = selected.feeder}
+        {@const lvlLabel = t(feederProps.level === 'LV' ? 'map.readout.feederLv' : feederProps.level === 'MS' ? 'map.readout.feederMv' : 'map.readout.feederHv')}
         <div class="flex items-start justify-between gap-2">
-          <span class="font-heading font-semibold text-text">{f.naam || f.trafo_id || '—'}</span>
+          <span class="font-heading font-semibold text-text">{feederProps.naam || feederProps.trafo_id || '—'}</span>
           <button type="button" onclick={clearSelection} aria-label={t('common.close')} class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
         </div>
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-sw" style="background:{feederVar(f.level)};opacity:0.8"></span>{lvlLabel}</span>
-        <span class="text-muted">{tf('map.readout.feederBuildings', { n: f.n_panden })}{f.level === 'MS' ? tf('map.readout.feederLvCount', { n: f.n_lv }) : f.level === 'HV' ? tf('map.readout.feederMvCount', { n: f.n_ms }) : ''}</span>
-        {#if f.level === 'LV'}<span class="text-faint">{tf('map.readout.hierarchyPrefix', { state: t(f.zeker ? 'map.readout.hierarchyCertain' : 'map.readout.hierarchyEstimated') })}{f.reached_tennet ? '' : t('map.readout.noTennet')}</span>{/if}
+        <span class="flex items-center gap-1.5 text-muted"><span class="lg-sw" style="background:{feederVar(feederProps.level)};opacity:0.8"></span>{lvlLabel}</span>
+        <span class="text-muted">{tf('map.readout.feederBuildings', { n: feederProps.n_panden })}{feederProps.level === 'MS' ? tf('map.readout.feederLvCount', { n: feederProps.n_lv }) : feederProps.level === 'HV' ? tf('map.readout.feederMvCount', { n: feederProps.n_ms }) : ''}</span>
+        {#if feederProps.level === 'LV'}<span class="text-faint">{tf('map.readout.hierarchyPrefix', { state: t(feederProps.zeker ? 'map.readout.hierarchyCertain' : 'map.readout.hierarchyEstimated') })}{feederProps.reached_tennet ? '' : t('map.readout.noTennet')}</span>{/if}
         <span class="text-faint">{t('map.readout.feederShape')}</span>
       {:else}
       <div class="flex items-start justify-between gap-2">

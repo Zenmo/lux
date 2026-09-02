@@ -214,14 +214,14 @@
 
   /* --- The four TYPE buttons of the left rail and the context card each one opens. The original
          gives every button an icon and a word as well as a colour, which is the second cue; keep both.
-         Ink is black on all four fills: 10.34 / 6.50 / 10.45 / 7.96:1 — all AA. --- */
+         Ink is black on all four fills: 10.34 / 6.50 / 10.45 / 6.20:1 — all AA. --- */
   --lux-type-electricity: #fcc200;        /* = --lux-brand-yellow */
   --lux-type-electricity-card: #fdf8d6;   /* pale yellow BEDRIJVEN / COLLECTIEF card */
   --lux-type-heat: #f279a9;
   --lux-type-heat-card: #ffe4e1;
   --lux-type-transport: #b1cdfb;
   --lux-type-transport-card: #ebeef8;
-  --lux-type-ehub: #a2b6b6;               /* UNCERTAIN: may be the disabled state, not the accent */
+  --lux-type-ehub: #3aacb1;               /* = --lux-accent, the same teal the E-hub icon carries */
   --lux-type-ehub-card: #bae5e1;
   --lux-type-ink: #1d1d1b;                /* label colour ON any of the four fills */
 
@@ -387,7 +387,7 @@
 
   /* --- The four TYPE cards. INHERITED: the four accent fills (--lux-type-electricity / -heat /
          -transport / -ehub) and --lux-type-ink — a pale fill with black ink is a bright chip whose
-         contrast does not depend on the page behind it (10.34 / 6.50 / 10.45 / 7.96:1, all AA), and
+         contrast does not depend on the page behind it (10.34 / 6.50 / 10.45 / 6.20:1, all AA), and
          those fills also read as icon colours on the dark surface.
          The four CARD TINTS had to move. ControlPanel mixes the tint 18% into --lux-surface in dark
          mode; with the light tints that lands the card at #45443d-#39413f, where --lux-text-faint
