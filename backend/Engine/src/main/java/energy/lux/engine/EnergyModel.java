@@ -1437,7 +1437,7 @@ public class EnergyModel extends Agent {
         );
     }
 
-    public GridConnection f_createGridConnectionDuringRuntime(
+    public GridConnection createGridConnectionDuringRuntime(
             Class<? extends GridConnection> gcClassType,
             String id,
             String ownerID,

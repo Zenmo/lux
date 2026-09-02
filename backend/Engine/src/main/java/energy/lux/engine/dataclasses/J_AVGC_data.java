@@ -233,7 +233,7 @@ public class J_AVGC_data {
      * 1000
      */
     public double p_avgSolarFieldPower_kWppha;
-    public double p_largestWindTurbine_land_MW;
+    public double largestWindTurbine_land_MW;
     public OL_PVOrientation p_defaultPVOrientation;
     /**
      * Hour of year on which each month starts, non-leap year. Feeds {@code J_TimeParameters.monthStartHours},

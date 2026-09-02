@@ -691,7 +691,9 @@
     ehubState.open = !!on
     if (ehubState.open) {
       if (filterOpen) toggleFilterPanel()          // filter and hub both live on the left; only one open at a time
-      clearMapSelection()
+      // A self-drawn asset survives the trip: its settings page is the reason it is selected, and picking
+      // the hub type should not throw that away. Any other selection still goes, as before.
+      if (!isCustomAsset(selectedGcId)) clearMapSelection()
       refreshCapacitySharing(true)
     } else {
       exitEnergyHub()
@@ -836,6 +838,7 @@
     customGcState.mode
       ? {
         mode: customGcState.mode,
+        kind: customGcState.kind,
         phase: customGcState.phase,
         vertices: customGcState.vertices,
         preview: previewRing(),
@@ -1717,7 +1720,8 @@
                       ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')}
                       onaddcustomgc={startAddCustomGc} onremovecustomgc={startRemoveCustomGc}
                       onremoveallcustomgc={removeAllCustomGc} customGcAssets={customGcState.assets}
-                      {customGcSettings} oncustomgccommit={commitCustomGcValue} />
+                      {customGcSettings} customGcDrawing={customGcDrawing}
+                      oncustomgccommit={commitCustomGcValue} />
       {:else}
         <Panel title="Interactieve sliders">
           <p class="text-sm text-muted">De engine-server draait niet, dus dit is een statische momentopname.</p>

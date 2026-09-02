@@ -265,9 +265,9 @@ open class SimulationSession(
             scenario = scenario,
             assets = customGcs.list().map { entry ->
                 CustomGcEntry(
-                    id = entry.str("id") ?: "",
-                    kind = entry.str("kind") ?: "",
-                    name = entry.str("name") ?: "",
+                    id = entry.stringOrNull("id") ?: "",
+                    kind = entry.stringOrNull("kind") ?: "",
+                    name = entry.stringOrNull("name") ?: "",
                 )
             },
             settings = settings?.let(::customGcSettings),
@@ -275,10 +275,10 @@ open class SimulationSession(
     }
 
     private fun customGcSettings(raw: Map<*, *>): CustomGcSettings = CustomGcSettings(
-        id = raw.str("id") ?: "",
-        kind = raw.str("kind") ?: "",
-        name = raw.str("name") ?: "",
-        gridNodeId = raw.str("gridNodeId"),
+        id = raw.stringOrNull("id") ?: "",
+        kind = raw.stringOrNull("kind") ?: "",
+        name = raw.stringOrNull("name") ?: "",
+        gridNodeId = raw.stringOrNull("gridNodeId"),
         readouts = (raw["readouts"] as? Map<*, *>).orEmpty()
             .mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toDouble() } } }
             .toMap(),
@@ -286,22 +286,22 @@ open class SimulationSession(
             .filterIsInstance<Map<*, *>>()
             .map { control ->
                 CustomGcControl(
-                    id = control.str("id") ?: "",
-                    label = control.str("label") ?: "",
-                    kind = control.str("kind") ?: "SLIDER",
-                    unit = control.str("unit") ?: "",
-                    min = control.num("min"),
-                    max = control.num("max"),
-                    step = control.num("step"),
-                    value = control.num("value"),
+                    id = control.stringOrNull("id") ?: "",
+                    label = control.stringOrNull("label") ?: "",
+                    kind = control.stringOrNull("kind") ?: "SLIDER",
+                    unit = control.stringOrNull("unit") ?: "",
+                    min = control.doubleOrZero("min"),
+                    max = control.doubleOrZero("max"),
+                    step = control.doubleOrZero("step"),
+                    value = control.doubleOrZero("value"),
                     options = (control["options"] as? List<*>).orEmpty().filterIsInstance<String>(),
                 )
             },
     )
 
-    private fun Map<*, *>?.str(key: String): String? = this?.get(key) as? String
+    private fun Map<*, *>?.stringOrNull(key: String): String? = this?.get(key) as? String
 
-    private fun Map<*, *>?.num(key: String): Double = (this?.get(key) as? Number)?.toDouble() ?: 0.0
+    private fun Map<*, *>?.doubleOrZero(key: String): Double = (this?.get(key) as? Number)?.toDouble() ?: 0.0
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */
     open fun getGeo(): GeoResponse = synchronized(this) {

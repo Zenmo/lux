@@ -46,8 +46,22 @@
     onremoveallcustomgc = undefined,
     customGcAssets = [],
     customGcSettings = null,
+    customGcDrawing = null,
     oncustomgccommit = undefined,
   } = $props()
+
+  const drawingKind = $derived(customGcDrawing?.mode === 'ADD' ? customGcDrawing.kind : null)
+
+  // The contracted capacity only does anything while curtailment is on — it is the ceiling the curtailment
+  // management feeds back to — so the row is shown only then, per kind.
+  const CURTAILMENT_GATED = {
+    customGCSolarfarmContractedCapacity_kW: 'customGCSolarfarmCurtailment',
+    customGCWindfarmContractedCapacity_MW: 'customGCWindfarmCurtailment',
+  }
+  const customGcControlShown = (def) => {
+    const toggle = CURTAILMENT_GATED[def.id]
+    return !toggle || !!customGcValues[toggle]
+  }
 
   let customGcValues = $state({})
   $effect(() => {
@@ -130,6 +144,24 @@
   const pageNumber = $derived(pages.length ? Math.min(pageIndex, pages.length - 1) + 1 : 0)
   function nextPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) + 1) % pages.length }
   function previousPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) - 1 + pages.length) % pages.length }
+
+  // Picking a self-drawn asset on the map opens ITS page, wherever the rail happens to be: the settings
+  // group lives on the electricity tab, so bring the rail there first — leaving the hub type if that is
+  // what is showing. The jump to the page itself is the effect below, which can only run once `pages`
+  // has been recomputed for the new tab; hence two effects rather than one.
+  let switchedTabForCustomGcId = $state(null)
+  $effect(() => {
+    const id = customGcSettings?.id ?? null
+    if (id === switchedTabForCustomGcId) return
+    switchedTabForCustomGcId = id
+    if (!id) return
+    if (!catalog.tabs?.some((tab) => tab.id === CUSTOM_GC_TAB)) return
+    if (ehubSelected) onehub?.(false)
+    if (untrack(() => activeTab) !== CUSTOM_GC_TAB) {
+      activeTab = CUSTOM_GC_TAB
+      pageIndex = 0
+    }
+  })
 
   let pageIndexBeforeCustomGc = $state(null)
   let shownCustomGcPageId = $state(null)
@@ -347,6 +379,7 @@
             {/if}
           </dl>
           {#each page.custom.controls ?? [] as def (def.id)}
+            {#if customGcControlShown(def)}
             <div class="z1-ctl">
               <div class="z1-ctl-main">
                 {#if def.kind === 'CHECKBOX'}
@@ -358,6 +391,7 @@
                 {/if}
               </div>
             </div>
+            {/if}
           {/each}
         {:else if page.placeholder}
           <div class="z1-gap" data-testid="z1-placeholder" data-gap-for={page.id}>
@@ -389,7 +423,8 @@
           {#if page.id === LOCAL_SECTION_PAGE && onaddcustomgc}
             <p class="z1-section" data-testid="z1-section">{t('controls.section.local')}</p>
             <div class="z1-local" role="group" aria-label={t('customgc.add.aria')} data-testid="customgc-buttons">
-              <button type="button" class="z1-local-btn" data-kind="SOLARFARM" disabled={busy}
+              <button type="button" class="z1-local-btn" class:is-active={drawingKind === 'SOLARFARM'} data-kind="SOLARFARM"
+                      aria-pressed={drawingKind === 'SOLARFARM'} disabled={busy}
                       data-testid="customgc-add-solarfarm" onclick={() => onaddcustomgc('SOLARFARM')}>
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -397,7 +432,8 @@
                 </svg>
                 <span>{t('customgc.add.solarpark')}</span>
               </button>
-              <button type="button" class="z1-local-btn" data-kind="WINDFARM" disabled={busy}
+              <button type="button" class="z1-local-btn" class:is-active={drawingKind === 'WINDFARM'} data-kind="WINDFARM"
+                      aria-pressed={drawingKind === 'WINDFARM'} disabled={busy}
                       data-testid="customgc-add-windfarm" onclick={() => onaddcustomgc('WINDFARM')}>
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -405,7 +441,8 @@
                 </svg>
                 <span>{t('customgc.add.windpark')}</span>
               </button>
-              <button type="button" class="z1-local-btn" data-kind="BATTERY" disabled={busy}
+              <button type="button" class="z1-local-btn" class:is-active={drawingKind === 'BATTERY'} data-kind="BATTERY"
+                      aria-pressed={drawingKind === 'BATTERY'} disabled={busy}
                       data-testid="customgc-add-battery" onclick={() => onaddcustomgc('BATTERY')}>
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -560,15 +597,26 @@
     padding-top: var(--lux-space-2);
     border-top: 1px solid var(--lux-border);
   }
+  /* Same shell as the four type buttons above, so the rail reads as one family: surface fill, one-pixel
+     border, the type's colour carried by the icon. Picking one fills it like the selected Elektriciteit
+     button — these draw onto the electricity tab, so they borrow its yellow — and it returns to the plain
+     shell when the drawing ends. Fill, 2px border and weight 800 travel together, so the active button is
+     never signalled by colour alone. */
   .z1-local-btn {
     display: flex; flex-direction: column; align-items: center; gap: var(--lux-space-1);
     padding: var(--lux-space-2) var(--lux-space-1);
-    border: 1px solid var(--lux-type-electricity); border-radius: var(--lux-radius-sm);
-    background: var(--lux-type-electricity);
-    font: 600 var(--lux-text-xs)/1.2 var(--lux-font-body); color: var(--lux-type-ink);
+    border: 1px solid var(--lux-border); border-radius: var(--lux-radius-sm);
+    background: var(--lux-surface);
+    font: 600 var(--lux-text-xs)/1.2 var(--lux-font-body); color: var(--lux-text);
     text-align: center; cursor: pointer;
+    transition: border-color var(--lux-transition), background var(--lux-transition);
   }
-  .z1-local-btn:hover:not(:disabled) { filter: brightness(0.93); }
+  .z1-local-btn:hover:not(:disabled) { border-color: var(--lux-accent-border); }
+  .z1-local-btn.is-active {
+    border-width: 2px; padding: calc(var(--lux-space-2) - 1px) calc(var(--lux-space-1) - 1px);
+    border-color: var(--lux-type-electricity); background: var(--lux-type-electricity);
+    font-weight: 800; color: var(--lux-type-ink);
+  }
   .z1-local-btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .z1-local-btn.is-danger {
     border-color: color-mix(in srgb, var(--lux-danger-fg) 55%, transparent);
