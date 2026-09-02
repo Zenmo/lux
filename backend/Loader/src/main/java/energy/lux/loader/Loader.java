@@ -127,7 +127,7 @@ public class Loader {
         gridNodeBuilder.createGridOperator(project, energyModel);  // 1 GridOperator (coop/supplier null)
         gisBuilder.f_createGISRegions(db.c_neighbourhood_data, remainingTotalsManager, energyModel);  // addNBH per neighbourhood -> Also fills remaining totals (Needs to always happen before companies are made!).
         sliderGCBuilder.initializeSpecificSliderGC(db); // f_initializeSpecificSliderGC (order: after GISRegions, before gridNodes)
-        Set<String> GNIDsInScope = gridNodeBuilder.f_createGridNodes(db, project, energyAssetCreator, energyModel);   // pop_gridNodes (must precede GCs; fills gridNodeIDsInScope)
+        Set<String> GNIDsInScope = gridNodeBuilder.f_createGridNodes(db, project, energyAssetCreator, gisBuilder, energyModel);   // pop_gridNodes (must precede GCs; fills gridNodeIDsInScope)
         
         //Create Energy asset GCs
         solarParkBuilder.f_createSolarParks(SubScope.f_getSolarfarmsInSubScope(db.c_solarfarm_data, GNIDsInScope, project), energyAssetCreator, gisBuilder, avgc_data, energyModel);

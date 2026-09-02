@@ -42,9 +42,9 @@ export function getResultsData(dataset, scope) {
 // ── The legacy CatalogServer reads (raw fetch, untyped JSON) ──────────────────────────────────────────────
 
 async function json(url, opts) {
-  const r = await fetch(url, opts)
-  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`)
-  return r.json()
+  const response = await fetch(url, opts)
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
+  return response.json()
 }
 
 /** Slider metadata + current values + scenario list for a dataset. Throws if the server is unreachable. */
@@ -167,13 +167,13 @@ export function getCapacitySharing(dataset) {
  * resolves to `{ok:false, status, kind, error}` so the caller can show the engine's own sentence.
  */
 export async function postCapacitySharing(dataset, body) {
-  const r = await fetch(`${API_BASE}/capacity-sharing?dataset=${encodeURIComponent(dataset)}`, {
+  const response = await fetch(`${API_BASE}/capacity-sharing?dataset=${encodeURIComponent(dataset)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  const payload = await r.json().catch(() => ({}))
-  if (!r.ok) return { ok: false, status: r.status, kind: payload.kind ?? 'unknown', error: payload.error ?? `${r.status} ${r.statusText}` }
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) return { ok: false, status: response.status, kind: payload.kind ?? 'unknown', error: payload.error ?? `${response.status} ${response.statusText}` }
   return { ok: true, ...payload }
 }
 

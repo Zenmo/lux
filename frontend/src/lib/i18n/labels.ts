@@ -1520,8 +1520,8 @@ export function setLang(lang: Lang): void {
  * An id without a row comes back unchanged, so a new mode never renders as `undefined`.
  */
 export function modeName(id: string): string {
-  const k = `mode.${id}` as LabelKey
-  return Object.prototype.hasOwnProperty.call(LABELS, k) ? t(k) : id
+  const key = `mode.${id}` as LabelKey
+  return Object.prototype.hasOwnProperty.call(LABELS, key) ? t(key) : id
 }
 
 export function getLang(): Lang {
@@ -1564,5 +1564,5 @@ export function tf(key: LabelKey, vars: Readonly<Record<string, string | number>
 export function translationCoverage(): { total: number; translated: number } {
   const rows: Record<LabelKey, LabelRow> = LABELS
   const keys = Object.keys(rows) as LabelKey[]
-  return { total: keys.length, translated: keys.filter((k) => rows[k].en.length > 0).length }
+  return { total: keys.length, translated: keys.filter((key) => rows[key].en.length > 0).length }
 }

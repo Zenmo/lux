@@ -65,7 +65,7 @@ export const UI_MODE_REGISTRY: readonly UiModeDef[] = [
     note: 'Klik verwijdert een custom-aansluiting; klikken op iets anders beëindigt de modus.' },
 ] as const
 
-const byId: ReadonlyMap<UiMode, UiModeDef> = new Map(UI_MODE_REGISTRY.map((m) => [m.id, m]))
+const byId: ReadonlyMap<UiMode, UiModeDef> = new Map(UI_MODE_REGISTRY.map((def) => [def.id, def]))
 
 export function uiModeDef(mode: UiMode): UiModeDef {
   const def = byId.get(mode)
@@ -138,5 +138,5 @@ export function dispatchMapClick(payload: MapClickPayload): DispatchResult {
 
 /** How many of the 7 modes this frontend actually implements — the honest counter for the session report. */
 export function implementedModeCount(): { total: number; implemented: number } {
-  return { total: UI_MODE_REGISTRY.length, implemented: UI_MODE_REGISTRY.filter((m) => m.implemented).length }
+  return { total: UI_MODE_REGISTRY.length, implemented: UI_MODE_REGISTRY.filter((def) => def.implemented).length }
 }
