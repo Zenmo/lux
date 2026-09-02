@@ -10,6 +10,7 @@ import energy.lux.engine.GridNode;
 import energy.lux.engine.actors.GridOperator;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.utils.GISUtil;
@@ -31,7 +32,7 @@ public class GridNodeBuilder {
         go.p_hasCongestionPricing = project.has_congestion_pricing();
     }
 
-    public Set<String> f_createGridNodes(DataReader dataReader, ProjectSettings projectSettings, EnergyAssetCreator energyAssetCreator, EnergyModel energyModel) {
+    public Set<String> f_createGridNodes(DataReader dataReader, ProjectSettings projectSettings, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, EnergyModel energyModel) {
         Set<String> gridNodeIDsInScope = new HashSet<>();
         // Grid operator (for now only one in the area)
         GridOperator Grid_Operator = findFirst(energyModel.pop_gridOperators, p->p.p_actorID.equals(projectSettings.grid_operator().toString())) ;
@@ -46,11 +47,11 @@ public class GridNodeBuilder {
                     GN.p_gridNodeID = GN_data.gridnode_id();
                     gridNodeIDsInScope.add(GN.p_gridNodeID);
                     
-                    // Check wether transformer capacity is known or estimated
+                    // Check whether transformer capacity is known or estimated
                     GN.p_capacity_kW = GN_data.capacity_kw();
                     GN.p_originalCapacity_kW = GN.p_capacity_kW;	
                     GN.p_realCapacityAvailable = GN_data.is_capacity_available();
-                    
+
                     // Basic GN information
                     //GN.p_nodeStatus = GN_data.status();
                     GN.p_description = GN_data.description();
@@ -70,7 +71,7 @@ public class GridNodeBuilder {
                             GN.p_energyCarrier = OL_EnergyCarriers.ELECTRICITY;
                             break;
                         default:
-                            throw new RuntimeException("There is a gridnode in your input file with an incorrect node type");
+                            throw new RuntimeException("There is a GridNode in your input file with an incorrect node type");
                     }
                     
                     //Define GN location
@@ -78,16 +79,17 @@ public class GridNodeBuilder {
                     GN.p_longitude = GN_data.longitude();
                     GN.setLatLon(GN.p_latitude, GN.p_longitude);
                     
-                    //Create gis region
-                    GN.p_GISRegionString = f_createGridNodePolygonString(GN);
-                    
+                    //Create gis object
+                    GN.gisObject = gisBuilder.f_createGISObject(GN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_createGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
+                    GN.gisObject.containedGridNodes.add(GN);
+
                     //Grid operator nodes
                     Grid_Operator.c_electricityGridNodes.add(GN);
                     
-                    //Gridnode service area
+                    //GridNode service area
                     GN.p_serviceAreaGisRegionString = GN_data.service_area_polygon();
                     
-                    //Gridnode profile
+                    //GridNode profile
                     if(GN_data.profile_data_kWh() != null && GN_data.gridNodeProfileLoaderType() != OL_GridNodeProfileLoaderType.NO_PROFILE){
                         f_addGridNodeProfile(GN, GN_data, energyAssetCreator, dataReader, energyModel);
                     }
