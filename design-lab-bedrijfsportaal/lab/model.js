@@ -181,11 +181,11 @@ export const COVERAGE = {
 
 /** The three carrier stacks the original draws down its left column, and what belongs in each. */
 export const STACKS = [
-  { id: 'heat', labelKey: 'stack.heat', icon: 'flame', tokenVar: '--lux-type-heat',
+  { id: 'heat', labelKey: 'stack.heat', icon: 'flame',
     ids: ['rb_heatingTypePrivateUI', 'sl_heatDemandCompanyReduction'] },
-  { id: 'electricity', labelKey: 'stack.electricity', icon: 'bolt', tokenVar: '--lux-type-electricity',
+  { id: 'electricity', labelKey: 'stack.electricity', icon: 'bolt',
     ids: ['sl_rooftopPVCompany', 'sl_batteryCompany', 'sl_electricityDemandCompanyReduction', 'cb_curtailmentCompany'] },
-  { id: 'transport', labelKey: 'stack.transport', icon: 'truck', tokenVar: '--lux-type-transport',
+  { id: 'transport', labelKey: 'stack.transport', icon: 'truck',
     ids: ['sl_mobilityDemandCompanyReduction', 'cb_smartChargingCompany'],
     vehicles: [
       { labelKey: 'veh.cars', type: 'CAR',
@@ -198,7 +198,7 @@ export const STACKS = [
         ids: ['sl_electricTrucksCompany', 'sl_hydrogenTrucksCompany', 'sl_petroleumFuelTrucksCompany'],
         button: 'button_openVehicleTripsConfigurationMenu_truck' },
     ] },
-  { id: 'grid', labelKey: 'grp.grid', icon: 'plug', tokenVar: '--lux-type-ehub',
+  { id: 'grid', labelKey: 'grp.grid', icon: 'plug',
     ids: ['sl_GCCapacityCompany', 'sl_GCCapacityCompany_Feedin'] },
 ]
 
@@ -265,10 +265,10 @@ export const PERIODS = [
 export function periodById(id) { return PERIODS.find((p) => p.id === id) || PERIODS[0] }
 
 export const CARRIERS = [
-  { id: 'electricity', labelKey: 'carrier.electricity', tokenVar: '--lux-series-electricity' },
-  { id: 'heat', labelKey: 'carrier.heat', tokenVar: '--lux-series-gas' },
-  { id: 'gas', labelKey: 'carrier.gas', tokenVar: '--lux-series-fuel' },
-  { id: 'fuel', labelKey: 'carrier.fuel', tokenVar: '--lux-total-fuel' },
+  { id: 'electricity', labelKey: 'carrier.electricity' },
+  { id: 'heat', labelKey: 'carrier.heat' },
+  { id: 'gas', labelKey: 'carrier.gas' },
+  { id: 'fuel', labelKey: 'carrier.fuel' },
 ]
 
 /** Ready-made boards, so the "several charts at once" ask has a one-click starting point. */

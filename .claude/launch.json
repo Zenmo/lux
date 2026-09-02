@@ -4,21 +4,19 @@
     {
       "name": "lux-frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "cwd": "demo/frontend",
       "port": 5173
     },
     {
-      "name": "design-v22",
-      "runtimeExecutable": "node",
-      "runtimeArgs": ["serve.mjs"],
-      "cwd": "new_ui_design",
-      "port": 5184
-    },
-    {
       "name": "bedrijfsportaal-lab",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["serve.mjs"],
+      "runtimeArgs": [
+        "serve.mjs"
+      ],
       "cwd": "design-lab-bedrijfsportaal",
       "port": 5190
     }
