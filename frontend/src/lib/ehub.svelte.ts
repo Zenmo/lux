@@ -61,7 +61,7 @@ export const EHUB_CONTROLS: readonly EHubControlDef[] = [
 
 /** The coverage counter the PR body asks for: how many of the remake's 14 are live. */
 export function ehubCoverage(): { total: number; live: number; blocked: number } {
-  const live = EHUB_CONTROLS.filter((c) => c.served).length
+  const live = EHUB_CONTROLS.filter((control) => control.served).length
   return { total: EHUB_CONTROLS.length, live, blocked: EHUB_CONTROLS.length - live }
 }
 
@@ -152,18 +152,18 @@ export const ehubState = $state<EHubState>({
 /** Seed `values` from the engine's control metadata — the defaults are the source's DefaultValueCodes. */
 export function applyControls(controls: CapacitySharingControl[]): void {
   ehubState.controls = controls
-  const v: Record<string, number | boolean> = {}
-  for (const c of controls) v[c.id] = c.default
-  ehubState.values = v
+  const values: Record<string, number | boolean> = {}
+  for (const control of controls) values[control.id] = control.default
+  ehubState.values = values
 }
 
 export function controlById(id: string): CapacitySharingControl | undefined {
-  return ehubState.controls.find((c) => c.id === id)
+  return ehubState.controls.find((control) => control.id === id)
 }
 
 function numValue(id: string, fallback: number): number {
-  const v = ehubState.values[id]
-  return typeof v === 'number' ? v : fallback
+  const value = ehubState.values[id]
+  return typeof value === 'number' ? value : fallback
 }
 
 export const WEEKEND_DISTINCTION = 'cb_capacitySharingWeekendDistinction'
@@ -203,10 +203,10 @@ export function contractRequest(): Record<string, unknown> {
  * screen. Same deviation the map overlays and the GC filter already make — a gap that is visible is auditable.
  */
 export function validateContract(): { key: LabelKey; detail?: string } | null {
-  const r = ehubState.recievingGC
-  const s = ehubState.sendingGC
-  if (!r || !s) return { key: 'ehub.error.needTwo' }
-  if (r === s) return { key: 'ehub.error.sameGc' }
+  const receivingId = ehubState.recievingGC
+  const sendingId = ehubState.sendingGC
+  if (!receivingId || !sendingId) return { key: 'ehub.error.needTwo' }
+  if (receivingId === sendingId) return { key: 'ehub.error.sameGc' }
   if (numValue('sl_capacitySharingWeekStartTime', 8) === numValue('sl_capacitySharingWeekEndTime', 20)) {
     return { key: 'ehub.error.weekWindow' }
   }
@@ -222,7 +222,7 @@ export function resetCapacitySharingSettings(): void {
   ehubState.sendingGC = null
   ehubState.tab = 'HUB'
   ehubState.error = null
-  for (const c of ehubState.controls) ehubState.values[c.id] = c.default
+  for (const control of ehubState.controls) ehubState.values[control.id] = control.default
 }
 
 /**
