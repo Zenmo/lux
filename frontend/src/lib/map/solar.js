@@ -44,15 +44,15 @@ export const HOUR_STEP = 0.25
 /** Visual sunrise/sunset altitude: the sun's centre 0.833° below the geometric horizon. */
 export const HORIZON_DEG = -0.833
 
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
-const mod360 = (v) => ((v % 360) + 360) % 360
+const clamp = (value, min, max) => (value < min ? min : value > max ? max : value)
+const mod360 = (value) => ((value % 360) + 360) % 360
 
 /** 01:00 UTC on the last Sunday of `monthIndex` (0-based) — the EU daylight-saving switch moment. */
 function lastSundayUtc(year, monthIndex) {
   // day 0 of the NEXT month = the last day of this one.
-  const d = new Date(Date.UTC(year, monthIndex + 1, 0, 1, 0, 0, 0))
-  d.setUTCDate(d.getUTCDate() - d.getUTCDay())
-  return d.getTime()
+  const date = new Date(Date.UTC(year, monthIndex + 1, 0, 1, 0, 0, 0))
+  date.setUTCDate(date.getUTCDate() - date.getUTCDay())
+  return date.getTime()
 }
 
 /**
@@ -70,24 +70,24 @@ export function offsetHoursAt(utcMs, year = SIM_YEAR) {
  *            hours:number, minutes:number, dayOfYear:number}}
  */
 export function momentOf(hour) {
-  const h = ((Number(hour) % HOURS_IN_YEAR) + HOURS_IN_YEAR) % HOURS_IN_YEAR
+  const wrappedHour = ((Number(hour) % HOURS_IN_YEAR) + HOURS_IN_YEAR) % HOURS_IN_YEAR
   // localMs carries the LOCAL wall clock in a UTC-shaped number, so its getUTC* readers below give
   // back exactly the digits the read-out must show. It is NOT an instant; utcMs is.
-  const localMs = Date.UTC(SIM_YEAR, 0, 1, 0, 0, 0, 0) + h * MS_PER_HOUR
+  const localMs = Date.UTC(SIM_YEAR, 0, 1, 0, 0, 0, 0) + wrappedHour * MS_PER_HOUR
   // Guess standard time, then re-test with the guess's own instant.
   let utcMs = localMs - MS_PER_HOUR
   if (offsetHoursAt(utcMs) === 2) utcMs = localMs - 2 * MS_PER_HOUR
-  const l = new Date(localMs)
+  const local = new Date(localMs)
   return {
-    hour: h,
-    step: Math.min(35039, Math.floor(h / HOUR_STEP)), // the engine's own index, 0…35039
+    hour: wrappedHour,
+    step: Math.min(35039, Math.floor(wrappedHour / HOUR_STEP)), // the engine's own index, 0…35039
     utcMs,
     offsetHours: (localMs - utcMs) / MS_PER_HOUR,
-    month: l.getUTCMonth(),
-    date: l.getUTCDate(),
-    hours: l.getUTCHours(),
-    minutes: l.getUTCMinutes(),
-    dayOfYear: Math.floor(h / 24) + 1,
+    month: local.getUTCMonth(),
+    date: local.getUTCDate(),
+    hours: local.getUTCHours(),
+    minutes: local.getUTCMinutes(),
+    dayOfYear: Math.floor(wrappedHour / 24) + 1,
   }
 }
 
@@ -136,8 +136,8 @@ export function sunPosition(utcMs, lat, lon) {
 
 /** Everything the map needs for one playback hour: the calendar fields plus the sun's direction. */
 export function sunAtHour(hour, lat, lon) {
-  const m = momentOf(hour)
-  return { ...m, ...sunPosition(m.utcMs, lat, lon) }
+  const moment = momentOf(hour)
+  return { ...moment, ...sunPosition(moment.utcMs, lat, lon) }
 }
 
 /** True when the sun's centre is above the visual horizon. */
@@ -149,12 +149,12 @@ export const isDaylight = (elevation) => elevation > HORIZON_DEG
 // English three-letter months the original prints, so nothing has to be re-learned by a viewer who
 // knows the original.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const pad2 = (n) => String(n).padStart(2, '0')
+const pad2 = (value) => String(value).padStart(2, '0')
 
-export function formatMoment(m) {
+export function formatMoment(moment) {
   return {
-    time: `${pad2(m.hours)}:${pad2(m.minutes)} hr`,
-    date: `${pad2(m.date)} ${MONTHS[m.month]} ${SIM_YEAR}`,
+    time: `${pad2(moment.hours)}:${pad2(moment.minutes)} hr`,
+    date: `${pad2(moment.date)} ${MONTHS[moment.month]} ${SIM_YEAR}`,
   }
 }
 

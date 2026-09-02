@@ -12,11 +12,10 @@
    * The Dutch sentence is hardcoded ON PURPOSE: the locale tables are owned by the open translation
    * PRs (#42 / #50 / #53) tonight and are off limits, so this goes into the i18n batch afterwards.
    *
-   * Colour carries nothing here (standing rule — Auke is colourblind): the cue is the dashed outline
-   * plus the words themselves.
+   * Colour carries nothing here: the cue is the dashed outline plus the words themselves.
    */
   let {
-    /** What belongs here, in Auke's words — completes "… hier komt {name}". */
+    /** What belongs here — completes "… here comes {name}". */
     name,
     /** true = a full panel body (a tab that is empty); false = an inline cell in a row. */
     block = false,

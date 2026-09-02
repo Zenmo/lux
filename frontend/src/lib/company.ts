@@ -98,10 +98,10 @@ export function isCompanyGc(type: string | null | undefined): boolean {
 /** Every control of the document, flattened out of its groups (for counting and for the audit list). */
 export function allControls(doc: CompanyDoc | null): readonly CompanyControl[] {
   if (!doc) return []
-  return doc.groups.flatMap((g) => g.controls)
+  return doc.groups.flatMap((group) => group.controls)
 }
 
 /** The ids the panel may actually send — a blocked control has no door on the server either. */
 export function liveControlIds(doc: CompanyDoc | null): readonly string[] {
-  return allControls(doc).filter((c) => c.served).map((c) => c.id)
+  return allControls(doc).filter((control) => control.served).map((control) => control.id)
 }

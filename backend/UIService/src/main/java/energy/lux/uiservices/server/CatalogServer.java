@@ -392,6 +392,7 @@ public final class CatalogServer {
                     scenarioWasApplied = true;
                     if (!"Custom".equals(scenario)) {
                         if (s.residential) {
+                            s.customGcs.removeAll(s.em);
                             // Woonwijk: household presets apply in place on the live model (set-to-target effects).
                             s.catalog.applyScenario(s.em, scenario);
                         } else {
@@ -408,6 +409,7 @@ public final class CatalogServer {
                             // connections, which this fresh load just replaced. Dropping the list keeps
                             // /capacity-sharing honest instead of listing contracts nothing carries any more.
                             s.capacitySharingContracts.clear();
+                            s.customGcs.forget();
                         }
                     }
                 }

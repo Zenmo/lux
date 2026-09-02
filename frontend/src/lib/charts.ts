@@ -165,9 +165,9 @@ const DECAL: ReadonlyArray<Record<string, unknown>> = [
   { dashArrayX: [[5, 6], [6, 5]], dashArrayY: [5, 6], rotation: 0 },   // 4  offset dots
   { dashArrayX: [[8, 8], [8, 8]], dashArrayY: [8, 8], rotation: 0 },   // 5  checkerboard
 ]
-/** The decal pattern for series/slice index i, cycling through the six above. */
-function decal(i: number): Record<string, unknown> {
-  return DECAL[i % DECAL.length]
+/** The decal pattern for series/slice index, cycling through the six above. */
+function decal(index: number): Record<string, unknown> {
+  return DECAL[index % DECAL.length]
 }
 
 function axisBase() {
@@ -190,7 +190,7 @@ function tooltipBase() {
   }
 }
 /** The 12 short month names from the string table, lower-cased — the compact axis labels. */
-const MONTHS = (): string[] => monthsShort().map((m) => m.toLowerCase())
+const MONTHS = (): string[] => monthsShort().map((month) => month.toLowerCase())
 /** The 12 short month names from the string table, as written there (Jan … Dec). */
 export function monthsShort(): string[] {
   return Array.from({ length: 12 }, (_, i) => t(`common.month.short.${i + 1}` as LabelKey))
@@ -228,16 +228,16 @@ const YEAR_MIN = 365 * 24 * 60
  * Minutes first, then days: `hour` arrives as a float off the axis, and taking the remainder of it directly
  * turns 14.999999 into 14:59 instead of 15:00.
  */
-function calAt(hour: number): { day: number; month: number; hh: number; mm: number; dow: number } {
+function calAt(hour: number): { day: number; month: number; hour: number; minute: number; dow: number } {
   const min = Math.min(Math.max(0, Math.round(hour * 60)), YEAR_MIN - 1)
   const minOfDay = min % 1440
   const doy = Math.floor(min / 1440)
-  let d = doy, m = 0
-  while (m < 11 && d >= MONTH_LEN_D[m]) { d -= MONTH_LEN_D[m]; m++ }
+  let day = doy, month = 0
+  while (month < 11 && day >= MONTH_LEN_D[month]) { day -= MONTH_LEN_D[month]; month++ }
   // Same calendar the weekday/weekend split counts in (JAN1_DOW, below) — one year, one first Monday.
-  return { day: d + 1, month: m, hh: Math.floor(minOfDay / 60), mm: minOfDay % 60, dow: (doy + JAN1_DOW) % 7 }
+  return { day: day + 1, month, hour: Math.floor(minOfDay / 60), minute: minOfDay % 60, dow: (doy + JAN1_DOW) % 7 }
 }
-const pad2 = (n: number): string => String(n).padStart(2, '0')
+const pad2 = (num: number): string => String(num).padStart(2, '0')
 
 /**
  * THE X AXIS OF A TIME CHART, AT THE PRECISION THE WINDOW IN FRONT OF THE READER DESERVES.
@@ -268,10 +268,10 @@ const pad2 = (n: number): string => String(n).padStart(2, '0')
  * prints twelve DIFFERENT month names down the axis, which is the only thing that band is for. Below it,
  * where a label has to identify a real moment, the calendar answers.
  */
-export function timeAxis(span: number, full = 8760, startHour = 0): { interval: number; formatter: (h: number) => string } {
+export function timeAxis(span: number, full = 8760, startHour = 0): { interval: number; formatter: (hour: number) => string } {
   const width = span > 0 && isFinite(span) ? span : full
   const pick = (want: number): number =>
-    AXIS_STEPS_H.find((st) => st >= width / want) ?? AXIS_STEPS_H[AXIS_STEPS_H.length - 1]
+    AXIS_STEPS_H.find((step) => step >= width / want) ?? AXIS_STEPS_H[AXIS_STEPS_H.length - 1]
   let interval = pick(AXIS_TICKS)
   if (interval < 24) interval = pick(AXIS_TICKS_FINE)   // the long labels get fewer, wider slots
   const months = MONTHS()
@@ -282,21 +282,21 @@ export function timeAxis(span: number, full = 8760, startHour = 0): { interval: 
     // sits exactly there, at 8760. Blank rather than clamped: clamping printed "dec" twice in a row.
     return {
       interval,
-      formatter: (h: number) => {
-        const i = Math.round((h + startHour) / 730)
-        return i > 11 ? '' : months[i] || ''
+      formatter: (hour: number) => {
+        const monthIndex = Math.round((hour + startHour) / 730)
+        return monthIndex > 11 ? '' : months[monthIndex] || ''
       },
     }
   }
   if (interval >= 24) {
-    return { interval, formatter: (h: number) => { const c = calAt(h + startHour); return `${c.day} ${months[c.month]}` } }
+    return { interval, formatter: (hour: number) => { const cal = calAt(hour + startHour); return `${cal.day} ${months[cal.month]}` } }
   }
   const dows = dowShort()
   return {
     interval,
-    formatter: (h: number) => {
-      const c = calAt(h + startHour)
-      return `${dows[c.dow]} ${c.day} ${months[c.month]} ${pad2(c.hh)}:${pad2(c.mm)}`
+    formatter: (hour: number) => {
+      const cal = calAt(hour + startHour)
+      return `${dows[cal.dow]} ${cal.day} ${months[cal.month]} ${pad2(cal.hour)}:${pad2(cal.minute)}`
     },
   }
 }
@@ -311,7 +311,7 @@ export function timeAxis(span: number, full = 8760, startHour = 0): { interval: 
 function tickValues(from: number, to: number, interval: number): number[] {
   const out: number[] = []
   const first = Math.ceil(from / interval - 1e-6) * interval
-  for (let v = first; v <= to + 1e-6 && out.length < 400; v += interval) out.push(Math.round(v * 1e6) / 1e6)
+  for (let tick = first; tick <= to + 1e-6 && out.length < 400; tick += interval) out.push(Math.round(tick * 1e6) / 1e6)
   return out
 }
 
@@ -321,28 +321,28 @@ function tickValues(from: number, to: number, interval: number): number[] {
  * one — the ticks follow the zoom, the bounds do not (a time bar keeps its full scale under the picture).
  */
 function timeXAxis(min: number, max: number, range?: { min: number; max: number } | null) {
-  const ax = timeAxis(range ? range.max - range.min : max - min, max - min)
-  const lo = range ? Math.max(min, range.min) : min
-  const hi = range ? Math.min(max, range.max) : max
-  const values = tickValues(lo, hi, ax.interval)
+  const axisSpec = timeAxis(range ? range.max - range.min : max - min, max - min)
+  const from = range ? Math.max(min, range.min) : min
+  const to = range ? Math.min(max, range.max) : max
+  const values = tickValues(from, to, axisSpec.interval)
   const base = axisBase()
   return {
-    type: 'value', min, max, interval: ax.interval, ...base,
+    type: 'value', min, max, interval: axisSpec.interval, ...base,
     // `hideOverlap`: the finest band's labels are long, and a window that happens to fit five of them side
     // by side must drop one rather than print them over each other.
-    axisLabel: { ...base.axisLabel, formatter: ax.formatter, hideOverlap: true, customValues: values },
+    axisLabel: { ...base.axisLabel, formatter: axisSpec.formatter, hideOverlap: true, customValues: values },
     splitLine: { ...base.splitLine, customValues: values },
   }
 }
 
 /** A moment as words, for a tooltip head: the same reading as the finest axis band. */
 export function timeStamp(hour: number): string {
-  const c = calAt(hour)
-  return `${dowShort()[c.dow]} ${c.day} ${MONTHS()[c.month]} ${pad2(c.hh)}:${pad2(c.mm)}`
+  const cal = calAt(hour)
+  return `${dowShort()[cal.dow]} ${cal.day} ${MONTHS()[cal.month]} ${pad2(cal.hour)}:${pad2(cal.minute)}`
 }
-export function yearHandleLabel(h: number): string {
-  const c = calAt(h)
-  return `${c.day} ${MONTHS()[c.month]}`
+export function yearHandleLabel(hour: number): string {
+  const cal = calAt(hour)
+  return `${cal.day} ${MONTHS()[cal.month]}`
 }
 
 /**
@@ -355,12 +355,12 @@ export function yearHandleLabel(h: number): string {
  * right of it only the other, and they touch at exactly one x. The net line is built from the same list, so
  * all three series share one set of x values and one axis pointer lands on all of them.
  */
-function withZeroCrossings(pts: ReadonlyArray<readonly [number, number]>): Array<[number, number]> {
+function withZeroCrossings(points: ReadonlyArray<readonly [number, number]>): Array<[number, number]> {
   const out: Array<[number, number]> = []
-  for (let i = 0; i < pts.length; i++) {
-    const [x, y] = pts[i]
+  for (let i = 0; i < points.length; i++) {
+    const [x, y] = points[i]
     out.push([x, y])
-    const next = pts[i + 1]
+    const next = points[i + 1]
     if (!next) continue
     const [x2, y2] = next
     // Strictly opposite signs only: a sample that already IS zero is the crossing, and needs no help.
@@ -376,10 +376,10 @@ function withZeroCrossings(pts: ReadonlyArray<readonly [number, number]>): Array
  * that each stop at the axis. It is also the series the tooltip quotes: the only one of the three that holds
  * the true value at every x.
  */
-function netLineSeries(pts: ReadonlyArray<readonly [number, number]>, width: number) {
+function netLineSeries(points: ReadonlyArray<readonly [number, number]>, width: number) {
   return {
     name: seriesName.net(), type: 'line', showSymbol: false, z: 3,
-    data: pts.map(([x, y]) => [x, y]),
+    data: points.map(([x, y]) => [x, y]),
     lineStyle: { width, color: cssVar('--dv-net'), opacity: 0.9 },
   }
 }
@@ -445,10 +445,10 @@ function decorSeries(lines: Array<Record<string, unknown>>) {
 }
 
 /** The hovered value, taken from the net line; the clamped halves read 0 on the wrong side of the axis. */
-function netAt(ps: Array<{ seriesName?: string; value: [number, number] }>, netName: string): number {
-  const net = ps.find((p) => p.seriesName === netName)
+function netAt(params: Array<{ seriesName?: string; value: [number, number] }>, netName: string): number {
+  const net = params.find((point) => point.seriesName === netName)
   if (net) return net.value[1]
-  return ps.reduce((acc, p) => (Math.abs(p.value[1]) > Math.abs(acc) ? p.value[1] : acc), 0)
+  return params.reduce((acc, point) => (Math.abs(point.value[1]) > Math.abs(acc) ? point.value[1] : acc), 0)
 }
 
 // Net electricity balance over the year. Green below 0 = teruglevering, red above 0 = afname (also stated in
@@ -457,35 +457,35 @@ function netAt(ps: Array<{ seriesName?: string; value: [number, number] }>, netN
 export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData, range?: { min: number; max: number } | null) {
   // Downsample 35040 quarter-hourly points to ~2920 (one per 3h bucket = the largest-|magnitude| value, so the
   // sign extreme the green/red visualMap keys on is preserved). x-ordered; keeps the option small + fast.
-  const src = data.yearBalance_kW || []
+  const source = data.yearBalance_kW || []
   const bucket = 12 // 12 × 0.25h = 3h
   const pairs: Array<[number, number]> = []
-  for (let i = 0; i < src.length; i += bucket) {
+  for (let bucketStart = 0; bucketStart < source.length; bucketStart += bucket) {
     let peak = 0, seen = false
-    for (let j = i; j < Math.min(i + bucket, src.length); j++) {
-      const v = src[j]
-      if (!seen || Math.abs(v) > Math.abs(peak)) { peak = v; seen = true }
+    for (let sampleIndex = bucketStart; sampleIndex < Math.min(bucketStart + bucket, source.length); sampleIndex++) {
+      const sample = source[sampleIndex]
+      if (!seen || Math.abs(sample) > Math.abs(peak)) { peak = sample; seen = true }
     }
-    if (seen) pairs.push([i * 0.25, peak])
+    if (seen) pairs.push([bucketStart * 0.25, peak])
   }
-  const pts = withZeroCrossings(pairs)
-  const netSeries = netLineSeries(pts, 1)
+  const points = withZeroCrossings(pairs)
+  const netSeries = netLineSeries(points, 1)
   const netName = netSeries.name
   const green = cssVar('--dv-batt') // #009988 teal/green (Tol Vibrant, colourblind-safe)
   const red = cssVar('--dv-cap')    // #cc3311
   // Contracted-capacity envelope (same source/style as ChartNetbelasting): +offtake / -feedin, dashed =
   // estimated. Meaning via SHAPE (dashed line) + label, not colour alone.
-  const c = caps || {}
-  const del = c.contractedDeliveryCapacity_kW, feed = c.contractedFeedinCapacity_kW
-  const delKnown = c.deliveryCapacityKnown ?? false, feedKnown = c.feedinCapacityKnown ?? false
+  const capsSafe = caps || {}
+  const delivery = capsSafe.contractedDeliveryCapacity_kW, feedin = capsSafe.contractedFeedinCapacity_kW
+  const deliveryKnown = capsSafe.deliveryCapacityKnown ?? false, feedinKnown = capsSafe.feedinCapacityKnown ?? false
   const capData: Array<Record<string, unknown>> = []
-  if (del != null && isFinite(del) && del > 0) {
-    capData.push({ yAxis: del, lineStyle: { color: red, type: delKnown ? 'solid' : 'dashed', width: delKnown ? 1.2 : 1 },
-      label: { formatter: tf(delKnown ? 'chart.cap.delivery' : 'chart.cap.deliveryEst', { kW: Math.round(del) }), color: red, position: 'insideStartTop', fontSize: chartFontSize() } })
+  if (delivery != null && isFinite(delivery) && delivery > 0) {
+    capData.push({ yAxis: delivery, lineStyle: { color: red, type: deliveryKnown ? 'solid' : 'dashed', width: deliveryKnown ? 1.2 : 1 },
+      label: { formatter: tf(deliveryKnown ? 'chart.cap.delivery' : 'chart.cap.deliveryEst', { kW: Math.round(delivery) }), color: red, position: 'insideStartTop', fontSize: chartFontSize() } })
   }
-  if (feed != null && isFinite(feed) && feed > 0) {
-    capData.push({ yAxis: -feed, lineStyle: { color: red, type: feedKnown ? 'solid' : 'dashed', width: feedKnown ? 1.2 : 1 },
-      label: { formatter: tf(feedKnown ? 'chart.cap.feedin' : 'chart.cap.feedinEst', { kW: Math.round(feed) }), color: red, position: 'insideStartBottom', fontSize: chartFontSize() } })
+  if (feedin != null && isFinite(feedin) && feedin > 0) {
+    capData.push({ yAxis: -feedin, lineStyle: { color: red, type: feedinKnown ? 'solid' : 'dashed', width: feedinKnown ? 1.2 : 1 },
+      label: { formatter: tf(feedinKnown ? 'chart.cap.feedin' : 'chart.cap.feedinEst', { kW: Math.round(feedin) }), color: red, position: 'insideStartBottom', fontSize: chartFontSize() } })
   }
   // The zero rule rides with the capacity envelope on the decoration series, so neither half can take it down.
   const zeroLine = { yAxis: 0, lineStyle: { color: cssVar('--lux-border-strong'), width: 1 } }
@@ -510,15 +510,15 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData, ran
     ],
     tooltip: {
       ...tooltipBase(),
-      valueFormatter: (v: number) => `${Math.round(v)} kW`,
-      formatter: (ps: Array<{ seriesName?: string; value: [number, number] }>) => {
-        const h = ps[0].value[0]
-        // ps[0] would be the feedin half, clamped to 0 above the axis — every import hour would read "0 kW".
+      valueFormatter: (value: number) => `${Math.round(value)} kW`,
+      formatter: (params: Array<{ seriesName?: string; value: [number, number] }>) => {
+        const hour = params[0].value[0]
+        // params[0] would be the feedin half, clamped to 0 above the axis — every import hour would read "0 kW".
         // netAt reads the net line instead, which holds the true value on both sides of zero.
-        const kW = netAt(ps, netName)
-        const dir = t(kW < 0 ? 'common.feedin' : 'common.offtake')
-        const day = Math.floor(h / 24) + 1
-        return tf('chart.balans.tooltip', { day, time: `${String(Math.floor(h % 24)).padStart(2, '0')}:00`, kW: Math.round(kW), dir })
+        const kW = netAt(params, netName)
+        const direction = t(kW < 0 ? 'common.feedin' : 'common.offtake')
+        const day = Math.floor(hour / 24) + 1
+        return tf('chart.balans.tooltip', { day, time: `${String(Math.floor(hour % 24)).padStart(2, '0')}:00`, kW: Math.round(kW), dir: direction })
       },
     },
     xAxis: timeXAxis(0, 8760, range),
@@ -529,12 +529,12 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData, ran
       // caption, not colour alone (DESIGN.md §0.3).
       {
         name: seriesName.feedin(), type: 'line', showSymbol: false,
-        data: pts.map(([x, y]) => [x, Math.min(y, 0)]),
+        data: points.map(([x, y]) => [x, Math.min(y, 0)]),
         lineStyle: { width: 0.6, color: green }, areaStyle: { color: green, opacity: 0.55 },
       },
       {
         name: seriesName.offtake(), type: 'line', showSymbol: false,
-        data: pts.map(([x, y]) => [x, Math.max(y, 0)]),
+        data: points.map(([x, y]) => [x, Math.max(y, 0)]),
         lineStyle: { width: 0.6, color: red }, areaStyle: { color: red, opacity: 0.5 },
       },
       netSeries,
@@ -545,23 +545,23 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData, ran
 
 // Typical-week production vs consumption (672 pts). Series differ by SHAPE: production solid, consumption dashed.
 export function weekOption(week: WeekSlice | undefined | null) {
-  const prod = (week?.production_kW || []).map((v, i) => [i * 0.25, v])
-  const cons = (week?.consumption_kW || []).map((v, i) => [i * 0.25, v])
+  const production = (week?.production_kW || []).map((value, i) => [i * 0.25, value])
+  const consumption = (week?.consumption_kW || []).map((value, i) => [i * 0.25, value])
   const days = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
   return {
     animation: false,
     textStyle: chartTextStyle(),
     grid: { left: 56, right: 16, top: 16, bottom: 26 },
     legend: { show: false },
-    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
+    tooltip: { ...tooltipBase(), valueFormatter: (value: number) => `${Math.round(value)} kW` },
     xAxis: {
       type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => days[Math.round(h / 24) % 7] || '' },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (hour: number) => days[Math.round(hour / 24) % 7] || '' },
     },
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: [
-      { name: t('chart.series.production'), type: 'line', data: prod, showSymbol: false, lineStyle: { width: 1.8, color: cssVar('--dv-cat-1') } },
-      { name: t('chart.series.consumption'), type: 'line', data: cons, showSymbol: false, lineStyle: { width: 1.8, color: cssVar('--dv-cat-4'), type: 'dashed' } },
+      { name: t('chart.series.production'), type: 'line', data: production, showSymbol: false, lineStyle: { width: 1.8, color: cssVar('--dv-cat-1') } },
+      { name: t('chart.series.consumption'), type: 'line', data: consumption, showSymbol: false, lineStyle: { width: 1.8, color: cssVar('--dv-cat-4'), type: 'dashed' } },
     ],
   }
 }
@@ -582,29 +582,29 @@ export const SANKEY_NODE = {
 } as const
 const sankeyName = (id: keyof typeof SANKEY_NODE): string => t(`chart.sankey.${id}` as LabelKey)
 
-export function sankeyOption(s: SankeyData | undefined | null) {
-  const d = s || {}
+export function sankeyOption(sankey: SankeyData | undefined | null) {
+  const data0 = sankey || {}
   const EPS = 0.001 // only draw a flow above 0.001 MWh
   // [source, target, value]
   const candidates: Array<[keyof typeof SANKEY_NODE, keyof typeof SANKEY_NODE, number]> = [
-    ['ownGeneration', 'consumption', d.selfConsumed_MWh ?? 0],
-    ['importElectricity', 'consumption', d.importElectricity_MWh ?? 0],
-    ['importGas', 'consumption', d.importMethane_MWh ?? 0],
-    ['importFuel', 'consumption', d.importPetroleum_MWh ?? 0],
-    ['importHeatNet', 'consumption', d.importHeat_MWh ?? 0],
-    ['importHydrogen', 'consumption', d.importHydrogen_MWh ?? 0],
-    ['ownGeneration', 'exportElectricity', d.exportElectricity_MWh ?? 0],
-    ['ownGeneration', 'exportHydrogen', d.exportHydrogen_MWh ?? 0],
+    ['ownGeneration', 'consumption', data0.selfConsumed_MWh ?? 0],
+    ['importElectricity', 'consumption', data0.importElectricity_MWh ?? 0],
+    ['importGas', 'consumption', data0.importMethane_MWh ?? 0],
+    ['importFuel', 'consumption', data0.importPetroleum_MWh ?? 0],
+    ['importHeatNet', 'consumption', data0.importHeat_MWh ?? 0],
+    ['importHydrogen', 'consumption', data0.importHydrogen_MWh ?? 0],
+    ['ownGeneration', 'exportElectricity', data0.exportElectricity_MWh ?? 0],
+    ['ownGeneration', 'exportHydrogen', data0.exportHydrogen_MWh ?? 0],
   ]
   const links = candidates
-    .filter(([, , v]) => v > EPS)
-    .map(([source, target, v]) => ({ source: sankeyName(source), target: sankeyName(target), value: v, srcId: source, tgtId: target }))
+    .filter(([, , value]) => value > EPS)
+    .map(([source, target, value]) => ({ source: sankeyName(source), target: sankeyName(target), value, srcId: source, tgtId: target }))
   const used = new Set<keyof typeof SANKEY_NODE>()
-  for (const l of links) { used.add(l.srcId); used.add(l.tgtId) }
+  for (const link of links) { used.add(link.srcId); used.add(link.tgtId) }
   // A sink's name sits inside the picture. ECharts labels every node on its right by default, which would put
   // the last column's text off the diagram against the panel edge, where it wraps or clips in a rail this
   // narrow. Nodes that are only ever a target are labelled on their left instead, so both columns read inward.
-  const isSink = (id: keyof typeof SANKEY_NODE): boolean => links.every((l) => l.srcId !== id)
+  const isSink = (id: keyof typeof SANKEY_NODE): boolean => links.every((link) => link.srcId !== id)
   const data = [...used].map((id) => ({
     name: sankeyName(id),
     itemStyle: { color: cssVar(SANKEY_NODE[id]) },
@@ -618,10 +618,10 @@ export function sankeyOption(s: SankeyData | undefined | null) {
       backgroundColor: cssVar('--lux-overlay'),
       borderColor: cssVar('--lux-border-strong'),
       textStyle: { color: cssVar('--lux-text'), fontSize: chartFontSize() },
-      formatter: (p: { dataType?: string; name?: string; value?: number; data?: { source?: string; target?: string } }) =>
-        p.dataType === 'edge'
-          ? `${p.data?.source} → ${p.data?.target}<br/>${Math.round(p.value ?? 0).toLocaleString('nl-NL')} MWh`
-          : `${p.name}`,
+      formatter: (point: { dataType?: string; name?: string; value?: number; data?: { source?: string; target?: string } }) =>
+        point.dataType === 'edge'
+          ? `${point.data?.source} → ${point.data?.target}<br/>${Math.round(point.value ?? 0).toLocaleString('nl-NL')} MWh`
+          : `${point.name}`,
     },
     series: [
       {
@@ -643,21 +643,21 @@ export function sankeyOption(s: SankeyData | undefined | null) {
 // of the period. Contracted-capacity envelope: +delivery / -feed-in reference lines, dashed+faint when the
 // capacity is estimated rather than contracted.
 function durationSeries(name: string, curve: DurationCurve | null | undefined, color: string, dashed = false) {
-  const arr = curve?.kW || []
+  const values = curve?.kW || []
   const hours = curve?.hours || 0
-  const n = arr.length
+  const count = values.length
   // x = the point's position on the hour axis; samples are uniformly index-sampled, so map the downsampled
   // index back onto [0, hours]. Different-length sub-curves (weekday vs weekend) keep their true relative
   // widths instead of both being stretched to full width.
   return {
     name, type: 'line', showSymbol: false, sampling: 'lttb',
-    data: arr.map((y, i) => [n > 1 ? (i / (n - 1)) * hours : 0, y]),
+    data: values.map((y, i) => [count > 1 ? (i / (count - 1)) * hours : 0, y]),
     lineStyle: { width: 1.6, color, type: dashed ? 'dashed' : 'solid' },
   }
 }
 
 export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadMode = 'jaar', hidden: readonly string[] = []) {
-  const d = nl || {}
+  const netLoad = nl || {}
   const netColor = cssVar('--dv-net')
   const blue = cssVar('--dv-cat-2')
   const green = cssVar('--dv-cat-1')
@@ -667,28 +667,28 @@ export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadM
   let series: ReturnType<typeof durationSeries>[]
   if (mode === 'seizoen') {
     series = [
-      durationSeries(seriesName.ldc('summer'), d.summer, blue),
-      durationSeries(seriesName.ldc('winter'), d.winter, green),
+      durationSeries(seriesName.ldc('summer'), netLoad.summer, blue),
+      durationSeries(seriesName.ldc('winter'), netLoad.winter, green),
     ]
   } else if (mode === 'dagnacht') {
     series = [
-      durationSeries(seriesName.ldc('daytime'), d.daytime, blue),
-      durationSeries(seriesName.ldc('nighttime'), d.nighttime, green),
+      durationSeries(seriesName.ldc('daytime'), netLoad.daytime, blue),
+      durationSeries(seriesName.ldc('nighttime'), netLoad.nighttime, green),
     ]
   } else if (mode === 'week') {
     series = [
-      durationSeries(seriesName.ldc('weekday'), d.weekday, blue),
-      durationSeries(seriesName.ldc('weekend'), d.weekend, green),
+      durationSeries(seriesName.ldc('weekday'), netLoad.weekday, blue),
+      durationSeries(seriesName.ldc('weekend'), netLoad.weekend, green),
     ]
   } else {
-    series = [durationSeries(seriesName.ldc('total'), d.total, netColor)]
+    series = [durationSeries(seriesName.ldc('total'), netLoad.total, netColor)]
   }
 
   // Contracted-capacity envelope, one flat line each (only when a finite capacity exists).
-  const del = d.contractedDeliveryCapacity_kW
-  const feed = d.contractedFeedinCapacity_kW
-  const delKnown = d.deliveryCapacityKnown ?? false
-  const feedKnown = d.feedinCapacityKnown ?? false
+  const delivery = netLoad.contractedDeliveryCapacity_kW
+  const feedin = netLoad.contractedFeedinCapacity_kW
+  const deliveryKnown = netLoad.deliveryCapacityKnown ?? false
+  const feedinKnown = netLoad.feedinCapacityKnown ?? false
   // Each limit is its own series (empty data, markLine only) rather than a markLine riding on the first curve:
   // hanging it on curve 0 would switch the limit off along with that curve, and a limit with no series has no
   // name for a legend row to address.
@@ -698,19 +698,19 @@ export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadM
   // dashed line and its label. Filtering `hidden` here is why this builder takes that argument at all.
   const capSeries: Array<Record<string, unknown>> = []
   const capOn = (name: string): boolean => !hidden.includes(name)
-  if (del != null && isFinite(del) && del > 0 && capOn(seriesName.capDelivery(delKnown))) {
+  if (delivery != null && isFinite(delivery) && delivery > 0 && capOn(seriesName.capDelivery(deliveryKnown))) {
     capSeries.push({ ...decorSeries([{
-      yAxis: del,
-      lineStyle: { color: cap, type: delKnown ? 'solid' : 'dashed', width: delKnown ? 1.5 : 1 },
-      label: { formatter: tf(delKnown ? 'chart.ldc.capDelivery' : 'chart.ldc.capDeliveryEst', { kW: Math.round(del) }), color: cap, position: 'insideEndTop', fontSize: chartFontSize() },
-    }]), name: seriesName.capDelivery(delKnown) })
+      yAxis: delivery,
+      lineStyle: { color: cap, type: deliveryKnown ? 'solid' : 'dashed', width: deliveryKnown ? 1.5 : 1 },
+      label: { formatter: tf(deliveryKnown ? 'chart.ldc.capDelivery' : 'chart.ldc.capDeliveryEst', { kW: Math.round(delivery) }), color: cap, position: 'insideEndTop', fontSize: chartFontSize() },
+    }]), name: seriesName.capDelivery(deliveryKnown) })
   }
-  if (feed != null && isFinite(feed) && feed > 0 && capOn(seriesName.capFeedin(feedKnown))) {
+  if (feedin != null && isFinite(feedin) && feedin > 0 && capOn(seriesName.capFeedin(feedinKnown))) {
     capSeries.push({ ...decorSeries([{
-      yAxis: -feed,
-      lineStyle: { color: cap, type: feedKnown ? 'solid' : 'dashed', width: feedKnown ? 1.5 : 1 },
-      label: { formatter: tf(feedKnown ? 'chart.ldc.capFeedin' : 'chart.ldc.capFeedinEst', { kW: Math.round(feed) }), color: cap, position: 'insideEndBottom', fontSize: chartFontSize() },
-    }]), name: seriesName.capFeedin(feedKnown) })
+      yAxis: -feedin,
+      lineStyle: { color: cap, type: feedinKnown ? 'solid' : 'dashed', width: feedinKnown ? 1.5 : 1 },
+      label: { formatter: tf(feedinKnown ? 'chart.ldc.capFeedin' : 'chart.ldc.capFeedinEst', { kW: Math.round(feedin) }), color: cap, position: 'insideEndBottom', fontSize: chartFontSize() },
+    }]), name: seriesName.capFeedin(feedinKnown) })
   }
 
   return {
@@ -722,17 +722,17 @@ export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadM
     // other row of this card lives.
     legend: mode === 'jaar'
       ? { show: false }
-      : { top: 0, data: series.map((se) => se.name), textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
+      : { top: 0, data: series.map((curve) => curve.name), textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: {
       ...tooltipBase(),
-      formatter: (ps: Array<{ seriesName: string; value: [number, number] }>) =>
-        ps.map((p) => `${p.seriesName}: ${Math.round(p.value[1])} kW`).join('<br/>') +
-        `<br/><span style="opacity:.6">${tf('chart.ldc.tooltipDuration', { hours: uur(ps[0].value[0]) })}</span>`,
+      formatter: (params: Array<{ seriesName: string; value: [number, number] }>) =>
+        params.map((point) => `${point.seriesName}: ${Math.round(point.value[1])} kW`).join('<br/>') +
+        `<br/><span style="opacity:.6">${tf('chart.ldc.tooltipDuration', { hours: uur(params[0].value[0]) })}</span>`,
     },
     xAxis: {
       type: 'value', min: 0, name: t('chart.ldc.axisDuration'), nameLocation: 'middle', nameGap: 22,
       nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() }, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => uur(v) },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (value: number) => uur(value) },
     },
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: [...series, ...capSeries],
@@ -740,50 +740,50 @@ export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadM
 }
 
 // Compact hour label for the duration axis: "6.3k u" above a thousand, else "512 u".
-function uur(h: number): string {
-  const u = t('chart.ldc.hourSuffix')
-  return h >= 1000 ? `${(h / 1000).toFixed(1)}k ${u}` : `${Math.round(h)} ${u}`
+function uur(hour: number): string {
+  const suffix = t('chart.ldc.hourSuffix')
+  return hour >= 1000 ? `${(hour / 1000).toFixed(1)}k ${suffix}` : `${Math.round(hour)} ${suffix}`
 }
 
 // ---- ChartBatteries (L5.1) ------------------------------------------------------------------------------------
 
 // Battery SOC. Year = the quarter-hourly SOC series; summer/winter = the peak-week slice (summer around the
 // highest feed-in, winter around the highest offtake). Y = SOC fraction 0..1, labelled as %.
-export function batterySocOption(b: BatteriesData | undefined | null, mode: BatteryMode = 'jaar') {
-  const d = b || {}
+export function batterySocOption(batteries: BatteriesData | undefined | null, mode: BatteryMode = 'jaar') {
+  const data = batteries || {}
   const batt = cssVar('--dv-batt')
   let pairs: Array<[number, number]>
   let xMax: number
   let interval: number
-  let xFormatter: (h: number) => string
+  let xFormatter: (hour: number) => string
   if (mode === 'jaar') {
-    const res = d.socResolution_h || 0.25
-    const src = d.socYear_fr || []
+    const resolution = data.socResolution_h || 0.25
+    const source = data.socYear_fr || []
     // Keep both the min and max point per 3h bucket so SOC excursions don't get averaged away — same
     // reasoning as the year-balance chart's 3h bucketing above.
-    const bucket = Math.max(1, Math.round(3 / res))
+    const bucket = Math.max(1, Math.round(3 / resolution))
     pairs = []
-    for (let i = 0; i < src.length; i += bucket) {
-      let lo = i, hi = i
-      for (let j = i; j < Math.min(i + bucket, src.length); j++) {
-        if (src[j] < src[lo]) lo = j
-        if (src[j] > src[hi]) hi = j
+    for (let bucketStart = 0; bucketStart < source.length; bucketStart += bucket) {
+      let lowIndex = bucketStart, highIndex = bucketStart
+      for (let sampleIndex = bucketStart; sampleIndex < Math.min(bucketStart + bucket, source.length); sampleIndex++) {
+        if (source[sampleIndex] < source[lowIndex]) lowIndex = sampleIndex
+        if (source[sampleIndex] > source[highIndex]) highIndex = sampleIndex
       }
-      const first = Math.min(lo, hi), second = Math.max(lo, hi)
-      pairs.push([first * res, src[first]])
-      if (second !== first) pairs.push([second * res, src[second]])
+      const first = Math.min(lowIndex, highIndex), second = Math.max(lowIndex, highIndex)
+      pairs.push([first * resolution, source[first]])
+      if (second !== first) pairs.push([second * resolution, source[second]])
     }
     xMax = 8760; interval = 730
-    xFormatter = (h) => MONTHS()[Math.round(h / 730) % 12] || ''
+    xFormatter = (hour) => MONTHS()[Math.round(hour / 730) % 12] || ''
   } else {
-    const week = mode === 'zomer' ? d.summerWeek : d.winterWeek
+    const week = mode === 'zomer' ? data.summerWeek : data.winterWeek
     const soc = week?.soc_fr || []
     // x-step from the series length: the slice is always exactly 7*24 h, so 168/length is the true signal
     // resolution (0.25 h for quarter-hourly data).
-    const wres = soc.length ? 168 / soc.length : 0.25
-    pairs = soc.map((v, i) => [i * wres, v])
+    const weekRes = soc.length ? 168 / soc.length : 0.25
+    pairs = soc.map((value, i) => [i * weekRes, value])
     xMax = 168; interval = 24
-    xFormatter = (h) => (h >= 168 ? '' : `d${Math.round(h / 24) + 1}`)
+    xFormatter = (hour) => (hour >= 168 ? '' : `d${Math.round(hour / 24) + 1}`)
   }
   return {
     animation: false,
@@ -791,9 +791,9 @@ export function batterySocOption(b: BatteriesData | undefined | null, mode: Batt
     grid: { left: 52, right: 16, top: 14, bottom: 26 },
     tooltip: {
       ...tooltipBase(),
-      formatter: (ps: Array<{ value: [number, number] }>) => {
-        const p = ps[0]
-        return `${uur(p.value[0])}: SOC ${Math.round(p.value[1] * 100)}%`
+      formatter: (params: Array<{ value: [number, number] }>) => {
+        const point = params[0]
+        return `${uur(point.value[0])}: SOC ${Math.round(point.value[1] * 100)}%`
       },
     },
     xAxis: {
@@ -803,7 +803,7 @@ export function batterySocOption(b: BatteriesData | undefined | null, mode: Batt
     yAxis: {
       type: 'value', min: 0, max: 1, name: 'SOC', nameTextStyle: { color: cssVar('--lux-text-faint') },
       ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => `${Math.round(v * 100)}%` },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (value: number) => `${Math.round(value * 100)}%` },
     },
     series: [
       {
@@ -818,37 +818,37 @@ export function batterySocOption(b: BatteriesData | undefined | null, mode: Batt
 // Net grid load in the battery peak week: the net-power line plus the delivery/feed-in capacity envelope.
 // Dashed = estimated, matching the other capacity charts.
 export function batteryWeekLoadOption(week: BatteryWeek | undefined | null, caps?: NetLoadData) {
-  const w = week || {}
+  const weekData = week || {}
   const net = cssVar('--dv-net')
   const cap = cssVar('--dv-cap')
-  const delKnown = caps?.deliveryCapacityKnown ?? false
-  const feedKnown = caps?.feedinCapacityKnown ?? false
-  const delLabel = t(delKnown ? 'chart.batteries.peakDelivery' : 'chart.batteries.peakDeliveryEst')
-  const feedLabel = t(feedKnown ? 'chart.batteries.peakFeedin' : 'chart.batteries.peakFeedinEst')
+  const deliveryKnown = caps?.deliveryCapacityKnown ?? false
+  const feedinKnown = caps?.feedinCapacityKnown ?? false
+  const deliveryLabel = t(deliveryKnown ? 'chart.batteries.peakDelivery' : 'chart.batteries.peakDeliveryEst')
+  const feedinLabel = t(feedinKnown ? 'chart.batteries.peakFeedin' : 'chart.batteries.peakFeedinEst')
   // x-step per series from its length — slices always cover exactly 168 h, see batterySocOption.
-  const toXY = (arr: number[] | null | undefined) => {
-    const a = arr || []
-    const res = a.length ? 168 / a.length : 0.25
-    return a.map((v, i) => [i * res, v] as [number, number])
+  const toXY = (values: number[] | null | undefined) => {
+    const safeValues = values || []
+    const resolution = safeValues.length ? 168 / safeValues.length : 0.25
+    return safeValues.map((value, i) => [i * resolution, value] as [number, number])
   }
   return {
     animation: false,
     textStyle: chartTextStyle(),
     grid: { left: 60, right: 16, top: 26, bottom: 26 },
     legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
-    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
+    tooltip: { ...tooltipBase(), valueFormatter: (value: number) => `${Math.round(value)} kW` },
     xAxis: {
       type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (h: number) => (h >= 168 ? '' : `d${Math.round(h / 24) + 1}`) },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (hour: number) => (hour >= 168 ? '' : `d${Math.round(hour / 24) + 1}`) },
     },
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     // Series order: the capacity envelope first, then the (thicker) net-power line on top.
     series: [
-      { name: delLabel, type: 'line', showSymbol: false, data: toXY(w.deliveryCapacity_kW),
-        lineStyle: { width: 1, color: cap, type: delKnown ? 'solid' : 'dashed' } },
-      { name: feedLabel, type: 'line', showSymbol: false, data: toXY(w.feedinCapacity_kW),
-        lineStyle: { width: 1, color: cap, type: feedKnown ? 'solid' : 'dashed' } },
-      { name: t('chart.batteries.netPower'), type: 'line', showSymbol: false, sampling: 'lttb', data: toXY(w.balance_kW),
+      { name: deliveryLabel, type: 'line', showSymbol: false, data: toXY(weekData.deliveryCapacity_kW),
+        lineStyle: { width: 1, color: cap, type: deliveryKnown ? 'solid' : 'dashed' } },
+      { name: feedinLabel, type: 'line', showSymbol: false, data: toXY(weekData.feedinCapacity_kW),
+        lineStyle: { width: 1, color: cap, type: feedinKnown ? 'solid' : 'dashed' } },
+      { name: t('chart.batteries.netPower'), type: 'line', showSymbol: false, sampling: 'lttb', data: toXY(weekData.balance_kW),
         lineStyle: { width: 2.2, color: net } },
     ],
   }
@@ -867,8 +867,8 @@ export const EC_NAME: Readonly<Record<string, LabelKey>> = {
 }
 /** The carrier name in the active language; an unknown carrier keeps its raw enum name. */
 export function ecName(carrier: string): string {
-  const k = EC_NAME[carrier]
-  return k ? t(k) : carrier
+  const key = EC_NAME[carrier]
+  return key ? t(key) : carrier
 }
 
 // Carrier colours: the same token assignment as the sankey import nodes, for consistency within the panel.
@@ -888,17 +888,17 @@ const CO2_MONTHS = monthsShort
 export function co2MonthlyKg(co2: Co2Data | undefined | null, selected: Co2Selection): number[] {
   const carriers = co2?.carriers || []
   const sum = new Array<number>(12).fill(0)
-  for (const c of carriers) {
-    if (selected !== 'Totaal' && c.carrier !== selected) continue
-    const m = c.monthly_kg || []
-    for (let i = 0; i < 12; i++) sum[i] += m[i] ?? 0
+  for (const carrier of carriers) {
+    if (selected !== 'Totaal' && carrier.carrier !== selected) continue
+    const monthly = carrier.monthly_kg || []
+    for (let i = 0; i < 12; i++) sum[i] += monthly[i] ?? 0
   }
   return sum
 }
 
 /** Year total (kg) for the selection — the KPI input, summed across months. */
 export function co2TotalKg(co2: Co2Data | undefined | null, selected: Co2Selection): number {
-  return co2MonthlyKg(co2, selected).reduce((a, b) => a + b, 0)
+  return co2MonthlyKg(co2, selected).reduce((total, value) => total + value, 0)
 }
 
 // Monthly CO2 emissions, in tonnes, fixed y-scale 0..max*1.2. One bar colour for all months and all carrier
@@ -913,14 +913,14 @@ export function co2MonthlyOption(co2: Co2Data | undefined | null, selected: Co2S
     grid: { left: 56, right: 16, top: 14, bottom: 26 },
     tooltip: {
       ...tooltipBase(),
-      valueFormatter: (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 1 })} ton`,
+      valueFormatter: (value: number) => `${value.toLocaleString('nl-NL', { maximumFractionDigits: 1 })} ton`,
     },
     xAxis: { type: 'category', data: CO2_MONTHS(), ...axisBase(), splitLine: { show: false } },
     yAxis: {
       type: 'value', min: 0, max: maxTon > 0 ? maxTon : 1, name: 'ton CO₂',
       nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
-        formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 1 }) },
+        formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 1 }) },
     },
     series: [
       { name: 'CO₂-uitstoot', type: 'bar', data: ton, itemStyle: { color: bar }, barMaxWidth: 26 },
@@ -932,10 +932,10 @@ export function co2MonthlyOption(co2: Co2Data | undefined | null, selected: Co2S
 // the 'Totaal' selection.
 export function co2PieOption(co2: Co2Data | undefined | null) {
   const carriers = co2?.carriers || []
-  const data = carriers.map((c, i) => ({
-    name: ecName(c.carrier ?? '?'),
-    value: ((c.total_kg ?? 0) / 1000),
-    itemStyle: { color: cssVar(CO2_CARRIER_COLOR[c.carrier ?? ''] ?? '--dv-base'), decal: decal(i) },
+  const data = carriers.map((carrier, i) => ({
+    name: ecName(carrier.carrier ?? '?'),
+    value: ((carrier.total_kg ?? 0) / 1000),
+    itemStyle: { color: cssVar(CO2_CARRIER_COLOR[carrier.carrier ?? ''] ?? '--dv-base'), decal: decal(i) },
   }))
   return {
     animation: false,
@@ -945,14 +945,14 @@ export function co2PieOption(co2: Co2Data | undefined | null) {
       backgroundColor: cssVar('--lux-overlay'),
       borderColor: cssVar('--lux-border-strong'),
       textStyle: { color: cssVar('--lux-text'), fontSize: chartFontSize() },
-      formatter: (p: { name?: string; value?: number; percent?: number }) =>
-        `${p.name}: ${(p.value ?? 0).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} ton (${p.percent ?? 0}%)`,
+      formatter: (point: { name?: string; value?: number; percent?: number }) =>
+        `${point.name}: ${(point.value ?? 0).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} ton (${point.percent ?? 0}%)`,
     },
     series: [
       {
         type: 'pie', radius: ['38%', '72%'], center: ['50%', '52%'],
         label: { color: cssVar('--lux-text'), fontSize: chartFontSize(),
-          formatter: (p: { name?: string; percent?: number }) => `${p.name} ${p.percent ?? 0}%` },
+          formatter: (point: { name?: string; percent?: number }) => `${point.name} ${point.percent ?? 0}%` },
         labelLine: { lineStyle: { color: cssVar('--lux-border-strong') } },
         itemStyle: { borderColor: cssVar('--lux-surface'), borderWidth: 1.5 },
         data,
@@ -983,8 +983,8 @@ export const ASSET_NAME: Readonly<Record<string, LabelKey>> = {
 }
 /** The asset name in the active language; an unknown asset keeps its raw enum name. */
 export function assetName(asset: string): string {
-  const k = ASSET_NAME[asset]
-  return k ? t(k) : asset
+  const key = ASSET_NAME[asset]
+  return key ? t(key) : asset
 }
 
 /**
@@ -995,53 +995,53 @@ export function energyCostsMonthly(costs: EnergyCostsData | undefined | null, se
   { imp: number[]; exp: number[]; net: number[] } {
   const imp = new Array<number>(12).fill(0)
   const exp = new Array<number>(12).fill(0)
-  for (const c of costs?.carriers || []) {
-    if (selected !== 'Totaal' && c.carrier !== selected) continue
-    const mi = c.monthlyImport_eur || [], me = c.monthlyExport_eur || []
-    for (let i = 0; i < 12; i++) { imp[i] += mi[i] ?? 0; exp[i] += me[i] ?? 0 }
+  for (const carrier of costs?.carriers || []) {
+    if (selected !== 'Totaal' && carrier.carrier !== selected) continue
+    const monthlyImp = carrier.monthlyImport_eur || [], monthlyExp = carrier.monthlyExport_eur || []
+    for (let i = 0; i < 12; i++) { imp[i] += monthlyImp[i] ?? 0; exp[i] += monthlyExp[i] ?? 0 }
   }
-  return { imp, exp, net: imp.map((v, i) => v - exp[i]) }
+  return { imp, exp, net: imp.map((value, i) => value - exp[i]) }
 }
 
 /** Year totals (euro) for the selection — the KPI input, summed per series. */
 export function energyCostsTotals(costs: EnergyCostsData | undefined | null, selected: string):
   { imp: number; exp: number; net: number } {
-  const m = energyCostsMonthly(costs, selected)
-  const sum = (a: number[]) => a.reduce((x, y) => x + y, 0)
-  return { imp: sum(m.imp), exp: sum(m.exp), net: sum(m.net) }
+  const monthly = energyCostsMonthly(costs, selected)
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+  return { imp: sum(monthly.imp), exp: sum(monthly.exp), net: sum(monthly.net) }
 }
 
 // Monthly energy costs: import-cost and export-revenue bars (rounded to 2 decimals) on a fixed scale, plus the
 // net-cost line on its own symmetric axis (−max..max). Colours: import --dv-cat-1, export --dv-pv, net --dv-net
 // (flips with the theme).
 export function energyCostsOption(costs: EnergyCostsData | undefined | null, selected: string) {
-  const m = energyCostsMonthly(costs, selected)
-  const r2 = (v: number) => Math.round(v * 100) / 100
-  const imp = m.imp.map(r2), exp = m.exp.map(r2), net = m.net.map(r2)
+  const monthly = energyCostsMonthly(costs, selected)
+  const round2 = (value: number) => Math.round(value * 100) / 100
+  const imp = monthly.imp.map(round2), exp = monthly.exp.map(round2), net = monthly.net.map(round2)
   let maxChart = 0
-  for (let i = 0; i < 12; i++) maxChart = Math.max(maxChart, m.imp[i], m.exp[i])
+  for (let i = 0; i < 12; i++) maxChart = Math.max(maxChart, monthly.imp[i], monthly.exp[i])
   maxChart = maxChart * 1.2 + 1 // +1 avoids a [0,0] axis when the selected carrier is inactive
   const impColor = cssVar('--dv-cat-1')
   const expColor = cssVar('--dv-pv')
   const netColor = cssVar('--dv-net')
-  const eur = (v: number) => `€ ${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })}`
+  const eur = (value: number) => `€ ${value.toLocaleString('nl-NL', { maximumFractionDigits: 0 })}`
   return {
     animation: false,
     textStyle: chartTextStyle(),
     grid: { left: 64, right: 64, top: 26, bottom: 26 },
     legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
-    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => eur(v) },
+    tooltip: { ...tooltipBase(), valueFormatter: (value: number) => eur(value) },
     xAxis: { type: 'category', data: MONTHS, ...axisBase(), splitLine: { show: false } },
     yAxis: [
       { // bar axis: fixed scale
         type: 'value', min: 0, max: maxChart, name: '€', nameTextStyle: { color: cssVar('--lux-text-faint') },
         ...axisBase(),
-        axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+        axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
       },
       { // net-cost line axis: symmetric −max..max
         type: 'value', min: -maxChart, max: maxChart, name: t('chart.axis.netEur'), nameTextStyle: { color: cssVar('--lux-text-faint') },
         ...axisBase(), splitLine: { show: false },
-        axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+        axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
       },
     ],
     series: [
@@ -1062,12 +1062,12 @@ export function capexOpexKpis(costs: CapexOpexData | undefined | null, selected:
   capexTotal_eur: number; opexTotal_eur: number; combined_eurpyr: number; combinedTotal_eur: number
 } {
   let lifetime = 0, capex = 0, opex = 0
-  for (const a of costs?.assets || []) {
-    if (selected !== 'Totaal' && a.asset !== selected) continue
-    if ((a.count ?? 0) > 0) { // only assets with count > 0 contribute and set the lifetime
-      lifetime = a.lifetime_yr ?? 0
-      capex += a.capex_eurpyr ?? 0
-      opex += a.opex_eurpyr ?? 0
+  for (const asset of costs?.assets || []) {
+    if (selected !== 'Totaal' && asset.asset !== selected) continue
+    if ((asset.count ?? 0) > 0) { // only assets with count > 0 contribute and set the lifetime
+      lifetime = asset.lifetime_yr ?? 0
+      capex += asset.capex_eurpyr ?? 0
+      opex += asset.opex_eurpyr ?? 0
     }
   }
   if (selected === 'Totaal') lifetime = 20 // fixed lifetime so totals share one period
@@ -1080,18 +1080,18 @@ export function capexOpexKpis(costs: CapexOpexData | undefined | null, selected:
 
 // Monthly connection costs: 12 stacked bars with four components — physical and contract as yearly amount/12,
 // transport and peak per month — on a fixed scale.
-export function connectionCostsOption(conn: ConnectionCostsData | undefined | null) {
-  const c = conn || {}
-  const phys = new Array<number>(12).fill(c.monthlyPhysical_eur ?? 0)
-  const contract = new Array<number>(12).fill(c.monthlyContract_eur ?? 0)
-  const transport = Array.from({ length: 12 }, (_, i) => c.monthlyTransport_eur?.[i] ?? 0)
-  const peak = Array.from({ length: 12 }, (_, i) => c.monthlyPeak_eur?.[i] ?? 0)
+export function connectionCostsOption(connectionCosts: ConnectionCostsData | undefined | null) {
+  const connectionCostsSafe = connectionCosts || {}
+  const phys = new Array<number>(12).fill(connectionCostsSafe.monthlyPhysical_eur ?? 0)
+  const contract = new Array<number>(12).fill(connectionCostsSafe.monthlyContract_eur ?? 0)
+  const transport = Array.from({ length: 12 }, (_, i) => connectionCostsSafe.monthlyTransport_eur?.[i] ?? 0)
+  const peak = Array.from({ length: 12 }, (_, i) => connectionCostsSafe.monthlyPeak_eur?.[i] ?? 0)
   let maxChart = 0
   for (let i = 0; i < 12; i++) maxChart = Math.max(maxChart, phys[i] + contract[i] + transport[i] + peak[i])
   maxChart *= 1.2 // headroom
-  const eur = (v: number) => `€ ${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })}`
+  const eur = (value: number) => `€ ${value.toLocaleString('nl-NL', { maximumFractionDigits: 0 })}`
   const bar = (name: string, data: number[], token: string, i: number) => ({
-    name, type: 'bar', stack: 'kosten', data: data.map((v) => Math.round(v * 100) / 100),
+    name, type: 'bar', stack: 'kosten', data: data.map((value) => Math.round(value * 100) / 100),
     itemStyle: { color: cssVar(token), decal: decal(i) }, barMaxWidth: 22,
   })
   return {
@@ -1099,12 +1099,12 @@ export function connectionCostsOption(conn: ConnectionCostsData | undefined | nu
     textStyle: chartTextStyle(),
     grid: { left: 64, right: 16, top: 44, bottom: 26 },
     legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
-    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => eur(v) },
+    tooltip: { ...tooltipBase(), valueFormatter: (value: number) => eur(value) },
     xAxis: { type: 'category', data: MONTHS, ...axisBase(), splitLine: { show: false } },
     yAxis: {
       type: 'value', min: 0, max: maxChart > 0 ? maxChart : 1, name: '€',
       nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
     },
     series: [
       bar(t('chart.connCosts.physical'), phys, '--dv-cat-6', 0),
@@ -1117,14 +1117,14 @@ export function connectionCostsOption(conn: ConnectionCostsData | undefined | nu
 
 // Total cost distribution: the three yearly cost categories as a pie, values rounded to whole numbers.
 export function totalCostsOption(total: TotalCostsData | undefined | null) {
-  const tc = total || {}
+  const totalSafe = total || {}
   const slices: Array<[string, number | null | undefined, string]> = [
-    [t('chart.totalCosts.energy'), tc.energy_eurpyr, '--dv-cat-1'],
-    [t('common.gridConnectionCosts'), tc.connection_eurpyr, '--dv-cat-6'],
-    ['CAPEX & OPEX', tc.capexOpex_eurpyr, '--dv-cat-4'],
+    [t('chart.totalCosts.energy'), totalSafe.energy_eurpyr, '--dv-cat-1'],
+    [t('common.gridConnectionCosts'), totalSafe.connection_eurpyr, '--dv-cat-6'],
+    ['CAPEX & OPEX', totalSafe.capexOpex_eurpyr, '--dv-cat-4'],
   ]
-  const data = slices.map(([name, v, token], i) => ({
-    name, value: Math.round(v ?? 0), itemStyle: { color: cssVar(token), decal: decal(i) },
+  const data = slices.map(([name, value, token], i) => ({
+    name, value: Math.round(value ?? 0), itemStyle: { color: cssVar(token), decal: decal(i) },
   }))
   return {
     animation: false,
@@ -1134,14 +1134,14 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
       backgroundColor: cssVar('--lux-overlay'),
       borderColor: cssVar('--lux-border-strong'),
       textStyle: { color: cssVar('--lux-text'), fontSize: chartFontSize() },
-      formatter: (p: { name?: string; value?: number; percent?: number }) =>
-        tf('chart.pie.tooltip', { name: p.name ?? '', value: (p.value ?? 0).toLocaleString('nl-NL'), pct: p.percent ?? 0 }),
+      formatter: (point: { name?: string; value?: number; percent?: number }) =>
+        tf('chart.pie.tooltip', { name: point.name ?? '', value: (point.value ?? 0).toLocaleString('nl-NL'), pct: point.percent ?? 0 }),
     },
     series: [
       {
         type: 'pie', radius: ['38%', '72%'], center: ['50%', '52%'],
         label: { color: cssVar('--lux-text'), fontSize: chartFontSize(),
-          formatter: (p: { name?: string; percent?: number }) => `${p.name} ${p.percent ?? 0}%` },
+          formatter: (point: { name?: string; percent?: number }) => `${point.name} ${point.percent ?? 0}%` },
         labelLine: { lineStyle: { color: cssVar('--lux-border-strong') } },
         itemStyle: { borderColor: cssVar('--lux-surface'), borderWidth: 1.5 },
         data,
@@ -1153,13 +1153,13 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
 // Battery capacity display: unit scaling kWh (<1 MWh) / MWh / GWh (>1000 MWh), then rounding — >100 whole
 // number, >10 one decimal, else two decimals.
 export function batteryCapacityText(cap_MWh: number | null | undefined): { value: string; unit: string } {
-  let v = cap_MWh ?? 0
+  let amount = cap_MWh ?? 0
   let unit = 'MWh'
-  if (v < 1) { unit = 'kWh'; v = v * 1000 }
-  else if (v < 1000) { unit = 'MWh' }
-  else if (v > 1000) { unit = 'GWh'; v = v / 1000 }
-  v = Math.max(0, v)
-  const value = v > 100 ? String(Math.round(v)) : v > 10 ? v.toFixed(1).replace('.', ',') : v.toFixed(2).replace('.', ',')
+  if (amount < 1) { unit = 'kWh'; amount = amount * 1000 }
+  else if (amount < 1000) { unit = 'MWh' }
+  else if (amount > 1000) { unit = 'GWh'; amount = amount / 1000 }
+  amount = Math.max(0, amount)
+  const value = amount > 100 ? String(Math.round(amount)) : amount > 10 ? amount.toFixed(1).replace('.', ',') : amount.toFixed(2).replace('.', ',')
   return { value, unit }
 }
 
@@ -1173,44 +1173,44 @@ export function batteryCapacityText(cap_MWh: number | null | undefined): { value
 const BALANS_MONTHS = monthsShort
 export function monthlyBalanceBuckets(yearBalance_kW: number[] | null | undefined, timeStep_h: number):
   { export_MWh: number[]; import_MWh: number[] } {
-  const bal = yearBalance_kW || []
-  const res = timeStep_h > 0 ? timeStep_h : 0.25
+  const balance = yearBalance_kW || []
+  const resolution = timeStep_h > 0 ? timeStep_h : 0.25
   const daysPerMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
   const exp = new Array<number>(12).fill(0)
   const imp = new Array<number>(12).fill(0)
   let stepsInPreviousMonths = 0
-  for (let i = 0; i < 12; i++) {
-    const stepsInThisMonth = Math.round((daysPerMonth[i] * 24) / res)
-    for (let j = stepsInPreviousMonths; j < stepsInPreviousMonths + stepsInThisMonth; j++) {
-      const v = bal[j]
-      if (v == null) continue // defensive guard for a partial run
-      if (v < 0) exp[i] += -v * res
-      else imp[i] += v * res
+  for (let month = 0; month < 12; month++) {
+    const stepsInThisMonth = Math.round((daysPerMonth[month] * 24) / resolution)
+    for (let step = stepsInPreviousMonths; step < stepsInPreviousMonths + stepsInThisMonth; step++) {
+      const value = balance[step]
+      if (value == null) continue // defensive guard for a partial run
+      if (value < 0) exp[month] += -value * resolution
+      else imp[month] += value * resolution
     }
     stepsInPreviousMonths += stepsInThisMonth
   }
-  return { export_MWh: exp.map((v) => v / 1000), import_MWh: imp.map((v) => v / 1000) }
+  return { export_MWh: exp.map((value) => value / 1000), import_MWh: imp.map((value) => value / 1000) }
 }
 
 export function monthlyBalanceOption(yearBalance_kW: number[] | null | undefined, timeStep_h: number) {
-  const m = monthlyBalanceBuckets(yearBalance_kW, timeStep_h)
+  const monthly = monthlyBalanceBuckets(yearBalance_kW, timeStep_h)
   const green = cssVar('--dv-batt')
   const red = cssVar('--dv-cap')
-  const mwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
+  const mwh = (value: number) => `${value.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
   return {
     animation: false,
     textStyle: chartTextStyle(),
     grid: { left: 60, right: 16, top: 28, bottom: 26 },
     legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
-    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => mwh(v) },
+    tooltip: { ...tooltipBase(), valueFormatter: (value: number) => mwh(value) },
     xAxis: { type: 'category', data: BALANS_MONTHS(), ...axisBase(), splitLine: { show: false } },
     yAxis: {
       type: 'value', min: 0, name: 'MWh', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
     },
     series: [
-      { name: 'teruglevering', type: 'bar', data: m.export_MWh, itemStyle: { color: green, decal: decal(0) }, barMaxWidth: 18 },
-      { name: 'afname', type: 'bar', data: m.import_MWh, itemStyle: { color: red, decal: decal(1) }, barMaxWidth: 18 },
+      { name: 'teruglevering', type: 'bar', data: monthly.export_MWh, itemStyle: { color: green, decal: decal(0) }, barMaxWidth: 18 },
+      { name: 'afname', type: 'bar', data: monthly.import_MWh, itemStyle: { color: red, decal: decal(1) }, barMaxWidth: 18 },
     ],
   }
 }
@@ -1255,8 +1255,8 @@ export const ASSET_FLOW_LABEL: Readonly<Record<string, LabelKey>> = {
 }
 /** The asset-flow label in the active language; an unknown category keeps its raw enum name. */
 export function assetFlowLabel(category: string): string {
-  const k = ASSET_FLOW_LABEL[category]
-  return k ? t(k) : category
+  const key = ASSET_FLOW_LABEL[category]
+  return key ? t(key) : category
 }
 
 /**
@@ -1314,16 +1314,16 @@ const ASSET_FLOW_CONSUMPTION: ReadonlySet<string> = new Set([
 
 /** Are there electrical asset flows to break down? (Empty means no device detail is available.) */
 export function hasAssetFlows(flows: AssetFlow[] | null | undefined): boolean {
-  return (flows || []).some((f) => f.category && ASSET_FLOW_ELECTRIC.has(f.category))
+  return (flows || []).some((flow) => flow.category && ASSET_FLOW_ELECTRIC.has(flow.category))
 }
 
 // Device breakdown: horizontal bars of the year total (MWh) per active electrical device, split into
 // consumption and generation/feed-in. Category order follows the serializer's enum order. Two series keep the
 // legend tidy; colours are --dv-cat-4 for consumption, --dv-pv for generation.
 export function assetFlowsOption(flows: AssetFlow[] | null | undefined) {
-  const electric = (flows || []).filter((f) => f.category && ASSET_FLOW_ELECTRIC.has(f.category))
-  const cats = electric.map((f) => f.category as string)
-  const labels = cats.map((c) => assetFlowLabel(c))
+  const electric = (flows || []).filter((flow) => flow.category && ASSET_FLOW_ELECTRIC.has(flow.category))
+  const cats = electric.map((flow) => flow.category as string)
+  const labels = cats.map((cat) => assetFlowLabel(cat))
   const consumeColor = cssVar('--dv-cat-4')
   const supplyColor = cssVar('--dv-pv')
   // yAxis category: bars run top-to-bottom in serializer order, so reverse the array — ECharts draws the
@@ -1332,7 +1332,7 @@ export function assetFlowsOption(flows: AssetFlow[] | null | undefined) {
   const yLabels = idx.map((i) => labels[i])
   const consumeData = idx.map((i) => (ASSET_FLOW_CONSUMPTION.has(cats[i]) ? Math.abs(electric[i].integral_MWh ?? 0) : null))
   const supplyData = idx.map((i) => (ASSET_FLOW_CONSUMPTION.has(cats[i]) ? null : Math.abs(electric[i].integral_MWh ?? 0)))
-  const mwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
+  const mwh = (value: number) => `${value.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
   return {
     animation: false,
     textStyle: chartTextStyle(),
@@ -1340,15 +1340,15 @@ export function assetFlowsOption(flows: AssetFlow[] | null | undefined) {
     legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: {
       ...tooltipBase(),
-      formatter: (ps: Array<{ seriesName: string; value: number | null; axisValue: string }>) => {
-        const p = ps.find((q) => q.value != null)
-        return p ? `${p.axisValue}<br/>${p.seriesName}: ${mwh(p.value as number)}` : ''
+      formatter: (params: Array<{ seriesName: string; value: number | null; axisValue: string }>) => {
+        const point = params.find((candidate) => candidate.value != null)
+        return point ? `${point.axisValue}<br/>${point.seriesName}: ${mwh(point.value as number)}` : ''
       },
     },
     xAxis: {
       type: 'value', min: 0, name: t('chart.axis.mwhPerYear'), nameLocation: 'middle', nameGap: 26,
       nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() }, ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
     },
     yAxis: { type: 'category', data: yLabels, ...axisBase(), splitLine: { show: false },
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
@@ -1375,10 +1375,10 @@ export function yearFlowSeries(
   flows: AssetFlow[] | null | undefined, kind: 'consumption' | 'production',
 ): AssetFlow[] {
   const wantConsumption = kind === 'consumption'
-  return (flows || []).filter((f) => {
-    if (!f.category || !ASSET_FLOW_ELECTRIC.has(f.category)) return false
-    if (ASSET_FLOW_CONSUMPTION.has(f.category) !== wantConsumption) return false
-    return (f.series_kW?.length ?? 0) > 0
+  return (flows || []).filter((flow) => {
+    if (!flow.category || !ASSET_FLOW_ELECTRIC.has(flow.category)) return false
+    if (ASSET_FLOW_CONSUMPTION.has(flow.category) !== wantConsumption) return false
+    return (flow.series_kW?.length ?? 0) > 0
   })
 }
 
@@ -1394,32 +1394,32 @@ export function hasYearFlows(flows: AssetFlow[] | null | undefined): boolean {
  */
 export function yearFlowsZoomable(flows: AssetFlow[] | null | undefined): boolean {
   const all = [...yearFlowSeries(flows, 'consumption'), ...yearFlowSeries(flows, 'production')]
-  return all.length > 0 && all.every((f) => f.full === true)
+  return all.length > 0 && all.every((flow) => flow.full === true)
 }
 
 export function storeTotalAssetFlows(flows: AssetFlow[] | null | undefined): boolean {
-  const withSeries = (flows || []).filter((f) => (f.series_kW?.length ?? 0) > 0)
+  const withSeries = (flows || []).filter((flow) => (flow.series_kW?.length ?? 0) > 0)
   if (withSeries.length === 0) return true
-  return withSeries.every((f) => f.full === true || (f.resolution_h != null && f.resolution_h < 24))
+  return withSeries.every((flow) => flow.full === true || (flow.resolution_h != null && flow.resolution_h < 24))
 }
 
 /** Hours per sample of the drawn series (they all share one, being one accumulator set). */
 function yearFlowResolution(picked: AssetFlow[]): number {
-  const r = picked.find((f) => (f.resolution_h ?? 0) > 0)?.resolution_h
-  if (r && isFinite(r)) return r
+  const resolution = picked.find((flow) => (flow.resolution_h ?? 0) > 0)?.resolution_h
+  if (resolution && isFinite(resolution)) return resolution
   // No resolution on the wire (an older payload): measure it off the longest series against a 8760 h year.
-  const n = Math.max(...picked.map((f) => f.series_kW?.length ?? 0), 1)
-  return 8760 / n
+  const longest = Math.max(...picked.map((flow) => flow.series_kW?.length ?? 0), 1)
+  return 8760 / longest
 }
 
 /** How many samples to collapse into one drawn point, given how wide a stretch is on screen. */
 const YEAR_TARGET_POINTS = 2200
-function yearBucket(samples: number, res: number, range?: { min: number; max: number } | null): number {
+function yearBucket(samples: number, resolution: number, range?: { min: number; max: number } | null): number {
   // The bucket follows the ZOOM, not the data: at full-year view a quarter-hourly series is 35 040 samples
   // and is collapsed ~16:1, and as the reader narrows the time bar the same code hands back finer buckets
   // until, about a fortnight in, it is drawing the raw quarter-hours. That is what makes the zoom worth
   // offering — a fixed bucket would let you magnify a smooth line and never reach the profile underneath.
-  const visible = range ? Math.max(1, Math.round((range.max - range.min) / res)) : samples
+  const visible = range ? Math.max(1, Math.round((range.max - range.min) / resolution)) : samples
   return Math.max(1, Math.ceil(visible / YEAR_TARGET_POINTS))
 }
 
@@ -1429,14 +1429,14 @@ function yearBucket(samples: number, res: number, range?: { min: number; max: nu
  * happened. (The net-balance year chart does take the extreme — it is one signed line, where preserving the
  * sign extreme is the point, and there is no total to break.)
  */
-function bucketMean(src: readonly number[], bucket: number): Array<[number, number]> {
-  if (bucket <= 1) return src.map((v, i) => [i, v] as [number, number])
+function bucketMean(source: readonly number[], bucket: number): Array<[number, number]> {
+  if (bucket <= 1) return source.map((value, i) => [i, value] as [number, number])
   const out: Array<[number, number]> = []
-  for (let i = 0; i < src.length; i += bucket) {
-    const to = Math.min(i + bucket, src.length)
+  for (let bucketStart = 0; bucketStart < source.length; bucketStart += bucket) {
+    const bucketEnd = Math.min(bucketStart + bucket, source.length)
     let sum = 0
-    for (let j = i; j < to; j++) sum += src[j]
-    out.push([i, sum / (to - i)])
+    for (let sampleIndex = bucketStart; sampleIndex < bucketEnd; sampleIndex++) sum += source[sampleIndex]
+    out.push([bucketStart, sum / (bucketEnd - bucketStart)])
   }
   return out
 }
@@ -1459,11 +1459,11 @@ export function yearFlowsOption(
   bar = true,
 ) {
   const picked = yearFlowSeries(flows, kind)
-  const res = yearFlowResolution(picked)
-  const samples = Math.max(...picked.map((f) => f.series_kW?.length ?? 0), 1)
-  const bucket = yearBucket(samples, res, range)
-  const zoomable = bar && picked.length > 0 && picked.every((f) => f.full === true)
-  const hours = samples * res
+  const resolution = yearFlowResolution(picked)
+  const samples = Math.max(...picked.map((flow) => flow.series_kW?.length ?? 0), 1)
+  const bucket = yearBucket(samples, resolution, range)
+  const zoomable = bar && picked.length > 0 && picked.every((flow) => flow.full === true)
+  const hours = samples * resolution
   const accent = cssVar('--lux-accent-fill')
   return {
     animation: false,
@@ -1484,14 +1484,14 @@ export function yearFlowsOption(
     legend: { show: false },
     tooltip: {
       ...tooltipBase(),
-      formatter: (ps: Array<{ seriesName: string; value: [number, number] }>) => {
-        const rows = ps.map((p) => ({ label: p.seriesName, v: p.value?.[1] ?? 0 }))
-          .filter((r) => Math.abs(r.v) >= 0.05)
-          .sort((a, b) => Math.abs(b.v) - Math.abs(a.v))
-        const total = ps.reduce((s, p) => s + (p.value?.[1] ?? 0), 0)
-        const when = ps[0]?.value?.[0]
+      formatter: (params: Array<{ seriesName: string; value: [number, number] }>) => {
+        const rows = params.map((point) => ({ label: point.seriesName, value: point.value?.[1] ?? 0 }))
+          .filter((row) => Math.abs(row.value) >= 0.05)
+          .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
+        const total = params.reduce((sum, point) => sum + (point.value?.[1] ?? 0), 0)
+        const when = params[0]?.value?.[0]
         const head = `${timeStamp(when ?? 0)} — <b>${Math.round(total)} kW</b>`
-        return [head, ...rows.slice(0, 8).map((r) => `${r.label}: ${Math.round(r.v)} kW`)].join('<br/>')
+        return [head, ...rows.slice(0, 8).map((row) => `${row.label}: ${Math.round(row.value)} kW`)].join('<br/>')
       },
     },
     // A follower has no bar to window it, so the WINDOW is its axis; the panel that owns the bar keeps the
@@ -1499,14 +1499,14 @@ export function yearFlowsOption(
     // label to the same precision either way.
     xAxis: timeXAxis(!bar && range ? range.min : 0, !bar && range ? range.max : hours, range),
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
-    series: picked.map((f, i) => ({
-      name: assetFlowLabel(f.category as string),
+    series: picked.map((flow) => ({
+      name: assetFlowLabel(flow.category as string),
       type: 'line',
       stack: 'flow',
-      data: bucketMean(f.series_kW || [], bucket).map(([i0, v]) => [i0 * res, Math.abs(v)] as [number, number]),
+      data: bucketMean(flow.series_kW || [], bucket).map(([bucketStart, value]) => [bucketStart * resolution, Math.abs(value)] as [number, number]),
       showSymbol: false,
       lineStyle: { width: 0, opacity: 0 },   // fills only, same call as the per-connection stack
-      areaStyle: { color: assetFlowColor(f.category), opacity: 1 },
+      areaStyle: { color: assetFlowColor(flow.category), opacity: 1 },
       emphasis: { focus: 'series' },
     })),
   }
@@ -1523,10 +1523,10 @@ export function weekFlowSeries(
   week: WeekSlice | undefined | null, kind: 'consumption' | 'production',
 ): WeekFlow[] {
   const wantConsumption = kind === 'consumption'
-  return (week?.flows || []).filter((f) => {
-    if (!f.category || !ASSET_FLOW_ELECTRIC.has(f.category)) return false
-    if (ASSET_FLOW_CONSUMPTION.has(f.category) !== wantConsumption) return false
-    return (f.series_kW?.length ?? 0) > 0
+  return (week?.flows || []).filter((flow) => {
+    if (!flow.category || !ASSET_FLOW_ELECTRIC.has(flow.category)) return false
+    if (ASSET_FLOW_CONSUMPTION.has(flow.category) !== wantConsumption) return false
+    return (flow.series_kW?.length ?? 0) > 0
   })
 }
 
@@ -1552,25 +1552,25 @@ function stackedFlowOption(
     legend: { show: false },
     tooltip: {
       ...tooltipBase(),
-      formatter: (ps: Array<{ seriesName: string; value: [number, number] }>) => {
-        const rows = ps.map((p) => ({ label: p.seriesName, v: p.value?.[1] ?? 0 }))
-          .filter((r) => Math.abs(r.v) >= 0.05)
-          .sort((a, b) => Math.abs(b.v) - Math.abs(a.v))
-        const total = ps.reduce((s, p) => s + (p.value?.[1] ?? 0), 0)
-        const head = `${stamp(ps[0]?.value?.[0] ?? 0)} — <b>${Math.round(total)} kW</b>`
-        return [head, ...rows.slice(0, 8).map((r) => `${r.label}: ${Math.round(r.v)} kW`)].join('<br/>')
+      formatter: (params: Array<{ seriesName: string; value: [number, number] }>) => {
+        const rows = params.map((point) => ({ label: point.seriesName, value: point.value?.[1] ?? 0 }))
+          .filter((row) => Math.abs(row.value) >= 0.05)
+          .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
+        const total = params.reduce((sum, point) => sum + (point.value?.[1] ?? 0), 0)
+        const head = `${stamp(params[0]?.value?.[0] ?? 0)} — <b>${Math.round(total)} kW</b>`
+        return [head, ...rows.slice(0, 8).map((row) => `${row.label}: ${Math.round(row.value)} kW`)].join('<br/>')
       },
     },
     xAxis,
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
-    series: picked.map((f, i) => ({
-      name: assetFlowLabel(f.category as string),
+    series: picked.map((flow) => ({
+      name: assetFlowLabel(flow.category as string),
       type: 'line',
       stack: 'flow',
-      data: xy(f.series_kW).map(([x, v]) => [x, Math.abs(v)] as [number, number]),
+      data: xy(flow.series_kW).map(([x, y]) => [x, Math.abs(y)] as [number, number]),
       showSymbol: false,
       lineStyle: { width: 0, opacity: 0 },   // fills only, same call as the other two stacks
-      areaStyle: { color: assetFlowColor(f.category), opacity: 1 },
+      areaStyle: { color: assetFlowColor(flow.category), opacity: 1 },
       emphasis: { focus: 'series' },
     })),
   }
@@ -1602,10 +1602,10 @@ export function weekFlowsOption(
   week: WeekSlice | undefined | null, kind: 'consumption' | 'production',
   startHour = 0, range?: { min: number; max: number } | null,
 ) {
-  const res = 0.25
+  const resolution = 0.25
   return stackedFlowOption(
     weekFlowSeries(week, kind),
-    (a) => (a || []).map((v, i) => [startHour + i * res, v] as [number, number]),
+    (values) => (values || []).map((value, i) => [startHour + i * resolution, value] as [number, number]),
     weekAxis(startHour, range),
     timeStamp,
   )
@@ -1616,15 +1616,15 @@ export function dayFlowsOption(
   week: WeekSlice | undefined | null, dayIndex: number, kind: 'consumption' | 'production',
   startHour = 0, range?: { min: number; max: number } | null,
 ) {
-  const picked = weekFlowSeries(week, kind).map((f) => {
-    const a = f.series_kW || []
-    const perDay = Math.max(1, Math.round(a.length / 7))
+  const picked = weekFlowSeries(week, kind).map((flow) => {
+    const values = flow.series_kW || []
+    const perDay = Math.max(1, Math.round(values.length / 7))
     const from = Math.max(0, Math.min(dayIndex, 6)) * perDay
-    return { ...f, series_kW: a.slice(from, from + perDay) }
+    return { ...flow, series_kW: values.slice(from, from + perDay) }
   })
   const origin = dayOrigin(startHour, dayIndex)
   return stackedFlowOption(
-    picked, (a) => dayXY(a, origin), dayAxis(origin, range),
+    picked, (values) => dayXY(values, origin), dayAxis(origin, range),
     timeStamp,
   )
 }
@@ -1657,7 +1657,7 @@ export interface GelijktijdigheidData {
   batteryPresent?: boolean
 }
 
-const num = (v: number | null | undefined): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+const num = (value: number | null | undefined): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
 
 /**
  * GTO: four quantities side by side, per direction (offtake / feed-in) — the group assignment (GTO), the sum
@@ -1665,13 +1665,13 @@ const num = (v: number | null | undefined): number => (typeof v === 'number' && 
  * IS the point of the chart: how much capacity is saved by contracting the connections as one group.
  */
 export function gtoOption(gto: GtoData | null | undefined) {
-  const g = gto ?? {}
+  const gtoSafe = gto ?? {}
   const cats = [t('chart.gto.group'), t('chart.gto.sumIndividual'), t('chart.gto.coincidentPeak'), t('chart.gto.contracted')]
-  const delivery = [num(g.gtoDelivery_kW), num(g.peakIndividualDelivery_kW),
-    num(g.peakCollectiveDelivery_kW), num(g.contractedDelivery_kW)]
-  const feedin = [num(g.gtoFeedin_kW), num(g.peakIndividualFeedin_kW),
-    num(g.peakCollectiveFeedin_kW), num(g.contractedFeedin_kW)]
-  const kw = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 1 })} kW`
+  const delivery = [num(gtoSafe.gtoDelivery_kW), num(gtoSafe.peakIndividualDelivery_kW),
+    num(gtoSafe.peakCollectiveDelivery_kW), num(gtoSafe.contractedDelivery_kW)]
+  const feedin = [num(gtoSafe.gtoFeedin_kW), num(gtoSafe.peakIndividualFeedin_kW),
+    num(gtoSafe.peakCollectiveFeedin_kW), num(gtoSafe.contractedFeedin_kW)]
+  const kw = (value: number) => `${value.toLocaleString('nl-NL', { maximumFractionDigits: 1 })} kW`
   return {
     animation: false,
     textStyle: chartTextStyle(),
@@ -1679,15 +1679,15 @@ export function gtoOption(gto: GtoData | null | undefined) {
     legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: {
       ...tooltipBase(),
-      formatter: (ps: Array<{ seriesName: string; value: number; axisValue: string }>) =>
-        `${ps[0]?.axisValue ?? ''}<br/>` + ps.map((p) => `${p.seriesName}: ${kw(p.value)}`).join('<br/>'),
+      formatter: (params: Array<{ seriesName: string; value: number; axisValue: string }>) =>
+        `${params[0]?.axisValue ?? ''}<br/>` + params.map((point) => `${point.seriesName}: ${kw(point.value)}`).join('<br/>'),
     },
     xAxis: { type: 'category', data: cats, ...axisBase(), splitLine: { show: false },
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), interval: 0 } },
     yAxis: { type: 'value', min: 0, name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() },
       ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
-        formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) } },
+        formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) } },
     series: [
       { name: 'afname', type: 'bar', data: delivery, itemStyle: { color: cssVar('--dv-cat-4'), decal: decal(0) }, barMaxWidth: 40 },
       { name: 'teruglevering', type: 'bar', data: feedin, itemStyle: { color: cssVar('--dv-pv'), decal: decal(1) }, barMaxWidth: 40 },
@@ -1700,29 +1700,29 @@ export function gtoOption(gto: GtoData | null | undefined) {
  * `totalCustomerDelivery_MWh` is genuinely 0 in this mode (its accumulator is only filled on the live-step
  * path, never on the rapid-run path), so it is shown with that explanation rather than hidden.
  */
-export function gelijktijdigheidOption(g: GelijktijdigheidData | null | undefined) {
-  const d = g ?? {}
+export function gelijktijdigheidOption(gelijk: GelijktijdigheidData | null | undefined) {
+  const gelijkSafe = gelijk ?? {}
   const rows = [
-    { label: t('common.generation'), v: num(d.productionTotal_MWh), color: cssVar('--dv-pv') },
-    { label: t('common.import'), v: num(d.import_MWh), color: cssVar('--dv-cat-4') },
-    { label: t('common.export'), v: num(d.export_MWh), color: cssVar('--dv-cat-2') },
-    { label: t('chart.gelijk.customerDelivery'), v: num(d.totalCustomerDelivery_MWh), color: cssVar('--dv-cat-6') },
+    { label: t('common.generation'), value: num(gelijkSafe.productionTotal_MWh), color: cssVar('--dv-pv') },
+    { label: t('common.import'), value: num(gelijkSafe.import_MWh), color: cssVar('--dv-cat-4') },
+    { label: t('common.export'), value: num(gelijkSafe.export_MWh), color: cssVar('--dv-cat-2') },
+    { label: t('chart.gelijk.customerDelivery'), value: num(gelijkSafe.totalCustomerDelivery_MWh), color: cssVar('--dv-cat-6') },
   ]
-  const mwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
+  const mwh = (value: number) => `${value.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
   return {
     animation: false,
     textStyle: chartTextStyle(),
     grid: { left: 8, right: 20, top: 20, bottom: 24, containLabel: true },
-    tooltip: { ...tooltipBase(), formatter: (p: { name: string; value: number }) => `${p.name}: ${mwh(p.value)}` },
-    xAxis: { type: 'category', data: rows.map((r) => r.label), ...axisBase(), splitLine: { show: false },
+    tooltip: { ...tooltipBase(), formatter: (point: { name: string; value: number }) => `${point.name}: ${mwh(point.value)}` },
+    xAxis: { type: 'category', data: rows.map((row) => row.label), ...axisBase(), splitLine: { show: false },
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), interval: 0 } },
     yAxis: { type: 'value', min: 0, name: t('chart.axis.mwhPerYear'),
       nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() }, ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
-        formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) } },
+        formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) } },
     series: [{
       type: 'bar', barMaxWidth: 56,
-      data: rows.map((r, i) => ({ value: r.v, itemStyle: { color: r.color, decal: decal(i) } })),
+      data: rows.map((row, i) => ({ value: row.value, itemStyle: { color: row.color, decal: decal(i) } })),
     }],
   }
 }
@@ -1732,9 +1732,9 @@ export function gelijktijdigheidOption(g: GelijktijdigheidData | null | undefine
  * the sum of the individual peaks. Positive = a saving from coincidence.
  */
 export function gtoSaving(gto: GtoData | null | undefined): { kW: number; pct: number } {
-  const g = gto ?? {}
-  const individual = num(g.peakIndividualDelivery_kW)
-  const group = num(g.gtoDelivery_kW)
+  const gtoSafe = gto ?? {}
+  const individual = num(gtoSafe.peakIndividualDelivery_kW)
+  const group = num(gtoSafe.gtoDelivery_kW)
   return { kW: individual - group, pct: individual > 0 ? (1 - group / individual) * 100 : 0 }
 }
 
@@ -1755,21 +1755,21 @@ export function weekSeriesOption(
   startHour = 0, range?: { min: number; max: number } | null,
 ) {
   const isProd = kind === 'production'
-  const src = (isProd ? week?.production_kW : week?.consumption_kW) || []
-  const pts = src.map((v, i) => [startHour + i * 0.25, v])
+  const source = (isProd ? week?.production_kW : week?.consumption_kW) || []
+  const points = source.map((value, i) => [startHour + i * 0.25, value])
   const color = cssVar(isProd ? '--dv-cat-1' : '--dv-cat-4')
   return {
     animation: false,
     textStyle: chartTextStyle(),
     grid: { left: 56, right: 16, top: 16, bottom: 26 },
     legend: { show: false },
-    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
+    tooltip: { ...tooltipBase(), valueFormatter: (value: number) => `${Math.round(value)} kW` },
     xAxis: weekAxis(startHour, range),
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: [{
       name: isProd ? 'productie' : 'verbruik',
       type: 'line',
-      data: pts,
+      data: points,
       showSymbol: false,
       lineStyle: isProd ? { width: 1.8, color } : { width: 1.8, color, type: 'dashed' },
       areaStyle: { color, opacity: 0.22 },
@@ -1794,9 +1794,9 @@ export interface MemberSeries {
 
 /** The ten per-connection fills, by POSITION in the selection. See dataviz-tokens.css §7b. */
 const GC_SLOTS = 10
-/** Colour for the i-th member. Beyond the tenth the hues repeat, which the reader asked for. */
-function gcColor(i: number): string {
-  return cssVar(`--dv-gc-${(i % GC_SLOTS) + 1}`)
+/** Colour for a member at the given position. Beyond the tenth the hues repeat, which the reader asked for. */
+function gcColor(index: number): string {
+  return cssVar(`--dv-gc-${(index % GC_SLOTS) + 1}`)
 }
 
 /**
@@ -1830,25 +1830,25 @@ function stackedMembersOption(
       ...tooltipBase(),
       // Ten stacked bands would otherwise print ten rows over the chart. The total is the number the reader
       // came for; the members follow, largest first, and a long tail is counted rather than listed.
-      formatter: (ps: Array<{ seriesName: string; value: [number, number] }>) => {
-        const byName = new Map(members.map((m) => [seriesName.member(m.id), m.label]))
-        const rows = ps.map((p) => ({ label: byName.get(p.seriesName) ?? p.seriesName, v: p.value?.[1] ?? 0 }))
-          .filter((r) => Math.abs(r.v) >= 0.05)
-          .sort((a, b) => Math.abs(b.v) - Math.abs(a.v))
-        const total = ps.reduce((s, p) => s + (p.value?.[1] ?? 0), 0)
-        const head = `<b>${Math.round(total)} kW</b> ${tf('rc.prof.split.tooltipTotal', { n: ps.length })}`
-        const shown = rows.slice(0, 8).map((r) => `${r.label}: ${Math.round(r.v)} kW`)
+      formatter: (params: Array<{ seriesName: string; value: [number, number] }>) => {
+        const byName = new Map(members.map((member) => [seriesName.member(member.id), member.label]))
+        const rows = params.map((point) => ({ label: byName.get(point.seriesName) ?? point.seriesName, value: point.value?.[1] ?? 0 }))
+          .filter((row) => Math.abs(row.value) >= 0.05)
+          .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
+        const total = params.reduce((sum, point) => sum + (point.value?.[1] ?? 0), 0)
+        const head = `<b>${Math.round(total)} kW</b> ${tf('rc.prof.split.tooltipTotal', { n: params.length })}`
+        const shown = rows.slice(0, 8).map((row) => `${row.label}: ${Math.round(row.value)} kW`)
         if (rows.length > 8) shown.push(tf('rc.prof.split.tooltipMore', { n: rows.length - 8 }))
         return [head, ...shown].join('<br/>')
       },
     },
     xAxis,
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
-    series: members.map((m, i) => ({
-      name: seriesName.member(m.id),
+    series: members.map((member, i) => ({
+      name: seriesName.member(member.id),
       type: 'line',
       stack: 'gc',
-      data: xy(isProd ? m.week?.production_kW : m.week?.consumption_kW),
+      data: xy(isProd ? member.week?.production_kW : member.week?.consumption_kW),
       showSymbol: false,
       lineStyle: { width: 0, opacity: 0 },   // see the note above: fills only, no band edge
       areaStyle: { color: gcColor(i), opacity: 1 },
@@ -1862,8 +1862,8 @@ export function weekMembersOption(
   members: readonly MemberSeries[], kind: 'consumption' | 'production',
   startHour = 0, range?: { min: number; max: number } | null,
 ) {
-  const xy = (a: number[] | null | undefined): Array<[number, number]> =>
-    (a || []).map((v, i) => [startHour + i * 0.25, v] as [number, number])
+  const xy = (values: number[] | null | undefined): Array<[number, number]> =>
+    (values || []).map((value, i) => [startHour + i * 0.25, value] as [number, number])
   return stackedMembersOption(members, kind, xy, weekAxis(startHour, range))
 }
 
@@ -1872,9 +1872,9 @@ export function dayMembersOption(
   members: readonly MemberSeries[], dayIndex: number, kind: 'consumption' | 'production',
   startHour = 0, range?: { min: number; max: number } | null,
 ) {
-  const sliced = members.map((m) => ({ ...m, week: weekDaySlice(m.week, dayIndex) }))
+  const sliced = members.map((member) => ({ ...member, week: weekDaySlice(member.week, dayIndex) }))
   const origin = dayOrigin(startHour, dayIndex)
-  return stackedMembersOption(sliced, kind, (a) => dayXY(a, origin), dayAxis(origin, range))
+  return stackedMembersOption(sliced, kind, (values) => dayXY(values, origin), dayAxis(origin, range))
 }
 
 /** The carrier filter of TOTALEN's radio row 1 (Elektriciteit / Warmte / Alle energiedragers). */
@@ -1912,22 +1912,22 @@ const TOTALS_ORDER: ReadonlyArray<{
  * original's legend does.
  */
 export function carrierTotals(
-  s: SankeyData | undefined | null,
+  sankey: SankeyData | undefined | null,
   carrier: TotalsCarrier,
   dir: 'import' | 'export',
 ): CarrierTotalRow[] {
-  const d = s || {}
+  const sankeySafe = sankey || {}
   const picked: Array<{ key: string; label: string; mwh: number; colorVar: string; decalIndex: number }> = []
-  TOTALS_ORDER.forEach((c, i) => {
-    if (carrier !== 'ALL' && carrier !== c.key) return
-    const field = dir === 'import' ? c.imp : c.exp
+  TOTALS_ORDER.forEach((entry, i) => {
+    if (carrier !== 'ALL' && carrier !== entry.key) return
+    const field = dir === 'import' ? entry.imp : entry.exp
     if (!field) return
-    const mwh = num(d[field] as number | null | undefined)
+    const mwh = num(sankeySafe[field] as number | null | undefined)
     if (mwh <= 0) return
-    picked.push({ key: c.key, label: t(c.labelKey), mwh, colorVar: c.colorVar, decalIndex: i })
+    picked.push({ key: entry.key, label: t(entry.labelKey), mwh, colorVar: entry.colorVar, decalIndex: i })
   })
-  const total = picked.reduce((a, r) => a + r.mwh, 0)
-  return picked.map((r) => ({ ...r, pct: total > 0 ? (r.mwh / total) * 100 : 0 }))
+  const total = picked.reduce((sum, row) => sum + row.mwh, 0)
+  return picked.map((row) => ({ ...row, pct: total > 0 ? (row.mwh / total) * 100 : 0 }))
 }
 
 /**
@@ -1935,25 +1935,25 @@ export function carrierTotals(
  * carries a decal so the stack is readable without colour; the panel prints the carrier name, its MWh and its
  * % next to the bars.
  */
-export function carrierTotalsOption(s: SankeyData | undefined | null, carrier: TotalsCarrier) {
-  const imp = carrierTotals(s, carrier, 'import')
-  const exp = carrierTotals(s, carrier, 'export')
+export function carrierTotalsOption(sankey: SankeyData | undefined | null, carrier: TotalsCarrier) {
+  const imp = carrierTotals(sankey, carrier, 'import')
+  const exp = carrierTotals(sankey, carrier, 'export')
   // ECharts stacks a category axis bottom-up, so listing Export first puts Import on the top row.
   const cats = ['Export', 'Import']
   const keys: string[] = []
-  for (const r of [...imp, ...exp]) if (!keys.includes(r.key)) keys.push(r.key)
-  const fmtMwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
-  const series = keys.map((k) => {
-    const ri = imp.find((r) => r.key === k)
-    const re = exp.find((r) => r.key === k)
-    const ref = ri || re
+  for (const row of [...imp, ...exp]) if (!keys.includes(row.key)) keys.push(row.key)
+  const fmtMwh = (value: number) => `${value.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
+  const series = keys.map((key) => {
+    const impRow = imp.find((row) => row.key === key)
+    const expRow = exp.find((row) => row.key === key)
+    const ref = impRow || expRow
     return {
-      name: ref ? ref.label : k,
+      name: ref ? ref.label : key,
       type: 'bar',
       stack: 'totaal',
       barMaxWidth: 34,
       itemStyle: { color: cssVar(ref ? ref.colorVar : '--dv-base'), decal: decal(ref ? ref.decalIndex : 0) },
-      data: [re ? re.mwh : 0, ri ? ri.mwh : 0],
+      data: [expRow ? expRow.mwh : 0, impRow ? impRow.mwh : 0],
     }
   })
   return {
@@ -1961,13 +1961,13 @@ export function carrierTotalsOption(s: SankeyData | undefined | null, carrier: T
     textStyle: chartTextStyle(),
     grid: { left: 8, right: 24, top: 14, bottom: 24, containLabel: true },
     legend: { show: false },
-    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => fmtMwh(v) },
+    tooltip: { ...tooltipBase(), valueFormatter: (value: number) => fmtMwh(value) },
     xAxis: {
       type: 'value', min: 0, name: t('chart.axis.mwhPerYear'),
       nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() },
       ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
-        formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+        formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
     },
     yAxis: { type: 'category', data: cats, ...axisBase(), splitLine: { show: false } },
     series: series.length ? series : [{ type: 'bar', barMaxWidth: 34, data: [0, 0] }],
@@ -2030,17 +2030,17 @@ export function peakWeekStartIndex(
   timeStep_h: number,
   dir: 'delivery' | 'feedin',
 ): number | null {
-  const bal = yearBalance_kW || []
-  const res = timeStep_h > 0 ? timeStep_h : 0.25
-  const week = Math.round(168 / res)
-  if (bal.length < week) return null
+  const balance = yearBalance_kW || []
+  const resolution = timeStep_h > 0 ? timeStep_h : 0.25
+  const week = Math.round(168 / resolution)
+  if (balance.length < week) return null
   let best = 0
-  for (let i = 1; i < bal.length; i++) {
-    const v = bal[i]
-    if (!isFinite(v)) continue
-    if (dir === 'delivery' ? v > bal[best] : v < bal[best]) best = i
+  for (let i = 1; i < balance.length; i++) {
+    const value = balance[i]
+    if (!isFinite(value)) continue
+    if (dir === 'delivery' ? value > balance[best] : value < balance[best]) best = i
   }
-  return Math.max(0, Math.min(best - Math.round(week / 2), bal.length - week))
+  return Math.max(0, Math.min(best - Math.round(week / 2), balance.length - week))
 }
 
 /** The absolute index of the start of day `dayIndex` (0-based) in the peak week. */
@@ -2052,38 +2052,38 @@ export function peakWeekDayStartIndex(
 ): number | null {
   const start = peakWeekStartIndex(yearBalance_kW, timeStep_h, dir)
   if (start == null) return null
-  const res = timeStep_h > 0 ? timeStep_h : 0.25
-  const perDay = Math.round(24 / res)
+  const resolution = timeStep_h > 0 ? timeStep_h : 0.25
+  const perDay = Math.round(24 / resolution)
   return start + Math.max(0, Math.min(dayIndex, 6)) * perDay
 }
 
 /** Import/export (MWh) of the net balance over a half-open index window. */
-function balanceWindow(bal: number[], from: number, to: number, res: number):
+function balanceWindow(balance: number[], from: number, to: number, resolution: number):
   { import_MWh: number; export_MWh: number; samples: number } {
-  let imp = 0, exp = 0, n = 0
-  const hi = Math.min(to, bal.length)
-  for (let i = Math.max(0, from); i < hi; i++) {
-    const v = bal[i]
-    if (v == null || !isFinite(v)) continue
-    if (v > 0) imp += v
-    else exp -= v
-    n++
+  let imp = 0, exp = 0, count = 0
+  const end = Math.min(to, balance.length)
+  for (let i = Math.max(0, from); i < end; i++) {
+    const value = balance[i]
+    if (value == null || !isFinite(value)) continue
+    if (value > 0) imp += value
+    else exp -= value
+    count++
   }
-  return { import_MWh: (imp * res) / 1000, export_MWh: (exp * res) / 1000, samples: n }
+  return { import_MWh: (imp * resolution) / 1000, export_MWh: (exp * resolution) / 1000, samples: count }
 }
 
 /** Import/export (MWh) over the quarter-hours for which `keep(i)` is true. */
-function balanceMask(bal: number[], res: number, keep: (i: number) => boolean):
+function balanceMask(balance: number[], resolution: number, keep: (i: number) => boolean):
   { import_MWh: number; export_MWh: number; samples: number } {
-  let imp = 0, exp = 0, n = 0
-  for (let i = 0; i < bal.length; i++) {
-    const v = bal[i]
-    if (v == null || !isFinite(v) || !keep(i)) continue
-    if (v > 0) imp += v
-    else exp -= v
-    n++
+  let imp = 0, exp = 0, count = 0
+  for (let i = 0; i < balance.length; i++) {
+    const value = balance[i]
+    if (value == null || !isFinite(value) || !keep(i)) continue
+    if (value > 0) imp += value
+    else exp -= value
+    count++
   }
-  return { import_MWh: (imp * res) / 1000, export_MWh: (exp * res) / 1000, samples: n }
+  return { import_MWh: (imp * resolution) / 1000, export_MWh: (exp * resolution) / 1000, samples: count }
 }
 
 /**
@@ -2101,22 +2101,22 @@ export function electricityPeriodBuckets(
   timeStep_h: number,
   period: TotalsPeriod,
 ): PeriodBucket[] {
-  const bal = yearBalance_kW || []
-  const res = timeStep_h > 0 ? timeStep_h : 0.25
-  const perDay = Math.round(24 / res)
+  const balance = yearBalance_kW || []
+  const resolution = timeStep_h > 0 ? timeStep_h : 0.25
+  const perDay = Math.round(24 / resolution)
   const week = 7 * perDay
-  if (bal.length < 1 || perDay < 1) return []
+  if (balance.length < 1 || perDay < 1) return []
 
-  const year = balanceWindow(bal, 0, bal.length, res)
+  const year = balanceWindow(balance, 0, balance.length, resolution)
   const pack = (
     key: string, label: string, note: string,
-    tot: { import_MWh: number; export_MWh: number; samples: number },
+    totals: { import_MWh: number; export_MWh: number; samples: number },
   ): PeriodBucket => ({
     key, label, note,
-    import_MWh: tot.import_MWh, export_MWh: tot.export_MWh,
-    importPct: year.import_MWh > 0 ? (tot.import_MWh / year.import_MWh) * 100 : 0,
-    exportPct: year.export_MWh > 0 ? (tot.export_MWh / year.export_MWh) * 100 : 0,
-    samples: tot.samples, hours: tot.samples * res,
+    import_MWh: totals.import_MWh, export_MWh: totals.export_MWh,
+    importPct: year.import_MWh > 0 ? (totals.import_MWh / year.import_MWh) * 100 : 0,
+    exportPct: year.export_MWh > 0 ? (totals.export_MWh / year.export_MWh) * 100 : 0,
+    samples: totals.samples, hours: totals.samples * resolution,
   })
 
   if (period === 'jaar') {
@@ -2124,36 +2124,36 @@ export function electricityPeriodBuckets(
   }
 
   if (period === 'zomerwinter') {
-    if (bal.length < week) return []
-    const sStart = peakWeekStartIndex(bal, res, 'feedin')
-    const wStart = peakWeekStartIndex(bal, res, 'delivery')
-    if (sStart == null || wStart == null) return []
+    if (balance.length < week) return []
+    const summerStart = peakWeekStartIndex(balance, resolution, 'feedin')
+    const winterStart = peakWeekStartIndex(balance, resolution, 'delivery')
+    if (summerStart == null || winterStart == null) return []
     return [
       pack('zomer', t('common.summerWeek'), t('period.summerWeek.note'),
-        balanceWindow(bal, sStart, sStart + week, res)),
+        balanceWindow(balance, summerStart, summerStart + week, resolution)),
       pack('winter', t('common.winterWeek'), t('period.winterWeek.note'),
-        balanceWindow(bal, wStart, wStart + week, res)),
+        balanceWindow(balance, winterStart, winterStart + week, resolution)),
     ]
   }
 
   if (period === 'dagnacht') {
-    if (bal.length % perDay !== 0) return [] // not whole days -> the hour-of-day rule would shift
+    if (balance.length % perDay !== 0) return [] // not whole days -> the hour-of-day rule would shift
     const isDay = (i: number): boolean => {
-      const h = (i % perDay) * res
-      return h > DAY_FROM_H && h <= DAY_TO_H
+      const hour = (i % perDay) * resolution
+      return hour > DAY_FROM_H && hour <= DAY_TO_H
     }
     return [
-      pack('dag', t('common.day'), t('period.day.note'), balanceMask(bal, res, isDay)),
-      pack('nacht', t('common.night'), t('period.night.note'), balanceMask(bal, res, (i) => !isDay(i))),
+      pack('dag', t('common.day'), t('period.day.note'), balanceMask(balance, resolution, isDay)),
+      pack('nacht', t('common.night'), t('period.night.note'), balanceMask(balance, resolution, (i) => !isDay(i))),
     ]
   }
 
   // weekweekend
-  if (bal.length !== 365 * perDay) return [] // the weekend rule is pinned to this year's calendar
+  if (balance.length !== 365 * perDay) return [] // the weekend rule is pinned to this year's calendar
   const isWeekend = (i: number): boolean => ((Math.floor(i / perDay) + JAN1_DOW) % 7) >= WEEKEND_FROM_DOW
   return [
-    pack('weekdagen', t('common.weekdays'), t('period.weekdays.note'), balanceMask(bal, res, (i) => !isWeekend(i))),
-    pack('weekend', t('common.weekend'), t('period.weekend.note'), balanceMask(bal, res, isWeekend)),
+    pack('weekdagen', t('common.weekdays'), t('period.weekdays.note'), balanceMask(balance, resolution, (i) => !isWeekend(i))),
+    pack('weekend', t('common.weekend'), t('period.weekend.note'), balanceMask(balance, resolution, isWeekend)),
   ]
 }
 
@@ -2165,32 +2165,32 @@ export function electricityPeriodBuckets(
  */
 export function periodSplitOption(buckets: readonly PeriodBucket[]) {
   const rows: Array<{ cat: string; dir: 'import' | 'export'; mwh: number }> = []
-  for (const b of buckets) {
-    rows.push({ cat: `${b.label} · Import`, dir: 'import', mwh: b.import_MWh })
-    rows.push({ cat: `${b.label} · Export`, dir: 'export', mwh: b.export_MWh })
+  for (const bucket of buckets) {
+    rows.push({ cat: `${bucket.label} · Import`, dir: 'import', mwh: bucket.import_MWh })
+    rows.push({ cat: `${bucket.label} · Export`, dir: 'export', mwh: bucket.export_MWh })
   }
   const shown = rows.slice().reverse() // ECharts fills a category axis from the bottom up
   const color = cssVar('--lux-total-electricity')
-  const fmtMwh = (v: number) => `${v.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
+  const fmtMwh = (value: number) => `${value.toLocaleString('nl-NL', { maximumFractionDigits: 0 })} MWh`
   const bar = (name: string, dir: 'import' | 'export', decalIndex: number) => ({
     name, type: 'bar', stack: 'periode', barMaxWidth: 22,
     itemStyle: { color, decal: decal(decalIndex) },
-    data: shown.map((r) => (r.dir === dir ? r.mwh : null)),
+    data: shown.map((row) => (row.dir === dir ? row.mwh : null)),
   })
   return {
     animation: false,
     textStyle: chartTextStyle(),
     grid: { left: 8, right: 24, top: 26, bottom: 26, containLabel: true },
     legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
-    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => fmtMwh(v) },
+    tooltip: { ...tooltipBase(), valueFormatter: (value: number) => fmtMwh(value) },
     xAxis: {
       type: 'value', min: 0, name: 'MWh',
       nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() },
       ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
-        formatter: (v: number) => v.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
+        formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
     },
-    yAxis: { type: 'category', data: shown.map((r) => r.cat), ...axisBase(), splitLine: { show: false } },
+    yAxis: { type: 'category', data: shown.map((row) => row.cat), ...axisBase(), splitLine: { show: false } },
     series: [bar('Import', 'import', 0), bar('Export', 'export', 1)],
   }
 }
@@ -2201,13 +2201,13 @@ export function periodSplitOption(buckets: readonly PeriodBucket[]) {
 
 /** One day (0-based, clamped to 0..6) from a 7-day week slice. Pure re-indexing. */
 export function weekDaySlice(week: WeekSlice | undefined | null, dayIndex: number): WeekSlice {
-  const prod = week?.production_kW || []
-  const cons = week?.consumption_kW || []
-  const len = Math.max(prod.length, cons.length)
+  const production = week?.production_kW || []
+  const consumption = week?.consumption_kW || []
+  const len = Math.max(production.length, consumption.length)
   const perDay = Math.max(1, Math.round(len / 7))
   const from = Math.max(0, Math.min(dayIndex, 6)) * perDay
   const to = from + perDay
-  return { production_kW: prod.slice(from, to), consumption_kW: cons.slice(from, to) }
+  return { production_kW: production.slice(from, to), consumption_kW: consumption.slice(from, to) }
 }
 
 /**
@@ -2225,7 +2225,7 @@ function dayAxis(startHour: number | null = null, range?: { min: number; max: nu
       type: 'value', min: 0, max: 24, interval: 6, ...axisBase(),
       axisLabel: {
         color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
-        formatter: (h: number) => `${pad2(Math.round(h))}:00`,
+        formatter: (hour: number) => `${pad2(Math.round(hour))}:00`,
       },
     }
   }
@@ -2241,10 +2241,10 @@ function dayOrigin(weekStartHour: number, dayIndex: number): number {
  * x-step from the series length: a day slice always covers exactly 24 h, so 24/length is the true resolution.
  * `origin` is the hour of the year this day starts at — see windowAxis; 0 for callers that don't know it.
  */
-function dayXY(arr: number[] | null | undefined, origin = 0): Array<[number, number]> {
-  const a = arr || []
-  const res = a.length ? 24 / a.length : 0.25
-  return a.map((v, i) => [origin + i * res, v] as [number, number])
+function dayXY(values: number[] | null | undefined, origin = 0): Array<[number, number]> {
+  const safeValues = values || []
+  const resolution = safeValues.length ? 24 / safeValues.length : 0.25
+  return safeValues.map((value, i) => [origin + i * resolution, value] as [number, number])
 }
 
 /** Production vs. consumption over one day — the day counterpart of weekOption, same shape convention. */
@@ -2255,7 +2255,7 @@ export function dayOption(week: WeekSlice | undefined | null, dayIndex: number) 
     textStyle: chartTextStyle(),
     grid: { left: 56, right: 16, top: 16, bottom: 26 },
     legend: { show: false },
-    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
+    tooltip: { ...tooltipBase(), valueFormatter: (value: number) => `${Math.round(value)} kW` },
     xAxis: dayAxis(),
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: [
@@ -2281,7 +2281,7 @@ export function daySeriesOption(
     textStyle: chartTextStyle(),
     grid: { left: 56, right: 16, top: 16, bottom: 26 },
     legend: { show: false },
-    tooltip: { ...tooltipBase(), valueFormatter: (v: number) => `${Math.round(v)} kW` },
+    tooltip: { ...tooltipBase(), valueFormatter: (value: number) => `${Math.round(value)} kW` },
     xAxis: dayAxis(origin, range),
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: [{
@@ -2296,33 +2296,33 @@ export function daySeriesOption(
 }
 
 export function windowBalanceOption(yearBalance_kW: number[] | null | undefined, timeStep_h: number, startIndex: number, samples: number, caps?: NetLoadData, range?: { min: number; max: number } | null) {
-  const bal = yearBalance_kW || []
-  const res = timeStep_h > 0 ? timeStep_h : 0.25
-  const from = Math.max(0, Math.min(startIndex, Math.max(0, bal.length - samples)))
-  const slice = bal.slice(from, from + samples)
-  const hours = slice.length * res
+  const balance = yearBalance_kW || []
+  const resolution = timeStep_h > 0 ? timeStep_h : 0.25
+  const from = Math.max(0, Math.min(startIndex, Math.max(0, balance.length - samples)))
+  const slice = balance.slice(from, from + samples)
+  const hours = slice.length * resolution
   // Where this window starts in the year. `from` is an absolute index into the year balance, so both the axis
   // and the points can be counted in hours of the year and name real dates, instead of counting "d1..d7" from
   // the left edge of whatever week the peak scan picked.
-  const startHour = from * res
-  const pts = withZeroCrossings(slice.map((v, i) => [startHour + i * res, v] as [number, number]))
-  const netSeries = netLineSeries(pts, 1.2)
+  const startHour = from * resolution
+  const points = withZeroCrossings(slice.map((value, i) => [startHour + i * resolution, value] as [number, number]))
+  const netSeries = netLineSeries(points, 1.2)
   const netName = netSeries.name
   const green = cssVar('--dv-batt')
   const red = cssVar('--dv-cap')
   const isDay = hours <= 24.01
   const xAxis = isDay ? dayAxis(startHour, range) : windowAxis(startHour, hours, range)
-  const c = caps || {}
-  const del = c.contractedDeliveryCapacity_kW, feed = c.contractedFeedinCapacity_kW
-  const delKnown = c.deliveryCapacityKnown ?? false, feedKnown = c.feedinCapacityKnown ?? false
+  const capsSafe = caps || {}
+  const delivery = capsSafe.contractedDeliveryCapacity_kW, feedin = capsSafe.contractedFeedinCapacity_kW
+  const deliveryKnown = capsSafe.deliveryCapacityKnown ?? false, feedinKnown = capsSafe.feedinCapacityKnown ?? false
   const capData: Array<Record<string, unknown>> = []
-  if (del != null && isFinite(del) && del > 0) {
-    capData.push({ yAxis: del, lineStyle: { color: red, type: delKnown ? 'solid' : 'dashed', width: delKnown ? 1.2 : 1 },
-      label: { formatter: tf(delKnown ? 'chart.cap.delivery' : 'chart.cap.deliveryEst', { kW: Math.round(del) }), color: red, position: 'insideStartTop', fontSize: chartFontSize() } })
+  if (delivery != null && isFinite(delivery) && delivery > 0) {
+    capData.push({ yAxis: delivery, lineStyle: { color: red, type: deliveryKnown ? 'solid' : 'dashed', width: deliveryKnown ? 1.2 : 1 },
+      label: { formatter: tf(deliveryKnown ? 'chart.cap.delivery' : 'chart.cap.deliveryEst', { kW: Math.round(delivery) }), color: red, position: 'insideStartTop', fontSize: chartFontSize() } })
   }
-  if (feed != null && isFinite(feed) && feed > 0) {
-    capData.push({ yAxis: -feed, lineStyle: { color: red, type: feedKnown ? 'solid' : 'dashed', width: feedKnown ? 1.2 : 1 },
-      label: { formatter: tf(feedKnown ? 'chart.cap.feedin' : 'chart.cap.feedinEst', { kW: Math.round(feed) }), color: red, position: 'insideStartBottom', fontSize: chartFontSize() } })
+  if (feedin != null && isFinite(feedin) && feedin > 0) {
+    capData.push({ yAxis: -feedin, lineStyle: { color: red, type: feedinKnown ? 'solid' : 'dashed', width: feedinKnown ? 1.2 : 1 },
+      label: { formatter: tf(feedinKnown ? 'chart.cap.feedin' : 'chart.cap.feedinEst', { kW: Math.round(feedin) }), color: red, position: 'insideStartBottom', fontSize: chartFontSize() } })
   }
   return {
     animation: false,
@@ -2331,19 +2331,19 @@ export function windowBalanceOption(yearBalance_kW: number[] | null | undefined,
     legend: { show: false },
     tooltip: {
       ...tooltipBase(),
-      formatter: (ps: Array<{ seriesName?: string; value: [number, number] }>) => {
-        const kW = netAt(ps, netName)
-        return `${timeStamp(ps[0].value[0])}<br/>${Math.round(kW)} kW (${t(kW < 0 ? 'common.feedin' : 'common.offtake')})`
+      formatter: (params: Array<{ seriesName?: string; value: [number, number] }>) => {
+        const kW = netAt(params, netName)
+        return `${timeStamp(params[0].value[0])}<br/>${Math.round(kW)} kW (${t(kW < 0 ? 'common.feedin' : 'common.offtake')})`
       },
     },
     xAxis,
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: [
       { name: seriesName.feedin(), type: 'line', showSymbol: false,
-        data: pts.map(([x, y]) => [x, Math.min(y, 0)]),
+        data: points.map(([x, y]) => [x, Math.min(y, 0)]),
         lineStyle: { width: 0.8, color: green }, areaStyle: { color: green, opacity: 0.55 } },
       { name: seriesName.offtake(), type: 'line', showSymbol: false,
-        data: pts.map(([x, y]) => [x, Math.max(y, 0)]),
+        data: points.map(([x, y]) => [x, Math.max(y, 0)]),
         lineStyle: { width: 0.8, color: red }, areaStyle: { color: red, opacity: 0.5 } },
       netSeries,
       decorSeries([{ yAxis: 0, lineStyle: { color: cssVar('--lux-border-strong'), width: 1 } }, ...capData]),
@@ -2358,11 +2358,11 @@ export function windowBalanceOption(yearBalance_kW: number[] | null | undefined,
 export function dayBalanceOption(
   yearBalance_kW: number[] | null | undefined, timeStep_h: number, startIndex: number,
 ) {
-  const bal = yearBalance_kW || []
-  const res = timeStep_h > 0 ? timeStep_h : 0.25
-  const perDay = Math.round(24 / res)
-  const from = Math.max(0, Math.min(startIndex, Math.max(0, bal.length - perDay)))
-  const pts = dayXY(bal.slice(from, from + perDay))
+  const balance = yearBalance_kW || []
+  const resolution = timeStep_h > 0 ? timeStep_h : 0.25
+  const perDay = Math.round(24 / resolution)
+  const from = Math.max(0, Math.min(startIndex, Math.max(0, balance.length - perDay)))
+  const points = dayXY(balance.slice(from, from + perDay))
   const green = cssVar('--dv-batt')
   const red = cssVar('--dv-cap')
   return {
@@ -2372,25 +2372,25 @@ export function dayBalanceOption(
     legend: { show: false },
     tooltip: {
       ...tooltipBase(),
-      formatter: (ps: Array<{ value: [number, number] }>) => {
-        const h = ps[0].value[0]
+      formatter: (params: Array<{ value: [number, number] }>) => {
+        const hour = params[0].value[0]
         // both series are clamped; the non-zero one is the true value at this quarter-hour
-        const kW = ps.reduce((acc, p) => (Math.abs(p.value[1]) > Math.abs(acc) ? p.value[1] : acc), 0)
-        const hh = String(Math.floor(h)).padStart(2, '0')
-        const mm = String(Math.round((h % 1) * 60)).padStart(2, '0')
-        return `${hh}:${mm}<br/>${Math.round(kW)} kW (${kW < 0 ? 'teruglevering' : 'afname'})`
+        const kW = params.reduce((acc, point) => (Math.abs(point.value[1]) > Math.abs(acc) ? point.value[1] : acc), 0)
+        const hourStr = String(Math.floor(hour)).padStart(2, '0')
+        const minuteStr = String(Math.round((hour % 1) * 60)).padStart(2, '0')
+        return `${hourStr}:${minuteStr}<br/>${Math.round(kW)} kW (${kW < 0 ? 'teruglevering' : 'afname'})`
       },
     },
     xAxis: dayAxis(),
     yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
     series: [
       { name: 'teruglevering', type: 'line', showSymbol: false,
-        data: pts.map(([x, y]) => [x, Math.min(y, 0)]),
+        data: points.map(([x, y]) => [x, Math.min(y, 0)]),
         lineStyle: { width: 0.8, color: green }, areaStyle: { color: green, opacity: 0.55 },
         markLine: { symbol: 'none', silent: true, lineStyle: { color: cssVar('--lux-border-strong'), width: 1 },
           data: [{ yAxis: 0 }], label: { show: false } } },
       { name: 'afname', type: 'line', showSymbol: false,
-        data: pts.map(([x, y]) => [x, Math.max(y, 0)]),
+        data: points.map(([x, y]) => [x, Math.max(y, 0)]),
         lineStyle: { width: 0.8, color: red }, areaStyle: { color: red, opacity: 0.5 } },
     ],
   }
