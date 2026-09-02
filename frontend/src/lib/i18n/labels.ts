@@ -1458,6 +1458,18 @@ export const LABELS = {
   'rc.calc.stale': { nl: '{n} wijziging(en) nog niet gesimuleerd', en: '{n} change(s) not calculated yet' },
   'rc.calc.busy': { nl: 'Bezig met simuleren…', en: 'Calculating…' },
   'rc.calc.done': { nl: 'Gesimuleerd ✓', en: 'Calculated ✓' },
+
+  // --- "This picture is outdated" (#213) -------------------------------------------------------------------
+  // The Calculate button already says there is something to simulate, but it stands at the top of the screen
+  // and is about the INPUT. These rows are about the other side: the charts on the right still draw the last
+  // simulated year, and nothing on those charts said so. The wording follows `rc.calc.*` above: "simuleren",
+  // not "doorrekenen".
+  'rc.stale.badge': { nl: 'Verouderd', en: 'Outdated' },
+  'rc.stale.title': { nl: 'Verouderd resultaat', en: 'Outdated result' },
+  'rc.stale.why': { nl: '{n} wijziging(en) nog niet gesimuleerd — deze grafieken tonen het laatst gesimuleerde jaar.', en: '{n} change(s) not calculated yet — these charts show the last calculated year.' },
+  'rc.stale.hint': { nl: 'Wijs het beeld aan om het scherp te zien', en: 'Point at the picture to see it sharp' },
+  /** What a screen reader hears the moment the picture goes stale; the veil and the label are colour and shape only. */
+  'rc.stale.status': { nl: 'Let op: de getoonde resultaten zijn verouderd. Simuleer het jaar om ze bij te werken.', en: 'Note: the results shown are outdated. Calculate the year to bring them up to date.' },
   'rc.opt.deadView': { nl: '{label} — niet beschikbaar', en: '{label} — not available' },
   'rc.tool.group': { nl: 'Wat de muis in de grafiek doet', en: 'What the pointer does on the chart' },
   'rc.tool.read': { nl: 'Aflezen — waarden lezen door over de grafiek te bewegen', en: 'Read — read values by hovering over the chart' },
