@@ -36,11 +36,11 @@ export const HEAT_SCALES: readonly HeatScaleDef[] = [
 ] as const
 
 export const heatMonths = (): string[] =>
-  Array.from({ length: 12 }, (_, i) => t(`common.month.full.${i + 1}` as LabelKey))
+  Array.from({ length: 12 }, (_, monthIndex) => t(`common.month.full.${monthIndex + 1}` as LabelKey))
 
 /** Short form for narrow panels. */
 export const heatMonthsShort = (): string[] =>
-  Array.from({ length: 12 }, (_, i) => t(`common.month.short.${i + 1}` as LabelKey).toLowerCase())
+  Array.from({ length: 12 }, (_, monthIndex) => t(`common.month.short.${monthIndex + 1}` as LabelKey).toLowerCase())
 
 /** No leap-year logic: February is always 28. Sum x 24h / 0.25h = 35,040, matching the year series length. */
 const DAYS_IN_MONTH: readonly number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const
@@ -78,34 +78,34 @@ export function monthHourPeakGrid(
   series_kW: readonly number[] | null | undefined,
   timeStep_h: number,
 ): HeatGrid {
-  const ts = series_kW ?? []
-  const res = timeStep_h > 0 ? timeStep_h : 0.25
-  const value = Array.from({ length: 12 }, () => new Array<number>(24).fill(0))
+  const series = series_kW ?? []
+  const resolution = timeStep_h > 0 ? timeStep_h : 0.25
+  const peakValue = Array.from({ length: 12 }, () => new Array<number>(24).fill(0))
   const samples = Array.from({ length: 12 }, () => new Array<number>(24).fill(0))
 
   let sampleIndex = 0
   let samplesExpected = 0
-  for (let m = 0; m < 12; m++) {
-    const samplesInMonth = Math.round((DAYS_IN_MONTH[m] * 24) / res)
+  for (let month = 0; month < 12; month++) {
+    const samplesInMonth = Math.round((DAYS_IN_MONTH[month] * 24) / resolution)
     samplesExpected += samplesInMonth
-    for (let s = 0; s < samplesInMonth; s++, sampleIndex++) {
-      const hour = Math.trunc((s * res) % 24)
+    for (let sampleInMonth = 0; sampleInMonth < samplesInMonth; sampleInMonth++, sampleIndex++) {
+      const hour = Math.trunc((sampleInMonth * resolution) % 24)
       if (hour < 0 || hour > 23) continue
-      const v = ts[sampleIndex]
+      const sampleValue = series[sampleIndex]
       // A partial run (fewer than 35,040 points) shouldn't index past the end of the series.
-      if (v == null || !Number.isFinite(v)) continue
-      if (samples[m][hour] === 0 || Math.abs(v) > Math.abs(value[m][hour])) value[m][hour] = v
-      samples[m][hour]++
+      if (sampleValue == null || !Number.isFinite(sampleValue)) continue
+      if (samples[month][hour] === 0 || Math.abs(sampleValue) > Math.abs(peakValue[month][hour])) peakValue[month][hour] = sampleValue
+      samples[month][hour]++
     }
   }
 
   const cells: HeatCell[][] = []
   let peakFeedin: HeatCell | null = null
   let peakDelivery: HeatCell | null = null
-  for (let m = 0; m < 12; m++) {
+  for (let month = 0; month < 12; month++) {
     const row: HeatCell[] = []
-    for (let h = 0; h < 24; h++) {
-      const cell: HeatCell = { month: m, hour: h, value_kW: value[m][h], samples: samples[m][h] }
+    for (let hour = 0; hour < 24; hour++) {
+      const cell: HeatCell = { month, hour, value_kW: peakValue[month][hour], samples: samples[month][hour] }
       row.push(cell)
       if (cell.samples === 0) continue
       if (cell.value_kW < 0 && (peakFeedin == null || cell.value_kW < peakFeedin.value_kW)) peakFeedin = cell
@@ -116,7 +116,7 @@ export function monthHourPeakGrid(
 
   return {
     cells,
-    samplesUsed: Math.min(sampleIndex, ts.length),
+    samplesUsed: Math.min(sampleIndex, series.length),
     samplesExpected,
     peakFeedin,
     peakDelivery,
@@ -158,8 +158,8 @@ export function heatScaleRef(
   netLoad: HeatNetLoad | null | undefined,
   grid: HeatGrid | null,
 ): HeatScaleRef {
-  const lk = HEAT_SCALES.find((s) => s.id === id)?.labelKey
-  const label = lk ? t(lk) : id
+  const labelKey = HEAT_SCALES.find((scale) => scale.id === id)?.labelKey
+  const label = labelKey ? t(labelKey) : id
 
   if (id === 'huis') {
     return {
@@ -169,8 +169,8 @@ export function heatScaleRef(
   }
 
   if (id === 'netcap') {
-    const cap = netLoad?.contractedDeliveryCapacity_kW
-    if (cap == null || !Number.isFinite(cap) || cap <= 0) {
+    const capacity = netLoad?.contractedDeliveryCapacity_kW
+    if (capacity == null || !Number.isFinite(capacity) || capacity <= 0) {
       return {
         id, label, ref_kW: null, known: false,
         provenance: '',
@@ -179,23 +179,23 @@ export function heatScaleRef(
     }
     const known = netLoad?.deliveryCapacityKnown === true
     return {
-      id, label, ref_kW: cap, known, blocked: null,
-      provenance: tf(known ? 'heat.prov.netcapKnown' : 'heat.prov.netcapEstimated', { cap: fmtKW(cap) }),
+      id, label, ref_kW: capacity, known, blocked: null,
+      provenance: tf(known ? 'heat.prov.netcapKnown' : 'heat.prov.netcapEstimated', { cap: fmtKW(capacity) }),
     }
   }
 
   // 'max'
-  const pd = numOrNull(netLoad?.peakDelivery_kW)
-  const pf = numOrNull(netLoad?.peakFeedin_kW)
+  const peakDelivery = numOrNull(netLoad?.peakDelivery_kW)
+  const peakFeedin = numOrNull(netLoad?.peakFeedin_kW)
   let ref: number | null = null
   let how = ''
-  if (pd != null || pf != null) {
-    ref = Math.max(Math.max(0, pd ?? 0), Math.abs(Math.min(0, -(pf ?? 0))))
+  if (peakDelivery != null || peakFeedin != null) {
+    ref = Math.max(Math.max(0, peakDelivery ?? 0), Math.abs(Math.min(0, -(peakFeedin ?? 0))))
     how = t('heat.how.fromCurve')
   } else if (grid) {
-    let hi = 0
-    for (const row of grid.cells) for (const c of row) if (c.samples > 0) hi = Math.max(hi, Math.abs(c.value_kW))
-    ref = hi > 0 ? hi : null
+    let highest = 0
+    for (const row of grid.cells) for (const cell of row) if (cell.samples > 0) highest = Math.max(highest, Math.abs(cell.value_kW))
+    ref = highest > 0 ? highest : null
     how = t('heat.how.fromGrid')
   }
   if (ref == null || ref <= 0) {
@@ -207,20 +207,20 @@ export function heatScaleRef(
   return { id, label, ref_kW: ref, known: true, blocked: null, provenance: tf('heat.prov.max', { ref: fmtKW(ref), how }) }
 }
 
-function numOrNull(v: number | null | undefined): number | null {
-  return v != null && Number.isFinite(v) ? v : null
+function numOrNull(value: number | null | undefined): number | null {
+  return value != null && Number.isFinite(value) ? value : null
 }
 
 /** Dutch-locale thousands separator, kW suffix. */
-export function fmtKW(v: number): string {
-  return `${Math.round(v).toLocaleString('nl-NL')} kW`
+export function fmtKW(value: number): string {
+  return `${Math.round(value).toLocaleString('nl-NL')} kW`
 }
 
 /**
  * Two branches on the sign of the value:
  *   value >= 0 (offtake)   white -> yellow -> orange -> red -> dark red
  *   value <  0 (feed-in)   white -> green -> blue -> dark blue
- * In both, t = |value| / reference, capped at 1.2 — anything above the reference lands on the saturated
+ * In both, ratio = |value| / reference, capped at 1.2 — anything above the reference lands on the saturated
  * end color. Uses `Math.trunc` (not `Math.round`) to match the integer truncation the ramp is defined by.
  *
  * Returns `null` when there's no reference: no color is the honest answer, not a gray that implies a value.
@@ -229,33 +229,33 @@ export function heatmapColor(value_kW: number, ref_kW: number | null): string | 
   if (ref_kW == null || !(ref_kW > 0) || !Number.isFinite(value_kW)) return null
   let r: number, g: number, b: number
   if (value_kW >= 0) {
-    const t = Math.min(value_kW / ref_kW, 1.2)
-    if (t < 0.5) {            // white -> yellow
-      r = 255; g = 255; b = Math.trunc(255 * (1 - t / 0.5))
-    } else if (t < 0.9) {     // yellow -> orange
-      r = 255; g = Math.trunc(255 * (1 - ((t - 0.5) / 0.4) * 0.5)); b = 0
-    } else if (t < 1.0) {     // orange -> red
-      r = 255; g = Math.trunc(128 * (1 - (t - 0.9) / 0.1)); b = 0
+    const ratio = Math.min(value_kW / ref_kW, 1.2)
+    if (ratio < 0.5) {            // white -> yellow
+      r = 255; g = 255; b = Math.trunc(255 * (1 - ratio / 0.5))
+    } else if (ratio < 0.9) {     // yellow -> orange
+      r = 255; g = Math.trunc(255 * (1 - ((ratio - 0.5) / 0.4) * 0.5)); b = 0
+    } else if (ratio < 1.0) {     // orange -> red
+      r = 255; g = Math.trunc(128 * (1 - (ratio - 0.9) / 0.1)); b = 0
     } else {                  // red -> dark red
-      r = Math.trunc(255 * (1 - Math.min((t - 1.0) / 0.2, 1.0) * 0.5)); g = 0; b = 0
+      r = Math.trunc(255 * (1 - Math.min((ratio - 1.0) / 0.2, 1.0) * 0.5)); g = 0; b = 0
     }
   } else {
-    const t = Math.min(Math.abs(value_kW) / ref_kW, 1.2)
-    if (t < 0.5) {            // white -> green
-      r = Math.trunc(255 * (1 - t / 0.5)); g = 255; b = Math.trunc(255 * (1 - t / 0.5))
-    } else if (t < 0.9) {     // green -> blue
-      r = 0; g = Math.trunc(255 * (1 - (t - 0.5) / 0.4)); b = Math.trunc((255 * (t - 0.5)) / 0.4)
-    } else if (t < 1.0) {     // blue
+    const ratio = Math.min(Math.abs(value_kW) / ref_kW, 1.2)
+    if (ratio < 0.5) {            // white -> green
+      r = Math.trunc(255 * (1 - ratio / 0.5)); g = 255; b = Math.trunc(255 * (1 - ratio / 0.5))
+    } else if (ratio < 0.9) {     // green -> blue
+      r = 0; g = Math.trunc(255 * (1 - (ratio - 0.5) / 0.4)); b = Math.trunc((255 * (ratio - 0.5)) / 0.4)
+    } else if (ratio < 1.0) {     // blue
       r = 0; g = 0; b = 255
     } else {                  // dark blue
-      r = 0; g = 0; b = Math.trunc(255 * (1 - Math.min((t - 1.0) / 0.2, 1.0) * 0.5))
+      r = 0; g = 0; b = Math.trunc(255 * (1 - Math.min((ratio - 1.0) / 0.2, 1.0) * 0.5))
     }
   }
   return `#${hex2(r)}${hex2(g)}${hex2(b)}`
 }
 
-function hex2(v: number): string {
-  return Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')
+function hex2(value: number): string {
+  return Math.max(0, Math.min(255, value)).toString(16).padStart(2, '0')
 }
 
 /**
@@ -264,11 +264,11 @@ function hex2(v: number): string {
  */
 export function heatCellTextIsDark(fill: string | null): boolean {
   if (!fill || fill.length !== 7) return true
-  const c = [1, 3, 5].map((i) => {
-    const s = parseInt(fill.slice(i, i + 2), 16) / 255
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+  const channels = [1, 3, 5].map((offset) => {
+    const channel = parseInt(fill.slice(offset, offset + 2), 16) / 255
+    return channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4)
   })
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.42
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2] > 0.42
 }
 
 // Legend — words and numbers, not color alone. Magnitude lives in lightness (white = nothing, saturated =
@@ -293,7 +293,7 @@ export interface HeatBand {
 /** The four bands per sign, with their kW bounds at this reference. Breakpoints: 0.5 / 0.9 / 1.0 / 1.2. */
 export function heatBands(ref_kW: number | null): readonly HeatBand[] {
   if (ref_kW == null || !(ref_kW > 0)) return []
-  const kw = (p: number) => Math.round(ref_kW * p).toLocaleString('nl-NL')
+  const formatKw = (fraction: number) => Math.round(ref_kW * fraction).toLocaleString('nl-NL')
   const band = (
     sign: 'feedin' | 'delivery', fromPct: number, toPct: number | null, at: number, words: string,
   ): HeatBand => ({
@@ -303,8 +303,8 @@ export function heatBands(ref_kW: number | null): readonly HeatBand[] {
     color: heatmapColor(sign === 'feedin' ? -ref_kW * at : ref_kW * at, ref_kW) ?? '#ffffff',
     words,
     range: toPct == null
-      ? `vanaf ${kw(fromPct)} kW`
-      : `${kw(fromPct)} – ${kw(toPct)} kW`,
+      ? `vanaf ${formatKw(fromPct)} kW`
+      : `${formatKw(fromPct)} – ${formatKw(toPct)} kW`,
   })
   return [
     band('delivery', 1.0, null, 1.25, t('heat.band.deliveryOver')),
@@ -322,14 +322,14 @@ export function heatBands(ref_kW: number | null): readonly HeatBand[] {
 export function heatBandsPresent(grid: HeatGrid | null, ref_kW: number | null): readonly HeatBand[] {
   const all = heatBands(ref_kW)
   if (!grid || ref_kW == null || !(ref_kW > 0)) return all
-  return all.filter((b) => {
+  return all.filter((band) => {
     for (const row of grid.cells) {
-      for (const c of row) {
-        if (c.samples === 0) continue
-        const isFeedin = c.value_kW < 0
-        if ((b.sign === 'feedin') !== isFeedin) continue
-        const t = Math.abs(c.value_kW) / ref_kW
-        if (t >= b.fromPct && (b.toPct == null ? true : t < b.toPct)) return true
+      for (const cell of row) {
+        if (cell.samples === 0) continue
+        const isFeedin = cell.value_kW < 0
+        if ((band.sign === 'feedin') !== isFeedin) continue
+        const ratio = Math.abs(cell.value_kW) / ref_kW
+        if (ratio >= band.fromPct && (band.toPct == null ? true : ratio < band.toPct)) return true
       }
     }
     return false
@@ -342,15 +342,15 @@ export function heatBandsPresent(grid: HeatGrid | null, ref_kW: number | null): 
 export type HeatCellText = 'sign' | 'value'
 
 function chartFont(): number {
-  const v = parseFloat(cssVar('--lux-text-xs') || '')
-  return Number.isFinite(v) && v > 0 ? v : 12
+  const parsed = parseFloat(cssVar('--lux-text-xs') || '')
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 12
 }
 
 /** Compact kW: MW with one decimal once values reach the thousands, otherwise whole kW. */
-export function fmtCompact(v: number): string {
-  const a = Math.abs(v)
-  if (a >= 1000) return `${(v / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} MW`
-  return `${Math.round(v).toLocaleString('nl-NL')} kW`
+export function fmtCompact(value: number): string {
+  const absolute = Math.abs(value)
+  if (absolute >= 1000) return `${(value / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} MW`
+  return `${Math.round(value).toLocaleString('nl-NL')} kW`
 }
 
 export interface HeatOptionArgs {
@@ -376,19 +376,19 @@ export function heatCellWidth(widthPx: number): number {
  * like "-20.3 MW" needs upward of forty.
  */
 export function heatCellTextFits(widthPx: number, cellText: HeatCellText): boolean {
-  const w = heatCellWidth(widthPx)
-  return cellText === 'value' ? w >= 40 : w >= 13
+  const cellWidth = heatCellWidth(widthPx)
+  return cellText === 'value' ? cellWidth >= 40 : cellWidth >= 13
 }
 
 /**
  * A color list along the real ramp, from -reference (left) to +reference (right), for the `visualMap`
  * below. Used only as a fallback path; individual cells get their color from `heatmapColor`.
  */
-function rampStops(ref_kW: number, n = 41): string[] {
+function rampStops(ref_kW: number, stopCount = 41): string[] {
   const out: string[] = []
-  for (let i = 0; i < n; i++) {
-    const v = -ref_kW + (2 * ref_kW * i) / (n - 1)
-    out.push(heatmapColor(v, ref_kW) ?? '#ffffff')
+  for (let i = 0; i < stopCount; i++) {
+    const value = -ref_kW + (2 * ref_kW * i) / (stopCount - 1)
+    out.push(heatmapColor(value, ref_kW) ?? '#ffffff')
   }
   return out
 }
@@ -411,30 +411,30 @@ function rampStops(ref_kW: number, n = 41): string[] {
  */
 export function netloadHeatmapOption(args: HeatOptionArgs) {
   const { grid, ref, cellText, widthPx } = args
-  const fs = chartFont()
+  const fontSize = chartFont()
   const text = cssVar('--lux-text') || '#1d1d1b'
   const faint = cssVar('--lux-text-faint') || '#6a6862'
   const border = cssVar('--lux-border') || '#cfe1e0'
 
   const left = GRID_LEFT
-  const cellW = heatCellWidth(widthPx)
+  const cellWidth = heatCellWidth(widthPx)
   const showText = heatCellTextFits(widthPx, cellText)
 
   const data = [] as Array<Record<string, unknown>>
   for (const row of grid.cells) {
-    for (const c of row) {
-      if (c.samples === 0) continue // no data = no cell, no color
-      const fill = heatmapColor(c.value_kW, ref.ref_kW)
+    for (const cell of row) {
+      if (cell.samples === 0) continue // no data = no cell, no color
+      const fill = heatmapColor(cell.value_kW, ref.ref_kW)
       data.push({
-        value: [c.hour, c.month, c.value_kW],
+        value: [cell.hour, cell.month, cell.value_kW],
         itemStyle: { color: fill ?? 'transparent', borderColor: border, borderWidth: 0.5 },
         label: {
           show: showText,
           color: heatCellTextIsDark(fill) ? '#1d1d1b' : '#ffffff',
-          fontSize: Math.max(9, fs - 3),
+          fontSize: Math.max(9, fontSize - 3),
           formatter: () => (cellText === 'value'
-            ? `${c.value_kW < 0 ? '-' : '+'}${fmtCompact(Math.abs(c.value_kW))}`
-            : (c.value_kW < 0 ? '-' : '+')),
+            ? `${cell.value_kW < 0 ? '-' : '+'}${fmtCompact(Math.abs(cell.value_kW))}`
+            : (cell.value_kW < 0 ? '-' : '+')),
         },
       })
     }
@@ -442,29 +442,29 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
 
   return {
     animation: false,
-    textStyle: { fontFamily: 'inherit', color: text, fontSize: fs },
+    textStyle: { fontFamily: 'inherit', color: text, fontSize },
     grid: { left, right: 12, top: 10, bottom: 34 },
     tooltip: {
       trigger: 'item',
       backgroundColor: cssVar('--lux-overlay') || '#ffffff',
       borderColor: cssVar('--lux-border-strong') || '#55554f',
-      textStyle: { color: text, fontSize: fs },
-      formatter: (p: { value: [number, number, number] }) => {
-        const [h, m, v] = p.value
-        const pct = ref.ref_kW ? (Math.abs(v) / ref.ref_kW) * 100 : null
-        const word = t(v < 0 ? 'common.feedin' : 'common.offtake')
-        const hh = `${String(h).padStart(2, '0')}:00 – ${String((h + 1) % 24).padStart(2, '0')}:00`
+      textStyle: { color: text, fontSize },
+      formatter: (params: { value: [number, number, number] }) => {
+        const [hour, month, value] = params.value
+        const percent = ref.ref_kW ? (Math.abs(value) / ref.ref_kW) * 100 : null
+        const word = t(value < 0 ? 'common.feedin' : 'common.offtake')
+        const hourRange = `${String(hour).padStart(2, '0')}:00 – ${String((hour + 1) % 24).padStart(2, '0')}:00`
         const lines = [
-          `<b>${heatMonths()[m]}</b>, ${hh}`,
-          tf('heat.tooltipValue', { word, kW: Math.round(Math.abs(v)).toLocaleString('nl-NL') }),
+          `<b>${heatMonths()[month]}</b>, ${hourRange}`,
+          tf('heat.tooltipValue', { word, kW: Math.round(Math.abs(value)).toLocaleString('nl-NL') }),
         ]
-        if (pct != null) {
+        if (percent != null) {
           // Against the 5kW-house scale a percentage can run into the hundreds of thousands and stop being
           // readable; past 1000% a multiple ("400x") reads better for the same number.
-          const est = ref.known ? '' : t('heat.estimatedSuffix')
-          lines.push(pct >= 1000
-            ? tf('heat.tooltipMultiple', { x: (pct / 100).toLocaleString('nl-NL', { maximumFractionDigits: 0 }), label: ref.label, est })
-            : tf('heat.tooltipPercent', { pct: pct.toLocaleString('nl-NL', { maximumFractionDigits: pct >= 100 ? 0 : 1 }), label: ref.label, est }))
+          const estimatedSuffix = ref.known ? '' : t('heat.estimatedSuffix')
+          lines.push(percent >= 1000
+            ? tf('heat.tooltipMultiple', { x: (percent / 100).toLocaleString('nl-NL', { maximumFractionDigits: 0 }), label: ref.label, est: estimatedSuffix })
+            : tf('heat.tooltipPercent', { pct: percent.toLocaleString('nl-NL', { maximumFractionDigits: percent >= 100 ? 0 : 1 }), label: ref.label, est: estimatedSuffix }))
         }
         lines.push(`<span style="opacity:.7">${t('heat.strongestInCell')}</span>`)
         return lines.join('<br>')
@@ -472,14 +472,14 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
     },
     xAxis: {
       type: 'category',
-      data: Array.from({ length: 24 }, (_, h) => String(h)),
+      data: Array.from({ length: 24 }, (_, hour) => String(hour)),
       name: t('heat.axisHourOfDay'),
       nameLocation: 'middle',
       nameGap: 22,
-      nameTextStyle: { color: faint, fontSize: fs },
+      nameTextStyle: { color: faint, fontSize },
       axisLine: { lineStyle: { color: border } },
       axisTick: { show: false },
-      axisLabel: { color: faint, fontSize: Math.max(9, fs - 2), interval: cellW >= 16 ? 0 : 1 },
+      axisLabel: { color: faint, fontSize: Math.max(9, fontSize - 2), interval: cellWidth >= 16 ? 0 : 1 },
       splitArea: { show: false },
     },
     yAxis: {
@@ -489,7 +489,7 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
       inverse: true,
       axisLine: { lineStyle: { color: border } },
       axisTick: { show: false },
-      axisLabel: { color: faint, fontSize: Math.max(9, fs - 2) },
+      axisLabel: { color: faint, fontSize: Math.max(9, fontSize - 2) },
       splitArea: { show: false },
     },
     // Required for a heatmap series (see the function doc above); invisible, colors follow the same ramp.
