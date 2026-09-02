@@ -18,24 +18,24 @@
     oncancel?: () => void
   } = $props()
 
-  const defOf = (id: string): EHubControlDef | undefined => EHUB_CONTROLS.find((c) => c.id === id)
-  const labelOf = (c: CapacitySharingControl): string => {
-    const d = defOf(c.id)
-    return d ? t(d.labelKey) : c.sourceLabel
+  const defOf = (id: string): EHubControlDef | undefined => EHUB_CONTROLS.find((def) => def.id === id)
+  const labelOf = (control: CapacitySharingControl): string => {
+    const def = defOf(control.id)
+    return def ? t(def.labelKey) : control.sourceLabel
   }
 
   const weekendOn = $derived(ehubState.values[WEEKEND_DISTINCTION] === true)
-  const weekCols = $derived(ehubState.controls.filter((c) => c.column === 'week'))
-  const weekendCols = $derived(ehubState.controls.filter((c) => c.column === 'weekend'))
-  const direction = $derived(ehubState.controls.find((c) => c.id === DIRECTION))
-  const weekendCb = $derived(ehubState.controls.find((c) => c.id === WEEKEND_DISTINCTION))
+  const weekCols = $derived(ehubState.controls.filter((control) => control.column === 'week'))
+  const weekendCols = $derived(ehubState.controls.filter((control) => control.column === 'weekend'))
+  const direction = $derived(ehubState.controls.find((control) => control.id === DIRECTION))
+  const weekendCheckbox = $derived(ehubState.controls.find((control) => control.id === WEEKEND_DISTINCTION))
 
   /** The three radio options in source index order (0 = offtake, 1 = feed-in, 2 = both). */
   const DIRECTION_KEYS = ['ehub.nfato.direction.afname', 'ehub.nfato.direction.teruglevering', 'ehub.nfato.direction.beide'] as const
 
-  const num = (id: string, fb: number): number => {
-    const v = ehubState.values[id]
-    return typeof v === 'number' ? v : fb
+  const num = (id: string, fallback: number): number => {
+    const value = ehubState.values[id]
+    return typeof value === 'number' ? value : fallback
   }
   /** The source shares AT NIGHT when start > end — worth saying, since the sliders make it easy to hit. */
   const nightWrap = $derived(num('sl_capacitySharingWeekStartTime', 8) > num('sl_capacitySharingWeekEndTime', 20))
@@ -64,14 +64,14 @@
     <span>{t('ehub.nfato.receivingLabel')}</span>
     <select bind:value={ehubState.recievingGC} data-testid="ehub-pick-receiving">
       <option value={null}>{t('ehub.nfato.dropdownPlaceholder')}</option>
-      {#each gcOptions as g (g.id)}<option value={g.id}>{g.id}{g.type ? ` · ${g.type}` : ''}</option>{/each}
+      {#each gcOptions as gcOption (gcOption.id)}<option value={gcOption.id}>{gcOption.id}{gcOption.type ? ` · ${gcOption.type}` : ''}</option>{/each}
     </select>
   </label>
   <label class="cs__field">
     <span>{t('ehub.nfato.sendingLabel')}</span>
     <select bind:value={ehubState.sendingGC} data-testid="ehub-pick-sending">
       <option value={null}>{t('ehub.nfato.dropdownPlaceholder')}</option>
-      {#each gcOptions as g (g.id)}<option value={g.id}>{g.id}{g.type ? ` · ${g.type}` : ''}</option>{/each}
+      {#each gcOptions as gcOption (gcOption.id)}<option value={gcOption.id}>{gcOption.id}{gcOption.type ? ` · ${gcOption.type}` : ''}</option>{/each}
     </select>
   </label>
 
@@ -85,18 +85,18 @@
         size="sm"
         ariaLabel={t('ehub.nfato.direction')}
         value={num(DIRECTION, 2)}
-        onselect={(v) => (ehubState.values[DIRECTION] = v)}
-        options={(direction.options ?? []).map((_opt, i) => ({
-          value: i, label: t(DIRECTION_KEYS[i] ?? 'ehub.nfato.direction'),
+        onselect={(value) => (ehubState.values[DIRECTION] = value)}
+        options={(direction.options ?? []).map((_opt, index) => ({
+          value: index, label: t(DIRECTION_KEYS[index] ?? 'ehub.nfato.direction'),
         }))} />
     </fieldset>
   {/if}
 
   <!-- Toggles the Weekend column. -->
-  {#if weekendCb}
+  {#if weekendCheckbox}
     <label class="cs__check" data-testid="ehub-weekend-distinction">
       <input type="checkbox" checked={weekendOn}
-             onchange={(e) => (ehubState.values[WEEKEND_DISTINCTION] = (e.currentTarget as HTMLInputElement).checked)} />
+             onchange={(event) => (ehubState.values[WEEKEND_DISTINCTION] = (event.currentTarget as HTMLInputElement).checked)} />
       {t('ehub.nfato.weekendDistinction')}
     </label>
   {/if}
@@ -104,22 +104,22 @@
   <div class="cs__cols" data-weekend={weekendOn}>
     <div class="cs__col" data-testid="ehub-col-week">
       <p class="cs__colhead">{t('ehub.nfato.columnWeek')}</p>
-      {#each weekCols as c (c.id)}
-        <label class="cs__slider" data-control-id={c.id}>
-          <span>{labelOf(c)} <b>{num(c.id, Number(c.default))}</b> <small>{c.unit}</small></span>
-          <input type="range" min={c.min} max={c.max} step={c.step} value={num(c.id, Number(c.default))}
-                 oninput={(e) => (ehubState.values[c.id] = Number((e.currentTarget as HTMLInputElement).value))} />
+      {#each weekCols as control (control.id)}
+        <label class="cs__slider" data-control-id={control.id}>
+          <span>{labelOf(control)} <b>{num(control.id, Number(control.default))}</b> <small>{control.unit}</small></span>
+          <input type="range" min={control.min} max={control.max} step={control.step} value={num(control.id, Number(control.default))}
+                 oninput={(event) => (ehubState.values[control.id] = Number((event.currentTarget as HTMLInputElement).value))} />
         </label>
       {/each}
     </div>
     {#if weekendOn}
       <div class="cs__col" data-testid="ehub-col-weekend">
         <p class="cs__colhead">{t('ehub.nfato.columnWeekend')}</p>
-        {#each weekendCols as c (c.id)}
-          <label class="cs__slider" data-control-id={c.id}>
-            <span>{labelOf(c)} <b>{num(c.id, Number(c.default))}</b> <small>{c.unit}</small></span>
-            <input type="range" min={c.min} max={c.max} step={c.step} value={num(c.id, Number(c.default))}
-                   oninput={(e) => (ehubState.values[c.id] = Number((e.currentTarget as HTMLInputElement).value))} />
+        {#each weekendCols as control (control.id)}
+          <label class="cs__slider" data-control-id={control.id}>
+            <span>{labelOf(control)} <b>{num(control.id, Number(control.default))}</b> <small>{control.unit}</small></span>
+            <input type="range" min={control.min} max={control.max} step={control.step} value={num(control.id, Number(control.default))}
+                   oninput={(event) => (ehubState.values[control.id] = Number((event.currentTarget as HTMLInputElement).value))} />
           </label>
         {/each}
       </div>

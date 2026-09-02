@@ -116,7 +116,7 @@ export const CHART_SELECTION: Readonly<Record<ResultsMode, readonly string[]>> =
   sustainability: ['co2'],
 } as const
 
-const byId: ReadonlyMap<string, ChartDef> = new Map(CHARTS.map((c) => [c.id, c]))
+const byId: ReadonlyMap<string, ChartDef> = new Map(CHARTS.map((chart) => [chart.id, chart]))
 
 export function chartById(id: string): ChartDef | undefined {
   return byId.get(id)
@@ -195,11 +195,11 @@ function build(mode: ResultsMode): void {
   }
   // Profiles is always present and always first in Energy mode.
   if (mode === 'energy') {
-    const i = out.findIndex((c) => c.id === 'profielen')
-    if (i > 0) out.unshift(out.splice(i, 1)[0])
-    else if (i < 0) {
-      const p = byId.get('profielen')
-      if (p) out.unshift(p)
+    const profileIndex = out.findIndex((chart) => chart.id === 'profielen')
+    if (profileIndex > 0) out.unshift(out.splice(profileIndex, 1)[0])
+    else if (profileIndex < 0) {
+      const profile = byId.get('profielen')
+      if (profile) out.unshift(profile)
     }
   }
   // The 6-slot rule still decides what goes in the header's six buttons, but what falls out is returned
@@ -232,20 +232,20 @@ export function reachableCharts(mode: ResultsMode): readonly ChartDef[] {
  * when their chart list is non-empty — an unserved mode simply doesn't appear.
  */
 export function activeModes(): readonly ModeDef[] {
-  return MODES.filter((m) => m.id === 'energy' || loadedCharts(m.id).length > 0)
+  return MODES.filter((mode) => mode.id === 'energy' || loadedCharts(mode.id).length > 0)
 }
 
 /** How many charts of a mode already have engine data, out of how many the user can reach. */
 export function availableCount(mode: ResultsMode): { available: number; total: number } {
   const all = reachableCharts(mode)
-  return { available: all.filter((c) => c.available).length, total: all.length }
+  return { available: all.filter((chart) => chart.available).length, total: all.length }
 }
 
 /** The whole registry's honesty line, for the proof note: how many chart rows carry engine data. */
 export function chartCoverage(): { total: number; available: number; blocked: readonly string[] } {
   return {
     total: CHARTS.length,
-    available: CHARTS.filter((c) => c.available).length,
-    blocked: CHARTS.filter((c) => !c.available).map((c) => c.id),
+    available: CHARTS.filter((chart) => chart.available).length,
+    blocked: CHARTS.filter((chart) => !chart.available).map((chart) => chart.id),
   }
 }

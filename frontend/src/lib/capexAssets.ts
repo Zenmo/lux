@@ -44,7 +44,7 @@ export const CAPEX_ASSET_ROWS: readonly CapexAssetRow[] = [
 ]
 
 /** The 15 keys in canonical order — the sort key for anything that must match the dialog's order. */
-export const CAPEX_ASSET_KEYS: readonly string[] = CAPEX_ASSET_ROWS.map((r) => r.key)
+export const CAPEX_ASSET_KEYS: readonly string[] = CAPEX_ASSET_ROWS.map((row) => row.key)
 
 /** Default state: all 15 ticked. A fresh array per call, so each mounted screen keeps its own selection. */
 export function defaultIncludedAssets(): string[] {
@@ -83,21 +83,21 @@ export function capexRowModel(
   included: readonly string[],
 ): CapexRowModel[] {
   const byKey = new Map<string, CapexOpexAsset>()
-  for (const a of assets ?? []) if (a.asset) byKey.set(a.asset, a)
-  const on = new Set(included)
+  for (const asset of assets ?? []) if (asset.asset) byKey.set(asset.asset, asset)
+  const includedSet = new Set(included)
   return CAPEX_ASSET_ROWS.map((row) => {
     const served = byKey.get(row.key)
     if (!served) return { ...row, state: 'absent' as const, disabled: true, count: null, reason: REASON_ABSENT() }
     const count = served.count ?? 0
     if (count <= 0) return { ...row, state: 'zero' as const, disabled: true, count, reason: REASON_ZERO() }
-    const state: CapexRowState = on.has(row.key) ? 'included' : 'excluded'
+    const state: CapexRowState = includedSet.has(row.key) ? 'included' : 'excluded'
     return { ...row, state, disabled: false, count, reason: '' }
   })
 }
 
 /** The keys the engine really serves in this run (entry present AND count > 0), in the original's order. */
 export function servedAssetKeys(assets: readonly CapexOpexAsset[] | null | undefined): string[] {
-  return capexRowModel(assets, []).filter((r) => !r.disabled).map((r) => r.key)
+  return capexRowModel(assets, []).filter((row) => !row.disabled).map((row) => row.key)
 }
 
 /**
@@ -108,8 +108,8 @@ export function includedAssetTypes(
   assets: readonly CapexOpexAsset[] | null | undefined,
   included: readonly string[],
 ): string[] {
-  const on = new Set(included)
-  return servedAssetKeys(assets).filter((k) => on.has(k))
+  const includedSet = new Set(included)
+  return servedAssetKeys(assets).filter((key) => includedSet.has(key))
 }
 
 /**
@@ -121,17 +121,17 @@ export function filterCapexOpex(
   included: readonly string[],
 ): CapexOpexData | null | undefined {
   if (!costs) return costs
-  const on = new Set(included)
+  const includedSet = new Set(included)
   const all = costs.assets ?? []
-  const kept = all.filter((a) => on.has(a.asset ?? ''))
+  const kept = all.filter((asset) => includedSet.has(asset.asset ?? ''))
   if (kept.length === all.length) return costs
   return { ...costs, assets: kept }
 }
 
 /** Tick/un-tick one key, keeping the list in the original's order — handed straight back to the caller. */
 export function toggleIncluded(included: readonly string[], key: string): string[] {
-  const on = new Set(included)
-  if (on.has(key)) on.delete(key)
-  else on.add(key)
-  return CAPEX_ASSET_KEYS.filter((k) => on.has(k))
+  const includedSet = new Set(included)
+  if (includedSet.has(key)) includedSet.delete(key)
+  else includedSet.add(key)
+  return CAPEX_ASSET_KEYS.filter((key) => includedSet.has(key))
 }

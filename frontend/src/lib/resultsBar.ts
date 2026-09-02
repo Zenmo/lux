@@ -129,15 +129,15 @@ export const CHART_ICON: Readonly<Record<string, string>> = {
 }
 export const MODE_ICON: Readonly<Record<ResultsMode, string>> = { energy: 'bolt', economic: 'euro', sustainability: 'leaf' }
 
-const of = (ids: readonly string[], table: Readonly<Record<string, Opt>>): Opt[] => ids.map((id) => table[id]).filter(Boolean)
+const optsFromIds = (ids: readonly string[], table: Readonly<Record<string, Opt>>): Opt[] => ids.map((id) => table[id]).filter(Boolean)
 
-export function viewsFor(sel: Sel, ctx: DimCtx): Opt[] {
-  switch (sel.chart) {
-    case 'profielen': return of(['fullsim', 'live'], VIEW_OPTS)
-    case 'aansluitingen': return sel.carrier === 'ELECTRICITY' && sel.period === 'jaar' ? of(['selfcons', 'apparaten'], VIEW_OPTS) : []
-    case 'netbelasting': return of(['duurkromme', 'heatmap'], VIEW_OPTS)
-    case 'balans': return ctx.fullYear ? of(['jaar', 'maand'], VIEW_OPTS) : []
-    case 'co2': return sel.carrier === 'Totaal' && ctx.fullYear ? of(['maand', 'verdeling'], VIEW_OPTS) : []
+export function viewsFor(selection: Sel, context: DimCtx): Opt[] {
+  switch (selection.chart) {
+    case 'profielen': return optsFromIds(['fullsim', 'live'], VIEW_OPTS)
+    case 'aansluitingen': return selection.carrier === 'ELECTRICITY' && selection.period === 'jaar' ? optsFromIds(['selfcons', 'apparaten'], VIEW_OPTS) : []
+    case 'netbelasting': return optsFromIds(['duurkromme', 'heatmap'], VIEW_OPTS)
+    case 'balans': return context.fullYear ? optsFromIds(['jaar', 'maand'], VIEW_OPTS) : []
+    case 'co2': return selection.carrier === 'Totaal' && context.fullYear ? optsFromIds(['maand', 'verdeling'], VIEW_OPTS) : []
     default: return []
   }
 }
@@ -150,10 +150,10 @@ export function viewsFor(sel: Sel, ctx: DimCtx): Opt[] {
  * it used to stack all three panels at once, which is a third reading of the same run and not a view the
  * reader asked for. Live now reads like Jaarsimulatie does — the pair, or the net line.
  */
-export function pagesFor(sel: Sel, ctx: DimCtx): Opt[] {
-  if (sel.chart !== 'profielen') return []
-  if (!ctx.consProd) return of(['imexp'], PAGE_OPTS)
-  return of(['consprod', 'imexp'], PAGE_OPTS)
+export function pagesFor(selection: Sel, context: DimCtx): Opt[] {
+  if (selection.chart !== 'profielen') return []
+  if (!context.consProd) return optsFromIds(['imexp'], PAGE_OPTS)
+  return optsFromIds(['consprod', 'imexp'], PAGE_OPTS)
 }
 
 /** One row of the Weergave list: a view, and the page inside it when that view has pages. */
@@ -182,38 +182,38 @@ export interface ViewOpt {
  *
  * Deadness is the VIEW's (`optDead`): Live is struck through and inert, so both of its pages are too.
  */
-export function viewOptionsFor(sel: Sel, ctx: DimCtx): ViewOpt[] {
+export function viewOptionsFor(selection: Sel, context: DimCtx): ViewOpt[] {
   const out: ViewOpt[] = []
-  for (const v of viewsFor(sel, ctx)) {
-    const dead = optDead('view', v.id)
-    const pages = pagesFor({ ...sel, view: v.id }, ctx)
+  for (const view of viewsFor(selection, context)) {
+    const dead = optDead('view', view.id)
+    const pages = pagesFor({ ...selection, view: view.id }, context)
     if (pages.length === 0) {
-      out.push({ id: v.id, view: v.id, page: null, viewKey: v.labelKey, pageKey: null, icon: v.icon, dead })
+      out.push({ id: view.id, view: view.id, page: null, viewKey: view.labelKey, pageKey: null, icon: view.icon, dead })
       continue
     }
     // The PAGE's icon, not the view's: the page is what changes the picture (the consumption/production pair
     // against the net line), and these two icons were drawn for exactly that distinction.
-    for (const p of pages) {
-      out.push({ id: `${v.id}|${p.id}`, view: v.id, page: p.id, viewKey: v.labelKey, pageKey: p.labelKey, icon: p.icon, dead })
+    for (const page of pages) {
+      out.push({ id: `${view.id}|${page.id}`, view: view.id, page: page.id, viewKey: view.labelKey, pageKey: page.labelKey, icon: page.icon, dead })
     }
   }
   return out
 }
 
 /** The id `viewOptionsFor` gives to whatever the selection is standing on right now. */
-export function viewOptId(sel: Sel): string | null {
-  if (sel.view == null) return null
-  return sel.page == null ? sel.view : `${sel.view}|${sel.page}`
+export function viewOptId(selection: Sel): string | null {
+  if (selection.view == null) return null
+  return selection.page == null ? selection.view : `${selection.view}|${selection.page}`
 }
 
 export function pageOpt(id: string): Opt | null { return PAGE_OPTS[id] ?? null }
 
-export function carrierChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: string | null } {
-  if (ctx.scopeCarrier) return { opts: [carrierOpt(ctx.scopeCarrier)], lock: ctx.scopeCarrier }
-  switch (sel.chart) {
+export function carrierChoicesFor(selection: Sel, context: DimCtx): { opts: Opt[]; lock: string | null } {
+  if (context.scopeCarrier) return { opts: [carrierOpt(context.scopeCarrier)], lock: context.scopeCarrier }
+  switch (selection.chart) {
     case 'aansluitingen': return { opts: ['ELECTRICITY', 'HEAT', 'ALL'].map(carrierOpt), lock: null }
-    case 'energyCosts': return { opts: [...ctx.ecCarriers, 'Totaal'].map(carrierOpt), lock: null }
-    case 'co2': return { opts: [...ctx.co2Carriers, 'Totaal'].map(carrierOpt), lock: null }
+    case 'energyCosts': return { opts: [...context.ecCarriers, 'Totaal'].map(carrierOpt), lock: null }
+    case 'co2': return { opts: [...context.co2Carriers, 'Totaal'].map(carrierOpt), lock: null }
     case 'sankey': return { opts: [carrierOpt('ALL')], lock: 'ALL' }
     // Feedback batch 1: Profielen offers all three carriers on every view. Only electricity has a time
     // series in the payload; the other two are honest empty states rather than an invented curve.
@@ -224,26 +224,26 @@ export function carrierChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: s
   }
 }
 
-export function periodChoicesFor(sel: Sel, ctx: DimCtx): { opts: Opt[]; lock: string | null } {
-  switch (sel.chart) {
+export function periodChoicesFor(selection: Sel, context: DimCtx): { opts: Opt[]; lock: string | null } {
+  switch (selection.chart) {
     case 'profielen': {
       // Feedback batch 1: Live is a week or a day; the reading view gets the year and the four peaks. The
       // period belongs to the VIEW and not to the page, so turning from Consumptie/Productie to Import/Export
       // keeps the window you are standing in — that is half of what merging them buys.
-      const windows = ctx.storeTotalAssetFlows
+      const windows = context.storeTotalAssetFlows
         ? ['jaar', 'pwWinter', 'pwZomer', 'pdWinter', 'pdZomer']
         : ['jaar', 'wZomer', 'wWinter', 'dZomer', 'dWinter']
-      const set = sel.view === 'live' ? ['week', 'oneDay'] : windows
-      return { opts: of(set, PERIOD_OPTS), lock: null }
+      const set = selection.view === 'live' ? ['week', 'oneDay'] : windows
+      return { opts: optsFromIds(set, PERIOD_OPTS), lock: null }
     }
     case 'aansluitingen':
-      if (sel.carrier !== 'ELECTRICITY') return { opts: of(['jaar'], PERIOD_OPTS), lock: 'jaar' }
-      return { opts: of(['jaar', 'pwWinter', 'pwZomer', 'dag', 'nacht', 'weekdagen', 'weekend'], PERIOD_OPTS), lock: null }
+      if (selection.carrier !== 'ELECTRICITY') return { opts: optsFromIds(['jaar'], PERIOD_OPTS), lock: 'jaar' }
+      return { opts: optsFromIds(['jaar', 'pwWinter', 'pwZomer', 'dag', 'nacht', 'weekdagen', 'weekend'], PERIOD_OPTS), lock: null }
     case 'netbelasting':
-      if (sel.view === 'heatmap') return { opts: [], lock: null }
-      return { opts: of(['jaar', 'seizoen', 'dagnacht', 'weekweekend'], PERIOD_OPTS), lock: null }
+      if (selection.view === 'heatmap') return { opts: [], lock: null }
+      return { opts: optsFromIds(['jaar', 'seizoen', 'dagnacht', 'weekweekend'], PERIOD_OPTS), lock: null }
     case 'batteries':
-      return { opts: of(ctx.storeTotalAssetFlows ? ['jaar', 'pwWinter', 'pwZomer'] : ['jaar', 'wZomer', 'wWinter'], PERIOD_OPTS), lock: null }
+      return { opts: optsFromIds(context.storeTotalAssetFlows ? ['jaar', 'pwWinter', 'pwZomer'] : ['jaar', 'wZomer', 'wWinter'], PERIOD_OPTS), lock: null }
     default: return { opts: [], lock: null }
   }
 }
@@ -255,104 +255,104 @@ const DEAD_OPTS: Readonly<Record<string, ReadonlySet<string>>> = {
   carrier: new Set(['HEAT', 'ALL']),
   view: new Set(['heatmap', 'live']),
 }
-export function optDead(dim: Dim, id: string): boolean {
-  return DEAD_OPTS[dim]?.has(id) ?? false
+export function optDead(dimension: Dim, id: string): boolean {
+  return DEAD_OPTS[dimension]?.has(id) ?? false
 }
-const firstAlive = (opts: Opt[], dim: Dim): Opt | undefined => opts.find((o) => !optDead(dim, o.id)) ?? undefined
+const firstAlive = (opts: Opt[], dimension: Dim): Opt | undefined => opts.find((option) => !optDead(dimension, option.id)) ?? undefined
 
-export function stateOf(dim: Dim, sel: Sel, ctx: DimCtx): DimState {
-  if (dim === 'mode' || dim === 'chart') return 'free'
-  if (dim === 'view') return viewsFor(sel, ctx).length > 0 ? 'free' : 'off'
-  if (dim === 'carrier') {
-    const c = carrierChoicesFor(sel, ctx)
-    if (c.opts.length === 0) return 'off'
-    return c.lock || c.opts.length === 1 ? 'locked' : 'free' // one option is not a choice
+export function stateOf(dimension: Dim, selection: Sel, context: DimCtx): DimState {
+  if (dimension === 'mode' || dimension === 'chart') return 'free'
+  if (dimension === 'view') return viewsFor(selection, context).length > 0 ? 'free' : 'off'
+  if (dimension === 'carrier') {
+    const carrierChoices = carrierChoicesFor(selection, context)
+    if (carrierChoices.opts.length === 0) return 'off'
+    return carrierChoices.lock || carrierChoices.opts.length === 1 ? 'locked' : 'free' // one option is not a choice
   }
-  const p = periodChoicesFor(sel, ctx)
-  if (p.opts.length === 0) return 'off'
-  return p.lock || p.opts.length === 1 ? 'locked' : 'free'
+  const periodChoices = periodChoicesFor(selection, context)
+  if (periodChoices.opts.length === 0) return 'off'
+  return periodChoices.lock || periodChoices.opts.length === 1 ? 'locked' : 'free'
 }
 
-export function optionsOf(dim: Dim, sel: Sel, ctx: DimCtx): Opt[] {
-  if (dim === 'view') return viewsFor(sel, ctx)
-  if (dim === 'carrier') return carrierChoicesFor(sel, ctx).opts
-  if (dim === 'period') return periodChoicesFor(sel, ctx).opts
+export function optionsOf(dimension: Dim, selection: Sel, context: DimCtx): Opt[] {
+  if (dimension === 'view') return viewsFor(selection, context)
+  if (dimension === 'carrier') return carrierChoicesFor(selection, context).opts
+  if (dimension === 'period') return periodChoicesFor(selection, context).opts
   return []
 }
 
-export function currentOpt(dim: Dim, sel: Sel, ctx: DimCtx): Opt | null {
-  const id = dim === 'view' ? sel.view : dim === 'carrier' ? sel.carrier : dim === 'period' ? sel.period : null
+export function currentOpt(dimension: Dim, selection: Sel, context: DimCtx): Opt | null {
+  const id = dimension === 'view' ? selection.view : dimension === 'carrier' ? selection.carrier : dimension === 'period' ? selection.period : null
   if (id == null) return null
-  if (dim === 'carrier') return carrierOpt(id)
-  if (dim === 'period') return PERIOD_OPTS[id] ?? null
-  return optionsOf(dim, sel, ctx).find((o) => o.id === id) ?? null
+  if (dimension === 'carrier') return carrierOpt(id)
+  if (dimension === 'period') return PERIOD_OPTS[id] ?? null
+  return optionsOf(dimension, selection, context).find((option) => option.id === id) ?? null
 }
 
-function resolveCarrier(sel: Sel, ctx: DimCtx): string | null {
-  const c = carrierChoicesFor(sel, ctx)
-  if (c.opts.length === 0) return sel.carrier // dimension is off: the held value stays, out of sight
-  if (c.lock) return c.lock                   // a lock is the chart's own answer, not one of the offered options
-  const held = sel.carrier != null && c.opts.some((o) => o.id === sel.carrier) && !optDead('carrier', sel.carrier)
-  return held ? sel.carrier : (firstAlive(c.opts, 'carrier') ?? c.opts[0]).id
+function resolveCarrier(selection: Sel, context: DimCtx): string | null {
+  const carrierChoices = carrierChoicesFor(selection, context)
+  if (carrierChoices.opts.length === 0) return selection.carrier // dimension is off: the held value stays, out of sight
+  if (carrierChoices.lock) return carrierChoices.lock                   // a lock is the chart's own answer, not one of the offered options
+  const held = selection.carrier != null && carrierChoices.opts.some((option) => option.id === selection.carrier) && !optDead('carrier', selection.carrier)
+  return held ? selection.carrier : (firstAlive(carrierChoices.opts, 'carrier') ?? carrierChoices.opts[0]).id
 }
-function resolveView(sel: Sel, ctx: DimCtx): string | null {
-  const vs = viewsFor(sel, ctx)
-  if (vs.length === 0) return null
-  const held = sel.view != null && vs.some((o) => o.id === sel.view) && !optDead('view', sel.view)
-  return held ? sel.view : (firstAlive(vs, 'view') ?? vs[0]).id
+function resolveView(selection: Sel, context: DimCtx): string | null {
+  const views = viewsFor(selection, context)
+  if (views.length === 0) return null
+  const held = selection.view != null && views.some((option) => option.id === selection.view) && !optDead('view', selection.view)
+  return held ? selection.view : (firstAlive(views, 'view') ?? views[0]).id
 }
-function resolvePage(sel: Sel, ctx: DimCtx): string | null {
-  const ps = pagesFor(sel, ctx)
-  if (ps.length === 0) return null
-  return sel.page != null && ps.some((o) => o.id === sel.page) ? sel.page : ps[0].id
+function resolvePage(selection: Sel, context: DimCtx): string | null {
+  const pages = pagesFor(selection, context)
+  if (pages.length === 0) return null
+  return selection.page != null && pages.some((option) => option.id === selection.page) ? selection.page : pages[0].id
 }
-function resolvePeriod(sel: Sel, ctx: DimCtx): string | null {
-  const p = periodChoicesFor(sel, ctx)
-  if (p.opts.length === 0) return sel.period
-  if (p.lock) return p.lock
-  return p.opts.some((o) => o.id === sel.period) ? sel.period : p.opts[0].id
+function resolvePeriod(selection: Sel, context: DimCtx): string | null {
+  const periodChoices = periodChoicesFor(selection, context)
+  if (periodChoices.opts.length === 0) return selection.period
+  if (periodChoices.lock) return periodChoices.lock
+  return periodChoices.opts.some((option) => option.id === selection.period) ? selection.period : periodChoices.opts[0].id
 }
 
-export function ensure(raw: Sel, ctx: DimCtx): Sel {
-  const sel: Sel = { ...raw }
-  const def = chartById(sel.chart)
-  if (!def || !reachableCharts(sel.mode).some((c) => c.id === sel.chart)) {
-    sel.chart = loadedCharts(sel.mode)[0]?.id ?? 'profielen'
+export function ensure(raw: Sel, context: DimCtx): Sel {
+  const selection: Sel = { ...raw }
+  const def = chartById(selection.chart)
+  if (!def || !reachableCharts(selection.mode).some((chart) => chart.id === selection.chart)) {
+    selection.chart = loadedCharts(selection.mode)[0]?.id ?? 'profielen'
   }
-  sel.carrier = resolveCarrier(sel, ctx)
-  sel.view = resolveView(sel, ctx)
-  sel.period = resolvePeriod(sel, ctx)
-  sel.view = resolveView(sel, ctx) // totals: view exists only on electricity + year, so it follows the period
-  sel.page = resolvePage(sel, ctx)  // after the view: a page only exists inside the view that offers it
-  return sel
+  selection.carrier = resolveCarrier(selection, context)
+  selection.view = resolveView(selection, context)
+  selection.period = resolvePeriod(selection, context)
+  selection.view = resolveView(selection, context) // totals: view exists only on electricity + year, so it follows the period
+  selection.page = resolvePage(selection, context)  // after the view: a page only exists inside the view that offers it
+  return selection
 }
 
-export function pick(dim: Dim, id: string, sel: Sel, ctx: DimCtx): Sel {
-  const next: Sel = { ...sel }
-  if (dim === 'mode') {
-    if (!modeAvailable(id as ResultsMode)) return sel
+export function pick(dimension: Dim, id: string, selection: Sel, context: DimCtx): Sel {
+  const next: Sel = { ...selection }
+  if (dimension === 'mode') {
+    if (!modeAvailable(id as ResultsMode)) return selection
     next.mode = id as ResultsMode
-    if (!reachableCharts(next.mode).some((c) => c.id === next.chart && c.available)) {
+    if (!reachableCharts(next.mode).some((chart) => chart.id === next.chart && chart.available)) {
       next.chart = firstAvailableChart(next.mode)
       next.period = null
     }
-  } else if (dim === 'chart') {
+  } else if (dimension === 'chart') {
     const def = chartById(id)
-    if (!def || !def.available) return sel
+    if (!def || !def.available) return selection
     // A LOCKED value is not a choice, so it does not follow the reader to the next chart. Leaving Flows —
     // which is always all carriers — used to hand "all carriers" to Profiles, which then opened on an empty
     // panel for a carrier nobody picked. The freely-choosable dimension starts from its own first option.
-    const wasLocked = carrierChoicesFor(sel, ctx).lock
+    const wasLocked = carrierChoicesFor(selection, context).lock
     next.chart = id
     if (def.mode && def.mode !== next.mode) next.mode = def.mode
-    if (wasLocked && !carrierChoicesFor(next, ctx).lock) next.carrier = null
+    if (wasLocked && !carrierChoicesFor(next, context).lock) next.carrier = null
     // A NEW CHART OPENS ON ITS OWN FIRST PERIOD. Carrying the held one across looks thrifty and reads as a
     // fault: arriving on Totalen with "piekweek afname" still set drew the window's import/export bars and
     // took the Weergave cell away with it, because Totalen's two views are year totals. The period is the
     // one dimension whose meaning changes completely from chart to chart, so it starts fresh. (Batch 2.)
-    if (next.chart !== sel.chart) next.period = null
-  } else if (dim === 'view') {
-    if (optDead('view', id)) return sel
+    if (next.chart !== selection.chart) next.period = null
+  } else if (dimension === 'view') {
+    if (optDead('view', id)) return selection
     next.view = id
     // THE READING VIEW OPENS ON THE YEAR. Asked for directly, back when Consumptie/Productie and Import/Export
     // were two views; they are pages of it now, named alongside it on one Weergave button, and the rule
@@ -360,22 +360,22 @@ export function pick(dim: Dim, id: string, sel: Sel, ctx: DimCtx): Sel {
     // are the zoom you go to next, not the one you arrive in — and the year panels have the asset-flow
     // series to draw it with (charts.ts yearFlowsOption).
     if (next.chart === 'profielen' && id === 'fullsim') next.period = 'jaar'
-  } else if (dim === 'carrier') {
-    if (optDead('carrier', id)) return sel
+  } else if (dimension === 'carrier') {
+    if (optDead('carrier', id)) return selection
     next.carrier = id
   } else {
     next.period = id
   }
-  return ensure(next, ctx)
+  return ensure(next, context)
 }
 
 /**
  * Turn to another page of the current view. Its own entry point rather than a sixth `Dim`, because a page is
  * not a cell on the bar: nothing about the view, the carrier or the period moves when you turn the page.
  */
-export function pickPage(id: string, sel: Sel, ctx: DimCtx): Sel {
-  if (!pagesFor(sel, ctx).some((o) => o.id === id)) return sel
-  return ensure({ ...sel, page: id }, ctx)
+export function pickPage(id: string, selection: Sel, context: DimCtx): Sel {
+  if (!pagesFor(selection, context).some((option) => option.id === id)) return selection
+  return ensure({ ...selection, page: id }, context)
 }
 
 /**
@@ -385,10 +385,10 @@ export function pickPage(id: string, sel: Sel, ctx: DimCtx): Sel {
  * reading view opening on the year, the period falling back to what the new view offers, `ensure` closing
  * over the rest. Passing `null` for the page is what every unpaged view does.
  */
-export function pickViewPage(viewId: string, pageId: string | null, sel: Sel, ctx: DimCtx): Sel {
-  if (optDead('view', viewId)) return sel
-  const next = pick('view', viewId, sel, ctx)
-  return pageId == null ? next : pickPage(pageId, next, ctx)
+export function pickViewPage(viewId: string, pageId: string | null, selection: Sel, context: DimCtx): Sel {
+  if (optDead('view', viewId)) return selection
+  const next = pick('view', viewId, selection, context)
+  return pageId == null ? next : pickPage(pageId, next, context)
 }
 
 // Feedback batch 1: Financieel and Duurzaamheid are out of service whatever the registry says — they are
@@ -400,10 +400,10 @@ export function modeAvailable(mode: ResultsMode): boolean {
 }
 export function firstAvailableChart(mode: ResultsMode): string {
   const list = reachableCharts(mode)
-  return (list.find((c) => c.available) ?? list[0])?.id ?? 'profielen'
+  return (list.find((chart) => chart.available) ?? list[0])?.id ?? 'profielen'
 }
 export function modeOptions(): Array<{ id: ResultsMode; labelKey: LabelKey; icon: string; dead: boolean }> {
-  return activeModes().map((m) => ({ id: m.id, labelKey: m.labelKey, icon: MODE_ICON[m.id], dead: !modeAvailable(m.id) }))
+  return activeModes().map((mode) => ({ id: mode.id, labelKey: mode.labelKey, icon: MODE_ICON[mode.id], dead: !modeAvailable(mode.id) }))
 }
 /**
  * The chart row for a mode, at a scope.
@@ -418,21 +418,21 @@ export function chartOptions(
   mode: ResultsMode,
   notApplicable: ReadonlySet<string> = EMPTY,
 ): Array<{ id: string; labelKey: LabelKey; icon: string; dead: boolean; overflow: boolean }> {
-  const over = new Set(overflowCharts(mode).map((c) => c.id))
-  return reachableCharts(mode).map((c) => ({
-    id: c.id,
-    labelKey: c.labelKey,
-    icon: CHART_ICON[c.id] ?? 'totals',
-    dead: !c.available || notApplicable.has(c.id),
-    overflow: over.has(c.id),
+  const overflowIds = new Set(overflowCharts(mode).map((chart) => chart.id))
+  return reachableCharts(mode).map((chart) => ({
+    id: chart.id,
+    labelKey: chart.labelKey,
+    icon: CHART_ICON[chart.id] ?? 'totals',
+    dead: !chart.available || notApplicable.has(chart.id),
+    overflow: overflowIds.has(chart.id),
   }))
 }
 
 const EMPTY: ReadonlySet<string> = new Set()
 
-export function sameSel(a: Sel, b: Sel): boolean {
-  return a.mode === b.mode && a.chart === b.chart && a.view === b.view && a.carrier === b.carrier
-    && a.period === b.period && a.page === b.page
+export function sameSel(selA: Sel, selB: Sel): boolean {
+  return selA.mode === selB.mode && selA.chart === selB.chart && selA.view === selB.view && selA.carrier === selB.carrier
+    && selA.period === selB.period && selA.page === selB.page
 }
 
 export const DEFAULT_SEL: Sel = { mode: 'energy', chart: 'profielen', view: 'fullsim', carrier: 'ELECTRICITY', period: 'jaar', page: 'consprod' }

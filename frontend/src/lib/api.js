@@ -43,9 +43,9 @@ export function getResultsData(dataset, scope) {
 // ── The legacy CatalogServer reads (raw fetch, untyped JSON) ──────────────────────────────────────────────
 
 async function json(url, opts) {
-  const r = await fetch(url, opts)
-  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`)
-  return r.json()
+  const response = await fetch(url, opts)
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
+  return response.json()
 }
 
 /** Slider metadata + current values + scenario list for a dataset. Throws if the server is unreachable. */
@@ -168,14 +168,38 @@ export function getCapacitySharing(dataset) {
  * resolves to `{ok:false, status, kind, error}` so the caller can show the engine's own sentence.
  */
 export async function postCapacitySharing(dataset, body) {
-  const r = await fetch(`${API_BASE}/capacity-sharing?dataset=${encodeURIComponent(dataset)}`, {
+  const response = await fetch(`${API_BASE}/capacity-sharing?dataset=${encodeURIComponent(dataset)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  const payload = await r.json().catch(() => ({}))
-  if (!r.ok) return { ok: false, status: r.status, kind: payload.kind ?? 'unknown', error: payload.error ?? `${r.status} ${r.statusText}` }
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) return { ok: false, status: response.status, kind: payload.kind ?? 'unknown', error: payload.error ?? `${response.status} ${response.statusText}` }
   return { ok: true, ...payload }
+}
+
+export async function getCustomGcs(dataset, id) {
+  return JSON.parse((await client.fetchCustomGcs(dataset, id ?? null)).toJsonString())
+}
+
+export async function addCustomGc(dataset, kind, gridNodeId, where = {}) {
+  const res = await client.addCustomGc(
+    dataset, kind, gridNodeId, where.polygon ?? [], where.lat ?? null, where.lon ?? null)
+  return JSON.parse(res.toJsonString())
+}
+
+export async function removeCustomGc(dataset, id) {
+  return JSON.parse((await client.removeCustomGc(dataset, id)).toJsonString())
+}
+
+export async function removeAllCustomGcs(dataset) {
+  return JSON.parse((await client.removeAllCustomGcs(dataset)).toJsonString())
+}
+
+export async function applyCustomGcValues(dataset, id, values) {
+  const ids = Object.keys(values)
+  const res = await client.applyCustomGcValues(dataset, id, ids, ids.map((k) => values[k]))
+  return JSON.parse(res.toJsonString())
 }
 
 /** Probe whether the engine server is up (used to decide live vs. static-fallback mode). */

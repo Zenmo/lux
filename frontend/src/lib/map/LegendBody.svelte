@@ -17,30 +17,30 @@
 
   let { groups = [] } = $props()
 
-  const shown = $derived((groups ?? []).filter((g) => g && g.rows && g.rows.length))
+  const shown = $derived((groups ?? []).filter((group) => group && group.rows && group.rows.length))
 </script>
 
-{#each shown as g (g.title)}
+{#each shown as group (group.title)}
   <div class="mlg__group">
     <p class="mlg__gtitle">
-      {g.title}{#if g.note}<span class="mlg__gnote"> {g.note}</span>{/if}
+      {group.title}{#if group.note}<span class="mlg__gnote"> {group.note}</span>{/if}
     </p>
-    {#if g.demoId}<p class="mlg__gdemo"><DemoBadge id={g.demoId} compact /></p>{/if}
-    {#each g.rows as r (r.label)}
-      <span class="mlg__row" data-testid="map-legend-row" data-shape={r.shape || 'square'}>
+    {#if group.demoId}<p class="mlg__gdemo"><DemoBadge id={group.demoId} compact /></p>{/if}
+    {#each group.rows as row (row.label)}
+      <span class="mlg__row" data-testid="map-legend-row" data-shape={row.shape || 'square'}>
         <!-- class:-directives instead of a composed class string, so the compiler sees all four
              shape classes and doesn't prune them as "unused CSS". -->
         <span class="mlg__sw"
-              class:mlg__sw--square={(r.shape || 'square') === 'square'}
-              class:mlg__sw--dot={r.shape === 'dot'}
-              class:mlg__sw--ring={r.shape === 'ring'}
-              class:mlg__sw--line={r.shape === 'line'}
-              class:mlg__sw--dashed={r.dashed}
-              style="--sw:{r.color || 'var(--lux-text-muted)'}"></span>
-        <span class="mlg__label">{r.label}</span>
-        {#if r.count != null}<span class="mlg__n">{r.count}</span>{/if}
+              class:mlg__sw--square={(row.shape || 'square') === 'square'}
+              class:mlg__sw--dot={row.shape === 'dot'}
+              class:mlg__sw--ring={row.shape === 'ring'}
+              class:mlg__sw--line={row.shape === 'line'}
+              class:mlg__sw--dashed={row.dashed}
+              style="--sw:{row.color || 'var(--lux-text-muted)'}"></span>
+        <span class="mlg__label">{row.label}</span>
+        {#if row.count != null}<span class="mlg__n">{row.count}</span>{/if}
       </span>
-      {#if r.note}<span class="mlg__rownote">{r.note}</span>{/if}
+      {#if row.note}<span class="mlg__rownote">{row.note}</span>{/if}
     {/each}
   </div>
 {/each}

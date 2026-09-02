@@ -6,15 +6,14 @@
 // `switch (v_currentUIMode)` in `f_clickOnMap(clickx, clicky)` — 6 case labels over 7 enum values (EHUB has no
 // case: in EHUB the map is re-parented into the EHub dashboard and clicks here are inert).
 //
-// What this file ships now: DEFAULT (G4-②), FILTER (G4-③) and the hub configurator's three — EHUBSELECTION,
-// EHUB and CAPACITY_SHARING_SELECTION (G4-⑤). The remaining two (ADD_CUSTOMGC / REMOVE_CUSTOMGC, the
-// tabElectricity slice) are declared in the registry with `implemented: false`, an owner and a note, and their
-// click routing is a HANDLER LOOKUP, not a switch — so the session that builds them registers its handler and
-// flips one flag. Nothing in the map or the app branches on a mode literal (issue #5's constraint:
-// registry-driven, never hardcoded against a future mode). Both later modes arrived exactly that way: G4-③ added
-// one `registerMapClickHandler('FILTER', …)` call and G4-⑤ two more — no branch anywhere else changed. EHUB
-// needed no handler at all: `handlesMapClick: false` already routed it to 'inert', which is the source's own
-// "no case label" behaviour, so implementing EHUB meant flipping the flag and nothing else.
+// ALL SEVEN ARE BUILT since issue #156. They arrived one at a time and every single one cost the same two
+// things: one `registerMapClickHandler(…)` call and one `implemented` flag — because the routing is a HANDLER
+// LOOKUP, not a switch. Nothing in the map or the app branches on a mode literal (issue #5's constraint:
+// registry-driven, never hardcoded against a future mode). The order was DEFAULT (G4-②), FILTER (G4-③), the
+// hub configurator's three (G4-⑤) and finally ADD_CUSTOMGC / REMOVE_CUSTOMGC, the tabElectricity slice that
+// lets a user draw an energy asset onto the map. EHUB needed no handler at all: `handlesMapClick: false`
+// already routed it to 'inert', which is the source's own "no case label" behaviour, so implementing EHUB
+// meant flipping the flag and nothing else.
 //
 // Deliberate deviation from the original, for the record: the Java version throws nothing when a mode has no
 // case — it silently falls through. Here an unhandled mode is *visible*: `dispatchMapClick` returns
@@ -60,13 +59,13 @@ export const UI_MODE_REGISTRY: readonly UiModeDef[] = [
     note: 'Panden aanwijzen voor een energiehub; zelfde klikroutering als FILTER.' },
   { id: 'CAPACITY_SHARING_SELECTION', handlesMapClick: true, implemented: true, owner: 'G4-5 (hub configurator)',
     note: 'Klik gaat naar tabEHub.f_checkGISRegion; tabEHub zet de modus zelf terug op DEFAULT.' },
-  { id: 'ADD_CUSTOMGC', handlesMapClick: true, implemented: false, owner: 'tabElectricity-slice',
+  { id: 'ADD_CUSTOMGC', handlesMapClick: true, implemented: true, owner: 'issue #156 (custom energy assets)',
     note: 'Twee fasen: polygoonpunten verzamelen, daarna een trafo aanwijzen.' },
-  { id: 'REMOVE_CUSTOMGC', handlesMapClick: true, implemented: false, owner: 'tabElectricity-slice',
+  { id: 'REMOVE_CUSTOMGC', handlesMapClick: true, implemented: true, owner: 'issue #156 (custom energy assets)',
     note: 'Klik verwijdert een custom-aansluiting; klikken op iets anders beëindigt de modus.' },
 ] as const
 
-const byId: ReadonlyMap<UiMode, UiModeDef> = new Map(UI_MODE_REGISTRY.map((m) => [m.id, m]))
+const byId: ReadonlyMap<UiMode, UiModeDef> = new Map(UI_MODE_REGISTRY.map((def) => [def.id, def]))
 
 export function uiModeDef(mode: UiMode): UiModeDef {
   const def = byId.get(mode)
@@ -139,5 +138,5 @@ export function dispatchMapClick(payload: MapClickPayload): DispatchResult {
 
 /** How many of the 7 modes this frontend actually implements — the honest counter for the session report. */
 export function implementedModeCount(): { total: number; implemented: number } {
-  return { total: UI_MODE_REGISTRY.length, implemented: UI_MODE_REGISTRY.filter((m) => m.implemented).length }
+  return { total: UI_MODE_REGISTRY.length, implemented: UI_MODE_REGISTRY.filter((def) => def.implemented).length }
 }

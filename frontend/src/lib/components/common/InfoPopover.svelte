@@ -22,8 +22,8 @@
   //                   the engine serves none — the "not built yet" placeholder.
   // `say()` looks a string up only when it IS a row name, and prints anything else as-is; calling
   // `t()` unconditionally on both kinds would crash on a name `t()` doesn't recognize.
-  const isKey = (s: string): s is LabelKey => Object.prototype.hasOwnProperty.call(LABELS, s)
-  const say = (s: string): string => (isKey(s) ? t(s) : s)
+  const isKey = (text: string): text is LabelKey => Object.prototype.hasOwnProperty.call(LABELS, text)
+  const say = (text: string): string => (isKey(text) ? t(text) : text)
 
   // The engine serves no help text for some sliders, or for any scenario; ControlPanel then hands in
   // the placeholder row, and its real explanation comes from `CONTROL_INFO` (lib/chartInfo.ts)
@@ -31,7 +31,7 @@
   // placeholder, so a served `infoTexts` entry is never overruled.
   const PLACEHOLDER_ROWS = ['controls.info.scenario', 'controls.info.slider'] as const
   const isPlaceholder = (text: string, name: string): boolean =>
-    PLACEHOLDER_ROWS.some((k) => LANGS.some((l) => text === tf(k, { name }, l)))
+    PLACEHOLDER_ROWS.some((row) => LANGS.some((lang) => text === tf(row, { name }, lang)))
 
   const whatText = $derived.by(() => {
     const shown = info.what ? say(info.what) : ''
@@ -40,28 +40,28 @@
   })
 
   let open = $state(false)
-  let btn = $state<HTMLButtonElement | undefined>(undefined)
-  let pop = $state<HTMLDivElement | undefined>(undefined)
+  let button = $state<HTMLButtonElement | undefined>(undefined)
+  let popover = $state<HTMLDivElement | undefined>(undefined)
   let top = $state(0)
   let left = $state(0)
 
   async function toggle() {
     open = !open
-    if (open) { await tick(); position(); pop?.focus() }
+    if (open) { await tick(); position(); popover?.focus() }
   }
   function position() {
-    if (!btn || !pop) return
-    const r = btn.getBoundingClientRect()
-    const w = pop.offsetWidth, h = pop.offsetHeight
-    const m = 8
-    left = Math.min(Math.max(m, r.right - w), window.innerWidth - w - m)
-    if (r.bottom + h + m <= window.innerHeight) top = r.bottom + 6
-    else if (r.top - h - m >= 0) top = r.top - h - 6
-    else top = Math.max(m, window.innerHeight - h - m)
+    if (!button || !popover) return
+    const rect = button.getBoundingClientRect()
+    const width = popover.offsetWidth, height = popover.offsetHeight
+    const margin = 8
+    left = Math.min(Math.max(margin, rect.right - width), window.innerWidth - width - margin)
+    if (rect.bottom + height + margin <= window.innerHeight) top = rect.bottom + 6
+    else if (rect.top - height - margin >= 0) top = rect.top - height - 6
+    else top = Math.max(margin, window.innerHeight - height - margin)
   }
   function close(refocus = true) {
     open = false
-    if (refocus) btn?.focus()
+    if (refocus) button?.focus()
   }
 
   $effect(() => {
@@ -69,8 +69,8 @@
     const reposition = () => position()
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }
     const onPointer = (e: PointerEvent) => {
-      const t = e.target as Node
-      if (btn?.contains(t) || pop?.contains(t)) return
+      const target = e.target as Node
+      if (button?.contains(target) || popover?.contains(target)) return
       close(false)
     }
     window.addEventListener('scroll', reposition, true)
@@ -87,7 +87,7 @@
 </script>
 
 <button
-  bind:this={btn}
+  bind:this={button}
   type="button"
   onclick={toggle}
   aria-expanded={open}
@@ -103,7 +103,7 @@
 
 {#if open}
   <div
-    bind:this={pop}
+    bind:this={popover}
     role="dialog"
     aria-label={tf('info.dialog.explain', { title })}
     tabindex="-1"
