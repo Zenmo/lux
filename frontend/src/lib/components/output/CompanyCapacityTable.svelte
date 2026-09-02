@@ -5,8 +5,8 @@
 
   let { doc }: { doc: CompanyDoc | null } = $props()
 
-  const capStatus = (v: number | null | undefined): string =>
-    t(typeof v === 'number' && Number.isFinite(v) ? 'company.cap.known' : 'company.cap.unknown')
+  const capStatus = (value: number | null | undefined): string =>
+    t(typeof value === 'number' && Number.isFinite(value) ? 'company.cap.known' : 'company.cap.unknown')
 </script>
 
 <section class="lux-panel cap" aria-label={t('company.cap.aria')}>

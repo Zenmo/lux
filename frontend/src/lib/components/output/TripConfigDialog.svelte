@@ -28,7 +28,7 @@
   const DAY_INDEX = [1, 2, 3, 4, 5, 6, 0]
   const DAY_LABEL_KEYS = ['company.day.mon', 'company.day.tue', 'company.day.wed', 'company.day.thu',
     'company.day.fri', 'company.day.sat', 'company.day.sun'] as const
-  const DAY_LABELS = $derived(DAY_LABEL_KEYS.map((k) => t(k)))
+  const DAY_LABELS = $derived(DAY_LABEL_KEYS.map((key) => t(key)))
 
   let tripGrid = $state<boolean[][]>([])
   let tripKm = $state(0)
@@ -37,19 +37,19 @@
 
   $effect(() => {
     void vehicleType
-    const st = stored
+    const storedConfig = stored
     tripGrid = Array.from({ length: 7 }, (_, row) =>
-      Array.from({ length: 24 }, (_, h) => !!st?.matrix?.[DAY_INDEX[row]]?.[h]))
-    tripKm = st?.weeklyTravelDistance_km ?? 0
-    tripDaily = st?.dailyDistinctionEnabled ?? false
-    tripDays = st?.activeDays?.length ? [...st.activeDays] : [...DAY_NAMES]
+      Array.from({ length: 24 }, (_, hour) => !!storedConfig?.matrix?.[DAY_INDEX[row]]?.[hour]))
+    tripKm = storedConfig?.weeklyTravelDistance_km ?? 0
+    tripDaily = storedConfig?.dailyDistinctionEnabled ?? false
+    tripDays = storedConfig?.activeDays?.length ? [...storedConfig.activeDays] : [...DAY_NAMES]
   })
 
   function toggleCell(row: number, hour: number) {
-    const next = tripGrid.map((r) => [...r])
+    const next = tripGrid.map((dayRow) => [...dayRow])
     next[row][hour] = !next[row][hour]
     // With per-day distinction off, every day mirrors Monday.
-    if (!tripDaily) for (let r = 0; r < 7; r++) next[r][hour] = next[row][hour]
+    if (!tripDaily) for (let dayIdx = 0; dayIdx < 7; dayIdx++) next[dayIdx][hour] = next[row][hour]
     tripGrid = next
   }
 
@@ -57,8 +57,8 @@
     // Convert back to the stored day order for the engine.
     const matrix = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => false))
     for (let row = 0; row < 7; row++) {
-      for (let h = 0; h < 24; h++) {
-        if (tripDays.includes(DAY_NAMES[row])) matrix[DAY_INDEX[row]][h] = tripGrid[row][h]
+      for (let hour = 0; hour < 24; hour++) {
+        if (tripDays.includes(DAY_NAMES[row])) matrix[DAY_INDEX[row]][hour] = tripGrid[row][hour]
       }
     }
     onconfirm({ matrix, weeklyTravelDistance_km: tripKm, dailyDistinction: tripDaily, activeDays: tripDays })
@@ -77,28 +77,28 @@
     <table class="border-separate border-spacing-[1px] text-xs">
       <thead>
         <tr><th class="pr-1 text-right font-normal text-faint"></th>
-          {#each Array(24) as _, h (h)}<th class="w-3 font-normal text-faint">{h % 6 === 0 ? h : ''}</th>{/each}
+          {#each Array(24) as _, hour (hour)}<th class="w-3 font-normal text-faint">{hour % 6 === 0 ? hour : ''}</th>{/each}
         </tr>
       </thead>
       <tbody>
-        {#each DAY_LABELS as d, row (d)}
+        {#each DAY_LABELS as dayLabel, row (dayLabel)}
           <tr>
             <th class="pr-1 text-right font-normal text-faint">
               <label class="flex items-center justify-end gap-1">
                 <input type="checkbox" class="scale-75" data-testid="company-trip-day" data-day={DAY_NAMES[row]}
                        checked={tripDays.includes(DAY_NAMES[row])} disabled={!tripDaily}
                        onchange={() => (tripDays = tripDays.includes(DAY_NAMES[row])
-                         ? tripDays.filter((x) => x !== DAY_NAMES[row]) : [...tripDays, DAY_NAMES[row]])} />
-                {d}
+                         ? tripDays.filter((day) => day !== DAY_NAMES[row]) : [...tripDays, DAY_NAMES[row]])} />
+                {dayLabel}
               </label>
             </th>
-            {#each Array(24) as _, h (h)}
+            {#each Array(24) as _, hour (hour)}
               <td>
-                <button type="button" aria-label={`${d} ${h}:00`} aria-pressed={tripGrid[row]?.[h] ?? false}
-                        data-testid="company-trip-cell" data-row={row} data-hour={h}
+                <button type="button" aria-label={`${dayLabel} ${hour}:00`} aria-pressed={tripGrid[row]?.[hour] ?? false}
+                        data-testid="company-trip-cell" data-row={row} data-hour={hour}
                         disabled={!tripDays.includes(DAY_NAMES[row])}
-                        class="trip-cell" class:is-on={tripGrid[row]?.[h] ?? false}
-                        onclick={() => toggleCell(row, h)}></button>
+                        class="trip-cell" class:is-on={tripGrid[row]?.[hour] ?? false}
+                        onclick={() => toggleCell(row, hour)}></button>
               </td>
             {/each}
           </tr>
