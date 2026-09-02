@@ -1,19 +1,14 @@
-// THE STRING-EXTRACTION TABLE (marathon plan, Track G4 standing constraint: "every label goes through the
-// string-extraction table from screen one; zero hardcoded UI strings outside the table"). Both columns ship:
-// A-16 (25 Jul 2026) filled the English column for all 238 rows, and the header carries an NL/EN switch.
+// THE STRING-EXTRACTION TABLE: every user-visible UI label goes through this table
 //
-// Provenance of the Dutch: labels marked "remake" are VERBATIM from the UI-remake sources —
-//   `zero_results_UI@main_UI-remake` → `_alp/Agents/UI_Results/Variables.xml`
-//   (`map_resultsUIModeToName`, `map_chartTypeToName`) and `_alp/.../Levels/Level.level.xml` (header TextCode),
-//   plus `Code/Functions.java` → `f_setSelectedObjectText` for the selected-object phrasings.
-// Labels marked "lux2" have no remake counterpart (charts the remake's OL_ChartTypes enum does not contain,
-// or KPI tiles that live in the redesigned tile dashboard) and keep the wording this frontend already used.
+// Provenance of the Dutch: rows marked "remake" are VERBATIM from the UI-remake sources
+// (`zero_results_UI@main_UI-remake`'s `Variables.xml`, `Level.level.xml` and `Functions.java`). Rows
+// marked "lux2" have no remake counterpart and keep this frontend's own existing wording.
 //
-// Adding a label: add a row here, then read it with `t('<key>')`. Never inline a user-visible string in a
-// component — an empty `en` is fine (it falls back to Dutch), a missing row is not.
+// Adding a label: add a row here, then read it with `t('<key>')`. Never inline a user-visible string
+// in a component — an empty `en` is fine (it falls back to Dutch), a missing row is not.
 //
-// THE DUTCH COLUMN IS FROZEN for every row marked "remake": it is verbatim source text and changing it would
-// silently break the parity claim. Translations go in the `en` column only.
+// THE DUTCH COLUMN IS FROZEN for every row marked "remake": it is verbatim source text, and changing
+// it would silently break the parity claim. Translations go in the `en` column only.
 
 import { langState, setLanguage } from './lang.svelte'
 import type { Lang } from './lang.svelte'
@@ -54,12 +49,11 @@ export const LABELS = {
   'results.chart.profielen': { nl: 'Profielen', en: 'Profiles' },
   /** remake — OL_ChartTypes.BAR_TOTALS */
   'results.chart.aansluitingen': { nl: 'Totalen', en: 'Totals' },
-  /** remake — OL_ChartTypes.LOAD_DURATION_CURVES. SANCTIONED RENAME (Auke, 27 Jul 2026): the Dutch was the
-   *  remake's verbatim "Netbelasting"; shortened to "Net" so the six sub-tab buttons fit one row. A deliberate
-   *  deviation from the AnyLogic source text, re-frozen with `freeze-nl.mjs --write` — not a silent edit. */
+  /** remake — OL_ChartTypes.LOAD_DURATION_CURVES. Deliberately deviates from the remake's verbatim Dutch
+   *  ("Netbelasting"): shortened to "Net" so the six sub-tab buttons fit one row. */
   'results.chart.netbelasting': { nl: 'Net', en: 'Grid' },
-  /** remake — OL_ChartTypes.SANKEY. SANCTIONED RENAME (Auke, 27 Jul 2026): the Dutch was the remake's verbatim
-   *  "Energie stromen"; shortened to "Stromen" for the same reason. Same deliberate deviation. */
+  /** remake — OL_ChartTypes.SANKEY. Deliberately deviates from the remake's verbatim Dutch
+   *  ("Energie stromen"): shortened to "Stromen" for the same reason. */
   'results.chart.sankey': { nl: 'Stromen', en: 'Flows' },
   /** remake — OL_ChartTypes.BATTERY */
   'results.chart.batteries': { nl: 'Opslag', en: 'Storage' },
@@ -181,8 +175,8 @@ export const LABELS = {
   'scope.coop.peakNote': { nl: 'De piek is de collectieve piek van de engine, niet de som van de losse pieken.', en: 'The peak is the collective peak of the engine, not the sum of the individual peaks.' },
 
   // --- GC filter / group select (remake: gr_filterInterface, spec §6; OL_FilterOptionsGC) -------------------
-  // The ten option names are VERBATIM from `Zero_Interface/Variables.xml` → `map_filterOptionUINames`
-  // (r.2668-2679); the panel/button texts from `Levels/Level.level.xml` and the `f_*` bodies that write them.
+  // The ten option names are VERBATIM from `Zero_Interface/Variables.xml` → `map_filterOptionUINames`;
+  // the panel/button texts come from `Levels/Level.level.xml` and the `f_*` bodies that write them.
   /** remake — gr_filterInterface header */
   'filter.panel.title': { nl: 'MAAK EEN SELECTIE VAN GEBOUWEN', en: 'SELECT A SET OF BUILDINGS' },
   /** remake — sub-header above cb_filterOptions */
@@ -316,21 +310,21 @@ export const LABELS = {
 
   // --- G4-⑤ Energy-hub configurator (remake: tabEHub gr_hubSliders + gr_nfatoSettings, UI_EnergyHub) --------
   // Rows marked "remake" are VERBATIM from `_alp/Agents/tabEHub/Levels/Level.level.xml` and
-  // `Agents/UI_EnergyHub/…`, as `REMAKE_SPEC - tabMobility + tabEHub.md` recorded them per control.
+  // `Agents/UI_EnergyHub/…`.
   // NOTE: this screen's error strings are ENGLISH IN THE SOURCE — they are the texts of
   // `f_checkCapacitySharingContract`'s IllegalStateException and of `f_setErrorScreen`. They are shown exactly
   // as the engine speaks them, under a Dutch line that explains what happened. Both live in this table.
-  /** remake — txt_EHub, verbatim hoofdletters */
+  /** remake — txt_EHub, verbatim uppercase */
   'ehub.panel.title': { nl: 'ENERGY HUB', en: 'ENERGY HUB' },
   'ehub.panel.open': { nl: 'Energiehub', en: 'Energy hub' },
   'ehub.panel.close': { nl: 'Energiehub-paneel sluiten', en: 'Close energy-hub panel' },
-  /** remake — button_startEHub, hoofdtekst + subtekst */
+  /** remake — button_startEHub, main text + subtitle */
   'ehub.start.title': { nl: 'Start een energiehub', en: 'Start an energy hub' },
   'ehub.start.subtitle': { nl: "Groepeer bedrijven, verken GTO's en collectieve assets", en: 'Group companies, explore GTOs and collective assets' },
-  /** remake — gr_scenarioLoadingButton, hoofdtekst + subtekst */
+  /** remake — gr_scenarioLoadingButton, main text + subtitle */
   'ehub.loadScenario.title': { nl: 'Scenario laden', en: 'Load scenario' },
   'ehub.loadScenario.subtitle': { nl: 'Laad een opgeslagen scenario in', en: 'Load a saved scenario' },
-  /** remake — de bron toont exact deze melding als er geen saves zijn; hier is dat de permanente reden */
+  /** remake — the source shows exactly this message when there are no saves; here that is the permanent reason */
   'ehub.loadScenario.note': { nl: "Er zijn nog geen scenario's opgeslagen. Opslaan en laden loopt in het origineel via AnyLogic-gebruikersbestanden (f_saveScenario / f_initializeUserSavedScenarios); die laag is niet geport, dus de knop kan niets laden.", en: 'No scenarios have been saved yet. In the original, saving and loading runs through AnyLogic user files (f_saveScenario / f_initializeUserSavedScenarios); that layer has not been ported, so the button has nothing to load.' },
   /** remake — txt_capacitySharing + im_capacitySharing */
   'ehub.capacitySharing.header': { nl: 'Capaciteitsdeling', en: 'Capacity sharing' },
@@ -341,8 +335,8 @@ export const LABELS = {
   /** remake — gr_removeCapacitySharingContracts */
   'ehub.removeAll': { nl: 'Verwijder alles', en: 'Remove everything' },
 
-  // Selectiemodus (EHUBSELECTION) en het hub-dashboard (EHUB)
-  /** remake — f_setForcedClickScreenTitleText bij het starten van een hub-configuratie */
+  // Selection mode (EHUBSELECTION) and the hub dashboard (EHUB)
+  /** remake — f_setForcedClickScreenTitleText when starting a hub configuration */
   'ehub.title.selection': { nl: 'ENERGIEHUB SAMENSTELLEN', en: 'BUILD AN ENERGY HUB' },
   'ehub.selection.prompt': { nl: 'Klik de gebouwen aan die in de energiehub komen.', en: 'Click the buildings that will join the energy hub.' },
   'ehub.selection.count': { nl: '{n} aansluitingen in de hub', en: '{n} grid connections in the hub' },
@@ -360,15 +354,15 @@ export const LABELS = {
   /** remake — gr_buttonExit */
   'ehub.dashboard.exit': { nl: 'Terug naar Hoofdscherm', en: 'Back to Main Screen' },
   'ehub.dashboard.collective': { nl: 'De resultaten rechts zijn de COLLECTIEVE waarden van de engine over deze deelnemers, niet de som van de losse pieken.', en: 'The results on the right are the COLLECTIVE values of the engine over these participants, not the sum of the individual peaks.' },
-  /** remake — gr_saveAndLoadScenarios (opslaan/laden-paneel) */
+  /** remake — gr_saveAndLoadScenarios (save/load panel) */
   'ehub.dashboard.saveLoad': { nl: 'Bewaar een scenario', en: 'Save a scenario' },
   'ehub.dashboard.saveLoad.note': { nl: 'Scenario’s opslaan en laden hangt aan AnyLogic-gebruikersbestanden; niet geport, dus uitgeschakeld.', en: 'Saving and loading scenarios hangs off AnyLogic user files; not ported, so disabled.' },
 
-  // gr_nfatoSettings — de capaciteitsdeling-modal
+  // gr_nfatoSettings — the capacity-sharing modal
   'ehub.nfato.title': { nl: 'Capaciteitsdeling instellen', en: 'Set up capacity sharing' },
-  /** remake — t_capacitySharingRecievingGC, begintekst */
+  /** remake — t_capacitySharingRecievingGC, opening text */
   'ehub.nfato.pickReceiving': { nl: 'Klik het bedrijf dat capaciteit gaat ontvangen', en: 'Click the company that will receive capacity' },
-  /** remake — dezelfde zin zoals f_resetCapacitySharingSettings hem terugschrijft (inconsistentie van de bron) */
+  /** remake — the same sentence as f_resetCapacitySharingSettings writes it back (an inconsistency in the source) */
   'ehub.nfato.pickReceivingReset': { nl: 'Klik op een gebouw dat capaciteit gaat ontvangen', en: 'Click a building that will receive capacity' },
   /** remake — t_capacitySharingSendingGC, prompt na de eerste keuze */
   'ehub.nfato.pickSending': { nl: 'Klik op een gebouw dat zijn capaciteit gaat afstaan', en: 'Click a building that will give up its capacity' },
@@ -380,9 +374,9 @@ export const LABELS = {
   'ehub.nfato.sendingLabel': { nl: 'Leverende aansluiting', en: 'Supplying grid connection' },
   'ehub.nfato.pickOnMap': { nl: 'Klik op de kaart, of kies hieronder', en: 'Click on the map, or pick below' },
   'ehub.nfato.dropdownPlaceholder': { nl: '— kies een aansluiting —', en: '— pick a grid connection —' },
-  /** remake — cb_capacitySharingWeekendDistinction LabelText (hoofdletter is nieuw in de remake) */
+  /** remake — cb_capacitySharingWeekendDistinction LabelText (capital letter is new in the remake) */
   'ehub.nfato.weekendDistinction': { nl: 'Verschil week & weekend', en: 'Distinguish week & weekend' },
-  /** remake — rb_capacitySharingDeliveryOrFeedin, kop + de drie Nederlandse opties */
+  /** remake — rb_capacitySharingDeliveryOrFeedin, header + the three option labels */
   'ehub.nfato.direction': { nl: 'Richting', en: 'Direction' },
   'ehub.nfato.direction.afname': { nl: 'Afname', en: 'Offtake' },
   'ehub.nfato.direction.teruglevering': { nl: 'Teruglevering', en: 'Feed-in' },
@@ -393,17 +387,17 @@ export const LABELS = {
   'ehub.nfato.endTime': { nl: 'Eind tijd (uur)', en: 'End time (hour)' },
   /** remake — sl_capacitySharingWeek(end)Capacity */
   'ehub.nfato.capacity': { nl: 'Capaciteit (kW)', en: 'Capacity (kW)' },
-  /** remake — txt_capacitySharingWeek / txt_capacitySharingWeekend, de kolomkoppen */
+  /** remake — txt_capacitySharingWeek / txt_capacitySharingWeekend, the column headers */
   'ehub.nfato.columnWeek': { nl: 'Week', en: 'Week' },
   'ehub.nfato.columnWeekend': { nl: 'Weekend', en: 'Weekend' },
   /** remake — button_confirmCapacitySharingContract */
   'ehub.nfato.confirm': { nl: 'Voltooi capaciteitsdeling contract', en: 'Complete capacity-sharing contract' },
-  /** remake — button_cancelCapacitySharging (de 'Sharging'-typo zit in de id, niet in de tekst) */
+  /** remake — button_cancelCapacitySharging (the 'Sharging' typo is in the id, not the text) */
   'ehub.nfato.cancel': { nl: 'Annuleer', en: 'Cancel' },
   'ehub.nfato.window': { nl: 'Van {start}:00 tot {end}:00 · {cap} kW', en: 'From {start}:00 to {end}:00 · {cap} kW' },
   'ehub.nfato.nightWrap': { nl: "Starttijd na eindtijd betekent 's nachts delen — dat is precies wat de engine doet.", en: 'A start time after the end time means sharing overnight — which is exactly what the engine does.' },
 
-  // Contracten en de stromen die eruit komen
+  // Contracts and the resulting flows
   'ehub.contracts.header': { nl: 'Contractuele capaciteitsdeling', en: 'Contractual capacity sharing' },
   'ehub.contracts.none': { nl: 'Nog geen capaciteitsdeling.', en: 'No capacity sharing yet.' },
   'ehub.contracts.row': { nl: '{sending} → {receiving}', en: '{sending} → {receiving}' },
@@ -420,35 +414,24 @@ export const LABELS = {
   'ehub.flows.viewCollective': { nl: 'Bekijk de twee samen', en: 'View the two together' },
 
   // Foutmeldingen — Nederlandse uitleg + de verbatim zin van de engine erachter
-  /** de bron gooit hier IllegalStateException; deze regel legt hem uit, ehub.error.engine toont hem letterlijk */
+  /** the source throws IllegalStateException here; this line explains it, ehub.error.engine shows it verbatim */
   'ehub.error.needTwo': { nl: 'Kies eerst twee verschillende aansluitingen: één die ontvangt en één die levert.', en: 'First pick two different grid connections: one that receives and one that supplies.' },
   'ehub.error.sameGc': { nl: 'Ontvangende en leverende aansluiting mogen niet dezelfde zijn.', en: 'The receiving and the supplying grid connection must not be the same.' },
   'ehub.error.weekWindow': { nl: 'Start- en eindtijd van de week zijn gelijk, dus er is geen venster om in te delen. In het origineel gebeurt er dan niets en staat de reden alleen in de console.', en: 'The start and end time of the week are equal, so there is no window to share in. In the original nothing happens then and the reason appears only in the console.' },
   'ehub.error.weekendWindow': { nl: 'Start- en eindtijd van het weekend zijn gelijk, dus er is geen weekendvenster.', en: 'The start and end time of the weekend are equal, so there is no weekend window.' },
   'ehub.error.weekendHidden': { nl: 'De weekendtijden zijn aan elkaar gelijk. Het origineel controleert ze ook als de weekendkolom verborgen is — vink "Verschil week & weekend" aan om ze te corrigeren.', en: 'The weekend times are equal to each other. The original checks them even when the weekend column is hidden — tick "Distinguish week & weekend" to correct them.' },
   'ehub.error.capacity': { nl: 'De leverende aansluiting heeft niet genoeg capaciteit voor dit contract.', en: 'The supplying grid connection does not have enough capacity for this contract.' },
-  /** kop boven de letterlijke engine-zin (die in de bron Engels is) */
+  /** header above the engine's literal sentence (which is English in the source) */
   'ehub.error.engine': { nl: 'De engine zegt letterlijk:', en: 'The engine says, literally:' },
   'ehub.error.dismiss': { nl: 'Melding sluiten', en: 'Close message' },
   'ehub.error.offline': { nl: 'De engine-server draait niet, dus capaciteitsdeling kan niet rekenen.', en: 'The engine server is not running, so capacity sharing cannot compute.' },
   'ehub.error.request': { nl: 'De engine gaf een fout terug.', en: 'The engine returned an error.' },
 
-  // Coverage-strook: wat wel en niet werkt, op het scherm zelf
+  // Coverage strip: what does and doesn't work, shown on the screen itself
   'ehub.coverage': { nl: '{live} van {total} bedieningen live · {blocked} uitgeschakeld met reden', en: '{live} of {total} controls live · {blocked} disabled with a reason' },
   'ehub.blocked.header': { nl: 'Nog niet beschikbaar', en: 'Not available yet' },
-  // ══════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // G5 ADDITIVE TAIL — rows added by the "GUI proven complete" units (B1/F1/F2/F3/F5).
-  //
-  // Why they sit in one block at the END and nothing above this line was touched: PR #42 (the bilingual pass)
-  // rewrites the `en` column of every existing row. Appending here gave that PR a nil conflict surface — the
-  // merge was a pure append apart from the two `ehub.*` rows just above. These are ordinary rows now; the
-  // banner stays only because the "note2" note further down still explains a pending cleanup.
-  //
-  // Their `en` column was filled during PR #42's rebase onto main (26 Jul), by the same pass and in the same
-  // register as the rows above — so the NL/EN switch flips these texts too instead of falling back to Dutch.
-  // ══════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // --- Chart honesty layer (F1) ------------------------------------------------------------------------------
+  // --- Chart honesty layer ------------------------------------------------------------------------------
   /** lux2 — the counter next to a mode button: how many of its charts have engine data */
   'results.mode.availableCount': { nl: '{n} van {total} met data', en: '{n} of {total} with data' },
   /** lux2 — heading of the overflow row: charts that do not fit the original's six header buttons */
@@ -458,7 +441,7 @@ export const LABELS = {
   /** lux2 — the blocked-chart card's heading (the gr_chartBlocker analogue, now reachable) */
   'results.blocked.title': { nl: 'Deze grafiek heeft nog geen data', en: 'This chart has no data yet' },
 
-  // --- Map overlays that went live (F2) -----------------------------------------------------------------------
+  // --- Map overlays with backend support -----------------------------------------------------------------------
   'map.overlay.energyLabel.legend': { nl: 'Energielabel', en: 'Energy label' },
   'map.overlay.parkingType.legend': { nl: 'Parkeertype', en: 'Parking type' },
   'map.overlay.parkingType.own': { nl: 'eigen oprit', en: 'own driveway' },
@@ -470,15 +453,14 @@ export const LABELS = {
   /** lux2 — what the badge means, shown as its tooltip/aside */
   'badge.demoData.explain': { nl: 'Deze weergave staat niet op echte engine-uitvoer maar op een gedeclareerde voorbeeldvulling. Waar de cijfers vandaan komen staat in de legenda.', en: 'This view does not rest on real engine output but on a declared example fill. Where the numbers come from is stated in the legend.' },
 
-  // --- Selection filters that went live (F3) -----------------------------------------------------------------
+  // --- Selection filters with backend support -----------------------------------------------------------------
   'filter.neighbourhood.pick': { nl: 'Kies een buurt', en: 'Pick a neighbourhood' },
   'filter.neighbourhood.membership': { nl: 'Grens uit het projectbestand; toewijzing per coördinaat.', en: 'Boundary from the project file; membership decided per coordinate.' },
 
-  // --- Reasons that stopped being true (B1 landed the fields) --------------------------------------------------
-  // The rows these REPLACE are still above, untouched, because labels.ts is PR #42's ground: editing them would
-  // create a conflict for a merge that has to be clean. The overlay/filter registries point at the keys below;
-  // the old rows go when #42 has landed. Rule 3 of the plan says a stale reason on screen is a bug — these six
-  // said "the backend does not serve this field" about fields the backend now serves.
+  // --- Reasons that are now out of date --------------------------------------------------------------
+  // The rows above (`.note`, without "2") describe fields the backend didn't serve yet. The `.note2`
+  // rows below are what's actually shown today — the overlay/filter registries read the `note2` keys.
+  // The old rows are stale duplicates, kept only until someone removes them.
   'map.overlay.energyLabel.note2': { nl: 'Energielabel per pand, uit p_energyLabel (A t/m G) — het veld dat de loader uit het projectbestand vult. Panden zonder label krijgen hun eigen klasse "onbekend", nooit die van een gelabeld pand.', en: 'Energy label per building, from p_energyLabel (A to G) — the field the loader fills from the project file. Buildings without a label get their own class "unknown", never that of a labelled building.' },
   'map.overlay.parkingType.note2': { nl: 'Eén schaal, twee soorten object. Panden: uit private_parking in het Buildings-blad (p_eigenOprit) — alle woningen een oprit is privé, één woning zonder oprit maakt het pand openbaar parkeren, en een pand zonder woningen blijft onbekend. Parkeervlakken: hun eigen soort uit het ParkingSpaces-blad. Een woning met oprit krijgt dus dezelfde kleur als een privé parkeerplek, precies zoals in de bron.', en: 'One scale, two kinds of object. Buildings: from private_parking in the Buildings sheet (p_eigenOprit) — all homes with a driveway is private, one home without makes the building public parking, and a building with no homes stays unknown. Parking polygons: their own type from the ParkingSpaces sheet. A home with a driveway therefore gets the same colour as a private parking space, exactly as in the source.' },
   'map.overlay.custom.note2': { nl: 'Lege haak voor projectspecifieke kleuring ("OVERSCHRIJF DIT VELD" in de bron). Hier gevuld met het bouwjaar uit de gebouwgegevens van dit project, als voorbeeld van wat een project erin kan zetten — daarom draagt hij het label DEMO DATA.', en: 'An empty hook for project-specific colouring ("OVERWRITE THIS FIELD" in the source). Filled here with the year built from this project\'s building data, as an example of what a project can put in it — which is why it carries the DEMO DATA label.' },
@@ -488,7 +470,7 @@ export const LABELS = {
   'filter.option.hasEv.note2': { nl: 'Aansluitingen met minstens één elektrisch voertuig (c_electricVehicles). Let op: de bron telt hier alleen echte EV-assets, dus een EV die in een kwartierprofiel is verwerkt telt niet mee — een bekende eigenschap van het origineel, bewust overgenomen.', en: 'Grid connections with at least one electric vehicle (c_electricVehicles). Note: the source counts only real EV assets here, so an EV already worked into a quarter-hour profile does not count — a known property of the original, deliberately carried over.' },
   'filter.option.neighbourhood.note2': { nl: 'De buurten uit het projectbestand zelf. Welke aansluiting in welke buurt valt, wordt op coördinaat bepaald: AnyLogic gebruikt daar zijn eigen GIS-laag voor, die er zonder AnyLogic niet is.', en: 'The neighbourhoods from the project file itself. Which grid connection falls in which neighbourhood is decided on coordinates: AnyLogic uses its own GIS layer for that, which is not there without AnyLogic.' },
 
-  // --- ⓘ info popovers, one row per chart per level (A-16 sweep, 27 Jul) — master was lib/chartInfo.ts ----------
+  // --- ⓘ info popovers, one row per chart per level — master was lib/chartInfo.ts ----------
   'info.kpiSummary.what': { nl: 'De kerngetallen van de doorgerekende situatie: totale productie en verbruik, import en export over de gebiedsgrens, en twee dekkingsmaten.', en: 'The key figures of the computed situation: total production and consumption, import and export across the area boundary, and two coverage measures.' },
   'info.kpiSummary.read': { nl: 'Zelfconsumptie = welk deel van de eigen opwek direct in het gebied wordt gebruikt. Zelfvoorziening = welk deel van het verbruik door eigen opwek wordt gedekt, over ALLE energiedragers (dezelfde maat als de AnyLogic-kaart Zelfvoorzienendheid); Productie en Verbruik hierboven zijn alleen elektriciteit, Import en Export alle dragers — zie het dossier "Verbruik definitie". Balanssluiting is een controle: import + productie − (export + verbruik + Δopslag) hoort ≈ 0 te zijn.', en: 'Self-consumption = which share of own generation is used directly inside the area. Self-sufficiency = which share of consumption is covered by own generation, across ALL energy carriers (the same measure as the AnyLogic card Zelfvoorzienendheid); Production and Consumption above are electricity only, Import and Export all carriers — see the dossier "Consumption definition". Balance closure is a check: import + production − (export + consumption + Δstorage) should be ≈ 0.' },
   'info.kpiSummary.source': { nl: 'AnyLogic ChartKPISummary. Faithful: dezelfde getallen en dezelfde balansformule die de parity-harness tegen de golden master controleert (tolerantie 1e-6).', en: 'AnyLogic ChartKPISummary. Faithful: the same numbers and the same balance formula that the parity harness checks against the golden master (tolerance 1e-6).' },
@@ -540,7 +522,7 @@ export const LABELS = {
   'info.dialog.explain': { nl: 'Uitleg {title}', en: 'Explanation {title}' },
   'common.close': { nl: 'Sluiten', en: 'Close' },
 
-  // --- Shared words (A-16 sweep, 27 Jul) — months, directions, units used by several screens --------------------
+  // --- Shared words — months, directions, units used by several screens --------------------
   'common.month.short.1': { nl: 'Jan', en: 'Jan' },
   'common.month.short.2': { nl: 'Feb', en: 'Feb' },
   'common.month.short.3': { nl: 'Mrt', en: 'Mar' },
@@ -709,7 +691,7 @@ export const LABELS = {
   'results.co2.contextAll': { nl: 'alle dragers, door import', en: 'all carriers, through import' },
   'results.co2.contextCarrier': { nl: '{carrier}, door import', en: '{carrier}, through import' },
 
-  // --- Results panel — radio chains, banners, captions, KPI cards (A-16 sweep, 27 Jul) --------------------------
+  // --- Results panel — radio chains, banners, captions, KPI cards --------------------------
   'results.balans.mode.year': { nl: 'Jaar', en: 'Year' },
   'results.balans.mode.month': { nl: 'Maand', en: 'Month' },
   'results.balans.periodGroup': { nl: 'Balans-periode', en: 'Balance period' },
@@ -871,7 +853,7 @@ export const LABELS = {
   'results.conn.monthlyPeaks': { nl: 'Maandpieken', en: 'Monthly peaks' },
   'results.conn.monthlyCaption': { nl: 'Per maand, gestapeld: fysiek + contract (jaarbedrag/12), transport en maandpiek.', en: 'Per month, stacked: physical + contract (year amount/12), transport and monthly peak.' },
 
-  // --- Netbelasting heatmap — scale pills, provenance lines, legend bands (A-16 sweep, 27 Jul) ------------------
+  // --- Netbelasting heatmap — scale pills, provenance lines, legend bands ------------------
   'heat.scale.max': { nl: 'Max waarde', en: 'Max value' },
   'heat.scale.netcap': { nl: 'Netcapaciteit', en: 'Grid capacity' },
   'heat.scale.huis': { nl: '5 kW huis', en: '5 kW home' },
@@ -909,7 +891,7 @@ export const LABELS = {
   'heat.single': { nl: 'losse', en: 'individual' },
   'heat.tooltipValue': { nl: '{word}: <b>{kW} kW</b>', en: '{word}: <b>{kW} kW</b>' },
 
-  // --- Chart registry — panel titles and one-line notes (master was lib/results.ts; A-16 sweep, 27 Jul) ---------
+  // --- Chart registry — panel titles and one-line notes (master was lib/results.ts) ---------
   'results.chartTitle.kpiSummary': { nl: 'Kengetallen', en: 'Key figures' },
   'results.chartTitle.profielen': { nl: 'Profielen (zomer- & winterweek)', en: 'Profiles (summer & winter week)' },
   'results.chartTitle.aansluitingen': { nl: 'Totalen per aansluiting', en: 'Totals per grid connection' },
@@ -941,7 +923,7 @@ export const LABELS = {
   'results.chartNote.totalCosts': { nl: 'Som van energiekosten, aansluitkosten en CAPEX & OPEX per jaar — alleen per individuele aansluiting.', en: 'Sum of energy costs, connection costs and CAPEX & OPEX per year — only per individual connection.' },
   'results.chartNote.co2': { nl: 'CO₂ door energie-import: per maand en per drager (elektriciteit via het uurlijkse emissieprofiel, overige dragers via de life-cycle-factoren).', en: 'CO₂ from energy import: per month and per carrier (electricity via the hourly emission profile, other carriers via the life-cycle factors).' },
 
-  // --- Scope panel — one grid connection, one building/selection, one substation (A-16 sweep, 27 Jul) -----------
+  // --- Scope panel — one grid connection, one building/selection, one substation -----------
   'scope.net.season': { nl: 'Seizoen', en: 'Season' },
   'scope.net.dayNight': { nl: 'Dag/nacht', en: 'Day/night' },
   'scope.nodeType.LVLV': { nl: 'LS-knooppunt', en: 'LV node' },
@@ -991,7 +973,7 @@ export const LABELS = {
   'scope.node.colExcessImport': { nl: 'Boven cap. afname', en: 'Above cap. offtake' },
   'scope.node.colExcessExport': { nl: 'Boven cap. teruglev.', en: 'Above cap. feed-in' },
 
-  // --- Company portal — rails, trip configurator, result panels (A-16 sweep, 27 Jul) ----------------------------
+  // --- Company portal — rails, trip configurator, result panels ----------------------------
   'company.stack.heat': { nl: 'Warmte', en: 'Heat' },
   'company.stack.electricity': { nl: 'Elektriciteit', en: 'Electricity' },
   'company.stack.transport': { nl: 'Transport', en: 'Transport' },
@@ -1059,7 +1041,7 @@ export const LABELS = {
   'company.compareName': { nl: 'het tweede resultatenpaneel (twee scenario\'s naast elkaar vergelijken)', en: 'the second results panel (comparing two scenarios side by side)' },
   'company.compareNote': { nl: 'Het origineel toont hier dezelfde grafieken voor een tweede stand, zodat je twee scenario\'s naast elkaar leest. Deze app rekent per aansluiting één stand door; de vergelijking is nog niet gebouwd.', en: 'The original shows the same charts here for a second setting, so you read two scenarios side by side. This app computes one setting per grid connection; the comparison has not been built yet.' },
 
-  // --- Map — legend groups, layer names and the click read-out (A-16 sweep, 27 Jul) -----------------------------
+  // --- Map — legend groups, layer names and the click read-out -----------------------------
   'map.attr.pdokGrey': { nl: '© PDOK / Kadaster — BRT achtergrondkaart', en: '© PDOK / Kadaster — BRT background map' },
   'map.attr.pdokAerial': { nl: '© PDOK / Beeldmateriaal Nederland — luchtfoto 25 cm', en: '© PDOK / Beeldmateriaal Nederland — aerial photo 25 cm' },
   'map.vclass.unknown': { nl: 'onbekend/LV', en: 'unknown/LV' },
@@ -1149,19 +1131,19 @@ export const LABELS = {
   'map.readout.noTrafoData': { nl: 'Geen belastingdata voor deze trafo.', en: 'No load data for this transformer.' },
   'map.readout.clickToClear': { nl: 'Klik op de lege kaart om te wissen.', en: 'Click the empty map to clear.' },
 
-  // --- App header, layers popover and the small map read-out (A-16 sweep, 27 Jul) -------------------------------
+  // --- App header, layers popover and the small map read-out -------------------------------
   'app.dataset.businesspark': { nl: 'Bedrijventerrein', en: 'Business park' },
   'app.dataset.residential': { nl: 'Woonwijk', en: 'Residential area' },
-  /** SANCTIONED REWORD (Bas, 21 Aug 2026): hoofdletter, zodat de knop bij de andere kopjes past. */
+  /** Deliberate deviation from the frozen Dutch: capitalised, to match the other headings. */
   'app.basemap.map': { nl: 'Kaart', en: 'Map' },
-  /** SANCTIONED REWORD (Auke, 27 Jul 2026): the Dutch was "luchtfoto"; his verbatim ask was to replace that
-   *  text with "foto", so the English follows as "photo". Re-frozen with `freeze-nl.mjs --write`.
-   *  SANCTIONED REWORD (Bas, 21 Aug 2026): hoofdletter, samen met `app.basemap.map`. */
+  /** Deliberate deviation from the frozen Dutch: shortened from "luchtfoto" to "Foto" (English follows
+   *  as "Photo"), capitalised to match `app.basemap.map`. */
   'app.basemap.aerial': { nl: 'Foto', en: 'Photo' },
   'app.static.title': { nl: 'Engine-server niet bereikbaar — statische momentopname; start spike/tools/run_server.ps1 voor interactieve sliders', en: 'Engine server unreachable — a static snapshot; start spike/tools/run_server.ps1 for interactive sliders' },
   'app.static.badge': { nl: 'Statisch', en: 'Static' },
   'app.aria.dataset': { nl: 'Kies dataset', en: 'Choose dataset' },
-  /** SANCTIONED REWORD (Bas, 21 Aug 2026): de 3D-knop is weg en 3D+ heet nu 3D, dus twee keuzes. */
+  /** Deliberate deviation from the frozen Dutch: the 3D button is gone and 3D+ is now labelled 3D, so
+   *  there are two choices, not three. */
   'app.aria.view': { nl: 'Aanzicht: 2D of 3D', en: 'View: 2D or 3D' },
   'app.aria.basemap': { nl: 'Ondergrond', en: 'Base map' },
   'app.layers.title': { nl: 'Kaartlagen kiezen', en: 'Choose map layers' },
@@ -1184,7 +1166,7 @@ export const LABELS = {
   'app.gcView.company': { nl: 'Bedrijfsscherm', en: 'Company screen' },
   'app.readout.peakFeedinShort': { nl: 'Piek teruglev.', en: 'Peak feed-in' },
 
-  // --- Energy hub — the on-device scenario slots and the pipes button (A-16 sweep, 27 Jul) ----------------------
+  // --- Energy hub — the on-device scenario slots and the pipes button ----------------------
   'ehub.slots.tabSave': { nl: 'Bewaar een scenario', en: 'Save a scenario' },
   'ehub.slots.tabLoad': { nl: 'Laad een scenario in', en: 'Load a scenario' },
   'ehub.slots.nameHint': { nl: 'Geef je scenario een naam en klik rechts op het icoontje', en: 'Give your scenario a name and click the icon on the right' },
@@ -1246,7 +1228,7 @@ export const LABELS = {
   'capex.dialog.noneTicked': { nl: 'Met niets aangevinkt staan CAPEX en OPEX op € 0 — dat is de uitkomst van je keuze, geen meting.', en: 'With nothing ticked, CAPEX and OPEX read € 0 — that is the outcome of your choice, not a measurement.' },
   'capex.dialog.foot': { nl: '{n} assets in de lijst van het origineel; een vinkje weglaten haalt het jaarbedrag van dat asset uit het CAPEX/OPEX-totaal, het rekent niets nieuw uit.', en: '{n} assets in the original\'s list; leaving a tick off removes that asset\'s yearly amount from the CAPEX/OPEX total, it computes nothing new.' },
 
-  // --- Small components — chart export, tabs, KPI delta, theme, legend, sun clock (A-16 sweep, 27 Jul) ----------
+  // --- Small components — chart export, tabs, KPI delta, theme, legend, sun clock ----------
   'chart.download.title': { nl: 'Download deze grafiek als PNG-afbeelding', en: 'Download this chart as a PNG image' },
   'chart.download.aria': { nl: 'Download grafiek {label} als afbeelding', en: 'Download chart {label} as an image' },
   'company.tabs.modeAria': { nl: 'Resultaten: Energie, Financieel of Duurzaamheid', en: 'Results: Energy, Financial or Sustainability' },
@@ -1301,8 +1283,34 @@ export const LABELS = {
   'controls.page.companiesVehicleMix.detail': { nl: 'In het origineel staan hier "Verhouding - VrachtWagens" (Elektrisch, Waterstof, Fossiele brandstof) en "Verhouding - Busjes" (Elektrisch, Fossiele brandstof): vijf schuiven van 0 tot 100%. De rekenmachine kent deze pagina wél — de groep mob_companies2 staat in haar lijst — maar geeft hem leeg terug: die vijf schuiven staan met opzet dicht, omdat de vervangingslus in de bron erop kan blijven hangen. Gaan ze open, dan vult deze pagina zichzelf en verdwijnt dit blok.', en: 'In the original this page carries "Ratio - Trucks" (Electric, Hydrogen, Fossil fuel) and "Ratio - Vans" (Electric, Fossil fuel): five sliders from 0 to 100%. The engine does know this page — the group mob_companies2 is in its list — but returns it empty: those five sliders are deliberately closed, because the replacement loop in the source can hang on them. Once they open, this page fills itself and this block disappears.' },
   'controls.section.regional': { nl: 'Regionaal niveau', en: 'Regional level' },
   'controls.section.local': { nl: 'Lokaal niveau - Individuele assets toevoegen', en: 'Local level - adding individual assets' },
-  'controls.section.local.placeholder': { nl: 'Nog niet gebouwd — hier komt het blok met de knoppen Zonnepark, Windpark en Buurtbatterij', en: 'Not built yet — the block with the Solar park, Wind park and Neighbourhood battery buttons goes here' },
-  'controls.section.local.detail': { nl: 'Die drie knoppen zetten in het origineel één park of één batterij los op de kaart; dat vraagt een netaansluiting tijdens de run (f_createGridConnectionDuringRuntime) en de GIS-polygonen, en die laag is niet geport. De vier schuiven hierboven zijn wél echt: die komen rechtstreeks uit de rekenmachine.', en: 'In the original those three buttons drop a single park or battery onto the map; that needs a grid connection during the run (f_createGridConnectionDuringRuntime) and the GIS polygons, and that layer is not ported. The four sliders above are real: they come straight from the engine.' },
+
+  'customgc.add.solarpark': { nl: 'Zonnepark', en: 'Solar park' },
+  'customgc.add.windpark': { nl: 'Windpark', en: 'Wind park' },
+  'customgc.add.battery': { nl: 'Buurtbatterij', en: 'Neighbourhood battery' },
+  'customgc.delete': { nl: 'Verwijderen', en: 'Remove' },
+  'customgc.deleteAll': { nl: 'Verwijder alles', en: 'Remove all' },
+  'customgc.add.aria': { nl: 'Een energieasset op de kaart tekenen', en: 'Draw an energy asset on the map' },
+  'customgc.add.title': { nl: 'ENERGIEASSETS TOEVOEGEN', en: 'ADDING ENERGY ASSETS' },
+  'customgc.remove.title': { nl: 'ENERGIEASSETS VERWIJDEREN', en: 'REMOVING ENERGY ASSETS' },
+  'customgc.remove.prompt': { nl: 'Kies een energieasset op de kaart', en: 'Pick an energy asset on the map' },
+  'customgc.pick.location': { nl: 'Kies een locatie op de kaart', en: 'Pick a location on the map' },
+  'customgc.pick.transformer': { nl: 'Kies een trafo op de kaart', en: 'Pick a substation on the map' },
+  'customgc.draw.needMore': { nl: 'Teken je locatie op de kaart. Kies nog minimaal {n} hoekpunten.', en: 'Draw your location on the map. Pick at least {n} more corners.' },
+  'customgc.draw.needOne': { nl: 'Teken je locatie op de kaart. Kies nog minimaal 1 hoekpunt.', en: 'Draw your location on the map. Pick at least 1 more corner.' },
+  'customgc.draw.ready': { nl: "Huidig aantal hoekpunten: {n}. Klik op 'Voltooien' om te bevestigen.", en: "Corners so far: {n}. Click 'Finish' to confirm." },
+  'customgc.draw.selfIntersecting': { nl: 'De getekende lijnen mogen elkaar niet snijden! Begin opnieuw.', en: 'The lines you drew may not cross! Start again.' },
+  'customgc.finish': { nl: 'Voltooien', en: 'Finish' },
+  'customgc.cancel': { nl: 'Annuleren', en: 'Cancel' },
+  'customgc.page.SOLARFARM': { nl: 'INSTELLINGEN - ZONNEPARK', en: 'SETTINGS - SOLAR PARK' },
+  'customgc.page.WINDFARM': { nl: 'INSTELLINGEN - WINDPARK', en: 'SETTINGS - WIND PARK' },
+  'customgc.page.BATTERY': { nl: 'INSTELLINGEN - BUURTBATTERIJ', en: 'SETTINGS - NEIGHBOURHOOD BATTERY' },
+  'customgc.readout.name': { nl: 'Naam', en: 'Name' },
+  'customgc.readout.area': { nl: 'Totaal oppervlak', en: 'Total area' },
+  'customgc.readout.installed': { nl: 'Geïnstalleerd vermogen', en: 'Installed capacity' },
+  'customgc.err.failed': { nl: 'Dat lukte niet: {message}', en: 'That did not work: {message}' },
+  'customgc.busy': { nl: 'Bezig…', en: 'Working…' },
+  'customgc.results.title': { nl: 'Nog geen resultaten', en: 'No results yet' },
+  'customgc.results.body': { nl: "{name} staat op de kaart, maar is nog niet doorgerekend. Klik op '{action}' om de resultaten te berekenen.", en: "{name} is on the map, but has not been calculated yet. Click '{action}' to compute its results." },
   'controls.info.scenario': { nl: 'Nog niet gebouwd — hier komt de uitleg bij het scenario "{name}".', en: 'Not built yet — the explanation for the scenario "{name}" goes here.' },
   'controls.info.slider': { nl: 'Nog niet gebouwd — hier komt de uitleg bij "{name}".', en: 'Not built yet — the explanation for "{name}" goes here.' },
   'controls.scenarioGroup': { nl: 'Kies scenario', en: 'Choose scenario' },
@@ -1337,15 +1345,15 @@ export const LABELS = {
   'controls.customNote.a': { nl: 'Een handmatige schuif zet het scenario op ', en: 'Moving a slider by hand sets the scenario to ' },
   'controls.customNote.b': { nl: ' en herrekent het jaar.', en: ' and recomputes the year.' },
 
-  // --- The ⓘ texts the engine does not serve (Auke, 27 Jul: "voeg overal waar er een i is de tekst toe") ------
-  // Counted on the catalog of 27 Jul 2026: of the 38 slider rows the engine serves a help text for 29 and for
-  // 9 not, and of the scenario rows it serves NONE (the six `scenario1..6` slots the UI-remake added are empty
-  // in the source class — backend InfoTexts.java, "Not carried over"). Those rows fell back to the "nog niet
-  // gebouwd" placeholder; these are their texts. Which row belongs to which control is registered in
-  // frontend/src/lib/chartInfo.ts (CONTROL_INFO) — the checker sees the keys there, so they are not orphans.
+  // --- The ⓘ texts the engine does not serve -----------------------------------------------------------------
+  // Rows here back the sliders and scenarios the engine sends no help text for — the scenario rows get
+  // NONE (the six `scenario1..6` slots the UI-remake added are empty in the source, per backend
+  // InfoTexts.java). Those controls fall back to the "not built yet" placeholder; these are their real
+  // texts. Which row belongs to which control is registered in frontend/src/lib/chartInfo.ts
+  // (CONTROL_INFO), so the orphan checker doesn't flag them.
   // The engine keeps precedence: InfoPopover only reads these when the text handed in IS the placeholder.
-  // Register: what the thing IS and what choosing/moving it DOES — never how it is implemented. "Custom" is
-  // deliberately absent; its ⓘ is written by the unit that moves the handmatige-schuif sentence into it.
+  // Register what the thing IS and what choosing/moving it DOES — never how it's implemented. "Custom"
+  // is deliberately absent: its ⓘ text lives with the manual-slider sentence instead.
   'controls.info.scenario.huidige': { nl: 'Het huidige scenario bevat de energie dynamieken van dit moment. Dit omvat o.a. de huidige zonnepanelen, het aantal elektrische voertuigen per buurt, de energie consumptie profielen van bedrijven en de huidige gasconsumptie voor verwarming.', en: 'The current scenario holds the energy dynamics of this moment. That covers, among other things, the solar panels installed today, the number of electric vehicles per neighbourhood, the energy consumption profiles of the companies and the gas consumption for heating as it is now.' },
   'controls.info.scenario.toekomstplannen': { nl: 'Dit scenario voert bij elk bedrijf de plannen uit die het zelf heeft opgegeven: extra zonnepanelen op het dak, een batterij, een andere aansluitcapaciteit en een ander verwarmingssysteem. De gezamenlijke buurtbatterij en de waterstofinstallatie blijven hier uit staan; die horen bij de twee scenario\'s eronder.', en: 'This scenario carries out, per company, the plans that company entered itself: extra solar panels on the roof, a battery, a different connection capacity and a different heating system. The shared neighbourhood battery and the hydrogen installation stay switched off here; they belong to the two scenarios below.' },
   'controls.info.scenario.buurtbatterij': { nl: 'Hetzelfde als Toekomstplannen, en daar bovenop gaat de gezamenlijke buurtbatterij van het gebied aan. Die batterij laadt op als er stroom over is en levert weer terug als er tekort is, en vlakt zo het profiel van het hele gebied af.', en: 'The same as Future plans, and on top of that the area\'s shared neighbourhood battery is switched on. That battery charges when there is power to spare and gives it back when there is a shortfall, flattening the profile of the whole area.' },
@@ -1386,7 +1394,7 @@ export const LABELS = {
   'mode.weekdagen': { nl: 'weekdagen', en: 'weekdays' },
   'mode.weekend': { nl: 'weekend', en: 'weekend' },
 
-  // --- The redesigned results column (variant 22 port, 20 Aug 2026). All rows lux2: no remake counterpart. ---
+  // --- The redesigned results column. All rows lux2: no remake counterpart. ---
   'rc.dim.mode': { nl: 'Soort', en: 'Mode' },
   'rc.dim.chart': { nl: 'Grafiek', en: 'Chart' },
   'rc.dim.view': { nl: 'Weergave', en: 'View' },
@@ -1416,6 +1424,8 @@ export const LABELS = {
   'rc.period.peakWeekFeedin': { nl: 'Piekweek invoeding', en: 'Peak week feed-in' },
   'rc.period.peakDayOfftake': { nl: 'Piekdag afname', en: 'Peak day offtake' },
   'rc.period.peakDayFeedin': { nl: 'Piekdag invoeding', en: 'Peak day feed-in' },
+  'rc.period.summerDay': { nl: 'Zomerdag', en: 'Summer day' },
+  'rc.period.winterDay': { nl: 'Winterdag', en: 'Winter day' },
   'rc.period.daytime': { nl: 'Overdag', en: 'Daytime' },
   'rc.period.night': { nl: "'s Nachts", en: 'At night' },
   'rc.sent.showing': { nl: 'Toont:', en: 'Showing:' },
@@ -1425,7 +1435,7 @@ export const LABELS = {
   'rc.cell.locked': { nl: '{dim}: {value} — vast voor {chart}', en: '{dim}: {value} — fixed for {chart}' },
   'rc.cell.off': { nl: '{dim}: niet van toepassing op {chart}', en: '{dim}: does not apply to {chart}' },
   'rc.opt.notAvailable': { nl: 'Niet beschikbaar', en: 'Not available' },
-  /* remake — de scope-band boven de kolom: WAT deze getallen beschrijven, en de weg terug naar het gebied. */
+  /* remake — the scope band above the column: WHAT these numbers describe, and the way back to the area. */
   'rc.scope.connection': { nl: 'Aansluiting {id}', en: 'Connection {id}' },
   'rc.scope.building': { nl: 'Pandtotaal over {count} aansluitingen', en: 'Building total over {count} connections' },
   'rc.scope.backToArea': { nl: 'Terug naar het hele gebied', en: 'Back to the whole area' },
@@ -1506,12 +1516,12 @@ export function setLang(lang: Lang): void {
 
 /**
  * A raw state id ('jaar', 'zomer', 'hoogste', …) as a word in the active language. Used where a mode id would
- * otherwise leak into user-visible text — the chart download name and its aria-label (A-16 sweep, 27 Jul).
+ * otherwise leak into user-visible text — the chart download name and its aria-label.
  * An id without a row comes back unchanged, so a new mode never renders as `undefined`.
  */
 export function modeName(id: string): string {
-  const k = `mode.${id}` as LabelKey
-  return Object.prototype.hasOwnProperty.call(LABELS, k) ? t(k) : id
+  const key = `mode.${id}` as LabelKey
+  return Object.prototype.hasOwnProperty.call(LABELS, key) ? t(key) : id
 }
 
 export function getLang(): Lang {
@@ -1525,7 +1535,7 @@ export function getLang(): Lang {
  * `{t('...')}` re-renders itself when the header switch flips — no page reload, no per-component wiring.
  */
 export function t(key: LabelKey, lang: Lang = langState.current): string {
-  // Key-display mode (A-19-C, the switch's third position): return the row name itself, so a screenshot of
+  // Key-display mode (the switch's third position): return the row name itself, so a screenshot of
   // the running app is self-annotating — the visible text IS the row in this table. i18next calls it `cimode`.
   if (lang === 'key') return key
   const row = LABELS[key]
@@ -1546,13 +1556,13 @@ export function tf(key: LabelKey, vars: Readonly<Record<string, string | number>
 }
 
 /**
- * Coverage of the English column — the i18n-lint number the done-when asks for. Reads the table through a
- * widened view: since A-16 filled every row, `LABELS[k].en` narrows to a union of string LITERALS and TS
- * rejects `!== ''` as a comparison that can never be true. The widened alias keeps the counter honest for the
- * next row somebody adds with an empty `en`.
+ * Coverage of the English column. Reads the table through a widened view: with every row filled,
+ * `LABELS[k].en` narrows to a union of string LITERALS, and TS rejects `!== ''` as a comparison that
+ * can never be true. The widened alias keeps the counter honest for the next row someone adds with an
+ * empty `en`.
  */
 export function translationCoverage(): { total: number; translated: number } {
   const rows: Record<LabelKey, LabelRow> = LABELS
   const keys = Object.keys(rows) as LabelKey[]
-  return { total: keys.length, translated: keys.filter((k) => rows[k].en.length > 0).length }
+  return { total: keys.length, translated: keys.filter((key) => rows[key].en.length > 0).length }
 }

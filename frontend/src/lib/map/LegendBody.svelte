@@ -1,54 +1,46 @@
 <script>
-  // ── DE INHOUD VAN DE LEGENDA ─────────────────────────────────────────────────────────────────────
-  // Dit was tot 27 juli de binnenkant van MapLegend.svelte, het paneeltje dat boven-links over de
-  // kaart hing. De legenda is die dag een knop IN DE KOPBALK geworden, naast Lagen (Auke), en de
-  // rijen zijn hier uit dat paneel gelicht — ONGEWIJZIGD, tot en met de vier swatch-vormen en de
-  // aantallen — zodat er precies één definitie van een legenda-rij in de app staat.
+  // Renders legend rows for whichever `groups` MapView hands it — the map's overlay legend and the
+  // header's legend button both render this same component, so there's one definition of a legend
+  // row rather than two colour tables that could drift apart. This component is DOM-only: it knows
+  // nothing about MapLibre. Every colour arrives as `var(--dv-…)` or `var(--lux-…)` from the caller,
+  // never as a hex literal here.
   //
-  // Dit paneel is DOM: het weet niets van MapLibre. MapView levert `groups`, en elke rij daarin
-  // beschrijft precies wat de kaart ook echt TEKENT — één definitie, twee lezers. Dat is de les van
-  // redesign-unit E3b (branch `e3b/overlays-legend`, commit 639448d): de legenda hield 21 eigen
-  // hex-kopieën en dreef daardoor uiteen met de kaart. Hier komt elke kleur binnen als `var(--dv-…)`
-  // of `var(--lux-…)` uit de hand van de aanroeper, nooit als een hex in dit bestand.
+  // COLOURBLIND RULE: colour never carries meaning alone. Each row carries three cues: (1) a swatch
+  // whose SHAPE mirrors the shape drawn on the map — fill, dot, ring or line, (2) the label in words,
+  // and (3) the count in digits where known.
   //
-  // KLEURENBLIND-REGEL (staande regel, Auke): kleur draagt hier nooit alleen de betekenis. Elke rij
-  // heeft drie dragers: (1) een swatch waarvan de VORM de vorm op de kaart spiegelt — vlak, stip, ring
-  // of lijn, (2) het label in woorden, precies zoals het origineel bij elke stip de klassenaam zet, en
-  // (3) waar bekend het AANTAL in cijfers.
-  //
-  // EERLIJKHEIDSMARKERING. Een groep mag een `demoId` meesturen; staat die id in het register
-  // (lib/demoData.ts), dan draagt de groep hier hetzelfde DEMO DATA-badge als in het lagen-paneel.
-  // DemoBadge weigert zelf te tekenen voor een id die niet in het register staat, dus dit kan niet
-  // per ongeluk aan blijven staan — en het mag nooit weg zolang de id er wél in staat.
+  // A group may carry a `demoId`; if that id is registered (lib/demoData.ts), the group shows the same
+  // DEMO DATA badge as the layers panel. DemoBadge itself refuses to draw for an unregistered id, so
+  // this can't stay on by accident, and it may never be removed while the id is still registered.
   import DemoBadge from '../components/map/DemoBadge.svelte'
   import { t } from '../i18n/labels'
 
   let { groups = [] } = $props()
 
-  const shown = $derived((groups ?? []).filter((g) => g && g.rows && g.rows.length))
+  const shown = $derived((groups ?? []).filter((group) => group && group.rows && group.rows.length))
 </script>
 
-{#each shown as g (g.title)}
+{#each shown as group (group.title)}
   <div class="mlg__group">
     <p class="mlg__gtitle">
-      {g.title}{#if g.note}<span class="mlg__gnote"> {g.note}</span>{/if}
+      {group.title}{#if group.note}<span class="mlg__gnote"> {group.note}</span>{/if}
     </p>
-    {#if g.demoId}<p class="mlg__gdemo"><DemoBadge id={g.demoId} compact /></p>{/if}
-    {#each g.rows as r (r.label)}
-      <span class="mlg__row" data-testid="map-legend-row" data-shape={r.shape || 'square'}>
-        <!-- class:-directives i.p.v. een samengestelde class-string: zo ziet de compiler alle vier
-             de vormklassen staan en snoeit hij ze niet als "ongebruikte CSS" weg. -->
+    {#if group.demoId}<p class="mlg__gdemo"><DemoBadge id={group.demoId} compact /></p>{/if}
+    {#each group.rows as row (row.label)}
+      <span class="mlg__row" data-testid="map-legend-row" data-shape={row.shape || 'square'}>
+        <!-- class:-directives instead of a composed class string, so the compiler sees all four
+             shape classes and doesn't prune them as "unused CSS". -->
         <span class="mlg__sw"
-              class:mlg__sw--square={(r.shape || 'square') === 'square'}
-              class:mlg__sw--dot={r.shape === 'dot'}
-              class:mlg__sw--ring={r.shape === 'ring'}
-              class:mlg__sw--line={r.shape === 'line'}
-              class:mlg__sw--dashed={r.dashed}
-              style="--sw:{r.color || 'var(--lux-text-muted)'}"></span>
-        <span class="mlg__label">{r.label}</span>
-        {#if r.count != null}<span class="mlg__n">{r.count}</span>{/if}
+              class:mlg__sw--square={(row.shape || 'square') === 'square'}
+              class:mlg__sw--dot={row.shape === 'dot'}
+              class:mlg__sw--ring={row.shape === 'ring'}
+              class:mlg__sw--line={row.shape === 'line'}
+              class:mlg__sw--dashed={row.dashed}
+              style="--sw:{row.color || 'var(--lux-text-muted)'}"></span>
+        <span class="mlg__label">{row.label}</span>
+        {#if row.count != null}<span class="mlg__n">{row.count}</span>{/if}
       </span>
-      {#if r.note}<span class="mlg__rownote">{r.note}</span>{/if}
+      {#if row.note}<span class="mlg__rownote">{row.note}</span>{/if}
     {/each}
   </div>
 {/each}
@@ -62,29 +54,25 @@
     font-family: var(--lux-font-heading); font-size: var(--lux-text-xs); font-weight: 700;
     letter-spacing: 0.08em; color: var(--lux-text-faint);
   }
-  /* block: the note is a sentence about the group, not a continuation of its title — measured on the
-     screenshot run, the two ran together as "GEBOUWEN & AANSLUITINGEN(het origineel splitst …)". */
+  /* block: the note is a sentence about the group, not a continuation of its title. */
   .mlg__gnote { display: block; margin-top: 2px; font-weight: 400; letter-spacing: 0; color: var(--lux-text-faint); }
   .mlg__gdemo { margin-top: 2px; }
 
   .mlg__row { display: flex; align-items: center; gap: var(--lux-space-1_5); font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
   .mlg__label { min-width: 0; }
-  /* Het aantal in cijfers — het origineel doet dit ook ("Standaard bedrijf: 208") en het is meteen
-     de derde, kleurloze drager van de rij. */
   .mlg__n { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--lux-text); }
   .mlg__rownote { font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text-faint); }
 
-  /* DE VIER SWATCH-VORMEN spiegelen de vier vormen die de kaart tekent: een vlak (pand/gebied), een
-     stip (aansluiting/trafo/laadpaal), een ring (de selectie-omtrek — de kaart vult niets, die tekent
-     een dikke lijn óm het pand) en een lijn (het net). De vorm alleen is al genoeg om de rijen uit
-     elkaar te houden; de kleur komt er bovenop. */
+  /* The four swatch shapes mirror what the map draws: a fill (building/area), a dot
+     (connection/transformer/charger), a ring (the selection outline — the map draws a thick border,
+     not a fill) and a line (the grid). Shape alone already tells rows apart; colour is on top of that. */
   .mlg__sw { display: inline-block; flex: none; background: var(--sw); }
-  /* corner-audit: exempt — legend swatch, 13x10px. Its shape IS the cue (square vs dot vs ring vs
-     line), so it must not take the house corner (A-35) and drift away from the other three. */
+  /* corner-audit: exempt — legend swatch, 13x10px; its shape IS the cue (square vs dot vs ring vs
+     line), so it must not take the house corner and drift away from the other three. */
   .mlg__sw--square { width: 13px; height: 10px; border-radius: 2px; }
   .mlg__sw--dot { width: 10px; height: 10px; border-radius: var(--lux-radius-full); }
   .mlg__sw--ring { width: 12px; height: 12px; border-radius: var(--lux-radius-full); background: transparent; border: 2.5px solid var(--sw); }
-  /* corner-audit: exempt — legend line swatch, 16x3px. Same family as .mlg__sw--square. */
+  /* corner-audit: exempt — legend line swatch, 16x3px; same family as .mlg__sw--square. */
   .mlg__sw--line { width: 16px; height: 3px; border-radius: 1px; }
   .mlg__sw--dashed { background: repeating-linear-gradient(90deg, var(--sw) 0 4px, transparent 4px 7px); }
 </style>

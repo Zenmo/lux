@@ -77,10 +77,10 @@ export const slotState = $state({
 let source: ScenarioSource | null = null
 
 /** ControlPanel calls this on mount and passes null on teardown. */
-export function registerScenarioSource(src: ScenarioSource | null): void {
-  source = src
-  slotState.connected = !!src
-  if (src) refreshSlots()
+export function registerScenarioSource(newSource: ScenarioSource | null): void {
+  source = newSource
+  slotState.connected = !!newSource
+  if (newSource) refreshSlots()
 }
 
 function readStore(): Store {
@@ -93,13 +93,13 @@ function readStore(): Store {
     if (!Array.isArray(slots)) return { version: 1, slots: [] }
     // Keep only rows that still have the shape we promise the UI; a hand-edited or half-written key
     // degrades to "that slot is gone", never to a crash or a made-up value.
-    const clean = slots.filter((s): s is ScenarioSlot => {
-      if (!s || typeof s !== 'object') return false
-      const r = s as Record<string, unknown>
-      if (typeof r.name !== 'string' || !r.name) return false
-      if (typeof r.savedAt !== 'string') return false
-      if (!r.values || typeof r.values !== 'object') return false
-      return Object.values(r.values as Record<string, unknown>).every((v) => typeof v === 'number' && Number.isFinite(v))
+    const clean = slots.filter((slot): slot is ScenarioSlot => {
+      if (!slot || typeof slot !== 'object') return false
+      const candidate = slot as Record<string, unknown>
+      if (typeof candidate.name !== 'string' || !candidate.name) return false
+      if (typeof candidate.savedAt !== 'string') return false
+      if (!candidate.values || typeof candidate.values !== 'object') return false
+      return Object.values(candidate.values as Record<string, unknown>).every((value) => typeof value === 'number' && Number.isFinite(value))
     })
     return { version: 1, slots: clean }
   } catch {
@@ -119,7 +119,7 @@ function writeStore(store: Store): boolean {
 }
 
 function sortNewestFirst(slots: ScenarioSlot[]): ScenarioSlot[] {
-  return [...slots].sort((a, b) => b.savedAt.localeCompare(a.savedAt))
+  return [...slots].sort((slotA, slotB) => slotB.savedAt.localeCompare(slotA.savedAt))
 }
 
 /** Re-read localStorage into `slotState.slots`. Cheap; called after every write and on registration. */
@@ -130,7 +130,7 @@ export function refreshSlots(): void {
 /** Is there already a slot under this name? Drives the "Overschrijf" wording on the save button. */
 export function slotExists(name: string): boolean {
   const key = name.trim()
-  return slotState.slots.some((s) => s.name === key)
+  return slotState.slots.some((slot) => slot.name === key)
 }
 
 /**
@@ -181,7 +181,7 @@ export function loadSlot(name: string): ApplyReport | null {
     slotState.error = t('slots.err.notLoadedLoad')
     return null
   }
-  const slot = slotState.slots.find((s) => s.name === name)
+  const slot = slotState.slots.find((existing) => existing.name === name)
   if (!slot) {
     slotState.error = t('slots.err.gone')
     return null
@@ -193,15 +193,15 @@ export function loadSlot(name: string): ApplyReport | null {
 export function deleteSlot(name: string): void {
   slotState.error = ''
   const store = readStore()
-  if (!writeStore({ version: 1, slots: store.slots.filter((s) => s.name !== name) })) return
+  if (!writeStore({ version: 1, slots: store.slots.filter((slot) => slot.name !== name) })) return
   refreshSlots()
 }
 
 /** "26-07-2026 23:14" in the user's own locale; the stored value stays ISO. */
 export function slotWhen(slot: ScenarioSlot): string {
-  const d = new Date(slot.savedAt)
-  if (Number.isNaN(d.getTime())) return slot.savedAt
-  return d.toLocaleString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const date = new Date(slot.savedAt)
+  if (Number.isNaN(date.getTime())) return slot.savedAt
+  return date.toLocaleString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 /** How many sliders a slot carries — a measured count off the stored object, not a stored number. */

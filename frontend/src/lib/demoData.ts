@@ -35,8 +35,10 @@ export const DEMO_DATA_REGISTRY = [
   {
     id: 'map.overlay.CUSTOM',
     screen: 'kaart',
-    source: "the `bj` (bouwjaar) property of the project's own building geojson — a real field of the real "
-      + 'project data, bucketed into five year classes.',
+    source: '`/results.gridConnections[].buildYear` — `GridConnection.p_buildYear`, the pand construction '
+      + 'year the loader reads from the project database, bucketed into five year classes. (Until WP1 this '
+      + "was the `bj` property of a static geojson shipped beside the app; the field is the same, the "
+      + 'source is now the engine. That did not retire this row — see `why`.)',
     why: 'CUSTOM is an override hook by design: its button text in the AnyLogic source is literally '
       + '"OVERSCHRIJF DIT VELD" and it ships with no data, because each project decides what it means. '
       + 'Leaving it empty would have left an overlay that does nothing; filling it with an invented number '
@@ -57,7 +59,7 @@ type Equals<A, B> = A extends B ? (B extends A ? true : false) : false
 // If this line goes red, a badged element was added or removed: update DECLARED_ROWS and say so in the log.
 export type _DemoRegisterIsDeclared = Assert<Equals<typeof DEMO_DATA_REGISTRY['length'], typeof DECLARED_ROWS>>
 
-const byId: ReadonlyMap<string, DemoDataRow> = new Map(DEMO_DATA_REGISTRY.map((r) => [r.id, r]))
+const byId: ReadonlyMap<string, DemoDataRow> = new Map(DEMO_DATA_REGISTRY.map((row) => [row.id, row]))
 
 /** Is this element demo-fed? The badge component asks this; nothing hardcodes a boolean. */
 export function isDemoFed(id: string): boolean {

@@ -1,75 +1,32 @@
-// NETBELASTING HEATMAP — 12 maanden x 24 uur, data-prep + kleurschaal.
+// Net-load heatmap: 12 months x 24 hours, data prep + color scale. This is the data backbone of
+// `components/NetloadHeatmap.svelte` — everything here is pure (no DOM except reading CSS tokens for the
+// axis chrome at the bottom), so the calculation core can be tested on its own.
 //
-// Dit is de dataruggegraat van `components/NetloadHeatmap.svelte`. Alles hier is puur: geen DOM behalve de
-// tokenlezing voor de as-chrome onderaan, zodat de rekenkern los te testen is.
+// One deliberate deviation, stated on screen too: the original fills each cell with the single largest
+// individual device-flow in that hour, picked across many per-category channels. The engine doesn't
+// serialize per-category time series — only per-category yearly totals, and a single net quarter-hourly
+// series. This heatmap therefore uses that net series: per cell, the quarter-hour value with the largest
+// absolute magnitude. Same cells, same sign convention (>= 0 offtake, < 0 feed-in), same max-magnitude
+// rule — just a net quantity instead of the largest individual flow. The "Max value" scale is unaffected
+// by this: its own reference is derived from the same net series either way.
 //
-// ---------------------------------------------------------------------------------------------------------------
-// BRON — niet uit de screenshots afgeleid maar uit de AnyLogic-broncode zelf.
-//
-//   C:\dev\remake-capture\zero_results_UI\_alp\Agents\ChartNetbelasting\Code\Functions.java
-//     r.575-650  f_makeHeatmapTrafo()    — de 12x24 opbouw + de drie schaalkeuzes
-//     r.652-707  f_heatmapColorTrafo()   — de kleurramp, tot op de int-afronding
-//     r.709+     f_initHeatmap()         — vult de tegelmatrix (en dekt een dode bug af, zie MEI hieronder)
-//   C:\dev\remake-capture\zero_results_UI\_alp\Agents\ChartNetbelasting\Variables.xml r.68-84
-//     v_heatmapColorSetting, default = OL_heatmapColorSetting.MAX  -> "Max waarde" is de beginstand
-//   C:\dev\remake-capture\zero_results_UI\_alp\Agents\ChartNetbelasting\Levels\Level.level.xml
-//     r.10293 / r.10351 / r.10409  — de drie pillen zetten MAX / TRAFO / FIVEKW en hertekenen
-//   C:\dev\remake-capture\zero_results_UI\_alp\Agents\UI_Results\AOC.UI_Results.xml r.64-88
-//     v_consumptionAssetFlows (8) en v_electricAssetFlows (15) — de categorieënfilters van het origineel
-//
-// De kleurramp is daarna nog eens tegen de plaatjes GEMETEN (zie `heatmapColor`), dus broncode en pixels
-// bevestigen elkaar; het is geen van tweeën een gok.
-//
-// ---------------------------------------------------------------------------------------------------------------
-// AFWIJKING, ÉÉN, EN ZE STAAT OOK OP HET SCHERM.
-//
-// Het origineel vult elk maand-uur-vakje met de grootste LOSSE elektrische apparaatstroom in dat vakje: het
-// loopt over `am_assetFlowsAccumulators_kW` (15 categorieën, verbruik +, opwek -) en houdt per vakje de waarde
-// met de grootste absolute waarde over. Het somt de categorieën dus NIET; wie het grootst is, wint.
-//
-// Die reeksen-per-apparaat serialiseert de engine niet. `/results.assetFlows` levert 7 rijen van
-// `{category, integral_MWh}` — jaartotalen, geen tijdreeksen (gemeten 26 jul, engine `zero-headless-phase2`).
-// Wat de engine wél per kwartier levert is de NETTO reeks `/results.yearBalance_kW` (35.040 punten).
-//
-// Deze heatmap gebruikt daarom de netto reeks: per maand-uur-vakje de kwartierwaarde met de grootste absolute
-// waarde. Zelfde vakjes, zelfde tekenafspraak (>= 0 afname, < 0 teruglevering), zelfde max-|.|-regel — andere
-// grootheid: netto in plaats van grootste losse stroom. Er wordt niets bijverzonnen en niets verzwegen; de
-// component zet die ene regel onder het raster. Wil je het origineel exact, dan is er een engine-uitbreiding
-// nodig (per-categorie kwartierreeksen) — dat verzoek staat in de returntekst van deze unit.
-//
-// Terzijde, en het is de reden dat de schaal "Max waarde" hier klopt: het origineel haalt zijn schaalgrens
-// ZELF uit de netto reeks (de belastingduurkromme-totaal, `ds_loadDurationCurveTotal_kW`). Voor die grens is
-// deze port dus niet afwijkend maar identiek.
-//
-// ---------------------------------------------------------------------------------------------------------------
-// MEI — een bug in de bron die niet afvuurt, en dus niet wordt nagebouwd.
-//
-// `f_makeHeatmapTrafo` bevat een tegelmatrix waarin de mei-rij `may22` vier keer noemt (r.634): de vakjes voor
-// 19, 20 en 21 uur zouden nooit gekleurd worden en 22 uur zou de kleur van 22 uur krijgen na drie overschrijvingen.
-// Die literal wordt echter nooit geëvalueerd: hij zit achter `if (v_heatmapTiles == null || length != 12)`, en
-// `f_initHeatmap()` (r.709+) heeft de rij wél goed en loopt eerder (aangeroepen op r.523). Gecontroleerd:
-// de vormen may19/may20/may21 bestaan (Level.level.xml r.5872/5508/5066) met ontwerp-vulkleur -1 (wit); in
-// chrome_7bw5vvwDC5.png zijn die drie vakjes groen, niet wit — de bug is dus dood. Deze port doet alle 24 uren.
-//
-// Wat WEL levend broncodegedrag is en overgenomen wordt: de vaste dagentabel zonder schrikkeljaar-logica
-// (februari altijd 28), precies zoals `monthlyBalanceBuckets` in `charts.ts` die al draagt.
+// The fixed days-per-month table intentionally has no leap-year logic (February is always 28), matching
+// `monthlyBalanceBuckets` in charts.ts.
 
 import { cssVar } from './format.js'
 import { t, tf } from './i18n/labels.js'
 import type { LabelKey } from './i18n/labels.js'
 
-/** De drie pillen boven het raster, in de volgorde van het origineel (Level.level.xml r.10293/10351/10409). */
+/** The three scale pills above the grid. */
 export type HeatScaleId = 'max' | 'netcap' | 'huis'
 
 export interface HeatScaleDef {
   readonly id: HeatScaleId
-  /** The row in the string table that names this pill (A-16 sweep) — read it with `t()`. */
+  /** The string-table row that names this pill — read it with `t()`. */
   readonly labelKey: LabelKey
-  /** OL_heatmapColorSetting-constante waar deze pil op staat. */
   readonly setting: 'MAX' | 'TRAFO' | 'FIVEKW'
 }
 
-/** `v_heatmapColorSetting` staat op MAX bij het opstarten (Variables.xml r.84), dus 'max' is de beginstand. */
 export const HEAT_SCALE_DEFAULT: HeatScaleId = 'max'
 
 export const HEAT_SCALES: readonly HeatScaleDef[] = [
@@ -78,85 +35,77 @@ export const HEAT_SCALES: readonly HeatScaleDef[] = [
   { id: 'huis', labelKey: 'heat.scale.huis', setting: 'FIVEKW' },
 ] as const
 
-/** Maandnamen zoals het origineel ze in de y-as zet (chrome_7bw5vvwDC5.png: Januari … December, van boven af). */
 export const heatMonths = (): string[] =>
-  Array.from({ length: 12 }, (_, i) => t(`common.month.full.${i + 1}` as LabelKey))
+  Array.from({ length: 12 }, (_, monthIndex) => t(`common.month.full.${monthIndex + 1}` as LabelKey))
 
-/** Korte vorm voor smalle panelen. */
+/** Short form for narrow panels. */
 export const heatMonthsShort = (): string[] =>
-  Array.from({ length: 12 }, (_, i) => t(`common.month.short.${i + 1}` as LabelKey).toLowerCase())
+  Array.from({ length: 12 }, (_, monthIndex) => t(`common.month.short.${monthIndex + 1}` as LabelKey).toLowerCase())
 
-/**
- * De dagentabel van `f_makeHeatmapTrafo` (r.606), verbatim: geen schrikkeljaartak, februari dus altijd 28.
- * Som x 24 h / 0,25 h = 35.040 = exact de lengte van `yearBalance_kW` (gemeten), dus er blijft niets liggen.
- */
+/** No leap-year logic: February is always 28. Sum x 24h / 0.25h = 35,040, matching the year series length. */
 const DAYS_IN_MONTH: readonly number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const
 
-/** Eén vakje van het raster. */
 export interface HeatCell {
-  /** 0 = januari … 11 = december */
+  /** 0 = January … 11 = December */
   readonly month: number
   /** 0 … 23 */
   readonly hour: number
-  /** De kwartierwaarde met de grootste absolute waarde in dit vakje, MET teken. >= 0 afname, < 0 teruglevering. */
+  /** The quarter-hour value with the largest absolute magnitude in this cell, signed. >= 0 offtake, < 0 feed-in. */
   readonly value_kW: number
-  /** Hoeveel kwartieren er in dit vakje vielen — 0 betekent: geen data, geen kleur. */
+  /** How many quarter-hours fell into this cell — 0 means no data, no color. */
   readonly samples: number
 }
 
 export interface HeatGrid {
-  /** 12 rijen (maand) x 24 kolommen (uur). */
+  /** 12 rows (month) x 24 columns (hour). */
   readonly cells: readonly (readonly HeatCell[])[]
-  /** Hoeveel punten van de reeks daadwerkelijk gebruikt zijn. */
+  /** How many points of the series were actually used. */
   readonly samplesUsed: number
-  /** Hoeveel de faithful maandindeling er verwachtte (365 x 24 / resolutie). */
+  /** How many the month layout expected (365 x 24 / resolution). */
   readonly samplesExpected: number
-  /** Sterkste teruglevering (meest negatief) en sterkste afname, met hun vakje — voor de leesregel. */
+  /** Strongest feed-in (most negative) and strongest offtake, with their cell — for the summary line. */
   readonly peakFeedin: HeatCell | null
   readonly peakDelivery: HeatCell | null
 }
 
 /**
- * De 12x24-aggregatie, faithful f_makeHeatmapTrafo r.604-627.
- *
- * De maandgrenzen komen uit `round(dagen * 24 / resolutie)` (r.616) en de uurindex uit `(int)((s * res) % 24)`
- * (r.618) — een cast op een positief getal, dus afkappen. Omdat elke maandlengte een veelvoud van 96 kwartieren
- * is, valt de uurindex binnen de maand samen met die over de hele reeks; de aggregatie is dus niet afhankelijk
- * van waar een maand begint. Per vakje blijft de waarde met de grootste |waarde| staan (r.619-622), teken
- * inbegrepen — een gemiddelde zou de piek wegpoetsen die deze plaat juist moet laten zien.
+ * The 12x24 aggregation. Each cell keeps the value with the largest absolute magnitude, sign included —
+ * an average would smooth away the peak this chart exists to show. Because every month length is a
+ * multiple of 96 quarter-hours, an hour index within a month lines up with the same hour across the
+ * whole series, so aggregation doesn't depend on where a month starts.
  */
 export function monthHourPeakGrid(
   series_kW: readonly number[] | null | undefined,
   timeStep_h: number,
 ): HeatGrid {
-  const ts = series_kW ?? []
-  const res = timeStep_h > 0 ? timeStep_h : 0.25
-  const value = Array.from({ length: 12 }, () => new Array<number>(24).fill(0))
+  const series = series_kW ?? []
+  const resolution = timeStep_h > 0 ? timeStep_h : 0.25
+  const peakValue = Array.from({ length: 12 }, () => new Array<number>(24).fill(0))
   const samples = Array.from({ length: 12 }, () => new Array<number>(24).fill(0))
 
   let sampleIndex = 0
   let samplesExpected = 0
-  for (let m = 0; m < 12; m++) {
-    const samplesInMonth = Math.round((DAYS_IN_MONTH[m] * 24) / res) // r.616
+  for (let month = 0; month < 12; month++) {
+    const samplesInMonth = Math.round((DAYS_IN_MONTH[month] * 24) / resolution)
     samplesExpected += samplesInMonth
-    for (let s = 0; s < samplesInMonth; s++, sampleIndex++) {
-      const hour = Math.trunc((s * res) % 24) // r.618, (int)-cast op positief = afkappen
+    for (let sampleInMonth = 0; sampleInMonth < samplesInMonth; sampleInMonth++, sampleIndex++) {
+      const hour = Math.trunc((sampleInMonth * resolution) % 24)
       if (hour < 0 || hour > 23) continue
-      const v = ts[sampleIndex]
-      // Array-guard, net als monthlyBalanceBuckets: het origineel loopt exact tot 35.040, een deelrun niet.
-      if (v == null || !Number.isFinite(v)) continue
-      if (samples[m][hour] === 0 || Math.abs(v) > Math.abs(value[m][hour])) value[m][hour] = v // r.619-621
-      samples[m][hour]++
+      const sampleValue = series[sampleIndex]
+      // A partial run (fewer than 35,040 points) shouldn't index past the end of the series.
+      if (sampleValue == null || !Number.isFinite(sampleValue)) continue
+      if (samples[month][hour] === 0 || Math.abs(sampleValue) > Math.abs(peakValue[month][hour])) peakValue[month][hour] = sampleValue
+      samples[month][hour]++
     }
   }
 
   const cells: HeatCell[][] = []
   let peakFeedin: HeatCell | null = null
   let peakDelivery: HeatCell | null = null
-  for (let m = 0; m < 12; m++) {
+  for (let month = 0; month < 12; month++) {
     const row: HeatCell[] = []
-    for (let h = 0; h < 24; h++) {
-      const cell: HeatCell = { month: m, hour: h, value_kW: value[m][h], samples: samples[m][h] }
+    for (let hour = 0; hour < 24; hour++) {
+      const cell: HeatCell = { month, hour, value_kW: peakValue[month][hour], samples: samples[month][hour] }
       row.push(cell)
       if (cell.samples === 0) continue
       if (cell.value_kW < 0 && (peakFeedin == null || cell.value_kW < peakFeedin.value_kW)) peakFeedin = cell
@@ -167,28 +116,28 @@ export function monthHourPeakGrid(
 
   return {
     cells,
-    samplesUsed: Math.min(sampleIndex, ts.length),
+    samplesUsed: Math.min(sampleIndex, series.length),
     samplesExpected,
     peakFeedin,
     peakDelivery,
   }
 }
 
-/** Wat de gekozen pil als 100 % neemt, plus of dat een gemeten of een geschat getal is. */
+/** What the chosen pill treats as 100%, plus whether that number is measured or estimated. */
 export interface HeatScaleRef {
   readonly id: HeatScaleId
   readonly label: string
-  /** De noemer in kW. `null` = de pil kan niet gevuld worden; dan géén raster, maar een geschreven regel. */
+  /** The reference value in kW. `null` = this pill can't be filled; show a written line instead of a grid. */
   readonly ref_kW: number | null
-  /** Is deze noemer een gemeten waarde uit de bron, of een aanname van de engine? */
+  /** Is this reference a value the engine reports, or an assumption? */
   readonly known: boolean
-  /** Eén regel: waar dit getal vandaan komt. Gaat onder het raster. */
+  /** One line: where this number comes from. Goes under the grid. */
   readonly provenance: string
-  /** Gezet wanneer `ref_kW` null is: waarom deze schaal niets kan tonen. */
+  /** Set when `ref_kW` is null: why this scale can't show anything. */
   readonly blocked: string | null
 }
 
-/** De velden van `/results.netLoad` (en `/scope.netLoad`) die deze plaat nodig heeft. */
+/** The fields of `/results.netLoad` (and `/scope.netLoad`) this chart needs. */
 export interface HeatNetLoad {
   contractedDeliveryCapacity_kW?: number | null
   deliveryCapacityKnown?: boolean | null
@@ -197,23 +146,20 @@ export interface HeatNetLoad {
 }
 
 /**
- * De schaalgrens per pil, faithful f_makeHeatmapTrafo r.585-598.
- *
- *  • MAX    -> `max(max(0, LDC.getYMax()), abs(min(0, LDC.getYMin())))`. De engine serveert diezelfde twee
- *              uitersten al als `netLoad.peakDelivery_kW` / `peakFeedin_kW`; gemeten 26 jul kloppen die tot
- *              zes decimalen met de uitersten van `yearBalance_kW` (7155,689424 en 20304,491058), dus dit is
- *              hetzelfde getal langs een kortere weg. Zonder netLoad valt hij terug op de reeks zelf.
- *  • TRAFO  -> `connectionMetaData.getContractedDeliveryCapacity_kW()`. Let op: op gebiedsniveau meldt de
- *              engine `deliveryCapacityKnown: false`, dan is het een aanname en zégt het label dat ook.
- *  • FIVEKW -> 5. Een constante in de bron (r.588), geen meting.
+ * The scale reference per pill:
+ *  • MAX    — the larger of the engine's own peak offtake and peak feed-in. Falls back to scanning the
+ *             grid itself when `netLoad` isn't available.
+ *  • TRAFO  — the connection's contracted delivery capacity. At area level the engine may not know this
+ *             for certain, in which case it's an assumption and the label says so.
+ *  • FIVEKW — a fixed 5 kW, not a measurement.
  */
 export function heatScaleRef(
   id: HeatScaleId,
   netLoad: HeatNetLoad | null | undefined,
   grid: HeatGrid | null,
 ): HeatScaleRef {
-  const lk = HEAT_SCALES.find((s) => s.id === id)?.labelKey
-  const label = lk ? t(lk) : id
+  const labelKey = HEAT_SCALES.find((scale) => scale.id === id)?.labelKey
+  const label = labelKey ? t(labelKey) : id
 
   if (id === 'huis') {
     return {
@@ -223,8 +169,8 @@ export function heatScaleRef(
   }
 
   if (id === 'netcap') {
-    const cap = netLoad?.contractedDeliveryCapacity_kW
-    if (cap == null || !Number.isFinite(cap) || cap <= 0) {
+    const capacity = netLoad?.contractedDeliveryCapacity_kW
+    if (capacity == null || !Number.isFinite(capacity) || capacity <= 0) {
       return {
         id, label, ref_kW: null, known: false,
         provenance: '',
@@ -233,23 +179,23 @@ export function heatScaleRef(
     }
     const known = netLoad?.deliveryCapacityKnown === true
     return {
-      id, label, ref_kW: cap, known, blocked: null,
-      provenance: tf(known ? 'heat.prov.netcapKnown' : 'heat.prov.netcapEstimated', { cap: fmtKW(cap) }),
+      id, label, ref_kW: capacity, known, blocked: null,
+      provenance: tf(known ? 'heat.prov.netcapKnown' : 'heat.prov.netcapEstimated', { cap: fmtKW(capacity) }),
     }
   }
 
   // 'max'
-  const pd = numOrNull(netLoad?.peakDelivery_kW)
-  const pf = numOrNull(netLoad?.peakFeedin_kW)
+  const peakDelivery = numOrNull(netLoad?.peakDelivery_kW)
+  const peakFeedin = numOrNull(netLoad?.peakFeedin_kW)
   let ref: number | null = null
   let how = ''
-  if (pd != null || pf != null) {
-    ref = Math.max(Math.max(0, pd ?? 0), Math.abs(Math.min(0, -(pf ?? 0))))
+  if (peakDelivery != null || peakFeedin != null) {
+    ref = Math.max(Math.max(0, peakDelivery ?? 0), Math.abs(Math.min(0, -(peakFeedin ?? 0))))
     how = t('heat.how.fromCurve')
   } else if (grid) {
-    let hi = 0
-    for (const row of grid.cells) for (const c of row) if (c.samples > 0) hi = Math.max(hi, Math.abs(c.value_kW))
-    ref = hi > 0 ? hi : null
+    let highest = 0
+    for (const row of grid.cells) for (const cell of row) if (cell.samples > 0) highest = Math.max(highest, Math.abs(cell.value_kW))
+    ref = highest > 0 ? highest : null
     how = t('heat.how.fromGrid')
   }
   if (ref == null || ref <= 0) {
@@ -261,108 +207,93 @@ export function heatScaleRef(
   return { id, label, ref_kW: ref, known: true, blocked: null, provenance: tf('heat.prov.max', { ref: fmtKW(ref), how }) }
 }
 
-function numOrNull(v: number | null | undefined): number | null {
-  return v != null && Number.isFinite(v) ? v : null
+function numOrNull(value: number | null | undefined): number | null {
+  return value != null && Number.isFinite(value) ? value : null
 }
 
-/** Nederlandse duizendscheiding, kW erachter. */
-export function fmtKW(v: number): string {
-  return `${Math.round(v).toLocaleString('nl-NL')} kW`
+/** Dutch-locale thousands separator, kW suffix. */
+export function fmtKW(value: number): string {
+  return `${Math.round(value).toLocaleString('nl-NL')} kW`
 }
 
 /**
- * EXACTE PORT van `f_heatmapColorTrafo` (Functions.java r.652-707). De Java-cast `(int)` op een positief
- * getal kapt af, dus `Math.trunc`, niet `Math.round`.
+ * Two branches on the sign of the value:
+ *   value >= 0 (offtake)   white -> yellow -> orange -> red -> dark red
+ *   value <  0 (feed-in)   white -> green -> blue -> dark blue
+ * In both, ratio = |value| / reference, capped at 1.2 — anything above the reference lands on the saturated
+ * end color. Uses `Math.trunc` (not `Math.round`) to match the integer truncation the ramp is defined by.
  *
- * Twee takken, op het TEKEN van de waarde:
- *   value >= 0 (afname)         wit -> geel -> oranje -> rood -> donkerrood
- *   value <  0 (teruglevering)  wit -> groen -> blauw -> donkerblauw
- * en in beide takken loopt t = |waarde| / noemer, afgekapt op 1,2 — alles boven de noemer landt dus in de
- * verzadigde eindkleur.
- *
- * GEMETEN TEGEN DE PLAATJES (26 jul, mediaan van een 9x9-blokje per vakje, 288 vakjes per plaat):
- *   chrome_VgpVcDE14k.png ("5 kW huis")     288/288 vakjes exact #00007F. Port: t >= 1,2 -> b = trunc(255 x 0,5)
- *                                           = 127 -> #00007F. Klopt, en het bevestigt dat elk vakje in dit
- *                                           gebied negatief is (opwek overheerst) — anders was het donkerrood.
- *   chrome_qmJXWmlNVE.png ("Netcapaciteit") 114/288 vakjes exact #0000FF. Port: 0,9 <= t < 1,0 -> #0000FF.
- *   chrome_7bw5vvwDC5.png ("Max waarde")    o.a. #00D32B (59x). Port: t = 0,569 -> g = trunc(255 x 0,8275)
- *                                           = 211 = 0xD3, b = trunc(255 x 0,1725) = 43 = 0x2B. Klopt.
- * In alle drie de platen was g + b = 254 en r = 0 — de groen->blauw-tak, byte voor byte zoals de bron rekent.
- *
- * Geeft `null` als er geen noemer is: geen kleur is het eerlijke antwoord, geen grijs dat een waarde suggereert.
+ * Returns `null` when there's no reference: no color is the honest answer, not a gray that implies a value.
  */
 export function heatmapColor(value_kW: number, ref_kW: number | null): string | null {
   if (ref_kW == null || !(ref_kW > 0) || !Number.isFinite(value_kW)) return null
   let r: number, g: number, b: number
   if (value_kW >= 0) {
-    const t = Math.min(value_kW / ref_kW, 1.2) // r.657
-    if (t < 0.5) {            // wit -> geel
-      r = 255; g = 255; b = Math.trunc(255 * (1 - t / 0.5))
-    } else if (t < 0.9) {     // geel -> oranje
-      r = 255; g = Math.trunc(255 * (1 - ((t - 0.5) / 0.4) * 0.5)); b = 0
-    } else if (t < 1.0) {     // oranje -> rood
-      r = 255; g = Math.trunc(128 * (1 - (t - 0.9) / 0.1)); b = 0
-    } else {                  // rood -> donkerrood
-      r = Math.trunc(255 * (1 - Math.min((t - 1.0) / 0.2, 1.0) * 0.5)); g = 0; b = 0
+    const ratio = Math.min(value_kW / ref_kW, 1.2)
+    if (ratio < 0.5) {            // white -> yellow
+      r = 255; g = 255; b = Math.trunc(255 * (1 - ratio / 0.5))
+    } else if (ratio < 0.9) {     // yellow -> orange
+      r = 255; g = Math.trunc(255 * (1 - ((ratio - 0.5) / 0.4) * 0.5)); b = 0
+    } else if (ratio < 1.0) {     // orange -> red
+      r = 255; g = Math.trunc(128 * (1 - (ratio - 0.9) / 0.1)); b = 0
+    } else {                  // red -> dark red
+      r = Math.trunc(255 * (1 - Math.min((ratio - 1.0) / 0.2, 1.0) * 0.5)); g = 0; b = 0
     }
   } else {
-    const t = Math.min(Math.abs(value_kW) / ref_kW, 1.2) // r.681
-    if (t < 0.5) {            // wit -> groen
-      r = Math.trunc(255 * (1 - t / 0.5)); g = 255; b = Math.trunc(255 * (1 - t / 0.5))
-    } else if (t < 0.9) {     // groen -> blauw
-      r = 0; g = Math.trunc(255 * (1 - (t - 0.5) / 0.4)); b = Math.trunc((255 * (t - 0.5)) / 0.4)
-    } else if (t < 1.0) {     // blauw
+    const ratio = Math.min(Math.abs(value_kW) / ref_kW, 1.2)
+    if (ratio < 0.5) {            // white -> green
+      r = Math.trunc(255 * (1 - ratio / 0.5)); g = 255; b = Math.trunc(255 * (1 - ratio / 0.5))
+    } else if (ratio < 0.9) {     // green -> blue
+      r = 0; g = Math.trunc(255 * (1 - (ratio - 0.5) / 0.4)); b = Math.trunc((255 * (ratio - 0.5)) / 0.4)
+    } else if (ratio < 1.0) {     // blue
       r = 0; g = 0; b = 255
-    } else {                  // donkerblauw
-      r = 0; g = 0; b = Math.trunc(255 * (1 - Math.min((t - 1.0) / 0.2, 1.0) * 0.5))
+    } else {                  // dark blue
+      r = 0; g = 0; b = Math.trunc(255 * (1 - Math.min((ratio - 1.0) / 0.2, 1.0) * 0.5))
     }
   }
   return `#${hex2(r)}${hex2(g)}${hex2(b)}`
 }
 
-function hex2(v: number): string {
-  return Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')
+function hex2(value: number): string {
+  return Math.max(0, Math.min(255, value)).toString(16).padStart(2, '0')
 }
 
 /**
- * Is dit vakje licht genoeg dat zwarte letters erop leesbaar zijn? Relatieve luminantie (WCAG), niet de hue —
- * zo blijft het teken in de cel leesbaar zonder van kleur af te hangen.
+ * Is this cell light enough that black text reads on it? Uses relative luminance (WCAG), not hue, so the
+ * sign in the cell stays readable independent of color.
  */
 export function heatCellTextIsDark(fill: string | null): boolean {
   if (!fill || fill.length !== 7) return true
-  const c = [1, 3, 5].map((i) => {
-    const s = parseInt(fill.slice(i, i + 2), 16) / 255
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+  const channels = [1, 3, 5].map((offset) => {
+    const channel = parseInt(fill.slice(offset, offset + 2), 16) / 255
+    return channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4)
   })
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.42
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2] > 0.42
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// LEGENDA — woorden en getallen, niet kleur alleen.
-//
-// Auke is kleurenblind, en deze ramp is daar het schoolvoorbeeld van: de GROOTTE zit in de lichtheid (wit = niets,
-// verzadigd = vol), en dat is kleurenblind-veilig omdat lichtheid geen kleurkanaal is. Het TEKEN zit alleen in de
-// kleurfamilie — groen/blauw tegen geel/rood — en dat is precies de rood-groenverwarring. Daarom draagt elk vakje
-// ook een '+' of '-' (zie de component) en noemt elke band hieronder haar eigen woorden en getallen.
+// Legend — words and numbers, not color alone. Magnitude lives in lightness (white = nothing, saturated =
+// full), which is colorblind-safe since lightness isn't a color channel. Sign lives only in the color
+// family (green/blue vs. yellow/red), which IS the red-green confusion — so each cell also carries a '+'
+// or '-' (see the component), and every band below names its own words and numbers.
 
 export interface HeatBand {
-  /** 'feedin' (waarde < 0) of 'delivery' (waarde >= 0). */
+  /** 'feedin' (value < 0) or 'delivery' (value >= 0). */
   readonly sign: 'feedin' | 'delivery'
-  /** Onder- en bovengrens als fractie van de noemer; `toPct` null = "en hoger". */
+  /** Lower and upper bound as a fraction of the reference; `toPct` null = "and above". */
   readonly fromPct: number
   readonly toPct: number | null
-  /** Voorbeeldkleur midden in de band, uit dezelfde functie als de vakjes. */
+  /** Sample color from the middle of this band, from the same function the cells use. */
   readonly color: string
-  /** Woorden: wat deze band betekent. */
+  /** Words: what this band means. */
   readonly words: string
-  /** Getallen: het kW-bereik van deze band bij de huidige noemer. */
+  /** Numbers: this band's kW range at the current reference. */
   readonly range: string
 }
 
-/** De vier banden per teken, met hun kW-grenzen bij deze noemer. Knikpunten uit de bron: 0,5 / 0,9 / 1,0 / 1,2. */
+/** The four bands per sign, with their kW bounds at this reference. Breakpoints: 0.5 / 0.9 / 1.0 / 1.2. */
 export function heatBands(ref_kW: number | null): readonly HeatBand[] {
   if (ref_kW == null || !(ref_kW > 0)) return []
-  const kw = (p: number) => Math.round(ref_kW * p).toLocaleString('nl-NL')
+  const formatKw = (fraction: number) => Math.round(ref_kW * fraction).toLocaleString('nl-NL')
   const band = (
     sign: 'feedin' | 'delivery', fromPct: number, toPct: number | null, at: number, words: string,
   ): HeatBand => ({
@@ -372,8 +303,8 @@ export function heatBands(ref_kW: number | null): readonly HeatBand[] {
     color: heatmapColor(sign === 'feedin' ? -ref_kW * at : ref_kW * at, ref_kW) ?? '#ffffff',
     words,
     range: toPct == null
-      ? `vanaf ${kw(fromPct)} kW`
-      : `${kw(fromPct)} – ${kw(toPct)} kW`,
+      ? `vanaf ${formatKw(fromPct)} kW`
+      : `${formatKw(fromPct)} – ${formatKw(toPct)} kW`,
   })
   return [
     band('delivery', 1.0, null, 1.25, t('heat.band.deliveryOver')),
@@ -387,128 +318,123 @@ export function heatBands(ref_kW: number | null): readonly HeatBand[] {
   ]
 }
 
-/** Welke banden in dit raster daadwerkelijk voorkomen — een legenda die kleuren toont die er niet zijn, liegt. */
+/** Which bands actually occur in this grid — a legend showing colors that aren't present would be misleading. */
 export function heatBandsPresent(grid: HeatGrid | null, ref_kW: number | null): readonly HeatBand[] {
   const all = heatBands(ref_kW)
   if (!grid || ref_kW == null || !(ref_kW > 0)) return all
-  return all.filter((b) => {
+  return all.filter((band) => {
     for (const row of grid.cells) {
-      for (const c of row) {
-        if (c.samples === 0) continue
-        const isFeedin = c.value_kW < 0
-        if ((b.sign === 'feedin') !== isFeedin) continue
-        const t = Math.abs(c.value_kW) / ref_kW
-        if (t >= b.fromPct && (b.toPct == null ? true : t < b.toPct)) return true
+      for (const cell of row) {
+        if (cell.samples === 0) continue
+        const isFeedin = cell.value_kW < 0
+        if ((band.sign === 'feedin') !== isFeedin) continue
+        const ratio = Math.abs(cell.value_kW) / ref_kW
+        if (ratio >= band.fromPct && (band.toPct == null ? true : ratio < band.toPct)) return true
       }
     }
     return false
   })
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// ECHARTS-OPTIE — native heatmap-serie.
+// ECharts option — native heatmap series.
 
-/** Hoe een vakje zijn tekst draagt: het teken (kleurenblind-vangnet) of de hele waarde. */
+/** How a cell carries its text: the sign (colorblind fallback) or the full value. */
 export type HeatCellText = 'sign' | 'value'
 
 function chartFont(): number {
-  const v = parseFloat(cssVar('--lux-text-xs') || '')
-  return Number.isFinite(v) && v > 0 ? v : 12
+  const parsed = parseFloat(cssVar('--lux-text-xs') || '')
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 12
 }
 
-/** kW compact: MW met één decimaal zodra het duizenden worden, anders hele kW. */
-export function fmtCompact(v: number): string {
-  const a = Math.abs(v)
-  if (a >= 1000) return `${(v / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} MW`
-  return `${Math.round(v).toLocaleString('nl-NL')} kW`
+/** Compact kW: MW with one decimal once values reach the thousands, otherwise whole kW. */
+export function fmtCompact(value: number): string {
+  const absolute = Math.abs(value)
+  if (absolute >= 1000) return `${(value / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} MW`
+  return `${Math.round(value).toLocaleString('nl-NL')} kW`
 }
 
 export interface HeatOptionArgs {
   readonly grid: HeatGrid
   readonly ref: HeatScaleRef
-  /** Tekst in de vakjes. Bij 'sign' alleen '+'/'-', bij 'value' de waarde compact. */
+  /** Text in the cells. 'sign' shows only '+'/'-', 'value' shows the compact value. */
   readonly cellText: HeatCellText
-  /** Breedte van het paneel in px; bepaalt of er nog tekst in een vakje past. */
+  /** Panel width in px; decides whether text still fits in a cell. */
   readonly widthPx: number
 }
 
-/** Ruimte links voor de maandnamen; ook de component rekent hiermee, vandaar één constante. */
+/** Space reserved on the left for month names; the component uses the same constant. */
 const GRID_LEFT = 78
 
-/** Hoe breed één vakje wordt bij deze paneelbreedte. */
+/** How wide one cell becomes at this panel width. */
 export function heatCellWidth(widthPx: number): number {
   return Math.max(0, (widthPx - GRID_LEFT - 12) / 24)
 }
 
 /**
- * Past de gevraagde tekst nog in een vakje? Eén regel voor zowel de optiebouwer als de component, zodat het
- * schakelaartje in de component nooit een dode knop is: past het niet, dan zégt de component dat.
- * Een teken is één letter (>= 13 px), een waarde als "-20,3 MW" heeft er ruim veertig nodig.
+ * Does the requested text still fit in a cell? One rule shared by the option builder and the component,
+ * so the component's text-mode toggle is never a dead control. A sign is one character (>= 13px); a value
+ * like "-20.3 MW" needs upward of forty.
  */
 export function heatCellTextFits(widthPx: number, cellText: HeatCellText): boolean {
-  const w = heatCellWidth(widthPx)
-  return cellText === 'value' ? w >= 40 : w >= 13
+  const cellWidth = heatCellWidth(widthPx)
+  return cellText === 'value' ? cellWidth >= 40 : cellWidth >= 13
 }
 
 /**
- * Een kleurenlijst langs de ECHTE ramp, van -noemer (links) naar +noemer (rechts), voor de `visualMap` hieronder.
- * Wordt alleen gebruikt als terugvaloptie; de vakjes krijgen hun kleur per stuk uit `heatmapColor`.
+ * A color list along the real ramp, from -reference (left) to +reference (right), for the `visualMap`
+ * below. Used only as a fallback path; individual cells get their color from `heatmapColor`.
  */
-function rampStops(ref_kW: number, n = 41): string[] {
+function rampStops(ref_kW: number, stopCount = 41): string[] {
   const out: string[] = []
-  for (let i = 0; i < n; i++) {
-    const v = -ref_kW + (2 * ref_kW * i) / (n - 1)
-    out.push(heatmapColor(v, ref_kW) ?? '#ffffff')
+  for (let i = 0; i < stopCount; i++) {
+    const value = -ref_kW + (2 * ref_kW * i) / (stopCount - 1)
+    out.push(heatmapColor(value, ref_kW) ?? '#ffffff')
   }
   return out
 }
 
 /**
- * De optie voor een native ECharts `heatmap`-serie.
+ * The option for a native ECharts `heatmap` series.
  *
- * De kleur van een vakje komt PER VAKJE uit `heatmapColor`, want de ramp van het origineel is per teken een
- * andere piecewise functie met een harde witte bodem; een `visualMap` interpoleert in zijn eigen ruimte en zou
- * die knikpunten afronden. Per-vakje `itemStyle.color` wint van de visualMap-kleur (gemeten: zie hieronder), dus
- * de exacte port blijft de baas.
+ * Each cell's color comes from `heatmapColor` individually, not from ECharts' own color interpolation:
+ * the ramp is a different piecewise function per sign with a hard white floor, and an interpolated
+ * `visualMap` would round off those breakpoints. Per-cell `itemStyle.color` wins over the visualMap color,
+ * so the exact ramp stays in control.
  *
- * ER MOET TOCH EEN `visualMap` IN, en dat is geen sierstuk: ECharts 6 gooit in HeatmapView.render
- * (node_modules/echarts/lib/chart/heatmap/HeatmapView.js r.109-113) `Error: Heatmap must use with visualMap`
- * zodra een heatmap-serie geen visualMap heeft die hem als doel heeft. Die throw zit achter
- * `process.env.NODE_ENV !== 'production'`, dus zonder deze component-regel zou de plaat in de dev-server
- * stukslaan en in een productiebuild wél werken — precies de fout die je niet wilt vinden op een demo.
- * Gemeten 26 jul met de echte echarts 6.1.0 in SSR/SVG-modus: zonder visualMap gooit hij, met de visualMap
- * hieronder rendert hij, en de 288 rect-vulkleuren zijn dan byte-voor-byte gelijk aan `heatmapColor`.
- * Hij staat op `show: false` omdat de legenda onder het raster het werk in woorden en getallen doet.
+ * A `visualMap` is still required, even though it's invisible (`show: false`) and the legend under the
+ * grid does the explaining: ECharts throws in development mode if a heatmap series has no visualMap
+ * targeting it — silently working in production but crashing the dev server, which is the wrong place to
+ * find that out. Its own color list follows the same ramp, so the required-but-unused fallback path can't
+ * produce a different-looking chart than the real one.
  *
- * Januari staat boven (`inverse: true` op een category-y-as), zoals in chrome_7bw5vvwDC5.png.
+ * January is on top (`inverse: true` on the category y-axis).
  */
 export function netloadHeatmapOption(args: HeatOptionArgs) {
   const { grid, ref, cellText, widthPx } = args
-  const fs = chartFont()
+  const fontSize = chartFont()
   const text = cssVar('--lux-text') || '#1d1d1b'
   const faint = cssVar('--lux-text-faint') || '#6a6862'
   const border = cssVar('--lux-border') || '#cfe1e0'
 
-  // Past er nog tekst in? Rasterbreedte = paneel min de maandkolom en een marge, gedeeld door 24.
   const left = GRID_LEFT
-  const cellW = heatCellWidth(widthPx)
+  const cellWidth = heatCellWidth(widthPx)
   const showText = heatCellTextFits(widthPx, cellText)
 
   const data = [] as Array<Record<string, unknown>>
   for (const row of grid.cells) {
-    for (const c of row) {
-      if (c.samples === 0) continue // geen data = geen vakje, geen kleur
-      const fill = heatmapColor(c.value_kW, ref.ref_kW)
+    for (const cell of row) {
+      if (cell.samples === 0) continue // no data = no cell, no color
+      const fill = heatmapColor(cell.value_kW, ref.ref_kW)
       data.push({
-        value: [c.hour, c.month, c.value_kW],
+        value: [cell.hour, cell.month, cell.value_kW],
         itemStyle: { color: fill ?? 'transparent', borderColor: border, borderWidth: 0.5 },
         label: {
           show: showText,
           color: heatCellTextIsDark(fill) ? '#1d1d1b' : '#ffffff',
-          fontSize: Math.max(9, fs - 3),
+          fontSize: Math.max(9, fontSize - 3),
           formatter: () => (cellText === 'value'
-            ? `${c.value_kW < 0 ? '-' : '+'}${fmtCompact(Math.abs(c.value_kW))}`
-            : (c.value_kW < 0 ? '-' : '+')),
+            ? `${cell.value_kW < 0 ? '-' : '+'}${fmtCompact(Math.abs(cell.value_kW))}`
+            : (cell.value_kW < 0 ? '-' : '+')),
         },
       })
     }
@@ -516,30 +442,29 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
 
   return {
     animation: false,
-    textStyle: { fontFamily: 'inherit', color: text, fontSize: fs },
+    textStyle: { fontFamily: 'inherit', color: text, fontSize },
     grid: { left, right: 12, top: 10, bottom: 34 },
     tooltip: {
       trigger: 'item',
       backgroundColor: cssVar('--lux-overlay') || '#ffffff',
       borderColor: cssVar('--lux-border-strong') || '#55554f',
-      textStyle: { color: text, fontSize: fs },
-      formatter: (p: { value: [number, number, number] }) => {
-        const [h, m, v] = p.value
-        const pct = ref.ref_kW ? (Math.abs(v) / ref.ref_kW) * 100 : null
-        const woord = t(v < 0 ? 'common.feedin' : 'common.offtake')
-        const hh = `${String(h).padStart(2, '0')}:00 – ${String((h + 1) % 24).padStart(2, '0')}:00`
+      textStyle: { color: text, fontSize },
+      formatter: (params: { value: [number, number, number] }) => {
+        const [hour, month, value] = params.value
+        const percent = ref.ref_kW ? (Math.abs(value) / ref.ref_kW) * 100 : null
+        const word = t(value < 0 ? 'common.feedin' : 'common.offtake')
+        const hourRange = `${String(hour).padStart(2, '0')}:00 – ${String((hour + 1) % 24).padStart(2, '0')}:00`
         const lines = [
-          `<b>${heatMonths()[m]}</b>, ${hh}`,
-          tf('heat.tooltipValue', { word: woord, kW: Math.round(Math.abs(v)).toLocaleString('nl-NL') }),
+          `<b>${heatMonths()[month]}</b>, ${hourRange}`,
+          tf('heat.tooltipValue', { word, kW: Math.round(Math.abs(value)).toLocaleString('nl-NL') }),
         ]
-        if (pct != null) {
-          // Bij "5 kW huis" loopt een percentage in de honderdduizenden ("406.090 %") en dan zegt het niets meer;
-          // vanaf duizend procent is het veelvoud de leesbare vorm. Zelfde getal, andere eenheid.
-          const est = ref.known ? '' : t('heat.estimatedSuffix')
-          // Niet lowercasen: dat maakt van "5 kW huis" een "5 kw huis", en kW is een eenheid.
-          lines.push(pct >= 1000
-            ? tf('heat.tooltipMultiple', { x: (pct / 100).toLocaleString('nl-NL', { maximumFractionDigits: 0 }), label: ref.label, est })
-            : tf('heat.tooltipPercent', { pct: pct.toLocaleString('nl-NL', { maximumFractionDigits: pct >= 100 ? 0 : 1 }), label: ref.label, est }))
+        if (percent != null) {
+          // Against the 5kW-house scale a percentage can run into the hundreds of thousands and stop being
+          // readable; past 1000% a multiple ("400x") reads better for the same number.
+          const estimatedSuffix = ref.known ? '' : t('heat.estimatedSuffix')
+          lines.push(percent >= 1000
+            ? tf('heat.tooltipMultiple', { x: (percent / 100).toLocaleString('nl-NL', { maximumFractionDigits: 0 }), label: ref.label, est: estimatedSuffix })
+            : tf('heat.tooltipPercent', { pct: percent.toLocaleString('nl-NL', { maximumFractionDigits: percent >= 100 ? 0 : 1 }), label: ref.label, est: estimatedSuffix }))
         }
         lines.push(`<span style="opacity:.7">${t('heat.strongestInCell')}</span>`)
         return lines.join('<br>')
@@ -547,28 +472,27 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
     },
     xAxis: {
       type: 'category',
-      data: Array.from({ length: 24 }, (_, h) => String(h)),
+      data: Array.from({ length: 24 }, (_, hour) => String(hour)),
       name: t('heat.axisHourOfDay'),
       nameLocation: 'middle',
       nameGap: 22,
-      nameTextStyle: { color: faint, fontSize: fs },
+      nameTextStyle: { color: faint, fontSize },
       axisLine: { lineStyle: { color: border } },
       axisTick: { show: false },
-      axisLabel: { color: faint, fontSize: Math.max(9, fs - 2), interval: cellW >= 16 ? 0 : 1 },
+      axisLabel: { color: faint, fontSize: Math.max(9, fontSize - 2), interval: cellWidth >= 16 ? 0 : 1 },
       splitArea: { show: false },
     },
     yAxis: {
       type: 'category',
-      // Januari boven, december onder — de leesrichting van het origineel.
+      // January on top, December on the bottom.
       data: heatMonths(),
       inverse: true,
       axisLine: { lineStyle: { color: border } },
       axisTick: { show: false },
-      axisLabel: { color: faint, fontSize: Math.max(9, fs - 2) },
+      axisLabel: { color: faint, fontSize: Math.max(9, fontSize - 2) },
       splitArea: { show: false },
     },
-    // Verplicht voor een heatmap-serie (zie de kop van deze functie). Onzichtbaar, en zijn kleurenlijst volgt
-    // dezelfde ramp, zodat ook de terugvalweg geen andere plaat oplevert.
+    // Required for a heatmap series (see the function doc above); invisible, colors follow the same ramp.
     visualMap: {
       show: false,
       type: 'continuous',

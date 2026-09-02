@@ -127,7 +127,7 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
     requiresResults: false, inFallbackFor: [], sourceNoteKey: 'map.overlay.custom.note2' },
 ] as const
 
-const byId: ReadonlyMap<MapOverlay, OverlayDef> = new Map(OVERLAY_REGISTRY.map((o) => [o.id, o]))
+const byId: ReadonlyMap<MapOverlay, OverlayDef> = new Map(OVERLAY_REGISTRY.map((def) => [def.id, def]))
 
 export function overlayDef(id: MapOverlay): OverlayDef {
   const def = byId.get(id)
@@ -166,7 +166,7 @@ export function loadedOverlays(
     ordered = activeMapOverlayTypes.filter((id) => byId.has(id))
     if (!ordered.includes('DEFAULT')) ordered.unshift('DEFAULT')
   } else {
-    ordered = OVERLAY_REGISTRY.filter((o) => o.inFallbackFor.includes(projectType)).map((o) => o.id)
+    ordered = OVERLAY_REGISTRY.filter((def) => def.inFallbackFor.includes(projectType)).map((def) => def.id)
     if (!ordered.includes('DEFAULT')) ordered.unshift('DEFAULT')
   }
   if (ordered.length > MAP_OVERLAY_SLOTS) ordered = ordered.slice(0, MAP_OVERLAY_SLOTS)
@@ -192,8 +192,8 @@ export function parseActiveMapOverlayTypes(raw: unknown): MapOverlay[] | null {
   if (!Array.isArray(raw)) return null
   const seen = new Set<MapOverlay>()
   const out: MapOverlay[] = []
-  for (const v of raw) {
-    const id = String(v) as MapOverlay
+  for (const value of raw) {
+    const id = String(value) as MapOverlay
     if (!byId.has(id) || seen.has(id)) continue
     seen.add(id)
     out.push(id)
@@ -222,7 +222,7 @@ const widthFor = (rank: number): number => 0.6 + rank * 0.55
 
 function ramp(bounds: readonly number[], classes: number, unit: string, decimals = 0): OverlayBucket[] {
   // bounds = the n-1 cut points; produces `classes` buckets.
-  const fmt = (n: number) => n.toLocaleString('nl-NL', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+  const fmt = (value: number) => value.toLocaleString('nl-NL', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
   const out: OverlayBucket[] = []
   for (let i = 0; i < classes; i++) {
     const min = i === 0 ? 0 : bounds[i - 1]
@@ -273,8 +273,8 @@ export function bucketsFor(overlay: MapOverlay, projectType: ProjectType): reado
       // The source's own classes, in their own order: A is best. A ninth class is deliberately absent -
       // NONE/UNKNOWN is not a bucket, it is painted as "onbekend" like any missing value (bucketOf returns
       // null), so an unlabelled building can never be mistaken for a labelled one.
-      return ENERGY_LABEL_ORDER.map((label, i) => ({
-        rank: i + 1, min: i, max: i + 1, lineWidth: widthFor(i + 1), label,
+      return ENERGY_LABEL_ORDER.map((label, index) => ({
+        rank: index + 1, min: index, max: index + 1, lineWidth: widthFor(index + 1), label,
       }))
     case 'PARKING_TYPE':
       // The five `OL_ParkingSpaceType` classes of the PARKING SPACES — see PARKING_SPACE_TYPES below.
@@ -287,11 +287,11 @@ export function bucketsFor(overlay: MapOverlay, projectType: ProjectType): reado
       // legend (which is what "eigen oprit / openbaar parkeren / geen woning" was): it lands on these very
       // classes, via `parkingOrdinalOfBuilding` below. Buildings come from the project's Buildings sheet
       // (`private_parking` -> GCHouse.p_eigenOprit), parking polygons from its ParkingSpaces sheet.
-      return PARKING_SPACE_TYPES.map((type, i) => ({
-        rank: i + 1,
-        min: i,
-        max: i + 1,
-        lineWidth: widthFor(i + 1),
+      return PARKING_SPACE_TYPES.map((type, index) => ({
+        rank: index + 1,
+        min: index,
+        max: index + 1,
+        lineWidth: widthFor(index + 1),
         label: t(PARKING_SPACE_LABEL_KEYS[type]),
       }))
     case 'CUSTOM':
@@ -363,10 +363,10 @@ const PARKING_SPACE_LABEL_KEYS: Readonly<Record<ParkingSpaceType, LabelKey>> = {
 export function parkingOrdinalOfBuilding(eigenOpritValues: readonly unknown[]): number | null {
   let sawHouse = false
   let sawPublic = false
-  for (const v of eigenOpritValues) {
-    if (v == null) continue          // not a house, or the row says nothing
+  for (const value of eigenOpritValues) {
+    if (value == null) continue          // not a house, or the row says nothing
     sawHouse = true
-    if (v === false) sawPublic = true
+    if (value === false) sawPublic = true
   }
   if (!sawHouse) return null
   return PARKING_SPACE_TYPES.indexOf(sawPublic ? 'PUBLIC' : 'PRIVATE')
@@ -382,21 +382,21 @@ const BUILD_YEAR_CUTS = [1945, 1975, 1992, 2005] as const
 export function ordinalOf(overlay: MapOverlay, value: unknown): number | null {
   switch (overlay) {
     case 'ENERGY_LABEL': {
-      const i = ENERGY_LABEL_ORDER.indexOf(String(value ?? '') as (typeof ENERGY_LABEL_ORDER)[number])
-      return i < 0 ? null : i        // NONE / UNKNOWN / missing -> onbekend, never a class
+      const index = ENERGY_LABEL_ORDER.indexOf(String(value ?? '') as (typeof ENERGY_LABEL_ORDER)[number])
+      return index < 0 ? null : index        // NONE / UNKNOWN / missing -> onbekend, never a class
     }
     case 'PARKING_TYPE': {
       // `/geo.parkingSpaces[].type`. A space whose type column the project left empty is NOT class 1: it
       // returns null and paints as "onbekend", the rule every other categorical overlay follows.
-      const i = PARKING_SPACE_TYPES.indexOf(String(value ?? '') as ParkingSpaceType)
-      return i < 0 ? null : i
+      const index = PARKING_SPACE_TYPES.indexOf(String(value ?? '') as ParkingSpaceType)
+      return index < 0 ? null : index
     }
     case 'CUSTOM': {
-      const y = typeof value === 'number' ? value : Number(value)
-      if (!Number.isFinite(y) || y <= 0) return null
-      let i = 0
-      while (i < BUILD_YEAR_CUTS.length && y >= BUILD_YEAR_CUTS[i]) i++
-      return i
+      const year = typeof value === 'number' ? value : Number(value)
+      if (!Number.isFinite(year) || year <= 0) return null
+      let index = 0
+      while (index < BUILD_YEAR_CUTS.length && year >= BUILD_YEAR_CUTS[index]) index++
+      return index
     }
     default:
       return null
@@ -411,8 +411,8 @@ export function isCategorical(overlay: MapOverlay): boolean {
 /** Which bucket a value falls in — returns null when there is no value (painted as "onbekend", never bucket 1). */
 export function bucketOf(value: number | null | undefined, buckets: readonly OverlayBucket[]): OverlayBucket | null {
   if (value == null || !Number.isFinite(value)) return null
-  for (const b of buckets) {
-    if (value >= b.min && (b.max == null || value < b.max)) return b
+  for (const bucket of buckets) {
+    if (value >= bucket.min && (bucket.max == null || value < bucket.max)) return bucket
   }
   return null
 }
@@ -423,5 +423,5 @@ export function bucketOf(value: number | null | undefined, buckets: readonly Ove
 
 /** Honest counter for the session report: how many of the 8 enum values this frontend actually paints. */
 export function servedOverlayCount(): { total: number; served: number } {
-  return { total: OVERLAY_REGISTRY.length, served: OVERLAY_REGISTRY.filter((o) => o.served).length }
+  return { total: OVERLAY_REGISTRY.length, served: OVERLAY_REGISTRY.filter((def) => def.served).length }
 }

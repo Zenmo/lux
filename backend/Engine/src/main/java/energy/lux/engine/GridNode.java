@@ -9,6 +9,7 @@ import static java.lang.Math.min;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import energy.lux.engine.actors.*;
+import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.datastructures.ZeroAccumulator;
 import energy.lux.engine.energyassets.*;
@@ -117,7 +118,7 @@ public class GridNode extends Agent {
     public boolean b_transportBufferValid;
     public double p_longitude;
     public double p_latitude;
-    public String p_GISRegionString;
+    public GIS_Object gisObject;
     public String p_serviceAreaGisRegionString;
     public String p_description;
     public boolean p_realCapacityAvailable;

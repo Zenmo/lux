@@ -44,6 +44,9 @@ public class BuildingData {
 	Double latitude;
 	Double longitude;
 	String polygon;
+	/** LoD2.2 shell as MULTIPOLYGON Z WKT; The 3D sibling of polygon; null when absent. */
+	String polygon_3d;
+	java.util.List<RoofSurfaceData> roof_surfaces;
 
 	//Heating customizability
 	OL_GridConnectionHeatingType heating_type;

@@ -94,3 +94,18 @@ tasks.register<JavaExec>("runCatalogServer") {
     classpath = sourceSets["main"].runtimeClasspath
     standardInput = System.`in`
 }
+
+// demo/secrets.env is gitignored and holds the Vallum credentials. Every JavaExec task in this build
+// gets its entries as environment variables, so System.getenv("VALLUM_CLIENT_ID") resolves in a plain
+// `gradlew runX` without a shell wrapper. Absent file -> empty map, so a checkout without secrets still builds.
+val secretsEnv: Map<String, String> = projectDir.parentFile.resolve("secrets.env").let { file ->
+    if (!file.exists()) emptyMap() else file.readLines()
+        .map { it.trim().removePrefix("export ").trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") && it.contains("=") }
+        .associate { line -> line.substringBefore('=').trim() to line.substringAfter('=').trim().removeSurrounding("\"").removeSurrounding("'") }
+}
+
+// Applied here rather than per task so any JavaExec added later inherits the credentials automatically.
+tasks.withType<JavaExec>().configureEach {
+    environment(secretsEnv)
+}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import ChartPanel from './ChartPanel.svelte'
+  import ChartLegend from './ChartLegend.svelte'
   import InfoPopover from '../common/InfoPopover.svelte'
   import SegmentedControl from '../common/SegmentedControl.svelte'
   import CapexConfigModal from '../input/CapexConfigModal.svelte'
@@ -16,7 +17,7 @@
     energyCostsOption, energyCostsTotals, capexOpexKpis, connectionCostsOption, totalCostsOption,
     monthlyBalanceOption, assetFlowsOption, hasAssetFlows, weekDaySlice,
     gtoOption, gelijktijdigheidOption, gtoSaving, seriesName, weekMembersOption, dayMembersOption,
-    yearFlowsOption, yearFlowSeries, hasYearFlows, yearFlowsZoomable, assetFlowLabel, assetFlowColorVar,
+    yearFlowsOption, yearFlowSeries, hasYearFlows, yearFlowsZoomable, storeTotalAssetFlows, assetFlowLabel, assetFlowColorVar,
     weekFlowsOption, dayFlowsOption, weekFlowSeries, hasWeekFlows,
     type NetLoadMode, type WeekSlice, type TotalsCarrier, type SankeyData, type NetLoadData,
     type BatteriesData, type BatteryMode, type Co2Data, type CostsData, type AssetFlow,
@@ -30,7 +31,8 @@
     stateOf, optionsOf, currentOpt, ensure, pick, pickPage, pickViewPage, pageOpt, sameSel, modeOptions,
     chartOptions, optDead, viewsFor, viewOptionsFor, viewOptId } from '../../resultsBar'
   import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
-    windowBars, flowLegendRows, gridCurveRows, gridMasksFor, type BarSpec, type NetStats } from '../../resultsData'
+    windowBars, flowLegendRows, gridCurveRows, gridMasksFor, periodShape, fixedWeeksOf, fixedDayIndex,
+    type BarSpec, type NetStats } from '../../resultsData'
 
   // ── What this column reads ────────────────────────────────────────────────────────────────────────────
   // Its data comes from the TYPESAFE API: `GET /results-data`, whose shape is the Kotlin `ResultsData` in
@@ -42,7 +44,7 @@
   // `public/data/<dataset>.json` snapshot the app falls back to when no engine is running — same field
   // names, no second shape. A nominal import would reject the snapshot and take offline mode with it.
   interface TimeParams { steps: number; timeStep_h: number; runEndTime_h: number }
-  interface GridRow { id?: string; scope?: string; [k: string]: unknown }
+  interface GridRow { id?: string; scope?: string; [key: string]: unknown }
   /** The four KPI rows this column prints — and, in `baseline`, compares against. */
   interface KpiRows {
     totalElectricityConsumed_MWh?: number | null
@@ -111,24 +113,26 @@
         : '',
   )
 
-  const k = $derived(data.kpis)
+  const kpis = $derived(data.kpis)
   const timeStep = $derived(data.timeParameters?.timeStep_h ?? 0.25)
   const isFullYear = $derived((data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760)
   const bal = $derived(data.yearBalance_kW ?? [])
-  const ecCarriers = $derived<string[]>((data.costs?.energy?.carriers ?? []).map((c) => c.carrier ?? ''))
-  const co2Carriers = $derived<string[]>((data.co2?.carriers ?? []).map((c) => c.carrier ?? ''))
-  const ctx = $derived<DimCtx>({ ecCarriers, co2Carriers, fullYear: isFullYear })
+  const ecCarriers = $derived<string[]>((data.costs?.energy?.carriers ?? []).map((carrierRow) => carrierRow.carrier ?? ''))
+  const co2Carriers = $derived<string[]>((data.co2?.carriers ?? []).map((carrierRow) => carrierRow.carrier ?? ''))
+  const fullAssetFlows = $derived(storeTotalAssetFlows(data.assetFlows))
+  const fixedWeeks = $derived(fixedWeeksOf(data.batteries))
+  const ctx = $derived<DimCtx>({ ecCarriers, co2Carriers, fullYear: isFullYear, storeTotalAssetFlows: fullAssetFlows })
 
   function deltaText(key: keyof KpiRows, fmt: (n: number) => string, ppMode = false): string {
     if (!baseline || data.scenario === 'Huidige situatie') return ''
-    const cur = k[key], base = baseline[key]
+    const cur = kpis[key], base = baseline[key]
     if (cur == null || base == null) return ''
-    const d = ppMode ? (cur - base) * 100 : cur - base
-    if (Math.abs(d) < (ppMode ? 0.05 : 0.5)) return ''
-    return (d > 0 ? '+' : '−') + fmt(Math.abs(d)) + (ppMode ? ' pp' : '')
+    const delta = ppMode ? (cur - base) * 100 : cur - base
+    if (Math.abs(delta) < (ppMode ? 0.05 : 0.5)) return ''
+    return (delta > 0 ? '+' : '−') + fmt(Math.abs(delta)) + (ppMode ? ' pp' : '')
   }
 
-  // ---- selection: preview-then-commit, the variant-14 rule ----------------------------------------------
+  // ---- selection: preview-then-commit ----------------------------------------------------------------
   let sel = $state<Sel>({ ...DEFAULT_SEL })
   let committed = $state<Sel>({ ...DEFAULT_SEL })
   let openDim = $state<Dim | 'search' | null>(null)
@@ -136,11 +140,11 @@
   const chartDef = $derived(chartById(sel.chart))
 
   $effect(() => {
-    const c = ctx
-    const s2 = ensure(sel, c)
-    if (!sameSel(s2, sel)) sel = s2
-    const c2 = ensure(committed, c)
-    if (!sameSel(c2, committed)) committed = c2
+    const ctxNow = ctx
+    const nextSel = ensure(sel, ctxNow)
+    if (!sameSel(nextSel, sel)) sel = nextSel
+    const nextCommitted = ensure(committed, ctxNow)
+    if (!sameSel(nextCommitted, committed)) committed = nextCommitted
   })
 
   // Clicking a building while looking at GTO would otherwise leave the column parked on a chart this scope
@@ -149,7 +153,7 @@
   $effect(() => {
     const dead = scopeDead
     if (!dead.has(sel.chart) && !dead.has(committed.chart)) return
-    const alive = chartOptions(sel.mode, dead).find((c) => !c.dead)
+    const alive = chartOptions(sel.mode, dead).find((chartOpt) => !chartOpt.dead)
     if (!alive) return
     if (dead.has(sel.chart)) sel = pick('chart', alive.id, sel, ctx)
     if (dead.has(committed.chart)) committed = pick('chart', alive.id, committed, ctx)
@@ -195,15 +199,13 @@
     closePanel()
   }
   /**
-   * WHAT THE COLUMN IS ACTUALLY DRAWING, for a chart whose view may have pages.
-   *
-   * On Profielen this is always the PAGE — the consumption/production pair or the net line — because both of
-   * its views are paged now and the two halves are chosen together on one Weergave button. On every other
-   * chart there are no pages and it is the view id itself. So every branch below asks this one question
-   * rather than picking apart a view and a page each time.
+   * What the column is actually drawing, for a chart whose view may have pages. On Profiles this is
+   * always the page — the consumption/production pair or the net line, since both its views are paged
+   * and chosen together on one View button. On every other chart there are no pages and it is the view
+   * id itself, so every branch below asks this one question rather than picking apart a view and a page.
    */
   const profPage = $derived<string | null>(sel.page ?? sel.view)
-  const pageLabel = (id: string): string => { const o = pageOpt(id); return o ? optLabel(o) : id }
+  const pageLabel = (id: string): string => { const opt = pageOpt(id); return opt ? optLabel(opt) : id }
   function openPanel(dim: Dim | 'search'): void {
     restore()
     openDim = dim
@@ -222,17 +224,17 @@
 
   const cellHow = (dim: Dim): string => stateOf(dim, sel, ctx)
   function cellIcon(dim: Dim): string {
-    if (dim === 'mode') return icon(modeOptions().find((m) => m.id === sel.mode)?.icon ?? 'bolt', 20)
-    if (dim === 'chart') return icon(chartOptions(sel.mode, scopeDead).find((c) => c.id === sel.chart)?.icon ?? 'totals', 20)
-    const o = currentOpt(dim, sel, ctx)
-    return o ? icon(o.icon, 20) : ''
+    if (dim === 'mode') return icon(modeOptions().find((modeOpt) => modeOpt.id === sel.mode)?.icon ?? 'bolt', 20)
+    if (dim === 'chart') return icon(chartOptions(sel.mode, scopeDead).find((chartOpt) => chartOpt.id === sel.chart)?.icon ?? 'totals', 20)
+    const opt = currentOpt(dim, sel, ctx)
+    return opt ? icon(opt.icon, 20) : ''
   }
-  function optLabel(o: Opt): string { return o.rawLabel ?? t(o.labelKey) }
+  function optLabel(opt: Opt): string { return opt.rawLabel ?? t(opt.labelKey) }
   function cellValue(dim: Dim): string {
-    if (dim === 'mode') return t(modeOptions().find((m) => m.id === sel.mode)?.labelKey ?? 'results.mode.energy')
+    if (dim === 'mode') return t(modeOptions().find((modeOpt) => modeOpt.id === sel.mode)?.labelKey ?? 'results.mode.energy')
     if (dim === 'chart') return chartDef ? t(chartDef.labelKey) : ''
-    const o = currentOpt(dim, sel, ctx)
-    return o ? optLabel(o) : ''
+    const opt = currentOpt(dim, sel, ctx)
+    return opt ? optLabel(opt) : ''
   }
   function cellAria(dim: Dim): string {
     const how = cellHow(dim)
@@ -246,20 +248,20 @@
   // ---- the panels ----------------------------------------------------------------------------------------
   const paneOpts = $derived.by<Array<{ id: string; label: string; iconName: string; on: boolean; dead: boolean; overflow: boolean }>>(() => {
     if (openDim === null || openDim === 'search') return []
-    if (openDim === 'mode') return modeOptions().map((m) => ({ id: m.id, label: t(m.labelKey), iconName: m.icon, on: committed.mode === m.id, dead: m.dead, overflow: false }))
-    if (openDim === 'chart') return chartOptions(sel.mode, scopeDead).map((c) => ({ id: c.id, label: t(c.labelKey), iconName: c.icon, on: committed.chart === c.id, dead: c.dead, overflow: c.overflow }))
+    if (openDim === 'mode') return modeOptions().map((modeOpt) => ({ id: modeOpt.id, label: t(modeOpt.labelKey), iconName: modeOpt.icon, on: committed.mode === modeOpt.id, dead: modeOpt.dead, overflow: false }))
+    if (openDim === 'chart') return chartOptions(sel.mode, scopeDead).map((chartOpt) => ({ id: chartOpt.id, label: t(chartOpt.labelKey), iconName: chartOpt.icon, on: committed.chart === chartOpt.id, dead: chartOpt.dead, overflow: chartOpt.overflow }))
     const cur = openDim === 'view' ? committed.view : openDim === 'carrier' ? committed.carrier : committed.period
     const dim = openDim
-    return optionsOf(dim, sel, ctx).map((o) => ({ id: o.id, label: optLabel(o), iconName: o.icon, on: cur === o.id, dead: optDead(dim, o.id), overflow: false }))
+    return optionsOf(dim, sel, ctx).map((opt) => ({ id: opt.id, label: optLabel(opt), iconName: opt.icon, on: cur === opt.id, dead: optDead(dim, opt.id), overflow: false }))
   })
   const paneHeading = $derived.by<string>(() => {
     if (openDim === null || openDim === 'search') return ''
-    let h = t(DIM_PANEL[openDim])
-    if (openDim === 'chart') h += ' — ' + t(sel.mode === 'energy' ? 'results.mode.energy' : sel.mode === 'economic' ? 'results.mode.economic' : 'results.mode.sustainability')
-    if (openDim === 'view' && chartDef) h += ' — ' + t(chartDef.labelKey)
-    return h
+    let heading = t(DIM_PANEL[openDim])
+    if (openDim === 'chart') heading += ' — ' + t(sel.mode === 'energy' ? 'results.mode.energy' : sel.mode === 'economic' ? 'results.mode.economic' : 'results.mode.sustainability')
+    if (openDim === 'view' && chartDef) heading += ' — ' + t(chartDef.labelKey)
+    return heading
   })
-  const paneOverflowAt = $derived(paneOpts.findIndex((o) => o.overflow))
+  const paneOverflowAt = $derived(paneOpts.findIndex((opt) => opt.overflow))
   /**
    * THE SECOND SECTION OF THE CHART PANEL — the views of the chart the reader is standing on.
    *
@@ -280,24 +282,23 @@
   const viewOpts = $derived.by<Array<{ id: string; view: string; page: string | null; label: string; iconName: string; on: boolean; dead: boolean }>>(() => {
     if (openDim !== 'chart') return []
     const here = viewOptId(sel)
-    return viewOptionsFor(sel, ctx).map((o) => ({
-      id: o.id, view: o.view, page: o.page,
-      label: t(o.viewKey) + (o.pageKey ? ' - ' + t(o.pageKey) : ''),
-      iconName: o.icon, on: here === o.id, dead: o.dead,
+    return viewOptionsFor(sel, ctx).map((opt) => ({
+      id: opt.id, view: opt.view, page: opt.page,
+      label: t(opt.viewKey) + (opt.pageKey ? ' - ' + t(opt.pageKey) : ''),
+      iconName: opt.icon, on: here === opt.id, dead: opt.dead,
     }))
   })
   const viewHeading = $derived(t(DIM_PANEL.view) + (chartDef ? ' — ' + t(chartDef.labelKey) : ''))
 
   // ---- data windows for the current selection ------------------------------------------------------------
-  // THE RANGE COMES FROM THE CHART'S OWN TIME BAR. yearBalanceOption ships a dataZoom slider under its axis;
-  // that bar is the control, and ChartPanel reports where its handles stand. Everything the column prints for
-  // Import/Export — the key figures and the Showing sentence — reads that range, so the numbers can never
-  // describe a different stretch than the picture. A second bar of our own used to sit under the legend
-  // saying the same thing twice; it is gone.
+  // The range comes from the chart's own time bar. yearBalanceOption ships a dataZoom slider under its
+  // axis; that bar is the control, and ChartPanel reports where its handles stand. Everything the column
+  // prints for Import/Export — the key figures and the Showing sentence — reads that range, so the
+  // numbers can never describe a different stretch than the picture.
   let chartRange = $state<{ min: number; max: number } | null>(null)
   $effect(() => { void sel.chart; void sel.view; void sel.page; void sel.carrier; void sel.period; void data; chartRange = null })
 
-  const winFull = $derived(sel.period ? resolveWin(sel.period, bal, timeStep) : null)
+  const winFull = $derived(sel.period ? resolveWin(sel.period, bal, timeStep, fixedWeeks) : null)
   // the reported range is in the axis's own units (hours of the year for the year chart)
   const winSel = $derived.by<ReturnType<typeof resolveWin>>(() => {
     if (!chartRange || !winFull) return winFull
@@ -307,21 +308,26 @@
   })
   const maskSel = $derived(sel.period ? maskFor(sel.period, timeStep) : null)
   const perDay = $derived(Math.round(24 / timeStep))
-  const profWeek = $derived<WeekSlice | undefined>(sel.period === 'pwZomer' || sel.period === 'pdZomer' ? data.summerWeek : data.winterWeek)
+  const profShape = $derived(periodShape(sel.period))
+  const profWeek = $derived<WeekSlice | undefined>(profShape.side === 'summer' ? data.summerWeek : data.winterWeek)
   const profDayIdx = $derived.by<number>(() => {
-    if (sel.period !== 'pdWinter' && sel.period !== 'pdZomer' && sel.period !== 'oneDay') return 0
-    const dir = sel.period === 'pdZomer' ? 'feedin' : 'delivery'
-    const ws = resolveWin(dir === 'delivery' ? 'pwWinter' : 'pwZomer', bal, timeStep)
-    const ds = peakDayStart(bal, timeStep, dir)
-    if (ws == null || ds == null) return 0
+    if (!profShape.day) return 0
+    const dir = profShape.side === 'summer' ? 'feedin' : 'delivery'
+    if (profShape.fixed) {
+      const win = resolveWin(profShape.week ?? '', bal, timeStep, fixedWeeks)
+      return win ? fixedDayIndex(bal, timeStep, win.from, dir) : 0
+    }
+    const peakWin = resolveWin(dir === 'delivery' ? 'pwWinter' : 'pwZomer', bal, timeStep)
+    const dayStart = peakDayStart(bal, timeStep, dir)
+    if (peakWin == null || dayStart == null) return 0
     // ROUND, not floor. The peak DAY is a calendar day (peakDayStart snaps to midnight) while the week slice
     // starts wherever the peak week's own scan put it, so the peak day almost never lines up with one of the
     // slice's seven days — here it landed 2.98 days in. Flooring took day 2, which overlaps the real peak day
     // by half an hour; rounding takes day 3, which overlaps it by 23.5. Invisible while the axis said
     // "00:00..24:00"; the dates on it now name the day out loud, so it has to be the right one.
-    return Math.max(0, Math.min(6, Math.round((ds - ws.from) / perDay)))
+    return Math.max(0, Math.min(6, Math.round((dayStart - peakWin.from) / perDay)))
   })
-  const profIsDay = $derived(sel.period === 'pdWinter' || sel.period === 'pdZomer' || sel.period === 'oneDay')
+  const profIsDay = $derived(profShape.day)
   /**
    * WHERE IN THE YEAR THE DRAWN WEEK SLICE STARTS, in hours — what lets the peak-week and peak-day axes name
    * a real date instead of counting "ma..zo" or "d1..d7" from their own left edge.
@@ -336,20 +342,17 @@
    * both members of a pair resolve to the same week and the day index does the rest.
    */
   const profWeekStartH = $derived.by<number>(() => {
-    const summer = sel.period === 'pwZomer' || sel.period === 'pdZomer'
-    const w = resolveWin(summer ? 'pwZomer' : 'pwWinter', bal, timeStep)
-    return w ? w.from * timeStep : 0
+    const win = profShape.week ? resolveWin(profShape.week, bal, timeStep, fixedWeeks) : null
+    return win ? win.from * timeStep : 0
   })
   // Only electricity carries a time series in the payload (charts.ts R1 header: gas, fuel, heat and hydrogen
   // have year totals and month sums, nothing per quarter hour). The carrier is choosable on all three views,
   // so the two that cannot be drawn say so instead of borrowing the electricity curve.
   const profHasSeries = $derived(sel.carrier === 'ELECTRICITY')
   // ---- the YEAR profile -----------------------------------------------------------------------------------
-  // Consumptie/Productie over a year used to be blocked outright: "the payload carries consumption and
-  // production as two week slices only". True of those two keys — but not of the payload, which also carries
-  // the ASSET-FLOW accumulators, and those the engine keeps over the WHOLE run. That is the series the
-  // original draws here too (ChartProfielen f_addElectricityFlows_Year), so the year panels stack the devices
-  // rather than borrow a week.
+  // Consumptie/Productie over a year draws from the payload's ASSET-FLOW accumulators, which the engine
+  // keeps over the whole run — not from `summerWeek`/`winterWeek`, which are only ever one week each. So
+  // the year panels stack the devices rather than borrow a week.
   //
   // Only CONSUMPTIE/PRODUCTIE reaches this: `periodChoicesFor` gives the year to the two reading views and
   // leaves Live on week/day, and of those two reading views only this one draws the dem/sol panels at all
@@ -365,20 +368,20 @@
   const imexpStats = $derived<NetStats>(netStats(bal, timeStep, winSel))
   const windowWord = $derived.by<string>(() => {
     if (!sel.period) return t('common.year').toLowerCase()
-    const o = PERIOD_OPTS[sel.period]
-    return o ? t(o.labelKey).toLowerCase() : sel.period
+    const periodOpt = PERIOD_OPTS[sel.period]
+    return periodOpt ? t(periodOpt.labelKey).toLowerCase() : sel.period
   })
 
   const MONTHS_NL = $derived(monthsShort())
   // A sample index as a moment, so the sentence can name the stretch the time bar is showing.
   function stampAt(idx: number): string {
     const hour = idx * timeStep
-    let d = Math.floor(hour / 24)
+    let day = Math.floor(hour / 24)
     const LEN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-    let m = 0
-    while (m < 11 && d >= LEN[m]) { d -= LEN[m]; m++ }
-    const hh = String(Math.floor(hour % 24)).padStart(2, '0')
-    return `${d + 1} ${MONTHS_NL[m]} ${hh}:00`
+    let month = 0
+    while (month < 11 && day >= LEN[month]) { day -= LEN[month]; month++ }
+    const hourStr = String(Math.floor(hour % 24)).padStart(2, '0')
+    return `${day + 1} ${MONTHS_NL[month]} ${hourStr}:00`
   }
   const rangeWords = $derived.by<string>(() => {
     if (!chartRange || !winSel) return ''
@@ -386,10 +389,10 @@
   })
 
   const sliceMean = (arr: number[] | null | undefined, day: boolean, dayIdx: number): number => {
-    let a = arr ?? []
-    if (day) { const s = weekDaySlice({ production_kW: a, consumption_kW: a }, dayIdx); a = s.production_kW ?? [] }
-    if (!a.length) return 0
-    return a.reduce((x, y) => x + y, 0) / a.length
+    let values = arr ?? []
+    if (day) { const daySlice = weekDaySlice({ production_kW: values, consumption_kW: values }, dayIdx); values = daySlice.production_kW ?? [] }
+    if (!values.length) return 0
+    return values.reduce((sum, value) => sum + value, 0) / values.length
   }
   const consMean = $derived(sliceMean(profWeek?.consumption_kW, profIsDay, profDayIdx))
   const prodMean = $derived(sliceMean(profWeek?.production_kW, profIsDay, profDayIdx))
@@ -426,12 +429,11 @@
   const profMembers = $derived.by<MemberSeries[]>(() => {
     const src = data.members ?? []
     const seen = new Map<string, number>()
-    for (const m of src) seen.set(m.label, (seen.get(m.label) ?? 0) + 1)
-    const summer = sel.period === 'pwZomer' || sel.period === 'pdZomer'
-    return src.map((m) => ({
-      id: m.id,
-      label: (seen.get(m.label) ?? 0) > 1 ? `${m.label} (${m.id})` : m.label,
-      week: summer ? m.summerWeek : m.winterWeek,
+    for (const member of src) seen.set(member.label, (seen.get(member.label) ?? 0) + 1)
+    return src.map((member) => ({
+      id: member.id,
+      label: (seen.get(member.label) ?? 0) > 1 ? `${member.label} (${member.id})` : member.label,
+      week: profShape.side === 'summer' ? member.summerWeek : member.winterWeek,
     }))
   })
   const splitOn = $derived(canSplitGc && splitByGc)
@@ -457,7 +459,7 @@
     if (sel.carrier === 'HEAT' || sel.carrier === 'ALL') return carrierBars(data.sankey, sel.carrier as TotalsCarrier)
     return sel.view === 'apparaten' ? deviceBars(data.assetFlows) : selfconsBars(data.sankey)
   })
-  const totMax = $derived(Math.max(1e-9, ...totSpecs.map((b) => b.total_MWh)))
+  const totMax = $derived(Math.max(1e-9, ...totSpecs.map((bar) => bar.total_MWh)))
   const totWindowStats = $derived(sel.chart === 'aansluitingen' && sel.period !== 'jaar' ? netStats(bal, timeStep, winSel, maskSel) : null)
   function totUnit(maxMwh: number): { div: number; unit: string } {
     return maxMwh >= 1000 ? { div: 1000, unit: 'GWh' } : { div: 1, unit: 'MWh' }
@@ -475,19 +477,19 @@
   const gridOver = $derived.by<{ del: number; feed: number }>(() => {
     if (sel.chart !== 'netbelasting') return { del: 0, feed: 0 }
     let del = 0, feed = 0
-    for (const m of gridMasksFor(gridPeriod, timeStep)) {
-      const w = 'win' in m && m.win ? resolveWin(m.win, bal, timeStep) : null
-      const o = hoursOverLimits(bal, timeStep, capDel, capFeed, w, 'keep' in m ? m.keep : null)
-      del += o.overDel_h; feed += o.overFeed_h
+    for (const mask of gridMasksFor(gridPeriod, timeStep)) {
+      const win = 'win' in mask && mask.win ? resolveWin(mask.win, bal, timeStep) : null
+      const overLimits = hoursOverLimits(bal, timeStep, capDel, capFeed, win, 'keep' in mask ? mask.keep : null)
+      del += overLimits.overDel_h; feed += overLimits.overFeed_h
     }
     return { del, feed }
   })
-  const gridPeakDel = $derived(Math.max(0, ...gridCurves.map((c) => c.peakDelivery_kW)))
-  const gridPeakFeed = $derived(Math.max(0, ...gridCurves.map((c) => c.peakFeedin_kW)))
-  const hDec = (v: number): string => (v >= 10 || v <= 0 ? fmtMWh(v) : fmt1f(v))
+  const gridPeakDel = $derived(Math.max(0, ...gridCurves.map((curve) => curve.peakDelivery_kW)))
+  const gridPeakFeed = $derived(Math.max(0, ...gridCurves.map((curve) => curve.peakFeedin_kW)))
+  const formatHours = (value: number): string => (value >= 10 || value <= 0 ? fmtMWh(value) : fmt1f(value))
   let heatScale = $state<HeatScaleId>('max')
 
-  // Feedback batch 1: the two pointer tools, on the two Profielen views that draw a curve over time.
+  // The two pointer tools, on the two Profielen views that draw a curve over time.
   let pointerMode = $state<'read' | 'zoom' | 'pan'>('read')
   // The zoomed x range lives here, not in the chart, so the two panels of Consumptie/Productie show the same
   // stretch. Any change of what is being drawn drops it — a range from last week's curve means nothing here.
@@ -505,11 +507,14 @@
   const flowRows = $derived(sel.chart === 'sankey' ? flowLegendRows(data.sankey) : [])
 
   // ---- Batteries / balans / co2 / costs ------------------------------------------------------------------
-  const batMode = $derived<BatteryMode>(sel.period === 'pwZomer' ? 'zomer' : sel.period === 'pwWinter' ? 'winter' : 'jaar')
+  const batMode = $derived<BatteryMode>(
+    sel.period === 'pwZomer' || sel.period === 'wZomer' ? 'zomer'
+      : sel.period === 'pwWinter' || sel.period === 'wWinter' ? 'winter' : 'jaar',
+  )
   const batCycles = $derived.by<number | null | undefined>(() => {
-    const b = data.batteries
-    if (!b) return null
-    return batMode === 'jaar' ? b.cyclesTotal : batMode === 'zomer' ? b.cyclesSummerWeek : b.cyclesWinterWeek
+    const batteries = data.batteries
+    if (!batteries) return null
+    return batMode === 'jaar' ? batteries.cyclesTotal : batMode === 'zomer' ? batteries.cyclesSummerWeek : batteries.cyclesWinterWeek
   })
   const co2Effective = $derived<string>(sel.carrier && (sel.carrier === 'Totaal' || co2Carriers.includes(sel.carrier)) ? sel.carrier : 'ELECTRICITY')
   const ecEffective = $derived<string>(sel.carrier && (sel.carrier === 'Totaal' || ecCarriers.includes(sel.carrier)) ? sel.carrier : 'ELECTRICITY')
@@ -533,14 +538,14 @@
     const BOM = String.fromCharCode(0xfeff)
     const blob = new Blob([BOM + rows], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url; a.download = name
-    document.body.appendChild(a); a.click(); a.remove()
+    const anchor = document.createElement('a')
+    anchor.href = url; anchor.download = name
+    document.body.appendChild(anchor); anchor.click(); anchor.remove()
     URL.revokeObjectURL(url)
   }
-  function csvNum(v: number, decimals = 6): string {
-    if (v == null || !isFinite(v)) return ''
-    return String(Math.round(v * 10 ** decimals) / 10 ** decimals)
+  function csvNum(value: number, decimals = 6): string {
+    if (value == null || !isFinite(value)) return ''
+    return String(Math.round(value * 10 ** decimals) / 10 ** decimals)
   }
   function exportQuarterHourCsv(): void {
     const src = data.yearBalance_kW || []
@@ -556,13 +561,13 @@
       ['import_MWh', t('results.gc.col.importMWh')], ['export_MWh', t('results.gc.col.exportMWh')],
       ['peakFeedin_kW', t('results.gc.col.peakFeedinKW')], ['peakDelivery_kW', t('results.gc.col.peakDeliveryKW')],
     ]
-    const esc = (v: unknown): string => {
-      if (v == null) return ''
-      const s = String(v)
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+    const esc = (value: unknown): string => {
+      if (value == null) return ''
+      const str = String(value)
+      return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
     }
-    const header = cols.map((c) => c[1]).join(',')
-    const body = (data.gridConnections ?? []).map((r) => cols.map((c) => esc(r[c[0]])).join(',')).join('\r\n')
+    const header = cols.map((col) => col[1]).join(',')
+    const body = (data.gridConnections ?? []).map((row) => cols.map((col) => esc(row[col[0]])).join(',')).join('\r\n')
     downloadBlobCsv(header + '\r\n' + body, `lux-aansluitingen-${scenarioStem}.csv`)
   }
   const csvAction = $derived.by<{ run: () => void; title: string } | null>(() => {
@@ -582,43 +587,41 @@
   // ---- key figures ------------------------------------------------------------------------------------------
   interface KfRow { label: string; value: string; unit?: string; delta?: string }
   const kfRows = $derived.by<KfRow[]>(() => {
-    const c = sel.chart
-    if (c === 'profielen') {
+    const chart = sel.chart
+    if (chart === 'profielen') {
       if (!profHasSeries || profYearGap) return []
       if (profPage === 'imexp') {
-        const s = imexpStats
+        const stats = imexpStats
         return [
-          { label: t('rc.kf.imported'), value: fmtMWh(s.import_MWh), unit: 'MWh' },
-          { label: t('rc.kf.exported'), value: fmtMWh(s.export_MWh), unit: 'MWh' },
-          { label: t('common.peakOfftake'), value: fmt1(s.peakDelivery_kW), unit: 'kW' },
-          { label: t('common.peakFeedin'), value: fmt1(s.peakFeedin_kW), unit: 'kW' },
+          { label: t('rc.kf.imported'), value: fmtMWh(stats.import_MWh), unit: 'MWh' },
+          { label: t('rc.kf.exported'), value: fmtMWh(stats.export_MWh), unit: 'MWh' },
+          { label: t('common.peakOfftake'), value: fmt1(stats.peakDelivery_kW), unit: 'kW' },
+          { label: t('common.peakFeedin'), value: fmt1(stats.peakFeedin_kW), unit: 'kW' },
         ]
       }
       if (profPage === 'consprod') {
         return [
-          { label: t('results.kpi.consumption'), value: fmtMWh(k.totalElectricityConsumed_MWh), unit: 'MWh', delta: deltaText('totalElectricityConsumed_MWh', fmtMWh) },
-          { label: t('results.kpi.production'), value: fmtMWh(k.totalElectricityProduced_MWh), unit: 'MWh', delta: deltaText('totalElectricityProduced_MWh', fmtMWh) },
-          { label: t('results.kpi.selfConsumption'), value: fmtPct(k.collectiveSelfConsumption_fr), delta: deltaText('collectiveSelfConsumption_fr', fmt1, true) },
-          { label: t('results.kpi.selfSufficiency'), value: fmtPct(k.modelSelfSufficiency_fr), delta: deltaText('modelSelfSufficiency_fr', fmt1, true) },
+          { label: t('results.kpi.consumption'), value: fmtMWh(kpis.totalElectricityConsumed_MWh), unit: 'MWh', delta: deltaText('totalElectricityConsumed_MWh', fmtMWh) },
+          { label: t('results.kpi.production'), value: fmtMWh(kpis.totalElectricityProduced_MWh), unit: 'MWh', delta: deltaText('totalElectricityProduced_MWh', fmtMWh) },
+          { label: t('results.kpi.selfConsumption'), value: fmtPct(kpis.collectiveSelfConsumption_fr), delta: deltaText('collectiveSelfConsumption_fr', fmt1, true) },
+          { label: t('results.kpi.selfSufficiency'), value: fmtPct(kpis.modelSelfSufficiency_fr), delta: deltaText('modelSelfSufficiency_fr', fmt1, true) },
         ]
       }
       return []
     }
-    if (c === 'netbelasting' && sel.view === 'duurkromme') {
+    if (chart === 'netbelasting' && sel.view === 'duurkromme') {
       const rows: KfRow[] = [
         { label: t('common.peakOfftake'), value: fmt1(gridPeakDel), unit: 'kW' },
         { label: t('common.peakFeedin'), value: fmt1(gridPeakFeed), unit: 'kW' },
       ]
       if (gridCurves.length > 1) {
-        for (const cv of gridCurves) {
-          rows.push({ label: tf('rc.grid.curvePeakOfftake', { curve: cv.label }), value: fmt1(cv.peakDelivery_kW), unit: 'kW' })
-          rows.push({ label: tf('rc.grid.curvePeakFeedin', { curve: cv.label }), value: fmt1(cv.peakFeedin_kW), unit: 'kW' })
+        for (const curve of gridCurves) {
+          rows.push({ label: tf('rc.grid.curvePeakOfftake', { curve: curve.label }), value: fmt1(curve.peakDelivery_kW), unit: 'kW' })
+          rows.push({ label: tf('rc.grid.curvePeakFeedin', { curve: curve.label }), value: fmt1(curve.peakFeedin_kW), unit: 'kW' })
         }
       }
-      // Feedback batch 2: the six limit rows are PAIRED, so they are emitted pair by pair — the block is a
-      // two-column grid that fills by row, so this puts afname in the left column and teruglevering in the
-      // right one, on every period. They used to run limit/used/time per direction, which interleaved the
-      // two directions down the grid.
+      // The six limit rows are PAIRED and emitted pair by pair: the block is a two-column grid that fills
+      // by row, so this puts afname in the left column and teruglevering in the right one, on every period.
       const est = (known: boolean): string => (known ? '' : ` (${t('common.estimated')})`)
       const hasDel = capDel != null && capDel > 0
       const hasFeed = capFeed != null && capFeed > 0
@@ -626,11 +629,11 @@
       if (hasFeed) rows.push({ label: t('rc.grid.exportLimit') + est(capFeedKnown), value: fmt1(capFeed), unit: 'kW' })
       if (hasDel) rows.push({ label: t('rc.grid.importLimitUsed'), value: fmt1((gridPeakDel / capDel) * 100), unit: '%' })
       if (hasFeed) rows.push({ label: t('rc.grid.exportLimitUsed'), value: fmt1((gridPeakFeed / capFeed) * 100), unit: '%' })
-      if (hasDel) rows.push({ label: t('rc.grid.timeOverImport'), value: hDec(gridOver.del), unit: t('chart.ldc.hourSuffix') })
-      if (hasFeed) rows.push({ label: t('rc.grid.timeOverExport'), value: hDec(gridOver.feed), unit: t('chart.ldc.hourSuffix') })
+      if (hasDel) rows.push({ label: t('rc.grid.timeOverImport'), value: formatHours(gridOver.del), unit: t('chart.ldc.hourSuffix') })
+      if (hasFeed) rows.push({ label: t('rc.grid.timeOverExport'), value: formatHours(gridOver.feed), unit: t('chart.ldc.hourSuffix') })
       return rows
     }
-    if (c === 'batteries' && data.batteries && (data.batteries.capacity_MWh ?? 0) > 0) {
+    if (chart === 'batteries' && data.batteries && (data.batteries.capacity_MWh ?? 0) > 0) {
       const cap = batteryCapacityText(data.batteries.capacity_MWh)
       return [
         { label: t('results.bat.capacity'), value: cap.value, unit: cap.unit },
@@ -638,19 +641,19 @@
         { label: t('common.lifetime'), value: fmt2f(data.batteries.lifetime_yr), unit: t('results.unit.year') },
       ]
     }
-    if (c === 'gto' && data.gto) {
-      const sv = gtoSaving(data.gto)
+    if (chart === 'gto' && data.gto) {
+      const saving = gtoSaving(data.gto)
       return [
         { label: t('results.gto.delivery'), value: fmt1f(data.gto.gtoDelivery_kW), unit: 'kW' },
         { label: t('chart.gto.sumIndividual'), value: fmt1f(data.gto.peakIndividualDelivery_kW), unit: 'kW' },
         { label: t('chart.gto.coincidentPeak'), value: fmt1f(data.gto.peakCollectiveDelivery_kW), unit: 'kW' },
-        { label: t('results.gto.saving'), value: fmt1f(sv.kW), unit: 'kW', delta: tf('results.gto.savingContext', { pct: fmt1f(sv.pct) }) },
+        { label: t('results.gto.saving'), value: fmt1f(saving.kW), unit: 'kW', delta: tf('results.gto.savingContext', { pct: fmt1f(saving.pct) }) },
       ]
     }
-    if (c === 'co2' && co2Carriers.length > 0) {
+    if (chart === 'co2' && co2Carriers.length > 0) {
       return [{ label: t('results.co2.kpiLabel'), value: fmt2f(co2TotalKg(data.co2, co2Effective) / 1000), unit: 'ton' }]
     }
-    if (c === 'energyCosts' && ecCarriers.length > 0 && data.costs?.energy) {
+    if (chart === 'energyCosts' && ecCarriers.length > 0 && data.costs?.energy) {
       const tot = energyCostsTotals(data.costs.energy, ecEffective)
       return [
         { label: t('results.costs.importCosts'), value: fmtEur(tot.imp) },
@@ -658,32 +661,32 @@
         { label: t('results.costs.netEnergy'), value: fmtEur(tot.net) },
       ]
     }
-    if (c === 'capexOpex' && capexServed.length > 0) {
-      const co = capexOpexKpis(capexFiltered, assetEffective)
+    if (chart === 'capexOpex' && capexServed.length > 0) {
+      const capexKpis = capexOpexKpis(capexFiltered, assetEffective)
       return [
-        { label: t('results.capex.lifetime'), value: fmt2f(co.lifetime_yr), unit: t('results.unit.year') },
-        { label: 'CAPEX', value: fmtEur(co.capex_eurpyr), unit: t('results.unit.perYear') },
-        { label: 'OPEX', value: fmtEur(co.opex_eurpyr), unit: t('results.unit.perYear') },
-        { label: 'CAPEX & OPEX', value: fmtEur(co.combined_eurpyr), unit: t('results.unit.perYear') },
+        { label: t('results.capex.lifetime'), value: fmt2f(capexKpis.lifetime_yr), unit: t('results.unit.year') },
+        { label: 'CAPEX', value: fmtEur(capexKpis.capex_eurpyr), unit: t('results.unit.perYear') },
+        { label: 'OPEX', value: fmtEur(capexKpis.opex_eurpyr), unit: t('results.unit.perYear') },
+        { label: 'CAPEX & OPEX', value: fmtEur(capexKpis.combined_eurpyr), unit: t('results.unit.perYear') },
       ]
     }
-    if (c === 'connectionCosts' && gcCosts?.connection) {
-      const cc = gcCosts.connection
+    if (chart === 'connectionCosts' && gcCosts?.connection) {
+      const connCosts = gcCosts.connection
       return [
-        { label: t('results.conn.physical'), value: fmtEur(cc.physical_eurpyr), unit: t('results.unit.perYear') },
-        { label: t('results.conn.fixedContract'), value: fmtEur(cc.contract_eurpyr), unit: t('results.unit.perYear') },
-        { label: t('results.conn.transport'), value: fmtEur(cc.transport_eur), unit: t('results.unit.perYear') },
-        { label: t('results.conn.monthlyPeaks'), value: fmtEur(cc.peak_eur), unit: t('results.unit.perYear') },
-        { label: t('common.total'), value: fmtEur(cc.total_eur), unit: t('results.unit.perYear') },
+        { label: t('results.conn.physical'), value: fmtEur(connCosts.physical_eurpyr), unit: t('results.unit.perYear') },
+        { label: t('results.conn.fixedContract'), value: fmtEur(connCosts.contract_eurpyr), unit: t('results.unit.perYear') },
+        { label: t('results.conn.transport'), value: fmtEur(connCosts.transport_eur), unit: t('results.unit.perYear') },
+        { label: t('results.conn.monthlyPeaks'), value: fmtEur(connCosts.peak_eur), unit: t('results.unit.perYear') },
+        { label: t('common.total'), value: fmtEur(connCosts.total_eur), unit: t('results.unit.perYear') },
       ]
     }
-    if (c === 'totalCosts' && gcCosts?.total) {
-      const tc = gcCosts.total
+    if (chart === 'totalCosts' && gcCosts?.total) {
+      const totCosts = gcCosts.total
       return [
-        { label: t('chart.totalCosts.energy'), value: fmtEur(tc.energy_eurpyr), unit: t('results.unit.perYear') },
-        { label: t('common.gridConnectionCosts'), value: fmtEur(tc.connection_eurpyr), unit: t('results.unit.perYear') },
-        { label: 'CAPEX & OPEX', value: fmtEur(tc.capexOpex_eurpyr), unit: t('results.unit.perYear') },
-        { label: t('common.totalCosts'), value: fmtEur(tc.total_eurpyr), unit: t('results.unit.perYear') },
+        { label: t('chart.totalCosts.energy'), value: fmtEur(totCosts.energy_eurpyr), unit: t('results.unit.perYear') },
+        { label: t('common.gridConnectionCosts'), value: fmtEur(totCosts.connection_eurpyr), unit: t('results.unit.perYear') },
+        { label: 'CAPEX & OPEX', value: fmtEur(totCosts.capexOpex_eurpyr), unit: t('results.unit.perYear') },
+        { label: t('common.totalCosts'), value: fmtEur(totCosts.total_eurpyr), unit: t('results.unit.perYear') },
       ]
     }
     return []
@@ -704,23 +707,19 @@
    * curve off a chart, and they are deliberately not clickable.
    */
   interface LegRow { label: string; colorVar?: string; cls?: string; value?: string; share?: string; toggle?: string; lap?: number }
-  /** Marks drawn as a RULE rather than a filled square: they read `currentColor`, so the row sets `color`. */
-  const LINE_MARKS: ReadonlySet<string> = new Set(['rc-mark--dash', 'rc-mark--line'])
   /**
-   * EVERY LEGEND BELONGS TO ONE PANEL, and is drawn directly under it.
-   *
-   * It used to be one flat list under the LAST chart in the column, which on Profielen meant the names of the
-   * demand stack sat two charts below the demand stack — the reader had to carry a swatch past a whole other
-   * picture to use it. So the rows are grouped by the panel key they name (`dem`, `sol`, `net`, `grid`,
+   * EVERY LEGEND BELONGS TO ONE PANEL, and is drawn directly under it — never as one flat list under the
+   * last chart in the column, which would put a swatch several panels away from the picture it names.
+   * The rows are grouped by the panel key they name (`dem`, `sol`, `net`, `grid`,
    * `flow` — the same keys `chartH` and `PANEL_SERIES` use), and the `legendFor` snippet renders each group
    * right beneath its own chart. `legendRows` below flattens them again for the search index, which has no
    * panels and only wants the names.
    */
   const legendGroups = $derived.by<Record<string, LegRow[]>>(() => {
-    const c = sel.chart
-    const g: Record<string, LegRow[]> = {}
-    if (c === 'profielen') {
-      if (!profHasSeries || profYearGap) return g
+    const chart = sel.chart
+    const groups: Record<string, LegRow[]> = {}
+    if (chart === 'profielen') {
+      if (!profHasSeries || profYearGap) return groups
       if (profPage !== 'imexp') {
         if (profYearPanels || weekFlowsOn) {
           // A device stack names its DEVICES in the serializer's own (enum-ordinal) order — the same order the
@@ -729,12 +728,12 @@
           // different accumulators, so one branch serves both.
           for (const kind of ['consumption', 'production'] as const) {
             const picked = profYearPanels ? yearFlowSeries(data.assetFlows, kind) : weekFlowSeries(profWeek, kind)
-            g[kind === 'consumption' ? 'dem' : 'sol'] = picked.map((f) => ({
-              label: assetFlowLabel(f.category as string),
+            groups[kind === 'consumption' ? 'dem' : 'sol'] = picked.map((flow) => ({
+              label: assetFlowLabel(flow.category as string),
               // The DEVICE's own token, not a slot — so the swatch matches the band whichever categories
               // this model happens to have, and there is no lap to hatch: the colours never cycle.
-              colorVar: assetFlowColorVar(f.category),
-              toggle: assetFlowLabel(f.category as string),
+              colorVar: assetFlowColorVar(flow.category),
+              toggle: assetFlowLabel(flow.category as string),
             }))
           }
         } else if (splitOn) {
@@ -744,54 +743,54 @@
           //
           // BOTH panels draw the same members, so both carry the same rows. Printing the list twice is the
           // price of the rule above: a legend that names the picture over it has to be under each picture.
-          const rows: LegRow[] = profMembers.map((m, i) => ({
-            label: m.label,
-            colorVar: `--dv-gc-${(i % 10) + 1}`,
-            lap: Math.floor(i / 10),
-            toggle: seriesName.member(m.id),
+          const rows: LegRow[] = profMembers.map((member, index) => ({
+            label: member.label,
+            colorVar: `--dv-gc-${(index % 10) + 1}`,
+            lap: Math.floor(index / 10),
+            toggle: seriesName.member(member.id),
           }))
-          g.dem = rows
-          g.sol = rows
+          groups.dem = rows
+          groups.sol = rows
         } else {
-          g.dem = [{ label: t('common.consumption'), colorVar: '--dv-cat-4', toggle: seriesName.consumption() }]
-          g.sol = [{ label: t('common.production'), colorVar: '--dv-cat-1', toggle: seriesName.production() }]
+          groups.dem = [{ label: t('common.consumption'), colorVar: '--dv-cat-4', toggle: seriesName.consumption() }]
+          groups.sol = [{ label: t('common.production'), colorVar: '--dv-cat-1', toggle: seriesName.production() }]
         }
       }
       if (profPage !== 'consprod') {
         // The row's WORDING and the series' NAME are two different things and stay that way: the reader sees
         // "Geïmporteerd", the chart calls that series "afname". The row carries both.
-        g.net = [
+        groups.net = [
           { label: t('rc.kf.imported'), cls: 'rc-mark--tlimp', toggle: seriesName.offtake() },
           { label: t('rc.kf.exported'), cls: 'rc-mark--tlexp', toggle: seriesName.feedin() },
-          // Feedback batch 4: the net line added to the balance chart (charts.ts netLineSeries). Its mark is a
-          // solid rule, not a filled square, because that is what it is on the chart — a line over two fills.
+          // The net line's mark is a solid rule, not a filled square, because that's what it is on the
+          // chart (charts.ts netLineSeries) — a line over two fills.
           { label: t('results.prof.carrier.net'), cls: 'rc-mark--line', colorVar: '--dv-net', toggle: seriesName.net() },
         ]
       }
-      return g
+      return groups
     }
-    if (c === 'netbelasting' && sel.view === 'duurkromme') {
-      // Feedback batch 2: names only. Every number here is printed under Kengetallen a few rows down, and
-      // twice-printed arithmetic is the copy nobody checks against the curve.
-      const rows: LegRow[] = gridCurves.map((cv) => ({ label: cv.label, colorVar: cv.colorVar, toggle: seriesName.ldc(cv.key) }))
+    if (chart === 'netbelasting' && sel.view === 'duurkromme') {
+      // Names only: every number here is printed under Kengetallen a few rows down, and twice-printed
+      // arithmetic is copy nobody checks against the curve.
+      const rows: LegRow[] = gridCurves.map((curve) => ({ label: curve.label, colorVar: curve.colorVar, toggle: seriesName.ldc(curve.key) }))
       if (capDel != null && capDel > 0) rows.push({ label: seriesName.capDelivery(capDelKnown), cls: 'rc-mark--dash', toggle: seriesName.capDelivery(capDelKnown) })
       if (capFeed != null && capFeed > 0) rows.push({ label: seriesName.capFeedin(capFeedKnown), cls: 'rc-mark--dash', toggle: seriesName.capFeedin(capFeedKnown) })
-      g.grid = rows
-      return g
+      groups.grid = rows
+      return groups
     }
-    if (c === 'sankey') {
-      // Alleen het ABSOLUTE getal (Auke): de procent-kolom is eraf. `FlowRow.sharePct` wordt in resultsData.ts
-      // nog wel berekend, maar door niemand meer gelezen - laten staan is goedkoper dan het datamodel omgooien
-      // voor een kolom die morgen weer terug kan.
-      g.flow = flowRows.map((r) => ({ label: r.label, colorVar: r.colorVar, value: `${fmtMWh(r.mwh)} MWh` }))
-      return g
+    if (chart === 'sankey') {
+      // Only the absolute number — the percentage column is off. `FlowRow.sharePct` is still computed in
+      // resultsData.ts but read by nothing here; cheaper to leave it than to reshape the data model for a
+      // column that could come back.
+      groups.flow = flowRows.map((row) => ({ label: row.label, colorVar: row.colorVar, value: `${fmtMWh(row.mwh)} MWh` }))
+      return groups
     }
-    return g
+    return groups
   })
   /** Every row once, panels flattened away — the search index lists names, not places. */
   const legendRows = $derived.by<LegRow[]>(() => {
     const seen = new Set<string>()
-    return Object.values(legendGroups).flat().filter((r) => (seen.has(r.label) ? false : (seen.add(r.label), true)))
+    return Object.values(legendGroups).flat().filter((row) => (seen.has(row.label) ? false : (seen.add(row.label), true)))
   })
 
   // ---- what the legend has switched off ----------------------------------------------------------------------
@@ -800,7 +799,7 @@
   let hiddenSeries = $state<string[]>([])
   const isOff = (name: string): boolean => hiddenSeries.includes(name)
   function toggleSeries(name: string): void {
-    hiddenSeries = isOff(name) ? hiddenSeries.filter((n) => n !== name) : [...hiddenSeries, name]
+    hiddenSeries = isOff(name) ? hiddenSeries.filter((hiddenName) => hiddenName !== name) : [...hiddenSeries, name]
   }
   /**
    * Which series each PROFILE panel draws. Profielen is the one chart that spreads its legend over more than
@@ -810,15 +809,15 @@
   // Split view: both week panels draw the SAME set of member series, so switching one connection off thins
   // both stacks rather than emptying either of them.
   const yearFlowNames = (kind: 'consumption' | 'production'): string[] =>
-    yearFlowSeries(data.assetFlows, kind).map((f) => assetFlowLabel(f.category as string))
+    yearFlowSeries(data.assetFlows, kind).map((flow) => assetFlowLabel(flow.category as string))
   const weekFlowNames = (kind: 'consumption' | 'production'): string[] =>
-    weekFlowSeries(profWeek, kind).map((f) => assetFlowLabel(f.category as string))
+    weekFlowSeries(profWeek, kind).map((flow) => assetFlowLabel(flow.category as string))
   const PANEL_SERIES: Readonly<Record<string, readonly string[]>> = $derived({
     dem: profYearPanels ? yearFlowNames('consumption')
-      : splitOn ? profMembers.map((m) => seriesName.member(m.id))
+      : splitOn ? profMembers.map((member) => seriesName.member(member.id))
       : weekFlowsOn ? weekFlowNames('consumption') : [seriesName.consumption()],
     sol: profYearPanels ? yearFlowNames('production')
-      : splitOn ? profMembers.map((m) => seriesName.member(m.id))
+      : splitOn ? profMembers.map((member) => seriesName.member(member.id))
       : weekFlowsOn ? weekFlowNames('production') : [seriesName.production()],
     net: [seriesName.feedin(), seriesName.offtake(), seriesName.net()],
   })
@@ -837,61 +836,60 @@
    */
   const panelHas = (key: string): boolean => (PANEL_SERIES[key] ?? []).length > 0
 
-  // ── ÉÉN Y-AS VOOR VERBRUIK ÉN PRODUCTIE, OF ELK ZIJN EIGEN ─────────────────────────────────
-  // Standaard schaalt elk paneel op zijn eigen maximum. Dat leest de VORM van elke helft het scherpst — een
-  // opwekdag met 30 kW piek vult zijn paneel net zo goed als een verbruiksdag met 300 kW — maar het zegt
-  // niets over hun VERHOUDING, en twee even hoge bergen boven elkaar lezen als twee even grote getallen.
-  // Vergrendeld krijgen beide panelen 0..hetzelfde maximum en is de kleinste helft ook zichtbaar de kleinste.
-  // Geen van beide lezingen is de juiste: het is een schakelaar, en hij staat uit zoals het altijd stond.
+  // One y-axis for consumption and production, or each its own. By default each panel scales to its own
+  // maximum, which reads the SHAPE of each half most sharply, but says nothing about their ratio relative
+  // to each other — two equally tall peaks can represent very different numbers. Locked, both panels get
+  // 0..the same maximum, so the smaller half is visibly smaller. Neither reading is "correct"; it's a
+  // toggle, off by default.
   let yLock = $state(false)
-  /** Alleen te vergrendelen als er ook echt TWEE panelen naast elkaar te zetten zijn. */
+  /** Only lockable when there really are two panels to line up. */
   const canLockY = $derived(
     sel.chart === 'profielen' && profPage === 'consprod'
     && panelHas('dem') && panelHas('sol'),
   )
-  // Zet de laag de panelen weg (legenda uit, andere grafiek), dan mag de schakelaar niet aan blijven staan:
-  // de volgende keer dat het paar verschijnt zou hij vergrendeld opkomen zonder dat iemand erom vroeg.
+  // If a change takes one of the panels away (legend off, chart switched), the lock must not stay on:
+  // otherwise the pair would come back locked next time with nobody having asked for it.
   $effect(() => { if (!canLockY && yLock) yLock = false })
 
   /**
-   * De optie van één profielpaneel — letterlijk de keten die de twee panelen hieronder al gebruikten, nu op
-   * één plek zodat verbruik en productie gegarandeerd door dezelfde tak worden gebouwd. `bar` is alleen op de
-   * jaargrafiek van belang: daar draagt de PRODUCTIE-helft de tijdbalk en volgt verbruik zijn venster.
+   * One profile panel's option — the chain the two panels below already used, now in one place so
+   * consumption and production are guaranteed to build through the same branch. `bar` only matters on the
+   * year chart, where the production half carries the time bar and consumption follows its window.
    */
   // `xWindow` is the pair's shared zoom, in the chart's own x units, so the week and day axes step down to
   // the clock on a drag exactly as the year axis does. The year branch reads `chartRange` instead: its
   // window comes from the time bar under the supply panel, not from a pinned axis.
   function profOption(kind: 'consumption' | 'production'): Record<string, unknown> {
     if (profYearPanels) return yearFlowsOption(data.assetFlows, kind, chartRange, kind === 'production')
-    const w0 = profWeekStartH
+    const weekStartH = profWeekStartH
     if (splitOn) {
-      return profIsDay ? dayMembersOption(profMembers, profDayIdx, kind, w0, xWindow) : weekMembersOption(profMembers, kind, w0, xWindow)
+      return profIsDay ? dayMembersOption(profMembers, profDayIdx, kind, weekStartH, xWindow) : weekMembersOption(profMembers, kind, weekStartH, xWindow)
     }
-    if (weekFlowsOn) return profIsDay ? dayFlowsOption(profWeek, profDayIdx, kind, w0, xWindow) : weekFlowsOption(profWeek, kind, w0, xWindow)
-    return profIsDay ? daySeriesOption(profWeek, profDayIdx, kind, w0, xWindow) : weekSeriesOption(profWeek, kind, w0, xWindow)
+    if (weekFlowsOn) return profIsDay ? dayFlowsOption(profWeek, profDayIdx, kind, weekStartH, xWindow) : weekFlowsOption(profWeek, kind, weekStartH, xWindow)
+    return profIsDay ? daySeriesOption(profWeek, profDayIdx, kind, weekStartH, xWindow) : weekSeriesOption(profWeek, kind, weekStartH, xWindow)
   }
 
   /**
-   * Het hoogste punt dat een optie TEKENT. Niet de hoogste reekswaarde: al deze panelen stapelen (per
-   * apparaat of per aansluiting), en dan is de zichtbare top de SOM per x, niet de grootste band. Reeksen
-   * zonder `stack` tellen los mee. Alle profielreeksen zijn hier ≥ 0 (de stapelbouwers nemen `Math.abs`),
-   * dus de onderkant is altijd 0 en alleen de top hoeft berekend.
+   * The highest point an option actually DRAWS — not the highest series value: these panels stack (per
+   * device or per connection), so the visible top is the SUM per x, not the tallest single band. Series
+   * without a `stack` count on their own. All profile series here are >= 0 (the stacking builders take
+   * `Math.abs`), so the bottom is always 0 and only the top needs computing.
    */
-  function optionTop(o: Record<string, unknown> | null | undefined): number {
-    const series = (o as { series?: Array<Record<string, unknown>> } | null)?.series ?? []
+  function optionTop(opt: Record<string, unknown> | null | undefined): number {
+    const series = (opt as { series?: Array<Record<string, unknown>> } | null)?.series ?? []
     let top = 0
     const stacks = new Map<string, Map<number, number>>()
-    for (const s of series) {
-      const stack = typeof s.stack === 'string' ? s.stack : null
-      for (const p of (s.data as Array<[number, number] | number>) ?? []) {
-        const x = Array.isArray(p) ? p[0] : 0
-        const v = Array.isArray(p) ? p[1] : p
-        if (!Number.isFinite(v)) continue
-        if (stack == null) { if (v > top) top = v; continue }
-        let m = stacks.get(stack)
-        if (!m) { m = new Map(); stacks.set(stack, m) }
-        const sum = (m.get(x) ?? 0) + v
-        m.set(x, sum)
+    for (const seriesItem of series) {
+      const stack = typeof seriesItem.stack === 'string' ? seriesItem.stack : null
+      for (const point of (seriesItem.data as Array<[number, number] | number>) ?? []) {
+        const xValue = Array.isArray(point) ? point[0] : 0
+        const value = Array.isArray(point) ? point[1] : point
+        if (!Number.isFinite(value)) continue
+        if (stack == null) { if (value > top) top = value; continue }
+        let stackMap = stacks.get(stack)
+        if (!stackMap) { stackMap = new Map(); stacks.set(stack, stackMap) }
+        const sum = (stackMap.get(xValue) ?? 0) + value
+        stackMap.set(xValue, sum)
         if (sum > top) top = sum
       }
     }
@@ -899,21 +897,21 @@
   }
 
   /**
-   * Een rond maximum boven `v`, uit dezelfde familie die ECharts zelf kiest (1 / 2 / 2,5 / 5 / 10 maal een
-   * macht van tien). Zomaar `max: top` zetten levert deelstrepen als 287 kW; dit houdt de as leesbaar én
-   * geeft de piek wat lucht.
+   * A round number above `v`, from the same family ECharts itself picks from (1 / 2 / 2.5 / 5 / 10 times
+   * a power of ten). Setting `max: top` directly would produce tick labels like "287 kW"; this keeps the
+   * axis readable and gives the peak a little headroom.
    */
-  function niceTop(v: number): number | null {
-    if (!(v > 0) || !Number.isFinite(v)) return null
-    const pow = 10 ** Math.floor(Math.log10(v))
-    const n = v / pow
-    const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10
+  function niceTop(value: number): number | null {
+    if (!(value > 0) || !Number.isFinite(value)) return null
+    const pow = 10 ** Math.floor(Math.log10(value))
+    const scaled = value / pow
+    const step = scaled <= 1 ? 1 : scaled <= 2 ? 2 : scaled <= 2.5 ? 2.5 : scaled <= 5 ? 5 : 10
     return step * pow
   }
 
   /**
-   * De twee profielopties zoals de panelen ze tekenen. Beide worden hier ÉÉN keer gebouwd (de panelen krijgen
-   * het resultaat, niet de bouwer), en staat de vergrendeling aan, dan krijgen ze allebei dezelfde 0..max.
+   * The two profile options as the panels draw them. Both are built here exactly once (the panels get the
+   * result, not the builder), and when the lock is on, both get the same 0..max.
    */
   const profPair = $derived.by(() => {
     if (sel.chart !== 'profielen' || profPage !== 'consprod') return null
@@ -922,8 +920,8 @@
     if (yLock && dem && sol) {
       const max = niceTop(Math.max(optionTop(dem), optionTop(sol)))
       if (max != null) {
-        for (const o of [dem, sol]) {
-          o.yAxis = { ...(o.yAxis as Record<string, unknown>), min: 0, max }
+        for (const option of [dem, sol]) {
+          option.yAxis = { ...(option.yAxis as Record<string, unknown>), min: 0, max }
         }
       }
     }
@@ -968,16 +966,16 @@
     ]
   })
   /**
-   * The Weergave rows of Profielen, as places the search can send you — all four combinations, named the
-   * way the buttons name them. Built from the same `viewOptionsFor` the panel draws, so a row can never
+   * The View rows of Profiles, as places the search can send you — all four combinations, named the way
+   * the buttons name them. Built from the same `viewOptionsFor` the panel draws, so a row can never
    * appear here that is not on that list, and the dead ones (Live) are left out: the search sends you
    * somewhere, and there is no sending you to a view that is inert.
    */
   const viewHomes = $derived(
     viewOptionsFor({ ...committed, chart: 'profielen' }, ctx)
-      .filter((o) => !o.dead)
-      .map((o) => ({ chart: 'profielen', view: o.view, page: o.page ?? undefined,
-                     label: t(o.viewKey) + (o.pageKey ? ' - ' + t(o.pageKey) : ''), icon: o.icon })),
+      .filter((opt) => !opt.dead)
+      .map((opt) => ({ chart: 'profielen', view: opt.view, page: opt.page ?? undefined,
+                     label: t(opt.viewKey) + (opt.pageKey ? ' - ' + t(opt.pageKey) : ''), icon: opt.icon })),
   )
   /** Land on chart + view + page in one committed step, from wherever the column is standing. */
   function goTo(chart: string, view: string | null, page: string | undefined): void {
@@ -991,47 +989,46 @@
   function reachableAvailable(chartId: string): boolean {
     const def = chartById(chartId)
     if (!def || !def.available || !def.mode) return false
-    // The scope's own veto belongs HERE, at the one place the search row is built — variant 21's search was a
-    // hole straight through variant 21's own guard, and a scope veto that the selector honours but the search
-    // does not would be the same hole again.
+    // The scope's own veto belongs HERE, at the one place the search row is built — a scope veto that the
+    // selector honours but the search does not would let search reach a chart the scope can't answer.
     if (scopeDead.has(chartId)) return false
-    return reachableCharts(def.mode).some((c) => c.id === chartId)
+    return reachableCharts(def.mode).some((chartOpt) => chartOpt.id === chartId)
   }
   const searchItems = $derived.by<SearchItem[]>(() => {
     const items: SearchItem[] = []
-    for (const c of chartOptions(sel.mode, scopeDead)) {
-      if (c.dead) continue
-      items.push({ label: t(c.labelKey), type: t('rc.search.typeChart'), iconName: c.icon, on: committed.chart === c.id, act: () => commitOption('chart', c.id) })
+    for (const chartOpt of chartOptions(sel.mode, scopeDead)) {
+      if (chartOpt.dead) continue
+      items.push({ label: t(chartOpt.labelKey), type: t('rc.search.typeChart'), iconName: chartOpt.icon, on: committed.chart === chartOpt.id, act: () => commitOption('chart', chartOpt.id) })
     }
-    for (const h of viewHomes) {
-      if (!reachableAvailable(h.chart)) continue
+    for (const home of viewHomes) {
+      if (!reachableAvailable(home.chart)) continue
       items.push({
-        label: h.label, type: t(DIM_WORD.view), iconName: h.icon,
-        on: committed.chart === h.chart && committed.view === h.view && committed.page === (h.page ?? null),
-        act: () => goTo(h.chart, h.view, h.page),
+        label: home.label, type: t(DIM_WORD.view), iconName: home.icon,
+        on: committed.chart === home.chart && committed.view === home.view && committed.page === (home.page ?? null),
+        act: () => goTo(home.chart, home.view, home.page),
       })
     }
-    for (const h of kfHomes) {
-      if (!h.when() || !reachableAvailable(h.chart)) continue
+    for (const home of kfHomes) {
+      if (!home.when() || !reachableAvailable(home.chart)) continue
       items.push({
-        label: t(h.labelKey), type: tf('rc.search.typeKf', { where: t(h.whereKey) }),
-        iconName: chartOptions(chartById(h.chart)?.mode ?? sel.mode, scopeDead).find((c) => c.id === h.chart)?.icon,
-        on: committed.chart === h.chart && (!h.view || committed.view === h.view) && (!h.page || committed.page === h.page),
-        act: () => goTo(h.chart, h.view, h.page),
+        label: t(home.labelKey), type: tf('rc.search.typeKf', { where: t(home.whereKey) }),
+        iconName: chartOptions(chartById(home.chart)?.mode ?? sel.mode, scopeDead).find((chartOpt) => chartOpt.id === home.chart)?.icon,
+        on: committed.chart === home.chart && (!home.view || committed.view === home.view) && (!home.page || committed.page === home.page),
+        act: () => goTo(home.chart, home.view, home.page),
       })
     }
-    for (const r of legendRows) {
-      items.push({ label: r.label, type: t('rc.search.typeSeries'), colorVar: r.colorVar, cls: r.cls, on: true, act: null })
+    for (const row of legendRows) {
+      items.push({ label: row.label, type: t('rc.search.typeSeries'), colorVar: row.colorVar, cls: row.cls, on: true, act: null })
     }
-    const q = searchQ.trim().toLowerCase()
-    if (!q) return items
-    return items.filter((it) => it.label.toLowerCase().includes(q))
+    const query = searchQ.trim().toLowerCase()
+    if (!query) return items
+    return items.filter((item) => item.label.toLowerCase().includes(query))
   })
   const searchShown = $derived(searchItems)
-  function commitSearch(i: number): void {
-    const it = searchShown[i]
-    if (!it) return
-    if (it.act) it.act()
+  function commitSearch(index: number): void {
+    const item = searchShown[index]
+    if (!item) return
+    if (item.act) item.act()
     else closePanel()
   }
 
@@ -1066,14 +1063,13 @@
     const toks: SentTok[] = []
     toks.push({ dim: 'mode', text: cellValue('mode') })
     toks.push({ dim: 'chart', text: cellValue('chart'), sep: ' — ' })
-    // THE LINE NAMES THE WEERGAVE BUTTON THE READER PRESSED, both halves of it and joined the same way:
-    // "… · Jaarsimulatie - Import/Export, elektriciteit, jaar". Naming only the page was right while the
-    // page was chosen inside the picture and the view on a cell of its own; now that one button carries
-    // both, a sub-line that dropped half of it would name something that is on no list.
+    // The line names the View button the reader pressed, both halves of it, joined the same way the
+    // button itself does: "… · Full Simulation - Import/Export, electricity, year". Since one button now
+    // carries both view and page, a sub-line that dropped either half would name something on no list.
     //
     // The page keeps its own token rather than being folded into the view's text, because only the token
-    // machinery can shorten it: at the last rung of SENT_STEPS the six long names fall back to their short
-    // forms, and "Imp/Exp" is how this line survives a narrow rail.
+    // machinery can shorten it: at the last rung of SENT_STEPS the six long names fall back to their
+    // short forms, and "Imp/Exp" is how this line survives a narrow rail.
     if (cellHow('view') !== 'off' && sel.view) toks.push({ dim: 'view', text: word(sel.view, cellValue('view')), sep: ' · ' })
     if (sel.page) toks.push({ dim: null, text: word(sel.page, pageLabel(sel.page)), sep: sel.view ? ' - ' : ' · ' })
     if (cellHow('carrier') !== 'off' && sel.carrier) toks.push({ dim: 'carrier', text: cellValue('carrier').toLocaleLowerCase(), sep: ', ' })
@@ -1083,54 +1079,45 @@
     return toks
   })
   /** The whole line as one string — the sub-line's own `title` and spoken name. No lead word (issue #154). */
-  const sentTitle = $derived(sentToks.map((x, i) => (i ? (x.sep ?? ' ') : '') + x.text).join('') + '.')
+  const sentTitle = $derived(sentToks.map((tok, index) => (index ? (tok.sep ?? ' ') : '') + tok.text).join('') + '.')
   $effect(() => {
-    void sel; void committed; void langState.current; void panelW
+    void sel; void committed; void langState.current; void panelWidth
     sentStep = 0
   })
   $effect(() => {
     void sentToks; void sentStep
-    const el = sentEl
-    if (!el) return
+    const element = sentEl
+    if (!element) return
     tick().then(() => {
-      if (!el.isConnected || sentStep >= SENT_STEPS.length - 1) return
-      const cs = getComputedStyle(el)
-      let lh = parseFloat(cs.lineHeight)
-      if (!lh || Number.isNaN(lh)) lh = parseFloat(cs.fontSize) * 1.5
-      const tok = el.querySelector('.rc-tok')
-      if (tok) lh = Math.max(lh, tok.getBoundingClientRect().height)
-      const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
-      if (el.scrollHeight - pad > lh * 2 + 1) sentStep = Math.min(sentStep + 1, SENT_STEPS.length - 1)
+      if (!element.isConnected || sentStep >= SENT_STEPS.length - 1) return
+      const computedStyle = getComputedStyle(element)
+      let lineHeight = parseFloat(computedStyle.lineHeight)
+      if (!lineHeight || Number.isNaN(lineHeight)) lineHeight = parseFloat(computedStyle.fontSize) * 1.5
+      const tokenEl = element.querySelector('.rc-tok')
+      if (tokenEl) lineHeight = Math.max(lineHeight, tokenEl.getBoundingClientRect().height)
+      const padding = (parseFloat(computedStyle.paddingTop) || 0) + (parseFloat(computedStyle.paddingBottom) || 0)
+      if (element.scrollHeight - padding > lineHeight * 2 + 1) sentStep = Math.min(sentStep + 1, SENT_STEPS.length - 1)
     })
   })
 
   // ---- aspect caps and the window fit ------------------------------------------------------------------------
   let rootEl = $state<HTMLDivElement | undefined>(undefined)
   let resBodyEl = $state<HTMLDivElement | undefined>(undefined)
-  let panelW = $state(392)
-  let growF = $state(1)
-  interface PanelSpec { key: string; r: number; cap: number }
+  let panelWidth = $state(392)
+  let growFactor = $state(1)
+  interface PanelSpec { key: string; ratio: number; cap: number }
   /**
    * The height budget of one VIEW, as a share of the panel width, split EQUALLY over its panels.
    *
-   * Feedback batch 5: "the charts in Consumptie/Productie seem to be not of the same height". They were not,
-   * and neither were Live's three. The ported prototype hands each panel its own height in 400-wide viewBox
-   * units (new_ui_design/variants/v22.js, `PANEL_H`: split dem 118 / sol 92, full dem 90 / sol 64 / net 74),
-   * and this file carried those straight over as r = 118/400 = 0.295, 92/400 = 0.23, and so on. So Verbruik
-   * stood 28 % taller than Productie, and Live's three panels were all different.
+   * Sibling panels that stack the SAME quantity on the SAME x axis are read against each other, so an
+   * unequal frame misleads the eye: a bigger number drawn in a shorter box reads as the smaller one.
+   * Panels here therefore never get an independent height — equal frames, equal reading.
    *
-   * The prototype never says WHY they differ - it only promises to keep "the ratio the design chose" at any
-   * window size, over heights it inherited ("the heights they had before any of this"). Stacked panels of the
-   * SAME quantity on the SAME x axis are read against each other, and an unequal frame lies about that
-   * comparison: in the reported screenshot production peaks at 8.000 kW against consumption's 4.000, and the
-   * bigger number was drawn in the shorter box, so the eye under-read it. Equal frames, equal reading.
-   *
-   * What is kept is the budget: each group's TOTAL is the prototype's own sum (228/400, 210/400, 170/400,
-   * 210/400, 250/400), so the column asks the fit for exactly as much room as before - only the split between
-   * siblings changes. One number per view, so two panels of one view can never drift apart again.
+   * The budget is kept per view (one number, not one per panel), so its panels can never drift apart
+   * from each other again; only the split between siblings changes with how many panels are shown.
    */
   const evenSpec = (keys: readonly string[], budget: number, cap = 0.75): PanelSpec[] =>
-    keys.map((key) => ({ key, r: budget / keys.length, cap }))
+    keys.map((key) => ({ key, ratio: budget / keys.length, cap }))
   const growSpec = $derived.by<PanelSpec[]>(() => {
     if (sel.chart === 'profielen') {
       // `.filter(panelHas)`: a panel this run has no series for is not drawn, so it must not claim height
@@ -1151,18 +1138,16 @@
   }
   // THE COLUMN FITS THE WINDOW; THE GRAPHS ARE WHAT GIVES.
   //
-  // 0.4 of the panel's own width is what a graph gets WHEN THE RAIL CAN CARRY IT. It used to be a hard
-  // floor, and a hard floor is a decision to overflow: at a 560 px window the two profile panels sat at
-  // their 164 px minimum, the column came to 686 px against a 478 px rail, and `.panel-dock`
-  // (`overflow-y: auto` in App.svelte) scrolled the difference. Asked for the other way round now — the
-  // window is the fixed thing, so the floor yields before the scrollbar appears.
+  // 0.4 of the panel's own width is what a graph gets when the rail can carry it — the window is the
+  // fixed thing, so this floor yields before a scrollbar appears. `.panel-dock` is `overflow-y: auto`
+  // (App.svelte), so the column scrolls to whatever the floor can't fit.
   //
   // Three numbers, in the order they give way:
   //   MIN_R / MIN_R_SANKEY  the design's floor. Honoured whenever honouring it still fits (`tight`).
   //                         They keep separate names because they are separate rules: lowering the
   //                         general floor must not quietly take the Sankey's minimum with it.
-  //   the fit itself        `growF` now goes BELOW 1, which is the whole change. It is solved so the
-  //                         panels take exactly the height the rest of the column leaves.
+  //   the fit itself        `growFactor` can go below 1; solved so the panels take exactly the height the
+  //                         rest of the column leaves.
   //   MIN_CHART_PX          the one that never yields. Under this a time series is a smear, and a
   //                         scrollbar is the better answer — see the note on `tight` below.
   const MIN_R = 0.4
@@ -1191,16 +1176,16 @@
   const fitSpec = $derived.by<PanelSpec[]>(() => {
     if (growSpec.length) return growSpec
     const key = sel.view === 'heatmap' ? 'heatmap' : sel.chart
-    const r = FIXED_R[key]
-    return r ? [{ key, r, cap: 0.75 }] : []
+    const ratio = FIXED_R[key]
+    return ratio ? [{ key, ratio, cap: 0.75 }] : []
   })
   function chartH(key: string): number {
-    const spec = fitSpec.find((s) => s.key === key)
-    const r = spec ? spec.r : (FIXED_R[key] ?? 0.5)
+    const spec = fitSpec.find((panelSpec) => panelSpec.key === key)
+    const ratio = spec ? spec.ratio : (FIXED_R[key] ?? 0.5)
     const cap = spec ? spec.cap : 0.75
-    const want = panelW * Math.min(cap, r * growF)
+    const want = panelWidth * Math.min(cap, ratio * growFactor)
     // The design's floor, then the one that never moves.
-    return Math.max(MIN_CHART_PX, Math.round(tight ? want : Math.max(panelW * softR, want)))
+    return Math.max(MIN_CHART_PX, Math.round(tight ? want : Math.max(panelWidth * softR, want)))
   }
   let fitTimer = 0
   function scheduleFit(): void {
@@ -1211,38 +1196,38 @@
     const root = rootEl
     if (!root || !root.isConnected) return
     const body = resBodyEl
-    const w = body?.clientWidth || root.clientWidth - 26
-    if (w > 60 && Math.abs(w - panelW) > 1) panelW = w
+    const width = body?.clientWidth || root.clientWidth - 26
+    if (width > 60 && Math.abs(width - panelWidth) > 1) panelWidth = width
     const dock = root.closest('.panel-dock') as HTMLElement | null
-    const railH = dock ? dock.clientHeight : Math.max(420, window.innerHeight - root.getBoundingClientRect().top - 12)
+    const railHeight = dock ? dock.clientHeight : Math.max(420, window.innerHeight - root.getBoundingClientRect().top - 12)
     const spec = fitSpec
-    if (!spec.length) { growF = 1; tight = false; return }
+    if (!spec.length) { growFactor = 1; tight = false; return }
     // Through chartH, so the floors above are part of the sum: measuring un-floored heights here would make
     // `nonChart` too big, `avail` too small, and the panels grow short of the rail they were fitted to.
-    const cur = spec.reduce((a, s) => a + chartH(s.key), 0)
+    const cur = spec.reduce((sum, panelSpec) => sum + chartH(panelSpec.key), 0)
     // Everything in the column that is NOT a graph, by subtraction — so it stays right whatever the graphs
     // are currently drawn at, and cannot feed back into its own measurement.
     const nonChart = root.scrollHeight - cur
-    const avail = railH - nonChart
-    const baseSum = spec.reduce((a, s) => a + s.r * panelW, 0)
+    const avail = railHeight - nonChart
+    const baseSum = spec.reduce((sum, panelSpec) => sum + panelSpec.ratio * panelWidth, 0)
     // Can the rail still carry the design's floor? Decided here, off `avail` alone, so it does not depend on
     // what the graphs happen to be drawn at this frame and cannot oscillate.
-    tight = spec.length * panelW * softR > avail
-    let f = avail / Math.max(1, baseSum)
+    tight = spec.length * panelWidth * softR > avail
+    let factor = avail / Math.max(1, baseSum)
     for (let pass = 0; pass < 4; pass++) {
-      const capped = spec.filter((s) => s.r * f >= s.cap)
-      const free = spec.filter((s) => s.r * f < s.cap)
-      if (!free.length) { f = Math.max(f, ...spec.map((s) => s.cap / s.r)); break }
-      const f2 = (avail - capped.reduce((a, s) => a + s.cap * panelW, 0)) / Math.max(1, free.reduce((a, s) => a + s.r * panelW, 0))
-      if (Math.abs(f2 - f) < 0.01) { f = f2; break }
-      f = f2
+      const capped = spec.filter((panelSpec) => panelSpec.ratio * factor >= panelSpec.cap)
+      const free = spec.filter((panelSpec) => panelSpec.ratio * factor < panelSpec.cap)
+      if (!free.length) { factor = Math.max(factor, ...spec.map((panelSpec) => panelSpec.cap / panelSpec.ratio)); break }
+      const nextFactor = (avail - capped.reduce((sum, panelSpec) => sum + panelSpec.cap * panelWidth, 0)) / Math.max(1, free.reduce((sum, panelSpec) => sum + panelSpec.ratio * panelWidth, 0))
+      if (Math.abs(nextFactor - factor) < 0.01) { factor = nextFactor; break }
+      factor = nextFactor
     }
     // BELOW 1 IS ALLOWED NOW, and that is the change. `Math.max(1, …)` stood here, which meant the fit could
     // grow a panel but never shrink one: on a short rail every graph sat at its floor and the column
     // overflowed by whatever was left over. The bottom of the range is the pixel floor in `chartH`, not this
-    // number, so f may go to 0 and the panels simply land on MIN_CHART_PX.
-    f = Math.max(0, Math.min(f, 40))
-    if (Math.abs(f - growF) * baseSum > 3) growF = f
+    // number, so the factor may go to 0 and the panels simply land on MIN_CHART_PX.
+    factor = Math.max(0, Math.min(factor, 40))
+    if (Math.abs(factor - growFactor) * baseSum > 3) growFactor = factor
   }
   $effect(() => {
     void sel; void data; void openDim; void kfRows; void legendRows; void langState.current
@@ -1252,8 +1237,8 @@
     let tries = 0
     const poll = (): void => {
       if (!rootEl) return
-      const w = resBodyEl?.clientWidth || 0
-      if (w > 60) fit()
+      const width = resBodyEl?.clientWidth || 0
+      if (width > 60) fit()
       else if (tries++ < 100) setTimeout(poll, 50)
     }
     poll()
@@ -1265,22 +1250,22 @@
     // fired for any of those. Without this the column keeps the height it was fitted to and scrolls, which
     // is exactly the failure the pixel floor above is meant to be the only cause of.
     const dock = rootEl?.closest('.panel-dock') ?? null
-    const ro = dock ? new ResizeObserver(() => scheduleFit()) : null
-    ro?.observe(dock as Element)
-    return () => { window.removeEventListener('resize', onResize); ro?.disconnect(); clearTimeout(fitTimer) }
+    const resizeObserver = dock ? new ResizeObserver(() => scheduleFit()) : null
+    resizeObserver?.observe(dock as Element)
+    return () => { window.removeEventListener('resize', onResize); resizeObserver?.disconnect(); clearTimeout(fitTimer) }
   })
 
   // ---- global listeners: outside click closes, Ctrl+K opens search ------------------------------------------
   $effect(() => {
-    const onDown = (e: PointerEvent): void => {
+    const onDown = (event: PointerEvent): void => {
       if (!openDim) return
       const top = rootEl?.querySelector('.rc-top')
-      if (top && e.target instanceof Node && top.contains(e.target)) return
+      if (top && event.target instanceof Node && top.contains(event.target)) return
       restore(); closePanel()
     }
-    const onKey = (e: KeyboardEvent): void => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) {
-        e.preventDefault()
+    const onKey = (event: KeyboardEvent): void => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === 'k' || event.key === 'K')) {
+        event.preventDefault()
         if (openDim === 'search') (rootEl?.querySelector('.rc-input') as HTMLInputElement | null)?.focus()
         else { openPanel('search'); tick().then(() => (rootEl?.querySelector('.rc-input') as HTMLInputElement | null)?.focus()) }
       }
@@ -1289,44 +1274,44 @@
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey) }
   })
-  function onTopKeydown(e: KeyboardEvent): void {
-    if (e.key === 'Escape' && openDim) { e.preventDefault(); restore(); closePanel(); return }
-    const cell = (e.target as HTMLElement).closest?.('.rc-cell')
+  function onTopKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && openDim) { event.preventDefault(); restore(); closePanel(); return }
+    const cell = (event.target as HTMLElement).closest?.('.rc-cell')
     if (cell && rootEl) {
       const cells = Array.from(rootEl.querySelectorAll<HTMLButtonElement>('.rc-cell'))
-      const i = cells.indexOf(cell as HTMLButtonElement)
-      let n: HTMLButtonElement | undefined
-      if (e.key === 'ArrowRight') n = cells[(i + 1) % cells.length]
-      else if (e.key === 'ArrowLeft') n = cells[(i + cells.length - 1) % cells.length]
-      else if (e.key === 'Home') n = cells[0]
-      else if (e.key === 'End') n = cells[cells.length - 1]
-      if (n) { e.preventDefault(); cells.forEach((c) => (c.tabIndex = c === n ? 0 : -1)); n.focus() }
+      const index = cells.indexOf(cell as HTMLButtonElement)
+      let next: HTMLButtonElement | undefined
+      if (event.key === 'ArrowRight') next = cells[(index + 1) % cells.length]
+      else if (event.key === 'ArrowLeft') next = cells[(index + cells.length - 1) % cells.length]
+      else if (event.key === 'Home') next = cells[0]
+      else if (event.key === 'End') next = cells[cells.length - 1]
+      if (next) { event.preventDefault(); cells.forEach((btn) => (btn.tabIndex = btn === next ? 0 : -1)); next.focus() }
       return
     }
-    if (openDim === 'search' && (e.target as HTMLElement).classList?.contains('rc-input')) {
-      if (e.key === 'ArrowDown') { e.preventDefault(); searchHi = (searchHi + 1) % Math.max(1, searchShown.length) }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); searchHi = (searchHi - 1 + Math.max(1, searchShown.length)) % Math.max(1, searchShown.length) }
-      else if (e.key === 'Enter') { e.preventDefault(); commitSearch(searchHi) }
+    if (openDim === 'search' && (event.target as HTMLElement).classList?.contains('rc-input')) {
+      if (event.key === 'ArrowDown') { event.preventDefault(); searchHi = (searchHi + 1) % Math.max(1, searchShown.length) }
+      else if (event.key === 'ArrowUp') { event.preventDefault(); searchHi = (searchHi - 1 + Math.max(1, searchShown.length)) % Math.max(1, searchShown.length) }
+      else if (event.key === 'Enter') { event.preventDefault(); commitSearch(searchHi) }
       return
     }
     if (openDim && openDim !== 'search') {
-      const opt = (e.target as HTMLElement).closest?.('[data-opt]')
+      const opt = (event.target as HTMLElement).closest?.('[data-opt]')
       if (opt && rootEl) {
         const list = Array.from(rootEl.querySelectorAll<HTMLButtonElement>('[data-opt]'))
-        const j = list.indexOf(opt as HTMLButtonElement)
-        let nx: HTMLButtonElement | undefined
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nx = list[(j + 1) % list.length]
-        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') nx = list[(j + list.length - 1) % list.length]
-        else if (e.key === 'Home') nx = list[0]
-        else if (e.key === 'End') nx = list[list.length - 1]
-        if (nx) { e.preventDefault(); list.forEach((f) => (f.tabIndex = -1)); nx.tabIndex = 0; nx.focus() }
+        const index = list.indexOf(opt as HTMLButtonElement)
+        let next: HTMLButtonElement | undefined
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = list[(index + 1) % list.length]
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = list[(index + list.length - 1) % list.length]
+        else if (event.key === 'Home') next = list[0]
+        else if (event.key === 'End') next = list[list.length - 1]
+        if (next) { event.preventDefault(); list.forEach((btn) => (btn.tabIndex = -1)); next.tabIndex = 0; next.focus() }
       }
     }
   }
   function onOptsLeave(): void { restore() }
-  function onOptsFocusOut(e: FocusEvent): void {
-    const to = e.relatedTarget as HTMLElement | null
-    if (!to || !to.closest?.('[data-opt]')) restore()
+  function onOptsFocusOut(event: FocusEvent): void {
+    const target = event.relatedTarget as HTMLElement | null
+    if (!target || !target.closest?.('[data-opt]')) restore()
   }
 
   /**
@@ -1344,23 +1329,23 @@
 <div class="rc" bind:this={rootEl}>
   <div class="rc-top" onkeydown={onTopKeydown} role="presentation">
     <div class="rc-bar" role="toolbar" aria-label={t('results.header.modeGroup')} data-testid="rc-bar">
-      {#each DIM_ORDER as d (d)}
-        {@const how = cellHow(d)}
+      {#each DIM_ORDER as dim (dim)}
+        {@const how = cellHow(dim)}
         <button
           type="button"
           class="rc-cell"
-          class:is-open={openDim === d}
-          data-dim={d}
+          class:is-open={openDim === dim}
+          data-dim={dim}
           data-how={how}
           aria-haspopup={how === 'free' ? 'true' : undefined}
-          aria-expanded={how === 'free' ? openDim === d : undefined}
+          aria-expanded={how === 'free' ? openDim === dim : undefined}
           aria-disabled={how !== 'free' ? 'true' : undefined}
-          aria-label={cellAria(d)}
-          title={cellAria(d)}
-          tabindex={d === 'mode' ? 0 : -1}
-          onclick={() => onCellClick(d)}>
-          <span class="rc-cell__ic">{#if how !== 'off'}{@html cellIcon(d)}{/if}</span>
-          <span class="rc-cell__word">{t(DIM_WORD[d])}</span>
+          aria-label={cellAria(dim)}
+          title={cellAria(dim)}
+          tabindex={dim === 'mode' ? 0 : -1}
+          onclick={() => onCellClick(dim)}>
+          <span class="rc-cell__ic">{#if how !== 'off'}{@html cellIcon(dim)}{/if}</span>
+          <span class="rc-cell__word">{t(DIM_WORD[dim])}</span>
         </button>
       {/each}
       <button
@@ -1389,8 +1374,8 @@
                them, which is exactly the move "pick a chart, then pick how to read it" is made of. -->
           <div class="rc-secs" role="presentation" onmouseleave={onOptsLeave} onfocusout={onOptsFocusOut}>
             <div class="rc-opts" role="listbox" tabindex="-1" aria-label={paneHeading}>
-              {#each paneOpts as o, i (o.id)}
-                {#if i === paneOverflowAt && paneOverflowAt > 0}
+              {#each paneOpts as opt, index (opt.id)}
+                {#if index === paneOverflowAt && paneOverflowAt > 0}
                   <h4 class="rc-pane__sub rc-pane__sub--overflow">{t('results.overflow.title')}</h4>
                 {/if}
                 <button
@@ -1398,20 +1383,20 @@
                   class="rc-opt"
                   class:rc-opt--wide={openDim === 'chart' || openDim === 'mode'}
                   role="option"
-                  data-opt={o.id}
-                  data-off={o.dead ? 'yes' : undefined}
-                  aria-selected={o.on}
-                  aria-disabled={o.dead ? 'true' : undefined}
-                  aria-label={o.dead ? tf(openDim === 'mode' ? 'rc.mode.dead' : openDim === 'carrier' ? 'rc.opt.noData' : 'rc.opt.deadView', { label: o.label }) : o.label}
-                  title={o.dead ? t('rc.opt.notAvailable') : o.label}
+                  data-opt={opt.id}
+                  data-off={opt.dead ? 'yes' : undefined}
+                  aria-selected={opt.on}
+                  aria-disabled={opt.dead ? 'true' : undefined}
+                  aria-label={opt.dead ? tf(openDim === 'mode' ? 'rc.mode.dead' : openDim === 'carrier' ? 'rc.opt.noData' : 'rc.opt.deadView', { label: opt.label }) : opt.label}
+                  title={opt.dead ? t('rc.opt.notAvailable') : opt.label}
                   tabindex="-1"
-                  onmouseenter={() => { if (!o.dead && openDim && openDim !== 'search') preview(openDim, o.id) }}
-                  onfocus={() => { if (!o.dead && openDim && openDim !== 'search') preview(openDim, o.id) }}
-                  onclick={() => { if (o.dead || !openDim || openDim === 'search') return
-                                   if (openDim === 'chart') commitChart(o.id)
-                                   else commitOption(openDim, o.id) }}>
-                  <span class="rc-opt__ic">{@html icon(o.iconName, 20)}</span>
-                  <span class="rc-opt__w">{o.label}{#if o.on}<span class="rc-opt__check">{@html icon('check', 12)}</span>{/if}</span>
+                  onmouseenter={() => { if (!opt.dead && openDim && openDim !== 'search') preview(openDim, opt.id) }}
+                  onfocus={() => { if (!opt.dead && openDim && openDim !== 'search') preview(openDim, opt.id) }}
+                  onclick={() => { if (opt.dead || !openDim || openDim === 'search') return
+                                   if (openDim === 'chart') commitChart(opt.id)
+                                   else commitOption(openDim, opt.id) }}>
+                  <span class="rc-opt__ic">{@html icon(opt.iconName, 20)}</span>
+                  <span class="rc-opt__w">{opt.label}{#if opt.on}<span class="rc-opt__check">{@html icon('check', 12)}</span>{/if}</span>
                 </button>
               {/each}
             </div>
@@ -1422,23 +1407,23 @@
             {#if openDim === 'chart' && viewOpts.length > 0}
               <h4 class="rc-pane__sub rc-pane__sub--views" data-testid="rc-view-section">{viewHeading}</h4>
               <div class="rc-opts" role="listbox" tabindex="-1" aria-label={viewHeading}>
-                {#each viewOpts as o (o.id)}
+                {#each viewOpts as opt (opt.id)}
                   <button
                     type="button"
                     class="rc-opt rc-opt--wide"
                     role="option"
-                    data-opt={o.id}
-                    data-off={o.dead ? 'yes' : undefined}
-                    aria-selected={o.on}
-                    aria-disabled={o.dead ? 'true' : undefined}
-                    aria-label={o.dead ? tf('rc.opt.deadView', { label: o.label }) : o.label}
-                    title={o.dead ? t('rc.opt.notAvailable') : o.label}
+                    data-opt={opt.id}
+                    data-off={opt.dead ? 'yes' : undefined}
+                    aria-selected={opt.on}
+                    aria-disabled={opt.dead ? 'true' : undefined}
+                    aria-label={opt.dead ? tf('rc.opt.deadView', { label: opt.label }) : opt.label}
+                    title={opt.dead ? t('rc.opt.notAvailable') : opt.label}
                     tabindex="-1"
-                    onmouseenter={() => { if (!o.dead) previewViewPage(o.view, o.page) }}
-                    onfocus={() => { if (!o.dead) previewViewPage(o.view, o.page) }}
-                    onclick={() => { if (!o.dead) commitViewPage(o.view, o.page) }}>
-                    <span class="rc-opt__ic">{@html icon(o.iconName, 20)}</span>
-                    <span class="rc-opt__w">{o.label}{#if o.on}<span class="rc-opt__check">{@html icon('check', 12)}</span>{/if}</span>
+                    onmouseenter={() => { if (!opt.dead) previewViewPage(opt.view, opt.page) }}
+                    onfocus={() => { if (!opt.dead) previewViewPage(opt.view, opt.page) }}
+                    onclick={() => { if (!opt.dead) commitViewPage(opt.view, opt.page) }}>
+                    <span class="rc-opt__ic">{@html icon(opt.iconName, 20)}</span>
+                    <span class="rc-opt__w">{opt.label}{#if opt.on}<span class="rc-opt__check">{@html icon('check', 12)}</span>{/if}</span>
                   </button>
                 {/each}
               </div>
@@ -1471,25 +1456,25 @@
             {#if searchShown.length === 0}
               <p class="rc-snone">{t('rc.search.none')}</p>
             {:else}
-              {#each searchShown as it, i (it.type + it.label)}
+              {#each searchShown as item, index (item.type + item.label)}
                 <div
                   class="rc-srow"
                   role="option"
                   tabindex="-1"
-                  data-hi={i === searchHi ? 'yes' : 'no'}
-                  data-committed={it.on ? 'yes' : 'no'}
-                  aria-selected={i === searchHi}
-                  onmouseenter={() => (searchHi = i)}
-                  onpointerdown={(e) => e.preventDefault()}
-                  onclick={() => commitSearch(i)}
-                  onkeydown={(e) => { if (e.key === 'Enter') commitSearch(i) }}>
+                  data-hi={index === searchHi ? 'yes' : 'no'}
+                  data-committed={item.on ? 'yes' : 'no'}
+                  aria-selected={index === searchHi}
+                  onmouseenter={() => (searchHi = index)}
+                  onpointerdown={(event) => event.preventDefault()}
+                  onclick={() => commitSearch(index)}
+                  onkeydown={(event) => { if (event.key === 'Enter') commitSearch(index) }}>
                   <span class="rc-srow__ic">
-                    {#if it.iconName}{@html icon(it.iconName, 16)}
-                    {:else}<span class="rc-mark {it.cls ?? ''}" style={it.colorVar ? `background:var(${it.colorVar})` : ''} aria-hidden="true"></span>{/if}
+                    {#if item.iconName}{@html icon(item.iconName, 16)}
+                    {:else}<span class="rc-mark {item.cls ?? ''}" style={item.colorVar ? `background:var(${item.colorVar})` : ''} aria-hidden="true"></span>{/if}
                   </span>
-                  <span class="rc-srow__name">{it.label}</span>
-                  <span class="rc-srow__type">{it.type}</span>
-                  <span class="rc-srow__check">{#if it.on}{@html icon('check', 13)}{/if}</span>
+                  <span class="rc-srow__name">{item.label}</span>
+                  <span class="rc-srow__type">{item.type}</span>
+                  <span class="rc-srow__check">{#if item.on}{@html icon('check', 13)}{/if}</span>
                 </div>
               {/each}
             {/if}
@@ -1541,7 +1526,7 @@
   <div class="rc-result" class:opacity-60={busy}>
     {#if chartDef}
       <header class="rc-head">
-        <span class="rc-headmark" aria-hidden="true">{@html icon(chartOptions(sel.mode, scopeDead).find((c) => c.id === sel.chart)?.icon ?? 'totals', 22)}</span>
+        <span class="rc-headmark" aria-hidden="true">{@html icon(chartOptions(sel.mode, scopeDead).find((chartOpt) => chartOpt.id === sel.chart)?.icon ?? 'totals', 22)}</span>
         <span class="rc-heads">
           <h2 class="rc-title">{t(chartDef.labelKey)}</h2>
           <!-- THE SUB-LINE IS THE SENTENCE NOW (issue #154). Everything the "Toont: …" band under the bar
@@ -1584,9 +1569,9 @@
                       onclick={() => (pointerMode = 'pan')}>{@html icon('pan', 15)}</button>
             </span>
           {/if}
-          <!-- Één gedeelde y-as voor het verbruik/productie-paar. Hoort hier en niet boven de panelen: het
-               is een INSTELLING VAN DE BLIK, net als aflezen/zoomen/verschuiven ernaast, en niet iets aan de
-               data. `aria-pressed` draagt de stand, zoals bij de drie muisknoppen. -->
+          <!-- One shared y-axis for the consumption/production pair. Belongs here rather than above the
+               panels: it's a view setting, like read/zoom/pan next to it, not something about the data.
+               `aria-pressed` carries the state, same as the three mouse-mode buttons. -->
           {#if canLockY}
             <button type="button" class="rc-tool" data-testid="prof-ylock-toggle" aria-pressed={yLock}
                     title={t('rc.tool.ylock')} aria-label={t('rc.tool.ylock')}
@@ -1645,23 +1630,21 @@
                    bar below is showing. Two bars used to sit here, one per panel, and each moved only its own
                    stack — so the two halves of one year could be read against each other while showing
                    different stretches of it.
-                   SLEPEN MAG HIER WEL (Auke). Dat stond uit (`zoomable={hasPointerTools && !profYearPanels}`),
-                   dus op de jaargrafiek kon je alleen in de PRODUCTIE-helft slepen. Een sleep hier schrijft
-                   naar het gedeelde `xWindow`, en ChartPanel zet daarmee OOK de tijdbalk van de leider
-                   hieronder - anders zou die het hele jaar blijven tonen terwijl deze helft is ingezoomd.
-                   De balk meldt dat venster daarna als `chartRange` terug, en dat is wat de as van deze
-                   volger zet. Eén venster dus, of je nu boven of onder sleept. -->
-              <ChartPanel build={() => profPair?.dem} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
-              {@render legendFor(legendGroups.dem ?? [])}
+                   Dragging is allowed here too: a drag writes to the shared `xWindow`, and ChartPanel uses
+                   that to also set the time bar of the leader below — otherwise it would keep showing the
+                   whole year while this half is zoomed in. The bar reports that window back as `chartRange`,
+                   which is what sets this follower's axis. One window, whether you drag above or below. -->
+              <ChartPanel build={() => profPair?.dem} height={chartH('dem')} label={`${t('common.consumption')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(win) => (xWindow = win)} />
+              <ChartLegend rows={legendGroups.dem ?? []} {hiddenSeries} ontoggle={toggleSeries} />
             </div>
             {/if}
             {#if panelHas('sol')}
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('common.production')}</p>
               <!-- The bar this pair shares lives here, under the lower of the two panels, and drives both. -->
-              <ChartPanel build={() => profPair?.sol} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)}
-                          onrange={profYearPanels ? (r) => (chartRange = r) : undefined} />
-              {@render legendFor(legendGroups.sol ?? [])}
+              <ChartPanel build={() => profPair?.sol} height={chartH('sol')} label={`${t('common.production')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(win) => (xWindow = win)}
+                          onrange={profYearPanels ? (range) => (chartRange = range) : undefined} />
+              <ChartLegend rows={legendGroups.sol ?? []} {hiddenSeries} ontoggle={toggleSeries} />
             </div>
             {/if}
           {/if}
@@ -1669,11 +1652,11 @@
             <div class="rc-panelblock">
               <p class="rc-panel__h">{t('results.prof.carrier.net')}</p>
               {#if profPage === 'imexp' && sel.period === 'jaar'}
-                <ChartPanel build={() => yearBalanceOption(data, data.netLoad, chartRange)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} onrange={(r) => (chartRange = r)} />
+                <ChartPanel build={() => yearBalanceOption(data, data.netLoad, chartRange)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(win) => (xWindow = win)} onrange={(range) => (chartRange = range)} />
               {:else if winSel}
-                <ChartPanel build={() => windowBalanceOption(bal, timeStep, winSel.from, winSel.samples, data.netLoad, xWindow)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(w) => (xWindow = w)} />
+                <ChartPanel build={() => windowBalanceOption(bal, timeStep, winSel.from, winSel.samples, data.netLoad, xWindow)} height={chartH('net')} label={`${t('results.prof.carrier.net')} ${windowWord}`} {pointerMode} zoomable={hasPointerTools} {xWindow} hidden={hiddenSeries} onwindow={(win) => (xWindow = win)} />
               {/if}
-              {@render legendFor(legendGroups.net ?? [])}
+              <ChartLegend rows={legendGroups.net ?? []} {hiddenSeries} ontoggle={toggleSeries} />
             </div>
           {/if}
           {/if}
@@ -1691,18 +1674,18 @@
                     <span class="rc-tbar__name">{barSpec.title}</span>
                     <span class="rc-tbar__tot">{barSpec.total_MWh / totU.div < 10 ? fmt2f(barSpec.total_MWh / totU.div) : fmt1(barSpec.total_MWh / totU.div)} {totU.unit}</span>
                   </div>
-                  <div class="rc-tbar__track" role="img" aria-label={`${barSpec.title}: ${barSpec.parts.map((p) => `${p.label} ${fmtMWh(p.mwh)} MWh`).join(', ')}`}>
-                    {#each barSpec.parts as p (p.label)}
-                      <span class="rc-seg" style={`width:${((p.mwh / totMax) * 100).toFixed(3)}%;background:var(${p.colorVar})`} title={`${p.label} — ${fmtMWh(p.mwh)} MWh`} aria-hidden="true"></span>
+                  <div class="rc-tbar__track" role="img" aria-label={`${barSpec.title}: ${barSpec.parts.map((part) => `${part.label} ${fmtMWh(part.mwh)} MWh`).join(', ')}`}>
+                    {#each barSpec.parts as part (part.label)}
+                      <span class="rc-seg" style={`width:${((part.mwh / totMax) * 100).toFixed(3)}%;background:var(${part.colorVar})`} title={`${part.label} — ${fmtMWh(part.mwh)} MWh`} aria-hidden="true"></span>
                     {/each}
                   </div>
                   <div class="rc-tbar__leg">
-                    {#each barSpec.parts as p (p.label)}
+                    {#each barSpec.parts as part (part.label)}
                       <div class="rc-lrow">
-                        <span class="rc-mark" style={`background:var(${p.colorVar})`} aria-hidden="true"></span>
-                        <span class="rc-lname">{p.label}</span>
-                        <span class="rc-lval">{fmtMWh(p.mwh)} MWh</span>
-                        <span class="rc-lshare">{fmt1(p.shareOfBar)} %</span>
+                        <span class="rc-mark" style={`background:var(${part.colorVar})`} aria-hidden="true"></span>
+                        <span class="rc-lname">{part.label}</span>
+                        <span class="rc-lval">{fmtMWh(part.mwh)} MWh</span>
+                        <span class="rc-lshare">{fmt1(part.shareOfBar)} %</span>
                       </div>
                     {/each}
                   </div>
@@ -1720,8 +1703,8 @@
                 size="sm"
                 ariaLabel={t('common.scale')}
                 value={heatScale}
-                onselect={(v) => (heatScale = v as HeatScaleId)}
-                options={HEAT_SCALES.map((h) => ({ value: h.id, label: t(h.labelKey) }))} />
+                onselect={(value) => (heatScale = value as HeatScaleId)}
+                options={HEAT_SCALES.map((scale) => ({ value: scale.id, label: t(scale.labelKey) }))} />
             </div>
             <NetloadHeatmap
               series_kW={data.yearBalance_kW}
@@ -1732,11 +1715,11 @@
               height={chartH('heatmap')} />
           {:else}
             <ChartPanel build={() => netLoadOption(data.netLoad, gridMode, hiddenSeries)} height={chartH('grid')} label={`${t('results.chartTitle.netbelasting')} ${windowWord}`} hidden={hiddenSeries} />
-            {@render legendFor(legendGroups.grid ?? [])}
+            <ChartLegend rows={legendGroups.grid ?? []} {hiddenSeries} ontoggle={toggleSeries} />
           {/if}
         {:else if sel.chart === 'sankey'}
           <ChartPanel build={() => sankeyOption(data.sankey)} height={chartH('flow')} label={t('results.chartTitle.sankey')} />
-          {@render legendFor(legendGroups.flow ?? [])}
+          <ChartLegend rows={legendGroups.flow ?? []} {hiddenSeries} ontoggle={toggleSeries} />
         {:else if sel.chart === 'batteries'}
           {#if !data.batteries || !((data.batteries.capacity_MWh ?? 0) > 0)}
             <div class="rc-empty">
@@ -1825,7 +1808,7 @@
                 size="sm"
                 ariaLabel={t('results.capex.assetGroup')}
                 value={assetEffective}
-                onselect={(v) => (assetSel = v as string)}
+                onselect={(value) => (assetSel = value as string)}
                 options={[...assetTypes, 'Totaal'].map((opt) => ({ value: opt, label: opt === 'Totaal' ? t('common.total') : assetName(opt) }))} />
             </div>
           {/if}
@@ -1863,11 +1846,11 @@
         {#if kfRows.length > 0}
           <div class="rc-kf" data-testid="rc-kf">
             <h3 class="rc-kf__h">{t('rc.kf.title')}{#if kfWindowWord}&nbsp;<span>{kfWindowWord}</span>{/if}</h3>
-            {#each kfRows as r (r.label)}
+            {#each kfRows as row (row.label)}
               <div class="rc-kf__row">
-                <span class="rc-kf__label">{r.label}</span>
-                <span class="rc-kf__val">{r.value}{#if r.unit}<span class="rc-kf__unit">{r.unit}</span>{/if}</span>
-                {#if r.delta}<span class="rc-kf__delta">{r.delta}</span>{/if}
+                <span class="rc-kf__label">{row.label}</span>
+                <span class="rc-kf__val">{row.value}{#if row.unit}<span class="rc-kf__unit">{row.unit}</span>{/if}</span>
+                {#if row.delta}<span class="rc-kf__delta">{row.delta}</span>{/if}
               </div>
             {/each}
           </div>
@@ -1878,34 +1861,6 @@
     {/if}
   </div>
 </div>
-
-<!-- ONE LEGEND, RENDERED UNDER THE CHART IT NAMES. Called once per panel with that panel's group out of
-     `legendGroups`; an empty group draws nothing, so a panel with no names to give costs no space. -->
-{#snippet legendFor(rows: LegRow[])}
-  {#if rows.length > 0}
-    <div class="rc-legend">
-      {#each rows as r (r.label)}
-        {@const tg = r.toggle}
-        {@const off = !!tg && isOff(tg)}
-        <svelte:element this={tg ? 'button' : 'div'}
-                        class="rc-lrow" class:rc-lrow--btn={!!tg} class:rc-lrow--off={off}
-                        type={tg ? 'button' : undefined}
-                        role={tg ? 'button' : undefined}
-                        aria-pressed={tg ? !off : undefined}
-                        title={tg ? t(off ? 'rc.legend.show' : 'rc.legend.hide') : undefined}
-                        aria-label={tg ? `${r.label} — ${t(off ? 'rc.legend.show' : 'rc.legend.hide')}` : undefined}
-                        onclick={tg ? () => toggleSeries(tg) : undefined}>
-          <!-- background-COLOR, not the `background` shorthand: the shorthand resets background-image,
-               and an inline one beats the stylesheet — which silently killed the lap hatch below. -->
-          <span class="rc-mark {r.cls ?? ''}" class:rc-mark--lap1={r.lap === 1} class:rc-mark--lap2={(r.lap ?? 0) >= 2} style={r.cls ? (LINE_MARKS.has(r.cls) && r.colorVar ? `color:var(${r.colorVar})` : '') : r.colorVar ? `background-color:var(${r.colorVar})` : ''} aria-hidden="true"></span>
-          <span class="rc-lname">{r.label}</span>
-          <span class="rc-lval">{r.value ?? ''}</span>
-          <span class="rc-lshare">{r.share ?? ''}</span>
-        </svelte:element>
-      {/each}
-    </div>
-  {/if}
-{/snippet}
 
 <style>
   .rc {
@@ -2161,8 +2116,8 @@
     letter-spacing: 0.05em;
     color: var(--lux-accent);
   }
-  /* The sub-line carries the whole "what you are looking at" sentence now (issue #154), so it has to be able
-     to wrap and to be measured — the inline font-size on the element is the shrink ladder's own doing. */
+  /* The sub-line carries the whole "what you are looking at" sentence, so it has to wrap and be measured
+     — the inline font-size on the element is the shrink ladder's own doing. */
   .rc-sub {
     display: block;
     min-width: 0;
@@ -2175,13 +2130,12 @@
   .rc-sub__sep { color: var(--lux-text-faint); }
   .rc-sub[data-preview='yes'] .rc-sub__sep { color: inherit; }
   .rc-tok { white-space: nowrap; }
-  /* The reading tools, right-aligned so the eye finds them in the corner it always did. This is where they
-     sit when there is no graph title to sit ON — behind an empty state, say; `.rc-canvas` below lifts them
-     onto that line whenever there is one. */
+  /* The reading tools, right-aligned. This is where they sit when there is no graph title to sit on —
+     behind an empty state, say; `.rc-canvas` below lifts them onto that line whenever there is one. */
   .rc-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: -4px; }
-  /* `.rc .rc-tool` en niet `.rc-tool`: de kolombrede knop-reset op r.1695 (`.rc button { … border: 0 }`)
-     weegt 0,2,1 en won van een kale `.rc-tool` (0,2,0) — het kadertje stond hier dus wél geschreven maar
-     is nooit getekend, ook niet om de CSV-knop. Met de ouder erbij weegt deze regel 0,4,0 en wint hij. */
+  /* `.rc .rc-tool`, not a bare `.rc-tool`: the column-wide button reset (`.rc button { … border: 0 }`)
+     has higher specificity than an unscoped `.rc-tool` and would otherwise win, leaving this border
+     unrendered. Including the parent gives this rule the specificity it needs to win instead. */
   .rc .rc-tool {
     display: inline-grid;
     place-items: center;
@@ -2192,8 +2146,8 @@
     color: var(--lux-text-muted);
   }
   .rc .rc-tool:hover { color: var(--lux-accent); border-color: var(--lux-accent-border); }
-  /* Een rc-tool die AAN kan staan (de y-as-vergrendeling) draagt dezelfde drie cues als de muisknoppen
-     hiernaast: vulling, inkt én een onderstreping — zodat de stand niet alleen aan de tint hangt. */
+  /* A rc-tool that can be toggled on (the y-axis lock) carries the same three cues as the mode buttons
+     next to it: fill, ink and an underline — so the state never rides on hue alone. */
   .rc .rc-tool[aria-pressed='true'] {
     background: var(--lux-accent-subtle);
     color: var(--lux-accent);
@@ -2255,60 +2209,14 @@
   .rc-split__lbl { font-size: var(--lux-text-xs); color: var(--lux-text); }
   .rc-split__hint { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
   .rc-split__note { margin: -4px 0 8px; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
-  /* A legend names the chart directly ABOVE it and now sits under that chart rather than under the whole
-     column, so it is pulled tight to it: 4 px up to its own chart against the column's 10 px to the next
-     panel. Read as one block with the picture it labels, not as a divider between two of them. */
-  .rc-legend { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0; margin-top: 4px; }
-  /* `.rc .rc-lrow` en niet `.rc-lrow`: dezelfde valstrik als bij `.rc-tool` hierboven. De kolombrede
-     knop-reset `.rc button { font: inherit; … }` (klasse + type, 0-1-1) won van een kale `.rc-lrow`
-     (één klasse, 0-1-0) — en `font: inherit` zet OOK de font-size terug. Een legenda-regel die iets
-     schakelt is een <button>, een regel die alleen leest een <div>, dus stond dezelfde legenda op twee
-     maten: de knoppen op de 15 px van de kolom, de rest op de 12 px die hier altijd al geschreven stond.
-     Met de ouder erbij weegt deze regel 0-2-0, wint hij, en staat de hele legenda op de bedoelde maat. */
+  /* Used directly by the totals bars' own inline legend below (ChartLegend.svelte owns the per-chart
+     legend styling — .rc-legend, the --btn/--off modifiers, the mark variants).
+     `.rc .rc-lrow`, not a bare `.rc-lrow`: the same trap as `.rc-tool` above — the column-wide button
+     reset (`.rc button { font: inherit; … }`) also resets font-size and would otherwise win over an
+     unscoped `.rc-lrow` for a row that is a <button>. Including the parent gives this rule the
+     specificity it needs to win instead, so every row lands on the same size. */
   .rc .rc-lrow { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 1px 0; font-size: var(--lux-text-xs); }
   .rc-mark { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; align-self: center; }
-  .rc-mark--tlimp { background: color-mix(in srgb, var(--dv-cap) 50%, transparent); }
-  .rc-mark--tlexp { background: color-mix(in srgb, var(--dv-batt) 45%, transparent); }
-  /* The lap cue of a per-connection swatch, past the tenth member: the hue repeats, so the swatch is hatched
-     to say so. This is the ONLY lap cue left — the chart draws fills with no band edge (charts.ts
-     stackedMembersOption explains why), and an ECharts area fill takes no texture. */
-  .rc-mark--lap1, .rc-mark--lap2 { background-blend-mode: normal; }
-  .rc-mark--lap1 { background-image: repeating-linear-gradient(45deg, transparent 0 2px, var(--lux-surface) 2px 3px); }
-  .rc-mark--lap2 { background-image: repeating-linear-gradient(45deg, transparent 0 1px, var(--lux-surface) 1px 3px); }
-  .rc-mark--dash {
-    border-radius: 0;
-    background-color: transparent;
-    background-image: repeating-linear-gradient(to right, currentColor 0 4px, transparent 4px 7px);
-    background-size: 100% 2px;
-    background-position: 0 50%;
-    background-repeat: no-repeat;
-  }
-  /* The net line: the same rule, unbroken — solid on the chart, solid in the legend. */
-  .rc-mark--line {
-    border-radius: 0;
-    background-color: transparent;
-    background-image: linear-gradient(to right, currentColor 0 100%);
-    background-size: 100% 2px;
-    background-position: 0 50%;
-    background-repeat: no-repeat;
-  }
-  /* A row that switches something carries the affordance; a row that only reads stays plain text. */
-  .rc-lrow--btn {
-    -webkit-appearance: none; appearance: none;
-    width: 100%; margin: 0; border: 0; background: none;
-    font-family: inherit; color: inherit; text-align: left; cursor: pointer;
-    border-radius: var(--lux-radius-sm);
-  }
-  .rc-lrow--btn:hover .rc-lname { color: var(--lux-accent-strong); }
-  .rc-lrow--btn:focus-visible { outline: 2px solid var(--lux-accent); outline-offset: 2px; }
-  /* OFF, never by colour alone (Auke is colourblind): the swatch empties to an outline, the name is struck
-     through, the whole row dims, and `aria-pressed` says it in words to anything that does not see it. */
-  .rc-lrow--off { opacity: 0.6; }
-  .rc-lrow--off .rc-lname { text-decoration: line-through; }
-  .rc-lrow--off .rc-mark {
-    background: transparent; background-image: none;
-    box-shadow: inset 0 0 0 1.5px var(--lux-border-strong);
-  }
   .rc-lname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lux-text); }
   .rc-lval { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--lux-text-muted); white-space: nowrap; }
   .rc-lshare { font-variant-numeric: tabular-nums; color: var(--lux-text-faint); min-width: 42px; text-align: right; }

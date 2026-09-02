@@ -58,15 +58,6 @@ data class GeoBuilding(
     val gridConnectionIds: List<String> = emptyList(),
 )
 
-/**
- * One parking space, as the loader built it from `ParkingSpaces_<project>.xlsx`
- * (`energy.lux.loader.gridconnectionbuilders.ParkingSpaceBuilder`).
- *
- * [type] is `OL_ParkingSpaceType` as a string — PUBLIC / PRIVATE / ELECTRIC / DISABLED / KISS_AND_RIDE, or
- * null when the row left the column empty. The frontend maps it to a class and a colour; nothing here
- * decides how it looks, which is exactly what the AnyLogic original got wrong (it stored two Colors and
- * dropped the type).
- */
 @JsExport
 @Serializable
 data class GeoParkingSpace(

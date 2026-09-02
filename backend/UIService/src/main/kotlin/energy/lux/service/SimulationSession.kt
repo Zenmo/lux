@@ -12,8 +12,8 @@ import energy.lux.loader.GISBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CompanyCatalog
 import energy.lux.uiservices.catalog.SliderCatalog
+import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.results.RapidRunSerializer
-
 
 /**
  * Service layer of the API.
@@ -32,6 +32,8 @@ open class SimulationSession(
     @JvmField val appliedValues = LinkedHashMap<String, Double>()
     @JvmField val companyBaselines = LinkedHashMap<String, CompanyCatalog.Baseline>()
     @JvmField val capacitySharingContracts = ArrayList<MutableMap<String, Any?>>()
+
+    @JvmField val customGcs = CustomGcService()
 
     private val resultsMapper = ResultsMapper()
 
@@ -197,9 +199,219 @@ open class SimulationSession(
         resultsMapper.toCoop(em, ids)
     }
 
+    open fun getCustomGcs(id: String? = null): CustomGcResponse = synchronized(this) {
+        customGcResponse(id)
+    }
+
+    open fun mutateCustomGcs(request: CustomGcRequest): CustomGcResponse = synchronized(this) {
+        var touchedId: String? = null
+        var applied: List<String> = emptyList()
+        when (request.action) {
+            "add" -> touchedId = addCustomGc(request)
+            "remove" -> {
+                val id = request.id ?: throw IllegalArgumentException("remove needs an id")
+                if (!customGcs.remove(em, id)) {
+                    throw IllegalArgumentException("not a custom energy asset: $id")
+                }
+            }
+            "removeAll" -> customGcs.removeAll(em)
+            "apply" -> {
+                val id = request.id ?: throw IllegalArgumentException("apply needs an id")
+                if (customGcs.kindOf(id) == null) {
+                    throw IllegalArgumentException("not a custom energy asset: $id")
+                }
+                applied = customGcs.apply(em, id, request.values)
+                touchedId = id
+            }
+            else -> throw IllegalArgumentException(
+                "unknown action: ${request.action} (use add|remove|removeAll|apply)"
+            )
+        }
+        scenario = "Custom"
+        customGcResponse(touchedId).copy(applied = applied)
+    }
+
+    private fun addCustomGc(request: CustomGcRequest): String {
+        val gridNodeId = request.gridNodeId
+            ?: throw IllegalArgumentException("add needs a gridNodeId — the transformer to connect to")
+        val gc = when (request.kind) {
+            "SOLARFARM" -> {
+                val ring = request.polygon
+                    .filter { it.size >= 2 }
+                    .flatMap { listOf(it[0], it[1]) }
+                    .toDoubleArray()
+                customGcs.addSolarfarm(em, ring, gridNodeId)
+            }
+            "WINDFARM" -> customGcs.addWindfarm(em, requireLat(request), requireLon(request), gridNodeId)
+            "BATTERY" -> customGcs.addBattery(em, requireLat(request), requireLon(request), gridNodeId)
+            else -> throw IllegalArgumentException(
+                "unknown kind: ${request.kind} (use SOLARFARM|WINDFARM|BATTERY)"
+            )
+        }
+        return gc.p_gridConnectionID
+    }
+
+    private fun requireLat(request: CustomGcRequest): Double =
+        request.lat ?: throw IllegalArgumentException("adding a ${request.kind} needs lat/lon")
+
+    private fun requireLon(request: CustomGcRequest): Double =
+        request.lon ?: throw IllegalArgumentException("adding a ${request.kind} needs lat/lon")
+
+    private fun customGcResponse(id: String?): CustomGcResponse {
+        val settings = id?.let {
+            customGcs.settings(em, it) ?: throw IllegalArgumentException("not a custom energy asset: $it")
+        }
+        return CustomGcResponse(
+            scenario = scenario,
+            assets = customGcs.list().map { entry ->
+                CustomGcEntry(
+                    id = entry.stringOrNull("id") ?: "",
+                    kind = entry.stringOrNull("kind") ?: "",
+                    name = entry.stringOrNull("name") ?: "",
+                )
+            },
+            settings = settings?.let(::customGcSettings),
+        )
+    }
+
+    private fun customGcSettings(raw: Map<*, *>): CustomGcSettings = CustomGcSettings(
+        id = raw.stringOrNull("id") ?: "",
+        kind = raw.stringOrNull("kind") ?: "",
+        name = raw.stringOrNull("name") ?: "",
+        gridNodeId = raw.stringOrNull("gridNodeId"),
+        readouts = (raw["readouts"] as? Map<*, *>).orEmpty()
+            .mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toDouble() } } }
+            .toMap(),
+        controls = (raw["controls"] as? List<*>).orEmpty()
+            .filterIsInstance<Map<*, *>>()
+            .map { control ->
+                CustomGcControl(
+                    id = control.stringOrNull("id") ?: "",
+                    label = control.stringOrNull("label") ?: "",
+                    kind = control.stringOrNull("kind") ?: "SLIDER",
+                    unit = control.stringOrNull("unit") ?: "",
+                    min = control.doubleOrZero("min"),
+                    max = control.doubleOrZero("max"),
+                    step = control.doubleOrZero("step"),
+                    value = control.doubleOrZero("value"),
+                    options = (control["options"] as? List<*>).orEmpty().filterIsInstance<String>(),
+                )
+            },
+    )
+
+    private fun Map<*, *>?.stringOrNull(key: String): String? = this?.get(key) as? String
+
+    private fun Map<*, *>?.doubleOrZero(key: String): Double = (this?.get(key) as? Number)?.toDouble() ?: 0.0
+
     /** See [energy.lux.endpoints.GeoEndpoint]. */
     open fun getGeo(): GeoResponse = synchronized(this) {
         geoPayload()
+    }
+
+    /** See [energy.lux.endpoints.Buildings3dEndpoint]. */
+    open fun getBuildings3d(): Buildings3dResponse = synchronized(this) {
+        buildings3dPayload()
+    }
+
+    private fun buildings3dPayload(): Buildings3dResponse {
+        val out = ArrayList<Building3d>()
+        // ONE ENTRY PER PAND, first wins. `pop_GIS_Buildings` can hold the same pand twice — a pand with
+        // addresses on both sides of the project's company/remaining split gets a GIS_Building from each
+        // branch, and both carry the same p_id and the same shell. Measured on businesspark: 151 entries
+        // for 149 distinct panden. Serving both would draw the same geometry twice, which costs triangles
+        // and makes the two copies z-fight.
+        val served = HashSet<String>()
+        for (b: GIS_Building in em.pop_GIS_Buildings) {
+            val id = b.p_id ?: continue
+            if (!isDrawn(b)) continue
+            if (!served.add(id)) continue
+            val surfaces = surfaces3d(b.GISRegion_coords_3D)
+            if (surfaces.isEmpty()) {
+                served.remove(id)   // no geometry on this copy; a later one may still carry it
+                continue
+            }
+            out.add(Building3d(id = id, surfaces = surfaces))
+        }
+        val anchor = sceneAnchor()
+        return Buildings3dResponse(
+            anchorLat = anchor[0],
+            anchorLon = anchor[1],
+            buildings = out,
+        )
+    }
+
+    /**
+     * Is this building on the map at all?
+     *
+     * A building is drawn only while at least one of its grid connections is ACTIVE. A connection can be
+     * switched off and on again by a scenario — `f_setActive` moves it between [EnergyModel.c_gridConnections]
+     * and `c_pausedGridConnections` and flips `v_isActive` in the same step — so a building tied only to
+     * paused connections must disappear, and reappear when one of them comes back. A building with no
+     * connections at all (a `REMAINING_BUILDING`) is never drawn.
+     *
+     * THIS MAKES THE RESPONSE MUTABLE. Its geometry is written once at load and never touched, but WHICH
+     * buildings it carries follows model state, so anything caching this payload has to invalidate when a
+     * connection pauses or resumes. `v_isActive` is read rather than collection membership because the two
+     * are kept in lockstep and this is the field `/geo` already reports.
+     */
+    private fun isDrawn(b: GIS_Building): Boolean =
+        b.c_containedGridConnections.any { it.v_isActive }
+
+    /**
+     * `MULTIPOLYGON Z` WKT to surfaces of `[lat, lon, height]` triples, holes included. Parsing happens
+     * HERE rather than in the browser so there is one WKT parser in the system, in Kotlin, and no JS twin
+     * that has to agree with it forever.
+     */
+    private fun surfaces3d(wkt: String?): List<Surface3d> {
+        if (wkt.isNullOrBlank()) return emptyList()
+        return try {
+            GISBuilder.f_createGISObject3DTokens(wkt).map { rings ->
+                // The parser puts the outline first and any holes after it.
+                Surface3d(
+                    outer = triples(rings[0]),
+                    holes = rings.drop(1).map(::triples),
+                )
+            }
+        } catch (_: RuntimeException) {
+            emptyList()   // malformed WKT: honest empty for this one building, same as the 2D path
+        }
+    }
+
+    /** A flat `[lat, lon, z, lat, lon, z, …]` array to a list of triples. */
+    private fun triples(flat: DoubleArray): List<List<Double>> {
+        val out = ArrayList<List<Double>>(flat.size / 3)
+        var i = 0
+        while (i + 2 < flat.size) {
+            out.add(listOf(flat[i], flat[i + 1], flat[i + 2]))
+            i += 3
+        }
+        return out
+    }
+
+    /**
+     * The renderer's scene origin, as `[lat, lon]` — the first loaded `REGION` neighbourhood.
+     *
+     * Model-wide by construction, so it does not move with whichever buildings a response carries. Falls
+     * back to any loaded GIS region, then to the mean of the 3D geometry's own extent, so a project without
+     * a REGION row still renders rather than collapsing onto null island.
+     */
+    private fun sceneAnchor(): DoubleArray {
+        val regions = em.pop_GIS_Objects.filter { it.p_latitude != 0.0 || it.p_longitude != 0.0 }
+        val region = regions.firstOrNull { it.p_GISObjectType == OL_GISObjectType.REGION }
+            ?: regions.firstOrNull { it.p_GISObjectType == OL_GISObjectType.NEIGHBOURHOOD }
+        if (region != null) return doubleArrayOf(region.p_latitude, region.p_longitude)
+
+        var lat = 0.0
+        var lon = 0.0
+        var n = 0
+        for (b in em.pop_GIS_Buildings) {
+            if (b.GISRegion_coords_3D.isNullOrBlank()) continue
+            if (b.p_latitude == 0.0 && b.p_longitude == 0.0) continue
+            lat += b.p_latitude
+            lon += b.p_longitude
+            n++
+        }
+        return if (n > 0) doubleArrayOf(lat / n, lon / n) else doubleArrayOf(0.0, 0.0)
     }
 
     private fun geoPayload(): GeoResponse {
@@ -332,6 +544,10 @@ open class SimulationSession(
     private fun buildingPolygons(): List<GeoBuilding> {
         val out = ArrayList<GeoBuilding>()
         for (b: GIS_Building in em.pop_GIS_Buildings) {
+            // SAME RULE AS `/buildings-3d`, so the two routes cannot disagree about which buildings exist.
+            // It also settles the REMAINING_BUILDING question on its own: those carry no grid connections
+            // at all, so `isDrawn` already excludes them and no type check is needed.
+            if (!isDrawn(b)) continue
             var ring: List<List<Double>>? = null
             val coords = b.p_GISRegion_coords
             if (!coords.isNullOrBlank()) {

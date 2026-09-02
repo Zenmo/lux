@@ -1,11 +1,12 @@
 <script lang="ts">
-  // ⓘ-knop + popover met 3 niveaus (wat / zo lees je het / herkomst). Position: fixed + met JS berekende
-  // coördinaten, zodat de popover NIET geclipt wordt door de overflow-scroll van het resultatenpaneel.
-  // Toegankelijk: knop met aria-expanded, popover met role="dialog"; sluit op Escape, buiten-klik, scroll/resize.
-  // E2 focus repair: the three `focus-visible:outline-none` overrides are gone. Two of them replaced the
-  // token ring (2px --lux-focus, 4.19:1 or better) with `ring-accent/50`, which the E0 audit measured at
-  // 2.22-2.60:1 — below the WCAG 1.4.11 non-text minimum of 3:1. The third removed it with nothing in its
-  // place. Letting lux-tokens.css:229 stand is the compliant indicator and needs no per-component rule.
+  // ⓘ button + a 3-level popover (what / how to read it / provenance). Position: fixed, with
+  // JS-computed coordinates, so the popover is never clipped by the results panel's overflow-scroll.
+  // Accessible: button carries aria-expanded, popover is role="dialog"; closes on Escape, outside
+  // click, and scroll/resize.
+  //
+  // Focus ring: relies on lux-tokens.css's default focus ring (2px, meets WCAG 1.4.11's 3:1 non-text
+  // contrast minimum) rather than a per-component override — a prior `ring-accent/50` override
+  // measured below that minimum.
   import { tick } from 'svelte'
   import { CONTROL_INFO } from '../../chartInfo.js'
   import type { ChartInfo } from '../../chartInfo.js'
@@ -15,24 +16,22 @@
 
   let { title = '', info }: { title?: string; info: ChartInfo } = $props()
 
-  // ── WHAT THE POPOVER SAYS ───────────────────────────────────────────────────────────────────────────────
-  // Two kinds of caller land here and they hand in two different things:
-  //   ResultsPanel  → a ROW NAME from the string table (`info.<chart>.what`), to be looked up with `t()`.
-  //   ControlPanel  → text it already resolved: the engine's own help text for that slider (GET /catalog →
-  //                   `infoTexts`), or — when the engine serves none — the "nog niet gebouwd" placeholder.
-  // `say()` therefore looks a string up only when it IS a row name and prints it as it stands otherwise.
-  // This is also a repair: since the texts moved into the table (A-16), `t()` was called on BOTH kinds, and
-  // `t()` dereferences `LABELS[key]` unguarded — so opening a slider or scenario ⓘ threw. (Auke, 27 juli)
-  const isKey = (s: string): s is LabelKey => Object.prototype.hasOwnProperty.call(LABELS, s)
-  const say = (s: string): string => (isKey(s) ? t(s) : s)
+  // Two kinds of caller land here, handing in two different things:
+  //   ResultsPanel  → a ROW NAME from the string table (`info.<chart>.what`), looked up with `t()`.
+  //   ControlPanel  → text it already resolved: the engine's own help text for that slider, or — when
+  //                   the engine serves none — the "not built yet" placeholder.
+  // `say()` looks a string up only when it IS a row name, and prints anything else as-is; calling
+  // `t()` unconditionally on both kinds would crash on a name `t()` doesn't recognize.
+  const isKey = (text: string): text is LabelKey => Object.prototype.hasOwnProperty.call(LABELS, text)
+  const say = (text: string): string => (isKey(text) ? t(text) : text)
 
-  // The engine serves no help text for 9 sliders and for none of the scenarios; ControlPanel then hands in
-  // the placeholder row. Their explanations live in the string table instead, listed per control name in
-  // `CONTROL_INFO` (lib/chartInfo.ts). THE ENGINE STILL WINS: the table row is only used when the text handed
-  // in IS that placeholder, so a served `infoTexts` entry is never overruled. (Auke, 27 juli)
+  // The engine serves no help text for some sliders, or for any scenario; ControlPanel then hands in
+  // the placeholder row, and its real explanation comes from `CONTROL_INFO` (lib/chartInfo.ts)
+  // instead. THE ENGINE STILL WINS: the table row is only substituted when the text handed in IS that
+  // placeholder, so a served `infoTexts` entry is never overruled.
   const PLACEHOLDER_ROWS = ['controls.info.scenario', 'controls.info.slider'] as const
   const isPlaceholder = (text: string, name: string): boolean =>
-    PLACEHOLDER_ROWS.some((k) => LANGS.some((l) => text === tf(k, { name }, l)))
+    PLACEHOLDER_ROWS.some((row) => LANGS.some((lang) => text === tf(row, { name }, lang)))
 
   const whatText = $derived.by(() => {
     const shown = info.what ? say(info.what) : ''
@@ -41,28 +40,28 @@
   })
 
   let open = $state(false)
-  let btn = $state<HTMLButtonElement | undefined>(undefined)
-  let pop = $state<HTMLDivElement | undefined>(undefined)
+  let button = $state<HTMLButtonElement | undefined>(undefined)
+  let popover = $state<HTMLDivElement | undefined>(undefined)
   let top = $state(0)
   let left = $state(0)
 
   async function toggle() {
     open = !open
-    if (open) { await tick(); position(); pop?.focus() }
+    if (open) { await tick(); position(); popover?.focus() }
   }
   function position() {
-    if (!btn || !pop) return
-    const r = btn.getBoundingClientRect()
-    const w = pop.offsetWidth, h = pop.offsetHeight
-    const m = 8
-    left = Math.min(Math.max(m, r.right - w), window.innerWidth - w - m)
-    if (r.bottom + h + m <= window.innerHeight) top = r.bottom + 6
-    else if (r.top - h - m >= 0) top = r.top - h - 6
-    else top = Math.max(m, window.innerHeight - h - m)
+    if (!button || !popover) return
+    const rect = button.getBoundingClientRect()
+    const width = popover.offsetWidth, height = popover.offsetHeight
+    const margin = 8
+    left = Math.min(Math.max(margin, rect.right - width), window.innerWidth - width - margin)
+    if (rect.bottom + height + margin <= window.innerHeight) top = rect.bottom + 6
+    else if (rect.top - height - margin >= 0) top = rect.top - height - 6
+    else top = Math.max(margin, window.innerHeight - height - margin)
   }
   function close(refocus = true) {
     open = false
-    if (refocus) btn?.focus()
+    if (refocus) button?.focus()
   }
 
   $effect(() => {
@@ -70,8 +69,8 @@
     const reposition = () => position()
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }
     const onPointer = (e: PointerEvent) => {
-      const t = e.target as Node
-      if (btn?.contains(t) || pop?.contains(t)) return
+      const target = e.target as Node
+      if (button?.contains(target) || popover?.contains(target)) return
       close(false)
     }
     window.addEventListener('scroll', reposition, true)
@@ -88,20 +87,14 @@
 </script>
 
 <button
-  bind:this={btn}
+  bind:this={button}
   type="button"
   onclick={toggle}
   aria-expanded={open}
   aria-label={tf('info.button.explain', { title })}
   class="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-border text-faint transition hover:border-accent hover:text-accent {open ? 'border-accent text-accent' : ''}">
-  <!-- THE "i", AT THE ORIGINAL'S RATIO (Auke, 27 juli: "maak de i groter, dezelfde verhouding als in de
-       AnyLogic applicatie"). MEASURED, not guessed: screenshots-anylogic\chrome_nJ9BPgvLTa.png, three ⓘ
-       icons read off the pixels (two scenario rows in the left rail + the "Consumptie" chart title) and all
-       three identical — circle 15 px across, glyph (dot top to stem bottom) 8 px = 0.53 of the diameter,
-       ring stroke ≈1.5 px, stem ≈1.3 px wide. The old glyph was 4.5 px in a 20 px circle = 0.23, so it read
-       as a speck. Here: button 24 px, dot 1.6→4.4 and stem 6.2→14.4 inside a 16 px box that is centred in
-       it, i.e. glyph 12.8 px = 0.533 of 24 — the measured ratio exactly. Stem 2.2 px (9 % of the diameter,
-       the original's 8.7 %); dot 2.8 px (12 %, the original's 13 %). -->
+  <!-- THE "i", at the original app's ratio: circle 24px, glyph (dot to stem) 12.8px = 0.533 of the
+       diameter — matching the AnyLogic original's own icon rather than a smaller default glyph. -->
   <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true">
     <circle cx="8" cy="3" r="1.4" fill="currentColor" stroke="none" />
     <line x1="8" y1="7.3" x2="8" y2="13.3" stroke-width="2.2" stroke-linecap="round" />
@@ -110,7 +103,7 @@
 
 {#if open}
   <div
-    bind:this={pop}
+    bind:this={popover}
     role="dialog"
     aria-label={tf('info.dialog.explain', { title })}
     tabindex="-1"

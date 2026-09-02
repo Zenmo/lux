@@ -1,34 +1,25 @@
 <script>
   /**
-   * THE choice list — one control for every "pick exactly one of these" in the app.
+   * THE choice list — one control for every "pick exactly one of these" in the app: a connected box of
+   * square choices. Anything genuinely independent on/off (a checkbox) stays a checkbox instead.
    *
-   * Auke, 26 Jul: the header's switchers (Bedrijventerrein|Woonwijk, 2D|3D, Kaart|Foto) are
-   * the shape he wants everywhere — a connected box of square choices, not a scatter of loose pills and not
-   * a chain of ring-and-dot radios. This component IS that shape; both of those older patterns are replaced
-   * by it. Anything that is genuinely independent on/off (a checkbox) stays a checkbox and does NOT come here.
-   *
-   * Selection never rides on hue alone (standing rule — Auke is colourblind). The chosen segment carries
-   * FOUR cues at once:
+   * Selection never rides on hue alone. The chosen segment carries FOUR cues at once:
    *   1. a filled background (the one cue that is colour),
    *   2. a much bigger luminance step than its neighbours, so it survives a greyscale print,
    *   3. weight 800 against 600,
-   *   4. shape — it lifts out of the strip as a card (shadow + its own border), the white cut-out look
-   *      the results tab band already used.
+   *   4. shape — it lifts out of the strip as a card (shadow + its own border).
    *
-   * API kept backwards-compatible with the header's three uses in App.svelte:
+   * API kept backwards-compatible with the header's uses in App.svelte:
    *   <SegmentedControl options={[{value,label}]} bind:value ariaLabel="…" />
    *
    * Extensions (this file is the primitive; everything else consumes it):
-   *   - options[].notBuilt  — the original AnyLogic app offers the choice and this app does not yet.
-   *                           The segment STAYS CLICKABLE (picking it opens the option-B panel, Auke 26 Jul)
-   *                           and carries the dashed "nog niet gebouwd" chip inside itself.
+   *   - options[].notBuilt  — a choice the app doesn't build yet. Stays clickable (opens the
+   *                           "not built yet" panel) and carries a dashed chip inside itself.
    *   - options[].disabled  — the engine genuinely cannot serve it: not clickable, label still readable,
    *                           marked with a lock glyph and a hatched fill (never by colour alone). Set
    *                           `notBuilt` as well when it should ALSO carry the chip.
-   *   - options[].icon      — an optional small glyph left of the label (shapes copied from the original).
-   *   - options[].hideLabel — the glyph stands alone and the label becomes screen-reader-only. Auke asked
-   *                           for this on 27 Jul for the area choice ("replace bedrijventerrein and woonwijk
-   *                           with a logo showing resp. a factory and a home", text on mouse-over). Pass
+   *   - options[].icon      — an optional small glyph left of the label.
+   *   - options[].hideLabel — the glyph stands alone and the label becomes screen-reader-only. Pass
    *                           `title` as well: that is where the mouse user reads the word.
    *   - layout="wrap"       — same strip, allowed to run onto a second line (5+ options).
    *   - layout="column"     — vertical variant for long lists; segments go full width, label left-aligned.
@@ -148,16 +139,12 @@
   }
 </script>
 
-<!-- The glyph set. Deliberately SHORT: the original AnyLogic app puts no icons on its radios or its sub-tab
-     pills (measured across the main screen and the portal, screenshots-anylogic\), so shipping a pile of
-     shapes "in case" would add icons the original does not have. The set grows one shape at a time, and
-     only when someone asked for that shape:
-       · lock    — not the original's; this app's own honesty mark for a choice the engine refuses,
-                   already in use before this component owned it;
-       · factory — the business park, asked for by Auke on 27 Jul ("a logo showing a factory");
-       · home    — the residential area, same ask ("and a home").
+<!-- Glyph set kept deliberately small — a shape is added only when a specific segment needs one:
+       · lock    — this app's own honesty mark for a choice the engine refuses;
+       · factory — the business-park area choice;
+       · home    — the residential area choice.
      All three share one drawing language: 24x24 box, no fill, currentColor stroke at 2, so they inherit
-     the segment's ink and change with the chosen/unchosen state without a rule of their own. -->
+     the segment's ink and its chosen/unchosen state without a rule of their own. -->
 {#snippet glyph(name)}
   {#if name === 'lock'}
     <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -212,11 +199,8 @@
 </div>
 
 <style>
-  /* Geometry. These are the .lux-seg values of lux-components.css (§5 of the styleguide), moved in here
-     ON PURPOSE: the global `.lux-seg button {…}` rule would also hit the ⓘ button a call site passes
-     through the `after` snippet, which is not a segment. Owning the box locally keeps that from leaking.
-     The header's three strips are unchanged by the move — every value below is the value they already had,
-     apart from the card shadow the chosen segment now carries (that is the point of the exercise). */
+  /* Geometry is defined locally rather than via the global `.lux-seg button {…}` rule, because that rule
+     would also style the ⓘ button a call site passes through the `after` snippet, which is not a segment. */
   .seg {
     display: inline-flex;
     align-items: center;
@@ -244,9 +228,8 @@
     font: 600 var(--lux-text-sm)/1.15 var(--lux-font-body);
     padding: 6px 12px;
     border: 0;
-    /* House corner shape (A-35) — the choice-list (keuzelijst) buttons themselves, which Auke asked
-       for by name. The group outline around them is `.seg` above; it takes the shape from
-       --lux-radius-sm for free. */
+    /* Square top-right corner (house corner-radius rule); the group outline (`.seg` above) gets its
+       own radius independently, from --lux-radius-sm. */
     border-radius: 4px 0 4px 4px;
     background: transparent;
     color: var(--lux-text-muted);
@@ -285,8 +268,8 @@
       -45deg, transparent, transparent 4px, var(--lux-border) 4px, var(--lux-border) 5px);
   }
 
-  /* Option B (Auke, 26 Jul): a choice the original has and this app has not yet says so ON the segment,
-     in words. Dashed outline + the sentence carry it; colour carries nothing here. */
+  /* A choice the app doesn't build yet says so ON the segment, in words. Dashed outline + the
+     sentence carry it; colour carries nothing here. */
   .seg__todo {
     flex: none;
     font-size: var(--lux-text-xs);

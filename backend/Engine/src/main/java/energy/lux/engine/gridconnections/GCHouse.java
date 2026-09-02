@@ -12,7 +12,6 @@ import energy.lux.engine.optionlists.*;
 public class GCHouse extends GridConnection {
     // PHASE2B port-gap fix: removed the extractor's shadow of GridConnection.energyModel/connections
     // (kept the subtype-specific fields below).
-    public int p_buildYear;
     public boolean p_eigenOprit;
     public OL_HouseholdCookingMethod p_cookingMethod;
     public J_PBLParameters p_PBLParameters;

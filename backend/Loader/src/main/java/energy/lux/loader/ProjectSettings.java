@@ -82,11 +82,8 @@ public class ProjectSettings {
 		List<String> results_ui_selected_chart_types_economic = List.of("ENERGY_COSTS", "CONNECTION_COSTS", "CAPEX_AND_OPEX", "TOTAL_COSTS");
 		@lombok.Builder.Default
 		List<String> results_ui_selected_chart_types_sustainability = List.of("CO2");
-		// PARKING_TYPE is in the default for every project type (issue #129). It used to be added only for
-		// RESIDENTIAL projects, back when the layer was p_eigenOprit per house and said nothing on a business
-		// park; it now also paints the parking-space polygons, and a company car park is a parking space too.
 		@lombok.Builder.Default
-		List<String> active_map_overlay_types = List.of("DEFAULT", "ELECTRICITY_CONSUMPTION", "PV_PRODUCTION", "GRID_NEIGHBOURS", "CONGESTION", "PARKING_TYPE");
+		List<String> active_map_overlay_types = List.of("DEFAULT", "ELECTRICITY_CONSUMPTION", "PV_PRODUCTION", "GRID_NEIGHBOURS", "CONGESTION");
 
 		boolean is_public_model; // Boolean used to control if the model should be ran in a public version mode. // Not functional yet!
 
