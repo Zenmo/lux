@@ -35,7 +35,8 @@
   import { bucketsFor, overlayDef, projectTypeOf, ordinalOf } from '../../overlays'
   import { t, tf } from '../../i18n/labels'
 
-  let { geo = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null } = $props()
+  let { geo = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null,
+    drawing = null } = $props()
 
   let container
   let map = null
@@ -682,13 +683,20 @@
   // click and light up together. Hence MultiPolygon instead of one feature per ring. /geo delivers each
   // ring as [[lat, lon], …]; GeoJSON wants [lon, lat], so it's flipped here — same flip the building
   // footprints get.
+  const closedRing = (rawRing) => {
+    const ring = rawRing.map(([lat, lon]) => [lon, lat])
+    const first = ring[0]
+    const last = ring[ring.length - 1]
+    if (first[0] !== last[0] || first[1] !== last[1]) ring.push([first[0], first[1]])
+    return ring
+  }
   const gisAreasFC = (geo) => ({
     type: 'FeatureCollection',
     features: gisAssetsOf(geo).map((conn) => ({
       type: 'Feature',
       geometry: {
         type: 'MultiPolygon',
-        coordinates: (conn.polygons ?? []).filter((ring) => (ring ?? []).length > 2).map((ring) => [ring.map(([lat, lon]) => [lon, lat])]),
+        coordinates: (conn.polygons ?? []).filter((ring) => (ring ?? []).length > 2).map((ring) => [closedRing(ring)]),
       },
       properties: { id: conn.id, gisType: conn.gisType },
     })),
@@ -727,6 +735,7 @@
     map.on('click', 'gis-asset-fill', (e) => {
       const id = e.features?.[0]?.properties?.id
       if (!id) return
+      if (!layerClickAllowed('asset')) return
       e.originalEvent._netHit = true   // the background click below must not clear this selection again
       onselect?.(String(id))
     })
@@ -846,10 +855,17 @@
     // branch, so a click on nothing there clears nothing.
     map.on('click', (e) => {
       if (e.originalEvent._netHit) return
-      clearSelection()
+      const hitLayers = HIT_TEST_LAYERS.filter(([id, kind]) => map.getLayer(id) && layerClickAllowed(kind))
+        .map(([id]) => id)
+      if (hitLayers.length && map.queryRenderedFeatures(e.point, { layers: hitLayers }).length) return
+      if (!drawing?.mode) clearSelection()
       onbackground?.({ lng: e.lngLat.lng, lat: e.lngLat.lat })
     })
   }
+
+  const HIT_TEST_LAYERS = [
+    ['houses-fill', 'building'], ['houses-ext', 'building'], ['grid-nodes', 'node'], ['gis-asset-fill', 'asset'],
+  ]
 
   function fitTo(geo) {
     const points = [...(geo?.gridNodes ?? []), ...(geo?.connections ?? [])]
@@ -982,6 +998,67 @@
     })
 
     wireInteractions()
+    addDrawingLayers()
+  }
+
+  //
+  const DRAW_RED = '#ff0000'
+  const vertexFC = () => ({
+    type: 'FeatureCollection',
+    features: (drawing?.vertices ?? []).map((v, i) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [v.lng, v.lat] },
+      properties: { i },
+    })),
+  })
+  const previewFC = () => {
+    const ring = (drawing?.preview ?? []).map((v) => [v.lng, v.lat])
+    if (ring.length < 3) return { type: 'FeatureCollection', features: [] }
+    return {
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature',
+        geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
+        properties: {},
+      }],
+    }
+  }
+
+  function addDrawingLayers() {
+    if (map.getSource('cgc-preview')) return
+    map.addSource('cgc-preview', { type: 'geojson', data: previewFC() })
+    map.addSource('cgc-vertices', { type: 'geojson', data: vertexFC() })
+    map.addLayer({
+      id: 'cgc-preview-fill', type: 'fill', source: 'cgc-preview',
+      paint: { 'fill-color': DRAW_RED, 'fill-opacity': 0.2 },
+    })
+    map.addLayer({
+      id: 'cgc-preview-line', type: 'line', source: 'cgc-preview',
+      paint: { 'line-color': DRAW_RED, 'line-width': 1.5, 'line-dasharray': [2, 1.5] },
+    })
+    map.addLayer({
+      id: 'cgc-vertices', type: 'circle', source: 'cgc-vertices',
+      paint: {
+        'circle-radius': 4,
+        'circle-color': DRAW_RED,
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': tok('--lux-on-accent', '#ffffff'),
+      },
+    })
+  }
+
+  function refreshDrawing() {
+    if (!map || !loaded) return
+    if (!map.getSource('cgc-preview')) { addDrawingLayers(); return }
+    map.getSource('cgc-preview').setData(previewFC())
+    map.getSource('cgc-vertices').setData(vertexFC())
+  }
+
+  function layerClickAllowed(layer) {
+    const mode = drawing?.mode ?? null
+    if (!mode) return true
+    if (mode === 'REMOVE') return layer === 'asset'
+    return (drawing?.phase ?? 'polygon') === 'transformer' && layer === 'node'
   }
 
   function wireInteractions() {
@@ -995,6 +1072,7 @@
     const clickHouse = (e) => {
       const feature = e.features?.[0]
       if (!feature) return
+      if (!layerClickAllowed('building')) return
       e.originalEvent._netHit = true
       const ids = connIdsOf(feature.properties).map(String)
       const pandid = String(feature.properties?.pandid ?? '')
@@ -1013,6 +1091,7 @@
     map.on('mouseleave', 'grid-nodes', clear)
     map.on('click', 'grid-nodes', (e) => {
       const feature = e.features?.[0]; if (!feature) return
+      if (!layerClickAllowed('node')) return
       e.originalEvent._netHit = true
       onselectnode?.(feature.properties.id)
     })
@@ -1311,6 +1390,12 @@
   $effect(() => { const nodeLoadsDep = nodeLoads; if (map && loaded && geo) map.getSource('grid-nodes')?.setData(nodeFC(geo)) }) // eslint-disable-line no-unused-vars
   // Map-layer choice: re-set colour + pattern + outline width in one go.
   $effect(() => { const overlayPaintDep = overlayPaint; if (map && loaded) applyOverlay() }) // eslint-disable-line no-unused-vars
+  $effect(() => {
+    const drawingDep = drawing // eslint-disable-line no-unused-vars
+    if (!map || !loaded) return
+    refreshDrawing()
+    map.getCanvas().style.cursor = drawing?.mode ? 'crosshair' : ''
+  })
   // Selection (building + its connections + the active address).
   $effect(() => { const selectionDep = selection, geoDep = geo; if (map && loaded) applySelection() }) // eslint-disable-line no-unused-vars
   // The sun: one effect for all three surfaces. It reads the computed position and its look, so it runs

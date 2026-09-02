@@ -1,0 +1,529 @@
+package energy.lux.uiservices.customgc;
+
+import energy.lux.engine.EnergyModel;
+import energy.lux.engine.GridNode;
+import energy.lux.engine.energyassets.J_EA;
+import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.J_EAStorageElectric;
+import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gridconnections.GCEnergyProduction;
+import energy.lux.engine.gridconnections.GCGridBattery;
+import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.I_BatteryManagement;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPeakShaving;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPrice;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumptionGridNode;
+import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I_CurtailManagement;
+import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.J_CurtailManagementContractCapacity;
+import energy.lux.engine.optionlists.OL_EnergyAssetType;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.optionlists.OL_PVOrientation;
+import energy.lux.engine.utils.GISUtil;
+import energy.lux.loader.GISBuilder;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class CustomGcService {
+
+    private static final String OWNER_SOLARFARM = "Slider solarfarm owner";
+    private static final String OWNER_WINDFARM = "Slider windfarm owner";
+    private static final String OWNER_BATTERY = "Slider battery owner";
+
+    private static final double WINDFARM_AREA_M2 = 1000;
+    private static final double BATTERY_AREA_M2 = 400;
+    private static final double DEFAULT_CAPACITY_KW = 1000;
+    public static final int MIN_POLYGON_VERTICES = 3;
+
+    private static final double MIN_BATTERY_STORAGE_MWH = 0.2;
+    private static final double MAX_BATTERY_STORAGE_MWH = 20;
+    private static final double SLIDER_FP_EPSILON = 1E-10;
+
+    private static final List<String> PV_ORIENTATION_OPTIONS = List.of("Zuid (15°)", "Oost/West (35°)");
+    private static final List<String> BATTERY_ALGORITHM_OPTIONS =
+            List.of("Zelfverbruik", "Peak shaving", "Prijssturing");
+
+    public static final String SOLAR_CAPACITY_KWPHA = "customGCSolarfarmInstalledCapacity_kWpha";
+    public static final String SOLAR_CONTRACTED_KW = "customGCSolarfarmContractedCapacity_kW";
+    public static final String SOLAR_CURTAILMENT = "customGCSolarfarmCurtailment";
+    public static final String SOLAR_ORIENTATION = "customGCSolarfarmPVOrientation";
+    public static final String WIND_CAPACITY_MW = "customGCWindfarmInstalledCapacity_MW";
+    public static final String WIND_CONTRACTED_MW = "customGCWindfarmContractedCapacity_MW";
+    public static final String WIND_CURTAILMENT = "customGCWindfarmCurtailment";
+    public static final String BATTERY_STORAGE_MWH = "customGCGridBatteryInstalledCapacity_MWh";
+    public static final String BATTERY_POWER_MW = "customGCGridBatteryInstalledCapacity_MW";
+    public static final String BATTERY_ALGORITHM = "customGCGridBatteryAlgorithm";
+
+    private final List<GCEnergyProduction> solarfarms = new ArrayList<>();
+    private final List<GCEnergyProduction> windfarms = new ArrayList<>();
+    private final List<GCGridBattery> batteries = new ArrayList<>();
+
+    private int solarfarmCounter = 0;
+    private int windfarmCounter = 0;
+    private int batteryCounter = 0;
+
+    public CustomGcKind kindOf(String gcId) {
+        if (gcId == null) return null;
+        if (contains(solarfarms, gcId)) return CustomGcKind.SOLARFARM;
+        if (contains(windfarms, gcId)) return CustomGcKind.WINDFARM;
+        if (contains(batteries, gcId)) return CustomGcKind.BATTERY;
+        return null;
+    }
+
+    public boolean isEmpty() {
+        return solarfarms.isEmpty() && windfarms.isEmpty() && batteries.isEmpty();
+    }
+
+    public List<Map<String, Object>> list() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (GCEnergyProduction gc : solarfarms) out.add(entry(gc, CustomGcKind.SOLARFARM));
+        for (GCEnergyProduction gc : windfarms) out.add(entry(gc, CustomGcKind.WINDFARM));
+        for (GCGridBattery gc : batteries) out.add(entry(gc, CustomGcKind.BATTERY));
+        return out;
+    }
+
+    public GridConnection addSolarfarm(EnergyModel em, double[] ring, String gridNodeId) {
+        GridNode gn = requireGridNode(em, gridNodeId);
+        requireRing(ring);
+
+        solarfarmCounter++;
+        String id = "Custom_Solarfarm_" + solarfarmCounter;
+
+        GridConnection solarpark = em.f_createGridConnectionDuringRuntime(
+                GCEnergyProduction.class, id, OWNER_SOLARFARM, gn.p_gridNodeID, null);
+
+        GIS_Object area = createAndLinkGisObject(em, solarpark, id, OL_GISObjectType.SOLARFARM, ring,
+                "Zonnepark " + solarfarmCounter);
+
+        double area_ha = GISUtil.polygonArea_m2(ring) / 10000.0;
+        double installedCapacity_kW = area_ha * em.avgc_data.p_avgSolarFieldPower_kWppha;
+        double maxContractedCapacity_kW = Math.ceil(installedCapacity_kW / 10.0) * 10.0;
+
+        solarpark.v_liveConnectionMetaData.setCapacities_kW(0.0, maxContractedCapacity_kW, maxContractedCapacity_kW);
+        solarpark.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
+        solarpark.v_liveAssetsMetaData.PVOrientation = OL_PVOrientation.SOUTH;
+
+        new J_EAProduction(solarpark, OL_EnergyAssetType.PHOTOVOLTAIC, "Custom PV", OL_EnergyCarriers.ELECTRICITY,
+                installedCapacity_kW, em.p_timeParameters, em.pp_PVProduction35DegSouth_fr);
+
+        solarfarms.add((GCEnergyProduction) solarpark);
+        placeOnMap(solarpark, area);
+        return solarpark;
+    }
+
+    public GridConnection addWindfarm(EnergyModel em, double lat, double lon, String gridNodeId) {
+        GridNode gn = requireGridNode(em, gridNodeId);
+
+        windfarmCounter++;
+        String id = "Custom_Windfarm_" + windfarmCounter;
+
+        GridConnection windpark = em.f_createGridConnectionDuringRuntime(
+                GCEnergyProduction.class, id, OWNER_WINDFARM, gn.p_gridNodeID, null);
+
+        windpark.v_liveConnectionMetaData.setCapacities_kW(0.0, DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW);
+        windpark.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
+
+        new J_EAProduction(windpark, OL_EnergyAssetType.WINDMILL, "Custom Windpark", OL_EnergyCarriers.ELECTRICITY,
+                DEFAULT_CAPACITY_KW, em.p_timeParameters, em.pp_windProduction_fr);
+
+        GIS_Object area = createAndLinkGisObject(em, windpark, id, OL_GISObjectType.WINDFARM,
+                GISUtil.calculateCircleCoordinates(lat, lon, WINDFARM_AREA_M2), "Windpark " + windfarmCounter);
+
+        windfarms.add((GCEnergyProduction) windpark);
+        placeOnMap(windpark, area);
+        return windpark;
+    }
+
+    public GridConnection addBattery(EnergyModel em, double lat, double lon, String gridNodeId) {
+        GridNode gn = requireGridNode(em, gridNodeId);
+
+        batteryCounter++;
+        String id = "Custom_Grid_Battery_" + batteryCounter;
+
+        GridConnection battery = em.f_createGridConnectionDuringRuntime(
+                GCGridBattery.class, id, OWNER_BATTERY, gn.p_gridNodeID, null);
+
+        double storageCapacity_kWh = em.avgc_data.p_avgRatioBatteryCapacity_v_Power * DEFAULT_CAPACITY_KW;
+        battery.v_liveConnectionMetaData.setCapacities_kW(
+                DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW);
+        battery.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
+
+        new J_EAStorageElectric(battery, DEFAULT_CAPACITY_KW, storageCapacity_kWh, 0.5, em.p_timeParameters);
+        battery.f_setBatteryManagement(new J_BatteryManagementSelfConsumptionGridNode(battery, em.p_timeParameters));
+
+        GIS_Object area = createAndLinkGisObject(em, battery, id, OL_GISObjectType.BATTERY,
+                GISUtil.calculateSquareCoordinates(lat, lon, BATTERY_AREA_M2), "Buurtbatterij " + batteryCounter);
+
+        batteries.add((GCGridBattery) battery);
+        placeOnMap(battery, area);
+        return battery;
+    }
+
+    public boolean remove(EnergyModel em, String gcId) {
+        GridConnection gc = find(gcId);
+        if (gc == null) return false;
+
+        gc.f_setActive(false, em.p_timeParameters, em.p_timeVariables);
+
+        for (J_EA ea : new ArrayList<>(gc.c_energyAssets)) {
+            ea.removeEnergyAsset();
+        }
+
+        for (GIS_Object obj : new ArrayList<>(gc.c_connectedGISObjects)) {
+            obj.c_containedGridConnections.remove(gc);
+            em.remove_pop_GIS_Objects(obj);
+        }
+        gc.c_connectedGISObjects.clear();
+
+        em.c_pausedGridConnections.remove(gc);
+        em.c_gridConnections.remove(gc);
+        if (gc instanceof GCEnergyProduction production) {
+            em.remove_EnergyProductionSites(production);
+            solarfarms.remove(production);
+            windfarms.remove(production);
+        } else if (gc instanceof GCGridBattery gridBattery) {
+            em.remove_GridBatteries(gridBattery);
+            batteries.remove(gridBattery);
+        }
+        return true;
+    }
+
+    public void removeAll(EnergyModel em) {
+        while (!solarfarms.isEmpty()) remove(em, solarfarms.get(0).p_gridConnectionID);
+        while (!windfarms.isEmpty()) remove(em, windfarms.get(0).p_gridConnectionID);
+        while (!batteries.isEmpty()) remove(em, batteries.get(0).p_gridConnectionID);
+    }
+
+    public void forget() {
+        solarfarms.clear();
+        windfarms.clear();
+        batteries.clear();
+    }
+
+    public Map<String, Object> settings(EnergyModel em, String gcId) {
+        CustomGcKind kind = kindOf(gcId);
+        if (kind == null) return null;
+        GridConnection gc = find(gcId);
+
+        LinkedHashMap<String, Object> out = new LinkedHashMap<>();
+        out.put("id", gc.p_gridConnectionID);
+        out.put("kind", kind.toString());
+        out.put("name", annotationOf(gc));
+        out.put("gridNodeId", gc.p_parentNodeElectricID);
+
+        LinkedHashMap<String, Object> readouts = new LinkedHashMap<>();
+        List<Object> controls = new ArrayList<>();
+
+        switch (kind) {
+            case SOLARFARM -> {
+                J_EAProduction pv = productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+                double capacity_kW = pv != null ? pv.getCapacityElectric_kW() : 0.0;
+                double area_ha = solarfarmArea_ha(gc);
+                double capacity_kWpha = area_ha > 0 ? capacity_kW / area_ha : 0.0;
+                double avg_kWppha = em.avgc_data.p_avgSolarFieldPower_kWppha;
+
+                readouts.put("area_ha", area_ha);
+                readouts.put("installedCapacity_kW", capacity_kW);
+
+                controls.add(slider(SOLAR_CAPACITY_KWPHA, "Vermogen per hectare", "kW/ha",
+                        (int) (0.8 * avg_kWppha), (int) (1.2 * avg_kWppha), 10, capacity_kWpha));
+                controls.add(enumControl(SOLAR_ORIENTATION, "Oriëntatie", PV_ORIENTATION_OPTIONS,
+                        pvOrientationIndex(em, pv)));
+                controls.add(checkbox(SOLAR_CURTAILMENT, "Curtailment opwek",
+                        gc.f_isAssetManagementActive(I_CurtailManagement.class)));
+                controls.add(slider(SOLAR_CONTRACTED_KW, "Gecontracteerd vermogen", "kW",
+                        0, Math.ceil(capacity_kW / 10.0) * 10.0, 10,
+                        gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW()));
+            }
+            case WINDFARM -> {
+                J_EAProduction turbine = productionAsset(gc, OL_EnergyAssetType.WINDMILL);
+                double capacity_MW = (turbine != null ? turbine.getCapacityElectric_kW() : 0.0) / 1000.0;
+
+                controls.add(slider(WIND_CAPACITY_MW, "Geïnstalleerd vermogen", "MW",
+                        0.1, em.avgc_data.p_largestWindTurbine_land_MW, 0.1, capacity_MW));
+                controls.add(checkbox(WIND_CURTAILMENT, "Curtailment opwek",
+                        gc.f_isAssetManagementActive(I_CurtailManagement.class)));
+                controls.add(slider(WIND_CONTRACTED_MW, "Gecontracteerd vermogen", "MW",
+                        0, capacity_MW + SLIDER_FP_EPSILON, 0.1,
+                        gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW() / 1000.0));
+            }
+            case BATTERY -> {
+                J_EAStorageElectric asset = gc.p_batteryAsset;
+                double storage_MWh = asset != null ? asset.getStorageCapacity_kWh() / 1000.0 : 0.0;
+                double power_MW = asset != null ? asset.getCapacityElectric_kW() / 1000.0 : 0.0;
+                double ratio = em.avgc_data.p_avgRatioBatteryCapacity_v_Power;
+                double minPower_MW = MIN_BATTERY_STORAGE_MWH / ratio / 2;
+
+                controls.add(slider(BATTERY_STORAGE_MWH, "Opslagcapaciteit", "MWh",
+                        MIN_BATTERY_STORAGE_MWH, MAX_BATTERY_STORAGE_MWH, 0.1, storage_MWh));
+                controls.add(slider(BATTERY_POWER_MW, "Laadvermogen", "MW",
+                        minPower_MW, storage_MWh / ratio + SLIDER_FP_EPSILON, 0.05, power_MW));
+                controls.add(enumControl(BATTERY_ALGORITHM, "Aansturing", BATTERY_ALGORITHM_OPTIONS,
+                        batteryAlgorithmIndex(gc)));
+            }
+        }
+
+        out.put("readouts", readouts);
+        out.put("controls", controls);
+        return out;
+    }
+
+    public List<String> apply(EnergyModel em, String gcId, Map<String, Double> values) {
+        CustomGcKind kind = kindOf(gcId);
+        List<String> applied = new ArrayList<>();
+        if (kind == null || values == null || values.isEmpty()) return applied;
+        GridConnection gc = find(gcId);
+
+        for (Map.Entry<String, Double> e : values.entrySet()) {
+            String id = e.getKey();
+            double v = e.getValue();
+            boolean ok = switch (id) {
+                case SOLAR_CAPACITY_KWPHA -> kind == CustomGcKind.SOLARFARM && setSolarCapacity_kWpha(em, gc, v);
+                case SOLAR_CONTRACTED_KW -> kind == CustomGcKind.SOLARFARM && setContractedFeedin_kW(gc, v);
+                case SOLAR_CURTAILMENT -> kind == CustomGcKind.SOLARFARM && setCurtailment(em, gc, v != 0);
+                case SOLAR_ORIENTATION -> kind == CustomGcKind.SOLARFARM && setPvOrientation(em, gc, (int) v);
+                case WIND_CAPACITY_MW -> kind == CustomGcKind.WINDFARM && setWindCapacity_MW(gc, v);
+                case WIND_CONTRACTED_MW -> kind == CustomGcKind.WINDFARM && setContractedFeedin_kW(gc, v * 1000.0);
+                case WIND_CURTAILMENT -> kind == CustomGcKind.WINDFARM && setCurtailment(em, gc, v != 0);
+                case BATTERY_STORAGE_MWH -> kind == CustomGcKind.BATTERY && setBatteryStorage_MWh(em, gc, v);
+                case BATTERY_POWER_MW -> kind == CustomGcKind.BATTERY && setBatteryPower_MW(gc, v);
+                case BATTERY_ALGORITHM -> kind == CustomGcKind.BATTERY && setBatteryAlgorithm(em, gc, (int) v);
+                default -> false;
+            };
+            if (ok) applied.add(id);
+        }
+        return applied;
+    }
+
+    private boolean setSolarCapacity_kWpha(EnergyModel em, GridConnection gc, double capacity_kWpha) {
+        J_EAProduction pv = productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+        if (pv == null) return false;
+        double installedCapacity_kW = capacity_kWpha * solarfarmArea_ha(gc);
+        double maxContractedCapacity_kW = Math.ceil(installedCapacity_kW / 10.0) * 10.0;
+        pv.setCapacityElectric_kW(installedCapacity_kW, gc);
+        gc.v_liveConnectionMetaData.setCapacities_kW(0, maxContractedCapacity_kW, maxContractedCapacity_kW);
+        return true;
+    }
+
+    private boolean setWindCapacity_MW(GridConnection gc, double capacity_MW) {
+        J_EAProduction turbine = productionAsset(gc, OL_EnergyAssetType.WINDMILL);
+        if (turbine == null) return false;
+        double capacity_kW = capacity_MW * 1000.0;
+        turbine.setCapacityElectric_kW(capacity_kW, gc);
+        gc.v_liveConnectionMetaData.setCapacities_kW(0, capacity_kW, capacity_kW);
+        return true;
+    }
+
+    private boolean setContractedFeedin_kW(GridConnection gc, double contracted_kW) {
+        double physicalCapacity_kW = gc.v_liveConnectionMetaData.getPhysicalCapacity_kW();
+        gc.v_liveConnectionMetaData.setCapacities_kW(0, contracted_kW, physicalCapacity_kW);
+        return true;
+    }
+
+    private boolean setCurtailment(EnergyModel em, GridConnection gc, boolean on) {
+        if (on) {
+            gc.f_setExternalAssetManagement(new J_CurtailManagementContractCapacity(gc, em.p_timeParameters));
+        } else {
+            gc.f_removeExternalAssetManagement(I_CurtailManagement.class);
+        }
+        return true;
+    }
+
+    private boolean setPvOrientation(EnergyModel em, GridConnection gc, int index) {
+        if (index < 0 || index >= PV_ORIENTATION_OPTIONS.size()) return false;
+        J_EAProduction pv = productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+        if (pv == null) return false;
+        boolean south = index == 0;
+        double installedCapacity_kW = pv.getCapacityElectric_kW();
+        pv.removeEnergyAsset();
+        new J_EAProduction(gc, OL_EnergyAssetType.PHOTOVOLTAIC, "Custom PV", OL_EnergyCarriers.ELECTRICITY,
+                installedCapacity_kW, em.p_timeParameters,
+                south ? em.pp_PVProduction35DegSouth_fr : em.pp_PVProduction15DegEastWest_fr);
+        gc.v_liveAssetsMetaData.PVOrientation = south ? OL_PVOrientation.SOUTH : OL_PVOrientation.EASTWEST;
+        return true;
+    }
+
+    private boolean setBatteryStorage_MWh(EnergyModel em, GridConnection gc, double storage_MWh) {
+        J_EAStorageElectric asset = gc.p_batteryAsset;
+        if (asset == null) return false;
+        double power_MW = storage_MWh / em.avgc_data.p_avgRatioBatteryCapacity_v_Power;
+        double power_kW = power_MW * 1000.0;
+        asset.setStorageCapacity_kWh(storage_MWh * 1000.0, gc);
+        asset.setCapacityElectric_kW(power_kW);
+        gc.v_liveConnectionMetaData.setCapacities_kW(power_kW, power_kW, power_kW);
+        return true;
+    }
+
+    private boolean setBatteryPower_MW(GridConnection gc, double power_MW) {
+        J_EAStorageElectric asset = gc.p_batteryAsset;
+        if (asset == null) return false;
+        double power_kW = power_MW * 1000.0;
+        asset.setCapacityElectric_kW(power_kW);
+        gc.v_liveConnectionMetaData.setCapacities_kW(power_kW, power_kW, power_kW);
+        return true;
+    }
+
+    private boolean setBatteryAlgorithm(EnergyModel em, GridConnection gc, int index) {
+        if (index < 0 || index >= BATTERY_ALGORITHM_OPTIONS.size()) return false;
+        I_BatteryManagement algorithm = switch (index) {
+            case 1 -> {
+                J_BatteryManagementPeakShaving peakShaving =
+                        new J_BatteryManagementPeakShaving(gc, em.p_timeParameters);
+                peakShaving.setTarget(gc.p_parentNodeElectric);
+                yield peakShaving;
+            }
+            case 2 -> new J_BatteryManagementPrice(gc, em.p_timeParameters);
+            default -> new J_BatteryManagementSelfConsumptionGridNode(gc, em.p_timeParameters);
+        };
+        gc.f_setBatteryManagement(algorithm);
+        return true;
+    }
+
+    private GIS_Object createAndLinkGisObject(EnergyModel em, GridConnection gc, String id,
+                                              OL_GISObjectType gisType, double[] ring, String annotation) {
+        GIS_Object area = em.add_pop_GIS_Objects();
+        area.energyModel = em;
+        area.p_id = id;
+        area.p_GISObjectType = gisType;
+        area.p_annotation = annotation;
+        area.p_latitude = ring[0];
+        area.p_longitude = ring[1];
+        area.setLatLon(area.p_latitude, area.p_longitude);
+        area.p_GISRegion_coords = toWkt(ring);
+
+        area.c_containedGridConnections.add(gc);
+        gc.c_connectedGISObjects.add(area);
+        return area;
+    }
+
+    private static void placeOnMap(GridConnection gc, GIS_Object area) {
+        gc.p_latitude = area.p_latitude;
+        gc.p_longitude = area.p_longitude;
+        gc.setLatLon(gc.p_latitude, gc.p_longitude);
+    }
+
+    private static String toWkt(double[] ring) {
+        StringBuilder wkt = new StringBuilder("POLYGON ((");
+        for (int i = 0; i < ring.length; i += 2) {
+            if (i > 0) wkt.append(',');
+            wkt.append(ring[i + 1]).append(',').append(ring[i]);
+        }
+        return wkt.append("))").toString();
+    }
+
+    private static double solarfarmArea_ha(GridConnection gc) {
+        if (gc.c_connectedGISObjects.isEmpty()) return 0.0;
+        GIS_Object area = gc.c_connectedGISObjects.get(0);
+        double[] ring = GISBuilder.f_createGISObjectTokens(area.p_GISRegion_coords, area.p_GISObjectType);
+        return GISUtil.polygonArea_m2(ring) / 10000.0;
+    }
+
+    private static J_EAProduction productionAsset(GridConnection gc, OL_EnergyAssetType type) {
+        for (J_EAProduction ea : gc.c_productionAssets) {
+            if (ea.getEAType() == type) return ea;
+        }
+        return null;
+    }
+
+    private static int pvOrientationIndex(EnergyModel em, J_EAProduction pv) {
+        if (pv != null && pv.getProfilePointer() == em.pp_PVProduction15DegEastWest_fr) return 1;
+        return 0; // the source's own default when the profile matches neither
+    }
+
+    private static int batteryAlgorithmIndex(GridConnection gc) {
+        I_BatteryManagement current = gc.f_getBatteryManagement();
+        if (current instanceof J_BatteryManagementPeakShaving) return 1;
+        if (current instanceof J_BatteryManagementPrice) return 2;
+        return 0; // "Zelfverbruik" — the source's Default fallback
+    }
+
+    private static String annotationOf(GridConnection gc) {
+        if (gc.c_connectedGISObjects.isEmpty()) return gc.p_gridConnectionID;
+        String annotation = gc.c_connectedGISObjects.get(0).p_annotation;
+        return annotation != null ? annotation : gc.p_gridConnectionID;
+    }
+
+    private GridConnection find(String gcId) {
+        for (GCEnergyProduction gc : solarfarms) if (gc.p_gridConnectionID.equals(gcId)) return gc;
+        for (GCEnergyProduction gc : windfarms) if (gc.p_gridConnectionID.equals(gcId)) return gc;
+        for (GCGridBattery gc : batteries) if (gc.p_gridConnectionID.equals(gcId)) return gc;
+        return null;
+    }
+
+    private static boolean contains(List<? extends GridConnection> list, String gcId) {
+        for (GridConnection gc : list) if (gcId.equals(gc.p_gridConnectionID)) return true;
+        return false;
+    }
+
+    private static Map<String, Object> entry(GridConnection gc, CustomGcKind kind) {
+        LinkedHashMap<String, Object> m = new LinkedHashMap<>();
+        m.put("id", gc.p_gridConnectionID);
+        m.put("kind", kind.toString());
+        m.put("name", annotationOf(gc));
+        return m;
+    }
+
+    private static GridNode requireGridNode(EnergyModel em, String gridNodeId) {
+        for (GridNode gn : em.pop_gridNodes) {
+            if (gn.p_gridNodeID != null && gn.p_gridNodeID.equals(gridNodeId)) return gn;
+        }
+        throw new IllegalArgumentException("unknown gridNode: " + gridNodeId);
+    }
+
+    private static void requireRing(double[] ring) {
+        if (ring == null || ring.length < MIN_POLYGON_VERTICES * 2 || ring.length % 2 != 0) {
+            throw new IllegalArgumentException(
+                    "a custom solar park needs at least " + MIN_POLYGON_VERTICES + " corners");
+        }
+        List<GISUtil.GISPoint> vertices = new ArrayList<>(ring.length / 2);
+        for (int i = 0; i < ring.length; i += 2) {
+            vertices.add(new GISUtil.GISPoint(ring[i], ring[i + 1], 0));
+        }
+        if (GISUtil.arePolygonEdgesSelfIntersecting(vertices)) {
+            throw new IllegalArgumentException("the drawn lines may not cross each other");
+        }
+    }
+
+    private static Map<String, Object> slider(String id, String label, String unit,
+                                              double min, double max, double step, double value) {
+        LinkedHashMap<String, Object> m = row(id, label, "SLIDER");
+        m.put("unit", unit);
+        m.put("min", min);
+        m.put("max", max);
+        m.put("step", step);
+        m.put("value", Double.isFinite(value) ? value : min);
+        return m;
+    }
+
+    private static Map<String, Object> checkbox(String id, String label, boolean value) {
+        LinkedHashMap<String, Object> m = row(id, label, "CHECKBOX");
+        m.put("unit", "");
+        m.put("min", 0);
+        m.put("max", 1);
+        m.put("step", 1);
+        m.put("value", value ? 1 : 0);
+        return m;
+    }
+
+    private static Map<String, Object> enumControl(String id, String label, List<String> options, int index) {
+        LinkedHashMap<String, Object> m = row(id, label, "ENUM");
+        m.put("unit", "");
+        m.put("min", 0);
+        m.put("max", options.size() - 1);
+        m.put("step", 1);
+        m.put("options", options);
+        m.put("value", index);
+        return m;
+    }
+
+    private static LinkedHashMap<String, Object> row(String id, String label, String kind) {
+        LinkedHashMap<String, Object> m = new LinkedHashMap<>();
+        m.put("id", id);
+        m.put("label", label);
+        m.put("kind", kind);
+        return m;
+    }
+}

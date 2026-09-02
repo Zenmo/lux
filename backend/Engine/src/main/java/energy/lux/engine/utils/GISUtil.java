@@ -9,6 +9,13 @@ import static com.anylogic.engine.Utilities.getDistanceGIS;
  */	
 public class GISUtil {
 	
+	// Earth conversion factors (approximate for localized areas)
+	private static final double METERS_PER_DEG_LAT = 111320.0;
+	
+	private static double metersPerDegLonAt(double lat) {
+		return METERS_PER_DEG_LAT * Math.cos(Math.toRadians(lat));
+	}
+	
 	public static double calculateManhattanDistance_m(double latitude1, double longitude1, double latitude2, double longitude2) {
 		double latDist_m = getDistanceGIS(latitude1, longitude1, latitude2, longitude1); //Use anylogic getDistanceGIS function for point 1 
 		double longDist_m = getDistanceGIS(latitude2, longitude1, latitude2, longitude2); //Use anylogic getDistanceGIS function
@@ -25,11 +32,9 @@ public class GISUtil {
 		double side_m = Math.sqrt(area_m2);
 		double halfSide_m = side_m / 2.0;
 		
-		// Earth conversion factors (approximate for localized areas)
-		double metersPerDegLat = 111320.0;
-		double metersPerDegLon = 111320.0 * Math.cos(Math.toRadians(lat));
+		double metersPerDegLon = metersPerDegLonAt(lat);
 		
-		double offsetLat = halfSide_m / metersPerDegLat;
+		double offsetLat = halfSide_m / METERS_PER_DEG_LAT;
 		double offsetLon = halfSide_m / metersPerDegLon;
 		
 		return new double[]{
@@ -51,12 +56,10 @@ public class GISUtil {
 		double circumRadius_m = side_m / Math.sqrt(3.0); // Centroid to apex
 		double inRadius_m = circumRadius_m / 2.0; // Centroid to base, always half the circumradius
 		
-		// Earth conversion factors (approximate for localized areas)
-		double metersPerDegLat = 111320.0;
-		double metersPerDegLon = 111320.0 * Math.cos(Math.toRadians(lat));
+		double metersPerDegLon = metersPerDegLonAt(lat);
 		
-		double apexOffsetLat = circumRadius_m / metersPerDegLat;
-		double baseOffsetLat = inRadius_m / metersPerDegLat;
+		double apexOffsetLat = circumRadius_m / METERS_PER_DEG_LAT;
+		double baseOffsetLat = inRadius_m / METERS_PER_DEG_LAT;
 		double baseOffsetLon = halfSide_m / metersPerDegLon;
 		
 		return new double[]{
@@ -75,11 +78,9 @@ public class GISUtil {
 		double diagonal_m = Math.sqrt(2.0 * area_m2); // A diamond's diagonal in meters from its area in m²: Area = (d1 * d2) / 2, with d1 == d2 == d  =>  d = sqrt(2 * Area)
 		double halfDiagonal_m = diagonal_m / 2.0;
 		
-		// Earth conversion factors (approximate for localized areas)
-		double metersPerDegLat = 111320.0;
-		double metersPerDegLon = 111320.0 * Math.cos(Math.toRadians(lat));
+		double metersPerDegLon = metersPerDegLonAt(lat);
 		
-		double offsetLat = halfDiagonal_m / metersPerDegLat;
+		double offsetLat = halfDiagonal_m / METERS_PER_DEG_LAT;
 		double offsetLon = halfDiagonal_m / metersPerDegLon;
 		
 		return new double[]{
@@ -101,13 +102,11 @@ public class GISUtil {
 		int numPoints = 48; // Number of points (vertices) to approximate the circle
 		double[] polyCoords = new double[numPoints * 2];
 
-		// Earth conversion factors (approximate for localized areas)
-		double metersPerDegLat = 111320.0;
-		double metersPerDegLon = 111320.0 * Math.cos(Math.toRadians(lat));
+		double metersPerDegLon = metersPerDegLonAt(lat);
 
 		for (int i = 0; i < numPoints; i++) {
 		    double angle = 2.0 * Math.PI * i / numPoints;
-		    double offsetLat = (radius_m * Math.sin(angle)) / metersPerDegLat;
+		    double offsetLat = (radius_m * Math.sin(angle)) / METERS_PER_DEG_LAT;
 		    double offsetLon = (radius_m * Math.cos(angle)) / metersPerDegLon;
 		    
 		    polyCoords[2 * i] = lat + offsetLat;
@@ -117,6 +116,32 @@ public class GISUtil {
 		return polyCoords;
 	}
 	
+
+	public static double polygonArea_m2(double[] latLonPairs) {
+		if (latLonPairs == null || latLonPairs.length < 6) {
+			return 0.0;
+		}
+		int n = latLonPairs.length / 2;
+
+		double meanLat = 0.0;
+		for (int i = 0; i < n; i++) {
+			meanLat += latLonPairs[2 * i];
+		}
+		meanLat /= n;
+
+		double metersPerDegLon = metersPerDegLonAt(meanLat);
+
+		double twiceArea = 0.0;
+		for (int i = 0; i < n; i++) {
+			int j = (i + 1) % n;
+			double xi = latLonPairs[2 * i + 1] * metersPerDegLon;
+			double yi = latLonPairs[2 * i] * METERS_PER_DEG_LAT;
+			double xj = latLonPairs[2 * j + 1] * metersPerDegLon;
+			double yj = latLonPairs[2 * j] * METERS_PER_DEG_LAT;
+			twiceArea += (xi * yj) - (xj * yi);
+		}
+		return Math.abs(twiceArea) / 2.0;
+	}
 	public static boolean isPointInPolygon(double[] polyCoords, double lat, double lon) {
 		/**
 		 * Even-odd ray cast: does (lat, lon) lie inside the ring described by 'polyCoords'?
@@ -214,7 +239,6 @@ public class GISUtil {
         if (DoubleCompare.equalsZero(val)) return 0;
         return (val > 0) ? 1 : 2;
     }
-
 
     public static record GISPoint(double x, double y, double z){
         public double getX(){return x;}
