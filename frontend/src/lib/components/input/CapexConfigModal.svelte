@@ -45,54 +45,54 @@
   } = $props()
 
   const rows = $derived<CapexRowModel[]>(capexRowModel(assets, included))
-  const left = $derived(rows.filter((r) => r.column === 1))
-  const right = $derived(rows.filter((r) => r.column === 2))
-  const nServed = $derived(rows.filter((r) => !r.disabled).length)
-  const nIncluded = $derived(rows.filter((r) => r.state === 'included').length)
-  const nDead = $derived(rows.filter((r) => r.disabled).length)
+  const left = $derived(rows.filter((row) => row.column === 1))
+  const right = $derived(rows.filter((row) => row.column === 2))
+  const servedCount = $derived(rows.filter((row) => !row.disabled).length)
+  const includedCount = $derived(rows.filter((row) => row.state === 'included').length)
+  const deadCount = $derived(rows.filter((row) => row.disabled).length)
 
   const titleId = $derived(`${idPrefix}-title`)
   const hintId = $derived(`${idPrefix}-hint`)
 
   let card = $state<HTMLDivElement | undefined>(undefined)
-  let closeBtn = $state<HTMLButtonElement | undefined>(undefined)
-  $effect(() => { if (open) void tick().then(() => closeBtn?.focus()) })
+  let closeButton = $state<HTMLButtonElement | undefined>(undefined)
+  $effect(() => { if (open) void tick().then(() => closeButton?.focus()) })
 
   function toggle(key: string): void {
     onchange?.(toggleIncluded(included, key))
   }
 
   /** Escape closes; Tab stays inside the card (aria-modal is true, so the ring may not leak to the page). */
-  function onKeydown(e: KeyboardEvent): void {
-    if (e.key === 'Escape') { e.stopPropagation(); onclose?.(); return }
-    if (e.key !== 'Tab' || !card) return
+  function onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') { event.stopPropagation(); onclose?.(); return }
+    if (event.key !== 'Tab' || !card) return
     const focusable = Array.from(
       card.querySelectorAll<HTMLElement>('button, [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'),
-    ).filter((el) => el.offsetParent !== null)
+    ).filter((element) => element.offsetParent !== null)
     if (focusable.length === 0) return
     const first = focusable[0]
     const last = focusable[focusable.length - 1]
-    const activeEl = document.activeElement
-    if (!e.shiftKey && activeEl === last) { e.preventDefault(); first?.focus() }
-    else if (e.shiftKey && activeEl === first) { e.preventDefault(); last?.focus() }
+    const activeElement = document.activeElement
+    if (!event.shiftKey && activeElement === last) { event.preventDefault(); first?.focus() }
+    else if (event.shiftKey && activeElement === first) { event.preventDefault(); last?.focus() }
   }
 </script>
 
-{#snippet checkRow(r: CapexRowModel)}
+{#snippet checkRow(row: CapexRowModel)}
   <!-- One check-box row. `data-state` is the machine-readable state for a test; the human-readable one is the
        tick, the label weight and (for a disabled row) the sentence behind it. -->
-  <label class="cx__row" class:cx__row--dead={r.disabled} data-asset={r.key} data-state={r.state}>
+  <label class="cx__row" class:cx__row--dead={row.disabled} data-asset={row.key} data-state={row.state}>
     <input
       type="checkbox"
       class="cx__box"
-      checked={r.state === 'included'}
-      disabled={r.disabled}
-      aria-describedby={r.disabled ? `${idPrefix}-why-${r.key}` : undefined}
-      onchange={() => toggle(r.key)} />
+      checked={row.state === 'included'}
+      disabled={row.disabled}
+      aria-describedby={row.disabled ? `${idPrefix}-why-${row.key}` : undefined}
+      onchange={() => toggle(row.key)} />
     <span class="cx__labels">
-      <span class="cx__label">{t(r.labelKey)}</span>
-      {#if r.disabled}
-        <span class="cx__why" id={`${idPrefix}-why-${r.key}`}>{r.reason}</span>
+      <span class="cx__label">{t(row.labelKey)}</span>
+      {#if row.disabled}
+        <span class="cx__why" id={`${idPrefix}-why-${row.key}`}>{row.reason}</span>
       {/if}
     </span>
   </label>
@@ -106,7 +106,7 @@
     class="cx__scrim"
     data-testid="capex-config-scrim"
     role="presentation"
-    onclick={(e) => { if (e.target === e.currentTarget) onclose?.() }}
+    onclick={(event) => { if (event.target === event.currentTarget) onclose?.() }}
     onkeydown={onKeydown}>
     <div
       bind:this={card}
@@ -119,7 +119,7 @@
       tabindex="-1">
 
       <button
-        bind:this={closeBtn}
+        bind:this={closeButton}
         type="button"
         class="cx__close"
         data-testid="capex-config-close"
@@ -136,19 +136,19 @@
       {/if}
 
       <div class="cx__cols">
-        <div class="cx__col">{#each left as r (r.key)}{@render checkRow(r)}{/each}</div>
-        <div class="cx__col">{#each right as r (r.key)}{@render checkRow(r)}{/each}</div>
+        <div class="cx__col">{#each left as row (row.key)}{@render checkRow(row)}{/each}</div>
+        <div class="cx__col">{#each right as row (row.key)}{@render checkRow(row)}{/each}</div>
       </div>
 
       <!-- The count in words, so the state of the dialog reads without looking at 15 boxes — and so the grey
            rows are explained once instead of fifteen times. All three numbers are counts of what the engine
            sent; none of them is a euro. -->
       <p class="cx__foot" data-testid="capex-config-count">
-        {t('capex.dialog.countA')}<b>{nIncluded}</b>{t('capex.dialog.countB')}<b>{nServed}</b>{t('capex.dialog.countC')}
-        {#if nDead > 0}
-          {tf('capex.dialog.dead', { n: nDead })}
+        {t('capex.dialog.countA')}<b>{includedCount}</b>{t('capex.dialog.countB')}<b>{servedCount}</b>{t('capex.dialog.countC')}
+        {#if deadCount > 0}
+          {tf('capex.dialog.dead', { n: deadCount })}
         {/if}
-        {#if nServed > 0 && nIncluded === 0}
+        {#if servedCount > 0 && includedCount === 0}
           {t('capex.dialog.noneTicked')}
         {/if}
       </p>

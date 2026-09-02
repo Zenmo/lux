@@ -59,7 +59,7 @@ type Equals<A, B> = A extends B ? (B extends A ? true : false) : false
 // If this line goes red, a badged element was added or removed: update DECLARED_ROWS and say so in the log.
 export type _DemoRegisterIsDeclared = Assert<Equals<typeof DEMO_DATA_REGISTRY['length'], typeof DECLARED_ROWS>>
 
-const byId: ReadonlyMap<string, DemoDataRow> = new Map(DEMO_DATA_REGISTRY.map((r) => [r.id, r]))
+const byId: ReadonlyMap<string, DemoDataRow> = new Map(DEMO_DATA_REGISTRY.map((row) => [row.id, row]))
 
 /** Is this element demo-fed? The badge component asks this; nothing hardcodes a boolean. */
 export function isDemoFed(id: string): boolean {

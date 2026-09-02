@@ -66,22 +66,22 @@ const RAMP = [
 /** What the app shipped before this unit — also exactly what the instrument rule falls back to. */
 const NEUTRAL = { amb: '#ffffff', ambI: 1.7, sun: '#ffffff', sunI: 1.3, ml: '#ffffff', mlI: 0.5, bri: 1, sat: 0, hue: 0 }
 
-const lerp = (a, b, t) => a + (b - a) * t
-const hex2rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
-const rgb2hex = (c) => '#' + c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')
-const mixHex = (a, b, t) => rgb2hex(hex2rgb(a).map((v, i) => lerp(v, hex2rgb(b)[i], t)))
+const lerp = (start, end, ratio) => start + (end - start) * ratio
+const hex2rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]
+const rgb2hex = (rgb) => '#' + rgb.map((channel) => Math.round(Math.min(255, Math.max(0, channel))).toString(16).padStart(2, '0')).join('')
+const mixHex = (hexA, hexB, ratio) => rgb2hex(hex2rgb(hexA).map((channel, index) => lerp(channel, hex2rgb(hexB)[index], ratio)))
 
 function rampAt(elevation) {
-  const el = Math.max(-90, Math.min(90, elevation))
-  let i = 0
-  while (i < RAMP.length - 2 && el > RAMP[i + 1].el) i++
-  const a = RAMP[i], b = RAMP[i + 1]
-  const t = b.el === a.el ? 0 : (el - a.el) / (b.el - a.el)
+  const elevationDeg = Math.max(-90, Math.min(90, elevation))
+  let index = 0
+  while (index < RAMP.length - 2 && elevationDeg > RAMP[index + 1].el) index++
+  const rowA = RAMP[index], rowB = RAMP[index + 1]
+  const ratio = rowB.el === rowA.el ? 0 : (elevationDeg - rowA.el) / (rowB.el - rowA.el)
   return {
-    amb: mixHex(a.amb, b.amb, t), ambI: lerp(a.ambI, b.ambI, t),
-    sun: mixHex(a.sun, b.sun, t), sunI: lerp(a.sunI, b.sunI, t),
-    ml: mixHex(a.ml, b.ml, t), mlI: lerp(a.mlI, b.mlI, t),
-    bri: lerp(a.bri, b.bri, t), sat: lerp(a.sat, b.sat, t), hue: lerp(a.hue, b.hue, t),
+    amb: mixHex(rowA.amb, rowB.amb, ratio), ambI: lerp(rowA.ambI, rowB.ambI, ratio),
+    sun: mixHex(rowA.sun, rowB.sun, ratio), sunI: lerp(rowA.sunI, rowB.sunI, ratio),
+    ml: mixHex(rowA.ml, rowB.ml, ratio), mlI: lerp(rowA.mlI, rowB.mlI, ratio),
+    bri: lerp(rowA.bri, rowB.bri, ratio), sat: lerp(rowA.sat, rowB.sat, ratio), hue: lerp(rowA.hue, rowB.hue, ratio),
   }
 }
 
@@ -96,7 +96,7 @@ function rampAt(elevation) {
  *            ground:{brightnessMax:number, saturation:number, hueRotate:number}}}
  */
 export function sunLook(elevation, { neutral = false, off = !sunClock.enabled } = {}) {
-  const r = neutral || off ? NEUTRAL : rampAt(elevation)
+  const ramp = neutral || off ? NEUTRAL : rampAt(elevation)
   return {
     // The phase is the REAL one either way: the light may be held neutral, but the clock still tells
     // the truth about the hour it stands at.
@@ -105,8 +105,8 @@ export function sunLook(elevation, { neutral = false, off = !sunClock.enabled } 
     // debug handle and any read-out keep telling the truth with the switch off.
     neutral: neutral || off,
     off,
-    roof: { ambientHex: r.amb, ambientIntensity: r.ambI, sunHex: r.sun, sunIntensity: r.sunI },
-    mapLight: { color: r.ml, intensity: r.mlI },
-    ground: { brightnessMax: r.bri, saturation: r.sat, hueRotate: r.hue },
+    roof: { ambientHex: ramp.amb, ambientIntensity: ramp.ambI, sunHex: ramp.sun, sunIntensity: ramp.sunI },
+    mapLight: { color: ramp.ml, intensity: ramp.mlI },
+    ground: { brightnessMax: ramp.bri, saturation: ramp.sat, hueRotate: ramp.hue },
   }
 }
