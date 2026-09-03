@@ -1463,6 +1463,9 @@ export const LABELS = {
   'rc.prof.noYearSeries': { nl: 'Geen jaarreeks voor consumptie en productie', en: 'No year series for consumption and production' },
   'rc.prof.noYearSeriesNote': { nl: 'Het jaarprofiel wordt per apparaat opgebouwd uit de asset-flow-reeksen van de motor, en deze doorrekening heeft er geen. Kies een piekweek of piekdag, of bekijk Import/Export voor het hele jaar.', en: 'The year profile is built per device from the engine asset-flow series, and this run carries none. Pick a peak week or peak day, or use Import/Export for the whole year.' },
   'rc.kf.title': { nl: 'Kengetallen', en: 'Key figures' },
+  /** The fold under the cards: the kengetallen that did not make the cards start out of sight. */
+  'rc.kf.more': { nl: 'Zie meer', en: 'Show more' },
+  'rc.kf.less': { nl: 'Zie minder', en: 'Show less' },
   'rc.kf.imported': { nl: 'Geïmporteerd', en: 'Imported' },
   'rc.kf.exported': { nl: 'Geëxporteerd', en: 'Exported' },
   'rc.tot.locallyGenerated': { nl: 'Lokaal opgewekt', en: 'Locally generated' },
