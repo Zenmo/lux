@@ -2,8 +2,8 @@
   // -- ONE CHART, AND EVERYTHING NEEDED TO READ IT ----------------------------------------------------------
   // The picture the results column shows, lifted out of it so there is exactly one of them. Given a payload
   // and a `Sel` -- mode, chart, view, page, carrier, period -- this draws the title, the sub-line that says
-  // what you are looking at, the reading tools (aflezen/zoomen/verschuiven, the shared y-axis, the CSV
-  // export, the info button), the chart itself, its legends and its Kengetallen.
+  // what you are looking at, its Kengetallen, the reading tools (aflezen/zoomen/verschuiven, the shared
+  // y-axis, the CSV export, the info button), the chart itself and its legends.
   //
   // WHY IT IS ITS OWN COMPONENT (issue #197). The Bedrijfsportaal's chart board puts several of these side
   // by side, and the issue asks for "the exact same chart/view UI/UX as the results section of the main
@@ -24,6 +24,8 @@
   import { tick } from 'svelte'
   import ChartPanel from './ChartPanel.svelte'
   import ChartLegend from './ChartLegend.svelte'
+  import KeyFigures from './KeyFigures.svelte'
+  import type { KeyFigureRow } from './keyFigures'
   import InfoPopover from '../common/InfoPopover.svelte'
   import SegmentedControl from '../common/SegmentedControl.svelte'
   import CapexConfigModal from '../input/CapexConfigModal.svelte'
@@ -43,7 +45,7 @@
     weekFlowsOption, dayFlowsOption, weekFlowSeries, hasWeekFlows,
     type NetLoadMode, type WeekSlice, type TotalsCarrier, type CostsData,
     type BatteryMode, type MemberSeries } from '../../charts.js'
-  import { fmtMWh, fmt1, fmt1f, fmt2f, fmtPct, fmtEur } from '../../format.js'
+  import { fmtMWh, fmt1, fmt1f, fmt2f, fmtEur } from '../../format.js'
   import { monthsShort } from '../../charts.js'
   import { chartById, chartsNotApplicable } from '../../results'
   import { icon } from '../../resultsIcons'
@@ -51,7 +53,7 @@
   import { PERIOD_OPTS, pageOpt, type Dim, type Sel, type DimCtx } from '../../resultsBar'
   import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
     windowBars, flowLegendRows, gridCurveRows, gridMasksFor, periodShape, fixedWeeksOf, fixedDayIndex,
-    type BarSpec, type NetStats } from '../../resultsData'
+    type BarSpec } from '../../resultsData'
   import type { UiData, KpiRows } from '../../resultsUi'
 
   let { data, sel, ctx, busy = false, previewing = false, baseline = null,
@@ -88,6 +90,15 @@
   const co2Carriers = $derived<string[]>((data.co2?.carriers ?? []).map((c) => c.carrier ?? ''))
   const fixedWeeks = $derived(fixedWeeksOf(data.batteries))
 
+  /**
+   * The signed difference against the Huidige situatie, for a kengetal that has one in `KpiRows`.
+   *
+   * NO CALLER SINCE #218: the four rows that used it were the Consumptie/Productie kengetallen, and that
+   * issue takes those off the chart view. The helper and the `baseline` prop behind it stay — App captures
+   * the baseline per dataset and threads it down through two components on purpose, and unpicking that
+   * chain is a feature removal, not part of a layout change. A chart that wants a delta hands it to
+   * `KeyFigureRow.delta`, the way GTO hands its saving percentage.
+   */
   function deltaText(key: keyof KpiRows, fmt: (n: number) => string, ppMode = false): string {
     if (!baseline || data.scenario === 'Huidige situatie') return ''
     const cur = k[key], base = baseline[key]
@@ -181,7 +192,6 @@
   const yearZoomable = $derived(yearFlowsAvailable && yearFlowsZoomable(data.assetFlows))
   /** The year was asked for and there is no asset-flow series to answer it with. */
   const profYearGap = $derived(profYearPanels && !yearFlowsAvailable)
-  const imexpStats = $derived<NetStats>(netStats(bal, timeStep, winSel))
   const windowWord = $derived.by<string>(() => {
     if (!sel.period) return t('common.year').toLowerCase()
     const o = PERIOD_OPTS[sel.period]
@@ -401,34 +411,29 @@
   })
 
   // ---- key figures ------------------------------------------------------------------------------------------
-  interface KfRow { label: string; value: string; unit?: string; delta?: string }
-  const kfRows = $derived.by<KfRow[]>(() => {
+  // `featured` marks the two to four figures that ARE the chart; `KeyFigures` gives those a card at the top
+  // of the view and folds the rest away (issue #218). The mark is set here, per chart, because the choice is
+  // editorial — which number a reader of THIS picture should not have to look for — and only these branches
+  // know what the rows mean.
+  const kfRows = $derived.by<KeyFigureRow[]>(() => {
     const c = sel.chart
     if (c === 'profielen') {
       if (!profHasSeries || profYearGap) return []
-      if (profPage === 'imexp') {
-        const s = imexpStats
-        return [
-          { label: t('rc.kf.imported'), value: fmtMWh(s.import_MWh), unit: 'MWh' },
-          { label: t('rc.kf.exported'), value: fmtMWh(s.export_MWh), unit: 'MWh' },
-          { label: t('common.peakOfftake'), value: fmt1(s.peakDelivery_kW), unit: 'kW' },
-          { label: t('common.peakFeedin'), value: fmt1(s.peakFeedin_kW), unit: 'kW' },
-        ]
-      }
-      if (profPage === 'consprod') {
-        return [
-          { label: t('results.kpi.consumption'), value: fmtMWh(k.totalElectricityConsumed_MWh), unit: 'MWh', delta: deltaText('totalElectricityConsumed_MWh', fmtMWh) },
-          { label: t('results.kpi.production'), value: fmtMWh(k.totalElectricityProduced_MWh), unit: 'MWh', delta: deltaText('totalElectricityProduced_MWh', fmtMWh) },
-          { label: t('results.kpi.selfConsumption'), value: fmtPct(k.collectiveSelfConsumption_fr), delta: deltaText('collectiveSelfConsumption_fr', fmt1, true) },
-          { label: t('results.kpi.selfSufficiency'), value: fmtPct(k.modelSelfSufficiency_fr), delta: deltaText('modelSelfSufficiency_fr', fmt1, true) },
-        ]
-      }
+      // NEITHER READING OF PROFIELEN PRINTS KENGETALLEN (Auke).
+      //
+      // Consumptie/Productie lost its four in #218: verbruik, productie, zelfconsumptie and zelfvoorziening
+      // are figures about the whole model rather than about these two week pictures, and ScopePanel already
+      // carries them as KpiCards at the top of the left rail.
+      //
+      // Import/Export loses its four here for the opposite reason — not too broad but too close. Geimporteerd,
+      // geexporteerd and the two peaks are the net line the panel below draws, read off as totals, and the
+      // legend under that line already names import and export. The picture says it.
       return []
     }
     if (c === 'netbelasting' && sel.view === 'duurkromme') {
-      const rows: KfRow[] = [
-        { label: t('common.peakOfftake'), value: fmt1(gridPeakDel), unit: 'kW' },
-        { label: t('common.peakFeedin'), value: fmt1(gridPeakFeed), unit: 'kW' },
+      const rows: KeyFigureRow[] = [
+        { label: t('common.peakOfftake'), value: fmt1(gridPeakDel), unit: 'kW', featured: true },
+        { label: t('common.peakFeedin'), value: fmt1(gridPeakFeed), unit: 'kW', featured: true },
       ]
       if (gridCurves.length > 1) {
         for (const cv of gridCurves) {
@@ -452,69 +457,64 @@
     if (c === 'batteries' && data.batteries && (data.batteries.capacity_MWh ?? 0) > 0) {
       const cap = batteryCapacityText(data.batteries.capacity_MWh)
       return [
-        { label: t('results.bat.capacity'), value: cap.value, unit: cap.unit },
-        { label: t('results.bat.cycles'), value: fmt1f(batCycles) },
-        { label: t('common.lifetime'), value: fmt2f(data.batteries.lifetime_yr), unit: t('results.unit.year') },
+        { label: t('results.bat.capacity'), value: cap.value, unit: cap.unit, featured: true },
+        { label: t('results.bat.cycles'), value: fmt1f(batCycles), featured: true },
+        { label: t('common.lifetime'), value: fmt2f(data.batteries.lifetime_yr), unit: t('results.unit.year'), featured: true },
       ]
     }
     if (c === 'gto' && data.gto) {
       const sv = gtoSaving(data.gto)
       return [
-        { label: t('results.gto.delivery'), value: fmt1f(data.gto.gtoDelivery_kW), unit: 'kW' },
-        { label: t('chart.gto.sumIndividual'), value: fmt1f(data.gto.peakIndividualDelivery_kW), unit: 'kW' },
-        { label: t('chart.gto.coincidentPeak'), value: fmt1f(data.gto.peakCollectiveDelivery_kW), unit: 'kW' },
-        { label: t('results.gto.saving'), value: fmt1f(sv.kW), unit: 'kW', delta: tf('results.gto.savingContext', { pct: fmt1f(sv.pct) }) },
+        { label: t('results.gto.delivery'), value: fmt1f(data.gto.gtoDelivery_kW), unit: 'kW', featured: true },
+        { label: t('chart.gto.sumIndividual'), value: fmt1f(data.gto.peakIndividualDelivery_kW), unit: 'kW', featured: true },
+        { label: t('chart.gto.coincidentPeak'), value: fmt1f(data.gto.peakCollectiveDelivery_kW), unit: 'kW', featured: true },
+        { label: t('results.gto.saving'), value: fmt1f(sv.kW), unit: 'kW', delta: tf('results.gto.savingContext', { pct: fmt1f(sv.pct) }), featured: true },
       ]
     }
     if (c === 'co2' && co2Carriers.length > 0) {
-      return [{ label: t('results.co2.kpiLabel'), value: fmt2f(co2TotalKg(data.co2, co2Effective) / 1000), unit: 'ton' }]
+      return [{ label: t('results.co2.kpiLabel'), value: fmt2f(co2TotalKg(data.co2, co2Effective) / 1000), unit: 'ton', featured: true }]
     }
     if (c === 'energyCosts' && ecCarriers.length > 0 && data.costs?.energy) {
       const tot = energyCostsTotals(data.costs.energy, ecEffective)
       return [
-        { label: t('results.costs.importCosts'), value: fmtEur(tot.imp) },
-        { label: t('results.costs.exportRevenue'), value: fmtEur(tot.exp) },
-        { label: t('results.costs.netEnergy'), value: fmtEur(tot.net) },
+        { label: t('results.costs.importCosts'), value: fmtEur(tot.imp), featured: true },
+        { label: t('results.costs.exportRevenue'), value: fmtEur(tot.exp), featured: true },
+        { label: t('results.costs.netEnergy'), value: fmtEur(tot.net), featured: true },
       ]
     }
     if (c === 'capexOpex' && capexServed.length > 0) {
       const co = capexOpexKpis(capexFiltered, assetEffective)
       return [
-        { label: t('results.capex.lifetime'), value: fmt2f(co.lifetime_yr), unit: t('results.unit.year') },
-        { label: 'CAPEX', value: fmtEur(co.capex_eurpyr), unit: t('results.unit.perYear') },
-        { label: 'OPEX', value: fmtEur(co.opex_eurpyr), unit: t('results.unit.perYear') },
-        { label: 'CAPEX & OPEX', value: fmtEur(co.combined_eurpyr), unit: t('results.unit.perYear') },
+        { label: t('results.capex.lifetime'), value: fmt2f(co.lifetime_yr), unit: t('results.unit.year'), featured: true },
+        { label: 'CAPEX', value: fmtEur(co.capex_eurpyr), unit: t('results.unit.perYear'), featured: true },
+        { label: 'OPEX', value: fmtEur(co.opex_eurpyr), unit: t('results.unit.perYear'), featured: true },
+        { label: 'CAPEX & OPEX', value: fmtEur(co.combined_eurpyr), unit: t('results.unit.perYear'), featured: true },
       ]
     }
     if (c === 'connectionCosts' && gcCosts?.connection) {
+      // The cards are the total and the two parts that MOVE with what the connection does — transport and
+      // the monthly peak charge. The physical connection and the fixed contract are tariff, the same every
+      // year whatever is simulated, so they read as the breakdown they are and go behind the fold.
       const cc = gcCosts.connection
       return [
         { label: t('results.conn.physical'), value: fmtEur(cc.physical_eurpyr), unit: t('results.unit.perYear') },
         { label: t('results.conn.fixedContract'), value: fmtEur(cc.contract_eurpyr), unit: t('results.unit.perYear') },
-        { label: t('results.conn.transport'), value: fmtEur(cc.transport_eur), unit: t('results.unit.perYear') },
-        { label: t('results.conn.monthlyPeaks'), value: fmtEur(cc.peak_eur), unit: t('results.unit.perYear') },
-        { label: t('common.total'), value: fmtEur(cc.total_eur), unit: t('results.unit.perYear') },
+        { label: t('results.conn.transport'), value: fmtEur(cc.transport_eur), unit: t('results.unit.perYear'), featured: true },
+        { label: t('results.conn.monthlyPeaks'), value: fmtEur(cc.peak_eur), unit: t('results.unit.perYear'), featured: true },
+        { label: t('common.total'), value: fmtEur(cc.total_eur), unit: t('results.unit.perYear'), featured: true },
       ]
     }
     if (c === 'totalCosts' && gcCosts?.total) {
       const tc = gcCosts.total
       return [
-        { label: t('chart.totalCosts.energy'), value: fmtEur(tc.energy_eurpyr), unit: t('results.unit.perYear') },
-        { label: t('common.gridConnectionCosts'), value: fmtEur(tc.connection_eurpyr), unit: t('results.unit.perYear') },
-        { label: 'CAPEX & OPEX', value: fmtEur(tc.capexOpex_eurpyr), unit: t('results.unit.perYear') },
-        { label: t('common.totalCosts'), value: fmtEur(tc.total_eurpyr), unit: t('results.unit.perYear') },
+        { label: t('chart.totalCosts.energy'), value: fmtEur(tc.energy_eurpyr), unit: t('results.unit.perYear'), featured: true },
+        { label: t('common.gridConnectionCosts'), value: fmtEur(tc.connection_eurpyr), unit: t('results.unit.perYear'), featured: true },
+        { label: 'CAPEX & OPEX', value: fmtEur(tc.capexOpex_eurpyr), unit: t('results.unit.perYear'), featured: true },
+        { label: t('common.totalCosts'), value: fmtEur(tc.total_eurpyr), unit: t('results.unit.perYear'), featured: true },
       ]
     }
     return []
   })
-  const kfWindowWord = $derived.by<string>(() => {
-    if (sel.chart === 'profielen' && profPage === 'imexp') return windowWord
-    if (sel.chart === 'profielen' && profPage === 'consprod') return t('common.year').toLowerCase()
-    if (sel.chart === 'netbelasting') return windowWord
-    if (sel.chart === 'batteries') return windowWord
-    return ''
-  })
-
   // ---- legend rows ------------------------------------------------------------------------------------------
   /**
    * `toggle` is the name of the ECharts series this row switches on and off; a row without one is a reading,
@@ -586,8 +586,8 @@
       return g
     }
     if (c === 'netbelasting' && sel.view === 'duurkromme') {
-      // Names only: every number here is printed under Kengetallen a few rows down, and twice-printed
-      // arithmetic is copy nobody checks against the curve.
+      // Names only: every number here is printed under Kengetallen at the top of the view, and
+      // twice-printed arithmetic is copy nobody checks against the curve.
       const rows: LegRow[] = gridCurves.map((cv) => ({ label: cv.label, colorVar: cv.colorVar, toggle: seriesName.ldc(cv.key) }))
       if (capDel != null && capDel > 0) rows.push({ label: seriesName.capDelivery(capDelKnown), cls: 'rc-mark--dash', toggle: seriesName.capDelivery(capDelKnown) })
       if (capFeed != null && capFeed > 0) rows.push({ label: seriesName.capFeedin(capFeedKnown), cls: 'rc-mark--dash', toggle: seriesName.capFeedin(capFeedKnown) })
@@ -1026,6 +1026,13 @@
         </span>
       </header>
 
+      <!-- THE KENGETALLEN, FIRST THING UNDER THE TITLE (issue #218). They used to close the card, below the
+           graphs and their legends, where they had to be scrolled to and looked for. Above everything the
+           reader passes on the way to the picture — the reading tools included — they are simply seen. What
+           the tools do is act on the graphs, so nothing is lost by the numbers going in front of them.
+           `scheduleFit` because the fold changes this card's height, and the graphs are fitted around it. -->
+      <KeyFigures rows={kfRows} onlayout={scheduleFit} />
+
       <!-- THE READING TOOLS, ON THE FIRST GRAPH'S OWN TITLE LINE.
            They act on the graphs, so they belong against the graphs and not off the right of the chart
            title — but a band of their own was a band of mostly nothing. The heading of the top panel is a
@@ -1200,8 +1207,15 @@
               scopeLabel={t('results.net.wholeArea')}
               height={chartH('heatmap')} />
           {:else}
-            <ChartPanel build={() => netLoadOption(data.netLoad, gridMode, hiddenSeries)} height={chartH('grid')} label={`${t('results.chartTitle.netbelasting')} ${windowWord}`} hidden={hiddenSeries} />
-            <ChartLegend rows={legendGroups.grid ?? []} {hiddenSeries} ontoggle={toggleSeries} />
+            <!-- THE DUURKROMME NAMES ITSELF (Auke). Every other picture in this column carries a heading over
+                 its canvas; this one had only the Grafiek cell on the bar to say what it was, and that cell
+                 says "Netbelasting" — the chart, not this reading of it. The heading belongs to a
+                 `.rc-panelblock`, which is also what lifts the reading tools onto its title line (.rc-canvas). -->
+            <div class="rc-panelblock">
+              <p class="rc-panel__h">{t('chart.ldc.panelTitle')}</p>
+              <ChartPanel build={() => netLoadOption(data.netLoad, gridMode, hiddenSeries)} height={chartH('grid')} label={`${t('chart.ldc.panelTitle')} ${windowWord}`} hidden={hiddenSeries} />
+              <ChartLegend rows={legendGroups.grid ?? []} {hiddenSeries} ontoggle={toggleSeries} />
+            </div>
           {/if}
         {:else if sel.chart === 'sankey'}
           <ChartPanel build={() => sankeyOption(data.sankey)} height={chartH('flow')} label={t('results.chartTitle.sankey')} />
@@ -1325,22 +1339,6 @@
           {/if}
         {/if}
 
-        {#if sel.chart === 'netbelasting' && sel.view === 'duurkromme' && (capDel != null || capFeed != null)}
-          <p class="rc-note">{t('rc.grid.limitNote')}</p>
-        {/if}
-
-        {#if kfRows.length > 0}
-          <div class="rc-kf" data-testid="rc-kf">
-            <h3 class="rc-kf__h">{t('rc.kf.title')}{#if kfWindowWord}&nbsp;<span>{kfWindowWord}</span>{/if}</h3>
-            {#each kfRows as r (r.label)}
-              <div class="rc-kf__row">
-                <span class="rc-kf__label">{r.label}</span>
-                <span class="rc-kf__val">{r.value}{#if r.unit}<span class="rc-kf__unit">{r.unit}</span>{/if}</span>
-                {#if r.delta}<span class="rc-kf__delta">{r.delta}</span>{/if}
-              </div>
-            {/each}
-          </div>
-        {/if}
       </div>
       </div><!-- .rc-canvas — deliberately not re-indenting the body it wraps, so adding the frame stayed a
                     two-line change instead of a 300-line reflow of everything inside it. -->
@@ -1512,34 +1510,6 @@
   .rc-tbar__leg { margin-top: 4px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
 
   .rc-note { margin: 2px 0 0; font: 400 var(--lux-text-xs)/1.35 var(--lux-font-body); color: var(--lux-text-muted); }
-
-  /* ---- key figures: thin rows, two-up --------------------------------------------------------------------------- */
-  .rc-kf { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
-  .rc-kf__h {
-    grid-column: 1 / -1;
-    display: flex;
-    gap: 8px;
-    margin: 0 0 2px;
-    font: 700 var(--lux-text-xs)/1.3 var(--lux-font-body);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--lux-text-faint);
-  }
-  .rc-kf__h span { font-weight: 400; letter-spacing: 0; text-transform: none; }
-  .rc-kf__row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 10px;
-    padding: 3px 0;
-    border-bottom: 1px solid var(--lux-border);
-    font-size: var(--lux-text-sm);
-  }
-  .rc-kf__row:nth-last-of-type(-n + 2) { border-bottom: 0; }
-  .rc-kf__label { color: var(--lux-text-muted); min-width: 0; }
-  .rc-kf__val { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--lux-text); }
-  .rc-kf__unit { margin-left: 4px; font-weight: 400; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
-  .rc-kf__delta { font-size: var(--lux-text-xs); color: var(--lux-accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
   /* ---- states ------------------------------------------------------------------------------------------------ */
   .rc-empty {
