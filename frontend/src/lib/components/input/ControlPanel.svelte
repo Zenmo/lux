@@ -14,10 +14,11 @@
   import Dropdown from '../common/Dropdown.svelte'
   import InfoPopover from '../common/InfoPopover.svelte'
   import SegmentedControl from '../common/SegmentedControl.svelte'
-  import TypeIcon from '../common/TypeIcon.svelte'
+  import TypeIcon from '../common/TypeIcon.svelte'   // #155: the scope line's e-hub glyph
+  import TypeTabs from '../common/TypeTabs.svelte'
+  import TypeCard from '../common/TypeCard.svelte'
   import PagerControl from '../common/PagerControl.svelte'
   import { untrack } from 'svelte'
-  import { rovingTabs } from '../../tablist.js'
   import { t, tf } from '../../i18n/labels'
   import { registerScenarioSource } from '../../scenarioSlots.svelte'
 
@@ -110,6 +111,23 @@
   // the view, catalog label kept as fallback.
   const TYPE_LABEL_KEY = { electricity: 'controls.type.electricity', warmte: 'controls.type.heat', mobility: 'controls.type.transport' }
   const typeLabel = (tab) => (TYPE_LABEL_KEY[tab.id] ? t(TYPE_LABEL_KEY[tab.id]) : tab.label)
+  // What TypeTabs draws: the catalog's own tabs, then the E-hub, whose id is not a catalog tab at all.
+  // A tab's id IS its look here — 'electricity' | 'warmte' | 'mobility' — so `type` and `id` coincide.
+  const typeTabs = $derived([
+    // `shown`, not `catalog`: with a hub standing this row offers the tabs the HUB is served, which can be
+    // fewer than the model's (a hub of companies gets no household groups at all) — #155.
+    ...(shown.tabs ?? []).map((tab) => ({ id: tab.id, type: tab.id, label: typeLabel(tab) })),
+    { id: 'ehub', type: 'ehub', label: 'E-hub', disabled: !onehub, testid: 'z1-type-ehub',
+      title: t(onehub ? 'controls.ehub.show' : 'controls.ehub.notWired'),
+      // #155: a hub stands but you are looking at another type — the dot says the sliders beside it act on it.
+      marked: hubSliders },
+  ])
+  const activeType = $derived(ehubSelected ? 'ehub' : activeTab)
+  /** One click router for the row: the E-hub is App's to open, the other three are a page change here. */
+  function pickTypeTab(id) {
+    if (id === 'ehub') onehub?.(true)
+    else pickType(id)
+  }
 
   // --- Page system -------------------------------------------------------------------------------
   // Sliders are split into PAGES per tab (one page per catalog group, in catalog order), with a
@@ -303,44 +321,11 @@
     </div>
 
     <!-- Four type buttons, then the page pager. Dropping the "TYPES" heading loses nothing: each
-         button still carries its own word and icon shape, and the tablist keeps its aria-label. -->
-    <div class="z1-types" role="tablist" aria-label={t('controls.typeAria')} use:rovingTabs data-testid="z1-types">
-      {#each shown.tabs ?? [] as tab (tab.id)}
-        <button
-          type="button"
-          role="tab"
-          id={`subj-tab-${tab.id}`}
-          aria-selected={!ehubSelected && activeTab === tab.id}
-          aria-controls="subj-panel"
-          class="z1-type"
-          data-type={tab.id}
-          onclick={() => pickType(tab.id)}>
-          <span class="z1-type-icon"><TypeIcon id={tab.id} /></span>
-          <span class="z1-type-label">{typeLabel(tab)}</span>
-        </button>
-      {/each}
-      <!-- E-hub: a type like the other three — selecting it fills the context card below with e-hub
-           content in the same slot where a tab's sliders would appear. -->
-      <button
-        type="button"
-        role="tab"
-        id="subj-tab-ehub"
-        aria-selected={ehubSelected}
-        aria-controls="subj-panel"
-        aria-disabled={!onehub}
-        class="z1-type"
-        data-type="ehub"
-        data-testid="z1-type-ehub"
-        data-hub-standing={hubSliders}
-        title={t(onehub ? 'controls.ehub.show' : 'controls.ehub.notWired')}
-        onclick={() => onehub?.(true)}>
-        <span class="z1-type-icon"><TypeIcon id="ehub" /></span>
-        <span class="z1-type-label">E-hub</span>
-        <!-- #155: a hub STANDS but you are looking at another type. Without this marker the button row says
-             exactly what it says when there is no hub at all, while the sliders beside it act on that hub.
-             Shape, not colour alone: a dot that is either there or not. -->
-        {#if hubSliders}<span class="z1-type-dot" aria-hidden="true"></span>{/if}
-      </button>
+         button still carries its own word and icon shape, and the tablist keeps its aria-label.
+         The row itself is TypeTabs, which the Bedrijfsportaal draws too — one component, one look. -->
+    <div class="z1-typerow">
+      <TypeTabs tabs={typeTabs} active={activeType} ariaLabel={t('controls.typeAria')}
+                idPrefix="subj-tab" controls="subj-panel" testid="z1-types" onpick={pickTypeTab} />
     </div>
 
     <!-- Pager: arrow · "Page i/n" · arrow — hidden when the tab has one page or none. Sits between the
@@ -354,49 +339,22 @@
   <!-- The CONTEXT CARD: tinted by the active type, blocky title, then that page's sliders. E-hub fills
        the same shell with its own body (passed in as `ehubCard`) instead of a separate floating panel. -->
   {#if ehubSelected && ehubCard}
-    <div
-      id="subj-panel"
-      role="tabpanel"
-      aria-labelledby="subj-tab-ehub"
-      tabindex="0"
-      class="z1-card"
-      data-type="ehub"
-      data-page="ehub"
-      data-testid="z1-card-ehub">
-      <h3 class="z1-card-title">
-        <span class="z1-card-icon"><TypeIcon id="ehub" /></span>
-        <span>{ehubTitle}</span>
-      </h3>
-      <div class="z1-card-body" class:is-busy={busy}>{@render ehubCard()}</div>
-    </div>
+    <TypeCard id="subj-panel" labelledBy="subj-tab-ehub" type="ehub" page="ehub"
+              title={ehubTitle} testid="z1-card-ehub" {busy}>
+      {@render ehubCard()}
+    </TypeCard>
   {:else if current && page}
-    <!-- A <div>, not a <section>: `role="tabpanel"` on a sectioning element trips Svelte's
-         a11y_no_noninteractive_element_to_interactive_role check (same reason the previous version used one). -->
-    <div
-      id="subj-panel"
-      role="tabpanel"
-      aria-labelledby={`subj-tab-${activeTab}`}
-      tabindex="0"
-      class="z1-card"
-      data-type={activeTab}
-      data-page={page.id}
-      data-scope={onHub ? 'ehub' : 'model'}>
-      <h3 class="z1-card-title">
-        <span class="z1-card-icon"><TypeIcon id={activeTab} /></span>
-        <span>{page.label}</span>
-      </h3>
-
-      <!-- #155: A HUB SLIDER MUST NEVER PASS FOR A MODEL SLIDER. They look identical — that is the point —
-           so the card says in words whose they are, with the count. The E-hub glyph sits beside it, the same
-           shape as on the type button, so it reads without colour too. -->
-      {#if onHub}
-        <p class="z1-scope" data-testid="z1-hub-scope">
-          <span class="z1-scope-icon"><TypeIcon id="ehub" /></span>
-          <span>{tf('controls.scope.ehub', { n: hubMemberCount })}</span>
-        </p>
-      {/if}
-
-      <div class="z1-card-body is-controls" class:is-busy={busy}>
+    <TypeCard id="subj-panel" labelledBy={`subj-tab-${activeTab}`} type={activeTab} page={page.id}
+              title={page.label} tight {busy} scope={onHub ? 'ehub' : 'model'}>
+        <!-- #155: A HUB SLIDER MUST NEVER PASS FOR A MODEL SLIDER. They look identical — that is the point —
+             so the card says in words whose they are, with the count. The E-hub glyph sits beside it, the
+             same shape as on the type button, so it reads without colour too. -->
+        {#if onHub}
+          <p class="z1-scope" data-testid="z1-hub-scope">
+            <span class="z1-scope-icon"><TypeIcon id="ehub" /></span>
+            <span>{tf('controls.scope.ehub', { n: hubMemberCount })}</span>
+          </p>
+        {/if}
         <!-- #155: the hub stands but its catalog is still in flight. Falling back to the model sliders would
              be the worst of both: they look identical and act on the whole area. One honest line instead. -->
         {#if hubSliders && !hubCatalog}
@@ -530,8 +488,7 @@
             {/if}
           {/if}
         {/if}
-      </div>
-    </div>
+    </TypeCard>
   {/if}
 </div>
 
@@ -556,13 +513,7 @@
   }
   .z1-scope-icon { display: inline-flex; flex: none; align-items: center; }
   .z1-scope-icon :global(svg) { width: 14px; height: 14px; }
-  /* #155 — the "a hub is standing" marker on the fourth type button, in its corner like the count on the
-     filter button in the top bar. */
-  .z1-type-dot {
-    position: absolute; top: 4px; right: 4px;
-    width: 7px; height: 7px; border-radius: var(--lux-radius-full);
-    background: var(--lux-accent-fill);
-  }
+  /* (The #155 "a hub is standing" marker moved to TypeTabs with the buttons it hangs on.) */
 
   /* ResultsPanel's `.charthead__title` intentionally copies these five values — keep them in sync. */
   .z1-heading {
@@ -577,80 +528,15 @@
      choice list in the app. */
   .z1-radios { display: flex; flex-direction: column; }
 
-  /* TYPES — four buttons in one row, icon over word. Shares a panel with the scenario list above, so a
-     hairline rule plus matching space-4 gaps keep the two from reading as one undifferentiated block. */
-  .z1-types {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--lux-space-2);
+  /* TYPES — the row of four is TypeTabs (components/common/TypeTabs.svelte), shared with the
+     Bedrijfsportaal; what stays here is only where it sits. It shares a panel with the scenario list
+     above, so a hairline rule plus matching space-4 gaps keep the two from reading as one
+     undifferentiated block. The tinted context card below it is TypeCard, for the same reason. */
+  .z1-typerow {
     margin-top: var(--lux-space-4);
     padding-top: var(--lux-space-4);
     border-top: 1px solid var(--lux-border);
   }
-  .z1-type {
-    position: relative;              /* the "a hub stands" marker hangs in this button's corner (#155) */
-    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-    gap: var(--lux-space-1_5);
-    min-height: 66px; padding: var(--lux-space-2) 2px;
-    border: 1px solid var(--lux-border); border-radius: var(--lux-radius-md);
-    background: var(--lux-surface); color: var(--lux-text);
-    font: 600 var(--lux-text-xs)/1.15 var(--lux-font-body);
-    cursor: pointer;
-    transition: border-color var(--lux-transition), background var(--lux-transition);
-  }
-  .z1-type:hover { border-color: var(--lux-accent-border); }
-  .z1-type[aria-disabled='true'] { opacity: 0.55; }
-  .z1-type-icon { display: grid; place-items: center; height: 20px; }
-  .z1-type-label { text-align: center; overflow-wrap: anywhere; }
-
-  /* Inactive: the icon carries the type's own colour, so the row reads as four different things before
-     anything is selected. */
-  .z1-type[data-type='electricity'] .z1-type-icon { color: var(--lux-type-electricity); }
-  .z1-type[data-type='warmte'] .z1-type-icon { color: var(--lux-type-heat); }
-  .z1-type[data-type='mobility'] .z1-type-icon { color: var(--lux-type-transport); }
-  .z1-type[data-type='ehub'] .z1-type-icon { color: var(--lux-accent); }
-
-  /* Active: fill + 2px border + weight 800 + the word, four cues on top of the hue. */
-  .z1-type[aria-selected='true'] {
-    border-width: 2px; padding: calc(var(--lux-space-2) - 1px) 1px;
-    font-weight: 800; color: var(--lux-type-ink);
-  }
-  .z1-type[aria-selected='true'] .z1-type-icon { color: var(--lux-type-ink); }
-  .z1-type[data-type='electricity'][aria-selected='true'] { background: var(--lux-type-electricity); border-color: var(--lux-type-electricity); }
-  .z1-type[data-type='warmte'][aria-selected='true'] { background: var(--lux-type-heat); border-color: var(--lux-type-heat); }
-  .z1-type[data-type='mobility'][aria-selected='true'] { background: var(--lux-type-transport); border-color: var(--lux-type-transport); }
-  .z1-type[data-type='ehub'][aria-selected='true'] { background: var(--lux-type-ehub); border-color: var(--lux-type-ehub); }
-
-  /* ---- The tinted context card ---- */
-  .z1-card {
-    --z1-tint: var(--lux-type-electricity-card);
-    --z1-accent: var(--lux-type-electricity);
-    padding: var(--lux-space-4);
-    border: 1px solid var(--lux-border);
-    border-radius: var(--lux-radius-lg);
-    box-shadow: var(--lux-shadow-1);
-    background: var(--z1-tint);
-  }
-  .z1-card[data-type='warmte'] { --z1-tint: var(--lux-type-heat-card); --z1-accent: var(--lux-type-heat); }
-  .z1-card[data-type='mobility'] { --z1-tint: var(--lux-type-transport-card); --z1-accent: var(--lux-type-transport); }
-  /* E-hub's pale teal tint, on the same card shell the other three types share. */
-  .z1-card[data-type='ehub'] { --z1-tint: var(--lux-type-ehub-card); --z1-accent: var(--lux-type-ehub); }
-  /* Card tints are light-theme colours; dark mode mixes the same hue into the dark surface instead so
-     text tokens keep working. */
-  :global([data-theme='dark']) .z1-card { background: color-mix(in srgb, var(--z1-tint) 18%, var(--lux-surface)); }
-
-  .z1-card-title {
-    display: flex; align-items: center; gap: var(--lux-space-2);
-    margin: 0 0 var(--lux-space-4);
-    font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
-    letter-spacing: 0.04em; text-transform: uppercase; color: var(--lux-text);
-  }
-  .z1-card-icon { display: grid; place-items: center; color: var(--lux-text); }
-
-  .z1-card-body { display: flex; flex-direction: column; gap: var(--lux-space-5); }
-  /* Slider rows sit tighter than the card body's default gap; scoped to `is-controls` so the e-hub
-     card, which reuses this shell, keeps its own spacing. */
-  .z1-card-body.is-controls { gap: var(--lux-space-4); }
-  .z1-card-body.is-busy { opacity: 0.6; }
-
   /* One control row = the control plus its info button, placed beside the row rather than inside the
      control's own label. */
   .z1-ctl { display: flex; align-items: flex-start; gap: var(--lux-space-1_5); }
