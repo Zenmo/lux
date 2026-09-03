@@ -14,6 +14,7 @@
   // and it changes back.
   import ChartView from './ChartView.svelte'
   import ResultsBar from './ResultsBar.svelte'
+  import StaleChrome from './stale/StaleChrome.svelte'
   import { t, tf } from '../../i18n/labels'
   import { chartsNotApplicable } from '../../results'
   import { icon } from '../../resultsIcons'
@@ -21,9 +22,11 @@
   import { ctxOf, type UiData, type KpiRows } from '../../resultsUi'
 
   let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false,
-    onportal = undefined }:
+    unrun = 0, onportal = undefined }:
     { data: UiData; busy?: boolean; highlightId?: string | null; baseline?: KpiRows | null;
       dataset?: string; live?: boolean
+      /** #213 — App's `unrun`: edits this picture has not been through a year run with. The same count
+       *  that feeds the Calculate bar, so the two can never say different things. */ unrun?: number
       /**
        * THE WAY INTO THE BEDRIJFSPORTAAL, and the only one. It is handed in only when this scope IS a
        * company connection, so the band shows it exactly when there is a portal to go to.
@@ -136,9 +139,17 @@
 
   <!-- ONE PICTURE, drawn by the component the Bedrijfsportaal's board also draws its cards with. `outerEl`
        is this whole column: in `dock` mode the graphs are fitted to the rail, and everything above them --
-       the bar, the open panel, the bands -- is what they have to fit around. -->
-  <ChartView {data} {sel} {ctx} {busy} {previewing} {baseline} {reflow} fit="dock" outerEl={rootEl}
-             onlegend={(rows) => (legendRows = rows)} />
+       the bar, the open panel, the bands -- is what they have to fit around.
+
+       #213 — the ONLY place the outdated-results design touches this column. What StaleChrome draws around
+       the picture lives in components/output/stale/; this column passes the count on and does not know what
+       the result looks like. The Calculate bar of #160 counts the same number, at the top of the screen.
+       It went around `.rc-result` before the picture left this file for ChartView (#197); it goes around
+       the picture either way. -->
+  <StaleChrome count={unrun} {busy}>
+    <ChartView {data} {sel} {ctx} {busy} {previewing} {baseline} {reflow} fit="dock" outerEl={rootEl}
+               onlegend={(rows) => (legendRows = rows)} />
+  </StaleChrome>
 </div>
 
 <style>

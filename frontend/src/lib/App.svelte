@@ -1776,9 +1776,11 @@
                `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here
                any more: the Calculate button belongs to what the engine still needs to compute, not to
                what this column is currently showing, so it's its own module under the header, fed
-               `unrun` and `runCalculation` directly from App — see `showCalcBar` above. -->
+               `unrun` and `runCalculation` directly from App — see `showCalcBar` above. `unrun` DOES come
+               here, for a second reason: #213 says on the charts themselves that they are older than the
+               settings on the left, and both statements have to count the same edits. -->
           <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
-                        highlightId={selectedGcId} {baseline}
+                        highlightId={selectedGcId} {baseline} {unrun}
                         onportal={companyAvailable ? () => (rightView = 'company') : undefined} />
         {:else}
           <!-- The first read is still in flight, or it failed (the reason is in the console). -->
