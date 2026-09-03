@@ -1,0 +1,28 @@
+.git
+.gitignore
+.gitattributes
+.githooks
+.idea
+.vscode
+.claude
+.junie
+.claude
+lux-vault
+deploy
+
+# Dependencies and build output are regenerated inside the image.
+node_modules
+**/node_modules
+**/build
+**/dist
+**/.gradle
+**/.kotlin
+bin/
+captures/
+
+# Local per-machine files
+*.iml
+*.log
+local.properties
+start-lux.bat
+start-lux.ps1

@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: lux-demo-$ENVIRONMENT
+  labels:
+    traefik.enable: "true"
+    traefik.http.routers.lux-demo-$ENVIRONMENT.rule: Host(`$DOMAIN`)
+    traefik.http.routers.lux-demo-$ENVIRONMENT.tls.certResolver: DNSimpleChallenge
+    traefik.http.routers.lux-demo-$ENVIRONMENT.tls.domains[0].main: "*.demo.lux.energy"
+    traefik.http.services.lux-demo-$ENVIRONMENT.loadbalancer.server.port: "80"
+spec:
+  containers:
+    - name: lux-demo
+      image: ghcr.io/zenmo/lux-demo:$TAG
+      ports:
+        - containerPort: 80
+  restartPolicy: Always
