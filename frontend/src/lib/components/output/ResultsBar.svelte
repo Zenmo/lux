@@ -21,7 +21,7 @@
   import { cellAria, cellHow, cellIcon, cellValue, optLabel } from '../../resultsCells'
   import { DIM_ORDER, DIM_WORD, DIM_PANEL, MODE_OFF, type Dim, type Sel, type DimCtx,
     optionsOf, pick, pickPage, pickViewPage, sameSel, modeOptions, stateOf,
-    chartOptions, optDead, viewsFor, viewOptionsFor, viewOptId } from '../../resultsBar'
+    chartOptions, optDead, viewOptionsFor, viewOptId } from '../../resultsBar'
   import type { ResultsMode } from '../../results'
   import type { UiData } from '../../resultsUi'
 
@@ -86,23 +86,37 @@
   function restore(): void {
     if (!sameSel(sel, committed)) onrestore()
   }
+  /**
+   * PICKING AN OPTION DOES NOT CLOSE THE PANEL (Auke).
+   *
+   * It used to: click an option and the list folded shut under your hand. That reads as a dialog you have
+   * been dismissed from, and it costs a reopen every time the answer is “not that one either” — which is
+   * most of what choosing between readings of a picture is. So a click commits, the picture behind changes,
+   * the tick moves to what was chosen, and the list stays open.
+   *
+   * THE CELL IS THE SWITCH, and the only one: pressing the same cell again closes the panel
+   * (`onCellClick`). Escape and a click outside the bar still close it too — neither is picking an option.
+   */
   function commitOption(dim: Dim, id: string): void {
     oncommit(pick(dim, id, sel, ctx, modesOff))
-    closePanel()
+    onlayout?.()
   }
   /**
    * A CHART IS PICKED IN TWO BREATHS NOW, OR ONE (issue #154).
    *
    * Weergave lost its cell on the bar, so the views of the chart you just picked are the second section of
-   * this same panel. Which means the chart click cannot close the panel the way every other option does: it
-   * commits the chart — the picture behind changes at once, on the view `ensure` resolves for it — and then
-   * either hands the reader the view row, or, when the chart has no views to offer, gets out of the way.
+   * this same panel: the click commits the chart — the picture behind changes at once, on the view `ensure`
+   * resolves for it — and the view row underneath is what you read next.
+   *
+   * It used to close the panel when that row would be empty, and asked `viewsFor` whether it would be. That
+   * was the wrong list: the row is drawn from `viewOptionsFor`, and Profielen's two readings —
+   * Consumptie/Productie and Import/Export — live there and in `viewsFor` do not, so picking Profielen shut
+   * the panel in the reader's face with its two rows never seen. Nothing here closes the panel any more, so
+   * there is no list left to ask.
    */
   function commitChart(id: string): void {
-    const next = pick('chart', id, sel, ctx)
-    oncommit(next)
-    if (viewsFor(next, ctx).length === 0) closePanel()
-    else onlayout?.()
+    oncommit(pick('chart', id, sel, ctx))
+    onlayout?.()
   }
   /**
    * A Weergave row names a view and, where the view has pages, the page inside it — so hovering and clicking
@@ -114,7 +128,7 @@
   }
   function commitViewPage(view: string | null, page: string | null): void {
     oncommit(pickViewPage(view, page, sel, ctx))
-    closePanel()
+    onlayout?.()
   }
   function openPanel(dim: Dim | 'search'): void {
     restore()
@@ -191,14 +205,16 @@
     // every scope has.
     const consprod = () => !ctx.netOnly
     return [
+      // A one-metering-point scope cannot reach the Consumptie/Productie page (issue #149: `pagesFor`
+      // offers only Import/Export there), so the search must not send the reader to figures on a page that
+      // does not exist at this scope — `consprod` gates them off, exactly as it gates the page itself.
       { labelKey: 'results.kpi.consumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: consprod },
       { labelKey: 'results.kpi.production', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: consprod },
       { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: consprod },
       { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: consprod },
-      { labelKey: 'rc.kf.imported', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
-      { labelKey: 'rc.kf.exported', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
-      { labelKey: 'common.peakOfftake', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
-      { labelKey: 'common.peakFeedin', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      // Import/Export's four kengetallen are off the screen (issue #218), so they are off this list too: a
+      // search row sends the reader TO a figure, and there is no sending anyone to one that is no longer
+      // printed. The two peaks stay reachable — the Duurkromme prints them, and its own rows below say so.
       { labelKey: 'rc.grid.importLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
       { labelKey: 'rc.grid.exportLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capFeed != null && capFeed > 0 },
       { labelKey: 'rc.grid.importLimitUsed', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
@@ -235,7 +251,6 @@
     if (view) next = pick('view', view, next, ctx)
     if (page) next = pickPage(page, next, ctx)
     oncommit(next)
-    closePanel()
   }
   function reachableAvailable(chartId: string): boolean {
     const def = chartById(chartId)
@@ -276,11 +291,14 @@
     return items.filter((it) => it.label.toLowerCase().includes(q))
   })
   const searchShown = $derived(searchItems)
+  // THE ONE PICK THAT STILL CLOSES. The search is not a setting on the bar but a jump to somewhere else,
+  // and the query typed to get there means nothing once you have arrived — so it closes behind you, where
+  // an option in a panel now stays put.
   function commitSearch(i: number): void {
     const it = searchShown[i]
     if (!it) return
-    if (it.act) it.act()
-    else closePanel()
+    it.act?.()
+    closePanel()
   }
 
   // ---- global listeners: outside click closes, Ctrl+K opens search ------------------------------------------
