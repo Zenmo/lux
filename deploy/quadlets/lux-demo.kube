@@ -1,0 +1,13 @@
+[Unit]
+Description=LUX demo for the $ENVIRONMENT environment
+
+[Kube]
+Yaml=/etc/containers/systemd/lux-demo-$ENVIRONMENT/lux-demo-$ENVIRONMENT.yaml
+Network=traefik.network
+
+[Service]
+Restart=always
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

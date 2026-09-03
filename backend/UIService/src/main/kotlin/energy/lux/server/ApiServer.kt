@@ -13,6 +13,7 @@ import energy.lux.endpoints.SessionSpecificEndpoint
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
 import org.http4k.client.JavaHttpClient
+import org.http4k.core.ContentType
 import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method
@@ -26,9 +27,11 @@ import org.http4k.filter.ClientFilters
 import org.http4k.filter.CorsPolicy
 import org.http4k.filter.ServerFilters
 import org.http4k.routing.RoutingHttpHandler
+import org.http4k.routing.ResourceLoader
 import org.http4k.routing.bind
 import org.http4k.routing.orElse
 import org.http4k.routing.routes
+import org.http4k.routing.static
 import org.http4k.server.Http4kServer
 import org.http4k.server.Netty
 import org.http4k.server.asServer
@@ -43,9 +46,29 @@ fun startInFrontOfCatalog(
     sessions: SessionRegistry,
     publicPort: Int,
     catalogBaseUrl: String,
+    staticResourceRoot: String? = null,
 ) {
-    startServer(sessions, publicPort, catalogFallback(catalogBaseUrl))
+    var fallback = catalogFallback(catalogBaseUrl)
+
+    if (staticResourceRoot != null) {
+        fallback = routes(
+            staticFilesFromClasspath(staticResourceRoot),
+            orElse bind catalogFallback(catalogBaseUrl)
+        )
+    }
+
+    startServer(sessions, publicPort, fallback)
 }
+
+/**
+ * Serve a built frontend from the classpath as static files. http4k's own `mime.types` does not know
+ * `.geojson`, so it is added explicitly, otherwise the frontend's map data would be refused as
+ * `application/octet-stream`. Unlike [singlePageApp], this does NOT fall back to the index page for
+ * unknown paths, so the legacy catalog endpoints (/catalog, /values, ...) still fall through to the
+ * CatalogServer proxy.
+ */
+fun staticFilesFromClasspath(root: String): RoutingHttpHandler =
+    static(ResourceLoader.Classpath(root), "geojson" to ContentType("application/geo+json"))
 
 fun startServer(
     sessions: SessionRegistry,

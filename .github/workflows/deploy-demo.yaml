@@ -1,0 +1,100 @@
+name: deploy *.demo.lux.energy
+on:
+    workflow_dispatch:
+    push:
+        branches:
+            - main
+            - pr-deploy
+    pull_request:
+        types: [ opened, synchronize, reopened ]
+
+# One in-flight deploy per branch/PR; a newer push cancels the older.
+concurrency:
+    group: deploy-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    variables:
+        runs-on: ubuntu-latest
+        outputs:
+            ENVIRONMENT: ${{ fromJson(steps.variables.outputs.result).ENVIRONMENT }}
+            TAG: ${{ fromJson(steps.variables.outputs.result).TAG }}
+            DOMAIN: ${{ fromJson(steps.variables.outputs.result).DOMAIN }}
+            SSH_HOST: ${{ fromJson(steps.variables.outputs.result).SSH_HOST }}
+            SSH_HOST_ED25519_PUBLIC_KEY: ${{ fromJson(steps.variables.outputs.result).SSH_HOST_ED25519_PUBLIC_KEY }}
+        steps:
+            -   uses: actions/checkout@v4
+            -   name: Variables
+                uses: actions/github-script@v7
+                id: variables
+                with:
+                    script: |
+                        const getVariables = require('./deploy/get-variables/index.js')
+                        return getVariables(context)
+
+    build:
+        needs:
+            - variables
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: write
+        steps:
+            -   uses: actions/checkout@v4
+
+            -   name: Set up Buildx
+                uses: docker/setup-buildx-action@v3
+
+            -   name: Login to GitHub Container Registry
+                uses: docker/login-action@v3
+                with:
+                    registry: ghcr.io
+                    username: ${{ github.actor }}
+                    password: ${{ secrets.GITHUB_TOKEN }}
+
+            # exposes ACTIONS_CACHE_URL and ACTIONS_RUNTIME_TOKEN
+            # see https://docs.docker.com/build/cache/backends/gha/
+            -   name: Expose GitHub Actions cache for Buildx
+                uses: crazy-max/ghaction-github-runtime@v3
+
+            -   run: ./deploy/build.sh --push
+                env:
+                    TAG: ${{ needs.variables.outputs.TAG }}
+
+    deploy:
+        needs:
+            - build
+            - variables
+        runs-on: ubuntu-latest
+        steps:
+            -   uses: actions/checkout@v4
+            -   name: Install SSH key
+                uses: shimataro/ssh-key-action@v2
+                with:
+                    key: ${{ secrets.SSH_PRIVATE_KEY }}
+                    known_hosts: ${{ needs.variables.outputs.SSH_HOST }} ssh-ed25519 ${{ needs.variables.outputs.SSH_HOST_ED25519_PUBLIC_KEY }}
+            -   run: ./deploy/quadlets/deploy.sh
+                env:
+                    ENVIRONMENT: ${{ needs.variables.outputs.ENVIRONMENT }}
+                    TAG: ${{ needs.variables.outputs.TAG }}
+                    DOMAIN: ${{ needs.variables.outputs.DOMAIN }}
+                    SSH_HOST: ${{ needs.variables.outputs.SSH_HOST }}
+            -   name: Comment on PR
+                if: github.event_name == 'pull_request'
+                uses: actions/github-script@v7
+                env:
+                    DOMAIN: ${{ needs.variables.outputs.DOMAIN }}
+                with:
+                    script: |
+                        const body = [
+                          'The demo has been deployed:',
+                          '',
+                          `- https://${process.env.DOMAIN}`,
+                        ].join('\n')
+
+                        await github.rest.issues.createComment({
+                          owner: context.repo.owner,
+                          repo: context.repo.repo,
+                          issue_number: context.issue.number,
+                          body,
+                        })
