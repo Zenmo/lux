@@ -147,7 +147,7 @@ public final class SliderCatalog {
                     "large_scale_pv_ha", "Zon op land", "el_collective",
                     0, 1000, 0.1, 0, "ha", SliderKind.SLIDER_GC_CAPACITY, MAIN_SOLAR_SLIDER,
                     presetsHuidige(0),
-                    m -> productionCapacity_kW(solar, OL_EnergyAssetType.PHOTOVOLTAIC) / m.avgc_data.p_avgSolarFieldPower_kWppha
+                    m -> productionCapacity_kW(solar, OL_EnergyAssetType.PHOTOVOLTAIC) / m.avgc_data.avgSolarFieldPower_kWppha()
                             + initialPVOnLand_ha(m),
                     (m, v) -> SliderEffects.setPVOnLand(m, Math.max(0, v - initialPVOnLand_ha(m)), List.of(solar)),
                     null, // options: geen ENUM
@@ -318,7 +318,7 @@ public final class SliderCatalog {
             // p_avgPTPower_kWpm2; is die 0 (PT niet geparametriseerd voor deze demo, zoals Woonwijk) dan geeft
             // installedPTCapacity=panelSize*0=0 -> heatBufferStorageCapacity=0/0=NaN -> kapotte totalen. AnyLogic
             // toont de slider altijd (en zou daar ook NaN geven); wij tonen 'm alleen als PT écht bestaat.
-            if (em.avgc_data.p_avgPTPower_kWpm2 > 0) {
+            if (em.avgc_data.avgPTPower_kWpm2() > 0) {
                 defs.add(new SliderDef(
                         "household_rooftop_pt_pct", "Woningen met zonnecollector (PT)", "wm_households",
                         0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
@@ -1364,7 +1364,7 @@ public final class SliderCatalog {
     /** f_getInitialPVOnLandAndWindturbineValues, PV-helft: ha van alle actieve NIET-slider PV-productie-GC's. */
     private static double initialPVOnLand_ha(EnergyModel em) {
         return initialProductionCapacity_kW(em, OL_EnergyAssetType.PHOTOVOLTAIC, MAIN_SOLAR_SLIDER)
-                / em.avgc_data.p_avgSolarFieldPower_kWppha;
+                / em.avgc_data.avgSolarFieldPower_kWppha();
     }
 
     /** f_getInitialPVOnLandAndWindturbineValues, wind-helft: MW van alle actieve NIET-slider wind-productie-GC's. */

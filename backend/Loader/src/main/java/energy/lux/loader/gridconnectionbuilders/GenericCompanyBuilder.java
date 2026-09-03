@@ -42,7 +42,7 @@ public class GenericCompanyBuilder {
                 companyGC.p_energyLabel = genericCompany.energy_label() != null ? genericCompany.energy_label() : OL_GridConnectionEnergyLabel.UNKNOWN;
                 companyGC.p_insulationLabel = genericCompany.insulation_label() != null ? genericCompany.insulation_label() : OL_GridConnectionInsulationLabel.UNKNOWN;
                 if (genericCompany.contracted_capacity_kw() == null || genericCompany.contracted_capacity_kw() < 0) {
-                    companyGC.v_liveConnectionMetaData.setCapacities_kW(avgc_data.p_avgUtilityConnectionCapacity_kW, avgc_data.p_avgUtilityConnectionCapacity_kW, avgc_data.p_avgUtilityConnectionCapacity_kW);
+                    companyGC.v_liveConnectionMetaData.setCapacities_kW(avgc_data.avgUtilityConnectionCapacity_kW(), avgc_data.avgUtilityConnectionCapacity_kW(), avgc_data.avgUtilityConnectionCapacity_kW());
                     companyGC.v_liveConnectionMetaData.setCapacitiesKnown(false, false, false);
                 } else {
                     companyGC.v_liveConnectionMetaData.setCapacities_kW(genericCompany.contracted_capacity_kw(), genericCompany.contracted_capacity_kw(), genericCompany.contracted_capacity_kw());
@@ -54,7 +54,7 @@ public class GenericCompanyBuilder {
                 companyGC.p_longitude = genericCompany.longitude();
                 companyGC.v_liveAssetsMetaData.initialPV_kW = genericCompany.pv_installed_kwp() != null ? genericCompany.pv_installed_kwp() : 0;
                 companyGC.v_liveAssetsMetaData.PVPotential_kW = genericCompany.pv_potential_kwp();
-                companyGC.v_liveAssetsMetaData.PVOrientation = genericCompany.pv_orientation() != null ? genericCompany.pv_orientation() : avgc_data.p_defaultPVOrientation;
+                companyGC.v_liveAssetsMetaData.PVOrientation = genericCompany.pv_orientation() != null ? genericCompany.pv_orientation() : avgc_data.defaultPVOrientation();
                 // Update remaining totals AFTER lat/lon set (getNBHIdOfGC uses them).
                 remainingTotals.adjustTotalNumberOfAnonymousCompanies(companyGC, 1);
                 remainingTotals.adjustTotalFloorSurfaceAnonymousCompanies_m2(companyGC, genericCompany.address_floor_surface_m2());
@@ -130,7 +130,7 @@ public class GenericCompanyBuilder {
                 double Remaining_gas_demand_m3_p_m2_yr = remainingTotals.getGasDeliveryOfAnonymousCompanies_m3pm2(companyGC);
                 double yearlyGasDemand_m3 = Remaining_gas_demand_m3_p_m2_yr * companyGC.p_floorSurfaceArea_m2;
                 double ratioGasUsedForHeating = 1;
-                OL_GridConnectionHeatingType heatingType = avgc_data.p_avgCompanyHeatingMethod;
+                OL_GridConnectionHeatingType heatingType = avgc_data.avgCompanyHeatingMethod();
                 // NO gas-pool subtraction here: the source gates it on p_owner.p_detailedCompany, which every
                 // generic company sets false (line 65) and nothing ever flips -> only ZormCompanyBuilder's survey
                 // companies (p_detailedCompany = true) give their gas back to the pool.

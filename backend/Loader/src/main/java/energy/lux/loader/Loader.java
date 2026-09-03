@@ -171,7 +171,7 @@ public class Loader {
      * Time parameters/variables on the engine.
      */
     protected void initializeTimeParameters(ProjectSettings project, EnergyModel energyModel, J_AVGC_data avgc_data) {
-        double[] monthStartHours = (project.start_year() % 4 == 0) ? avgc_data.leapYearMonthStartHours : avgc_data.defaultMonthStartHours;
+        double[] monthStartHours = (project.start_year() % 4 == 0) ? avgc_data.leapYearMonthStartHours() : avgc_data.defaultMonthStartHours();
         
         energyModel.p_timeParameters = new J_TimeParameters(
                 project.time_step_h(), 

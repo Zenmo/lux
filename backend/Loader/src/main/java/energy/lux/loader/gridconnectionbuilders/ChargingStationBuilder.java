@@ -53,8 +53,8 @@ public class ChargingStationBuilder {
             chargingStation.p_longitude = dataChargingStation.longitude();
             chargingStation.setLatLon(chargingStation.p_latitude, chargingStation.p_longitude);
 
-            double numberOfSockets = dataChargingStation.number_of_sockets() != null ? dataChargingStation.number_of_sockets() : avgc_data.p_defaultNrOfSocketsPerCharger;
-            double maxPowerPerSocket_kW = dataChargingStation.power_per_socket_kw() != null ? dataChargingStation.power_per_socket_kw() : avgc_data.p_avgEVMaxChargePowerCar_kW;
+            double numberOfSockets = dataChargingStation.number_of_sockets() != null ? dataChargingStation.number_of_sockets() : avgc_data.defaultNrOfSocketsPerCharger();
+            double maxPowerPerSocket_kW = dataChargingStation.power_per_socket_kw() != null ? dataChargingStation.power_per_socket_kw() : avgc_data.avgEVMaxChargePowerCar_kW();
 
             // V1G/V2G capability is hardcoded true in the source (the randomTrue draws are commented out).
             boolean V1GCapable = true;
@@ -79,7 +79,7 @@ public class ChargingStationBuilder {
                     throw new RuntimeException("Trying to loadin charging stations that use charging sessions, without loading in the charging session profiles.");
                 }
             } else {
-                for (int k = 0; k < numberOfSockets * avgc_data.p_defaultNrOfVehiclesPerChargerSocket; k++) {
+                for (int k = 0; k < numberOfSockets * avgc_data.defaultNrOfVehiclesPerChargerSocket(); k++) {
                     energyAssetCreator.f_addElectricVehicle(chargingStation, dataChargingStation.vehicle_type(), true, 0, maxPowerPerSocket_kW, energyModel, avgc_data);
                 }
             }
@@ -140,7 +140,7 @@ public class ChargingStationBuilder {
         double batteryCap_kWh = Double.parseDouble(chargingSessionInfo[3]);
         double chargingPower_kW = Double.parseDouble(chargingSessionInfo[5]);
         int socket = Integer.parseInt(chargingSessionInfo[6]);
-        boolean isV2GCapable = random.randomTrue(avgc_data.p_v2gProbability);
+        boolean isV2GCapable = random.randomTrue(avgc_data.v2gProbability());
         double timeStep_h = 0.25;
         // Cap charging demand to what is actually possible: power * (charge interval in quarter-hours) * 0.25 h.
         chargingDemand_kWh = Math.min(chargingPower_kW * (endIndex - startIndex) * 0.25, chargingDemand_kWh);

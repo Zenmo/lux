@@ -165,7 +165,7 @@ public class EnergyAssetCreator {
     /**
      * f_getPreprocessedElectricityConsumptionTotal (Functions.java:2067) — NEW. Pure: annual gross consumption
      * from annual delivery/feed-in/production (+PV full-load-hours estimate). NB the PV-only branch reads
-     * {@code avgc_data.p_avgFullLoadHoursPV_hr}, which is UNPOPULATED in the headless AVGC subset (0.0) — see the
+     * {@code avgc_data.avgFullLoadHoursPV_hr()}, which is UNPOPULATED in the headless AVGC subset (0.0) — see the
      * field note in {@link J_AVGC_data}; must be wired before survey parity.
      */
     public double f_getPreprocessedElectricityConsumptionTotal(GridConnection parentGC, double annualElectricityDelivery_kWh, Integer annualElectricityFeedin_kWh, Integer annualElectricityProduction_kWh, Double pvPower_kW, J_AVGC_data avgcData) {
@@ -174,7 +174,7 @@ public class EnergyAssetCreator {
             if (annualElectricityProduction_kWh != null) {
                 annualElectricityConsumption_kWh = annualElectricityDelivery_kWh - annualElectricityFeedin_kWh + annualElectricityProduction_kWh;
             } else if (pvPower_kW != null && pvPower_kW > 0) {
-                annualElectricityConsumption_kWh = annualElectricityDelivery_kWh - annualElectricityFeedin_kWh + pvPower_kW * avgcData.p_avgFullLoadHoursPV_hr;
+                annualElectricityConsumption_kWh = annualElectricityDelivery_kWh - annualElectricityFeedin_kWh + pvPower_kW * avgcData.avgFullLoadHoursPV_hr();
             } else {
                 annualElectricityConsumption_kWh = annualElectricityDelivery_kWh;
             }
@@ -257,7 +257,7 @@ public class EnergyAssetCreator {
      * caller passes that amount in, so the caller does the subtraction.
      */
     public void f_createGasProfileFromAnnualGasTotal(GridConnection engineGC, double yearlyGasDelivery_m3, EnergyModel energyModel, J_AVGC_data avgcData) {
-        double yearlyGasConsumption_kWh = yearlyGasDelivery_m3 * avgcData.p_gas_kWhpm3;
+        double yearlyGasConsumption_kWh = yearlyGasDelivery_m3 * avgcData.gas_kWhpm3();
         String profileName = "default_building_heat_demand_fr";
         J_ProfilePointer buildingHeatConsumptionProfile = energyModel.f_findProfile(profileName);
         new J_EAConsumption(engineGC, OL_EnergyAssetType.METHANE_DEMAND, profileName, yearlyGasConsumption_kWh, OL_EnergyCarriers.METHANE, energyModel.p_timeParameters, buildingHeatConsumptionProfile);
@@ -272,7 +272,7 @@ public class EnergyAssetCreator {
      * per-subtraction, so the caller must apply it TWICE to keep the bug.
      */
     public double f_createGasProfileFromEstimates(GridConnection engineGC, EnergyModel energyModel, J_AVGC_data avgcData) {
-        double yearlyGasDelivery_m3 = engineGC.p_floorSurfaceArea_m2 * avgcData.p_avgCompanyGasConsumption_m3pm2;
+        double yearlyGasDelivery_m3 = engineGC.p_floorSurfaceArea_m2 * avgcData.avgCompanyGasConsumption_m3pm2();
         f_createGasProfileFromAnnualGasTotal(engineGC, yearlyGasDelivery_m3, energyModel, avgcData);
         return yearlyGasDelivery_m3;
     }
@@ -287,7 +287,7 @@ public class EnergyAssetCreator {
     public double f_createHeatProfileFromAnnualGasTotal(GridConnection engineGC, OL_GridConnectionHeatingType heatingType,
                                                                double yearlyGasDelivery_m3, double ratioGasUsedForHeating, EnergyModel energyModel, J_AVGC_data avgcData) {
         double gasToHeatEfficiency = f_getGasToHeatEfficiency(heatingType, avgcData);
-        double yearlyConsumptionHeat_kWh = yearlyGasDelivery_m3 * avgcData.p_gas_kWhpm3 * gasToHeatEfficiency * ratioGasUsedForHeating;
+        double yearlyConsumptionHeat_kWh = yearlyGasDelivery_m3 * avgcData.gas_kWhpm3() * gasToHeatEfficiency * ratioGasUsedForHeating;
         String profileName = "default_building_heat_demand_fr";
         J_ProfilePointer profilePointer = energyModel.f_findProfile(profileName);
         new J_EAConsumption(engineGC, OL_EnergyAssetType.HEAT_DEMAND, profileName, yearlyConsumptionHeat_kWh,
@@ -301,9 +301,9 @@ public class EnergyAssetCreator {
         switch (heatingType) {
             case GAS_BURNER:
             case HYBRID_HEATPUMP:
-                return avgcData.p_avgEfficiencyGasBurner_fr;
+                return avgcData.avgEfficiencyGasBurner_fr();
             case GAS_CHP:
-                return avgcData.p_avgEfficiencyCHP_thermal_fr;
+                return avgcData.avgEfficiencyCHP_thermal_fr();
             default:
                 throw new RuntimeException("Unable to find Gas to Heat efficiency of heatingType: " + heatingType);
         }
@@ -325,8 +325,8 @@ public class EnergyAssetCreator {
      * heat, then annual-heat-total. Returns peak heat power (kW).
      */
     public double f_createHeatProfileFromEstimates(GridConnection engineGC, EnergyModel energyModel, J_AVGC_data avgcData) {
-        double yearlyGasConsumption_m3 = engineGC.p_floorSurfaceArea_m2 * avgcData.p_avgCompanyGasConsumption_m3pm2;
-        double yearlyHeatConsumption_kWh = yearlyGasConsumption_m3 * avgcData.p_gas_kWhpm3;
+        double yearlyGasConsumption_m3 = engineGC.p_floorSurfaceArea_m2 * avgcData.avgCompanyGasConsumption_m3pm2();
+        double yearlyHeatConsumption_kWh = yearlyGasConsumption_m3 * avgcData.gas_kWhpm3();
         return f_createHeatProfileFromAnnualHeatTotal(engineGC, yearlyHeatConsumption_kWh, energyModel);
     }
 
@@ -348,20 +348,20 @@ public class EnergyAssetCreator {
 
         // Determine the heat loss factor based on yearly energy consumption for heating or energyLabel
         if (heatDemand_kwhpa != null && heatDemand_kwhpa > 0) {
-            lossFactor_WpK = heatDemand_kwhpa / avgcData.p_PBL_HeatingLossFactor_fr;
+            lossFactor_WpK = heatDemand_kwhpa / avgcData.PBL_HeatingLossFactor_fr();
         } else {
             switch (parentGC.p_insulationLabel) {
                 case NONE:
                 case UNKNOWN:
-                    lossFactor_WpK = random.uniform(avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2.get(OL_GridConnectionInsulationLabel.B), avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2.get(OL_GridConnectionInsulationLabel.G)) * floorArea_m2;
+                    lossFactor_WpK = random.uniform(avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2().get(OL_GridConnectionInsulationLabel.B), avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2().get(OL_GridConnectionInsulationLabel.G)) * floorArea_m2;
                     break;
                 default:
-                    lossFactor_WpK = avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2.get(parentGC.p_insulationLabel) * floorArea_m2;
+                    lossFactor_WpK = avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2().get(parentGC.p_insulationLabel) * floorArea_m2;
             }
         }
 
         // Determine the solar absorption factor_m2 based on floor surface.
-        solarAbsorptionFactor_m2 = floorArea_m2 * avgcData.p_solarAbsorptionFloorSurfaceScalingFactor_fr;
+        solarAbsorptionFactor_m2 = floorArea_m2 * avgcData.solarAbsorptionFloorSurfaceScalingFactor_fr();
 
         // Determine the heat capacity of the building based on a cooldown period
         // Cooldown timescale as approximately 'measured' on an energy label A, free-standing, wooden house.
@@ -372,10 +372,10 @@ public class EnergyAssetCreator {
         switch (parentGC.p_insulationLabel) {
             case NONE:
             case UNKNOWN:
-                buildingCooldownPeriod_hr = random.uniform(avgcData.map_insulationLabel_cooldownPeriod_hr.get(OL_GridConnectionInsulationLabel.B), avgcData.map_insulationLabel_cooldownPeriod_hr.get(OL_GridConnectionInsulationLabel.G));
+                buildingCooldownPeriod_hr = random.uniform(avgcData.map_insulationLabel_cooldownPeriod_hr().get(OL_GridConnectionInsulationLabel.B), avgcData.map_insulationLabel_cooldownPeriod_hr().get(OL_GridConnectionInsulationLabel.G));
                 break;
             default:
-                buildingCooldownPeriod_hr = avgcData.map_insulationLabel_cooldownPeriod_hr.get(parentGC.p_insulationLabel);
+                buildingCooldownPeriod_hr = avgcData.map_insulationLabel_cooldownPeriod_hr().get(parentGC.p_insulationLabel);
         }
 
         double secondsPerHour = 3600;
@@ -471,16 +471,16 @@ public class EnergyAssetCreator {
 
         switch (heatAssetType) { // There is always only one heatingType; if there are many assets the type is CUSTOM
             case GAS_BURNER:
-                heatOutputCapacityGasBurner_kW = Math.max(avgcData.p_minGasBurnerOutputCapacity_kW, maxHeatOutputPower_kW);
-                new J_EAConversionGasBurner(parentGC, heatOutputCapacityGasBurner_kW, avgcData.p_avgEfficiencyGasBurner_fr, energyModel.p_timeParameters, 90);
+                heatOutputCapacityGasBurner_kW = Math.max(avgcData.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
+                new J_EAConversionGasBurner(parentGC, heatOutputCapacityGasBurner_kW, avgcData.avgEfficiencyGasBurner_fr(), energyModel.p_timeParameters, 90);
                 break;
 
             case HYBRID_HEATPUMP:
                 // Primary heating asset (heat pump)
-                inputCapacityElectric_kW = Math.max(avgcData.p_minHeatpumpElectricCapacity_kW, maxHeatOutputPower_kW / 3);
-                efficiency = avgcData.p_avgEfficiencyHeatpump_fr;
+                inputCapacityElectric_kW = Math.max(avgcData.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / 3);
+                efficiency = avgcData.avgEfficiencyHeatpump_fr();
                 baseTemperature_degC = energyModel.pp_ambientTemperature_degC.getCurrentValue();
-                outputTemperature_degC = avgcData.p_avgOutputTemperatureHybridHeatpump_degC;
+                outputTemperature_degC = avgcData.avgOutputTemperatureHybridHeatpump_degC();
                 ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
                 sourceAssetHeatPower_kW = 0;
                 belowZeroHeatpumpEtaReductionFactor = 1;
@@ -492,17 +492,17 @@ public class EnergyAssetCreator {
                 new J_EAConversionHeatPump(parentGC, inputCapacityElectric_kW, efficiency, energyModel.p_timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
 
                 // Secondary heating asset (gas burner)
-                heatOutputCapacityGasBurner_kW = Math.max(avgcData.p_minGasBurnerOutputCapacity_kW, maxHeatOutputPower_kW);
-                efficiency = avgcData.p_avgEfficiencyGasBurner_fr;
-                outputTemperature_degC = avgcData.p_avgOutputTemperatureGasBurner_degC;
+                heatOutputCapacityGasBurner_kW = Math.max(avgcData.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
+                efficiency = avgcData.avgEfficiencyGasBurner_fr();
+                outputTemperature_degC = avgcData.avgOutputTemperatureGasBurner_degC();
                 new J_EAConversionGasBurner(parentGC, heatOutputCapacityGasBurner_kW, efficiency, energyModel.p_timeParameters, outputTemperature_degC);
                 break;
 
             case ELECTRIC_HEATPUMP:
-                inputCapacityElectric_kW = Math.max(avgcData.p_minHeatpumpElectricCapacity_kW, maxHeatOutputPower_kW); // could be smaller due to high cop
-                efficiency = avgcData.p_avgEfficiencyHeatpump_fr;
+                inputCapacityElectric_kW = Math.max(avgcData.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW); // could be smaller due to high cop
+                efficiency = avgcData.avgEfficiencyHeatpump_fr();
                 baseTemperature_degC = energyModel.pp_ambientTemperature_degC.getCurrentValue();
-                outputTemperature_degC = avgcData.p_avgOutputTemperatureElectricHeatpump_degC;
+                outputTemperature_degC = avgcData.avgOutputTemperatureElectricHeatpump_degC();
                 ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
                 sourceAssetHeatPower_kW = 0;
                 belowZeroHeatpumpEtaReductionFactor = 1;
@@ -511,16 +511,16 @@ public class EnergyAssetCreator {
                 break;
 
             case GAS_CHP:
-                double outputCapacityElectric_kW = (maxHeatOutputPower_kW / avgcData.p_avgEfficiencyCHP_thermal_fr) * avgcData.p_avgEfficiencyCHP_electric_fr;
-                outputTemperature_degC = avgcData.p_avgOutputTemperatureCHP_degC;
-                efficiency = avgcData.p_avgEfficiencyCHP_thermal_fr + avgcData.p_avgEfficiencyCHP_electric_fr;
+                double outputCapacityElectric_kW = (maxHeatOutputPower_kW / avgcData.avgEfficiencyCHP_thermal_fr()) * avgcData.avgEfficiencyCHP_electric_fr();
+                outputTemperature_degC = avgcData.avgOutputTemperatureCHP_degC();
+                efficiency = avgcData.avgEfficiencyCHP_thermal_fr() + avgcData.avgEfficiencyCHP_electric_fr();
                 new J_EAConversionGasCHP(parentGC, outputCapacityElectric_kW, maxHeatOutputPower_kW, efficiency, energyModel.p_timeParameters, outputTemperature_degC);
                 break;
 
             case DISTRICTHEAT:
-                double heatOutputCapacityDeliverySet_kW = Math.max(avgcData.p_minDistrictHeatingDeliverySetOutputCapacity_kW, maxHeatOutputPower_kW);
-                outputTemperature_degC = avgcData.p_avgOutputTemperatureDistrictHeatingDeliverySet_degC;
-                efficiency = avgcData.p_avgEfficiencyDistrictHeatingDeliverySet_fr;
+                double heatOutputCapacityDeliverySet_kW = Math.max(avgcData.minDistrictHeatingDeliverySetOutputCapacity_kW(), maxHeatOutputPower_kW);
+                outputTemperature_degC = avgcData.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
+                efficiency = avgcData.avgEfficiencyDistrictHeatingDeliverySet_fr();
 
                 new J_EAConversionHeatDeliverySet(parentGC, heatOutputCapacityDeliverySet_kW, efficiency, energyModel.p_timeParameters, outputTemperature_degC);
 
@@ -603,19 +603,19 @@ public class EnergyAssetCreator {
         double vehicleScaling = 1.0;
         switch (vehicleType) {
             case CAR:
-                capacityElectricity_kW = avgcData.p_avgEVMaxChargePowerCar_kW;
-                storageCapacity_kWh = avgcData.p_avgEVStorageCar_kWh;
-                energyConsumption_kWhpkm = avgcData.p_avgEVEnergyConsumptionCar_kWhpkm;
+                capacityElectricity_kW = avgcData.avgEVMaxChargePowerCar_kW();
+                storageCapacity_kWh = avgcData.avgEVStorageCar_kWh();
+                energyConsumption_kWhpkm = avgcData.avgEVEnergyConsumptionCar_kWhpkm();
                 break;
             case VAN:
-                capacityElectricity_kW = avgcData.p_avgEVMaxChargePowerVan_kW;
-                storageCapacity_kWh = avgcData.p_avgEVStorageVan_kWh;
-                energyConsumption_kWhpkm = avgcData.p_avgEVEnergyConsumptionVan_kWhpkm;
+                capacityElectricity_kW = avgcData.avgEVMaxChargePowerVan_kW();
+                storageCapacity_kWh = avgcData.avgEVStorageVan_kWh();
+                energyConsumption_kWhpkm = avgcData.avgEVEnergyConsumptionVan_kWhpkm();
                 break;
             case TRUCK:
-                capacityElectricity_kW = avgcData.p_avgEVMaxChargePowerTruck_kW;
-                storageCapacity_kWh = avgcData.p_avgEVStorageTruck_kWh;
-                energyConsumption_kWhpkm = avgcData.p_avgEVEnergyConsumptionTruck_kWhpkm;
+                capacityElectricity_kW = avgcData.avgEVMaxChargePowerTruck_kW();
+                storageCapacity_kWh = avgcData.avgEVStorageTruck_kWh();
+                energyConsumption_kWhpkm = avgcData.avgEVEnergyConsumptionTruck_kWhpkm();
                 break;
             default:
                 break;
@@ -625,10 +625,10 @@ public class EnergyAssetCreator {
         }
         J_EAEV electricVehicle = new J_EAEV(parentGC, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_fr,
                 energyModel.p_timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, null);
-        if (!isDefaultVehicle && annualTravelDistance_km > avgcData.p_minAnnualTravelDistanceSurveyVehicle_km) {
+        if (!isDefaultVehicle && annualTravelDistance_km > avgcData.minAnnualTravelDistanceSurveyVehicle_km()) {
             electricVehicle.getTripTracker().setAnnualDistance_km(annualTravelDistance_km);
         } else if (vehicleType == OL_VehicleType.VAN) {
-            electricVehicle.getTripTracker().setAnnualDistance_km(avgcData.p_avgAnnualTravelDistanceVan_km);
+            electricVehicle.getTripTracker().setAnnualDistance_km(avgcData.avgAnnualTravelDistanceVan_km());
         }
         return electricVehicle;
     }
@@ -660,13 +660,13 @@ public class EnergyAssetCreator {
             case PETROLEUM_FUEL:
                 switch (vehicleType) {
                     case CAR:
-                        energyConsumption_kWhpkm = Utilities.roundToDecimal(random.uniform(0.7, 1.3), 2) * avgcData.p_avgGasolineConsumptionCar_kWhpkm; // Remove randomness after port.
+                        energyConsumption_kWhpkm = Utilities.roundToDecimal(random.uniform(0.7, 1.3), 2) * avgcData.avgGasolineConsumptionCar_kWhpkm(); // Remove randomness after port.
                         break;
                     case VAN:
-                        energyConsumption_kWhpkm = avgcData.p_avgDieselConsumptionVan_kWhpkm;
+                        energyConsumption_kWhpkm = avgcData.avgDieselConsumptionVan_kWhpkm();
                         break;
                     case TRUCK:
-                        energyConsumption_kWhpkm = avgcData.p_avgDieselConsumptionTruck_kWhpkm;
+                        energyConsumption_kWhpkm = avgcData.avgDieselConsumptionTruck_kWhpkm();
                         break;
                     default:
                 }
@@ -674,13 +674,13 @@ public class EnergyAssetCreator {
             case HYDROGEN:
                 switch (vehicleType) {
                     case CAR:
-                        energyConsumption_kWhpkm = avgcData.p_avgHydrogenConsumptionCar_kWhpkm;
+                        energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionCar_kWhpkm();
                         break;
                     case VAN:
-                        energyConsumption_kWhpkm = avgcData.p_avgHydrogenConsumptionVan_kWhpkm;
+                        energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionVan_kWhpkm();
                         break;
                     case TRUCK:
-                        energyConsumption_kWhpkm = avgcData.p_avgHydrogenConsumptionTruck_kWhpkm;
+                        energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionTruck_kWhpkm();
                         break;
                     default:
                 }
@@ -692,10 +692,10 @@ public class EnergyAssetCreator {
         J_EAFuelVehicle fuelVehicle = new J_EAFuelVehicle(parentGC, energyConsumption_kWhpkm,
                 energyModel.p_timeParameters, vehicleScaling, vehicleType, null, fuelType);
         // Set annual travel distance
-        if (!isDefaultVehicle && annualTravelDistance_km > avgcData.p_minAnnualTravelDistanceSurveyVehicle_km) {
+        if (!isDefaultVehicle && annualTravelDistance_km > avgcData.minAnnualTravelDistanceSurveyVehicle_km()) {
             fuelVehicle.getTripTracker().setAnnualDistance_km(annualTravelDistance_km);
         } else if (vehicleType == OL_VehicleType.VAN) {
-            fuelVehicle.getTripTracker().setAnnualDistance_km(avgcData.p_avgAnnualTravelDistanceVan_km);
+            fuelVehicle.getTripTracker().setAnnualDistance_km(avgcData.avgAnnualTravelDistanceVan_km());
         }
         return fuelVehicle;
     }

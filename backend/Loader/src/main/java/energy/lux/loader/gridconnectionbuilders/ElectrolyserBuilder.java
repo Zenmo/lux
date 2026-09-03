@@ -55,7 +55,7 @@ public class ElectrolyserBuilder {
             switch (dataElectrolyser.default_operation_mode()) {
                 case PRICE:
                     double maxElectricityPriceForProfit_eurp_kWh = dataElectrolyser.conversion_efficiency()
-                            * energyModel.avgc_data.economicAVGC.getAvgCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers.HYDROGEN);
+                            * energyModel.avgc_data.economicAVGC().getAvgCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers.HYDROGEN);
                     electrolyserManagement = new J_ElectrolyserManagementPrice(H2Electrolyser, maxElectricityPriceForProfit_eurp_kWh, energyModel.p_timeParameters);
                     break;
                 case POWER_SURPLUS:
