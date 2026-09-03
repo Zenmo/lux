@@ -1,6 +1,14 @@
 <script lang="ts">
-  // The NL/EN language switch, in the header so it's reachable from every screen.
+  // The NL/EN language switch, in the header so it's reachable from every screen — and in the
+  // Bedrijfsportaal's own top bar, which is a screen that covers the header.
   import { langState, setLanguage, type Lang } from '../../i18n/lang.svelte'
+
+  /**
+   * Draw the `#` toggle beside the language one. It shows the application's own names for the screen
+   * elements instead of their words — a way of reading the app, not a language — so a bar that is only
+   * meant to carry the language choice leaves it out.
+   */
+  let { showKey = true }: { showKey?: boolean } = $props()
 
   /** The two real languages. `key` is a display mode, not a language — see lib/i18n/lang.svelte.ts. */
   type Base = 'nl' | 'en'
@@ -49,6 +57,7 @@
   </button>
   <!-- The # toggle. Same box as the theme and language toggles; tooltip/aria-label are literal
        strings, not table lookups (see the header comment). -->
+  {#if showKey}
   <button type="button" class="nd-theme-toggle key-toggle" onclick={toggleKey}
           data-testid="key-toggle" aria-pressed={keyOn}
           class:key-toggle--on={keyOn}
@@ -64,6 +73,7 @@
               : 'Show the application names of the screen elements'}>
     #
   </button>
+  {/if}
 </div>
 
 <style>

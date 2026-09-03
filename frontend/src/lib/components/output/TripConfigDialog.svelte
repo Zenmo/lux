@@ -45,13 +45,43 @@
     tripDays = storedConfig?.activeDays?.length ? [...storedConfig.activeDays] : [...DAY_NAMES]
   })
 
-  function toggleCell(row: number, hour: number) {
+  /** Set one hour, and — with per-day distinction off — every day's copy of it, mirroring Monday. */
+  function setCell(row: number, hour: number, on: boolean) {
+    if (!tripDays.includes(DAY_NAMES[row])) return
+    if ((tripGrid[row]?.[hour] ?? false) === on) return
     const next = tripGrid.map((dayRow) => [...dayRow])
-    next[row][hour] = !next[row][hour]
-    // With per-day distinction off, every day mirrors Monday.
-    if (!tripDaily) for (let dayIdx = 0; dayIdx < 7; dayIdx++) next[dayIdx][hour] = next[row][hour]
+    next[row][hour] = on
+    if (!tripDaily) for (let dayIdx = 0; dayIdx < 7; dayIdx++) next[dayIdx][hour] = on
     tripGrid = next
   }
+
+  /**
+   * PAINTING THE WEEK. A week pattern is drawn in runs of hours, not one hour at a time — "weekdays, 7 to
+   * 6" is one drag with the daily difference off. So the cell that opens a run decides what the whole run
+   * does (an ON cell starts an erase, an OFF cell a fill) and every cell it crosses is set to that, which
+   * is how every calendar and spreadsheet behaves.
+   *
+   * `setPointerCapture` on the first cell is what makes the drag survive leaving that button; the cells it
+   * passes over are found with `elementFromPoint`, so a mouse, a trackpad and a finger all work. Each cell
+   * stays a real <button> with `aria-pressed`, so the keyboard is untouched.
+   */
+  let paintTo = $state<boolean | null>(null)
+  function paintStart(event: PointerEvent, row: number, hour: number) {
+    if (event.button !== 0 && event.pointerType === 'mouse') return
+    paintTo = !(tripGrid[row]?.[hour] ?? false)
+    setCell(row, hour, paintTo)
+    ;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
+  }
+  function paintOver(event: PointerEvent) {
+    if (paintTo == null) return
+    const under = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null
+    const cell = under?.closest?.('[data-testid="company-trip-cell"]') as HTMLElement | null
+    if (!cell) return
+    const row = Number(cell.dataset.row)
+    const hour = Number(cell.dataset.hour)
+    if (Number.isFinite(row) && Number.isFinite(hour)) setCell(row, hour, paintTo)
+  }
+  const paintEnd = () => { paintTo = null }
 
   function confirm() {
     // Convert back to the stored day order for the engine.
@@ -65,8 +95,11 @@
   }
 </script>
 
-<!-- Trip configurator: the 7x24 grid itself is the control, one cell per hour. -->
-<section class="lux-panel stack" data-testid="company-trip-dialog" data-vehicle={vehicleType}>
+<!-- Trip configurator: the 7x24 grid itself is the control, one cell per hour, and a run of hours is
+     painted with the button held down. Where this panel SITS is the caller's business — it hangs beside
+     the rail, next to the button that opens it. -->
+<section class="lux-panel trip lux-scroll" data-testid="company-trip-dialog" data-vehicle={vehicleType}
+         aria-label={t('company.trip.heading')}>
   <h3 class="stack__title stack__title--plain">{t('company.trip.heading')}</h3>
   <p class="text-xs text-muted">{t('company.trip.explain')}</p>
   <label class="mt-2 flex items-center gap-2 text-xs text-text">
@@ -98,7 +131,12 @@
                         data-testid="company-trip-cell" data-row={row} data-hour={hour}
                         disabled={!tripDays.includes(DAY_NAMES[row])}
                         class="trip-cell" class:is-on={tripGrid[row]?.[hour] ?? false}
-                        onclick={() => toggleCell(row, hour)}></button>
+                        onpointerdown={(event) => paintStart(event, row, hour)}
+                        onpointermove={paintOver}
+                        onpointerup={paintEnd}
+                        onpointercancel={paintEnd}
+                        onkeydown={(event) => { if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault(); setCell(row, hour, !(tripGrid[row]?.[hour] ?? false)) } }}></button>
               </td>
             {/each}
           </tr>
@@ -127,7 +165,7 @@
 </section>
 
 <style>
-  .stack { padding: var(--lux-space-3); }
+  .trip { padding: var(--lux-space-3); }
   .stack__title--plain {
     display: block;
     font-family: var(--lux-font-heading);

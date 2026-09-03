@@ -284,13 +284,9 @@ export const LABELS = {
   /** lux2 — the screen is only offered for company (GCUtility) connections */
   'company.notACompany': { nl: 'Dit is geen bedrijfsaansluiting — het bedrijfsscherm geldt alleen voor bedrijven.', en: 'This is not a business connection — the business screen applies to companies only.' },
   /** lux2 — the honest coverage sentence, shown on the screen itself and not only in the PR */
-  'company.coverage': { nl: '{live} van {total} knoppen van dit scherm werken; {blocked} staan uit met reden.', en: '{live} of {total} controls on this screen work; {blocked} are switched off with a reason.' },
   /** lux2 — heading above the disabled controls */
-  'company.blockedHeading': { nl: 'Nog niet beschikbaar', en: 'Not available yet' },
   /** lux2 — the audit toggle that reveals the source function behind every control */
-  'company.showSources': { nl: 'Toon bronfuncties', en: 'Show source functions' },
   /** lux2 — recompute is running after a company edit */
-  'company.recomputing': { nl: 'jaar wordt herrekend…', en: 'recomputing the year…' },
   /** remake — t_simulateYearToCalculateCostsSmall, verbatim */
   'company.simulateYear': { nl: "Simuleer jaar voor KPI's", en: 'Simulate a year for KPIs' },
   /** lux2 — the connection's own numbers, after the engine recomputed */
@@ -300,7 +296,6 @@ export const LABELS = {
   'company.capacity.delivery': { nl: 'Contract capaciteit afname', en: 'Contracted capacity offtake' },
   'company.capacity.feedin': { nl: 'Contract capaciteit teruglevering', en: 'Contracted capacity feed-in' },
   /** lux2 — the connection is paused in this scenario */
-  'company.inactive': { nl: 'Deze aansluiting is niet actief in dit scenario — er zijn geen resultaten.', en: 'This grid connection is not active in this scenario — there are no results.' },
   /** lux2 — the server refused the batch (e.g. a contract above the physical capacity) */
   'company.rejected': { nl: 'De engine heeft deze waarde geweigerd', en: 'The engine refused this value' },
 
@@ -977,6 +972,31 @@ export const LABELS = {
   'company.stack.heat': { nl: 'Warmte', en: 'Heat' },
   'company.stack.electricity': { nl: 'Elektriciteit', en: 'Electricity' },
   'company.stack.transport': { nl: 'Transport', en: 'Transport' },
+  'company.stack.connection': { nl: 'Aansluiting', en: 'Connection' },
+  'company.module.connection': { nl: 'Geselecteerde aansluiting', en: 'Selected connection' },
+
+  // The chart board of the Bedrijfsportaal (issue #197). Every icon-only button on a card has two rows: the
+  // short one for the tooltip, and an `…Aria` one that names the chart it acts on, because a screen reader
+  // walking eight cards hears "Naar links" eight times otherwise.
+  'board.add': { nl: 'Grafiek toevoegen', en: 'Add a chart' },
+  'board.remove': { nl: 'Grafiek verwijderen', en: 'Remove chart' },
+  'board.removeAria': { nl: '{title} van het bord halen', en: 'Take {title} off the board' },
+  'board.widen': { nl: 'Verbreden', en: 'Widen' },
+  'board.widenAria': { nl: '{title} verbreden tot twee kolommen', en: 'Widen {title} to two columns' },
+  'board.narrow': { nl: 'Minimaliseren', en: 'Minimise' },
+  'board.narrowAria': { nl: '{title} terug naar één kolom', en: 'Put {title} back to one column' },
+  'board.moveLeft': { nl: 'Naar links', en: 'Move left' },
+  'board.moveLeftAria': { nl: '{title} naar links verplaatsen', en: 'Move {title} left' },
+  'board.moveRight': { nl: 'Naar rechts', en: 'Move right' },
+  'board.moveRightAria': { nl: '{title} naar rechts verplaatsen', en: 'Move {title} right' },
+  'board.drag': { nl: 'Versleep om te herschikken', en: 'Drag to rearrange' },
+  'board.dragAria': { nl: '{title} verslepen om te herschikken', en: 'Drag {title} to rearrange' },
+  'board.cardAria': { nl: '{title}, grafiek {i} van {n}', en: '{title}, chart {i} of {n}' },
+  'board.addClose': { nl: 'Sluiten', en: 'Close' },
+  'board.addConfirm': { nl: 'Toevoegen', en: 'Add' },
+  'board.addHint': { nl: 'Stel soort, grafiek, drager en periode in en druk op Toevoegen: dan komt de grafiek op het bord.', en: 'Set kind, chart, carrier and period, then press Add: the chart lands on the board.' },
+  'board.empty': { nl: 'Nog geen grafieken op het bord. Voeg er een toe met “Grafiek toevoegen”.', en: 'No charts on the board yet. Add one with “Add a chart”.' },
+  'board.region': { nl: 'Grafiekbord', en: 'Chart board' },
   'company.vehicles.cars': { nl: 'Auto\'s', en: 'Cars' },
   'company.vehicles.vans': { nl: 'Busjes', en: 'Vans' },
   'company.vehicles.trucks': { nl: 'Trucks', en: 'Trucks' },
@@ -991,9 +1011,6 @@ export const LABELS = {
   'company.loadErrorNote': { nl: 'Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent.', en: 'Available in live mode only; “404” means the engine does not know this id.' },
   'company.selectScenario': { nl: 'Selecteer een scenario', en: 'Select a scenario' },
   'company.customScenarioNote': { nl: 'Deze aansluiting staat op Custom omdat het projectbestand er geen scenario-record voor heeft.', en: 'This grid connection is set to Custom because the project file has no scenario record for it.' },
-  'company.singleConnection': { nl: 'Deze eigenaar heeft één bedrijfsaansluiting in deze dataset.', en: 'This owner has one business connection in this dataset.' },
-  'company.active': { nl: 'aansluiting is actief', en: 'grid connection is active' },
-  'company.paused': { nl: 'aansluiting staat op pauze', en: 'grid connection is paused' },
   'company.trip.noVehicles': { nl: 'Deze aansluiting heeft geen voertuigen van dit type', en: 'This grid connection has no vehicles of this type' },
   'company.trip.configure': { nl: 'Configureer rijtijden ({n})', en: 'Configure driving times ({n})' },
   'company.trip.heading': { nl: 'Wanneer zijn deze voertuigen onderweg?', en: 'When are these vehicles on the road?' },
@@ -1010,36 +1027,7 @@ export const LABELS = {
   'company.day.fri': { nl: 'vr', en: 'Fri' },
   'company.day.sat': { nl: 'za', en: 'Sat' },
   'company.day.sun': { nl: 'zo', en: 'Sun' },
-  'company.restHeading': { nl: 'Overige bedieningen van dit scherm', en: 'Other controls of this screen' },
   'company.off': { nl: 'uit', en: 'off' },
-  'company.res.profiles': { nl: 'Profielen', en: 'Profiles' },
-  'company.res.totals': { nl: 'Totalen', en: 'Totals' },
-  'company.res.gridLoad': { nl: 'Netbelasting', en: 'Grid load' },
-  'company.res.flows': { nl: 'Energie stromen', en: 'Energy flows' },
-  'company.res.financial': { nl: 'Financieel', en: 'Financial' },
-  'company.res.energyCosts': { nl: 'Energiekosten', en: 'Energy costs' },
-  'company.res.connectionCosts': { nl: 'Netaansluitingskosten', en: 'Grid connection costs' },
-  'company.res.totalCosts': { nl: 'Totale kosten', en: 'Total costs' },
-  'company.res.co2': { nl: 'CO2 uitstoot', en: 'CO2 emissions' },
-  'company.viewHeatmap': { nl: 'Bekijk heatmap', en: 'View heatmap' },
-  'company.heatmapName': { nl: 'de heatmap (12 maanden × 24 uur) van deze aansluiting', en: 'the heatmap (12 months × 24 hours) of this grid connection' },
-  'company.heatmapNote': { nl: 'Een heatmap heeft de kwartierwaarden in TIJDSVOLGORDE nodig; alleen dan is te zeggen in welke maand en op welk uur een waarde viel. Gemeten op /scope voor deze aansluiting: netLoad levert 2.000 punten die aantoonbaar aflopend gesorteerd zijn (een duurkromme — de tijdsvolgorde is eruit), plus een zomer- en een winterweek van 672 kwartieren, samen 2 van de 52 weken. Maand en uur zijn daar niet uit terug te halen. Voor het hele gebied bestaat de plaat wél: die staat onder Energie > Netbelasting > Heatmap.', en: 'A heatmap needs the quarter-hour values in TIME ORDER; only then can you say in which month and at which hour a value fell. Measured on /scope for this connection: netLoad delivers 2,000 points that are demonstrably sorted descending (a load-duration curve — the time order is gone), plus a summer and a winter week of 672 quarter-hours, together 2 of the 52 weeks. Month and hour cannot be recovered from that. For the whole area the plate does exist: it sits under Energy > Grid load > Heatmap.' },
-  'company.noFlows': { nl: 'Deze aansluiting heeft in dit scenario geen noemenswaardige stromen om te tekenen.', en: 'In this scenario this grid connection has no flows worth drawing.' },
-  'company.noTariffs': { nl: 'Deze dataset levert geen tarieven mee, dus de kostengrafieken van deze aansluiting blijven leeg. (De engine markeert dat zelf: {field}.)', en: 'This dataset ships no tariffs, so the cost charts of this connection stay empty. (The engine marks that itself: {field}.)' },
-  'company.selectedCarrier': { nl: 'Geselecteerde energiedrager:', en: 'Selected energy carrier:' },
-  'company.selectedAsset': { nl: 'Geselecteerde asset:', en: 'Selected asset:' },
-  'company.exportRevenues': { nl: 'Exportopbrengsten', en: 'Export revenues' },
-  'company.netCosts': { nl: 'Nettokosten', en: 'Net costs' },
-  'company.monthlyAfterYear': { nl: 'De maandopbouw verschijnt na een volledig doorgerekend jaar.', en: 'The monthly build-up appears after a fully computed year.' },
-  'company.capexTotal': { nl: 'CAPEX totaal', en: 'CAPEX total' },
-  'company.opexTotal': { nl: 'OPEX totaal', en: 'OPEX total' },
-  'company.overLifetime': { nl: 'over de levensduur', en: 'over the lifetime' },
-  'company.capexFilterNote': { nl: '{on} van de {total} assets van deze aansluiting {verb} mee; {off} {verb2} uitgevinkt in het configuratiescherm.', en: '{on} of the {total} assets of this grid connection {verb}; {off} {verb2} unticked in the configuration dialog.' },
-  'company.capexScopeLabel': { nl: 'aansluiting {id}', en: 'grid connection {id}' },
-  'company.co2Name': { nl: 'de CO2-uitstoot van deze aansluiting', en: 'the CO2 emissions of this grid connection' },
-  'company.co2Note': { nl: 'De engine serveert het CO2-blok vandaag alleen voor het hele gebied; per aansluiting zit het nog niet in {field}.', en: 'Today the engine serves the CO2 block for the whole area only; per grid connection it is not in {field} yet.' },
-  'company.compareName': { nl: 'het tweede resultatenpaneel (twee scenario\'s naast elkaar vergelijken)', en: 'the second results panel (comparing two scenarios side by side)' },
-  'company.compareNote': { nl: 'Het origineel toont hier dezelfde grafieken voor een tweede stand, zodat je twee scenario\'s naast elkaar leest. Deze app rekent per aansluiting één stand door; de vergelijking is nog niet gebouwd.', en: 'The original shows the same charts here for a second setting, so you read two scenarios side by side. This app computes one setting per grid connection; the comparison has not been built yet.' },
 
   // --- Map — legend groups, layer names and the click read-out -----------------------------
   'map.attr.pdokGrey': { nl: '© PDOK / Kadaster — BRT achtergrondkaart', en: '© PDOK / Kadaster — BRT background map' },
@@ -1161,9 +1149,6 @@ export const LABELS = {
   'app.layers.feedersNote': { nl: 'Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten.', en: 'Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain.' },
   'app.layers.overlayHeading': { nl: 'Kaartlaag (kleuring)', en: 'Map layer (colouring)' },
   'app.help.aria': { nl: 'Uitleg tonen', en: 'Show explanation' },
-  'app.gcView.aria': { nl: 'Aanzicht van deze aansluiting', en: 'View of this grid connection' },
-  'app.gcView.connection': { nl: 'Aansluiting', en: 'Grid connection' },
-  'app.gcView.company': { nl: 'Bedrijfsscherm', en: 'Company screen' },
   'app.readout.peakFeedinShort': { nl: 'Piek teruglev.', en: 'Peak feed-in' },
 
   // --- Energy hub — the on-device scenario slots and the pipes button ----------------------
@@ -1231,11 +1216,8 @@ export const LABELS = {
   // --- Small components — chart export, tabs, KPI delta, theme, legend, sun clock ----------
   'chart.download.title': { nl: 'Download deze grafiek als PNG-afbeelding', en: 'Download this chart as a PNG image' },
   'chart.download.aria': { nl: 'Download grafiek {label} als afbeelding', en: 'Download chart {label} as an image' },
-  'company.tabs.modeAria': { nl: 'Resultaten: Energie, Financieel of Duurzaamheid', en: 'Results: Energy, Financial or Sustainability' },
-  'company.tabs.subAria': { nl: 'Grafiekkeuze binnen deze weergave', en: 'Chart choice within this view' },
   'kpi.deltaTitle': { nl: 'Verschil t.o.v. de Huidige situatie', en: 'Difference from the current situation' },
   'kpi.deltaSuffix': { nl: ' t.o.v. nu', en: ' vs. now' },
-  'notBuilt.prefix': { nl: 'Nog niet gebouwd — hier komt {name}', en: 'Not built yet — {name} goes here' },
   'seg.notBuilt': { nl: 'nog niet gebouwd', en: 'not built yet' },
   'theme.toLight': { nl: 'Schakel naar licht thema', en: 'Switch to the light theme' },
   'theme.toDark': { nl: 'Schakel naar donker thema', en: 'Switch to the dark theme' },
@@ -1411,7 +1393,6 @@ export const LABELS = {
   'rc.view.live': { nl: 'Live', en: 'Live' },
   /** lux2 — the one Profielen reading view. Consumptie/Productie and Import/Export are its two PAGES;
       the two rows below now name those pages, in the strip inside the view and in the sentence. */
-  'rc.view.fullsim': { nl: 'Jaarsimulatie', en: 'Full Simulation' },
   'rc.view.imexp': { nl: 'Import/Export', en: 'Import/Export' },
   'rc.view.consprod': { nl: 'Consumptie/Productie', en: 'Consumption/Production' },
   'rc.view.selfcons': { nl: 'Zelfconsumptie', en: 'Self-consumption' },
@@ -1435,10 +1416,11 @@ export const LABELS = {
   'rc.cell.locked': { nl: '{dim}: {value} — vast voor {chart}', en: '{dim}: {value} — fixed for {chart}' },
   'rc.cell.off': { nl: '{dim}: niet van toepassing op {chart}', en: '{dim}: does not apply to {chart}' },
   'rc.opt.notAvailable': { nl: 'Niet beschikbaar', en: 'Not available' },
-  /* remake — the scope band above the column: WHAT these numbers describe, and the way back to the area. */
+  /* remake — the scope band above the column: WHAT these numbers describe, and the way into that
+     connection's own portal. */
   'rc.scope.connection': { nl: 'Aansluiting {id}', en: 'Connection {id}' },
   'rc.scope.building': { nl: 'Pandtotaal over {count} aansluitingen', en: 'Building total over {count} connections' },
-  'rc.scope.backToArea': { nl: 'Terug naar het hele gebied', en: 'Back to the whole area' },
+  'rc.scope.toPortal': { nl: 'Ga naar het bedrijfsportaal', en: 'Go to the company portal' },
   'rc.scope.notHere': { nl: '{label} — niet te beantwoorden voor deze selectie', en: '{label} — cannot be answered for this selection' },
   'rc.opt.noData': { nl: '{label} — nog geen engine-data', en: '{label} — no engine data yet' },
   'rc.mode.dead': { nl: '{label} — niet beschikbaar: nog geen grafieken met data', en: '{label} — not available: no charts with data yet' },

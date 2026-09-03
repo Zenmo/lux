@@ -3,7 +3,6 @@
   import './app.css'
   import { initTheme } from './theme.svelte.js'
   import { initLang } from './i18n/lang.svelte'
-  import SegmentedControl from './components/common/SegmentedControl.svelte'
   import Panel from './components/common/Panel.svelte'
   import ControlPanel from './components/input/ControlPanel.svelte'
   import ResultsPanel from './components/output/ResultsPanel.svelte'
@@ -1663,7 +1662,12 @@
 {/if}
 
 <!-- Three zones: left rail / map / right rail. Grid layout is in the <style> block below. -->
-<main aria-busy={loading || busy} class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0">
+<!-- `zone-grid--over` while the Bedrijfsportaal is open: <main> is a stacking context (z-20), so the
+     portal's own z-index cannot reach past the header (z-30) from inside it however high it is set. The
+     portal is a SCREEN and covers the whole window, header included, so the context it lives in has to
+     rise with it. -->
+<main aria-busy={loading || busy} class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0"
+      class:zone-grid--over={portalOpen}>
   {#if error}
     <div class="pointer-events-auto mx-auto mt-4 w-[min(560px,92vw)] lux-panel p-4 text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2">
       Kon dataset <code>{dataset}</code> niet laden ({error}). Start de engine-server met
@@ -1739,23 +1743,28 @@
                     onback={() => (scopeSel = null)}
                     onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
       {:else}
-        {#if companyAvailable && rightView !== 'company'}
-          <!-- View picker, only for a company connection: the connection itself, or the company screen.
-               Hidden once the company portal is open, since that's a full screen with its own back button. -->
-          <div class="mb-3">
-            <SegmentedControl
-              size="sm"
-              ariaLabel={t('app.gcView.aria')}
-              testid="company-view-switch"
-              value={rightView}
-              onselect={(view) => (rightView = view)}
-              options={[{ value: 'scope', label: t('app.gcView.connection') }, { value: 'company', label: t('app.gcView.company') }]} />
-          </div>
-        {/if}
+        <!-- NO VIEW PICKER. A company connection used to put a two-segment switch (Aansluiting /
+             Bedrijfsscherm) above this column, which is a control that says what you are looking at in a
+             column whose own scope band already says it. The portal is reached from that band instead —
+             "Ga naar het bedrijfsportaal", one line down, on the connection it names. -->
         {#if companyAvailable && rightView === 'company'}
-          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {busy}
-                        onback={() => { rightView = 'scope'; scopeSel = null }}
+          <!-- `results` is this connection's own ResultsData: `resultsScope` is already `{kind:'gc', id}`
+               whenever the portal can be open, so its chart board reads what this column would have drawn
+               and nothing is fetched twice. -->
+          <!-- `areaStaged`/`onrunarea`: the portal's own run button is the calculate module of the main
+               screen, and one press has to answer for both screens — this hands it what is staged out
+               here and the way to run it, so the count it shows is every change the press will
+               simulate.
+
+               LEAVING THE PORTAL KEEPS THE CONNECTION. `onback` used to drop `scopeSel` as well, which
+               threw away the selection on the way out: the results column fell back to the whole area, and
+               the scope band — the connection's name and the way back into its portal — went with it. The
+               way out of the portal is a way back to the connection you were looking at, not a way to
+               deselect it; clicking the map away from it is what deselects. -->
+          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {results} {busy} areaStaged={unrun}
+                        onback={() => (rightView = 'scope')}
                         onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
+                        onrunarea={runCalculation}
                         onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
         {:else if customGcAwaitingResults}
           <section class="lux-panel p-4" data-testid="customgc-no-results">
@@ -1772,7 +1781,7 @@
                settings on the left, and both statements have to count the same edits. -->
           <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
                         highlightId={selectedGcId} {baseline} {unrun}
-                        onback={() => { buildingSel = null; selectedGcId = null; scopeSel = null }} />
+                        onportal={companyAvailable ? () => (rightView = 'company') : undefined} />
         {:else}
           <!-- The first read is still in flight, or it failed (the reason is in the console). -->
           <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
@@ -1802,6 +1811,9 @@
      floating over it — the grid only decides the rails' width via the --lux-rail-* tokens, which
      components that need to clear a rail read as --lux-dock-left-clear / --lux-dock-right-clear. Below
      `lg` everything stacks in document order instead. */
+  /* Above the header, but only while the portal is up — see the note on <main>. */
+  .zone-grid--over { z-index: var(--lux-z-drawer); }
+
   @media (min-width: 1024px) {
     .zone-grid {
       display: grid;
