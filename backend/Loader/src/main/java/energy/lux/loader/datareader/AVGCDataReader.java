@@ -1,4 +1,4 @@
-package energy.lux.loader;
+package energy.lux.loader.datareader;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -19,7 +19,6 @@ import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.loader.dataclasses.gridoperatortariffs.GridOperatorTariffsEnexis_2025;
-import energy.lux.loader.datareader.RowReader;
 import energy.lux.loader.ProjectSettings;
 
 public class AVGCDataReader {
@@ -114,7 +113,7 @@ public class AVGCDataReader {
         ));
         avgcData.map_avgDirectCO2EmissionOfEnergyCarrier_kgpkWh(map_avgDirectCO2EmissionOfEnergyCarrier_kgpkWh);
         avgcData.map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh(map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh);
-        avgcData.economicAVGC(buildEconomicAvgc(project));
+        avgcData.economicAVGC(buildEconomicAVGC(project));
         return avgcData.build();
     }
 
@@ -389,7 +388,7 @@ public class AVGCDataReader {
        OL_EnergyCarriers.HYDROGEN, 0.300
 );
 
-    protected J_AVGC_Economic_data buildEconomicAvgc(ProjectSettings project) {
+    protected J_AVGC_Economic_data buildEconomicAVGC(ProjectSettings project) {
         OL_GridOperator gridOperator = project.grid_operator();
         int year = project.start_year();
 

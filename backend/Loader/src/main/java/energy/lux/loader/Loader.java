@@ -17,6 +17,7 @@ import energy.lux.loader.gridconnectionbuilders.ParkingSpaceBuilder;
 import energy.lux.loader.gridconnectionbuilders.SolarParkBuilder;
 import energy.lux.loader.gridconnectionbuilders.WindFarmBuilder;
 import energy.lux.loader.gridconnectionbuilders.ZormCompanyBuilder;
+import energy.lux.loader.datareader.AVGCDataReader;
 import energy.lux.loader.optionlists.OL_SurveyType;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.loader.datareader.DataReader;
