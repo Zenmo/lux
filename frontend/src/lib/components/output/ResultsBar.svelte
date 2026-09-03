@@ -190,10 +190,9 @@
       { labelKey: 'results.kpi.production', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
       { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
       { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'rc.kf.imported', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
-      { labelKey: 'rc.kf.exported', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
-      { labelKey: 'common.peakOfftake', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
-      { labelKey: 'common.peakFeedin', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      // Import/Export's four kengetallen are off the screen, so they are off this list too: a search row
+      // sends the reader TO a figure, and there is no sending anyone to one that is no longer printed. The
+      // two peaks stay reachable — the Duurkromme prints them, and its own rows below say so.
       { labelKey: 'rc.grid.importLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
       { labelKey: 'rc.grid.exportLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capFeed != null && capFeed > 0 },
       { labelKey: 'rc.grid.importLimitUsed', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },

@@ -643,6 +643,7 @@ export const LABELS = {
   'chart.sankey.importHydrogen': { nl: 'import waterstof', en: 'import hydrogen' },
   'chart.sankey.exportElectricity': { nl: 'export stroom', en: 'export electricity' },
   'chart.sankey.exportHydrogen': { nl: 'export waterstof', en: 'export hydrogen' },
+  'chart.ldc.panelTitle': { nl: 'Belastingduurkromme', en: 'Load duration curve' },
   'chart.ldc.summerWeek': { nl: 'Week laagste afname', en: 'Week of lowest offtake' },
   'chart.ldc.winterWeek': { nl: 'Week hoogste afname', en: 'Week of highest offtake' },
   'chart.ldc.year': { nl: 'Belasting jaar', en: 'Load over the year' },
@@ -1462,7 +1463,6 @@ export const LABELS = {
   'rc.prof.noCarrierSeriesNote': { nl: 'De engine levert alleen voor elektriciteit een reeks per kwartier. Gas, warmte, brandstof en waterstof hebben jaartotalen en maandbedragen, en niets per kwartier — er valt voor deze drager dus geen profiel te tekenen.', en: 'The engine only serves a quarter-hourly series for electricity. Gas, heat, fuel and hydrogen have year totals and monthly amounts, and nothing per quarter hour — so there is no profile to draw for this carrier.' },
   'rc.prof.noYearSeries': { nl: 'Geen jaarreeks voor consumptie en productie', en: 'No year series for consumption and production' },
   'rc.prof.noYearSeriesNote': { nl: 'Het jaarprofiel wordt per apparaat opgebouwd uit de asset-flow-reeksen van de motor, en deze doorrekening heeft er geen. Kies een piekweek of piekdag, of bekijk Import/Export voor het hele jaar.', en: 'The year profile is built per device from the engine asset-flow series, and this run carries none. Pick a peak week or peak day, or use Import/Export for the whole year.' },
-  'rc.kf.title': { nl: 'Kengetallen', en: 'Key figures' },
   /** The fold under the cards: the kengetallen that did not make the cards start out of sight. */
   'rc.kf.more': { nl: 'Zie meer', en: 'Show more' },
   'rc.kf.less': { nl: 'Zie minder', en: 'Show less' },
@@ -1482,7 +1482,6 @@ export const LABELS = {
   'rc.grid.timeOverExport': { nl: 'Tijd boven terugleverlimiet', en: 'Time over feed-in limit' },
   'rc.grid.curvePeakOfftake': { nl: '{curve} — piek afname', en: '{curve} — peak offtake' },
   'rc.grid.curvePeakFeedin': { nl: '{curve} — piek invoeding', en: '{curve} — peak feed-in' },
-  'rc.grid.limitNote': { nl: 'De uren boven een limiet zijn geteld op de kwartierreeks van de netto elektriciteitsbalans, tegen de gecontracteerde capaciteit.', en: 'The hours over a limit are counted on the quarter-hour series of the net electricity balance, against the contracted capacity.' },
   'rc.legend.mean': { nl: 'gem. {kW} kW', en: 'avg {kW} kW' },
   'rc.legend.hide': { nl: 'Verbergen in de grafiek', en: 'Hide in the chart' },
   // ── Per-connection profile split (multi-GC selection) ─────────────────────────────────────────────────

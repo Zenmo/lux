@@ -53,7 +53,7 @@
   import { PERIOD_OPTS, pageOpt, type Dim, type Sel, type DimCtx } from '../../resultsBar'
   import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
     windowBars, flowLegendRows, gridCurveRows, gridMasksFor, periodShape, fixedWeeksOf, fixedDayIndex,
-    type BarSpec, type NetStats } from '../../resultsData'
+    type BarSpec } from '../../resultsData'
   import type { UiData, KpiRows } from '../../resultsUi'
 
   let { data, sel, ctx, busy = false, previewing = false, baseline = null,
@@ -192,7 +192,6 @@
   const yearZoomable = $derived(yearFlowsAvailable && yearFlowsZoomable(data.assetFlows))
   /** The year was asked for and there is no asset-flow series to answer it with. */
   const profYearGap = $derived(profYearPanels && !yearFlowsAvailable)
-  const imexpStats = $derived<NetStats>(netStats(bal, timeStep, winSel))
   const windowWord = $derived.by<string>(() => {
     if (!sel.period) return t('common.year').toLowerCase()
     const o = PERIOD_OPTS[sel.period]
@@ -420,18 +419,15 @@
     const c = sel.chart
     if (c === 'profielen') {
       if (!profHasSeries || profYearGap) return []
-      if (profPage === 'imexp') {
-        const s = imexpStats
-        return [
-          { label: t('rc.kf.imported'), value: fmtMWh(s.import_MWh), unit: 'MWh', featured: true },
-          { label: t('rc.kf.exported'), value: fmtMWh(s.export_MWh), unit: 'MWh', featured: true },
-          { label: t('common.peakOfftake'), value: fmt1(s.peakDelivery_kW), unit: 'kW', featured: true },
-          { label: t('common.peakFeedin'), value: fmt1(s.peakFeedin_kW), unit: 'kW', featured: true },
-        ]
-      }
-      // Consumptie/Productie prints NO kengetallen (issue #218). The four it had — verbruik, productie,
-      // zelfconsumptie, zelfvoorziening — are figures about the whole model rather than about these two
-      // week pictures, and ScopePanel already carries them as KpiCards at the top of the left rail.
+      // NEITHER READING OF PROFIELEN PRINTS KENGETALLEN (Auke).
+      //
+      // Consumptie/Productie lost its four in #218: verbruik, productie, zelfconsumptie and zelfvoorziening
+      // are figures about the whole model rather than about these two week pictures, and ScopePanel already
+      // carries them as KpiCards at the top of the left rail.
+      //
+      // Import/Export loses its four here for the opposite reason — not too broad but too close. Geimporteerd,
+      // geexporteerd and the two peaks are the net line the panel below draws, read off as totals, and the
+      // legend under that line already names import and export. The picture says it.
       return []
     }
     if (c === 'netbelasting' && sel.view === 'duurkromme') {
@@ -519,13 +515,6 @@
     }
     return []
   })
-  const kfWindowWord = $derived.by<string>(() => {
-    if (sel.chart === 'profielen' && profPage === 'imexp') return windowWord
-    if (sel.chart === 'netbelasting') return windowWord
-    if (sel.chart === 'batteries') return windowWord
-    return ''
-  })
-
   // ---- legend rows ------------------------------------------------------------------------------------------
   /**
    * `toggle` is the name of the ECharts series this row switches on and off; a row without one is a reading,
@@ -1042,7 +1031,7 @@
            reader passes on the way to the picture — the reading tools included — they are simply seen. What
            the tools do is act on the graphs, so nothing is lost by the numbers going in front of them.
            `scheduleFit` because the fold changes this card's height, and the graphs are fitted around it. -->
-      <KeyFigures rows={kfRows} windowWord={kfWindowWord} onlayout={scheduleFit} />
+      <KeyFigures rows={kfRows} onlayout={scheduleFit} />
 
       <!-- THE READING TOOLS, ON THE FIRST GRAPH'S OWN TITLE LINE.
            They act on the graphs, so they belong against the graphs and not off the right of the chart
@@ -1218,8 +1207,15 @@
               scopeLabel={t('results.net.wholeArea')}
               height={chartH('heatmap')} />
           {:else}
-            <ChartPanel build={() => netLoadOption(data.netLoad, gridMode, hiddenSeries)} height={chartH('grid')} label={`${t('results.chartTitle.netbelasting')} ${windowWord}`} hidden={hiddenSeries} />
-            <ChartLegend rows={legendGroups.grid ?? []} {hiddenSeries} ontoggle={toggleSeries} />
+            <!-- THE DUURKROMME NAMES ITSELF (Auke). Every other picture in this column carries a heading over
+                 its canvas; this one had only the Grafiek cell on the bar to say what it was, and that cell
+                 says "Netbelasting" — the chart, not this reading of it. The heading belongs to a
+                 `.rc-panelblock`, which is also what lifts the reading tools onto its title line (.rc-canvas). -->
+            <div class="rc-panelblock">
+              <p class="rc-panel__h">{t('chart.ldc.panelTitle')}</p>
+              <ChartPanel build={() => netLoadOption(data.netLoad, gridMode, hiddenSeries)} height={chartH('grid')} label={`${t('chart.ldc.panelTitle')} ${windowWord}`} hidden={hiddenSeries} />
+              <ChartLegend rows={legendGroups.grid ?? []} {hiddenSeries} ontoggle={toggleSeries} />
+            </div>
           {/if}
         {:else if sel.chart === 'sankey'}
           <ChartPanel build={() => sankeyOption(data.sankey)} height={chartH('flow')} label={t('results.chartTitle.sankey')} />
@@ -1343,9 +1339,6 @@
           {/if}
         {/if}
 
-        {#if sel.chart === 'netbelasting' && sel.view === 'duurkromme' && (capDel != null || capFeed != null)}
-          <p class="rc-note">{t('rc.grid.limitNote')}</p>
-        {/if}
       </div>
       </div><!-- .rc-canvas — deliberately not re-indenting the body it wraps, so adding the frame stayed a
                     two-line change instead of a 300-line reflow of everything inside it. -->

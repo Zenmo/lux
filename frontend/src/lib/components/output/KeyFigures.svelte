@@ -7,6 +7,11 @@
   //   LIST   everything else, in the thin two-column rows this block has always used, folded shut until
   //          "Zie meer" is clicked. Reading the rest is a choice; missing the headline was not.
   //
+  // NO HEADING OVER IT (Auke). It carried one — KENGETALLEN, small caps, plus the window word — and a
+  // heading is what a block needs when it has to be FOUND. These cards are the first thing under the chart
+  // title and they are plainly numbers with labels on them, so the word named what the reader could already
+  // see, one line above the only picture on the screen.
+  //
   // WHICH ROWS ARE CARDS IS NOT DECIDED HERE. `ChartView` marks them (`featured` on the row), because only
   // the branch that builds a chart's rows knows which of them is its headline.
   //
@@ -18,9 +23,8 @@
   import type { KeyFigureRow } from './keyFigures'
   import { t } from '../../i18n/labels'
 
-  let { rows, windowWord = '', onlayout = undefined }: {
+  let { rows, onlayout = undefined }: {
     rows: readonly KeyFigureRow[]
-    windowWord?: string
     /** Folding the list changes the column's height, and the graphs are fitted around this block. */
     onlayout?: (() => void) | undefined
   } = $props()
@@ -45,8 +49,6 @@
 
 {#if rows.length > 0}
   <div class="kengetallen" data-testid="rc-kf">
-    <h3 class="kengetallen__title">{t('rc.kf.title')}{#if windowWord}&nbsp;<span>{windowWord}</span>{/if}</h3>
-
     {#if cards.length > 0}
       <div class="kengetallen__cards" data-count={cards.length}>
         {#each cards as r (r.label)}
@@ -92,16 +94,6 @@
      wide as whatever holds it. The window says nothing useful about either, so the card grid asks the
      block's own width instead. */
   .kengetallen { container-type: inline-size; display: flex; flex-direction: column; gap: var(--lux-space-2); }
-  .kengetallen__title {
-    display: flex;
-    gap: 8px;
-    margin: 0;
-    font: 700 var(--lux-text-xs)/1.3 var(--lux-font-body);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--lux-text-faint);
-  }
-  .kengetallen__title span { font-weight: 400; letter-spacing: 0; text-transform: none; }
 
   /* ---- the cards: the full width of the results surface, split evenly ----------------------------------------- */
   /* Two per row is the floor, and it is what four cards get in the 440px rail: four across there would leave
