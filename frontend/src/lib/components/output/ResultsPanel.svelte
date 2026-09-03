@@ -21,10 +21,19 @@
   import { ctxOf, type UiData, type KpiRows } from '../../resultsUi'
 
   let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false,
-    onback = undefined }:
+    onportal = undefined }:
     { data: UiData; busy?: boolean; highlightId?: string | null; baseline?: KpiRows | null;
       dataset?: string; live?: boolean
-      onback?: (() => void) | undefined } = $props()
+      /**
+       * THE WAY INTO THE BEDRIJFSPORTAAL, and the only one. It is handed in only when this scope IS a
+       * company connection, so the band shows it exactly when there is a portal to go to.
+       *
+       * What used to stand here was "Terug naar het hele gebied". That is gone on purpose (both for
+       * companies and for houses): clicking the map away from a building already drops the selection,
+       * so the band spent its one line of chrome on the move you get for free and had nowhere to put
+       * the one you cannot make anywhere else.
+       */
+      onportal?: (() => void) | undefined } = $props()
 
   // ---- the scope this column is describing ---------------------------------------------------------------
   const scopeKind = $derived<string>(data.scope?.kind ?? 'model')
@@ -93,10 +102,11 @@
     <div class="rc-band rc-band--scope">
       <span class="rc-band__mark" aria-hidden="true">{@html icon(scopeKind === 'coop' ? 'totals' : 'bolt', 18)}</span>
       <span class="rc-scope__what">{scopeTitle}</span>
-      {#if onback}
-        <button type="button" class="rc-scope__back" onclick={onback}
-                title={t('rc.scope.backToArea')} aria-label={t('rc.scope.backToArea')}>
-          {t('rc.scope.backToArea')}
+      {#if onportal}
+        <button type="button" class="rc-scope__portal" onclick={onportal}
+                title={t('rc.scope.toPortal')} aria-label={t('rc.scope.toPortal')}
+                data-testid="rc-scope-portal">
+          {t('rc.scope.toPortal')}
         </button>
       {/if}
     </div>
@@ -158,14 +168,14 @@
   .rc-band__note { display: block; margin-top: 2px; font-size: var(--lux-text-xs); opacity: 0.75; }
   .rc-band--busy { justify-content: center; }
   /* The scope band reads as a statement about the column, not a call to action, so it drops the CTA fill and
-     sits on the panel's own surface. The way back is the only interactive thing in it. */
+     sits on the panel's own surface. The way into the portal is the only interactive thing in it. */
   .rc-band--scope {
     background: var(--lux-surface-2);
     color: var(--lux-text);
     gap: var(--lux-space-2);
   }
   .rc-scope__what { flex: 1 1 auto; min-width: 0; }
-  .rc-scope__back {
+  .rc-scope__portal {
     flex: none;
     background: none;
     border: 0;
@@ -178,8 +188,8 @@
     text-underline-offset: 2px;
     cursor: pointer;
   }
-  .rc-scope__back:hover { color: var(--lux-accent-strong); }
-  .rc-scope__back:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
+  .rc-scope__portal:hover { color: var(--lux-accent-strong); }
+  .rc-scope__portal:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
   .rc-spinner {
     flex: none;
     width: 16px; height: 16px;

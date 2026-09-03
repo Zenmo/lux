@@ -35,10 +35,16 @@
   import type { CalcState, CalcBarViewProps } from './types'
   import CalcBarPill from './CalcBarPill.svelte'
 
-  let { busy = false, staged = 0, onrun }:
+  let { busy = false, staged = 0, inline = false, onrun }:
     { /** The engine is running. */ busy?: boolean
       /** Edits the picture on screen has not been through a year run with. Zero means nothing to do,
        *  and the module draws nothing at all — see `hasSomethingToSay` below. */ staged?: number
+      /**
+       * DRAW WITHOUT THE DOCK. The dock below is written for the main screen: fixed under the header,
+       * centred on the window, sized to clear the two rails. The Bedrijfsportaal is a screen of its
+       * own whose top bar already HAS a centre, so there the module is placed by that bar and this
+       * turns the fixed positioning off. The brain, the four states and the face are the same.
+       */ inline?: boolean
       /** Run the engine with the staged inputs. */ onrun: () => void } = $props()
 
   // ---- the four states, moved verbatim out of ResultsPanel ---------------------------------------
@@ -93,7 +99,7 @@
 
 <!-- The dock, and the one face it draws. -->
 {#if hasSomethingToSay}
-  <div class="calcbar" data-testid="calcbar">
+  <div class="calcbar" class:calcbar--inline={inline} data-testid="calcbar">
     <CalcBarPill {...view} />
   </div>
 {/if}
@@ -142,4 +148,12 @@
   /* A face that sizes itself (the pill, the quiet chip) must not be stretched to the dock's full
      width; one that fills a row (the slab, the split pair) already asks for 100 %. */
   .calcbar :global(> *) { max-width: 100%; }
+
+  /* INLINE — no dock at all: the module is placed by whatever drew it (the portal's top bar), and
+     takes only the width its face asks for. Repeated inside the media query because that is where
+     the dock's `position: fixed` lives. */
+  .calcbar--inline { width: auto; margin: 0; }
+  @media (min-width: 1024px) {
+    .calcbar--inline { position: static; transform: none; width: auto; margin: 0; }
+  }
 </style>

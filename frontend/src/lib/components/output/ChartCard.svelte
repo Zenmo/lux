@@ -1,12 +1,16 @@
 <script lang="ts">
   // ── ONE CARD ON THE BOARD ─────────────────────────────────────────────────────────────────────────────────
-  // A picture and four verbs: move it one place left, one place right, give it a row of its own (or put it
-  // back beside its neighbour), and take it off the board.
+  // A picture and four verbs: one place back along the board, one place forward, wider or smaller, and off
+  // the board.
   //
-  // WIDTH IS NOT A SETTING. A card is as wide as its row lets it be — one card in a row is full width, three
-  // share it in thirds — so "make it wider" is "give it a row of its own", which is the same move you make
-  // by dragging it onto the seam between two rows. One model, two ways in: the grip for the mouse, the
-  // buttons for the keyboard. A board only a mouse can arrange is one a keyboard cannot arrange at all.
+  // WIDTH IS A SETTING NOW, and it is this card's own: `wide` is two columns instead of one, and the board's
+  // packer gives a wide card the row to itself and pulls the next card up into the place it left (see `pack`
+  // in ChartBoard). It used to be a consequence of the arrangement — "one card in a row is full width" — so
+  // widening meant rearranging, and a card could end up alone in a row without being wide at all.
+  //
+  // The two step buttons walk the WHOLE board, not the row: past the end of a row is the start of the next.
+  // One model, two ways in: the grip for the mouse, the buttons for the keyboard. A board only a mouse can
+  // arrange is one a keyboard cannot arrange at all.
   //
   // The picture itself is `ChartView`, the same component the results column draws — the issue's "exact same
   // chart/view UI/UX", including the reading tools and the Kengetallen, by construction rather than by care.
@@ -18,29 +22,25 @@
   import type { UiData, KpiRows } from '../../resultsUi'
 
   let { card, data, ctx, busy = false, baseline = null,
-        index, count, rowIndex, rowCount, ondragpick, ondropbeside, onmove, onownrow, onremove }: {
-    card: { uid: string; sel: Sel }
+        index, count, ondragpick, ondropbeside, onmove, onwide, onremove }: {
+    card: { uid: string; sel: Sel; wide: boolean }
     data: UiData
     ctx: DimCtx
     busy?: boolean
     baseline?: KpiRows | null
-    /** Where this card sits in its own row, and how many share it. */
+    /** Where this card sits on the WHOLE board, and how many are on it. */
     index: number
     count: number
-    /** Which row, of how many — what says whether a step left or right has anywhere to go. */
-    rowIndex: number
-    rowCount: number
     ondragpick: (uid: string) => void
     ondropbeside: (onUid: string, side: 'left' | 'right') => void
     onmove: (delta: number) => void
-    onownrow: () => void
+    onwide: () => void
     onremove: () => void
   } = $props()
 
   const title = $derived.by(() => { const d = chartById(card.sel.chart); return d ? t(d.labelKey) : card.sel.chart })
-  const alone = $derived(count === 1)
-  const canLeft = $derived(index > 0 || rowIndex > 0)
-  const canRight = $derived(index < count - 1 || rowIndex < rowCount - 1)
+  const canLeft = $derived(index > 0)
+  const canRight = $derived(index < count - 1)
 
   // Native drag-and-drop, armed by the grip. `draggable` has to be true BEFORE `dragstart`, and putting it
   // on the card unconditionally would take text selection inside the card with it — so the grip's
@@ -86,9 +86,9 @@
               title={t('board.moveRight')} aria-label={tf('board.moveRightAria', { title })}
               onclick={() => onmove(1)}>{@html icon('move-right', 14)}</button>
       <button type="button" class="cbc__tool" data-testid="board-own-row"
-              title={alone ? t('board.share') : t('board.ownRow')}
-              aria-label={tf(alone ? 'board.shareAria' : 'board.ownRowAria', { title })}
-              onclick={onownrow}>{@html icon(alone ? 'narrow' : 'wide', 14)}</button>
+              title={card.wide ? t('board.narrow') : t('board.widen')}
+              aria-label={tf(card.wide ? 'board.narrowAria' : 'board.widenAria', { title })}
+              onclick={onwide}>{@html icon(card.wide ? 'narrow' : 'wide', 14)}</button>
       <button type="button" class="cbc__tool cbc__tool--drop" data-testid="board-remove"
               title={t('board.remove')} aria-label={tf('board.removeAria', { title })}
               onclick={onremove}>{@html icon('close', 14)}</button>

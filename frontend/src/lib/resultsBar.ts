@@ -60,8 +60,6 @@ export const DIM_PANEL: Readonly<Record<Dim, LabelKey>> = {
 }
 
 const VIEW_OPTS: Readonly<Record<string, Opt>> = {
-  live: { id: 'live', labelKey: 'rc.view.live', icon: 'play' },
-  fullsim: { id: 'fullsim', labelKey: 'rc.view.fullsim', icon: 'fullsim' },
   selfcons: { id: 'selfcons', labelKey: 'rc.view.selfcons', icon: 'selfcons' },
   apparaten: { id: 'apparaten', labelKey: 'results.chart.apparaten', icon: 'devices' },
   duurkromme: { id: 'duurkromme', labelKey: 'rc.view.duurkromme', icon: 'duration' },
@@ -85,6 +83,16 @@ const PAGE_OPTS: Readonly<Record<string, Opt>> = {
 }
 
 export const PERIOD_OPTS: Readonly<Record<string, Opt>> = {
+  /**
+   * LIVE IS A PERIOD, and it always was one: it is the window the picture covers, the same question the
+   * year and the four peak weeks answer. It spent its life on the Weergave list instead, where it was the
+   * fourth of four rows and had to be paired with a page to make sense of it — and where it made
+   * Jaarsimulatie a name for "not Live" rather than for anything of its own.
+   *
+   * It is offered by Profielen only, first in that chart's list, and it is DEAD (see `DEAD_OPTS`): drawn,
+   * struck through, inert. So the list opens on the year, which is the first option that can be landed on.
+   */
+  live: { id: 'live', labelKey: 'rc.view.live', icon: 'play' },
   jaar: { id: 'jaar', labelKey: 'common.year', icon: 'cal-year' },
   week: { id: 'week', labelKey: 'common.week', icon: 'cal-week' },
   oneDay: { id: 'oneDay', labelKey: 'common.day', icon: 'cal-day' },
@@ -131,7 +139,10 @@ const optsFromIds = (ids: readonly string[], table: Readonly<Record<string, Opt>
 
 export function viewsFor(selection: Sel, context: DimCtx): Opt[] {
   switch (selection.chart) {
-    case 'profielen': return optsFromIds(['fullsim', 'live'], VIEW_OPTS)
+    // PROFIELEN HAS NO VIEW. It had two — Jaarsimulatie and Live — and now has neither: Live is a period
+    // (above), and with it gone Jaarsimulatie named nothing, since every reading of this chart is one. What
+    // is left is the pair of readings that were always the real choice, and those are its PAGES:
+    // Consumptie/Productie and Import/Export, which `viewOptionsFor` draws as the whole Weergave list.
     case 'aansluitingen': return selection.carrier === 'ELECTRICITY' && selection.period === 'jaar' ? optsFromIds(['selfcons', 'apparaten'], VIEW_OPTS) : []
     case 'netbelasting': return optsFromIds(['duurkromme', 'heatmap'], VIEW_OPTS)
     case 'balans': return context.fullYear ? optsFromIds(['jaar', 'maand'], VIEW_OPTS) : []
@@ -155,12 +166,13 @@ export function pagesFor(selection: Sel, _context: DimCtx): Opt[] {
 
 /** One row of the Weergave list: a view, and the page inside it when that view has pages. */
 export interface ViewOpt {
-  /** `view` or `view|page` — unique within the list, and what the markup keys on. */
+  /** `view`, `view|page`, or the page's own id when the chart has pages and no view. */
   readonly id: string
-  readonly view: string
+  /** null when the chart has no view at all and this row IS a page (Profielen). */
+  readonly view: string | null
   readonly page: string | null
-  readonly viewKey: LabelKey
-  readonly pageKey: LabelKey | null
+  /** The halves of the row's name, in order, joined with " - " by the caller. One or two. */
+  readonly labelKeys: readonly LabelKey[]
   readonly icon: string
   readonly dead: boolean
 }
@@ -177,21 +189,32 @@ export interface ViewOpt {
  * two halves are separate rows of the string table on purpose: the view names appear on their own in the
  * chart's sub-line.
  *
- * Deadness is the VIEW's (`optDead`): Live is struck through and inert, so both of its pages are too.
+ * A CHART WITH PAGES AND NO VIEW is named by its pages alone, and Profielen is now the only one: two rows,
+ * "Consumptie/Productie" and "Import/Export", with nothing in front of them. That is the whole reason the
+ * label is composed from `labelKeys` rather than from a view plus an optional page — the list says what you
+ * are choosing between, and a name repeated on every row is not part of that.
  */
 export function viewOptionsFor(selection: Sel, context: DimCtx): ViewOpt[] {
   const out: ViewOpt[] = []
-  for (const view of viewsFor(selection, context)) {
+  const views = viewsFor(selection, context)
+  if (views.length === 0) {
+    for (const page of pagesFor(selection, context)) {
+      out.push({ id: page.id, view: null, page: page.id, labelKeys: [page.labelKey], icon: page.icon, dead: false })
+    }
+    return out
+  }
+  for (const view of views) {
     const dead = optDead('view', view.id)
     const pages = pagesFor({ ...selection, view: view.id }, context)
     if (pages.length === 0) {
-      out.push({ id: view.id, view: view.id, page: null, viewKey: view.labelKey, pageKey: null, icon: view.icon, dead })
+      out.push({ id: view.id, view: view.id, page: null, labelKeys: [view.labelKey], icon: view.icon, dead })
       continue
     }
     // The PAGE's icon, not the view's: the page is what changes the picture (the consumption/production pair
     // against the net line), and these two icons were drawn for exactly that distinction.
     for (const page of pages) {
-      out.push({ id: `${view.id}|${page.id}`, view: view.id, page: page.id, viewKey: view.labelKey, pageKey: page.labelKey, icon: page.icon, dead })
+      out.push({ id: `${view.id}|${page.id}`, view: view.id, page: page.id,
+                 labelKeys: [view.labelKey, page.labelKey], icon: page.icon, dead })
     }
   }
   return out
@@ -199,7 +222,7 @@ export function viewOptionsFor(selection: Sel, context: DimCtx): ViewOpt[] {
 
 /** The id `viewOptionsFor` gives to whatever the selection is standing on right now. */
 export function viewOptId(selection: Sel): string | null {
-  if (selection.view == null) return null
+  if (selection.view == null) return selection.page      // a pages-only chart: the page IS the row
   return selection.page == null ? selection.view : `${selection.view}|${selection.page}`
 }
 
@@ -223,14 +246,13 @@ export function carrierChoicesFor(selection: Sel, context: DimCtx): { opts: Opt[
 export function periodChoicesFor(selection: Sel, context: DimCtx): { opts: Opt[]; lock: string | null } {
   switch (selection.chart) {
     case 'profielen': {
-      // Feedback batch 1: Live is a week or a day; the reading view gets the year and the four peaks. The
-      // period belongs to the VIEW and not to the page, so turning from Consumptie/Productie to Import/Export
-      // keeps the window you are standing in — that is half of what merging them buys.
+      // The year and the four peak windows — and LIVE at the head of the list, struck through. The period
+      // belongs to the chart and not to the page, so turning from Consumptie/Productie to Import/Export
+      // keeps the window you are standing in.
       const windows = context.storeTotalAssetFlows
         ? ['jaar', 'pwWinter', 'pwZomer', 'pdWinter', 'pdZomer']
         : ['jaar', 'wZomer', 'wWinter', 'dZomer', 'dWinter']
-      const set = selection.view === 'live' ? ['week', 'oneDay'] : windows
-      return { opts: optsFromIds(set, PERIOD_OPTS), lock: null }
+      return { opts: optsFromIds(['live', ...windows], PERIOD_OPTS), lock: null }
     }
     case 'aansluitingen':
       if (selection.carrier !== 'ELECTRICITY') return { opts: optsFromIds(['jaar'], PERIOD_OPTS), lock: 'jaar' }
@@ -249,7 +271,11 @@ export function periodChoicesFor(selection: Sel, context: DimCtx): { opts: Opt[]
 // on them: not a click, not a hover preview, and not a fall-back when some other dimension moves.
 const DEAD_OPTS: Readonly<Record<string, ReadonlySet<string>>> = {
   carrier: new Set(['HEAT', 'ALL']),
-  view: new Set(['heatmap', 'live']),
+  view: new Set(['heatmap']),
+  // Live is drawn at the head of Profielen's period list and cannot be landed on — not by a click, not by
+  // a hover preview, and not as the fall-back when another dimension moves (`resolvePeriod` picks the first
+  // ALIVE option, which is why the chart still opens on the year).
+  period: new Set(['live']),
 }
 export function optDead(dimension: Dim, id: string): boolean {
   return DEAD_OPTS[dimension]?.has(id) ?? false
@@ -306,7 +332,9 @@ function resolvePeriod(selection: Sel, context: DimCtx): string | null {
   const periodChoices = periodChoicesFor(selection, context)
   if (periodChoices.opts.length === 0) return selection.period
   if (periodChoices.lock) return periodChoices.lock
-  return periodChoices.opts.some((option) => option.id === selection.period) ? selection.period : periodChoices.opts[0].id
+  const held = selection.period != null && periodChoices.opts.some((option) => option.id === selection.period)
+    && !optDead('period', selection.period)
+  return held ? selection.period : (firstAlive(periodChoices.opts, 'period') ?? periodChoices.opts[0]).id
 }
 
 export function ensure(raw: Sel, context: DimCtx): Sel {
@@ -351,16 +379,14 @@ export function pick(dimension: Dim, id: string, selection: Sel, context: DimCtx
   } else if (dimension === 'view') {
     if (optDead('view', id)) return selection
     next.view = id
-    // THE READING VIEW OPENS ON THE YEAR. Asked for directly, back when Consumptie/Productie and Import/Export
-    // were two views; they are pages of it now, named alongside it on one Weergave button, and the rule
-    // belongs to the view half either way. The year is what this view is read for — the four peak windows
-    // are the zoom you go to next, not the one you arrive in — and the year panels have the asset-flow
-    // series to draw it with (charts.ts yearFlowsOption).
-    if (next.chart === 'profielen' && id === 'fullsim') next.period = 'jaar'
+    // PROFIELEN OPENS ON THE YEAR — asked for directly, and it still holds without a rule of its own: the
+    // year is the first option of that chart's period list that can be landed on, since Live above it is
+    // dead, so `resolvePeriod` lands there on its own. The four peak windows are the zoom you go to next.
   } else if (dimension === 'carrier') {
     if (optDead('carrier', id)) return selection
     next.carrier = id
   } else {
+    if (optDead('period', id)) return selection
     next.period = id
   }
   return ensure(next, context)
@@ -382,9 +408,9 @@ export function pickPage(id: string, selection: Sel, context: DimCtx): Sel {
  * reading view opening on the year, the period falling back to what the new view offers, `ensure` closing
  * over the rest. Passing `null` for the page is what every unpaged view does.
  */
-export function pickViewPage(viewId: string, pageId: string | null, selection: Sel, context: DimCtx): Sel {
-  if (optDead('view', viewId)) return selection
-  const next = pick('view', viewId, selection, context)
+export function pickViewPage(viewId: string | null, pageId: string | null, selection: Sel, context: DimCtx): Sel {
+  if (viewId != null && optDead('view', viewId)) return selection
+  const next = viewId == null ? selection : pick('view', viewId, selection, context)
   return pageId == null ? next : pickPage(pageId, next, context)
 }
 
@@ -441,4 +467,4 @@ export function sameSel(selA: Sel, selB: Sel): boolean {
     && selA.period === selB.period && selA.page === selB.page
 }
 
-export const DEFAULT_SEL: Sel = { mode: 'energy', chart: 'profielen', view: 'fullsim', carrier: 'ELECTRICITY', period: 'jaar', page: 'consprod' }
+export const DEFAULT_SEL: Sel = { mode: 'energy', chart: 'profielen', view: null, carrier: 'ELECTRICITY', period: 'jaar', page: 'consprod' }

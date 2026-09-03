@@ -11,54 +11,136 @@
   // is a picture you placed, and the way to change it is to take it off and add the one you meant.
   //
   // HOW MANY COLUMNS IS WHERE YOU DROP. There is no 1/2/3 control: the board is a list of ROWS, a row holds
-  // up to three cards, and dropping a card on the left or right half of another puts it in that row while
+  // up to two cards, and dropping a card on the left or right half of another puts it in that row while
   // dropping it on the seam between two rows starts a new one. So the number of columns is the number of
   // cards you dropped beside each other — which is what "change the columns by dragging" means. The two
   // keyboard buttons on every card do the same two moves, because a board only a mouse can arrange is a
   // board a keyboard cannot arrange at all.
   import ResultsBar from './ResultsBar.svelte'
   import ChartCard from './ChartCard.svelte'
-  import { t, tf } from '../../i18n/labels'
+  import { t } from '../../i18n/labels'
   import { icon } from '../../resultsIcons'
-  import { chartsNotApplicable, reachableCharts } from '../../results'
-  import { DEFAULT_SEL, ensure, sameSel, type Sel, type DimCtx } from '../../resultsBar'
+  import { chartsNotApplicable } from '../../results'
+  import { DEFAULT_SEL, MODE_OFF, ensure, sameSel, type Sel, type DimCtx } from '../../resultsBar'
   import type { ResultsMode } from '../../results'
   import { ctxOf, type UiData, type KpiRows } from '../../resultsUi'
 
-  let { data, busy = false, baseline = null, opening = ['profielen', 'netbelasting'] }: {
+  /**
+   * WHAT THE BOARD OPENS ON: four pictures in a 2x2, as rows of partial selections.
+   *
+   * Row one is the two readings of Profielen — the consumption/production pair and the net import/export
+   * line — which is the pair the original's two result panels showed side by side. Row two is the two
+   * charts you go to next: the load-duration curve of this connection's own net, and where its energy
+   * comes from and goes. Everything not named here is filled in by `DEFAULT_SEL` and then normalised by
+   * `ensure`, which is why Net needs no view: Duurkromme is the first of its two that can be landed on.
+   */
+  const OPENING_BOARD: readonly (readonly Partial<Sel>[])[] = [
+    [{ chart: 'profielen', page: 'consprod' }, { chart: 'profielen', page: 'imexp' }],
+    [{ chart: 'netbelasting' }, { chart: 'sankey' }],
+  ]
+
+  let { data, busy = false, baseline = null, opening = OPENING_BOARD }: {
     data: UiData
     busy?: boolean
     baseline?: KpiRows | null
-    /** Which charts the board opens on, one per row. Default = the two the original's two panels showed. */
-    opening?: readonly string[]
+    /** Which charts the board opens on: one array per ROW, one entry per card in it. */
+    opening?: readonly (readonly Partial<Sel>[])[]
   } = $props()
 
-  interface BoardCard { uid: string; sel: Sel }
+  interface BoardCard {
+    uid: string
+    sel: Sel
+    /** Two columns instead of one — a row to itself. "Verbreden" on the card sets it. */
+    wide: boolean
+  }
 
-  /** A row is up to MAX_PER_ROW cards; the row's own length is what decides how wide each of them is. */
-  const MAX_PER_ROW = 3
+  /**
+   * A row is up to MAX_PER_ROW cards; the row's own length is what decides how wide each of them is.
+   * TWO, not three: a third card in a row leaves each of them about a third of the board, and these are
+   * pictures with an axis and a legend — at that width they stop being readable, which is the whole reason
+   * to have put them on a board.
+   */
+  const MAX_PER_ROW = 2
 
   const ctx = $derived<DimCtx>(ctxOf(data))
   /**
-   * NOTHING IS SWITCHED OFF HERE. The area screen strikes Financieel and Duurzaamheid through (feedback
-   * batch 1, `MODE_OFF`); this screen has drawn this connection's four cost charts since G4 and the AnyLogic
-   * original offered both modes, so taking them away to match the area screen would be losing a feature to
-   * gain a resemblance. Same bar, same cells, same option lists — one screen just has more that works.
+   * THE SAME THINGS ARE STRUCK THROUGH ON BOTH SCREENS.
+   *
+   * This board used to pass an empty set — Financieel and Duurzaamheid worked here while the area screen
+   * struck them through, on the argument that the portal has drawn this connection's four cost charts since
+   * G4 and losing them would be losing a feature to gain a resemblance. Asked for the other way round: one
+   * menu, one set of answers, and a mode that is out of service is out of service on both screens. So this
+   * is `MODE_OFF` itself now, and the cost charts of this connection are struck through with the area's.
+   * The day MODE_OFF empties, both screens get them back in the same breath.
    */
-  const modesOff: ReadonlySet<ResultsMode> = new Set()
+  const modesOff: ReadonlySet<ResultsMode> = MODE_OFF
   const scopeDead = $derived<ReadonlySet<string>>(chartsNotApplicable(data.scope?.notApplicable ?? []))
-  const totalCharts = $derived(reachableCharts('energy').length + reachableCharts('economic').length
-    + reachableCharts('sustainability').length)
 
   let seq = 0
   const uid = (): string => `c${++seq}`
+
+  // ── ONE LONG LIST ────────────────────────────────────────────────────────────────────────────────────────
+  // The board is a LIST of cards, and the rows are how that list lands on a grid two columns wide — not the
+  // other way round. It was a list of rows, and every move had to say which row it meant: a step right at the
+  // end of a row had nowhere to go, "own row" was a different kind of move from "beside the neighbour", and
+  // the two could disagree. Reading it as one line makes every one of those the same move: a step is a step
+  // to the next place in the list, wherever the packer happens to draw it.
+  //
+  // There is no ceiling on how many. There never was one in the code; the "x of 9" line beside the board
+  // suggested there was, and it is gone with the row model.
   // svelte-ignore state_referenced_locally -- what the board OPENS on, once. From here the reader owns it:
   // re-seeding the board because the payload changed would throw away the arrangement they just made.
-  let rows = $state<BoardCard[][]>(opening.map((chart) => [{ uid: uid(), sel: { ...DEFAULT_SEL, chart } }]))
-  const cardCount = $derived(rows.reduce((n, r) => n + r.length, 0))
+  let cards = $state<BoardCard[]>(
+    opening.flat().map((seed) => ({ uid: uid(), sel: { ...DEFAULT_SEL, ...seed }, wide: false })))
+  const cardCount = $derived(cards.length)
 
-  /** What the bar is composing. It belongs to the BAR, not to any card: this bar only adds. */
+  /**
+   * THE PACKER — the list, laid into rows of two.
+   *
+   * A narrow card takes the next free column. A WIDE one takes a whole row, and the half-row in front of it
+   * is filled from the cards behind it rather than left with a hole: widen the card on the right of a row
+   * and the next card moves up into the place it left, which is the swap you see. Narrow it again and the
+   * pair swaps back, because the list itself never moved — only how it is drawn.
+   */
+  function pack(list: readonly BoardCard[]): BoardCard[][] {
+    const queue = [...list]
+    const packed: BoardCard[][] = []
+    let row: BoardCard[] = []
+    while (queue.length) {
+      const card = queue.shift() as BoardCard
+      if (!card.wide) {
+        row.push(card)
+        if (row.length === MAX_PER_ROW) { packed.push(row); row = [] }
+        continue
+      }
+      while (row.length > 0 && row.length < MAX_PER_ROW) {
+        const next = queue.findIndex((c) => !c.wide)
+        if (next < 0) break
+        row.push(...queue.splice(next, 1))
+      }
+      if (row.length) { packed.push(row); row = [] }
+      packed.push([card])
+    }
+    if (row.length) packed.push(row)
+    return packed
+  }
+  const rows = $derived<BoardCard[][]>(pack(cards))
+
+  /**
+   * WHAT THE BAR IS COMPOSING — and it is not on the board until you say so.
+   *
+   * Picking a chart used to BE the act of adding: the card appeared and the bar folded away, which meant
+   * the carrier and the period could never be set for the card you were adding — they can only be chosen
+   * once a chart is picked, and by then it was already up. The only way to a chart with a different
+   * carrier was to add the wrong one and delete it. So the bar composes here, and "Toevoegen" is what
+   * puts it on the board.
+   *
+   * Two of them, for the same reason the results column keeps two: `pending` is what has been CHOSEN and
+   * `preview` is what is being looked at, so hovering an option shows it without silently becoming part
+   * of what the confirm button will add.
+   */
   let pending = $state<Sel>({ ...DEFAULT_SEL })
+  let preview = $state<Sel>({ ...DEFAULT_SEL })
   let barOpen = $state(false)
 
   // A payload that can no longer answer a card's selection must not leave it drawing a chart that is not
@@ -66,127 +148,153 @@
   $effect(() => {
     const c = ctx
     let moved = false
-    const next = rows.map((row) => row.map((card) => {
+    const next = cards.map((card) => {
       const s2 = ensure(card.sel, c)
       if (sameSel(s2, card.sel)) return card
       moved = true
       return { ...card, sel: s2 }
-    }))
-    if (moved) rows = next
+    })
+    if (moved) cards = next
     const p = ensure(pending, c)
     if (!sameSel(p, pending)) pending = p
+    const pv = ensure(preview, c)
+    if (!sameSel(pv, preview)) preview = pv
   })
 
-  /** Put the composed chart on the board, in a row of its own, and fold the bar back into its button. */
+  /**
+   * Put the composed chart on the board and fold the bar back into its button.
+   *
+   * IN THE FIRST FREE SLOT, not in a row of its own. A card added to its own row was the full width of
+   * the board — two columns — which is not what "add a chart" should decide for you; the board is a grid
+   * two columns wide and a new card takes the next cell in it. Only when every row is full does it start
+   * one, and there it is one column wide like every other card (see `.cb__row`).
+   */
   function addPending(sel: Sel): void {
-    rows = [...rows, [{ uid: uid(), sel: { ...sel } }]]
-    pending = { ...sel }
+    cards = [...cards, { uid: uid(), sel: { ...sel }, wide: false }]
     barOpen = false
   }
 
   function removeCard(uidOf: string): void {
-    rows = rows.map((r) => r.filter((c) => c.uid !== uidOf)).filter((r) => r.length > 0)
+    cards = cards.filter((c) => c.uid !== uidOf)
   }
 
-  const at = (uidOf: string): [number, number] => {
-    for (let r = 0; r < rows.length; r++) {
-      const i = rows[r].findIndex((c) => c.uid === uidOf)
-      if (i >= 0) return [r, i]
-    }
-    return [-1, -1]
+  const at = (uidOf: string): number => cards.findIndex((c) => c.uid === uidOf)
+
+  /** Take the card out of the list and put it back at `to` — the one move every rearrangement is made of. */
+  function moveTo(uidOf: string, to: number): void {
+    const from = at(uidOf)
+    if (from < 0) return
+    const next = [...cards]
+    const [card] = next.splice(from, 1)
+    next.splice(Math.max(0, Math.min(next.length, to)), 0, card)
+    cards = next
   }
-  const pull = (grid: BoardCard[][], r: number, i: number): BoardCard => grid[r].splice(i, 1)[0]
-  const tidy = (grid: BoardCard[][]): BoardCard[][] => grid.filter((r) => r.length > 0)
-  const copy = (): BoardCard[][] => rows.map((r) => [...r])
 
   /**
-   * ONE STEP ALONG THE BOARD, reading it as one long line: past the end of a row is the start of the next,
-   * and a card alone in its row that steps into the row beside it joins that row (if there is room).
+   * ONE STEP ALONG THE BOARD. The list is the line, so past the end of a row IS the start of the next one
+   * and a step never runs out of anywhere to go until the list does.
    */
   function moveCard(uidOf: string, delta: number): void {
-    const [r, i] = at(uidOf)
-    if (r < 0) return
-    const g = copy()
-    const to = i + delta
-    if (to >= 0 && to < g[r].length) {                       // within its own row
-      const card = pull(g, r, i)
-      g[r].splice(to, 0, card)
-    } else {
-      const nr = r + delta                                   // into the row before or after
-      if (nr < 0 || nr >= g.length || g[nr].length >= MAX_PER_ROW) return
-      const card = pull(g, r, i)
-      g[nr].splice(delta > 0 ? 0 : g[nr].length, 0, card)
-    }
-    rows = tidy(g)
+    const from = at(uidOf)
+    if (from < 0) return
+    const to = from + delta
+    if (to < 0 || to >= cards.length) return
+    moveTo(uidOf, to)
   }
 
-  /** A row of its own, or back beside its neighbour — the keyboard's half of "drag it next to that one". */
-  function toggleOwnRow(uidOf: string): void {
-    const [r, i] = at(uidOf)
-    if (r < 0) return
-    const g = copy()
-    if (g[r].length > 1) {                                   // sharing -> its own row, right below
-      const card = pull(g, r, i)
-      g.splice(r + 1, 0, [card])
-    } else {                                                 // alone -> join the row above, else the one below
-      const target = r > 0 && g[r - 1].length < MAX_PER_ROW ? r - 1
-        : r + 1 < g.length && g[r + 1].length < MAX_PER_ROW ? r + 1 : -1
-      if (target < 0) return
-      const card = pull(g, r, 0)
-      if (target < r) g[target].push(card)
-      else g[target].unshift(card)
-    }
-    rows = tidy(g)
+  /** Verbreden / Minimaliseren: two columns instead of one. The packer does the rest — see `pack`. */
+  function toggleWide(uidOf: string): void {
+    cards = cards.map((c) => (c.uid === uidOf ? { ...c, wide: !c.wide } : c))
   }
 
-  // ---- drag and drop ---------------------------------------------------------------------------------------
-  // Two kinds of target, and they are the two things you can mean: the left or right half of a card ("beside
-  // this one"), and the seam between two rows ("on a line of its own"). `dragUid` is what is in the hand.
+  // ---- drag and drop -------------------------------------------------------------------------------------
+  // Two targets, and both are now the same kind of answer: a PLACE IN THE LIST. Dropping on a card's left or
+  // right half puts the dragged one in front of or behind it; dropping on a seam puts it where that row
+  // starts. Nothing here decides a width or a row — `pack` draws whatever the list says.
   let dragUid = $state<string | null>(null)
-  /** Which seam the pointer is over, so the gap can show that it is a target. */
   let overSeam = $state<number | null>(null)
 
+  /** Drop on a card: in front of it, or behind it. */
   function dropBeside(onUid: string, side: 'left' | 'right'): void {
-    const [tr, ti] = at(onUid)
-    const [sr, si] = at(dragUid ?? '')
+    const dragged = dragUid
     dragUid = null
-    if (tr < 0 || sr < 0 || onUid === '') return
-    if (sr === tr && si === ti) return
-    const g = copy()
-    if (sr !== tr && g[tr].length >= MAX_PER_ROW) return      // a row holds three, and no more
-    const card = pull(g, sr, si)
-    const [r2, i2] = (() => {
-      const rr = sr === tr ? tr : tr - (sr < tr && g[sr].length === 0 ? 1 : 0)
-      const ii = g[rr].findIndex((c) => c.uid === onUid)
-      return [rr, ii < 0 ? 0 : ii]
-    })()
-    g[r2].splice(side === 'left' ? i2 : i2 + 1, 0, card)
-    rows = tidy(g)
+    if (!dragged || dragged === onUid) return
+    const target = at(onUid)
+    const from = at(dragged)
+    if (target < 0 || from < 0) return
+    // The index to insert AT, once the dragged card has been lifted out of the list in front of it.
+    const to = target + (side === 'right' ? 1 : 0) - (from < target ? 1 : 0)
+    moveTo(dragged, to)
   }
 
-  /** Drop on the seam above row `r`: a new row there, which is how a card gets a line to itself. */
+  /** Drop on the seam above row `r`: the place in the list where that row starts. */
   function dropOnSeam(r: number): void {
-    const [sr, si] = at(dragUid ?? '')
+    const dragged = dragUid
     dragUid = null
     overSeam = null
-    if (sr < 0) return
-    if (rows[sr].length === 1 && (sr === r || sr === r - 1)) return   // already exactly there
-    const g = copy()
-    const card = pull(g, sr, si)
-    g.splice(g[sr].length === 0 && sr < r ? r - 1 : r, 0, [card])
-    rows = tidy(g)
+    if (!dragged) return
+    const firstOfRow = rows[r]?.[0]
+    const target = firstOfRow ? at(firstOfRow.uid) : cards.length
+    const from = at(dragged)
+    if (from < 0) return
+    moveTo(dragged, target - (from < target ? 1 : 0))
   }
+
+  // ── AUTO-SCROLL WHILE DRAGGING ─────────────────────────────────────────────────────────────────────────
+  // The board is taller than its scroller as soon as there are a few cards, and during a native drag the
+  // wheel does not scroll it — so a card could not be carried to a row that was off screen. Holding it near
+  // the top or the bottom edge now scrolls that way, faster the nearer the edge.
+  //
+  // A `dragover` handler could not do this on its own: that event stops firing the moment the pointer stops
+  // moving, and holding still at the edge is exactly the gesture. So dragover only records where the pointer
+  // is, and the scrolling is a loop that runs for as long as something is in the hand.
+  let rowsEl = $state<HTMLElement | undefined>(undefined)
+  let dragY = 0
+  let scrollTimer: ReturnType<typeof setInterval> | null = null
+  /** How deep the pull-zone reaches in from each edge, the most it moves per tick, and how often it ticks. */
+  const EDGE_PX = 72
+  const STEP_PX = 6
+  const TICK_MS = 16
+
+  /**
+   * A timer and not `requestAnimationFrame`, deliberately: rAF is tied to painting, and a drag can carry
+   * the pointer somewhere the board is not being painted (another window over it, a tab in the background)
+   * — where the loop would simply stop and the card would sit at the edge doing nothing. The step is per
+   * tick rather than per frame for the same reason: what it scrolls does not depend on the frame rate.
+   */
+  function autoScrollTick(): void {
+    const el = rowsEl
+    if (!el || dragUid == null) return
+    const box = el.getBoundingClientRect()
+    const above = (box.top + EDGE_PX) - dragY
+    const below = dragY - (box.bottom - EDGE_PX)
+    if (above > 0) el.scrollTop -= STEP_PX * Math.min(1, above / EDGE_PX)
+    else if (below > 0) el.scrollTop += STEP_PX * Math.min(1, below / EDGE_PX)
+  }
+  function startAutoScroll(): void { scrollTimer ??= setInterval(autoScrollTick, TICK_MS) }
+  function stopAutoScroll(): void { if (scrollTimer) clearInterval(scrollTimer); scrollTimer = null }
+  /** A drag that ends anywhere — dropped, or cancelled with Escape — puts the hand down and stops the loop. */
+  function endDrag(): void { dragUid = null; overSeam = null; stopAutoScroll() }
+  $effect(() => () => stopAutoScroll())
 </script>
 
-<div class="cb">
-  <!-- THE BAR AT REST is one button. Opened, it is the main dashboard's bar and one more cell that says
-       what it is for; picking a chart adds it and folds this back up. -->
+<div class="cb" ondragend={endDrag}>
+  <!-- THE BAR AT REST is one button. Opened, it is the main dashboard's bar plus two cells of its own:
+       the one that puts the composed chart on the board, and the one that closes without adding. -->
   {#if barOpen}
-    <ResultsBar sel={pending} committed={pending} {ctx} {data} {scopeDead} {modesOff}
-                onpreview={(next) => (pending = next)}
-                oncommit={addPending}
-                onrestore={() => {}}>
+    <ResultsBar sel={preview} committed={pending} {ctx} {data} {scopeDead} {modesOff}
+                onpreview={(next) => (preview = next)}
+                oncommit={(next) => { pending = next; preview = next }}
+                onrestore={() => (preview = { ...pending })}>
       {#snippet extra()}
+        <!-- THE CONFIRM. It is the last cell of the bar rather than a button under it, because it is the
+             end of the row you have just read left to right: soort, grafiek, drager, periode — toevoegen. -->
+        <button type="button" class="cb__add cb__add--cell cb__add--go" data-testid="board-add-confirm"
+                onclick={() => addPending(pending)}
+                title={t('board.addConfirm')} aria-label={t('board.addConfirm')}>
+          <span class="cb__add-ic">{@html icon('plus', 18)}</span>
+          <span class="cb__add-word">{t('board.addConfirm')}</span>
+        </button>
         <button type="button" class="cb__add cb__add--cell" data-testid="board-add-close" onclick={() => (barOpen = false)}
                 title={t('board.addClose')} aria-label={t('board.addClose')}>
           <span class="cb__add-ic">{@html icon('close', 18)}</span>
@@ -196,38 +304,36 @@
     </ResultsBar>
     <p class="cb__hint" data-testid="board-add-hint">{t('board.addHint')}</p>
   {:else}
-    <button type="button" class="cb__add cb__add--rest" data-testid="board-add" onclick={() => (barOpen = true)}>
+    <button type="button" class="cb__add cb__add--rest" data-testid="board-add"
+            onclick={() => { preview = { ...pending }; barOpen = true }}>
       <span class="cb__add-ic">{@html icon('plus', 18)}</span>
       <span class="cb__add-word">{t('board.add')}</span>
     </button>
   {/if}
 
-  <div class="cb__tools">
-    <span class="cb__count" data-testid="board-count">{tf('board.count', { n: cardCount, total: totalCharts })}</span>
-  </div>
-
   {#if cardCount === 0}
     <p class="cb__empty" data-testid="board-empty">{t('board.empty')}</p>
   {:else}
-    <div class="cb__rows" role="list" aria-label={t('board.region')}>
+    <div class="cb__rows" role="list" aria-label={t('board.region')} bind:this={rowsEl}
+         ondragover={(e) => (dragY = e.clientY)}>
       {#each rows as row, r (row.map((c) => c.uid).join('|'))}
-        <!-- The seam above every row, and one more after the last: dropping here gives the card its own line.
-             It is `aria-hidden` and not reachable by keyboard on purpose — `toggleOwnRow` on the card is the
-             same move, with a name and a button. -->
+        <!-- The seam above every row, and one more after the last: dropping here puts the card at the place
+             in the list where that row starts. It is `aria-hidden` and not reachable by keyboard on purpose
+             — the two step buttons on every card walk the same list, with names. -->
         <div class="cb__seam" data-testid="board-seam" data-row={r} aria-hidden="true"
              data-over={overSeam === r ? 'yes' : null}
              ondragover={(e) => { e.preventDefault(); overSeam = r }}
              ondragleave={() => (overSeam = null)}
              ondrop={(e) => { e.preventDefault(); overSeam = null; dropOnSeam(r) }}></div>
-        <div class="cb__row" style={`--cols:${row.length}`} role="listitem">
-          {#each row as card, i (card.uid)}
+        <div class="cb__row" style={`--cols:${row.length === 1 && row[0].wide ? 1 : MAX_PER_ROW}`} role="listitem">
+          {#each row as card (card.uid)}
             <ChartCard
               {card} {data} {ctx} {busy} {baseline}
-              index={i} count={row.length} rowIndex={r} rowCount={rows.length}
-              ondragpick={(u) => (dragUid = u)}
+              index={cards.indexOf(card)} count={cardCount}
+              ondragpick={(u) => { dragUid = u; startAutoScroll() }}
               ondropbeside={dropBeside}
               onmove={(d) => moveCard(card.uid, d)}
-              onownrow={() => toggleOwnRow(card.uid)}
+              onwide={() => toggleWide(card.uid)}
               onremove={() => removeCard(card.uid)} />
           {/each}
         </div>
@@ -275,6 +381,10 @@
     /* No border-left: the search cell to its left already draws that seam. */
     border-bottom: 4px solid transparent;
   }
+  /* The one cell that DOES something to the board carries the accent fill; the close cell beside it stays
+     quiet. Same shape, same box — only the weight differs, so the row still reads as one bar. */
+  .cb__add--go { background: var(--lux-accent-fill); color: var(--lux-on-accent); }
+  .cb__add--go:hover { background: var(--lux-accent-fill-hover); color: var(--lux-on-accent); }
   .cb__add-ic { display: inline-flex; }
   .cb__add-word {
     font-size: var(--lux-text-xs);
@@ -287,9 +397,6 @@
   }
   .cb__hint { margin: 0; font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
 
-  .cb__tools { display: flex; align-items: center; justify-content: flex-end; }
-  .cb__count { font-size: var(--lux-text-xs); color: var(--lux-text-muted); }
-
   /* ROWS, not a grid of columns: how many cards share a row IS how many columns that row has, and that is
      the thing dragging decides. `align-content` and the cards' own overflow are the reason the rows are a
      flex column here — see the note on ChartCard about a clipped item's automatic minimum size. */
@@ -300,6 +407,10 @@
     overflow-y: auto;
     padding-bottom: var(--lux-space-2);
   }
+  /* TWO COLUMNS, ALWAYS — a card is one of them, whether or not anything sits beside it. The row used to
+     be as many columns as it had cards, so a card on a line of its own stretched across the whole board;
+     that made "add a chart" a decision about width as well as about content. A row with one card now
+     leaves the second column empty instead. */
   .cb__row {
     display: grid;
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));

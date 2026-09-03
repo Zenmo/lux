@@ -48,15 +48,20 @@
   import CompanyCapacityTable from './CompanyCapacityTable.svelte'
   import CompanyControlRow from './CompanyControlRow.svelte'
   import TripConfigDialog from './TripConfigDialog.svelte'
-  import TypeIcon from '../common/TypeIcon.svelte'
+  import TypeTabs from '../common/TypeTabs.svelte'
+  import TypeCard from '../common/TypeCard.svelte'
   import InfoPopover from '../common/InfoPopover.svelte'
+  import CalculateBar from '../calcbar/CalculateBar.svelte'
+  import ThemeToggle from '../header/ThemeToggle.svelte'
+  import LanguageSwitch from '../header/LanguageSwitch.svelte'
   import { getCompany, postCompany } from '../../api.js'
   import { t, tf, type LabelKey } from '../../i18n/labels'
   import { fmt1 } from '../../format.js'
   import { allControls, type CompanyDoc, type CompanyControl } from '../../company'
   import type { UiData } from '../../resultsUi'
 
-  let { dataset, gcId, payload, results = null, busy = false, onback, onpick, onresults }: {
+  let { dataset, gcId, payload, results = null, busy = false, areaStaged = 0,
+        onback, onpick, onresults, onrunarea }: {
     dataset: string
     gcId: string
     /** the bulk results payload — used only as a re-fetch trigger (its identity changes per recompute) */
@@ -68,11 +73,20 @@
      */
     results?: UiData | null
     busy?: boolean
+    /**
+     * EDITS THE MAIN SCREEN IS STILL HOLDING. The two screens stage into the same model, so one run
+     * button has to answer for both: this is App's `unrun` count, added to this screen's own so the
+     * pill says how many changes the next press will simulate — not how many of them happen to have
+     * been made in here.
+     */
+    areaStaged?: number
     onback: () => void
     /** switch to another connection of the same owner (cb_selectGC) */
     onpick?: (id: string) => void
     /** hand a fresh whole-model payload back up after a company edit recomputed the year */
     onresults?: (results: unknown) => void
+    /** run the main screen's own staged edits — awaited first, in the same press (see `runYear`) */
+    onrunarea?: () => Promise<void> | void
   } = $props()
 
   let doc = $state<CompanyDoc | null>(null)
@@ -151,13 +165,16 @@
 
   // ── The rail FOLDS (issue #197) ────────────────────────────────────────────────────────────────────────────
   // The original showed all 43 controls at once, which for a company with no vehicles is nine empty rows of
-  // nothing. Every card in the rail folds; which ones start open is the reading order's own answer — the
-  // connection you picked and its scenario, then the two carriers most companies have something to set.
-  // Transport starts shut because it is the longest stack and the one most often empty.
+  // nothing. The two cards that are NOT one of the four types — the connection you picked and its scenario —
+  // fold; both start open, because they are what the portal opens on.
   //
-  // Folding is never colour: the header is a button carrying `aria-expanded`, a chevron that turns, and the
-  // stack's own type icon, and the body is simply not there when it is shut.
-  let openCards = $state<Set<string>>(new Set(['connection', 'scenario', 'elektriciteit', 'warmte', 'aansluiting']))
+  // The four STACKS do not fold any more: they are the main screen's four TYPE BUTTONS with one tab page
+  // under them (see `stackTabs` below), so exactly one of them is on screen at a time and the rail is as
+  // short as the main screen's left column.
+  //
+  // Folding is never colour: the header is a button carrying `aria-expanded` and a chevron that turns, and
+  // the body is simply not there when it is shut.
+  let openCards = $state<Set<string>>(new Set(['connection', 'scenario']))
   const isOpen = (id: string): boolean => openCards.has(id)
   function toggleCard(id: string): void {
     const next = new Set(openCards)
@@ -172,6 +189,25 @@
     return out
   }
   const scenarioCtl = $derived(byId.get(SCENARIO_ID))
+
+  // ── The four TYPE TABS ──────────────────────────────────────────────────────────────────────────────────
+  // Elektriciteit · Warmte · Transport · Aansluiting, drawn by the main screen's own TypeTabs/TypeCard, so
+  // this rail picks a subject the way the main screen does — right down to the tint of the page and the
+  // colour of the button. The fourth slot is the main screen's E-hub slot; here it is the connection's own
+  // three controls, so it wears that slot's look under its own word.
+  //
+  // A stack the server serves nothing for is not offered: an empty page explains nothing. That is the same
+  // filter the folded version used to decide whether to draw the card at all.
+  const shownStacks = $derived(STACKS.filter((st) =>
+    pick(st.ids).length || (st.vehicles ?? []).some((v) => pick(v.ids).length)))
+  const stackTabs = $derived(shownStacks.map((st) => ({ id: st.id, type: st.icon, label: t(st.labelKey) })))
+  let activeStack = $state<string>(STACKS[0].id)
+  // Keep the open tab valid: which stacks have controls depends on the connection, and picking another
+  // company must not leave the rail pointing at a page that is no longer offered.
+  $effect(() => {
+    if (!shownStacks.some((st) => st.id === activeStack)) activeStack = shownStacks[0]?.id ?? STACKS[0].id
+  })
+  const activeStackDef = $derived(shownStacks.find((st) => st.id === activeStack) ?? null)
   /** Everything the order above does not name — rendered at the bottom so nothing can silently vanish. */
   const restControls = $derived(liveInputs.filter((c) => !RAIL_IDS.has(c.id)))
   /** "Auto's — Elektrisch" inside a block already titled "Auto's" reads as just "Elektrisch". */
@@ -183,10 +219,20 @@
     t(typeof v === 'number' && Number.isFinite(v) ? 'company.cap.known' : 'company.cap.unknown')
   const hasOwnName = $derived(doc != null && doc.owner != null && doc.owner !== gcId)
 
+  /**
+   * The knobs, from the server's own numbers — with THE STAGED EDITS ON TOP.
+   *
+   * That second half matters now that an edit can outlive the read it was made against: the catalogue is
+   * re-read after every recompute (the `payload` effect below), and a run started from the main screen
+   * recomputes while this screen's edits are still waiting. Without the overlay those knobs would snap
+   * back to the model's values while the pill still counted them — the count saying one thing and the
+   * rail another. `pendingEdits` is emptied the moment a run takes them, so after a run this is the
+   * server's values and nothing else.
+   */
   function syncValues(d: CompanyDoc | null) {
     const v: Record<string, number> = {}
     for (const c of allControls(d)) if (c.served && typeof c.value === 'number') v[c.id] = c.value
-    values = v
+    values = { ...v, ...pendingEdits }
   }
 
   /** Which connection the catalogue on screen belongs to. Not `$state`: only the effect below reads it. */
@@ -200,7 +246,9 @@
     // connection, and dropping `doc` for the length of that read tore the whole screen down and built it
     // again — which threw away the arrangement of the chart board and every fold in the rail, on every
     // slider move. The `seq` guard below already keeps an overtaken read from landing.
-    if (docGc !== id) { doc = null; docGc = id }
+    // A staged edit is addressed to the connection it was made on: `runYear` POSTs to the CURRENT gcId,
+    // so carrying the batch across a connection change would apply company A's numbers to company B.
+    if (docGc !== id) { doc = null; docGc = id; pendingEdits = {} }
     if (!ds || !id) return
     const my = ++seq
     loading = true
@@ -213,59 +261,59 @@
       .finally(() => { if (my === seq) loading = false })
   })
 
-  // --- Debounced GC-addressed POST. Same pattern as the area sliders: absolute setters, so re-sending the
-  //     changed controls is idempotent and one batch = one rapid run. ---
-  let pending: Record<string, number> = {}
-  let timer: ReturnType<typeof setTimeout> | null = null
+  // --- STAGED GC-ADDRESSED EDITS ------------------------------------------------------------------------
+  // NOTHING HERE REACHES THE ENGINE UNTIL THE BUTTON IS PRESSED. Moving a slider or flipping a toggle used
+  // to POST 260 ms later, and a POST /company recomputes the year — so a rail of controls was a rail of
+  // year runs, and a hand moving down it started one after another. The edits collect here instead and go
+  // in a single batch, which is what the main screen's sliders have always done (App's `stagedValues`).
+  //
+  // Absolute setters, so re-sending is idempotent and one batch is one rapid run however often a knob
+  // moved on the way there.
+  let pendingEdits = $state<Record<string, number>>({})
+  /** How many CONTROLS are waiting, not how often they moved: dragging one slider four times is one. */
+  const companyStaged = $derived(Object.keys(pendingEdits).length)
   /**
-   * HAS ANYTHING BEEN TOUCHED SINCE THE LAST EXPLICIT RUN.
-   *
-   * Not "the results are stale" — the portal already recomputes after every write. This is what puts
-   * "Jaar simuleren" on the top bar and takes it away again.
+   * WHAT THE BUTTON COUNTS. This screen's staged edits PLUS the ones the main screen is still holding,
+   * because one press simulates both and the count has to say what it is about to do. Two screens, one
+   * model, one year: a pill reading "2" while four changes are waiting would be a lie about the picture.
    */
-  let dirty = $state(false)
+  const totalStaged = $derived(companyStaged + areaStaged)
 
   function onControlInput(id: string, value: number) {
-    dirty = true
     values = { ...values, [id]: value }
-    pending = { ...pending, [id]: value }
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(flush, 260)
-  }
-  async function flush() {
-    const batch = pending
-    pending = {}
-    if (!Object.keys(batch).length) return
-    posting = true
-    rejected = null
-    try {
-      const res = await postCompany(dataset, gcId, batch)
-      // The response IS the fresh whole-model payload plus the re-read company block, so one round trip
-      // updates this panel and the area panels together.
-      const c = (res as { company?: CompanyDoc }).company
-      if (c) { doc = c; syncValues(c) }
-      onresults?.(res)
-    } catch (e: unknown) {
-      // A 400 here is the server refusing an impossible value (all-or-nothing, nothing was applied).
-      rejected = e instanceof Error ? e.message : String(e)
-      try { const c = await getCompany(dataset, gcId); doc = c; syncValues(c) } catch { /* keep what we have */ }
-    } finally {
-      posting = false
-    }
+    pendingEdits = { ...pendingEdits, [id]: value }
   }
 
-  /** G5-B3 — gr_simulateYearToCalculateKPIs: recompute this connection's year and re-read everything. */
-  async function simulateYear() {
+  /**
+   * G5-B3 — gr_simulateYearToCalculateKPIs, and now the only thing on this screen that runs the engine.
+   *
+   * One press, in order: the main screen's staged edits first (POST /values applies the scenario presets
+   * and the manual values, then recomputes), and this connection's batch on top of the model that leaves.
+   * The company response is the fresh whole-model payload plus the re-read company block, so it is the one
+   * that lands last and the one both this panel and the area panels are updated from.
+   *
+   * An EMPTY batch is still a valid press: that is the original's "simulate a year for KPIs" with nothing
+   * changed. It is only reachable while something else is staged, since the module draws nothing at rest.
+   */
+  async function runYear() {
+    if (working) return
+    const batch = pendingEdits
+    pendingEdits = {}
     posting = true
     rejected = null
-    dirty = false
     try {
-      const res = await postCompany(dataset, gcId, {})
+      if (areaStaged > 0) await onrunarea?.()
+      const res = await postCompany(dataset, gcId, batch)
       const c = (res as { company?: CompanyDoc }).company
       if (c) { doc = c; syncValues(c) }
       onresults?.(res)
     } catch (e: unknown) {
+      // A 400 here is the server refusing an impossible value (contract above physical, say). It is
+      // all-or-nothing: nothing was applied, so the knobs go back to what the model actually holds
+      // rather than standing at a value it rejected — and the batch is gone with them, which is why the
+      // banner names the reason.
       rejected = e instanceof Error ? e.message : String(e)
+      try { const c = await getCompany(dataset, gcId); doc = c; syncValues(c) } catch { /* keep what we have */ }
     } finally {
       posting = false
     }
@@ -276,6 +324,35 @@
   // (f_confirmVehicleTripsConfiguration and the reset) rides on POST /company's `tripConfig` key.
   let tripOpen = $state<string | null>(null)          // the vehicle class whose panel is open
   let tripMsg = $state<string | null>(null)
+  /** The panel's own box, for the outside-click below. */
+  let tripEl = $state<HTMLElement | undefined>(undefined)
+
+  /**
+   * CLICKING AWAY CLOSES IT. The configurator hangs over the board, next to the button that opened it, and
+   * it has no backdrop to dismiss — so until now the only way out was its own ✕, and a panel that ignores
+   * every click around it reads as stuck. Escape closes it too, which is what a layer over the screen owes
+   * a keyboard.
+   *
+   * `pointerdown` and not `click`, and the same guard the results bar uses: the press decides, so a drag
+   * that starts inside the week grid and ends outside it cannot close the panel out from under the hand
+   * painting it.
+   */
+  $effect(() => {
+    if (!tripOpen) return
+    const onDown = (e: PointerEvent): void => {
+      if (tripEl && e.target instanceof Node && tripEl.contains(e.target)) return
+      tripOpen = null; tripMsg = null
+    }
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') { tripOpen = null; tripMsg = null }
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  })
 
   function openTrips(control: CompanyControl) {
     tripOpen = control.vehicleType ?? 'CAR'
@@ -288,7 +365,6 @@
     if (!tripOpen) return
     posting = true
     tripMsg = null
-    dirty = true
     try {
       const res = await postCompany(dataset, gcId, {}, { vehicleType: tripOpen, ...payload })
       const applied = (res as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
@@ -306,7 +382,6 @@
   async function resetTrips() {
     posting = true
     tripMsg = null
-    dirty = true
     try {
       const res = await postCompany(dataset, gcId, {}, { reset: true })
       const applied = (res as { appliedTripConfig?: { vehiclesChanged?: number } }).appliedTripConfig
@@ -341,14 +416,14 @@
   </span>
 {/snippet}
 
-<!-- One foldable card header: chevron · icon · name. The whole row is the button, so the hit target is the
-     header and not a 13 px glyph, and `aria-expanded` carries the state for anyone not looking at it. -->
-{#snippet foldHead(id: string, label: string, icon: RailStack['icon'] | null, blocky: boolean)}
-  <button type="button" class="fold__head" class:fold__head--plain={!blocky}
+<!-- One foldable card header: chevron · name. The whole row is the button, so the hit target is the header
+     and not a 13 px glyph, and `aria-expanded` carries the state for anyone not looking at it. The type icon
+     that used to ride along here left with the stacks — those are TypeTabs now, and carry their own. -->
+{#snippet foldHead(id: string, label: string)}
+  <button type="button" class="fold__head"
           aria-expanded={isOpen(id)} data-testid="company-fold" data-card={id}
           onclick={() => toggleCard(id)}>
     {@render chevron(isOpen(id))}
-    {#if icon}<span class="stack__icon" aria-hidden="true"><TypeIcon id={icon} /></span>{/if}
     <span class="fold__name">{label}</span>
   </button>
 {/snippet}
@@ -376,19 +451,30 @@
       </p>
     </div>
 
-    <!-- MIDDEN: doorrekenen, en alleen zodra er iets versteld is — want alleen dan is er iets te rekenen.
-         Een knop die er altijd staat zegt niets over de stand van het scherm; deze verschijnt zodra je een
-         schuif aanraakt en verdwijnt weer als het jaar gedraaid is. Bron: gr_simulateYearToCalculateKPIs. -->
+    <!-- MIDDEN: doorrekenen — LETTERLIJK dezelfde module als op het hoofdscherm (components/calcbar/),
+         alleen zonder zijn eigen dok: dit scherm heeft zijn eigen midden. Dus dezelfde vier standen
+         (rust / te rekenen / bezig / gedaan ✓), dezelfde woorden uit `rc.calc.*`, dezelfde pil met het
+         aantal erin — en dat aantal telt beide schermen bij elkaar op, want één druk rekent ze samen door.
+         Hij verschijnt zodra er iets te rekenen is en gaat na de run vanzelf weer weg.
+         Bron: gr_simulateYearToCalculateKPIs. -->
     <div class="portal__run">
-      {#if working}
-        <span class="portal__busy" data-testid="company-recomputing">{t('company.recomputing')}</span>
-      {:else if dirty && simulateCtl?.served}
-        <button type="button" class="lux-btn lux-btn--primary" data-testid="company-simulate"
-                onclick={simulateYear}>{t('company.simulateYearShort')}</button>
+      {#if simulateCtl?.served}
+        <CalculateBar inline busy={working} staged={totalStaged} onrun={runYear} />
       {/if}
     </div>
 
-    <!-- RECHTS: de weg terug, helemaal aan het eind van de balk. -->
+    <!-- RECHTS: donker/licht en NL/EN, en dan de weg terug.
+         Dit scherm ligt OVER de app-header heen — dat is wat het een scherm maakt — en nam die twee
+         schakelaars daarmee van tafel: wie hier binnenkomt kon niet meer van thema of taal wisselen zonder
+         eerst het portaal te verlaten. Het zijn dezelfde twee componenten als in de header, niet een kopie
+         ervan, dus ze schakelen dezelfde stand en zien er hetzelfde uit. De `#`-knop blijft aan de header:
+         die laat de applicatienamen van de schermelementen zien en is geen taal. -->
+    <div class="portal__tools">
+      <ThemeToggle />
+      <LanguageSwitch showKey={false} />
+    </div>
+
+    <!-- En dan de weg terug, helemaal aan het eind van de balk. -->
     <button type="button" onclick={onback} class="lux-btn lux-btn--secondary portal__back"
             data-testid="company-back">
       <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
@@ -442,7 +528,7 @@
              deze keuzelijst is wél bedraad maar wordt door deze dataset nooit verder gevuld. Verbergen zou
              dat gat onzichtbaar maken. -->
         <section class="lux-panel fold" data-testid="company-connection-card">
-          {@render foldHead('connection', t('company.module.connection'), null, false)}
+          {@render foldHead('connection', t('company.module.connection'))}
           {#if isOpen('connection')}
             <div class="fold__body">
               <!-- The card's own header already names this list, so a visible label under it would print
@@ -469,7 +555,7 @@
              strip van pillen. -->
         {#if scenarioCtl}
           <section class="lux-panel fold" data-testid="company-scenario">
-            {@render foldHead('scenario', t('company.selectScenario'), null, false)}
+            {@render foldHead('scenario', t('company.selectScenario'))}
             {#if isOpen('scenario')}
               <div class="fold__body">
                 <SegmentedControl
@@ -494,16 +580,21 @@
           </section>
         {/if}
 
-        <!-- WARMTE → ELEKTRICITEIT → AANSLUITING → TRANSPORT. Elke kop draagt de chevron, het type-icoon van
-             het hoofdscherm én het woord — nooit kleur alleen, en nooit een vouw zonder mark. -->
-        {#each STACKS as st (st.id)}
+        <!-- ELEKTRICITEIT · WARMTE · TRANSPORT · AANSLUITING — de vier typeknoppen van het hoofdscherm, met
+             daaronder de tabpagina in de kleur van het gekozen type. Letterlijk dezelfde componenten
+             (TypeTabs/TypeCard), dus letterlijk dezelfde knoppen: waar hier vier inklapbare kaarten onder
+             elkaar stonden, kies je nu één onderwerp, precies zoals links op het hoofdscherm. De inhoud van
+             elke pagina is onveranderd — alleen de manier waarop je hem opent. -->
+        {#if activeStackDef}
+          {@const st = activeStackDef}
           {@const rows = pick(st.ids)}
-          {#if rows.length || (st.vehicles ?? []).some((v) => pick(v.ids).length)}
-            <section class="lux-panel fold" data-testid="company-stack" data-stack={st.id}>
-              {@render foldHead(st.id, t(st.labelKey), st.icon, true)}
-              {#if isOpen(st.id)}
-              <div class="fold__body">
-              <div class="space-y-4" class:opacity-60={working}>
+          <div class="types">
+          <TypeTabs tabs={stackTabs} active={activeStack} ariaLabel={t('controls.typeAria')}
+                    idPrefix="company-type" controls="company-stack-panel" testid="company-types"
+                    onpick={(id) => (activeStack = id)} />
+          <TypeCard id="company-stack-panel" labelledBy={`company-type-${st.id}`} type={st.icon}
+                    page={st.id} title={t(st.labelKey)} testid="company-stack" tight busy={working}>
+              <div class="space-y-4">
                 {#each rows as c (c.id)}
                   <CompanyControlRow control={c} label={c.label} value={values[c.id] ?? c.value ?? 0} oninput={onControlInput} />
                 {/each}
@@ -527,7 +618,7 @@
                         </button>
                       {/if}
                     </div>
-                    <div class="mt-2 space-y-3" class:opacity-60={working}>
+                    <div class="mt-2 space-y-3">
                       {#each vrows as c (c.id)}
                         <CompanyControlRow control={c} label={shortLabel(c.label)} value={values[c.id] ?? c.value ?? 0} oninput={onControlInput} />
                       {/each}
@@ -535,11 +626,9 @@
                   </div>
                 {/if}
               {/each}
-              </div>
-              {/if}
-            </section>
-          {/if}
-        {/each}
+          </TypeCard>
+          </div>
+        {/if}
 
       </aside>
 
@@ -549,7 +638,7 @@
            hij hoort naast de knop die hem opent, over het bord heen — zoals het origineel hem ook los van
            de schuiven zet. Het paneel tekent zichzelf; dit bestand zegt alleen waar het hangt. -->
       {#if tripOpen}
-        <div class="tripwrap">
+        <div class="tripwrap" bind:this={tripEl}>
           <TripConfigDialog vehicleType={tripOpen}
                             stored={tripOpenCtls.find((c) => c.vehicleType === tripOpen)?.stored}
                             resetAvailable={!!(tripResetCtl?.served && tripResetCtl.value)}
@@ -592,9 +681,14 @@
      (`rightView === 'company'`), so nothing about the click chain moved. Below `lg` the fixed layer is off and
      everything stacks in document order, exactly like the rest of the app.
 
-     The petrol canvas is the original's own portal background (--lux-canvas-petrol, measured from
-     chrome_UEpn2RBwXJ.png). Only --lux-canvas-petrol-ink is AA on it, so every word on this screen sits on a
-     white card, never straight on the petrol. */
+     THE PETROL IS NOW ONLY THE TOP BAR. It used to be the whole canvas (the original's own portal
+     background, --lux-canvas-petrol measured from chrome_UEpn2RBwXJ.png), which made the screen one big
+     slab of colour behind cards that carry the actual content — and it put every word that is not on a
+     card onto a background where only --lux-canvas-petrol-ink is AA. The screen now stands on the app's
+     own page background (--lux-bg: near-white in the light theme, near-black in the dark one) and the
+     petrol is the bar across the top, where the connection's name is. Two things follow from that:
+     the cards read as cards again, and the board's own grey lines (the hint, the chart count) sit on
+     the background those muted tokens were measured against. */
   .portal {
     display: flex;
     flex-direction: column;
@@ -611,21 +705,22 @@
       inset: 0;
       z-index: var(--lux-z-drawer);
       padding: var(--lux-space-3);
-      background: var(--lux-canvas-petrol);
+      background: var(--lux-bg);
       overflow: hidden;
     }
   }
 
-  /* DE BOVENBALK IS DE PETROL ZELF. Geen witte kaart eromheen: drie regels links, doorrekenen in het
-     midden, de weg terug rechts. --lux-canvas-petrol-ink is de enige kleur die AA haalt op deze petrol
-     (7.58:1) — muted en faint niet — dus alle drie de regels dragen die ene inkt en verschillen in grootte
-     en gewicht, niet in kleur. */
+  /* DE BOVENBALK IS DE PETROL. Hij DRAAGT die kleur nu zelf, in plaats van erop te liggen: drie regels
+     links, doorrekenen in het midden, de weg terug rechts, op een balk die van rand tot rand loopt.
+     --lux-canvas-petrol-ink is de enige kleur die AA haalt op deze petrol (7.58:1) — muted en faint niet —
+     dus alle drie de regels dragen die ene inkt en verschillen in grootte en gewicht, niet in kleur. */
   .portal__top {
     display: flex;
     align-items: center;
     gap: var(--lux-space-3);
     flex: none;
     padding: var(--lux-space-1_5) var(--lux-space-2) var(--lux-space-3);
+    background: var(--lux-canvas-petrol);
     /* --lux-text, not --lux-canvas-petrol-ink: the ink token is deliberately NOT flipped for the dark
        theme (lux-tokens.css says so at the dark petrol) and would be near-invisible on it. --lux-text is
        the right answer in both — 7.58:1 on the light petrol, 12.86:1 on the dark one. The three lines
@@ -633,10 +728,20 @@
        petrol at all. */
     color: var(--lux-text);
   }
+  /* Van rand tot rand: het scherm heeft --lux-space-3 padding, dus de balk trekt die er weer af en telt
+     hem bij zijn eigen padding op. Zonder dit is de balk een blok met een witte rand eromheen — een kaart,
+     geen balk. Alleen vanaf `lg`, want daaronder heeft het scherm die padding niet. */
+  @media (min-width: 1024px) {
+    .portal__top {
+      margin: calc(-1 * var(--lux-space-3)) calc(-1 * var(--lux-space-3)) 0;
+      padding: calc(var(--lux-space-1_5) + var(--lux-space-3)) calc(var(--lux-space-2) + var(--lux-space-3))
+               var(--lux-space-3);
+    }
+  }
   .who { min-width: 0; flex: 0 1 auto; }
   .portal__run { flex: 1 1 auto; display: flex; justify-content: center; min-width: 0; }
   .portal__back { flex: none; }
-  .portal__busy { font-size: var(--lux-text-xs); font-weight: 700; }
+  .portal__tools { display: flex; align-items: center; gap: var(--lux-space-2); flex: none; }
 
   .who__kicker {
     font-size: var(--lux-text-xs);
@@ -698,6 +803,11 @@
   }
   .fold__body { padding: 0 var(--lux-space-3) var(--lux-space-3); }
 
+  /* De vier typeknoppen plus hun tabpagina zijn samen één blok in de rail. `flex: none` om dezelfde reden
+     als bij `.fold`: de rail is een flexkolom die kan overlopen, en een item dat mag krimpen wordt in een
+     volle rail platgedrukt in plaats van weggescrold. */
+  .types { display: flex; flex-direction: column; gap: var(--lux-space-3); flex: none; }
+
   /* Het scherm: links de rail, rechts de twee panelen. Onder lg stapelt alles. */
   .portal__body { display: flex; flex-direction: column; gap: var(--lux-space-3); min-height: 0; }
   .portal__results { display: flex; flex-direction: column; gap: var(--lux-space-3); min-height: 0; }
@@ -736,21 +846,6 @@
       gap: var(--lux-space-3);
     }
     .portal__wide { grid-column: 1 / -1; }
-  }
-
-  /* Koppen die geen stapelnaam zijn (scenario, aansluitingskeuze, rijtijden, overige) blijven in de bodyfont:
-     de blokletter is voor de drie stapels van het origineel. */
-  .stack__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: var(--lux-radius-full);
-    background: var(--lux-surface-2);
-    border: 1px solid var(--lux-border);
-    color: var(--lux-text);
-    flex: none;
   }
 
   /* Auto's / Busjes / Trucks: een blok binnen de Transport-stapel, met zijn eigen rijtijden-knop. */

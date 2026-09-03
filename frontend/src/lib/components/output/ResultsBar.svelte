@@ -162,17 +162,17 @@
    * has already closed the panel.
    *
    * ONE BUTTON PER THING YOU CAN BE LOOKING AT. Profielen's two readings — the consumption/production pair
-   * and the net import/export line — used to be a segmented strip inside the picture; they are named here
-   * instead, beside the view they sit in, so the four rows read "Jaarsimulatie - Consumptie/Productie",
-   * "Jaarsimulatie - Import/Export", "Live - Consumptie/Productie", "Live - Import/Export". The two halves
-   * are separate rows of the string table and joined here, the way `paneHeading` joins its two.
+   * and the net import/export line — are the whole list now: two rows, "Consumptie/Productie" and
+   * "Import/Export", named by themselves because that chart has no view left to qualify them with (Live
+   * became a period). A chart that does have views still names both halves, joined here the way
+   * `paneHeading` joins its two.
    */
   const viewOpts = $derived.by<Array<{ id: string; view: string; page: string | null; label: string; iconName: string; on: boolean; dead: boolean }>>(() => {
     if (openDim !== 'chart') return []
     const here = viewOptId(sel)
     return viewOptionsFor(sel, ctx).map((o) => ({
       id: o.id, view: o.view, page: o.page,
-      label: t(o.viewKey) + (o.pageKey ? ' - ' + t(o.pageKey) : ''),
+      label: o.labelKeys.map((k) => t(k)).join(' - '),
       iconName: o.icon, on: here === o.id, dead: o.dead,
     }))
   })
@@ -186,14 +186,14 @@
   const kfHomes = $derived.by<KfHome[]>(() => {
     const capsOk = (capDel != null && capDel > 0) || (capFeed != null && capFeed > 0)
     return [
-      { labelKey: 'results.kpi.consumption', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.production', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: 'fullsim', page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'rc.kf.imported', chart: 'profielen', view: 'fullsim', page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
-      { labelKey: 'rc.kf.exported', chart: 'profielen', view: 'fullsim', page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
-      { labelKey: 'common.peakOfftake', chart: 'profielen', view: 'fullsim', page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
-      { labelKey: 'common.peakFeedin', chart: 'profielen', view: 'fullsim', page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      { labelKey: 'results.kpi.consumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      { labelKey: 'results.kpi.production', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      { labelKey: 'rc.kf.imported', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      { labelKey: 'rc.kf.exported', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      { labelKey: 'common.peakOfftake', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
+      { labelKey: 'common.peakFeedin', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
       { labelKey: 'rc.grid.importLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
       { labelKey: 'rc.grid.exportLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capFeed != null && capFeed > 0 },
       { labelKey: 'rc.grid.importLimitUsed', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
@@ -222,7 +222,7 @@
     viewOptionsFor({ ...committed, chart: 'profielen' }, ctx)
       .filter((o) => !o.dead)
       .map((o) => ({ chart: 'profielen', view: o.view, page: o.page ?? undefined,
-                     label: t(o.viewKey) + (o.pageKey ? ' - ' + t(o.pageKey) : ''), icon: o.icon })),
+                     label: o.labelKeys.map((k) => t(k)).join(' - '), icon: o.icon })),
   )
   /** Land on chart + view + page in one committed step, from wherever the column is standing. */
   function goTo(chart: string, view: string | null, page: string | undefined): void {
@@ -506,6 +506,12 @@
     border: 1px solid var(--lux-border);
     border-radius: var(--lux-radius-md) var(--lux-radius-md) 0 0;
     overflow: hidden;
+    /* LOAD-BEARING. Both screens put this bar in a flex COLUMN (the results column, and the chart board
+       of the Bedrijfsportaal), and `overflow: hidden` costs a flex item its automatic minimum size — so
+       in the portal the 49 px bar was being squeezed to 30 and CLIPPED: the words under the icons were
+       cut off and the bottom of every cell stopped taking clicks, which is a menu bar you cannot use.
+       The bar is the same height on every screen; it never shrinks to make room for the picture. */
+    flex: none;
   }
   .rc-bar {
     display: grid;

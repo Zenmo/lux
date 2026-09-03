@@ -287,7 +287,6 @@ export const LABELS = {
   /** lux2 — heading above the disabled controls */
   /** lux2 — the audit toggle that reveals the source function behind every control */
   /** lux2 — recompute is running after a company edit */
-  'company.recomputing': { nl: 'jaar wordt herrekend…', en: 'recomputing the year…' },
   /** remake — t_simulateYearToCalculateCostsSmall, verbatim */
   'company.simulateYear': { nl: "Simuleer jaar voor KPI's", en: 'Simulate a year for KPIs' },
   /** lux2 — the connection's own numbers, after the engine recomputed */
@@ -975,7 +974,6 @@ export const LABELS = {
   'company.stack.transport': { nl: 'Transport', en: 'Transport' },
   'company.stack.connection': { nl: 'Aansluiting', en: 'Connection' },
   'company.module.connection': { nl: 'Geselecteerde aansluiting', en: 'Selected connection' },
-  'company.simulateYearShort': { nl: 'Jaar simuleren', en: 'Simulate the year' },
 
   // The chart board of the Bedrijfsportaal (issue #197). Every icon-only button on a card has two rows: the
   // short one for the tooltip, and an `…Aria` one that names the chart it acts on, because a screen reader
@@ -983,10 +981,10 @@ export const LABELS = {
   'board.add': { nl: 'Grafiek toevoegen', en: 'Add a chart' },
   'board.remove': { nl: 'Grafiek verwijderen', en: 'Remove chart' },
   'board.removeAria': { nl: '{title} van het bord halen', en: 'Take {title} off the board' },
-  'board.ownRow': { nl: 'Eigen rij, volle breedte', en: 'Its own row, full width' },
-  'board.ownRowAria': { nl: '{title} een eigen rij geven', en: 'Give {title} a row of its own' },
-  'board.share': { nl: 'Naast de buur zetten', en: 'Put it beside its neighbour' },
-  'board.shareAria': { nl: '{title} naast de buurgrafiek zetten', en: 'Put {title} beside the next chart' },
+  'board.widen': { nl: 'Verbreden', en: 'Widen' },
+  'board.widenAria': { nl: '{title} verbreden tot twee kolommen', en: 'Widen {title} to two columns' },
+  'board.narrow': { nl: 'Minimaliseren', en: 'Minimise' },
+  'board.narrowAria': { nl: '{title} terug naar één kolom', en: 'Put {title} back to one column' },
   'board.moveLeft': { nl: 'Naar links', en: 'Move left' },
   'board.moveLeftAria': { nl: '{title} naar links verplaatsen', en: 'Move {title} left' },
   'board.moveRight': { nl: 'Naar rechts', en: 'Move right' },
@@ -995,8 +993,8 @@ export const LABELS = {
   'board.dragAria': { nl: '{title} verslepen om te herschikken', en: 'Drag {title} to rearrange' },
   'board.cardAria': { nl: '{title}, grafiek {i} van {n}', en: '{title}, chart {i} of {n}' },
   'board.addClose': { nl: 'Sluiten', en: 'Close' },
-  'board.addHint': { nl: 'Kies een grafiek: die komt op het bord. Soort, drager en periode stel je hiervoor in.', en: 'Pick a chart and it lands on the board. Set kind, carrier and period first.' },
-  'board.count': { nl: '{n} van {total} grafieken', en: '{n} of {total} charts' },
+  'board.addConfirm': { nl: 'Toevoegen', en: 'Add' },
+  'board.addHint': { nl: 'Stel soort, grafiek, drager en periode in en druk op Toevoegen: dan komt de grafiek op het bord.', en: 'Set kind, chart, carrier and period, then press Add: the chart lands on the board.' },
   'board.empty': { nl: 'Nog geen grafieken op het bord. Voeg er een toe met “Grafiek toevoegen”.', en: 'No charts on the board yet. Add one with “Add a chart”.' },
   'board.region': { nl: 'Grafiekbord', en: 'Chart board' },
   'company.vehicles.cars': { nl: 'Auto\'s', en: 'Cars' },
@@ -1151,9 +1149,6 @@ export const LABELS = {
   'app.layers.feedersNote': { nl: 'Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten.', en: 'Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain.' },
   'app.layers.overlayHeading': { nl: 'Kaartlaag (kleuring)', en: 'Map layer (colouring)' },
   'app.help.aria': { nl: 'Uitleg tonen', en: 'Show explanation' },
-  'app.gcView.aria': { nl: 'Aanzicht van deze aansluiting', en: 'View of this grid connection' },
-  'app.gcView.connection': { nl: 'Aansluiting', en: 'Grid connection' },
-  'app.gcView.company': { nl: 'Bedrijfsscherm', en: 'Company screen' },
   'app.readout.peakFeedinShort': { nl: 'Piek teruglev.', en: 'Peak feed-in' },
 
   // --- Energy hub — the on-device scenario slots and the pipes button ----------------------
@@ -1398,7 +1393,6 @@ export const LABELS = {
   'rc.view.live': { nl: 'Live', en: 'Live' },
   /** lux2 — the one Profielen reading view. Consumptie/Productie and Import/Export are its two PAGES;
       the two rows below now name those pages, in the strip inside the view and in the sentence. */
-  'rc.view.fullsim': { nl: 'Jaarsimulatie', en: 'Full Simulation' },
   'rc.view.imexp': { nl: 'Import/Export', en: 'Import/Export' },
   'rc.view.consprod': { nl: 'Consumptie/Productie', en: 'Consumption/Production' },
   'rc.view.selfcons': { nl: 'Zelfconsumptie', en: 'Self-consumption' },
@@ -1422,10 +1416,11 @@ export const LABELS = {
   'rc.cell.locked': { nl: '{dim}: {value} — vast voor {chart}', en: '{dim}: {value} — fixed for {chart}' },
   'rc.cell.off': { nl: '{dim}: niet van toepassing op {chart}', en: '{dim}: does not apply to {chart}' },
   'rc.opt.notAvailable': { nl: 'Niet beschikbaar', en: 'Not available' },
-  /* remake — the scope band above the column: WHAT these numbers describe, and the way back to the area. */
+  /* remake — the scope band above the column: WHAT these numbers describe, and the way into that
+     connection's own portal. */
   'rc.scope.connection': { nl: 'Aansluiting {id}', en: 'Connection {id}' },
   'rc.scope.building': { nl: 'Pandtotaal over {count} aansluitingen', en: 'Building total over {count} connections' },
-  'rc.scope.backToArea': { nl: 'Terug naar het hele gebied', en: 'Back to the whole area' },
+  'rc.scope.toPortal': { nl: 'Ga naar het bedrijfsportaal', en: 'Go to the company portal' },
   'rc.scope.notHere': { nl: '{label} — niet te beantwoorden voor deze selectie', en: '{label} — cannot be answered for this selection' },
   'rc.opt.noData': { nl: '{label} — nog geen engine-data', en: '{label} — no engine data yet' },
   'rc.mode.dead': { nl: '{label} — niet beschikbaar: nog geen grafieken met data', en: '{label} — not available: no charts with data yet' },

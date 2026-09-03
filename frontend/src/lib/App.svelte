@@ -3,7 +3,6 @@
   import './app.css'
   import { initTheme } from './theme.svelte.js'
   import { initLang } from './i18n/lang.svelte'
-  import SegmentedControl from './components/common/SegmentedControl.svelte'
   import Panel from './components/common/Panel.svelte'
   import ControlPanel from './components/input/ControlPanel.svelte'
   import ResultsPanel from './components/output/ResultsPanel.svelte'
@@ -1744,26 +1743,28 @@
                     onback={() => (scopeSel = null)}
                     onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
       {:else}
-        {#if companyAvailable && rightView !== 'company'}
-          <!-- View picker, only for a company connection: the connection itself, or the company screen.
-               Hidden once the company portal is open, since that's a full screen with its own back button. -->
-          <div class="mb-3">
-            <SegmentedControl
-              size="sm"
-              ariaLabel={t('app.gcView.aria')}
-              testid="company-view-switch"
-              value={rightView}
-              onselect={(view) => (rightView = view)}
-              options={[{ value: 'scope', label: t('app.gcView.connection') }, { value: 'company', label: t('app.gcView.company') }]} />
-          </div>
-        {/if}
+        <!-- NO VIEW PICKER. A company connection used to put a two-segment switch (Aansluiting /
+             Bedrijfsscherm) above this column, which is a control that says what you are looking at in a
+             column whose own scope band already says it. The portal is reached from that band instead —
+             "Ga naar het bedrijfsportaal", one line down, on the connection it names. -->
         {#if companyAvailable && rightView === 'company'}
           <!-- `results` is this connection's own ResultsData: `resultsScope` is already `{kind:'gc', id}`
                whenever the portal can be open, so its chart board reads what this column would have drawn
                and nothing is fetched twice. -->
-          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {results} {busy}
-                        onback={() => { rightView = 'scope'; scopeSel = null }}
+          <!-- `areaStaged`/`onrunarea`: the portal's own run button is the calculate module of the main
+               screen, and one press has to answer for both screens — this hands it what is staged out
+               here and the way to run it, so the count it shows is every change the press will
+               simulate.
+
+               LEAVING THE PORTAL KEEPS THE CONNECTION. `onback` used to drop `scopeSel` as well, which
+               threw away the selection on the way out: the results column fell back to the whole area, and
+               the scope band — the connection's name and the way back into its portal — went with it. The
+               way out of the portal is a way back to the connection you were looking at, not a way to
+               deselect it; clicking the map away from it is what deselects. -->
+          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {results} {busy} areaStaged={unrun}
+                        onback={() => (rightView = 'scope')}
                         onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
+                        onrunarea={runCalculation}
                         onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
         {:else if customGcAwaitingResults}
           <section class="lux-panel p-4" data-testid="customgc-no-results">
@@ -1778,7 +1779,7 @@
                `unrun` and `runCalculation` directly from App — see `showCalcBar` above. -->
           <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
                         highlightId={selectedGcId} {baseline}
-                        onback={() => { buildingSel = null; selectedGcId = null; scopeSel = null }} />
+                        onportal={companyAvailable ? () => (rightView = 'company') : undefined} />
         {:else}
           <!-- The first read is still in flight, or it failed (the reason is in the console). -->
           <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
