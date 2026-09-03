@@ -180,6 +180,60 @@ function axisBase() {
     splitLine: { lineStyle: { color: border, opacity: 0.6 } },
   }
 }
+
+/**
+ * THE UNIT DOWN THE SIDE OF THE PICTURE, NOT ABOVE IT (Auke).
+ *
+ * ECharts hangs an axis name at the END of its axis, which on a y axis is a horizontal word floating over
+ * the top tick. Two things are wrong with it there: it is read BEFORE the scale it names, and it shares
+ * that line with whatever the panel already puts on top — the reading tools, a legend, the first label.
+ *
+ * A quarter-turn anti-clockwise and halfway up the axis is how a scale is normally titled: the word runs
+ * bottom-to-top beside its own numbers, out of the picture's way, and cannot be mistaken for a heading.
+ *
+ * IT COSTS HORIZONTAL ROOM, WHICH IT DID NOT COST BEFORE. Hanging over the top of the axis, the name took
+ * none; upright it needs a column of its own beside the tick labels. So every grid drawing one widens its
+ * margin by Y_NAME_ROOM — `withNameRoom(labelRoom)` — and the name is centred in the band that adds:
+ * `nameGap` is measured outwards from the axis line, so it is the label room plus half the new band.
+ *
+ * The margin a caller passes is therefore the room its TICK LABELS need, which is what these grids were
+ * always written with. Getting the two out of step is the one way to make them collide, so they are always
+ * written as a pair: `grid.left: withNameRoom(N)` against `yUnit(unit, N)`.
+ */
+const Y_NAME_ROOM = 18
+const withNameRoom = (labelRoom: number): number => labelRoom + Y_NAME_ROOM
+/** The tick-label format those two axes use, named so the measurement and the axis cannot drift apart. */
+const nlInt = (value: number): string => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 })
+function yUnit(name: string, labelRoom: number) {
+  return {
+    name,
+    nameLocation: 'middle',
+    nameRotate: 90,
+    nameGap: labelRoom + Y_NAME_ROOM / 2,
+    nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() },
+  }
+}
+/**
+ * The same pair, for the two grids that size their own margin (`containLabel`).
+ *
+ * There the label room is not a number in this file — ECharts measures the drawn labels and grows the
+ * margin to fit them — so a static `nameGap` cannot be right: too small and the word lands on the numbers,
+ * too large and it falls off the left edge of the canvas. Measuring the widest label the axis can draw
+ * gives the same number ECharts will arrive at, close enough to place the word against.
+ *
+ * `max` is the top of the data, and a tick label is a round number at or below it, so its formatted width
+ * is an upper bound on every tick — which is the direction that is safe to be wrong in.
+ */
+let measureCtx: CanvasRenderingContext2D | null | undefined
+function textWidth(text: string): number {
+  if (measureCtx === undefined) measureCtx = document.createElement('canvas').getContext('2d')
+  if (!measureCtx) return text.length * 7          // no 2d context (jsdom, a blocked canvas): estimate
+  measureCtx.font = `${chartFontSize()}px ${cssVar('--lux-font-body')}`
+  return Math.ceil(measureCtx.measureText(text).width)
+}
+/** The tick-label room of a value axis whose grid measures itself, as `yUnit`'s second argument wants it. */
+const labelRoomFor = (max: number, format: (value: number) => string): number =>
+  textWidth(format(max)) + 8                       // + ECharts' own 8px gap between labels and axis line
 function tooltipBase() {
   return {
     trigger: 'axis',
@@ -492,7 +546,7 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData, ran
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 60, right: 16, top: 12, bottom: 46 },
+    grid: { left: withNameRoom(60), right: 16, top: 12, bottom: 46 },
     // Draggable period selector (no wheel-zoom, so it doesn't hijack page scroll); dragging inside pans once zoomed in.
     dataZoom: [
       {
@@ -522,7 +576,7 @@ export function yearBalanceOption(data: YearBalanceData, caps?: NetLoadData, ran
       },
     },
     xAxis: timeXAxis(0, 8760, range),
-    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    yAxis: { type: 'value', ...yUnit('kW', 60), ...axisBase() },
     series: [
       // Two clamped area series instead of a visualMap (which crashes on a line): below-zero = teruglevering
       // (green), above-zero = afname (red). Meaning is carried by position (above/below zero) + tooltip text +
@@ -551,14 +605,14 @@ export function weekOption(week: WeekSlice | undefined | null) {
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 56, right: 16, top: 16, bottom: 26 },
+    grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
     legend: { show: false },
     tooltip: { ...tooltipBase(), valueFormatter: (value: number) => `${Math.round(value)} kW` },
     xAxis: {
       type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (hour: number) => days[Math.round(hour / 24) % 7] || '' },
     },
-    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    yAxis: { type: 'value', ...yUnit('kW', 56), ...axisBase() },
     series: [
       { name: t('chart.series.production'), type: 'line', data: production, showSymbol: false, lineStyle: { width: 1.8, color: cssVar('--dv-cat-1') } },
       { name: t('chart.series.consumption'), type: 'line', data: consumption, showSymbol: false, lineStyle: { width: 1.8, color: cssVar('--dv-cat-4'), type: 'dashed' } },
@@ -716,7 +770,7 @@ export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadM
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 64, right: 16, top: 16, bottom: 30 },
+    grid: { left: withNameRoom(64), right: 16, top: 16, bottom: 30 },
     // The chart's OWN legend names the curves only. The two limits are real series now, so without this they
     // would appear here too; they are switched from the legend UNDER the chart instead, which is where every
     // other row of this card lives.
@@ -734,7 +788,7 @@ export function netLoadOption(nl: NetLoadData | undefined | null, mode: NetLoadM
       nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() }, ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (value: number) => uur(value) },
     },
-    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    yAxis: { type: 'value', ...yUnit('kW', 64), ...axisBase() },
     series: [...series, ...capSeries],
   }
 }
@@ -788,7 +842,7 @@ export function batterySocOption(batteries: BatteriesData | undefined | null, mo
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 52, right: 16, top: 14, bottom: 26 },
+    grid: { left: withNameRoom(52), right: 16, top: 14, bottom: 26 },
     tooltip: {
       ...tooltipBase(),
       formatter: (params: Array<{ value: [number, number] }>) => {
@@ -801,7 +855,7 @@ export function batterySocOption(batteries: BatteriesData | undefined | null, mo
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: xFormatter },
     },
     yAxis: {
-      type: 'value', min: 0, max: 1, name: 'SOC', nameTextStyle: { color: cssVar('--lux-text-faint') },
+      type: 'value', min: 0, max: 1, ...yUnit('SOC', 52),
       ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (value: number) => `${Math.round(value * 100)}%` },
     },
@@ -834,14 +888,14 @@ export function batteryWeekLoadOption(week: BatteryWeek | undefined | null, caps
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 60, right: 16, top: 26, bottom: 26 },
+    grid: { left: withNameRoom(60), right: 16, top: 26, bottom: 26 },
     legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: { ...tooltipBase(), valueFormatter: (value: number) => `${Math.round(value)} kW` },
     xAxis: {
       type: 'value', min: 0, max: 168, interval: 24, ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (hour: number) => (hour >= 168 ? '' : `d${Math.round(hour / 24) + 1}`) },
     },
-    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    yAxis: { type: 'value', ...yUnit('kW', 60), ...axisBase() },
     // Series order: the capacity envelope first, then the (thicker) net-power line on top.
     series: [
       { name: deliveryLabel, type: 'line', showSymbol: false, data: toXY(weekData.deliveryCapacity_kW),
@@ -910,15 +964,15 @@ export function co2MonthlyOption(co2: Co2Data | undefined | null, selected: Co2S
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 56, right: 16, top: 14, bottom: 26 },
+    grid: { left: withNameRoom(56), right: 16, top: 14, bottom: 26 },
     tooltip: {
       ...tooltipBase(),
       valueFormatter: (value: number) => `${value.toLocaleString('nl-NL', { maximumFractionDigits: 1 })} ton`,
     },
     xAxis: { type: 'category', data: CO2_MONTHS(), ...axisBase(), splitLine: { show: false } },
     yAxis: {
-      type: 'value', min: 0, max: maxTon > 0 ? maxTon : 1, name: 'ton CO₂',
-      nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase(),
+      type: 'value', min: 0, max: maxTon > 0 ? maxTon : 1, ...yUnit('ton CO₂', 56),
+      ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
         formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 1 }) },
     },
@@ -1028,18 +1082,18 @@ export function energyCostsOption(costs: EnergyCostsData | undefined | null, sel
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 64, right: 64, top: 26, bottom: 26 },
+    grid: { left: withNameRoom(64), right: withNameRoom(64), top: 26, bottom: 26 },
     legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: { ...tooltipBase(), valueFormatter: (value: number) => eur(value) },
     xAxis: { type: 'category', data: MONTHS, ...axisBase(), splitLine: { show: false } },
     yAxis: [
       { // bar axis: fixed scale
-        type: 'value', min: 0, max: maxChart, name: '€', nameTextStyle: { color: cssVar('--lux-text-faint') },
+        type: 'value', min: 0, max: maxChart, ...yUnit('€', 64),
         ...axisBase(),
         axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
       },
       { // net-cost line axis: symmetric −max..max
-        type: 'value', min: -maxChart, max: maxChart, name: t('chart.axis.netEur'), nameTextStyle: { color: cssVar('--lux-text-faint') },
+        type: 'value', min: -maxChart, max: maxChart, ...yUnit(t('chart.axis.netEur'), 64),
         ...axisBase(), splitLine: { show: false },
         axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
       },
@@ -1097,13 +1151,13 @@ export function connectionCostsOption(connectionCosts: ConnectionCostsData | und
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 64, right: 16, top: 44, bottom: 26 },
+    grid: { left: withNameRoom(64), right: 16, top: 44, bottom: 26 },
     legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: { ...tooltipBase(), valueFormatter: (value: number) => eur(value) },
     xAxis: { type: 'category', data: MONTHS, ...axisBase(), splitLine: { show: false } },
     yAxis: {
-      type: 'value', min: 0, max: maxChart > 0 ? maxChart : 1, name: '€',
-      nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase(),
+      type: 'value', min: 0, max: maxChart > 0 ? maxChart : 1, ...yUnit('€', 64),
+      ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
     },
     series: [
@@ -1200,12 +1254,12 @@ export function monthlyBalanceOption(yearBalance_kW: number[] | null | undefined
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 60, right: 16, top: 28, bottom: 26 },
+    grid: { left: withNameRoom(60), right: 16, top: 28, bottom: 26 },
     legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: { ...tooltipBase(), valueFormatter: (value: number) => mwh(value) },
     xAxis: { type: 'category', data: BALANS_MONTHS(), ...axisBase(), splitLine: { show: false } },
     yAxis: {
-      type: 'value', min: 0, name: 'MWh', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase(),
+      type: 'value', min: 0, ...yUnit('MWh', 60), ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) },
     },
     series: [
@@ -1468,7 +1522,7 @@ export function yearFlowsOption(
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 60, right: 16, top: 12, bottom: zoomable ? 46 : 26 },
+    grid: { left: withNameRoom(60), right: 16, top: 12, bottom: zoomable ? 46 : 26 },
     // The time bar exists only where there is something finer to reach — see the header note.
     dataZoom: zoomable
       ? [
@@ -1498,7 +1552,7 @@ export function yearFlowsOption(
     // whole year and lets the handles do the windowing. Both halves are handed the same `range`, so both
     // label to the same precision either way.
     xAxis: timeXAxis(!bar && range ? range.min : 0, !bar && range ? range.max : hours, range),
-    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    yAxis: { type: 'value', ...yUnit('kW', 60), ...axisBase() },
     series: picked.map((flow) => ({
       name: assetFlowLabel(flow.category as string),
       type: 'line',
@@ -1548,7 +1602,7 @@ function stackedFlowOption(
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 56, right: 16, top: 16, bottom: 26 },
+    grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
     legend: { show: false },
     tooltip: {
       ...tooltipBase(),
@@ -1562,7 +1616,7 @@ function stackedFlowOption(
       },
     },
     xAxis,
-    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    yAxis: { type: 'value', ...yUnit('kW', 56), ...axisBase() },
     series: picked.map((flow) => ({
       name: assetFlowLabel(flow.category as string),
       type: 'line',
@@ -1675,7 +1729,7 @@ export function gtoOption(gto: GtoData | null | undefined) {
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 8, right: 20, top: 30, bottom: 30, containLabel: true },
+    grid: { left: Y_NAME_ROOM, right: 20, top: 30, bottom: 30, containLabel: true },
     legend: { top: 0, textStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() } },
     tooltip: {
       ...tooltipBase(),
@@ -1684,10 +1738,10 @@ export function gtoOption(gto: GtoData | null | undefined) {
     },
     xAxis: { type: 'category', data: cats, ...axisBase(), splitLine: { show: false },
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), interval: 0 } },
-    yAxis: { type: 'value', min: 0, name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() },
+    yAxis: { type: 'value', min: 0, ...yUnit('kW', labelRoomFor(Math.max(...delivery, ...feedin), nlInt)),
       ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
-        formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) } },
+        formatter: nlInt } },
     series: [
       { name: 'afname', type: 'bar', data: delivery, itemStyle: { color: cssVar('--dv-cat-4'), decal: decal(0) }, barMaxWidth: 40 },
       { name: 'teruglevering', type: 'bar', data: feedin, itemStyle: { color: cssVar('--dv-pv'), decal: decal(1) }, barMaxWidth: 40 },
@@ -1712,14 +1766,14 @@ export function gelijktijdigheidOption(gelijk: GelijktijdigheidData | null | und
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 8, right: 20, top: 20, bottom: 24, containLabel: true },
+    grid: { left: Y_NAME_ROOM, right: 20, top: 20, bottom: 24, containLabel: true },
     tooltip: { ...tooltipBase(), formatter: (point: { name: string; value: number }) => `${point.name}: ${mwh(point.value)}` },
     xAxis: { type: 'category', data: rows.map((row) => row.label), ...axisBase(), splitLine: { show: false },
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), interval: 0 } },
-    yAxis: { type: 'value', min: 0, name: t('chart.axis.mwhPerYear'),
-      nameTextStyle: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize() }, ...axisBase(),
+    yAxis: { type: 'value', min: 0, ...yUnit(t('chart.axis.mwhPerYear'), labelRoomFor(Math.max(...rows.map((row) => row.value)), nlInt)),
+      ...axisBase(),
       axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(),
-        formatter: (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 0 }) } },
+        formatter: nlInt } },
     series: [{
       type: 'bar', barMaxWidth: 56,
       data: rows.map((row, i) => ({ value: row.value, itemStyle: { color: row.color, decal: decal(i) } })),
@@ -1761,11 +1815,11 @@ export function weekSeriesOption(
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 56, right: 16, top: 16, bottom: 26 },
+    grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
     legend: { show: false },
     tooltip: { ...tooltipBase(), valueFormatter: (value: number) => `${Math.round(value)} kW` },
     xAxis: weekAxis(startHour, range),
-    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    yAxis: { type: 'value', ...yUnit('kW', 56), ...axisBase() },
     series: [{
       name: isProd ? 'productie' : 'verbruik',
       type: 'line',
@@ -1824,7 +1878,7 @@ function stackedMembersOption(
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 56, right: 16, top: 16, bottom: 26 },
+    grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
     legend: { show: false },
     tooltip: {
       ...tooltipBase(),
@@ -1843,7 +1897,7 @@ function stackedMembersOption(
       },
     },
     xAxis,
-    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    yAxis: { type: 'value', ...yUnit('kW', 56), ...axisBase() },
     series: members.map((member, i) => ({
       name: seriesName.member(member.id),
       type: 'line',
@@ -2253,11 +2307,11 @@ export function dayOption(week: WeekSlice | undefined | null, dayIndex: number) 
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 56, right: 16, top: 16, bottom: 26 },
+    grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
     legend: { show: false },
     tooltip: { ...tooltipBase(), valueFormatter: (value: number) => `${Math.round(value)} kW` },
     xAxis: dayAxis(),
-    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    yAxis: { type: 'value', ...yUnit('kW', 56), ...axisBase() },
     series: [
       { name: 'productie', type: 'line', data: dayXY(slice.production_kW), showSymbol: false,
         lineStyle: { width: 1.8, color: cssVar('--dv-cat-1') } },
@@ -2279,11 +2333,11 @@ export function daySeriesOption(
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 56, right: 16, top: 16, bottom: 26 },
+    grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
     legend: { show: false },
     tooltip: { ...tooltipBase(), valueFormatter: (value: number) => `${Math.round(value)} kW` },
     xAxis: dayAxis(origin, range),
-    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    yAxis: { type: 'value', ...yUnit('kW', 56), ...axisBase() },
     series: [{
       name: isProd ? 'productie' : 'verbruik',
       type: 'line',
@@ -2327,7 +2381,7 @@ export function windowBalanceOption(yearBalance_kW: number[] | null | undefined,
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 60, right: 16, top: 16, bottom: 26 },
+    grid: { left: withNameRoom(60), right: 16, top: 16, bottom: 26 },
     legend: { show: false },
     tooltip: {
       ...tooltipBase(),
@@ -2337,7 +2391,7 @@ export function windowBalanceOption(yearBalance_kW: number[] | null | undefined,
       },
     },
     xAxis,
-    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    yAxis: { type: 'value', ...yUnit('kW', 60), ...axisBase() },
     series: [
       { name: seriesName.feedin(), type: 'line', showSymbol: false,
         data: points.map(([x, y]) => [x, Math.min(y, 0)]),
@@ -2368,7 +2422,7 @@ export function dayBalanceOption(
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: 60, right: 16, top: 16, bottom: 26 },
+    grid: { left: withNameRoom(60), right: 16, top: 16, bottom: 26 },
     legend: { show: false },
     tooltip: {
       ...tooltipBase(),
@@ -2382,7 +2436,7 @@ export function dayBalanceOption(
       },
     },
     xAxis: dayAxis(),
-    yAxis: { type: 'value', name: 'kW', nameTextStyle: { color: cssVar('--lux-text-faint') }, ...axisBase() },
+    yAxis: { type: 'value', ...yUnit('kW', 60), ...axisBase() },
     series: [
       { name: 'teruglevering', type: 'line', showSymbol: false,
         data: points.map(([x, y]) => [x, Math.min(y, 0)]),
