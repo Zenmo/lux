@@ -42,8 +42,7 @@ public class MicroModelTest {
     @Test
     void microModelEngineRuns() {
         double dt = 0.25; // 15-min steps
-        double[] monthStartHours = {0, 744, 1416, 2160, 2880, 3624, 4344, 5088, 5832, 6552, 7296, 8016, 8760};
-        J_TimeParameters tp = new J_TimeParameters(dt, 2023, monthStartHours, 0, 8760, 26, 2);
+        J_TimeParameters tp = new J_TimeParameters(dt, 2023, 0, 8760, 26, 2);
         J_TimeVariables tv = new J_TimeVariables();
         Owner gc = new Owner();
 

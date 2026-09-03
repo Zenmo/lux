@@ -164,17 +164,16 @@ public class EnergyAssetCreator {
 
     /**
      * f_getPreprocessedElectricityConsumptionTotal (Functions.java:2067) — NEW. Pure: annual gross consumption
-     * from annual delivery/feed-in/production (+PV full-load-hours estimate). NB the PV-only branch reads
-     * {@code avgc_data.avgFullLoadHoursPV_hr()}, which is UNPOPULATED in the headless AVGC subset (0.0) — see the
-     * field note in {@link J_AVGC_data}; must be wired before survey parity.
+     * from annual delivery/feed-in/production. The PV-only branch estimates PV yield from the orientation's
+     * normalized production profile (full-load-hours = sum * timestep) via f_getPVTProfilePointer.
      */
-    public double f_getPreprocessedElectricityConsumptionTotal(GridConnection parentGC, double annualElectricityDelivery_kWh, Integer annualElectricityFeedin_kWh, Integer annualElectricityProduction_kWh, Double pvPower_kW, J_AVGC_data avgcData) {
+    public double f_getPreprocessedElectricityConsumptionTotal(GridConnection parentGC, double annualElectricityDelivery_kWh, Integer annualElectricityFeedin_kWh, Integer annualElectricityProduction_kWh, Double pvPower_kW, OL_PVOrientation pvOrientation, EnergyModel energyModel) {
         double annualElectricityConsumption_kWh = 0;
         if (annualElectricityFeedin_kWh != null) {
             if (annualElectricityProduction_kWh != null) {
                 annualElectricityConsumption_kWh = annualElectricityDelivery_kWh - annualElectricityFeedin_kWh + annualElectricityProduction_kWh;
             } else if (pvPower_kW != null && pvPower_kW > 0) {
-                annualElectricityConsumption_kWh = annualElectricityDelivery_kWh - annualElectricityFeedin_kWh + pvPower_kW * avgcData.avgFullLoadHoursPV_hr();
+                annualElectricityConsumption_kWh = annualElectricityDelivery_kWh - annualElectricityFeedin_kWh + pvPower_kW * f_getFullLoadHoursPV_hr(pvOrientation, energyModel);
             } else {
                 annualElectricityConsumption_kWh = annualElectricityDelivery_kWh;
             }
@@ -201,8 +200,7 @@ public class EnergyAssetCreator {
 
 
     /**
-     * f_getPVTProfilePointer (Functions.java:5167). FAITHFUL BUG: the switch has no {@code break} after
-     * EASTWEST, so EASTWEST falls through and always resolves to the 35deg-South profile. Replicated.
+     * f_getPVTProfilePointer (Functions.java:5167). Maps a PV orientation to its normalized production profile.
      */
     public J_ProfilePointer f_getPVTProfilePointer(OL_PVOrientation orientation, EnergyModel energyModel) {
         if (orientation == null) {
@@ -212,7 +210,7 @@ public class EnergyAssetCreator {
         switch (orientation) {
             case EASTWEST:
                 profilePointer = energyModel.pp_PVProduction15DegEastWest_fr;
-                // falls through (no break) -- AnyLogic bug, faithfully replicated
+                break;
             case SOUTH:
                 profilePointer = energyModel.pp_PVProduction35DegSouth_fr;
                 break;
@@ -220,6 +218,11 @@ public class EnergyAssetCreator {
                 break;
         }
         return profilePointer;
+    }
+
+    public double f_getFullLoadHoursPV_hr(OL_PVOrientation orientation, EnergyModel energyModel) {
+        J_ProfilePointer pvProfile = f_getPVTProfilePointer(orientation, energyModel);
+        return Arrays.stream(pvProfile.getAllValues()).sum() * pvProfile.getDataTimeStep_h();
     }
 
     /**

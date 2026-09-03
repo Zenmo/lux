@@ -30,7 +30,7 @@ public class ProfileUpsamplerTest {
     }
 
     private static J_ProfilePointer upsample(double[] hours, double[] values) {
-        J_TimeParameters tp = new J_TimeParameters(0.25, 2023, new double[13], 0, HOURS_PER_YEAR, 0, 0); // only getTimeStep_h() is read
+        J_TimeParameters tp = new J_TimeParameters(0.25, 2023, 0, HOURS_PER_YEAR, 0, 0); // only getTimeStep_h() is read
         return EngineProfileBuilder.f_createProfilePointer("synthetic", hours, values, OL_ProfileUnits.NORMALIZEDPOWER, null, tp);
     }
 

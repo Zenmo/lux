@@ -426,7 +426,8 @@ public class ZormCompanyBuilder {
                     double yearlyElectricityDelivery_kWh = (gridConnection.getElectricity().getAnnualElectricityDemandKwh() != null) ? gridConnection.getElectricity().getAnnualElectricityDemandKwh() : 0;
                     Integer yearlyElectricityFeedin_kWh = gridConnection.getElectricity().getAnnualElectricityFeedIn_kWh();
                     Integer yearlyElectricityProduction_kWh = gridConnection.getElectricity().getAnnualElectricityProduction_kWh();
-                    yearlyElectricityConsumption_kWh = energyAssetCreator.f_getPreprocessedElectricityConsumptionTotal(companyGC, yearlyElectricityDelivery_kWh, yearlyElectricityFeedin_kWh, yearlyElectricityProduction_kWh, pvPower_kW, avgc_data);
+                    OL_PVOrientation surveyPVOrientation = f_getPVOrientationFromZorm(gridConnection.getSupply().getPvOrientation(), avgc_data);
+                    yearlyElectricityConsumption_kWh = energyAssetCreator.f_getPreprocessedElectricityConsumptionTotal(companyGC, yearlyElectricityDelivery_kWh, yearlyElectricityFeedin_kWh, yearlyElectricityProduction_kWh, pvPower_kW, surveyPVOrientation, energyModel);
                     if (yearlyElectricityConsumption_kWh == 0) {
                         // Peak of the default office demand profile, read off the registered engine profile rather
                         // than the raw DB list. Same number: upsampling is linear between hourly nodes, so no

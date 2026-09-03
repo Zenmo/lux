@@ -55,9 +55,9 @@ public class Loader {
     @lombok.Builder.Default
     private final SliderGCBuilder sliderGCBuilder = new SliderGCBuilder();
 
-    //AVGC data builder: Currently contains all hardcoded values used to create the J_AVGC_data class. -> Future will become reader from file.
+    //AVGC data reader: Reads the J_AVGC_data values from the AVGC_data Excel in the shared data_Generic folder.
     @lombok.Builder.Default
-    private final AVGCDataBuilder avgcDataBuilder = new AVGCDataBuilder();
+    private final AVGCDataReader avgcDataReader = new AVGCDataReader();
 
     // The grid layer: the single GridOperator + the GridNode population it owns.
     @lombok.Builder.Default
@@ -106,11 +106,11 @@ public class Loader {
         com.anylogic.engine.Agent.resetRandomStream();
 
         // Load the AVGC data. BEFORE the time parameters.
-        J_AVGC_data avgc_data = avgcDataBuilder.buildAVGCData(project);
+        J_AVGC_data avgc_data = avgcDataReader.buildAVGCData(project);
         energyModel.avgc_data = avgc_data;
 
         //Initialize time parameters/variables
-        initializeTimeParameters(project, energyModel, avgc_data);
+        initializeTimeParameters(project, energyModel);
 
         //Set DefaultHeatingStrategies in Engine
         defaultHeatingStrategySettings.setDefaultHeatingStrategies(energyModel);
@@ -170,16 +170,13 @@ public class Loader {
     /**
      * Time parameters/variables on the engine.
      */
-    protected void initializeTimeParameters(ProjectSettings project, EnergyModel energyModel, J_AVGC_data avgc_data) {
-        double[] monthStartHours = (project.start_year() % 4 == 0) ? avgc_data.leapYearMonthStartHours() : avgc_data.defaultMonthStartHours();
-        
+    protected void initializeTimeParameters(ProjectSettings project, EnergyModel energyModel) {
         energyModel.p_timeParameters = new J_TimeParameters(
-                project.time_step_h(), 
-                project.start_year(), 
-                monthStartHours,
-                project.run_start_time_h(), 
+                project.time_step_h(),
+                project.start_year(),
+                project.run_start_time_h(),
                 project.run_end_time_h(),
-                project.summer_week_number(), 
+                project.summer_week_number(),
                 project.winter_week_number());
 
         energyModel.p_timeVariables = new J_TimeVariables(); // Maybe move to constructor of EnergyModel ?

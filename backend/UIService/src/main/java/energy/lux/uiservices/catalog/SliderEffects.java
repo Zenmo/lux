@@ -1067,8 +1067,7 @@ public final class SliderEffects {
 
     /**
      * f_getPVTProfilePointer (tabElectricity/Functions.java:580). Maps a PV orientation to the engine's
-     * pre-built production profile pointer. (The EASTWEST->SOUTH fall-through bug lives in the LOADER's copy,
-     * not this one — this switch has explicit breaks; kept verbatim so behaviour matches the tab-agent source.)
+     * pre-built production profile pointer.
      */
     static J_ProfilePointer getPVTProfilePointer(EnergyModel em, OL_PVOrientation pvtOrientation, String gridConnectionID) {
         J_ProfilePointer profilePointer = null;

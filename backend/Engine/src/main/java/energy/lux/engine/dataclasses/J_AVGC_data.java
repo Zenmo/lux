@@ -56,16 +56,10 @@ public class J_AVGC_data {
 
     //Electricity assets
     double avgPVPower_kWpm2;
-    double avgAnnualProductionPV_kWhpWp;
-    double avgFullLoadHoursPV_hr;
     double avgRatioRoofPotentialPV;
     double avgSolarFieldPower_kWppha;
     double largestWindTurbine_land_MW;
     OL_PVOrientation defaultPVOrientation;
-
-    //Time
-    double[] defaultMonthStartHours;
-    double[] leapYearMonthStartHours;
 
     //Heat and storage assets
     double avgEfficiencyCHP_thermal_fr;

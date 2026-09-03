@@ -1,5 +1,8 @@
 package energy.lux.loader;
 
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Map;
 
 import com.anylogic.engine.Utilities;
@@ -16,80 +19,81 @@ import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.loader.dataclasses.gridoperatortariffs.GridOperatorTariffsEnexis_2025;
+import energy.lux.loader.datareader.RowReader;
 import energy.lux.loader.ProjectSettings;
 
-public class AVGCDataBuilder {
+public class AVGCDataReader {
 
-    public AVGCDataBuilder() {}
+    protected final String AVGC_DATA_FILE_NAME = "AVGC_data";
+
+    public AVGCDataReader() {}
 
     public J_AVGC_data buildAVGCData(ProjectSettings project) {
+        Map<String, String> avgc = readAVGCValues(project.dataPath());
         J_AVGC_data.J_AVGC_dataBuilder avgcData = J_AVGC_data.builder();
-        avgcData.defaultPVOrientation(OL_PVOrientation.SOUTH);
-        avgcData.defaultMonthStartHours(new double[] {0, 744, 1416, 2160, 2880, 3624, 4344, 5088, 5832, 6552, 7296, 8016});
-        avgcData.leapYearMonthStartHours(new double[] {0, 744, 1440, 2184, 2904, 3648, 4368, 5112, 5856, 6576, 7320, 8040});
-        avgcData.avgUtilityConnectionCapacity_kW(55.0);
-        avgcData.avgHouseConnectionCapacity_kW(17.25);
-        avgcData.avgHouseElectricityConsumption_kWh_yr(2479.0);
-        avgcData.maxAvgHouseElectricityConsumptionOffset_kWhpa(1000.0);
-        avgcData.avgNrOfCarsPerHouse(1.1);
-        avgcData.ratioEVHousePersonalCars(0.05);
+        avgcData.defaultPVOrientation(getEnum(avgc, OL_PVOrientation.class, "defaultPVOrientation"));
+        avgcData.avgUtilityConnectionCapacity_kW(getDouble(avgc, "avgUtilityConnectionCapacity_kW"));
+        avgcData.avgHouseConnectionCapacity_kW(getDouble(avgc, "avgHouseConnectionCapacity_kW"));
+        avgcData.avgHouseElectricityConsumption_kWh_yr(getDouble(avgc, "avgHouseElectricityConsumption_kWh_yr"));
+        avgcData.maxAvgHouseElectricityConsumptionOffset_kWhpa(getDouble(avgc, "maxAvgHouseElectricityConsumptionOffset_kWhpa"));
+        avgcData.avgNrOfCarsPerHouse(getDouble(avgc, "avgNrOfCarsPerHouse"));
+        avgcData.ratioEVHousePersonalCars(getDouble(avgc, "ratioEVHousePersonalCars"));
         avgcData.avgAnnualTravelDistanceSecondVSFirstCar_fr(0.6);
-        avgcData.avgRatioRoofPotentialPV(0.5);
-        avgcData.avgPVPower_kWpm2(0.2);
-        avgcData.avgSolarFieldPower_kWppha(1000.0);
-        avgcData.avgRatioBatteryCapacity_v_Power(2.0);
-        avgcData.largestWindTurbine_land_MW(7.5);
-        avgcData.avgRatioHouseBatteryStorageCapacity_v_PVPower(1.25);
-        avgcData.avgPTPanelSize_m2(4.0);
-        avgcData.v1gProbability(0.8);
-        avgcData.v2gProbability(0.2);
-        avgcData.defaultNrOfSocketsPerCharger(2);
-        avgcData.defaultNrOfVehiclesPerChargerSocket(2);
-        avgcData.avgEVMaxChargePowerCar_kW(11.0);
-        avgcData.avgEVStorageCar_kWh(116.0);
-        avgcData.avgEVEnergyConsumptionCar_kWhpkm(0.16);
-        avgcData.avgEVMaxChargePowerVan_kW(11.0);
-        avgcData.avgEVStorageVan_kWh(200.0);
-        avgcData.avgEVEnergyConsumptionVan_kWhpkm(0.269);
-        avgcData.avgEVMaxChargePowerTruck_kW(200.0);
-        avgcData.avgEVStorageTruck_kWh(500.0);
-        avgcData.avgEVEnergyConsumptionTruck_kWhpkm(1.3);
-        avgcData.avgGasolineConsumptionCar_kWhpkm(8.8 / 15.0);
-        avgcData.avgDieselConsumptionVan_kWhpkm(10.0 / 9.1);
-        avgcData.avgDieselConsumptionTruck_kWhpkm(10.0 / 3.33);
-        avgcData.avgHydrogenConsumptionCar_kWhpkm(0.29);
-        avgcData.avgHydrogenConsumptionVan_kWhpkm(0.47);
-        avgcData.avgHydrogenConsumptionTruck_kWhpkm(2.22);
-        avgcData.avgAnnualTravelDistanceVan_km(22200.0);
-        avgcData.minAnnualTravelDistanceSurveyVehicle_km(1000.0);
-        avgcData.gas_kWhpm3(9.77);
-        avgcData.avgHouseHeatingMethod(OL_GridConnectionHeatingType.GAS_BURNER);
-        avgcData.avgCompanyHeatingMethod(OL_GridConnectionHeatingType.GAS_BURNER);
-        avgcData.avgFullLoadHoursPV_hr(920.0);
-        avgcData.avgCompanyElectricityConsumption_kWhpm2(188.0);
-        avgcData.avgCompanyGasConsumption_m3pm2(7.0);
-        avgcData.avgHouseCookingMethod(OL_HouseholdCookingMethod.GAS);
-        avgcData.avgHouseGasConsumption_m3_yr(1169.0);
-        avgcData.maxAvgHouseGasConsumptionOffset_m3pa(500.0);
-        avgcData.avgSpaceHeatingTotalGasConsumptionShare_fr(0.85);
-        avgcData.avgCookingTotalGasConsumptionShare_fr(0.05);
-        avgcData.avgDHWTotalGasConsumptionShare_fr(0.10);
-        avgcData.PBL_HeatingLossFactor_fr(52.5);
-        avgcData.solarAbsorptionFloorSurfaceScalingFactor_fr(0.04);
-        avgcData.avgEfficiencyGasBurner_fr(0.94);
-        avgcData.avgOutputTemperatureGasBurner_degC(90.0);
-        avgcData.minGasBurnerOutputCapacity_kW(6.0);
-        avgcData.avgCOPHeatpump(4.0);
-        avgcData.avgEfficiencyHeatpump_fr(0.5);
-        avgcData.avgOutputTemperatureElectricHeatpump_degC(40.0);
-        avgcData.avgOutputTemperatureHybridHeatpump_degC(45.0);
-        avgcData.minHeatpumpElectricCapacity_kW(1.2);
-        avgcData.avgEfficiencyCHP_thermal_fr(0.5);
-        avgcData.avgEfficiencyCHP_electric_fr(0.42);
-        avgcData.avgOutputTemperatureCHP_degC(90.0);
-        avgcData.minDistrictHeatingDeliverySetOutputCapacity_kW(25.0);
-        avgcData.avgOutputTemperatureDistrictHeatingDeliverySet_degC(70.0);
-        avgcData.avgEfficiencyDistrictHeatingDeliverySet_fr(0.8);
+        avgcData.avgRatioRoofPotentialPV(getDouble(avgc, "avgRatioRoofPotentialPV"));
+        avgcData.avgPVPower_kWpm2(getDouble(avgc, "avgPVPower_kWpm2"));
+        avgcData.avgSolarFieldPower_kWppha(getDouble(avgc, "avgSolarFieldPower_kWppha"));
+        avgcData.avgRatioBatteryCapacity_v_Power(getDouble(avgc, "avgRatioBatteryCapacity_v_Power"));
+        avgcData.largestWindTurbine_land_MW(getDouble(avgc, "largestWindTurbine_land_MW"));
+        avgcData.avgRatioHouseBatteryStorageCapacity_v_PVPower(getDouble(avgc, "avgRatioHouseBatteryStorageCapacity_v_PVPower"));
+        avgcData.avgPTPanelSize_m2(getDouble(avgc, "avgPTPanelSize_m2"));
+        avgcData.v1gProbability(getDouble(avgc, "v1gProbability"));
+        avgcData.v2gProbability(getDouble(avgc, "v2gProbability"));
+        avgcData.defaultNrOfSocketsPerCharger(getInt(avgc, "defaultNrOfSocketsPerCharger"));
+        avgcData.defaultNrOfVehiclesPerChargerSocket(getInt(avgc, "defaultNrOfVehiclesPerChargerSocket"));
+        avgcData.avgEVMaxChargePowerCar_kW(getDouble(avgc, "avgEVMaxChargePowerCar_kW"));
+        avgcData.avgEVStorageCar_kWh(getDouble(avgc, "avgEVStorageCar_kWh"));
+        avgcData.avgEVEnergyConsumptionCar_kWhpkm(getDouble(avgc, "avgEVEnergyConsumptionCar_kWhpkm"));
+        avgcData.avgEVMaxChargePowerVan_kW(getDouble(avgc, "avgEVMaxChargePowerVan_kW"));
+        avgcData.avgEVStorageVan_kWh(getDouble(avgc, "avgEVStorageVan_kWh"));
+        avgcData.avgEVEnergyConsumptionVan_kWhpkm(getDouble(avgc, "avgEVEnergyConsumptionVan_kWhpkm"));
+        avgcData.avgEVMaxChargePowerTruck_kW(getDouble(avgc, "avgEVMaxChargePowerTruck_kW"));
+        avgcData.avgEVStorageTruck_kWh(getDouble(avgc, "avgEVStorageTruck_kWh"));
+        avgcData.avgEVEnergyConsumptionTruck_kWhpkm(getDouble(avgc, "avgEVEnergyConsumptionTruck_kWhpkm"));
+        avgcData.avgGasolineConsumptionCar_kWhpkm(getDouble(avgc, "avgGasolineConsumptionCar_kWhpkm"));
+        avgcData.avgDieselConsumptionVan_kWhpkm(getDouble(avgc, "avgDieselConsumptionVan_kWhpkm"));
+        avgcData.avgDieselConsumptionTruck_kWhpkm(getDouble(avgc, "avgDieselConsumptionTruck_kWhpkm"));
+        avgcData.avgHydrogenConsumptionCar_kWhpkm(getDouble(avgc, "avgHydrogenConsumptionCar_kWhpkm"));
+        avgcData.avgHydrogenConsumptionVan_kWhpkm(getDouble(avgc, "avgHydrogenConsumptionVan_kWhpkm"));
+        avgcData.avgHydrogenConsumptionTruck_kWhpkm(getDouble(avgc, "avgHydrogenConsumptionTruck_kWhpkm"));
+        avgcData.avgAnnualTravelDistanceVan_km(getDouble(avgc, "avgAnnualTravelDistanceVan_km"));
+        avgcData.minAnnualTravelDistanceSurveyVehicle_km(getDouble(avgc, "minAnnualTravelDistanceSurveyVehicle_km"));
+        avgcData.gas_kWhpm3(getDouble(avgc, "gas_kWhpm3"));
+        avgcData.avgHouseHeatingMethod(getEnum(avgc, OL_GridConnectionHeatingType.class, "avgHouseHeatingMethod"));
+        avgcData.avgCompanyHeatingMethod(getEnum(avgc, OL_GridConnectionHeatingType.class, "avgCompanyHeatingMethod"));
+        avgcData.avgCompanyElectricityConsumption_kWhpm2(getDouble(avgc, "avgCompanyElectricityConsumption_kWhpm2"));
+        avgcData.avgCompanyGasConsumption_m3pm2(getDouble(avgc, "avgCompanyGasConsumption_m3pm2"));
+        avgcData.avgHouseCookingMethod(getEnum(avgc, OL_HouseholdCookingMethod.class, "avgHouseCookingMethod"));
+        avgcData.avgHouseGasConsumption_m3_yr(getDouble(avgc, "avgHouseGasConsumption_m3_yr"));
+        avgcData.maxAvgHouseGasConsumptionOffset_m3pa(getDouble(avgc, "maxAvgHouseGasConsumptionOffset_m3pa"));
+        avgcData.avgSpaceHeatingTotalGasConsumptionShare_fr(getDouble(avgc, "avgSpaceHeatingTotalGasConsumptionShare_fr"));
+        avgcData.avgCookingTotalGasConsumptionShare_fr(getDouble(avgc, "avgCookingTotalGasConsumptionShare_fr"));
+        avgcData.avgDHWTotalGasConsumptionShare_fr(getDouble(avgc, "avgDHWTotalGasConsumptionShare_fr"));
+        avgcData.PBL_HeatingLossFactor_fr(getDouble(avgc, "PBL_HeatingLossFactor_fr"));
+        avgcData.solarAbsorptionFloorSurfaceScalingFactor_fr(getDouble(avgc, "solarAbsorptionFloorSurfaceScalingFactor_fr"));
+        avgcData.avgEfficiencyGasBurner_fr(getDouble(avgc, "avgEfficiencyGasBurner_fr"));
+        avgcData.avgOutputTemperatureGasBurner_degC(getDouble(avgc, "avgOutputTemperatureGasBurner_degC"));
+        avgcData.minGasBurnerOutputCapacity_kW(getDouble(avgc, "minGasBurnerOutputCapacity_kW"));
+        avgcData.avgCOPHeatpump(getDouble(avgc, "avgCOPHeatpump"));
+        avgcData.avgEfficiencyHeatpump_fr(getDouble(avgc, "avgEfficiencyHeatpump_fr"));
+        avgcData.avgOutputTemperatureElectricHeatpump_degC(getDouble(avgc, "avgOutputTemperatureElectricHeatpump_degC"));
+        avgcData.avgOutputTemperatureHybridHeatpump_degC(getDouble(avgc, "avgOutputTemperatureHybridHeatpump_degC"));
+        avgcData.minHeatpumpElectricCapacity_kW(getDouble(avgc, "minHeatpumpElectricCapacity_kW"));
+        avgcData.avgEfficiencyCHP_thermal_fr(getDouble(avgc, "avgEfficiencyCHP_thermal_fr"));
+        avgcData.avgEfficiencyCHP_electric_fr(getDouble(avgc, "avgEfficiencyCHP_electric_fr"));
+        avgcData.avgOutputTemperatureCHP_degC(getDouble(avgc, "avgOutputTemperatureCHP_degC"));
+        avgcData.minDistrictHeatingDeliverySetOutputCapacity_kW(getDouble(avgc, "minDistrictHeatingDeliverySetOutputCapacity_kW"));
+        avgcData.avgOutputTemperatureDistrictHeatingDeliverySet_degC(getDouble(avgc, "avgOutputTemperatureDistrictHeatingDeliverySet_degC"));
+        avgcData.avgEfficiencyDistrictHeatingDeliverySet_fr(getDouble(avgc, "avgEfficiencyDistrictHeatingDeliverySet_fr"));
         avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2(Map.of(
                 OL_GridConnectionInsulationLabel.A, 0.35,
                 OL_GridConnectionInsulationLabel.B, 0.45,
@@ -112,6 +116,38 @@ public class AVGCDataBuilder {
         avgcData.map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh(map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh);
         avgcData.economicAVGC(buildEconomicAvgc(project));
         return avgcData.build();
+    }
+
+    // ---------------------------------------------------------------- AVGC file reading
+
+    protected Map<String, String> readAVGCValues(Path dataPath) {
+        Path file = dataPath.getParent().resolve("data_Generic").resolve(AVGC_DATA_FILE_NAME + ".xlsx");
+        Map<String, String> values = new HashMap<>();
+        try (RowReader r = RowReader.openIfPresent(file)) {
+            while (r.next()) {
+                String name = r.getString("name");
+                if (name != null) values.put(name, r.getString("value"));
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("Failed reading AVGC data from " + file, e);
+        }
+        return values;
+    }
+
+    protected double getDouble(Map<String, String> values, String name) {
+        String s = values.get(name);
+        if (s == null) throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data");
+        return Double.parseDouble(s);
+    }
+
+    protected int getInt(Map<String, String> values, String name) {
+        return (int) Math.round(getDouble(values, name));
+    }
+
+    protected <E extends Enum<E>> E getEnum(Map<String, String> values, Class<E> cls, String name) {
+        String s = values.get(name);
+        if (s == null) throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data");
+        return Enum.valueOf(cls, s);
     }
 
     private static final Map<OL_GridOperator, Map<Integer, Class<? extends I_GridOperatorTariffs>>> map_gridOperatorTarrifs = Map.of(

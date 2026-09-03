@@ -96,8 +96,8 @@ public class CustomGcTest {
 
         J_EAProduction pv = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC);
         assertNotNull(pv, "a solar park has a PV asset");
-        assertEquals(energyModel.avgc_data.p_avgSolarFieldPower_kWppha, pv.getCapacityElectric_kW(),
-                energyModel.avgc_data.p_avgSolarFieldPower_kWppha * AREA_TOLERANCE);
+        assertEquals(energyModel.avgc_data.avgSolarFieldPower_kWppha(), pv.getCapacityElectric_kW(),
+                energyModel.avgc_data.avgSolarFieldPower_kWppha() * AREA_TOLERANCE);
         assertEquals(OL_PVOrientation.SOUTH, park.v_liveAssetsMetaData.PVOrientation);
 
         double expectedContracted_kW = Math.ceil(pv.getCapacityElectric_kW() / 10.0) * 10.0;
@@ -167,7 +167,7 @@ public class CustomGcTest {
         J_EAStorageElectric asset = battery.p_batteryAsset;
         assertNotNull(asset, "a custom battery has a storage asset");
         assertEquals(1000.0, asset.getCapacityElectric_kW(), 1e-9);
-        assertEquals(energyModel.avgc_data.p_avgRatioBatteryCapacity_v_Power * 1000.0, asset.getStorageCapacity_kWh(), 1e-9);
+        assertEquals(energyModel.avgc_data.avgRatioBatteryCapacity_v_Power() * 1000.0, asset.getStorageCapacity_kWh(), 1e-9);
         assertNotNull(battery.f_getBatteryManagement(), "and an operation mode");
         assertEquals(OL_GISObjectType.BATTERY, battery.c_connectedGISObjects.get(0).p_GISObjectType);
     }
@@ -191,7 +191,7 @@ public class CustomGcTest {
         assertEquals("Zonnepark 1", settings.get("name"));
         assertEquals(1.0, readout(settings, "area_ha"), AREA_TOLERANCE);
 
-        double avg = energyModel.avgc_data.p_avgSolarFieldPower_kWppha;
+        double avg = energyModel.avgc_data.avgSolarFieldPower_kWppha();
         Map<String, Object> perHectare = control(settings, CustomGcService.SOLAR_CAPACITY_KWPHA);
         assertEquals((double) (int) (0.8 * avg), num(perHectare, "min"), 1e-9);
         assertEquals((double) (int) (1.2 * avg), num(perHectare, "max"), 1e-9);
@@ -214,7 +214,7 @@ public class CustomGcTest {
 
         Map<String, Object> capacity = control(settings, CustomGcService.WIND_CAPACITY_MW);
         assertEquals(0.1, num(capacity, "min"), 1e-9);
-        assertEquals(energyModel.avgc_data.largestWindTurbine_land_MW, num(capacity, "max"), 1e-9);
+        assertEquals(energyModel.avgc_data.largestWindTurbine_land_MW(), num(capacity, "max"), 1e-9);
         assertEquals(7.5, num(capacity, "max"), 1e-9, "the AVGC default the source states");
         assertEquals(1.0, num(capacity, "value"), 1e-9);
     }
@@ -227,7 +227,7 @@ public class CustomGcTest {
         Map<String, Object> storage = control(settings, CustomGcService.BATTERY_STORAGE_MWH);
         assertEquals(0.2, num(storage, "min"), 1e-9);
         assertEquals(20.0, num(storage, "max"), 1e-9);
-        assertEquals(energyModel.avgc_data.p_avgRatioBatteryCapacity_v_Power, num(storage, "value"), 1e-9);
+        assertEquals(energyModel.avgc_data.avgRatioBatteryCapacity_v_Power(), num(storage, "value"), 1e-9);
 
         Map<String, Object> algorithm = control(settings, CustomGcService.BATTERY_ALGORITHM);
         assertEquals(List.of("Zelfverbruik", "Peak shaving", "Prijssturing"), algorithm.get("options"));
@@ -305,7 +305,7 @@ public class CustomGcTest {
     @Test
     void aBatterysStorageDragsItsChargePowerAlongButNotTheOtherWayRound() {
         GridConnection battery = service.addBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
-        double ratio = energyModel.avgc_data.p_avgRatioBatteryCapacity_v_Power;
+        double ratio = energyModel.avgc_data.avgRatioBatteryCapacity_v_Power();
 
         service.apply(energyModel, battery.p_gridConnectionID, Map.of(CustomGcService.BATTERY_STORAGE_MWH, 10.0));
         J_EAStorageElectric asset = battery.p_batteryAsset;
@@ -349,7 +349,7 @@ public class CustomGcTest {
 
         GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         double added_ha = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC).getCapacityElectric_kW()
-                / energyModel.avgc_data.p_avgSolarFieldPower_kWppha;
+                / energyModel.avgc_data.avgSolarFieldPower_kWppha();
 
         Map<String, Object> after = collectiveSlider(catalog, "large_scale_pv_ha");
         assertEquals(minBefore + added_ha, num(after, "min"), 1e-6);
@@ -363,7 +363,7 @@ public class CustomGcTest {
         double minBefore = num(collectiveSlider(catalog, "grid_batteries_mwh"), "min");
 
         service.addBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
-        double added_MWh = energyModel.avgc_data.p_avgRatioBatteryCapacity_v_Power * 1000.0 / 1000.0;
+        double added_MWh = energyModel.avgc_data.avgRatioBatteryCapacity_v_Power() * 1000.0 / 1000.0;
 
         assertEquals(minBefore + added_MWh, num(collectiveSlider(catalog, "grid_batteries_mwh"), "min"), 1e-6);
     }
