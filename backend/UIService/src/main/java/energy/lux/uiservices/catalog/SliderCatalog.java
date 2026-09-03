@@ -5,10 +5,11 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I_CurtailManagement;
 import energy.lux.engine.optionlists.*;
-import energy.lux.engine.utils.GISUtil;
 import energy.lux.loader.ProjectSettings;
 import energy.lux.uiservices.scenario.VehicleScenario;
 import energy.lux.loader.temporary.LoaderRandom;
+import energy.lux.uiservices.inputs.SliderKind;
+
 import java.util.*;
 import java.util.stream.Collectors;
 

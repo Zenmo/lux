@@ -1,6 +1,8 @@
 package energy.lux.uiservices.catalog;
 
 import energy.lux.engine.EnergyModel;
+import energy.lux.uiservices.inputs.SliderKind;
+
 import java.util.*;
 
 /**
