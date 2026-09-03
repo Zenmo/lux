@@ -278,7 +278,7 @@
   $effect(() => () => stopAutoScroll())
 </script>
 
-<div class="cb" ondragend={endDrag}>
+<div class="cb">
   <!-- THE BAR AT REST is one button. Opened, it is the main dashboard's bar plus two cells of its own:
        the one that puts the composed chart on the board, and the one that closes without adding. -->
   {#if barOpen}
@@ -315,7 +315,7 @@
     <p class="cb__empty" data-testid="board-empty">{t('board.empty')}</p>
   {:else}
     <div class="cb__rows" role="list" aria-label={t('board.region')} bind:this={rowsEl}
-         ondragover={(e) => (dragY = e.clientY)}>
+         ondragover={(e) => (dragY = e.clientY)} ondragend={endDrag}>
       {#each rows as row, r (row.map((c) => c.uid).join('|'))}
         <!-- The seam above every row, and one more after the last: dropping here puts the card at the place
              in the list where that row starts. It is `aria-hidden` and not reachable by keyboard on purpose

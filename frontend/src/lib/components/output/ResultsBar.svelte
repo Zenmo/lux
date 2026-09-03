@@ -108,11 +108,11 @@
    * A Weergave row names a view and, where the view has pages, the page inside it — so hovering and clicking
    * one moves both halves at once. Otherwise the same preview-then-commit as every other option.
    */
-  function previewViewPage(view: string, page: string | null): void {
+  function previewViewPage(view: string | null, page: string | null): void {
     const next = pickViewPage(view, page, sel, ctx)
     if (!sameSel(next, sel)) onpreview(next)
   }
-  function commitViewPage(view: string, page: string | null): void {
+  function commitViewPage(view: string | null, page: string | null): void {
     oncommit(pickViewPage(view, page, sel, ctx))
     closePanel()
   }
@@ -167,7 +167,7 @@
    * became a period). A chart that does have views still names both halves, joined here the way
    * `paneHeading` joins its two.
    */
-  const viewOpts = $derived.by<Array<{ id: string; view: string; page: string | null; label: string; iconName: string; on: boolean; dead: boolean }>>(() => {
+  const viewOpts = $derived.by<Array<{ id: string; view: string | null; page: string | null; label: string; iconName: string; on: boolean; dead: boolean }>>(() => {
     if (openDim !== 'chart') return []
     const here = viewOptId(sel)
     return viewOptionsFor(sel, ctx).map((o) => ({

@@ -7,13 +7,6 @@
       "runtimeArgs": ["run", "dev"],
       "cwd": "demo/frontend",
       "port": 5173
-    },
-    {
-      "name": "design-v22",
-      "runtimeExecutable": "node",
-      "runtimeArgs": ["serve.mjs"],
-      "cwd": "new_ui_design",
-      "port": 5184
     }
   ]
 }
