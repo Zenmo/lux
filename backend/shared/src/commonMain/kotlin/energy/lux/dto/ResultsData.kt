@@ -78,9 +78,11 @@ data class MemberSlices(
  * The scope a [ResultsData] describes.
  *
  * The results column draws the same charts for the whole area, for one grid connection and for a building
- * total, because those three differ only in which `J_RapidRunData` the engine reads. This block is how the
- * payload says which of the three it is — and, in [notApplicable], which blocks that scope structurally
- * cannot produce, so the column can strike those charts through instead of showing an empty picture.
+ * total, because those three differ only in which `J_RapidRunData` the engine reads. A grid node is the
+ * fourth, and the one that is not like the others: it has no `J_RapidRunData` at all, so of the blocks below
+ * it fills only the two its own metering can answer. This block is how the payload says which of the four it
+ * is — and, in [notApplicable], which blocks that scope structurally cannot produce, so the column can
+ * strike those charts through instead of showing an empty picture.
  *
  * [notApplicable] names fields of [ResultsData], not charts: the server describes its own payload and the
  * frontend registry maps chart to field. A block being absent is NOT the same statement — `batteries` is null
@@ -89,9 +91,12 @@ data class MemberSlices(
 @JsExport
 @Serializable
 data class ResultsScope(
-    /** `model` = the whole area, `gc` = one grid connection, `coop` = a building total over several. */
+    /**
+     * `model` = the whole area, `gc` = one grid connection, `coop` = a building total over several,
+     * `node` = one transformer/station.
+     */
     val kind: String = MODEL,
-    /** The connection id, or the building (pand) id a coop was built over. Null at area scope. */
+    /** The connection id, the building (pand) id a coop was built over, or the node id. Null at area scope. */
     val id: String? = null,
     /** What the column's header prints — an address where the engine has one, else the id. */
     val label: String = "",
@@ -99,11 +104,29 @@ data class ResultsScope(
     val memberIds: Array<String> = emptyArray(),
     /** Fields of [ResultsData] this scope cannot produce. See the class note. */
     val notApplicable: Array<String> = emptyArray(),
+    /**
+     * NODE scope: the grid-node type CODE — `LVLV`, `MVLV`, `MVMV`, `HVMV`, `HVHV` or `HT`. Null at every
+     * other scope.
+     *
+     * A code and not a name on purpose: the Dutch and English words for these ("MS/LS-transformator",
+     * "MV/LV transformer") are rows of the frontend's own string table, and a server that emitted UI text
+     * would be a second place they could be changed.
+     */
+    val nodeType: String? = null,
+    /**
+     * The energy carrier this scope meters, when it meters exactly ONE — a grid node, which is either an
+     * electricity node or a heat node. Null at every scope that spans carriers, which is every other one.
+     *
+     * The results column reads this as the carrier it may not offer a choice about: at node scope the
+     * carrier is not a reading of the data, it is a property of the thing being read.
+     */
+    val carrier: String? = null,
 ) {
     companion object {
         const val MODEL = "model"
         const val GC = "gc"
         const val COOP = "coop"
+        const val NODE = "node"
     }
 }
 

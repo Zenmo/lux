@@ -19,7 +19,7 @@
   import { chartsNotApplicable } from '../../results'
   import { icon } from '../../resultsIcons'
   import { DEFAULT_SEL, type Sel, type DimCtx, ensure, pick, sameSel, chartOptions } from '../../resultsBar'
-  import { ctxOf, type UiData, type KpiRows } from '../../resultsUi'
+  import { ctxOf, nodeTypeName, type UiData, type KpiRows } from '../../resultsUi'
 
   let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false,
     unrun = 0, onportal = undefined }:
@@ -48,7 +48,11 @@
   const scopeTitle = $derived<string>(
     scopeKind === 'gc' ? tf('rc.scope.connection', { id: scopeId })
       : scopeKind === 'coop' ? tf('rc.scope.building', { count: String(scopeMembers) })
-        : '',
+        // A transformer is named by its KIND and its id ("MS/LS-transformator SF-TR1"): the id alone is a
+        // code off the grid data, and which layer of the grid you are standing on is the first thing the
+        // numbers below depend on (issue #149).
+        : scopeKind === 'node' ? tf('rc.scope.node', { type: nodeTypeName(data.scope?.nodeType ?? ''), id: scopeId })
+          : '',
   )
   const isFullYear = $derived((data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760)
   const ctx = $derived<DimCtx>(ctxOf(data))
@@ -103,7 +107,7 @@
        the column is about outranks what it is waiting for. -->
   {#if !isAreaScope}
     <div class="rc-band rc-band--scope">
-      <span class="rc-band__mark" aria-hidden="true">{@html icon(scopeKind === 'coop' ? 'totals' : 'bolt', 18)}</span>
+      <span class="rc-band__mark" aria-hidden="true">{@html icon(scopeKind === 'coop' ? 'totals' : scopeKind === 'node' ? 'grid' : 'bolt', 18)}</span>
       <span class="rc-scope__what">{scopeTitle}</span>
       {#if onportal}
         <button type="button" class="rc-scope__portal" onclick={onportal}

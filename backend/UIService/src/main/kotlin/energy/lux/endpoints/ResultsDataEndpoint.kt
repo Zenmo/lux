@@ -16,16 +16,18 @@ import org.http4k.routing.bind
 /**
  * `GET /results-data?dataset=…&scope=…` — everything the results column draws, as one typed [ResultsData].
  *
- * Three scopes, one shape, one route:
+ * Four scopes, one shape, one route:
  * ```
  * /results-data                                  the whole area (the default)
  * /results-data?scope=gc&id=SF1                  one grid connection
  * /results-data?scope=coop&id=<pand>&ids=A,B,C   a building total over several connections
+ * /results-data?scope=node&id=SF-TR1             one transformer/station
  * ```
- * They are one route rather than three because they are one screen: the results column redraws itself around
+ * They are one route rather than four because they are one screen: the results column redraws itself around
  * whichever scope was last picked, and the charts, the key figures and the selector are identical in all
- * three. What differs is which rapid-run object the engine reads and which blocks that scope can produce —
- * and the payload says both, in its `scope` block.
+ * four. What differs is which rapid-run object the engine reads and which blocks that scope can produce —
+ * and the payload says both, in its `scope` block. A grid node has no rapid-run object at all, which is why
+ * it is the scope with the shortest answer and the longest `notApplicable`.
  *
  * One endpoint per chart would also have been wrong for the same reason as before: the column re-reads after
  * every recompute, and its selector has to know which blocks carry data before the user picks anything.
@@ -45,7 +47,8 @@ class ResultsDataEndpoint : SessionSpecificEndpoint {
         val body = try {
             simulationSession.getResultsData(scopeRequest)
         } catch (e: IllegalArgumentException) {
-            // The session throws this for an unknown connection id and for a coop that cannot be built.
+            // The session throws this for an unknown connection or node id, and for a coop that cannot be
+            // built.
             return Response(NOT_FOUND).body(e.message ?: "unknown scope")
         }
         return Response(OK).body(resultsJson.encodeToString(ResultsData.serializer(), body))
@@ -67,6 +70,9 @@ class ResultsDataEndpoint : SessionSpecificEndpoint {
                 if (ids.size < 2) throw IllegalArgumentException("scope=coop needs at least 2 ids, got ${ids.size}")
                 ResultsScopeRequest.Coop(request.query("id"), ids)
             }
+            ResultsScope.NODE -> ResultsScopeRequest.Node(
+                request.query("id") ?: throw IllegalArgumentException("scope=node needs 'id'"),
+            )
             else -> throw IllegalArgumentException("unknown scope: $kind")
         }
 }

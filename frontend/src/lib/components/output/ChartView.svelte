@@ -164,7 +164,11 @@
   // Only electricity carries a time series in the payload (charts.ts R1 header: gas, fuel, heat and hydrogen
   // have year totals and month sums, nothing per quarter hour). The carrier is choosable on all three views,
   // so the two that cannot be drawn say so instead of borrowing the electricity curve.
-  const profHasSeries = $derived(sel.carrier === 'ELECTRICITY')
+  //
+  // ...unless the scope meters ONE carrier, in which case the series it carries is in that carrier and the
+  // question is whether the selection is standing on it. A heat node's balance is a heat series, and the
+  // `?? 'ELECTRICITY'` is what keeps that from changing anything at the three scopes that span carriers.
+  const profHasSeries = $derived(sel.carrier === (data.scope?.carrier ?? 'ELECTRICITY'))
   // ---- the YEAR profile -----------------------------------------------------------------------------------
   // Consumptie/Productie over a year draws from the payload's ASSET-FLOW accumulators, which the engine
   // keeps over the whole run — not from `summerWeek`/`winterWeek`, which are only ever one week each. So
@@ -1326,7 +1330,7 @@
         {/if}
 
         {#if sel.chart === 'netbelasting' && sel.view === 'duurkromme' && (capDel != null || capFeed != null)}
-          <p class="rc-note">{t('rc.grid.limitNote')}</p>
+          <p class="rc-note">{t(scopeKind === 'node' ? 'rc.grid.limitNoteNode' : 'rc.grid.limitNote')}</p>
         {/if}
 
         {#if kfRows.length > 0}

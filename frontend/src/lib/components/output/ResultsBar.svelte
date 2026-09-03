@@ -185,11 +185,16 @@
   interface KfHome { labelKey: LabelKey; chart: string; view: string | null; page?: string; whereKey: LabelKey; when: () => boolean }
   const kfHomes = $derived.by<KfHome[]>(() => {
     const capsOk = (capDel != null && capDel > 0) || (capFeed != null && capFeed > 0)
+    // The Consumptie/Productie key figures live on a page a one-metering-point scope does not offer, so at
+    // that scope the search must not offer them either — "only that graph and the corresponding key
+    // figures" (issue #149). The Import/Export four below need no such guard: that page is the one page
+    // every scope has.
+    const consprod = () => !ctx.netOnly
     return [
-      { labelKey: 'results.kpi.consumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.production', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
+      { labelKey: 'results.kpi.consumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: consprod },
+      { labelKey: 'results.kpi.production', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: consprod },
+      { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: consprod },
+      { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: consprod },
       { labelKey: 'rc.kf.imported', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
       { labelKey: 'rc.kf.exported', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
       { labelKey: 'common.peakOfftake', chart: 'profielen', view: null, page: 'imexp', whereKey: 'rc.view.imexp', when: () => true },
@@ -414,9 +419,14 @@
             </div>
             <!-- WEERGAVE, WHERE IT BELONGS: under the chart it belongs to. It was a cell of its own on the
                  bar, switched off on every chart that offers no view — which is most of them. The row is
-                 drawn only when there is something in it, and a chart with nothing in it closes the panel
-                 instead (commitChart). -->
-            {#if openDim === 'chart' && viewOpts.length > 0}
+                 drawn only when there is something to CHOOSE in it, and a chart with nothing in it closes
+                 the panel instead (commitChart).
+
+                 More than one, not more than none: one option is not a choice — the same rule `stateOf`
+                 applies to a single-option dimension on the bar. A grid node's Profielen is the first
+                 chart to hit it, having one reading rather than two (issue #149), and drawing that reading
+                 as a list of one would read as a control that does nothing. -->
+            {#if openDim === 'chart' && viewOpts.length > 1}
               <h4 class="rc-pane__sub rc-pane__sub--views" data-testid="rc-view-section">{viewHeading}</h4>
               <div class="rc-opts" role="listbox" tabindex="-1" aria-label={viewHeading}>
                 {#each viewOpts as o (o.id)}

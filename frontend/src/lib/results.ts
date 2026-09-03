@@ -123,7 +123,7 @@ export function chartById(id: string): ChartDef | undefined {
 }
 
 /**
- * Which field of the results payload each chart draws — the join between this registry and the scope block
+ * Which fields of the results payload each chart draws — the join between this registry and the scope block
  * the server sends (`ResultsData.scope.notApplicable`, which names payload FIELDS, not charts).
  *
  * The server describes its own payload; this table turns that into "which buttons go dark". Keeping the
@@ -132,26 +132,34 @@ export function chartById(id: string): ChartDef | undefined {
  *
  * Charts absent from this table draw from blocks every scope has, so no scope can switch them off.
  */
-const CHART_NEEDS: Readonly<Record<string, string>> = {
-  gto: 'gto',
-  connectionCosts: 'connectionCosts',
-  totalCosts: 'totalCosts',
-  aansluitingen: 'gridConnections',
+const CHART_NEEDS: Readonly<Record<string, readonly string[]>> = {
+  gto: ['gto'],
+  connectionCosts: ['connectionCosts'],
+  totalCosts: ['totalCosts'],
+  // Flows is the `sankey` block and nothing else, so a scope that cannot produce one cannot draw it. The
+  // grid-node scope is the first that cannot: what a transformer meters is a net flow through one point,
+  // and there is no import/self-consumption/export decomposition of it (issue #149).
+  sankey: ['sankey'],
+  aansluitingen: ['sankey', 'gridConnections'],
 }
 
 /**
- * The charts a scope cannot answer, given the payload fields it says it cannot produce.
- *
- * `aansluitingen` (Totals) is the one that needs a second look: it draws carrier totals from `sankey`, which
- * every scope has — only its CSV export needs the connection table. So a scope without `gridConnections` does
- * NOT lose the chart; it loses the export. That exception lives in the panel, next to the export button.
+ * Fields a chart can lose without losing itself — the field is behind one FEATURE of the chart, not behind
+ * its picture. One entry: Totals draws its carrier bars from `sankey`, and needs `gridConnections` only for
+ * its CSV export, so a scope without that table keeps the chart and loses the export. That half of the
+ * exception lives in the panel, next to the export button.
  */
+const EXPORT_ONLY: Readonly<Record<string, readonly string[]>> = {
+  aansluitingen: ['gridConnections'],
+}
+
+/** The charts a scope cannot answer, given the payload fields it says it cannot produce. */
 export function chartsNotApplicable(notApplicableFields: readonly string[]): ReadonlySet<string> {
   const fields = new Set(notApplicableFields)
   const out = new Set<string>()
-  for (const [chartId, field] of Object.entries(CHART_NEEDS)) {
-    if (chartId === 'aansluitingen') continue // see the note above: it loses its export, not itself
-    if (fields.has(field)) out.add(chartId)
+  for (const [chartId, needs] of Object.entries(CHART_NEEDS)) {
+    const optional = EXPORT_ONLY[chartId] ?? []
+    if (needs.some((field) => fields.has(field) && !optional.includes(field))) out.add(chartId)
   }
   return out
 }

@@ -106,6 +106,31 @@ class ApiServerTest {
         assertTrue(response.bodyString().contains("\"kind\":\"coop\""), response.bodyString())
     }
 
+    /**
+     * The node scope, and the two things only it puts on the wire: the node's TYPE and its CARRIER. The
+     * results column reads the second as the carrier it may not offer a choice about, so it has to survive
+     * the round trip.
+     */
+    @Test
+    fun theSameRouteAnswersTheGridNodeScope() {
+        val node = ResultsData(
+            scope = ResultsScope(kind = ResultsScope.NODE, id = "SF-TR1", label = "SF-TR1",
+                nodeType = "MVLV", carrier = "ELECTRICITY",
+                notApplicable = arrayOf("summerWeek", "winterWeek", "sankey", "assetFlows")),
+            yearBalance_kW = arrayOf(12.0, -3.0),
+        )
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("node:SF-TR1" to node))))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=node&id=SF-TR1"))
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"kind\":\"node\""), body)
+        assertTrue(body.contains("\"nodeType\":\"MVLV\""), body)
+        assertTrue(body.contains("\"carrier\":\"ELECTRICITY\""), body)
+        assertTrue(body.contains("\"yearBalance_kW\":[12.0,-3.0]"), body)
+    }
+
     @Test
     fun anAbsentScopeIsTheArea() {
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData(scenario = "Custom"))))
@@ -120,11 +145,12 @@ class ApiServerTest {
     fun aMalformedScopeIsRejectedBeforeTheEngineIsTouched() {
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
 
-        // scope=gc without an id, a coop of one, and a scope nobody serves
+        // scope=gc and scope=node without an id, a coop of one, and a scope nobody serves
         assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=gc")).status)
         assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=coop&ids=A")).status)
         assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=coop")).status)
-        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=node&id=T1")).status)
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=node")).status)
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=feeder&id=T1")).status)
     }
 
     @Test
@@ -132,6 +158,15 @@ class ApiServerTest {
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
 
         val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=gc&id=nope"))
+
+        assertEquals(NOT_FOUND, response.status)
+    }
+
+    @Test
+    fun anUnknownGridNodeIsNotFound() {
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=node&id=nope"))
 
         assertEquals(NOT_FOUND, response.status)
     }

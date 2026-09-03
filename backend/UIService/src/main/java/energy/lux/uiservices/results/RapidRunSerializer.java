@@ -655,6 +655,21 @@ public final class RapidRunSerializer {
     private Map<String, Object> nodeLoadOf(GridNode gn, J_TimeParameters tp) {
         ZeroAccumulator acc = nodeBalanceAcc(gn);
         if (acc == null) return null;
+        Map<String, Object> m = nodeDurationCurves(acc, tp);
+        putD(m, "capacity_kW", gn.p_capacity_kW);
+        putD(m, "peakLoad_kW", acc.getMaxPower_kW());
+        putD(m, "peakFeedin_kW", acc.getMinPower_kW());
+        return m;
+    }
+
+    /**
+     * The seven duration curves of a node's own balance accumulator, without the scalars beside them — the
+     * part {@link #nodeLoadOf} (the {@code /scope} shape, {@code capacity_kW} + {@code peakLoad_kW}) and
+     * {@link #nodeScopeBlocks} (the {@code ResultsData.NetLoad} shape) have in common. Presentation-only:
+     * {@link J_LoadDurationCurves}' constructor copies before sorting, so the accumulator array is never
+     * mutated.
+     */
+    private Map<String, Object> nodeDurationCurves(ZeroAccumulator acc, J_TimeParameters tp) {
         J_LoadDurationCurves ldc = new J_LoadDurationCurves(acc.getTimeSeries_kW(), tp);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("total", curveOf(ldc.loadDuractionCurveTotal_kW, tp.getTimeStep_h()));
@@ -664,9 +679,47 @@ public final class RapidRunSerializer {
         m.put("nighttime", curveOf(ldc.ds_loadDurationCurveNighttime_kW));
         m.put("weekday", curveOf(ldc.ds_loadDurationCurveWeekday_kW));
         m.put("weekend", curveOf(ldc.ds_loadDurationCurveWeekend_kW));
-        putD(m, "capacity_kW", gn.p_capacity_kW);
-        putD(m, "peakLoad_kW", acc.getMaxPower_kW());
-        putD(m, "peakFeedin_kW", acc.getMinPower_kW());
+        return m;
+    }
+
+    /**
+     * THE NODE SCOPE OF THE RESULTS COLUMN — the two blocks a GridNode can fill, in the
+     * {@code ResultsData} field names.
+     *
+     * <p>The counterpart of {@link #scopeBlocks}, and deliberately not a call to it: those eight blocks are
+     * read off a {@link J_RapidRunData}, and a GridNode has none. Its rapid-run results are its own fields
+     * (see {@link #nodeDetailMap}), and of the eight only two have a node equivalent:
+     *
+     * <ul>
+     *   <li>{@code yearBalance_kW} — the node's own chronological balance accumulator, the same sign
+     *       convention as the model's ({@code +} offtake, {@code −} feed-in). This is what the column's
+     *       Profielen chart draws as the net import/export line, and the reason a node has only that
+     *       reading: metering happens at the node, so there is no production/consumption split behind it
+     *       to draw the other one from.</li>
+     *   <li>{@code netLoad} — the seven duration curves, with the transformer's PHYSICAL capacity as the
+     *       envelope. Hence {@code deliveryCapacityKnown}/{@code feedinCapacityKnown} true: grid data, not
+     *       the contract estimate a GridConnection's envelope can be, so the column draws it solid.</li>
+     * </ul>
+     *
+     * <p>Everything else the scope cannot answer is named in {@code ResultsScope.notApplicable} by the
+     * caller, so the column strikes those charts through instead of drawing an empty picture.
+     *
+     * @return the two blocks, or just an empty {@code yearBalance_kW} when the node has no balance
+     *         accumulator yet (before the first rapid run — the fields are lazy, set in {@code f_resetStates})
+     */
+    public Map<String, Object> nodeScopeBlocks(GridNode gn, J_TimeParameters tp) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        ZeroAccumulator acc = nodeBalanceAcc(gn);
+        m.put("yearBalance_kW", seriesOf(acc));
+        if (acc == null) return m;
+        Map<String, Object> netLoad = nodeDurationCurves(acc, tp);
+        putD(netLoad, "contractedDeliveryCapacity_kW", gn.p_capacity_kW);
+        putD(netLoad, "contractedFeedinCapacity_kW", gn.p_capacity_kW);
+        netLoad.put("deliveryCapacityKnown", true);
+        netLoad.put("feedinCapacityKnown", true);
+        putD(netLoad, "peakDelivery_kW", acc.getMaxPower_kW());
+        putD(netLoad, "peakFeedin_kW", acc.getMinPower_kW());
+        m.put("netLoad", netLoad);
         return m;
     }
 
