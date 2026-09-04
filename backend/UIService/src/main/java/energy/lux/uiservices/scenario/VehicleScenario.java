@@ -1094,19 +1094,19 @@ public final class VehicleScenario {
 
             switch (vehicleType) {
                 case CAR:
-                    capacityElectricity_kW = (cur.getCurrentEVCarChargePower_kW() > 0) ? cur.getCurrentEVCarChargePower_kW() : em.avgc_data.p_avgEVMaxChargePowerCar_kW;
-                    storageCapacity_kWh = em.avgc_data.p_avgEVStorageCar_kWh;
-                    energyConsumption_kWhpkm = em.avgc_data.p_avgEVEnergyConsumptionCar_kWhpkm;
+                    capacityElectricity_kW = (cur.getCurrentEVCarChargePower_kW() > 0) ? cur.getCurrentEVCarChargePower_kW() : em.avgc_data.avgEVMaxChargePowerCar_kW();
+                    storageCapacity_kWh = em.avgc_data.avgEVStorageCar_kWh();
+                    energyConsumption_kWhpkm = em.avgc_data.avgEVEnergyConsumptionCar_kWhpkm();
                     break;
                 case VAN:
-                    capacityElectricity_kW = (cur.getCurrentEVVanChargePower_kW() > 0) ? cur.getCurrentEVVanChargePower_kW() : em.avgc_data.p_avgEVMaxChargePowerVan_kW;
-                    storageCapacity_kWh = em.avgc_data.p_avgEVStorageVan_kWh;
-                    energyConsumption_kWhpkm = em.avgc_data.p_avgEVEnergyConsumptionVan_kWhpkm;
+                    capacityElectricity_kW = (cur.getCurrentEVVanChargePower_kW() > 0) ? cur.getCurrentEVVanChargePower_kW() : em.avgc_data.avgEVMaxChargePowerVan_kW();
+                    storageCapacity_kWh = em.avgc_data.avgEVStorageVan_kWh();
+                    energyConsumption_kWhpkm = em.avgc_data.avgEVEnergyConsumptionVan_kWhpkm();
                     break;
                 case TRUCK:
-                    capacityElectricity_kW = (cur.getCurrentEVTruckChargePower_kW() > 0) ? cur.getCurrentEVTruckChargePower_kW() : em.avgc_data.p_avgEVMaxChargePowerTruck_kW;
-                    storageCapacity_kWh = em.avgc_data.p_avgEVStorageTruck_kWh;
-                    energyConsumption_kWhpkm = em.avgc_data.p_avgEVEnergyConsumptionTruck_kWhpkm;
+                    capacityElectricity_kW = (cur.getCurrentEVTruckChargePower_kW() > 0) ? cur.getCurrentEVTruckChargePower_kW() : em.avgc_data.avgEVMaxChargePowerTruck_kW();
+                    storageCapacity_kWh = em.avgc_data.avgEVStorageTruck_kWh();
+                    energyConsumption_kWhpkm = em.avgc_data.avgEVEnergyConsumptionTruck_kWhpkm();
                     break;
                 default:
                     break;
@@ -1133,13 +1133,13 @@ public final class VehicleScenario {
             if (fuelType == OL_EnergyCarriers.PETROLEUM_FUEL) { // Create petroleumFuel vehicles
                 switch (vehicleType) {
                     case CAR:
-                        energyConsumption_kWhpkm = em.avgc_data.p_avgGasolineConsumptionCar_kWhpkm;
+                        energyConsumption_kWhpkm = em.avgc_data.avgGasolineConsumptionCar_kWhpkm();
                         break;
                     case VAN:
-                        energyConsumption_kWhpkm = em.avgc_data.p_avgDieselConsumptionVan_kWhpkm;
+                        energyConsumption_kWhpkm = em.avgc_data.avgDieselConsumptionVan_kWhpkm();
                         break;
                     case TRUCK:
-                        energyConsumption_kWhpkm = em.avgc_data.p_avgDieselConsumptionTruck_kWhpkm;
+                        energyConsumption_kWhpkm = em.avgc_data.avgDieselConsumptionTruck_kWhpkm();
                         break;
                     default:
                         break;
@@ -1147,13 +1147,13 @@ public final class VehicleScenario {
             } else if (fuelType == OL_EnergyCarriers.HYDROGEN) { // Create hydrogen vehicles
                 switch (vehicleType) {
                     case CAR:
-                        energyConsumption_kWhpkm = em.avgc_data.p_avgHydrogenConsumptionCar_kWhpkm;
+                        energyConsumption_kWhpkm = em.avgc_data.avgHydrogenConsumptionCar_kWhpkm();
                         break;
                     case VAN:
-                        energyConsumption_kWhpkm = em.avgc_data.p_avgHydrogenConsumptionVan_kWhpkm;
+                        energyConsumption_kWhpkm = em.avgc_data.avgHydrogenConsumptionVan_kWhpkm();
                         break;
                     case TRUCK:
-                        energyConsumption_kWhpkm = em.avgc_data.p_avgHydrogenConsumptionTruck_kWhpkm;
+                        energyConsumption_kWhpkm = em.avgc_data.avgHydrogenConsumptionTruck_kWhpkm();
                         break;
                     default:
                         break;

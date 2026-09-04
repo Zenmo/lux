@@ -57,7 +57,7 @@ public final class SliderEffects {
                         GCEP.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
                     }
 
-                    double solarFieldPower_kW = (double) roundToInt(hectare * em.avgc_data.p_avgSolarFieldPower_kWppha);
+                    double solarFieldPower_kW = (double) roundToInt(hectare * em.avgc_data.avgSolarFieldPower_kWppha());
                     j_ea.setCapacityElectric_kW(solarFieldPower_kW, GCEP);
                     GCEP.v_liveConnectionMetaData.setCapacities_kW(GCEP.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), solarFieldPower_kW, solarFieldPower_kW);
 
@@ -112,7 +112,7 @@ public final class SliderEffects {
                 battery.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
             }
 
-            double capacity_kW = storageCapacity_kWh / em.avgc_data.p_avgRatioBatteryCapacity_v_Power;
+            double capacity_kW = storageCapacity_kWh / em.avgc_data.avgRatioBatteryCapacity_v_Power();
             if (batteryAsset.getCapacityElectric_kW() > 0 && batteryAsset.getStorageCapacity_kWh() > 0) { // keep power/storage ratio
                 capacity_kW = storageCapacity_kWh * (batteryAsset.getStorageCapacity_kWh() / batteryAsset.getCapacityElectric_kW());
             }
@@ -250,7 +250,7 @@ public final class SliderEffects {
 
                 // Compensate for pt if it is present
                 if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW)) {
-                    installedPVCapacity_kW = max(0, installedPVCapacity_kW - em.avgc_data.p_avgPTPanelSize_m2 * em.avgc_data.p_avgPVPower_kWpm2); // For now just 1 panel
+                    installedPVCapacity_kW = max(0, installedPVCapacity_kW - em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2()); // For now just 1 panel
                 }
                 J_ProfilePointer profilePointer = getPVTProfilePointer(em, house.v_liveAssetsMetaData.PVOrientation, house.p_gridConnectionID);
                 new J_EAProduction(house, OL_EnergyAssetType.PHOTOVOLTAIC, assetName, OL_EnergyCarriers.ELECTRICITY, installedPVCapacity_kW, em.p_timeParameters, profilePointer);
@@ -283,8 +283,8 @@ public final class SliderEffects {
             while (nbHouseBatteries < nbHousesWithBatteryGoal) {
                 GCHouse house = findFirst(gcListHouses, p -> p.p_batteryAsset == null && p.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW));
 
-                double batteryStorageCapacity_kWh = em.avgc_data.p_avgRatioHouseBatteryStorageCapacity_v_PVPower * house.v_liveAssetsMetaData.totalInstalledPVPower_kW;
-                double batteryCapacity_kW = batteryStorageCapacity_kWh / em.avgc_data.p_avgRatioBatteryCapacity_v_Power;
+                double batteryStorageCapacity_kWh = em.avgc_data.avgRatioHouseBatteryStorageCapacity_v_PVPower() * house.v_liveAssetsMetaData.totalInstalledPVPower_kW;
+                double batteryCapacity_kW = batteryStorageCapacity_kWh / em.avgc_data.avgRatioBatteryCapacity_v_Power();
                 double batteryStateOfCharge = 0.5;
 
                 new J_EAStorageElectric(house, batteryCapacity_kW, batteryStorageCapacity_kWh, batteryStateOfCharge, em.p_timeParameters);
@@ -304,7 +304,7 @@ public final class SliderEffects {
     static Pair<Double, Double> getPVSystemPercentage(EnergyModel em, List<GridConnection> gcList) {
         double installedPV_kWp = 0.0;
         double PVPotential_kWp = 0.0;
-        double averageEffectivePV_kWppm2 = em.avgc_data.p_avgRatioRoofPotentialPV * em.avgc_data.p_avgPVPower_kWpm2;
+        double averageEffectivePV_kWppm2 = em.avgc_data.avgRatioRoofPotentialPV() * em.avgc_data.avgPVPower_kWpm2();
         for (GridConnection gc : gcList) {
             double gcInstalledPV_kWp = 0.0;
             if (gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
@@ -335,7 +335,7 @@ public final class SliderEffects {
                 .filter(x -> x.v_isActive).filter(gcList::contains).toList());
         Pair<Double, Double> pair = getPVSystemPercentage(em, new ArrayList<GridConnection>(activeGCs));
         double remaining_kWp = target_pct / 100 * pair.getSecond() - pair.getFirst();
-        double averageEffectivePV_kWppm2 = em.avgc_data.p_avgRatioRoofPotentialPV * em.avgc_data.p_avgPVPower_kWpm2;
+        double averageEffectivePV_kWppm2 = em.avgc_data.avgRatioRoofPotentialPV() * em.avgc_data.avgPVPower_kWpm2();
         if (remaining_kWp > 0) {
             // add more PV
             for (GCUtility company : new ArrayList<>(activeGCs)) {
@@ -564,48 +564,48 @@ public final class SliderEffects {
         J_TimeParameters timeParameters = em.p_timeParameters;
         switch (heatAssetType) {
             case GAS_BURNER: {
-                double heatOutputCapacityGasBurner_kW = max(avgc_data.p_minGasBurnerOutputCapacity_kW, maxHeatOutputPower_kW);
-                new J_EAConversionGasBurner(parentGC, heatOutputCapacityGasBurner_kW, avgc_data.p_avgEfficiencyGasBurner_fr, timeParameters, 90);
+                double heatOutputCapacityGasBurner_kW = max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
+                new J_EAConversionGasBurner(parentGC, heatOutputCapacityGasBurner_kW, avgc_data.avgEfficiencyGasBurner_fr(), timeParameters, 90);
                 break;
             }
             case HYBRID_HEATPUMP: {
                 // Primary heatpump (/3 want hybride: gasbrander springt bij) — ambient-dependent registratie
                 // gebeurt in de engine (GridConnection.f_connectToJ_EAFlex, :1027), niet hier.
-                double inputCapacityElectric_kW = max(avgc_data.p_minHeatpumpElectricCapacity_kW, maxHeatOutputPower_kW / 3);
-                double efficiency = avgc_data.p_avgEfficiencyHeatpump_fr;
+                double inputCapacityElectric_kW = max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / 3);
+                double efficiency = avgc_data.avgEfficiencyHeatpump_fr();
                 double baseTemperature_degC = em.pp_ambientTemperature_degC.getCurrentValue();
-                double outputTemperature_degC = avgc_data.p_avgOutputTemperatureHybridHeatpump_degC;
+                double outputTemperature_degC = avgc_data.avgOutputTemperatureHybridHeatpump_degC();
                 OL_AmbientTempType ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
                 double sourceAssetHeatPower_kW = 0;
                 double belowZeroHeatpumpEtaReductionFactor = 1;
                 new J_EAConversionHeatPump(parentGC, inputCapacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
                 // Secondary gasburner
-                double heatOutputCapacityGasBurner_kW = max(avgc_data.p_minGasBurnerOutputCapacity_kW, maxHeatOutputPower_kW);
-                double gbEfficiency = avgc_data.p_avgEfficiencyGasBurner_fr;
-                double gbOutputTemperature_degC = avgc_data.p_avgOutputTemperatureGasBurner_degC;
+                double heatOutputCapacityGasBurner_kW = max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
+                double gbEfficiency = avgc_data.avgEfficiencyGasBurner_fr();
+                double gbOutputTemperature_degC = avgc_data.avgOutputTemperatureGasBurner_degC();
                 new J_EAConversionGasBurner(parentGC, heatOutputCapacityGasBurner_kW, gbEfficiency, timeParameters, gbOutputTemperature_degC);
                 break;
             }
             case ELECTRIC_HEATPUMP: {
-                double inputCapacityElectric_kW = max(avgc_data.p_minHeatpumpElectricCapacity_kW, maxHeatOutputPower_kW);
-                double efficiency = avgc_data.p_avgEfficiencyHeatpump_fr;
+                double inputCapacityElectric_kW = max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW);
+                double efficiency = avgc_data.avgEfficiencyHeatpump_fr();
                 double baseTemperature_degC = em.pp_ambientTemperature_degC.getCurrentValue();
-                double outputTemperature_degC = avgc_data.p_avgOutputTemperatureElectricHeatpump_degC; // let op: Electric-variant
+                double outputTemperature_degC = avgc_data.avgOutputTemperatureElectricHeatpump_degC(); // let op: Electric-variant
                 OL_AmbientTempType ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
                 new J_EAConversionHeatPump(parentGC, inputCapacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, 0, 1, ambientTempType);
                 break;
             }
             case GAS_CHP: {
-                double outputCapacityElectric_kW = (maxHeatOutputPower_kW / avgc_data.p_avgEfficiencyCHP_thermal_fr) * avgc_data.p_avgEfficiencyCHP_electric_fr;
-                double outputTemperature_degC = avgc_data.p_avgOutputTemperatureCHP_degC;
-                double efficiency = avgc_data.p_avgEfficiencyCHP_thermal_fr + avgc_data.p_avgEfficiencyCHP_electric_fr;
+                double outputCapacityElectric_kW = (maxHeatOutputPower_kW / avgc_data.avgEfficiencyCHP_thermal_fr()) * avgc_data.avgEfficiencyCHP_electric_fr();
+                double outputTemperature_degC = avgc_data.avgOutputTemperatureCHP_degC();
+                double efficiency = avgc_data.avgEfficiencyCHP_thermal_fr() + avgc_data.avgEfficiencyCHP_electric_fr();
                 new J_EAConversionGasCHP(parentGC, outputCapacityElectric_kW, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
                 break;
             }
             case DISTRICTHEAT: {
-                double heatOutputCapacityDeliverySet_kW = max(avgc_data.p_minDistrictHeatingDeliverySetOutputCapacity_kW, maxHeatOutputPower_kW);
-                double outputTemperature_degC = avgc_data.p_avgOutputTemperatureDistrictHeatingDeliverySet_degC;
-                double efficiency = avgc_data.p_avgEfficiencyDistrictHeatingDeliverySet_fr;
+                double heatOutputCapacityDeliverySet_kW = max(avgc_data.minDistrictHeatingDeliverySetOutputCapacity_kW(), maxHeatOutputPower_kW);
+                double outputTemperature_degC = avgc_data.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
+                double efficiency = avgc_data.avgEfficiencyDistrictHeatingDeliverySet_fr();
                 new J_EAConversionHeatDeliverySet(parentGC, heatOutputCapacityDeliverySet_kW, efficiency, timeParameters, outputTemperature_degC);
                 // Add GC to heat grid (search ALL pop_gridNodes — tabHeating variant, not the root-only company variant).
                 GridNode heatgrid = findFirst(em.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
@@ -700,7 +700,7 @@ public final class SliderEffects {
                 if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
                     J_EAProduction pvAsset = findFirst(house.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
                     if (pvAsset != null) {
-                        double newInstalledPVCapacity = min(house.v_liveAssetsMetaData.PVPotential_kW, pvAsset.getCapacityElectric_kW() + em.avgc_data.p_avgPTPanelSize_m2 * em.avgc_data.p_avgPVPower_kWpm2);
+                        double newInstalledPVCapacity = min(house.v_liveAssetsMetaData.PVPotential_kW, pvAsset.getCapacityElectric_kW() + em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2());
                         pvAsset.setCapacityElectric_kW(newInstalledPVCapacity, house);
                     }
                 }
@@ -714,13 +714,13 @@ public final class SliderEffects {
                 break; // (stripped traceln: No gridconnection without PT panels found)
             } else {
                 String assetName = "Rooftop PT";
-                double installedPTCapacity_kW = em.avgc_data.p_avgPTPanelSize_m2 * em.avgc_data.p_avgPTPower_kWpm2;
+                double installedPTCapacity_kW = em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPTPower_kWpm2();
 
                 // Compensate for pt if it is present (PT verdringt 1 PV-paneel-equivalent)
                 if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
                     J_EAProduction pvAsset = findFirst(house.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
                     if (pvAsset != null) {
-                        double newInstalledPVCapacity = max(0, pvAsset.getCapacityElectric_kW() - em.avgc_data.p_avgPTPanelSize_m2 * em.avgc_data.p_avgPVPower_kWpm2);
+                        double newInstalledPVCapacity = max(0, pvAsset.getCapacityElectric_kW() - em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2());
                         pvAsset.setCapacityElectric_kW(newInstalledPVCapacity, house);
                     }
                 }
@@ -728,12 +728,12 @@ public final class SliderEffects {
 
                 // Warmtebuffer-parameters
                 double lossFactor_WpK = 0; // For now no loss factor
-                double minTemperature_degC = em.avgc_data.p_avgMinHeatBufferTemperature_degC;
-                double maxTemperature_degC = em.avgc_data.p_avgMaxHeatBufferTemperature_degC;
+                double minTemperature_degC = em.avgc_data.avgMinHeatBufferTemperature_degC();
+                double maxTemperature_degC = em.avgc_data.avgMaxHeatBufferTemperature_degC();
                 double initialTemperature_degC = (minTemperature_degC + maxTemperature_degC) / 2;
                 double setTemperature_degC = initialTemperature_degC;
-                double heatBufferStorageCapacity_m3 = em.avgc_data.p_avgHeatBufferWaterVolumePerPTSurface_m3pm2 * installedPTCapacity_kW / em.avgc_data.p_avgPTPower_kWpm2;
-                double heatCapacity_JpK = em.avgc_data.p_waterHeatCapacity_JpkgK * (heatBufferStorageCapacity_m3 * em.avgc_data.p_waterDensity_kgpm3);
+                double heatBufferStorageCapacity_m3 = em.avgc_data.avgHeatBufferWaterVolumePerPTSurface_m3pm2() * installedPTCapacity_kW / em.avgc_data.avgPTPower_kWpm2();
+                double heatCapacity_JpK = em.avgc_data.waterHeatCapacity_JpkgK() * (heatBufferStorageCapacity_m3 * em.avgc_data.waterDensity_kgpm3());
 
                 new J_EAStorageHeat(house, OL_EnergyAssetType.STORAGE_HEAT, installedPTCapacity_kW, lossFactor_WpK, em.p_timeParameters, initialTemperature_degC, minTemperature_degC, maxTemperature_degC, setTemperature_degC, heatCapacity_JpK, OL_AmbientTempType.FIXED);
 
@@ -842,7 +842,7 @@ public final class SliderEffects {
         int desiredNbOfPrivateParkedEV = roundToInt(privateParkingEV_pct / 100 * gcListOrderedVehiclesPrivateParking.size());
 
         // We scale the consumption instead of getting the petroleumFuel/EV parameter from avgc data to represent the 'size' of the car
-        double ratioEVToPetroleumFuelConsumption = em.avgc_data.p_avgEVEnergyConsumptionCar_kWhpkm / em.avgc_data.p_avgGasolineConsumptionCar_kWhpkm;
+        double ratioEVToPetroleumFuelConsumption = em.avgc_data.avgEVEnergyConsumptionCar_kWhpkm() / em.avgc_data.avgGasolineConsumptionCar_kWhpkm();
 
         while (nbOfPrivateParkedEV > desiredNbOfPrivateParkedEV) {
             J_EAEV j_ea = (J_EAEV) findFirst(gcListOrderedVehiclesPrivateParking, h -> h instanceof J_EAEV);
@@ -1067,8 +1067,7 @@ public final class SliderEffects {
 
     /**
      * f_getPVTProfilePointer (tabElectricity/Functions.java:580). Maps a PV orientation to the engine's
-     * pre-built production profile pointer. (The EASTWEST->SOUTH fall-through bug lives in the LOADER's copy,
-     * not this one — this switch has explicit breaks; kept verbatim so behaviour matches the tab-agent source.)
+     * pre-built production profile pointer.
      */
     static J_ProfilePointer getPVTProfilePointer(EnergyModel em, OL_PVOrientation pvtOrientation, String gridConnectionID) {
         J_ProfilePointer profilePointer = null;

@@ -36,7 +36,7 @@ public class RemainingTotals {
     		this.remainingECDeliveryCompanies_kWh.put(OL_EnergyCarriers.ELECTRICITY, dataNBH.total_comp_elec_delivery_kwh_p_yr());
     	}
     	if(dataNBH.total_comp_gas_delivery_m3_p_yr() != null && dataNBH.total_comp_gas_delivery_m3_p_yr() >= 0){
-    		this.remainingECDeliveryCompanies_kWh.put(OL_EnergyCarriers.METHANE, dataNBH.total_comp_gas_delivery_m3_p_yr() * this.avgc_data.p_gas_kWhpm3);
+    		this.remainingECDeliveryCompanies_kWh.put(OL_EnergyCarriers.METHANE, dataNBH.total_comp_gas_delivery_m3_p_yr() * this.avgc_data.gas_kWhpm3());
         }
     	if(dataNBH.total_nr_comp_cars() != null && dataNBH.total_nr_comp_cars() >= 0){
     		this.remainingNumberOfVehiclesCompanies.put(OL_VehicleType.CAR, dataNBH.total_nr_comp_cars());

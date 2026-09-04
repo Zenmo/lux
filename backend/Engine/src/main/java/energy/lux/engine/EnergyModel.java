@@ -1199,93 +1199,15 @@ public class EnergyModel extends Agent {
         if (c_vehicleCollectionsInitialized) {
             return;
         }
-        f_ensureAvgcVehicleBridges();
         f_initialElectricVehiclesOrder();
         f_initializeAdditionalVehicles();
         c_vehicleCollectionsInitialized = true;
     }
 
-    private void f_ensureAvgcVehicleBridges() {
-        // PORT-GAP BRIDGE (avgc EV van/truck defaults) — belongs in Loader's f_setAVGC_data
-        // reconstruction
-        // (next to the CAR block at Loader.java:460-462), but that file is owned/frozen for
-        // this milestone,
-        // so it is bridged here (an ALLOWED file) at first scenario apply. The loader only hardcoded
-        // the CAR EV
-        // params (Milestone A never created EV vans/trucks); creating an EV van/truck in a Future
-        // scenario reads
-        // p_avgEV*Van/Truck* which were Java-default 0.0 -> J_EAEV rejects a 0-capacity vehicle. Values
-        // are the exact
-        // AVGC_data/Variables.xml defaults (Van 11 kW / 200 kWh / 0.269 kWh/km; Truck 200 kW / 500 kWh
-        // / 1.3 kWh/km).
-        // Guarded on ==0 so it is inert once the loader owner adds them. Runs POST-load / only on BP
-        // scenario apply,
-        // so it cannot change the byte-identical Huidige baseline (Huidige creates no EV vans/trucks)
-        // and is never
-        // reached by the residential path. TODO(owner): move these six assignments into Loader.
-        if (avgc_data.p_avgEVMaxChargePowerVan_kW == 0) {
-            avgc_data.p_avgEVMaxChargePowerVan_kW = 11.0;
-        }
-        if (avgc_data.p_avgEVStorageVan_kWh == 0) {
-            avgc_data.p_avgEVStorageVan_kWh = 200.0;
-        }
-        if (avgc_data.p_avgEVEnergyConsumptionVan_kWhpkm == 0) {
-            avgc_data.p_avgEVEnergyConsumptionVan_kWhpkm = 0.269;
-        }
-        if (avgc_data.p_avgEVMaxChargePowerTruck_kW == 0) {
-            avgc_data.p_avgEVMaxChargePowerTruck_kW = 200.0;
-        }
-        if (avgc_data.p_avgEVStorageTruck_kWh == 0) {
-            avgc_data.p_avgEVStorageTruck_kWh = 500.0;
-        }
-        if (avgc_data.p_avgEVEnergyConsumptionTruck_kWhpkm == 0) {
-            avgc_data.p_avgEVEnergyConsumptionTruck_kWhpkm = 1.3;
-        }
-        // PORT-GAP BRIDGE (avgc HYDROGEN vehicle-consumption defaults) - Milestone C twin of the EV
-        // bridge above.
-        // The Waterstof truck loop (LUX_Demo_Bedrijventerrein.alp:1418-1438) converts planned EV trucks
-        // to H2, which
-        // calls f_createVehicle for a HYDROGEN TRUCK -> reads
-        // avgc_data.p_avgHydrogenConsumptionTruck_kWhpkm.
-        // Loader.f_setAVGC_data never set the three hydrogen-consumption fields (no H2 vehicle
-        // was created in
-        // Milestones A/B) -> Java-default 0.0. Unlike J_EAEV (which rejects a 0-capacity vehicle),
-        // J_EAFuelVehicle
-        // does NOT reject a 0-consumption vehicle, so a 0 here would SILENTLY produce zero hydrogen
-        // mobility energy
-        // (progressTrip = dist*scaling*0) - not faithful. Values are the exact AVGC_data/Variables.xml
-        // defaults
-        // (Car 0.29, Van 0.47, Truck 2.22 kWh/km). Only TRUCK is exercised by the current fixture
-        // (planned H2 cars/
-        // vans stay 0); Car/Van are bridged for the same robustness/faithfulness as the EV van/truck
-        // block. Guarded
-        // on ==0 so it is inert once the loader owner adds them; runs POST-load / only on BP scenario
-        // apply, so it
-        // cannot change the byte-identical Huidige baseline (Huidige creates no H2 vehicle) and is
-        // never reached by
-        // the residential path. TODO(owner): move these three assignments into
-        // Loader.f_setAVGC_data.
-        if (avgc_data.p_avgHydrogenConsumptionCar_kWhpkm == 0) {
-            avgc_data.p_avgHydrogenConsumptionCar_kWhpkm = 0.29;
-        }
-        if (avgc_data.p_avgHydrogenConsumptionVan_kWhpkm == 0) {
-            avgc_data.p_avgHydrogenConsumptionVan_kWhpkm = 0.47;
-        }
-        if (avgc_data.p_avgHydrogenConsumptionTruck_kWhpkm == 0) {
-            avgc_data.p_avgHydrogenConsumptionTruck_kWhpkm = 2.22;
-        }
-    }
-
-    /**
-     * Eager split of {@link #f_ensureVehicleCollectionsInitialized} in SOURCE order, for
-     * loader.InterfaceStartup: part 1 (f_initialElectricVehiclesOrder + the avgc bridges) runs BEFORE
-     * the parking-cars removal.
-     */
     public void f_initialVehicleOrdering_preRemoval() {
         if (c_vehicleCollectionsInitialized) {
             return;
         }
-        f_ensureAvgcVehicleBridges();
         f_initialElectricVehiclesOrder();
     }
 

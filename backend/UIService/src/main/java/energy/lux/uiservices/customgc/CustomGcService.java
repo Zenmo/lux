@@ -99,7 +99,7 @@ public final class CustomGcService {
                 "Zonnepark " + solarfarmCounter);
 
         double area_ha = GISUtil.polygonArea_m2(ring) / 10000.0;
-        double installedCapacity_kW = area_ha * energyModel.avgc_data.p_avgSolarFieldPower_kWppha;
+        double installedCapacity_kW = area_ha * energyModel.avgc_data.avgSolarFieldPower_kWppha();
         double maxContractedCapacity_kW = Math.ceil(installedCapacity_kW / 10.0) * 10.0;
 
         solarpark.v_liveConnectionMetaData.setCapacities_kW(0.0, maxContractedCapacity_kW, maxContractedCapacity_kW);
@@ -146,7 +146,7 @@ public final class CustomGcService {
         GridConnection battery = energyModel.createGridConnectionDuringRuntime(
                 GCGridBattery.class, id, OWNER_BATTERY, gn.p_gridNodeID, null);
 
-        double storageCapacity_kWh = energyModel.avgc_data.p_avgRatioBatteryCapacity_v_Power * DEFAULT_CAPACITY_KW;
+        double storageCapacity_kWh = energyModel.avgc_data.avgRatioBatteryCapacity_v_Power() * DEFAULT_CAPACITY_KW;
         battery.v_liveConnectionMetaData.setCapacities_kW(
                 DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW);
         battery.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
@@ -223,7 +223,7 @@ public final class CustomGcService {
                 double capacity_kW = pv != null ? pv.getCapacityElectric_kW() : 0.0;
                 double area_ha = solarfarmArea_ha(gc);
                 double capacity_kWpha = area_ha > 0 ? capacity_kW / area_ha : 0.0;
-                double avg_kWppha = energyModel.avgc_data.p_avgSolarFieldPower_kWppha;
+                double avg_kWppha = energyModel.avgc_data.avgSolarFieldPower_kWppha();
 
                 readouts.put("area_ha", area_ha);
                 readouts.put("installedCapacity_kW", capacity_kW);
@@ -243,7 +243,7 @@ public final class CustomGcService {
                 double capacity_MW = (turbine != null ? turbine.getCapacityElectric_kW() : 0.0) / 1000.0;
 
                 controls.add(slider(WIND_CAPACITY_MW, "Geïnstalleerd vermogen", "MW",
-                        0.1, energyModel.avgc_data.largestWindTurbine_land_MW, 0.1, capacity_MW));
+                        0.1, energyModel.avgc_data.largestWindTurbine_land_MW(), 0.1, capacity_MW));
                 controls.add(checkbox(WIND_CURTAILMENT, "Curtailment opwek",
                         gc.f_isAssetManagementActive(I_CurtailManagement.class)));
                 controls.add(slider(WIND_CONTRACTED_MW, "Gecontracteerd vermogen", "MW",
@@ -254,7 +254,7 @@ public final class CustomGcService {
                 J_EAStorageElectric asset = gc.p_batteryAsset;
                 double storage_MWh = asset != null ? asset.getStorageCapacity_kWh() / 1000.0 : 0.0;
                 double power_MW = asset != null ? asset.getCapacityElectric_kW() / 1000.0 : 0.0;
-                double ratio = energyModel.avgc_data.p_avgRatioBatteryCapacity_v_Power;
+                double ratio = energyModel.avgc_data.avgRatioBatteryCapacity_v_Power();
                 double minPower_MW = MIN_BATTERY_STORAGE_MWH / ratio / 2;
 
                 controls.add(slider(BATTERY_STORAGE_MWH, "Opslagcapaciteit", "MWh",
@@ -349,7 +349,7 @@ public final class CustomGcService {
     private boolean setBatteryStorage_MWh(EnergyModel energyModel, GridConnection gc, double storage_MWh) {
         J_EAStorageElectric asset = gc.p_batteryAsset;
         if (asset == null) return false;
-        double power_MW = storage_MWh / energyModel.avgc_data.p_avgRatioBatteryCapacity_v_Power;
+        double power_MW = storage_MWh / energyModel.avgc_data.avgRatioBatteryCapacity_v_Power();
         double power_kW = power_MW * 1000.0;
         asset.setStorageCapacity_kWh(storage_MWh * 1000.0, gc);
         asset.setCapacityElectric_kW(power_kW);

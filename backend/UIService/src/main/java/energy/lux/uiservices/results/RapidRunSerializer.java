@@ -1030,7 +1030,7 @@ public final class RapidRunSerializer {
                                          OL_EnergyCarriers EC) {
         double[] startHourPerMonth = em.p_timeParameters.getMonthStartHours();
 
-        double energyCarrierCO2Emission_kg_p_kWh = em.avgc_data.map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh.get(EC);
+        double energyCarrierCO2Emission_kg_p_kWh = em.avgc_data.map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh().get(EC);
 
         double[] monthlyElectricityImportCO2Emission_kg = new double[12];
 
@@ -1122,7 +1122,7 @@ public final class RapidRunSerializer {
 
     // ---- L5.3: de 4 kosten-charts (ChartEnergyCosts / ChartCAPEXAndOPEX / ChartConnectionCosts /
     // ChartTotalCosts) — kostenberekening SERVER-side (relocatie-principe), leesbaar uit de al gevulde
-    // L4-tariefmotor + econ-catalogus (em.avgc_data.economicAVGC). ------------------------------------------------
+    // L4-tariefmotor + econ-catalogus (em.avgc_data.economicAVGC()). ------------------------------------------------
 
     /** c_defaultOrderEC (UI_Results) — de vaste dragervolgorde van de EC-comboboxen (zelfde array als co2Of). */
     private static final OL_EnergyCarriers[] EC_ORDER = {OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.METHANE,
@@ -1151,7 +1151,7 @@ public final class RapidRunSerializer {
      */
     private Map<String, Object> modelCostsOf(EnergyModel em, J_RapidRunData r) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("tariffsAvailable", em.avgc_data.economicAVGC.getGridOperatorTariffs() != null);
+        m.put("tariffsAvailable", em.avgc_data.economicAVGC().getGridOperatorTariffs() != null);
         m.put("energy", energyCostsOf(em, r));
         m.put("capexOpex", capexOpexOf(em, r));
         return m;
@@ -1212,10 +1212,10 @@ public final class RapidRunSerializer {
                                                                     double signalResolution_h, OL_EnergyCarriers EC) {
         double[] startHourPerMonth = em.p_timeParameters.getMonthStartHours();
 
-        double energyCarrierCost_eur_p_kWh = em.avgc_data.economicAVGC.getAvgCostOfEnergyCarrier_eurpkWh(EC);
-        double energyTaxes_eur_p_kwh = em.avgc_data.economicAVGC.getEnergyTaxesECImport_eurpkWh(
+        double energyCarrierCost_eur_p_kWh = em.avgc_data.economicAVGC().getAvgCostOfEnergyCarrier_eurpkWh(EC);
+        double energyTaxes_eur_p_kwh = em.avgc_data.economicAVGC().getEnergyTaxesECImport_eurpkWh(
                 EC, LUXMath.sumArrayPos(ECBalance_kW) * signalResolution_h);
-        double VAT_fr = em.avgc_data.economicAVGC.getVAT_energy_fr();
+        double VAT_fr = em.avgc_data.economicAVGC().getVAT_energy_fr();
 
         double[] monthlyECImportCosts_euro = new double[12];
 
@@ -1263,7 +1263,7 @@ public final class RapidRunSerializer {
                                                                       double signalResolution_h, OL_EnergyCarriers EC) {
         double[] startHourPerMonth = em.p_timeParameters.getMonthStartHours();
 
-        double energyCarrierCost_eur_p_kWh = em.avgc_data.economicAVGC.getAvgCostOfEnergyCarrier_eurpkWh(EC);
+        double energyCarrierCost_eur_p_kWh = em.avgc_data.economicAVGC().getAvgCostOfEnergyCarrier_eurpkWh(EC);
 
         double[] monthlyECExportRevenue_euro = new double[12];
 
@@ -1315,14 +1315,14 @@ public final class RapidRunSerializer {
             if (!r.assetsMetaData.getActiveAssets().contains(assetType)) continue;
             double numberOfAssets = r.assetsMetaData.getNumberOfActiveAssets(assetType);
             double assetCapacity_kW = r.assetsMetaData.getActiveAssetCapacity_kW(assetType);
-            double assetExpectedLifeTime_yr = em.avgc_data.economicAVGC.getAvgAssetLifeTime_yr(assetType);
+            double assetExpectedLifeTime_yr = em.avgc_data.economicAVGC().getAvgAssetLifeTime_yr(assetType);
             double CAPEX_eurpyr = 0;
             double OPEX_eurpyr = 0;
             if (numberOfAssets > 0) { // r.166-170
-                CAPEX_eurpyr = (assetCapacity_kW * em.avgc_data.economicAVGC.getAvgAssetSizeDependentCAPEX_eurpkW(assetType)
-                        + numberOfAssets * em.avgc_data.economicAVGC.getAvgAssetBaseCAPEX_eur(assetType)) / assetExpectedLifeTime_yr;
-                OPEX_eurpyr = assetCapacity_kW * em.avgc_data.economicAVGC.getAvgAssetSizeDependentOPEX_eurpkWpyr(assetType)
-                        + numberOfAssets * em.avgc_data.economicAVGC.getAvgAssetBaseOPEX_eurpyr(assetType);
+                CAPEX_eurpyr = (assetCapacity_kW * em.avgc_data.economicAVGC().getAvgAssetSizeDependentCAPEX_eurpkW(assetType)
+                        + numberOfAssets * em.avgc_data.economicAVGC().getAvgAssetBaseCAPEX_eur(assetType)) / assetExpectedLifeTime_yr;
+                OPEX_eurpyr = assetCapacity_kW * em.avgc_data.economicAVGC().getAvgAssetSizeDependentOPEX_eurpkWpyr(assetType)
+                        + numberOfAssets * em.avgc_data.economicAVGC().getAvgAssetBaseOPEX_eurpyr(assetType);
             }
             Map<String, Object> a = new LinkedHashMap<>();
             a.put("asset", assetType.toString());
@@ -1349,7 +1349,7 @@ public final class RapidRunSerializer {
      * "Connection costs chart won't be supported" (Loader:897).
      */
     private Map<String, Object> connectionCostsOf(EnergyModel em, J_RapidRunData r) {
-        I_GridOperatorTariffs tariffs = em.avgc_data.economicAVGC.getGridOperatorTariffs();
+        I_GridOperatorTariffs tariffs = em.avgc_data.economicAVGC().getGridOperatorTariffs();
         if (tariffs == null) return null;
         ZeroAccumulator acc = r.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY); // r.25
         if (acc == null) return null;
@@ -1457,11 +1457,11 @@ public final class RapidRunSerializer {
             double numberOfAssets = r.assetsMetaData.getNumberOfActiveAssets(assetType);
             if (numberOfAssets > 0) {
                 double assetCapacity_kW = r.assetsMetaData.getActiveAssetCapacity_kW(assetType);
-                capexOpex_eurpyr += (assetCapacity_kW * em.avgc_data.economicAVGC.getAvgAssetSizeDependentCAPEX_eurpkW(assetType)
-                        + numberOfAssets * em.avgc_data.economicAVGC.getAvgAssetBaseCAPEX_eur(assetType))
-                        / em.avgc_data.economicAVGC.getAvgAssetLifeTime_yr(assetType)
-                        + assetCapacity_kW * em.avgc_data.economicAVGC.getAvgAssetSizeDependentOPEX_eurpkWpyr(assetType)
-                        + numberOfAssets * em.avgc_data.economicAVGC.getAvgAssetBaseOPEX_eurpyr(assetType);
+                capexOpex_eurpyr += (assetCapacity_kW * em.avgc_data.economicAVGC().getAvgAssetSizeDependentCAPEX_eurpkW(assetType)
+                        + numberOfAssets * em.avgc_data.economicAVGC().getAvgAssetBaseCAPEX_eur(assetType))
+                        / em.avgc_data.economicAVGC().getAvgAssetLifeTime_yr(assetType)
+                        + assetCapacity_kW * em.avgc_data.economicAVGC().getAvgAssetSizeDependentOPEX_eurpkWpyr(assetType)
+                        + numberOfAssets * em.avgc_data.economicAVGC().getAvgAssetBaseOPEX_eurpyr(assetType);
             }
         }
 

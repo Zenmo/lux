@@ -87,7 +87,7 @@ public final class CompanyScenario {
                 batteryAsset.removeEnergyAsset();
             }
         } else {
-            double c_rate = 1.0 / em.avgc_data.p_avgRatioBatteryCapacity_v_Power;
+            double c_rate = 1.0 / em.avgc_data.avgRatioBatteryCapacity_v_Power();
             if (batteryAsset == null) {
                 batteryAsset = new J_EAStorageElectric(GC, setBatteryCapacity_kWh * c_rate, setBatteryCapacity_kWh, 0.5, em.p_timeParameters);
             } else {
@@ -207,8 +207,8 @@ public final class CompanyScenario {
             case GAS_BURNER:
 
                 // Add primary heating asset (gasburner)
-                efficiency = em.avgc_data.p_avgEfficiencyGasBurner_fr;
-                outputTemperature_degC = em.avgc_data.p_avgOutputTemperatureGasBurner_degC;
+                efficiency = em.avgc_data.avgEfficiencyGasBurner_fr();
+                outputTemperature_degC = em.avgc_data.avgOutputTemperatureGasBurner_degC();
 
                 new J_EAConversionGasBurner(GC, capacityThermal_kW, efficiency, timeParameters, outputTemperature_degC);
 
@@ -218,8 +218,8 @@ public final class CompanyScenario {
 
                 // Add primary heating asset (heatpump)
                 capacityElectric_kW = capacityThermal_kW / 3; //-- /3, want is hybride, dus kleiner
-                efficiency = em.avgc_data.p_avgEfficiencyHeatpump_fr;
-                outputTemperature_degC = em.avgc_data.p_avgOutputTemperatureHybridHeatpump_degC;
+                efficiency = em.avgc_data.avgEfficiencyHeatpump_fr();
+                outputTemperature_degC = em.avgc_data.avgOutputTemperatureHybridHeatpump_degC();
                 ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
                 sourceAssetHeatPower_kW = 0;
                 belowZeroHeatpumpEtaReductionFactor = 1;
@@ -229,8 +229,8 @@ public final class CompanyScenario {
                 new J_EAConversionHeatPump(GC, capacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
 
                 // Add secondary heating asset (gasburner)
-                efficiency = em.avgc_data.p_avgEfficiencyGasBurner_fr;
-                outputTemperature_degC = em.avgc_data.p_avgOutputTemperatureGasBurner_degC;
+                efficiency = em.avgc_data.avgEfficiencyGasBurner_fr();
+                outputTemperature_degC = em.avgc_data.avgOutputTemperatureGasBurner_degC();
 
                 J_EAConversionGasBurner gasBurnerHybrid = new J_EAConversionGasBurner(GC, capacityThermal_kW, efficiency, timeParameters, outputTemperature_degC);
                 //GC.p_secondaryHeatingAsset = gasBurnerHybrid;
@@ -241,8 +241,8 @@ public final class CompanyScenario {
 
                 // Add primary heating asset (heatpump)
                 capacityElectric_kW = capacityThermal_kW;
-                efficiency = em.avgc_data.p_avgEfficiencyHeatpump_fr;
-                outputTemperature_degC = em.avgc_data.p_avgOutputTemperatureElectricHeatpump_degC;
+                efficiency = em.avgc_data.avgEfficiencyHeatpump_fr();
+                outputTemperature_degC = em.avgc_data.avgOutputTemperatureElectricHeatpump_degC();
                 ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
                 sourceAssetHeatPower_kW = 0;
                 belowZeroHeatpumpEtaReductionFactor = 1;
@@ -254,8 +254,8 @@ public final class CompanyScenario {
 
             case HYDROGENBURNER:
 
-                efficiency = em.avgc_data.p_avgEfficiencyHydrogenBurner_fr;
-                outputTemperature_degC = em.avgc_data.p_avgOutputTemperatureHydrogenBurner_degC;
+                efficiency = em.avgc_data.avgEfficiencyHydrogenBurner_fr();
+                outputTemperature_degC = em.avgc_data.avgOutputTemperatureHydrogenBurner_degC();
 
                 // Add primary heating asset (hydrogenburner)
                 new J_EAConversionHydrogenBurner(GC, capacityThermal_kW, efficiency, timeParameters, outputTemperature_degC);
@@ -264,8 +264,8 @@ public final class CompanyScenario {
 
             case DISTRICTHEAT:
 
-                efficiency = em.avgc_data.p_avgEfficiencyDistrictHeatingDeliverySet_fr;
-                outputTemperature_degC = em.avgc_data.p_avgOutputTemperatureDistrictHeatingDeliverySet_degC;
+                efficiency = em.avgc_data.avgEfficiencyDistrictHeatingDeliverySet_fr();
+                outputTemperature_degC = em.avgc_data.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
 
                 new J_EAConversionHeatDeliverySet(GC, capacityThermal_kW, efficiency, timeParameters, outputTemperature_degC);
 
@@ -304,9 +304,9 @@ public final class CompanyScenario {
 
             case GAS_CHP:
 
-                efficiency = em.avgc_data.p_avgEfficiencyCHP_thermal_fr + em.avgc_data.p_avgEfficiencyCHP_electric_fr;
-                outputTemperature_degC = em.avgc_data.p_avgOutputTemperatureCHP_degC;
-                double outputCapacityElectric_kW = (capacityThermal_kW / em.avgc_data.p_avgEfficiencyCHP_thermal_fr) * em.avgc_data.p_avgEfficiencyCHP_electric_fr;
+                efficiency = em.avgc_data.avgEfficiencyCHP_thermal_fr() + em.avgc_data.avgEfficiencyCHP_electric_fr();
+                outputTemperature_degC = em.avgc_data.avgOutputTemperatureCHP_degC();
+                double outputCapacityElectric_kW = (capacityThermal_kW / em.avgc_data.avgEfficiencyCHP_thermal_fr()) * em.avgc_data.avgEfficiencyCHP_electric_fr();
 
                 new J_EAConversionGasCHP(GC, outputCapacityElectric_kW, capacityThermal_kW, efficiency, timeParameters, outputTemperature_degC);
 
