@@ -1,5 +1,6 @@
 package energy.lux.uiservices.inputs;
 
+import energy.lux.uiservices.inputs.engineinterfaces.electricity.*;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
@@ -38,22 +39,23 @@ public class ElectricityInputs {
 
     public void createOrderedCollections(EnergyModel em) {
         if (!em.Houses.isEmpty()) {
-            List<GCHouse> orderedPVHouses = buildOrderedPVHouses(em);
-            List<GridConnection> orderedHeatingHouses = buildOrderedHeatingHouses(em);
-            List<GCHouse> orderedPTHouses = buildOrderedPTHouses(em);
-            LoaderRandom cookingRng = new LoaderRandom.Seeded(COOKING_RNG_SEED);
-            LoaderRandom aircoRng = new LoaderRandom.Seeded(AIRCO_RNG_SEED);
+            this.orderedPVHouses = buildOrderedPVHouses(em);
+            this.orderedHeatingHouses = buildOrderedHeatingHouses(em);
+            this.orderedPTHouses = buildOrderedPTHouses(em);
+            this.cookingRng = new LoaderRandom.Seeded(COOKING_RNG_SEED);
+            this.aircoRng = new LoaderRandom.Seeded(AIRCO_RNG_SEED);
         }
     }
+
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
 
-        List<InputDef> GCProductionAndGridBatterySliders = createGCProductionAndGridBatterySliders();
+        List<InputDef> GCProductionAndGridBatterySliders = createGCProductionAndGridBatterySliders(em);
         inputObjects.addAll(GCProductionAndGridBatterySliders);
-        List<InputDef> GCProductionAndGridBatterySliders = createHouseholdInputObjects();
-        inputObjects.addAll(GCProductionAndGridBatterySliders);
-        List<InputDef> GCProductionAndGridBatterySliders = createCompanySliders();
-        inputObjects.addAll(GCProductionAndGridBatterySliders);
+        List<InputDef> householdInputs = createHouseholdInputObjects(em);
+        inputObjects.addAll(householdInputs);
+        List<InputDef> companyInputs = createCompanyInputObjects(em);
+        inputObjects.addAll(companyInputs);
 
         return inputObjects;
     }
@@ -84,12 +86,9 @@ public class ElectricityInputs {
                 0,
                 "ha",
                 InputType.SLIDER,
-                m -> productionCapacity_kW(solar, OL_EnergyAssetType.PHOTOVOLTAIC) / m.avgc_data.p_avgSolarFieldPower_kWppha + nonSliderPVOnLand_ha(m, solar.p_gridConnectionID),
-                (m, v) -> setPVOnLand(m, Math.max(0, v - nonSliderPVOnLand_ha(m, solar.p_gridConnectionID)), List.of(solar)),
-                null,
-                m -> {double min = nonSliderPVOnLand_ha(m, solar.p_gridConnectionID); return new double[] {min, min + 50};},
-                false,
-                null
+                m -> SolarFieldSlider.capacity_ha(m, solar) + SolarFieldSlider.nonSliderSolarFields_ha(m, solar.p_gridConnectionID),
+                (m, v) -> SolarFieldSlider.setSolarField_ha(m, Math.max(0, v - SolarFieldSlider.nonSliderSolarFields_ha(m, solar.p_gridConnectionID)), List.of(solar)),
+                m -> SolarFieldSlider.range_MWh(m, solar)
         );
     }
 
@@ -104,12 +103,9 @@ public class ElectricityInputs {
                 0,
                 "MW",
                 InputType.SLIDER,
-                m -> productionCapacity_kW(wind, OL_EnergyAssetType.WINDMILL) / 1000.0 + nonSliderWind_MW(m, wind.p_gridConnectionID),
-                (m, v) -> SliderEffects.setWindTurbines(m, Math.max(0, v - nonSliderWind_MW(m, wind.p_gridConnectionID)), List.of(wind)),
-                null,
-                m -> {double min = nonSliderWind_MW(m, wind.p_gridConnectionID); return new double[] {min, min + 20};},
-                false,
-                null
+                m -> WindFarmSlider.capacity_MW(wind) + WindFarmSlider.nonSliderWindFarms_MW(m, wind.p_gridConnectionID),
+                (m, v) -> WindFarmSlider.setWindTurbines_MW(m, Math.max(0, v - WindFarmSlider.nonSliderWindFarms_MW(m, wind.p_gridConnectionID)), List.of(wind)),
+                m -> WindFarmSlider.range_MWh(m, wind)
         );
     }
 
@@ -124,14 +120,11 @@ public class ElectricityInputs {
                 0,
                 "MWh",
                 InputType.SLIDER,
-                m -> (battery.p_batteryAsset != null ? battery.p_batteryAsset.getStorageCapacity_kWh() / 1000.0 : 0.0) + nonSliderBatteries_MWh(m, battery.p_gridConnectionID),
-                (m, v) -> SliderEffects.setGridBatteries(m,Math.max(0, v - nonSliderBatteries_MWh(m, battery.p_gridConnectionID)) * 1000.0, List.of(battery)),
-                null,
-                m -> { double min = nonSliderBatteries_MWh(m, battery.p_gridConnectionID); return new double[] {min, min + 20}; },
-                false,
-                null
+                m -> GridBatterySlider.capacity_MWh(battery) + GridBatterySlider.nonSliderGridBatteries_MWh(m, battery.p_gridConnectionID),
+                (m, v) -> GridBatterySlider.setGridBatteries_kWh(m,Math.max(0, v - GridBatterySlider.nonSliderGridBatteries_MWh(m, battery.p_gridConnectionID))*1000.0, List.of(battery)),
+                m -> GridBatterySlider.range_MWh(m, battery)
         );
-}
+    }
 
     private List<InputDef> createHouseholdInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
@@ -160,8 +153,8 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> housePvPct(houses),
-                (m, v) -> SliderEffects.setPVSystemHouses(m, v, houses),
+                m -> HouseholdPVSlider.housePV_pct(houses),
+                (m, v) -> HouseholdPVSlider.setPVSystemHouses(m, v, houses, orderedPVHouses),
                 null
         );
     }
@@ -177,8 +170,8 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> houseBatteryPct(houses),
-                (m, v) -> SliderEffects.setHouseholdBatteries(m, v, houses),
+                m -> HouseholdBatteriesSlider.houseBattery_pct(houses),
+                (m, v) -> HouseholdBatteriesSlider.setHouseholdBatteries(m, v, houses),
                 null
         );
     }
@@ -194,8 +187,8 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> houseCookingPct(houses),
-                (m, v) -> SliderEffects.setElectricCooking(m, v, houses),
+                m -> HouseholdCookingSlider.houseCooking_pct(houses),
+                (m, v) -> HouseholdCookingSlider.setElectricCooking(m, v, houses, this.cookingRng),
                 null
         );
     }
@@ -207,8 +200,8 @@ public class ElectricityInputs {
                 "el_households",
                 0,
                 InputType.CHECKBOX,
-                m -> curtailmentActive(houses),
-                (m, v) -> SliderEffects.setCurtailment(m, v != 0, houses)
+                m -> CurtailmentCheckbox.curtailmentActive(houses),
+                (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, houses)
         );
     }
 
@@ -223,8 +216,8 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> -demandSavingsPct(houses),
-                (m, v) -> SliderEffects.setDemandIncrease(m, v, new ArrayList<>(m.Houses)),
+                m -> ReductionIncreaseSlider.demandIncrease_pct(houses),
+                (m, v) -> ReductionIncreaseSlider.setDemandIncrease(m, v, houses),
                 null
         );
     }
@@ -238,7 +231,7 @@ public class ElectricityInputs {
         inputObjects.add(demandReductionSlider);
         InputDef curtailmentCheckbox = createCompanyCurtailmentCheckbox(companies);
         inputObjects.add(curtailmentCheckbox);
-        return sliders;
+        return inputObjects;
     }
 
     public InputDef createCompanyPVSlider(List<GridConnection> companies) {
@@ -252,8 +245,8 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> companyPvPct(companies),
-                (m, v) -> SliderEffects.setPVSystemCompanies(m, orderedPVCompanies, activeUtilities(m), v),
+                m -> CompanyPVSlider.companyPV_pct(companies),
+                (m, v) -> CompanyPVSlider.setPVSystemCompanies(m, v, companies, orderedPVCompanies),
                 null
         );
     }
@@ -360,42 +353,10 @@ public class ElectricityInputs {
         return houses;
     }
 
-    private static List<GridConnection> activeUtilities(EnergyModel em) {
+    private static List<GridConnection> activeCompanies(EnergyModel em) {
         List<GridConnection> out = new ArrayList<>();
         for (GridConnection gc : em.UtilityConnections) if (gc.v_isActive) out.add(gc);
         return out;
     }
 
-    private static double nonSliderPVOnLand_ha(EnergyModel em, String mainSliderGCId) {
-        double total_ha = 0;
-        for (GCEnergyProduction gc : em.EnergyProductionSites) {
-            if (!(mainSliderGCId.equals(gc.p_gridConnectionID)) && gc.f_isActive()) {
-                double installed_kW = productionCapacity_kW(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
-                total_ha += installed_kW / em.avgc_data.p_avgSolarFieldPower_kWppha;
-            }
-        }
-        return total_ha;
-    }
-    private static double nonSliderWind_MW(EnergyModel em, String mainSliderGCId) {
-        double total_MW = 0;
-        for (GCEnergyProduction gc : em.EnergyProductionSites) {
-            if (!(mainSliderGCId.equals(gc.p_gridConnectionID)) && gc.f_isActive()) {
-                double installed_kW = productionCapacity_kW(gc, OL_EnergyAssetType.WINDMILL);
-                total_MW += installed_kW / 1000.0;
-            }
-        }
-        return total_MW;
-    }
-    private static double nonSliderBatteries_MWh(EnergyModel em, String mainSliderGCId) {
-        double total_MWh = 0;
-        for (GCGridBattery gc : em.GridBatteries) {
-            if (!(mainSliderGCId.equals(gc.p_gridConnectionID)) && gc.f_isActive()) {
-                if (gc.p_batteryAsset != null) {
-                    double installed_kWh = gc.p_batteryAsset.getStorageCapacity_kWh();
-                    total_MWh += installed_kWh / 1000.0;
-                }
-            }
-        }
-        return total_MWh;
-    }
 }

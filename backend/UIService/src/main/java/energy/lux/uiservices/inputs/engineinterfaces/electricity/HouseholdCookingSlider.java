@@ -1,0 +1,66 @@
+package energy.lux.uiservices.inputs.engineinterfaces.electricity;
+
+import energy.lux.engine.EnergyModel;
+import energy.lux.engine.J_ProfilePointer;
+import energy.lux.engine.energyassets.J_EAConsumption;
+import energy.lux.engine.gridconnections.GCHouse;
+import energy.lux.engine.optionlists.OL_EnergyAssetType;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
+import energy.lux.loader.temporary.LoaderRandom;
+
+import java.util.List;
+
+import static com.anylogic.engine.Utilities.roundToInt;
+import static com.anylogic.engine.UtilitiesCollection.findAll;
+import static com.anylogic.engine.UtilitiesCollection.findFirst;
+
+public class HouseholdCookingSlider {
+    // Reader
+    public static double houseCooking_pct(List<GCHouse> houses) {
+        int nb = houses.size();
+        if (nb == 0) return 0;
+        long electric = houses.stream().filter(h -> h.p_cookingMethod == OL_HouseholdCookingMethod.ELECTRIC).count();
+        return 100.0 * electric / nb;
+    }
+
+    // Effect
+    public static void setElectricCooking(EnergyModel em, double electricCookingGoal_pct, List<GCHouse> gcListHouses, LoaderRandom rng) {
+        int nbHousesWithElectricCooking = findAll(gcListHouses, x -> x.p_cookingMethod == OL_HouseholdCookingMethod.ELECTRIC).size();
+        int nbHousesWithElectricCookingGoal = roundToInt(electricCookingGoal_pct / 100 * gcListHouses.size());
+
+        while (nbHousesWithElectricCooking > nbHousesWithElectricCookingGoal) { // remove excess
+            GCHouse house = randomWhere(gcListHouses, x -> x.p_cookingMethod == OL_HouseholdCookingMethod.ELECTRIC, rng);
+            J_EAConsumption cookingAsset = findFirst(house.c_consumptionAssets, p -> p.getEAType() == OL_EnergyAssetType.ELECTRIC_HOB);
+            if (cookingAsset != null) {
+                double yearlyCookingDemand_kWh = cookingAsset.getBaseConsumption_kWh();
+                cookingAsset.removeEnergyAsset();
+                J_ProfilePointer pp = em.f_findProfile("default_house_cooking_demand_fr");
+                new J_EAConsumption(house, OL_EnergyAssetType.GAS_HOB, "default_house_cooking_demand_fr", yearlyCookingDemand_kWh, OL_EnergyCarriers.METHANE, em.p_timeParameters, pp);
+                house.p_cookingMethod = OL_HouseholdCookingMethod.GAS;
+                nbHousesWithElectricCooking--;
+            } else {
+                throw new RuntimeException("Cant find cooking asset ... f_ElectricCooking");
+            }
+        }
+        while (nbHousesWithElectricCooking < nbHousesWithElectricCookingGoal) {
+            GCHouse house = randomWhere(gcListHouses, x -> x.p_cookingMethod == OL_HouseholdCookingMethod.GAS, rng);
+            if (house == null) {
+                throw new RuntimeException("No gridconnection without GAS cooking asset found! ...");
+            } else {
+                J_EAConsumption cookingAsset = findFirst(house.c_consumptionAssets, p -> p.getEAType() == OL_EnergyAssetType.GAS_HOB);
+                if (cookingAsset != null) {
+                    double yearlyCookingDemand_kWh = cookingAsset.getBaseConsumption_kWh();
+                    cookingAsset.removeEnergyAsset();
+                    J_ProfilePointer pp = em.f_findProfile("default_house_cooking_demand_fr");
+                    new J_EAConsumption(house, OL_EnergyAssetType.ELECTRIC_HOB, "default_house_cooking_demand_fr", yearlyCookingDemand_kWh, OL_EnergyCarriers.ELECTRICITY, em.p_timeParameters, pp);
+                    house.p_cookingMethod = OL_HouseholdCookingMethod.ELECTRIC;
+                    nbHousesWithElectricCooking++;
+                } else {
+                    throw new RuntimeException("Cant find cooking asset ... f_ElectricCooking");
+                }
+            }
+        }
+        em.f_updateActiveAssetsMetaData();
+    }
+}

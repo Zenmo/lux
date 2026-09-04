@@ -131,24 +131,8 @@ public final class SliderEffects {
      * f_setDemandReduction (tabElectricity/Functions.java:122). Scales every {@code fixedConsumptionElectric_kW}
      * profile asset of each GC by {@code (1 - pct/100)}. Positive pct = reduction, negative = growth.
      */
-    public static void setDemandReduction(EnergyModel em, double demandReduction_pct, List<GridConnection> gcList) {
-        double scalingFactor = 1 - demandReduction_pct / 100;
-
-        for (GridConnection gc : gcList) {
-            // Set Profile Assets
-            for (J_EAProfile j_ea : gc.c_profileAssets) {
-                if (j_ea.getAssetFlowCategory() == OL_AssetFlowCategories.fixedConsumptionElectric_kW) {
-                    j_ea.setProfileScaling_fr(scalingFactor);
-                }
-            }
-        }
-        // (stripped: f_setScenarioToCustom + f_resetSettings)
-    }
 
     /** f_setDemandIncrease (tabElectricity/Functions.java:417): demand reduction with the sign flipped. */
-    public static void setDemandIncrease(EnergyModel em, double demandReduction_pct, List<GridConnection> gcList) {
-        setDemandReduction(em, -demandReduction_pct, gcList);
-    }
 
     /**
      * Bedrijfs-besparing WARMTE (UI_company Level.level.xml:635 / tabHeating sl_companiesHeatDemandReduction) —
@@ -213,112 +197,12 @@ public final class SliderEffects {
      * also removes its home battery (faithful). {@code orderedPVSystemsHouses} is mutated in place and is the
      * headless stand-in for {@code zero_Interface.c_orderedPVSystemsHouses}.
      */
-    public static void setPVSystemHouses(EnergyModel em, List<GCHouse> orderedPVSystemsHouses,
-                                         List<GCHouse> gcList, double PV_pct) {
-        ArrayList<GCHouse> houses = new ArrayList<GCHouse>(orderedPVSystemsHouses.stream().filter(gcList::contains).toList());
-        int nbHouses = houses.size();
-        // AnyLogic count(coll, pred) -> stream count (identical semantics; count() is not in the compat shim).
-        int nbHousesWithPV = (int) houses.stream().filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)).count();
-        int nbHousesWithPVGoal = roundToInt(PV_pct / 100.0 * nbHouses);
-
-        while (nbHousesWithPVGoal < nbHousesWithPV) { // remove excess PV systems
-            GCHouse house = findFirst(houses, x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW));
-            J_EA pvAsset = findFirst(house.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
-            if (pvAsset != null) {
-                pvAsset.removeEnergyAsset();
-                houses.remove(house);
-                orderedPVSystemsHouses.remove(house);
-                orderedPVSystemsHouses.add(0, house);
-                nbHousesWithPV--;
-
-                if (house.p_batteryAsset != null) {
-                    house.p_batteryAsset.removeEnergyAsset();
-                    house.f_removeExternalAssetManagement(I_BatteryManagement.class);
-                }
-            }
-            // (stripped traceln: "cant find PV asset in house that should have PV asset")
-        }
-
-        while (nbHousesWithPVGoal > nbHousesWithPV) {
-            GCHouse house = findFirst(houses, x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW) == false);
-            if (house == null) {
-                // (stripped traceln: "No gridconnection without PV panels found")
-                break;
-            } else {
-                String assetName = "Rooftop PV";
-                double installedPVCapacity_kW = house.v_liveAssetsMetaData.PVPotential_kW;
-
-                // Compensate for pt if it is present
-                if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW)) {
-                    installedPVCapacity_kW = max(0, installedPVCapacity_kW - em.avgc_data.p_avgPTPanelSize_m2 * em.avgc_data.p_avgPVPower_kWpm2); // For now just 1 panel
-                }
-                J_ProfilePointer profilePointer = getPVTProfilePointer(em, house.v_liveAssetsMetaData.PVOrientation, house.p_gridConnectionID);
-                new J_EAProduction(house, OL_EnergyAssetType.PHOTOVOLTAIC, assetName, OL_EnergyCarriers.ELECTRICITY, installedPVCapacity_kW, em.p_timeParameters, profilePointer);
-                houses.remove(house);
-                orderedPVSystemsHouses.remove(house);
-                orderedPVSystemsHouses.add(0, house);
-                nbHousesWithPV++;
-            }
-        }
-        // (stripped: f_setScenarioToCustom + f_resetSettings)
-    }
-
-    /**
-     * f_setHouseholdBatteries (tabElectricity/Functions.java:295). Adds/removes home batteries so that
-     * {@code roundToInt(nbHousesWithPV * pct/100)} PV-houses have a self-consumption battery. New batteries are
-     * sized from the house's installed PV via the AVGC ratios. Only runs when at least one house has PV.
-     */
-    public static void setHouseholdBatteries(EnergyModel em, double homeBatteries_pct, List<GCHouse> gcListHouses) {
-        double nbHouseBatteries = gcListHouses.stream().filter(h -> h.p_batteryAsset != null).count();
-        double nbHousesWithPV = gcListHouses.stream().filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)).count();
-        double nbHousesWithBatteryGoal = roundToInt(nbHousesWithPV * homeBatteries_pct / 100);
-
-        if (nbHousesWithPV > 0) {
-            while (nbHouseBatteries > nbHousesWithBatteryGoal) {
-                GCHouse house = findFirst(gcListHouses, p -> p.p_batteryAsset != null);
-                house.p_batteryAsset.removeEnergyAsset();
-                house.f_removeExternalAssetManagement(I_BatteryManagement.class);
-                nbHouseBatteries--;
-            }
-            while (nbHouseBatteries < nbHousesWithBatteryGoal) {
-                GCHouse house = findFirst(gcListHouses, p -> p.p_batteryAsset == null && p.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW));
-
-                double batteryStorageCapacity_kWh = em.avgc_data.p_avgRatioHouseBatteryStorageCapacity_v_PVPower * house.v_liveAssetsMetaData.totalInstalledPVPower_kW;
-                double batteryCapacity_kW = batteryStorageCapacity_kWh / em.avgc_data.p_avgRatioBatteryCapacity_v_Power;
-                double batteryStateOfCharge = 0.5;
-
-                new J_EAStorageElectric(house, batteryCapacity_kW, batteryStorageCapacity_kWh, batteryStateOfCharge, em.p_timeParameters);
-                house.f_setBatteryManagement(new J_BatteryManagementSelfConsumption(house, em.p_timeParameters));
-                nbHouseBatteries++;
-            }
-        }
-        // (stripped: f_setScenarioToCustom + f_resetSettings)
-    }
-
     /**
      * f_getPVSystemPercentage (tabElectricity/Functions.java:161) — VERBATIM. Returns {@code (installedPV_kWp,
      * PVPotential_kWp)} summed over {@code gcList}: installed = som van de PHOTOVOLTAIC-capaciteiten op GC's
      * waarvan de actieve flows PV bevatten; potentieel = per GC {@code max(installed, max(0.1, roofArea *
      * avgRatioRoofPotentialPV * avgPVPower))}. Package-visible zodat de company-PV-reader in SliderCatalog 'm hergebruikt.
      */
-    static Pair<Double, Double> getPVSystemPercentage(EnergyModel em, List<GridConnection> gcList) {
-        double installedPV_kWp = 0.0;
-        double PVPotential_kWp = 0.0;
-        double averageEffectivePV_kWppm2 = em.avgc_data.p_avgRatioRoofPotentialPV * em.avgc_data.p_avgPVPower_kWpm2;
-        for (GridConnection gc : gcList) {
-            double gcInstalledPV_kWp = 0.0;
-            if (gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
-                for (J_EAProduction j_ea : gc.c_productionAssets) {
-                    if (j_ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
-                        gcInstalledPV_kWp += j_ea.getCapacityElectric_kW();
-                    }
-                }
-            }
-            installedPV_kWp += gcInstalledPV_kWp;
-            PVPotential_kWp += max(gcInstalledPV_kWp, max(0.1, gc.p_roofSurfaceArea_m2 * averageEffectivePV_kWppm2));
-        }
-        return new Pair<Double, Double>(installedPV_kWp, PVPotential_kWp);
-    }
 
     /**
      * f_setPVSystemCompanies (tabElectricity/Functions.java:183) — VERBATIM (UI-staart gestript). Greedy en
@@ -329,48 +213,6 @@ public final class SliderEffects {
      * {@code orderedPVSystemsCompanies} (in-place gemuteerd, headless stand-in voor c_orderedPVSystemsCompanies).
      * Bewust NIET tussentijds {@code v_liveAssetsMetaData} verversen (bron leest 'm stale — faithful).
      */
-    public static void setPVSystemCompanies(EnergyModel em, List<GCUtility> orderedPVSystemsCompanies,
-                                            List<GCUtility> gcList, double target_pct) {
-        List<GCUtility> activeGCs = new ArrayList<>(orderedPVSystemsCompanies.stream()
-                .filter(x -> x.v_isActive).filter(gcList::contains).toList());
-        Pair<Double, Double> pair = getPVSystemPercentage(em, new ArrayList<GridConnection>(activeGCs));
-        double remaining_kWp = target_pct / 100 * pair.getSecond() - pair.getFirst();
-        double averageEffectivePV_kWppm2 = em.avgc_data.p_avgRatioRoofPotentialPV * em.avgc_data.p_avgPVPower_kWpm2;
-        if (remaining_kWp > 0) {
-            // add more PV
-            for (GCUtility company : new ArrayList<>(activeGCs)) {
-                double remainingPotential_kWp = min(remaining_kWp, company.p_roofSurfaceArea_m2 * averageEffectivePV_kWppm2 - company.v_liveAssetsMetaData.totalInstalledPVPower_kW);
-                if (remainingPotential_kWp > 0) {
-                    remaining_kWp -= remainingPotential_kWp;
-                    addPVSystem(em, company, remainingPotential_kWp, orderedPVSystemsCompanies);
-                }
-                if (remaining_kWp <= 0) {
-                    return;
-                }
-            }
-        } else {
-            // remove pv
-            for (GCUtility company : new ArrayList<>(activeGCs)) {
-                if (company.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
-                    remaining_kWp += company.v_liveAssetsMetaData.totalInstalledPVPower_kW;
-                    removePVSystem(em, company, orderedPVSystemsCompanies);
-                    double PVAtStartup_kWp = em.c_scenarioMap_Current.get(company.p_uid).getCurrentPV_kW();
-                    if (PVAtStartup_kWp != 0) {
-                        addPVSystem(em, company, PVAtStartup_kWp, orderedPVSystemsCompanies);
-                        remaining_kWp -= PVAtStartup_kWp;
-                    }
-                }
-                if (remaining_kWp >= 0) {
-                    // removed slightly too much pv
-                    addPVSystem(em, company, remaining_kWp, orderedPVSystemsCompanies);
-                    return;
-                }
-            }
-            // (stripped: all-companies-at-startup pair-recompute + slider.setValue snap — no widget headless)
-        }
-        // (stripped UI staart: f_setScenarioToCustom + f_resetSettings — catalog refreshes once + server batches one rapid run)
-    }
-
     /**
      * f_addPVSystem (tabElectricity/Functions.java:249) — VERBATIM, GCUtility-scoped (de %-bedrijfsslider geeft
      * alleen utilities door; de woning-PV-slider is inline geport in {@link #setPVSystemHouses}). Resizet een
@@ -378,37 +220,13 @@ public final class SliderEffects {
      * oriëntatie van de GC ({@link #getPVTProfilePointer}) — NIET het scenario-pad met vaste 35°-Zuid "Solar
      * Panels". Zet de GC vooraan in de MRU {@code orderedPVSystemsCompanies}.
      */
-    private static void addPVSystem(EnergyModel em, GridConnection gc, double capacity_kWp, List<GCUtility> orderedPVSystemsCompanies) {
-        J_EAProduction pvAsset = findFirst(gc.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
-        if (pvAsset != null) {
-            capacity_kWp += pvAsset.getCapacityElectric_kW();
-            pvAsset.setCapacityElectric_kW(capacity_kWp, gc);
-        } else {
-            J_ProfilePointer profilePointer = getPVTProfilePointer(em, gc.v_liveAssetsMetaData.PVOrientation, gc.p_gridConnectionID);
-            new J_EAProduction(gc, OL_EnergyAssetType.PHOTOVOLTAIC, "Rooftop PV", OL_EnergyCarriers.ELECTRICITY, capacity_kWp, em.p_timeParameters, profilePointer);
-        }
-        if (gc instanceof GCUtility) {
-            orderedPVSystemsCompanies.remove(gc);
-            orderedPVSystemsCompanies.add(0, (GCUtility) gc);
-        } else {
-            throw new RuntimeException("Unknown GridConnection type passed to addPVSystem.");
-        }
-    }
+
 
     /**
      * f_removePVSystem (tabElectricity/Functions.java:278) — VERBATIM, GCUtility-scoped. Verwijdert het PV-asset
      * (indien aanwezig) en zet de GC vooraan in de MRU {@code orderedPVSystemsCompanies}.
      */
-    private static void removePVSystem(EnergyModel em, GridConnection gc, List<GCUtility> orderedPVSystemsCompanies) {
-        J_EAProduction pvAsset = findFirst(gc.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
-        if (pvAsset != null) {
-            pvAsset.removeEnergyAsset();
-            if (gc instanceof GCUtility) {
-                orderedPVSystemsCompanies.remove(gc);
-                orderedPVSystemsCompanies.add(0, (GCUtility) gc);
-            }
-        }
-    }
+
 
     /**
      * f_setCurtailment (tabElectricity/Functions.java:538). Toggles contract-capacity curtailment management
@@ -416,16 +234,7 @@ public final class SliderEffects {
      * J_CurtailManagementContractCapacity(GC, tp))}, deactivate -&gt; {@code f_removeExternalAssetManagement(
      * I_CurtailManagement.class)}. Verbatim mutation body; only the trailing UI staart is stripped.
      */
-    public static void setCurtailment(EnergyModel em, boolean activateCurtailment, List<GridConnection> gcList) {
-        for (GridConnection GC : gcList) {
-            if (activateCurtailment) {
-                GC.f_setExternalAssetManagement(new J_CurtailManagementContractCapacity(GC, em.p_timeParameters));
-            } else {
-                GC.f_removeExternalAssetManagement(I_CurtailManagement.class);
-            }
-        }
-        // (stripped: f_setScenarioToCustom + f_resetSettings — server does one batched f_runRapidSimulation)
-    }
+
 
     /**
      * f_setElectricCooking (tabElectricity/Functions.java:364). Moves houses between GAS and ELECTRIC cooking so
@@ -440,44 +249,6 @@ public final class SliderEffects {
      * but NOT AnyLogic-bit-identical (which house flips depends on the RNG stream — see LoaderRandom's parity
      * note). This is the single RNG consumer among the three residential presets.
      */
-    public static void setElectricCooking(EnergyModel em, List<GCHouse> gcListHouses, double electricCookingGoal_pct, LoaderRandom rng) {
-        int nbHousesWithElectricCooking = findAll(gcListHouses, x -> x.p_cookingMethod == OL_HouseholdCookingMethod.ELECTRIC).size();
-        int nbHousesWithElectricCookingGoal = roundToInt(electricCookingGoal_pct / 100 * gcListHouses.size());
-
-        while (nbHousesWithElectricCooking > nbHousesWithElectricCookingGoal) { // remove excess
-            GCHouse house = randomWhere(gcListHouses, x -> x.p_cookingMethod == OL_HouseholdCookingMethod.ELECTRIC, rng);
-            J_EAConsumption cookingAsset = findFirst(house.c_consumptionAssets, p -> p.getEAType() == OL_EnergyAssetType.ELECTRIC_HOB);
-            if (cookingAsset != null) {
-                double yearlyCookingDemand_kWh = cookingAsset.getBaseConsumption_kWh();
-                cookingAsset.removeEnergyAsset();
-                J_ProfilePointer pp = em.f_findProfile("default_house_cooking_demand_fr");
-                new J_EAConsumption(house, OL_EnergyAssetType.GAS_HOB, "default_house_cooking_demand_fr", yearlyCookingDemand_kWh, OL_EnergyCarriers.METHANE, em.p_timeParameters, pp);
-                house.p_cookingMethod = OL_HouseholdCookingMethod.GAS;
-                nbHousesWithElectricCooking--;
-            } else {
-                throw new RuntimeException("Cant find cooking asset ... f_ElectricCooking");
-            }
-        }
-        while (nbHousesWithElectricCooking < nbHousesWithElectricCookingGoal) {
-            GCHouse house = randomWhere(gcListHouses, x -> x.p_cookingMethod == OL_HouseholdCookingMethod.GAS, rng);
-            if (house == null) {
-                throw new RuntimeException("No gridconnection without GAS cooking asset found! ...");
-            } else {
-                J_EAConsumption cookingAsset = findFirst(house.c_consumptionAssets, p -> p.getEAType() == OL_EnergyAssetType.GAS_HOB);
-                if (cookingAsset != null) {
-                    double yearlyCookingDemand_kWh = cookingAsset.getBaseConsumption_kWh();
-                    cookingAsset.removeEnergyAsset();
-                    J_ProfilePointer pp = em.f_findProfile("default_house_cooking_demand_fr");
-                    new J_EAConsumption(house, OL_EnergyAssetType.ELECTRIC_HOB, "default_house_cooking_demand_fr", yearlyCookingDemand_kWh, OL_EnergyCarriers.ELECTRICITY, em.p_timeParameters, pp);
-                    house.p_cookingMethod = OL_HouseholdCookingMethod.ELECTRIC;
-                    nbHousesWithElectricCooking++;
-                } else {
-                    throw new RuntimeException("Cant find cooking asset ... f_ElectricCooking");
-                }
-            }
-        }
-        em.f_updateActiveAssetsMetaData(); // (stripped UI staart: f_setScenarioToCustom + f_resetSettings)
-    }
 
     /**
      * f_setHeatingSystems (tabHeating/Functions.java:846). Deterministically converts grid connections to (or
@@ -651,25 +422,6 @@ public final class SliderEffects {
      * stream (bit-parity vergt de draw-manifest). De {@code /100.0} zit in AnyLogic op de call-site (Level.level.xml)
      * en staat hier als eerste regel. Draw-VOLGORDE (selectie vóór vermogen) verbatim voor manifest-replay.
      */
-    public static void setAircos(EnergyModel em, List<GCHouse> gcListHouses, double airco_pct, LoaderRandom rng) {
-        double desiredShare = airco_pct / 100.0; // Level.level.xml:1344 deelt op de call-site door 100
-        double nbHousesWithAirco = (double) gcListHouses.stream().filter(x -> x.p_airco != null).count();
-        double nbHouses = gcListHouses.size();
-
-        while (roundToInt(nbHouses * desiredShare) > nbHousesWithAirco) {
-            GCHouse house = randomWhere(gcListHouses, x -> x.p_airco == null, rng);
-            double aircoPower_kW = roundToDecimal(rng.uniform(3, 6), 1);
-            new J_EAConversionAirConditioner(house, aircoPower_kW, em.p_timeParameters, house.p_BuildingThermalAsset);
-            nbHousesWithAirco++;
-        }
-        while (roundToInt(nbHouses * desiredShare) < nbHousesWithAirco) {
-            GCHouse house = randomWhere(gcListHouses, x -> x.p_airco != null, rng);
-            house.p_airco.removeEnergyAsset();
-            nbHousesWithAirco--;
-        }
-        em.f_updateActiveAssetsMetaData(); // (stripped UI staart: f_setScenarioToCustom + f_resetSettings)
-    }
-
     /**
      * f_setPTSystemHouses (tabHeating/Functions.java:470) — VERBATIM, DETERMINISTIC (order-stabiel, GEEN RNG: de
      * bron-{@code uniform(3,6)} is uitgecommentarieerd, capaciteit = {@code p_avgPTPanelSize_m2 * p_avgPTPower_kWpm2}).
@@ -1070,24 +822,5 @@ public final class SliderEffects {
      * pre-built production profile pointer. (The EASTWEST->SOUTH fall-through bug lives in the LOADER's copy,
      * not this one — this switch has explicit breaks; kept verbatim so behaviour matches the tab-agent source.)
      */
-    static J_ProfilePointer getPVTProfilePointer(EnergyModel em, OL_PVOrientation pvtOrientation, String gridConnectionID) {
-        J_ProfilePointer profilePointer = null;
 
-        switch (pvtOrientation) {
-            case EASTWEST:
-                profilePointer = em.pp_PVProduction15DegEastWest_fr;
-                break;
-            case SOUTH:
-                profilePointer = em.pp_PVProduction35DegSouth_fr;
-                break;
-            case CUSTOM:
-                profilePointer = em.f_findProfile("GC: " + gridConnectionID + " custom pv profile");
-                if (profilePointer == null) {
-                    throw new RuntimeException("Can't find custom profile pointer for GC with custom orientation.");
-                }
-                break;
-        }
-
-        return profilePointer;
-    }
 }
