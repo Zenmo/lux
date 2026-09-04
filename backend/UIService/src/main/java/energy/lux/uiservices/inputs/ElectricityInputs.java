@@ -5,7 +5,6 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.loader.temporary.LoaderRandom;
-import energy.lux.uiservices.inputs.engineinterfaces.heat.HouseholdAircoSlider;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,18 +54,20 @@ public class ElectricityInputs {
     }
 
     /// InputDef Constructors
-    private List<InputDef> createGCProductionAndGridBatterySliders(EnergyModel em) {
-        List<InputDef> sliders = new ArrayList<>();
+    private List<InputDef> createGCProductionAndGridBatteryInputObjects(EnergyModel em) {
+        List<InputDef> inputObjects = new ArrayList<>();
         GCEnergyProduction solar = (GCEnergyProduction)findGCById(em, MAIN_SOLAR_SLIDER_GC_ID);
         GCEnergyProduction wind = (GCEnergyProduction)findGCById(em, MAIN_WIND_SLIDER_GC_ID);
         GCGridBattery battery = (GCGridBattery)findGCById(em, MAIN_BATTERY_SLIDER_GC_ID);
         InputDef solarSlider = createDefaultSolarFieldSlider(solar);
         InputDef windSlider = createDefaultWindParkSlider(wind);
         InputDef batterySlider = createDefaultNeighbourhoodBatterySlider(battery);
-        sliders.add(solarSlider);
-        sliders.add(windSlider);
-        sliders.add(batterySlider);
-        return sliders;
+        inputObjects.add(solarSlider);
+        inputObjects.add(windSlider);
+        inputObjects.add(batterySlider);
+        InputDef GCProductionCurtailmentCheckbox = createGCProductionCurtailmentCheckbox(List.of(solar, wind));
+        inputObjects.add(GCProductionCurtailmentCheckbox);
+        return inputObjects;
     }
 
     public InputDef createDefaultSolarFieldSlider(GCEnergyProduction solar) {
@@ -120,6 +121,18 @@ public class ElectricityInputs {
         );
     }
 
+    public InputDef createGCProductionCurtailmentCheckbox(List<GCEnergyProduction> productionSites) {
+        return new InputDef(
+                "grid_curtailment",
+                "Curtailment opwek",
+                "el_collective",
+                0,
+                InputType.CHECKBOX,
+                m -> CurtailmentCheckbox.curtailmentActive(productionSites),
+                (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, productionSites)
+        );
+    }
+
     private List<InputDef> createHouseholdInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
         List<GCHouse> houses = activeHouses(em);
@@ -129,8 +142,6 @@ public class ElectricityInputs {
         inputObjects.add(batterySlider);
         InputDef cookingSlider = createHouseholdCookingSlider(houses);
         inputObjects.add(cookingSlider);
-        InputDef aircoSlider = createHouseholdAircoSlider(houses);
-        inputObjects.add(aircoSlider);
         InputDef curtailmentCheckbox = createHouseholdCurtailmentCheckbox(houses);
         inputObjects.add(curtailmentCheckbox);
         InputDef demandIncreaseSlider = createHouseholdDemandIncreaseSlider(houses);
@@ -212,8 +223,8 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> ReductionIncreaseSlider.demandIncrease_pct(houses),
-                (m, v) -> ReductionIncreaseSlider.setDemandIncrease(m, v, houses),
+                m -> ElectricityReductionIncreaseSlider.demandIncrease_pct(houses),
+                (m, v) -> ElectricityReductionIncreaseSlider.setDemandIncrease(m, v, houses),
                 null
         );
     }
@@ -258,8 +269,8 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> ReductionIncreaseSlider.demandSavings_pct(companies),
-                (m, v) -> ReductionIncreaseSlider.setDemandReduction(m, v, companies),
+                m -> ElectricityReductionIncreaseSlider.demandSavings_pct(companies),
+                (m, v) -> ElectricityReductionIncreaseSlider.setDemandReduction(m, v, companies),
                 null
         );
     }

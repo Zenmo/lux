@@ -7,7 +7,7 @@ import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 
 import java.util.List;
 
-public class ReductionIncreaseSlider {
+public class ElectricityReductionIncreaseSlider {
     // Reader
     public static double demandSavings_pct(List<? extends GridConnection> gcs) {
         double totalBase_kWh = 0, totalSaved_kWh = 0;
