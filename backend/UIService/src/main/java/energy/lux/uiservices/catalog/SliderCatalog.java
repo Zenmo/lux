@@ -143,44 +143,6 @@ public final class SliderCatalog {
         //     CLAMP GEDECLAREERD: de effecten nemen max(0, absoluut - ondergrens). In AnyLogic kan de slider
         //     nooit onder zijn eigen min komen, dus de clamp is een gevolg van het bereik, geen nieuw gedrag —
         //     hij houdt de scenario-presets ("Huidige situatie" = verstelbaar deel op 0) exact zoals ze waren.
-        if (solar != null) {
-            defs.add(new SliderDef(
-                    "large_scale_pv_ha", "Zon op land", "el_collective",
-                    0, 1000, 0.1, 0, "ha", SliderKind.SLIDER_GC_CAPACITY, MAIN_SOLAR_SLIDER,
-                    presetsHuidige(0),
-                    m -> productionCapacity_kW(solar, OL_EnergyAssetType.PHOTOVOLTAIC) / m.avgc_data.p_avgSolarFieldPower_kWppha
-                            + initialPVOnLand_ha(m),
-                    (m, v) -> SliderEffects.setPVOnLand(m, Math.max(0, v - initialPVOnLand_ha(m)), List.of(solar)),
-                    null, // options: geen ENUM
-                    m -> { double min = initialPVOnLand_ha(m); return new double[] {min, min + 50}; }));
-        }
-        if (wind != null) {
-            defs.add(new SliderDef(
-                    "large_scale_wind_mw", "Wind op land", "el_collective",
-                    0, 1000, 0.1, 0, "MW", SliderKind.SLIDER_GC_CAPACITY, MAIN_WIND_SLIDER,
-                    presetsHuidige(0),
-                    m -> productionCapacity_kW(wind, OL_EnergyAssetType.WINDMILL) / 1000.0 + initialWindTurbines_MW(m),
-                    (m, v) -> SliderEffects.setWindTurbines(m, Math.max(0, v - initialWindTurbines_MW(m)), List.of(wind)),
-                    null, // options: geen ENUM
-                    m -> { double min = initialWindTurbines_MW(m); return new double[] {min, min + 20}; }));
-        }
-        if (battery != null) {
-            // RENAME + UNIT + SEMANTIEK (remake): sl_gridBatteries_kWh "Trafo batterij capaciteit" 0/1000/10 kWh,
-            // die de GEMIDDELDE batterijgrootte toonde, is sl_gridBatteries_MWh "Buurtbatterij capaciteit" geworden
-            // met het TOTAAL in MWh, step 0.1. Het effect rekent terug naar kWh (x1000) zoals de ActionCode.
-            // Hoort bij J_SliderSettings_Residential.averageNeighbourhoodBatterySize_kWh -> _MWh (REMAKE_DELTA -
-            // interface §8): die klasse bestaat niet in lux2, dus er is hier geen tweede /1000-plek te controleren.
-            defs.add(new SliderDef(
-                    "grid_batteries_mwh", "Buurtbatterij capaciteit", "el_collective",
-                    0, 1000, 0.1, 0, "MWh", SliderKind.SLIDER_GC_CAPACITY, MAIN_BATTERY_SLIDER,
-                    presetsHuidige(0),
-                    m -> (battery.p_batteryAsset != null ? battery.p_batteryAsset.getStorageCapacity_kWh() / 1000.0 : 0.0)
-                            + initialGridBatteryCapacity_MWh(m),
-                    (m, v) -> SliderEffects.setGridBatteries(m,
-                            Math.max(0, v - initialGridBatteryCapacity_MWh(m)) * 1000.0, List.of(battery)),
-                    null, // options: geen ENUM
-                    m -> { double min = initialGridBatteryCapacity_MWh(m); return new double[] {min, min + 20}; }));
-        }
 
         // --- Household asset-percentage sliders (ASSET_PERCENTAGE). Gated on houses. ---
         if (!em.Houses.isEmpty()) {
@@ -202,28 +164,6 @@ public final class SliderCatalog {
             // + :1677-1723 per-scenario). NB (blueprint): the earlier Huidige-PV stub of 0 was WRONG for WW — Huidige
             // dakzon PV must be 20 (f_setSliderPresets_Demo_Woonwijk). These maps are keyed by the residential
             // scenario display names; non-WW projects have no houses so these sliders are never added for them.
-            defs.add(new SliderDef(
-                    "household_rooftop_pv_pct", "Huizen met PV", "el_households",
-                    0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
-                    presetsWW(20, 50, 50),
-                    m -> housePvPct(activeHouses(m)),
-                    (m, v) -> SliderEffects.setPVSystemHouses(m, orderedPVHouses, activeHouses(m), v)));
-
-            defs.add(new SliderDef(
-                    "household_batteries_pct", "Welke een batterij hebben", "el_households",
-                    0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
-                    presetsWW(0, 0, 100),
-                    m -> houseBatteryPct(activeHouses(m)),
-                    (m, v) -> SliderEffects.setHouseholdBatteries(m, v, activeHouses(m))));
-
-            // Electric cooking (f_setElectricCooking). ASSET_PERCENTAGE; uses the dedicated cooking RNG (COUNT is
-            // aggregate-faithful, WHICH houses flip is not AnyLogic-bit-equal — see SliderEffects.setElectricCooking).
-            defs.add(new SliderDef(
-                    "household_electric_cooking_pct", "Huizen met elektrisch koken", "el_households",
-                    0, 100, 1, 0, "%", SliderKind.ASSET_PERCENTAGE, null,
-                    presetsWW(30, 40, 40),
-                    m -> houseCookingPct(activeHouses(m)),
-                    (m, v) -> SliderEffects.setElectricCooking(m, activeHouses(m), v, cookingRng)));
 
             // --- Woning-warmtemix (Warmte-tab, groep wm_households). Elk % -> f_setHeatingSystems(type, pct),
             //     de VERBATIM-geporte fysica (SliderEffects.setHeatingSystems, nu HYBRID/GAS_CHP/DISTRICT via T2.1).
@@ -884,46 +824,8 @@ public final class SliderCatalog {
         return false;
     }
 
-    /** Active utility GCs (headless stand-in for uI_Tabs.f_getActiveSliderGridConnections_utilities). */
-    static double[] heatingTypeRange(List<? extends GridConnection> gcList, OL_GridConnectionHeatingType type) {
-        // Het BEREIK dat f_setHeatingSystems voor dit type kan halen, uit dezelfde tellingen die de bron zelf
-        // maakt (SliderEffects.setHeatingSystems r.492-505). Twee dingen zitten wel in de NOEMER maar kunnen
-        // nooit omgezet worden, en die maken 0..100 tot een leugen:
-        //   - SPOOK-installaties (f_getHeatingTypeIsGhost) tellen mee als warmte-installatie maar staan in geen
-        //     enkele pool, dus ze kunnen niet naar een ander type en niet weg van hun eigen type;
-        //   - CUSTOM wordt geteld maar krijgt in de bron helemaal geen pool - f_addHeatAsset kan het niet bouwen.
-        // Vraag je meer dan bereikbaar is, dan gooit de bron "No more GC left to change into raised slider type!"
-        // en bij verlagen onder het spook-aantal loopt hij op een null. Dit bereik is precies de rand daarvoor.
-        int total = 0, ownAll = 0, ownGhost = 0, othersConvertible = 0;
-        for (GridConnection gc : gcList) {
-            if (!gc.v_isActive || gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) continue;
-            total++;
-            OL_GridConnectionHeatingType heating = gc.f_getCurrentHeatingType();
-            boolean ghost = gc.f_getHeatingTypeIsGhost();
-            if (heating == type) { ownAll++; if (ghost) ownGhost++; }
-            else if (!ghost && heating != OL_GridConnectionHeatingType.CUSTOM) othersConvertible++;
-        }
-        if (total == 0) return new double[] {0, 0};
-        return new double[] {reachablePct(ownGhost, total, true), reachablePct(ownAll + othersConvertible, total, false)};
-    }
 
-    private static double reachablePct(int count, int total, boolean floorSide) {
-        // De bron rekent het doel om met roundToInt(total * pct / 100), dus het grootste TOONBARE percentage is
-        // het grootste hele getal waarvan dat doel nog binnen `count` valt (en omgekeerd voor de ondergrens).
-        for (int pct = 0; pct <= 100; pct++) {
-            int goal = (int) Math.floor(total * (floorSide ? pct : 100 - pct) / 100.0 + 0.5);
-            if (floorSide ? goal >= count : goal <= count) return floorSide ? pct : 100 - pct;
-        }
-        return floorSide ? 0 : 100;
-    }
 
-    private static void setHeatingClamped(EnergyModel em, List<? extends GridConnection> gcList, List<GridConnection> ordered, OL_GridConnectionHeatingType type, double pct) {
-        // De interface kent het bereik hierboven en laat de knop er niet voorbij, maar een verzoek kan ook uit
-        // een oud tabblad of met de hand komen. Klemmen in DEZE laag houdt SliderEffects verbatim en zorgt dat
-        // een onbereikbaar percentage het dichtstbijzijnde bereikbare doet in plaats van de server op te blazen.
-        double[] range = heatingTypeRange(gcList, type);
-        SliderEffects.setHeatingSystems(em, new ArrayList<GridConnection>(gcList), ordered, type, Math.min(range[1], Math.max(range[0], pct)));
-    }
 
     private static List<GCUtility> activeUtilities(EnergyModel em) {
         List<GCUtility> out = new ArrayList<>();

@@ -1,4 +1,4 @@
-package energy.lux.uiservices.inputs.engineinterfaces.electricity;
+package energy.lux.uiservices.inputs.engineinterfaces.heat;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAConversionAirConditioner;
@@ -20,7 +20,7 @@ public class HouseholdAircoSlider {
     }
 
     // Effect
-    public static void setAircos(EnergyModel em, List<GCHouse> gcListHouses, double airco_pct, LoaderRandom rng) {
+    public static void setAircos(EnergyModel em, double airco_pct, List<GCHouse> gcListHouses, LoaderRandom rng) {
         double desiredShare = airco_pct / 100.0; // Level.level.xml:1344 deelt op de call-site door 100
         double nbHousesWithAirco = (double) gcListHouses.stream().filter(x -> x.p_airco != null).count();
         double nbHouses = gcListHouses.size();

@@ -21,7 +21,7 @@ import static java.lang.Math.min;
 public class CompanyPVSlider {
     // Reader
     public static double companyPV_pct(EnergyModel em, List<GridConnection> companies) {
-        Pair<Double, Double> pair = getPVSystemPercentage(em, new ArrayList<GridConnection>(companies));
+        Pair<Double, Double> pair = getPVSystemPercentage(em, companies);
         return pair.getSecond() > 0 ? 100.0 * pair.getFirst() / pair.getSecond() : 0;
     }
 

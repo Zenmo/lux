@@ -17,7 +17,7 @@ public class CurtailmentCheckbox {
     }
 
     // Effect
-    public static void setCurtailment(EnergyModel em, boolean activateCurtailment, List<GridConnection> gcList) {
+    public static void setCurtailment(EnergyModel em, boolean activateCurtailment, List<? extends GridConnection> gcList) {
         for (GridConnection GC : gcList) {
             if (activateCurtailment) {
                 GC.f_setExternalAssetManagement(new J_CurtailManagementContractCapacity(GC, em.p_timeParameters));

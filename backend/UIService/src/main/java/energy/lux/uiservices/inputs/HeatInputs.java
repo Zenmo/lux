@@ -4,39 +4,97 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
+import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.uiservices.catalog.SliderEffects;
+import energy.lux.uiservices.inputs.engineinterfaces.heat.HeatingSystemsSliders;
+import energy.lux.uiservices.inputs.engineinterfaces.heat.HouseholdAircoSlider;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
 public class HeatInputs {
+    /// Ordered Lists for Input Consistency. Mutated in place by the effects. TODO: Also some things are seeded instead now?
+    // houses-without-HP first, then houses-with-HP.
+    private List<GridConnection> orderedHeatingHouses;
+    // houses-without-PT first, then houses-with-PT.
+    private List<GCHouse> orderedPTHouses;
+    // companies-without-HP first, then companies-with-HP
+    private List<GridConnection> orderedHeatingCompanies;
+    private static final long AIRCO_RNG_SEED = 20240701L;
+    private LoaderRandom aircoRng;
 
-
-    /** f_initialHeatingSystemsOrder (Zero_Interface:526): houses-without-heatpump first, then houses-with-heatpump. */
-    private static List<GridConnection> buildOrderedHeatingHouses(EnergyModel em) {
-        List<GCHouse> houses = new ArrayList<>(em.Houses);
-        List<GCHouse> housesWithoutHP = houses.stream()
-                .filter(gc -> gc.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP)
-                .collect(Collectors.toList());
-        List<GridConnection> ordered = new ArrayList<>(housesWithoutHP);
-        List<GCHouse> housesWithHP = new ArrayList<>(houses);
-        housesWithHP.removeAll(housesWithoutHP);
-        ordered.addAll(housesWithHP);
-        return ordered;
+    HeatInputs(EnergyModel em) {
+        // Ordered Collections must be created before the Input Objects!
+        createOrderedCollections(em);
+        createDefaultInputObjects(em);
     }
-    private static List<GridConnection> buildOrderedHeatingCompanies(EnergyModel em) {
-        List<GridConnection> ordered = new ArrayList<>();
-        List<GCUtility> withHP = new ArrayList<>();
-        for (GCUtility gc : em.UtilityConnections) {
-            if (gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP) withHP.add(gc);
-            else ordered.add(gc);
+
+    public void createOrderedCollections(EnergyModel em) {
+        if (!em.Houses.isEmpty()) {
+            this.orderedHeatingHouses = buildOrderedHeatingHouses(em);
+            this.orderedPTHouses = buildOrderedPTHouses(em);
+            this.aircoRng = new LoaderRandom.Seeded(AIRCO_RNG_SEED);
         }
-        ordered.addAll(withHP);
-        return ordered;
+        if (!em.UtilityConnections.isEmpty()) {
+            this.orderedHeatingCompanies = buildOrderedHeatingCompanies(em);
+        }
     }
 
+    public List<InputDef> createDefaultInputObjects(EnergyModel em) {
+        List<InputDef> inputObjects = new ArrayList<>();
+
+        List<InputDef> householdInputs = createHouseholdInputObjects(em);
+        inputObjects.addAll(householdInputs);
+        List<InputDef> companyInputs = createCompanyInputObjects(em);
+        inputObjects.addAll(companyInputs);
+
+        return inputObjects;
+    }
+
+    private List<InputDef> createHouseholdInputObjects(EnergyModel em) {
+        List<InputDef> inputObjects = new ArrayList<>();
+        List<GCHouse> houses = activeHouses(em);
+        List<InputDef> heatingTypeSliders = createHouseholdHeatingTypeSliders(houses);
+        inputObjects.addAll(heatingTypeSliders);
+        InputDef aircoSlider = createHouseholdAircoSlider(houses);
+        inputObjects.add(aircoSlider);
+        return inputObjects;
+    }
+
+    public List<InputDef> createHouseholdHeatingTypeSliders(List<GCHouse> houses) {
+        List<InputDef> sliders = new ArrayList<>();
+        InputDef gasBurnerSlider = createHouseholdGasBurnerSlider(houses);
+        sliders.add(gasBurnerSlider);
+        InputDef heatPumpSlider = createHouseholdHeatPumpSlider(houses);
+        sliders.add(heatPumpSlider);
+        InputDef hybridHeatPumpSlider = createHouseholdHybridHeatPumpSlider(houses);
+        sliders.add(hybridHeatPumpSlider);
+        InputDef LTDistrictHeatingSlider = createHouseholdLTDistrictHeatingSlider(houses);
+        sliders.add(LTDistrictHeatingSlider);
+        InputDef HTDistrictHeatingSlider = createHouseholdHTDistrictHeatingSlider(houses);
+        sliders.add(HTDistrictHeatingSlider);
+        return sliders;
+    }
+
+    public InputDef createHouseholdGasBurnerSlider(List<GCHouse> houses) {
+        return new InputDef(
+                "household_gas_burner_pct",
+                "Woningen met gasketel",
+                "wm_households",
+                0,
+                100,
+                1,
+                0,
+                "%",
+                InputType.SLIDER,
+                m -> HeatingSystemsSliders.houseHeatingType_pct(houses, OL_GridConnectionHeatingType.GAS_BURNER),
+                (m, v) -> HeatingSystemsSliders.setHeatingClamped(m, houses, orderedHeatingHouses, OL_GridConnectionHeatingType.GAS_BURNER, v),
+                heatingTypeRange(houses, OL_GridConnectionHeatingType.GAS_BURNER)
+        );
+    }
 
     public InputDef createHouseholdHeatPumpSlider(List<GCHouse> houses) {
         return new InputDef(
@@ -52,22 +110,6 @@ public class HeatInputs {
                 m -> houseHeatingTypePct(houses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP),
                 (m, v) -> setHeatingClamped(m, houses, orderedHeatingHouses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, v),
                 heatingTypeRange(houses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP)
-        );
-    }
-    public InputDef createHouseholdGasBurnerSlider(List<GCHouse> houses) {
-        return new InputDef(
-                "household_gas_burner_pct",
-                "Woningen met gasketel",
-                "wm_households",
-                0,
-                100,
-                1,
-                0,
-                "%",
-                InputType.SLIDER,
-                m -> houseHeatingTypePct(houses, OL_GridConnectionHeatingType.GAS_BURNER),
-                (m, v) -> setHeatingClamped(m, houses, orderedHeatingHouses, OL_GridConnectionHeatingType.GAS_BURNER, v),
-                heatingTypeRange(houses, OL_GridConnectionHeatingType.GAS_BURNER)
         );
     }
     public InputDef createHouseholdHybridHeatPumpSlider(List<GCHouse> houses) {
@@ -122,6 +164,9 @@ public class HeatInputs {
                 //            + "huidige percentage."));
         );
     }
+
+
+
     public InputDef createHouseholdAircoSlider(List<GCHouse> houses) {
         return new InputDef(
                 "household_airco_pct",
@@ -133,11 +178,48 @@ public class HeatInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> houseAircoPct(houses),
-                (m, v) -> SliderEffects.setAircos(m, activeHouses(m), v, aircoRng),
+                m -> HouseholdAircoSlider.houseAirco_pct(houses),
+                (m, v) -> HouseholdAircoSlider.setAircos(m, v, houses, this.aircoRng),
                 null
         );
     }
+
+    private static List<GridConnection> buildOrderedHeatingHouses(EnergyModel em) {
+        List<GCHouse> houses = new ArrayList<>(em.Houses);
+        List<GCHouse> housesWithoutHP = houses.stream()
+                .filter(gc -> gc.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP)
+                .toList();
+        List<GridConnection> ordered = new ArrayList<>(housesWithoutHP);
+        List<GCHouse> housesWithHP = new ArrayList<>(houses);
+        housesWithHP.removeAll(housesWithoutHP);
+        ordered.addAll(housesWithHP);
+        return ordered;
+    }
+
+
+    private static List<GCHouse> buildOrderedPTHouses(EnergyModel em) {
+        List<GCHouse> houses = new ArrayList<>(em.Houses);
+        List<GCHouse> housesWithoutPT = houses.stream()
+                .filter(gc -> !gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW))
+                .toList();
+        List<GCHouse> housesWithPT = new ArrayList<>(houses);
+        housesWithPT.removeAll(housesWithoutPT);
+        List<GCHouse> ordered = new ArrayList<>(housesWithoutPT);
+        ordered.addAll(housesWithPT);
+        return ordered;
+    }
+
+    private static List<GridConnection> buildOrderedHeatingCompanies(EnergyModel em) {
+        List<GridConnection> ordered = new ArrayList<>();
+        List<GCUtility> withHP = new ArrayList<>();
+        for (GCUtility gc : em.UtilityConnections) {
+            if (gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP) withHP.add(gc);
+            else ordered.add(gc);
+        }
+        ordered.addAll(withHP);
+        return ordered;
+    }
+
 
     // if (em.avgc_data.p_avgPTPower_kWpm2 > 0) {
     //                defs.add(new SliderDef(
@@ -146,5 +228,18 @@ public class HeatInputs {
     //                        new LinkedHashMap<>(),
     //                        m -> housePtPct(activeHouses(m)),
     //                        (m, v) -> SliderEffects.setPTSystemHouses(m, orderedPTHouses, activeHouses(m), v)));
+
     //            }
+
+    private static List<GCHouse> activeHouses(EnergyModel em) {
+        List<GCHouse> houses = new ArrayList<>();
+        for (GCHouse h : em.Houses) if (h.f_isActive()) houses.add(h);
+        return houses;
+    }
+
+    private static List<GridConnection> activeCompanies(EnergyModel em) {
+        List<GridConnection> out = new ArrayList<>();
+        for (GridConnection gc : em.UtilityConnections) if (gc.v_isActive) out.add(gc);
+        return out;
+    }
 }
