@@ -94,30 +94,30 @@ open class SimulationSession(
      */
     private fun connectionResults(gridConnectionId: String): ResultsData {
         val results = synchronized(this) {
-            val gc = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
+            val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
                 ?: em.pop_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
                 ?: throw IllegalArgumentException("unknown gridConnection: $gridConnectionId")
-            val r = gc.rapidRunData
+            val rapidRunData = gridConnection.rapidRunData
                 ?: throw IllegalArgumentException("gridConnection has no rapid-run results: $gridConnectionId")
-            val tp = em.p_timeParameters
-            val timeStep_h = tp?.timeStep_h ?: 0.25
+            val timeParameters = em.p_timeParameters
+            val timeStep_h = timeParameters?.timeStep_h ?: 0.25
 
             ResultsResponse(
                 scenario = scenario,
                 engineVersion = ENGINE_VERSION,
                 timeParameters = serializer.timeParametersDto(em),
-                kpis = serializer.rapidRunResultsKpisDto(r),
-                yearBalance_kW = r.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
-                summerWeek = serializer.weekSliceDto(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW, r.am_assetFlowsSummerWeek_kW, r),
-                winterWeek = serializer.weekSliceDto(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW, r.am_assetFlowsWinterWeek_kW, r),
-                sankey = serializer.sankeyDto(r),
-                netLoad = serializer.netLoadDto(r, timeStep_h),
-                batteries = if (tp != null) serializer.batteriesDto(r, tp) else null,
-                co2 = serializer.co2Dto(em, r),
-                costs = serializer.gcCostsDto(em, r),
-                assetFlows = if (tp != null) serializer.assetFlowsDto(r, tp) else emptyList(),
+                kpis = serializer.rapidRunResultsKpisDto(rapidRunData),
+                yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
+                summerWeek = serializer.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
+                winterWeek = serializer.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+                sankey = serializer.sankeyDto(rapidRunData),
+                netLoad = serializer.netLoadDto(rapidRunData, timeStep_h),
+                batteries = if (timeParameters != null) serializer.batteriesDto(rapidRunData, timeParameters) else null,
+                co2 = serializer.co2Dto(em, rapidRunData),
+                costs = serializer.gcCostsDto(em, rapidRunData),
+                assetFlows = if (timeParameters != null) serializer.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
                 gto = null,
-                gelijktijdigheid = serializer.modelGelijktijdigheidDto(r),
+                gelijktijdigheid = serializer.modelGelijktijdigheidDto(rapidRunData),
                 gridConnections = emptyList(),
             )
         }
@@ -150,35 +150,35 @@ open class SimulationSession(
             }
             val coop = em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters)
             try {
-                val r = coop.v_rapidRunData
-                val tp = em.p_timeParameters
-                val timeStep_h = tp?.timeStep_h ?: 0.25
-                val gto = if (tp != null) serializer.coopGtoDto(coop, r, tp) else null
+                val rapidRunData = coop.v_rapidRunData
+                val timeParameters = em.p_timeParameters
+                val timeStep_h = timeParameters?.timeStep_h ?: 0.25
+                val gto = if (timeParameters != null) serializer.coopGtoDto(coop, rapidRunData, timeParameters) else null
                 val gtoWithCoopScope = gto?.copy(
                     scope = "COOP",
                     memberCount = members.size,
                 )
                 val memberSlices = memberSlices(members)
 
-                val res = ResultsResponse(
+                val resultsResponse = ResultsResponse(
                     scenario = scenario,
                     engineVersion = ENGINE_VERSION,
                     timeParameters = serializer.timeParametersDto(em),
-                    kpis = serializer.rapidRunResultsKpisDto(r),
-                    yearBalance_kW = r.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
-                    summerWeek = serializer.weekSliceDto(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW, r.am_assetFlowsSummerWeek_kW, r),
-                    winterWeek = serializer.weekSliceDto(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW, r.am_assetFlowsWinterWeek_kW, r),
-                    sankey = serializer.sankeyDto(r),
-                    netLoad = serializer.netLoadDto(r, timeStep_h),
-                    batteries = if (tp != null) serializer.batteriesDto(r, tp) else null,
-                    co2 = serializer.co2Dto(em, r),
-                    costs = serializer.modelCostsDto(em, r),
-                    assetFlows = if (tp != null) serializer.assetFlowsDto(r, tp) else emptyList(),
+                    kpis = serializer.rapidRunResultsKpisDto(rapidRunData),
+                    yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
+                    summerWeek = serializer.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
+                    winterWeek = serializer.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+                    sankey = serializer.sankeyDto(rapidRunData),
+                    netLoad = serializer.netLoadDto(rapidRunData, timeStep_h),
+                    batteries = if (timeParameters != null) serializer.batteriesDto(rapidRunData, timeParameters) else null,
+                    co2 = serializer.co2Dto(em, rapidRunData),
+                    costs = serializer.modelCostsDto(em, rapidRunData),
+                    assetFlows = if (timeParameters != null) serializer.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
                     gto = gtoWithCoopScope,
-                    gelijktijdigheid = serializer.modelGelijktijdigheidDto(r),
+                    gelijktijdigheid = serializer.modelGelijktijdigheidDto(rapidRunData),
                     gridConnections = emptyList(),
                 )
-                res to memberSlices
+                resultsResponse to memberSlices
             } finally {
                 // Leave no trace, the same two steps `RapidRunSerializer.coopDetailMap` takes: remove the coop
                 // from the population (which also reverses `gc.c_parentCoops`) AND from `c_actors`, which
@@ -199,33 +199,33 @@ open class SimulationSession(
     }
 
     private fun memberSlices(members: List<GridConnection>): Array<MemberSlices> =
-        members.map { gc ->
-            val r = gc.rapidRunData
-            val summer = r?.let {
-                val p = it.am_summerWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                val c = it.am_summerWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                WeekSlice(production_kW = p?.timeSeries_kW?.toTypedArray(), consumption_kW = c?.timeSeries_kW?.toTypedArray())
+        members.map { memberConnection ->
+            val memberRapidRun = memberConnection.rapidRunData
+            val summer = memberRapidRun?.let {
+                val productionAccumulator = it.am_summerWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
+                val consumptionAccumulator = it.am_summerWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
+                WeekSlice(production_kW = productionAccumulator?.timeSeries_kW?.toTypedArray(), consumption_kW = consumptionAccumulator?.timeSeries_kW?.toTypedArray())
             } ?: WeekSlice()
-            val winter = r?.let {
-                val p = it.am_winterWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                val c = it.am_winterWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                WeekSlice(production_kW = p?.timeSeries_kW?.toTypedArray(), consumption_kW = c?.timeSeries_kW?.toTypedArray())
+            val winter = memberRapidRun?.let {
+                val productionAccumulator = it.am_winterWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
+                val consumptionAccumulator = it.am_winterWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
+                WeekSlice(production_kW = productionAccumulator?.timeSeries_kW?.toTypedArray(), consumption_kW = consumptionAccumulator?.timeSeries_kW?.toTypedArray())
             } ?: WeekSlice()
             MemberSlices(
-                id = gc.p_gridConnectionID,
-                label = memberLabel(gc),
+                id = memberConnection.p_gridConnectionID,
+                label = memberLabel(memberConnection),
                 summerWeek = summer,
                 winterWeek = winter,
             )
         }.toTypedArray()
 
-    private fun memberLabel(gc: GridConnection): String {
-        val owner = gc.p_ownerID
-        val ownerIsName = !owner.isNullOrBlank() && owner != gc.p_gridConnectionID
+    private fun memberLabel(gridConnection: GridConnection): String {
+        val owner = gridConnection.p_ownerID
+        val ownerIsName = !owner.isNullOrBlank() && owner != gridConnection.p_gridConnectionID
         if (ownerIsName) return owner
-        val a = gc.p_address?.address
-        if (!a.isNullOrBlank()) return a
-        return if (!owner.isNullOrBlank()) owner else gc.p_gridConnectionID
+        val address = gridConnection.p_address?.address
+        if (!address.isNullOrBlank()) return address
+        return if (!owner.isNullOrBlank()) owner else gridConnection.p_gridConnectionID
     }
 
     /** See [energy.lux.endpoints.ResultsEndpoint]. */
@@ -284,7 +284,7 @@ open class SimulationSession(
     private fun addCustomGc(request: CustomGcRequest): String {
         val gridNodeId = request.gridNodeId
             ?: throw IllegalArgumentException("add needs a gridNodeId — the transformer to connect to")
-        val gc = when (request.kind) {
+        val gridConnection = when (request.kind) {
             "SOLARFARM" -> {
                 val ring = request.polygon
                     .filter { it.size >= 2 }
@@ -298,7 +298,7 @@ open class SimulationSession(
                 "unknown kind: ${request.kind} (use SOLARFARM|WINDFARM|BATTERY)"
             )
         }
-        return gc.p_gridConnectionID
+        return gridConnection.p_gridConnectionID
     }
 
     private fun requireLat(request: CustomGcRequest): Double =

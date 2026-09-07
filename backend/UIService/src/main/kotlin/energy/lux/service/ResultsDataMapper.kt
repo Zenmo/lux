@@ -142,9 +142,9 @@ object ResultsDataMapper {
         if (dto == null) return null
         return Costs(
             tariffsAvailable = dto.tariffsAvailable ?: false,
-            energy = dto.energy?.let { e ->
+            energy = dto.energy?.let { energyCostsDto ->
                 EnergyCosts(
-                    carriers = e.carriers.map {
+                    carriers = energyCostsDto.carriers.map {
                         EnergyCostCarrier(
                             carrier = it.carrier ?: "",
                             monthlyImport_eur = it.monthlyImport_eur?.toTypedArray() ?: emptyArray(),
@@ -155,9 +155,9 @@ object ResultsDataMapper {
                     }.toTypedArray(),
                 )
             },
-            capexOpex = dto.capexOpex?.let { c ->
+            capexOpex = dto.capexOpex?.let { capexOpexDto ->
                 CapexOpex(
-                    assets = c.assets.map {
+                    assets = capexOpexDto.assets.map {
                         CapexOpexAsset(
                             asset = it.asset ?: "",
                             count = it.count,
@@ -169,25 +169,25 @@ object ResultsDataMapper {
                     }.toTypedArray(),
                 )
             },
-            connection = dto.connection?.let { cn ->
+            connection = dto.connection?.let { connectionCostsDto ->
                 ConnectionCosts(
-                    physical_eurpyr = cn.physical_eurpyr,
-                    contract_eurpyr = cn.contract_eurpyr,
-                    transport_eur = cn.transport_eur,
-                    peak_eur = cn.peak_eur,
-                    total_eur = cn.total_eur,
-                    monthlyPhysical_eur = cn.monthlyPhysical_eur,
-                    monthlyContract_eur = cn.monthlyContract_eur,
-                    monthlyTransport_eur = cn.monthlyTransport_eur?.toTypedArray() ?: emptyArray(),
-                    monthlyPeak_eur = cn.monthlyPeak_eur?.toTypedArray() ?: emptyArray(),
+                    physical_eurpyr = connectionCostsDto.physical_eurpyr,
+                    contract_eurpyr = connectionCostsDto.contract_eurpyr,
+                    transport_eur = connectionCostsDto.transport_eur,
+                    peak_eur = connectionCostsDto.peak_eur,
+                    total_eur = connectionCostsDto.total_eur,
+                    monthlyPhysical_eur = connectionCostsDto.monthlyPhysical_eur,
+                    monthlyContract_eur = connectionCostsDto.monthlyContract_eur,
+                    monthlyTransport_eur = connectionCostsDto.monthlyTransport_eur?.toTypedArray() ?: emptyArray(),
+                    monthlyPeak_eur = connectionCostsDto.monthlyPeak_eur?.toTypedArray() ?: emptyArray(),
                 )
             },
-            total = dto.total?.let { t ->
+            total = dto.total?.let { totalCostsDto ->
                 TotalCosts(
-                    energy_eurpyr = t.energy_eurpyr,
-                    connection_eurpyr = t.connection_eurpyr,
-                    capexOpex_eurpyr = t.capexOpex_eurpyr,
-                    total_eurpyr = t.total_eurpyr,
+                    energy_eurpyr = totalCostsDto.energy_eurpyr,
+                    connection_eurpyr = totalCostsDto.connection_eurpyr,
+                    capexOpex_eurpyr = totalCostsDto.capexOpex_eurpyr,
+                    total_eurpyr = totalCostsDto.total_eurpyr,
                 )
             },
         )

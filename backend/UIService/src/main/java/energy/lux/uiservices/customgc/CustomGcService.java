@@ -82,9 +82,9 @@ public final class CustomGcService {
 
     public List<CustomGcEntry> list() {
         List<CustomGcEntry> out = new ArrayList<>();
-        for (GCEnergyProduction gc : solarfarms) out.add(entry(gc, CustomGcKind.SOLARFARM));
-        for (GCEnergyProduction gc : windfarms) out.add(entry(gc, CustomGcKind.WINDFARM));
-        for (GCGridBattery gc : batteries) out.add(entry(gc, CustomGcKind.BATTERY));
+        for (GCEnergyProduction solarFarm : solarfarms) out.add(entry(solarFarm, CustomGcKind.SOLARFARM));
+        for (GCEnergyProduction windFarm : windfarms) out.add(entry(windFarm, CustomGcKind.WINDFARM));
+        for (GCGridBattery battery : batteries) out.add(entry(battery, CustomGcKind.BATTERY));
         return out;
     }
 
@@ -209,16 +209,16 @@ public final class CustomGcService {
     public CustomGcSettings settings(EnergyModel energyModel, String gcId) {
         CustomGcKind kind = kindOf(gcId);
         if (kind == null) return null;
-        GridConnection gc = find(gcId);
+        GridConnection gridConnection = find(gcId);
 
         Map<String, Double> readouts = new LinkedHashMap<>();
         List<CustomGcControl> controls = new ArrayList<>();
 
         switch (kind) {
             case SOLARFARM -> {
-                J_EAProduction pv = productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+                J_EAProduction pv = productionAsset(gridConnection, OL_EnergyAssetType.PHOTOVOLTAIC);
                 double capacity_kW = pv != null ? pv.getCapacityElectric_kW() : 0.0;
-                double area_ha = solarfarmArea_ha(gc);
+                double area_ha = solarfarmArea_ha(gridConnection);
                 double capacity_kWpha = area_ha > 0 ? capacity_kW / area_ha : 0.0;
                 double avg_kWppha = energyModel.avgc_data.avgSolarFieldPower_kWppha();
 
@@ -230,25 +230,25 @@ public final class CustomGcService {
                 controls.add(enumControl(SOLAR_ORIENTATION, "Oriëntatie", PV_ORIENTATION_OPTIONS,
                         pvOrientationIndex(energyModel, pv)));
                 controls.add(checkbox(SOLAR_CURTAILMENT, "Curtailment opwek",
-                        gc.f_isAssetManagementActive(I_CurtailManagement.class)));
+                        gridConnection.f_isAssetManagementActive(I_CurtailManagement.class)));
                 controls.add(slider(SOLAR_CONTRACTED_KW, "Gecontracteerd vermogen", "kW",
                         0, Math.ceil(capacity_kW / 10.0) * 10.0, 10,
-                        gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW()));
+                        gridConnection.v_liveConnectionMetaData.getContractedFeedinCapacity_kW()));
             }
             case WINDFARM -> {
-                J_EAProduction turbine = productionAsset(gc, OL_EnergyAssetType.WINDMILL);
+                J_EAProduction turbine = productionAsset(gridConnection, OL_EnergyAssetType.WINDMILL);
                 double capacity_MW = (turbine != null ? turbine.getCapacityElectric_kW() : 0.0) / 1000.0;
 
                 controls.add(slider(WIND_CAPACITY_MW, "Geïnstalleerd vermogen", "MW",
                         0.1, energyModel.avgc_data.largestWindTurbine_land_MW(), 0.1, capacity_MW));
                 controls.add(checkbox(WIND_CURTAILMENT, "Curtailment opwek",
-                        gc.f_isAssetManagementActive(I_CurtailManagement.class)));
+                        gridConnection.f_isAssetManagementActive(I_CurtailManagement.class)));
                 controls.add(slider(WIND_CONTRACTED_MW, "Gecontracteerd vermogen", "MW",
                         0, capacity_MW + SLIDER_FP_EPSILON, 0.1,
-                        gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW() / 1000.0));
+                        gridConnection.v_liveConnectionMetaData.getContractedFeedinCapacity_kW() / 1000.0));
             }
             case BATTERY -> {
-                J_EAStorageElectric asset = gc.p_batteryAsset;
+                J_EAStorageElectric asset = gridConnection.p_batteryAsset;
                 double storage_MWh = asset != null ? asset.getStorageCapacity_kWh() / 1000.0 : 0.0;
                 double power_MW = asset != null ? asset.getCapacityElectric_kW() / 1000.0 : 0.0;
                 double ratio = energyModel.avgc_data.avgRatioBatteryCapacity_v_Power();
@@ -259,15 +259,15 @@ public final class CustomGcService {
                 controls.add(slider(BATTERY_POWER_MW, "Laadvermogen", "MW",
                         minPower_MW, storage_MWh / ratio + SLIDER_FP_EPSILON, 0.05, power_MW));
                 controls.add(enumControl(BATTERY_ALGORITHM, "Aansturing", BATTERY_ALGORITHM_OPTIONS,
-                        batteryAlgorithmIndex(gc)));
+                        batteryAlgorithmIndex(gridConnection)));
             }
         }
 
         return new CustomGcSettings(
-                gc.p_gridConnectionID,
+                gridConnection.p_gridConnectionID,
                 kind.toString(),
-                annotationOf(gc),
-                gc.p_parentNodeElectricID,
+                annotationOf(gridConnection),
+                gridConnection.p_parentNodeElectricID,
                 readouts,
                 controls
         );
@@ -460,8 +460,8 @@ public final class CustomGcService {
         return false;
     }
 
-    private static CustomGcEntry entry(GridConnection gc, CustomGcKind kind) {
-        return new CustomGcEntry(gc.p_gridConnectionID, kind.toString(), annotationOf(gc));
+    private static CustomGcEntry entry(GridConnection gridConnection, CustomGcKind kind) {
+        return new CustomGcEntry(gridConnection.p_gridConnectionID, kind.toString(), annotationOf(gridConnection));
     }
 
     private static GridNode requireGridNode(EnergyModel energyModel, String gridNodeId) {
@@ -485,19 +485,19 @@ public final class CustomGcService {
         }
     }
 
-    private static CustomGcControl slider(String id, String label, String unit,
+    private static CustomGcControl slider(String identifier, String label, String unit,
                                           double min, double max, double step, double value) {
-        return new CustomGcControl(id, label, "SLIDER", unit, min, max, step,
+        return new CustomGcControl(identifier, label, "SLIDER", unit, min, max, step,
                 Double.isFinite(value) ? value : min, List.of());
     }
 
-    private static CustomGcControl checkbox(String id, String label, boolean value) {
-        return new CustomGcControl(id, label, "CHECKBOX", "", 0.0, 1.0, 1.0,
+    private static CustomGcControl checkbox(String identifier, String label, boolean value) {
+        return new CustomGcControl(identifier, label, "CHECKBOX", "", 0.0, 1.0, 1.0,
                 value ? 1.0 : 0.0, List.of());
     }
 
-    private static CustomGcControl enumControl(String id, String label, List<String> options, int index) {
-        return new CustomGcControl(id, label, "ENUM", "", 0.0, options.size() - 1.0, 1.0,
+    private static CustomGcControl enumControl(String identifier, String label, List<String> options, int index) {
+        return new CustomGcControl(identifier, label, "ENUM", "", 0.0, options.size() - 1.0, 1.0,
                 (double) index, options);
     }
 }

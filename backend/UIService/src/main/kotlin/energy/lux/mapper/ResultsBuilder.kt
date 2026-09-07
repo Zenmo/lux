@@ -16,65 +16,65 @@ import energy.lux.uiservices.results.RapidRunSerializer
  */
 class ResultsBuilder(private val serializer: RapidRunSerializer = RapidRunSerializer()) {
 
-    fun timeParametersDto(em: EnergyModel): TimeParametersDto =
-        serializer.timeParametersDto(em)
+    fun timeParametersDto(energyModel: EnergyModel): TimeParametersDto =
+        serializer.timeParametersDto(energyModel)
 
-    fun resultsKpisDto(em: EnergyModel): ResultsKpisDto =
-        serializer.resultsKpisDto(em)
+    fun resultsKpisDto(energyModel: EnergyModel): ResultsKpisDto =
+        serializer.resultsKpisDto(energyModel)
 
-    fun scopeKpisDto(r: J_RapidRunData?): ScopeKpisDto? =
-        if (r == null) null else serializer.scopeKpisDto(r)
+    fun scopeKpisDto(rapidRunData: J_RapidRunData?): ScopeKpisDto? =
+        if (rapidRunData == null) null else serializer.scopeKpisDto(rapidRunData)
 
     fun weekSliceDto(
         production: J_AccumulatorMap<*>?,
         consumption: J_AccumulatorMap<*>?,
         flows: J_AccumulatorMap<OL_AssetFlowCategories>? = null,
-        r: J_RapidRunData? = null,
+        rapidRunData: J_RapidRunData? = null,
     ): WeekSliceDto =
-        serializer.weekSliceDto(production, consumption, flows, r)
+        serializer.weekSliceDto(production, consumption, flows, rapidRunData)
 
-    fun sankeyDto(r: J_RapidRunData?): SankeyDto? =
-        if (r == null) null else serializer.sankeyDto(r)
+    fun sankeyDto(rapidRunData: J_RapidRunData?): SankeyDto? =
+        if (rapidRunData == null) null else serializer.sankeyDto(rapidRunData)
 
-    fun netLoadDto(r: J_RapidRunData, timeStep_h: Double): NetLoadDto =
-        serializer.netLoadDto(r, timeStep_h)
+    fun netLoadDto(rapidRunData: J_RapidRunData, timeStep_h: Double): NetLoadDto =
+        serializer.netLoadDto(rapidRunData, timeStep_h)
 
-    fun nodeLoadDto(gn: GridNode, tp: J_TimeParameters): NetLoadDto? =
-        serializer.nodeLoadDto(gn, tp)
+    fun nodeLoadDto(gridNode: GridNode, timeParameters: J_TimeParameters): NetLoadDto? =
+        serializer.nodeLoadDto(gridNode, timeParameters)
 
-    fun batteriesDto(r: J_RapidRunData, tp: J_TimeParameters): BatteriesDto =
-        serializer.batteriesDto(r, tp)
+    fun batteriesDto(rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters): BatteriesDto =
+        serializer.batteriesDto(rapidRunData, timeParameters)
 
-    fun co2Dto(em: EnergyModel, r: J_RapidRunData): Co2Dto =
-        serializer.co2Dto(em, r)
+    fun co2Dto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): Co2Dto =
+        serializer.co2Dto(energyModel, rapidRunData)
 
-    fun modelCostsDto(em: EnergyModel, r: J_RapidRunData): ModelCostsDto =
-        serializer.modelCostsDto(em, r)
+    fun modelCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): ModelCostsDto =
+        serializer.modelCostsDto(energyModel, rapidRunData)
 
-    fun gcCostsDto(em: EnergyModel, r: J_RapidRunData): ModelCostsDto =
-        serializer.gcCostsDto(em, r)
+    fun gcCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): ModelCostsDto =
+        serializer.gcCostsDto(energyModel, rapidRunData)
 
-    fun assetFlowsDto(r: J_RapidRunData, tp: J_TimeParameters): List<AssetFlowDto> =
-        serializer.assetFlowsDto(r, tp)
+    fun assetFlowsDto(rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters): List<AssetFlowDto> =
+        serializer.assetFlowsDto(rapidRunData, timeParameters)
 
-    fun modelGtoDto(em: EnergyModel, r: J_RapidRunData, tp: J_TimeParameters): GtoDto =
-        serializer.modelGtoDto(em, r, tp)
+    fun modelGtoDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters): GtoDto =
+        serializer.modelGtoDto(energyModel, rapidRunData, timeParameters)
 
-    fun coopGtoDto(coop: EnergyCoop, r: J_RapidRunData, tp: J_TimeParameters): GtoDto =
-        serializer.coopGtoDto(coop, r, tp)
+    fun coopGtoDto(coop: EnergyCoop, rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters): GtoDto =
+        serializer.coopGtoDto(coop, rapidRunData, timeParameters)
 
-    fun modelGelijktijdigheidDto(r: J_RapidRunData): GelijktijdigheidDto =
-        serializer.modelGelijktijdigheidDto(r)
+    fun modelGelijktijdigheidDto(rapidRunData: J_RapidRunData): GelijktijdigheidDto =
+        serializer.modelGelijktijdigheidDto(rapidRunData)
 
-    fun coopGelijktijdigheidDto(coop: EnergyCoop, r: J_RapidRunData): GelijktijdigheidDto =
-        serializer.coopGelijktijdigheidDto(coop, r)
+    fun coopGelijktijdigheidDto(coop: EnergyCoop, rapidRunData: J_RapidRunData): GelijktijdigheidDto =
+        serializer.coopGelijktijdigheidDto(coop, rapidRunData)
 
-    fun gridConnectionDto(gc: GridConnection): ResultsGridConnectionDto =
-        serializer.gridConnectionDto(gc)
+    fun gridConnectionDto(gridConnection: GridConnection): ResultsGridConnectionDto =
+        serializer.gridConnectionDto(gridConnection)
 
-    fun gridNodeDto(gn: GridNode): ResultsGridNodeDto =
-        serializer.gridNodeDto(gn)
+    fun gridNodeDto(gridNode: GridNode): ResultsGridNodeDto =
+        serializer.gridNodeDto(gridNode)
 
-    fun nodePeriodsDto(gn: GridNode): NodePeriodsDto =
-        serializer.nodePeriodsDto(gn)
+    fun nodePeriodsDto(gridNode: GridNode): NodePeriodsDto =
+        serializer.nodePeriodsDto(gridNode)
 }

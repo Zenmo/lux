@@ -16,88 +16,88 @@ class ResultsMapper(
 ) {
 
     fun toResults(
-        em: EnergyModel,
+        energyModel: EnergyModel,
         scenarioLabel: String,
         scenario: String,
         appliedValues: Map<String, Double>,
     ): ResultsResponse {
-        val r = em.rapidRunData
-        val tp = em.p_timeParameters
-        val timeStep_h = tp?.timeStep_h ?: 0.25
+        val rapidRunData = energyModel.rapidRunData
+        val timeParameters = energyModel.p_timeParameters
+        val timeStep_h = timeParameters?.timeStep_h ?: 0.25
         return ResultsResponse(
             scenario = scenario,
             engineVersion = "zero-headless-phase2",
-            timeParameters = builder.timeParametersDto(em),
-            kpis = builder.resultsKpisDto(em),
-            yearBalance_kW = r?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
-            summerWeek = if (r != null) builder.weekSliceDto(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW, r.am_assetFlowsSummerWeek_kW, r) else null,
-            winterWeek = if (r != null) builder.weekSliceDto(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW, r.am_assetFlowsWinterWeek_kW, r) else null,
-            sankey = builder.sankeyDto(r),
-            netLoad = if (r != null) builder.netLoadDto(r, timeStep_h) else null,
-            batteries = if (r != null && tp != null) builder.batteriesDto(r, tp) else null,
-            co2 = if (r != null) builder.co2Dto(em, r) else null,
-            costs = if (r != null && em.avgc_data?.economicAVGC() != null) builder.modelCostsDto(em, r) else null,
-            assetFlows = if (r != null && tp != null) builder.assetFlowsDto(r, tp) else emptyList(),
-            gto = if (r != null && tp != null) builder.modelGtoDto(em, r, tp) else null,
-            gelijktijdigheid = if (r != null) builder.modelGelijktijdigheidDto(r) else null,
-            gridConnections = em.c_gridConnections.map { builder.gridConnectionDto(it) },
-            gridNodes = em.pop_gridNodes.map { builder.gridNodeDto(it) },
+            timeParameters = builder.timeParametersDto(energyModel),
+            kpis = builder.resultsKpisDto(energyModel),
+            yearBalance_kW = rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
+            summerWeek = if (rapidRunData != null) builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData) else null,
+            winterWeek = if (rapidRunData != null) builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData) else null,
+            sankey = builder.sankeyDto(rapidRunData),
+            netLoad = if (rapidRunData != null) builder.netLoadDto(rapidRunData, timeStep_h) else null,
+            batteries = if (rapidRunData != null && timeParameters != null) builder.batteriesDto(rapidRunData, timeParameters) else null,
+            co2 = if (rapidRunData != null) builder.co2Dto(energyModel, rapidRunData) else null,
+            costs = if (rapidRunData != null && energyModel.avgc_data?.economicAVGC() != null) builder.modelCostsDto(energyModel, rapidRunData) else null,
+            assetFlows = if (rapidRunData != null && timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
+            gto = if (rapidRunData != null && timeParameters != null) builder.modelGtoDto(energyModel, rapidRunData, timeParameters) else null,
+            gelijktijdigheid = if (rapidRunData != null) builder.modelGelijktijdigheidDto(rapidRunData) else null,
+            gridConnections = energyModel.c_gridConnections.map { builder.gridConnectionDto(it) },
+            gridNodes = energyModel.pop_gridNodes.map { builder.gridNodeDto(it) },
             appliedValues = appliedValues,
         )
     }
 
-    fun toGcScope(em: EnergyModel, id: String): ScopeResponse {
-        val gc = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
-            ?: em.pop_gridConnections.firstOrNull { it.p_gridConnectionID == id }
-            ?: throw IllegalArgumentException("unknown gridConnection: $id")
-        val r = gc.rapidRunData
-        if (r == null) {
+    fun toGcScope(energyModel: EnergyModel, gridConnectionId: String): ScopeResponse {
+        val gridConnection = energyModel.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
+            ?: energyModel.pop_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
+            ?: throw IllegalArgumentException("unknown gridConnection: $gridConnectionId")
+        val rapidRunData = gridConnection.rapidRunData
+        if (rapidRunData == null) {
             return ScopeResponse(
-                id = gc.p_gridConnectionID,
-                scope = gc.scope?.toString(),
-                active = gc.v_isActive,
-                type = gc.javaClass.simpleName,
-                isSliderGC = gc.p_isSliderGC,
-                energyLabel = gc.p_energyLabel?.toString(),
-                eigenOprit = if (gc is GCHouse) gc.p_eigenOprit else null,
-                buildYear = if (gc.p_buildYear > 0) gc.p_buildYear else null,
-                detailed = gc.p_owner?.p_detailedCompany,
-                vehicleCount = gc.c_vehicleAssets?.size ?: 0,
-                evCount = gc.c_electricVehicles?.size ?: 0,
-                parentId = gc.p_parentNodeElectricID,
+                id = gridConnection.p_gridConnectionID,
+                scope = gridConnection.scope?.toString(),
+                active = gridConnection.v_isActive,
+                type = gridConnection.javaClass.simpleName,
+                isSliderGC = gridConnection.p_isSliderGC,
+                energyLabel = gridConnection.p_energyLabel?.toString(),
+                eigenOprit = if (gridConnection is GCHouse) gridConnection.p_eigenOprit else null,
+                buildYear = if (gridConnection.p_buildYear > 0) gridConnection.p_buildYear else null,
+                detailed = gridConnection.p_owner?.p_detailedCompany,
+                vehicleCount = gridConnection.c_vehicleAssets?.size ?: 0,
+                evCount = gridConnection.c_electricVehicles?.size ?: 0,
+                parentId = gridConnection.p_parentNodeElectricID,
                 kpis = null,
             )
         }
-        val tp = em.p_timeParameters
+        val timeParameters = energyModel.p_timeParameters
         return ScopeResponse(
-            id = gc.p_gridConnectionID,
-            scope = gc.scope?.toString(),
-            active = gc.v_isActive,
-            type = gc.javaClass.simpleName,
-            isSliderGC = gc.p_isSliderGC,
-            energyLabel = gc.p_energyLabel?.toString(),
-            eigenOprit = if (gc is GCHouse) gc.p_eigenOprit else null,
-            buildYear = if (gc.p_buildYear > 0) gc.p_buildYear else null,
-            detailed = gc.p_owner?.p_detailedCompany,
-            vehicleCount = gc.c_vehicleAssets?.size ?: 0,
-            evCount = gc.c_electricVehicles?.size ?: 0,
-            parentId = gc.p_parentNodeElectricID,
-            kpis = builder.scopeKpisDto(r),
-            sankey = builder.sankeyDto(r),
-            summerWeek = builder.weekSliceDto(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW, r.am_assetFlowsSummerWeek_kW, r),
-            winterWeek = builder.weekSliceDto(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW, r.am_assetFlowsWinterWeek_kW, r),
-            netLoad = if (tp != null) builder.netLoadDto(r, tp.timeStep_h) else null,
-            costs = if (em.avgc_data?.economicAVGC() != null) builder.gcCostsDto(em, r) else null,
-            assetFlows = if (tp != null) builder.assetFlowsDto(r, tp) else null,
+            id = gridConnection.p_gridConnectionID,
+            scope = gridConnection.scope?.toString(),
+            active = gridConnection.v_isActive,
+            type = gridConnection.javaClass.simpleName,
+            isSliderGC = gridConnection.p_isSliderGC,
+            energyLabel = gridConnection.p_energyLabel?.toString(),
+            eigenOprit = if (gridConnection is GCHouse) gridConnection.p_eigenOprit else null,
+            buildYear = if (gridConnection.p_buildYear > 0) gridConnection.p_buildYear else null,
+            detailed = gridConnection.p_owner?.p_detailedCompany,
+            vehicleCount = gridConnection.c_vehicleAssets?.size ?: 0,
+            evCount = gridConnection.c_electricVehicles?.size ?: 0,
+            parentId = gridConnection.p_parentNodeElectricID,
+            kpis = builder.scopeKpisDto(rapidRunData),
+            sankey = builder.sankeyDto(rapidRunData),
+            summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
+            winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+            netLoad = if (timeParameters != null) builder.netLoadDto(rapidRunData, timeParameters.timeStep_h) else null,
+            costs = if (energyModel.avgc_data?.economicAVGC() != null) builder.gcCostsDto(energyModel, rapidRunData) else null,
+            assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else null,
         )
     }
 
-    fun toNodeScope(em: EnergyModel, id: String): ScopeResponse {
-        val gn = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == id }
-            ?: throw IllegalArgumentException("unknown gridNode: $id")
-        val summary = builder.gridNodeDto(gn)
-        val origCap = gn.p_originalCapacity_kW
-        val tp = em.p_timeParameters
+    fun toNodeScope(energyModel: EnergyModel, gridNodeId: String): ScopeResponse {
+        val gridNode = energyModel.pop_gridNodes.firstOrNull { it.p_gridNodeID == gridNodeId }
+            ?: throw IllegalArgumentException("unknown gridNode: $gridNodeId")
+        val summary = builder.gridNodeDto(gridNode)
+        val originalCapacity = gridNode.p_originalCapacity_kW
+        val timeParameters = energyModel.p_timeParameters
         return ScopeResponse(
             id = summary.id,
             parentId = summary.parentId,
@@ -110,43 +110,43 @@ class ResultsMapper(
             excessExport_MWh = summary.excessExport_MWh,
             peakLoad_kW = summary.peakLoad_kW,
             peakFeedin_kW = summary.peakFeedin_kW,
-            originalCapacity_kW = if (origCap.isFinite()) origCap else null,
-            periods = builder.nodePeriodsDto(gn),
-            gridConnectionIds = gn.c_connectedGridConnections?.map { it.p_gridConnectionID } ?: emptyList(),
-            childNodeIds = gn.c_connectedGridNodes?.map { it.p_gridNodeID } ?: emptyList(),
-            netLoad = if (tp != null) builder.nodeLoadDto(gn, tp) else null,
+            originalCapacity_kW = if (originalCapacity.isFinite()) originalCapacity else null,
+            periods = builder.nodePeriodsDto(gridNode),
+            gridConnectionIds = gridNode.c_connectedGridConnections?.map { it.p_gridConnectionID } ?: emptyList(),
+            childNodeIds = gridNode.c_connectedGridNodes?.map { it.p_gridNodeID } ?: emptyList(),
+            netLoad = if (timeParameters != null) builder.nodeLoadDto(gridNode, timeParameters) else null,
         )
     }
 
-    fun toCoop(em: EnergyModel, ids: List<String>): CoopResponse {
-        val byId = em.c_gridConnections.associateBy { it.p_gridConnectionID }
+    fun toCoop(energyModel: EnergyModel, connectionIds: List<String>): CoopResponse {
+        val byId = energyModel.c_gridConnections.associateBy { it.p_gridConnectionID }
         val members = ArrayList<GridConnection>()
-        for (id in ids) {
-            val gc = byId[id] ?: throw IllegalArgumentException("unknown gridConnection: $id")
-            if (!members.contains(gc)) members.add(gc)
+        for (connectionId in connectionIds) {
+            val gridConnection = byId[connectionId] ?: throw IllegalArgumentException("unknown gridConnection: $connectionId")
+            if (!members.contains(gridConnection)) members.add(gridConnection)
         }
         if (members.size < 2) {
             throw IllegalArgumentException("energy coop needs at least 2 grid connections, got ${members.size}")
         }
-        val coop = em.f_addEnergyCoop(members, em.p_timeParameters)
+        val coop = energyModel.f_addEnergyCoop(members, energyModel.p_timeParameters)
         try {
-            val r = coop.v_rapidRunData
-            val tp = em.p_timeParameters
+            val rapidRunData = coop.v_rapidRunData
+            val timeParameters = energyModel.p_timeParameters
             return CoopResponse(
                 memberIds = members.map { it.p_gridConnectionID },
                 memberCount = members.size,
                 activeMemberCount = members.count { it.v_isActive },
-                kpis = builder.scopeKpisDto(r),
-                gto = builder.coopGtoDto(coop, r, tp),
-                gelijktijdigheid = builder.coopGelijktijdigheidDto(coop, r),
-                sankey = builder.sankeyDto(r),
-                summerWeek = builder.weekSliceDto(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW, r.am_assetFlowsSummerWeek_kW, r),
-                winterWeek = builder.weekSliceDto(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW, r.am_assetFlowsWinterWeek_kW, r),
-                netLoad = builder.netLoadDto(r, tp.timeStep_h),
+                kpis = builder.scopeKpisDto(rapidRunData),
+                gto = builder.coopGtoDto(coop, rapidRunData, timeParameters),
+                gelijktijdigheid = builder.coopGelijktijdigheidDto(coop, rapidRunData),
+                sankey = builder.sankeyDto(rapidRunData),
+                summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
+                winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+                netLoad = builder.netLoadDto(rapidRunData, timeParameters.timeStep_h),
             )
         } finally {
-            em.f_removeEnergyCoop(coop, em.p_timeParameters, em.p_timeVariables)
-            em.c_actors.remove(coop)
+            energyModel.f_removeEnergyCoop(coop, energyModel.p_timeParameters, energyModel.p_timeVariables)
+            energyModel.c_actors.remove(coop)
         }
     }
 }

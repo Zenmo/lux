@@ -90,124 +90,124 @@ class ResultsDataMapperTest {
 
     @Test
     fun mapsEveryBlockOfAFullPayload() {
-        val r = ResultsDataMapper.toResultsData(fullPayload(), "Custom", gcScope())
+        val results = ResultsDataMapper.toResultsData(fullPayload(), "Custom", gcScope())
 
-        assertEquals("Custom", r.scenario)
-        assertEquals("zero-headless-phase2", r.engineVersion)
-        assertEquals(35040, r.timeParameters.steps)
-        assertEquals(0.25, r.timeParameters.timeStep_h)
-        assertEquals(1234.5, r.kpis.totalElectricityConsumed_MWh)
-        assertNull(r.kpis.modelSelfSufficiency_fr)
-        assertEquals(listOf(10.0, -5.0, 0.0), r.yearBalance_kW.toList())
-        assertEquals(listOf(1.0, 2.0), r.summerWeek.production_kW?.toList())
-        assertNull(r.summerWeek.consumption_kW)
-        assertEquals(100.0, r.sankey.selfConsumed_MWh)
-        assertEquals(listOf(9.0, 1.0, -2.0), r.netLoad.total.kW?.toList())
-        assertEquals(8759.75, r.netLoad.total.hours)
-        assertEquals(400.0, r.netLoad.contractedDeliveryCapacity_kW)
-        assertTrue(r.netLoad.deliveryCapacityKnown)
-        assertFalse(r.netLoad.feedinCapacityKnown)
-        assertEquals(2.5, r.batteries?.capacity_MWh)
-        assertEquals("piekweek", r.batteries?.summerWeek?.label)
-        assertNull(r.batteries?.winterWeek)
-        assertEquals("ELECTRICITY", r.co2?.carriers?.single()?.carrier)
-        assertEquals(3.0, r.co2?.carriers?.single()?.total_kg)
-        assertTrue(r.costs?.tariffsAvailable == true)
-        assertEquals(7.0, r.costs?.energy?.carriers?.single()?.totalImport_eur)
-        assertEquals("SOLAR_PANELS", r.costs?.capexOpex?.assets?.single()?.asset)
-        assertEquals(listOf(1.0, 2.0), r.summerWeek.flows.single().series_kW.toList())
-        assertEquals("pvProductionElectric_kW", r.summerWeek.flows.single().category)
-        assertEquals(2, r.assetFlows.size)
-        assertEquals("pvProductionElectric_kW", r.assetFlows[0].category)
-        assertEquals(listOf(10.0, 20.0), r.assetFlows[0].series_kW.toList())
-        assertEquals(0.25, r.assetFlows[0].resolution_h)
-        assertTrue(r.assetFlows[0].full)
-        assertEquals(0, r.assetFlows[1].series_kW.size)
-        assertFalse(r.assetFlows[1].full)
-        assertEquals(7, r.gto?.memberCount)
-        assertTrue(r.gelijktijdigheid?.batteryPresent == true)
-        assertEquals(listOf("GC-1", "GC-2"), r.gridConnections.map { it.id })
-        assertEquals(42.0, r.gridConnections[0].peakDelivery_kW)
-        assertNull(r.gridConnections[1].peakDelivery_kW)
+        assertEquals("Custom", results.scenario)
+        assertEquals("zero-headless-phase2", results.engineVersion)
+        assertEquals(35040, results.timeParameters.steps)
+        assertEquals(0.25, results.timeParameters.timeStep_h)
+        assertEquals(1234.5, results.kpis.totalElectricityConsumed_MWh)
+        assertNull(results.kpis.modelSelfSufficiency_fr)
+        assertEquals(listOf(10.0, -5.0, 0.0), results.yearBalance_kW.toList())
+        assertEquals(listOf(1.0, 2.0), results.summerWeek.production_kW?.toList())
+        assertNull(results.summerWeek.consumption_kW)
+        assertEquals(100.0, results.sankey.selfConsumed_MWh)
+        assertEquals(listOf(9.0, 1.0, -2.0), results.netLoad.total.kW?.toList())
+        assertEquals(8759.75, results.netLoad.total.hours)
+        assertEquals(400.0, results.netLoad.contractedDeliveryCapacity_kW)
+        assertTrue(results.netLoad.deliveryCapacityKnown)
+        assertFalse(results.netLoad.feedinCapacityKnown)
+        assertEquals(2.5, results.batteries?.capacity_MWh)
+        assertEquals("piekweek", results.batteries?.summerWeek?.label)
+        assertNull(results.batteries?.winterWeek)
+        assertEquals("ELECTRICITY", results.co2?.carriers?.single()?.carrier)
+        assertEquals(3.0, results.co2?.carriers?.single()?.total_kg)
+        assertTrue(results.costs?.tariffsAvailable == true)
+        assertEquals(7.0, results.costs?.energy?.carriers?.single()?.totalImport_eur)
+        assertEquals("SOLAR_PANELS", results.costs?.capexOpex?.assets?.single()?.asset)
+        assertEquals(listOf(1.0, 2.0), results.summerWeek.flows.single().series_kW.toList())
+        assertEquals("pvProductionElectric_kW", results.summerWeek.flows.single().category)
+        assertEquals(2, results.assetFlows.size)
+        assertEquals("pvProductionElectric_kW", results.assetFlows[0].category)
+        assertEquals(listOf(10.0, 20.0), results.assetFlows[0].series_kW.toList())
+        assertEquals(0.25, results.assetFlows[0].resolution_h)
+        assertTrue(results.assetFlows[0].full)
+        assertEquals(0, results.assetFlows[1].series_kW.size)
+        assertFalse(results.assetFlows[1].full)
+        assertEquals(7, results.gto?.memberCount)
+        assertTrue(results.gelijktijdigheid?.batteryPresent == true)
+        assertEquals(listOf("GC-1", "GC-2"), results.gridConnections.map { it.id })
+        assertEquals(42.0, results.gridConnections[0].peakDelivery_kW)
+        assertNull(results.gridConnections[1].peakDelivery_kW)
     }
 
     @Test
     fun absentBlocksBecomeNullsAndDefaultsRatherThanFailures() {
-        val r = ResultsDataMapper.toResultsData(ResultsResponse(), "Huidige situatie", ResultsScope())
+        val results = ResultsDataMapper.toResultsData(ResultsResponse(), "Huidige situatie", ResultsScope())
 
-        assertEquals("Huidige situatie", r.scenario)
-        assertEquals(0, r.yearBalance_kW.size)
-        assertEquals(0, r.gridConnections.size)
-        assertEquals(0, r.assetFlows.size)
-        assertNull(r.batteries)
-        assertNull(r.co2)
-        assertNull(r.costs)
-        assertNull(r.gto)
-        assertNull(r.gelijktijdigheid)
-        assertNull(r.kpis.totalElectricityConsumed_MWh)
-        assertNull(r.netLoad.total.kW)
-        assertEquals(0.0, r.netLoad.total.hours)
-        assertEquals(0.25, r.timeParameters.timeStep_h) // the engine's own step, not 0
+        assertEquals("Huidige situatie", results.scenario)
+        assertEquals(0, results.yearBalance_kW.size)
+        assertEquals(0, results.gridConnections.size)
+        assertEquals(0, results.assetFlows.size)
+        assertNull(results.batteries)
+        assertNull(results.co2)
+        assertNull(results.costs)
+        assertNull(results.gto)
+        assertNull(results.gelijktijdigheid)
+        assertNull(results.kpis.totalElectricityConsumed_MWh)
+        assertNull(results.netLoad.total.kW)
+        assertEquals(0.0, results.netLoad.total.hours)
+        assertEquals(0.25, results.timeParameters.timeStep_h) // the engine's own step, not 0
     }
 
     @Test
     fun theScopeBlockTravelsWithThePayload() {
-        val r = ResultsDataMapper.toResultsData(fullPayload(), "Custom", gcScope())
+        val results = ResultsDataMapper.toResultsData(fullPayload(), "Custom", gcScope())
 
-        assertEquals(ResultsScope.GC, r.scope.kind)
-        assertEquals("GC-1", r.scope.id)
-        assertEquals(listOf("GC-1"), r.scope.memberIds.toList())
+        assertEquals(ResultsScope.GC, results.scope.kind)
+        assertEquals("GC-1", results.scope.id)
+        assertEquals(listOf("GC-1"), results.scope.memberIds.toList())
         // A single connection cannot answer GTO, and carries no connection table.
-        assertEquals(listOf("gto", "gridConnections"), r.scope.notApplicable.toList())
+        assertEquals(listOf("gto", "gridConnections"), results.scope.notApplicable.toList())
     }
 
     @Test
     fun theConnectionOnlyCostPairRidesOnTheSameCostBlock() {
-        val r = ResultsDataMapper.toResultsData(fullPayload(), "Custom", gcScope())
+        val results = ResultsDataMapper.toResultsData(fullPayload(), "Custom", gcScope())
 
-        assertEquals(1000.0, r.costs?.connection?.total_eur)
-        assertEquals(listOf(25.0, 25.0), r.costs?.connection?.monthlyTransport_eur?.toList())
-        assertEquals(1010.0, r.costs?.total?.total_eurpyr)
+        assertEquals(1000.0, results.costs?.connection?.total_eur)
+        assertEquals(listOf(25.0, 25.0), results.costs?.connection?.monthlyTransport_eur?.toList())
+        assertEquals(1010.0, results.costs?.total?.total_eurpyr)
         // and the two blocks every scope has are still there beside them
-        assertEquals(7.0, r.costs?.energy?.carriers?.single()?.totalImport_eur)
-        assertEquals("SOLAR_PANELS", r.costs?.capexOpex?.assets?.single()?.asset)
+        assertEquals(7.0, results.costs?.energy?.carriers?.single()?.totalImport_eur)
+        assertEquals("SOLAR_PANELS", results.costs?.capexOpex?.assets?.single()?.asset)
     }
 
     @Test
     fun anAreaPayloadCarriesNoConnectionCostPair() {
-        val r = ResultsDataMapper.toResultsData(
+        val results = ResultsDataMapper.toResultsData(
             fullPayload().copy(costs = ModelCostsDto(tariffsAvailable = true)),
             "Custom",
             ResultsScope(),
         )
 
-        assertEquals(ResultsScope.MODEL, r.scope.kind)
-        assertNull(r.costs?.connection)
-        assertNull(r.costs?.total)
+        assertEquals(ResultsScope.MODEL, results.scope.kind)
+        assertNull(results.costs?.connection)
+        assertNull(results.costs?.total)
     }
 
     @Test
     fun mapsRealRapidRunAssetFlowsTimeSeriesAndWeekFlows() {
-        val tp = J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
-        val r = J_RapidRunData(tp, true)
-        r.assetsMetaData = J_AssetsMetaData()
-        r.initializeAccumulators(
+        val timeParameters = J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
+        val rapidRunData = J_RapidRunData(timeParameters, true)
+        rapidRunData.assetsMetaData = J_AssetsMetaData()
+        rapidRunData.initializeAccumulators(
             java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
             java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
             java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
             java.util.EnumSet.of(OL_AssetFlowCategories.pvProductionElectric_kW),
         )
-        val flowAcc = r.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
+        val flowAcc = rapidRunData.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
         flowAcc.setTimeStep_h(1.0)
         flowAcc.addStep(100.0)
         flowAcc.addStep(200.0)
 
-        val summerAcc = r.am_assetFlowsSummerWeek_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
+        val summerAcc = rapidRunData.am_assetFlowsSummerWeek_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
         summerAcc.setTimeStep_h(1.0)
         summerAcc.addStep(50.0)
 
         val builder = ResultsBuilder()
-        val flowsDto = builder.assetFlowsDto(r, tp)
+        val flowsDto = builder.assetFlowsDto(rapidRunData, timeParameters)
         assertEquals(1, flowsDto.size)
         assertEquals(168, flowsDto[0].series_kW?.size)
         assertEquals(100.0, flowsDto[0].series_kW?.get(0))
@@ -216,10 +216,10 @@ class ResultsDataMapperTest {
         assertEquals(true, flowsDto[0].full)
 
         val summerDto = builder.weekSliceDto(
-            r.am_summerWeekProductionAccumulators_kW,
-            r.am_summerWeekConsumptionAccumulators_kW,
-            r.am_assetFlowsSummerWeek_kW,
-            r,
+            rapidRunData.am_summerWeekProductionAccumulators_kW,
+            rapidRunData.am_summerWeekConsumptionAccumulators_kW,
+            rapidRunData.am_assetFlowsSummerWeek_kW,
+            rapidRunData,
         )
         assertEquals(1, summerDto.flows.size)
         assertEquals(168, summerDto.flows[0].series_kW?.size)

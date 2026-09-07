@@ -173,7 +173,7 @@ public final class RapidRunSerializer {
      * @param em the model, for catalogue constants only
      * @param r  the rapid-run data of the scope being drawn
      */
-    public Map<String, Object> scopeBlocks(EnergyModel em, J_RapidRunData r) {
+    private Map<String, Object> scopeBlocks(EnergyModel em, J_RapidRunData r) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("yearBalance_kW", seriesOf(r.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)));
         m.put("summerWeek", weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW, r.am_assetFlowsSummerWeek_kW, r));
@@ -193,291 +193,6 @@ public final class RapidRunSerializer {
         // ChartProfielen (L5.5): per-apparaat-uitsplitsing van de stromen — jaartotaal per actieve asset-flow.
         m.put("assetFlows", assetFlowsOf(r, em.p_timeParameters));
         return m;
-    }
-
-    /**
-     * The KPI block of a scope that has no {@code EnergyModel.v_*} fields — a GridConnection or an EnergyCoop.
-     *
-     * <p>Model scope keeps {@link #modelKpis}, which reads those fields directly. The four rows the results
-     * column prints are defined here off {@link J_RapidRunData} instead, which is what
-     * {@code ChartKPISummary.f_setKPIs} does in the original at every scope
-     * ({@code KPIselfsufficiency_pct = getTotalEnergySelfConsumed_MWh() / getTotalEnergyConsumed_MWh() * 100},
-     * r.42). The two definitions differ only by a {@code max(0, -deltaStored)} term and were MEASURED
-     * bit-identical on BUSINESSPARK "Huidige situatie" — see the note in {@link #modelKpis}.
-     *
-     * <p>Keys match {@link #modelKpis} so one frontend reader serves both, plus the six per-scope totals
-     * {@link #gcDetailMap} already emits, so nothing that reads a GC summary today has to change.
-     */
-    public Map<String, Object> rapidRunKpis(J_RapidRunData r) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        double consumedElec = r.getTotalElectricityConsumed_MWh();
-        double producedElec = r.getTotalElectricityProduced_MWh();
-        double consumedEnergy = r.getTotalEnergyConsumed_MWh();
-        double selfConsumedEnergy = r.getTotalEnergySelfConsumed_MWh();
-        double selfConsumedElec = r.getTotalElectricitySelfConsumed_MWh();
-        putD(m, "totalEnergyProduced_MWh", r.getTotalEnergyProduced_MWh());
-        putD(m, "totalEnergyConsumed_MWh", consumedEnergy);
-        putD(m, "totalEnergyImport_MWh", r.getTotalEnergyImport_MWh());
-        putD(m, "totalEnergyExport_MWh", r.getTotalEnergyExport_MWh());
-        putD(m, "totalEnergyCurtailed_MWh", r.getTotalEnergyCurtailed_MWh());
-        putD(m, "totalElectricityProduced_MWh", producedElec);
-        putD(m, "totalElectricityConsumed_MWh", consumedElec);
-        putD(m, "totalElectricitySelfConsumed_MWh", selfConsumedElec);
-        putD(m, "totalEnergySelfConsumed_MWh", selfConsumedEnergy);
-        // f_setKPIs r.42 — zelfvoorziening = eigen verbruikte opwek / totaal verbruik.
-        putD(m, "modelSelfSufficiency_fr", consumedEnergy > 0 ? selfConsumedEnergy / consumedEnergy : Double.NaN);
-        // Zelfconsumptie = eigen verbruikte opwek / eigen opwek — de tegenhanger, zelfde bron.
-        putD(m, "collectiveSelfConsumption_fr", producedElec > 0 ? selfConsumedElec / producedElec : Double.NaN);
-        putD(m, "modelSelfConsumption_fr", producedElec > 0 ? selfConsumedElec / producedElec : Double.NaN);
-        // De zes per-scope totalen die gcDetailMap al emitteert, zodat één lezer beide bedient.
-        putD(m, "produced_MWh", producedElec);
-        putD(m, "consumed_MWh", consumedElec);
-        putD(m, "import_MWh", r.getTotalEnergyImport_MWh());
-        putD(m, "export_MWh", r.getTotalEnergyExport_MWh());
-        putD(m, "peakDelivery_kW", r.getPeakDelivery_kW());
-        putD(m, "peakFeedin_kW", r.getPeakFeedin_kW());
-        return m;
-    }
-
-    /** The GRIDCONNECTION-only cost pair: aansluitkosten + totale kosten. Public for the scoped results read. */
-    public Map<String, Object> connectionScopeCosts(EnergyModel em, J_RapidRunData r) {
-        return gcCostsOf(em, r);
-    }
-
-    /** GTO over the WHOLE AREA — sums the individual peak of every active connection in the model. */
-    public Map<String, Object> groupGto(EnergyModel em, J_RapidRunData r) {
-        return modelGtoOf(em, r, em.p_timeParameters);
-    }
-
-    /**
-     * GTO over ONE COOP — a building total or a selection.
-     *
-     * Not {@link #modelGtoOf}: that one sums the individual peaks of every connection in the MODEL, which for
-     * a three-connection building would report the whole area's cumulative peak as "the sum of the individual
-     * peaks" and make the saving look enormous. A coop keeps its own cumulative peaks
-     * ({@code v_cumulativeIndividualPeakDelivery_kW}, filled by {@code f_getCumulativeIndividualGCValues} over
-     * its members), and its group-contract capacity is its own instance method rather than the copy
-     * {@code modelGtoOf} uses. Extracted verbatim from {@link #coopDetailMap}, which now calls it.
-     */
-    public Map<String, Object> coopGto(EnergyCoop coop, J_RapidRunData r, J_TimeParameters tp) {
-        Map<String, Object> gto = new LinkedHashMap<>();
-        gto.put("hasOriginalRun", coop.v_originalRapidRunData != null);
-        putD(gto, "gtoDelivery_kW", coop.f_getGroupContractDeliveryCapacity_kW(r, tp));
-        putD(gto, "gtoFeedin_kW", coop.f_getGroupContractFeedinCapacity_kW(r, tp));
-        putD(gto, "peakIndividualDelivery_kW", coop.v_cumulativeIndividualPeakDelivery_kW);
-        putD(gto, "peakIndividualFeedin_kW", coop.v_cumulativeIndividualPeakFeedin_kW);
-        putD(gto, "peakCollectiveDelivery_kW", r.getPeakDelivery_kW());
-        putD(gto, "peakCollectiveFeedin_kW", r.getPeakFeedin_kW());
-        putD(gto, "contractedDelivery_kW", r.connectionMetaData.getContractedDeliveryCapacity_kW());
-        putD(gto, "contractedFeedin_kW", r.connectionMetaData.getContractedFeedinCapacity_kW());
-        return gto;
-    }
-
-    /** ChartGelijktijdigheid's four totals + the battery flag. Pure {@code r}, so every scope can answer it. */
-    public Map<String, Object> simultaneity(J_RapidRunData r) {
-        return modelGelijktijdigheidOf(r);
-    }
-
-    /** The time-parameter block ({@code timeStep_h}, {@code runStartTime_h}, {@code runEndTime_h}, {@code steps}). */
-    public Map<String, Object> timeParameters(EnergyModel em) {
-        return timeParams(em);
-    }
-
-    /**
-     * L4.4 — on-demand per-connection detail (kaartklik -> detailgrafieken): one GridConnection's KPI scalars,
-     * sankey flow aggregates, typical-week slices and load-duration curves, all READ from the same
-     * J_RapidRunData accumulators the model-scope payload uses (serialization only, no new physics).
-     * Deliberately not part of {@link #toUiMap}: 719 GCs x per-scope series would blow up the ~0.8 MB bulk
-     * payload; the catalog server serves this per id via {@code GET /scope?type=gc&id=...} (~0.25 MB per call).
-     *
-     * @throws IllegalArgumentException when no GridConnection has the given id
-     */
-    @Deprecated
-    public Map<String, Object> gcDetailMap(EnergyModel em, String gcId) {
-        for (GridConnection gc : em.c_gridConnections) {
-            if (gc.p_gridConnectionID.equals(gcId)) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("id", gc.p_gridConnectionID);
-                m.put("scope", gc.getScope().toString());
-                m.put("active", gc.v_isActive);
-                m.put("type", gcType(gc));            // G3-U6, appended (same key as the /results summary)
-                m.put("isSliderGC", gc.p_isSliderGC); // G3-U6, appended
-                gcAttributes(m, gc);                  // G5-B1, appended (same five keys as the /results summary)
-                m.put("parentId", gc.p_parentNodeElectricID);
-                J_RapidRunData r = gc.getRapidRunData();
-                if (r == null) { // inactive connection: no rapid-run results (same null contract as toJson)
-                    m.put("kpis", null);
-                    return m;
-                }
-                Map<String, Object> kpi = new LinkedHashMap<>();
-                // Same six keys/getters as the per-GC summary in toUiMap (the UI joins on them) + extras.
-                putD(kpi, "produced_MWh", r.getTotalElectricityProduced_MWh());
-                putD(kpi, "consumed_MWh", r.getTotalElectricityConsumed_MWh());
-                putD(kpi, "import_MWh", r.getTotalEnergyImport_MWh());
-                putD(kpi, "export_MWh", r.getTotalEnergyExport_MWh());
-                putD(kpi, "peakDelivery_kW", r.getPeakDelivery_kW());
-                putD(kpi, "peakFeedin_kW", r.getPeakFeedin_kW());
-                putD(kpi, "selfConsumed_MWh", r.getTotalEnergySelfConsumed_MWh());
-                putD(kpi, "curtailed_MWh", r.getTotalEnergyCurtailed_MWh());
-                m.put("kpis", kpi);
-                m.put("sankey", sankeyOf(r)); // per-carrier guards in sankeyOf work per scope
-                m.put("summerWeek", weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW, r.am_assetFlowsSummerWeek_kW, r));
-                m.put("winterWeek", weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW, r.am_assetFlowsWinterWeek_kW, r));
-                // Per-GC contracted capacity comes from r.connectionMetaData (set on every rapid-run reset,
-                // EnergyModel:572), so netLoadOf works unchanged for the GRIDCONNECTION scope.
-                m.put("netLoad", netLoadOf(r, em.p_timeParameters.getTimeStep_h()));
-                // L5.3: per-GC kosten — energie + CAPEX/OPEX (ook model-scope) PLUS aansluit- en totale kosten
-                // (in het origineel alleen op GRIDCONNECTION-scope beschikbaar, zie gcCostsOf).
-                m.put("costs", gcCostsOf(em, r));
-                // L5.5: per-apparaat-uitsplitsing van deze aansluiting (kaartklik -> apparaten-breakdown).
-                m.put("assetFlows", assetFlowsOf(r, em.p_timeParameters));
-                return m;
-            }
-        }
-        throw new IllegalArgumentException("unknown gridConnection: " + gcId);
-    }
-
-    /**
-     * L4.5 — on-demand EnergyCoop aggregation (voedt de GTO- en gelijktijdigheid-grafieken). Gegeven een lijst
-     * GridConnection-id's bouwt dit een TIJDELIJKE {@link EnergyCoop} over die GC's via het verbatim
-     * {@link EnergyModel#f_addEnergyCoop}-pad (het headless-equivalent van de AnyLogic-UI-route "selecteer
-     * gebouwen -&gt; synthetische coop", {@code Zero_Interface/Functions.java} f_addEnergyCoop r.765/1086), leest
-     * de geaggregeerde KPI-scalars van de coop, en VERWIJDERT de coop weer ({@link EnergyModel#f_removeEnergyCoop})
-     * zodat het model exact terugkeert naar de staat van vóór het verzoek — er is geen coop bij load, dus de
-     * Huidige-baseline verandert NIET. Er wordt niets herrekend: de coop telt alleen de al bestaande rapid-run-
-     * accumulatoren van de leden op ({@code f_collectGridConnectionRapidRunData}).
-     *
-     * <p>Het {@code "gto"}-blok voedt ChartGTO (results_UI {@code ChartGTO/Functions.java}
-     * f_setGTOBarChart_noOriginalRapidRun, r.163-216 — dat is het headless-geval, want een UI-selectie-coop heeft
-     * geen {@code v_originalRapidRunData}-baseline): de groepstransportopgave (GTO = gelijktijdige capaciteit uit
-     * de duurkromme), de som van de individuele pieken, de collectieve piek en de gesommeerde gecontracteerde
-     * capaciteit (GTV), voor afname en teruglevering.
-     *
-     * <p>Het {@code "gelijktijdigheid"}-blok voedt ChartGelijktijdigheid (f_setElectricityBalanceChartYear,
-     * r.487-542): totale opwek/import/export en of er een batterij aanwezig is. {@code totalCustomerDelivery_MWh}
-     * wordt RAW meegegeven en is voor een custom coop (alleen leden, geen klanten) getrouw 0 — zie
-     * {@code EnergyCoop.java:793} ("we have no customers and only members"): {@code acc_totalCustomerDelivery_kW}
-     * wordt alleen in het live-step-pad gevuld, nooit in het rapid-run-pad. Dit is een bug-compatibele eigenschap
-     * die bewaard blijft, geen reparatie.
-     *
-     * @throws IllegalArgumentException bij een onbekend id of minder dan 2 herleide GC's (de coop-route vuurt
-     *         alleen bij {@code c_selectedGridConnections.size() > 1}, Zero_Interface/Functions.java r.764)
-     */
-    @Deprecated
-    public Map<String, Object> coopDetailMap(EnergyModel em, List<String> gcIds) {
-        // Herleid id's -> GridConnections (onbekend id faalt, net als gcDetailMap).
-        LinkedHashMap<String, GridConnection> byId = new LinkedHashMap<>();
-        for (GridConnection gc : em.c_gridConnections) byId.put(gc.p_gridConnectionID, gc);
-        ArrayList<GridConnection> members = new ArrayList<>();
-        for (String id : gcIds) {
-            GridConnection gc = byId.get(id);
-            if (gc == null) throw new IllegalArgumentException("unknown gridConnection: " + id);
-            if (!members.contains(gc)) members.add(gc);
-        }
-        if (members.size() < 2) {
-            throw new IllegalArgumentException(
-                    "energy coop needs at least 2 grid connections, got " + members.size());
-        }
-
-        // Bouw de tijdelijke coop (verbatim f_addEnergyCoop), lees, verwijder weer -> laat geen spoor na.
-        EnergyCoop coop = em.f_addEnergyCoop(members, em.p_timeParameters);
-        try {
-            J_RapidRunData r = coop.v_rapidRunData;
-            J_TimeParameters tp = em.p_timeParameters;
-
-            Map<String, Object> m = new LinkedHashMap<>();
-            List<String> ids = new ArrayList<>();
-            int active = 0;
-            for (GridConnection gc : members) {
-                ids.add(gc.p_gridConnectionID);
-                if (gc.v_isActive) active++;
-            }
-            m.put("memberIds", ids);
-            m.put("memberCount", members.size());
-            m.put("activeMemberCount", active);
-
-            // Dezelfde KPI-sleutels als gcDetailMap zodat de frontend een coop als elke andere scope kan behandelen.
-            Map<String, Object> kpi = new LinkedHashMap<>();
-            putD(kpi, "produced_MWh", r.getTotalElectricityProduced_MWh());
-            putD(kpi, "consumed_MWh", r.getTotalElectricityConsumed_MWh());
-            putD(kpi, "import_MWh", r.getTotalEnergyImport_MWh());
-            putD(kpi, "export_MWh", r.getTotalEnergyExport_MWh());
-            putD(kpi, "peakDelivery_kW", r.getPeakDelivery_kW());
-            putD(kpi, "peakFeedin_kW", r.getPeakFeedin_kW());
-            putD(kpi, "selfConsumed_MWh", r.getTotalEnergySelfConsumed_MWh());
-            putD(kpi, "curtailed_MWh", r.getTotalEnergyCurtailed_MWh());
-            m.put("kpis", kpi);
-
-            // GTO-blok (ChartGTO f_setGTOBarChart_noOriginalRapidRun): afname + teruglevering, geen baseline.
-            m.put("gto", coopGto(coop, r, tp));
-
-            // Gelijktijdigheid-blok (ChartGelijktijdigheid f_setElectricityBalanceChartYear).
-            Map<String, Object> gt = new LinkedHashMap<>();
-            putD(gt, "productionTotal_MWh", r.getTotalElectricityProduced_MWh());
-            putD(gt, "import_MWh", r.getTotalImport_MWh(OL_EnergyCarriers.ELECTRICITY));
-            putD(gt, "export_MWh", r.getTotalExport_MWh(OL_EnergyCarriers.ELECTRICITY));
-            putD(gt, "totalCustomerDelivery_MWh", coop.v_totalCustomerDelivery_MWh); // getrouw 0 (alleen leden)
-            gt.put("batteryPresent",
-                    r.am_assetFlowsAccumulators_kW.keySet().contains(OL_AssetFlowCategories.batteriesChargingPower_kW));
-            m.put("gelijktijdigheid", gt);
-
-            // Dezelfde detail-reeksen als gcDetailMap, over de geaggregeerde rapidRunData van de coop.
-            m.put("sankey", sankeyOf(r));
-            m.put("summerWeek", weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW, r.am_assetFlowsSummerWeek_kW, r));
-            m.put("winterWeek", weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW, r.am_assetFlowsWinterWeek_kW, r));
-            m.put("netLoad", netLoadOf(r, tp.getTimeStep_h()));
-            return m;
-        } finally {
-            // Laat geen spoor na: verwijder de coop uit de populatie (f_removeEnergyCoop reverst ook
-            // gc.c_parentCoops) EN uit c_actors (die onCreate vult). c_actors is in de headless-port write-only
-            // — nooit gelezen — dus dit raakt geen enkel resultaat/parity; het voorkomt alleen ophoping over
-            // herhaalde on-demand /coop-verzoeken op de langlopende server.
-            em.f_removeEnergyCoop(coop, em.p_timeParameters, em.p_timeVariables);
-            em.c_actors.remove(coop);
-        }
-    }
-
-    /**
-     * L4.4 — on-demand per-trafo/station (GridNode) detail: the node summary + capacity, the period splits
-     * (summer/winter week, day/night, weekday/weekend import/export/excess from f_nodeMetering +
-     * f_calculateKPIs), the connected child ids (for the map "licht-de-keten-op" highlight; coordinates live
-     * in {@code /geo}) and load-duration curves derived from the node's own balance accumulator via the
-     * already-ported {@link J_LoadDurationCurves} (presentation-only; the constructor copies before sorting,
-     * so the accumulator array is never mutated). Served via {@code GET /scope?type=node&id=...}.
-     *
-     * @throws IllegalArgumentException when no GridNode has the given id
-     */
-    @Deprecated
-    public Map<String, Object> nodeDetailMap(EnergyModel em, String nodeId) {
-        for (GridNode gn : em.pop_gridNodes) {
-            if (nodeId.equals(gn.p_gridNodeID)) {
-                Map<String, Object> m = nodeSummary(gn);
-                putD(m, "originalCapacity_kW", gn.p_originalCapacity_kW);
-                Map<String, Object> periods = new LinkedHashMap<>();
-                periods.put("summerWeek", periodOf(gn.v_summerWeekImport_MWh, gn.v_summerWeekExport_MWh,
-                        gn.v_summerWeekExcessImport_MWh, gn.v_summerWeekExcessExport_MWh));
-                periods.put("winterWeek", periodOf(gn.v_winterWeekImport_MWh, gn.v_winterWeekExport_MWh,
-                        gn.v_winterWeekExcessImport_MWh, gn.v_winterWeekExcessExport_MWh));
-                periods.put("daytime", periodOf(gn.v_daytimeImport_MWh, gn.v_daytimeExport_MWh,
-                        gn.v_daytimeExcessImport_MWh, gn.v_daytimeExcessExport_MWh));
-                periods.put("nighttime", periodOf(gn.v_nighttimeImport_MWh, gn.v_nighttimeExport_MWh,
-                        gn.v_nighttimeExcessImport_MWh, gn.v_nighttimeExcessExport_MWh));
-                periods.put("weekday", periodOf(gn.v_weekdayImport_MWh, gn.v_weekdayExport_MWh,
-                        gn.v_weekdayExcessImport_MWh, gn.v_weekdayExcessExport_MWh));
-                periods.put("weekend", periodOf(gn.v_weekendImport_MWh, gn.v_weekendExport_MWh,
-                        gn.v_weekendExcessImport_MWh, gn.v_weekendExcessExport_MWh));
-                m.put("periods", periods);
-                List<String> gcIds = new ArrayList<>();
-                for (GridConnection gc : gn.c_connectedGridConnections) gcIds.add(gc.p_gridConnectionID);
-                m.put("gridConnectionIds", gcIds);
-                List<String> childNodeIds = new ArrayList<>();
-                for (GridNode child : gn.c_connectedGridNodes) childNodeIds.add(child.p_gridNodeID);
-                m.put("childNodeIds", childNodeIds);
-                m.put("netLoad", nodeLoadOf(gn, em.p_timeParameters));
-                return m;
-            }
-        }
-        throw new IllegalArgumentException("unknown gridNode: " + nodeId);
     }
 
     /**
@@ -761,44 +476,6 @@ public final class RapidRunSerializer {
         }
         m.put("flows", out);
         return m;
-    }
-
-    /**
-     * The MEMBERS block of a coop payload — each member's OWN week slices, so the results column can split its
-     * profile charts per connection instead of only drawing the aggregate.
-     *
-     * <p>Why here and not in the session: this reads engine accumulators, and the serializer is the one place
-     * that happens (see {@code ResultsDataMapper}'s class note). It is exactly {@link #weekSlice} over each
-     * member's own {@code J_RapidRunData} — the same two accumulator maps {@link #scopeBlocks} reads for the
-     * scope as a whole, so the members of a coop sum to the coop's own slices by construction rather than by a
-     * second calculation. Nothing is recomputed and no member is aggregated.
-     *
-     * <p>Only the two WEEK slices ride along, deliberately. The full-year balance is 35 040 samples per member
-     * against a week slice's 672, and the results column's year-scale panel (netto balans) draws the coop
-     * total; carrying a per-member year series would grow the payload ~50x per member to feed a chart nothing
-     * splits yet.
-     *
-     * <p>{@code label} is what the legend prints: the owner's name where the engine has one ({@code p_ownerID},
-     * which is the survey company name for a detailed company and the address id for a generic one), else the
-     * formatted address, else the connection id. Never null, so the frontend needs no fallback of its own.
-     *
-     * <p>A member without rapid-run data (inactive: no run has touched it) is emitted with null slices rather
-     * than skipped — the legend then still names it, and the chart draws it as the flat zero line it is.
-     */
-    public List<Object> memberSlices(List<GridConnection> members) {
-        List<Object> out = new ArrayList<>();
-        for (GridConnection gc : members) {
-            J_RapidRunData r = gc.getRapidRunData();
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", gc.p_gridConnectionID);
-            m.put("label", memberLabel(gc));
-            m.put("summerWeek", r == null ? null
-                    : weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW));
-            m.put("winterWeek", r == null ? null
-                    : weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW));
-            out.add(m);
-        }
-        return out;
     }
 
     /**
@@ -1733,68 +1410,68 @@ public final class RapidRunSerializer {
         m.put(key, Double.isFinite(v) ? v : null);
     }
 
-    private static Double finiteOrNull(double v) {
-        return Double.isFinite(v) ? v : null;
+    private static Double finiteOrNull(double value) {
+        return Double.isFinite(value) ? value : null;
     }
 
-    private static Double finiteOrNull(Double v) {
-        return (v != null && Double.isFinite(v)) ? v : null;
+    private static Double finiteOrNull(Double value) {
+        return (value != null && Double.isFinite(value)) ? value : null;
     }
 
     private static List<Double> toList(double[] arr) {
         if (arr == null) return null;
         List<Double> list = new ArrayList<>(arr.length);
-        for (double v : arr) list.add(v);
+        for (double value : arr) list.add(value);
         return list;
     }
 
-    public TimeParametersDto timeParametersDto(EnergyModel em) {
-        J_TimeParameters tp = em.p_timeParameters;
-        if (tp == null) return new TimeParametersDto();
+    public TimeParametersDto timeParametersDto(EnergyModel energyModel) {
+        J_TimeParameters timeParameters = energyModel.p_timeParameters;
+        if (timeParameters == null) return new TimeParametersDto();
         return new TimeParametersDto(
-                finiteOrNull(tp.getTimeStep_h()),
-                finiteOrNull(tp.getRunStartTime_h()),
-                finiteOrNull(tp.getRunEndTime_h()),
-                (int) Math.round((tp.getRunEndTime_h() - tp.getRunStartTime_h()) / tp.getTimeStep_h())
+                finiteOrNull(timeParameters.getTimeStep_h()),
+                finiteOrNull(timeParameters.getRunStartTime_h()),
+                finiteOrNull(timeParameters.getRunEndTime_h()),
+                (int) Math.round((timeParameters.getRunEndTime_h() - timeParameters.getRunStartTime_h()) / timeParameters.getTimeStep_h())
         );
     }
 
-    public ResultsKpisDto resultsKpisDto(EnergyModel em) {
-        double closure = em.v_totalEnergyImport_MWh + em.v_totalEnergyProduced_MWh
-                - (em.v_totalEnergyExport_MWh + em.v_totalEnergyConsumed_MWh + em.v_totalDeltaStoredEnergy_MWh);
+    public ResultsKpisDto resultsKpisDto(EnergyModel energyModel) {
+        double closure = energyModel.v_totalEnergyImport_MWh + energyModel.v_totalEnergyProduced_MWh
+                - (energyModel.v_totalEnergyExport_MWh + energyModel.v_totalEnergyConsumed_MWh + energyModel.v_totalDeltaStoredEnergy_MWh);
         return new ResultsKpisDto(
-                finiteOrNull(em.v_totalEnergyProduced_MWh),
-                finiteOrNull(em.v_totalEnergyConsumed_MWh),
-                finiteOrNull(em.v_totalEnergyImport_MWh),
-                finiteOrNull(em.v_totalEnergyExport_MWh),
-                finiteOrNull(em.v_totalEnergyCurtailed_MWh),
-                finiteOrNull(em.v_totalElectricityProduced_MWh),
-                finiteOrNull(em.v_totalElectricityConsumed_MWh),
-                finiteOrNull(em.v_totalElectricitySelfConsumed_MWh),
-                finiteOrNull(em.v_individualSelfConsumption_fr),
-                finiteOrNull(em.v_collectiveSelfConsumption_fr),
-                finiteOrNull(em.v_individualSelfSufficiency_fr),
-                finiteOrNull(em.v_totalEnergySelfConsumed_MWh),
-                finiteOrNull(em.v_modelSelfConsumption_fr),
-                finiteOrNull(em.v_modelSelfSufficiency_fr),
-                finiteOrNull(em.v_batteryStoredEnergyDeltaSinceStart_MWh),
+                finiteOrNull(energyModel.v_totalEnergyProduced_MWh),
+                finiteOrNull(energyModel.v_totalEnergyConsumed_MWh),
+                finiteOrNull(energyModel.v_totalEnergyImport_MWh),
+                finiteOrNull(energyModel.v_totalEnergyExport_MWh),
+                finiteOrNull(energyModel.v_totalEnergyCurtailed_MWh),
+                finiteOrNull(energyModel.v_totalElectricityProduced_MWh),
+                finiteOrNull(energyModel.v_totalElectricityConsumed_MWh),
+                finiteOrNull(energyModel.v_totalElectricitySelfConsumed_MWh),
+                finiteOrNull(energyModel.v_individualSelfConsumption_fr),
+                finiteOrNull(energyModel.v_collectiveSelfConsumption_fr),
+                finiteOrNull(energyModel.v_individualSelfSufficiency_fr),
+                finiteOrNull(energyModel.v_totalEnergySelfConsumed_MWh),
+                finiteOrNull(energyModel.v_modelSelfConsumption_fr),
+                finiteOrNull(energyModel.v_modelSelfSufficiency_fr),
+                finiteOrNull(energyModel.v_batteryStoredEnergyDeltaSinceStart_MWh),
                 finiteOrNull(closure)
         );
     }
 
-    public ResultsKpisDto rapidRunResultsKpisDto(J_RapidRunData r) {
-        if (r == null) return null;
-        double consumedElec = r.getTotalElectricityConsumed_MWh();
-        double producedElec = r.getTotalElectricityProduced_MWh();
-        double consumedEnergy = r.getTotalEnergyConsumed_MWh();
-        double selfConsumedEnergy = r.getTotalEnergySelfConsumed_MWh();
-        double selfConsumedElec = r.getTotalElectricitySelfConsumed_MWh();
+    public ResultsKpisDto rapidRunResultsKpisDto(J_RapidRunData rapidRunData) {
+        if (rapidRunData == null) return null;
+        double consumedElec = rapidRunData.getTotalElectricityConsumed_MWh();
+        double producedElec = rapidRunData.getTotalElectricityProduced_MWh();
+        double consumedEnergy = rapidRunData.getTotalEnergyConsumed_MWh();
+        double selfConsumedEnergy = rapidRunData.getTotalEnergySelfConsumed_MWh();
+        double selfConsumedElec = rapidRunData.getTotalElectricitySelfConsumed_MWh();
         return new ResultsKpisDto(
-                finiteOrNull(r.getTotalEnergyProduced_MWh()),
+                finiteOrNull(rapidRunData.getTotalEnergyProduced_MWh()),
                 finiteOrNull(consumedEnergy),
-                finiteOrNull(r.getTotalEnergyImport_MWh()),
-                finiteOrNull(r.getTotalEnergyExport_MWh()),
-                finiteOrNull(r.getTotalEnergyCurtailed_MWh()),
+                finiteOrNull(rapidRunData.getTotalEnergyImport_MWh()),
+                finiteOrNull(rapidRunData.getTotalEnergyExport_MWh()),
+                finiteOrNull(rapidRunData.getTotalEnergyCurtailed_MWh()),
                 finiteOrNull(producedElec),
                 finiteOrNull(consumedElec),
                 finiteOrNull(selfConsumedElec),
@@ -1809,36 +1486,32 @@ public final class RapidRunSerializer {
         );
     }
 
-    public ScopeKpisDto scopeKpisDto(J_RapidRunData r) {
-        if (r == null) return null;
+    public ScopeKpisDto scopeKpisDto(J_RapidRunData rapidRunData) {
+        if (rapidRunData == null) return null;
         return new ScopeKpisDto(
-                finiteOrNull(r.getTotalElectricityProduced_MWh()),
-                finiteOrNull(r.getTotalElectricityConsumed_MWh()),
-                finiteOrNull(r.getTotalEnergyImport_MWh()),
-                finiteOrNull(r.getTotalEnergyExport_MWh()),
-                finiteOrNull(r.getPeakDelivery_kW()),
-                finiteOrNull(r.getPeakFeedin_kW()),
-                finiteOrNull(r.getTotalEnergySelfConsumed_MWh()),
-                finiteOrNull(r.getTotalEnergyCurtailed_MWh())
+                finiteOrNull(rapidRunData.getTotalElectricityProduced_MWh()),
+                finiteOrNull(rapidRunData.getTotalElectricityConsumed_MWh()),
+                finiteOrNull(rapidRunData.getTotalEnergyImport_MWh()),
+                finiteOrNull(rapidRunData.getTotalEnergyExport_MWh()),
+                finiteOrNull(rapidRunData.getPeakDelivery_kW()),
+                finiteOrNull(rapidRunData.getPeakFeedin_kW()),
+                finiteOrNull(rapidRunData.getTotalEnergySelfConsumed_MWh()),
+                finiteOrNull(rapidRunData.getTotalEnergyCurtailed_MWh())
         );
     }
 
-    public WeekSliceDto weekSliceDto(J_AccumulatorMap production, J_AccumulatorMap consumption) {
-        return weekSliceDto(production, consumption, null, null);
-    }
-
     public WeekSliceDto weekSliceDto(J_AccumulatorMap production, J_AccumulatorMap consumption,
-                                     J_AccumulatorMap<OL_AssetFlowCategories> flows, J_RapidRunData r) {
+                                     J_AccumulatorMap<OL_AssetFlowCategories> flows, J_RapidRunData rapidRunData) {
         Object prod = production == null ? null : production.get(OL_EnergyCarriers.ELECTRICITY);
         Object cons = consumption == null ? null : consumption.get(OL_EnergyCarriers.ELECTRICITY);
         double[] prodSeries = seriesOf((ZeroAccumulator) prod);
         double[] consSeries = seriesOf((ZeroAccumulator) cons);
         List<WeekFlowDto> flowDtos = new ArrayList<>();
-        if (flows != null && r != null) {
-            for (OL_AssetFlowCategories ac : r.assetsMetaData.activeAssetFlows) {
-                ZeroAccumulator acc = flows.get(ac);
+        if (flows != null && rapidRunData != null) {
+            for (OL_AssetFlowCategories flowCategory : rapidRunData.assetsMetaData.activeAssetFlows) {
+                ZeroAccumulator acc = flows.get(flowCategory);
                 if (acc == null) continue;
-                flowDtos.add(new WeekFlowDto(ac.toString(), toList(seriesOf(acc))));
+                flowDtos.add(new WeekFlowDto(flowCategory.toString(), toList(seriesOf(acc))));
             }
         }
         return new WeekSliceDto(
@@ -1848,17 +1521,17 @@ public final class RapidRunSerializer {
         );
     }
 
-    public SankeyDto sankeyDto(J_RapidRunData r) {
-        if (r == null) return null;
+    public SankeyDto sankeyDto(J_RapidRunData rapidRunData) {
+        if (rapidRunData == null) return null;
         return new SankeyDto(
-                finiteOrNull(r.getTotalEnergySelfConsumed_MWh()),
-                finiteOrNull(importMWh(r, OL_EnergyCarriers.ELECTRICITY)),
-                finiteOrNull(importMWh(r, OL_EnergyCarriers.METHANE)),
-                finiteOrNull(importMWh(r, OL_EnergyCarriers.PETROLEUM_FUEL)),
-                finiteOrNull(importMWh(r, OL_EnergyCarriers.HEAT)),
-                finiteOrNull(importMWh(r, OL_EnergyCarriers.HYDROGEN)),
-                finiteOrNull(exportMWh(r, OL_EnergyCarriers.ELECTRICITY)),
-                finiteOrNull(exportMWh(r, OL_EnergyCarriers.HYDROGEN))
+                finiteOrNull(rapidRunData.getTotalEnergySelfConsumed_MWh()),
+                finiteOrNull(importMWh(rapidRunData, OL_EnergyCarriers.ELECTRICITY)),
+                finiteOrNull(importMWh(rapidRunData, OL_EnergyCarriers.METHANE)),
+                finiteOrNull(importMWh(rapidRunData, OL_EnergyCarriers.PETROLEUM_FUEL)),
+                finiteOrNull(importMWh(rapidRunData, OL_EnergyCarriers.HEAT)),
+                finiteOrNull(importMWh(rapidRunData, OL_EnergyCarriers.HYDROGEN)),
+                finiteOrNull(exportMWh(rapidRunData, OL_EnergyCarriers.ELECTRICITY)),
+                finiteOrNull(exportMWh(rapidRunData, OL_EnergyCarriers.HYDROGEN))
         );
     }
 
@@ -1869,57 +1542,57 @@ public final class RapidRunSerializer {
         );
     }
 
-    public LoadCurveDto loadCurveDto(com.anylogic.engine.analysis.DataSet ds) {
-        if (ds == null || ds.size() == 0) {
+    public LoadCurveDto loadCurveDto(com.anylogic.engine.analysis.DataSet dataSet) {
+        if (dataSet == null || dataSet.size() == 0) {
             return new LoadCurveDto(null, 0.0);
         }
-        int n = ds.size();
-        double[] ys = new double[n];
-        for (int i = 0; i < n; i++) ys[i] = ds.getY(i);
+        int pointCount = dataSet.size();
+        double[] yValues = new double[pointCount];
+        for (int index = 0; index < pointCount; index++) yValues[index] = dataSet.getY(index);
         return new LoadCurveDto(
-                toList(downsample(ys, CURVE_MAX_POINTS)),
-                ds.getX(n - 1)
+                toList(downsample(yValues, CURVE_MAX_POINTS)),
+                dataSet.getX(pointCount - 1)
         );
     }
 
-    public NetLoadDto netLoadDto(J_RapidRunData r, double timeStep_h) {
-        J_LoadDurationCurves ldc = r.getLoadDurationCurves();
-        J_ConnectionMetaData cm = r.connectionMetaData;
-        var flex = r.getFlexPotential();
+    public NetLoadDto netLoadDto(J_RapidRunData rapidRunData, double timeStep_h) {
+        J_LoadDurationCurves loadDurationCurves = rapidRunData.getLoadDurationCurves();
+        J_ConnectionMetaData connectionMetaData = rapidRunData.connectionMetaData;
+        var flex = rapidRunData.getFlexPotential();
         Double growthFactor = flex.getFirst();
         Double batteryCap = flex.getSecond();
         return new NetLoadDto(
-                loadCurveDto(ldc.loadDuractionCurveTotal_kW, timeStep_h),
-                loadCurveDto(ldc.ds_loadDurationCurveSummer_kW),
-                loadCurveDto(ldc.ds_loadDurationCurveWinter_kW),
-                loadCurveDto(ldc.ds_loadDurationCurveDaytime_kW),
-                loadCurveDto(ldc.ds_loadDurationCurveNighttime_kW),
-                loadCurveDto(ldc.ds_loadDurationCurveWeekday_kW),
-                loadCurveDto(ldc.ds_loadDurationCurveWeekend_kW),
-                cm != null ? finiteOrNull(cm.getContractedDeliveryCapacity_kW()) : null,
-                cm != null ? finiteOrNull(cm.getContractedFeedinCapacity_kW()) : null,
-                cm != null ? cm.getContractedDeliveryCapacityKnown() : null,
-                cm != null ? cm.getContractedFeedinCapacityKnown() : null,
-                finiteOrNull(r.getPeakDelivery_kW()),
-                finiteOrNull(r.getPeakFeedin_kW()),
+                loadCurveDto(loadDurationCurves.loadDuractionCurveTotal_kW, timeStep_h),
+                loadCurveDto(loadDurationCurves.ds_loadDurationCurveSummer_kW),
+                loadCurveDto(loadDurationCurves.ds_loadDurationCurveWinter_kW),
+                loadCurveDto(loadDurationCurves.ds_loadDurationCurveDaytime_kW),
+                loadCurveDto(loadDurationCurves.ds_loadDurationCurveNighttime_kW),
+                loadCurveDto(loadDurationCurves.ds_loadDurationCurveWeekday_kW),
+                loadCurveDto(loadDurationCurves.ds_loadDurationCurveWeekend_kW),
+                connectionMetaData != null ? finiteOrNull(connectionMetaData.getContractedDeliveryCapacity_kW()) : null,
+                connectionMetaData != null ? finiteOrNull(connectionMetaData.getContractedFeedinCapacity_kW()) : null,
+                connectionMetaData != null ? connectionMetaData.getContractedDeliveryCapacityKnown() : null,
+                connectionMetaData != null ? connectionMetaData.getContractedFeedinCapacityKnown() : null,
+                finiteOrNull(rapidRunData.getPeakDelivery_kW()),
+                finiteOrNull(rapidRunData.getPeakFeedin_kW()),
                 growthFactor != null && Double.isFinite(growthFactor) ? growthFactor : null,
                 batteryCap != null && Double.isFinite(batteryCap) ? batteryCap : null,
                 null
         );
     }
 
-    public NetLoadDto nodeLoadDto(GridNode gn, J_TimeParameters tp) {
-        ZeroAccumulator acc = nodeBalanceAcc(gn);
-        if (acc == null) return null;
-        J_LoadDurationCurves ldc = new J_LoadDurationCurves(acc.getTimeSeries_kW(), tp);
+    public NetLoadDto nodeLoadDto(GridNode gridNode, J_TimeParameters timeParameters) {
+        ZeroAccumulator accumulator = nodeBalanceAcc(gridNode);
+        if (accumulator == null) return null;
+        J_LoadDurationCurves loadDurationCurves = new J_LoadDurationCurves(accumulator.getTimeSeries_kW(), timeParameters);
         return new NetLoadDto(
-                loadCurveDto(ldc.loadDuractionCurveTotal_kW, tp.getTimeStep_h()),
-                loadCurveDto(ldc.ds_loadDurationCurveSummer_kW),
-                loadCurveDto(ldc.ds_loadDurationCurveWinter_kW),
-                loadCurveDto(ldc.ds_loadDurationCurveDaytime_kW),
-                loadCurveDto(ldc.ds_loadDurationCurveNighttime_kW),
-                loadCurveDto(ldc.ds_loadDurationCurveWeekday_kW),
-                loadCurveDto(ldc.ds_loadDurationCurveWeekend_kW),
+                loadCurveDto(loadDurationCurves.loadDuractionCurveTotal_kW, timeParameters.getTimeStep_h()),
+                loadCurveDto(loadDurationCurves.ds_loadDurationCurveSummer_kW),
+                loadCurveDto(loadDurationCurves.ds_loadDurationCurveWinter_kW),
+                loadCurveDto(loadDurationCurves.ds_loadDurationCurveDaytime_kW),
+                loadCurveDto(loadDurationCurves.ds_loadDurationCurveNighttime_kW),
+                loadCurveDto(loadDurationCurves.ds_loadDurationCurveWeekday_kW),
+                loadCurveDto(loadDurationCurves.ds_loadDurationCurveWeekend_kW),
                 null,
                 null,
                 null,
@@ -1928,12 +1601,12 @@ public final class RapidRunSerializer {
                 null,
                 null,
                 null,
-                finiteOrNull(gn.p_capacity_kW)
+                finiteOrNull(gridNode.p_capacity_kW)
         );
     }
 
-    public BatteriesDto batteriesDto(J_RapidRunData r, J_TimeParameters tp) {
-        double capacity_MWh = r.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
+    public BatteriesDto batteriesDto(J_RapidRunData rapidRunData, J_TimeParameters timeParameters) {
+        double capacity_MWh = rapidRunData.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
         if (!(capacity_MWh > 0)) {
             return new BatteriesDto(
                     finiteOrNull(capacity_MWh),
@@ -1947,15 +1620,15 @@ public final class RapidRunSerializer {
                     null
             );
         }
-        ZeroTimeSeries socTs = r.getBatteriesSOCts_fr();
+        ZeroTimeSeries socTs = rapidRunData.getBatteriesSOCts_fr();
         List<Double> socYear = socTs.getTimeSeries() != null ? toList(socTs.getTimeSeries()) : null;
         Double socRes = finiteOrNull(socTs.getSignalResolution_h());
-        Double cyclesTotal = finiteOrNull(r.getTotalBatteryCycles());
-        Double cyclesSummer = finiteOrNull(r.getSummerWeekBatteryCycles());
-        Double cyclesWinter = finiteOrNull(r.getWinterWeekBatteryCycles());
-        Double lifetime = finiteOrNull(new BatteryRainflow().f_calculateBatteryLifetime_yr(r, socTs.getTimeSeries()));
-        BatteryWeekDto summerWeek = batteryWeekDto(r, tp, socTs, true);
-        BatteryWeekDto winterWeek = batteryWeekDto(r, tp, socTs, false);
+        Double cyclesTotal = finiteOrNull(rapidRunData.getTotalBatteryCycles());
+        Double cyclesSummer = finiteOrNull(rapidRunData.getSummerWeekBatteryCycles());
+        Double cyclesWinter = finiteOrNull(rapidRunData.getWinterWeekBatteryCycles());
+        Double lifetime = finiteOrNull(new BatteryRainflow().f_calculateBatteryLifetime_yr(rapidRunData, socTs.getTimeSeries()));
+        BatteryWeekDto summerWeek = batteryWeekDto(rapidRunData, timeParameters, socTs, true);
+        BatteryWeekDto winterWeek = batteryWeekDto(rapidRunData, timeParameters, socTs, false);
         return new BatteriesDto(
                 finiteOrNull(capacity_MWh),
                 cyclesTotal,
@@ -1969,23 +1642,23 @@ public final class RapidRunSerializer {
         );
     }
 
-    private static BatteryWeekDto batteryWeekDto(J_RapidRunData r, J_TimeParameters tp, ZeroTimeSeries socTs, boolean isSummerWeek) {
+    private static BatteryWeekDto batteryWeekDto(J_RapidRunData rapidRunData, J_TimeParameters timeParameters, ZeroTimeSeries socTs, boolean isSummerWeek) {
         String label;
         Double weekStart_h;
         List<Double> soc_fr;
         List<Double> balance_kW;
-        if (r.getStoreTotalAssetFlows()) {
+        if (rapidRunData.getStoreTotalAssetFlows()) {
             double peakTime_h;
             double peak_kW;
             if (isSummerWeek) {
-                peakTime_h = r.getLowestBalanceTime_h(OL_EnergyCarriers.ELECTRICITY);
-                peak_kW = -1 * r.getLowestBalance_kW(OL_EnergyCarriers.ELECTRICITY);
+                peakTime_h = rapidRunData.getLowestBalanceTime_h(OL_EnergyCarriers.ELECTRICITY);
+                peak_kW = -1 * rapidRunData.getLowestBalance_kW(OL_EnergyCarriers.ELECTRICITY);
             } else {
-                peakTime_h = r.getHighestBalanceTime_h(OL_EnergyCarriers.ELECTRICITY);
-                peak_kW = r.getHighestBalance_kW(OL_EnergyCarriers.ELECTRICITY);
+                peakTime_h = rapidRunData.getHighestBalanceTime_h(OL_EnergyCarriers.ELECTRICITY);
+                peak_kW = rapidRunData.getHighestBalance_kW(OL_EnergyCarriers.ELECTRICITY);
             }
-            double peakWeekStart_h = r.getPeakWeekStart_h(peakTime_h);
-            String dateTimeString = f_getDateTimeFromHour(peakTime_h, tp.getStartYear());
+            double peakWeekStart_h = rapidRunData.getPeakWeekStart_h(peakTime_h);
+            String dateTimeString = f_getDateTimeFromHour(peakTime_h, timeParameters.getStartYear());
             if (isSummerWeek) {
                 label = peak_kW > 0 ? "Hoogste invoeding op: " + dateTimeString : "Laagste afname op: " + dateTimeString;
             } else {
@@ -1995,98 +1668,98 @@ public final class RapidRunSerializer {
             double[] socSlice = sliceSeries(socTs.getTimeSeries(), socTs.getSignalResolution_h(), socTs.getDuration(),
                     peakWeekStart_h, peakWeekStart_h + 24 * 7);
             soc_fr = socSlice != null ? toList(socSlice) : null;
-            ZeroAccumulator bal = r.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
+            ZeroAccumulator bal = rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
             double[] balSlice = bal == null ? null : sliceSeries(bal.getTimeSeries_kW(), bal.getSignalResolution_h(),
                     bal.getDuration(), peakWeekStart_h, peakWeekStart_h + 24 * 7);
             balance_kW = balSlice != null ? toList(balSlice) : null;
         } else {
-            double start_h = (isSummerWeek ? tp.getStartOfSummerWeek_h() : tp.getStartOfWinterWeek_h()) - tp.getRunStartTime_h();
+            double start_h = (isSummerWeek ? timeParameters.getStartOfSummerWeek_h() : timeParameters.getStartOfWinterWeek_h()) - timeParameters.getRunStartTime_h();
             if (start_h < 0) start_h += 8760;
             label = null;
             weekStart_h = finiteOrNull(start_h);
-            ZeroTimeSeries weekSoc = isSummerWeek ? r.ts_summerWeekBatteriesSOC_fr : r.ts_winterWeekBatteriesSOC_fr;
+            ZeroTimeSeries weekSoc = isSummerWeek ? rapidRunData.ts_summerWeekBatteriesSOC_fr : rapidRunData.ts_winterWeekBatteriesSOC_fr;
             soc_fr = weekSoc != null && weekSoc.getTimeSeries() != null ? toList(weekSoc.getTimeSeries()) : null;
-            ZeroAccumulator weekBal = (isSummerWeek ? r.am_summerWeekBalanceAccumulators_kW
-                    : r.am_winterWeekBalanceAccumulators_kW).get(OL_EnergyCarriers.ELECTRICITY);
+            ZeroAccumulator weekBal = (isSummerWeek ? rapidRunData.am_summerWeekBalanceAccumulators_kW
+                    : rapidRunData.am_winterWeekBalanceAccumulators_kW).get(OL_EnergyCarriers.ELECTRICITY);
             balance_kW = weekBal != null && weekBal.getTimeSeries_kW() != null ? toList(weekBal.getTimeSeries_kW()) : null;
         }
-        ZeroAccumulator delAcc = isSummerWeek ? r.acc_summerWeekDeliveryCapacity_kW : r.acc_winterWeekDeliveryCapacity_kW;
-        ZeroAccumulator feedAcc = isSummerWeek ? r.acc_summerWeekFeedinCapacity_kW : r.acc_winterWeekFeedinCapacity_kW;
+        ZeroAccumulator delAcc = isSummerWeek ? rapidRunData.acc_summerWeekDeliveryCapacity_kW : rapidRunData.acc_winterWeekDeliveryCapacity_kW;
+        ZeroAccumulator feedAcc = isSummerWeek ? rapidRunData.acc_summerWeekFeedinCapacity_kW : rapidRunData.acc_winterWeekFeedinCapacity_kW;
         List<Double> delCap = delAcc != null && delAcc.getTimeSeries_kW() != null ? toList(delAcc.getTimeSeries_kW()) : null;
         List<Double> feedCap = feedAcc != null && feedAcc.getTimeSeries_kW() != null ? toList(feedAcc.getTimeSeries_kW()) : null;
         return new BatteryWeekDto(label, weekStart_h, soc_fr, balance_kW, delCap, feedCap);
     }
 
-    public Co2Dto co2Dto(EnergyModel em, J_RapidRunData r) {
+    public Co2Dto co2Dto(EnergyModel energyModel, J_RapidRunData rapidRunData) {
         OL_EnergyCarriers[] order = {OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.METHANE,
                 OL_EnergyCarriers.PETROLEUM_FUEL, OL_EnergyCarriers.HEAT,
                 OL_EnergyCarriers.HYDROGEN, OL_EnergyCarriers.IRON_POWDER};
         List<Co2CarrierDto> carriers = new ArrayList<>();
-        for (OL_EnergyCarriers ec : order) {
-            if (!r.activeConsumptionEnergyCarriers.contains(ec)) continue;
-            if (ec == OL_EnergyCarriers.HEAT
-                    && !r.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) continue;
-            ZeroAccumulator acc = r.am_totalBalanceAccumulators_kW.get(ec);
+        for (OL_EnergyCarriers carrier : order) {
+            if (!rapidRunData.activeConsumptionEnergyCarriers.contains(carrier)) continue;
+            if (carrier == OL_EnergyCarriers.HEAT
+                    && !rapidRunData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) continue;
+            ZeroAccumulator acc = rapidRunData.am_totalBalanceAccumulators_kW.get(carrier);
             if (acc == null) continue;
-            double[] monthly_kg = monthlyCo2Of(em, acc.getTimeSeries_kW(), acc.getSignalResolution_h(), ec);
+            double[] monthly_kg = monthlyCo2Of(energyModel, acc.getTimeSeries_kW(), acc.getSignalResolution_h(), carrier);
             double total_kg = 0;
-            for (double v : monthly_kg) total_kg += v;
-            carriers.add(new Co2CarrierDto(ec.toString(), toList(monthly_kg), finiteOrNull(total_kg)));
+            for (double monthlyValue : monthly_kg) total_kg += monthlyValue;
+            carriers.add(new Co2CarrierDto(carrier.toString(), toList(monthly_kg), finiteOrNull(total_kg)));
         }
         return new Co2Dto(carriers);
     }
 
-    public ModelCostsDto modelCostsDto(EnergyModel em, J_RapidRunData r) {
-        boolean tariffsAvailable = em.avgc_data.economicAVGC().getGridOperatorTariffs() != null;
-        return new ModelCostsDto(tariffsAvailable, energyCostsDto(em, r), capexOpexDto(em, r), null, null);
+    public ModelCostsDto modelCostsDto(EnergyModel energyModel, J_RapidRunData rapidRunData) {
+        boolean tariffsAvailable = energyModel.avgc_data.economicAVGC().getGridOperatorTariffs() != null;
+        return new ModelCostsDto(tariffsAvailable, energyCostsDto(energyModel, rapidRunData), capexOpexDto(energyModel, rapidRunData), null, null);
     }
 
-    public ModelCostsDto gcCostsDto(EnergyModel em, J_RapidRunData r) {
-        boolean tariffsAvailable = em.avgc_data.economicAVGC().getGridOperatorTariffs() != null;
-        EnergyCostsDto energy = energyCostsDto(em, r);
-        CapexOpexDto capexOpex = capexOpexDto(em, r);
-        ConnectionCostsDto connection = connectionCostsDto(em, r);
-        TotalCostsDto total = totalCostsDto(em, r, connection);
+    public ModelCostsDto gcCostsDto(EnergyModel energyModel, J_RapidRunData rapidRunData) {
+        boolean tariffsAvailable = energyModel.avgc_data.economicAVGC().getGridOperatorTariffs() != null;
+        EnergyCostsDto energy = energyCostsDto(energyModel, rapidRunData);
+        CapexOpexDto capexOpex = capexOpexDto(energyModel, rapidRunData);
+        ConnectionCostsDto connection = connectionCostsDto(energyModel, rapidRunData);
+        TotalCostsDto total = totalCostsDto(energyModel, rapidRunData, connection);
         return new ModelCostsDto(tariffsAvailable, energy, capexOpex, connection, total);
     }
 
-    public EnergyCostsDto energyCostsDto(EnergyModel em, J_RapidRunData r) {
+    public EnergyCostsDto energyCostsDto(EnergyModel energyModel, J_RapidRunData rapidRunData) {
         List<EnergyCostCarrierDto> carriers = new ArrayList<>();
-        for (OL_EnergyCarriers ec : EC_ORDER) {
-            if (!r.activeEnergyCarriers.contains(ec)) continue;
-            if (ec == OL_EnergyCarriers.HEAT
-                    && !r.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) continue;
-            ZeroAccumulator acc = r.am_totalBalanceAccumulators_kW.get(ec);
+        for (OL_EnergyCarriers carrier : EC_ORDER) {
+            if (!rapidRunData.activeEnergyCarriers.contains(carrier)) continue;
+            if (carrier == OL_EnergyCarriers.HEAT
+                    && !rapidRunData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) continue;
+            ZeroAccumulator acc = rapidRunData.am_totalBalanceAccumulators_kW.get(carrier);
             if (acc == null) continue;
-            double[] bal = acc.getTimeSeries_kW();
-            double res_h = acc.getSignalResolution_h();
-            double[] imp = f_calculateMonthlyEnergyImportCosts_eur(em, bal, res_h, ec);
-            double[] exp = f_calculateMonthlyEnergyExportRevenue_eur(em, bal, res_h, ec);
+            double[] balanceSeries = acc.getTimeSeries_kW();
+            double resolution_h = acc.getSignalResolution_h();
+            double[] importCosts = f_calculateMonthlyEnergyImportCosts_eur(energyModel, balanceSeries, resolution_h, carrier);
+            double[] exportRevenue = f_calculateMonthlyEnergyExportRevenue_eur(energyModel, balanceSeries, resolution_h, carrier);
             carriers.add(new EnergyCostCarrierDto(
-                    ec.toString(),
-                    toList(imp),
-                    toList(exp),
-                    finiteOrNull(LUXMath.sumArray(imp)),
-                    finiteOrNull(LUXMath.sumArray(exp))
+                    carrier.toString(),
+                    toList(importCosts),
+                    toList(exportRevenue),
+                    finiteOrNull(LUXMath.sumArray(importCosts)),
+                    finiteOrNull(LUXMath.sumArray(exportRevenue))
             ));
         }
         return new EnergyCostsDto(carriers);
     }
 
-    public CapexOpexDto capexOpexDto(EnergyModel em, J_RapidRunData r) {
+    public CapexOpexDto capexOpexDto(EnergyModel energyModel, J_RapidRunData rapidRunData) {
         List<CapexOpexAssetDto> assets = new ArrayList<>();
         for (OL_EnergyAssetType assetType : ASSET_ORDER) {
-            if (!r.assetsMetaData.getActiveAssets().contains(assetType)) continue;
-            double numberOfAssets = r.assetsMetaData.getNumberOfActiveAssets(assetType);
-            double assetCapacity_kW = r.assetsMetaData.getActiveAssetCapacity_kW(assetType);
-            double assetExpectedLifeTime_yr = em.avgc_data.economicAVGC().getAvgAssetLifeTime_yr(assetType);
+            if (!rapidRunData.assetsMetaData.getActiveAssets().contains(assetType)) continue;
+            double numberOfAssets = rapidRunData.assetsMetaData.getNumberOfActiveAssets(assetType);
+            double assetCapacity_kW = rapidRunData.assetsMetaData.getActiveAssetCapacity_kW(assetType);
+            double assetExpectedLifeTime_yr = energyModel.avgc_data.economicAVGC().getAvgAssetLifeTime_yr(assetType);
             double CAPEX_eurpyr = 0;
             double OPEX_eurpyr = 0;
             if (numberOfAssets > 0) {
-                CAPEX_eurpyr = (assetCapacity_kW * em.avgc_data.economicAVGC().getAvgAssetSizeDependentCAPEX_eurpkW(assetType)
-                        + numberOfAssets * em.avgc_data.economicAVGC().getAvgAssetBaseCAPEX_eur(assetType)) / assetExpectedLifeTime_yr;
-                OPEX_eurpyr = assetCapacity_kW * em.avgc_data.economicAVGC().getAvgAssetSizeDependentOPEX_eurpkWpyr(assetType)
-                        + numberOfAssets * em.avgc_data.economicAVGC().getAvgAssetBaseOPEX_eurpyr(assetType);
+                CAPEX_eurpyr = (assetCapacity_kW * energyModel.avgc_data.economicAVGC().getAvgAssetSizeDependentCAPEX_eurpkW(assetType)
+                        + numberOfAssets * energyModel.avgc_data.economicAVGC().getAvgAssetBaseCAPEX_eur(assetType)) / assetExpectedLifeTime_yr;
+                OPEX_eurpyr = assetCapacity_kW * energyModel.avgc_data.economicAVGC().getAvgAssetSizeDependentOPEX_eurpkWpyr(assetType)
+                        + numberOfAssets * energyModel.avgc_data.economicAVGC().getAvgAssetBaseOPEX_eurpyr(assetType);
             }
             assets.add(new CapexOpexAssetDto(
                     assetType.toString(),
@@ -2100,26 +1773,26 @@ public final class RapidRunSerializer {
         return new CapexOpexDto(assets);
     }
 
-    public ConnectionCostsDto connectionCostsDto(EnergyModel em, J_RapidRunData r) {
-        I_GridOperatorTariffs tariffs = em.avgc_data.economicAVGC().getGridOperatorTariffs();
+    public ConnectionCostsDto connectionCostsDto(EnergyModel energyModel, J_RapidRunData rapidRunData) {
+        I_GridOperatorTariffs tariffs = energyModel.avgc_data.economicAVGC().getGridOperatorTariffs();
         if (tariffs == null) return null;
-        ZeroAccumulator acc = r.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
+        ZeroAccumulator acc = rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
         if (acc == null) return null;
         double[] netLoad_kW = acc.getTimeSeries_kW();
-        J_ConnectionMetaData cm = r.connectionMetaData;
+        J_ConnectionMetaData connectionMetaData = rapidRunData.connectionMetaData;
 
-        double physical_eurpyr = tariffs.getPhysicalCapacityCost_eurpyr(cm);
-        double contract_eurpyr = tariffs.getContractCapacityCost_eurpyr(cm);
-        double[] monthlyDelivery_kWh = f_calculateMonthlyElectricityDelivery_kWh(em, netLoad_kW);
-        double[] monthlyPeak_kW = f_calculateMonthlyPeakElectricityDelivery_kW(em, netLoad_kW);
-        double transport_eur = tariffs.getTransportCost_eur(cm, LUXMath.sumArray(monthlyDelivery_kWh));
-        double peak_eur = tariffs.getMonthlyPeakCost_eur(cm, LUXMath.sumArray(monthlyPeak_kW));
+        double physical_eurpyr = tariffs.getPhysicalCapacityCost_eurpyr(connectionMetaData);
+        double contract_eurpyr = tariffs.getContractCapacityCost_eurpyr(connectionMetaData);
+        double[] monthlyDelivery_kWh = f_calculateMonthlyElectricityDelivery_kWh(energyModel, netLoad_kW);
+        double[] monthlyPeak_kW = f_calculateMonthlyPeakElectricityDelivery_kW(energyModel, netLoad_kW);
+        double transport_eur = tariffs.getTransportCost_eur(connectionMetaData, LUXMath.sumArray(monthlyDelivery_kWh));
+        double peak_eur = tariffs.getMonthlyPeakCost_eur(connectionMetaData, LUXMath.sumArray(monthlyPeak_kW));
 
         double[] monthlyTransport_eur = new double[12];
         double[] monthlyPeak_eur = new double[12];
         for (int i = 0; i < 12; i++) {
-            monthlyTransport_eur[i] = tariffs.getTransportCost_eur(cm, monthlyDelivery_kWh[i]);
-            monthlyPeak_eur[i] = tariffs.getMonthlyPeakCost_eur(cm, monthlyPeak_kW[i]);
+            monthlyTransport_eur[i] = tariffs.getTransportCost_eur(connectionMetaData, monthlyDelivery_kWh[i]);
+            monthlyPeak_eur[i] = tariffs.getMonthlyPeakCost_eur(connectionMetaData, monthlyPeak_kW[i]);
         }
 
         return new ConnectionCostsDto(
@@ -2135,35 +1808,35 @@ public final class RapidRunSerializer {
         );
     }
 
-    public TotalCostsDto totalCostsDto(EnergyModel em, J_RapidRunData r, ConnectionCostsDto connection) {
+    public TotalCostsDto totalCostsDto(EnergyModel energyModel, J_RapidRunData rapidRunData, ConnectionCostsDto connection) {
         if (connection == null || connection.getTotal_eur() == null) return null;
         double[] monthlyImport_eur = new double[12];
         double[] monthlyExport_eur = new double[12];
-        for (OL_EnergyCarriers ec : r.activeEnergyCarriers) {
-            if (ec == OL_EnergyCarriers.HEAT
-                    && !r.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) continue;
-            ZeroAccumulator acc = r.am_totalBalanceAccumulators_kW.get(ec);
+        for (OL_EnergyCarriers carrier : rapidRunData.activeEnergyCarriers) {
+            if (carrier == OL_EnergyCarriers.HEAT
+                    && !rapidRunData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) continue;
+            ZeroAccumulator acc = rapidRunData.am_totalBalanceAccumulators_kW.get(carrier);
             if (acc == null) continue;
-            double[] imp = f_calculateMonthlyEnergyImportCosts_eur(em, acc.getTimeSeries_kW(), acc.getSignalResolution_h(), ec);
-            double[] exp = f_calculateMonthlyEnergyExportRevenue_eur(em, acc.getTimeSeries_kW(), acc.getSignalResolution_h(), ec);
+            double[] importCosts = f_calculateMonthlyEnergyImportCosts_eur(energyModel, acc.getTimeSeries_kW(), acc.getSignalResolution_h(), carrier);
+            double[] exportRevenue = f_calculateMonthlyEnergyExportRevenue_eur(energyModel, acc.getTimeSeries_kW(), acc.getSignalResolution_h(), carrier);
             for (int i = 0; i < 12; i++) {
-                monthlyImport_eur[i] += imp[i];
-                monthlyExport_eur[i] += exp[i];
+                monthlyImport_eur[i] += importCosts[i];
+                monthlyExport_eur[i] += exportRevenue[i];
             }
         }
         double energy_eurpyr = 0;
         for (int i = 0; i < 12; i++) energy_eurpyr += (monthlyImport_eur[i] - monthlyExport_eur[i]);
         double capexOpex_eurpyr = 0;
         for (OL_EnergyAssetType assetType : ASSET_ORDER) {
-            if (!r.assetsMetaData.getActiveAssets().contains(assetType)) continue;
-            double count = r.assetsMetaData.getNumberOfActiveAssets(assetType);
+            if (!rapidRunData.assetsMetaData.getActiveAssets().contains(assetType)) continue;
+            double count = rapidRunData.assetsMetaData.getNumberOfActiveAssets(assetType);
             if (count > 0) {
-                double cap = r.assetsMetaData.getActiveAssetCapacity_kW(assetType);
-                capexOpex_eurpyr += (cap * em.avgc_data.economicAVGC().getAvgAssetSizeDependentCAPEX_eurpkW(assetType)
-                        + count * em.avgc_data.economicAVGC().getAvgAssetBaseCAPEX_eur(assetType))
-                        / em.avgc_data.economicAVGC().getAvgAssetLifeTime_yr(assetType);
-                capexOpex_eurpyr += cap * em.avgc_data.economicAVGC().getAvgAssetSizeDependentOPEX_eurpkWpyr(assetType)
-                        + count * em.avgc_data.economicAVGC().getAvgAssetBaseOPEX_eurpyr(assetType);
+                double assetCapacity = rapidRunData.assetsMetaData.getActiveAssetCapacity_kW(assetType);
+                capexOpex_eurpyr += (assetCapacity * energyModel.avgc_data.economicAVGC().getAvgAssetSizeDependentCAPEX_eurpkW(assetType)
+                        + count * energyModel.avgc_data.economicAVGC().getAvgAssetBaseCAPEX_eur(assetType))
+                        / energyModel.avgc_data.economicAVGC().getAvgAssetLifeTime_yr(assetType);
+                capexOpex_eurpyr += assetCapacity * energyModel.avgc_data.economicAVGC().getAvgAssetSizeDependentOPEX_eurpkWpyr(assetType)
+                        + count * energyModel.avgc_data.economicAVGC().getAvgAssetBaseOPEX_eurpyr(assetType);
             }
         }
         double connection_eurpyr = connection.getTotal_eur();
@@ -2175,142 +1848,142 @@ public final class RapidRunSerializer {
         );
     }
 
-    public List<AssetFlowDto> assetFlowsDto(J_RapidRunData r, J_TimeParameters tp) {
+    public List<AssetFlowDto> assetFlowsDto(J_RapidRunData rapidRunData, J_TimeParameters timeParameters) {
         List<AssetFlowDto> flows = new ArrayList<>();
-        if (r == null) return flows;
-        boolean full = r.getStoreTotalAssetFlows();
-        double duration_h = tp != null ? tp.getRunEndTime_h() - tp.getRunStartTime_h() : 0.0;
-        for (OL_AssetFlowCategories ac : r.assetsMetaData.activeAssetFlows) {
-            ZeroAccumulator acc = r.am_assetFlowsAccumulators_kW.get(ac);
-            if (acc == null) continue;
-            double[] s = roundedSeries(seriesOf(acc));
-            Double res = (s != null && s.length > 0) ? finiteOrNull(duration_h / s.length) : null;
+        if (rapidRunData == null) return flows;
+        boolean full = rapidRunData.getStoreTotalAssetFlows();
+        double duration_h = timeParameters != null ? timeParameters.getRunEndTime_h() - timeParameters.getRunStartTime_h() : 0.0;
+        for (OL_AssetFlowCategories flowCategory : rapidRunData.assetsMetaData.activeAssetFlows) {
+            ZeroAccumulator accumulator = rapidRunData.am_assetFlowsAccumulators_kW.get(flowCategory);
+            if (accumulator == null) continue;
+            double[] series = roundedSeries(seriesOf(accumulator));
+            Double resolution = (series != null && series.length > 0) ? finiteOrNull(duration_h / series.length) : null;
             flows.add(new AssetFlowDto(
-                    ac.toString(),
-                    finiteOrNull(acc.getIntegral_MWh()),
-                    toList(s),
-                    res,
+                    flowCategory.toString(),
+                    finiteOrNull(accumulator.getIntegral_MWh()),
+                    toList(series),
+                    resolution,
                     full
             ));
         }
         return flows;
     }
 
-    public GtoDto modelGtoDto(EnergyModel em, J_RapidRunData r, J_TimeParameters tp) {
+    public GtoDto modelGtoDto(EnergyModel energyModel, J_RapidRunData rapidRunData, J_TimeParameters timeParameters) {
         double sumDelivery = 0, sumFeedin = 0;
         int members = 0;
-        for (GridConnection gc : em.c_gridConnections) {
-            J_RapidRunData gr = gc.getRapidRunData();
-            if (gr == null) continue;
-            sumDelivery += gr.getPeakDelivery_kW();
-            sumFeedin += gr.getPeakFeedin_kW();
+        for (GridConnection gridConnection : energyModel.c_gridConnections) {
+            J_RapidRunData connectionRapidRun = gridConnection.getRapidRunData();
+            if (connectionRapidRun == null) continue;
+            sumDelivery += connectionRapidRun.getPeakDelivery_kW();
+            sumFeedin += connectionRapidRun.getPeakFeedin_kW();
             members++;
         }
         return new GtoDto(
                 false,
                 "MODEL",
-                finiteOrNull(groupContractDelivery_kW(r, tp)),
-                finiteOrNull(groupContractFeedin_kW(r, tp)),
+                finiteOrNull(groupContractDelivery_kW(rapidRunData, timeParameters)),
+                finiteOrNull(groupContractFeedin_kW(rapidRunData, timeParameters)),
                 members,
                 finiteOrNull(sumDelivery),
                 finiteOrNull(sumFeedin),
-                finiteOrNull(r.getPeakDelivery_kW()),
-                finiteOrNull(r.getPeakFeedin_kW()),
-                r.connectionMetaData != null ? finiteOrNull(r.connectionMetaData.getContractedDeliveryCapacity_kW()) : null,
-                r.connectionMetaData != null ? finiteOrNull(r.connectionMetaData.getContractedFeedinCapacity_kW()) : null
+                finiteOrNull(rapidRunData.getPeakDelivery_kW()),
+                finiteOrNull(rapidRunData.getPeakFeedin_kW()),
+                rapidRunData.connectionMetaData != null ? finiteOrNull(rapidRunData.connectionMetaData.getContractedDeliveryCapacity_kW()) : null,
+                rapidRunData.connectionMetaData != null ? finiteOrNull(rapidRunData.connectionMetaData.getContractedFeedinCapacity_kW()) : null
         );
     }
 
-    public GtoDto coopGtoDto(EnergyCoop coop, J_RapidRunData r, J_TimeParameters tp) {
+    public GtoDto coopGtoDto(EnergyCoop coop, J_RapidRunData rapidRunData, J_TimeParameters timeParameters) {
         return new GtoDto(
                 coop.v_originalRapidRunData != null,
                 "COOP",
-                finiteOrNull(coop.f_getGroupContractDeliveryCapacity_kW(r, tp)),
-                finiteOrNull(coop.f_getGroupContractFeedinCapacity_kW(r, tp)),
+                finiteOrNull(coop.f_getGroupContractDeliveryCapacity_kW(rapidRunData, timeParameters)),
+                finiteOrNull(coop.f_getGroupContractFeedinCapacity_kW(rapidRunData, timeParameters)),
                 null,
                 finiteOrNull(coop.v_cumulativeIndividualPeakDelivery_kW),
                 finiteOrNull(coop.v_cumulativeIndividualPeakFeedin_kW),
-                finiteOrNull(r.getPeakDelivery_kW()),
-                finiteOrNull(r.getPeakFeedin_kW()),
-                r.connectionMetaData != null ? finiteOrNull(r.connectionMetaData.getContractedDeliveryCapacity_kW()) : null,
-                r.connectionMetaData != null ? finiteOrNull(r.connectionMetaData.getContractedFeedinCapacity_kW()) : null
+                finiteOrNull(rapidRunData.getPeakDelivery_kW()),
+                finiteOrNull(rapidRunData.getPeakFeedin_kW()),
+                rapidRunData.connectionMetaData != null ? finiteOrNull(rapidRunData.connectionMetaData.getContractedDeliveryCapacity_kW()) : null,
+                rapidRunData.connectionMetaData != null ? finiteOrNull(rapidRunData.connectionMetaData.getContractedFeedinCapacity_kW()) : null
         );
     }
 
-    public GelijktijdigheidDto modelGelijktijdigheidDto(J_RapidRunData r) {
+    public GelijktijdigheidDto modelGelijktijdigheidDto(J_RapidRunData rapidRunData) {
         return new GelijktijdigheidDto(
-                finiteOrNull(r.getTotalElectricityProduced_MWh()),
-                finiteOrNull(r.getTotalImport_MWh(OL_EnergyCarriers.ELECTRICITY)),
-                finiteOrNull(r.getTotalExport_MWh(OL_EnergyCarriers.ELECTRICITY)),
+                finiteOrNull(rapidRunData.getTotalElectricityProduced_MWh()),
+                finiteOrNull(rapidRunData.getTotalImport_MWh(OL_EnergyCarriers.ELECTRICITY)),
+                finiteOrNull(rapidRunData.getTotalExport_MWh(OL_EnergyCarriers.ELECTRICITY)),
                 0.0,
-                r.am_assetFlowsAccumulators_kW.keySet().contains(OL_AssetFlowCategories.batteriesChargingPower_kW)
+                rapidRunData.am_assetFlowsAccumulators_kW.keySet().contains(OL_AssetFlowCategories.batteriesChargingPower_kW)
         );
     }
 
-    public GelijktijdigheidDto coopGelijktijdigheidDto(EnergyCoop coop, J_RapidRunData r) {
+    public GelijktijdigheidDto coopGelijktijdigheidDto(EnergyCoop coop, J_RapidRunData rapidRunData) {
         return new GelijktijdigheidDto(
-                finiteOrNull(r.getTotalElectricityProduced_MWh()),
-                finiteOrNull(r.getTotalImport_MWh(OL_EnergyCarriers.ELECTRICITY)),
-                finiteOrNull(r.getTotalExport_MWh(OL_EnergyCarriers.ELECTRICITY)),
+                finiteOrNull(rapidRunData.getTotalElectricityProduced_MWh()),
+                finiteOrNull(rapidRunData.getTotalImport_MWh(OL_EnergyCarriers.ELECTRICITY)),
+                finiteOrNull(rapidRunData.getTotalExport_MWh(OL_EnergyCarriers.ELECTRICITY)),
                 coop.v_totalCustomerDelivery_MWh,
-                r.am_assetFlowsAccumulators_kW.keySet().contains(OL_AssetFlowCategories.batteriesChargingPower_kW)
+                rapidRunData.am_assetFlowsAccumulators_kW.keySet().contains(OL_AssetFlowCategories.batteriesChargingPower_kW)
         );
     }
 
-    public ResultsGridConnectionDto gridConnectionDto(GridConnection gc) {
-        J_RapidRunData gr = gc.getRapidRunData();
+    public ResultsGridConnectionDto gridConnectionDto(GridConnection gridConnection) {
+        J_RapidRunData connectionRapidRun = gridConnection.getRapidRunData();
         return new ResultsGridConnectionDto(
-                gc.p_gridConnectionID,
-                gc.getScope().toString(),
-                gc.v_isActive,
-                gcType(gc),
-                gc.p_isSliderGC,
-                gc.p_energyLabel != null ? gc.p_energyLabel.toString() : null,
-                gc instanceof GCHouse h ? Boolean.valueOf(h.p_eigenOprit) : null,
-                gc.p_buildYear > 0 ? Integer.valueOf(gc.p_buildYear) : null,
-                gc.p_owner != null ? Boolean.valueOf(gc.p_owner.p_detailedCompany) : null,
-                gc.c_vehicleAssets.size(),
-                gc.c_electricVehicles.size(),
-                gr != null ? finiteOrNull(gr.getTotalElectricityProduced_MWh()) : null,
-                gr != null ? finiteOrNull(gr.getTotalElectricityConsumed_MWh()) : null,
-                gr != null ? finiteOrNull(gr.getTotalEnergyImport_MWh()) : null,
-                gr != null ? finiteOrNull(gr.getTotalEnergyExport_MWh()) : null,
-                gr != null ? finiteOrNull(gr.getPeakDelivery_kW()) : null,
-                gr != null ? finiteOrNull(gr.getPeakFeedin_kW()) : null
+                gridConnection.p_gridConnectionID,
+                gridConnection.getScope().toString(),
+                gridConnection.v_isActive,
+                gcType(gridConnection),
+                gridConnection.p_isSliderGC,
+                gridConnection.p_energyLabel != null ? gridConnection.p_energyLabel.toString() : null,
+                gridConnection instanceof GCHouse house ? Boolean.valueOf(house.p_eigenOprit) : null,
+                gridConnection.p_buildYear > 0 ? Integer.valueOf(gridConnection.p_buildYear) : null,
+                gridConnection.p_owner != null ? Boolean.valueOf(gridConnection.p_owner.p_detailedCompany) : null,
+                gridConnection.c_vehicleAssets.size(),
+                gridConnection.c_electricVehicles.size(),
+                connectionRapidRun != null ? finiteOrNull(connectionRapidRun.getTotalElectricityProduced_MWh()) : null,
+                connectionRapidRun != null ? finiteOrNull(connectionRapidRun.getTotalElectricityConsumed_MWh()) : null,
+                connectionRapidRun != null ? finiteOrNull(connectionRapidRun.getTotalEnergyImport_MWh()) : null,
+                connectionRapidRun != null ? finiteOrNull(connectionRapidRun.getTotalEnergyExport_MWh()) : null,
+                connectionRapidRun != null ? finiteOrNull(connectionRapidRun.getPeakDelivery_kW()) : null,
+                connectionRapidRun != null ? finiteOrNull(connectionRapidRun.getPeakFeedin_kW()) : null
         );
     }
 
-    public ResultsGridNodeDto gridNodeDto(GridNode gn) {
-        ZeroAccumulator acc = nodeBalanceAcc(gn);
+    public ResultsGridNodeDto gridNodeDto(GridNode gridNode) {
+        ZeroAccumulator accumulator = nodeBalanceAcc(gridNode);
         return new ResultsGridNodeDto(
-                gn.p_gridNodeID,
-                gn.p_parentNodeID,
-                gn.p_nodeType != null ? gn.p_nodeType.toString() : null,
-                gn.p_energyCarrier != null ? gn.p_energyCarrier.toString() : null,
-                finiteOrNull(gn.p_capacity_kW),
-                finiteOrNull(gn.v_totalImport_MWh),
-                finiteOrNull(gn.v_totalExport_MWh),
-                finiteOrNull(gn.v_annualExcessImport_MWh),
-                finiteOrNull(gn.v_annualExcessExport_MWh),
-                acc != null ? finiteOrNull(acc.getMaxPower_kW()) : null,
-                acc != null ? finiteOrNull(acc.getMinPower_kW()) : null
+                gridNode.p_gridNodeID,
+                gridNode.p_parentNodeID,
+                gridNode.p_nodeType != null ? gridNode.p_nodeType.toString() : null,
+                gridNode.p_energyCarrier != null ? gridNode.p_energyCarrier.toString() : null,
+                finiteOrNull(gridNode.p_capacity_kW),
+                finiteOrNull(gridNode.v_totalImport_MWh),
+                finiteOrNull(gridNode.v_totalExport_MWh),
+                finiteOrNull(gridNode.v_annualExcessImport_MWh),
+                finiteOrNull(gridNode.v_annualExcessExport_MWh),
+                accumulator != null ? finiteOrNull(accumulator.getMaxPower_kW()) : null,
+                accumulator != null ? finiteOrNull(accumulator.getMinPower_kW()) : null
         );
     }
 
-    public NodePeriodsDto nodePeriodsDto(GridNode gn) {
+    public NodePeriodsDto nodePeriodsDto(GridNode gridNode) {
         return new NodePeriodsDto(
-                periodDto(gn.v_summerWeekImport_MWh, gn.v_summerWeekExport_MWh,
-                        gn.v_summerWeekExcessImport_MWh, gn.v_summerWeekExcessExport_MWh),
-                periodDto(gn.v_winterWeekImport_MWh, gn.v_winterWeekExport_MWh,
-                        gn.v_winterWeekExcessImport_MWh, gn.v_winterWeekExcessExport_MWh),
-                periodDto(gn.v_daytimeImport_MWh, gn.v_daytimeExport_MWh,
-                        gn.v_daytimeExcessImport_MWh, gn.v_daytimeExcessExport_MWh),
-                periodDto(gn.v_nighttimeImport_MWh, gn.v_nighttimeExport_MWh,
-                        gn.v_nighttimeExcessImport_MWh, gn.v_nighttimeExcessExport_MWh),
-                periodDto(gn.v_weekdayImport_MWh, gn.v_weekdayExport_MWh,
-                        gn.v_weekdayExcessImport_MWh, gn.v_weekdayExcessExport_MWh),
-                periodDto(gn.v_weekendImport_MWh, gn.v_weekendExport_MWh,
-                        gn.v_weekendExcessImport_MWh, gn.v_weekendExcessExport_MWh)
+                periodDto(gridNode.v_summerWeekImport_MWh, gridNode.v_summerWeekExport_MWh,
+                        gridNode.v_summerWeekExcessImport_MWh, gridNode.v_summerWeekExcessExport_MWh),
+                periodDto(gridNode.v_winterWeekImport_MWh, gridNode.v_winterWeekExport_MWh,
+                        gridNode.v_winterWeekExcessImport_MWh, gridNode.v_winterWeekExcessExport_MWh),
+                periodDto(gridNode.v_daytimeImport_MWh, gridNode.v_daytimeExport_MWh,
+                        gridNode.v_daytimeExcessImport_MWh, gridNode.v_daytimeExcessExport_MWh),
+                periodDto(gridNode.v_nighttimeImport_MWh, gridNode.v_nighttimeExport_MWh,
+                        gridNode.v_nighttimeExcessImport_MWh, gridNode.v_nighttimeExcessExport_MWh),
+                periodDto(gridNode.v_weekdayImport_MWh, gridNode.v_weekdayExport_MWh,
+                        gridNode.v_weekdayExcessImport_MWh, gridNode.v_weekdayExcessExport_MWh),
+                periodDto(gridNode.v_weekendImport_MWh, gridNode.v_weekendExport_MWh,
+                        gridNode.v_weekendExcessImport_MWh, gridNode.v_weekendExcessExport_MWh)
         );
     }
 
