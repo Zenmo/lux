@@ -38,6 +38,9 @@
     addVertex, finishPolygon, canFinishPolygon, previewRing, applyServerState, isCustomAsset,
     isSingleClick } from './customGc.svelte'
 
+  /** @type {import('./render-options').LuxRenderOptions} */
+  let { logos = [] } = $props()
+
   initTheme()
   initLang()
   setFavicon()
@@ -1426,14 +1429,16 @@
   // logo sits beside it under the same rule: equal height, so equal air.
   const LOGO_H = 56
 
-  // Logo drop order (never shrink a logo, never wrap early):
-  //   1. Zenmo moves to the far RIGHT end of the row (it used to stand next to LUX on the left);
-  //   2. the row no longer fits on one line  -> the ZENMO logo goes;
-  //   3. it still does not fit               -> the LUX logo goes as well;
+  // LUX is fixed and always shown (left end of the row, not part of `logos`, not part of this drop
+  // logic). `logos` (a project's own additional mark(s), default none) and Zenmo share the right end:
+  //   1. more than 2 project logos -> Zenmo goes unconditionally, to make room for them;
+  //   2. otherwise, the row no longer fits on one line -> Zenmo goes;
+  //   3. it still does not fit               -> the project logos go one at a time, LAST index first (so
+  //      index 0 is the last thing to go);
   //   4. with a logo gone the buttons CENTRE themselves: there is a growing spacer on EACH side of the
   //      button block, so the free space is always split in two equal halves and nothing keeps pushing
   //      the buttons to one edge;
-  //   5. and only if it STILL does not fit with both logos gone may the bar break into two rows —
+  //   5. and only if it STILL does not fit with every logo gone may the bar break into two rows —
   //      the old flex-wrap behaviour, kept as the last resort.
   //
   // HOW THE FIT IS MEASURED. Not by "is it overflowing right now": the two spacers always stretch the
@@ -1444,8 +1449,7 @@
   // the real column gap and padding read off the element. That sum is what one line would cost;
   // comparing it with clientWidth answers the question for a configuration that is NOT on screen —
   // which is exactly what deciding to bring a logo back requires. A hidden logo keeps its last measured
-  // width in luxW/zenmoW; both are height-locked SVGs, so that width is a constant, seeded from the
-  // artwork's own aspect ratio.
+  // width in logoWidths/zenmoW.
   //
   // WHY THE 24 px MARGIN (anti-flap). A logo is dropped as soon as the row overflows, but it is only
   // brought back when there is its own width PLUS 24 px of slack. Without that dead band the two
@@ -1454,12 +1458,15 @@
   // sub-pixel wobble of a drag-resize (a re-flowed image, an appearing scrollbar, an integer-rounded
   // width). 24 px turns that knife edge into a band you have to cross deliberately.
   const HEADER_FIT_MARGIN = 24
-  // Aspect ratios of the two brand files: public/LUX-logo.svg is 663.336 x 308.329 and
-  // public/zenmo-logo.svg 686.116 x 359.152. At LOGO_H = 56 that is ~120 px and ~107 px wide. These are
-  // only the seed values — the first real measurement replaces them.
-  let luxW = 0
+  // Zenmo's own aspect ratio (public/zenmo-logo.svg is 686.116 x 359.152, ~107px wide at LOGO_H=56) seeds
+  // its cost until the first real measurement replaces it. A project logo's aspect ratio isn't known ahead
+  // of time (unlike Zenmo's fixed artwork), so its seed is simply LOGO_H — a square guess, also replaced
+  // by the first real measurement.
   let zenmoW = 0
-  let showLux = $state(true)
+  // svelte-ignore state_referenced_locally -- `logos` is a static prop, seeded once
+  let logoWidths = logos.map(() => 0)
+  // svelte-ignore state_referenced_locally -- `logos` is a static prop, seeded once
+  let showLogos = $state(logos.map(() => true))
   let showZenmo = $state(true)
   let headerWrap = $state(false)
 
@@ -1478,32 +1485,49 @@
     let items = 0
     for (const child of el.children) {
       const role = child.dataset ? child.dataset.headbar : ''
-      if (role === 'lux' || role === 'zenmo') continue
+      if (role === 'zenmo' || (role && role.startsWith('logo-'))) continue
       if (role !== 'spacer') fixedW += child.getBoundingClientRect().width
       items++
     }
-    const luxEl = el.querySelector('[data-headbar="lux"]')
+    const logoCosts = logos.map((_logo, i) => {
+      const logoElement = el.querySelector(`[data-headbar="logo-${i}"]`)
+      const width = logoElement?.getBoundingClientRect().width ?? 0
+      // A hidden logo can't cost 0, or the anti-flap check below would always think it fits and show it
+      // right back. So: reuse its last known width, or guess LOGO_H (a square) before any real one exists.
+      // Reads under 10px are ignored — that's mid-layout noise, not a real width.
+      if (width > 10) logoWidths[i] = width
+      return (logoWidths[i] || LOGO_H) + gap
+    })
     const zenmoEl = el.querySelector('[data-headbar="zenmo"]')
-    const luxWidth = luxEl ? luxEl.getBoundingClientRect().width : 0
     const zenmoWidth = zenmoEl ? zenmoEl.getBoundingClientRect().width : 0
-    if (luxWidth > 10) luxW = luxWidth
     if (zenmoWidth > 10) zenmoW = zenmoWidth
-    const luxCost = (luxW || LOGO_H * (663.336 / 308.329)) + gap
     const zenmoCost = (zenmoW || LOGO_H * (686.116 / 359.152)) + gap
 
     const avail = el.clientWidth
     if (avail <= 0) return
     const bare = padX + fixedW + gap * Math.max(0, items - 1)
-    const needLux = bare + luxCost
-    const needBoth = needLux + zenmoCost
 
-    // Hide on the bare threshold, show only with HEADER_FIT_MARGIN of slack on top of it.
-    const nextLux = showLux ? needLux <= avail : needLux + HEADER_FIT_MARGIN <= avail
-    const nextZenmo = nextLux && (showZenmo ? needBoth <= avail : needBoth + HEADER_FIT_MARGIN <= avail)
+    // Priority highest-to-lowest: logos[0..N-1], then Zenmo — each shown only if every higher-priority
+    // item is too (mirrors the original "Zenmo shows only once LUX does").
+    let need = bare
+    let higherShown = true
+    const nextLogos = showLogos.slice()
+    for (let i = 0; i < logos.length; i++) {
+      const cost = need + logoCosts[i]
+      const fits = showLogos[i] ? cost <= avail : cost + HEADER_FIT_MARGIN <= avail
+      const shown = higherShown && fits
+      nextLogos[i] = shown
+      if (shown) need = cost
+      higherShown = shown
+    }
+    const zenmoNeed = need + zenmoCost
+    const zenmoFits = showZenmo ? zenmoNeed <= avail : zenmoNeed + HEADER_FIT_MARGIN <= avail
+    const nextZenmo = higherShown && zenmoFits && logos.length <= 2
+
     const nextWrap = headerWrap ? bare + HEADER_FIT_MARGIN > avail : bare > avail
 
-    if (showLux !== nextLux) showLux = nextLux
     if (showZenmo !== nextZenmo) showZenmo = nextZenmo
+    if (nextLogos.some((v, i) => v !== showLogos[i])) showLogos = nextLogos
     if (headerWrap !== nextWrap) headerWrap = nextWrap
   }
 
@@ -1534,7 +1558,7 @@
 {/if}
 
 <AppHeader
-  logoHeight={LOGO_H} {showLux} {showZenmo} {headerWrap} {live}
+  logoHeight={LOGO_H} {logos} {showLogos} {showZenmo} {headerWrap} {live}
   {datasets} {dims} {basemaps}
   bind:dataset bind:viewDim bind:basemap
   bind:showNet bind:knelpunt bind:showCongestie bind:congMode
