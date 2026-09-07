@@ -1824,13 +1824,27 @@ public final class RapidRunSerializer {
     }
 
     public WeekSliceDto weekSliceDto(J_AccumulatorMap production, J_AccumulatorMap consumption) {
+        return weekSliceDto(production, consumption, null, null);
+    }
+
+    public WeekSliceDto weekSliceDto(J_AccumulatorMap production, J_AccumulatorMap consumption,
+                                     J_AccumulatorMap<OL_AssetFlowCategories> flows, J_RapidRunData r) {
         Object prod = production == null ? null : production.get(OL_EnergyCarriers.ELECTRICITY);
         Object cons = consumption == null ? null : consumption.get(OL_EnergyCarriers.ELECTRICITY);
         double[] prodSeries = seriesOf((ZeroAccumulator) prod);
         double[] consSeries = seriesOf((ZeroAccumulator) cons);
+        List<WeekFlowDto> flowDtos = new ArrayList<>();
+        if (flows != null && r != null) {
+            for (OL_AssetFlowCategories ac : r.assetsMetaData.activeAssetFlows) {
+                ZeroAccumulator acc = flows.get(ac);
+                if (acc == null) continue;
+                flowDtos.add(new WeekFlowDto(ac.toString(), toList(seriesOf(acc))));
+            }
+        }
         return new WeekSliceDto(
                 prodSeries != null ? toList(prodSeries) : null,
-                consSeries != null ? toList(consSeries) : null
+                consSeries != null ? toList(consSeries) : null,
+                flowDtos
         );
     }
 
@@ -2164,10 +2178,20 @@ public final class RapidRunSerializer {
     public List<AssetFlowDto> assetFlowsDto(J_RapidRunData r, J_TimeParameters tp) {
         List<AssetFlowDto> flows = new ArrayList<>();
         if (r == null) return flows;
+        boolean full = r.getStoreTotalAssetFlows();
+        double duration_h = tp != null ? tp.getRunEndTime_h() - tp.getRunStartTime_h() : 0.0;
         for (OL_AssetFlowCategories ac : r.assetsMetaData.activeAssetFlows) {
             ZeroAccumulator acc = r.am_assetFlowsAccumulators_kW.get(ac);
             if (acc == null) continue;
-            flows.add(new AssetFlowDto(ac.toString(), finiteOrNull(acc.getIntegral_MWh())));
+            double[] s = roundedSeries(seriesOf(acc));
+            Double res = (s != null && s.length > 0) ? finiteOrNull(duration_h / s.length) : null;
+            flows.add(new AssetFlowDto(
+                    ac.toString(),
+                    finiteOrNull(acc.getIntegral_MWh()),
+                    toList(s),
+                    res,
+                    full
+            ));
         }
         return flows;
     }

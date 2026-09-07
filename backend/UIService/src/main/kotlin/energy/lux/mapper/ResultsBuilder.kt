@@ -8,6 +8,7 @@ import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.datastructures.J_AccumulatorMap
 import energy.lux.engine.gridconnections.GridConnection
+import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.uiservices.results.RapidRunSerializer
 
 /**
@@ -24,8 +25,13 @@ class ResultsBuilder(private val serializer: RapidRunSerializer = RapidRunSerial
     fun scopeKpisDto(r: J_RapidRunData?): ScopeKpisDto? =
         if (r == null) null else serializer.scopeKpisDto(r)
 
-    fun weekSliceDto(production: J_AccumulatorMap<*>?, consumption: J_AccumulatorMap<*>?): WeekSliceDto =
-        serializer.weekSliceDto(production, consumption)
+    fun weekSliceDto(
+        production: J_AccumulatorMap<*>?,
+        consumption: J_AccumulatorMap<*>?,
+        flows: J_AccumulatorMap<OL_AssetFlowCategories>? = null,
+        r: J_RapidRunData? = null,
+    ): WeekSliceDto =
+        serializer.weekSliceDto(production, consumption, flows, r)
 
     fun sankeyDto(r: J_RapidRunData?): SankeyDto? =
         if (r == null) null else serializer.sankeyDto(r)

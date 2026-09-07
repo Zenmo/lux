@@ -62,7 +62,12 @@ object ResultsDataMapper {
     private fun weekSlice(dto: WeekSliceDto?): WeekSlice = WeekSlice(
         production_kW = dto?.production_kW?.toTypedArray(),
         consumption_kW = dto?.consumption_kW?.toTypedArray(),
-        flows = emptyArray(),
+        flows = dto?.flows?.map(::weekFlow)?.toTypedArray() ?: emptyArray(),
+    )
+
+    private fun weekFlow(dto: WeekFlowDto): WeekFlow = WeekFlow(
+        category = dto.category ?: "",
+        series_kW = dto.series_kW?.toTypedArray() ?: emptyArray(),
     )
 
     private fun sankey(dto: SankeyDto?): SankeyTotals = SankeyTotals(
@@ -191,6 +196,9 @@ object ResultsDataMapper {
     private fun assetFlow(dto: AssetFlowDto): AssetFlow = AssetFlow(
         category = dto.category ?: "",
         integral_MWh = dto.integral_MWh,
+        series_kW = dto.series_kW?.toTypedArray() ?: emptyArray(),
+        resolution_h = dto.resolution_h,
+        full = dto.full ?: false,
     )
 
     private fun gto(dto: GtoDto?): GtoTotals? {

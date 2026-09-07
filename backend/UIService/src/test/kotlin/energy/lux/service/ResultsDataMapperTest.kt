@@ -1,6 +1,12 @@
 package energy.lux.service
 
 import energy.lux.dto.*
+import energy.lux.engine.dataclasses.J_AssetsMetaData
+import energy.lux.engine.dataclasses.J_RapidRunData
+import energy.lux.engine.dataclasses.J_TimeParameters
+import energy.lux.engine.optionlists.OL_AssetFlowCategories
+import energy.lux.engine.optionlists.OL_EnergyCarriers
+import energy.lux.mapper.ResultsBuilder
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -24,7 +30,13 @@ class ResultsDataMapperTest {
             modelSelfSufficiency_fr = null,
         ),
         yearBalance_kW = listOf(10.0, -5.0, 0.0),
-        summerWeek = WeekSliceDto(production_kW = listOf(1.0, 2.0), consumption_kW = null),
+        summerWeek = WeekSliceDto(
+            production_kW = listOf(1.0, 2.0),
+            consumption_kW = null,
+            flows = listOf(
+                WeekFlowDto(category = "pvProductionElectric_kW", series_kW = listOf(1.0, 2.0))
+            ),
+        ),
         winterWeek = WeekSliceDto(production_kW = null, consumption_kW = listOf(3.0)),
         sankey = SankeyDto(selfConsumed_MWh = 100.0, importElectricity_MWh = 50.0),
         netLoad = NetLoadDto(
@@ -59,7 +71,13 @@ class ResultsDataMapperTest {
             total = TotalCostsDto(total_eurpyr = 1010.0),
         ),
         assetFlows = listOf(
-            AssetFlowDto(category = "pvProductionElectric_kW", integral_MWh = 678.9),
+            AssetFlowDto(
+                category = "pvProductionElectric_kW",
+                integral_MWh = 678.9,
+                series_kW = listOf(10.0, 20.0),
+                resolution_h = 0.25,
+                full = true,
+            ),
             AssetFlowDto(category = "evChargingPower_kW", integral_MWh = 12.0),
         ),
         gto = GtoDto(scope = "MODEL", memberCount = 7, gtoDelivery_kW = 900.0),
@@ -97,8 +115,15 @@ class ResultsDataMapperTest {
         assertTrue(r.costs?.tariffsAvailable == true)
         assertEquals(7.0, r.costs?.energy?.carriers?.single()?.totalImport_eur)
         assertEquals("SOLAR_PANELS", r.costs?.capexOpex?.assets?.single()?.asset)
+        assertEquals(listOf(1.0, 2.0), r.summerWeek.flows.single().series_kW.toList())
+        assertEquals("pvProductionElectric_kW", r.summerWeek.flows.single().category)
         assertEquals(2, r.assetFlows.size)
         assertEquals("pvProductionElectric_kW", r.assetFlows[0].category)
+        assertEquals(listOf(10.0, 20.0), r.assetFlows[0].series_kW.toList())
+        assertEquals(0.25, r.assetFlows[0].resolution_h)
+        assertTrue(r.assetFlows[0].full)
+        assertEquals(0, r.assetFlows[1].series_kW.size)
+        assertFalse(r.assetFlows[1].full)
         assertEquals(7, r.gto?.memberCount)
         assertTrue(r.gelijktijdigheid?.batteryPresent == true)
         assertEquals(listOf("GC-1", "GC-2"), r.gridConnections.map { it.id })
@@ -159,6 +184,61 @@ class ResultsDataMapperTest {
         assertEquals(ResultsScope.MODEL, r.scope.kind)
         assertNull(r.costs?.connection)
         assertNull(r.costs?.total)
+    }
+
+    @Test
+    fun mapsRealRapidRunAssetFlowsTimeSeriesAndWeekFlows() {
+        val tp = J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
+        val r = J_RapidRunData(tp, true)
+        r.assetsMetaData = J_AssetsMetaData()
+        r.initializeAccumulators(
+            java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
+            java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
+            java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
+            java.util.EnumSet.of(OL_AssetFlowCategories.pvProductionElectric_kW),
+        )
+        val flowAcc = r.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
+        flowAcc.setTimeStep_h(1.0)
+        flowAcc.addStep(100.0)
+        flowAcc.addStep(200.0)
+
+        val summerAcc = r.am_assetFlowsSummerWeek_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
+        summerAcc.setTimeStep_h(1.0)
+        summerAcc.addStep(50.0)
+
+        val builder = ResultsBuilder()
+        val flowsDto = builder.assetFlowsDto(r, tp)
+        assertEquals(1, flowsDto.size)
+        assertEquals(168, flowsDto[0].series_kW?.size)
+        assertEquals(100.0, flowsDto[0].series_kW?.get(0))
+        assertEquals(200.0, flowsDto[0].series_kW?.get(1))
+        assertEquals(1.0, flowsDto[0].resolution_h)
+        assertEquals(true, flowsDto[0].full)
+
+        val summerDto = builder.weekSliceDto(
+            r.am_summerWeekProductionAccumulators_kW,
+            r.am_summerWeekConsumptionAccumulators_kW,
+            r.am_assetFlowsSummerWeek_kW,
+            r,
+        )
+        assertEquals(1, summerDto.flows.size)
+        assertEquals(168, summerDto.flows[0].series_kW?.size)
+        assertEquals(50.0, summerDto.flows[0].series_kW?.get(0))
+
+        val resultsResponse = ResultsResponse(
+            assetFlows = flowsDto,
+            summerWeek = summerDto,
+        )
+        val resultsData = ResultsDataMapper.toResultsData(resultsResponse, "Custom", ResultsScope())
+        assertEquals(1, resultsData.assetFlows.size)
+        assertEquals(168, resultsData.assetFlows[0].series_kW.size)
+        assertEquals(100.0, resultsData.assetFlows[0].series_kW[0])
+        assertEquals(1.0, resultsData.assetFlows[0].resolution_h)
+        assertTrue(resultsData.assetFlows[0].full)
+
+        assertEquals(1, resultsData.summerWeek.flows.size)
+        assertEquals(168, resultsData.summerWeek.flows[0].series_kW.size)
+        assertEquals(50.0, resultsData.summerWeek.flows[0].series_kW[0])
     }
 
     private fun gcScope() = ResultsScope(
