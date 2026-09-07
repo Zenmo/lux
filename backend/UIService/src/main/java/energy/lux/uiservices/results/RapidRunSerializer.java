@@ -1782,6 +1782,33 @@ public final class RapidRunSerializer {
         );
     }
 
+    public ResultsKpisDto rapidRunResultsKpisDto(J_RapidRunData r) {
+        if (r == null) return null;
+        double consumedElec = r.getTotalElectricityConsumed_MWh();
+        double producedElec = r.getTotalElectricityProduced_MWh();
+        double consumedEnergy = r.getTotalEnergyConsumed_MWh();
+        double selfConsumedEnergy = r.getTotalEnergySelfConsumed_MWh();
+        double selfConsumedElec = r.getTotalElectricitySelfConsumed_MWh();
+        return new ResultsKpisDto(
+                finiteOrNull(r.getTotalEnergyProduced_MWh()),
+                finiteOrNull(consumedEnergy),
+                finiteOrNull(r.getTotalEnergyImport_MWh()),
+                finiteOrNull(r.getTotalEnergyExport_MWh()),
+                finiteOrNull(r.getTotalEnergyCurtailed_MWh()),
+                finiteOrNull(producedElec),
+                finiteOrNull(consumedElec),
+                finiteOrNull(selfConsumedElec),
+                null,
+                producedElec > 0 ? finiteOrNull(selfConsumedElec / producedElec) : null,
+                null,
+                finiteOrNull(selfConsumedEnergy),
+                producedElec > 0 ? finiteOrNull(selfConsumedElec / producedElec) : null,
+                consumedEnergy > 0 ? finiteOrNull(selfConsumedEnergy / consumedEnergy) : null,
+                null,
+                null
+        );
+    }
+
     public ScopeKpisDto scopeKpisDto(J_RapidRunData r) {
         if (r == null) return null;
         return new ScopeKpisDto(
