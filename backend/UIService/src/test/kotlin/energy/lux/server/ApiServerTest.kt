@@ -218,6 +218,16 @@ class ApiServerTest {
         assertEquals(BAD_REQUEST, response.status)
     }
 
+    @Test
+    fun getCustomGcReturnsJson() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(Request(GET, "/custom-gc?dataset=businesspark"))
+
+        assertEquals(OK, response.status)
+        assertTrue(response.bodyString().contains("assets"))
+    }
+
     private fun sessionsWith(session: FixtureSession) =
         testSessionService(session.em, session = session)
 }

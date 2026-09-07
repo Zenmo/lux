@@ -1,5 +1,8 @@
 package energy.lux.uiservices.customgc;
 
+import energy.lux.dto.CustomGcControl;
+import energy.lux.dto.CustomGcEntry;
+import energy.lux.dto.CustomGcSettings;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.energyassets.J_EA;
@@ -77,8 +80,8 @@ public final class CustomGcService {
         return solarfarms.isEmpty() && windfarms.isEmpty() && batteries.isEmpty();
     }
 
-    public List<Map<String, Object>> list() {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<CustomGcEntry> list() {
+        List<CustomGcEntry> out = new ArrayList<>();
         for (GCEnergyProduction gc : solarfarms) out.add(entry(gc, CustomGcKind.SOLARFARM));
         for (GCEnergyProduction gc : windfarms) out.add(entry(gc, CustomGcKind.WINDFARM));
         for (GCGridBattery gc : batteries) out.add(entry(gc, CustomGcKind.BATTERY));
@@ -203,19 +206,13 @@ public final class CustomGcService {
         batteries.clear();
     }
 
-    public Map<String, Object> settings(EnergyModel energyModel, String gcId) {
+    public CustomGcSettings settings(EnergyModel energyModel, String gcId) {
         CustomGcKind kind = kindOf(gcId);
         if (kind == null) return null;
         GridConnection gc = find(gcId);
 
-        LinkedHashMap<String, Object> out = new LinkedHashMap<>();
-        out.put("id", gc.p_gridConnectionID);
-        out.put("kind", kind.toString());
-        out.put("name", annotationOf(gc));
-        out.put("gridNodeId", gc.p_parentNodeElectricID);
-
-        LinkedHashMap<String, Object> readouts = new LinkedHashMap<>();
-        List<Object> controls = new ArrayList<>();
+        Map<String, Double> readouts = new LinkedHashMap<>();
+        List<CustomGcControl> controls = new ArrayList<>();
 
         switch (kind) {
             case SOLARFARM -> {
@@ -266,9 +263,14 @@ public final class CustomGcService {
             }
         }
 
-        out.put("readouts", readouts);
-        out.put("controls", controls);
-        return out;
+        return new CustomGcSettings(
+                gc.p_gridConnectionID,
+                kind.toString(),
+                annotationOf(gc),
+                gc.p_parentNodeElectricID,
+                readouts,
+                controls
+        );
     }
 
     public List<String> apply(EnergyModel energyModel, String gcId, Map<String, Double> values) {
@@ -458,12 +460,8 @@ public final class CustomGcService {
         return false;
     }
 
-    private static Map<String, Object> entry(GridConnection gc, CustomGcKind kind) {
-        LinkedHashMap<String, Object> m = new LinkedHashMap<>();
-        m.put("id", gc.p_gridConnectionID);
-        m.put("kind", kind.toString());
-        m.put("name", annotationOf(gc));
-        return m;
+    private static CustomGcEntry entry(GridConnection gc, CustomGcKind kind) {
+        return new CustomGcEntry(gc.p_gridConnectionID, kind.toString(), annotationOf(gc));
     }
 
     private static GridNode requireGridNode(EnergyModel energyModel, String gridNodeId) {
@@ -487,43 +485,19 @@ public final class CustomGcService {
         }
     }
 
-    private static Map<String, Object> slider(String id, String label, String unit,
-                                              double min, double max, double step, double value) {
-        LinkedHashMap<String, Object> m = row(id, label, "SLIDER");
-        m.put("unit", unit);
-        m.put("min", min);
-        m.put("max", max);
-        m.put("step", step);
-        m.put("value", Double.isFinite(value) ? value : min);
-        return m;
+    private static CustomGcControl slider(String id, String label, String unit,
+                                          double min, double max, double step, double value) {
+        return new CustomGcControl(id, label, "SLIDER", unit, min, max, step,
+                Double.isFinite(value) ? value : min, List.of());
     }
 
-    private static Map<String, Object> checkbox(String id, String label, boolean value) {
-        LinkedHashMap<String, Object> m = row(id, label, "CHECKBOX");
-        m.put("unit", "");
-        m.put("min", 0);
-        m.put("max", 1);
-        m.put("step", 1);
-        m.put("value", value ? 1 : 0);
-        return m;
+    private static CustomGcControl checkbox(String id, String label, boolean value) {
+        return new CustomGcControl(id, label, "CHECKBOX", "", 0.0, 1.0, 1.0,
+                value ? 1.0 : 0.0, List.of());
     }
 
-    private static Map<String, Object> enumControl(String id, String label, List<String> options, int index) {
-        LinkedHashMap<String, Object> m = row(id, label, "ENUM");
-        m.put("unit", "");
-        m.put("min", 0);
-        m.put("max", options.size() - 1);
-        m.put("step", 1);
-        m.put("options", options);
-        m.put("value", index);
-        return m;
-    }
-
-    private static LinkedHashMap<String, Object> row(String id, String label, String kind) {
-        LinkedHashMap<String, Object> m = new LinkedHashMap<>();
-        m.put("id", id);
-        m.put("label", label);
-        m.put("kind", kind);
-        return m;
+    private static CustomGcControl enumControl(String id, String label, List<String> options, int index) {
+        return new CustomGcControl(id, label, "ENUM", "", 0.0, options.size() - 1.0, 1.0,
+                (double) index, options);
     }
 }
