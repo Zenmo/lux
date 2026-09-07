@@ -3,7 +3,6 @@ package energy.lux.service
 import energy.lux.dto.*
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.GridNode
-import energy.lux.engine.datastructures.ZeroAccumulator
 import energy.lux.engine.gis.GIS_Building
 import energy.lux.engine.gis.GIS_Object
 import energy.lux.engine.gridconnections.GridConnection
@@ -11,11 +10,11 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.utils.GISUtil
 import energy.lux.loader.GISBuilder
+import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CompanyCatalog
 import energy.lux.uiservices.catalog.SliderCatalog
 import energy.lux.uiservices.customgc.CustomGcService
-import energy.lux.uiservices.results.RapidRunSerializer
 
 /**
  * Service layer of the API.
@@ -105,19 +104,19 @@ open class SimulationSession(
             ResultsResponse(
                 scenario = scenario,
                 engineVersion = ENGINE_VERSION,
-                timeParameters = serializer.timeParametersDto(em),
-                kpis = serializer.rapidRunResultsKpisDto(rapidRunData),
+                timeParameters = builder.timeParametersDto(em),
+                kpis = builder.rapidRunResultsKpisDto(rapidRunData),
                 yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
-                summerWeek = serializer.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
-                winterWeek = serializer.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
-                sankey = serializer.sankeyDto(rapidRunData),
-                netLoad = serializer.netLoadDto(rapidRunData, timeStep_h),
-                batteries = if (timeParameters != null) serializer.batteriesDto(rapidRunData, timeParameters) else null,
-                co2 = serializer.co2Dto(em, rapidRunData),
-                costs = serializer.gcCostsDto(em, rapidRunData),
-                assetFlows = if (timeParameters != null) serializer.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
+                summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
+                winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+                sankey = builder.sankeyDto(rapidRunData),
+                netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
+                batteries = if (timeParameters != null) builder.batteriesDto(rapidRunData, timeParameters) else null,
+                co2 = builder.co2Dto(em, rapidRunData),
+                costs = builder.gcCostsDto(em, rapidRunData),
+                assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
                 gto = null,
-                gelijktijdigheid = serializer.modelGelijktijdigheidDto(rapidRunData),
+                gelijktijdigheid = builder.modelGelijktijdigheidDto(rapidRunData),
                 gridConnections = emptyList(),
             )
         }
@@ -153,7 +152,7 @@ open class SimulationSession(
                 val rapidRunData = coop.v_rapidRunData
                 val timeParameters = em.p_timeParameters
                 val timeStep_h = timeParameters?.timeStep_h ?: 0.25
-                val gto = if (timeParameters != null) serializer.coopGtoDto(coop, rapidRunData, timeParameters) else null
+                val gto = if (timeParameters != null) builder.coopGtoDto(coop, rapidRunData, timeParameters) else null
                 val gtoWithCoopScope = gto?.copy(
                     scope = "COOP",
                     memberCount = members.size,
@@ -163,19 +162,19 @@ open class SimulationSession(
                 val resultsResponse = ResultsResponse(
                     scenario = scenario,
                     engineVersion = ENGINE_VERSION,
-                    timeParameters = serializer.timeParametersDto(em),
-                    kpis = serializer.rapidRunResultsKpisDto(rapidRunData),
+                    timeParameters = builder.timeParametersDto(em),
+                    kpis = builder.rapidRunResultsKpisDto(rapidRunData),
                     yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
-                    summerWeek = serializer.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
-                    winterWeek = serializer.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
-                    sankey = serializer.sankeyDto(rapidRunData),
-                    netLoad = serializer.netLoadDto(rapidRunData, timeStep_h),
-                    batteries = if (timeParameters != null) serializer.batteriesDto(rapidRunData, timeParameters) else null,
-                    co2 = serializer.co2Dto(em, rapidRunData),
-                    costs = serializer.modelCostsDto(em, rapidRunData),
-                    assetFlows = if (timeParameters != null) serializer.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
+                    summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
+                    winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+                    sankey = builder.sankeyDto(rapidRunData),
+                    netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
+                    batteries = if (timeParameters != null) builder.batteriesDto(rapidRunData, timeParameters) else null,
+                    co2 = builder.co2Dto(em, rapidRunData),
+                    costs = builder.modelCostsDto(em, rapidRunData),
+                    assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
                     gto = gtoWithCoopScope,
-                    gelijktijdigheid = serializer.modelGelijktijdigheidDto(rapidRunData),
+                    gelijktijdigheid = builder.modelGelijktijdigheidDto(rapidRunData),
                     gridConnections = emptyList(),
                 )
                 resultsResponse to memberSlices
@@ -626,8 +625,7 @@ open class SimulationSession(
     }
 
     private companion object {
-        /** Stateless — it holds only a Jackson mapper, and nothing here uses its Jackson path. */
-        val serializer = RapidRunSerializer()
+        val builder = ResultsBuilder()
 
         /** The same literal `toUiMap` writes, so every scope reports the same engine build. */
         const val ENGINE_VERSION = "zero-headless-phase2"
