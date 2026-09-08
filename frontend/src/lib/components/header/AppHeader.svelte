@@ -12,7 +12,7 @@
 
   let {
     logoHeight,
-    showLux, showZenmo, headerWrap,
+    logos, showLogos, showZenmo, headerWrap,
     live,
     datasets, dims, basemaps,
     dataset = $bindable(), viewDim = $bindable(), basemap = $bindable(),
@@ -32,14 +32,10 @@
 
 <!-- Header is solid (not translucent), so there's nothing to blur behind it; py-0 lets logoHeight set the
      header height (see fitHeader in the parent). The bar never wraps while a logo is on it; `is-wrapping`
-     (both logos gone, last resort) re-enables wrapping in the <style> block below. -->
+     (every logo gone, last resort) re-enables wrapping in the <style> block below. -->
 <header class="sticky inset-x-0 top-0 z-30 flex items-center gap-3 border-b border-border bg-surface px-4 py-0 lg:fixed lg:gap-4 lg:px-6"
         class:is-wrapping={headerWrap} style="min-height:{logoHeight + 1}px">
-  <!-- LUX and Zenmo logos, same height. Zenmo sits at the end of the bar and is the first to drop on a
-       narrow window — a dropped logo isn't in the DOM, so it leaves no gap or reader text. -->
-  {#if showLux}
-    <h1 class="flex" data-headbar="lux"><Logo height={logoHeight} /></h1>
-  {/if}
+  <h1 class="flex"><Logo height={logoHeight} /></h1>
   <!-- Shown only when the engine isn't live, since the screen is then a frozen snapshot. -->
   {#if !live}
     <span class="lux-status lux-status--warning" title={t('app.static.title')}>
@@ -48,9 +44,9 @@
     </span>
   {/if}
   <!-- TWO SPACERS, one on each side of the button block: both grow from zero, so the leftover space is
-       split in two equal halves and the buttons sit in the middle of whatever is left — centred outright
-       once both logos are gone, and centred in the remaining space when only LUX is still there. They
-       are marked `spacer` because the fit measurement must count their gap but never their width. -->
+       split in two equal halves and the buttons sit in the middle of whatever is left — centred in the
+       remaining space, however many logos on the right (LUX on the left is fixed either way). They are
+       marked `spacer` because the fit measurement must count their gap but never their width. -->
   <div data-headbar="spacer" aria-hidden="true"></div>
   <SegmentedControl options={datasets} bind:value={dataset} ariaLabel={t('app.aria.dataset')} />
   <SegmentedControl options={dims} bind:value={viewDim} ariaLabel={t('app.aria.view')} />
@@ -152,7 +148,14 @@
     <ThemeToggle />
   </div>
   <div data-headbar="spacer" aria-hidden="true"></div>
-  <!-- Zenmo is the last child of the bar and the first to drop on a narrow window. -->
+  <!-- Project logo(s), then Zenmo — the last children of the bar. Zenmo drops first on a narrow window,
+       or unconditionally once there are more than 2 project logos; project logos then drop last index
+       first. A dropped logo isn't in the DOM, so it leaves no gap. -->
+  {#each logos as LogoComponent, i (i)}
+    {#if showLogos[i]}
+      <div class="flex" data-headbar="logo-{i}"><LogoComponent height={logoHeight} /></div>
+    {/if}
+  {/each}
   {#if showZenmo}
     <div class="flex" data-headbar="zenmo"><Logo brand="zenmo" height={logoHeight} /></div>
   {/if}
