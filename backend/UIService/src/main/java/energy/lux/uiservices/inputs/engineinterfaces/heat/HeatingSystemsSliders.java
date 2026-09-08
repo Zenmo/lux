@@ -4,10 +4,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.energyassets.J_EAConversionGasBurner;
-import energy.lux.engine.energyassets.J_EAConversionGasCHP;
-import energy.lux.engine.energyassets.J_EAConversionHeatDeliverySet;
-import energy.lux.engine.energyassets.J_EAConversionHeatPump;
+import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
@@ -244,4 +241,17 @@ public class HeatingSystemsSliders {
         return GN_heat;
     }
 
+    private static double calculatePeakHeatDemand_kW(GridConnection gc) {
+        double peakHeatDemand_kW = 0.0;
+        for (J_EAProfile j_ea : gc.c_profileAssets) {
+            if (j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT) {
+                peakHeatDemand_kW += j_ea.getPeakConsumptionPower_kW();
+            }
+        }
+        if (gc.p_BuildingThermalAsset != null) {
+            double maximalTemperatureDifference_K = 30.0;
+            peakHeatDemand_kW += gc.p_BuildingThermalAsset.getLossFactor_WpK() * maximalTemperatureDifference_K / 1000;
+        }
+        return peakHeatDemand_kW;
+    }
 }

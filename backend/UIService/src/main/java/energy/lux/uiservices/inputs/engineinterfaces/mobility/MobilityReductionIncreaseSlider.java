@@ -20,7 +20,7 @@ public class MobilityReductionIncreaseSlider {
         return n > 0 ? sum / n : 0;
     }
     // Effect
-    public static void setMobilityDemandReduction_pct(EnergyModel em, double demandReduction_pct, List<GridConnection> gcList) {
+    public static void setMobilityDemandReduction_pct(EnergyModel em, double demandReduction_pct, List<? extends GridConnection> gcList) {
         double scalingFactor = 1 - demandReduction_pct / 100;
         for (GridConnection gc : gcList) {
             gc.c_tripTrackers.forEach(tt -> tt.setDistanceScaling_fr(scalingFactor));

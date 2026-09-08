@@ -45,8 +45,8 @@ public class CompanyPVSlider {
     }
 
     // Effect
-    public static void setPVSystemCompanies(EnergyModel em, double target_pct, List<GridConnection> gcList, List<GridConnection> orderedPVSystemsCompanies) {
-        List<GridConnection> activeGCs = new ArrayList<>(orderedPVSystemsCompanies.stream()
+    public static void setPVSystemCompanies(EnergyModel em, double target_pct, List<GridConnection> gcList, List<GCUtility> orderedPVSystemsCompanies) {
+        List<GCUtility> activeGCs = new ArrayList<>(orderedPVSystemsCompanies.stream()
                 .filter(x -> x.v_isActive).filter(gcList::contains).toList());
         Pair<Double, Double> pair = getPVSystemPercentage(em, new ArrayList<GridConnection>(activeGCs));
         double remaining_kWp = target_pct / 100 * pair.getSecond() - pair.getFirst();
@@ -65,7 +65,7 @@ public class CompanyPVSlider {
             }
         } else {
             // remove pv
-            for (GridConnection company : new ArrayList<>(activeGCs)) {
+            for (GCUtility company : new ArrayList<>(activeGCs)) {
                 if (company.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
                     remaining_kWp += company.v_liveAssetsMetaData.totalInstalledPVPower_kW;
                     removePVSystem(em, company, orderedPVSystemsCompanies);
@@ -84,7 +84,7 @@ public class CompanyPVSlider {
         }
     }
 
-    private static void addPVSystem(EnergyModel em, GridConnection gc, double capacity_kWp, List<GridConnection> orderedPVSystemsCompanies) {
+    private static void addPVSystem(EnergyModel em, GridConnection gc, double capacity_kWp, List<GCUtility> orderedPVSystemsCompanies) {
         J_EAProduction pvAsset = findFirst(gc.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
         if (pvAsset != null) {
             capacity_kWp += pvAsset.getCapacityElectric_kW();

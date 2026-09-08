@@ -7,6 +7,11 @@ import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.*;
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.*;
 import energy.lux.engine.optionlists.*;
+import energy.lux.uiservices.inputs.engineinterfaces.electricity.CurtailmentCheckbox;
+import energy.lux.uiservices.inputs.engineinterfaces.electricity.ElectricityReductionIncreaseSlider;
+import energy.lux.uiservices.inputs.engineinterfaces.heat.HeatReductionIncreaseSlider;
+import energy.lux.uiservices.inputs.engineinterfaces.mobility.MobilityReductionIncreaseSlider;
+import energy.lux.uiservices.inputs.engineinterfaces.mobility.SmartChargingInput;
 import energy.lux.uiservices.scenario.*;
 import java.util.*;
 
@@ -521,14 +526,13 @@ public final class CompanyCatalog {
                         gc.f_setActive(v != 0, em.p_timeParameters, em.p_timeVariables);
                 case "sl_GCCapacityCompany" -> CompanyEffects.setGCCapacity(gc, v, CompanyEffects.DELIVERY);
                 case "sl_GCCapacityCompany_Feedin" -> CompanyEffects.setGCCapacity(gc, v, CompanyEffects.FEEDIN);
-                case "cb_curtailmentCompany" -> SliderEffects.setCurtailment(em, v != 0, one);
+                case "cb_curtailmentCompany" -> CurtailmentCheckbox.setCurtailment(em, v != 0, one);
                 case "sl_rooftopPVCompany" -> CompanyEffects.setPVSystem(em, gc, v);
                 case "sl_batteryCompany" -> CompanyEffects.setBattery(em, gc, v);
-                case "sl_electricityDemandCompanyReduction" -> SliderEffects.setDemandReduction(em, v, one);
-                case "sl_heatDemandCompanyReduction" -> SliderEffects.setHeatDemandReduction(em, v, one);
-                case "sl_mobilityDemandCompanyReduction" -> SliderEffects.setMobilityDemandReduction(em, v, one);
-                case "cb_smartChargingCompany" -> SliderEffects.setChargingAttitude(em, one,
-                        v != 0 ? OL_ChargingAttitude.MAX_POWER : OL_ChargingAttitude.SIMPLE);
+                case "sl_electricityDemandCompanyReduction" -> ElectricityReductionIncreaseSlider.setElectricityDemandReduction_pct(em, v, one);
+                case "sl_heatDemandCompanyReduction" -> HeatReductionIncreaseSlider.setHeatDemandReduction_pct(em, v, one);
+                case "sl_mobilityDemandCompanyReduction" -> MobilityReductionIncreaseSlider.setMobilityDemandReduction_pct(em, v, one);
+                case "cb_smartChargingCompany" -> SmartChargingInput.setChargingAttitude(em, v != 0 ? OL_ChargingAttitude.MAX_POWER : OL_ChargingAttitude.SIMPLE, one);
                 default -> throw new IllegalStateException("unreachable: " + id);
             }
             em.f_updateActiveAssetsMetaData(); // faithful: f_resetSettings refreshes activeAssetFlows per effect

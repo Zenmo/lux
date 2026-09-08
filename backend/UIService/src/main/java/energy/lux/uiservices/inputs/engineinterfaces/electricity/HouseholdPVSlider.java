@@ -9,6 +9,7 @@ import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.I
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.engine.optionlists.OL_PVOrientation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -74,5 +75,26 @@ public class HouseholdPVSlider {
                 nbHousesWithPV++;
             }
         }
+    }
+
+    static J_ProfilePointer getPVTProfilePointer(EnergyModel em, OL_PVOrientation pvtOrientation, String gridConnectionID) {
+        J_ProfilePointer profilePointer = null;
+
+        switch (pvtOrientation) {
+            case EASTWEST:
+                profilePointer = em.pp_PVProduction15DegEastWest_fr;
+                break;
+            case SOUTH:
+                profilePointer = em.pp_PVProduction35DegSouth_fr;
+                break;
+            case CUSTOM:
+                profilePointer = em.f_findProfile("GC: " + gridConnectionID + " custom pv profile");
+                if (profilePointer == null) {
+                    throw new RuntimeException("Can't find custom profile pointer for GC with custom orientation.");
+                }
+                break;
+        }
+
+        return profilePointer;
     }
 }

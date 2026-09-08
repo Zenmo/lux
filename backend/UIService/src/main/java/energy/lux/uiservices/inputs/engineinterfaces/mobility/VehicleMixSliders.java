@@ -15,12 +15,12 @@ import static java.lang.Math.min;
 
 public class VehicleMixSliders {
     // Reader
-    public static double vehicleMix_pct(List<? extends GridConnection> gcs, OL_VehicleType type, OL_EnergyCarriers fuel) {
+    public static double vehicleMix_pct(EnergyModel em, List<GCUtility> gcs, OL_VehicleType type, OL_EnergyCarriers fuel) {
         // Teller en noemer komen allebei uit companySliders, dus de aflezing gebruikt exact hetzelfde getal per
         // aansluiting als de schuif zelf zet - inclusief de kwartierwaarde-EV's die f_setSelectedGCSliders bij de
         // asset-telling optelt en die dus nergens als voertuig-asset bestaan.
         int inFuel = 0, inClass = 0;
-        for (GCUtility gc : activeUtilities(em)) {
+        for (GCUtility gc : gcs) {
             for (VehicleScenario.VehicleSlider r : VehicleScenario.companySliders(em, gc)) {
                 if (r.type() != type) continue;
                 inClass += r.value();

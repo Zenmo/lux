@@ -29,7 +29,7 @@ public class ElectricityReductionIncreaseSlider {
     }
 
     // Effect
-    public static void setDemandReduction(EnergyModel em, double demandReduction_pct, List<? extends GridConnection> gcList) {
+    public static void setElectricityDemandReduction_pct(EnergyModel em, double demandReduction_pct, List<? extends GridConnection> gcList) {
         double scalingFactor = 1 - demandReduction_pct / 100;
 
         for (GridConnection gc : gcList) {
@@ -42,7 +42,7 @@ public class ElectricityReductionIncreaseSlider {
         }
     }
 
-    public static void setDemandIncrease(EnergyModel em, double demandReduction_pct, List<? extends GridConnection> gcList) {
-        setDemandReduction(em, -demandReduction_pct, gcList);
+    public static void setElectricityDemandIncrease_pct(EnergyModel em, double demandReduction_pct, List<? extends GridConnection> gcList) {
+        setElectricityDemandReduction_pct(em, -demandReduction_pct, gcList);
     }
 }

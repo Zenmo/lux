@@ -15,6 +15,7 @@ import energy.lux.uiservices.inputs.engineinterfaces.mobility.SmartChargingInput
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.VehicleMixSliders;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class MobilityInputs {
@@ -80,7 +81,7 @@ public class MobilityInputs {
                 "%",
                 InputType.SLIDER,
                 m -> HouseholdPrivateEVSlider.housePrivateEV_pct(houses),
-                (m, v) -> HouseholdPrivateEVSlider.setVehiclesPrivateParking_pct(m, v, houses, this.orderedVehiclesPrivateParking, this.rng),
+                (m, v) -> HouseholdPrivateEVSlider.setVehiclesPrivateParking_pct(m, v, houses, this.orderedVehiclesPrivateParking, this.privateParkingSliderRng),
                 null
         );
     }
@@ -99,13 +100,13 @@ public class MobilityInputs {
 
     private List<InputDef> createCompanyInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        List<GridConnection> companies = activeCompanies(em);
+        List<GCUtility> companies = activeCompanies(em);
         List<InputDef> companyVehicleTypeSliders = createCompanyVehicleTypeSliders(em, companies);
         inputObjects.addAll(companyVehicleTypeSliders);
         return inputObjects;
     }
 
-    private List<InputDef> createCompanyVehicleTypeSliders(EnergyModel em, List<GridConnection> companies) {
+    private List<InputDef> createCompanyVehicleTypeSliders(EnergyModel em, List<GCUtility> companies) {
         List<InputDef> sliders = new ArrayList<>();
         if (hasCompanyVehicles(em, OL_VehicleType.CAR)) {
             List<InputDef> companyCarSliders = createCompanyCarSliders(companies);
@@ -122,7 +123,7 @@ public class MobilityInputs {
         return sliders;
     }
 
-    private List<InputDef> createCompanyCarSliders(List<GridConnection> companies) {
+    private List<InputDef> createCompanyCarSliders(List<GCUtility> companies) {
         List<InputDef> sliders = new ArrayList<>();
         InputDef petroleumSlider = createCompanyPetroleumCarSlider(companies);
         sliders.add(petroleumSlider);
@@ -133,7 +134,7 @@ public class MobilityInputs {
         return sliders;
     }
 
-    private InputDef createCompanyPetroleumCarSlider(List<GridConnection> companies) {
+    private InputDef createCompanyPetroleumCarSlider(List<GCUtility> companies) {
         return new InputDef(
                 "company_cars_petroleum_pct",
                 "Auto's - Fossiele brandstof",
@@ -144,12 +145,12 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(companies, OL_VehicleType.CAR, OL_EnergyCarriers.PETROLEUM_FUEL),
+                m -> VehicleMixSliders.vehicleMix_pct(m, companies, OL_VehicleType.CAR, OL_EnergyCarriers.PETROLEUM_FUEL),
                 (m, v) -> VehicleMixSliders.setVehicleMix_pct(m, v, companies, OL_VehicleType.CAR, OL_EnergyCarriers.PETROLEUM_FUEL),
                 null
         );
     }
-    private InputDef createCompanyElectricCarSlider(List<GridConnection> companies) {
+    private InputDef createCompanyElectricCarSlider(List<GCUtility> companies) {
         return new InputDef(
                 "company_cars_electric_pct",
                 "Auto's - Elektrisch",
@@ -160,12 +161,12 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(companies, OL_VehicleType.CAR, OL_EnergyCarriers.ELECTRICITY),
+                m -> VehicleMixSliders.vehicleMix_pct(m, companies, OL_VehicleType.CAR, OL_EnergyCarriers.ELECTRICITY),
                 (m, v) -> VehicleMixSliders.setVehicleMix_pct(m, v, companies, OL_VehicleType.CAR, OL_EnergyCarriers.ELECTRICITY),
                 null
         );
     }
-    private InputDef createCompanyHydrogenCarSlider(List<GridConnection> companies) {
+    private InputDef createCompanyHydrogenCarSlider(List<GCUtility> companies) {
         return new InputDef(
                 "company_cars_hydrogen_pct",
                 "Auto's - Waterstof",
@@ -176,73 +177,13 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(companies, OL_VehicleType.CAR, OL_EnergyCarriers.HYDROGEN),
+                m -> VehicleMixSliders.vehicleMix_pct(m, companies, OL_VehicleType.CAR, OL_EnergyCarriers.HYDROGEN),
                 (m, v) -> VehicleMixSliders.setVehicleMix_pct(m, v, companies, OL_VehicleType.CAR, OL_EnergyCarriers.HYDROGEN),
                 null
         );
     }
 
-    private List<InputDef> createCompanyCarSliders(List<GridConnection> companies) {
-        List<InputDef> sliders = new ArrayList<>();
-        InputDef petroleumSlider = createCompanyPetroleumCarSlider(companies);
-        sliders.add(petroleumSlider);
-        InputDef electricSlider = createCompanyElectricCarSlider(companies);
-        sliders.add(electricSlider);
-        InputDef hydrogenSlider = createCompanyHydrogenCarSlider(companies);
-        sliders.add(hydrogenSlider);
-        return sliders;
-    }
-
-    private InputDef createCompanyPetroleumCarSlider(List<GridConnection> companies) {
-        return new InputDef(
-                "company_cars_petroleum_pct",
-                "Auto's - Fossiele brandstof",
-                "mob_companies2",
-                0,
-                100,
-                1,
-                0,
-                "%",
-                InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(companies, OL_VehicleType.CAR, OL_EnergyCarriers.PETROLEUM_FUEL),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(m, v, companies, OL_VehicleType.CAR, OL_EnergyCarriers.PETROLEUM_FUEL),
-                null
-        );
-    }
-    private InputDef createCompanyElectricCarSlider(List<GridConnection> companies) {
-        return new InputDef(
-                "company_cars_electric_pct",
-                "Auto's - Elektrisch",
-                "mob_companies2",
-                0,
-                100,
-                1,
-                0,
-                "%",
-                InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(companies, OL_VehicleType.CAR, OL_EnergyCarriers.ELECTRICITY),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(m, v, companies, OL_VehicleType.CAR, OL_EnergyCarriers.ELECTRICITY),
-                null
-        );
-    }
-    private InputDef createCompanyHydrogenCarSlider(List<GridConnection> companies) {
-        return new InputDef(
-                "company_cars_hydrogen_pct",
-                "Auto's - Waterstof",
-                "mob_companies2",
-                0,
-                100,
-                1,
-                0,
-                "%",
-                InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(companies, OL_VehicleType.CAR, OL_EnergyCarriers.HYDROGEN),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(m, v, companies, OL_VehicleType.CAR, OL_EnergyCarriers.HYDROGEN),
-                null
-        );
-    }
-
-    private List<InputDef> createCompanyVanSliders(List<GridConnection> companies) {
+    private List<InputDef> createCompanyVanSliders(List<GCUtility> companies) {
         List<InputDef> sliders = new ArrayList<>();
         InputDef petroleumSlider = createCompanyPetroleumVanSlider(companies);
         sliders.add(petroleumSlider);
@@ -251,7 +192,7 @@ public class MobilityInputs {
         return sliders;
     }
 
-    private InputDef createCompanyPetroleumVanSlider(List<GridConnection> companies) {
+    private InputDef createCompanyPetroleumVanSlider(List<GCUtility> companies) {
         return new InputDef(
                 "company_vans_petroleum_pct",
                 "Busjes - Fossiele brandstof",
@@ -262,12 +203,12 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(companies, OL_VehicleType.VAN, OL_EnergyCarriers.PETROLEUM_FUEL),
+                m -> VehicleMixSliders.vehicleMix_pct(m, companies, OL_VehicleType.VAN, OL_EnergyCarriers.PETROLEUM_FUEL),
                 (m, v) -> VehicleMixSliders.setVehicleMix_pct(m, v, companies, OL_VehicleType.VAN, OL_EnergyCarriers.PETROLEUM_FUEL),
                 null
         );
     }
-    private InputDef createCompanyElectricVanSlider(List<GridConnection> companies) {
+    private InputDef createCompanyElectricVanSlider(List<GCUtility> companies) {
         return new InputDef(
                 "company_vans_electric_pct",
                 "Busjes - Elektrisch",
@@ -278,13 +219,13 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(companies, OL_VehicleType.VAN, OL_EnergyCarriers.ELECTRICITY),
+                m -> VehicleMixSliders.vehicleMix_pct(m, companies, OL_VehicleType.VAN, OL_EnergyCarriers.ELECTRICITY),
                 (m, v) -> VehicleMixSliders.setVehicleMix_pct(m, v, companies, OL_VehicleType.VAN, OL_EnergyCarriers.ELECTRICITY),
                 null
         );
     }
 
-    private List<InputDef> createCompanyTruckSliders(List<GridConnection> companies) {
+    private List<InputDef> createCompanyTruckSliders(List<GCUtility> companies) {
         List<InputDef> sliders = new ArrayList<>();
         InputDef petroleumSlider = createCompanyPetroleumTruckSlider(companies);
         sliders.add(petroleumSlider);
@@ -295,7 +236,7 @@ public class MobilityInputs {
         return sliders;
     }
 
-    private InputDef createCompanyPetroleumTruckSlider(List<GridConnection> companies) {
+    private InputDef createCompanyPetroleumTruckSlider(List<GCUtility> companies) {
         return new InputDef(
                 "company_trucks_petroleum_pct",
                 "Vrachtwagens - Fossiele brandstof",
@@ -306,12 +247,12 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(companies, OL_VehicleType.TRUCK, OL_EnergyCarriers.PETROLEUM_FUEL),
+                m -> VehicleMixSliders.vehicleMix_pct(m, companies, OL_VehicleType.TRUCK, OL_EnergyCarriers.PETROLEUM_FUEL),
                 (m, v) -> VehicleMixSliders.setVehicleMix_pct(m, v, companies, OL_VehicleType.TRUCK, OL_EnergyCarriers.PETROLEUM_FUEL),
                 null
         );
     }
-    private InputDef createCompanyElectricTruckSlider(List<GridConnection> companies) {
+    private InputDef createCompanyElectricTruckSlider(List<GCUtility> companies) {
         return new InputDef(
                 "company_trucks_electric_pct",
                 "Vrachtwagens - Elektrisch",
@@ -322,12 +263,12 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(companies, OL_VehicleType.TRUCK, OL_EnergyCarriers.ELECTRICITY),
+                m -> VehicleMixSliders.vehicleMix_pct(m, companies, OL_VehicleType.TRUCK, OL_EnergyCarriers.ELECTRICITY),
                 (m, v) -> VehicleMixSliders.setVehicleMix_pct(m, v, companies, OL_VehicleType.TRUCK, OL_EnergyCarriers.ELECTRICITY),
                 null
         );
     }
-    private InputDef createCompanyHydrogenTruckSlider(List<GridConnection> companies) {
+    private InputDef createCompanyHydrogenTruckSlider(List<GCUtility> companies) {
         return new InputDef(
                 "company_trucks_hydrogen_pct",
                 "Vrachtwagens - Waterstof",
@@ -338,13 +279,13 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(companies, OL_VehicleType.TRUCK, OL_EnergyCarriers.HYDROGEN),
+                m -> VehicleMixSliders.vehicleMix_pct(m, companies, OL_VehicleType.TRUCK, OL_EnergyCarriers.HYDROGEN),
                 (m, v) -> VehicleMixSliders.setVehicleMix_pct(m, v, companies, OL_VehicleType.TRUCK, OL_EnergyCarriers.HYDROGEN),
                 null
         );
     }
 
-    public InputDef createCompanySmartChargingCheckbox(List<GridConnection> companies) {
+    public InputDef createCompanySmartChargingCheckbox(List<GCUtility> companies) {
         return new InputDef(
                 "company_spread_charging",
                 "Slim laden bedrijfs-EVs",
@@ -356,7 +297,7 @@ public class MobilityInputs {
         );
     }
 
-    public InputDef createCompanyDemandReductionSlider(List<GridConnection> companies) {
+    public InputDef createCompanyDemandReductionSlider(List<GCUtility> companies) {
         return new InputDef(
                 "company_mobility_demand_reduction_pct",
                 "Besparing transport",
@@ -393,15 +334,33 @@ public class MobilityInputs {
     }
 
     /// Helper Functions
+    /**
+     * f_shuffleListWithFixedSeed (Zero_Interface:3759) — verbatim: a running-selection shuffle driven by
+     * {@code randomTrue(1/(remaining slots))}. Here it draws from the dedicated seeded slider {@code rng} so the
+     * order is deterministic per session (the source's "fixed seed" intent), though not AnyLogic-bit-equal.
+     */
+    private static void shuffleListWithFixedSeed(List<?> list, LoaderRandom rng) {
+        for (int i = list.size() - 1; i > 0; i--) {
+            int j = 0;
+            for (int k = 0; k <= i; k++) {
+                if (rng.randomTrue(1.0 / (i - k + 1))) {
+                    j = k;
+                    break;
+                }
+            }
+            Collections.swap(list, i, j);
+        }
+    }
+
     private static List<GCHouse> activeHouses(EnergyModel em) {
         List<GCHouse> houses = new ArrayList<>();
         for (GCHouse h : em.Houses) if (h.f_isActive()) houses.add(h);
         return houses;
     }
 
-    private static List<GridConnection> activeCompanies(EnergyModel em) {
-        List<GridConnection> out = new ArrayList<>();
-        for (GridConnection gc : em.UtilityConnections) if (gc.v_isActive) out.add(gc);
+    private static List<GCUtility> activeCompanies(EnergyModel em) {
+        List<GCUtility> out = new ArrayList<>();
+        for (GCUtility gc : em.UtilityConnections) if (gc.v_isActive) out.add(gc);
         return out;
     }
 

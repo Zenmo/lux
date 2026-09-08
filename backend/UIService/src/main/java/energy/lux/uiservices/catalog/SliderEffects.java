@@ -217,32 +217,7 @@ public final class SliderEffects {
      * f_calculatePeakHeatDemand_kW (tabHeating/Functions.java:210). Sums the peak consumption of every HEAT
      * profile asset and adds the building-shell loss at a 30 K temperature difference. Verbatim.
      */
-    private static double calculatePeakHeatDemand_kW(GridConnection gc) {
-        double peakHeatDemand_kW = 0.0;
-        for (J_EAProfile j_ea : gc.c_profileAssets) {
-            if (j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT) {
-                peakHeatDemand_kW += j_ea.getPeakConsumptionPower_kW();
-            }
-        }
-        if (gc.p_BuildingThermalAsset != null) {
-            double maximalTemperatureDifference_K = 30.0;
-            peakHeatDemand_kW += gc.p_BuildingThermalAsset.getLossFactor_WpK() * maximalTemperatureDifference_K / 1000;
-        }
-        return peakHeatDemand_kW;
-    }
 
-    /**
-     * Ported helper for the AnyLogic {@code randomWhere(coll, pred)} idiom (a uniform pick over the matching
-     * elements, {@code null} when none match). The draw is routed through the injected {@link LoaderRandom}
-     * ({@code uniformDiscr(0, n-1)}, inclusive) so cooking selection is reproducible but NOT AnyLogic-bit-equal.
-     */
-    private static <T> T randomWhere(List<T> list, Predicate<T> pred, LoaderRandom rng) {
-        List<T> matches = findAll(list, pred);
-        if (matches.isEmpty()) {
-            return null;
-        }
-        return matches.get(rng.uniformDiscr(0, matches.size() - 1));
-    }
 
 
     /** Set true the first time {@link #setPublicChargers} is asked for a charger count it cannot deliver (see below). */

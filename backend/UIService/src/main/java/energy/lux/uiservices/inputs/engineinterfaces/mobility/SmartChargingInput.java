@@ -11,13 +11,13 @@ import java.util.List;
 
 public class SmartChargingInput {
     // Reader
-    public static boolean companySmartChargingOn(List<? extends GridConnection> companies) {
-        for (GCUtility gc : companies) {
+    public static double companySmartChargingOn(List<? extends GridConnection> companies) {
+        for (GridConnection gc : companies) {
             if (!gc.c_electricVehicles.isEmpty() && gc.f_getCurrentChargingType() != OL_ChargingAttitude.SIMPLE) {
-                return true;
+                return 1;
             }
         }
-        return false;
+        return 0;
     }
 
     public static double chargingStrategyIndexHouseholdPrivateParking(List<GCHouse> houses, List<String> CHARGING_OPTIONS) {

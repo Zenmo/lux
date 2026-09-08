@@ -18,7 +18,7 @@ public class ElectricityInputs {
     /// Ordered Lists for Input Consistency. Mutated in place by the effects. TODO: Also some things are seeded instead now?
     // houses-without-PV first, then houses-with-PV.
     private List<GCHouse> orderedPVHouses;
-    private List<GridConnection> orderedPVCompanies;
+    private List<GCUtility> orderedPVCompanies;
 
     // Dedicated seeded RNG for the electric-cooking slider and airco slider
     private static final long COOKING_RNG_SEED = 20240701L;
@@ -43,7 +43,7 @@ public class ElectricityInputs {
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
 
-        List<InputDef> GCProductionAndGridBatterySliders = createGCProductionAndGridBatterySliders(em);
+        List<InputDef> GCProductionAndGridBatterySliders = createGCProductionAndGridBatteryInputObjects(em);
         inputObjects.addAll(GCProductionAndGridBatterySliders);
         List<InputDef> householdInputs = createHouseholdInputObjects(em);
         inputObjects.addAll(householdInputs);
@@ -224,7 +224,7 @@ public class ElectricityInputs {
                 "%",
                 InputType.SLIDER,
                 m -> ElectricityReductionIncreaseSlider.demandIncrease_pct(houses),
-                (m, v) -> ElectricityReductionIncreaseSlider.setDemandIncrease(m, v, houses),
+                (m, v) -> ElectricityReductionIncreaseSlider.setElectricityDemandIncrease_pct(m, v, houses),
                 null
         );
     }
@@ -270,7 +270,7 @@ public class ElectricityInputs {
                 "%",
                 InputType.SLIDER,
                 m -> ElectricityReductionIncreaseSlider.demandSavings_pct(companies),
-                (m, v) -> ElectricityReductionIncreaseSlider.setDemandReduction(m, v, companies),
+                (m, v) -> ElectricityReductionIncreaseSlider.setElectricityDemandReduction_pct(m, v, companies),
                 null
         );
     }
@@ -300,20 +300,20 @@ public class ElectricityInputs {
         return ordered;
     }
 
-    private static List<GridConnection> buildOrderedPVCompanies(EnergyModel em) {
-        List<GridConnection> companies = new ArrayList<>(em.UtilityConnections);
-        List<GridConnection> without = companies.stream()
+    private static List<GCUtility> buildOrderedPVCompanies(EnergyModel em) {
+        List<GCUtility> companies = new ArrayList<>(em.UtilityConnections);
+        List<GCUtility> without = companies.stream()
                 .filter(gc -> !gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW))
                 .toList();
-        List<GridConnection> withPV = companies.stream()
+        List<GCUtility> withPV = companies.stream()
                 .filter(gc -> gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW))
                 .toList();
-        List<GridConnection> detailed = withPV.stream()
+        List<GCUtility> detailed = withPV.stream()
                 .filter(gc -> gc.p_owner != null && gc.p_owner.p_detailedCompany)
                 .toList();
-        List<GridConnection> generic = new ArrayList<>(withPV);
+        List<GCUtility> generic = new ArrayList<>(withPV);
         generic.removeAll(detailed);
-        List<GridConnection> ordered = new ArrayList<>(without);
+        List<GCUtility> ordered = new ArrayList<>(without);
         ordered.addAll(generic);
         ordered.addAll(detailed);
         return ordered;

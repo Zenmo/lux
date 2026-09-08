@@ -438,24 +438,6 @@ public final class SliderCatalog {
 
 
 
-    /**
-     * f_shuffleListWithFixedSeed (Zero_Interface:3759) — verbatim: a running-selection shuffle driven by
-     * {@code randomTrue(1/(remaining slots))}. Here it draws from the dedicated seeded slider {@code rng} so the
-     * order is deterministic per session (the source's "fixed seed" intent), though not AnyLogic-bit-equal.
-     */
-    private static void shuffleListWithFixedSeed(List<?> list, LoaderRandom rng) {
-        for (int i = list.size() - 1; i > 0; i--) {
-            int j = 0;
-            for (int k = 0; k <= i; k++) {
-                if (rng.randomTrue(1.0 / (i - k + 1))) {
-                    j = k;
-                    break;
-                }
-            }
-            Collections.swap(list, i, j);
-        }
-    }
-
 
     /**
      * Huidige laadstrategie-index van de laadpunten (f_updateMobilitySliders_households:1485): de eerste ACTIEVE

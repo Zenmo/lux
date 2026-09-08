@@ -17,7 +17,7 @@ public class SolarFieldSlider {
                 capacity_kWp += ea.getCapacityElectric_kW();
             }
         }
-        return capacity_kWp / em.avgc_data.avgSolarFieldPower_kWppha;
+        return capacity_kWp / em.avgc_data.p_avgSolarFieldPower_kWppha;
     }
 
     // Range Reader

@@ -6,9 +6,11 @@ import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.loader.temporary.LoaderRandom;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 import static com.anylogic.engine.Utilities.roundToDecimal;
 import static com.anylogic.engine.Utilities.roundToInt;
+import static com.anylogic.engine.UtilitiesCollection.findAll;
 
 public class HouseholdAircoSlider {
     // Reader
@@ -38,5 +40,16 @@ public class HouseholdAircoSlider {
         }
         em.f_updateActiveAssetsMetaData();
     }
-
+    /**
+     * Ported helper for the AnyLogic {@code randomWhere(coll, pred)} idiom (a uniform pick over the matching
+     * elements, {@code null} when none match). The draw is routed through the injected {@link LoaderRandom}
+     * ({@code uniformDiscr(0, n-1)}, inclusive) so cooking selection is reproducible but NOT AnyLogic-bit-equal.
+     */
+    private static <T> T randomWhere(List<T> list, Predicate<T> pred, LoaderRandom rng) {
+        List<T> matches = findAll(list, pred);
+        if (matches.isEmpty()) {
+            return null;
+        }
+        return matches.get(rng.uniformDiscr(0, matches.size() - 1));
+    }
 }
