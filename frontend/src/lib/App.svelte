@@ -20,6 +20,7 @@
   import Onboarding from './components/common/Onboarding.svelte'
   import AppHeader from './components/header/AppHeader.svelte'
   import { configureResults } from './results'
+  import { chooseHeaderVisibility } from './headerFit'
   import { sunClock } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
   import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
@@ -1433,17 +1434,8 @@
   // logo sits beside it under the same rule: equal height, so equal air.
   const LOGO_H = 56
 
-  // LUX is fixed and always shown (left end of the row, not part of `logos`, not part of this drop
-  // logic). `logos` (a project's own additional mark(s), default none) and Zenmo share the right end:
-  //   1. more than 2 project logos -> Zenmo goes unconditionally, to make room for them;
-  //   2. otherwise, the row no longer fits on one line -> Zenmo goes;
-  //   3. it still does not fit               -> the project logos go one at a time, LAST index first (so
-  //      index 0 is the last thing to go);
-  //   4. with a logo gone the buttons CENTRE themselves: there is a growing spacer on EACH side of the
-  //      button block, so the free space is always split in two equal halves and nothing keeps pushing
-  //      the buttons to one edge;
-  //   5. and only if it STILL does not fit with every logo gone may the bar break into two rows —
-  //      the old flex-wrap behaviour, kept as the last resort.
+  // LUX is fixed and always shown (left end of the row, not part of `logos`, not part of the drop logic
+  // below — see headerFit.ts for the priority order and the anti-flap margin it relies on).
   //
   // HOW THE FIT IS MEASURED. Not by "is it overflowing right now": the two spacers always stretch the
   // row to exactly the bar's width, so scrollWidth would never exceed clientWidth and a dropped logo
@@ -1454,13 +1446,6 @@
   // comparing it with clientWidth answers the question for a configuration that is NOT on screen —
   // which is exactly what deciding to bring a logo back requires. A hidden logo keeps its last measured
   // width in logoWidths/zenmoW.
-  //
-  // WHY THE 24 px MARGIN (anti-flap). A logo is dropped as soon as the row overflows, but it is only
-  // brought back when there is its own width PLUS 24 px of slack. Without that dead band the two
-  // decisions would sit on the same pixel: hiding Zenmo frees exactly Zenmo's width, the row then fits,
-  // "it fits, so show it again" puts it back, the row overflows again — and the logo blinks at every
-  // sub-pixel wobble of a drag-resize (a re-flowed image, an appearing scrollbar, an integer-rounded
-  // width). 24 px turns that knife edge into a band you have to cross deliberately.
   const HEADER_FIT_MARGIN = 24
   // Zenmo's own aspect ratio (public/zenmo-logo.svg is 686.116 x 359.152, ~107px wide at LOGO_H=56) seeds
   // its cost until the first real measurement replaces it. A project logo's aspect ratio isn't known ahead
@@ -1493,46 +1478,33 @@
       if (role !== 'spacer') fixedW += child.getBoundingClientRect().width
       items++
     }
-    const logoCosts = logos.map((_logo, i) => {
+    const logoWidthWithGap = logos.map((_logo, i) => {
       const logoElement = el.querySelector(`[data-headbar="logo-${i}"]`)
       const width = logoElement?.getBoundingClientRect().width ?? 0
-      // A hidden logo can't cost 0, or the anti-flap check below would always think it fits and show it
-      // right back. So: reuse its last known width, or guess LOGO_H (a square) before any real one exists.
-      // Reads under 10px are ignored — that's mid-layout noise, not a real width.
+      // A hidden logo can't count as 0 width, or the anti-flap check below would always think it fits
+      // and show it right back. So: reuse its last known width, or guess LOGO_H (a square) before any
+      // real one exists. Reads under 10px are ignored — that's mid-layout noise, not a real width.
       if (width > 10) logoWidths[i] = width
       return (logoWidths[i] || LOGO_H) + gap
     })
     const zenmoEl = el.querySelector('[data-headbar="zenmo"]')
     const zenmoWidth = zenmoEl ? zenmoEl.getBoundingClientRect().width : 0
     if (zenmoWidth > 10) zenmoW = zenmoWidth
-    const zenmoCost = (zenmoW || LOGO_H * (686.116 / 359.152)) + gap
+    const zenmoWidthWithGap = (zenmoW || LOGO_H * (686.116 / 359.152)) + gap
 
     const avail = el.clientWidth
     if (avail <= 0) return
     const bare = padX + fixedW + gap * Math.max(0, items - 1)
 
-    // Priority highest-to-lowest: logos[0..N-1], then Zenmo — each shown only if every higher-priority
-    // item is too (mirrors the original "Zenmo shows only once LUX does").
-    let need = bare
-    let higherShown = true
-    const nextLogos = showLogos.slice()
-    for (let i = 0; i < logos.length; i++) {
-      const cost = need + logoCosts[i]
-      const fits = showLogos[i] ? cost <= avail : cost + HEADER_FIT_MARGIN <= avail
-      const shown = higherShown && fits
-      nextLogos[i] = shown
-      if (shown) need = cost
-      higherShown = shown
-    }
-    const zenmoNeed = need + zenmoCost
-    const zenmoFits = showZenmo ? zenmoNeed <= avail : zenmoNeed + HEADER_FIT_MARGIN <= avail
-    const nextZenmo = higherShown && zenmoFits && logos.length <= 2
-
-    const nextWrap = headerWrap ? bare + HEADER_FIT_MARGIN > avail : bare > avail
-
-    if (showZenmo !== nextZenmo) showZenmo = nextZenmo
-    if (nextLogos.some((v, i) => v !== showLogos[i])) showLogos = nextLogos
-    if (headerWrap !== nextWrap) headerWrap = nextWrap
+    // The actual drop-order/anti-flap decision is a pure function (headerFit.ts) — this just measures
+    // the DOM and applies the result.
+    const next = chooseHeaderVisibility(
+      { logoWidthWithGap, zenmoWidthWithGap, bare, avail, margin: HEADER_FIT_MARGIN },
+      { showLogos, showZenmo, headerWrap },
+    )
+    if (showZenmo !== next.showZenmo) showZenmo = next.showZenmo
+    if (next.showLogos.some((v, i) => v !== showLogos[i])) showLogos = next.showLogos
+    if (headerWrap !== next.headerWrap) headerWrap = next.headerWrap
   }
 
   async function onScenarioPick(name) {
