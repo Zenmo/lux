@@ -23,6 +23,8 @@
 
   let {
     catalog,
+    /** Project override for the Electricity tab only; see `overridePages` below. */
+    inputTabs = undefined,
     sliderValues = $bindable(),
     oninput,
     onscenario,
@@ -144,8 +146,33 @@
       }
       : null)
 
+  // Flat id -> slider def map, built once from the catalog (also used by the scenario-slot registration
+  // below).
+  const sliderDefs = $derived.by(() => {
+    /** @type {Record<string, any>} */
+    const out = {}
+    for (const tab of catalog.tabs ?? []) for (const g of tab.groups ?? []) for (const s of g.sliders ?? []) out[s.id] = s
+    return out
+  })
+
+  // Replaces the catalog's grouped/paged Electricity sliders with one page from `sliderIds`.
+  const overridePages = $derived.by(() => {
+    const tab = inputTabs?.[CUSTOM_GC_TAB]
+    if (!tab) return null
+    const sliders = []
+    for (const id of tab.sliderIds) {
+      const def = sliderDefs[id]
+      if (!def) { console.error(`inputTabs.${CUSTOM_GC_TAB}: slider "${id}" not found in the current catalog`); continue }
+      sliders.push(def)
+    }
+    return [{ id: `inputTabs:${CUSTOM_GC_TAB}`, label: tab.label, sliders }]
+  })
+
   let pageIndex = $state(0)
   const pages = $derived.by(() => {
+    // Overridden Electricity tab: one page, no pager. customGcPage isn't appended here — it needs the
+    // group pagination this branch skips.
+    if (current?.id === CUSTOM_GC_TAB && overridePages) return overridePages
     const real = current?.groups ?? []
     const extra = real.length === 0
       ? []
@@ -202,12 +229,6 @@
   // saved slot accepts, skips (missing) or skips (out of range) each value here — never clamps
   // silently. Values are written one `oninput` call at a time; App debounces them into a single
   // POST /values.
-  const sliderDefs = $derived.by(() => {
-    /** @type {Record<string, any>} */
-    const out = {}
-    for (const tab of catalog.tabs ?? []) for (const g of tab.groups ?? []) for (const s of g.sliders ?? []) out[s.id] = s
-    return out
-  })
   $effect(() => {
     registerScenarioSource({
       read: () => ({ scenario: catalog?.scenario ?? null, values: { ...sliderValues } }),
