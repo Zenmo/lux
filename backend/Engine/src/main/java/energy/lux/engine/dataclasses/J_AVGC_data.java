@@ -39,7 +39,7 @@ public class J_AVGC_data {
     double avgCompanyHeatConsumption_kWhpm2;
 
     //Heating assets
-    double avgCOPHeatpump;
+    double avgLowTempHeatGridHPCOP;
     double avgEfficiencyHeatpump_fr;
     double avgOutputTemperatureElectricHeatpump_degC;
     double avgOutputTemperatureHybridHeatpump_degC;

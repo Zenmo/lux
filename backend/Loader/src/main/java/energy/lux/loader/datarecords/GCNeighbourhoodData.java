@@ -14,6 +14,7 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	double surfaceAreaLand_ha;
 	double surfaceAreaWater_ha;
 	String municipalityName;
+	String municipalityCode;
 
 	//Area & address
 	//String mostCommonPostcode;
@@ -29,7 +30,7 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	//OL_HeatStrategy heatStrategy // ???
 	
 	//Population & housing
-	int households;
+	int nbOfHouseholds;
 	int nbOfGasFreeHomes;
 	int nbOfGasHomes;
 	int nbOfSolarHomes;
@@ -109,6 +110,26 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	int numberOfEVTrucks;
 	int nbOfOtherFuelCars; //??
 	int nbOfMotorcycles; // ??
+
+	//Vehicles - electric
+	int nbOfElectricCars;
+	int nbOfElectricVans;
+	int nbOfElectricTrucks;
+
+	//Vehicles - hydrogen
+	int nbOfHydrogenCars;
+	int nbOfHydrogenVans;
+	int nbOfHydrogenTrucks;
+
+	//Vehicles - diesel
+	int nbOfDieselCars;
+	int nbOfDieselVans;
+	int nbOfDieselTrucks;
+
+	//Vehicles - hybrid
+	int nbOfHybridCars;
+	int nbOfHybridVans;
+	int nbOfHybridTrucks;
 
 	//Bedrijfswagens uncertainty range ( ????)
 	//int bestelautosOndergrens;
