@@ -6,14 +6,15 @@ import energy.lux.engine.GridNode
 import energy.lux.engine.gis.GIS_Building
 import energy.lux.engine.gis.GIS_Object
 import energy.lux.engine.gridconnections.GridConnection
+import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.utils.GISUtil
 import energy.lux.loader.GISBuilder
+import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CompanyCatalog
 import energy.lux.uiservices.catalog.SliderCatalog
 import energy.lux.uiservices.customgc.CustomGcService
-import energy.lux.uiservices.results.RapidRunSerializer
 
 /**
  * Service layer of the API.
@@ -69,16 +70,18 @@ open class SimulationSession(
             is ResultsScopeRequest.Coop -> coopResults(request.id, request.memberIds)
         }
 
-    /** The whole area. Built by `toUiMap`, so this payload is the legacy `GET /results` one, typed. */
+    /** The whole area. Built by `resultsMapper`, so this payload is typed. */
     private fun modelResults(): ResultsData {
-        val payload = synchronized(this) { serializer.toUiMap(em, scenarioLabel()) }
+        val results = synchronized(this) {
+            resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues)
+        }
         val scope = ResultsScope(
             kind = ResultsScope.MODEL,
             label = label,
             // The original draws connection and total costs at GRIDCONNECTION scope only.
             notApplicable = arrayOf("connectionCosts", "totalCosts"),
         )
-        return ResultsDataMapper.toResultsData(payload, scenario, scope)
+        return ResultsDataMapper.toResultsData(results, scenario, scope)
     }
 
     /**
@@ -89,24 +92,33 @@ open class SimulationSession(
      * peaks against its collective peak, and for a group of one those are the same number by definition.
      */
     private fun connectionResults(gridConnectionId: String): ResultsData {
-        val payload = synchronized(this) {
-            val gc = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
+        val results = synchronized(this) {
+            val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
+                ?: em.pop_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
                 ?: throw IllegalArgumentException("unknown gridConnection: $gridConnectionId")
-            val r = gc.rapidRunData
+            val rapidRunData = gridConnection.rapidRunData
                 ?: throw IllegalArgumentException("gridConnection has no rapid-run results: $gridConnectionId")
-            LinkedHashMap<String, Any?>().apply {
-                put("engineVersion", ENGINE_VERSION)
-                put("timeParameters", serializer.timeParameters(em))
-                put("kpis", serializer.rapidRunKpis(r))
-                putAll(serializer.scopeBlocks(em, r))
-                // The GRIDCONNECTION-only cost pair, merged onto the energy/capexOpex block scopeBlocks built.
-                @Suppress("UNCHECKED_CAST")
-                val costs = get("costs") as? MutableMap<String, Any?>
-                val gcCosts = serializer.connectionScopeCosts(em, r)
-                costs?.put("connection", gcCosts["connection"])
-                costs?.put("total", gcCosts["total"])
-                put("gelijktijdigheid", serializer.simultaneity(r))
-            }
+            val timeParameters = em.p_timeParameters
+            val timeStep_h = timeParameters?.timeStep_h ?: 0.25
+
+            ResultsResponse(
+                scenario = scenario,
+                engineVersion = ENGINE_VERSION,
+                timeParameters = builder.timeParametersDto(em),
+                kpis = builder.rapidRunResultsKpisDto(rapidRunData),
+                yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
+                summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
+                winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+                sankey = builder.sankeyDto(rapidRunData),
+                netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
+                batteries = if (timeParameters != null) builder.batteriesDto(rapidRunData, timeParameters) else null,
+                co2 = builder.co2Dto(em, rapidRunData),
+                costs = builder.gcCostsDto(em, rapidRunData),
+                assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
+                gto = null,
+                gelijktijdigheid = builder.modelGelijktijdigheidDto(rapidRunData),
+                gridConnections = emptyList(),
+            )
         }
         val scope = ResultsScope(
             kind = ResultsScope.GC,
@@ -115,7 +127,7 @@ open class SimulationSession(
             memberIds = arrayOf(gridConnectionId),
             notApplicable = arrayOf("gto", "gridConnections"),
         )
-        return ResultsDataMapper.toResultsData(payload, scenario, scope)
+        return ResultsDataMapper.toResultsData(results, scenario, scope)
     }
 
     /**
@@ -127,7 +139,7 @@ open class SimulationSession(
      * this scope, so unlike a single connection it is emitted.
      */
     private fun coopResults(buildingId: String?, memberIds: List<String>): ResultsData {
-        val payload = synchronized(this) {
+        val (results, memberSlicesArray) = synchronized(this) {
             val byId = em.c_gridConnections.associateBy { it.p_gridConnectionID }
             val members = memberIds.distinct().map {
                 byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
@@ -137,28 +149,35 @@ open class SimulationSession(
             }
             val coop = em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters)
             try {
-                val r = coop.v_rapidRunData
-                LinkedHashMap<String, Any?>().apply {
-                    put("engineVersion", ENGINE_VERSION)
-                    put("timeParameters", serializer.timeParameters(em))
-                    put("kpis", serializer.rapidRunKpis(r))
-                    putAll(serializer.scopeBlocks(em, r))
-                    // The COOP's own GTO, not the model's: the model one sums every connection in the area,
-                    // which for a three-connection building would report the whole area as "the sum of the
-                    // individual peaks" and make the saving look enormous. Measured on Bedrijventerrein
-                    // before this was fixed: 4 796.9 kW reported where the members total 11.7 kW.
-                    put("gto", serializer.coopGto(coop, r, em.p_timeParameters).apply {
-                        put("scope", "COOP")
-                        put("memberCount", members.size)
-                    })
-                    put("gelijktijdigheid", serializer.simultaneity(r))
-                    // Each member's OWN week slices, so the results column can split the profile charts per
-                    // connection. Read INSIDE the same synchronized block and from the same accumulators the
-                    // coop's own slices come from, so the parts and the whole are one run's numbers; read in
-                    // `memberIds` order so slot i is the same connection on every redraw (the palette is
-                    // assigned by position, and a colour that moves when the selection changes is a lie).
-                    put("members", serializer.memberSlices(members))
-                }
+                val rapidRunData = coop.v_rapidRunData
+                val timeParameters = em.p_timeParameters
+                val timeStep_h = timeParameters?.timeStep_h ?: 0.25
+                val gto = if (timeParameters != null) builder.coopGtoDto(coop, rapidRunData, timeParameters) else null
+                val gtoWithCoopScope = gto?.copy(
+                    scope = "COOP",
+                    memberCount = members.size,
+                )
+                val memberSlices = memberSlices(members)
+
+                val resultsResponse = ResultsResponse(
+                    scenario = scenario,
+                    engineVersion = ENGINE_VERSION,
+                    timeParameters = builder.timeParametersDto(em),
+                    kpis = builder.rapidRunResultsKpisDto(rapidRunData),
+                    yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
+                    summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
+                    winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+                    sankey = builder.sankeyDto(rapidRunData),
+                    netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
+                    batteries = if (timeParameters != null) builder.batteriesDto(rapidRunData, timeParameters) else null,
+                    co2 = builder.co2Dto(em, rapidRunData),
+                    costs = builder.modelCostsDto(em, rapidRunData),
+                    assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
+                    gto = gtoWithCoopScope,
+                    gelijktijdigheid = builder.modelGelijktijdigheidDto(rapidRunData),
+                    gridConnections = emptyList(),
+                )
+                resultsResponse to memberSlices
             } finally {
                 // Leave no trace, the same two steps `RapidRunSerializer.coopDetailMap` takes: remove the coop
                 // from the population (which also reverses `gc.c_parentCoops`) AND from `c_actors`, which
@@ -175,7 +194,37 @@ open class SimulationSession(
             memberIds = memberIds.distinct().toTypedArray(),
             notApplicable = arrayOf("connectionCosts", "totalCosts", "gridConnections"),
         )
-        return ResultsDataMapper.toResultsData(payload, scenario, scope)
+        return ResultsDataMapper.toResultsData(results, scenario, scope, memberSlicesArray)
+    }
+
+    private fun memberSlices(members: List<GridConnection>): Array<MemberSlices> =
+        members.map { memberConnection ->
+            val memberRapidRun = memberConnection.rapidRunData
+            val summer = memberRapidRun?.let {
+                val productionAccumulator = it.am_summerWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
+                val consumptionAccumulator = it.am_summerWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
+                WeekSlice(production_kW = productionAccumulator?.timeSeries_kW?.toTypedArray(), consumption_kW = consumptionAccumulator?.timeSeries_kW?.toTypedArray())
+            } ?: WeekSlice()
+            val winter = memberRapidRun?.let {
+                val productionAccumulator = it.am_winterWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
+                val consumptionAccumulator = it.am_winterWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
+                WeekSlice(production_kW = productionAccumulator?.timeSeries_kW?.toTypedArray(), consumption_kW = consumptionAccumulator?.timeSeries_kW?.toTypedArray())
+            } ?: WeekSlice()
+            MemberSlices(
+                id = memberConnection.p_gridConnectionID,
+                label = memberLabel(memberConnection),
+                summerWeek = summer,
+                winterWeek = winter,
+            )
+        }.toTypedArray()
+
+    private fun memberLabel(gridConnection: GridConnection): String {
+        val owner = gridConnection.p_ownerID
+        val ownerIsName = !owner.isNullOrBlank() && owner != gridConnection.p_gridConnectionID
+        if (ownerIsName) return owner
+        val address = gridConnection.p_address?.address
+        if (!address.isNullOrBlank()) return address
+        return if (!owner.isNullOrBlank()) owner else gridConnection.p_gridConnectionID
     }
 
     /** See [energy.lux.endpoints.ResultsEndpoint]. */
@@ -234,7 +283,7 @@ open class SimulationSession(
     private fun addCustomGc(request: CustomGcRequest): String {
         val gridNodeId = request.gridNodeId
             ?: throw IllegalArgumentException("add needs a gridNodeId — the transformer to connect to")
-        val gc = when (request.kind) {
+        val gridConnection = when (request.kind) {
             "SOLARFARM" -> {
                 val ring = request.polygon
                     .filter { it.size >= 2 }
@@ -248,7 +297,7 @@ open class SimulationSession(
                 "unknown kind: ${request.kind} (use SOLARFARM|WINDFARM|BATTERY)"
             )
         }
-        return gc.p_gridConnectionID
+        return gridConnection.p_gridConnectionID
     }
 
     private fun requireLat(request: CustomGcRequest): Double =
@@ -263,45 +312,10 @@ open class SimulationSession(
         }
         return CustomGcResponse(
             scenario = scenario,
-            assets = customGcs.list().map { entry ->
-                CustomGcEntry(
-                    id = entry.stringOrNull("id") ?: "",
-                    kind = entry.stringOrNull("kind") ?: "",
-                    name = entry.stringOrNull("name") ?: "",
-                )
-            },
-            settings = settings?.let(::customGcSettings),
+            assets = customGcs.list(),
+            settings = settings,
         )
     }
-
-    private fun customGcSettings(raw: Map<*, *>): CustomGcSettings = CustomGcSettings(
-        id = raw.stringOrNull("id") ?: "",
-        kind = raw.stringOrNull("kind") ?: "",
-        name = raw.stringOrNull("name") ?: "",
-        gridNodeId = raw.stringOrNull("gridNodeId"),
-        readouts = (raw["readouts"] as? Map<*, *>).orEmpty()
-            .mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toDouble() } } }
-            .toMap(),
-        controls = (raw["controls"] as? List<*>).orEmpty()
-            .filterIsInstance<Map<*, *>>()
-            .map { control ->
-                CustomGcControl(
-                    id = control.stringOrNull("id") ?: "",
-                    label = control.stringOrNull("label") ?: "",
-                    kind = control.stringOrNull("kind") ?: "SLIDER",
-                    unit = control.stringOrNull("unit") ?: "",
-                    min = control.doubleOrZero("min"),
-                    max = control.doubleOrZero("max"),
-                    step = control.doubleOrZero("step"),
-                    value = control.doubleOrZero("value"),
-                    options = (control["options"] as? List<*>).orEmpty().filterIsInstance<String>(),
-                )
-            },
-    )
-
-    private fun Map<*, *>?.stringOrNull(key: String): String? = this?.get(key) as? String
-
-    private fun Map<*, *>?.doubleOrZero(key: String): Double = (this?.get(key) as? Number)?.toDouble() ?: 0.0
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */
     open fun getGeo(): GeoResponse = synchronized(this) {
@@ -611,8 +625,7 @@ open class SimulationSession(
     }
 
     private companion object {
-        /** Stateless — it holds only a Jackson mapper, and nothing here uses its Jackson path. */
-        val serializer = RapidRunSerializer()
+        val builder = ResultsBuilder()
 
         /** The same literal `toUiMap` writes, so every scope reports the same engine build. */
         const val ENGINE_VERSION = "zero-headless-phase2"
