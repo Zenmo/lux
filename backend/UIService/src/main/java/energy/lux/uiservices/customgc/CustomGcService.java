@@ -485,19 +485,57 @@ public final class CustomGcService {
         }
     }
 
-    private static CustomGcControl slider(String identifier, String label, String unit,
-                                          double min, double max, double step, double value) {
-        return new CustomGcControl(identifier, label, "SLIDER", unit, min, max, step,
-                Double.isFinite(value) ? value : min, List.of());
+    private static CustomGcControl slider(
+            String identifier,
+            String label,
+            String unit,
+            double min,
+            double max,
+            double step,
+            double value
+    ) {
+        return new CustomGcControl(
+                identifier,
+                label,
+                "SLIDER",
+                unit,
+                min,
+                max,
+                step,
+                Double.isFinite(value) ? value : min,
+                List.of()
+        );
     }
 
-    private static CustomGcControl checkbox(String identifier, String label, boolean value) {
-        return new CustomGcControl(identifier, label, "CHECKBOX", "", 0.0, 1.0, 1.0,
-                value ? 1.0 : 0.0, List.of());
+    private static CustomGcControl checkbox(
+            String identifier,
+            String label,
+            boolean value
+    ) {
+        return new CustomGcControl(
+                identifier,
+                label,
+                "CHECKBOX",
+                "",
+                0.0,
+                1.0,
+                1.0,
+                value ? 1.0 : 0.0,
+                List.of()
+        );
     }
 
     private static CustomGcControl enumControl(String identifier, String label, List<String> options, int index) {
-        return new CustomGcControl(identifier, label, "ENUM", "", 0.0, options.size() - 1.0, 1.0,
-                (double) index, options);
+        return new CustomGcControl(
+                identifier,
+                label,
+                "ENUM",
+                "",
+                0.0,
+                options.size() - 1.0,
+                1.0,
+                (double) index,
+                options
+        );
     }
 }
