@@ -1,9 +1,6 @@
 <script lang="ts">
   import { App } from 'lux-frontend'
+  import DemoLogo from './DemoLogo.svelte'
 </script>
 
-<!--
-    Project-specific components can be injected
-    into the shared layout here in the future.
--->
-<App />
+<App logos={[DemoLogo,]} />
