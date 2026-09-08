@@ -19,6 +19,7 @@
   import Skeleton from './components/common/Skeleton.svelte'
   import Onboarding from './components/common/Onboarding.svelte'
   import AppHeader from './components/header/AppHeader.svelte'
+  import { configureResults } from './results'
   import { sunClock } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
   import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
@@ -39,7 +40,10 @@
     isSingleClick } from './customGc.svelte'
 
   /** @type {import('./render-options').LuxRenderOptions} */
-  let { logos = [] } = $props()
+  let { logos = [], chartSelection = undefined } = $props()
+
+  // svelte-ignore state_referenced_locally -- read once, not meant to change at runtime
+  configureResults({ chartSelection })
 
   initTheme()
   initLang()
