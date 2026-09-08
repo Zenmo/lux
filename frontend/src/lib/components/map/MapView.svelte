@@ -65,9 +65,11 @@
   // their tiles load.
   // `grijs` has no button in the map bar, but is still a valid `basemap` value (accepted from the
   // `lux-basemap` localStorage key) — this table is the implementation, the bar is just the storefront.
+  const CARTO_KEY = 'cb1_2upx_1_25b9721e7851c99b94533e0a'
+  const cartoTiles = (style) => ['a', 'b'].map((s) => `https://${s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}.png?key=${CARTO_KEY}`)
   const BASES = {
-    dark:      { tiles: ['https://a.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png'], attr: '© OpenStreetMap © CARTO', bg: '#0a0d12', dim: 0.85 },
-    light:     { tiles: ['https://a.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png'], attr: '© OpenStreetMap © CARTO', bg: '#dfe4ea', dim: 1 },
+    dark:      { tiles: cartoTiles('dark_nolabels'), attr: '© OpenStreetMap © CARTO', bg: '#0a0d12', dim: 0.85 },
+    light:     { tiles: cartoTiles('light_nolabels'), attr: '© OpenStreetMap © CARTO', bg: '#dfe4ea', dim: 1 },
     grijs:     { tiles: ['https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png'], attr: t('map.attr.pdokGrey'), bg: '#e8e5dd', dim: 1 },
     luchtfoto: { tiles: ['https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_ortho25/EPSG:3857/{z}/{x}/{y}.jpeg'], attr: t('map.attr.pdokAerial'), bg: '#c2c6b6', dim: 1 },
   }
