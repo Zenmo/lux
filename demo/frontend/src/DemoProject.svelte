@@ -3,4 +3,4 @@
   import DemoLogo from './DemoLogo.svelte'
 </script>
 
-<App logos={[DemoLogo,]} />
+<App logos={[DemoLogo]} chartSelection={{ economic: [] }} />
