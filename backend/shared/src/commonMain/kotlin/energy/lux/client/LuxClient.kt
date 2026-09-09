@@ -1,12 +1,16 @@
 package energy.lux.client
 
 import energy.lux.dto.Buildings3dResponse
+import energy.lux.dto.CompanyRequest
+import energy.lux.dto.CompanyResponse
+import energy.lux.dto.CompanyUpdateResponse
 import energy.lux.dto.CoopRequest
 import energy.lux.dto.CoopResponse
 import energy.lux.dto.CustomGcRequest
 import energy.lux.dto.CustomGcResponse
 import energy.lux.dto.DatasetList
 import energy.lux.dto.GeoResponse
+import energy.lux.dto.TripConfigRequest
 import energy.lux.dto.RapidRunResult
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsResponse
@@ -220,6 +224,70 @@ abstract class LuxClient<T : RapidRunResult>(
             throw Exception("HTTP error! status: ${response.status}")
         }
         return json.decodeFromString(GeoResponse.serializer(), response.bodyAsText())
+    }
+
+    /**
+     * The company screen's per-connection control catalogue.
+     * See [energy.lux.endpoints.CompanyGetEndpoint].
+     */
+    suspend fun fetchCompany(dataset: String, id: String): CompanyResponse {
+        val response = http.request("$baseUrl/company") {
+            parameter("dataset", dataset)
+            parameter("id", id)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(CompanyResponse.serializer(), response.bodyAsText())
+    }
+
+    /**
+     * Apply company-control values to ONE connection and recompute once.
+     * See [energy.lux.endpoints.CompanyPostEndpoint].
+     *
+     * `controlIds`/`values` are parallel arrays (not a `Map`) so plain JS arrays work — see
+     * [fetchCoopResultsData] for why a `Map`/`List` parameter would not. The trip configurator's 7x24
+     * grid rides on the separate `trip*` keys because `values` is number-only by contract.
+     * All-`null` trip keys mean no trip change; `tripReset = true` puts every vehicle back on its
+     * original trip tracker.
+     */
+    suspend fun postCompany(
+        dataset: String,
+        id: String,
+        controlIds: Array<String> = emptyArray(),
+        values: Array<Double> = emptyArray(),
+        tripVehicleType: String? = null,
+        tripMatrix: Array<Array<Boolean>>? = null,
+        tripWeeklyKm: Double? = null,
+        tripDailyDistinction: Boolean? = null,
+        tripActiveDays: Array<String>? = null,
+        tripReset: Boolean? = null,
+    ): CompanyUpdateResponse {
+        val valueMap = controlIds.indices
+            .filter { it < values.size }
+            .associate { controlIds[it] to values[it] }
+        val tripConfig = if (tripReset == true) {
+            TripConfigRequest(reset = true)
+        } else if (tripVehicleType != null || tripMatrix != null) {
+            TripConfigRequest(
+                vehicleType = tripVehicleType,
+                matrix = tripMatrix?.map { it.toList() },
+                weeklyTravelDistance_km = tripWeeklyKm,
+                dailyDistinction = tripDailyDistinction,
+                activeDays = tripActiveDays?.toList(),
+            )
+        } else null
+        val payload = CompanyRequest(id = id, values = valueMap, tripConfig = tripConfig).toJsonString()
+        val response = http.request("$baseUrl/company") {
+            method = HttpMethod.Post
+            parameter("dataset", dataset)
+            contentType(ContentType.Application.Json)
+            setBody(payload)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(CompanyUpdateResponse.serializer(), response.bodyAsText())
     }
 
     /** See [energy.lux.endpoints.Buildings3dEndpoint]. Only call this when the 3D view is actually on. */
