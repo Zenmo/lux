@@ -1,6 +1,8 @@
 package energy.lux.server
 
 import energy.lux.endpoints.Buildings3dEndpoint
+import energy.lux.endpoints.CapacitySharingGetEndpoint
+import energy.lux.endpoints.CapacitySharingPostEndpoint
 import energy.lux.endpoints.CompanyGetEndpoint
 import energy.lux.endpoints.CompanyPostEndpoint
 import energy.lux.endpoints.CoopGetEndpoint
@@ -115,6 +117,8 @@ fun createHandler(
                 createSessionSpecificRouteHandler(sessions, CustomGcPostEndpoint()),
                 createSessionSpecificRouteHandler(sessions, CompanyGetEndpoint()),
                 createSessionSpecificRouteHandler(sessions, CompanyPostEndpoint()),
+                createSessionSpecificRouteHandler(sessions, CapacitySharingGetEndpoint()),
+                createSessionSpecificRouteHandler(sessions, CapacitySharingPostEndpoint()),
                 orElse bind fallback,
             )
         )

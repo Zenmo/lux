@@ -1,5 +1,10 @@
 package energy.lux.server
 
+import energy.lux.dto.CapacitySharingContract
+import energy.lux.dto.CapacitySharingControl
+import energy.lux.dto.CapacitySharingMutation
+import energy.lux.dto.CapacitySharingRequest
+import energy.lux.dto.CapacitySharingState
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
 import energy.lux.dto.ResultsScope
@@ -8,10 +13,12 @@ import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
+import energy.lux.service.SimulationSession
 import energy.lux.service.testSession
 import energy.lux.service.testSessionService
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.OPTIONS
+import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.NOT_FOUND
@@ -352,6 +359,164 @@ class ApiServerTest {
         )
 
         assertEquals(BAD_REQUEST, response.status)
+    }
+
+    @Test
+    fun getCapacitySharingReturnsTypedState() {
+        // Wiring + serialization only: a bare EnergyModel has no live connection metadata, so the real
+        // picture builder cannot run here. The contract calculations have their own test
+        // (CapacitySharingTest).
+        val session = capacitySharingSession(
+            state = CapacitySharingState(
+                controls = listOf(
+                    CapacitySharingControl(
+                        id = "cb_capacitySharingWeekendDistinction",
+                        kind = "checkbox",
+                        column = "none",
+                        defaultBoolean = false,
+                    )
+                ),
+                receivingPrompt = "Klik het bedrijf dat capaciteit gaat ontvangen",
+            )
+        )
+        val handler = createHandler(testSessionService(session.em, session = session))
+
+        val response = handler(Request(GET, "/capacity-sharing?dataset=businesspark"))
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"controls\""), body)
+        assertTrue(body.contains("cb_capacitySharingWeekendDistinction"), body)
+        assertTrue(body.contains("\"receivingPrompt\""), body)
+        assertTrue(body.contains("\"contracts\":[]"), body)
+        assertTrue(body.contains("\"hasContracts\":false"), body)
+        assertTrue(body.contains("\"flows\":[]"), body)
+    }
+
+    @Test
+    fun postCapacitySharingUnknownActionIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/capacity-sharing?dataset=businesspark")
+                .body("""{"action":"explode"}""")
+        )
+
+        assertEquals(BAD_REQUEST, response.status)
+        assertTrue(response.bodyString().contains("unknown action"), response.bodyString())
+    }
+
+    @Test
+    fun postCapacitySharingCreateWithoutIdsIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/capacity-sharing?dataset=businesspark")
+                .body("""{"action":"create"}""")
+        )
+
+        assertEquals(BAD_REQUEST, response.status)
+        assertTrue(response.bodyString().contains("missing gridConnection id"), response.bodyString())
+    }
+
+    @Test
+    fun postCapacitySharingIdenticalGcsAreGuarded() {
+        // The source's OWN guard (null or identical GCs) throws before any engine metadata is read,
+        // so this runs without a loaded model — and answers 400 with kind:"guard", not a 500.
+        val energyModel = EnergyModel()
+        val gridConnection = energyModel.add_pop_gridConnections()
+        gridConnection.p_gridConnectionID = "GC-1"
+        energyModel.c_gridConnections.add(gridConnection)
+        val handler = createHandler(testSessionService(energyModel))
+
+        val response = handler(
+            Request(POST, "/capacity-sharing?dataset=businesspark")
+                .body("""{"action":"create","receivingId":"GC-1","sendingId":"GC-1"}""")
+        )
+
+        assertEquals(BAD_REQUEST, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"kind\":\"guard\""), body)
+        assertTrue(body.contains("different"), body)
+    }
+
+    @Test
+    fun postCapacitySharingMalformedBodyIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/capacity-sharing?dataset=businesspark").body("not-json")
+        )
+
+        assertEquals(BAD_REQUEST, response.status)
+    }
+
+    @Test
+    fun postCapacitySharingClearAnswersMutation() {
+        // Route wiring for the mutating path: the rapid run behind a real clear needs a loaded model,
+        // so the session is stubbed the way FixtureSession stubs the results read.
+        val session = capacitySharingSession(
+            mutation = CapacitySharingMutation(state = CapacitySharingState(hasContracts = false))
+        )
+        val handler = createHandler(testSessionService(session.em, session = session))
+
+        val response = handler(
+            Request(POST, "/capacity-sharing?dataset=businesspark")
+                .body("""{"action":"clear"}""")
+        )
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"hasContracts\":false"), body)
+        assertTrue(body.contains("\"results\""), body)
+    }
+
+    @Test
+    fun postCapacitySharingCreateAnswersMutation() {
+        val contract = CapacitySharingContract(
+            receivingId = "A",
+            sendingId = "B",
+            deliveryOrFeedin = 2,
+            mode = "Beide",
+            weekendDistinction = false,
+        )
+        val session = capacitySharingSession(
+            mutation = CapacitySharingMutation(
+                state = CapacitySharingState(contracts = listOf(contract), hasContracts = true),
+                contract = contract,
+            )
+        )
+        val handler = createHandler(testSessionService(session.em, session = session))
+
+        val response = handler(
+            Request(POST, "/capacity-sharing?dataset=businesspark")
+                .body("""{"action":"create","receivingId":"A","sendingId":"B"}""")
+        )
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"receivingId\":\"A\""), body)
+        assertTrue(body.contains("\"contracts\""), body)
+    }
+
+    /**
+     * A session that answers the capacity-sharing read and writes from fixtures. A bare [EnergyModel]
+     * has no live connection metadata, so the real picture builder cannot run here — the contract
+     * calculations behind it have their own test
+     * ([energy.lux.uiservices.catalog.CapacitySharingTest]).
+     */
+    private fun capacitySharingSession(
+        energyModel: EnergyModel = EnergyModel(),
+        state: CapacitySharingState = CapacitySharingState(),
+        mutation: CapacitySharingMutation = CapacitySharingMutation(state = state),
+    ): SimulationSession {
+        val base = testSession(energyModel)
+        return object : SimulationSession(base.em, base.catalog, base.dataset, base.residential, base.label) {
+            override fun getCapacitySharing(): CapacitySharingState = state
+            override fun createCapacitySharingContract(request: CapacitySharingRequest): CapacitySharingMutation =
+                mutation
+            override fun clearCapacitySharingContracts(): CapacitySharingMutation = mutation
+        }
     }
 
     private fun sessionsWith(session: FixtureSession) =
