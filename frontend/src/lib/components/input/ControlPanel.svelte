@@ -131,14 +131,14 @@
   const BLOCK_STARTS_AT_SLIDER = new Set(['company_vans_electric_pct'])
   const LOCAL_SECTION_PAGE = 'el_collective'
 
-  const CUSTOM_GC_TAB = 'electricity'
+  const ELECTRICITY_TAB_ID = 'electricity'
   const CUSTOM_GC_PAGE_TITLE = {
     SOLARFARM: () => t('customgc.page.SOLARFARM'),
     WINDFARM: () => t('customgc.page.WINDFARM'),
     BATTERY: () => t('customgc.page.BATTERY'),
   }
   const customGcPage = $derived(
-    customGcSettings && current?.id === CUSTOM_GC_TAB
+    customGcSettings && current?.id === ELECTRICITY_TAB_ID
       ? {
         id: `customgc:${customGcSettings.id}`,
         label: (CUSTOM_GC_PAGE_TITLE[customGcSettings.kind] ?? (() => customGcSettings.name))(),
@@ -157,28 +157,35 @@
 
   // Replaces the catalog's grouped/paged Electricity sliders with one page from `sliderIds`.
   const overridePages = $derived.by(() => {
-    const tab = inputTabs?.[CUSTOM_GC_TAB]
+    const tab = inputTabs?.[ELECTRICITY_TAB_ID]
     if (!tab) return null
     const sliders = []
     for (const id of tab.sliderIds) {
       const def = sliderDefs[id]
-      if (!def) { console.error(`inputTabs.${CUSTOM_GC_TAB}: slider "${id}" not found in the current catalog`); continue }
+      if (!def) { console.error(`inputTabs.${ELECTRICITY_TAB_ID}: slider "${id}" not found in the current catalog`); continue }
       sliders.push(def)
     }
-    return [{ id: `inputTabs:${CUSTOM_GC_TAB}`, label: tab.label, sliders }]
+    return [{ id: `inputTabs:${ELECTRICITY_TAB_ID}`, label: tab.label, sliders }]
   })
 
-  let pageIndex = $state(0)
-  const pages = $derived.by(() => {
-    // Overridden Electricity tab: one page, no pager. customGcPage isn't appended here — it needs the
-    // group pagination this branch skips.
-    if (current?.id === CUSTOM_GC_TAB && overridePages) return overridePages
+  // The normal, catalog-driven pages for the active tab: one per group, plus any placeholder group not
+  // yet served, plus the custom-GC settings page when one applies. This is what every tab uses, unless
+  // `overridePages` above replaces it.
+  const defaultPages = $derived.by(() => {
     const real = current?.groups ?? []
     const extra = real.length === 0
       ? []
       : (PLACEHOLDER_PAGES[current?.id] ?? []).filter((p) => !real.some((g) => g.id === p.id))
     const base = extra.length ? [...real, ...extra] : real
     return customGcPage ? [...base, customGcPage] : base
+  })
+
+  let pageIndex = $state(0)
+  const pages = $derived.by(() => {
+    // customGcPage is never appended when overridePages applies — it needs the group pagination
+    // defaultPages builds, which this branch skips entirely.
+    if (current?.id === ELECTRICITY_TAB_ID && overridePages) return overridePages
+    return defaultPages
   })
   const page = $derived(pages[Math.min(pageIndex, pages.length - 1)])
   const pageNumber = $derived(pages.length ? Math.min(pageIndex, pages.length - 1) + 1 : 0)
@@ -195,10 +202,10 @@
     if (id === switchedTabForCustomGcId) return
     switchedTabForCustomGcId = id
     if (!id) return
-    if (!catalog.tabs?.some((tab) => tab.id === CUSTOM_GC_TAB)) return
+    if (!catalog.tabs?.some((tab) => tab.id === ELECTRICITY_TAB_ID)) return
     if (ehubSelected) onehub?.(false)
-    if (untrack(() => activeTab) !== CUSTOM_GC_TAB) {
-      activeTab = CUSTOM_GC_TAB
+    if (untrack(() => activeTab) !== ELECTRICITY_TAB_ID) {
+      activeTab = ELECTRICITY_TAB_ID
       pageIndex = 0
     }
   })
