@@ -2,7 +2,7 @@
 // is LIVE: sliders drive POST /values -> recompute -> updated KPIs/charts. When it isn't, App.svelte falls
 // back to the static frontend/public/data/*.json snapshots (read-only, no sliders).
 
-import { DefaultLuxClient } from 'lux-shared'
+import { DefaultLuxClient, capacitySharingRequestFromJs } from 'lux-shared'
 
 const API_BASE = (import.meta.env?.VITE_ENGINE_API ?? 'http://localhost:8080').replace(/\/$/, '')
 
@@ -166,8 +166,8 @@ export async function postCompany(dataset, id, values, tripConfig = null) {
  * the contracts this session created, and the per-connection capacity picture (own capacity vs. what the
  * contract added).
  */
-export function getCapacitySharing(dataset) {
-  return json(`${API_BASE}/capacity-sharing?dataset=${encodeURIComponent(dataset)}`)
+export async function getCapacitySharing(dataset) {
+  return JSON.parse((await client.fetchCapacitySharing(dataset)).toJsonString())
 }
 
 /**
@@ -175,18 +175,30 @@ export function getCapacitySharing(dataset) {
  * one rapid run; `{action:'clear'}` removes every contract. Unlike POST /coop this leaves state behind: a
  * contract is real capacity on both connections until it's cleared.
  *
- * The engine's refusals come back as JSON with their own message rather than an HTTP exception: a 400/422
- * resolves to `{ok:false, status, kind, error}` so the caller can show the engine's own sentence.
+ * When the engine rejects the request, the answer comes back as data rather than an HTTP
+ * exception: a rejection resolves to `{ok:false, status, kind, error}` so the caller can show the
+ * engine's error message.
  */
 export async function postCapacitySharing(dataset, body) {
-  const response = await fetch(`${API_BASE}/capacity-sharing?dataset=${encodeURIComponent(dataset)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  const payload = await response.json().catch(() => ({}))
-  if (!response.ok) return { ok: false, status: response.status, kind: payload.kind ?? 'unknown', error: payload.error ?? `${response.status} ${response.statusText}` }
-  return { ok: true, ...payload }
+  if (body?.action === 'clear') {
+    const response = await client.clearCapacitySharingContracts(dataset)
+    return mapCapacitySharingResponse(response)
+  }
+
+  const response = await client.createCapacitySharingContract(
+    dataset,
+    capacitySharingRequestFromJs(body),
+  )
+  return mapCapacitySharingResponse(response)
+}
+
+/**
+ * @param response {import("lux-shared").CapacitySharingPostResponse}
+ */
+function mapCapacitySharingResponse(response) {
+  const dto = JSON.parse(response.toJsonString())
+  if (!dto.ok) return { ok: false, status: dto.status, kind: dto.kind ?? 'unknown', error: dto.error ?? `${dto.status}` }
+  return { ok: true, ...dto.state, contract: dto.contract, results: dto.results }
 }
 
 export async function getCustomGcs(dataset, id) {
