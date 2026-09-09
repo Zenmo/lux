@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import energy.lux.dto.CustomGcControl;
 import energy.lux.dto.CustomGcRequest;
 import energy.lux.dto.CustomGcResponse;
+import energy.lux.dto.CustomGcSettings;
 import energy.lux.dto.GeoConnection;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
@@ -184,54 +185,54 @@ public class CustomGcTest {
     @Test
     void theSolarSettingsPageCarriesTheSourcesOwnRanges() {
         GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
-        Map<String, Object> settings = service.settings(energyModel, park.p_gridConnectionID);
+        CustomGcSettings settings = service.settings(energyModel, park.p_gridConnectionID);
 
         assertNotNull(settings);
-        assertEquals("SOLARFARM", settings.get("kind"));
-        assertEquals("Zonnepark 1", settings.get("name"));
+        assertEquals("SOLARFARM", settings.getKind());
+        assertEquals("Zonnepark 1", settings.getName());
         assertEquals(1.0, readout(settings, "area_ha"), AREA_TOLERANCE);
 
         double avg = energyModel.avgc_data.avgSolarFieldPower_kWppha();
-        Map<String, Object> perHectare = control(settings, CustomGcService.SOLAR_CAPACITY_KWPHA);
-        assertEquals((double) (int) (0.8 * avg), num(perHectare, "min"), 1e-9);
-        assertEquals((double) (int) (1.2 * avg), num(perHectare, "max"), 1e-9);
-        assertEquals(10.0, num(perHectare, "step"), 1e-9);
-        assertEquals(avg, num(perHectare, "value"), avg * AREA_TOLERANCE);
+        CustomGcControl perHectare = control(settings, CustomGcService.SOLAR_CAPACITY_KWPHA);
+        assertEquals((double) (int) (0.8 * avg), perHectare.getMin(), 1e-9);
+        assertEquals((double) (int) (1.2 * avg), perHectare.getMax(), 1e-9);
+        assertEquals(10.0, perHectare.getStep(), 1e-9);
+        assertEquals(avg, perHectare.getValue(), avg * AREA_TOLERANCE);
 
-        Map<String, Object> orientation = control(settings, CustomGcService.SOLAR_ORIENTATION);
-        assertEquals("ENUM", orientation.get("kind"));
-        assertEquals(List.of("Zuid (15°)", "Oost/West (35°)"), orientation.get("options"));
-        assertEquals(0.0, num(orientation, "value"), 1e-9, "a new park is south-facing");
+        CustomGcControl orientation = control(settings, CustomGcService.SOLAR_ORIENTATION);
+        assertEquals("ENUM", orientation.getKind());
+        assertEquals(List.of("Zuid (15°)", "Oost/West (35°)"), orientation.getOptions());
+        assertEquals(0.0, orientation.getValue(), 1e-9, "a new park is south-facing");
 
-        assertEquals("CHECKBOX", control(settings, CustomGcService.SOLAR_CURTAILMENT).get("kind"));
-        assertEquals(0.0, num(control(settings, CustomGcService.SOLAR_CURTAILMENT), "value"), 1e-9);
+        assertEquals("CHECKBOX", control(settings, CustomGcService.SOLAR_CURTAILMENT).getKind());
+        assertEquals(0.0, control(settings, CustomGcService.SOLAR_CURTAILMENT).getValue(), 1e-9);
     }
 
     @Test
     void theWindSettingsPageStopsAtTheLargestTurbineThatExists() {
         GridConnection windpark = service.addWindfarm(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
-        Map<String, Object> settings = service.settings(energyModel, windpark.p_gridConnectionID);
+        CustomGcSettings settings = service.settings(energyModel, windpark.p_gridConnectionID);
 
-        Map<String, Object> capacity = control(settings, CustomGcService.WIND_CAPACITY_MW);
-        assertEquals(0.1, num(capacity, "min"), 1e-9);
-        assertEquals(energyModel.avgc_data.largestWindTurbine_land_MW(), num(capacity, "max"), 1e-9);
-        assertEquals(7.5, num(capacity, "max"), 1e-9, "the AVGC default the source states");
-        assertEquals(1.0, num(capacity, "value"), 1e-9);
+        CustomGcControl capacity = control(settings, CustomGcService.WIND_CAPACITY_MW);
+        assertEquals(0.1, capacity.getMin(), 1e-9);
+        assertEquals(energyModel.avgc_data.largestWindTurbine_land_MW(), capacity.getMax(), 1e-9);
+        assertEquals(7.5, capacity.getMax(), 1e-9, "the AVGC default the source states");
+        assertEquals(1.0, capacity.getValue(), 1e-9);
     }
 
     @Test
     void theBatterySettingsPageCarriesTheSourcesOwnBounds() {
         GridConnection battery = service.addBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
-        Map<String, Object> settings = service.settings(energyModel, battery.p_gridConnectionID);
+        CustomGcSettings settings = service.settings(energyModel, battery.p_gridConnectionID);
 
-        Map<String, Object> storage = control(settings, CustomGcService.BATTERY_STORAGE_MWH);
-        assertEquals(0.2, num(storage, "min"), 1e-9);
-        assertEquals(20.0, num(storage, "max"), 1e-9);
-        assertEquals(energyModel.avgc_data.avgRatioBatteryCapacity_v_Power(), num(storage, "value"), 1e-9);
+        CustomGcControl storage = control(settings, CustomGcService.BATTERY_STORAGE_MWH);
+        assertEquals(0.2, storage.getMin(), 1e-9);
+        assertEquals(20.0, storage.getMax(), 1e-9);
+        assertEquals(energyModel.avgc_data.avgRatioBatteryCapacity_v_Power(), storage.getValue(), 1e-9);
 
-        Map<String, Object> algorithm = control(settings, CustomGcService.BATTERY_ALGORITHM);
-        assertEquals(List.of("Zelfverbruik", "Peak shaving", "Prijssturing"), algorithm.get("options"));
-        assertEquals(0.0, num(algorithm, "value"), 1e-9, "a new battery runs on self-consumption");
+        CustomGcControl algorithm = control(settings, CustomGcService.BATTERY_ALGORITHM);
+        assertEquals(List.of("Zelfverbruik", "Peak shaving", "Prijssturing"), algorithm.getOptions());
+        assertEquals(0.0, algorithm.getValue(), 1e-9, "a new battery runs on self-consumption");
     }
 
     @Test
@@ -278,8 +279,8 @@ public class CustomGcTest {
 
         service.apply(energyModel, park.p_gridConnectionID, Map.of(CustomGcService.SOLAR_CURTAILMENT, 1.0));
         assertTrue(park.f_isAssetManagementActive(I_CurtailManagement.class));
-        assertEquals(1.0, num(control(service.settings(energyModel, park.p_gridConnectionID),
-                CustomGcService.SOLAR_CURTAILMENT), "value"), 1e-9);
+        assertEquals(1.0, control(service.settings(energyModel, park.p_gridConnectionID),
+                CustomGcService.SOLAR_CURTAILMENT).getValue(), 1e-9);
 
         service.apply(energyModel, park.p_gridConnectionID, Map.of(CustomGcService.SOLAR_CURTAILMENT, 0.0));
         assertFalse(park.f_isAssetManagementActive(I_CurtailManagement.class));
@@ -298,8 +299,8 @@ public class CustomGcTest {
         assertEquals(capacity_kW, pv.getCapacityElectric_kW(), 1e-9);
         assertEquals(energyModel.pp_PVProduction15DegEastWest_fr, pv.getProfilePointer());
         assertEquals(OL_PVOrientation.EASTWEST, park.v_liveAssetsMetaData.PVOrientation);
-        assertEquals(1.0, num(control(service.settings(energyModel, park.p_gridConnectionID),
-                CustomGcService.SOLAR_ORIENTATION), "value"), 1e-9);
+        assertEquals(1.0, control(service.settings(energyModel, park.p_gridConnectionID),
+                CustomGcService.SOLAR_ORIENTATION).getValue(), 1e-9);
     }
 
     @Test
@@ -324,8 +325,8 @@ public class CustomGcTest {
 
         service.apply(energyModel, battery.p_gridConnectionID, Map.of(CustomGcService.BATTERY_ALGORITHM, 1.0));
         assertTrue(battery.f_getBatteryManagement() instanceof J_BatteryManagementPeakShaving);
-        assertEquals(1.0, num(control(service.settings(energyModel, battery.p_gridConnectionID),
-                CustomGcService.BATTERY_ALGORITHM), "value"), 1e-9);
+        assertEquals(1.0, control(service.settings(energyModel, battery.p_gridConnectionID),
+                CustomGcService.BATTERY_ALGORITHM).getValue(), 1e-9);
 
         service.apply(energyModel, battery.p_gridConnectionID, Map.of(CustomGcService.BATTERY_ALGORITHM, 2.0));
         assertTrue(battery.f_getBatteryManagement() instanceof J_BatteryManagementPrice);
@@ -537,18 +538,17 @@ public class CustomGcTest {
         return n;
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> control(Map<String, Object> settings, String id) {
-        for (Object raw : (List<Object>) settings.get("controls")) {
-            Map<String, Object> control = (Map<String, Object>) raw;
-            if (id.equals(control.get("id"))) return control;
+    private static CustomGcControl control(CustomGcSettings settings, String id) {
+        for (CustomGcControl control : settings.getControls()) {
+            if (id.equals(control.getId())) return control;
         }
         throw new AssertionError("no control " + id + " on this settings page");
     }
 
-    @SuppressWarnings("unchecked")
-    private static double readout(Map<String, Object> settings, String key) {
-        return ((Number) ((Map<String, Object>) settings.get("readouts")).get(key)).doubleValue();
+    private static double readout(CustomGcSettings settings, String key) {
+        Double value = settings.getReadouts().get(key);
+        if (value == null) throw new AssertionError("no readout " + key + " on this settings page");
+        return value;
     }
 
     private static double num(Map<String, Object> control, String key) {
