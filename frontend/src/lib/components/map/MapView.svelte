@@ -65,7 +65,7 @@
   // their tiles load.
   // `grijs` has no button in the map bar, but is still a valid `basemap` value (accepted from the
   // `lux-basemap` localStorage key) — this table is the implementation, the bar is just the storefront.
-  const CARTO_KEY = 'cb1_2upx_1_25b9721e7851c99b94533e0a'
+  const CARTO_KEY = import.meta.env?.VITE_CARTO_KEY
   const cartoTiles = (style) => ['a', 'b'].map((s) => `https://${s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}.png?key=${CARTO_KEY}`)
   const BASES = {
     dark:      { tiles: cartoTiles('dark_nolabels'), attr: '© OpenStreetMap © CARTO', bg: '#0a0d12', dim: 0.85 },
