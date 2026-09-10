@@ -13,6 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class HeatInputs {
+    /// List of Input Objects
+    private List<InputDef> inputObjects;
     /// Ordered Lists for Input Consistency. Mutated in place by the effects. TODO: Also some things are seeded instead now?
     // houses-without-HP first, then houses-with-HP.
     private List<GridConnection> orderedHeatingHouses;
@@ -26,7 +28,11 @@ public class HeatInputs {
     HeatInputs(EnergyModel em) {
         // Ordered Collections must be created before the Input Objects!
         createOrderedCollections(em);
-        createDefaultInputObjects(em);
+        this.inputObjects = createDefaultInputObjects(em);
+    }
+
+    public List<InputDef> getInputObjects() {
+        return this.inputObjects;
     }
 
     public void createOrderedCollections(EnergyModel em) {
@@ -42,10 +48,16 @@ public class HeatInputs {
 
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        List<InputDef> householdInputs = createHouseholdInputObjects(em);
-        inputObjects.addAll(householdInputs);
-        List<InputDef> companyInputs = createCompanyInputObjects(em);
-        inputObjects.addAll(companyInputs);
+        // Same gates as createOrderedCollections above, and for the same reason: a project without houses has
+        // nothing for the household inputs to read or change, and their ordered collections were never built.
+        if (!em.Houses.isEmpty()) {
+            List<InputDef> householdInputs = createHouseholdInputObjects(em);
+            inputObjects.addAll(householdInputs);
+        }
+        if (!em.UtilityConnections.isEmpty()) {
+            List<InputDef> companyInputs = createCompanyInputObjects(em);
+            inputObjects.addAll(companyInputs);
+        }
 
         return inputObjects;
     }
@@ -57,8 +69,14 @@ public class HeatInputs {
         inputObjects.addAll(heatingTypeSliders);
         InputDef aircoSlider = createHouseholdAircoSlider(houses);
         inputObjects.add(aircoSlider);
-        InputDef PTSlider = createHouseholdPTSlider(houses);
-        inputObjects.add(PTSlider);
+        // PT only exists where the project actually parameterises photothermal panels. The effect sizes the heat
+        // buffer as ... / p_avgPTPower_kWpm2 (HouseholdPTSlider:85), so at 0 it divides 0 by 0, writes NaN
+        // capacities and poisons every total downstream. AnyLogic shows the slider regardless and would produce
+        // the same NaN; showing it only where PT is real is a deliberate headless deviation.
+        if (em.avgc_data.p_avgPTPower_kWpm2 > 0) {
+            InputDef PTSlider = createHouseholdPTSlider(houses);
+            inputObjects.add(PTSlider);
+        }
         InputDef insulationSlider = createHouseholdInsulationSlider(houses);
         inputObjects.add(insulationSlider);
         return inputObjects;

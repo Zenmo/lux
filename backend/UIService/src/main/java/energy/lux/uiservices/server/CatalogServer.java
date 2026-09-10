@@ -8,6 +8,7 @@ import energy.lux.engine.optionlists.*;
 import energy.lux.loader.*;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.catalog.*;
+import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.results.RapidRunSerializer;
 import energy.lux.uiservices.scenario.*;
 import energy.lux.loader.temporary.LoaderRandom;
@@ -398,7 +399,7 @@ public final class CatalogServer {
                             BusinessparkScenario.applyScenario(fresh, scenario, new LoaderRandom.Seeded(BP_SCENARIO_SEED));
                             s.em = fresh;
                             modelWasReloaded = true;
-                            s.catalog = SliderCatalog.forProject(fresh, sessions.getDatasetSpec(s.dataset).getConfig());
+                            s.catalog = InputCatalog.forProject(fresh, sessions.getDatasetSpec(s.dataset).getConfig());
                             s.appliedValues.clear(); // manual edits do not survive a fresh reload
                             s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
                             // …and neither do capacity-sharing contracts: they lived on the OLD model's

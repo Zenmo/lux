@@ -2,6 +2,7 @@ package energy.lux.uiservices.inputs.engineinterfaces.mobility;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCHouse;
+import energy.lux.engine.gridconnections.GCPublicCharger;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
@@ -34,6 +35,21 @@ public class SmartChargingInput {
         }
         return chargingAttitudeToIndex(cur, false, CHARGING_OPTIONS);
     }
+    /**
+     * Current charging-strategy index of the public chargers (f_updateMobilitySliders_households:1485): the
+     * first ACTIVE charger sets the attitude; any active charger that differs makes it CUSTOM (Gevarieerd).
+     */
+    public static double chargingStrategyIndexPublicChargers(List<GCPublicCharger> chargers, List<String> CHARGING_OPTIONS) {
+        List<GCPublicCharger> active = PublicChargerSlider.activeChargers(chargers);
+        OL_ChargingAttitude cur = active.isEmpty() ? OL_ChargingAttitude.SIMPLE : active.get(0).f_getCurrentChargingType();
+        for (GCPublicCharger c : active) {
+            if (cur != OL_ChargingAttitude.CUSTOM && c.f_getCurrentChargingType() != cur) {
+                cur = OL_ChargingAttitude.CUSTOM;
+            }
+        }
+        return chargingAttitudeToIndex(cur, true, CHARGING_OPTIONS);
+    }
+
     private static double chargingAttitudeToIndex(OL_ChargingAttitude att, boolean isPublic, List<String> CHARGING_OPTIONS) {
         int sentinel = CHARGING_OPTIONS.size();
         if (att == null) return sentinel;

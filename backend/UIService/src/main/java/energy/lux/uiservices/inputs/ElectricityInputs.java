@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ElectricityInputs {
+    /// List of Input Objects
+    private List<InputDef> inputObjects;
     /// Names of Slider GridConnections
     private static final String MAIN_SOLAR_SLIDER_GC_ID   = "Main solarfarm slider";
     private static final String MAIN_WIND_SLIDER_GC_ID    = "Main windfarm slider";
@@ -27,7 +29,11 @@ public class ElectricityInputs {
     ElectricityInputs(EnergyModel em) {
         // Ordered Collections must be created before the Input Objects!
         createOrderedCollections(em);
-        createDefaultInputObjects(em);
+        this.inputObjects = createDefaultInputObjects(em);
+    }
+
+    public List<InputDef> getInputObjects() {
+        return this.inputObjects;
     }
 
     public void createOrderedCollections(EnergyModel em) {
@@ -45,10 +51,16 @@ public class ElectricityInputs {
 
         List<InputDef> GCProductionAndGridBatterySliders = createGCProductionAndGridBatteryInputObjects(em);
         inputObjects.addAll(GCProductionAndGridBatterySliders);
-        List<InputDef> householdInputs = createHouseholdInputObjects(em);
-        inputObjects.addAll(householdInputs);
-        List<InputDef> companyInputs = createCompanyInputObjects(em);
-        inputObjects.addAll(companyInputs);
+        // Same gates as createOrderedCollections above, and for the same reason: a project without houses has
+        // nothing for the household inputs to read or change, and their ordered collections were never built.
+        if (!em.Houses.isEmpty()) {
+            List<InputDef> householdInputs = createHouseholdInputObjects(em);
+            inputObjects.addAll(householdInputs);
+        }
+        if (!em.UtilityConnections.isEmpty()) {
+            List<InputDef> companyInputs = createCompanyInputObjects(em);
+            inputObjects.addAll(companyInputs);
+        }
 
         return inputObjects;
     }
@@ -59,14 +71,25 @@ public class ElectricityInputs {
         GCEnergyProduction solar = (GCEnergyProduction)findGCById(em, MAIN_SOLAR_SLIDER_GC_ID);
         GCEnergyProduction wind = (GCEnergyProduction)findGCById(em, MAIN_WIND_SLIDER_GC_ID);
         GCGridBattery battery = (GCGridBattery)findGCById(em, MAIN_BATTERY_SLIDER_GC_ID);
-        InputDef solarSlider = createDefaultSolarFieldSlider(solar);
-        InputDef windSlider = createDefaultWindParkSlider(wind);
-        InputDef batterySlider = createDefaultNeighbourhoodBatterySlider(battery);
-        inputObjects.add(solarSlider);
-        inputObjects.add(windSlider);
-        inputObjects.add(batterySlider);
-        InputDef GCProductionCurtailmentCheckbox = createGCProductionCurtailmentCheckbox(List.of(solar, wind));
-        inputObjects.add(GCProductionCurtailmentCheckbox);
+        if (solar != null) {
+            InputDef solarSlider = createDefaultSolarFieldSlider(solar);
+            inputObjects.add(solarSlider);
+        }
+        if (wind != null) {
+            InputDef windSlider = createDefaultWindParkSlider(wind);
+            inputObjects.add(windSlider);
+        }
+        if (battery != null) {
+            InputDef batterySlider = createDefaultNeighbourhoodBatterySlider(battery);
+            inputObjects.add(batterySlider);
+        }
+        List<GCEnergyProduction> productionSliderGCs = new ArrayList<>();
+        if (solar != null) productionSliderGCs.add(solar);
+        if (wind != null) productionSliderGCs.add(wind);
+        if (!productionSliderGCs.isEmpty()) {
+            InputDef GCProductionCurtailmentCheckbox = createGCProductionCurtailmentCheckbox(productionSliderGCs);
+            inputObjects.add(GCProductionCurtailmentCheckbox);
+        }
         return inputObjects;
     }
 
@@ -262,7 +285,7 @@ public class ElectricityInputs {
         return new InputDef(
                 "company_demand_reduction_pct",
                 "Besparing elektriciteitsverbruik",
-                "el_households",
+                "el_companies",
                 -50,
                 50,
                 1,

@@ -21,7 +21,7 @@ import java.util.*;
  * <p><b>The paradigm.</b> Every other screen addresses the whole area; this one addresses ONE grid connection —
  * "select a connection, then these controls and these results are that connection's" (issue #14, Ate's bullet
  * "sliders specifically for a single (company) GC"). The catalogue is therefore built PER GC and re-read after
- * every mutation, exactly like {@link SliderCatalog#toMap} is per model.
+ * every mutation, exactly like {@code InputCatalog.toMap} is per model.
  *
  * <p><b>Registry-driven, and honest about what is not there.</b> The remake's {@code UI_company} presentation
  * carries <b>43 controls</b>: 40 {@code <Control>} elements (the count G2 verified: REMAKE_SPEC §4.1) plus 3
@@ -255,7 +255,7 @@ public final class CompanyCatalog {
         // f_setDemandReductionSliderPresets: the three savings sliders share p_min/maxSavingsSliders_default.
         out.add(slider("sl_electricityDemandCompanyReduction", "Besparing elektriciteit", "%",
                 SAVINGS_MIN, SAVINGS_MAX, 1, CompanyEffects.electricitySavingsPct(gc), true, null,
-                "SliderEffects.setDemandReduction(em, v, [GC])"));
+                "ElectricityReductionIncreaseSlider.setDemandReduction(em, v, [GC])"));
         return out;
     }
 
@@ -276,7 +276,7 @@ public final class CompanyCatalog {
         out.add(heat);
         out.add(slider("sl_heatDemandCompanyReduction", "Besparing warmte", "%",
                 SAVINGS_MIN, SAVINGS_MAX, 1, CompanyEffects.heatSavingsPct(gc), true, null,
-                "SliderEffects.setHeatDemandReduction(em, v, [GC])"));
+                "HeatReductionIncreaseSlider.setHeatDemandReduction_pct(em, v, [GC])"));
         return out;
     }
 
@@ -284,7 +284,7 @@ public final class CompanyCatalog {
         List<Object> out = new ArrayList<>();
         out.add(slider("sl_mobilityDemandCompanyReduction", "Besparing transport", "%",
                 SAVINGS_MIN, SAVINGS_MAX, 1, CompanyEffects.transportSavingsPct(gc), true, null,
-                "SliderEffects.setMobilityDemandReduction(em, v, [GC])"));
+                "MobilityReductionIncreaseSlider.setMobilityDemandReduction_pct(em, v, [GC])"));
         out.add(checkbox("cb_smartChargingCompany", "Slim laden", smartChargingOn(gc), true, null,
                 "f_addChargingManagement(MAX_POWER | SIMPLE)"));
         // G5-B4 — the 9 per-company vehicle sliders (3 fuels x car/van/truck), LIVE. Values and ranges come from
@@ -491,7 +491,7 @@ public final class CompanyCatalog {
      * Apply a batch of company-control values to ONE connection. Unknown ids and ids whose control is
      * blocked-honest are IGNORED (the frontend never sends them; a hand-crafted request cannot reach unported
      * physics through this door). Does NOT recompute — the server batches one {@code f_runRapidSimulation},
-     * exactly like {@link SliderCatalog#applyValues}.
+     * exactly like {@code InputCatalog.applyValues}.
      *
      * @return the ids that were actually applied, in application order (echoed to the caller so the UI can tell
      *         an ignored id from an applied one instead of guessing)

@@ -11,7 +11,7 @@ import energy.lux.engine.utils.GISUtil
 import energy.lux.loader.GISBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CompanyCatalog
-import energy.lux.uiservices.catalog.SliderCatalog
+import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.results.RapidRunSerializer
 
@@ -23,7 +23,7 @@ import energy.lux.uiservices.results.RapidRunSerializer
  */
 open class SimulationSession(
     @JvmField var em: EnergyModel,
-    @JvmField var catalog: SliderCatalog,
+    @JvmField var catalog: InputCatalog,
     @JvmField val dataset: String,
     @JvmField val residential: Boolean,
     @JvmField val label: String,

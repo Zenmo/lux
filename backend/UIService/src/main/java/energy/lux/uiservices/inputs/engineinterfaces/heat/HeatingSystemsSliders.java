@@ -12,7 +12,6 @@ import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_GridNodeType;
-import energy.lux.uiservices.catalog.SliderEffects;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +38,7 @@ public class HeatingSystemsSliders {
     // Range Reader
     public static double[] heatingTypeRange(List<? extends GridConnection> gcList, OL_GridConnectionHeatingType type) {
         // Het BEREIK dat f_setHeatingSystems voor dit type kan halen, uit dezelfde tellingen die de bron zelf
-        // maakt (SliderEffects.setHeatingSystems r.492-505). Twee dingen zitten wel in de NOEMER maar kunnen
+        // maakt (setHeatingSystems hieronder, r.492-505 in de bron). Twee dingen zitten wel in de NOEMER maar kunnen
         // nooit omgezet worden, en die maken 0..100 tot een leugen:
         //   - SPOOK-installaties (f_getHeatingTypeIsGhost) tellen mee als warmte-installatie maar staan in geen
         //     enkele pool, dus ze kunnen niet naar een ander type en niet weg van hun eigen type;
@@ -62,7 +61,7 @@ public class HeatingSystemsSliders {
     // Effect
     public static void setHeatingClamped(EnergyModel em, List<? extends GridConnection> gcList, List<GridConnection> ordered, OL_GridConnectionHeatingType type, double pct) {
         // De interface kent het bereik hierboven en laat de knop er niet voorbij, maar een verzoek kan ook uit
-        // een oud tabblad of met de hand komen. Klemmen in DEZE laag houdt SliderEffects verbatim en zorgt dat
+        // een oud tabblad of met de hand komen. Klemmen in DEZE laag houdt setHeatingSystems verbatim en zorgt dat
         // een onbereikbaar percentage het dichtstbijzijnde bereikbare doet in plaats van de server op te blazen.
         double[] range = heatingTypeRange(gcList, type);
         setHeatingSystems(em, new ArrayList<GridConnection>(gcList), ordered, type, Math.min(range[1], Math.max(range[0], pct)));
