@@ -16,8 +16,8 @@ import energy.lux.engine.optionlists.OL_Days
 import energy.lux.engine.optionlists.OL_VehicleType
 import energy.lux.uiservices.catalog.CompanyCatalog
 import energy.lux.uiservices.catalog.CompanyEffects
-import energy.lux.uiservices.scenario.TripConfiguration
-import energy.lux.uiservices.scenario.VehicleScenario
+import energy.lux.uiservices.scenarios.TripConfiguration
+import energy.lux.uiservices.scenarios.VehicleScenario
 
 /**
  * Typed builder for the per-company catalogue (`GET /company`).
