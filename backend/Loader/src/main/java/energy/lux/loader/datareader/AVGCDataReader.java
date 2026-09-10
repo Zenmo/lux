@@ -21,7 +21,7 @@ import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.loader.dataclasses.gridoperatortariffs.*;
-import energy.lux.loader.ProjectSettings;
+import energy.lux.loader.LoaderProjectSettings;
 
 public class AVGCDataReader {
 
@@ -31,7 +31,7 @@ public class AVGCDataReader {
 
     public AVGCDataReader() {}
 
-    public J_AVGC_data buildAVGCData(ProjectSettings project) {
+    public J_AVGC_data buildAVGCData(LoaderProjectSettings project) {
         Map<String, String> avgc = readAVGCValues(project.dataPath());
         J_AVGC_data.J_AVGC_dataBuilder avgcData = J_AVGC_data.builder();
         avgcData.defaultPVOrientation(getEnum(avgc, OL_PVOrientation.class, "defaultPVOrientation"));
@@ -105,7 +105,7 @@ public class AVGCDataReader {
         return avgcData.build();
     }
 
-    protected J_AVGC_Economic_data buildEconomicAVGC(ProjectSettings project, Map<String, String> avgc) {
+    protected J_AVGC_Economic_data buildEconomicAVGC(LoaderProjectSettings project, Map<String, String> avgc) {
         OL_GridOperator gridOperator = project.grid_operator();
         int year = project.start_year();
 

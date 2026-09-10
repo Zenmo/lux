@@ -35,7 +35,7 @@ public class Loader {
 
     //Specific project data and settings (no default: must be supplied!)
     @lombok.NonNull
-    private final ProjectSettings project;
+    private final LoaderProjectSettings project;
 
     //User information: access rights per run (no default: must be supplied!)
     @lombok.NonNull
@@ -171,7 +171,7 @@ public class Loader {
     /**
      * Time parameters/variables on the engine.
      */
-    protected void initializeTimeParameters(ProjectSettings project, EnergyModel energyModel) {
+    protected void initializeTimeParameters(LoaderProjectSettings project, EnergyModel energyModel) {
         energyModel.p_timeParameters = new J_TimeParameters(
                 project.time_step_h(),
                 project.start_year(),

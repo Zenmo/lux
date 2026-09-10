@@ -1,4 +1,4 @@
-package energy.lux.uiservices.scenario;
+package energy.lux.uiservices.scenarios;
 import static com.anylogic.engine.UtilitiesCollection.findAll;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
@@ -9,6 +9,7 @@ import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
+
 import java.util.ArrayList;
 
 /**

@@ -5,7 +5,7 @@ import java.nio.file.Path;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.loader.Loader;
-import energy.lux.loader.ProjectSettings;
+import energy.lux.uiservices.ProjectSettings;
 import energy.lux.loader.User;
 import energy.lux.uiservices.results.RapidRunSerializer;
 

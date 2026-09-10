@@ -8,7 +8,7 @@ import energy.lux.dto.ResultsKpis
 import energy.lux.dto.ResultsScope
 import energy.lux.dto.WeekSlice
 import energy.lux.engine.EnergyModel
-import energy.lux.loader.ProjectSettings
+import energy.lux.uiservices.ProjectSettings
 import energy.lux.server.createServer
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry

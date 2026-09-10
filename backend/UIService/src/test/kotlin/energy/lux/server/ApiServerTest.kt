@@ -5,7 +5,7 @@ import energy.lux.dto.ResultsKpis
 import energy.lux.dto.ResultsScope
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.optionlists.OL_GISObjectType
-import energy.lux.loader.ProjectSettings
+import energy.lux.uiservices.ProjectSettings
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.testSession

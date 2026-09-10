@@ -1,8 +1,12 @@
 package energy.lux.LUX_Demo_Model.businesspark;
 
+import energy.lux.LUX_Demo_Model.businesspark.scenarios.ScenarioGridBattery;
+import energy.lux.LUX_Demo_Model.businesspark.scenarios.ScenarioHydrogen;
 import energy.lux.engine.optionlists.OL_GridOperator;
-import energy.lux.loader.ProjectSettings;
+import energy.lux.uiservices.ProjectSettings;
 import energy.lux.loader.optionlists.OL_SurveyType;
+import energy.lux.uiservices.scenarios.I_Scenario;
+import energy.lux.uiservices.scenarios.ScenarioFuture;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -38,6 +42,15 @@ public final class ProjectSettingsBuilder {
             .winter_week_number(49)
             .residential(false)
             .active_map_overlay_types(List.of("DEFAULT", "ELECTRICITY_CONSUMPTION", "PV_PRODUCTION", "GRID_NEIGHBOURS", "CONGESTION"))
+            .projectScenarios(getProjectScenarios())
             .build();
+    }
+
+    private static List<I_Scenario> getProjectScenarios(){
+        return List.of(
+                new ScenarioFuture(),
+                new ScenarioGridBattery(),
+                new ScenarioHydrogen()
+        );
     }
 }
