@@ -8,8 +8,9 @@
     "backend/shared/build/dist/js/productionLibrary"
   ],
   "scripts": {
-    "build": "npm run build --workspace demo/frontend",
-    "dev": "npm run dev --workspace demo/frontend",
+    "build:shared": "cd backend && ./gradlew :shared:jsBrowserProductionLibraryDistribution",
+    "build": "npm run build:shared && npm run build --workspace demo/frontend",
+    "dev": "npm run build:shared && npm run dev --workspace demo/frontend",
     "check": "./tools/npm-check.sh"
   }
 }
