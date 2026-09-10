@@ -12,5 +12,9 @@ export interface LuxRenderOptions {
 export interface InputTab {
   readonly label: string
   readonly icon: string
+  /** Not type-checked against the catalog yet — an unknown id is dropped with a console error at
+   *  runtime instead. Valid ids are whatever the backend defines per slider (currently each
+   *  `new SliderDef(id, ...)` call in backend/UIService's catalog/slider-definition code, e.g.
+   *  `SliderCatalog.java`; that's being reorganised into `energy.lux.uiservices.inputs.*`). */
   readonly sliderIds: readonly string[]
 }

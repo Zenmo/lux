@@ -181,21 +181,21 @@
   })
 
   let pageIndex = $state(0)
-  const pages = $derived.by(() => {
+  const pagesInCurrentTab = $derived.by(() => {
     // customGcPage is never appended when overridePages applies — it needs the group pagination
     // defaultPages builds, which this branch skips entirely.
     if (current?.id === ELECTRICITY_TAB_ID && overridePages) return overridePages
     return defaultPages
   })
-  const page = $derived(pages[Math.min(pageIndex, pages.length - 1)])
-  const pageNumber = $derived(pages.length ? Math.min(pageIndex, pages.length - 1) + 1 : 0)
-  function nextPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) + 1) % pages.length }
-  function previousPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) - 1 + pages.length) % pages.length }
+  const page = $derived(pagesInCurrentTab[Math.min(pageIndex, pagesInCurrentTab.length - 1)])
+  const pageNumber = $derived(pagesInCurrentTab.length ? Math.min(pageIndex, pagesInCurrentTab.length - 1) + 1 : 0)
+  function nextPage() { if (pagesInCurrentTab.length) pageIndex = (Math.min(pageIndex, pagesInCurrentTab.length - 1) + 1) % pagesInCurrentTab.length }
+  function previousPage() { if (pagesInCurrentTab.length) pageIndex = (Math.min(pageIndex, pagesInCurrentTab.length - 1) - 1 + pagesInCurrentTab.length) % pagesInCurrentTab.length }
 
   // Picking a self-drawn asset on the map opens ITS page, wherever the rail happens to be: the settings
   // group lives on the electricity tab, so bring the rail there first — leaving the hub type if that is
-  // what is showing. The jump to the page itself is the effect below, which can only run once `pages`
-  // has been recomputed for the new tab; hence two effects rather than one.
+  // what is showing. The jump to the page itself is the effect below, which can only run once
+  // `pagesInCurrentTab` has been recomputed for the new tab; hence two effects rather than one.
   let switchedTabForCustomGcId = $state(null)
   $effect(() => {
     const id = customGcSettings?.id ?? null
@@ -214,7 +214,7 @@
   let shownCustomGcPageId = $state(null)
   $effect(() => {
     const id = customGcPage?.id ?? null
-    const lastIndex = Math.max(0, pages.length - 1)
+    const lastIndex = Math.max(0, pagesInCurrentTab.length - 1)
     if (id === shownCustomGcPageId) return
     if (id) {
       if (shownCustomGcPageId === null) pageIndexBeforeCustomGc = untrack(() => pageIndex)
@@ -332,9 +332,10 @@
     <TypeTabs tabs={typeTabs} active={activeType} ariaLabel={t('controls.typeAria')}
               idPrefix="subj-tab" controls="subj-panel" testid="z1-types" onpick={pickTypeTab} />
 
-    <!-- Pager: arrow · "Page i/n" · arrow — hidden when the tab has one page or none. -->
-    {#if !ehubSelected && pages.length > 1}
-      <PagerControl page={pageNumber} total={pages.length} onprevious={previousPage} onnext={nextPage}
+    <!-- Pager: arrow · "Page i/n" · arrow — hidden when the tab has one page or none. Sits between the
+         type buttons and the card. -->
+    {#if !ehubSelected && pagesInCurrentTab.length > 1}
+      <PagerControl page={pageNumber} total={pagesInCurrentTab.length} onprevious={previousPage} onnext={nextPage}
           previousLabel={t('controls.page.previous')} nextLabel={t('controls.page.next')} prefix={t('controls.page.prefix')} />
     {/if}
   </section>

@@ -39,7 +39,10 @@
     addVertex, finishPolygon, canFinishPolygon, previewRing, applyServerState, isCustomAsset,
     isSingleClick } from './customGc.svelte'
 
-  /** @type {import('./render-options').LuxRenderOptions & { inputTabs?: Record<string, import('./render-options').InputTab> }} */
+  // inputTabs is keyed by dataset id first (slider ids differ per dataset/project type — a flat,
+  // dataset-agnostic map broke the businesspark Electricity tab when it didn't recognise ids picked
+  // for woonwijk, see PR #232 review) and by tab id inside that.
+  /** @type {import('./render-options').LuxRenderOptions & { inputTabs?: Record<string, Record<string, import('./render-options').InputTab>> }} */
   let { logos = [], chartSelection = undefined, inputTabs = undefined } = $props()
 
   // svelte-ignore state_referenced_locally -- read once, not meant to change at runtime
@@ -1748,7 +1751,7 @@
       {/if}
       {#if live && catalog}
         <ControlPanel {catalog}
-                      {inputTabs}
+                      inputTabs={inputTabs?.[dataset]}
                       bind:sliderValues
                       oninput={onSliderInput}
                       oncommit={onSliderCommit}
