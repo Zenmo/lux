@@ -2,8 +2,13 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion
 
 plugins {
     id("java")
+    id("application")
     // commented out to prevent the formatter from running accidentally
 //    id("com.diffplug.spotless") version "8.9.0"
+}
+
+application {
+    mainClass.set("energy.lux.LUX_Demo_Model.RunCatalogServer")
 }
 
 //spotless {
@@ -65,6 +70,33 @@ tasks.test {
 }
 
 val repoRoot = projectDir.parentFile.parentFile
+
+// The deployed backend serves the built frontend from its resources (http4k static file server). Vite writes
+// the production bundle to demo/frontend/dist; this task copies it under a generated resources source dir so
+// it lands in the jar / distribution classpath as `public/`. It no-ops when there is no dist yet, so a plain
+// `gradlew runCatalogServer` during frontend development is unaffected.
+val syncFrontendDist = tasks.register<Sync>("syncFrontendDist") {
+    group = "build"
+    description = "Copy demo/frontend/dist into the backend resources so http4k can serve it."
+    // Local val, not a top-level script property: the configuration cache cannot serialize a spec
+    // that captures the build script object.
+    val dist = repoRoot.resolve("demo/frontend/dist")
+    from(dist)
+    into(layout.buildDirectory.dir("generated/frontend/public"))
+    onlyIf { dist.isDirectory }
+}
+
+sourceSets {
+    main {
+        resources {
+            srcDir(layout.buildDirectory.dir("generated/frontend"))
+        }
+    }
+}
+
+tasks.named("processResources") {
+    dependsOn(syncFrontendDist)
+}
 
 tasks.register<JavaExec>("runBusinessparkElectricity") {
     workingDir = repoRoot

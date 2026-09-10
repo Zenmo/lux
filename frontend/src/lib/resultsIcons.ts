@@ -67,6 +67,19 @@ const PATHS: Readonly<Record<string, string>> = {
   search: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 5.4 5.4"/>',
   check: '<path d="m4.6 12.4 5 5.2 9.8-11"/>',
   close: '<path d="m6.2 6.2 11.6 11.6M17.8 6.2 6.2 17.8"/>',
+
+  // ---- the chart board (issue #197) -------------------------------------------------------------------------
+  // A card's own five verbs. Every one is an icon-only button, so every one also carries a word in its
+  // `aria-label` and its tooltip — these glyphs are the shorthand, never the whole message.
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  // Move: a chevron against a wall, so it reads as "to the left end of this row" and not as "back".
+  'move-left': '<path d="m13.5 6.5-5 5.5 5 5.5"/><path d="M18.5 4.4v15.2"/>',
+  'move-right': '<path d="m10.5 6.5 5 5.5-5 5.5"/><path d="M5.5 4.4v15.2"/>',
+  // Width: one frame full, or two frames side by side — the picture of what the button does to the card.
+  wide: '<rect x="3.2" y="6" width="17.6" height="12" rx="1.8"/><path d="M8.6 12h6.8"/><path d="m11 9.6-2.4 2.4 2.4 2.4M13 9.6l2.4 2.4-2.4 2.4"/>',
+  narrow: '<rect x="3.2" y="6" width="7.8" height="12" rx="1.8"/><rect x="13" y="6" width="7.8" height="12" rx="1.8"/>',
+  // Six dots: the one glyph everything draggable in every toolkit wears.
+  grip: '<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></g>',
   export: '<path d="M12 3.4v11.2"/><path d="m7.8 7.6 4.2-4.2 4.2 4.2"/><path d="M4.6 14.2v4.2a2 2 0 0 0 2 2h10.8a2 2 0 0 0 2-2v-4.2"/>',
 }
 

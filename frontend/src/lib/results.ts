@@ -4,14 +4,13 @@
 //   • a fixed pool of 6 chart-slot buttons, re-labelled per mode.
 //   • Energy always forces the profiles chart into slot 1.
 //
-// Everything below is data: screens are registry-driven, never hardcoded markup. `CHART_SELECTION` stands
-// in for project settings the engine will eventually serve through the catalog; swapping that one constant
-// for a served value moves the header along with it, with no component changes.
+// Everything below is data: screens are registry-driven, never hardcoded markup. A project overrides
+// `CHART_SELECTION` by calling `configureResults({ chartSelection })` once (see App.svelte).
 //
 // `available` marks whether the engine already serializes data for that chart; charts that don't yet render
 // an honest "no data yet" state instead. This file is the single source of truth for what the panel shows.
 
-import type { LabelKey } from './i18n/labels'
+import type {LabelKey} from './i18n/labels'
 
 export type ResultsMode = 'energy' | 'economic' | 'sustainability'
 
@@ -110,11 +109,28 @@ export const CHARTS: readonly ChartDef[] = [
  * and Simultaneity stay in CHARTS above — the registry still knows them, and adding their id back here is
  * the one edit that returns them to the header — but they aren't currently offered.
  */
-export const CHART_SELECTION: Readonly<Record<ResultsMode, readonly string[]>> = {
+const DEFAULT_CHART_SELECTION: Readonly<Record<ResultsMode, readonly string[]>> = {
   energy: ['profielen', 'aansluitingen', 'netbelasting', 'sankey'],
   economic: ['capexOpex', 'connectionCosts', 'energyCosts', 'totalCosts'],
   sustainability: ['co2'],
 } as const
+
+export let CHART_SELECTION: Readonly<Record<ResultsMode, readonly string[]>> = DEFAULT_CHART_SELECTION
+
+export interface ConfigureResultsOptions {
+  chartSelection?: Partial<Record<ResultsMode, readonly string[]>>
+}
+
+/** Merges a project's chart-selection override onto the defaults (full replacement per mode) and
+ *  invalidates the memoised caches. */
+export function configureResults(options: ConfigureResultsOptions = {}): void {
+  CHART_SELECTION = {
+      ...DEFAULT_CHART_SELECTION,
+      ...(options.chartSelection || {})
+  }
+  loadedCache.clear()
+  overflowCache.clear()
+}
 
 const byId: ReadonlyMap<string, ChartDef> = new Map(CHARTS.map((chart) => [chart.id, chart]))
 

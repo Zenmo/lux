@@ -7,6 +7,7 @@
   import { onMount } from 'svelte'
   import { themeState } from '../../theme.svelte.js'
   import { cssVar } from '../../format.js'
+  import { fitYUnits } from '../../charts'
   import { t, tf } from '../../i18n/labels'
 
   // `build` returns an ECharts option object; typed `any` at this boundary because the option builders live in
@@ -32,12 +33,16 @@
    *
    * A builder that draws its OWN legend keeps it (ChartNetbelasting shows one over the duration curves); only
    * a builder that has no legend at all gets the silent one that carries the selection.
+   *
+   * `fitYUnits` closes the gap between an upright y-axis unit and the numbers under it, and runs LAST so it
+   * sees the switched-off series: hiding the tall one rescales the axis, and the unit follows the narrower
+   * numbers in. Charts without such a unit come back untouched.
    */
   function option(): any {
     const opt = build()
     const legend = opt.legend ? { ...opt.legend } : { show: false }
     legend.selected = Object.fromEntries(hidden.map((seriesName) => [seriesName, false]))
-    return { ...opt, legend }
+    return fitYUnits({ ...opt, legend })
   }
   let band = $state<{ left: number; width: number; dir: 'in' | 'out' } | null>(null)
 

@@ -10,7 +10,8 @@ import java.util.Map;
 
 /**
  * Starts the public http4k API on port 8080 and the existing CatalogServer on 8081.
- * Unmatched http4k routes are forwarded over the network to CatalogServer.
+ * Unmatched http4k routes are forwarded over the network to CatalogServer, and the built frontend
+ * is served as static files from the classpath ({@code public/}).
  *
  * <p>Args: [http4kPort] [catalogPort] (defaults 8080 8081).
  */
@@ -30,7 +31,8 @@ public final class RunCatalogServer {
         ApiServerKt.startInFrontOfCatalog(
                 sessions,
                 publicPort,
-                "http://127.0.0.1:" + catalogPort);
+                "http://127.0.0.1:" + catalogPort,
+                "public");
     }
 
     private static SessionRegistry createSessionService() {

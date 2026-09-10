@@ -119,7 +119,7 @@ public class HouseBuilder {
 
             // Connection data (contracted_capacity_kw null for Woonwijk -> fallback to avg house capacity 17.25).
             boolean gridConnectionCapacityKnown = houseBuildingData.contracted_capacity_kw() != null && houseBuildingData.contracted_capacity_kw() > 0;
-            double gridConnectionCapacity_kW = gridConnectionCapacityKnown ? houseBuildingData.contracted_capacity_kw() : avgc_data.p_avgHouseConnectionCapacity_kW;
+            double gridConnectionCapacity_kW = gridConnectionCapacityKnown ? houseBuildingData.contracted_capacity_kw() : avgc_data.avgHouseConnectionCapacity_kW();
             GCH.v_liveConnectionMetaData.setCapacities_kW(gridConnectionCapacity_kW, gridConnectionCapacity_kW, gridConnectionCapacity_kW);
             GCH.v_liveConnectionMetaData.setCapacitiesKnown(gridConnectionCapacityKnown, gridConnectionCapacityKnown, gridConnectionCapacityKnown);
 
@@ -160,7 +160,7 @@ public class HouseBuilder {
             GCH.v_liveAssetsMetaData.PVPotential_kW = GCH.v_liveAssetsMetaData.initialPV_kW > 0
                     ? GCH.v_liveAssetsMetaData.initialPV_kW : houseBuildingData.pv_potential_kwp();
             GCH.v_liveAssetsMetaData.PVOrientation = houseBuildingData.pv_orientation() != null
-                    ? houseBuildingData.pv_orientation() : avgc_data.p_defaultPVOrientation;
+                    ? houseBuildingData.pv_orientation() : avgc_data.defaultPVOrientation();
 
             f_addEnergyAssetsToHouses(GCH, houseBuildingData.electricity_consumption_kwhpa(),
                     houseBuildingData.gas_consumption_m3pa(), houseBuildingData.heating_type(), houseBuildingData.cooking_type(),
@@ -174,7 +174,7 @@ public class HouseBuilder {
         for (GCHouse GCH : energyModel.Houses) {
             if (GCH.v_liveAssetsMetaData.PVPotential_kW == null) {
                 GCH.v_liveAssetsMetaData.PVPotential_kW =
-                        GCH.p_roofSurfaceArea_m2 * avgc_data.p_avgRatioRoofPotentialPV * avgc_data.p_avgPVPower_kWpm2;
+                        GCH.p_roofSurfaceArea_m2 * avgc_data.avgRatioRoofPotentialPV() * avgc_data.avgPVPower_kWpm2();
             }
         }
     }
@@ -196,8 +196,8 @@ public class HouseBuilder {
         if (gn.p_profileType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
             if (electricityDemand_kwhpa == null) {
                 electricityDemand_kwhpa = random.uniform(
-                        avgc_data.p_avgHouseElectricityConsumption_kWh_yr - avgc_data.p_maxAvgHouseElectricityConsumptionOffset_kWhpa,
-                        avgc_data.p_avgHouseElectricityConsumption_kWh_yr + avgc_data.p_maxAvgHouseElectricityConsumptionOffset_kWhpa);
+                        avgc_data.avgHouseElectricityConsumption_kWh_yr() - avgc_data.maxAvgHouseElectricityConsumptionOffset_kWhpa(),
+                        avgc_data.avgHouseElectricityConsumption_kWh_yr() + avgc_data.maxAvgHouseElectricityConsumptionOffset_kWhpa());
             }
             energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, "default_house_electricity_demand_fr", energyModel);
         }
@@ -237,15 +237,15 @@ public class HouseBuilder {
     protected void f_addCarsToHouses(GCHouse house, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data,
                                    LoaderRandom random) {
         double probabilityForLeftOverCar = house.p_eigenOprit ? v_probabilityForAdditionalCar_privateParking : v_probabilityForAdditionalCar_publicParking;
-        int amountOfOwnedCars = (int) Math.floor(avgc_data.p_avgNrOfCarsPerHouse) + (random.randomTrue(probabilityForLeftOverCar) ? 1 : 0);
+        int amountOfOwnedCars = (int) Math.floor(avgc_data.avgNrOfCarsPerHouse()) + (random.randomTrue(probabilityForLeftOverCar) ? 1 : 0);
 
         for (int i = 0; i < amountOfOwnedCars; i++) {
             double tripTrackerScaling = 1;
             if (i > 0) {                                                    // 2+ cars: smaller avg travel distance
-                tripTrackerScaling *= avgc_data.p_avgAnnualTravelDistanceSecondVSFirstCar_fr;
+                tripTrackerScaling *= avgc_data.avgAnnualTravelDistanceSecondVSFirstCar_fr();
             }
             if (house.p_eigenOprit) {                                      // oprit -> chance to start with EV
-                if (random.randomTrue(avgc_data.p_ratioEVHousePersonalCars)) { // = agent p_shareOfElectricVehicleOwnership
+                if (random.randomTrue(avgc_data.ratioEVHousePersonalCars())) { // = agent p_shareOfElectricVehicleOwnership
                     J_EAEV ev = energyAssetCreator.f_addElectricVehicle(house, OL_VehicleType.CAR, true, 0, 0, energyModel, avgc_data);
                     ev.getTripTracker().setAnnualDistance_km(ev.getTripTracker().getAnnualDistance_km() * tripTrackerScaling);
                     if (house.f_getCurrentChargingType() == OL_ChargingAttitude.NONE) {
@@ -277,9 +277,9 @@ public class HouseBuilder {
                 numberOfHousesPrivateParking++;
             }
         }
-        int totalCars = Utilities.roundToInt(avgc_data.p_avgNrOfCarsPerHouse * totalNumberOfHouses);
+        int totalCars = Utilities.roundToInt(avgc_data.avgNrOfCarsPerHouse() * totalNumberOfHouses);
         int numberOfHousesPublicParking = totalNumberOfHouses - numberOfHousesPrivateParking;
-        int baseCars = (int) Math.floor(avgc_data.p_avgNrOfCarsPerHouse);
+        int baseCars = (int) Math.floor(avgc_data.avgNrOfCarsPerHouse());
         int leftOverCars = totalCars - baseCars * totalNumberOfHouses;
         int leftOverForPrivateParking = Math.min(leftOverCars, numberOfHousesPrivateParking);
         int leftOverForPublicParking = Math.max(0, leftOverCars - leftOverForPrivateParking);
@@ -300,11 +300,11 @@ public class HouseBuilder {
         // Add building heat model and asset
         double annualNaturalGasConsumption_kwhpa;
         if (gasDemand_m3pa != null) {
-            annualNaturalGasConsumption_kwhpa = gasDemand_m3pa * avgc_data.p_gas_kWhpm3;
+            annualNaturalGasConsumption_kwhpa = gasDemand_m3pa * avgc_data.gas_kWhpm3();
         } else {
-            annualNaturalGasConsumption_kwhpa = random.uniform(avgc_data.p_avgHouseGasConsumption_m3_yr - avgc_data.p_maxAvgHouseGasConsumptionOffset_m3pa,
-                    avgc_data.p_avgHouseGasConsumption_m3_yr + avgc_data.p_maxAvgHouseGasConsumptionOffset_m3pa)
-                    * avgc_data.p_gas_kWhpm3;
+            annualNaturalGasConsumption_kwhpa = random.uniform(avgc_data.avgHouseGasConsumption_m3_yr() - avgc_data.maxAvgHouseGasConsumptionOffset_m3pa(),
+                    avgc_data.avgHouseGasConsumption_m3_yr() + avgc_data.maxAvgHouseGasConsumptionOffset_m3pa())
+                    * avgc_data.gas_kWhpm3();
         }
 
         double spaceHeatingDemand_kwhpa;
@@ -318,14 +318,14 @@ public class HouseBuilder {
             numberOfResidents = f_getNumberOfResidents_PBL(spaceHeatingDataObject, house.p_floorSurfaceArea_m2);
             
             PBLDHWAndCookingData DHWAndCookingDataObject = f_getPBLObject_DHWAndCooking(house.p_buildYear, house.p_floorSurfaceArea_m2, numberOfResidents, lookupTablePBL_DHWAndCooking);
-            hotWaterDemand_kWhpa = DHWAndCookingDataObject.dhw_gas_demand_m3pa() * avgc_data.p_gas_kWhpm3;
-            cookingDemand_kWhpa = DHWAndCookingDataObject.cooking_gas_demand_m3pa() * avgc_data.p_gas_kWhpm3;
+            hotWaterDemand_kWhpa = DHWAndCookingDataObject.dhw_gas_demand_m3pa() * avgc_data.gas_kWhpm3();
+            cookingDemand_kWhpa = DHWAndCookingDataObject.cooking_gas_demand_m3pa() * avgc_data.gas_kWhpm3();
         } else {
             numberOfResidents = f_estimateHouseNmbrResidents(random);
 
-            spaceHeatingDemand_kwhpa = annualNaturalGasConsumption_kwhpa * avgc_data.p_avgSpaceHeatingTotalGasConsumptionShare_fr;
-            hotWaterDemand_kWhpa = annualNaturalGasConsumption_kwhpa * avgc_data.p_avgDHWTotalGasConsumptionShare_fr;
-            cookingDemand_kWhpa = annualNaturalGasConsumption_kwhpa * avgc_data.p_avgCookingTotalGasConsumptionShare_fr;
+            spaceHeatingDemand_kwhpa = annualNaturalGasConsumption_kwhpa * avgc_data.avgSpaceHeatingTotalGasConsumptionShare_fr();
+            hotWaterDemand_kWhpa = annualNaturalGasConsumption_kwhpa * avgc_data.avgDHWTotalGasConsumptionShare_fr();
+            cookingDemand_kWhpa = annualNaturalGasConsumption_kwhpa * avgc_data.avgCookingTotalGasConsumptionShare_fr();
 
             if (cookingDemand_kWhpa <= 0) { // If still 0 -> no gas consumption in house, make estimation for cooking
                 cookingDemand_kWhpa = f_estimateHouseCookingDemand_kWh(random);
@@ -345,7 +345,7 @@ public class HouseBuilder {
 
         // Add cooking demand
         if (cookingType == null || cookingType == OL_HouseholdCookingMethod.UNKNOWN) {
-            cookingType = avgc_data.p_avgHouseCookingMethod;
+            cookingType = avgc_data.avgHouseCookingMethod();
         }
         energyAssetCreator.f_addCookingAsset(house, cookingType, cookingDemand_kWhpa, energyModel);
 
@@ -355,7 +355,7 @@ public class HouseBuilder {
 
         // Check if heating type is known: Else: take avgc
         if (heatingType == null || heatingType == OL_GridConnectionHeatingType.UNKNOWN) {
-            heatingType = avgc_data.p_avgHouseHeatingMethod;
+            heatingType = avgc_data.avgHouseHeatingMethod();
         }
 
         // Add heating asset
@@ -405,7 +405,7 @@ public class HouseBuilder {
         double functionalSpaceHeatingDemand_m3pa = floorSurfaceArea_m2 * slope_m3pm2pa + constant_m3pa;
 
         //Convert to kwh and multiply by the local and climate factors
-        double functionalSpaceHeatingDemand_kWh = functionalSpaceHeatingDemand_m3pa * avgc_data.p_gas_kWhpm3 * localFactor * regionalClimateCorrectionFactor ;
+        double functionalSpaceHeatingDemand_kWh = functionalSpaceHeatingDemand_m3pa * avgc_data.gas_kWhpm3() * localFactor * regionalClimateCorrectionFactor ;
         return functionalSpaceHeatingDemand_kWh;
     }
 

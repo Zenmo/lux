@@ -3,7 +3,6 @@
   import './app.css'
   import { initTheme } from './theme.svelte.js'
   import { initLang } from './i18n/lang.svelte'
-  import SegmentedControl from './components/common/SegmentedControl.svelte'
   import Panel from './components/common/Panel.svelte'
   import ControlPanel from './components/input/ControlPanel.svelte'
   import ResultsPanel from './components/output/ResultsPanel.svelte'
@@ -20,6 +19,7 @@
   import Skeleton from './components/common/Skeleton.svelte'
   import Onboarding from './components/common/Onboarding.svelte'
   import AppHeader from './components/header/AppHeader.svelte'
+  import { configureResults } from './results'
   import { sunClock } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
   import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
@@ -38,6 +38,12 @@
   import { customGcState, startAdd as startAddCustomGc, startRemove as startRemoveCustomGc, stopDrawing,
     addVertex, finishPolygon, canFinishPolygon, previewRing, applyServerState, isCustomAsset,
     isSingleClick } from './customGc.svelte'
+
+  /** @type {import('./render-options').LuxRenderOptions} */
+  let { logos = [], chartSelection = undefined } = $props()
+
+  // svelte-ignore state_referenced_locally -- read once, not meant to change at runtime
+  configureResults({ chartSelection })
 
   initTheme()
   initLang()
@@ -1427,14 +1433,16 @@
   // logo sits beside it under the same rule: equal height, so equal air.
   const LOGO_H = 56
 
-  // Logo drop order (never shrink a logo, never wrap early):
-  //   1. Zenmo moves to the far RIGHT end of the row (it used to stand next to LUX on the left);
-  //   2. the row no longer fits on one line  -> the ZENMO logo goes;
-  //   3. it still does not fit               -> the LUX logo goes as well;
+  // LUX is fixed and always shown (left end of the row, not part of `logos`, not part of this drop
+  // logic). `logos` (a project's own additional mark(s), default none) and Zenmo share the right end:
+  //   1. more than 2 project logos -> Zenmo goes unconditionally, to make room for them;
+  //   2. otherwise, the row no longer fits on one line -> Zenmo goes;
+  //   3. it still does not fit               -> the project logos go one at a time, LAST index first (so
+  //      index 0 is the last thing to go);
   //   4. with a logo gone the buttons CENTRE themselves: there is a growing spacer on EACH side of the
   //      button block, so the free space is always split in two equal halves and nothing keeps pushing
   //      the buttons to one edge;
-  //   5. and only if it STILL does not fit with both logos gone may the bar break into two rows —
+  //   5. and only if it STILL does not fit with every logo gone may the bar break into two rows —
   //      the old flex-wrap behaviour, kept as the last resort.
   //
   // HOW THE FIT IS MEASURED. Not by "is it overflowing right now": the two spacers always stretch the
@@ -1445,8 +1453,7 @@
   // the real column gap and padding read off the element. That sum is what one line would cost;
   // comparing it with clientWidth answers the question for a configuration that is NOT on screen —
   // which is exactly what deciding to bring a logo back requires. A hidden logo keeps its last measured
-  // width in luxW/zenmoW; both are height-locked SVGs, so that width is a constant, seeded from the
-  // artwork's own aspect ratio.
+  // width in logoWidths/zenmoW.
   //
   // WHY THE 24 px MARGIN (anti-flap). A logo is dropped as soon as the row overflows, but it is only
   // brought back when there is its own width PLUS 24 px of slack. Without that dead band the two
@@ -1455,12 +1462,15 @@
   // sub-pixel wobble of a drag-resize (a re-flowed image, an appearing scrollbar, an integer-rounded
   // width). 24 px turns that knife edge into a band you have to cross deliberately.
   const HEADER_FIT_MARGIN = 24
-  // Aspect ratios of the two brand files: public/LUX-logo.svg is 663.336 x 308.329 and
-  // public/zenmo-logo.svg 686.116 x 359.152. At LOGO_H = 56 that is ~120 px and ~107 px wide. These are
-  // only the seed values — the first real measurement replaces them.
-  let luxW = 0
+  // Zenmo's own aspect ratio (public/zenmo-logo.svg is 686.116 x 359.152, ~107px wide at LOGO_H=56) seeds
+  // its cost until the first real measurement replaces it. A project logo's aspect ratio isn't known ahead
+  // of time (unlike Zenmo's fixed artwork), so its seed is simply LOGO_H — a square guess, also replaced
+  // by the first real measurement.
   let zenmoW = 0
-  let showLux = $state(true)
+  // svelte-ignore state_referenced_locally -- `logos` is a static prop, seeded once
+  let logoWidths = logos.map(() => 0)
+  // svelte-ignore state_referenced_locally -- `logos` is a static prop, seeded once
+  let showLogos = $state(logos.map(() => true))
   let showZenmo = $state(true)
   let headerWrap = $state(false)
 
@@ -1479,32 +1489,49 @@
     let items = 0
     for (const child of el.children) {
       const role = child.dataset ? child.dataset.headbar : ''
-      if (role === 'lux' || role === 'zenmo') continue
+      if (role === 'zenmo' || (role && role.startsWith('logo-'))) continue
       if (role !== 'spacer') fixedW += child.getBoundingClientRect().width
       items++
     }
-    const luxEl = el.querySelector('[data-headbar="lux"]')
+    const logoCosts = logos.map((_logo, i) => {
+      const logoElement = el.querySelector(`[data-headbar="logo-${i}"]`)
+      const width = logoElement?.getBoundingClientRect().width ?? 0
+      // A hidden logo can't cost 0, or the anti-flap check below would always think it fits and show it
+      // right back. So: reuse its last known width, or guess LOGO_H (a square) before any real one exists.
+      // Reads under 10px are ignored — that's mid-layout noise, not a real width.
+      if (width > 10) logoWidths[i] = width
+      return (logoWidths[i] || LOGO_H) + gap
+    })
     const zenmoEl = el.querySelector('[data-headbar="zenmo"]')
-    const luxWidth = luxEl ? luxEl.getBoundingClientRect().width : 0
     const zenmoWidth = zenmoEl ? zenmoEl.getBoundingClientRect().width : 0
-    if (luxWidth > 10) luxW = luxWidth
     if (zenmoWidth > 10) zenmoW = zenmoWidth
-    const luxCost = (luxW || LOGO_H * (663.336 / 308.329)) + gap
     const zenmoCost = (zenmoW || LOGO_H * (686.116 / 359.152)) + gap
 
     const avail = el.clientWidth
     if (avail <= 0) return
     const bare = padX + fixedW + gap * Math.max(0, items - 1)
-    const needLux = bare + luxCost
-    const needBoth = needLux + zenmoCost
 
-    // Hide on the bare threshold, show only with HEADER_FIT_MARGIN of slack on top of it.
-    const nextLux = showLux ? needLux <= avail : needLux + HEADER_FIT_MARGIN <= avail
-    const nextZenmo = nextLux && (showZenmo ? needBoth <= avail : needBoth + HEADER_FIT_MARGIN <= avail)
+    // Priority highest-to-lowest: logos[0..N-1], then Zenmo — each shown only if every higher-priority
+    // item is too (mirrors the original "Zenmo shows only once LUX does").
+    let need = bare
+    let higherShown = true
+    const nextLogos = showLogos.slice()
+    for (let i = 0; i < logos.length; i++) {
+      const cost = need + logoCosts[i]
+      const fits = showLogos[i] ? cost <= avail : cost + HEADER_FIT_MARGIN <= avail
+      const shown = higherShown && fits
+      nextLogos[i] = shown
+      if (shown) need = cost
+      higherShown = shown
+    }
+    const zenmoNeed = need + zenmoCost
+    const zenmoFits = showZenmo ? zenmoNeed <= avail : zenmoNeed + HEADER_FIT_MARGIN <= avail
+    const nextZenmo = higherShown && zenmoFits && logos.length <= 2
+
     const nextWrap = headerWrap ? bare + HEADER_FIT_MARGIN > avail : bare > avail
 
-    if (showLux !== nextLux) showLux = nextLux
     if (showZenmo !== nextZenmo) showZenmo = nextZenmo
+    if (nextLogos.some((v, i) => v !== showLogos[i])) showLogos = nextLogos
     if (headerWrap !== nextWrap) headerWrap = nextWrap
   }
 
@@ -1535,7 +1562,7 @@
 {/if}
 
 <AppHeader
-  logoHeight={LOGO_H} {showLux} {showZenmo} {headerWrap} {live}
+  logoHeight={LOGO_H} {logos} {showLogos} {showZenmo} {headerWrap} {live}
   {datasets} {dims} {basemaps}
   bind:dataset bind:viewDim bind:basemap
   bind:showNet bind:knelpunt bind:showCongestie bind:congMode
@@ -1663,7 +1690,12 @@
 {/if}
 
 <!-- Three zones: left rail / map / right rail. Grid layout is in the <style> block below. -->
-<main aria-busy={loading || busy} class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0">
+<!-- `zone-grid--over` while the Bedrijfsportaal is open: <main> is a stacking context (z-20), so the
+     portal's own z-index cannot reach past the header (z-30) from inside it however high it is set. The
+     portal is a SCREEN and covers the whole window, header included, so the context it lives in has to
+     rise with it. -->
+<main aria-busy={loading || busy} class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0"
+      class:zone-grid--over={portalOpen}>
   {#if error}
     <div class="pointer-events-auto mx-auto mt-4 w-[min(560px,92vw)] lux-panel p-4 text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2">
       Kon dataset <code>{dataset}</code> niet laden ({error}). Start de engine-server met
@@ -1739,23 +1771,28 @@
                     onback={() => (scopeSel = null)}
                     onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
       {:else}
-        {#if companyAvailable && rightView !== 'company'}
-          <!-- View picker, only for a company connection: the connection itself, or the company screen.
-               Hidden once the company portal is open, since that's a full screen with its own back button. -->
-          <div class="mb-3">
-            <SegmentedControl
-              size="sm"
-              ariaLabel={t('app.gcView.aria')}
-              testid="company-view-switch"
-              value={rightView}
-              onselect={(view) => (rightView = view)}
-              options={[{ value: 'scope', label: t('app.gcView.connection') }, { value: 'company', label: t('app.gcView.company') }]} />
-          </div>
-        {/if}
+        <!-- NO VIEW PICKER. A company connection used to put a two-segment switch (Aansluiting /
+             Bedrijfsscherm) above this column, which is a control that says what you are looking at in a
+             column whose own scope band already says it. The portal is reached from that band instead —
+             "Ga naar het bedrijfsportaal", one line down, on the connection it names. -->
         {#if companyAvailable && rightView === 'company'}
-          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {busy}
-                        onback={() => { rightView = 'scope'; scopeSel = null }}
+          <!-- `results` is this connection's own ResultsData: `resultsScope` is already `{kind:'gc', id}`
+               whenever the portal can be open, so its chart board reads what this column would have drawn
+               and nothing is fetched twice. -->
+          <!-- `areaStaged`/`onrunarea`: the portal's own run button is the calculate module of the main
+               screen, and one press has to answer for both screens — this hands it what is staged out
+               here and the way to run it, so the count it shows is every change the press will
+               simulate.
+
+               LEAVING THE PORTAL KEEPS THE CONNECTION. `onback` used to drop `scopeSel` as well, which
+               threw away the selection on the way out: the results column fell back to the whole area, and
+               the scope band — the connection's name and the way back into its portal — went with it. The
+               way out of the portal is a way back to the connection you were looking at, not a way to
+               deselect it; clicking the map away from it is what deselects. -->
+          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {results} {busy} areaStaged={unrun}
+                        onback={() => (rightView = 'scope')}
                         onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
+                        onrunarea={runCalculation}
                         onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
         {:else if customGcAwaitingResults}
           <section class="lux-panel p-4" data-testid="customgc-no-results">
@@ -1772,7 +1809,7 @@
                settings on the left, and both statements have to count the same edits. -->
           <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
                         highlightId={selectedGcId} {baseline} {unrun}
-                        onback={() => { buildingSel = null; selectedGcId = null; scopeSel = null }} />
+                        onportal={companyAvailable ? () => (rightView = 'company') : undefined} />
         {:else}
           <!-- The first read is still in flight, or it failed (the reason is in the console). -->
           <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
@@ -1802,6 +1839,9 @@
      floating over it — the grid only decides the rails' width via the --lux-rail-* tokens, which
      components that need to clear a rail read as --lux-dock-left-clear / --lux-dock-right-clear. Below
      `lg` everything stacks in document order instead. */
+  /* Above the header, but only while the portal is up — see the note on <main>. */
+  .zone-grid--over { z-index: var(--lux-z-drawer); }
+
   @media (min-width: 1024px) {
     .zone-grid {
       display: grid;

@@ -34,7 +34,6 @@ J_TimeParameters {
     public J_TimeParameters(
             double timeStep_h,
             int startYear,
-            double[] monthStartHours,
             double runStartTime_h,
             double runEndTime_h,
             int summerWeekNumber,
@@ -42,7 +41,7 @@ J_TimeParameters {
     ) {
         this.timeStep_h = timeStep_h;
         this.startYear = startYear;
-        this.monthStartHours = monthStartHours;
+        this.monthStartHours = computeMonthStartHours(startYear);
         this.runStartTime_h = runStartTime_h;
         this.runEndTime_h = runEndTime_h;
         this.summerWeekNumber = summerWeekNumber;
@@ -66,7 +65,17 @@ J_TimeParameters {
             @JsonProperty("startOfSummerWeek_h") double startOfSummerWeek_h,
             @JsonProperty("startOfWinterWeek_h") double startOfWinterWeek_h
     ) {
-        this(timeStep_h, startYear, monthStartHours, runStartTime_h, runEndTime_h, summerWeekNumber, winterWeekNumber);
+        this(timeStep_h, startYear, runStartTime_h, runEndTime_h, summerWeekNumber, winterWeekNumber);
+    }
+
+    private static double[] computeMonthStartHours(int startYear) {
+        double[] monthStartHours = new double[12];
+        double cumulativeHours = 0;
+        for (int month = 1; month <= 12; month++) {
+            monthStartHours[month - 1] = cumulativeHours;
+            cumulativeHours += YearMonth.of(startYear, month).lengthOfMonth() * 24.0;
+        }
+        return monthStartHours;
     }
 
     public int getStartYear() {

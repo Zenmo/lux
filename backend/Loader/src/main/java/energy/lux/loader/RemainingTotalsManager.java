@@ -138,10 +138,10 @@ public class RemainingTotalsManager {
     	}
     	if(dataNBH.total_comp_gas_delivery_m3_p_yr() != null && dataNBH.total_comp_gas_delivery_m3_p_yr() >= 0){
     		if(totalGasConsumptionCompaniesTotalIsManualInput) { // Remove total of this nb from the 'backup total'
-    			remainingTotalsMap.get(this.remainingModelTotalName).adjustRemainingECDeliveryCompanies_kWh(OL_EnergyCarriers.METHANE, -dataNBH.total_comp_gas_delivery_m3_p_yr()* this.avgc_data.p_gas_kWhpm3);
+    			remainingTotalsMap.get(this.remainingModelTotalName).adjustRemainingECDeliveryCompanies_kWh(OL_EnergyCarriers.METHANE, -dataNBH.total_comp_gas_delivery_m3_p_yr()* this.avgc_data.gas_kWhpm3());
         	}
     		else {
-    			remainingTotalsMap.get(this.originalModelTotalName).adjustRemainingECDeliveryCompanies_kWh(OL_EnergyCarriers.METHANE, dataNBH.total_comp_gas_delivery_m3_p_yr()* this.avgc_data.p_gas_kWhpm3);
+    			remainingTotalsMap.get(this.originalModelTotalName).adjustRemainingECDeliveryCompanies_kWh(OL_EnergyCarriers.METHANE, dataNBH.total_comp_gas_delivery_m3_p_yr()* this.avgc_data.gas_kWhpm3());
     		}
     	}
     	if(dataNBH.total_nr_comp_cars() != null && dataNBH.total_nr_comp_cars() >= 0){
@@ -175,7 +175,7 @@ public class RemainingTotalsManager {
     	adjustRemainingECDeliveryCompanies_kWh(GC, OL_EnergyCarriers.ELECTRICITY, adjustment_kWh);
     }
     public void adjustRemainingGasDeliveryCompanies_m3(GridConnection GC, double adjustment_m3) {
-    	adjustRemainingECDeliveryCompanies_kWh(GC, OL_EnergyCarriers.METHANE, adjustment_m3 * avgc_data.p_gas_kWhpm3);
+    	adjustRemainingECDeliveryCompanies_kWh(GC, OL_EnergyCarriers.METHANE, adjustment_m3 * avgc_data.gas_kWhpm3());
     }
 	    private void adjustRemainingECDeliveryCompanies_kWh(GridConnection GC, OL_EnergyCarriers EC, double adjustment_kWh) {
 			if(!supportedEnergyCarriers.contains(EC)) {
@@ -330,7 +330,7 @@ public class RemainingTotalsManager {
     	return getECDeliveryOfAnonymousCompanies_kWhpm2(GC, OL_EnergyCarriers.ELECTRICITY);
     }
     public double getGasDeliveryOfAnonymousCompanies_m3pm2(GridConnection GC) {
-    	return getECDeliveryOfAnonymousCompanies_kWhpm2(GC, OL_EnergyCarriers.METHANE) / avgc_data.p_gas_kWhpm3;
+    	return getECDeliveryOfAnonymousCompanies_kWhpm2(GC, OL_EnergyCarriers.METHANE) / avgc_data.gas_kWhpm3();
     }
 	    private double getECDeliveryOfAnonymousCompanies_kWhpm2(GridConnection GC, OL_EnergyCarriers EC) {
 	    	if(this.isFinalized){

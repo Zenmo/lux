@@ -1,0 +1,47 @@
+# Build the LUX demo: Kotlin/JS shared library + npm frontend + a runnable Gradle backend
+# distribution that serves the built frontend from its classpath resources.
+
+FROM eclipse-temurin:26 AS builder
+
+# Install NodeJS
+RUN apt-get update && apt-get install -y --no-install-recommends curl && \
+    curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && \
+    apt-get install -y --no-install-recommends nodejs && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY . .
+
+# The frontend imports the Kotlin/JS `lux-shared` package straight out of this Gradle output,
+# so it must exist before `npm install` resolves the workspaces.
+RUN ./backend/gradlew --project-dir ./backend --no-daemon :shared:jsBrowserProductionLibraryDistribution
+
+# Install the npm workspaces (root, frontend, demo/frontend, lux-shared) and package the
+# `lux-frontend` component library that demo/frontend consumes via its `svelte` export condition.
+RUN npm install --include=dev
+RUN npm run package --workspace frontend
+
+# Build the demo frontend. An empty VITE_ENGINE_API makes every API call same-origin relative,
+# so the http4k backend serves both the API and the frontend.
+RUN VITE_ENGINE_API= npm run build
+
+# Build the runnable backend distribution. demo/backend/build.gradle.kts syncs the frontend dist
+# into the resources, so http4k serves it from the classpath as `public/`.
+RUN ./demo/backend/gradlew --project-dir ./demo/backend --no-daemon installDist
+
+# --------------------------------------------------------------------------------------------
+
+FROM eclipse-temurin:26-jre AS runtime
+
+WORKDIR /app
+
+COPY --from=builder /app/demo/backend/build/install/lux-demo/ /app/
+# The engine loads the demo datasets from repo-root-relative paths (demo/backend/data/...).
+COPY --from=builder /app/demo/backend/data/ /app/demo/backend/data/
+
+EXPOSE 80
+
+# Args: [http4kPort] [catalogPort]. http4k serves the API and the frontend on 80; the legacy
+# CatalogServer stays internal on 8081.
+CMD ["/app/bin/lux-demo", "80", "8081"]

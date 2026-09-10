@@ -9,12 +9,12 @@
   // measured below that minimum.
   import { tick } from 'svelte'
   import { CONTROL_INFO } from '../../chartInfo.js'
-  import type { ChartInfo } from '../../chartInfo.js'
+  import type { InfoText } from '../../chartInfo.js'
   import { LABELS, t, tf } from '../../i18n/labels.js'
   import type { LabelKey } from '../../i18n/labels.js'
   import { LANGS } from '../../i18n/lang.svelte'
 
-  let { title = '', info }: { title?: string; info: ChartInfo } = $props()
+  let { title = '', info }: { title?: string; info: InfoText } = $props()
 
   // Two kinds of caller land here, handing in two different things:
   //   ResultsPanel  → a ROW NAME from the string table (`info.<chart>.what`), looked up with `t()`.

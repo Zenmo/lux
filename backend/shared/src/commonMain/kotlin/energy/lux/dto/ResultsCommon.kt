@@ -14,9 +14,17 @@ data class TimeParametersDto(
 
 @JsExport
 @Serializable
+data class WeekFlowDto(
+    val category: String? = null,
+    val series_kW: List<Double>? = null,
+)
+
+@JsExport
+@Serializable
 data class WeekSliceDto(
     val production_kW: List<Double>? = null,
     val consumption_kW: List<Double>? = null,
+    val flows: List<WeekFlowDto> = emptyList(),
 )
 
 @JsExport
@@ -170,6 +178,9 @@ data class ModelCostsDto(
 data class AssetFlowDto(
     val category: String? = null,
     val integral_MWh: Double? = null,
+    val series_kW: List<Double>? = null,
+    val resolution_h: Double? = null,
+    val full: Boolean? = null,
 )
 
 @JsExport

@@ -138,7 +138,7 @@ public class DataReader implements AutoCloseable {
 
     protected void setDefaultProfiles_data(Path dataDir, ProjectSettings project) throws IOException {
 
-        Path genericDataDir = dataDir.resolve("data_Generic");
+        Path genericDataDir = dataDir.getParent().resolve("data_Generic");
 
         TextFile truckTripsCSV    = textFileIfPresent(genericDataDir.resolve("inputTruckTripPatterns.csv"));
         TextFile householdTripsCSV = textFileIfPresent(genericDataDir.resolve("AlbatrossProcessedVehicleTrips.csv"));
@@ -170,7 +170,7 @@ public class DataReader implements AutoCloseable {
 
     /** Reads all columns from the charger profiles file — one ChargerProfileData per column. */
     protected void setChargerProfiles_data(Path dataDir, ProjectSettings project) throws IOException {
-        Path genericDataDir = dataDir.resolve("data_Generic");
+        Path genericDataDir = dataDir.getParent().resolve("data_Generic");
 
         try (ColumnReader r = openColumnFile(genericDataDir, "ChargerProfile_data", "chargerprofiles")) {
             for (String col : r.columnNames()) {

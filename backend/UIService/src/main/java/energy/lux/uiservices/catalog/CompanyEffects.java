@@ -97,7 +97,7 @@ public final class CompanyEffects {
                 batteryAsset.removeEnergyAsset();
             }
         } else {
-            double c_rate = 1.0 / em.avgc_data.p_avgRatioBatteryCapacity_v_Power;
+            double c_rate = 1.0 / em.avgc_data.avgRatioBatteryCapacity_v_Power();
             if (batteryAsset == null) {
                 batteryAsset = new J_EAStorageElectric(GC, setBatteryCapacity_kWh * c_rate, setBatteryCapacity_kWh,
                         0.5, em.p_timeParameters);
@@ -181,7 +181,7 @@ public final class CompanyEffects {
      * "flat roof" guard ({@code max <= min -> min + 1000}) applied by the caller against the baseline min.
      */
     public static double roofPVPotential_kW(EnergyModel em, GridConnection gc) {
-        return em.avgc_data.p_avgRatioRoofPotentialPV * gc.p_roofSurfaceArea_m2 * em.avgc_data.p_avgPVPower_kWpm2;
+        return em.avgc_data.avgRatioRoofPotentialPV() * gc.p_roofSurfaceArea_m2 * em.avgc_data.avgPVPower_kWpm2();
     }
 
     /**
