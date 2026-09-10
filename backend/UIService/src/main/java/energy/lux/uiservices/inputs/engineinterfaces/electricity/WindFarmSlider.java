@@ -4,9 +4,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAProduction;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
-
 import java.util.List;
-
 import static com.anylogic.engine.Utilities.roundToInt;
 
 public class WindFarmSlider {
@@ -38,7 +36,11 @@ public class WindFarmSlider {
     }
 
     // Effect
-    public static void setWindTurbines_MW(EnergyModel em, double allocatedWindPower_MW, List<GCEnergyProduction> gcListProduction) {
+    public static void setWindTurbines_MW(
+            EnergyModel em,
+            double allocatedWindPower_MW,
+            List<GCEnergyProduction> gcListProduction
+    ) {
         for (GCEnergyProduction gc : gcListProduction) {
             for (J_EAProduction j_ea : gc.c_productionAssets) {
                 if (j_ea.getEAType() == OL_EnergyAssetType.WINDMILL) {
@@ -47,7 +49,11 @@ public class WindFarmSlider {
                     }
                     double allocatedWindPower_kW = roundToInt(1000 * allocatedWindPower_MW);
                     j_ea.setCapacityElectric_kW(allocatedWindPower_kW, gc);
-                    gc.v_liveConnectionMetaData.setCapacities_kW(gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), allocatedWindPower_kW, allocatedWindPower_kW);
+                    gc.v_liveConnectionMetaData.setCapacities_kW(
+                            gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
+                            allocatedWindPower_kW,
+                            allocatedWindPower_kW
+                    );
 
                     if (allocatedWindPower_MW == 0) {
                         gc.f_setActive(false, em.p_timeParameters, em.p_timeVariables);

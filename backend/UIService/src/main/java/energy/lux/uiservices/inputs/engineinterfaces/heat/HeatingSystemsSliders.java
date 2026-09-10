@@ -12,10 +12,8 @@ import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_GridNodeType;
-
 import java.util.ArrayList;
 import java.util.List;
-
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static java.lang.Math.max;
@@ -29,7 +27,9 @@ public class HeatingSystemsSliders {
         for (GridConnection gc : gcs) {
             if (gc.v_isActive && gc.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
                 nbGCsWithHeating++;
-                if (gc.f_getCurrentHeatingType() == type) nbGCsWithThisHeatingType++;
+                if (gc.f_getCurrentHeatingType() == type) {
+                    nbGCsWithThisHeatingType++;
+                }
             }
         }
         return nbGCsWithHeating == 0 ? 0 : 100.0 * nbGCsWithThisHeatingType / nbGCsWithHeating;
@@ -47,24 +47,49 @@ public class HeatingSystemsSliders {
         // en bij verlagen onder het spook-aantal loopt hij op een null. Dit bereik is precies de rand daarvoor.
         int total = 0, ownAll = 0, ownGhost = 0, othersConvertible = 0;
         for (GridConnection gc : gcList) {
-            if (!gc.v_isActive || gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) continue;
+            if (!gc.v_isActive || gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) {
+                continue;
+            }
             total++;
             OL_GridConnectionHeatingType heating = gc.f_getCurrentHeatingType();
             boolean ghost = gc.f_getHeatingTypeIsGhost();
-            if (heating == type) { ownAll++; if (ghost) ownGhost++; }
-            else if (!ghost && heating != OL_GridConnectionHeatingType.CUSTOM) othersConvertible++;
+            if (heating == type) {
+                ownAll++;
+                if (ghost) {
+                    ownGhost++;
+                }
+            } else if (!ghost && heating != OL_GridConnectionHeatingType.CUSTOM) {
+                othersConvertible++;
+            }
         }
-        if (total == 0) return new double[] {0, 0};
-        return new double[] {reachablePct(ownGhost, total, true), reachablePct(ownAll + othersConvertible, total, false)};
+        if (total == 0) {
+            return new double[] {0, 0};
+        }
+        return new double[] {
+                reachablePct(ownGhost, total, true),
+                reachablePct(ownAll + othersConvertible, total, false)
+        };
     }
 
     // Effect
-    public static void setHeatingClamped(EnergyModel em, List<? extends GridConnection> gcList, List<GridConnection> ordered, OL_GridConnectionHeatingType type, double pct) {
+    public static void setHeatingClamped(
+            EnergyModel em,
+            List<? extends GridConnection> gcList,
+            List<GridConnection> ordered,
+            OL_GridConnectionHeatingType type,
+            double pct
+    ) {
         // De interface kent het bereik hierboven en laat de knop er niet voorbij, maar een verzoek kan ook uit
         // een oud tabblad of met de hand komen. Klemmen in DEZE laag houdt setHeatingSystems verbatim en zorgt dat
         // een onbereikbaar percentage het dichtstbijzijnde bereikbare doet in plaats van de server op te blazen.
         double[] range = heatingTypeRange(gcList, type);
-        setHeatingSystems(em, new ArrayList<GridConnection>(gcList), ordered, type, Math.min(range[1], Math.max(range[0], pct)));
+        setHeatingSystems(
+                em,
+                new ArrayList<GridConnection>(gcList),
+                ordered,
+                type,
+                Math.min(range[1], Math.max(range[0], pct))
+        );
     }
 
     private static double reachablePct(int count, int total, boolean floorSide) {
@@ -72,7 +97,9 @@ public class HeatingSystemsSliders {
         // het grootste hele getal waarvan dat doel nog binnen `count` valt (en omgekeerd voor de ondergrens).
         for (int pct = 0; pct <= 100; pct++) {
             int goal = (int) Math.floor(total * (floorSide ? pct : 100 - pct) / 100.0 + 0.5);
-            if (floorSide ? goal >= count : goal <= count) return floorSide ? pct : 100 - pct;
+            if (floorSide ? goal >= count : goal <= count) {
+                return floorSide ? pct : 100 - pct;
+            }
         }
         return floorSide ? 0 : 100;
     }
@@ -86,42 +113,107 @@ public class HeatingSystemsSliders {
      * back (gas-burner -&gt; hybrid-heatpump, every other type -&gt; gas-burner). Verbatim body; only the
      * trailing UI staart is replaced by {@link EnergyModel#f_updateActiveAssetsMetaData()}.
      */
-    public static void setHeatingSystems(EnergyModel em, List<GridConnection> gcList, List<GridConnection> orderedHeatingSystemGCList, OL_GridConnectionHeatingType changedSliderHeatingType, double sliderGoal_pct) {
+    public static void setHeatingSystems(
+            EnergyModel em,
+            List<GridConnection> gcList,
+            List<GridConnection> orderedHeatingSystemGCList,
+            OL_GridConnectionHeatingType changedSliderHeatingType,
+            double sliderGoal_pct
+    ) {
         int totalNrOfHeatingSystems = 0;
-        int nbGasBurners = 0, nbHybridHeatpumps = 0, nbElectricHeatpumps = 0, nbHTHeatGrid = 0, nbLTHeatGrid = 0, nbCustomHeating = 0;
-        List<GridConnection> gasBurnerGCs = new ArrayList<>(), hybridHeatpumpGCs = new ArrayList<>(), electricHeatpumpGCs = new ArrayList<>(), HTHeatGridGCs = new ArrayList<>(), LTHeatGridGCs = new ArrayList<>();
+        int nbGasBurners = 0, nbHybridHeatpumps = 0, nbElectricHeatpumps = 0, nbHTHeatGrid = 0, nbLTHeatGrid = 0, nbCustomHeating =
+                0;
+        List<GridConnection> gasBurnerGCs = new ArrayList<>(), hybridHeatpumpGCs = new ArrayList<>(), electricHeatpumpGCs =
+                new ArrayList<>(), HTHeatGridGCs = new ArrayList<>(), LTHeatGridGCs = new ArrayList<>();
         for (GridConnection GC : gcList) {
             if (GC.v_isActive && GC.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
                 totalNrOfHeatingSystems++;
                 switch (GC.f_getCurrentHeatingType()) {
-                    case GAS_BURNER: nbGasBurners++; if (!GC.f_getHeatingTypeIsGhost()) gasBurnerGCs.add(GC); break;
-                    case HYBRID_HEATPUMP: nbHybridHeatpumps++; if (!GC.f_getHeatingTypeIsGhost()) hybridHeatpumpGCs.add(GC); break;
-                    case ELECTRIC_HEATPUMP: nbElectricHeatpumps++; if (!GC.f_getHeatingTypeIsGhost()) electricHeatpumpGCs.add(GC); break;
-                    case DISTRICTHEAT: nbHTHeatGrid++; if (!GC.f_getHeatingTypeIsGhost()) HTHeatGridGCs.add(GC); break;
-                    case LT_DISTRICTHEAT: nbLTHeatGrid++; if (!GC.f_getHeatingTypeIsGhost()) LTHeatGridGCs.add(GC); break;
-                    case CUSTOM: nbCustomHeating++; break;
+                    case GAS_BURNER:
+                        nbGasBurners++;
+                        if (!GC.f_getHeatingTypeIsGhost()) {
+                            gasBurnerGCs.add(GC);
+                        }
+                        break;
+                    case HYBRID_HEATPUMP:
+                        nbHybridHeatpumps++;
+                        if (!GC.f_getHeatingTypeIsGhost()) {
+                            hybridHeatpumpGCs.add(GC);
+                        }
+                        break;
+                    case ELECTRIC_HEATPUMP:
+                        nbElectricHeatpumps++;
+                        if (!GC.f_getHeatingTypeIsGhost()) {
+                            electricHeatpumpGCs.add(GC);
+                        }
+                        break;
+                    case DISTRICTHEAT:
+                        nbHTHeatGrid++;
+                        if (!GC.f_getHeatingTypeIsGhost()) {
+                            HTHeatGridGCs.add(GC);
+                        }
+                        break;
+                    case LT_DISTRICTHEAT:
+                        nbLTHeatGrid++;
+                        if (!GC.f_getHeatingTypeIsGhost()) {
+                            LTHeatGridGCs.add(GC);
+                        }
+                        break;
+                    case CUSTOM:
+                        nbCustomHeating++;
+                        break;
                 }
             }
         }
         int nbChangedHeatingTypeGoal = roundToInt(totalNrOfHeatingSystems * sliderGoal_pct / 100.0);
         int currentNumberOfChangedHeatingType = 0;
         switch (changedSliderHeatingType) {
-            case GAS_BURNER: currentNumberOfChangedHeatingType = nbGasBurners; break;
-            case HYBRID_HEATPUMP: currentNumberOfChangedHeatingType = nbHybridHeatpumps; break;
-            case ELECTRIC_HEATPUMP: currentNumberOfChangedHeatingType = nbElectricHeatpumps; break;
-            case DISTRICTHEAT: currentNumberOfChangedHeatingType = nbHTHeatGrid; break;
-            case LT_DISTRICTHEAT: currentNumberOfChangedHeatingType = nbLTHeatGrid; break;
+            case GAS_BURNER:
+                currentNumberOfChangedHeatingType = nbGasBurners;
+                break;
+            case HYBRID_HEATPUMP:
+                currentNumberOfChangedHeatingType = nbHybridHeatpumps;
+                break;
+            case ELECTRIC_HEATPUMP:
+                currentNumberOfChangedHeatingType = nbElectricHeatpumps;
+                break;
+            case DISTRICTHEAT:
+                currentNumberOfChangedHeatingType = nbHTHeatGrid;
+                break;
+            case LT_DISTRICTHEAT:
+                currentNumberOfChangedHeatingType = nbLTHeatGrid;
+                break;
         }
         if (currentNumberOfChangedHeatingType < nbChangedHeatingTypeGoal) {
             while (currentNumberOfChangedHeatingType < nbChangedHeatingTypeGoal) {
                 GridConnection changingGC = null;
-                if (changedSliderHeatingType != OL_GridConnectionHeatingType.GAS_BURNER && gasBurnerGCs.size() > 0) { changingGC = findFirst(orderedHeatingSystemGCList, gc -> gasBurnerGCs.contains(gc)); gasBurnerGCs.remove(changingGC); }
-                else if (changedSliderHeatingType != OL_GridConnectionHeatingType.HYBRID_HEATPUMP && hybridHeatpumpGCs.size() > 0) { changingGC = findFirst(orderedHeatingSystemGCList, gc -> hybridHeatpumpGCs.contains(gc)); hybridHeatpumpGCs.remove(changingGC); }
-                else if (changedSliderHeatingType != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP && electricHeatpumpGCs.size() > 0) { changingGC = findFirst(orderedHeatingSystemGCList, gc -> electricHeatpumpGCs.contains(gc)); electricHeatpumpGCs.remove(changingGC); }
-                else if (changedSliderHeatingType != OL_GridConnectionHeatingType.DISTRICTHEAT && HTHeatGridGCs.size() > 0) { changingGC = findFirst(orderedHeatingSystemGCList, gc -> HTHeatGridGCs.contains(gc)); HTHeatGridGCs.remove(changingGC); }
-                else if (changedSliderHeatingType != OL_GridConnectionHeatingType.LT_DISTRICTHEAT && LTHeatGridGCs.size() > 0) { changingGC = findFirst(orderedHeatingSystemGCList, gc -> LTHeatGridGCs.contains(gc)); LTHeatGridGCs.remove(changingGC); }
-                else { throw new RuntimeException("No more GC left to change into raised slider type!"); }
-                if (changingGC == null) { throw new RuntimeException("orderedHeatingSystemGClist does not contain a GC found by this function!"); }
+                if (changedSliderHeatingType != OL_GridConnectionHeatingType.GAS_BURNER && gasBurnerGCs.size() > 0) {
+                    changingGC = findFirst(orderedHeatingSystemGCList, gc -> gasBurnerGCs.contains(gc));
+                    gasBurnerGCs.remove(changingGC);
+                } else if (changedSliderHeatingType != OL_GridConnectionHeatingType.HYBRID_HEATPUMP
+                        && hybridHeatpumpGCs.size() > 0) {
+                    changingGC = findFirst(orderedHeatingSystemGCList, gc -> hybridHeatpumpGCs.contains(gc));
+                    hybridHeatpumpGCs.remove(changingGC);
+                } else if (changedSliderHeatingType != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
+                        && electricHeatpumpGCs.size() > 0) {
+                    changingGC = findFirst(orderedHeatingSystemGCList, gc -> electricHeatpumpGCs.contains(gc));
+                    electricHeatpumpGCs.remove(changingGC);
+                } else if (changedSliderHeatingType != OL_GridConnectionHeatingType.DISTRICTHEAT
+                        && HTHeatGridGCs.size() > 0) {
+                    changingGC = findFirst(orderedHeatingSystemGCList, gc -> HTHeatGridGCs.contains(gc));
+                    HTHeatGridGCs.remove(changingGC);
+                } else if (changedSliderHeatingType != OL_GridConnectionHeatingType.LT_DISTRICTHEAT
+                        && LTHeatGridGCs.size() > 0) {
+                    changingGC = findFirst(orderedHeatingSystemGCList, gc -> LTHeatGridGCs.contains(gc));
+                    LTHeatGridGCs.remove(changingGC);
+                } else {
+                    throw new RuntimeException("No more GC left to change into raised slider type!");
+                }
+                if (changingGC == null) {
+                    throw new RuntimeException(
+                            "orderedHeatingSystemGClist does not contain a GC found by this function!"
+                    );
+                }
                 changingGC.f_removeAllHeatingAssets();
                 addHeatAsset(em, changingGC, changedSliderHeatingType, calculatePeakHeatDemand_kW(changingGC));
                 changingGC.f_addHeatManagement(changedSliderHeatingType, false);
@@ -131,18 +223,31 @@ public class HeatingSystemsSliders {
             while (currentNumberOfChangedHeatingType > nbChangedHeatingTypeGoal) {
                 GridConnection changingGC = null;
                 OL_GridConnectionHeatingType newHeatingType = OL_GridConnectionHeatingType.GAS_BURNER;
-                if (changedSliderHeatingType == OL_GridConnectionHeatingType.GAS_BURNER) { changingGC = findFirst(orderedHeatingSystemGCList, gc -> gasBurnerGCs.contains(gc)); gasBurnerGCs.remove(changingGC); newHeatingType = OL_GridConnectionHeatingType.HYBRID_HEATPUMP; }
-                else if (changedSliderHeatingType == OL_GridConnectionHeatingType.HYBRID_HEATPUMP) { changingGC = findFirst(orderedHeatingSystemGCList, gc -> hybridHeatpumpGCs.contains(gc)); hybridHeatpumpGCs.remove(changingGC); }
-                else if (changedSliderHeatingType == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP) { changingGC = findFirst(orderedHeatingSystemGCList, gc -> electricHeatpumpGCs.contains(gc)); electricHeatpumpGCs.remove(changingGC); }
-                else if (changedSliderHeatingType == OL_GridConnectionHeatingType.DISTRICTHEAT) { changingGC = findFirst(orderedHeatingSystemGCList, gc -> HTHeatGridGCs.contains(gc)); HTHeatGridGCs.remove(changingGC); }
-                else if (changedSliderHeatingType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) { changingGC = findFirst(orderedHeatingSystemGCList, gc -> LTHeatGridGCs.contains(gc)); LTHeatGridGCs.remove(changingGC); }
+                if (changedSliderHeatingType == OL_GridConnectionHeatingType.GAS_BURNER) {
+                    changingGC = findFirst(orderedHeatingSystemGCList, gc -> gasBurnerGCs.contains(gc));
+                    gasBurnerGCs.remove(changingGC);
+                    newHeatingType = OL_GridConnectionHeatingType.HYBRID_HEATPUMP;
+                } else if (changedSliderHeatingType == OL_GridConnectionHeatingType.HYBRID_HEATPUMP) {
+                    changingGC = findFirst(orderedHeatingSystemGCList, gc -> hybridHeatpumpGCs.contains(gc));
+                    hybridHeatpumpGCs.remove(changingGC);
+                } else if (changedSliderHeatingType == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP) {
+                    changingGC = findFirst(orderedHeatingSystemGCList, gc -> electricHeatpumpGCs.contains(gc));
+                    electricHeatpumpGCs.remove(changingGC);
+                } else if (changedSliderHeatingType == OL_GridConnectionHeatingType.DISTRICTHEAT) {
+                    changingGC = findFirst(orderedHeatingSystemGCList, gc -> HTHeatGridGCs.contains(gc));
+                    HTHeatGridGCs.remove(changingGC);
+                } else if (changedSliderHeatingType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
+                    changingGC = findFirst(orderedHeatingSystemGCList, gc -> LTHeatGridGCs.contains(gc));
+                    LTHeatGridGCs.remove(changingGC);
+                }
                 changingGC.f_removeAllHeatingAssets();
                 addHeatAsset(em, changingGC, newHeatingType, calculatePeakHeatDemand_kW(changingGC));
                 changingGC.f_addHeatManagement(newHeatingType, false);
                 currentNumberOfChangedHeatingType--;
             }
         }
-        em.f_updateActiveAssetsMetaData(); // (stripped UI staart: f_setScenarioToCustom + f_resetSettings)
+        // (stripped UI staart: f_setScenarioToCustom + f_resetSettings)
+        em.f_updateActiveAssetsMetaData();
     }
 
     /**
@@ -156,64 +261,129 @@ public class HeatingSystemsSliders {
      * no asset (bug-compat — the caller still adds heat management). Unstubbed 2026-07-14 (T2.1; was
      * UnsupportedOperationException for HYBRID/CHP/DISTRICT).
      */
-    private static void addHeatAsset(EnergyModel em, GridConnection parentGC, OL_GridConnectionHeatingType heatAssetType, double maxHeatOutputPower_kW) {
-        maxHeatOutputPower_kW = maxHeatOutputPower_kW * 2; // ONVOORWAARDELIJK (tabHeating-variant, bron r.1021)
+    private static void addHeatAsset(
+            EnergyModel em,
+            GridConnection parentGC,
+            OL_GridConnectionHeatingType heatAssetType,
+            double maxHeatOutputPower_kW
+    ) {
+        // ONVOORWAARDELIJK (tabHeating-variant, bron r.1021)
+        maxHeatOutputPower_kW = maxHeatOutputPower_kW * 2;
         J_AVGC_data avgc_data = em.avgc_data;
         J_TimeParameters timeParameters = em.p_timeParameters;
         switch (heatAssetType) {
-            case GAS_BURNER: {
-                double heatOutputCapacityGasBurner_kW = max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
-                new J_EAConversionGasBurner(parentGC, heatOutputCapacityGasBurner_kW, avgc_data.avgEfficiencyGasBurner_fr(), timeParameters, 90);
-                break;
-            }
-            case HYBRID_HEATPUMP: {
-                // Primary heatpump (/3 want hybride: gasbrander springt bij) — ambient-dependent registratie
-                // gebeurt in de engine (GridConnection.f_connectToJ_EAFlex, :1027), niet hier.
-                double inputCapacityElectric_kW = max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / 3);
-                double efficiency = avgc_data.avgEfficiencyHeatpump_fr();
-                double baseTemperature_degC = em.pp_ambientTemperature_degC.getCurrentValue();
-                double outputTemperature_degC = avgc_data.avgOutputTemperatureHybridHeatpump_degC();
-                OL_AmbientTempType ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
-                double sourceAssetHeatPower_kW = 0;
-                double belowZeroHeatpumpEtaReductionFactor = 1;
-                new J_EAConversionHeatPump(parentGC, inputCapacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
-                // Secondary gasburner
-                double heatOutputCapacityGasBurner_kW = max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
-                double gbEfficiency = avgc_data.avgEfficiencyGasBurner_fr();
-                double gbOutputTemperature_degC = avgc_data.avgOutputTemperatureGasBurner_degC();
-                new J_EAConversionGasBurner(parentGC, heatOutputCapacityGasBurner_kW, gbEfficiency, timeParameters, gbOutputTemperature_degC);
-                break;
-            }
-            case ELECTRIC_HEATPUMP: {
-                double inputCapacityElectric_kW = max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW);
-                double efficiency = avgc_data.avgEfficiencyHeatpump_fr();
-                double baseTemperature_degC = em.pp_ambientTemperature_degC.getCurrentValue();
-                double outputTemperature_degC = avgc_data.avgOutputTemperatureElectricHeatpump_degC(); // let op: Electric-variant
-                OL_AmbientTempType ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
-                new J_EAConversionHeatPump(parentGC, inputCapacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, 0, 1, ambientTempType);
-                break;
-            }
-            case GAS_CHP: {
-                double outputCapacityElectric_kW = (maxHeatOutputPower_kW / avgc_data.avgEfficiencyCHP_thermal_fr()) * avgc_data.avgEfficiencyCHP_electric_fr();
-                double outputTemperature_degC = avgc_data.avgOutputTemperatureCHP_degC();
-                double efficiency = avgc_data.avgEfficiencyCHP_thermal_fr() + avgc_data.avgEfficiencyCHP_electric_fr();
-                new J_EAConversionGasCHP(parentGC, outputCapacityElectric_kW, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
-                break;
-            }
-            case DISTRICTHEAT: {
-                double heatOutputCapacityDeliverySet_kW = max(avgc_data.minDistrictHeatingDeliverySetOutputCapacity_kW(), maxHeatOutputPower_kW);
-                double outputTemperature_degC = avgc_data.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
-                double efficiency = avgc_data.avgEfficiencyDistrictHeatingDeliverySet_fr();
-                new J_EAConversionHeatDeliverySet(parentGC, heatOutputCapacityDeliverySet_kW, efficiency, timeParameters, outputTemperature_degC);
-                // Add GC to heat grid (search ALL pop_gridNodes — tabHeating variant, not the root-only company variant).
-                GridNode heatgrid = findFirst(em.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
-                if (heatgrid == null) {
-                    heatgrid = createNewHeatGrid(em);
+            case GAS_BURNER:
+                {
+                    double heatOutputCapacityGasBurner_kW =
+                            max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
+                    new J_EAConversionGasBurner(
+                            parentGC,
+                            heatOutputCapacityGasBurner_kW,
+                            avgc_data.avgEfficiencyGasBurner_fr(),
+                            timeParameters,
+                            90
+                    );
+                    break;
                 }
-                parentGC.p_parentNodeHeatID = heatgrid.p_gridNodeID;
-                parentGC.p_parentNodeHeat = heatgrid;
-                break;
-            }
+            case HYBRID_HEATPUMP:
+                {
+                    // Primary heatpump (/3 want hybride: gasbrander springt bij) — ambient-dependent registratie
+                    // gebeurt in de engine (GridConnection.f_connectToJ_EAFlex, :1027), niet hier.
+                    double inputCapacityElectric_kW =
+                            max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / 3);
+                    double efficiency = avgc_data.avgEfficiencyHeatpump_fr();
+                    double baseTemperature_degC = em.pp_ambientTemperature_degC.getCurrentValue();
+                    double outputTemperature_degC = avgc_data.avgOutputTemperatureHybridHeatpump_degC();
+                    OL_AmbientTempType ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
+                    double sourceAssetHeatPower_kW = 0;
+                    double belowZeroHeatpumpEtaReductionFactor = 1;
+                    new J_EAConversionHeatPump(
+                            parentGC,
+                            inputCapacityElectric_kW,
+                            efficiency,
+                            timeParameters,
+                            outputTemperature_degC,
+                            baseTemperature_degC,
+                            sourceAssetHeatPower_kW,
+                            belowZeroHeatpumpEtaReductionFactor,
+                            ambientTempType
+                    );
+                    // Secondary gasburner
+                    double heatOutputCapacityGasBurner_kW =
+                            max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
+                    double gbEfficiency = avgc_data.avgEfficiencyGasBurner_fr();
+                    double gbOutputTemperature_degC = avgc_data.avgOutputTemperatureGasBurner_degC();
+                    new J_EAConversionGasBurner(
+                            parentGC,
+                            heatOutputCapacityGasBurner_kW,
+                            gbEfficiency,
+                            timeParameters,
+                            gbOutputTemperature_degC
+                    );
+                    break;
+                }
+            case ELECTRIC_HEATPUMP:
+                {
+                    double inputCapacityElectric_kW =
+                            max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW);
+                    double efficiency = avgc_data.avgEfficiencyHeatpump_fr();
+                    double baseTemperature_degC = em.pp_ambientTemperature_degC.getCurrentValue();
+                    // let op: Electric-variant
+                    double outputTemperature_degC = avgc_data.avgOutputTemperatureElectricHeatpump_degC();
+                    OL_AmbientTempType ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
+                    new J_EAConversionHeatPump(
+                            parentGC,
+                            inputCapacityElectric_kW,
+                            efficiency,
+                            timeParameters,
+                            outputTemperature_degC,
+                            baseTemperature_degC,
+                            0,
+                            1,
+                            ambientTempType
+                    );
+                    break;
+                }
+            case GAS_CHP:
+                {
+                    double outputCapacityElectric_kW =
+                            (maxHeatOutputPower_kW / avgc_data.avgEfficiencyCHP_thermal_fr()) * avgc_data.avgEfficiencyCHP_electric_fr();
+                    double outputTemperature_degC = avgc_data.avgOutputTemperatureCHP_degC();
+                    double efficiency =
+                            avgc_data.avgEfficiencyCHP_thermal_fr() + avgc_data.avgEfficiencyCHP_electric_fr();
+                    new J_EAConversionGasCHP(
+                            parentGC,
+                            outputCapacityElectric_kW,
+                            maxHeatOutputPower_kW,
+                            efficiency,
+                            timeParameters,
+                            outputTemperature_degC
+                    );
+                    break;
+                }
+            case DISTRICTHEAT:
+                {
+                    double heatOutputCapacityDeliverySet_kW =
+                            max(avgc_data.minDistrictHeatingDeliverySetOutputCapacity_kW(), maxHeatOutputPower_kW);
+                    double outputTemperature_degC = avgc_data.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
+                    double efficiency = avgc_data.avgEfficiencyDistrictHeatingDeliverySet_fr();
+                    new J_EAConversionHeatDeliverySet(
+                            parentGC,
+                            heatOutputCapacityDeliverySet_kW,
+                            efficiency,
+                            timeParameters,
+                            outputTemperature_degC
+                    );
+                    // Add GC to heat grid (search ALL pop_gridNodes — tabHeating variant, not the root-only company variant).
+                    GridNode heatgrid =
+                            findFirst(em.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
+                    if (heatgrid == null) {
+                        heatgrid = createNewHeatGrid(em);
+                    }
+                    parentGC.p_parentNodeHeatID = heatgrid.p_gridNodeID;
+                    parentGC.p_parentNodeHeat = heatgrid;
+                    break;
+                }
         }
     }
 
@@ -236,7 +406,11 @@ public class HeatingSystemsSliders {
         GN_heat.p_latitude = 0;
         GN_heat.p_longitude = 0;
         GN_heat.setLatLon(GN_heat.p_latitude, GN_heat.p_longitude);
-        com.anylogic.engine.Utilities.traceln("LET OP: Er is nu een 'warmtenet' gecreeerd. Maar er is geen warmtebron aanwezig in het model. Daarom zal de benodigde warmte voor het warmtenet in de resultaten te zien zijn als warmte import.");
+        com.anylogic.engine.Utilities.traceln(
+                "LET OP: Er is nu een 'warmtenet' gecreeerd. Maar er is geen warmtebron aanwezig in het "
+                + "model. Daarom zal de benodigde warmte voor het warmtenet in de resultaten te zien zijn "
+                + "als warmte import."
+        );
         return GN_heat;
     }
 

@@ -4,10 +4,8 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.engine.energyassets.J_EAFuelVehicle;
 import energy.lux.engine.gridconnections.GCPublicCharger;
-
 import java.util.ArrayList;
 import java.util.List;
-
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
@@ -23,7 +21,9 @@ public class PublicChargerSlider {
      */
     public static double publicChargerActive_pct(List<GCPublicCharger> chargers) {
         int nb = chargers.size();
-        if (nb == 0) return 0;
+        if (nb == 0) {
+            return 0;
+        }
         long active = chargers.stream().filter(c -> c.v_isActive).count();
         return 100.0 * active / nb;
     }
@@ -35,7 +35,11 @@ public class PublicChargerSlider {
      */
     public static List<GCPublicCharger> activeChargers(List<GCPublicCharger> chargers) {
         List<GCPublicCharger> out = new ArrayList<>();
-        for (GCPublicCharger c : chargers) if (c.v_isActive) out.add(c);
+        for (GCPublicCharger c : chargers) {
+            if (c.v_isActive) {
+                out.add(c);
+            }
+        }
         return out;
     }
 
@@ -52,8 +56,12 @@ public class PublicChargerSlider {
      *
      * @param orderedPublicChargers the caller's MRU order, mutated in place (toggled charger moves to index 0).
      */
-    public static void setPublicChargers_pct(EnergyModel em, double publicChargers_pct, List<GCPublicCharger> gcListChargers,
-                                             List<GCPublicCharger> orderedPublicChargers) {
+    public static void setPublicChargers_pct(
+            EnergyModel em,
+            double publicChargers_pct,
+            List<GCPublicCharger> gcListChargers,
+            List<GCPublicCharger> orderedPublicChargers
+    ) {
         int totalNbChargers = gcListChargers.size();
         int currentNbChargers = (int) gcListChargers.stream().filter(x -> x.v_isActive).count();
         int nbChargersGoal = roundToInt(publicChargers_pct / 100 * totalNbChargers);
@@ -82,9 +90,11 @@ public class PublicChargerSlider {
                 currentNbChargers++;
 
                 for (J_EAFuelVehicle car : em.c_mappingOfVehiclesPerCharger.get(gc.p_uid)) {
-                    J_ActivityTrackerTrips tripTracker = car.getTripTracker(); //Needed, as triptracker is removed when removeEnergyAsset is called.
+                    //Needed, as triptracker is removed when removeEnergyAsset is called.
+                    J_ActivityTrackerTrips tripTracker = car.getTripTracker();
                     car.removeEnergyAsset();
-                    car.setTripTracker(tripTracker);//Re-set the triptracker again, for storing.
+                    //Re-set the triptracker again, for storing.
+                    car.setTripTracker(tripTracker);
                 }
             } else {
                 throw new RuntimeException("Charger slider error: there are no more chargers to add");

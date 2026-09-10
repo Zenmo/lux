@@ -4,7 +4,6 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.loader.ProjectSettings;
 import energy.lux.uiservices.catalog.InfoTexts;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,7 +27,6 @@ import java.util.Map;
  * block of the catalog document, neither of which is any of the domain classes' business.
  */
 public final class InputCatalog {
-
     /**
      * The real tab &rarr; group layout, recovered from the tab-agents' presentation XML (Level.level.xml). Each
      * input carries its source group id; this list gives the display order + labels and which tab each group
@@ -41,26 +39,26 @@ public final class InputCatalog {
      */
     private record GroupDef(String id, String tab, String tabLabel, String groupLabel) {}
 
-    private static final List<GroupDef> GROUP_ORDER = List.of(
-            // Electricity — order = the ADD-ORDER of f_initializeElectricityPages: households -> companies ->
-            // collective, with collective ALWAYS last.
-            new GroupDef("el_households", "electricity", "Elektriciteit", "Huizen"),
-            new GroupDef("el_companies",  "electricity", "Elektriciteit", "Bedrijven"),
-            new GroupDef("el_collective", "electricity", "Elektriciteit", "Collectief"),
-            // Heat tab (appears as soon as one of its groups is filled).
-            new GroupDef("wm_households", "warmte",      "Warmte",        "Woningen"),
-            new GroupDef("wm_companies",  "warmte",      "Warmte",        "Bedrijven"),
-            // Mobility — ADD-ORDER of f_initializeMobilityPages. The two company vehicle-mix pages carry the
-            // SAME name on purpose: toMap counts how many groups on a tab share a name and appends "(i/n)" as
-            // soon as there is more than one, so a project that fills only one of them keeps the name bare.
-            new GroupDef("mob_households1", "mobility",  "Mobiliteit",    "Privé geparkeerde autos"),
-            new GroupDef("mob_households2", "mobility",  "Mobiliteit",    "Publieke laadpalen"),
-            new GroupDef("mob_companies1",  "mobility",  "Mobiliteit",    "Bedrijven - algemeen"),
-            new GroupDef("mob_companies2",  "mobility",  "Mobiliteit",    "Bedrijven - voertuigmix"),
-            new GroupDef("mob_companies3",  "mobility",  "Mobiliteit",    "Bedrijven - voertuigmix"));
-
+    private static final List<GroupDef> GROUP_ORDER = List
+        .of(
+                // Electricity — order = the ADD-ORDER of f_initializeElectricityPages: households -> companies ->
+                // collective, with collective ALWAYS last.
+                new GroupDef("el_households", "electricity", "Elektriciteit", "Huizen"),
+                new GroupDef("el_companies", "electricity", "Elektriciteit", "Bedrijven"),
+                new GroupDef("el_collective", "electricity", "Elektriciteit", "Collectief"),
+                // Heat tab (appears as soon as one of its groups is filled).
+                new GroupDef("wm_households", "warmte", "Warmte", "Woningen"),
+                new GroupDef("wm_companies", "warmte", "Warmte", "Bedrijven"),
+                // Mobility — ADD-ORDER of f_initializeMobilityPages. The two company vehicle-mix pages carry the
+                // SAME name on purpose: toMap counts how many groups on a tab share a name and appends "(i/n)" as
+                // soon as there is more than one, so a project that fills only one of them keeps the name bare.
+                new GroupDef("mob_households1", "mobility", "Mobiliteit", "Privé geparkeerde autos"),
+                new GroupDef("mob_households2", "mobility", "Mobiliteit", "Publieke laadpalen"),
+                new GroupDef("mob_companies1", "mobility", "Mobiliteit", "Bedrijven - algemeen"),
+                new GroupDef("mob_companies2", "mobility", "Mobiliteit", "Bedrijven - voertuigmix"),
+                new GroupDef("mob_companies3", "mobility", "Mobiliteit", "Bedrijven - voertuigmix")
+        );
     private static final String DEFAULT_SCENARIO = "Huidige situatie";
-
     private final ElectricityInputs electricity;
     private final HeatInputs heat;
     private final MobilityInputs mobility;
@@ -69,13 +67,17 @@ public final class InputCatalog {
     private final List<InputDef> inputObjects;
     private final List<String> scenarios;
 
-    private InputCatalog(ElectricityInputs electricity, HeatInputs heat, MobilityInputs mobility, ProjectSettings project) {
+    private InputCatalog(
+            ElectricityInputs electricity,
+            HeatInputs heat,
+            MobilityInputs mobility,
+            ProjectSettings project
+    ) {
         this.electricity = electricity;
         this.heat = heat;
         this.mobility = mobility;
         this.project = project;
         this.residential = project.residential();
-
         // Insertion order is load-bearing wherever one input's reader counts over what another one just changed:
         // rooftop PV must land before the home batteries whose denominator is houses-with-PV. Both sit inside
         // ElectricityInputs in that order, and the domains do not interleave, so appending them is enough.
@@ -91,12 +93,16 @@ public final class InputCatalog {
                 : List.of("Huidige situatie", "Toekomstplannen", "Buurtbatterij", "Waterstof", "Custom");
     }
 
-    /** Build the catalog for a loaded model. */
+    /**
+     * Build the catalog for a loaded model.
+     */
     public static InputCatalog forProject(EnergyModel em, ProjectSettings project) {
         return new InputCatalog(new ElectricityInputs(em), new HeatInputs(em), new MobilityInputs(em), project);
     }
 
-    /** Every input this project serves, electricity first, then heat, then mobility. */
+    /**
+     * Every input this project serves, electricity first, then heat, then mobility.
+     */
     public List<InputDef> getInputObjects() {
         return this.inputObjects;
     }
@@ -106,7 +112,6 @@ public final class InputCatalog {
     }
 
     // ------------------------------------------------------------------ GET /catalog
-
     /**
      * The {@code GET /catalog} document: scenario list, project settings, help texts, and the real
      * tab&rarr;group&rarr;input layout. Emits {@code tabs: [{id,label, groups:[{id,label, sliders:[...]}]}]}.
@@ -117,7 +122,6 @@ public final class InputCatalog {
         root.put("scenarios", scenarios);
         root.put("settings", settingsMap(em));
         root.put("infoTexts", InfoTexts.all());
-
         // Bucket the inputs by their group id, preserving first-seen order within a group.
         LinkedHashMap<String, List<Object>> byGroup = new LinkedHashMap<>();
         for (InputDef d : inputObjects) {
@@ -125,10 +129,13 @@ public final class InputCatalog {
             // The info-icon wiring of the remake tab XMLs — the KEY only, so the text is not duplicated per
             // input (the frontend looks it up in root.infoTexts).
             String infoKey = InfoTexts.infoKey(d.id(), residential);
-            if (infoKey != null) inputMap.put("infoKey", infoKey);
-            byGroup.computeIfAbsent(d.group(), k -> new ArrayList<>()).add(inputMap);
+            if (infoKey != null) {
+                inputMap.put("infoKey", infoKey);
+            }
+            byGroup
+                .computeIfAbsent(d.group(), k -> new ArrayList<>())
+                .add(inputMap);
         }
-
         // Two groups on the SAME tab with the SAME name are two pages of one thing and get "(i/n)" appended;
         // if only one of them is filled the name stays bare. Only groups that actually received inputs count,
         // so the numbering follows the presence-gating on its own. No id is hardcoded here.
@@ -136,16 +143,19 @@ public final class InputCatalog {
         for (GroupDef g : GROUP_ORDER) {
             List<Object> gs = byGroup.get(g.id());
             if (gs != null && !gs.isEmpty()) {
-                sameNameTotal.computeIfAbsent(g.tab(), k -> new LinkedHashMap<>()).merge(g.groupLabel(), 1, Integer::sum);
+                sameNameTotal
+                    .computeIfAbsent(g.tab(), k -> new LinkedHashMap<>())
+                    .merge(g.groupLabel(), 1, Integer::sum);
             }
         }
         Map<String, Map<String, Integer>> sameNameSeen = new LinkedHashMap<>();
-
         // Walk GROUP_ORDER, nesting each non-empty group under its tab (tabs appear in first-seen order).
         LinkedHashMap<String, LinkedHashMap<String, Object>> tabsById = new LinkedHashMap<>();
         for (GroupDef g : GROUP_ORDER) {
             List<Object> groupInputs = byGroup.get(g.id());
-            if (groupInputs == null || groupInputs.isEmpty()) continue;
+            if (groupInputs == null || groupInputs.isEmpty()) {
+                continue;
+            }
             LinkedHashMap<String, Object> tab = tabsById.computeIfAbsent(g.tab(), k -> {
                 LinkedHashMap<String, Object> t = new LinkedHashMap<>();
                 t.put("id", g.tab());
@@ -156,7 +166,10 @@ public final class InputCatalog {
             int sameName = sameNameTotal.get(g.tab()).get(g.groupLabel());
             String groupLabel = g.groupLabel();
             if (sameName > 1) {
-                int i = sameNameSeen.computeIfAbsent(g.tab(), k -> new LinkedHashMap<>()).merge(g.groupLabel(), 1, Integer::sum);
+                int i =
+                        sameNameSeen
+                    .computeIfAbsent(g.tab(), k -> new LinkedHashMap<>())
+                    .merge(g.groupLabel(), 1, Integer::sum);
                 groupLabel = groupLabel + " (" + i + "/" + sameName + ")";
             }
             LinkedHashMap<String, Object> group = new LinkedHashMap<>();
@@ -193,20 +206,24 @@ public final class InputCatalog {
     public Map<String, double[]> currentRanges(EnergyModel em) {
         LinkedHashMap<String, double[]> out = new LinkedHashMap<>();
         for (InputDef d : inputObjects) {
-            if (d.range() != null) out.put(d.id(), d.range().read(em));
+            if (d.range() != null) {
+                out.put(d.id(), d.range().read(em));
+            }
         }
         return out;
     }
 
     // ------------------------------------------------------------------ POST /values
-
-    /** Apply a map of {@code inputId -> value}. Unknown ids are ignored. Does NOT recompute (the server batches). */
+    /**
+     * Apply a map of {@code inputId -> value}. Unknown ids are ignored. Does NOT recompute (the server batches).
+     */
     public void applyValues(EnergyModel em, Map<String, Double> values) {
         for (InputDef d : inputObjects) {
             Double v = values.get(d.id());
             if (v != null && d.effect() != null) {
                 d.effect().apply(em, v);
-                em.f_updateActiveAssetsMetaData(); // faithful: f_resetSettings refreshes activeAssetFlows per effect
+                // faithful: f_resetSettings refreshes activeAssetFlows per effect
+                em.f_updateActiveAssetsMetaData();
             }
         }
     }
@@ -231,7 +248,9 @@ public final class InputCatalog {
      * only; "Custom" (and any non-residential project) leaves asset activation untouched.
      */
     private void applyScenarioAssetActivation(EnergyModel em, String scenario) {
-        if (!residential) return;
+        if (!residential) {
+            return;
+        }
         boolean active;
         switch (scenario) {
             case "Huidige situatie":
@@ -242,14 +261,17 @@ public final class InputCatalog {
                 active = true;
                 break;
             default:
-                return; // Custom / unknown: no change
+                // Custom / unknown: no change
+                return;
         }
         setNamedBatteryActive(em, "B1", active);
         setNamedBatteryActive(em, "B2", active);
         setNamedBatteryActive(em, "B3", active);
     }
 
-    /** Toggle a named grid battery (by p_gridConnectionID) active/paused via the ported f_setActive. */
+    /**
+     * Toggle a named grid battery (by p_gridConnectionID) active/paused via the ported f_setActive.
+     */
     private static void setNamedBatteryActive(EnergyModel em, String id, boolean active) {
         for (GCGridBattery bat : em.GridBatteries) {
             if (id.equals(bat.p_gridConnectionID)) {
@@ -261,7 +283,6 @@ public final class InputCatalog {
     }
 
     // ------------------------------------------------------------------ settings block
-
     /**
      * The {@code settings} block of {@code GET /catalog}. Time values are read from the LIVE MODEL — a value
      * served here is one the engine actually ran with, not a default someone hopes matches. The rest comes from

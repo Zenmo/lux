@@ -10,10 +10,8 @@ import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_PVOrientation;
-
 import java.util.ArrayList;
 import java.util.List;
-
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static java.lang.Math.max;
@@ -22,22 +20,41 @@ public class HouseholdPVSlider {
     // Reader
     public static double housePV_pct(List<GCHouse> houses) {
         int nb = houses.size();
-        if (nb == 0) return 0;
-        int withPV = (int) houses.stream()
-                .filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)).count();
+        if (nb == 0) {
+            return 0;
+        }
+        int withPV = (int) houses
+            .stream()
+            .filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
+                    OL_AssetFlowCategories.pvProductionElectric_kW
+            ))
+            .count();
         return 100.0 * withPV / nb;
     }
 
     // Effect
-    public static void setPVSystemHouses(EnergyModel em, double PV_pct, List<GCHouse> gcList, List<GCHouse> orderedPVSystemsHouses) {
-        ArrayList<GCHouse> houses = new ArrayList<GCHouse>(orderedPVSystemsHouses.stream().filter(gcList::contains).toList());
+    public static void setPVSystemHouses(
+            EnergyModel em,
+            double PV_pct,
+            List<GCHouse> gcList,
+            List<GCHouse> orderedPVSystemsHouses
+    ) {
+        ArrayList<GCHouse> houses =
+                new ArrayList<GCHouse>(orderedPVSystemsHouses.stream().filter(gcList::contains).toList());
         int nbHouses = houses.size();
         // AnyLogic count(coll, pred) -> stream count (identical semantics; count() is not in the compat shim).
-        int nbHousesWithPV = (int) houses.stream().filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)).count();
+        int nbHousesWithPV = (int) houses
+            .stream()
+            .filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
+                    OL_AssetFlowCategories.pvProductionElectric_kW
+            ))
+            .count();
         int nbHousesWithPVGoal = roundToInt(PV_pct / 100.0 * nbHouses);
-
-        while (nbHousesWithPVGoal < nbHousesWithPV) { // remove excess PV systems
-            GCHouse house = findFirst(houses, x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW));
+        while (nbHousesWithPVGoal < nbHousesWithPV) {
+            // remove excess PV systems
+            GCHouse house = findFirst(houses, x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
+                    OL_AssetFlowCategories.pvProductionElectric_kW
+            ));
             J_EA pvAsset = findFirst(house.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
             if (pvAsset != null) {
                 pvAsset.removeEnergyAsset();
@@ -55,20 +72,34 @@ public class HouseholdPVSlider {
         }
 
         while (nbHousesWithPVGoal > nbHousesWithPV) {
-            GCHouse house = findFirst(houses, x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW) == false);
+            GCHouse house = findFirst(houses, x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
+                    OL_AssetFlowCategories.pvProductionElectric_kW
+            ) == false);
             if (house == null) {
                 // (stripped traceln: "No gridconnection without PV panels found")
                 break;
             } else {
                 String assetName = "Rooftop PV";
                 double installedPVCapacity_kW = house.v_liveAssetsMetaData.PVPotential_kW;
-
                 // Compensate for pt if it is present
                 if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW)) {
-                    installedPVCapacity_kW = max(0, installedPVCapacity_kW - em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2()); // For now just 1 panel
+                    // For now just 1 panel
+                    installedPVCapacity_kW = max(
+                            0,
+                            installedPVCapacity_kW - em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2()
+                    );
                 }
-                J_ProfilePointer profilePointer = getPVTProfilePointer(em, house.v_liveAssetsMetaData.PVOrientation, house.p_gridConnectionID);
-                new J_EAProduction(house, OL_EnergyAssetType.PHOTOVOLTAIC, assetName, OL_EnergyCarriers.ELECTRICITY, installedPVCapacity_kW, em.p_timeParameters, profilePointer);
+                J_ProfilePointer profilePointer =
+                        getPVTProfilePointer(em, house.v_liveAssetsMetaData.PVOrientation, house.p_gridConnectionID);
+                new J_EAProduction(
+                        house,
+                        OL_EnergyAssetType.PHOTOVOLTAIC,
+                        assetName,
+                        OL_EnergyCarriers.ELECTRICITY,
+                        installedPVCapacity_kW,
+                        em.p_timeParameters,
+                        profilePointer
+                );
                 houses.remove(house);
                 orderedPVSystemsHouses.remove(house);
                 orderedPVSystemsHouses.add(0, house);
@@ -77,7 +108,11 @@ public class HouseholdPVSlider {
         }
     }
 
-    static J_ProfilePointer getPVTProfilePointer(EnergyModel em, OL_PVOrientation pvtOrientation, String gridConnectionID) {
+    static J_ProfilePointer getPVTProfilePointer(
+            EnergyModel em,
+            OL_PVOrientation pvtOrientation,
+            String gridConnectionID
+    ) {
         J_ProfilePointer profilePointer = null;
 
         switch (pvtOrientation) {

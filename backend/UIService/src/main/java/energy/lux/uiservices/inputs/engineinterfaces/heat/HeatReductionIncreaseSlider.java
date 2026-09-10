@@ -5,17 +5,17 @@ import energy.lux.engine.energyassets.J_EAProduction;
 import energy.lux.engine.energyassets.J_EAProfile;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
-
 import java.util.List;
 
 public class HeatReductionIncreaseSlider {
     // Reader
-
     /// Heat
     public static double heatDemandReduction_pct(List<? extends GridConnection> gcs) {
         double totalBase_kWh = 0, totalSaved_kWh = 0;
         for (GridConnection gc : gcs) {
-            if (!gc.v_isActive) continue;
+            if (!gc.v_isActive) {
+                continue;
+            }
             for (J_EAProfile p : gc.c_profileAssets) {
                 if (p.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(p instanceof J_EAProduction)) {
                     double base = p.getBaseConsumption_kWh();
@@ -26,6 +26,7 @@ public class HeatReductionIncreaseSlider {
         }
         return totalBase_kWh > 0 ? totalSaved_kWh / totalBase_kWh * 100 : 0;
     }
+
     // Effect
     /**
      * Bedrijfs-besparing WARMTE (UI_company Level.level.xml:635 / tabHeating sl_companiesHeatDemandReduction) —
@@ -33,7 +34,11 @@ public class HeatReductionIncreaseSlider {
      * zich van {@link #setDemandReduction} (die alleen {@code fixedConsumptionElectric_kW} schaalt) door de
      * HEAT-carrier + niet-productie-filter. Positieve pct = besparing.
      */
-    public static void setHeatDemandReduction_pct(EnergyModel em, double demandReduction_pct, List<GridConnection> gcList) {
+    public static void setHeatDemandReduction_pct(
+            EnergyModel em,
+            double demandReduction_pct,
+            List<GridConnection> gcList
+    ) {
         double scalingFactor = 1 - demandReduction_pct / 100;
         for (GridConnection gc : gcList) {
             for (J_EAProfile j_ea : gc.c_profileAssets) {

@@ -5,7 +5,6 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.loader.temporary.LoaderRandom;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,15 +12,13 @@ public class ElectricityInputs {
     /// List of Input Objects
     private List<InputDef> inputObjects;
     /// Names of Slider GridConnections
-    private static final String MAIN_SOLAR_SLIDER_GC_ID   = "Main solarfarm slider";
-    private static final String MAIN_WIND_SLIDER_GC_ID    = "Main windfarm slider";
+    private static final String MAIN_SOLAR_SLIDER_GC_ID = "Main solarfarm slider";
+    private static final String MAIN_WIND_SLIDER_GC_ID = "Main windfarm slider";
     private static final String MAIN_BATTERY_SLIDER_GC_ID = "Main battery slider";
-
     /// Ordered Lists for Input Consistency. Mutated in place by the effects. TODO: Also some things are seeded instead now?
     // houses-without-PV first, then houses-with-PV.
     private List<GCHouse> orderedPVHouses;
     private List<GCUtility> orderedPVCompanies;
-
     // Dedicated seeded RNG for the electric-cooking slider and airco slider
     private static final long COOKING_RNG_SEED = 20240701L;
     private LoaderRandom cookingRng;
@@ -68,9 +65,9 @@ public class ElectricityInputs {
     /// InputDef Constructors
     private List<InputDef> createGCProductionAndGridBatteryInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        GCEnergyProduction solar = (GCEnergyProduction)findGCById(em, MAIN_SOLAR_SLIDER_GC_ID);
-        GCEnergyProduction wind = (GCEnergyProduction)findGCById(em, MAIN_WIND_SLIDER_GC_ID);
-        GCGridBattery battery = (GCGridBattery)findGCById(em, MAIN_BATTERY_SLIDER_GC_ID);
+        GCEnergyProduction solar = (GCEnergyProduction) findGCById(em, MAIN_SOLAR_SLIDER_GC_ID);
+        GCEnergyProduction wind = (GCEnergyProduction) findGCById(em, MAIN_WIND_SLIDER_GC_ID);
+        GCGridBattery battery = (GCGridBattery) findGCById(em, MAIN_BATTERY_SLIDER_GC_ID);
         if (solar != null) {
             InputDef solarSlider = createDefaultSolarFieldSlider(solar);
             inputObjects.add(solarSlider);
@@ -84,8 +81,12 @@ public class ElectricityInputs {
             inputObjects.add(batterySlider);
         }
         List<GCEnergyProduction> productionSliderGCs = new ArrayList<>();
-        if (solar != null) productionSliderGCs.add(solar);
-        if (wind != null) productionSliderGCs.add(wind);
+        if (solar != null) {
+            productionSliderGCs.add(solar);
+        }
+        if (wind != null) {
+            productionSliderGCs.add(wind);
+        }
         if (!productionSliderGCs.isEmpty()) {
             InputDef GCProductionCurtailmentCheckbox = createGCProductionCurtailmentCheckbox(productionSliderGCs);
             inputObjects.add(GCProductionCurtailmentCheckbox);
@@ -94,66 +95,43 @@ public class ElectricityInputs {
     }
 
     public InputDef createDefaultSolarFieldSlider(GCEnergyProduction solar) {
-        return new InputDef(
-                "large_scale_pv_ha",
-                "Zon op land",
-                "el_collective",
-                0,
-                50,
-                0.1,
-                0,
-                "ha",
-                InputType.SLIDER,
-                m -> SolarFieldSlider.capacity_ha(m, solar) + SolarFieldSlider.nonSliderSolarFields_ha(m, solar.p_gridConnectionID),
-                (m, v) -> SolarFieldSlider.setSolarField_ha(m, Math.max(0, v - SolarFieldSlider.nonSliderSolarFields_ha(m, solar.p_gridConnectionID)), List.of(solar)),
-                m -> SolarFieldSlider.range_MWh(m, solar)
-        );
+        return new InputDef("large_scale_pv_ha", "Zon op land", "el_collective", 0, 50, 0.1, 0, "ha", InputType.SLIDER, m -> SolarFieldSlider.capacity_ha(
+                        m,
+                        solar
+                )
+                + SolarFieldSlider.nonSliderSolarFields_ha(m, solar.p_gridConnectionID), (m, v) -> SolarFieldSlider.setSolarField_ha(
+                        m,
+                        Math.max(0, v - SolarFieldSlider.nonSliderSolarFields_ha(m, solar.p_gridConnectionID)),
+                        List.of(solar)
+        ), m -> SolarFieldSlider.range_MWh(m, solar));
     }
 
     public InputDef createDefaultWindParkSlider(GCEnergyProduction wind) {
-        return new InputDef(
-                "large_scale_wind_mw",
-                "Wind op land",
-                "el_collective",
-                0,
-                20,
-                0.1,
-                0,
-                "MW",
-                InputType.SLIDER,
-                m -> WindFarmSlider.capacity_MW(wind) + WindFarmSlider.nonSliderWindFarms_MW(m, wind.p_gridConnectionID),
-                (m, v) -> WindFarmSlider.setWindTurbines_MW(m, Math.max(0, v - WindFarmSlider.nonSliderWindFarms_MW(m, wind.p_gridConnectionID)), List.of(wind)),
-                m -> WindFarmSlider.range_MWh(m, wind)
-        );
+        return new InputDef("large_scale_wind_mw", "Wind op land", "el_collective", 0, 20, 0.1, 0, "MW", InputType.SLIDER, m -> WindFarmSlider.capacity_MW(
+                        wind
+                )
+                + WindFarmSlider.nonSliderWindFarms_MW(m, wind.p_gridConnectionID), (m, v) -> WindFarmSlider.setWindTurbines_MW(
+                        m,
+                        Math.max(0, v - WindFarmSlider.nonSliderWindFarms_MW(m, wind.p_gridConnectionID)),
+                        List.of(wind)
+        ), m -> WindFarmSlider.range_MWh(m, wind));
     }
 
     public InputDef createDefaultNeighbourhoodBatterySlider(GCGridBattery battery) {
-        return new InputDef(
-                "grid_batteries_mwh",
-                "Buurtbatterij capaciteit",
-                "el_collective",
-                0,
-                1000,
-                0.1,
-                0,
-                "MWh",
-                InputType.SLIDER,
-                m -> GridBatterySlider.capacity_MWh(battery) + GridBatterySlider.nonSliderGridBatteries_MWh(m, battery.p_gridConnectionID),
-                (m, v) -> GridBatterySlider.setGridBatteries_kWh(m,Math.max(0, v - GridBatterySlider.nonSliderGridBatteries_MWh(m, battery.p_gridConnectionID))*1000.0, List.of(battery)),
-                m -> GridBatterySlider.range_MWh(m, battery)
-        );
+        return new InputDef("grid_batteries_mwh", "Buurtbatterij capaciteit", "el_collective", 0, 1000, 0.1, 0, "MWh", InputType.SLIDER, m -> GridBatterySlider.capacity_MWh(
+                        battery
+                )
+                + GridBatterySlider.nonSliderGridBatteries_MWh(m, battery.p_gridConnectionID), (m, v) -> GridBatterySlider.setGridBatteries_kWh(
+                        m,
+                        Math.max(0, v - GridBatterySlider.nonSliderGridBatteries_MWh(m, battery.p_gridConnectionID)) * 1000.0,
+                        List.of(battery)
+        ), m -> GridBatterySlider.range_MWh(m, battery));
     }
 
     public InputDef createGCProductionCurtailmentCheckbox(List<GCEnergyProduction> productionSites) {
-        return new InputDef(
-                "grid_curtailment",
-                "Curtailment opwek",
-                "el_collective",
-                0,
-                InputType.CHECKBOX,
-                m -> CurtailmentCheckbox.curtailmentActive(productionSites),
-                (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, productionSites)
-        );
+        return new InputDef("grid_curtailment", "Curtailment opwek", "el_collective", 0, InputType.CHECKBOX, m -> CurtailmentCheckbox.curtailmentActive(
+                productionSites
+        ), (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, productionSites));
     }
 
     private List<InputDef> createHouseholdInputObjects(EnergyModel em) {
@@ -224,15 +202,9 @@ public class ElectricityInputs {
     }
 
     public InputDef createHouseholdCurtailmentCheckbox(List<GCHouse> houses) {
-        return new InputDef(
-                "household_curtailment",
-                "Curtailment opwek",
-                "el_households",
-                0,
-                InputType.CHECKBOX,
-                m -> CurtailmentCheckbox.curtailmentActive(houses),
-                (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, houses)
-        );
+        return new InputDef("household_curtailment", "Curtailment opwek", "el_households", 0, InputType.CHECKBOX, m -> CurtailmentCheckbox.curtailmentActive(
+                houses
+        ), (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, houses));
     }
 
     public InputDef createHouseholdDemandIncreaseSlider(List<GCHouse> houses) {
@@ -299,23 +271,20 @@ public class ElectricityInputs {
     }
 
     public InputDef createCompanyCurtailmentCheckbox(List<GridConnection> companies) {
-        return new InputDef(
-                "company_curtailment",
-                "Curtailment opwek",
-                "el_companies",
-                0,
-                InputType.CHECKBOX,
-                m -> CurtailmentCheckbox.curtailmentActive(companies),
-                (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, companies)
-        );
+        return new InputDef("company_curtailment", "Curtailment opwek", "el_companies", 0, InputType.CHECKBOX, m -> CurtailmentCheckbox.curtailmentActive(
+                companies
+        ), (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, companies));
     }
 
     /// Methods for Ordered Collections
     private static List<GCHouse> buildOrderedPVHouses(EnergyModel em) {
         List<GCHouse> houses = new ArrayList<>(em.Houses);
-        List<GCHouse> housesWithoutPV = houses.stream()
-                .filter(gc -> !gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW))
-                .toList();
+        List<GCHouse> housesWithoutPV = houses
+            .stream()
+            .filter(gc -> !gc.v_liveAssetsMetaData.activeAssetFlows.contains(
+                    OL_AssetFlowCategories.pvProductionElectric_kW
+            ))
+            .toList();
         List<GCHouse> housesWithPV = new ArrayList<>(houses);
         housesWithPV.removeAll(housesWithoutPV);
         List<GCHouse> ordered = new ArrayList<>(housesWithoutPV);
@@ -325,15 +294,23 @@ public class ElectricityInputs {
 
     private static List<GCUtility> buildOrderedPVCompanies(EnergyModel em) {
         List<GCUtility> companies = new ArrayList<>(em.UtilityConnections);
-        List<GCUtility> without = companies.stream()
-                .filter(gc -> !gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW))
-                .toList();
-        List<GCUtility> withPV = companies.stream()
-                .filter(gc -> gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW))
-                .toList();
-        List<GCUtility> detailed = withPV.stream()
-                .filter(gc -> gc.p_owner != null && gc.p_owner.p_detailedCompany)
-                .toList();
+        List<GCUtility> without = companies
+            .stream()
+            .filter(gc -> !gc.v_liveAssetsMetaData.activeAssetFlows.contains(
+                    OL_AssetFlowCategories.pvProductionElectric_kW
+            ))
+            .toList();
+        List<GCUtility> withPV = companies
+            .stream()
+            .filter(gc -> gc.v_liveAssetsMetaData.activeAssetFlows.contains(
+                    OL_AssetFlowCategories.pvProductionElectric_kW
+            ))
+            .toList();
+        List<GCUtility> detailed =
+                withPV
+            .stream()
+            .filter(gc -> gc.p_owner != null && gc.p_owner.p_detailedCompany)
+            .toList();
         List<GCUtility> generic = new ArrayList<>(withPV);
         generic.removeAll(detailed);
         List<GCUtility> ordered = new ArrayList<>(without);
@@ -345,24 +322,35 @@ public class ElectricityInputs {
     /// HELPER METHODS
     private static GridConnection findGCById(EnergyModel em, String id) {
         for (GridConnection gc : em.c_pausedGridConnections) {
-            if (id.equals(gc.p_gridConnectionID)) return gc;
+            if (id.equals(gc.p_gridConnectionID)) {
+                return gc;
+            }
         }
         for (GridConnection gc : em.c_gridConnections) {
-            if (id.equals(gc.p_gridConnectionID)) return gc;
+            if (id.equals(gc.p_gridConnectionID)) {
+                return gc;
+            }
         }
         return null;
     }
 
     private static List<GCHouse> activeHouses(EnergyModel em) {
         List<GCHouse> houses = new ArrayList<>();
-        for (GCHouse h : em.Houses) if (h.f_isActive()) houses.add(h);
+        for (GCHouse h : em.Houses) {
+            if (h.f_isActive()) {
+                houses.add(h);
+            }
+        }
         return houses;
     }
 
     private static List<GridConnection> activeCompanies(EnergyModel em) {
         List<GridConnection> out = new ArrayList<>();
-        for (GridConnection gc : em.UtilityConnections) if (gc.v_isActive) out.add(gc);
+        for (GridConnection gc : em.UtilityConnections) {
+            if (gc.v_isActive) {
+                out.add(gc);
+            }
+        }
         return out;
     }
-
 }

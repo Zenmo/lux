@@ -3,11 +3,9 @@ package energy.lux.uiservices.inputs.engineinterfaces.electricity;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAStorageElectric;
 import energy.lux.engine.gridconnections.GCGridBattery;
-
 import java.util.List;
 
 public class GridBatterySlider {
-
     // Reader
     public static double capacity_MWh(GCGridBattery gc) {
         if (gc.p_batteryAsset == null) {
@@ -33,7 +31,11 @@ public class GridBatterySlider {
     }
 
     // Effect
-    public static void setGridBatteries_kWh(EnergyModel em, double allocatedStorageCapacity_kWh, List<GCGridBattery> gcListGridBatteries) {
+    public static void setGridBatteries_kWh(
+            EnergyModel em,
+            double allocatedStorageCapacity_kWh,
+            List<GCGridBattery> gcListGridBatteries
+    ) {
         for (GCGridBattery gc : gcListGridBatteries) {
             if (gc.p_batteryAsset == null) {
                 throw new RuntimeException("GCGridBattery found without p_batteryAsset");
@@ -43,13 +45,19 @@ public class GridBatterySlider {
                 gc.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
             }
 
-            double allocatedElecticCapacity_kW = allocatedStorageCapacity_kWh / em.avgc_data.avgRatioBatteryCapacity_v_Power();
-            if (batteryAsset.getCapacityElectric_kW() > 0 && batteryAsset.getStorageCapacity_kWh() > 0) { // keep power/storage ratio
+            double allocatedElecticCapacity_kW =
+                    allocatedStorageCapacity_kWh / em.avgc_data.avgRatioBatteryCapacity_v_Power();
+            if (batteryAsset.getCapacityElectric_kW() > 0 && batteryAsset.getStorageCapacity_kWh() > 0) {
+                // keep power/storage ratio
                 allocatedElecticCapacity_kW = allocatedStorageCapacity_kWh * (batteryAsset.getStorageCapacity_kWh() / batteryAsset.getCapacityElectric_kW());
             }
             batteryAsset.setCapacityElectric_kW(allocatedElecticCapacity_kW);
             batteryAsset.setStorageCapacity_kWh(allocatedStorageCapacity_kWh, gc);
-            gc.v_liveConnectionMetaData.setCapacities_kW(allocatedElecticCapacity_kW, allocatedElecticCapacity_kW, allocatedElecticCapacity_kW);
+            gc.v_liveConnectionMetaData.setCapacities_kW(
+                    allocatedElecticCapacity_kW,
+                    allocatedElecticCapacity_kW,
+                    allocatedElecticCapacity_kW
+            );
 
             if (allocatedStorageCapacity_kWh == 0) {
                 gc.f_setActive(false, em.p_timeParameters, em.p_timeVariables);

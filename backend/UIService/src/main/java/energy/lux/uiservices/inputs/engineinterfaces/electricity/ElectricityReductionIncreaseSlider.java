@@ -4,7 +4,6 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAProfile;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
-
 import java.util.List;
 
 public class ElectricityReductionIncreaseSlider {
@@ -12,7 +11,9 @@ public class ElectricityReductionIncreaseSlider {
     public static double demandSavings_pct(List<? extends GridConnection> gcs) {
         double totalBase_kWh = 0, totalSaved_kWh = 0;
         for (GridConnection gc : gcs) {
-            if (!gc.v_isActive) continue;
+            if (!gc.v_isActive) {
+                continue;
+            }
             for (J_EAProfile p : gc.c_profileAssets) {
                 if (p.getAssetFlowCategory() == OL_AssetFlowCategories.fixedConsumptionElectric_kW) {
                     double base = p.getBaseConsumption_kWh();
@@ -29,7 +30,11 @@ public class ElectricityReductionIncreaseSlider {
     }
 
     // Effect
-    public static void setElectricityDemandReduction_pct(EnergyModel em, double demandReduction_pct, List<? extends GridConnection> gcList) {
+    public static void setElectricityDemandReduction_pct(
+            EnergyModel em,
+            double demandReduction_pct,
+            List<? extends GridConnection> gcList
+    ) {
         double scalingFactor = 1 - demandReduction_pct / 100;
 
         for (GridConnection gc : gcList) {
@@ -42,7 +47,11 @@ public class ElectricityReductionIncreaseSlider {
         }
     }
 
-    public static void setElectricityDemandIncrease_pct(EnergyModel em, double demandReduction_pct, List<? extends GridConnection> gcList) {
+    public static void setElectricityDemandIncrease_pct(
+            EnergyModel em,
+            double demandReduction_pct,
+            List<? extends GridConnection> gcList
+    ) {
         setElectricityDemandReduction_pct(em, -demandReduction_pct, gcList);
     }
 }

@@ -9,10 +9,8 @@ import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
-
 import java.util.ArrayList;
 import java.util.List;
-
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static java.lang.Math.max;
@@ -22,21 +20,36 @@ public class HouseholdPTSlider {
     // Reader
     public static double housePT_pct(List<GCHouse> houses) {
         int nb = houses.size();
-        if (nb == 0) return 0;
-        long withPT = houses.stream()
-                .filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW)).count();
+        if (nb == 0) {
+            return 0;
+        }
+        long withPT = houses
+            .stream()
+            .filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW))
+            .count();
         return 100.0 * withPT / nb;
     }
 
     // Effect
-    public static void setPTSystemHouses(EnergyModel em, double PT_pct, List<GCHouse> gcList, List<GCHouse> orderedPTSystemsHouses) {
-        ArrayList<GCHouse> houses = new ArrayList<GCHouse>(orderedPTSystemsHouses.stream().filter(gcList::contains).toList());
+    public static void setPTSystemHouses(
+            EnergyModel em,
+            double PT_pct,
+            List<GCHouse> gcList,
+            List<GCHouse> orderedPTSystemsHouses
+    ) {
+        ArrayList<GCHouse> houses =
+                new ArrayList<GCHouse>(orderedPTSystemsHouses.stream().filter(gcList::contains).toList());
         int nbHouses = houses.size();
-        int nbHousesWithPT = (int) houses.stream().filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW)).count();
+        int nbHousesWithPT = (int) houses
+            .stream()
+            .filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW))
+            .count();
         int nbHousesWithPTGoal = roundToInt(PT_pct / 100.0 * nbHouses);
-
-        while (nbHousesWithPTGoal < nbHousesWithPT) { // remove excess PT systems
-            GCHouse house = findFirst(houses, x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW));
+        while (nbHousesWithPTGoal < nbHousesWithPT) {
+            // remove excess PT systems
+            GCHouse house = findFirst(houses, x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
+                    OL_AssetFlowCategories.ptProductionHeat_kW
+            ));
             J_EA ptAsset = findFirst(house.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOTHERMAL);
             if (ptAsset != null) {
                 ptAsset.removeEnergyAsset();
@@ -48,9 +61,13 @@ public class HouseholdPTSlider {
                     house.p_heatBuffer.removeEnergyAsset();
                 }
                 if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
-                    J_EAProduction pvAsset = findFirst(house.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
+                    J_EAProduction pvAsset =
+                            findFirst(house.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
                     if (pvAsset != null) {
-                        double newInstalledPVCapacity = min(house.v_liveAssetsMetaData.PVPotential_kW, pvAsset.getCapacityElectric_kW() + em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2());
+                        double newInstalledPVCapacity = min(
+                                house.v_liveAssetsMetaData.PVPotential_kW,
+                                pvAsset.getCapacityElectric_kW() + em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2()
+                        );
                         pvAsset.setCapacityElectric_kW(newInstalledPVCapacity, house);
                     }
                 }
@@ -59,33 +76,60 @@ public class HouseholdPTSlider {
             // (stripped traceln: cant find PV asset in house that should have PV asset)
         }
         while (nbHousesWithPTGoal > nbHousesWithPT) {
-            GCHouse house = findFirst(houses, x -> !x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW));
+            GCHouse house = findFirst(houses, x -> !x.v_liveAssetsMetaData.activeAssetFlows.contains(
+                    OL_AssetFlowCategories.ptProductionHeat_kW
+            ));
             if (house == null) {
-                break; // (stripped traceln: No gridconnection without PT panels found)
+                // (stripped traceln: No gridconnection without PT panels found)
+                break;
             } else {
                 String assetName = "Rooftop PT";
                 double installedPTCapacity_kW = em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPTPower_kWpm2();
-
                 // Compensate for pt if it is present (PT verdringt 1 PV-paneel-equivalent)
                 if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
-                    J_EAProduction pvAsset = findFirst(house.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
+                    J_EAProduction pvAsset =
+                            findFirst(house.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
                     if (pvAsset != null) {
-                        double newInstalledPVCapacity = max(0, pvAsset.getCapacityElectric_kW() - em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2());
+                        double newInstalledPVCapacity = max(
+                                0,
+                                pvAsset.getCapacityElectric_kW() - em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2()
+                        );
                         pvAsset.setCapacityElectric_kW(newInstalledPVCapacity, house);
                     }
                 }
-                new J_EAProduction(house, OL_EnergyAssetType.PHOTOTHERMAL, assetName, OL_EnergyCarriers.HEAT, installedPTCapacity_kW, em.p_timeParameters, em.pp_PVProduction35DegSouth_fr);
-
+                new J_EAProduction(
+                        house,
+                        OL_EnergyAssetType.PHOTOTHERMAL,
+                        assetName,
+                        OL_EnergyCarriers.HEAT,
+                        installedPTCapacity_kW,
+                        em.p_timeParameters,
+                        em.pp_PVProduction35DegSouth_fr
+                );
                 // Warmtebuffer-parameters
-                double lossFactor_WpK = 0; // For now no loss factor
+                // For now no loss factor
+                double lossFactor_WpK = 0;
                 double minTemperature_degC = em.avgc_data.avgMinHeatBufferTemperature_degC();
                 double maxTemperature_degC = em.avgc_data.avgMaxHeatBufferTemperature_degC();
                 double initialTemperature_degC = (minTemperature_degC + maxTemperature_degC) / 2;
                 double setTemperature_degC = initialTemperature_degC;
                 double heatBufferStorageCapacity_m3 = em.avgc_data.avgHeatBufferWaterVolumePerPTSurface_m3pm2() * installedPTCapacity_kW / em.avgc_data.avgPTPower_kWpm2();
-                double heatCapacity_JpK = em.avgc_data.waterHeatCapacity_JpkgK() * (heatBufferStorageCapacity_m3 * em.avgc_data.waterDensity_kgpm3());
+                double heatCapacity_JpK =
+                        em.avgc_data.waterHeatCapacity_JpkgK() * (heatBufferStorageCapacity_m3 * em.avgc_data.waterDensity_kgpm3());
 
-                new J_EAStorageHeat(house, OL_EnergyAssetType.STORAGE_HEAT, installedPTCapacity_kW, lossFactor_WpK, em.p_timeParameters, initialTemperature_degC, minTemperature_degC, maxTemperature_degC, setTemperature_degC, heatCapacity_JpK, OL_AmbientTempType.FIXED);
+                new J_EAStorageHeat(
+                        house,
+                        OL_EnergyAssetType.STORAGE_HEAT,
+                        installedPTCapacity_kW,
+                        lossFactor_WpK,
+                        em.p_timeParameters,
+                        initialTemperature_degC,
+                        minTemperature_degC,
+                        maxTemperature_degC,
+                        setTemperature_degC,
+                        heatCapacity_JpK,
+                        OL_AmbientTempType.FIXED
+                );
 
                 houses.remove(house);
                 orderedPTSystemsHouses.remove(house);
@@ -93,7 +137,7 @@ public class HouseholdPTSlider {
                 nbHousesWithPT++;
             }
         }
-        em.f_updateActiveAssetsMetaData(); // (stripped UI staart: f_setScenarioToCustom + f_resetSettings)
+        // (stripped UI staart: f_setScenarioToCustom + f_resetSettings)
+        em.f_updateActiveAssetsMetaData();
     }
-
 }

@@ -10,10 +10,8 @@ import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_PVOrientation;
-
 import java.util.ArrayList;
 import java.util.List;
-
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
@@ -45,16 +43,28 @@ public class CompanyPVSlider {
     }
 
     // Effect
-    public static void setPVSystemCompanies(EnergyModel em, double target_pct, List<GridConnection> gcList, List<GCUtility> orderedPVSystemsCompanies) {
-        List<GCUtility> activeGCs = new ArrayList<>(orderedPVSystemsCompanies.stream()
-                .filter(x -> x.v_isActive).filter(gcList::contains).toList());
+    public static void setPVSystemCompanies(
+            EnergyModel em,
+            double target_pct,
+            List<GridConnection> gcList,
+            List<GCUtility> orderedPVSystemsCompanies
+    ) {
+        List<GCUtility> activeGCs = new ArrayList<>(orderedPVSystemsCompanies
+            .stream()
+            .filter(x -> x.v_isActive)
+            .filter(gcList::contains)
+            .toList()
+        );
         Pair<Double, Double> pair = getPVSystemPercentage(em, new ArrayList<GridConnection>(activeGCs));
         double remaining_kWp = target_pct / 100 * pair.getSecond() - pair.getFirst();
         double averageEffectivePV_kWppm2 = em.avgc_data.avgRatioRoofPotentialPV() * em.avgc_data.avgPVPower_kWpm2();
         if (remaining_kWp > 0) {
             // add more PV
             for (GridConnection company : new ArrayList<>(activeGCs)) {
-                double remainingPotential_kWp = min(remaining_kWp, company.p_roofSurfaceArea_m2 * averageEffectivePV_kWppm2 - company.v_liveAssetsMetaData.totalInstalledPVPower_kW);
+                double remainingPotential_kWp = min(
+                        remaining_kWp,
+                        company.p_roofSurfaceArea_m2 * averageEffectivePV_kWppm2 - company.v_liveAssetsMetaData.totalInstalledPVPower_kW
+                );
                 if (remainingPotential_kWp > 0) {
                     remaining_kWp -= remainingPotential_kWp;
                     addPVSystem(em, company, remainingPotential_kWp, orderedPVSystemsCompanies);
@@ -66,7 +76,9 @@ public class CompanyPVSlider {
         } else {
             // remove pv
             for (GCUtility company : new ArrayList<>(activeGCs)) {
-                if (company.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
+                if (company.v_liveAssetsMetaData.activeAssetFlows.contains(
+                        OL_AssetFlowCategories.pvProductionElectric_kW
+                )) {
                     remaining_kWp += company.v_liveAssetsMetaData.totalInstalledPVPower_kW;
                     removePVSystem(em, company, orderedPVSystemsCompanies);
                     double PVAtStartup_kWp = em.c_scenarioMap_Current.get(company.p_uid).getCurrentPV_kW();
@@ -84,14 +96,28 @@ public class CompanyPVSlider {
         }
     }
 
-    private static void addPVSystem(EnergyModel em, GridConnection gc, double capacity_kWp, List<GCUtility> orderedPVSystemsCompanies) {
+    private static void addPVSystem(
+            EnergyModel em,
+            GridConnection gc,
+            double capacity_kWp,
+            List<GCUtility> orderedPVSystemsCompanies
+    ) {
         J_EAProduction pvAsset = findFirst(gc.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
         if (pvAsset != null) {
             capacity_kWp += pvAsset.getCapacityElectric_kW();
             pvAsset.setCapacityElectric_kW(capacity_kWp, gc);
         } else {
-            J_ProfilePointer profilePointer = getPVTProfilePointer(em, gc.v_liveAssetsMetaData.PVOrientation, gc.p_gridConnectionID);
-            new J_EAProduction(gc, OL_EnergyAssetType.PHOTOVOLTAIC, "Rooftop PV", OL_EnergyCarriers.ELECTRICITY, capacity_kWp, em.p_timeParameters, profilePointer);
+            J_ProfilePointer profilePointer =
+                    getPVTProfilePointer(em, gc.v_liveAssetsMetaData.PVOrientation, gc.p_gridConnectionID);
+            new J_EAProduction(
+                    gc,
+                    OL_EnergyAssetType.PHOTOVOLTAIC,
+                    "Rooftop PV",
+                    OL_EnergyCarriers.ELECTRICITY,
+                    capacity_kWp,
+                    em.p_timeParameters,
+                    profilePointer
+            );
         }
         if (gc instanceof GCUtility) {
             orderedPVSystemsCompanies.remove(gc);
@@ -100,6 +126,7 @@ public class CompanyPVSlider {
             throw new RuntimeException("Unknown GridConnection type passed to addPVSystem.");
         }
     }
+
     private static void removePVSystem(EnergyModel em, GridConnection gc, List<GCUtility> orderedPVSystemsCompanies) {
         J_EAProduction pvAsset = findFirst(gc.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
         if (pvAsset != null) {
@@ -110,7 +137,12 @@ public class CompanyPVSlider {
             }
         }
     }
-    static J_ProfilePointer getPVTProfilePointer(EnergyModel em, OL_PVOrientation pvtOrientation, String gridConnectionID) {
+
+    static J_ProfilePointer getPVTProfilePointer(
+            EnergyModel em,
+            OL_PVOrientation pvtOrientation,
+            String gridConnectionID
+    ) {
         J_ProfilePointer profilePointer = null;
 
         switch (pvtOrientation) {
