@@ -59,7 +59,7 @@ public class HouseholdPrivateEVSlider {
         int desiredNbOfPrivateParkedEV = roundToInt(privateParkingEV_pct / 100 * gcListOrderedVehiclesPrivateParking.size());
 
         // We scale the consumption instead of getting the petroleumFuel/EV parameter from avgc data to represent the 'size' of the car
-        double ratioEVToPetroleumFuelConsumption = em.avgc_data.p_avgEVEnergyConsumptionCar_kWhpkm / em.avgc_data.p_avgGasolineConsumptionCar_kWhpkm;
+        double ratioEVToPetroleumFuelConsumption = em.avgc_data.avgEVEnergyConsumptionCar_kWhpkm() / em.avgc_data.avgGasolineConsumptionCar_kWhpkm();
 
         while (nbOfPrivateParkedEV > desiredNbOfPrivateParkedEV) {
             J_EAEV j_ea = (J_EAEV) findFirst(gcListOrderedVehiclesPrivateParking, h -> h instanceof J_EAEV);

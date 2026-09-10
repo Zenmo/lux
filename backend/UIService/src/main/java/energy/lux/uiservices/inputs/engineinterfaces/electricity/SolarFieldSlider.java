@@ -17,7 +17,7 @@ public class SolarFieldSlider {
                 capacity_kWp += ea.getCapacityElectric_kW();
             }
         }
-        return capacity_kWp / em.avgc_data.p_avgSolarFieldPower_kWppha;
+        return capacity_kWp / em.avgc_data.avgSolarFieldPower_kWppha();
     }
 
     // Range Reader
@@ -44,7 +44,7 @@ public class SolarFieldSlider {
                     if (!gc.f_isActive()) {
                         gc.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
                     }
-                    double allocatedSolarField_kW = allocatedSolarField_ha * em.avgc_data.p_avgSolarFieldPower_kWppha;
+                    double allocatedSolarField_kW = allocatedSolarField_ha * em.avgc_data.avgSolarFieldPower_kWppha();
                     j_ea.setCapacityElectric_kW(allocatedSolarField_kW, gc);
                     gc.v_liveConnectionMetaData.setCapacities_kW(gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), allocatedSolarField_kW, allocatedSolarField_kW);
                     if (allocatedSolarField_ha == 0) {

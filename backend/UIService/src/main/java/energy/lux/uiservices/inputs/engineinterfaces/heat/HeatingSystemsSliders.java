@@ -162,48 +162,48 @@ public class HeatingSystemsSliders {
         J_TimeParameters timeParameters = em.p_timeParameters;
         switch (heatAssetType) {
             case GAS_BURNER: {
-                double heatOutputCapacityGasBurner_kW = max(avgc_data.p_minGasBurnerOutputCapacity_kW, maxHeatOutputPower_kW);
-                new J_EAConversionGasBurner(parentGC, heatOutputCapacityGasBurner_kW, avgc_data.p_avgEfficiencyGasBurner_fr, timeParameters, 90);
+                double heatOutputCapacityGasBurner_kW = max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
+                new J_EAConversionGasBurner(parentGC, heatOutputCapacityGasBurner_kW, avgc_data.avgEfficiencyGasBurner_fr(), timeParameters, 90);
                 break;
             }
             case HYBRID_HEATPUMP: {
                 // Primary heatpump (/3 want hybride: gasbrander springt bij) — ambient-dependent registratie
                 // gebeurt in de engine (GridConnection.f_connectToJ_EAFlex, :1027), niet hier.
-                double inputCapacityElectric_kW = max(avgc_data.p_minHeatpumpElectricCapacity_kW, maxHeatOutputPower_kW / 3);
-                double efficiency = avgc_data.p_avgEfficiencyHeatpump_fr;
+                double inputCapacityElectric_kW = max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / 3);
+                double efficiency = avgc_data.avgEfficiencyHeatpump_fr();
                 double baseTemperature_degC = em.pp_ambientTemperature_degC.getCurrentValue();
-                double outputTemperature_degC = avgc_data.p_avgOutputTemperatureHybridHeatpump_degC;
+                double outputTemperature_degC = avgc_data.avgOutputTemperatureHybridHeatpump_degC();
                 OL_AmbientTempType ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
                 double sourceAssetHeatPower_kW = 0;
                 double belowZeroHeatpumpEtaReductionFactor = 1;
                 new J_EAConversionHeatPump(parentGC, inputCapacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
                 // Secondary gasburner
-                double heatOutputCapacityGasBurner_kW = max(avgc_data.p_minGasBurnerOutputCapacity_kW, maxHeatOutputPower_kW);
-                double gbEfficiency = avgc_data.p_avgEfficiencyGasBurner_fr;
-                double gbOutputTemperature_degC = avgc_data.p_avgOutputTemperatureGasBurner_degC;
+                double heatOutputCapacityGasBurner_kW = max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
+                double gbEfficiency = avgc_data.avgEfficiencyGasBurner_fr();
+                double gbOutputTemperature_degC = avgc_data.avgOutputTemperatureGasBurner_degC();
                 new J_EAConversionGasBurner(parentGC, heatOutputCapacityGasBurner_kW, gbEfficiency, timeParameters, gbOutputTemperature_degC);
                 break;
             }
             case ELECTRIC_HEATPUMP: {
-                double inputCapacityElectric_kW = max(avgc_data.p_minHeatpumpElectricCapacity_kW, maxHeatOutputPower_kW);
-                double efficiency = avgc_data.p_avgEfficiencyHeatpump_fr;
+                double inputCapacityElectric_kW = max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW);
+                double efficiency = avgc_data.avgEfficiencyHeatpump_fr();
                 double baseTemperature_degC = em.pp_ambientTemperature_degC.getCurrentValue();
-                double outputTemperature_degC = avgc_data.p_avgOutputTemperatureElectricHeatpump_degC; // let op: Electric-variant
+                double outputTemperature_degC = avgc_data.avgOutputTemperatureElectricHeatpump_degC(); // let op: Electric-variant
                 OL_AmbientTempType ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
                 new J_EAConversionHeatPump(parentGC, inputCapacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, 0, 1, ambientTempType);
                 break;
             }
             case GAS_CHP: {
-                double outputCapacityElectric_kW = (maxHeatOutputPower_kW / avgc_data.p_avgEfficiencyCHP_thermal_fr) * avgc_data.p_avgEfficiencyCHP_electric_fr;
-                double outputTemperature_degC = avgc_data.p_avgOutputTemperatureCHP_degC;
-                double efficiency = avgc_data.p_avgEfficiencyCHP_thermal_fr + avgc_data.p_avgEfficiencyCHP_electric_fr;
+                double outputCapacityElectric_kW = (maxHeatOutputPower_kW / avgc_data.avgEfficiencyCHP_thermal_fr()) * avgc_data.avgEfficiencyCHP_electric_fr();
+                double outputTemperature_degC = avgc_data.avgOutputTemperatureCHP_degC();
+                double efficiency = avgc_data.avgEfficiencyCHP_thermal_fr() + avgc_data.avgEfficiencyCHP_electric_fr();
                 new J_EAConversionGasCHP(parentGC, outputCapacityElectric_kW, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
                 break;
             }
             case DISTRICTHEAT: {
-                double heatOutputCapacityDeliverySet_kW = max(avgc_data.p_minDistrictHeatingDeliverySetOutputCapacity_kW, maxHeatOutputPower_kW);
-                double outputTemperature_degC = avgc_data.p_avgOutputTemperatureDistrictHeatingDeliverySet_degC;
-                double efficiency = avgc_data.p_avgEfficiencyDistrictHeatingDeliverySet_fr;
+                double heatOutputCapacityDeliverySet_kW = max(avgc_data.minDistrictHeatingDeliverySetOutputCapacity_kW(), maxHeatOutputPower_kW);
+                double outputTemperature_degC = avgc_data.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
+                double efficiency = avgc_data.avgEfficiencyDistrictHeatingDeliverySet_fr();
                 new J_EAConversionHeatDeliverySet(parentGC, heatOutputCapacityDeliverySet_kW, efficiency, timeParameters, outputTemperature_degC);
                 // Add GC to heat grid (search ALL pop_gridNodes — tabHeating variant, not the root-only company variant).
                 GridNode heatgrid = findFirst(em.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);

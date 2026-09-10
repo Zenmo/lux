@@ -28,7 +28,7 @@ public class CompanyPVSlider {
     private static Pair<Double, Double> getPVSystemPercentage(EnergyModel em, List<GridConnection> gcList) {
         double installedPV_kWp = 0.0;
         double PVPotential_kWp = 0.0;
-        double averageEffectivePV_kWppm2 = em.avgc_data.p_avgRatioRoofPotentialPV * em.avgc_data.p_avgPVPower_kWpm2;
+        double averageEffectivePV_kWppm2 = em.avgc_data.avgRatioRoofPotentialPV() * em.avgc_data.avgPVPower_kWpm2();
         for (GridConnection gc : gcList) {
             double gcInstalledPV_kWp = 0.0;
             if (gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
@@ -50,7 +50,7 @@ public class CompanyPVSlider {
                 .filter(x -> x.v_isActive).filter(gcList::contains).toList());
         Pair<Double, Double> pair = getPVSystemPercentage(em, new ArrayList<GridConnection>(activeGCs));
         double remaining_kWp = target_pct / 100 * pair.getSecond() - pair.getFirst();
-        double averageEffectivePV_kWppm2 = em.avgc_data.p_avgRatioRoofPotentialPV * em.avgc_data.p_avgPVPower_kWpm2;
+        double averageEffectivePV_kWppm2 = em.avgc_data.avgRatioRoofPotentialPV() * em.avgc_data.avgPVPower_kWpm2();
         if (remaining_kWp > 0) {
             // add more PV
             for (GridConnection company : new ArrayList<>(activeGCs)) {

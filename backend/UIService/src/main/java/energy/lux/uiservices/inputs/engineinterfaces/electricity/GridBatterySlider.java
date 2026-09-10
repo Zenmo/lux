@@ -43,7 +43,7 @@ public class GridBatterySlider {
                 gc.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
             }
 
-            double allocatedElecticCapacity_kW = allocatedStorageCapacity_kWh / em.avgc_data.p_avgRatioBatteryCapacity_v_Power;
+            double allocatedElecticCapacity_kW = allocatedStorageCapacity_kWh / em.avgc_data.avgRatioBatteryCapacity_v_Power();
             if (batteryAsset.getCapacityElectric_kW() > 0 && batteryAsset.getStorageCapacity_kWh() > 0) { // keep power/storage ratio
                 allocatedElecticCapacity_kW = allocatedStorageCapacity_kWh * (batteryAsset.getStorageCapacity_kWh() / batteryAsset.getCapacityElectric_kW());
             }

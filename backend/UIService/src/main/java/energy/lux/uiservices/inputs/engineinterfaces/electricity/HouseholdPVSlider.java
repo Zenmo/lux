@@ -65,7 +65,7 @@ public class HouseholdPVSlider {
 
                 // Compensate for pt if it is present
                 if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW)) {
-                    installedPVCapacity_kW = max(0, installedPVCapacity_kW - em.avgc_data.p_avgPTPanelSize_m2 * em.avgc_data.p_avgPVPower_kWpm2); // For now just 1 panel
+                    installedPVCapacity_kW = max(0, installedPVCapacity_kW - em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2()); // For now just 1 panel
                 }
                 J_ProfilePointer profilePointer = getPVTProfilePointer(em, house.v_liveAssetsMetaData.PVOrientation, house.p_gridConnectionID);
                 new J_EAProduction(house, OL_EnergyAssetType.PHOTOVOLTAIC, assetName, OL_EnergyCarriers.ELECTRICITY, installedPVCapacity_kW, em.p_timeParameters, profilePointer);

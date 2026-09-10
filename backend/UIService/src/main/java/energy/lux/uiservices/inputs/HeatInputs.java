@@ -73,7 +73,7 @@ public class HeatInputs {
         // buffer as ... / p_avgPTPower_kWpm2 (HouseholdPTSlider:85), so at 0 it divides 0 by 0, writes NaN
         // capacities and poisons every total downstream. AnyLogic shows the slider regardless and would produce
         // the same NaN; showing it only where PT is real is a deliberate headless deviation.
-        if (em.avgc_data.p_avgPTPower_kWpm2 > 0) {
+        if (em.avgc_data.avgPTPower_kWpm2() > 0) {
             InputDef PTSlider = createHouseholdPTSlider(houses);
             inputObjects.add(PTSlider);
         }
