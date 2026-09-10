@@ -155,7 +155,10 @@
     return out
   })
 
-  // Replaces the catalog's grouped/paged Electricity sliders with one page from `sliderIds`.
+  // Replaces the catalog's grouped/paged Electricity sliders with one page from `sliderIds`, still
+  // followed by the custom-GC settings page when one applies (same as defaultPages below) so a
+  // self-drawn asset's settings stay reachable under an override. Falls back to null — and so to
+  // defaultPages — when every id fails to resolve, rather than rendering a permanently blank tab.
   const overridePages = $derived.by(() => {
     const tab = inputTabs?.[ELECTRICITY_TAB_ID]
     if (!tab) return null
@@ -165,7 +168,9 @@
       if (!def) { console.error(`inputTabs.${ELECTRICITY_TAB_ID}: slider "${id}" not found in the current catalog`); continue }
       sliders.push(def)
     }
-    return [{ id: `inputTabs:${ELECTRICITY_TAB_ID}`, label: tab.label, sliders }]
+    if (sliders.length === 0) return null
+    const page = { id: `inputTabs:${ELECTRICITY_TAB_ID}`, label: tab.label, sliders }
+    return customGcPage ? [page, customGcPage] : [page]
   })
 
   // The normal, catalog-driven pages for the active tab: one per group, plus any placeholder group not
@@ -182,8 +187,6 @@
 
   let pageIndex = $state(0)
   const pagesInCurrentTab = $derived.by(() => {
-    // customGcPage is never appended when overridePages applies — it needs the group pagination
-    // defaultPages builds, which this branch skips entirely.
     if (current?.id === ELECTRICITY_TAB_ID && overridePages) return overridePages
     return defaultPages
   })
