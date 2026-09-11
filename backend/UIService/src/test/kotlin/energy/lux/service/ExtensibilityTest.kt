@@ -2,7 +2,7 @@ package energy.lux.service
 
 import energy.lux.dto.RapidRunResult
 import energy.lux.engine.EnergyModel
-import energy.lux.loader.ProjectSettings
+import energy.lux.uiservices.ProjectSettings
 import energy.lux.server.createHandler
 import energy.lux.uiservices.catalog.SliderCatalog
 import kotlinx.serialization.Serializable

@@ -2,7 +2,7 @@ package energy.lux.LUX_Demo_Model;
 
 import energy.lux.server.ApiServerKt;
 import energy.lux.loader.Loader;
-import energy.lux.loader.ProjectSettings;
+import energy.lux.uiservices.ProjectSettings;
 import energy.lux.service.SessionRegistry;
 import energy.lux.uiservices.server.CatalogServer;
 

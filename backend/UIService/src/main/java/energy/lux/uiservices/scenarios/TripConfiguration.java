@@ -1,4 +1,4 @@
-package energy.lux.uiservices.scenario;
+package energy.lux.uiservices.scenarios;
 import energy.lux.engine.*;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.engine.dataclasses.*;

@@ -16,7 +16,7 @@ import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CompanyCatalog
 import energy.lux.uiservices.catalog.SliderCatalog
 import energy.lux.uiservices.customgc.CustomGcService
-import energy.lux.uiservices.scenario.TripConfiguration
+import energy.lux.uiservices.scenarios.TripConfiguration
 
 /**
  * Service layer of the API.

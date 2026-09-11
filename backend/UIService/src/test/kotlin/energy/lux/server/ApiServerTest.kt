@@ -5,7 +5,7 @@ import energy.lux.dto.ResultsKpis
 import energy.lux.dto.ResultsScope
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.optionlists.OL_GISObjectType
-import energy.lux.loader.ProjectSettings
+import energy.lux.uiservices.ProjectSettings
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.testSession
@@ -294,7 +294,7 @@ class ApiServerTest {
         val session = object : energy.lux.service.SimulationSession(
             energyModel,
             energy.lux.uiservices.catalog.SliderCatalog.forProject(
-                energyModel, energy.lux.loader.ProjectSettings.builder().residential(false).build()
+                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build()
             ),
             "businesspark", false, "test",
         ) {

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.anylogic.engine.Agent;
 import energy.lux.engine.EnergyModel;
-import energy.lux.loader.ProjectSettings;
+import energy.lux.uiservices.ProjectSettings;
 import org.junit.jupiter.api.Test;
 
 /**

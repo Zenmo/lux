@@ -3,7 +3,7 @@ package energy.lux.LUX_Demo_Model.woonwijk;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
 import energy.lux.loader.datareader.ColumnReader;
 import energy.lux.loader.datareader.DataReader;
-import energy.lux.loader.ProjectSettings;
+import energy.lux.loader.LoaderProjectSettings;
 import energy.lux.loader.datareader.RowReader;
 import energy.lux.loader.datarecords.BuildingData;
 import energy.lux.loader.datarecords.ChargingstationData;
@@ -46,7 +46,7 @@ public class DataReaderWoonwijk extends DataReader {
 
 
     @Override
-    protected void setChargingstation_data(Path dataDir, ProjectSettings project) throws IOException {
+    protected void setChargingstation_data(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, CHARGINGSTATIONS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 c_chargingstation_data.add(ChargingstationData.builder()
@@ -75,7 +75,7 @@ public class DataReaderWoonwijk extends DataReader {
     }
 
     @Override
-    protected void setCustomProfiles_data(Path dataDir, ProjectSettings project) throws IOException {
+    protected void setCustomProfiles_data(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (ColumnReader r = openColumnFile(dataDir, "CustomProfiles_Demo_Woonwijk", "custom_profiles")) {
             c_customProfiles_data.add(CustomProfileData.builder()
                     .customProfileID("school")

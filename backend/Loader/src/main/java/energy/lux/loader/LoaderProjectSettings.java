@@ -7,12 +7,13 @@ import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.loader.optionlists.OL_SurveyType;
 
 /**
- * Class that holds all project specific settings. Mandator to build for each project.
+ * Class that holds all project specific loader settings. Mandatory to build for each project.
  */
-@lombok.Builder(toBuilder = true)
-@lombok.Value
+@lombok.experimental.SuperBuilder(toBuilder = true)
+@lombok.Getter
+@lombok.experimental.FieldDefaults(makeFinal = true, level = lombok.AccessLevel.PRIVATE)
 @lombok.experimental.Accessors(fluent = true)
-public class ProjectSettings {
+public abstract class LoaderProjectSettings {
 
 		//Project settings
 		String project_name;
@@ -26,11 +27,6 @@ public class ProjectSettings {
 		// Loader constructor argument until it moved here — a project and its dataset always travelled together.
 
 		Path dataPath;
-
-		//Map centre coordinates
-		Double map_centre_latitude;
-		Double map_centre_longitude;
-		Double map_scale;
 
 		//Project specific actors
 		OL_GridOperator grid_operator;
@@ -74,16 +70,6 @@ public class ProjectSettings {
 										//electricity total or profile, to prevent wrong energy totals.
 		boolean run_headless_at_startup;// Runs year simulation on starting of the model
 		List<String> subscopesToSimulate;	// Selected subscopes to simulate (used for larger models that have memory/speed problems).
-
-		//Simulation settings (UI)
-		@lombok.Builder.Default
-		List<String> results_ui_selected_chart_types_energy = List.of("PROFILES", "BAR_TOTALS", "LOAD_DURATION_CURVES", "SANKEY");
-		@lombok.Builder.Default
-		List<String> results_ui_selected_chart_types_economic = List.of("ENERGY_COSTS", "CONNECTION_COSTS", "CAPEX_AND_OPEX", "TOTAL_COSTS");
-		@lombok.Builder.Default
-		List<String> results_ui_selected_chart_types_sustainability = List.of("CO2");
-		@lombok.Builder.Default
-		List<String> active_map_overlay_types = List.of("DEFAULT", "ELECTRICITY_CONSUMPTION", "PV_PRODUCTION", "GRID_NEIGHBOURS", "CONGESTION");
 
 		boolean is_public_model; // Boolean used to control if the model should be ran in a public version mode. // Not functional yet!
 

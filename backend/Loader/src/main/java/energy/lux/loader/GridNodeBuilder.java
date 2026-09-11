@@ -24,7 +24,7 @@ public class GridNodeBuilder {
     public GridNodeBuilder() {
     }
 
-    public void createGridOperator(ProjectSettings project, EnergyModel energyModel) {
+    public void createGridOperator(LoaderProjectSettings project, EnergyModel energyModel) {
         GridOperator go = energyModel.add_pop_gridOperators();
         go.energyModel = energyModel;
         go.onCreate();
@@ -32,7 +32,7 @@ public class GridNodeBuilder {
         go.p_hasCongestionPricing = project.has_congestion_pricing();
     }
 
-    public Set<String> f_createGridNodes(DataReader dataReader, ProjectSettings projectSettings, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, EnergyModel energyModel) {
+    public Set<String> f_createGridNodes(DataReader dataReader, LoaderProjectSettings projectSettings, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, EnergyModel energyModel) {
         Set<String> gridNodeIDsInScope = new HashSet<>();
         // Grid operator (for now only one in the area)
         GridOperator Grid_Operator = findFirst(energyModel.pop_gridOperators, p->p.p_actorID.equals(projectSettings.grid_operator().toString())) ;
@@ -99,13 +99,13 @@ public class GridNodeBuilder {
         return gridNodeIDsInScope;
     }
 
-    protected GridOperator findGridOperator(ProjectSettings project, EnergyModel energyModel) {
+    protected GridOperator findGridOperator(LoaderProjectSettings project, EnergyModel energyModel) {
         return energyModel.pop_gridOperators.stream()
                 .filter(p -> p.p_actorID.equals(project.grid_operator().toString()))
                 .findFirst().orElse(null);
     }
 
-    public static boolean f_isGridNodeInSubScope(GridNodeData GNdata, ProjectSettings projectSettings){ 
+    public static boolean f_isGridNodeInSubScope(GridNodeData GNdata, LoaderProjectSettings projectSettings){ 
         return  projectSettings.subscopesToSimulate() == null || 
                 projectSettings.subscopesToSimulate().isEmpty() || 
                 GNdata.subscope() == null || 
