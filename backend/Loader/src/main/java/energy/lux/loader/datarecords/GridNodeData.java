@@ -27,4 +27,26 @@ public class GridNodeData {
 		double[] profile_data_kWh;
 		OL_GridNodeProfileLoaderType gridNodeProfileLoaderType;
 		Double gridnode_profile_timestep_hr;
+
+		//Region model only (capaciteitskaart: RNB voedingsgebieden + TenneT tussenstations), null for every other project
+		String name;
+		String operator;
+		String province;
+		Integer forecast_year;
+		Double voltage_kv;
+		Double capacity_feed_in_kw;
+		Double required_capacity_delivery_kw;
+		Double required_capacity_feed_in_kw;
+		Integer unique_requests_delivery;
+		Integer unique_requests_feed_in;
+		Double queue_delivery_kw;
+		Double queue_feed_in_kw;
+		Double forecast_capacity_delivery_kw;
+		Double forecast_capacity_feed_in_kw;
+		Integer resolved_year_delivery;
+		Integer resolved_year_feed_in;
+		String congestion_area_delivery;
+		String congestion_area_feed_in;
+		Integer color_code_delivery;
+		Integer color_code_feed_in;
 }
