@@ -8,7 +8,7 @@ import java.util.Map;
 import energy.lux.LUX_Demo_Model.woonwijk.ProjectSettingsBuilder;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.uiservices.catalog.SliderCatalog;
+import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.scenarios.I_Scenario;
 import energy.lux.uiservices.scenarios.ScenarioFuturePlansCompanies;
 
@@ -47,7 +47,7 @@ public class Scenario2030Solution implements I_Scenario {
 
     //Household slider presets + named-asset toggle
     private void f_projectSpecificScenarioSettings(EnergyModel energyModel) {
-        SliderCatalog catalog = SliderCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings());
+        InputCatalog catalog = InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings());
 
         Map<String, Double> values = new LinkedHashMap<>();
         values.put("household_rooftop_pv_pct", 50.0);

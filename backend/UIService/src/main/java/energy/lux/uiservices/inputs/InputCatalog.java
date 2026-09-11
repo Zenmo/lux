@@ -2,7 +2,7 @@ package energy.lux.uiservices.inputs;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCGridBattery;
-import energy.lux.loader.ProjectSettings;
+import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.catalog.InfoTexts;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

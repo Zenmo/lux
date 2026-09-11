@@ -5,7 +5,7 @@ import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_VehicleType;
-import energy.lux.uiservices.scenario.VehicleScenario;
+import energy.lux.uiservices.scenarios.VehicleScenario;
 import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
 import static java.lang.Math.max;
