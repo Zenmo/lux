@@ -3,7 +3,6 @@ import energy.lux.engine.*;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.*;
-import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargePoint;
 import energy.lux.engine.optionlists.*;
 import java.util.*;
 
@@ -16,8 +15,14 @@ import java.util.*;
  *
  * <p>The ONE physics side-effect (the reason this must run for golden parity): petrol cars of houses WITHOUT
  * eigen oprit are distributed over the public chargers, and the cars mapped to ACTIVE chargers are
- * {@code removeEnergyAsset}'d (they "become" the charger's default EVs) — source :2834-2839. Everything else is
- * interface-collection state for the (future) public-chargers/V2G slider layer.
+ * {@code removeEnergyAsset}'d (they "become" the charger's default EVs) — source :2834-2839. That distribution
+ * ({@code EnergyModel.c_mappingOfVehiclesPerCharger}) is the only thing this class still leaves on the model:
+ * it cannot be rebuilt later, because the cars it names are gone from their houses by then.
+ *
+ * <p>The MRU ORDERINGS the source also builds here are interface state, not model state, and now live as fields
+ * on {@code uiservices.inputs.MobilityInputs}, which derives them on demand. What stays here is their RNG cost:
+ * the shuffles below sit at a fixed position in the model's shared draw stream and every later draw depends on
+ * it, so they run whether or not anyone reads the result.
  *
  * <p><b>RNG:</b> {@code f_shuffleListWithFixedSeed} draws {@code randomTrue} from the shared compat-Agent
  * stream (same stream as the trip-tracker {@code uniform_discr} draws), in load order AFTER all loader draws —
@@ -42,80 +47,66 @@ public final class InterfaceStartup {
      * petrol cars, exactly like AnyLogic) → charger order (:557) → parking-cars order + removal (:558) →
      * f_initializeAdditionalVehicles (:559, AFTER the removal). The skipped members (:553-556 PV/PT/heating/
      * parking-space orders, :560 project hook) do 0 RNG draws on both demos (verified) and live elsewhere
-     * headless (ParityHarness/SliderCatalog build ordered PV/heating lists deterministically on demand).
+     * headless (ParityHarness and the uiservices.inputs classes build ordered PV/heating lists on demand).
      */
     public static void initialAssetOrdering(EnergyModel energyModel) {
         energyModel.f_initialVehicleOrdering_preRemoval();
-        f_initialChargerOrder(energyModel);
-        f_initializePrivateAndPublicParkingCarsOrder(energyModel);
+        List<GCPublicCharger> orderedPublicChargers = f_initialChargerOrder(energyModel);
+        f_initializePrivateAndPublicParkingCarsOrder(energyModel, orderedPublicChargers);
         energyModel.f_initialVehicleOrdering_postRemoval();
     }
 
-    /** Verbatim f_initialChargerOrder (Zero_Interface Functions.java:1942-1989). */
-    static void f_initialChargerOrder(EnergyModel energyModel) {
-        energyModel.c_orderedV1GChargers = new ArrayList<>();
-        energyModel.c_orderedV2GChargers = new ArrayList<>();
-        energyModel.c_orderedPublicChargers = new ArrayList<>();
-
-        List<GCPublicCharger> c_inactiveV1GChargers = new ArrayList<>();
-        List<GCPublicCharger> c_inactiveV2GChargers = new ArrayList<>();
+    /**
+     * Verbatim f_initialChargerOrder (Zero_Interface Functions.java:1942-1989), reduced to the part that has
+     * an effect outside this class: the charging-management check and the SHUFFLED public-charger order that
+     * decides which charger gets which cars below.
+     *
+     * <p>The source also derives the V1G/V2G MRU orders here. Those are pure derived state — capability-based
+     * insertion, inactive chargers appended, ZERO random draws — and they are interface state, not model
+     * state, so they are rebuilt on demand by {@code uiservices.inputs.MobilityInputs} instead of being parked
+     * on the model. Dropping them here does not move the RNG cursor by a single draw.
+     *
+     * @return the shuffled public-charger order, for the car distribution below.
+     */
+    static List<GCPublicCharger> f_initialChargerOrder(EnergyModel energyModel) {
+        List<GCPublicCharger> orderedPublicChargers = new ArrayList<>();
 
         for (GCPublicCharger gc : energyModel.PublicChargers) {
             if (gc.f_getChargingManagement() == null) {
                 throw new RuntimeException("Public charger found without chargingmanagement!");
             }
-            J_ChargePoint chargePoint = gc.f_getChargePoint();
-
-            //Get the correct list the public charger should be added to
-            List<GCPublicCharger> collectionPointerV1GChargers = energyModel.c_orderedV1GChargers;
-            List<GCPublicCharger> collectionPointerV2GChargers = energyModel.c_orderedV2GChargers;
-            if (!gc.v_isActive) {
-                collectionPointerV1GChargers = c_inactiveV1GChargers;
-                collectionPointerV2GChargers = c_inactiveV2GChargers;
-            }
-
-            //Assign the gc to a certain location in the ordered list based on the capabilities
-            if (chargePoint.getV1GCapable()) {
-                collectionPointerV1GChargers.add(0, gc);
-            } else {
-                collectionPointerV1GChargers.add(gc);
-            }
-            if (chargePoint.getV2GCapable()) {
-                collectionPointerV2GChargers.add(0, gc);
-            } else {
-                collectionPointerV2GChargers.add(gc);
-            }
-
             //Add to total public charger collection
-            energyModel.c_orderedPublicChargers.add(gc);
+            orderedPublicChargers.add(gc);
         }
 
-        //Add all inactive chargers at the end of the list.
-        energyModel.c_orderedV1GChargers.addAll(c_inactiveV1GChargers);
-        energyModel.c_orderedV2GChargers.addAll(c_inactiveV2GChargers);
-
-        f_shuffleListWithFixedSeed(energyModel, energyModel.c_orderedPublicChargers);
+        f_shuffleListWithFixedSeed(energyModel, orderedPublicChargers);
+        return orderedPublicChargers;
     }
 
     /** Verbatim f_initializePrivateAndPublicParkingCarsOrder (Zero_Interface Functions.java:2798-2846). */
-    static void f_initializePrivateAndPublicParkingCarsOrder(EnergyModel energyModel) {
+    static void f_initializePrivateAndPublicParkingCarsOrder(EnergyModel energyModel, List<GCPublicCharger> orderedPublicChargers) {
         //Get all public and private parked cars
-        energyModel.c_orderedVehiclesPrivateParking = new ArrayList<>();
+        // NOTE: orderedVehiclesPrivateParking is consumed by NOBODY after this method — MobilityInputs owns
+        // and rebuilds the private-parking order itself. It is still built and shuffled here because the
+        // shuffle CONSUMES DRAWS from the model's shared stream, in this position, and every draw after it
+        // (including the public-parked-car shuffle on the next line) depends on that cursor. Deleting it
+        // would silently move both demos off their anchors. Do not "clean it up".
+        List<I_Vehicle> orderedVehiclesPrivateParking = new ArrayList<>();
         List<J_EAFuelVehicle> allPublicParkedCars = new ArrayList<>();
         for (GCHouse house : energyModel.Houses) {
             if (house.p_eigenOprit) {
-                energyModel.c_orderedVehiclesPrivateParking.addAll(house.c_vehicleAssets);
+                orderedVehiclesPrivateParking.addAll(house.c_vehicleAssets);
             } else {
                 allPublicParkedCars.addAll(house.c_petroleumFuelVehicles);
             }
         }
 
         //Shuffle the collections to not have skewed initialization
-        f_shuffleListWithFixedSeed(energyModel, energyModel.c_orderedVehiclesPrivateParking);
+        f_shuffleListWithFixedSeed(energyModel, orderedVehiclesPrivateParking);
         f_shuffleListWithFixedSeed(energyModel, allPublicParkedCars);
 
         //Get the total amount of public chargers
-        int totalChargers = energyModel.c_orderedPublicChargers.size();
+        int totalChargers = orderedPublicChargers.size();
 
         if (totalChargers > 0) {
             // Fair distribution of vehicles across chargers
@@ -125,7 +116,7 @@ public final class InterfaceStartup {
             energyModel.c_mappingOfVehiclesPerCharger.clear();
             int index = 0;
             for (int i = 0; i < totalChargers; i++) {
-                GCPublicCharger charger = energyModel.c_orderedPublicChargers.get(i);
+                GCPublicCharger charger = orderedPublicChargers.get(i);
                 int numberOfCars = numberOfCarsPerCharger.get(i);
 
                 List<J_EAFuelVehicle> assignedCars = new ArrayList<>(allPublicParkedCars.subList(index, index + numberOfCars));

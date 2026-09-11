@@ -3,7 +3,7 @@ package energy.lux.service
 import energy.lux.dto.ResultsData
 import energy.lux.engine.EnergyModel
 import energy.lux.uiservices.ProjectSettings
-import energy.lux.uiservices.catalog.SliderCatalog
+import energy.lux.uiservices.inputs.InputCatalog
 
 fun testSession(
     energyModel: EnergyModel,
@@ -12,7 +12,7 @@ fun testSession(
     residential: Boolean = false,
 ): SimulationSession {
     val settings = ProjectSettings.builder().residential(residential).build()
-    val catalog = SliderCatalog.forProject(energyModel, settings)
+    val catalog = InputCatalog.forProject(energyModel, settings)
     return SimulationSession(energyModel, catalog, dataset, residential, label)
 }
 
@@ -41,7 +41,7 @@ class FixtureSession(
     energyModel: EnergyModel = EnergyModel(),
 ) : SimulationSession(
     energyModel,
-    SliderCatalog.forProject(energyModel, ProjectSettings.builder().residential(false).build()),
+    InputCatalog.forProject(energyModel, ProjectSettings.builder().residential(false).build()),
     "businesspark",
     false,
     "test",

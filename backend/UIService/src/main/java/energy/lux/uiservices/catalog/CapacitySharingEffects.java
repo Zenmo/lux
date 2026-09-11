@@ -35,7 +35,7 @@ import java.util.List;
  *       error; the source's mixed error idiom (throw for null/equal GCs, error screen for insufficient
  *       capacity) is otherwise preserved exactly.</li>
  *   <li>STRIPPED: the trailing {@code f_setScenarioToCustom()} + {@code f_resetSettings()} of both
- *       ActionCodes — same convention as {@link SliderEffects}: the server applies the batch and then runs
+ *       ActionCodes — same convention as the collection-wide input effects: the server applies the batch and then runs
  *       {@code em.f_runRapidSimulation()} ONCE.</li>
  *   <li>NOT PORTED: {@code f_checkGISRegion} (source r.44-72) — an AnyLogic hit-test over
  *       {@code pop_GIS_Buildings.gisRegion.contains(x,y)}. That is presentation, not physics; the frontend

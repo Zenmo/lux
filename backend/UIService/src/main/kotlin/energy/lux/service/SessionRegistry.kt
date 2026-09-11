@@ -3,7 +3,7 @@ package energy.lux.service
 import energy.lux.engine.EnergyModel
 import energy.lux.loader.Loader
 import energy.lux.uiservices.ProjectSettings
-import energy.lux.uiservices.catalog.SliderCatalog
+import energy.lux.uiservices.inputs.InputCatalog
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Supplier
 
@@ -46,7 +46,7 @@ constructor(
         val t0 = System.currentTimeMillis()
         val em: EnergyModel = spec.loader.get().loadAndBuild()
         em.f_runRapidSimulation()
-        val catalog = SliderCatalog.forProject(em, spec.config)
+        val catalog = InputCatalog.forProject(em, spec.config)
         System.out.printf(
             "[SessionService] dataset '%s' ready in %d ms (%d active GCs)%n",
             dataset,

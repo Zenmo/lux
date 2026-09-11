@@ -13,14 +13,14 @@ import java.util.*;
  * G4-4 — the PER-GRID-CONNECTION mutation bodies of the remake's {@code UI_company} screen
  * ({@code Agents/UI_company/Code/Functions.java}), ported verbatim.
  *
- * <p><b>Why this file exists.</b> Every effect in {@link SliderEffects} addresses a COLLECTION (all houses, all
+ * <p><b>Why this file exists.</b> Every effect in the collection-wide input effects addresses a COLLECTION (all houses, all
  * companies, the three slider grid-connections). The company screen is the one screen in the model whose
  * controls address exactly ONE {@code GridConnection} — Ate's issue-#14 bullet "sliders specifically for a
  * single (company) GC". Three of its slider bodies have no collection-level twin at all
  * ({@code f_setGCCapacity}, {@code f_setBattery}, {@code f_setPVSystem}); they live here, verbatim, with only
  * the AnyLogic UI tail stripped (the {@code f_setScenario(2)} + {@code f_setSimulateYearScreen()} pair that
  * every company ActionCode ends with — the server does one batched {@code f_runRapidSimulation} instead, exactly
- * as {@link SliderEffects} declares for its own stripped tails).
+ * as the collection-wide input effects declares for its own stripped tails).
  *
  * <p><b>The other five live company controls need nothing new.</b> {@code sl_electricityDemandCompanyReduction},
  * {@code sl_heatDemandCompanyReduction}, {@code sl_mobilityDemandCompanyReduction}, {@code cb_curtailmentCompany}
@@ -87,7 +87,7 @@ public final class CompanyEffects {
      * {@code J_BatteryManagementSelfConsumption} when the connection has no battery algorithm yet.
      *
      * <p>The only edit vs the source is the two {@code zero_Interface.energyModel.*} qualifiers, which become the
-     * {@code em} parameter — the standard headless requalification declared throughout {@link SliderEffects}.
+     * {@code em} parameter — the standard headless requalification declared throughout the collection-wide input effects.
      */
     public static void setBattery(EnergyModel em, GridConnection GC, double setBatteryCapacity_kWh) {
         J_EAStorage batteryAsset = findFirst(GC.c_storageAssets, p -> p.getEAType() == OL_EnergyAssetType.STORAGE_ELECTRIC);
@@ -157,7 +157,7 @@ public final class CompanyEffects {
 
     /**
      * Installed rooftop PV of one connection, in kWp — the value {@code sl_rooftopPVCompany} shows. Same
-     * summation as {@code SliderCatalog.productionCapacity_kW}, but over one GC and any owner class.
+     * summation as {@code SolarFieldSlider.capacity_ha}, but over one GC and any owner class.
      */
     public static double installedPV_kW(GridConnection gc) {
         double sum = 0;
@@ -186,7 +186,7 @@ public final class CompanyEffects {
 
     /**
      * Electricity-savings percentage of ONE connection — the knob position of
-     * {@code sl_electricityDemandCompanyReduction}. Mirrors {@code SliderCatalog.demandSavingsPct} (base-weighted
+     * {@code sl_electricityDemandCompanyReduction}. Mirrors {@code ElectricityReductionIncreaseSlider.demandSavings_pct} (base-weighted
      * mean of {@code 1 - profileScaling}) restricted to this GC's {@code fixedConsumptionElectric_kW} profiles.
      */
     public static double electricitySavingsPct(GridConnection gc) {

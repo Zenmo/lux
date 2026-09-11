@@ -14,7 +14,7 @@ import energy.lux.mapper.CompanyMapper
 import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CompanyCatalog
-import energy.lux.uiservices.catalog.SliderCatalog
+import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.scenarios.TripConfiguration
 
@@ -26,7 +26,7 @@ import energy.lux.uiservices.scenarios.TripConfiguration
  */
 open class SimulationSession(
     @JvmField var em: EnergyModel,
-    @JvmField var catalog: SliderCatalog,
+    @JvmField var catalog: InputCatalog,
     @JvmField val dataset: String,
     @JvmField val residential: Boolean,
     @JvmField val label: String,

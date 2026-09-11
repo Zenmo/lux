@@ -30,7 +30,7 @@ import energy.lux.engine.utils.GISUtil;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import energy.lux.service.SimulationSession;
-import energy.lux.uiservices.catalog.SliderCatalog;
+import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.customgc.CustomGcKind;
 import energy.lux.uiservices.customgc.CustomGcService;
 
@@ -344,7 +344,7 @@ public class CustomGcTest {
 
     @Test
     void aCustomSolarParkRaisesTheCollectiveSlidersFloorAndItsReading() {
-        SliderCatalog catalog = SliderCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings());
+        InputCatalog catalog = InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings());
         double minBefore = num(collectiveSlider(catalog, "large_scale_pv_ha"), "min");
         double valueBefore = num(collectiveSlider(catalog, "large_scale_pv_ha"), "value");
 
@@ -360,7 +360,7 @@ public class CustomGcTest {
 
     @Test
     void aCustomBatteryRaisesTheCollectiveBatterySlidersFloor() {
-        SliderCatalog catalog = SliderCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings());
+        InputCatalog catalog = InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings());
         double minBefore = num(collectiveSlider(catalog, "grid_batteries_mwh"), "min");
 
         service.addBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
@@ -511,7 +511,7 @@ public class CustomGcTest {
     }
 
     private static SimulationSession session() {
-        return new SimulationSession(energyModel, SliderCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings()),
+        return new SimulationSession(energyModel, InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings()),
                 "businesspark", false, "Bedrijventerrein");
     }
 
@@ -556,7 +556,7 @@ public class CustomGcTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> collectiveSlider(SliderCatalog catalog, String sliderId) {
+    private static Map<String, Object> collectiveSlider(InputCatalog catalog, String sliderId) {
         Map<String, Object> document = catalog.toMap(energyModel, "Custom");
         for (Object rawTab : (List<Object>) document.get("tabs")) {
             Map<String, Object> tab = (Map<String, Object>) rawTab;

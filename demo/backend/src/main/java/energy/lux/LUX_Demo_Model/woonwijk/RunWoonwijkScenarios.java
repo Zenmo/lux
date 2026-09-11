@@ -8,15 +8,20 @@ import energy.lux.loader.InterfaceStartup;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import energy.lux.uiservices.ProjectSettings;
-import energy.lux.uiservices.catalog.SliderCatalog;
-import energy.lux.uiservices.catalog.SliderEffects;
+import energy.lux.uiservices.inputs.InputCatalog;
 
 /**
  * PHASE 2 (Demo_Woonwijk): run the THREE 2030-Woonwijk household scenarios headless and print a KPI line per
- * scenario — AnyLogic-free. Each scenario is a FRESH load + build (never chained in one em), then the scenario's
- * preset percentages are applied through {@link SliderCatalog#applyScenario} (the single source of truth for the
- * faithful slider effects + the buurtbatterij B1/B2/B3 activation hook), then {@code f_runRapidSimulation} runs a
- * full year. Takes no arguments.
+ * scenario — AnyLogic-free. Each scenario is a FRESH load + build (never chained in one em), the scenario is
+ * applied through {@link InputCatalog#applyScenario}, then {@code f_runRapidSimulation} runs a full year. Takes
+ * no arguments.
+ *
+ * <p><b>==&gt; THE TWO 2030 ROWS ARE CURRENTLY NOT THE 2030 MIX. &lt;==</b> A scenario is two things: the preset
+ * percentages in the table below, and the buurtbatterij B1/B2/B3 activation. {@link InputCatalog#applyScenario}
+ * does only the SECOND — the preset half hung off the old per-slider definitions and has not been rebuilt yet.
+ * Until it is, all three rows run the LOADER BASELINE (differing only in whether B1/B2/B3 are active), so the
+ * two 2030 rows are NOT comparable with the 07-14 goldens and the three rows will look far more alike than they
+ * should. The table below is what this runner is MEANT to print, kept as the specification to restore.
  *
  * <p><b>Scenarios</b> (LUX_Demo_Woonwijk.alp:1521-1535 init + :1677-1723 per-scenario):
  * <pre>
@@ -49,15 +54,13 @@ public final class RunWoonwijkScenarios {
                 "scenario", "prod MWh", "consum MWh", "import MWh", "export MWh", "balance MWh", "chargers");
         System.out.println("-".repeat(115));
 
-        boolean anyChargerDivergence = false;
         for (String scenario : SCENARIOS) {
-            SliderEffects.resetPublicChargersStubFlag(); // per-scenario (fresh load): report charger status honestly
 
             long t0 = System.currentTimeMillis();
             Loader loader = Loader.builder().project(projectData).user(UserBuilder.getUser()).db(new DataReaderWoonwijk()).build();
             EnergyModel em = loader.loadAndBuild();
 
-            SliderCatalog catalog = SliderCatalog.forProject(em, projectData);
+            InputCatalog catalog = InputCatalog.forProject(em, projectData);
             catalog.applyScenario(em, scenario);
             em.f_updateActiveAssetsMetaData();
             em.f_runRapidSimulation();
@@ -73,9 +76,7 @@ public final class RunWoonwijkScenarios {
             double totalDeltaStored = em.v_totalDeltaStoredEnergy_MWh;
             double balanceClosure = imported + produced - (exported + consumed + totalDeltaStored);
 
-            boolean chargerDiverged = SliderEffects.publicChargersStubDiverged();
-            anyChargerDivergence |= chargerDiverged;
-            String chargerNote = chargerDiverged ? "STUB: 100% not applied (diverges)" : "baseline (no change asked)";
+            String chargerNote = "baseline (no change asked)";
 
             System.out.printf(Locale.ROOT, "%-20s | %12.3f | %12.3f | %12.3f | %12.3f | %14.2e | %s%n",
                     scenario, produced, consumed, imported, exported, balanceClosure, chargerNote);
@@ -93,12 +94,9 @@ public final class RunWoonwijkScenarios {
         System.out.println();
         System.out.println("PUBLIC-CHARGERS STATUS: FAITHFUL (ported 2026-07-14).");
         System.out.println("  loader.InterfaceStartup builds the ordered-charger list + charger->vehicle mapping at load");
-        System.out.println("  (Zero_Interface UI-startup equivalent); SliderEffects.setPublicChargers is the verbatim MRU");
+        System.out.println("  (Zero_Interface UI-startup equivalent); PublicChargerSlider.setPublicChargers_pct is the verbatim MRU");
         System.out.println("  toggle incl. mapped-petrol-car remove/re-register. Charger load = 4 default EVs per charger");
         System.out.println("  (USES_CHARGING_SESSIONS bug-compat FALSE for WW; CHARGERPROFILES stays unfaithful-to-load).");
-        if (anyChargerDivergence) {
-            System.out.println("  => WARNING: the (removed) stub flag fired — this should be impossible now; investigate.");
-        }
         System.out.println();
         System.out.println("NOTE: 2030-parity runs against the 07-14 goldens via run_parity.ps1; cooking/EV/trip");
         System.out.println("      house-selection is aggregate-faithful, not AnyLogic-bit-identical (LoaderRandom line).");
