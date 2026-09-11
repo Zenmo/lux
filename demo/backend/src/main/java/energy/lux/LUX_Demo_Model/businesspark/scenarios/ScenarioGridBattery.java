@@ -5,7 +5,7 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.scenarios.I_Scenario;
-import energy.lux.uiservices.scenarios.ScenarioFuture;
+import energy.lux.uiservices.scenarios.ScenarioFuturePlansCompanies;
 
 public class ScenarioGridBattery implements I_Scenario {
 
@@ -30,7 +30,7 @@ public class ScenarioGridBattery implements I_Scenario {
     //Apply scenario
     public EnergyModel applyScenario(EnergyModel energyModel) {
         //First set to future plans (default future scenario)
-        ScenarioFuture.applyDefaultScenarioFuture(energyModel);
+        ScenarioFuturePlansCompanies.applyFuturePlansCompanies(energyModel);
 
         //Then the named-asset toggle: GB1 ON, Electrolyser1 off
         f_projectSpecificScenarioSettings(energyModel);

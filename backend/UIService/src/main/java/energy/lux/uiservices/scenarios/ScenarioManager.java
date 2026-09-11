@@ -64,13 +64,6 @@ public class ScenarioManager {
         scenarios.remove(currentScenarioCurrent);
         scenarios.add(currentScenarioCurrentIndex, newScenarioCurrent);
     }
-    public void replaceScenarioFuture(ScenarioFuture newScenarioFuture){
-        ScenarioFuture currentScenarioFuture = (ScenarioFuture) findFirst(scenarios, scenario -> scenario instanceof ScenarioFuture);
-        int currentScenarioFutureIndex = scenarios.indexOf(currentScenarioFuture);
-        scenarios.remove(currentScenarioFuture);
-        scenarios.add(currentScenarioFutureIndex, newScenarioFuture);
-    }
-
 
     //Getters
     public List<I_Scenario> getScenarios(){

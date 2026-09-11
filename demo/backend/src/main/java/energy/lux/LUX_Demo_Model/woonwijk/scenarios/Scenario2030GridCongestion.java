@@ -7,7 +7,7 @@ import energy.lux.LUX_Demo_Model.woonwijk.ProjectSettingsBuilder;
 import energy.lux.engine.EnergyModel;
 import energy.lux.uiservices.catalog.SliderCatalog;
 import energy.lux.uiservices.scenarios.I_Scenario;
-import energy.lux.uiservices.scenarios.ScenarioFuture;
+import energy.lux.uiservices.scenarios.ScenarioFuturePlansCompanies;
 
 public class Scenario2030GridCongestion implements I_Scenario {
 
@@ -34,7 +34,7 @@ public class Scenario2030GridCongestion implements I_Scenario {
     //Apply scenario
     public EnergyModel applyScenario(EnergyModel energyModel) {
         //First set to future plans (default company scenario)
-        ScenarioFuture.applyDefaultScenarioFuture(energyModel);
+        ScenarioFuturePlansCompanies.applyFuturePlansCompanies(energyModel);
 
         //Then the household slider presets
         f_projectSpecificScenarioSettings(energyModel);

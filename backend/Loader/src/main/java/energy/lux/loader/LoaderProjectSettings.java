@@ -13,7 +13,7 @@ import energy.lux.loader.optionlists.OL_SurveyType;
 @lombok.Getter
 @lombok.experimental.FieldDefaults(makeFinal = true, level = lombok.AccessLevel.PRIVATE)
 @lombok.experimental.Accessors(fluent = true)
-public class LoaderProjectSettings {
+public abstract class LoaderProjectSettings {
 
 		//Project settings
 		String project_name;

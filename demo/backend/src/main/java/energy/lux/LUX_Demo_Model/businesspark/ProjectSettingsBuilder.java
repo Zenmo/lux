@@ -1,12 +1,10 @@
 package energy.lux.LUX_Demo_Model.businesspark;
 
-import energy.lux.LUX_Demo_Model.businesspark.scenarios.ScenarioGridBattery;
-import energy.lux.LUX_Demo_Model.businesspark.scenarios.ScenarioHydrogen;
+import energy.lux.LUX_Demo_Model.businesspark.scenarios.*;
 import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.loader.optionlists.OL_SurveyType;
-import energy.lux.uiservices.scenarios.I_Scenario;
-import energy.lux.uiservices.scenarios.ScenarioFuture;
+import energy.lux.uiservices.scenarios.*;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -48,7 +46,7 @@ public final class ProjectSettingsBuilder {
 
     private static List<I_Scenario> getProjectScenarios(){
         return List.of(
-                new ScenarioFuture(),
+                new ScenarioFuturePlansCompanies(),
                 new ScenarioGridBattery(),
                 new ScenarioHydrogen()
         );

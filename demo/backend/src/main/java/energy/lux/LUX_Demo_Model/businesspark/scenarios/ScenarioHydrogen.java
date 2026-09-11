@@ -9,7 +9,7 @@ import energy.lux.engine.dataclasses.J_scenario_Current;
 import energy.lux.engine.dataclasses.J_scenario_Future;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.scenarios.I_Scenario;
-import energy.lux.uiservices.scenarios.ScenarioFuture;
+import energy.lux.uiservices.scenarios.ScenarioFuturePlansCompanies;
 import energy.lux.uiservices.scenarios.VehicleScenario;
 
 public class ScenarioHydrogen implements I_Scenario {
@@ -36,7 +36,7 @@ public class ScenarioHydrogen implements I_Scenario {
     //Apply scenario
     public EnergyModel applyScenario(EnergyModel energyModel) {
         //First set to future plans (default future scenario)
-        ScenarioFuture.applyDefaultScenarioFuture(energyModel);
+        ScenarioFuturePlansCompanies.applyFuturePlansCompanies(energyModel);
 
         //Then the named-asset toggle: Electrolyser1 ON, GB1 off
         f_projectSpecificScenarioSettings(energyModel);

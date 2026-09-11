@@ -8,7 +8,7 @@ import energy.lux.uiservices.scenarios.temporary.CompanyScenario;
 import static com.anylogic.engine.Utilities.traceln;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
-public class ScenarioFuture implements I_Scenario {
+public class ScenarioFuturePlansCompanies implements I_Scenario {
 
     public String getScenarioNameDutch(){
         return "Toekomst plannen";
@@ -35,10 +35,10 @@ public class ScenarioFuture implements I_Scenario {
 
     //Apply scenario
     public EnergyModel applyScenario(EnergyModel energyModel) {
-        //Apply the default scenario future
-        return applyDefaultScenarioFuture(energyModel);
+        //Apply the default scenario future plans of companies
+        return applyFuturePlansCompanies(energyModel);
     }
-    public static EnergyModel applyDefaultScenarioFuture(EnergyModel energyModel) { // Static method, so can be used in other scenario classes.
+    public static EnergyModel applyFuturePlansCompanies(EnergyModel energyModel) { // Static method, so can be used in other scenario classes.
         ////Companies
         for(String GCID : energyModel.c_scenarioMap_Future.keySet()){
             GridConnection GC = findFirst(energyModel.f_getAllGridConnections(), gc -> gc.p_uid.equals(GCID));

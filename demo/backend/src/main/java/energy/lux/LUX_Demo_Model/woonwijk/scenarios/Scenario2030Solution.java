@@ -10,7 +10,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.catalog.SliderCatalog;
 import energy.lux.uiservices.scenarios.I_Scenario;
-import energy.lux.uiservices.scenarios.ScenarioFuture;
+import energy.lux.uiservices.scenarios.ScenarioFuturePlansCompanies;
 
 public class Scenario2030Solution implements I_Scenario {
 
@@ -37,7 +37,7 @@ public class Scenario2030Solution implements I_Scenario {
     //Apply scenario
     public EnergyModel applyScenario(EnergyModel energyModel) {
         //First set to future plans (default company scenario)
-        ScenarioFuture.applyDefaultScenarioFuture(energyModel);
+        ScenarioFuturePlansCompanies.applyFuturePlansCompanies(energyModel);
 
         //Then the household slider presets and the named-asset toggle
         f_projectSpecificScenarioSettings(energyModel);
