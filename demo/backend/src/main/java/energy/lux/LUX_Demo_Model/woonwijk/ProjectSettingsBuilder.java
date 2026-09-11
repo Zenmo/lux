@@ -6,7 +6,6 @@ import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.loader.optionlists.OL_SurveyType;
 import energy.lux.uiservices.scenarios.I_Scenario;
-import energy.lux.uiservices.scenarios.ScenarioFuture;
 
 import java.nio.file.Path;
 import java.util.List;
