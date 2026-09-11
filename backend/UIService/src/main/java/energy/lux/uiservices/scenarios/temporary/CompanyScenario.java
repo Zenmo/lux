@@ -1,4 +1,4 @@
-package energy.lux.uiservices.scenario;
+package energy.lux.uiservices.scenarios.temporary;
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
@@ -9,6 +9,8 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumption;
 import energy.lux.engine.optionlists.*;
+import energy.lux.uiservices.scenarios.VehicleScenario;
+
 import java.util.*;
 
 /**
@@ -320,6 +322,7 @@ public final class CompanyScenario {
     // ================================================================ PHASE 3c — assemble per-company apply
 
     /**
+     * TO BE REMOVED, LIVES IN SCENARIOFUTURE NOW!!
      * applyFuture — drives the EXACT {@code f_setScenarioFuture} (UI_company Functions.java:1-95) order, reading
      * the GC's {@link J_scenario_Future} from {@code em.c_scenarioMap_Future} (keyed by {@code p_uid}). Slider/
      * radio/checkbox {@code setValue}/{@code setSelected} calls are folded into the effect functions their action
@@ -380,6 +383,7 @@ public final class CompanyScenario {
     }
 
     /**
+     * TO BE REMOVED, LIVES IN SCENARIO CURRENT NOW!!
      * applyCurrent — mirrors {@code f_setScenarioCurrent} (UI_company Functions.java:136-232), reading the GC's
      * {@link J_scenario_Current} from {@code em.c_scenarioMap_Current}. Savings literally 0; PV/battery use the
      * preset mins ({@code v_minPVSlider=roundToInt(currentPV_kW)}, {@code v_minBatSlider=roundToInt(

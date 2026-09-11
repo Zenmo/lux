@@ -4,13 +4,13 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 import energy.lux.loader.datareader.DataReader;
-import energy.lux.loader.ProjectSettings;
+import energy.lux.loader.LoaderProjectSettings;
 import energy.lux.loader.datareader.RowReader;
 import energy.lux.loader.datarecords.BuildingData;
 
 public class DataReaderBusinesspark extends DataReader {
     @Override
-    protected void setBuildingData(Path dataDir, ProjectSettings project) throws IOException {
+    protected void setBuildingData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, BUILDINGS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 //Create the building data package

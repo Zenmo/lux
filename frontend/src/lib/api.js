@@ -124,8 +124,8 @@ export async function getCoop(dataset, ids) {
  * reason it isn't served yet. Built per grid connection, so it's re-read after every company mutation.
  * Throws 404 for an unknown id.
  */
-export function getCompany(dataset, id) {
-  return json(`${API_BASE}/company?dataset=${encodeURIComponent(dataset)}&id=${encodeURIComponent(id)}`)
+export async function getCompany(dataset, id) {
+  return JSON.parse((await client.fetchCompany(dataset, id)).toJsonString())
 }
 
 /**
@@ -133,20 +133,32 @@ export function getCompany(dataset, id) {
  * payload plus `company` (the refreshed catalogue) and `appliedCompanyValues` (the ids actually applied).
  * The server ignores values for any control that isn't served, so this can't reach unimplemented behavior.
  *
+ * The typed `POST /company` nests the bulk results under `results`; this flattens them back onto the top
+ * level so callers keep reading `res.scenario` and handing `res` to `onresults` like the legacy shape.
+ *
  * @param {string} dataset
  * @param {string} id
  * @param {Record<string, number>} values
  * @param {Record<string, unknown> | null} [tripConfig] The trip configurator's own write — kept as a
  *   separate key because `values` is number-only by contract and can't carry its 7x24 boolean grid.
  */
-export function postCompany(dataset, id, values, tripConfig = null) {
-  const body = { id, values }
-  if (tripConfig) body.tripConfig = tripConfig
-  return json(`${API_BASE}/company?dataset=${encodeURIComponent(dataset)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+export async function postCompany(dataset, id, values, tripConfig = null) {
+  const controlIds = Object.keys(values ?? {})
+  const nums = controlIds.map((k) => values[k])
+  const res = tripConfig
+    ? await client.postCompany(
+        dataset, id, controlIds, nums,
+        tripConfig.vehicleType ?? null,
+        tripConfig.matrix ?? null,
+        tripConfig.weeklyTravelDistance_km ?? null,
+        tripConfig.dailyDistinction ?? null,
+        tripConfig.activeDays ?? null,
+        tripConfig.reset ?? null,
+      )
+    : await client.postCompany(dataset, id, controlIds, nums)
+  const dto = JSON.parse(res.toJsonString())
+  return { ...dto.results, company: dto.company,
+    appliedCompanyValues: dto.appliedCompanyValues, appliedTripConfig: dto.appliedTripConfig }
 }
 
 /**

@@ -1,0 +1,50 @@
+package energy.lux.uiservices.scenarios;
+
+import energy.lux.engine.EnergyModel;
+import energy.lux.uiservices.serialization.SerializerUtil;
+
+public class SerializedScenario implements I_Scenario{
+
+    private final String scenarioNameDutch;
+    private final String scenarioNameEnglish;
+    private final String scenarioInfoDutch;
+    private final String scenarioInfoEnglish;
+
+    private final String serializedEngineJSON;
+
+    //Default constructor
+    public SerializedScenario(String scenarioNameDutch, String scenarioNameEnglish, String scenarioInfoDutch, String scenarioInfoEnglish, String serializedEngineJSON){
+        if(scenarioNameDutch == null || scenarioNameDutch.isEmpty() || scenarioNameEnglish == null || scenarioNameEnglish.isEmpty()){
+            throw new RuntimeException("Can not create a scenario without specifying the name (in both NL and EN).");
+        }
+        if(serializedEngineJSON == null || serializedEngineJSON.isEmpty()){
+            throw new RuntimeException("Can not create a serialized scenario without passing the serialized Engine.");
+        }
+        this.scenarioNameDutch = scenarioNameDutch;
+        this.scenarioNameEnglish = scenarioNameEnglish;
+        this.scenarioInfoDutch = scenarioInfoDutch;
+        this.scenarioInfoEnglish = scenarioInfoEnglish;
+        this.serializedEngineJSON = serializedEngineJSON;
+    }
+
+
+    public String getScenarioNameDutch(){
+        return scenarioNameDutch;
+    }
+    public String getScenarioNameEnglish(){
+        return scenarioNameEnglish;
+    }
+    //Get Additional information for scenario radio button
+    public String getScenarioInfoDutch(){
+        return scenarioInfoDutch;
+    }
+    public String getScenarioInfoEnglish(){
+        return scenarioInfoEnglish;
+    }
+
+    //Apply scenario
+    public EnergyModel applyScenario(EnergyModel energyModel) {
+        return SerializerUtil.deserialize(serializedEngineJSON, EnergyModel.class);
+    }
+
+}

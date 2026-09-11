@@ -1,4 +1,4 @@
-package energy.lux.uiservices.scenario;
+package energy.lux.uiservices.scenarios.temporary;
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static java.lang.Math.ceil;
@@ -7,7 +7,7 @@ import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.loader.temporary.LoaderRandom;
-import energy.lux.uiservices.scenario.*;
+import energy.lux.uiservices.scenarios.VehicleScenario;
 
 /**
  * BusinessparkScenario — PHASE 4 top-level dispatch for the BUSINESSPARK Current&harr;Future scenarios

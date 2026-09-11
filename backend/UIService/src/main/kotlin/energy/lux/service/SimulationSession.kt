@@ -10,11 +10,13 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.utils.GISUtil
 import energy.lux.loader.GISBuilder
+import energy.lux.mapper.CompanyMapper
 import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CompanyCatalog
 import energy.lux.uiservices.catalog.SliderCatalog
 import energy.lux.uiservices.customgc.CustomGcService
+import energy.lux.uiservices.scenarios.TripConfiguration
 
 /**
  * Service layer of the API.
@@ -314,6 +316,100 @@ open class SimulationSession(
             scenario = scenario,
             assets = customGcs.list(),
             settings = settings,
+        )
+    }
+
+    /**
+     * The per-company control catalogue of one grid connection.
+     *
+     * See [energy.lux.endpoints.CompanyGetEndpoint].
+     *
+     * @throws IllegalArgumentException for a blank id ("missing id parameter") or an id this dataset
+     * does not carry ("unknown gridConnection: ...").
+     */
+    open fun getCompany(id: String): CompanyResponse = synchronized(this) {
+        if (id.isBlank()) throw IllegalArgumentException("missing id parameter")
+        val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
+            ?: throw IllegalArgumentException("unknown gridConnection: $id")
+        val baseline = companyBaselines.computeIfAbsent(id) { CompanyCatalog.snapshot(gridConnection) }
+        CompanyMapper.toResponse(em, gridConnection, baseline, scenario)
+    }
+
+    /**
+     * Apply company-control values and/or a trip configuration to ONE connection, recompute the year
+     * once, and return the fresh bulk results plus the re-read catalogue.
+     *
+     * See [energy.lux.endpoints.CompanyPostEndpoint]. Same batch discipline as the legacy
+     * `POST /company`: values apply first (flipping the session scenario to `Custom` when anything
+     * landed), then ONE `f_runRapidSimulation`, then the re-read catalogue so every open panel updates
+     * from one response.
+     */
+    open fun updateCompany(request: CompanyRequest): CompanyUpdateResponse = synchronized(this) {
+        val id = request.id
+        if (id.isNullOrBlank()) throw IllegalArgumentException("missing id parameter")
+        val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
+            ?: throw IllegalArgumentException("unknown gridConnection: $id")
+        val baseline = companyBaselines.computeIfAbsent(id) { CompanyCatalog.snapshot(gridConnection) }
+
+        var tripResult: TripConfigResult? = null
+        val tripConfig = request.tripConfig
+        if (tripConfig != null && (tripConfig.reset == true || tripConfig.vehicleType != null || tripConfig.matrix != null)) {
+            tripResult = applyTripConfig(gridConnection, tripConfig)
+        }
+
+        var applied: List<String> = emptyList()
+        if (request.values.isNotEmpty()) {
+            applied = CompanyCatalog.applyValues(em, gridConnection, request.values)
+            if (applied.isNotEmpty()) scenario = "Custom"
+        }
+
+        em.f_runRapidSimulation()
+        val results = resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues)
+        val company = CompanyMapper.toResponse(em, gridConnection, baseline, scenario)
+        CompanyUpdateResponse(
+            results = results,
+            company = company,
+            appliedCompanyValues = applied,
+            appliedTripConfig = tripResult,
+        )
+    }
+
+    private fun applyTripConfig(
+        gridConnection: GridConnection,
+        tripConfig: TripConfigRequest,
+    ): TripConfigResult {
+        if (tripConfig.reset == true) {
+            val changed = TripConfiguration.resetToOriginal(em, gridConnection)
+            if (changed > 0) scenario = "Custom"
+            return TripConfigResult(action = "reset", vehiclesChanged = changed)
+        }
+        val type = energy.lux.engine.optionlists.OL_VehicleType.valueOf(
+            (tripConfig.vehicleType ?: throw IllegalArgumentException("tripConfig.vehicleType is required"))
+                .uppercase()
+        )
+        val rows = tripConfig.matrix
+            ?: throw IllegalArgumentException("tripConfig.matrix must be a 7 x 24 array of booleans")
+        if (rows.size != TripConfiguration.DAYS || rows.any { it.size != TripConfiguration.HOURS }) {
+            throw IllegalArgumentException("tripConfig.matrix must be a 7 x 24 array of booleans")
+        }
+        val matrix = Array(TripConfiguration.DAYS) { d -> BooleanArray(TripConfiguration.HOURS) { h -> rows[d][h] } }
+        val km = tripConfig.weeklyTravelDistance_km ?: 0.0
+        val dailyDistinction = tripConfig.dailyDistinction ?: false
+        val days = tripConfig.activeDays
+        val activeDays = if (days.isNullOrEmpty()) {
+            energy.lux.engine.optionlists.OL_Days.entries.toSet()
+        } else {
+            days.map {
+                energy.lux.engine.optionlists.OL_Days.valueOf(it.uppercase())
+            }.toSet()
+        }
+        val changed = TripConfiguration.confirm(em, gridConnection, type, matrix, km, dailyDistinction, activeDays)
+        scenario = "Custom"
+        return TripConfigResult(
+            action = "confirm",
+            vehicleType = type.toString(),
+            vehiclesChanged = changed,
+            weeklyTravelDistance_km = km,
         )
     }
 

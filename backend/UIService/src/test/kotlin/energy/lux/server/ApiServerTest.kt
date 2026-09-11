@@ -5,7 +5,7 @@ import energy.lux.dto.ResultsKpis
 import energy.lux.dto.ResultsScope
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.optionlists.OL_GISObjectType
-import energy.lux.loader.ProjectSettings
+import energy.lux.uiservices.ProjectSettings
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.testSession
@@ -264,6 +264,94 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         assertTrue(response.bodyString().contains("\"id\":\"GN-1\""))
+    }
+
+    @Test
+    fun getCompanyReturnsTypedCatalogue() {
+        // Wiring + serialization only: a bare EnergyModel has no avgc_data, so the real mapper cannot
+        // run here (same as the legacy path, which would NPE in roofPVPotential_kW). The mapper reads
+        // the same physics as the legacy catalogue; route shape is what is pinned.
+        val energyModel = EnergyModel()
+        val company = energy.lux.dto.CompanyResponse(
+            id = "GC-1",
+            type = "GCUtility",
+            active = true,
+            groups = listOf(
+                energy.lux.dto.CompanyControlGroup(
+                    id = "grid",
+                    label = "Aansluiting",
+                    controls = listOf(
+                        energy.lux.dto.CompanyControl(
+                            id = "sl_GCCapacityCompany",
+                            kind = "slider",
+                            label = "Contr. capaciteit (af.)",
+                            served = true,
+                        )
+                    ),
+                )
+            ),
+        )
+        val session = object : energy.lux.service.SimulationSession(
+            energyModel,
+            energy.lux.uiservices.catalog.SliderCatalog.forProject(
+                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build()
+            ),
+            "businesspark", false, "test",
+        ) {
+            override fun getCompany(id: String): energy.lux.dto.CompanyResponse = company
+        }
+        val handler = createHandler(
+            energy.lux.service.SessionRegistry(initialSessions = mapOf("businesspark" to session))
+        )
+
+        val response = handler(Request(GET, "/company?dataset=businesspark&id=GC-1"))
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"id\":\"GC-1\""), body)
+        assertTrue(body.contains("\"groups\""), body)
+        assertTrue(body.contains("\"coverage\""), body)
+        assertTrue(body.contains("sl_GCCapacityCompany"), body)
+    }
+
+    @Test
+    fun getCompanyWithoutIdIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/company?dataset=businesspark")).status)
+    }
+
+    @Test
+    fun getCompanyUnknownIdIsNotFound() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(Request(GET, "/company?dataset=businesspark&id=nope"))
+
+        assertEquals(NOT_FOUND, response.status)
+    }
+
+    @Test
+    fun postCompanyUnknownIdIsNotFound() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(org.http4k.core.Method.POST, "/company?dataset=businesspark")
+                .body("""{"id":"nope","values":{}}""")
+        )
+
+        assertEquals(NOT_FOUND, response.status)
+    }
+
+    @Test
+    fun postCompanyMissingIdIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(org.http4k.core.Method.POST, "/company?dataset=businesspark")
+                .body("""{"values":{}}""")
+        )
+
+        assertEquals(BAD_REQUEST, response.status)
     }
 
     private fun sessionsWith(session: FixtureSession) =

@@ -24,6 +24,7 @@ subprojects {
                 languageVersion.set(javaLanguageVersion)
             }
         }
+        apply(plugin = "energy.lux.spotless")
     }
     // KMP does not apply the Java plugin; pin its JVM target the same way.
     pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
