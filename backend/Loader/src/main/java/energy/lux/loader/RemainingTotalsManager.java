@@ -54,7 +54,7 @@ public class RemainingTotalsManager {
     }
 
     //Initialize model totals
-    public void initializeModelTotals(ProjectSettings project_data, User user) {
+    public void initializeModelTotals(LoaderProjectSettings project_data, User user) {
     	double avg_house_elec_delivery_kwh_p_yr = 0;
     	double avg_house_gas_delivery_m3_p_yr = 0;
     	double avg_number_of_cars_per_house = 0;

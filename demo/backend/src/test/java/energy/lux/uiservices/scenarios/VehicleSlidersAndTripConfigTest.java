@@ -1,4 +1,4 @@
-package energy.lux.uiservices.scenario;
+package energy.lux.uiservices.scenarios;
 
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
@@ -15,10 +15,10 @@ import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.engine.energyassets.I_Vehicle;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
-import energy.lux.loader.*;
 import energy.lux.LUX_Demo_Model.businesspark.ProjectSettingsBuilder;
 import energy.lux.LUX_Demo_Model.businesspark.SurveyProvider;
 import java.util.*;
+
 import org.junit.jupiter.api.*;
 
 /**

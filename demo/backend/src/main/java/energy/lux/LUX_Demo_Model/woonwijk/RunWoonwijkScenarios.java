@@ -7,7 +7,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.loader.InterfaceStartup;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
-import energy.lux.loader.ProjectSettings;
+import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.inputs.InputCatalog;
 
 /**

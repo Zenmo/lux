@@ -1,7 +1,7 @@
 package energy.lux.LUX_Demo_Model.businesspark;
 
 import energy.lux.loader.datareader.DataReader;
-import energy.lux.loader.ProjectSettings;
+import energy.lux.uiservices.ProjectSettings;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;

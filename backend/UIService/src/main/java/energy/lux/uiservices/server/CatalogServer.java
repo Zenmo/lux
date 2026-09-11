@@ -2,18 +2,16 @@ package energy.lux.uiservices.server;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.*;
 import energy.lux.engine.*;
-import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
-import energy.lux.loader.*;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.catalog.*;
 import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.results.RapidRunSerializer;
-import energy.lux.uiservices.scenario.*;
+import energy.lux.uiservices.scenarios.*;
 import energy.lux.loader.temporary.LoaderRandom;
-import energy.lux.engine.utils.GISUtil;
 import energy.lux.service.SessionRegistry;
+import energy.lux.uiservices.scenarios.temporary.BusinessparkScenario;
 
 import java.io.*;
 import java.net.*;
@@ -60,12 +58,11 @@ public final class CatalogServer {
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         server.createContext("/catalog", this::handleCatalog);
         server.createContext("/values", this::handleValues);
-        server.createContext("/company", this::handleCompany);
         server.createContext("/capacity-sharing", this::handleCapacitySharing);
         server.setExecutor(Executors.newFixedThreadPool(4));
         server.start();
         System.out.println("[CatalogServer] listening on http://localhost:" + port
-                + "  (endpoints: /catalog /values /company /capacity-sharing"
+                + "  (endpoints: /catalog /values /capacity-sharing"
                 + " ; ?dataset=businesspark|woonwijk)");
     }
 
@@ -81,149 +78,6 @@ public final class CatalogServer {
         } catch (Exception e) {
             sendError(ex, e);
         }
-    }
-
-    /**
-     * G4-4 — {@code GET /company?dataset=...&id=...} and {@code POST /company?dataset=...} with body
-     * {@code {id, values:{controlId: number}}}: the per-connection control CATALOGUE of the remake's
-     * {@code UI_company} screen, and the GC-ADDRESSED mutation that goes with it.
-     *
-     * <p>This is the first endpoint in the server that addresses ONE grid connection for a WRITE. Everything
-     * before it either reads per scope ({@code /scope}, {@code /coop}) or writes per collection
-     * ({@code /values}). That asymmetry is exactly what the company screen needs and what issue #14's
-     * "sliders specifically for a single (company) GC" asks for.
-     *
-     * <p>Shape and discipline are deliberately the same as {@code /values}: the POST applies a whole batch,
-     * runs ONE {@code f_runRapidSimulation}, and answers with the normal {@code toUiJson} payload so every
-     * open panel updates from one response — plus a {@code company} block (the re-read catalogue, values and
-     * ranges refreshed) and {@code appliedCompanyValues} (the ids that were actually applied, so an ignored id
-     * is visible instead of silently swallowed). A company edit flips the session scenario to {@code Custom},
-     * for the same reason a slider edit does: the model no longer matches a named preset.
-     *
-     * <p>Unknown id answers 404; a body id that is not a connection of this dataset answers 404 as well. Ids in
-     * the body come from the user's own screen, never from observed content.
-     *
-     * <p><b>PROVISIONAL</b> under Erik's API design (issue #2), like {@code /geo} — additive, nothing existing
-     * moves, and it moves to the middle layer when the design lands (Track K standing constraint).
-     */
-    @SuppressWarnings("unchecked")
-    private void handleCompany(HttpExchange ex) throws IOException {
-        if (preflight(ex)) return;
-        try {
-            boolean post = "POST".equalsIgnoreCase(ex.getRequestMethod());
-            Map<String, Object> body = post ? readJsonBody(ex) : Map.of();
-            String id = post ? String.valueOf(body.getOrDefault("id", ""))
-                    : queryParams(ex.getRequestURI()).getOrDefault("id", "");
-            if (id == null || id.isBlank()) {
-                sendJson(ex, 400, "{\"error\":\"missing id parameter\"}");
-                return;
-            }
-            SimulationSession s = sessions.getSession(datasetParam(ex));
-            synchronized (s) {
-                GridConnection gc = findConnection(s.em, id);
-                if (gc == null) {
-                    sendJson(ex, 404, "{\"error\":" + mapper.writeValueAsString("unknown gridConnection: " + id) + "}");
-                    return;
-                }
-                // The baseline is the slider ranges' anchor; taken on first sight of a connection, i.e. before any
-                // company mutation can have happened. Dropped with the model on a BP scenario reload.
-                CompanyCatalog.Baseline baseline =
-                        s.companyBaselines.computeIfAbsent(id, k -> CompanyCatalog.snapshot(gc));
-
-                if (!post) {
-                    sendJson(ex, 200, mapper.writeValueAsString(CompanyCatalog.toMap(s.em, gc, baseline, s.scenario)));
-                    return;
-                }
-
-                // G5-B5 — the trip configurator's own write, additive next to `values` (which is Number-only, so a
-                // 7x24 grid could never have travelled through it). PROVISIONAL under Erik's #2, like the rest of
-                // this endpoint. Shape: {tripConfig: {vehicleType, matrix[7][24], weeklyTravelDistance_km,
-                // dailyDistinction?, activeDays?[]}} to set one, or {tripConfig: {reset: true}} to put every
-                // vehicle of this connection back on its original trip tracker.
-                Map<String, Object> tripResult = null;
-                if (body.get("tripConfig") instanceof Map<?, ?> tc && !tc.isEmpty()) {
-                    tripResult = applyTripConfig(s, gc, tc);
-                }
-
-                List<String> applied = List.of();
-                Object valuesObj = body.get("values");
-                if (valuesObj instanceof Map<?, ?> raw && !raw.isEmpty()) {
-                    Map<String, Double> values = new LinkedHashMap<>();
-                    for (Map.Entry<?, ?> e : raw.entrySet()) {
-                        if (e.getValue() instanceof Number n) values.put(String.valueOf(e.getKey()), n.doubleValue());
-                    }
-                    applied = CompanyCatalog.applyValues(s.em, gc, values);
-                    if (!applied.isEmpty()) s.scenario = "Custom";
-                }
-                s.em.f_runRapidSimulation(); // ONE batched recompute, exactly like /values
-                Map<String, Object> payload = resultsPayload(s);
-                payload.put("company", CompanyCatalog.toMap(s.em, gc, baseline, s.scenario));
-                payload.put("appliedCompanyValues", applied);
-                if (tripResult != null) payload.put("appliedTripConfig", tripResult); // G5-B5
-                sendJson(ex, 200, serializer.toJson(payload));
-            }
-        } catch (IllegalArgumentException e) {
-            sendJson(ex, 400, "{\"error\":" + mapper.writeValueAsString(e.getMessage()) + "}");
-        } catch (Exception e) {
-            sendError(ex, e);
-        }
-    }
-
-    /**
-     * G5-B5 — one trip-configurator write. Either {@code reset: true} (put every vehicle of this connection back
-     * on the trip tracker it had before any custom configuration) or a full grid for one vehicle class. A grid
-     * that is not 7&times;24, or a weekly distance that is not above zero, is refused by
-     * {@link TripConfiguration#confirm} with the source's own message — the caller sees the refusal instead of a
-     * silently ignored request. Marks the scenario Custom for the same reason every other company write does.
-     */
-    private static Map<String, Object> applyTripConfig(SimulationSession s, GridConnection gc, Map<?, ?> tc) {
-        LinkedHashMap<String, Object> out = new LinkedHashMap<>();
-        if (Boolean.TRUE.equals(tc.get("reset"))) {
-            int n = TripConfiguration.resetToOriginal(s.em, gc);
-            out.put("action", "reset");
-            out.put("vehiclesChanged", n);
-            if (n > 0) s.scenario = "Custom";
-            return out;
-        }
-        OL_VehicleType type = OL_VehicleType.valueOf(String.valueOf(tc.get("vehicleType")).toUpperCase());
-        boolean[][] matrix = new boolean[TripConfiguration.DAYS][TripConfiguration.HOURS];
-        if (!(tc.get("matrix") instanceof List<?> rows) || rows.size() != TripConfiguration.DAYS) {
-            throw new IllegalArgumentException("tripConfig.matrix must be a 7 x 24 array of booleans");
-        }
-        for (int d = 0; d < TripConfiguration.DAYS; d++) {
-            if (!(rows.get(d) instanceof List<?> cols) || cols.size() != TripConfiguration.HOURS) {
-                throw new IllegalArgumentException("tripConfig.matrix row " + d + " must have 24 entries");
-            }
-            for (int h = 0; h < TripConfiguration.HOURS; h++) {
-                Object cell = cols.get(h);
-                matrix[d][h] = Boolean.TRUE.equals(cell) || (cell instanceof Number n && n.intValue() != 0);
-            }
-        }
-        double km = num(tc.get("weeklyTravelDistance_km"), 0);
-        boolean dailyDistinction = Boolean.TRUE.equals(tc.get("dailyDistinction"));
-        Set<OL_Days> activeDays = new LinkedHashSet<>();
-        if (tc.get("activeDays") instanceof List<?> days) {
-            for (Object d : days) {
-                if (d != null) activeDays.add(OL_Days.valueOf(String.valueOf(d).toUpperCase()));
-            }
-        }
-        if (activeDays.isEmpty()) activeDays.addAll(List.of(OL_Days.values()));
-
-        int n = TripConfiguration.confirm(s.em, gc, type, matrix, km, dailyDistinction, activeDays);
-        s.scenario = "Custom";
-        out.put("action", "confirm");
-        out.put("vehicleType", type.toString());
-        out.put("vehiclesChanged", n);
-        out.put("weeklyTravelDistance_km", km);
-        return out;
-    }
-
-    /** The dataset's connection with this id, or {@code null}. */
-    private static GridConnection findConnection(EnergyModel em, String id) {
-        for (GridConnection gc : em.c_gridConnections) {
-            if (gc.p_gridConnectionID.equals(id)) return gc;
-        }
-        return null;
     }
 
     /**

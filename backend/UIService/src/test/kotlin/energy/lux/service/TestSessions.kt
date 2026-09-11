@@ -2,7 +2,7 @@ package energy.lux.service
 
 import energy.lux.dto.ResultsData
 import energy.lux.engine.EnergyModel
-import energy.lux.loader.ProjectSettings
+import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalog
 
 fun testSession(

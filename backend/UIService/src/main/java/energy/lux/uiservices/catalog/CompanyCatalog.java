@@ -1,8 +1,6 @@
 package energy.lux.uiservices.catalog;
 import energy.lux.engine.*;
-import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.I_Vehicle;
-import energy.lux.engine.gis.GIS_Building;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.*;
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.*;
@@ -12,7 +10,9 @@ import energy.lux.uiservices.inputs.engineinterfaces.electricity.ElectricityRedu
 import energy.lux.uiservices.inputs.engineinterfaces.heat.HeatReductionIncreaseSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.MobilityReductionIncreaseSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.SmartChargingInput;
-import energy.lux.uiservices.scenario.*;
+import energy.lux.uiservices.scenarios.*;
+import energy.lux.uiservices.scenarios.temporary.CompanyScenario;
+import energy.lux.uiservices.scenarios.VehicleScenario;
 import java.util.*;
 
 /**
@@ -261,7 +261,7 @@ public final class CompanyCatalog {
 
     /**
      * G5-B3 — the heating radio, LIVE for its four real options. The old reason ("f_setHeatingType is not
-     * ported") was measured stale: {@link energy.lux.uiservices.scenario.CompanyScenario#f_setHeatingType} is the verbatim
+     * ported") was measured stale: {@link CompanyScenario#f_setHeatingType} is the verbatim
      * per-connection port (UI_company Functions.java:234-400) that removes the old heating assets and builds the
      * new ones, and it is the function the source's own radio action calls. Only the fifth option is refused —
      * see {@link #WHY_HEATING_CUSTOM}.

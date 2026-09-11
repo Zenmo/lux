@@ -28,7 +28,7 @@ import energy.lux.loader.optionlists.*;
 import java.util.*;
 import java.time.Instant;
 
-import energy.lux.loader.ProjectSettings;
+import energy.lux.loader.LoaderProjectSettings;
 import energy.lux.loader.RemainingTotalsManager;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.loader.datareader.DataReader;
@@ -61,7 +61,7 @@ public class ZormCompanyBuilder {
     public ZormCompanyBuilder() {
     }
 
-    public RemainingTotalsManager f_createSurveyCompanies_Zorm(EnergyModel energyModel, DataReader db, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, User user, ProjectSettings project, RemainingTotalsManager p_remainingTotals, Set<String> c_gridNodeIDsInScope, LoaderRandom random) {
+    public RemainingTotalsManager f_createSurveyCompanies_Zorm(EnergyModel energyModel, DataReader db, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, User user, LoaderProjectSettings project, RemainingTotalsManager p_remainingTotals, Set<String> c_gridNodeIDsInScope, LoaderRandom random) {
         //Start survey company GC counter
         v_numberOfSurveyCompanyGC = 0;
 
@@ -228,7 +228,7 @@ public class ZormCompanyBuilder {
         return p_remainingTotals;
     }
 
-    protected List<com.zenmo.zummon.companysurvey.Survey> getSurveys(ProjectSettings project, User user){
+    protected List<com.zenmo.zummon.companysurvey.Survey> getSurveys(LoaderProjectSettings project, User user){
         //Connect with API to database
         Vallum vallum = new Vallum(user.VALLUM_CLIENT_ID(), user.VALLUM_CLIENT_SECRET());
 
@@ -353,7 +353,7 @@ public class ZormCompanyBuilder {
 
     /** f_getAccessOfSurveyGC (Functions.java:4806) — RETURNS_VALUE boolean. */
     protected boolean f_getAccessOfSurveyGC(boolean dataSharingAgreed, kotlin.uuid.Uuid companyUUID,
-                                          User user, ProjectSettings project) {
+                                          User user, LoaderProjectSettings project) {
         // If public model: only dataSharingAgreed matters
         if (project.is_public_model()) {
             return dataSharingAgreed;
@@ -367,7 +367,7 @@ public class ZormCompanyBuilder {
                         && user.accessibleCompanyIDs().contains(companyUUID.toString()));
     }
 
-    protected void f_iEASurveyCompanies_Zorm(GridConnection companyGC, com.zenmo.zummon.companysurvey.GridConnection gridConnection, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, ProjectSettings project, RemainingTotalsManager p_remainingTotals, LoaderRandom random) {
+    protected void f_iEASurveyCompanies_Zorm(GridConnection companyGC, com.zenmo.zummon.companysurvey.GridConnection gridConnection, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, LoaderProjectSettings project, RemainingTotalsManager p_remainingTotals, LoaderRandom random) {
         boolean createElectricEA = true;
 
         J_scenario_Current current_scenario_list = new J_scenario_Current();
@@ -819,7 +819,7 @@ public class ZormCompanyBuilder {
      * heating type, then either the CUSTOM guard (throws) or build heat/gas profiles + a heat asset. Mirrors the
      * source exactly incl. the thermal-storage no-op TODO and the ghost flag.
      */
-    protected OL_GridConnectionHeatingType f_heatingSurveyCompany(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, ProjectSettings project, RemainingTotalsManager p_remainingTotals) {
+    protected OL_GridConnectionHeatingType f_heatingSurveyCompany(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, LoaderProjectSettings project, RemainingTotalsManager p_remainingTotals) {
         OL_GridConnectionHeatingType heatingType = f_getHeatingTypeSurvey(engineGC, surveyGC);
         if (heatingType == OL_GridConnectionHeatingType.CUSTOM) {
             f_addCustomHeatingSetup(engineGC, surveyGC);
@@ -885,7 +885,7 @@ public class ZormCompanyBuilder {
         return heatingType;
     }
 
-    protected Double f_createSurveyHeatProfiles(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC, OL_GridConnectionHeatingType heatingType, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, ProjectSettings project, RemainingTotalsManager p_remainingTotals) {
+    protected Double f_createSurveyHeatProfiles(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC, OL_GridConnectionHeatingType heatingType, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, LoaderProjectSettings project, RemainingTotalsManager p_remainingTotals) {
         //First check if has gas connection
         if (surveyGC.getNaturalGas().checkHasConnection()) {
             switch (heatingType) {

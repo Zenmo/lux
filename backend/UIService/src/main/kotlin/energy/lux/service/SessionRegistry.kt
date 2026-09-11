@@ -2,7 +2,7 @@ package energy.lux.service
 
 import energy.lux.engine.EnergyModel
 import energy.lux.loader.Loader
-import energy.lux.loader.ProjectSettings
+import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalog
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Supplier
