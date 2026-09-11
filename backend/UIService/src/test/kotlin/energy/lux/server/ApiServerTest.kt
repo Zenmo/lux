@@ -293,7 +293,7 @@ class ApiServerTest {
         )
         val session = object : energy.lux.service.SimulationSession(
             energyModel,
-            energy.lux.uiservices.catalog.SliderCatalog.forProject(
+            energy.lux.uiservices.inputs.InputCatalog.forProject(
                 energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build()
             ),
             "businesspark", false, "test",

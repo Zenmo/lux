@@ -444,20 +444,6 @@ public class EnergyModel extends Agent {
     public List<I_Vehicle> c_orderedVehicles = new ArrayList<>();
     public Map<String, List<I_Vehicle>> c_additionalVehicles = new LinkedHashMap<>();
     private boolean c_vehicleCollectionsInitialized = false;
-    // Zero_Interface UI-startup state (Woonwijk mobiliteit): headless analogue of the interface-agent
-    // collections built by f_initialChargerOrder (Functions.java:1942) and
-    // f_initializePrivateAndPublicParkingCarsOrder (Functions.java:2798), run by
-    // loader.InterfaceStartup at the
-    // end of every load (AnyLogic always runs f_UIStartup before any run — the goldens carry this
-    // state).
-    // Read by the (future) public-chargers/V2G slider layer; the ONLY physics side-effect happens at
-    // build time
-    // (petrol cars mapped to ACTIVE chargers are removeEnergyAsset'd, source :2834-2839). Keyed by
-    // p_uid (String).
-    public ArrayList<GCPublicCharger> c_orderedV1GChargers = new ArrayList<>();
-    public ArrayList<GCPublicCharger> c_orderedV2GChargers = new ArrayList<>();
-    public ArrayList<GCPublicCharger> c_orderedPublicChargers = new ArrayList<>();
-    public List<I_Vehicle> c_orderedVehiclesPrivateParking = new ArrayList<>();
     public Map<String, List<J_EAFuelVehicle>> c_mappingOfVehiclesPerCharger = new LinkedHashMap<>();
     public ArrayList<J_EAEV> c_EVs = new ArrayList<>();
     public ArrayList<Actor> c_actors = new ArrayList<>();
