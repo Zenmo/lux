@@ -46,10 +46,10 @@
   }
 </script>
 
-<div class="flex items-center gap-1" role="group" aria-label="Taal / Language" data-testid="lang-switch">
+<div class="flex items-center gap-2" role="group" aria-label="Taal / Language" data-testid="lang-switch">
   <!-- Shares the theme toggle's class, so the two can't drift apart visually. The label IS the state,
        so aria-label spells out both halves: where you are, and where the click goes. -->
-  <button type="button" class="nd-theme-toggle lang-toggle" onclick={switchLanguage}
+  <button type="button" class="nd-theme-toggle lang-toggle cursor-pointer transition hover:bg-border/40 rounded-sm border" onclick={switchLanguage}
           data-testid="lang-toggle" data-lang={base}
           title={`${ENDONYM[base]} → ${ENDONYM[other]}`}
           aria-label={`Taal / Language: ${ENDONYM[base]}. ${other.toUpperCase()} — ${ENDONYM[other]}`}>

@@ -183,7 +183,6 @@
   display: inline-flex; align-items: center; gap: 6px;
   font: 600 var(--lux-text-xs)/1 var(--lux-font-body);
   padding: 6px 10px; border-radius: var(--lux-radius-sm);
-  border: 1px solid var(--lux-border-strong); background: var(--lux-surface-2);
   color: var(--lux-text-muted); cursor: pointer;
   transition: color var(--lux-transition), border-color var(--lux-transition), background var(--lux-transition);
 }

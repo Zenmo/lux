@@ -14,7 +14,7 @@
   const hint = $derived(t(themeState.current === 'dark' ? 'theme.toLight' : 'theme.toDark'))
 </script>
 
-<button class="nd-theme-toggle nd-theme-toggle--icon" onclick={toggleTheme}
+<button class="nd-theme-toggle nd-theme-toggle--icon cursor-pointer transition hover:bg-border/40 rounded-sm" onclick={toggleTheme}
         title={hint} aria-label={hint} data-testid="theme-toggle"
         data-theme-state={themeState.current}>
   {#if themeState.current === 'dark'}
