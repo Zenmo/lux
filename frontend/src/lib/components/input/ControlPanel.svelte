@@ -276,12 +276,15 @@
 {/snippet}
 
 <div class="z1">
-  <!-- Scenario radio list and the four type buttons share one panel card, with a hairline rule between
-       them. Both data-testids are kept: `z1-scenario` on the card, `z1-types` on the tablist div. -->
-  <section class="lux-panel z1-block" data-testid="z1-scenario">
-    <h2 class="z1-heading">Scenario</h2>
+  <!-- Scenario radio list and the four type buttons are two separate cards (not one card with a
+       hairline rule) — the app's own card-stack look, one block per concern. -->
+  <section class="lux-panel z1-scenario" data-testid="z1-scenario">
+    <div class="z1-scenario-head">
+      <h2 class="z1-heading">Scenario</h2>
+    </div>
     <!-- Long scenario names, so the choice list stacks vertically; each row's info button rides along
-         in the `after` snippet so it stays inside the same box as its segment. -->
+         in the `after` snippet so it stays inside the same box as its segment. Full-bleed rows (no card
+         padding around the list) — each row carries its own padding instead. -->
     <div class="z1-radios">
       <SegmentedControl
         as="radio"
@@ -292,17 +295,16 @@
         options={catalog.scenarios.map((name) => ({ value: name, label: name }))}
         after={scenarioInfoBtn} />
     </div>
+  </section>
 
-    <!-- Four type buttons, then the page pager. Dropping the "TYPES" heading loses nothing: each
-         button still carries its own word and icon shape, and the tablist keeps its aria-label.
-         The row itself is TypeTabs, which the Bedrijfsportaal draws too — one component, one look. -->
-    <div class="z1-typerow">
-      <TypeTabs tabs={typeTabs} active={activeType} ariaLabel={t('controls.typeAria')}
-                idPrefix="subj-tab" controls="subj-panel" testid="z1-types" onpick={pickTypeTab} />
-    </div>
+  <!-- Four type buttons, then the page pager. Dropping the "TYPES" heading loses nothing: each
+       button still carries its own word and icon shape, and the tablist keeps its aria-label.
+       The row itself is TypeTabs, which the Bedrijfsportaal draws too — one component, one look. -->
+  <section class="lux-panel z1-typepanel" data-testid="z1-typepanel">
+    <TypeTabs tabs={typeTabs} active={activeType} ariaLabel={t('controls.typeAria')}
+              idPrefix="subj-tab" controls="subj-panel" testid="z1-types" onpick={pickTypeTab} />
 
-    <!-- Pager: arrow · "Page i/n" · arrow — hidden when the tab has one page or none. Sits between the
-         type buttons and the card. -->
+    <!-- Pager: arrow · "Page i/n" · arrow — hidden when the tab has one page or none. -->
     {#if !ehubSelected && pages.length > 1}
       <PagerControl page={pageNumber} total={pages.length} onprevious={previousPage} onnext={nextPage}
           previousLabel={t('controls.page.previous')} nextLabel={t('controls.page.next')} prefix={t('controls.page.prefix')} />
@@ -365,18 +367,19 @@
           {/if}
           {#each page.sliders ?? [] as def (def.id)}
             <div class="z1-ctl" class:starts-block={BLOCK_STARTS_AT_SLIDER.has(def.id)}>
-              <div class="z1-ctl-main">
-                <!-- A control the engine marks `disabled` is shown but inert — enabling it would have no
-                     effect (or would corrupt model state). The reason lives in its info popover. -->
-                {#if def.kind === 'CHECKBOX'}
-                  <Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} />
-                {:else if def.kind === 'ENUM'}
-                  <Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} />
-                {:else}
-                  <Slider {def} bind:value={sliderValues[def.id]} {oninput} {oncommit} disabled={busy || !!def.disabled} />
-                {/if}
-              </div>
-              <div class="z1-ctl-info"><InfoPopover title={def.label} info={sliderInfo(def)} /></div>
+              {#if def.kind === 'CHECKBOX'}
+                <div class="z1-ctl-main"><Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} /></div>
+                <div class="z1-ctl-info"><InfoPopover title={def.label} info={sliderInfo(def)} /></div>
+              {:else if def.kind === 'ENUM'}
+                <div class="z1-ctl-main"><Dropdown {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} /></div>
+                <div class="z1-ctl-info"><InfoPopover title={def.label} info={sliderInfo(def)} /></div>
+              {:else}
+                <div class="z1-ctl-main">
+                  <Slider {def} bind:value={sliderValues[def.id]} {oninput} {oncommit} disabled={busy || !!def.disabled}>
+                    {#snippet info()}<InfoPopover title={def.label} info={sliderInfo(def)} />{/snippet}
+                  </Slider>
+                </div>
+              {/if}
             </div>
           {/each}
 
@@ -438,34 +441,38 @@
 </div>
 
 <style>
-  /* All values are tokens. The four type colours are fixed light-theme hexes (lux-tokens.css), so the
-     tinted context card mixes them into --lux-surface for dark mode instead of using them directly. */
-  .z1 { display: flex; flex-direction: column; gap: var(--lux-space-3); }
+  /* All values are tokens. The context card itself is plain --lux-surface in both themes; TypeCard.svelte
+     mixes the type tint into --lux-surface for its own small chips (the icon badge, Slider's value
+     readout) in dark mode instead of using --card-tint directly. */
+  .z1 { display: flex; flex-direction: column; gap: var(--lux-space-2); }
 
-  .z1-block { padding: var(--lux-space-4); }
+  /* corner-audit: exempt — plain, uniform rounded corners for this panel, not the app's house-corner
+     cut (--lux-radius-lg is `14px 0 14px 14px`); redesign (issue #225 follow-up) direction. */
+  .z1-scenario, .z1-typepanel { border-radius: 14px; }
 
-  /* ResultsPanel's `.charthead__title` intentionally copies these five values — keep them in sync. */
+  /* No card-level padding: the header has its own, and every row below carries its own too (full-bleed
+     rows, so the active row's tint and its left border reach the card's edges). overflow:hidden clips
+     the first/last row's square corners to the card's own rounded ones. */
+  .z1-scenario { overflow: hidden; }
+  .z1-scenario-head { padding: var(--lux-space-3) var(--lux-space-4); border-bottom: 1px solid var(--lux-border); }
+
+  /* Scenario's own quiet caption — deliberately NOT kept in sync with ChartView's `.rc-title` anymore
+     (that one stays the bold blocky teal look), but still the brand's own display font, just small. */
   .z1-heading {
-    margin: 0 0 var(--lux-space-3);
-    font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
-    letter-spacing: 0.05em;
+    margin: 0;
+    font: 700 var(--lux-text-xs)/1.2 var(--lux-font-display);
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--lux-accent);
+    color: var(--lux-text-faint);
   }
 
-  /* SCENARIO — SegmentedControl (layout="column"); its ring-and-dot radio styling is shared by every
-     choice list in the app. */
   .z1-radios { display: flex; flex-direction: column; }
 
-  /* TYPES — the row of four is TypeTabs (components/common/TypeTabs.svelte), shared with the
-     Bedrijfsportaal; what stays here is only where it sits. It shares a panel with the scenario list
-     above, so a hairline rule plus matching space-4 gaps keep the two from reading as one
-     undifferentiated block. The tinted context card below it is TypeCard, for the same reason. */
-  .z1-typerow {
-    margin-top: var(--lux-space-4);
-    padding-top: var(--lux-space-4);
-    border-top: 1px solid var(--lux-border);
-  }
+  /* TYPES — TypeTabs draws its own grey groove (see TypeTabs.svelte); this card just gives it air on
+     every side. Constant bottom padding (not the pager's margin) so the card looks the same whether
+     the pager is showing or hidden (one page, or none). */
+  .z1-typepanel { padding: var(--lux-space-3); }
+
 
   /* One control row = the control plus its info button, placed beside the row rather than inside the
      control's own label. */

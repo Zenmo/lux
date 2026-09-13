@@ -5,7 +5,7 @@
   // same row; copying the markup and the six colour rules would have meant two places to keep identical, so
   // the row moved here whole and both screens render this.
   //
-  // Colour is never the only cue, exactly as before: the active button has a fill AND a 2 px border AND
+  // Colour is never the only cue, exactly as before: the active button has a fill AND a lifted shadow AND
   // weight 800 AND its own icon shape, so the row still reads in greyscale.
   import TypeIcon from './TypeIcon.svelte'
   import { rovingTabs } from '../../tablist.js'
@@ -58,24 +58,28 @@
 
 <style>
   /* One row of equal columns, whatever the count: `minmax(0, 1fr)` is what lets a long word ellipsis
-     instead of pushing the row wider than its panel. */
+     instead of pushing the row wider than its panel. The row sits in a shared grey groove — one unit,
+     not four separate boxed buttons — so the groove carries the padding and gap, not each button. */
   .types {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    gap: var(--lux-space-2);
+    gap: 2px;
+    background: var(--lux-surface-2);
+    border-radius: 10px;
+    padding: 3px;
   }
   .type {
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     gap: var(--lux-space-1_5);
-    min-height: 66px; padding: var(--lux-space-2) 2px;
-    border: 1px solid var(--lux-border); border-radius: var(--lux-radius-md);
-    background: var(--lux-surface); color: var(--lux-text);
+    min-height: 60px; padding: var(--lux-space-2) 2px;
+    border: 0; border-radius: 7px;
+    background: transparent; color: var(--lux-text);
     font: 600 var(--lux-text-xs)/1.15 var(--lux-font-body);
     cursor: pointer;
-    transition: border-color var(--lux-transition), background var(--lux-transition);
+    transition: background var(--lux-transition);
   }
-  .type:hover { border-color: var(--lux-accent-border); }
+  .type:hover:not([aria-selected='true']) { background: var(--lux-surface); }
   .type[aria-disabled='true'] { opacity: 0.55; }
   .type__icon { display: grid; place-items: center; height: 20px; }
   .type__label { text-align: center; overflow-wrap: anywhere; }
@@ -87,14 +91,14 @@
   .type[data-type='mobility'] .type__icon { color: var(--lux-type-transport); }
   .type[data-type='ehub'] .type__icon { color: var(--lux-accent); }
 
-  /* Active: fill + 2px border + weight 800 + the word, four cues on top of the hue. */
+  /* Active: fill + weight 800 + a lifted shadow + the word, cues on top of the hue. */
   .type[aria-selected='true'] {
-    border-width: 2px; padding: calc(var(--lux-space-2) - 1px) 1px;
     font-weight: 800; color: var(--lux-type-ink);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
   }
   .type[aria-selected='true'] .type__icon { color: var(--lux-type-ink); }
-  .type[data-type='electricity'][aria-selected='true'] { background: var(--lux-type-electricity); border-color: var(--lux-type-electricity); }
-  .type[data-type='warmte'][aria-selected='true'] { background: var(--lux-type-heat); border-color: var(--lux-type-heat); }
-  .type[data-type='mobility'][aria-selected='true'] { background: var(--lux-type-transport); border-color: var(--lux-type-transport); }
-  .type[data-type='ehub'][aria-selected='true'] { background: var(--lux-type-ehub); border-color: var(--lux-type-ehub); }
+  .type[data-type='electricity'][aria-selected='true'] { background: var(--lux-type-electricity); }
+  .type[data-type='warmte'][aria-selected='true'] { background: var(--lux-type-heat); }
+  .type[data-type='mobility'][aria-selected='true'] { background: var(--lux-type-transport); }
+  .type[data-type='ehub'][aria-selected='true'] { background: var(--lux-type-ehub); }
 </style>
