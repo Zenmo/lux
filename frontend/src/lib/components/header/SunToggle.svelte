@@ -24,7 +24,7 @@
   data-testid="sun-toggle"
   title={hint}
   aria-label={hint}
-  class="grid h-8 w-8 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {on ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
+  class="grid h-8 w-8 place-items-center cursor-pointer transition hover:bg-border/40 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {on ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
   <!-- Sun above a horizon: deliberately NOT the theme toggle's dot-with-rays, which sits next to it
        and does something entirely different. Off = the same drawing with a line through it. -->
   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
