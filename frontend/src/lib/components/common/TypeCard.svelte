@@ -1,10 +1,10 @@
 <script lang="ts">
-  // THE TINTED CONTEXT CARD that sits under the type buttons — the tab PAGE. Tinted by the type whose tab
-  // is open, blocky title with that type's icon, then whatever the page is: sliders on the main screen, the
-  // e-hub body, the Bedrijfsportaal's stack of company controls.
+  // THE CONTEXT CARD that sits under the type buttons — the tab PAGE. Plain white/surface card; the type
+  // whose tab is open comes through in the title, the icon, and (via --card-hue/--card-tint) whatever
+  // controls it holds — sliders on the main screen, the e-hub body, the Bedrijfsportaal's company stack.
   //
-  // It left ControlPanel with TypeTabs, for the same reason: the tint, the dark-mode mix and the title are
-  // what make a page belong to its button, and a second copy of those rules is a second thing to keep true.
+  // It left ControlPanel with TypeTabs, for the same reason: the accent vars and the title are what make
+  // a page belong to its button, and a second copy of those rules is a second thing to keep true.
   import TypeIcon from './TypeIcon.svelte'
   import type { Snippet } from 'svelte'
 
@@ -47,29 +47,62 @@
 <style>
   .card {
     --card-tint: var(--lux-type-electricity-card);
-    padding: var(--lux-space-4);
+    --card-hue: var(--lux-type-electricity);
+    --card-accent: var(--lux-type-electricity-strong);
+    --chip-bg: var(--card-tint);
     border: 1px solid var(--lux-border);
-    border-radius: var(--lux-radius-lg);
+    /* corner-audit: exempt — plain rounded corners, not the house-corner cut var(--lux-radius-lg)
+       carries elsewhere; redesign (issue #225 follow-up) direction for this card specifically. */
+    border-radius: 14px;
     box-shadow: var(--lux-shadow-1);
-    background: var(--card-tint);
+    /* Plain white/surface — colour lives in the title, the icon, the sliders and their badge, not the
+       card itself. */
+    background: var(--lux-surface);
+    overflow: hidden;
   }
-  .card[data-type='warmte'] { --card-tint: var(--lux-type-heat-card); }
-  .card[data-type='mobility'] { --card-tint: var(--lux-type-transport-card); }
+  .card[data-type='warmte'] {
+    --card-tint: var(--lux-type-heat-card);
+    --card-hue: var(--lux-type-heat);
+    --card-accent: var(--lux-type-heat-strong);
+  }
+  .card[data-type='mobility'] {
+    --card-tint: var(--lux-type-transport-card);
+    --card-hue: var(--lux-type-transport);
+    --card-accent: var(--lux-type-transport-strong);
+  }
   /* E-hub's pale teal tint, on the same card shell the other three types share. */
-  .card[data-type='ehub'] { --card-tint: var(--lux-type-ehub-card); }
-  /* Card tints are light-theme colours; dark mode mixes the same hue into the dark surface instead so
-     text tokens keep working. */
-  :global([data-theme='dark']) .card { background: color-mix(in srgb, var(--card-tint) 18%, var(--lux-surface)); }
-
-  .card__title {
-    display: flex; align-items: center; gap: var(--lux-space-2);
-    margin: 0 0 var(--lux-space-4);
-    font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
-    letter-spacing: 0.04em; text-transform: uppercase; color: var(--lux-text);
+  .card[data-type='ehub'] {
+    --card-tint: var(--lux-type-ehub-card);
+    --card-hue: var(--lux-type-ehub);
+    --card-accent: var(--lux-accent-fill);
   }
-  .card__icon { display: grid; place-items: center; color: var(--lux-text); }
+  :global([data-theme='dark']) .card {
+    --chip-bg: color-mix(in srgb, var(--card-tint) 18%, var(--lux-surface));
+  }
+  .card__title {
+    display: flex; align-items: center; gap: 10px;
+    margin: 0;
+    padding: var(--lux-space-3) var(--lux-space-4);
+    border-bottom: 1px solid var(--lux-border);
+    font: 700 var(--lux-text-xs)/1.2 var(--lux-font-display);
+    letter-spacing: 0.07em; text-transform: uppercase; color: var(--card-accent);
+  }
+  /* HolonBLOCK2CAPS carries a lot of built-in bottom leading (its line box sits well below the visible
+     glyphs), so `align-items: center` on the row centres the wrong box. line-height:1 on the word
+     itself removes most of that slack; flex centring then lands on the glyphs, not the font metrics. */
+  .card__title span:last-child { line-height: 1; }
+  /* The icon rides in its own tinted chip — not a bare glyph — so it reads at a glance as "the icon
+     for this type," the same idea as TypeTabs' inactive icon colour, one step more concrete. */
+  .card__icon {
+    display: grid; place-items: center; flex: none;
+    width: 26px; height: 26px;
+    /* corner-audit: exempt — a small icon chip, same flat-corner direction as .card above. */
+    border-radius: 7px;
+    background: var(--chip-bg);
+    color: var(--card-accent);
+  }
 
-  .card__body { display: flex; flex-direction: column; gap: var(--lux-space-5); }
+  .card__body { display: flex; flex-direction: column; gap: var(--lux-space-5); padding: var(--lux-space-4); }
   .card__body.is-controls { gap: var(--lux-space-4); }
   .card__body.is-busy { opacity: 0.6; }
 </style>

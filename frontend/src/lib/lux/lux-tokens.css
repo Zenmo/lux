@@ -134,12 +134,14 @@
      main screen (screenshots-anylogic\chrome_qj2sOwbncI.png, window 2500 px wide): left rail 0-18 %,
      map 18.7-67 %, right rail 68.8-99 %, and above all three a full-width strip with the clock,
      the weather read-outs and the logos.
-     The left rail is 378 px (was 336, widened on request). The floor is the longest card title,
-     "Bedrijven - voertuigmix (2/2)": it needs 306.3 px of text width and wraps below a 372 px rail, so 378
-     keeps ~7 px of slack for font-metric drift. The right rail keeps its shipped 440 px. Three
-     components hardcode the value derived from them (see --lux-dock-*-clear below); the ratio only
-     moves at >=1600 px, where the right rail grows towards the original's ~30 %. ---- */
-  --lux-rail-left-w: 378px;        /* Z1: scenario + types + the context card with its sliders */
+     The left rail was 378 px (previously 336, widened on request); the redesign narrowed it to 340 and
+     shrank the card title from --lux-text-lg/18px to --lux-text-xs/12px in the same change, which is
+     what actually protects the old wrap floor — the longest card title, "Bedrijven - voertuigmix (1/2)",
+     was re-checked live at 340px and still sits on one line with room to spare.
+     Re-verify visually (not just re-measured) before narrowing further. The right rail keeps
+     its shipped 440 px. Three components hardcode the value derived from them (see --lux-dock-*-clear
+     below); the ratio only moves at >=1600 px, where the right rail grows towards the original's ~30 %. ---- */
+  --lux-rail-left-w: 340px;        /* Z1: scenario + types + the context card with its sliders */
   --lux-rail-right-w: 440px;       /* Z2: results tabs */
   --lux-rail-right-w-wide: 600px;  /* from 1600px up — the original gives results ~30 % of the window */
   --lux-zone-gap: 12px;            /* gutter between the zones and to the window edge (= --lux-space-3) */
