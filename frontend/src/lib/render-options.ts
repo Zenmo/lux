@@ -5,6 +5,9 @@ import type { ResultsMode } from './results'
 export interface LuxRenderOptions {
   logos?: Component<{ height: number }>[]
   chartSelection?: Partial<Record<ResultsMode, readonly string[]>>
+  /** Keyed by dataset id — slider ids differ per dataset. Only `electricity` is read: v1 proves the
+   *  override on that one tab (issue #225), not that any tab id works. */
+  inputTabs?: Record<string, { electricity?: InputTab }>
 }
 
 /** One custom tab for ControlPanel's Electricity tab, referencing its flat id -> slider map. `icon` is

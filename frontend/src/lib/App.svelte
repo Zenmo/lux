@@ -39,11 +39,7 @@
     addVertex, finishPolygon, canFinishPolygon, previewRing, applyServerState, isCustomAsset,
     isSingleClick } from './customGc.svelte'
 
-  // inputTabs is keyed by dataset id (slider ids differ per dataset/project type — a flat,
-  // dataset-agnostic map broke the businesspark Electricity tab when it didn't recognise ids picked
-  // for woonwijk, see PR #232 review). Only `electricity` is read — v1 proves the override on that
-  // one tab only (issue #225) — so the type says so, rather than implying any tab id works.
-  /** @type {import('./render-options').LuxRenderOptions & { inputTabs?: Record<string, { electricity?: import('./render-options').InputTab }> }} */
+  /** @type {import('./render-options').LuxRenderOptions} */
   let { logos = [], chartSelection = undefined, inputTabs = undefined } = $props()
 
   // svelte-ignore state_referenced_locally -- read once, not meant to change at runtime
