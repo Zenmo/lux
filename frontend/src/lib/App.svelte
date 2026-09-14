@@ -40,7 +40,7 @@
     isSingleClick } from './customGc.svelte'
 
   /** @type {import('./render-options').LuxRenderOptions} */
-  let { logos = [], chartSelection = undefined } = $props()
+  let { logos = [], chartSelection = undefined, inputTabs = undefined } = $props()
 
   // svelte-ignore state_referenced_locally -- read once, not meant to change at runtime
   configureResults({ chartSelection })
@@ -1747,13 +1747,25 @@
         </div>
       {/if}
       {#if live && catalog}
-        <ControlPanel {catalog} bind:sliderValues oninput={onSliderInput} oncommit={onSliderCommit} onscenario={onScenarioPick} {busy} {stagedScenario}
-                      onehub={setEHubOpen} ehubOpen={ehubState.open} {ehubCard}
+        <ControlPanel {catalog}
+                      inputTabs={inputTabs?.[dataset]}
+                      bind:sliderValues
+                      oninput={onSliderInput}
+                      oncommit={onSliderCommit}
+                      onscenario={onScenarioPick}
+                      {busy}
+                      {stagedScenario}
+                      onehub={setEHubOpen}
+                      ehubOpen={ehubState.open}
+                      {ehubCard}
                       ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')}
-                      onaddcustomgc={startAddCustomGc} onremovecustomgc={startRemoveCustomGc}
-                      onremoveallcustomgc={removeAllCustomGc} customGcAssets={customGcState.assets}
-                      {customGcSettings} customGcDrawing={customGcDrawing}
-                      oncustomgccommit={commitCustomGcValue} />
+                      onaddcustomgc={startAddCustomGc}
+                      onremovecustomgc={startRemoveCustomGc}
+                      onremoveallcustomgc={removeAllCustomGc}
+                      customGcAssets={customGcState.assets}
+                      {customGcSettings}
+                      customGcDrawing={customGcDrawing}
+                      oncustomgccommit={commitCustomGcValue}/>
       {:else}
         <Panel title="Interactieve sliders">
           <p class="text-sm text-muted">De engine-server draait niet, dus dit is een statische momentopname.</p>
