@@ -1,6 +1,7 @@
 package energy.lux.dto
 
 import kotlin.js.JsExport
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -26,8 +27,8 @@ import kotlinx.serialization.Serializable
 @JsExport
 @Serializable
 data class ResultsData(
-    /** WHICH scope these numbers describe — the whole area, one connection, or one building total. */
-    val scope: ResultsScope = ResultsScope(),
+    /** WHICH scope these numbers describe — the area, one connection, one building total, or one node. */
+    val scope: ResultsScope = ResultsScope.ModelScope(),
     /** The session's scenario NAME ("Huidige situatie", "Custom", …) — not the decorated `scenarioLabel()`. */
     val scenario: String = "",
     val engineVersion: String = "",
@@ -75,12 +76,15 @@ data class MemberSlices(
 )
 
 /**
- * The scope a [ResultsData] describes.
+ * The scope a [ResultsData] describes: the whole area, one grid connection, a building total over several,
+ * or one transformer.
  *
- * The results column draws the same charts for the whole area, for one grid connection and for a building
- * total, because those three differ only in which `J_RapidRunData` the engine reads. This block is how the
- * payload says which of the three it is — and, in [notApplicable], which blocks that scope structurally
- * cannot produce, so the column can strike those charts through instead of showing an empty picture.
+ * A SEALED INTERFACE rather than one class with nullable fields, because the four do not carry the same
+ * things. Only a coop has members, only a node has a type and a carrier, and only the area has no id at
+ * all — a single flat class can hold every combination of those, including the ones that mean nothing.
+ *
+ * ON THE WIRE it is still one object with a `kind` field: [dtoJson] sets `classDiscriminator = "kind"`, so
+ * `{"kind":"gc","id":"SF1",...}` is what both ends read and the browser goes on switching on `scope.kind`.
  *
  * [notApplicable] names fields of [ResultsData], not charts: the server describes its own payload and the
  * frontend registry maps chart to field. A block being absent is NOT the same statement — `batteries` is null
@@ -88,22 +92,84 @@ data class MemberSlices(
  */
 @JsExport
 @Serializable
-data class ResultsScope(
-    /** `model` = the whole area, `gc` = one grid connection, `coop` = a building total over several. */
-    val kind: String = MODEL,
-    /** The connection id, or the building (pand) id a coop was built over. Null at area scope. */
-    val id: String? = null,
+sealed interface ResultsScope {
+    /**
+     * WHICH OF THE FOUR THIS IS, as a value the browser can switch on.
+     *
+     * Kotlin has the type and does not need it; the frontend reads a decoded object rather than the JSON, so
+     * without this the discriminator would exist on the wire and nowhere the browser could see it.
+     *
+     * A getter and not a field on purpose: it has no backing field, so kotlinx leaves it out of the serial
+     * descriptor. A stored `kind` property would collide with `classDiscriminator = "kind"` and fail to
+     * serialize at all.
+     */
+    val kind: String
+        get() = when (this) {
+            is ModelScope -> MODEL
+            is ConnectionScope -> GC
+            is CoopScope -> COOP
+            is NodeScope -> NODE
+        }
+
     /** What the column's header prints — an address where the engine has one, else the id. */
-    val label: String = "",
-    /** The connections a coop aggregates. Empty at area scope; the single id at connection scope. */
-    val memberIds: Array<String> = emptyArray(),
-    /** Fields of [ResultsData] this scope cannot produce. See the class note. */
-    val notApplicable: Array<String> = emptyArray(),
-) {
+    val label: String
+
+    /** Fields of [ResultsData] this scope cannot produce. See the interface note. */
+    val notApplicable: Array<String>
+
+    /** The whole area — the default, and the only scope without an id. */
+    @Serializable
+    @SerialName(MODEL)
+    data class ModelScope(
+        override val label: String = "",
+        override val notApplicable: Array<String> = emptyArray(),
+    ) : ResultsScope
+
+    /** One grid connection. */
+    @Serializable
+    @SerialName(GC)
+    data class ConnectionScope(
+        val id: String = "",
+        override val label: String = "",
+        override val notApplicable: Array<String> = emptyArray(),
+    ) : ResultsScope
+
+    /** A building total: the connections the engine aggregated, and the building (pand) id it was built over. */
+    @Serializable
+    @SerialName(COOP)
+    data class CoopScope(
+        val id: String? = null,
+        val memberIds: Array<String> = emptyArray(),
+        override val label: String = "",
+        override val notApplicable: Array<String> = emptyArray(),
+    ) : ResultsScope
+
+    /**
+     * One transformer/station.
+     *
+     * [nodeType] is the CODE the engine uses — `LVLV`, `MVLV`, `MVMV`, `HVMV`, `HVHV`, `HT` — and not a
+     * name: the Dutch and English words for these are rows of the frontend's string table, and a server
+     * that emitted UI text would be a second place they could be changed.
+     *
+     * [carrier] is the one energy carrier this node meters (a node is either an electricity node or a heat
+     * node). The results column reads it as the carrier it may not offer a choice about: here the carrier
+     * is a property of the thing being read, not a reading of it.
+     */
+    @Serializable
+    @SerialName(NODE)
+    data class NodeScope(
+        val id: String = "",
+        val nodeType: String? = null,
+        val carrier: String? = null,
+        override val label: String = "",
+        override val notApplicable: Array<String> = emptyArray(),
+    ) : ResultsScope
+
     companion object {
         const val MODEL = "model"
         const val GC = "gc"
         const val COOP = "coop"
+        const val NODE = "node"
     }
 }
 

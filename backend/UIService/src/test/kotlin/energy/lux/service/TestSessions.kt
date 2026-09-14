@@ -31,9 +31,9 @@ fun testSessionService(
  * fixtures are injected here the same way [energy.lux.service.ExtensibilityTest] injects a result. The
  * mapping from a real payload has its own test ([ResultsDataMapperTest]).
  *
- * [byScope] is keyed the way the query is: `"model"`, `"gc:<id>"`, `"coop:<id>,<id>"`. An unkeyed scope
- * throws the same [IllegalArgumentException] the real session throws for an unknown connection, so the
- * endpoint's 404 path is exercised too.
+ * [byScope] is keyed the way the query is: `"model"`, `"gc:<id>"`, `"coop:<id>,<id>"`, `"node:<id>"`. An
+ * unkeyed scope throws the same [IllegalArgumentException] the real session throws for an unknown
+ * connection, so the endpoint's 404 path is exercised too.
  */
 class FixtureSession(
     private val results: ResultsData,
@@ -52,5 +52,7 @@ class FixtureSession(
             ?: throw IllegalArgumentException("unknown gridConnection: ${request.id}")
         is ResultsScopeRequest.Coop -> byScope["coop:${request.memberIds.joinToString(",")}"]
             ?: throw IllegalArgumentException("unknown gridConnection in ${request.memberIds}")
+        is ResultsScopeRequest.Node -> byScope["node:${request.id}"]
+            ?: throw IllegalArgumentException("unknown gridNode: ${request.id}")
     }
 }

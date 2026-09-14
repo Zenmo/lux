@@ -19,6 +19,7 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -105,38 +106,51 @@ class ClientRoundTripTest {
     }
 
     /**
-     * The three scopes over a real socket, through the compiled client. The JS build shares this source, so a
-     * green run here is what says the map click and the frontend agree with the server on the shape.
+     * The four scopes over a real socket, through the compiled client. The JS build shares this source, so a
+     * green run here is what says the map click and the frontend agree with the server on the shape — the
+     * `kind` discriminator of the sealed [ResultsScope] included, which is a `dtoJson` setting and would
+     * otherwise fail only at runtime.
      */
     @Test
     fun ktorClientFetchesEveryScope() {
-        val area = ResultsData(scope = ResultsScope(kind = ResultsScope.MODEL, label = "Bedrijventerrein"))
+        val area = ResultsData(scope = ResultsScope.ModelScope(label = "Bedrijventerrein"))
         val gc = ResultsData(
-            scope = ResultsScope(kind = ResultsScope.GC, id = "GC-1", label = "GC-1",
-                memberIds = arrayOf("GC-1"), notApplicable = arrayOf("gto", "gridConnections")),
+            scope = ResultsScope.ConnectionScope(id = "GC-1", label = "GC-1",
+                notApplicable = arrayOf("gto", "gridConnections")),
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 7.5),
         )
         val coop = ResultsData(
-            scope = ResultsScope(kind = ResultsScope.COOP, id = "PAND-9", label = "PAND-9",
-                memberIds = arrayOf("A", "B")),
+            scope = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B"), label = "PAND-9"),
         )
-        val session = FixtureSession(area, mapOf("gc:GC-1" to gc, "coop:A,B" to coop))
+        val node = ResultsData(
+            scope = ResultsScope.NodeScope(id = "SF-TR1", nodeType = "MVLV", carrier = "ELECTRICITY",
+                label = "SF-TR1"),
+            yearBalance_kW = arrayOf(12.0, -3.0),
+        )
+        val session = FixtureSession(area, mapOf("gc:GC-1" to gc, "coop:A,B" to coop, "node:SF-TR1" to node))
         val server = createServer(testSessionService(session.em, session = session), 0).start()
         val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
         try {
             val readArea = await { client.fetchResultsData("businesspark") }
-            assertEquals(ResultsScope.MODEL, readArea.scope.kind)
+            assertInstanceOf(ResultsScope.ModelScope::class.java, readArea.scope)
             assertEquals("Bedrijventerrein", readArea.scope.label)
 
             val readGc = await { client.fetchConnectionResultsData("businesspark", "GC-1") }
-            assertEquals(ResultsScope.GC, readGc.scope.kind)
-            assertEquals("GC-1", readGc.scope.id)
+            assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, readGc.scope).id)
             assertEquals(listOf("gto", "gridConnections"), readGc.scope.notApplicable.toList())
             assertEquals(7.5, readGc.kpis.totalElectricityConsumed_MWh)
 
             val readCoop = await { client.fetchCoopResultsData("businesspark", "PAND-9", arrayOf("A", "B")) }
-            assertEquals(ResultsScope.COOP, readCoop.scope.kind)
-            assertEquals(listOf("A", "B"), readCoop.scope.memberIds.toList())
+            assertEquals(listOf("A", "B"), assertInstanceOf(ResultsScope.CoopScope::class.java, readCoop.scope).memberIds.toList())
+
+            // The node's type and carrier are the two fields only this scope carries, and the column locks
+            // its Drager cell to the second one.
+            val readNode = await { client.fetchNodeResultsData("businesspark", "SF-TR1") }
+            val nodeScope = assertInstanceOf(ResultsScope.NodeScope::class.java, readNode.scope)
+            assertEquals("SF-TR1", nodeScope.id)
+            assertEquals("MVLV", nodeScope.nodeType)
+            assertEquals("ELECTRICITY", nodeScope.carrier)
+            assertEquals(listOf(12.0, -3.0), readNode.yearBalance_kW.toList())
         } finally {
             client.close()
             server.stop()

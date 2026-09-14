@@ -199,14 +199,17 @@
   interface KfHome { labelKey: LabelKey; chart: string; view: string | null; page?: string; whereKey: LabelKey; when: () => boolean }
   const kfHomes = $derived.by<KfHome[]>(() => {
     const capsOk = (capDel != null && capDel > 0) || (capFeed != null && capFeed > 0)
+    // A grid node has no Consumptie/Productie page (issue #149), so the search must not send the reader to
+    // the figures that live on it.
+    const hasConsProdPage = () => !ctx.netOnly
     return [
-      { labelKey: 'results.kpi.consumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.production', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      // Import/Export's four kengetallen are off the screen, so they are off this list too: a search row
-      // sends the reader TO a figure, and there is no sending anyone to one that is no longer printed. The
-      // two peaks stay reachable — the Duurkromme prints them, and its own rows below say so.
+      { labelKey: 'results.kpi.consumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: hasConsProdPage },
+      { labelKey: 'results.kpi.production', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: hasConsProdPage },
+      { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: hasConsProdPage },
+      { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: hasConsProdPage },
+      // Import/Export's four kengetallen are off the screen (issue #218), so they are off this list too: a
+      // search row sends the reader TO a figure, and there is no sending anyone to one that is no longer
+      // printed. The two peaks stay reachable — the Duurkromme prints them, and its own rows below say so.
       { labelKey: 'rc.grid.importLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
       { labelKey: 'rc.grid.exportLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capFeed != null && capFeed > 0 },
       { labelKey: 'rc.grid.importLimitUsed', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
@@ -428,10 +431,12 @@
               {/each}
             </div>
             <!-- WEERGAVE, WHERE IT BELONGS: under the chart it belongs to. It was a cell of its own on the
-                 bar, switched off on every chart that offers no view — which is most of them. The row is
-                 drawn only when there is something in it, and a chart with nothing in it closes the panel
-                 instead (commitChart). -->
-            {#if openDim === 'chart' && viewOpts.length > 0}
+                 bar, switched off on every chart that offers no view — which is most of them.
+
+                 Drawn only when there is more than one row: one option is not a choice, the same rule the
+                 bar's own cells follow (`stateOf`). A grid node's Profielen is the first chart to have a
+                 single reading (issue #149), and a list of one would be a control that does nothing. -->
+            {#if openDim === 'chart' && viewOpts.length > 1}
               <h4 class="rc-pane__sub rc-pane__sub--views" data-testid="rc-view-section">{viewHeading}</h4>
               <div class="rc-opts" role="listbox" tabindex="-1" aria-label={viewHeading}>
                 {#each viewOpts as o (o.id)}

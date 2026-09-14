@@ -6,6 +6,9 @@ import kotlinx.serialization.json.JsonElement
 
 val dtoJson = Json {
     encodeDefaults = true
+    // The sealed [ResultsScope] rides on the wire as one object with a `kind` field, the way it always
+    // has. Without this kotlinx would name the discriminator `type` and both ends would have to change.
+    classDiscriminator = "kind"
     explicitNulls = true
     ignoreUnknownKeys = true
     allowSpecialFloatingPointValues = true

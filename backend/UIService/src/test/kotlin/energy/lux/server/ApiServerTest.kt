@@ -77,8 +77,8 @@ class ApiServerTest {
     @Test
     fun theSameRouteAnswersTheConnectionScope() {
         val gc = ResultsData(
-            scope = ResultsScope(kind = ResultsScope.GC, id = "GC-1", label = "GC-1",
-                memberIds = arrayOf("GC-1"), notApplicable = arrayOf("gto", "gridConnections")),
+            scope = ResultsScope.ConnectionScope(id = "GC-1", label = "GC-1",
+                notApplicable = arrayOf("gto", "gridConnections")),
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 7.5),
         )
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("gc:GC-1" to gc))))
@@ -95,8 +95,7 @@ class ApiServerTest {
     @Test
     fun theSameRouteAnswersTheBuildingTotalScope() {
         val coop = ResultsData(
-            scope = ResultsScope(kind = ResultsScope.COOP, id = "PAND-9", label = "PAND-9",
-                memberIds = arrayOf("A", "B")),
+            scope = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B"), label = "PAND-9"),
         )
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("coop:A,B" to coop))))
 
@@ -104,6 +103,29 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         assertTrue(response.bodyString().contains("\"kind\":\"coop\""), response.bodyString())
+    }
+
+    /**
+     * The node scope, and the two fields only it puts on the wire: the node's type and its carrier. The
+     * results column locks its carrier cell to the second, so it has to survive the round trip.
+     */
+    @Test
+    fun theSameRouteAnswersTheGridNodeScope() {
+        val node = ResultsData(
+            scope = ResultsScope.NodeScope(id = "SF-TR1", nodeType = "MVLV", carrier = "ELECTRICITY",
+                label = "SF-TR1", notApplicable = arrayOf("summerWeek", "winterWeek", "sankey", "assetFlows")),
+            yearBalance_kW = arrayOf(12.0, -3.0),
+        )
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("node:SF-TR1" to node))))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=node&id=SF-TR1"))
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"kind\":\"node\""), body)
+        assertTrue(body.contains("\"nodeType\":\"MVLV\""), body)
+        assertTrue(body.contains("\"carrier\":\"ELECTRICITY\""), body)
+        assertTrue(body.contains("\"yearBalance_kW\":[12.0,-3.0]"), body)
     }
 
     @Test
@@ -120,11 +142,12 @@ class ApiServerTest {
     fun aMalformedScopeIsRejectedBeforeTheEngineIsTouched() {
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
 
-        // scope=gc without an id, a coop of one, and a scope nobody serves
+        // scope=gc and scope=node without an id, a coop of one, and a scope nobody serves
         assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=gc")).status)
         assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=coop&ids=A")).status)
         assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=coop")).status)
-        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=node&id=T1")).status)
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=node")).status)
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=feeder&id=T1")).status)
     }
 
     @Test
@@ -132,6 +155,15 @@ class ApiServerTest {
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
 
         val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=gc&id=nope"))
+
+        assertEquals(NOT_FOUND, response.status)
+    }
+
+    @Test
+    fun anUnknownGridNodeIsNotFound() {
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=node&id=nope"))
 
         assertEquals(NOT_FOUND, response.status)
     }
