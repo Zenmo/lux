@@ -27,6 +27,10 @@
    *                           how the scenario list keeps its ⓘ button reachable per row.
    *   - onselect            — for call sites that own their state and only want the click; when it is
    *                           given, `value` is read-only and never written.
+   *   - variant             — visual only:
+   *       'boxed'  (default) — house-corner card, teal-fill active. Every non-header call site.
+   *       'light'            — header's 2D/3D, Kaart/Foto: active segment is white instead of teal-filled.
+   *       'ghost'            — header's dataset icons: no track, each option is its own icon button.
    */
 
   /**
@@ -58,6 +62,7 @@
    *   disabled?: boolean,
    *   testid?: string,
    *   after?: import('svelte').Snippet<[SegOption]>,
+   *   variant?: 'boxed' | 'light' | 'ghost',
    * }}
    */
   let {
@@ -65,6 +70,7 @@
     options = [],
     value = $bindable(),
     ariaLabel = '',
+    variant = 'boxed',
     /**
      * 'tabs'  → role=tablist/tab   (+aria-selected)
      * 'radio' → role=radiogroup/radio (+aria-checked)
@@ -158,7 +164,7 @@
 {/snippet}
 
 <div
-  class="seg seg--{layout} seg--{size}"
+  class="seg seg--{layout} seg--{size} seg--{variant}"
   class:seg--off={disabled}
   role={multi ? 'group' : tabs ? 'tablist' : 'radiogroup'}
   aria-label={ariaLabel}
@@ -208,7 +214,6 @@
     padding: 3px;
     gap: 2px;
     background: var(--lux-surface-2);
-    border: 1px solid var(--lux-border);
     border-radius: var(--lux-radius-sm);
     flex-wrap: nowrap;
   }
@@ -225,7 +230,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--lux-space-1_5);
-    font: 600 var(--lux-text-sm)/1.15 var(--lux-font-body);
+    font: 600 var(--lux-text-sm)/1.15 var(--lux-font-heading);
     padding: 6px 12px;
     border: 0;
     /* Square top-right corner (house corner-radius rule); the group outline (`.seg` above) gets its
@@ -259,6 +264,38 @@
      per option — the panel body says in words what it is. */
   .seg--off { opacity: 0.75; }
   .seg--off .seg__btn { cursor: not-allowed; }
+
+  /* 'light' — header's 2D/3D, Kaart/Foto: active segment is white instead of teal-filled. */
+  .seg--light .seg__btn.is-active {
+    background: var(--lux-surface);
+    color: var(--lux-accent-strong);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  }
+
+  /* 'ghost' — header's dataset icons: no track, each option is its own icon button. */
+  .seg--ghost {
+    padding: 0;
+    gap: var(--lux-space-1);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+  .seg--ghost .seg__btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: var(--lux-radius-sm);
+  }
+  .seg--ghost .seg__btn:hover:not(.is-active):not(:disabled) {
+    background: var(--lux-surface-2);
+    color: var(--lux-text);
+  }
+  .seg--ghost .seg__btn.is-active {
+    background: var(--lux-accent-subtle);
+    color: var(--lux-accent);
+    font-weight: 600;
+    box-shadow: none;
+  }
 
   /* An option the engine cannot serve: readable, not clickable, and it says why in words + a lock. */
   .seg__btn--off {
