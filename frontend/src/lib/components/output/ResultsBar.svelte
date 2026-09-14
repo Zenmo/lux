@@ -602,8 +602,10 @@
      background, leaving only `[aria-selected='true']` (two classes' worth of specificity) looking right. */
   .rc-opts .rc-opt {
     display: flex;
+    flex: fit-content;
     flex-direction: row;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     padding: 6px 12px;
     border: 1px solid var(--lux-border);
@@ -629,6 +631,10 @@
     font-size: var(--lux-text-xs);
     line-height: 1.2;
     white-space: nowrap;
+    /* HOLONline2 reserves more descent than its glyphs ever use, so centring the line box (what align-items
+       does) still leaves the visible letterforms riding high of the icon beside them. Nudge the ink down to
+       match. */
+    margin-top: 4px;
   }
   .rc-opt__check { display: inline-flex; flex: none; align-self: center; }
   .rc-opt[data-off='yes'] { opacity: 0.45; cursor: not-allowed; }
