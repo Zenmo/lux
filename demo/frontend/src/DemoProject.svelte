@@ -14,6 +14,13 @@
       'household_electric_cooking_pct',
       'household_curtailment',
       'household_demand_increase_pct',
+      'large_scale_pv_ha',
+      'large_scale_wind_mw',
+      'grid_batteries_mwh',
+      'grid_curtailment',
+      'company_rooftop_pv_pct',
+      'company_demand_reduction_pct',
+      'company_curtailment',
     ],
   }
 </script>
