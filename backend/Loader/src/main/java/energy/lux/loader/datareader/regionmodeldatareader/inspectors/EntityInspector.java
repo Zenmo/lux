@@ -1,4 +1,4 @@
-package energy.lux.loader.datareader.regionmodeldatareader;
+package energy.lux.loader.datareader.regionmodeldatareader.inspectors;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -18,11 +18,7 @@ import java.util.Map;
  * List/Map fields (e.g. GCNeighbourhoodData.windfarms/solarfarms) print a
  * size instead of their contents — both to avoid a huge dump and because this
  * never recurses into a field's own fields, so no cycle is possible.
- *
- * A FieldProvenance value prints its unknown field names directly instead of
- * the default Object.toString() hash — the quickest way to see, for one record,
- * which values are real and which are placeholder defaults from a missing/blank
- * source cell.
+
  */
 public final class EntityInspector {
 
@@ -46,10 +42,7 @@ public final class EntityInspector {
             String value;
             try {
                 Object v = f.get(obj);
-                if (v instanceof FieldProvenance) {
-                    Collection<String> unknown = ((FieldProvenance) v).getUnknownFields();
-                    value = unknown.isEmpty() ? "(no unknown fields)" : unknown.size() + " unknown field(s): " + unknown;
-                } else if (v instanceof Collection<?>) {
+                if (v instanceof Collection<?>) {
                     value = "(" + ((Collection<?>) v).size() + " items)";
                 } else if (v instanceof Map<?, ?>) {
                     value = "(" + ((Map<?, ?>) v).size() + " entries)";

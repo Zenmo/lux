@@ -195,7 +195,7 @@ public class GCNeighbourhoodBuilder {
 					//E car settings
 					vehicleType = OL_VehicleType.CAR;
 					tripTrackers = tripTrackersVehiclesEV;
-					vehicleScaling = ((double) nbhData.nbOfElectricCars())/5;
+					vehicleScaling = orZero(nbhData.nbOfElectricCars())/5.0;
 					if (vehicleScaling < 0) {
 						System.out.println("(GZ_NBH.getNbOfElectricCars())/5 gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
@@ -210,7 +210,7 @@ public class GCNeighbourhoodBuilder {
 					//E van settings
 					vehicleType = OL_VehicleType.VAN;
 					tripTrackers = tripTrackersVansEV;
-					vehicleScaling = ((double) nbhData.nbOfElectricVans())/5;
+					vehicleScaling = orZero(nbhData.nbOfElectricVans())/5.0;
 					if (vehicleScaling < 0) {
 						System.out.println("(GZ_NBH.getNbOfElectricVans())/5 gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
@@ -225,7 +225,7 @@ public class GCNeighbourhoodBuilder {
 					//E truck settings
 					vehicleType = OL_VehicleType.TRUCK;
 					tripTrackers = tripTrackersTrucksEV;
-					vehicleScaling = ((double) nbhData.nbOfElectricTrucks())/5;
+					vehicleScaling = orZero(nbhData.nbOfElectricTrucks())/5.0;
 					if (vehicleScaling < 0) {
 						System.out.println("(GZ_NBH.getNbOfElectricTrucks())/5 gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
@@ -293,7 +293,7 @@ public class GCNeighbourhoodBuilder {
 					//Diesel car settings
 					vehicleType = OL_VehicleType.CAR;
 					tripTrackers = tripTrackersVehiclesDiesel;
-					vehicleScaling = ((double) nbhData.nbOfDieselCars() + nbhData.nbOfHybridCars())/5;
+					vehicleScaling = (nbhData.nbOfDieselCars() + orZero(nbhData.nbOfHybridCars()))/5.0;
 					energyConsumption_kWhpkm = avgcData.avgDieselConsumptionCar_kWhpkm();
 					break;
 
@@ -402,13 +402,18 @@ public class GCNeighbourhoodBuilder {
 	}
 
 
+	//Een leeg bronveld komt hier als null binnen; voor deze berekeningen telt dat als niets, niet als een fout
+	private static int orZero(Integer v) { return v == null ? 0 : v; }
+
+	private static double orZero(Double v) { return v == null ? 0.0 : v; }
+
 	protected void addRooftopPV(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 		//Households
-		energyAssetCreator.f_addPVProductionAsset(GCNBH, "Household PV", nbhData.rooftopSolarInstalledCapacitySmallScale_kW(), avgcData.defaultPVOrientation(), energyModel);
+		energyAssetCreator.f_addPVProductionAsset(GCNBH, "Household PV", orZero(nbhData.rooftopSolarInstalledCapacitySmallScale_kW()), avgcData.defaultPVOrientation(), energyModel);
 		GCNBH.rooftopPVPotentialHouseholds_kW = nbhData.rooftopSolarPotentialSmallScale_kW();
 
 		//Companies
-		energyAssetCreator.f_addPVProductionAsset(GCNBH, "large scale rooftop PV", nbhData.rooftopSolarPotentialLargeScale_kW(), avgcData.defaultPVOrientation(), energyModel);
+		energyAssetCreator.f_addPVProductionAsset(GCNBH, "large scale rooftop PV", nbhData.rooftopSolarInstalledCapacityLargeScale_kW(), avgcData.defaultPVOrientation(), energyModel);
 		GCNBH.rooftopPVPotentialCompanies_kW = nbhData.rooftopSolarPotentialLargeScale_kW();
 	}
 

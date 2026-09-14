@@ -15,22 +15,44 @@ import java.util.Map;
  * Handles RFC-4180 double-quoted fields, which is necessary for columns like
  * 'polygon' that contain embedded commas (e.g. "Polygon ((4.70 52.51, ...))").
  * Empty (or whitespace-only) cells map to null.
+ *
+ * The separator is taken from the header line: ';' when that line contains more
+ * semicolons than commas outside quotes, ',' otherwise. Comma files -- every project
+ * file this loader has read so far -- are unaffected; the region-model exports, which
+ * are semicolon-separated because their own fields contain commas, now read too.
  */
 class CsvRowReader implements RowReader {
 
     private final BufferedReader reader;
     private final Map<String, Integer> headerIndex = new HashMap<>();
+    private final char separator;
     private String[] currentRow;
 
     CsvRowReader(Path file) throws IOException {
         reader = new BufferedReader(new FileReader(file.toFile(), StandardCharsets.UTF_8));
         String headerLine = reader.readLine();
+        separator = detectSeparator(headerLine);
         if (headerLine != null) {
             String[] headers = parseCsvLine(headerLine);
             for (int i = 0; i < headers.length; i++) {
                 headerIndex.put(headers[i].trim(), i);
             }
         }
+    }
+
+    /** ';' when the header has more semicolons than commas outside quotes, ',' otherwise. */
+    private static char detectSeparator(String headerLine) {
+        if (headerLine == null) return ',';
+        int semicolons = 0, commas = 0;
+        boolean inQuotes = false;
+        for (int i = 0; i < headerLine.length(); i++) {
+            char ch = headerLine.charAt(i);
+            if (ch == '"') inQuotes = !inQuotes;
+            else if (inQuotes) continue;
+            else if (ch == ';') semicolons++;
+            else if (ch == ',') commas++;
+        }
+        return semicolons > commas ? ';' : ',';
     }
 
     @Override
@@ -64,7 +86,19 @@ class CsvRowReader implements RowReader {
     @Override
     public Double getDoubleN(String column) {
         String s = rawValue(column);
-        return s == null ? null : Double.parseDouble(s);
+        return s == null ? null : Double.parseDouble(decimalNormalised(s));
+    }
+
+    /**
+     * Turns a Dutch-formatted number into one Double.parseDouble accepts, for ';'-separated files only.
+     * The two travel together: a file cannot use the comma as both decimal separator and field
+     * separator, so a ';' file is the NL convention ("1234,5" and "1.234,5") and a ',' file is not —
+     * there a comma inside a value can only be a thousands separator, and is left alone.
+     */
+    private String decimalNormalised(String s) {
+        if (separator != ';' || s.indexOf(',') < 0) return s;
+        // "1.234,5": '.' groups thousands, ',' is the decimal point. "1234,5": ',' is the decimal point.
+        return s.indexOf('.') < 0 ? s.replace(',', '.') : s.replace(".", "").replace(',', '.');
     }
 
     @Override
@@ -116,8 +150,8 @@ class CsvRowReader implements RowReader {
         try { reader.close(); } catch (IOException ignored) {}
     }
 
-    /** Parse one CSV line per RFC 4180: comma-separated, double-quoted fields allowed. */
-    private static String[] parseCsvLine(String line) {
+    /** Parse one CSV line per RFC 4180: separator-delimited, double-quoted fields allowed. */
+    private String[] parseCsvLine(String line) {
         List<String> fields = new ArrayList<>();
         StringBuilder sb = new StringBuilder();
         boolean inQuotes = false;
@@ -139,7 +173,7 @@ class CsvRowReader implements RowReader {
             } else {
                 if (ch == '"') {
                     inQuotes = true;
-                } else if (ch == ',') {
+                } else if (ch == separator) {
                     fields.add(sb.toString());
                     sb.setLength(0);
                 } else {

@@ -92,12 +92,12 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 
 	//Rooftop solar
 	double rooftopSolarInstalledCapacityLargeScale_kW;
-	double rooftopSolarInstalledCapacitySmallScale_kW;
+	Double rooftopSolarInstalledCapacitySmallScale_kW;
 	double rooftopSolarPotentialLargeScale_kW;
 	double rooftopSolarPotentialSmallScale_kW;
 	//double rooftopSolarRemainingPotentialLargeScale_kW; // Kan met hier boven berekend worden toch?
 	//double rooftopSolarRemainingPotentialSmallScale_kW; // Kan met hier boven berekend worden toch?
-	int nbOfSolarInstallations;//??
+	Integer nbOfSolarInstallations;//??
 	double solarWoningen_kWp;//??
 
 	//Production
@@ -105,16 +105,17 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	List<SolarfarmData> solarfarms;
 
 	//Vehicles detail
-	int numberOfEVCars;
-	int numberOfEVVans;
-	int numberOfEVTrucks;
+	Integer numberOfEVCars;
+	Integer numberOfEVVans;
+	Integer numberOfEVTrucks;
+	int nbOfGasolineCars;
 	int nbOfOtherFuelCars; //??
 	int nbOfMotorcycles; // ??
 
 	//Vehicles - electric
-	int nbOfElectricCars;
-	int nbOfElectricVans;
-	int nbOfElectricTrucks;
+	Integer nbOfElectricCars;
+	Integer nbOfElectricVans;
+	Integer nbOfElectricTrucks;
 
 	//Vehicles - hydrogen
 	int nbOfHydrogenCars;
@@ -127,7 +128,7 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	int nbOfDieselTrucks;
 
 	//Vehicles - hybrid
-	int nbOfHybridCars;
+	Integer nbOfHybridCars;
 	int nbOfHybridVans;
 	int nbOfHybridTrucks;
 

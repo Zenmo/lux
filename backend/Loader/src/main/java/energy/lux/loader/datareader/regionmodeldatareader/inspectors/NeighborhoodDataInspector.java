@@ -1,4 +1,4 @@
-package energy.lux.loader.datareader.regionmodeldatareader;
+package energy.lux.loader.datareader.regionmodeldatareader.inspectors;
 
 import java.util.Collection;
 import java.util.Locale;
