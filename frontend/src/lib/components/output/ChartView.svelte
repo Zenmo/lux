@@ -1358,7 +1358,10 @@
     background: var(--lux-surface);
     border: 1px solid var(--lux-border);
     border-top: 0;
-    border-radius: 0 0 var(--lux-radius-md) var(--lux-radius-md);
+    /* corner-audit: exempt — plain rounded bottom corners, matching ResultsBar.svelte's `.rc-top`
+       (flat-corner redesign, not the house-corner cut). The previous value here silently expanded to
+       10 slots and was dropped by the browser — square on all four corners regardless. */
+    border-radius: 0 0 14px 14px;
     padding: 10px 12px;
     display: flex;
     flex-direction: column;
@@ -1376,9 +1379,7 @@
   .rc-heads { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .rc-title {
     margin: 0;
-    font: 400 var(--lux-text-lg)/1.1 var(--lux-font-display);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font: 700 var(--lux-text-base)/1.2 var(--lux-font-heading);
     color: var(--lux-accent);
   }
   /* The sub-line carries the whole "what you are looking at" sentence, so it has to wrap and be measured
@@ -1406,25 +1407,36 @@
     place-items: center;
     width: 24px;
     height: 24px;
-    border: 1px solid var(--lux-border-strong);
-    border-radius: var(--lux-radius-sm);
+    border: 1px solid var(--lux-border);
+    /* corner-audit: exempt — these small icon buttons read as one rounded family with the circular
+       info button beside them; the house-corner cut would square one corner off and break that. */
+    border-radius: 6px;
     color: var(--lux-text-muted);
   }
   .cv .rc-tool:hover { color: var(--lux-accent); border-color: var(--lux-accent-border); }
-  /* A rc-tool that can be toggled on (the y-axis lock) carries the same three cues as the mode buttons
-     next to it: fill, ink and an underline — so the state never rides on hue alone. */
+  /* A rc-tool that can be toggled on (the y-axis lock) carries the same two cues as the mode buttons
+     next to it: fill and ink — so the state never rides on hue alone. */
   .cv .rc-tool[aria-pressed='true'] {
     background: var(--lux-accent-subtle);
     color: var(--lux-accent);
     border-color: var(--lux-accent-border);
-    box-shadow: inset 0 -2px 0 var(--lux-accent);
   }
-  .rc-modes { display: inline-flex; border: 1px solid var(--lux-border-strong); border-radius: var(--lux-radius-sm); overflow: hidden; }
-  .rc-mode { display: inline-grid; place-items: center; width: 26px; height: 24px; color: var(--lux-text-muted); }
-  .rc-mode:not(:last-child) { border-right: 1px solid var(--lux-border); }
-  .rc-mode:hover { color: var(--lux-accent); background: var(--lux-surface-2); }
-  /* the tool in force: fill + ink + an underline, so it does not ride on hue alone */
-  .rc-mode[aria-pressed='true'] { background: var(--lux-accent-subtle); color: var(--lux-accent); box-shadow: inset 0 -2px 0 var(--lux-accent); }
+  /* Each reading tool is its own small bordered square now (not three fused into one strip) — same
+     shape and spacing as `.rc-tool` beside it, so the whole row reads as one family of icons. */
+  .rc-modes { display: inline-flex; gap: 4px; }
+  .cv .rc-mode {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 24px;
+    border: 1px solid var(--lux-border);
+    /* corner-audit: exempt — see `.cv .rc-tool` above; same rounded-icon family. */
+    border-radius: 6px;
+    color: var(--lux-text-muted);
+  }
+  .cv .rc-mode:hover { color: var(--lux-accent); border-color: var(--lux-accent-border); background: var(--lux-surface-2); }
+  /* the tool in force: fill + ink + border, the same pair `.rc-tool` uses — never hue alone */
+  .cv .rc-mode[aria-pressed='true'] { background: var(--lux-accent-subtle); color: var(--lux-accent); border-color: var(--lux-accent-border); }
 
   /* The frame the reading tools are pinned to: everything below the chart title, tools and graphs together. */
   .rc-canvas { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -1454,7 +1466,7 @@
     display: flex;
     justify-content: space-between;
     margin: 0 0 1px;
-    font: 700 var(--lux-text-xs)/1.2 var(--lux-font-body);
+    font: 700 var(--lux-text-xs)/1.2 var(--lux-font-heading);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--lux-text-faint);
@@ -1482,7 +1494,7 @@
      specificity it needs to win instead, so every row lands on the same size. */
   .cv .rc-lrow { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 1px 0; font-size: var(--lux-text-xs); }
   .rc-mark { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; align-self: center; }
-  .rc-lname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lux-text); }
+  .rc-lname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--lux-font-heading); color: var(--lux-text); }
   .rc-lval { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--lux-text-muted); white-space: nowrap; }
   .rc-lshare { font-variant-numeric: tabular-nums; color: var(--lux-text-faint); min-width: 42px; text-align: right; }
 
@@ -1490,7 +1502,7 @@
   .rc-tbars { display: flex; flex-direction: column; gap: 14px; }
   .rc-tbar__top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
   .rc-tbar__name {
-    font: 700 var(--lux-text-xs)/1.2 var(--lux-font-body);
+    font: 700 var(--lux-text-xs)/1.2 var(--lux-font-heading);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--lux-text-faint);

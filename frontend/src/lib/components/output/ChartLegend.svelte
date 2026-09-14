@@ -97,7 +97,7 @@
     background: transparent; background-image: none;
     box-shadow: inset 0 0 0 1.5px var(--lux-border-strong);
   }
-  .rc-lname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lux-text); }
+  .rc-lname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--lux-font-heading); color: var(--lux-text); }
   .rc-lval { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--lux-text-muted); white-space: nowrap; }
   .rc-lshare { font-variant-numeric: tabular-nums; color: var(--lux-text-faint); min-width: 42px; text-align: right; }
 </style>
