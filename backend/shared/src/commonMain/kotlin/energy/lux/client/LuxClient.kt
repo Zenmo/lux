@@ -1,6 +1,7 @@
 package energy.lux.client
 
 import energy.lux.dto.Buildings3dResponse
+import energy.lux.dto.CatalogResponse
 import energy.lux.dto.CompanyRequest
 import energy.lux.dto.CompanyResponse
 import energy.lux.dto.CompanyUpdateResponse
@@ -61,6 +62,17 @@ abstract class LuxClient<T : RapidRunResult>(
             throw Exception("HTTP error! status: ${response.status}")
         }
         return json.decodeFromString(DatasetList.serializer(), response.bodyAsText())
+    }
+
+    /** See [energy.lux.endpoints.CatalogEndpoint]. */
+    suspend fun fetchCatalog(dataset: String): CatalogResponse {
+        val response = http.request("$baseUrl/catalog") {
+            parameter("dataset", dataset)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(CatalogResponse.serializer(), response.bodyAsText())
     }
 
     /** See [energy.lux.endpoints.ResultsEndpoint]. */
