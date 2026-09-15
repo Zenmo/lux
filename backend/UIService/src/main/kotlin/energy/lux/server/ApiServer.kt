@@ -17,9 +17,9 @@ import energy.lux.endpoints.ResultsDataEndpoint
 import energy.lux.endpoints.ResultsEndpoint
 import energy.lux.endpoints.ScopeEndpoint
 import energy.lux.endpoints.SessionSpecificEndpoint
+import energy.lux.endpoints.ValuesEndpoint
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
-import org.http4k.client.JavaHttpClient
 import org.http4k.core.ContentType
 import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
@@ -27,10 +27,8 @@ import org.http4k.core.Method
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status
-import org.http4k.core.Uri
 import org.http4k.core.then
 import org.http4k.filter.AllowAllOriginPolicy
-import org.http4k.filter.ClientFilters
 import org.http4k.filter.CorsPolicy
 import org.http4k.filter.ServerFilters
 import org.http4k.routing.RoutingHttpHandler
@@ -46,33 +44,15 @@ import org.http4k.server.asServer
 val defaultFallback: HttpHandler = { Response(Status.NOT_FOUND) }
 
 /**
- * Main entry point of the new server.
- * This replaces [energy.lux.uiservices.server.CatalogServer].
+ * Serve a built frontend from the classpath, with a 404 for anything else.
  */
-fun startInFrontOfCatalog(
-    sessions: SessionRegistry,
-    publicPort: Int,
-    catalogBaseUrl: String,
-    staticResourceRoot: String? = null,
-) {
-    var fallback = catalogFallback(catalogBaseUrl)
-
-    if (staticResourceRoot != null) {
-        fallback = routes(
-            staticFilesFromClasspath(staticResourceRoot),
-            orElse bind catalogFallback(catalogBaseUrl)
-        )
-    }
-
-    startServer(sessions, publicPort, fallback)
-}
+fun staticFileFallback(root: String): HttpHandler =
+    routes(staticFilesFromClasspath(root), orElse bind defaultFallback)
 
 /**
  * Serve a built frontend from the classpath as static files. http4k's own `mime.types` does not know
  * `.geojson`, so it is added explicitly, otherwise the frontend's map data would be refused as
- * `application/octet-stream`. Unlike [singlePageApp], this does NOT fall back to the index page for
- * unknown paths, so the legacy catalog endpoints (/catalog, /values, ...) still fall through to the
- * CatalogServer proxy.
+ * `application/octet-stream`. Unlike [staticFileFallback], this does not answer unknown paths.
  */
 fun staticFilesFromClasspath(root: String): RoutingHttpHandler =
     static(ResourceLoader.Classpath(root), "geojson" to ContentType("application/geo+json"))
@@ -85,16 +65,24 @@ fun startServer(
     createServer(sessions, port, fallback).start().block()
 }
 
+/**
+ * Start the API server, optionally serving a built frontend from [staticResourceRoot] on the classpath.
+ * A convenience for callers (notably Java ones) that should not need to see [HttpHandler].
+ */
+fun startApiServer(
+    sessions: SessionRegistry,
+    port: Int = 8080,
+    staticResourceRoot: String? = null,
+) {
+    startServer(sessions, port, staticResourceRoot?.let(::staticFileFallback) ?: defaultFallback)
+}
+
 fun createServer(
     sessions: SessionRegistry,
     port: Int,
     fallback: HttpHandler = defaultFallback,
 ): Http4kServer {
     return createHandler(sessions, fallback).asServer(Netty(port))
-}
-
-fun catalogFallback(catalogBaseUrl: String): HttpHandler {
-    return ClientFilters.SetHostFrom(Uri.of(catalogBaseUrl)).then(JavaHttpClient())
 }
 
 fun createHandler(
@@ -109,6 +97,7 @@ fun createHandler(
                 createSessionSpecificRouteHandler(sessions, ResultsDataEndpoint()),
                 DatasetsEndpoint(sessions).route,
                 createSessionSpecificRouteHandler(sessions, CatalogEndpoint()),
+                createSessionSpecificRouteHandler(sessions, ValuesEndpoint()),
                 createSessionSpecificRouteHandler(sessions, ResultsEndpoint()),
                 createSessionSpecificRouteHandler(sessions, ScopeEndpoint()),
                 createSessionSpecificRouteHandler(sessions, GeoEndpoint()),
@@ -141,18 +130,12 @@ private fun sessionHandler(
 }
 
 /**
- * Allow the browser to read this server's own routes.
+ * Allow the browser to read this server's routes.
  *
- * This used to be `ResponseFilters.Tap { it.header("Access-Control-Allow-Origin", "*") }`, which stamped
- * nothing: http4k messages are immutable, `header()` returns a NEW response, and `Tap` exists for side
- * effects and drops what the block returns. Nobody noticed because no browser had reached a route this
- * server answers itself — the app's reads all fell through to the catalog server, which sets its own CORS
- * headers. `/results-data` is the first one that does not, and it was blocked outright.
- *
- * [ServerFilters.Cors] is the intended tool and also answers the `OPTIONS` preflight the old filter ignored.
- * The policy is the one the original line meant: any origin, no credentials — so the header is a literal
- * `*`, and it is sent even to a caller that presents no `Origin` at all. The header lens replaces rather
- * than appends, so a fall-through response that already carries the catalog server's `*` keeps exactly one.
+ * [ServerFilters.Cors] is the intended tool and also answers the `OPTIONS` preflight. The policy is
+ * any origin, no credentials — so the header is a literal `*`, and it is sent even to a caller that
+ * presents no `Origin` at all. The header lens replaces rather than appends, so a response that
+ * already carries a `*` keeps exactly one.
  */
 val corsFilter: Filter = ServerFilters.Cors(
     CorsPolicy(

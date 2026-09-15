@@ -36,7 +36,7 @@ public class Agent {
      * {@code consumed_MWh}, same code / data / machine: <b>47786.55129723124</b> as the first model in a fresh
      * JVM, <b>47665.876366483215</b> after one earlier BUSINESSPARK build, <b>47954.4487810076</b> after one
      * earlier WOONWIJK build — a 0.35 % spread from execution order alone (WOONWIJK energy assets moved 4429 →
-     * 4430 the same way). Harmless for a one-shot CLI, not harmless for {@code CatalogServer}, which stays up
+     * 4430 the same way). Harmless for a one-shot CLI, not harmless for a long-running server, which stays up
      * and loads dataset after dataset: the same customer asking for the same scenario could get a different
      * answer depending on the server's uptime, with no bug to point at. Reproducibility, not accuracy, is what
      * the reset buys — 0.35 % is small next to the model's own uncertainty.
@@ -55,7 +55,7 @@ public class Agent {
      * therefore a reset — immediately before applying. What IS path-dependent after a load is the catalog
      * layer's own three seeded slider streams, which are separate objects, not this one, and whose
      * non-reversibility is documented as faithful to AnyLogic. The one live exposure left here is <b>thread
-     * sharing</b>: this is a single static stream, and {@code CatalogServer} serializes per DATASET, so two
+     * sharing</b>: this is a single static stream, and the API server serializes per dataset, so two
      * datasets served at once would interleave their draws. Read from the code, never measured. And none of
      * this is AnyLogic parity: the seed makes us self-consistent, not AnyLogic-equal — that still needs the
      * pinned-randomness manifest (FABLE §6).
