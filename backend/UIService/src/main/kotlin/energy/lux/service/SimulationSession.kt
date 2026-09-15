@@ -11,6 +11,7 @@ import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.utils.GISUtil
 import energy.lux.loader.GISBuilder
 import energy.lux.mapper.CapacitySharingMapper
+import energy.lux.mapper.CatalogMapper
 import energy.lux.mapper.CompanyMapper
 import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
@@ -487,6 +488,11 @@ open class SimulationSession(
             vehiclesChanged = changed,
             weeklyTravelDistance_km = km,
         )
+    }
+
+    /** See [energy.lux.endpoints.CatalogEndpoint]. */
+    open fun getCatalog(): CatalogResponse = synchronized(this) {
+        CatalogMapper.toResponse(catalog, em, scenario, residential)
     }
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */

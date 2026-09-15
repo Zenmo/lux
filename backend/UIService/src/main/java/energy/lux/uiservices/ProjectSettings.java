@@ -35,4 +35,25 @@ public class ProjectSettings extends LoaderProjectSettings {
 		//Custom project scenarios
 		@lombok.Builder.Default
 		List<I_Scenario> projectScenarios = new ArrayList<>();
+
+		/**
+		 * Hand-written accessors for the UI settings lists. Lombok's fluent getters for these fields
+		 * are invisible to kotlinc because they are generated in the same module, so the Kotlin mapper
+		 * ({@code energy.lux.mapper.CatalogMapper}) reads them through these.
+		 */
+		public List<String> uiChartTypesEnergy() {
+				return results_ui_selected_chart_types_energy;
+		}
+
+		public List<String> uiChartTypesEconomic() {
+				return results_ui_selected_chart_types_economic;
+		}
+
+		public List<String> uiChartTypesSustainability() {
+				return results_ui_selected_chart_types_sustainability;
+		}
+
+		public List<String> mapOverlayTypes() {
+				return active_map_overlay_types;
+		}
 }

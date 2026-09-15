@@ -39,17 +39,20 @@ export function getResultsData(dataset, scope) {
   return client.fetchResultsData(dataset)
 }
 
+/**
+ * Slider metadata + current values + scenario list for a dataset (`GET /catalog`).
+ * Throws if the server is unreachable.
+ */
+export async function getCatalog(dataset) {
+  return JSON.parse((await client.fetchCatalog(dataset)).toJsonString())
+}
+
 // ── The legacy CatalogServer reads (raw fetch, untyped JSON) ──────────────────────────────────────────────
 
 async function json(url, opts) {
   const response = await fetch(url, opts)
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
   return response.json()
-}
-
-/** Slider metadata + current values + scenario list for a dataset. Throws if the server is unreachable. */
-export function getCatalog(dataset) {
-  return json(`${API_BASE}/catalog?dataset=${encodeURIComponent(dataset)}`)
 }
 
 /** Current toUiJson payload (KPIs + series + per-GC) without recomputing. */

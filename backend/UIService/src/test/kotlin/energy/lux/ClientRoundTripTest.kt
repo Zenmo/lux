@@ -1,6 +1,12 @@
 package energy.lux.uiservices
 
 import energy.lux.client.DefaultLuxClient
+import energy.lux.dto.CatalogGroup
+import energy.lux.dto.CatalogInputKind
+import energy.lux.dto.CatalogResponse
+import energy.lux.dto.CatalogSettings
+import energy.lux.dto.CatalogSlider
+import energy.lux.dto.CatalogTab
 import energy.lux.dto.DurationCurve
 import energy.lux.dto.NetLoad
 import energy.lux.dto.ResultsData
@@ -137,6 +143,88 @@ class ClientRoundTripTest {
             val readCoop = await { client.fetchCoopResultsData("businesspark", "PAND-9", arrayOf("A", "B")) }
             assertEquals(ResultsScope.COOP, readCoop.scope.kind)
             assertEquals(listOf("A", "B"), readCoop.scope.memberIds.toList())
+        } finally {
+            client.close()
+            server.stop()
+        }
+    }
+
+    /**
+     * The slider catalogue over a real socket, through the compiled client. The JS build shares this
+     * source, so a green run here is what says the control panel and the server agree on the shape.
+     */
+    @Test
+    fun ktorClientFetchesCatalog() {
+        val catalog = CatalogResponse(
+            scenario = "Custom",
+            scenarios = listOf("Huidige situatie", "Custom"),
+            settings = CatalogSettings(
+                timeStep_h = 0.25,
+                summerWeekNumber = 27,
+                winterWeekNumber = 3,
+                simDuration_h = 8760.0,
+                isPublicModel = false,
+                resultsUISelectedChartTypes_Energy = listOf("PROFILES"),
+                resultsUISelectedChartTypes_Economic = emptyList(),
+                resultsUISelectedChartTypes_Sustainability = emptyList(),
+                activeMapOverlayTypes = listOf("DEFAULT"),
+                source = mapOf("timeStep_h" to "model"),
+            ),
+            infoTexts = mapOf("householdRooftopPV" to "Met deze slider kun je instellen..."),
+            tabs = listOf(
+                CatalogTab(
+                    id = "electricity",
+                    label = "Elektriciteit",
+                    groups = listOf(
+                        CatalogGroup(
+                            id = "el_households",
+                            label = "Huizen",
+                            sliders = listOf(
+                                CatalogSlider(
+                                    id = "household_rooftop_pv_pct",
+                                    label = "Zonnepanelen",
+                                    group = "el_households",
+                                    min = 10.0,
+                                    max = 100.0,
+                                    step = 1.0,
+                                    unit = "%",
+                                    kind = CatalogInputKind.SLIDER,
+                                    value = 42.0,
+                                    infoKey = "householdRooftopPV",
+                                )
+                            ),
+                        )
+                    ),
+                )
+            ),
+        )
+        val base = energy.lux.service.testSession(EnergyModel())
+        val session = object : energy.lux.service.SimulationSession(
+            base.em, base.catalog, base.dataset, base.residential, base.label,
+        ) {
+            override fun getCatalog(): CatalogResponse = catalog
+        }
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            val result = await { client.fetchCatalog("businesspark") }
+
+            assertEquals("Custom", result.scenario)
+            assertEquals(listOf("Huidige situatie", "Custom"), result.scenarios)
+            assertEquals(0.25, result.settings.timeStep_h)
+            assertEquals("model", result.settings.source["timeStep_h"])
+            assertEquals(1, result.tabs.size)
+            assertEquals("electricity", result.tabs[0].id)
+            assertEquals("el_households", result.tabs[0].groups[0].id)
+            val slider = result.tabs[0].groups[0].sliders[0]
+            assertEquals("household_rooftop_pv_pct", slider.id)
+            assertEquals(CatalogInputKind.SLIDER, slider.kind)
+            assertEquals(42.0, slider.value)
+            assertEquals("householdRooftopPV", slider.infoKey)
+            assertEquals(
+                "Met deze slider kun je instellen...",
+                result.infoTexts["householdRooftopPV"],
+            )
         } finally {
             client.close()
             server.stop()

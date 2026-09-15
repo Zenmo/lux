@@ -274,6 +274,81 @@ class ApiServerTest {
     }
 
     @Test
+    fun getCatalogReturnsTypedCatalogue() {
+        // Wiring + serialization only: the mapper reads live values off the model, so a bare
+        // EnergyModel cannot exercise it (same as the company catalogue). Route shape is what is pinned.
+        val catalog = energy.lux.dto.CatalogResponse(
+            scenario = "Custom",
+            scenarios = listOf("Huidige situatie", "Custom"),
+            settings = energy.lux.dto.CatalogSettings(
+                timeStep_h = 0.25,
+                summerWeekNumber = 27,
+                winterWeekNumber = 3,
+                simDuration_h = 8760.0,
+                isPublicModel = false,
+                resultsUISelectedChartTypes_Energy = listOf("PROFILES"),
+                resultsUISelectedChartTypes_Economic = emptyList(),
+                resultsUISelectedChartTypes_Sustainability = emptyList(),
+                activeMapOverlayTypes = listOf("DEFAULT"),
+                source = mapOf("timeStep_h" to "model", "isPublicModel" to "project"),
+            ),
+            infoTexts = mapOf("curtailment" to "Met deze knop kun je curtailment aan of uit zetten."),
+            tabs = listOf(
+                energy.lux.dto.CatalogTab(
+                    id = "electricity",
+                    label = "Elektriciteit",
+                    groups = listOf(
+                        energy.lux.dto.CatalogGroup(
+                            id = "el_households",
+                            label = "Huizen",
+                            sliders = listOf(
+                                energy.lux.dto.CatalogSlider(
+                                    id = "household_rooftop_pv_pct",
+                                    label = "Zonnepanelen",
+                                    group = "el_households",
+                                    min = 10.0,
+                                    max = 100.0,
+                                    step = 1.0,
+                                    unit = "%",
+                                    kind = energy.lux.dto.CatalogInputKind.SLIDER,
+                                    value = 42.0,
+                                    infoKey = "householdRooftopPV",
+                                )
+                            ),
+                        )
+                    ),
+                )
+            ),
+        )
+        val energyModel = EnergyModel()
+        val session = object : energy.lux.service.SimulationSession(
+            energyModel,
+            energy.lux.uiservices.inputs.InputCatalog.forProject(
+                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build()
+            ),
+            "businesspark", false, "test",
+        ) {
+            override fun getCatalog(): energy.lux.dto.CatalogResponse = catalog
+        }
+        val handler = createHandler(
+            energy.lux.service.SessionRegistry(initialSessions = mapOf("businesspark" to session))
+        )
+
+        val response = handler(Request(GET, "/catalog?dataset=businesspark"))
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"scenario\":\"Custom\""), body)
+        assertTrue(body.contains("\"scenarios\":[\"Huidige situatie\",\"Custom\"]"), body)
+        assertTrue(body.contains("\"tabs\""), body)
+        assertTrue(body.contains("\"sliders\""), body)
+        assertTrue(body.contains("household_rooftop_pv_pct"), body)
+        assertTrue(body.contains("\"settings\""), body)
+        assertTrue(body.contains("\"infoTexts\""), body)
+        assertTrue(body.contains("\"source\""), body)
+    }
+
+    @Test
     fun getCompanyReturnsTypedCatalogue() {
         // Wiring + serialization only: a bare EnergyModel has no avgc_data, so the real mapper cannot
         // run here (same as the legacy path, which would NPE in roofPVPotential_kW). The mapper reads
