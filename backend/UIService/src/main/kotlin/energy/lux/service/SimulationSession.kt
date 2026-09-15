@@ -10,9 +10,12 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.utils.GISUtil
 import energy.lux.loader.GISBuilder
+import energy.lux.mapper.CapacitySharingMapper
 import energy.lux.mapper.CompanyMapper
 import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
+import energy.lux.uiservices.catalog.CapacitySharingCatalog
+import energy.lux.uiservices.catalog.CapacitySharingEffects
 import energy.lux.uiservices.catalog.CompanyCatalog
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.customgc.CustomGcService
@@ -34,7 +37,7 @@ open class SimulationSession(
     @JvmField var scenario: String = "Huidige situatie"
     @JvmField val appliedValues = LinkedHashMap<String, Double>()
     @JvmField val companyBaselines = LinkedHashMap<String, CompanyCatalog.Baseline>()
-    @JvmField val capacitySharingContracts = ArrayList<MutableMap<String, Any?>>()
+    @JvmField val capacitySharingContracts = ArrayList<CapacitySharingContract>()
 
     @JvmField val customGcs = CustomGcService()
 
@@ -277,6 +280,79 @@ open class SimulationSession(
             throw IllegalArgumentException("missing ids (query ?ids=a,b or POST body {\"ids\":[...]})")
         }
         resultsMapper.toCoop(em, ids)
+    }
+
+    /**
+     * The hub configurator's control metadata and contract state.
+     *
+     * See [energy.lux.endpoints.CapacitySharingGetEndpoint].
+     */
+    open fun getCapacitySharing(): CapacitySharingState = synchronized(this) {
+        CapacitySharingMapper.state(em, capacitySharingContracts)
+    }
+
+    /**
+     * The hub configurator's ONE action that changes the model: run the ported contract steps exactly
+     * as the source runs them, then ONE `f_runRapidSimulation`, then the fresh state.
+     *
+     * See [energy.lux.endpoints.CapacitySharingPostEndpoint]. Like a contract in the source, this is
+     * NOT undone: it stays on both connections until [clearCapacitySharingContracts]. The session
+     * scenario flips to `Custom`, as both source ActionCodes end in `f_setScenarioToCustom`.
+     *
+     * @throws IllegalArgumentException for a missing or unknown connection id
+     * @throws IllegalStateException for a missing connection, a connection picked twice (the source
+     * itself guards here) or an invalid radio index
+     * @throws CapacityCheckFailedException when the sender's capacity does not fit (answered 422)
+     */
+    open fun createCapacitySharingContract(request: CapacitySharingRequest): CapacitySharingMutation =
+        synchronized(this) {
+            val receiving = CapacitySharingCatalog.requireGc(em, request.receivingId)
+            val sending = CapacitySharingCatalog.requireGc(em, request.sendingId)
+            val arrays = CapacitySharingEffects.constructCapacitySharingArrays(
+                request.weekStart_h, request.weekEnd_h, request.weekCapacity_kW,
+                request.weekendDistinction,
+                request.weekendStart_h, request.weekendEnd_h, request.weekendCapacity_kW,
+            )
+            val check = CapacitySharingEffects.checkCapacitySharingContract(
+                receiving, sending, request.deliveryOrFeedin, arrays[0], arrays[1],
+            )
+            if (!check.ok()) throw CapacityCheckFailedException(check.message() ?: "contract does not fit")
+            CapacitySharingEffects.setCapacitySharingContract(
+                em, receiving, sending, request.deliveryOrFeedin, arrays[0], arrays[1],
+            )
+            val contract = CapacitySharingContract(
+                receivingId = receiving.p_gridConnectionID,
+                sendingId = sending.p_gridConnectionID,
+                deliveryOrFeedin = request.deliveryOrFeedin,
+                mode = CapacitySharingEffects.DELIVERY_OR_FEEDIN_OPTIONS[request.deliveryOrFeedin],
+                weekendDistinction = request.weekendDistinction,
+                weekCapacities_kW = arrays[0].toList(),
+                weekendCapacities_kW = arrays[1].toList(),
+            )
+            capacitySharingContracts.add(contract)
+            scenario = "Custom"
+            em.f_runRapidSimulation()
+            CapacitySharingMutation(
+                state = CapacitySharingMapper.state(em, capacitySharingContracts),
+                contract = contract,
+                results = resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues),
+            )
+        }
+
+    /**
+     * Remove every capacity-sharing contract, then one recompute.
+     *
+     * See [energy.lux.endpoints.CapacitySharingPostEndpoint].
+     */
+    open fun clearCapacitySharingContracts(): CapacitySharingMutation = synchronized(this) {
+        CapacitySharingEffects.removeAllCapacitySharingContracts(em)
+        capacitySharingContracts.clear()
+        scenario = "Custom"
+        em.f_runRapidSimulation()
+        CapacitySharingMutation(
+            state = CapacitySharingMapper.state(em, capacitySharingContracts),
+            results = resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues),
+        )
     }
 
     open fun getCustomGcs(id: String? = null): CustomGcResponse = synchronized(this) {

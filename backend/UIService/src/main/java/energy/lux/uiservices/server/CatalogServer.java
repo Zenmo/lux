@@ -28,9 +28,10 @@ import java.util.concurrent.*;
  *   <li>{@code GET  /catalog?dataset=businesspark|woonwijk} — slider metadata + current values + scenario list</li>
  *   <li>{@code POST /values?dataset=...} — body {@code {scenario?, values?}}; applies a whole batch, runs ONE
  *       {@code f_runRapidSimulation}, returns the {@code toUiJson} payload + {@code appliedValues}</li>
- *   <li>{@code GET/POST /capacity-sharing?dataset=...} — the hub configurator's control metadata + contract
- *       state (GET) and its one mutating action, create/clear a capacity-sharing contract (POST)</li>
  * </ul>
+ *
+ * <p>The migrated {@code /capacity-sharing} endpoint is served by the http4k server
+ * ({@code energy.lux.server.ApiServer}) and no longer registered here.
  *
  * This is a legacy class. New endpoints should be added through the http4k server.
  */
@@ -58,11 +59,10 @@ public final class CatalogServer {
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         server.createContext("/catalog", this::handleCatalog);
         server.createContext("/values", this::handleValues);
-        server.createContext("/capacity-sharing", this::handleCapacitySharing);
         server.setExecutor(Executors.newFixedThreadPool(4));
         server.start();
         System.out.println("[CatalogServer] listening on http://localhost:" + port
-                + "  (endpoints: /catalog /values /capacity-sharing"
+                + "  (endpoints: /catalog /values"
                 + " ; ?dataset=businesspark|woonwijk)");
     }
 
@@ -81,138 +81,60 @@ public final class CatalogServer {
     }
 
     /**
-     * {@code GET  /capacity-sharing?dataset=...} — the 8 live {@code gr_nfatoSettings} controls as data
-     * ({@link CapacitySharingCatalog#controls()}) plus the contracts this session created and the engine's own
-     * "any contract at all?" flag.
-     * <br>{@code POST /capacity-sharing?dataset=...} — the hub configurator's ONE mutating action, the headless
-     * equivalent of {@code button_confirmCapacitySharingContract} / {@code gr_removeCapacitySharingContracts}:
-     *
-     * <ul>
-     *   <li>{@code {action:"create", receivingId, sendingId, deliveryOrFeedin, weekStart_h, weekEnd_h,
-     *       weekCapacity_kW, weekendDistinction, weekendStart_h, weekendEnd_h, weekendCapacity_kW}} — runs the
-     *       ported wizard verbatim ({@link CapacitySharingEffects#constructCapacitySharingArrays} →
-     *       {@code checkCapacitySharingContract} → {@code setCapacitySharingContract}), then ONE
-     *       {@code f_runRapidSimulation}, then returns the fresh payload.</li>
-     *   <li>{@code {action:"clear"}} — {@link CapacitySharingEffects#removeAllCapacitySharingContracts} + one
-     *       recompute.</li>
-     * </ul>
-     *
-     * <p><b>The validation minefield, made answerable instead of fatal.</b> The source's own idiom is mixed:
-     * {@code f_checkCapacitySharingContract} THROWS {@code IllegalStateException} when the two GCs are null or
-     * identical, but shows an error screen when the capacity does not fit. Both are preserved — the throw is
-     * caught here and returned as {@code 400 {"error": <verbatim message>, "kind":"guard"}}, the check failure as
-     * {@code 422 {"error": <verbatim message>, "kind":"capacity"}}. Nothing is reworded: the frontend shows the
-     * engine's own sentence. Callers that never pick two buildings therefore get a friendly refusal, not a 500.
-     *
-     * <p><b>This mutation is not undone.</b> Unlike {@code /coop} (add-read-remove), a contract is real state on
-     * both connections and it stays until {@code action:"clear"}. That is the source's behaviour too, including
-     * the remake's flagged regression that a global reset no longer clears contracts (spec §Behavioral changes 1).
-     *
-     * <p><b>PROVISIONAL</b>, like {@code /geo}: the shape moves under Erik's API design (issue #2) and to the
-     * middle layer when Track K lands. Additive — no existing endpoint changed.
+     * G5-B5 — one trip-configurator write. Either {@code reset: true} (put every vehicle of this connection back
+     * on the trip tracker it had before any custom configuration) or a full grid for one vehicle class. A grid
+     * that is not 7&times;24, or a weekly distance that is not above zero, is refused by
+     * {@link TripConfiguration#confirm} with the source's own message — the caller sees the refusal instead of a
+     * silently ignored request. Marks the scenario Custom for the same reason every other company write does.
      */
-    @SuppressWarnings("unchecked")
-    private void handleCapacitySharing(HttpExchange ex) throws IOException {
-        if (preflight(ex)) return;
-        try {
-            SimulationSession s = sessions.getSession(datasetParam(ex));
-            if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
-                synchronized (s) {
-                    sendJson(ex, 200, mapper.writeValueAsString(capacitySharingState(s)));
-                }
-                return;
-            }
-            Map<String, Object> body = readJsonBody(ex);
-            String action = body.get("action") instanceof String a ? a : "create";
-            synchronized (s) {
-                if ("clear".equals(action)) {
-                    CapacitySharingEffects.removeAllCapacitySharingContracts(s.em);
-                    s.capacitySharingContracts.clear();
-                    // Both ActionCodes end in f_setScenarioToCustom; the server marks the same thing the manual
-                    // slider path marks (handleValues step 2) — the model no longer matches the named scenario.
-                    s.scenario = "Custom";
-                    s.em.f_runRapidSimulation();
-                    Map<String, Object> out = new LinkedHashMap<>(capacitySharingState(s));
-                    out.put("results", resultsPayload(s));
-                    sendJson(ex, 200, serializer.toJson(out));
-                    return;
-                }
-                if (!"create".equals(action)) {
-                    sendJson(ex, 400, "{\"error\":\"unknown action: " + action + " (use create|clear)\"}");
-                    return;
-                }
-
-                GridConnection receiving = CapacitySharingCatalog.requireGc(s.em, str(body.get("receivingId")));
-                GridConnection sending = CapacitySharingCatalog.requireGc(s.em, str(body.get("sendingId")));
-                int mode = (int) num(body.get("deliveryOrFeedin"), CapacitySharingEffects.BOTH);
-                boolean weekendDistinction = Boolean.TRUE.equals(body.get("weekendDistinction"));
-                // The source truncates the raw slider values with (int); the same cast happens here.
-                int weekStart = (int) num(body.get("weekStart_h"), 8);
-                int weekEnd = (int) num(body.get("weekEnd_h"), 20);
-                int weekCap = (int) num(body.get("weekCapacity_kW"), 100);
-                int weekendStart = (int) num(body.get("weekendStart_h"), 8);
-                int weekendEnd = (int) num(body.get("weekendEnd_h"), 20);
-                int weekendCap = (int) num(body.get("weekendCapacity_kW"), 100);
-
-                double[][] arrays = CapacitySharingEffects.constructCapacitySharingArrays(
-                        weekStart, weekEnd, weekCap, weekendDistinction, weekendStart, weekendEnd, weekendCap);
-                CapacitySharingEffects.CheckResult check = CapacitySharingEffects.checkCapacitySharingContract(
-                        receiving, sending, mode, arrays[0], arrays[1]);
-                if (!check.ok()) {
-                    sendJson(ex, 422, "{\"kind\":\"capacity\",\"error\":"
-                            + mapper.writeValueAsString(check.message()) + "}");
-                    return;
-                }
-                CapacitySharingEffects.setCapacitySharingContract(s.em, receiving, sending, mode, arrays[0], arrays[1]);
-
-                LinkedHashMap<String, Object> contract = new LinkedHashMap<>();
-                contract.put("receivingId", receiving.p_gridConnectionID);
-                contract.put("sendingId", sending.p_gridConnectionID);
-                contract.put("deliveryOrFeedin", mode);
-                contract.put("mode", CapacitySharingEffects.DELIVERY_OR_FEEDIN_OPTIONS.get(mode));
-                contract.put("weekendDistinction", weekendDistinction);
-                contract.put("weekCapacities_kW", arrays[0]);
-                contract.put("weekendCapacities_kW", arrays[1]);
-                s.capacitySharingContracts.add(contract);
-                s.scenario = "Custom"; // f_setScenarioToCustom, same convention as the manual slider path
-
-                s.em.f_runRapidSimulation();
-
-                Map<String, Object> out = new LinkedHashMap<>(capacitySharingState(s));
-                out.put("contract", contract);
-                out.put("results", resultsPayload(s));
-                sendJson(ex, 200, serializer.toJson(out));
-            }
-        } catch (IllegalStateException e) {
-            // The source's OWN guard (r.76-78): null or identical GCs. Verbatim message, friendly status.
-            sendJson(ex, 400, "{\"kind\":\"guard\",\"error\":" + mapper.writeValueAsString(e.getMessage()) + "}");
-        } catch (IllegalArgumentException e) {
-            sendJson(ex, 400, "{\"kind\":\"input\",\"error\":" + mapper.writeValueAsString(e.getMessage()) + "}");
-        } catch (Exception e) {
-            sendError(ex, e);
+    private static Map<String, Object> applyTripConfig(SimulationSession s, GridConnection gc, Map<?, ?> tc) {
+        LinkedHashMap<String, Object> out = new LinkedHashMap<>();
+        if (Boolean.TRUE.equals(tc.get("reset"))) {
+            int n = TripConfiguration.resetToOriginal(s.em, gc);
+            out.put("action", "reset");
+            out.put("vehiclesChanged", n);
+            if (n > 0) s.scenario = "Custom";
+            return out;
         }
+        OL_VehicleType type = OL_VehicleType.valueOf(String.valueOf(tc.get("vehicleType")).toUpperCase());
+        boolean[][] matrix = new boolean[TripConfiguration.DAYS][TripConfiguration.HOURS];
+        if (!(tc.get("matrix") instanceof List<?> rows) || rows.size() != TripConfiguration.DAYS) {
+            throw new IllegalArgumentException("tripConfig.matrix must be a 7 x 24 array of booleans");
+        }
+        for (int d = 0; d < TripConfiguration.DAYS; d++) {
+            if (!(rows.get(d) instanceof List<?> cols) || cols.size() != TripConfiguration.HOURS) {
+                throw new IllegalArgumentException("tripConfig.matrix row " + d + " must have 24 entries");
+            }
+            for (int h = 0; h < TripConfiguration.HOURS; h++) {
+                Object cell = cols.get(h);
+                matrix[d][h] = Boolean.TRUE.equals(cell) || (cell instanceof Number n && n.intValue() != 0);
+            }
+        }
+        double km = num(tc.get("weeklyTravelDistance_km"), 0);
+        boolean dailyDistinction = Boolean.TRUE.equals(tc.get("dailyDistinction"));
+        Set<OL_Days> activeDays = new LinkedHashSet<>();
+        if (tc.get("activeDays") instanceof List<?> days) {
+            for (Object d : days) {
+                if (d != null) activeDays.add(OL_Days.valueOf(String.valueOf(d).toUpperCase()));
+            }
+        }
+        if (activeDays.isEmpty()) activeDays.addAll(List.of(OL_Days.values()));
+
+        int n = TripConfiguration.confirm(s.em, gc, type, matrix, km, dailyDistinction, activeDays);
+        s.scenario = "Custom";
+        out.put("action", "confirm");
+        out.put("vehicleType", type.toString());
+        out.put("vehiclesChanged", n);
+        out.put("weeklyTravelDistance_km", km);
+        return out;
     }
 
-    /** Control metadata + the contracts this session created + the engine's own has-any-contract flag. */
-    private Map<String, Object> capacitySharingState(SimulationSession s) {
-        LinkedHashMap<String, Object> out = new LinkedHashMap<>();
-        out.put("controls", CapacitySharingCatalog.controls());
-        out.put("receivingPrompt", CapacitySharingEffects.RECEIVING_GC_PROMPT);
-        out.put("contracts", new ArrayList<>(s.capacitySharingContracts));
-        // Engine-derived, not session-derived — deliberately better than the remake, which shows/hides the
-        // "Verwijder alles" chip from a session flag and so hides it after a reload even when contracts exist.
-        out.put("hasContracts", CapacitySharingEffects.hasAnyCapacitySharingContract(s.em));
-        List<Object> parties = new ArrayList<>();
-        for (Map<String, Object> c : s.capacitySharingContracts) {
-            LinkedHashMap<String, Object> pair = new LinkedHashMap<>();
-            pair.put("receiving", CapacitySharingCatalog.capacityPicture(
-                    CapacitySharingCatalog.requireGc(s.em, String.valueOf(c.get("receivingId")))));
-            pair.put("sending", CapacitySharingCatalog.capacityPicture(
-                    CapacitySharingCatalog.requireGc(s.em, String.valueOf(c.get("sendingId")))));
-            parties.add(pair);
+    /** The dataset's connection with this id, or {@code null}. */
+    private static GridConnection findConnection(EnergyModel em, String id) {
+        for (GridConnection gc : em.c_gridConnections) {
+            if (gc.p_gridConnectionID.equals(id)) return gc;
         }
-        out.put("flows", parties);
-        return out;
+        return null;
     }
 
     private static String str(Object o) {

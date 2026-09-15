@@ -4,6 +4,11 @@ import energy.lux.dto.Buildings3dResponse
 import energy.lux.dto.CompanyRequest
 import energy.lux.dto.CompanyResponse
 import energy.lux.dto.CompanyUpdateResponse
+import energy.lux.dto.CapacitySharingMutation
+import energy.lux.dto.CapacitySharingPostResponse
+import energy.lux.dto.CapacitySharingRefusal
+import energy.lux.dto.CapacitySharingRequest
+import energy.lux.dto.CapacitySharingState
 import energy.lux.dto.CoopRequest
 import energy.lux.dto.CoopResponse
 import energy.lux.dto.CustomGcRequest
@@ -251,6 +256,7 @@ abstract class LuxClient<T : RapidRunResult>(
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
         }
+
         return json.decodeFromString(CompanyResponse.serializer(), response.bodyAsText())
     }
 
@@ -301,6 +307,79 @@ abstract class LuxClient<T : RapidRunResult>(
             throw Exception("HTTP error! status: ${response.status}")
         }
         return json.decodeFromString(CompanyUpdateResponse.serializer(), response.bodyAsText())
+    }
+
+    /**
+     * The hub configurator's control metadata and contract state.
+     * See [energy.lux.endpoints.CapacitySharingGetEndpoint].
+     */
+    suspend fun fetchCapacitySharing(dataset: String): CapacitySharingState {
+        val response = http.request("$baseUrl/capacity-sharing") {
+            parameter("dataset", dataset)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+
+        return json.decodeFromString(CapacitySharingState.serializer(), response.bodyAsText())
+    }
+
+    /**
+     * Set up a capacity-sharing contract: check the form and create the contract, then one rapid run.
+     * See [energy.lux.endpoints.CapacitySharingPostEndpoint].
+     *
+     * Takes the whole [CapacitySharingRequest] instead of one parameter per field. From JavaScript,
+     * build it with `capacitySharingRequestFromJs` (see `shared/jsMain`), which reads a plain object —
+     * a plain object passed straight in would not survive the Kotlin/JS boundary.
+     *
+     * Unlike the other POST methods, this one does NOT throw when the engine rejects the request
+     * (400/422). The rejection travels back as data — `ok:false` with the engine's own `kind` and
+     * sentence — so the caller can show it directly.
+     */
+    suspend fun createCapacitySharingContract(
+        dataset: String,
+        request: CapacitySharingRequest,
+    ): CapacitySharingPostResponse = postCapacitySharing(dataset, request.copy(action = "create"))
+
+    /**
+     * Remove every capacity-sharing contract, then one recompute.
+     * See [energy.lux.endpoints.CapacitySharingPostEndpoint].
+     */
+    suspend fun clearCapacitySharingContracts(dataset: String): CapacitySharingPostResponse =
+        postCapacitySharing(dataset, CapacitySharingRequest(action = "clear"))
+
+    private suspend fun postCapacitySharing(
+        dataset: String,
+        body: CapacitySharingRequest,
+    ): CapacitySharingPostResponse {
+        val response = http.request("$baseUrl/capacity-sharing") {
+            method = HttpMethod.Post
+            parameter("dataset", dataset)
+            contentType(ContentType.Application.Json)
+            setBody(body.toJsonString())
+        }
+        val text = response.bodyAsText()
+        if (response.status.isSuccess()) {
+            val mutation = json.decodeFromString(CapacitySharingMutation.serializer(), text)
+            return CapacitySharingPostResponse(
+                ok = true,
+                status = response.status.value,
+                state = mutation.state,
+                contract = mutation.contract,
+                results = mutation.results,
+            )
+        }
+        val refusal = try {
+            json.decodeFromString(CapacitySharingRefusal.serializer(), text)
+        } catch (_: Exception) {
+            null
+        }
+        return CapacitySharingPostResponse(
+            ok = false,
+            status = response.status.value,
+            kind = refusal?.kind ?: "unknown",
+            error = refusal?.error ?: "HTTP error! status: ${response.status}",
+        )
     }
 
     /** See [energy.lux.endpoints.Buildings3dEndpoint]. Only call this when the 3D view is actually on. */
