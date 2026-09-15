@@ -23,6 +23,8 @@
 
   let {
     catalog,
+    /** Project override for the Electricity tab only; see `overridePages` below. */
+    inputTabs = undefined,
     sliderValues = $bindable(),
     oninput,
     onscenario,
@@ -129,14 +131,14 @@
   const BLOCK_STARTS_AT_SLIDER = new Set(['company_vans_electric_pct'])
   const LOCAL_SECTION_PAGE = 'el_collective'
 
-  const CUSTOM_GC_TAB = 'electricity'
+  const ELECTRICITY_TAB_ID = 'electricity'
   const CUSTOM_GC_PAGE_TITLE = {
     SOLARFARM: () => t('customgc.page.SOLARFARM'),
     WINDFARM: () => t('customgc.page.WINDFARM'),
     BATTERY: () => t('customgc.page.BATTERY'),
   }
   const customGcPage = $derived(
-    customGcSettings && current?.id === CUSTOM_GC_TAB
+    customGcSettings && current?.id === ELECTRICITY_TAB_ID
       ? {
         id: `customgc:${customGcSettings.id}`,
         label: (CUSTOM_GC_PAGE_TITLE[customGcSettings.kind] ?? (() => customGcSettings.name))(),
@@ -144,8 +146,37 @@
       }
       : null)
 
-  let pageIndex = $state(0)
-  const pages = $derived.by(() => {
+  // Flat id -> slider def map, built once from the catalog (also used by the scenario-slot registration
+  // below).
+  const sliderDefs = $derived.by(() => {
+    /** @type {Record<string, any>} */
+    const out = {}
+    for (const tab of catalog.tabs ?? []) for (const g of tab.groups ?? []) for (const s of g.sliders ?? []) out[s.id] = s
+    return out
+  })
+
+  // Replaces the catalog's grouped/paged Electricity sliders with one page from `sliderIds`, still
+  // followed by the custom-GC settings page when one applies (same as defaultPages below) so a
+  // self-drawn asset's settings stay reachable under an override. Falls back to null — and so to
+  // defaultPages — when every id fails to resolve, rather than rendering a permanently blank tab.
+  const overridePages = $derived.by(() => {
+    const tab = inputTabs?.[ELECTRICITY_TAB_ID]
+    if (!tab) return null
+    const sliders = []
+    for (const id of tab.sliderIds) {
+      const def = sliderDefs[id]
+      if (!def) { console.error(`inputTabs.${ELECTRICITY_TAB_ID}: slider "${id}" not found in the current catalog`); continue }
+      sliders.push(def)
+    }
+    if (sliders.length === 0) return null
+    const page = { id: `inputTabs:${ELECTRICITY_TAB_ID}`, label: tab.label, sliders }
+    return customGcPage ? [page, customGcPage] : [page]
+  })
+
+  // The normal, catalog-driven pages for the active tab: one per group, plus any placeholder group not
+  // yet served, plus the custom-GC settings page when one applies. This is what every tab uses, unless
+  // `overridePages` above replaces it.
+  const defaultPages = $derived.by(() => {
     const real = current?.groups ?? []
     const extra = real.length === 0
       ? []
@@ -153,25 +184,31 @@
     const base = extra.length ? [...real, ...extra] : real
     return customGcPage ? [...base, customGcPage] : base
   })
-  const page = $derived(pages[Math.min(pageIndex, pages.length - 1)])
-  const pageNumber = $derived(pages.length ? Math.min(pageIndex, pages.length - 1) + 1 : 0)
-  function nextPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) + 1) % pages.length }
-  function previousPage() { if (pages.length) pageIndex = (Math.min(pageIndex, pages.length - 1) - 1 + pages.length) % pages.length }
+
+  let pageIndex = $state(0)
+  const pagesInCurrentTab = $derived.by(() => {
+    if (current?.id === ELECTRICITY_TAB_ID && overridePages) return overridePages
+    return defaultPages
+  })
+  const page = $derived(pagesInCurrentTab[Math.min(pageIndex, pagesInCurrentTab.length - 1)])
+  const pageNumber = $derived(pagesInCurrentTab.length ? Math.min(pageIndex, pagesInCurrentTab.length - 1) + 1 : 0)
+  function nextPage() { if (pagesInCurrentTab.length) pageIndex = (Math.min(pageIndex, pagesInCurrentTab.length - 1) + 1) % pagesInCurrentTab.length }
+  function previousPage() { if (pagesInCurrentTab.length) pageIndex = (Math.min(pageIndex, pagesInCurrentTab.length - 1) - 1 + pagesInCurrentTab.length) % pagesInCurrentTab.length }
 
   // Picking a self-drawn asset on the map opens ITS page, wherever the rail happens to be: the settings
   // group lives on the electricity tab, so bring the rail there first — leaving the hub type if that is
-  // what is showing. The jump to the page itself is the effect below, which can only run once `pages`
-  // has been recomputed for the new tab; hence two effects rather than one.
+  // what is showing. The jump to the page itself is the effect below, which can only run once
+  // `pagesInCurrentTab` has been recomputed for the new tab; hence two effects rather than one.
   let switchedTabForCustomGcId = $state(null)
   $effect(() => {
     const id = customGcSettings?.id ?? null
     if (id === switchedTabForCustomGcId) return
     switchedTabForCustomGcId = id
     if (!id) return
-    if (!catalog.tabs?.some((tab) => tab.id === CUSTOM_GC_TAB)) return
+    if (!catalog.tabs?.some((tab) => tab.id === ELECTRICITY_TAB_ID)) return
     if (ehubSelected) onehub?.(false)
-    if (untrack(() => activeTab) !== CUSTOM_GC_TAB) {
-      activeTab = CUSTOM_GC_TAB
+    if (untrack(() => activeTab) !== ELECTRICITY_TAB_ID) {
+      activeTab = ELECTRICITY_TAB_ID
       pageIndex = 0
     }
   })
@@ -180,7 +217,7 @@
   let shownCustomGcPageId = $state(null)
   $effect(() => {
     const id = customGcPage?.id ?? null
-    const lastIndex = Math.max(0, pages.length - 1)
+    const lastIndex = Math.max(0, pagesInCurrentTab.length - 1)
     if (id === shownCustomGcPageId) return
     if (id) {
       if (shownCustomGcPageId === null) pageIndexBeforeCustomGc = untrack(() => pageIndex)
@@ -202,12 +239,6 @@
   // saved slot accepts, skips (missing) or skips (out of range) each value here — never clamps
   // silently. Values are written one `oninput` call at a time; App debounces them into a single
   // POST /values.
-  const sliderDefs = $derived.by(() => {
-    /** @type {Record<string, any>} */
-    const out = {}
-    for (const tab of catalog.tabs ?? []) for (const g of tab.groups ?? []) for (const s of g.sliders ?? []) out[s.id] = s
-    return out
-  })
   $effect(() => {
     registerScenarioSource({
       read: () => ({ scenario: catalog?.scenario ?? null, values: { ...sliderValues } }),
@@ -304,9 +335,10 @@
     <TypeTabs tabs={typeTabs} active={activeType} ariaLabel={t('controls.typeAria')}
               idPrefix="subj-tab" controls="subj-panel" testid="z1-types" onpick={pickTypeTab} />
 
-    <!-- Pager: arrow · "Page i/n" · arrow — hidden when the tab has one page or none. -->
-    {#if !ehubSelected && pages.length > 1}
-      <PagerControl page={pageNumber} total={pages.length} onprevious={previousPage} onnext={nextPage}
+    <!-- Pager: arrow · "Page i/n" · arrow — hidden when the tab has one page or none. Sits between the
+         type buttons and the card. -->
+    {#if !ehubSelected && pagesInCurrentTab.length > 1}
+      <PagerControl page={pageNumber} total={pagesInCurrentTab.length} onprevious={previousPage} onnext={nextPage}
           previousLabel={t('controls.page.previous')} nextLabel={t('controls.page.next')} prefix={t('controls.page.prefix')} />
     {/if}
   </section>
