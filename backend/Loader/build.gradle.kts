@@ -2,15 +2,13 @@ plugins {
     id("java-library")
 }
 
-repositories {
-    mavenCentral()
-}
-
 dependencies {
     api(project(":Engine"))
 
-    implementation(files("libs/vallum-main-863-c779e37-all.jar"))
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.17.1")
+    implementation("com.zenmo:vallum:main-940-696bd74:all")
+    implementation("com.zenmo:bag:0.0.2")
+    implementation("org.locationtech.jts:jts-core:1.20.0")
+    implementation("tools.jackson.core:jackson-databind:3.2.2")
     implementation("org.apache.poi:poi:5.2.5")
     implementation("org.apache.poi:poi-ooxml:5.2.5")
 

@@ -6,6 +6,7 @@ import static java.lang.Math.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
+import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.actors.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.datastructures.*;
@@ -384,9 +385,9 @@ public class EnergyModel extends Agent {
     // @author: Gillis
     public boolean b_parallelizeGridConnections;
     public double p_tempForecastTime_h;
-    public TextFile p_truckTripsCsv;
-    public TextFile p_householdTripsCsv;
-    public TextFile p_cookingPatternCsv;
+    @JsonIgnore public TextFile p_truckTripsCsv;
+    @JsonIgnore public TextFile p_householdTripsCsv;
+    @JsonIgnore public TextFile p_cookingPatternCsv;
     public J_AVGC_data avgc_data;
     // Schakelaar om optionele visualisatie-agent te creëren.
     //
@@ -469,8 +470,7 @@ public class EnergyModel extends Agent {
     // I_HeatingManagement x =
     // c_defaultHeatingStrategies.get(t).getDeclaredConstructor(GridConnection.class,
     // OL_GridConnectionHeatingType.class).newInstance(gc, heatingType);
-    public LinkedHashMap<Triple<OL_GridConnectionHeatingType, Boolean, Boolean>, Class<? extends I_HeatingManagement>> c_defaultHeatingStrategies =
-            new LinkedHashMap<>();
+    @JsonIgnore public LinkedHashMap<Triple<OL_GridConnectionHeatingType, Boolean, Boolean>, Class<? extends I_HeatingManagement>> c_defaultHeatingStrategies = new LinkedHashMap<>();
 
     // ---- AdditionalClassCode ----
     public OL_ResultScope getScope() {
@@ -727,6 +727,7 @@ public class EnergyModel extends Agent {
     }
 
     private void f_initializeForecasts() {
+        c_forecasts.clear();
         pf_ambientTemperature_degC = new J_ProfileForecaster(
                 null,
                 pp_ambientTemperature_degC,
@@ -1704,6 +1705,9 @@ public class EnergyModel extends Agent {
         allGridConnections.addAll(c_pausedGridConnections);
 
         allGridConnections.forEach(gc -> gc.f_startAfterDeserialisation(p_timeParameters, p_timeVariables));
+        for (GridNode GN : c_gridNodeExecutionList) {
+            GN.f_initializeGridnode();
+        }
         // Initialize time and date
         // v_hourOfYearStart=hourOfYearPerMonth[getMonth()] + (getDayOfMonth()-1)*24;
         v_timeStepsElapsed = 0;

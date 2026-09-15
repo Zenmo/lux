@@ -5,8 +5,6 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import energy.lux.engine.*;
 import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.dataclasses.J_TimeVariables;
@@ -18,14 +16,6 @@ import java.util.*;
 /**
  * J_AggregatorBatteryManagementCollectiveSelfConsumption_batterySize
  */
-@JsonAutoDetect(
-        //
-fieldVisibility = Visibility.ANY,
-        getterVisibility = Visibility.NONE,
-        isGetterVisibility = Visibility.NONE,
-        setterVisibility = Visibility.NONE,
-        creatorVisibility = Visibility.NONE
-        )
 public class J_AggregatorBatteryManagementCollectiveSelfConsumption_batterySize
         implements I_AggregatorBatteryManagement
 {

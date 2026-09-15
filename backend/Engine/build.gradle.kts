@@ -2,16 +2,12 @@ plugins {
     id("java-library")
 }
 
-repositories {
-    mavenCentral()
-}
-
 dependencies {
     api(project(":anylogicstub"))
     api("org.apache.commons:commons-lang3:3.12.0")
 
-    // Only used inside engine (Jackson annotations); consumers that need Jackson declare it themselves.
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.17.1")
+    api("tools.jackson.core:jackson-databind:3.2.2")
+    api("com.fasterxml.jackson.core:jackson-annotations:2.22")
 
     compileOnly("org.projectlombok:lombok:1.18.42")
     annotationProcessor("org.projectlombok:lombok:1.18.42")

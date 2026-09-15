@@ -1,5 +1,5 @@
 package energy.lux.uiservices.server;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.*;
 import energy.lux.engine.*;
 import energy.lux.engine.gridconnections.GridConnection;

@@ -1,5 +1,8 @@
 package energy.lux.engine.gis;
 
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
+
 /**
  * One roof plane of a building, as measurements rather than shape.
  *
@@ -13,6 +16,7 @@ package energy.lux.engine.gis;
  * tilt per plane — three numbers, no polygon. 3DBAG hands all three over already computed
  * (b3_azimut, b3_hellingshoek), so deriving them from geometry would be work done twice.
  */
+@JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class RoofSurface {
 
     /** True surface area of the plane, holes already subtracted. Tilted area, not its footprint.
