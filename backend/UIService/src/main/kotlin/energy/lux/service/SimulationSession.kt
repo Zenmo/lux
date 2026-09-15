@@ -28,12 +28,19 @@ import energy.lux.uiservices.scenarios.TripConfiguration
  * All calls of the API for a specific [EnergyModel] should go through this class
  * or a subclass of [SimulationSession].
  */
-open class SimulationSession(
+open class SimulationSession
+@JvmOverloads
+constructor(
     @JvmField var em: EnergyModel,
     @JvmField var catalog: InputCatalog,
     @JvmField val dataset: String,
     @JvmField val residential: Boolean,
     @JvmField val label: String,
+    /**
+     * Loads a fresh model and its catalog for a scenario that must be applied to a fresh model.
+     * Null for sessions that cannot reload; only consulted for non-residential scenarios.
+     */
+    private val reloadForScenario: ((String) -> Pair<EnergyModel, InputCatalog>)? = null,
 ) {
     @JvmField var scenario: String = "Huidige situatie"
     @JvmField val appliedValues = LinkedHashMap<String, Double>()
@@ -45,6 +52,61 @@ open class SimulationSession(
     private val resultsMapper = ResultsMapper()
 
     fun scenarioLabel(): String = "$label - $scenario (elektriciteit)"
+
+    /**
+     * Apply a [ValuesRequest] to this session and answer with the recomputed results, or — with
+     * [recompute] false — the engine's own slider standings without running the year.
+     *
+     * A scenario selection applies that scenario's presets first; explicit values apply on top and
+     * flip the session to `Custom`. A non-residential scenario is delta-based and only faithful on a
+     * fresh model, so it goes through [reloadForScenario] and drops everything that belonged to the
+     * replaced model; a residential one applies in place. The year is never skipped when the model was
+     * reloaded, since a fresh model has no results to report.
+     *
+     * See [energy.lux.endpoints.ValuesEndpoint].
+     */
+    open fun updateValues(request: ValuesRequest, recompute: Boolean): ValuesResult = synchronized(this) {
+        var modelWasReloaded = false
+        val requestedScenario = request.scenario
+        if (!requestedScenario.isNullOrBlank()) {
+            scenario = requestedScenario
+            if (requestedScenario != CUSTOM_SCENARIO) {
+                if (residential) {
+                    customGcs.removeAll(em)
+                    catalog.applyScenario(em, requestedScenario)
+                } else {
+                    val (fresh, freshCatalog) = reloadForScenario?.invoke(requestedScenario)
+                        ?: throw IllegalStateException("this session cannot reload for a scenario")
+                    em = fresh
+                    catalog = freshCatalog
+                    modelWasReloaded = true
+                    // Manual edits, company baselines and capacity-sharing contracts all referenced the
+                    // replaced model, so none of them survive a fresh load.
+                    appliedValues.clear()
+                    companyBaselines.clear()
+                    capacitySharingContracts.clear()
+                    customGcs.forget()
+                }
+            }
+        }
+        if (request.values.isNotEmpty()) {
+            catalog.applyValues(em, request.values)
+            appliedValues.putAll(request.values)
+            scenario = CUSTOM_SCENARIO
+        }
+        if (!recompute && !modelWasReloaded) {
+            ValuesResult.Applied(
+                ValuesAppliedResponse(
+                    scenario = scenario,
+                    values = catalog.currentValues(em),
+                    ranges = catalog.currentRanges(em).mapValues { it.value.toList() },
+                )
+            )
+        } else {
+            em.f_runRapidSimulation()
+            ValuesResult.Recomputed(getResults())
+        }
+    }
 
     open fun getSimulationResult(): RapidRunResult = DefaultRapidRunResult(
         totalEnergyConsumed_MWh = em.v_totalEnergyConsumed_MWh,
@@ -60,13 +122,13 @@ open class SimulationSession(
      * `GET /results`, which calls it too. The fourth, a grid node, has no rapid-run object at all and
      * answers only the two blocks its own metering carries — see [nodeResults].
      *
-     * Nothing is recomputed at any scope. `synchronized` on this session is the same guard `CatalogServer`
-     * takes around a run, so a read cannot land halfway through one — and it is what makes the coop scope
+     * Nothing is recomputed at any scope. `synchronized` on this session is the same guard every write takes
+     * around a run, so a read cannot land halfway through one — and it is what makes the coop scope
      * safe, since that one briefly adds an aggregate to the model and removes it again.
      *
      * `scenarioLabel()` decorates for a chart title ("Bedrijventerrein - Custom (elektriciteit)"); the panel
      * compares against the scenario NAME to decide whether to show deltas, so [scenario] is what travels —
-     * the same substitution `CatalogServer.resultsPayload` makes.
+     * the same substitution the `GET /results` path makes.
      *
      * @throws IllegalArgumentException for an unknown connection or node id, or a coop of fewer than two
      *         connections
@@ -836,6 +898,8 @@ open class SimulationSession(
 
         /** The same literal `toUiMap` writes, so every scope reports the same engine build. */
         const val ENGINE_VERSION = "zero-headless-phase2"
+
+        const val CUSTOM_SCENARIO = "Custom"
 
         private val ASSET_SHAPES = setOf(
             OL_GISObjectType.CHARGER,

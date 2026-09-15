@@ -40,7 +40,7 @@ data class GeoConnection(
     val regionId: String? = null,
     val gisType: String? = null,
     val active: Boolean? = null,
-    /** Rings as `[lat, lon]` pairs — same wire shape as CatalogServer. */
+    /** Rings as `[lat, lon]` pairs. */
     val polygons: List<List<List<Double>>> = emptyList(),
 )
 
@@ -53,7 +53,7 @@ data class GeoBuilding(
     val lat: Double,
     val lon: Double,
     val roofSurfaceArea_m2: Double,
-    /** Ring as `[lat, lon]` pairs — same wire shape as CatalogServer. */
+    /** Ring as `[lat, lon]` pairs. */
     val polygon: List<List<Double>>? = null,
     val gridConnectionIds: List<String> = emptyList(),
 )
@@ -80,7 +80,7 @@ data class GeoRegion(
     val type: String?,
     val lat: Double,
     val lon: Double,
-    /** Ring as `[lat, lon]` pairs — same wire shape as CatalogServer. */
+    /** Ring as `[lat, lon]` pairs. */
     val polygon: List<List<Double>>? = null,
     val membership: String,
     val gridConnectionIds: List<String> = emptyList(),

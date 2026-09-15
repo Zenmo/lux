@@ -1080,9 +1080,10 @@
 
   // One re-read point instead of five. `data` gets a NEW object on every recompute (load, slider,
   // scenario, company change, capacity sharing), so that object IS the "the engine has computed" signal
-  // every write path funnels through. Both servers share the same in-process engine, so what POST
-  // /values just returned is already available here. Without a live engine there is no typesafe API:
-  // `data` is the static snapshot, which shares the same field names and passes through unchanged.
+  // every write path funnels through. The API server and every write route share the same in-process
+  // engine, so what POST /values just returned is already available here. Without a live engine there is
+  // no typesafe API: `data` is the static snapshot, which shares the same field names and passes through
+  // unchanged.
   //
   // The column keeps showing its previous numbers until this read lands, even though `busy` already
   // clears when POST /values finishes — so the "computing" indicator stays up until the column has its
@@ -1344,7 +1345,7 @@
   // --- STAGED INPUTS. Touching a slider or picking a scenario no longer runs the engine: every edit is
   // collected here and nothing reaches the model until the results column's Calculate band is pressed.
   // That sends ONE POST /values {scenario?, values?} — the server applies the scenario's presets first and
-  // the manual values on top, then does a single batched rapid run (CatalogServer.handleValues step 3).
+  // the manual values on top, then does a single batched rapid run (SimulationSession.updateValues).
   let stagedValues = $state({})     // sliderId -> value, waiting for the Calculate band
   let stagedScenario = $state(null) // scenario name, waiting for the same press
   const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
@@ -1438,7 +1439,7 @@
     if (Object.keys(stagedValues).length > 0) body.values = stagedValues
     busy = true
     try {
-      // An empty body is a deliberate re-run: step 3 of handleValues recomputes whatever the model holds.
+      // An empty body is a deliberate re-run: the values handler recomputes whatever the model holds.
       const response = await postValues(dataset, body)
       data = response
       // No captureBaseline call here: `data = response` above is exactly the signal the `results` $effect
