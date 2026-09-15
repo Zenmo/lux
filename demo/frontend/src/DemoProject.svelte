@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { App } from 'lux-frontend'
+  import { App, ElectricitySliderIds } from 'lux-frontend'
   import type { InputTab } from 'lux-frontend'
   import DemoLogo from './DemoLogo.svelte'
 
@@ -9,18 +9,18 @@
     label: 'Demo Electricity',
     icon: 'bolt',
     sliderIds: [
-      'household_rooftop_pv_pct',
-      'household_batteries_pct',
-      'household_electric_cooking_pct',
-      'household_curtailment',
-      'household_demand_increase_pct',
-      'large_scale_pv_ha',
-      'large_scale_wind_mw',
-      'grid_batteries_mwh',
-      'grid_curtailment',
-      'company_rooftop_pv_pct',
-      'company_demand_reduction_pct',
-      'company_curtailment',
+      ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT,
+      ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT,
+      ElectricitySliderIds.HOUSEHOLD_ELECTRIC_COOKING_PCT,
+      ElectricitySliderIds.HOUSEHOLD_CURTAILMENT,
+      ElectricitySliderIds.HOUSEHOLD_DEMAND_INCREASE_PCT,
+      ElectricitySliderIds.LARGE_SCALE_PV_HA,
+      ElectricitySliderIds.LARGE_SCALE_WIND_MW,
+      ElectricitySliderIds.GRID_BATTERIES_MWH,
+      ElectricitySliderIds.GRID_CURTAILMENT,
+      ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT,
+      ElectricitySliderIds.COMPANY_DEMAND_REDUCTION_PCT,
+      ElectricitySliderIds.COMPANY_CURTAILMENT,
     ],
   }
 </script>
