@@ -334,6 +334,15 @@
   --lux-accent-subtle: rgba(0, 126, 132, 0.20);  /* selectie-achtergrond */
   --lux-accent-border: rgba(58, 172, 177, 0.45);
 
+  /* Building types of the DEFAULT map layer (lib/map/buildingTypes.ts): three teal shades whose contrast
+     against the basemap rises from house to generic company to detailed company, in both themes. They
+     differ in lightness, so they stay apart without hue; the legend adds the name and the count.
+     Measured as the map paints them, at 0.62 fill opacity over the dark raster #0a0d12: 2.21 / 3.90 /
+     6.51:1, closest pair 1.67:1 and 58.7 deuteranopia apart. */
+  --lux-map-building-house: #007e84;
+  --lux-map-building-generic-company: #4dbcc0;
+  --lux-map-building-detailed-company: #c2f2f0;
+
   --lux-highlight: #fcc200;
   --lux-highlight-subtle: rgba(252, 194, 0, 0.14);
 
@@ -451,7 +460,8 @@
          object with it — de pand-vulling (2D), de extrusie (3D), het dak (3D+) en de trafoknoop (the
          vangnet-stip was on this list until #157 removed that layer) — and each of those keeps a shape
          cue next to the colour, which is what the "always with an outline as well" note above asks for.
-         The other five still have no consumer. --- */
+         --lux-map-other paints the buildings the DEFAULT map layer finds no building type for. The other
+         four still have no consumer. --- */
   --lux-map-detailed: #aecbff;
   --lux-map-other: #5a6068;
   --lux-map-marker: #3fbf63;
@@ -561,6 +571,13 @@
   --lux-accent-subtle: rgba(0, 126, 132, 0.10);
   --lux-accent-border: rgba(0, 126, 132, 0.35);
   --lux-on-accent: #ffffff;     /* zie dark-blok: één plek beslist wit-op-accent (4.86:1) */
+
+  /* Building types of the DEFAULT map layer, in the same order as in dark, so on the light raster #dfe4ea
+     the shades darken. At 0.62 fill opacity: 1.24 / 2.24 / 3.96:1, closest pair 1.77:1 and 75.6
+     deuteranopia apart. */
+  --lux-map-building-house: #84cdcf;
+  --lux-map-building-generic-company: #007e84;
+  --lux-map-building-detailed-company: #002f32;
 
   /* highlight was #a87c00 — measured 3.79:1 on --lux-surface, the 6th and last AA failure the E0
      audit listed. Darkened one step, same hue; measured now: 4.83 surface-2 / 5.14 bg / 5.61 surface. */

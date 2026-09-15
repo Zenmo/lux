@@ -30,8 +30,8 @@
 //
 // THIS FILE HOLDS NO COLOURS (26 Jul). It used to declare 28 hex literals — VIRIDIS_5, VIRIDIS_3, VIRIDIS_7,
 // OKABE_ITO, CONGESTION_COLORS, OVERLAY_UNKNOWN_COLOR — plus a `color` field on every bucket. Since
-// lib/map/overlayPalette.ts landed, NOTHING read them: MapView.svelte and MapOverlayStrip.svelte both look the
-// colour up by (layer, rank) in that table, whose values live in lux/dataviz-tokens.css. The literals here had
+// lib/map/overlayPalette.ts landed, NOTHING read them: MapView.svelte looks the colour up by (layer, rank) in
+// that table, whose values live in lux/dataviz-tokens.css. The literals here had
 // already drifted — CONGESTION_COLORS still held the pre-E1 ramp, whose #eab308/#f59e0b pair measures 11.6
 // deuteranopia distance against the 168.2 of the shipped pair — so a reader who trusted them was reading a
 // colour the map has not painted for weeks. They are deleted rather than repointed: one table owns the
@@ -84,8 +84,8 @@ export interface OverlayDef {
   readonly requiresResults: boolean
   /** In which project types the FALLBACK add-order includes it (§3.2 step 2). */
   readonly inFallbackFor: readonly ProjectType[]
-  /** Where the numbers come from — or, for an unserved overlay, what is missing. */
-  readonly sourceNoteKey: LabelKey
+  /** Where the numbers come from — or, for an unserved overlay, what is missing. DEFAULT has none. */
+  readonly sourceNoteKey: LabelKey | null
 }
 
 /**
@@ -94,7 +94,7 @@ export interface OverlayDef {
  */
 export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
   { id: 'DEFAULT', labelKey: 'map.overlay.default', imageIndex: 0, icon: 'default', served: true,
-    requiresResults: false, inFallbackFor: ['BUSINESSPARK', 'RESIDENTIAL'], sourceNoteKey: 'map.overlay.default.note' },
+    requiresResults: false, inFallbackFor: ['BUSINESSPARK', 'RESIDENTIAL'], sourceNoteKey: null },
   { id: 'ELECTRICITY_CONSUMPTION', labelKey: 'map.overlay.electricityConsumption', imageIndex: 1, icon: 'consumption',
     served: true, requiresResults: true, inFallbackFor: ['BUSINESSPARK', 'RESIDENTIAL'],
     sourceNoteKey: 'map.overlay.electricityConsumption.note' },
