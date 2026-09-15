@@ -201,8 +201,8 @@ export const LABELS = {
   'filter.button.manualDone': { nl: 'Selectie voltooien', en: 'Finish selection' },
   /** remake — button_removeManualSelection */
   'filter.button.clearManual': { nl: 'Wis handmatige selectie', en: 'Clear manual selection' },
-  /** remake — f_setForcedClickScreenTitleText on entering FILTER mode, verbatim uppercase */
-  'filter.title.mode': { nl: 'FILTERMODUS', en: 'FILTER MODE' },
+  /** lux2 — issue #202: the way out of the forced grid-loop pick, next to the prompt that asks for it */
+  'filter.button.cancelLoop': { nl: 'Annuleer lusselectie', en: 'Cancel loop selection' },
   /** remake — txt_filterOverlayBlockExplanation (source embeds a literal "\n"; CSS wraps, so it is dropped) */
   'filter.overlay.blockExplanation': { nl: 'In filtermodus kun je geen scenario instelling aanpassen', en: 'In filter mode you cannot change a scenario setting' },
   /** remake — f_applyFilter forced-click prompt, GRIDTOPOLOGY_SELECTEDLOOP with no loop picked */
@@ -213,10 +213,14 @@ export const LABELS = {
   'filter.prompt.manual': { nl: '(De)Selecteer gebouwen', en: '(De)select buildings' },
   /** remake — f_applyFilter error screen when a non-interactive filter returns zero */
   'filter.error.noResults': { nl: 'Geselecteerde filter geeft geen resultaten. De filter is gedeactiveerd.', en: 'The selected filter returns no results. The filter has been deactivated.' },
+  /** lux2 — issue #202: the model carries no MS ring at all, so the loop filter has nothing to pick */
+  'filter.error.noGridLoops': { nl: 'Er zijn geen netlussen aanwezig in dit model. Het lusfilter is geannuleerd.', en: 'This model contains no grid loops. The loop filter has been cancelled.' },
   /** remake — t_selectedGridLoop TextCode, three branches, verbatim */
   'filter.status.loopOne': { nl: 'Geselecteerde lus: {id}', en: 'Selected loop: {id}' },
   'filter.status.loopMany': { nl: 'Meerdere lussen geselecteerd.', en: 'Several loops selected.' },
   'filter.status.loopNone': { nl: 'Geen lus geselecteerd.', en: 'No loop selected.' },
+  /** lux2 — issue #202: why the rest of the panel is greyed out while the loop pick is outstanding */
+  'filter.status.loopLocked': { nl: 'De overige filteropties zijn uitgeschakeld tot je een netlus kiest.', en: 'The other filter options stay disabled until you pick a grid loop.' },
   /** remake — t_selectedNBh TextCode, the buurt equivalents, verbatim */
   'filter.status.nbhOne': { nl: 'Geselecteerde buurt: {id}', en: 'Selected neighbourhood: {id}' },
   'filter.status.nbhMany': { nl: 'Meerdere buurten geselecteerd.', en: 'Several neighbourhoods selected.' },

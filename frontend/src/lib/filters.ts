@@ -216,14 +216,15 @@ export function buildFacts(input: FactsInput): readonly GcFacts[] {
 /**
  * Presence gates for the menu, measured off the actual facts: HOUSES only shows when there's at least
  * one house, COMPANIES only with at least one company, DETAILED only when a surveyed company exists,
- * SELECTED_NEIGHBORHOOD only with at least one region, GRIDTOPOLOGY_SELECTEDLOOP only with grid loops
- * defined, and HAS_TRANSPORT/HAS_EV only when at least one connection has that asset.
+ * SELECTED_NEIGHBORHOOD only with at least one region, and HAS_TRANSPORT/HAS_EV only when at least one
+ * connection has that asset. GRIDTOPOLOGY_SELECTEDLOOP is the exception — see `filterMenu` below.
  */
 export interface PresenceFacts {
   readonly houses: number
   readonly companies: number
   /** every grid-connection class the dataset contains, with its count, descending — the panel's census */
   readonly types: readonly (readonly [string, number])[]
+  /** how many grid loops (MS rings) the model carries — 0 means the loop filter has nothing to pick */
   readonly loops: number
   readonly detailed: number
   readonly withTransport: number
@@ -284,7 +285,10 @@ export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
     row('COMPANIES', presence.companies > 0),
     row('DETAILED', presence.detailed > 0),
     row('SELECTED_NEIGHBORHOOD', presence.regions > 0),
-    row('GRIDTOPOLOGY_SELECTEDLOOP', presence.loops > 0),
+    // Pickable even in a model without a single grid loop, unlike every other row: issue #202 asks for
+    // the reason to be said out loud. The caller refuses the pick, names the missing loops and cancels
+    // the filter again, where a greyed-out row would leave the user guessing what a 'lus' is.
+    row('GRIDTOPOLOGY_SELECTEDLOOP', true),
     row('HAS_PV', true),
     row('HAS_TRANSPORT', presence.withTransport > 0),
     row('HAS_EV', presence.withEv > 0),

@@ -328,28 +328,15 @@
     for (const conn of geo?.connections ?? []) parentOf.set(conn.id, conn.parentId)
     return parentOf
   })
-  // A connection's grid loop: walk up the parent chain to the first SUBMV/MVMV/HVMV node.
-  const LOOP_TYPES = new Set(['SUBMV', 'MVMV', 'HVMV'])
-  function loopOf(gcId) {
-    let id = connParent.get(gcId) ?? null
-    const seen = new Set()
-    let last = id
-    while (id && !seen.has(id)) {
-      seen.add(id)
-      const node = nodeById.get(id)
-      if (!node) break
-      last = id
-      if (LOOP_TYPES.has(node.type)) return id
-      id = node.parentId ?? null
-    }
-    return last
-  }
-  // The GRID_NEIGHBOURS overlay needs the MV ring specifically (a SUBMV node) — `loopOf` above stops at
-  // the first SUBMV/MVMV/HVMV node, which is correct for the FILTER mode but too loose here: an MVMV
-  // transformer that isn't part of a ring would otherwise be miscounted as its own loop. Walking through
-  // to an actual SUBMV node and returning nothing when there is none keeps a building/transformer that
-  // hangs under no ring as unknown, with no legend row of its own.
+  // A grid loop ('netlus') IS an MS ring — a SUBMV node, and nothing else. The GRID_NEIGHBOURS overlay
+  // and the loop filter now agree on that (issue #202). The filter used to walk up to the first
+  // SUBMV/MVMV/HVMV node and, failing that, keep the last node it passed, so an ordinary transformer
+  // could stand in for a ring and a model without a single ring still produced 'loops' the overlay
+  // never painted. Returning nothing when there is no ring keeps a building or transformer that hangs
+  // under none out of the filter, and out of the legend.
   const MV_RING_TYPE = 'SUBMV'
+  /** Every MS ring the model carries, in the grid-node structure's own order. */
+  const ringNodeIds = $derived((geo?.gridNodes ?? []).filter((node) => node.type === MV_RING_TYPE).map((node) => node.id))
   /** A grid node's MV ring: the node itself if it's SUBMV, otherwise its first SUBMV ancestor. */
   function ringOfNode(nodeId) {
     let id = nodeId ?? null
@@ -363,7 +350,7 @@
     }
     return null
   }
-  /** A connection's MV ring: that of the transformer it hangs from. */
+  /** A connection's MV ring: that of the transformer it hangs from, null when it hangs under none. */
   function ringOfConn(gcId) { return ringOfNode(connParent.get(gcId) ?? null) }
   // A transformer's load ratio, per direction (offtake / feed-in / both).
   function nodeRatioOf(node, dir) {
@@ -391,8 +378,7 @@
       // One class per MS ring (SUBMV node); ranks are keyed to the ring's node id (sorted), not to
       // iteration order, so a ring keeps its rank as buildings come and go. Empty rings still get a
       // rank, since their node and transformers still colour on the map.
-      const ringIds = (geo?.gridNodes ?? []).filter((node) => node.type === MV_RING_TYPE).map((node) => node.id)
-        .sort((idA, idB) => String(idA).localeCompare(String(idB), 'en', { numeric: true }))
+      const ringIds = [...ringNodeIds].sort((idA, idB) => String(idA).localeCompare(String(idB), 'en', { numeric: true }))
       const rankByRing = new Map(ringIds.map((rid, index) => [rid, index + 1]))
       for (const rank of rankByRing.values()) { ranksInUse.add(rank); widths[rank] = 1.6 }
       // No ring found => no rank; the map paints it as unknown and the legend counts it there — a
@@ -542,15 +528,20 @@
   const regions = $derived(geo?.regions ?? [])
   const regionIds = $derived(new Set(regions.map((region) => String(region.id))))
   const gcFacts = $derived(buildFacts({
-    rows: data?.gridConnections ?? [], buildingOf: engineBuildingOf, loopOf, geoIds, regionOf,
+    rows: data?.gridConnections ?? [], buildingOf: engineBuildingOf, loopOf: ringOfConn, geoIds, regionOf,
   }))
-  const loopIds = $derived(new Set(gcFacts.map((fact) => fact.loopId).filter(Boolean)))
-  const presence = $derived(presenceOf(gcFacts, loopIds, regionIds))
+  // Counted off the grid-node structure, not off the connections: a ring nobody hangs from is still a
+  // ring, and 'this model has no netlus' has to mean the model, not the current results.
+  const gridLoopIds = $derived(new Set(ringNodeIds.map(String)))
+  const presence = $derived(presenceOf(gcFacts, gridLoopIds, regionIds))
   const filterMenuRows = $derived(filterMenu(presence))
   const pickers = $derived({ loops: filterLoops, manualSelected, manualDeselected, regions: filterRegions })
   const filterResult = $derived(applyFilters(gcFacts, activeFilters, pickers))
   const selectionIds = $derived(filterResult.ids)
   const filterPrompt = $derived(filterResult.promptKey ? t(filterResult.promptKey) : null)
+  /** The loop filter is on and its pick is still outstanding — the panel locks down until it lands. */
+  const awaitingGridLoop = $derived(
+    activeFilters.some((filter) => filter.id === 'GRIDTOPOLOGY_SELECTEDLOOP') && filterLoops.length === 0)
   /** What the group results are named after: the active filters, in the order they were turned on. */
   const filterSummary = $derived(activeFilters.map((filter) => (filter.arg ? `${t(filterDef(filter.id).labelKey)}: ${filter.arg}` : t(filterDef(filter.id).labelKey))).join(' + '))
 
@@ -570,16 +561,58 @@
   function pickFilter(id, arg) {
     const key = arg ? `${id}:${arg}` : id
     if (activeFilters.some((filter) => activeKey(filter) === key)) return
+    // The loop filter asks for a click the model cannot answer when it carries no MS ring. Say so and
+    // drop the pick, rather than leaving a filter on screen that can never select anything (#202).
+    if (id === 'GRIDTOPOLOGY_SELECTEDLOOP' && presence.loops === 0) {
+      filterError = t('filter.error.noGridLoops')
+      return
+    }
     const def = filterDef(id)
     const base = id === 'MANUAL_SELECTION' ? [...activeFilters] : activeFilters.filter((filter) => filter.id !== 'MANUAL_SELECTION')
     commitFilters([...base, { id, arg, threshold: def.threshold?.initial }])
   }
   // Drop one filter, re-apply the rest from scratch (applyFilters always starts over).
   function removeFilter(key) {
+    // The loop filter owns a picker collection of its own, so its chip leaves through the same door as
+    // the cancel button instead of leaving stale loop ids behind.
+    if (key === 'GRIDTOPOLOGY_SELECTEDLOOP') { cancelGridLoopFilter(); return }
     const next = activeFilters.filter((filter) => activeKey(filter) !== key)
     if (next.length === 0) { clearAllFilters(); return }
     commitFilters(next, true)
   }
+  // Drops the loop filter and the loops it had picked. The cancel button of the forced pick, and the
+  // only way back out of it while the rest of the panel is locked (#202).
+  function cancelGridLoopFilter() {
+    filterLoops = []
+    filterError = null
+    const next = activeFilters.filter((filter) => filter.id !== 'GRIDTOPOLOGY_SELECTEDLOOP')
+    if (next.length === 0) clearAllFilters()
+    else commitFilters(next, true)
+  }
+  // The forced loop pick needs the rings on screen, so while it is outstanding the map shows Netburen —
+  // the overlay that paints one colour per MS ring — and the overlay the user had comes back the moment
+  // a loop lands or the filter is cancelled (#202). Two cases keep their own overlay instead: a project
+  // whose settings don't offer Netburen (nothing to switch to), and a user who picks another overlay by
+  // hand while the pick is outstanding (their choice outranks the automatic one).
+  const GRID_LOOP_OVERLAY = 'GRID_NEIGHBOURS'
+  let overlayBeforeLoopPick = $state(null)
+  $effect(() => {
+    const awaiting = awaitingGridLoop
+    // untrack: this both reads and writes `mapOverlay`, which as a reactive read would retrigger the
+    // effect it just changed. `awaiting` above is the one dependency it should have.
+    untrack(() => {
+      if (awaiting) {
+        if (mapOverlay === GRID_LOOP_OVERLAY) return
+        if (!overlaySlots.some((slot) => slot.def.id === GRID_LOOP_OVERLAY && slot.enabled)) return
+        overlayBeforeLoopPick = mapOverlay
+        selectOverlay(GRID_LOOP_OVERLAY)
+      } else if (overlayBeforeLoopPick !== null) {
+        const previous = overlayBeforeLoopPick
+        overlayBeforeLoopPick = null
+        if (mapOverlay === GRID_LOOP_OVERLAY) selectOverlay(previous)
+      }
+    })
+  })
   // Clears grid-loop/manual collections and turns off manual-selection mode.
   function clearAllFilters() {
     activeFilters = []; filterLoops = []; filterRegions = []; manualSelected = []; manualDeselected = []
@@ -634,9 +667,11 @@
       commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
     }
   }
-  // Walk the clicked building's parent chain to its loop node and toggle it.
-  function toggleLoopOfIds(ids) {
-    const loop = ids.map((id) => loopOf(id)).find(Boolean)
+  // Walk whatever was clicked to its MS ring and toggle that: a building or a connection through the
+  // transformer it hangs from, a transformer node through its own ring. A click that resolves to no ring
+  // picks nothing at all — an ordinary trafo is not a loop, which is what #202 asks for.
+  function toggleLoopOfClick(click) {
+    const loop = clickedConnIds(click).map((id) => ringOfConn(id)).find(Boolean) ?? ringOfNode(click.nodeId ?? null)
     if (!loop) return
     const loops = new Set(filterLoops)
     if (loops.has(loop)) loops.delete(loop); else loops.add(loop)
@@ -646,10 +681,12 @@
   // Map click in FILTER mode (shared with EHUBSELECTION): the manual picker first, then the loop picker;
   // every other filter is panel-only and a click does nothing.
   registerMapClickHandler('FILTER', (click) => {
-    const ids = clickedConnIds(click)
-    if (!ids.length) return
-    if (manualMode) { toggleManualIds(ids); return }
-    if (activeFilters.some((filter) => filter.id === 'GRIDTOPOLOGY_SELECTEDLOOP')) toggleLoopOfIds(ids)
+    if (manualMode) {
+      const ids = clickedConnIds(click)
+      if (ids.length) toggleManualIds(ids)
+      return
+    }
+    if (activeFilters.some((filter) => filter.id === 'GRIDTOPOLOGY_SELECTEDLOOP')) toggleLoopOfClick(click)
   })
 
   // Opening shows the panel and switches to FILTER mode; closing clears filters and returns to DEFAULT.
@@ -1596,19 +1633,17 @@
 {/if}
 
 {#if filterOpen && data}
-  <!-- Floats over the map, so needs an opaque ground: solid surface + accent border/text keeps it
-       legible over any basemap, in both themes (contrast checked). -->
-  <div class="pointer-events-none fixed left-1/2 top-[var(--lux-header-offset)] z-40 -translate-x-1/2 rounded-full border border-accent bg-surface px-4 py-1.5 font-display text-lg tracking-wide text-accent shadow-md"
-       data-testid="filter-mode-title">{t('filter.title.mode')}</div>
+  <!-- No FILTERMODUS banner over the map since #202: the panel's own header already says what mode this
+       is, and the banner sat in the middle of the map, over the buildings the mode asks you to click. -->
   <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds} {regions}
                ontoggleregion={(id) => { filterRegions = filterRegions.includes(id)
                  ? filterRegions.filter((regionId) => regionId !== id) : [...filterRegions, id]
                  commitFilters([...activeFilters], true) }}
                typeCensus={presence.types} total={gcFacts.length}
-               errorText={filterError} promptText={filterPrompt}
+               errorText={filterError} promptText={filterPrompt} awaitingLoop={awaitingGridLoop}
                onpick={pickFilter} onremove={removeFilter} onclearall={clearAllFilters}
                ontogglemanual={toggleManualMode} onclearmanual={clearManualSelection}
-               onthreshold={setThreshold} onclose={toggleFilterPanel}
+               onthreshold={setThreshold} onclose={toggleFilterPanel} oncancelloop={cancelGridLoopFilter}
                onpickgc={(id) => { selectedGcId = id; if (live) scopeSel = { type: 'gc', id } }} />
 {/if}
 
