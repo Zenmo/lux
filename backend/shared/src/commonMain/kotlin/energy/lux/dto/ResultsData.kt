@@ -84,11 +84,7 @@ data class MemberSlices(
  * all — a single flat class can hold every combination of those, including the ones that mean nothing.
  *
  * ON THE WIRE it is still one object with a `kind` field: [dtoJson] sets `classDiscriminator = "kind"`, so
- * `{"kind":"gc","id":"SF1",...}` is what both ends read and the browser goes on switching on `scope.kind`.
- *
- * [notApplicable] names fields of [ResultsData], not charts: the server describes its own payload and the
- * frontend registry maps chart to field. A block being absent is NOT the same statement — `batteries` is null
- * for a scenario with no batteries at every scope, and that is a real, drawable "no batteries here" answer.
+ * `{"kind":"gc","id":"SF1"}` is what both ends read and the browser goes on switching on `scope.kind`.
  */
 @JsExport
 @Serializable
@@ -111,38 +107,52 @@ sealed interface ResultsScope {
             is NodeScope -> NODE
         }
 
-    /** What the column's header prints — an address where the engine has one, else the id. */
-    val label: String
-
-    /** Fields of [ResultsData] this scope cannot produce. See the interface note. */
+    /**
+     * The fields of [ResultsData] this scope cannot produce, so the results column can strike the charts that
+     * need them through. Field names, not chart names: the frontend registry maps charts to fields.
+     *
+     * An absent block is not the same statement: `batteries` is null at every scope in a scenario without
+     * batteries, and that is a real answer.
+     *
+     * A getter, like [kind]: the list follows from the type, so it is not on the wire, and the frontend reads
+     * it off the decoded object.
+     */
     val notApplicable: Array<String>
+        get() = when (this) {
+            // The original draws connection and total costs at GRIDCONNECTION scope only.
+            is ModelScope -> arrayOf("connectionCosts", "totalCosts")
+            // GTO compares a group's individual peaks with its collective peak; for one connection they are equal.
+            is ConnectionScope -> arrayOf("gto", "gridConnections")
+            is CoopScope -> arrayOf("connectionCosts", "totalCosts", "gridConnections")
+            // A grid node has no J_RapidRunData, only its own year balance and the duration curves off it.
+            is NodeScope -> arrayOf(
+                "summerWeek", "winterWeek", "sankey", "assetFlows", "batteries", "co2", "costs",
+                "gto", "gelijktijdigheid", "gridConnections", "connectionCosts", "totalCosts",
+            )
+        }
 
-    /** The whole area — the default, and the only scope without an id. */
+    /**
+     * The whole area — the default, and the only scope without an id.
+     *
+     * A class rather than a `data object`: Kotlin/JS cannot export an object nested in an exported interface.
+     */
     @Serializable
     @SerialName(MODEL)
-    data class ModelScope(
-        override val label: String = "",
-        override val notApplicable: Array<String> = emptyArray(),
-    ) : ResultsScope
+    class ModelScope : ResultsScope {
+        override fun equals(other: Any?): Boolean = other is ModelScope
+        override fun hashCode(): Int = MODEL.hashCode()
+        override fun toString(): String = "ModelScope"
+    }
 
     /** One grid connection. */
     @Serializable
     @SerialName(GC)
-    data class ConnectionScope(
-        val id: String = "",
-        override val label: String = "",
-        override val notApplicable: Array<String> = emptyArray(),
-    ) : ResultsScope
+    data class ConnectionScope(val id: String) : ResultsScope
 
-    /** A building total: the connections the engine aggregated, and the building (pand) id it was built over. */
+    /** A building total: the building (pand) id it was built over, and the connections the engine aggregated. */
     @Serializable
     @SerialName(COOP)
-    data class CoopScope(
-        val id: String? = null,
-        val memberIds: Array<String> = emptyArray(),
-        override val label: String = "",
-        override val notApplicable: Array<String> = emptyArray(),
-    ) : ResultsScope
+    data class CoopScope(val id: String?, val memberIds: Array<String>) : ResultsScope
 
     /**
      * One transformer/station.
@@ -151,19 +161,12 @@ sealed interface ResultsScope {
      * name: the Dutch and English words for these are rows of the frontend's string table, and a server
      * that emitted UI text would be a second place they could be changed.
      *
-     * [carrier] is the one energy carrier this node meters (a node is either an electricity node or a heat
-     * node). The results column reads it as the carrier it may not offer a choice about: here the carrier
-     * is a property of the thing being read, not a reading of it.
+     * [carrier] is the carrier of the node's balance: `HEAT` for a heat node, `ELECTRICITY` for every other
+     * node. The results column locks its carrier cell to it.
      */
     @Serializable
     @SerialName(NODE)
-    data class NodeScope(
-        val id: String = "",
-        val nodeType: String? = null,
-        val carrier: String? = null,
-        override val label: String = "",
-        override val notApplicable: Array<String> = emptyArray(),
-    ) : ResultsScope
+    data class NodeScope(val id: String, val nodeType: String?, val carrier: String) : ResultsScope
 
     companion object {
         const val MODEL = "model"

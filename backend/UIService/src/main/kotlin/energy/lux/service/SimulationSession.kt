@@ -80,12 +80,7 @@ open class SimulationSession(
         val results = synchronized(this) {
             resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues)
         }
-        val scope = ResultsScope.ModelScope(
-            label = label,
-            // The original draws connection and total costs at GRIDCONNECTION scope only.
-            notApplicable = arrayOf("connectionCosts", "totalCosts"),
-        )
-        return ResultsDataMapper.toResultsData(results, scenario, scope)
+        return ResultsDataMapper.toResultsData(results, scenario, ResultsScope.ModelScope())
     }
 
     /**
@@ -124,12 +119,7 @@ open class SimulationSession(
                 gridConnections = emptyList(),
             )
         }
-        val scope = ResultsScope.ConnectionScope(
-            id = gridConnectionId,
-            label = gridConnectionId,
-            notApplicable = arrayOf("gto", "gridConnections"),
-        )
-        return ResultsDataMapper.toResultsData(results, scenario, scope)
+        return ResultsDataMapper.toResultsData(results, scenario, ResultsScope.ConnectionScope(gridConnectionId))
     }
 
     /**
@@ -189,12 +179,7 @@ open class SimulationSession(
                 em.c_actors.remove(coop)
             }
         }
-        val scope = ResultsScope.CoopScope(
-            id = buildingId,
-            memberIds = memberIds.distinct().toTypedArray(),
-            label = buildingId ?: "",
-            notApplicable = arrayOf("connectionCosts", "totalCosts", "gridConnections"),
-        )
+        val scope = ResultsScope.CoopScope(id = buildingId, memberIds = memberIds.distinct().toTypedArray())
         return ResultsDataMapper.toResultsData(results, scenario, scope, memberSlicesArray)
     }
 
@@ -212,10 +197,9 @@ open class SimulationSession(
      *  - `netLoad`, the duration curves off that same accumulator, with the transformer's physical capacity
      *    as the envelope — see [ResultsBuilder.nodeResultsLoadDto].
      *
-     * The other ten are named in `notApplicable` rather than emitted as zeros, so the column strikes those
-     * charts through instead of drawing a picture of nothing. `summerWeek`/`winterWeek` and `assetFlows` are
-     * named for a second reason as well: they are what the profile chart's consumption/production reading
-     * comes from, and saying they cannot be produced IS the statement that this scope has one reading.
+     * The other blocks are not emitted as zeros: [ResultsScope.notApplicable] names them, so the column
+     * strikes those charts through. Without `summerWeek`/`winterWeek` and `assetFlows` there is no
+     * consumption/production reading, so the profile chart shows only import/export.
      *
      * Nothing is recomputed and nothing in the model moves — unlike the coop scope, this reads fields in
      * place, and `J_LoadDurationCurves` copies before sorting.
@@ -233,15 +217,13 @@ open class SimulationSession(
                 netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) },
             ) to gridNode
         }
+        // The carrier of the balance itself: `RapidRunSerializer.nodeBalanceAcc` reads a HEAT node's heat
+        // accumulator and every other node's electricity accumulator.
+        val carrier = if (gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT) OL_EnergyCarriers.HEAT else OL_EnergyCarriers.ELECTRICITY
         val scope = ResultsScope.NodeScope(
             id = gridNodeId,
             nodeType = gridNode.p_nodeType?.toString(),
-            carrier = gridNode.p_energyCarrier?.toString(),
-            label = gridNodeId,
-            notApplicable = arrayOf(
-                "summerWeek", "winterWeek", "sankey", "assetFlows", "batteries", "co2", "costs",
-                "gto", "gelijktijdigheid", "gridConnections", "connectionCosts", "totalCosts",
-            ),
+            carrier = carrier.toString(),
         )
         return ResultsDataMapper.toResultsData(results, scenario, scope)
     }

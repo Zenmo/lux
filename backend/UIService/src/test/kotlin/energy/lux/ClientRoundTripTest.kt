@@ -113,18 +113,16 @@ class ClientRoundTripTest {
      */
     @Test
     fun ktorClientFetchesEveryScope() {
-        val area = ResultsData(scope = ResultsScope.ModelScope(label = "Bedrijventerrein"))
+        val area = ResultsData(scope = ResultsScope.ModelScope(), scenario = "Custom")
         val gc = ResultsData(
-            scope = ResultsScope.ConnectionScope(id = "GC-1", label = "GC-1",
-                notApplicable = arrayOf("gto", "gridConnections")),
+            scope = ResultsScope.ConnectionScope(id = "GC-1"),
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 7.5),
         )
         val coop = ResultsData(
-            scope = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B"), label = "PAND-9"),
+            scope = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B")),
         )
         val node = ResultsData(
-            scope = ResultsScope.NodeScope(id = "SF-TR1", nodeType = "MVLV", carrier = "ELECTRICITY",
-                label = "SF-TR1"),
+            scope = ResultsScope.NodeScope(id = "SF-TR1", nodeType = "MVLV", carrier = "ELECTRICITY"),
             yearBalance_kW = arrayOf(12.0, -3.0),
         )
         val session = FixtureSession(area, mapOf("gc:GC-1" to gc, "coop:A,B" to coop, "node:SF-TR1" to node))
@@ -133,7 +131,7 @@ class ClientRoundTripTest {
         try {
             val readArea = await { client.fetchResultsData("businesspark") }
             assertInstanceOf(ResultsScope.ModelScope::class.java, readArea.scope)
-            assertEquals("Bedrijventerrein", readArea.scope.label)
+            assertEquals("Custom", readArea.scenario)
 
             val readGc = await { client.fetchConnectionResultsData("businesspark", "GC-1") }
             assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, readGc.scope).id)

@@ -33,7 +33,6 @@ export interface KpiRows {
 export interface ScopeBlock {
   kind?: string
   id?: string | null
-  label?: string
   memberIds?: readonly string[]
   notApplicable?: readonly string[]
   /** NODE scope: the grid-node type CODE. `nodeTypeName` below turns it into a word — the server sends none. */

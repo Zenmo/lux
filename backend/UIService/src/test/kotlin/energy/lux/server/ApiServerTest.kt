@@ -77,8 +77,7 @@ class ApiServerTest {
     @Test
     fun theSameRouteAnswersTheConnectionScope() {
         val gc = ResultsData(
-            scope = ResultsScope.ConnectionScope(id = "GC-1", label = "GC-1",
-                notApplicable = arrayOf("gto", "gridConnections")),
+            scope = ResultsScope.ConnectionScope(id = "GC-1"),
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 7.5),
         )
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("gc:GC-1" to gc))))
@@ -87,15 +86,15 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         val body = response.bodyString()
-        assertTrue(body.contains("\"kind\":\"gc\""), body)
-        assertTrue(body.contains("\"notApplicable\":[\"gto\",\"gridConnections\"]"), body)
+        // The whole scope block: `notApplicable` follows from the kind, so it is not on the wire.
+        assertTrue(body.contains("\"scope\":{\"kind\":\"gc\",\"id\":\"GC-1\"}"), body)
         assertTrue(body.contains("\"totalElectricityConsumed_MWh\":7.5"), body)
     }
 
     @Test
     fun theSameRouteAnswersTheBuildingTotalScope() {
         val coop = ResultsData(
-            scope = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B"), label = "PAND-9"),
+            scope = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B")),
         )
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("coop:A,B" to coop))))
 
@@ -112,8 +111,7 @@ class ApiServerTest {
     @Test
     fun theSameRouteAnswersTheGridNodeScope() {
         val node = ResultsData(
-            scope = ResultsScope.NodeScope(id = "SF-TR1", nodeType = "MVLV", carrier = "ELECTRICITY",
-                label = "SF-TR1", notApplicable = arrayOf("summerWeek", "winterWeek", "sankey", "assetFlows")),
+            scope = ResultsScope.NodeScope(id = "SF-TR1", nodeType = "MVLV", carrier = "ELECTRICITY"),
             yearBalance_kW = arrayOf(12.0, -3.0),
         )
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("node:SF-TR1" to node))))

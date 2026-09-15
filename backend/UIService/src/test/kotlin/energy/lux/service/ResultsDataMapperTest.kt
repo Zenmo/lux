@@ -240,9 +240,5 @@ class ResultsDataMapperTest {
         assertEquals(50.0, resultsData.summerWeek.flows[0].series_kW[0])
     }
 
-    private fun gcScope() = ResultsScope.ConnectionScope(
-        id = "GC-1",
-        label = "GC-1",
-        notApplicable = arrayOf("gto", "gridConnections"),
-    )
+    private fun gcScope() = ResultsScope.ConnectionScope(id = "GC-1")
 }
