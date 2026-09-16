@@ -137,7 +137,7 @@ export interface GcFacts {
   readonly peakFeedin_kW: number
   /** engine building this connection sits in, or null when it has no outline */
   readonly buildingId: string | null
-  /** id of the loop node the parent chain ends in, null without a `/geo` entry */
+  /** id of the MS ring the connection hangs under, null under no ring or without a `/geo` entry */
   readonly loopId: string | null
   /** does the engine give this connection a GIS object at all — the union of "has a building" and
    *  "`/geo` gave it coordinates" */
@@ -177,7 +177,7 @@ export interface FactsInput {
   readonly rows: readonly ResultsGcRow[]
   /** gcId → engine building id */
   readonly buildingOf: ReadonlyMap<string, string>
-  /** gcId → loop node id (App.svelte's `loopOf`, the parent-chain walk) */
+  /** gcId → id of its MS ring (App.svelte's `ringOfConn`) */
   readonly loopOf: (gcId: string) => string | null
   /** ids `/geo.connections[]` carries, i.e. the connections the engine gave coordinates */
   readonly geoIds: ReadonlySet<string>
@@ -216,14 +216,15 @@ export function buildFacts(input: FactsInput): readonly GcFacts[] {
 /**
  * Presence gates for the menu, measured off the actual facts: HOUSES only shows when there's at least
  * one house, COMPANIES only with at least one company, DETAILED only when a surveyed company exists,
- * SELECTED_NEIGHBORHOOD only with at least one region, GRIDTOPOLOGY_SELECTEDLOOP only with grid loops
- * defined, and HAS_TRANSPORT/HAS_EV only when at least one connection has that asset.
+ * SELECTED_NEIGHBORHOOD only with at least one region, GRIDTOPOLOGY_SELECTEDLOOP only with a grid loop
+ * to pick, and HAS_TRANSPORT/HAS_EV only when at least one connection has that asset.
  */
 export interface PresenceFacts {
   readonly houses: number
   readonly companies: number
   /** every grid-connection class the dataset contains, with its count, descending — the panel's census */
   readonly types: readonly (readonly [string, number])[]
+  /** how many grid loops (MS rings) the model carries — 0 means the loop filter has nothing to pick */
   readonly loops: number
   readonly detailed: number
   readonly withTransport: number
@@ -263,9 +264,10 @@ export interface FilterMenuRow {
 }
 
 /**
- * The dropdown, in add-order. Every filter is always returned, disabled with its reason when its presence
- * gate fails, rather than omitted — so a missing filter is visible on screen. `MANUAL_SELECTION` is
- * deliberately not here: it's the panel's own button, not a dropdown row.
+ * The dropdown, in add-order. A filter whose presence gate fails is returned DISABLED with its reason
+ * rather than omitted — so a missing filter is visible on screen. `MANUAL_SELECTION` is deliberately not
+ * here: it's the panel's own button, not a dropdown row. `GRIDTOPOLOGY_SELECTEDLOOP` is the one row that
+ * is left out altogether when its gate fails.
  */
 export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
   const row = (id: FilterId, gate: boolean): FilterMenuRow => {
@@ -284,7 +286,7 @@ export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
     row('COMPANIES', presence.companies > 0),
     row('DETAILED', presence.detailed > 0),
     row('SELECTED_NEIGHBORHOOD', presence.regions > 0),
-    row('GRIDTOPOLOGY_SELECTEDLOOP', presence.loops > 0),
+    ...(presence.loops > 0 ? [row('GRIDTOPOLOGY_SELECTEDLOOP', true)] : []),
     row('HAS_PV', true),
     row('HAS_TRANSPORT', presence.withTransport > 0),
     row('HAS_EV', presence.withEv > 0),

@@ -7,7 +7,6 @@ import static java.lang.Math.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.J_EA;
@@ -18,14 +17,6 @@ import java.util.*;
 /**
  * J_ChargePoint
  */
-@JsonAutoDetect(
-        //
-fieldVisibility = Visibility.ANY,
-        getterVisibility = Visibility.NONE,
-        isGetterVisibility = Visibility.NONE,
-        setterVisibility = Visibility.NONE,
-        creatorVisibility = Visibility.NONE
-        )
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_ChargePoint implements I_ChargePointRegistration {
     private boolean hasSocketRestrictions;

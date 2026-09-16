@@ -6,8 +6,6 @@ import static java.lang.Math.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import energy.lux.engine.*;
 import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.dataclasses.*;
@@ -17,14 +15,6 @@ import energy.lux.engine.optionlists.*;
 /**
  * J_BatteryManagementPeakShaving
  */
-@JsonAutoDetect(
-        //
-fieldVisibility = Visibility.ANY,
-        getterVisibility = Visibility.NONE,
-        isGetterVisibility = Visibility.NONE,
-        setterVisibility = Visibility.NONE,
-        creatorVisibility = Visibility.NONE
-        )
 public class J_BatteryManagementPeakShaving implements I_BatteryManagement {
     /**
      * This number is here for model snapshot storing purpose<br>

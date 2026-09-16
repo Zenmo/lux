@@ -1,11 +1,19 @@
 package com.anylogic.engine;
 
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
+
 /**
  * anylogic-compat: opaque base type for the ported engine agents. In AnyLogic this is a heavy runtime
  * class; the headless calc only needs it as a base with an onCreate hook, the two obfuscated fields
  * (`d` owner, `j` population) that forceSetOwner() pokes via reflection, and a handful of inherited
  * helpers the agent code calls unqualified (RNG, GIS, engine lifecycle).
  */
+@JsonIgnoreProperties({"d", "j", "__gisLat", "__gisLon", "__gisPosSet"})
+@JsonTypeInfo(use = JsonTypeInfo.Id.CLASS, include = JsonTypeInfo.As.PROPERTY, property = "type")
+@JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class Agent {
     Agent d;           // owner (set reflectively by forceSetOwner)
     AgentArrayList j;  // owning population (set reflectively by forceSetOwner)

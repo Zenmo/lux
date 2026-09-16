@@ -24,10 +24,6 @@ java {
     }
 }
 
-repositories {
-    mavenCentral()
-}
-
 dependencies {
     implementation("energy.lux:Engine:local")
     implementation("energy.lux:Loader:local")
@@ -36,10 +32,10 @@ dependencies {
     // ZormCompanyBuilderBusinesspark overrides getSurveys, which returns com.zenmo.zummon.companysurvey.Survey.
     // Declared here rather than exported from :Loader as `api` — this is a fat jar bundling kotlinx-serialization,
     // and putting it on UIService's compile classpath breaks its serialization plugin ("core version is unknown").
-    implementation(files("../../backend/Loader/libs/vallum-main-863-c779e37-all.jar"))
+    implementation("com.zenmo:vallum:main-940-696bd74:all")
 
     // ParityHarness builds its diff documents with ObjectMapper/ObjectNode directly.
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.17.1")
+    implementation("tools.jackson.core:jackson-databind:3.2.2")
 
     testImplementation(platform("org.junit:junit-bom:6.0.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")

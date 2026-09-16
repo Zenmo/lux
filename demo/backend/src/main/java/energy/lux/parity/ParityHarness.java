@@ -1,6 +1,6 @@
 package energy.lux.parity;
-import com.fasterxml.jackson.databind.*;
-import com.fasterxml.jackson.databind.node.*;
+import tools.jackson.databind.*;
+import tools.jackson.databind.node.*;
 import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.datastructures.*;
@@ -243,7 +243,7 @@ public final class ParityHarness {
         r.scopesCompared++;
         // aggregate: KPIs, bit-identical. Iterate GOLDEN's field names (headless must be a superset).
         JsonNode gk = g.path("kpis"), hk = h.path("kpis");
-        gk.fieldNames().forEachRemaining(k -> {
+        gk.propertyNames().forEach(k -> {
             r.kpiFieldsCompared++;
             double gv = gk.path(k).asDouble(Double.NaN), hv = hk.path(k).asDouble(Double.NaN);
             if (!bitsEqual(gv, hv)) {
@@ -256,7 +256,7 @@ public final class ParityHarness {
         JsonNode gcb = g.path("carrierBalances"), hcb = h.path("carrierBalances");
         if (gcb.isObject()) {
             List<String> carriers = new ArrayList<>();
-            gcb.fieldNames().forEachRemaining(carriers::add);
+            carriers.addAll(gcb.propertyNames());
             for (String carrier : carriers) {
                 JsonNode ga = gcb.path(carrier).path("values_kW");
                 JsonNode ha = hcb.path(carrier).path("values_kW");

@@ -193,4 +193,10 @@ public class J_EAConversionHeatPump extends J_EAConversion implements I_HeatingA
                 + "outT_degC = "
                 + outputTemperature_degC;
     }
+
+    @Override
+    public void storeStatesAndReset() {
+        super.storeStatesAndReset();
+        this.totalElectricityConsumed_kWh = 0;
+    }
 }

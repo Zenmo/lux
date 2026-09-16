@@ -7,7 +7,8 @@ import static java.lang.Math.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import tools.jackson.databind.JsonNode;
 import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.dataclasses.contracts.*;
@@ -100,7 +101,7 @@ public class EnergyCoop extends Actor {
     public J_FlowsMap fm_consumptionForHeating_kW = new J_FlowsMap();
     public J_FlowsMap fm_heatFromEnergyCarrier_kW = new J_FlowsMap();
     public I_AggregatorEnergyManagement p_aggregatorEnergyManagement;
-    public com.fasterxml.jackson.databind.node.ArrayNode p_actorContractList;
+    @JsonIgnore public tools.jackson.databind.node.ArrayNode p_actorContractList;
     public double p_connectionCapacity_kW;
     public String p_gridNodeUnderResponsibility;
     public String p_actorID;

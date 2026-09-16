@@ -1,6 +1,7 @@
 package energy.lux.engine;
 
 import com.anylogic.engine.*;
+import com.fasterxml.jackson.annotation.JsonIgnoreType;
 
 /**
  * Synthetic stub (not in source): AnyLogic's agent-to-agent connection link, reduced to an
@@ -15,6 +16,7 @@ import com.anylogic.engine.*;
  *
  * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
+@JsonIgnoreType
 public class ZLink extends java.util.ArrayList<Agent> {
     public void connectTo(Object __a) {}
 }

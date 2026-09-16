@@ -3,6 +3,8 @@ import com.anylogic.engine.Agent;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import java.io.Serializable;
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 
 /**
  * Class.J_scenario_Future.java — VERBATIM port (field-for-field + setters/getters incl. the
@@ -16,6 +18,7 @@ import java.io.Serializable;
  * BP-Future port — see docs/handoffs/BP_FUTURE_MACHINERY_BLUEPRINT.md. Dormant until the
  * apply/dispatch land.
  */
+@JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_scenario_Future implements Serializable {
     private static final long serialVersionUID = 1L;
     private Agent parentAgent;

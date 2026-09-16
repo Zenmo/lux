@@ -212,6 +212,9 @@ public class J_EABuilding extends J_EAStorageHeat {
         this.ambientEnergyAbsorbed_kWh = 0.0;
         this.temperatureStored_degC = this.temperature_degC;
         this.temperature_degC = this.initialTemperature_degC;
+        this.heatCharged_kWh = 0;
+        this.heatDischarged_kWh = 0;
+        this.coldExtracted_kWh = 0;
         if (this.interiorReleaseSchedule_kWh != null) {
             this.interiorReleaseScheduleStored_kWh = this.interiorReleaseSchedule_kWh;
             Arrays.fill(this.interiorReleaseSchedule_kWh, 0.0);

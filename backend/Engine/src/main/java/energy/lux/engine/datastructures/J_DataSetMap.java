@@ -16,7 +16,7 @@ import java.util.*;
 /**
  * J_DataSetMap
  */
-// @JsonIgnoreType
+@JsonIgnoreType
 public class J_DataSetMap<E extends Enum<E>> implements Serializable {
     /**
      * This number is here for model snapshot storing purpose<br>
