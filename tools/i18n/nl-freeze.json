@@ -5,8 +5,8 @@
   "guard": "tools/i18n/freeze-nl.mjs --check (wired into .github/workflows/ci.yml)",
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write — only after the Dutch change itself was approved",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
-  "rowCount": 1158,
-  "digest": "7f5d3ff75a9ca09e1b0be4314116f121be32f35ffb2d1d6238fe4d5d511743ad",
+  "rowCount": 1159,
+  "digest": "9c5f411702d5c2deba0e5b046e19a243c1331a19ebc22259d27b8d788f2ac581",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -758,6 +758,7 @@
     "map.legend.detailedCompany": "3f1bbc798927467b85dd69dcd3989976703ea38fe18fb19aa398689bf8605454",
     "map.legend.genericCompany": "5a8b5ffc986e3c9a8b0f9ca2493716624784d3b610e5c0e3716050f1b766b1c8",
     "map.legend.house": "d7d9ca663817a17deea1b21e9898ed8a7ab309264ed78ae303e81f0a93cbca82",
+    "map.legend.mixedBuilding": "3b0e811b8259c3b381beb8b8e5a515e6ccf8c2a0f9d538546c73a816676ff5b4",
     "map.legend.otherBuilding": "2dfaebed4bf6fb49a58b93908fc238251ecb8e59b4b929d5c3ca194de059c6b6",
     "map.legend.gcNoBuilding": "41e4630155ee03abcb8c5ab0cd59c668593e5ab9189976df59f9ecc477c75f51",
     "map.legend.trafoByLoad": "49ce9a240975d4bacf4aa04a4da97c01912438ade647c845835bdde41aeb1604",
