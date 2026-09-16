@@ -137,7 +137,7 @@ export interface GcFacts {
   readonly peakFeedin_kW: number
   /** engine building this connection sits in, or null when it has no outline */
   readonly buildingId: string | null
-  /** id of the loop node the parent chain ends in, null without a `/geo` entry */
+  /** id of the MS ring the connection hangs under, null under no ring or without a `/geo` entry */
   readonly loopId: string | null
   /** does the engine give this connection a GIS object at all — the union of "has a building" and
    *  "`/geo` gave it coordinates" */
@@ -177,7 +177,7 @@ export interface FactsInput {
   readonly rows: readonly ResultsGcRow[]
   /** gcId → engine building id */
   readonly buildingOf: ReadonlyMap<string, string>
-  /** gcId → loop node id (App.svelte's `loopOf`, the parent-chain walk) */
+  /** gcId → id of its MS ring (App.svelte's `ringOfConn`) */
   readonly loopOf: (gcId: string) => string | null
   /** ids `/geo.connections[]` carries, i.e. the connections the engine gave coordinates */
   readonly geoIds: ReadonlySet<string>
