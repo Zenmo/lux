@@ -19,6 +19,7 @@
   import PagerControl from '../common/PagerControl.svelte'
   import { untrack } from 'svelte'
   import { t, tf } from '../../i18n/labels'
+  import { langState } from '../../i18n/lang.svelte'
   import { registerScenarioSource } from '../../scenarioSlots.svelte'
 
   let {
@@ -270,27 +271,80 @@
     if (ehubSelected) onehub?.(false)
   }
 
+  // --- Scenario choice -------------------------------------------------------------------------------------
+  // The engine identifies a scenario by UUID, so that is what a segment carries and what `onscenario` hands
+  // back. "Custom" is NOT one of them: the engine has nothing to apply for it, it just means "the sliders as
+  // you left them", so it gets a sentinel that is deliberately not a UUID and is never posted.
+  const CUSTOM_SCENARIO = '(custom)'
+  const scenarioMetas = $derived(catalog.scenarios ?? [])
+  const scenarioLabel = (meta) => (langState.current === 'en' ? meta.scenarioNameEnglish : meta.scenarioNameDutch)
+  const scenarioOptions = $derived([
+    ...scenarioMetas.map((meta) => ({ value: meta.scenarioUUID, label: scenarioLabel(meta) })),
+    { value: CUSTOM_SCENARIO, label: t('controls.custom') },
+  ])
+  // The served scenario travels as its Dutch NAME (chart titles and the company radio compare on it), so the
+  // matching UUID is looked back up here. A name the list does not carry — "Custom" after a manual edit — is
+  // exactly the case the sentinel stands for.
+  const selectedScenario = $derived(
+    stagedScenario
+    ?? scenarioMetas.find((m) => m.scenarioNameDutch === catalog.scenario || m.scenarioNameEnglish === catalog.scenario)?.scenarioUUID
+    ?? CUSTOM_SCENARIO
+  )
+
+  // The list is unbounded — every scenario a user saves is another row — and the rail it sits in scrolls
+  // WITHOUT a visible scrollbar, so a long list would push the sliders below the fold with nothing saying
+  // so. Cap the list at MAX_SCENARIO_ROWS and let it scroll inside its own card, where the scrollbar is
+  // left visible: there it is the only cue the list continues. `overflow-y: auto` keeps it absent entirely
+  // while everything fits, so a short list looks exactly as it did.
+  //
+  // MEASURED rather than a fixed pixel height: a long scenario name wraps to a second line (`white-space:
+  // normal` on the column labels), so the rows are not all the same height and neither is any five of them.
+  const MAX_SCENARIO_ROWS = 5
+  let scenarioListEl = $state(null)
+  let scenarioListMax = $state(null)
+
+  $effect(() => {
+    const rowCount = scenarioOptions.length // re-measure when the list changes, labels included (language)
+    const el = scenarioListEl
+    if (!el) return
+    const rows = el.firstElementChild?.children
+    if (!rows || rowCount <= MAX_SCENARIO_ROWS) {
+      scenarioListMax = null
+      return
+    }
+    let height = 0
+    for (let i = 0; i < MAX_SCENARIO_ROWS; i++) height += rows[i].getBoundingClientRect().height
+    scenarioListMax = `${Math.ceil(height)}px`
+  })
+
+  // Custom is the LAST row, so on a capped list it sits below the fold. Whenever the choice lands there,
+  // scroll the list to the bottom so the row that is now selected is the one you can see.
+  $effect(() => {
+    if (selectedScenario !== CUSTOM_SCENARIO) return
+    const el = scenarioListEl
+    if (el) el.scrollTop = el.scrollHeight
+  })
+
   // --- The ⓘ buttons ---------------------------------------------------------------------------------------
   // The original puts an ⓘ next to every scenario row and every slider; its text is served WITH the catalog
   // (GET /catalog → `infoTexts`, and each slider carries the KEY in `infoKey`). Nothing is invented here: a
   // slider or scenario with no served text says so, in the same option-B wording.
   const infoTexts = $derived(catalog.infoTexts ?? {})
+
   /** InfoPopover's ChartInfo shape wants all three levels; only `what` has served content here. */
   const infoOf = (what) => ({ what, read: '', source: '' })
-  /** Is this the scenario the original calls "Custom"? The test goes through the label row, never through a
-      hardcoded word, and asks BOTH columns — today they both say "Custom", and in the header switch's
-      key-display mode `t()` hands back the key, which would match neither. */
-  const isCustomScenario = (name) => name === t('controls.custom', 'nl') || name === t('controls.custom', 'en')
   /** Text for the Custom scenario's info popover (previously shown as a note under the scenario list).
       Kept as three joined string-table rows rather than raw HTML, since bolding "Custom" would mean
       injecting markup into a translated string. */
   const customNote = () => `${t('controls.customNote.a')}${t('controls.custom')}${t('controls.customNote.b')}`
-  /** Scenario help: the remake's dynamic `scenario1..6` slots. Absent today ⇒ the honest placeholder — except
-      for Custom, which gets the note above instead. Precedence is unchanged: a text the ENGINE serves for this
-      slot still wins over both fallbacks (`??` on the served value, exactly as before). */
-  function scenarioInfo(name, i) {
-    const fallback = isCustomScenario(name) ? customNote() : tf('controls.info.scenario', { name })
-    return infoOf(infoTexts[`scenario${i + 1}`] ?? fallback)
+  /** Scenario help: the remake's dynamic `scenario1..6` slots still win, then the scenario's OWN served
+      info text (the catalog now carries one per scenario), then the honest placeholder. Custom is not a
+      served scenario and gets the note above instead. */
+  function scenarioInfo(uuid, label) {
+    if (uuid === CUSTOM_SCENARIO) return infoOf(customNote())
+    const i = scenarioMetas.findIndex((m) => m.scenarioUUID === uuid)
+    const own = i < 0 ? null : (langState.current === 'en' ? scenarioMetas[i].scenarioInfoEnglish : scenarioMetas[i].scenarioInfoDutch)
+    return infoOf(infoTexts[`scenario${i + 1}`] ?? own ?? tf('controls.info.scenario', { name: label }))
   }
   function sliderInfo(def) {
     // A disabled slider's own `disabledReason` (why it's shown but inert) takes priority over the
@@ -303,7 +357,7 @@
 <!-- The ⓘ that belongs to one scenario segment. Passed to SegmentedControl as its `after` snippet, so the
      button lands beside its own segment and keeps working exactly as before (same InfoPopover, same text). -->
 {#snippet scenarioInfoBtn(opt)}
-  <InfoPopover title={opt.label} info={scenarioInfo(opt.label, catalog.scenarios.indexOf(opt.value))} />
+  <InfoPopover title={opt.label} info={scenarioInfo(opt.value, opt.label)} />
 {/snippet}
 
 <div class="z1">
@@ -316,14 +370,14 @@
     <!-- Long scenario names, so the choice list stacks vertically; each row's info button rides along
          in the `after` snippet so it stays inside the same box as its segment. Full-bleed rows (no card
          padding around the list) — each row carries its own padding instead. -->
-    <div class="z1-radios">
+    <div class="z1-radios lux-scroll" bind:this={scenarioListEl} style:max-height={scenarioListMax}>
       <SegmentedControl
         as="radio"
         layout="column"
         ariaLabel={t('controls.scenarioGroup')}
-        value={stagedScenario ?? catalog.scenario}
+        value={selectedScenario}
         onselect={(v) => onscenario?.(v)}
-        options={catalog.scenarios.map((name) => ({ value: name, label: name }))}
+        options={scenarioOptions}
         after={scenarioInfoBtn} />
     </div>
   </section>
@@ -498,7 +552,9 @@
     color: var(--lux-text-faint);
   }
 
-  .z1-radios { display: flex; flex-direction: column; }
+  /* A capped list scrolls in place; `auto` means no scrollbar at all until there is something to scroll
+     to. overscroll-behavior keeps the wheel inside the list instead of carrying on into the rail. */
+  .z1-radios { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
 
   /* TYPES — TypeTabs draws its own grey groove (see TypeTabs.svelte); this card just gives it air on
      every side. Constant bottom padding (not the pager's margin) so the card looks the same whether

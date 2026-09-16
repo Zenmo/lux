@@ -1,10 +1,14 @@
 package energy.lux.uiservices.scenarios;
 
+import energy.lux.dto.ScenarioMetaData;
 import energy.lux.engine.EnergyModel;
 import energy.lux.loader.User;
 import energy.lux.uiservices.ProjectSettings;
+import energy.lux.uplux.UserScenarioRepository;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 public class ScenarioManager {
@@ -12,7 +16,7 @@ public class ScenarioManager {
     private ScenarioCurrent scenarioCurrent;
     private List<I_Scenario> scenarios = new ArrayList<>();
 
-    public ScenarioManager(ProjectSettings projectSettings, User user, EnergyModel energyModel){
+    public ScenarioManager(ProjectSettings projectSettings, UserScenarioRepository userScenarioRepository, EnergyModel energyModel){
         List<I_Scenario> projectScenarios = new ArrayList<>(projectSettings.projectScenarios());
         // Get the scenario current, and if not provided, insert a default one as it is Mandatory to have a scenario current.
         this.scenarioCurrent = (ScenarioCurrent) findFirst(projectScenarios, scenario -> scenario instanceof ScenarioCurrent);
@@ -22,20 +26,14 @@ public class ScenarioManager {
         }
 
         //Add user created scenarios as well
-        projectScenarios.addAll(UserSavedScenarioUtil.getStoredUserSavedScenarios(user, projectSettings));
+        projectScenarios.addAll(UserSavedScenarioUtil.getStoredUserSavedScenarios(userScenarioRepository));
 
         //Store the scenarios in the scenario manager
         scenarios.addAll(projectScenarios);
     }
 
-    public void applyScenarioByIndex(int index, EnergyModel energyModel){
-        applyScenario(getScenarioByIndex(index), energyModel);
-    }
-    public void applyScenarioByDutchName(String dutchScenarioName, EnergyModel energyModel){
-        applyScenario(getScenarioByDutchName(dutchScenarioName), energyModel);
-    }
-    public void applyScenarioByEnglishName(String englishScenarioName, EnergyModel energyModel){
-        applyScenario(getScenarioByEnglishName(englishScenarioName), energyModel);
+    public void applyScenarioByUUID(UUID scenarioUUID, EnergyModel energyModel){
+        applyScenario(getScenarioByUUID(scenarioUUID), energyModel);
     }
         protected void applyScenario(I_Scenario scenario, EnergyModel energyModel){
             //First always set to current scenario if selected scenario doesn't use a serialized scenario, to function as a hard model reset.
@@ -70,52 +68,15 @@ public class ScenarioManager {
         return new ArrayList<>(scenarios);
     }
 
-    public List<String> getScenarioNamesDutch(){
-        List<String> scenarioNamesDutch = new ArrayList<>();
+    public List<ScenarioMetaData> getScenariosMetaDataKotlin(){
+        List<ScenarioMetaData> scenariosMetaData = new ArrayList<>();
         for(I_Scenario scenario : scenarios){
-            scenarioNamesDutch.add(scenario.getScenarioNameDutch());
+            scenariosMetaData.add(scenario.getScenarioMetaDataKotlin());
         }
-        return scenarioNamesDutch;
-    }
-    public List<String> getScenarioNamesEnglish(){
-        List<String> scenarioNamesEnglish = new ArrayList<>();
-        for(I_Scenario scenario : scenarios){
-            scenarioNamesEnglish.add(scenario.getScenarioNameEnglish());
-        }
-        return scenarioNamesEnglish;
-    }
-    public List<String> getScenariosInfoDutch(){
-        List<String> scenarioNamesDutch = new ArrayList<>();
-        for(I_Scenario scenario : scenarios){
-            scenarioNamesDutch.add(scenario.getScenarioInfoDutch());
-        }
-        return scenarioNamesDutch;
-    }
-    public List<String> getScenariosInfoEnglish(){
-        List<String> scenarioNamesEnglish = new ArrayList<>();
-        for(I_Scenario scenario : scenarios){
-            scenarioNamesEnglish.add(scenario.getScenarioInfoEnglish());
-        }
-        return scenarioNamesEnglish;
+        return scenariosMetaData;
     }
 
-    public I_Scenario getScenarioByIndex(int index){
-        return scenarios.get(index);
-    }
-    public I_Scenario getScenarioByDutchName(String dutchScenarioName){
-        return findFirst(scenarios, scenario -> scenario.getScenarioNameDutch().equals(dutchScenarioName));
-    }
-    public I_Scenario getScenarioByEnglishName(String englishScenarioName){
-        return findFirst(scenarios, scenario -> scenario.getScenarioNameEnglish().equals(englishScenarioName));
-    }
-
-    public String getScenarioInfoByIndex(int index){
-        return getScenarioByIndex(index).getScenarioInfoDutch();
-    }
-    public String getScenarioInfoByDutchName(String dutchScenarioName){
-        return getScenarioByDutchName(dutchScenarioName).getScenarioInfoDutch();
-    }
-    public String getScenarioInfoByEnglishName(String englishScenarioName){
-        return getScenarioByEnglishName(englishScenarioName).getScenarioInfoDutch();
+    public I_Scenario getScenarioByUUID(UUID scenarioUUID){
+        return findFirst(scenarios, scenario -> scenario.getScenarioUUID().equals(scenarioUUID));
     }
 }

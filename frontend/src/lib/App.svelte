@@ -1201,7 +1201,12 @@
       pendingHashApply = null
       if (hashState) {
         const body = {}
-        if (hashState.scenario && hashState.scenario !== catalogData.scenario) body.scenario = hashState.scenario
+        if (hashState.scenario && hashState.scenario !== catalogData.scenario) {
+          // The hash carries the readable NAME; the engine is addressed by UUID, which is assigned per load,
+          // so it is resolved against the catalog that was just read rather than stored in the link.
+          const picked = (catalogData.scenarios ?? []).find((m) => m.scenarioNameDutch === hashState.scenario || m.scenarioNameEnglish === hashState.scenario)
+          if (picked) body.scenarioUUID = picked.scenarioUUID
+        }
         if (hashState.sliders) {
           const changedValues = {}
           for (const [id, value] of Object.entries(hashState.sliders)) {
@@ -1210,10 +1215,10 @@
           }
           // On a scenario switch ALL values go along: the scenario moves the sliders itself, so a difference
           // taken before that switch says nothing about what still needs adjusting after the presets land.
-          if (body.scenario) Object.assign(changedValues, hashState.sliders)
+          if (body.scenarioUUID) Object.assign(changedValues, hashState.sliders)
           if (Object.keys(changedValues).length) body.values = changedValues
         }
-        if (body.scenario || body.values) {
+        if (body.scenarioUUID || body.values) {
           postValues(datasetId, body).then(async (recomputed) => {
             if (cancelled()) return
             data = recomputed
@@ -1304,7 +1309,7 @@
   // That sends ONE POST /values {scenario?, values?} — the server applies the scenario's presets first and
   // the manual values on top, then does a single batched rapid run (CatalogServer.handleValues step 3).
   let stagedValues = $state({})     // sliderId -> value, waiting for the Calculate band
-  let stagedScenario = $state(null) // scenario name, waiting for the same press
+  let stagedScenario = $state(null) // scenario UUID (or the interface's Custom sentinel), waiting for the same press
   const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
 
   // What the Calculate button counts, which is NOT `staged`. The button offers itself once something has
@@ -1392,7 +1397,7 @@
   async function runCalculation() {
     if (!catalog || busy) return
     const body = {}
-    if (stagedScenario) body.scenario = stagedScenario
+    if (stagedScenario && isServedScenario(stagedScenario)) body.scenarioUUID = stagedScenario
     if (Object.keys(stagedValues).length > 0) body.values = stagedValues
     busy = true
     try {
@@ -1535,12 +1540,23 @@
     if (headerWrap !== nextWrap) headerWrap = nextWrap
   }
 
-  async function onScenarioPick(name) {
+  /** Does the engine actually serve this pick? "Custom" does not come from the catalog and has nothing to
+      apply — it only means "the sliders as you left them", which a manual edit already puts the session in. */
+  function isServedScenario(scenarioUUID) {
+    return (catalog?.scenarios ?? []).some((m) => m.scenarioUUID === scenarioUUID)
+  }
+
+  async function onScenarioPick(scenarioUUID) {
     if (!catalog || busy) return
+    // Custom: nothing reaches the engine, and the staged edits it stands for are deliberately KEPT.
+    if (!isServedScenario(scenarioUUID)) {
+      stagedScenario = scenarioUUID
+      return
+    }
     // A scenario writes every slider it owns, so edits staged before it would be overwritten by the presets
     // on the server anyway; dropping them keeps what the rail shows and what the run will do the same thing.
     stagedValues = {}
-    stagedScenario = name
+    stagedScenario = scenarioUUID
     markUnrun(SCENARIO_EDIT)
     // Recomputes immediately rather than waiting for the Calculate button: a scenario switches assets
     // on/off (e.g. a neighbourhood battery, or B1/B2/B3), and those go through the grid topology the map

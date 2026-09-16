@@ -86,7 +86,7 @@ object CatalogMapper {
         }
         return CatalogResponse(
             scenario = scenario ?: DEFAULT_SCENARIO,
-            scenarios = catalog.scenarios().toList(),
+            scenarios = catalog.getScenariosMetaDataKotlin().toList(),
             settings = toSettings(catalog, em),
             infoTexts = InfoTexts.all(),
             tabs = tabs,

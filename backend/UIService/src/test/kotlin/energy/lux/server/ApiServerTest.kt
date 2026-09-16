@@ -48,7 +48,7 @@ class ApiServerTest {
         val settings = ProjectSettings.builder().residential(false).build()
         val sessions = SessionRegistry(
             datasets = mapOf(
-                "businesspark" to SessionRegistry.DatasetSpec(settings, "Bedrijventerrein") { error("unused") },
+                "businesspark" to SessionRegistry.DatasetSpec(settings, "Bedrijventerrein", null) { error("unused") },
             ),
             initialSessions = mapOf("businesspark" to testSession(EnergyModel())),
         )
@@ -309,7 +309,9 @@ class ApiServerTest {
         // EnergyModel cannot exercise it (same as the company catalogue). Route shape is what is pinned.
         val catalog = energy.lux.dto.CatalogResponse(
             scenario = "Custom",
-            scenarios = listOf("Huidige situatie", "Custom"),
+            scenarios = listOf(
+                energy.lux.dto.ScenarioMetaData("11111111-1111-1111-1111-111111111111", "Huidige situatie", "Current situation", "", ""),
+            ),
             settings = energy.lux.dto.CatalogSettings(
                 timeStep_h = 0.25,
                 summerWeekNumber = 27,
@@ -354,7 +356,7 @@ class ApiServerTest {
         val session = object : energy.lux.service.SimulationSession(
             energyModel,
             energy.lux.uiservices.inputs.InputCatalog.forProject(
-                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build()
+                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build(), null
             ),
             "businesspark", false, "test",
         ) {
@@ -369,7 +371,7 @@ class ApiServerTest {
         assertEquals(OK, response.status)
         val body = response.bodyString()
         assertTrue(body.contains("\"scenario\":\"Custom\""), body)
-        assertTrue(body.contains("\"scenarios\":[\"Huidige situatie\",\"Custom\"]"), body)
+        assertTrue(body.contains("\"scenarioNameDutch\":\"Huidige situatie\""), body)
         assertTrue(body.contains("\"tabs\""), body)
         assertTrue(body.contains("\"sliders\""), body)
         assertTrue(body.contains("household_rooftop_pv_pct"), body)
@@ -406,7 +408,7 @@ class ApiServerTest {
         val session = object : energy.lux.service.SimulationSession(
             energyModel,
             energy.lux.uiservices.inputs.InputCatalog.forProject(
-                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build()
+                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build(), null
             ),
             "businesspark", false, "test",
         ) {

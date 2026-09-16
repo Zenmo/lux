@@ -8,8 +8,14 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.scenarios.I_Scenario;
 import energy.lux.uiservices.scenarios.ScenarioFuturePlansCompanies;
+import java.util.UUID;
 
 public class Scenario2030GridCongestion implements I_Scenario {
+
+    private final UUID scenarioUUID = UUID.randomUUID();
+
+    //Get scenario UUID
+    public UUID getScenarioUUID(){ return scenarioUUID; }
 
     //Get scenario name for scenario radio button
     public String getScenarioNameDutch(){ return "2030: Netcongestie"; }
@@ -44,7 +50,7 @@ public class Scenario2030GridCongestion implements I_Scenario {
 
     //Household slider presets
     private void f_projectSpecificScenarioSettings(EnergyModel energyModel) {
-        InputCatalog catalog = InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings());
+        InputCatalog catalog = InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings(), null);
 
         Map<String, Double> values = new LinkedHashMap<>();
         values.put("household_rooftop_pv_pct", 50.0);

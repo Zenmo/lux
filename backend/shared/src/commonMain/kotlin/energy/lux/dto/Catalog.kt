@@ -16,7 +16,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CatalogResponse(
     val scenario: String,
-    val scenarios: List<String>,
+    val scenarios: List<ScenarioMetaData>,
     val settings: CatalogSettings,
     val infoTexts: Map<String, String>,
     val tabs: List<CatalogTab>,

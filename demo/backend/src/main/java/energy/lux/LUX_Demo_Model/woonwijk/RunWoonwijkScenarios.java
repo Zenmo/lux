@@ -9,6 +9,7 @@ import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.scenarios.I_Scenario;
 
 /**
  * PHASE 2 (Demo_Woonwijk): run the THREE 2030-Woonwijk household scenarios headless and print a KPI line per
@@ -45,6 +46,14 @@ public final class RunWoonwijkScenarios {
 
     private static final List<String> SCENARIOS = List.of("Huidige situatie", "2030: Netcongestie", "2030: Oplossing");
 
+    /** The runner is name-keyed (the table below is written in UI names); the manager is UUID-keyed. */
+    private static java.util.UUID uuidOfScenario(InputCatalog catalog, String scenario) {
+        for (I_Scenario candidate : catalog.setScenarioManager().getScenarios()) {
+            if (candidate.getScenarioNameDutch().equals(scenario)) return candidate.getScenarioUUID();
+        }
+        throw new IllegalArgumentException("Project serves no scenario named: " + scenario);
+    }
+
     public static void main(String[] args) throws Exception {
         ProjectSettings projectData = ProjectSettingsBuilder.getProjectSettings();
 
@@ -60,8 +69,8 @@ public final class RunWoonwijkScenarios {
             Loader loader = Loader.builder().project(projectData).user(UserBuilder.getUser()).db(new DataReaderWoonwijk()).build();
             EnergyModel em = loader.loadAndBuild();
 
-            InputCatalog catalog = InputCatalog.forProject(em, projectData);
-            catalog.applyScenario(em, scenario);
+            InputCatalog catalog = InputCatalog.forProject(em, projectData, null);
+            catalog.applyScenarioByUUID(uuidOfScenario(catalog, scenario), em);
             em.f_updateActiveAssetsMetaData();
             em.f_runRapidSimulation();
             long tRun = System.currentTimeMillis();

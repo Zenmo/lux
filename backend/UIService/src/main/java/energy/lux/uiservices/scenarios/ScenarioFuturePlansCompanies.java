@@ -7,11 +7,17 @@ import energy.lux.uiservices.scenarios.temporary.CompanyScenario;
 
 import static com.anylogic.engine.Utilities.traceln;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
+import java.util.UUID;
 
 public class ScenarioFuturePlansCompanies implements I_Scenario {
 
+    private final UUID scenarioUUID = UUID.randomUUID();
+
+    //Get scenario UUID
+    public UUID getScenarioUUID(){ return scenarioUUID; }
+
     public String getScenarioNameDutch(){
-        return "Toekomst plannen";
+        return "Toekomstplannen";
     }
     public String getScenarioNameEnglish(){
         return "Future plans";

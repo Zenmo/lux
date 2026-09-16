@@ -5,6 +5,8 @@ import energy.lux.LUX_Demo_Model.businesspark.scenarios.ScenarioHydrogen;
 import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.loader.optionlists.OL_SurveyType;
+import energy.lux.LUX_Demo_Model.woonwijk.scenarios.Scenario2030GridCongestion;
+import energy.lux.LUX_Demo_Model.woonwijk.scenarios.Scenario2030Solution;
 import energy.lux.uiservices.scenarios.I_Scenario;
 
 import java.nio.file.Path;
@@ -38,7 +40,8 @@ public final class ProjectSettingsBuilder {
 
     private static List<I_Scenario> getProjectScenarios(){
         return List.of(
-
+                new Scenario2030GridCongestion(),
+                new Scenario2030Solution()
         );
     }
 }

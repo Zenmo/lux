@@ -4,6 +4,7 @@ import energy.lux.client.DefaultLuxClient
 import energy.lux.dto.CatalogGroup
 import energy.lux.dto.CatalogInputKind
 import energy.lux.dto.CatalogResponse
+import energy.lux.dto.ScenarioMetaData
 import energy.lux.dto.CatalogSettings
 import energy.lux.dto.CatalogSlider
 import energy.lux.dto.CatalogTab
@@ -54,7 +55,7 @@ class ClientRoundTripTest {
         val settings = ProjectSettings.builder().residential(false).build()
         val sessions = SessionRegistry(
             datasets = mapOf(
-                "businesspark" to SessionRegistry.DatasetSpec(settings, "Bedrijventerrein") { error("unused") },
+                "businesspark" to SessionRegistry.DatasetSpec(settings, "Bedrijventerrein", null) { error("unused") },
             ),
         )
         val server = createServer(sessions, 0).start()
@@ -169,7 +170,9 @@ class ClientRoundTripTest {
     fun ktorClientFetchesCatalog() {
         val catalog = CatalogResponse(
             scenario = "Custom",
-            scenarios = listOf("Huidige situatie", "Custom"),
+            scenarios = listOf(
+                ScenarioMetaData("11111111-1111-1111-1111-111111111111", "Huidige situatie", "Current situation", "", ""),
+            ),
             settings = CatalogSettings(
                 timeStep_h = 0.25,
                 summerWeekNumber = 27,
@@ -222,7 +225,7 @@ class ClientRoundTripTest {
             val result = await { client.fetchCatalog("businesspark") }
 
             assertEquals("Custom", result.scenario)
-            assertEquals(listOf("Huidige situatie", "Custom"), result.scenarios)
+            assertEquals(listOf("Huidige situatie"), result.scenarios.map { it.scenarioNameDutch })
             assertEquals(0.25, result.settings.timeStep_h)
             assertEquals("model", result.settings.source["timeStep_h"])
             assertEquals(1, result.tabs.size)

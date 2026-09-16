@@ -48,7 +48,10 @@ public final class ProjectSettingsBuilder {
         return List.of(
                 new ScenarioFuturePlansCompanies(),
                 new ScenarioGridBattery(),
-                new ScenarioHydrogen()
+                new ScenarioHydrogen(),
+                new ScenarioDummyA(),
+                new ScenarioDummyB(),
+                new ScenarioDummyC()
         );
     }
 }

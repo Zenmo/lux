@@ -9,9 +9,7 @@ import energy.lux.uiservices.catalog.*;
 import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.results.RapidRunSerializer;
 import energy.lux.uiservices.scenarios.*;
-import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.service.SessionRegistry;
-import energy.lux.uiservices.scenarios.temporary.BusinessparkScenario;
 
 import java.io.*;
 import java.net.*;
@@ -25,7 +23,7 @@ import java.util.concurrent.*;
  * memory per dataset and exposes a recompute loop:
  *
  * <ul>
- *   <li>{@code POST /values?dataset=...} — body {@code {scenario?, values?}}; applies a whole batch, runs ONE
+ *   <li>{@code POST /values?dataset=...} — body {@code {scenarioUUID?, values?}}; applies a whole batch, runs ONE
  *       {@code f_runRapidSimulation}, returns the {@code toUiJson} payload + {@code appliedValues}</li>
  * </ul>
  *
@@ -39,8 +37,6 @@ public final class CatalogServer {
     private final SessionRegistry sessions;
     private final int port;
 
-    /** Seed for the BP scenario reload's RNG (threaded through BusinessparkScenario; vehicle-draws only, stable per apply). */
-    private static final long BP_SCENARIO_SEED = 20240714L;
 
     public CatalogServer(int port, SessionRegistry sessions) {
         this.port = port;
@@ -142,32 +138,41 @@ public final class CatalogServer {
             boolean modelWasReloaded = false;
 
             synchronized (s) {
-                // 1. scenario select (applies that scenario's presets), if present
-                Object scenarioObj = body.get("scenario");
-                if (scenarioObj instanceof String scenario && !scenario.isBlank()) {
-                    s.scenario = scenario;
-                    if (!"Custom".equals(scenario)) {
-                        if (s.residential) {
-                            s.customGcs.removeAll(s.em);
-                            // Woonwijk: household presets apply in place on the live model (set-to-target effects).
-                            s.catalog.applyScenario(s.em, scenario);
-                        } else {
-                            // Bedrijventerrein: the BP scenario physics is delta-based and f_setActive tail-appends, so it is
-                            // ONLY faithful on a FRESH load (BusinessparkScenario:23-25). Reload the dataset, apply the scenario
-                            // BEFORE the batched rapid run, then swap the session's model + rebuild its catalog against it.
-                            EnergyModel fresh = sessions.createEnergyModel(s.dataset);
-                            BusinessparkScenario.applyScenario(fresh, scenario, new LoaderRandom.Seeded(BP_SCENARIO_SEED));
-                            s.em = fresh;
-                            modelWasReloaded = true;
-                            s.catalog = InputCatalog.forProject(fresh, sessions.getDatasetSpec(s.dataset).getConfig());
-                            s.appliedValues.clear(); // manual edits do not survive a fresh reload
-                            s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
-                            // …and neither do capacity-sharing contracts: they lived on the OLD model's
-                            // connections, which this fresh load just replaced. Dropping the list keeps
-                            // /capacity-sharing honest instead of listing contracts nothing carries any more.
-                            s.capacitySharingContracts.clear();
-                            s.customGcs.forget();
-                        }
+                // 1. scenario select (applies that scenario's presets), if present. The interface picks a
+                //    scenario by UUID; "Custom" is a pure interface state and is never posted, so there is no
+                //    Custom branch here — a manual edit is what flips the session to Custom, in step 2.
+                Object scenarioObj = body.get("scenarioUUID");
+                if (scenarioObj instanceof String scenarioUUID && !scenarioUUID.isBlank()) {
+                    I_Scenario selected = s.catalog.setScenarioManager().getScenarioByUUID(UUID.fromString(scenarioUUID));
+                    if (selected == null) {
+                        throw new IllegalArgumentException("Unknown scenarioUUID: " + scenarioUUID);
+                    }
+                    // The NAME still travels onwards: chart labels, the results deltas and the company radio all
+                    // compare against it (CompanyMapper.scenarioRadioIndex), so the session keeps holding one.
+                    s.scenario = selected.getScenarioNameDutch();
+                    if (s.residential) {
+                        s.customGcs.removeAll(s.em);
+                        // Woonwijk: household presets apply in place on the live model (set-to-target effects).
+                        s.catalog.applyScenarioByUUID(UUID.fromString(scenarioUUID), s.em);
+                    } else {
+                        // Bedrijventerrein: the scenario physics is delta-based and f_setActive tail-appends, so it is
+                        // ONLY faithful on a FRESH load (chaining scenarios in one loaded model is not). Reload the
+                        // dataset, apply the scenario BEFORE the batched rapid run, then swap the session's model +
+                        // rebuild its catalog against it. The scenario is applied through the CURRENT catalog's
+                        // manager onto the fresh model: a scenario reads the model it is handed, so it does not
+                        // belong to either one, and the incoming UUID is the one THIS catalog handed out.
+                        EnergyModel fresh = sessions.createEnergyModel(s.dataset);
+                        s.catalog.applyScenarioByUUID(UUID.fromString(scenarioUUID), fresh);
+                        s.em = fresh;
+                        modelWasReloaded = true;
+                        s.catalog = InputCatalog.forProject(fresh, sessions.getDatasetSpec(s.dataset).getConfig(), sessions.getDatasetSpec(s.dataset).getUserScenarioRepository());
+                        s.appliedValues.clear(); // manual edits do not survive a fresh reload
+                        s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
+                        // …and neither do capacity-sharing contracts: they lived on the OLD model's
+                        // connections, which this fresh load just replaced. Dropping the list keeps
+                        // /capacity-sharing honest instead of listing contracts nothing carries any more.
+                        s.capacitySharingContracts.clear();
+                        s.customGcs.forget();
                     }
                 }
 

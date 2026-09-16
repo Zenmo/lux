@@ -2,9 +2,11 @@ package energy.lux.uiservices.scenarios;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.uiservices.serialization.SerializerUtil;
+import java.util.UUID;
 
 public class SerializedScenario implements I_Scenario{
 
+    private final UUID scenarioUUID = UUID.randomUUID();
     private final String scenarioNameDutch;
     private final String scenarioNameEnglish;
     private final String scenarioInfoDutch;
@@ -28,6 +30,9 @@ public class SerializedScenario implements I_Scenario{
     }
 
 
+    public UUID getScenarioUUID(){
+        return scenarioUUID;
+    }
     public String getScenarioNameDutch(){
         return scenarioNameDutch;
     }
