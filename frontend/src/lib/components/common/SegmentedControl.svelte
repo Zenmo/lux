@@ -27,6 +27,10 @@
    *                           how the scenario list keeps its ⓘ button reachable per row.
    *   - onselect            — for call sites that own their state and only want the click; when it is
    *                           given, `value` is read-only and never written.
+   *   - variant             — visual only:
+   *       'boxed'  (default) — house-corner card, teal-fill active. Every non-header call site.
+   *       'light'            — header's 2D/3D, Kaart/Foto: active segment is white instead of teal-filled.
+   *       'ghost'            — header's dataset icons: no track, each option is its own icon button.
    */
 
   /**
@@ -58,6 +62,7 @@
    *   disabled?: boolean,
    *   testid?: string,
    *   after?: import('svelte').Snippet<[SegOption]>,
+   *   variant?: 'boxed' | 'light' | 'ghost',
    * }}
    */
   let {
@@ -65,6 +70,7 @@
     options = [],
     value = $bindable(),
     ariaLabel = '',
+    variant = 'boxed',
     /**
      * 'tabs'  → role=tablist/tab   (+aria-selected)
      * 'radio' → role=radiogroup/radio (+aria-checked)
@@ -158,7 +164,7 @@
 {/snippet}
 
 <div
-  class="seg seg--{layout} seg--{size}"
+  class="seg seg--{layout} seg--{size} seg--{variant}"
   class:seg--off={disabled}
   role={multi ? 'group' : tabs ? 'tablist' : 'radiogroup'}
   aria-label={ariaLabel}
@@ -208,24 +214,32 @@
     padding: 3px;
     gap: 2px;
     background: var(--lux-surface-2);
-    border: 1px solid var(--lux-border);
     border-radius: var(--lux-radius-sm);
     flex-wrap: nowrap;
   }
   .seg--wrap { flex-wrap: wrap; }
-  .seg--column { display: flex; flex-direction: column; align-items: stretch; width: 100%; }
+  /* Choice lists are full-bleed rows, not an inset strip: no outer padding/gap/background of their own —
+     each row draws its own hairline divider instead (below). */
+  .seg--column {
+    display: flex; flex-direction: column; align-items: stretch; width: 100%;
+    padding: 0; gap: 0; background: none;
+    /* corner-audit: exempt — full-bleed list (its own outer card carries the house shape), not a
+       lifted strip; squaring here just removes the (now invisible) strip's own corners. */
+    border-radius: 0;
+  }
   .seg--column > :global(*) { width: 100%; }
 
   /* A per-option row exists only when a call site passes the `after` snippet (the scenario list's ⓘ). */
   .seg__row { display: flex; align-items: center; gap: var(--lux-space-1); }
   .seg__row .seg__btn { flex: 1 1 auto; min-width: 0; }
+  .seg--column .seg__row:not(:last-child) { border-bottom: 1px solid var(--lux-border); }
 
   .seg__btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: var(--lux-space-1_5);
-    font: 600 var(--lux-text-sm)/1.15 var(--lux-font-body);
+    font: 600 var(--lux-text-sm)/1.15 var(--lux-font-heading);
     padding: 6px 12px;
     border: 0;
     /* Square top-right corner (house corner-radius rule); the group outline (`.seg` above) gets its
@@ -238,7 +252,17 @@
     transition: background var(--lux-transition), color var(--lux-transition);
   }
   .seg--sm .seg__btn { font-size: var(--lux-text-xs); padding: 4px 9px; }
-  .seg--column .seg__btn { justify-content: flex-start; text-align: left; }
+  /* Choice lists (scenario, Bedrijfsportaal's stack picker) read as rows, not compact chips — more
+     breathing room per row than the default strip, no corner cut (the rows are flush, not a lifted
+     chip), and a 3px rail on the left that lights up on the active row instead. */
+  .seg--column .seg__btn {
+    justify-content: flex-start; text-align: left;
+    padding: 9px var(--lux-space-4);
+    /* corner-audit: exempt — a full-bleed row, not a lifted card; the house corner is a card-shape
+       cue this list deliberately drops (see .seg--column above). */
+    border-radius: 0;
+    border-left: 3px solid transparent;
+  }
   .seg__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seg--wrap .seg__label, .seg--column .seg__label { white-space: normal; }
   .seg__glyph { flex: none; display: inline-flex; }
@@ -255,10 +279,69 @@
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   }
 
+  /* 'column' — the app's choice lists (scenario, Bedrijfsportaal's stack picker): a tinted row instead
+     of a solid fill, since a full-width chip of solid colour reads heavier than a list needs. Still two
+     cues beyond hue: weight 800 (inherited from .seg__btn.is-active) and the left rail. */
+  .seg--column .seg__btn.is-active {
+    background: var(--lux-accent-subtle);
+    color: var(--lux-accent-fill);
+    border-left-color: var(--lux-accent-fill);
+    box-shadow: none;
+  }
+
+  /* When an `after` control rides beside the segment (the scenario list's ⓘ), the tint and rail belong
+     to the whole row — otherwise the icon sits on plain white next to a tinted label. The segment
+     itself goes transparent so the two don't double up. */
+  .seg--column .seg__row {
+    border-left: 3px solid transparent;
+    /* The segment button carries its own left inset (padding, above); the row needs the matching
+       inset on the right for whatever `after` renders there (the scenario list's ⓘ), so it isn't
+       flush against the card's edge. */
+    padding-right: var(--lux-space-3);
+  }
+  .seg--column .seg__row:has(.seg__btn.is-active) {
+    background: var(--lux-accent-subtle);
+    border-left-color: var(--lux-accent-fill);
+  }
+  .seg--column .seg__row .seg__btn { border-left: none; }
+  .seg--column .seg__row .seg__btn.is-active { background: transparent; }
+
   /* The whole strip inert (the portal's compare header): dimmed and not clickable, but NOT re-marked
      per option — the panel body says in words what it is. */
   .seg--off { opacity: 0.75; }
   .seg--off .seg__btn { cursor: not-allowed; }
+
+  /* 'light' — header's 2D/3D, Kaart/Foto: active segment is white instead of teal-filled. */
+  .seg--light .seg__btn.is-active {
+    background: var(--lux-surface);
+    color: var(--lux-accent-strong);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  }
+
+  /* 'ghost' — header's dataset icons: no track, each option is its own icon button. */
+  .seg--ghost {
+    padding: 0;
+    gap: var(--lux-space-1);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+  .seg--ghost .seg__btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: var(--lux-radius-sm);
+  }
+  .seg--ghost .seg__btn:hover:not(.is-active):not(:disabled) {
+    background: var(--lux-surface-2);
+    color: var(--lux-text);
+  }
+  .seg--ghost .seg__btn.is-active {
+    background: var(--lux-accent-subtle);
+    color: var(--lux-accent);
+    font-weight: 600;
+    box-shadow: none;
+  }
 
   /* An option the engine cannot serve: readable, not clickable, and it says why in words + a lock. */
   .seg__btn--off {

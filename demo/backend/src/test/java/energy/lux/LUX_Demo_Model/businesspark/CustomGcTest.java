@@ -7,6 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import energy.lux.dto.CatalogGroup;
+import energy.lux.dto.CatalogResponse;
+import energy.lux.dto.CatalogSlider;
+import energy.lux.dto.CatalogTab;
 import energy.lux.dto.CustomGcControl;
 import energy.lux.dto.CustomGcRequest;
 import energy.lux.dto.CustomGcResponse;
@@ -29,6 +33,7 @@ import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
+import energy.lux.mapper.CatalogMapper;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.customgc.CustomGcKind;
@@ -345,28 +350,28 @@ public class CustomGcTest {
     @Test
     void aCustomSolarParkRaisesTheCollectiveSlidersFloorAndItsReading() {
         InputCatalog catalog = InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings());
-        double minBefore = num(collectiveSlider(catalog, "large_scale_pv_ha"), "min");
-        double valueBefore = num(collectiveSlider(catalog, "large_scale_pv_ha"), "value");
+        double minBefore = collectiveSlider(catalog, "large_scale_pv_ha").getMin();
+        double valueBefore = collectiveSlider(catalog, "large_scale_pv_ha").getValue();
 
         GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         double added_ha = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC).getCapacityElectric_kW()
                 / energyModel.avgc_data.avgSolarFieldPower_kWppha();
 
-        Map<String, Object> after = collectiveSlider(catalog, "large_scale_pv_ha");
-        assertEquals(minBefore + added_ha, num(after, "min"), 1e-6);
-        assertEquals(valueBefore + added_ha, num(after, "value"), 1e-6);
-        assertEquals(num(after, "min") + 50, num(after, "max"), 1e-6, "the 50 ha of play above the floor");
+        CatalogSlider after = collectiveSlider(catalog, "large_scale_pv_ha");
+        assertEquals(minBefore + added_ha, after.getMin(), 1e-6);
+        assertEquals(valueBefore + added_ha, after.getValue(), 1e-6);
+        assertEquals(after.getMin() + 50, after.getMax(), 1e-6, "the 50 ha of play above the floor");
     }
 
     @Test
     void aCustomBatteryRaisesTheCollectiveBatterySlidersFloor() {
         InputCatalog catalog = InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings());
-        double minBefore = num(collectiveSlider(catalog, "grid_batteries_mwh"), "min");
+        double minBefore = collectiveSlider(catalog, "grid_batteries_mwh").getMin();
 
         service.addBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
         double added_MWh = energyModel.avgc_data.avgRatioBatteryCapacity_v_Power() * 1000.0 / 1000.0;
 
-        assertEquals(minBefore + added_MWh, num(collectiveSlider(catalog, "grid_batteries_mwh"), "min"), 1e-6);
+        assertEquals(minBefore + added_MWh, collectiveSlider(catalog, "grid_batteries_mwh").getMin(), 1e-6);
     }
 
     @Test
@@ -551,20 +556,12 @@ public class CustomGcTest {
         return value;
     }
 
-    private static double num(Map<String, Object> control, String key) {
-        return ((Number) control.get(key)).doubleValue();
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> collectiveSlider(InputCatalog catalog, String sliderId) {
-        Map<String, Object> document = catalog.toMap(energyModel, "Custom");
-        for (Object rawTab : (List<Object>) document.get("tabs")) {
-            Map<String, Object> tab = (Map<String, Object>) rawTab;
-            for (Object rawGroup : (List<Object>) tab.get("groups")) {
-                Map<String, Object> group = (Map<String, Object>) rawGroup;
-                for (Object rawSlider : (List<Object>) group.get("sliders")) {
-                    Map<String, Object> slider = (Map<String, Object>) rawSlider;
-                    if (sliderId.equals(slider.get("id"))) return slider;
+    private static CatalogSlider collectiveSlider(InputCatalog catalog, String sliderId) {
+        CatalogResponse document = CatalogMapper.INSTANCE.toResponse(catalog, energyModel, "Custom", false);
+        for (CatalogTab tab : document.getTabs()) {
+            for (CatalogGroup group : tab.getGroups()) {
+                for (CatalogSlider slider : group.getSliders()) {
+                    if (sliderId.equals(slider.getId())) return slider;
                 }
             }
         }

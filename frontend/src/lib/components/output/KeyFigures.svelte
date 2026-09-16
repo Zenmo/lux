@@ -15,8 +15,8 @@
   // WHICH ROWS ARE CARDS IS NOT DECIDED HERE. `ChartView` marks them (`featured` on the row), because only
   // the branch that builds a chart's rows knows which of them is its headline.
   //
-  // Cards are not a new shape for this app: `ScopePanel` and `CompanyPanel` already print their figures as
-  // `KpiCard` — label above, value large, unit small beside it. This pulls the chart block into that same
+  // Cards are not a new shape for this app: `CompanyPanel` already prints its figures this way — label
+  // above, value large, unit small beside it. This pulls the chart block into that same
   // language, denser, because it hangs in a 440px rail rather than an eight-card panel. Deliberately NO
   // colour per card: the app has a standing rule that colour is never the only carrier, and uniform cards
   // read more quietly behind a graph.

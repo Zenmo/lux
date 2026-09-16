@@ -65,7 +65,11 @@ export function ehubCoverage(): { total: number; live: number; blocked: number }
   return { total: EHUB_CONTROLS.length, live, blocked: EHUB_CONTROLS.length - live }
 }
 
-/** The `/capacity-sharing` control metadata (one row per live `gr_nfatoSettings` control), as the engine serves it. */
+/**
+ * The `/capacity-sharing` control metadata (one row per live `gr_nfatoSettings` control), as the engine
+ * serves it. Sliders and the radio carry `defaultNumeric` (the source's DefaultValueCodes); the checkbox
+ * carries `defaultBoolean` — one key with two types was the weak typing this endpoint migrated away from.
+ */
 export interface CapacitySharingControl {
   readonly id: string
   readonly kind: 'slider' | 'checkbox' | 'radio'
@@ -74,7 +78,8 @@ export interface CapacitySharingControl {
   readonly min?: number
   readonly max?: number
   readonly step?: number
-  readonly default: number | boolean
+  readonly defaultNumeric?: number
+  readonly defaultBoolean?: boolean
   readonly unit?: string
   readonly options?: readonly string[]
 }
@@ -153,7 +158,7 @@ export const ehubState = $state<EHubState>({
 export function applyControls(controls: CapacitySharingControl[]): void {
   ehubState.controls = controls
   const values: Record<string, number | boolean> = {}
-  for (const control of controls) values[control.id] = control.default
+  for (const control of controls) values[control.id] = control.defaultBoolean ?? control.defaultNumeric ?? 0
   ehubState.values = values
 }
 
@@ -222,7 +227,9 @@ export function resetCapacitySharingSettings(): void {
   ehubState.sendingGC = null
   ehubState.tab = 'HUB'
   ehubState.error = null
-  for (const control of ehubState.controls) ehubState.values[control.id] = control.default
+  for (const control of ehubState.controls) {
+    ehubState.values[control.id] = control.defaultBoolean ?? control.defaultNumeric ?? 0
+  }
 }
 
 /**

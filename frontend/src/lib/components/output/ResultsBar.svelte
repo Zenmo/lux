@@ -199,14 +199,17 @@
   interface KfHome { labelKey: LabelKey; chart: string; view: string | null; page?: string; whereKey: LabelKey; when: () => boolean }
   const kfHomes = $derived.by<KfHome[]>(() => {
     const capsOk = (capDel != null && capDel > 0) || (capFeed != null && capFeed > 0)
+    // A grid node has no Consumptie/Productie page (issue #149), so the search must not send the reader to
+    // the figures that live on it.
+    const hasConsProdPage = () => !ctx.netOnly
     return [
-      { labelKey: 'results.kpi.consumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.production', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: () => true },
-      // Import/Export's four kengetallen are off the screen, so they are off this list too: a search row
-      // sends the reader TO a figure, and there is no sending anyone to one that is no longer printed. The
-      // two peaks stay reachable — the Duurkromme prints them, and its own rows below say so.
+      { labelKey: 'results.kpi.consumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: hasConsProdPage },
+      { labelKey: 'results.kpi.production', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: hasConsProdPage },
+      { labelKey: 'results.kpi.selfConsumption', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: hasConsProdPage },
+      { labelKey: 'results.kpi.selfSufficiency', chart: 'profielen', view: null, page: 'consprod', whereKey: 'rc.view.consprod', when: hasConsProdPage },
+      // Import/Export's four kengetallen are off the screen (issue #218), so they are off this list too: a
+      // search row sends the reader TO a figure, and there is no sending anyone to one that is no longer
+      // printed. The two peaks stay reachable — the Duurkromme prints them, and its own rows below say so.
       { labelKey: 'rc.grid.importLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
       { labelKey: 'rc.grid.exportLimit', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capFeed != null && capFeed > 0 },
       { labelKey: 'rc.grid.importLimitUsed', chart: 'netbelasting', view: 'duurkromme', whereKey: 'results.chart.netbelasting', when: () => capDel != null && capDel > 0 },
@@ -408,7 +411,6 @@
                 <button
                   type="button"
                   class="rc-opt"
-                  class:rc-opt--wide={openDim === 'chart' || openDim === 'mode'}
                   role="option"
                   data-opt={o.id}
                   data-off={o.dead ? 'yes' : undefined}
@@ -428,16 +430,18 @@
               {/each}
             </div>
             <!-- WEERGAVE, WHERE IT BELONGS: under the chart it belongs to. It was a cell of its own on the
-                 bar, switched off on every chart that offers no view — which is most of them. The row is
-                 drawn only when there is something in it, and a chart with nothing in it closes the panel
-                 instead (commitChart). -->
-            {#if openDim === 'chart' && viewOpts.length > 0}
+                 bar, switched off on every chart that offers no view — which is most of them.
+
+                 Drawn only when there is more than one row: one option is not a choice, the same rule the
+                 bar's own cells follow (`stateOf`). A grid node's Profielen is the first chart to have a
+                 single reading (issue #149), and a list of one would be a control that does nothing. -->
+            {#if openDim === 'chart' && viewOpts.length > 1}
               <h4 class="rc-pane__sub rc-pane__sub--views" data-testid="rc-view-section">{viewHeading}</h4>
               <div class="rc-opts" role="listbox" tabindex="-1" aria-label={viewHeading}>
                 {#each viewOpts as o (o.id)}
                   <button
                     type="button"
-                    class="rc-opt rc-opt--wide"
+                    class="rc-opt"
                     role="option"
                     data-opt={o.id}
                     data-off={o.dead ? 'yes' : undefined}
@@ -517,9 +521,10 @@
   .rc-top button { font: inherit; cursor: pointer; background: none; border: 0; padding: 0; color: inherit; }
   /* ---- the header card: bar + panel + sentence, welded into the slab top --------------------------------- */
   .rc-top {
+    font-family: var(--lux-font-heading);
     background: var(--lux-surface);
     border: 1px solid var(--lux-border);
-    border-radius: var(--lux-radius-md) var(--lux-radius-md) 0 0;
+    border-radius: 14px 14px 0 0;
     overflow: hidden;
     /* LOAD-BEARING. Both screens put this bar in a flex COLUMN (the results column, and the chart board
        of the Bedrijfsportaal), and `overflow: hidden` costs a flex item its automatic minimum size — so
@@ -532,35 +537,45 @@
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
+    gap: 2px;
+    padding: 6px;
+    background: var(--lux-surface-2);
     border-bottom: 1px solid var(--lux-border);
   }
-  .rc-cell {
+  /* `.rc-bar .rc-cell`, not a bare `.rc-cell`: the column-wide button reset (`.rc-top button`, above)
+     has higher specificity (one class + one element) than a lone class and would otherwise win,
+     leaving every cell with zero padding/border/background regardless of what's written below — the
+     same trap `.cv .rc-tool` documents in ChartView.svelte. Two classes beats one class + one element. */
+  .rc-bar .rc-cell {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 2px;
-    min-height: 48px;
+    min-height: 44px;
     min-width: 0;
-    padding: 5px 1px 3px;
-    border-bottom: 4px solid transparent;
+    padding: 5px 1px;
+    border-radius: var(--lux-radius-sm);
     color: var(--lux-text-muted);
-    transition: background var(--lux-transition), color var(--lux-transition);
+    transition: background var(--lux-transition), color var(--lux-transition), box-shadow var(--lux-transition);
   }
-  .rc-cell:not(:last-child) { border-right: 1px solid var(--lux-border); }
-  .rc-cell:hover { background: var(--lux-surface-2); color: var(--lux-text); }
-  .rc-cell.is-open { color: var(--lux-accent); border-bottom-color: var(--lux-accent); }
+  .rc-bar .rc-cell:hover { background: var(--lux-surface); color: var(--lux-text); }
+  /* Active tab: white card lifted out of the grey track, same pair of cues as the header's segmented
+     controls (fill swap + weight), just no accent fill here — the icon/label colour carries it instead. */
+  .rc-bar .rc-cell.is-open {
+    background: var(--lux-surface);
+    color: var(--lux-accent-strong);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  }
   .rc-cell.is-open .rc-cell__word { font-weight: 800; }
-  .rc-cell--search.is-open { background: var(--lux-accent-subtle); }
-  .rc-cell[data-how='locked'] {
+  .rc-bar .rc-cell[data-how='locked'] {
     cursor: not-allowed;
     color: var(--lux-text-faint);
-    border-bottom-style: dashed;
-    border-bottom-color: var(--lux-border-strong);
+    border-bottom: 3px dashed var(--lux-border-strong);
   }
-  .rc-cell[data-how='locked']:hover { background: none; color: var(--lux-text-faint); }
-  .rc-cell[data-how='off'] { cursor: not-allowed; color: var(--lux-text-faint); opacity: 0.72; }
-  .rc-cell[data-how='off']:hover { background: none; color: var(--lux-text-faint); }
+  .rc-bar .rc-cell[data-how='locked']:hover { background: none; color: var(--lux-text-faint); }
+  .rc-bar .rc-cell[data-how='off'] { cursor: not-allowed; color: var(--lux-text-faint); opacity: 0.72; }
+  .rc-bar .rc-cell[data-how='off']:hover { background: none; color: var(--lux-text-faint); }
   .rc-cell[data-how='off'] .rc-cell__ic { width: 20px; height: 20px; }
   .rc-cell__ic { display: inline-flex; }
   .rc-cell__word {
@@ -578,43 +593,53 @@
   .rc-panelbox { padding: 10px; border-bottom: 1px solid var(--lux-border); }
   .rc-pane__h {
     margin: 0 0 8px;
-    font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+    font: 700 var(--lux-text-xs)/1 var(--lux-font-heading);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--lux-text-faint);
   }
-  .rc-opts { display: flex; flex-wrap: wrap; gap: 4px; }
-  .rc-opt {
-    flex: 1 1 74px;
-    min-width: 74px;
-    max-width: 130px;
+  /* Horizontal pills (icon, label, trailing check when chosen) — matching the left panel's chip
+     language — instead of the old icon-over-label mini-cards. Each sizes to its own content and the
+     row wraps, so a long label never has to break mid-word inside a fixed-width card. */
+  .rc-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+  /* `.rc-opts .rc-opt`, not a bare `.rc-opt` — same specificity trap as `.rc-bar .rc-cell` above: the
+     column-wide button reset otherwise wins and every unselected chip renders with zero border/padding/
+     background, leaving only `[aria-selected='true']` (two classes' worth of specificity) looking right. */
+  .rc-opts .rc-opt {
     display: flex;
-    flex-direction: column;
+    flex: fit-content;
+    flex-direction: row;
     align-items: center;
-    gap: 3px;
-    padding: 7px 4px;
-    border-radius: var(--lux-radius-sm);
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--lux-border);
+    /* corner-audit: exempt — a small pill chip, same flat-corner direction as the tab groove above. */
+    border-radius: 7px;
+    background: var(--lux-surface);
     color: var(--lux-text-muted);
-    transition: background var(--lux-transition), color var(--lux-transition);
+    transition: background var(--lux-transition), color var(--lux-transition), border-color var(--lux-transition);
   }
-  .rc-opt--wide { flex: 1 1 92px; min-width: 92px; max-width: none; }
-  .rc-opt:hover { background: var(--lux-surface-2); color: var(--lux-text); }
-  .rc-opt[aria-selected='true'] { background: var(--lux-accent-subtle); color: var(--lux-accent); }
-  .rc-opt[aria-selected='true'] .rc-opt__w { font-weight: 800; }
+  .rc-opts .rc-opt:hover { background: var(--lux-surface-2); color: var(--lux-text); border-color: var(--lux-border-strong); }
+  .rc-opts .rc-opt[aria-selected='true'] {
+    background: var(--lux-accent-subtle);
+    border-color: var(--lux-accent-fill);
+    color: var(--lux-accent-fill);
+  }
+  .rc-opt[aria-selected='true'] .rc-opt__w { font-weight: 700; }
   .rc-opt:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 1px; }
-  .rc-opt__ic { display: inline-flex; }
+  .rc-opt__ic { display: inline-flex; flex: none; }
   .rc-opt__w {
     display: inline-flex;
-    align-items: baseline;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 3px;
+    align-items: center;
+    gap: 5px;
     font-size: var(--lux-text-xs);
     line-height: 1.2;
-    max-width: 100%;
-    text-align: center;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    /* HOLONline2 reserves more descent than its glyphs ever use, so centring the line box (what align-items
+       does) still leaves the visible letterforms riding high of the icon beside them. Nudge the ink down to
+       match. */
+    margin-top: 4px;
   }
   .rc-opt__check { display: inline-flex; flex: none; align-self: center; }
   .rc-opt[data-off='yes'] { opacity: 0.45; cursor: not-allowed; }
@@ -622,25 +647,31 @@
   .rc-opt[data-off='yes'] .rc-opt__w { text-decoration: line-through; }
   .rc-pane__sub {
     margin: 10px 0 4px;
-    font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
+    font: 700 var(--lux-text-xs)/1 var(--lux-font-heading);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--lux-text-faint);
   }
-  .rc-pane__sub--overflow { flex-basis: 100%; border-top: 1px dashed var(--lux-border-strong); padding-top: 6px; }
+  /* Bled out of `.rc-panelbox`'s own 10px padding the same way `.rc-slist` is below, so the rule touches
+     the panel's true left/right edge. */
+  .rc-pane__sub--overflow { flex-basis: 100%; margin: 10px -10px 4px; padding: 6px 10px 0; border-top: 1px dashed var(--lux-border-strong); }
   /* The Weergave section of the Chart panel. A solid rule rather than the overflow row's dashed one: that
      one marks charts the six-slot rule pushed out, this one starts a second question. */
-  .rc-pane__sub--views { border-top: 1px solid var(--lux-border); padding-top: 8px; }
+  .rc-pane__sub--views { margin: 10px -10px 4px; padding: 8px 10px 0; border-top: 1px solid var(--lux-border); }
 
   /* ---- the search pane -------------------------------------------------------------------------------------- */
   .rc-field {
     display: flex;
     align-items: center;
     gap: 7px;
-    padding: 4px 0;
+    padding: 6px 10px;
+    border: 1px solid var(--lux-border);
+    /* corner-audit: exempt — a small pill-adjacent field, same flat-corner direction as the chips above. */
+    border-radius: 7px;
+    background: var(--lux-surface);
     color: var(--lux-text-faint);
   }
-  .rc-field:focus-within { box-shadow: inset 0 -2px 0 var(--lux-accent); }
+  .rc-field:focus-within { border-color: var(--lux-accent-border); box-shadow: 0 0 0 2px var(--lux-accent-subtle); }
   .rc-input {
     flex: 1;
     min-width: 0;
@@ -648,17 +679,19 @@
     border: 0;
     background: none;
     color: var(--lux-text);
-    font: 400 var(--lux-text-sm)/1.4 var(--lux-font-body);
+    font: 400 var(--lux-text-sm)/1.4 var(--lux-font-heading);
   }
   .rc-input::placeholder { color: var(--lux-text-faint); }
   .rc-input:focus-visible { outline: none; }
+  /* Bled out of `.rc-panelbox`'s own 10px padding so a selected row's tint and left rail reach the
+     card's true edge */
   .rc-slist {
     max-height: 208px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 1px;
     scrollbar-width: thin;
+    margin: 0 -10px;
   }
   .rc-srow {
     display: grid;
@@ -666,20 +699,26 @@
     align-items: center;
     gap: 8px;
     min-height: 30px;
-    padding: 4px 8px;
-    border-radius: var(--lux-radius-sm);
+    /* left padding is 3px short of the right, so the border-left below makes up the difference and
+       the row's text still lines up under the heading above it */
+    padding: 4px 10px 4px 7px;
+    border-left: 3px solid transparent;
     font-size: var(--lux-text-sm);
     color: var(--lux-text);
     cursor: pointer;
-    box-shadow: inset 3px 0 0 transparent;
   }
-  .rc-srow[data-hi='yes'] { background: var(--lux-surface-2); box-shadow: inset 3px 0 0 var(--lux-accent); }
-  .rc-srow[data-committed='yes'][data-hi='yes'] { background: var(--lux-accent-subtle); }
+  .rc-srow:not(:last-child) { border-bottom: 1px solid var(--lux-border); }
+  .rc-srow[data-hi='yes'] { background: var(--lux-surface-2); border-left-color: var(--lux-accent); }
+  /* A row already picked (the tick shown by `.rc-srow__check`) reads as chosen at rest, not only while
+     the keyboard/mouse happens to be hovering it — this rule comes after `[data-hi='yes']` so a row
+     that's both wins the same tint (there's nothing to add for "chosen and briefly hovered too"). */
+  .rc-srow[data-committed='yes'] { background: var(--lux-accent-subtle); border-left-color: var(--lux-accent-fill); }
+  .rc-srow[data-committed='yes'] .rc-srow__name { color: var(--lux-accent-fill); font-weight: 700; }
   .rc-srow__ic { display: inline-flex; justify-content: center; color: var(--lux-text-muted); }
   .rc-srow__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rc-srow__type { font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
   .rc-srow__check { display: inline-flex; color: var(--lux-accent); }
-  .rc-snone { margin: 4px 0; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
+  .rc-snone { margin: 4px 0; padding: 0 10px; font-size: var(--lux-text-xs); color: var(--lux-text-faint); }
 
   /* ---- the sentence, which is the chart's sub-line: see `.rc-sub` in the result card ----------------------- */
 

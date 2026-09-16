@@ -21,7 +21,7 @@
     data-testid="map-legend-toggle"
     aria-label={t('mapLegend.title')}
     title={t(open ? 'mapLegend.hide' : 'mapLegend.show')}
-    class="grid h-8 w-8 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {open ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
+    class="grid h-8 w-8 place-items-center cursor-pointer transition hover:bg-border/40 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {open ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:border-accent hover:text-accent'}">
     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
   </button>
   {#if open}

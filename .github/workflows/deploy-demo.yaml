@@ -73,6 +73,12 @@ jobs:
                 with:
                     key: ${{ secrets.SSH_PRIVATE_KEY }}
                     known_hosts: ${{ needs.variables.outputs.SSH_HOST }} ssh-ed25519 ${{ needs.variables.outputs.SSH_HOST_ED25519_PUBLIC_KEY }}
+            -   name: Clean up previous runs of this PR
+                if: github.event_name == 'pull_request'
+                run: ./deploy/quadlets/remove-pull-request.sh
+                env:
+                    PR_NUMBER: ${{ github.event.pull_request.number }}
+                    SSH_HOST: ${{ needs.variables.outputs.SSH_HOST }}
             -   run: ./deploy/quadlets/deploy.sh
                 env:
                     ENVIRONMENT: ${{ needs.variables.outputs.ENVIRONMENT }}

@@ -211,6 +211,35 @@ class ResultsBuilder {
         )
     }
 
+    /**
+     * A node's own chronological balance over the year, `+` offtake and `−` feed-in — the same convention as
+     * the model's `yearBalance_kW`, and the only chronological series a transformer has. Null before the
+     * first rapid run, when the accumulator behind it does not exist yet.
+     */
+    fun nodeYearBalanceDto(gridNode: GridNode): List<Double>? =
+        RapidRunSerializer.nodeBalanceAcc(gridNode)?.timeSeries_kW?.toList()
+
+    /**
+     * [nodeLoadDto]'s curves for the RESULTS COLUMN, which draws a limit rather than reading a capacity field.
+     *
+     * A transformer's capacity comes from the grid data, so unlike a connection's contracted capacity it is
+     * never an estimate: the envelope is marked KNOWN and the column draws it as a solid line. The peaks are
+     * magnitudes, the convention [netLoadDto] uses (`J_RapidRunData.getPeakFeedin_kW` is `max(0, -lowest)`),
+     * and not the signed minimum [gridNodeDto] reports.
+     */
+    fun nodeResultsLoadDto(gridNode: GridNode, timeParameters: J_TimeParameters): NetLoadDto? {
+        val curves = nodeLoadDto(gridNode, timeParameters) ?: return null
+        val accumulator = RapidRunSerializer.nodeBalanceAcc(gridNode)
+        return curves.copy(
+            contractedDeliveryCapacity_kW = curves.capacity_kW,
+            contractedFeedinCapacity_kW = curves.capacity_kW,
+            deliveryCapacityKnown = true,
+            feedinCapacityKnown = true,
+            peakDelivery_kW = accumulator?.let { finiteOrNull(maxOf(0.0, it.maxPower_kW)) },
+            peakFeedin_kW = accumulator?.let { finiteOrNull(maxOf(0.0, -it.minPower_kW)) },
+        )
+    }
+
     fun batteriesDto(rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters): BatteriesDto {
         val capacity_MWh = rapidRunData.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh
         if (!(capacity_MWh > 0)) {

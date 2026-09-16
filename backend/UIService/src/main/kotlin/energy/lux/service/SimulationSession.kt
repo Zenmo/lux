@@ -10,9 +10,13 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.utils.GISUtil
 import energy.lux.loader.GISBuilder
+import energy.lux.mapper.CapacitySharingMapper
+import energy.lux.mapper.CatalogMapper
 import energy.lux.mapper.CompanyMapper
 import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
+import energy.lux.uiservices.catalog.CapacitySharingCatalog
+import energy.lux.uiservices.catalog.CapacitySharingEffects
 import energy.lux.uiservices.catalog.CompanyCatalog
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.customgc.CustomGcService
@@ -34,7 +38,7 @@ open class SimulationSession(
     @JvmField var scenario: String = "Huidige situatie"
     @JvmField val appliedValues = LinkedHashMap<String, Double>()
     @JvmField val companyBaselines = LinkedHashMap<String, CompanyCatalog.Baseline>()
-    @JvmField val capacitySharingContracts = ArrayList<MutableMap<String, Any?>>()
+    @JvmField val capacitySharingContracts = ArrayList<CapacitySharingContract>()
 
     @JvmField val customGcs = CustomGcService()
 
@@ -50,10 +54,11 @@ open class SimulationSession(
     /**
      * Everything the results column draws, for ONE SCOPE of this session's model as of the last rapid run.
      *
-     * The three scopes are the same eight charts over three different rapid-run objects — the whole area's,
-     * one connection's, or a temporary coop's over a building's connections. [RapidRunSerializer.scopeBlocks]
-     * is the one place those eight are built, so the scopes cannot drift from each other or from the legacy
-     * `GET /results`, which calls it too.
+     * Three of the four scopes are the same eight charts over three different rapid-run objects — the whole
+     * area's, one connection's, or a temporary coop's over a building's connections. [ResultsBuilder] is the
+     * one place those eight are built, so the scopes cannot drift from each other or from the legacy
+     * `GET /results`, which calls it too. The fourth, a grid node, has no rapid-run object at all and
+     * answers only the two blocks its own metering carries — see [nodeResults].
      *
      * Nothing is recomputed at any scope. `synchronized` on this session is the same guard `CatalogServer`
      * takes around a run, so a read cannot land halfway through one — and it is what makes the coop scope
@@ -63,13 +68,15 @@ open class SimulationSession(
      * compares against the scenario NAME to decide whether to show deltas, so [scenario] is what travels —
      * the same substitution `CatalogServer.resultsPayload` makes.
      *
-     * @throws IllegalArgumentException for an unknown connection id, or a coop of fewer than two connections
+     * @throws IllegalArgumentException for an unknown connection or node id, or a coop of fewer than two
+     *         connections
      */
     open fun getResultsData(request: ResultsScopeRequest = ResultsScopeRequest.Model): ResultsData =
         when (request) {
             is ResultsScopeRequest.Model -> modelResults()
             is ResultsScopeRequest.Connection -> connectionResults(request.id)
             is ResultsScopeRequest.Coop -> coopResults(request.id, request.memberIds)
+            is ResultsScopeRequest.Node -> nodeResults(request.id)
         }
 
     /** The whole area. Built by `resultsMapper`, so this payload is typed. */
@@ -77,13 +84,7 @@ open class SimulationSession(
         val results = synchronized(this) {
             resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues)
         }
-        val scope = ResultsScope(
-            kind = ResultsScope.MODEL,
-            label = label,
-            // The original draws connection and total costs at GRIDCONNECTION scope only.
-            notApplicable = arrayOf("connectionCosts", "totalCosts"),
-        )
-        return ResultsDataMapper.toResultsData(results, scenario, scope)
+        return ResultsDataMapper.toResultsData(results, scenario, ResultsScope.ModelScope())
     }
 
     /**
@@ -122,14 +123,7 @@ open class SimulationSession(
                 gridConnections = emptyList(),
             )
         }
-        val scope = ResultsScope(
-            kind = ResultsScope.GC,
-            id = gridConnectionId,
-            label = gridConnectionId,
-            memberIds = arrayOf(gridConnectionId),
-            notApplicable = arrayOf("gto", "gridConnections"),
-        )
-        return ResultsDataMapper.toResultsData(results, scenario, scope)
+        return ResultsDataMapper.toResultsData(results, scenario, ResultsScope.ConnectionScope(gridConnectionId))
     }
 
     /**
@@ -189,14 +183,53 @@ open class SimulationSession(
                 em.c_actors.remove(coop)
             }
         }
-        val scope = ResultsScope(
-            kind = ResultsScope.COOP,
-            id = buildingId,
-            label = buildingId ?: "",
-            memberIds = memberIds.distinct().toTypedArray(),
-            notApplicable = arrayOf("connectionCosts", "totalCosts", "gridConnections"),
-        )
+        val scope = ResultsScope.CoopScope(id = buildingId, memberIds = memberIds.distinct().toTypedArray())
         return ResultsDataMapper.toResultsData(results, scenario, scope, memberSlicesArray)
+    }
+
+    /**
+     * One transformer/station — the scope that is not like the other three.
+     *
+     * A [GridNode] has no `J_RapidRunData`: its rapid-run results are its own fields, so the eight blocks
+     * the other scopes share cannot be built for it at all. Two of them have a node equivalent, and this
+     * builds exactly those:
+     *
+     *  - `yearBalance_kW`, the node's own chronological balance accumulator (`+` offtake, `−` feed-in, the
+     *    same convention as the model's). The results column draws it as the net import/export line, and it
+     *    is why a node has only that reading: metering happens AT the node, so there is no
+     *    production/consumption split behind it to draw the other one from.
+     *  - `netLoad`, the duration curves off that same accumulator, with the transformer's physical capacity
+     *    as the envelope — see [ResultsBuilder.nodeResultsLoadDto].
+     *
+     * The other blocks are not emitted as zeros: [ResultsScope.notApplicable] names them, so the column
+     * strikes those charts through. Without `summerWeek`/`winterWeek` and `assetFlows` there is no
+     * consumption/production reading, so the profile chart shows only import/export.
+     *
+     * Nothing is recomputed and nothing in the model moves — unlike the coop scope, this reads fields in
+     * place, and `J_LoadDurationCurves` copies before sorting.
+     */
+    private fun nodeResults(gridNodeId: String): ResultsData {
+        val (results, gridNode) = synchronized(this) {
+            val gridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == gridNodeId }
+                ?: throw IllegalArgumentException("unknown gridNode: $gridNodeId")
+            val timeParameters = em.p_timeParameters
+            ResultsResponse(
+                scenario = scenario,
+                engineVersion = ENGINE_VERSION,
+                timeParameters = builder.timeParametersDto(em),
+                yearBalance_kW = builder.nodeYearBalanceDto(gridNode),
+                netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) },
+            ) to gridNode
+        }
+        // The carrier of the balance itself: `RapidRunSerializer.nodeBalanceAcc` reads a HEAT node's heat
+        // accumulator and every other node's electricity accumulator.
+        val carrier = if (gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT) OL_EnergyCarriers.HEAT else OL_EnergyCarriers.ELECTRICITY
+        val scope = ResultsScope.NodeScope(
+            id = gridNodeId,
+            nodeType = gridNode.p_nodeType?.toString(),
+            carrier = carrier.toString(),
+        )
+        return ResultsDataMapper.toResultsData(results, scenario, scope)
     }
 
     private fun memberSlices(members: List<GridConnection>): Array<MemberSlices> =
@@ -248,6 +281,79 @@ open class SimulationSession(
             throw IllegalArgumentException("missing ids (query ?ids=a,b or POST body {\"ids\":[...]})")
         }
         resultsMapper.toCoop(em, ids)
+    }
+
+    /**
+     * The hub configurator's control metadata and contract state.
+     *
+     * See [energy.lux.endpoints.CapacitySharingGetEndpoint].
+     */
+    open fun getCapacitySharing(): CapacitySharingState = synchronized(this) {
+        CapacitySharingMapper.state(em, capacitySharingContracts)
+    }
+
+    /**
+     * The hub configurator's ONE action that changes the model: run the ported contract steps exactly
+     * as the source runs them, then ONE `f_runRapidSimulation`, then the fresh state.
+     *
+     * See [energy.lux.endpoints.CapacitySharingPostEndpoint]. Like a contract in the source, this is
+     * NOT undone: it stays on both connections until [clearCapacitySharingContracts]. The session
+     * scenario flips to `Custom`, as both source ActionCodes end in `f_setScenarioToCustom`.
+     *
+     * @throws IllegalArgumentException for a missing or unknown connection id
+     * @throws IllegalStateException for a missing connection, a connection picked twice (the source
+     * itself guards here) or an invalid radio index
+     * @throws CapacityCheckFailedException when the sender's capacity does not fit (answered 422)
+     */
+    open fun createCapacitySharingContract(request: CapacitySharingRequest): CapacitySharingMutation =
+        synchronized(this) {
+            val receiving = CapacitySharingCatalog.requireGc(em, request.receivingId)
+            val sending = CapacitySharingCatalog.requireGc(em, request.sendingId)
+            val arrays = CapacitySharingEffects.constructCapacitySharingArrays(
+                request.weekStart_h, request.weekEnd_h, request.weekCapacity_kW,
+                request.weekendDistinction,
+                request.weekendStart_h, request.weekendEnd_h, request.weekendCapacity_kW,
+            )
+            val check = CapacitySharingEffects.checkCapacitySharingContract(
+                receiving, sending, request.deliveryOrFeedin, arrays[0], arrays[1],
+            )
+            if (!check.ok()) throw CapacityCheckFailedException(check.message() ?: "contract does not fit")
+            CapacitySharingEffects.setCapacitySharingContract(
+                em, receiving, sending, request.deliveryOrFeedin, arrays[0], arrays[1],
+            )
+            val contract = CapacitySharingContract(
+                receivingId = receiving.p_gridConnectionID,
+                sendingId = sending.p_gridConnectionID,
+                deliveryOrFeedin = request.deliveryOrFeedin,
+                mode = CapacitySharingEffects.DELIVERY_OR_FEEDIN_OPTIONS[request.deliveryOrFeedin],
+                weekendDistinction = request.weekendDistinction,
+                weekCapacities_kW = arrays[0].toList(),
+                weekendCapacities_kW = arrays[1].toList(),
+            )
+            capacitySharingContracts.add(contract)
+            scenario = "Custom"
+            em.f_runRapidSimulation()
+            CapacitySharingMutation(
+                state = CapacitySharingMapper.state(em, capacitySharingContracts),
+                contract = contract,
+                results = resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues),
+            )
+        }
+
+    /**
+     * Remove every capacity-sharing contract, then one recompute.
+     *
+     * See [energy.lux.endpoints.CapacitySharingPostEndpoint].
+     */
+    open fun clearCapacitySharingContracts(): CapacitySharingMutation = synchronized(this) {
+        CapacitySharingEffects.removeAllCapacitySharingContracts(em)
+        capacitySharingContracts.clear()
+        scenario = "Custom"
+        em.f_runRapidSimulation()
+        CapacitySharingMutation(
+            state = CapacitySharingMapper.state(em, capacitySharingContracts),
+            results = resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues),
+        )
     }
 
     open fun getCustomGcs(id: String? = null): CustomGcResponse = synchronized(this) {
@@ -411,6 +517,11 @@ open class SimulationSession(
             vehiclesChanged = changed,
             weeklyTravelDistance_km = km,
         )
+    }
+
+    /** See [energy.lux.endpoints.CatalogEndpoint]. */
+    open fun getCatalog(): CatalogResponse = synchronized(this) {
+        CatalogMapper.toResponse(catalog, em, scenario, residential)
     }
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */
@@ -743,4 +854,5 @@ sealed interface ResultsScopeRequest {
     data object Model : ResultsScopeRequest
     data class Connection(val id: String) : ResultsScopeRequest
     data class Coop(val id: String?, val memberIds: List<String>) : ResultsScopeRequest
+    data class Node(val id: String) : ResultsScopeRequest
 }

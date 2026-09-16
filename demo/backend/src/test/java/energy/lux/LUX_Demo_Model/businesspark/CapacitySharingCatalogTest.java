@@ -1,8 +1,10 @@
 package energy.lux.LUX_Demo_Model.businesspark;
 
+import energy.lux.dto.CapacityPicture;
+import energy.lux.dto.CapacitySharingControl;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
-import energy.lux.uiservices.catalog.CapacitySharingCatalog;
+import energy.lux.mapper.CapacitySharingMapper;
 import energy.lux.uiservices.catalog.CapacitySharingEffects;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -69,14 +71,12 @@ public class CapacitySharingCatalogTest {
 
     @Test
     void catalogueEmitsTheEightControlsWithTheSourcesRanges() {
-        List<Object> controls = CapacitySharingCatalog.controls();
+        List<CapacitySharingControl> controls = CapacitySharingMapper.INSTANCE.controls();
         assertEquals(EXPECT_CONTROLS, controls.size());
 
-        Map<String, Object> byId = new java.util.LinkedHashMap<>();
-        for (Object o : controls) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> c = (Map<String, Object>) o;
-            byId.put(String.valueOf(c.get("id")), c);
+        Map<String, CapacitySharingControl> byId = new java.util.LinkedHashMap<>();
+        for (CapacitySharingControl c : controls) {
+            byId.put(c.getId(), c);
         }
 
         // The three slider triples, verbatim from the spec table.
@@ -87,18 +87,16 @@ public class CapacitySharingCatalogTest {
         assertSlider(byId, "sl_capacitySharingWeekendEndTime", "weekend", 0, 24, 1, 20, "uur");
         assertSlider(byId, "sl_capacitySharingWeekendCapacity", "weekend", 0, 2000, 10, 100, "kW");
 
-        @SuppressWarnings("unchecked")
-        Map<String, Object> radio = (Map<String, Object>) byId.get("rb_capacitySharingDeliveryOrFeedin");
+        CapacitySharingControl radio = byId.get("rb_capacitySharingDeliveryOrFeedin");
         assertNotNull(radio);
-        assertEquals(CapacitySharingEffects.BOTH, radio.get("default"), "DefaultValueCode 2 = Beide");
-        assertEquals(List.of("Afname", "Teruglevering", "Beide"), radio.get("options"),
+        assertEquals(CapacitySharingEffects.BOTH, radio.getDefaultNumeric().intValue(), "DefaultValueCode 2 = Beide");
+        assertEquals(List.of("Afname", "Teruglevering", "Beide"), radio.getOptions(),
                 "the remake translated the three option texts; the INDICES did not move");
 
-        @SuppressWarnings("unchecked")
-        Map<String, Object> checkbox = (Map<String, Object>) byId.get("cb_capacitySharingWeekendDistinction");
+        CapacitySharingControl checkbox = byId.get("cb_capacitySharingWeekendDistinction");
         assertNotNull(checkbox);
-        assertEquals(Boolean.FALSE, checkbox.get("default"));
-        assertEquals(CapacitySharingEffects.WEEKEND_DISTINCTION_LABEL, checkbox.get("sourceLabel"));
+        assertEquals(Boolean.FALSE, checkbox.getDefaultBoolean());
+        assertEquals(CapacitySharingEffects.WEEKEND_DISTINCTION_LABEL, checkbox.getSourceLabel());
     }
 
     @Test
@@ -133,10 +131,10 @@ public class CapacitySharingCatalogTest {
             assertEquals(-shared, sending.v_liveConnectionMetaData.getCurrentSharedDeliveryCapacity_kW(), 1e-9);
 
             // The capacity picture the endpoint serves says the same thing.
-            Map<String, Object> picture = CapacitySharingCatalog.capacityPicture(receiving);
-            assertEquals(receiverOwn, (Double) picture.get("defaultContractedDelivery_kW"), 1e-9);
-            assertEquals(receiverOwn + shared, (Double) picture.get("contractedDelivery_kW"), 1e-9);
-            assertEquals(Boolean.TRUE, picture.get("hasContract"));
+            CapacityPicture picture = CapacitySharingMapper.INSTANCE.capacityPicture(receiving);
+            assertEquals(receiverOwn, picture.getDefaultContractedDelivery_kW(), 1e-9);
+            assertEquals(receiverOwn + shared, picture.getContractedDelivery_kW(), 1e-9);
+            assertTrue(picture.getHasContract());
 
             // …and clearing puts both connections back on their own capacity.
             CapacitySharingEffects.removeAllCapacitySharingContracts(em);
@@ -183,17 +181,16 @@ public class CapacitySharingCatalogTest {
     }
 
     /** One slider row, checked against the spec table field by field. */
-    private static void assertSlider(Map<String, Object> byId, String id, String column,
+    private static void assertSlider(Map<String, CapacitySharingControl> byId, String id, String column,
                                      double min, double max, double step, double def, String unit) {
-        @SuppressWarnings("unchecked")
-        Map<String, Object> c = (Map<String, Object>) byId.get(id);
+        CapacitySharingControl c = byId.get(id);
         assertNotNull(c, id + " is missing from the catalogue");
-        assertEquals("slider", c.get("kind"), id);
-        assertEquals(column, c.get("column"), id);
-        assertEquals(min, (Double) c.get("min"), 0.0, id + " min");
-        assertEquals(max, (Double) c.get("max"), 0.0, id + " max");
-        assertEquals(step, (Double) c.get("step"), 0.0, id + " step");
-        assertEquals(def, (Double) c.get("default"), 0.0, id + " default");
-        assertEquals(unit, c.get("unit"), id + " unit");
+        assertEquals("slider", c.getKind(), id);
+        assertEquals(column, c.getColumn(), id);
+        assertEquals(min, c.getMin(), 0.0, id + " min");
+        assertEquals(max, c.getMax(), 0.0, id + " max");
+        assertEquals(step, c.getStep(), 0.0, id + " step");
+        assertEquals(def, c.getDefaultNumeric(), 0.0, id + " default");
+        assertEquals(unit, c.getUnit(), id + " unit");
     }
 }

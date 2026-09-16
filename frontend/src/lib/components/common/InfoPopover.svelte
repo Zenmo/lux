@@ -8,10 +8,10 @@
   // contrast minimum) rather than a per-component override — a prior `ring-accent/50` override
   // measured below that minimum.
   import { tick } from 'svelte'
-  import { CONTROL_INFO } from '../../chartInfo.js'
   import type { InfoText } from '../../chartInfo.js'
-  import { LABELS, t, tf } from '../../i18n/labels.js'
+  import { CONTROL_INFO } from '../../chartInfo.js'
   import type { LabelKey } from '../../i18n/labels.js'
+  import { LABELS, t, tf } from '../../i18n/labels.js'
   import { LANGS } from '../../i18n/lang.svelte'
 
   let { title = '', info }: { title?: string; info: InfoText } = $props()
@@ -92,12 +92,9 @@
   onclick={toggle}
   aria-expanded={open}
   aria-label={tf('info.button.explain', { title })}
-  class="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-border text-faint transition hover:border-accent hover:text-accent {open ? 'border-accent text-accent' : ''}">
-  <!-- THE "i", at the original app's ratio: circle 24px, glyph (dot to stem) 12.8px = 0.533 of the
-       diameter — matching the AnyLogic original's own icon rather than a smaller default glyph. -->
-  <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true">
-    <circle cx="8" cy="3" r="1.4" fill="currentColor" stroke="none" />
-    <line x1="8" y1="7.3" x2="8" y2="13.3" stroke-width="2.2" stroke-linecap="round" />
+  class="grid h-6 w-6 shrink-0 place-items-center cursor-pointer rounded-full border border-border text-faint transition hover:border-accent hover:text-accent {open ? 'border-accent text-accent' : ''}">
+  <svg viewBox="0 0 24 24" height="16px" width="16px" fill="currentColor" aria-hidden="true">
+    <path d="M11,7h2v2h-2V7z M11,11h2v6h-2V11z M12,2C6.48,2,2,6.48,2,12s4.48,10,10,10s10-4.48,10-10S17.52,2,12,2z M12,20 c-4.41,0-8-3.59-8-8s3.59-8,8-8s8,3.59,8,8S16.41,20,12,20z"/>
   </svg>
 </button>
 
@@ -112,7 +109,9 @@
     <div class="mb-2 flex items-start justify-between gap-2">
       <h4 class="font-heading text-sm font-semibold text-text">{title}</h4>
       <button type="button" onclick={() => close()} aria-label={t('common.close')} class="-mr-1 -mt-1 grid h-6 w-6 place-items-center rounded text-faint hover:text-text">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"/>
+        </svg>
       </button>
     </div>
     {#if whatText}<p class="text-sm text-text">{whatText}</p>{/if}

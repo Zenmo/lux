@@ -106,8 +106,8 @@
       <p class="cs__colhead">{t('ehub.nfato.columnWeek')}</p>
       {#each weekCols as control (control.id)}
         <label class="cs__slider" data-control-id={control.id}>
-          <span>{labelOf(control)} <b>{num(control.id, Number(control.default))}</b> <small>{control.unit}</small></span>
-          <input type="range" min={control.min} max={control.max} step={control.step} value={num(control.id, Number(control.default))}
+          <span>{labelOf(control)} <b>{num(control.id, Number(control.defaultNumeric ?? 0))}</b> <small>{control.unit}</small></span>
+          <input type="range" min={control.min} max={control.max} step={control.step} value={num(control.id, Number(control.defaultNumeric ?? 0))}
                  oninput={(event) => (ehubState.values[control.id] = Number((event.currentTarget as HTMLInputElement).value))} />
         </label>
       {/each}
@@ -117,8 +117,8 @@
         <p class="cs__colhead">{t('ehub.nfato.columnWeekend')}</p>
         {#each weekendCols as control (control.id)}
           <label class="cs__slider" data-control-id={control.id}>
-            <span>{labelOf(control)} <b>{num(control.id, Number(control.default))}</b> <small>{control.unit}</small></span>
-            <input type="range" min={control.min} max={control.max} step={control.step} value={num(control.id, Number(control.default))}
+            <span>{labelOf(control)} <b>{num(control.id, Number(control.defaultNumeric ?? 0))}</b> <small>{control.unit}</small></span>
+            <input type="range" min={control.min} max={control.max} step={control.step} value={num(control.id, Number(control.defaultNumeric ?? 0))}
                    oninput={(event) => (ehubState.values[control.id] = Number((event.currentTarget as HTMLInputElement).value))} />
           </label>
         {/each}

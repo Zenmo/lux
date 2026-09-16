@@ -15,6 +15,7 @@
 import { storeTotalAssetFlows } from './charts.js'
 import type { WeekSlice, SankeyData, NetLoadData, BatteriesData, Co2Data, CostsData, AssetFlow,
   GtoData, GelijktijdigheidData } from './charts.js'
+import { t, type LabelKey } from './i18n/labels'
 import type { DimCtx } from './resultsBar'
 
 export interface TimeParams { steps: number; timeStep_h: number; runEndTime_h: number }
@@ -32,9 +33,12 @@ export interface KpiRows {
 export interface ScopeBlock {
   kind?: string
   id?: string | null
-  label?: string
   memberIds?: readonly string[]
   notApplicable?: readonly string[]
+  /** NODE scope: the grid-node type CODE. `nodeTypeName` below turns it into a word — the server sends none. */
+  nodeType?: string | null
+  /** NODE scope: the one carrier this scope meters. Null wherever the scope spans carriers. */
+  carrier?: string | null
 }
 
 export interface UiData {
@@ -72,6 +76,38 @@ export interface MemberRow {
   winterWeek?: WeekSlice
 }
 
+/**
+ * A scope that can only be read as a NET flow: one metering point, with no production and no consumption
+ * behind it to tell apart. A grid node is the only one today.
+ *
+ * Read off `notApplicable` rather than off `scope.kind`, because the fields ARE the reason. Both halves of
+ * Profielen's Consumptie/Productie reading come from blocks a node has none of — the week pair off
+ * `summerWeek`/`winterWeek`, the year pair off `assetFlows` — so the payload saying it cannot produce those
+ * is already the statement "this has one reading, not two".
+ */
+export function netOnlyScope(data: UiData): boolean {
+  const cannot = new Set(data.scope?.notApplicable ?? [])
+  return cannot.has('summerWeek') && cannot.has('assetFlows')
+}
+
+/**
+ * The grid-node types, named. The payload carries the CODE (see `ScopeBlock.nodeType`); these rows are where
+ * it becomes a word in the reader's language. An unknown type falls back to the generic one rather than
+ * showing a bare code.
+ */
+const NODE_TYPE_KEY: Readonly<Record<string, LabelKey>> = {
+  LVLV: 'scope.nodeType.LVLV',
+  MVLV: 'scope.nodeType.MVLV',
+  MVMV: 'scope.nodeType.MVMV',
+  HVMV: 'scope.nodeType.HVMV',
+  // No dataset has an HVHV node today; the label exists so a future one doesn't show a bare code.
+  HVHV: 'scope.nodeType.HVHV',
+  HT: 'scope.nodeType.HT',
+}
+export function nodeTypeName(code: string): string {
+  return t(NODE_TYPE_KEY[code] ?? 'scope.nodeType.fallback')
+}
+
 /** The `DimCtx` every selector call needs, read off one payload. One place, so the bar and the picture in
     front of it can never be resolving a selection against different context. */
 export function ctxOf(data: UiData): DimCtx {
@@ -80,5 +116,7 @@ export function ctxOf(data: UiData): DimCtx {
     co2Carriers: (data.co2?.carriers ?? []).map((c) => c.carrier ?? ''),
     fullYear: (data.timeParameters?.steps ?? 0) * (data.timeParameters?.timeStep_h ?? 0) >= 8760,
     storeTotalAssetFlows: storeTotalAssetFlows(data.assetFlows),
+    scopeCarrier: data.scope?.carrier ?? null,
+    netOnly: netOnlyScope(data),
   }
 }
