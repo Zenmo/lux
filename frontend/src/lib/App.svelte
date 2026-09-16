@@ -125,6 +125,11 @@
   let showFeeders = $state(false)
   let feederLevel = $state('LV') // which level to show: LV (LV transformer) / MV / HV
   let catalog = $state(null)     // slider catalog (live mode only)
+  // Which dataset `catalog` was fetched for — `dataset` itself can already have moved on by the time a
+  // switch's fetch resolves. Lets the template hold back a project's inputTabs override until the catalog
+  // it reads sliders from actually matches (issue #258: applying it against the previous dataset's catalog
+  // mid-switch logged false "not found" errors for ids that only exist on the new one).
+  let catalogDataset = $state(null)
   let sliderValues = $state({})  // id -> current value (drives the controls)
   let live = $state(false)       // engine server reachable?
   let loading = $state(true)
@@ -904,6 +909,7 @@
     if (freshGeo) geo = freshGeo
     if (freshCatalog) {
       catalog = freshCatalog
+      catalogDataset = dataset
       sliderValues = initSliderValues(freshCatalog)
     }
   }
@@ -1207,6 +1213,7 @@
       // against them.
       const engineValues = initSliderValues(catalogData)
       catalog = catalogData
+      catalogDataset = datasetId
       sliderValues = engineValues
       data = initialResults
       live = true
@@ -1249,7 +1256,11 @@
             data = recomputed
             try {
               const freshCatalog = await getCatalog(datasetId)
-              if (!cancelled()) { catalog = freshCatalog; sliderValues = initSliderValues(freshCatalog) }
+              if (!cancelled()) {
+                catalog = freshCatalog
+                catalogDataset = datasetId
+                sliderValues = initSliderValues(freshCatalog)
+              }
             } catch { /* ignore */ }
           }).catch(() => {})
         }
@@ -1263,6 +1274,7 @@
         if (cancelled()) return
         data = snapshot
         catalog = null
+        catalogDataset = null
         live = false
         // Static map topology (optional, non-blocking) so the map still appears without an engine.
         fetch(`data/${datasetId}.geo.json`, { cache: 'no-store' })
@@ -1439,6 +1451,7 @@
       // after a manual edit), so no separate assignment is needed here.
       const catalogData = await getCatalog(dataset)
       catalog = catalogData
+      catalogDataset = dataset
       sliderValues = initSliderValues(catalogData)
       const freshGeo = await getGeo(dataset).catch(() => null)  // scenario presets can turn chargers on/off
       if (freshGeo) geo = freshGeo
@@ -1776,7 +1789,7 @@
       {/if}
       {#if live && catalog}
         <ControlPanel {catalog}
-                      inputTabs={inputTabs?.[dataset]}
+                      inputTabs={catalogDataset === dataset ? inputTabs?.[dataset] : undefined}
                       bind:sliderValues
                       oninput={onSliderInput}
                       oncommit={onSliderCommit}
