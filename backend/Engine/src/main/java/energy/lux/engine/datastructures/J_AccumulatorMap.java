@@ -16,7 +16,7 @@ import java.util.*;
 /**
  * J_AccumulatorMap
  */
-// // @JsonIgnoreType
+@JsonIgnoreType
 public class J_AccumulatorMap<E extends Enum<E>> implements Serializable {
     /**
      * This number is here for model snapshot storing purpose<br>

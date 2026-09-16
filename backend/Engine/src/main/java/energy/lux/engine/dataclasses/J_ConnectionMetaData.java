@@ -12,10 +12,13 @@ import energy.lux.engine.dataclasses.contracts.J_CapacitySharingContract;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_ConnectionSizeType;
 import java.util.*;
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 
 /**
  * J_ConnectionMetaData
  */
+@JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_ConnectionMetaData {
     private Agent parentAgent;
     private double contractedDeliveryCapacity_kW;

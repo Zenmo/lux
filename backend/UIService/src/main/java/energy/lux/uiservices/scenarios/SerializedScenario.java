@@ -44,7 +44,16 @@ public class SerializedScenario implements I_Scenario{
 
     //Apply scenario
     public EnergyModel applyScenario(EnergyModel energyModel) {
-        return SerializerUtil.deserialize(serializedEngineJSON, EnergyModel.class);
+        EnergyModel deserialized = SerializerUtil.deserialize(serializedEngineJSON, EnergyModel.class);
+        // Triple-keyed map of Class objects; not expressible as JSON, so it is carried over from the live model.
+        deserialized.c_defaultHeatingStrategies = energyModel.c_defaultHeatingStrategies;
+        // Open CSV readers, left out of the save rather than embedding three files in every scenario.
+        deserialized.p_truckTripsCsv = energyModel.p_truckTripsCsv;
+        deserialized.p_householdTripsCsv = energyModel.p_householdTripsCsv;
+        deserialized.p_cookingPatternCsv = energyModel.p_cookingPatternCsv;
+        // Rebuilds the live DataSets / FlowsMaps that are deliberately left out of the save.
+        deserialized.f_startAfterDeserialisation();
+        return deserialized;
     }
 
 }

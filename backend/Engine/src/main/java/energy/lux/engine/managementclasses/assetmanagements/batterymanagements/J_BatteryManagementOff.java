@@ -6,22 +6,12 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.gridconnections.GridConnection;
 
 /**
  * J_BatteryManagementOff
  */
-@JsonAutoDetect(
-        //
-fieldVisibility = Visibility.ANY,
-        getterVisibility = Visibility.NONE,
-        isGetterVisibility = Visibility.NONE,
-        setterVisibility = Visibility.NONE,
-        creatorVisibility = Visibility.NONE
-        )
 public class J_BatteryManagementOff implements I_BatteryManagement {
     /**
      * This number is here for model snapshot storing purpose<br>

@@ -71,7 +71,7 @@ public class ZormCompanyBuilder {
 
         //Get the building data
         try{
-            db.map_buildingData_Vallum = com.zenmo.vallum.PandKt.fetchBagPanden(surveys);
+            db.map_buildingData_Vallum = com.zenmo.bag.ClientKt.byPandIds(com.zenmo.vallum.PandKt.allPandIdsOfSurveys(surveys));
         }
         catch (Exception e){ //if api of bag is down, leave bag buildings empty and display error message
             throw new RuntimeException("BAG API is offline, het is mogelijk dat bepaalde panden niet zijn ingeladen!");

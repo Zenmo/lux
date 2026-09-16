@@ -7,7 +7,6 @@ import static java.lang.Math.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.*;
@@ -18,14 +17,6 @@ import java.util.*;
 /**
  * J_HeatingManagementPIcontrolHybridHeatpump
  */
-@JsonAutoDetect(
-        //
-fieldVisibility = Visibility.ANY,
-        getterVisibility = Visibility.NONE,
-        isGetterVisibility = Visibility.NONE,
-        setterVisibility = Visibility.NONE,
-        creatorVisibility = Visibility.NONE
-        )
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_HeatingManagementPIcontrolHybridHeatpump implements I_HeatingManagement {
     private boolean isInitialized = false;

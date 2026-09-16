@@ -6,8 +6,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 import com.anylogic.engine.Utilities;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import energy.lux.engine.dataclasses.I_GridOperatorTariffs;
 import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
@@ -173,7 +174,7 @@ public class AVGCDataReader {
     protected <T> T getMap(Map<String, String> values, String name, TypeReference<T> type) {
         String s = values.get(name);
         if (s == null) throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data");
-        try { return JSON.readValue(s, type); } catch (IOException e) { throw new RuntimeException("Failed parsing JSON map '" + name + "' in AVGC_data", e); }
+        try { return JSON.readValue(s, type); } catch (JacksonException e) { throw new RuntimeException("Failed parsing JSON map '" + name + "' in AVGC_data", e); }
     }
 
     private static final Map<OL_GridOperator, Map<Integer, Class<? extends I_GridOperatorTariffs>>> map_gridOperatorTarrifs = Map.of(

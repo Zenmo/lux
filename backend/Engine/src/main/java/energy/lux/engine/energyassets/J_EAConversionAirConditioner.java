@@ -134,4 +134,10 @@ public class J_EAConversionAirConditioner extends J_EAConversion {
         // Ratio of cooling power (extracted heat) to input electric power.
         return COP_r;
     }
+
+    @Override
+    public void storeStatesAndReset() {
+        super.storeStatesAndReset();
+        this.totalElectricityConsumed_kWh = 0;
+    }
 }

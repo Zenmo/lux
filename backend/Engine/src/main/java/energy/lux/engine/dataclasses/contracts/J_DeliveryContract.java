@@ -5,8 +5,6 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.dataclasses.contracts.J_Contract;
@@ -16,14 +14,6 @@ import java.io.*;
 /**
  * J_DeliveryContract
  */
-@JsonAutoDetect(
-        // ✅ only public fields are serialized
-fieldVisibility = Visibility.PROTECTED_AND_PUBLIC,
-        getterVisibility = Visibility.NONE,
-        isGetterVisibility = Visibility.NONE,
-        setterVisibility = Visibility.NONE,
-        creatorVisibility = Visibility.NONE
-        )
 public class J_DeliveryContract extends J_Contract implements Serializable {
     // public String contractScope; // Kan energySupplier of Coop zijn  (dus kan niet specifieker zijn
     // dan 'String' hier, tenzij we Interfaces gaan gebruiken. ('Implements energy supplier')

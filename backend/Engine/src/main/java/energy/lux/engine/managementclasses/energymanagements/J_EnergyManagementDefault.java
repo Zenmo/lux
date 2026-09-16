@@ -6,8 +6,6 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.J_EAFlex;
 import energy.lux.engine.gridconnections.GridConnection;
@@ -24,7 +22,6 @@ import java.util.*;
 /**
  * J_EnergyManagementDefault
  */
-@JsonAutoDetect(fieldVisibility = Visibility.ANY, getterVisibility = Visibility.NONE, isGetterVisibility = Visibility.NONE, setterVisibility = Visibility.NONE, creatorVisibility = Visibility.NONE)
 public class J_EnergyManagementDefault implements I_EnergyManagement {
     private GridConnection GC;
     private J_TimeParameters timeParameters;
