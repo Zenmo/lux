@@ -213,8 +213,6 @@ export const LABELS = {
   'filter.prompt.manual': { nl: '(De)Selecteer gebouwen', en: '(De)select buildings' },
   /** remake — f_applyFilter error screen when a non-interactive filter returns zero */
   'filter.error.noResults': { nl: 'Geselecteerde filter geeft geen resultaten. De filter is gedeactiveerd.', en: 'The selected filter returns no results. The filter has been deactivated.' },
-  /** lux2 — issue #202: the model carries no MS ring at all, so the loop filter has nothing to pick */
-  'filter.error.noGridLoops': { nl: 'Er zijn geen netlussen aanwezig in dit model. Het lusfilter is geannuleerd.', en: 'This model contains no grid loops. The loop filter has been cancelled.' },
   /** remake — t_selectedGridLoop TextCode, three branches, verbatim */
   'filter.status.loopOne': { nl: 'Geselecteerde lus: {id}', en: 'Selected loop: {id}' },
   'filter.status.loopMany': { nl: 'Meerdere lussen geselecteerd.', en: 'Several loops selected.' },

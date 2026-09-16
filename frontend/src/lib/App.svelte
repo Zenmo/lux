@@ -513,6 +513,7 @@
   let filterRegions = $state([])       // selected neighbourhoods (user's area picks)
   let manualSelected = $state([])      // manually selected connections
   let manualDeselected = $state([])    // manually deselected connections
+  let manualPicksAtStart = $state(null) // both manual collections as they stood when manual mode was entered
   let filterError = $state(null)       // the exact "filter returns nothing" message
 
   // The filter uses the same engine linkage as the map layers; `engineBuildingOf` and
@@ -542,6 +543,11 @@
   /** The loop filter is on and its pick is still outstanding — the panel locks down until it lands. */
   const awaitingGridLoop = $derived(
     activeFilters.some((filter) => filter.id === 'GRIDTOPOLOGY_SELECTEDLOOP') && filterLoops.length === 0)
+  const sameIds = (idsA, idsB) => idsA.length === idsB.length && idsA.every((id) => idsB.includes(id))
+  /** "Wis handmatige selectie" takes back the clicks of the manual session that is still open, so it only
+   *  has something to do between "Handmatige selectie" and "Selectie voltooien", after a click (#202). */
+  const canClearManual = $derived(manualMode && manualPicksAtStart !== null
+    && !(sameIds(manualSelected, manualPicksAtStart.selected) && sameIds(manualDeselected, manualPicksAtStart.deselected)))
   /** What the group results are named after: the active filters, in the order they were turned on. */
   const filterSummary = $derived(activeFilters.map((filter) => (filter.arg ? `${t(filterDef(filter.id).labelKey)}: ${filter.arg}` : t(filterDef(filter.id).labelKey))).join(' + '))
 
@@ -561,12 +567,6 @@
   function pickFilter(id, arg) {
     const key = arg ? `${id}:${arg}` : id
     if (activeFilters.some((filter) => activeKey(filter) === key)) return
-    // The loop filter asks for a click the model cannot answer when it carries no MS ring. Say so and
-    // drop the pick, rather than leaving a filter on screen that can never select anything (#202).
-    if (id === 'GRIDTOPOLOGY_SELECTEDLOOP' && presence.loops === 0) {
-      filterError = t('filter.error.noGridLoops')
-      return
-    }
     const def = filterDef(id)
     const base = id === 'MANUAL_SELECTION' ? [...activeFilters] : activeFilters.filter((filter) => filter.id !== 'MANUAL_SELECTION')
     commitFilters([...base, { id, arg, threshold: def.threshold?.initial }])
@@ -616,25 +616,28 @@
   // Clears grid-loop/manual collections and turns off manual-selection mode.
   function clearAllFilters() {
     activeFilters = []; filterLoops = []; filterRegions = []; manualSelected = []; manualDeselected = []
-    manualMode = false; filterError = null
+    manualMode = false; manualPicksAtStart = null; filterError = null
     if (scopeSel?.kind === 'selection') { scopeSel = null; selectedGcId = null }
   }
   function setThreshold(key, value) {
     commitFilters(activeFilters.map((filter) => (activeKey(filter) === key ? { ...filter, threshold: value } : filter)), true)
   }
-  // Toggles manual mode and, the first time, adds the MANUAL_SELECTION filter (which may return zero).
+  // Toggles manual mode. It adds no filter by itself: the MANUAL_SELECTION chip appears with the first
+  // building actually clicked (toggleManualIds), so an active filter always stands for a real pick
+  // (#202). Entering the mode records the picks it starts from, for clearManualSelection to go back to.
   function toggleManualMode() {
     manualMode = !manualMode
-    if (manualMode && !activeFilters.some((filter) => filter.id === 'MANUAL_SELECTION')) {
-      commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
-    }
+    manualPicksAtStart = manualMode ? { selected: [...manualSelected], deselected: [...manualDeselected] } : null
   }
-  // Clears both manual collections and turns the filter off.
+  // Takes back the clicks of the open manual session only — picks from an earlier, finished session stay —
+  // and keeps the mode on, so the user can pick again. The chip goes when no manual pick is left.
   function clearManualSelection() {
-    manualSelected = []; manualDeselected = []; manualMode = false; filterError = null
-    const next = activeFilters.filter((filter) => filter.id !== 'MANUAL_SELECTION')
-    if (next.length === 0) clearAllFilters()
-    else commitFilters(next, true)
+    if (!manualPicksAtStart) return
+    manualSelected = [...manualPicksAtStart.selected]
+    manualDeselected = [...manualPicksAtStart.deselected]
+    filterError = null
+    const nothingPicked = manualSelected.length === 0 && manualDeselected.length === 0
+    commitFilters(nothingPicked ? activeFilters.filter((filter) => filter.id !== 'MANUAL_SELECTION') : [...activeFilters], true)
   }
 
   /**
@@ -1162,6 +1165,7 @@
     manualSelected = []
     manualDeselected = []
     manualMode = false
+    manualPicksAtStart = null
     filterError = null
     // Same for the energy hub: members and any in-progress contract pick belong to the previous project.
     // Contracts themselves belong to that project's session (the server keeps one per dataset), so
@@ -1640,7 +1644,7 @@
                  ? filterRegions.filter((regionId) => regionId !== id) : [...filterRegions, id]
                  commitFilters([...activeFilters], true) }}
                typeCensus={presence.types} total={gcFacts.length}
-               errorText={filterError} promptText={filterPrompt} awaitingLoop={awaitingGridLoop}
+               errorText={filterError} promptText={filterPrompt} awaitingLoop={awaitingGridLoop} {canClearManual}
                onpick={pickFilter} onremove={removeFilter} onclearall={clearAllFilters}
                ontogglemanual={toggleManualMode} onclearmanual={clearManualSelection}
                onthreshold={setThreshold} onclose={toggleFilterPanel} oncancelloop={cancelGridLoopFilter}

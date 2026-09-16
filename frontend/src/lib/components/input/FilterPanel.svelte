@@ -17,6 +17,7 @@
     ontoggleregion = undefined as ((id: string) => void) | undefined,
     typeCensus = [] as readonly (readonly [string, number])[], total = 0,
     errorText = null as string | null, promptText = null as string | null, awaitingLoop = false,
+    canClearManual = false,
     onpick, onremove, onclearall, ontogglemanual, onclearmanual, onthreshold, onclose, onpickgc,
     oncancelloop }: {
     menu?: readonly FilterMenuRow[]
@@ -42,6 +43,8 @@
     /** the grid-loop filter is on and its map click is still outstanding: everything that would build a
      *  different selection is locked until the loop lands or the user cancels (#202) */
     awaitingLoop?: boolean
+    /** the open manual session has clicks to take back — false outside manual mode, and before a click */
+    canClearManual?: boolean
     onpick?: (id: FilterId, arg?: string) => void
     onremove?: (key: string) => void
     onclearall?: () => void
@@ -152,7 +155,7 @@
       {manualMode ? t('filter.button.manualDone') : t('filter.button.manual')}
     </button>
     <button type="button" class="fp__btn fp__btn--ghost" data-testid="filter-manual-clear"
-            disabled={awaitingLoop || (pickers.manualSelected.length === 0 && pickers.manualDeselected.length === 0)}
+            disabled={awaitingLoop || !canClearManual}
             onclick={() => onclearmanual?.()}>{t('filter.button.clearManual')}</button>
   </div>
   {#if manualMode}
@@ -200,9 +203,9 @@
   {#if errorText}
     <p class="fp__error" role="alert" data-testid="filter-error">{errorText}</p>
   {/if}
-  <!-- The way back out of the forced loop pick, directly under the prompt that asks for it, and still
-       there after a loop has landed (#202). -->
-  {#if activeKeys.has('GRIDTOPOLOGY_SELECTEDLOOP')}
+  <!-- The way back out of the forced loop pick, directly under the prompt that asks for it. Gone again
+       once a loop has landed: from then on the chip's own ✕ removes the filter (#202). -->
+  {#if awaitingLoop}
     <button type="button" class="fp__btn fp__btn--wide" data-testid="filter-loop-cancel"
             onclick={() => oncancelloop?.()}>{t('filter.button.cancelLoop')}</button>
   {/if}

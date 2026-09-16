@@ -216,8 +216,8 @@ export function buildFacts(input: FactsInput): readonly GcFacts[] {
 /**
  * Presence gates for the menu, measured off the actual facts: HOUSES only shows when there's at least
  * one house, COMPANIES only with at least one company, DETAILED only when a surveyed company exists,
- * SELECTED_NEIGHBORHOOD only with at least one region, and HAS_TRANSPORT/HAS_EV only when at least one
- * connection has that asset. GRIDTOPOLOGY_SELECTEDLOOP is the exception — see `filterMenu` below.
+ * SELECTED_NEIGHBORHOOD only with at least one region, GRIDTOPOLOGY_SELECTEDLOOP only with a grid loop
+ * to pick, and HAS_TRANSPORT/HAS_EV only when at least one connection has that asset.
  */
 export interface PresenceFacts {
   readonly houses: number
@@ -264,9 +264,10 @@ export interface FilterMenuRow {
 }
 
 /**
- * The dropdown, in add-order. Every filter is always returned, disabled with its reason when its presence
- * gate fails, rather than omitted — so a missing filter is visible on screen. `MANUAL_SELECTION` is
- * deliberately not here: it's the panel's own button, not a dropdown row.
+ * The dropdown, in add-order. A filter whose presence gate fails is returned DISABLED with its reason
+ * rather than omitted — so a missing filter is visible on screen. `MANUAL_SELECTION` is deliberately not
+ * here: it's the panel's own button, not a dropdown row. `GRIDTOPOLOGY_SELECTEDLOOP` is the one row that
+ * is left out altogether when its gate fails, see below.
  */
 export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
   const row = (id: FilterId, gate: boolean): FilterMenuRow => {
@@ -285,10 +286,10 @@ export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
     row('COMPANIES', presence.companies > 0),
     row('DETAILED', presence.detailed > 0),
     row('SELECTED_NEIGHBORHOOD', presence.regions > 0),
-    // Pickable even in a model without a single grid loop, unlike every other row: issue #202 asks for
-    // the reason to be said out loud. The caller refuses the pick, names the missing loops and cancels
-    // the filter again, where a greyed-out row would leave the user guessing what a 'lus' is.
-    row('GRIDTOPOLOGY_SELECTEDLOOP', true),
+    // Absent, not disabled, in a model that carries no MS ring (issue #202): a 'lus' the project has no
+    // concept of is not a filter the user is missing out on, so the row is left out of the dropdown
+    // rather than shown greyed with a reason nobody in that project needs.
+    ...(presence.loops > 0 ? [row('GRIDTOPOLOGY_SELECTEDLOOP', true)] : []),
     row('HAS_PV', true),
     row('HAS_TRANSPORT', presence.withTransport > 0),
     row('HAS_EV', presence.withEv > 0),
