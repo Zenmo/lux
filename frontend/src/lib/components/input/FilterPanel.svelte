@@ -40,8 +40,6 @@
     errorText?: string | null
     /** the verbatim forced-click prompt of an interactive filter with an empty picker set */
     promptText?: string | null
-    /** the grid-loop filter is on and its map click is still outstanding: everything that would build a
-     *  different selection is locked until the loop lands or the user cancels (#202) */
     awaitingLoop?: boolean
     /** the open manual session has clicks to take back — false outside manual mode, and before a click */
     canClearManual?: boolean
@@ -203,8 +201,6 @@
   {#if errorText}
     <p class="fp__error" role="alert" data-testid="filter-error">{errorText}</p>
   {/if}
-  <!-- The way back out of the forced loop pick, directly under the prompt that asks for it. Gone again
-       once a loop has landed: from then on the chip's own ✕ removes the filter (#202). -->
   {#if awaitingLoop}
     <button type="button" class="fp__btn fp__btn--wide" data-testid="filter-loop-cancel"
             onclick={() => oncancelloop?.()}>{t('filter.button.cancelLoop')}</button>

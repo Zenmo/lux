@@ -329,7 +329,7 @@
     return parentOf
   })
   // A grid loop ('netlus') IS an MS ring — a SUBMV node, and nothing else. The GRID_NEIGHBOURS overlay
-  // and the loop filter now agree on that (issue #202). The filter used to walk up to the first
+  // and the loop filter now agree on that. The filter used to walk up to the first
   // SUBMV/MVMV/HVMV node and, failing that, keep the last node it passed, so an ordinary transformer
   // could stand in for a ring and a model without a single ring still produced 'loops' the overlay
   // never painted. Returning nothing when there is no ring keeps a building or transformer that hangs
@@ -531,8 +531,6 @@
   const gcFacts = $derived(buildFacts({
     rows: data?.gridConnections ?? [], buildingOf: engineBuildingOf, loopOf: ringOfConn, geoIds, regionOf,
   }))
-  // Counted off the grid-node structure, not off the connections: a ring nobody hangs from is still a
-  // ring, and 'this model has no netlus' has to mean the model, not the current results.
   const gridLoopIds = $derived(new Set(ringNodeIds.map(String)))
   const presence = $derived(presenceOf(gcFacts, gridLoopIds, regionIds))
   const filterMenuRows = $derived(filterMenu(presence))
@@ -545,7 +543,7 @@
     activeFilters.some((filter) => filter.id === 'GRIDTOPOLOGY_SELECTEDLOOP') && filterLoops.length === 0)
   const sameIds = (idsA, idsB) => idsA.length === idsB.length && idsA.every((id) => idsB.includes(id))
   /** "Wis handmatige selectie" takes back the clicks of the manual session that is still open, so it only
-   *  has something to do between "Handmatige selectie" and "Selectie voltooien", after a click (#202). */
+   *  has something to do between "Handmatige selectie" and "Selectie voltooien", after a click. */
   const canClearManual = $derived(manualMode && manualPicksAtStart !== null
     && !(sameIds(manualSelected, manualPicksAtStart.selected) && sameIds(manualDeselected, manualPicksAtStart.deselected)))
   /** What the group results are named after: the active filters, in the order they were turned on. */
@@ -573,15 +571,11 @@
   }
   // Drop one filter, re-apply the rest from scratch (applyFilters always starts over).
   function removeFilter(key) {
-    // The loop filter owns a picker collection of its own, so its chip leaves through the same door as
-    // the cancel button instead of leaving stale loop ids behind.
     if (key === 'GRIDTOPOLOGY_SELECTEDLOOP') { cancelGridLoopFilter(); return }
     const next = activeFilters.filter((filter) => activeKey(filter) !== key)
     if (next.length === 0) { clearAllFilters(); return }
     commitFilters(next, true)
   }
-  // Drops the loop filter and the loops it had picked. The cancel button of the forced pick, and the
-  // only way back out of it while the rest of the panel is locked (#202).
   function cancelGridLoopFilter() {
     filterLoops = []
     filterError = null
@@ -589,11 +583,6 @@
     if (next.length === 0) clearAllFilters()
     else commitFilters(next, true)
   }
-  // The forced loop pick needs the rings on screen, so while it is outstanding the map shows Netburen —
-  // the overlay that paints one colour per MS ring — and the overlay the user had comes back the moment
-  // a loop lands or the filter is cancelled (#202). Two cases keep their own overlay instead: a project
-  // whose settings don't offer Netburen (nothing to switch to), and a user who picks another overlay by
-  // hand while the pick is outstanding (their choice outranks the automatic one).
   const GRID_LOOP_OVERLAY = 'GRID_NEIGHBOURS'
   let overlayBeforeLoopPick = $state(null)
   $effect(() => {
@@ -623,8 +612,8 @@
     commitFilters(activeFilters.map((filter) => (activeKey(filter) === key ? { ...filter, threshold: value } : filter)), true)
   }
   // Toggles manual mode. It adds no filter by itself: the MANUAL_SELECTION chip appears with the first
-  // building actually clicked (toggleManualIds), so an active filter always stands for a real pick
-  // (#202). Entering the mode records the picks it starts from, for clearManualSelection to go back to.
+  // building actually clicked (toggleManualIds), so an active filter always stands for a real pick.
+  // Entering the mode records the picks it starts from, for clearManualSelection to go back to.
   function toggleManualMode() {
     manualMode = !manualMode
     manualPicksAtStart = manualMode ? { selected: [...manualSelected], deselected: [...manualDeselected] } : null
@@ -672,7 +661,7 @@
   }
   // Walk whatever was clicked to its MS ring and toggle that: a building or a connection through the
   // transformer it hangs from, a transformer node through its own ring. A click that resolves to no ring
-  // picks nothing at all — an ordinary trafo is not a loop, which is what #202 asks for.
+  // picks nothing at all — an ordinary trafo is not a loop.
   function toggleLoopOfClick(click) {
     const loop = clickedConnIds(click).map((id) => ringOfConn(id)).find(Boolean) ?? ringOfNode(click.nodeId ?? null)
     if (!loop) return
@@ -1637,7 +1626,7 @@
 {/if}
 
 {#if filterOpen && data}
-  <!-- No FILTERMODUS banner over the map since #202: the panel's own header already says what mode this
+  <!-- No FILTERMODUS banner over the map: the panel's own header already says what mode this
        is, and the banner sat in the middle of the map, over the buildings the mode asks you to click. -->
   <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds} {regions}
                ontoggleregion={(id) => { filterRegions = filterRegions.includes(id)

@@ -201,13 +201,10 @@ export const LABELS = {
   'filter.button.manualDone': { nl: 'Selectie voltooien', en: 'Finish selection' },
   /** remake — button_removeManualSelection */
   'filter.button.clearManual': { nl: 'Wis handmatige selectie', en: 'Clear manual selection' },
-  /** lux2 — issue #202: the way out of the forced grid-loop pick, next to the prompt that asks for it */
   'filter.button.cancelLoop': { nl: 'Annuleer lusselectie', en: 'Cancel loop selection' },
-  /** remake — txt_filterOverlayBlockExplanation (source embeds a literal "\n"; CSS wraps, so it is dropped) */
   'filter.overlay.blockExplanation': { nl: 'In filtermodus kun je geen scenario instelling aanpassen', en: 'In filter mode you cannot change a scenario setting' },
-  /** remake — f_applyFilter forced-click prompt, GRIDTOPOLOGY_SELECTEDLOOP with no loop picked */
   'filter.prompt.loop': { nl: 'Selecteer een lus', en: 'Select a loop' },
-  /** remake — same, SELECTED_NEIGHBORHOOD */
+  /** remake — f_applyFilter forced-click prompt, SELECTED_NEIGHBORHOOD with no neighbourhood picked */
   'filter.prompt.neighbourhood': { nl: 'Selecteer een buurt', en: 'Select a neighbourhood' },
   /** remake — button_manualFilterSelection turns the forced-click message on with this text */
   'filter.prompt.manual': { nl: '(De)Selecteer gebouwen', en: '(De)select buildings' },
@@ -217,9 +214,7 @@ export const LABELS = {
   'filter.status.loopOne': { nl: 'Geselecteerde lus: {id}', en: 'Selected loop: {id}' },
   'filter.status.loopMany': { nl: 'Meerdere lussen geselecteerd.', en: 'Several loops selected.' },
   'filter.status.loopNone': { nl: 'Geen lus geselecteerd.', en: 'No loop selected.' },
-  /** lux2 — issue #202: why the rest of the panel is greyed out while the loop pick is outstanding */
   'filter.status.loopLocked': { nl: 'De overige filteropties zijn uitgeschakeld tot je een netlus kiest.', en: 'The other filter options stay disabled until you pick a grid loop.' },
-  /** remake — t_selectedNBh TextCode, the buurt equivalents, verbatim */
   'filter.status.nbhOne': { nl: 'Geselecteerde buurt: {id}', en: 'Selected neighbourhood: {id}' },
   'filter.status.nbhMany': { nl: 'Meerdere buurten geselecteerd.', en: 'Several neighbourhoods selected.' },
   'filter.status.nbhNone': { nl: 'Geen buurt geselecteerd.', en: 'No neighbourhood selected.' },

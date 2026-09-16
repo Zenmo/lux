@@ -267,7 +267,7 @@ export interface FilterMenuRow {
  * The dropdown, in add-order. A filter whose presence gate fails is returned DISABLED with its reason
  * rather than omitted — so a missing filter is visible on screen. `MANUAL_SELECTION` is deliberately not
  * here: it's the panel's own button, not a dropdown row. `GRIDTOPOLOGY_SELECTEDLOOP` is the one row that
- * is left out altogether when its gate fails, see below.
+ * is left out altogether when its gate fails.
  */
 export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
   const row = (id: FilterId, gate: boolean): FilterMenuRow => {
@@ -286,9 +286,6 @@ export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
     row('COMPANIES', presence.companies > 0),
     row('DETAILED', presence.detailed > 0),
     row('SELECTED_NEIGHBORHOOD', presence.regions > 0),
-    // Absent, not disabled, in a model that carries no MS ring (issue #202): a 'lus' the project has no
-    // concept of is not a filter the user is missing out on, so the row is left out of the dropdown
-    // rather than shown greyed with a reason nobody in that project needs.
     ...(presence.loops > 0 ? [row('GRIDTOPOLOGY_SELECTEDLOOP', true)] : []),
     row('HAS_PV', true),
     row('HAS_TRANSPORT', presence.withTransport > 0),
