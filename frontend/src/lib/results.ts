@@ -139,35 +139,36 @@ export function chartById(id: string): ChartDef | undefined {
 }
 
 /**
- * Which field of the results payload each chart draws — the join between this registry and the scope block
+ * Which fields of the results payload each chart draws — the join between this registry and the scope block
  * the server sends (`ResultsData.scope.notApplicable`, which names payload FIELDS, not charts).
  *
  * The server describes its own payload; this table turns that into "which buttons go dark". Keeping the
  * mapping here rather than server-side is the point: the server has no business knowing the chart registry,
  * and the registry is the one place that decides what a screen offers (issue #5).
  *
+ * Only the fields a chart cannot be DRAWN without belong here. Totals also reads `gridConnections`, but only
+ * for its CSV export, so that field is deliberately absent: a scope without the connection table keeps the
+ * chart and loses the export, which the panel decides next to the export button.
+ *
  * Charts absent from this table draw from blocks every scope has, so no scope can switch them off.
  */
-const CHART_NEEDS: Readonly<Record<string, string>> = {
-  gto: 'gto',
-  connectionCosts: 'connectionCosts',
-  totalCosts: 'totalCosts',
-  aansluitingen: 'gridConnections',
+const CHART_NEEDS: Readonly<Record<string, readonly string[]>> = {
+  gto: ['gto'],
+  connectionCosts: ['connectionCosts'],
+  totalCosts: ['totalCosts'],
+  // Both of these are the `sankey` block: Flows IS it, and Totals draws its carrier bars from it. The
+  // grid-node scope is the first that cannot produce one — a transformer meters a net flow through one
+  // point, which has no import/self-consumption/export decomposition (issue #149).
+  sankey: ['sankey'],
+  aansluitingen: ['sankey'],
 }
 
-/**
- * The charts a scope cannot answer, given the payload fields it says it cannot produce.
- *
- * `aansluitingen` (Totals) is the one that needs a second look: it draws carrier totals from `sankey`, which
- * every scope has — only its CSV export needs the connection table. So a scope without `gridConnections` does
- * NOT lose the chart; it loses the export. That exception lives in the panel, next to the export button.
- */
+/** The charts a scope cannot answer, given the payload fields it says it cannot produce. */
 export function chartsNotApplicable(notApplicableFields: readonly string[]): ReadonlySet<string> {
   const fields = new Set(notApplicableFields)
   const out = new Set<string>()
-  for (const [chartId, field] of Object.entries(CHART_NEEDS)) {
-    if (chartId === 'aansluitingen') continue // see the note above: it loses its export, not itself
-    if (fields.has(field)) out.add(chartId)
+  for (const [chartId, needs] of Object.entries(CHART_NEEDS)) {
+    if (needs.some((field) => fields.has(field))) out.add(chartId)
   }
   return out
 }

@@ -7,7 +7,6 @@
   import ControlPanel from './components/input/ControlPanel.svelte'
   import ResultsPanel from './components/output/ResultsPanel.svelte'
   import CalculateBar from './components/calcbar/CalculateBar.svelte'
-  import ScopePanel from './components/output/ScopePanel.svelte'
   import CompanyPanel from './components/output/CompanyPanel.svelte'
   import MapView from './components/map/MapView.svelte'
   import GcPicker from './components/map/GcPicker.svelte'
@@ -1055,13 +1054,15 @@
   // own numbers (see the `busy` prop below).
   let resultsPending = $state(false)
   // Which scope the column reads. A single connection and a building total are the same charts over a
-  // different rapid-run — the column doesn't change, only what it describes. A transformer has no
-  // rapid-run object and keeps the old panel instead.
+  // different rapid-run — the column doesn't change, only what it describes. A TRANSFORMER joined them in
+  // issue #149: it has no rapid-run object, so what comes back is the two blocks its own metering answers
+  // plus a long `notApplicable`, and the same column draws that.
   const resultsScope = $derived.by(() => {
     const sel = scopeSel
     if (!live || !sel) return null
     if (sel.type === 'gc') return { kind: 'gc', id: sel.id }
     if (sel.type === 'coop' && (sel.ids?.length ?? 0) >= 2) return { kind: 'coop', id: sel.id, ids: sel.ids }
+    if (sel.type === 'node') return { kind: 'node', id: sel.id }
     return null
   })
   $effect(() => {
@@ -1327,13 +1328,12 @@
   // The Calculate band is its own module under the header (components/calcbar/), fed `unrun`, `busy` and
   // `runCalculation` directly rather than routed through ResultsPanel. The condition below picks the
   // screens it may appear on: the engine has answered, the first read has landed, and the right rail is
-  // showing the results column — not the transformer detail panel, and not the company portal (which has
-  // its own calculate button). Whether it actually shows anything on those screens is the module's own
-  // call, off `unrun` and its own states — a "done" state that outlives the last unrun edit needs to
-  // survive past when this condition would otherwise take the module down.
+  // showing the results column — every scope of it, a transformer included since issue #149, but not the
+  // company portal (which has its own calculate button). Whether it actually shows anything on those
+  // screens is the module's own call, off `unrun` and its own states — a "done" state that outlives the
+  // last unrun edit needs to survive past when this condition would otherwise take the module down.
   const showCalcBar = $derived(!!(
     live && !error && !loading && data && results
-    && !(scopeSel?.type === 'node')
     && !(companyAvailable && rightView === 'company')
   ))
 
@@ -1774,58 +1774,53 @@
       {/if}
     </div>
 
-    <!-- Right panel: results column. Since the scope migration it draws the area, one connection, or one
-         building total itself (same charts, different rapid-run — see `resultsScope`). Only a
-         transformer keeps the old detail panel, since a grid node has no rapid-run data. -->
+    <!-- Right panel: results column. Since the scope migration it draws the area, one connection, one
+         building total and — since issue #149 — one transformer, all itself (see `resultsScope`). The old
+         per-scope detail panel went with that last one: it was the only thing still reaching it, and its
+         two other branches had been unreachable since the connection and building scopes moved. -->
     <div class="panel-dock panel-right pointer-events-auto w-full">
-      {#if live && scopeSel?.type === 'node'}
-        <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
-                    onback={() => (scopeSel = null)}
-                    onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
-      {:else}
-        <!-- NO VIEW PICKER. A company connection used to put a two-segment switch (Aansluiting /
-             Bedrijfsscherm) above this column, which is a control that says what you are looking at in a
-             column whose own scope band already says it. The portal is reached from that band instead —
-             "Ga naar het bedrijfsportaal", one line down, on the connection it names. -->
-        {#if companyAvailable && rightView === 'company'}
-          <!-- `results` is this connection's own ResultsData: `resultsScope` is already `{kind:'gc', id}`
-               whenever the portal can be open, so its chart board reads what this column would have drawn
-               and nothing is fetched twice. -->
-          <!-- `areaStaged`/`onrunarea`: the portal's own run button is the calculate module of the main
-               screen, and one press has to answer for both screens — this hands it what is staged out
-               here and the way to run it, so the count it shows is every change the press will
-               simulate.
+      <!-- NO VIEW PICKER. A company connection used to put a two-segment switch (Aansluiting /
+           Bedrijfsscherm) above this column, which is a control that says what you are looking at in a
+           column whose own scope band already says it. The portal is reached from that band instead —
+           "Ga naar het bedrijfsportaal", one line down, on the connection it names. -->
+      {#if companyAvailable && rightView === 'company'}
+        <!-- `results` is this connection's own ResultsData: `resultsScope` is already `{kind:'gc', id}`
+             whenever the portal can be open, so its chart board reads what this column would have drawn
+             and nothing is fetched twice. -->
+        <!-- `areaStaged`/`onrunarea`: the portal's own run button is the calculate module of the main
+             screen, and one press has to answer for both screens — this hands it what is staged out
+             here and the way to run it, so the count it shows is every change the press will
+             simulate.
 
-               LEAVING THE PORTAL KEEPS THE CONNECTION. `onback` used to drop `scopeSel` as well, which
-               threw away the selection on the way out: the results column fell back to the whole area, and
-               the scope band — the connection's name and the way back into its portal — went with it. The
-               way out of the portal is a way back to the connection you were looking at, not a way to
-               deselect it; clicking the map away from it is what deselects. -->
-          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {results} {busy} areaStaged={unrun}
-                        onback={() => (rightView = 'scope')}
-                        onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
-                        onrunarea={runCalculation}
-                        onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
-        {:else if customGcAwaitingResults}
-          <section class="lux-panel p-4" data-testid="customgc-no-results">
-            <div class="font-heading text-sm font-semibold">{t('customgc.results.title')}</div>
-            <p class="mt-2 text-sm text-muted">{tf('customgc.results.body', { name: customGcName, action: t('rc.calc.run') })}</p>
-          </section>
-        {:else if results}
-          <!-- `data` is deliberately NOT the source here: the column reads the typesafe API (see the
-               `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here
-               any more: the Calculate button belongs to what the engine still needs to compute, not to
-               what this column is currently showing, so it's its own module under the header, fed
-               `unrun` and `runCalculation` directly from App — see `showCalcBar` above. `unrun` DOES come
-               here, for a second reason: #213 says on the charts themselves that they are older than the
-               settings on the left, and both statements have to count the same edits. -->
-          <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
-                        highlightId={selectedGcId} {baseline} {unrun}
-                        onportal={companyAvailable ? () => (rightView = 'company') : undefined} />
-        {:else}
-          <!-- The first read is still in flight, or it failed (the reason is in the console). -->
-          <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
-        {/if}
+             LEAVING THE PORTAL KEEPS THE CONNECTION. `onback` used to drop `scopeSel` as well, which
+             threw away the selection on the way out: the results column fell back to the whole area, and
+             the scope band — the connection's name and the way back into its portal — went with it. The
+             way out of the portal is a way back to the connection you were looking at, not a way to
+             deselect it; clicking the map away from it is what deselects. -->
+        <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {results} {busy} areaStaged={unrun}
+                      onback={() => (rightView = 'scope')}
+                      onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
+                      onrunarea={runCalculation}
+                      onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
+      {:else if customGcAwaitingResults}
+        <section class="lux-panel p-4" data-testid="customgc-no-results">
+          <div class="font-heading text-sm font-semibold">{t('customgc.results.title')}</div>
+          <p class="mt-2 text-sm text-muted">{tf('customgc.results.body', { name: customGcName, action: t('rc.calc.run') })}</p>
+        </section>
+      {:else if results}
+        <!-- `data` is deliberately NOT the source here: the column reads the typesafe API (see the
+             `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here
+             any more: the Calculate button belongs to what the engine still needs to compute, not to
+             what this column is currently showing, so it's its own module under the header, fed
+             `unrun` and `runCalculation` directly from App — see `showCalcBar` above. `unrun` DOES come
+             here, for a second reason: #213 says on the charts themselves that they are older than the
+             settings on the left, and both statements have to count the same edits. -->
+        <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
+                      highlightId={selectedGcId} {baseline} {unrun}
+                      onportal={companyAvailable ? () => (rightView = 'company') : undefined} />
+      {:else}
+        <!-- The first read is still in flight, or it failed (the reason is in the console). -->
+        <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
       {/if}
     </div>
   {/if}

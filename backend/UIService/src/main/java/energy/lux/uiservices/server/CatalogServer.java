@@ -22,18 +22,15 @@ import java.util.concurrent.*;
 /**
  * Dependency-free JSON API over the headless engine (docs/ui/ARCHITECTURE.md §2b), built on the JDK's
  * {@link com.sun.net.httpserver.HttpServer} — no web framework. It keeps a loaded {@link EnergyModel} in
- * memory per dataset and exposes the slider catalog + a recompute loop:
+ * memory per dataset and exposes a recompute loop:
  *
  * <ul>
- *   <li>{@code GET  /catalog?dataset=businesspark|woonwijk} — slider metadata + current values + scenario list</li>
  *   <li>{@code POST /values?dataset=...} — body {@code {scenario?, values?}}; applies a whole batch, runs ONE
  *       {@code f_runRapidSimulation}, returns the {@code toUiJson} payload + {@code appliedValues}</li>
  * </ul>
  *
- * <p>The migrated {@code /capacity-sharing} endpoint is served by the http4k server
- * ({@code energy.lux.server.ApiServer}) and no longer registered here.
- *
- * This is a legacy class. New endpoints should be added through the http4k server.
+ * <p>This is a legacy class. New endpoints should be added through the http4k server
+ * ({@code energy.lux.server.ApiServer}).
  */
 public final class CatalogServer {
 
@@ -57,28 +54,15 @@ public final class CatalogServer {
 
     public void start() throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
-        server.createContext("/catalog", this::handleCatalog);
         server.createContext("/values", this::handleValues);
         server.setExecutor(Executors.newFixedThreadPool(4));
         server.start();
         System.out.println("[CatalogServer] listening on http://localhost:" + port
-                + "  (endpoints: /catalog /values"
+                + "  (endpoints: /values"
                 + " ; ?dataset=businesspark|woonwijk)");
     }
 
     // ------------------------------------------------------------------ handlers
-
-    private void handleCatalog(HttpExchange ex) throws IOException {
-        if (preflight(ex)) return;
-        try {
-            SimulationSession s = sessions.getSession(datasetParam(ex));
-            synchronized (s) {
-                sendJson(ex, 200, mapper.writeValueAsString(s.catalog.toMap(s.em, s.scenario)));
-            }
-        } catch (Exception e) {
-            sendError(ex, e);
-        }
-    }
 
     /**
      * G5-B5 — one trip-configurator write. Either {@code reset: true} (put every vehicle of this connection back

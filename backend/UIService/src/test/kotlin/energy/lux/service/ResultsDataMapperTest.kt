@@ -8,6 +8,7 @@ import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.mapper.ResultsBuilder
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -133,7 +134,7 @@ class ResultsDataMapperTest {
 
     @Test
     fun absentBlocksBecomeNullsAndDefaultsRatherThanFailures() {
-        val results = ResultsDataMapper.toResultsData(ResultsResponse(), "Huidige situatie", ResultsScope())
+        val results = ResultsDataMapper.toResultsData(ResultsResponse(), "Huidige situatie", ResultsScope.ModelScope())
 
         assertEquals("Huidige situatie", results.scenario)
         assertEquals(0, results.yearBalance_kW.size)
@@ -154,9 +155,7 @@ class ResultsDataMapperTest {
     fun theScopeBlockTravelsWithThePayload() {
         val results = ResultsDataMapper.toResultsData(fullPayload(), "Custom", gcScope())
 
-        assertEquals(ResultsScope.GC, results.scope.kind)
-        assertEquals("GC-1", results.scope.id)
-        assertEquals(listOf("GC-1"), results.scope.memberIds.toList())
+        assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, results.scope).id)
         // A single connection cannot answer GTO, and carries no connection table.
         assertEquals(listOf("gto", "gridConnections"), results.scope.notApplicable.toList())
     }
@@ -178,10 +177,10 @@ class ResultsDataMapperTest {
         val results = ResultsDataMapper.toResultsData(
             fullPayload().copy(costs = ModelCostsDto(tariffsAvailable = true)),
             "Custom",
-            ResultsScope(),
+            ResultsScope.ModelScope(),
         )
 
-        assertEquals(ResultsScope.MODEL, results.scope.kind)
+        assertInstanceOf(ResultsScope.ModelScope::class.java, results.scope)
         assertNull(results.costs?.connection)
         assertNull(results.costs?.total)
     }
@@ -229,7 +228,7 @@ class ResultsDataMapperTest {
             assetFlows = flowsDto,
             summerWeek = summerDto,
         )
-        val resultsData = ResultsDataMapper.toResultsData(resultsResponse, "Custom", ResultsScope())
+        val resultsData = ResultsDataMapper.toResultsData(resultsResponse, "Custom", ResultsScope.ModelScope())
         assertEquals(1, resultsData.assetFlows.size)
         assertEquals(168, resultsData.assetFlows[0].series_kW.size)
         assertEquals(100.0, resultsData.assetFlows[0].series_kW[0])
@@ -241,11 +240,5 @@ class ResultsDataMapperTest {
         assertEquals(50.0, resultsData.summerWeek.flows[0].series_kW[0])
     }
 
-    private fun gcScope() = ResultsScope(
-        kind = ResultsScope.GC,
-        id = "GC-1",
-        label = "GC-1",
-        memberIds = arrayOf("GC-1"),
-        notApplicable = arrayOf("gto", "gridConnections"),
-    )
+    private fun gcScope() = ResultsScope.ConnectionScope(id = "GC-1")
 }
