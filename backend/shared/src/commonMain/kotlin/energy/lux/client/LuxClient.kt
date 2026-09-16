@@ -1,6 +1,7 @@
 package energy.lux.client
 
 import energy.lux.dto.Buildings3dResponse
+import energy.lux.dto.CatalogResponse
 import energy.lux.dto.CompanyRequest
 import energy.lux.dto.CompanyResponse
 import energy.lux.dto.CompanyUpdateResponse
@@ -63,6 +64,17 @@ abstract class LuxClient<T : RapidRunResult>(
         return json.decodeFromString(DatasetList.serializer(), response.bodyAsText())
     }
 
+    /** See [energy.lux.endpoints.CatalogEndpoint]. */
+    suspend fun fetchCatalog(dataset: String): CatalogResponse {
+        val response = http.request("$baseUrl/catalog") {
+            parameter("dataset", dataset)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(CatalogResponse.serializer(), response.bodyAsText())
+    }
+
     /** See [energy.lux.endpoints.ResultsEndpoint]. */
     suspend fun fetchResults(dataset: String): ResultsResponse {
         val response = http.request("$baseUrl/results") {
@@ -117,6 +129,19 @@ abstract class LuxClient<T : RapidRunResult>(
         parameter("id", buildingId)
         parameter("ids", memberIds.joinToString(","))
     }
+
+    /**
+     * The same payload for ONE TRANSFORMER/STATION. Same shape, same column — but a grid node has no
+     * rapid-run object, so it fills only the two blocks its own metering answers: its net balance over the
+     * year and the duration curves off it. The `scope` block on the way back names the rest in
+     * `notApplicable`, and carries the node's type and carrier.
+     */
+    suspend fun fetchNodeResultsData(dataset: String, gridNodeId: String): ResultsData =
+        fetchResultsData {
+            parameter("dataset", dataset)
+            parameter("scope", "node")
+            parameter("id", gridNodeId)
+        }
 
     private suspend fun fetchResultsData(block: HttpRequestBuilder.() -> Unit): ResultsData {
         val response = http.request("$baseUrl/results-data", block)

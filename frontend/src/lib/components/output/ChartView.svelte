@@ -175,7 +175,11 @@
   // Only electricity carries a time series in the payload (charts.ts R1 header: gas, fuel, heat and hydrogen
   // have year totals and month sums, nothing per quarter hour). The carrier is choosable on all three views,
   // so the two that cannot be drawn say so instead of borrowing the electricity curve.
-  const profHasSeries = $derived(sel.carrier === 'ELECTRICITY')
+  //
+  // Unless the scope meters ONE carrier: then its series is in that carrier, and the question is whether the
+  // selection stands on it. A heat node's balance is a heat series. The `?? 'ELECTRICITY'` is what keeps this
+  // from changing anything at the three scopes that span carriers.
+  const profHasSeries = $derived(sel.carrier === (data.scope?.carrier ?? 'ELECTRICITY'))
   // ---- the YEAR profile -----------------------------------------------------------------------------------
   // Consumptie/Productie over a year draws from the payload's ASSET-FLOW accumulators, which the engine
   // keeps over the whole run — not from `summerWeek`/`winterWeek`, which are only ever one week each. So
@@ -422,8 +426,7 @@
       // NEITHER READING OF PROFIELEN PRINTS KENGETALLEN (Auke).
       //
       // Consumptie/Productie lost its four in #218: verbruik, productie, zelfconsumptie and zelfvoorziening
-      // are figures about the whole model rather than about these two week pictures, and ScopePanel already
-      // carries them as KpiCards at the top of the left rail.
+      // are figures about the whole model rather than about these two week pictures.
       //
       // Import/Export loses its four here for the opposite reason — not too broad but too close. Geimporteerd,
       // geexporteerd and the two peaks are the net line the panel below draws, read off as totals, and the
