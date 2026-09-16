@@ -1618,8 +1618,7 @@
     if (overlayOn) {
       base.push({ label: t('map.legend.buildingOverlay'), shape: 'square', count: legendBuildingCount })
     } else {
-      // Most specific type first, in the order of the original's legend.
-      for (const type of [...BUILDING_TYPES].reverse()) {
+      for (const type of BUILDING_TYPES) {
         const count = legendBuildingTypeCounts.get(type)
         if (!count) continue
         base.push({

@@ -990,6 +990,7 @@ export const LABELS = {
   'map.legend.detailedCompany': { nl: 'Gedetailleerd bedrijf', en: 'Detailed company' },
   'map.legend.genericCompany': { nl: 'Generiek bedrijf', en: 'Generic company' },
   'map.legend.house': { nl: 'Woning', en: 'House' },
+  'map.legend.mixedBuilding': { nl: 'Woning en bedrijf', en: 'House and company' },
   'map.legend.otherBuilding': { nl: 'Overig gebouw', en: 'Other building' },
   'map.legend.gcNoBuilding': { nl: 'Aansluiting zonder pand', en: 'Grid connection without a building' },
   'map.legend.trafoByLoad': { nl: 'Trafo (gekleurd naar belasting)', en: 'Transformer (coloured by load)' },
