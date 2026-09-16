@@ -27,13 +27,62 @@ class FallThroughTest {
                 catalogFallback("http://127.0.0.1:${catalog.port()}"),
             )
 
-            val proxied = handler(Request(GET, "/catalog?dataset=businesspark"))
+            // /values is the CatalogServer's endpoint, so it falls through to the proxy.
+            val proxied = handler(Request(GET, "/values?dataset=businesspark"))
             assertEquals(OK, proxied.status)
             assertEquals("from-catalog", proxied.bodyString())
 
             val local = handler(Request(GET, "/simulation-result"))
             assertEquals(OK, local.status)
             assertTrue(local.bodyString().contains("totalEnergyConsumed_MWh"))
+        } finally {
+            catalog.stop()
+        }
+    }
+
+    @Test
+    fun catalogIsAnsweredLocally() {
+        val catalog = { _: Request -> Response(OK).body("from-catalog") }
+            .asServer(Netty(0))
+            .start()
+        try {
+            // Wiring only: a bare EnergyModel has no live slider state, so the session is stubbed
+            // the way ApiServerTest stubs the company catalogue.
+            val base = energy.lux.service.testSession(EnergyModel())
+            val session = object : energy.lux.service.SimulationSession(
+                base.em, base.catalog, base.dataset, base.residential, base.label,
+            ) {
+                override fun getCatalog(): energy.lux.dto.CatalogResponse =
+                    energy.lux.dto.CatalogResponse(
+                        scenario = "Custom",
+                        scenarios = listOf("Huidige situatie", "Custom"),
+                        settings = energy.lux.dto.CatalogSettings(
+                            timeStep_h = 0.25,
+                            summerWeekNumber = 27,
+                            winterWeekNumber = 3,
+                            simDuration_h = 8760.0,
+                            isPublicModel = false,
+                            resultsUISelectedChartTypes_Energy = emptyList(),
+                            resultsUISelectedChartTypes_Economic = emptyList(),
+                            resultsUISelectedChartTypes_Sustainability = emptyList(),
+                            activeMapOverlayTypes = emptyList(),
+                            source = emptyMap(),
+                        ),
+                        infoTexts = emptyMap(),
+                        tabs = emptyList(),
+                    )
+            }
+            val handler = createHandler(
+                energy.lux.service.SessionRegistry(initialSessions = mapOf("businesspark" to session)),
+                catalogFallback("http://127.0.0.1:${catalog.port()}"),
+            )
+
+            // /catalog is a local route, so it must not fall through to the proxy.
+            val response = handler(Request(GET, "/catalog?dataset=businesspark"))
+            assertEquals(OK, response.status)
+            val body = response.bodyString()
+            assertTrue(body.contains("\"scenario\":\"Custom\""), body)
+            assertTrue(body.contains("\"scenarios\""), body)
         } finally {
             catalog.stop()
         }

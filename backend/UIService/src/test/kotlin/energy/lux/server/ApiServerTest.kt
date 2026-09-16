@@ -84,8 +84,7 @@ class ApiServerTest {
     @Test
     fun theSameRouteAnswersTheConnectionScope() {
         val gc = ResultsData(
-            scope = ResultsScope(kind = ResultsScope.GC, id = "GC-1", label = "GC-1",
-                memberIds = arrayOf("GC-1"), notApplicable = arrayOf("gto", "gridConnections")),
+            scope = ResultsScope.ConnectionScope(id = "GC-1"),
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 7.5),
         )
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("gc:GC-1" to gc))))
@@ -94,16 +93,15 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         val body = response.bodyString()
-        assertTrue(body.contains("\"kind\":\"gc\""), body)
-        assertTrue(body.contains("\"notApplicable\":[\"gto\",\"gridConnections\"]"), body)
+        // The whole scope block: `notApplicable` follows from the kind, so it is not on the wire.
+        assertTrue(body.contains("\"scope\":{\"kind\":\"gc\",\"id\":\"GC-1\"}"), body)
         assertTrue(body.contains("\"totalElectricityConsumed_MWh\":7.5"), body)
     }
 
     @Test
     fun theSameRouteAnswersTheBuildingTotalScope() {
         val coop = ResultsData(
-            scope = ResultsScope(kind = ResultsScope.COOP, id = "PAND-9", label = "PAND-9",
-                memberIds = arrayOf("A", "B")),
+            scope = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B")),
         )
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("coop:A,B" to coop))))
 
@@ -111,6 +109,28 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         assertTrue(response.bodyString().contains("\"kind\":\"coop\""), response.bodyString())
+    }
+
+    /**
+     * The node scope, and the two fields only it puts on the wire: the node's type and its carrier. The
+     * results column locks its carrier cell to the second, so it has to survive the round trip.
+     */
+    @Test
+    fun theSameRouteAnswersTheGridNodeScope() {
+        val node = ResultsData(
+            scope = ResultsScope.NodeScope(id = "SF-TR1", nodeType = "MVLV", carrier = "ELECTRICITY"),
+            yearBalance_kW = arrayOf(12.0, -3.0),
+        )
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("node:SF-TR1" to node))))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=node&id=SF-TR1"))
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"kind\":\"node\""), body)
+        assertTrue(body.contains("\"nodeType\":\"MVLV\""), body)
+        assertTrue(body.contains("\"carrier\":\"ELECTRICITY\""), body)
+        assertTrue(body.contains("\"yearBalance_kW\":[12.0,-3.0]"), body)
     }
 
     @Test
@@ -127,11 +147,12 @@ class ApiServerTest {
     fun aMalformedScopeIsRejectedBeforeTheEngineIsTouched() {
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
 
-        // scope=gc without an id, a coop of one, and a scope nobody serves
+        // scope=gc and scope=node without an id, a coop of one, and a scope nobody serves
         assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=gc")).status)
         assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=coop&ids=A")).status)
         assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=coop")).status)
-        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=node&id=T1")).status)
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=node")).status)
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/results-data?scope=feeder&id=T1")).status)
     }
 
     @Test
@@ -139,6 +160,15 @@ class ApiServerTest {
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
 
         val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=gc&id=nope"))
+
+        assertEquals(NOT_FOUND, response.status)
+    }
+
+    @Test
+    fun anUnknownGridNodeIsNotFound() {
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=node&id=nope"))
 
         assertEquals(NOT_FOUND, response.status)
     }
@@ -271,6 +301,81 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         assertTrue(response.bodyString().contains("\"id\":\"GN-1\""))
+    }
+
+    @Test
+    fun getCatalogReturnsTypedCatalogue() {
+        // Wiring + serialization only: the mapper reads live values off the model, so a bare
+        // EnergyModel cannot exercise it (same as the company catalogue). Route shape is what is pinned.
+        val catalog = energy.lux.dto.CatalogResponse(
+            scenario = "Custom",
+            scenarios = listOf("Huidige situatie", "Custom"),
+            settings = energy.lux.dto.CatalogSettings(
+                timeStep_h = 0.25,
+                summerWeekNumber = 27,
+                winterWeekNumber = 3,
+                simDuration_h = 8760.0,
+                isPublicModel = false,
+                resultsUISelectedChartTypes_Energy = listOf("PROFILES"),
+                resultsUISelectedChartTypes_Economic = emptyList(),
+                resultsUISelectedChartTypes_Sustainability = emptyList(),
+                activeMapOverlayTypes = listOf("DEFAULT"),
+                source = mapOf("timeStep_h" to "model", "isPublicModel" to "project"),
+            ),
+            infoTexts = mapOf("curtailment" to "Met deze knop kun je curtailment aan of uit zetten."),
+            tabs = listOf(
+                energy.lux.dto.CatalogTab(
+                    id = "electricity",
+                    label = "Elektriciteit",
+                    groups = listOf(
+                        energy.lux.dto.CatalogGroup(
+                            id = "el_households",
+                            label = "Huizen",
+                            sliders = listOf(
+                                energy.lux.dto.CatalogSlider(
+                                    id = "household_rooftop_pv_pct",
+                                    label = "Zonnepanelen",
+                                    group = "el_households",
+                                    min = 10.0,
+                                    max = 100.0,
+                                    step = 1.0,
+                                    unit = "%",
+                                    kind = energy.lux.dto.CatalogInputKind.SLIDER,
+                                    value = 42.0,
+                                    infoKey = "householdRooftopPV",
+                                )
+                            ),
+                        )
+                    ),
+                )
+            ),
+        )
+        val energyModel = EnergyModel()
+        val session = object : energy.lux.service.SimulationSession(
+            energyModel,
+            energy.lux.uiservices.inputs.InputCatalog.forProject(
+                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build()
+            ),
+            "businesspark", false, "test",
+        ) {
+            override fun getCatalog(): energy.lux.dto.CatalogResponse = catalog
+        }
+        val handler = createHandler(
+            energy.lux.service.SessionRegistry(initialSessions = mapOf("businesspark" to session))
+        )
+
+        val response = handler(Request(GET, "/catalog?dataset=businesspark"))
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"scenario\":\"Custom\""), body)
+        assertTrue(body.contains("\"scenarios\":[\"Huidige situatie\",\"Custom\"]"), body)
+        assertTrue(body.contains("\"tabs\""), body)
+        assertTrue(body.contains("\"sliders\""), body)
+        assertTrue(body.contains("household_rooftop_pv_pct"), body)
+        assertTrue(body.contains("\"settings\""), body)
+        assertTrue(body.contains("\"infoTexts\""), body)
+        assertTrue(body.contains("\"source\""), body)
     }
 
     @Test

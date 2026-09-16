@@ -1,6 +1,12 @@
 package energy.lux.uiservices
 
 import energy.lux.client.DefaultLuxClient
+import energy.lux.dto.CatalogGroup
+import energy.lux.dto.CatalogInputKind
+import energy.lux.dto.CatalogResponse
+import energy.lux.dto.CatalogSettings
+import energy.lux.dto.CatalogSlider
+import energy.lux.dto.CatalogTab
 import energy.lux.dto.DurationCurve
 import energy.lux.dto.NetLoad
 import energy.lux.dto.ResultsData
@@ -19,6 +25,7 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -105,38 +112,131 @@ class ClientRoundTripTest {
     }
 
     /**
-     * The three scopes over a real socket, through the compiled client. The JS build shares this source, so a
-     * green run here is what says the map click and the frontend agree with the server on the shape.
+     * The four scopes over a real socket, through the compiled client. The JS build shares this source, so a
+     * green run here is what says the map click and the frontend agree with the server on the shape — the
+     * `kind` discriminator of the sealed [ResultsScope] included, which is a `dtoJson` setting and would
+     * otherwise fail only at runtime.
      */
     @Test
     fun ktorClientFetchesEveryScope() {
-        val area = ResultsData(scope = ResultsScope(kind = ResultsScope.MODEL, label = "Bedrijventerrein"))
+        val area = ResultsData(scope = ResultsScope.ModelScope(), scenario = "Custom")
         val gc = ResultsData(
-            scope = ResultsScope(kind = ResultsScope.GC, id = "GC-1", label = "GC-1",
-                memberIds = arrayOf("GC-1"), notApplicable = arrayOf("gto", "gridConnections")),
+            scope = ResultsScope.ConnectionScope(id = "GC-1"),
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 7.5),
         )
         val coop = ResultsData(
-            scope = ResultsScope(kind = ResultsScope.COOP, id = "PAND-9", label = "PAND-9",
-                memberIds = arrayOf("A", "B")),
+            scope = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B")),
         )
-        val session = FixtureSession(area, mapOf("gc:GC-1" to gc, "coop:A,B" to coop))
+        val node = ResultsData(
+            scope = ResultsScope.NodeScope(id = "SF-TR1", nodeType = "MVLV", carrier = "ELECTRICITY"),
+            yearBalance_kW = arrayOf(12.0, -3.0),
+        )
+        val session = FixtureSession(area, mapOf("gc:GC-1" to gc, "coop:A,B" to coop, "node:SF-TR1" to node))
         val server = createServer(testSessionService(session.em, session = session), 0).start()
         val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
         try {
             val readArea = await { client.fetchResultsData("businesspark") }
-            assertEquals(ResultsScope.MODEL, readArea.scope.kind)
-            assertEquals("Bedrijventerrein", readArea.scope.label)
+            assertInstanceOf(ResultsScope.ModelScope::class.java, readArea.scope)
+            assertEquals("Custom", readArea.scenario)
 
             val readGc = await { client.fetchConnectionResultsData("businesspark", "GC-1") }
-            assertEquals(ResultsScope.GC, readGc.scope.kind)
-            assertEquals("GC-1", readGc.scope.id)
+            assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, readGc.scope).id)
             assertEquals(listOf("gto", "gridConnections"), readGc.scope.notApplicable.toList())
             assertEquals(7.5, readGc.kpis.totalElectricityConsumed_MWh)
 
             val readCoop = await { client.fetchCoopResultsData("businesspark", "PAND-9", arrayOf("A", "B")) }
-            assertEquals(ResultsScope.COOP, readCoop.scope.kind)
-            assertEquals(listOf("A", "B"), readCoop.scope.memberIds.toList())
+            assertEquals(listOf("A", "B"), assertInstanceOf(ResultsScope.CoopScope::class.java, readCoop.scope).memberIds.toList())
+
+            // The node's type and carrier are the two fields only this scope carries, and the column locks
+            // its Drager cell to the second one.
+            val readNode = await { client.fetchNodeResultsData("businesspark", "SF-TR1") }
+            val nodeScope = assertInstanceOf(ResultsScope.NodeScope::class.java, readNode.scope)
+            assertEquals("SF-TR1", nodeScope.id)
+            assertEquals("MVLV", nodeScope.nodeType)
+            assertEquals("ELECTRICITY", nodeScope.carrier)
+            assertEquals(listOf(12.0, -3.0), readNode.yearBalance_kW.toList())
+        } finally {
+            client.close()
+            server.stop()
+        }
+    }
+
+    /**
+     * The slider catalogue over a real socket, through the compiled client. The JS build shares this
+     * source, so a green run here is what says the control panel and the server agree on the shape.
+     */
+    @Test
+    fun ktorClientFetchesCatalog() {
+        val catalog = CatalogResponse(
+            scenario = "Custom",
+            scenarios = listOf("Huidige situatie", "Custom"),
+            settings = CatalogSettings(
+                timeStep_h = 0.25,
+                summerWeekNumber = 27,
+                winterWeekNumber = 3,
+                simDuration_h = 8760.0,
+                isPublicModel = false,
+                resultsUISelectedChartTypes_Energy = listOf("PROFILES"),
+                resultsUISelectedChartTypes_Economic = emptyList(),
+                resultsUISelectedChartTypes_Sustainability = emptyList(),
+                activeMapOverlayTypes = listOf("DEFAULT"),
+                source = mapOf("timeStep_h" to "model"),
+            ),
+            infoTexts = mapOf("householdRooftopPV" to "Met deze slider kun je instellen..."),
+            tabs = listOf(
+                CatalogTab(
+                    id = "electricity",
+                    label = "Elektriciteit",
+                    groups = listOf(
+                        CatalogGroup(
+                            id = "el_households",
+                            label = "Huizen",
+                            sliders = listOf(
+                                CatalogSlider(
+                                    id = "household_rooftop_pv_pct",
+                                    label = "Zonnepanelen",
+                                    group = "el_households",
+                                    min = 10.0,
+                                    max = 100.0,
+                                    step = 1.0,
+                                    unit = "%",
+                                    kind = CatalogInputKind.SLIDER,
+                                    value = 42.0,
+                                    infoKey = "householdRooftopPV",
+                                )
+                            ),
+                        )
+                    ),
+                )
+            ),
+        )
+        val base = energy.lux.service.testSession(EnergyModel())
+        val session = object : energy.lux.service.SimulationSession(
+            base.em, base.catalog, base.dataset, base.residential, base.label,
+        ) {
+            override fun getCatalog(): CatalogResponse = catalog
+        }
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            val result = await { client.fetchCatalog("businesspark") }
+
+            assertEquals("Custom", result.scenario)
+            assertEquals(listOf("Huidige situatie", "Custom"), result.scenarios)
+            assertEquals(0.25, result.settings.timeStep_h)
+            assertEquals("model", result.settings.source["timeStep_h"])
+            assertEquals(1, result.tabs.size)
+            assertEquals("electricity", result.tabs[0].id)
+            assertEquals("el_households", result.tabs[0].groups[0].id)
+            val slider = result.tabs[0].groups[0].sliders[0]
+            assertEquals("household_rooftop_pv_pct", slider.id)
+            assertEquals(CatalogInputKind.SLIDER, slider.kind)
+            assertEquals(42.0, slider.value)
+            assertEquals("householdRooftopPV", slider.infoKey)
+            assertEquals(
+                "Met deze slider kun je instellen...",
+                result.infoTexts["householdRooftopPV"],
+            )
         } finally {
             client.close()
             server.stop()

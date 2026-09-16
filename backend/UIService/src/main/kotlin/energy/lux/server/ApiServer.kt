@@ -3,6 +3,7 @@ package energy.lux.server
 import energy.lux.endpoints.Buildings3dEndpoint
 import energy.lux.endpoints.CapacitySharingGetEndpoint
 import energy.lux.endpoints.CapacitySharingPostEndpoint
+import energy.lux.endpoints.CatalogEndpoint
 import energy.lux.endpoints.CompanyGetEndpoint
 import energy.lux.endpoints.CompanyPostEndpoint
 import energy.lux.endpoints.CoopGetEndpoint
@@ -107,6 +108,7 @@ fun createHandler(
                 createSessionSpecificRouteHandler(sessions, RapidRunResultEndpoint()),
                 createSessionSpecificRouteHandler(sessions, ResultsDataEndpoint()),
                 DatasetsEndpoint(sessions).route,
+                createSessionSpecificRouteHandler(sessions, CatalogEndpoint()),
                 createSessionSpecificRouteHandler(sessions, ResultsEndpoint()),
                 createSessionSpecificRouteHandler(sessions, ScopeEndpoint()),
                 createSessionSpecificRouteHandler(sessions, GeoEndpoint()),

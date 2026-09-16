@@ -7,7 +7,6 @@
   import ControlPanel from './components/input/ControlPanel.svelte'
   import ResultsPanel from './components/output/ResultsPanel.svelte'
   import CalculateBar from './components/calcbar/CalculateBar.svelte'
-  import ScopePanel from './components/output/ScopePanel.svelte'
   import CompanyPanel from './components/output/CompanyPanel.svelte'
   import MapView from './components/map/MapView.svelte'
   import GcPicker from './components/map/GcPicker.svelte'
@@ -329,28 +328,15 @@
     for (const conn of geo?.connections ?? []) parentOf.set(conn.id, conn.parentId)
     return parentOf
   })
-  // A connection's grid loop: walk up the parent chain to the first SUBMV/MVMV/HVMV node.
-  const LOOP_TYPES = new Set(['SUBMV', 'MVMV', 'HVMV'])
-  function loopOf(gcId) {
-    let id = connParent.get(gcId) ?? null
-    const seen = new Set()
-    let last = id
-    while (id && !seen.has(id)) {
-      seen.add(id)
-      const node = nodeById.get(id)
-      if (!node) break
-      last = id
-      if (LOOP_TYPES.has(node.type)) return id
-      id = node.parentId ?? null
-    }
-    return last
-  }
-  // The GRID_NEIGHBOURS overlay needs the MV ring specifically (a SUBMV node) — `loopOf` above stops at
-  // the first SUBMV/MVMV/HVMV node, which is correct for the FILTER mode but too loose here: an MVMV
-  // transformer that isn't part of a ring would otherwise be miscounted as its own loop. Walking through
-  // to an actual SUBMV node and returning nothing when there is none keeps a building/transformer that
-  // hangs under no ring as unknown, with no legend row of its own.
+  // A grid loop ('netlus') IS an MS ring — a SUBMV node, and nothing else. The GRID_NEIGHBOURS overlay
+  // and the loop filter now agree on that. The filter used to walk up to the first
+  // SUBMV/MVMV/HVMV node and, failing that, keep the last node it passed, so an ordinary transformer
+  // could stand in for a ring and a model without a single ring still produced 'loops' the overlay
+  // never painted. Returning nothing when there is no ring keeps a building or transformer that hangs
+  // under none out of the filter, and out of the legend.
   const MV_RING_TYPE = 'SUBMV'
+  /** Every MS ring the model carries, in the grid-node structure's own order. */
+  const ringNodeIds = $derived((geo?.gridNodes ?? []).filter((node) => node.type === MV_RING_TYPE).map((node) => node.id))
   /** A grid node's MV ring: the node itself if it's SUBMV, otherwise its first SUBMV ancestor. */
   function ringOfNode(nodeId) {
     let id = nodeId ?? null
@@ -364,7 +350,7 @@
     }
     return null
   }
-  /** A connection's MV ring: that of the transformer it hangs from. */
+  /** A connection's MV ring: that of the transformer it hangs from, null when it hangs under none. */
   function ringOfConn(gcId) { return ringOfNode(connParent.get(gcId) ?? null) }
   // A transformer's load ratio, per direction (offtake / feed-in / both).
   function nodeRatioOf(node, dir) {
@@ -400,8 +386,7 @@
       // One class per MS ring (SUBMV node); ranks are keyed to the ring's node id (sorted), not to
       // iteration order, so a ring keeps its rank as buildings come and go. Empty rings still get a
       // rank, since their node and transformers still colour on the map.
-      const ringIds = (geo?.gridNodes ?? []).filter((node) => node.type === MV_RING_TYPE).map((node) => node.id)
-        .sort((idA, idB) => String(idA).localeCompare(String(idB), 'en', { numeric: true }))
+      const ringIds = [...ringNodeIds].sort((idA, idB) => String(idA).localeCompare(String(idB), 'en', { numeric: true }))
       const rankByRing = new Map(ringIds.map((rid, index) => [rid, index + 1]))
       for (const rank of rankByRing.values()) { ranksInUse.add(rank); widths[rank] = 1.6 }
       // No ring found => no rank; the map paints it as unknown and the legend counts it there — a
@@ -514,6 +499,7 @@
   let filterRegions = $state([])       // selected neighbourhoods (user's area picks)
   let manualSelected = $state([])      // manually selected connections
   let manualDeselected = $state([])    // manually deselected connections
+  let manualPicksAtStart = $state(null) // both manual collections as they stood when manual mode was entered
   let filterError = $state(null)       // the exact "filter returns nothing" message
 
   // The filter uses the same engine linkage as the map layers; `engineBuildingOf` and
@@ -529,15 +515,23 @@
   const regions = $derived(geo?.regions ?? [])
   const regionIds = $derived(new Set(regions.map((region) => String(region.id))))
   const gcFacts = $derived(buildFacts({
-    rows: data?.gridConnections ?? [], buildingOf: engineBuildingOf, loopOf, geoIds, regionOf,
+    rows: data?.gridConnections ?? [], buildingOf: engineBuildingOf, loopOf: ringOfConn, geoIds, regionOf,
   }))
-  const loopIds = $derived(new Set(gcFacts.map((fact) => fact.loopId).filter(Boolean)))
-  const presence = $derived(presenceOf(gcFacts, loopIds, regionIds))
+  const gridLoopIds = $derived(new Set(ringNodeIds.map(String)))
+  const presence = $derived(presenceOf(gcFacts, gridLoopIds, regionIds))
   const filterMenuRows = $derived(filterMenu(presence))
   const pickers = $derived({ loops: filterLoops, manualSelected, manualDeselected, regions: filterRegions })
   const filterResult = $derived(applyFilters(gcFacts, activeFilters, pickers))
   const selectionIds = $derived(filterResult.ids)
   const filterPrompt = $derived(filterResult.promptKey ? t(filterResult.promptKey) : null)
+  /** The loop filter is on and its pick is still outstanding — the panel locks down until it lands. */
+  const awaitingGridLoop = $derived(
+    activeFilters.some((filter) => filter.id === 'GRIDTOPOLOGY_SELECTEDLOOP') && filterLoops.length === 0)
+  const sameIds = (idsA, idsB) => idsA.length === idsB.length && idsA.every((id) => idsB.includes(id))
+  /** "Wis handmatige selectie" takes back the clicks of the manual session that is still open, so it only
+   *  has something to do between "Handmatige selectie" and "Selectie voltooien", after a click. */
+  const canClearManual = $derived(manualMode && manualPicksAtStart !== null
+    && !(sameIds(manualSelected, manualPicksAtStart.selected) && sameIds(manualDeselected, manualPicksAtStart.deselected)))
   /** What the group results are named after: the active filters, in the order they were turned on. */
   const filterSummary = $derived(activeFilters.map((filter) => (filter.arg ? `${t(filterDef(filter.id).labelKey)}: ${filter.arg}` : t(filterDef(filter.id).labelKey))).join(' + '))
 
@@ -563,32 +557,62 @@
   }
   // Drop one filter, re-apply the rest from scratch (applyFilters always starts over).
   function removeFilter(key) {
+    if (key === 'GRIDTOPOLOGY_SELECTEDLOOP') { cancelGridLoopFilter(); return }
     const next = activeFilters.filter((filter) => activeKey(filter) !== key)
     if (next.length === 0) { clearAllFilters(); return }
     commitFilters(next, true)
   }
+  function cancelGridLoopFilter() {
+    filterLoops = []
+    filterError = null
+    const next = activeFilters.filter((filter) => filter.id !== 'GRIDTOPOLOGY_SELECTEDLOOP')
+    if (next.length === 0) clearAllFilters()
+    else commitFilters(next, true)
+  }
+  const GRID_LOOP_OVERLAY = 'GRID_NEIGHBOURS'
+  let overlayBeforeLoopPick = $state(null)
+  $effect(() => {
+    const awaiting = awaitingGridLoop
+    // untrack: this both reads and writes `mapOverlay`, which as a reactive read would retrigger the
+    // effect it just changed. `awaiting` above is the one dependency it should have.
+    untrack(() => {
+      if (awaiting) {
+        if (mapOverlay === GRID_LOOP_OVERLAY) return
+        if (!overlaySlots.some((slot) => slot.def.id === GRID_LOOP_OVERLAY && slot.enabled)) return
+        overlayBeforeLoopPick = mapOverlay
+        selectOverlay(GRID_LOOP_OVERLAY)
+      } else if (overlayBeforeLoopPick !== null) {
+        const previous = overlayBeforeLoopPick
+        overlayBeforeLoopPick = null
+        if (mapOverlay === GRID_LOOP_OVERLAY) selectOverlay(previous)
+      }
+    })
+  })
   // Clears grid-loop/manual collections and turns off manual-selection mode.
   function clearAllFilters() {
     activeFilters = []; filterLoops = []; filterRegions = []; manualSelected = []; manualDeselected = []
-    manualMode = false; filterError = null
+    manualMode = false; manualPicksAtStart = null; filterError = null
     if (scopeSel?.kind === 'selection') { scopeSel = null; selectedGcId = null }
   }
   function setThreshold(key, value) {
     commitFilters(activeFilters.map((filter) => (activeKey(filter) === key ? { ...filter, threshold: value } : filter)), true)
   }
-  // Toggles manual mode and, the first time, adds the MANUAL_SELECTION filter (which may return zero).
+  // Toggles manual mode. It adds no filter by itself: the MANUAL_SELECTION chip appears with the first
+  // building actually clicked (toggleManualIds), so an active filter always stands for a real pick.
+  // Entering the mode records the picks it starts from, for clearManualSelection to go back to.
   function toggleManualMode() {
     manualMode = !manualMode
-    if (manualMode && !activeFilters.some((filter) => filter.id === 'MANUAL_SELECTION')) {
-      commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
-    }
+    manualPicksAtStart = manualMode ? { selected: [...manualSelected], deselected: [...manualDeselected] } : null
   }
-  // Clears both manual collections and turns the filter off.
+  // Takes back the clicks of the open manual session only — picks from an earlier, finished session stay —
+  // and keeps the mode on, so the user can pick again. The chip goes when no manual pick is left.
   function clearManualSelection() {
-    manualSelected = []; manualDeselected = []; manualMode = false; filterError = null
-    const next = activeFilters.filter((filter) => filter.id !== 'MANUAL_SELECTION')
-    if (next.length === 0) clearAllFilters()
-    else commitFilters(next, true)
+    if (!manualPicksAtStart) return
+    manualSelected = [...manualPicksAtStart.selected]
+    manualDeselected = [...manualPicksAtStart.deselected]
+    filterError = null
+    const nothingPicked = manualSelected.length === 0 && manualDeselected.length === 0
+    commitFilters(nothingPicked ? activeFilters.filter((filter) => filter.id !== 'MANUAL_SELECTION') : [...activeFilters], true)
   }
 
   /**
@@ -621,9 +645,11 @@
       commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
     }
   }
-  // Walk the clicked building's parent chain to its loop node and toggle it.
-  function toggleLoopOfIds(ids) {
-    const loop = ids.map((id) => loopOf(id)).find(Boolean)
+  // Walk whatever was clicked to its MS ring and toggle that: a building or a connection through the
+  // transformer it hangs from, a transformer node through its own ring. A click that resolves to no ring
+  // picks nothing at all — an ordinary trafo is not a loop.
+  function toggleLoopOfClick(click) {
+    const loop = clickedConnIds(click).map((id) => ringOfConn(id)).find(Boolean) ?? ringOfNode(click.nodeId ?? null)
     if (!loop) return
     const loops = new Set(filterLoops)
     if (loops.has(loop)) loops.delete(loop); else loops.add(loop)
@@ -633,10 +659,12 @@
   // Map click in FILTER mode (shared with EHUBSELECTION): the manual picker first, then the loop picker;
   // every other filter is panel-only and a click does nothing.
   registerMapClickHandler('FILTER', (click) => {
-    const ids = clickedConnIds(click)
-    if (!ids.length) return
-    if (manualMode) { toggleManualIds(ids); return }
-    if (activeFilters.some((filter) => filter.id === 'GRIDTOPOLOGY_SELECTEDLOOP')) toggleLoopOfIds(ids)
+    if (manualMode) {
+      const ids = clickedConnIds(click)
+      if (ids.length) toggleManualIds(ids)
+      return
+    }
+    if (activeFilters.some((filter) => filter.id === 'GRIDTOPOLOGY_SELECTEDLOOP')) toggleLoopOfClick(click)
   })
 
   // Opening shows the panel and switches to FILTER mode; closing clears filters and returns to DEFAULT.
@@ -1042,13 +1070,15 @@
   // own numbers (see the `busy` prop below).
   let resultsPending = $state(false)
   // Which scope the column reads. A single connection and a building total are the same charts over a
-  // different rapid-run — the column doesn't change, only what it describes. A transformer has no
-  // rapid-run object and keeps the old panel instead.
+  // different rapid-run — the column doesn't change, only what it describes. A TRANSFORMER joined them in
+  // issue #149: it has no rapid-run object, so what comes back is the two blocks its own metering answers
+  // plus a long `notApplicable`, and the same column draws that.
   const resultsScope = $derived.by(() => {
     const sel = scopeSel
     if (!live || !sel) return null
     if (sel.type === 'gc') return { kind: 'gc', id: sel.id }
     if (sel.type === 'coop' && (sel.ids?.length ?? 0) >= 2) return { kind: 'coop', id: sel.id, ids: sel.ids }
+    if (sel.type === 'node') return { kind: 'node', id: sel.id }
     return null
   })
   $effect(() => {
@@ -1112,6 +1142,7 @@
     manualSelected = []
     manualDeselected = []
     manualMode = false
+    manualPicksAtStart = null
     filterError = null
     // Same for the energy hub: members and any in-progress contract pick belong to the previous project.
     // Contracts themselves belong to that project's session (the server keeps one per dataset), so
@@ -1314,13 +1345,12 @@
   // The Calculate band is its own module under the header (components/calcbar/), fed `unrun`, `busy` and
   // `runCalculation` directly rather than routed through ResultsPanel. The condition below picks the
   // screens it may appear on: the engine has answered, the first read has landed, and the right rail is
-  // showing the results column — not the transformer detail panel, and not the company portal (which has
-  // its own calculate button). Whether it actually shows anything on those screens is the module's own
-  // call, off `unrun` and its own states — a "done" state that outlives the last unrun edit needs to
-  // survive past when this condition would otherwise take the module down.
+  // showing the results column — every scope of it, a transformer included since issue #149, but not the
+  // company portal (which has its own calculate button). Whether it actually shows anything on those
+  // screens is the module's own call, off `unrun` and its own states — a "done" state that outlives the
+  // last unrun edit needs to survive past when this condition would otherwise take the module down.
   const showCalcBar = $derived(!!(
     live && !error && !loading && data && results
-    && !(scopeSel?.type === 'node')
     && !(companyAvailable && rightView === 'company')
   ))
 
@@ -1583,19 +1613,17 @@
 {/if}
 
 {#if filterOpen && data}
-  <!-- Floats over the map, so needs an opaque ground: solid surface + accent border/text keeps it
-       legible over any basemap, in both themes (contrast checked). -->
-  <div class="pointer-events-none fixed left-1/2 top-[var(--lux-header-offset)] z-40 -translate-x-1/2 rounded-full border border-accent bg-surface px-4 py-1.5 font-display text-lg tracking-wide text-accent shadow-md"
-       data-testid="filter-mode-title">{t('filter.title.mode')}</div>
+  <!-- No FILTERMODUS banner over the map: the panel's own header already says what mode this
+       is, and the banner sat in the middle of the map, over the buildings the mode asks you to click. -->
   <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds} {regions}
                ontoggleregion={(id) => { filterRegions = filterRegions.includes(id)
                  ? filterRegions.filter((regionId) => regionId !== id) : [...filterRegions, id]
                  commitFilters([...activeFilters], true) }}
                typeCensus={presence.types} total={gcFacts.length}
-               errorText={filterError} promptText={filterPrompt}
+               errorText={filterError} promptText={filterPrompt} awaitingLoop={awaitingGridLoop} {canClearManual}
                onpick={pickFilter} onremove={removeFilter} onclearall={clearAllFilters}
                ontogglemanual={toggleManualMode} onclearmanual={clearManualSelection}
-               onthreshold={setThreshold} onclose={toggleFilterPanel}
+               onthreshold={setThreshold} onclose={toggleFilterPanel} oncancelloop={cancelGridLoopFilter}
                onpickgc={(id) => { selectedGcId = id; if (live) scopeSel = { type: 'gc', id } }} />
 {/if}
 
@@ -1761,58 +1789,53 @@
       {/if}
     </div>
 
-    <!-- Right panel: results column. Since the scope migration it draws the area, one connection, or one
-         building total itself (same charts, different rapid-run — see `resultsScope`). Only a
-         transformer keeps the old detail panel, since a grid node has no rapid-run data. -->
+    <!-- Right panel: results column. Since the scope migration it draws the area, one connection, one
+         building total and — since issue #149 — one transformer, all itself (see `resultsScope`). The old
+         per-scope detail panel went with that last one: it was the only thing still reaching it, and its
+         two other branches had been unreachable since the connection and building scopes moved. -->
     <div class="panel-dock panel-right pointer-events-auto w-full">
-      {#if live && scopeSel?.type === 'node'}
-        <ScopePanel {dataset} scope={scopeSel} payload={data} {busy}
-                    onback={() => (scopeSel = null)}
-                    onpick={(sel) => { scopeSel = sel; if (sel.type === 'gc') selectedGcId = sel.id }} />
-      {:else}
-        <!-- NO VIEW PICKER. A company connection used to put a two-segment switch (Aansluiting /
-             Bedrijfsscherm) above this column, which is a control that says what you are looking at in a
-             column whose own scope band already says it. The portal is reached from that band instead —
-             "Ga naar het bedrijfsportaal", one line down, on the connection it names. -->
-        {#if companyAvailable && rightView === 'company'}
-          <!-- `results` is this connection's own ResultsData: `resultsScope` is already `{kind:'gc', id}`
-               whenever the portal can be open, so its chart board reads what this column would have drawn
-               and nothing is fetched twice. -->
-          <!-- `areaStaged`/`onrunarea`: the portal's own run button is the calculate module of the main
-               screen, and one press has to answer for both screens — this hands it what is staged out
-               here and the way to run it, so the count it shows is every change the press will
-               simulate.
+      <!-- NO VIEW PICKER. A company connection used to put a two-segment switch (Aansluiting /
+           Bedrijfsscherm) above this column, which is a control that says what you are looking at in a
+           column whose own scope band already says it. The portal is reached from that band instead —
+           "Ga naar het bedrijfsportaal", one line down, on the connection it names. -->
+      {#if companyAvailable && rightView === 'company'}
+        <!-- `results` is this connection's own ResultsData: `resultsScope` is already `{kind:'gc', id}`
+             whenever the portal can be open, so its chart board reads what this column would have drawn
+             and nothing is fetched twice. -->
+        <!-- `areaStaged`/`onrunarea`: the portal's own run button is the calculate module of the main
+             screen, and one press has to answer for both screens — this hands it what is staged out
+             here and the way to run it, so the count it shows is every change the press will
+             simulate.
 
-               LEAVING THE PORTAL KEEPS THE CONNECTION. `onback` used to drop `scopeSel` as well, which
-               threw away the selection on the way out: the results column fell back to the whole area, and
-               the scope band — the connection's name and the way back into its portal — went with it. The
-               way out of the portal is a way back to the connection you were looking at, not a way to
-               deselect it; clicking the map away from it is what deselects. -->
-          <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {results} {busy} areaStaged={unrun}
-                        onback={() => (rightView = 'scope')}
-                        onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
-                        onrunarea={runCalculation}
-                        onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
-        {:else if customGcAwaitingResults}
-          <section class="lux-panel p-4" data-testid="customgc-no-results">
-            <div class="font-heading text-sm font-semibold">{t('customgc.results.title')}</div>
-            <p class="mt-2 text-sm text-muted">{tf('customgc.results.body', { name: customGcName, action: t('rc.calc.run') })}</p>
-          </section>
-        {:else if results}
-          <!-- `data` is deliberately NOT the source here: the column reads the typesafe API (see the
-               `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here
-               any more: the Calculate button belongs to what the engine still needs to compute, not to
-               what this column is currently showing, so it's its own module under the header, fed
-               `unrun` and `runCalculation` directly from App — see `showCalcBar` above. `unrun` DOES come
-               here, for a second reason: #213 says on the charts themselves that they are older than the
-               settings on the left, and both statements have to count the same edits. -->
-          <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
-                        highlightId={selectedGcId} {baseline} {unrun}
-                        onportal={companyAvailable ? () => (rightView = 'company') : undefined} />
-        {:else}
-          <!-- The first read is still in flight, or it failed (the reason is in the console). -->
-          <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
-        {/if}
+             LEAVING THE PORTAL KEEPS THE CONNECTION. `onback` used to drop `scopeSel` as well, which
+             threw away the selection on the way out: the results column fell back to the whole area, and
+             the scope band — the connection's name and the way back into its portal — went with it. The
+             way out of the portal is a way back to the connection you were looking at, not a way to
+             deselect it; clicking the map away from it is what deselects. -->
+        <CompanyPanel {dataset} gcId={scopeSel.id} payload={data} {results} {busy} areaStaged={unrun}
+                      onback={() => (rightView = 'scope')}
+                      onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
+                      onrunarea={runCalculation}
+                      onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
+      {:else if customGcAwaitingResults}
+        <section class="lux-panel p-4" data-testid="customgc-no-results">
+          <div class="font-heading text-sm font-semibold">{t('customgc.results.title')}</div>
+          <p class="mt-2 text-sm text-muted">{tf('customgc.results.body', { name: customGcName, action: t('rc.calc.run') })}</p>
+        </section>
+      {:else if results}
+        <!-- `data` is deliberately NOT the source here: the column reads the typesafe API (see the
+             `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here
+             any more: the Calculate button belongs to what the engine still needs to compute, not to
+             what this column is currently showing, so it's its own module under the header, fed
+             `unrun` and `runCalculation` directly from App — see `showCalcBar` above. `unrun` DOES come
+             here, for a second reason: #213 says on the charts themselves that they are older than the
+             settings on the left, and both statements have to count the same edits. -->
+        <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
+                      highlightId={selectedGcId} {baseline} {unrun}
+                      onportal={companyAvailable ? () => (rightView = 'company') : undefined} />
+      {:else}
+        <!-- The first read is still in flight, or it failed (the reason is in the console). -->
+        <section class="lux-panel p-4"><Skeleton h="11rem" w="100%" /></section>
       {/if}
     </div>
   {/if}
