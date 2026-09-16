@@ -27,6 +27,17 @@ export interface DimCtx {
   co2Carriers: readonly string[]  // active CO2 carriers off the payload
   fullYear: boolean               // run covers >= 8760 h
   storeTotalAssetFlows: boolean
+  /**
+   * THE SCOPE'S OWN CARRIER, when it meters exactly one — a grid node, which is either an electricity node
+   * or a heat node. Null at every scope that spans carriers, which is every other one.
+   *
+   * Where it is set it is a LOCK and not a default, on every chart: the carrier of a transformer's numbers
+   * is a property of the transformer, so a choice about it would be a choice to read them as something they
+   * are not. `carrierChoicesFor` applies it ahead of its own per-chart table (issue #149).
+   */
+  scopeCarrier: string | null
+  /** One metering point, so Profielen has one reading and not two. See `netOnlyScope` in resultsUi.ts. */
+  netOnly: boolean
 }
 
 export interface Opt {
@@ -159,9 +170,12 @@ export function viewsFor(selection: Sel, context: DimCtx): Opt[] {
  * it used to stack all three panels at once, which is a third reading of the same run and not a view the
  * reader asked for. Live now reads like Jaarsimulatie does — the pair, or the net line.
  */
-export function pagesFor(selection: Sel, _context: DimCtx): Opt[] {
-  if (selection.chart === 'profielen') return optsFromIds(['consprod', 'imexp'], PAGE_OPTS)
-  return []
+export function pagesFor(selection: Sel, context: DimCtx): Opt[] {
+  if (selection.chart !== 'profielen') return []
+  // ONE METERING POINT, ONE READING (issue #149). A transformer measures the net flow through it, and there
+  // is no production or consumption behind that to tell apart — so at a node scope Consumptie/Productie is
+  // not offered at all, rather than offered and then drawn empty.
+  return optsFromIds(context.netOnly ? ['imexp'] : ['consprod', 'imexp'], PAGE_OPTS)
 }
 
 /** One row of the Weergave list: a view, and the page inside it when that view has pages. */
@@ -229,6 +243,14 @@ export function viewOptId(selection: Sel): string | null {
 export function pageOpt(id: string): Opt | null { return PAGE_OPTS[id] ?? null }
 
 export function carrierChoicesFor(selection: Sel, context: DimCtx): { opts: Opt[]; lock: string | null } {
+  // THE SCOPE OUTRANKS THE CHART (issue #149). A grid node meters one carrier and every number below is in
+  // it, so the cell names that carrier on every chart — not only on the ones whose own table happens to lock
+  // one. It stands in front of the switch rather than inside each arm so an arm added later cannot forget it.
+  //
+  // A lock, not a list of one: `resolveCarrier` takes a lock before it consults `DEAD_OPTS`, which is what
+  // lets a heat node land on HEAT — struck through wherever it is a CHOICE, since no scope that spans
+  // carriers has a heat series to draw.
+  if (context.scopeCarrier) return { opts: [carrierOpt(context.scopeCarrier)], lock: context.scopeCarrier }
   switch (selection.chart) {
     case 'aansluitingen': return { opts: ['ELECTRICITY', 'HEAT', 'ALL'].map(carrierOpt), lock: null }
     case 'energyCosts': return { opts: [...context.ecCarriers, 'Totaal'].map(carrierOpt), lock: null }

@@ -118,6 +118,19 @@ abstract class LuxClient<T : RapidRunResult>(
         parameter("ids", memberIds.joinToString(","))
     }
 
+    /**
+     * The same payload for ONE TRANSFORMER/STATION. Same shape, same column — but a grid node has no
+     * rapid-run object, so it fills only the two blocks its own metering answers: its net balance over the
+     * year and the duration curves off it. The `scope` block on the way back names the rest in
+     * `notApplicable`, and carries the node's type and carrier.
+     */
+    suspend fun fetchNodeResultsData(dataset: String, gridNodeId: String): ResultsData =
+        fetchResultsData {
+            parameter("dataset", dataset)
+            parameter("scope", "node")
+            parameter("id", gridNodeId)
+        }
+
     private suspend fun fetchResultsData(block: HttpRequestBuilder.() -> Unit): ResultsData {
         val response = http.request("$baseUrl/results-data", block)
         if (!response.status.isSuccess()) {

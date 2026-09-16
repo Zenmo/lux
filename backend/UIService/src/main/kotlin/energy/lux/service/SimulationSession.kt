@@ -53,10 +53,11 @@ open class SimulationSession(
     /**
      * Everything the results column draws, for ONE SCOPE of this session's model as of the last rapid run.
      *
-     * The three scopes are the same eight charts over three different rapid-run objects — the whole area's,
-     * one connection's, or a temporary coop's over a building's connections. [RapidRunSerializer.scopeBlocks]
-     * is the one place those eight are built, so the scopes cannot drift from each other or from the legacy
-     * `GET /results`, which calls it too.
+     * Three of the four scopes are the same eight charts over three different rapid-run objects — the whole
+     * area's, one connection's, or a temporary coop's over a building's connections. [ResultsBuilder] is the
+     * one place those eight are built, so the scopes cannot drift from each other or from the legacy
+     * `GET /results`, which calls it too. The fourth, a grid node, has no rapid-run object at all and
+     * answers only the two blocks its own metering carries — see [nodeResults].
      *
      * Nothing is recomputed at any scope. `synchronized` on this session is the same guard `CatalogServer`
      * takes around a run, so a read cannot land halfway through one — and it is what makes the coop scope
@@ -66,13 +67,15 @@ open class SimulationSession(
      * compares against the scenario NAME to decide whether to show deltas, so [scenario] is what travels —
      * the same substitution `CatalogServer.resultsPayload` makes.
      *
-     * @throws IllegalArgumentException for an unknown connection id, or a coop of fewer than two connections
+     * @throws IllegalArgumentException for an unknown connection or node id, or a coop of fewer than two
+     *         connections
      */
     open fun getResultsData(request: ResultsScopeRequest = ResultsScopeRequest.Model): ResultsData =
         when (request) {
             is ResultsScopeRequest.Model -> modelResults()
             is ResultsScopeRequest.Connection -> connectionResults(request.id)
             is ResultsScopeRequest.Coop -> coopResults(request.id, request.memberIds)
+            is ResultsScopeRequest.Node -> nodeResults(request.id)
         }
 
     /** The whole area. Built by `resultsMapper`, so this payload is typed. */
@@ -80,13 +83,7 @@ open class SimulationSession(
         val results = synchronized(this) {
             resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues)
         }
-        val scope = ResultsScope(
-            kind = ResultsScope.MODEL,
-            label = label,
-            // The original draws connection and total costs at GRIDCONNECTION scope only.
-            notApplicable = arrayOf("connectionCosts", "totalCosts"),
-        )
-        return ResultsDataMapper.toResultsData(results, scenario, scope)
+        return ResultsDataMapper.toResultsData(results, scenario, ResultsScope.ModelScope())
     }
 
     /**
@@ -125,14 +122,7 @@ open class SimulationSession(
                 gridConnections = emptyList(),
             )
         }
-        val scope = ResultsScope(
-            kind = ResultsScope.GC,
-            id = gridConnectionId,
-            label = gridConnectionId,
-            memberIds = arrayOf(gridConnectionId),
-            notApplicable = arrayOf("gto", "gridConnections"),
-        )
-        return ResultsDataMapper.toResultsData(results, scenario, scope)
+        return ResultsDataMapper.toResultsData(results, scenario, ResultsScope.ConnectionScope(gridConnectionId))
     }
 
     /**
@@ -192,14 +182,53 @@ open class SimulationSession(
                 em.c_actors.remove(coop)
             }
         }
-        val scope = ResultsScope(
-            kind = ResultsScope.COOP,
-            id = buildingId,
-            label = buildingId ?: "",
-            memberIds = memberIds.distinct().toTypedArray(),
-            notApplicable = arrayOf("connectionCosts", "totalCosts", "gridConnections"),
-        )
+        val scope = ResultsScope.CoopScope(id = buildingId, memberIds = memberIds.distinct().toTypedArray())
         return ResultsDataMapper.toResultsData(results, scenario, scope, memberSlicesArray)
+    }
+
+    /**
+     * One transformer/station — the scope that is not like the other three.
+     *
+     * A [GridNode] has no `J_RapidRunData`: its rapid-run results are its own fields, so the eight blocks
+     * the other scopes share cannot be built for it at all. Two of them have a node equivalent, and this
+     * builds exactly those:
+     *
+     *  - `yearBalance_kW`, the node's own chronological balance accumulator (`+` offtake, `−` feed-in, the
+     *    same convention as the model's). The results column draws it as the net import/export line, and it
+     *    is why a node has only that reading: metering happens AT the node, so there is no
+     *    production/consumption split behind it to draw the other one from.
+     *  - `netLoad`, the duration curves off that same accumulator, with the transformer's physical capacity
+     *    as the envelope — see [ResultsBuilder.nodeResultsLoadDto].
+     *
+     * The other blocks are not emitted as zeros: [ResultsScope.notApplicable] names them, so the column
+     * strikes those charts through. Without `summerWeek`/`winterWeek` and `assetFlows` there is no
+     * consumption/production reading, so the profile chart shows only import/export.
+     *
+     * Nothing is recomputed and nothing in the model moves — unlike the coop scope, this reads fields in
+     * place, and `J_LoadDurationCurves` copies before sorting.
+     */
+    private fun nodeResults(gridNodeId: String): ResultsData {
+        val (results, gridNode) = synchronized(this) {
+            val gridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == gridNodeId }
+                ?: throw IllegalArgumentException("unknown gridNode: $gridNodeId")
+            val timeParameters = em.p_timeParameters
+            ResultsResponse(
+                scenario = scenario,
+                engineVersion = ENGINE_VERSION,
+                timeParameters = builder.timeParametersDto(em),
+                yearBalance_kW = builder.nodeYearBalanceDto(gridNode),
+                netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) },
+            ) to gridNode
+        }
+        // The carrier of the balance itself: `RapidRunSerializer.nodeBalanceAcc` reads a HEAT node's heat
+        // accumulator and every other node's electricity accumulator.
+        val carrier = if (gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT) OL_EnergyCarriers.HEAT else OL_EnergyCarriers.ELECTRICITY
+        val scope = ResultsScope.NodeScope(
+            id = gridNodeId,
+            nodeType = gridNode.p_nodeType?.toString(),
+            carrier = carrier.toString(),
+        )
+        return ResultsDataMapper.toResultsData(results, scenario, scope)
     }
 
     private fun memberSlices(members: List<GridConnection>): Array<MemberSlices> =
@@ -819,4 +848,5 @@ sealed interface ResultsScopeRequest {
     data object Model : ResultsScopeRequest
     data class Connection(val id: String) : ResultsScopeRequest
     data class Coop(val id: String?, val memberIds: List<String>) : ResultsScopeRequest
+    data class Node(val id: String) : ResultsScopeRequest
 }
