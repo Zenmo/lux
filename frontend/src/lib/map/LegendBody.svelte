@@ -3,7 +3,7 @@
   // header's legend button both render this same component, so there's one definition of a legend
   // row rather than two colour tables that could drift apart. This component is DOM-only: it knows
   // nothing about MapLibre. Every colour arrives as `var(--dv-…)` or `var(--lux-…)` from the caller,
-  // never as a hex literal here.
+  // never as a hex literal here, with an `opacity` when the map paints that colour translucent.
   //
   // COLOURBLIND RULE: colour never carries meaning alone. Each row carries three cues: (1) a swatch
   // whose SHAPE mirrors the shape drawn on the map — fill, dot, ring or line, (2) the label in words,
@@ -42,7 +42,8 @@
               class:mlg__sw--ring={row.shape === 'ring'}
               class:mlg__sw--line={row.shape === 'line'}
               class:mlg__sw--dashed={row.dashed}
-              style="--sw:{row.color || 'var(--lux-text-muted)'}"></span>
+              style="--sw:{row.color || 'var(--lux-text-muted)'}"
+              style:opacity={row.opacity}></span>
         {#if row.lineWidth !== undefined}
           <span class="mlg__width" class:mlg__width--none={row.lineWidth == null}
                 style={row.lineWidth == null ? undefined : `height:${row.lineWidth}px;background:${row.color}`}></span>

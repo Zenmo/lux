@@ -284,6 +284,20 @@
     expr.push(dv(OTHER_BUILDING_TOKEN))
     return expr
   }
+  // DEFAULT's building fill opacity per zoom level. The legend's building-type swatches take the same
+  // opacity, so a swatch shows the shade the map paints over the basemap rather than the bare token.
+  const BUILDING_FILL_OPACITY_STOPS = [[13, 0.45], [16, 0.62], [19, 0.7]]
+  const BUILDING_FILL_OPACITY = ['interpolate', ['linear'], ['zoom'], ...BUILDING_FILL_OPACITY_STOPS.flat()]
+  function buildingFillOpacityAt(zoom) {
+    const stops = BUILDING_FILL_OPACITY_STOPS
+    if (zoom <= stops[0][0]) return stops[0][1]
+    for (let index = 1; index < stops.length; index++) {
+      const [fromZoom, fromOpacity] = stops[index - 1]
+      const [toZoom, toOpacity] = stops[index]
+      if (zoom <= toZoom) return fromOpacity + ((toOpacity - fromOpacity) * (zoom - fromZoom)) / (toZoom - fromZoom)
+    }
+    return stops[stops.length - 1][1]
+  }
   // Same map-layer colour on the 3D+ roofs. 2D colours `houses-fill`, 3D colours `houses-ext`, and 3D+
   // sets that extrusion's opacity to 0 since the three.js roofs sit on top of it — without this block,
   // 3D+ would stay LUX teal under any map layer. One source for all three: the same `overlayPaint.ranks`
@@ -333,7 +347,7 @@
       map.setPaintProperty('houses-fill', 'fill-color', overlayIsActive ? ovlMatch(colors, overlayUnknown()) : buildingTypeColor())
       map.setPaintProperty('houses-fill', 'fill-opacity', overlayIsActive
         ? ['interpolate', ['linear'], ['zoom'], 13, 0.5, 16, 0.62, 19, 0.68]
-        : ['interpolate', ['linear'], ['zoom'], 13, 0.45, 16, 0.62, 19, 0.7])
+        : BUILDING_FILL_OPACITY)
     }
     if (map.getLayer('houses-line')) {
       map.setPaintProperty('houses-line', 'line-color', overlayIsActive ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-strong', '#6cc5c9'))
@@ -935,7 +949,7 @@
       id: 'houses-fill', type: 'fill', source: 'houses',
       paint: {
         'fill-color': buildingTypeColor(),
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.45, 16, 0.62, 19, 0.7],
+        'fill-opacity': BUILDING_FILL_OPACITY,
       },
     })
     // Hatch layer above the fill: the pattern (not colour) also carries the class — colourblind rule.
@@ -1327,6 +1341,7 @@
     if (typeof window !== 'undefined') window.__zeroMap = map // debug handle
     // Any style/source change (basemap swap, layer added) can change the source list.
     map.on('styledata', refreshSources)
+    map.on('zoomend', () => { legendZoom = map.getZoom() })
     map.on('load', () => {
       loaded = true
       map.resize()
@@ -1435,6 +1450,11 @@
   //
   // The counts are derived, not tallied during drawing: once per data change.
   const legendBuildingCount = $derived(drawnBuildings(geo).length)
+  // The zoom level at the end of the last zoom, so a swatch can take the fill opacity the map paints at.
+  let legendZoom = $state(13)
+  /** The 2D fill is translucent, so the swatch takes its opacity at the current zoom. The 3D extrusion and
+   *  roofs are drawn nearly opaque and lit by the sun, so there the swatch stays solid. */
+  const buildingSwatchOpacity = $derived(viewDim === '2d' ? buildingFillOpacityAt(legendZoom) : 1)
   /** Drawn buildings per DEFAULT building type; the `null` key counts those without one. */
   const legendBuildingTypeCounts = $derived.by(() => {
     const counts = new Map()
@@ -1604,12 +1624,14 @@
         if (!count) continue
         base.push({
           label: t(BUILDING_TYPE_LABEL_KEYS[type]), shape: 'square', color: `var(${BUILDING_TYPE_TOKENS[type]})`, count,
+          opacity: buildingSwatchOpacity,
         })
       }
       const otherCount = legendBuildingTypeCounts.get(null)
       if (otherCount) {
         base.push({
           label: t('map.legend.otherBuilding'), shape: 'square', color: `var(${OTHER_BUILDING_TOKEN})`, count: otherCount,
+          opacity: buildingSwatchOpacity,
         })
       }
     }
