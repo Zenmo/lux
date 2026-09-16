@@ -14,7 +14,7 @@ dependencies {
 
     implementation(files("libs/uplux-5.jar"))
 
-    implementation("tools.jackson.core:jackson-databind:3.2.2")
+    implementation("tools.jackson.core:jackson-databind:${libs.versions.jackson.databind.get()}")
 
     implementation(platform(libs.http4k.bom))
     implementation(libs.http4k.core)

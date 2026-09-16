@@ -8,7 +8,7 @@ dependencies {
     implementation("com.zenmo:vallum:main-940-696bd74:all")
     implementation("com.zenmo:bag:0.0.2")
     implementation("org.locationtech.jts:jts-core:1.20.0")
-    implementation("tools.jackson.core:jackson-databind:3.2.2")
+    implementation("tools.jackson.core:jackson-databind:${libs.versions.jackson.databind.get()}")
     implementation("org.apache.poi:poi:5.2.5")
     implementation("org.apache.poi:poi-ooxml:5.2.5")
 

@@ -6,8 +6,8 @@ dependencies {
     api(project(":anylogicstub"))
     api("org.apache.commons:commons-lang3:3.12.0")
 
-    api("tools.jackson.core:jackson-databind:3.2.2")
-    api("com.fasterxml.jackson.core:jackson-annotations:2.22")
+    api("tools.jackson.core:jackson-databind:${libs.versions.jackson.databind.get()}")
+    api("com.fasterxml.jackson.core:jackson-annotations:${libs.versions.jackson.annotations.get()}")
 
     compileOnly("org.projectlombok:lombok:1.18.42")
     annotationProcessor("org.projectlombok:lombok:1.18.42")
